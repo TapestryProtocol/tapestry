@@ -784,6 +784,11 @@ const suites = [
   // graph-operations-first-slice #122: no write to strfry import stops its process, in the seven other places that write
   // to it. Each case runs in a child process of its own. Stack-free: a stand-in import, or the real exec with no strfry.
   { file: 'strfry-import-writes-never-stop-a-process.test.js' },
+  // firmware-safety-switch #2 (ADR firmware-safety-switch/0002): the owner's firmware safety switch — its reader, GET and
+  // PUT /api/firmware-safety in child processes with a temp settings file, the route table, the real authMiddleware
+  // through test/helpers/accessHarness.js, the general settings routes that never write it, and the docs. The locks,
+  // reads, load-bearing few and delete notes are test/operations/graph/firmware-safety-locks.test.js. Stack-free.
+  { file: 'firmware-safety-switch.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

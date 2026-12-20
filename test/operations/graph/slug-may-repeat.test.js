@@ -371,7 +371,9 @@ test('SR6: update-concept changes no key: after the slug change and a rename, la
     `key lamp, oSlugs as made, address and labels as made; got ${show({ oKeys: j.oKeys, oSlugs: j.oSlugs, uuid: h.props.uuid, labels: h.labels })}`);
   const e = (await listed(two))('graph', 'update-concept');
   // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
-  assert(show(Object.keys(PCG.ownInputs(e.inputs)).sort()) === show(['concept', 'description', 'name', 'plural', 'slug']), `update-concept takes no key; got ${show(Object.keys(e.inputs))}`);
+  // firmware-safety-switch #2 (ADR firmware-safety-switch/0002 § 3) adds acceptBreaking, an optional boolean, which
+  // test/operations/graph/firmware-safety-locks.test.js L10b holds; this story's own inputs are compared without it.
+  assert(show(Object.keys(PCG.ownInputs(e.inputs)).filter((x) => x !== 'acceptBreaking').sort()) === show(['concept', 'description', 'name', 'plural', 'slug']), `update-concept takes no key; got ${show(Object.keys(e.inputs))}`);
 });
 
 test('SR7: create-concept named cat answers the seeded cat, whose slug is feline: already-exists, nothing differs, nothing made', async () => {

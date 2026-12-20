@@ -1,0 +1,924 @@
+'use strict';
+/**
+ * firmware-safety-switch #2: the graph operations' four firmware locks follow the owner's firmware safety switch; the
+ * three reads that predict them match; a few load-bearing changes still need acceptBreaking; a firmware delete says the
+ * next install puts it back; and what stays guarded stays guarded.
+ *
+ * Story: engineering-team/stories/firmware-safety-switch/2-safety-switch-and-firmware-guards.md (AC-1, AC-3, AC-5 to AC-11)
+ * ADR:   engineering-team/decisions/firmware-safety-switch/0002-safety-switch-opens-firmware-guards.md (§ 2 to § 6)
+ * Plan:  engineering-team/stories/firmware-safety-switch/2-safety-switch-and-firmware-guards.test-plan.md
+ * The switch itself, its routes and who may flip it are test/firmware-safety-switch.test.js.
+ *
+ * Stack-free: the real catalog in test/helpers/operationsHarness.js over the cypher engine. Each run gets a settings
+ * file of its own (TAPESTRY_SETTINGS_PATH), which holds the admin and, by the run's mode, the owner's choice:
+ *   absent      no firmwareSafety (safety on, by default)
+ *   on          firmwareSafety: { on: true }
+ *   off         firmwareSafety: { on: false }
+ *   unreadable  a file that doesn't parse (safety on, failing safe)
+ * A run that flips the switch between calls preloads test/helpers/firmwareSafetyFlip.js, which rewrites that file
+ * just before a request carrying the header X-Test-Firmware-Safety is sent, as PUT /api/firmware-safety would.
+ *
+ * Graphs:
+ *   FW       test/helpers/firmwareListGraph.js fw(): firmware's dog (listed: H_DOG, S_DOG, WORKING, HERDING, GUARD,
+ *            ROVER, LASSIE, FIDO), the owner's toy and pet, MY_DOGS and REX; the kernel's headers are placeholders.
+ *   SEEDED   test/helpers/seedFirmwareFixtures.js seededState(): lifecycle seed-firmware's whole firmware, with the
+ *            17 kernel concepts, the 14 relationship types, the set-link nodes, the graph rules and the two sets.
+ *   GADGET   SEEDED with two concepts made by create-concept, gadget and widget, gadget given the property coat by
+ *            add-property, and then gadget's header and superset named by the installed-firmware list: a firmware
+ *            concept with a property node, which SEEDED has none of (FW's property concept has no schema, so
+ *            add-property refuses no-schema there).
+ *
+ * Cases:
+ *   FS1-FS3  the helper, src/operations/catalog/graph/_firmwareSafety.js, in a child: its line and LOAD_BEARING; it reads
+ *            the switch fresh at every call; lockRefusal's words, code and input; a PUT through the route's handler
+ *            reaches the next call
+ *   L1       safety on, absent or unreadable: every lock site refuses with today's code, 409, its words ending with the
+ *            line once; nothing changes (AC-1)
+ *   L2       safety on: the reads answer as today (AC-1, AC-6)
+ *   L3       safety off: the owner, an admin and the instance itself each make the writes the four locks stopped, and
+ *            each keeps its change entry (AC-5)
+ *   L4       the switch flipped between calls of one run: on refuses, off goes through, on refuses again, the edits
+ *            kept, the item refused in its edited state, for every caller (AC-3, AC-10)
+ *   L5       update-node writes firmware's element in place: a section only its json tag holds changes there, recorded
+ *            as for an own node; one kept beside stays beside; a rename; a set link's node (ADR § 2)
+ *   L6       safety off: the reads report what the writes take; the facts stay (AC-6)
+ *   L7       what stays guarded answers exactly the same, safety on or off (AC-7)
+ *   L8       the load-bearing few: refused load-bearing with safety off, through with acceptBreaking, firmware's lock
+ *            first with safety on; moving a relationship type needs no acceptance (AC-8)
+ *   L9       a firmware delete's note; an own delete's note unchanged; no answer says anything of safety (AC-9)
+ *   L10      the declarations: the four codes' when, load-bearing and acceptBreaking (AC-11)
+ *
+ * Nothing here signs, writes a key, reaches a stack or reads the live instance.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const S = require('../../helpers/graphOpsSuite');
+const H = require('../../helpers/firmwareListGraph');
+const F = require('../../helpers/seedFirmwareFixtures');
+const M = require('../../helpers/membershipGraph');
+const CT = require('../../helpers/classThreadSeed');
+const P = require('../../helpers/protectedGraph');
+
+const { assert, show, NL } = S;
+const { test, run } = S.makeSuite('operations: firmware\'s locks follow the firmware safety switch (firmware-safety-switch #2)');
+const ROOT = path.resolve(__dirname, '../../..');
+const FLIP = path.join(ROOT, 'test/helpers/firmwareSafetyFlip.js');
+const TA = H.TA;
+
+// ADR firmware-safety-switch/0002, word for word.
+const SAFETY_LINE = "Only the owner can open firmware's own items, by turning firmware safety off.";
+const FW_NOTE = "It is one of firmware's own, so the next firmware install puts it back.";
+const LOCK_CODES = ['firmware-concept', 'firmware-membership', 'firmware-link', 'firmware-node'];
+const LOAD_BEARING_OPS = ['delete-concept', 'update-concept', 'update-node', 'delete-node', 'delete-set'];
+const CALLERS = ['owner', 'admin', 'local'];
+
+/* ───────────────────────── reading a state ───────────────────────── */
+
+const copy = (x) => JSON.parse(JSON.stringify(x));
+const isTag = (n) => n.labels.includes('NostrEventTag');
+const nodeAt = (st, uuid) => st.nodes.find((n) => n.props && n.props.uuid === uuid && !isTag(n)) || null;
+const nodeByKey = (st, key) => st.nodes.find((n) => n.props && n.props.tapestryKey === key && !isTag(n)) || null;
+const byPrefix = (st, prefix) => st.nodes.find((n) => n.props && typeof n.props.uuid === 'string' && n.props.uuid.startsWith(prefix) && !isTag(n)) || null;
+const keyAt = (st, uuid) => { const n = nodeAt(st, uuid) || byPrefix(st, uuid); assert(n, `the graph holds a node at ${uuid}`); return n.props.tapestryKey; };
+const outOf = (st, n, type) => st.rels.filter((r) => r.from === n.eid && r.type === type).map((r) => st.nodes.find((x) => x.eid === r.to)).filter(Boolean);
+const tagsOf = (st, n) => outOf(st, n, 'HAS_TAG').map((t) => t.props);
+const jsonOf = (st, n) => { const t = tagsOf(st, n).find((x) => x.type === 'json'); try { return t ? JSON.parse(t.value) : null; } catch { return null; } };
+const ownSections = (n) => { const v = n && n.props.tapestryOwnSections; if (typeof v !== 'string') return v || null; try { return JSON.parse(v); } catch { return null; } };
+const linked = (st, fromKey, type, toKey) => { const a = nodeByKey(st, fromKey); const b = nodeByKey(st, toKey); return !!a && !!b && st.rels.some((r) => r.from === a.eid && r.type === type && r.to === b.eid); };
+const graphOf = (st) => JSON.stringify({ nodes: st.nodes, rels: st.rels });
+/** The change entries the graph operations recorded (SEEDED starts with lifecycle seed-firmware's own). */
+const entries = (st) => S.entriesOf(st).filter((e) => typeof e.operation === 'string' && e.operation.startsWith('graph '));
+const entriesFor = (st, name) => entries(st).filter((e) => e.operation === `graph ${name}`);
+
+/* ───────────────────────── runs ───────────────────────── */
+
+/** A settings file of the run's own: the admin, and the owner's choice by mode. */
+function settingsFile(mode) {
+  const d = S.tmp('firmware-safety-settings-');
+  const f = path.join(d, 'settings.json');
+  const o = { adminPubkeys: [S.ADMIN] };
+  if (mode === 'on') o.firmwareSafety = { on: true };
+  else if (mode === 'off') o.firmwareSafety = { on: false };
+  else if (mode !== 'absent' && mode !== 'unreadable') throw new Error(`unknown mode ${mode}`);
+  fs.writeFileSync(f, mode === 'unreadable' ? '{"adminPubkeys": ["' + S.ADMIN + '"], "firmwareSafety": {"on": fal' : JSON.stringify(o, null, 2) + NL);
+  return f;
+}
+/** One harness run over a state (graph fake on the cypher engine), safety set by `mode`. */
+function runOps(state, requests, { mode = 'absent', flip = false, label = 'firmware-safety-', ...rest } = {}) {
+  return H.opsRun({ state, requests, label, preload: flip ? [FLIP] : null, env: { TAPESTRY_SETTINGS_PATH: settingsFile(mode) }, ...rest });
+}
+/** One harness run over a state file of a suite's own fixture (the default graph fake), safety set by `mode`. */
+function runFile(file, requests, { mode = 'absent', flip = false, firmwareList } = {}) {
+  const dir = path.dirname(file);
+  const env = S.childEnv(dir);
+  env.TAPESTRY_SETTINGS_PATH = settingsFile(mode);
+  const spec = { scenarios: [{ graphFake: { stateFile: file }, requests }] };
+  if (firmwareList !== undefined) spec.firmwareList = firmwareList;
+  if (flip) spec.preload = [FLIP];
+  return { ...S.answered(S.runHarness(spec, { dir, env })), state: () => S.readState(file) };
+}
+const once = (fn) => { let p = null; return () => (p = p || Promise.resolve().then(fn)); };
+
+const post = (id, name, body, caller = 'owner', safety = null) => ({ id, method: 'POST', url: `/api/tapestry/graph/${name}`, caller, body, ...(safety ? { headers: { 'X-Test-Firmware-Safety': safety } } : {}) });
+const get = (id, name, query, caller = 'owner') => ({ id, method: 'GET', url: `/api/tapestry/graph/${name}?${new URLSearchParams(query).toString()}`, caller });
+const LIST = { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'owner' };
+
+/* ───────────────────────── what an answer must be ───────────────────────── */
+
+/** A lock's refusal with safety on: today's code and status, today's words, then the line once. → problems */
+function lockProblems(a, id, code) {
+  const r = a.req(id);
+  if (!(r.status === 409 && r.body && r.body.code === code)) return [`${id}: expected 409 ${code}; got ${r.status} ${show(r.body).slice(0, 300)}`];
+  const e = String(r.body.error);
+  if (!e.endsWith(` ${SAFETY_LINE}`)) return [`${id}: its words must end with " ${SAFETY_LINE}"; they end ${show(e.slice(-200))}`];
+  const today = e.slice(0, -(SAFETY_LINE.length + 1));
+  const problems = [];
+  if (/safety/i.test(today)) problems.push(`${id}: the line comes once, after today's words; got ${show(e)}`);
+  if (today.length < 20 || !/[.)]$/.test(today)) problems.push(`${id}: today's words, a sentence, come first; got ${show(today)}`);
+  return problems;
+}
+function okProblems(a, id) {
+  const r = a.req(id);
+  return r.status === 200 && r.body && r.body.success === true ? [] : [`${id}: expected 200; got ${r.status} ${show(r.body).slice(0, 400)}`];
+}
+const data = (a, id) => (a.req(id).body || {}).data || {};
+function check(problems) { assert(problems.length === 0, problems.join(NL)); }
+
+/* ───────────────────────── the graphs ───────────────────────── */
+
+const fw = once(async () => {
+  const { state, keys: k, at } = await H.fw();
+  return { state, k: { ...k, WORD: keyAt(state, `39998:${TA}:word`) }, at };
+});
+
+const seeded = once(async () => {
+  const st = F.seededState();
+  const sk = {
+    IMAGE: keyAt(st, `39998:${TA}:image`),
+    LIST_C: keyAt(st, `39998:${TA}:list`),
+    NOSTR_USER: keyAt(st, `39998:${TA}:nostr-user`),
+    DOG_BREED: keyAt(st, `39998:${TA}:dog-breed`),
+    TAPESTRY: keyAt(st, `39998:${TA}:tapestry`),
+    GRAPH_RULE: keyAt(st, `39998:${TA}:graph-rule`),
+    RT: keyAt(st, `39998:${TA}:relationship-type`),
+    REFERENCES: keyAt(st, `39999:${TA}:references-`),
+    AUTHORS: keyAt(st, `39999:${TA}:authors-`),
+    HAS_TAG: keyAt(st, `39999:${TA}:has-tag-`),
+    RULE: keyAt(st, `39999:${TA}:class-thread-acyclic-`),
+    NOSTR_SET: keyAt(st, `39999:${TA}:the-set-of-relationship-types-for-nostr`),
+    CORE_SET: keyAt(st, `39999:${TA}:the-set-of-relationship-types-for-core-nodes`),
+    FIELDS: keyAt(st, `39999:${TA}:the-set-of-neo4j-properties-that-are-also-fields`),
+    GPR: keyAt(st, `39999:${TA}:the-set-of-general-purpose-relays`),
+  };
+  const relSup = nodeAt(st, `39999:${TA}:relationship-superset`);
+  assert(relSup, 'SEEDED holds the relationship concept\'s superset');
+  const link = outOf(st, relSup, 'HAS_ELEMENT').find((n) => tagsOf(st, n).some((t) => t.type === 'nodeFrom'));
+  assert(link, 'SEEDED holds a node firmware installed for one of its set links');
+  sk.SETLINK = link.props.tapestryKey;
+  return { state: st, sk };
+});
+
+/** The installed-firmware list in `st` names `addresses` too. */
+function relist(st, addresses) {
+  const list = nodeAt(st, H.LIST);
+  assert(list, `the graph holds the installed-firmware list ${H.LIST}`);
+  const tag = outOf(st, list, 'HAS_TAG').find((t) => t.props.type === 'json');
+  const json = JSON.parse(tag.props.value);
+  for (const a of addresses) json.graph.nodes.push({ slug: a, uuid: a, name: a });
+  tag.props.value = JSON.stringify(json);
+}
+
+const gadget = once(async () => {
+  const { state } = await seeded();
+  const a = runOps(state, [post('gadget', 'create-concept', { name: 'gadget' }), post('widget', 'create-concept', { name: 'widget' })], { label: 'firmware-safety-gadget-' });
+  for (const id of ['gadget', 'widget']) assert(a.req(id).status === 200, `building GADGET: create-concept ${id} answered ${a.req(id).status} ${show(a.req(id).body).slice(0, 300)}`);
+  const st1 = a.state();
+  const G = data(a, 'gadget').concept.conceptHeader;
+  const W = data(a, 'widget').concept.conceptHeader;
+  const WS = data(a, 'widget').concept.nodes.superset;
+  const b = runOps(st1, [post('coat', 'add-property', { concept: G, name: 'coat', type: 'string' })], { label: 'firmware-safety-gadget-coat-' });
+  assert(b.req('coat').status === 200, `building GADGET: add-property coat answered ${b.req('coat').status} ${show(b.req('coat').body).slice(0, 300)}`);
+  const st2 = copy(b.state());
+  const coat = st2.nodes.find((n) => n.labels.includes('Property') && (n.props.name === 'coat' || n.props.tapestryValue === 'coat'));
+  assert(coat, 'building GADGET: the property coat has a node');
+  const header = nodeByKey(st2, G);
+  const sup = outOf(st2, header, 'IS_THE_CONCEPT_FOR')[0];
+  relist(st2, [header.props.uuid, sup.props.uuid]);
+  return { state: st2, k: { GADGET: G, WIDGET: W, WIDGET_SET: WS, COAT: coat.props.tapestryKey } };
+});
+
+/* ───────────────────────── the lock sites ───────────────────────── */
+
+/** Each request reaches one lock on FW, and the code it refuses with while safety is on. */
+function fwLocks(k) {
+  return [
+    [post('uc', 'update-concept', { concept: k.H_DOG, description: 'Dogs, edited.' }), 'firmware-concept'],
+    [post('dc', 'delete-concept', { concept: k.H_DOG }), 'firmware-concept'],
+    [post('dc-dry', 'delete-concept', { concept: k.H_DOG, dryRun: true }), 'firmware-concept'],
+    [post('declare', 'declare-shared', { concept: k.H_DOG }), 'firmware-concept'],
+    [post('defer', 'defer-sharing', { concept: k.H_DOG }), 'firmware-concept'],
+    [post('wire', 'wire-to-shared', { concept: k.H_DOG, target: `39998:${H.PEER}:dog` }), 'firmware-concept'],
+    [post('move', 'move-element', { node: k.ROVER, from: k.S_DOG, to: k.WORKING }), 'firmware-membership'],
+    [post('remove-listed', 'remove-from-concept', { node: k.LASSIE, concept: k.H_DOG }), 'firmware-membership'],
+    [post('remove-kept', 'remove-from-concept', { node: k.FIDO, concept: k.H_DOG }), 'firmware-membership'],
+    [post('unlink-listed', 'unlink-set', { set: k.WORKING, parent: k.S_DOG }), 'firmware-link'],
+    [post('unlink-kept', 'unlink-set', { set: k.GUARD, parent: k.WORKING }), 'firmware-link'],
+    [post('rename', 'update-node', { node: k.ROVER, name: 'Rover two' }), 'firmware-node'],
+    [post('fields', 'update-node', { node: k.ROVER, concept: k.H_DOG, fields: { description: 'A dog, edited.' } }), 'firmware-node'],
+    [post('delnode', 'delete-node', { node: k.FIDO }), 'firmware-node'],
+    [post('delnode-dry', 'delete-node', { node: k.FIDO, dryRun: true }), 'firmware-node'],
+    [post('delset', 'delete-set', { set: k.GUARD }), 'firmware-node'],
+    [post('delset-dry', 'delete-set', { set: k.GUARD, dryRun: true }), 'firmware-node'],
+  ];
+}
+const IMAGE_SCHEMA = { type: 'object', properties: { image: { type: 'object', properties: { name: { type: 'string' }, slug: { type: 'string' }, description: { type: 'string' } } } } };
+function seededLocks(sk) {
+  return [
+    [post('addprop', 'add-property', { concept: sk.IMAGE, name: 'coat', type: 'string' }), 'firmware-concept'],
+    [post('setschema', 'set-schema', { concept: sk.IMAGE, schema: IMAGE_SCHEMA }), 'firmware-concept'],
+    [post('setlink-rename', 'update-node', { node: sk.SETLINK, name: 'renamed link' }), 'firmware-node'],
+  ];
+}
+/** The load-bearing writes, each with acceptBreaking: while safety is on, the lock refuses them first. */
+function seededLoadBearingOn(sk) {
+  return [
+    [post('lb-dc-acc', 'delete-concept', { concept: sk.TAPESTRY, acceptBreaking: true }), 'firmware-concept'],
+    [post('lb-uc-acc', 'update-concept', { concept: sk.TAPESTRY, slug: 'tapestry-x', acceptBreaking: true }), 'firmware-concept'],
+    [post('lb-un-acc', 'update-node', { node: sk.AUTHORS, concept: sk.RT, fields: { alias: 'WROTE' }, acceptBreaking: true }), 'firmware-node'],
+    [post('lb-dn-acc', 'delete-node', { node: sk.REFERENCES, acceptBreaking: true }), 'firmware-node'],
+    [post('lb-ds-acc', 'delete-set', { set: sk.GPR, acceptBreaking: true }), 'firmware-node'],
+    [post('lb-uc', 'update-concept', { concept: sk.TAPESTRY, slug: 'tapestry-x' }), 'firmware-concept'],
+    [post('lb-dn', 'delete-node', { node: sk.REFERENCES }), 'firmware-node'],
+  ];
+}
+function gadgetLocks(k) {
+  return [
+    [post('gp-add', 'add-property', { concept: k.GADGET, name: 'size', type: 'string' }), 'firmware-concept'],
+    [post('gp-update', 'update-property', { property: k.COAT, type: 'number' }), 'firmware-concept'],
+    [post('gp-enumerate', 'enumerate', { property: k.COAT, source: k.WIDGET_SET }), 'firmware-concept'],
+    [post('gp-unenumerate', 'unenumerate', { property: k.COAT }), 'firmware-concept'],
+    [post('gp-remove', 'remove-property', { property: k.COAT }), 'firmware-concept'],
+  ];
+}
+/** The reads, first in a run, over FW as it was built. */
+function fwReads(k) {
+  return [
+    get('r-moves', 'list-element-moves', { node: k.ROVER }),
+    get('r-links', 'list-set-links', { concept: k.H_DOG }),
+    get('r-section', 'describe-section', { node: k.ROVER, concept: k.H_DOG }),
+    get('r-concept', 'describe-concept', { concept: k.H_DOG }),
+    get('r-node', 'describe-node', { node: k.ROVER }),
+    get('r-concepts', 'list-concepts', {}),
+  ];
+}
+
+const fwOn = {};
+const seededOn = {};
+const gadgetOn = {};
+for (const mode of ['absent', 'on', 'unreadable']) {
+  fwOn[mode] = once(async () => {
+    const { state, k } = await fw();
+    const reqs = [...fwReads(k), ...fwLocks(k).map(([q]) => q), ...(mode === 'absent' ? [LIST] : [])];
+    return runOps(state, reqs, { mode, label: `firmware-safety-fw-${mode}-` });
+  });
+  seededOn[mode] = once(async () => {
+    const { state, sk } = await seeded();
+    const reqs = [...seededLocks(sk), ...(mode === 'unreadable' ? [] : seededLoadBearingOn(sk))].map(([q]) => q);
+    return runOps(state, reqs, { mode, label: `firmware-safety-seeded-${mode}-` });
+  });
+  gadgetOn[mode] = once(async () => {
+    const { state, k } = await gadget();
+    return runOps(state, gadgetLocks(k).map(([q]) => q), { mode, label: `firmware-safety-gadget-${mode}-` });
+  });
+}
+
+/* ───────────────────────── FS — the helper ───────────────────────── */
+
+const helperChild = once(() => {
+  const dir = S.tmp('firmware-safety-helper-');
+  const file = path.join(dir, 'settings.json');
+  return H.inChild(async (ctx, args) => {
+    const out = {};
+    const write = (c) => { if (c === null) { try { fs.rmSync(args.file, { force: true }); } catch { /* none */ } } else fs.writeFileSync(args.file, c); };
+    try {
+      const FS = ctx.req('src/operations/catalog/graph/_firmwareSafety.js');
+      out.line = FS.SAFETY_LINE;
+      out.lb = FS.LOAD_BEARING ? { code: FS.LOAD_BEARING.code, status: FS.LOAD_BEARING.status, when: FS.LOAD_BEARING.when } : null;
+      out.locked = [];
+      for (const c of args.files) { write(c); out.locked.push(FS.firmwareLocked()); }
+      const r = FS.lockRefusal('firmware-node', 'rover is one of firmware\'s own elements. Nothing changed.', { input: 'node' });
+      out.refusal = { isRefusal: r && r.isRefusal === true, code: r && r.code, message: r && r.message, input: r && r.extra && r.extra.input };
+      write(JSON.stringify({ adminPubkeys: [args.admin] }));
+      const sw = ctx.req('src/api/firmware-safety');
+      const res = () => { const x = { statusCode: 200 }; x.status = (c) => { x.statusCode = c; return x; }; x.json = (b) => { x.body = b; return x; }; return x; };
+      out.viaRoute = [FS.firmwareLocked()];
+      await sw.handlePutFirmwareSafety({ method: 'PUT', body: { on: false }, session: {}, headers: {} }, res());
+      out.viaRoute.push(FS.firmwareLocked());
+      await sw.handlePutFirmwareSafety({ method: 'PUT', body: { on: true }, session: {}, headers: {} }, res());
+      out.viaRoute.push(FS.firmwareLocked());
+    } catch (e) { out.error = String((e && e.message) || e).split('\n')[0]; }
+    return out;
+  }, {
+    env: { TAPESTRY_SETTINGS_PATH: file },
+    args: {
+      file,
+      admin: S.ADMIN,
+      files: [null, '{"adminPubkeys":[]}', '{"firmwareSafety":{"on":false}}', '{"firmwareSafety":{"on":true}}', '{"firmwareSafety":{"on":false}}', '{broken', '{"firmwareSafety":{"on":false}}', '{"firmwareSafety":"off"}', '[]'],
+    },
+  });
+});
+const helperNeeds = (h, what) => assert(h.line !== undefined || !h.error, `src/operations/catalog/graph/_firmwareSafety.js must load (ADR § 2, ${what}): ${h.error}`);
+
+test('FS1 [ADR § 2, § 3]: the helper holds the line word for word, and declares LOAD_BEARING as load-bearing, 409, with a when', async () => {
+  const h = await helperChild();
+  helperNeeds(h, 'SAFETY_LINE and LOAD_BEARING');
+  assert(h.line === SAFETY_LINE, `SAFETY_LINE must be ${show(SAFETY_LINE)}; got ${show(h.line)}`);
+  assert(h.lb && h.lb.code === 'load-bearing' && h.lb.status === 409 && typeof h.lb.when === 'string' && h.lb.when.length > 20, `LOAD_BEARING must be { code: 'load-bearing', status: 409, when: <words> }; got ${show(h.lb)}`);
+});
+
+test('FS2 [AC-1, AC-3; ADR § 2]: firmwareLocked() reads the switch at every call: locked with no file, no choice, on, broken or malformed; open only for on === false; no restart between', async () => {
+  const h = await helperChild();
+  helperNeeds(h, 'firmwareLocked');
+  const want = [true, true, false, true, false, true, false, true, true];
+  assert(show(h.locked) === show(want), `for no file, no choice, off, on, off, broken, off, "off" and [], firmwareLocked() must answer ${show(want)}; got ${show(h.locked)} (${h.error || 'no error'})`);
+});
+
+test('FS3 [AC-3; ADR § 1, § 2]: lockRefusal keeps the code and input and adds the line after the words; a PUT through the route\'s handler reaches the next firmwareLocked()', async () => {
+  const h = await helperChild();
+  helperNeeds(h, 'lockRefusal');
+  const r = h.refusal || {};
+  const want = `rover is one of firmware's own elements. Nothing changed. ${SAFETY_LINE}`;
+  assert(r.isRefusal && r.code === 'firmware-node' && r.input === 'node' && r.message === want, `lockRefusal('firmware-node', words, { input: 'node' }) must be a refusal, firmware-node, input node, message ${show(want)}; got ${show(r)}`);
+  assert(show(h.viaRoute) === show([true, false, true]), `locked, then PUT { on: false }, then PUT { on: true }: firmwareLocked() must answer [true, false, true]; got ${show(h.viaRoute)} (${h.error || 'no error'})`);
+});
+
+/* ───────────────────────── L1 — safety on: the locks, with the line ───────────────────────── */
+
+async function expectLocked(mode) {
+  const { state: fwState, k } = await fw();
+  const { state: sState, sk } = await seeded();
+  const { state: gState, k: gk } = await gadget();
+  const problems = [];
+  const a = await fwOn[mode]();
+  for (const [q, code] of fwLocks(k)) problems.push(...lockProblems(a, q.id, code));
+  if (graphOf(a.state()) !== graphOf(fwState)) problems.push('FW: the graph must be as it was');
+  const b = await seededOn[mode]();
+  for (const [q, code] of [...seededLocks(sk), ...(mode === 'unreadable' ? [] : seededLoadBearingOn(sk))]) problems.push(...lockProblems(b, q.id, code));
+  if (graphOf(b.state()) !== graphOf(sState)) problems.push('SEEDED: the graph must be as it was');
+  const c = await gadgetOn[mode]();
+  for (const [q, code] of gadgetLocks(gk)) problems.push(...lockProblems(c, q.id, code));
+  if (graphOf(c.state()) !== graphOf(gState)) problems.push('GADGET: the graph must be as it was');
+  check(problems);
+}
+
+test('L1a [AC-1; ADR § 2, § 5]: with no choice stored, every lock site refuses with today\'s code, 409, its words ending with the line once, and nothing changes; a load-bearing write\'s acceptBreaking changes nothing', async () => {
+  await expectLocked('absent');
+});
+
+test('L1b [AC-1, AC-10]: with firmwareSafety { on: true }, every lock site refuses the same way', async () => {
+  await expectLocked('on');
+});
+
+test('L1c [AC-1; ADR § 1 row 1]: with a settings file that doesn\'t parse, every lock site refuses the same way: safety fails safe', async () => {
+  await expectLocked('unreadable');
+});
+
+test('L1d [AC-1; ADR § 2]: unread (the list\'s load failed), safety on: one of the assistant\'s own nodes is refused firmware-node with the line; nothing changes', async () => {
+  const { state, k, at } = await fw();
+  const a = runOps(state, [post('unread', 'update-node', { node: k.REX, name: 'Rexy' })], { firmwareList: false, graphFailures: { failReads: { times: 1 } }, firmwareLoad: 'through-graph', label: 'firmware-safety-unread-on-' });
+  check(lockProblems(a, 'unread', 'firmware-node'));
+  assert(nodeAt(a.state(), at.REX).props.name === nodeAt(state, at.REX).props.name, 'REX is unchanged');
+});
+
+/* ───────────────────────── L2 — safety on: the reads as today ───────────────────────── */
+
+function readsLocked(a, label) {
+  const problems = [];
+  const moves = show(data(a, 'r-moves'));
+  if (!moves.includes('"refused":"firmware-membership"')) problems.push(`${label} list-element-moves: ROVER's move out of dog's superset is refused firmware-membership; got ${moves.slice(0, 500)}`);
+  const sets = data(a, 'r-links').sets || [];
+  if (!sets.some((s) => (s.links || []).some((l) => l.firmware === true))) problems.push(`${label} list-set-links: firmware's links say firmware: true; got ${show(sets).slice(0, 400)}`);
+  if (!sets.some((s) => s.deleteRefused === 'firmware-node')) problems.push(`${label} list-set-links: a firmware set's deleteRefused is firmware-node; got ${show(sets).slice(0, 400)}`);
+  const sec = data(a, 'r-section');
+  if (!(sec.rename === 'firmware-node' && sec.fields === 'firmware-node' && sec.whose === 'firmware' && sec.keptIn === 'beside')) problems.push(`${label} describe-section: ROVER's rename and fields are firmware-node, whose firmware, kept beside; got ${show(sec).slice(0, 400)}`);
+  const problemsOf = data(a, 'r-concept').problems || [];
+  const behind = problemsOf.find((p) => p.code === 'tree-behind-schema');
+  if (!behind || !/firmware-concept/.test(behind.message)) problems.push(`${label} describe-concept: dog's tree-behind-schema says the property writes leave a firmware concept's tree as it is; got ${show(problemsOf).slice(0, 400)}`);
+  return problems;
+}
+
+test('L2 [AC-1, AC-6]: with safety on (no choice stored, or on), the three reads and describe-concept answer as today', async () => {
+  const problems = [];
+  for (const mode of ['absent', 'on']) {
+    const a = await fwOn[mode]();
+    for (const id of ['r-moves', 'r-links', 'r-section', 'r-concept']) problems.push(...okProblems(a, id).map((p) => `${mode}: ${p}`));
+    problems.push(...readsLocked(a, mode));
+  }
+  check(problems);
+});
+
+/* ───────────────────────── L3 — safety off: the writes go through, for each caller ───────────────────────── */
+
+/** The writes on FW each caller makes, in order, with the operation each records. */
+function fwWrites(k, c) {
+  return [
+    [post('uc', 'update-concept', { concept: k.H_DOG, description: 'Dogs, edited.' }, c), 'update-concept'],
+    [post('wire', 'wire-to-shared', { concept: k.H_DOG, target: `39998:${H.PEER}:dog` }, c), 'wire-to-shared'],
+    [post('move', 'move-element', { node: k.ROVER, from: k.S_DOG, to: k.WORKING }, c), 'move-element'],
+    [post('remove-listed', 'remove-from-concept', { node: k.LASSIE, concept: k.H_DOG }, c), 'remove-from-concept'],
+    [post('unlink-listed', 'unlink-set', { set: k.WORKING, parent: k.S_DOG }, c), 'unlink-set'],
+    [post('rename', 'update-node', { node: k.ROVER, name: 'Rover two' }, c), 'update-node'],
+    [post('fields', 'update-node', { node: k.ROVER, concept: k.H_DOG, fields: { description: 'A dog, edited.' } }, c), 'update-node'],
+    [post('delnode', 'delete-node', { node: k.FIDO }, c), 'delete-node'],
+    [post('dc-dry', 'delete-concept', { concept: k.H_DOG, dryRun: true }, c), null],
+  ];
+}
+function seededWrites(sk, c) {
+  return [
+    [post('addprop', 'add-property', { concept: sk.IMAGE, name: 'coat', type: 'string' }, c), 'add-property'],
+    [post('defer', 'defer-sharing', { concept: sk.DOG_BREED }, c), 'defer-sharing'],
+    [post('declare', 'declare-shared', { concept: sk.NOSTR_USER }, c), 'declare-shared'],
+    [post('setlink-rename', 'update-node', { node: sk.SETLINK, name: 'renamed link' }, c), 'update-node'],
+  ];
+}
+function gadgetWrites(k, c) {
+  return [
+    [post('gp-update', 'update-property', { property: k.COAT, type: 'number' }, c), 'update-property'],
+    [post('gp-remove', 'remove-property', { property: k.COAT }, c), 'remove-property'],
+  ];
+}
+
+const fwOff = {};
+const seededOff = {};
+const gadgetOff = {};
+for (const c of CALLERS) {
+  fwOff[c] = once(async () => {
+    const { state, k } = await fw();
+    const extra = c === 'owner' ? [
+      // L5: a section the instance keeps beside ROVER, toy's, made by add-to-concept, then changed beside it
+      post('add-toy', 'add-to-concept', { node: k.ROVER, concept: k.H_TOY, fields: { description: 'a toy too' }, tolerate: true }),
+      post('fields-beside', 'update-node', { node: k.ROVER, concept: k.H_TOY, fields: { description: 'a toy, edited' }, tolerate: true }),
+      // L9: a firmware set's delete (open question Q1 in the plan), and the owner's own deletes, acceptBreaking ignored
+      post('delset', 'delete-set', { set: k.GUARD }),
+      post('own-delnode', 'delete-node', { node: k.REX, acceptBreaking: true }),
+      post('own-delset', 'delete-set', { set: k.PLUSH }),
+    ] : [];
+    const reqs = [...(c === 'owner' ? fwReads(k) : []), ...fwWrites(k, c).map(([q]) => q), ...extra];
+    return runOps(state, reqs, { mode: 'off', label: `firmware-safety-fw-off-${c}-` });
+  });
+  seededOff[c] = once(async () => {
+    const { state, sk } = await seeded();
+    const extra = c === 'owner' ? [post('dc-list', 'delete-concept', { concept: sk.LIST_C })] : [];
+    return runOps(state, [...seededWrites(sk, c).map(([q]) => q), ...extra], { mode: 'off', label: `firmware-safety-seeded-off-${c}-` });
+  });
+  gadgetOff[c] = once(async () => {
+    const { state, k } = await gadget();
+    const extra = c === 'owner' ? [post('own-dc', 'delete-concept', { concept: k.WIDGET })] : [];
+    return runOps(state, [...gadgetWrites(k, c).map(([q]) => q), ...extra], { mode: 'off', label: `firmware-safety-gadget-off-${c}-` });
+  });
+}
+
+/** Each write answered 200, and recorded a change entry of its operation, by the caller's role. */
+function wroteProblems(a, writes, c) {
+  const problems = [];
+  const st = a.state();
+  for (const [q, op] of writes) {
+    problems.push(...okProblems(a, q.id).map((p) => `${c}: ${p}`));
+    if (op && !entriesFor(st, op).some((e) => e.byRole === c)) problems.push(`${c}: ${q.id} must record a change entry of graph ${op} by ${c}; entries: ${show(entries(st).map((e) => [e.operation, e.byRole]))}`);
+  }
+  return problems;
+}
+
+test('L3a [AC-5; ADR § 2]: safety off, the owner, an admin and the instance itself each change, share, move, take out, unlink, rename and delete firmware\'s dog and its items on FW, each keeping its change entry; a dry run of its delete passes the lock', async () => {
+  const { k } = await fw();
+  const problems = [];
+  for (const c of CALLERS) {
+    const a = await fwOff[c]();
+    problems.push(...wroteProblems(a, fwWrites(k, c), c));
+    const dry = a.req('dc-dry');
+    if (dry.status === 200 && !['blocked', 'would-delete'].includes((dry.body.data || {}).outcome)) problems.push(`${c}: dc-dry answers blocked or would-delete; got ${show(dry.body.data).slice(0, 200)}`);
+    const st = a.state();
+    if (!linked(st, k.WORKING, 'HAS_ELEMENT', k.ROVER) || linked(st, k.S_DOG, 'HAS_ELEMENT', k.ROVER)) problems.push(`${c}: ROVER moved from dog's superset into working dogs`);
+    if (linked(st, k.HERDING, 'HAS_ELEMENT', k.LASSIE)) problems.push(`${c}: LASSIE is out of dog`);
+    if (linked(st, k.S_DOG, 'IS_A_SUPERSET_OF', k.WORKING)) problems.push(`${c}: working dogs is no longer under dog's superset`);
+    if (nodeByKey(st, k.FIDO)) problems.push(`${c}: FIDO is deleted`);
+    const rover = nodeByKey(st, k.ROVER);
+    if (!rover || rover.props.name !== 'Rover two') problems.push(`${c}: ROVER is named Rover two; got ${show(rover && rover.props.name)}`);
+  }
+  check(problems);
+});
+
+test('L3b [AC-5]: safety off, each caller makes a firmware concept\'s property write (add-property) and its sharing writes (defer-sharing, declare-shared) on SEEDED, and renames a set link\'s node', async () => {
+  const { sk } = await seeded();
+  const problems = [];
+  for (const c of CALLERS) problems.push(...wroteProblems(await seededOff[c](), seededWrites(sk, c), c));
+  check(problems);
+});
+
+test('L3c [AC-5]: safety off, each caller changes and takes out a firmware concept\'s property (update-property, remove-property) on GADGET', async () => {
+  const { k } = await gadget();
+  const problems = [];
+  for (const c of CALLERS) problems.push(...wroteProblems(await gadgetOff[c](), gadgetWrites(k, c), c));
+  check(problems);
+});
+
+test('L3d [AC-5; ADR § 2 "unread"]: unread (the list\'s load failed), safety off: one of the assistant\'s own nodes, counted firmware\'s, is renamed', async () => {
+  const { state, k, at } = await fw();
+  const a = runOps(state, [post('unread', 'update-node', { node: k.REX, name: 'Rexy' })], { mode: 'off', firmwareList: false, graphFailures: { failReads: { times: 1 } }, firmwareLoad: 'through-graph', label: 'firmware-safety-unread-off-' });
+  check(okProblems(a, 'unread'));
+  assert(nodeAt(a.state(), at.REX).props.name === 'Rexy', `REX is renamed Rexy; got ${show(nodeAt(a.state(), at.REX).props.name)}`);
+});
+
+test('L3e [AC-5, AC-6; plan question Q1]: safety off, a firmware set (GUARD) and a firmware concept (list) are deleted by delete-set and delete-concept, past the installed-firmware list that names them', async () => {
+  const problems = [];
+  const a = await fwOff.owner();
+  problems.push(...okProblems(a, 'delset'));
+  const { k } = await fw();
+  if (nodeByKey(a.state(), k.GUARD)) problems.push('GUARD is deleted');
+  const b = await seededOff.owner();
+  problems.push(...okProblems(b, 'dc-list'));
+  check(problems);
+});
+
+/* ───────────────────────── L4 — the switch flipped between calls ───────────────────────── */
+
+const flipRun = once(async () => {
+  const { state, k } = await fw();
+  return runOps(state, [
+    post('f1-on', 'update-node', { node: k.ROVER, name: 'Rover two' }, 'owner', 'on'),
+    post('f2-off', 'update-node', { node: k.ROVER, name: 'Rover two' }, 'owner', 'off'),
+    post('f3-off', 'move-element', { node: k.ROVER, from: k.S_DOG, to: k.WORKING }, 'admin', 'off'),
+    post('f4-off', 'remove-from-concept', { node: k.LASSIE, concept: k.H_DOG }, 'local', 'off'),
+    post('f5-on', 'update-node', { node: k.ROVER, name: 'Rover three' }, 'owner', 'on'),
+    post('f6-on', 'update-node', { node: k.ROVER, name: 'Rover three' }, 'admin', 'on'),
+    post('f7-on', 'delete-node', { node: k.ROVER }, 'local', 'on'),
+    post('f8-on', 'unlink-set', { set: k.WORKING, parent: k.S_DOG }, 'admin', 'on'),
+    post('f9-on', 'update-concept', { concept: k.H_DOG, description: 'Dogs, edited.' }, 'local', 'on'),
+    post('f10-absent', 'update-node', { node: k.ROVER, name: 'Rover three' }, 'owner', 'absent'),
+  ], { mode: 'absent', flip: true, label: 'firmware-safety-flip-' });
+});
+
+test('L4a [AC-3]: the switch reaches the very next graph operation, with no restart: on refuses, off goes through', async () => {
+  const a = await flipRun();
+  check([...lockProblems(a, 'f1-on', 'firmware-node'), ...okProblems(a, 'f2-off'), ...okProblems(a, 'f3-off'), ...okProblems(a, 'f4-off')]);
+});
+
+test('L4b [AC-10]: turned back on, the four locks return at the next write for every caller, a firmware item edited while off is refused in its edited state, and every edit stays', async () => {
+  const { k } = await fw();
+  const a = await flipRun();
+  const problems = [
+    ...lockProblems(a, 'f5-on', 'firmware-node'), ...lockProblems(a, 'f6-on', 'firmware-node'), ...lockProblems(a, 'f7-on', 'firmware-node'),
+    ...lockProblems(a, 'f8-on', 'firmware-link'), ...lockProblems(a, 'f9-on', 'firmware-concept'), ...lockProblems(a, 'f10-absent', 'firmware-node'),
+  ];
+  if (!String(a.req('f5-on').body && a.req('f5-on').body.error).includes('Rover two')) problems.push(`f5-on names ROVER as it now is, Rover two; got ${show(a.req('f5-on').body && a.req('f5-on').body.error)}`);
+  const st = a.state();
+  const rover = nodeByKey(st, k.ROVER);
+  if (!rover || rover.props.name !== 'Rover two') problems.push(`ROVER stays Rover two; got ${show(rover && rover.props.name)}`);
+  if (!linked(st, k.WORKING, 'HAS_ELEMENT', k.ROVER)) problems.push('ROVER stays in working dogs');
+  if (linked(st, k.HERDING, 'HAS_ELEMENT', k.LASSIE)) problems.push('LASSIE stays out of dog');
+  if (!linked(st, k.S_DOG, 'IS_A_SUPERSET_OF', k.WORKING)) problems.push('working dogs stays under dog\'s superset');
+  const got = entries(st).map((e) => [e.operation, e.byRole]).sort();
+  const want = [['graph move-element', 'admin'], ['graph remove-from-concept', 'local'], ['graph update-node', 'owner']];
+  if (show(got) !== show(want)) problems.push(`the three writes made while off, and only they, are recorded; got ${show(got)}`);
+  check(problems);
+});
+
+/* ───────────────────────── L5 — update-node writes firmware's element in place ───────────────────────── */
+
+test('L5a [ADR § 2]: safety off, a section only firmware\'s element\'s json tag holds changes there, recorded field-changed with no property, as for an own node', async () => {
+  const { k } = await fw();
+  const a = await fwOff.owner();
+  const st = a.state();
+  const e = entriesFor(st, 'update-node').map((x) => x.changes).flat().filter((c) => c && c.change === 'field-changed' && c.node === k.ROVER && c.concept === k.H_DOG);
+  assert(e.length === 1 && e[0].field === 'description' && e[0].now === 'A dog, edited.' && !('property' in e[0]), `one field-changed for ROVER's dog section, description, now "A dog, edited.", with no property; got ${show(e)}`);
+  const rover = nodeByKey(st, k.ROVER);
+  const j = jsonOf(st, rover);
+  assert(j && j.dog && j.dog.description === 'A dog, edited.', `ROVER's json tag holds the new description; got ${show(j && j.dog)}`);
+  const own = ownSections(rover) || {};
+  assert(!own.dog, `the dog section isn't moved beside ROVER; tapestryOwnSections holds ${show(own)}`);
+});
+
+test('L5b [ADR § 2]: safety off, a section the instance keeps beside firmware\'s element still changes beside it, recorded with property tapestryOwnSections; the two never trade places', async () => {
+  const { k } = await fw();
+  const a = await fwOff.owner();
+  check([...okProblems(a, 'add-toy'), ...okProblems(a, 'fields-beside')]);
+  const st = a.state();
+  const e = entriesFor(st, 'update-node').map((x) => x.changes).flat().filter((c) => c && c.change === 'field-changed' && c.node === k.ROVER && c.concept === k.H_TOY);
+  assert(e.length === 1 && e[0].property === 'tapestryOwnSections', `one field-changed for ROVER's toy section, with property tapestryOwnSections; got ${show(e)}`);
+  const rover = nodeByKey(st, k.ROVER);
+  const own = ownSections(rover) || {};
+  const j = jsonOf(st, rover) || {};
+  assert(own.toy && own.toy.description === 'a toy, edited' && !j.toy, `toy's section stays beside ROVER, changed, and not in its json tag; beside ${show(own)}, json tag keys ${show(Object.keys(j))}`);
+});
+
+test('L5c [ADR § 2]: safety off, a rename of firmware\'s element changes its name and tapestryValue, recorded node-renamed; a set link\'s node is renamed whole', async () => {
+  const { k } = await fw();
+  const { sk } = await seeded();
+  const a = await fwOff.owner();
+  const st = a.state();
+  const renamed = entriesFor(st, 'update-node').map((x) => x.changes).flat().filter((c) => c && c.change === 'node-renamed' && c.node === k.ROVER);
+  assert(renamed.length === 1 && renamed[0].was === 'rover' && renamed[0].now === 'Rover two', `node-renamed rover → Rover two; got ${show(renamed)}`);
+  const rover = nodeByKey(st, k.ROVER);
+  assert(rover.props.tapestryValue === 'Rover two', `ROVER's tapestryValue is Rover two; got ${show(rover.props.tapestryValue)}`);
+  const b = await seededOff.owner();
+  const link = nodeByKey(b.state(), sk.SETLINK);
+  const nameTag = link && tagsOf(b.state(), link).find((t) => t.type === 'name');
+  assert(link && link.props.name === 'renamed link' && nameTag && nameTag.value === 'renamed link', `the set link's node is named renamed link, its name tag too; got ${show(link && link.props.name)} / ${show(nameTag)}`);
+});
+
+/* ───────────────────────── L6 — safety off: the reads match ───────────────────────── */
+
+test('L6a [AC-6; ADR § 4]: safety off, list-element-moves refuses no firmware membership, list-set-links reports no firmware link or firmware-node delete, describe-section offers ROVER\'s rename and fields', async () => {
+  const a = await fwOff.owner();
+  const problems = [];
+  for (const id of ['r-moves', 'r-links', 'r-section']) problems.push(...okProblems(a, id));
+  const moves = show(data(a, 'r-moves'));
+  if (moves.includes('firmware-membership')) problems.push(`list-element-moves refuses no move firmware-membership; got ${moves.slice(0, 500)}`);
+  const sets = data(a, 'r-links').sets || [];
+  if (sets.some((s) => (s.links || []).some((l) => l.firmware !== false))) problems.push(`list-set-links: every link says firmware: false; got ${show(sets).slice(0, 500)}`);
+  if (sets.some((s) => s.deleteRefused === 'firmware-node' || (s.links || []).some((l) => l.parentRefused === 'firmware-node'))) problems.push(`list-set-links: no firmware-node refusal; got ${show(sets).slice(0, 500)}`);
+  const sec = data(a, 'r-section');
+  if (!(sec.rename === 'yes' && sec.fields === 'yes')) problems.push(`describe-section: ROVER's rename and fields are yes; got ${show(sec).slice(0, 400)}`);
+  check(problems);
+});
+
+test('L6b [AC-6; ADR § 4]: the facts stay with safety off: describe-section\'s whose firmware and kept beside, describe-node and list-concepts answer as with safety on, describe-concept\'s firmware', async () => {
+  const off = await fwOff.owner();
+  const on = await fwOn.absent();
+  const problems = [];
+  const sec = data(off, 'r-section');
+  if (!(sec.whose === 'firmware' && sec.keptIn === 'beside')) problems.push(`describe-section: whose firmware, kept beside; got ${show(sec).slice(0, 300)}`);
+  for (const id of ['r-node', 'r-concepts']) if (show(data(off, id)) !== show(data(on, id))) problems.push(`${id} answers the same, safety on or off; off ${show(data(off, id)).slice(0, 300)} vs on ${show(data(on, id)).slice(0, 300)}`);
+  if (data(off, 'r-concept').firmware !== true || data(on, 'r-concept').firmware !== true) problems.push(`describe-concept: dog's firmware is true either way; got ${show([data(off, 'r-concept').firmware, data(on, 'r-concept').firmware])}`);
+  check(problems);
+});
+
+test('L6c [AC-6; ADR § 4]: safety off, describe-concept counts firmware\'s dog writable: its tree-behind-schema says the next property write catches the tree up', async () => {
+  const a = await fwOff.owner();
+  const behind = (data(a, 'r-concept').problems || []).find((p) => p.code === 'tree-behind-schema');
+  assert(behind && /The next property write/.test(behind.message) && !/firmware-concept/.test(behind.message), `dog's tree-behind-schema, safety off, reads as a writable concept's; got ${show(behind)}`);
+});
+
+/* ───────────────────────── L7 — still guarded ───────────────────────── */
+
+/** Each pair answers the same, the first with safety on, the second off; and the run changed nothing. */
+function samePairs(a, ids, before) {
+  const problems = [];
+  for (const [id, code] of ids) {
+    const on = a.req(`${id}-on`);
+    const off = a.req(`${id}-off`);
+    if (on.body && on.body.code !== code) problems.push(`${id}: with safety on it is refused ${code} today; got ${on.status} ${show(on.body).slice(0, 300)}`);
+    if (on.status !== off.status || show(on.body) !== show(off.body)) problems.push(`${id}: answers the same with safety off; on ${on.status} ${show(on.body).slice(0, 300)}, off ${off.status} ${show(off.body).slice(0, 300)}`);
+  }
+  if (before !== undefined && graphOf(a.state()) !== before) problems.push('the graph must be as it was');
+  return problems;
+}
+const pair = (id, name, body, caller = 'owner') => [post(`${id}-on`, name, body, caller, 'on'), post(`${id}-off`, name, body, caller, 'off')];
+
+test('L7a [AC-7]: firmware-prunes, firmware-slug, reserved-key and made-elsewhere answer the same with safety off', async () => {
+  const { state, k } = await fw();
+  const a = runOps(state, [
+    ...pair('prunes', 'link-set', { parent: k.S_DOG, set: k.HERDING }),
+    ...pair('slug', 'update-concept', { concept: k.H_TOY, slug: 'graph' }),
+    ...pair('reserved', 'update-node', { node: k.REX, concept: k.WORD, fields: { description: 'a word' } }),
+    ...pair('elsewhere', 'update-node', { node: k.WORKING, name: 'working dogs two' }),
+  ], { flip: true, label: 'firmware-safety-guarded-fw-' });
+  check(samePairs(a, [['prunes', 'firmware-prunes'], ['slug', 'firmware-slug'], ['reserved', 'reserved-key'], ['elsewhere', 'made-elsewhere']], graphOf(state)));
+});
+
+test('L7b [AC-7; ADR § 6]: the graph rules, firmware\'s graph-rule elements, are refused the same with safety off: renamed, deleted, taken out', async () => {
+  const { state, sk } = await seeded();
+  const a = runOps(state, [
+    ...pair('rule-rename', 'update-node', { node: sk.RULE, name: 'acyclic' }),
+    ...pair('rule-delete', 'delete-node', { node: sk.RULE }),
+    ...pair('rule-remove', 'remove-from-concept', { node: sk.RULE, concept: sk.GRAPH_RULE }),
+  ], { flip: true, label: 'firmware-safety-guarded-rules-' });
+  check(samePairs(a, [['rule-rename', 'made-elsewhere'], ['rule-delete', 'made-elsewhere'], ['rule-remove', a.req('rule-remove-on').body && a.req('rule-remove-on').body.code]], graphOf(state)));
+  const code = a.req('rule-remove-on').body && a.req('rule-remove-on').body.code;
+  assert(a.req('rule-remove-on').status === 409 && code !== 'firmware-membership', `taking a rule out of graph rule is refused before firmware's lock (made-elsewhere or the like), never firmware-membership; got ${a.req('rule-remove-on').status} ${code}`);
+});
+
+test('L7c [AC-7]: an owner\'s protected concept refuses an admin\'s write the same with safety off (protected-concept)', async () => {
+  const { state, k } = await P.world();
+  const a = runOps(state, pair('protected', 'create-element', P.element(k.toy.conceptHeader, 'Rex'), 'admin'), { flip: true, label: 'firmware-safety-guarded-protected-' });
+  const problems = [];
+  for (const id of ['protected-on', 'protected-off']) if (a.req(id).status !== 403 || (a.req(id).body || {}).code !== 'protected-concept') problems.push(`${id}: 403 protected-concept; got ${a.req(id).status} ${show(a.req(id).body).slice(0, 300)}`);
+  problems.push(...samePairs(a, [['protected', 'protected-concept']]));
+  if (entries(a.state()).length !== entries(state).length) problems.push('no change entry is recorded');
+  check(problems);
+});
+
+test('L7d [AC-7]: another author\'s membership (author-claim) and set link (peer-link) are refused the same with safety off', async () => {
+  const seed = await M.seedMemberships();
+  const mFile = seed.file(S.tmp('firmware-safety-claim-'));
+  const mBefore = graphOf(S.readState(mFile));
+  const a = runFile(mFile, pair('claim', 'remove-from-concept', { node: seed.keys.peerItem, concept: seed.keys.beagle }), { flip: true, firmwareList: M.firmwareListOf(seed.state) });
+  const g = CT.unlinkSetGraph();
+  const cFile = g.file(S.tmp('firmware-safety-peer-'));
+  const cBefore = graphOf(S.readState(cFile));
+  const links = CT.firmwareDefinition().links;
+  const nodes = new Set();
+  const relationships = [];
+  for (const l of links) {
+    const from = g.uuids[l.parent];
+    const to = g.uuids[l.set];
+    if (!from || !to) continue;
+    nodes.add(from); nodes.add(to);
+    relationships.push({ nodeFrom: { slug: from }, relationshipType: { slug: 'IS_A_SUPERSET_OF' }, nodeTo: { slug: to } });
+  }
+  const b = runFile(cFile, pair('peer', 'unlink-set', { set: g.keys.Songbirds, parent: g.keys.Birds }), { flip: true, firmwareList: { nodes: [...nodes], relationships } });
+  check([...samePairs(a, [['claim', 'author-claim']], mBefore), ...samePairs(b, [['peer', 'peer-link']], cBefore)]);
+});
+
+test('L7e [AC-7]: with no installed-firmware list, a write is refused firmware-unlisted the same with safety off', async () => {
+  const { state, keys: k } = await H.fwNoList();
+  const a = runOps(state, pair('unlisted', 'update-node', { node: k.REX, name: 'Rexy' }), { flip: true, firmwareList: false, label: 'firmware-safety-guarded-unlisted-' });
+  check(samePairs(a, [['unlisted', 'firmware-unlisted']], graphOf(state)));
+});
+
+/* ───────────────────────── L8 — the load-bearing few ───────────────────────── */
+
+const loadBearingRun = once(async () => {
+  const { state, sk } = await seeded();
+  return runOps(state, [
+    post('lb-dc', 'delete-concept', { concept: sk.TAPESTRY }),
+    post('lb-dc-dry', 'delete-concept', { concept: sk.TAPESTRY, dryRun: true }),
+    post('lb-dc-acc', 'delete-concept', { concept: sk.TAPESTRY, dryRun: true, acceptBreaking: true }),
+    post('lb-gr-slug', 'update-concept', { concept: sk.GRAPH_RULE, slug: 'graph-rule-x' }),
+    post('lb-uc', 'update-concept', { concept: sk.TAPESTRY, slug: 'tapestry-x' }),
+    post('lb-uc-desc', 'update-concept', { concept: sk.TAPESTRY, description: 'Tapestries, edited.' }),
+    post('lb-uc-acc', 'update-concept', { concept: sk.TAPESTRY, slug: 'tapestry-x', acceptBreaking: true }),
+    post('lb-un-alias', 'update-node', { node: sk.REFERENCES, concept: sk.RT, fields: { alias: 'REFS' } }),
+    post('lb-un-cat', 'update-node', { node: sk.AUTHORS, concept: sk.RT, fields: { category: 'custom' } }),
+    post('lb-un-slug', 'update-node', { node: sk.HAS_TAG, concept: sk.RT, fields: { slug: 'has-tag' } }),
+    post('lb-un-desc', 'update-node', { node: sk.HAS_TAG, concept: sk.RT, fields: { description: 'Connects, edited.' } }),
+    post('lb-un-desc-acc', 'update-node', { node: sk.HAS_TAG, concept: sk.RT, fields: { description: 'Connects, edited again.' }, acceptBreaking: true }),
+    post('lb-un-acc', 'update-node', { node: sk.AUTHORS, concept: sk.RT, fields: { alias: 'WROTE' }, acceptBreaking: true }),
+    post('lb-mv', 'move-element', { node: sk.REFERENCES, from: sk.NOSTR_SET, to: sk.CORE_SET }),
+    post('lb-dn', 'delete-node', { node: sk.REFERENCES }),
+    post('lb-dn-dry', 'delete-node', { node: sk.REFERENCES, dryRun: true }),
+    post('lb-ds-fields', 'delete-set', { set: sk.FIELDS }),
+    post('lb-ds-fields-dry', 'delete-set', { set: sk.FIELDS, dryRun: true }),
+    post('lb-ds-gpr', 'delete-set', { set: sk.GPR }),
+    post('lb-ds-gpr-acc', 'delete-set', { set: sk.GPR, acceptBreaking: true }),
+    post('lb-dn-acc', 'delete-node', { node: sk.REFERENCES, acceptBreaking: true }),
+  ], { mode: 'off', label: 'firmware-safety-load-bearing-' });
+});
+function loadBearingProblems(a, id, label) {
+  const r = a.req(id);
+  if (!(r.status === 409 && r.body && r.body.code === 'load-bearing')) return [`${id}: expected 409 load-bearing; got ${r.status} ${show(r.body).slice(0, 300)}`];
+  const problems = [];
+  if (r.body.input !== 'acceptBreaking') problems.push(`${id}: the refusal names the input acceptBreaking; got ${show(r.body.input)}`);
+  if (!String(r.body.error).includes(label)) problems.push(`${id}: the refusal names what it is about, ${label}; got ${show(r.body.error)}`);
+  return problems;
+}
+
+test('L8a [AC-8; ADR § 3]: safety off, deleting a kernel concept or changing its slug is refused load-bearing, dry run too, naming it and acceptBreaking; its description changes freely', async () => {
+  const a = await loadBearingRun();
+  const T = `39998:${TA}:tapestry`;
+  check([
+    ...loadBearingProblems(a, 'lb-dc', T), ...loadBearingProblems(a, 'lb-dc-dry', T),
+    ...loadBearingProblems(a, 'lb-uc', T), ...loadBearingProblems(a, 'lb-gr-slug', `39998:${TA}:graph-rule`),
+    ...okProblems(a, 'lb-uc-desc'),
+  ]);
+});
+
+test('L8b [AC-8]: with acceptBreaking, a kernel concept\'s slug changes, and its delete goes on to the checks after the load-bearing one', async () => {
+  const { sk } = await seeded();
+  const a = await loadBearingRun();
+  const problems = [...okProblems(a, 'lb-uc-acc')];
+  const h = nodeByKey(a.state(), sk.TAPESTRY);
+  const slugOf = (n) => n && (n.props.slug || (jsonOf(a.state(), n) || {}).conceptHeader && jsonOf(a.state(), n).conceptHeader.slug);
+  if (slugOf(h) !== 'tapestry-x' && !show(data(a, 'lb-uc-acc')).includes('tapestry-x')) problems.push(`tapestry's slug is tapestry-x; got ${show(slugOf(h))}`);
+  const acc = a.req('lb-dc-acc');
+  if (acc.body && ['load-bearing', 'firmware-concept', 'unknown-input'].includes(acc.body.code)) problems.push(`lb-dc-acc: with acceptBreaking the delete passes the load-bearing check to the ones after it; got ${acc.status} ${show(acc.body).slice(0, 300)}`);
+  check(problems);
+});
+
+test('L8c [AC-8]: safety off, changing a kernel relationship type\'s slug, alias or category is refused load-bearing; its description isn\'t, acceptBreaking or not; with acceptBreaking its alias changes', async () => {
+  const { sk } = await seeded();
+  const a = await loadBearingRun();
+  const problems = [
+    ...loadBearingProblems(a, 'lb-un-alias', 'references'), ...loadBearingProblems(a, 'lb-un-cat', 'authors'), ...loadBearingProblems(a, 'lb-un-slug', 'has tag'),
+    ...okProblems(a, 'lb-un-desc'), ...okProblems(a, 'lb-un-desc-acc'), ...okProblems(a, 'lb-un-acc'),
+  ];
+  const st = a.state();
+  const authors = jsonOf(st, nodeByKey(st, sk.AUTHORS)) || {};
+  const hasTag = jsonOf(st, nodeByKey(st, sk.HAS_TAG)) || {};
+  const rt = (j) => j.relationshipType || {};
+  if (rt(authors).alias !== 'WROTE' || rt(authors).category !== 'nostr') problems.push(`authors: alias WROTE, category still nostr; got ${show(rt(authors))}`);
+  if (rt(hasTag).slug !== 'HAS_TAG' || rt(hasTag).description !== 'Connects, edited again.') problems.push(`has tag: slug still HAS_TAG, description changed; got ${show(rt(hasTag))}`);
+  check(problems);
+});
+
+test('L8d [AC-8]: safety off, deleting a kernel relationship type is refused load-bearing, dry run too; with acceptBreaking it goes; moving one between relationship type\'s sets needs no acceptance', async () => {
+  const { sk } = await seeded();
+  const a = await loadBearingRun();
+  const problems = [...loadBearingProblems(a, 'lb-dn', 'references'), ...loadBearingProblems(a, 'lb-dn-dry', 'references'), ...okProblems(a, 'lb-mv'), ...okProblems(a, 'lb-dn-acc')];
+  if (nodeByKey(a.state(), sk.REFERENCES)) problems.push('references is deleted');
+  check(problems);
+});
+
+test('L8e [AC-8; ADR § 3]: safety off, deleting the fields set or the general-purpose relays set is refused load-bearing, dry run too; with acceptBreaking it goes on to the checks after', async () => {
+  const a = await loadBearingRun();
+  const problems = [
+    ...loadBearingProblems(a, 'lb-ds-fields', 'neo4j properties that are also fields'), ...loadBearingProblems(a, 'lb-ds-fields-dry', 'neo4j properties that are also fields'),
+    ...loadBearingProblems(a, 'lb-ds-gpr', 'general purpose relays'),
+  ];
+  const acc = a.req('lb-ds-gpr-acc');
+  if (!acc.body || ['load-bearing', 'firmware-node', 'unknown-input'].includes(acc.body.code)) problems.push(`lb-ds-gpr-acc: with acceptBreaking the delete passes the load-bearing check (its four elements then refuse it not-empty); got ${acc.status} ${show(acc.body).slice(0, 300)}`);
+  check(problems);
+});
+
+test('L8f [AC-8; ADR § 3]: the load-bearing refusals write nothing: only the writes that went through are recorded', async () => {
+  const a = await loadBearingRun();
+  const got = entries(a.state()).map((e) => e.operation).sort();
+  const want = ['graph delete-node', 'graph move-element', 'graph update-concept', 'graph update-concept', 'graph update-node', 'graph update-node', 'graph update-node'].sort();
+  assert(show(got) === show(want), `recorded: lb-uc-desc, lb-uc-acc, lb-un-desc, lb-un-desc-acc, lb-un-acc, lb-mv, lb-dn-acc; got ${show(got)}`);
+});
+
+test('L8g [AC-8]: a relationship type whose slug isn\'t one of the 14 takes an alias change with no acceptance', async () => {
+  const { state, sk } = await seeded();
+  const st = copy(state);
+  const n = nodeByKey(st, sk.HAS_TAG);
+  const tag = outOf(st, n, 'HAS_TAG').find((t) => t.props.type === 'json');
+  const j = JSON.parse(tag.props.value);
+  j.relationshipType.slug = 'CUSTOM_TAG';
+  tag.props.value = JSON.stringify(j);
+  const a = runOps(st, [post('custom', 'update-node', { node: sk.HAS_TAG, concept: sk.RT, fields: { alias: 'TAGGED' } })], { mode: 'off', label: 'firmware-safety-custom-type-' });
+  check(okProblems(a, 'custom'));
+});
+
+/* ───────────────────────── L9 — what answers say ───────────────────────── */
+
+const noteOf = (a, id) => String(((a.req(id).body || {}).data || {}).note || '');
+
+test('L9a [AC-9; ADR § 5]: safety off, a firmware node\'s delete says the next firmware install puts it back, the load-bearing one\'s too', async () => {
+  const problems = [];
+  const a = await fwOff.owner();
+  if (!noteOf(a, 'delnode').includes(FW_NOTE)) problems.push(`delete-node FIDO: note holds ${show(FW_NOTE)}; got ${show(noteOf(a, 'delnode'))}`);
+  for (const c of ['admin', 'local']) { const b = await fwOff[c](); if (!noteOf(b, 'delnode').includes(FW_NOTE)) problems.push(`${c}'s delete-node FIDO: note holds it; got ${show(noteOf(b, 'delnode'))}`); }
+  const lb = await loadBearingRun();
+  if (!noteOf(lb, 'lb-dn-acc').includes(FW_NOTE)) problems.push(`delete-node references with acceptBreaking: note holds it; got ${show(noteOf(lb, 'lb-dn-acc'))}`);
+  check(problems);
+});
+
+test('L9b [AC-9; plan question Q1]: safety off, a firmware set\'s and a firmware concept\'s delete say the next firmware install puts it back', async () => {
+  const a = await fwOff.owner();
+  const b = await seededOff.owner();
+  check([
+    ...(noteOf(a, 'delset').includes(FW_NOTE) ? [] : [`delete-set GUARD: note holds ${show(FW_NOTE)}; got ${a.req('delset').status} ${show(a.req('delset').body).slice(0, 300)}`]),
+    ...(noteOf(b, 'dc-list').includes(FW_NOTE) ? [] : [`delete-concept list: note holds it; got ${b.req('dc-list').status} ${show(b.req('dc-list').body).slice(0, 300)}`]),
+  ]);
+});
+
+test('L9c [AC-9]: the owner\'s own deletes say nothing of firmware\'s install, with acceptBreaking ignored (regression)', async () => {
+  const a = await fwOff.owner();
+  const g = await gadgetOff.owner();
+  const problems = [];
+  for (const [run, id] of [[a, 'own-delnode'], [a, 'own-delset'], [g, 'own-dc']]) {
+    problems.push(...okProblems(run, id));
+    if (noteOf(run, id).includes('firmware install')) problems.push(`${id}: an own delete's note says nothing of the firmware install; got ${show(noteOf(run, id))}`);
+  }
+  check(problems);
+});
+
+test('L9d [AC-9; decision 7]: no answer says anything of safety while it is off: every write, read and refusal of the off runs', async () => {
+  const runs = [];
+  for (const c of CALLERS) runs.push(await fwOff[c](), await seededOff[c](), await gadgetOff[c]());
+  runs.push(await loadBearingRun());
+  const said = [];
+  for (const a of runs) for (const [id, r] of Object.entries(a.requests)) if (/safety/i.test(show(r.body))) said.push(`${id}: ${show(r.body).slice(0, 200)}`);
+  assert(said.length === 0, `no answer mentions safety while it is off; these do:${NL}${said.join(NL)}`);
+});
+
+/* ───────────────────────── L10 — the declarations ───────────────────────── */
+
+test('L10a [AC-11; ADR § 5]: every operation that declares one of the four lock codes says, in its when, that firmware safety opens it', async () => {
+  const a = await fwOn.absent();
+  const ops = (a.req('list').body.data || {}).operations || a.req('list').body.data;
+  assert(Array.isArray(ops) && ops.length > 20, `the list route lists the operations; got ${show(ops).slice(0, 200)}`);
+  const silent = [];
+  for (const o of ops) for (const r of o.refusals || []) if (LOCK_CODES.includes(r.code) && !/safety/i.test(String(r.when))) silent.push(`${o.group} ${o.name} ${r.code}`);
+  assert(silent.length === 0, `these declarations' when must say firmware safety opens the lock: ${silent.join('; ')}`);
+});
+
+test('L10b [AC-8, AC-11; ADR § 3]: the five load-bearing operations declare load-bearing, 409, and an optional boolean input acceptBreaking', async () => {
+  const a = await fwOn.absent();
+  const ops = (a.req('list').body.data || {}).operations || a.req('list').body.data;
+  const wrong = [];
+  for (const name of LOAD_BEARING_OPS) {
+    const o = (ops || []).find((x) => x.group === 'graph' && x.name === name);
+    if (!o) { wrong.push(`graph ${name} is listed`); continue; }
+    const lb = (o.refusals || []).filter((r) => r.code === 'load-bearing');
+    if (!(lb.length === 1 && lb[0].status === 409 && typeof lb[0].when === 'string' && lb[0].when.length > 20)) wrong.push(`graph ${name} declares load-bearing 409 once, with a when; got ${show(lb)}`);
+    const input = (o.inputs || {}).acceptBreaking;
+    if (!(input && input.schema && input.schema.type === 'boolean' && input.required !== true)) wrong.push(`graph ${name} takes acceptBreaking, an optional boolean; got ${show(input)}`);
+  }
+  assert(wrong.length === 0, wrong.join(NL));
+});
+
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+module.exports = { run };

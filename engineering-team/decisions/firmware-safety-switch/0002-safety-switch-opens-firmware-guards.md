@@ -1,6 +1,6 @@
 # ADR 0002: The owner's safety switch, and the graph operations' firmware guards follow it
 
-**Status:** Accepted (David, 2026-12-20)
+**Status:** Accepted (David, 2026-12-20); Amendment 1 ratified (David, 2026-12-20, at the test gate: "Approve the tests"; the Architect's choice)
 **Date:** 2026-12-20
 **Story:** `engineering-team/stories/firmware-safety-switch/2-safety-switch-and-firmware-guards.md`
 
@@ -326,3 +326,22 @@ The firmware locks set by graph-operations-first-slice ADRs 0016, 0017, 0018, 00
 - Retiring `firmware-prunes` (A10.53).
 - The older pages' own write routes.
 - The two gaps from before this story named under Consequences.
+
+## Amendment 1 (Test Design, 2026-12-20; the Architect's choice, ratified by the owner at the test gate): what else a firmware delete and rename meet
+
+Writing the tests turned up four places where the decision above was silent, or would block what the story asks for. Each is ruled here. The tests follow these rulings.
+
+1. **The installed-firmware graph's list is not a use.** delete-set and delete-concept refuse `in-use` when a graph element's JSON holds one of the addresses they would delete (`_removal.js:443-467`, the `listed` reason). The installed-firmware graph (`39999:<SBA>:installed-firmware`) lists every firmware node's address. So, as decided above, every firmware set or concept delete would still be refused with safety off: AC-5 couldn't be met, list-set-links would offer a delete the write refuses (against AC-6), and AC-9's note could never appear.
+   - **The rule:** the `listed` read leaves out the installed-firmware graph. It is firmware's record of what it installed, which every install rewrites. It isn't something else depending on the item.
+   - With safety on, nothing changes: the list names only firmware's items, and the firmware lock refuses them first.
+   - With safety off, the delete goes through. The list keeps naming the item until the next install puts it back. Story 1's stop sees the delete's `node-deleted` or `concept-deleted` entry (`_edits.js:44`).
+   - Every other graph that lists the address still makes the delete refuse `in-use`, as today.
+   - *Implementation:* in the `listed` read, add `AND e.uuid <> $installed` with `installedGraphAddress(ta)` (`lifecycle/_seed.js`), or the reader's `listAddress()`.
+2. **A firmware node with no json tag is renamed without one.** Seed-firmware's set-link nodes carry no json tag. The instance's own path refuses a node with none, `unreadable-json` (`update-node.js:310`). Decision 2 says the set link's node "changes whole: its name, its tags and any JSON on it", so with safety off:
+   - a rename of such a node goes through, reading its JSON as `{}`;
+   - a call that changes a section of it still refuses `no-section`, as it would for any node whose JSON has no such section.
+   - The instance's own nodes are left as they are, `unreadable-json` included: this story changes nothing for them.
+3. **The settings-unreadable sentence** is the publish switch's own: `This instance's settings file can't be read, so nothing was changed.` (`src/api/publish-policy/index.js:122`).
+4. **delete-set's dry run** gets the same `load-bearing` refusal as delete-concept's and delete-node's. Decision 3 named only those two, but delete-set takes `dryRun` too.
+
+Also confirmed, with no change to the decision: while safety is off, no answer says anything about safety, the `load-bearing` refusals included (Decision 5's last line). A load-bearing refusal says what relies on the item, not why the write reached it.

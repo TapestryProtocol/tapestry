@@ -16,7 +16,8 @@
  *   FG2  the links today's install makes from a firmware concept's superset to a curator's superset, for each community
  *        reference, are refused firmware-link, listed and unread; the owner's own link to that superset goes
  *   FG3  with the load failed (unread), remove-from-concept, unlink-set and link-set refuse what may be firmware's, in
- *        their own words
+ *        their own words, which end with firmware safety's line (firmware-safety-switch #2, ADR
+ *        firmware-safety-switch/0002 § 5)
  */
 
 const crypto = require('crypto');
@@ -28,6 +29,8 @@ const { assert, show } = S;
 const { test, run } = S.makeSuite('operations: firmware\'s guards over today\'s install with a list, and unread');
 const { TA, LIST, R_MSG } = H;
 const NAMES_LIST = `the installed-firmware list (${LIST})`;
+/** The line each firmware lock ends with while firmware safety is on (ADR firmware-safety-switch/0002 § 2), written out. */
+const SAFETY_LINE = "Only the owner can open firmware's own items, by turning firmware safety off.";
 const copy = (x) => JSON.parse(JSON.stringify(x));
 const post = (id, name, body) => ({ id, method: 'POST', url: `/api/tapestry/graph/${name}`, caller: 'owner', body });
 const nodeAt = (st, uuid) => st.nodes.find((n) => n.props && n.props.uuid === uuid && !n.labels.includes('NostrEventTag')) || null;
@@ -173,7 +176,9 @@ test('FG3 [AC5; Decision 5; review finding 7]: unread, remove-from-concept and u
     assert(r.status === 409 && r.body && r.body.code === code, `${name}, unread: 409 ${code}; got ${r.status} ${show(r.body).slice(0, 400)}`);
     if (code !== 'firmware-prunes') {
       const e = String(r.body.error);
-      assert(/may be firmware's own/.test(e) && e.includes(R_MSG) && /Nothing changed\.$/.test(e) && !e.includes(NAMES_LIST), `${name}, unread: it may be firmware's own, the reader's words, nothing changed, and no list named; got ${e.slice(0, 500)}`);
+      // firmware-safety-switch #2 (ADR firmware-safety-switch/0002 § 5): with safety on, the default, the lock's words
+      // end with the line on how firmware opens, after "Nothing changed.".
+      assert(/may be firmware's own/.test(e) && e.includes(R_MSG) && e.endsWith(`Nothing changed. ${SAFETY_LINE}`) && !e.includes(NAMES_LIST), `${name}, unread: it may be firmware's own, the reader's words, nothing changed, the safety line, and no list named; got ${e.slice(0, 500)}`);
     }
     const st = a.state();
     assert(st.rels.length === state.rels.length && st.nodes.length === state.nodes.length, `${name}, unread: nothing changed`);
