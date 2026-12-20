@@ -95,3 +95,88 @@ Round 1. Two independent reviewers, fresh agents that had not written the code, 
 **CHANGES_REQUESTED**
 
 The read gives the right answers and the picture matches its words and guides, apart from the findings above. Blocking 1 needs an amendment to Decision 2 by the Architect, then a bounded walk and a deep-lattice case. Blocking 2 and 3 need the owner's word, then small changes and corrected records. The owner has review findings fixed before the pull request, so the non-blocking ones go back with them.
+
+## Round 2
+
+**Reviewer:** Claude (acting as Reviewer), from two fresh reviews, of the route walk and of the screens, each re-deriving the fixes on its own
+**Date:** 2026-12-20
+**Diff:** `git diff 5f2bd65be..5d5d1a933`, three commits: the ADR's Amendments 1 and 2 and the corrected records (`876bd9bd8`), the failing tests (`dfa3a2871`) and the fixes (`5d5d1a933`). Read against the whole story diff from `baa6d8262`. The trial merge with staging (`99e51ac15`) merged with no conflict.
+
+### Quality gates (run by reviewer, not trusted)
+
+- **Each suite alone, through the safe wrapper**, with no hit on the stubbed curl or docker in any log:
+  - Server: concept-integration 9 passed, loops-sweep 42, catalog-counts 15, no-task-ids-in-operation-texts 3, help-matches-answers 24.
+  - Screens: all 78 `test/tapestry-explorer-*` suites, 1,010 tests, 0 failed, on the branch. On the trial merge, all 79, with staging's top-bar suite as the extra one, 1,018 tests.
+- **The Implementer's sweep of the trial merge:** 267 suites. Three fail there, FV20, XB2 and GB36, because those tests read git history and the trial merge has none. All three pass in the branch checkout.
+- **The tests prove something:**
+  - On `dfa3a2871`, the tests without the fixes: CI9, HP4, HP9 to HP12, HL8 and HL9 fail, each for the reason it names. CI8, HP7's `tabOrder` check and HP13 to HP15 pass there, as gaps the test plan marks.
+  - The code was broken eight ways on a scratch copy, one at a time. Each break failed exactly the test that covers it.
+- **The UI builds from the trial merge.** Its CSS has 4,189 `{` and 4,189 `}`, and 145 `:is(` as staging's has. The butt rule is in it.
+- **A differential test of round 1's rule against the new one**, written by the reviewer: 9,000 random inputs, the JSON answers compared exactly.
+  - With no loop, every answer matched, 1,229 of them on lines with more than 25 routes, up to 1,040.
+  - With a loop, 25 differed. With the step budget removed, 24 of those matched; the 25th was not rerun. So the budget causes every difference checked.
+  - Where the budget changes an answer, every line is still there, every route is a valid simple route in order, and `routesLeftOut` is whole and never above the true count.
+
+### What round 1 asked, checked again
+
+| Round 1 item | Result | How it was checked |
+|---|---|---|
+| **Blocking 1**: the route walk's work | **Partly fixed.** The exponential listing is gone and the answers are right, but the work is bounded for each start, and the starts are not. See new Blocking 1. | The differential test above; the probes under new Blocking 1. CI9 fails on round 1's rule, taking over 15 s, and has about 40 times headroom on its 1 s bounds: 1 ms, and 23 ms with a loop. |
+| **Blocking 2**: "Open" on a selected concept | **Fixed.** `PreviewPanel.jsx:250` gives `headers-concept` the concept's own link, named "Open {name}" (AN4), built as the first picture's concept preview builds it. A line, a count, X184 and X258 have none. The first picture's previews are unchanged. | HP4; the eight-way break; the guide's Preview panel entry and B14. |
+| **Blocking 3**: the record of the 98 cards | **Accurate.** | Re-derived from `tmp/a11-35-measure/owner/runs.json` with the branch's own code: 98 cards, the six copies with no line, word's count leaving out 9 (was 3) and concept header's 6 (was 0), so both lines of names go. The box is 5,304 by 3,912: the band's seventh row adds 120 px, and concept header's card and word's card below it each lose 32 px, so +120 − 64 = +56. |
+| **Non-blocking 1**: where the statements start | **Fixed** in the description and the catalog row. One copy of the old sentence is left in a comment; see new Non-blocking 5. | Read against `_tapestry.js:162-167` and the staging profile. |
+| **Non-blocking 2 and 3**: CI3's gaps | **Tested.** CI8 covers a tapestry's `leftOut` from the owner's point of view, and one holding set with a clear route and a blocked one. | CI8, read and run. |
+| **Non-blocking 4 to 9** | **Fixed and tested.** These cover the legend's square ends (on this picture's samples only), the kind captions, X265's block in every read state (one Close, no second block), `routeRows` on a line to itself, the unused fields and `tabOrder` against the DOM. | HP7, HP9 to HP12, HL8, HL9; the eight-way break. |
+| **Non-blocking 10**: the screens' gaps | **Tested.** HP13 to HP15 cover the arriving counts, the plurals, the 640 px box and the wheel. | Read and run. |
+
+### Findings
+
+#### Blocking
+
+1. **The work is bounded for each start, not for the read** (`src/operations/catalog/graph/_integration.js:205`, one listing budget per walk; `:306-323`, one walk per holding set; `:282-291`, every route a walk found is kept until the read returns; `:258-269` with `:161`, a self-loop counts as a loop. ADR Amendment 1, "a budget of 10,000 steps per start").
+   - **How it happens.** A HAS_INSTANCE line starts one walk at each node that holds a header. Where the nodes above a start hold a loop, each walk spends its own 10,000 steps, and keeps every route it found, about 3 MB a walk. A single self-loop is enough to start this mode, though no simple route can use one.
+   - **Failure scenario.** Someone publishes a 20-level lattice of sets under T's superset, and one back edge or self-loop in it (principle 2: anyone may). They then publish N sets under the lattice's bottom, each holding B's header. The Explorer reads from everyone's point of view.
+   - **Measured** (the reviewer's probes, and rerun at this review with the same 1.7 s):
+
+     | Holders | No loop | One back edge | One self-loop |
+     |---|---|---|---|
+     | 100 | 41 ms, 88 MB | 1.7 s, 546 MB | 1.7 s, 542 MB |
+     | 1,000 | 464 ms | 18.4 s, 2.8 GB | |
+     | 2,000 | | out of memory under a 2 GB heap, and the process aborts | |
+
+   - **The self-loop also changes the answer.** At 14 levels `routesLeftOut` drops from 16,359 to 2,471, with different routes kept. Round 1's rule ignores a self-loop.
+   - **Asked change.** The Architect amends Amendment 1, before the owner ratifies it, so that one bound covers the whole read. For example:
+     - one listing budget, shared by every start;
+     - from each listing, keep at most 25 routes for each far end, plus a count;
+     - drop an IS_A_SUPERSET_OF whose two ends are one node.
+
+     Add CI cases with many holding sets above a back edge, and above a self-loop, each within a stated bound.
+2. **The answer's size has no bound** (found at this review while confirming Blocking 1; it holds in round 1's rule too). A line keeps up to 25 routes, and every line lists them in full, step by step.
+   - **Failure scenario.** Someone publishes 50 concepts whose supersets sit above one chain of 400 sets, and 50 concepts whose supersets sit under it: 499 relationships.
+   - **Measured.** The read draws 2,500 lines, each with one route of 401 steps: 1,002,500 steps. The rule's answer serialises to 180 MB, in 634 ms.
+   - **Asked change.** Bound the steps the answer lists in the same budget as the work. Past it, a line keeps the routes it got, perhaps none, and `routesLeftOut` counts the rest. Say so in the description and the ADR.
+   - **What stays unbounded.** The number of lines itself, at most three for each ordered pair of concepts in view, stays as Decision 1 has it. That is a separate question for the owner (paging, or a cap on lines). It belongs in a ledger row, not in this fix.
+
+#### Non-blocking
+
+1. **Polynomial costs that the fix for Blocking 1 should take in** (`_integration.js:192`, `:277-280`, `:341`).
+   - Each search entry copies the route so far, so a route of length L costs about L²/2. A chain of 3,000 sets with 1,000 holders takes 18 s and 1.55 GB.
+   - A line gathers up to 25 routes from every start before its cut to 25. 10,000 holders over a 20-level lattice take 5.0 s and 1.6 GB.
+   - Fix: let each entry point to its parent entry rather than copy, and cut a line to 25 as routes arrive.
+2. **In loop mode, the routes shown depend on the order of statement 4's rows** (`:204`, `:224`, `via` at `:129-132`). The reviewer shuffled `upEdges` 30 times over a 12-level and a 16-level lattice, each with one back edge, and got 24 and 29 different answers: different routes, the same count. Neo4j promises no order. Fix: sort each node's parents by key once, when they are built.
+3. **The answer can't show that a count is partial.** One line answered 1 route and `routesLeftOut` 0 where 972 routes exist. The cap at 2^53 − 1 is not described either. Fix: describe both in the read's description and the ADR. No consumer reads `routesLeftOut` today: the Explorer shows routes only.
+4. **ADR Amendment 1 describes a different search from the one the code runs** (around line 213), though its claims hold for the code. The amendment's text should match the code once it is revised.
+5. **`concept-integration.js:9`, the header comment, still has the sentence round 1's Non-blocking 1 named.**
+6. **CI9 doesn't check two of Amendment 1's promises:** that every far end keeps its shortest route, and many starts in loop mode. The CI cases asked in Blocking 1 can cover both.
+7. **X258's preview can repeat a row** (`src/lib/explorerHeadersPicture.js:694-700`). Two routes that reach the same holding set give the same HAS_ELEMENT row twice, with one link name and target. The reviewer reproduced it with `integrationLines` on a small diamond. No saved run has this shape. Fix: drop repeated rows on a line to itself, and add an HL9 case.
+8. **The test plan's coverage row for HP4** (`1-the-picture-concept-headers-only.test-plan.md:93`) still says "Close" and no "Open". The section added at round 1 records the change.
+9. **The ADR's Measured section says the six copies "change two counts"** (line 178). That reads as if 61 and 91 change. What changes is how many each leaves out, as the next sentences say.
+
+#### Harness friction
+
+1. **Commit `5d5d1a933` rewrote a sentence of Amendment 1**, its `routesLeftOut` sentence on the loop case. The new sentence is right; the Architect's contradicted itself. But neither the commit message nor the story's Deviations says the Implementer changed the ADR. And the owner ratifies that text at this round's gate. A fix to an unratified amendment's wording should go through the Architect, or be named in the commit.
+
+### Verdict
+**CHANGES_REQUESTED**
+
+Round 1's items are fixed, apart from Blocking 1, and the new rule's answers are right. Two blocking items remain, both about bounds. The work is bounded for each start, but the read can start any number of walks. The answer's size grows with the lines times their routes' length. Both need Amendment 1 revised by the Architect, then failing cases and the fix. Non-blocking 1 to 9 are small, and most fold into the same fix.
