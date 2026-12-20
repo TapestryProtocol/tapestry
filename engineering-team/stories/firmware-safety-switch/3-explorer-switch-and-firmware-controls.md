@@ -132,6 +132,6 @@ The design addition this story waits on. Missing:
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: [`engineering-team/decisions/firmware-safety-switch/0003-explorer-follows-firmware-safety.md`](../../decisions/firmware-safety-switch/0003-explorer-follows-firmware-safety.md)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
