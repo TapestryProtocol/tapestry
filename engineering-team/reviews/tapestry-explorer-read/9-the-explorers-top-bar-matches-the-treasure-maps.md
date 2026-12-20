@@ -276,3 +276,71 @@ The fix is a few words in three files. Round 4 needs to check only those words, 
 **CHANGES_REQUESTED**
 
 Finding 1 above is the one blocking item, with its files and lines given.
+
+## Round 4
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-19
+**Diff:** `git show 2c876f6b1` ("docs: fix review round 3's findings"). Four files: ADR 0009 (`:112`), the story's Deviations (`:50`), the departures row (`:20`, `:22`, `:24`) and the meta row (`:9`, `:14`). It changes no code and writes nothing under `product-team/` (`git show --stat` checked). The story's Status stays Done.
+**Scope:** only this commit. Round 1's verdict on the code stands.
+
+### Quality gates (run by reviewer)
+- `bash scripts/harness-lint.sh` at 2c876f6b1 with a clean tree: `harness-lint: clean (0 violations)`.
+- Through the safe wrapper: `test/ledger-row-ids.test.js`, `test/harness-lint.test.js`, `test/live-link-checks.test.js`: `TOTAL 3 suites: 117 pass, 0 fail, 0 skipped, 0 crashed`. No `safebin:` line. The first run printed only its TOTAL line, and a second run, piped to `grep -c 'safebin:'`, counted 0.
+- `npm test`: not run, by this machine's rule (live personal instance). So there is no `npm run gate:status` line. CI's full gate on the PR is still the remaining check.
+- The optional independent check (`workflows/5-review.md:36`) was not applied.
+
+### Each round-3 finding
+1. **Answered.** None of the three files keeps the closed list of ten. Each says every Phase 2 wireframe draws the earlier bar.
+   - ADR `:112` and row `:20` name the folder and give the split: seventeen draw the bar in their own markup, and DarkConfirm and NarrowNewElement import it. They replace "black for white" with "those with a Dark form switch to a Dark image", which the files show.
+   - The row's Fix shape (`:24`) asks for "every Phase 2 wireframe".
+   - Story `:50` says "including every Phase 2 wireframe" and leaves the split to the ADR. Round 3 asked for the split in all three files. The story's line is a summary that points to the ADR, and what it says is true, so the missing split is not an error.
+2. **Answered.**
+   - ADR `:112` and row `:22` now cite the epic's `:7` for the guide, the words file and the Phase 2 wireframes, and the book's `:10` for the PRD's §9 alone.
+   - Story `:50` replaces "documents" with "guide, words file and wireframes".
+   - The meta row says what joining would have taken: filing the story in that book's epic (`:9`, `:14`). Round 3 named two ways, filing it there or widening the book's anchor. The row takes the first and still leaves the choice to the owner, so it stays within the ask.
+3. **Answered.** Row `:24` names open question 35 (`product-team/prd/tapestry-explorer.md:1483`) beside call 69 (`:2970`) as history. Whether to edit them is left to the product team.
+
+### Claims checked against the files they cite
+Reviewer rule 10 applies: the new wording is checked as a fresh claim, round 3's suggested wording included. All accurate.
+- **The Phase 2 folder** (`product-team/guides/tapestry-explorer-wireframes-phase2/`) holds nineteen `.dc.html` screens, a README and `canvas.json`. The README's table lists all nineteen. I opened every screen.
+  - **Seventeen draw the bar in their own markup:** ConfirmDelete, DescriptionOptional, EditFields, EditWord, FieldProblems, Main, MoveElement, NameTaken, NewConcept, NewElement, PlaceInConcept, Properties, Refused, Relationships, RenameDeleteConcept, Saved and Sets. Each has one `<header>` with `min-height: 64px`, `background: hsl(var(--card))` and `border-bottom: 1px solid hsl(var(--border))`, and two lines below it a 24 px image with alt "Brainstorm".
+  - **Two import it.** DarkConfirm and NarrowNewElement have no header. Each holds one `dc-import`: of ConfirmDelete with `appearance="dark"` (`DarkConfirm.dc.html:18`), and of NewElement (`NarrowNewElement.dc.html:18`).
+  - **The Dark switch.** Ten screens set the image from `{{ wordmark }}`, which picks a second image when `dark` (for example `ConfirmDelete.dc.html:105-106` and `Sets.dc.html:224`). DarkConfirm's `appearance="dark"` reaches that switch through ConfirmDelete's `:105`. The other seven use only the Light image and have no Dark form: neither `dark` nor `appearance` appears in them. So "those with a Dark form switch to a Dark image" holds for every screen that has a Dark form. It claims nothing about colours, which the files cannot show.
+  - **"Wordmark"** for the image is the files' own name. The ten bind it as `wordmark`, and the seven use the same image address as the ten's Light choice.
+- **`Main.dc.html:31-33`:** `:31` is the header (64 px, `--card`, a 1 px line), `:32` is its inner column, and `:33` is the 24 px image.
+- **`Sets.dc.html:224`** is the `wordmark` switch on `dark`.
+- **ADR `:112`, "Each draws or imports …".** This sentence follows one that names R3-TopBar as well as the folder, and it holds either way. `R3-TopBar.dc.html:18` is a 64 px header on `--card` with a 1 px line. `:20-21` mount the Wordmark at `wordmarkHeight` (24, `:104`) and switch variant in Dark. Seventeen, plus DarkConfirm and NarrowNewElement, makes the folder's nineteen, so the count reads as the folder's.
+- **`engineering-team/epics/tapestry-explorer-change.md:7`** names the design guide, its words file and the Phase 2 wireframes, "Binding at review". It does not name the PRD, and the new text no longer says it does.
+- **`engineering-team/audits/tapestry-explorer-change-the-graph/book.md:10`:** "PRD-backed: `product-team/prd/tapestry-explorer.md` §9, Phase 2". "Realizes the same PRD's §9" is accurate. It ties the open book to the PRD only at §9, not at the stale lines in §5.20 and §5.21.
+- **`product-team/prd/tapestry-explorer.md:1483`** is open question 35, "Pieces built by hand, and the Explorer's own tokens (design calls 69, 70 and 78)". It says "The screens mount the button, the card and the wordmark as they are". It was answered (a) on 2026-12-11 (`:1485`). So it does record "the earlier choice as history".
+- **Guide `:2970`** is still call 69. The guide's other `| 69 |` row, at `:407`, is a contrast table.
+- **Story `:50`, "ADR 0009 Consequences lists all six departures and where each is drawn".** The ADR names departures 1 to 5 in its Top bar sentence and the sixth in its words-file sentence. It names every place that draws the earlier bar, and for the two PRD lines it says which part each one draws. That supports the sentence. The per-departure mapping is in the row's table.
+- **Story `:50`, "So do … the canvas, including every Phase 2 wireframe".** "So do" sums up the places that draw the earlier bar. It does not claim that each place draws every part. The seven Light-only screens have no Dark form, just as PRD `:774` names only the Wordmark. Rounds 2 and 3 accepted the same sentence shape for the PRD and queue lines, and the ADR it points to gives each place's detail accurately. No change asked.
+- **Meta row `:9`, `:14`.** Intake's join case (`engineering-team/workflows/0-intake.md:36`) adds the request's *epic* to an open book. Story 9's epic is in the closed book, so filing the story in `tapestry-explorer-change` is what joining would have taken. That epic exists, with Status Open. The row offers it as one of three options, and the owner picks.
+- **Commit message.** Its three sentences describe the diff accurately.
+- **Nothing left over.** None of ADR 0009, the story, the two rows or the two epic files still says "ten", says "black for white", or lists the ten names.
+
+### Aside (outside this commit)
+`product-team/guides/tapestry-explorer-wireframes-phase2/canvas.json` lists sixteen boards. Its board map leaves out MoveElement, Relationships and Sets, though the README lists all nineteen screens. It is a product-team file, and engineering does not write into it. It does show why naming the folder works better than a list: a product-team PR working from the canvas map would miss three screens, Sets among them. The row's "every wireframe in" the folder covers them.
+
+### Findings
+
+#### Blocking
+None.
+
+#### Non-blocking
+None.
+
+#### Harness friction
+None new.
+
+### Reasoning
+As in rounds 2 and 3, the record is the deliverable. Round 3's one blocking finding is answered. The three files no longer give a closed list of ten. They say every Phase 2 wireframe draws the earlier bar, and the new sentence about the folder holds for all nineteen screens as I opened them. Round 3's two non-blocking findings are answered as asked. Every line the commit cites says what the text claims. Harness-lint and the three suites are clean, with no `safebin:` line. The story's Status was already Done, and the code was not in question.
+
+This verdict stands on a scoped gate, because this machine's rule forbids the full `npm test`. The full gate in CI on the PR is the remaining check.
+
+### Verdict
+**PASS**
+
+Every round-3 finding is answered, and the records now match the files they cite.
