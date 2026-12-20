@@ -9,9 +9,9 @@
  * ADR:   engineering-team/decisions/tapestry-explorer-concept-headers-only/0001-the-picture-concept-headers-only.md
  *        (Decisions 4 and 5)
  * Plan:  engineering-team/stories/tapestry-explorer-concept-headers-only/1-the-picture-concept-headers-only.test-plan.md
- *        (HL1 to HL7; HL8 and HL9 added at review round 1)
+ *        (HL1 to HL7; HL8 and HL9 added at review round 1; HL9b at review round 2)
  * Review: engineering-team/reviews/tapestry-explorer-concept-headers-only/1-the-picture-concept-headers-only.md
- *        (Non-blocking 6 and 8)
+ *        (round 1, Non-blocking 6 and 8; round 2, Non-blocking 7)
  *
  * Stack-free. Every expected string comes from product-team/guides/tapestry-explorer-design-words.md, read at run time.
  * The check figures come from the saved read of the owner's instance (test/helpers/conceptHeadersFixture.js), which
@@ -41,6 +41,8 @@
  *   HL9  (review round 1, N6) routeRows on a concept's HAS_INSTANCE line to itself keeps only the HAS_ELEMENT of each
  *        route (B14: X258's preview lists "each HAS_ELEMENT that makes the line", RT4); between two concepts it keeps
  *        every step
+ *   HL9b (review round 2, N7) on that line to itself, two routes that reach one holding set give its HAS_ELEMENT one
+ *        row, in the order of the routes; between two concepts every step of every route stays
  *
  * EXPECTED NOW (pre-implementation): HL1 and HL4 to HL7 FAIL because src/lib/explorerHeadersPicture.js does not exist
  * yet; HL2 because explorerWords.js holds none of the 30 new ids; HL3 because explorerAddress.js exports no
@@ -48,6 +50,9 @@
  *
  * EXPECTED NOW (review round 1, before its fixes): HL8 and HL9 FAIL because routeRows gives every step of every route
  * a row, whatever the line.
+ *
+ * EXPECTED NOW (review round 2, before its fixes): HL9b FAILS because routeRows gives the shared HAS_ELEMENT a row for
+ * each route that reaches it.
  */
 
 const fs = require('fs');
@@ -470,6 +475,35 @@ test('HL9 (review round 1): routeRows on a concept\'s HAS_INSTANCE line to itsel
   const wantBetween = [`IS_A_SUPERSET_OF ${SUP_A.name} > ${SET_A.name}`, `HAS_ELEMENT ${SET_A.name} > ${RB.name}`];
   assert(show(between.map(rowBrief)) === show(wantBetween),
     `HL9: between two concepts "Behind this line" (X268) keeps the route and its HAS_ELEMENT (B14: "for HAS_INSTANCE the route and its HAS_ELEMENT"); want ${show(wantBetween)}, got ${show(between.map(rowBrief))}`);
+});
+
+test('HL9b (review round 2): on a concept\'s HAS_INSTANCE line to itself, two routes that reach one holding set give its HAS_ELEMENT one row, the rows in the order of the routes; between two concepts every step of every route stays', () => {
+  const M = pictureModule('HL9b', 'routeRows()');
+  const { WORDS, fill } = wordsModule('HL9b');
+  const SET_B = node('node:some route bs', 'some route bs');
+  const SET_X = node('node:route set x', 'route set x');
+  const SET_Y = node('node:route set y', 'route set y');
+  const direct = (holder, header) => [{ type: 'IS_A_SUPERSET_OF', from: SUP_A, to: holder }, { type: 'HAS_ELEMENT', from: holder, to: header }];
+  const through = (mid, holder, header) => [{ type: 'IS_A_SUPERSET_OF', from: SUP_A, to: mid }, { type: 'IS_A_SUPERSET_OF', from: mid, to: holder }, { type: 'HAS_ELEMENT', from: holder, to: header }];
+  // Three routes in the answer's order: one to SET_B, then two that reach SET_A, through SET_X and through SET_Y.
+  const line = (to) => ({ type: 'HAS_INSTANCE', from: RA.tapestryKey, to: to.tapestryKey, properties: 0,
+    routes: [direct(SET_B, to), through(SET_X, SET_A, to), through(SET_Y, SET_A, to)], routesLeftOut: 0 });
+
+  const self = M.routeRows(line(RA), routeNameOf, WORDS, fill);
+  const wantSelf = [`HAS_ELEMENT ${SET_B.name} > ${RA.name}`, `HAS_ELEMENT ${SET_A.name} > ${RA.name}`];
+  assert(show(self.map(rowBrief)) === show(wantSelf),
+    `HL9b: X258's preview lists each HAS_ELEMENT that makes the line once, in the order of the routes, though two routes reach ${SET_A.name} (B14, RT4: "each HAS_ELEMENT that makes the line"; review round 2, Non-blocking 7: no repeated row with one link name and target); want ${show(wantSelf)}, got ${show(self.map(rowBrief))}`);
+  const labels = self.map((x) => x.label);
+  assert(new Set(labels).size === labels.length, `HL9b: no two rows share a link name (L30); got ${show(labels)}`);
+
+  const between = M.routeRows(line(RB), routeNameOf, WORDS, fill);
+  const wantBetween = [
+    `IS_A_SUPERSET_OF ${SUP_A.name} > ${SET_B.name}`, `HAS_ELEMENT ${SET_B.name} > ${RB.name}`,
+    `IS_A_SUPERSET_OF ${SUP_A.name} > ${SET_X.name}`, `IS_A_SUPERSET_OF ${SET_X.name} > ${SET_A.name}`, `HAS_ELEMENT ${SET_A.name} > ${RB.name}`,
+    `IS_A_SUPERSET_OF ${SUP_A.name} > ${SET_Y.name}`, `IS_A_SUPERSET_OF ${SET_Y.name} > ${SET_A.name}`, `HAS_ELEMENT ${SET_A.name} > ${RB.name}`,
+  ];
+  assert(show(between.map(rowBrief)) === show(wantBetween),
+    `HL9b: between two concepts nothing changes: "Behind this line" (X268) keeps every step of every route, route by route (B14: "for HAS_INSTANCE the route and its HAS_ELEMENT"); want ${show(wantBetween)}, got ${show(between.map(rowBrief))}`);
 });
 
 async function run() {

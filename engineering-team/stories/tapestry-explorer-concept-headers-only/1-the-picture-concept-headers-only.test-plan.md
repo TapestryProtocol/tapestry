@@ -90,7 +90,7 @@ The ADR names the pieces. This plan fixes the shapes the tests read, so the Impl
 | AC-4 | HL5b: bot team 1,224 by 456; physics 816 by 444 with its two lines at the upper and lower thirds (D77) and physics stub alone in the band; no line at all, 1,128 by 240 | same | unit |
 | AC-4 | HP2: the hosts' sizes, the band's X259 and X260 and its rule; the CSS dashes, tokens only, no transition or animation | `test/tapestry-explorer-headers-picture.test.js` | component |
 | AC-5 Selecting, previews, filter, foot | HL7: `lightOf` for a concept, a lonely concept, a line, a count and an own-line button, and nothing selected | `test/tapestry-explorer-headers-picture-lib.test.js` | unit |
-| AC-5 (1 to 4) | HP4: lit, dimmed, muted and tinted; the previews X265 (links), X266, X267; X264 with RT14, RT15, RT16 and RT17 and X268 rows (L30 links to the relationship page, RT1 to RT4); the count's L27 and its 61 links in name order; X184's and X258's previews; "Close" and no "Open" | `test/tapestry-explorer-headers-picture.test.js` | component |
+| AC-5 (1 to 4) | HP4: lit, dimmed, muted and tinted; the previews X265 (links), X266, X267; X264 with RT14, RT15, RT16 and RT17 and X268 rows (L30 links to the relationship page, RT1 to RT4); the count's L27 and its 61 links in name order; X184's and X258's previews; "Close" on every preview, and "Open" only on a selected concept's (ADR Amendment 2) | `test/tapestry-explorer-headers-picture.test.js` | component |
 | AC-5 (5, 6) | HP5: the filter mutes in place; the foot's order; X251 pressed and `mono`; X263 with "Open Concepts"; unpressing HAS_INSTANCE hides its lines, its count with its names and X258, and every card keeps its place and size | same | component |
 | AC-6 Fit all | HL7: `fitScale` | `test/tapestry-explorer-headers-picture-lib.test.js` | unit |
 | AC-6 | HP6: one image named L29, a mark for each card, a line for each line, no head, no control, lit lines, the selected name; "Reading size" returns | `test/tapestry-explorer-headers-picture.test.js` | component |
@@ -240,3 +240,60 @@ Review round 1 found the route walk's work unbounded, a preview missing "Open", 
   - HP14: RT16's plural in a target's name and its preview, and X184's plural on a button.
   - HP15: the whole graph's box is 640 px high (`--picture-max-h`) and scrolls, while a tapestry's box takes no maximum; the wheel zooms only while focus is inside the box, as PP7 checks in the first picture. The suite's stand-in `contains()` now follows `__parentDom`, as that suite's does.
 - **HL8 and HL9** (`test/tapestry-explorer-headers-picture-lib.test.js`; Non-blocking 8 and 6). On a concept's line to itself, `routeRows` keeps only what makes the line: the ENUMERATES into properties for PROVIDES_VALUES_FOR (HL8), the HAS_ELEMENT for HAS_INSTANCE (HL9). Between two concepts it keeps every step.
+
+## Added at review round 2
+
+Review round 2 found the read's work bounded for each start but not for the whole read, and the answer's size unbounded. The ADR's Amendment 1 was revised to answer both (commit `29d591949`), and its "The tests" bullet is the contract for the cases below. They were written from the amendment before the fixes. Each fails on the code as reviewed unless marked a gap, which only pins what the code already does.
+
+The new cases in `test/operations/graph/concept-integration.test.js` call `integrationLines` directly, in a child process started with `--max-old-space-size=256` and stopped at 10 s, as CI9's lattice cases do. So a slow rule fails by timing out, and a rule that runs out of memory fails with the message "must answer within a 256 MB heap", instead of hanging the suite. Each case times the call alone, inside the child. The inputs are built in the test with made-up keys (`FX.keyOf`); no stack and no graph state are needed.
+
+- **CI10a** (Blocking 1). 2,000 sets under the last join of a 20-level lattice, each holding bottom's header, with the back edge j15 → l3. The case must answer within 1 s. Its one line, top HAS_INSTANCE bottom, keeps the first 25 routes in the answer's order. Every route is one length here, and no simple route can use the back edge, so those 25 take the smaller key of l(i) and r(i) at every level, then the 25 holding sets with the smallest keys. A brute-force listing of 8- and 10-level lattices with 30 and 40 holding sets agreed with that construction (a scratch check, not shipped). `routesLeftOut` is a whole number above 0, and at most 2,000 × 2^20 less 25: the lower bound the amendment allows once a loop's listing runs out of steps. **Fails:** the child runs out of its 256 MB heap.
+- **CI10b** (Blocking 1). The same, with a self-loop at j10 in place of the back edge. It must answer within 1 s, with the same 25 routes. The amendment drops a step whose two ends are one node, so no loop lies below, and `routesLeftOut` is exact: 2,097,151,975. The answer equals the answer with no self-loop. **Fails:** out of memory, as CI10a.
+- **CI10c** (Blocking 1; the review's 14-level measure). Over 14 levels, a self-loop at j10 gives the answer as JSON with no self-loop, for SUBSUMES and for HAS_INSTANCE from three holding sets. Each answer with no loop is checked first: 25 routes, with `routesLeftOut` 16,359 and 49,127. **Fails:** SUBSUMES's `routesLeftOut` is 16,359 without the self-loop and 2,471 with it, and other routes are kept. HAS_INSTANCE, not reached, gives 49,127 and 7,463 (checked in scratch).
+- **CI10d** (round 2's Non-blocking 2). 30 shuffles of `upEdges` and `arrivals`, by a fixed-seed shuffle (mulberry32, seed 20261220), each give the first answer. Two shapes: a 12-level lattice for SUBSUMES with the back edge j7 → l3, and a 16-level one for HAS_INSTANCE with five holding sets and the back edge j11 → l3. Each first answer must have the line, with 25 routes. **Fails:** 29 of the 30 shuffles of the 12-level lattice give another answer, 23 answers in all.
+- **CI11** (the routes in order with a loop; round 2's Non-blocking 6, many starts in loop mode). CI9's 8 levels, with three changes. A shortcut, top-sup → j3, makes the first 25 routes hold two lengths. A loop that routes can use, l5 → r5 and r5 → l5, adds routes one step longer. CI9's back edge, j3 → l3, is one no route can use. The test lists every simple route itself, back edges allowed and no node met twice, ordered by length and then by joined keys. That gives 544 routes for SUBSUMES, and 816 for HAS_INSTANCE from one holding set under j7 and one under j6. The line's 25 routes must equal the listing's first 25, and `routesLeftOut` must equal the listing's count less 25: 519 and 791. The listing is small, so the amendment's count is exact. **A gap:** round 2's rule passes, because its listing of each start finishes within 10,000 steps here.
+- **CI12** (Blocking 2). 50 concepts whose supersets are each a parent of c0, a chain c0 → … → c399, and 50 concepts whose supersets are each a child of c399: 499 IS_A_SUPERSET_OF. The checks:
+  - All 2,500 SUBSUMES lines are present, and no other line.
+  - The routes list at most 50,000 relationships in all.
+  - On each line, its routes plus its `routesLeftOut` make 1.
+  - Every route kept is the whole 401 steps, top down.
+  - The lines that keep their route are the first served, by to-concept's place and then from-concept's place, and at least one line keeps its route.
+  - The case answers within 2 s.
+
+  Here the child sends each route as its nodes' names, since round 2's whole answer is 180 MB. **Fails:** the routes list 1,002,500 relationships.
+- **CI13** (the amendment's case of a walk from several starts). Concept beta has supersets s1 and s2, and s1 is also alpha's. s1 → v and v → s1, with v a plain set. The answer has no line at all, so alpha does not subsume beta. In its positive twin, v → s2 is added. The answer is then exactly one line, alpha SUBSUMES beta, by the one route s1 → v → s2, with `routesLeftOut` 0. **A gap:** round 2's rule walks from each start alone, so it gets both right.
+- **CI9, changed wording only.** The message of its loop case named "a budget of 10,000 steps per start". It now names the revised amendment: routes found in order, a loop's listing within 10,000 steps for each line, and one budget of 1,000,000 steps for the read. Its cases and figures are unchanged, since the revision does not contradict them.
+- **HL9b** (`test/tapestry-explorer-headers-picture-lib.test.js`; round 2's Non-blocking 7). The test takes a concept's HAS_INSTANCE line to itself with three routes: one to a holding set, then two that reach another holding set through different sets. It gives two rows, each HAS_ELEMENT once, in the order of the routes, and no two rows share a link name. Between two concepts nothing changes: all eight steps of the three routes stay, route by route. **Fails:** the shared HAS_ELEMENT gets a row for each route that reaches it, three rows where two are wanted. The between-concepts half already passes.
+
+Also fixed at this round: the coverage row for HP4 now says "Close" on every preview, and "Open" only on a selected concept's (round 2's Non-blocking 8, ADR Amendment 2).
+
+### Verification at review round 2
+
+Confirmed on 2026-12-20 at commit `29d591949`, with the tests added and the code as reviewed. Each suite ran alone through the safe wrapper, with `safebin:` 0 in both logs:
+
+```
+operations: graph concept-integration: 11 passed, 5 failed, 0 skipped
+  PASS  CI1 to CI9, CI11, CI13
+  FAIL  CI10a  2,000 holding sets under 20 levels with a back edge must answer within a 256 MB heap; the child ran
+               out of memory (… Amendment 1, revised at round 2: one budget for the read, so the work cannot grow with
+               the starts); FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap
+               out of memory
+  FAIL  CI10b  2,000 holding sets under 20 levels with a self-loop at j10 must answer within a 256 MB heap; the child
+               ran out of memory (…); FATAL ERROR: … JavaScript heap out of memory
+  FAIL  CI10c  SUBSUMES over 14 levels: the answer with a self-loop at j10 equals the answer without it (… "An
+               IS_A_SUPERSET_OF whose two ends are one node is dropped: no simple route can use it"); without it
+               routesLeftOut 16359, with it 2471, and other routes kept
+  FAIL  CI10d  SUBSUMES over a lattice of 12 levels with the back edge j7 → l3: 30 shuffles of the rows must each give
+               the first answer (… "Each node's steps are taken in key order, …"); 29 of 30 gave another, 23 answers
+               in all
+  FAIL  CI12   the answer lists at most 50,000 relationships across all its routes (… one budget of 1,000,000 steps
+               for the read, 20 steps for each relationship of a route kept); it listed 1,002,500
+
+tapestry-explorer-headers-picture-lib: 10 passed, 1 failed
+  FAIL: HL9b  X258's preview lists each HAS_ELEMENT that makes the line once, in the order of the routes, though two
+              routes reach some route as (…); want ["HAS_ELEMENT some route bs > route a","HAS_ELEMENT some route as >
+              route a"], got ["HAS_ELEMENT some route bs > route a","HAS_ELEMENT some route as > route a","HAS_ELEMENT
+              some route as > route a"]
+```
+
+The suite takes about 14 s against the code as reviewed, most of it the two cases that run out of memory, and about 4 s before this round.
