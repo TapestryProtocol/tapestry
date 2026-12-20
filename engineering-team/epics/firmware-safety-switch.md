@@ -17,7 +17,7 @@ David couldn't rearrange the relationship type concept on david.tapestry.ninja, 
 ## Stories
 
 1. `stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.md` (Loom A12.15.a): the older reinstall stops for firmware edits, and the boot install keeps them.
-2. Loom A12.15.b: the owner's safety switch, and the graph operations' firmware guards follow it.
+2. `stories/firmware-safety-switch/2-safety-switch-and-firmware-guards.md` (Loom A12.15.b): the owner's safety switch, and the graph operations' firmware guards follow it.
 3. Loom A12.15.c: the switch and firmware's controls in the Explorer, after a design addition.
 4. Loom A12.15.d: the load-bearing confirm and "Restore firmware's version" in the Explorer.
 
