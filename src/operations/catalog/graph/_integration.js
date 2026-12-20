@@ -4,7 +4,7 @@
  * tapestry-explorer-concept-headers-only/0001 Decision 2 and Amendment 1; design guide B22): the three kinds of line
  * between the concepts in view, worked out from the rows the operation read. A pure function, with no imports and no I/O.
  *
- *   integrationLines({ concepts, supersetsOf, arrivals, upEdges, enumerations, scope }) → lines
+ *   integrationLines({ concepts, supersetsOf, arrivals, upEdges, enumerations, scope }, { stepBudget }) → lines
  *     concepts      the concept headers in view, in the answer's order, each with its tapestryKey
  *     supersetsOf   Map(concept key → [{ tapestryKey, name }]): each concept's kept supersets
  *     arrivals      [step]: each HAS_ELEMENT that arrives at a concept header in view, its `to` the header
@@ -12,6 +12,7 @@
  *     enumerations  [{ concept, step }]: each ENUMERATES from a superset in scope into a property of `concept`'s property
  *                   tree (`step.toKind` 'property') or into its JSON Schema node ('schema')
  *     scope         the concept keys whose supersets count as between (PRD D66): every concept in view by default
+ *     stepBudget    the read's budget, STEP_BUDGET unless a test gives a smaller one; the operation never passes it
  *   A step is a route's relationship as the answer gives it: { type, from: { tapestryKey, name }, to: { … }, toKind? }.
  *
  * The stop set is each superset of a concept in scope, mapped to its concepts; a superset of a concept outside the scope
@@ -23,17 +24,23 @@
  * run by their from-concept's place, then SUBSUMES, HAS_INSTANCE, PROVIDES_VALUES_FOR, then their to-concept's place; a
  * line's routes run by length, then by their keys in order, and it keeps the first ROUTE_CAP, counting the rest.
  *
- * The answer and the work past the walks are bounded (Amendment 1). An IS_A_SUPERSET_OF from a node to itself is
- * dropped. For each concept B in scope and each kind, one breadth-first walk goes up from all of B's starts at once,
- * never into B's header for HAS_INSTANCE, and never on past a stop: the stops it reaches are the far ends of B's lines.
- * The walks are not bounded; their cost is the concepts in scope times the sets above their starts. A sum from the
+ * The answer, and the work of finding, counting and listing routes, are bounded (Amendment 1). An IS_A_SUPERSET_OF from
+ * a node to itself is dropped. For each concept B in scope and each kind, one breadth-first walk goes up from all of
+ * B's starts at once, never into B's header for HAS_INSTANCE, and never on past a stop: the stops it reaches are the
+ * far ends of B's lines. The walks are not bounded; their cost is the concepts in scope times the sets above their
+ * starts. Direct routes are gathered once: B's holders, and each superset's ENUMERATES into B, are put in order once,
+ * however many concepts share that superset, and a line takes the first ROUTE_CAP of its supersets' routes and counts
+ * the rest. That gathering is not bounded either: a step for each superset of a line's concept that gives it direct
+ * routes and, where it has two or more, a step for each property of all but the one with the most. A sum from the
  * starts up counts each node's routes, up to MAX_COUNT, where no loop lies below it. Each line's routes come from a
  * best-first search down from its far ends, in the answer's order, loop or not. Where a loop lies below a far end, a
- * depth-first listing of at most LOOP_STEPS steps for each line counts its routes, exactly if it finishes and as a lower
- * bound if not. One budget of STEP_BUDGET steps covers the searches, the listings and each relationship a kept route
- * lists, at LISTED_STEP_COST each, and it is shared fairly: each concept, and each line within it, keeps a floor that no
- * concept or line before it can spend. A line lists no route its part cannot pay for, and one that keeps none has a
- * routesLeftOut of at least 1.
+ * depth-first listing of at most LOOP_STEPS steps for each line counts its routes, exactly if it finishes and as a
+ * lower bound if not. One budget of STEP_BUDGET steps covers the searches, the listings and each relationship a kept
+ * route lists, direct or found, at LISTED_STEP_COST each, and it is shared fairly: each concept, and each line within
+ * it, keeps a floor that no concept or line before it can spend. A floor can be small: it falls with the concepts in
+ * scope times the lines into a concept, and steps a floor kept back and did not need pass on, never back. A line
+ * searches only if its part can pay for listing its shortest route, which does not price the search; a line lists no
+ * route its part cannot pay for, and one that keeps none has a routesLeftOut of at least 1.
  */
 
 const TYPES = Object.freeze(['SUBSUMES', 'HAS_INSTANCE', 'PROVIDES_VALUES_FOR']);
@@ -46,6 +53,7 @@ const MAX_COUNT = Number.MAX_SAFE_INTEGER;
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const routeKey = (route) => route.map((s) => `${s.from.tapestryKey}>${s.to.tapestryKey}`).join('|');
 const sum = (a, b) => Math.min(MAX_COUNT, a + b);
+const NONE = Object.freeze({ first: Object.freeze([]), count: 0 });
 
 /** Routes in the answer's order, each once: by length, then by their keys in order. */
 function ordered(routes) {
@@ -337,7 +345,15 @@ function loopCount(walk, root, limit, budget) {
   return { n, done: true };
 }
 
-function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], enumerations = [], scope } = {}) {
+/** The size of the union of `sets`, looking only at the members of all but the largest. */
+function unionSize(sets) {
+  const largest = sets.reduce((m, x) => (x.size > m.size ? x : m));
+  const more = new Set();
+  for (const x of sets) if (x !== largest) for (const v of x) if (!largest.has(v)) more.add(v);
+  return largest.size + more.size;
+}
+
+function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], enumerations = [], scope } = {}, { stepBudget = STEP_BUDGET } = {}) {
   const at = new Map((concepts || []).map((c, i) => [c.tapestryKey, i]));
   const inScope = new Set((scope || [...at.keys()]).filter((k) => at.has(k)));
   const supersets = supersetsOf instanceof Map ? supersetsOf : new Map(Object.entries(supersetsOf || {}));
@@ -384,21 +400,21 @@ function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], 
     valuesOf.get(row.concept).push(row.step);
   }
 
-  const budget = makeBudget(STEP_BUDGET);
+  const budget = makeBudget(stepBudget);
   const lines = [];
   const line = (type, from, to) => {
-    const l = { type, from, to, routes: [], total: 0, props: new Set() };
+    const l = { type, from, to, routes: [], total: 0, properties: 0 };
     lines.push(l);
     return l;
   };
 
-  // A line's routes within its part `p` of the budget: its direct ones first (each one step), then, if what is left can
-  // pay for listing its shortest route, the search's and a loop's listing; its sums count its routes in any case.
+  // A line's routes within its part `p` of the budget: its direct ones first (each one step, the first ROUTE_CAP of them
+  // in order, with their count), then, if what is left can pay for listing its shortest route, the search's and a loop's
+  // listing; its sums count its routes in any case.
   const serve = ({ l, direct, walk, roots, arrival }, p) => {
-    const kept = ordered(direct);
-    l.total = sum(l.total, kept.length);
+    l.total = sum(l.total, direct.count);
     let whole = true;
-    for (const r of kept) {
+    for (const r of direct.first) {
       if (l.routes.length >= ROUTE_CAP) break;
       if (!p.affords(r.length * LISTED_STEP_COST)) { whole = false; break; }
       p.spend(r.length * LISTED_STEP_COST);
@@ -435,7 +451,7 @@ function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], 
   // less a floor kept for each concept after it, the floors half the budget in all; each of its lines may spend what is
   // left of the concept's less a floor kept for each of its lines after it, the floors half the concept's.
   const order = [...inScope].sort(byPlace);
-  const conceptFloor = Math.floor(STEP_BUDGET / (2 * Math.max(1, order.length)));
+  const conceptFloor = Math.floor(stepBudget / (2 * Math.max(1, order.length)));
   order.forEach((b, i) => {
     const jobs = [];
 
@@ -444,19 +460,22 @@ function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], 
     if (sups.length) {
       const walk = walkUp(sups, new Set(), parents, stops);
       const of = farEnds(walk, b, true);
-      for (const a of [...of.keys()].sort(byPlace)) jobs.push({ l: line('SUBSUMES', a, b), direct: [], walk, roots: of.get(a), arrival: null });
+      for (const a of [...of.keys()].sort(byPlace)) jobs.push({ l: line('SUBSUMES', a, b), direct: NONE, walk, roots: of.get(a), arrival: null });
     }
 
-    // HAS_INSTANCE: a stop that holds B's header gives its route directly; the walk goes up from every other holder,
-    // never into B's header, which changes the walk only where some IS_A_SUPERSET_OF leaves it.
-    const held = holdersOf.get(b) || new Map();
+    // HAS_INSTANCE: a stop that holds B's header gives its route directly, taken in order, so each concept of the stop
+    // keeps the first ROUTE_CAP and counts the rest; the walk goes up from every other holder, never into B's header,
+    // which changes the walk only where some IS_A_SUPERSET_OF leaves it.
+    const held = [...(holdersOf.get(b) || new Map())].sort((p, q) => byCode(routeKey([p[1]]), routeKey([q[1]])));
     const direct = new Map();
     const arrival = new Map();
     for (const [holder, step] of held) {
       if (stops.has(holder)) {
         for (const a of stops.get(holder)) {
-          if (!direct.has(a)) direct.set(a, []);
-          direct.get(a).push([step]);
+          if (!direct.has(a)) direct.set(a, { first: [], count: 0 });
+          const d = direct.get(a);
+          d.count += 1;
+          if (d.first.length < ROUTE_CAP) d.first.push([step]);
         }
       } else arrival.set(holder, step);
     }
@@ -467,22 +486,49 @@ function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], 
       of = farEnds(walk, b, false);
     }
     for (const a of [...new Set([...direct.keys(), ...of.keys()])].sort(byPlace)) {
-      jobs.push({ l: line('HAS_INSTANCE', a, b), direct: direct.get(a) || [], walk, roots: of.get(a) || [], arrival });
+      jobs.push({ l: line('HAS_INSTANCE', a, b), direct: direct.get(a) || NONE, walk, roots: of.get(a) || [], arrival });
     }
 
     // PROVIDES_VALUES_FOR: one route for each ENUMERATES from A's superset into B's property tree or JSON Schema node.
-    const values = new Map();
+    // Each superset's ENUMERATES into B are gathered and put in order once, however many concepts share it; a line takes
+    // the first ROUTE_CAP of its supersets' routes and counts the rest, and its properties are their union.
+    const fromStop = new Map();
     for (const step of valuesOf.get(b) || []) {
-      for (const a of stops.get(step.from.tapestryKey) || []) {
-        if (!values.has(a)) values.set(a, { routes: [], props: new Set() });
-        values.get(a).routes.push([step]);
-        if (step.toKind === 'property') values.get(a).props.add(step.to.tapestryKey);
+      const s = step.from.tapestryKey;
+      if (!stops.has(s)) continue;
+      if (!fromStop.has(s)) fromStop.set(s, { stop: s, byKey: new Map(), props: new Set() });
+      const g = fromStop.get(s);
+      const key = routeKey([step]);
+      if (!g.byKey.has(key)) g.byKey.set(key, step);
+      if (step.toKind === 'property') g.props.add(step.to.tapestryKey);
+    }
+    const values = new Map();
+    for (const [s, g] of [...fromStop].sort((p, q) => byCode(p[0], q[0]))) {
+      g.routes = [...g.byKey].sort((p, q) => byCode(p[0], q[0])).map(([, step]) => [step]);
+      for (const a of stops.get(s)) {
+        if (!values.has(a)) values.set(a, []);
+        values.get(a).push(g);
       }
     }
+    const unions = new Map();
     for (const a of [...values.keys()].sort(byPlace)) {
+      const groups = values.get(a);
       const l = line('PROVIDES_VALUES_FOR', a, b);
-      l.props = values.get(a).props;
-      jobs.push({ l, direct: values.get(a).routes, walk: null, roots: [], arrival: null });
+      let first;
+      if (groups.length === 1) {
+        first = groups[0].routes.slice(0, ROUTE_CAP);
+        l.properties = groups[0].props.size;
+      } else {
+        const key = groups.map((g) => g.stop).join('|');
+        if (!unions.has(key)) {
+          unions.set(key, {
+            first: ordered(groups.flatMap((g) => g.routes.slice(0, ROUTE_CAP))).slice(0, ROUTE_CAP),
+            properties: unionSize(groups.map((g) => g.props)),
+          });
+        }
+        ({ first, properties: l.properties } = unions.get(key));
+      }
+      jobs.push({ l, direct: { first, count: groups.reduce((n, g) => n + g.routes.length, 0) }, walk: null, roots: [], arrival: null });
     }
 
     budget.part(budget.left - (order.length - 1 - i) * conceptFloor, (mine) => {
@@ -492,13 +538,13 @@ function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], 
   });
 
   return lines
-    .filter((l) => !(l.type === 'PROVIDES_VALUES_FOR' && l.from === l.to && l.props.size === 0))
+    .filter((l) => !(l.type === 'PROVIDES_VALUES_FOR' && l.from === l.to && l.properties === 0))
     .sort((p, q) => byPlace(p.from, q.from) || TYPES.indexOf(p.type) - TYPES.indexOf(q.type) || byPlace(p.to, q.to))
     .map((l) => ({
       type: l.type,
       from: l.from,
       to: l.to,
-      properties: l.type === 'PROVIDES_VALUES_FOR' ? l.props.size : 0,
+      properties: l.properties,
       routes: l.routes,
       routesLeftOut: l.total >= MAX_COUNT ? MAX_COUNT : Math.max(l.total, l.routes.length, 1) - l.routes.length,
     }));
