@@ -23,17 +23,21 @@
  * run by their from-concept's place, then SUBSUMES, HAS_INSTANCE, PROVIDES_VALUES_FOR, then their to-concept's place; a
  * line's routes run by length, then by their keys in order, and it keeps the first ROUTE_CAP, counting the rest.
  *
- * The work is bounded (Amendment 1). From each start a breadth-first walk goes up, never into the start again (nor into
- * B's header), and never on past a stop: the stops it reaches are the lines' far ends, each node visited once. Where the
- * walk's nodes hold no loop, a best-first search down from each far end lists only the first ROUTE_CAP routes in order,
- * and a sum down the walk counts them all, up to MAX_COUNT. Where they loop, a depth-first listing within STEP_BUDGET
- * steps per start finds what it can, and the count is of the routes it found, so it may be fewer than there are. Every
- * far end keeps at least its shortest route, the one the walk took.
+ * The work and the answer are bounded (Amendment 1). An IS_A_SUPERSET_OF from a node to itself is dropped. For each
+ * concept B in scope and each kind, one breadth-first walk goes up from all of B's starts at once, never into B's header
+ * for HAS_INSTANCE, and never on past a stop: the stops it reaches are the far ends of B's lines. A sum from the starts
+ * up counts each node's routes, up to MAX_COUNT, where no loop lies below it. Each line's routes come from a best-first
+ * search down from its far ends, in the answer's order, loop or not. Where a loop lies below a far end, a depth-first
+ * listing of at most LOOP_STEPS steps for each line counts its routes, exactly if it finishes and as a lower bound if
+ * not. One budget of STEP_BUDGET steps covers the searches, the listings and each relationship a kept route lists, at
+ * LISTED_STEP_COST each; once it is spent, a line keeps the routes it got, perhaps none.
  */
 
 const TYPES = Object.freeze(['SUBSUMES', 'HAS_INSTANCE', 'PROVIDES_VALUES_FOR']);
 const ROUTE_CAP = 25;
-const STEP_BUDGET = 10000;
+const STEP_BUDGET = 1000000;
+const LISTED_STEP_COST = 20;
+const LOOP_STEPS = 10000;
 const MAX_COUNT = Number.MAX_SAFE_INTEGER;
 
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -52,16 +56,6 @@ function ordered(routes) {
   }
   keyed.sort((a, b) => a.route.length - b.route.length || byCode(a.key, b.key));
   return keyed.map((k) => k.route);
-}
-
-/** Two node sequences in order, node by node, a sequence before its extensions. */
-function bySequence(a, b) {
-  const n = Math.min(a.length, b.length);
-  for (let i = 0; i < n; i++) {
-    const c = byCode(a[i], b[i]);
-    if (c) return c;
-  }
-  return a.length - b.length;
 }
 
 /** A binary heap over `less`. */
@@ -102,21 +96,35 @@ function makeHeap(less) {
   };
 }
 
+/** The read's one budget of steps. */
+function makeBudget(steps) {
+  let left = steps;
+  return {
+    spend(n) { left -= n; },
+    affords(n) { return left >= n; },
+    get spent() { return left <= 0; },
+  };
+}
+
 /**
- * The walk up from `start`: breadth first through `parents`, never into a node of `barred`, never on past a stop.
- *   dist     the start and each node between, with its fewest steps down to the start
- *   reached  each stop reached, with its fewest steps down to the start
- *   below    each node between and each stop reached, with its steps down into the start or a node between
- *   via      each node the walk reached, with the step by which it first got there (the shortest route's)
- *   loops    whether the start and the nodes between hold a loop
- *   counts   where they hold none, each node's count of routes down to the start, up to MAX_COUNT
+ * The walk for one concept and kind: breadth first up from all of `starts` at once through `parents`, never into a
+ * node of `barred`, never on past a stop.
+ *   dist       each start (0) and each node between, with its fewest steps down to a start
+ *   reached    each stop reached, with its fewest steps down to a start
+ *   below      each node between and each stop reached, with its steps down into a start or a node between
+ *   loopy(n)   whether a loop lies at or below n, where no sum can count simple routes
+ *   cnt        each start and node between with no loop below, its routes down to a start, ending there or passing on
+ *   rootCount  each stop reached with no loop below, its routes down to a start
+ *   validFar   whether a stop reached has a route at all: a start that is reached only by a loop back to itself has none
  */
-function walkUp(start, barred, parents, stops) {
-  const dist = new Map([[start, 0]]);
+function walkUp(starts, barred, parents, stops) {
+  const startSet = new Set(starts);
+  const passable = (n) => !stops.has(n) && !barred.has(n);
+  const dist = new Map();
   const reached = new Map();
   const below = new Map();
-  const via = new Map();
-  const queue = [start];
+  const queue = [];
+  for (const s of starts) { dist.set(s, 0); queue.push(s); }
   for (let i = 0; i < queue.length; i++) {
     const node = queue[i];
     const d = dist.get(node) + 1;
@@ -126,125 +134,198 @@ function walkUp(start, barred, parents, stops) {
       if (!below.has(above)) below.set(above, []);
       below.get(above).push(step);
       if (stops.has(above)) {
-        if (!reached.has(above)) { reached.set(above, d); via.set(above, step); }
+        if (!reached.has(above)) reached.set(above, d);
       } else if (!dist.has(above)) {
         dist.set(above, d);
-        via.set(above, step);
         queue.push(above);
       }
     }
   }
 
-  // Counts by a sum from the start up, each node once all the nodes under it are counted; a node never counted lies on
-  // a loop or above one.
+  // Sums from the starts up, each node once every node under it is summed; a node never summed lies on a loop or above
+  // one. A stop that is also a start is one node here, so a loop through it is seen. The nodes above a node the walk
+  // went up from are its parents that are not barred; a stop it only reached has none in the walk.
   const left = new Map();
-  const ups = new Map();
-  for (const node of dist.keys()) {
-    const steps = node === start ? [] : below.get(node) || [];
-    left.set(node, steps.length);
-    for (const step of steps) {
-      const under = step.to.tapestryKey;
-      if (!ups.has(under)) ups.set(under, []);
-      ups.get(under).push(node);
-    }
-  }
-  const counts = new Map([[start, 1]]);
-  const ready = [start];
+  const ready = [];
+  const count = (node) => {
+    const n = (below.get(node) || []).length;
+    left.set(node, n);
+    if (n === 0) ready.push(node);
+  };
+  for (const node of dist.keys()) count(node);
+  for (const node of reached.keys()) if (!dist.has(node)) count(node);
+  const cnt = new Map();
+  const rootCount = new Map();
+  const summed = new Set();
   for (let i = 0; i < ready.length; i++) {
     const node = ready[i];
-    for (const up of ups.get(node) || []) {
-      counts.set(up, sum(counts.get(up) || 0, counts.get(node)));
-      left.set(up, left.get(up) - 1);
-      if (left.get(up) === 0) ready.push(up);
+    summed.add(node);
+    let under = 0;
+    for (const step of below.get(node) || []) under = sum(under, cnt.get(step.to.tapestryKey));
+    if (reached.has(node)) rootCount.set(node, under);
+    if (!dist.has(node)) continue;
+    cnt.set(node, sum(startSet.has(node) ? 1 : 0, passable(node) ? under : 0));
+    for (const step of parents.get(node) || []) {
+      const up = step.from.tapestryKey;
+      if (barred.has(up)) continue;
+      const n = left.get(up) - 1;
+      left.set(up, n);
+      if (n === 0) ready.push(up);
     }
   }
-  const loops = ready.length < dist.size;
-  return { start, barred, dist, reached, below, via, loops, counts: loops ? null : counts, found: null };
+  const loopy = (n) => !summed.has(n);
+
+  // Up to two of the starts below each node between, for the one far end a walk from several starts could get wrong.
+  let sources = null;
+  const findSources = () => {
+    const src = new Map();
+    const work = [];
+    for (const s of starts) { src.set(s, [s]); work.push(s); }
+    for (let i = 0; i < work.length; i++) {
+      const mine = src.get(work[i]);
+      for (const step of parents.get(work[i]) || []) {
+        const above = step.from.tapestryKey;
+        if (!passable(above)) continue;
+        const theirs = src.get(above) || [];
+        let grew = false;
+        for (const s of mine) if (theirs.length < 2 && !theirs.includes(s)) { theirs.push(s); grew = true; }
+        if (grew) { src.set(above, theirs); work.push(above); }
+      }
+    }
+    return src;
+  };
+  const validFar = (stop) => {
+    if (!startSet.has(stop) || summed.has(stop)) return true;
+    if (!sources) sources = findSources();
+    return (below.get(stop) || []).some((step) => {
+      const under = step.to.tapestryKey;
+      return under !== stop && (startSet.has(under) || (sources.get(under) || []).some((s) => s !== stop));
+    });
+  };
+
+  return { dist, reached, below, cnt, rootCount, loopy, validFar, passable, isStart: (n) => startSet.has(n) };
 }
 
-/** The shortest route from `stop` down to the walk's start, top down, by the steps the walk first took. */
-function shortestRoute(walk, stop) {
-  const route = [];
-  for (let node = stop; node !== walk.start;) {
-    const step = walk.via.get(node);
-    route.push(step);
-    node = step.to.tapestryKey;
+/** An entry's ancestors 1, 2, 4, … levels up, for comparing two routes in steps logarithmic in their length. */
+function jumpsFrom(up) {
+  const jumps = [up];
+  for (let i = 0; jumps[i].jumps[i]; i++) jumps.push(jumps[i].jumps[i]);
+  return jumps;
+}
+
+/** Two search entries' routes so far in order, node by node from the top, a route before its extensions. */
+function bySequence(a, b, budget) {
+  if (a === b) return 0;
+  let x = a;
+  let y = b;
+  let steps = 1;
+  const lift = (e, depth) => {
+    for (let i = e.jumps.length - 1; i >= 0 && e.depth > depth; i--) {
+      if (e.depth - (1 << i) >= depth) { e = e.jumps[i]; steps += 1; }
+    }
+    return e;
+  };
+  x = lift(x, b.depth);
+  y = lift(y, a.depth);
+  if (x === y) { budget.spend(steps); return a.depth - b.depth; }
+  for (let i = x.jumps.length - 1; i >= 0; i--) {
+    if (i < x.jumps.length && x.jumps[i] !== y.jumps[i]) { x = x.jumps[i]; y = y.jumps[i]; steps += 1; }
   }
-  return route;
+  budget.spend(steps);
+  return byCode(x.node, y.node);
 }
 
 /**
- * The first ROUTE_CAP routes from `stop` down to the start, in order, where the walk holds no loop: best first by length
- * so far plus the fewest steps left, then by the nodes so far. Every node's fewest steps are reachable without a loop,
- * so each entry it takes out begins one of the routes it keeps, and it stops at the last.
+ * At most `want` routes from `roots` down to a start, the first in the answer's order: best first by length so far plus
+ * the fewest steps left, which never overstates a route's length, then by the nodes so far. Each entry points to the one
+ * it came from. Where a loop lies below, an entry never meets a node twice; it need not look back while each node has
+ * fewer steps left than every node before it. `arrival` maps each start to the HAS_ELEMENT a HAS_INSTANCE route ends
+ * with.
  */
-function firstRoutes(walk, stop) {
-  const less = (a, b) => a.f < b.f || (a.f === b.f && bySequence(a.nodes, b.nodes) < 0);
+function firstRoutes(walk, roots, want, budget, arrival) {
+  const route = (e) => e.done ? e.of : e;
+  const less = (a, b) => {
+    if (a.f !== b.f) return a.f < b.f;
+    const c = bySequence(route(a), route(b), budget);
+    return c ? c < 0 : a.done && !b.done;
+  };
   const heap = makeHeap(less);
-  heap.push({ f: walk.reached.get(stop), nodes: [stop], steps: [] });
+  for (const root of roots) {
+    const least = walk.dist.has(root) ? walk.dist.get(root) : Infinity;
+    heap.push({ node: root, up: null, jumps: [], step: null, depth: 0, f: walk.reached.get(root), least });
+    budget.spend(1);
+  }
   const out = [];
-  while (heap.size && out.length < ROUTE_CAP) {
+  while (heap.size && out.length < want && !budget.spent) {
     const entry = heap.pop();
-    const last = entry.nodes[entry.nodes.length - 1];
-    if (last === walk.start) { out.push(entry.steps); continue; }
-    for (const step of walk.below.get(last) || []) {
+    if (entry.done) {
+      const length = entry.of.depth + (arrival ? 1 : 0);
+      if (!budget.affords(length * LISTED_STEP_COST)) break;
+      budget.spend(length * LISTED_STEP_COST);
+      const steps = [];
+      for (let e = entry.of; e.up; e = e.up) steps.push(e.step);
+      steps.reverse();
+      if (arrival) steps.push(arrival.get(entry.of.node));
+      out.push(steps);
+      continue;
+    }
+    const node = entry.node;
+    if (entry.depth > 0) {
+      if (walk.isStart(node)) { heap.push({ done: true, of: entry, f: entry.depth }); budget.spend(1); }
+      if (!walk.passable(node)) continue;
+    }
+    for (const step of walk.below.get(node) || []) {
       const under = step.to.tapestryKey;
-      heap.push({ f: entry.steps.length + 1 + walk.dist.get(under), nodes: [...entry.nodes, under], steps: [...entry.steps, step] });
+      const fewest = walk.dist.get(under);
+      if (fewest >= entry.least && walk.loopy(under)) {
+        let met = false;
+        for (let e = entry; e && !met; e = e.up) met = e.node === under;
+        budget.spend(entry.depth + 1);
+        if (met) continue;
+      }
+      heap.push({ node: under, up: entry, jumps: jumpsFrom(entry), step, depth: entry.depth + 1, f: entry.depth + 1 + fewest, least: Math.min(entry.least, fewest) });
+      budget.spend(1);
     }
   }
   return out;
 }
 
-/** Where the walk holds a loop: the simple routes a depth-first listing up from the start finds within STEP_BUDGET steps. */
-function foundRoutes(walk, parents, stops) {
-  const found = new Map();
-  const met = new Set(walk.barred);
-  met.add(walk.start);
-  const path = [];
-  const frames = [{ node: walk.start, steps: parents.get(walk.start) || [], i: 0, step: null }];
-  let budget = STEP_BUDGET;
-  while (frames.length && budget > 0) {
+/**
+ * Where a loop lies below `root`: its simple routes down to a start, by a depth-first listing that adds a node's sum
+ * where no loop lies below that node. `limit` is the line's own steps left; `done` is false if they or the budget ran out.
+ */
+function loopCount(walk, root, limit, budget) {
+  let n = 0;
+  const met = new Set([root]);
+  const frames = [{ node: root, steps: walk.below.get(root) || [], i: 0 }];
+  while (frames.length) {
     const frame = frames[frames.length - 1];
     if (frame.i >= frame.steps.length) {
       frames.pop();
-      if (frame.step) { path.pop(); met.delete(frame.node); }
+      if (frames.length) met.delete(frame.node);
       continue;
     }
+    if (limit.left <= 0 || budget.spent) return { n, done: false };
     const step = frame.steps[frame.i++];
-    budget -= 1;
-    const above = step.from.tapestryKey;
-    if (met.has(above)) continue;
-    if (stops.has(above)) {
-      if (!found.has(above)) found.set(above, []);
-      found.get(above).push([step, ...path.slice().reverse()]);
-      continue;
+    limit.left -= 1;
+    budget.spend(1);
+    const under = step.to.tapestryKey;
+    if (met.has(under)) continue;
+    if (!walk.loopy(under)) { n = sum(n, walk.cnt.get(under)); continue; }
+    if (walk.isStart(under)) n = sum(n, 1);
+    if (walk.passable(under)) {
+      met.add(under);
+      frames.push({ node: under, steps: walk.below.get(under) || [], i: 0 });
     }
-    met.add(above);
-    path.push(step);
-    frames.push({ node: above, steps: parents.get(above) || [], i: 0, step });
   }
-  return found;
-}
-
-/** The routes from `stop` down to the walk's start, at most ROUTE_CAP in order, and how many there are in all. */
-function routesTo(walk, stop, parents, stops) {
-  if (!walk.loops) return { routes: firstRoutes(walk, stop), total: stopCount(walk, stop) };
-  if (!walk.found) walk.found = foundRoutes(walk, parents, stops);
-  const all = ordered([...(walk.found.get(stop) || []), shortestRoute(walk, stop)]);
-  return { routes: all.slice(0, ROUTE_CAP), total: all.length };
-}
-
-/** A stop's count of routes down to the start: the sum of the counts under its steps. */
-function stopCount(walk, stop) {
-  let total = 0;
-  for (const step of walk.below.get(stop) || []) total = sum(total, walk.counts.get(step.to.tapestryKey) || 0);
-  return total;
+  return { n, done: true };
 }
 
 function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], enumerations = [], scope } = {}) {
   const at = new Map((concepts || []).map((c, i) => [c.tapestryKey, i]));
   const inScope = new Set((scope || [...at.keys()]).filter((k) => at.has(k)));
   const supersets = supersetsOf instanceof Map ? supersetsOf : new Map(Object.entries(supersetsOf || {}));
+  const byPlace = (p, q) => at.get(p) - at.get(q);
 
   // The stop set: each superset of a concept in scope, with its concepts.
   const stops = new Map();
@@ -255,99 +336,139 @@ function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], 
     }
   }
 
-  // Each node's IS_A_SUPERSET_OF arriving from above, each once, and every node some such step leaves.
+  // Each node's IS_A_SUPERSET_OF arriving from above, each once and by key, none from a node to itself, and every
+  // node some such step leaves.
   const parents = new Map();
   const seenEdges = new Set();
   const above = new Set();
   for (const step of upEdges) {
-    const id = `${step.from.tapestryKey}>${step.to.tapestryKey}`;
-    if (seenEdges.has(id)) continue;
+    const from = step.from.tapestryKey;
+    const to = step.to.tapestryKey;
+    const id = `${from}>${to}`;
+    if (from === to || seenEdges.has(id)) continue;
     seenEdges.add(id);
-    above.add(step.from.tapestryKey);
-    if (!parents.has(step.to.tapestryKey)) parents.set(step.to.tapestryKey, []);
-    parents.get(step.to.tapestryKey).push(step);
+    above.add(from);
+    if (!parents.has(to)) parents.set(to, []);
+    parents.get(to).push(step);
   }
+  for (const steps of parents.values()) steps.sort((a, b) => byCode(a.from.tapestryKey, b.from.tapestryKey));
 
-  const lines = new Map();
-  const lineOf = (type, from, to) => {
-    const id = `${type}|${from}|${to}`;
-    if (!lines.has(id)) lines.set(id, { type, from, to, routes: [], total: 0, props: new Set() });
-    return lines.get(id);
-  };
-  const give = (line, routes, total) => {
-    line.routes.push(...routes);
-    line.total = sum(line.total, total);
-  };
-
-  // One walk for each start, kept for each far end's routes.
-  const walks = new Map();
-  const walkFrom = (id, start, barred) => {
-    if (!walks.has(id)) walks.set(id, { walk: walkUp(start, barred, parents, stops), to: new Map() });
-    return walks.get(id);
-  };
-  const routesFrom = (w, stop) => {
-    if (!w.to.has(stop)) w.to.set(stop, routesTo(w.walk, stop, parents, stops));
-    return w.to.get(stop);
-  };
-
-  // SUBSUMES: up from each superset of each concept B in scope.
-  for (const b of inScope) {
-    const starts = [...new Set((supersets.get(b) || []).map((s) => s.tapestryKey))];
-    for (const s of starts) {
-      const w = walkFrom(`S|${s}`, s, new Set([s]));
-      for (const stop of w.walk.reached.keys()) {
-        const { routes, total } = routesFrom(w, stop);
-        for (const a of stops.get(stop)) if (a !== b) give(lineOf('SUBSUMES', a, b), routes, total);
-      }
-    }
-  }
-
-  // HAS_INSTANCE: from each node that holds B's header, directly or up from it, the route ending with that HAS_ELEMENT.
-  const seenArrivals = new Set();
+  // HAS_ELEMENT into each concept in scope, each holder once; ENUMERATES into each, as rows.
+  const holdersOf = new Map();
   for (const step of arrivals) {
     const b = step.to.tapestryKey;
-    const holder = step.from.tapestryKey;
-    const id = `${holder}>${b}`;
-    if (!inScope.has(b) || seenArrivals.has(id)) continue;
-    seenArrivals.add(id);
-    if (stops.has(holder)) {
-      for (const a of stops.get(holder)) give(lineOf('HAS_INSTANCE', a, b), [[step]], 1);
-      continue;
-    }
-    // B's header is barred too; it changes the walk only where some IS_A_SUPERSET_OF leaves it.
-    const w = above.has(b) ? walkFrom(`H|${holder}|${b}`, holder, new Set([holder, b])) : walkFrom(`H|${holder}`, holder, new Set([holder]));
-    for (const stop of w.walk.reached.keys()) {
-      const { routes, total } = routesFrom(w, stop);
-      for (const a of stops.get(stop)) give(lineOf('HAS_INSTANCE', a, b), routes.map((r) => [...r, step]), total);
-    }
-  }
-
-  // PROVIDES_VALUES_FOR: one route for each ENUMERATES from A's superset into B's property tree or JSON Schema node.
-  const seenValues = new Set();
-  for (const { concept: b, step } of enumerations) {
     if (!inScope.has(b)) continue;
-    for (const a of stops.get(step.from.tapestryKey) || []) {
-      const line = lineOf('PROVIDES_VALUES_FOR', a, b);
-      const id = `${a}|${b}|${routeKey([step])}`;
-      if (!seenValues.has(id)) { seenValues.add(id); give(line, [[step]], 1); }
-      if (step.toKind === 'property') line.props.add(step.to.tapestryKey);
+    if (!holdersOf.has(b)) holdersOf.set(b, new Map());
+    if (!holdersOf.get(b).has(step.from.tapestryKey)) holdersOf.get(b).set(step.from.tapestryKey, step);
+  }
+  const valuesOf = new Map();
+  for (const row of enumerations) {
+    if (!inScope.has(row.concept)) continue;
+    if (!valuesOf.has(row.concept)) valuesOf.set(row.concept, []);
+    valuesOf.get(row.concept).push(row.step);
+  }
+
+  const budget = makeBudget(STEP_BUDGET);
+  const lines = [];
+  const line = (type, from, to) => {
+    const l = { type, from, to, routes: [], total: 0, props: new Set() };
+    lines.push(l);
+    return l;
+  };
+
+  // A line's routes: its direct ones first (each one step), then the search's, and its count.
+  const serve = (l, direct, walk, roots, arrival) => {
+    const kept = ordered(direct);
+    l.total = sum(l.total, kept.length);
+    let whole = true;
+    for (const r of kept) {
+      if (l.routes.length >= ROUTE_CAP) break;
+      if (!budget.affords(r.length * LISTED_STEP_COST)) { whole = false; break; }
+      budget.spend(r.length * LISTED_STEP_COST);
+      l.routes.push(r);
+    }
+    if (!roots.length) return;
+    if (whole && l.routes.length < ROUTE_CAP && !budget.spent) {
+      l.routes.push(...firstRoutes(walk, roots, ROUTE_CAP - l.routes.length, budget, arrival));
+    }
+    const limit = { left: LOOP_STEPS };
+    for (const root of roots) {
+      l.total = sum(l.total, walk.loopy(root) ? loopCount(walk, root, limit, budget).n : walk.rootCount.get(root));
+    }
+  };
+  const farEnds = (walk, b, others) => {
+    const of = new Map();
+    for (const stop of [...walk.reached.keys()].sort(byCode)) {
+      if (!walk.validFar(stop)) continue;
+      for (const a of stops.get(stop)) {
+        if (others && a === b) continue;
+        if (!of.has(a)) of.set(a, []);
+        of.get(a).push(stop);
+      }
+    }
+    return of;
+  };
+
+  // Each concept B in scope in turn, so each walk is dropped once its lines are served.
+  for (const b of [...inScope].sort(byPlace)) {
+    // SUBSUMES: up from B's supersets.
+    const sups = [...new Set((supersets.get(b) || []).map((s) => s.tapestryKey))].sort(byCode);
+    if (sups.length) {
+      const walk = walkUp(sups, new Set(), parents, stops);
+      const of = farEnds(walk, b, true);
+      for (const a of [...of.keys()].sort(byPlace)) serve(line('SUBSUMES', a, b), [], walk, of.get(a), null);
+    }
+
+    // HAS_INSTANCE: a stop that holds B's header gives its route directly; the walk goes up from every other holder,
+    // never into B's header, which changes the walk only where some IS_A_SUPERSET_OF leaves it.
+    const held = holdersOf.get(b) || new Map();
+    const direct = new Map();
+    const arrival = new Map();
+    for (const [holder, step] of held) {
+      if (stops.has(holder)) {
+        for (const a of stops.get(holder)) {
+          if (!direct.has(a)) direct.set(a, []);
+          direct.get(a).push([step]);
+        }
+      } else arrival.set(holder, step);
+    }
+    let walk = null;
+    let of = new Map();
+    if (arrival.size) {
+      walk = walkUp([...arrival.keys()].sort(byCode), above.has(b) ? new Set([b]) : new Set(), parents, stops);
+      of = farEnds(walk, b, false);
+    }
+    for (const a of [...new Set([...direct.keys(), ...of.keys()])].sort(byPlace)) {
+      serve(line('HAS_INSTANCE', a, b), direct.get(a) || [], walk, of.get(a) || [], arrival);
+    }
+
+    // PROVIDES_VALUES_FOR: one route for each ENUMERATES from A's superset into B's property tree or JSON Schema node.
+    const values = new Map();
+    for (const step of valuesOf.get(b) || []) {
+      for (const a of stops.get(step.from.tapestryKey) || []) {
+        if (!values.has(a)) values.set(a, { routes: [], props: new Set() });
+        values.get(a).routes.push([step]);
+        if (step.toKind === 'property') values.get(a).props.add(step.to.tapestryKey);
+      }
+    }
+    for (const a of [...values.keys()].sort(byPlace)) {
+      const l = line('PROVIDES_VALUES_FOR', a, b);
+      l.props = values.get(a).props;
+      serve(l, values.get(a).routes, null, [], null);
     }
   }
 
-  return [...lines.values()]
+  return lines
     .filter((l) => !(l.type === 'PROVIDES_VALUES_FOR' && l.from === l.to && l.props.size === 0))
-    .sort((p, q) => at.get(p.from) - at.get(q.from) || TYPES.indexOf(p.type) - TYPES.indexOf(q.type) || at.get(p.to) - at.get(q.to))
-    .map((l) => {
-      const routes = ordered(l.routes).slice(0, ROUTE_CAP);
-      return {
-        type: l.type,
-        from: l.from,
-        to: l.to,
-        properties: l.type === 'PROVIDES_VALUES_FOR' ? l.props.size : 0,
-        routes,
-        routesLeftOut: l.total >= MAX_COUNT ? MAX_COUNT : Math.max(0, l.total - routes.length),
-      };
-    });
+    .sort((p, q) => byPlace(p.from, q.from) || TYPES.indexOf(p.type) - TYPES.indexOf(q.type) || byPlace(p.to, q.to))
+    .map((l) => ({
+      type: l.type,
+      from: l.from,
+      to: l.to,
+      properties: l.type === 'PROVIDES_VALUES_FOR' ? l.props.size : 0,
+      routes: l.routes,
+      routesLeftOut: l.total >= MAX_COUNT ? MAX_COUNT : Math.max(0, l.total - l.routes.length),
+    }));
 }
 
-module.exports = { TYPES, ROUTE_CAP, STEP_BUDGET, integrationLines };
+module.exports = { TYPES, ROUTE_CAP, STEP_BUDGET, LISTED_STEP_COST, LOOP_STEPS, integrationLines };

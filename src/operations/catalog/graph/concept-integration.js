@@ -6,9 +6,10 @@
  * tapestry-explorer-concept-headers-only #1; ADR tapestry-explorer-concept-headers-only/0001 Decisions 1 to 3).
  *
  * A read: it opens no write transaction, writes nothing and signs nothing. Its point of view and node shape follow
- * src/operations/reads.js. Every statement opens on ConceptHeader|ListHeader or Superset and walks up the class
- * threads, never down, so the millions of elements under a superset never enter it. The rule that turns its rows into
- * lines is _integration.js's; statements 1 and 2 are graph picture's, in _conceptHeaders.js; a tapestry's own list
+ * src/operations/reads.js. Every walk starts from a concept header, a superset or a set that holds a header and goes
+ * only up the class threads, never down, so the millions of elements under a superset never enter it; a tapestry's own
+ * nodes, and the authors a point of view scores, are found by key. The rule that turns its rows into lines, within one
+ * budget for the read, is _integration.js's; statements 1 and 2 are graph picture's, in _conceptHeaders.js; a tapestry's own list
  * comes from _tapestry.js's readTapestryMembers.
  */
 
@@ -18,7 +19,10 @@ const { rel } = require('./_concepts');
 const { KEY_PATTERN } = require('./_nodes');
 const { UNKNOWN_TAPESTRY, readTapestryMembers } = require('./_tapestry');
 const { supersetsStatement, keptHeaders } = require('./_conceptHeaders');
-const { TYPES, ROUTE_CAP, integrationLines } = require('./_integration');
+const { TYPES, ROUTE_CAP, STEP_BUDGET, LISTED_STEP_COST, integrationLines } = require('./_integration');
+
+/** The most relationships one answer's routes list, under the read's budget (ADR Amendment 1). */
+const MOST_LISTED = (STEP_BUDGET / LISTED_STEP_COST).toLocaleString('en-US');
 
 const text = (x) => (typeof x === 'string' && x.length > 0 ? x : null);
 const validKey = (k) => typeof k === 'string' && k.length > 0 && k !== '{}';
@@ -117,10 +121,10 @@ const LINE = {
     properties: { type: 'integer', minimum: 0, description: 'PROVIDES_VALUES_FOR: how many distinct properties of the to-concept it enumerates into; 0 for the other two types' },
     routes: {
       type: 'array',
-      description: `The routes that make the line, each its relationships from the top down, by length and then by their keys; at most ${ROUTE_CAP}`,
+      description: `The routes that make the line, each its relationships from the top down, by length and then by their keys; at most ${ROUTE_CAP}, and fewer, perhaps none, once the read's budget is spent`,
       items: { type: 'array', items: STEP },
     },
-    routesLeftOut: { type: 'integer', minimum: 0, description: `How many routes past the first ${ROUTE_CAP} are left out; where the class threads loop, how many a bounded listing found and left out` },
+    routesLeftOut: { type: 'integer', minimum: 0, description: `How many of the line's routes are not listed, held at ${Number.MAX_SAFE_INTEGER} (2^53 - 1); where the class threads under the line loop, a bounded listing counts them, and if it runs out this is a lower bound` },
   },
 };
 
@@ -134,7 +138,7 @@ module.exports = {
     "Every keyed concept header in view, in name order, and the three kinds of line between them, worked out from the graph's class threads and enumerations each time it is read: SUBSUMES from A to B when A's superset sits above B's through IS_A_SUPERSET_OF; HAS_INSTANCE from A to B when B's concept header is an element, through HAS_ELEMENT, of A's superset or of a set under it; PROVIDES_VALUES_FOR from A to B when A's superset ENUMERATES a property in B's property tree or B's JSON Schema node. SUBSUMES and HAS_INSTANCE are nearest-only: a line stands when no other concept's superset lies between the two on at least one route. PROVIDES_VALUES_FOR has no rule of nearest. A concept that has itself as an instance, or provides values for its own properties, has a line to itself.",
     "With no `tapestry`, every keyed concept header the point of view keeps is in view. With `tapestry`, a tapestryKey, the kept concept headers its own list names are in view, and only those concepts count as lying between two others: a concept the tapestry does not hold is an ordinary set on a route, so a tapestry can draw a line the whole graph does not. `tapestry` answers the tapestry's `tapestryKey` and `name`, or null.",
     "Read from a point of view: the owner's by default, or `pov=everyone` for every author's claims. From the owner's point of view, a node counts when it has no author, when its author is the instance's assistant or its owner, or when the owner's web of trust scores its author above VERIFIED_FOLLOWERS_INFLUENCE_CUTOFF. `kept` and `leftOut` count the concept headers in view kept and left out by `pov`.",
-    `Each line carries its \`routes\`, the relationships that make it from the top down: for SUBSUMES each IS_A_SUPERSET_OF from A's superset down to B's; for HAS_INSTANCE the same down to the set that holds B's header, then that HAS_ELEMENT; for PROVIDES_VALUES_FOR one ENUMERATES each, with \`toKind\` property or schema, and \`properties\` counts the distinct properties. A line keeps at most ${ROUTE_CAP} routes, the shortest first, and \`routesLeftOut\` counts the rest without listing them. Where the class threads above a start loop, the routes are those a bounded listing found, and \`routesLeftOut\` counts only the ones it found, so it may be fewer than there are. Lines run by their from-concept's place in \`concepts\`, then SUBSUMES, HAS_INSTANCE, PROVIDES_VALUES_FOR, then their to-concept's place.`,
+    `Each line carries its \`routes\`, the relationships that make it from the top down: for SUBSUMES each IS_A_SUPERSET_OF from A's superset down to B's; for HAS_INSTANCE the same down to the set that holds B's header, then that HAS_ELEMENT; for PROVIDES_VALUES_FOR one ENUMERATES each, with \`toKind\` property or schema, and \`properties\` counts the distinct properties. A line keeps at most ${ROUTE_CAP} routes, the shortest first, and \`routesLeftOut\` counts the rest without listing them, held at 2^53 - 1. One budget bounds the read's work: once it is spent, a line keeps the routes it found, perhaps none, still the first in order, so one answer lists at most ${MOST_LISTED} relationships. Where the class threads under a line loop, a bounded listing counts its routes, so \`routesLeftOut\` may then be a lower bound. Lines run by their from-concept's place in \`concepts\`, then SUBSUMES, HAS_INSTANCE, PROVIDES_VALUES_FOR, then their to-concept's place.`,
     'Not paged: a graph holds tens to hundreds of concepts, so one answer holds every line. The lines are never stored and the read writes nothing; stored SUBSUMES, HAS_INSTANCE or PROVIDES_VALUES_FOR relationships are not read. The walks start from concept headers, their supersets and the sets that hold them, and go only up the class threads, never down; a tapestry\'s own nodes, and the authors a point of view scores, are found by key. So the read stays fast on large graphs.',
   ].join('\n\n'),
   inputs: {

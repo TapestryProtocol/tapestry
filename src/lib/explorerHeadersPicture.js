@@ -682,7 +682,7 @@ function lineWords(line, nameOf, W, fill) {
 /**
  * The rows "Behind this line" (X268): each relationship of each route, in order, with its link's accessible name (L30)
  * and its plain sentence (RT1 to RT4) as a template and its values, for the caller's `parts`. A concept's line to itself
- * lists only what makes it (B14): X258's each HAS_ELEMENT (RT4), X184's each ENUMERATES into a property (RT1).
+ * lists only what makes it (B14), each once: X258's each HAS_ELEMENT (RT4), X184's each ENUMERATES into a property (RT1).
  */
 function makesOwnLine(line, s) {
   if (line.from !== line.to) return true;
@@ -693,9 +693,15 @@ function makesOwnLine(line, s) {
 
 function routeRows(line, nameOf, W, fill) {
   const rows = [];
+  const seen = new Set();
   for (const route of line.routes || []) {
     for (const s of route) {
       if (!makesOwnLine(line, s)) continue;
+      if (line.from === line.to) {
+        const id = `${s.type}|${s.from.tapestryKey}|${s.to.tapestryKey}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+      }
       let template;
       let values;
       if (s.type === 'IS_A_SUPERSET_OF') { template = W.RT3; values = { 'set B': s.to.name, 'set A': s.from.name }; }
