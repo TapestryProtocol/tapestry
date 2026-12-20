@@ -180,3 +180,92 @@ The read gives the right answers and the picture matches its words and guides, a
 **CHANGES_REQUESTED**
 
 Round 1's items are fixed, apart from Blocking 1, and the new rule's answers are right. Two blocking items remain, both about bounds. The work is bounded for each start, but the read can start any number of walks. The answer's size grows with the lines times their routes' length. Both need Amendment 1 revised by the Architect, then failing cases and the fix. Non-blocking 1 to 9 are small, and most fold into the same fix.
+
+## Round 3
+
+**Reviewer:** Claude (acting as Reviewer), from one fresh review of the route walk and the screens' one change, which re-derived everything from the artifacts; its main finding was then reproduced at this review
+**Date:** 2026-12-20
+**Diff:** `git diff d03ac3c90..01cc4a954`, four commits: Amendment 1 revised and a new ledger row (`29d591949`), the failing tests (`cd6eed745`), two points the Tester asked (`b34a19de0`) and the fix (`01cc4a954`). The trial merge with staging (`5adca7ab8`, staging at `30dd7bea9`) merged with no conflict.
+
+### Quality gates (run by reviewer, not trusted)
+
+- **Each suite alone, through the safe wrapper**, with no hit on the stubbed curl or docker in any log: concept-integration 16 passed, headers-picture-lib 11, headers-picture 15, loops-sweep 42, catalog-counts 15, no-task-ids-in-operation-texts 3, help-matches-answers 24. harness-lint clean.
+- **The Implementer's gates:** all 80 `test/tapestry-explorer-*` and dictionary suites on the branch. The trial merge: 264 of 267 suites pass. The three that fail, FV20, XB2 and GB36, read git history, which the trial merge lacks; all three pass on the branch. The UI builds from the branch and from the trial merge. Its CSS has 4,189 `{` and 4,189 `}`, and 145 `:is(` as staging's has.
+- **The tests prove something.**
+  - On round 2's code, CI10a to CI10d, CI12 and HL9b fail, each for its stated reason. CI11 and CI13 pass there, as the test plan's gaps.
+  - Of 20 mutations of the new rule, 13 fail a test. Seven do not; see Non-blocking 2.
+- **A differential against round 1's rule** (`8c4baa8ba`, which listed every route), written by the reviewer: 46,000 random graphs, 368,208 lines, 15,064 of them with more than 25 routes. The generator covers:
+  - shared supersets;
+  - a superset of B above another of B's;
+  - loops through stops;
+  - headers inside the class threads, and a header holding itself;
+  - holding sets that are stops;
+  - routes through one holding set to another;
+  - `scope` subsets.
+
+  102 answers differed. In each, a loop's listing had run out. Every one stayed within the amendment's allowances: the same lines, routes a prefix of round 1's, and totals never above round 1's.
+- **Determinism:** 52,000 comparisons of shuffled rows, duplicated rows and added or removed self-loops, 0 differences. 92 of them had a partial listing.
+
+### What round 2 asked, checked again
+
+| Round 2 item | Result | How it was checked |
+|---|---|---|
+| **Blocking 1**: the bound was per start | **Fixed as asked.** There is one walk for each concept and kind, self-loops are dropped, and one budget covers the read. The amendment's table holds on the shipped code: 3, 6, 9, 7, 34 and 12 ms, and 1,521 ms for the residual. But the shared budget brings new Blocking 1. | Probes; CI10a, CI10b |
+| **Blocking 2**: the answer's size | **Fixed.** At most 50,000 relationships are listed; the most in any probe was 47,481. | CI12; probes; a mutation that lifts the cap fails CI12 |
+| **Non-blocking 1**: polynomial costs | **Fixed.** A chain of 3,000 sets with 1,000 holders takes 12 ms (was 18 s); 10,000 holders take 34 ms. | Probes |
+| **Non-blocking 2**: row order | **Fixed.** | CI10d; the determinism runs |
+| **Non-blocking 3**: a partial count, the cap | **Described**, as asked. One gap remains; see Non-blocking 3. | Direct runs |
+| **Non-blocking 4**: the amendment against the code | **Fixed.** Each bullet matches the code. | Read line by line |
+| **Non-blocking 5, 8, 9** | **Fixed.** | Read |
+| **Non-blocking 6** | **Fixed** through CI10a and CI11. The amendment retires the promise that every far end keeps its shortest route; a line keeps its first 25 overall, as round 1's rule did. | Read and run |
+| **Non-blocking 7**: a repeated row | **Fixed.** `routeRows` drops repeats only on a line to itself, as B14 has it. | HL9b; two mutations fail it |
+| **Harness friction 1** | **Not repeated.** This round's ADR text came only through `adr:` commits. Round 2 filed no ledger note for it; this review adds one (below). | `git show --stat` |
+
+### Findings
+
+#### Blocking
+
+1. **One line can spend the whole read's budget, and every line served after it then lists no route** (`src/operations/catalog/graph/_integration.js:371`, one budget for the read; `:259` and `:392`, a line searches while any budget is left; only the count's listing has a limit per line, `:394`; lines are served by their to-concept's place, `:413`).
+   - **How it happens.** A line with fewer than 25 routes keeps searching for the rest. Over a looped region whose every way down leads back through a node already on the route, each partial route is a dead end, and the search walks them all until the budget is gone.
+   - **Failure scenario, on the owner's own read.** The reviewer rebuilt the input from the saved read; its 244 lines match exactly. Someone publishes two concept headers whose names sort first, X and Y, with Y's superset above a set P above X's superset. Under P they add 9 sets, each a child and a parent of P and of every other: 92 relationships. All 244 of the owner's lines are still drawn, and none keeps a route. Every "Behind this line" (X268), X258 and X184 preview is empty. Reproduced at this review on the shipped code (21 ms). Smaller shapes do the same:
+     - a 13-level lattice under P whose last join leads back to P (55 relationships);
+     - 10 concepts above and 10 under one looped lattice (101 relationships), through the count's listing instead.
+
+     Round 1's and round 2's rules keep every route on these inputs.
+   - **Why it blocks.** Amendment 1 (`0001-…md:217`) and the ledger row present a spent budget as a matter of answer size and of the concepts in view. The owner ratifies that text at this gate, and it doesn't say that a few dozen relationships can empty every line. Principle 2 lets anyone publish them, and the Explorer reads from everyone's point of view.
+   - **Asked change.** The Architect makes the budget fair, or states this plainly in Amendment 1 and the row. A fixed limit for each line is not enough: the reviewer's sketch with 20,000 steps a line cleared the first two shapes, but not 100 lines served first. Add a CI case: a line over a dead-end looped region, served first, answers within a stated bound, and a line served after it keeps its route.
+2. **"What stays unbounded" understates what drives the walks** (`0001-…md:219`, its last two sentences; `ledger/2026-12-20-concept-integration-grows-with-concepts.md`). Text only: the residual itself is acceptable as a ledger row.
+   - **Measured.** With no new concept, one chain of 30,000 sets above each of the owner's 98 supersets takes 2,559 ms and 407 MB, and draws no line. A chain of 100,000 takes 13,652 ms and 679 MB.
+   - **The text.** The amendment says the walks don't grow "with the sets anyone adds above or under one concept". The row's choices, paging the lines or capping the concepts in view, don't touch this case. Only its last sentence, sharing the walks, does.
+   - **Asked change.** State the cost as the concepts in view times the sets above their starts, give these figures, and name sharing the walks, in the rule and in statement 4, as the fix for this case.
+
+#### Non-blocking
+
+1. **Three texts claim more than holds.** "One budget bounds the read's work" (`concept-integration.js:141`; the catalog row, `docs/GRAPH_OPERATIONS_CATALOG.md:68`) and "The work and the answer are bounded" (`_integration.js:26`). The walks are outside the budget.
+2. **Seven mutations pass every test.** Each changes answers on random graphs:
+   - the loop listing no longer counts a start on a loop: 147 of 3,000 answers;
+   - B's header is no longer barred: 160;
+   - a route no longer passes through one holding set to another: 305, though the amendment promises this route in words;
+   - a start's sum doesn't pass on to the nodes above it: 4;
+   - no cap at 2^53 − 1;
+   - the search ignores the budget: a 20-level dead-end lattice then takes 4,900 ms against 21 ms, so round 1's failure would come back unseen;
+   - the one-step routes of a holding stop go after the search's: 109.
+
+   A few hand-made cases, or a small differential against CI11's full listing of simple routes, would cover them.
+3. **Past the budget, more is empty than the record says, and one answer is wrong.**
+   - X258's preview then shows only its title. X184's shows an empty list under a button that still reads "· {n} properties".
+   - A line in loop mode can answer `routes: []` with `routesLeftOut: 0`. A line exists only because it has a route, so its count of routes not listed can't be 0 while none is listed.
+   - The ledger row names only X268.
+4. **Records in the amendment.**
+   - "Matched exactly on 25,500 random graphs" was the prototype's run. Record the shipped code's instead.
+   - "Round 2's rule gave 25" disagrees with the test plan's "23 answers". Each was a different run of different shapes; say which.
+   - "Every route is one step: 244 and 106" holds for the whole graphs, not for every tapestry. The owner's firmware tapestry has 95 steps on 93 lines.
+
+#### Harness friction
+
+1. **Round 2's Harness friction 1 had no ledger note.** It repeats the open meta row `2026-10-11-implementer-edited-accepted-adr`; this review adds a note there.
+
+### Verdict
+**CHANGES_REQUESTED**
+
+The code does what round 2 asked. Within its budget its answers are round 1's, it is deterministic, and the time, memory and answer-size bounds hold. But the one budget is served first come, first served. A few dozen relationships published by anyone, under concepts whose names sort first, take the routes from every line served after them, the owner's own included. Amendment 1 doesn't say so, and the owner ratifies it at this gate. Blocking 1 needs a design choice and a test; Blocking 2 and Non-blocking 1, 3 and 4 are text; Non-blocking 2 is tests.
