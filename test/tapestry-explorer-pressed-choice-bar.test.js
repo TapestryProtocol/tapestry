@@ -171,6 +171,18 @@ test('PB3: nothing else changes: an unpressed bar, every other bar, the bar\'s s
   const throughChoice = rules.filter((r) => /\.explorer-choice/.test(r.selector) && /\.explorer-bar/.test(r.selector) && !reachesPressedBar(r.selector));
   assert(throughChoice.length === 0, `no rule but the pressed choice's reaches a bar inside a choice; got ${throughChoice.map((r) => show(r.selector)).join(' | ')}`);
 
+  // An unpressed choice's bar keeps the base bar's colour (review round 1, finding 2). The choice's bar carries the
+  // classes explorer-bar and explorer-bar-choice, so in either look and at any width, no rule whose last compound names
+  // one of them may set a ground, except the base bar's own rule and the pressed choice's. Otherwise a ground set on
+  // `.explorer .explorer-bar-choice` alone would move the bug to the unpressed choice.
+  const groundsABar = rules.filter((r) => {
+    const parts = sel(r.selector).split(/\s*[ >]\s*/).filter(Boolean);
+    return /\.explorer-bar(-choice)?(?![\w-])/.test(parts[parts.length - 1]) && r.decls.some(([p]) => COLOR_PROPS.includes(p));
+  });
+  const stray = groundsABar.filter((r) => !(!r.context && sel(r.selector) === BASE_BAR) && !reachesPressedBar(r.selector));
+  assert(stray.length === 0,
+    `only ${BASE_BAR} and the pressed choice's rule set a choice bar's ground, so an unpressed choice's bar keeps var(--surface-muted); got ${stray.map((r) => show((r.context ? `${r.context} ` : '') + r.selector)).join(' | ')}`);
+
   // A choice a reader cannot use now, pressed or not, keeps the ground it had, so the bar's figure holds there too.
   for (const s of ['.explorer .explorer-choice:disabled', '.explorer .explorer-choice[aria-disabled="true"]']) {
     assert(!COLOR_PROPS.some((p) => decl(s, p) !== null), `${s} sets no ground of its own`);
