@@ -1888,6 +1888,9 @@ test('A4: every HTTP start-up setting the server cannot use stops it before it l
     ['a bad max grant age', { TAPESTRY_MCP_MAX_GRANT_AGE_SEC: '0' }, null, /TAPESTRY_MCP_MAX_GRANT_AGE_SEC must be a positive number/],
     ['a bad max paired browsers cap', { TAPESTRY_MCP_MAX_PAIRED_BROWSERS: '0' }, null, /TAPESTRY_MCP_MAX_PAIRED_BROWSERS must be a whole number of at least 1/],
     ['client IP header on loopback without https public URL', { TAPESTRY_MCP_CLIENT_IP_HEADER: 'CF-Connecting-IP' }, null, /TAPESTRY_MCP_CLIENT_IP_HEADER/],
+    ['client IP header on non-loopback bind (spoofable)', { TAPESTRY_MCP_HOST: '0.0.0.0', TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com', TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback', TAPESTRY_MCP_CLIENT_IP_HEADER: 'CF-Connecting-IP' }, null, /loopback/i],
+    ['client IP header X-Forwarded-For (spoofable list)', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com', TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback', TAPESTRY_MCP_CLIENT_IP_HEADER: 'X-Forwarded-For' }, null, /TAPESTRY_MCP_CLIENT_IP_HEADER/],
+    ['client IP header Forwarded (spoofable list)', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com', TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback', TAPESTRY_MCP_CLIENT_IP_HEADER: 'Forwarded' }, null, /TAPESTRY_MCP_CLIENT_IP_HEADER/],
     ['invalid client IP header name', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com', TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback', TAPESTRY_MCP_CLIENT_IP_HEADER: 'bad header:name' }, null, /TAPESTRY_MCP_CLIENT_IP_HEADER/],
   ];
   const mark = INST.mark();
@@ -1950,6 +1953,12 @@ test('C1: the consent page says what is granted (graph, read only, tool count), 
       `the words to sign must say all of it; got ${show(data.content)}`);
     const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     assert(html.includes(`<code id="grant-text">${esc(data.content)}</code>`), 'the page must show the exact words the signer is asked to sign');
+    assert(/Approve only if you started this sign-in yourself just now/i.test(html) && /press Deny/i.test(html),
+      'the consent page must plainly warn to approve only a self-initiated sign-in started just now');
+    assert(/<button[^>]*id="approve-btn"[^>]*\bdisabled\b/.test(html),
+      'the consent page approve button must start disabled until the short focus/visibility delay elapses');
+    assert(/visibilityState/.test(html) && /hasFocus/.test(html) && /1500/.test(html),
+      'the consent page script must enforce a short visible/focused delay before enabling approve');
     const csp = page.headers.get('content-security-policy') || '';
     assert(page.headers.get('x-frame-options') === 'DENY' && /frame-ancestors 'none'/.test(csp), 'the page must forbid framing');
     assert(/script-src 'nonce-[^']+'/.test(csp) && !/script-src[^;]*unsafe-inline/.test(csp), `scripts must run by nonce only; got ${csp}`);
@@ -2132,8 +2141,8 @@ test('L2: every POST body is capped: 16 KiB on the OAuth routes, 1 MiB on /mcp (
   }
 });
 
-test('L3: registration is bounded: content type, redirect count, name length, grant and response types, the client cap (H2; RFC 7591)', async () => {
-  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_MAX_CLIENTS: '3' }));
+test('L3: registration is bounded: content type, redirect count, name length, grant and response types, fair unused eviction, and active client cap (H2; RFC 7591)', async () => {
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_MAX_CLIENTS: '3', TAPESTRY_MCP_RATE_LIMITS: 'register=50,authorize=50,consent=50,token=50' }));
   try {
     const ct = await fetch(`${mcp.origin}/oauth/register`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ redirect_uris: ['http://127.0.0.1:43210/callback'] }) });
     assert(ct.status === 400, `a registration not sent as JSON must get 400, even when its body is valid JSON; got ${ct.status}`);
@@ -2147,9 +2156,21 @@ test('L3: registration is bounded: content type, redirect count, name length, gr
     assert(rtype.status === 400 && rtype.data.error === 'invalid_client_metadata', `response_types token must be refused; got ${rtype.status}`);
     const httpRemote = await registerClient(mcp.origin, { redirect_uris: ['http://evil.example/cb'] });
     assert(httpRemote.status === 400 && httpRemote.data.error === 'invalid_redirect_uri', `http off loopback must be refused; got ${httpRemote.status}`);
-    const ok = [];
-    for (let i = 0; i < 4; i += 1) ok.push((await registerClient(mcp.origin)).status);
-    assert(JSON.stringify(ok) === JSON.stringify([201, 201, 201, 503]), `the fourth client past a cap of 3 must get 503; got ${show(ok)}`);
+
+    // Unused registrations churn past cap 3 without locking out new callers (evicting oldest unused).
+    const unusedStatuses = [];
+    for (let i = 0; i < 5; i += 1) unusedStatuses.push((await registerClient(mcp.origin)).status);
+    assert(unusedStatuses.every((s) => s === 201), `unused churn must evict unused clients instead of 503; got ${show(unusedStatuses)}`);
+
+    // Once 3 clients actually reach a token exchange (active/used), the 4th registration hits the hard cap 503.
+    const pair = await pairBrowser(mcp);
+    for (let i = 0; i < 3; i += 1) {
+      const reg = await registerClient(mcp.origin, { client_name: `Active-${i}` });
+      assert(reg.status === 201, `active client ${i} register must succeed; got ${reg.status}`);
+      await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id, pairCookie: pair.cookie });
+    }
+    const fourth = await registerClient(mcp.origin, { client_name: 'Fourth' });
+    assert(fourth.status === 503, `a 4th client past 3 active (used) clients must get 503; got ${fourth.status}`);
   } finally {
     await mcp.close();
   }
@@ -3126,14 +3147,35 @@ test('N2a: a flood from one caller leaves a paired owner unaffected across /mcp,
   }
 });
 
-test('N2b: per-caller rate limiter isolates callers, bounds memory, checks refill rate (V13), and respects opt-in client IP header only when configured (N2)', async () => {
+test('N2b: per-caller rate limiter groups IPv6 by /64, uses LRU eviction without a poisoned overflow bucket, checks refill rate (V13), isolates fair client eviction, and enforces safe client IP header rules (N2)', async () => {
   const limitsMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/limits.js')).href);
-  // 1. Unit tests with fake clock: per-caller isolation, refill rate (V13), bounded memory.
+  // 1. IPv6 /64 grouping & extractPeerKey rightmost + normalization.
+  assert(limitsMod.normalizeRemoteAddress('2001:0db8:0001:0002::1') === '2001:db8:1:2::/64',
+    `IPv6 must normalize to /64; got ${limitsMod.normalizeRemoteAddress('2001:0db8:0001:0002::1')}`);
+  assert(limitsMod.normalizeRemoteAddress('2001:db8:1:2:ffff:ffff:ffff:ffff') === '2001:db8:1:2::/64',
+    'any host inside the same IPv6 /64 must map to the same caller key');
+  assert(limitsMod.normalizeRemoteAddress('::1') === '::1', '::1 stays ::1');
+  assert(limitsMod.normalizeRemoteAddress('::ffff:198.51.100.9') === '198.51.100.9', 'IPv4-mapped IPv6 normalizes to IPv4');
+  const multiHdrReq = new Request('https://limit.example.test/oauth/register', {
+    headers: { 'cf-connecting-ip': '198.51.100.1, 2001:db8:a:b::42' },
+  });
+  assert(limitsMod.extractPeerKey(multiHdrReq, '127.0.0.1', 'cf-connecting-ip') === '2001:db8:a:b::/64',
+    `extractPeerKey must take rightmost entry and normalize IPv6 to /64; got ${limitsMod.extractPeerKey(multiHdrReq, '127.0.0.1', 'cf-connecting-ip')}`);
+
+  // 2. Unit tests with fake clock: per-caller isolation, IPv6 /64 flood containment, refill rate (V13), LRU eviction (NO poisoned overflow bucket).
   let now = 1_000_000;
   const lim = limitsMod.createRateLimiter({ pair: 2, register: 2, authorize: 2, consent: 2, token: 6 }, () => now, { maxCallerBuckets: 8 });
   assert(lim.take('register', 'peer:1.1.1.1').ok && lim.take('register', 'peer:1.1.1.1').ok, 'caller A uses 2 tokens');
   assert(!lim.take('register', 'peer:1.1.1.1').ok, 'caller A 3rd is refused');
   assert(lim.take('register', 'peer:2.2.2.2').ok, 'caller B is unaffected by caller A');
+
+  // IPv6 /64 rotation collapses into ONE bucket and is throttled after 2 requests.
+  const v6Key0 = `peer:${limitsMod.normalizeRemoteAddress('2001:db8:9:9::1')}`;
+  const v6Key1 = `peer:${limitsMod.normalizeRemoteAddress('2001:db8:9:9::2')}`;
+  const v6Key2 = `peer:${limitsMod.normalizeRemoteAddress('2001:db8:9:9::3')}`;
+  assert(v6Key0 === v6Key1 && v6Key1 === v6Key2, 'all hosts in one /64 share one key');
+  assert(lim.take('register', v6Key0).ok && lim.take('register', v6Key1).ok && !lim.take('register', v6Key2).ok,
+    '3rd host in same IPv6 /64 must be rate limited');
 
   // V13: refill rate for token=6/min is 1 token every 10,000 ms (NOT every 1,000 ms).
   for (let i = 0; i < 6; i += 1) assert(lim.take('token', 'grant:g1', { lane: 'owner' }).ok, `drain ${i}`);
@@ -3143,22 +3185,26 @@ test('N2b: per-caller rate limiter isolates callers, bounds memory, checks refil
   now += 9000; // total +10.5s -> 1.05 tokens
   assert(lim.take('token', 'grant:g1', { lane: 'owner' }).ok, '10.5s refills one token');
 
-  // Bounded caller memory: flooding 200 distinct caller keys caps the caller table and never touches owner lane.
+  // Bounded caller memory WITHOUT shared overflow lock-out: flooding 200 distinct IPv4s caps the caller table at 8,
+  // keeps active flooder throttled, never touches owner lane, AND a fresh honest caller gets ok === true immediately!
   for (let i = 0; i < 200; i += 1) {
     lim.take('register', `peer:198.51.100.${i}`);
     lim.take('register', `peer:198.51.100.${i}`);
     lim.take('register', `peer:198.51.100.${i}`);
   }
-  assert(lim.stats().callerBuckets.register <= 9, `caller bucket map must stay bounded; got ${show(lim.stats())}`);
+  assert(lim.stats().callerBuckets.register <= 8, `caller bucket map must stay <= cap 8 (no overflow key); got ${show(lim.stats())}`);
+  assert(!lim.take('register', 'peer:198.51.100.199').ok, 'most-recent flooder stays throttled');
+  assert(lim.take('register', 'peer:203.0.113.7').ok, 'fresh honest caller MUST NOT be locked out by a poisoned overflow bucket');
   assert(lim.take('register', 'paired:owner-1', { lane: 'owner' }).ok, 'owner lane must survive caller-map flood');
 
-  // 2. HTTP integration: TAPESTRY_MCP_CLIENT_IP_HEADER separates callers when explicitly configured; ignored when unset.
+  // 3. HTTP integration: TAPESTRY_MCP_CLIENT_IP_HEADER separates callers and fair unused-client eviction prevents cap lock-out.
   const pubOrigin = 'https://limit.example.test';
   const pubCb = 'https://claude.ai/api/mcp/auth_callback';
   const withHdr = await startMcpHttp(baseEnv({
     TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
     TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
     TAPESTRY_MCP_RATE_LIMITS: 'register=2',
+    TAPESTRY_MCP_MAX_CLIENTS: '3',
     TAPESTRY_MCP_CLIENT_IP_HEADER: 'CF-Connecting-IP',
   }));
   const withoutHdr = await startMcpHttp(baseEnv({
@@ -3167,16 +3213,27 @@ test('N2b: per-caller rate limiter isolates callers, bounds memory, checks refil
     TAPESTRY_MCP_RATE_LIMITS: 'register=2',
   }));
   try {
+    // Public URL on loopback without TAPESTRY_MCP_CLIENT_IP_HEADER logs a startup warning about shared /oauth/register bucket.
+    assert(/TAPESTRY_MCP_CLIENT_IP_HEADER/.test(withoutHdr.stderr()) && /\/oauth\/register/.test(withoutHdr.stderr()),
+      `public loopback server without TAPESTRY_MCP_CLIENT_IP_HEADER must warn about shared /oauth/register bucket; stderr=${show(withoutHdr.stderr())}`);
+
     const p1 = listeningPortOf(withHdr.proc);
-    const regVia = (port, ip) => rawHttpRequest(`http://127.0.0.1:${port}`, '/oauth/register', {
+    const regVia = (port, ip, name = 'C') => rawHttpRequest(`http://127.0.0.1:${port}`, '/oauth/register', {
       method: 'POST',
       headers: { Host: 'limit.example.test', 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
-      body: JSON.stringify({ client_name: 'C', redirect_uris: [pubCb] }),
+      body: JSON.stringify({ client_name: name, redirect_uris: [pubCb] }),
     });
     assert((await regVia(p1, '198.51.100.1')).status === 201, 'IP1 #1');
     assert((await regVia(p1, '198.51.100.1')).status === 201, 'IP1 #2');
     assert((await regVia(p1, '198.51.100.1')).status === 429, 'IP1 #3 limited');
-    assert((await regVia(p1, '203.0.113.2')).status === 201, 'IP2 unaffected by IP1 when client IP header configured');
+    // IP2 succeeds even while IP1 is at 429, and rotating 5 more IPs past maxClients=3 STILL lets honest caller 203.0.113.7 register 201!
+    const honest1 = await regVia(p1, '203.0.113.2', 'Honest1');
+    assert(honest1.status === 201, `IP2 unaffected by IP1; got ${honest1.status}`);
+    for (let i = 2; i <= 7; i += 1) {
+      assert((await regVia(p1, `198.51.100.${i}`, `Flood${i}`)).status === 201, `churn IP ${i} evicts oldest unused`);
+    }
+    const honestFresh = await regVia(p1, '203.0.113.7', 'Claude');
+    assert(honestFresh.status === 201, `honest caller after unused client-cap flood MUST get 201 (never 503); got ${honestFresh.status} ${honestFresh.body}`);
 
     const p2 = listeningPortOf(withoutHdr.proc);
     assert((await regVia(p2, '198.51.100.1')).status === 201, 'unset #1');
@@ -3188,7 +3245,7 @@ test('N2b: per-caller rate limiter isolates callers, bounds memory, checks refil
   }
 });
 
-// ── N3–N9, M1, M3 & Review C mutation-check gaps ─────────────────────────────────────────────────────────────────
+// ── N3–N9, M1, M3 & regression checks ────────────────────────────────────────────────────────────────────────────
 
 test('N3: CIMD fetch enforces overall wall-clock deadline, concurrency cap, negative cache, and blocks IPv6 special/NAT64/6to4/IPv4-compat ranges (N3, M3)', async () => {
   const clientsMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/clients.js')).href);
@@ -3399,10 +3456,15 @@ test('N4: loopback server refuses proxy/tunnel forwarding headers and non-loopba
   try {
     const badHeaders = [
       { 'CF-Connecting-IP': '198.51.100.1' },
+      { 'True-Client-IP': '198.51.100.1' },
+      { 'Fly-Client-IP': '198.51.100.1' },
+      { 'Fastly-Client-IP': '198.51.100.1' },
       { 'X-Forwarded-For': '198.51.100.1' },
       { 'X-Forwarded-Host': 'random.trycloudflare.com' },
       { 'X-Forwarded-Proto': 'https' },
+      { 'X-Forwarded-Server': 'proxy.example' },
       { Forwarded: 'for=198.51.100.1;proto=https' },
+      { Via: '1.1 proxy.example' },
       { 'X-Real-IP': '198.51.100.1' },
       { 'ngrok-skip-browser-warning': '1' },
       { Origin: 'https://random.trycloudflare.com' },
@@ -3613,12 +3675,46 @@ test('M1: grants enforce an absolute maximum age across refresh rotations (M1)',
     const r2 = await tokenPost(mcp.origin, { grant_type: 'refresh_token', refresh_token: r1.json.refresh_token, client_id: reg.data.client_id });
     assert(r2.status === 400 && r2.json.error === 'invalid_grant', `refresh past max grant age must be refused 400 invalid_grant; got ${r2.status} ${r2.text}`);
     assert((await mcpPost(mcp, r1.json.access_token)).status === 401, 'access token past max grant age must return 401');
+
+    // v2-grant fallback (no stored maxExpiresAt): createdAt + maxGrantAgeSec still stops both refresh and access verification.
+    const storeMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/store.js')).href);
+    const tokensMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/tokens.js')).href);
+    const v2Store = new storeMod.FileOAuthStore(path.join(tmp('tapestry-mcp-v2max-'), 'store.json'));
+    const now = Date.now();
+    const sha = (v) => crypto.createHash('sha256').update(v).digest('hex');
+    await v2Store.createGrant({
+      id: 'g-v2',
+      clientId: 'c1',
+      pubkey: OWNER.pubkey,
+      scope: 'mcp offline_access',
+      resource: 'http://127.0.0.1:9/mcp',
+      createdAt: now - 10_000,
+      lastUsedAt: now - 1000,
+      expiresAt: now + 60_000,
+      refreshHash: sha('v2-refresh'),
+      refreshExpiresAt: now + 60_000,
+    });
+    await v2Store.saveAccessToken(sha('v2-access'), {
+      grantId: 'g-v2', clientId: 'c1', scope: 'mcp', resource: 'http://127.0.0.1:9/mcp', issuer: 'http://127.0.0.1:9', pubkey: OWNER.pubkey, createdAt: now - 1000, expiresAt: now + 60_000,
+    });
+    const svc = tokensMod.createTokenService({
+      store: v2Store,
+      issuer: 'http://127.0.0.1:9',
+      canonicalResource: 'http://127.0.0.1:9/mcp',
+      allowedPubkeys: new Set([OWNER.pubkey]),
+      maxGrantAgeSec: 5,
+    });
+    let v2AccessErr = null;
+    try { await svc.verifyAccessToken('v2-access'); } catch (e) { v2AccessErr = e; }
+    assert(v2AccessErr && /maximum age/i.test(v2AccessErr.message), `v2 grant without maxExpiresAt must fail verifyAccessToken past createdAt+maxGrantAgeSec; got ${v2AccessErr}`);
+    const v2Ref = await svc.exchangeRefreshToken({ refreshToken: 'v2-refresh', clientId: 'c1' });
+    assert(!v2Ref.ok && v2Ref.error === 'invalid_grant' && /maximum age/i.test(v2Ref.description), `v2 grant without maxExpiresAt must fail refresh; got ${show(v2Ref)}`);
   } finally {
     await mcp.close();
   }
 });
 
-test('V1: closes Review C mutation gaps V9 (revoke -> immediate refresh), V12 (multiple consent cookies), V14 (any-port query string), V16 (unknown decision)', async () => {
+test('V1: verifies revoke-then-refresh, multi-cookie CSRF isolation, any-port query refusal, and unknown decision refusal', async () => {
   const home = newHome();
   const mcp = await startMcpHttp(baseEnv({
     TAPESTRY_HOME: home,

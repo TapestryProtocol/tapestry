@@ -47,13 +47,26 @@ const CHECKS = [
       assert(await store.getClient(name) === null, `getClient('${name}') must be null`);
     }
   }],
-  ['clients: the cap refuses the next registration', async (makeStore, mod) => {
+  ['clients: unused registrations evict fairly at the cap while active (used) clients enforce the hard cap', async (makeStore, mod) => {
     const store = await makeStore({ maxClients: 2 });
-    await store.saveClient({ client_id: 'a', redirect_uris: [] });
-    await store.saveClient({ client_id: 'b', redirect_uris: [] });
+    // Fair unused eviction: caller A registers a1, caller B registers b1, then caller A registers a2 ->
+    // A's older unused client (a1) is evicted, B's fresh client (b1) survives, and total stays <= maxClients.
+    await store.saveClient({ client_id: 'a1', redirect_uris: [] }, { callerKey: 'caller-a' });
+    await new Promise((r) => setTimeout(r, 10));
+    await store.saveClient({ client_id: 'b1', redirect_uris: [] }, { callerKey: 'caller-b' });
+    await new Promise((r) => setTimeout(r, 10));
+    await store.saveClient({ client_id: 'a2', redirect_uris: [] }, { callerKey: 'caller-a' });
+    assert(await store.getClient('a1') === null, 'oldest unused client must be evicted at cap');
+    assert(await store.getClient('b1') !== null, 'second caller unused client must survive single-caller churn');
+    assert(await store.getClient('a2') !== null, 'new unused client must be saved');
+    assert((await store.getClient('a2')).callerKey === undefined, 'callerKey must not leak from getClient');
+
+    // Hard cap on active (used) clients: once all maxClients slots hold used clients, the next save throws StoreFullError.
+    await store.markClientUsed('b1', NOW());
+    await store.markClientUsed('a2', NOW());
     let err = null;
-    try { await store.saveClient({ client_id: 'c', redirect_uris: [] }); } catch (e) { err = e; }
-    assert(err instanceof mod.StoreFullError, `the third client must throw StoreFullError; got ${err}`);
+    try { await store.saveClient({ client_id: 'c3', redirect_uris: [] }, { callerKey: 'caller-c' }); } catch (e) { err = e; }
+    assert(err instanceof mod.StoreFullError, `a client past a cap full of used clients must throw StoreFullError; got ${err}`);
   }],
   ['clients: a registration never used expires', async (makeStore) => {
     const store = await makeStore({ maxClients: 1, unusedClientTtlMs: 30 });
