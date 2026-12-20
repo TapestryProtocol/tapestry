@@ -38,7 +38,8 @@ author has no score, filled by the same `OPTIONAL MATCH (u:NostrUser {pubkey: â€
 ## Consequences
 - New pure module `src/lib/explorerTrust.js` (CJS, zero requires, `@tapestry/explorerTrust` alias): `trustVerdicts`,
   `withoutUntrusted`, `canShowOnlyTrusted`, `cardTrustName`, `TRUST_WORDS`.
-- New `ui/src/pages/explorer/TrustLens.jsx` and `explorer-trust.css`; `GraphPicture.jsx` gains the lens state and
+- New `ui/src/pages/explorer/TrustLens.jsx` (the controls and legend), `useTrustLens.js` (its state and the owner read) and
+  `explorer-trust.css`; `GraphPicture.jsx` gains the lens state and
   `PictureCanvas.jsx` an optional `trust` prop. `PictureCard.jsx`, `PictureFoot.jsx` and `PreviewPanel.jsx` are untouched.
 - The lens's strings live in `TRUST_WORDS` until the product team puts them in the words file
   (ledger `2026-12-20-trust-lens-words-await-design`); engineering does not write into `product-team/`.
