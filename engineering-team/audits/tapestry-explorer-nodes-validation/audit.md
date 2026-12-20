@@ -105,7 +105,12 @@ Harvested from the story's Open questions and Deviations, the ADR's Consequences
 ## 5. Quality state at close
 
 - **Test gate at close:** `20261220T190640Z-29526-54cb [explorer-validation-book-close] started 2026-12-20T19:06:40.182Z on f353180d+dirty — PASS, exit 0, 5654 passed, 0 failed, 54 skipped, 368/368 suites`.
-  - It ran over the final tree, after the flip and the epic's Done, with every registered suite. It used the safe gate wrapper, never a full `npm test`, because the local container is the agent-memory instance: curl and docker were stubbed, every endpoint was dead, and HOME was an empty folder.
+  - It ran over the final tree, after the flip and the epic's Done. **It was a scoped gate, not the full one:**
+    - 101 of the registry's 486 suites, picked by the files this diff touches, plus all 267 operations suites;
+    - through the safe gate wrapper, never a full `npm test`, because the local container is the agent-memory instance;
+    - curl and docker stubbed, every endpoint dead, HOME an empty folder.
+  - The full gate is CI's, on the pull request (TapestryProtocol/tapestry#527).
+  - *Corrected after the close commit:* this line first said "with every registered suite".
   - `bash scripts/harness-lint.sh` was clean (0 violations).
   - The last review's run, `20261220T174340Z-65355-65fd` on `a79a8ea39`, gave the same count, and the UI built then. This close changes no code.
 - **Epic close-out (step 9), done in part.**
