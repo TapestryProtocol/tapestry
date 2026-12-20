@@ -1,6 +1,6 @@
 # Story 2: `list-elements` says which take-outs and moves the operations always refuse: each membership's lock reason
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-20
 **Type:** Feature
 
@@ -111,4 +111,4 @@ Left to the Architect, not product questions:
 
 - ADR: [`decisions/concept-sets-workspace/0002-list-elements-lock-reasons.md`](../../decisions/concept-sets-workspace/0002-list-elements-lock-reasons.md)
 - Test plan: [`stories/concept-sets-workspace/2-list-elements-lock-reasons.test-plan.md`](./2-list-elements-lock-reasons.test-plan.md)
-- Review: (filled in after Review phase)
+- Review: [`reviews/concept-sets-workspace/2-list-elements-lock-reasons.md`](../../reviews/concept-sets-workspace/2-list-elements-lock-reasons.md)
