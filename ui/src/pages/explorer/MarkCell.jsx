@@ -23,16 +23,29 @@ import { Reason, Sentence } from './ValidationNodes';
  *
  * Props: entry (the answer's entry, or null when it held none), answered (whether the key has an answer), checking
  * (whether the marks are still being worked out), conceptKey (the table's concept).
+ *
+ * The Nodes table's marks column (story tapestry-explorer-validation/1; ADR tapestry-explorer-validation/0001 Decision 4)
+ * comes in a second way: `cell`, explorerNodeMarks.js's nodeCell, { mark, reasons, lines } or null (no mark), drawn as a
+ * check is. A caller that passes `cell` passes no entry or conceptKey.
  */
-export default function MarkCell({ entry, answered, checking, conceptKey }) {
+export default function MarkCell({ entry, answered, checking, conceptKey, cell }) {
   const [open, setOpen] = useState(false);
   if (!answered) return <span>{checking ? WORDS.X104[0] : WORDS.X39}</span>;
-  const check = entry && entry.element === true ? cellCheck(entry.checks, conceptKey) : null;
-  const mark = markOf(check);
-  if (!mark) return <span>{WORDS.X39}</span>;
-  if (mark === 'passes') return <Mark mark={mark} />;
-  const reasons = reasonsOf(check, entry, WORDS);
-  const lines = linesOf(reasons);
+  let mark;
+  let reasons;
+  let lines;
+  if (cell !== undefined) {
+    if (!cell) return <span>{WORDS.X39}</span>;
+    ({ mark, reasons, lines } = cell);
+    if (mark === 'passes') return <Mark mark={mark} />;
+  } else {
+    const check = entry && entry.element === true ? cellCheck(entry.checks, conceptKey) : null;
+    mark = markOf(check);
+    if (!mark) return <span>{WORDS.X39}</span>;
+    if (mark === 'passes') return <Mark mark={mark} />;
+    reasons = reasonsOf(check, entry, WORDS);
+    lines = linesOf(reasons);
+  }
   const every = mark === 'unchecked' || open;
   const more = mark === 'fails' ? reasons.length - 1 : 0;
   let toggle = null;

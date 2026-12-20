@@ -99,3 +99,19 @@ On 2026-12-19 the Product Owner read the owner's instance with read-only calls a
 - ADR: [0001-marks-on-the-nodes-tab.md](../../decisions/tapestry-explorer-validation/0001-marks-on-the-nodes-tab.md)
 - Test plan: [1-the-nodes-tab-checks-each-word.test-plan.md](1-the-nodes-tab-checks-each-word.test-plan.md)
 - Review: (filled in after Review phase)
+
+## Deviations
+
+Logged at Implementation (2026-12-20), one line each: what was done and why.
+
+- **The choices stand in the card's head beside "Check every word"**, drawn with `ExplorerTable.jsx`'s now-exported `ChoiceButton`, not through ExplorerTable's choice row: on a large graph they must show over X244, where no ExplorerTable renders.
+- **`ChoiceButton` gains an opt-in `pressable` flag** so "All" with no count (a large graph) can still be pressed; otherwise a reader on Fails could not return to All. Tables that don't set it are unchanged.
+- **"All" with labels pressed counts list-nodes' total for those labels**, the same `all` that `markPage` takes (Amendment 1, point 6), since the one list-nodes read allowed under a mark choice carries the view's labels.
+- **After a failed full check the marks sort settles to name, A to Z**, as the address leaves `sort=marks` (story criterion 5).
+- **A stitched page shows only once the tail answer matches the asked offset and limit both**, not the offset alone (Amendment 1, point 3 checks the offset), so page 1's one-row answer never fills page 122 for a moment.
+- **A word's cell with no entry reads "No mark" once the page request or the full check has failed**, else "Checking…" (story criteria 2 and 5).
+- **`ROW`, `REF` and `KINDS` moved into `_nodeRows.js`** with the other shared pieces, because `check-nodes` declares the same row schema as `list-nodes` (Decision 5).
+- **`wordRows(facts, reached, placed, described, pov)` takes the descriptions already read**, not `read`: `check-nodes` reads description tags in its first statement and header descriptions in its third, because `placementGraph` is two statements and the six-statement bound (CN8) leaves no room for more.
+- **`check-nodes` passes `check-node`'s `noDocument`** (from a json-tag EXISTS column in its first statement), so its checks equal `check-node`'s for relationship records too.
+- **`list-nodes` adds the word filter only when `words=false`**, with no `$words` parameter, so its statements with `words` true or absent stay byte-identical to before.
+- **The class-thread pattern is written once, down from the headers** (`_nodeRows.js`'s `threadDown()`): `list-words` matches on it and `list-nodes` uses it inside an EXISTS. Decision 3 sketched it upward; the nodes it reaches are the same.

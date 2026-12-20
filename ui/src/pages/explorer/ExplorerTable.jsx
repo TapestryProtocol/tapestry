@@ -87,14 +87,17 @@ const countText = (n) => n.toLocaleString('en-US');
 
 /**
  * A choice's words with its count: the number, a still bar while it reads, or nothing when it could not be read. A
- * choice that cannot be used yet (off) stays reachable, with aria-disabled and its description.
+ * choice that cannot be used yet (off) stays reachable, with aria-disabled and its description. A choice with
+ * `pressable` can be pressed whatever its count, as the Nodes table's "All" on a graph too large to count
+ * (ADR tapestry-explorer-validation/0001 Decision 4). The Nodes table draws its choices in its card's head with this
+ * piece, so it is exported.
  */
-function ChoiceButton({ choice, pressed, onPress }) {
+export function ChoiceButton({ choice, pressed, onPress }) {
   const at = choice.template.indexOf('{n}');
   const before = at < 0 ? choice.template : choice.template.slice(0, at);
   const after = at < 0 ? '' : choice.template.slice(at + 3);
   const { count, off } = choice;
-  const usable = !off && typeof count === 'number' && count > 0;
+  const usable = !off && (choice.pressable === true || (typeof count === 'number' && count > 0));
   return (
     <button
       type="button"

@@ -101,6 +101,8 @@
  *     3): limit 1 on page 1, 14 on page 122, 25 on the last page.
  *   - NV19: on a large graph the button and, once every word is checked, the four choices stand over X244; the marks
  *     sort under "All" is reached through the address, since X244 draws no heading to press.
+ *   - At Implementation, NV19 part 2 holds check-nodes, so its guard sees the held state (X244, no choice row, the
+ *     address kept) before the check the address started finishes; the fake answers at once otherwise.
  *
  * EXPECTED NOW (pre-implementation): every test FAILS, each after it checks that the Nodes page shows the fake's rows as
  * tapestry-explorer-nodes #1 built it (NV19: X244 on the large graph). NV1 fails at its headings, which read X168's four
@@ -1896,10 +1898,13 @@ test('NV19: on a graph of more than 50,000 nodes, where list-nodes answers liste
     await until(p, () => totalOf(p.env.tree) === wantLine, 20);
     assert(totalOf(p.env.tree) === wantLine, `NV19: on a large graph, where list-nodes gives no total with no label, {n} of the Fails total line is the word entries, every mark included: "${wantLine}" (${ADR} Amendment 1, point 6); it reads ${show(totalOf(p.env.tree))}`);
   });
-  await onNodes({ large: true, at: nodesAt('sort=marks') }, 'NV19 (the marks sort)', async (p) => {
+  const held = [];
+  await onNodes({ large: true, at: nodesAt('sort=marks'), answers: { checks: holdEach(held) } }, 'NV19 (the marks sort)', async (p) => {
     const G = p.G;
-    assert(textAt(p.env.tree, w.X244[0]), `NV19 (the marks sort): the table's place reads X244 first, as tapestry-explorer-nodes #1 built it; got ${show(strings(p.env.tree).slice(0, 30))}`);
     await asked(p, 'NV19 (the marks sort)', 'an address that carries the marks sort starts the check of every word on mount, which asks graph check-nodes');
+    const kept = searchHere(p).get('sort') === 'marks';
+    assert(textAt(p.env.tree, w.X244[0]) && bodyRows(p.env.tree).length === 0 && choiceButtons(p.env.tree).length === 0 && kept, `NV19 (the marks sort): while the check the address started runs, the view is held in name order with no mark, so the table's place reads X244 "${w.X244[0]}" with no rows, as tapestry-explorer-nodes #1 built it; no choice row shows; and the address keeps sort=marks (${ADR} Amendment 1, point 7); got ${show(strings(p.env.tree).slice(0, 30))}, ${choiceButtons(p.env.tree).length} choice(s), at ${p.router.here()}`);
+    await releaseAll(p, held);
     const order = marksOrder(G, 'asc').slice(0, PAGE).map(shownOf);
     await until(p, () => show(names(p.env.tree)) === show(order), 400);
     const tails = reads(p, 'nodes').filter((c) => c.query.get('words') === 'false');

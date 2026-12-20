@@ -57,7 +57,9 @@ const OC = require('../../helpers/operationsCatalog');
 const { seedNodes } = require('../../helpers/nodesTableGraph');
 const SEEDS = require('../../helpers/nodeMarksSeeds');
 
-const { ROOT, ADMIN, assert, show, tmp } = S;
+const { ROOT, ADMIN, assert, tmp } = S;
+/** S.show, always text: an assertion's message is built before the assertion is judged, so show(undefined).slice must not throw. */
+const show = (x) => String(S.show(x));
 const { test, run } = S.makeSuite('operations: graph list-words');
 
 const NAME = 'list-words';

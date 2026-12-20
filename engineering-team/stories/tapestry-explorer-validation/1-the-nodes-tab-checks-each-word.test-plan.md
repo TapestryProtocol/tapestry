@@ -521,3 +521,10 @@ Every other test in those files passes, story 7's Elements marks suite included.
 - a mark view's total line by B4 ("1 to 25 of 610 that match, of 29,708");
 - no choice row while a held check runs;
 - choices hidden while a second check runs.
+
+**Changed at Implementation (2026-12-20)**, each sent back to its Tester; no test was loosened:
+- **`list-words.test.js` and `check-nodes.test.js`:** each suite's `show`, and check-nodes' `canon`, now always return text. LW4 built its failure message before judging, so `show(undefined).slice` threw on a correct answer and LW4 could never pass.
+- **`tapestry-explorer-validation.test.js`, NV19 part 2** (`?sort=marks` on the large graph) now holds check-nodes, as NV16 does. The fake answers at once, so the check started on mount had finished before the guard looked. While held, the guard checks Amendment 1 point 7's held state: X244 with no rows, no choice row, `sort=marks` still in the address. After release, it pins what it pinned before.
+- **`test/operations/graph/loops-sweep.test.js`**, which this plan missed: SW24 lists every file that walks a class thread, and `_nodeRows.js` now does (Decision 5). So the list gains `_nodeRows.js` (list-words, list-nodes; one path), and `_walk.js`'s and `_conceptParts.js`'s entries gain check-nodes and list-nodes. Two new cases run on the sweep's loop graph:
+  - SW42: list-words lists each word once, the same rows list-nodes calls words, and list-nodes with `words=false` lists the rest;
+  - SW43: check-nodes gives one entry per key, each row equal to list-nodes', and each pair check-node checks, once.

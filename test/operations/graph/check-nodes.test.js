@@ -70,7 +70,9 @@ const { seedNodes } = require('../../helpers/nodesTableGraph');
 const { PAIR_KEYS } = require('../../helpers/wordGraph');
 const SEEDS = require('../../helpers/nodeMarksSeeds');
 
-const { ROOT, ADMIN, OWNER, STRANGER, assert, show, tmp } = S;
+const { ROOT, ADMIN, OWNER, STRANGER, assert, tmp } = S;
+/** S.show, always text: an assertion's message is built before the assertion is judged, so show(undefined).slice must not throw. */
+const show = (x) => String(S.show(x));
 const { test, run } = S.makeSuite('operations: graph check-nodes');
 
 const NAME = 'check-nodes';
@@ -102,7 +104,7 @@ const MOVED = ['checkOf', 'findingOf', 'builtAtOf'];
 const EMPTY = { row: null, built: false, builtAt: null, json: null, checks: [] };
 const PAGE = 200;
 
-const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, key) => { o[key] = v[key]; return o; }, {}) : v));
+const canon = (x) => String(JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, key) => { o[key] = v[key]; return o; }, {}) : v)));
 const same = (a, b) => canon(a) === canon(b);
 const sameRef = (a, b) => a.schema.tapestryKey === b.schema.tapestryKey && a.concept.tapestryKey === b.concept.tapestryKey;
 const chunks = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, (i + 1) * n));

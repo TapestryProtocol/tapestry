@@ -81,6 +81,24 @@
  * walks the class thread of each of the node's concepts (_conceptParts.js's setsWalk) and up from each set with
  * _elements.js's conceptsReaching: READERS lists its file, and SW41 calls it over the loops for Robin (bird and fish,
  * round the Waters loop, and dog) and Tom (cat, through Ring A, and dog), before the writes.
+ *
+ * Story tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001 Decisions 1, 2, 3 and 5; plan
+ * engineering-team/stories/tapestry-explorer-validation/1-the-nodes-tab-checks-each-word.test-plan.md) moves list-nodes'
+ * shared pieces into _nodeRows.js, which writes the class-thread pattern down from the headers once (one
+ * variable-length path): graph list-words walks it down (threadDown), and graph list-nodes with words=false tests it in
+ * an EXISTS (notWord). READERS lists _nodeRows.js with both reads. graph check-nodes walks up from the keys given with
+ * _walk.js's conceptsOf and orders a word's concepts with _conceptParts.js's placementGraph, and so does graph
+ * list-nodes for the rows of a page: _walk.js's and _conceptParts.js's ops gain both. Before the writes:
+ *   SW42      graph list-words, and graph list-nodes with words=false and without, over the loops: each word once, Robin,
+ *             Tom, Felix, Nemo, Coral, Rex and Max among them; the words are the rows list-nodes gives the kind word;
+ *             words=false lists every other row once and no word, its total the rows' total less the words; Robin's,
+ *             Tom's and Felix's rows list their concepts once each, as list-node-concepts does
+ *   SW43      graph check-nodes of Robin, Tom and Felix, Robin asked twice: one entry each, in the order first asked,
+ *             each a word with list-nodes' row, and each (JSON Schema node, concept) pair check-node checks once
+ * EXPECTED NOW for that story (pre-implementation): SW24 fails, since graph list-words and graph check-nodes, which
+ * READERS lists, have no declaration yet, and _nodeRows.js does not exist; SW42 and SW43 fail, since list-words' and
+ * check-nodes' calls answer 404 and list-nodes refuses words until the reads are built. With the server half built,
+ * every test passes.
  */
 
 const fs = require('fs');
@@ -160,6 +178,9 @@ const LOOPS = (k) => [
   link('loop-waters-birds', 'Birds', 'Fish', k),
 ];
 
+/** SW42's pages of 200 by offset, for list-nodes with words=false and without: more than the loops' graph holds. */
+const SW42_PAGES = 3;
+
 /** The sweep's calls, in order: the reads first, then the writes, each on sets of its own. */
 const CALLS = () => {
   const k = seed().k;
@@ -208,6 +229,13 @@ const CALLS = () => {
     get('sw40-tom', 'lookup-name', { name: 'tom', concept: k.cat, pov: 'everyone' }),
     get('sw41-robin', 'list-element-moves', { node: k.Robin }),
     get('sw41-tom', 'list-element-moves', { node: k.Tom }),
+    // Story tapestry-explorer-validation #1: list-words, list-nodes with words=false and without, and check-nodes.
+    get('sw42-words', 'list-words', { pov: 'everyone', limit: 200 }),
+    ...Array.from({ length: SW42_PAGES }, (_, i) => [
+      get(`sw42-nodes-${i}`, 'list-nodes', { pov: 'everyone', limit: 200, offset: i * 200 }),
+      get(`sw42-other-${i}`, 'list-nodes', { pov: 'everyone', limit: 200, offset: i * 200, words: false }),
+    ]).flat(),
+    get('sw43', 'check-nodes', { nodes: [k.Robin, k.Tom, k.Felix, k.Robin], pov: 'everyone' }),
     { id: 'sw27', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
@@ -444,6 +472,62 @@ test('SW41 [AC12, AC13; story tapestry-explorer-change #10, ADR tapestry-explore
         assert(once(to) && !to.includes(m.from), `SW41 ${id} ${nameOf(c.concept)} from ${nameOf(m.from)}: each set it may go into once, and not the set it leaves; got ${show(to.map(nameOf))}`);
       }
     }
+  }
+});
+
+/** list-nodes' rows of pages `${prefix}-<i>`, joined, stopping at a page whose offset is not the one asked (the last page again). */
+function sw42Rows(prefix) {
+  const rows = [];
+  let total = null;
+  for (let i = 0; i < SW42_PAGES; i++) {
+    const d = ok(`${prefix}-${i}`);
+    total = d.total;
+    if (d.offset !== i * 200) break;
+    rows.push(...d.nodes);
+  }
+  assert(rows.length === total, `guard: ${SW42_PAGES} pages of 200 hold every row of ${prefix}; got ${rows.length} of ${show(total)}`);
+  return { rows, total };
+}
+const VADR = 'ADR tapestry-explorer-validation/0001';
+const SW42_NAMES = ['Robin', 'Tom', 'Felix'];
+
+test('SW42 [AC12, AC13; story tapestry-explorer-validation #1, ADR 0001 Decisions 1, 3 and 5]: graph list-words, and graph list-nodes with words=false and without, answer inside their time over the six loops: each word once, the words the rows list-nodes gives the kind word; words=false lists every other row once and no word; each row\'s concepts once', () => {
+  const w = ok('sw42-words');
+  const words = w.words.map((x) => x.tapestryKey);
+  assert(w.cursor === null && w.total === words.length, `guard: list-words answers every word on one page of 200; got total ${show(w.total)}, ${words.length} listed, cursor ${show(w.cursor)}`);
+  assert(once(words), `each word once, though the loops reach it by many routes (${VADR} Decision 1: each node once, walked down from the headers); got ${show(words.map(nameOf))}`);
+  const strays = ['Robin', 'Tom', 'Felix', 'Nemo', 'Coral', 'Rex', 'Max'].filter((n) => !words.includes(keyOf(n)));
+  assert(!strays.length, `each element reached through the loops is a word; missing ${show(strays)}`);
+  const all = sw42Rows('sw42-nodes');
+  const other = sw42Rows('sw42-other');
+  const rowKeys = all.rows.map((r) => r.tapestryKey);
+  assert(once(rowKeys), `list-nodes lists each row once over the loops; got ${rowKeys.length} rows, ${new Set(rowKeys).size} keys`);
+  const wordRows = all.rows.filter((r) => r.kind === 'word').map((r) => r.tapestryKey);
+  assert(same(sorted(wordRows), sorted(words)), `list-words lists exactly the rows list-nodes gives the kind word (${VADR} Decision 1); list-words ${show(sorted(words.map(nameOf)))}, list-nodes' words ${show(sorted(wordRows.map(nameOf)))}`);
+  const otherKeys = other.rows.map((r) => r.tapestryKey);
+  const words2 = other.rows.filter((r) => r.kind === 'word').map((r) => nameOf(r.tapestryKey));
+  assert(once(otherKeys) && !words2.length, `words=false lists each row once and no word (${VADR} Decision 3); got ${otherKeys.length} rows, ${new Set(otherKeys).size} keys, words ${show(words2)}`);
+  assert(same(sorted(otherKeys), sorted(all.rows.filter((r) => r.kind !== 'word').map((r) => r.tapestryKey))), `words=false lists every row of every other kind list-nodes lists (${VADR} Decision 3); got ${otherKeys.length}, want ${all.rows.length - wordRows.length}`);
+  assert(other.total === all.total - wordRows.length, `words=false's total is the rows' total less the words; got ${show(other.total)}, want ${all.total - wordRows.length}`);
+  for (const n of SW42_NAMES) {
+    const row = all.rows.find((r) => r.tapestryKey === keyOf(n));
+    const cs = ((row && row.concepts) || []).map((c) => c.tapestryKey);
+    const want = namesOf(ok(`sw32-nc-${n}`).concepts);
+    assert(row && row.kind === 'word' && once(cs) && same(namesOf(cs), want), `${n}'s row lists its concepts once each, as list-node-concepts does, a loop ending the walk up: ${show(want)}; got ${show(row && namesOf(cs))}`);
+  }
+});
+
+test('SW43 [AC12, AC13; story tapestry-explorer-validation #1, ADR 0001 Decision 2]: graph check-nodes of Robin, Tom and Felix (Robin asked twice) answers inside its time over the six loops: one entry each, in the order first asked, each a word with list-nodes\' row, and each pair of JSON Schema node and concept check-node checks once', () => {
+  const d = ok('sw43');
+  const nodes = d.entries.map((e) => e.node);
+  assert(same(nodes, SW42_NAMES.map(keyOf)), `one entry for each key asked, once, in the order first asked (${VADR} Decision 2); got ${show(nodes.map(nameOf))}`);
+  const rowOf = new Map(sw42Rows('sw42-nodes').rows.map((r) => [r.tapestryKey, r]));
+  for (const e of d.entries) {
+    const n = nameOf(e.node);
+    assert(e.word === true && same(e.row, rowOf.get(e.node)), `${n}: a word, with the row list-nodes gives it over the loops (${VADR} Decision 2); got word ${show(e.word)}, row ${show(e.row)}`);
+    const pairs = e.checks.map((ch) => `${ch.schema.tapestryKey} ${ch.concept.tapestryKey}`);
+    const theirs = ok(`sw32-ck-${n}`).checks.map((ch) => `${ch.schema.tapestryKey} ${ch.concept.tapestryKey}`);
+    assert(once(pairs) && same(sorted(pairs), sorted(theirs)), `${n}: each (JSON Schema node, concept) pair check-node checks, once; got ${show(e.checks.map((ch) => [nameOf(ch.schema.tapestryKey), nameOf(ch.concept.tapestryKey)]))}, check-node's ${show(theirs.length)}`);
   }
 });
 
@@ -871,15 +955,18 @@ test('SW23 [AC12]: the derive step: Ring A lists itself among its indirect child
 const READERS = Object.freeze({
   'src/operations/catalog/export/_scope.js': { ops: ['export nostr'], paths: 3 },
   'src/operations/catalog/export/file.js': { ops: [], paths: 1, why: 'export file\'s tapestry check walks down the tapestry concept\'s class thread a bounded number of levels (CLASS_LEVELS) and stops at the first match (LIMIT 1), so a loop can\'t keep it walking; its own suites run it' },
-  'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships', 'graph list-validation-nodes', 'graph describe-relationship', 'graph find-relationship-record'], paths: 2 },
+  'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships', 'graph list-validation-nodes', 'graph describe-relationship', 'graph find-relationship-record', 'graph list-nodes', 'graph check-nodes'], paths: 2 },
   'src/operations/catalog/graph/_concepts.js': { ops: ['graph unlink-set', 'graph link-set'], paths: 2, why: 'owedWordLink walks up from a JSON schema node to the JSON schema concept\'s superset, in graph unlink-set of a superset and in graph link-set under word\'s superset; SW30 runs both over loops. The other path is text a concept graph keeps in its JSON, which no operation runs' },
   'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element', 'graph lookup-name'], paths: 2 },
   'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept'], paths: 3 },
   'src/operations/catalog/graph/_fields.js': { ops: ['graph describe-node', 'graph create-element'], paths: 3 },
   'src/operations/catalog/graph/_memberships.js': { ops: ['graph add-to-concept', 'graph remove-from-concept', 'graph move-element'], paths: 3 },
+  // Story tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001 Decision 5): the class-thread pattern
+  // down from the headers, written once; list-words walks it down, list-nodes with words=false tests it in an EXISTS.
+  'src/operations/catalog/graph/_nodeRows.js': { ops: ['graph list-words', 'graph list-nodes'], paths: 1 },
   'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'], paths: 3 },
   'src/operations/catalog/graph/_sets.js': { ops: ['graph link-set', 'graph unlink-set'], paths: 0 },
-  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements', 'graph list-node-relationships', 'graph find-relationship-record', 'graph list-node-links', 'graph describe-non-word', 'graph lookup-nodes', 'graph lookup-name'], paths: 4 },
+  'src/operations/catalog/graph/_walk.js': { ops: ['graph list-elements', 'graph list-misfits', 'graph describe-concept', 'graph check-elements', 'graph list-node-relationships', 'graph find-relationship-record', 'graph list-node-links', 'graph describe-non-word', 'graph lookup-nodes', 'graph lookup-name', 'graph list-nodes', 'graph check-nodes'], paths: 4 },
   'src/operations/catalog/graph/_word.js': { ops: ['graph list-validation-nodes', 'graph check-node', 'graph list-node-concepts', 'graph list-node-fields', 'graph describe-relationship', 'graph list-node-links'], paths: 1 },
   'src/operations/catalog/graph/create-set.js': { ops: ['graph create-set'], paths: 0 },
   'src/operations/catalog/graph/delete-set.js': { ops: ['graph delete-set'], paths: 0 },
