@@ -285,6 +285,57 @@ Eight points the decisions above leave open, or that an earlier suite or the des
 
 Nothing else changes. Decisions 1 to 5, 7 and 8 stand.
 
+## Amendment 2 (2026-12-20, at Implementation): the measure, and the first request after a server start
+
+**Measured.** Decision 8's runs used Homebrew Neo4j 2026.01.4, with bolt on 127.0.0.1:17687 only, a 2 GB heap and a 1 GB page cache. Its data folder and its own Tapestry LMDB were in `tmp/explorer-nodes-validation/measure/`; the scripts and logs are kept there, and the data and store were deleted afterwards.
+
+The seed had the owner's shape (the planning read of 2026-12-19):
+- 29,708 nodes. 3,036 were words: 103 with one check, 2,200 with two, 722 with three, 11 with four.
+- 19,263 tag nodes, about six to a word, one a description; 6,487 change entries; 855 person nodes; 3 placeholders; 64 outside rows (the concepts' structure).
+- word with the owner's old JSON Schema (47 word types, 95 "if, then" pairs), and 20 kind concepts under it.
+
+Every word failed word's own JSON Schema, as in story 7's seed, so every word check built findings: the dearer case. The second graph scaled the words to 20,000 (46,672 nodes) and kept the other nodes.
+
+Neo4j was restarted before each case, and each case ran in a new node process.
+
+| Run | 3,036 words | 20,000 words |
+|---|---|---|
+| `check-nodes`, 100 keys: the first request after a start | 913 ms | 1,149 ms |
+| the same: the first request with the placement statements (the second request at 3,036, the third at 20,000) | 335 ms | 393 ms |
+| the same: later requests, new keys each | 65–67 ms | 71–88 ms |
+| `check-nodes`, 25 keys: the first request after a start | 871 ms | 883 ms |
+| the same: the first with the placement statements | 290 ms | 294 ms |
+| the same: later requests | 29–40 ms | 32–41 ms |
+| `list-words`, a page of 200: the first after a start | 735 ms | 908 ms |
+| the same: later pages | 20–26 ms | 84–121 ms |
+| Every mark, as `useNodeMarks` schedules it, on the first visit after a start | 2,453 ms | 16,755 ms |
+| the same, later visits | 1,285–1,290 ms | 11,407–11,861 ms |
+| `list-nodes` with `words=false`, a page of 25: the first after a start | 1,651 ms | 1,753 ms |
+| the same, later (a page 1,000 rows in beside it) | 168–195 ms | 239–305 ms |
+| `list-nodes` today (words true), a page of 25, after those | 186–415 ms | 280–529 ms |
+
+**What the figures show:**
+- **Every mark at the owner's size arrives within its 4 s bound**, in 2.5 s on the first visit after a start. The 32 check-nodes requests take a median of 125 ms there, 52 ms later. The 16 list-words pages take a median of 83 ms.
+- **list-nodes with `words=false` stays within 2 s**, at 1.7 s on its first call after a start. It answers 26,672 rows: the 29,708 less the 3,036 words.
+
+**Plans.** `EXPLAIN` of each statement:
+- check-nodes' statements 1 to 3 start from `NodeUniqueIndexSeek` on `tapestryKey`.
+- check-nodes' statements 4 and 5 are `placementGraph`'s two, which list-nodes and the word page already send (ADR tapestry-explorer-read/0005 Decision 1). They scan the concept structure (`ConceptHeader|ListHeader`, `Superset`).
+- check-nodes' statement 6, `schemaNodesOf`, seeks a single concept by key; with 21 concepts the planner scans the `JSONSchema` label (21 nodes).
+- list-words starts from the `Superset` label and walks down.
+- list-nodes' total and page statements seek the `tapestryKey` range, as today.
+
+No plan scans `TapestryNode` or the words.
+
+**The first request after a server start.** Decision 8 bounds 100 keys "from the second request after a server start", and says nothing of the kind for 25 keys or a list-words page. On their first call after a start, both miss 300 ms (871 ms and 735 ms). That cost is Neo4j planning each statement once, as story 7 found (ADR tapestry-explorer-read/0007 Amendment 2). The same statements answer in 20 to 40 ms once planned.
+- **The reading this amendment takes:** every request bound holds from the second request after a server start, as for 100 keys. The first request after a start is recorded and not bounded. Read so, every bound holds.
+- **The closest call:** the first 25-key request that sends the placement statements, at 290 ms and 294 ms.
+- **For the owner to ratify** at the Implementation gate.
+
+**Growth.** At 20,000 words, every mark takes 11 to 17 s. No bound applies there.
+- **The cause is list-words' pages:** 100 of them, one after another, each walking the whole class thread again and counting the total again (about 115 ms a page against 23 at 3,036). Paging through every word therefore grows with the square of the words, while check-nodes' requests stay flat (a median of 46 to 79 ms).
+- **If the words grow past several thousand**, the levers are list-words counting the total on its first page only, or a walk that reaches the cursor's key without the whole thread. Neither is needed at the owner's 3,036.
+
 ## Out of scope
 
 - Any write, publish or relay read (D3). Building a word's Tapestry JSON.
