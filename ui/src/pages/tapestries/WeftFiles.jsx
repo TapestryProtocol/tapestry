@@ -34,11 +34,19 @@ async function ask(path, options) {
   }
 }
 
-/** The wefts this instance holds, or null: on firmware v1, for a reader who may not see them, and until they are read. */
-export function useWefts() {
+/**
+ * The wefts this instance holds, or null: on firmware v1, for a reader who may not see them, and until they are read.
+ * Who may see and load them is the server's answer for the session, so they are read again when `pubkey`, the person
+ * signed in, changes: signing in on the page shows them without a reload. An answer for the person before is dropped.
+ */
+export function useWefts(pubkey) {
   const [wefts, setWefts] = useState(null);
-  const refresh = useCallback(() => ask('list-wefts').then(({ data }) => setWefts(data && data.on && data.warp ? data : null)), []);
-  useEffect(() => { refresh(); }, [refresh]);
+  const latest = useRef(0);
+  const refresh = useCallback(() => {
+    const mine = ++latest.current;
+    return ask('list-wefts').then(({ data }) => { if (mine === latest.current) setWefts(data && data.on && data.warp ? data : null); });
+  }, []);
+  useEffect(() => { setWefts(null); refresh(); }, [refresh, pubkey]);
   return { wefts, refresh };
 }
 

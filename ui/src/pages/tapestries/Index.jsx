@@ -31,7 +31,7 @@ export default function TapestriesIndex() {
   const navigate = useNavigate();
   const concept = useTapestryConcept();
   const { user } = useAuth();
-  const { wefts, refresh: refreshWefts } = useWefts(); // the .weft files of an instance on firmware v2
+  const { wefts, refresh: refreshWefts } = useWefts(user?.pubkey); // the .weft files of an instance on firmware v2
   const isOwner = hasAdminAccess(user); // creating a tapestry is owner-only (tapestries #3)
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
