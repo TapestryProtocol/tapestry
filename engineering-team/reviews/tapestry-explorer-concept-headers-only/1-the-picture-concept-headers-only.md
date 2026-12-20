@@ -519,3 +519,102 @@ None new. Row 310's recurrence is the one this story found.
 Round 5's two non-blocking findings are fixed. The amendment now names the shape its figures come from, and every relationship, emptied-line and Explorer count reproduces on the shipped rule. CI17j pins the union cache's scope: it passes on the shipped code and fails alone when the cache is moved out of the loop over concepts. The harness friction is recorded accurately on the row that already describes it. The one new finding is a sentence that the change to "drawn" now contradicts. The point it makes still holds, so the finding does not block; the owner may want it fixed before the pull request, as with round 5's.
 
 The owner ratifies Amendment 1 (the read's work and answer bounded, the budget shared fairly, and its limit stated, with the shape and Explorer wording as revised here) and Amendment 2 (a selected concept's preview has "Open") at this gate. The story stays Done.
+
+## Round 7
+
+**Reviewer:** Claude (acting as Reviewer). A focused round on one wording commit. Every figure the new wording gives was re-run on the shipped rule, with the Implementer's script and with a check of my own. My round 6 wording, which the commit took over, was checked as a fresh claim.
+**Date:** 2026-12-20
+**Diff:** `git diff 70a441274..HEAD`, one commit, `55dc1def7`, wording only:
+- in the ADR: Amendment 1's heading (`:208`), the Consequences line about 70 added concepts (`:153`) and the "Each read took under 130 ms" paragraph (`:228`);
+- in the ledger row: its title (`:1`) and the "A line with no route listed" bullet (`:14`).
+
+`git diff --quiet 70a441274 HEAD -- src test ui clients` confirms that no code or test changed. The heading's "revised at rounds 2 to 6" matches the ADR's history: one revision answers each of rounds 2 to 6.
+
+`origin/staging`, fetched today, has moved to `3253856ff`. The new commits are another epic's story (tapestry-explorer-read #10: one CSS rule and its suite) and records. A trial merge (`git merge-tree`, tree `6e7a27a47`) is clean. Both sides change `test/registry.js` and `ui/src/pages/explorer/explorer.css`. In the merged tree the registry holds both sides' suites. `explorer.css` has 739 `{` and 739 `}`: HEAD's 738, plus staging's one new rule, `.explorer-choice[aria-pressed="true"] .explorer-bar`. No line this branch adds touches that selector.
+
+### Quality gates (run by reviewer, not trusted)
+
+- **`npm test`: not run, by rule.** On this Mac the whole gate writes to the live agent-memory instance, so there is no `npm run gate:status` record to quote. CI runs the whole gate on the pull request. No code or test has changed since round 5's sweep of 277 suites at `e6da05f1f`.
+- **The trial merge, each suite alone in the safe environment.** This ran in a scratch copy of tree `6e7a27a47`, with the worktree's `node_modules` linked and the safe wrapper's environment pointed at that copy. It covers:
+  - the 33 suites that read `explorer.css`;
+  - `gate-side-by-side`, which expands the real registry;
+  - through `run()`: `ledger-row-ids` (this ledger row's title changed) and `stack-free-npm-test`.
+
+  All 36 exit 0. No log has a hit on the stubbed curl or docker (`grep -c safebin:` is 0 in each). Each prints its count: 480 passed, 0 failed, 1 skipped (stack-free-npm-test's G2, live stack only). Among them: headers-picture 15, pressed-choice-bar 4, appearance-a11y 7, gate-side-by-side 29, ledger-row-ids 6.
+- **The rule checks, on the shipped rule** (`src/operations/catalog/graph/_integration.js`, unchanged since `5583b7aef`). They run with plain `node` and reach no service.
+  - `fair-drawn-cards.js`, on the four shapes the brief names. Its addition to `fair-drawn.js` is one line (`:149`). It takes as owner cards the concepts at either end of a line between two owner concepts, then counts the counts on those cards and on the rest.
+  - `r7check.js`, a check of my own: `fair-drawn.js` with my own counts added, in the scratchpad. It takes the owner cards from all 92 owner concepts, works out which lines each count holds from its `stands`, and counts per added concept. It ran the same four shapes, and 11 more for the summary lines (below).
+  - `fair.js` with `{"shape":"none","soak":8000}`, the README's new line. It gives 8,093 concepts, and 7,999 of the 8,000 added lines keep no route, as Amendment 1 says (167 ms).
+- `bash scripts/harness-lint.sh`: clean, before the commit and after it.
+
+### The figures, re-run
+
+| Shape (`hub1`) | The added concepts' lines | Of them drawn | Counts on added cards | Counts on the owner's cards (for the added lines + the owner's own) | Lines drawn | Drawn lines that touch an added concept |
+|---|---|---|---|---|---|---|
+| the owner alone (`{}`) | 0 | — | 0 | 2 (0 + 2) | 84 | 0 |
+| 70, cluster of 9 | 6,440 (92 each, all SUBSUMES) | 0 | 70, one on each card | 94 (92 + 2) | 57 | 0 |
+| 100, cluster of 9 | 9,200 (92 each) | 0 | 100, one on each card | 94 (92 + 2) | 57 | 0 |
+| 500, no cluster | 46,000 (92 each) | 0 | 0 | 92 (92 + 0) | 148 | 0 |
+
+The two scripts agree on every figure they share.
+- Every added line is folded: none is drawn, and each sits in at least one count. None runs between two added concepts or from a concept to itself.
+- Every drawn line is one of the owner's 236 lines between two different concepts. So the owner lines that fold number 152 for the owner alone, 179 at 70 and at 100, and 88 at 500.
+- The owner's own two counts are the same in each shape: "concept header" HAS_INSTANCE leaving (91 lines) and "word" SUBSUMES leaving (61). At 500 a count needs more than 148 lines, so neither folds.
+- The 86, 100 and 162 emptied lines reproduce as round 6 gave them, as do the 13 and 96 drawn lines with an empty preview.
+
+Every number the new wording gives holds.
+
+I also checked again why "Where the picture draws it, its preview lists nothing" holds. A line's preview lists `routeRows(line, …)` under X268 (`HeadersPicture.jsx:98`, `PreviewPanel.jsx:443-448`). `routeRows` builds its rows from `line.routes` (`explorerHeadersPicture.js:694-697`), so a drawn line with no route lists nothing.
+
+### What round 6 asked, checked again
+
+| Round 6 item | Result | How it was checked |
+|---|---|---|
+| **Non-blocking 1**: "draw about 92 lines each" is untrue of the picture; the row's "The Explorer still draws it" | **Fixed.** ADR `:228` now says that the added concepts bring about 92 lines each and the picture draws none of them. It says where the counts sit and what is drawn. Row `:14` says the same, and "Where the picture draws it, its preview lists nothing." My round 6 suggested wording was checked as a fresh claim. "94 on the owner's cards" counts the counts there correctly, but 2 of them are the owner's own (in new Non-blocking 1, also optional). | The table above, both scripts. |
+| **Also optional**: the cluster in the two summary lines | **ADR `:153`: fixed, accurately.** "placed over every owner superset directly and through one more set that carries a cluster of 9 sets that only leads back" is exactly `hub1` with `K` 9. With it, 60 added concepts empty no owner line and 70 empty 86, so "about 70" holds. Without the cluster (`K` 0), 70 and 100 empty none, and 200 empty 25, as round 6 gave. **Row title `:1`:** it names the cluster but not H (new Non-blocking 1). | `r7check.js`: `hub1` with `K` 0 at 70, 100 and 200, and with `K` 9 at 60. |
+| **Not taken up at round 6**: no command recorded for the 8,000-concept figure | **Recorded** in the rule checks' README, and it reproduces. | `fair.js` with soak 8000, above. |
+
+### Nothing else says the added concepts' lines are drawn
+
+A script of my own checked, sentence by sentence, the ADR, the ledger row, the story, the test plan, `docs/GRAPH_OPERATIONS_CATALOG.md`, `clients/cli/skill/SKILL.md`, the operation's description (`concept-integration.js`) and OPEN.md. It looked for any claim that a line with no route or an added concept's line is drawn, or that every line is. It found four sentences, and each holds:
+- ADR `:228` and row `:14`: the new wording.
+- ADR `:120`: "a line that either end folds is not drawn".
+- ADR `:234`: "The Explorer draws a line with no route as any other, but its preview then lists nothing." The words "as any other" carry the meaning: a line with no route is drawn or folded by the same rule as every line, and `:228` just above says which emptied lines fold. It says less than the row's old "The Explorer still draws it", and it holds.
+
+The other uses of "draw" in these files mean that the read's answer holds a line: the catalog row and the operation's description on D66, and the test plan's CI14 and CI17a. They say nothing about the picture.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **The ledger row's title names the cluster but not where it sits. Built as worded, about 70 added concepts empty no owner line** (`ledger/2026-12-20-concept-integration-grows-with-concepts.md:1`). The title reads "about 70 concepts added under one superset placed over every owner superset, with a cluster of 9 sets that only leads back". Read plainly, the cluster sits on that superset. I built it that way: SA over every owner superset, the 9-set cluster on SA itself, and no H (`r7check.js`, shape `saCluster`). Then 60, 70, 100, 150, 200 and 300 added concepts leave all 244 owner lines as they were, and 500 leave 15. The figure needs the cluster on a second set, H, that SA also sits over, as ADR `:153` and the row's own bullet (`:14`) say. "Can" still holds as a claim that some such shape exists, and the body gives the exact shape, so this does not block. But it repeats round 5's Non-blocking 1: built as worded, the shape does not give "about 70".
+   - **Optional fix:** use ADR `:153`'s wording in the title: "…under one superset placed over every owner superset directly and through one more set that carries a cluster of 9 sets that only leads back…".
+   - **Also optional, if the paragraph is touched again** (ADR `:228`). At 70 and 100 the owner's cards carry 94 counts. 92 of them hold the added concepts' lines. The other 2 are the owner's own two counts above, which the owner alone also has. "It folds them into counts, … with 94 on the owner's cards" gives the right number of counts, but credits all 94 to the folding. "94 on the owner's cards, 92 of them for these lines" would be exact. At 500, all 92 hold the added lines.
+
+#### Harness friction
+
+None new.
+
+#### Not checked
+
+- Statement 4's growth in Neo4j, and fresh owner and staging measures. They need a live stack, the owner's yes, or both, and nothing they rest on has changed since round 4.
+- The whole gate on the trial merge. Only these ran: the suites that read the one CSS file both sides change, the registry expansion, and the ledger-row and stack-free suites. Staging's other new files are its story's documents, ledger rows, and one suite (pressed-choice-bar, which ran), plus an edit to appearance-a11y (which ran).
+- A UI build (`vite build`) of the merged tree. The merged CSS's braces balance and staging's rule is one standalone block, but I did not build it.
+
+### Verdict
+**PASS**
+
+Round 6's finding is fixed. Amendment 1 and the ledger row now say that the picture draws none of the added concepts' lines. Every figure the new wording gives reproduces on the shipped rule, with the Implementer's script and with my own:
+- 92 lines each: 6,440 at 70 and 9,200 at 100;
+- one count on each added card;
+- 94 counts on the owner's cards at 70 and 100, and 92 at 500;
+- 57, 148 and 84 lines drawn;
+- no drawn line touches an added concept.
+
+The Consequences line names the measured shape exactly, and nothing else in the story's texts says the added lines are drawn. The one new finding is the ledger title's shape. The title still holds as "can", and the row's body gives the exact shape, so it does not block. The owner may want it fixed before the pull request, as with the earlier rounds' findings.
+
+The owner ratifies Amendment 1 (the read's work and answer bounded, the budget shared fairly, and its limit stated, with the wording as revised at round 6) and Amendment 2 (a selected concept's preview has "Open") at this gate. The story stays Done.
