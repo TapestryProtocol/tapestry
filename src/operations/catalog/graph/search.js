@@ -85,18 +85,21 @@ function notReady(state) {
     : `graph search's index, ${INDEX_NAME}, isn't online: its state is ${state.state}${pct}. The control panel's log says why.`;
 }
 
+const KIND_PROP = { type: 'string', enum: ['concept', 'superset', 'set', 'node'], description: 'A concept header (concept), a superset or a set with an address, or another node, as graph resolve answers one' };
+const CONCEPTS_PROP = {
+  type: 'array',
+  description: 'The concepts it is an element of, through their class threads, by name then tapestryKey',
+  items: { type: 'object', required: ['tapestryKey', 'name'], properties: { tapestryKey: { type: 'string' }, name: { type: 'string', nullable: true } } },
+};
+
 const MATCH = {
   type: 'object',
   required: [...R.NODE.required, 'kind', 'concepts', 'field', 'passage', 'words'],
   description: 'A match: its five facts, its kind, the concepts it is an element of, the field its words were found in, a passage of that text, and the words it holds',
   properties: {
     ...R.NODE.properties,
-    kind: { type: 'string', enum: ['concept', 'superset', 'set', 'node'], description: 'A concept header (concept), a superset or a set with an address, or another node, as graph resolve answers one' },
-    concepts: {
-      type: 'array',
-      description: 'The concepts it is an element of, through their class threads, by name then tapestryKey',
-      items: { type: 'object', required: ['tapestryKey', 'name'], properties: { tapestryKey: { type: 'string' }, name: { type: 'string', nullable: true } } },
-    },
+    kind: KIND_PROP,
+    concepts: CONCEPTS_PROP,
     field: { type: 'string', description: 'Where its words were found: name, description, or <section>.<field> in its JSON, such as rule.statement or document.headings' },
     passage: { type: 'string', description: `The text its words were found in, or at most ${X.PASSAGE} characters of it around them, with … at a cut end` },
     words: { type: 'array', items: { type: 'string' }, description: "The words searched for that it holds, in q's order" },
@@ -105,32 +108,35 @@ const MATCH = {
 
 const LEAN_MATCH = {
   type: 'object',
-  required: ['tapestryKey', 'name', 'concepts', 'field'],
+  required: ['tapestryKey', 'name', 'kind', 'concepts', 'field'],
   additionalProperties: false,
-  description: 'A lean match (view=lean): key, name, concept names, matched field, and passage (omitted when equal to name)',
+  description: 'A lean match (view=lean): key, name, kind, concepts as { tapestryKey, name }, matched field, passage (omitted when equal to name), and words (included only on multi-word queries)',
   properties: {
     tapestryKey: { type: 'string', description: "The node's tapestryKey: its id" },
     name: { type: 'string', nullable: true, description: 'Its name; null when it has none' },
-    concepts: { type: 'array', items: { type: 'string' }, description: 'Names of the concepts it is an element of (falling back to tapestryKey if unnamed)' },
+    kind: KIND_PROP,
+    concepts: CONCEPTS_PROP,
     field: { type: 'string', description: 'Where its words were found' },
     passage: { type: 'string', description: `Matched passage (at most ${X.PASSAGE} characters); omitted when equal to name` },
+    words: { type: 'array', items: { type: 'string' }, description: "The words searched for that it holds, in q's order; included only when q has more than one word" },
   },
 };
 
 const FULL_RESULT_KEYS = ['q', 'words', 'kind', 'concept', 'pov', 'kept', 'leftOut', 'complete', 'offloaded', 'matches', 'cursor'];
 const LEAN_RESULT_KEYS = ['kept', 'leftOut', 'complete', 'offloaded', 'matches', 'cursor'];
 
-/** Format one hit for view=lean: key, name, concept names, field, and passage only when different from name. */
-function leanMatch(m, conceptsMap, own) {
+/** Format one hit for view=lean: key, name, kind, concepts [{ tapestryKey, name }], field, conditional passage and multi-word words. */
+function leanMatch(m, conceptsMap, own, multiWord) {
   const node = R.nodeOf(m.row, own);
-  const conceptNames = (conceptsMap.get(m.tapestryKey) || []).map((c) => (c.name !== null ? c.name : c.tapestryKey));
   const hit = {
     tapestryKey: node.tapestryKey,
     name: node.name,
-    concepts: conceptNames,
+    kind: kindOf(m.row),
+    concepts: conceptsMap.get(m.tapestryKey) || [],
     field: m.field,
   };
   if (node.name === null || m.passage !== node.name) hit.passage = m.passage;
+  if (multiWord) hit.words = m.words;
   return hit;
 }
 
@@ -144,7 +150,7 @@ module.exports = {
     "The nodes whose texts hold `q`'s words: a node's name, its description, and the values of its fields, a concept's plural and description among them. A word matches only a whole word, whatever its case, and a plain plural or singular matches too (`rule` finds \"rules\"). Stop words such as the, of and is are left out when `q` has other words. JSON keys are never matched: `statement` finds the rules whose statement says the word, not every rule. For every caller (full and lean views alike), bare numbers in `q` do not match system-written timestamp fields holding machine stamps (such as `timestamp`, `created`, `updated`, `createdAt`, `updatedAt`, `created_at`, `updated_at`, `derivedAt`, `lastValidated`, `installed.at` and `cameFrom.at`), while content dates (such as `startDate` or `published`) and prose still match; this post-filter runs after the 5,000-node index read, so stamp-only nodes can still count toward the 5,000-node bound (`complete: false`).",
     "Each match comes with its five facts, its kind, the concepts it is an element of, the field its words were found in and a passage of at most 200 characters around them. Matches come best first: one holding every word before one holding some, then by how well it matches (Lucene's score), then by tapestryKey; up to `limit` a page, with a `cursor` for the next. A search reads the 5,000 best nodes at most: past that, the answer says `complete: false`, and its counts cover those 5,000.",
     "`kind` narrows to concept headers (`concept`) or to supersets and sets (`set`); `concept`, a concept header's tapestryKey, to that concept's elements, through its class thread. Read from a point of view: the owner's by default; `pov=everyone` counts every author's claims. The answer says how many matches the point of view kept and left out, and how many nodes' JSON is offloaded to the LMDB store, which are found by their name and description only.",
-    "Pass `view=lean` for a smaller answer: each match holds only `tapestryKey`, `name`, `concepts` (as concept name strings), `field`, and `passage` (omitted when it equals `name`), without repeating query echo or point-of-view metadata. `view=full` is the default.",
+    "Pass `view=lean` for a smaller answer: each match holds `tapestryKey`, `name`, `kind`, `concepts` (each `{ tapestryKey, name }`), `field`, `passage` (omitted when it equals `name`), and `words` (included only when `q` has more than one word), without repeating query echo or point-of-view metadata. `view=full` is the default.",
   ].join('\n\n'),
   inputs: {
     q: { schema: { type: 'string', maxLength: X.MAX_Q }, required: true, description: `The words to search for, at most ${X.MAX_Q} characters: words, not substrings, whatever their case` },
@@ -217,12 +223,13 @@ module.exports = {
     const offloaded = off.length ? asCount(off[0].n) : 0;
 
     if (view === 'lean') {
+      const multiWord = words.length > 1;
       return {
         kept: kept.length,
         leftOut: matches.length - kept.length,
         complete,
         offloaded,
-        matches: page.items.map((m) => leanMatch(m, concepts, pov.own)),
+        matches: page.items.map((m) => leanMatch(m, concepts, pov.own, multiWord)),
         cursor: page.cursor,
       };
     }

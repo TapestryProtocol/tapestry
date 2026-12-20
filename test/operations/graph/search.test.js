@@ -62,6 +62,13 @@
  *   SR32 the command answers what the route answers, refusals included
  *   SR33 it is listed for an admin with its inputs and refusals, and has its /docs entry
  *   SR34 the catalog and reads.js say how search answers and pages (Decision 9)
+ *   SR35 view=lean returns compact hits (key, name, kind, concepts as { tapestryKey, name }, field, passage only when
+ *        different from name, and words only on multi-word queries), validates against result.schema, and matches CLI
+ *   SR36 view defaults to full, rejects invalid view, pages view=lean in identical rank order, and accepts a cursor
+ *        between full and lean pages
+ *   SR37 bare numbers ignore only system-written timestamp fields holding machine stamps, never content dates or prose;
+ *        graph search-explorer stays unchanged
+ *   SR38 bound interplay: post-filter drops system-timestamp-only nodes after the 5,000-row index read
  */
 
 const fs = require('fs');
@@ -84,8 +91,9 @@ const MATCH_KEYS = ['address', 'author', 'concepts', 'field', 'kind', 'name', 'o
 const ANSWER_KEYS = ['complete', 'concept', 'cursor', 'kept', 'kind', 'leftOut', 'matches', 'offloaded', 'pov', 'q', 'words'];
 const INPUTS = ['concept', 'cursor', 'kind', 'limit', 'pov', 'q', 'view'];
 const LEAN_ANSWER_KEYS = ['complete', 'cursor', 'kept', 'leftOut', 'matches', 'offloaded'];
-const LEAN_MATCH_KEYS = ['concepts', 'field', 'name', 'passage', 'tapestryKey'];
-const LEAN_MATCH_KEYS_NO_PASSAGE = ['concepts', 'field', 'name', 'tapestryKey'];
+const LEAN_MATCH_KEYS = ['concepts', 'field', 'kind', 'name', 'passage', 'tapestryKey'];
+const LEAN_MATCH_KEYS_NO_PASSAGE = ['concepts', 'field', 'kind', 'name', 'tapestryKey'];
+const LEAN_MATCH_KEYS_MULTI = ['concepts', 'field', 'kind', 'name', 'passage', 'tapestryKey', 'words'];
 const BOUND = 5000;
 const PASSAGE = 200;
 /** A tapestryKey no node of the seeds has. */
@@ -241,6 +249,7 @@ function main() {
     get('lean-runtime', 'owner', { q: 'runtime', view: 'lean', ...all }),
     get('lean-hardcode', 'owner', { q: 'hardcode', view: 'lean', ...all }),
     get('lean-repo', 'owner', { q: 'repository', view: 'lean', ...all }),
+    get('lean-tiers', 'owner', { q: 'alphaword betaword', view: 'lean', ...all }),
     get('full-explicit', 'owner', { q: 'iotaword', view: 'full', ...all }),
     get('view-bad', 'owner', { q: 'iotaword', view: 'compact' }),
     get('route-lean-hardcode', 'owner', { q: 'hardcode', view: 'lean', limit: 5 }),
@@ -687,21 +696,31 @@ test('SR34: the catalog and reads.js say how search answers and pages', () => {
   assert(/search/.test(c1), `reads.js's C1 paragraph names search's order and its exception; got ${show(c1.slice(0, 400))}`);
 });
 
-test('SR35: view=lean returns compact hits (key, name, concept names, field, and passage only when different from name) and matches CLI', () => {
+test('SR35: view=lean returns compact hits (key, name, kind, concepts as { tapestryKey, name }, field, conditional passage and multi-word words) and matches CLI', () => {
   const { a, k, file } = main();
   const iota = ok(a, 'lean-iota');
   assert(show(sorted(Object.keys(iota))) === show(LEAN_ANSWER_KEYS), `lean answer keys are ${show(LEAN_ANSWER_KEYS)}; got ${show(sorted(Object.keys(iota)))}`);
   sameSet(k, iota, ['ruleDoc', 'ruleMust'], 'lean iotaword');
   const doc = byName(k, iota, 'ruleDoc');
-  assert(show(sorted(Object.keys(doc))) === show(LEAN_MATCH_KEYS), `non-name hit holds ${show(LEAN_MATCH_KEYS)}; got ${show(sorted(Object.keys(doc)))}`);
-  assert(doc.tapestryKey === k.ruleDoc && doc.name === 'Shared item', `key and name preserved; got ${show(doc)}`);
-  assert(show(doc.concepts) === show(['document', 'rule']), `concepts are concept name strings; got ${show(doc.concepts)}`);
+  assert(show(sorted(Object.keys(doc))) === show(LEAN_MATCH_KEYS), `single-word non-name hit holds ${show(LEAN_MATCH_KEYS)}; got ${show(sorted(Object.keys(doc)))}`);
+  assert(doc.tapestryKey === k.ruleDoc && doc.name === 'Shared item' && doc.kind === 'node', `key, name, and kind preserved; got ${show(doc)}`);
+  assert(show(doc.concepts) === show([{ tapestryKey: k.docHeader, name: 'document' }, { tapestryKey: k.ruleHeader, name: 'rule' }]),
+    `concepts are [{ tapestryKey, name }] matching full view; got ${show(doc.concepts)}`);
   assert(doc.field === 'rule.statement' && doc.passage === 'iotaword.', `field and passage preserved; got ${show(doc)}`);
+  assert(!Object.prototype.hasOwnProperty.call(doc, 'words'), `single-word lean query omits words; got ${show(doc)}`);
+
+  // Multi-word lean query includes words so callers distinguish all-words vs partial hits.
+  const tiers = ok(a, 'lean-tiers');
+  const both = byName(k, tiers, 'tierBoth');
+  const onlyAlpha = byName(k, tiers, 'tierAlpha4');
+  assert(both && show(sorted(Object.keys(both))) === show(LEAN_MATCH_KEYS_MULTI), `multi-word lean hit includes words; got ${show(both)}`);
+  assert(show(both.words) === show(['alphaword', 'betaword']), `tierBoth carries both words; got ${show(both.words)}`);
+  assert(onlyAlpha && show(onlyAlpha.words) === show(['alphaword']), `tierAlpha4 carries its matched word only; got ${show(onlyAlpha.words)}`);
 
   // When passage equals name, passage is omitted.
   const rt = ok(a, 'lean-runtime');
   const ta = byName(k, rt, 'ruleTa');
-  assert(ta && ta.field === 'name' && ta.name === 'Pubkey at runtime', `runtime matches ruleTa name; got ${show(ta)}`);
+  assert(ta && ta.field === 'name' && ta.name === 'Pubkey at runtime' && ta.kind === 'node', `runtime matches ruleTa name; got ${show(ta)}`);
   assert(!Object.prototype.hasOwnProperty.call(ta, 'passage'), `passage omitted when it equals name; got ${show(ta)}`);
   assert(show(sorted(Object.keys(ta))) === show(LEAN_MATCH_KEYS_NO_PASSAGE), `name-equal hit holds ${show(LEAN_MATCH_KEYS_NO_PASSAGE)}; got ${show(sorted(Object.keys(ta)))}`);
 
@@ -715,19 +734,20 @@ test('SR35: view=lean returns compact hits (key, name, concept names, field, and
   assert(longRes.matches.length === 1 && longRes.matches[0].field === 'name' && typeof longRes.matches[0].passage === 'string' && longRes.matches[0].passage !== longName,
     `truncated name passage differs from name and is kept; got ${show(longRes.matches)}`);
 
-  // Concept header with no concepts keeps concepts: [].
+  // Concept header keeps kind: 'concept' and concepts: [].
   const repo = ok(a, 'lean-repo');
-  assert(repo.matches.length === 1 && show(repo.matches[0].concepts) === show([]), `concept header has empty concept name array; got ${show(repo.matches)}`);
+  assert(repo.matches.length === 1 && repo.matches[0].kind === 'concept' && show(repo.matches[0].concepts) === show([]),
+    `concept header has kind=concept and empty concepts array; got ${show(repo.matches)}`);
 
   // Validates against declared result.schema and matches CLI.
   const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
   const valid = new Ajv({ allErrors: true, strict: false }).compile(require(DECL).result.schema);
-  assert(valid(iota) && valid(rt) && valid(ok(a, 'iota')), `both lean and full answers validate against result.schema; errors=${show(valid.errors)}`);
+  assert(valid(iota) && valid(rt) && valid(tiers) && valid(ok(a, 'iota')), `both lean (single/multi-word) and full answers validate against result.schema; errors=${show(valid.errors)}`);
   const cli = a.cmd('cli-lean-hardcode');
   assert(cli.code === 0 && show(JSON.parse(cli.stdout)) === show(a.req('route-lean-hardcode').body), `CLI --view lean matches route; cli=${cli.stdout}`);
 });
 
-test('SR36: view defaults to full, rejects invalid view, and pages through view=lean in identical rank order', () => {
+test('SR36: view defaults to full, rejects invalid view, pages through view=lean in identical rank order, and shares cursors across views', () => {
   const { a, file } = main();
   assert(show(ok(a, 'full-explicit')) === show(ok(a, 'iota')), 'explicit view=full matches default');
   refused(a, 'view-bad', 400, 'invalid-input', 'view');
@@ -738,6 +758,13 @@ test('SR36: view defaults to full, rejects invalid view, and pages through view=
   const leanKeys = leanPages.flatMap((p) => p.matches.map((m) => m.tapestryKey));
   assert(leanPages.length === fullPages.length && show(leanKeys) === show(fullKeys),
     `lean paging visits the exact same keys in the same order; full=${show(fullKeys)}, lean=${show(leanKeys)}`);
+
+  // A cursor from a full page works directly on a lean page (and vice versa).
+  assert(fullPages.length >= 2 && fullPages[0].cursor, 'epsilonword needs at least two pages for cross-view cursor test');
+  const cross = ok(runOver(file, [get('cross', 'owner', { q: 'epsilonword', pov: 'everyone', limit: 3, view: 'lean', cursor: fullPages[0].cursor })]), 'cross');
+  const crossKeys = cross.matches.map((m) => m.tapestryKey);
+  const page2Keys = fullPages[1].matches.map((m) => m.tapestryKey);
+  assert(show(crossKeys) === show(page2Keys), `cursor from view=full continues cleanly on view=lean; expected ${show(page2Keys)}, got ${show(crossKeys)}`);
 });
 
 test('SR37: bare numbers ignore only system-written timestamp fields holding machine stamps, never content dates or prose', () => {
