@@ -420,7 +420,7 @@ test('FE20 [Amendment 2 item 9; review rounds 2 and 3, blocking 1]: a property w
   ])], {});
   const caughtKeys = (caughtUp.first || []).map((x) => x.tapestryKey).sort();
   assert(caughtUp.count === 2 && same(caughtKeys, ['kg', 'kq']) && caughtUp.first.every((x) => x.last.entry === 'gc-enum'), `the enumerate's catch-up counts dog's property tree graph kg and primary property kq alone; got ${show(caughtUp)}`);
-  // A property write that changes the schema: the property, the schema and the tree graph.
+  // A property write that changes the schema: the property, the primary property, the schema and the tree graph.
   const schema = editsOf(plan, state, [entry('gc-prop', T1, 'graph update-property', [
     { change: 'property-changed', concept: 'kh', node: 'kp', field: 'p', path: ['p'], was: {}, now: {} },
     { change: 'schema-changed', concept: 'kh', node: 'ks', was: {}, now: {} },

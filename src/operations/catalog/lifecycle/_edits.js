@@ -18,9 +18,9 @@
  * or `nodes` names didn't change. misfit-tolerated records a finding and counts for nothing. A property write's commit
  * rewrites its concept's property tree graph and primary property and no change names them, so its five kinds also
  * count those two of the concept whose header their `concept` names, and the read asks for the entries that name such
- * a header. When two
- * entries that count an item have the same `at`, the one with the greater id is its last (ADR 0001 Amendment 2). Every
- * change kind the graph catalog records is classed in test/operations/lifecycle/firmware-edits.test.js's KINDS.
+ * a header. When two entries that count an item have the same `at`, the one with the greater id is its last (ADR 0001
+ * Amendment 2). Every change kind the graph catalog records is classed in
+ * test/operations/lifecycle/firmware-edits.test.js's KINDS.
  *
  *   readFirmwareEdits(read, { first })  read is (cypher, params) → rows. Reads the state and plan seed-firmware would
  *                                       read, then the change entries that name a kept node or relationship's end.
