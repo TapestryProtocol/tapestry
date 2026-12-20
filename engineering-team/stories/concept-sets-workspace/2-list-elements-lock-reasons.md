@@ -107,6 +107,11 @@ Left to the Architect, not product questions:
 - How the take-out reason is found without running a take-out for each row, while still being the code the take-out refuses with.
 - Whether `list-element-moves` and this read share their checks.
 
+## Deviations
+
+- The loops sweep changed at implementation, a test change the test plan records. Its SW24 found `_locks.js`, a new file that walks a class thread, missing from its list: the sweep now lists it and runs `list-elements` with `sets` over the six loops (SW42). OPEN.md row `2026-12-20-loops-sweep-unnamed-in-harness` asks the harness to name the sweep before Implementation.
+- For a set's listing, ADR Decision 2's "only when it holds for each" concept is read code by code. A concept's or a set's refusal counts when every concept reaching the set gives that same code. When they give different codes, or one gives none, the row goes on to the guard and the claims. So on commonSet, which beagle and word reach, a row gives what beagle's take-out gives, not word's `reserved-key`.
+
 ## Linked artifacts
 
 - ADR: [`decisions/concept-sets-workspace/0002-list-elements-lock-reasons.md`](../../decisions/concept-sets-workspace/0002-list-elements-lock-reasons.md)
