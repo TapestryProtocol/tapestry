@@ -36,6 +36,11 @@
  *   FE18  each kind in KINDS, in its recorded shape, counts as KINDS says
  *   FE19  readFirmwareEdits answers none with no assistant key, a held address and plan's address-held, reading no
  *         change entries; through the same patches, a kept node an entry names counts
+ *
+ * Review round 2 and Amendment 2 item 9 add FE20 and the class `property` in KINDS:
+ *   FE20  a property write's change counts the property tree graph of the concept its `concept` names, when kept;
+ *         another concept's tree graph, and any other kind naming the header, count nothing
+ * FE17's scan reads text: a kind built any other way (from a variable, in a template) isn't found. None is today.
  */
 
 const fs = require('fs');
@@ -291,6 +296,8 @@ test('FE16 [AC-2 (when and by whom); Amendment 2 item 6]: two entries at the sam
  * change in the shape the catalog records it, naming the kept node ka. Classes:
  *   node          counts the nodes its `node` and `nodes` name
  *   concept       counts the header its `concept` names
+ *   property      a property write's commit: counts the nodes its `node` and `nodes` name, and the property tree graph
+ *                 of the concept whose header its `concept` names, which the commit rewrites unnamed (item 9)
  *   relationship  changes a relationship (type, from, to): counts it when it is firmware's kept one, and no node
  *   deletion      counts for nothing: the next install puts a deleted item back
  *   nothing       counts for nothing: it writes nothing a node's name, JSON or tags hold
@@ -304,11 +311,11 @@ const KINDS = {
   'tag-removed': ['node', { node: K, field: 'n', was: 'x' }],
   'section-added': ['node', { node: K, concept: 'kz', field: 'f', was: null, now: {} }],
   'section-removed': ['node', { node: K, concept: 'kz', field: 'f', was: {}, now: null }],
-  'schema-changed': ['node', { concept: 'kz', node: K, was: {}, now: {} }],
-  'properties-set-aligned': ['node', { concept: 'kz', node: K, labelled: 1, linked: 0, elementsAdded: 0 }],
-  'property-added': ['node', { concept: 'kz', node: K, field: 'f', path: ['f'], now: {} }],
-  'property-changed': ['node', { concept: 'kz', node: K, field: 'f', path: ['f'], was: {}, now: {} }],
-  'property-removed': ['node', { concept: 'kz', node: K, field: 'f', path: ['f'], was: {} }],
+  'schema-changed': ['property', { concept: 'kz', node: K, was: {}, now: {} }],
+  'properties-set-aligned': ['property', { concept: 'kz', node: K, labelled: 1, linked: 0, elementsAdded: 0 }],
+  'property-added': ['property', { concept: 'kz', node: K, field: 'f', path: ['f'], now: {} }],
+  'property-changed': ['property', { concept: 'kz', node: K, field: 'f', path: ['f'], was: {}, now: {} }],
+  'property-removed': ['property', { concept: 'kz', node: K, field: 'f', path: ['f'], was: {} }],
   'core-nodes-renamed': ['node', { concept: 'kz', nodes: [K], count: 1 }],
   'copies-set': ['node', { property: 'p', nodes: [K], count: 1 }],
   'copies-removed': ['node', { property: 'p', nodes: [K], count: 1 }],
@@ -361,15 +368,22 @@ test('FE17 [Amendment 2 item 5]: every change kind the graph catalog records is 
   assert(gone.length === 0, `each kind in KINDS is still recorded under src/operations/catalog/graph/; not found: ${gone.join(', ')}`);
 });
 
-test('FE18 [Amendment 2 items 1 to 5]: each kind in KINDS, in its recorded shape, counts as KINDS says', () => {
-  const state = stateOf(['a', 'x', 'y']);
+test('FE18 [Amendment 2 items 1 to 5 and 9]: each kind in KINDS, in its recorded shape, counts as KINDS says', () => {
+  const state = stateOf(['a', 'x', 'y', 'z', 'g']);
   const wrong = [];
+  // kz is a concept's header, and kg its property tree graph, kept: only the property class counts kg.
+  const tree = [pn('z', 'unchanged', { role: 'conceptHeader', concept: 'zed' }), kept('g', ['json'], { role: 'propertyTreeGraph', concept: 'zed' })];
   for (const [kind, [cls, shape]] of Object.entries(KINDS)) {
     const e = entry(`gc-${kind}`, T1, 'graph batch', [{ change: kind, ...shape }]);
     const r = editsOf({ nodes: [pn('x', 'unchanged'), kept('a'), pn('y', 'unchanged')], relationships: [] }, state, [e], {});
     const nodeCounted = r.count === 1 && r.nodes === 1 && r.first[0].tapestryKey === K;
-    if ((cls === 'node' || cls === 'concept') && !nodeCounted) wrong.push(`${kind} (${cls}) should count ka; got ${show(r)}`);
-    if (cls !== 'node' && cls !== 'concept' && r.count !== 0) wrong.push(`${kind} (${cls}) should count no node; got ${show(r)}`);
+    const counts = cls === 'node' || cls === 'concept' || cls === 'property';
+    if (counts && !nodeCounted) wrong.push(`${kind} (${cls}) should count ka; got ${show(r)}`);
+    if (!counts && r.count !== 0) wrong.push(`${kind} (${cls}) should count no node; got ${show(r)}`);
+    const t = editsOf({ nodes: [pn('x', 'unchanged'), kept('a'), pn('y', 'unchanged'), ...tree], relationships: [] }, state, [e], {});
+    const treeCounted = (t.first || []).some((x) => x.tapestryKey === 'kg');
+    if (cls === 'property' && shape.concept === 'kz' && !treeCounted) wrong.push(`${kind} (property) should count kz's property tree graph kg; got ${show(t)}`);
+    if (cls !== 'property' && treeCounted) wrong.push(`${kind} (${cls}) should not count a property tree graph; got ${show(t)}`);
     if (cls === 'relationship') {
       const to = shape.to === K ? 'a' : 'y';
       const plan = { nodes: [pn('x', 'unchanged'), kept('a'), pn('y', 'unchanged')], relationships: [pr('R', 'x', to, 'kept', { missing: true })] };
@@ -378,6 +392,40 @@ test('FE18 [Amendment 2 items 1 to 5]: each kind in KINDS, in its recorded shape
     }
   }
   assert(wrong.length === 0, `every kind counts as KINDS says:\n        ${wrong.join('\n        ')}`);
+});
+
+test('FE20 [Amendment 2 item 9; review round 2 blocking 1]: a property write\'s change counts the property tree graph of the concept its concept names, when kept; another concept\'s tree graph, and other kinds naming the header, count nothing', () => {
+  const plan = {
+    nodes: [
+      pn('h', 'unchanged', { role: 'conceptHeader', concept: 'dog' }), kept('g', ['json'], { role: 'propertyTreeGraph', concept: 'dog' }),
+      kept('s', ['json'], { role: 'jsonSchema', concept: 'dog' }), kept('p', ['json'], { role: 'property', concept: 'dog' }),
+      pn('o', 'unchanged', { role: 'conceptHeader', concept: 'cat' }), kept('t', ['json'], { role: 'propertyTreeGraph', concept: 'cat' }),
+    ],
+    relationships: [],
+  };
+  const state = stateOf(['h', 'g', 's', 'p', 'o', 't']);
+  // An enumerate whose catch-up only adds a property: the new property isn't firmware's, so only the tree graph counts.
+  const caughtUp = editsOf(plan, state, [entry('gc-enum', T1, 'graph enumerate', [
+    { change: 'property-added', concept: 'kh', node: 'k-new', field: 'x', path: ['x'], now: {}, catchUp: true },
+    { change: 'enumeration-added', type: 'ENUMERATES', from: 'ksup', to: 'k-new', concept: 'kz', nodes: ['kz'] },
+  ])], {});
+  assert(caughtUp.count === 1 && caughtUp.first[0].tapestryKey === 'kg' && caughtUp.first[0].last.entry === 'gc-enum', `the enumerate's catch-up counts dog's property tree graph kg alone; got ${show(caughtUp)}`);
+  // A property write that changes the schema: the property, the schema and the tree graph.
+  const schema = editsOf(plan, state, [entry('gc-prop', T1, 'graph update-property', [
+    { change: 'property-changed', concept: 'kh', node: 'kp', field: 'p', path: ['p'], was: {}, now: {} },
+    { change: 'schema-changed', concept: 'kh', node: 'ks', was: {}, now: {} },
+  ])], {});
+  const keys = (schema.first || []).map((x) => x.tapestryKey).sort();
+  assert(schema.count === 3 && same(keys, ['kg', 'kp', 'ks']), `the property, the schema and the tree graph; got ${show(schema)}`);
+  // Only the named concept's tree graph: cat's kt isn't counted. And other kinds naming dog's header don't count kg.
+  assert(!keys.includes('kt'), `cat's tree graph kt isn't counted; got ${show(keys)}`);
+  const others = [
+    { change: 'field-marked', node: 'k-mine', concept: 'kh', field: 'f', property: 'kq' },
+    { change: 'section-added', node: 'k-mine', concept: 'kh', field: 'f', was: null, now: {} },
+    { change: 'misfit-tolerated', node: 'k-mine', concept: 'kh', rule: 'element-fits-schema', problems: [] },
+  ];
+  const r = editsOf(plan, state, [entry('gc-other', T1, 'graph add-to-concept', others)], {});
+  assert(same(r, NONE), `other kinds naming dog's header count nothing; got ${show(r)}`);
 });
 
 /** readFirmwareEdits in a child, through patched _concepts.assistant and _seed's readState and plan. */

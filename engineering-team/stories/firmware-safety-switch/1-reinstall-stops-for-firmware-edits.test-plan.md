@@ -67,6 +67,18 @@ After the fixes, FE passes 19 of 19. Each guard was then taken out of `_edits.js
 
 The fix round's scoped gate (record `tmp/gate-runs/20261220T025518Z-62362-b8ed.json`) ran the same 310 suites: 5,274 passed, 3 failed, 70 skipped. The three are again `router-stream-limit-on-connect`'s P1–P3, the macOS `sed` failure. No `safebin:` refusal.
 
+### Review round 2 (ADR 0001 Amendment 2 item 9)
+
+Round 2 found that the six property writes rewrite the concept's property tree graph, and no change entry names it. Written before the fix:
+
+| Case | What it holds |
+|---|---|
+| FE20 | each property write's change counts the property tree graph of the concept whose header its `concept` names, when that tree graph is kept: an enumerate's catch-up adding a property counts the tree graph alone, and a schema change counts the property, the schema and the tree graph. Another concept's tree graph isn't counted, and neither is any other kind naming the header (`field-marked`, `section-added`, `misfit-tolerated`) |
+| FE18 | the five property-write kinds move to the class `property` in `KINDS`. With a concept's header and a kept property tree graph in the plan, only that class counts the tree graph |
+| RE4 | the real route and seed-firmware over the installed graph: the word concept's property tree graph is renamed, and one `graph add-property` entry names only the header and a new property. The reinstall stops, listing the tree graph, and writes nothing. This also holds the read to asking for entries that name such a header |
+
+Before the fix: FE18 fails, naming the property kinds that don't count the tree graph. FE20 fails on its first assertion. RE4 answers 200, its list `kept: 8` (the older installer's seven differences and the rewritten tree graph).
+
 ## Edge cases
 
 - [x] **No edits.** RS4, RE2 and BK3 show today's answer and today's log, unchanged.
