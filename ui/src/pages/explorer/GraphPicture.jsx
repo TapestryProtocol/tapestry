@@ -18,7 +18,8 @@ import PictureCard from './PictureCard';
 import PictureFoot from './PictureFoot';
 import { FAILED, IN, READING, useReadOne } from './readAll';
 import { usePanels } from './PanelsContext';
-import TrustLensBar, { useTrustLens } from './TrustLens';
+import TrustLensBar from './TrustLens';
+import useTrustLens from './useTrustLens';
 
 /**
  * The picture of a graph (story tapestry-explorer-search-tapestries/3; ADR tapestry-explorer-search-tapestries/0001

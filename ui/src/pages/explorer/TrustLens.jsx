@@ -1,8 +1,5 @@
-import { useMemo, useState } from 'react';
-import {
-  BANDS, TRUST_WORDS, trustVerdicts, canShowOnlyTrusted, withoutUntrusted, fillTrust,
-} from '@tapestry/explorerTrust';
-import { FAILED, IN, READING, useReadOne } from './readAll';
+import { BANDS, TRUST_WORDS, canShowOnlyTrusted, fillTrust } from '@tapestry/explorerTrust';
+import { FAILED, READING } from './readAll';
 import './explorer-trust.css';
 
 /**
@@ -12,36 +9,8 @@ import './explorer-trust.css';
  * from the instance owner's point of view once (GET /api/tapestry/graph/picture?pov=owner) and gives each concept card
  * a band by whether that point of view keeps its header (src/lib/explorerTrust.js). "Only concepts by trusted authors"
  * is the reader's choice for this picture, offered only once scores exist, and cleared whenever the lens turns off.
+ * The lens's state is useTrustLens.js.
  */
-
-const PICTURE_API = '/api/tapestry/graph/picture';
-const OWNER_QUERY = { pov: 'owner' };
-const pickPicture = (data) => (data && Array.isArray(data.pairs) ? data : null);
-// A refused owner read (401/403) is the lens's failure, not the page's: the picture itself was already allowed.
-const quiet = () => {};
-
-/**
- * The lens's state for one picture answer (everyone's). → { on, toggle, only, toggleOnly, verdicts, owner, shown }, where
- * `shown` is the picture to lay out: the answer itself, or without the concepts below the cutoff.
- */
-export function useTrustLens(picture) {
-  const [on, setOn] = useState(false);
-  const [only, setOnly] = useState(false);
-  const owner = useReadOne(on ? PICTURE_API : null, OWNER_QUERY, pickPicture, quiet);
-  const ownerPicture = on && owner.state === IN ? owner.value : null;
-  const verdicts = useMemo(() => trustVerdicts(picture, ownerPicture), [picture, ownerPicture]);
-  const narrowed = on && only && canShowOnlyTrusted(verdicts);
-  const shown = useMemo(() => (narrowed ? withoutUntrusted(picture, verdicts) : picture), [narrowed, picture, verdicts]);
-  return {
-    on,
-    only: narrowed,
-    toggle: () => { setOn((v) => !v); setOnly(false); },
-    toggleOnly: () => setOnly((v) => !v),
-    verdicts,
-    owner: on ? owner : null,
-    shown,
-  };
-}
 
 /** The lens's controls and legend, drawn above the picture. */
 export default function TrustLensBar({ lens }) {
