@@ -1,7 +1,7 @@
 # Firmware safety switch: design
 
 **Date:** 2026-12-19
-**Status:** Draft for David's approval
+**Status:** Approved by David on 2026-12-19
 **From:** a design conversation with David on 2026-12-19, which started from a page for exploring a concept's elements and sets (see "The second project" at the end)
 
 ## Intent
