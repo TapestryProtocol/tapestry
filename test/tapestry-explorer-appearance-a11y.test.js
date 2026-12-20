@@ -444,7 +444,7 @@ async function click(app, el) {
 
 // ── Tests ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('AA1: Light & Dark tokens pass 4.5:1 text / 3:1 UI contrast, all 6 floating surfaces switch to 1 px --text-muted border in Dark, and white wordmark switches on', () => {
+test('AA1: Light & Dark tokens pass 4.5:1 text / 3:1 UI contrast, all 6 floating surfaces switch to 1 px --text-muted border in Dark, and one wordmark stands in both looks (ADR tapestry-explorer-read/0009 Decision 2)', () => {
   const tokenRules = parseCss(fs.readFileSync(TOKENS_CSS, 'utf8'));
   const explorerRules = parseCss(fs.readFileSync(EXPLORER_CSS, 'utf8'));
 
@@ -488,11 +488,15 @@ test('AA1: Light & Dark tokens pass 4.5:1 text / 3:1 UI contrast, all 6 floating
     }
   }
 
-  // Dark wordmark swap
-  assert(hasRule(explorerRules, ':root[data-appearance="dark"] .explorer .explorer-wordmark-black', null, 'display', /^none$/),
-    'Dark hides black wordmark');
-  assert(hasRule(explorerRules, ':root[data-appearance="dark"] .explorer .explorer-wordmark-white', null, 'display', /^block$/),
-    'Dark shows white wordmark');
+  // One wordmark in both looks: the design shell's, which reads on either ground. ADR tapestry-explorer-read/0009
+  // Decision 2 supersedes this story's white wordmark in Dark, so Dark changes three things, not four.
+  const swap = [...new Set(explorerRules.filter((r) => /explorer-wordmark-(black|white)/.test(r.selector)).map((r) => r.selector))];
+  assert(swap.length === 0, `no black and white wordmark swap stands (ADR tapestry-explorer-read/0009 Decision 2); got ${swap.join(' | ')}`);
+  assert(hasRule(explorerRules, '.explorer .explorer-home img', null, 'height', /^var\(--wordmark-h\)$/),
+    'the one wordmark (.explorer .explorer-home img) takes height var(--wordmark-h) in both looks (ADR tapestry-explorer-read/0009 Decision 2)');
+  const darkHides = explorerRules.filter((r) => /^:root\[data-appearance="dark"\]/.test(r.selector) && /explorer-home/.test(r.selector)
+    && r.decls.some(([p, v]) => (p === 'display' && /^none\b/.test(v)) || (p === 'visibility' && /^hidden\b/.test(v))));
+  assert(darkHides.length === 0, `Dark hides no part of the home link; got ${darkHides.map((r) => r.selector).join(' | ')}`);
 
   // All six floating surfaces take 1px --text-muted border in Dark
   const floatingDarkSelectors = [

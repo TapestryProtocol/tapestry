@@ -1,6 +1,6 @@
 # ADR 0001: The Explorer's frame, and every concept with its counts through one graph operation
 
-**Status:** Accepted
+**Status:** Accepted (Decision 4's Wordmark and Decision 7's two Wordmarks and top bar look superseded in part by ADR 0009)
 **Date:** 2026-12-09
 **Story:** `engineering-team/stories/tapestry-explorer-read/1-open-the-explorer-and-see-every-concept.md`
 

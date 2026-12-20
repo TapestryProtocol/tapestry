@@ -792,13 +792,27 @@ function accountControls(tree) {
   const bar = outsideMain(tree);
   return [...buttons(bar).map((b) => `button ${show(accessibleName(b) || vtext(b).trim())}`), ...withRole(bar, 'radiogroup').map((g) => `radio group ${show(g.props['aria-label'] || '')}`)];
 }
-function wordmarkProblems(tree, id) {
-  const marks = all(outsideMain(tree), (n) => n.props['data-ds'] === 'Wordmark');
+/**
+ * The top bar's wordmark: the design shell's home link, a link to "/" named "Brainstorm home" holding the product's
+ * /brainstorm-wordmark.svg with an empty alt, and no design-system Wordmark (ADR tapestry-explorer-read/0009 Decisions
+ * 1 and 2, superseding ADR 0001 Decision 7's two Wordmarks).
+ */
+const ADR_0009 = 'ADR tapestry-explorer-read/0009';
+function homeLinkProblems(tree, id) {
+  const bar = outsideMain(tree);
   const out = [];
-  const variants = marks.map((m) => m.props['data-variant']).sort();
-  if (show(variants) !== show(['black', 'white'])) out.push(`${id}: the top bar mounts two Wordmarks, variant "black" and "white" (ADR Decision 7); got ${show(variants)}`);
-  const bad = marks.filter((m) => m.props['data-base-path'] !== '/explorer-ds/');
-  if (bad.length) out.push(`${id}: each Wordmark takes basePath "/explorer-ds/" (ADR Decision 7); got ${show(bad.map((m) => m.props['data-base-path']))}`);
+  const marks = all(bar, (n) => n.props['data-ds'] === 'Wordmark');
+  if (marks.length) out.push(`${id}: the top bar mounts no design-system Wordmark (${ADR_0009} Decision 2); got ${show(marks.map((m) => m.props['data-variant']))}`);
+  const homes = all(bar, (n) => n.type === 'a' && n.props.href === '/');
+  if (homes.length !== 1) { out.push(`${id}: the top bar holds one link to the landing page "/" (${ADR_0009} Decision 1); got ${homes.length}`); return out; }
+  const home = homes[0];
+  if (home.props['aria-label'] !== 'Brainstorm home') out.push(`${id}: the home link is named "Brainstorm home", the design shell's name (${ADR_0009} Decision 1); got ${show(home.props['aria-label'])}`);
+  const imgs = all(home, (n) => n.type === 'img');
+  if (imgs.length !== 1 || imgs[0].props.src !== '/brainstorm-wordmark.svg' || imgs[0].props.alt !== '') {
+    out.push(`${id}: the home link holds one image, /brainstorm-wordmark.svg with an empty alt (${ADR_0009} Decision 1); got ${show(imgs.map((i) => ({ src: i.props.src, alt: i.props.alt })))}`);
+  }
+  const wordmarks = all(bar, (n) => n.type === 'img' && /wordmark/i.test(String(n.props.src || '')));
+  if (wordmarks.length !== 1) out.push(`${id}: the top bar shows one wordmark image in either look (${ADR_0009} Decision 2); got ${show(wordmarks.map((i) => i.props.src))}`);
   return out;
 }
 /** An element in the main area whose role is `role` and whose text holds `s`. */
@@ -818,8 +832,9 @@ const hasText = (scope, s) => !!scope && visibleAll(scope, (n) => vtext(n).trim(
 const innermostReading = (scope, s) => visibleAll(scope, (n) => vtext(n).trim() === s
   && !(n.children || []).some((c) => typeof c !== 'string' && !isHidden(c) && vtext(c).trim() === s))[0] || null;
 /**
- * What `scope` holds in reading order, one entry per Wordmark ({ wordmark: variant }), per visible button
- * ({ button: accessible name }) and per visible string ({ text }), each with the elements it stands within.
+ * What `scope` holds in reading order, one entry per design-system Wordmark ({ wordmark: variant }), per image
+ * ({ image: src }), per visible button ({ button: accessible name }) and per visible string ({ text }), each with the
+ * elements it stands within.
  */
 function readingOrder(scope) {
   const out = [];
@@ -827,6 +842,7 @@ function readingOrder(scope) {
     if (n === null || n === undefined) return;
     if (typeof n === 'string') { if (n.trim() && !hidden) out.push({ text: n.trim(), within }); return; }
     if (n.props['data-ds'] === 'Wordmark') { out.push({ wordmark: n.props['data-variant'], within }); return; }
+    if (n.type === 'img') { if (!hidden) out.push({ image: n.props.src, within }); return; }
     const h = hidden || isHidden(n);
     if (n.type === 'button') { if (!h) out.push({ button: accessibleName(n), within }); return; }
     for (const c of n.children || []) go(c, [...within, n], h);
@@ -976,7 +992,7 @@ test('P0: the render harness gives useReducer a third init argument and one stab
 
 // ── P1 to P3: the role check ────────────────────────────────────────────────────────────────────────────────────────
 
-test('P1: while the role check runs, the main area shows X21 as its one heading inside a role="status" element, as words with no bars; the top bar shows both Wordmarks, X1 and the host, with no role line and no account control, whether AuthContext still loads or already holds the owner; one role check went out and no list-concepts request', async () => {
+test('P1: while the role check runs, the main area shows X21 as its one heading inside a role="status" element, as words with no bars; the top bar shows the home link holding the wordmark (ADR 0009), X1 and the host, with no role line and no account control, whether AuthContext still loads or already holds the owner; one role check went out and no list-concepts request', async () => {
   // AuthContext loading, and AuthContext already settled on the owner: the gate holds no pubkey either way, so the bar
   // holds no account control and no role line (ADR Decision 4: "During the first check ... the bar holds no account
   // control"; the account menu follows the gate's pubkey, not AuthContext's user).
@@ -995,7 +1011,7 @@ test('P1: while the role check runs, the main area shows X21 as its one heading 
       const bars = [...all(main, isHidden).map((n) => `an aria-hidden <${n.type}>`), ...barShapes(main).map((n) => `an empty <${n.type}>`)];
       const said = strings(main).join('').trim();
       assert(said === w.X21 && bars.length === 0, `P1 (${what}): the main area holds X21 alone, as words, and no bars (ADR, States: "X21 as words, no bars"; Decision 3: X21 alone in the main area); it holds the text ${show(said)} and ${show(bars)}`);
-      const problems = wordmarkProblems(tree, `P1 (${what})`);
+      const problems = homeLinkProblems(tree, `P1 (${what})`);
       const barTree = outsideMain(tree);
       const bar = tokens(barTree);
       if (!hasText(barTree, w.X1)) problems.push(`P1 (${what}): the top bar shows "${w.X1}" (X1); it shows ${show(bar)}`);
@@ -1103,30 +1119,29 @@ test('P3: an ordinary visit makes one role check, whether AuthContext settles be
 
 // ── P4 to P7: the top bar and the account menu ──────────────────────────────────────────────────────────────────────
 
-test('P4: on the owner\'s page the top bar reads in order: the black and the white Wordmark (basePath /explorer-ds/), "Explorer", the host, "Your instance", then the button named "Account menu"; the host is no link; no alert and no setup alert sit outside the main area', async () => {
+test('P4: on the owner\'s page the top bar reads in order: the home link to "/" holding the wordmark (ADR 0009), "Explorer", the host, "Your instance", then the button named "Account menu"; the host is no link; no alert and no setup alert sit outside the main area', async () => {
   const p = await openPage({ auth: 'OWNER_ANN' });
   try {
     const w = W();
     const tree = p.env.tree;
     const bar = outsideMain(tree);
-    // Places in reading order: each Wordmark, each button and each visible string counts once. A text's place is its
-    // first string, so an element that wraps the Wordmarks and "Explorer" together (a brand group or link, whose images
-    // add no text) does not move "Explorer" ahead of the Wordmarks.
+    // Places in reading order: each image, each button and each visible string counts once. A text's place is its
+    // first string, so an element that wraps the wordmark and "Explorer" together (a brand group, whose image adds no
+    // text) does not move "Explorer" ahead of the wordmark.
     const order = readingOrder(bar);
     const at = (pred) => order.findIndex(pred);
     const textAt = (s) => { const el = innermostReading(bar, s); return el ? at((l) => l.text !== undefined && l.within.includes(el)) : -1; };
     const pos = {
-      black: at((l) => l.wordmark === 'black'),
-      white: at((l) => l.wordmark === 'white'),
+      home: at((l) => l.image === '/brainstorm-wordmark.svg' && l.within.some((n) => n.type === 'a' && n.props.href === '/')),
       x1: textAt(w.X1),
       host: textAt(HOST),
       x2: textAt(w.X2),
       account: at((l) => l.button === w.X5),
     };
-    const problems = wordmarkProblems(tree, 'P4');
-    for (const [k, v] of Object.entries(pos)) if (v < 0) problems.push(`P4: the top bar holds no ${k === 'account' ? `button named "${w.X5}" (X5)` : k === 'host' ? `host ${HOST}` : k === 'x1' ? `"${w.X1}" (X1)` : k === 'x2' ? `"${w.X2}" (X2)` : `${k} Wordmark`}`);
-    if (!problems.length && !(Math.max(pos.black, pos.white) < pos.x1 && pos.x1 < pos.host && pos.host < pos.x2 && pos.x2 < pos.account)) {
-      problems.push(`P4: the top bar reads, left to right, the Wordmark, "${w.X1}", ${HOST}, "${w.X2}", then the account button (ADR Decision 4); positions ${show(pos)}`);
+    const problems = homeLinkProblems(tree, 'P4');
+    for (const [k, v] of Object.entries(pos)) if (v < 0) problems.push(`P4: the top bar holds no ${k === 'account' ? `button named "${w.X5}" (X5)` : k === 'host' ? `host ${HOST}` : k === 'x1' ? `"${w.X1}" (X1)` : k === 'x2' ? `"${w.X2}" (X2)` : 'home link holding the wordmark'}`);
+    if (!problems.length && !(pos.home < pos.x1 && pos.x1 < pos.host && pos.host < pos.x2 && pos.x2 < pos.account)) {
+      problems.push(`P4: the top bar reads, left to right, the home link, "${w.X1}", ${HOST}, "${w.X2}", then the account button (ADR Decision 4, ${ADR_0009} Decision 1); positions ${show(pos)}`);
     }
     const hostLinks = all(tree, (n) => n.type === 'a' && text(n).includes(HOST));
     if (hostLinks.length) problems.push(`P4: the host stands as plain text, no link (ADR Decision 4); got ${hostLinks.length} link(s) holding it`);
