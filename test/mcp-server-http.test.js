@@ -24,7 +24,7 @@
  *   S1     FileOAuthStore passes the store contract (test/helpers/oauthStoreContract.js)            [AC5; ADR 0003 D4]
  *   T1–T3, U1  token gates in the endpoint and the token service                                    [AC5; ADR 0003 D4, D5]
  *   O1, D5, M3  foreign Origin, public Host only, pinned metadata document fetch                    [AC2, AC3; ADR 0003 D2, D3]
- *   P1–P6  one-time browser pairing, out-of-band code, cookie traps, list/revoke, issuer seam,
+ *   P1–P6  one-time browser pairing, separate pairing code, cookie traps, list/revoke, issuer seam,
  *          and per-field NIP-98 pairing signature verification                                      [ADR 0006]
  *   E1–E2  per-caller rate limits, owner lane isolation under floods, anti-self-reset limiter,
  *          IPv6 /64 & /48 grouping, authorized-client eviction protection, proxy IP header rules    [ADR 0006]
@@ -2388,6 +2388,34 @@ test('S1: FileOAuthStore passes the OAuth store contract (atomic single redempti
     'a paused lock holder must NOT delete a replacement lockfile owned by another holder');
   fs.unlinkSync(lockFile);
 
+  // If another waiter creates a fresh lock between our stat of a stale lock and our rename,
+  // tombstone inode/mtime verification MUST restore the fresh lock rather than deleting it.
+  fs.writeFileSync(lockFile, '999999:stale-owner\n', { mode: 0o600 });
+  fs.utimesSync(lockFile, past, past);
+  const freshRaceToken = '777777:concurrent-fresh-owner\n';
+  let injectedRace = false;
+  let raceTimeoutErr = null;
+  try {
+    mod.withFileLock(lockTarget, () => {}, {
+      staleLockMs: 50,
+      lockTimeoutMs: 120,
+      _onBeforeStaleRename: () => {
+        if (injectedRace) return;
+        injectedRace = true;
+        const tmpFresh = `${lockFile}.fresh`;
+        fs.writeFileSync(tmpFresh, freshRaceToken, { mode: 0o600 });
+        fs.renameSync(tmpFresh, lockFile);
+      },
+    });
+  } catch (e) {
+    raceTimeoutErr = e;
+  }
+  assert(injectedRace && raceTimeoutErr && /Timed out/.test(raceTimeoutErr.message),
+    `stale takeover interrupted by fresh lock must back off instead of stealing; injected=${injectedRace} err=${raceTimeoutErr}`);
+  assert(fs.existsSync(lockFile) && fs.readFileSync(lockFile, 'utf8') === freshRaceToken,
+    'tombstone check must restore the concurrent waiter\'s fresh lockfile intact');
+  fs.unlinkSync(lockFile);
+
   // writePairingTokenToInbox refuses once full instead of silently dropping earlier links.
   const capStore = path.join(tmp('tapestry-mcp-inboxcap-'), 'store.json');
   for (let i = 0; i < 3; i += 1) {
@@ -2747,7 +2775,7 @@ test('P2: GET /oauth/pair never pairs or spends a link; POST requires pairing co
   }));
   try {
     const cliEnv = { TAPESTRY_HOME: mcp.home };
-    // Plain-text `tapestry-mcp pair` prints both the URL and a short out-of-band pairing code that is NEVER in the URL.
+    // Plain-text `tapestry-mcp pair` prints both the URL and a short pairing code separate from the URL.
     const plainIssued = await runPair(['--ttl', '20', '--label', 'PlainCheck'], cliEnv);
     assert(plainIssued.code === 0, `plain pair failed: ${show(plainIssued)}`);
     const plainUrlMatch = plainIssued.out.match(/(https?:\/\/[^\s]+)/);
@@ -3256,7 +3284,7 @@ test('P5: PairingLinkIssuer seam works identically for CLI file issuer and direc
     const link = await linkIssuer.issuePairingLink({ label: name });
     assert(link.url.startsWith(`${issuerOrigin}/oauth/pair?token=`), `${name}: bad url ${link.url}`);
     assert(typeof link.code === 'string' && /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(link.code)
-      && !link.url.includes(link.code), `${name}: must issue out-of-band pairing code not in URL; got ${show(link)}`);
+      && !link.url.includes(link.code), `${name}: must issue pairing code separate from URL; got ${show(link)}`);
     const token = new URL(link.url).searchParams.get('token');
     const opened = await svc.openPairingPage(token);
     assert(opened.ok && opened.entry && opened.setCsrfCookie.startsWith('__Host-tapestry_mcp_pair_csrf_'), `${name}: openPairingPage failed ${show(opened)}`);
@@ -3322,7 +3350,6 @@ test('P6: pairing POST enforces every NIP-98 signature gate alone without spendi
     const cliEnv = { TAPESTRY_HOME: mcp.home };
     const issued = JSON.parse((await runPair(['--json', '--ttl', '60', '--label', 'SigChecks'], cliEnv)).out);
     const { url: link, code } = issued;
-    const nowSec = Math.floor(Date.now() / 1000);
 
     const checkRejected = async (label, buildOpts) => {
       const pg = await openPairPage(link);
@@ -3360,9 +3387,9 @@ test('P6: pairing POST enforces every NIP-98 signature gate alone without spendi
     await checkRejected('kind 22242', () => ({ event: { kind: 22242 } }));
     await checkRejected('kind 1', () => ({ event: { kind: 1 } }));
 
-    // 7. Outside the ±60s freshness window (61s old and 61s in the future).
-    await checkRejected('created_at -61s', () => ({ event: { created_at: nowSec - 61 } }));
-    await checkRejected('created_at +61s', () => ({ event: { created_at: nowSec + 61 } }));
+    // 7. Outside the ±60s freshness window (recomputed per case at ±120s so parallel load never flakes).
+    await checkRejected('created_at -120s', () => ({ event: { created_at: Math.floor(Date.now() / 1000) - 120 } }));
+    await checkRejected('created_at +120s', () => ({ event: { created_at: Math.floor(Date.now() / 1000) + 120 } }));
 
     // 8. Wrong `u` tags (authorize URL, trailing slash, query string, duplicate `u` tags).
     await checkRejected('u=/oauth/authorize', () => ({ event: { u: `${mcp.origin}/oauth/authorize` } }));
@@ -3542,6 +3569,16 @@ test('E2: per-caller rate limiter groups IPv6 by /64 and /48, resists self-reset
   assert(lruLim.take('authorize', 'peer:hot').ok, 'hot #3 uses its last token (0 left)');
   assert(!lruLim.take('authorize', 'peer:hot').ok, 'hot #4 must be refused (proving peer:hot was not evicted & reset)');
 
+  // Highest-remaining-tokens eviction: 1-shot decoys (higher tokens) MUST NOT evict an exhausted bucket
+  // that is nearly refilled, so it recovers on its normal refill schedule rather than getting reset by the filter.
+  let hiNow = 5_000_000;
+  const hiLim = limitsMod.createRateLimiter({ pair: 2, register: 2, authorize: 2, consent: 2, token: 2 }, () => hiNow, { maxCallerBuckets: 4 });
+  assert(hiLim.take('register', 'peer:nearly').ok && hiLim.take('register', 'peer:nearly').ok && !hiLim.take('register', 'peer:nearly').ok, 'nearly exhausted');
+  hiNow += 29_000; // 0.967 tokens (< 1, still exhausted, < 1.0 of a 1-shot decoy)
+  for (let i = 0; i < 10; i += 1) assert(hiLim.take('register', `peer:oneshot-${i}`).ok, `oneshot ${i}`);
+  hiNow += 2_000; // total +31s -> peer:nearly has 1.033 tokens ONLY if it stayed in the table instead of being evicted to the Bloom filter
+  assert(hiLim.take('register', 'peer:nearly').ok, '1-shot decoys must not displace a lower-token bucket into the exhausted filter');
+
   // Anti-self-reset: draining caller A, then churning 200 distinct decoy keys (both 1-shot AND fully drained)
   // MUST NOT reset caller A's limit, while keeping memory bounded <= 8 and allowing a fresh honest caller!
   assert(lim.take('register', 'peer:A').ok && lim.take('register', 'peer:A').ok && !lim.take('register', 'peer:A').ok, 'peer:A exhausted');
@@ -3559,9 +3596,10 @@ test('E2: per-caller rate limiter groups IPv6 by /64 and /48, resists self-reset
   assert(!lim.take('register', 'peer:198.51.100.199').ok, 'most-recent flooder stays throttled');
   assert(lim.take('register', 'peer:203.0.113.7').ok, 'fresh honest caller MUST NOT be locked out by a poisoned overflow bucket');
   assert(lim.take('register', 'paired:owner-1', { lane: 'owner' }).ok, 'owner lane must survive caller-map flood');
-  // After the refill window passes, peer:A recovers cleanly.
+  // After two rotation epochs (65s), both peer:A and an evicted-only Bloom-remembered key (peer:198.51.100.0) recover cleanly.
   now += 65_000;
   assert(lim.take('register', 'peer:A').ok, 'peer:A must recover after the refill window passes');
+  assert(lim.take('register', 'peer:198.51.100.0').ok, 'an evicted exhausted key remembered only in the Bloom filter must recover after rotation');
 
   // 3. HTTP integration: TAPESTRY_MCP_CLIENT_IP_HEADER separates callers, IPv6 /48 groups /oauth/register,
   //    a client opened for authorize by a paired browser is NEVER evicted by unused registration churn,
