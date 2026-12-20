@@ -63,6 +63,8 @@ const NOBODY = '00000000-0000-4000-8000-0000000000e3';
 const DRY_NOTE = 'Nothing changed: a dry run.';
 /** The fields a dry run's answer may differ from the take-out's in (ADR Decision 4). */
 const DIFFER = ['outcome', 'note', 'change'];
+/** The statement that records a change entry (src/operations/changes.js); every other write names GraphChange only to skip one. */
+const ENTRY = /\bCREATE\s*\(\w+:GraphChange\b/;
 
 const post = (id, caller, body, extra = {}) => ({ id, method: 'POST', url: ROUTE, caller, body, ...extra });
 const rm = (id, node, concept, extra = {}, caller = 'owner') => post(id, caller, { node, concept, ...extra });
@@ -365,8 +367,8 @@ test('RD9 [ADR Decisions 1 and 3]: a dry run holds the take-out\'s locks, the no
   assert(four.length === 4 && four.every((x) => x.kind === 'copies') && show(keys) === show([k.twoHome, k.twoHome, k.pet, k.pet]),
     `the dry run's first writes are the take-out's two locks, the node's then pet's header's (ADR Decision 2: steps 1 to 9 as today); got ${show(four)}`);
   assert(txns[0].steps.some((x) => x.call === 'tx.run' && x.kind === 'delete'), `and it runs the take-out's deletes, which the rollback undoes; got ${show(txns[0].steps.map((x) => x.kind || x.call))}`);
-  assert(!txns[0].steps.some((x) => x.call === 'tx.run' && /GraphChange/.test(String(x.query || ''))), `it records no change entry before it rolls back; its writes: ${show(txns[0].steps.filter((x) => x.call === 'tx.run').map((x) => x.query)).slice(0, 600)}`);
-  assert(txns[1].steps.some((x) => x.call === 'tx.run' && /GraphChange/.test(String(x.query || ''))), `the path under test ran: the take-out's transaction does record its entry, so the check above can see one; its writes: ${show(txns[1].steps.filter((x) => x.call === 'tx.run').map((x) => x.query)).slice(0, 600)}`);
+  assert(!txns[0].steps.some((x) => x.call === 'tx.run' && ENTRY.test(String(x.query || ''))), `it records no change entry before it rolls back; its writes: ${show(txns[0].steps.filter((x) => x.call === 'tx.run').map((x) => x.query)).slice(0, 600)}`);
+  assert(txns[1].steps.some((x) => x.call === 'tx.run' && ENTRY.test(String(x.query || ''))), `the path under test ran: the take-out's transaction does record its entry, so the check above can see one; its writes: ${show(txns[1].steps.filter((x) => x.call === 'tx.run').map((x) => x.query)).slice(0, 600)}`);
 });
 
 // ── the declaration, the docs and the command ──
