@@ -50,8 +50,12 @@ import { usePanels } from './PanelsContext';
  * three sources: the server (today's read, held to name order while a mark view waits for the check), the marks held in
  * the page for a mark choice (markPage, its {n} the list-nodes count for the labels, read with limit=1 when no answer on
  * screen gives it), or, under "All" with the marks sort, the words by mark stitched to list-nodes' words=false read
- * (stitchPage). An address naming a mark choice or the marks sort starts the check on mount; a failed check settles the
- * view to "All" and away from the marks sort. Its strips: X36 with X37 (the page in view), or with VN3 (every word).
+ * (stitchPage). "All" counts every node: the answer on screen when it was read with no labels, else one more read with
+ * limit=1 and no labels (Decision 4). A failed count read shows X35 with "Try again", as a failed tail read does. An
+ * address naming a mark choice or the marks sort starts the check on mount; a failed check settles the view to "All"
+ * and away from the marks sort, and once every word is checked a mark choice whose count is 0 opens "All", the sort
+ * kept (ADR tapestry-explorer-read/0002 Decision 5). Its strips: X36 with X37 (the page in view, or every word when no
+ * listed word has a mark), or with VN3 (every word).
  */
 
 const LIST = '/api/tapestry/graph/list-nodes';
@@ -80,11 +84,37 @@ function tailBase(key) {
   q.delete('limit');
   return q.toString();
 }
-/** The read that learns how many nodes carry the view's labels: limit=1, no filter (Amendment 1, point 6). */
-function allRequest(view) {
-  const q = requestOf({ ...view, filter: '', page: 1 }, { held: true });
+/** A count read: how many nodes carry `labels`, with limit=1 and no filter (Amendment 1, point 6; Decision 4's "All",
+ *  with no labels). */
+function countRequest(view, labels) {
+  const q = requestOf({ ...view, labels, filter: '', page: 1 }, { held: true });
   q.set('limit', '1');
   return q.toString();
+}
+/**
+ * A count read for `key` (null: none): { total, failed, retry }. `total` is the answer's total, null on a graph too large
+ * to list, undefined while it reads; `failed` holds from a failed read until `retry` reads it again.
+ */
+function useCount(key, onReadStatus) {
+  const [got, setGot] = useState(null);
+  const [failed, setFailed] = useState(null);
+  const have = key !== null && got !== null && got.key === key;
+  useEffect(() => {
+    if (key === null || have || failed === key) return undefined;
+    let live = true;
+    (async () => {
+      const res = await readPageResult(LIST, new URLSearchParams(key), null);
+      if (!live) return;
+      if (res.refused) { onReadStatus(res.refused); return; }
+      const data = res.data;
+      if (data && data.listed === false) setGot({ key, total: null });
+      else if (data && typeof data.total === 'number') setGot({ key, total: data.total });
+      else setFailed(key);
+    })();
+    return () => { live = false; };
+  }, [key, have, failed, onReadStatus]);
+  const retry = useCallback(() => setFailed(null), []);
+  return { total: have ? got.total : undefined, failed: key !== null && failed === key, retry };
 }
 /** A strip of two lines, X36 then `second`, with "Try again". */
 function marksStrip(second, onTryAgain) {
@@ -166,18 +196,18 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
   const [tailShown, setTailShown] = useState(null);
   const [tailFailed, setTailFailed] = useState(null);
   const [tailRun, setTailRun] = useState(0);
-  // How many nodes carry the view's labels, read with limit=1 when no answer on screen says: { key, total }.
-  const [allRead, setAllRead] = useState(null);
 
+  const markCounts = full === 'in' ? markCountsOf(marks.entries) : null;
   const tailOf = (v) => {
     const base = tailBase(tailRequest(v, { offset: 0, limit: 1 }));
     return tailShown && tailShown.base === base ? tailShown : null;
   };
   // A page past the end names the last page, which the address then takes; a failed check of every word settles the
-  // view to "All" and away from the marks sort.
+  // view to "All" and away from the marks sort; once every word is checked, a mark choice whose count is 0 opens "All".
   const settle = (v) => {
     let s = settleLabels(v, counts);
     if (full === 'failed' && markView(s)) s = s.sort === 'marks' ? { ...s, choice: 'all', sort: 'name', dir: 'asc' } : { ...s, choice: 'all' };
+    if (markCounts && s.choice !== 'all' && markCounts[s.choice] === 0) s = { ...s, choice: 'all' };
     const source = sourceOf(s);
     let page = null;
     if (source === 'server') {
@@ -274,28 +304,25 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
     setTailRun((n) => n + 1);
   }, []);
 
-  // How many nodes carry the view's labels: the total of the server answer on screen when it was read for them, else a
-  // read with limit=1 while a mark view shows. On a graph too large to list, none (null).
+  // How many nodes carry the view's labels ({n} of a mark choice's total line), and how many nodes there are ("All"): the
+  // total of the server answer on screen when it was read for those labels, else a count read. With no label pressed the
+  // two are one read. On a graph too large to list, none (null).
   const labels = labelsIn(view);
-  const fromShown = shown && sameLabels(labelsIn(shown.view), labels) ? (shown.answer.listed === false ? null : shown.answer.total) : undefined;
-  const allKey = allRequest(view);
-  const allNeeded = full === 'in' && source !== 'server' && fromShown === undefined;
-  useEffect(() => {
-    if (!allNeeded || (allRead && allRead.key === allKey)) return undefined;
-    let live = true;
-    (async () => {
-      const res = await readPageResult(LIST, new URLSearchParams(allKey), null);
-      if (!live) return;
-      if (res.refused) { onReadStatus(res.refused); return; }
-      const data = res.data;
-      const total = data && data.listed !== false && typeof data.total === 'number' ? data.total : null;
-      setAllRead({ key: allKey, total });
-    })();
-    return () => { live = false; };
-  }, [allNeeded, allKey, allRead, onReadStatus]);
-  let all = fromShown;
-  if (all === undefined) all = allRead && allRead.key === allKey ? allRead.total : null;
-  if (typeof all !== 'number') all = null;
+  const totalOn = (want) => (shown && sameLabels(labelsIn(shown.view), want) ? (shown.answer.listed === false ? null : shown.answer.total) : undefined);
+  const nKey = source === 'marks' && totalOn(labels) === undefined ? countRequest(view, labels) : null;
+  const everyKey = full === 'in' && totalOn([]) === undefined ? countRequest(view, []) : null;
+  const nRead = useCount(nKey, onReadStatus);
+  const everyRead = useCount(everyKey === nKey ? null : everyKey, onReadStatus);
+  const countOr = (shownTotal, read) => {
+    const t = shownTotal === undefined ? read.total : shownTotal;
+    return typeof t === 'number' ? t : null;
+  };
+  const nTotal = countOr(totalOn(labels), nRead);
+  const all = countOr(totalOn([]), everyKey !== null && everyKey === nKey ? nRead : everyRead);
+  const countFailed = nRead.failed || everyRead.failed;
+  const retryN = nRead.retry;
+  const retryEvery = everyRead.retry;
+  const retryCount = useCallback(() => { retryN(); retryEvery(); }, [retryN, retryEvery]);
 
   const failedNow = key !== null && failed === key;
   const tailFailedNow = tailKey !== null && tailFailed === tailKey;
@@ -320,7 +347,7 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
       if (!reading) lastScreen.current = { rows: shown.answer.nodes, answer: shown.answer, view: shown.view };
     }
   } else {
-    const page = source === 'marks' ? markPage(marks.entries, view, all) : stitchedPage;
+    const page = source === 'marks' ? markPage(marks.entries, view, nTotal) : stitchedPage;
     if (page) {
       screen = { rows: page.rows, paged: pagedOf(page, view, false, view), labels };
       lastScreen.current = { rows: page.rows, answer: page, view };
@@ -350,7 +377,7 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
   const markShown = marks.onShown;
   const onShown = useCallback((rows) => markShown(rows.filter((row) => row.kind === 'word').map((row) => row.tapestryKey)), [markShown]);
   const entries = marks.entries;
-  const cellChecking = !marks.pageFailed && full !== 'failed';
+  const missed = marks.missed;
   const columns = useMemo(() => {
     const conceptNames = (row) => (row.kind === 'word' ? conceptsCell(row.concepts, wordKey).map((c) => c.name) : []);
     return [
@@ -383,18 +410,21 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
         width: '24%',
         sortable: full === 'in',
         sortWords: WORDS.X243,
+        // A word whose entry holds no check has no validation node: its cell is empty (Decision 6). A word with no entry
+        // reads "Checking..." until its mark arrives, "No mark" once its request failed (NB4).
         cell: (row) => {
           if (row.kind !== 'word') return null;
+          const entry = entries.get(row.tapestryKey);
+          if (entry && entry.word === true && Array.isArray(entry.checks) && entry.checks.length === 0) return null;
           const answered = entries.has(row.tapestryKey);
-          return <MarkCell answered={answered} checking={cellChecking} cell={answered ? nodeCell(entries.get(row.tapestryKey), WORDS) : null} />;
+          return <MarkCell answered={answered} checking={!missed.has(row.tapestryKey)} cell={answered ? nodeCell(entry, WORDS) : null} />;
         },
       },
     ];
-  }, [wordKey, link, full, entries, cellChecking]);
+  }, [wordKey, link, full, entries, missed]);
 
   // The head's second row: VN2, then X104's progress while every word is checked, then X103's four choices once they are.
   const checking = full === 'checking';
-  const markCounts = full === 'in' ? markCountsOf(entries) : null;
   const choices = markCounts ? [
     { key: 'all', template: WORDS.X103[0], count: all, pressable: true },
     ...MARK_CHOICES.map((k, i) => ({ key: k, template: WORDS.X103[i + 1], count: markCounts[k] })),
@@ -420,7 +450,7 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
       </div>
       {counted && counted.stored && <p className="caption explorer-choices-caption">{WORDS.X246}</p>}
       <div className="explorer-filter-row">
-        <Button variant="secondary" disabled={checking} onClick={checking ? undefined : marks.checkAll}>{WORDS.VN2}</Button>
+        <Button variant="secondary" aria-disabled={checking || undefined} onClick={checking ? undefined : marks.checkAll}>{WORDS.VN2}</Button>
         {checking && <span className="body-small">{progress}</span>}
         {choices && (
           <span className="explorer-choices">
@@ -433,17 +463,20 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
     </>
   );
 
-  // The strips over the table: the failed read of the rows (X35), the page in view's marks (X36, X37) and every word's
-  // (X36, VN3: {m} the listed words with no mark, {n} the listed words).
+  // The strips over the table: the failed read of the rows, the tail or a count (X35), the page in view's marks (X36, X37)
+  // and every word's (X36, VN3: {m} the listed words with no mark, {n} the listed words; X37 when no total came or no
+  // listed word has a mark, as the Elements table's stripLine).
   let markStrip = null;
   if (full === 'failed') {
     const n = marks.total === null ? marks.arrived : marks.total;
-    markStrip = marksStrip(fill(WORDS.VN3, { m: countText(Math.max(0, n - marks.arrived)), n: countText(n) }), marks.retry);
+    const none = marks.total === null || marks.arrived === 0;
+    markStrip = marksStrip(none ? WORDS.X37 : fill(WORDS.VN3, { m: countText(Math.max(0, n - marks.arrived)), n: countText(n) }), marks.retry);
   } else if (marks.pageFailed) {
     markStrip = marksStrip(WORDS.X37, marks.retryPage);
   }
   const readStrip = (failedNow && <FailurePanel strip title={WORDS.X35} onTryAgain={retry} />)
-    || (tailFailedNow && <FailurePanel strip title={WORDS.X35} onTryAgain={retryTail} />) || null;
+    || (tailFailedNow && <FailurePanel strip title={WORDS.X35} onTryAgain={retryTail} />)
+    || (countFailed && <FailurePanel strip title={WORDS.X35} onTryAgain={retryCount} />) || null;
   const strip = readStrip || markStrip ? <>{readStrip}{markStrip}</> : null;
 
   let body;
@@ -459,7 +492,7 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
     body = (
       <>
         {buttons}
-        {markStrip}
+        {strip}
         <NothingToShow title={over.title} body={over.body} />
       </>
     );

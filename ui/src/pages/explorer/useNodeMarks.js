@@ -9,7 +9,8 @@ import { readAnswer } from './readAll';
  *
  * The page in view. Whenever the rows on screen change (onShown, with their word keys in row order), one request asks
  * for those keys that have no entry and no request on its way, at most one page of them. A page with no such key sends
- * none. A failed page request sets pageFailed; retryPage asks again for the shown keys with no entry.
+ * none. A failed page request sets pageFailed and sends what waits for a place; retryPage asks again for the shown keys
+ * with no entry.
  *
  * "Check every word" (checkAll). It drops every entry, then reads graph list-words, PAGE_OF_WORDS keys a page, one page
  * after another by its cursor; each page's keys join the queue as they arrive, and the first answer's total is
@@ -17,11 +18,14 @@ import { readAnswer } from './readAll';
  * keys on screen first, then the queue in list order (explorerConcept.js's nextBatch). A request that fails, or answers
  * anything but a success, ends the job as useMarks.js does: nothing new starts, those on their way still land, and what
  * arrived stays; retry() goes on from there, asking only for the keys with no entry. A 401 or a 403 on either read goes
- * to the gate through onReadStatus, and no request follows.
+ * to the gate through onReadStatus, and no request follows. Each request carries the run it was sent in: a request sent
+ * before "Check every word" was pressed again that fails ends nothing, and frees its place (review round 1, NB6).
  *
- * useNodeMarks(onReadStatus) returns { state, entries, arrived, total, pageFailed, checkAll, retry, retryPage, onShown }:
+ * useNodeMarks(onReadStatus) returns
+ * { state, entries, missed, arrived, total, pageFailed, checkAll, retry, retryPage, onShown }:
  *   state    'idle' (no full check), 'checking', 'in' (every listed word answered) or 'failed'
  *   entries  the Map from tapestryKey to entry; a key the answer held no entry for maps to null
+ *   missed   the keys whose last request failed and that are not asked again: their cells read "No mark" (NB4)
  *   arrived  the listed words with an entry; total list-words' total, null until its first answer
  */
 
@@ -41,6 +45,7 @@ export default function useNodeMarks(onReadStatus) {
   const [listDone, setListDone] = useState(false);
   const [total, setTotal] = useState(null);
   const [pageFailed, setPageFailed] = useState(false);
+  const [missed, setMissed] = useState(() => new Set());
   // onReadStatus is read when an answer lands, so a new one on a render restarts nothing.
   const refused = useRef(onReadStatus);
   refused.current = onReadStatus;
@@ -50,6 +55,7 @@ export default function useNodeMarks(onReadStatus) {
     S.current = {
       live: true, open: 0, onWay: new Set(), shown: [], pageWant: false,
       run: 0, full: false, failing: false, halted: false, queue: [], cursor: null, listDone: false, listing: 0, total: null,
+      missed: new Set(),
     };
   }
   useEffect(() => {
@@ -74,10 +80,22 @@ export default function useNodeMarks(onReadStatus) {
     }
   }, []);
 
+  // The keys whose last request failed: a request's keys leave it when they are asked again, and join it when it fails.
+  const miss = (batch, on) => {
+    const s = S.current;
+    const next = new Set(s.missed);
+    batch.forEach((k) => (on ? next.add(k) : next.delete(k)));
+    if (next.size === s.missed.size) return;
+    s.missed = next;
+    setMissed(next);
+  };
+
   const ask = useCallback(async (batch, page) => {
     const s = S.current;
+    const run = s.run;
     batch.forEach((k) => s.onWay.add(k));
     s.open += 1;
+    miss(batch, false);
     const query = new URLSearchParams();
     batch.forEach((k) => query.append('nodes', k));
     query.append('pov', 'everyone');
@@ -88,8 +106,9 @@ export default function useNodeMarks(onReadStatus) {
     if (status === 401 || status === 403) { s.halted = true; refused.current(status); return; }
     const data = ok(status, body) && Array.isArray(body.data.entries) ? body.data : null;
     if (!data) {
-      if (page) setPageFailed(true);
-      else { s.failing = true; setJob('failed'); }
+      if (run !== s.run) { send(); return; }
+      miss(batch, true);
+      if (page) { setPageFailed(true); send(); } else { s.failing = true; setJob('failed'); }
       return;
     }
     const answered = new Map(data.entries.filter((e) => e && typeof e.node === 'string').map((e) => [e.node, e]));
@@ -139,6 +158,8 @@ export default function useNodeMarks(onReadStatus) {
     s.listDone = false;
     s.total = null;
     s.pageWant = false;
+    s.missed = new Set();
+    setMissed(s.missed);
     got.current = new Map();
     setEntries(got.current);
     setListed([]);
@@ -175,5 +196,5 @@ export default function useNodeMarks(onReadStatus) {
   let state = 'idle';
   if (job === 'failed') state = 'failed';
   else if (job === 'checking') state = listDone && arrived >= listed.length ? 'in' : 'checking';
-  return { state, entries, arrived, total, pageFailed, checkAll, retry, retryPage, onShown };
+  return { state, entries, missed, arrived, total, pageFailed, checkAll, retry, retryPage, onShown };
 }

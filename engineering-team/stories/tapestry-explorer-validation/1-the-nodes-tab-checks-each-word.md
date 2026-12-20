@@ -115,3 +115,6 @@ Logged at Implementation (2026-12-20), one line each: what was done and why.
 - **`check-nodes` passes `check-node`'s `noDocument`** (from a json-tag EXISTS column in its first statement), so its checks equal `check-node`'s for relationship records too.
 - **`list-nodes` adds the word filter only when `words=false`**, with no `$words` parameter, so its statements with `words` true or absent stay byte-identical to before.
 - **The class-thread pattern is written once, down from the headers** (`_nodeRows.js`'s `threadDown()`): `list-words` matches on it and `list-nodes` uses it inside an EXISTS. Decision 3 sketched it upward; the nodes it reaches are the same.
+- **At review round 1's fixes (2026-12-20):** "Check every word" carries `aria-disabled` while a check runs (non-blocking 5), so it no longer dims: the design-system Button dims only when `disabled` is set. ChangeFailure's "Try again" behaves the same way. X104's progress beside it says a check is running.
+- **At review round 1's fixes:** a word with no check gets its empty cell in `NodesTable.jsx`'s marks cell (non-blocking 3, Decision 6), so `nodeCell` and the Elements table's cells stay as they are.
+- **At review round 1's fixes:** a failed count read's X35 strip also shows on a large graph, where X244 or X245 stands in the table's place, so its "Try again" stays reachable there (non-blocking 7).
