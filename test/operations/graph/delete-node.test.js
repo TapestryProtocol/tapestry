@@ -553,7 +553,9 @@ test('DN13: it is listed with no guard, repeatKey [node], its inputs node and dr
     `a write for the owner and admins, no guard, repeatKey [node] (Decision 1); got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
   // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
   // dryRun since ADR tapestry-explorer-change/0001 Decision 1.
-  assert(show(Object.keys(PG.ownInputs(e.inputs)).sort()) === show(['dryRun', 'node']) && e.inputs.node.required === true && e.inputs.dryRun.required !== true, `two inputs: node, required, and dryRun; got ${show(e.inputs)}`);
+  // firmware-safety-switch #2 (ADR firmware-safety-switch/0002 § 3) adds acceptBreaking, an optional boolean, which
+  // test/operations/graph/firmware-safety-locks.test.js L10b holds; this story's own inputs are compared without it.
+  assert(show(Object.keys(PG.ownInputs(e.inputs)).filter((x) => x !== 'acceptBreaking').sort()) === show(['dryRun', 'node']) && e.inputs.node.required === true && e.inputs.dryRun.required !== true, `two inputs: node, required, and dryRun; got ${show(e.inputs)}`);
   const status = Object.fromEntries((e.refusals || []).map((x) => [x.code, x.status]));
   const want = {
     'not-installed': 409, 'unknown-node': 404, 'person-node': 409, 'placeholder-node': 409, 'not-own-node': 409, 'made-elsewhere': 409,

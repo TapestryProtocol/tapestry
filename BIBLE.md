@@ -454,6 +454,10 @@ Pass 1 ends by wiring and pruning (`src/firmware/install.js`). Step 1d adds `HAS
   - `undoFirmwareEdits: true` runs the install anyway. A dry run runs as before and adds the list. With no edits every answer is as before.
   - `keepFirmwareEdits: true`, which the boot install sends, skips today's install over edits and runs seed-firmware alone: 200 with `skipped: 'firmware-edits'`. The script writes its marker, so the instance starts. Firmware parts new in the version then come in unsigned, until seed-firmware signs what it writes.
   - Edits that can't be read answer 500 `edits-unreadable`, and nothing runs. The Settings → Firmware page shows the stop and its list, with no undo control.
+- **Firmware safety locks firmware's own items** (story firmware-safety-switch #2, ADR firmware-safety-switch/0002). The owner's switch, `GET` and `PUT /api/firmware-safety`, is stored in settings.json as `firmwareSafety` and read at every call, with no restart. It is on by default, and on when the settings file can't be read. While it is on, the graph operations refuse firmware's own concepts (`firmware-concept`), memberships (`firmware-membership`), set links (`firmware-link`) and nodes (`firmware-node`), each refusal ending with how the owner opens them, and the reads that predict those writes say so.
+  - While it is off, those writes go through for everyone who can write, each keeping its change entry; a section kept beside a firmware element stays beside it. A firmware delete's `note` says the next firmware install puts the item back. The installed-firmware reader's facts don't change.
+  - A few changes firmware's own code relies on by name stay refused while it is off (`load-bearing`, 409): deleting one of the kernel's concepts or changing its slug; deleting one of the kernel's relationship types or changing its slug, alias or category; and deleting the set of neo4j properties that are also fields or the set of general-purpose relays. `acceptBreaking: true` makes the change anyway.
+  - The other guards hold either way: graph rules, other authors' claims, protected concepts, `firmware-prunes`, `firmware-slug`, `reserved-key` and `firmware-unlisted`. Turning it back on keeps every edit made while it was off, and the next install stops for them, as above. No answer says whether it is off.
 - **Don't run today's install and seed-firmware at once.** Today's install takes neither of seed-firmware's locks, and the two together can leave two nodes at one address (ledger row `2026-11-21-todays-install-races-seed-firmware`; ADR 0037 Amendment 3, item 7).
 - **An install with `pass1: false` puts seed-firmware's write on a community-reference header back as its letter says.** For each header with a community reference the instance doesn't curate itself, whose last letter already carries a `b`, the community references re-import that letter and prune the tag nodes beside it (§22). Run after seed-firmware brought such a header in line, a pass-2-only install undoes that write (`community-reference` ADR 0035 Amendment 1, item 3). A default install runs Pass 1 first, which signs every header again.
 
@@ -689,6 +693,8 @@ Identifiers are managed via `PUT /api/settings` (owner-only — see below). The 
 | GET | `/api/settings` | Get merged settings |
 | PUT | `/api/settings` | Update settings (deep merge) |
 | DELETE | `/api/settings/<keyPath>` | Reset a key to default |
+| GET | `/api/firmware-safety` | Whether firmware safety is on: `{ success, on, source }`, `source` one of `owner`, `default`, `unreadable` (the owner, admins and the instance itself). firmware-safety-switch ADR 0002; §7 |
+| PUT | `/api/firmware-safety` | Turn firmware safety off or on (body exactly `{ on }`, a boolean; the owner only, an admin gets 403); answers as GET does; 400 `bad-request` for any other body, 500 `settings-unreadable` when the settings file can't be read, writing nothing. `PUT /api/settings` never writes `firmwareSafety` |
 | GET | `/api/settings/assistant-duties` | The Assistant Duties list — the duties every assistant here offers on its Duty Menu — as the offer uses it (`{ success, duties }`, entries `{ key, relay? }`; owner/admin). assistant-duties-settings ADR 0001 |
 | PUT | `/api/settings/assistant-duties` | Replace the list (body `{ duties }`): checked by `src/lib/duty-menu` `validateDutyList` and stored normalized under `assistantDuties`; each key is a whole kind (five digits; ADR Amendment 1); a refusal is 400 `{ code, index }` (`bad-list`, `too-many`, `bad-key` — anything but a five-digit kind —, `duplicate-key`, `bad-relay`, `private-relay`) and writes nothing. `PUT /api/settings` runs the same rule on `assistantDuties` (owner/admin) |
 | POST | `/api/settings/assistant-duties/reset` | Drop the saved list so the shipped six apply again (owner/admin) |
@@ -1222,7 +1228,7 @@ defaults.json (shipped with code, git-tracked) + settings.json (user overrides, 
 
 Arrays are **replaced**, objects are **deep-merged**. The `getSettings()` accessor re-reads both files on every call — no in-process cache, so settings edits take effect on the next request without a restart.
 
-**Top-level keys:** `aRelays`, `adminPubkeys`, `assistantDuties`, `grapevine`, `nip05`.
+**Top-level keys:** `aRelays`, `adminPubkeys`, `assistantDuties`, `firmwareSafety`, `grapevine`, `nip05`. `firmwareSafety` (`{ "on": false }` or `{ "on": true }`) is the owner's firmware safety switch, written only through `PUT /api/firmware-safety` (§7, §11).
 
 The `nip05` key (added 2026-04-25) backs the `/.well-known/nostr.json` endpoint:
 

@@ -681,6 +681,12 @@ const suites = [
   // test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-nodes-lib.test.js' },
   { file: 'tapestry-explorer-nodes.test.js' },
+  // tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001): the Nodes table's marks column and "Check
+  // every word". Its pure modules (explorerNodeMarks.js, SPEC and requestOf in explorerNodes.js, the new words), and the
+  // page through its route table, rendered in Node through test/helpers/jsxRender.js. The reads list-words and
+  // check-nodes, and list-nodes' words input, have their suites under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-validation-lib.test.js' },
+  { file: 'tapestry-explorer-validation.test.js' },
   // tapestry-explorer-nodes #2 (ADR tapestry-explorer-nodes/0002): pages for a node that is not a word (tag node,
   // change entry, person node, placeholder). Its pure module (explorerNonWord.js, new words) and NonWordPage/WordPage
   // rendered in Node through test/helpers/jsxRender.js. Stack-free.
@@ -784,6 +790,11 @@ const suites = [
   // graph-operations-first-slice #122: no write to strfry import stops its process, in the seven other places that write
   // to it. Each case runs in a child process of its own. Stack-free: a stand-in import, or the real exec with no strfry.
   { file: 'strfry-import-writes-never-stop-a-process.test.js' },
+  // firmware-safety-switch #2 (ADR firmware-safety-switch/0002): the owner's firmware safety switch — its reader, GET and
+  // PUT /api/firmware-safety in child processes with a temp settings file, the route table, the real authMiddleware
+  // through test/helpers/accessHarness.js, the general settings routes that never write it, and the docs. The locks,
+  // reads, load-bearing few and delete notes are test/operations/graph/firmware-safety-locks.test.js. Stack-free.
+  { file: 'firmware-safety-switch.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

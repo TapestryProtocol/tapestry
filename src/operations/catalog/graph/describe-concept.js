@@ -294,7 +294,9 @@ async function describe(read, key, pov, D) {
 
   // Its schema, its properties and its fields, with each mark (_fields.js's marksOf) read once.
   const marks = await require('./_fields').marksOf(read, { concept: key });
-  const writable = author !== null && pov.own.includes(author) && !K.isFirmware(h.uuid);
+  // A firmware concept's property writes open with the owner's firmware safety switch off (ADR
+  // firmware-safety-switch/0002 § 4); its firmware fact below stays as it is.
+  const writable = author !== null && pov.own.includes(author) && !(K.isFirmware(h.uuid) && require('./_firmwareSafety').firmwareLocked());
   const schema = await schemaPart(read, key, label, h.oKey, report, D, writable);
   const tree = await propertiesPart(read, key, label, h.oKey, schema, marks, report, D, writable);
 

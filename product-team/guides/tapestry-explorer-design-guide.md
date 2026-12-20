@@ -1901,10 +1901,9 @@ Screens: R3-Physics, R3-PhysicsNodes, R3-PhysicsPicture, R3-PhysicsSearch, R3-Bo
 
 Top to bottom:
 
-1. the kind line K3, "Concept · a category of words", and the concept's name as title;
-2. the sentence "Its elements are the words that belong to it. Its sets are named groups of those elements. Its properties are the fields those elements have.";
-3. the tabs (X177): "Overview", "Elements", "Sets", "Properties", "Core nodes", "Relationships", "Pictures";
-4. the body of the tab.
+1. the kind line K3, "Concept · a category of words", and the concept's name as title, with no sentence under it;
+2. the tabs (X177): "Overview", "Elements", "Sets", "Properties", "Core nodes", "Relationships", "Pictures";
+3. the body of the tab.
 
 **B6 · A concept's overview.**
 

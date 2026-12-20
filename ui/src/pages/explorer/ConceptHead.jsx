@@ -90,7 +90,6 @@ export default function ConceptHead({ row, conceptKey, role, onReadStatus, onRen
             </div>
           ) : null}
         </div>
-        <p className="body-small explorer-sentence">{WORDS.K3.sentence}</p>
       </div>
       {formOpen && controls.rename ? (
         <RenameConceptForm concept={row} onReadStatus={onReadStatus} onRenamed={renamed} onCancel={closeForm} />

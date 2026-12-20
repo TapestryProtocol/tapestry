@@ -53,6 +53,16 @@ curl -s localhost:7778/api/publish-policy
 
 `source` says what decided it: `owner` (the switch), `configuration` (the variable), `default`, or `unreadable` (a broken `settings.json`, which keeps everything local).
 
+### Firmware safety (firmware's own items)
+
+Whether the graph operations keep firmware's own concepts, memberships, set links and nodes locked (firmware-safety-switch ADR 0002; BIBLE §7). It is stored in `settings.json` as `firmwareSafety`, `{"on": true}` or `{"on": false}`, and `src/api/firmware-safety/index.js` reads it at every call, so a change reaches the next graph operation with no restart. There is no environment variable and no `brainstorm.conf` setting:
+
+1. `settings.json` can't be read or parsed → **on** (`source: "unreadable"`).
+2. `settings.json` holds `firmwareSafety` with a boolean `on` → **the owner's choice** (`source: "owner"`).
+3. Otherwise → **on** (`source: "default"`).
+
+Only the owner (or a direct-local caller) can change it: `PUT /api/firmware-safety` with `{"on": true|false}`; the owner, admins and the instance itself can read it with `GET /api/firmware-safety`. The general `/api/settings` routes refuse `firmwareSafety`. It stays off until the owner turns it back on. While it is off, everyone who can write may change firmware's own items, except a few its code relies on by name, which need `acceptBreaking` (the operations catalog's Conventions say which).
+
 ### Where the server keeps its files
 
 The server reads each of these when it uses the path, so a server run from a checkout, outside the container, can keep its files in a folder of its own. The container needs none of them: unset, or set as `config/brainstorm.conf.template` sets them, each gives the path the server has always used. An empty value counts as unset.

@@ -15,6 +15,7 @@ const S = require('./_sets');
 const X = require('./_elements');
 const N = require('./_nodes');
 const D = require('./_removal');
+const FS = require('./_firmwareSafety');
 // The check of its target, shared with graph list-set-links (ADR tapestry-explorer-change/0009 Decision 1).
 const { targetRefusal, labelOf, NOT_A_SET, FIRMWARE_NODE } = require('./_setTarget');
 
@@ -61,6 +62,7 @@ module.exports = {
   inputs: {
     set: N.keyInput("The tapestryKey of the set to delete: one of this instance's own"),
     ...D.INPUTS,
+    acceptBreaking: FS.ACCEPT_BREAKING,
   },
   result: {
     description: 'What happened, or would; the set, and each node that went or would go (`nodes`); the relationships that ended at nodes that stay (`relationships`); how many of each went; everything in its way, for a blocked dry run; the letters and cached copies that stay; for a repeat, the entry that records its deletion; and the change entry this call recorded (null when it changed nothing)',
@@ -70,7 +72,7 @@ module.exports = {
       properties: { ...D.RESULT, set: SET },
     },
   },
-  refusals: [D.NOT_INSTALLED, UNKNOWN_NODE, NOT_A_SET, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, FIRMWARE_NODE, D.TOO_MANY, D.NOT_EMPTY, D.IN_USE, D.CLAIMED, D.STILL_LINKED],
+  refusals: [D.NOT_INSTALLED, UNKNOWN_NODE, NOT_A_SET, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, FIRMWARE_NODE, FS.LOAD_BEARING, D.TOO_MANY, D.NOT_EMPTY, D.IN_USE, D.CLAIMED, D.STILL_LINKED],
   guards: [],
   repeatKey: ['set'],
 
@@ -97,10 +99,15 @@ module.exports = {
     const refused = await targetRefusal(read, key, f, concepts.addresses.get(key) || []);
     if (refused) throw refused;
     const label = labelOf(f.name, f.uuid || key);
+    // One of firmware's sets gets past targetRefusal only with firmware safety off; the two the code finds by their
+    // address are load-bearing then (ADR firmware-safety-switch/0002 § 3).
+    const firmware = !!S.firmwareSetOf(f.uuid);
+    const breaks = firmware && inputs.acceptBreaking !== true ? FS.loadBearingSet(f.uuid) : null;
+    if (breaks) throw FS.loadBearing(`${label} is one the code finds by its address: without it, ${breaks}.`);
 
     // 5 to 8.
     const parents = [...new Set((await S.parentsOf(read, [key])).map((p) => p.parent))].sort();
-    const done = await D.carryOut(ctx, inputs, { parts, facts, whole, conceptsOf: concepts.of, label, input: 'set' });
+    const done = await D.carryOut(ctx, inputs, { parts, facts, whole, conceptsOf: concepts.of, label, input: 'set', firmware });
     return { data: { ...done.data, set: { tapestryKey: key, name: f.name, address: f.uuid, parents } }, changes: done.changes };
   },
 };
