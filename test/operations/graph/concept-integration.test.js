@@ -76,6 +76,8 @@
  *        g) 2,000 lines over one far end with 20,000 children answer within 1 s under a 256 MB heap;
  *        h) 3,000 concepts sharing a superset that enumerates 3,000 properties answer within 1 s under a 256 MB heap;
  *        i) direct routes are a full listing's, over one superset and several, out of key order and duplicated
+ *   CI17j (review round 5) two concepts whose values come from the same two supersets each keep their own routes and
+ *        properties: what is put in order once for a set of supersets is put in order for one value target only
  *
  * EXPECTED NOW (pre-implementation): CI1 to CI7 FAIL because src/operations/catalog/graph/concept-integration.js does
  * not exist yet (and CI7 also finds concept-integration absent from GRAPH_OPERATIONS_CATALOG.md and SKILL.md).
@@ -95,6 +97,9 @@
  * heap, each of the 3,000 lines building all 3,000 of its direct routes. CI17a, CI17f, CI17g and CI17i pass, as gaps
  * that pin what the rule does: between them CI17 fails on each change to the share and to the direct routes the plan
  * lists.
+ *
+ * EXPECTED NOW (review round 5): CI17j passes, as a gap that pins what the rule does; it fails if the routes and
+ * properties put in order for a set of supersets are kept for every value target rather than for one.
  */
 
 const fs = require('fs');
@@ -2112,6 +2117,45 @@ test('CI17i (review round 4, Amendment 1 revised at round 4): direct routes righ
   const wrong = want.map((l, i) => [l, got[i]]).filter(([l, x]) => show(l) !== show(x));
   assert(show(got) === show(want),
     `the answer is the full listing's: each line's first 25 routes in order, its routesLeftOut and its properties (${ADR} Decision 2; ${ROUND4}, Direct routes: "B's holders are put in order once, and so are each superset's ENUMERATES into B … A line takes the first 25 of its supersets' routes in that order and counts the rest … Its \`properties\` are the distinct Property targets over all of its supersets"); ${got.length} lines given, ${wrong.length} differ: ${wrong.slice(0, 3).map(([l, x]) => `want ${show(linesInBrief([l], g.input))}, got ${show(x && linesInBrief([x], g.input))}`).join('; ')}`);
+});
+
+/**
+ * CI17j's two value targets. Two supersets, K1 and K2, ENUMERATE properties of two concepts: of b1, K1 p00 … p02 and K2
+ * p02 … p05 (p02 both's); of b2, K1 q00 and K2 q00 and q01. Concept a holds both supersets, so each of its two
+ * PROVIDES_VALUES_FOR lines gathers its routes over the same set of supersets, { K1, K2 }.
+ *
+ * By hand, from Decision 2 (one route for each ENUMERATES; properties the distinct targets):
+ *   a PROVIDES_VALUES_FOR b1: 7 routes, properties 3 + 4 − 1 = 6, all 7 kept, 0 left out
+ *   a PROVIDES_VALUES_FOR b2: 3 routes, properties 2, all 3 kept, 0 left out
+ * A rule that kept what it put in order for { K1, K2 } across value targets would give whichever line it served second
+ * the other's routes and properties.
+ */
+test('CI17j (review round 5): two concepts whose values come from the same two supersets each keep their own routes and properties, as a full listing gives them: what is put in order once for a set of supersets is put in order for one value target only', () => {
+  needDecl();
+  const g = smallGraph('ci17j');
+  const [K1, K2] = ['W one', 'W two'];
+  const b1 = g.concept('b1', 'SB1');
+  const b2 = g.concept('b2', 'SB2');
+  const a = g.concept('a', K1, K2);
+  const row = (target, s, prop) => ({ concept: target.tapestryKey,
+    step: { type: 'ENUMERATES', from: g.r(s), to: g.r(`${target.name} ${prop}`), toKind: 'property' } });
+  g.input.enumerations = [
+    row(b1, K1, 'p00'), row(b1, K1, 'p01'), row(b1, K1, 'p02'),
+    row(b1, K2, 'p02'), row(b1, K2, 'p03'), row(b1, K2, 'p04'), row(b1, K2, 'p05'),
+    row(b2, K1, 'q00'), row(b2, K2, 'q00'), row(b2, K2, 'q01'),
+  ];
+
+  const ref = fullListing(g.input);
+  const want = ref.lines.map(({ all, ...l }) => l);
+  const of = (to) => ref.lines.find((l) => l.type === 'PROVIDES_VALUES_FOR' && l.from === a.tapestryKey && l.to === to.tapestryKey);
+  const figures = (l) => l && [l.all, l.properties, l.routes.length, l.routesLeftOut];
+  assert(ref.lines.length === 2 && show(figures(of(b1))) === show([7, 6, 7, 0]) && show(figures(of(b2))) === show([3, 2, 3, 0]),
+    `the shape itself: the full listing gives two lines, into b1 by 7 routes with 6 properties and into b2 by 3 with 2; got ${show(ref.lines.map((l) => [l.type, l.to === b1.tapestryKey ? 'b1' : l.to === b2.tapestryKey ? 'b2' : l.to, figures(l)]))}`);
+
+  const res = ruleAnswered('CI17j\'s two value targets', runBatch([g.input]));
+  const got = res.answers[0];
+  assert(show(got) === show(want),
+    `each line keeps its own routes and properties, as the full listing gives them (${ADR} Decision 2; ${ROUND4}, Direct routes: "Where it has two or more such supersets, their union is counted once for each different set of supersets", for one value target); want ${show(want)}, got ${show(got)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

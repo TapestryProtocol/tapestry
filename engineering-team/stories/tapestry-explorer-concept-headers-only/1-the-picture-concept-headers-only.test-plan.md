@@ -494,3 +494,18 @@ operations: graph concept-integration: 25 passed, 5 failed, 0 skipped
 CI17b to CI17e fail because round 4's rule takes no second argument, so on each small budget every line keeps all its routes; CI17h because each of the 3,000 lines builds all 3,000 of its direct routes. Neither is a typo or an import error: the same file passes in full on the prototype.
 
 The same suite in a scratch copy with the r5 prototype (`scratchpad/r5/integration.js`) over `_integration.js`, run with the wrapper's environment: **30 passed, 0 failed**. The suite takes about 8.5 s, about 2 s more than at round 3's fixes, most of it CI17g's fan-out and CI17a's two reads of the owner's graph.
+
+## Added at review round 5
+
+Review round 5 (PASS) found one gap in the direct routes' tests (Non-blocking 2). `_integration.js` puts a line's routes and its properties in order once for each set of supersets that give it values, keyed by those supersets alone. If that cache were kept across value targets rather than for one, all 30 tests still passed, but a concept whose two supersets give values to two concepts got, on its second line, the first line's routes and property count. The shipped code keeps the cache for one value target, and is correct.
+
+| Case | What it pins | Catches |
+|---|---|---|
+| CI17j | Concept a holds supersets K1 and K2, which both ENUMERATE properties of b1 (7 routes, 6 properties) and of b2 (3 routes, 2 properties). Each of a's two PROVIDES_VALUES_FOR lines keeps its own routes and properties, as a full listing gives them; the figures are worked out by hand in the test's comment and checked on the full listing first. | The cache for a set of supersets made once for the read instead of once for each value target (`const unions = new Map()` moved out of the loop over concepts) |
+
+### Verification at review round 5
+
+On 2026-12-20, at the round 5 head with CI17j added, the suite ran alone through the safe wrapper, with `safebin:` 0 in each log:
+
+- On the shipped code: **31 passed, 0 failed**. CI17j passes, as a gap that pins what the rule does.
+- In a scratch copy with the cache moved out of the loop over concepts: **30 passed, 1 failed**, CI17j alone.
