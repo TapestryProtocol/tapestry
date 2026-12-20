@@ -71,6 +71,10 @@ As the owner or an admin of an instance, or an agent working as one, I want a co
 - The fields are named after the operations: `removeRefused` for the take-out, `moveRefused` for the move, and `addRefused` for the concept-wide add refusal.
 - AC7's catalog row is in §1, the graph reads, not §2.
 
+**Amended at the tests gate (2026-12-20).** ADR 0002's Amendment 1, found at Test Design:
+- A take-out reason can also be `last-concept`. It is the refusal of the rule that every node keeps a concept, and the take-out applies that rule before its own lock checks. So most take-outs a firmware membership or an author's claim holds are refused `last-concept` first.
+- A move reason speaks for a target that keeps the node's concepts. A move into a set that leaves a concept can be refused for that target's own sake.
+
 ## Concepts touched
 
 None: this story adds to one read's answer. The read looks at what the take-out and the move look at for each membership: who makes or claims the link, which set holds it, and what the element and the concept are. It writes nothing.
@@ -106,5 +110,5 @@ Left to the Architect, not product questions:
 ## Linked artifacts
 
 - ADR: [`decisions/concept-sets-workspace/0002-list-elements-lock-reasons.md`](../../decisions/concept-sets-workspace/0002-list-elements-lock-reasons.md)
-- Test plan: (filled in after Test Design phase)
+- Test plan: [`stories/concept-sets-workspace/2-list-elements-lock-reasons.test-plan.md`](./2-list-elements-lock-reasons.test-plan.md)
 - Review: (filled in after Review phase)

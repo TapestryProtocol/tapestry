@@ -17,6 +17,7 @@ Three writes refuse a change to a membership for reasons that hold every time, w
   - step 3, `M.theNode`: `tag-node`, then `made-elsewhere` for a node another operation looks after. A concept header is taken.
   - step 3, `M.theConcept`: `reserved-key` for word or graphContext. Then `made-elsewhere` when the node is a concept header and the concept's elements are made by another operation.
   - step 3, `X.whereTo`: `not-a-set` for a `set` that isn't a set or a superset with an address.
+  - before its steps, the rule `node-has-a-concept` (`src/operations/rules/node-has-a-concept.js`), its guard. It steps aside exactly where steps 1–3 would refuse. Otherwise it refuses `last-concept` when no concept but word or graphContext would still reach the node once those links are gone. So in effect `last-concept` comes between step 3 and step 6.
   - step 6: `firmware-membership`, only while safety is on (`FS.firmwareLocked()`). Then `author-claim`. Both judge every link the take-out would remove (`M.waysIn` from the set and every set below it) and the concepts the node would leave.
 - **`move-element`** (`move-element.js`, `apply`), in this order:
   - step 4: `tag-node`. Then `made-elsewhere` for any node another operation looks after, a concept header included.
@@ -79,8 +80,8 @@ We chose **Option C**. It is the only option that keeps a page's cost fixed whil
 
 **1. The answer.**
 - With `sets`, each set an element is in carries two more fields beside `tapestryKey` and `name`:
-  - **`removeRefused`**: what `remove-from-concept` refuses, every time, when it takes the element out of the listed concept with this set as `set`. One of `tag-node`, `made-elsewhere`, `reserved-key`, `not-a-set`, `firmware-membership`, `author-claim`, or null.
-  - **`moveRefused`**: what `move-element` refuses, every time, when it moves the element with this set as `from`, into any set that passes its checks of `to`. One of `tag-node`, `made-elsewhere`, `not-a-set`, `properties-set`, `firmware-membership`, `author-claim`, or null.
+  - **`removeRefused`**: what `remove-from-concept` refuses, every time, when it takes the element out of the listed concept with this set as `set`. One of `tag-node`, `made-elsewhere`, `reserved-key`, `not-a-set`, `last-concept`, `firmware-membership`, `author-claim`, or null.
+  - **`moveRefused`**: what `move-element` refuses, every time, when it moves the element with this set as `from`, into a set that passes its checks of `to` and keeps the node's concepts (one `move-element` refuses neither `leaves-concept` nor `joins-concept` for). One of `tag-node`, `made-elsewhere`, `not-a-set`, `properties-set`, `firmware-membership`, `author-claim`, or null.
 - The names follow the three operations: `remove-from-concept`, `move-element` and `add-to-concept`.
 - A set with no tapestryKey (`setsByElement` answers it null) carries null for both, because no call can name it.
 - **`addRefused`**, a top-level field, comes only with a concept's listing with `sets`. It says what `add-to-concept` refuses every add to that concept with: `reserved-key`, `no-superset`, `made-elsewhere`, or null. A set's listing doesn't carry it (the story's open question 3). Nor does a listing without `sets`.
@@ -96,15 +97,18 @@ We chose **Option C**. It is the only option that keeps a page's cost fixed whil
    - `reserved-key`: the concept's key, `keyOf(header, concept)` as `M.theConcept` reads it, is word's or graphContext's.
    - `made-elsewhere`: `M.isHeaderHit(hit)` and `X.madeElsewhere(concept uuid)`.
 3. Step 3, the set: `not-a-set` when `s` isn't that concept's superset and `S.kindOf(s)` is `other`.
-4. Step 6, using the links `M.waysIn({ anchor: s, node: e })` would find:
-   - `left` is the concepts reaching `e` through no link outside those, as `F.conceptsOfNodes(..., { without })` gives them.
+4. The guard, using the links `M.waysIn({ anchor: s, node: e })` would find:
+   - `stays` is the concepts still reaching `e` through a link outside those, as `F.conceptsOfNodes(..., { without })` gives them, keeping those whose key isn't reserved.
+   - `last-concept` when `stays` is empty, as `node-has-a-concept` judges it.
+5. Step 6, over the same links:
+   - `left` is the concepts reaching `e` now that aren't in `F.conceptsOfNodes(..., { without })`'s answer.
    - `judged` keeps the concepts whose key isn't reserved, each with its header's address.
    - Then, in order: `firmware-membership` while safety is on and `M.firmwareMembership(read, { facts, ways, left: judged })` says so; then `author-claim` when `M.authorClaim({ facts, tags, ways, left: judged })` does.
 
 Not judged, because each depends on the graph beyond these links or on the call's other inputs, or can't happen for a listed row:
 - `not-installed`;
 - `unknown-*`, `not-in-class-thread` and `no-superset`;
-- `other-concept`, and the rule `node-has-a-concept`;
+- `other-concept`;
 - `unreadable-json` (step 7), a state of the node that `update-node` fixes.
 
 Story 1's dry run answers these.
@@ -113,6 +117,7 @@ Story 1's dry run answers these.
 1. Step 4: `tag-node`, then `made-elsewhere` whenever there is a `hit`, a concept header included: a header never moves.
 2. Step 5, `from` = `s`: `not-a-set` (`S.kindOf`), then `properties-set`.
 3. Then, using only `s`'s own direct links into `e`, with no concept left: `firmware-membership` while safety is on, then `author-claim`.
+   - `move-element` judges these two over the concepts a move would leave. A target that leaves a concept can therefore be refused one of them for its own sake, as a move of firmware's string element out of numeric pets into lap pets is refused `firmware-membership`, because it would leave json-data-type. That refusal belongs to the target, as `leaves-concept` does, and `list-element-moves` doesn't offer such a target.
 
 This is exactly what `list-element-moves` answers for a set row: its top-level `tag-node` and `made-elsewhere`, then its row's `refused`.
 
@@ -171,12 +176,14 @@ Not judged: `same-set`, `not-installed`, every check of `to`, `different-concept
 - The catalog's `list-elements` row (§1, `docs/GRAPH_OPERATIONS_CATALOG.md:82`) names the three fields and cites this ADR.
 - `SKILL.md`'s line on `list-elements` (`clients/cli/skill/SKILL.md:183`) says the same in a sentence.
 
-### Departures from the story, ratified by David at this ADR's gate on 2026-12-20
+### Departures from the story, ratified by David at this ADR's gate on 2026-12-20 (the `last-concept` one by Amendment 1, at the tests gate)
 
 - **Four codes beyond the story's lists.** These are `tag-node` and `not-a-set` for both reasons, `reserved-key` for removes, and `no-superset` for adds.
   - Each reason is the first refusal the operation gives, in the operation's order. Leaving these out would mean either naming a later code than the one the operation gives, which breaks AC2, or answering null and offering a control that always fails.
   - On word, for instance, a take-out is refused `reserved-key` before `author-claim` is ever judged.
   - `tag-node` and `not-a-set` don't occur on a graph the operations built.
+- **`last-concept` is judged** (Amendment 1), though the story put it out of scope. The rule refuses it before step 6, so a row can't give `firmware-membership` or `author-claim` correctly without judging it first. It needs no statement of its own.
+  - So the story's AC1 example holds for an element in two concepts, such as one also in pet. Taking another author's element out of its only concept is refused `last-concept`.
 - **The field names** are `removeRefused`, `moveRefused` and `addRefused`, after the operations, instead of "take-out" and "move".
 - **The catalog row is in §1, not §2.** The story's AC7 is corrected at this gate.
 
@@ -201,7 +208,7 @@ Not judged: `same-set`, `not-installed`, every check of `to`, `different-concept
 - `async claimRefusal({ facts, tags, ways, left, locked })` → `{ code, author }` or null:
   - `firmware-membership` when `locked` and `M.firmwareMembership` says so, awaited only when `locked`; then `author-claim` when `M.authorClaim` says so.
   - `author` is `authorClaim`'s, as `list-element-moves` answers it; null for `firmware-membership`.
-- `async removeRefusal({ facts, tags, setNode, isSuperset, ways, left, locked })` → `not-a-set`, or `claimRefusal`'s code with `left`, or null. These are Decision 2's items 3–4.
+- `async removeRefusal({ facts, tags, setNode, isSuperset, ways, stays, left, locked })` → `not-a-set`, `last-concept` when `stays` is empty, `claimRefusal`'s code with `left`, or null. These are Decision 2's items 3–5.
 - `async moveRefusal({ facts, tags, setNode, propertiesSet, ways, locked })` → `not-a-set`, `properties-set`, or `claimRefusal`'s code with no concept left, or null.
 - `async lockReasons(read, { concept, set, held })` → `{ reasons, addRefused }`:
   - `held` is `setsByElement`'s map.
@@ -247,3 +254,19 @@ Not judged: `same-set`, `not-installed`, every check of `to`, `different-concept
 - Naming a claim's author in `list-elements`. `list-element-moves` still does.
 - Points of view other than owner and everyone.
 - Making the three writes call `_locks.js`. Their code stays theirs.
+
+## Amendment 1 (Test Design, 2026-12-20)
+
+**What the Tester found.** The take-outs this ADR's suite tries are refused `last-concept` far more often than any reason Decision 2 named. Three examples:
+- taking `peerCached`, another author's element in beagle alone, out of beagle's superset;
+- taking `fwInteger` out of json-data-type's superset;
+- taking `peerShared` out of `sharedSet`, which pet and gadget both reach.
+
+The rule `node-has-a-concept` runs as the take-out's guard, before its step 6. It steps aside only where steps 1–3 would refuse. As first written, Decision 2 would have answered `author-claim` or `firmware-membership` for those rows, codes the take-out never gives for them.
+
+**What changes.**
+1. Decision 2 judges the guard as item 4, between the set and step 6: `last-concept` when no concept but word or graphContext would still reach the node. It reads that from L2 and L3, the same statements the step-6 checks read, so the bound is unchanged.
+2. Decision 1's `removeRefused` can be `last-concept`.
+3. Decision 3 says which targets the move reason speaks for: those that keep the node's concepts. `move-element` judges firmware and author claims over the concepts a move would leave, so a target that leaves one can be refused for its own sake. That is the target's refusal, as `leaves-concept` is, and `list-element-moves` already reads it so.
+
+**Ratified** by David at the tests gate, with the test plan that holds it.
