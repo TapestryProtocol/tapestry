@@ -445,20 +445,21 @@ async function reasonsOf(read, { gathered, parts, facts }) {
 
   // A graph that lists one of its addresses (Decision 6). Another concept's own graph whose JSON is in the store isn't
   // read there: it lists that concept's nodes, and reading every one would pass the bound (Amendment 2). Nor is the
-  // installed-firmware graph: it is firmware's record of what it installed, which every install rewrites, not a use
-  // (ADR firmware-safety-switch/0002 Amendment 1, item 1).
+  // installed-firmware graph, while firmware safety is off: it is firmware's record of what it installed, which every
+  // install rewrites, not a use (ADR firmware-safety-switch/0002 Amendment 1, item 1). With safety on the read is the
+  // one from before the switch, and the list counts as a use (Amendment 2, item 1).
   const addresses = uniq(parts.map((p) => facts.get(p.key) && facts.get(p.key).uuid).filter(text));
   const graphs = K.firmwareUuid('graph');
   if (graphs && addresses.length) {
     const rows = await read(
       `MATCH (h:TapestryNode {uuid: $graph})-[:${T.INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e:TapestryNode)
-       WHERE (h:ConceptHeader OR h:ListHeader) AND NOT e.tapestryKey IN $keys AND (e.uuid IS NULL OR e.uuid <> $installed)
+       WHERE (h:ConceptHeader OR h:ListHeader) AND NOT e.tapestryKey IN $keys AND ($installed IS NULL OR e.uuid IS NULL OR e.uuid <> $installed)
        WITH DISTINCT e
        MATCH (e)-[:HAS_TAG]->(t:${TAG} {type: 'json'})
        WHERE (t.value STARTS WITH 'lmdb:' AND NOT (e)-[:${[T.TREE, T.CORE, T.GRAPH].join('|')}]->()) OR size([a IN $addresses WHERE t.value CONTAINS a]) > 0
        RETURN ${R.nodeColumns('e')}, t.value AS json
        LIMIT ${CAP + 1}`,
-      { graph: graphs, keys: gathered.keys, addresses, installed: require('../../../lib/installedFirmware').listAddress() },
+      { graph: graphs, keys: gathered.keys, addresses, installed: FS.firmwareLocked() ? null : require('../../../lib/installedFirmware').listAddress() },
     );
     if (rows.length > CAP) put('not-checked', (await read(`MATCH (h:TapestryNode {uuid: $graph}) WHERE h:ConceptHeader OR h:ListHeader RETURN ${R.nodeColumns('h')} LIMIT 1`, { graph: graphs }))[0] || {});
     const wanted = new Set(addresses);
