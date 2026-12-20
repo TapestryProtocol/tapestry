@@ -195,7 +195,7 @@ Phase 3 owns these changes. Each is listed with what moves and why.
 | AC1 The column and a word's mark | NV1, NV2, NV3, NV26, VL3, VL4, CN4, CN5 | validation, validation-lib, check-nodes | page, unit, integration |
 | AC2 The page in view | NV4, NV5, NV6, NV7, NV27, NV30, NV32, NV33, NV34, CN3 | validation, check-nodes | page, integration |
 | AC3 "Check every word" | NV8, NV9, NV10, NV11, NV24, NV28, NV29, NV31, LW2 to LW8, VL5 | validation, list-words, validation-lib | page, integration, unit |
-| AC4 The filter by mark and the sort | NV12 to NV16, NV22, NV23, NV24, NV31, NV35, VL6 to VL9, CN11, LN29 to LN34 | validation, validation-lib, check-nodes, list-nodes | page, unit, integration |
+| AC4 The filter by mark and the sort | NV12 to NV16, NV22, NV23, NV24, NV31, NV35, NV36, VL6 to VL9, CN11, LN29 to LN34 | validation, validation-lib, check-nodes, list-nodes | page, unit, integration |
 | AC5 When "Check every word" fails | NV17, NV18, NV25; Light and Dark through T8 | validation; `tapestry-explorer-tokens.test.js` | page; existing guard |
 
 ### The ADR's seams with no criterion of their own
@@ -478,6 +478,11 @@ Added at review round 2 (2026-12-20), one test for each finding the owner asked 
   - **No count read with no labels goes out after the lift.** The answer "All" shows is already held, and with no label pressed it is also `{n}`.
   - **"All 29,708" keeps its count in every tree the page builds,** read through the harness's new `p.onCommit`, so a state that lasts one render is seen too.
   - **The total line goes from "8 of 41 nodes · nodes with ConceptHeader" straight to "1 to 25 of 610 that match, of 29,708",** never "… of 3,036".
+
+Added at review round 3 (2026-12-20), for the one finding the owner asked to be fixed with a test:
+- **NV36: "All" while its count read runs** (R3-N1, the reviewer's probes R1 and R2). The design guide's Choice button (line 805): "While the Explorer reads a count, a skeleton bar of 24 by 12 px stands in the count's place. A count that the Explorer could not read is absent."
+  - **Pressing ConceptHeader under "All" after the check.** One count read with no labels goes out, held. "All" shows the bar while it runs. When it lands, "All 29,708" with no bar; when it fails, "All" alone with no bar, under X35.
+  - **Opened at `?label=ConceptHeader`.** As the four choices first appear, the count read with no labels is held, and "All" shows the bar. When it lands, "All 29,708".
   - `markReadsWrong` runs unchanged on the reads after the lift.
 
 ## Edge cases
@@ -639,3 +644,18 @@ NV1 to NV31 still pass. Each new test fails at the finding it pins:
   - when `nKey` equals `everyKey`, the held no-labels answer serves both, and `nRead` reads nothing (R2-N2).
 
   It shows the tests can be met, not how the Implementer must meet them.
+
+**Changed at Review round 3 (2026-12-20).** Review round 3 (same file, from `# Round 3`) passed with one non-blocking finding, R3-N1, which the owner asked fixed, test first. Only `tapestry-explorer-validation.test.js` changed: it gains NV36 (see the NV list) and two small helpers beside it (`allSeen`, `noLabelsCount`, from the reviewer's probe). No test or guard changed.
+
+Confirmed on 2026-12-20 at `0fe1c81d3`, through the safe gate wrapper with `HOME` an empty folder:
+
+```
+SUMMARY tapestry-explorer-validation.test.js {"pass":35,"fail":1,"skipped":0}
+```
+
+| Test | First failure |
+|---|---|
+| NV36 | (press, lands): while the count read behind "All" runs, a skeleton bar stands in the count's place, as the label buttons show while their counts read (… line 805 …; review round 3, R3-N1); "All" reads "All", which is the look of a count that could not be read |
+
+The first path's failure keeps the rest from running; the reviewer's probe R2 (`tmp/explorer-nodes-validation/review-3/probe-r3b.log`) shows the labelled view's "All" the same at this commit.
+

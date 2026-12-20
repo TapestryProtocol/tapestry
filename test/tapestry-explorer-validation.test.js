@@ -110,6 +110,10 @@
  *        strip's "Try again" runs to the end)
  *   NV35 R2-N2: lifting the last label under a mark choice reads no count again; "All" keeps its count in every tree the
  *        page builds, and the total line goes straight to "of 29,708" (p.onCommit sees each tree)
+ * Review round 3 (2026-12-20) added NV36, for the one finding the owner asked fixed with a test:
+ *   NV36 R3-N1: while the count read behind "All" runs, a skeleton bar stands in its count's place (the design guide's
+ *        Choice button, line 805); once it lands, the count; when it fails, "All" alone under X35. Two paths: pressing
+ *        ConceptHeader under "All" after the check, and the choices first appearing on a view opened with a label
  *
  * Rules from the ADR's Amendment 1 (settled at Test Design), and choices made where the plan leaves room:
  *   - NV12, NV16 and NV19 (Amendment 1, point 6): a mark view's total line follows B4, as the Elements table's MK5 does.
@@ -145,6 +149,9 @@
  * NV32 on no request for page 2 after the three full requests fail (both its cases); NV33 and NV34 on the page strip
  * that stays, X36 with X37; NV35 on the count read with no labels sent again, "All" with no count and "… of 3,036" in the
  * trees between.
+ *
+ * EXPECTED NOW (review round 3, against 0fe1c81d3): NV1 to NV35 pass; NV36 FAILS at "All" with no bar while its count
+ * read runs (its first path; the reviewer's probe R2 shows the second path the same).
  */
 
 const fs = require('fs');
@@ -2515,6 +2522,67 @@ test('NV35: lifting the last label under a mark choice needs no new count: opene
     if (bad) wrong.push(bad);
     if (show(names(p.env.tree)) !== show(page1) || totalOf(p.env.tree) !== final || show(choiceWords(p.env.tree)) !== show(want)) wrong.push(`at the end the failing words show by name under "${final}" with the choices ${show(want)}; rows ${show(names(p.env.tree).slice(0, 2))}…, the line ${show(totalOf(p.env.tree))}, the choices ${show(choiceWords(p.env.tree))}`);
     assert(wrong.length === 0, `NV35: with no label pressed, {n} of the total line and "All" are one count, which the page already holds, so lifting ConceptHeader under "Fails" reads nothing again and shows it at once (${ADR} Decision 4 and Amendment 1, point 6: "With no label pressed the two are one read"; ${ROUND2}, R2-N2: use the held answer when the two keys are the same); ${wrong.join('; ')}`);
+  });
+});
+
+// ── Review round 3: "All" while its count read runs ──────────────────────────────────────────────────────────────
+const ROUND3 = 'review round 3';
+const GUIDE_805 = 'the design guide\'s Choice button, product-team/guides/tapestry-explorer-design-guide.md line 805: "While the Explorer reads a count, a skeleton bar of 24 by 12 px stands in the count\'s place. A count that the Explorer could not read is absent."';
+/** "All" as the reader sees it: its words, and " [bar]" when a skeleton bar stands in it; 'none' with no choice row. */
+const allSeen = (tree) => {
+  const b = choiceButtons(tree)[0] || null;
+  if (!b) return 'none';
+  const bar = all(b, (x) => isNode(x) && hasClass(x, 'explorer-bar')).length > 0;
+  return `${flat(vtext(b))}${bar ? ' [bar]' : ''}`;
+};
+const noLabelsCount = (c) => countRead(c) && c.query.getAll('labels').length === 0;
+
+test('NV36: while the count read behind "All" runs, a skeleton bar stands in its count\'s place, as the label buttons\' do; once it lands "All 29,708", and when it fails "All" alone, with no bar, under X35: after every word is checked under "All", pressing ConceptHeader (the read with no labels then goes out once); and opened at ?label=ConceptHeader, as the four choices first appear', async () => {
+  const w = W();
+  // Path 1: under "All" in name order, after the check, the reader presses ConceptHeader; the read with no labels is held.
+  for (const ending of ['lands', 'fails']) {
+    let holding = false;
+    const heldN = [];
+    const answers = { nodes: (call) => {
+      if (holding && noLabelsCount(call)) { const h = hold(); heldN.push(h); return h; }
+      return null;
+    } };
+    await onNodes({ answers }, `NV36 (press, ${ending})`, async (p) => {
+      await checkAll(p, 'NV36');
+      for (let i = 0; i < 5; i++) await calm(p);
+      assert(allSeen(p.env.tree) === 'All 29,708', `NV36 (press, ${ending}): once every word is checked under "All", "All 29,708" stands, from the answer on screen; "All" reads ${show(allSeen(p.env.tree))}`);
+      holding = true;
+      await press(p, labelButton(p.env.tree, 'ConceptHeader'), 'ConceptHeader');
+      await until(p, () => heldN.length >= 1, 40);
+      for (let i = 0; i < 5; i++) await calm(p);
+      assert(heldN.length === 1, `NV36 (press, ${ending}): pressing ConceptHeader under "All" replaces the answer read with no labels, so one count read with no labels goes out for "All" (${ADR} Decision 4); ${heldN.length} went out`);
+      assert(allSeen(p.env.tree) === 'All [bar]', `NV36 (press, ${ending}): while the count read behind "All" runs, a skeleton bar stands in the count's place, as the label buttons show while their counts read (${GUIDE_805}; ${ROUND3}, R3-N1); "All" reads ${show(allSeen(p.env.tree))}, which is the look of a count that could not be read`);
+      holding = false;
+      heldN[0].release(ending === 'lands' ? null : R500);
+      for (let i = 0; i < 8; i++) await calm(p);
+      if (ending === 'lands') {
+        assert(allSeen(p.env.tree) === 'All 29,708', `NV36 (press, lands): once the count read lands, "All 29,708", with no bar; "All" reads ${show(allSeen(p.env.tree))}`);
+      } else {
+        assert(allSeen(p.env.tree) === 'All', `NV36 (press, fails): a count that could not be read is absent: "All" alone, with no bar (${GUIDE_805}); "All" reads ${show(allSeen(p.env.tree))}`);
+        assert(stripWith(p, w.X35), `NV36 (press, fails): the failed count read shows X35 with "Try again" (NV31); strips ${show(stripsIn(p.env.tree).map(textOf))}`);
+      }
+    });
+  }
+  // Path 2: opened at ?label=ConceptHeader, the four choices first appear while the read with no labels is held.
+  const heldN = [];
+  const answers = { nodes: (call) => {
+    if (noLabelsCount(call)) { const h = hold(); heldN.push(h); return h; }
+    return null;
+  } };
+  await onNodes({ at: nodesAt('label=ConceptHeader'), answers }, 'NV36 (labelled view)', async (p) => {
+    await press(p, checkButton(p, 'NV36'), 'VN2');
+    await until(p, () => countedChoices(p.env.tree), 400);
+    for (let i = 0; i < 5; i++) await calm(p);
+    assert(heldN.length === 1, `NV36 (labelled view): opened at ?label=ConceptHeader, the choices need one count read with no labels for "All" (${ADR} Decision 4); ${heldN.length} went out`);
+    assert(allSeen(p.env.tree) === 'All [bar]', `NV36 (labelled view): as the four choices first appear, "All" shows a skeleton bar while its count reads (${GUIDE_805}; ${ROUND3}, R3-N1); "All" reads ${show(allSeen(p.env.tree))}, the choices ${show(choiceWords(p.env.tree))}`);
+    heldN[0].release(null);
+    for (let i = 0; i < 8; i++) await calm(p);
+    assert(allSeen(p.env.tree) === 'All 29,708', `NV36 (labelled view): once the count read lands, "All 29,708", with no bar; "All" reads ${show(allSeen(p.env.tree))}`);
   });
 });
 
