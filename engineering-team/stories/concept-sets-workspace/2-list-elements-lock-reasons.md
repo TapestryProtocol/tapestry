@@ -61,10 +61,15 @@ As the owner or an admin of an instance, or an agent working as one, I want a co
   - The reasons are the same from every point of view (`pov` owner or everyone). They are facts of structure, as the sets are.
 - [ ] **AC7. Declared and documented.** `list-elements`' declaration describes the reasons and their codes, in its description and its result's schema. These say so too:
   - the `/docs` entry;
-  - the catalog's §2 row for `list-elements` (`docs/GRAPH_OPERATIONS_CATALOG.md`);
+  - the catalog's §1 row for `list-elements` (`docs/GRAPH_OPERATIONS_CATALOG.md`);
   - `clients/cli/skill/SKILL.md`, where it describes `list-elements`.
 
   The command line answers the reasons with `--sets true`.
+
+**Amended at the ADR gate (2026-12-20).** David ratified three departures from the criteria above, set out in ADR 0002 under "Departures from the story":
+- Each reason is the first refusal the operation gives, in its own order. So `tag-node` and `not-a-set` can be either reason, `reserved-key` a take-out's, and `no-superset` the add refusal's.
+- The fields are named after the operations: `removeRefused` for the take-out, `moveRefused` for the move, and `addRefused` for the concept-wide add refusal.
+- AC7's catalog row is in §1, the graph reads, not §2.
 
 ## Concepts touched
 
@@ -100,6 +105,6 @@ Left to the Architect, not product questions:
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: [`decisions/concept-sets-workspace/0002-list-elements-lock-reasons.md`](../../decisions/concept-sets-workspace/0002-list-elements-lock-reasons.md)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
