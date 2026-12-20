@@ -1,4 +1,4 @@
-# The Explorer's top bar now departs from its design guide in six ways, and its book closed before the change, so no book close carries them to the product team
+# The Explorer's top bar now departs in six ways from the product team's design documents, which the open Phase 2 book still binds at review
 
 **Id:** 2026-12-20-explorer-top-bar-departs-design-guide
 **Type:** docs
@@ -10,15 +10,17 @@ At the owner's request, the Explorer's top bar now matches `/treasure-map`'s, an
 
 | | Design guide, Top bar (`product-team/guides/tapestry-explorer-design-guide.md:1180-1195`) | As built (ADR 0009) |
 |---|---|---|
-| 1 | The design system's Wordmark | The product's wordmark (`/brainstorm-wordmark.svg`), in the design shell's home link to `/` |
+| 1 | The design system's Wordmark (also V23 at `:453`, and the PRD's principle 12 at `product-team/prd/tapestry-explorer.md:774`) | The product's wordmark (`/brainstorm-wordmark.svg`), in the design shell's home link to `/` |
 | 2 | 24 px high | 26 px, the shell's `.bsd-logo img` |
-| 3 | The black form in Light and the white form in Dark (also `:287`, `:1306`, and `product-team/stories-queue.md:757`) | One purple-to-cyan form in both looks |
+| 3 | The black form in Light and the white form in Dark (also `:287`, `:1306`, `product-team/prd/tapestry-explorer.md:747` and `product-team/stories-queue.md:757`) | One purple-to-cyan form in both looks |
 | 4 | The ground `--surface-card` | `--surface-page` at 0.78, with the page blurred 12 px behind it |
 | 5 | A 1 px `--border-hairline` line at the bottom | No line |
 | 6 | The words file (`product-team/guides/tapestry-explorer-design-words.md`) names no home link | The link's name is "Brainstorm home", the design shell's string, held in `ExplorerFrame.jsx` as `HOME_LINK_NAME` |
 
-The book these documents belong to, `tapestry-explorer-first-version`, closed on 2026-12-13, and its `prd-addendum.md` is the return edge for what shipped by then. Engineering does not write into `product-team/`.
+The canvas draws the earlier bar too: the first version's R3-TopBar artboard (`product-team/guides/tapestry-explorer-wireframes/R3-TopBar.dc.html`, `wordmarkHeight: 24`) and the ten Phase 2 wireframes in `product-team/guides/tapestry-explorer-wireframes-phase2/` that draw the bar (ConfirmDelete, DescriptionOptional, EditWord, MoveElement, NewConcept, PlaceInConcept, Properties, Relationships, RenameDeleteConcept and Sets), each with a 24 px wordmark that swaps black for white (for example `Sets.dc.html:49` and `:224`).
 
-**Fix shape:** the product team updates the design guide's Top bar section and its two other mentions, the queue's appearance story, and the canvas's R3-TopBar artboards. It adds "Brainstorm home" to the words file if the owner wants the link's name there. Close this row with the PR that does it, or when the owner decides the guide stays as it is.
+Story 9's epic, `tapestry-explorer-read`, belongs to the book `tapestry-explorer-first-version`, which closed on 2026-12-13; its `prd-addendum.md` is the return edge for what shipped by then. The documents are still read: the open book `tapestry-explorer-change-the-graph` binds the same PRD, guide, words file and Phase 2 wireframes at review (`engineering-team/epics/tapestry-explorer-change.md:7`), and that epic's guardrails now say the top bar follows ADR 0009. Whether story 9 is also counted in the open book, so that its close reports these departures, is the owner's call. Engineering does not write into `product-team/`.
+
+**Fix shape:** the product team updates the design guide's Top bar section and its three other lines (`:287`, `:453`, `:1306`), the PRD's two lines (`:747`, `:774`), the queue's appearance story, the R3-TopBar artboards and the ten Phase 2 wireframes. The guide's call 69 (`:2970`) records the earlier choice as history; whether to edit it is the product team's call. It adds "Brainstorm home" to the words file if the owner wants the link's name there. Close this row with the PR that does it, or when the owner decides the guide stays as it is.
 
 **Pointer:** `engineering-team/decisions/tapestry-explorer-read/0009-the-top-bar-takes-the-design-shells-look-and-its-wordmark-goes-home.md` § Consequences; the story's Deviations.
