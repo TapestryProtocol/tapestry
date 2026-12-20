@@ -106,3 +106,64 @@ This PASS stands on a scoped gate: this machine's rule forbids the full `npm tes
 ## On PASS (same commit)
 - [ ] Story `**Status:**` flipped to `Done` in place. Left to the main session, as instructed.
 - [ ] Completion detection performed; the result goes in the chat, not in this file. `/close-book` offered if the book looks complete.
+
+## Round 2
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-19
+**Diff:** `git show f6b072c31` ("docs: fix review findings 1 to 4"). Five files: ADR 0009, the epic file, the story, and two new ledger rows. It changes no code and writes nothing under `product-team/` (`git show --name-only` checked).
+**Scope:** only this commit. Round 1's verdict on the code stands, and nothing in this round reopens it.
+
+### Quality gates (run by reviewer)
+- `bash scripts/harness-lint.sh` at f6b072c31 with a clean tree: `harness-lint: clean (0 violations)`. L2 (closed book means every epic it lists is Done) and L15 (ledger ids) are both clean.
+- Through the safe wrapper: `test/ledger-row-ids.test.js`, `test/harness-lint.test.js`, `test/live-link-checks.test.js`: `TOTAL 3 suites: 117 pass, 0 fail, 0 skipped, 0 crashed`. No `safebin:` line.
+- `npm test`: not run, by this machine's rule (live personal instance). So there is no `npm run gate:status` line. CI's full gate on the PR is still the remaining check.
+
+### Each round-1 finding
+1. **The departures name the right file now, but the list of places is still short.** The words-file error is gone, and the six departures are named against the design guide. Every line the commit cites checks out (listed below). The list of *places* that still draw the earlier bar is incomplete, though. My round-1 list was short, and the fix copied it. See round-2 finding 2.
+2. **The departures now have a surface that will be read, but the reason given is partly wrong.** The ledger row is a sound surface. The reason given for it is wrong. See round-2 finding 1.
+3. **Answered.** The epic file's Status line (`engineering-team/epics/tapestry-explorer-read.md:4`) stays `Done` and names story 9. The list holds story 9 at `:26`. The story's Status is Done, and L2 is clean.
+4. **Answered.** `ledger/2026-12-20-intake-misses-closed-book-epics.md` is a `meta` row for intake's missing path. Two small issues are in round-2 findings 3 and 4.
+
+### Claims checked against the files they cite (all accurate)
+- Design guide `product-team/guides/tapestry-explorer-design-guide.md`: `:1180-1195` is the Top bar section. `:1182` names the design system's Wordmark. `:1184` gives `--surface-card` and the 1 px `--border-hairline`. `:1185` gives 24 px, black in Light and white in Dark. `:287` gives the white wordmark in Dark, and `:1306` the wordmark "in its black form and its white form".
+- `product-team/stories-queue.md:757` (queue story 28's appearance check) says "the top bar shows the white wordmark".
+- The words file has no "Brainstorm home" and no home-link entry. Its only "home" hits are the sample host `home.tapestry.example`.
+- As built: `ExplorerFrame.jsx:33` (`HOME_LINK_NAME = 'Brainstorm home'`), `:59-60` (`Link to="/"` around `/brainstorm-wordmark.svg`). `styles.css:10041` (`.bsd-logo img` 26 px), `:9864`/`:9986` (`--bsd-nav-glass` at 0.78). `explorer.css:237` (`color-mix` of `--surface-page` at 78%), with no border. `explorer-own-tokens.css:10` (12 px blur).
+- `engineering-team/audits/tapestry-explorer-first-version/book.md:4` is Closed, and `:6` gives 2026-12-13. Its `prd-addendum.md` exists.
+- `engineering-team/workflows/0-intake.md:35-39`: step 4 has four cases, as the meta row says. Round 1's "three paths" merged the two new-book cases. `scripts/harness-lint.sh:13`, `:138-157` is L2 as described. `workflows/5-review.md:42` is § "Completion detection".
+- Ledger form: both ids match the pattern and repeat their filenames. They use the UTC day: the commit is 22:46 −05:00, which is 2026-12-20 03:46 UTC. The header fields follow `templates/open-row.md`, and the types are `docs` and `meta`. The ADR, the story and the epic cite the row by id.
+
+### Correcting round 1 (reviewer rule 10)
+- Round 1 asked for a further departure, "the column (centred, not edge to edge)". **That ask was wrong.** The canvas's own top bar already draws a centred column: `product-team/guides/tapestry-explorer-wireframes/R3-TopBar.dc.html:19` has `max-width: var(--container-app); margin: 0 auto; padding: 0 var(--space-6)`. The guide says nothing else about the bar's column; `:715` sets the main area's. So the built column follows the canvas. The implementer was right to leave it out.
+
+### Findings
+
+#### Blocking
+1. **"The book these documents belong to closed" is false.** It appears in `engineering-team/decisions/tapestry-explorer-read/0009-the-top-bar-takes-the-design-shells-look-and-its-wordmark-goes-home.md:112` and in `ledger/2026-12-20-explorer-top-bar-departs-design-guide.md:20`. The row's title (`:1`, "its book closed") says the same.
+   - The same PRD, design guide and words file anchor an open book. `engineering-team/audits/tapestry-explorer-change-the-graph/book.md:4` is `Open`, and `:10` is PRD-backed by `product-team/prd/tapestry-explorer.md` §9.
+   - Its epic binds them at review today. `engineering-team/epics/tapestry-explorer-change.md:7`: "Binding at review. Every earlier rule of the guide still binds". It binds the phase-2 wireframes too.
+   - So the documents that now disagree with the built bar have a live reader: every Phase 2 review. A Phase 2 reviewer who walks design-guide adherence will meet a bar that departs from the Top bar section. Nothing tells them ADR 0009 made that departure on purpose.
+   - The story's own sentence (`9-the-explorers-top-bar-matches-the-treasure-maps.md:50`, "This epic's book closed") is accurate. The ADR's and the row's are not.
+   - Asked change: say that story 9's *epic's* book closed. Name the open epic `tapestry-explorer-change` as a current reader of the stale Top bar section and wireframes. Keep the ledger row as the surface. Whether story 9 is counted in the open book is the owner's call, as round 1 said.
+2. **The places that still draw the earlier bar are listed too few times.** This is round-1 finding 1's class again, and my own list started it. The count of six departures is right. These places are missing:
+   - Design guide `:453`, V23: "The top bar holds the design system's Wordmark". This is the verification line a design review walks.
+   - The PRD, the anchor of both books. `product-team/prd/tapestry-explorer.md:747` says "the top bar shows the white wordmark". `:774`, principle 12, says "The Explorer mounts the Brainstorm design system's Button, Card and Wordmark as they are".
+   - The ten phase-2 wireframes in `product-team/guides/tapestry-explorer-wireframes-phase2/`. Each draws a 24 px wordmark that swaps black for white, for example `Sets.dc.html:49` and `:224`. They are binding at review for the open epic (finding 1).
+   - So the row's Fix shape (`ledger/2026-12-20-explorer-top-bar-departs-design-guide.md:22`), "its two other mentions", is an undercount. The row names no PRD line at all.
+   - Asked change: add these places to the ADR bullet (`0009…md:112`), to the row's table (the cells of departures 1 and 3) and Fix shape, and to the story's Deviations line (`:50`). The guide's call 69 (`:2970`) records the same choice as history; whether to edit it is the product team's call.
+
+#### Non-blocking
+3. **`ledger/2026-12-20-intake-misses-closed-book-epics.md:16` breaks the citation rule.** Its Pointer cites the other row by path. OPEN.md:22 and `templates/open-row.md` both say to cite the id, never the path. It also points at "findings 2 to 4", but this review numbers non-blocking findings 1 to 3 and harness friction 1, so there is no finding 4. Asked change: write "OPEN.md row `2026-12-20-explorer-top-bar-departs-design-guide`" and "non-blocking findings 2 and 3, and harness friction 1".
+4. **The meta row's Fix shape (`:14`) leaves out a case.** It offers "no book" or "a new small book". It leaves out joining an open book of the same PRD, which is the case story 9 was actually in (finding 1). Worth adding as a third option.
+
+#### Harness friction
+None new. Reviewer rule 10 already covers a fix that copies the reviewer's own list. This round is that rule working.
+
+### Reasoning
+This commit's only job is to make the record of the departures accurate and complete, so accuracy is the thing under review, as in a docs-mode story. In round 1 the deliverable was code, and it was right, so record errors there were non-blocking. Here the record is the deliverable. It states a false premise (finding 1) in the ADR and in the row's title. It also omits the PRD and the binding phase-2 wireframes from the places the product team is told to fix (finding 2). Both fixes are a few sentences. Round 3 needs to check only those sentences, and findings 3 and 4 if they're taken. The story's Status can stay Done, since the code isn't in question.
+
+### Verdict
+**CHANGES_REQUESTED**
+
+Findings 1 and 2 above are the two blocking items. Each is a wording fix in the records, with the file and line given.
