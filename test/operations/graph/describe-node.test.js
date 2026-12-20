@@ -54,6 +54,7 @@ const { test, run } = S.makeSuite('operations: graph describe-node');
 const ROUTE = '/api/tapestry/graph/describe-node';
 const DECL = path.join(ROOT, 'src/operations/catalog/graph/describe-node.js');
 const ANSWER_KEYS = ['concepts', 'conceptsMore', 'fields', 'node', 'partOf', 'partOfMore', 'pov', 'problems', 'provenance', 'relationships', 'tags', 'tagsMore'];
+const LEAN_ANSWER_KEYS = ['fields', 'name', 'relationships', 'tapestryKey'];
 const REPORTS = ['json-too-large', 'no-concept', 'no-letter', 'not-counted', 'person-node', 'placeholder-node', 'record-too-large', 'tag-node', 'tangled-tree', 'unreadable-json'];
 
 function needDecl() {
@@ -162,10 +163,21 @@ function mainRun() {
       get('r-pov-bad', { node: el.oddOne, pov: 'someone' }),
       get('r-missing', {}),
       get('r-input', { node: el.oddOne, limit: 5 }),
+      get('lean-odd', { node: el.oddOne, view: 'lean' }),
+      get('lean-odd-name', { node: 'Odd One', view: 'lean' }),
+      get('lean-hub', { node: nodes.hub, view: 'lean' }),
+      get('lean-beside', { node: el.hiBeside, view: 'lean' }),
+      get('lean-offloaded', { node: nodes.offloaded, view: 'lean' }),
+      get('lean-broken', { node: el.brokenJson, view: 'lean' }),
+      get('full-odd', { node: el.oddOne, view: 'full' }),
+      get('r-view-bad', { node: el.oddOne, view: 'compact' }),
       { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' },
     ], {
       spy: true,
-      cli: [{ id: 'cli', argv: ['graph', 'describe-node', '--node', el.oddOne] }],
+      cli: [
+        { id: 'cli', argv: ['graph', 'describe-node', '--node', el.oddOne] },
+        { id: 'cli-lean', argv: ['graph', 'describe-node', '--node', el.oddOne, '--view', 'lean'] },
+      ],
     });
     return { a, ctx, file, before, after: S.readState(file), named, odd };
   })();
@@ -231,6 +243,7 @@ const settle = async (f) => { try { return { value: await f() }; } catch (e) { r
     Object.assign(D, { MAX_LABELS: 1, MAX_TAGS: 1, MAX_CONCEPTS: 1, MAX_PART_OF: 1, MAX_TYPES: 1, MAX_RELATIONSHIPS: 2, MAX_CHANGES: 2, MAX_DID: 1, MAX_SENT_TO: 1, MAX_SENT_IDS: 1, MAX_TAG_OF: 0 });
     out.cut = {};
     for (const [id, key] of Object.entries(k)) out.cut[id] = await settle(() => D.run({ node: key }));
+    out.leanCutHub = await settle(() => D.run({ node: k.hub, view: 'lean' }));
     // partOf cut by the wiring read (one), and by the total of its parts (two); a tag of two nodes with one named.
     Object.assign(D, { MAX_PART_OF: 2, MAX_TAG_OF: 1 });
     out.partOfTwo = await settle(() => D.run({ node: k.twoWired }));
@@ -245,6 +258,7 @@ const settle = async (f) => { try { return { value: await f() }; } catch (e) { r
     }
     Object.assign(D, { MAX_JSON: 100, MAX_SECTIONS: 1 });
     out.large = await settle(() => D.run({ node: k.odd }));
+    out.leanLarge = await settle(() => D.run({ node: k.odd, view: 'lean' }));
     Object.assign(D, { MAX_SECTIONS: 100 });
     out.loopLarge = await settle(() => D.run({ node: k.loop }));
   } catch (e) { out.error = String(e && e.stack || e); }
@@ -272,7 +286,8 @@ test('DN1 [AC1, Decision 1]: every answer holds the fields the ADR names and val
   needDecl();
   delete require.cache[require.resolve(DECL)];
   const schema = require(DECL).result.schema;
-  assert(show(sorted(schema.required || [])) === show(ANSWER_KEYS), `the declared result requires ${ANSWER_KEYS.join(', ')}; got ${show(schema.required)}`);
+  const fullReq = Array.isArray(schema.oneOf) ? (schema.oneOf[0] && schema.oneOf[0].required) : schema.required;
+  assert(show(sorted(fullReq || [])) === show(ANSWER_KEYS), `the declared result requires ${ANSWER_KEYS.join(', ')}; got ${show(fullReq)}`);
   const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
   const valid = new Ajv({ allErrors: true, strict: false }).compile(schema);
   for (const id of [...named.map(([x]) => x), 'odd-name', 'odd-address', 'odd-everyone', 'lo-everyone', 'hub-everyone', 'admin']) {
@@ -576,7 +591,7 @@ test('DN15 [AC6, Decision 9]: it is listed for an admin, with its inputs and ref
   const e = ((listed.body.data && listed.body.data.operations) || []).find((o) => o.group === 'graph' && o.name === 'describe-node');
   assert(e, `graph describe-node is listed for an admin; problems: ${show(listed.body.data && listed.body.data.problems)}`);
   assert(e.kind === 'read' && e.method === 'GET' && e.access === 'owner-and-admins' && e.route === ROUTE && e.command === 'tapestry graph describe-node', `a GET read for the owner and admins; got ${show({ kind: e.kind, method: e.method, access: e.access, route: e.route, command: e.command })}`);
-  assert(show(Object.keys(e.inputs).sort()) === show(['node', 'pov']), `its inputs: node and pov; got ${show(Object.keys(e.inputs))}`);
+  assert(show(Object.keys(e.inputs).sort()) === show(['node', 'pov', 'view']), `its inputs: node, pov and view; got ${show(Object.keys(e.inputs))}`);
   assert(e.inputs.node.required === true && e.inputs.node.schema.maxLength === 1000, `node is a required ref, as resolve.js's refInput gives one; got ${show(e.inputs.node)}`);
   const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
   for (const c of ['bad-ref:400', 'unknown-ref:404', 'ambiguous-ref:409', 'unknown-node:404', 'unknown-pov:400', 'missing-input:400', 'unknown-input:400', 'invalid-input:400', 'sign-in-required:401', 'not-allowed:403']) {
@@ -591,7 +606,7 @@ test('DN15 [AC6, Decision 9]: it is listed for an admin, with its inputs and ref
   const line = (child.stdout || '').split('RESULT:')[1];
   const docs = line ? JSON.parse(line) : null;
   assert(docs && show(docs.methods) === show(['get']), `/docs has GET ${ROUTE}; got ${String(line).slice(0, 300)} ${(child.stderr || '').slice(-300)}`);
-  assert(show(docs.names) === show(['node', 'pov']), `/docs gives its two query parameters; got ${show(docs.names)}`);
+  assert(show(docs.names) === show(['node', 'pov', 'view']), `/docs gives its three query parameters; got ${show(docs.names)}`);
   for (const code of REPORTS) assert(docs.text.includes(code), `/docs names the report ${code}`);
 });
 
@@ -621,6 +636,63 @@ test('DN17 [AC7]: the catalog\'s row says what the read takes and answers, and w
   assert(/describe-node/.test(refs), `the paragraph on refs names this read; got ${show(refs)}`);
   const ledger = path.join(ROOT, 'ledger');
   assert(fs.readdirSync(ledger).some((f) => { const t = fs.readFileSync(path.join(ledger, f), 'utf8'); return /readHistory/.test(t) && /\$node IN c\.keys/.test(t) && /index/.test(t) && /graph-operations-first-slice #66/.test(t); }), 'a ledger row holds finding change entries by node through an index');
+});
+
+test('DN19: view=lean returns tapestryKey, name, fields and relationship counts by type, matching full fields.json and relationships.byType and CLI', async () => {
+  const { a, ctx } = await mainRun();
+  const leanOf = (id) => {
+    const x = a.req(id);
+    assert(x && x.status === 200 && x.body && x.body.success === true && x.body.data, `${id} must answer 200; got ${x && x.status} ${show(x && x.body)}`);
+    return x.body.data;
+  };
+  const oddFull = await main('odd');
+  const oddLean = leanOf('lean-odd');
+  assert(show(sorted(Object.keys(oddLean))) === show(LEAN_ANSWER_KEYS), `lean answer keys are ${show(LEAN_ANSWER_KEYS)}; got ${show(sorted(Object.keys(oddLean)))}`);
+  assert(oddLean.tapestryKey === ctx.el.oddOne && oddLean.name === 'Odd One', `key and name preserved; got ${show(oddLean)}`);
+  assert(show(oddLean.fields) === show(oddFull.fields.json), `lean fields equal full fields.json; got ${show(oddLean.fields)}`);
+  assert(show(oddLean.relationships) === show(oddFull.relationships.byType), `lean relationships equal full relationships.byType; got ${show(oddLean.relationships)}`);
+  assert(show(leanOf('lean-odd-name')) === show(oddLean), 'lean view resolves refs by name identically');
+
+  const hubFull = await main('hub');
+  const hubLean = leanOf('lean-hub');
+  assert(show(hubLean.relationships) === show(hubFull.relationships.byType), 'hub lean relationships match full byType');
+  assert(!Object.prototype.hasOwnProperty.call(hubLean, 'provenance') && !Object.prototype.hasOwnProperty.call(hubLean, 'tags'), 'lean omits provenance and tags');
+
+  const besideFull = await main('beside');
+  const besideLean = leanOf('lean-beside');
+  assert(show(besideLean.fields) === show(besideFull.fields.json), 'beside node returns merged fields.json');
+
+  const offFull = await main('offloaded');
+  const offLean = leanOf('lean-offloaded');
+  assert(show(offLean.fields) === show(offFull.fields.json), 'offloaded node resolves fields.json through store');
+
+  const brokenLean = leanOf('lean-broken');
+  assert(brokenLean.fields === null && typeof brokenLean.problem === 'string' && brokenLean.problem.length > 0, `unreadable JSON sets fields null and names problem; got ${show(brokenLean)}`);
+
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  const valid = new Ajv({ allErrors: true, strict: false }).compile(require(DECL).result.schema);
+  for (const d of [oddLean, hubLean, besideLean, offLean, brokenLean]) {
+    assert(valid(d), `lean answer validates against result.schema; errors=${show(valid.errors)}`);
+  }
+
+  const cliLean = a.cmd('cli-lean');
+  assert(cliLean.code === 0 && show(JSON.parse(cliLean.stdout).data) === show(oddLean), `CLI --view lean matches route; got ${cliLean.stdout}`);
+});
+
+test('DN20: view defaults to full, rejects invalid view, and surfaces cap flags in view=lean', async () => {
+  const { a } = await mainRun();
+  assert(show(await main('full-odd')) === show(await main('odd')), 'explicit view=full matches default');
+  refused(a.req('r-view-bad'), 'r-view-bad', 400, 'invalid-input', 'view');
+
+  const { out } = await capsRun();
+  const cutHub = settled(out.leanCutHub, 'leanCutHub');
+  assert(cutHub.relationshipsMore === true, `MAX_TYPES cap surfaces relationshipsMore: true in lean view; got ${show(cutHub)}`);
+  const large = settled(out.leanLarge, 'leanLarge');
+  assert(large.fields === null && typeof large.problem === 'string' && Array.isArray(large.sections) && large.sections.length === 1 && large.sectionsMore === true,
+    `MAX_JSON cap surfaces problem, sections and sectionsMore in lean view; got ${show(large)}`);
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  const valid = new Ajv({ allErrors: true, strict: false }).compile(require(DECL).result.schema);
+  assert(valid(cutHub) && valid(large), `capped lean answers validate against result.schema; errors=${show(valid.errors)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
