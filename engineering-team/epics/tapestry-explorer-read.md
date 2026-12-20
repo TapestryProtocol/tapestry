@@ -1,7 +1,7 @@
 # Epic: Tapestry Explorer, Read the graph, end to end
 
 **Created:** 2026-12-09
-**Status:** Done (stories 1 to 8 Done 2026-12-13; book closed `engineering-team/audits/tapestry-explorer-first-version/book.md`; story 9, a bug fix after the close, Done 2026-12-19)
+**Status:** Done (stories 1 to 8 Done 2026-12-13; book closed `engineering-team/audits/tapestry-explorer-first-version/book.md`; story 9, a bug fix after the close, Done 2026-12-19; story 10, another, opened 2026-12-20)
 **Book:** `engineering-team/audits/tapestry-explorer-first-version/book.md` (PRD-backed)
 **Source PRD:** `product-team/prd/tapestry-explorer.md`
 **Guides:** `product-team/guides/tapestry-explorer-design-guide.md` with its words file `tapestry-explorer-design-words.md`, and `tapestry-explorer-style-guide.md`. Binding at review.
@@ -24,6 +24,7 @@ The first block carries a reader from the account menu to the reason a word fail
 7. **The failing words of a concept** (queue story 6). Done. At planning the owner chose a button in the marks cell for a row's other reasons, and X105 for screen readers alone while hints wait (D58).
 8. **Owner-only firmware reinstall control and Explorer line RL2** (follow-up from story 5, `ledger/2026-12-11-no-screen-reinstalls-installed-firmware.md`). Done. Adds the owner-only reinstall control with confirmation in Settings → Firmware and enables `RL2` in the Explorer when an older `word` JSON Schema causes `word.wordTypes` `RS6` failures.
 9. **The Explorer's top bar matches the Treasure Map's** (a bug the owner reported on 2026-12-19, after the book closed). Done. The wordmark opens the landing page, and the bar takes the design shell's look (ADR 0009). Its departures from the design guide go to the product team through OPEN.md row `2026-12-20-explorer-top-bar-departs-design-guide`.
+10. **A pressed choice's count bar shows while its count reads** (a bug found on 2026-12-20 in the Light and Dark check of PR #527, after the book closed). Approved. A pressed choice's skeleton bar was drawn in its own ground's colour, so it could not be seen.
 
 On 2026-12-10 the owner split queue story 3 in two at planning, so queue stories 4 to 6 are this epic's #5 to #7.
 
