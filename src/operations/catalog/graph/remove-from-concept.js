@@ -11,6 +11,10 @@
  * takes out only the owner's claims: a membership another author's letter claims, or firmware's definition makes, stays.
  * It is safe to repeat by node, concept and set, records a change entry that keeps each section it takes out whole, and
  * signs nothing.
+ *
+ * dryRun (story concept-sets-workspace #1, ADR concept-sets-workspace/0001): the same steps, locks and writes included,
+ * so every refusal is the take-out's; at step 10 it answers would-remove with dryRun: true, and the write path records
+ * no entry and rolls the transaction back (write.js, step 7).
  */
 
 const { refusal } = require('../../refusal');
@@ -47,6 +51,7 @@ module.exports = {
   summary: "Take a node out of a concept, or out of one of its sets: the owner's claim, never the node's last concept",
   description: [
     "Takes the node whose tapestryKey is `node` out of `concept`: every `HAS_ELEMENT` into it from the concept's superset, or from a set in the concept's class thread, goes. Given `set`, a set or superset in the concept's class thread, the links into the node from that set and from the sets below it go instead, and the node stays in the concept when the concept still reaches it another way. The node leaves each concept that reached it only through what was taken out, and stays in every other. A concept header is taken as the node too: the owner's claim that its concept is an element of another comes out as any other membership does, and its place in the concept-header concept stays. Nothing is signed or sent anywhere.",
+    "Call it with `dryRun: true` first. It runs the take-out and rolls it back, so it changes and records nothing, and answers `would-remove` with exactly what the same call would take out: each link, the concepts the node would leave and stay in, and the rest of the answer. Every refusal is the same with `dryRun` as without. A dry run holds the take-out's locks until it answers.",
     "For each concept it leaves, that concept's section leaves its JSON and its key leaves `wordTypes`; its word block stays. One of this instance's own nodes also loses its `z` tags naming those concepts and its `n` tags naming the sets taken out, so a firmware reinstall doesn't link it again. For any other node only the owner's section goes, kept beside the author's letter in `tapestryOwnSections`: the letter stays as its author wrote it. The marked fields of each concept it leaves come off the node. The change entry keeps each section whole, so a mistaken removal is undone with `graph add-to-concept` and the section's fields.",
     "It refuses a call that would leave the node an element of no concept but word (the rule `node-has-a-concept`, design D9): add it to another concept first (`graph add-to-concept`), or delete it (`graph delete-node`); for a concept header, add it to another concept first: a firmware reinstall's pass 1d½ wires one labelled ConceptHeader into the concept-header concept, but not another author's imported header, which is only a ListHeader. It takes out only the owner's claims: a membership another author's letter claims, by a `z` naming the concept or an `n` naming the set (`author-claim`), or one firmware's definition makes (`firmware-membership`), stays, since the next import or a firmware reinstall would make it again. It refuses a call that would also take the node out of a concept it didn't name (`other-concept`), naming that concept; and a tag (`tag-node`), a node another operation looks after (`made-elsewhere`: a core node, a JSON schema, a property, a set or a superset, or a graph rule), a concept header taken out of the concept-header concept, which it leaves only with its concept (`graph delete-concept`), or out of another concept whose elements another operation makes (`made-elsewhere`, naming `concept`), a concept keyed `word` or `graphContext`, a `set` that isn't one of the concept's, and JSON that can't be read.",
     "When the concept, or the set, doesn't reach the node, it changes nothing, records nothing and answers `already-removed`. `letters` names the instance's own letters that still state a removed membership: the node's own letter, and each relationship event of the instance's own that names a removed pair, found through the relationship concept. One signed since the last firmware reinstall, as one today's add-to-set has just signed, can be missing until a reinstall wires it into that concept. The node's letter and the derive step's cached copy of its JSON are left as they are: `letterOutOfDate` and `cacheOutOfDate` say when they now differ from it.",
@@ -55,6 +60,7 @@ module.exports = {
     node: N.keyInput("The tapestryKey of the node to take out: any node, one of this instance's own or another author's, a person node, a placeholder, one of firmware's own elements, or a concept header"),
     concept: N.keyInput("A concept header's tapestryKey: the concept the node is taken out of"),
     set: { schema: { type: 'string', pattern: N.KEY_PATTERN }, description: "The tapestryKey of a set or superset in the concept's class thread to take the node out of, with the sets below it; left out, the concept's superset, so the whole concept" },
+    dryRun: { schema: { type: 'boolean' }, description: 'true: change and record nothing, and answer what the same call would take out (would-remove); a dry run holds the locks the take-out holds until it answers' },
   },
   result: {
     description: "The node, whether this call took the membership out or the concept didn't reach it; where its sections are kept; the links taken out (`links`); the concepts it left (`left`) and those it is still an element of (`concepts`); the instance's own letters that still state the membership; the node properties taken off (`copies`); whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing)",
@@ -62,19 +68,19 @@ module.exports = {
       type: 'object',
       required: ['outcome', 'node', 'concept', 'set', 'kept', 'links', 'left', 'concepts', 'letters', 'letterOutOfDate', 'cacheOutOfDate', 'copies', 'change'],
       properties: {
-        outcome: { type: 'string', enum: ['removed', 'already-removed'], description: "removed, or already-removed when the concept, or the set, didn't reach the node" },
+        outcome: { type: 'string', enum: ['removed', 'already-removed', 'would-remove'], description: "removed, or already-removed when the concept, or the set, didn't reach the node, or, for a dry run, would-remove" },
         node: M.NODE,
         concept: { type: 'string', description: "The tapestryKey of the concept's header" },
         set: { type: 'string', nullable: true, description: 'The set given, or null' },
         kept: { type: 'string', enum: ['json-tag', 'beside'], description: "Where the node's sections are kept: json-tag, in its own JSON, for one of this instance's own nodes; beside, in tapestryOwnSections, for any other" },
-        links: { type: 'array', items: N.RELATIONSHIP, description: 'Each relationship taken out' },
-        left: { ...M.CONCEPT_KEYS, description: 'Each concept the node left, by tapestryKey' },
-        concepts: { ...M.CONCEPT_KEYS, description: 'Each concept it is still an element of, by tapestryKey' },
+        links: { type: 'array', items: N.RELATIONSHIP, description: 'Each relationship taken out, or that would be' },
+        left: { ...M.CONCEPT_KEYS, description: 'Each concept the node left, or would leave, by tapestryKey' },
+        concepts: { ...M.CONCEPT_KEYS, description: 'Each concept it is still an element of, or would be, by tapestryKey' },
         letters: M.LETTERS,
-        letterOutOfDate: { type: 'boolean', description: "Whether this call changed one of this instance's own nodes that has a letter, which now differs from it: export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did" },
-        cacheOutOfDate: { type: 'boolean', description: 'Whether this call changed a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (to come)' },
-        copies: { type: 'array', items: { type: 'string' }, description: "The node properties taken off: the marked fields of the concepts it left, such as dog_breed" },
-        note: { type: 'string', description: 'When it changed: where the change is kept, and what its letters and cached copy now say' },
+        letterOutOfDate: { type: 'boolean', description: "Whether this call changed, or would change, one of this instance's own nodes that has a letter, which now differs from it: export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did" },
+        cacheOutOfDate: { type: 'boolean', description: 'Whether this call changed, or would change, a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (to come)' },
+        copies: { type: 'array', items: { type: 'string' }, description: "The node properties taken off, or that would be: the marked fields of the concepts it left, such as dog_breed" },
+        note: { type: 'string', description: 'When it changed, or would: where the change is kept, and what its letters and cached copy now say, or would' },
         change: CHANGE_ENTRY,
       },
     },
@@ -88,6 +94,7 @@ module.exports = {
     const read = (cypher, params) => tx.read(cypher, params);
     const key = inputs.node;
     const set = typeof inputs.set === 'string' ? inputs.set : null;
+    const dryRun = inputs.dryRun === true;
 
     // 1. What needs no graph (Decision 2).
     if (!K.assistant()) throw refusal(M.NOT_INSTALLED_REMOVE.code, M.say.notInstalled());
@@ -230,20 +237,25 @@ module.exports = {
       ...(wordTypes ? [{ change: 'field-changed', node: key, field: 'word.wordTypes', was: wordTypes.was, now: wordTypes.now }] : []),
       ...F.copyChanges(copies),
     ];
-    return {
-      data: {
-        outcome: 'removed',
-        ...answer,
-        links: removed.map((w) => ({ type: TERM, from: w.from, to: key })),
-        left: left.map(({ concept: c, key: k }) => ({ concept: c, key: k })),
-        concepts: after.map(keyed),
-        letters,
-        letterOutOfDate,
-        cacheOutOfDate,
-        copies: Object.keys(copies.removed).filter((p) => copies.removed[p].length).sort(),
-        note: notes.join(' '),
-      },
-      changes,
+    const data = {
+      outcome: 'removed',
+      ...answer,
+      links: removed.map((w) => ({ type: TERM, from: w.from, to: key })),
+      left: left.map(({ concept: c, key: k }) => ({ concept: c, key: k })),
+      concepts: after.map(keyed),
+      letters,
+      letterOutOfDate,
+      cacheOutOfDate,
+      copies: Object.keys(copies.removed).filter((p) => copies.removed[p].length).sort(),
+      note: notes.join(' '),
     };
+    if (!dryRun) return { data, changes };
+    // A dry run (ADR concept-sets-workspace/0001 Decisions 2 and 4): the take-out's answer, but for its outcome and its
+    // note; the write path judges its changes, records no entry and rolls everything above back.
+    const dry = [`Nothing changed: a dry run. The same call without dryRun takes out each link in links${left.length ? ', and takes the node out of each concept in left' : ''}.`];
+    if (kept === 'beside') dry.push(`The node's own JSON${facts.hasLetter ? `, its letter ${facts.uuid},` : ''} would be left as it is: only this instance's sections, kept beside it in its ${PROPERTY} property, would be taken out.`);
+    if (letters.length) dry.push(`${letters.length === 1 ? 'One of this instance\'s own letters would still state' : `${letters.length} of this instance's own letters would still state`} the membership: ${letters.map((l) => l.address).join(', ')}. ${M.MENDS}`);
+    if (cacheOutOfDate) dry.push("The derive step made a cached copy of its JSON before now (tapestryJsonUpdatedAt), so after the take-out readers of the cache, such as the node's JSON page, may see the old JSON until cache rebuild (to come).");
+    return { data: { ...data, outcome: 'would-remove', note: dry.join(' ') }, changes, dryRun: true };
   },
 };

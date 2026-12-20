@@ -14,6 +14,11 @@
  *      answers what that returns. It runs once, outside the retry for a vanished node, and never on a refusal. A throw
  *      from it is logged and apply's data is answered as it was: a saved change is never answered as a failure (story
  *      tapestry-explorer-change #20, ADR tapestry-explorer-change/0020 Decision 1).
+ *   7. when apply answers `dryRun: true`, it records no entry and throws RolledBack, so the transaction rolls back, and
+ *      applyWrite answers its data, with `change` null and no afterCommit: nothing was committed. Its changes are
+ *      checked and judged as any write's first, so a dry run is refused as its write is. Inside a batch, which can't
+ *      roll back one step alone, it throws an Error instead (story concept-sets-workspace #1, ADR
+ *      concept-sets-workspace/0001 Decision 3).
  * Steps 2 to 4 are writeStep, exported: graph batch runs each of its steps through it, all in the batch's one
  * transaction (story graph-operations-first-slice #79, ADR graph-operations-first-slice/0079 Decision 2). writeStep never
  * runs afterCommit: a batch that takes a write with one must run its steps' hooks after its own commit.
@@ -47,14 +52,25 @@ const CHANGE_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 // a lock statement that waited for the node gets no error, Amendment 2).
 const VANISHED = 'Neo.ClientError.Statement.EntityNotFound';
 
+/** Step 7: a dry run's answer, thrown so the transaction rolls back; applyWrite answers its data (ADR concept-sets-workspace/0001 Decision 3). */
+class RolledBack {
+  constructor(data) { this.data = data; }
+}
+
 /** Run a write through the path; resolves the answer's data. Once more when its first attempt met a vanished node. */
 async function applyWrite(op, inputs, context) {
   let data;
   try {
-    data = await attempt(op, inputs, context);
+    try {
+      data = await attempt(op, inputs, context);
+    } catch (e) {
+      if (!(e && e.code === VANISHED)) throw e;
+      data = await attempt(op, inputs, context);
+    }
   } catch (e) {
-    if (!(e && e.code === VANISHED)) throw e;
-    data = await attempt(op, inputs, context);
+    // A dry run rolled back: nothing was committed, so there is no work after the commit to do (step 7).
+    if (e instanceof RolledBack) return e.data;
+    throw e;
   }
   return afterCommit(op, data, inputs, context);
 }
@@ -116,8 +132,12 @@ async function writeStep(tx, op, inputs, context, at, batch = null) {
     if (await PC.judge({ read, operation, changed, before, after, cited, ruling })) passedBy = ruling.key;
   }
   const data = out && out.data && typeof out.data === 'object' ? { ...out.data } : {};
+  if (out && out.dryRun === true) {
+    if (batch) throw new Error(`${operation} answered a dry run inside a batch, which can't roll back one step alone`);
+    throw new RolledBack({ ...data, change: null });
+  }
   data.change = changes.length ? await recordChange(tx, { at, caller: context.caller, operation, changes, batch, ruling: passedBy }) : null;
   return data;
 }
 
-module.exports = { applyWrite, writeStep };
+module.exports = { applyWrite, writeStep, RolledBack };
