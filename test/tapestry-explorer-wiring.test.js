@@ -93,6 +93,12 @@
  * Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010) adds list-element-moves and move-element to S4's
  * addresses. EXPECTED NOW (change #10, pre-implementation): S4's address test fails and names those two, which no
  * Explorer file names yet; the other tests pass.
+ * Story tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001 Decisions 1, 2 and 4, and Amendment 1,
+ * point 1) adds explorerNodeMarks, the Nodes tab's mark rules, to S2's aliases, and the reads useNodeMarks.js sends,
+ * list-words and check-nodes, to S4's addresses. EXPECTED NOW (validation #1, pre-implementation): S2 fails on the
+ * missing alias '@tapestry/explorerNodeMarks' and its CommonJS include, and S4's address test fails and names
+ * /api/tapestry/graph/list-words and /api/tapestry/graph/check-nodes, which no Explorer file names yet; the other tests
+ * pass.
  */
 
 const fs = require('fs');
@@ -123,8 +129,9 @@ const PURE_MODULES = ['explorerGate', 'explorerConcepts', 'explorerWords'];
 // and tapestry-explorer-connections #5 explorerWordRelationships (ADR tapestry-explorer-connections/0002 Implementation notes),
 // and tapestry-explorer-connections #7 explorerRelationship (ADR tapestry-explorer-connections/0003 Implementation notes),
 // and tapestry-explorer-connections #4 explorerLinks (ADR tapestry-explorer-connections/0004 Decision 2),
-// and tapestry-explorer-nodes #4 explorerAdvanced (ADR tapestry-explorer-nodes/0004 Decision 7).
-const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerTrail', 'explorerPicture', 'explorerWordRelationships', 'explorerRelationship', 'explorerLinks', 'explorerNonWord', 'explorerPart', 'explorerPanels', 'explorerAdvanced', 'explorerSearch', 'explorerGraphPicker', 'explorerTapestry', 'explorerFailure', 'explorerFloating'];
+// and tapestry-explorer-nodes #4 explorerAdvanced (ADR tapestry-explorer-nodes/0004 Decision 7),
+// and tapestry-explorer-validation #1 explorerNodeMarks (ADR tapestry-explorer-validation/0001 Amendment 1, point 1).
+const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerTrail', 'explorerPicture', 'explorerWordRelationships', 'explorerRelationship', 'explorerLinks', 'explorerNonWord', 'explorerPart', 'explorerPanels', 'explorerAdvanced', 'explorerSearch', 'explorerGraphPicker', 'explorerTapestry', 'explorerFailure', 'explorerFloating', 'explorerNodeMarks'];
 const EXPLORER_PATH_VALUE = '/explorer/concepts';
 // Story tapestry-explorer-read #3 reads four more (ADR tapestry-explorer-read/0003 Decisions 6 and 7). Story #4 reads
 // three more, one for each new table (ADR tapestry-explorer-read/0004 Decision 5).
@@ -211,6 +218,9 @@ const ADDRESSES = [
   // Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decisions 6 and 8): a concept's rename form sends
   // update-concept, and its confirm card delete-concept's dry run and delete, through useChange.js (WRITER).
   '/api/tapestry/graph/update-concept', '/api/tapestry/graph/delete-concept',
+  // Story tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001 Decisions 1, 2 and 4): the Nodes tab's
+  // marks. useNodeMarks.js reads list-words for "Check every word" and check-nodes for the page in view and the batches.
+  '/api/tapestry/graph/list-words', '/api/tapestry/graph/check-nodes',
 ];
 // Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
 // Decision 6): one file sends every change, as a POST, and no other file names a method but GET.

@@ -681,6 +681,12 @@ const suites = [
   // test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-nodes-lib.test.js' },
   { file: 'tapestry-explorer-nodes.test.js' },
+  // tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001): the Nodes table's marks column and "Check
+  // every word". Its pure modules (explorerNodeMarks.js, SPEC and requestOf in explorerNodes.js, the new words), and the
+  // page through its route table, rendered in Node through test/helpers/jsxRender.js. The reads list-words and
+  // check-nodes, and list-nodes' words input, have their suites under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-validation-lib.test.js' },
+  { file: 'tapestry-explorer-validation.test.js' },
   // tapestry-explorer-nodes #2 (ADR tapestry-explorer-nodes/0002): pages for a node that is not a word (tag node,
   // change entry, person node, placeholder). Its pure module (explorerNonWord.js, new words) and NonWordPage/WordPage
   // rendered in Node through test/helpers/jsxRender.js. Stack-free.
