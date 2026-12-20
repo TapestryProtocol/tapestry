@@ -123,8 +123,9 @@ const PURE_MODULES = ['explorerGate', 'explorerConcepts', 'explorerWords'];
 // and tapestry-explorer-connections #5 explorerWordRelationships (ADR tapestry-explorer-connections/0002 Implementation notes),
 // and tapestry-explorer-connections #7 explorerRelationship (ADR tapestry-explorer-connections/0003 Implementation notes),
 // and tapestry-explorer-connections #4 explorerLinks (ADR tapestry-explorer-connections/0004 Decision 2),
-// and tapestry-explorer-nodes #4 explorerAdvanced (ADR tapestry-explorer-nodes/0004 Decision 7).
-const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerTrail', 'explorerPicture', 'explorerWordRelationships', 'explorerRelationship', 'explorerLinks', 'explorerNonWord', 'explorerPart', 'explorerPanels', 'explorerAdvanced', 'explorerSearch', 'explorerGraphPicker', 'explorerTapestry', 'explorerFailure', 'explorerFloating'];
+// and tapestry-explorer-nodes #4 explorerAdvanced (ADR tapestry-explorer-nodes/0004 Decision 7),
+// and tapestry-explorer-concept-headers-only #1 explorerHeadersPicture (ADR tapestry-explorer-concept-headers-only/0001 Decision 4).
+const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerTrail', 'explorerPicture', 'explorerWordRelationships', 'explorerRelationship', 'explorerLinks', 'explorerNonWord', 'explorerPart', 'explorerPanels', 'explorerAdvanced', 'explorerSearch', 'explorerGraphPicker', 'explorerTapestry', 'explorerFailure', 'explorerFloating', 'explorerHeadersPicture'];
 const EXPLORER_PATH_VALUE = '/explorer/concepts';
 // Story tapestry-explorer-read #3 reads four more (ADR tapestry-explorer-read/0003 Decisions 6 and 7). Story #4 reads
 // three more, one for each new table (ADR tapestry-explorer-read/0004 Decision 5).
@@ -142,6 +143,9 @@ const ADDRESSES = [
   '/api/tapestry/graph/check-elements',
   // Story tapestry-explorer-search-tapestries #3 (ADR tapestry-explorer-search-tapestries/0001 Decision 1): the graph picture read.
   '/api/tapestry/graph/picture',
+  // Story tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): the
+  // picture "Concept headers only" reads its concept headers and lines.
+  '/api/tapestry/graph/concept-integration',
   // Story tapestry-explorer-connections #5 (ADR tapestry-explorer-connections/0002 Decision 1): a word's Relationships tab read.
   '/api/tapestry/graph/list-node-relationships',
   // Story tapestry-explorer-connections #7 (ADR tapestry-explorer-connections/0003 Decision 1): a relationship's page reads.

@@ -95,5 +95,5 @@ The Explorer reads these firmware concepts and writes none of them (PRD §7.5). 
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-concept-headers-only/0001-the-picture-concept-headers-only.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/tapestry-explorer-concept-headers-only/1-the-picture-concept-headers-only.test-plan.md`
 - Review: (filled in after Review phase)

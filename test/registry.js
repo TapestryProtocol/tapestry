@@ -746,6 +746,11 @@ const suites = [
   // tapestry-explorer-search-tapestries #6 (ADR tapestry-explorer-search-tapestries/0002): one concept's three pictures.
   { file: 'tapestry-explorer-concept-pictures-lib.test.js' },
   { file: 'tapestry-explorer-concept-pictures.test.js' },
+  // tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001): the picture "Concept
+  // headers only". Its pure module (explorerHeadersPicture.js, the new words and address), and the picture through the
+  // whole ExplorerPage, rendered in Node. The read graph concept-integration has its own suite under test/operations/graph/.
+  { file: 'tapestry-explorer-headers-picture-lib.test.js' },
+  { file: 'tapestry-explorer-headers-picture.test.js' },
   // tapestry-explorer-finish #1 (ADR tapestry-explorer-finish/0001): the list panel and the preview panel.
   { file: 'tapestry-explorer-panels-lib.test.js' },
   { file: 'tapestry-explorer-panels.test.js' },

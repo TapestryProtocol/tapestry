@@ -1,0 +1,1923 @@
+{
+ "about": "The saved read of the owner's instance that laid out the clickable page of the picture \"Concept headers only\" (product-team/guides/tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html), read 2026-12-19 in New York through its public read endpoint. Names only: no key, no pubkey. Each line is one row: SUBSUMES and HAS_INSTANCE with the names of the nodes on their route from A's superset down (for HAS_INSTANCE, to the node that holds B's concept header), PROVIDES_VALUES_FOR with the enumerating superset and its target. tapestries: the concepts the design drew for two tapestries, and a sample with no line. Story tapestry-explorer-concept-headers-only #1, test plan.",
+ "read": "2026-12-19",
+ "headers": [
+  "class thread",
+  "concept graph",
+  "concept graph rule",
+  "concept header",
+  "core nodes graph",
+  "custom nip",
+  "deployment",
+  "dog",
+  "dog breed",
+  "draft nip",
+  "external source",
+  "github account",
+  "github document",
+  "graperank",
+  "graph",
+  "graph rule",
+  "graph type",
+  "grok bot",
+  "grok bot profile",
+  "harness entry file",
+  "harness file",
+  "harness reference file",
+  "harness role file",
+  "image",
+  "image type",
+  "image validation script",
+  "irish setter",
+  "json data type",
+  "json schema",
+  "list",
+  "memory fact",
+  "neo4j property",
+  "ngit repository",
+  "node type",
+  "nostr event",
+  "nostr event tagging",
+  "nostr kind",
+  "nostr long form content",
+  "nostr relay",
+  "nostr user",
+  "nostr user tag",
+  "nostrhub nip",
+  "person",
+  "physics decision",
+  "physics document",
+  "physics glossary entry",
+  "physics idea",
+  "physics manuscript",
+  "physics note",
+  "physics paper version",
+  "physics reference",
+  "physics review",
+  "physics stub",
+  "podcast appearance",
+  "presentation",
+  "primary property",
+  "project",
+  "properties set",
+  "property",
+  "property tree graph",
+  "rabbit breed",
+  "relationship",
+  "relationship type",
+  "release stage",
+  "rendering tier",
+  "repository",
+  "ruling",
+  "set",
+  "source type",
+  "stored file",
+  "substack article",
+  "superset",
+  "tag",
+  "tag pinning",
+  "tagging with specific tag",
+  "talk",
+  "tapestry",
+  "tapestry glossary entry",
+  "tapestry implementation proposal",
+  "tapestry principle",
+  "tapestry protocol rule",
+  "tapestry role",
+  "validation method",
+  "validation tool",
+  "validation tool type",
+  "vulnerability",
+  "watchlist for dlists",
+  "web of trust",
+  "word",
+  "word wrapper",
+  "workstream",
+  "written content"
+ ],
+ "subsumes": [
+  {
+   "a": "word",
+   "b": "node type",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of node types"
+   ]
+  },
+  {
+   "a": "set",
+   "b": "superset",
+   "route": [
+    "superset for the concept of sets",
+    "superset for the concept of supersets"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "tapestry glossary entry",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of tapestry glossary entries"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "set",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of sets"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "release stage",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of release stages"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "concept header",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "relationship",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of relationships"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "relationship type",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of relationship types"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "neo4j property",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of neo4j properties"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "property",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of properties"
+   ]
+  },
+  {
+   "a": "property",
+   "b": "primary property",
+   "route": [
+    "superset for the concept of properties",
+    "superset for the concept of primary properties"
+   ]
+  },
+  {
+   "a": "set",
+   "b": "properties set",
+   "route": [
+    "superset for the concept of sets",
+    "superset for the concept of properties sets"
+   ]
+  },
+  {
+   "a": "validation tool",
+   "b": "json schema",
+   "route": [
+    "superset for the concept of validation tools",
+    "superset for the concept of json schemas"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "json data type",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of json data types"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "graph",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of graphs"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "graph type",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of graph types"
+   ]
+  },
+  {
+   "a": "graph",
+   "b": "property tree graph",
+   "route": [
+    "superset for the concept of graphs",
+    "superset for the concept of property tree graphs"
+   ]
+  },
+  {
+   "a": "graph",
+   "b": "core nodes graph",
+   "route": [
+    "superset for the concept of graphs",
+    "superset for the concept of core nodes graphs"
+   ]
+  },
+  {
+   "a": "graph",
+   "b": "concept graph",
+   "route": [
+    "superset for the concept of graphs",
+    "superset for the concept of concept graphs"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "list",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of lists"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "validation tool",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of validation tools"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "validation tool type",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of validation tool types"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "image",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of images"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "image type",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of image types"
+   ]
+  },
+  {
+   "a": "validation tool",
+   "b": "image validation script",
+   "route": [
+    "superset for the concept of validation tools",
+    "superset for the concept of image validation scripts"
+   ]
+  },
+  {
+   "a": "graph",
+   "b": "tapestry",
+   "route": [
+    "superset for the concept of graphs",
+    "superset for the concept of tapestries"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "nostr user",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of nostr users"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "nostr relay",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of nostr relays"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "dog breed",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of dog breeds"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "dog",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of dogs"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "nostr event",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of nostr events"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "nostr kind",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of nostr kinds"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "class thread",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of class threads"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "word wrapper",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of word wrappers"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "tag",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of tags"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "nostr user tag",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of nostr user tags"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "graph rule",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of graph rules"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "tag pinning",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of tag pinnings"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "nostr event tagging",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of nostr event taggings"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "tagging with specific tag",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of taggings with specific tags"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "github account",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of github accounts"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "repository",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of repositories"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "deployment",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of deployments"
+   ]
+  },
+  {
+   "a": "repository",
+   "b": "ngit repository",
+   "route": [
+    "superset for the concept of repositories",
+    "superset for the concept of ngit repositories"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "concept graph rule",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of concept graph rules"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "tapestry implementation proposal",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of tapestry implementation proposals"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "project",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of projects"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "grok bot",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of grok bots"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "written content",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of written content"
+   ]
+  },
+  {
+   "a": "written content",
+   "b": "substack article",
+   "route": [
+    "superset for the concept of written content",
+    "superset for the concept of substack articles"
+   ]
+  },
+  {
+   "a": "written content",
+   "b": "nostr long form content",
+   "route": [
+    "superset for the concept of written content",
+    "superset for the concept of nostr long form content"
+   ]
+  },
+  {
+   "a": "written content",
+   "b": "custom nip",
+   "route": [
+    "superset for the concept of written content",
+    "superset for the concept of custom nips"
+   ]
+  },
+  {
+   "a": "custom nip",
+   "b": "nostrhub nip",
+   "route": [
+    "superset for the concept of custom nips",
+    "superset for the concept of nostrhub nips"
+   ]
+  },
+  {
+   "a": "custom nip",
+   "b": "draft nip",
+   "route": [
+    "superset for the concept of custom nips",
+    "superset for the concept of draft nips"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "talk",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of talks"
+   ]
+  },
+  {
+   "a": "talk",
+   "b": "podcast appearance",
+   "route": [
+    "superset for the concept of talks",
+    "superset for the concept of podcast appearances"
+   ]
+  },
+  {
+   "a": "talk",
+   "b": "presentation",
+   "route": [
+    "superset for the concept of talks",
+    "superset for the concept of presentations"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "stored file",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of stored files"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "rendering tier",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of rendering tiers"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "validation method",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of validation methods"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "vulnerability",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of vulnerabilities"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "workstream",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of workstreams"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "person",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of people"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "memory fact",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of memory facts"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "physics glossary entry",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of physics glossary entries"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "tapestry role",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of tapestry roles"
+   ]
+  },
+  {
+   "a": "physics document",
+   "b": "physics manuscript",
+   "route": [
+    "superset for the concept of physics documents",
+    "superset for the concept of physics manuscripts"
+   ]
+  },
+  {
+   "a": "written content",
+   "b": "github document",
+   "route": [
+    "superset for the concept of written content",
+    "superset for the concept of github documents"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "physics stub",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of physics stubs"
+   ]
+  },
+  {
+   "a": "harness file",
+   "b": "harness entry file",
+   "route": [
+    "superset for the concept of harness files",
+    "superset for the concept of harness entry files"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "grok bot profile",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of grok bot profiles"
+   ]
+  },
+  {
+   "a": "harness file",
+   "b": "harness role file",
+   "route": [
+    "superset for the concept of harness files",
+    "superset for the concept of harness role files"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "harness file",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of harness files"
+   ]
+  },
+  {
+   "a": "harness file",
+   "b": "harness reference file",
+   "route": [
+    "superset for the concept of harness files",
+    "superset for the concept of harness reference files"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "tapestry principle",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of tapestry principles"
+   ]
+  },
+  {
+   "a": "dog",
+   "b": "irish setter",
+   "route": [
+    "superset for the concept of dogs",
+    "superset for the concept of irish setters"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "rabbit breed",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of rabbit breeds"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "source type",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of source types"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "external source",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of external sources"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "tapestry protocol rule",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of tapestry protocol rules"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "watchlist for dlists",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of watchlists for dlists"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "physics document",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of physics documents"
+   ]
+  },
+  {
+   "a": "physics document",
+   "b": "physics paper version",
+   "route": [
+    "superset for the concept of physics documents",
+    "superset for the concept of physics paper versions"
+   ]
+  },
+  {
+   "a": "physics document",
+   "b": "physics note",
+   "route": [
+    "superset for the concept of physics documents",
+    "superset for the concept of physics notes"
+   ]
+  },
+  {
+   "a": "physics document",
+   "b": "physics review",
+   "route": [
+    "superset for the concept of physics documents",
+    "superset for the concept of physics reviews"
+   ]
+  },
+  {
+   "a": "physics document",
+   "b": "physics decision",
+   "route": [
+    "superset for the concept of physics documents",
+    "superset for the concept of physics decisions"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "physics idea",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of physics ideas"
+   ]
+  },
+  {
+   "a": "word",
+   "b": "physics reference",
+   "route": [
+    "superset for the concept of words",
+    "superset for the concept of physics references"
+   ]
+  }
+ ],
+ "hasInstance": [
+  {
+   "a": "node type",
+   "b": "image",
+   "route": [
+    "superset for the concept of node types"
+   ]
+  },
+  {
+   "a": "node type",
+   "b": "word",
+   "route": [
+    "superset for the concept of node types"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "node type",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "physics reference",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "physics idea",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "physics decision",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "physics review",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "physics note",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "physics paper version",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "physics document",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "watchlist for dlists",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "tapestry protocol rule",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "external source",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "source type",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "rabbit breed",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "irish setter",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "tapestry principle",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "harness reference file",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "harness file",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "harness role file",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "grok bot profile",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "harness entry file",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "physics stub",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "github document",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "physics manuscript",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "tapestry role",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "physics glossary entry",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "memory fact",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "person",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "workstream",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "ruling",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "vulnerability",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "validation method",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "rendering tier",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "stored file",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "presentation",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "podcast appearance",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "talk",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "draft nip",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "nostrhub nip",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "custom nip",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "nostr long form content",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "substack article",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "written content",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "grok bot",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "project",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "tapestry implementation proposal",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "concept graph rule",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "graph rule",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "tapestry glossary entry",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "ngit repository",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "deployment",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "repository",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "github account",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "neo4j property",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "release stage",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "superset",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "set",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "concept header",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "relationship",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "relationship type",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "property",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "primary property",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "properties set",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "json schema",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "json data type",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "graph",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "graph type",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "property tree graph",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "core nodes graph",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "concept graph",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "list",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "word",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "validation tool",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "validation tool type",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "image",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "image type",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "image validation script",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "tapestry",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "nostr user",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "nostr relay",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "dog breed",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "dog",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "nostr event",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "nostr kind",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "graperank",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "web of trust",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "class thread",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "word wrapper",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "tag",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "nostr user tag",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "tag pinning",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "nostr event tagging",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "concept header",
+   "b": "tagging with specific tag",
+   "route": [
+    "superset for the concept of concept headers"
+   ]
+  },
+  {
+   "a": "graph type",
+   "b": "tapestry",
+   "route": [
+    "superset for the concept of graph types"
+   ]
+  },
+  {
+   "a": "graph type",
+   "b": "property tree graph",
+   "route": [
+    "superset for the concept of graph types"
+   ]
+  },
+  {
+   "a": "graph type",
+   "b": "concept graph",
+   "route": [
+    "superset for the concept of graph types"
+   ]
+  },
+  {
+   "a": "graph type",
+   "b": "core nodes graph",
+   "route": [
+    "superset for the concept of graph types"
+   ]
+  },
+  {
+   "a": "validation tool type",
+   "b": "image validation script",
+   "route": [
+    "superset for the concept of validation tool types"
+   ]
+  },
+  {
+   "a": "validation tool type",
+   "b": "json schema",
+   "route": [
+    "superset for the concept of validation tool types"
+   ]
+  },
+  {
+   "a": "dog breed",
+   "b": "irish setter",
+   "route": [
+    "superset for the concept of dog breeds"
+   ]
+  }
+ ],
+ "providesValuesFor": [
+  {
+   "a": "concept header",
+   "b": "word",
+   "superset": "superset for the concept of concept headers",
+   "target": "JSON schema for the concept of words",
+   "targetKind": "schema"
+  },
+  {
+   "a": "graph type",
+   "b": "graph",
+   "superset": "superset for the concept of graph types",
+   "target": "JSON schema for the concept of graphs",
+   "targetKind": "schema"
+  },
+  {
+   "a": "json data type",
+   "b": "property",
+   "superset": "superset for the concept of json data types",
+   "target": "JSON schema for the concept of properties",
+   "targetKind": "schema"
+  },
+  {
+   "a": "relationship type",
+   "b": "relationship",
+   "superset": "superset for the concept of relationship types",
+   "target": "JSON schema for the concept of relationships",
+   "targetKind": "schema"
+  },
+  {
+   "a": "dog breed",
+   "b": "dog",
+   "superset": "superset for the concept of dog breeds",
+   "target": "JSON schema for the concept of dogs",
+   "targetKind": "schema"
+  },
+  {
+   "a": "project",
+   "b": "grok bot",
+   "superset": "superset for the concept of projects",
+   "target": "project",
+   "targetKind": "property"
+  },
+  {
+   "a": "github account",
+   "b": "repository",
+   "superset": "superset for the concept of github accounts",
+   "target": "owner",
+   "targetKind": "property"
+  },
+  {
+   "a": "repository",
+   "b": "deployment",
+   "superset": "superset for the concept of repositories",
+   "target": "codebase",
+   "targetKind": "property"
+  },
+  {
+   "a": "release stage",
+   "b": "repository",
+   "superset": "superset for the concept of release stages",
+   "target": "releaseStage",
+   "targetKind": "property"
+  },
+  {
+   "a": "release stage",
+   "b": "deployment",
+   "superset": "superset for the concept of release stages",
+   "target": "releaseStage",
+   "targetKind": "property"
+  },
+  {
+   "a": "release stage",
+   "b": "github account",
+   "superset": "superset for the concept of release stages",
+   "target": "releaseStage",
+   "targetKind": "property"
+  },
+  {
+   "a": "relationship type",
+   "b": "validation method",
+   "superset": "superset for the concept of relationship types",
+   "target": "relationshipType",
+   "targetKind": "property"
+  },
+  {
+   "a": "person",
+   "b": "ruling",
+   "superset": "superset for the concept of people",
+   "target": "decidedBy",
+   "targetKind": "property"
+  },
+  {
+   "a": "project",
+   "b": "ruling",
+   "superset": "superset for the concept of projects",
+   "target": "project",
+   "targetKind": "property"
+  },
+  {
+   "a": "ruling",
+   "b": "ruling",
+   "superset": "superset for the concept of rulings",
+   "target": "supersedes",
+   "targetKind": "property"
+  },
+  {
+   "a": "grok bot",
+   "b": "workstream",
+   "superset": "superset for the concept of grok bots",
+   "target": "owner",
+   "targetKind": "property"
+  },
+  {
+   "a": "project",
+   "b": "workstream",
+   "superset": "superset for the concept of projects",
+   "target": "project",
+   "targetKind": "property"
+  },
+  {
+   "a": "ruling",
+   "b": "workstream",
+   "superset": "superset for the concept of rulings",
+   "target": "decisions",
+   "targetKind": "property"
+  },
+  {
+   "a": "github account",
+   "b": "person",
+   "superset": "superset for the concept of github accounts",
+   "target": "githubAccount",
+   "targetKind": "property"
+  },
+  {
+   "a": "grok bot",
+   "b": "memory fact",
+   "superset": "superset for the concept of grok bots",
+   "target": "sourceBot",
+   "targetKind": "property"
+  },
+  {
+   "a": "project",
+   "b": "memory fact",
+   "superset": "superset for the concept of projects",
+   "target": "projects",
+   "targetKind": "property"
+  },
+  {
+   "a": "memory fact",
+   "b": "memory fact",
+   "superset": "superset for the concept of memory facts",
+   "target": "supersedes",
+   "targetKind": "property"
+  },
+  {
+   "a": "ruling",
+   "b": "memory fact",
+   "superset": "superset for the concept of rulings",
+   "target": "records",
+   "targetKind": "property"
+  },
+  {
+   "a": "ruling",
+   "b": "physics glossary entry",
+   "superset": "superset for the concept of rulings",
+   "target": "definedBy",
+   "targetKind": "property"
+  },
+  {
+   "a": "project",
+   "b": "physics glossary entry",
+   "superset": "superset for the concept of projects",
+   "target": "project",
+   "targetKind": "property"
+  },
+  {
+   "a": "grok bot",
+   "b": "grok bot",
+   "superset": "superset for the concept of grok bots",
+   "target": "reportsTo",
+   "targetKind": "property"
+  },
+  {
+   "a": "repository",
+   "b": "vulnerability",
+   "superset": "superset for the concept of repositories",
+   "target": "affectedRepositories",
+   "targetKind": "property"
+  },
+  {
+   "a": "physics glossary entry",
+   "b": "physics manuscript",
+   "superset": "superset for the concept of physics glossary entries",
+   "target": "glossaryTerms",
+   "targetKind": "property"
+  },
+  {
+   "a": "physics manuscript",
+   "b": "physics manuscript",
+   "superset": "superset for the concept of physics manuscripts",
+   "target": "relatedManuscripts",
+   "targetKind": "property"
+  },
+  {
+   "a": "person",
+   "b": "physics manuscript",
+   "superset": "superset for the concept of people",
+   "target": "author",
+   "targetKind": "property"
+  },
+  {
+   "a": "physics glossary entry",
+   "b": "physics glossary entry",
+   "superset": "superset for the concept of physics glossary entries",
+   "target": "relatedTerms",
+   "targetKind": "property"
+  },
+  {
+   "a": "project",
+   "b": "harness entry file",
+   "superset": "superset for the concept of projects",
+   "target": "project",
+   "targetKind": "property"
+  },
+  {
+   "a": "harness role file",
+   "b": "grok bot profile",
+   "superset": "superset for the concept of harness role files",
+   "target": "roleFile",
+   "targetKind": "property"
+  },
+  {
+   "a": "project",
+   "b": "grok bot profile",
+   "superset": "superset for the concept of projects",
+   "target": "project",
+   "targetKind": "property"
+  },
+  {
+   "a": "harness file",
+   "b": "grok bot profile",
+   "superset": "superset for the concept of harness files",
+   "target": "entryFile",
+   "targetKind": "property"
+  },
+  {
+   "a": "project",
+   "b": "harness role file",
+   "superset": "superset for the concept of projects",
+   "target": "project",
+   "targetKind": "property"
+  },
+  {
+   "a": "harness file",
+   "b": "harness role file",
+   "superset": "superset for the concept of harness files",
+   "target": "entryFile",
+   "targetKind": "property"
+  },
+  {
+   "a": "grok bot profile",
+   "b": "harness role file",
+   "superset": "superset for the concept of grok bot profiles",
+   "target": "botProfile",
+   "targetKind": "property"
+  },
+  {
+   "a": "project",
+   "b": "harness file",
+   "superset": "superset for the concept of projects",
+   "target": "project",
+   "targetKind": "property"
+  },
+  {
+   "a": "project",
+   "b": "harness reference file",
+   "superset": "superset for the concept of projects",
+   "target": "project",
+   "targetKind": "property"
+  },
+  {
+   "a": "harness file",
+   "b": "harness reference file",
+   "superset": "superset for the concept of harness files",
+   "target": "entryFile",
+   "targetKind": "property"
+  },
+  {
+   "a": "grok bot profile",
+   "b": "harness reference file",
+   "superset": "superset for the concept of grok bot profiles",
+   "target": "botProfiles",
+   "targetKind": "property"
+  },
+  {
+   "a": "source type",
+   "b": "external source",
+   "superset": "superset for the concept of source types",
+   "target": "sourceType",
+   "targetKind": "property"
+  },
+  {
+   "a": "physics glossary entry",
+   "b": "physics document",
+   "superset": "superset for the concept of physics glossary entries",
+   "target": "terms",
+   "targetKind": "property"
+  },
+  {
+   "a": "physics reference",
+   "b": "physics document",
+   "superset": "superset for the concept of physics references",
+   "target": "cites",
+   "targetKind": "property"
+  },
+  {
+   "a": "physics document",
+   "b": "physics document",
+   "superset": "superset for the concept of physics documents",
+   "target": "supersedes",
+   "targetKind": "property"
+  },
+  {
+   "a": "project",
+   "b": "physics document",
+   "superset": "superset for the concept of projects",
+   "target": "project",
+   "targetKind": "property"
+  },
+  {
+   "a": "grok bot",
+   "b": "physics note",
+   "superset": "superset for the concept of grok bots",
+   "target": "author",
+   "targetKind": "property"
+  },
+  {
+   "a": "physics document",
+   "b": "physics review",
+   "superset": "superset for the concept of physics documents",
+   "target": "target",
+   "targetKind": "property"
+  },
+  {
+   "a": "ruling",
+   "b": "physics decision",
+   "superset": "superset for the concept of rulings",
+   "target": "restsOn",
+   "targetKind": "property"
+  },
+  {
+   "a": "physics document",
+   "b": "physics idea",
+   "superset": "superset for the concept of physics documents",
+   "target": "statedIn",
+   "targetKind": "property"
+  },
+  {
+   "a": "physics glossary entry",
+   "b": "physics idea",
+   "superset": "superset for the concept of physics glossary entries",
+   "target": "terms",
+   "targetKind": "property"
+  },
+  {
+   "a": "physics idea",
+   "b": "physics idea",
+   "superset": "superset for the concept of physics ideas",
+   "target": "buildsOn",
+   "targetKind": "property"
+  },
+  {
+   "a": "ruling",
+   "b": "physics idea",
+   "superset": "superset for the concept of rulings",
+   "target": "definedBy",
+   "targetKind": "property"
+  },
+  {
+   "a": "physics manuscript",
+   "b": "physics glossary entry",
+   "superset": "superset for the concept of physics manuscripts",
+   "target": "firstWrittenIn",
+   "targetKind": "property"
+  }
+ ],
+ "tapestries": {
+  "bot team": [
+   "grok bot",
+   "memory fact",
+   "person",
+   "project",
+   "ruling",
+   "workstream"
+  ],
+  "physics": [
+   "physics glossary entry",
+   "physics manuscript",
+   "physics stub"
+  ],
+  "reading list": [
+   "list",
+   "nostr relay",
+   "tag"
+  ]
+ },
+ "samples": [
+  "reading list"
+ ]
+}

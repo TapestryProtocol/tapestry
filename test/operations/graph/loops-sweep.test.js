@@ -81,6 +81,12 @@
  * walks the class thread of each of the node's concepts (_conceptParts.js's setsWalk) and up from each set with
  * _elements.js's conceptsReaching: READERS lists its file, and SW41 calls it over the loops for Robin (bird and fish,
  * round the Waters loop, and dog) and Tom (cat, through Ring A, and dog), before the writes.
+ *
+ * Story tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001 Decision 1) adds graph
+ * concept-integration, whose two upward walks from the supersets and from the sets that hold concept headers run up the
+ * class thread with no bound: READERS lists its file with its two paths, and SW42 calls it over the loops, before the
+ * writes. EXPECTED NOW for that story: SW24 fails, since concept-integration.js, which READERS lists, does not exist yet;
+ * SW42 fails, since its call answers 404 until the read is built. Every other test passes as before.
  */
 
 const fs = require('fs');
@@ -208,6 +214,7 @@ const CALLS = () => {
     get('sw40-tom', 'lookup-name', { name: 'tom', concept: k.cat, pov: 'everyone' }),
     get('sw41-robin', 'list-element-moves', { node: k.Robin }),
     get('sw41-tom', 'list-element-moves', { node: k.Tom }),
+    get('sw42', 'concept-integration', { pov: 'everyone' }),
     { id: 'sw27', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
@@ -443,6 +450,22 @@ test('SW41 [AC12, AC13; story tapestry-explorer-change #10, ADR tapestry-explore
         const to = m.to.map((t) => t.tapestryKey);
         assert(once(to) && !to.includes(m.from), `SW41 ${id} ${nameOf(c.concept)} from ${nameOf(m.from)}: each set it may go into once, and not the set it leaves; got ${show(to.map(nameOf))}`);
       }
+    }
+  }
+});
+
+test('SW42 [AC12; story tapestry-explorer-concept-headers-only #1, ADR 0001 Decision 1]: graph concept-integration answers inside its time over the six loops: each line once, bird subsumes fish and fish subsumes bird round the Waters loop, no concept subsumes itself, each concept once, and every route a simple path', () => {
+  const d = ok('sw42');
+  const keys = d.concepts.map((c) => c.tapestryKey);
+  assert(once(keys), `each concept header once; got ${show(keys.map(nameOf))}`);
+  const ids = d.lines.map((l) => `${l.type} ${nameOf(l.from)} > ${nameOf(l.to)}`);
+  assert(once(ids), `each line once by its type and its two ends; got ${show(ids)}`);
+  assert(ids.includes('SUBSUMES bird > fish') && ids.includes('SUBSUMES fish > bird'), `round the Waters loop bird subsumes fish and fish subsumes bird; got ${show(ids.filter((x) => x.startsWith('SUBSUMES')))}`);
+  assert(d.lines.every((l) => l.type !== 'SUBSUMES' || l.from !== l.to), `no concept subsumes itself, though its superset sits on a loop; got ${show(ids.filter((x) => /SUBSUMES (\S+) > \1$/.test(x)))}`);
+  for (const l of d.lines) {
+    for (const r of l.routes) {
+      const met = [r[0].from.tapestryKey, ...r.map((st) => st.to.tapestryKey)];
+      assert(r.length > 0 && once(met), `${l.type} ${nameOf(l.from)} > ${nameOf(l.to)}: each route meets each node once; got ${show(met.map(nameOf))}`);
     }
   }
 });
@@ -871,6 +894,7 @@ test('SW23 [AC12]: the derive step: Ring A lists itself among its indirect child
 const READERS = Object.freeze({
   'src/operations/catalog/export/_scope.js': { ops: ['export nostr'], paths: 3 },
   'src/operations/catalog/export/file.js': { ops: [], paths: 1, why: 'export file\'s tapestry check walks down the tapestry concept\'s class thread a bounded number of levels (CLASS_LEVELS) and stops at the first match (LIMIT 1), so a loop can\'t keep it walking; its own suites run it' },
+  'src/operations/catalog/graph/concept-integration.js': { ops: ['graph concept-integration'], paths: 2 },
   'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships', 'graph list-validation-nodes', 'graph describe-relationship', 'graph find-relationship-record'], paths: 2 },
   'src/operations/catalog/graph/_concepts.js': { ops: ['graph unlink-set', 'graph link-set'], paths: 2, why: 'owedWordLink walks up from a JSON schema node to the JSON schema concept\'s superset, in graph unlink-set of a superset and in graph link-set under word\'s superset; SW30 runs both over loops. The other path is text a concept graph keeps in its JSON, which no operation runs' },
   'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element', 'graph lookup-name'], paths: 2 },
