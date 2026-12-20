@@ -199,3 +199,42 @@ None.
 The story stays Done. Both findings are optional wording or guard refinements, and nothing in this round reopens the CSS fix.
 
 `bash scripts/harness-lint.sh`, rerun with this section appended (uncommitted): `harness-lint: clean (0 violations)`.
+
+## Round 3
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-20
+**Diff:** `git show db187531a` ("docs: fix review round 2's findings 1 and 2"). Three files, one line each: the picker row's Fix shape, one sentence of the staging-check row, and PB3 (8)'s failure message in the suite (`git diff --numstat 988c477ee db187531a -- test/` gives `1 1`). Nothing under `ui/` or `src/` has changed since 3e25954c3.
+**Scope:** this commit only. Rounds 1 and 2 stand.
+
+### Quality gates (run by reviewer)
+- `npm test`: not run, by this machine's rule. There is no `gate:status` line, and CI's `stack-free` check on the PR remains the full gate.
+- Through the safe wrapper, with the stubs checked first (`7 1`):
+  - The suite at HEAD: `tapestry-explorer-pressed-choice-bar: 4 passed, 0 failed`. Through `test/helpers/gateUnit.js`: `{"pass":4,"fail":0,"skipped":0}`, no strays, exit 0.
+  - Round 2's 27-case mutation run against HEAD's suite: its output is identical, line for line, to round 2's run (`diff` empty). So only the message changed, not what PB3 decides.
+- `bash scripts/harness-lint.sh` at db187531a, clean tree: `harness-lint: clean (0 violations)`. The rerun after appending is below.
+
+### Each round-2 finding
+1. **Fixed.**
+   - The picker row (`ledger/2026-12-20-picker-pointed-row-bar-unseen.md:15`) now says to write the rule on `.explorer .explorer-picker-kind-active .explorer-picker-count-bar`. It also says that a selector ending in `.explorer-bar` fails PB3 (8) unless that story widens it. Both statements match what the suite does.
+   - No rule in `explorer.css` names `.explorer-picker-count-bar`, so the recommended selector at (0,3,0) would win over `.explorer .explorer-bar` at (0,2,0).
+   - The new failure message (`test/tapestry-explorer-pressed-choice-bar.test.js:184`) names the two guarded classes and points to a bar's own class. I printed it for both rules the coordinator named: `.explorer .explorer-picker-kind-active .explorer-bar` and `.explorer .explorer-bar-choice` each fail PB3 with that text. `.explorer .explorer-picker-kind-active .explorer-picker-count-bar` passes 4 of 4.
+2. **Fixed.** `ledger/2026-12-20-pressed-choice-bar-staging-check.md:13` now says PR #527 is already on staging. The branch was cut from its merge, `57dbb69c2` ("Merge pull request #527 …", an ancestor of `origin/staging`, as checked in round 2), so one look after this story's merge answers both rows.
+
+### Findings
+
+#### Blocking
+None.
+
+#### Non-blocking
+None.
+
+#### Harness friction
+None.
+
+### Verdict
+**PASS**
+
+The story stays Done.
+
+`bash scripts/harness-lint.sh`, rerun with this section appended (uncommitted): `harness-lint: clean (0 violations)`.
