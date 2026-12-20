@@ -150,7 +150,7 @@ The bar mounts no design-system `Wordmark`. The rules that hid the black one in 
 
 ## Amendment 1 (2026-12-19, at Implementation): the wordmark image is hidden from assistive technology
 
-Waiting for the owner's ratification, at the gate into Review.
+The owner ratified this amendment at the gate into Review, on 2026-12-19.
 
 AA6 (`test/tapestry-explorer-appearance-a11y.test.js`, story `tapestry-explorer-finish` #4) asks every Explorer image to carry a non-empty alt or `aria-hidden`. The design shell's image carries an empty alt alone, which Decision 1 copied, so the build failed AA6 on every Explorer page.
 
