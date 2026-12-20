@@ -8,6 +8,7 @@ import { isNonWordKind } from '@tapestry/explorerNonWord';
 import { isOutsideTapestry } from '@tapestry/explorerTapestry';
 import { partHead } from '@tapestry/explorerPart';
 import { isGraphFailure } from '@tapestry/explorerFailure';
+import { LOCK_CODES } from '@tapestry/explorerSafety';
 import { AdvancedShell } from './AdvancedPage';
 import FailurePanel from './FailurePanel';
 import GraphFailurePanel from './GraphFailurePanel';
@@ -22,6 +23,7 @@ import { Bars } from './Reading';
 import SeenFromSwitch from './SeenFromSwitch';
 import { Card } from './ds/Card';
 import ConfirmDelete, { DeleteControl } from './ConfirmDelete';
+import { useSafetyFollow } from './FirmwareSafetyContext';
 import { Sentence } from './ValidationNodes';
 import WordTabs from './WordTabs';
 import { IN, failureOf, readAnswer, useReadOne } from './readAll';
@@ -48,6 +50,10 @@ import useDeleteWord from './useDeleteWord';
  * Editing the word's fields (tapestry-explorer-change #20; ADR tapestry-explorer-change/0020 Decision 7): OneWord holds
  * `version` and `refreshWord()`, which the outlet hands on. Raising `version` reads the page again quietly, keeping what
  * it shows until the answer comes, and the check read, the Fields card's reads and describe-section read again with it.
+ *
+ * A change of firmware safety (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 § 4) reads a word's page
+ * again the same way, so every switch-following read under it follows, and drops the refusals a firmware lock gave from
+ * the card's memory, `placing`; an author's claim stays for the visit.
  */
 
 const PAGE = '/api/tapestry/graph/list-validation-nodes';
@@ -191,12 +197,16 @@ export default function WordPage() {
  * author's membership, whose lines show no "Remove {name} from {concept}" till the page loads again, and where focus
  * goes once the card has read again. OneWord is keyed by the node, so each word has its own; it outlives the Overview
  * remounting when a re-read moves the word between CheckedWord and UncheckedWord.
+ *
+ * `refused` maps each concept key to the refusal's code, so dropLocks() can forget the firmware locks' alone when the
+ * switch changes (ADR firmware-safety-switch/0003 § 4).
  */
 function usePlacingMemory() {
-  const [refused, setRefused] = useState(() => new Set());
+  const [refused, setRefused] = useState(() => new Map());
   const focus = useRef(null);
-  const refuse = useCallback((key) => setRefused((s) => new Set(s).add(key)), []);
-  return useMemo(() => ({ refused, refuse, focus }), [refused, refuse]);
+  const refuse = useCallback((key, code) => setRefused((m) => new Map(m).set(key, code)), []);
+  const dropLocks = useCallback(() => setRefused((m) => new Map([...m].filter(([, code]) => !LOCK_CODES.includes(code)))), []);
+  return useMemo(() => ({ refused, refuse, dropLocks, focus }), [refused, refuse, dropLocks]);
 }
 
 function OneWord({ nodeKey }) {
@@ -311,6 +321,13 @@ function OneWord({ nodeKey }) {
     quiet.current = true;
     setVersion((n) => n + 1);
   }, []);
+
+  // A change of firmware safety reads a word's page again quietly; a page still reading, or not a word's, has nothing
+  // to keep, and its own read stands.
+  useSafetyFollow(() => {
+    placing.dropLocks();
+    if (activePage.outcome === 'word') refreshWord();
+  });
 
   const readAgain = useCallback(() => {
     setPage({ outcome: 'reading', key: nodeKey, data: null });

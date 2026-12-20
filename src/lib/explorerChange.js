@@ -25,7 +25,7 @@
  * Story tapestry-explorer-change #6 (ADR tapestry-explorer-change/0006 Decisions 2 and 5) adds the offer under a
  * required Description:
  *   descriptionOffer({ entries, properties,     null, or { property, show }: show is offer, not-own, firmware or
- *     firmware, author, gone })                 alone, in update-property's order of refusals
+ *     firmware, author, gone, locked })         alone, in update-property's order of refusals
  *   authorWords(author, WORDS)                  CH70's {author}: "The instance's owner", or the key cut to 8
  *   notRequired(data, sectionKey, field)        a copy of describe-concept's answer with the field not required
  *   withoutRequired(problems, sectionKey, field) the problems without the field's required problem
@@ -35,6 +35,7 @@
  *   deleteAsks(role, data)                      whether a word's page asks delete-node's dry run if it may show
  *                                               "Delete {name}…": a writer, one of the instance's own words, an element
  *   deleteShown(answer)                         whether that dry run's answer shows the control: would-delete or blocked
+ *                                               (or a load-bearing refusal, firmware-safety-switch #3)
  *   deleteRows(data)                            the confirm card's list: { rows, more }, ten rows at most
  *   DELETE_ROWS_SHOWN                           those ten
  *   blockedFills(reason)                        CH137's { one, count, first } from a holds-elements reason
@@ -78,7 +79,8 @@
  *
  * Story tapestry-explorer-change #18 (ADR tapestry-explorer-change/0018 Decisions 3, 5 and 7 to 11) adds a concept's
  * properties:
- *   propertiesWriter({ role, authorAs, firmware }) none, not-own, firmware or controls, in update-property's order
+ *   propertiesWriter({ role, authorAs, firmware, locked }) none, not-own, firmware or controls, in update-property's
+ *                                               order
  *   propertyRows(rows, facts)                   each list-properties row's model, by tapestryKey: { primary, change,
  *                                               remove, locked, current, enumerates }
  *   theirsLine(rows, WORDS)                     CH164 for the rows another author made, or null
@@ -123,7 +125,7 @@
  *
  * Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decisions 2, 4 to 6 and 8 to 10) adds renaming
  * and deleting a concept:
- *   conceptControls(role, row)                  which of "Rename" and "Delete" a concept's title row shows, from
+ *   conceptControls(role, row, locked)          which of "Rename" and "Delete" a concept's title row shows, from
  *                                               list-concepts' identity facts: { rename, delete }
  *   renameDiff(names, typed)                    whether the typed Name and Plural differ from the concept's, cleaned and
  *                                               lowercased as update-concept stores them: { name, plural }
@@ -141,15 +143,20 @@
  *
  * Story tapestry-explorer-change #20 (ADR tapestry-explorer-change/0020 Decisions 4 to 6) adds editing a word:
  *   shortKey(pubkey)                            a public key's first 8 characters and "…"
- *   sectionEdit(answer, WORDS)                  from graph describe-section's answer: { control: true, form:
+ *   sectionEdit(answer, WORDS, locked)          from graph describe-section's answer: { control: true, form:
  *                                               { renamable, sentence, nameLine } } or { control: false, why }; why is
- *                                               CH250 or CH251 in runs, or null
+ *                                               CH250 or CH337 in runs, or null
  *   editRows({ properties, schema, sectionKey,  the edit form's rows: slug, name, description, then each field the JSON
  *     section, readOnly })                      Schema names in the section; input null for a read-only row
  *   editSlug(sectionSlug, openingName, typedName)  the slug a save will leave, by update-node's renamedJson rule
  *   editFieldsOf(rows, opening, values)         update-node's fields: only what changed; null for a field emptied
  *   editInputs({ node, concept, rows, opening,  update-node's body: node, concept, name when renamed, fields, and
  *     values, openingName, typedName, renamable, tolerate })  tolerate from "Save anyway" only
+ *
+ * Story firmware-safety-switch #3 (ADR firmware-safety-switch/0003 §§ 3 to 5 and 7) has the firmware branches follow
+ * firmware safety. conceptControls, propertiesWriter, descriptionOffer and sectionEdit take `locked`, which defaults to
+ * true, so a firmware fact hides a control only while safety is on; deleteShown shows the control for a load-bearing
+ * refusal; CH332 to CH338 stand in the seven retired sentences' places.
  *
  * The problem lines are the design guide's table. src/lib/explorerWords.js holds the same sentences as PROBLEM_LINES for
  * the words test; both are held to the guide by test/tapestry-explorer-change-lib.test.js (CL8, CW3). The limit words,
@@ -564,10 +571,12 @@ function nameBox(answer, ctx, WORDS) {
  * The offer under a required Description input, or null when the form shows no such input (no description entry, or
  * one that isn't required). `show` follows update-property's own order of refusals: `alone` once a refusal by a rule
  * came (`gone`) or while the author is unknown or none is recorded; `not-own` (CH70) for the owner's key or another
- * author's; `firmware` (CH71); `alone` with no description property key; else `offer` (CH19), with `property`, the
- * top-level description property's tapestryKey, which update-property takes.
+ * author's; `firmware` (CH332) while `locked`; `alone` with no description property key; else `offer` (CH19), with
+ * `property`, the top-level description property's tapestryKey, which update-property takes. `locked` defaults to true:
+ * a concept that comes with the firmware takes the offer only while firmware safety is off (ADR
+ * firmware-safety-switch/0003 § 3).
  */
-function descriptionOffer({ entries, properties, firmware, author, gone } = {}) {
+function descriptionOffer({ entries, properties, firmware, author, gone, locked = true } = {}) {
   const entry = (Array.isArray(entries) ? entries : []).find((e) => e && e.field === 'description');
   if (!entry || !entry.required) return null;
   const top = (Array.isArray(properties) ? properties : []).find((p) => isObject(p) && p.name === 'description' && Array.isArray(p.path) && p.path.length === 1);
@@ -576,7 +585,7 @@ function descriptionOffer({ entries, properties, firmware, author, gone } = {}) 
   if (gone) return { property, show: 'alone' };
   if (as === 'owner' || as === 'another') return { property, show: 'not-own' };
   if (as !== 'assistant') return { property, show: 'alone' };
-  if (firmware) return { property, show: 'firmware' };
+  if (firmware && locked) return { property, show: 'firmware' };
   if (!property) return { property, show: 'alone' };
   return { property, show: 'offer' };
 }
@@ -633,8 +642,13 @@ function deleteAsks(role, data) {
   return own && isObject(data.place) && data.place.as === DELETABLE_PLACE;
 }
 
-/** Whether the dry run's answer shows "Delete {name}…": the operation would take the word, or names what blocks it. */
+/**
+ * Whether the dry run's answer shows "Delete {name}…": the operation would take the word, or names what blocks it. A
+ * load-bearing refusal shows it too, so the press shows that refusal under the card's title (ADR
+ * firmware-safety-switch/0003 § 4; story 4 replaces that panel with its confirm).
+ */
 function deleteShown(answer) {
+  if (isObject(answer) && answer.kind === 'refused' && answer.code === 'load-bearing') return true;
   if (!isObject(answer) || answer.kind !== 'done' || !isObject(answer.data)) return false;
   return answer.data.outcome === 'would-delete' || answer.data.outcome === 'blocked';
 }
@@ -1128,13 +1142,15 @@ function badNameLine(input, reason, n, WORDS) {
 /**
  * Who sees what on the Properties card (Decision 5), in update-property's own order: none for a reader who may not
  * write or an author not known yet, none for no author on record (CH163 has none to name), not-own for the owner's
- * key or another author's (CH163), firmware (CH162), else controls.
+ * key or another author's (CH163), firmware (CH335) while `locked`, else controls. `locked` defaults to true: a concept
+ * that comes with the firmware takes the writer's controls only while firmware safety is off (ADR
+ * firmware-safety-switch/0003 § 3).
  */
-function propertiesWriter({ role, authorAs, firmware } = {}) {
+function propertiesWriter({ role, authorAs, firmware, locked = true } = {}) {
   if (!canChange('owner-and-admins', role) || authorAs === null || authorAs === undefined) return 'none';
   if (authorAs === 'none') return 'none';
   if (authorAs === 'owner' || authorAs === 'another') return 'not-own';
-  if (firmware === true) return 'firmware';
+  if (firmware === true && locked) return 'firmware';
   return 'controls';
 }
 
@@ -1224,7 +1240,7 @@ const PLACE_WORDS = {
   CH233: 'One of your own elements of **{concept}** is already named {name} ({key}), and two of your own elements of one concept cannot share a name. Open the other {name}, or choose another concept.',
   CH237: '**Saved.** {name} is no longer an element of **{concept}**.',
   CH238: ['The values {name} held for **{concept}** in {fields} went too. The change entry keeps them.', 'The value {name} held for **{concept}** in {field} went too. The change entry keeps that value.'],
-  CH242: 'Firmware makes {name} an element of **{concept}**, and reinstalling firmware would make {name} an element of **{concept}** again. Only a change to the firmware takes {name} out of **{concept}**.',
+  CH336: 'Firmware makes {name} an element of **{concept}**, so {name} leaves **{concept}** only while firmware safety is off.',
   CH243: "{author}'s letter makes {name} an element of **{concept}**, so the next read of that letter would make {name} an element of **{concept}** again.",
   CH244: '{name} is an element of **{concept}** through the set {set}, which the concept **{other}** reaches too. So taking {name} out of **{concept}** would take {name} out of **{other}** as well. Remove {name} from **{other}** instead, or change where {set} sits on the Sets tab of **{concept}**.',
 };
@@ -1318,7 +1334,7 @@ function takeOutRefusal(answer, ctx) {
   const title = fill(PLACE_WORDS.CH48[0], { name, concept });
   const mine = (sentence, ways, o = {}) => ({ title, sentence, ways, hide: !!o.hide, reread: !!o.reread });
   if (a.kind === 'refused') {
-    if (a.code === 'firmware-membership') return mine(fill(PLACE_WORDS.CH242, { name, concept }), [], { hide: true });
+    if (a.code === 'firmware-membership') return mine(fill(PLACE_WORDS.CH336, { name, concept }), [], { hide: true });
     if (a.code === 'author-claim' && typeof a.author === 'string' && a.author) {
       return mine(fill(PLACE_WORDS.CH243, { name, concept, author: cut8(a.author) }), [], { hide: true });
     }
@@ -1358,11 +1374,14 @@ function addRefusal(answer, ctx) {
  * Which controls a concept's title row shows (Decision 2): none for a reader who may not write or a row with no
  * identity facts; none for firmware's own (checked first, since it carries the assistant's key) or a concept the server
  * finds by its name; both for the assistant's; Delete alone for the owner's own key's or no author's; none for another's.
+ * `locked` defaults to true: firmware's own row takes the assistant's controls only while firmware safety is off (ADR
+ * firmware-safety-switch/0003 § 3). A row the server finds by its name stays without them, since that refusal is no
+ * firmware lock.
  */
-function conceptControls(role, row) {
+function conceptControls(role, row, locked = true) {
   const none = { rename: false, delete: false };
   if (!canChange('owner-and-admins', role) || !isObject(row) || typeof row.authorAs !== 'string') return none;
-  if (row.firmware === true || row.nameKeyed === true) return none;
+  if ((row.firmware === true && locked) || row.nameKeyed === true) return none;
   if (row.authorAs === 'assistant') return { rename: true, delete: true };
   if (row.authorAs === 'owner' || row.authorAs === 'none') return { rename: false, delete: true };
   return none;
@@ -1553,11 +1572,13 @@ function shortKey(pubkey) {
 /**
  * Whether a word's page shows "Edit {name}'s fields" (CH3), from graph describe-section's answer (Decision 4). With
  * fields yes: { control: true, form: { renamable, sentence, nameLine } }, the sentence under the title CH21 (another
- * author's) or CH252 (firmware's), the line under a plain name CH22 or CH253, each in runs. Else { control: false, why }:
- * CH250 for a section only the author's letter holds, CH251 for one only firmware's file holds, each in runs; null for
- * every other answer, a person node's and a placeholder's (owner decision 4), and no answer.
+ * author's) or CH252 (firmware's), the line under a plain name CH22 or CH338, each in runs. Else { control: false, why }:
+ * CH250 for a section only the author's letter holds, CH337 for one only firmware's file holds, each in runs; null for
+ * every other answer, a person node's and a placeholder's (owner decision 4), and no answer. `locked` defaults to true:
+ * CH252 stands only while firmware safety is on (ADR firmware-safety-switch/0003 § 3, decision 55). CH337 and CH338
+ * follow describe-section's `fields` and `rename`, which follow the switch already.
  */
-function sectionEdit(answer, WORDS) {
+function sectionEdit(answer, WORDS, locked = true) {
   const none = { control: false, why: null };
   if (!isObject(answer)) return none;
   const node = isObject(answer.node) ? answer.node : {};
@@ -1573,13 +1594,13 @@ function sectionEdit(answer, WORDS) {
       sentence = fillRuns(WORDS.CH21, { name, 'public key': key }, ['public key']);
       if (!renamable) nameLine = fillRuns(WORDS.CH22, { name, 'public key': key }, ['public key']);
     } else if (answer.whose === 'firmware') {
-      sentence = fillRuns(WORDS.CH252, { name });
-      if (!renamable) nameLine = fillRuns(WORDS.CH253, { name });
+      if (locked) sentence = fillRuns(WORDS.CH252, { name });
+      if (!renamable) nameLine = fillRuns(WORDS.CH338, { name });
     }
     return { control: true, form: { renamable, sentence, nameLine } };
   }
   if (answer.fields === 'not-own-node') return { control: false, why: fillRuns(WORDS.CH250, { name, 'public key': key, 'concept key': conceptKey }, ['public key', 'concept key']) };
-  if (answer.fields === 'firmware-node') return { control: false, why: fillRuns(WORDS.CH251, { name, 'concept key': conceptKey }, ['concept key']) };
+  if (answer.fields === 'firmware-node') return { control: false, why: fillRuns(WORDS.CH337, { name, 'concept key': conceptKey }, ['concept key']) };
   return none;
 }
 
@@ -1897,14 +1918,14 @@ function moveOutcome(answer) {
 const MOVE_FIXED = ['firmware-membership', 'author-claim'];
 
 /**
- * The failure panel's own sentence for a refused move (Decision 6): CH135 for firmware-membership, CH136 for
- * author-claim with the author cut to 8 and "…", each filled with { name, set }; null for any other outcome, which
- * ChangeFailure words (CH47, CH52, CH54).
+ * The failure panel's own sentence for a refused move (Decision 6): CH334 for firmware-membership (ADR
+ * firmware-safety-switch/0003 § 5), CH136 for author-claim with the author cut to 8 and "…", each filled with
+ * { name, set }; null for any other outcome, which ChangeFailure words (CH47, CH52, CH54).
  */
 function moveSentence(outcome, fills, WORDS) {
   if (!isObject(outcome) || outcome.kind !== 'refused') return null;
   const v = isObject(fills) ? fills : {};
-  if (outcome.code === 'firmware-membership') return fill(WORDS.CH135, { name: v.name, set: v.set });
+  if (outcome.code === 'firmware-membership') return fill(WORDS.CH334, { name: v.name, set: v.set });
   if (outcome.code === 'author-claim') return fill(WORDS.CH136, { name: v.name, set: v.set, author: cut8(v.author) });
   return null;
 }

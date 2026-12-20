@@ -4,6 +4,7 @@ import { WORDS, fill } from '@tapestry/explorerWords';
 import { boldWords } from './ChangeFailure';
 import ConceptBlocked from './ConceptBlocked';
 import ConfirmDelete, { DeleteControl } from './ConfirmDelete';
+import { useFirmwareSafety } from './FirmwareSafetyContext';
 import KindLine from './KindLine';
 import RenameConceptForm from './RenameConceptForm';
 import { useToast } from './ToastContext';
@@ -19,23 +20,36 @@ import { useTrailLinks } from './useTrail';
  * Renamed, the page patches its row and reads again (onRenamed); the head shows the toast (renameToast, or CH286 when
  * nothing changed) and returns focus to "Rename {concept}". The confirm card is ConfirmDelete over useDeleteConcept,
  * with conceptDeleteRows' rows, ConceptBlocked's reasons, and CH300 to CH302 for the refusals delete-concept words.
+ *
+ * Firmware's concept (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 §§ 3 and 6): the row's firmware
+ * fact counts only while the safety context reads `locked`, so the controls follow a change of the switch in place, with
+ * no second read. The confirm card's CH341 takes its second form, for a concept. The rename form, opened with safety off,
+ * stays open with what was typed when safety comes back on (ADR § 4, decision 54), so its gate is conceptControls with
+ * `locked: false`; its save then meets the lock. The confirm card follows its control.
  */
 
 const REFUSED = { 'shared-part': 'CH300', 'no-superset': 'CH301', 'too-many-relationships': 'CH302' };
 
 export default function ConceptHead({ row, conceptKey, role, onReadStatus, onRenamed }) {
   const name = typeof row.name === 'string' && row.name !== '' ? row.name : WORDS.X84;
-  const controls = conceptControls(role, row);
+  const { locked } = useFirmwareSafety();
+  const controls = conceptControls(role, row, locked);
+  // Decision 54 (ADR firmware-safety-switch/0003 § 4): the gate for a rename form that is already open.
+  const formStays = conceptControls(role, row, false).rename;
   const [formOpen, setFormOpen] = useState(false);
   // Raised to move focus to "Rename {concept}" once the render that draws it has run.
   const [focusRename, setFocusRename] = useState(0);
   const renameRef = useRef(null);
+  // A form kept open while safety came back on has no "Rename {concept}" to return to: focus goes to the title instead.
+  const titleRef = useRef(null);
   const { show } = useToast();
   const { link } = useTrailLinks();
   const card = useDeleteConcept({ conceptKey, name, shown: controls.delete, onReadStatus });
 
   useEffect(() => {
-    if (focusRename && renameRef.current) renameRef.current.focus();
+    if (!focusRename) return;
+    if (renameRef.current) renameRef.current.focus();
+    else if (titleRef.current) titleRef.current.focus();
   }, [focusRename]);
 
   const closeForm = () => { setFormOpen(false); setFocusRename((n) => n + 1); };
@@ -70,7 +84,7 @@ export default function ConceptHead({ row, conceptKey, role, onReadStatus, onRen
       <div className="explorer-head">
         <KindLine kind={WORDS.K3.kind} />
         <div className="explorer-title-row">
-          <h1 className="h2">{name}</h1>
+          <h1 className="h2" ref={titleRef} tabIndex={formStays && !controls.rename ? -1 : undefined}>{name}</h1>
           {controls.rename || controls.delete ? (
             <div className="explorer-title-controls">
               {controls.rename ? (
@@ -91,7 +105,7 @@ export default function ConceptHead({ row, conceptKey, role, onReadStatus, onRen
           ) : null}
         </div>
       </div>
-      {formOpen && controls.rename ? (
+      {formOpen && formStays ? (
         <RenameConceptForm concept={row} onReadStatus={onReadStatus} onRenamed={renamed} onCancel={closeForm} />
       ) : null}
       {card.open ? (
@@ -108,6 +122,7 @@ export default function ConceptHead({ row, conceptKey, role, onReadStatus, onRen
           listRows={conceptDeleteRows}
           blockedLines={blocked}
           refusedSentence={refused}
+          firmwareWords={WORDS.CH341[1]}
         />
       ) : null}
     </>

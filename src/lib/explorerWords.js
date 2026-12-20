@@ -449,9 +449,7 @@ const WORDS = {
   CH49: ["{name} keeps its name","Another element of **{concept}** is already named {new name}. Choose another name."],
   CH51: "{name} was made by {public key}. Only {public key} can change {name}.",
   CH250: "{public key} made {name} and published the section {concept key} in {name}'s JSON. Only {public key} can change the fields in the section {concept key}.",
-  CH251: "{name} comes with the firmware, and the firmware gives {name} the section {concept key}. Only a change to the firmware changes the fields in the section {concept key}.",
   CH252: "{name} comes with the firmware. Your changes extend the JSON that the firmware gives {name}, in this graph only. The firmware's own JSON does not change.",
-  CH253: "{name} comes with the firmware, so only a change to the firmware renames {name}.",
   CH254: "**Needs a change:** a word's name needs a letter or digit, at most 200 characters, and no control character or character that draws nothing.",
   CH255: "one of the elements of {concept}",
   CH256: "Clear {field}",
@@ -479,7 +477,6 @@ const WORDS = {
   CH68: "Nothing changed. The JSON Schema of the concept **{concept}** already lets each element leave its description empty.",
   CH69: "The JSON Schema of the concept **{concept}** still requires a description",
   CH70: "{author} made the concept **{concept}**, so the Explorer cannot change what the JSON Schema of the concept **{concept}** requires.",
-  CH71: "The concept **{concept}** comes with the firmware, so only reinstalling firmware changes what the JSON Schema of the concept **{concept}** requires.",
   // Story tapestry-explorer-change #7 (ADR tapestry-explorer-change/0007 Decision 7): deleting a word, as the words file
   // holds it (section 4.9). CH50 is [title, sentence]; CH137 is [one node, more]; CH142, the confirm card's tags row, is
   // [one, many], without the tags' names, which the dry run does not give.
@@ -552,7 +549,6 @@ const WORDS = {
   CH117: "**Saved.** {name} no longer sits in {parent}, and now sits in no set. Delete {name}, or put it in another set.",
   CH118: "Where {name} sits is unchanged",
   CH119: "{parent} is the only set {name} sits in, and {name} holds {count}. Put {name} in another set first, or empty it.",
-  CH120: "Firmware puts {name} in {parent}, and reinstalling firmware would put it back. Only a change to the firmware moves it.",
   CH121: "{author} put {name} in {parent}, so the next read of their sets would put it back.",
   CH122: "{name} holds {count}. Move them out, or delete them, first.",
   CH123: ["1 field takes its values from {name}, or names it. Change that field first.", "{count} fields take their values from {name}, or name it. Change those fields first."],
@@ -573,7 +569,6 @@ const WORDS = {
   CH132: "**Saved.** {name} moved from {set} to {to}.",
   CH133: "Nothing changed. {name} is already directly in {to}.",
   CH134: "{name} stays in {set}",
-  CH135: "Firmware puts {name} in {set}, and reinstalling firmware would put it back. Only a change to the firmware moves it.",
   CH136: "{author} put {name} in {set}, so the next read of their sets would put it back.",
   // Story tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015 Decision 11): making a concept, as the words
   // file holds it (section 4.9). CH147 is [many, one]; CH148 is [kind, the firmware's who]; CH150 is [title, line,
@@ -603,7 +598,6 @@ const WORDS = {
   // head of the Properties card).
   CH7: "Add a property",
   CH161: ["Delete {property}…","Delete {property}, a property of {concept}…"],
-  CH162: "The concept **{concept}** comes with the firmware, so only reinstalling firmware changes the properties of **{concept}**.",
   CH163: "{author} made the concept **{concept}**, so the Explorer cannot change the properties of **{concept}**.",
   CH164: ["{author} made the property node {property}, so the row of {property} has no controls.","Other authors made the property nodes {properties}, so the rows of {properties} have no controls."],
   CH165: "primary property",
@@ -689,7 +683,6 @@ const WORDS = {
   CH239: "Nothing changed. {name} was already not an element of **{concept}**.",
   CH240: "Close the notice that nothing changed for {name}",
   CH241: "**{concept}** is the only concept {name} is an element of, and every {kind} must be an element of at least one concept. To take {name} out of **{concept}**, add {name} to another concept first, or delete {name}.",
-  CH242: "Firmware makes {name} an element of **{concept}**, and reinstalling firmware would make {name} an element of **{concept}** again. Only a change to the firmware takes {name} out of **{concept}**.",
   CH243: "{author}'s letter makes {name} an element of **{concept}**, so the next read of that letter would make {name} an element of **{concept}** again.",
   CH244: "{name} is an element of **{concept}** through the set {set}, which the concept **{other}** reaches too. So taking {name} out of **{concept}** would take {name} out of **{other}** as well. Remove {name} from **{other}** instead, or change where {set} sits on the Sets tab of **{concept}**.",
   // Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decision 11): renaming and deleting a concept,
@@ -724,6 +717,33 @@ const WORDS = {
   CH301: "The concept **{concept}** has no superset, and the elements of a concept are found through its superset, so the graph cannot tell whether **{concept}** has elements. Nothing changed. Only the instance's owner can give **{concept}** a superset, outside the Explorer.",
   CH302: "Deleting the concept **{concept}** would remove more than 10,000 relationships, more than one delete removes. Nothing changed. Take elements, sets or properties out of **{concept}** first, so fewer go.",
   CH303: "Only the plural of the concept **{concept}** can change here. Its JSON holds no concept key, so the concept key {key} comes from its name. Its elements keep their fields under {key}. A new name would give **{concept}** a new concept key, and those fields would stop showing. Each element's JSON would still hold them.",
+  // Story firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 7): firmware safety and firmware's own items, as
+  // the words file holds them (section 4.9). CH320 [head, On, Off]; CH321 [on, off]; CH325 [the button, while sent];
+  // CH328 [title, unreached, settings, other]; CH329 [title, sentence]; CH339 [a node, a concept]; CH341 [a node or a
+  // set, a concept]. CH332 to CH338 stand in the places of CH71, CH120, CH135, CH162, CH242, CH251 and CH253, which
+  // retired 2026-12-20. Story 4's words, CH342 to CH353, stay out until story 4.
+  CH320: ["Firmware safety","On","Off"],
+  CH321: ["While safety is on, nobody can change firmware's own concepts, sets and elements.","Anyone who can write to this graph can change firmware's own concepts, sets and elements, agents included."],
+  CH322: "Only the owner of this graph can change firmware safety.",
+  CH323: "Turn firmware safety off?",
+  CH324: "Anyone who can write to this graph can then change firmware's own concepts, sets and elements. That means you, every admin, and every agent that writes for one of you. Safety stays off until you turn it on again.",
+  CH325: ["Turn safety off","Turning safety off…"],
+  CH326: "Keep safety on",
+  CH327: "Turning safety on…",
+  CH328: ["Firmware safety did not change","The Explorer could not reach the graph. Firmware safety is still {state}.","The graph could not read its own settings, so it changed nothing. Firmware safety is still {state}.","The graph refused the change. Firmware safety is still {state}."],
+  CH329: ["The Explorer could not read firmware safety","Until it can, the Explorer keeps firmware's own items locked."],
+  CH330: "Open firmware safety",
+  CH331: "Only the owner can turn firmware safety off.",
+  CH332: "The concept **{concept}** comes with the firmware, so what the JSON Schema of the concept **{concept}** requires changes only while firmware safety is off.",
+  CH333: "Firmware puts {name} in {parent}, so {name} moves only while firmware safety is off.",
+  CH334: "Firmware puts {name} in {set}, so {name} moves only while firmware safety is off.",
+  CH335: "The concept **{concept}** comes with the firmware, so the properties of **{concept}** change only while firmware safety is off.",
+  CH336: "Firmware makes {name} an element of **{concept}**, so {name} leaves **{concept}** only while firmware safety is off.",
+  CH337: "{name} comes with the firmware, and the firmware gives {name} the section {concept key}. The fields in the section {concept key} change only while firmware safety is off.",
+  CH338: "{name} comes with the firmware, so its name changes only while firmware safety is off.",
+  CH339: ["{name} comes with the firmware, so {name} changes only while firmware safety is off.","The concept **{concept}** comes with the firmware, so **{concept}** changes only while firmware safety is off."],
+  CH340: "Firmware safety came on after this page opened.",
+  CH341: ["{name} comes with the firmware, so the next firmware install puts {name} back.","The concept **{concept}** comes with the firmware, so the next firmware install puts **{concept}** back."],
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

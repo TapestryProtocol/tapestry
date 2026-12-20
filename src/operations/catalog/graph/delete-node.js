@@ -154,7 +154,7 @@ module.exports = {
     description: "The node as it was; outcome deleted or already-gone, or for a dry run would-delete or blocked; the concepts it was an element of (`concepts`); each relationship removed (`relationships`) and how many tags went with it; whether its letter and its cached copy remain; for a repeat, the entry that records its deletion; and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
-      required: ['outcome', 'node', 'concepts', 'relationships', 'tags', 'letterRemains', 'cacheRemains', 'deletion', 'reasons', 'change'],
+      required: ['outcome', 'node', 'concepts', 'relationships', 'tags', 'letterRemains', 'cacheRemains', 'deletion', 'reasons', 'firmware', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['deleted', 'already-gone', 'would-delete', 'blocked'], description: 'deleted, or already-gone when an entry records that it was deleted before; for a dry run, would-delete, or blocked when something is in its way' },
         node: NODE,
@@ -165,6 +165,7 @@ module.exports = {
         cacheRemains: { type: 'boolean', description: "Whether the store held a copy of its JSON (tapestryJsonUpdatedAt), which stays there until cache rebuild (to come); readers of the cache may still show it" },
         deletion: DELETION,
         reasons: { type: 'array', items: REASON, description: 'What is in its way, for a dry run that answers blocked; else empty' },
+        firmware: Removal.FIRMWARE,
         note: { type: 'string', description: 'In words: what went, and what stays' },
         change: CHANGE_ENTRY,
       },
@@ -217,7 +218,7 @@ module.exports = {
     }
     const { INIT, PROP, TERM } = S.aliases();
     const below = await read(D2, { key, types: [INIT, PROP, TERM] });
-    if (below.length && dryRun) return blockedOf(facts, n, conceptKeys, byKey, below);
+    if (below.length && dryRun) return blockedOf(facts, n, conceptKeys, byKey, below, !!file);
     if (below.length) {
       const many = below.length > CAP ? `more than ${count(CAP)} other nodes` : `${count(below.length)} other node${below.length === 1 ? '' : 's'}`;
       const first = firstFive(below);
@@ -245,7 +246,7 @@ module.exports = {
     );
     if (seen.size > CAP) throw tooMany(seen.size);
     const answered = removed.map(({ inside, ...r }) => r);
-    if (dryRun) return wouldDelete(facts, n, conceptsWere, answered, tags.length);
+    if (dryRun) return wouldDelete(facts, n, conceptsWere, answered, tags.length, !!file);
 
     // 8. The delete (Decision 10): each of its own tags, then it. The counts must be what was read.
     let nodesDeleted = 0;
@@ -272,7 +273,7 @@ module.exports = {
     // Firmware's own, let through by firmware safety off (ADR firmware-safety-switch/0002 § 5).
     if (file) notes.push(FS.FIRMWARE_NOTE);
     return {
-      data: { outcome: 'deleted', node: answerNode(facts), concepts: conceptsWere, relationships: answered, tags: tags.length, letterRemains, cacheRemains, deletion: null, reasons: [], note: notes.join(' ') },
+      data: { outcome: 'deleted', node: answerNode(facts), concepts: conceptsWere, relationships: answered, tags: tags.length, letterRemains, cacheRemains, deletion: null, reasons: [], firmware: !!file, note: notes.join(' ') },
       changes,
     };
   },
@@ -300,6 +301,8 @@ async function repeatOf(read, key) {
       cacheRemains: props.tapestryJsonUpdatedAt !== undefined && props.tapestryJsonUpdatedAt !== null,
       deletion,
       reasons: [],
+      // Whether the node was one of firmware's own, by its address (ADR firmware-safety-switch/0003 Amendment 1, item 3).
+      firmware: !!X.firmwareElementOf(facts.uuid),
       note: `${labelOf(facts)} was deleted at ${entry.at}, by ${whoOf(entry.by)}, through ${entry.operation}: its entry is ${entry.id}. Nothing changed.`,
     },
     changes: [],
@@ -312,8 +315,11 @@ const conceptsOf = (conceptKeys, byKey) => conceptKeys.map((c) => { const h = by
 /** The first five nodes below, as the holds-elements refusal and a blocked reason name them. */
 const firstFive = (below) => below.slice(0, 5).map((b) => (b.name ? `"${b.name}" (${b.tapestryKey})` : b.tapestryKey));
 
-/** A dry run's answer where other nodes are elements through the node (ADR tapestry-explorer-change/0001 Decision 3). */
-function blockedOf(facts, node, conceptKeys, byKey, below) {
+/**
+ * A dry run's answer where other nodes are elements through the node (ADR tapestry-explorer-change/0001 Decision 3).
+ * `firmware` says it is one of firmware's own (ADR firmware-safety-switch/0003 § 6).
+ */
+function blockedOf(facts, node, conceptKeys, byKey, below, firmware) {
   const ownKeys = R.ownKeys();
   const total = below.length;
   const many = total > CAP ? `More than ${count(CAP)} nodes are` : `${count(total)} node${total === 1 ? ' is' : 's are'}`;
@@ -330,14 +336,19 @@ function blockedOf(facts, node, conceptKeys, byKey, below) {
       cacheRemains,
       deletion: null,
       reasons: [{ code: HOLDS_ELEMENTS.code, kind: 'elements-through', count: total, nodes: below.slice(0, MAX_NAMED).map((b) => R.nodeOf(b, ownKeys)), message, clearedByWithLinks: false }],
+      firmware,
       note: `Nothing changed: a dry run. ${labelOf(facts)} can't be deleted until everything in reasons is out of the way.`,
     },
     changes: [],
   };
 }
 
-/** A dry run's answer where the delete would go: step 9's sentences, in "would" form (ADR tapestry-explorer-change/0001 Decision 4). */
-function wouldDelete(facts, node, concepts, relationships, tags) {
+/**
+ * A dry run's answer where the delete would go: step 9's sentences, in "would" form (ADR tapestry-explorer-change/0001
+ * Decision 4), FIRMWARE_NOTE aside, which a real delete alone says. `firmware` says the node is one of firmware's own
+ * (ADR firmware-safety-switch/0003 § 6).
+ */
+function wouldDelete(facts, node, concepts, relationships, tags, firmware) {
   const { letterRemains, cacheRemains } = remainsOf(facts, node);
   const key = facts.key;
   const notes = [`Nothing changed: a dry run. The same call without dryRun deletes ${labelOf(facts)}, with ${count(relationships.length)} relationship${relationships.length === 1 ? '' : 's'} and ${count(tags)} tag${tags === 1 ? '' : 's'}.`];
@@ -346,7 +357,7 @@ function wouldDelete(facts, node, concepts, relationships, tags) {
   if (cacheRemains) notes.push(`The store would keep the cached copy of its JSON under its tapestryKey, which its JSON page and GET /api/tapestry-key/${key} may still show until cache rebuild (to come) drops it.`);
   notes.push(`Its change entry would keep the whole node, which graph history would find by ${key}.`);
   return {
-    data: { outcome: 'would-delete', node: answerNode(facts), concepts, relationships, tags, letterRemains, cacheRemains, deletion: null, reasons: [], note: notes.join(' ') },
+    data: { outcome: 'would-delete', node: answerNode(facts), concepts, relationships, tags, letterRemains, cacheRemains, deletion: null, reasons: [], firmware, note: notes.join(' ') },
     changes: [],
   };
 }

@@ -3,10 +3,12 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords } from '@tapestry/explorerConcept';
 import { canChange, setBlockedLines, setChoices, setDeleteRows, setOutcome, setPlaces, strayRows } from '@tapestry/explorerChange';
+import { LOCK_CODES } from '@tapestry/explorerSafety';
 import { Card } from './ds/Card';
 import ConfirmDelete, { DeleteControl } from './ConfirmDelete';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
+import { useSafetyFollow } from './FirmwareSafetyContext';
 import MoreList from './MoreList';
 import NewSetForm from './NewSetForm';
 import Parts from './Parts';
@@ -37,6 +39,10 @@ import useTableView from './useTableView';
  * its own under the row; the second sends delete-set's dry run and opens the confirm (ConfirmDelete) there. One row card
  * stands at a time. A set an unlink left in no set keeps its row (explorerChange.strayRows) until it is deleted or put in
  * a set again. Each change reads the tab again, keeping what is open; a delete moves focus to the head row.
+ *
+ * A change of firmware safety (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 § 4) reads
+ * list-set-links again and forgets the set links a firmware lock refused (`refusedLinks`), so their take-outs come back
+ * when the new read allows them; a peer's refusal stays for the visit.
  */
 
 const LIST = '/api/tapestry/graph/list-sets';
@@ -78,6 +84,7 @@ export default function SetsTable() {
   // ── what is open, and where focus goes next ──
   const [formOpen, setFormOpen] = useState(false);
   const [open, setOpen] = useState(CLOSED);
+  // Each set's refused links this visit, { parent, code } by the set's key.
   const [refusedLinks, setRefusedLinks] = useState({});
   const head = useRef(null);
   const newControl = useRef(null);
@@ -103,6 +110,10 @@ export default function SetsTable() {
     }
   });
   const refresh = useCallback(() => { read.refresh(); setLinks.refresh(); }, [read.refresh, setLinks.refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  useSafetyFollow(() => {
+    setLinks.refresh();
+    setRefusedLinks((m) => Object.fromEntries(Object.entries(m).map(([k, list]) => [k, list.filter((r) => !LOCK_CODES.includes(r.code))])));
+  });
 
   // ── delete: the dry run, the confirm and the delete (Decision 9) ──
   const dry = useChange(DELETE);
@@ -185,7 +196,7 @@ export default function SetsTable() {
     const facts = (drawn.links || []).find((l) => l.tapestryKey === row.tapestryKey) || null;
     setStrays((s) => [...s.filter((x) => x.row.tapestryKey !== row.tapestryKey), { row, link: facts, parent }]);
   };
-  const refusedLink = (row, parent) => setRefusedLinks((m) => ({ ...m, [row.tapestryKey]: [...(m[row.tapestryKey] || []), parent] }));
+  const refusedLink = (row, parent, code) => setRefusedLinks((m) => ({ ...m, [row.tapestryKey]: [...(m[row.tapestryKey] || []), { parent, code }] }));
 
   // ── the new set's form (Decision 5) ──
   const closeForm = () => { setFormOpen(false); setFocus('new'); };
@@ -287,7 +298,7 @@ export default function SetsTable() {
           row={row}
           name={shown}
           outOf={place.outOf}
-          refused={refusedLinks[row.tapestryKey] || []}
+          refused={(refusedLinks[row.tapestryKey] || []).map((r) => r.parent)}
           choices={choices}
           childCount={drawn.rows.filter((r) => Array.isArray(r.inside) && r.inside.some((h) => h.tapestryKey === row.tapestryKey)).length}
           concept={concept}
@@ -296,7 +307,7 @@ export default function SetsTable() {
           deleteShown={place.remove}
           onChanged={refresh}
           onLeft={(parent) => leftNoSet(row, parent)}
-          onRefusedLink={(parent) => refusedLink(row, parent)}
+          onRefusedLink={(parent, code) => refusedLink(row, parent, code)}
           onDelete={() => startDelete(row)}
           onReadStatus={onReadStatus}
         />

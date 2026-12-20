@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { conceptsPath } from '@tapestry/explorerAddress';
 import { deleteAsks, deleteOutcome, deleteShown } from '@tapestry/explorerChange';
 import { WORDS } from '@tapestry/explorerWords';
+import { useSafetyFollow } from './FirmwareSafetyContext';
 import { useGraph } from './GraphContext';
 import { useToast } from './ToastContext';
 import useChange from './useChange';
@@ -24,6 +25,9 @@ import { useTrailLinks } from './useTrail';
  * The card's state machine (one dry run and one delete out at a time, stale answers dropped, the focus moves, an
  * answer after the page has gone) is useConfirmDelete's, which a concept's delete shares (tapestry-explorer-change #11;
  * ADR tapestry-explorer-change/0011 Decision 8).
+ *
+ * A change of firmware safety reads the word's page again, and so sends the check again (story firmware-safety-switch
+ * #3; ADR firmware-safety-switch/0003 § 4). That re-read keeps an open card open, unless the new check hides the control.
  */
 
 const DELETE = '/api/tapestry/graph/delete-node';
@@ -64,11 +68,15 @@ export default function useDeleteWord({ nodeKey, data, role, name, onReadStatus 
   // as useChange sends one call at a time, and gives null).
   const sendCheck = check.send;
   const mounted = useRef(true);
+  // Set by a change of the switch, and spent by the re-read of the word that change sends.
+  const followed = useRef(false);
+  useSafetyFollow(() => { followed.current = true; });
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
   useEffect(() => {
+    followed.current = false;
     if (!asks) return;
     sendCheck({ node: nodeKey, dryRun: true }).then((a) => {
       if (!mounted.current || !a) return;
@@ -79,7 +87,8 @@ export default function useDeleteWord({ nodeKey, data, role, name, onReadStatus 
       if (!s && phaseNow.current !== 'sending') closeCard();
     });
     // The word read again, or the reader's role changed: a card still open belongs to the last reading, so it closes.
-    return () => { if (phaseNow.current !== 'sending') closeCard(); };
+    // A re-read a change of the switch sent leaves it to the new check.
+    return () => { if (!followed.current && phaseNow.current !== 'sending') closeCard(); };
   }, [asks, nodeKey, data, sendCheck, onReadStatus, closeCard, phaseNow]);
 
   // CH47's concept: the first protected concept the refusal names that the word is an element of, else its first.

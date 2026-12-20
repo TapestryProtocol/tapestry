@@ -3737,3 +3737,97 @@
     width: 100%;
   }
 }
+
+/* ── Firmware safety: the group in the account menu, and the lock line (firmware-safety-switch #3; ADR
+   firmware-safety-switch/0003 §§ 2 and 6; design guide, "Firmware safety, and firmware's own items"). Tokens only, no
+   new token, no motion; nothing red but a failure panel. ── */
+
+/* The group, top to bottom: the head (the "Searching as" label's look), the switch or what stands in its place, the
+   confirm or a failure panel, then CH321 and CH322. It sits in the menu's own section, under its hairline. */
+.explorer .explorer-safety {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+.explorer .explorer-safety p {
+  margin: 0;
+}
+/* While the Explorer reads the switch: one bar of 120 by 16 px in its place. */
+.explorer .explorer-safety-bar {
+  width: 120px;
+}
+/* The switch: one 44 px row of two halves in the look of the "Searching as" pair, the half in force pressed. */
+.explorer .explorer-safety-switch {
+  display: flex;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: none;
+  font: var(--text-body-small);
+  cursor: pointer;
+}
+.explorer .explorer-safety-switch > span {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-h);
+  border: var(--line-1) solid var(--text-link);
+  color: var(--text-link);
+}
+.explorer .explorer-safety-switch > span:first-child {
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+}
+.explorer .explorer-safety-switch > span:last-child {
+  margin-left: calc(-1 * var(--line-1));
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+}
+/* "Turning safety on…" stands alone across the row. */
+.explorer .explorer-safety-switch > span:only-child {
+  margin-left: 0;
+  border-radius: var(--radius-lg);
+}
+.explorer .explorer-safety-switch > span.is-active {
+  border-color: var(--text-muted);
+  background: var(--surface-muted);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+/* An admin's switch, and the owner's while a change is out: the muted look of a control a reader cannot use now. */
+.explorer .explorer-safety-switch:disabled,
+.explorer .explorer-safety-switch[aria-disabled="true"] {
+  cursor: default;
+}
+.explorer .explorer-safety-switch:disabled > span,
+.explorer .explorer-safety-switch[aria-disabled="true"] > span {
+  border-color: var(--text-muted);
+  color: var(--text-muted);
+}
+/* The confirm under the switch: the confirm card's look at the menu's width, 16 px padding, 12 px between items. */
+.explorer .explorer-safety-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+}
+.explorer .explorer-safety-confirm-title {
+  font-weight: var(--font-weight-semibold);
+}
+/* CH329 and CH328: the failure panel in its strip form, at the menu's width. */
+.explorer .explorer-safety-panel {
+  max-width: none;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+}
+
+/* The lock line: a lock sentence, then CH340, then CH330 or CH331, inline inside a panel's sentence or a caption. CH330
+   follows on the sentence's line where it fits and falls under it at its left edge where it doesn't. */
+.explorer .explorer-lock-line > .explorer-text-control {
+  padding-inline: 0;
+}

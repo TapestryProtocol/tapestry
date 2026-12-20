@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { answerOf } from '@tapestry/explorerChange';
+import { LOCK_CODES } from '@tapestry/explorerSafety';
+import { useFirmwareSafety } from './FirmwareSafetyContext';
 import { useToast } from './ToastContext';
 
 /**
@@ -14,18 +16,27 @@ import { useToast } from './ToastContext';
  *
  * With { keepToast: true } the call is a check, not a change (ADR tapestry-explorer-change/0007 Decision 8): a word's
  * page asks delete-node's dry run whether "Delete {name}…" shows, and that leaves the toast as it is.
+ *
+ * A firmware lock's refusal (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 § 5) resolves to the
+ * answer with `lock: { code, sentOff }`: `sentOff` says the page read firmware safety off when the change was sent, so
+ * the panel adds CH340. Then the switch has moved since the page read it, so the safety state is read again, and the
+ * page follows its new version. A lock refusal sent while the page read safety on is expected, and reads nothing again.
  */
 export default function useChange(path, { keepToast = false } = {}) {
   const [state, setState] = useState('idle');
   const busy = useRef(false);
   const live = useRef(true);
   const { clear } = useToast();
+  // Read through a ref, so send keeps its identity when the switch moves and no caller's effect runs again for it.
+  const safety = useRef(null);
+  safety.current = useFirmwareSafety();
   useEffect(() => () => { live.current = false; }, []);
   const send = useCallback(async (inputs) => {
     if (busy.current) return null;
     busy.current = true;
     if (!keepToast) clear();
     setState('sending');
+    const sentOff = !safety.current.locked;
     let status = 0;
     let body = null;
     let failed = null;
@@ -43,7 +54,10 @@ export default function useChange(path, { keepToast = false } = {}) {
     }
     busy.current = false;
     if (live.current) setState('idle');
-    return answerOf(status, body, failed);
+    const answer = answerOf(status, body, failed);
+    if (answer.kind !== 'refused' || !LOCK_CODES.includes(answer.code)) return answer;
+    if (sentOff) safety.current.recheck();
+    return { ...answer, lock: { code: answer.code, sentOff } };
   }, [path, clear, keepToast]);
   return { state, sending: state === 'sending', send };
 }
