@@ -1488,9 +1488,12 @@ test('K6: OAuth store file is mode 0600 (dir 0700) and stores zero plaintext cod
     assert(!raw.includes(pair.post.event.id), 'store file must NOT contain plaintext pairing event id');
     assert(!raw.includes(pair.token) && !rawInbox.includes(pair.token), 'disk files must NOT contain plaintext pairing link token');
     const plainCode = pair.code.replace(/-/g, '');
+    const unsaltedCodeHash = crypto.createHash('sha256').update(plainCode).digest('hex');
     assert(!raw.includes(pair.code) && !rawInbox.includes(pair.code)
       && !raw.toUpperCase().includes(plainCode) && !rawInbox.toUpperCase().includes(plainCode),
       'disk files must NOT contain plaintext pairing code');
+    assert(!raw.includes(unsaltedCodeHash) && !rawInbox.includes(unsaltedCodeHash),
+      'disk files must bind codeHash to the link token rather than storing an unsalted SHA-256 of the pairing code');
     assert(!raw.includes(cookieVal) && !rawInbox.includes(cookieVal), 'disk files must NOT contain plaintext pairing cookie value');
     // Verify hashes ARE persisted
     const parsed = JSON.parse(raw);
@@ -2705,6 +2708,21 @@ test('P1: unpaired browser is refused on GET and POST /oauth/authorize with no c
     const crossBrowserPost = await approveConsent(mcp.origin, pageA, OWNER, { pairCookie: pairB.cookie });
     assert(crossBrowserPost.status === 403 && !/code=/.test(crossBrowserPost.text), `cross-browser POST must be refused 403; got ${crossBrowserPost.status}`);
 
+    // Paired GET /oauth/authorize refuses speculative prefetch/preview headers without creating a pending consent slot.
+    for (const hdr of [
+      { 'Sec-Purpose': 'prefetch' },
+      { Purpose: 'prefetch' },
+      { 'X-Purpose': 'preview' },
+      { 'X-Moz': 'prefetch' },
+    ]) {
+      const pfAuth = await fetch(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }), {
+        redirect: 'manual',
+        headers: { Cookie: pairA.cookie, ...hdr },
+      });
+      assert(pfAuth.status === 400 && !pfAuth.headers.get('set-cookie'),
+        `paired GET /oauth/authorize with prefetch header ${show(hdr)} must be refused 400 without Set-Cookie; got ${pfAuth.status}`);
+    }
+
     // None of those refused attempts spent browser A's pending request: browser A can still approve.
     const okA = await approveConsent(mcp.origin, pageA, OWNER);
     assert(okA.status === 200 && /code=/.test(okA.json.redirect_to), `paired browser A must still approve; got ${okA.status} ${okA.text}`);
@@ -3634,10 +3652,15 @@ test('E2: per-caller rate limiter groups IPv6 by /64 and /48, resists self-reset
     assert(tokRes.status === 200 && JSON.parse(tokRes.body).access_token,
       `authorized client must survive distinct-IP flood and complete token exchange 200; got ${tokRes.status} ${tokRes.body}`);
 
-    // Plaintext registrant IP addresses must NOT be stored on disk in mcp-oauth.json.
+    // Plaintext registrant IP addresses AND unsalted SHA-256 prefixes of registrant IPs must NOT be stored on disk.
     const rawStore = fs.readFileSync(withHdrStore, 'utf8');
+    const unsaltedIpPrefix = crypto.createHash('sha256').update('198.51.100.9').digest('hex').slice(0, 16);
     assert(!rawStore.includes('203.0.113.7') && !rawStore.includes('198.51.100.'),
       'store file must not persist plaintext registrant IP addresses');
+    assert(!rawStore.includes(unsaltedIpPrefix),
+      'store file must key callerKeyHash with a secret HMAC rather than an unsalted reversible SHA-256 prefix');
+    assert(!rawStore.includes('"authorizedAt"'),
+      'store file must not persist redundant authorizedAt stamps (pending consent and live auth codes protect clients)');
 
     const p2 = listeningPortOf(withoutHdr.proc);
     assert((await regVia(p2, '198.51.100.1')).status === 201, 'unset #1');
