@@ -740,6 +740,75 @@ test('SR36: view defaults to full, rejects invalid view, and pages through view=
     `lean paging visits the exact same keys in the same order; full=${show(fullKeys)}, lean=${show(leanKeys)}`);
 });
 
+test('SR37: bare numbers in a query do not match timestamp fields, while still matching names, descriptions and prose fields', () => {
+  const X = require(path.join(ROOT, 'src/operations/catalog/graph/_search.js'));
+  const tsSeed = seedSearch();
+  const s = tsSeed.state;
+  const addRec = (id, name, fields, desc = null) => {
+    const key = crypto.randomUUID();
+    const node = { eid: s.nextEid++, labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { tapestryKey: key, kind: 39999, uuid: `39999:${TA}:${id}`, name, pubkey: TA } };
+    s.nodes.push(node);
+    const wrapper = { word: { slug: id, name, title: name, wordTypes: ['word', 'record'] }, record: fields };
+    const jTag = { eid: s.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { tapestryKey: crypto.randomUUID(), type: 'json', value: JSON.stringify(wrapper) } };
+    const nTag = { eid: s.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { tapestryKey: crypto.randomUUID(), type: 'name', value: name } };
+    s.nodes.push(jTag, nTag);
+    s.rels.push({ eid: s.nextEid++, type: 'HAS_TAG', from: node.eid, to: jTag.eid, props: {} });
+    s.rels.push({ eid: s.nextEid++, type: 'HAS_TAG', from: node.eid, to: nTag.eid, props: {} });
+    if (desc !== null) {
+      const dTag = { eid: s.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { tapestryKey: crypto.randomUUID(), type: 'description', value: desc } };
+      s.nodes.push(dTag);
+      s.rels.push({ eid: s.nextEid++, type: 'HAS_TAG', from: node.eid, to: dTag.eid, props: {} });
+    }
+    s.rels.push({ eid: s.nextEid++, type: 'HAS_ELEMENT', from: tsSeed.eids.ruleSuperset, to: node.eid, props: {} });
+    return key;
+  };
+
+  // Unrelated records that only carry dates/numbers inside timestamp fields.
+  const onlyIso = addRec('ts-iso', 'Cache refresh', { timestamp: '2026-12-19T14:30:00Z', summary: 'Refreshed local cache.' });
+  const onlyCreated = addRec('ts-created', 'Queue tuning', { created: '2026-12-19T08:12:00-05:00', updated: '2026-12-20 03:30:00', summary: 'Tuned worker queue.' });
+  const onlyWhen = addRec('ts-when', 'Index check', { when: '2026-12-19', summary: 'Checked fulltext index.' });
+  const onlyEpoch = addRec('ts-epoch', 'Epoch log', { created_at: '1766154600', summary: 'Logged heartbeat.' });
+  const onlyTextDate = addRec('ts-month', 'December check', { created: 'December 19, 2026', summary: 'Monthly routine.' });
+
+  // Records with dates/numbers in name, description, or prose fields (MUST still match).
+  const inProse = addRec('in-prose', 'Release note', { timestamp: '2026-12-20T01:00:00Z', summary: 'Merged PR 512 on 2026-12-19 after review.' });
+  const inName = addRec('in-name', 'Notes 2026-12-19', { timestamp: '2026-12-20T01:00:00Z', summary: 'Daily wrap.' });
+  const inDesc = addRec('in-desc', 'Deploy log', { timestamp: '2026-12-20T01:00:00Z', summary: 'Routine deploy.' }, 'Deployed on 2026-12-19 cleanly.');
+
+  const f = fileOf(tsSeed);
+  const res = runOver(f, [
+    get('date-only', 'owner', { q: '2026-12-19', limit: 50 }),
+    get('year-only', 'owner', { q: '2026', limit: 50 }),
+    get('day-only', 'owner', { q: '19', limit: 50 }),
+    get('epoch-only', 'owner', { q: '1766154600', limit: 50 }),
+    get('pr-num', 'owner', { q: '512', limit: 50 }),
+    get('mixed', 'owner', { q: 'review 2026-12-19', limit: 50 }),
+    get('month-word', 'owner', { q: 'December', limit: 50 }),
+  ]);
+
+  const keysOf = (id) => ok(res, id).matches.map((m) => m.tapestryKey);
+  const tsOnly = [onlyIso, onlyCreated, onlyWhen, onlyEpoch, onlyTextDate];
+
+  for (const id of ['date-only', 'year-only', 'day-only']) {
+    const got = keysOf(id);
+    for (const k of tsOnly) assert(!got.includes(k), `${id} must not match timestamp-only record ${k}; got ${show(got)}`);
+    for (const k of [inProse, inName, inDesc]) assert(got.includes(k), `${id} must still match name/description/prose record ${k}; got ${show(got)}`);
+  }
+  assert(keysOf('epoch-only').length === 0, `epoch digits in created_at must not match bare number query; got ${show(keysOf('epoch-only'))}`);
+  assert(show(keysOf('pr-num')) === show([inProse]), `bare number 512 matches prose field; got ${show(keysOf('pr-num'))}`);
+  const mixed = ok(res, 'mixed');
+  const mixedKeys = mixed.matches.map((m) => m.tapestryKey);
+  assert(mixedKeys[0] === inProse && show(mixed.matches[0].words) === show(['review', '2026', '12', '19']), `prose match ranks first with all query words; got ${show(mixed.matches[0])}`);
+  assert(show(sorted(mixedKeys)) === show(sorted([inProse, inName, inDesc])), `mixed query matches only name/description/prose hits and zero timestamp-only records; got ${show(mixedKeys)}`);
+  assert(keysOf('month-word').includes(onlyTextDate), `non-numeric word "December" still matches text inside created field; got ${show(keysOf('month-word'))}`);
+
+  // Direct unit check on _search.js holds/check helpers.
+  const qDate = X.words('2026-12-19');
+  const row = { name: 'Plain title', description: null, json: JSON.stringify({ record: { timestamp: '2026-12-19T14:30:00Z', body: 'Nothing numeric here.' } }) };
+  assert(X.holds(row, qDate.words, qDate.forms).held.size === 0, 'holds() ignores bare numbers in ISO timestamp field');
+  assert(X.check(row, qDate.words, qDate.forms) === null, 'check() returns null when only timestamp field has the bare numbers');
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
 module.exports = { run };

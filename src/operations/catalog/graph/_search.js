@@ -173,17 +173,44 @@ const mayHold = (text, owners) => {
   return false;
 };
 
+/** A bare number word segment: digits only (e.g. "2026", "12", "19"). */
+const BARE_NUMBER = /^\d+$/;
+
+/** An ISO-8601 date or timestamp string value (e.g. "2026-12-19", "2026-12-19T14:30:00Z"). */
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/i;
+
+/** Leaf JSON field names that hold timestamps even when formatted as epoch digits or prose dates. */
+const TIMESTAMP_FIELD_NAMES = Object.freeze(new Set([
+  'timestamp', 'created', 'updated', 'createdat', 'updatedat', 'created_at', 'updated_at',
+]));
+
+/** Whether a text entry from textsOf(row) is a JSON timestamp field (never name or description). */
+function isTimestampEntry(entry) {
+  if (!entry || entry.field === 'name' || entry.field === 'description') return false;
+  if (ISO_TIMESTAMP.test(entry.text.trim())) return true;
+  const dot = entry.field.lastIndexOf('.');
+  const leaf = (dot >= 0 ? entry.field.slice(dot + 1) : entry.field).toLowerCase();
+  return TIMESTAMP_FIELD_NAMES.has(leaf);
+}
+
 /**
  * The words a row holds, for the order and the counts (Decision 3), read only as far as needed: its texts in order,
  * stopping once it holds every word. → { held, every }: the words held, and whether they are all of them. A row that
- * holds none is no match: the index found it only by a JSON key, or the word section's boilerplate.
+ * holds none is no match: the index found it only by a JSON key, the word section's boilerplate, or a bare number in a
+ * timestamp field.
  */
 function holds(row, list, forms) {
   const owners = ownersOf(list, forms);
+  const onlyBareNumbers = list.every((w) => BARE_NUMBER.test(w));
   const held = new Set();
   for (const t of textsOf(row)) {
+    const skipNumbers = isTimestampEntry(t);
+    if (skipNumbers && onlyBareNumbers) continue;
     if (!mayHold(t.text, owners)) continue;
-    for (const s of segments(t.text)) for (const w of owners.get(s.w) || []) held.add(w);
+    for (const s of segments(t.text)) {
+      if (skipNumbers && BARE_NUMBER.test(s.w)) continue;
+      for (const w of owners.get(s.w) || []) held.add(w);
+    }
     if (held.size === list.length) break;
   }
   return { held, every: held.size === list.length };
@@ -191,16 +218,19 @@ function holds(row, list, forms) {
 
 /**
  * The check (Decision 3), whole, for a match on the page: a row is a match when one of its texts holds a word, or one
- * of its forms. → { words, field, passage } or null: the words it holds, in q's order; the field of the text holding
- * the most of them, the first on a tie; its passage.
+ * of its forms (excluding bare numbers inside timestamp fields). → { words, field, passage } or null: the words it
+ * holds, in q's order; the field of the text holding the most of them, the first on a tie; its passage.
  */
 function check(row, list, forms) {
   const owners = ownersOf(list, forms);
+  const onlyBareNumbers = list.every((w) => BARE_NUMBER.test(w));
   const held = new Set();
   let best = null;
   for (const t of textsOf(row)) {
+    const skipNumbers = isTimestampEntry(t);
+    if (skipNumbers && onlyBareNumbers) continue;
     if (!mayHold(t.text, owners)) continue;
-    const hits = segments(t.text).filter((s) => owners.has(s.w));
+    const hits = segments(t.text).filter((s) => owners.has(s.w) && !(skipNumbers && BARE_NUMBER.test(s.w)));
     if (!hits.length) continue;
     const here = new Set();
     for (const h of hits) for (const w of owners.get(h.w)) here.add(w);
@@ -230,6 +260,6 @@ function after(item, position) {
 }
 
 module.exports = {
-  BOUND, MAX_Q, PASSAGE, LEAD, STOP_WORDS, BAD_QUERY,
-  segments, formsOf, words, luceneOf, textsOf, passageOf, holds, check, order, isPosition, after,
+  BOUND, MAX_Q, PASSAGE, LEAD, STOP_WORDS, BAD_QUERY, BARE_NUMBER, ISO_TIMESTAMP, TIMESTAMP_FIELD_NAMES,
+  segments, formsOf, words, luceneOf, textsOf, isTimestampEntry, passageOf, holds, check, order, isPosition, after,
 };
