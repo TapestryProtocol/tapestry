@@ -12,7 +12,7 @@
  *
  *   T1–T4   tools come from the instance's list at run time: names, descriptions, schemas, hints   [AC1; ADR 0001 D1, D7]
  *   G1–G4   reads-only default, never-offered exclusions, refusal of unoffered calls               [AC2; ADR 0001 D4, D6]
- *   C1–C7   calling tools, compact raw JSON answers, paging without auto-follow, refusals & errors [AC3; ADR 0001 D8]
+ *   C1–C8   calling tools, compact raw JSON answers, MCP lean/page defaults, paging, refusals     [AC3; ADR 0001 D8]
  *   S1–S6   sign-in, session reuse, repeated 401 retry, declared 401, CLI config, startup errors   [AC4; ADR 0001 D2, D3]
  *   N1–N2   MCP instructions generated from clients/cli/skill/SKILL.md and drift detection         [AC5]
  *   W1–W10  gated write phases (Story 2, ADR mcp-server/0002): off default, phase-1, phase-2,
@@ -901,6 +901,73 @@ test('C7: tool answers and errors return compact JSON without pretty-print inden
   }
 });
 
+test('C8: MCP defaults read tools to view=lean and a smaller page from the operations list, letting callers ask for full or larger pages', async () => {
+  const viewAndPage = {
+    'graph/view-and-page.js': declSource({
+      ...BASE,
+      group: 'graph',
+      name: 'view-and-page',
+      summary: 'Fixture paged read with view option',
+      inputs: {
+        view: { schema: { type: 'string', enum: ['full', 'lean'], default: 'full' }, required: false, description: 'Answer shape' },
+        limit: { schema: { type: 'integer', minimum: 1, maximum: 200, default: 50 }, required: false, description: 'Page size' },
+        cursor: { schema: { type: 'string' }, required: false, description: 'Cursor' },
+      },
+    }, {
+      run: 'async run(inputs) { return { view: inputs.view, limit: inputs.limit }; }',
+    }),
+  };
+  const inst = await startInstance('fixture-defaults', { files: fixtureCatalog(viewAndPage) });
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: inst.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const { tools } = await mcp.client.listTools();
+    const vp = tools.find((t) => t.name === 'graph_view_and_page');
+    assert(vp, 'graph_view_and_page must be listed');
+    assert(vp.inputSchema.properties.view.default === 'lean', `view schema default must be lean; got ${show(vp.inputSchema.properties.view)}`);
+    assert(/full/i.test(vp.inputSchema.properties.view.description || ''), `view description must tell model how to ask for full; got ${show(vp.inputSchema.properties.view)}`);
+    assert(vp.inputSchema.properties.limit.default === 10, `paged limit default must be 10; got ${show(vp.inputSchema.properties.limit)}`);
+
+    // Default call receives view=lean and limit=10.
+    const defRes = await mcp.client.callTool({ name: 'graph_view_and_page', arguments: {} });
+    assert(!defRes.isError, `default call must succeed; got ${show(defRes)}`);
+    assert(same(json(textOf(defRes)).data, { view: 'lean', limit: 10 }), `expected view=lean and limit=10; got ${textOf(defRes)}`);
+
+    // Explicit caller override passes through unchanged.
+    const fullRes = await mcp.client.callTool({ name: 'graph_view_and_page', arguments: { view: 'full', limit: 25 } });
+    assert(!fullRes.isError, `explicit full call must succeed; got ${show(fullRes)}`);
+    assert(same(json(textOf(fullRes)).data, { view: 'full', limit: 25 }), `expected view=full and limit=25; got ${textOf(fullRes)}`);
+
+    // Invalid view still reaches the instance and is refused by the instance.
+    const badRes = await mcp.client.callTool({ name: 'graph_view_and_page', arguments: { view: 'bogus' } });
+    assert(badRes.isError === true && textOf(badRes).includes('invalid-input'), `invalid view refused by instance; got ${show(badRes)}`);
+
+    // Older/non-paged read without view or with small limit (graph_echo_inputs: limit default 3, no cursor) stays untouched.
+    const echoTool = tools.find((t) => t.name === 'graph_echo_inputs');
+    assert(echoTool.inputSchema.properties.limit.default === 3, `non-paged small limit stays 3; got ${show(echoTool.inputSchema.properties.limit)}`);
+    const echoRes = await mcp.client.callTool({ name: 'graph_echo_inputs', arguments: { text: 'compat' } });
+    assert(!echoRes.isError && json(textOf(echoRes)).data.inputs.limit === 3, `graph_echo_inputs gets its own default 3; got ${textOf(echoRes)}`);
+  } finally {
+    await mcp.close();
+  }
+
+  // Real catalog advertises defaults generically on graph_search, graph_describe_node and paged reads.
+  const realMcp = await connectMcp({ TAPESTRY_INSTANCE: REAL.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const { tools } = await realMcp.client.listTools();
+    const search = tools.find((t) => t.name === 'graph_search');
+    const desc = tools.find((t) => t.name === 'graph_describe_node');
+    const concepts = tools.find((t) => t.name === 'graph_list_concepts');
+    assert(search && search.inputSchema.properties.view.default === 'lean' && search.inputSchema.properties.limit.default === 10,
+      `real graph_search gets view=lean and limit=10; got ${show(search && search.inputSchema.properties)}`);
+    assert(desc && desc.inputSchema.properties.view.default === 'lean',
+      `real graph_describe_node gets view=lean; got ${show(desc && desc.inputSchema.properties)}`);
+    assert(concepts && concepts.inputSchema.properties.limit.default === 10,
+      `real paged read graph_list_concepts gets limit=10; got ${show(concepts && concepts.inputSchema.properties)}`);
+  } finally {
+    await realMcp.close();
+  }
+});
+
 // ── S: Sign-in, session reuse, 401 retry, CLI configuration (AC4; ADR 0001 D2, D3) ──────────────────────────────
 
 test('S1: signs in once with the agent key and reuses the session across tool calls (AC4; ADR 0001 D2)', async () => {
@@ -1580,6 +1647,53 @@ test('U7: formatToolError and all formatOperationResult branches emit compact JS
     const parsed = json(txt);
     assert(parsed !== null, `${label}: must emit valid JSON; got ${show(txt)}`);
     assert(txt === JSON.stringify(parsed), `${label}: must emit compact JSON without indentation; got ${show(txt)}`);
+  }
+});
+
+test('U8: MCP input defaults live in one place in mapping.js with zero per-tool special cases', async () => {
+  const m = await mapping();
+  assert(typeof m.mcpDefaultForInput === 'function' && m.MCP_DEFAULTS && m.MCP_DEFAULTS.view === 'lean' && m.MCP_DEFAULTS.pageLimit === 10,
+    'mapping.js exports MCP_DEFAULTS and mcpDefaultForInput');
+  const readOp = op({
+    name: 'any-read',
+    kind: 'read',
+    inputs: {
+      view: { schema: { type: 'string', enum: ['full', 'lean'], default: 'full' }, description: 'Shape' },
+      limit: { schema: { type: 'integer', minimum: 1, maximum: 200, default: 50 }, description: 'Limit' },
+      cursor: { schema: { type: 'string' }, description: 'Cursor' },
+    },
+  });
+  const offsetOp = op({
+    name: 'offset-read',
+    kind: 'read',
+    inputs: {
+      limit: { schema: { type: 'integer', minimum: 1, maximum: 200, default: 25 }, description: 'Limit' },
+      offset: { schema: { type: 'integer', minimum: 0, default: 0 }, description: 'Offset' },
+    },
+  });
+  const writeOp = op({
+    name: 'any-write',
+    kind: 'write',
+    inputs: readOp.inputs,
+  });
+  const otherViewOp = op({
+    name: 'other-view',
+    kind: 'read',
+    inputs: { view: { schema: { type: 'string', enum: ['a', 'b'], default: 'a' } } },
+  });
+  assert(m.mcpDefaultForInput(readOp, 'view') === 'lean' && m.mcpDefaultForInput(readOp, 'limit') === 10, 'paged read with view gets lean + 10');
+  assert(m.mcpDefaultForInput(offsetOp, 'limit') === 10, 'offset-paged read gets limit 10');
+  assert(m.mcpDefaultForInput(writeOp, 'view') === undefined && m.mcpDefaultForInput(writeOp, 'limit') === undefined, 'writes get no read defaults');
+  assert(m.mcpDefaultForInput(otherViewOp, 'view') === undefined, 'non-lean view enum stays untouched');
+  assert(same(m.toOperationInputs({}, readOp), { view: 'lean', limit: 10 }), 'toOperationInputs fills defaults when omitted');
+  assert(same(m.toOperationInputs({ view: 'full', limit: 50 }, readOp), { view: 'full', limit: 50 }), 'toOperationInputs preserves caller overrides');
+
+  const codeFiles = filesUnder(MCP_DIR).filter((f) => /\.(js|mjs|cjs)$/.test(f));
+  for (const f of codeFiles) {
+    const src = fs.readFileSync(f, 'utf8');
+    for (const tok of ['describe-node', 'describe_node', 'graph_search', 'graph search']) {
+      assert(!src.includes(tok), `${path.relative(ROOT, f)} must not special-case '${tok}'`);
+    }
   }
 });
 

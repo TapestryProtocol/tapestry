@@ -83,6 +83,9 @@ If an enabled write is absent from the instance's operations list, it is omitted
   `graph list-concepts` becomes `graph_list_concepts`, `graph walk` becomes `graph_walk`).
 - **Answers:** Successful calls return the instance's JSON answer unchanged as compact JSON text. Paged reads return one page and
   its `cursor` without auto-following. Refusals return an MCP tool error (`isError: true`) naming the refusal's `code`.
+- **Defaults:** Derived generically from each read operation's declared inputs in `clients/mcp/src/mapping.js`: when a read offers
+  `view` with `lean`, `tapestry-mcp` asks for `view: "lean"` unless the caller passes `view: "full"`; when a paged read (`cursor`
+  or `offset`) declares an integer `limit` default above `10`, `tapestry-mcp` defaults `limit` to `10` unless the caller passes one.
 - **Instructions:** Sent at MCP initialization and generated at start from `clients/cli/skill/SKILL.md`: its
   `## Answering` section and its jobs table, with each operation named as its tool and the table kept to offered
   tools. A skill without either section stops the server at start.

@@ -103,7 +103,7 @@ export function createTapestryMcpFactory({ client, config, skillMarkdown = loadS
         return formatToolError('tool-not-offered', `Tool '${name}' is not offered by this server.`);
       }
       try {
-        const response = await client.callOperation(op, toOperationInputs(args));
+        const response = await client.callOperation(op, toOperationInputs(args, op));
         return formatOperationResult(op, response);
       } catch (err) {
         return formatToolError('call-failed', err && err.message ? err.message : String(err));
