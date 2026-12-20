@@ -38,5 +38,5 @@ None. This story changes only how the Explorer page looks. It reads and writes n
 
 ## Linked artifacts
 - ADR: none (Architecture skipped, Open question 1)
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/tapestry-explorer-read/11-the-pickers-count-bar-shows-in-the-pointed-row.test-plan.md`
 - Review: (filled in after Review phase)
