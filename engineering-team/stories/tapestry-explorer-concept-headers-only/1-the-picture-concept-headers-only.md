@@ -109,6 +109,7 @@ Logged at Implementation (2026-12-20). None changes a criterion or the ADR's des
 - **`readTapestryScope`'s description lookup now runs after the uuid lookup**, because `readTapestryMembers` (Decision 3) leaves the description out. `describe-tapestry` and `search-explorer` give the same answers.
 - **`PreviewPanel.jsx` imports `Parts`**, which the existing relationship preview used without importing.
 - **Two slips in the screens suite's own setup** were fixed without changing an assertion. The test plan records them under "Corrections made in Implementation".
+- **On the owner's instance the picture shows 98 cards, not 92.** The 6 more are ListHeader-only copies of six tag concepts, which the design's read left out and "Concepts with their supersets" already shows. The owner kept them (2026-12-20, "Keep them, 98"). The check figures above stay the saved read's.
 - **On staging, statements 5 and 6 open on the `ENUMERATES` relationship type,** not on a label as Decision 6 words it. The ADR's "Measured" section has the figures.
 
 ## Linked artifacts
