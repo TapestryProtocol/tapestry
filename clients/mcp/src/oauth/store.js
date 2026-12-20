@@ -101,6 +101,7 @@ export class StoreFullError extends Error {
 export const DEFAULT_LIMITS = Object.freeze({
   maxClients: 100,
   maxPending: 100,
+  maxPendingPerPairingLink: 10,
   maxGrants: 50,
   maxAccessTokensPerGrant: 5,
   maxPreviousRefreshHashes: 20,
@@ -743,6 +744,30 @@ export class FileOAuthStore {
   async savePendingPair(requestId, entry) {
     const now = Date.now();
     this._prunePendingPair(now);
+    const tokenId = entry && typeof entry.tokenId === 'string' && entry.tokenId ? entry.tokenId : null;
+    const perLinkCap = Math.min(this.limits.maxPendingPerPairingLink, this.limits.maxPending);
+    if (tokenId && perLinkCap > 0) {
+      const sameLink = [];
+      for (const [id, e] of this._pendingPair) {
+        if (e.tokenId === tokenId) sameLink.push([id, e]);
+      }
+      if (sameLink.length >= perLinkCap) {
+        const counts = new Map();
+        for (const [, e] of sameLink) {
+          const p = (typeof e.peerKey === 'string' && e.peerKey) ? e.peerKey : '__none__';
+          counts.set(p, (counts.get(p) || 0) + 1);
+        }
+        let maxCount = 0;
+        for (const n of counts.values()) if (n > maxCount) maxCount = n;
+        for (const [id, e] of sameLink) {
+          const p = (typeof e.peerKey === 'string' && e.peerKey) ? e.peerKey : '__none__';
+          if (counts.get(p) === maxCount) {
+            this._pendingPair.delete(id);
+            break;
+          }
+        }
+      }
+    }
     if (this._pendingPair.size >= this.limits.maxPending) throw new StoreFullError('pending pairing requests');
     this._pendingPair.set(requestId, copy(entry));
   }

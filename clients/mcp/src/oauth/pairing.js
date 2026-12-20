@@ -487,11 +487,17 @@ export function createPairingService({
     codeAttempts.set(k, kept);
   }
 
+  function pruneRequestCodeAttempts(now) {
+    for (const [id, rec] of requestCodeAttempts) {
+      if (!rec || isExpired(rec.expiresAt, now)) requestCodeAttempts.delete(id);
+    }
+  }
+
   /**
    * Handle `GET /oauth/pair?token=...`: checks the link without consuming it and creates a short-lived
    * pairing challenge page requiring a NIP-07 POST from the "Pair this browser" button.
    */
-  async function openPairingPage(token) {
+  async function openPairingPage(token, { peerKey = 'default' } = {}) {
     if (typeof token !== 'string' || !token.trim()) {
       return {
         ok: false,
@@ -545,6 +551,7 @@ export function createPairingService({
       tokenHash,
       tokenId: rec.id,
       codeHash: rec.codeHash,
+      peerKey: typeof peerKey === 'string' && peerKey ? peerKey : 'default',
       label: rec.label || null,
       challenge,
       csrf,
@@ -665,13 +672,15 @@ export function createPairingService({
       && typeof entry.codeHash === 'string'
       && timingSafeEqualStr(sha256Hex(submittedCode), entry.codeHash);
     if (!codeOk) {
+      pruneRequestCodeAttempts(now);
       recordCodeAttemptFailure(peerKey, entry.tokenId, now);
-      const reqCount = (requestCodeAttempts.get(requestId) || 0) + 1;
+      const prev = requestCodeAttempts.get(requestId);
+      const reqCount = (prev && !isExpired(prev.expiresAt, now) ? prev.count : 0) + 1;
       if (reqCount >= MAX_PAIR_CODE_ATTEMPTS) {
         await store.takePendingPair(requestId);
         requestCodeAttempts.delete(requestId);
       } else {
-        requestCodeAttempts.set(requestId, reqCount);
+        requestCodeAttempts.set(requestId, { count: reqCount, expiresAt: entry.expiresAt });
       }
       return refuseJson('The pairing code is missing or incorrect.');
     }

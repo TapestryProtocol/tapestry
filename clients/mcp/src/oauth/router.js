@@ -123,7 +123,7 @@ export function createOAuthRouter({
       ? limitedPage('pair', `pair-get:${liveTokenId}:peer:${peerKey}`, { lane: 'owner' }, 'Too many pairing requests reached this server; wait a minute and try again.')
       : limitedPage('pair', `peer:${peerKey}`, { lane: 'caller' }, 'Too many pairing requests reached this server; wait a minute and try again.');
     if (tooMany) return tooMany;
-    const result = await pairing.openPairingPage(token);
+    const result = await pairing.openPairingPage(token, { peerKey });
     if (!result.ok) {
       return errorPage(result.status || 400, result.title || 'Pairing refused', result.message);
     }
