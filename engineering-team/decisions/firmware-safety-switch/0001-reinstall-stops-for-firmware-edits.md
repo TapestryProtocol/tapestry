@@ -1,0 +1,204 @@
+# ADR 0001: The older reinstall stops for firmware edits, and the boot install keeps them
+
+**Status:** Accepted (David, 2026-12-19)
+**Date:** 2026-12-19
+**Story:** `engineering-team/stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.md`
+
+## Context
+
+Story 1 (Loom A12.15.a) has `POST /api/firmware/install` stop before writing anything when the graph holds firmware edits. It lists them. It goes ahead only on an explicit input to undo them. The boot install, when the graph holds edits, runs seed-firmware alone and still lets the instance start. The approved design is `docs/superpowers/specs/2026-12-19-firmware-safety-switch-design.md`, §7 "Reinstalling".
+
+The story's acceptance criteria, in short:
+
+- **AC-1:** with edits present, a run that writes is stopped, writes nothing, and says why and how to go ahead.
+- **AC-2:** the stop lists the edits.
+- **AC-3:** an undo input runs today's install.
+- **AC-4:** no edits means everything is exactly as today.
+- **AC-5:** a dry run also lists the edits.
+- **AC-6:** the Settings → Firmware page shows the stop and its list, with no undo control.
+- **AC-7:** the boot install keeps the edits, writes its marker, logs one line, and never blocks a start.
+- **AC-8:** running the install by hand, and the route with local trust off, are untouched.
+
+The story defines a firmware edit as a change made through the graph operations to a firmware node or relationship that still differs from firmware. Deletions don't count, and neither do seed-firmware's and the migrations' writes. Differences the older installer left with nobody editing don't count either: ADR 0089 records 7, then 48, kept nodes on an untouched instance, and review 110 records 356 kept relationships on a fixture. An edit since brought back in line with firmware doesn't count, and neither do the instance's own nodes placed under firmware's.
+
+What the code holds today, at staging f8d15351f:
+
+- **The route** (`src/api/firmware/installRoute.js`, `firmwareInstallRoute`):
+  - it refuses 409 `local-trust-off` first;
+  - it runs `handleFirmwareInstall` from `src/firmware/install.js` into a held response;
+  - after a full install that succeeded, it runs `lifecycle seed-firmware` through the operations module as the caller, and adds `list` to the install's answer (ADR graph-operations-first-slice/0110, Decision 7);
+  - a dry run, or a single pass, adds `list: { state: 'not-run' }` (`notRun`).
+
+  The route is `OWNER_ONLY_ACTION` in `src/middleware/routeAccess.js:218`, so only the owner and direct-local callers reach it.
+- **Seed-firmware already knows what differs.** `readState(read, target)` and `plan(target, state, { take, takeAll })` in `src/operations/catalog/lifecycle/_seed.js:176` and `:315` read the graph at firmware's addresses and the last install's record (the installed-firmware graph at `39999:<SBA>:installed-firmware`). `plan` is pure. It reports a node as `kept`, with `parts` naming what differs (`name`, `json`, `tags:<type>`), when the node differs from what was installed (with a record) or from the firmware (`noRecord`). It reports a relationship between firmware nodes as `kept`, with `missing: true` or `was`, when it was taken out or its properties changed. A node comes back as `added`, never `kept`, when it was deleted, and so do the relationships that went with it. A node restored with `take` is no longer `kept`. With no installed-firmware graph (`state.last === null`) nothing is recorded. A held address throws `address-held`.
+- **`plan` compares a node's name and tags** (`contentOf`, `_seed.js:119`). A section the owner keeps beside a firmware element, in the `tapestryOwnSections` property that update-node writes, is neither a name nor a tag. The older install's event import doesn't touch that property either: nothing outside update-node and remove-from-concept writes it. So a write to a section kept beside a firmware element is not a firmware edit. It leaves the node un-`kept`, and the older install doesn't undo it. That answers the story's question for the Architect.
+- **The change entries** (`src/operations/changes.js`). Each graph write records a `(:GraphChange)` holding:
+  - `at`, `byRole` (`owner`, `admin` or `local`) and `byPubkey`;
+  - `operation` (`'<group> <name>'`);
+  - `keys`, the tapestryKeys its changes name;
+  - `changes`, as JSON text.
+
+  The changes that matter here carry `node`:
+  - move-element's `membership-removed`, `membership-added`, `tag-removed` and `tag-added` (`move-element.js:364-367`);
+  - remove-from-concept's (`:227-230`);
+  - update-node's `node-renamed` and `field-changed` (`update-node.js:453-454`).
+
+  A link's change carries `type`, `from` and `to`, such as unlink-set's `set-unlinked` (`unlink-set.js:160`). A deletion's `node-deleted` or `concept-deleted` names the other ends in `nodes`. `readHistory` finds entries with `$node IN c.keys`, a scan of the `GraphChange` label; there is no index on `keys` (P-181 asks for one). david.tapestry.ninja holds 6,487 entries today.
+- **The boot install** (`tools/firmware-on-boot.sh`) POSTs `{}` to the route whenever `install-status` doesn't say installed, or its marker doesn't name `activeVersion`. It writes the marker on an answer that starts `{"success":true`. Then it runs the two migrations. `test/brains-launcher-repo.test.js` runs it with a stand-in curl (F1 to F10, BT1 to BT7).
+- **What a start needs.** `GET /api/ready` (`src/api/firmware/ready.js`) needs every firmware header present and, with boot install on, the marker naming `activeVersion`. With an installed-firmware list, `readInstallState` (`src/api/firmware/index.js:139`) counts a header labelled `NostrEvent` or `TapestryNode` (ADR graph-operations-first-slice/0096, Decision 4). Seed-firmware writes `TapestryNode`s. The installed-firmware reader, the graph operations and the rules all read Neo4j. A firmware edit needs a list to be told apart from the instance's own, since every firmware guard refuses `firmware-unlisted` without one. So the stop can only fire where readiness already counts seed-firmware's headers. ADR 0037 AC1 holds seed-firmware's install equal to today's apart from `NostrEvent` and `id`: the letters. The letters live in strfry, read by the older strfry pages (Concepts, Tapestries) and sent by export nostr. Nothing a start needs reads them. That confirms the design's builder check 3.
+- **The Settings → Firmware page** (`ui/src/pages/settings/FirmwareExplorer.jsx`) calls `installFirmware()` (`ui/src/api/firmware.js:31`). That function throws `new Error(data.error)` on any answer without `success`, and the page shows the words in its error panel. `test/firmware-reinstall-control.test.js` mounts the page through `test/helpers/jsxRender.js`.
+- **The route's own suite** (`test/operations/firmware-install-leaves-a-list.test.js`) runs it in a child, `test/helpers/firmwareInstallListChild.js`, with stand-ins for the install and the operations module.
+
+Constraints:
+
+- CLAUDE.md invariant 4 and BIBLE §30.
+- Failure answers are fixed sentences (ADR security-auth-exposure/0008, `answerFailure`).
+- Requiring the route must not load the operations module (IR8).
+- Don't improve the older installer (the design's decision 6; A10.53 retires it).
+- No new lint or typecheck tooling.
+
+No concept definition changes.
+
+## Options considered
+
+### Option A: cross seed-firmware's plan with the graph operations' change entries, in the route, before the older install (chosen)
+
+A helper reads what seed-firmware would keep, and keeps each node or relationship that a graph operation's change entry names. The route reads that before it starts the older install. It stops on any edit, unless the call undoes them on purpose. For the boot, a second input runs seed-firmware alone instead.
+
+- **Pros:**
+  - It counts exactly what the story counts. Deletions, restored edits and the older installer's own differences fall out of `plan` by themselves. The change entries leave out every difference no graph operation made.
+  - It reuses two pure, tested pieces and needs no new state.
+  - The decision is made in one place, in JavaScript, testable with stand-ins.
+- **Cons:**
+  - One scan of the `GraphChange` label per reinstall, plus one `readState`. Seed-firmware runs another after the install.
+  - An edit made through a route outside the graph operations leaves no change entry, so it isn't counted. Those routes are the design's non-goal.
+
+### Option B: count everything seed-firmware keeps
+
+The stop fires on any `kept` node or relationship.
+
+- **Pros:** no change-entry read at all.
+- **Cons:** it fires on almost every instance the older installer made (ADR 0089, review 110), whether or not anyone touched firmware. That breaks AC-4 (b), and makes the stop noise. The design rejects it.
+
+### Option C: mark firmware nodes when a write changes them
+
+Each graph write that changes a firmware node or relationship sets a flag (a property, or a list in the installed-firmware graph). The stop reads the flags.
+
+- **Pros:** a cheap read.
+- **Cons:**
+  - Every write path has to set the flag. Those paths are story 2's, so story 1 would ship a reader with nothing setting it.
+  - `take`, `takeAll` and a later install have to clear it.
+  - A relationship that was taken out has no node to carry it.
+  - It is denormalized state that goes stale. The change entries already record every graph write, with who and when.
+
+### Sub-choice 1: how the stop reads seed-firmware's plan
+
+- **1a (chosen):** call `readState` and `plan` in-process, with no `take`. `plan` is pure, the route already runs in the operations' process, and nothing new becomes public.
+- **1b:** add a `dryRun` input to `lifecycle seed-firmware`. That is a new public input and catalog change on an operation, for one caller that doesn't need the operations layer. It would also take the lifecycle lock for a read.
+
+### Sub-choice 2: how the boot install learns of the stop
+
+- **2a (chosen):** the route takes `keepFirmwareEdits: true`. With edits present, the route runs seed-firmware alone, through the call it already makes after an install, and answers success with `skipped: 'firmware-edits'`. The script sends that input, and logs its line when the answer says it skipped. Everything else in the script stays as it is.
+- **2b:** the script reads the stop's code and calls `POST /api/tapestry/lifecycle/seed-firmware` itself. That puts branching, a second API's answer shape and its `busy` handling into bash, where the stand-in curl has to model two routes. It also splits one decision between two places.
+
+## Decision
+
+We chose **Option A**, with **1a** and **2a**.
+
+1. **What counts as a firmware edit** is computed by a new helper, `readFirmwareEdits(read, { first = 20 })`, in `src/operations/catalog/lifecycle/_edits.js`, beside `_seed.js`.
+   - **Building the plan.** It builds the target as seed-firmware does (`buildTarget({ dir: firmwareDir(), ta })`, `ta` from `_concepts.assistant()`). Then it calls `readState(read, target)` and `plan(target, state)` (no take).
+   - **When it answers none.** It answers none (`count: 0`) when any of these holds: there is no assistant key; the target has problems; there is no installed-firmware graph (`state.last === null`); or the address is held (`state.held`, or `plan` throwing `address-held`). In each case seed-firmware would have no record to keep edits against, and today's behaviour stands.
+   - **Candidates.** The candidates are the `kept` nodes that have a tapestryKey, and the `kept` relationships whose two ends have one (from `state.found` and `state.letters`).
+   - **One read of the change entries.** It reads, in one query, the change entries written by the graph operations that name a candidate's key:
+
+     ```
+     MATCH (c:GraphChange)
+     WHERE c.operation STARTS WITH 'graph ' AND any(k IN c.keys WHERE k IN $keys)
+     RETURN c.tapestryKey AS id, c.at, c.byRole, c.byPubkey, c.operation, c.changes
+     ```
+
+     `graph batch` records each step's own operation. The CLI, the MCP server, agents and the Explorer all write through these operations, so all of them count. `lifecycle *`, `import *`, `export *` and `rules *` entries don't.
+   - **A kept node counts** when one of those entries holds a change whose `node` is the node's key, or whose `nodes` holds it, with two exceptions. The first is a deletion's change (`node-deleted`, `concept-deleted`), whose `nodes` names the other ends. The second is a change to a section kept beside (`property: 'tapestryOwnSections'`).
+   - **A kept relationship counts** when one of those entries holds a change with its `type` and the tapestryKeys of both its ends as `from` and `to`.
+   - **The answer.** It returns `{ count, nodes, relationships, first, more }`:
+     - `first` holds up to `first` items, nodes before relationships, nodes by address, relationships by type, then `from`, then `to`.
+     - A node item is `{ kind: 'node', address, tapestryKey, name, differs: <plan's parts> }`.
+     - A relationship item is `{ kind: 'relationship', type, from: { address, tapestryKey }, to: { address, tapestryKey }, differs: 'missing' | 'properties' }`.
+     - Each item carries `last: { at, by: { role, pubkey }, operation, entry }` from the latest entry that counted it.
+     - `more` is `count - first.length`.
+
+   It writes nothing, and takes no lock.
+2. **The route** (`firmwareInstallRoute`) does these steps, in this order:
+   1. **Local trust off:** 409 `local-trust-off`, as today (AC-8).
+   2. **The two inputs.** `undoFirmwareEdits` and `keepFirmwareEdits` must each be absent or a boolean, and not both true. Otherwise it answers 400 `bad-request` with a fixed sentence, and nothing runs.
+   3. **The edits read.** It calls `readFirmwareEdits` through a lazy require. Requiring the route still loads neither `_edits.js` nor the operations module. A throw answers `answerFailure` with 500 `edits-unreadable` and a fixed sentence ("Firmware wasn't installed: whether the graph holds firmware edits couldn't be read. Nothing changed."), and nothing runs. A reinstall never goes ahead blind.
+   4. **A run that writes,** with edits present and no `undoFirmwareEdits`. A run writes unless it is a dry run, read as `notRun` reads `dryRun`; a single pass writes.
+      - Without `keepFirmwareEdits`, it answers **409 `firmware-edited`**: `{ success: false, code, error, edits }`. `error` says, in fixed words with the counts filled in:
+        - that firmware wasn't reinstalled because the graph holds N firmware edits someone made (n nodes, m relationships), which the older install would undo;
+        - that `lifecycle seed-firmware` installs firmware and keeps them;
+        - that `lifecycle seed-firmware` with `take` or `takeAll` brings them back in line first;
+        - that `undoFirmwareEdits: true` reinstalls and undoes them;
+        - "Nothing changed."
+      - With `keepFirmwareEdits`, it skips `handleFirmwareInstall`, runs seed-firmware through the same `callOperation` the route already makes, and answers 200: `{ success: true, skipped: 'firmware-edits', note, edits, list }`. `list` is shaped as today's, and `note` says it ran seed-firmware alone to keep the owner's firmware edits. A failure there answers as today's `list-not-written` does.
+   5. **Anything else** (no edits, `undoFirmwareEdits: true`, or a dry run) runs exactly as today. A dry run with edits present adds `edits` to its answer (AC-5). No other answer gains a field.
+3. **The boot install** posts `{"keepFirmwareEdits":true}` instead of `{}`. After a success it logs, when the answer holds `"skipped":"firmware-edits"`, the line `[firmware-on-boot] kept the owner's firmware edits: ran lifecycle seed-firmware alone, not the older install`. It writes the marker on success, as today, so `GET /api/ready` answers. Retries, the migrations and giving up stay as they are. A start never waits on the owner.
+4. **The Settings → Firmware page.** `installFirmware` attaches the answer's `code` and `edits` to the error it throws. On `code === 'firmware-edited'`, the page shows a stop panel in place of the success panel, with:
+   - a heading;
+   - the answer's sentence;
+   - each item in `edits.first`: a node's name with what differs, or a relationship's type and its two ends with "taken out" or "properties changed", and when it was last changed and by whom (the owner, an admin, or the instance);
+   - "and N more" when `more > 0`.
+
+   The words live in `FIRMWARE_REINSTALL_COPY`. There is no undo control. The reinstall button stays usable, as FR3 has it after a failure.
+
+## Consequences
+
+- **What this enables.** Story 2 can let anyone change firmware without a reinstall undoing it silently. Story 4's "Restore firmware's version" reads the same helper to find edited nodes.
+- **The cost.** Every reinstall reads `readState` and scans the `GraphChange` label once. That is small at today's sizes (6,487 entries on david.tapestry.ninja), and an index on `keys` (P-181) would make it cheaper.
+- **An edit made during the older install isn't seen.** The read happens just before the install starts, and the older install takes no lock that graph writes respect. An edit made during it can still be undone, as any write that races a reinstall can be today. Before story 2 no graph operation can change firmware. After it, the window is the install's few minutes. Closing it would mean locking graph writes during the older install, which A10.53 retires.
+- **Edits made through routes outside the graph operations aren't counted:** the older pages' write routes, and Cypher by hand. That follows the design's non-goals, and those routes leave no change entry.
+- **With edits present, firmware parts new in a version come in unsigned** through seed-firmware, until A10.53 adds signing. The older strfry pages won't show a new firmware concept until export nostr sends its letter. Nothing a start needs reads letters (see Context).
+- **BIBLE §7 changes.** Its line "the boot install still runs today's install over an instance seed-firmware installed" gains "unless the graph holds firmware edits".
+- **When A10.53 makes seed-firmware the install,** the stop, both inputs and the boot script's input go with the older path.
+- **Firmware reinstall required?** No. No concept definition changes.
+
+## Implementation notes
+
+- **New: `src/operations/catalog/lifecycle/_edits.js`.**
+  - It exports `readFirmwareEdits(read, { first })` and the counting rules as pure functions, `editsOf(plan, state, entries, { first })`, so the Tester can drive them without a graph.
+  - It requires `_seed.js`, `../../../firmware/target` and `../../../api/normalize/firmware` inside the function, as `seed-firmware.js` does.
+  - The query in Decision 1 uses `read` (graph.read, a read transaction), with `$keys` as a list parameter.
+  - Parse `changes` with a guard: an entry whose JSON doesn't parse counts for nothing and is skipped.
+- **Edit: `src/api/firmware/installRoute.js`, `firmwareInstallRoute`.** Add the input check, the edits read and the two branches of Decision 2.
+  - Keep `notRun`'s reading of `dryRun`, `pass1` and `pass2`.
+  - Reuse the existing `callOperation` path for the keep branch. Factor the seed-firmware call into one local function used by both branches.
+  - Add the fixed sentences as constants beside `LOCAL_TRUST_OFF`.
+  - Keep `afterResponse` for the keep branch.
+  - Update the file's header comment.
+- **Edit: `tools/firmware-on-boot.sh`.**
+  - The install POST's `-d '{}'` becomes `-d '{"keepFirmwareEdits":true}'`.
+  - In the success case, a `case` on `*'"skipped":"firmware-edits"'*` echoes the Decision 3 line.
+  - Update the header comment.
+- **Edit: `ui/src/api/firmware.js`, `installFirmware`.** Throw an `Error` carrying `code` and `edits` from the answer.
+- **Edit: `ui/src/pages/settings/FirmwareExplorer.jsx`.**
+  - Add the stop panel, with its words in `FIRMWARE_REINSTALL_COPY`: `stoppedHeading`, `lastChanged` with role words, `takenOut`, `propertiesChanged` and `more`.
+  - Keep the existing error panel for every other failure.
+  - Rebuild the UI after the change (`public/kg/assets`), as the repo carries the built bundle. Neither CI nor the gate builds it.
+- **Docs.**
+  - **BIBLE §7:** a bullet under "Firmware Install" for the stop, the two inputs and the boot install's keep. Amend the line on the boot install (§7, "lifecycle seed-firmware" bullets).
+  - **BIBLE API table:** the row for `POST /api/firmware/install` gains "stops for firmware edits (`firmware-edited`)".
+  - **docs/SAFE_TO_MERGE.md:** needs no change.
+- **For the Tester, not instructions:**
+  - The route's suite already stands in the install and the operations module in a child. A stand-in for `_edits.js` joins them.
+  - The counting rules can be driven through `editsOf` with plan results and entries built by hand.
+  - The boot script's stand-in curl can answer the keep result and record the POST body.
+  - The page mounts through `jsxRender` with a fetch stand-in answering 409.
+- **Branches.** Only `staging`. No sandbox branch carries this route's changes.
+
+## Out of scope
+
+- The safety switch, and any graph operation's firmware guard (story 2, ADR 0002).
+- How story 4 shows "Restore firmware's version", and whether it exposes the helper as an operation.
+- An index on `GraphChange.keys` (P-181).
+- Locking graph writes during the older install.
+- Counting edits made outside the graph operations.
+- Changing seed-firmware, the older install, or the Dashboard's first-install step. That step meets no edits on a fresh instance, and shows the stop's words like any failure.
