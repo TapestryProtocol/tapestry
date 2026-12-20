@@ -94,6 +94,6 @@ The Explorer reads these firmware concepts and writes none of them (PRD §7.5). 
 3. **The measure on staging** reads only, and needs the owner's yes before it runs (the four Tapestry servers' admin key; a count there needs his yes).
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-concept-headers-only/0001-the-picture-concept-headers-only.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
