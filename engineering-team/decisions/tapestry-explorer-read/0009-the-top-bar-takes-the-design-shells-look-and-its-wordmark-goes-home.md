@@ -147,3 +147,14 @@ The bar mounts no design-system `Wordmark`. The rules that hid the black one in 
 - A shared bar for the design shell and the Explorer (Option B).
 - The design system's gradient wordmark (Option C), which waits on the brand repository's sync.
 - The attention pill, the account menu's look and contents, and every other part of the Explorer (the story's Out of scope).
+
+## Amendment 1 (2026-12-19, at Implementation): the wordmark image is hidden from assistive technology
+
+Waiting for the owner's ratification, at the gate into Review.
+
+AA6 (`test/tapestry-explorer-appearance-a11y.test.js`, story `tapestry-explorer-finish` #4) asks every Explorer image to carry a non-empty alt or `aria-hidden`. The design shell's image carries an empty alt alone, which Decision 1 copied, so the build failed AA6 on every Explorer page.
+
+1. **The image also carries `aria-hidden="true"`.** Decision 1's image now reads `<img src="/brainstorm-wordmark.svg" alt="" draggable="false" aria-hidden="true" />`. This is the Explorer's own way with a picture that adds nothing to what a reader hears, as the account button hides its picture and its letter (ADR 0001 Decision 7, "The account menu's skin").
+   - **What a reader hears is unchanged.** The empty alt already took the image out of the accessibility tree, and the link's name is still its `aria-label`, "Brainstorm home".
+   - **The link is still the design shell's in every respect Decision 1 names:** its name, its target, its image and its empty alt. TB3 compares exactly those, and draggable, so it holds.
+   - The design shell itself is left alone (the story's Out of scope).

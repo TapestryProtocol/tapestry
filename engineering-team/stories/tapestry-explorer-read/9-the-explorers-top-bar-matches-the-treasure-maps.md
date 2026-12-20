@@ -1,6 +1,6 @@
 # Story 9: The Explorer's top bar matches the Treasure Map's, and its wordmark goes home
 
-**Status:** Approved
+**Status:** In Progress
 **Created:** 2026-12-19
 **Type:** Bug
 
@@ -43,3 +43,14 @@ None. This story changes only how the Explorer page looks. It reads and writes n
 - ADR: `engineering-team/decisions/tapestry-explorer-read/0009-the-top-bar-takes-the-design-shells-look-and-its-wordmark-goes-home.md` (supersedes in part `tapestry-explorer-read/0001` Decisions 4 and 7, and `tapestry-explorer-finish/0003`'s Dark wordmark)
 - Test plan: `engineering-team/stories/tapestry-explorer-read/9-the-explorers-top-bar-matches-the-treasure-maps.test-plan.md`
 - Review: (filled in after Review phase)
+
+## Deviations
+
+- **The wordmark image carries `aria-hidden="true"`,** which the design shell's does not. AA6 asks it of every Explorer image. ADR 0009 Amendment 1 records it. What a screen reader hears is unchanged.
+- **Two departures from the design guide, for the product team at the book's close.** The words file (`product-team/guides/tapestry-explorer-design-words.md`) and the canvas draw the bar with the black wordmark in Light and the white one in Dark, and the words file has no entry for "Brainstorm home". ADR 0009 Consequences records both.
+- **The look was checked in a browser,** as the test plan's one open edge case asked. A preview of this branch's build (`vite build`, then `vite preview`), signed out, measured on 2026-12-19:
+  - At 1024 px in Dark: the bar is 64 px, on `--surface-page` at 0.78 with a 12 px blur and no line. The 26 px purple-to-cyan wordmark stands at x 24, the main area's own left edge. The link is named "Brainstorm home" with href `/`.
+  - At 1600 px in Light: the inner column is 1280 px at x 160, and the wordmark is at x 184, the main area's left edge. `/treasure-map`'s wordmark in the same preview is at x 184 too, at the same 26 px.
+  - A click on the wordmark opened `/`, the landing page.
+  - Signed out, `/treasure-map`'s bar is 62 px, since its "Sign in" button is shorter than an avatar. Signed in, it is 64 px (measured on david.tapestry.ninja), the Explorer's height in every state.
+
