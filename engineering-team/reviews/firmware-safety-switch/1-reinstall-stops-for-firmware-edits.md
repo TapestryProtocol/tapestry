@@ -439,3 +439,122 @@ I checked each fix as a fresh claim (roles/reviewer.md item 10), including wordi
 **CHANGES_REQUESTED**
 
 Round 2's blocking finding is resolved for the tree graph. The code, FE20, FE21 and RE4, the four-row bite table, and the test plan's account of why RE4 can't guard the read all check out, and both round-2 non-blocking findings are resolved or recorded. One blocking finding remains, from the same commit: the primary property is rewritten by every property write on a firmware concept, and no change names it. The stop omits it from the list (36 of 36 in my probe). Amendment 2, which the owner is asked to ratify at this gate, says the tree graph is the only such node. Count the primary property, or record the gap plainly, before ratification.
+
+## Round 4
+
+**Date:** 2026-12-19
+**Diff:** `git diff ec9102d95..HEAD`. ec9102d95 is round 3's text, unedited. The three commits:
+- d79ed87b9: ADR 0001 Amendment 2 item 9 revised, items 1 and 2 and the status line updated;
+- 2e568e234: FE18, FE20, FE21 and RE4 extended to the primary property, written before the fix;
+- f74ea9abb: the fix in `_edits.js`, BIBLE §7, and the test plan's table and gate record.
+
+I checked each fix as a fresh claim (roles/reviewer.md item 10), including wording that echoes round 3's asks.
+
+### Quality gates (round 4, run by reviewer)
+
+- [x] **Scoped gate.** Same selection as rounds 1 to 3. `npm run gate:status`:
+
+  > `20261220T041422Z-63877-1008 [a12-15-a-review-r4] started 2026-12-20T04:14:22.572Z on f74ea9ab+dirty — FAIL, exit 1, 6443 passed, 39 failed, 121 skipped, 362/362 suites; failed: mcp-server, router-stream-limit-on-connect, failure-answers-walk`
+
+  The same three suites fail as in rounds 1 to 3, from the same environment causes, and none from this diff: mcp-server 35, router-stream-limit-on-connect's P1–P3, and failure-answers-walk 1. The counts equal round 3's, since this round extended cases and added none. (`+dirty` is the `node_modules` symlink, which is gone again.)
+- [x] **`safebin:` lines:** the same three `safebin: docker refused` lines, from `return-the-four-on-every-read-surface`'s live checks H1–H5, which skipped. My probes and bite runs printed none.
+- [x] **Suites alone** (safe wrapper, no `safebin:` line):
+  - `lifecycle/firmware-edits`: 21 passed, 0 failed
+  - `firmware-install-stops-for-edits`: 15 passed, 0 failed
+  - `firmware-files-readers`: 10 passed, 0 failed
+  - `firmware-reading-docs`: 11 passed, 0 failed
+- [x] **`bash scripts/harness-lint.sh`:** one violation, run after this section was added. L1: the review now ends PASS while the story's Status is still `Approved`. Setting `**Status:** Done` in the review commit clears it (workflows/5-review.md step 11). The coordinator's instructions leave that edit to the coordinator. No other violation.
+- [x] **The fix round's gate record.** `tmp/gate-runs/20261220T040242Z-12571-68da.json` reads 5,277 passed, 3 failed, 70 skipped over 310 suites. It ran at 2e568e234 with 4 files dirty, which is the fix before its commit, as the test plan says. The 3 failures are `router-stream-limit-on-connect`'s. The case count is unchanged from round 3's record, as expected: this round extended four cases and added none.
+
+### Round 3's probe, re-run
+
+I ran the same probe over the new code (scratch, through the safe wrapper; not committed). It uses the RE suites' installed graph, lifts the firmware-concept refusal and the element-fits-schema check in a child, makes real `graph add-property` writes on every firmware concept, and then calls the real reinstall route. This time I also ran `editsOf` over the resulting plan and every graph change entry, with no cap on the list:
+- **Writes.** 36 concepts accepted the write. The other 5 refused `not-wrapped`, as in round 3.
+- **What changed.** Seed-firmware's plan newly keeps 105 nodes: 33 schema nodes, 36 primary properties and 36 tree graphs.
+- **What the stop counts.** The reinstall answers 409 `firmware-edited` with `count: 108`. `editsOf` gives the same 108: 36 schema nodes, 36 primary properties and 36 tree graphs. The extra 3 schema nodes were already kept before the writes, and now each has an entry naming it.
+- **Nothing is missed.** Every newly kept node is counted (round 3: 72 of 105).
+- **What stays uncounted.** Four nodes were kept before any write: the 3 concept graphs and word's schema node, which the older installer left and nobody edited. Leaving them out is Decision 1's design.
+
+### The new claim: no other node of a firmware concept's property tree is firmware's
+
+It holds, for the active firmware and the two versions beside it.
+
+**Check 1, the firmware target.** I built `buildTarget` over the RE suites' firmware copy (a scratch script):
+- It has 460 nodes. 41 are labelled `Property`, all of them role `primaryProperty`.
+- Its only `IS_A_PROPERTY_OF` relationships are the 41 from each primary property to its schema node.
+- The tree read (`TREE_KEYS`, `_properties.js:504-506`) walks `IS_A_PROPERTY_OF` into the primary property from nodes labelled `Property`. Nothing in the target can be reached that way.
+- The 41 nodes z-tagged with the `property` concept's header are the 41 primary properties.
+- No element has `property` among its word types.
+
+**Check 2, pass 2.** Pass 2 (`src/firmware/target.js:449-476`, ending before the community references at `:478`) folds each schema into the primary property's JSON and makes no node.
+
+**Check 3, the firmware folders.**
+- `firmware/active/concepts/property/` holds only `concept-header.json` and `json-schema.json`.
+- `primary-property/manifest.json` lists no elements.
+- `IS_A_PROPERTY_OF` appears in `firmware/active` only in the relationship-type element `property-membership.json` and in two graph-rule elements that name it.
+- `firmware/versions/` (v0.0.1, v1.0.0) and `firmware/versions-grapevine/` ship no property node either.
+
+**Check 4, the probe.** The probe agrees: the only roles newly kept are `jsonSchema`, `primaryProperty` and `propertyTreeGraph`.
+
+### The test plan's claims, re-derived
+
+- **Before the fix.** I ran HEAD's two suites over round 3's `_edits.js` (from 0a6d2f555), then restored the file and compared it byte for byte. FE: 18 passed, 3 failed: FE18, FE20 and FE21, each for want of `kq`. FE18 names the five property kinds, each counting only 2. RE4 fails with `count: 1`, the tree graph alone. This matches the plan.
+- **The bite table.** I ran all six rows with my own scratch edits. For each, I backed up the file, edited it, ran the suites, restored it and ran `cmp`. The file came back identical every time. Every row matches the plan:
+
+  | Guard taken out of `_edits.js` | FE fails | Route suite fails |
+  |---|---|---|
+  | both rewritten nodes in a property write's names (`:136`) | FE18, FE20, FE21 | RE4 |
+  | the headers in the read's keys (`:183`) | FE21 | nothing |
+  | the named concept's nodes, every concept's counted instead | FE20 | nothing |
+  | the property-write kinds, any kind naming a header counting its nodes | FE18, FE20 | not run |
+  | the primary property (`REWRITTEN` holding the tree graph only, `:52`) | FE18, FE20, FE21 | RE4 |
+  | the tree graph (`REWRITTEN` holding the primary property only) | FE18, FE20, FE21 | RE4 |
+
+  I also ran my own header-role row from round 3. It fails FE18, FE20, FE21 and RE4. I re-ran five older rows over the new code, and each fails as listed: concept-updated (FE13, FE18), the relationship `continue` (FE14, FE18), the tie-break (FE16), the held address (FE19) and deletions (FE6, FE18).
+
+### Item 9 and the BIBLE against the code
+
+- **"The gap"** (`0001-…md:225-229`) holds:
+  - `jsonFor` rebuilds the root's `property` (`_properties.js:744-751`), and `kept` and `rewritten` take the root (`:781-784`).
+  - `planFor`'s `added`, `changed` and `removed` are filled only in `walk` over children (`:469-494`), so the root is never in them; `rootChanged` is a flag that no change records.
+  - The line refs are right.
+  - One nit: see non-blocking 1.
+- **"The rule now"** matches `_edits.js:52` and `:75-86`. Both roles map to the header by concept slug, each when kept. FE21's plan keeps both under one header, and `trees` holds them as a list.
+- **"Over-counting"** now names `property-changed` (round 3's non-blocking 1). Resolved.
+- **"Not counted"** names both nodes. That case is real and harmless, as round 3 found for the tree graph. For the primary property it is a catch-up where only `rootChanged` holds (`_properties.js:722`): a re-derivation from the schema, which no write changed.
+- **Items 1 and 2 and the status line** say "two nodes", "tree graph and primary property" and "rounds 2 and 3". Accurate, with non-blocking 1's nit.
+- **BIBLE §7, line 451:** "A property write also counts its concept's property tree graph and primary property, which it rewrites without naming them." This matches `_edits.js:129-137`.
+
+### Round-3 findings
+
+| Round 3 | The fix | Verified |
+|---|---|---|
+| Blocking 1, the primary property | Item 9 revised; `REWRITTEN` (`_edits.js:52`), `trees` as lists (`:75-86`), the names (`:136`); FE18, FE20, FE21, RE4 | Resolved. The probe counts 108 of 108, the before-the-fix run fails as the plan says, and all six bite rows hold. The "no other property node" claim holds (above). |
+| Non-blocking 1, `property-changed` in over-counting | Item 9's "Over-counting" names it | Resolved |
+
+### Findings (round 4)
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **Wording left behind by the round.** None of this changes behaviour. **Ask:** fix these in passing.
+   - **Item 5 (`0001-…md:220`)** still describes KINDS' class as "a node and its concept's property tree graph (item 9)". The class now counts the primary property too.
+   - **Item 1 (`:216`)** says "Two nodes are changed with no change naming them at all". Item 9's own new bullet says a parent property is rewritten unnamed as well. "Two firmware nodes" would say what is meant.
+   - **Item 9's "The gap"** says `jsonFor` rebuilds the root's view "from its children". It also rebuilds it from the section's own keys (title, description, required and `schema`; `viewOf`, `_properties.js:299-306`). The conclusion is unchanged.
+   - **`test/operations/lifecycle/firmware-edits.test.js:423`.** FE20's comment still says "the property, the schema and the tree graph", above an assertion of four nodes.
+   - **`src/operations/catalog/lifecycle/_edits.js:21`.** The header comment breaks after "a header. When two".
+
+### Verdict (round 4)
+**PASS**
+
+Round 3's blocking finding is resolved:
+- A property write now counts both nodes it rewrites unnamed, its concept's tree graph and its primary property.
+- The real-write probe shows the stop counting every firmware node those writes change (108 of 108).
+- The "no other property node is firmware's" claim holds against the target, pass 2 and every firmware folder.
+- The before-the-fix run and all six bite rows match the test plan.
+- The ADR and BIBLE match the code, apart from non-blocking 1's wording.
+
+Amendment 2, as revised, is ready for the owner to ratify. Per the coordinator's instructions, this round leaves the story's Status line, and any book close-out offer, to the coordinator.

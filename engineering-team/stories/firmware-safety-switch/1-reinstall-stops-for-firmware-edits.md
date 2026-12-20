@@ -1,6 +1,6 @@
 # Story 1: The older reinstall stops for firmware edits, and the boot install keeps them
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-19
 **Type:** Feature
 
