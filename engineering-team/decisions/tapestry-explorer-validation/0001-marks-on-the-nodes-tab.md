@@ -285,7 +285,7 @@ Eight points the decisions above leave open, or that an earlier suite or the des
 
 Nothing else changes. Decisions 1 to 5, 7 and 8 stand.
 
-## Amendment 2 (2026-12-20, at Implementation): the measure, and the first request after a server start
+## Amendment 2 (2026-12-20, at Implementation, ratified by the owner): the measure, and the first request after a server start
 
 **Measured.** Decision 8's runs used Homebrew Neo4j 2026.01.4, with bolt on 127.0.0.1:17687 only, a 2 GB heap and a 1 GB page cache. Its data folder and its own Tapestry LMDB were in `tmp/explorer-nodes-validation/measure/`; the scripts and logs are kept there, and the data and store were deleted afterwards.
 
@@ -330,7 +330,7 @@ No plan scans `TapestryNode` or the words.
 **The first request after a server start.** Decision 8 bounds 100 keys "from the second request after a server start", and says nothing of the kind for 25 keys or a list-words page. On their first call after a start, both miss 300 ms (871 ms and 735 ms). That cost is Neo4j planning each statement once, as story 7 found (ADR tapestry-explorer-read/0007 Amendment 2). The same statements answer in 20 to 40 ms once planned.
 - **The reading this amendment takes:** every request bound holds from the second request after a server start, as for 100 keys. The first request after a start is recorded and not bounded. Read so, every bound holds.
 - **The closest call:** the first 25-key request that sends the placement statements, at 290 ms and 294 ms.
-- **For the owner to ratify** at the Implementation gate.
+- **Ratified by the owner** at the Implementation gate, 2026-12-20.
 
 **Growth.** At 20,000 words, every mark takes 11 to 17 s. No bound applies there.
 - **The cause is list-words' pages:** 100 of them, one after another, each walking the whole class thread again and counting the total again (about 115 ms a page against 23 at 3,036). Paging through every word therefore grows with the square of the words, while check-nodes' requests stay flat (a median of 46 to 79 ms).
