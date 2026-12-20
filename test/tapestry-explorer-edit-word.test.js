@@ -1690,7 +1690,9 @@ test('ES2: an edit opened with safety off stays open, with what was typed, when 
     if (lw) wrong.push(`CH339's first form${ch340 ? ', then CH340' : ''}, then CH330 (${ADR_SAFETY} § 5): ${lw}`);
   };
   // Decision 54: the form stays open when safety comes on, and its save, sent while the page reads safety on, meets the
-  // lock. The fake answers describe-section as the server does once safety is on again.
+  // lock. The fake answers describe-section as the server does once safety is on again. Its delete check is refused
+  // firmware-node whatever the codes, so the page's own check, sent while it read safety off, may call recheck too:
+  // count only the calls the save makes.
   const recheck = spy();
   const G = offGraph();
   await withPage({ at: nodePath('tk-fido'), graph: G, answers: { update: lock }, safety: { ...UNLOCKED, recheck } }, async (p) => {
@@ -1701,11 +1703,12 @@ test('ES2: an edit opened with safety off stays open, with what was typed, when 
     form = editForm(p.env.tree);
     assert(form, `ES2 (decision 54; ${ADR_SAFETY} § 4: an open form is never closed by a change): the edit stays open when safety comes on, with version 1; the card reads ${show(fieldsCard(p.env.tree) && flat(vtext(fieldsCard(p.env.tree))).slice(0, 300))}`);
     assert(inputValue(controlFor(form, 'description')) === typed, `ES2 (decision 54): what was typed stays: description holds ${show(typed)}; got ${show(inputValue(controlFor(form, 'description')))}`);
+    const before = recheck.calls;
     await save(p, 'Fido', 'ES2');
     const wrong = [];
     refusalWrong(p, wrong, false);
     if (squash(vtext(p.env.tree)).includes(squash(w.CH340))) wrong.push(`no CH340: the save went while the page read safety on (${ADR_SAFETY}, sub-choice 3)`);
-    if (recheck.calls !== 0) wrong.push(`recheck is not called: a lock refusal while the page reads safety on is expected (${ADR_SAFETY} § 5); called ${recheck.calls} time(s)`);
+    if (recheck.calls !== before) wrong.push(`the save calls no recheck: a lock refusal while the page reads safety on is expected (${ADR_SAFETY} § 5); it called ${recheck.calls - before} time(s)`);
     assert(wrong.length === 0, `ES2 (a save sent after safety came on; story AC-12): ${wrong.join('; ')}`);
   });
   // The same refusal on a save sent while the page read safety off: the switch has moved since, elsewhere.
@@ -1713,10 +1716,11 @@ test('ES2: an edit opened with safety off stays open, with what was typed, when 
   await withPage({ at: nodePath('tk-fido'), graph: offGraph(), answers: { update: lock }, safety: { ...UNLOCKED, recheck: recheck2 } }, async (p) => {
     const form = await openEdit(p, 'Fido', 'ES2');
     await type(p, controlFor(form, 'description'), typed, 'description');
+    const before2 = recheck2.calls;
     await save(p, 'Fido', 'ES2');
     const wrong = [];
     refusalWrong(p, wrong, true);
-    if (recheck2.calls !== 1) wrong.push(`recheck is called once: the page had read safety off, so it reads the switch again (${ADR_SAFETY} § 5); called ${recheck2.calls} time(s)`);
+    if (recheck2.calls - before2 !== 1) wrong.push(`the save calls recheck once: the page had read safety off, so it reads the switch again (${ADR_SAFETY} § 5); it called ${recheck2.calls - before2} time(s)`);
     assert(wrong.length === 0, `ES2 (a save sent while the page read safety off; story AC-12): ${wrong.join('; ')}`);
   });
 });
