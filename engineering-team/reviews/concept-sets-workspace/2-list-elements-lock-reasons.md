@@ -4,7 +4,7 @@
 **Date:** 2026-12-20
 **Diff:** `git diff 0bf865443..HEAD` (HEAD 8b0c4f043): three commits on `A12.16.b-list-elements-lock-reasons`, cba5282e0 (failing tests, test plan, ADR Amendment 1), 3ea0a29b9 (the loops sweep lists `_locks.js`, and SW42), 8b0c4f043 (implementation)
 **Story:** `engineering-team/stories/concept-sets-workspace/2-list-elements-lock-reasons.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0002-list-elements-lock-reasons.md` (with Amendment 1 and its ratified "Departures from the story") · **Test plan:** `engineering-team/stories/concept-sets-workspace/2-list-elements-lock-reasons.test-plan.md`
-**Verdict:** PASS, with four non-blocking findings.
+**Verdict:** PASS after round 2 (2026-12-20). Round 1 passed with four non-blocking findings. Findings 1, 2 and 4 are now addressed; finding 3, the staging timing, waits for the merge by the owner's choice. Round 2 adds one non-blocking finding and corrects one sentence of round 1. See "Round 2 (2026-12-20)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -211,3 +211,91 @@ The diff meets AC1 to AC7 as amended at the ADR and tests gates. It follows ADR 
 
 - [x] Story `**Status:**` flipped to `Done` in place, and its `- Review:` link filled in, in this commit. Harness friction 1 is OPEN.md row `2026-12-20-loops-sweep-unnamed-in-harness`.
 - [x] Completion detection performed; the result is given in the chat (human-gated), never in this file.
+
+## Round 2 (2026-12-20)
+
+**Diff:** `git diff 10ca7e957..HEAD` (HEAD 5d0fd44e7): three commits. 10ca7e957 committed round 1's review, set the story to Done, and added ledger row `2026-12-20-loops-sweep-unnamed-in-harness` for harness friction 1.
+- 1334a6640 (test, finding 2): LR3 lists commonSet and takes each row out naming each concept; LR6 counts commonSet's pages.
+- 891af302b (test): MAIN's second and third runs go to the harness in parts of at most 80 requests (`runReads`).
+- 5d0fd44e7 (findings 1 and 4): the description's parenthesis, and a `## Deviations` section in the story.
+
+The only change under `src/` is the description string at `list-elements.js:105`. The rest is the suite, the test plan and the story.
+
+### Findings 1 to 4
+
+1. **Finding 1, the description overstated a set's listing: improved, but still not exact in one case.**
+   - **The new words** (`list-elements.js:105`): "(for a set's listing, judged for every concept reaching the set: a refusal of the concept itself, or of the set, only when each of them gives it)".
+   - **For the concept's own refusals they are exact.** `reserved-key`, and `made-elsewhere` naming the concept, count only when every concept gives the same code (`_locks.js:203-206`). commonSet's rows bear that out (LR3, below).
+   - **For the set's refusal, `not-a-set`, they aren't.** `removeRefusal` checks `not-a-set` again after the concepts disagree (`_locks.js:68`), whenever the set isn't one and isn't the superset of a concept reaching it. My probe put a node labelled Set with no address under commonSet, holding `filer`, and listed commonSet with `sets`:
+     - the row says [`not-a-set`, `not-a-set`];
+     - the dry run naming beagle refuses `not-a-set`;
+     - the dry run naming word refuses `reserved-key`.
+
+     So a set's refusal is given though not each concept gives it. See new finding 1.
+2. **Finding 2, no set listing that two concepts reach: fixed, and the fix is sound.**
+   - **LR3** (`list-elements-lock-reasons.test.js:405-430`) lists commonSet, which beagle and word reach, and dry-runs each row naming each concept. The rules it checks:
+     - when both concepts' answers agree, the row must give that code, or null for no lock code;
+     - when they disagree, the row must not give a step-3 code, and must fit every answer that isn't one;
+     - `list-element-moves` must agree;
+     - a guard (`:429`) requires at least one row where the two answers differ.
+
+     On this graph word always refuses `reserved-key`, so that guard means word refuses a row that beagle doesn't.
+   - **The check fails when the rule breaks.** I tested that on a scratch copy of HEAD (`git archive`, so the worktree wasn't touched), run through the safe wrapper. I changed `_locks.js:205` so that one concept's refusal is enough (`perConcept.find(Boolean) || null`). LR3 then fails on all three of commonSet's rows, `wordy`, `commonOnly` and `inCommon`: "removeRefused "reserved-key", a refusal only one concept gives". The other eight cases pass. This confirms the test plan's record of the same check.
+   - **LR6** (`:524-539`) counts commonSet's page of 1 and page of 200, at most 12 more than without `sets`. Round 1's probe measured exactly 12, which is 1 for the sets, 7, and 2 for each of the two concepts.
+     - One limit, not a finding: in LR6's graph commonSet holds 3 elements, so its "page of 200" is 3. Page-independence is shown 1 against 3 for commonSet; beagle and agility beagles show it against 200.
+   - The test plan records the change (`:82` and "Changed after Test Design", `:147`; the split runs at `:148`).
+3. **Finding 3, the staging timing.** It waits until after the merge, by the owner's choice. Nothing to check in this round.
+4. **Finding 4, no Deviations line: fixed.**
+   - The story's `## Deviations` (`2-list-elements-lock-reasons.md:110-113`) gains two lines.
+   - **The first** records the loops-sweep test change and names the ledger row. That row is `ledger/2026-12-20-loops-sweep-unnamed-in-harness.md`, part of OPEN.md's ledger by OPEN.md's own rule, so "OPEN.md row" is right.
+   - **The second** records the reading of "only when it holds for each". Its sentence "When they give different codes, or one gives none, the row goes on to the guard and the claims" is inexact in the same case as finding 1: for `not-a-set`, the row doesn't go on to the guard. See new finding 1.
+
+### The split runs (891af302b) weaken nothing
+
+- **Same requests, same assertions.** `runReads` (`:144-149`) sends the same requests in order, in parts of at most 80. No assertion changed, and nothing about `spy` or `cli` was dropped, since runs 2 and 3 never used either.
+- **Same graph.** The fake reads its state file at the start of each transaction and writes it back at the end (`test/helpers/graphFake.js:766-863`). So a later part sees exactly what a later request in one run would see, even if a request did write. None does: dry runs roll back, the moves tried are refused, and the one add answers `already-element`.
+- **A missing answer still fails.** `answered` keys `requests` by id (`graphOpsSuite.js`), so the lookup at `:147` finds each id's part. An id in no part falls back to the last part's `req`, which asserts `request <id> never ran`, naming the harness's error. A part that stops early fails the same way.
+- **Every part is read back.** The mutation run read commonSet's dry runs from a later part than LR2's ids, and reported their real codes. LR4 passes with safety off set in each part's own settings file.
+- **What does change:** each part is a fresh harness process, so in-process caches start empty per part. They are derived again from the same file and settings, and any difference would show as a failure, not a pass.
+
+### Anything new
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **`src/operations/catalog/graph/list-elements.js:105`, and the story's second Deviation line (`2-list-elements-lock-reasons.md:113`): the set's refusal isn't held to "only when each of them gives it".**
+   - **What the code does.** For a set's listing, `not-a-set` is given whenever the set isn't one and isn't the superset of a concept reaching it, even when another concept refuses the concept itself first. That is `removeRefusal`'s check at `_locks.js:68`, which ADR 0002's implementation notes give it. The probe above shows it: [`not-a-set`, `not-a-set`], against beagle's `not-a-set` and word's `reserved-key`.
+   - **What the words say.** The new parenthesis holds the set's refusal to "only when each of them gives it". The Deviation line says the row "goes on to the guard and the claims".
+   - **The suite agrees with the words.** LR3's disagreement branch (`list-elements-lock-reasons.test.js:423`) would fail on such a row, but its commonSet holds no such node.
+   - **Reach and harm.** No operation builds this graph. The trust pipeline's card sets have no class-thread links, so they can't sit under commonSet. And the code's answer is the safer one: every call is refused there, so a non-null reason correctly hides the control, where going on to the guard could answer null.
+   - **Optional fix: the words, not the code.** For example: "a refusal of the concept itself only when each of them gives it; `not-a-set` whenever the set isn't one and isn't the superset of a concept reaching it". Say the same in the Deviation line, and let LR3's disagreement branch accept `not-a-set` where it is given that way.
+
+#### A correction to round 1
+
+Round 1's ADR adherence says, of the second `not-a-set` check (`_locks.js:68`): "The second check can only fire when no concept is listed, which `list-elements` can't produce." That is wrong. It also fires when the concepts reaching a listed set disagree at step 3 and the set isn't one, as the probe above shows. Round 1's conclusion, no deviation from the ADR, still stands: that check is the one the ADR's implementation notes give `removeRefusal`. Only the sentence about when it fires was wrong. I've left round 1 as committed.
+
+### Gates (round 2)
+
+All runs went through the safe wrapper, one at a time, at a load average between 4 and 14. None printed a `safebin:` line. The tree was clean at 5d0fd44e7 before and after.
+
+| Suite | Passed | Failed | Skipped |
+|---|---|---|---|
+| `test/operations/graph/list-elements-lock-reasons.test.js` | 9 | 0 | 0 |
+| the same suite on a scratch copy of HEAD, with `_locks.js:205` mutated (one concept's refusal enough) | 8 | 1 (LR3, on commonSet's three rows) | 0 |
+| `test/operations/graph/list-elements-sets.test.js` | 13 | 0 | 0 |
+| `test/operations/help-matches-answers.test.js` | 24 | 0 | 0 |
+| `test/llms-txt.test.js` | 12 | 0 | 16 (as in round 1) |
+| `test/external-cli.test.js` | 69 | 0 | 0 |
+
+- `bash scripts/harness-lint.sh`: `harness-lint: clean (0 violations)`.
+- One probe, my own script in the scratchpad and not committed: the node labelled Set with no address under commonSet.
+- Not run again: the oracle suites (`remove-from-concept`, `move-element`, `add-to-concept`, `list-element-moves`) and `loops-sweep`. Round 2 changes no code they run: `git diff 10ca7e957..HEAD -- src/` is the one description string.
+
+### Round 2 verdict
+
+Finding 2 is fixed, and its new check fails when the rule it holds breaks. Finding 4 is fixed. Finding 1 is fixed for the concept's own refusals and leaves one inexact clause about the set's refusal: new finding 1, non-blocking, in a case no operation builds and where the code's answer is the safer one. The split runs weaken nothing. Finding 3 waits for the merge.
+
+**PASS**
