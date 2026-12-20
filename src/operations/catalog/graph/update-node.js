@@ -40,6 +40,7 @@ const N = require('./_nodes');
 const M = require('./_memberships');
 const Sch = require('./_schemas');
 const RF = require('./_refresh');
+const FS = require('./_firmwareSafety');
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const own = (o, k) => isObject(o) && Object.prototype.hasOwnProperty.call(o, k);
@@ -63,7 +64,7 @@ const MADE_ELSEWHERE = Object.freeze({ code: 'made-elsewhere', status: 409, when
 const NOT_OWN_NODE = Object.freeze({ code: N.NOT_OWN_NODE.code, status: N.NOT_OWN_NODE.status, when: "A node that came from an event another author signed, or that records another author, an admin's included, when the call renames it or changes a section its letter holds: its name, and the sections its letter holds for the memberships it claims, are that author's claim, which stays theirs (design D4). update-node changes only this instance's own section kept beside it; graph copy-node (to come) makes a copy of one's own" });
 const PERSON_NODE = Object.freeze({ code: N.PERSON_NODE.code, status: N.PERSON_NODE.status, when: "A person node (NostrUser), when the call renames it or changes a section its JSON holds: it stands for the person whose key it carries, so its name and its JSON stay as the import made them. update-node changes only this instance's own section kept beside it" });
 const PLACEHOLDER_NODE = Object.freeze({ code: N.PLACEHOLDER_NODE.code, status: N.PLACEHOLDER_NODE.status, when: "A placeholder the import made for an event the graph doesn't hold (a NostrEvent with no created_at), when the call renames it or changes a section its JSON holds: it stands for that event, so its name and its JSON stay as the import made them, and importing the event fills them in. update-node changes only this instance's own section kept beside it" });
-const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: "One of firmware's own elements, which the installed-firmware list names, when the call renames it or changes a section firmware holds: a firmware reinstall can make it again, so its name and those sections change through lifecycle seed-firmware. update-node changes only this instance's own section kept beside it; the refusal names the list. A node firmware installed for one of its sets' links, which the list makes an element of firmware's relationship concept, is refused whatever the call changes" });
+const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: `One of firmware's own elements, which the installed-firmware list names, when the call renames it or changes a section firmware holds: a firmware reinstall can make it again, so its name and those sections change through lifecycle seed-firmware. update-node changes only this instance's own section kept beside it; the refusal names the list. A node firmware installed for one of its sets' links, which the list makes an element of firmware's relationship concept, is refused whatever the call changes. Each ${FS.LOCK_WHEN}; with it off, firmware's element changes as one of the instance's own does, in its name and json tag, while a section kept beside it stays beside` });
 const NOT_AN_ELEMENT = Object.freeze({ code: 'not-an-element', status: 409, when: "A node no concept's class thread reaches but word's, so it has no section to change and no schema to check against (design D9); graph add-to-concept makes a node an element" });
 const NOT_ITS_CONCEPT = Object.freeze({ code: 'not-its-concept', status: 409, when: "A concept the node isn't an element of; the refusal lists the concepts it is an element of" });
 const CONCEPT_NEEDED = Object.freeze({ code: 'concept-needed', status: 409, when: 'fields or description with no concept, for a node of more than one concept: which section they go in is never guessed; the refusal lists each concept and its key' });
@@ -135,7 +136,8 @@ function theirs(facts, section = null, { whole = false } = {}) {
     // A node kept beside that is the instance's own is firmware's (_memberships.js's keptIn): one the installed-firmware
     // list names, or a part of firmware's definition the list doesn't name.
     const made = file ? `which the installed-firmware list (${file}) names: a firmware reinstall can make it again` : "which firmware's definition makes: a firmware reinstall can make it again";
-    return refusal(FIRMWARE_NODE.code, `${label} is one of firmware's own elements, ${made}, so ${what(file ? 'firmware' : "firmware's definition", "firmware's")} Nothing changed. It changes in firmware's definition, through lifecycle seed-firmware.`, { input: 'node' });
+    // Thrown only while firmware safety is on (ADR firmware-safety-switch/0002 § 2).
+    return FS.lockRefusal(FIRMWARE_NODE.code, `${label} is one of firmware's own elements, ${made}, so ${what(file ? 'firmware' : "firmware's definition", "firmware's")} Nothing changed. It changes in firmware's definition, through lifecycle seed-firmware.`, { input: 'node' });
   }
   return refusal(NOT_OWN_NODE.code, `${N.whoseOf(facts)}, and that recorded author isn't one of this instance's own keys, its assistant's or its owner's. So ${what(facts.hasLetter ? 'its letter' : 'its JSON', "that author's")} What the author wrote is their claim, which an operation never changes: each point of view weighs it when it reads the graph (design D4). Nothing changed. graph copy-node (to come) makes a copy of your own, linked to theirs (D8).`, { input: 'node' });
 }
@@ -163,6 +165,7 @@ module.exports = {
     fields: { schema: X.FIELDS_INPUT.schema, description: "The fields to merge into its section: an object, or its JSON text, as a command line gives it, such as '{\"breed\": \"irishSetter\"}'. Each takes the value given; null takes one out. A name or slug given must be the node's name and the slug it gives, or what the section holds" },
     concept: { schema: { type: 'string', pattern: N.KEY_PATTERN }, description: "The tapestryKey of the concept whose section fields and description change; left out, the node's one concept (word aside)" },
     tolerate: { schema: { type: 'boolean', default: false }, description: "true: save the change even when the JSON it leaves doesn't fit a concept's schema (invalid-fields) or holds a value an enumerated field doesn't allow (value-not-allowed), and list every problem in tolerated and in the change entry (--tolerate true on a command line); false by default. A concept with no schema to check against is still refused (no-schema), and so is every other refusal" },
+    acceptBreaking: FS.ACCEPT_BREAKING,
   },
   result: {
     description: 'The node as it now is; what this call changed (`changed`); each concept the node belongs to (`concepts`), and whether its JSON fits that concept\'s schema; each misfit tolerate let through; the node properties its concepts\' marks carry (`copies`), and what couldn\'t be carried, and why (`skipped`); whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing)',
@@ -188,7 +191,7 @@ module.exports = {
       },
     },
   },
-  refusals: [NOTHING_TO_CHANGE, X.BAD_NAME, BAD_FIELDS, NOT_INSTALLED, UNKNOWN_NODE, NOT_OWN_NODE, PERSON_NODE, PLACEHOLDER_NODE, MADE_ELSEWHERE, FIRMWARE_NODE, NOT_AN_ELEMENT, F.UNKNOWN_CONCEPT, X.RESERVED_KEY, NOT_ITS_CONCEPT, CONCEPT_NEEDED, UNREADABLE_JSON, NO_SECTION, NAME_IN_USE],
+  refusals: [NOTHING_TO_CHANGE, X.BAD_NAME, BAD_FIELDS, NOT_INSTALLED, UNKNOWN_NODE, NOT_OWN_NODE, PERSON_NODE, PLACEHOLDER_NODE, MADE_ELSEWHERE, FIRMWARE_NODE, FS.LOAD_BEARING, NOT_AN_ELEMENT, F.UNKNOWN_CONCEPT, X.RESERVED_KEY, NOT_ITS_CONCEPT, CONCEPT_NEEDED, UNREADABLE_JSON, NO_SECTION, NAME_IN_USE],
   // The rules' refusals are listed through the guards, but their items are empty: the JSON they judge is built from the
   // graph, inside the write, so apply runs each on it after the locks (ADR 0021 Decision 11, as ADR 0020 Option A; ADR
   // 0019 Decision 8 for enumerated-value-allowed).
@@ -235,6 +238,10 @@ module.exports = {
     const facts = await N.whoseNode(read, key);
     if (!facts) throw refusal(UNKNOWN_NODE.code, `No node of this graph has the tapestryKey ${key}, which node names. Nothing changed.`, { input: 'node' });
     const beside = M.keptIn(facts) === 'beside';
+    // Firmware's own element, as theirs() sorts it, opened by firmware safety off (ADR firmware-safety-switch/0002 § 2):
+    // what theirs() would refuse takes the instance's own path, in the node and its json tag, while a section this
+    // instance keeps beside it still changes beside it. Where its sections are kept (keptIn) doesn't change.
+    const opened = beside && !facts.person && !facts.placeholder && !!(X.firmwareElementOf(facts.uuid) || facts.own) && !FS.firmwareLocked();
 
     // 4. Its concepts, and what kind of node it is (Decision 4; Amendment 1).
     const conceptKeys = [...new Set((await F.conceptsOfNodes(read, [key])).map((r) => r.concept))].sort();
@@ -244,11 +251,11 @@ module.exports = {
     if (elsewhere) throw refusal(MADE_ELSEWHERE.code, X.say.changedElsewhere(labelOf(facts), elsewhere), { input: 'node' });
     // A node kept beside keeps its author's name, or firmware's: a new name is refused by its kind (ADR
     // dlist-watchlist/0002 Decision 2, item 1). The same name given again is no rename.
-    if (beside && newName !== null && newName !== (facts.name || '')) throw theirs(facts);
+    if (beside && !opened && newName !== null && newName !== (facts.name || '')) throw theirs(facts);
     // The node firmware installed for one of its set links is firmware's whole, its name, its tags and any JSON on it:
     // any other call is refused firmware-node too, before its concept or its JSON is read, by what the installed-firmware
     // list records (ADR 0119 Decision 3, as amended after story 110).
-    if (K.firmwareSetLinkOf(facts.uuid)) throw theirs(facts, null, { whole: true });
+    if (!opened && K.firmwareSetLinkOf(facts.uuid)) throw theirs(facts, null, { whole: true });
     const judged = conceptKeys.filter((c) => byKey.has(c) && !X.RESERVED_KEYS.includes(byKey.get(c).oKey));
     if (!judged.length) {
       throw refusal(NOT_AN_ELEMENT.code, `${labelOf(facts)} is an element of no concept${conceptKeys.length ? ' but word' : ''}: no other concept's class thread reaches it, so it has no section to change and no schema to check one against (design D9). graph add-to-concept makes a node an element of a concept. Nothing changed.`, { input: 'node' });
@@ -289,6 +296,9 @@ module.exports = {
     let oldJson;
     let oldName;
     let kept = null;
+    // For firmware's element, opened: the section only its json tag holds changes there (ADR firmware-safety-switch/0002
+    // § 2). A node with no json tag reads as {}, so it is renamed, and a section change on it is no-section (Amendment 1).
+    let inTag = false;
     if (beside) {
       // A node kept beside (ADR dlist-watchlist/0002 Decisions 2 and 3): its letter's JSON, or firmware's file's, and the
       // owner's sections kept beside it, read as add-to-concept reads them; no json tag reads as {}. The section changes
@@ -299,8 +309,16 @@ module.exports = {
       oldJson = kept.view;
       oldName = facts.name || '';
       if (sectionChange && !holds(kept.own)) {
-        if (holds(kept.base)) throw theirs(facts, { key: targetKey, concept: byKey.get(target) });
-        throw refusal(NO_SECTION.code, `Neither ${labelOf(facts)}'s JSON nor this instance's sections kept beside it hold a ${targetKey} section, the section of ${conceptOf(byKey.get(target))}. update-node changes a section the node already has; graph add-to-concept gives a node a section it lacks, for a concept it is already in as well as one it joins. Nothing changed.`, { input: sectionInput });
+        if (holds(kept.base) && !opened) throw theirs(facts, { key: targetKey, concept: byKey.get(target) });
+        if (holds(kept.base)) inTag = true;
+        else throw refusal(NO_SECTION.code, `Neither ${labelOf(facts)}'s JSON nor this instance's sections kept beside it hold a ${targetKey} section, the section of ${conceptOf(byKey.get(target))}. update-node changes a section the node already has; graph add-to-concept gives a node a section it lacks, for a concept it is already in as well as one it joins. Nothing changed.`, { input: sectionInput });
+      }
+      // The relationship types firmware's code names read their slug, alias and category from this section of their
+      // json tag: a change to one is load-bearing (ADR firmware-safety-switch/0002 § 3).
+      if (inTag && inputs.acceptBreaking !== true && targetKey === 'relationshipType' && byKey.get(target).uuid === K.firmwareUuid('relationship-type')) {
+        const type = FS.kernelSection(kept.base[targetKey]);
+        const breaks = type && FS.typeBreaks(type, fields);
+        if (breaks) throw FS.loadBearing(`${labelOf(facts)} is one of the relationship types firmware's code names, ${type.slug}, and ${breaks.words}.`);
       }
     } else {
       const rows = await read(U1, { key });
@@ -327,11 +345,22 @@ module.exports = {
     const name = renaming ? newName : oldName;
     let json = oldJson;
     let newOwn = beside ? kept.own : null;
+    // Firmware's element, opened: its json tag's JSON, which a rename and a section only it holds change.
+    let newBase = beside ? kept.base : null;
     let renamedSections = [];
-    if (renaming) ({ json, sections: renamedSections } = X.renamedJson(oldJson, { was: oldName, now: newName }));
+    if (renaming && beside) {
+      // Only firmware's element, opened, is renamed here: its json tag's JSON and the sections kept beside it, each
+      // where it is (ADR firmware-safety-switch/0002 § 2).
+      const b = X.renamedJson(kept.base, { was: oldName, now: newName });
+      const o = X.renamedJson(kept.own, { was: oldName, now: newName });
+      newBase = b.json;
+      newOwn = o.json;
+      renamedSections = [...new Set([...b.sections, ...o.sections])];
+      json = F.overlaySections(newBase, newOwn);
+    } else if (renaming) ({ json, sections: renamedSections } = X.renamedJson(oldJson, { was: oldName, now: newName }));
     const fieldChanges = [];
     if (sectionChange) {
-      const from = beside ? kept.own : json;
+      const from = beside ? (inTag ? newBase : newOwn) : json;
       const before = own(from, targetKey) && isObject(from[targetKey]) ? from[targetKey] : {};
       const entries = [...fields];
       if (description !== undefined && !entries.some(([f]) => f === 'description')) entries.push(['description', description]);
@@ -349,15 +378,23 @@ module.exports = {
         const now = own(after, field) ? after[field] : null;
         if (canon(was) !== canon(now) || own(before, field) !== own(after, field)) fieldChanges.push({ field, was, now });
       }
-      if (beside) {
-        newOwn = Object.fromEntries(Object.entries(kept.own).map(([k, v]) => (k === targetKey ? [k, after] : [k, v])));
-        json = F.overlaySections(kept.base, newOwn);
+      if (beside && inTag) {
+        newBase = Object.fromEntries(Object.entries(newBase).map(([k, v]) => (k === targetKey ? [k, after] : [k, v])));
+        json = F.overlaySections(newBase, newOwn);
+      } else if (beside) {
+        newOwn = Object.fromEntries(Object.entries(newOwn).map(([k, v]) => (k === targetKey ? [k, after] : [k, v])));
+        json = F.overlaySections(newBase, newOwn);
       } else {
         json = Object.fromEntries(Object.entries(json).map(([k, v]) => (k === targetKey ? [k, after] : [k, v])));
       }
     }
     const text = JSON.stringify(beside ? newOwn : json);
     if (text.length > X.MAX_JSON) throw refusal(BAD_FIELDS.code, X.say.tooLong(text.length), { input: 'fields' });
+    // Firmware's element, opened: whether its json tag's JSON changes, and so the node itself, not only beside it.
+    const baseText = beside ? JSON.stringify(newBase) : null;
+    const baseChanged = beside && baseText !== JSON.stringify(kept.base);
+    if (baseChanged && baseText.length > X.MAX_JSON) throw refusal(BAD_FIELDS.code, X.say.tooLong(baseText.length), { input: 'fields' });
+    const besideChanged = beside && text !== JSON.stringify(kept.own);
 
     const report = async (j) => {
       const order = [...(target ? [target] : []), ...conceptKeys.filter((c) => c !== target)];
@@ -412,7 +449,7 @@ module.exports = {
 
     // 12. The write (Decision 13): the node's name, its name tags, and its json tags, inline. For a node kept beside,
     // the owner's sections alone, in one property: no tag and no letter is written (ADR dlist-watchlist/0002 Decision 3).
-    if (beside) {
+    if (besideChanged) {
       const written = await F.writeCopies(tx, [{ key, props: { [PROPERTY]: text } }]);
       if (written !== 1) throw new Error('the node went missing while its sections were written');
     }
@@ -424,6 +461,7 @@ module.exports = {
     }
     // The JSON goes inline, even over an LMDB reference, so the graph holds the change (BIBLE §30); only when it changed.
     if (!beside && text !== JSON.stringify(oldJson)) for (const t of jsonTags) writes.push({ key: t.key, props: { value: text } });
+    if (baseChanged) for (const t of jsonTags) writes.push({ key: t.key, props: { value: baseText } });
     if (writes.some((w) => typeof w.key !== 'string')) throw new Error("a tag this update writes has no tapestryKey, so it can't be changed; run lifecycle migrate first");
     const written = await F.writeCopies(tx, writes);
     if (written !== writes.length) throw new Error(`the update wrote ${written} of its ${writes.length} nodes and tags: one went missing while it was written`);
@@ -439,10 +477,12 @@ module.exports = {
 
     // 14. The answer and the entry (Decisions 15–18). A node kept beside never changes its letter (ADR
     // dlist-watchlist/0002 Decision 7).
-    const letterOutOfDate = !beside && facts.hasLetter === true;
+    // Firmware's element, opened, renamed or changed in its json tag, is itself changed, as one of the instance's own is.
+    const nodeChanged = !beside || renaming || baseChanged;
+    const letterOutOfDate = nodeChanged && facts.hasLetter === true;
     const cacheOutOfDate = node.cached !== null && node.cached !== undefined;
     const notes = ["Changed in this instance's graph only: nothing was signed or sent anywhere."];
-    if (beside) notes.push(M.say.keptBeside(facts));
+    if (!nodeChanged) notes.push(M.say.keptBeside(facts));
     if (letterOutOfDate) notes.push(`Its letter, ${facts.uuid}, now differs from it: export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did.`);
     if (tolerated.length) {
       const about = [...new Set(tolerated.map((t) => t.concept))].map((c) => byKey.get(c) || { key: c });
@@ -451,7 +491,7 @@ module.exports = {
     const changed = [...(renaming ? ['name'] : []), ...fieldChanges.map((c) => `fields.${c.field}`)];
     const changes = [
       ...(renaming ? [{ change: 'node-renamed', node: key, was: oldName, now: newName }] : []),
-      ...fieldChanges.map((c) => ({ change: 'field-changed', node: key, concept: target, field: c.field, was: c.was, now: c.now, ...(beside ? { property: PROPERTY } : {}) })),
+      ...fieldChanges.map((c) => ({ change: 'field-changed', node: key, concept: target, field: c.field, was: c.was, now: c.now, ...(beside && !inTag ? { property: PROPERTY } : {}) })),
       ...F.copyChanges(mapped),
       // Each misfit tolerate let through, after the others, naming the concept it is about (ADR dlist-watchlist/0002
       // Decision 9).

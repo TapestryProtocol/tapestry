@@ -35,6 +35,7 @@ const F = require('./_fields');
 const S = require('./_sets');
 const X = require('./_elements');
 const E = require('./_eventless');
+const FS = require('./_firmwareSafety');
 const N = require('./_nodes');
 const M = require('./_memberships');
 
@@ -294,7 +295,8 @@ module.exports = {
 
     // 9. Whose claim from's link is (Decision 6), before the concepts are judged (Decision 7, the order).
     const made = await M.firmwareMembership(read, { facts, ways, left });
-    if (made) throw refusal(M.FIRMWARE_MEMBERSHIP.code, M.say.firmwareMembership(facts, made), { input: 'node' });
+    // Firmware's lock follows the owner's firmware safety switch (ADR firmware-safety-switch/0002 § 2).
+    if (made && FS.firmwareLocked()) throw refusal(M.FIRMWARE_MEMBERSHIP.code, M.say.firmwareMembership(facts, made), { input: 'node' });
     const tags = await M.tagsOf(read, key);
     const claim = M.authorClaim({ facts, tags, ways, left });
     if (claim) throw refusal(M.AUTHOR_CLAIM.code, say.authorClaim(facts, claim, fromNode), { input: 'node' });
