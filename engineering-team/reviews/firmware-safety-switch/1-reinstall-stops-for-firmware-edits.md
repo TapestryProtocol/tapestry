@@ -558,3 +558,26 @@ Round 3's blocking finding is resolved:
 - The ADR and BIBLE match the code, apart from non-blocking 1's wording.
 
 Amendment 2, as revised, is ready for the owner to ratify. Per the coordinator's instructions, this round leaves the story's Status line, and any book close-out offer, to the coordinator.
+
+## Round 4 fix check
+
+**Date:** 2026-12-19
+**Commit:** ffee2e40f. It fixes round 4's non-blocking 1 and records that Amendment 2 is ratified. I checked each change as a fresh claim. I didn't run the gate, since the commit changes only prose and comments.
+
+| Point | Verdict |
+|---|---|
+| ADR item 1: "Two firmware nodes" | Fixed |
+| Item 5 names the primary property | Fixed. The `property` class now reads "property tree graph and primary property (item 9)". |
+| Item 9's gap: `viewOf` and the section's own keys | Fixed. `viewOf` is `_properties.js:299-306`, as cited. One small leftover: the parenthetical lists title, description and required, but `jsonFor` also writes the piece's `type` (through `viewOf`) and the whole piece as `schema` (`:746`). Optional; the rule doesn't depend on it. |
+| Item 9's new reason: "`planFor` sets the root's piece without comparing it (`:463`)" | The conclusion holds: `:463` sets the root's piece, and `added`, `changed` and `removed` are filled only in `walk` over children (`:469-494`), so the root is never in them. But "without comparing it" is not literally true. `planFor` does compare the root's piece, at `:496`, to set `rootChanged`; it is a flag that no change records. A new slip, non-blocking. **Suggested wording:** "`planFor` puts only children in its lists; it compares the root's piece only for `rootChanged` (`:496`), a flag no change records". |
+| Status line and Amendment 2 heading record the ratification | Fixed. Both say ratified by David at the review gate ("Fix findings first"). Nothing else in the ADR still says "to ratify". |
+| FE20's comment names four nodes | Fixed (`firmware-edits.test.js:423`) |
+| `_edits.js` header reflowed, no code change | Fixed. A word diff shows only `*` markers moved, lines 31 onward are identical, and `node --check` passes. |
+
+**Checks run** (safe wrapper; the `node_modules` link made for them was trashed after):
+- `lifecycle/firmware-edits`: 21 passed, 0 failed.
+- `firmware-install-stops-for-edits`: 15 passed, 0 failed.
+- No `safebin:` line.
+- `bash scripts/harness-lint.sh`: clean. The story's Status is now Done.
+
+**New slips:** one, the "without comparing it" wording above. It is non-blocking and doesn't change the round-4 verdict (PASS).
