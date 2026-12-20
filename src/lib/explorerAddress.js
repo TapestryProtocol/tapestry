@@ -8,6 +8,7 @@
  *   NODES_PATH           the Nodes table: /explorer/nodes
  *   PICTURE_PATH         the Picture tab: /explorer/picture
  *   FINDINGS_PATH        the Findings tab, of the whole graph alone: /explorer/findings
+ *   WEFTS_PATH           the Wefts tab, of the whole graph alone: /explorer/wefts
  *   TABS                 a concept page's tabs, in order: overview, elements, sets, properties, core, relationships
  *   conceptPath(key, tab)  /explorer/concept/{key} for overview (or no tab), /explorer/concept/{key}/{tab} for the rest
  *   tabOf(segment)       the tab an address's last segment names: overview for none, the tab for any other entry of
@@ -100,6 +101,7 @@ const RELATIONSHIP_PATH = '/explorer/relationship';
 const NODES_PATH = '/explorer/nodes';
 const PICTURE_PATH = '/explorer/picture';
 const FINDINGS_PATH = '/explorer/findings';
+const WEFTS_PATH = '/explorer/wefts';
 const SEARCH_PATH = '/explorer/search';
 
 function graphOf(search) {
@@ -319,4 +321,4 @@ function nodeAddressOf(pathname) {
   return { form: 'none', held };
 }
 
-module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, FINDINGS_PATH, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, FINDINGS_PATH, WEFTS_PATH, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, TABLE_STEPS, readRoute, writeRoute, pageOf };

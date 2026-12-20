@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
+import { WEFTS_PATH } from '@tapestry/explorerAddress';
 import { WEFTS, fill } from '@tapestry/explorerWords';
 import { useReadOne } from './readAll';
 
 /**
  * The wefts loaded onto the warp, on the Findings page of an instance that runs firmware v2 (lifecycle list-wefts; ADR
- * fibercode-v2/0002). Loading and exporting them is on the Tapestries page (tapestries/WeftFiles.jsx), which it links to.
+ * fibercode-v2/0002). Loading and exporting them is on the Wefts tab (WeftsPage.jsx), which it links to.
  */
 
 const LIST = '/api/tapestry/lifecycle/list-wefts';
@@ -39,7 +40,7 @@ export default function WeftPanel() {
           </tbody>
         </table>
       ) : <p className="body-small">{WEFTS.unseeded}</p>}
-      <p className="body-small"><Link className="explorer-link" to="/tapestry/tapestries">{WEFTS.elsewhere}</Link></p>
+      <p className="body-small"><Link className="explorer-link" to={WEFTS_PATH}>{WEFTS.elsewhere}</Link></p>
     </section>
   );
 }

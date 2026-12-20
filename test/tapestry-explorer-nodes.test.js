@@ -887,7 +887,7 @@ test('NP1: the head of "Nodes" reads K1\'s kind line and the title "Whole graph"
     assert(nav, `NP1: the tabs "${w.X172[0]}" and "${w.X172[1]}" (X172) stand in a nav element (${ADR} Decision 7: GraphTabs.jsx)`);
     const name = fill(w.L4, { name: w.K1title });
     assert(nav.props['aria-label'] === name, `NP1: the nav is named "${name}" (L4); got ${show(nav.props['aria-label'])}`);
-    const want = [[w.X172[0], CONCEPTS, null], [w.X172[1], NODES, 'page'], [w.X172[2], PICTURE, null], ['Findings', '/explorer/findings', null]]; // and Findings (ADR fibercode-v2/0001)
+    const want = [[w.X172[0], CONCEPTS, null], [w.X172[1], NODES, 'page'], [w.X172[2], PICTURE, null], ['Findings', '/explorer/findings', null], ['Wefts', '/explorer/wefts', null]]; // and Findings and Wefts (ADRs fibercode-v2/0001, 0002)
     assert(show(tabState(nav)) === show(want), `NP1: the tabs read X172, each a link to its address, "${w.X172[1]}" aria-current="page" (${ADR} Decision 7; ADR tapestry-explorer-search-tapestries/0001 Decision 4); want ${show(want)}, got ${show(tabState(nav))}`);
     const at = orderOf(tree);
     const h1 = visibleAll(tree, (x) => x.type === 'h1')[0];
@@ -907,7 +907,7 @@ test('NP1: the head of "Nodes" reads K1\'s kind line and the title "Whole graph"
 test('NP2: at /explorer/concepts the Concepts page draws the same tabs under its title, "Concepts" aria-current="page" and "Nodes" not, linking to /explorer/concepts and /explorer/nodes; a press on "Nodes" adds a history entry; /explorer still opens "Concepts"', async () => {
   const w = W();
   assert(fs.existsSync(path.join(EXPLORER, 'GraphTabs.jsx')), `NP2: ui/src/pages/explorer/GraphTabs.jsx does not exist yet: ConceptsPage.jsx draws it under the title (${ADR} Decision 7: "The whole graph's tabs")`);
-  const want = [[w.X172[0], CONCEPTS, 'page'], [w.X172[1], NODES, null], [w.X172[2], PICTURE, null], ['Findings', '/explorer/findings', null]]; // and Findings (ADR fibercode-v2/0001)
+  const want = [[w.X172[0], CONCEPTS, 'page'], [w.X172[1], NODES, null], [w.X172[2], PICTURE, null], ['Findings', '/explorer/findings', null], ['Wefts', '/explorer/wefts', null]]; // and Findings and Wefts (ADRs fibercode-v2/0001, 0002)
   const name = fill(w.L4, { name: w.K1title });
   await withPage({ at: CONCEPTS }, async (p) => {
     const tree = p.env.tree;

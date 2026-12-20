@@ -15,6 +15,7 @@ import WordRelationships from './WordRelationships';
 import NodesPage from './NodesPage';
 import PicturePage from './PicturePage';
 import FindingsPage from './FindingsPage';
+import WeftsPage from './WeftsPage';
 import RelationshipPage from './RelationshipPage';
 import SearchResultsPage from './SearchResultsPage';
 
@@ -29,6 +30,7 @@ import SearchResultsPage from './SearchResultsPage';
  *   /explorer/nodes                    the Nodes page: K1's head and the Nodes table
  *   /explorer/picture                  the Picture page: K1's head and the whole graph's picture
  *   /explorer/findings                 the Findings page: where the graph breaks the firmware's rules
+ *   /explorer/wefts                    the Wefts page: the loaded .weft files, to load and export
  *   /explorer/concept/{key}            one concept on "Overview"; /elements, /sets, /properties, /core and
  *                                      /relationships open its tables
  *   /explorer/concept/{key}/...        any other path under a concept: its "Overview", with replace
@@ -89,6 +91,7 @@ const explorerRoutes = [
   { path: 'nodes', element: <NodesPage /> },
   { path: 'picture', element: <PicturePage /> },
   { path: 'findings', element: <FindingsPage /> },
+  { path: 'wefts', element: <WeftsPage /> },
   { path: 'search', element: <SearchResultsPage /> },
   { path: 'relationship/:type/:from/:to', element: <RelationshipPage /> },
   { path: '*', element: <Navigate to={CONCEPTS_PATH} replace /> },

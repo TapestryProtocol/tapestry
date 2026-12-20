@@ -3815,3 +3815,43 @@
   align-items: flex-start;
   gap: var(--space-2);
 }
+
+/* The Wefts tab (ADR fibercode-v2/0002): the Tapestries page's list and dialog, whose own classes take the Explorer's
+   tokens here. What the dialog's own classes read (--bsp- names, --accent) WeftsPage sets, as TemporaryFileControls does. */
+.explorer .explorer-weft-files {
+  padding: var(--space-4) 0;
+}
+.explorer .explorer-weft-files .data-table {
+  width: auto;
+}
+.explorer .explorer-weft-files .data-table th,
+.explorer .explorer-weft-files .data-table td {
+  padding: var(--space-2) var(--space-6) var(--space-2) 0;
+  border-bottom: var(--line-1) solid var(--border-default);
+  color: var(--text-body);
+  font-size: var(--text-sm);
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+.explorer .explorer-weft-files .data-table tbody tr:hover {
+  background: none;
+}
+.explorer .explorer-weft-files .btn {
+  min-height: var(--control-h);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+.explorer .explorer-weft-files .btn-secondary {
+  border: var(--line-2) solid var(--text-link);
+  background: transparent;
+  color: var(--text-link);
+}
+@media (max-width: 1023px) {
+  .explorer .explorer-weft-files > section {
+    overflow-x: auto;
+  }
+}

@@ -37,7 +37,7 @@ A node's tapestryKey is its number. No node this app makes through its operation
 
 ## Wefts
 
-A weft is a tapestry. The Tapestries page (`/tapestry/tapestries`) lists the loaded ones, the strata and the warp, for the owner and admins. The owner can:
+A weft is a tapestry. The Explorer's Wefts tab (`/explorer/wefts`), and the older Tapestries page (`/tapestry/tapestries`), list the loaded ones, the strata and the warp, for the owner and admins. The owner can:
 
 - **Load .weft**: choose a file and see what it would add, with the check wire's verdict on the whole graph. Nothing is saved until you press Load. A file that can't fit is refused with the reason: another warp, a stratum missing or too old, numbers already used, or a newer version that takes something out.
 - **Export .weft** on `local`, under "Made here": what was made in the app, as a file. Each export with something new is the next version, and the app keeps it. The file names the wefts beneath it at the versions loaded here.
@@ -126,6 +126,13 @@ docker exec -i tapestry-fiber node - < test/fiber/local.e2e.js
 node test/fiber/local.ui.e2e.js
 ```
 
+Two that write nothing to the graph, on a stand-up with Dogs, Stem and something in `local`: signing in on the Tapestries page, and the Explorer's Wefts tab.
+
+```
+node test/fiber/signin.ui.e2e.js
+node test/fiber/explorer-wefts.ui.e2e.js
+```
+
 ## Settings
 
 - `TAPESTRY_FIRMWARE=v2`: the app reads its firmware from the seeded files' nodes. Without it, everything is as on v1.
@@ -150,4 +157,4 @@ node test/fiber/local.ui.e2e.js
 
 ## Screens
 
-`screens/`: the concepts table, Findings with nothing broken, a refused delete, and Findings with two broken ends. `5` to `8` are the demo's: the panel, a refused try, Findings after the break, and after the repair. `9` to `13` are the wefts': Stem's preview, a weft with broken ends, the Tapestries page with Stem loaded, a refusal, and Findings with the loaded wefts. `14` is `local` on the Tapestries page.
+`screens/`: the concepts table, Findings with nothing broken, a refused delete, and Findings with two broken ends. `5` to `8` are the demo's: the panel, a refused try, Findings after the break, and after the repair. `9` to `13` are the wefts': Stem's preview, a weft with broken ends, the Tapestries page with Stem loaded, a refusal, and Findings with the loaded wefts. `14` is `local` on the Tapestries page. `15` to `17` are the Explorer's Wefts tab, in Light and in Dark, and its Load .weft preview.

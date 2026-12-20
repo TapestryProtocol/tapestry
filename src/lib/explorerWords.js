@@ -821,8 +821,12 @@ const FINDINGS = {
   refusedMissing: 'This change would take away a node the firmware’s rules need, so nothing was changed.',
 };
 
-/** The words of the Findings page's list of wefts (WeftPanel.jsx, ADR fibercode-v2/0002). */
+/** The words of the Wefts tab (WeftsPage.jsx) and the Findings page's list of wefts (WeftPanel.jsx; ADR fibercode-v2/0002). */
 const WEFTS = {
+  tab: 'Wefts',
+  reading: 'Reading the wefts…',
+  failed: 'The wefts could not be read',
+  off: 'This instance does not run firmware v2, so it has no wefts.',
   title: 'Wefts loaded',
   heads: ['Name', 'Version', 'Nodes', 'Sits on'],
   warp: 'Firmware (warp)',
@@ -832,7 +836,7 @@ const WEFTS = {
   of: '{n} of {of}',
   unexported: 'not exported yet',
   unseeded: 'The graph holds no firmware yet, so no weft can be loaded.',
-  elsewhere: 'Load or export a .weft file on the Tapestries page',
+  elsewhere: 'Load or export a .weft file on the Wefts tab',
 };
 
 /** The words of a demo stand-up's panel on the Findings page (DemoPanel.jsx; docs/fibercode-v2/DEMO.md). */

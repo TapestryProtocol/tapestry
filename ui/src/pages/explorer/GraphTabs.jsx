@@ -1,11 +1,12 @@
 import { NavLink } from 'react-router-dom';
-import { FINDINGS, WORDS, fill } from '@tapestry/explorerWords';
-import { FINDINGS_PATH, conceptsPath, nodesPath, picturePath } from '@tapestry/explorerAddress';
+import { FINDINGS, WEFTS, WORDS, fill } from '@tapestry/explorerWords';
+import { FINDINGS_PATH, WEFTS_PATH, conceptsPath, nodesPath, picturePath } from '@tapestry/explorerAddress';
 import { useGraph } from './GraphContext';
 
 /**
  * Concepts, Nodes, Picture — shared between the whole graph (`K1`) and a tapestry (`K2`, P4: no Relationships tab).
- * The whole graph has a fourth, Findings: the firmware's rules judge the graph whole (ADR fibercode-v2/0001).
+ * The whole graph has two more: Findings, since the firmware's rules judge the graph whole (ADR fibercode-v2/0001), and
+ * Wefts, the .weft files it is loaded from (ADR fibercode-v2/0002).
  * Uses conceptsPath / nodesPath / picturePath so clicking any tab preserves `?graph={tapestryKey}`.
  */
 
@@ -30,6 +31,7 @@ export default function GraphTabs() {
         </NavLink>
       ))}
       {graphKey ? null : <NavLink to={FINDINGS_PATH} end className={tabClass}>{FINDINGS.tab}</NavLink>}
+      {graphKey ? null : <NavLink to={WEFTS_PATH} end className={tabClass}>{WEFTS.tab}</NavLink>}
     </nav>
   );
 }

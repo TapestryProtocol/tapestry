@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { brokenEndsOf } from '@tapestry/explorerChange';
 
 /**
- * The .weft files of an instance that runs firmware v2, on the Tapestries page (ADR fibercode-v2/0002): the tapestries
+ * The .weft files of an instance that runs firmware v2, on the Tapestries page and the Explorer's Wefts tab
+ * (explorer/WeftsPage.jsx; ADR fibercode-v2/0002): the tapestries
  * loaded from one, the strata they sit on, and the warp, each with Export .weft (or .warp) for the owner, and Load .weft.
  * A weft is a tapestry. The strata, which ship with the app, are wefts too. Only the warp is firmware, and only its nodes
  * are locked.
@@ -22,15 +23,15 @@ const num = (n) => Number(n).toLocaleString('en-US');
 const count = (n, one) => `${num(n)} ${one}${n === 1 ? '' : 's'}`;
 const sitsOn = (beneath) => (beneath.length ? beneath.map((b) => `${b.name} ${b.least}`).join(', ') : 'the warp alone');
 
-/** → { data } or { error, brokenEnds }. */
+/** → { data } or { error, brokenEnds, status }, status null when no answer came. */
 async function ask(path, options) {
   try {
     const res = await fetch(`${API}/${path}`, { credentials: 'same-origin', ...options });
     const body = await res.json().catch(() => null);
     if (res.ok && body && body.success === true) return { data: body.data };
-    return { error: (body && body.error) || NO_ANSWER, brokenEnds: brokenEndsOf(body && body.brokenEnds) };
+    return { error: (body && body.error) || NO_ANSWER, brokenEnds: brokenEndsOf(body && body.brokenEnds), status: res.status };
   } catch {
-    return { error: NO_ANSWER, brokenEnds: [] };
+    return { error: NO_ANSWER, brokenEnds: [], status: null };
   }
 }
 
@@ -38,16 +39,18 @@ async function ask(path, options) {
  * The wefts this instance holds, or null: on firmware v1, for a reader who may not see them, and until they are read.
  * Who may see and load them is the server's answer for the session, so they are read again when `pubkey`, the person
  * signed in, changes: signing in on the page shows them without a reload. An answer for the person before is dropped.
+ * `answer` is what the last read gave, { data } or { error, status }, or null while the first one runs.
  */
 export function useWefts(pubkey) {
-  const [wefts, setWefts] = useState(null);
+  const [answer, setAnswer] = useState(null);
   const latest = useRef(0);
   const refresh = useCallback(() => {
     const mine = ++latest.current;
-    return ask('list-wefts').then(({ data }) => { if (mine === latest.current) setWefts(data && data.on && data.warp ? data : null); });
+    return ask('list-wefts').then((got) => { if (mine === latest.current) setAnswer(got); });
   }, []);
-  useEffect(() => { setWefts(null); refresh(); }, [refresh, pubkey]);
-  return { wefts, refresh };
+  useEffect(() => { setAnswer(null); refresh(); }, [refresh, pubkey]);
+  const data = answer && answer.data;
+  return { wefts: data && data.on && data.warp ? data : null, answer, refresh };
 }
 
 function BrokenEnds({ ends }) {
