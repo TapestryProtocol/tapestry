@@ -1,6 +1,6 @@
 # Story 11: The graph picker's count bar shows in the row a reader points at
 
-**Status:** Approved
+**Status:** In Progress
 **Created:** 2026-12-20
 **Type:** Bug
 
@@ -40,3 +40,10 @@ None. This story changes only how the Explorer page looks. It reads and writes n
 - ADR: none (Architecture skipped, Open question 1)
 - Test plan: `engineering-team/stories/tapestry-explorer-read/11-the-pickers-count-bar-shows-in-the-pointed-row.test-plan.md`
 - Review: (filled in after Review phase)
+
+## Deviations
+
+- **The fix is one rule, `.explorer .explorer-picker-kind-active .explorer-picker-count-bar { background: var(--button-outline); }`,** after the pointed-at row's rule in `explorer.css`. It sets the colour alone, so the bar keeps its size, its radius and `aria-hidden`. It is written on the picker's own bar class, so story 10's PB3 (8) stands unchanged.
+- **Why `--button-outline`.** It is the design system's neutral shade, 10% black in Light and 10% white in Dark. Laid over the tint it gives `rgb(214, 218, 230)` in Light and `rgb(52, 57, 80)` in Dark. That is the tint itself a step darker in Light and a step lighter in Dark, just as the muted bar is the card a step darker. It stands 1.25:1 from the tint in Light and 1.36:1 in Dark, against the floor of 1.13:1 and 1.35:1 (row 60, from the tokens rounded to 8-bit channels as the browser paints them; story 10's test plan explains the rounding). The other design-system tokens that clear both looks carry a hue of their own: `--tone-blue-border` (1.27, 1.41), `--tone-fuchsia-border` (1.22, 1.38), `--tone-orange-border` (1.21, 1.45), `--tone-sky-border` (1.19, 1.52), `--tone-emerald-border` (1.15, 1.55) and `--tone-accent-border` (1.16, 1.96). On the brand tint they would read as a coloured mark, not a placeholder. `--tone-slate-border` (1.27, 2.32) draws the bar almost twice as hard in Dark as row 60 does, and text and dot colours start at 2.3:1. Of the two candidates the ledger row measured, `--border-hairline` stands only 1.22:1 in Dark, where it is the muted ground's own colour, and `--surface-card` stands 1.12:1 and 1.11:1.
+- **A departure from the product team's design guide, carried to them by OPEN.md row `2026-12-20-picker-pointed-bar-takes-button-outline`.** The guide's Skeleton piece draws every bar in `--surface-muted` and says bars stand on a card only (`product-team/guides/tapestry-explorer-design-guide.md:950`). Its Graph picker piece puts a bar in every count's place (`:1267`), the pointed-at kind's included, and that kind takes the selection tint (`:1262`, `:169`). The guide's token block does not list `--button-outline`.
+- **The fourth criterion, the check by eye on staging, is owed after the merge,** since no review round has a browser. This story's session makes the check and records it here in a records pull request. That pull request also closes OPEN.md row `2026-12-20-picker-pointed-row-bar-unseen`, so the row stays open until the fix has been seen on staging. Unlike story 10, the story needs no separate staging-check row.
