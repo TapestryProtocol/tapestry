@@ -645,7 +645,7 @@ test('DN16 [AC7, Decisions 4 and 5]: one relationships read and one concepts rea
 test('DN17 [AC7]: the catalog\'s row says what the read takes and answers, and where a node\'s provenance is recorded', () => {
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const row = catalog.split('\n').find((l) => l.startsWith('| `describe-node` |')) || '';
-  for (const w of ['`node`', '`pov?`', '`fields`', '`partOf`', '`provenance`', '`problems`', 'graph-operations-first-slice/0066']) {
+  for (const w of ['`node`', '`pov?`', '`view?`', '`fields`', '`partOf`', '`provenance`', '`problems`', '`problemCodes`', '`relationshipCounts`', 'graph-operations-first-slice/0066']) {
     assert(row.includes(w), `the catalog's describe-node row gives ${w}; got ${show(row.slice(0, 600))}`);
   }
   assert(/\| Built: `GET \/api\/tapestry\/graph\/describe-node`/.test(row), `its Today column says it is built, and where; got ${show(row.slice(-600))}`);

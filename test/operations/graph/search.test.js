@@ -688,12 +688,16 @@ test('SR34: the catalog and reads.js say how search answers and pages', () => {
   const catalog = fs.readFileSync(CATALOG, 'utf8');
   const row = catalog.split('\n').find((l) => l.startsWith('| `search` |'));
   assert(row, 'the catalog has its search row in §1');
-  for (const w of ['passage', 'field', 'complete', 'cursor', 'offloaded']) assert(row.includes(w), `§1's search row says what search answers, as built: it names ${w}; got ${row.slice(0, 400)}`);
+  for (const w of ['passage', 'field', 'complete', 'cursor', 'offloaded', 'view?', 'view=lean', 'timestamp']) assert(row.includes(w), `§1's search row says what search answers, as built: it names ${w}; got ${row.slice(0, 400)}`);
   const paging = catalog.split('\n').find((l) => l.includes('**Paging.**'));
   assert(paging && /search/.test(paging), `the Conventions' Paging bullet names search's order (ADR 0011 Amendment 5); got ${show(paging && paging.slice(0, 300))}`);
+  const viewBullet = catalog.split('\n').find((l) => l.includes('**View.**'));
+  assert(viewBullet && /lean/.test(viewBullet) && /reads\.js/.test(viewBullet), `the Conventions have a View bullet citing reads.js C7; got ${show(viewBullet)}`);
   const reads = fs.readFileSync(READS, 'utf8');
   const c1 = reads.slice(reads.indexOf(' * C1.'), reads.indexOf(' * C2.'));
   assert(/search/.test(c1), `reads.js's C1 paragraph names search's order and its exception; got ${show(c1.slice(0, 400))}`);
+  const c7 = reads.slice(reads.indexOf(' * C7.'));
+  assert(/tapestryKey/.test(c7) && /lean/.test(c7) && /distinct/.test(c7), `reads.js has a C7 paragraph defining lean view conventions; got ${show(c7.slice(0, 400))}`);
 });
 
 test('SR35: view=lean returns compact hits (key, name, kind, concepts as { tapestryKey, name }, field, conditional passage and multi-word words) and matches CLI', () => {

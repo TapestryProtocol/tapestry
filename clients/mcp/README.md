@@ -64,6 +64,7 @@ agent key the instance's owner has made an admin.
 | `TAPESTRY_SIGNER` + `TAPESTRY_PUBKEY` | External signer command receiving the unsigned sign-in event on stdin, plus its public key |
 | `TAPESTRY_TIMEOUT` | Request timeout in seconds (default `300`) |
 | `TAPESTRY_MCP_WRITES` | Write phase: `off` (default, reads only), `phase-1`, or `phase-2`. Any other value exits at startup |
+| `TAPESTRY_MCP_DEFAULTS` | Generic MCP read defaults (`view=lean` and page `limit=25`): `on` (default, or unset) or `off` to keep each instance's declared defaults. Any other value exits at startup |
 
 ## Write phases (`TAPESTRY_MCP_WRITES`)
 
@@ -83,12 +84,13 @@ If an enabled write is absent from the instance's operations list, it is omitted
   `graph list-concepts` becomes `graph_list_concepts`, `graph walk` becomes `graph_walk`).
 - **Answers:** Successful calls return the instance's JSON answer unchanged as compact JSON text. Paged reads return one page and
   its `cursor` without auto-following. Refusals return an MCP tool error (`isError: true`) naming the refusal's `code`.
-- **Defaults:** Derived generically from each read operation's declared inputs in `clients/mcp/src/mapping.js`: when a read offers
-  `view` with `lean`, `tapestry-mcp` asks for `view: "lean"` unless the caller passes `view: "full"`; when a paged read (`cursor`
-  or `offset`) declares an integer `limit` default above `10`, `tapestry-mcp` defaults `limit` to `10` unless the caller passes one.
+- **Defaults:** Derived generically from each read operation's declared inputs in `clients/mcp/src/mapping.js` (unless
+  disabled with `TAPESTRY_MCP_DEFAULTS=off`): when a read offers `view` with `lean`, `tapestry-mcp` asks for `view: "lean"`
+  unless the caller passes `view: "full"`; when a paged read (`cursor` or `offset`) declares an integer `limit` default above
+  `25`, `tapestry-mcp` defaults `limit` to `25` unless the caller passes one.
 - **Instructions:** Sent at MCP initialization and generated at start from `clients/cli/skill/SKILL.md`: its
-  `## Answering` section and its jobs table, with each operation named as its tool and the table kept to offered
-  tools. A skill without either section stops the server at start.
+  `## Answering` section (including that a non-null `cursor` means more pages exist) and its jobs table, with each
+  operation named as its tool and the table kept to offered tools. A skill without either section stops the server at start.
 
 ## What is never offered and the read-only stopgap
 

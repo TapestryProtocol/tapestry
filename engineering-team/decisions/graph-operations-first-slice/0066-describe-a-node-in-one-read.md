@@ -199,3 +199,17 @@ The reads of proof hub by key, warm:
 Every other read took 2 ms or less. Each page reads every other end, with its labels and the trust test, to sort the first 26; a `list-relationships` page of proof hub costs the same. DN1 reads each relationship record and no node at the other end, two hits a relationship. `readHistory` read all 200,008 entries, two hits each, to find proof hub's 4; for proof busy, whose entries are the newest, it took 1 ms or less. That is the ledger row's case: a node that changed little costs a read of the whole history, on every describe.
 
 By name, two reads of `resolve.js`'s name lookup took 229 ms (1,709,729 hits) and 206 ms (1,211,163 hits): it tests every node's name, as `graph resolve` does for any ref that isn't a key.
+
+## Amendment (2026-12-20) — `view=lean` (C7)
+
+`graph describe-node` adds an optional `view` input (`reads.js` C7: `full` by default, or `lean`). Default answers (`view`
+omitted or `view=full`) are byte-for-byte unchanged, and the declared `result.schema` preserves the full view's `fields`,
+`relationships`, `concepts`, and `problems` schemas strictly unchanged.
+
+`view=lean` returns distinct top-level keys so no key changes meaning between views:
+
+- `tapestryKey`, `name`, `kind`, `counts` (honouring `pov`),
+- `memberOf` (`[{ tapestryKey, name }]`, up to `MAX_CONCEPTS`, with `memberOfMore: true` when capped; skips schema `judgePairs`),
+- `json` (the merged JSON as writes read it, or `null` with `jsonProblem` and optional `sections` / `sectionsMore` when unreadable or over `MAX_JSON`),
+- `relationshipCounts` (counted by type and direction, with `relationshipCountsMore: true` when capped; omits `out`/`in` relationship pages, pointing callers to `graph list-relationships` and `graph walk`),
+- `problemCodes` (warning codes matching the full view's `problems` codes in order, including `not-counted` under `pov`, `placeholder-node`, `person-node`, `tag-node`, `no-concept`, `tangled-tree`, `no-letter`, `unreadable-json`, `json-too-large`, and `record-too-large`).

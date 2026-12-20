@@ -427,6 +427,32 @@ Decision 7 gave `search-not-ready` the status 503. The foundation's declaration 
 - `search-not-ready` is 409. What it says doesn't change: whether the index is missing or still filling, how far it has filled, and that it fills by itself after the control panel starts.
 - Tests SR27 and SR33 expect 409, which the Tester changed with the owner's approval. The test plan says so too.
 
+## Amendment 2 (2026-12-20) — `view=lean` (C7) and bare-number system-timestamp post-filter
+
+Two follow-up additions landed on `graph search`:
+
+1. **Optional `view` (`full` default, or `lean`; `reads.js` C7).** Default answers (`view` omitted or `view=full`) are
+   byte-for-byte unchanged for every existing caller. Passing `view=lean` omits query echo (`q`, `words`, `kind`, `concept`,
+   `pov`) and returns `{ kept, leftOut, complete, offloaded, matches, cursor }`, where each lean match holds `tapestryKey`,
+   `name`, `kind`, `concepts` (`[{ tapestryKey, name }]`), `field`, `passage` (omitted when equal to `name`), and `words`
+   (included only when `q` has more than one word). Cursor scope leaves out `view`, so a cursor from a `full` page works on
+   a `lean` page and vice versa.
+2. **Bare-number system-timestamp exclusion (changes default answers for every caller).** Queries containing bare numeric
+   words (such as dates like `2026-12-19` or years like `2026`) previously matched every record carrying a system-written
+   timestamp field. `holds()` and `check()` in `_search.js` now ignore bare numbers inside an explicit allow-list of
+   system-written timestamp fields (`timestamp`, `created`, `updated`, `createdAt`, `updatedAt`, `created_at`, `updated_at`,
+   `derivedAt`, `lastValidated`, plus firmware record paths `installed.at` and `cameFrom.at`) when the field's value is an
+   ISO date/timestamp or stringified Unix epoch. Arbitrary content date fields (such as `startDate`, `published`, `dates`,
+   `when`, `year`) and prose stored under stamp-like keys (such as `updated: "Version 42 shipped"`) continue to match.
+   - **Caller impact:** Applies to every `graph search` caller (full and lean views, HTTP, CLI, and MCP), changing `matches`,
+     `kept`, and `leftOut` on numeric queries over system timestamps.
+   - **`graph search-explorer`:** Keeps its own prefix evaluator unchanged so interactive Explorer typeahead continues
+     showing every matched place.
+   - **Named stopgap:** Because this filter runs in `_search.js` after Lucene's 5,000-node `BOUND` read on
+     `graph_search_text`, stamp-only nodes can still occupy rows in the 5,000-node bound and set `complete: false`.
+     **Replaced by:** Excluding system stamp fields when building the search index (or indexing dedicated prose text per
+     node, Option B below), which removes stamp-only rows before Lucene scoring and unifies both searches.
+
 ## Out of scope
 
 - **Everything the story leaves out:**

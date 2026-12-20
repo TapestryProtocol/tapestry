@@ -142,7 +142,8 @@ for the `mcp-server` epic:
    - Description: `op.summary`, followed by `\n\n${op.description}` when `op.description` is non-empty and differs from
      `op.summary`.
    - Input schema: one JSON Schema object `{ type: 'object', properties, required? }` built directly from `op.inputs`,
-     preserving each input's `schema`, `description` and `required` flag.
+     preserving each input's `schema`, `description` and `required` flag, except for the generic read defaults in the
+     2026-12-20 Amendment below (`view=lean` and page `limit=25`, disabled with `TAPESTRY_MCP_DEFAULTS=off`).
    - Annotations: `read` operations carry `{ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }`.
      `write` operations (used in Story 2) derive `{ readOnlyHint: false, destructiveHint: true, idempotentHint: Array.isArray(op.repeatKey) && op.repeatKey.length > 0, openWorldHint: op.group === 'import' || op.group === 'export' }` solely from the list entry.
 8. **Answers and errors.**
@@ -243,6 +244,25 @@ unchanged and the instance stays the only validator of inputs.
 
 - `engineering-team/stories/mcp-server/1-mcp-server-reads.test-plan.md` — full coverage map of AC1–AC7 and edge cases.
 - `test/mcp-server.test.js` — new top-level suite registered in `test/registry.js` right after `external-cli.test.js`. Uses `test/helpers/externalCliServer.js` (real catalog and fixture catalogs) and spawns `clients/mcp/bin/tapestry-mcp.js` driven by `@modelcontextprotocol/client` (`Client`, `StdioClientTransport`). Fails plainly (never skips) when `clients/mcp/node_modules` is missing. Covers tool listing parity (including added operation with zero server change), naming/descriptions/schemas/hints, reads-only default, never-offered exclusions, calling and raw JSON answers, paged reads without auto-follow, refusals with codes, sign-in reuse and 401 retry (and no retry on declared 401), instructions generated from `SKILL.md` with drift check, A-group request audit (only sign-in and `/api/tapestry/`, no leaked secret, no relay modules), `.dockerignore` / server isolation, package pins, `clients/cli/src/main.js` `context` export, and README coverage.
+
+## Amendment (2026-12-20) — Generic MCP read defaults and `TAPESTRY_MCP_DEFAULTS`
+
+Decision 7 preserved each input's declared `default` and `description` verbatim. To keep interactive MCP sessions within
+model context budgets without duplicating operation names or breaking non-MCP callers, `clients/mcp/src/mapping.js`
+defines one generic read-defaults table (`MCP_DEFAULTS`) applied solely from each read operation's declared inputs at run
+time:
+
+- Any `read` declaring `view` with `'lean'` in its enum advertises `default: 'lean'`, appends a note telling the caller
+  how to pass `'full'`, and fills `view: 'lean'` when omitted.
+- Any paged `read` (`cursor` or `offset` declared) whose integer `limit` declares a default above `25` (with `25` within
+  its `minimum`/`maximum` bounds) advertises `default: 25`, appends a note, and fills `limit: 25` when omitted.
+- Writes, non-paged reads, reads already at `limit <= 25`, and older instances that do not declare `view` are unaffected.
+- `TAPESTRY_MCP_DEFAULTS` (`on` by default or unset; `off` to disable both overrides; any other value exits non-zero at
+  startup) lets any host restore each instance's declared defaults without code changes.
+- All default selection and schema note formatting live beside `MCP_DEFAULTS` in `clients/mcp/src/mapping.js`; `toInputSchema`
+  contains no input-name special cases.
+- Because paged reads default to 25 items, `clients/cli/skill/SKILL.md` (`## Answering`) adds one rule copied into MCP
+  instructions stating that a non-null `cursor` means more pages exist and must be followed before concluding absence.
 
 ## Out of scope
 

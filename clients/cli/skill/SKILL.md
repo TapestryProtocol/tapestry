@@ -128,6 +128,7 @@ When your person asks something the graph may hold:
 - Say something is not in the graph only after both `graph search` and `graph walk` found nothing.
 - Prefer one call that answers many nodes to many calls that answer one each.
 - An operation that takes `cursor` answers one page a call: pass the `cursor` it answers to get the next page.
+- A `cursor` that is not null means more pages exist: follow it before concluding something is not in the graph.
 
 ## Answers, refusals and exit codes
 
@@ -168,7 +169,7 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 ## Find
 
 - You have a name, a slug, an address or a key: `graph resolve`. It answers every node the reference names, each with its name, address, author and kind, but not its concepts. A name can name more than one node, so read each candidate's concepts with `graph describe-node` before you pick one.
-- You have some words, not a name: `graph search`. It finds concepts and elements whose names and fields hold the words, best first. `graph search-explorer` adds word-start prefix matching, Name -> Description -> Field ranking, all matched `places`, and D53 non-concept exclusions for the Explorer.
+- You have some words, not a name: `graph search`. It finds concepts and elements whose names and fields hold the words, best first; pass `view=lean` for smaller hits without query echo. `graph search-explorer` adds word-start prefix matching, Name -> Description -> Field ranking, all matched `places`, and D53 non-concept exclusions for the Explorer.
 - You want the concepts there are: `graph list-concepts`, every concept header with its names, its description and its tapestryKey; with `takes`, whether `graph add-to-concept` would take an element into each. Look here before you make a concept, to see whether one like it is already there.
 - You want every node there is, of any kind: `graph list-nodes`, a page at a time, each with its kind, its labels, its concepts and, for a node with no name of its own, the name the Explorer works out for it. Narrow it by label and by name. `graph list-labels` counts the nodes that carry each label.
 - You want the tapestries: `graph list-tapestries`. For counts across every kind of graph and name-ordered tapestries, use `graph list-graphs`.
@@ -177,7 +178,7 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 ## Read
 
 - A concept, whole: `graph describe-concept` gives its schema, its properties, its sets, its elements and its `superset`, the key that sets and links hang from. Read it before you make elements of a concept, so you know which fields its schema asks for.
-- One node, whole: `graph describe-node` gives its fields, its tags, its relationships and its concepts, each with whether it fits.
+- One node, whole: `graph describe-node` gives its fields, its tags, its relationships and its concepts, each with whether it fits; pass `view=lean` for smaller answers with its JSON fields, relationship counts, concepts and warning codes.
 - One tapestry, whole: `graph describe-tapestry` reads a tapestry's header, directly listed member `concepts`, held `nodes` with `inBy` provenance (`tapestry-list`, `concept-graph`, `class-thread`), `missing` listed entries, `labels`, and scoped `picture`.
 - The whole graph's concept-level picture: `graph picture` gives every concept header paired with its superset, its own-concept enumerated properties, the solid class-thread relationships between pairs, and cross-concept joins through properties, schemas or nested sets, in one unpaged read.
 - The members of a concept or a set: `graph list-elements`. Give it a set to list only that set's elements.

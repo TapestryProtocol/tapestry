@@ -55,6 +55,14 @@
  * named in keep through its WITH, so a relationship read judges m and keeps r: trust('m', ['r']). When relationships
  * come to record who made them, this widens here, and callers stay as they are.
  *
+ * C7. A read whose full answer carries repetitive or verbose metadata for interactive callers may offer `view`
+ * (`VIEW_INPUT`: `full` by default, or `lean`). `view=full` stays the default for every existing caller. A `lean`
+ * answer drops query echo, redundant node provenance and expanded detail, while always keeping: every `tapestryKey`
+ * a reader needs to take the next step (including referenced concepts' keys), `kind`, whether the point of view counts
+ * the node (`pov` honoured) and warning codes (`problemCodes` when the full read has `problems`), and all paging or
+ * truncation signals (`cursor`, `complete`, counts, and `*More` flags). Whenever a lean field has a different shape
+ * from the full view, it uses a distinct key so each key keeps one meaning and the full view's schema stays strict.
+ *
  * It opens nothing at load (ADR graph-operations-foundation/0001 Decision 10): the config, the assistant's key and the
  * hash are required when first called.
  */
