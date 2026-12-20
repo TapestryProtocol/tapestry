@@ -15,9 +15,11 @@
  * the node (`property: 'tapestryOwnSections'`), which seed-firmware doesn't compare and the older install doesn't touch.
  * A change names a node by `node` or `nodes`, and concept-updated names the header it changes by `concept`. A change
  * that holds `type`, `from` and `to` changes a relationship, and counts only when it is a kept one: the end its `node`
- * or `nodes` names didn't change. misfit-tolerated records a finding and counts for nothing. When two entries that
- * count an item have the same `at`, the one with the greater id is its last (ADR 0001 Amendment 2). Every change kind
- * the graph catalog records is classed in test/operations/lifecycle/firmware-edits.test.js's KINDS.
+ * or `nodes` names didn't change. misfit-tolerated records a finding and counts for nothing. A property write's commit
+ * rewrites its concept's property tree graph and no change names it, so its five kinds also count the tree graph of
+ * the concept whose header their `concept` names, and the read asks for the entries that name such a header. When two
+ * entries that count an item have the same `at`, the one with the greater id is its last (ADR 0001 Amendment 2). Every
+ * change kind the graph catalog records is classed in test/operations/lifecycle/firmware-edits.test.js's KINDS.
  *
  *   readFirmwareEdits(read, { first })  read is (cypher, params) → rows. Reads the state and plan seed-firmware would
  *                                       read, then the change entries that name a kept node or relationship's end.
@@ -43,6 +45,9 @@ const DELETIONS = new Set(['node-deleted', 'concept-deleted']);
 const NOTHING = new Set(['misfit-tolerated']);
 // The one kind that names the node it changes outside node and nodes: graph update-concept's header, as `concept`.
 const HEADER = 'concept-updated';
+// The kinds a property write's commit records (_properties.js), which also rewrites the concept's property tree graph
+// unnamed: each counts that tree graph, found by the header its `concept` names (ADR 0001 Amendment 2 item 9).
+const PROPERTY_WRITES = new Set(['property-added', 'property-changed', 'property-removed', 'schema-changed', 'properties-set-aligned']);
 const OWN_SECTIONS = 'tapestryOwnSections';
 // size([…]) > 0 and not any(…), so the test graph's Cypher engine runs it as Neo4j does.
 const ENTRIES = `MATCH (c:GraphChange)
@@ -59,12 +64,22 @@ function nodeAt(state, address) {
   return (state.found && state.found.get(address)) || (state.letters && state.letters.get(address)) || null;
 }
 
-/** The plan's kept nodes and relationships that can be named, by tapestryKey and by type and ends' keys. */
+/**
+ * The plan's kept nodes and relationships that can be named, by tapestryKey and by type and ends' keys; and trees, each
+ * header's tapestryKey → its concept's kept property tree graph, whatever the header's own outcome.
+ */
 function candidatesOf(plan, state) {
   const nodes = new Map();
+  const headers = new Map(); // concept slug → its header's tapestryKey
+  const treeOf = new Map(); // concept slug → its kept property tree graph's tapestryKey
   for (const n of plan.nodes || []) {
-    if (n.outcome === 'kept' && isText(n.tapestryKey)) nodes.set(n.tapestryKey, n);
+    if (n.role === 'conceptHeader' && isText(n.tapestryKey) && isText(n.concept)) headers.set(n.concept, n.tapestryKey);
+    if (n.outcome !== 'kept' || !isText(n.tapestryKey)) continue;
+    nodes.set(n.tapestryKey, n);
+    if (n.role === 'propertyTreeGraph' && isText(n.concept)) treeOf.set(n.concept, n.tapestryKey);
   }
+  const trees = new Map();
+  for (const [slug, tree] of treeOf) if (headers.has(slug)) trees.set(headers.get(slug), tree);
   const rels = new Map();
   for (const r of plan.relationships || []) {
     if (r.outcome !== 'kept') continue;
@@ -73,7 +88,7 @@ function candidatesOf(plan, state) {
     if (!from || !to || !isText(from.key) || !isText(to.key)) continue;
     rels.set(relKey(r.type, from.key, to.key), { r, from: { address: r.from, tapestryKey: from.key }, to: { address: r.to, tapestryKey: to.key } });
   }
-  return { nodes, rels };
+  return { nodes, rels, trees };
 }
 
 /** An entry's changes, or null when they can't be read. */
@@ -93,7 +108,7 @@ function lastOf(e) {
 }
 
 function editsOf(plan, state, entries, { first = FIRST } = {}) {
-  const { nodes, rels } = candidatesOf(plan || {}, state || {});
+  const { nodes, rels, trees } = candidatesOf(plan || {}, state || {});
   const latest = new Map(); // node key, or relationship key → the latest entry that counted it
   const count = (k, e) => {
     const was = latest.get(k);
@@ -111,7 +126,11 @@ function editsOf(plan, state, entries, { first = FIRST } = {}) {
         if (rels.has(rk)) count(`r\u0000${rk}`, e);
         continue;
       }
-      const named = [c.node, ...(Array.isArray(c.nodes) ? c.nodes : []), ...(c.change === HEADER ? [c.concept] : [])].filter(isText);
+      const named = [
+        c.node, ...(Array.isArray(c.nodes) ? c.nodes : []),
+        ...(c.change === HEADER ? [c.concept] : []),
+        ...(PROPERTY_WRITES.has(c.change) && trees.has(c.concept) ? [trees.get(c.concept)] : []),
+      ].filter(isText);
       for (const k of named) if (nodes.has(k)) count(`n\u0000${k}`, e);
     }
   }
@@ -155,8 +174,9 @@ async function readFirmwareEdits(read, { first = FIRST } = {}) {
     if (err && err.code === S.ADDRESS_HELD.code) return none();
     throw err;
   }
-  const { nodes, rels } = candidatesOf(plan, state);
-  const keys = new Set(nodes.keys());
+  const { nodes, rels, trees } = candidatesOf(plan, state);
+  // A property write's entry names the header, not the tree graph it rewrote: ask for the header too.
+  const keys = new Set([...nodes.keys(), ...trees.keys()]);
   for (const x of rels.values()) { keys.add(x.from.tapestryKey); keys.add(x.to.tapestryKey); }
   if (!keys.size) return none();
   const entries = await ask(ENTRIES, { keys: [...keys].sort() });

@@ -40,6 +40,8 @@
  * Review round 2 and Amendment 2 item 9 add FE20 and the class `property` in KINDS:
  *   FE20  a property write's change counts the property tree graph of the concept its `concept` names, when kept;
  *         another concept's tree graph, and any other kind naming the header, count nothing
+ *   FE21  readFirmwareEdits asks for the entries that name the header of a concept whose tree graph is kept, though the
+ *         header is no candidate itself, and counts the tree graph from such an entry
  * FE17's scan reads text: a kind built any other way (from a variable, in a template) isn't found. None is today.
  */
 
@@ -446,8 +448,8 @@ function readIn(cases) {
         Seed.readState = c.state ? async () => ({ ...c.state, found: new Map(c.state.found || []), letters: new Map() }) : realRead;
         Seed.plan = c.plan === 'held' ? () => { const e = new Error('held'); e.code = Seed.ADDRESS_HELD.code; throw e; } : c.plan ? () => c.plan : realPlan;
         const asked = [];
-        const read = async (cypher, params) => { asked.push(cypher); return c.entries || []; };
-        try { out[c.name] = { answer: await readFirmwareEdits(read), asked: asked.length }; } catch (err) { out[c.name] = { threw: err.message }; }
+        const read = async (cypher, params) => { asked.push(params || null); return c.entries || []; };
+        try { out[c.name] = { answer: await readFirmwareEdits(read), asked: asked.length, keys: asked.length ? asked[asked.length - 1].keys : null }; } catch (err) { out[c.name] = { threw: err.message }; }
       }
       process.stdout.write(JSON.stringify(out));
     })();
@@ -474,6 +476,21 @@ test('FE19 [Decision 1 (when it answers none); review round 1 non-blocking 4; Am
   }
   const c = out.counts || {};
   assert(c.answer && c.answer.count === 1 && c.answer.first[0].tapestryKey === 'ka' && c.asked === 1, `through the same patches, ka counts after one read of the change entries; got ${show(c)}`);
+});
+
+test('FE21 [Amendment 2 item 9; review round 2 blocking 1]: readFirmwareEdits asks for the entries naming the header of a concept whose tree graph is kept, the header no candidate itself, and counts the tree graph', () => {
+  const last = { key: 'kig', version: '1.0.0' };
+  const found = [['addr-h', { key: 'kh', address: 'addr-h', name: 'dog' }], ['addr-g', { key: 'kg', address: 'addr-g', name: 'dog tree' }]];
+  // A clean instance: the header unchanged, no kept relationship; only the tree graph is kept, rewritten.
+  const plan = { nodes: [
+    { address: 'addr-h', target: 'addr-h', tapestryKey: 'kh', role: 'conceptHeader', concept: 'dog', outcome: 'unchanged' },
+    { address: 'addr-g', target: 'addr-g', tapestryKey: 'kg', role: 'propertyTreeGraph', concept: 'dog', outcome: 'kept', parts: ['json'] },
+  ], relationships: [] };
+  const entries = [{ id: 'gc-prop', at: T1, byRole: 'owner', byPubkey: OWNER, operation: 'graph add-property', changes: JSON.stringify([{ change: 'property-added', concept: 'kh', node: 'k-new', field: 'x', path: ['x'], now: {} }]) }];
+  const out = readIn([{ name: 'tree', ta: S.TA, state: { held: null, last, found }, plan, entries }]);
+  const x = out.tree || {};
+  assert(Array.isArray(x.keys) && x.keys.includes('kh') && x.keys.includes('kg'), `the read asks for entries naming the header kh, beside the kept tree graph kg; got ${show(x)}`);
+  assert(x.answer && x.answer.count === 1 && x.answer.first[0].tapestryKey === 'kg' && x.answer.first[0].last.entry === 'gc-prop', `the tree graph counts, from gc-prop; got ${show(x)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

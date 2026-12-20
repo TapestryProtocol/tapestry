@@ -79,6 +79,21 @@ Round 2 found that the six property writes rewrite the concept's property tree g
 
 Before the fix: FE18 fails, naming the property kinds that don't count the tree graph. FE20 fails on its first assertion. RE4 answers 200, its list `kept: 8` (the older installer's seven differences and the rewritten tree graph).
 
+**Written during the fix: FE21, and a change to RE4.** The first bite check of the read found nothing failing when the fix's header keys were taken out of it. On the installed fixture the older installer leaves every core node's membership missing (`HAS_ELEMENT` from each core-node superset), so every header is already an end of a kept relationship, and the read reaches the entry that way. A clean instance has no such leftovers. FE21 holds the read there. In a child, the plan keeps only the tree graph, the header is unchanged and there is no kept relationship. The read must ask for the header's key, and the tree graph counts from the entry. RE4 now picks its concept from seed-firmware's own plan over the installed graph: one whose header and tree graph aren't kept before the rewrite. Its comment says why it can't guard the read on that fixture.
+
+After the fix, FE passes 21 of 21 and the route suite 15 of 15. The new guards, taken out of `_edits.js` one at a time by scratch edits (the file restored and compared after each):
+
+| Guard taken out | Cases that fail |
+|---|---|
+| the tree graph in a property write's names | FE18, FE20, FE21, RE4 |
+| the headers in the read's keys | FE21 |
+| the named concept's tree graph (every tree counted instead) | FE20 |
+| the property-write kinds (any kind naming a header counts its tree) | FE18, FE20 |
+
+Round 1's bite table was run again over the new code, and every row still fails as listed.
+
+The round-2 fix's scoped gate (record `tmp/gate-runs/20261220T033018Z-15835-62e1.json`) ran the same 310 suites: 5,277 passed, 3 failed, 70 skipped. The three failures are again `router-stream-limit-on-connect`'s macOS `sed` cases. There was no `safebin:` refusal.
+
 ## Edge cases
 
 - [x] **No edits.** RS4, RE2 and BK3 show today's answer and today's log, unchanged.
