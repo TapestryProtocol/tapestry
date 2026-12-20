@@ -205,7 +205,7 @@ function W() {
   const x85 = words('X85');
   wCache = {
     K1title: words('K1', 'Title')[0],
-    K3: { kind: words('K3', 'Kind line')[0], sentence: words('K3', 'Sentence under the title')[0] },
+    K3: { kind: words('K3', 'Kind line')[0] },
     K4: words('K4', 'Kind line')[0],
     L4: words('L4', 'Accessible name')[0],
     W6: words('W6', 'Words'),
@@ -1279,7 +1279,7 @@ function coreWant(c) {
 
 // ── CG1 and CG2: opening a concept, and its addresses ────────────────────────────────────────────────────────────
 
-test('CG1: /explorer and an unknown path under it open the Concepts table with replace; a Name link and the bold "word" of a "Sits under" cell open that concept on "Overview", whose head reads K3\'s kind line, the name and K3\'s sentence, over X177\'s first six tabs in a nav named L4, the tab in view aria-current="page"', async () => {
+test('CG1: /explorer and an unknown path under it open the Concepts table with replace; a Name link and the bold "word" of a "Sits under" cell open that concept on "Overview", whose head reads K3\'s kind line and the name, with no sentence under it (removed at the owner\'s word, 2026-12-20), over X177\'s first six tabs in a nav named L4, the tab in view aria-current="page"', async () => {
   const w = W();
   for (const at of ['/explorer', '/explorer/nope/deeper']) {
     await withPage({ at }, async (p) => {
@@ -1303,7 +1303,8 @@ test('CG1: /explorer and an unknown path under it open the Concepts table with r
     assert(reads(p, 'page').length === 1 && pageQuery(reads(p, 'page')[0]), `CG1: the page reads list-concepts?concept=<key>&pov=everyone once (with identity=true from story tapestry-explorer-change #11); got ${show(reads(p, 'page').map(queryOf))}`);
     assert(hasText(tree, w.K3.kind), `CG1: the kind line reads "${w.K3.kind}" (K3)`);
     assert(show(h1s(tree)) === show(['dog']), `CG1: the page's one h1 is the concept's name; got ${show(h1s(tree))}`);
-    assert(hasText(tree, w.K3.sentence), `CG1: the sentence under the title reads K3's: "${w.K3.sentence}"`);
+    const head = all(tree, (x) => !!x && typeof x === 'object' && hasClass(x, 'explorer-head'))[0];
+    assert(head && !all(head, (x) => !!x && typeof x === 'object' && hasClass(x, 'explorer-sentence')).length, 'CG1: the head shows no sentence under the title (K3 has none)');
     const navEl = tabsNav(tree);
     assert(navEl, 'CG1: the tabs stand in a nav element (or role="navigation") (ADR Implementation notes: "the tabs as a nav named by L4")');
     assert(navEl.props['aria-label'] === fill(w.L4, { name: 'dog' }), `CG1: the nav is named "${fill(w.L4, { name: 'dog' })}" (L4); got ${show(navEl.props['aria-label'])}`);

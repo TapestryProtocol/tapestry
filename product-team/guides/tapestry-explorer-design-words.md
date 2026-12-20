@@ -319,7 +319,7 @@ A concept's name in a kind line is semibold and keeps the short form "of **dog**
 |---|---|---|---|---|
 | K1 | the whole graph: Concepts, Nodes, Picture | "Graph · everything this instance holds" | "Whole graph" | none. The table's caption follows (CP1 or CP2) |
 | K2 | a tapestry as the graph in view | "Graph · a tapestry, a group of concepts woven together" | the tapestry's name | its description (B32) |
-| K3 | a concept | "Concept · a category of words" | the concept's name | "Its elements are the words that belong to it. Its sets are named groups of those elements. Its properties are the fields those elements have." |
+| K3 | a concept | "Concept · a category of words" | the concept's name | none |
 | K4 | a concept header with no superset in this graph | "Concept · a concept header with no superset in this graph" | the header's name | X100 |
 | K5 | a word that is an element of one concept | "Word · an element of **{concept}**" | the word's name | T2 |
 | K6 | a word that is an element of several concepts | "Word · an element of {n} concepts" | the word's name | T2 |
