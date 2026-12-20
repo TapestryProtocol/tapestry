@@ -27,15 +27,18 @@
  *       made-elsewhere for a header the take-out takes, firmware-membership where the take-out says last-concept
  *   LR3 every row of beagle's, pet's, json-data-type's, word's and the concept-header concept's listings agrees with the
  *       operations: a take-out reason is the dry run's refusal, no reason is no refusal of those codes; a move reason is
- *       list-element-moves' answer for that node and set; a set's listing gives the reasons its concept's listing gives
+ *       list-element-moves' answer for that node and set; a set's listing gives the reasons its concept's listing gives;
+ *       for commonSet, which beagle and word reach, a refusal of the concept itself (reserved-key) only when each concept
+ *       gives it, and otherwise what each concept that doesn't refuse it gives (review round 1, finding 2)
  *   LR4 safety off: no row says firmware-membership, firmware's rows say what comes next, and every other reason is
  *       the same; the dry runs with safety off agree
  *   LR5 addRefused: null for beagle, reserved-key for word and graphContext, made-elsewhere for the concept-header and
  *       set concepts, no-superset for a header with no superset, each what add-to-concept refuses; none for a set's
  *       listing, nor without sets
  *   LR6 in bulk: a page of 1 and a page of 200 read the same number of statements, at most 8 more than without sets
- *       for a concept (one for the sets, 8 for the reasons is 9), at most 10 for a set one concept reaches, at most 3
- *       for an empty page; every statement a read; the page of 200 has every reason
+ *       for a concept (one for the sets, 8 for the reasons is 9), at most 10 for a set one concept reaches, at most 12
+ *       for commonSet, which two reach, at most 3 for an empty page; every statement a read; the page of 200 has every
+ *       reason
  *   LR7 nothing else changes: without sets, today's answer; with sets, the same rows, order, counts and cursor, each
  *       set exactly { tapestryKey, name, removeRefused, moveRefused }; the same reasons from the owner as from
  *       everyone, and paged as in one page
@@ -206,6 +209,8 @@ const TO = {
   jsonDataTypeSuperset: 'numericTypes', numericTypes: 'jsonDataTypeSuperset', chSuperset: 'beagleSuperset',
 };
 const LISTINGS = ['beagle', 'pet', 'jdt', 'word', 'ch'];
+/** The concepts whose class thread reaches commonSet: beagle's and word's. */
+const CS_CONCEPTS = (k) => [k.beagle, k.word];
 const conceptsOf = (k) => ({ beagle: k.beagle, pet: k.pet, jdt: k.jsonDataType, word: k.word, ch: k.conceptHeader });
 
 /* ───────────────────────── reading an answer ───────────────────────── */
@@ -250,6 +255,7 @@ function main() {
     const r1 = [
       ...LISTINGS.map((id) => le(`on-${id}`, { concept: CON[id], ...all, sets: true })),
       le('sb', { set: k.showBeagles, ...all, sets: true }),
+      le('cs', { set: k.commonSet, ...all, sets: true }),
       le('sb-plain', { set: k.showBeagles, ...all }),
       le('b-plain', { concept: k.beagle, ...all }),
       le('b-false', { concept: k.beagle, ...all, sets: false }),
@@ -264,6 +270,7 @@ function main() {
     // The rows each listing gives today, which the oracle tries whatever reasons they carry.
     const rows = {};
     for (const id of LISTINGS) rows[id] = rowsOf(ok(a1, `on-${id}`), { skip: [k.unkeyedN] });
+    rows.cs = rowsOf(ok(a1, 'cs'), { skip: [k.unkeyedN] });
 
     // Run 2: the operations, safety on. Nothing here changes the graph: dry runs, refused moves and reads.
     const r2 = [];
@@ -279,7 +286,10 @@ function main() {
         r2.push(rm(`o-rm-${n}`, r.element, CON[id], r.set));
       }
     }
-    const nodes = [...new Set(oracle.map((o) => o.element))];
+    // commonSet's rows, each taken out naming each concept that reaches it: beagle, then word.
+    const csRows = [...rows.cs.values()].map((r, n) => ({ ...r, rm: CS_CONCEPTS(k).map((c, j) => `cs-rm-${n}-${j}`) }));
+    for (const r of csRows) CS_CONCEPTS(k).forEach((c, j) => r2.push(rm(r.rm[j], r.element, c, r.set)));
+    const nodes = [...new Set([...oracle, ...csRows].map((o) => o.element))];
     nodes.forEach((node, i) => r2.push(lem(`o-lm-${i}`, node)));
     const lemId = new Map(nodes.map((node, i) => [node, `o-lm-${i}`]));
     const ADDS = { beagle: k.beagle, word: k.word, graphContext: k.graphContextConcept, conceptHeader: k.conceptHeader, set: k.fw.set, widget: k.widgets[0] };
@@ -294,7 +304,7 @@ function main() {
     ];
     const a3 = runOn(file, r3, { mode: 'off' });
 
-    return { file, k, CON, name, a1, a2, a3, rows, oracle, lemId, ADDS };
+    return { file, k, CON, name, a1, a2, a3, rows, oracle, csRows, lemId, ADDS };
   })();
   return MAIN;
 }
@@ -360,8 +370,8 @@ test('LR2: the hand answers, safety on: each first checked against the dry-run t
 
 /* ───────────────────────── LR3 ───────────────────────── */
 
-test('LR3: every row of five listings agrees with the operations: a take-out reason is the dry run\'s refusal and no reason no refusal of those codes; a move reason is list-element-moves\' answer; a set\'s listing gives its concept\'s reasons', async () => {
-  const { k, CON, name, a1, a2, oracle, lemId } = await main();
+test('LR3: every row of five listings agrees with the operations: a take-out reason is the dry run\'s refusal and no reason no refusal of those codes; a move reason is list-element-moves\' answer; a set\'s listing gives its concept\'s reasons, and for a set two concepts reach a concept\'s refusal only when both give it', async () => {
+  const { k, CON, name, a1, a2, oracle, csRows, lemId } = await main();
   assert(oracle.length > 100, `the oracle tries every row of the five listings; it has ${oracle.length}`);
   const wrong = [];
   for (const o of oracle) {
@@ -380,6 +390,33 @@ test('LR3: every row of five listings agrees with the operations: a take-out rea
   const fromSet = reasonsOf(ok(a1, 'sb'));
   const differ = Object.keys(fromSet).filter((key) => !same(fromSet[key], fromConcept[key]));
   assert(Object.keys(fromSet).length > 0 && differ.length === 0, `showBeagles, listed as set, gives each of its rows beagle's reasons (${ADR} Decision 2, item 2); differ: ${differ.map((key) => `${key.split('|').map(name).join(' in ')} ${show(fromSet[key])} vs ${show(fromConcept[key])}`).join('; ')}`);
+
+  // commonSet, listed as set, which beagle and word both reach (review round 1, finding 2). A refusal of the concept
+  // itself or of the set counts only when each concept's dry run gives it (ADR Decision 2, item 2); otherwise the row
+  // says what each concept that doesn't refuse it gives.
+  const STEP3 = ['reserved-key', 'made-elsewhere', 'not-a-set'];
+  const fits = (reason, code) => (reason === null ? !REMOVE_CODES.includes(code) : code === reason);
+  assert(csRows.length > 0, 'commonSet, listed as set, has rows');
+  const two = [];
+  let dissent = 0;
+  for (const r of csRows) {
+    const label = `commonSet: ${name(r.element)} in ${name(r.set)}`;
+    const answers = r.rm.map((id) => a2.req(id));
+    const codes = answers.map(codeOf);
+    assert(!codes.includes('not-in-class-thread'), `guard, ${label}: beagle and word both reach commonSet, so neither dry run is refused not-in-class-thread; they said ${answers.map(said).join(', ')}`);
+    if (codes.every((c) => c === codes[0])) {
+      if (!fits(r.removeRefused, codes[0])) two.push(`${label}: removeRefused ${show(r.removeRefused)}, and both dry runs said ${said(answers[0])}`);
+    } else {
+      dissent += 1;
+      const passing = codes.filter((c) => !STEP3.includes(c));
+      if (STEP3.includes(r.removeRefused)) two.push(`${label}: removeRefused ${show(r.removeRefused)}, a refusal only one concept gives; the dry runs said ${answers.map(said).join(', ')}`);
+      else if (!passing.length || !passing.every((c) => fits(r.removeRefused, c))) two.push(`${label}: removeRefused ${show(r.removeRefused)}, and the dry runs said ${answers.map(said).join(', ')}`);
+    }
+    const l = lemSays(a2.req(lemId.get(r.element)), CON.beagle, r.set);
+    if (l !== undefined && l !== r.moveRefused) two.push(`${label}: moveRefused ${show(r.moveRefused)}, and list-element-moves says ${show(l)}`);
+  }
+  assert(dissent > 0, 'guard: word refuses a take-out from commonSet reserved-key and beagle doesn\'t, for some row, so the rule for a refusal only one concept gives is tried');
+  assert(two.length === 0, `a set two concepts reach gives a concept's refusal only when both give it (${ADR} Decision 2, item 2): ${two.join('; ')}`);
 });
 
 /* ───────────────────────── LR4 ───────────────────────── */
@@ -462,7 +499,7 @@ function bulk() {
   return BULK;
 }
 
-test('LR6: in bulk: a page of 1 and a page of 200 read the same number of statements, at most 9 more than without sets for a concept, 10 for a set one concept reaches, 3 for an empty page; every statement a read; the page of 200 carries every reason', async () => {
+test('LR6: in bulk: a page of 1 and a page of 200 read the same number of statements, at most 9 more than without sets for a concept, 10 for a set one concept reaches, 12 for one two reach, 3 for an empty page; every statement a read; the page of 200 carries every reason', async () => {
   const { k, statements } = await bulk();
   const concept = { concept: k.beagle, pov: 'everyone' };
   const page200 = {};
@@ -473,6 +510,10 @@ test('LR6: in bulk: a page of 1 and a page of 200 read the same number of statem
   const s1 = statements({ ...set, limit: 1, sets: true });
   const s200 = statements({ ...set, limit: 200, sets: true });
   const sp200 = statements({ ...set, limit: 200 });
+  const common = { set: k.commonSet, pov: 'everyone' };
+  const cs1 = statements({ ...common, limit: 1, sets: true });
+  const cs200 = statements({ ...common, limit: 200, sets: true });
+  const csp200 = statements({ ...common, limit: 200 });
   const w = statements({ concept: k.widgets[0], sets: true });
   const wp = statements({ concept: k.widgets[0] });
   const d = page200.d;
@@ -483,6 +524,8 @@ test('LR6: in bulk: a page of 1 and a page of 200 read the same number of statem
   assert(c200 - p200 <= 9, `a concept's listing with sets reads at most 9 statements more than without: the sets' one and at most 8 for the reasons; got ${c200} with and ${p200} without`);
   assert(s1 === s200, `a set's page of 1 and its page of 200 read as many statements; got ${s1} and ${s200}`);
   assert(s200 - sp200 <= 10, `a set one concept reaches, listed with sets, reads at most 10 statements more than without: the sets' one, 7, and 2 for the concept; got ${s200} with and ${sp200} without`);
+  assert(cs1 === cs200, `commonSet's page of 1 and its page of 200 read as many statements; got ${cs1} and ${cs200}`);
+  assert(cs200 - csp200 <= 12, `commonSet, which two concepts reach, listed with sets, reads at most 12 statements more than without: the sets' one, 7, and 2 for each concept (review round 1, finding 2); got ${cs200} with and ${csp200} without`);
   assert(w - wp <= 3, `an empty page with sets reads at most 3 statements more, for addRefused; got ${w} with and ${wp} without`);
 });
 
@@ -546,7 +589,7 @@ test('LR8: the catalog\'s §1 row and the skill\'s list-elements line name the t
   const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
   const valid = new Ajv({ allErrors: true, strict: false }).compile(result.schema);
   const answers = [
-    ...LISTINGS.map((id) => [`on-${id}`, a1]), ['sb', a1], ['sb-plain', a1], ['b-plain', a1], ['b-owner', a1],
+    ...LISTINGS.map((id) => [`on-${id}`, a1]), ['sb', a1], ['cs', a1], ['sb-plain', a1], ['b-plain', a1], ['b-owner', a1],
     ['add-graphContext', a1], ['add-set', a1], ['add-widget', a1], ['off-jdt', a3], ['off-beagle', a3],
   ];
   for (const [id, a] of answers) {
