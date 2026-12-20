@@ -3529,7 +3529,8 @@ paths:
         '200':
           description: >-
             Installation log. With keepFirmwareEdits and firmware edits in the graph: { success, skipped:
-            'firmware-edits', note, edits, list }, from lifecycle seed-firmware run alone.
+            'firmware-edits', note, edits, list }, from lifecycle seed-firmware run alone. A dry run over firmware
+            edits runs as before and adds `edits`, the edits a real run would undo.
           content:
             application/json:
               schema:

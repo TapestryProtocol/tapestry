@@ -52,6 +52,21 @@ FE6 changes with the amendment: its other change naming the node in `nodes` is n
 
 Before the fixes, FE13, FE14, FE15, FE16 and FE18 fail. FE18 names `concept-updated`, the four membership and enumeration kinds, and `misfit-tolerated`. FE17 and FE19 pass already. FE17 holds the table to the catalog as it is. FE19 covers early returns the code already has. Each one's bite is checked with a scratch edit after the fixes.
 
+After the fixes, FE passes 19 of 19. Each guard was then taken out of `_edits.js` by a scratch edit, one at a time, and the file restored after (it matched its backup byte for byte):
+
+| Guard taken out | Cases that fail |
+|---|---|
+| `concept-updated`'s `concept` | FE13, FE18 |
+| the `continue` after a relationship change | FE14, FE18 |
+| `misfit-tolerated` in `NOTHING` | FE15, FE18 |
+| the tie-break by id | FE16 |
+| the assistant key check | FE19 |
+| the held-address check | FE19 |
+| the `address-held` catch | FE19 |
+| (a scratch file recording `change: 'scratch-kind'` under the graph catalog) | FE17, naming the kind and its file |
+
+The fix round's scoped gate (record `tmp/gate-runs/20261220T025518Z-62362-b8ed.json`) ran the same 310 suites: 5,274 passed, 3 failed, 70 skipped. The three are again `router-stream-limit-on-connect`'s P1–P3, the macOS `sed` failure. No `safebin:` refusal.
+
 ## Edge cases
 
 - [x] **No edits.** RS4, RE2 and BK3 show today's answer and today's log, unchanged.

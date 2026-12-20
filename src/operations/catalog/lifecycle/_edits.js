@@ -13,6 +13,11 @@
  * The change entries don't count when they aren't the graph group's (seed-firmware, the migrations, import, export,
  * rules), when the change is a deletion (whose `nodes` names the other ends), or when it changes a section kept beside
  * the node (`property: 'tapestryOwnSections'`), which seed-firmware doesn't compare and the older install doesn't touch.
+ * A change names a node by `node` or `nodes`, and concept-updated names the header it changes by `concept`. A change
+ * that holds `type`, `from` and `to` changes a relationship, and counts only when it is a kept one: the end its `node`
+ * or `nodes` names didn't change. misfit-tolerated records a finding and counts for nothing. When two entries that
+ * count an item have the same `at`, the one with the greater id is its last (ADR 0001 Amendment 2). Every change kind
+ * the graph catalog records is classed in test/operations/lifecycle/firmware-edits.test.js's KINDS.
  *
  *   readFirmwareEdits(read, { first })  read is (cypher, params) → rows. Reads the state and plan seed-firmware would
  *                                       read, then the change entries that name a kept node or relationship's end.
@@ -34,6 +39,10 @@
 
 const FIRST = 20;
 const DELETIONS = new Set(['node-deleted', 'concept-deleted']);
+// A finding a write let through with tolerate: it writes nothing of its own, and the write's own change is judged.
+const NOTHING = new Set(['misfit-tolerated']);
+// The one kind that names the node it changes outside node and nodes: graph update-concept's header, as `concept`.
+const HEADER = 'concept-updated';
 const OWN_SECTIONS = 'tapestryOwnSections';
 // size([…]) > 0 and not any(…), so the test graph's Cypher engine runs it as Neo4j does.
 const ENTRIES = `MATCH (c:GraphChange)
@@ -88,20 +97,22 @@ function editsOf(plan, state, entries, { first = FIRST } = {}) {
   const latest = new Map(); // node key, or relationship key → the latest entry that counted it
   const count = (k, e) => {
     const was = latest.get(k);
-    if (!was || byText(String(was.at || ''), String(e.at || '')) < 0) latest.set(k, e);
+    const later = was ? byText(String(was.at || ''), String(e.at || '')) || byText(String(was.id || ''), String(e.id || '')) : -1;
+    if (later < 0) latest.set(k, e);
   };
   for (const e of entries || []) {
     if (!e || typeof e.operation !== 'string' || !e.operation.startsWith('graph ')) continue;
     const changes = changesOf(e);
     if (!changes) continue;
     for (const c of changes) {
-      if (!c || typeof c !== 'object' || DELETIONS.has(c.change) || c.property === OWN_SECTIONS) continue;
-      const named = [c.node, ...(Array.isArray(c.nodes) ? c.nodes : [])].filter(isText);
-      for (const k of named) if (nodes.has(k)) count(`n\u0000${k}`, e);
+      if (!c || typeof c !== 'object' || DELETIONS.has(c.change) || NOTHING.has(c.change) || c.property === OWN_SECTIONS) continue;
       if (isText(c.type) && isText(c.from) && isText(c.to)) {
         const rk = relKey(c.type, c.from, c.to);
         if (rels.has(rk)) count(`r\u0000${rk}`, e);
+        continue;
       }
+      const named = [c.node, ...(Array.isArray(c.nodes) ? c.nodes : []), ...(c.change === HEADER ? [c.concept] : [])].filter(isText);
+      for (const k of named) if (nodes.has(k)) count(`n\u0000${k}`, e);
     }
   }
 

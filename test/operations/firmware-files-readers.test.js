@@ -61,12 +61,6 @@
  *   src/api/firmware/carried.js                        the carried files, read for today's install, the migration that
  *                                                      runs seed-firmware, and the versions route; it reads the folder
  *                                                      itself and leaves with firmware/ (ADR 0096 Decision 5)
- * Story firmware-safety-switch #1 (ADR firmware-safety-switch/0001 Amendment 1) adds a sixth, by that ADR:
- *   src/operations/catalog/lifecycle/_edits.js         the edits a reinstall would undo: seed-firmware's plan, built
- *                                                      from the folder it hands to buildTarget, as seed-firmware's is;
- *                                                      it goes with today's install
- *   FL1  as above, at 6
- *
  * The files module exports six names, each called by a listed file:
  *   FL1  as above, at 5
  *   FL4  no file under src/operations/catalog/graph/ requires the files module or reads the folder
@@ -84,6 +78,12 @@
  *   FL2  also fails a new file that requires the module with the .js suffix, or through path.join
  *   FL3  also fails a new file that reads the folder through path.join
  *   FL8  src/lib/jsonSchemaWordTypes.js no longer says the files module exports its array (finding 4)
+ *
+ * Story firmware-safety-switch #1 (ADR firmware-safety-switch/0001 Amendment 1) adds a sixth, by that ADR:
+ *   src/operations/catalog/lifecycle/_edits.js         the edits a reinstall would undo: seed-firmware's plan, built
+ *                                                      from the folder it hands to buildTarget, as seed-firmware's is;
+ *                                                      it goes with today's install
+ *   FL1  as above, at 6
  */
 
 const fs = require('fs');
