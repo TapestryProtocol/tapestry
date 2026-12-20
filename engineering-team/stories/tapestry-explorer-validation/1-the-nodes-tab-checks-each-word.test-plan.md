@@ -478,12 +478,12 @@ Added at review round 2 (2026-12-20), one test for each finding the owner asked 
   - **No count read with no labels goes out after the lift.** The answer "All" shows is already held, and with no label pressed it is also `{n}`.
   - **"All 29,708" keeps its count in every tree the page builds,** read through the harness's new `p.onCommit`, so a state that lasts one render is seen too.
   - **The total line goes from "8 of 41 nodes · nodes with ConceptHeader" straight to "1 to 25 of 610 that match, of 29,708",** never "… of 3,036".
+  - `markReadsWrong` runs unchanged on the reads after the lift.
 
 Added at review round 3 (2026-12-20), for the one finding the owner asked to be fixed with a test:
 - **NV36: "All" while its count read runs** (R3-N1, the reviewer's probes R1 and R2). The design guide's Choice button (line 805): "While the Explorer reads a count, a skeleton bar of 24 by 12 px stands in the count's place. A count that the Explorer could not read is absent."
   - **Pressing ConceptHeader under "All" after the check.** One count read with no labels goes out, held. "All" shows the bar while it runs. When it lands, "All 29,708" with no bar; when it fails, "All" alone with no bar, under X35.
   - **Opened at `?label=ConceptHeader`.** As the four choices first appear, the count read with no labels is held, and "All" shows the bar. When it lands, "All 29,708".
-  - `markReadsWrong` runs unchanged on the reads after the lift.
 
 ## Edge cases
 
