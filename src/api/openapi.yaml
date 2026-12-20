@@ -3473,7 +3473,10 @@ paths:
         minutes). The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not
         signed in, 403 for any other signed-in person. With TAPESTRY_LOCAL_TRUST=off the owner is answered 409 and
         nothing is installed, since the install writes through calls the server makes to itself, which it accepts only
-        while local trust is on; lifecycle seed-firmware puts firmware in instead.
+        while local trust is on; lifecycle seed-firmware puts firmware in instead. When the graph holds firmware edits
+        (firmware nodes and relationships changed through the graph operations, which a reinstall would undo), a run
+        that writes answers 409 firmware-edited with the edits and writes nothing, unless the body says what to do with
+        them (BIBLE §7; ADR firmware-safety-switch/0001).
       requestBody:
         content:
           application/json:
@@ -3482,7 +3485,18 @@ paths:
               properties:
                 versionId:
                   type: string
+                undoFirmwareEdits:
+                  type: boolean
+                  description: Reinstall even though the graph holds firmware edits, undoing them.
+                keepFirmwareEdits:
+                  type: boolean
+                  description: >-
+                    When the graph holds firmware edits, skip the older install and run lifecycle seed-firmware alone,
+                    which keeps them; the answer is 200 with skipped firmware-edits. The boot install sends it. Not
+                    with undoFirmwareEdits.
       responses:
+        '400':
+          description: undoFirmwareEdits or keepFirmwareEdits isn't a boolean, or both are true (code bad-request); nothing ran.
         '401':
           description: Not signed in
         '403':
@@ -3491,7 +3505,10 @@ paths:
           description: >-
             Local trust is off here (TAPESTRY_LOCAL_TRUST=off), so the install can't run; nothing was installed (code
             local-trust-off). Given to the owner, for every body, a dry run included. Put firmware in with
-            lifecycle seed-firmware.
+            lifecycle seed-firmware. Or the graph holds firmware edits a reinstall would undo, and the body asked
+            neither to undo nor to keep them (code firmware-edited): nothing was installed, and `edits` holds
+            { count, nodes, relationships, first, more }, first being up to 20 edits, each with what differs and when
+            and by whom it was last changed.
           content:
             application/json:
               schema:
@@ -3505,8 +3522,14 @@ paths:
                     example: local-trust-off
                   error:
                     type: string
+        '500':
+          description: >-
+            Whether the graph holds firmware edits couldn't be read (code edits-unreadable), so nothing ran; or the
+            installed-firmware list wasn't written (code list-not-written).
         '200':
-          description: Installation log
+          description: >-
+            Installation log. With keepFirmwareEdits and firmware edits in the graph: { success, skipped:
+            'firmware-edits', note, edits, list }, from lifecycle seed-firmware run alone.
           content:
             application/json:
               schema:

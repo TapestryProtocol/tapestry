@@ -112,3 +112,25 @@ operations: the firmware install route leaves an installed-firmware list: 11 pas
 **O1 fails in this worktree before any change.** HEAD's own copy of the suite fails it the same way. O1 resolves nostr-tools under the worktree's path, and the worktree has no `node_modules`. CI has them.
 
 RE1's stopped-for answer above shows `kept: 8`. One is the rename. The other seven are the older installer's drift (ADR 0089), the case FE4 and RE2 keep out of the count.
+
+### After implementation
+
+All this story's tests pass, run through the safe wrapper on 2026-12-19. The log showed no `safebin:` refusal.
+
+```
+operations: what counts as a firmware edit (firmware-safety-switch #1): 12 passed, 0 failed
+operations: the older reinstall stops for firmware edits (firmware-safety-switch #1): 14 passed, 0 failed
+firmware-reinstall-control: 7 passed, 0 failed
+brains-launcher-repo: 51 passed, 0 failed
+```
+
+The scoped gate (record `tmp/gate-runs/20261220T020903Z-70194-2fa0.json`) ran 310 suites: every suite under `test/operations/`, and 42 top-level suites that read a changed file, BIBLE or `docs/STACK.md`. It found 5,267 passed, 3 failed and 70 skipped. The three failures are P1–P3 of `router-stream-limit-on-connect`. Its patch script uses GNU `sed -i`, which this Mac's BSD `sed` refuses ("invalid command code f"). The story doesn't touch that script, and CI runs Linux.
+
+Three suites outside the plan changed with the code:
+
+- **`test/operations/firmware-install-refuses-without-local-trust.test.js` and `test/helpers/firmwareInstallRouteChild.js`** stand in `_edits.js` with one that answers no edits. See the story's Deviations.
+- **`test/operations/firmware-files-readers.test.js` and `test/operations/firmware-reading-docs.test.js`** hold six readers of the firmware's files, not five. See ADR 0001 Amendment 1.
+
+FR14 in the local-trust suite fixes the 409's documented fields at `success`, `code` and `error`. So `src/api/openapi.yaml`'s 409 describes `edits` in its words rather than as a field.
+
+O1 passed here with the main checkout's `node_modules` linked into the worktree while the tests ran. The link was taken out before the commit.

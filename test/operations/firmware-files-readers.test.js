@@ -61,6 +61,12 @@
  *   src/api/firmware/carried.js                        the carried files, read for today's install, the migration that
  *                                                      runs seed-firmware, and the versions route; it reads the folder
  *                                                      itself and leaves with firmware/ (ADR 0096 Decision 5)
+ * Story firmware-safety-switch #1 (ADR firmware-safety-switch/0001 Amendment 1) adds a sixth, by that ADR:
+ *   src/operations/catalog/lifecycle/_edits.js         the edits a reinstall would undo: seed-firmware's plan, built
+ *                                                      from the folder it hands to buildTarget, as seed-firmware's is;
+ *                                                      it goes with today's install
+ *   FL1  as above, at 6
+ *
  * The files module exports six names, each called by a listed file:
  *   FL1  as above, at 5
  *   FL4  no file under src/operations/catalog/graph/ requires the files module or reads the folder
@@ -94,6 +100,7 @@ const LISTED = Object.freeze([
   'src/firmware/element-sync.js',
   'src/firmware/graph-rules.js',
   'src/firmware/install.js',
+  'src/operations/catalog/lifecycle/_edits.js',
   'src/operations/catalog/lifecycle/seed-firmware.js',
 ]);
 
@@ -144,10 +151,10 @@ function compare(root, listed = LISTED) {
   return problems;
 }
 
-test('FL1 [AC7; Decision 10; story 93 AC8; story 96 AC10; story 111 AC9; story 110; story 112 AC11; story 120 AC1]: the files under src/ that require the files module or read its folder are exactly the 5 listed', () => {
-  assert(LISTED.length === 5, `the list holds 5 files; got ${LISTED.length}`);
-  const want = ['src/api/firmware/carried.js', 'src/firmware/element-sync.js', 'src/firmware/graph-rules.js', 'src/firmware/install.js', 'src/operations/catalog/lifecycle/seed-firmware.js'];
-  assert(show(LISTED) === show(want), `the list is the five of ADR 0120 Decision 1, in order; got ${show(LISTED)}`);
+test('FL1 [AC7; Decision 10; story 93 AC8; story 96 AC10; story 111 AC9; story 110; story 112 AC11; story 120 AC1]: the files under src/ that require the files module or read its folder are exactly the 6 listed', () => {
+  assert(LISTED.length === 6, `the list holds 6 files; got ${LISTED.length}`);
+  const want = ['src/api/firmware/carried.js', 'src/firmware/element-sync.js', 'src/firmware/graph-rules.js', 'src/firmware/install.js', 'src/operations/catalog/lifecycle/_edits.js', 'src/operations/catalog/lifecycle/seed-firmware.js'];
+  assert(show(LISTED) === show(want), `the list is the five of ADR 0120 Decision 1 and the sixth of ADR firmware-safety-switch/0001 Amendment 1, in order; got ${show(LISTED)}`);
   const problems = compare(ROOT);
   assert(problems.length === 0, `the requirers match the list:\n        ${problems.join('\n        ')}`);
 });

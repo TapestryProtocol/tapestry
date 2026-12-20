@@ -1,6 +1,6 @@
 # ADR 0001: The older reinstall stops for firmware edits, and the boot install keeps them
 
-**Status:** Accepted (David, 2026-12-19)
+**Status:** Accepted (David, 2026-12-19); Amendment 1 ratified (David, 2026-12-19)
 **Date:** 2026-12-19
 **Story:** `engineering-team/stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.md`
 
@@ -194,7 +194,21 @@ We chose **Option A**, with **1a** and **2a**.
   - The page mounts through `jsxRender` with a fetch stand-in answering 409.
 - **Branches.** Only `staging`. No sandbox branch carries this route's changes.
 
-## Out of scope
+## Amendment 1 (Implementation, 2026-12-19; the owner's ruling): `_edits.js` is a sixth file that may read the firmware's files
+
+The implementation notes have `_edits.js` require `src/firmware/target.js` and the files module, `src/api/normalize/firmware.js`, as `seed-firmware.js` does: the edits come from seed-firmware's plan, and the plan is built from the firmware folder. This ADR missed a guard on that. `test/operations/firmware-files-readers.test.js` (ADR graph-operations-first-slice/0120 Decision 1) holds the files under `src/` that require the files module or read its folder to an end-state list of five, and a file joins it only by an ADR. FL1 failed, naming `_edits.js`.
+
+There were two ways out:
+
+- **List `_edits.js` as a sixth.** The list exists so that every reader of the folder can be seen, and `_edits.js` is one. It goes with today's install, as `install.js` and `element-sync.js` do, once seed-firmware is the only install.
+- **Read through `seed-firmware.js`.** That file, already listed, would hand the folder to `_edits.js`, and the list would stay at five. But that hangs a helper on an operation's declaration module, and it hides a reader the list was made to show.
+
+David chose the first. So:
+
+- `LISTED` in `test/operations/firmware-files-readers.test.js` holds six files, with `src/operations/catalog/lifecycle/_edits.js` in path order, and FL1 asserts six. The suite's header gives the sixth file's reason.
+- `docs/STACK.md`'s bullet begins "Six files" and names `_edits.js`. BIBLE §7's paragraph says "Six files" and names it too. `test/operations/firmware-reading-docs.test.js` holds both: DR7 looks for "Six files", and DR8's added path is now a seventh.
+- `_edits.js` itself is unchanged.
+
 
 - The safety switch, and any graph operation's firmware guard (story 2, ADR 0002).
 - How story 4 shows "Restore firmware's version", and whether it exposes the helper as an operation.

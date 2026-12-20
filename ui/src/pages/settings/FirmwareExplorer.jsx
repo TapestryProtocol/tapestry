@@ -14,7 +14,29 @@ export const FIRMWARE_REINSTALL_COPY = {
   cancelButton: 'Cancel',
   ownerOnly: 'Only the instance owner can reinstall firmware.',
   noFiles: 'This instance carries no firmware files to reinstall.',
+  // The stop for firmware edits (firmware-safety-switch #1, ADR firmware-safety-switch/0001 Decision 4).
+  stoppedHeading: "⛔ Firmware wasn't reinstalled: it would undo firmware edits",
+  differs: 'differs',
+  takenOut: 'taken out',
+  propertiesChanged: 'properties changed',
+  lastChanged: 'last changed',
+  by: 'by',
+  roles: { owner: 'the owner', admin: 'an admin', local: 'the instance' },
+  more: (n) => `and ${n} more not shown`,
 };
+
+/** One line of the stop's list: a node's name and what differs, or a relationship's type, ends and what changed. */
+function describeFirmwareEdit(item) {
+  const c = FIRMWARE_REINSTALL_COPY;
+  const what = item.kind === 'relationship'
+    ? `${item.type}: ${item.from.address || item.from.tapestryKey} → ${item.to.address || item.to.tapestryKey} (${item.differs === 'missing' ? c.takenOut : c.propertiesChanged})`
+    : `${item.name || item.address} (${c.differs}: ${(item.differs || []).join(', ')})`;
+  const last = item.last || {};
+  const role = last.by && last.by.role;
+  const when = last.at ? new Date(last.at).toLocaleString() : '';
+  const who = c.roles[role] || role || '';
+  return `${what}, ${c.lastChanged} ${when}${who ? ` ${c.by} ${who}` : ''}${last.operation ? ` (${last.operation})` : ''}`;
+}
 import ConceptMembersView from './ConceptMembersView';
 // Per-concept core-node views, shared with the Tapestry Exploration page (ADR tapestries/0004).
 import { CORE_NODES, ConceptOverview as FirmwareOverview, ConceptNodeJson as FirmwareNodeJson } from '../../components/concept/CoreNodeViews';
@@ -59,6 +81,7 @@ export default function FirmwareExplorer() {
   const [lastAction, setLastAction] = useState(null);
   const [confirmReinstall, setConfirmReinstall] = useState(false);
   const [error, setError] = useState(null);
+  const [stopped, setStopped] = useState(null); // the reinstall's stop for firmware edits: { error, edits }
   const [constraintsReady, setConstraintsReady] = useState(false);
 
   // Integration explorer state
@@ -211,6 +234,7 @@ export default function FirmwareExplorer() {
     setInstalling(true);
     setInstallResult(null);
     setError(null);
+    setStopped(null);
     try {
       const result = await installFirmware();
       setLastAction(action);
@@ -228,7 +252,8 @@ export default function FirmwareExplorer() {
       }
       setConfirmReinstall(false);
     } catch (e) {
-      setError(e.message);
+      if (e.code === 'firmware-edited') setStopped({ error: e.message, edits: e.edits || null });
+      else setError(e.message);
       setConfirmReinstall(false);
     } finally {
       setInstalling(false);
@@ -264,7 +289,7 @@ export default function FirmwareExplorer() {
         isOwner={isOwner}
         authLoading={authLoading}
         confirmReinstall={confirmReinstall}
-        onRequestReinstall={() => { setError(null); setConfirmReinstall(true); }}
+        onRequestReinstall={() => { setError(null); setStopped(null); setConfirmReinstall(true); }}
         onConfirmReinstall={handleReinstallConfirm}
         onCancelReinstall={() => setConfirmReinstall(false)}
       />
@@ -290,6 +315,28 @@ export default function FirmwareExplorer() {
               {' '}{installResult.pass2.errors?.length || 0} errors
             </div>
           )}
+        </div>
+      )}
+
+      {/* The reinstall stopped for firmware edits: its words and list, and no undo control */}
+      {stopped && (
+        <div style={{
+          padding: '0.75rem 1rem', margin: '0.75rem 0', borderRadius: '8px',
+          backgroundColor: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.3)',
+        }}>
+          <strong style={{ color: '#f59e0b' }}>{FIRMWARE_REINSTALL_COPY.stoppedHeading}</strong>
+          <div style={{ fontSize: '0.85rem', marginTop: '0.3rem' }}>{stopped.error}</div>
+          {stopped.edits && Array.isArray(stopped.edits.first) && stopped.edits.first.length > 0 && (
+            <ul style={{ fontSize: '0.85rem', margin: '0.4rem 0 0', paddingLeft: '1.2rem' }}>
+              {stopped.edits.first.map((item, i) => (
+                <li key={`${item.kind}-${item.tapestryKey || item.type}-${i}`}>{describeFirmwareEdit(item)}</li>
+              ))}
+            </ul>
+          )}
+          {stopped.edits && stopped.edits.more > 0 && (
+            <div style={{ fontSize: '0.85rem', opacity: 0.8 }}>{FIRMWARE_REINSTALL_COPY.more(stopped.edits.more)}</div>
+          )}
+          <button onClick={() => setStopped(null)} style={{ marginTop: '0.4rem', background: 'none', border: 'none', color: '#f59e0b', cursor: 'pointer' }}>dismiss</button>
         </div>
       )}
 
