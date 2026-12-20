@@ -25,6 +25,7 @@ const N = require('./_nodes');
 const K = require('./_concepts');
 const E = require('./_eventless');
 const S = require('./_sets');
+const FS = require('./_firmwareSafety');
 
 const SLUG_PATTERN = '^[a-z0-9]+(-[a-z0-9]+)*$';
 const FIELDS = Object.freeze(['name', 'plural', 'slug', 'description']);
@@ -46,6 +47,7 @@ module.exports = {
     plural: { schema: { type: 'string', maxLength: 1000 }, description: 'Its new plural name' },
     slug: { schema: { type: 'string', pattern: SLUG_PATTERN, maxLength: 200 }, description: 'Its new slug: lowercase letters and digits, joined by hyphens, such as coffee-house' },
     description: { schema: { type: 'string', maxLength: 10000 }, description: 'Its new description; an empty one removes it' },
+    acceptBreaking: FS.ACCEPT_BREAKING,
   },
   result: {
     description: 'The concept as it now is, the fields this call changed (`changed`), whether its letter no longer matches it, and the change entry this call recorded (null when it changed nothing)',
@@ -61,7 +63,7 @@ module.exports = {
       },
     },
   },
-  refusals: [K.NOTHING_TO_CHANGE, K.BAD_NAME, K.BAD_DESCRIPTION, K.UNKNOWN_CONCEPT, K.NOT_OWN_CONCEPT, K.FIRMWARE_CONCEPT, K.FIRMWARE_SLUG, K.NAME_KEYED, K.RENAME_KEY_IN_USE, K.NOT_INSTALLED],
+  refusals: [K.NOTHING_TO_CHANGE, K.BAD_NAME, K.BAD_DESCRIPTION, K.UNKNOWN_CONCEPT, K.NOT_OWN_CONCEPT, K.FIRMWARE_CONCEPT, FS.LOAD_BEARING, K.FIRMWARE_SLUG, K.NAME_KEYED, K.RENAME_KEY_IN_USE, K.NOT_INSTALLED],
   guards: [],
   repeatKey: ['concept', 'name', 'plural', 'slug', 'description'],
 
@@ -82,8 +84,14 @@ module.exports = {
     const h = facts.header;
     const ta = K.assistant();
     if (!ta || h.author !== ta) throw refusal(K.NOT_OWN_CONCEPT.code, `${h.names.singular || 'That concept'} (${h.uuid}) isn't this instance's own: its author is ${h.author || 'unknown'}, not the instance's assistant, so this write can't sign a new version of it. Nothing changed.`, { input: 'concept' });
-    if (K.isFirmware(h.uuid)) throw refusal(K.FIRMWARE_CONCEPT.code, `${h.names.singular} (${h.uuid}) is a firmware concept, which a firmware reinstall rebuilds from its definition. Nothing changed.`, { input: 'concept' });
+    // Firmware's lock follows the owner's firmware safety switch; with it off, a new slug for a concept firmware's code
+    // looks up by name is load-bearing (ADR firmware-safety-switch/0002 §§ 2 and 3).
+    const firmware = K.isFirmware(h.uuid);
+    if (firmware && FS.firmwareLocked()) throw FS.lockRefusal(K.FIRMWARE_CONCEPT.code, `${h.names.singular} (${h.uuid}) is a firmware concept, which a firmware reinstall rebuilds from its definition. Nothing changed.`, { input: 'concept' });
     const newSlug = typeof inputs.slug === 'string' ? inputs.slug : h.slug;
+    if (firmware && newSlug !== h.slug && inputs.acceptBreaking !== true && FS.kernelConcept(h.uuid)) {
+      throw FS.loadBearing(`${h.names.singular} (${h.uuid}) is one of the concepts firmware's code looks up by name, and refs, agents and the firmware-slug rule name it by its slug, ${h.slug}: with another, they would name no concept, and no other concept could take ${h.slug} either.`);
+    }
     // A firmware concept's slug, by the firmware's own list, with no read; only when the slug would change, so a
     // concept that already holds one keeps it (ADR 0103 Decision 6).
     const firmwareAt = `39998:${ta}:${newSlug}`;

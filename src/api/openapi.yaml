@@ -4209,7 +4209,9 @@ paths:
       description: >-
         Owner or admin only (src/middleware/routeAccess.js, then the requireOwner route guard, which also refuses a
         caller with no session); 401 when not signed in, 403 for any other signed-in person. Changing adminPubkeys is
-        the owner's alone: an admin gets 403 and nothing is written (ADR security-auth-exposure/0005).
+        the owner's alone: an admin gets 403 and nothing is written (ADR security-auth-exposure/0005). It never writes
+        firmwareSafety, for anyone, the owner included: a change touching it gets 403 and nothing is written, since the
+        firmware safety switch has a route of its own, PUT /api/firmware-safety (ADR firmware-safety-switch/0002 § 1).
       requestBody:
         required: true
         content:
@@ -4874,6 +4876,71 @@ paths:
           description: Saved; the policy as GET now answers it
         '400':
           description: The body is not exactly { allowExternalPublish true or false } (code bad-request)
+        '401':
+          description: Not signed in
+        '403':
+          description: Signed in, but not the owner
+        '500':
+          description: The settings file can't be read, so nothing was changed (code settings-unreadable)
+
+  # ──────────────────────────────────────────────
+  # Firmware safety
+  # ──────────────────────────────────────────────
+  /api/firmware-safety:
+    get:
+      tags: [Firmware]
+      summary: Whether firmware safety is on (the owner, admins and the instance itself)
+      description: >-
+        The owner, admins and direct-local callers (src/middleware/routeAccess.js, an owner read). While firmware safety
+        is on, which is the default, the graph operations keep firmware's own concepts, memberships, set links and nodes
+        locked (firmware-concept, firmware-membership, firmware-link, firmware-node). While it is off, everyone who can
+        write may change them, except for a load-bearing few, which need acceptBreaking (load-bearing). Read from
+        settings.json at every call (ADR firmware-safety-switch/0002 § 1): a settings file that can't be read means on
+        (source unreadable); the owner's stored choice is source owner; with none, on (source default). There is no
+        environment or brainstorm.conf setting.
+      responses:
+        '200':
+          description: Whether firmware safety is on, and where that comes from
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  on:
+                    type: boolean
+                  source:
+                    type: string
+                    enum: [owner, default, unreadable]
+        '401':
+          description: Not signed in
+        '403':
+          description: Signed in, but not the owner or an admin
+    put:
+      tags: [Firmware]
+      summary: Turn firmware safety off or on (the owner only)
+      description: >-
+        The owner and direct-local callers only; an admin gets 403 (src/middleware/routeAccess.js, owner-only). Stores
+        the choice in settings.json as firmwareSafety, and the very next graph operation follows it, with no restart.
+        It stays off until the owner turns it back on; nothing turns it on by itself. Turning it on keeps every edit made
+        while it was off. The general settings routes never write it. Answers as GET does.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [on]
+              additionalProperties: false
+              properties:
+                on:
+                  type: boolean
+      responses:
+        '200':
+          description: Saved; firmware safety as GET now answers it
+        '400':
+          description: The body is not exactly { on true or false } (code bad-request)
         '401':
           description: Not signed in
         '403':

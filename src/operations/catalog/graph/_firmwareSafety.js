@@ -1,0 +1,132 @@
+'use strict';
+/**
+ * The graph operations' firmware locks follow the owner's firmware safety switch (story firmware-safety-switch #2,
+ * ADR firmware-safety-switch/0002 §§ 2, 3 and 5).
+ *
+ * With safety on, which is the default, the four locks refuse as they always have: firmware-concept,
+ * firmware-membership, firmware-link and firmware-node, each ending with SAFETY_LINE. With safety off, each lock site
+ * goes on to the checks after it, as for the instance's own item, and a few load-bearing changes are refused
+ * load-bearing unless the call passes acceptBreaking: true. The switch is read fresh at every call, with no cache
+ * (src/api/firmware-safety), so a flip reaches the next write. Its answer is the same for every writer, so nothing here
+ * needs the caller.
+ *
+ *   firmwareLocked()                         true unless the owner turned firmware safety off
+ *   lockRefusal(code, message, extra)        a lock's refusal, its words ending with SAFETY_LINE
+ *   SAFETY_LINE, FIRMWARE_NOTE               the lock's added line; the sentence a firmware delete's note adds
+ *   LOCK_WHEN                                what the four locks' declarations add to their when
+ *   LOAD_BEARING, ACCEPT_BREAKING            the refusal's declaration; the input that accepts it
+ *   kernelConcept(address)                   whether the address is one of the concepts firmware's code looks up by name
+ *   kernelType(read, key, conceptUuids)      a relationship type's element the code looks up by its slug: its section
+ *   typeBreaks(section, fields)              which of slug, alias and category a fields change would change, or null
+ *   loadBearingSet(address)                  what stops working when one of the two sets the code finds by address goes
+ *
+ * Nothing here answers that safety is off (decision 7): a load-bearing refusal says what relies on the item.
+ */
+
+const { refusal } = require('../../refusal');
+
+const SAFETY_LINE = "Only the owner can open firmware's own items, by turning firmware safety off.";
+const FIRMWARE_NOTE = "It is one of firmware's own, so the next firmware install puts it back.";
+
+/** What each of the four locks' declarations adds to its `when` (ADR § 5): the catalog and --help show it. */
+const LOCK_WHEN = "only while firmware safety is on, as it is by default: the owner turns it off with PUT /api/firmware-safety, and the lock then opens for everyone who can write";
+
+const LOAD_BEARING = Object.freeze({
+  code: 'load-bearing',
+  status: 409,
+  when: "While firmware safety is off: a change firmware's own code relies on by name, so it would stop working. That is deleting one of the concepts firmware's code looks up by name, or changing its slug; deleting one of the relationship types the code names, or changing its slug, alias or category; and deleting the set of neo4j properties that are also fields, or the set of general-purpose relays. The refusal names what would stop working; acceptBreaking: true makes the change anyway",
+});
+const ACCEPT_BREAKING = Object.freeze({
+  schema: { type: 'boolean' },
+  description: "true: make a load-bearing change to one of firmware's own items anyway, while firmware safety is off (load-bearing). Ignored for any other change",
+});
+
+/** true unless the owner turned firmware safety off: read from the settings file at every call. */
+function firmwareLocked() {
+  return require('../../../api/firmware-safety').isFirmwareSafetyOn();
+}
+
+/** One of the four locks' refusals: the site's own words, then the line, once. */
+function lockRefusal(code, message, extra) {
+  return refusal(code, `${message} ${SAFETY_LINE}`, extra);
+}
+
+const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const reader = () => require('../../../lib/installedFirmware');
+function assistant() {
+  const { getOwnerAssistantPubkey } = require('../../../utils/assistantKeys');
+  return getOwnerAssistantPubkey() || null;
+}
+
+/** Whether `address` is the header of one of the concepts firmware's code looks up by name (KERNEL.slugs). */
+function kernelConcept(address) {
+  if (typeof address !== 'string' || !address) return false;
+  const R = reader();
+  return R.KERNEL.slugs.some((slug) => R.conceptAddress(slug) === address);
+}
+
+/**
+ * The node keyed `key`, an element of the relationship-type concept (one of `conceptUuids` is its header), whose
+ * JSON's relationshipType.slug is one of the relationship types firmware's code names (KERNEL.types) → that section of
+ * its JSON, its json tag's, as the installed-firmware reader reads it; else null. JSON that can't be read is no
+ * type the code reads, so null.
+ */
+async function kernelType(read, key, conceptUuids) {
+  const R = reader();
+  const header = R.conceptAddress('relationship-type');
+  if (!header || !(conceptUuids || []).includes(header)) return null;
+  const M = require('./_memberships');
+  const { row, tags } = await M.readNode(read, key);
+  const got = M.jsonRead(row, tags, 'json-tag');
+  if (got.why || !isObject(got.base)) return null;
+  return kernelSection(got.base.relationshipType);
+}
+
+/** A relationshipType section whose slug is one of KERNEL.types → the section; else null. */
+function kernelSection(section) {
+  if (!isObject(section) || typeof section.slug !== 'string') return null;
+  return reader().KERNEL.types.some((t) => t.slug === section.slug) ? section : null;
+}
+
+const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
+
+/**
+ * What the code relies on in a relationship type's section, by field, in words (ADR § 3's table, update-node's row).
+ * `fields` is [[field, value]] → the first of slug, alias and category the change would change, with its words; or
+ * null.
+ */
+const TYPE_WORDS = Object.freeze({
+  slug: 'its slug is how the code reads it: with another, the element becomes unreadable, and the code falls back to its own table for the type',
+  alias: "about 90 statements in the code name the type by its alias, so they would disagree with the graph's",
+  category: 'its category decides which relationships the rules allow, and what import and export carry',
+});
+function typeBreaks(section, fields) {
+  if (!isObject(section)) return null;
+  for (const name of ['slug', 'alias', 'category']) {
+    const given = (fields || []).find(([f]) => f === name);
+    if (given && !same(given[1], section[name])) return { field: name, words: TYPE_WORDS[name] };
+  }
+  return null;
+}
+
+/**
+ * The two firmware sets the code finds by a fixed address (ADR § 3, Sub-choice 2): `address` → what stops working
+ * when it goes, in words; or null for any other set.
+ */
+function loadBearingSet(address) {
+  const ta = assistant();
+  if (!ta || typeof address !== 'string') return null;
+  if (address === `39999:${ta}:${require('./_fields').FIRST_SET_SLUG}`) return 'every field mark disappears, and graph mark-field refuses not-installed until the next firmware install puts it back';
+  if (address === `39999:${ta}:${require('../../../api/_shared/relaySource').RELAY_SET_SLUG}`) return "feeds and notes stop using this instance's own relays, and fall back to fixed ones, until the next firmware install puts it back";
+  return null;
+}
+
+/** The load-bearing refusal: what relies on the item, then the way on. */
+function loadBearing(message) {
+  return refusal(LOAD_BEARING.code, `${message} Nothing changed. The same call with acceptBreaking: true makes the change anyway.`, { input: 'acceptBreaking' });
+}
+
+module.exports = {
+  SAFETY_LINE, FIRMWARE_NOTE, LOCK_WHEN, LOAD_BEARING, ACCEPT_BREAKING,
+  firmwareLocked, lockRefusal, kernelConcept, kernelType, kernelSection, typeBreaks, loadBearingSet, loadBearing,
+};

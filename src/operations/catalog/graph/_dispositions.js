@@ -34,6 +34,7 @@ const { keyNode } = require('../../../lib/tapestry-key-cypher');
 const { refusal } = require('../../refusal');
 const K = require('./_concepts');
 const E = require('./_eventless');
+const FS = require('./_firmwareSafety');
 
 /** The kind of a concept header's address, the only kind a target may name (Decision 2). */
 const KIND = 39998;
@@ -66,10 +67,10 @@ const TARGET = Object.freeze({
 
 // ── the header (Decision 3) ──
 /**
- * The concept header keyed `key`, when it is one of the instance's own and not firmware's: → { facts (K.conceptFacts'),
- * h (its header), tags (its tag nodes), bTags, values (each b's value, as held) }. Else it refuses, naming the input
- * concept: unknown-concept, then not-own-concept (in words that say whose: another author's, or the owner's own key's),
- * then firmware-concept. Nothing changes: a write calls it after its locks, before it writes.
+ * The concept header keyed `key`, when it is one of the instance's own and not firmware's while firmware safety is on:
+ * → { facts (K.conceptFacts'), h (its header), tags (its tag nodes), bTags, values (each b's value, as held) }. Else it
+ * refuses, naming the input concept: unknown-concept, then not-own-concept (in words that say whose: another author's,
+ * or the owner's own key's), then firmware-concept. Nothing changes: a write calls it after its locks, before it writes.
  */
 async function headerOf(read, key) {
   const facts = await K.conceptFacts(read, key);
@@ -84,7 +85,8 @@ async function headerOf(read, key) {
       ? `${name} (${h.uuid}) is at the owner's own key, ${h.author}, not the instance's assistant's, and the assistant can't sign a new version of a letter at the owner's key. Nothing changed.`
       : `${name} (${h.uuid}) is another author's concept: its author is ${h.author || 'unknown'}, not the instance's assistant, which never re-signs another author's concept (design D8). Nothing changed.`, { input: 'concept' });
   }
-  if (K.isFirmware(h.uuid)) throw refusal(K.FIRMWARE_CONCEPT.code, `${name} (${h.uuid}) is one of firmware's own concepts, which a firmware reinstall rebuilds from its definition, and the reinstall would drop a b written here. Nothing changed.`, { input: 'concept' });
+  // Firmware's lock follows the owner's firmware safety switch (ADR firmware-safety-switch/0002 § 2).
+  if (K.isFirmware(h.uuid) && FS.firmwareLocked()) throw FS.lockRefusal(K.FIRMWARE_CONCEPT.code, `${name} (${h.uuid}) is one of firmware's own concepts, which a firmware reinstall rebuilds from its definition, and the reinstall would drop a b written here. Nothing changed.`, { input: 'concept' });
   const tags = facts.nodes.conceptHeader.tags;
   const bTags = tags.filter((t) => t.type === 'b');
   return { facts, h, tags, bTags, values: bTags.map((t) => String(t.value)) };

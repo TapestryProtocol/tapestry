@@ -34,6 +34,7 @@ const X = require('./_elements');
 const N = require('./_nodes');
 const M = require('./_memberships');
 const EN = require('./_enumerations');
+const FS = require('./_firmwareSafety');
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const own = (o, k) => isObject(o) && Object.prototype.hasOwnProperty.call(o, k);
@@ -121,6 +122,9 @@ module.exports = {
     const kept = M.keptIn(facts);
     const beside = kept === 'beside';
     const whose = whoseOf(facts, beside);
+    // update-node's firmware lock follows the owner's firmware safety switch: with it off, firmware's element takes the
+    // instance's own path for what the lock refused (ADR firmware-safety-switch/0002 § 4). whose and keptIn stay facts.
+    const opened = whose === 'firmware' && !FS.firmwareLocked();
 
     // 4. Its concepts, and what kind of node it is.
     const conceptKeys = [...new Set((await F.conceptsOfNodes(read, [key])).map((r) => r.concept))].sort();
@@ -142,8 +146,8 @@ module.exports = {
     const elsewhere = X.changedElsewhere({ conceptUuids: headers.map((x) => x.uuid), labels: facts.labels, uuid: facts.uuid });
     if (elsewhere) return answer('made-elsewhere', 'made-elsewhere');
     // A new name on a node kept beside is refused by its kind before anything else is read.
-    let rename = beside ? KIND_CODE[whose] : null;
-    if (K.firmwareSetLinkOf(facts.uuid)) return answer('firmware-node', rename || 'firmware-node');
+    let rename = beside && !opened ? KIND_CODE[whose] : null;
+    if (!opened && K.firmwareSetLinkOf(facts.uuid)) return answer('firmware-node', rename || 'firmware-node');
     const judged = conceptKeys.filter((x) => byKey.has(x) && !X.RESERVED_KEYS.includes(byKey.get(x).oKey));
     if (!judged.length) return answer('not-an-element', rename || 'not-an-element');
 
@@ -159,12 +163,15 @@ module.exports = {
       try {
         got = await M.jsonOf(read, facts, 'beside');
       } catch (e) {
-        if (e && e.code === 'unreadable-json') return answer('unreadable-json', rename);
+        if (e && e.code === 'unreadable-json') return answer('unreadable-json', rename || 'unreadable-json');
         throw e;
       }
+      rename = rename || 'yes';
       if (own(got.own, oKey) && isObject(got.own[oKey])) { fields = 'yes'; section = got.own[oKey]; }
-      else if (own(got.base, oKey) && isObject(got.base[oKey])) fields = KIND_CODE[whose];
-      else fields = 'no-section';
+      else if (own(got.base, oKey) && isObject(got.base[oKey])) {
+        fields = opened ? 'yes' : KIND_CODE[whose];
+        if (opened) section = got.base[oKey];
+      } else fields = 'no-section';
     } else {
       const { tags } = await M.readNode(read, key);
       const jsonTags = tags.filter((t) => t.type === 'json');

@@ -13,9 +13,10 @@ const { refusal } = require('../../refusal');
 const K = require('./_concepts');
 const N = require('./_nodes');
 const D = require('./_removal');
+const FS = require('./_firmwareSafety');
 
 const UNKNOWN_CONCEPT = Object.freeze({ code: 'unknown-concept', status: 404, when: 'A concept that names no concept header (a node labelled ConceptHeader, or ListHeader), and whose deletion no change entry records' });
-const FIRMWARE_CONCEPT = Object.freeze({ code: 'firmware-concept', status: 409, when: "A firmware concept, which a firmware reinstall would make again from its definition: lifecycle seed-firmware is how those change" });
+const FIRMWARE_CONCEPT = Object.freeze({ code: 'firmware-concept', status: 409, when: `A firmware concept, which a firmware reinstall would make again from its definition: lifecycle seed-firmware is how those change; ${FS.LOCK_WHEN}` });
 const NAME_KEYED = Object.freeze({ code: 'name-keyed', status: 409, when: "A concept the server finds by its name (the Dictionary's NAME_KEYED_CONCEPTS)" });
 
 const CONCEPT = Object.freeze({
@@ -70,6 +71,7 @@ module.exports = {
   inputs: {
     concept: N.keyInput("The tapestryKey of the concept's header: one of this instance's own concepts"),
     ...D.INPUTS,
+    acceptBreaking: FS.ACCEPT_BREAKING,
   },
   result: {
     description: 'What happened, or would; the concept, its nodes (`nodes`), and the core nodes it lacked or had two of; the relationships that ended at nodes that stay (`relationships`); how many of each went; everything in its way, for a blocked dry run; the letters and cached copies that stay; for a repeat, the entry that records its deletion; and the change entry this call recorded (null when it changed nothing)',
@@ -84,7 +86,7 @@ module.exports = {
       },
     },
   },
-  refusals: [D.NOT_INSTALLED, UNKNOWN_CONCEPT, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, FIRMWARE_CONCEPT, NAME_KEYED, D.SHARED_PART, D.NO_SUPERSET, D.TOO_MANY, D.NOT_EMPTY, D.IN_USE, D.CLAIMED, D.STILL_LINKED],
+  refusals: [D.NOT_INSTALLED, UNKNOWN_CONCEPT, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, FIRMWARE_CONCEPT, FS.LOAD_BEARING, NAME_KEYED, D.SHARED_PART, D.NO_SUPERSET, D.TOO_MANY, D.NOT_EMPTY, D.IN_USE, D.CLAIMED, D.STILL_LINKED],
   guards: [],
   repeatKey: ['concept'],
 
@@ -118,7 +120,13 @@ module.exports = {
     const name = (h && h.names.singular) || facts.get(key).name;
     const address = facts.get(key).uuid;
     const label = labelOf(name, address || key);
-    if (K.isFirmware(address)) throw refusal(FIRMWARE_CONCEPT.code, `${label} is a firmware concept, which a firmware reinstall would make again from its definition: lifecycle seed-firmware is how those change. Nothing changed.`, { input: 'concept' });
+    // Firmware's lock follows the owner's firmware safety switch; with it off, a concept firmware's code looks up by
+    // name is load-bearing (ADR firmware-safety-switch/0002 §§ 2 and 3).
+    const firmware = K.isFirmware(address);
+    if (firmware && FS.firmwareLocked()) throw FS.lockRefusal(FIRMWARE_CONCEPT.code, `${label} is a firmware concept, which a firmware reinstall would make again from its definition: lifecycle seed-firmware is how those change. Nothing changed.`, { input: 'concept' });
+    if (firmware && inputs.acceptBreaking !== true && FS.kernelConcept(address)) {
+      throw FS.loadBearing(`${label} is one of the concepts firmware's code looks up by name: without it, every write that needs it refuses not-installed until the next firmware install puts it back.`);
+    }
     const { nameKeyed } = require('../../../lib/conceptHeaderEdit');
     if (nameKeyed(String(name || ''))) throw refusal(NAME_KEYED.code, `${label} is one the server finds by its name for its own features, so deleting it would break what looks it up. Nothing changed.`, { input: 'concept' });
     const concepts = await D.conceptsFor(read, keys);
@@ -127,7 +135,7 @@ module.exports = {
     if (!concept.roles.superset.length) throw refusal(D.NO_SUPERSET.code, `${label} has no superset, through which its elements are found, so whether it has any can't be told (BIBLE §10, rule 1). Nothing changed. POST /api/normalize/skeleton makes it one, and only the owner can call it.`, { input: 'concept' });
 
     // 5 to 8.
-    const done = await D.carryOut(ctx, inputs, { parts: concept.parts, facts, whole, conceptsOf: concepts.of, label, input: 'concept' });
+    const done = await D.carryOut(ctx, inputs, { parts: concept.parts, facts, whole, conceptsOf: concepts.of, label, input: 'concept', firmware });
     const slug = (h && h.slug) || null;
     return {
       data: { ...done.data, concept: { conceptHeader: key, name: name || null, slug, key: (h && h.oKey) || null, address: address || null }, missing: concept.missing, doubled: concept.doubled },

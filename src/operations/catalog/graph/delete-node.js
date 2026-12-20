@@ -26,6 +26,7 @@ const S = require('./_sets');
 const X = require('./_elements');
 const N = require('./_nodes');
 const Removal = require('./_removal');
+const FS = require('./_firmwareSafety');
 
 /** The most relationships one call removes, its tags' counted (Decision 8): the field mapping's cap. */
 const CAP = 10000;
@@ -53,7 +54,7 @@ const D6_NODE = 'MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphCha
 const NOT_INSTALLED = Object.freeze({ code: 'not-installed', status: 409, when: "The instance has no assistant key, so it can't tell its own nodes from another author's (design D4), or firmware's own" });
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A node that names no node of the graph, and whose deletion no change entry records (a change entry is not a node)' });
 const MADE_ELSEWHERE = Object.freeze({ code: 'made-elsewhere', status: 409, when: 'A node another operation deletes, by its concepts or its role labels: a concept header or one of its core nodes, its JSON schema among them (graph delete-concept), a set (graph delete-set), a property (graph remove-property) or a graph rule (the rulebook); the refusal names the operation to use' });
-const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: "One of firmware's own elements, which the installed-firmware list names and a firmware reinstall would make again: it changes through lifecycle seed-firmware; the refusal names the list. So is a node firmware installed for one of its sets' links, which the list names too" });
+const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: `One of firmware's own elements, which the installed-firmware list names and a firmware reinstall would make again: it changes through lifecycle seed-firmware; the refusal names the list. So is a node firmware installed for one of its sets' links, which the list names too. Each ${FS.LOCK_WHEN}` });
 const NOT_AN_ELEMENT = Object.freeze({ code: 'not-an-element', status: 409, when: "A node no concept's class thread reaches, such as a tag: it is no element of any concept (design D9); raw delete-node (the owner's, to come) removes any node" });
 const HOLDS_ELEMENTS = Object.freeze({ code: 'holds-elements', status: 409, when: 'A node other nodes are elements through: a class-thread link runs from it to another node, which deleting it would take out of the concepts whose class thread runs through it (design D9); the refusal names how many, and the first five' });
 const TOO_MANY = Object.freeze({ code: 'too-many-relationships', status: 409, when: `A node whose delete would remove more than ${count(CAP)} relationships, its tags' counted: one call removes at most ${count(CAP)}, each recorded in its change entry; raw delete-node (the owner's, to come) removes any node` });
@@ -147,6 +148,7 @@ module.exports = {
   inputs: {
     node: N.keyInput("The tapestryKey of the element to delete: one of this instance's own"),
     dryRun: { schema: { type: 'boolean' }, description: 'true: change, lock and record nothing, and answer what the same call would take (would-delete), or what is in its way (blocked)' },
+    acceptBreaking: FS.ACCEPT_BREAKING,
   },
   result: {
     description: "The node as it was; outcome deleted or already-gone, or for a dry run would-delete or blocked; the concepts it was an element of (`concepts`); each relationship removed (`relationships`) and how many tags went with it; whether its letter and its cached copy remain; for a repeat, the entry that records its deletion; and the change entry this call recorded (null when it changed nothing)",
@@ -168,7 +170,7 @@ module.exports = {
       },
     },
   },
-  refusals: [NOT_INSTALLED, UNKNOWN_NODE, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, MADE_ELSEWHERE, FIRMWARE_NODE, NOT_AN_ELEMENT, HOLDS_ELEMENTS, TOO_MANY],
+  refusals: [NOT_INSTALLED, UNKNOWN_NODE, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, MADE_ELSEWHERE, FIRMWARE_NODE, FS.LOAD_BEARING, NOT_AN_ELEMENT, HOLDS_ELEMENTS, TOO_MANY],
   guards: [],
   repeatKey: ['node'],
 
@@ -200,9 +202,15 @@ module.exports = {
     const byKey = new Map(headers.map((h) => [h.key, h]));
     const elsewhere = X.changedElsewhere({ conceptUuids: headers.map((h) => h.uuid), labels: facts.labels, uuid: facts.uuid });
     if (elsewhere) throw refusal(MADE_ELSEWHERE.code, sayElsewhere(labelOf(facts), elsewhere), { input: 'node' });
+    // Firmware's lock follows the owner's firmware safety switch; with it off, one of the relationship types firmware's
+    // code names is load-bearing (ADR firmware-safety-switch/0002 §§ 2 and 3).
     const file = X.firmwareElementOf(facts.uuid);
-    if (file) {
-      throw refusal(FIRMWARE_NODE.code, `${labelOf(facts)} is one of firmware's own elements, which the installed-firmware list (${file}) names: a firmware reinstall would make it again, so it changes in firmware's definition, through lifecycle seed-firmware, never here. Nothing changed.`, { input: 'node' });
+    if (file && FS.firmwareLocked()) {
+      throw FS.lockRefusal(FIRMWARE_NODE.code, `${labelOf(facts)} is one of firmware's own elements, which the installed-firmware list (${file}) names: a firmware reinstall would make it again, so it changes in firmware's definition, through lifecycle seed-firmware, never here. Nothing changed.`, { input: 'node' });
+    }
+    if (file && inputs.acceptBreaking !== true) {
+      const type = await FS.kernelType(read, key, headers.map((h) => h.uuid));
+      if (type) throw FS.loadBearing(`${labelOf(facts)} is one of the relationship types firmware's code names, ${type.slug}: without it, the graph no longer declares that type until the next firmware install puts it back.`);
     }
     if (!conceptKeys.length) {
       throw refusal(NOT_AN_ELEMENT.code, `${labelOf(facts)} is an element of no concept: no concept's class thread reaches it, as for a tag, so it is no element to delete here (design D9). Nothing changed. raw delete-node (to come) is the owner's way to remove any node.`, { input: 'node' });
@@ -261,6 +269,8 @@ module.exports = {
     else notes.push('It had no letter, so nothing of it was sent anywhere.');
     if (cacheRemains) notes.push(`The store keeps the cached copy of its JSON under its tapestryKey, which its JSON page and GET /api/tapestry-key/${key} may still show until cache rebuild (to come) drops it.`);
     notes.push(`Its change entry keeps the whole node, which graph history finds by ${key}.`);
+    // Firmware's own, let through by firmware safety off (ADR firmware-safety-switch/0002 § 5).
+    if (file) notes.push(FS.FIRMWARE_NOTE);
     return {
       data: { outcome: 'deleted', node: answerNode(facts), concepts: conceptsWere, relationships: answered, tags: tags.length, letterRemains, cacheRemains, deletion: null, reasons: [], note: notes.join(' ') },
       changes,

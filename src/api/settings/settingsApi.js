@@ -71,8 +71,10 @@ const OWNER_ONLY_KEYS = Object.keys(OWNER_ONLY_REFUSALS);
 
 // Keys these general routes never write, for anyone: each has a route of its own that checks and reacts to the change.
 // - publishPolicy (ADR publish-switch/0001 § 2): PUT /api/publish-policy, owner-only in the route table.
+// - firmwareSafety (ADR firmware-safety-switch/0002 § 1): PUT /api/firmware-safety, owner-only in the route table.
 const OWN_ROUTE_REFUSALS = {
   publishPolicy: 'Change publishing to outside relays on Settings → Relays.',
+  firmwareSafety: 'Firmware safety has a route of its own: PUT /api/firmware-safety.',
 };
 
 function ownRouteKeyIn(keys) {

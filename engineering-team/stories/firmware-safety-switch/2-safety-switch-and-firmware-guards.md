@@ -105,6 +105,14 @@ Left to the Architect, not product questions (the design leaves them to the buil
 - Whether any Explorer control already follows the three reads, and so opens with safety off before story 3. If one does, it must offer only what the write takes.
 - The refusals' exact words, and where the added line sits.
 
+## Deviations
+
+- **A firmware delete's note is on a real delete only.** delete-node, delete-set and delete-concept add "the next firmware install puts it back" when they delete; a dry run deletes nothing, so its answer is as before.
+- **An opened rename renames the sections kept beside too.** With safety off, renaming firmware's element changes the name and slug in its json tag's JSON and in the instance's sections kept beside it, each where it is. Neither moves.
+- **An opened write that changes the node itself is reported as one.** With safety off, a rename of firmware's element or a change to a section only its json tag holds sets `letterOutOfDate` when the node has a letter, and drops the "kept beside" note, as for one of the instance's own nodes. A change beside it alone answers as before.
+- **describe-section, opened, with JSON it can't read** answers `rename` `unreadable-json`, as for one of the instance's own nodes, where a node kept beside answered its kind's code.
+- **create-concept's note on a firmware concept is unchanged.** It still says writes to its properties and schema are refused, with safety off too: an answer may not mention safety (L9d), and the ADR doesn't name it.
+
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/firmware-safety-switch/0002-safety-switch-opens-firmware-guards.md`

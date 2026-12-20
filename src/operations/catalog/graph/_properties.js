@@ -43,6 +43,7 @@ const X = require('./_schemas');
 const N = require('./_nodes');
 const E = require('./_eventless');
 const EL = require('./_elements');
+const FS = require('./_firmwareSafety');
 
 /** JSON Schema's seven types: the type of every property these writes keep (Decision 4). */
 const TYPES = Object.freeze(['string', 'number', 'integer', 'boolean', 'object', 'array', 'null']);
@@ -667,7 +668,8 @@ async function load(read, concept, { inst, setSchema = false, missing = null } =
   }
   const h = facts.header;
   if (h.author !== inst.ta) throw refusal(NOT_OWN_CONCEPT.code, `${conceptLabel(h)} isn't this instance's own: its author is ${h.author || 'unknown'}, not the instance's assistant, so its properties are that author's claim (design D4). Nothing changed.`, { input: 'concept' });
-  if (K.isFirmware(h.uuid)) throw refusal(FIRMWARE_CONCEPT.code, `${conceptLabel(h)} is a firmware concept, which a firmware reinstall rebuilds from its definition: lifecycle seed-firmware is how its properties change. Nothing changed.`, { input: 'concept' });
+  // Firmware's lock follows the owner's firmware safety switch (ADR firmware-safety-switch/0002 § 2).
+  if (K.isFirmware(h.uuid) && FS.firmwareLocked()) throw FS.lockRefusal(FIRMWARE_CONCEPT.code, `${conceptLabel(h)} is a firmware concept, which a firmware reinstall rebuilds from its definition: lifecycle seed-firmware is how its properties change. Nothing changed.`, { input: 'concept' });
   const oKey = h.oKey;
   if (!oKey) throw refusal(setSchema ? NOT_WRAPPED_GIVEN.code : UNREADABLE_SCHEMA.code, `${conceptLabel(h)} has no key, the one its elements keep their fields under, so no schema can be wrapped under it. Nothing changed.`, { input: 'concept' });
 
