@@ -6,13 +6,19 @@
  * src/operations/index.js, whose findOperation answers a marker for lifecycle seed-firmware and whose callOperation
  * records its arguments and answers what the case says. A child of its own, so the stand-ins reach no other suite.
  *
- * stdin: { cases: [{ trust?, body?, install: { status?, body, async? }, seed?: { status, body, after? } }], alone? }
+ * stdin: { cases: [{ trust?, body?, install: { status?, body, async? }, seed?: { status, body, after? }, edits? }], alone? }
  *   install  what the stand-in install answers through the response it is given (status left out: none set)
  *   seed     callOperation's answer; after: the number of functions in its `after`, each recording when it ran;
  *            throw: callOperation throws an error with these words instead
- *   alone    require installRoute.js, with the install's stand-in alone, then report whether src/operations/index.js was loaded
- * stdout: one line `@@RESULT@@<json>` with { results: [{ status, json, jsonCalls, installCalls, findCalls, calls,
- * afterRan, order }] } or { indexLoaded }. order records 'finish' when the response emits its finish event.
+ *   edits    (story firmware-safety-switch #1, ADR firmware-safety-switch/0001 Decision 2) what the stand-in for
+ *            src/operations/catalog/lifecycle/_edits.js answers: { answer } for readFirmwareEdits's answer, or { throw }
+ *            for an error with these words. Left out, it answers no edits. The stand-in is always there, so no case
+ *            reads a graph.
+ *   alone    require installRoute.js, with the install's stand-in alone, then report whether src/operations/index.js and
+ *            _edits.js were loaded
+ * stdout: one line `@@RESULT@@<json>` with { results: [{ status, json, jsonCalls, installCalls, findCalls, editsCalls,
+ * calls, afterRan, order }] } or { indexLoaded, editsLoaded }. order records 'finish' when the response emits its
+ * finish event, and 'edits' when the stand-in readFirmwareEdits is called.
  */
 
 const path = require('path');
@@ -20,6 +26,10 @@ const Module = require('module');
 
 const ROOT = path.resolve(__dirname, '../..');
 const MARKER = Object.freeze({ group: 'lifecycle', name: 'seed-firmware', marker: 'the stand-in seed-firmware' });
+// Not resolved: the file is the Implementer's to make (ADR firmware-safety-switch/0001 Decision 1). Once it exists the
+// route's require resolves to this same path, so the stand-in in require.cache answers.
+const EDITS = path.join(ROOT, 'src/operations/catalog/lifecycle/_edits.js');
+const NO_EDITS = Object.freeze({ count: 0, nodes: 0, relationships: 0, first: [], more: 0 });
 
 function stubModule(file, exportsObj) {
   const m = new Module(file, module);
@@ -40,11 +50,20 @@ async function main() {
   if (scenario.alone) {
     stubModule(require.resolve(path.join(ROOT, 'src/firmware/install')), { handleFirmwareInstall: () => {} });
     require(ROUTE);
-    process.stdout.write(`\n@@RESULT@@${JSON.stringify({ indexLoaded: Boolean(require.cache[INDEX]) })}\n`);
+    process.stdout.write(`\n@@RESULT@@${JSON.stringify({ indexLoaded: Boolean(require.cache[INDEX]), editsLoaded: Boolean(require.cache[EDITS]) })}\n`);
     return;
   }
 
-  const record = { install: 0, find: 0, calls: [], order: [], c: null };
+  const record = { install: 0, find: 0, edits: 0, calls: [], order: [], c: null };
+  stubModule(EDITS, {
+    readFirmwareEdits: async () => {
+      record.edits += 1;
+      record.order.push('edits');
+      const e = record.c.edits || {};
+      if (e.throw) throw new Error(e.throw);
+      return e.answer === undefined ? { ...NO_EDITS } : e.answer;
+    },
+  });
   stubModule(require.resolve(path.join(ROOT, 'src/firmware/install')), {
     handleFirmwareInstall: async (req, res) => {
       record.install += 1;
@@ -73,7 +92,7 @@ async function main() {
 
   const results = [];
   for (const c of scenario.cases || []) {
-    record.install = 0; record.find = 0; record.calls = []; record.order = []; record.c = c;
+    record.install = 0; record.find = 0; record.edits = 0; record.calls = []; record.order = []; record.c = c;
     if (c.trust === undefined) delete process.env.TAPESTRY_LOCAL_TRUST; else process.env.TAPESTRY_LOCAL_TRUST = c.trust;
     let jsonCalls = 0;
     let finish = null;
@@ -94,7 +113,7 @@ async function main() {
     try { await firmwareInstallRoute(req, res); } catch (e) { threw = String(e && e.message); }
     await Promise.race([finished, new Promise((r) => setTimeout(r, 200))]);
     await new Promise((r) => setTimeout(r, 20));
-    results.push({ status: res.statusCode, json: res.body, jsonCalls, installCalls: record.install, findCalls: record.find, calls: record.calls, order: record.order, threw });
+    results.push({ status: res.statusCode, json: res.body, jsonCalls, installCalls: record.install, findCalls: record.find, editsCalls: record.edits, calls: record.calls, order: record.order, threw });
   }
   process.stdout.write(`\n@@RESULT@@${JSON.stringify({ results })}\n`);
 }

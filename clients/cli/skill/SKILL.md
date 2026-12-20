@@ -203,7 +203,7 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 
 ## Before you make a concept
 
-Firmware is the set of concepts every instance is installed with, such as `set`, `list` and `image`. A person's word may be close to one of them. You may make elements and sets under a firmware concept. Its schema, its properties and its names are closed: a write to them is refused `firmware-concept`.
+Firmware is the set of concepts every instance is installed with, such as `set`, `list` and `image`. A person's word may be close to one of them. You may make elements and sets under a firmware concept. Its schema, its properties and its names are closed while firmware safety is on, as it is unless the instance's owner turns it off: a write to them is refused `firmware-concept`.
 
 First run `graph lookup-name --name <word> --of concepts`: it lists the concepts whose singular or plural is the word, and its `repeat` is the concept `graph create-concept` would answer `already-exists` with.
 
@@ -260,7 +260,7 @@ Each delete takes `dryRun`. Run it first: its answer lists what the delete would
 - An element: `graph delete-node`, with its relationships and tags. Its `dryRun` answers `would-delete` with each relationship that would go, its tags' included, and how many tags, or `blocked` with `reasons` when other nodes are elements through it.
 - A set: `graph delete-set`, once nothing is in it.
 - A concept: `graph delete-concept`, with its core nodes and properties, once nothing depends on it.
-- A node out of one concept or set, the node kept: `graph remove-from-concept`.
+- A node out of one concept or set, the node kept: `graph remove-from-concept`. Its `dryRun` answers `would-remove` with each link that would go, the concepts the node would leave and those it would stay in, and changes nothing; every refusal is the same as without.
 - A set out from under one of its parents: `graph unlink-set`.
 - A relationship: `graph remove-relationship`.
 - A property, or its link to another concept: `graph remove-property`, or `graph unenumerate` for the link alone. Its `dryRun` answers `would-remove` with the property and each under it that would go, and the elements that still hold a value there. `graph unmark-field` takes a mark back.

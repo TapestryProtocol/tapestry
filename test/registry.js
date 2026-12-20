@@ -775,6 +775,9 @@ const suites = [
   { file: 'tapestry-explorer-three-states.test.js' },
   // tapestry-explorer-finish #4 (ADR tapestry-explorer-finish/0003): Appearance, narrow window (<1024px / 760px floor), keyboard, and a11y.
   { file: 'tapestry-explorer-appearance-a11y.test.js' },
+  // tapestry-explorer-read #9 (ADR tapestry-explorer-read/0009): the top bar takes the design shell's look, and its
+  // wordmark is the shell's home link. Stack-free: the frame and the shell rendered, the stylesheets parsed.
+  { file: 'tapestry-explorer-top-bar.test.js' },
   // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
   // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
   // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.
@@ -787,6 +790,11 @@ const suites = [
   // graph-operations-first-slice #122: no write to strfry import stops its process, in the seven other places that write
   // to it. Each case runs in a child process of its own. Stack-free: a stand-in import, or the real exec with no strfry.
   { file: 'strfry-import-writes-never-stop-a-process.test.js' },
+  // firmware-safety-switch #2 (ADR firmware-safety-switch/0002): the owner's firmware safety switch — its reader, GET and
+  // PUT /api/firmware-safety in child processes with a temp settings file, the route table, the real authMiddleware
+  // through test/helpers/accessHarness.js, the general settings routes that never write it, and the docs. The locks,
+  // reads, load-bearing few and delete notes are test/operations/graph/firmware-safety-locks.test.js. Stack-free.
+  { file: 'firmware-safety-switch.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

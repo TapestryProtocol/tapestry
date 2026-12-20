@@ -73,7 +73,7 @@ const WORDS = {
   AN3: ['Sort by {column}', 'Sort by {column}, {state}'],
   B34: 'Clear the filter',
   // Story tapestry-explorer-read/3 (ADR tapestry-explorer-read/0003 Decision 10): the concept page.
-  K3: { kind: "Concept · a category of words", sentence: "Its elements are the words that belong to it. Its sets are named groups of those elements. Its properties are the fields those elements have." },
+  K3: { kind: "Concept · a category of words" },
   L4: "Tabs of {name}",
   W6: ["1 set", "1 property", "1 element"],
   X49: "No node in this graph has this tapestryKey.",

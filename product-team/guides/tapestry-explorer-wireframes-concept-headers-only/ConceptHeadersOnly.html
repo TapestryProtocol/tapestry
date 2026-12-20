@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concept headers only · a second picture of the whole graph</title>
+<meta name="claude:search" content="A clickable wireframe of a picture of a knowledge graph: every concept is a card, and lines of three kinds join them, solid, dotted and dashed. A strip of states switches between the whole graph, a selected concept, a selected line, a folded count, a zoomed-out view, two small groups, an empty group, loading and a failure, in light and dark and at two widths. It is a design mock-up, like a diagram viewer or an org chart.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&amp;family=IBM+Plex+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+/* The Explorer's tokens, from the design guide's section "Design tokens" (Light on :root, Dark on .dark). */
+:root {
+  --background: 80 8% 95%; --card: 0 0% 100%; --muted: 80 6% 94%; --foreground: 223 41% 7%;
+  --muted-foreground: 216 11% 45%; --brand-link: 114 55 255; --border: 204 7% 85%; --brand-primary: 114 55 255;
+  --surface-page: hsl(var(--background)); --surface-card: hsl(var(--card)); --surface-muted: hsl(var(--muted));
+  --text-body: hsl(var(--foreground)); --text-muted: hsl(var(--muted-foreground)); --text-link: rgb(var(--brand-link));
+  --border-hairline: hsl(var(--border));
+  --tone-brand-bg: #eef2ff; --tone-brand-border: #c7d2fe;
+  --tone-red-text: #b91c1c; --tone-red-bg: #fef2f2; --tone-red-border: #fecaca;
+  --space-1: .25rem; --space-2: .5rem; --space-3: .75rem; --space-4: 1rem; --space-6: 1.5rem; --space-10: 2.5rem; --space-12: 3rem;
+  --radius-md: .375rem; --radius-lg: .5625rem; --radius-xl: .75rem; --radius-2xl: 1rem;
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / .08), 0 1px 2px -1px rgb(0 0 0 / .08);
+  --shadow-lg: 0 20px 25px -5px rgb(0 0 0 / .08), 0 8px 10px -6px rgb(0 0 0 / .08);
+  --font-sans: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", "SF Mono", "Fira Code", monospace;
+  --control-h: 44px; --top-bar-h: 64px; --line-2: 2px; --line-3: 3px; --panel-w: 320px; --picture-max-h: 640px;
+  --skeleton-h: 16px; --input-w: 240px;
+}
+.dark {
+  --background: 223 41% 7%; --card: 219 33% 12%; --muted: 214 22% 21%; --foreground: 80 8% 95%;
+  --muted-foreground: 240 5% 64.9%; --brand-link: 167 139 250; --border: 214 22% 21%;
+  --tone-brand-bg: rgb(99 102 241 / .10); --tone-brand-border: rgb(99 102 241 / .25);
+  --tone-red-text: #fca5a5; --tone-red-bg: rgb(239 68 68 / .10); --tone-red-border: rgb(239 68 68 / .25);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / .4), 0 1px 2px -1px rgb(0 0 0 / .4);
+  --shadow-lg: 0 20px 25px -5px rgb(0 0 0 / .4), 0 8px 10px -6px rgb(0 0 0 / .4);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #d9dbd6; font-family: var(--font-sans); font-weight: 500; letter-spacing: 0; }
+.h2 { font: 500 32px/40px var(--font-sans); margin: 0; }
+.h4 { font: 500 20px/28px var(--font-sans); margin: 0; }
+.body { font: 500 16px/24px var(--font-sans); }
+.body-small { font: 500 14px/20px var(--font-sans); }
+.caption { font: 500 12px/16px var(--font-sans); }
+.mono { font: 500 12px/18px var(--font-mono); }
+p { margin: 0; }
+
+/* the strip of states: the canvas's own control, no part of the Explorer */
+.strip { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 8px 16px; background: #f7f7f5; border-bottom: 1px dashed #66707f; font: 500 13px/18px var(--font-sans); color: #0b0f19; }
+.strip b { font-weight: 600; margin-right: 4px; }
+.strip button { min-height: 32px; padding: 0 8px; border: 1px solid #c9cdd2; border-radius: 6px; background: #fff; color: #5b21b6; font: inherit; cursor: pointer; }
+.strip button[aria-pressed="true"] { background: #0b0f19; border-color: #0b0f19; color: #fff; }
+.strip .sep { width: 1px; height: 24px; background: #c9cdd2; margin: 0 6px; }
+.strip .note { flex: 1 1 100%; color: #3f4652; }
+
+/* page frame */
+.explorer { color: var(--text-body); background: var(--surface-page); min-height: 100vh; margin: 0 auto; }
+.frame-1440 { width: 1440px; }
+.frame-760 { width: 760px; }
+.topbar { height: var(--top-bar-h); display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-6); background: var(--surface-card); border-bottom: 1px solid var(--border-hairline); }
+.wordmark { font: 600 18px/24px var(--font-sans); }
+.topbar .sp { flex: 1; }
+.disc { width: 32px; height: 32px; border-radius: 9999px; background: var(--surface-muted); border: 1px solid var(--text-muted); }
+.page { display: flex; gap: var(--space-4); max-width: 1280px; margin: 0 auto; padding: var(--space-6); position: relative; }
+.frame-760 .page { padding: var(--space-4); }
+.work { flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.ctx { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.picker { min-height: var(--control-h); display: inline-flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); border: 1px solid var(--text-muted); border-radius: var(--radius-lg); background: var(--surface-card); color: var(--text-body); font: inherit; }
+.trail ol { list-style: none; display: flex; gap: var(--space-2); margin: 0; padding: 0; }
+.trail a, .tc, a.tl { color: var(--text-link); text-decoration: none; }
+.tc { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--space-2); background: transparent; border: 0; font: 500 14px/20px var(--font-sans); cursor: pointer; text-align: left; }
+.tc[aria-current], .tc.current { color: var(--text-body); font-weight: 600; cursor: default; }
+.search { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
+.inp { min-height: var(--control-h); width: var(--input-w); padding: 0 var(--space-3); border: 1px solid var(--text-muted); border-radius: var(--radius-md); background: var(--surface-card); color: var(--text-body); font: 500 14px/20px var(--font-sans); }
+.card-inp { background: var(--surface-muted); }
+.kind b { font-weight: 600; }
+.tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--border-hairline); }
+.tabs a { min-height: var(--control-h); display: inline-flex; align-items: center; padding: 0 var(--space-3); color: var(--text-link); text-decoration: none; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.tabs a[aria-current] { color: var(--text-body); font-weight: 600; background: var(--surface-card); }
+.card { background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: var(--radius-2xl); box-shadow: var(--shadow-sm); padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); }
+.choices { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); }
+.choices a { min-height: var(--control-h); display: inline-flex; align-items: center; padding: 0 var(--space-2); color: var(--text-link); text-decoration: none; }
+.choices a[aria-current] { color: var(--text-body); font-weight: 600; }
+.filter { display: flex; align-items: center; gap: var(--space-2); }
+.box { position: relative; overflow: auto; max-height: var(--picture-max-h); border: 1px solid var(--border-hairline); border-radius: var(--radius-xl); padding: var(--space-4); background: var(--surface-card); cursor: grab; }
+.frame-760 .box { padding: var(--space-10); }
+.box:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
+.box.fit { max-height: none; overflow: hidden; cursor: default; }
+.host { position: relative; transform-origin: 0 0; }
+.host svg.lines { position: absolute; left: 0; top: 0; overflow: visible; }
+.node { position: absolute; background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: var(--radius-xl); padding: 6px var(--space-4) 0; display: flex; flex-direction: column; align-items: flex-start; }
+.node .nm { min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--text-link); font: 500 14px/20px var(--font-sans); text-align: left; cursor: pointer; }
+.node .role { color: var(--text-muted); margin-top: -4px; }
+.node.sel { outline: 2px solid var(--text-link); outline-offset: 2px; }
+.node.sel .nm { color: var(--text-body); font-weight: 600; }
+.node.muted .nm { color: var(--text-muted); }
+.node.tint { background: var(--tone-brand-bg); border-color: var(--tone-brand-border); }
+.node .count { min-height: 36px; padding: 0; margin-top: 4px; font-size: 14px; }
+.node .count[aria-pressed="true"] { color: var(--text-body); font-weight: 600; }
+.node .names { color: var(--text-muted); margin-top: -6px; }
+.node .own { min-height: 36px; padding: 0; font: 500 12px/16px var(--font-sans); }
+.node .own[aria-pressed="true"] { color: var(--text-body); font-weight: 600; }
+.node .gone { visibility: hidden; }
+.tgt { position: absolute; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.tgt:hover + .x, .tgt:focus-visible { outline: 2px solid var(--text-link); outline-offset: -2px; border-radius: 9999px; }
+.band-head { position: absolute; left: 0; display: flex; flex-direction: column; gap: 2px; }
+.band-rule { position: absolute; left: 0; height: 1px; background: var(--border-hairline); }
+.foot { display: flex; flex-direction: column; gap: var(--space-2); }
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); list-style: none; margin: 0; padding: 0; }
+.legend li { display: inline-flex; align-items: center; gap: var(--space-2); }
+.btnrow { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); align-items: center; }
+.choice { min-height: var(--control-h); display: inline-flex; align-items: center; padding: 0 var(--space-3); border: 1px solid var(--text-link); border-radius: var(--radius-lg); background: transparent; color: var(--text-link); font: 500 12px/18px var(--font-mono); cursor: pointer; }
+.choice[aria-pressed="true"] { border-color: var(--text-muted); background: var(--surface-muted); color: var(--text-body); font-weight: 600; }
+.panel { flex: 0 0 var(--panel-w); width: var(--panel-w); align-self: flex-start; position: sticky; top: 80px; background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: var(--radius-2xl); box-shadow: var(--shadow-lg); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); max-height: calc(100vh - 120px); overflow: auto; }
+.frame-760 .panel { position: absolute; right: var(--space-4); top: 260px; z-index: 10; }
+.panel h3 { margin: 0; }
+.panel ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.panel li { border-top: 1px solid var(--border-hairline); padding-top: var(--space-2); }
+.panel .row-l { font-weight: 600; }
+.panel .acts { display: flex; gap: var(--space-2); align-items: center; }
+.panel a { color: var(--text-link); }
+.muted-t { color: var(--text-muted); }
+.skel { display: flex; flex-direction: column; gap: var(--space-2); }
+.bar { width: 312px; height: var(--skeleton-h); border-radius: var(--radius-md); background: var(--surface-muted); }
+.fail { background: var(--tone-red-bg); border: 1px solid var(--tone-red-border); border-radius: var(--radius-lg); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
+.fail .t { color: var(--tone-red-text); font: 600 16px/24px var(--font-sans); }
+.btn2 { min-height: var(--control-h); display: inline-flex; align-items: center; padding: 0 var(--space-4); border: 2px solid var(--text-link); border-radius: var(--radius-lg); background: transparent; color: var(--text-link); font: 500 14px/20px var(--font-sans); cursor: pointer; align-self: flex-start; }
+.othernote { padding: var(--space-6); border: 1px dashed var(--text-muted); border-radius: var(--radius-xl); color: var(--text-body); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="strip" id="strip" role="region" aria-label="States of this wireframe"></div>
+<div id="root"></div>
+<script>
+const VIEWS = {"whole":{"key":"whole","title":"Whole graph","W":5304,"H":3856,"cards":[{"n":"concept header","x":48,"y":48,"w":312,"h":176,"band":false},{"n":"image","x":456,"y":320,"w":312,"h":72,"band":false},{"n":"node type","x":456,"y":48,"w":312,"h":72,"band":false},{"n":"word","x":864,"y":320,"w":312,"h":140,"band":false},{"n":"deployment","x":2088,"y":604,"w":312,"h":72,"band":false},{"n":"github account","x":456,"y":604,"w":312,"h":72,"band":false},{"n":"grok bot","x":456,"y":872,"w":312,"h":108,"band":false},{"n":"grok bot profile","x":456,"y":1204,"w":312,"h":72,"band":false},{"n":"harness entry file","x":864,"y":872,"w":312,"h":72,"band":false},{"n":"harness file","x":1272,"y":604,"w":312,"h":72,"band":false},{"n":"harness reference file","x":1272,"y":872,"w":312,"h":72,"band":false},{"n":"harness role file","x":1680,"y":872,"w":312,"h":72,"band":false},{"n":"memory fact","x":2496,"y":1204,"w":312,"h":108,"band":false},{"n":"ngit repository","x":864,"y":1408,"w":312,"h":72,"band":false},{"n":"person","x":864,"y":1576,"w":312,"h":72,"band":false},{"n":"physics decision","x":2496,"y":872,"w":312,"h":72,"band":false},{"n":"physics document","x":3312,"y":604,"w":312,"h":108,"band":false},{"n":"physics glossary entry","x":4536,"y":604,"w":312,"h":108,"band":false},{"n":"physics idea","x":4944,"y":604,"w":312,"h":108,"band":false},{"n":"physics manuscript","x":2904,"y":872,"w":312,"h":108,"band":false},{"n":"physics note","x":3312,"y":872,"w":312,"h":72,"band":false},{"n":"physics paper version","x":3720,"y":872,"w":312,"h":72,"band":false},{"n":"physics reference","x":48,"y":604,"w":312,"h":72,"band":false},{"n":"physics review","x":4128,"y":872,"w":312,"h":72,"band":false},{"n":"project","x":48,"y":872,"w":312,"h":72,"band":false},{"n":"release stage","x":48,"y":1204,"w":312,"h":72,"band":false},{"n":"repository","x":864,"y":1204,"w":312,"h":72,"band":false},{"n":"ruling","x":2088,"y":872,"w":312,"h":108,"band":false},{"n":"vulnerability","x":2088,"y":1204,"w":312,"h":72,"band":false},{"n":"workstream","x":2496,"y":1408,"w":312,"h":72,"band":false},{"n":"custom nip","x":48,"y":1960,"w":312,"h":72,"band":false},{"n":"draft nip","x":48,"y":2128,"w":312,"h":72,"band":false},{"n":"github document","x":864,"y":1960,"w":312,"h":72,"band":false},{"n":"nostr long form content","x":1272,"y":1960,"w":312,"h":72,"band":false},{"n":"nostrhub nip","x":456,"y":2128,"w":312,"h":72,"band":false},{"n":"substack article","x":1680,"y":1960,"w":312,"h":72,"band":false},{"n":"written content","x":864,"y":1792,"w":312,"h":72,"band":false},{"n":"concept graph","x":2544,"y":1960,"w":312,"h":72,"band":false},{"n":"core nodes graph","x":2952,"y":1960,"w":312,"h":72,"band":false},{"n":"graph","x":2952,"y":1792,"w":312,"h":72,"band":false},{"n":"graph type","x":2136,"y":1792,"w":312,"h":72,"band":false},{"n":"property tree graph","x":3360,"y":1960,"w":312,"h":72,"band":false},{"n":"tapestry","x":3768,"y":1960,"w":312,"h":72,"band":false},{"n":"image validation script","x":456,"y":2512,"w":312,"h":72,"band":false},{"n":"json schema","x":864,"y":2512,"w":312,"h":72,"band":false},{"n":"validation tool","x":456,"y":2344,"w":312,"h":72,"band":false},{"n":"validation tool type","x":48,"y":2344,"w":312,"h":72,"band":false},{"n":"dog","x":1728,"y":2344,"w":312,"h":72,"band":false},{"n":"dog breed","x":1320,"y":2344,"w":312,"h":72,"band":false},{"n":"irish setter","x":1728,"y":2512,"w":312,"h":72,"band":false},{"n":"json data type","x":2184,"y":2344,"w":312,"h":72,"band":false},{"n":"primary property","x":2592,"y":2512,"w":312,"h":72,"band":false},{"n":"property","x":2592,"y":2344,"w":312,"h":72,"band":false},{"n":"podcast appearance","x":3048,"y":2512,"w":312,"h":72,"band":false},{"n":"presentation","x":3456,"y":2512,"w":312,"h":72,"band":false},{"n":"talk","x":3048,"y":2344,"w":312,"h":72,"band":false},{"n":"properties set","x":3912,"y":2512,"w":312,"h":72,"band":false},{"n":"set","x":3912,"y":2344,"w":312,"h":72,"band":false},{"n":"superset","x":4320,"y":2512,"w":312,"h":72,"band":false},{"n":"relationship","x":456,"y":2728,"w":312,"h":72,"band":false},{"n":"relationship type","x":48,"y":2728,"w":312,"h":72,"band":false},{"n":"validation method","x":456,"y":2896,"w":312,"h":72,"band":false},{"n":"external source","x":1320,"y":2728,"w":312,"h":72,"band":false},{"n":"source type","x":912,"y":2728,"w":312,"h":72,"band":false},{"n":"class thread","x":48,"y":3136,"w":312,"h":72,"band":true},{"n":"concept graph rule","x":408,"y":3136,"w":312,"h":72,"band":true},{"n":"graperank","x":768,"y":3136,"w":312,"h":72,"band":true},{"n":"graph rule","x":1128,"y":3136,"w":312,"h":72,"band":true},{"n":"image type","x":1488,"y":3136,"w":312,"h":72,"band":true},{"n":"list","x":48,"y":3256,"w":312,"h":72,"band":true},{"n":"neo4j property","x":408,"y":3256,"w":312,"h":72,"band":true},{"n":"nostr event","x":768,"y":3256,"w":312,"h":72,"band":true},{"n":"nostr event tagging","x":1128,"y":3256,"w":312,"h":72,"band":true},{"n":"nostr kind","x":1488,"y":3256,"w":312,"h":72,"band":true},{"n":"nostr relay","x":48,"y":3376,"w":312,"h":72,"band":true},{"n":"nostr user","x":408,"y":3376,"w":312,"h":72,"band":true},{"n":"nostr user tag","x":768,"y":3376,"w":312,"h":72,"band":true},{"n":"physics stub","x":1128,"y":3376,"w":312,"h":72,"band":true},{"n":"rabbit breed","x":1488,"y":3376,"w":312,"h":72,"band":true},{"n":"rendering tier","x":48,"y":3496,"w":312,"h":72,"band":true},{"n":"stored file","x":408,"y":3496,"w":312,"h":72,"band":true},{"n":"tag","x":768,"y":3496,"w":312,"h":72,"band":true},{"n":"tag pinning","x":1128,"y":3496,"w":312,"h":72,"band":true},{"n":"tagging with specific tag","x":1488,"y":3496,"w":312,"h":72,"band":true},{"n":"tapestry glossary entry","x":48,"y":3616,"w":312,"h":72,"band":true},{"n":"tapestry implementation proposal","x":408,"y":3616,"w":312,"h":72,"band":true},{"n":"tapestry principle","x":768,"y":3616,"w":312,"h":72,"band":true},{"n":"tapestry protocol rule","x":1128,"y":3616,"w":312,"h":72,"band":true},{"n":"tapestry role","x":1488,"y":3616,"w":312,"h":72,"band":true},{"n":"watchlist for dlists","x":48,"y":3736,"w":312,"h":72,"band":true},{"n":"web of trust","x":408,"y":3736,"w":312,"h":72,"band":true},{"n":"word wrapper","x":768,"y":3736,"w":312,"h":72,"band":true}],"routes":[{"k":"P","a":"concept header","b":"word","pts":[[360,136],[376,136],[376,240],[784,240],[784,390],[864,390]],"t":{"x":558,"y":218,"w":44,"h":44},"rows":[{"superset":"superset for the concept of concept headers","target":"JSON schema for the concept of words","schema":true}]},{"k":"S","a":"custom nip","b":"draft nip","pts":[[152,2032],[152,2128]],"t":{"x":130,"y":2058,"w":44,"h":44},"rows":[["superset for the concept of custom nips","superset for the concept of draft nips"]]},{"k":"S","a":"custom nip","b":"nostrhub nip","pts":[[152,2032],[152,2048],[560,2048],[560,2128]],"t":{"x":382,"y":2026,"w":44,"h":44},"rows":[["superset for the concept of custom nips","superset for the concept of nostrhub nips"]]},{"k":"S","a":"dog","b":"irish setter","pts":[[1832,2416],[1832,2512]],"t":{"x":1810,"y":2442,"w":44,"h":44},"rows":[["superset for the concept of dogs","superset for the concept of irish setters"]]},{"k":"H","a":"dog breed","b":"irish setter","pts":[[1528,2416],[1528,2432],[1936,2432],[1936,2512]],"t":{"x":1662,"y":2410,"w":44,"h":44},"rows":[["superset for the concept of dog breeds"]]},{"k":"P","a":"dog breed","b":"dog","pts":[[1632,2380],[1728,2380]],"t":{"x":1658,"y":2358,"w":44,"h":44},"rows":[{"superset":"superset for the concept of dog breeds","target":"JSON schema for the concept of dogs","schema":true}]},{"k":"P","a":"github account","b":"person","pts":[[768,640],[848,640],[848,1612],[864,1612]],"t":{"x":826,"y":1344,"w":44,"h":44},"rows":[{"superset":"superset for the concept of github accounts","target":"githubAccount","schema":false}]},{"k":"P","a":"github account","b":"repository","pts":[[768,640],[848,640],[848,1240],[864,1240]],"t":{"x":826,"y":822,"w":44,"h":44},"rows":[{"superset":"superset for the concept of github accounts","target":"owner","schema":false}]},{"k":"S","a":"graph","b":"concept graph","pts":[[3056,1864],[3056,1912],[2648,1912],[2648,1960]],"t":{"x":2878,"y":1890,"w":44,"h":44},"rows":[["superset for the concept of graphs","superset for the concept of concept graphs"]]},{"k":"S","a":"graph","b":"core nodes graph","pts":[[3056,1864],[3056,1960]],"t":{"x":3034,"y":1914,"w":44,"h":44},"rows":[["superset for the concept of graphs","superset for the concept of core nodes graphs"]]},{"k":"S","a":"graph","b":"property tree graph","pts":[[3056,1864],[3056,1912],[3464,1912],[3464,1960]],"t":{"x":3442,"y":1914,"w":44,"h":44},"rows":[["superset for the concept of graphs","superset for the concept of property tree graphs"]]},{"k":"S","a":"graph","b":"tapestry","pts":[[3056,1864],[3056,1912],[3872,1912],[3872,1960]],"t":{"x":3490,"y":1890,"w":44,"h":44},"rows":[["superset for the concept of graphs","superset for the concept of tapestries"]]},{"k":"H","a":"graph type","b":"concept graph","pts":[[2344,1864],[2344,1880],[2752,1880],[2752,1960]],"t":{"x":2730,"y":1914,"w":44,"h":44},"rows":[["superset for the concept of graph types"]]},{"k":"H","a":"graph type","b":"core nodes graph","pts":[[2344,1864],[2344,1880],[3160,1880],[3160,1960]],"t":{"x":3138,"y":1914,"w":44,"h":44},"rows":[["superset for the concept of graph types"]]},{"k":"H","a":"graph type","b":"property tree graph","pts":[[2344,1864],[2344,1880],[3568,1880],[3568,1960]],"t":{"x":3546,"y":1914,"w":44,"h":44},"rows":[["superset for the concept of graph types"]]},{"k":"H","a":"graph type","b":"tapestry","pts":[[2344,1864],[2344,1880],[3976,1880],[3976,1960]],"t":{"x":3570,"y":1858,"w":44,"h":44},"rows":[["superset for the concept of graph types"]]},{"k":"P","a":"graph type","b":"graph","pts":[[2448,1828],[2464,1828],[2464,1896],[2872,1896],[2872,1828],[2952,1828]],"t":{"x":2890,"y":1806,"w":44,"h":44},"rows":[{"superset":"superset for the concept of graph types","target":"JSON schema for the concept of graphs","schema":true}]},{"k":"P","a":"grok bot","b":"memory fact","pts":[[768,926],[800,926],[800,1172],[2432,1172],[2432,1258],[2496,1258]],"t":{"x":1594,"y":1150,"w":44,"h":44},"rows":[{"superset":"superset for the concept of grok bots","target":"sourceBot","schema":false}]},{"k":"P","a":"grok bot","b":"physics note","pts":[[768,926],[800,926],[800,1188],[3264,1188],[3264,908],[3312,908]],"t":{"x":2826,"y":1166,"w":44,"h":44},"rows":[{"superset":"superset for the concept of grok bots","target":"author","schema":false}]},{"k":"P","a":"grok bot","b":"workstream","pts":[[768,926],[800,926],[800,1156],[2416,1156],[2416,1444],[2496,1444]],"t":{"x":1538,"y":1134,"w":44,"h":44},"rows":[{"superset":"superset for the concept of grok bots","target":"owner","schema":false}]},{"k":"P","a":"grok bot profile","b":"harness reference file","pts":[[768,1228],[816,1228],[816,1108],[1224,1108],[1224,908],[1272,908]],"t":{"x":998,"y":1086,"w":44,"h":44},"rows":[{"superset":"superset for the concept of grok bot profiles","target":"botProfiles","schema":false}]},{"k":"P","a":"grok bot profile","b":"harness role file","pts":[[768,1228],[816,1228],[816,1140],[1616,1140],[1616,896],[1680,896]],"t":{"x":1194,"y":1118,"w":44,"h":44},"rows":[{"superset":"superset for the concept of grok bot profiles","target":"botProfile","schema":false}]},{"k":"S","a":"harness file","b":"harness entry file","pts":[[1376,676],[1376,808],[968,808],[968,872]],"t":{"x":1246,"y":786,"w":44,"h":44},"rows":[["superset for the concept of harness files","superset for the concept of harness entry files"]]},{"k":"S","a":"harness file","b":"harness reference file","pts":[[1376,676],[1376,872]],"t":{"x":1354,"y":812,"w":44,"h":44},"rows":[["superset for the concept of harness files","superset for the concept of harness reference files"]]},{"k":"S","a":"harness file","b":"harness role file","pts":[[1376,676],[1376,808],[1784,808],[1784,872]],"t":{"x":1510,"y":786,"w":44,"h":44},"rows":[["superset for the concept of harness files","superset for the concept of harness role files"]]},{"k":"P","a":"harness file","b":"grok bot profile","pts":[[1272,652],[1224,652],[1224,792],[784,792],[784,1252],[768,1252]],"t":{"x":762,"y":808,"w":44,"h":44},"rows":[{"superset":"superset for the concept of harness files","target":"entryFile","schema":false}]},{"k":"P","a":"harness file","b":"harness reference file","pts":[[1584,640],[1600,640],[1600,908],[1584,908]],"t":{"x":1578,"y":696,"w":44,"h":44},"rows":[{"superset":"superset for the concept of harness files","target":"entryFile","schema":false}]},{"k":"P","a":"harness file","b":"harness role file","pts":[[1584,640],[1648,640],[1648,896],[1680,896]],"t":{"x":1626,"y":698,"w":44,"h":44},"rows":[{"superset":"superset for the concept of harness files","target":"entryFile","schema":false}]},{"k":"P","a":"harness role file","b":"grok bot profile","pts":[[1680,920],[1632,920],[1632,1124],[784,1124],[784,1252],[768,1252]],"t":{"x":1634,"y":898,"w":44,"h":44},"rows":[{"superset":"superset for the concept of harness role files","target":"roleFile","schema":false}]},{"k":"P","a":"json data type","b":"property","pts":[[2496,2380],[2592,2380]],"t":{"x":2522,"y":2358,"w":44,"h":44},"rows":[{"superset":"superset for the concept of json data types","target":"JSON schema for the concept of properties","schema":true}]},{"k":"H","a":"node type","b":"image","pts":[[664,120],[664,320]],"t":{"x":642,"y":258,"w":44,"h":44},"rows":[["superset for the concept of node types"]]},{"k":"H","a":"node type","b":"word","pts":[[664,120],[664,256],[1072,256],[1072,320]],"t":{"x":846,"y":234,"w":44,"h":44},"rows":[["superset for the concept of node types"]]},{"k":"P","a":"person","b":"physics manuscript","pts":[[1176,1612],[1192,1612],[1192,1512],[2824,1512],[2824,926],[2904,926]],"t":{"x":2034,"y":1490,"w":44,"h":44},"rows":[{"superset":"superset for the concept of people","target":"author","schema":false}]},{"k":"P","a":"person","b":"ruling","pts":[[1176,1612],[1192,1612],[1192,1496],[2008,1496],[2008,926],[2088,926]],"t":{"x":1986,"y":1189,"w":44,"h":44},"rows":[{"superset":"superset for the concept of people","target":"decidedBy","schema":false}]},{"k":"S","a":"physics document","b":"physics decision","pts":[[3416,712],[3416,808],[2600,808],[2600,872]],"t":{"x":2578,"y":818,"w":44,"h":44},"rows":[["superset for the concept of physics documents","superset for the concept of physics decisions"]]},{"k":"S","a":"physics document","b":"physics manuscript","pts":[[3416,712],[3416,808],[3008,808],[3008,872]],"t":{"x":2986,"y":818,"w":44,"h":44},"rows":[["superset for the concept of physics documents","superset for the concept of physics manuscripts"]]},{"k":"S","a":"physics document","b":"physics note","pts":[[3416,712],[3416,872]],"t":{"x":3394,"y":770,"w":44,"h":44},"rows":[["superset for the concept of physics documents","superset for the concept of physics notes"]]},{"k":"S","a":"physics document","b":"physics paper version","pts":[[3416,712],[3416,808],[3824,808],[3824,872]],"t":{"x":3598,"y":786,"w":44,"h":44},"rows":[["superset for the concept of physics documents","superset for the concept of physics paper versions"]]},{"k":"S","a":"physics document","b":"physics review","pts":[[3416,712],[3416,808],[4232,808],[4232,872]],"t":{"x":3802,"y":786,"w":44,"h":44},"rows":[["superset for the concept of physics documents","superset for the concept of physics reviews"]]},{"k":"P","a":"physics document","b":"physics idea","pts":[[3624,640],[3656,640],[3656,856],[4864,856],[4864,658],[4944,658]],"t":{"x":4478,"y":834,"w":44,"h":44},"rows":[{"superset":"superset for the concept of physics documents","target":"statedIn","schema":false}]},{"k":"P","a":"physics document","b":"physics review","pts":[[3624,640],[3656,640],[3656,744],[4048,744],[4048,908],[4128,908]],"t":{"x":4066,"y":886,"w":44,"h":44},"rows":[{"superset":"superset for the concept of physics documents","target":"target","schema":false}]},{"k":"P","a":"physics glossary entry","b":"physics document","pts":[[4536,676],[4456,676],[4456,760],[3640,760],[3640,676],[3624,676]],"t":{"x":4026,"y":738,"w":44,"h":44},"rows":[{"superset":"superset for the concept of physics glossary entries","target":"terms","schema":false}]},{"k":"P","a":"physics glossary entry","b":"physics idea","pts":[[4848,658],[4944,658]],"t":{"x":4874,"y":636,"w":44,"h":44},"rows":[{"superset":"superset for the concept of physics glossary entries","target":"terms","schema":false}]},{"k":"P","a":"physics glossary entry","b":"physics manuscript","pts":[[4536,676],[4456,676],[4456,824],[3232,824],[3232,944],[3216,944]],"t":{"x":3870,"y":802,"w":44,"h":44},"rows":[{"superset":"superset for the concept of physics glossary entries","target":"glossaryTerms","schema":false}]},{"k":"P","a":"physics manuscript","b":"physics glossary entry","pts":[[3216,908],[3248,908],[3248,840],[4472,840],[4472,640],[4536,640]],"t":{"x":3742,"y":818,"w":44,"h":44},"rows":[{"superset":"superset for the concept of physics manuscripts","target":"firstWrittenIn","schema":false}]},{"k":"P","a":"physics reference","b":"physics document","pts":[[360,640],[376,640],[376,744],[3264,744],[3264,658],[3312,658]],"t":{"x":1798,"y":722,"w":44,"h":44},"rows":[{"superset":"superset for the concept of physics references","target":"cites","schema":false}]},{"k":"P","a":"project","b":"grok bot","pts":[[360,908],[408,908],[408,926],[456,926]],"t":{"x":410,"y":904,"w":44,"h":44},"rows":[{"superset":"superset for the concept of projects","target":"project","schema":false}]},{"k":"P","a":"project","b":"grok bot profile","pts":[[360,908],[408,908],[408,1240],[456,1240]],"t":{"x":410,"y":1218,"w":44,"h":44},"rows":[{"superset":"superset for the concept of projects","target":"project","schema":false}]},{"k":"P","a":"project","b":"harness entry file","pts":[[360,908],[408,908],[408,996],[832,996],[832,908],[864,908]],"t":{"x":406,"y":974,"w":44,"h":44},"rows":[{"superset":"superset for the concept of projects","target":"project","schema":false}]},{"k":"P","a":"project","b":"harness file","pts":[[360,908],[408,908],[408,728],[1208,728],[1208,628],[1272,628]],"t":{"x":1218,"y":606,"w":44,"h":44},"rows":[{"superset":"superset for the concept of projects","target":"project","schema":false}]},{"k":"P","a":"project","b":"harness reference file","pts":[[360,908],[408,908],[408,1012],[1224,1012],[1224,908],[1272,908]],"t":{"x":794,"y":990,"w":44,"h":44},"rows":[{"superset":"superset for the concept of projects","target":"project","schema":false}]},{"k":"P","a":"project","b":"harness role file","pts":[[360,908],[408,908],[408,1028],[1616,1028],[1616,896],[1680,896]],"t":{"x":990,"y":1006,"w":44,"h":44},"rows":[{"superset":"superset for the concept of projects","target":"project","schema":false}]},{"k":"P","a":"project","b":"memory fact","pts":[[360,908],[408,908],[408,1092],[2432,1092],[2432,1258],[2496,1258]],"t":{"x":1398,"y":1070,"w":44,"h":44},"rows":[{"superset":"superset for the concept of projects","target":"projects","schema":false}]},{"k":"P","a":"project","b":"physics document","pts":[[360,908],[408,908],[408,760],[3264,760],[3264,658],[3312,658]],"t":{"x":1718,"y":738,"w":44,"h":44},"rows":[{"superset":"superset for the concept of projects","target":"project","schema":false}]},{"k":"P","a":"project","b":"physics glossary entry","pts":[[360,908],[408,908],[408,776],[4472,776],[4472,640],[4536,640]],"t":{"x":2418,"y":754,"w":44,"h":44},"rows":[{"superset":"superset for the concept of projects","target":"project","schema":false}]},{"k":"P","a":"project","b":"ruling","pts":[[360,908],[408,908],[408,1060],[2008,1060],[2008,926],[2088,926]],"t":{"x":1186,"y":1038,"w":44,"h":44},"rows":[{"superset":"superset for the concept of projects","target":"project","schema":false}]},{"k":"P","a":"project","b":"workstream","pts":[[360,908],[408,908],[408,1076],[2416,1076],[2416,1444],[2496,1444]],"t":{"x":1342,"y":1054,"w":44,"h":44},"rows":[{"superset":"superset for the concept of projects","target":"project","schema":false}]},{"k":"S","a":"property","b":"primary property","pts":[[2696,2416],[2696,2512]],"t":{"x":2674,"y":2442,"w":44,"h":44},"rows":[["superset for the concept of properties","superset for the concept of primary properties"]]},{"k":"P","a":"relationship type","b":"relationship","pts":[[360,2764],[456,2764]],"t":{"x":386,"y":2742,"w":44,"h":44},"rows":[{"superset":"superset for the concept of relationship types","target":"JSON schema for the concept of relationships","schema":true}]},{"k":"P","a":"relationship type","b":"validation method","pts":[[360,2764],[376,2764],[376,2932],[456,2932]],"t":{"x":354,"y":2826,"w":44,"h":44},"rows":[{"superset":"superset for the concept of relationship types","target":"relationshipType","schema":false}]},{"k":"P","a":"release stage","b":"deployment","pts":[[360,1240],[392,1240],[392,1044],[2024,1044],[2024,640],[2088,640]],"t":{"x":1138,"y":1022,"w":44,"h":44},"rows":[{"superset":"superset for the concept of release stages","target":"releaseStage","schema":false}]},{"k":"P","a":"release stage","b":"github account","pts":[[360,1240],[392,1240],[392,640],[456,640]],"t":{"x":402,"y":618,"w":44,"h":44},"rows":[{"superset":"superset for the concept of release stages","target":"releaseStage","schema":false}]},{"k":"P","a":"release stage","b":"repository","pts":[[360,1240],[392,1240],[392,1328],[832,1328],[832,1240],[864,1240]],"t":{"x":590,"y":1306,"w":44,"h":44},"rows":[{"superset":"superset for the concept of release stages","target":"releaseStage","schema":false}]},{"k":"S","a":"repository","b":"ngit repository","pts":[[968,1276],[968,1408]],"t":{"x":946,"y":1320,"w":44,"h":44},"rows":[["superset for the concept of repositories","superset for the concept of ngit repositories"]]},{"k":"P","a":"repository","b":"deployment","pts":[[1176,1240],[1192,1240],[1192,996],[2024,996],[2024,640],[2088,640]],"t":{"x":1538,"y":974,"w":44,"h":44},"rows":[{"superset":"superset for the concept of repositories","target":"codebase","schema":false}]},{"k":"P","a":"repository","b":"vulnerability","pts":[[1176,1240],[1192,1240],[1192,1328],[2024,1328],[2024,1240],[2088,1240]],"t":{"x":1586,"y":1306,"w":44,"h":44},"rows":[{"superset":"superset for the concept of repositories","target":"affectedRepositories","schema":false}]},{"k":"P","a":"ruling","b":"memory fact","pts":[[2400,926],[2448,926],[2448,1258],[2496,1258]],"t":{"x":2426,"y":1070,"w":44,"h":44},"rows":[{"superset":"superset for the concept of rulings","target":"records","schema":false}]},{"k":"P","a":"ruling","b":"physics decision","pts":[[2400,926],[2448,926],[2448,908],[2496,908]],"t":{"x":2450,"y":886,"w":44,"h":44},"rows":[{"superset":"superset for the concept of rulings","target":"restsOn","schema":false}]},{"k":"P","a":"ruling","b":"physics glossary entry","pts":[[2400,926],[2448,926],[2448,728],[4472,728],[4472,640],[4536,640]],"t":{"x":4110,"y":706,"w":44,"h":44},"rows":[{"superset":"superset for the concept of rulings","target":"definedBy","schema":false}]},{"k":"P","a":"ruling","b":"physics idea","pts":[[2400,926],[2448,926],[2448,792],[4864,792],[4864,658],[4944,658]],"t":{"x":4498,"y":770,"w":44,"h":44},"rows":[{"superset":"superset for the concept of rulings","target":"definedBy","schema":false}]},{"k":"P","a":"ruling","b":"workstream","pts":[[2400,926],[2448,926],[2448,1444],[2496,1444]],"t":{"x":2426,"y":1259,"w":44,"h":44},"rows":[{"superset":"superset for the concept of rulings","target":"decisions","schema":false}]},{"k":"S","a":"set","b":"properties set","pts":[[4016,2416],[4016,2512]],"t":{"x":3994,"y":2442,"w":44,"h":44},"rows":[["superset for the concept of sets","superset for the concept of properties sets"]]},{"k":"S","a":"set","b":"superset","pts":[[4016,2416],[4016,2432],[4424,2432],[4424,2512]],"t":{"x":4246,"y":2410,"w":44,"h":44},"rows":[["superset for the concept of sets","superset for the concept of supersets"]]},{"k":"P","a":"source type","b":"external source","pts":[[1224,2764],[1320,2764]],"t":{"x":1250,"y":2742,"w":44,"h":44},"rows":[{"superset":"superset for the concept of source types","target":"sourceType","schema":false}]},{"k":"S","a":"talk","b":"podcast appearance","pts":[[3152,2416],[3152,2512]],"t":{"x":3130,"y":2442,"w":44,"h":44},"rows":[["superset for the concept of talks","superset for the concept of podcast appearances"]]},{"k":"S","a":"talk","b":"presentation","pts":[[3152,2416],[3152,2432],[3560,2432],[3560,2512]],"t":{"x":3382,"y":2410,"w":44,"h":44},"rows":[["superset for the concept of talks","superset for the concept of presentations"]]},{"k":"S","a":"validation tool","b":"image validation script","pts":[[560,2416],[560,2512]],"t":{"x":538,"y":2450,"w":44,"h":44},"rows":[["superset for the concept of validation tools","superset for the concept of image validation scripts"]]},{"k":"S","a":"validation tool","b":"json schema","pts":[[560,2416],[560,2448],[968,2448],[968,2512]],"t":{"x":946,"y":2458,"w":44,"h":44},"rows":[["superset for the concept of validation tools","superset for the concept of json schemas"]]},{"k":"H","a":"validation tool type","b":"image validation script","pts":[[256,2416],[256,2432],[664,2432],[664,2512]],"t":{"x":642,"y":2450,"w":44,"h":44},"rows":[["superset for the concept of validation tool types"]]},{"k":"H","a":"validation tool type","b":"json schema","pts":[[256,2416],[256,2432],[1072,2432],[1072,2512]],"t":{"x":978,"y":2410,"w":44,"h":44},"rows":[["superset for the concept of validation tool types"]]},{"k":"S","a":"written content","b":"custom nip","pts":[[968,1864],[968,1880],[152,1880],[152,1960]],"t":{"x":538,"y":1858,"w":44,"h":44},"rows":[["superset for the concept of written content","superset for the concept of custom nips"]]},{"k":"S","a":"written content","b":"github document","pts":[[968,1864],[968,1960]],"t":{"x":946,"y":1890,"w":44,"h":44},"rows":[["superset for the concept of written content","superset for the concept of github documents"]]},{"k":"S","a":"written content","b":"nostr long form content","pts":[[968,1864],[968,1880],[1376,1880],[1376,1960]],"t":{"x":1354,"y":1898,"w":44,"h":44},"rows":[["superset for the concept of written content","superset for the concept of nostr long form content"]]},{"k":"S","a":"written content","b":"substack article","pts":[[968,1864],[968,1880],[1784,1880],[1784,1960]],"t":{"x":1402,"y":1858,"w":44,"h":44},"rows":[["superset for the concept of written content","superset for the concept of substack articles"]]}],"hubs":[{"k":"S","dir":"out","a":"word","n":61,"to":["class thread","concept graph rule","concept header","deployment","dog","dog breed","external source","github account","graph","graph rule","graph type","grok bot","grok bot profile","harness file","image","image type","json data type","list","memory fact","neo4j property","node type","nostr event","nostr event tagging","nostr kind","nostr relay","nostr user","nostr user tag","person","physics document","physics glossary entry","physics idea","physics reference","physics stub","project","property","rabbit breed","relationship","relationship type","release stage","rendering tier","repository","set","source type","stored file","tag","tag pinning","tagging with specific tag","talk","tapestry glossary entry","tapestry implementation proposal","tapestry principle","tapestry protocol rule","tapestry role","validation method","validation tool","validation tool type","vulnerability","watchlist for dlists","word wrapper","workstream","written content"],"notReached":["graperank","ruling","web of trust"]},{"k":"H","dir":"out","a":"concept header","n":91,"to":["class thread","concept graph","concept graph rule","core nodes graph","custom nip","deployment","dog","dog breed","draft nip","external source","github account","github document","graperank","graph","graph rule","graph type","grok bot","grok bot profile","harness entry file","harness file","harness reference file","harness role file","image","image type","image validation script","irish setter","json data type","json schema","list","memory fact","neo4j property","ngit repository","node type","nostr event","nostr event tagging","nostr kind","nostr long form content","nostr relay","nostr user","nostr user tag","nostrhub nip","person","physics decision","physics document","physics glossary entry","physics idea","physics manuscript","physics note","physics paper version","physics reference","physics review","physics stub","podcast appearance","presentation","primary property","project","properties set","property","property tree graph","rabbit breed","relationship","relationship type","release stage","rendering tier","repository","ruling","set","source type","stored file","substack article","superset","tag","tag pinning","tagging with specific tag","talk","tapestry","tapestry glossary entry","tapestry implementation proposal","tapestry principle","tapestry protocol rule","tapestry role","validation method","validation tool","validation tool type","vulnerability","watchlist for dlists","web of trust","word","word wrapper","workstream","written content"],"notReached":[]}],"self":[{"k":"H","a":"concept header","rows":[["superset for the concept of concept headers"]]},{"k":"P","a":"ruling","rows":["supersedes"]},{"k":"P","a":"memory fact","rows":["supersedes"]},{"k":"P","a":"grok bot","rows":["reportsTo"]},{"k":"P","a":"physics manuscript","rows":["relatedManuscripts"]},{"k":"P","a":"physics glossary entry","rows":["relatedTerms"]},{"k":"P","a":"physics document","rows":["supersedes"]},{"k":"P","a":"physics idea","rows":["buildsOn"]}],"bandTop":3064,"lonely":["class thread","concept graph rule","graperank","graph rule","image type","list","neo4j property","nostr event","nostr event tagging","nostr kind","nostr relay","nostr user","nostr user tag","physics stub","rabbit breed","rendering tier","stored file","tag","tag pinning","tagging with specific tag","tapestry glossary entry","tapestry implementation proposal","tapestry principle","tapestry protocol rule","tapestry role","watchlist for dlists","web of trust","word wrapper"],"count":92,"opts":{}},"botteam":{"key":"botteam","title":"bot team","W":1224,"H":456,"cards":[{"n":"grok bot","x":456,"y":48,"w":312,"h":108,"band":false},{"n":"memory fact","x":864,"y":48,"w":312,"h":108,"band":false},{"n":"person","x":48,"y":48,"w":312,"h":72,"band":false},{"n":"project","x":48,"y":252,"w":312,"h":72,"band":false},{"n":"ruling","x":456,"y":252,"w":312,"h":108,"band":false},{"n":"workstream","x":864,"y":252,"w":312,"h":72,"band":false}],"routes":[{"k":"P","a":"grok bot","b":"memory fact","pts":[[768,102],[864,102]],"t":{"x":794,"y":80,"w":44,"h":44},"rows":[{"superset":"superset for the concept of grok bots","target":"sourceBot","schema":false}]},{"k":"P","a":"grok bot","b":"workstream","pts":[[768,102],[784,102],[784,288],[864,288]],"t":{"x":762,"y":173,"w":44,"h":44},"rows":[{"superset":"superset for the concept of grok bots","target":"owner","schema":false}]},{"k":"P","a":"person","b":"ruling","pts":[[360,84],[392,84],[392,306],[456,306]],"t":{"x":370,"y":173,"w":44,"h":44},"rows":[{"superset":"superset for the concept of people","target":"decidedBy","schema":false}]},{"k":"P","a":"project","b":"grok bot","pts":[[360,288],[376,288],[376,102],[456,102]],"t":{"x":394,"y":80,"w":44,"h":44},"rows":[{"superset":"superset for the concept of projects","target":"project","schema":false}]},{"k":"P","a":"project","b":"memory fact","pts":[[360,288],[376,288],[376,172],[816,172],[816,102],[864,102]],"t":{"x":794,"y":127,"w":44,"h":44},"rows":[{"superset":"superset for the concept of projects","target":"projects","schema":false}]},{"k":"P","a":"project","b":"ruling","pts":[[360,288],[376,288],[376,306],[456,306]],"t":{"x":394,"y":284,"w":44,"h":44},"rows":[{"superset":"superset for the concept of projects","target":"project","schema":false}]},{"k":"P","a":"project","b":"workstream","pts":[[360,288],[376,288],[376,376],[816,376],[816,288],[864,288]],"t":{"x":382,"y":354,"w":44,"h":44},"rows":[{"superset":"superset for the concept of projects","target":"project","schema":false}]},{"k":"P","a":"ruling","b":"memory fact","pts":[[768,306],[800,306],[800,102],[864,102]],"t":{"x":778,"y":230,"w":44,"h":44},"rows":[{"superset":"superset for the concept of rulings","target":"records","schema":false}]},{"k":"P","a":"ruling","b":"workstream","pts":[[768,306],[800,306],[800,288],[864,288]],"t":{"x":778,"y":275,"w":44,"h":44},"rows":[{"superset":"superset for the concept of rulings","target":"decisions","schema":false}]}],"hubs":[],"self":[{"k":"P","a":"ruling","rows":["supersedes"]},{"k":"P","a":"memory fact","rows":["supersedes"]},{"k":"P","a":"grok bot","rows":["reportsTo"]}],"bandTop":null,"lonely":[],"count":6,"opts":{"tapestry":true}},"physics":{"key":"physics","title":"physics","W":816,"H":444,"cards":[{"n":"physics glossary entry","x":48,"y":48,"w":312,"h":108,"band":false},{"n":"physics manuscript","x":456,"y":48,"w":312,"h":108,"band":false},{"n":"physics stub","x":48,"y":324,"w":312,"h":72,"band":true}],"routes":[{"k":"P","a":"physics glossary entry","b":"physics manuscript","pts":[[360,84],[456,84]],"t":{"x":366,"y":62,"w":44,"h":44},"rows":[{"superset":"superset for the concept of physics glossary entries","target":"glossaryTerms","schema":false}]},{"k":"P","a":"physics manuscript","b":"physics glossary entry","pts":[[456,120],[360,120]],"t":{"x":410,"y":98,"w":44,"h":44},"rows":[{"superset":"superset for the concept of physics manuscripts","target":"firstWrittenIn","schema":false}]}],"hubs":[],"self":[{"k":"P","a":"physics manuscript","rows":["relatedManuscripts"]},{"k":"P","a":"physics glossary entry","rows":["relatedTerms"]}],"bandTop":252,"lonely":["physics stub"],"count":3,"opts":{"tapestry":true}},"nolines":{"key":"nolines","title":"reading list","W":1128,"H":240,"cards":[{"n":"list","x":48,"y":120,"w":312,"h":72,"band":true},{"n":"nostr relay","x":408,"y":120,"w":312,"h":72,"band":true},{"n":"tag","x":768,"y":120,"w":312,"h":72,"band":true}],"routes":[],"hubs":[],"self":[],"bandTop":48,"lonely":["list","nostr relay","tag"],"count":3,"opts":{"tapestry":true,"sample":true}}};
+const READ_DATE = "2026-12-19";
+
+// Every word below is a string of the words file (product-team/guides/tapestry-explorer-design-words.md).
+const W = {
+  X248: ['Concepts with their supersets', 'Concept headers only'],
+  X185: 'Select a concept to see its lines to other concepts.',
+  X249: 'Every line shows. Select a concept to pick out its lines.',
+  X79: 'Filter these concepts by name',
+  X250: ['Solid line: subsumes.', 'Dotted line: has as an instance.', 'Dashed line: provides values for.', 'Each line runs from the concept that does it to the other, and its head points at the other.'],
+  X181: 'Drag to move. Scroll or use the buttons to zoom. Select a node or a line to read about it. Tab moves between nodes.',
+  X180: ['Zoom in', 'Zoom out', 'Fit all', 'Reading size'],
+  L9: 'Relationship types',
+  X251: { S: 'SUBSUMES', H: 'HAS_INSTANCE', P: 'PROVIDES_VALUES_FOR' },
+  X252: { S: 'subsumes {n} concepts', H: 'has {n} concepts as instances', P: 'provides values for {n} concepts' },
+  X253: { S: 'is subsumed by {n} concepts', H: 'is an instance of {n} concepts', P: 'takes values from {n} concepts' },
+  X254: { S: 'Not under {name}: {names}', H: 'Not an instance of {name}: {names}', P: 'Takes no values from {name}: {names}' },
+  X255: { S: 'Every other concept here is under {name}.', H: 'Every other concept here is an instance of {name}.', P: 'Every other concept here takes values from {name}.' },
+  X256: { S: "Doesn't subsume {name}: {names}", H: "Doesn't have {name} as an instance: {names}", P: 'Provides no values for {name}: {names}' },
+  X257: { S: 'Every other concept here subsumes {name}.', H: 'Every other concept here has {name} as an instance.', P: 'Every other concept here provides values for {name}.' },
+  X184: ['Takes values from itself · {n} properties', 'Takes values from itself · 1 property'],
+  X258: 'Has itself as an instance',
+  X259: ['{n} concepts with no line of their own', '1 concept with no line of its own'],
+  X260: 'A count on a card above may stand for their lines.',
+  X261: 'No line joins any two of these concepts.',
+  X262: 'The Explorer could not draw this picture. Concepts lists the same concepts as a table.',
+  X263: 'Concepts lists these concepts as a table.',
+  X188link: 'Open {table}',
+  X189: 'Drawing the picture of {name}…',
+  X190: 'Nothing to draw. This tapestry lists no concept.',
+  RT14: 'Every element of {b} is an element of {a}.',
+  RT15: '{b} is an element of {a}.',
+  RT16: ['The elements of {a} are the allowed values of {n} properties of {b}.', 'The elements of {a} are the allowed values of 1 property of {b}.'],
+  RT17: 'The superset of {a} enumerates the JSON Schema of {b}.',
+  X264: { S: '{a} subsumes {b}', H: '{a} has {b} as an instance', P: '{a} provides values for {b}' },
+  X265: { head: 'Its lines in this picture', S: 'Subsumes', Sin: 'Subsumed by', H: 'Has as instances', Hin: 'An instance of', P: 'Provides values for', Pin: 'Takes values from' },
+  X266: 'No line of its own in this picture.',
+  X267: '{n} concepts, in the count on its card',
+  X268: 'Behind this line',
+  X183: 'concept header',
+  X194: ['Open', 'Close'],
+  RT1: '{property} is set to take its values from the concept {concept}.',
+  RT2: 'An ENUMERATES relationship runs from the superset of the concept {B} to the JSON Schema of the concept {A}.',
+  RT3: '{setB} sits inside {setA}.',
+  RT4: '{node} is directly in {set}.',
+  L8: 'Picture of {name}',
+  L24: '{words}, {concept}',
+  L26: '{head}. {sentence}',
+  L27: '{name} {words}',
+  L28: '{words}, {concept}',
+  L29: 'All {n} concept headers of {name} and their lines, drawn small',
+  L30: '{type} from {from} to {to}',
+  AN4: 'Open {name}', AN5: 'Close the preview',
+  K1: ['Graph', 'everything this instance holds'], K2: ['Graph', 'a tapestry, a group of concepts woven together'],
+  X172: ['Concepts', 'Nodes', 'Picture'],
+};
+const fill = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => (k in o ? o[k] : m));
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+const S = { view: 'whole', picture: 'headers', theme: 'light', width: 1440, fit: false, zoom: 1, kinds: { S: true, H: true, P: true }, filter: '', sel: null, state: 'ready', scrollTo: null };
+
+function sentenceOf(r) {
+  if (r.k === 'S') return fill(W.RT14, r);
+  if (r.k === 'H') return fill(W.RT15, r);
+  const props = r.rows.filter(x => !x.schema).length;
+  if (!props) return fill(W.RT17, r);
+  return fill(props === 1 ? W.RT16[1] : W.RT16[0], { ...r, n: props });
+}
+const headOf = r => fill(W.X264[r.k], r);
+// a count's words and the line that names what it leaves out
+const countWords = h => fill((h.dir === 'in' ? W.X253 : W.X252)[h.k], { n: h.n });
+function namesLineOf(h) {
+  const nr = h.notReached;
+  if (nr.length === 0) return fill((h.dir === 'in' ? W.X257 : W.X255)[h.k], { name: h.a });
+  if (nr.length <= 5) return fill((h.dir === 'in' ? W.X256 : W.X254)[h.k], { name: h.a, names: nr.join(', ') });
+  return '';
+}
+const sameCount = (sel, h) => sel && sel.t === 'count' && sel.n === h.a && sel.k === h.k && sel.dir === h.dir;
+const lineName = r => fill(W.L26, { head: headOf(r), sentence: sentenceOf(r) });
+const graphName = v => v.key === 'whole' ? 'the whole graph' : 'the tapestry ' + v.title;
+
+function render() {
+  const v = VIEWS[S.view];
+  document.documentElement.classList.toggle('dark', S.theme === 'dark');
+  const root = document.getElementById('root');
+  const tap = !!v.opts.tapestry;
+  const kind = tap ? W.K2 : W.K1;
+  root.innerHTML = `
+  <div class="explorer frame-${S.width}${S.theme === 'dark' ? ' dark' : ''}">
+    <header class="topbar"><span class="wordmark">Brainstorm</span><span class="body-small">Explorer</span><span class="caption muted-t">Owner of this instance</span><span class="sp"></span><span class="disc" aria-hidden="true"></span></header>
+    <div class="page">
+      <main class="work">
+        <div class="ctx body-small">
+          <button type="button" class="picker body-small" aria-expanded="false">${tap ? 'Tapestry: ' + esc(v.title) : 'Whole graph'}</button>
+          ${tap ? '<a class="tl body-small" href="#">Whole graph</a>' : ''}
+          <nav class="trail" aria-label="Where you are"><ol><li><a href="#">${tap ? esc(v.title) : 'Whole graph'}</a> <span aria-hidden="true">›</span></li><li><span aria-current="page">Picture</span></li></ol></nav>
+          <button type="button" class="tc">Copy link</button>
+          ${S.width === 1440 ? `<div class="search"><label class="body-small" for="q">Search ${tap ? 'this tapestry' : 'the whole graph'}</label><input id="q" class="inp" type="search"></div>` : ''}
+        </div>
+        <div><p class="body-small kind"><b>${kind[0]}</b> · ${kind[1]}</p><h1 class="h2">${esc(v.title)}${v.opts.sample ? ' <span class="caption muted-t">(sample)</span>' : ''}</h1></div>
+        <nav class="tabs body-small" aria-label="Tabs of ${esc(v.title)}">${W.X172.map((t, i) => `<a href="#"${i === 2 ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+        <section class="card" aria-labelledby="pic-title">
+          <div>
+            <h2 id="pic-title" class="h4">Picture</h2>
+            <div class="choices body-small">${W.X248.map((t, i) => `<a href="#" data-pic="${i ? 'headers' : 'supersets'}"${(i ? 'headers' : 'supersets') === S.picture ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>
+            <p class="body-small">${S.picture === 'headers' ? W.X249 : W.X185}</p>
+          </div>
+          ${body(v)}
+        </section>
+      </main>
+      ${panel(v)}
+    </div>
+  </div>`;
+  wire(v);
+}
+
+function body(v) {
+  if (S.picture === 'supersets') return `<div class="othernote body-small">“Concepts with their supersets” is round 3’s picture, unchanged: R3-GraphPicture on the design canvas. This page draws only the second picture. Choose “Concept headers only” above.</div>`;
+  if (S.state === 'loading') return `<div class="skel" role="status"><p class="body-small">${fill(W.X189, { name: graphName(v) })}</p><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>`;
+  if (S.state === 'failed') return `<div class="fail" role="alert"><p class="t">${W.X262.slice(0, W.X262.indexOf('. ') + 1)}</p><p class="body-small">${W.X262.slice(W.X262.indexOf('. ') + 2)}</p><a class="tl body-small" href="#">${fill(W.X188link, { table: 'Concepts' })}</a></div>`;
+  if (!v.count) return `<div class="othernote"><p class="body">${W.X190}</p></div>`;
+  return `
+    <div class="filter"><label class="body-small" for="flt">${W.X79}</label><input id="flt" class="inp card-inp" type="search" value="${esc(S.filter)}"></div>
+    <section class="box${S.fit ? ' fit' : ''}" id="box" tabindex="0" aria-label="${esc(fill(W.L8, { name: graphName(v) }))}">${S.fit ? fitAll(v) : host(v)}</section>
+    <div class="foot">
+      <ul class="legend caption">${['S', 'H', 'P'].map((k, i) => `<li>${sample(k)}<span>${W.X250[i]}</span></li>`).join('')}<li><span>${W.X250[3]}</span></li></ul>
+      <p class="caption">${W.X181}</p>
+      <div class="btnrow">${W.X180.slice(0, 2).map(t => `<button type="button" class="tc" data-zoom="${t}">${t}</button>`).join('')}
+        ${S.fit ? `<span class="tc current" aria-current="true">${W.X180[2]}</span><button type="button" class="tc" data-fit="0">${W.X180[3]}</button>` : `<button type="button" class="tc" data-fit="1">${W.X180[2]}</button><span class="tc current" aria-current="true">${W.X180[3]}</span>`}</div>
+      <div class="btnrow" role="group" aria-labelledby="rt-h"><span id="rt-h" class="body-small" style="font-weight:600">${W.L9}</span>${['S', 'H', 'P'].map(k => `<button type="button" class="choice" data-kind="${k}" aria-pressed="${S.kinds[k]}">${W.X251[k]}</button>`).join('')}</div>
+      <p class="body-small">${W.X263} <a class="tl" href="#">${fill(W.X188link, { table: 'Concepts' })}</a></p>
+    </div>`;
+}
+
+function sample(k) {
+  const d = k === 'S' ? '' : k === 'H' ? '2 4' : '6 6';
+  return `<svg width="56" height="12" aria-hidden="true"><line x1="0" y1="6" x2="45" y2="6" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="${d}"/><path d="M45,1 L55,6 L45,11 z" fill="var(--text-muted)"/></svg>`;
+}
+
+// what is picked out: a concept, a line, a count, or a concept's own button
+function lit(v) {
+  const sel = S.sel; const on = new Set(), cardsOn = new Set(), tint = new Set();
+  if (!sel) return null;
+  if (sel.t === 'card') { v.routes.forEach((r, i) => { if (r.a === sel.n || r.b === sel.n) { on.add(i); cardsOn.add(r.a); cardsOn.add(r.b); } }); cardsOn.add(sel.n); }
+  if (sel.t === 'line') { const r = v.routes[sel.i]; on.add(sel.i); cardsOn.add(r.a); cardsOn.add(r.b); }
+  if (sel.t === 'count') { const h = v.hubs.find(h => sameCount(sel, h)); h.to.forEach(n => { tint.add(n); cardsOn.add(n); }); cardsOn.add(sel.n); }
+  if (sel.t === 'own') cardsOn.add(sel.n);
+  return { on, cardsOn, tint };
+}
+
+function host(v) {
+  const L = lit(v), q = S.filter.trim().toLowerCase();
+  const color = i => !L ? 'var(--text-muted)' : L.on.has(i) ? 'var(--text-link)' : 'var(--border-hairline)';
+  const lines = v.routes.map((r, i) => {
+    if (!S.kinds[r.k]) return '';
+    const pts = r.pts.map(p => p.slice());
+    const n = pts.length, [x1, y1] = pts[n - 2], [x2, y2] = pts[n - 1];
+    const dx = Math.sign(x2 - x1), dy = Math.sign(y2 - y1);
+    const tip = [x2 - dx, y2 - dy]; pts[n - 1] = [tip[0] - dx * 9, tip[1] - dy * 9];
+    const w = L && L.on.has(i) ? 3 : 2, c = color(i), d = r.k === 'S' ? '' : r.k === 'H' ? '2 4' : '6 6';
+    const hx = tip[0] - dx * 10, hy = tip[1] - dy * 10;
+    const head = `M${tip[0]},${tip[1]} L${hx - dy * 5},${hy + dx * 5} L${hx + dy * 5},${hy - dx * 5} z`;
+    return `<g${L && L.on.has(i) ? ' data-on="1"' : ''}><polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}"/><path d="${head}" fill="${c}"/></g>`;
+  });
+  // the lit lines come last, so they lie over the faded ones
+  const order = v.routes.map((r, i) => i).sort((a, b) => (L && L.on.has(a) ? 1 : 0) - (L && L.on.has(b) ? 1 : 0));
+  const svg = `<svg class="lines" width="${v.W}" height="${v.H}" aria-hidden="true">${order.map(i => lines[i]).join('')}</svg>`;
+  const cards = [...v.cards].sort((a, b) => a.n.localeCompare(b.n)).map(c => {
+    const hubs = v.hubs.filter(h => h.a === c.n), own = v.self.filter(s => s.a === c.n);
+    const sel = S.sel && S.sel.t === 'card' && S.sel.n === c.n;
+    const muted = (q && !c.n.toLowerCase().includes(q)) || (L && !L.cardsOn.has(c.n));
+    const cls = ['node', sel ? 'sel' : '', muted ? 'muted' : '', L && L.tint.has(c.n) ? 'tint' : ''].join(' ');
+    let inner = `<button type="button" class="nm" aria-pressed="${sel}" data-card="${esc(c.n)}">${esc(c.n)}</button><span class="caption role">${W.X183}</span>`;
+    for (const h of hubs) {
+      const words = countWords(h);
+      const pressed = !!sameCount(S.sel, h);
+      const namesLine = namesLineOf(h);
+      inner += `<button type="button" class="tc count${S.kinds[h.k] ? '' : ' gone'}" aria-pressed="${pressed}" aria-label="${esc(fill(W.L27, { name: c.n, words }))}" data-count="${esc(c.n)}" data-k="${h.k}" data-dir="${h.dir}">${words}</button>`;
+      if (namesLine) inner += `<span class="caption names${S.kinds[h.k] ? '' : ' gone'}">${esc(namesLine)}</span>`;
+    }
+    for (const o of own) {
+      const words = o.k === 'P' ? (o.rows.length === 1 ? W.X184[1] : fill(W.X184[0], { n: o.rows.length })) : W.X258;
+      const pressed = !!(S.sel && S.sel.t === 'own' && S.sel.n === c.n && S.sel.k === o.k);
+      inner += `<button type="button" class="tc own${S.kinds[o.k] ? '' : ' gone'}" aria-pressed="${pressed}" aria-label="${esc(fill(o.k === 'P' ? W.L24 : W.L28, { words, concept: c.n }))}" data-own="${esc(c.n)}" data-k="${o.k}">${words}</button>`;
+    }
+    return `<div class="${cls}" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px">${inner}</div>`;
+  }).join('');
+  const band = v.bandTop == null ? '' : (() => {
+    const none = v.routes.length === 0 && v.hubs.length === 0;
+    const head = none ? W.X261 : fill(v.lonely.length === 1 ? W.X259[1] : W.X259[0], { n: v.lonely.length });
+    const cap = !none && v.hubs.length ? `<p class="caption muted-t">${W.X260}</p>` : '';
+    return `${v.routes.length ? `<div class="band-rule" style="top:${v.bandTop}px;width:${v.W}px"></div>` : ''}<div class="band-head" style="top:${v.bandTop + 16}px;left:48px"><h3 class="body-small" style="margin:0;font-weight:600">${esc(head)}</h3>${cap}</div>`;
+  })();
+  const order2 = v.routes.map((r, i) => i).sort((a, b) => { const A = v.routes[a], B = v.routes[b]; return A.a.localeCompare(B.a) || 'SHP'.indexOf(A.k) - 'SHP'.indexOf(B.k) || A.b.localeCompare(B.b); });
+  const tgts = order2.filter(i => S.kinds[v.routes[i].k]).map(i => { const r = v.routes[i]; const p = !!(S.sel && S.sel.t === 'line' && S.sel.i === i); return `<button type="button" class="tgt" style="left:${r.t.x}px;top:${r.t.y}px" aria-pressed="${p}" aria-label="${esc(lineName(r))}" data-line="${i}"></button>`; }).join('');
+  return `<div class="host" id="host" style="width:${v.W}px;height:${v.H}px;transform:scale(${S.zoom})">${svg}${band}${cards}${tgts}</div>`;
+}
+
+function fitAll(v) {
+  // the plot takes the width of the box; wire() sets it once the box is drawn
+  const s = 1;
+  const L = lit(v), q = S.filter.trim().toLowerCase();
+  let g = '';
+  v.routes.forEach((r, i) => { if (!S.kinds[r.k]) return; const c = !L ? 'var(--text-muted)' : L.on.has(i) ? 'var(--text-link)' : 'var(--border-hairline)'; g += `<polyline points="${r.pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${L && L.on.has(i) ? 2 : 1}" vector-effect="non-scaling-stroke"/>`; });
+  for (const c of v.cards) {
+    const match = q && c.n.toLowerCase().includes(q), sel = S.sel && S.sel.n === c.n;
+    const fillc = match || sel ? 'var(--text-link)' : 'var(--surface-card)';
+    const edge = sel ? 'stroke="var(--text-body)" stroke-width="2"' : match ? '' : 'stroke="var(--text-muted)" stroke-width="1"';
+    g += `<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="12" fill="${fillc}" ${edge} vector-effect="non-scaling-stroke"/>`;
+    if (sel) g += `<text class="plot-name" x="${c.x}" y="${c.y + c.h}" fill="var(--text-body)" font-family="var(--font-sans)">${esc(c.n)}</text>`;
+  }
+  return `<svg id="plot" role="img" aria-label="${esc(fill(W.L29, { n: v.count, name: graphName(v) }))}" data-w="${v.W}" data-h="${v.H + 40}" viewBox="0 0 ${v.W} ${v.H + 40}">${g}</svg>`;
+}
+
+function link(n) { return `<a href="#" class="body-small">${esc(n)}</a>`; }
+
+function panel(v) {
+  const sel = S.sel; if (!sel || S.picture !== 'headers' || S.state !== 'ready') return '';
+  let h = '', rows = '';
+  const close = `<button type="button" class="btn2" data-close aria-label="${W.AN5}">${W.X194[1]}</button>`;
+  if (sel.t === 'card') {
+    const by = { S: [], Sin: [], H: [], Hin: [], P: [], Pin: [] };
+    v.routes.forEach(r => { if (r.a === sel.n) by[r.k].push(r.b); if (r.b === sel.n) by[r.k + 'in'].push(r.a); });
+    const hubs = v.hubs.filter(x => x.a === sel.n);
+    for (const k of Object.keys(by)) {
+      const hub = hubs.find(x => x.k + (x.dir === 'in' ? 'in' : '') === k);
+      if (hub) rows += `<li><p class="body-small row-l">${W.X265[k]}</p><p class="body-small">${fill(W.X267, { n: hub.n })}</p></li>`;
+      else if (by[k].length) rows += `<li><p class="body-small row-l">${W.X265[k]}</p><p>${by[k].sort().map(link).join(', ')}</p></li>`;
+    }
+    h = `<p class="caption">Concept</p><h3 class="h4">${esc(sel.n)}</h3><p class="caption othernote" style="padding:var(--space-3)">Here the panel holds a concept’s preview, as B14 gives it: “Names”, the description, the three counts and the reading of “Sits under”. This page draws only what this picture adds below it.</p><p class="body-small row-l">${W.X265.head}</p>${rows ? `<ul>${rows}</ul>` : `<p class="body-small">${W.X266}</p>`}
+      <div class="acts"><a class="btn2" href="#" aria-label="${esc(fill(W.AN4, { name: sel.n }))}">${W.X194[0]}</a>${close}</div>`;
+  }
+  if (sel.t === 'line') {
+    const r = v.routes[sel.i];
+    if (r.k === 'P') rows = r.rows.map(x => `<li><a class="mono" href="#" aria-label="${esc(fill(W.L30, { type: 'ENUMERATES', from: x.superset, to: x.target }))}">ENUMERATES</a><p class="body-small">${esc(x.schema ? fill(W.RT2, { B: r.a, A: r.b }) : fill(W.RT1, { property: x.target, concept: r.a }))}</p></li>`).join('');
+    else rows = r.rows.map(route => {
+      const hops = [];
+      for (let i = 1; i < route.length; i++) hops.push(`<li><a class="mono" href="#" aria-label="${esc(fill(W.L30, { type: 'IS_A_SUPERSET_OF', from: route[i - 1], to: route[i] }))}">IS_A_SUPERSET_OF</a><p class="body-small">${esc(fill(W.RT3, { setA: route[i - 1], setB: route[i] }))}</p></li>`);
+      if (r.k === 'H') hops.push(`<li><a class="mono" href="#" aria-label="${esc(fill(W.L30, { type: 'HAS_ELEMENT', from: route.at(-1), to: r.b }))}">HAS_ELEMENT</a><p class="body-small">${esc(fill(W.RT4, { node: r.b, set: route.at(-1) }))}</p></li>`);
+      return hops.join('');
+    }).join('');
+    h = `<h3 class="h4">${esc(headOf(r))}</h3><p class="body-small">${esc(sentenceOf(r))}</p><p class="body-small row-l">${W.X268}</p><ul>${rows}</ul><div class="acts">${close}</div>`;
+  }
+  if (sel.t === 'count') {
+    const hub = v.hubs.find(x => sameCount(sel, x));
+    const words = countWords(hub);
+    const namesLine = namesLineOf(hub);
+    h = `<h3 class="h4">${esc(fill(W.L27, { name: sel.n, words }))}</h3>${namesLine ? `<p class="body-small">${esc(namesLine)}</p>` : ''}<ul>${hub.to.map(n => `<li>${link(n)}</li>`).join('')}</ul><div class="acts">${close}</div>`;
+  }
+  if (sel.t === 'own') {
+    const o = v.self.find(x => x.a === sel.n && x.k === sel.k);
+    if (o.k === 'P') { const words = o.rows.length === 1 ? W.X184[1] : fill(W.X184[0], { n: o.rows.length }); h = `<h3 class="h4">${esc(fill(W.L24, { words, concept: sel.n }))}</h3><ul>${o.rows.map(p => `<li><a href="#">${esc(p)}</a><p class="body-small">${esc(fill(W.RT1, { property: p, concept: sel.n }))}</p></li>`).join('')}</ul><div class="acts">${close}</div>`; }
+    else h = `<h3 class="h4">${esc(fill(W.L28, { words: W.X258, concept: sel.n }))}</h3><ul>${o.rows.map(route => `<li><a class="mono" href="#" aria-label="${esc(fill(W.L30, { type: 'HAS_ELEMENT', from: route.at(-1), to: sel.n }))}">HAS_ELEMENT</a><p class="body-small">${esc(fill(W.RT4, { node: sel.n, set: route.at(-1) }))}</p></li>`).join('')}</ul><div class="acts">${close}</div>`;
+  }
+  return `<aside class="panel">${h}</aside>`;
+}
+
+function wire(v) {
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  $$('[data-pic]').forEach(a => a.onclick = e => { e.preventDefault(); S.picture = a.dataset.pic; S.sel = null; render(); });
+  $$('[data-card]').forEach(b => b.onclick = () => { const n = b.dataset.card; S.sel = S.sel && S.sel.t === 'card' && S.sel.n === n ? null : { t: 'card', n }; keep(render); });
+  $$('[data-line]').forEach(b => b.onclick = () => { const i = +b.dataset.line; S.sel = S.sel && S.sel.t === 'line' && S.sel.i === i ? null : { t: 'line', i }; keep(render); });
+  $$('[data-count]').forEach(b => b.onclick = () => { const h = { a: b.dataset.count, k: b.dataset.k, dir: b.dataset.dir }; S.sel = sameCount(S.sel, h) ? null : { t: 'count', n: h.a, k: h.k, dir: h.dir }; keep(render); });
+  $$('[data-own]').forEach(b => b.onclick = () => { const n = b.dataset.own, k = b.dataset.k; S.sel = S.sel && S.sel.t === 'own' && S.sel.n === n && S.sel.k === k ? null : { t: 'own', n, k }; keep(render); });
+  $$('[data-kind]').forEach(b => b.onclick = () => { S.kinds[b.dataset.kind] = !S.kinds[b.dataset.kind]; keep(render); });
+  $$('[data-fit]').forEach(b => b.onclick = () => { S.fit = b.dataset.fit === '1'; S.zoom = 1; render(); });
+  $$('[data-zoom]').forEach(b => b.onclick = () => { if (S.fit) return; S.zoom = Math.max(.5, Math.min(1.5, S.zoom + (b.dataset.zoom === W.X180[0] ? .25 : -.25))); keep(render); });
+  const c = $('[data-close]'); if (c) c.onclick = () => { S.sel = null; keep(render); };
+  const f = $('#flt'); if (f) f.oninput = () => { S.filter = f.value; keep(render, true); };
+  const box = $('#box');
+  const plot = $('#plot');
+  if (box && plot) {
+    const cs = getComputedStyle(box), inner = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const k = Math.min(1, inner / +plot.dataset.w);
+    plot.setAttribute('width', Math.round(+plot.dataset.w * k)); plot.setAttribute('height', Math.round(+plot.dataset.h * k));
+    plot.querySelectorAll('.plot-name').forEach(t => { t.setAttribute('font-size', 12 / k); t.setAttribute('y', +t.getAttribute('y') + 20 / k); });
+  }
+  if (box && !S.fit) {
+    let drag = null;
+    box.onmousedown = e => { if (e.target.closest('button')) return; drag = { x: e.clientX, y: e.clientY, l: box.scrollLeft, t: box.scrollTop }; };
+    window.onmouseup = () => drag = null;
+    box.onmousemove = e => { if (!drag) return; box.scrollLeft = drag.l - (e.clientX - drag.x); box.scrollTop = drag.t - (e.clientY - drag.y); };
+    if (S.scrollTo) { const card = v.cards.find(x => x.n === S.scrollTo); if (card) { box.scrollLeft = Math.max(0, card.x * S.zoom - 80); box.scrollTop = Math.max(0, card.y * S.zoom - 80); } S.scrollTo = null; }
+    else if (S.scroll) { box.scrollLeft = S.scroll[0]; box.scrollTop = S.scroll[1]; }
+  }
+}
+// re-render keeping the picture's scroll position and the focused control
+function keep(fn, focusFilter) {
+  const box = document.getElementById('box'); S.scroll = box ? [box.scrollLeft, box.scrollTop] : null;
+  const a = document.activeElement; const key = a && (a.dataset.card || a.dataset.line || a.dataset.count || a.dataset.own || a.dataset.kind || a.id);
+  fn();
+  if (focusFilter) { const f = document.getElementById('flt'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); return; }
+  if (key) { const el = document.querySelector(`[data-card="${CSS.escape(key)}"],[data-line="${CSS.escape(key)}"],[data-count="${CSS.escape(key)}"],[data-own="${CSS.escape(key)}"],[data-kind="${CSS.escape(key)}"]`); if (el) el.focus(); }
+}
+
+// the strip of states
+const STATES = [
+  ['1', 'The whole graph', {}],
+  ['2', 'dog breed selected', { sel: { t: 'card', n: 'dog breed' }, scrollTo: 'dog breed' }],
+  ['3', 'A line selected', { selLine: ['P', 'dog breed', 'dog'], scrollTo: 'dog breed' }],
+  ['4', 'word’s count selected', { sel: { t: 'count', n: 'word', k: 'S', dir: 'out' }, scrollTo: 'concept header' }],
+  ['5', 'Takes values from itself', { sel: { t: 'own', n: 'grok bot', k: 'P' }, scrollTo: 'grok bot' }],
+  ['6', 'Fit all', { fit: true }],
+  ['7', 'Fit all, physics document selected', { fit: true, sel: { t: 'card', n: 'physics document' } }],
+  ['8', 'Filter “phys”', { filter: 'phys', scrollTo: 'physics reference' }],
+  ['9', 'Values lines hidden', { kinds: { S: true, H: true, P: false } }],
+  ['10', 'Tapestry: bot team', { view: 'botteam' }],
+  ['11', 'Tapestry: physics', { view: 'physics' }],
+  ['12', 'No line at all (sample)', { view: 'nolines' }],
+  ['13', 'Drawing', { state: 'loading' }],
+  ['14', 'Could not draw', { state: 'failed' }],
+  ['15', 'The other picture', { picture: 'supersets' }],
+];
+let current = '1';
+function go(id) {
+  const st = STATES.find(s => s[0] === id)[2];
+  current = id;
+  Object.assign(S, { view: 'whole', picture: 'headers', fit: false, zoom: 1, kinds: { S: true, H: true, P: true }, filter: '', sel: null, state: 'ready', scrollTo: null, scroll: null }, st);
+  if (st.selLine) { const [k, a, b] = st.selLine; S.sel = { t: 'line', i: VIEWS[S.view].routes.findIndex(r => r.k === k && r.a === a && r.b === b) }; }
+  strip(); render();
+}
+function strip() {
+  const el = document.getElementById('strip');
+  el.innerHTML = `<b>States</b>${STATES.map(s => `<button type="button" aria-pressed="${s[0] === current}" data-st="${s[0]}">${s[0]} ${s[1]}</button>`).join('')}
+    <span class="sep"></span>${['light', 'dark'].map(t => `<button type="button" aria-pressed="${S.theme === t}" data-th="${t}">${t === 'light' ? 'Light' : 'Dark'}</button>`).join('')}
+    <span class="sep"></span>${[1440, 760].map(w => `<button type="button" aria-pressed="${S.width === w}" data-w="${w}">${w}</button>`).join('')}
+    <span class="note">A wireframe of the design round for “Concept headers only” (Loom A11.34). Real values from a saved read of the owner’s instance on ${READ_DATE}; the tapestry “reading list” is a sample. The strip is no part of the Explorer. The design guide and its words file bind where this page differs.</span>`;
+  el.querySelectorAll('[data-st]').forEach(b => b.onclick = () => go(b.dataset.st));
+  el.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { S.theme = b.dataset.th; strip(); keep(render); });
+  el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { S.width = +b.dataset.w; strip(); render(); });
+}
+go('1');
+</script>
+</body>
+</html>

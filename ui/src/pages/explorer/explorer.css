@@ -223,34 +223,44 @@
   color: var(--text-link);
 }
 
-/* The top bar: 64 px with its line at the bottom, on the card ground, at the top of the window while the page
-   scrolls. Left to right: the Wordmark, the page's name, the web address, the role line, then the account menu. */
+/* The top bar, in the design shell's look (ADR tapestry-explorer-read/0009 Decision 3; the shell's .bsd-nav in
+   styles.css): 64 px, at the top of the window while the page scrolls, on the page's own colour at the shell's 0.78
+   with the page blurred behind it, and no line. Its inner column is the Explorer's own content column, 1280 px at most
+   with 24 px at each side, so the wordmark stands where /treasure-map's does. Left to right: the home link with the
+   wordmark, the page's name, the web address, the role line, then the account menu. A change to the shell's bar is
+   made here too. */
 .explorer .explorer-top-bar {
   position: sticky;
   top: 0;
   z-index: var(--z-top-bar);
+  height: var(--top-bar-h);
+  background: color-mix(in srgb, var(--surface-page) 78%, transparent);
+  -webkit-backdrop-filter: blur(var(--top-bar-blur));
+  backdrop-filter: blur(var(--top-bar-blur));
+}
+.explorer .explorer-top-bar-inner {
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  height: var(--top-bar-h);
+  height: 100%;
+  max-width: var(--container-app);
+  margin: 0 auto;
   padding: 0 var(--space-6);
-  border-bottom: var(--line-1) solid var(--border-hairline);
-  background: var(--surface-card);
+}
+/* The design shell's home link: the product's wordmark, at the shell's height, the same in Light and in Dark. */
+.explorer .explorer-home {
+  display: flex;
+  align-items: center;
+}
+.explorer .explorer-home img {
+  display: block;
+  height: var(--wordmark-h);
+  width: auto;
 }
 .explorer .explorer-brand {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-}
-/* One Wordmark per look: the black one in Light, the white one in Dark. */
-.explorer .explorer-wordmark-white {
-  display: none;
-}
-:root[data-appearance="dark"] .explorer .explorer-wordmark-black {
-  display: none;
-}
-:root[data-appearance="dark"] .explorer .explorer-wordmark-white {
-  display: block;
 }
 .explorer .explorer-name {
   font-weight: var(--font-weight-semibold);

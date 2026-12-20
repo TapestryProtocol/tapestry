@@ -483,7 +483,9 @@ test('DS27: it is listed with no guard, repeatKey [set], its three inputs and ev
   assert(e, `graph delete-set is listed; problems: ${show((a.req('list').body.data || {}).problems)}`);
   assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === '[]' && show(e.repeatKey) === show(['set']), `a write for the owner and admins, no guard, repeatKey [set]; got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
   // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
-  assert(show(sorted(Object.keys(PG.ownInputs(e.inputs)))) === show(['dryRun', 'set', 'withLinks']) && e.inputs.set.required === true && e.inputs.withLinks.schema.type === 'boolean' && e.inputs.dryRun.schema.type === 'boolean', `its inputs: set, withLinks and dryRun; got ${show(e.inputs)}`);
+  // firmware-safety-switch #2 (ADR firmware-safety-switch/0002 § 3) adds acceptBreaking, an optional boolean, which
+  // test/operations/graph/firmware-safety-locks.test.js L10b holds; this story's own inputs are compared without it.
+  assert(show(sorted(Object.keys(PG.ownInputs(e.inputs)).filter((x) => x !== 'acceptBreaking'))) === show(['dryRun', 'set', 'withLinks']) && e.inputs.set.required === true && e.inputs.withLinks.schema.type === 'boolean' && e.inputs.dryRun.schema.type === 'boolean', `its inputs: set, withLinks and dryRun; got ${show(e.inputs)}`);
   const status = Object.fromEntries((e.refusals || []).map((x) => [x.code, x.status]));
   for (const code of ['not-installed', 'person-node', 'placeholder-node', 'not-own-node', 'not-a-set', 'firmware-node', 'too-many-relationships', 'not-empty', 'in-use', 'claimed', 'still-linked']) assert(status[code] === 409, `its refusals include ${code} (409); got ${show(status)}`);
   assert(status['unknown-set'] === 404 || status['unknown-node'] === 404, `and one for a set that names no node (404); got ${show(status)}`);
