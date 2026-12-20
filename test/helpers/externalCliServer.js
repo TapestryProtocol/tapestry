@@ -42,6 +42,8 @@
  *   POST /forget-always   ?on=1|0: drop every session before each call under /api/tapestry/, so a sign-in completes
  *                         but never sticks
  *   GET  /runs            how many times each fixture operation ran (globalThis.__opsRuns)
+ *   POST /hide            ?op=<group name>&on=1|0: leave that operation out of GET /api/tapestry/operations, or put it
+ *                         back, as an instance whose list changes while a client stays connected (mcp-server #1)
  *
  * spec.mode 'html' answers every request with an HTML page, and 'redirect' with a 302 to spec.redirectTo: stand-ins
  * for something that isn't a Tapestry instance.
@@ -76,6 +78,7 @@ function record(req) {
 }
 
 let forgetAlways = false;
+const hidden = new Set();
 
 async function main() {
   const express = fromRoot('express');
@@ -150,6 +153,16 @@ async function main() {
     if (spec.strfry) require(path.join(__dirname, 'relayFake.js')).installStrfry({ root: ROOT, file: spec.strfry });
     // Story dlist-watchlist #4: graph adopt's rank reads, before the catalog loads.
     if (spec.rankFake) require(path.join(__dirname, 'rankFake.js')).install({ root: ROOT, file: spec.rankFake });
+    // POST /hide on the control port: the list as the real handler answers it, less the hidden operations.
+    app.get('/api/tapestry/operations', (req, res, next) => {
+      if (!hidden.size) return next();
+      const send = res.json.bind(res);
+      res.json = (body) => {
+        const ops = body && body.data && Array.isArray(body.data.operations) ? body.data.operations : null;
+        return send(ops ? { ...body, data: { ...body.data, operations: ops.filter((o) => !hidden.has(`${o.group} ${o.name}`)) } } : body);
+      };
+      return next();
+    });
     registerOperationRoutes(app, { dir: spec.catalogDir });
   }
 
@@ -161,6 +174,11 @@ async function main() {
     if (req.method === 'POST' && url.pathname === '/forget') return store.clear(() => done({ forgotten: true }));
     if (req.method === 'POST' && url.pathname === '/forget-always') { forgetAlways = url.searchParams.get('on') === '1'; return done({ forgetAlways }); }
     if (req.method === 'GET' && url.pathname === '/runs') return done(globalThis.__opsRuns || {});
+    if (req.method === 'POST' && url.pathname === '/hide') {
+      const op = url.searchParams.get('op') || '';
+      if (url.searchParams.get('on') === '1') hidden.add(op); else hidden.delete(op);
+      return done({ hidden: [...hidden] });
+    }
     res.writeHead(404); return res.end();
   });
   await new Promise((resolve) => control.listen(0, '127.0.0.1', resolve));

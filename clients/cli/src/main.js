@@ -312,4 +312,4 @@ async function main(argv, io = { stdin: undefined, stdout: process.stdout, stder
   }
 }
 
-module.exports = { main, BANNER };
+module.exports = { main, context, BANNER };

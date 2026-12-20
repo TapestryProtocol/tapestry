@@ -119,6 +119,16 @@ When you make or change a node, hand your person a link to it, so they can see w
 - The link opens the node's page in the Explorer, which only the instance's owner and its admins can open.
 - Give your person one link for each node you made or changed. Never open the page yourself: you read the graph through the operations.
 
+## Answering
+
+When your person asks something the graph may hold:
+
+- Operations take nodes by tapestryKey, not by name: find the key first with `graph resolve` or `graph search`, and keep the keys each answer gives you.
+- Before you answer, follow the links of what you found with `graph walk`, so you don't miss what is connected to it.
+- Say something is not in the graph only after both `graph search` and `graph walk` found nothing.
+- Prefer one call that answers many nodes to many calls that answer one each.
+- An operation that takes `cursor` answers one page a call: pass the `cursor` it answers to get the next page.
+
 ## Answers, refusals and exit codes
 
 stdout carries only the instance's JSON answer: `{ "success": true, "data": … }`, or a refusal, `{ "success": false, "error", "code", "input" }`, where `input` names the input at fault, if one is. Everything else goes to stderr.

@@ -1,6 +1,6 @@
 # The stack
 
-How a person or an agent reads and changes a Tapestry instance's concept graph, layer by layer, and what exists at each layer on `staging` today (71578853f, 14 December 2026).
+How a person or an agent reads and changes a Tapestry instance's concept graph, layer by layer, and what exists at each layer on `staging` today (cac7dbb7f, 18 December 2026).
 
 The layers were agreed on the R&D call of 8 December 2026. They are the list in [the design handoff's §2](GRAPH_OPERATIONS_DESIGN_HANDOFF.md#2-the-stack-and-the-priorities), with two changes from that call: the CLI holds the sign-in, and the top layer of tooling is called the skills layer. [ARCHITECTURE.md](ARCHITECTURE.md) covers the services inside the container; this file covers what an agent goes through to use them.
 
@@ -8,7 +8,7 @@ The layers were agreed on the R&D call of 8 December 2026. They are the list in 
 
 1. **Firmware.** The concept graph every instance starts with, and the graph rules every write must keep. A brain is firmware plus everything its owner adds.
 2. **API.** The graph operations, one route each under `/api/tapestry/`. Each operation holds its Cypher and checks the rules as it writes. An operation never signs a nostr event, except `export nostr`.
-3. **CLI.** `clients/cli`, the `tapestry` command. It signs in to an instance, asks it which operations exist, and calls them. It defines no operations of its own.
+3. **CLI and MCP server.** `clients/cli` (the `tapestry` command) and `clients/mcp` (the `tapestry-mcp` MCP server). Both sign in to an instance, ask it which operations exist, and call them. Neither defines operations of its own.
 4. **Skills layer.** Files an agent reads to know which command to use for which job, and how. It names CLI commands; it doesn't call the API itself.
 5. **The person or agent.** Claude, Grok, a local model, or a person at a terminal. Whatever runs the agent (Claude Code, Pi, Hermes) is outside this stack.
 
@@ -29,14 +29,15 @@ The firmware agreed in December keeps the rules R0 to R11, plus three rules of t
 ### API
 
 - One file per operation in `src/operations/catalog/<group>/<name>.js`. From each declaration, `src/operations/index.js` makes the route (`http.js`), its access entry (`routeTable.js`), its `/docs` entry (`openapi.js`), a command of the internal CLI (`cli.js`), and a line in `GET /api/tapestry/operations`.
-- 82 operations are built: graph 64, rules 4, import 2, export 2, lifecycle 10. [GRAPH_OPERATIONS_CATALOG.md](GRAPH_OPERATIONS_CATALOG.md) plans 101.
+- 87 operations are built: graph 69, rules 4, import 2, export 2, lifecycle 10. [GRAPH_OPERATIONS_CATALOG.md](GRAPH_OPERATIONS_CATALOG.md) plans 106.
 - A write's guards run inside its transaction (`src/operations/write.js`), from four of the earlier rulebook's rule files in `src/operations/rules/`: `element-fits-schema`, `enumerated-value-allowed`, `relationship-type-allowed` and `node-has-a-concept`. None of the five rule files whose rules the firmware's rules dropped is a guard on any write (ADRs graph-operations-first-slice/0101 to 0106); `mark-field` keeps `field-mark-allowed`'s eight refusals as its own input checks, and the property writes refuse a property tree that isn't a tree (`tangled-tree`). The set writes judge the firmware's R6 themselves (`catalog/graph/_sets.js`): `unlink-set` refuses `not-empty`, and `create-set` and `link-set` refuse `unreached-parent`. `create-concept` puts the new concept's superset under word's superset, as R10 asks. `import nostr` checks no rule: it records other authors' claims as they wrote them.
 - `rules check-brain` reports what breaks the firmware's rules, from `src/operations/brain-rules/`: R0 to R9 and the three kept rules are built, and R10 and R11 are not. `rules check` runs the earlier rulebook's rules that have a scan and aren't retired, which today is `word-types-hold-concept-keys` alone, and names the five dropped rules as `retired`. Both report only.
 - A caller is `local` (loopback, the internal CLI), the `owner`, or an `admin` (`http.js`, `callerOf`). Every built operation is open to the owner and admins, except six whose declaration says `access: 'owner-only'`: `lifecycle restore`, `migrate`, `seed-firmware`, `upload-backup` and `download-backup`, and `import file`. An admin's list leaves those six out. Sign-in is a signed challenge that returns a session cookie.
 
-### CLI
+### CLI and MCP server
 
 - `clients/cli` is the external CLI: `tapestry <group> <operation>`, with commands made from the instance's own list (ADR graph-operations-foundation/0006). Install it from a checkout with `npm ci --omit=dev && npm link`.
+- `clients/mcp` is the MCP server (`tapestry-mcp`, ADR mcp-server/0001), built beside the CLI and reusing its library for identity, sign-in, listing and calling. It speaks stdio, turns listed read operations into MCP tools at run time, and generates answering instructions from `clients/cli/skill/SKILL.md`. Owner-only, `lifecycle` and delete-like operations are never offered; the client-side read-only filter is a named stopgap until the instance adds a read-only role.
 - `tapestry use <url>` points it at an instance. It takes a key from a file, the environment, or an outside signer such as a NIP-46 bunker, and signs only the sign-in challenge. Sessions live in `$TAPESTRY_HOME`, kept by instance and by key.
 - Several callers that run as one OS user each get a key: a home each, or a named profile each in one home (`--profile <name>` or `TAPESTRY_PROFILE`; `tapestry key new --profile <name>`, `tapestry key list`; `clients/cli/src/identity.js`). A picked profile is the run's only key source.
 - Any input's value can come from a file, `--<input>-file <path>`, or from standard input, `--<input>-file -` (ADR graph-operations-first-slice/0115).
@@ -52,7 +53,7 @@ The firmware agreed in December keeps the rules R0 to R11, plus three rules of t
 
 ### The person or agent
 
-- Nothing here is an agent runner's tool or plugin for the external CLI: an agent runs `tapestry` as a command, and links the skill's folder into its runner's skills (`clients/cli/README.md`). The MCP server planned in D14, a second client of the same API, is not built.
+- An agent with shell access runs `tapestry` and links the skill's folder into its runner's skills (`clients/cli/README.md`). An MCP-capable assistant connects over stdio to `clients/mcp` (`clients/mcp/README.md`), the second client planned in D14.
 - A `brain` CLI kept outside this repo has its own hooks and agent memory. It reaches the instance through older routes and raw Cypher, not through the operations (see Other clients).
 
 ## One operation through every layer
