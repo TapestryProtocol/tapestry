@@ -138,13 +138,33 @@ function runOn(file, requests, { mode = 'on', cli = [], spy = false } = {}) {
 }
 
 /**
- * Read-only requests over the file in runs of at most `size`, read back as one answer, so no run nears the harness's
- * 100-second limit on a loaded machine. Only for requests that change nothing: each run sees the same graph.
+ * What a request costs a harness run, in dry runs' worth. list-element-moves tries every set the node could go to, so
+ * one call took about 0.8 s on this suite's graph locally (65 took 52 s); a dry run, a move or a listing about 0.05 s.
  */
-function runReads(file, requests, { mode = 'on', size = 80 } = {}) {
+const costOf = (r) => (r.url.startsWith('/api/tapestry/graph/list-element-moves') ? 16 : 1);
+/**
+ * Read-only requests over the file in runs of at most `budget` (by costOf), read back as one answer. Each run then
+ * takes about 8 s locally, well inside the harness's 100-second limit on CI's runners, which ran this suite about 2.3
+ * times slower. Only for requests that change nothing: each run sees the same graph. A request no run answered names
+ * every run that stopped, and why.
+ */
+function runReads(file, requests, { mode = 'on', budget = 160 } = {}) {
   const parts = [];
-  for (let i = 0; i < requests.length; i += size) parts.push(runOn(file, requests.slice(i, i + size), { mode }));
-  const req = (id) => (parts.find((a) => Object.prototype.hasOwnProperty.call(a.requests, id)) || parts[parts.length - 1]).req(id);
+  let part = [];
+  let spent = 0;
+  for (const r of requests) {
+    if (part.length && spent + costOf(r) > budget) { parts.push(part); part = []; spent = 0; }
+    part.push(r);
+    spent += costOf(r);
+  }
+  if (part.length) parts.push(part);
+  const answers = parts.map((p) => runOn(file, p, { mode }));
+  const req = (id) => {
+    const a = answers.find((x) => Object.prototype.hasOwnProperty.call(x.requests, id));
+    if (a) return a.req(id);
+    const stopped = answers.map((x, i) => (x.error ? `run ${i + 1} of ${answers.length} stopped: ${x.error}` : null)).filter(Boolean);
+    throw new Error(`request ${id} never ran${stopped.length ? `; ${stopped.join('; ')}` : ''}`);
+  };
   return { req };
 }
 
