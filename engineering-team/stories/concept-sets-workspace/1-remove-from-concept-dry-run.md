@@ -72,6 +72,6 @@ Left to the Architect, not product questions (the spec leaves them to the ADR):
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/concept-sets-workspace/0001-remove-from-concept-dry-run.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
