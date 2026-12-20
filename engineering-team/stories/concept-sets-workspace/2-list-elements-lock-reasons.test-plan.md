@@ -18,6 +18,7 @@ Every test is in `test/operations/graph/list-elements-lock-reasons.test.js` (LR)
 | AC6: nothing else changes, and the reasons are the same from every point of view | LR7. Also LR3's set listing, and the re-aimed `list-elements-sets.test.js` ES1–ES13 | integration |
 | AC7: declared and documented, on the command line | LR1 (the declaration and /docs), LR8 (the catalog row, the skill's line, the command, schema validation) | integration, doc |
 | ADR Decision 7: one place for the checks | LR9 | source |
+| ADR Decision 6's statements over loops in the class thread (ADR graph-operations-first-slice/0102 Decision 16) | `test/operations/graph/loops-sweep.test.js` SW24 (`_locks.js` on its list, 2 paths) and SW42 (`list-elements` with `sets` of cat, Ring A and Self) | integration |
 
 **LR2's hand rows.** Each row is [take-out reason, move reason], with safety on.
 
@@ -139,3 +140,6 @@ operations: graph list-elements, lock reasons (concept-sets-workspace #2): 0 pas
 - The take-out reason judges `last-concept`, the rule `node-has-a-concept`'s refusal. The rule runs before the take-out's step 6, so most take-outs here are refused `last-concept` before `author-claim` or `firmware-membership` is judged.
 - The move reason speaks for targets that keep the node's concepts.
 - The hand rows above follow the amended ADR.
+
+**Changed after Test Design.**
+- **The loops sweep (during Implementation).** The scoped gate's `loops-sweep` SW24 failed: `_locks.js` walks a class thread, through L2's and L4's variable-length paths and `conceptsReaching`, and wasn't on the sweep's list. This plan had left the sweep out. Its rule is that a new path joins the sweep, with a call that runs it over the loops, before its count is listed. So the sweep's `READERS` lists `_locks.js` under `graph list-elements` with its 2 paths, and SW42 calls `list-elements` with `sets` of cat, Ring A and Self over the six loops. Each answers inside the sweep's 5 seconds with the elements it lists without `sets`, each set once, each with both reasons.

@@ -81,6 +81,12 @@
  * walks the class thread of each of the node's concepts (_conceptParts.js's setsWalk) and up from each set with
  * _elements.js's conceptsReaching: READERS lists its file, and SW41 calls it over the loops for Robin (bird and fish,
  * round the Waters loop, and dog) and Tom (cat, through Ring A, and dog), before the writes.
+ *
+ * Story concept-sets-workspace #2 (ADR concept-sets-workspace/0002 Decision 6) adds _locks.js, whose two paths walk up
+ * from a page's elements: to the concepts reaching each (L2) and to each of the page's sets (L4); it also walks up from
+ * a listed set with conceptsReaching. READERS lists it under graph list-elements, and SW42 calls graph list-elements
+ * with sets over the loops: cat, Ring A and Self, before the writes. Added at that story's Implementation, when SW24
+ * found the new file, which its test plan had left out.
  */
 
 const fs = require('fs');
@@ -208,6 +214,9 @@ const CALLS = () => {
     get('sw40-tom', 'lookup-name', { name: 'tom', concept: k.cat, pov: 'everyone' }),
     get('sw41-robin', 'list-element-moves', { node: k.Robin }),
     get('sw41-tom', 'list-element-moves', { node: k.Tom }),
+    get('sw42-cat', 'list-elements', { concept: k.cat, ...ev, sets: true }),
+    get('sw42-ring-a', 'list-elements', { set: k['Ring A'], ...ev, sets: true }),
+    get('sw42-self', 'list-elements', { set: k.Self, ...ev, sets: true }),
     { id: 'sw27', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
@@ -444,6 +453,24 @@ test('SW41 [AC12, AC13; story tapestry-explorer-change #10, ADR tapestry-explore
         assert(once(to) && !to.includes(m.from), `SW41 ${id} ${nameOf(c.concept)} from ${nameOf(m.from)}: each set it may go into once, and not the set it leaves; got ${show(to.map(nameOf))}`);
       }
     }
+  }
+});
+
+test('SW42 [AC12, AC13; story concept-sets-workspace #2, ADR concept-sets-workspace/0002 Decision 6]: graph list-elements with sets of cat, Ring A and Self answers inside its time over the six loops: the elements it lists without sets, each set of each element once, each with its two reasons', () => {
+  const REMOVE = ['tag-node', 'made-elsewhere', 'reserved-key', 'not-a-set', 'last-concept', 'firmware-membership', 'author-claim', null];
+  const MOVE = ['tag-node', 'made-elsewhere', 'not-a-set', 'properties-set', 'firmware-membership', 'author-claim', null];
+  for (const [id, plain] of [['cat', 'sw3-cat'], ['ring-a', 'sw3-ring-a'], ['self', 'sw3-self']]) {
+    const d = ok(`sw42-${id}`);
+    const keys = d.elements.map((e) => e.tapestryKey);
+    assert(same(keys, ok(plain).elements.map((e) => e.tapestryKey)), `SW42 ${id}: the elements ${plain} lists, in its order; got ${show(namesOf(keys))}`);
+    for (const e of d.elements) {
+      const sets = e.sets.map((x) => x.tapestryKey);
+      assert(sets.length > 0 && once(sets), `SW42 ${id} ${nameOf(e.tapestryKey)}: each set that holds it once, a loop ending the walk; got ${show(sets.map(nameOf))}`);
+      for (const x of e.sets) {
+        assert(REMOVE.includes(x.removeRefused) && MOVE.includes(x.moveRefused), `SW42 ${id} ${nameOf(e.tapestryKey)} in ${nameOf(x.tapestryKey)}: both reasons, each a code or null; got ${show(x)}`);
+      }
+    }
+    assert(id === 'cat' ? Object.prototype.hasOwnProperty.call(d, 'addRefused') : !Object.prototype.hasOwnProperty.call(d, 'addRefused'), `SW42 ${id}: addRefused for a concept's listing only; got ${show(d.addRefused)}`);
   }
 });
 
@@ -876,6 +903,7 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element', 'graph lookup-name'], paths: 2 },
   'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept'], paths: 3 },
   'src/operations/catalog/graph/_fields.js': { ops: ['graph describe-node', 'graph create-element'], paths: 3 },
+  'src/operations/catalog/graph/_locks.js': { ops: ['graph list-elements'], paths: 2 },
   'src/operations/catalog/graph/_memberships.js': { ops: ['graph add-to-concept', 'graph remove-from-concept', 'graph move-element'], paths: 3 },
   'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'], paths: 3 },
   'src/operations/catalog/graph/_sets.js': { ops: ['graph link-set', 'graph unlink-set'], paths: 0 },
