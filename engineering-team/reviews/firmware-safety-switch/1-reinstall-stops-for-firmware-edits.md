@@ -581,3 +581,7 @@ Amendment 2, as revised, is ready for the owner to ratify. Per the coordinator's
 - `bash scripts/harness-lint.sh`: clean. The story's Status is now Done.
 
 **New slips:** one, the "without comparing it" wording above. It is non-blocking and doesn't change the round-4 verdict (PASS).
+
+## Round 4 fix check 2
+
+ec412f8d7 fixes the slip. Each new claim matches `_properties.js`. `viewOf` (`:299-306`) takes the piece's type, title, description and required list, and `:746` adds the piece as `schema`. Only `walk` (`:469-494`) fills `planFor`'s lists. `:496` compares the root's piece only to set `rootChanged`, which `:722` uses to decide whether a catch-up runs, and no change records it. Nothing new slipped, and the round-4 verdict stays PASS.
