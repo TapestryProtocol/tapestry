@@ -86,14 +86,24 @@ export function createOAuthRouter({
   tokens,
   limiter,
   toolCount,
+  getPeerKey = () => 'default',
 }) {
   const expectedResource = normalizeResourceUri(canonicalResource);
   const secureCookie = issuer.startsWith('https://');
 
-  function limited(route) {
-    const r = limiter ? limiter.take(route) : { ok: true };
+  function limited(route, key, opts) {
+    const r = limiter ? limiter.take(route, key, opts) : { ok: true };
     if (r.ok) return null;
     return oauthError(429, 'slow_down', 'Too many requests to this endpoint; try again shortly.', { 'Retry-After': String(r.retryAfterSec) });
+  }
+
+  function limitedPage(route, key, opts, message) {
+    const r = limiter ? limiter.take(route, key, opts) : { ok: true };
+    if (r.ok) return null;
+    return new Response(renderErrorPage('Too many requests', message), {
+      status: 429,
+      headers: { ...pageHeaders(null), 'Retry-After': String(r.retryAfterSec) },
+    });
   }
 
   async function handlePair(request) {
@@ -103,10 +113,13 @@ export function createOAuthRouter({
     if (isPrefetchRequest(request)) {
       return errorPage(400, 'Pairing link not opened', 'Open this one-time pairing link directly in your browser (prefetch requests are ignored).');
     }
-    const tooMany = limited('pair');
-    if (tooMany) return errorPage(429, 'Too many requests', 'Too many pairing requests reached this server; wait a minute and try again.');
     const url = new URL(request.url);
     const token = url.searchParams.get('token') || '';
+    const liveTokenId = await pairing.peekLiveTokenId(token);
+    const tooMany = liveTokenId
+      ? limitedPage('pair', `pair:${liveTokenId}`, { lane: 'owner' }, 'Too many pairing requests reached this server; wait a minute and try again.')
+      : limitedPage('pair', `peer:${getPeerKey(request)}`, { lane: 'caller' }, 'Too many pairing requests reached this server; wait a minute and try again.');
+    if (tooMany) return tooMany;
     const result = await pairing.redeemPairingToken(token);
     if (!result.ok) {
       return errorPage(result.status || 400, result.title || 'Pairing refused', result.message);
@@ -126,7 +139,10 @@ export function createOAuthRouter({
     if (request.method !== 'POST') {
       return oauthError(405, 'invalid_request', 'POST required for client registration.');
     }
-    const tooMany = limited('register');
+    const auth = await pairing.authenticateBrowser(request);
+    const tooMany = auth.paired
+      ? limited('register', `paired:${auth.browser.id}`, { lane: 'owner' })
+      : limited('register', `peer:${getPeerKey(request)}`, { lane: 'caller' });
     if (tooMany) return tooMany;
     const ct = (request.headers.get('content-type') || '').toLowerCase();
     if (!ct.includes('application/json')) {
@@ -148,10 +164,12 @@ export function createOAuthRouter({
   }
 
   async function handleAuthorizeGet(request) {
-    const tooMany = limited('authorize');
-    if (tooMany) return errorPage(429, 'Too many requests', 'Too many sign-in requests reached this server; wait a minute and try again.');
-
     const auth = await pairing.authenticateBrowser(request);
+    const tooMany = auth.paired
+      ? limitedPage('authorize', `paired:${auth.browser.id}`, { lane: 'owner' }, 'Too many sign-in requests reached this server; wait a minute and try again.')
+      : limitedPage('authorize', `peer:${getPeerKey(request)}`, { lane: 'caller' }, 'Too many sign-in requests reached this server; wait a minute and try again.');
+    if (tooMany) return tooMany;
+
     if (!auth.paired) {
       return new Response(pairing.renderUnpairedPage(), { status: 403, headers: pageHeaders(null) });
     }
@@ -230,7 +248,10 @@ export function createOAuthRouter({
   }
 
   async function handleAuthorizePost(request) {
-    const tooMany = limited('consent');
+    const auth = await pairing.authenticateBrowser(request);
+    const tooMany = auth.paired
+      ? limited('consent', `paired:${auth.browser.id}`, { lane: 'owner' })
+      : limited('consent', `peer:${getPeerKey(request)}`, { lane: 'caller' });
     if (tooMany) return tooMany;
     const ct = (request.headers.get('content-type') || '').toLowerCase();
     if (!ct.includes('application/json')) {
@@ -239,7 +260,6 @@ export function createOAuthRouter({
     const rawBody = await readBody(request);
     if (rawBody === null) return oauthError(413, 'invalid_request', 'Approval body is too large.');
 
-    const auth = await pairing.authenticateBrowser(request);
     if (!auth.paired) {
       return oauthError(
         403,
@@ -296,16 +316,38 @@ export function createOAuthRouter({
     if (request.method !== 'POST') {
       return oauthError(405, 'invalid_request', 'POST required for token endpoint.');
     }
-    const tooMany = limited('token');
-    if (tooMany) return tooMany;
+    const peer = `peer:${getPeerKey(request)}`;
     const ct = (request.headers.get('content-type') || '').toLowerCase();
     if (!ct.includes('application/x-www-form-urlencoded')) {
+      const tooMany = limited('token', peer, { lane: 'caller' });
+      if (tooMany) return tooMany;
       return oauthError(400, 'invalid_request', 'Token endpoint requires application/x-www-form-urlencoded.');
     }
     const text = await readBody(request);
-    if (text === null) return oauthError(413, 'invalid_request', 'Token request body is too large.');
+    if (text === null) {
+      const tooMany = limited('token', peer, { lane: 'caller' });
+      if (tooMany) return tooMany;
+      return oauthError(413, 'invalid_request', 'Token request body is too large.');
+    }
     const params = new URLSearchParams(text);
     const grantType = params.get('grant_type') || '';
+
+    // Owner lane isolation (N2): live refresh tokens and live authorization codes use isolated per-grant/client buckets.
+    let rateLimited = null;
+    if (grantType === 'refresh_token') {
+      const liveGrantId = await tokens.findLiveRefreshGrantId(params.get('refresh_token') || '');
+      rateLimited = liveGrantId
+        ? limited('token', `grant:${liveGrantId}`, { lane: 'owner' })
+        : limited('token', peer, { lane: 'caller' });
+    } else if (grantType === 'authorization_code') {
+      const liveClientId = await tokens.findLiveAuthCodeClientId(params.get('code') || '');
+      rateLimited = liveClientId
+        ? limited('token', `authcode:${liveClientId}`, { lane: 'owner' })
+        : limited('token', peer, { lane: 'caller' });
+    } else {
+      rateLimited = limited('token', peer, { lane: 'caller' });
+    }
+    if (rateLimited) return rateLimited;
 
     if (grantType === 'authorization_code') {
       const clientId = params.get('client_id') || '';

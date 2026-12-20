@@ -302,12 +302,19 @@ export function createPairingService({
     await store.touchPairedBrowser(browser.id, now);
   }
 
+  async function peekLiveTokenId(token) {
+    if (typeof token !== 'string' || !token.trim()) return null;
+    if (typeof store.peekLivePairingTokenId !== 'function') return null;
+    return store.peekLivePairingTokenId(sha256Hex(token.trim()));
+  }
+
   return {
     cookieName,
     secureCookie,
     redeemPairingToken,
     authenticateBrowser,
     touchBrowser,
+    peekLiveTokenId,
     renderPairedSuccessPage: (browser, nonce) => renderPairedSuccessPage({ issuer, browser, nonce }),
     renderUnpairedPage: () => renderUnpairedPage({ issuer }),
   };

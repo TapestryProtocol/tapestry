@@ -70,10 +70,10 @@ export const OAUTH_STORE_METHODS = Object.freeze([
   'setIssuer', 'getIssuer',
   'saveClient', 'getClient', 'markClientUsed',
   'savePending', 'getPending', 'takePending', 'dropPending',
-  'saveAuthCode', 'consumeAuthCode', 'setAuthCodeGrant',
-  'createGrant', 'getGrant', 'listGrants', 'revokeGrant', 'rotateRefreshToken',
+  'saveAuthCode', 'consumeAuthCode', 'setAuthCodeGrant', 'findLiveAuthCodeClientId',
+  'createGrant', 'getGrant', 'listGrants', 'revokeGrant', 'rotateRefreshToken', 'findLiveRefreshGrantId',
   'saveAccessToken', 'getAccessToken',
-  'savePairingToken', 'consumePairingToken',
+  'savePairingToken', 'consumePairingToken', 'peekLivePairingTokenId',
   'savePairedBrowser', 'getPairedBrowserByHash', 'touchPairedBrowser', 'listPairedBrowsers', 'revokePairedBrowser',
 ]);
 
@@ -592,6 +592,13 @@ export class FileOAuthStore {
     return { revoked: false };
   }
 
+  async findLiveAuthCodeClientId(codeHash) {
+    if (typeof codeHash !== 'string' || !Object.hasOwn(this._state.authCodes, codeHash)) return null;
+    const rec = this._state.authCodes[codeHash];
+    if (!rec || rec.used === true || Date.now() >= rec.expiresAt) return null;
+    return rec.clientId || null;
+  }
+
   // ── grants ──
   async createGrant(grant) {
     const now = Date.now();
@@ -648,6 +655,16 @@ export class FileOAuthStore {
     return { grant: copy(current) };
   }
 
+  async findLiveRefreshGrantId(refreshHash) {
+    this._syncRevocations();
+    if (typeof refreshHash !== 'string' || !refreshHash) return null;
+    const now = Date.now();
+    const g = Object.values(this._state.grants).find((rec) => rec.refreshHash === refreshHash) || null;
+    if (!g || this._grantEnded(g, now)) return null;
+    if (g.refreshExpiresAt === null || now >= g.refreshExpiresAt) return null;
+    return g.id;
+  }
+
   // ── access tokens ──
   async saveAccessToken(tokenHash, record) {
     const s = this._state;
@@ -683,6 +700,14 @@ export class FileOAuthStore {
     rec.used = true;
     if (!reused) this._persist();
     return { record: copy(rec), reused };
+  }
+
+  async peekLivePairingTokenId(tokenHash) {
+    this._syncPairingTokens();
+    if (typeof tokenHash !== 'string' || !Object.hasOwn(this._state.pairingTokens, tokenHash)) return null;
+    const rec = this._state.pairingTokens[tokenHash];
+    if (!rec || rec.used === true || Date.now() >= rec.expiresAt) return null;
+    return rec.id || null;
   }
 
   async savePairedBrowser(browser) {

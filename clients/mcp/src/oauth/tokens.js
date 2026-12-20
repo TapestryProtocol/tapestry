@@ -243,10 +243,24 @@ export function createTokenService({
     };
   }
 
+  async function findLiveRefreshGrantId(refreshToken) {
+    if (typeof refreshToken !== 'string' || !refreshToken) return null;
+    if (typeof store.findLiveRefreshGrantId !== 'function') return null;
+    return store.findLiveRefreshGrantId(sha256Hex(refreshToken));
+  }
+
+  async function findLiveAuthCodeClientId(code) {
+    if (typeof code !== 'string' || !code) return null;
+    if (typeof store.findLiveAuthCodeClientId !== 'function') return null;
+    return store.findLiveAuthCodeClientId(sha256Hex(code));
+  }
+
   return {
     issueAuthorizationCode,
     exchangeAuthorizationCode,
     exchangeRefreshToken,
     verifyAccessToken,
+    findLiveRefreshGrantId,
+    findLiveAuthCodeClientId,
   };
 }

@@ -17,6 +17,7 @@
  */
 
 import http from 'node:http';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   createMcpHandler,
   requireBearerAuth,
@@ -27,7 +28,7 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createTapestryMcpFactory } from './server.js';
 import { loadHttpConfig, resolveStorePath } from './http-config.js';
 import { FileOAuthStore, assertOAuthStore } from './oauth/store.js';
-import { createRateLimiter, MAX_MCP_BODY_BYTES } from './oauth/limits.js';
+import { createRateLimiter, extractPeerKey, MAX_MCP_BODY_BYTES } from './oauth/limits.js';
 import { mapOperationsToTools } from './mapping.js';
 import { handleMetadataRequest, protectedResourceMetadataUrl } from './oauth/metadata.js';
 import { createClientRegistry } from './oauth/clients.js';
@@ -96,12 +97,16 @@ export async function startHttpServer({
   const mcpHandler = createMcpHandler(factory, { onerror: onError });
 
   let fetchDispatcher = null;
+  const peerStorage = new AsyncLocalStorage();
   const nodeHandler = toNodeHandler({
     fetch: (request, opts) => fetchDispatcher(request, opts),
   }, { onerror: onError, maxRequestBodySize: MAX_MCP_BODY_BYTES });
 
   const server = http.createServer((req, res) => {
-    void nodeHandler(req, res);
+    const remoteAddress = (req.socket && req.socket.remoteAddress) || 'unknown';
+    peerStorage.run(remoteAddress, () => {
+      void nodeHandler(req, res);
+    });
   });
 
   await new Promise((resolve, reject) => {
@@ -162,6 +167,7 @@ export async function startHttpServer({
     tokens,
     limiter: createRateLimiter(httpCfg.rateLimits || undefined),
     toolCount,
+    getPeerKey: (request) => extractPeerKey(request, peerStorage.getStore(), httpCfg.clientIpHeader),
   });
 
   // Audience verification is enforced inside tokens.verifyAccessToken (verifyTokenAudience).

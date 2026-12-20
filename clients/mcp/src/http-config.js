@@ -125,6 +125,20 @@ function parseAllowedPubkeys(raw) {
  * `--public-url` (each undefined when not given), which win over the environment. Throws a plain error naming the
  * setting at fault.
  */
+function parseClientIpHeader(raw, publicIsLoopback) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return null;
+  const name = String(raw).trim();
+  if (!/^[A-Za-z][A-Za-z0-9-]{0,63}$/.test(name)) {
+    throw new Error(`TAPESTRY_MCP_CLIENT_IP_HEADER must be a valid HTTP header name; got '${raw}'.`);
+  }
+  if (publicIsLoopback) {
+    throw new Error(
+      'TAPESTRY_MCP_CLIENT_IP_HEADER is allowed only with a non-loopback https:// TAPESTRY_MCP_PUBLIC_URL behind a trusted proxy or tunnel.',
+    );
+  }
+  return name.toLowerCase();
+}
+
 export function loadHttpConfig(env = process.env, httpArgs = {}) {
   const cli = httpArgs || {};
   const host = (cli.host || env.TAPESTRY_MCP_HOST || '127.0.0.1').trim();
@@ -144,6 +158,7 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
     );
   }
   const allowedPubkeys = parseAllowedPubkeys(env.TAPESTRY_MCP_ALLOWED_PUBKEYS);
+  const clientIpHeader = parseClientIpHeader(env.TAPESTRY_MCP_CLIENT_IP_HEADER, publicIsLoopback);
   const storePath = env.TAPESTRY_MCP_OAUTH_STORE && env.TAPESTRY_MCP_OAUTH_STORE.trim()
     ? env.TAPESTRY_MCP_OAUTH_STORE.trim()
     : null;
@@ -153,6 +168,7 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
     port,
     publicUrl,
     allowedPubkeys,
+    clientIpHeader,
     storePath,
     accessTokenTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_ACCESS_TOKEN_TTL_SEC, 'TAPESTRY_MCP_ACCESS_TOKEN_TTL_SEC', 3600),
     refreshTokenTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_REFRESH_TOKEN_TTL_SEC, 'TAPESTRY_MCP_REFRESH_TOKEN_TTL_SEC', 2592000),
