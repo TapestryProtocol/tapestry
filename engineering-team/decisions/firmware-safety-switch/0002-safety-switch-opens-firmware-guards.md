@@ -345,3 +345,15 @@ Writing the tests turned up four places where the decision above was silent, or 
 4. **delete-set's dry run** gets the same `load-bearing` refusal as delete-concept's and delete-node's. Decision 3 named only those two, but delete-set takes `dryRun` too.
 
 Also confirmed, with no change to the decision: while safety is off, no answer says anything about safety, the `load-bearing` refusals included (Decision 5's last line). A load-bearing refusal says what relies on the item, not why the write reached it.
+
+## Amendment 2 (Review, 2026-12-20; the Architect's choice, for the owner to ratify at the review gate): the list counts as a use while safety is on, and what export can send
+
+Review round 1 found two places where this ADR said less than the code does. Each is ruled here.
+
+1. **Amendment 1 item 1 applies only while firmware safety is off.** Item 1 said that with safety on nothing changes, because "the firmware lock refuses them first". That doesn't hold for delete-concept, whose lock asks only about the header, while the `listed` read checks the address of every part it would delete. So on an instance whose list names a concept's core nodes but not its header, leaving the list out let delete-concept delete a concept that staging refuses `in-use`, with safety on. AC-1 allows no such change.
+   - **The rule:** the `listed` read leaves out the installed-firmware graph only while firmware safety is off. With safety on, the read is exactly staging's, and the list counts as a use, as before.
+   - With safety off, item 1 stands as written.
+   - *Implementation:* in `_removal.js`'s `listed` read, pass `$installed` as `null` while `FS.firmwareLocked()`, and write the clause as `($installed IS NULL OR e.uuid IS NULL OR e.uuid <> $installed)`.
+2. **export nostr can send an opened edit to firmware's element.** With safety off, renaming firmware's element, or changing a section that only its json tag holds, makes the node differ from its letter, and update-node says so with `letterOutOfDate`. Firmware's elements are the assistant's kind-39999 letters, and export nostr has no firmware test (`classOf` in `src/operations/catalog/export/_letters.js`). So its `node`, `graph` or `everything` scope would sign the edited element under the assistant's key and send it to the relays. Only two things stop that: the publish switch keeping the instance local-only, or the element sitting in one of the owner's protected concepts.
+   - The story puts publishing firmware edits out of scope. This ADR doesn't close the path, and it doesn't decide that sending is fine either.
+   - **The rule:** the path is recorded, not changed. The decision is ledger row `2026-12-20-export-sends-opened-firmware-edits`: either export nostr leaves firmware's elements out, or sending them is decided to be fine.
