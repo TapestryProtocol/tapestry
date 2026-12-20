@@ -4,7 +4,7 @@
 **Date:** 2026-12-09
 
 > Every word the Explorer says. This is the words file of the Tapestry Explorer design guide, and it binds during engineering review with that guide. It honors the product team's language guardrails.
-> Screens: [round 3 on the design canvas](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#page-round3)
+> Screens: [round 3 on the design canvas](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#page-round3), and for the picture "Concept headers only" the clickable page [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html)
 
 Contents: 1 What this file is · 2 The language rules · 3 The terms · 4 Fixed sentences, by family · 5 The strings table · 6 Words outside the string families · 7 Samples and inferred values · 8 Wording calls.
 
@@ -30,13 +30,13 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | RL | a line under a reason | RL1 to RL6 | 4.2 |
 | RA | the wording in Advanced | RA1 to RA15 | 4.3 |
 | TL | a tier line | TL1 to TL9 | 4.4 |
-| RT | a sentence the Explorer builds by rule for a relationship type | RT1 to RT13 | 4.5 |
+| RT | a sentence the Explorer builds by rule for a relationship type | RT1 to RT17 | 4.5 |
 | NW | a sentence for a node that is not a word | NW1 to NW8 | 4.6 |
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
-| X | every other string | X1 to X243 | 5 |
+| X | every other string | X1 to X268 | 5 |
 | CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task | 4.9 |
-| L | twenty-five more strings, numbered on their own: eleven accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L25 | 4.8 and 5 |
+| L | thirty more strings, numbered on their own: sixteen accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L30 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
 | B | words that a behavior of the design guide holds, with no row in a table of strings. A B id has the number of that behavior | B1, B13, B24, B27, B34 | 6.1, 6.2, 6.3, 6.5, 6.6 |
 
@@ -473,10 +473,19 @@ A relationship type shows as the graph stores it, in mono capitals. A plain sent
 | RT11 | IS_THE_CORE_GRAPH_FOR, from a node to a concept header | "{node} is the core nodes graph of the concept **{concept}**." |
 | RT12 | IS_A_PROPERTY_OF, from a property to its parent | "{property} sits under {parent} in the property tree." |
 | RT13 | a JSON Schema's summary, on the JSON Schema node's page | "In the section {concept key}, it requires {n} fields: {names}. It names {m} more: {names}." |
+| RT14 | SUBSUMES, from concept A to concept B: a line of the picture "Concept headers only", which the Explorer works out when read | "Every element of {b} is an element of {a}." |
+| RT15 | HAS_INSTANCE, from concept A to concept B, worked out the same way | "{b} is an element of {a}." |
+| RT16 | PROVIDES_VALUES_FOR, from concept A to concept B, worked out the same way, where A's superset ENUMERATES at least one property of B | "The elements of {a} are the allowed values of {n} properties of {b}." · "The elements of {a} are the allowed values of 1 property of {b}." |
+| RT17 | PROVIDES_VALUES_FOR, where A's superset ENUMERATES the JSON Schema node of B and no property of B | "The superset of {a} enumerates the JSON Schema of {b}." |
 
 - RT1 stays true when a value is no link. Real: "reportsTo is set to take its values from the concept **grok bot**."
 - RT2 says only what the graph holds. No sentence says that the JSON Schema takes its values from the concept. In both real cases the JSON Schema holds a fixed list of its own (B17).
 - RT13, real: "In the section dog, it requires 2 fields: slug and name. It names 1 more: breed."
+- RT14 to RT17 serve only the lines of the picture "Concept headers only" (design guide B22). The picture reads no stored relationship of these three types. It works out each line from the graph, and these sentences with it (PRD D63). {a} and {b} are the names of the two concepts, A and B.
+- RT14, real: "Every element of irish setter is an element of dog." RT15, real: "irish setter is an element of dog breed." RT16, real: "The elements of grok bot are the allowed values of 1 property of memory fact."
+- {n} in RT16 counts the properties of B that A's superset ENUMERATES. An ENUMERATES to the JSON Schema node of B adds nothing to it. With no property, RT17 stands instead.
+- RT17 says only what the graph holds, as RT2 does. No sentence says that the JSON Schema takes its values from the concept (PRD D75). Real: "The superset of dog breed enumerates the JSON Schema of dog." On 2026-12-19 five lines took it: concept header to word, graph type to graph, json data type to property, relationship type to relationship, and dog breed to dog.
+- RT14 to RT17 name each concept by its name alone, with no "the concept" before it and no bold. That is against rule 2.5, and the owner approved these words as drafted on 2026-12-19 (PRD D75). Each names two cards of the picture. The strings X254 to X257, X264, and the accessible names L26 and L27 do the same.
 - No sentence exists for HAS_TAG, FOLLOWS, AUTHORS, CORRESPONDS_TO, REFERENCES or SOURCED_FROM.
 
 ### 4.6 Nodes that are not words (NW), and nodes with no name
@@ -545,18 +554,23 @@ A control whose visible word repeats on a page has an accessible name with its o
 | L6 | the search panel | "Search results for “{words}”", where {words} is what the reader typed |
 | L7 | the box of a stored text in Advanced | "The {place} of {name}", where {place} is json tag node, tapestryValue or Tapestry JSON, and {name} is the node's name |
 | L8 | the box of a picture, which scrolls | "Picture of {name}", where {name} is as in X189: "the whole graph", a tapestry or a concept |
-| L10 | a dashed line between two concepts in a picture | "{a} and {b} are joined through a property or a set.", where {a} and {b} are the names of the two concepts |
-| L11 | the plot of a picture at "Fit all" | "All {n} concepts of {name}, drawn small", where {name} is as in X189 |
+| L10 | a dashed line between two concepts in a picture. In "Concept headers only" every line takes L26 instead | "{a} and {b} are joined through a property or a set.", where {a} and {b} are the names of the two concepts |
+| L11 | the plot of a picture at "Fit all". The plot of "Concept headers only" takes L29 instead | "All {n} concepts of {name}, drawn small", where {name} is as in X189 |
 | L13 | the list panel, a region | "List of the {table} of {concept}", as in "List of the Elements of custom nip" |
 | L14 | the graph picker | "Choose a graph" |
 | L24 | the text button X184 under a header in a picture | "{words}, {concept}", the button's words and then the header's concept, as in "Takes values from itself · 1 property, grok bot" |
 | L25 | a link to a tag node in the row "Tag nodes" of Advanced | "{name} · {value}", the link's words and then the tag's value as the row draws it, cut, as in "d tag node of JSON schema for the concept of written content · written-content-schema" |
+| L26 | the line target of a line in the picture "Concept headers only" | "{head}. {sentence}", where {head} is the line's X264 and {sentence} is its RT14 to RT17, as in "dog breed provides values for dog. The superset of dog breed enumerates the JSON Schema of dog." |
+| L27 | a count on a card in the picture "Concept headers only" (X252, X253), a toggle button | "{name} {words}", the card's concept and then the count's words, as in "word subsumes 61 concepts" |
+| L28 | the text button X258 on a card | "{words}, {concept}", the button's words and then the card's concept, as in "Has itself as an instance, concept header" |
+| L29 | the plot of the picture "Concept headers only" at "Fit all" | "All {n} concept headers of {name} and their lines, drawn small", where {name} is as in X189 |
+| L30 | the link of one relationship in the preview of a line of "Concept headers only" | "{type} from {from} to {to}", the type as stored and the names of its two ends, as in "ENUMERATES from superset for the concept of dog breeds to JSON schema for the concept of dogs" |
 
 - A row with no description has no triangle.
 - AN9 has one exception. Where the link's own words equal the target's name, capitals aside, the accessible name is the link's words alone. A link "the canonical-measure principle" that opens "The canonical-measure principle" reads its words once.
 - The accessible name of the switch is the whole of X124, as in "Seen from: custom nip".
 - The accessible name of the trail is X12.
-- A solid line in a picture has no L id. Its accessible name is the RT sentence of its type (section 4.5), with the names filled in and no bold. No picture of the first version draws a solid line whose type has no RT sentence.
+- A solid line in a picture has no L id. Its accessible name is the RT sentence of its type (section 4.5), with the names filled in and no bold. No picture of the first version draws a solid line whose type has no RT sentence. In the picture "Concept headers only" every line, solid, dotted or dashed, takes L26.
 - The visible word "Close" has one row, X194, for the preview panel. The same word stands on the close control of the list panel (AN6) and of the terms panel (L5).
 
 
@@ -943,7 +957,7 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 
 One row for each string, or for each small group of labels that sit together. "Where it stands" says where the string shows. A string with no fill slot has "none".
 
-The rows keep the order of the screens, in twenty groups. Nine X ids stand out of number order: X212 is in 5.2, X213 in 5.5, X242 in 5.9, X243 in 5.10, X247 in 5.12, X241 in 5.13, and X244 to X246 in 5.16. Fourteen L ids stand beside the rows they belong with: L12 in 5.6, L20 in 5.8, L16 and L17 in 5.10, L1, L19 and L21 in 5.12, L22 in 5.16, L9 in 5.17, L23, L18 and L15 in 5.19, and L2 and L3 in 5.20. The other eleven L ids are accessible names, in section 4.8.
+The rows keep the order of the screens, in twenty-one groups. Nine X ids stand out of number order: X212 is in 5.2, X213 in 5.5, X242 in 5.9, X243 in 5.10, X247 in 5.12, X241 in 5.13, and X244 to X246 in 5.16. Fourteen L ids stand beside the rows they belong with: L12 in 5.6, L20 in 5.8, L16 and L17 in 5.10, L1, L19 and L21 in 5.12, L22 in 5.16, L9 in 5.17, L23, L18 and L15 in 5.19, and L2 and L3 in 5.20. The other sixteen L ids are accessible names, in section 4.8.
 
 | Group | Ids |
 |---|---|
@@ -967,6 +981,7 @@ The rows keep the order of the screens, in twenty groups. Nine X ids stand out o
 | 5.18 Panels | X191 to X195 |
 | 5.19 Advanced | X196 to X203, L23, X204 to X207, L18, X208 to X210, L15, X211 |
 | 5.20 The sheets and the trail screen | X214, X215, L2, L3, X216 to X240 |
+| 5.21 The picture "Concept headers only" | X248 to X268 |
 
 ### 5.1 Frame
 
@@ -1299,7 +1314,7 @@ See [R3-DogPictureMain](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboa
 | X184 | text button under a header whose concept takes values from itself. Its accessible name is L24 | "Takes values from itself · {n} properties" · "Takes values from itself · 1 property" | real: grok bot, 1, the property reportsTo. In the picture of the tapestry bot team three concepts carry the button: grok bot, memory fact and ruling (inferred for the concept ruling) |
 | X185 | line over the picture of the whole graph | "Select a concept to see its lines to other concepts." | none |
 | X186 | relationship types as choice buttons in the foot of a graph's picture | "IS_THE_CONCEPT_FOR" · "IS_A_SUPERSET_OF" · "HAS_ELEMENT" | none |
-| L9 | heading over the relationship types X186 in the foot of a graph's picture | "Relationship types" | none |
+| L9 | heading over the relationship types X186 in the foot of a graph's picture, and over X251 in the foot of "Concept headers only" | "Relationship types" | none |
 | X187 | preview of a join inside a tapestry, one line for each property | "The tapestry's own list names this relationship." · "The tapestry's own list does not name this relationship." | none |
 | X188 | under a picture, with the link "Open {table}" | "{table} holds the same content as a table." | {table}: Concepts, Sets, Properties or Core nodes |
 | X189 | a picture's box while the Explorer reads the picture | "Drawing the picture of {name}…" | {name}: "the whole graph", a tapestry or a concept |
@@ -1380,6 +1395,39 @@ These strings stand on the canvas only: on the three sheets and on the trail scr
 | X240 | `R3-Addresses`, headings | "Form" · "Address" · "It opens" | none |
 
 The sheets write no rule. A row names its specimen. A row of R3-Marks also names what its mark compares.
+
+### 5.21 The picture "Concept headers only"
+
+The second picture of a graph's tab "Picture" (design guide B22). See the clickable page [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html), states 1 to 15. The owner approved these words as drafted on 2026-12-19 (PRD D75). This picture also uses X79, X180, X181, X183, X184 with L24, X189, X190, X194, L8 and L9 as the other pictures do. Its line preview uses RT1 to RT4, and its lines' sentences RT14 to RT17.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X248 | choice links under the title of the picture card of a graph: the whole graph or a tapestry | "Concepts with their supersets" · "Concept headers only" | none. The first is the picture round 3 drew, and the card opens on it |
+| X249 | line under the choice links, in "Concept headers only" | "Every line shows. Select a concept to pick out its lines." | none. "Concepts with their supersets" keeps X185 |
+| X250 | legend in the foot of "Concept headers only": one item beside each sample line, then a last item | "Solid line: subsumes." · "Dotted line: has as an instance." · "Dashed line: provides values for." · "Each line runs from the concept that does it to the other, and its head points at the other." | none. It stands in the place of X182 |
+| X251 | relationship types as choice buttons in the foot of "Concept headers only", under L9 | "SUBSUMES" · "HAS_INSTANCE" · "PROVIDES_VALUES_FOR" | none. All three open pressed |
+| X252 | the count on a card whose lines of one kind leave it and fold. Its accessible name is L27 | "subsumes {n} concepts" · "has {n} concepts as instances" · "provides values for {n} concepts" | {n}: the lines that fold. Real: word, "subsumes 61 concepts"; concept header, "has 91 concepts as instances" |
+| X253 | the count on a card whose lines of one kind arrive at it and fold. Its accessible name is L27 | "is subsumed by {n} concepts" · "is an instance of {n} concepts" · "takes values from {n} concepts" | {n}: as X252. No concept on the owner's instance had one on 2026-12-19 |
+| X254 | under a count of X252, when 5 or fewer concepts in view are left out | "Not under {name}: {names}" · "Not an instance of {name}: {names}" · "Takes no values from {name}: {names}" | {name}: the card's concept. {names}: the concepts left out, in name order, with commas. Real: "Not under word: graperank, ruling, web of trust" |
+| X255 | under a count of X252, when no concept in view is left out | "Every other concept here is under {name}." · "Every other concept here is an instance of {name}." · "Every other concept here takes values from {name}." | {name}: the card's concept. Real: "Every other concept here is an instance of concept header." |
+| X256 | under a count of X253, when 5 or fewer concepts in view are left out | "Doesn't subsume {name}: {names}" · "Doesn't have {name} as an instance: {names}" · "Provides no values for {name}: {names}" | as X254 |
+| X257 | under a count of X253, when no concept in view is left out | "Every other concept here subsumes {name}." · "Every other concept here has {name} as an instance." · "Every other concept here provides values for {name}." | as X255 |
+| X258 | text button on a card whose concept has itself as an instance. Its accessible name is L28 | "Has itself as an instance" | none. Real: concept header |
+| X259 | heading of the band at the foot of the picture, over the cards with no line of their own | "{n} concepts with no line of their own" · "1 concept with no line of its own" | {n}: the cards in the band. Real: 28 on the whole graph |
+| X260 | caption under X259, when a count on any card folds lines | "A count on a card above may stand for their lines." | none |
+| X261 | heading over the cards when no line joins any two concepts in view | "No line joins any two of these concepts." | none. It stands in the place of X259, and every card stands under it |
+| X262 | the picture's box, the picture failed, with the link "Open Concepts" | "The Explorer could not draw this picture. Concepts lists the same concepts as a table." | none. It stands in the place of X45 |
+| X263 | last line of the foot of "Concept headers only", with the link "Open Concepts" | "Concepts lists these concepts as a table." | none. It stands in the place of X188 |
+| X264 | title of the preview of a line | "{a} subsumes {b}" · "{a} has {b} as an instance" · "{a} provides values for {b}" | {a}: the concept the line runs from. {b}: the concept it runs to. Real: "dog breed provides values for dog" |
+| X265 | a concept's preview in this picture: a block title, then a label over each kind of line the concept has | "Its lines in this picture" · "Subsumes" · "Subsumed by" · "Has as instances" · "An instance of" · "Provides values for" · "Takes values from" | none. Under each label stand the names of the concepts at the line's other end, each a link. Real: dog breed, "Has as instances" irish setter and "Provides values for" dog |
+| X266 | that block, for a concept with no line of its own | "No line of its own in this picture." | none |
+| X267 | that block, under a label, in the place of the names, for the lines a count folds | "{n} concepts, in the count on its card" | {n}: as X252. Real: word, under "Subsumes", "61 concepts, in the count on its card" |
+| X268 | a line's preview, title over the relationships behind the line | "Behind this line" | none. One row for each relationship: its type as stored, a link whose accessible name is L30, and its sentence RT1 to RT4 |
+
+- X253's first form holds "is" followed by "by", the sign of the passive voice (rule 2.3). It had its second reading. The card's concept is the one the lines arrive at, so the form keeps it as the subject.
+- X251 shows the three types in mono capitals, the form a stored relationship type takes. The graph stores no relationship of these types (PRD D63), so rule 2.11 does not cover them, and they break rule 2.7. They keep that form because the three declared types are named so, and a reader who meets SUBSUMES in a query or a description reads the same word. The owner approved these words as drafted on 2026-12-19 (PRD D75).
+- In X250, X252 to X258, X264 and X265, and in L26 to L28 through them, "instance" is the word of HAS_INSTANCE: a concept whose header is an element of another concept's superset. Term T50 uses "instance" for an installation of the product. The two senses never meet in one string, as with "part" in rule 2.4.
+- The names under a count follow the rule of PRD D65 for leaving lines and of D71 for arriving ones: for SUBSUMES, the concepts not reached at any depth, and for the other two kinds, the concepts with no such line. Past 5 the card names none, and the count's preview lists the concepts it stands for.
 
 ## 6. Words outside the string families
 
@@ -1568,3 +1616,4 @@ This section lists the calls that are about words. A call on looks or behavior c
 | A link in text names its own words and then its target's name, and keeps its words alone where the two are equal, capitals aside. | AN9 | The target's name alone. |
 | The Explorer keeps a caption for a link whose target sits outside the source concept, and no screen draws it. | X143 | A screen that draws it, or no such caption. |
 | The caption on the author stands under every value of "Author on record", "No author recorded" included. | X202 | The caption only where an author is on record. |
+| The words of the picture "Concept headers only". Approved by the owner as drafted on 2026-12-19 (PRD D75), the sentence of a line through a JSON Schema included. | X248 to X268, RT14 to RT17, L26 to L30 | "The elements of {a} are the allowed values of {b}." for a line through a JSON Schema, which the owner turned down. |
