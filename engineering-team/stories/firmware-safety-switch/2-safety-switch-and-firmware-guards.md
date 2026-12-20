@@ -1,6 +1,6 @@
 # Story 2: The owner's safety switch, and the graph operations' firmware guards follow it
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-20
 **Type:** Feature
 
@@ -117,4 +117,4 @@ Left to the Architect, not product questions (the design leaves them to the buil
 
 - ADR: `engineering-team/decisions/firmware-safety-switch/0002-safety-switch-opens-firmware-guards.md`
 - Test plan: `engineering-team/stories/firmware-safety-switch/2-safety-switch-and-firmware-guards.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/firmware-safety-switch/2-safety-switch-and-firmware-guards.md`

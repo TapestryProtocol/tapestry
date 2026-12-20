@@ -1,6 +1,6 @@
 # ADR 0002: The owner's safety switch, and the graph operations' firmware guards follow it
 
-**Status:** Accepted (David, 2026-12-20); Amendment 1 ratified (David, 2026-12-20, at the test gate: "Approve the tests"; the Architect's choice)
+**Status:** Accepted (David, 2026-12-20); Amendment 1 ratified (David, 2026-12-20, at the test gate: "Approve the tests"; the Architect's choice); Amendment 2 ratified (David, 2026-12-20, at the review gate: "Proceed"; the Architect's choice, revised after review round 2)
 **Date:** 2026-12-20
 **Story:** `engineering-team/stories/firmware-safety-switch/2-safety-switch-and-firmware-guards.md`
 
