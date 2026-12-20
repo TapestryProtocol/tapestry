@@ -1,6 +1,6 @@
 # Story 10: A pressed choice's count bar shows while its count reads
 
-**Status:** Approved
+**Status:** In Progress
 **Created:** 2026-12-20
 **Type:** Bug
 
@@ -38,3 +38,8 @@ None. This story changes only how the Explorer page looks. It reads and writes n
 - ADR: none (Architecture skipped, Open question 1)
 - Test plan: `engineering-team/stories/tapestry-explorer-read/10-a-pressed-choices-count-bar-shows.test-plan.md`
 - Review: (filled in after Review phase)
+
+## Deviations
+
+- **The fix is one rule, `.explorer .explorer-choice[aria-pressed="true"] .explorer-bar { background: var(--surface-card); }`,** after the pressed choice's rule in `explorer.css`. It sets the colour alone, so the bar keeps its size, its radius and `aria-hidden`. Of the design system's grounds and edges, only the card ground stands apart from the muted ground in both looks: the card ground measures 1.13:1 in Light and 1.35:1 in Dark (the guide's row 60, from the tokens' HSL values), the hairline 1.25:1 and 1.00:1, the page ground 1.02:1 and 1.52:1. `--text-muted` would stand at 4.42:1 and 4.92:1, which draws a placeholder as heavily as text.
+- **A departure from the product team's design guide, carried to them by OPEN.md row `2026-12-20-pressed-choice-bar-takes-card-ground`.** The guide's Skeleton piece draws every bar in `--surface-muted` and says that bars stand on a card only (`product-team/guides/tapestry-explorer-design-guide.md:950`), yet its Choice button piece puts a bar inside a pressed choice, on the muted ground (`:805`, `:807`). This epic's book closed on 2026-12-13, so its close cannot carry the row.
