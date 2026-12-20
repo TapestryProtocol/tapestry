@@ -41,5 +41,5 @@ None. This story changes only how the Explorer page looks. It reads and writes n
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-read/0009-the-top-bar-takes-the-design-shells-look-and-its-wordmark-goes-home.md` (supersedes in part `tapestry-explorer-read/0001` Decisions 4 and 7, and `tapestry-explorer-finish/0003`'s Dark wordmark)
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/tapestry-explorer-read/9-the-explorers-top-bar-matches-the-treasure-maps.test-plan.md`
 - Review: (filled in after Review phase)

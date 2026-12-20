@@ -21,7 +21,7 @@
  *        P30) no class or attribute set on the document element.                  [ADR Decisions 2, 3, 5, 7; D3]
  *   S5 - an OPEN ledger row under ledger/ asks to sync ui/src/pages/explorer/ds/ from the brand repository.
  *                                                                                   [ADR Decision 7, Consequences]
- *   S6 - the Explorer takes Button, Card and Wordmark from ./ds/, and builds no stand-in.          [ADR Decision 7]
+ *   S6 - the Explorer takes Button and Card from ./ds/, mounts no Wordmark (ADR 0009), builds no stand-in. [ADR Decision 7]
  *   S7 - the pages take their words from src/lib/explorerWords.js: every Explorer file outside ds/ that shows words
  *        imports it, the page or the frame among them, and no such file retypes a string WORDS or FILLS holds.
  *                                                                                              [ADR Decision 8]
@@ -216,6 +216,9 @@ const ADDRESSES = [
 // Decision 6): one file sends every change, as a POST, and no other file names a method but GET.
 const WRITER = 'ui/src/pages/explorer/useChange.js';
 const DS_PIECES = ['Button', 'Card', 'Wordmark'];
+// The pieces the page mounts. The top bar's wordmark is the design shell's home link, so the page mounts no Wordmark
+// (ADR tapestry-explorer-read/0009 Decisions 2 and 4); a Wordmark of its own is still a stand-in.
+const DS_MOUNTED = ['Button', 'Card'];
 const CODE_FILE = /\.(jsx?|mjs|cjs|tsx?)$/;
 const NL = String.fromCharCode(10);
 
@@ -745,7 +748,7 @@ test('S5: an OPEN ledger row under ledger/ asks to sync ui/src/pages/explorer/ds
 // S6: the design system's pieces
 // =================================================================================================================
 
-test('S6: the Explorer takes Button, Card and Wordmark from ./ds/, and builds no stand-in', () => {
+test('S6: the Explorer takes Button and Card from ./ds/, imports no ./ds/Wordmark (ADR tapestry-explorer-read/0009), and builds no stand-in', () => {
   needExplorerFolder();
   const outside = filesUnder(EXPLORER_DIR).filter((f) => CODE_FILE.test(f) && !isUnder(f, DS_DIR));
   const fromDs = new Set();
@@ -776,9 +779,10 @@ test('S6: the Explorer takes Button, Card and Wordmark from ./ds/, and builds no
       if (declared) wrong.push(`${rel(f)}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1} declares its own ${n.name.text}`);
     });
   }
-  const missing = DS_PIECES.filter((p) => !fromDs.has(p));
+  const missing = DS_MOUNTED.filter((p) => !fromDs.has(p));
   if (missing.length) wrong.push(`no Explorer file imports ${missing.map((p) => `./ds/${p}`).join(', ')}`);
-  assert(wrong.length === 0, `${ADR} Decision 7 (the page mounts Button, Card and Wordmark from ds/ as they are, and builds no stand-in); plan S6 and "The page and its pieces": ${unique(wrong).join('; ')}`);
+  if (fromDs.has('Wordmark')) wrong.push('an Explorer file imports ./ds/Wordmark, but the top bar mounts the design shell\'s home link and no Wordmark (ADR tapestry-explorer-read/0009 Decisions 2 and 4)');
+  assert(wrong.length === 0, `${ADR} Decision 7 as ADR tapestry-explorer-read/0009 Decision 4 leaves it (the page mounts Button and Card from ds/ as they are, and builds no stand-in); plan S6 and "The page and its pieces": ${unique(wrong).join('; ')}`);
 });
 
 // =================================================================================================================
