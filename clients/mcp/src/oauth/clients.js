@@ -558,9 +558,16 @@ export function createClientRegistry({
       && matchesRegisteredRedirect(allowedRedirects, client.redirect_uris, redirectUri);
   }
 
+  async function markClientAuthorized(clientId) {
+    if (typeof clientId === 'string' && clientId && typeof store.markClientAuthorized === 'function') {
+      await store.markClientAuthorized(clientId, Date.now());
+    }
+  }
+
   return {
     registerDynamicClient,
     resolveClient,
     hasExactRedirectUri,
+    markClientAuthorized,
   };
 }

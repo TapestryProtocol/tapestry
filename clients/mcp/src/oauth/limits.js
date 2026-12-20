@@ -1,18 +1,23 @@
 /**
- * Per-caller request limits with isolated owner lanes (N2; ADR mcp-server/0003 Decision 7, ADR mcp-server/0006).
+ * Per-caller request limits with isolated owner lanes (ADR mcp-server/0003 Decision 7, ADR mcp-server/0006).
  *
  * Each OAuth route keeps two separate bounded token-bucket maps:
  *   - `owner`: keyed by a verified, live owner credential (`paired:<browserId>`, `grant:<grantId>`,
- *     `authcode:<clientId>`, `pair:<tokenId>`). An unauthenticated flood cannot touch or evict these buckets.
+ *     `authcode:<clientId>`, `pair-get:<tokenId>:peer:<ip>`, `pair-post:<tokenId>:peer:<ip>`). An unauthenticated
+ *     flood cannot touch or evict these buckets.
  *   - `caller`: keyed by peer address (`peer:<ip>`, from socket remoteAddress by default; never trusts forwarded
  *     headers unless `TAPESTRY_MCP_CLIENT_IP_HEADER` is explicitly set to an allowlisted single-value proxy header on
- *     a loopback-bound server with a non-loopback `https://` public URL). IPv6 addresses are grouped by `/64` so one
- *     subnet cannot fill the table. Bounded at `maxCallerBuckets` using refilled-bucket pruning + LRU eviction (no
- *     shared overflow bucket that could be poisoned to lock out fresh honest callers).
+ *     a loopback-bound server with a non-loopback `https://` public URL). IPv6 addresses are grouped by `/64` by
+ *     default (and `/48` for `/oauth/register`) so address or subnet rotation within an allocation shares one key.
+ *     Bounded at `maxCallerBuckets` using refilled-bucket pruning, highest-remaining-tokens eviction (tie-break:
+ *     LRU), and a bounded two-generation rotating Bloom filter that remembers evicted exhausted keys across the
+ *     current rate-limit window so churning many decoy addresses cannot reset an exhausted caller's bucket without
+ *     locking out fresh honest callers.
  *
  * Replaceable alone: anything with `take(route, key, { lane }) => { ok, retryAfterSec }` will do.
  */
 
+import crypto from 'node:crypto';
 import net from 'node:net';
 
 export const LIMITED_ROUTES = Object.freeze(['pair', 'register', 'authorize', 'consent', 'token']);
@@ -43,6 +48,10 @@ export const MAX_OAUTH_BODY_BYTES = 16 * 1024;
 
 const DEFAULT_MAX_CALLER_BUCKETS = 1024;
 const DEFAULT_MAX_OWNER_BUCKETS = 256;
+const EXHAUSTED_BLOOM_BYTES = 16384; // 131,072 bits per generation
+const EXHAUSTED_BLOOM_MASK = EXHAUSTED_BLOOM_BYTES * 8 - 1;
+const EXHAUSTED_ROTATE_MS = 30_000;
+const EXHAUSTED_MAX_ENTRIES = 12_000;
 
 function parseIpv4ToWords(ip) {
   const parts = ip.split('.');
@@ -91,9 +100,9 @@ function parseIpv6Words(ip) {
  * Canonicalize a remote IP address for caller bucketing:
  * - Unwraps IPv4-mapped IPv6 (`::ffff:a.b.c.d` and hex form) to IPv4.
  * - Preserves IPv6 loopback (`::1`).
- * - Groups all other IPv6 addresses to their `/64` prefix (`w0:w1:w2:w3::/64`) so one host cannot rotate addresses.
+ * - Groups all other IPv6 addresses to their `/64` prefix by default (or `/48` when `{ ipv6Prefix: 48 }`).
  */
-export function normalizeRemoteAddress(addr) {
+export function normalizeRemoteAddress(addr, { ipv6Prefix = 64 } = {}) {
   if (typeof addr !== 'string' || !addr.trim()) return 'unknown';
   const clean = addr.trim().toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
   if (!clean) return 'unknown';
@@ -112,6 +121,9 @@ export function normalizeRemoteAddress(addr) {
       if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0xffff) {
         return `${(g[6] >>> 8) & 0xff}.${g[6] & 0xff}.${(g[7] >>> 8) & 0xff}.${g[7] & 0xff}`;
       }
+      if (ipv6Prefix === 48) {
+        return `${g[0].toString(16)}:${g[1].toString(16)}:${g[2].toString(16)}::/48`;
+      }
       return `${g[0].toString(16)}:${g[1].toString(16)}:${g[2].toString(16)}:${g[3].toString(16)}::/64`;
     }
   }
@@ -122,18 +134,18 @@ export function normalizeRemoteAddress(addr) {
  * Derive the caller's peer key for rate limiting.
  * By default (`clientIpHeader` null), uses ONLY the socket remote address and ignores all forwarded headers.
  * When `clientIpHeader` is explicitly configured (an allowlisted proxy-overwritten header such as `CF-Connecting-IP`
- * on a loopback-bound server), reads the rightmost non-empty value and normalizes IPv6 to `/64`.
+ * on a loopback-bound server), reads the rightmost non-empty value and normalizes IPv6 to the requested prefix.
  */
-export function extractPeerKey(request, remoteAddress, clientIpHeader = null) {
+export function extractPeerKey(request, remoteAddress, clientIpHeader = null, opts = {}) {
   if (clientIpHeader && request && request.headers) {
     const raw = request.headers.get(clientIpHeader);
     if (typeof raw === 'string' && raw.trim()) {
       const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
       const rightmost = parts.length > 0 ? parts[parts.length - 1].slice(0, 64) : '';
-      if (rightmost) return normalizeRemoteAddress(rightmost);
+      if (rightmost) return normalizeRemoteAddress(rightmost, opts);
     }
   }
-  return normalizeRemoteAddress(remoteAddress);
+  return normalizeRemoteAddress(remoteAddress, opts);
 }
 
 function refillBucket(b, t) {
@@ -148,20 +160,83 @@ function pruneFullBuckets(map, t) {
   }
 }
 
+function bloomIndices(salt, route, key) {
+  const d = crypto.createHash('sha256').update(salt).update(route).update('\0').update(key).digest();
+  return [
+    ((d[0] << 16) | (d[1] << 8) | d[2]) & EXHAUSTED_BLOOM_MASK,
+    ((d[3] << 16) | (d[4] << 8) | d[5]) & EXHAUSTED_BLOOM_MASK,
+    ((d[6] << 16) | (d[7] << 8) | d[8]) & EXHAUSTED_BLOOM_MASK,
+  ];
+}
+
+function bloomAdd(bits, indices) {
+  for (const idx of indices) bits[idx >>> 3] |= (1 << (idx & 7));
+}
+
+function bloomHas(bits, indices) {
+  if (!bits) return false;
+  for (const idx of indices) {
+    if ((bits[idx >>> 3] & (1 << (idx & 7))) === 0) return false;
+  }
+  return true;
+}
+
 export function createRateLimiter(
   perMinute = DEFAULT_RATE_LIMITS,
   now = () => Date.now(),
   { maxCallerBuckets = DEFAULT_MAX_CALLER_BUCKETS, maxOwnerBuckets = DEFAULT_MAX_OWNER_BUCKETS } = {},
 ) {
+  const bloomSalt = crypto.randomBytes(16);
   const routes = new Map();
   for (const route of LIMITED_ROUTES) {
     const capacity = perMinute[route];
     routes.set(route, {
+      name: route,
       capacity,
       refillPerMs: capacity / 60000,
       owner: new Map(),
       caller: new Map(),
+      exhaustedEpoch: null,
+      currExhausted: null,
+      currExhaustedCount: 0,
+      prevExhausted: null,
     });
+  }
+
+  function rotateExhausted(state, t) {
+    const epoch = Math.floor(t / EXHAUSTED_ROTATE_MS);
+    if (state.exhaustedEpoch === null) {
+      state.exhaustedEpoch = epoch;
+      return;
+    }
+    const delta = epoch - state.exhaustedEpoch;
+    if (delta <= 0) return;
+    if (delta === 1) {
+      state.prevExhausted = state.currExhausted;
+      state.currExhausted = null;
+      state.currExhaustedCount = 0;
+    } else {
+      state.prevExhausted = null;
+      state.currExhausted = null;
+      state.currExhaustedCount = 0;
+    }
+    state.exhaustedEpoch = epoch;
+  }
+
+  function recordExhausted(state, key, t) {
+    rotateExhausted(state, t);
+    if (state.currExhaustedCount >= EXHAUSTED_MAX_ENTRIES) return;
+    if (!state.currExhausted) state.currExhausted = new Uint8Array(EXHAUSTED_BLOOM_BYTES);
+    bloomAdd(state.currExhausted, bloomIndices(bloomSalt, state.name, key));
+    state.currExhaustedCount += 1;
+  }
+
+  function isRememberedExhausted(state, key, t) {
+    if (!state.currExhausted && !state.prevExhausted) return false;
+    rotateExhausted(state, t);
+    if (!state.currExhausted && !state.prevExhausted) return false;
+    const indices = bloomIndices(bloomSalt, state.name, key);
+    return bloomHas(state.currExhausted, indices) || bloomHas(state.prevExhausted, indices);
   }
 
   function getOrCreateBucket(state, lane, rawKey, t) {
@@ -173,7 +248,7 @@ export function createRateLimiter(
     let bucket = map.get(key);
     if (bucket) {
       refillBucket(bucket, t);
-      // Refresh LRU insertion order so active callers stay in the table and stay throttled.
+      // Refresh LRU insertion order so active callers stay in the table ahead of untouched entries.
       map.delete(key);
       map.set(key, bucket);
       return bucket;
@@ -183,11 +258,33 @@ export function createRateLimiter(
       pruneFullBuckets(map, t);
     }
     if (map.size >= cap) {
-      const oldest = map.keys().next().value;
-      if (oldest !== undefined) map.delete(oldest);
+      // Evict the entry with the highest remaining tokens (tie-break: oldest / LRU in Map order),
+      // so one-shot decoys never displace exhausted buckets.
+      let victimKey;
+      let victimBucket;
+      let bestTokens = -1;
+      for (const [k, b] of map) {
+        if (b.tokens > bestTokens) {
+          bestTokens = b.tokens;
+          victimKey = k;
+          victimBucket = b;
+        }
+      }
+      if (victimKey !== undefined) {
+        map.delete(victimKey);
+        if (!isOwner && victimBucket && victimBucket.tokens < 1) {
+          recordExhausted(state, victimKey, t);
+        }
+      }
     }
 
-    bucket = { capacity: state.capacity, tokens: state.capacity, refillPerMs: state.refillPerMs, at: t };
+    const rememberedExhausted = !isOwner && isRememberedExhausted(state, key, t);
+    bucket = {
+      capacity: state.capacity,
+      tokens: rememberedExhausted ? 0 : state.capacity,
+      refillPerMs: state.refillPerMs,
+      at: t,
+    };
     map.set(key, bucket);
     return bucket;
   }

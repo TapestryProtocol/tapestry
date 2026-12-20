@@ -45,6 +45,7 @@ function isExpired(ts, now = Date.now()) {
  * @property {() => Promise<string|null>} getIssuer
  * @property {(client: object) => Promise<void>} saveClient            throws StoreFullError at the client cap
  * @property {(clientId: string) => Promise<object|null>} getClient
+ * @property {(clientId: string, now: number) => Promise<void>} markClientAuthorized
  * @property {(clientId: string, now: number) => Promise<void>} markClientUsed
  * @property {(requestId: string, entry: object) => Promise<void>} savePending   throws StoreFullError at the cap
  * @property {(requestId: string) => Promise<object|null>} getPending           null once expired or taken
@@ -72,7 +73,7 @@ function isExpired(ts, now = Date.now()) {
 
 export const OAUTH_STORE_METHODS = Object.freeze([
   'setIssuer', 'getIssuer',
-  'saveClient', 'getClient', 'markClientUsed',
+  'saveClient', 'getClient', 'markClientAuthorized', 'markClientUsed',
   'savePending', 'getPending', 'takePending', 'dropPending',
   'savePendingPair', 'getPendingPair', 'takePendingPair',
   'saveAuthCode', 'getAuthCode', 'consumeAuthCode', 'setAuthCodeGrant', 'findLiveAuthCodeClientId',
@@ -106,6 +107,7 @@ export const DEFAULT_LIMITS = Object.freeze({
   maxPairingTokens: 20,
   maxPairedBrowsers: 20,
   unusedClientTtlMs: 10 * 60 * 1000, // a registered client that never gets a token is dropped after 10 minutes
+  authorizedClientProtectionMs: 15 * 60 * 1000, // a client opened for authorize by a paired browser is shielded from eviction while sign-in completes
   idleClientTtlMs: 30 * 24 * 60 * 60 * 1000, // a client with no live grant and no use for 30 days is dropped
   endedGrantRetentionMs: 24 * 60 * 60 * 1000, // a revoked or expired grant stays listed for a day
   codeRetentionMs: 60 * 60 * 1000, // a spent or expired code stays an hour, so a replay can still revoke its grant
@@ -447,6 +449,22 @@ export class FileOAuthStore {
     return !b || b.revoked || isExpired(b.expiresAt, now);
   }
 
+  _clientIsProtected(clientId, c, now) {
+    if (!c) return false;
+    if (c.lastUsedAt) return true;
+    if (typeof c.authorizedAt === 'number' && Number.isFinite(c.authorizedAt)
+      && c.authorizedAt + this.limits.authorizedClientProtectionMs > now) {
+      return true;
+    }
+    for (const e of this._pending.values()) {
+      if (e.clientId === clientId && !isExpired(e.expiresAt, now)) return true;
+    }
+    for (const ac of Object.values(this._state.authCodes)) {
+      if (ac.clientId === clientId && !ac.used && !ac.revoked && !isExpired(ac.expiresAt, now)) return true;
+    }
+    return false;
+  }
+
   _prune(now) {
     const L = this.limits;
     const s = this._state;
@@ -467,8 +485,11 @@ export class FileOAuthStore {
     for (const [k, c] of Object.entries(s.clients)) {
       const live = Object.values(s.grants).some((g) => g.clientId === k && !g.revoked);
       if (live) continue;
-      if (!c.lastUsedAt && c.registeredAt + L.unusedClientTtlMs < now) delete s.clients[k];
-      else if (c.lastUsedAt && c.lastUsedAt + L.idleClientTtlMs < now) delete s.clients[k];
+      if (!c.lastUsedAt && !this._clientIsProtected(k, c, now) && c.registeredAt + L.unusedClientTtlMs < now) {
+        delete s.clients[k];
+      } else if (c.lastUsedAt && c.lastUsedAt + L.idleClientTtlMs < now) {
+        delete s.clients[k];
+      }
     }
     for (const [k, pt] of Object.entries(s.pairingTokens)) {
       if (typeof pt.expiresAt !== 'number' || !Number.isFinite(pt.expiresAt) || pt.expiresAt + L.pairingTokenRetentionMs < now) {
@@ -604,21 +625,22 @@ export class FileOAuthStore {
     this._prune(now);
     const entries = Object.entries(this._state.clients);
     if (entries.length >= this.limits.maxClients) {
-      const unused = entries.filter(([, c]) => !c.lastUsedAt);
-      if (unused.length === 0) throw new StoreFullError('clients');
-      // Fair eviction: evict the oldest unused client owned by whichever caller holds the most unused slots
-      // (tie-break: oldest registeredAt overall), keeping active (used) clients untouched and total <= maxClients.
+      const evictable = entries.filter(([id, c]) => !this._clientIsProtected(id, c, now));
+      if (evictable.length === 0) throw new StoreFullError('clients');
+      // Fair eviction: evict the oldest unprotected unused client owned by whichever registrant holds the most
+      // unprotected unused slots (tie-break: oldest registeredAt overall). Clients that are in use, opened for
+      // authorize by a paired browser, awaiting consent, or holding a live authorization code are never evicted.
       const counts = new Map();
-      for (const [, c] of unused) {
-        const k = c.callerKey || '__none__';
+      for (const [, c] of evictable) {
+        const k = c.callerKeyHash || c.callerKey || '__none__';
         counts.set(k, (counts.get(k) || 0) + 1);
       }
       let maxCount = 0;
       for (const n of counts.values()) if (n > maxCount) maxCount = n;
       let victimId = null;
       let victimAt = Infinity;
-      for (const [id, c] of unused) {
-        const k = c.callerKey || '__none__';
+      for (const [id, c] of evictable) {
+        const k = c.callerKeyHash || c.callerKey || '__none__';
         if (counts.get(k) !== maxCount) continue;
         const regAt = typeof c.registeredAt === 'number' ? c.registeredAt : 0;
         if (regAt < victimAt) {
@@ -628,11 +650,15 @@ export class FileOAuthStore {
       }
       if (victimId) delete this._state.clients[victimId];
     }
+    const callerKeyHash = typeof callerKey === 'string' && callerKey
+      ? crypto.createHash('sha256').update(callerKey).digest('hex').slice(0, 16)
+      : null;
     this._state.clients[client.client_id] = {
       ...copy(client),
       registeredAt: now,
+      authorizedAt: null,
       lastUsedAt: null,
-      ...(typeof callerKey === 'string' && callerKey ? { callerKey } : {}),
+      ...(callerKeyHash ? { callerKeyHash } : {}),
     };
     this._persist(now);
   }
@@ -641,9 +667,18 @@ export class FileOAuthStore {
     if (typeof clientId !== 'string' || !Object.hasOwn(this._state.clients, clientId)) return null;
     const c = copy(this._state.clients[clientId]);
     delete c.registeredAt;
+    delete c.authorizedAt;
     delete c.lastUsedAt;
     delete c.callerKey;
+    delete c.callerKeyHash;
     return c;
+  }
+
+  async markClientAuthorized(clientId, now = Date.now()) {
+    const c = Object.hasOwn(this._state.clients, clientId) ? this._state.clients[clientId] : null;
+    if (!c) return;
+    c.authorizedAt = now;
+    this._persist(now);
   }
 
   async markClientUsed(clientId, now = Date.now()) {

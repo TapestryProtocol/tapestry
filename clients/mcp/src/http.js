@@ -234,7 +234,7 @@ export async function startHttpServer({
     tokens,
     limiter: createRateLimiter(httpCfg.rateLimits || undefined),
     toolCount,
-    getPeerKey: (request) => extractPeerKey(request, peerStorage.getStore(), httpCfg.clientIpHeader),
+    getPeerKey: (request, opts) => extractPeerKey(request, peerStorage.getStore(), httpCfg.clientIpHeader, opts),
   });
 
   // Audience verification is enforced inside tokens.verifyAccessToken (verifyTokenAudience).

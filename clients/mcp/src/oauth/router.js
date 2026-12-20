@@ -190,7 +190,7 @@ export function createOAuthRouter({
     if (request.method !== 'POST') {
       return oauthError(405, 'invalid_request', 'POST required for client registration.');
     }
-    const peerKey = getPeerKey(request);
+    const peerKey = getPeerKey(request, { ipv6Prefix: 48 });
     const tooMany = limited('register', `peer:${peerKey}`, { lane: 'caller' });
     if (tooMany) return tooMany;
     const ct = (request.headers.get('content-type') || '').toLowerCase();
@@ -237,6 +237,9 @@ export function createOAuthRouter({
     }
     if (!clients.hasExactRedirectUri(resolved.client, redirectUri)) {
       return errorPage(400, 'This client cannot sign in', 'redirect_uri is missing or does not exactly match any registered redirect URI.');
+    }
+    if (typeof clients.markClientAuthorized === 'function') {
+      await clients.markClientAuthorized(resolved.client.client_id);
     }
     if (p.get('response_type') !== 'code') {
       return errorPage(400, 'Unsupported request', 'Only response_type=code is supported.');
