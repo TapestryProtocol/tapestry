@@ -57,7 +57,7 @@ export const PAIRING_ISSUER_METHODS = Object.freeze([
   'revokePairedBrowser',
 ]);
 
-/** Generate an out-of-band 8-character pairing code formatted as `XXXX-XXXX` (40 bits of entropy). */
+/** Generate an 8-character pairing code (separate from the URL) formatted as `XXXX-XXXX` (40 bits of entropy). */
 export function generatePairingCode() {
   const bytes = crypto.randomBytes(PAIR_CODE_LENGTH);
   let raw = '';
@@ -71,6 +71,18 @@ export function generatePairingCode() {
 export function normalizePairingCode(raw) {
   if (typeof raw !== 'string') return '';
   return raw.replace(/[\s-]+/g, '').toUpperCase();
+}
+
+/**
+ * Derive a link-bound key from the raw pairing URL token and hash the normalized pairing code under it so
+ * `codeHash` on disk cannot be brute-forced offline without also knowing the 256-bit link token.
+ */
+function derivePairingCodeKey(token) {
+  return sha256Hex(`pair-code:${token}`);
+}
+
+function hashPairingCode(codeKey, normalizedCode) {
+  return sha256Hex(`${codeKey}:${normalizedCode}`);
 }
 
 function isExpired(ts, now = Date.now()) {
@@ -193,7 +205,7 @@ export function createFilePairingIssuer({ storePath, publicOrigin, defaultTtlSec
       const token = randomToken(32);
       const tokenHash = sha256Hex(token);
       const code = generatePairingCode();
-      const codeHash = sha256Hex(normalizePairingCode(code));
+      const codeHash = hashPairingCode(derivePairingCodeKey(token), normalizePairingCode(code));
       const cleanLabel = sanitizeLabel(label);
       const expiresAt = now + Math.round(ttlSec * 1000);
       writePairingTokenToInbox(storePath, { id, tokenHash, codeHash, label: cleanLabel, createdAt: now, expiresAt });
@@ -231,7 +243,7 @@ export function createStorePairingIssuer({ store, publicOrigin, defaultTtlSec = 
       const token = randomToken(32);
       const tokenHash = sha256Hex(token);
       const code = generatePairingCode();
-      const codeHash = sha256Hex(normalizePairingCode(code));
+      const codeHash = hashPairingCode(derivePairingCodeKey(token), normalizePairingCode(code));
       const cleanLabel = sanitizeLabel(label);
       const expiresAt = now + Math.round(ttlSec * 1000);
       await store.savePairingToken(tokenHash, { id, codeHash, label: cleanLabel, createdAt: now, expiresAt });
@@ -506,7 +518,9 @@ export function createPairingService({
         message: 'Missing pairing token. Run `tapestry-mcp pair` on the machine running the server to create a one-time link.',
       };
     }
-    const tokenHash = sha256Hex(token.trim());
+    const trimmed = token.trim();
+    const tokenHash = sha256Hex(trimmed);
+    const codeKey = derivePairingCodeKey(trimmed);
     const rec = await store.peekPairingToken(tokenHash);
     if (!rec) {
       return {
@@ -550,6 +564,7 @@ export function createPairingService({
       requestId,
       tokenHash,
       tokenId: rec.id,
+      codeKey,
       codeHash: rec.codeHash,
       peerKey: typeof peerKey === 'string' && peerKey ? peerKey : 'default',
       label: rec.label || null,
@@ -627,7 +642,7 @@ export function createPairingService({
 
   /**
    * Handle `POST /oauth/pair`: verifies same-origin `Origin`, pairing CSRF cookie + body, an allowed owner's NIP-98
-   * signature, and the out-of-band pairing code (bound inside the signed body) BEFORE consuming the one-time link
+   * signature, and the pairing code separate from the URL (bound inside the signed body) BEFORE consuming the one-time link
    * and issuing the paired-browser cookie.
    */
   async function completePairing(request, rawBody, body, { peerKey = 'default' } = {}) {
@@ -664,13 +679,14 @@ export function createPairingService({
       };
     }
 
-    // Verify out-of-band pairing code (signed inside the JSON body) BEFORE consuming the one-time link.
-    // A wrong code fails without spending the link, and leaves the pending page open (up to MAX_PAIR_CODE_ATTEMPTS)
-    // so the owner can fix a typo without needing to re-open the scrubbed URL.
+    // Verify the separate pairing code (bound to this link token and signed inside the JSON body) BEFORE consuming
+    // the one-time link. A wrong code fails without spending the link, and leaves the pending page open (up to
+    // MAX_PAIR_CODE_ATTEMPTS) so the owner can fix a typo without needing to re-open the scrubbed URL.
     const submittedCode = normalizePairingCode(body.pairing_code);
     const codeOk = submittedCode.length === PAIR_CODE_LENGTH
+      && typeof entry.codeKey === 'string'
       && typeof entry.codeHash === 'string'
-      && timingSafeEqualStr(sha256Hex(submittedCode), entry.codeHash);
+      && timingSafeEqualStr(hashPairingCode(entry.codeKey, submittedCode), entry.codeHash);
     if (!codeOk) {
       pruneRequestCodeAttempts(now);
       recordCodeAttemptFailure(peerKey, entry.tokenId, now);

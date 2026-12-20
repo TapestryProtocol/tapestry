@@ -219,6 +219,9 @@ export function createOAuthRouter({
   }
 
   async function handleAuthorizeGet(request) {
+    if (isPrefetchRequest(request)) {
+      return errorPage(400, 'Sign-in page not opened', 'Open this sign-in link directly in your browser (prefetch requests are ignored).');
+    }
     const auth = await pairing.authenticateBrowser(request);
     const tooMany = auth.paired
       ? limitedPage('authorize', `paired:${auth.browser.id}`, { lane: 'owner' }, 'Too many sign-in requests reached this server; wait a minute and try again.')
@@ -243,9 +246,6 @@ export function createOAuthRouter({
     }
     if (!clients.hasExactRedirectUri(resolved.client, redirectUri)) {
       return errorPage(400, 'This client cannot sign in', 'redirect_uri is missing or does not exactly match any registered redirect URI.');
-    }
-    if (typeof clients.markClientAuthorized === 'function') {
-      await clients.markClientAuthorized(resolved.client.client_id);
     }
     if (p.get('response_type') !== 'code') {
       return errorPage(400, 'Unsupported request', 'Only response_type=code is supported.');
