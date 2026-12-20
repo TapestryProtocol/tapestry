@@ -4,6 +4,7 @@
 **Date:** 2026-12-20
 **Diff:** `git diff 8bc7ad8de..HEAD` (HEAD 2bbf4272c): three commits on `A12.16.a-remove-from-concept-dry-run`, d2c6286ba (failing tests and test plan), bcc22f036 (RD9's pattern), 2bbf4272c (implementation)
 **Story:** `engineering-team/stories/concept-sets-workspace/1-remove-from-concept-dry-run.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0001-remove-from-concept-dry-run.md` · **Test plan:** `engineering-team/stories/concept-sets-workspace/1-remove-from-concept-dry-run.test-plan.md`
+**Verdict:** PASS after round 2 (2026-12-20). Round 1 passed with four non-blocking findings; findings 1 to 3 are now fixed. See "Round 2 (2026-12-20)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -158,4 +159,90 @@ The diff meets AC1 to AC6, follows ADR 0001's Decisions 1 to 6 and its implement
 ## On PASS (same commit)
 
 - [x] Story `**Status:**` flipped to `Done` in place, and its `- Review:` link filled in, in this review's commit (made by the session that ran the review).
-- [x] Completion detection performed: the book (`engineering-team/audits/concept-sets-workspace/book.md`) is not complete. This is story 1 of seven, and most of its acceptance frame isn't built, so there is no offer to close it.
+- [x] Completion detection performed; the result is given in the chat (human-gated), never in this file.
+
+## Round 2 (2026-12-20)
+
+**Diff:** `git diff 20de8bb72..HEAD` (HEAD f0897b2f2): two commits.
+- 597c62940: the tests and the test plan.
+- f0897b2f2: `result.description`.
+
+20de8bb72 committed round 1's review and set the story to Done.
+
+### Findings 1 to 3
+
+1. **Finding 1, the dry note asserted only by its opening: fixed, and the fix is sound.**
+   - **What RD2 now checks** (`remove-from-concept-dry-run.test.js:226-243`):
+     - no dry note names a change entry;
+     - the `left` clause is in `two-home`'s note, and not in `set-inner`'s;
+     - `peer`'s note says "would be left as it is" and "would be taken out";
+     - `set-inner`'s says "would still state";
+     - `pair`'s says "after the take-out" and "cache rebuild".
+
+     Each check sits beside a "path under test ran" check. That one shows the take-out's own note has the matching sentence, or that the answer has the matching field (`kept`, `letters`, `cacheOutOfDate`, `left`).
+   - **Each check fails on drift.** I tested that with a throwaway script, not committed. It applies RD2's new checks, copied verbatim, to the real dry notes and to ten drifted versions of them. The real notes are the ones round 1 printed; the code that writes them hasn't changed since, because `git diff 2bbf4272c..HEAD -- src/` changes only `result.description`. The real notes pass. Each drifted version fails at least one check:
+
+     | Drift | The check that fails |
+     |---|---|
+     | The change-entry sentence kept | "names a change entry" |
+     | The `left` clause always added, or never | the `left` clause check |
+     | The beside sentence in the present tense, or dropped | `peer`'s check |
+     | The letters sentence in the present tense, or dropped | `set-inner`'s check |
+     | The cache sentence as the take-out's, or dropped | `pair`'s check |
+     | The take-out's whole note given for a dry run | every check |
+   - **One limit, not a finding.** Apart from the `left` clause, the checks show each optional sentence is there when it should be. They don't show it's missing when it shouldn't be there, such as a beside sentence for a node kept in its own JSON. Each sentence depends on the same flag as the take-out's matching sentence, so the risk is small.
+2. **Finding 2, RD9's change unrecorded: fixed.** The test plan's Verification gains a "Changed after Test Design" block (`1-remove-from-concept-dry-run.test-plan.md:94-96`). It records RD9's change, its commit, when it was made and why, and also round 1's findings 1 and 3. One sentence in it overstates its reason: see new finding 1.
+3. **Finding 3, `result.description` speaks only of a real call: fixed, and sound.**
+   - **The new wording.** `remove-from-concept.js:66` now says "whether this call took the membership out, or for a dry run would, or the concept didn't reach it". It ends: "A dry run's answer says each of these as it would be after the same call without dryRun, with `change` null". That is accurate for the ADR's design, where a dry run is the take-out rolled back.
+   - **The new check.** RD10 (`:409`) checks the listed result description contains "dry run" and "would", beside a check that the listed entry has a result description at all.
+   - **The check fails on drift.** The same script ran RD10's check on three descriptions. It fails on 597c62940's, passes on f0897b2f2's, and fails on f0897b2f2's with the new words taken back out.
+   - **The test plan's claim holds.** This also confirms it: "Before the fix, RD2 passed with its new checks and RD10 failed at the result's description".
+
+Finding 4 asked nothing of this branch, and nothing about it has changed.
+
+### Anything new
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **`engineering-team/stories/concept-sets-workspace/1-remove-from-concept-dry-run.test-plan.md:95`: the new RD9 record overstates its reason.**
+   - The record says "Every write statement names it in `WHERE NOT n:GraphChange`". Two of the take-out's statements don't fit:
+     - its tag delete (`remove-from-concept.js:42`) names no `GraphChange`;
+     - its link delete names it as `a:` and `b:` (`:38`).
+   - What is true: the lock (`_sets.js:292-295`), the link delete and the property writes name it, and the link delete always runs. So the old pattern could never pass, and the record's conclusion stands.
+   - Optional wording: "the lock, the link deletes and the property writes name it, to skip one".
+2. **This file's "On PASS" section, as committed in 20de8bb72, records the book's completion result here.** The template says that result goes "in the run journal (Direction) or the chat (human-gated) — never in this file". I've left it as committed; the session that commits this file may restore the template's wording. This is not a code issue.
+
+Nothing else in the round-2 diff is wrong. RD2's and RD10's header lines match what the cases now check, and the diff touches only the three files named above.
+
+### Gates (round 2)
+
+All runs went through the safe wrapper, and none printed a `safebin:` line.
+
+- **The story's three suites, each run alone:**
+  - `remove-from-concept-dry-run.test.js`: 12 passed, 0 failed, 0 skipped.
+  - `write-path-rolled-back.test.js`: 7 passed, 0 failed, 0 skipped.
+  - `remove-from-concept.test.js`: 36 passed, 0 failed, 0 skipped.
+- **The scoped gate**, the same suites as round 1. Its `gate:status` line:
+
+  `20261220T190104Z-54442-453e [review-cs1-dryrun-r2] started 2026-12-20T19:01:04.853Z on f0897b2f — FAIL, exit 1, 4172 passed, 35 failed, 36 skipped, 274/274 suites; failed: mcp-server · …/tmp/gate-runs/20261220T190104Z-54442-453e.json`
+
+  - The record shows commit f0897b2f2 and a clean tree.
+  - The 35 failures are the same mcp-server cases as round 1; I compared the two lists. 33 name the missing `@modelcontextprotocol` packages, and A1 and A2 saw no requests because no server started.
+  - The 36 skips are round 1's.
+  - Every other suite passes.
+
+### Round 2 verdict
+
+Findings 1 to 3 are fixed, and each new check fails when the note or description drifts. The two new findings are non-blocking.
+
+**PASS**
+
+### After round 2
+
+Both round-2 findings are fixed, with no code or test touched, so the gates above still stand:
+- Finding 1: the test plan's sentence now names the statements that mention `GraphChange` (commit 67e5aa006).
+- Finding 2: the "On PASS" completion line is back to the template's wording, in this review's commit.
