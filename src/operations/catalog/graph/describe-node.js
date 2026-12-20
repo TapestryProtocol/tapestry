@@ -97,7 +97,7 @@ const CONCEPT_ENTRY = {
 };
 
 const FULL_ANSWER_KEYS = ['node', 'pov', 'fields', 'tags', 'tagsMore', 'concepts', 'conceptsMore', 'partOf', 'partOfMore', 'relationships', 'provenance', 'problems'];
-const LEAN_ANSWER_KEYS = ['tapestryKey', 'name', 'fields', 'relationships'];
+const LEAN_ANSWER_KEYS = ['tapestryKey', 'name', 'kind', 'counts', 'memberOf', 'json', 'relationshipCounts', 'problemCodes'];
 
 const SECTIONS_ARRAY_SCHEMA = {
   type: 'array',
@@ -158,7 +158,7 @@ module.exports = {
     `Each concept listed says whether the node fits it now (\`fits\`), judged as graph list-misfits judges the concept's elements, so the two agree: the node's JSON as the writes read it (with this instance's sections laid over a letter kept beside), never the derived cache; the rules element-fits-schema (problems only about graphContext set aside, and, for word, those of the allowed list of wordTypes an install by the old route leaves in its schema) and enumerated-value-allowed (from the owner's point of view, whatever pov is). A node is an instance of every concept whose class thread reaches it, so after graph link-set brings it into a concept it must fit that concept's schema too, in its own section. When it doesn't fit, \`problems\` gives the first ${MAX_PROBLEMS}, each the field and what is wrong, and \`problemsMore\` counts the rest; each path and message is cut at ${count(MAX_VALUE)} characters. graph list-misfits on the concept lists every problem whole, and graph add-to-concept gives a node a section it lacks. A node the point of view leaves out is judged all the same, and graph list-misfits names it only with pov=everyone. JSON too large for fields to answer is judged whole. \`fits\` is null, with \`problem\` saying why, when the concept has no JSON schema to judge by or the node's JSON isn't there or can't be read; the read refuses nothing for it.`,
     "Read from a point of view: the owner's by default, or everyone's (`pov=everyone`). The node itself is described whoever wrote it, and node.counts says whether the point of view counts it; the point of view decides which relationships are listed. The counts by type count every relationship, whatever the point of view.",
     `What is wrong with the node, or worth knowing before writing to it, comes back in problems, each { code, message }: ${Object.entries(PROBLEMS).map(([c, w]) => `${c}, ${w}`).join('; ')}.`,
-    'Pass `view=lean` for a smaller answer holding only `tapestryKey`, `name`, the node\'s `fields` (its JSON object as writes read it, or null with `problem` and `sections` when unreadable or too large), and `relationships` counted by type and direction. `view=full` is the default. graph list-relationships pages every relationship; graph history pages every change entry that names the node; graph walk goes further out.',
+    'Pass `view=lean` for a smaller answer holding `tapestryKey`, `name`, `kind`, `counts` (honouring `pov`), `memberOf` (concepts reaching it, each `{ tapestryKey, name }`), `json` (the node JSON as writes read it, or null with `jsonProblem` and `sections` when unreadable or too large), `relationshipCounts` (counted by type and direction), and `problemCodes` (warning codes from `problems`). `view=full` is the default. graph list-relationships pages every relationship; graph history pages every change entry that names the node; graph walk goes further out.',
   ].join('\n\n'),
   inputs: {
     node: { ...RS.refInput('The node: its tapestryKey, or a name, slug, address or event id that names one node'), required: true },
@@ -166,16 +166,35 @@ module.exports = {
     view: R.VIEW_INPUT,
   },
   result: {
-    description: 'The node, its fields, tags (`tags`), concepts (`concepts`), the concepts whose structure it is part of (`partOf`), its relationships and provenance, with what is wrong with it in `problems`; with `view=lean`, returns `tapestryKey`, `name`, `fields` (or `problem`/`sections` if unreadable or too large), and `relationships` counted by type',
+    description: 'The node, its fields, tags (`tags`), concepts (`concepts`), the concepts whose structure it is part of (`partOf`), its relationships and provenance, with what is wrong with it in `problems`; with `view=lean`, returns `tapestryKey`, `name`, `kind`, `counts`, `memberOf`, `json` (with `jsonProblem`/`sections` when null), `relationshipCounts`, and `problemCodes`',
     schema: {
       type: 'object',
       oneOf: [
-        { required: FULL_ANSWER_KEYS },
+        { required: FULL_ANSWER_KEYS, not: { required: ['json'] } },
         { required: LEAN_ANSWER_KEYS, not: { required: ['node'] } },
       ],
       properties: {
         tapestryKey: { type: 'string', description: "In view=lean, the node's tapestryKey" },
         name: { type: 'string', nullable: true, description: "In view=lean, the node's name" },
+        kind: { type: 'string', enum: ['concept', 'superset', 'set', 'node'], description: "In view=lean, the node's kind" },
+        counts: { type: 'boolean', description: 'In view=lean, whether the point of view counts the node' },
+        memberOf: {
+          type: 'array',
+          description: `In view=lean, the concepts whose class thread reaches the node, by name, up to ${MAX_CONCEPTS}`,
+          items: { type: 'object', required: ['tapestryKey', 'name'], properties: { tapestryKey: { type: 'string' }, name: { type: 'string', nullable: true } } },
+        },
+        memberOfMore: { type: 'boolean', description: 'In view=lean, present when more concepts reach the node than are listed in memberOf' },
+        json: { type: 'object', nullable: true, description: 'In view=lean, the node JSON as the writes read it, or null when unreadable or too large' },
+        jsonProblem: { type: 'string', description: 'In view=lean, present only when json is null, naming why JSON could not be answered' },
+        sections: SECTIONS_ARRAY_SCHEMA,
+        sectionsMore: { type: 'boolean', description: 'In view=lean, present when sections is capped' },
+        relationshipCounts: BY_TYPE_SCHEMA,
+        relationshipCountsMore: { type: 'boolean', description: 'In view=lean, present when relationship types exceed MAX_TYPES in either direction' },
+        problemCodes: {
+          type: 'array',
+          description: 'In view=lean, what is wrong with the node or worth knowing before writing to it, as codes from problems (each once; empty when sound)',
+          items: { type: 'string', enum: Object.keys(PROBLEMS) },
+        },
         node: {
           type: 'object',
           required: [...FACTS.required, 'kind', 'labels', 'labelsMore', 'hasLetter', 'person', 'placeholder', 'firmware', 'counts'],
@@ -192,13 +211,7 @@ module.exports = {
           },
         },
         pov: R.POV,
-        fields: {
-          description: 'In view=full, the fields wrapper; in view=lean, the node JSON object directly (or null when unreadable or too large)',
-          anyOf: [FULL_FIELDS_SCHEMA, { type: 'object', nullable: true }],
-        },
-        problem: { type: 'string', description: 'In view=lean, present only when fields is null, naming why JSON could not be answered' },
-        sections: SECTIONS_ARRAY_SCHEMA,
-        sectionsMore: { type: 'boolean', description: 'In view=lean, present when sections is capped' },
+        fields: FULL_FIELDS_SCHEMA,
         tags: {
           type: 'array',
           description: `Its tags other than json, by type, then by their values, up to ${MAX_TAGS}`,
@@ -230,11 +243,7 @@ module.exports = {
           },
         },
         partOfMore: { type: 'boolean', description: 'Whether it is part of more than are listed: graph list-relationships of the node, direction out, gives its wiring, and graph walk its class threads' },
-        relationships: {
-          description: 'In view=full, counts by type plus first pages each way; in view=lean, counts by type and direction',
-          oneOf: [FULL_RELATIONSHIPS_SCHEMA, BY_TYPE_SCHEMA],
-        },
-        relationshipsMore: { type: 'boolean', description: 'In view=lean, present when relationship types exceed MAX_TYPES in either direction' },
+        relationships: FULL_RELATIONSHIPS_SCHEMA,
         provenance: {
           type: 'object',
           required: ['author', 'own', 'origin', 'letter', 'cameFrom', 'installed', 'sent', 'changes'],
@@ -331,12 +340,20 @@ module.exports = {
       tags: true,
       absent: (k) => refusal(UNKNOWN_NODE.code, unknownNode(k), { input: 'node' }),
     });
-    if ((inputs.view || 'full') === 'lean') return describeLean(read, key, D);
+    if ((inputs.view || 'full') === 'lean') return describeLean(read, key, pov, D);
     return describe(read, key, pov, D);
   },
 };
 
 const unknownNode = (k) => `No node of this graph has the tapestryKey ${k}, which node names. A change entry is no node: graph history reads change entries, with node to find those that name a node. Pass a node's tapestryKey, or a name, slug, address or event id that names one node; graph resolve lists what a ref names.`;
+const nodeGone = (k) => refusal(UNKNOWN_NODE.code, `No node of this graph has the tapestryKey ${k}; it went while it was read.`, { input: 'node' });
+
+async function readCounts(read, key, pov) {
+  const [t] = await read(`MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange
+     ${R.trust('n')}
+     RETURN counts`, { key, ...R.trustParams(pov) });
+  return !!(t && t.counts === true);
+}
 
 // ── the answer ──
 
@@ -346,23 +363,49 @@ const DN0 = `MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange
          n.id AS id, n.kind AS kind, n.created_at AS createdAt, n.sentTo AS sentTo, n.sentIds AS sentIds,
          n.cameFrom AS cameFrom, n.installed AS installed`;
 
-/** The lean answer (view=lean): tapestryKey, name, merged JSON fields, and relationship counts by type. */
-async function describeLean(read, key, D) {
+/** The lean answer (view=lean): distinct keys with pov honoured, concept memberships, JSON, counts by type, and warning codes. */
+async function describeLean(read, key, pov, D) {
   const N = require('./_nodes');
+  const codes = [];
+  const report = (code) => codes.push(code);
+
   const [row] = await read(DN0, { key });
-  if (!row || !isObject(row.n)) throw refusal(UNKNOWN_NODE.code, `No node of this graph has the tapestryKey ${key}; it went while it was read.`, { input: 'node' });
+  if (!row || !isObject(row.n)) throw nodeGone(key);
   const facts = N.factsOf(key, row.n);
   const label = N.labelOf(facts);
-  const { fields } = await fieldsPart(read, key, facts, label, () => {}, D);
+  const tag = facts.labels.includes('NostrEventTag');
+  const kind = RS.kindOf({ isHeader: row.isHeader === true, isSuperset: row.isSuperset === true, isSet: row.isSet === true, address: facts.uuid });
+  const counts = await readCounts(read, key, pov);
+
+  const { fields } = await fieldsPart(read, key, facts, label, report, D);
+  const concepts = await conceptsList(read, key, D);
+  if (facts.labels.includes('Property')) {
+    const trees = await require('./_properties').conceptsOfProperty(read, key);
+    if (trees.length > 1) report('tangled-tree');
+  }
+  if (recordOf(row.cameFrom, D).bad || recordOf(row.installed, D).bad) report('record-too-large');
   const { byType, byTypeMore } = await relationshipsByType(read, key, D);
+
+  if (tag) report('tag-node');
+  else if (!concepts.counted) report('no-concept');
+  if (!counts) report('not-counted');
+  if (facts.person) report('person-node');
+  if (facts.placeholder) report('placeholder-node');
+  if (facts.own && !facts.hasLetter && !facts.person && !facts.placeholder && !tag) report('no-letter');
+
   const out = {
     tapestryKey: key,
     name: facts.name,
-    fields: fields.json,
-    relationships: byType,
+    kind,
+    counts,
+    memberOf: concepts.listed,
+    json: fields.json,
+    relationshipCounts: byType,
+    problemCodes: [...new Set(codes)],
   };
-  if (byTypeMore) out.relationshipsMore = true;
-  if (fields.problem !== null) out.problem = fields.problem;
+  if (concepts.more) out.memberOfMore = true;
+  if (byTypeMore) out.relationshipCountsMore = true;
+  if (fields.problem !== null) out.jsonProblem = fields.problem;
   if (fields.sections !== null) {
     out.sections = fields.sections;
     if (fields.sectionsMore) out.sectionsMore = true;
@@ -378,16 +421,13 @@ async function describe(read, key, pov, D) {
   const report = (code, message) => problems.push({ code, message });
 
   const [row] = await read(DN0, { key });
-  if (!row || !isObject(row.n)) throw refusal(UNKNOWN_NODE.code, `No node of this graph has the tapestryKey ${key}; it went while it was read.`, { input: 'node' });
+  if (!row || !isObject(row.n)) throw nodeGone(key);
   const facts = N.factsOf(key, row.n);
   const label = N.labelOf(facts);
   const tag = facts.labels.includes('NostrEventTag');
   const kind = RS.kindOf({ isHeader: row.isHeader === true, isSuperset: row.isSuperset === true, isSet: row.isSet === true, address: facts.uuid });
   const five = R.nodeOf({ tapestryKey: key, name: facts.name, address: facts.uuid, author: facts.author }, pov.own);
-  const [t] = await read(`MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange
-     ${R.trust('n')}
-     RETURN counts`, { key, ...R.trustParams(pov) });
-  const counts = !!(t && t.counts === true);
+  const counts = await readCounts(read, key, pov);
   const labels = [...facts.labels].sort(byKey);
 
   const { fields, tags, letterTags } = await fieldsPart(read, key, facts, label, report, D);
@@ -486,12 +526,8 @@ async function fieldsPart(read, key, facts, label, report, D) {
   return { fields: out, tags: listed, letterTags };
 }
 
-/**
- * The concepts whose class thread reaches the node (_walk.js's conceptsOf, Decision 4), each with whether the node fits
- * it, judged by _misfits.js's judgePairs as graph list-misfits judges (ADR graph-operations-first-slice/0077) →
- * { list, more, counted }.
- */
-async function conceptsPart(read, key, D) {
+/** The concepts whose class thread reaches the node (_walk.js's conceptsOf, Decision 4) → { listed, more, counted }. */
+async function conceptsList(read, key, D) {
   const { conceptsOf } = require('./_walk');
   const { RESERVED_KEYS } = require('./_elements');
   const K = require('./_concepts');
@@ -503,9 +539,18 @@ async function conceptsPart(read, key, D) {
     const oKeys = new Map((await K.headersByKey(read, listed.map((c) => c.tapestryKey))).map((h) => [h.key, h.oKey]));
     counted = listed.some((c) => !RESERVED_KEYS.includes(oKeys.get(c.tapestryKey)));
   }
+  return { listed, more: all.length > listed.length, counted };
+}
+
+/**
+ * The concepts whose class thread reaches the node, each with whether the node fits it, judged by _misfits.js's
+ * judgePairs as graph list-misfits judges (ADR graph-operations-first-slice/0077) → { list, more, counted }.
+ */
+async function conceptsPart(read, key, D) {
+  const { listed, more, counted } = await conceptsList(read, key, D);
   const judged = listed.length ? await require('./_misfits').judgePairs(read, listed.map((c) => ({ row: { tapestryKey: key }, concept: c.tapestryKey }))) : [];
   const list = listed.map((c, i) => ({ ...c, ...verdictOf(judged[i], D) }));
-  return { list, more: all.length > listed.length, counted };
+  return { list, more, counted };
 }
 
 /** One judgePairs entry as a concept's verdict: { fits, problems, problemsMore, problem } (ADR 0077 Decision 2). */
