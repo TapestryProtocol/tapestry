@@ -166,3 +166,141 @@ The independent pre-commit check (workflow 5, optional) was not applied.
 ## On PASS (same commit)
 - [ ] Story `**Status:**` flipped to `Done` in place. (Not applicable: CHANGES_REQUESTED. The coordinator owns the story's status and links.)
 - [ ] Completion detection: not applicable on CHANGES_REQUESTED.
+
+## Round 2
+
+**Date:** 2026-12-19
+**Diff:** `git diff 9b4ea1016..HEAD`, three commits:
+- f4a9c4e55: ADR 0001 Amendment 2, and the `## Out of scope` heading restored;
+- a9431adde: the failing tests FE13–FE19 and the change to FE6;
+- 6b9335c3b: the fixes in `_edits.js`, BIBLE §7, openapi and the readers suite's header, and the test plan.
+
+The rest of the story's diff is unchanged since round 1. I checked each fix as a fresh claim (roles/reviewer.md item 10), including wording that echoes round 1's suggestions.
+
+### Quality gates (round 2, run by reviewer)
+
+- [x] **Scoped gate.** Same selection as round 1: 94 top-level suites plus the 267 under `test/operations/`. `npm run gate:status`:
+
+  > `20261220T030914Z-59393-7926 [a12-15-a-review-r2] started 2026-12-20T03:09:14.169Z on 6b9335c3+dirty — FAIL, exit 1, 6440 passed, 39 failed, 121 skipped, 362/362 suites; failed: mcp-server, router-stream-limit-on-connect, failure-answers-walk`
+
+  The same three suites fail as in round 1, from the same environment causes, and none from this diff. Seven more cases pass than in round 1: FE13–FE19. (`+dirty` is the `node_modules` symlink, which is gone again.)
+
+  **A correction to round 1's account:** 30 of mcp-server's 35 failures say `clients/mcp/node_modules is missing`. The other 5 are the same missing package seen from the child: `Cannot find package '@modelcontextprotocol/server'`, and cases that then saw no requests or sign-ins.
+- [x] **`safebin:` lines:** the same three `safebin: docker refused` lines, from `return-the-four-on-every-read-surface`'s live checks H1–H5, which skipped. None elsewhere.
+- [x] **Suites alone** (safe wrapper, no `safebin:` line):
+  - `lifecycle/firmware-edits`: 19 passed, 0 failed
+  - `firmware-install-stops-for-edits`: 14 passed, 0 failed
+  - `firmware-files-readers`: 10 passed, 0 failed
+  - `firmware-reading-docs`: 11 passed, 0 failed
+- [x] **`bash scripts/harness-lint.sh`:** clean (run after this section was added).
+- [x] **The Implementer's fix-round gate record exists.** `tmp/gate-runs/20261220T025518Z-62362-b8ed.json` reads 5,274 passed, 3 failed, 70 skipped over 310 suites, at a9431adde with 5 files dirty, which is the fix before its commit, as the test plan says.
+
+### The test plan's new claims, re-derived
+
+- **Before the fixes.** I ran HEAD's FE suite over round 1's `_edits.js` (from 9b4ea1016), then restored the file and compared it byte for byte. Result: 14 passed, 5 failed: FE13, FE14, FE15, FE16 and FE18. FE18 names `concept-updated`, the four membership and enumeration kinds, and `misfit-tolerated`. FE17 and FE19 pass. This matches the plan.
+- **The bite table.** I re-ran all eight rows with my own scratch edits: back up the file, edit it, run the suite, restore it, `cmp` (identical). The scratch file under the graph catalog was removed. Every row matches the plan:
+
+  | Guard taken out of `_edits.js` | Cases that fail |
+  |---|---|
+  | `concept-updated`'s `concept` (`:114`) | FE13, FE18 |
+  | the `continue` after a relationship change (`:112`) | FE14, FE18 |
+  | `misfit-tolerated` in `NOTHING` (`:43`) | FE15, FE18 |
+  | the tie-break by id (`:100`) | FE16 |
+  | the assistant key check | FE19 |
+  | the held-address check | FE19 |
+  | the `address-held` catch | FE19 |
+  | a scratch `src/operations/catalog/graph/_zz-review-scratch.js` recording `change: 'review-scratch-kind'` | FE17 |
+- **Round 1's probe, run again.**
+  - A description-only change and a slug-only change now each list the header.
+  - A rename lists the header and its superset.
+  - The drifted element put in an own set counts nothing.
+
+### Round-1 findings
+
+| Round 1 | The fix | Verified |
+|---|---|---|
+| Blocking 1, `concept-updated` | Amendment 2 item 1; `_edits.js:114`; FE13, FE18 | Resolved for `concept-updated`. See round-2 blocking 1 for a node the rule still can't see. |
+| Blocking 2, the lost heading | `## Out of scope` restored above the bullets (ADR line 227) | Resolved |
+| Non-blocking 1, over-counting | Item 2: a relationship change's `node` and `nodes` no longer count (`_edits.js:109-113`). Item 3: `misfit-tolerated` counts nothing. Item 4: `copies-*`, `field-marked`, `field-unmarked` and `properties-set-aligned` still count. | Resolved where narrowed, and reasoned and recorded where kept. Item 4's choice fails safe; acceptable. I checked item 2's premise against each writer that names a node in a relationship-shaped change (list below). It holds for those writers. |
+| Non-blocking 2, the readers header | The story's block moved after story 120's (`firmware-files-readers.test.js:82-86`) | Resolved |
+| Non-blocking 3, openapi | The 200 now says a dry run with edits adds `edits` | Resolved; matches `installRoute.js:179` |
+| Non-blocking 4, the early returns | FE19, with all three returns bite-checked | Resolved |
+| Non-blocking 5, deviation 5 | Amendment 2 item 7 | Resolved. Matches `installRoute.js:125-147`; `answerFailure` defaults to status 500 (`src/lib/answer-failure.js:182`). |
+| Non-blocking 6, ties | Item 6; `_edits.js:100`; FE16 in both orders | Resolved |
+
+Item 2's premise, writer by writer:
+- **add-to-concept** records each JSON and tag write as its own change: `section-added`, `tag-added`, and `field-changed` for wordTypes (`add-to-concept.js:218`, `:258-303`).
+- **move-element** records `tag-removed` and `tag-added` (`move-element.js:336-340`, `:364-367`).
+- **remove-from-concept** records `section-removed`, `tag-removed` and `field-changed` (`remove-from-concept.js:158-212`).
+- **create-element** makes a new node.
+- **enumerate and unenumerate** write only the link; the schema doesn't change (`enumerate.js:13`, `:127-131`; `unenumerate.js:91-100`).
+
+### Amendment 2's factual claims
+
+- **Item 1, "No other change kind names a node it changes outside `node` and `nodes`."** It holds literally:
+  - The headers that property, schema, membership, section, field-mark and misfit changes name in `concept` aren't written by those writes.
+  - The parent that `element-created` and `set-created` name in `from` isn't changed.
+  - `item-adopted`'s `element` is written by the sub-writes, whose own changes it carries.
+
+  But the sentence's source, "the review's sweep of `src/operations/catalog/graph/` found none", is not mine: round 1 made no such sweep or claim (round-2 blocking 1, last bullet).
+- **Item 2, "a write that changes a node's JSON or tags records that in a change of its own."** It is true for the relationship-shaped writes, and false for the property writes' tree graph (round-2 blocking 1).
+- **Item 3, `misfit-tolerated` "writes nothing of its own".** It holds. Each of its three writers records the write's own change beside it: add-to-concept at `:296-304`, update-node at `:450-458`, create-element at `:261-265`. A call that changes nothing records no entry. The list "(`field-changed`, `section-added`, `membership-added`)" leaves out create-element's `element-created` (non-blocking 1).
+- **The KINDS table.** It holds 32 kinds. My own scan of the graph catalog finds exactly those 32 recorded kinds, and none more. I checked each class against its writer:
+  - The relationship-shaped kinds (`relationship-*`, `set-*linked`, `membership-*`, `enumeration-*`) each hold `type`, `from` and `to`.
+  - The two deletions are `node-deleted` and `concept-deleted`.
+  - `misfit-tolerated` and `item-adopted` are records whose writes are carried by other changes.
+  - `concept-updated` names the header as `concept`.
+  - The rest name the node they write, or a node made new.
+- **FE17's patterns.** They find every kind the graph catalog records today. My wider scan found none of these: a `change:` value that isn't a single-quoted literal, a shorthand `{ change }`, or a kind in double quotes or a template. The one exception is `_properties.js:996`'s `entry` helper, which FE17's `entry('` pattern covers. Graph operations record no kind built outside the graph catalog: graph adopt records through `import/_letters.js`, but that writes its own entry as `import nostr` (`_letters.js:39`), and the read leaves that out. There is a blind spot for the future (non-blocking 2).
+
+### BIBLE and OpenAPI
+
+- **BIBLE §7, lines 451–452.** These match `_edits.js:108-115`: `node` and `nodes`, `concept-updated`'s `concept`, a relationship by type and both ends, the relationship change's end not counted, and the tolerated misfit not counted. "names as changed" overstates while round-2 blocking 1 stands.
+- **`src/api/openapi.yaml:3531-3533`.** Matches the code.
+
+### Anything the round broke
+
+Nothing found:
+- The story's suites and the scoped gate pass, apart from the three environment failures above.
+- harness-lint is clean.
+- The tree matches HEAD after every scratch edit.
+- The new `continue` (`_edits.js:112`) means a relationship-shaped change never counts a node. That is intended (item 2), and FE14 and FE18 hold it.
+
+### Findings (round 2)
+
+#### Blocking
+
+1. **`src/operations/catalog/lifecycle/_edits.js:108-115`, with ADR 0001 Amendment 2 item 2 (`0001-reinstall-stops-for-firmware-edits.md:217`). Every property write can rewrite the concept's property tree graph, and no change names it, so the stop can't see that edit.**
+
+   What the code does:
+   - All six property writes run `commit` (`_properties.js:766`): add-property (`add-property.js:120`), update-property (`update-property.js:146`), remove-property (`remove-property.js:128`), set-schema (`set-schema.js:90`), enumerate (`enumerate.js:123`) and unenumerate (`unenumerate.js:87`).
+   - `commit` rewrites the tree graph's json tag whenever the property tree's regenerated JSON differs (`_properties.js:910-911`; `treeGraphJson` at `:1044`).
+   - Its changes name the property nodes, the schema node and the properties set (`:996-1007`), and never the tree graph.
+   - The tree graph is a firmware core node of every firmware concept (`src/firmware/target.js:54-56`, role `propertyTreeGraph`; `:311`). So once rewritten, seed-firmware's plan reports it `kept`.
+   - Story b unlocks all six writes for firmware concepts (`docs/loom/A12.15.md:15`; `_properties.js:670`).
+
+   Probe (pure `editsOf`, through the safe wrapper):
+   - **(A)** A property write's entry holding `property-changed` and `schema-changed`, with the tree graph kept: the property node and the schema node are listed, the tree graph isn't.
+   - **(B)** An enumerate whose catch-up adds one property node of the instance's own and leaves the schema as it was (`enumerate.js:13`), with the tree graph kept: `count: 0`.
+
+   So:
+   - (a) When a property write changes the schema, the stop fires, but the list leaves out the tree graph. That is the AC-2 shortfall round 1 found for the renamed header.
+   - (b) An enumerate or unenumerate on a firmware concept whose property nodes lag its schema rewrites firmware's tree graph and stops nothing. That is the silent undo invariant 4 rules out.
+   - Amendment 2 item 2's premise is false as written, and the owner is asked to ratify it at this gate.
+
+   **Asked change:**
+   - Count the concept's property tree graph for the property-write kinds (`property-added`, `property-changed`, `property-removed`, `schema-changed`, `properties-set-aligned`). Each carries `concept`, the header's key. The plan's nodes carry `role` and `concept` (`_seed.js:348`; `target.js:311`), so the header's concept slug finds its `propertyTreeGraph` node.
+   - Add FE cases for an add-property shape and an enumerate-with-catch-up shape, add a note to KINDS, and check the bite.
+   - Correct item 2's sentence, and have the owner ratify the corrected Amendment 2.
+   - If the owner would rather accept the gap, Amendment 2 must say so plainly instead of "a write … records that in a change of its own", with an OPEN.md row that has to close before story b ships.
+   - In item 1, replace "the review's sweep of `src/operations/catalog/graph/` found none" with the Architect's own sweep, or drop the attribution. Round 1 made no such claim.
+
+#### Non-blocking
+
+1. **ADR 0001 Amendment 2 item 3 (`0001-…md:218`).** The list of "the write's own change" leaves out create-element's `element-created`. create-element records `misfit-tolerated` too (`create-element.js:261-265`). Add it to the list.
+2. **`test/operations/lifecycle/firmware-edits.test.js:344`.** FE17 finds a kind only as a single-quoted literal or `entry('…'`. A kind written in double quotes, as a template, through a ternary (the way `import/_letters.js:714` writes its kinds) or from a variable would pass unclassed. None exists in the graph catalog today. **Suggestion:** add a second check that fails on any `change:` whose value isn't a single-quoted literal, apart from `_properties.js:996`'s helper.
+
+### Verdict (round 2)
+**CHANGES_REQUESTED**
+
+Every round-1 finding is resolved or reasoned and recorded. The bite table, the before-the-fix failures and the new BIBLE and OpenAPI words all check out. One blocking finding remains. The property writes' tree graph is a firmware node that story b's unlocked writes change and that no change names. The stop leaves it out of the list on a schema change, and can miss it entirely on an enumerate or unenumerate with catch-up. Amendment 2's claim that every node write is recorded in a change of its own is false for it. Count it, or record the gap plainly, before the owner ratifies Amendment 2.
