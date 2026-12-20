@@ -94,6 +94,17 @@ Round 1's bite table was run again over the new code, and every row still fails 
 
 The round-2 fix's scoped gate (record `tmp/gate-runs/20261220T033018Z-15835-62e1.json`) ran the same 310 suites: 5,277 passed, 3 failed, 70 skipped. The three failures are again `router-stream-limit-on-connect`'s macOS `sed` cases. There was no `safebin:` refusal.
 
+### Review round 3 (ADR 0001 Amendment 2 item 9, revised)
+
+Round 3 found that the same property commit also rewrites the concept's primary property, and no change names it. FE18, FE20, FE21 and RE4 now hold the primary property beside the tree graph:
+
+- **FE18:** the class `property` must count both kz's kept tree graph kg and its primary property kq, and every other class neither.
+- **FE20:** the enumerate's catch-up counts dog's tree graph and primary property. The schema change counts four nodes: the property, the primary property, the schema and the tree graph. Cat's tree graph and primary property count nothing.
+- **FE21:** on a clean instance with both kept, the read asks for the header, and both count.
+- **RE4:** picks a concept whose header, tree graph and primary property aren't kept, renames the tree graph and the primary property, and the stop lists both.
+
+Before the fix, each fails because the primary property isn't counted. RE4 lists the tree graph alone (`count: 1`).
+
 ## Edge cases
 
 - [x] **No edits.** RS4, RE2 and BK3 show today's answer and today's log, unchanged.

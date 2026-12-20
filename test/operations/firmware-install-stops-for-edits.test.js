@@ -28,7 +28,7 @@
  *   RE2   the same rename named only by seed-firmware's entry, or by a change to a section kept beside: no stop
  *   RE3   keepFirmwareEdits over the edit: 200 skipped firmware-edits, the list there, the rename kept
  *   RE4   a property write's entry naming only the concept's header stops the reinstall for the concept's property tree
- *         graph, which it lists: the read asks for entries naming the header (ADR 0001 Amendment 2 item 9)
+ *         graph and primary property, which it lists (ADR 0001 Amendment 2 item 9)
  */
 
 const fs = require('fs');
@@ -266,25 +266,29 @@ test('RE3 [AC-7; Decision 2.4]: keepFirmwareEdits over the edit answers 200 skip
   assert(after && after.props.name === name, `the renamed header keeps its name; got ${show(after && after.props.name)}`);
 });
 
-test('RE4 [AC-1, AC-2; Amendment 2 item 9; review round 2 blocking 1]: a property write\'s entry naming only the concept\'s header stops the reinstall for the concept\'s property tree graph, which it lists', async () => {
+test('RE4 [AC-1, AC-2; Amendment 2 item 9; review rounds 2 and 3, blocking 1]: a property write\'s entry naming only the concept\'s header stops the reinstall for the concept\'s property tree graph and primary property, which it lists', async () => {
   const { H, folder, state } = await installed();
   const { buildTarget } = require(path.join(ROOT, 'src/firmware/target'));
   const Seed = require(path.join(ROOT, 'src/operations/catalog/lifecycle/_seed'));
   const E = require('../helpers/cypherEngine');
   const target = buildTarget({ dir: folder, ta: TA });
-  // seed-firmware's own plan over the installed graph: the concept picked is one whose header and tree graph it doesn't
-  // keep before the rewrite. (Here the older installer's missing memberships make every header an end of a kept
+  // seed-firmware's own plan over the installed graph: the concept picked is one whose header, tree graph and primary
+  // property it doesn't keep before the rewrite. (Here the older installer's missing memberships make every header an end of a kept
   // relationship, so the read reaches the entry either way; FE21 holds the read to asking for the header.)
   const before = await Seed.readState(async (q, params) => E.run(JSON.parse(JSON.stringify(state)), q, params).rows, target);
   const keptKeys = new Set(Seed.plan(target, before).nodes.filter((n) => n.outcome === 'kept').map((n) => n.tapestryKey));
   const st = JSON.parse(JSON.stringify(state));
   const own = (uuid) => st.nodes.find((n) => n.props && n.props.uuid === uuid && n.props.installed && !n.labels.includes('NostrEventTag') && !n.labels.includes('GraphChange'));
   const pick = target.nodes.filter((n) => n.role === 'propertyTreeGraph')
-    .map((n) => ({ slug: n.concept, tree: own(n.address), header: own((target.nodes.find((h) => h.role === 'conceptHeader' && h.concept === n.concept) || {}).address), treeAt: n.address }))
-    .find((x) => x.tree && x.header && !keptKeys.has(x.tree.props.tapestryKey) && !keptKeys.has(x.header.props.tapestryKey));
-  assert(pick, 'the installed graph holds a concept whose header and property tree graph seed-firmware doesn\'t keep');
-  const { tree, header, treeAt } = pick;
+    .map((n) => {
+      const at = (role) => (target.nodes.find((h) => h.role === role && h.concept === n.concept) || {}).address;
+      return { slug: n.concept, tree: own(n.address), header: own(at('conceptHeader')), primary: own(at('primaryProperty')), treeAt: n.address, primaryAt: at('primaryProperty') };
+    })
+    .find((x) => x.tree && x.header && x.primary && ![x.tree, x.header, x.primary].some((n) => keptKeys.has(n.props.tapestryKey)));
+  assert(pick, 'the installed graph holds a concept whose header, property tree graph and primary property seed-firmware doesn\'t keep');
+  const { tree, header, primary, treeAt, primaryAt } = pick;
   tree.props.name = `${tree.props.name} (rewritten by a property write)`;
+  primary.props.name = `${primary.props.name} (rewritten by a property write)`;
   const eid = Math.max(st.nextEid || 0, ...st.nodes.map((n) => n.eid), ...st.rels.map((r) => r.eid)) + 1;
   const changes = [{ change: 'property-added', concept: header.props.tapestryKey, node: 'k-new-property', field: 'x', path: ['x'], now: {} }];
   st.nodes.push({ eid, labels: ['GraphChange', 'TapestryNode'], props: { keys: [header.props.tapestryKey, 'k-new-property'], ...byOwner('gc-prop', 'graph add-property', changes) } });
@@ -293,8 +297,11 @@ test('RE4 [AC-1, AC-2; Amendment 2 item 9; review round 2 blocking 1]: a propert
   const r = b.req('tree');
   const body = r.body || {};
   assert(r.status === 409 && body.code === 'firmware-edited', `409 firmware-edited (${pick.slug}'s tree graph); got ${r.status} ${show(body).slice(0, 600)}`);
-  const item = ((body.edits || {}).first || []).find((x) => x.tapestryKey === tree.props.tapestryKey);
-  assert(item && item.address === treeAt && item.last && item.last.entry === 'gc-prop', `the edits list ${pick.slug}'s property tree graph, last changed by gc-prop; got ${show(body.edits).slice(0, 600)}`);
+  const listed = (body.edits || {}).first || [];
+  for (const [node, at, what] of [[tree, treeAt, 'property tree graph'], [primary, primaryAt, 'primary property']]) {
+    const item = listed.find((x) => x.tapestryKey === node.props.tapestryKey);
+    assert(item && item.address === at && item.last && item.last.entry === 'gc-prop', `the edits list ${pick.slug}'s ${what}, last changed by gc-prop; got ${show(body.edits).slice(0, 600)}`);
+  }
   assert(graphOf(b.state()) === graphOf(st), 'the stopped reinstall wrote nothing to the graph');
 });
 
