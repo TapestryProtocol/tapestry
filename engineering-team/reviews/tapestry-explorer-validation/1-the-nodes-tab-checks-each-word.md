@@ -424,3 +424,152 @@ R3-N1 is a small loading-state gap, older than round 2, and it does not block. T
 
 - [x] Story `**Status:**` flipped to `Done` in place.
 - [x] Completion detection performed. The result is in the chat, not in this file.
+
+# Round 4 (R3-N1 only)
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-20
+**Diff:** `git diff 0fe1c81d3..a79a8ea39`, commit by commit:
+- `61e3417ed`: the Tester's NV36, its two helpers (`allSeen`, `noLabelsCount`), two constants (`ROUND3`, `GUIDE_805`) and two header notes in `test/tapestry-explorer-validation.test.js`, plus NV36 in the plan's coverage map (AC4), its NV list and "Changed at Review round 3". It adds 68 lines to the suite and removes none. It touches no `src/` and no `ui/`.
+- `a79a8ea39`: the fix in `ui/src/pages/explorer/NodesTable.jsx`, 4 lines added and 1 changed: `allReading` with its comment (`:324-326`), and "All"'s count (`:434`). It touches no `test/`.
+
+**Scope.** This round checks only R3-N1's fix, as the owner asked. Rounds 1 to 3's findings are not re-derived here.
+
+**Safety.** As in rounds 1 to 3: no full `npm test`, no docker, no curl. Every test process went through `tmp/explorer-nodes-validation/safe/safe-run.sh` with `HOME` set to an empty scratchpad folder, which stayed empty. `grep -c safebin:` gives 0 on the gate log, on both probe logs and on every mutation log.
+
+**Method.**
+- **Read in context at HEAD:** `useCount` (`NodesTable.jsx:98-118`), the count keys and `allReading` (`:309-330`), the choices (`:431-436`), `ChoiceButton` (`ExplorerTable.jsx:93-117`), and the gate's `onReadStatus` (`src/lib/explorerGate.js:97-102`).
+- **NV36 at the base.** I built a scratch tree from `git archive 61e3417ed`, which holds the test but not the fix. Its `NodesTable.jsx` is byte-identical to `0fe1c81d3`'s. I linked the worktree's root `node_modules` and ran the NV suite on it through the wrapper.
+- **Nine probes, S1 to S7,** on round 2's builder (`tmp/explorer-nodes-validation/review-2/build-probe.js`). Each ran at HEAD and on the base tree.
+- **Seven mutations** of `allReading` and "All"'s choice, in a scratch tree from `git archive a79a8ea39`. Each ran on a copy of the NV suite filtered by test name. The worktree was never edited.
+- **Where they are kept:** `tmp/explorer-nodes-validation/review-4/`. The probes are `probes-r4.js`, with logs `probe-r4.log` (HEAD) and `probe-r4-at-base.log`. The NV suite at the base is `nv-at-base.log`. The mutations are `mutations/r4-mutate.sh` and its logs.
+
+## Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate**, the same list as rounds 1 to 3 (`tmp/explorer-nodes-validation/safe/gate-list-impl.txt`). `gate:status`, read with `GATE_RECORD_DIR` set to the run's folder: `20261220T174340Z-65355-65fd [explorer-validation-review-4] started 2026-12-20T17:43:40.857Z on a79a8ea3 — PASS, exit 0, 5654 passed, 0 failed, 54 skipped, 368/368 suites · tmp/explorer-nodes-validation/safe/gate-runs/20261220T174340Z-65355-65fd.json`. The tree was clean, so there is no `+dirty`.
+  - `grep -c safebin:` on the log gives 0.
+  - **The story's own suites** (passed/failed/skipped): `tapestry-explorer-validation` 36/0/0, up from 35 by NV36. The rest are as round 3 recorded them: `operations/graph/list-words` 11/0/0, `check-nodes` 11/0/0, `list-nodes` 34/0/0, `loops-sweep` 43/0/0, `loops` 27/0/0, `catalog-counts` 15/0/0; `tapestry-explorer-validation-lib` 9/0/0, `-nodes` 30/0/0, `-nodes-lib` 20/0/0, `-marks` 21/0/0, `-wiring` 11/0/0, `-lib` 8/0/0, `-tokens` 9/0/0.
+  - **The 54 skips** are in the same ten suites, with the same counts, as round 3's record.
+  - **Totals.** They agree with the Implementer's run `20261220T173733Z-26925-f45c` (PASS; 5,654 passed, 0 failed, 54 skipped, 368 suites, read from its record), and with round 3's 5,653 plus NV36.
+- [ ] **Full `npm test`:** not run here, for the reason under Safety. CI's `stack-free` check runs the whole gate on the pull request.
+- [x] **harness-lint:** `harness-lint: clean (0 violations)`, before this edit and after it.
+- [x] **UI build:** I linked `goofy-franklin-ac2976`'s `ui/node_modules`, after `cmp` showed its `ui/package.json` and `ui/package-lock.json` match ours. `npx vite build --outDir <scratchpad>/review4-vite-out` built in 11.34 s, with only the usual chunk-size warning. The bundle holds "Check every word", `graph/check-nodes`, `graph/list-words` and `explorer-bar-choice`. I then removed the link alone; `git status --short` was empty before this edit.
+- [x] **Phase boundaries:** each commit touches only what the list above says.
+- [ ] _Lint and typecheck not configured; no Playwright suite for this story._
+
+## R3-N1, re-derived as a fresh claim
+
+**The claim.** While the count read behind "All" runs, "All" shows the still bar the design guide gives a count being read. A failed read and a graph too large to list show none. Nothing else changes.
+
+**The rule.** The Choice button, design guide line 805: "While the Explorer reads a count, a skeleton bar of 24 by 12 px stands in the count's place. A count that the Explorer could not read is absent."
+
+**The code.** `allReading` (`NodesTable.jsx:326`) holds exactly when three things are true:
+- "All" needs a count read: every word is checked, and no answer on screen was read with no labels (`everyKey`, `:314`);
+- that read has not answered: `useCount` gives `total` undefined until an answer for this key lands (`:117`). A large graph's answer gives `null`, not undefined;
+- it has not failed.
+
+Then "All"'s count is `'pending'` (`:434`). `ChoiceButton` draws the bar for `'pending'` (`ExplorerTable.jsx:113`), and `pressable: true` keeps "All" usable whatever its count (`:100`).
+
+**R3-N1's two paths** are NV36's: pressing ConceptHeader under "All" after the check (with the read landing, and with it failing), and a view opened at `?label=ConceptHeader`.
+- **At the base:** the suite gives 35 passed, 1 failed. NV36 fails at "(press, lands)", where "All" reads "All" with no bar while the read is held. That is the failure the plan's table records.
+- **The second path at the base:** that failure stops NV36 before its second path. Probe S4a's first step repeats the second path's steps on the base tree, and "All" reads "All" with no bar there too.
+
+**The edges, each probed at HEAD and on the base tree:**
+
+| Probe | At HEAD | At the base |
+|---|---|---|
+| **S1**, a failed count read, then "Try again" | "All" goes `29,708` → bar → bare under X35 → bar while it reads again, with the strip gone → `29,708`. "All" stays usable throughout. | `29,708` → bare → `29,708`: reading and failure looked the same. |
+| **S2**, the large graph | **No label:** no count read goes out, and "All" never shows a bar in any tree. <br>**NostrEventTag pressed:** the bar stands while the read with no labels runs. It goes when the read answers `listed: false`, leaving "All" bare. The page can't know before that answer, and ADR Decision 4 prescribes the read. <br>**Lifted:** no bar. | The same, but with no bar while the read runs. |
+| **S3**, a 401 and a 403 on that read | In the harness, the status reaches `onReadStatus` and the bar stays, since the read never settles. The label buttons do the same on a refused list-labels read: `useReadOne` returns without settling (`readAll.js:132`), so their counts stay `'pending'` (`NodesTable.jsx:371`). On the real page, the gate moves to X29 or the refusal (`explorerGate.js:97-102`), and ExplorerPage puts a Refusal where the Outlet stood (`ExplorerPage.jsx:171-188`). So the table goes, with its bar. | "All" bare. |
+| **S4a**, the stitched sort while the read runs | The bar stays through the switch to `sort=marks`, then "All 29,708". | Bare, then "All 29,708". |
+| **S4b**, round 3's Q5: labels under the stitched sort | Tail reads only. "All 29,708" in every tree. | The same. |
+| **S5**, round 3's Q3: seven presses and lifts under "Fails" | "All 29,708" in every tree, never a bar. Only the two labelled count reads go out. NV35 passes in the gate, and mutation M6 below shows that its every-tree rule catches a bar over a held count. | The same. |
+| **S6**, "All" pressed while its bar stands | Under "Fails", "All" with its bar has `disabled` false, no `aria-disabled`, and an `onClick`. Pressing it writes `?label=ConceptHeader`, so the choice leaves the address. "All" with its bar is pressed. When the read lands, "All 29,708" is pressed. | The same, with "All" bare until the read lands. |
+| **S7**, "All" from the answer on screen | No count read goes out. "All 29,708" in every tree, never a bar. | The same. |
+
+**Nothing else changed.** The two probe logs differ only in the bar. Reads, addresses, total lines, strips and pressability are the same line for line.
+
+**Fixed.**
+
+**NV36 can't pass for the wrong reason.**
+- **What it asserts, in order:**
+  - "All 29,708" before the press;
+  - exactly one count read with no labels held;
+  - "All" reading exactly "All [bar]" while it is held. A count beside the bar would read "All 29,708 [bar]" and fail;
+  - then "All 29,708" with no bar once the read lands. If it fails, "All" alone with no bar, under X35.
+- **The second path** asserts the bar as the four choices first appear, then the count.
+- **Mutations.** M1 to M4 ran on NV19, NV24, NV35 and NV36; M5 on those and NV22 and NV23; M6 on NV35 and NV36; M7 on the whole suite:
+
+  | Mutation | Caught by |
+  |---|---|
+  | M1: the bar also after a failed read | NV36 ("press, fails") |
+  | M2: the bar stays after the read lands | NV24, NV35, NV36 |
+  | M6: the bar over a held count after a lift | NV35 |
+  | M3: `total == null`, so a large graph's answer keeps the bar | nothing |
+  | M4: the bar whenever "All" has no count and no failure | nothing |
+  | M5: "All" unpressable while its bar stands | nothing |
+  | M7: `pressable` dropped from "All" | nothing; all 36 pass |
+
+  NV36 catches every wrong version of what R3-N1 asked. M3 to M7 fall outside it (see Noted).
+- **No test or guard was changed.** The suite's diff adds 68 lines and removes none, so `markReadsWrong` and every earlier test stand as they were.
+
+## Findings
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+The owner fixes findings before the pull request, so this one is asked too.
+
+1. **R4-N1. The test plan, line 486: NV35's last bullet now sits under NV36.**
+   - **What happened.** The round 3 entry was inserted above NV35's last sub-bullet, "`markReadsWrong` runs unchanged on the reads after the lift." So that line now reads as NV36's, and NV35's entry has lost it.
+   - **Why it's wrong.** NV36 lifts no label and never calls `markReadsWrong`. NV35 does (`test/tapestry-explorer-validation.test.js:2521`). At `0fe1c81d3` the line closed NV35's entry.
+   - **Asked change.** The Tester moves the line back to the end of NV35's entry, above "Added at review round 3". It is docs only.
+
+### Noted, no change asked
+
+- **Nothing pins the large graph's "All" against a bar.**
+  - NV19 and NV24 read "All" through `vtext`, which skips the bar's `aria-hidden` span. So mutations M3 and M4, which leave a bar standing on a large graph, pass every NV test.
+  - The code is right (S2).
+  - If the owner wants it pinned, NV24's large-graph case can look for the bar with jsxRender's `all()`, as NV36's `allSeen` does.
+- **Nothing pins "All" as pressable while it has no count.**
+  - M5 passes every test it ran on, and M7 passes all 36.
+  - This gap dates from round 1's `pressable` for the large graph, not from this fix.
+  - The code is right (S6).
+- **S2's tree with no choice row.** While the first labelled read from X244 runs, the card shows a skeleton with no choices. That is tapestry-explorer-nodes #1's rule, "a read from that state ... shows as a first read does" (`NodesTable.jsx:338`, `:488`), and the base does the same.
+- **Round 3's notes stand.**
+
+### Harness friction
+
+1. None.
+
+## Manual checks still open
+
+- **Light and Dark of the new parts, by eye**, wide and narrow, from a build served by a fake that reaches no instance. It should cover:
+  - the button, including that it no longer dims while a check runs;
+  - the progress line, the four choices and the column;
+  - "All"'s still bar while its count reads (S1, S4a, S6), beside the label buttons' bars;
+  - the strips, with X35 over X244 or X245 among them;
+  - the held and failed states.
+
+  No such check has been made at Implementation or at any review round.
+- **The check figures on david.tapestry.ninja**, after the nightly roll, signed in, with the owner's yes.
+- **"Check every word" timed on staging** after the merge, with the owner's yes (ADR Decision 8).
+
+## Verdict
+
+**PASS**
+
+- **R3-N1 is fixed.** While the count read behind "All" runs, "All" shows the guide's still bar, on both of R3-N1's paths and through the stitched sort. A failed read shows none, under X35, and "Try again" brings the bar back while it reads again. A large graph's answer shows none. "All" stays pressable throughout.
+- **Nothing else changed.** The probe logs at HEAD and at the base differ only in the bar.
+- **NV36 fails at the base at the finding,** and catches every wrong version of the fix that R3-N1 covers. No test or guard was changed.
+- **The gates are clean.** The gate passes on a clean `a79a8ea3`: 5,654 passed, 0 failed. harness-lint is clean, and the UI builds.
+
+R4-N1 is a misplaced line in the test plan. The code and tests are right, so it does not block. The owner decides whether it is fixed before the pull request. The manual checks above stay open, as before.
+
+## On PASS (same commit)
+
+- [x] Story `**Status:**` stays `Done`, as set at round 3. The story file is unchanged.
+- [x] Completion detection performed. The result is in the chat, not in this file.
