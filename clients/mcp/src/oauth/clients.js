@@ -253,18 +253,77 @@ function parseCacheTtlMs(cacheControl) {
   return Math.min(Number(m[1]) * 1000, CIMD_MAX_CACHE_TTL_MS);
 }
 
+function withDeadline(promise, timeoutMs, message, onTimeout) {
+  const ms = Math.max(1, Math.ceil(timeoutMs));
+  let timer = null;
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const done = (fn, val) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      fn(val);
+    };
+    timer = setTimeout(() => {
+      if (typeof onTimeout === 'function') {
+        try { onTimeout(); } catch { /* best-effort cancel */ }
+      }
+      done(reject, new Error(message));
+    }, ms);
+    if (typeof timer.unref === 'function') timer.unref();
+    Promise.resolve(promise).then(
+      (v) => done(resolve, v),
+      (e) => done(reject, e),
+    );
+  });
+}
+
+async function resolveViaCares(hostname, timeoutMs) {
+  const resolver = new dns.Resolver({ timeout: Math.max(250, Math.min(2000, Math.ceil(timeoutMs))), tries: 1 });
+  const run = Promise.allSettled([resolver.resolve4(hostname), resolver.resolve6(hostname)]).then(([v4, v6]) => {
+    const out = [];
+    if (v4.status === 'fulfilled' && Array.isArray(v4.value)) {
+      for (const address of v4.value) out.push({ address, family: 4 });
+    }
+    if (v6.status === 'fulfilled' && Array.isArray(v6.value)) {
+      for (const address of v6.value) out.push({ address, family: 6 });
+    }
+    return out;
+  });
+  return withDeadline(run, timeoutMs, 'DNS resolution timed out', () => {
+    try { resolver.cancel(); } catch { /* already cancelled */ }
+  });
+}
+
 /**
- * Resolve a metadata URL's host once and check every address. Returns the address to connect to.
+ * Resolve a metadata URL's host once under `timeoutMs` and check every address. Returns the address to connect to.
+ * Uses `dns.promises.Resolver` (c-ares) for non-loopback hostnames so slow DNS cannot occupy libuv's threadpool.
  * Throws an Error whose message is for the server's log, never for the response.
  */
-export async function resolveCheckedAddress(url, { allowLoopback = false, lookup = dns.lookup } = {}) {
+export async function resolveCheckedAddress(url, { allowLoopback = false, lookup = null, timeoutMs = CIMD_TIMEOUT_MS } = {}) {
   const hostname = url.hostname.replace(/^\[|\]$/g, '');
   if (net.isIP(hostname)) {
     if (isBlockedIp(hostname, { allowLoopback })) throw new Error(`blocked address ${hostname}`);
     return { address: hostname, family: net.isIP(hostname) };
   }
-  if (hostname.toLowerCase() === 'localhost' && !allowLoopback) throw new Error('blocked host localhost');
-  const records = await lookup(hostname, { all: true, verbatim: true });
+  const lower = hostname.toLowerCase();
+  if (lower === 'localhost' && !allowLoopback) throw new Error('blocked host localhost');
+  let records;
+  if (typeof lookup === 'function') {
+    records = await withDeadline(
+      Promise.resolve().then(() => lookup(hostname, { all: true, verbatim: true })),
+      timeoutMs,
+      'DNS resolution timed out',
+    );
+  } else if (lower === 'localhost') {
+    records = await withDeadline(
+      dns.lookup(hostname, { all: true, verbatim: true }),
+      timeoutMs,
+      'DNS resolution timed out',
+    );
+  } else {
+    records = await resolveViaCares(hostname, timeoutMs);
+  }
   if (!records || records.length === 0) throw new Error(`${hostname} did not resolve`);
   for (const r of records) {
     if (isBlockedIp(r.address, { allowLoopback })) throw new Error(`${hostname} resolves to blocked address ${r.address}`);
@@ -370,13 +429,15 @@ export function createClientRegistry({
   allowedRedirects = null,
   fetchDocument = fetchPinned,
   resolveAddress = resolveCheckedAddress,
+  cimdTimeoutMs = CIMD_TIMEOUT_MS,
   maxConcurrentCimdFetches = CIMD_MAX_CONCURRENT_FETCHES,
   negativeCacheTtlMs = CIMD_NEGATIVE_CACHE_TTL_MS,
   onWarning = () => {},
 }) {
   const cimdCache = new Map(); // url -> { client, expiresAt }
   const cimdNegativeCache = new Map(); // url -> { result, expiresAt }
-  const inFlight = new Map(); // url -> Promise<result>
+  const inFlightOwner = new Map(); // url -> Promise<result> (reserved for paired authorize & live-code token exchange)
+  const inFlightOther = new Map(); // url -> Promise<result>
 
   async function registerDynamicClient(body) {
     const check = validateClientDocument(body, null, allowedRedirects);
@@ -408,10 +469,24 @@ export function createClientRegistry({
 
   async function runCimdFetch(clientId) {
     const url = new URL(clientId);
+    const deadlineAt = Date.now() + cimdTimeoutMs;
     let fetched;
     try {
-      const pinned = await resolveAddress(url, { allowLoopback: allowLoopbackClientMetadata });
-      fetched = await fetchDocument(url, pinned);
+      const pinned = await withDeadline(
+        Promise.resolve().then(() => resolveAddress(url, {
+          allowLoopback: allowLoopbackClientMetadata,
+          timeoutMs: cimdTimeoutMs,
+        })),
+        cimdTimeoutMs,
+        'DNS resolution timed out',
+      );
+      const remainingMs = deadlineAt - Date.now();
+      if (remainingMs <= 0) throw new Error('timed out');
+      fetched = await withDeadline(
+        Promise.resolve().then(() => fetchDocument(url, pinned, { timeoutMs: remainingMs })),
+        remainingMs,
+        'timed out',
+      );
     } catch (err) {
       onWarning(`tapestry-mcp: client metadata document ${url.host}: ${err && err.message ? err.message : err}`);
       return rememberNegative(clientId, { ok: false, error: 'invalid_client', description: CIMD_UNUSABLE });
@@ -434,7 +509,7 @@ export function createClientRegistry({
     return { ok: true, client: validated.client };
   }
 
-  async function fetchClientMetadataDocument(clientId) {
+  async function fetchClientMetadataDocument(clientId, { ownerLane = false } = {}) {
     const now = Date.now();
     const cached = cimdCache.get(clientId);
     if (cached && cached.expiresAt > now) {
@@ -446,21 +521,22 @@ export function createClientRegistry({
     }
     if (neg) cimdNegativeCache.delete(clientId);
 
-    const existing = inFlight.get(clientId);
+    const laneMap = ownerLane ? inFlightOwner : inFlightOther;
+    const existing = laneMap.get(clientId);
     if (existing) return existing;
 
-    if (inFlight.size >= maxConcurrentCimdFetches) {
+    if (laneMap.size >= maxConcurrentCimdFetches) {
       return { ok: false, status: 503, error: 'temporarily_unavailable', description: CIMD_UNUSABLE };
     }
 
     const work = runCimdFetch(clientId).finally(() => {
-      inFlight.delete(clientId);
+      laneMap.delete(clientId);
     });
-    inFlight.set(clientId, work);
+    laneMap.set(clientId, work);
     return work;
   }
 
-  async function resolveClient(clientId) {
+  async function resolveClient(clientId, opts = {}) {
     if (typeof clientId !== 'string' || !clientId.trim()) {
       return { ok: false, error: 'invalid_client', description: 'Missing client_id.' };
     }
@@ -468,7 +544,7 @@ export function createClientRegistry({
       if (!isClientMetadataUrl(clientId)) {
         return { ok: false, error: 'invalid_client', description: 'URL client_id must be a valid HTTPS URL with a non-root pathname.' };
       }
-      return fetchClientMetadataDocument(clientId);
+      return fetchClientMetadataDocument(clientId, { ownerLane: Boolean(opts && opts.ownerLane) });
     }
     const stored = await store.getClient(clientId);
     if (!stored) {

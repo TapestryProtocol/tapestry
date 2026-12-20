@@ -232,7 +232,8 @@ export function createOAuthRouter({
     const state = p.get('state') || '';
 
     // Validate client_id and exact redirect_uri first (OAuth 2.1 security); then every other check.
-    const resolved = await clients.resolveClient(clientId);
+    // Paired owner authorize uses reserved owner-lane CIMD fetch slots.
+    const resolved = await clients.resolveClient(clientId, { ownerLane: true });
     if (!resolved.ok) {
       return errorPage(resolved.status || 400, 'This client cannot sign in', resolved.description);
     }
@@ -384,17 +385,27 @@ export function createOAuthRouter({
     const params = new URLSearchParams(text);
     const grantType = params.get('grant_type') || '';
 
-    // Owner lane isolation (N2): live refresh tokens and live authorization codes use isolated per-grant/client buckets.
+    // Owner lane isolation: live refresh tokens and live authorization codes use isolated per-grant/client buckets.
     let rateLimited = null;
+    let peekedCode = null;
+    let codeIsLive = false;
     if (grantType === 'refresh_token') {
       const liveGrantId = await tokens.findLiveRefreshGrantId(params.get('refresh_token') || '');
       rateLimited = liveGrantId
         ? limited('token', `grant:${liveGrantId}`, { lane: 'owner' })
         : limited('token', peer, { lane: 'caller' });
     } else if (grantType === 'authorization_code') {
-      const liveClientId = await tokens.findLiveAuthCodeClientId(params.get('code') || '');
-      rateLimited = liveClientId
-        ? limited('token', `authcode:${liveClientId}`, { lane: 'owner' })
+      peekedCode = await tokens.peekAuthCode(params.get('code') || '');
+      codeIsLive = Boolean(
+        peekedCode
+        && !peekedCode.used
+        && !peekedCode.revoked
+        && typeof peekedCode.expiresAt === 'number'
+        && Number.isFinite(peekedCode.expiresAt)
+        && Date.now() < peekedCode.expiresAt,
+      );
+      rateLimited = codeIsLive && peekedCode.clientId
+        ? limited('token', `authcode:${peekedCode.clientId}`, { lane: 'owner' })
         : limited('token', peer, { lane: 'caller' });
     } else {
       rateLimited = limited('token', peer, { lane: 'caller' });
@@ -402,18 +413,53 @@ export function createOAuthRouter({
     if (rateLimited) return rateLimited;
 
     if (grantType === 'authorization_code') {
+      const code = params.get('code') || '';
+      const redirectUri = params.get('redirect_uri') || '';
       const clientId = params.get('client_id') || '';
-      const resolved = await clients.resolveClient(clientId);
-      if (!resolved.ok) {
-        return oauthError(400, 'invalid_client', resolved.description);
+      const codeVerifier = params.get('code_verifier') || '';
+      const resource = params.has('resource') ? params.get('resource') : undefined;
+
+      // Check the authorization code BEFORE resolving client_id so unauthenticated callers with junk,
+      // replayed, expired, or mismatched URL client_ids can never trigger outbound CIMD DNS/HTTPS fetches.
+      if (!code || !redirectUri || !clientId || !codeVerifier) {
+        return oauthError(400, 'invalid_request', 'code, redirect_uri, client_id and code_verifier are required.');
+      }
+      if (!peekedCode) {
+        return oauthError(400, 'invalid_grant', 'Authorization code is invalid.');
+      }
+      if (!codeIsLive) {
+        const res = await tokens.exchangeAuthorizationCode({
+          code, redirectUri, clientId, codeVerifier, resource, client: null,
+        });
+        if (!res.ok) return oauthError(res.status, res.error, res.description);
+        return jsonResponse(200, res.body);
+      }
+
+      let resolvedClient = null;
+      if (clientId !== peekedCode.clientId) {
+        // Never fetch an arbitrary attacker-supplied URL client_id on mismatch; for DCR IDs check local store only.
+        if (!clientId.startsWith('https://') && !clientId.startsWith('http://')) {
+          const localResolved = await clients.resolveClient(clientId);
+          if (!localResolved.ok) {
+            return oauthError(400, 'invalid_client', localResolved.description);
+          }
+          resolvedClient = localResolved.client;
+        }
+      } else {
+        const resolved = await clients.resolveClient(peekedCode.clientId, { ownerLane: true });
+        if (!resolved.ok) {
+          const errCode = resolved.status === 503 ? 'temporarily_unavailable' : 'invalid_client';
+          return oauthError(resolved.status || 400, errCode, resolved.description);
+        }
+        resolvedClient = resolved.client;
       }
       const res = await tokens.exchangeAuthorizationCode({
-        code: params.get('code') || '',
-        redirectUri: params.get('redirect_uri') || '',
+        code,
+        redirectUri,
         clientId,
-        codeVerifier: params.get('code_verifier') || '',
-        resource: params.has('resource') ? params.get('resource') : undefined,
-        client: resolved.client,
+        codeVerifier,
+        resource,
+        client: resolvedClient,
       });
       if (!res.ok) return oauthError(res.status, res.error, res.description);
       return jsonResponse(200, res.body);

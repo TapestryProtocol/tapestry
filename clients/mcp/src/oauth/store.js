@@ -75,7 +75,7 @@ export const OAUTH_STORE_METHODS = Object.freeze([
   'saveClient', 'getClient', 'markClientUsed',
   'savePending', 'getPending', 'takePending', 'dropPending',
   'savePendingPair', 'getPendingPair', 'takePendingPair',
-  'saveAuthCode', 'consumeAuthCode', 'setAuthCodeGrant', 'findLiveAuthCodeClientId',
+  'saveAuthCode', 'getAuthCode', 'consumeAuthCode', 'setAuthCodeGrant', 'findLiveAuthCodeClientId',
   'createGrant', 'getGrant', 'listGrants', 'revokeGrant', 'rotateRefreshToken', 'findLiveRefreshGrantId',
   'saveAccessToken', 'getAccessToken',
   'savePairingToken', 'peekPairingToken', 'consumePairingToken', 'peekLivePairingTokenId',
@@ -674,6 +674,12 @@ export class FileOAuthStore {
   async saveAuthCode(codeHash, record) {
     this._state.authCodes[codeHash] = { ...copy(record), used: false, revoked: false, grantId: null, replayDetected: false };
     this._persist();
+  }
+
+  async getAuthCode(codeHash) {
+    this._syncRevocations();
+    if (typeof codeHash !== 'string' || !Object.hasOwn(this._state.authCodes, codeHash)) return null;
+    return copy(this._state.authCodes[codeHash]);
   }
 
   async consumeAuthCode(codeHash) {

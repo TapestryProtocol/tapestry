@@ -279,6 +279,12 @@ export function createTokenService({
     return store.findLiveRefreshGrantId(sha256Hex(refreshToken));
   }
 
+  async function peekAuthCode(code) {
+    if (typeof code !== 'string' || !code) return null;
+    if (typeof store.getAuthCode !== 'function') return null;
+    return store.getAuthCode(sha256Hex(code));
+  }
+
   async function findLiveAuthCodeClientId(code) {
     if (typeof code !== 'string' || !code) return null;
     if (typeof store.findLiveAuthCodeClientId !== 'function') return null;
@@ -291,6 +297,7 @@ export function createTokenService({
     exchangeRefreshToken,
     verifyAccessToken,
     findLiveRefreshGrantId,
+    peekAuthCode,
     findLiveAuthCodeClientId,
   };
 }
