@@ -82,7 +82,10 @@ const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const NODE_KEYS = ['address', 'author', 'name', 'own', 'tapestryKey'];
 const MATCH_KEYS = ['address', 'author', 'concepts', 'field', 'kind', 'name', 'own', 'passage', 'tapestryKey', 'words'];
 const ANSWER_KEYS = ['complete', 'concept', 'cursor', 'kept', 'kind', 'leftOut', 'matches', 'offloaded', 'pov', 'q', 'words'];
-const INPUTS = ['concept', 'cursor', 'kind', 'limit', 'pov', 'q'];
+const INPUTS = ['concept', 'cursor', 'kind', 'limit', 'pov', 'q', 'view'];
+const LEAN_ANSWER_KEYS = ['complete', 'cursor', 'kept', 'leftOut', 'matches', 'offloaded'];
+const LEAN_MATCH_KEYS = ['concepts', 'field', 'name', 'passage', 'tapestryKey'];
+const LEAN_MATCH_KEYS_NO_PASSAGE = ['concepts', 'field', 'name', 'tapestryKey'];
 const BOUND = 5000;
 const PASSAGE = 200;
 /** A tapestryKey no node of the seeds has. */
@@ -233,11 +236,20 @@ function main() {
     get('route-hardcode', 'owner', { q: 'hardcode', limit: 5 }),
     get('route-iota', 'owner', { q: 'iotaword', concept: k.ruleHeader, pov: 'everyone' }),
     get('route-refusal', 'owner', { q: 'iotaword', concept: k.change }),
+    // lean view
+    get('lean-iota', 'owner', { q: 'iotaword', view: 'lean', ...all }),
+    get('lean-runtime', 'owner', { q: 'runtime', view: 'lean', ...all }),
+    get('lean-hardcode', 'owner', { q: 'hardcode', view: 'lean', ...all }),
+    get('lean-repo', 'owner', { q: 'repository', view: 'lean', ...all }),
+    get('full-explicit', 'owner', { q: 'iotaword', view: 'full', ...all }),
+    get('view-bad', 'owner', { q: 'iotaword', view: 'compact' }),
+    get('route-lean-hardcode', 'owner', { q: 'hardcode', view: 'lean', limit: 5 }),
     { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' },
   ], [
     { id: 'cli-hardcode', argv: ['graph', 'search', '--q', 'hardcode', '--limit', '5'] },
     { id: 'cli-iota', argv: ['graph', 'search', '--q', 'iotaword', '--concept', k.ruleHeader, '--pov', 'everyone'] },
     { id: 'cli-refusal', argv: ['graph', 'search', '--q', 'iotaword', '--concept', k.change] },
+    { id: 'cli-lean-hardcode', argv: ['graph', 'search', '--q', 'hardcode', '--view', 'lean', '--limit', '5'] },
   ]);
   MAIN = { a, seed, k, file, before };
   return MAIN;
@@ -644,7 +656,7 @@ test('SR33: it is listed for an admin with its inputs and refusals, and has its 
   const e = ((list.body.data && list.body.data.operations) || []).find((o) => o.group === 'graph' && o.name === 'search');
   assert(e, `graph search is listed for an admin; problems: ${show(list.body.data && list.body.data.problems)}`);
   assert(e.kind === 'read' && e.method === 'GET' && e.access === 'owner-and-admins' && e.route === ROUTE && e.command === 'tapestry graph search', `a GET read for the owner and admins; got ${show({ kind: e.kind, method: e.method, access: e.access, route: e.route, command: e.command })}`);
-  assert(show(Object.keys(e.inputs).sort()) === show(INPUTS), `its inputs: q, kind, concept, pov, limit and cursor; got ${show(Object.keys(e.inputs))}`);
+  assert(show(Object.keys(e.inputs).sort()) === show(INPUTS), `its inputs: q, kind, concept, pov, limit, cursor and view; got ${show(Object.keys(e.inputs))}`);
   const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
   for (const c of ['bad-query:400', 'unknown-node:404', 'not-a-concept:409', 'search-not-ready:409', 'unknown-pov:400', 'invalid-cursor:400', 'missing-input:400', 'unknown-input:400', 'invalid-input:400', 'sign-in-required:401', 'not-allowed:403']) {
     assert(codes.includes(c), `its refusals include ${c}; got ${show(codes)}`);
@@ -658,7 +670,7 @@ test('SR33: it is listed for an admin with its inputs and refusals, and has its 
   const line = (child.stdout || '').split('RESULT:')[1];
   const docs = line ? JSON.parse(line) : null;
   assert(docs && show(docs.methods) === show(['get']), `/docs has GET ${ROUTE}; got ${line} ${(child.stderr || '').slice(-300)}`);
-  assert(show(docs.names) === show(INPUTS), `/docs gives its six query parameters; got ${show(docs.names)}`);
+  assert(show(docs.names) === show(INPUTS), `/docs gives its seven query parameters; got ${show(docs.names)}`);
   assert(docs.qRequired, '/docs says q is required');
 });
 
@@ -673,6 +685,59 @@ test('SR34: the catalog and reads.js say how search answers and pages', () => {
   const reads = fs.readFileSync(READS, 'utf8');
   const c1 = reads.slice(reads.indexOf(' * C1.'), reads.indexOf(' * C2.'));
   assert(/search/.test(c1), `reads.js's C1 paragraph names search's order and its exception; got ${show(c1.slice(0, 400))}`);
+});
+
+test('SR35: view=lean returns compact hits (key, name, concept names, field, and passage only when different from name) and matches CLI', () => {
+  const { a, k, file } = main();
+  const iota = ok(a, 'lean-iota');
+  assert(show(sorted(Object.keys(iota))) === show(LEAN_ANSWER_KEYS), `lean answer keys are ${show(LEAN_ANSWER_KEYS)}; got ${show(sorted(Object.keys(iota)))}`);
+  sameSet(k, iota, ['ruleDoc', 'ruleMust'], 'lean iotaword');
+  const doc = byName(k, iota, 'ruleDoc');
+  assert(show(sorted(Object.keys(doc))) === show(LEAN_MATCH_KEYS), `non-name hit holds ${show(LEAN_MATCH_KEYS)}; got ${show(sorted(Object.keys(doc)))}`);
+  assert(doc.tapestryKey === k.ruleDoc && doc.name === 'Shared item', `key and name preserved; got ${show(doc)}`);
+  assert(show(doc.concepts) === show(['document', 'rule']), `concepts are concept name strings; got ${show(doc.concepts)}`);
+  assert(doc.field === 'rule.statement' && doc.passage === 'iotaword.', `field and passage preserved; got ${show(doc)}`);
+
+  // When passage equals name, passage is omitted.
+  const rt = ok(a, 'lean-runtime');
+  const ta = byName(k, rt, 'ruleTa');
+  assert(ta && ta.field === 'name' && ta.name === 'Pubkey at runtime', `runtime matches ruleTa name; got ${show(ta)}`);
+  assert(!Object.prototype.hasOwnProperty.call(ta, 'passage'), `passage omitted when it equals name; got ${show(ta)}`);
+  assert(show(sorted(Object.keys(ta))) === show(LEAN_MATCH_KEYS_NO_PASSAGE), `name-equal hit holds ${show(LEAN_MATCH_KEYS_NO_PASSAGE)}; got ${show(sorted(Object.keys(ta)))}`);
+
+  // A long name (>200 chars) whose truncated passage differs from name keeps passage.
+  const longSeed = seedSearch();
+  const longName = `${'Long prefix text '.repeat(8)}longnameword ${'trailing words '.repeat(12)}`.trim();
+  const longNode = { eid: longSeed.state.nextEid++, labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { tapestryKey: crypto.randomUUID(), kind: 39999, uuid: `39999:${TA}:long-name`, name: longName, pubkey: TA } };
+  longSeed.state.nodes.push(longNode);
+  longSeed.state.rels.push({ eid: longSeed.state.nextEid++, type: 'HAS_ELEMENT', from: longSeed.eids.ruleSuperset, to: longNode.eid, props: {} });
+  const longRes = ok(runOver(fileOf(longSeed), [get('long', 'owner', { q: 'longnameword', view: 'lean' })]), 'long');
+  assert(longRes.matches.length === 1 && longRes.matches[0].field === 'name' && typeof longRes.matches[0].passage === 'string' && longRes.matches[0].passage !== longName,
+    `truncated name passage differs from name and is kept; got ${show(longRes.matches)}`);
+
+  // Concept header with no concepts keeps concepts: [].
+  const repo = ok(a, 'lean-repo');
+  assert(repo.matches.length === 1 && show(repo.matches[0].concepts) === show([]), `concept header has empty concept name array; got ${show(repo.matches)}`);
+
+  // Validates against declared result.schema and matches CLI.
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  const valid = new Ajv({ allErrors: true, strict: false }).compile(require(DECL).result.schema);
+  assert(valid(iota) && valid(rt) && valid(ok(a, 'iota')), `both lean and full answers validate against result.schema; errors=${show(valid.errors)}`);
+  const cli = a.cmd('cli-lean-hardcode');
+  assert(cli.code === 0 && show(JSON.parse(cli.stdout)) === show(a.req('route-lean-hardcode').body), `CLI --view lean matches route; cli=${cli.stdout}`);
+});
+
+test('SR36: view defaults to full, rejects invalid view, and pages through view=lean in identical rank order', () => {
+  const { a, file } = main();
+  assert(show(ok(a, 'full-explicit')) === show(ok(a, 'iota')), 'explicit view=full matches default');
+  refused(a, 'view-bad', 400, 'invalid-input', 'view');
+
+  const fullPages = pagesOf(file, { q: 'epsilonword', pov: 'everyone', limit: 3 });
+  const leanPages = pagesOf(file, { q: 'epsilonword', pov: 'everyone', limit: 3, view: 'lean' });
+  const fullKeys = fullPages.flatMap((p) => p.matches.map((m) => m.tapestryKey));
+  const leanKeys = leanPages.flatMap((p) => p.matches.map((m) => m.tapestryKey));
+  assert(leanPages.length === fullPages.length && show(leanKeys) === show(fullKeys),
+    `lean paging visits the exact same keys in the same order; full=${show(fullKeys)}, lean=${show(leanKeys)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

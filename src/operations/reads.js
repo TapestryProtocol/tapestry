@@ -11,6 +11,7 @@
  *   C3 a node          NODE, nodeColumns, nodeOf
  *   C5 a relationship  RELATIONSHIP, relationshipColumns, relationshipOf
  *   C6 judging one     trust(v, keep)
+ *   C7 view            VIEW_INPUT (full by default, or lean for a smaller answer)
  *
  * C1. A read that answers a list takes `limit` (1 to 200, 50 by default) and `cursor`, and answers its items with
  * `cursor`, null on the last page. Items come in an order that never changes for an item, which each read's ADR names:
@@ -110,6 +111,10 @@ function pageOf(rows, limit, cursorOf) {
 const POV_INPUT = {
   schema: { type: 'string', pattern: '^(owner|everyone|[0-9a-f]{64})$', default: 'owner' },
   description: "Whose point of view decides which nodes count: owner (the default; the owner's own pubkey means the same) or everyone (every author's claims). Other points of view are to come.",
+};
+const VIEW_INPUT = {
+  schema: { type: 'string', enum: ['full', 'lean'], default: 'full' },
+  description: 'Answer shape: full (the default, unchanged) or lean (smaller answer for reading and agents)',
 };
 const UNKNOWN_POV = Object.freeze({ code: 'unknown-pov', status: 400, when: "A pov this instance can't read from: it reads from its owner's point of view or from everyone's" });
 
@@ -289,7 +294,7 @@ function relationshipOf(row, { key, direction, own }) {
 }
 
 module.exports = {
-  LIMIT_INPUT, CURSOR_INPUT, POV_INPUT,
+  LIMIT_INPUT, CURSOR_INPUT, POV_INPUT, VIEW_INPUT,
   INVALID_CURSOR, UNKNOWN_POV,
   NODE, POV, RELATIONSHIP,
   scopeOf, encodeCursor, decodeCursor, pageOf,

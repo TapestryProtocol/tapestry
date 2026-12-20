@@ -103,6 +103,37 @@ const MATCH = {
   },
 };
 
+const LEAN_MATCH = {
+  type: 'object',
+  required: ['tapestryKey', 'name', 'concepts', 'field'],
+  additionalProperties: false,
+  description: 'A lean match (view=lean): key, name, concept names, matched field, and passage (omitted when equal to name)',
+  properties: {
+    tapestryKey: { type: 'string', description: "The node's tapestryKey: its id" },
+    name: { type: 'string', nullable: true, description: 'Its name; null when it has none' },
+    concepts: { type: 'array', items: { type: 'string' }, description: 'Names of the concepts it is an element of (falling back to tapestryKey if unnamed)' },
+    field: { type: 'string', description: 'Where its words were found' },
+    passage: { type: 'string', description: `Matched passage (at most ${X.PASSAGE} characters); omitted when equal to name` },
+  },
+};
+
+const FULL_RESULT_KEYS = ['q', 'words', 'kind', 'concept', 'pov', 'kept', 'leftOut', 'complete', 'offloaded', 'matches', 'cursor'];
+const LEAN_RESULT_KEYS = ['kept', 'leftOut', 'complete', 'offloaded', 'matches', 'cursor'];
+
+/** Format one hit for view=lean: key, name, concept names, field, and passage only when different from name. */
+function leanMatch(m, conceptsMap, own) {
+  const node = R.nodeOf(m.row, own);
+  const conceptNames = (conceptsMap.get(m.tapestryKey) || []).map((c) => (c.name !== null ? c.name : c.tapestryKey));
+  const hit = {
+    tapestryKey: node.tapestryKey,
+    name: node.name,
+    concepts: conceptNames,
+    field: m.field,
+  };
+  if (node.name === null || m.passage !== node.name) hit.passage = m.passage;
+  return hit;
+}
+
 module.exports = {
   group: 'graph',
   name: 'search',
@@ -113,6 +144,7 @@ module.exports = {
     "The nodes whose texts hold `q`'s words: a node's name, its description, and the values of its fields, a concept's plural and description among them. A word matches only a whole word, whatever its case, and a plain plural or singular matches too (`rule` finds \"rules\"). Stop words such as the, of and is are left out when `q` has other words. JSON keys are never matched: `statement` finds the rules whose statement says the word, not every rule.",
     "Each match comes with its five facts, its kind, the concepts it is an element of, the field its words were found in and a passage of at most 200 characters around them. Matches come best first: one holding every word before one holding some, then by how well it matches (Lucene's score), then by tapestryKey; up to `limit` a page, with a `cursor` for the next. A search reads the 5,000 best nodes at most: past that, the answer says `complete: false`, and its counts cover those 5,000.",
     "`kind` narrows to concept headers (`concept`) or to supersets and sets (`set`); `concept`, a concept header's tapestryKey, to that concept's elements, through its class thread. Read from a point of view: the owner's by default; `pov=everyone` counts every author's claims. The answer says how many matches the point of view kept and left out, and how many nodes' JSON is offloaded to the LMDB store, which are found by their name and description only.",
+    "Pass `view=lean` for a smaller answer: each match holds only `tapestryKey`, `name`, `concepts` (as concept name strings), `field`, and `passage` (omitted when it equals `name`), without repeating query echo or point-of-view metadata. `view=full` is the default.",
   ].join('\n\n'),
   inputs: {
     q: { schema: { type: 'string', maxLength: X.MAX_Q }, required: true, description: `The words to search for, at most ${X.MAX_Q} characters: words, not substrings, whatever their case` },
@@ -121,12 +153,16 @@ module.exports = {
     pov: R.POV_INPUT,
     limit: R.LIMIT_INPUT,
     cursor: R.CURSOR_INPUT,
+    view: R.VIEW_INPUT,
   },
   result: {
-    description: 'A page of the matches (`matches`), best first, what was searched for (`words`) and by, the point of view and what it kept and left out, whether the list is complete, and the cursor for the next page (null on the last)',
+    description: 'A page of the matches (`matches`), best first, what was searched for (`words`) and by, the point of view and what it kept and left out, whether the list is complete, and the cursor for the next page (null on the last); with `view=lean`, omits query echo and returns compact matches',
     schema: {
       type: 'object',
-      required: ['q', 'words', 'kind', 'concept', 'pov', 'kept', 'leftOut', 'complete', 'offloaded', 'matches', 'cursor'],
+      oneOf: [
+        { required: FULL_RESULT_KEYS },
+        { required: LEAN_RESULT_KEYS, not: { required: ['q'] } },
+      ],
       properties: {
         q: { type: 'string', description: 'q, trimmed' },
         words: { type: 'array', items: { type: 'string' }, description: 'The words searched for: q\'s words, lowercased, each once, its stop words left out when it has others' },
@@ -137,7 +173,7 @@ module.exports = {
         leftOut: { type: 'integer', minimum: 0, description: 'How many it left out, across the whole list' },
         complete: { type: 'boolean', description: `false when more than ${X.BOUND} nodes hit: the list and its counts then cover the ${X.BOUND} best` },
         offloaded: { type: 'integer', minimum: 0, description: 'How many nodes\' JSON is offloaded to the LMDB store: such a node is found by its name and description only' },
-        matches: { type: 'array', items: MATCH, description: 'This page of the matches, best first' },
+        matches: { type: 'array', items: { oneOf: [MATCH, LEAN_MATCH] }, description: 'This page of the matches, best first' },
         cursor: { type: 'string', nullable: true, description: 'Pass it as cursor for the next page; null on the last' },
       },
     },
@@ -151,6 +187,7 @@ module.exports = {
     const { q, words, forms } = X.words(inputs.q);
     const kind = inputs.kind || null;
     const concept = inputs.concept || null;
+    const view = inputs.view || 'full';
     const pov = await R.resolvePov(read, inputs.pov);
     const scope = R.scopeOf([words, kind, concept, pov.name]);
     const after = inputs.cursor ? R.decodeCursor(READ, scope, inputs.cursor, X.isPosition) : null;
@@ -177,6 +214,18 @@ module.exports = {
     const page = { items: paged.items.map((m) => ({ ...m, ...X.check(m.row, words, forms) })), cursor: paged.cursor };
     const concepts = await conceptsOf(read, page.items.map((m) => m.tapestryKey), T);
     const off = await read("MATCH (t:NostrEventTag {type: 'json'}) WHERE t.value STARTS WITH 'lmdb:' RETURN count(t) AS n", {});
+    const offloaded = off.length ? asCount(off[0].n) : 0;
+
+    if (view === 'lean') {
+      return {
+        kept: kept.length,
+        leftOut: matches.length - kept.length,
+        complete,
+        offloaded,
+        matches: page.items.map((m) => leanMatch(m, concepts, pov.own)),
+        cursor: page.cursor,
+      };
+    }
 
     return {
       q,
@@ -187,7 +236,7 @@ module.exports = {
       kept: kept.length,
       leftOut: matches.length - kept.length,
       complete,
-      offloaded: off.length ? asCount(off[0].n) : 0,
+      offloaded,
       matches: page.items.map((m) => ({
         ...R.nodeOf(m.row, pov.own),
         kind: kindOf(m.row),
