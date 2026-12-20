@@ -10,9 +10,10 @@
  *     a loopback-bound server with a non-loopback `https://` public URL). IPv6 addresses are grouped by `/64` by
  *     default (and `/48` for `/oauth/register`) so address or subnet rotation within an allocation shares one key.
  *     Bounded at `maxCallerBuckets` using refilled-bucket pruning, highest-remaining-tokens eviction (tie-break:
- *     LRU), and a bounded two-generation rotating Bloom filter that remembers evicted exhausted keys across the
- *     current rate-limit window so churning many decoy addresses cannot reset an exhausted caller's bucket without
- *     locking out fresh honest callers.
+ *     LRU), and a bounded two-generation rotating Bloom filter (12,000 writes per 30 s epoch) that remembers evicted
+ *     exhausted keys across the current rate-limit window; when full, up to ~2.75% of fresh newcomers can be delayed
+ *     by one refill interval, and additional distinct exhausted callers past the epoch write cap fail open rather than
+ *     locking out honest callers.
  *
  * Replaceable alone: anything with `take(route, key, { lane }) => { ok, retryAfterSec }` will do.
  */

@@ -170,7 +170,7 @@ export function writeAtomicPrivate(filePath, text) {
  *     another waiter created a fresh lock in between), and
  *   - release unlinks the lockfile only if it still holds this holder's inode and owner token.
  */
-export function withFileLock(targetPath, fn, { staleLockMs = STALE_LOCK_MS, lockTimeoutMs = LOCK_TIMEOUT_MS } = {}) {
+export function withFileLock(targetPath, fn, { staleLockMs = STALE_LOCK_MS, lockTimeoutMs = LOCK_TIMEOUT_MS, _onBeforeStaleRename = null } = {}) {
   const lockPath = `${path.resolve(targetPath)}.lock`;
   ensurePrivateDir(path.dirname(lockPath));
   const deadline = Date.now() + lockTimeoutMs;
@@ -194,6 +194,7 @@ export function withFileLock(targetPath, fn, { staleLockMs = STALE_LOCK_MS, lock
         if (Date.now() - st.mtimeMs > staleLockMs) {
           const tombstone = `${lockPath}.stale.${process.pid}.${crypto.randomBytes(6).toString('hex')}`;
           try {
+            if (typeof _onBeforeStaleRename === 'function') _onBeforeStaleRename();
             fs.renameSync(lockPath, tombstone);
             const moved = fs.statSync(tombstone);
             if (moved.ino === st.ino && moved.mtimeMs === st.mtimeMs) {

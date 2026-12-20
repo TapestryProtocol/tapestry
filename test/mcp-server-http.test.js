@@ -2397,7 +2397,7 @@ test('S1: FileOAuthStore passes the OAuth store contract (atomic single redempti
   let raceTimeoutErr = null;
   try {
     mod.withFileLock(lockTarget, () => {}, {
-      staleLockMs: 50,
+      staleLockMs: 500,
       lockTimeoutMs: 120,
       _onBeforeStaleRename: () => {
         if (injectedRace) return;
