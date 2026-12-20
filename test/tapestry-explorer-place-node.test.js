@@ -182,7 +182,8 @@ function W() {
     X33: words('X33'), X43: one('X43'), X85: words('X85'), X134: one('X134'), X183: words('X183'),
     K5: words('K5', 'Kind line')[0], K6: words('K6', 'Kind line')[0],
   };
-  for (let n = 220; n <= 244; n++) wCache[`CH${n}`] = n === 229 || n === 238 ? words(`CH${n}`) : one(`CH${n}`);
+  // CH242 retired with firmware-safety-switch #3 and holds no string; CH336 stands in its place (ADR firmware-safety-switch/0003 Amendment 1).
+  for (let n = 220; n <= 244; n++) if (n !== 242) wCache[`CH${n}`] = n === 229 || n === 238 ? words(`CH${n}`) : one(`CH${n}`);
   return wCache;
 }
 const fill = (template, values) => Object.entries(values).reduce((t, [slot, v]) => t.split(`{${slot}}`).join(String(v)), template);
