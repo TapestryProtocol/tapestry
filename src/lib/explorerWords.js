@@ -193,6 +193,11 @@ const WORDS = {
   CP2: "Every node this graph holds. Most are tag nodes, and each tag node holds one piece of another node's record.",
   L17: ["No nodes yet.", "The nodes of {graph} will show here. You add nodes on the Dashboard, outside the Explorer, or an agent adds them."],
   W7: ["json tag node of {name}", "{type} tag node of {name}", "{operation} · {date}", "person {8 characters}…", "placeholder for {name}"],
+  // Story tapestry-explorer-validation/1 (ADR tapestry-explorer-validation/0001 Decision 7): the Nodes table's marks.
+  // The words file holds none of the three yet; the story approved them, and the book's close sends them there.
+  VN1: "Checked against its validation nodes",
+  VN2: "Check every word",
+  VN3: "The checks did not finish. {m} of {n} words have no mark.",
   B27: ["every node", "tag nodes", "change entries", "items and elements", "person nodes", "nodes made from a signed record", "property nodes", "sets", "headers", "supersets", "this instance's concept headers", "JSON Schema nodes"],
   // Story tapestry-explorer-search-tapestries/3 (ADR tapestry-explorer-search-tapestries/0001 Decision 5): the picture of a graph.
   RT3: '{set B} sits inside {set A}.',

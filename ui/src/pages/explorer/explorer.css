@@ -601,6 +601,12 @@
   color: var(--text-body);
   font-weight: var(--font-weight-semibold);
 }
+/* A pressed choice's count bar, while its count reads, stands on the muted ground, so it takes the card's ground in
+   place of the muted one: the unpressed bar's two colours swapped, at the same 1.14:1 in Light and 1.36:1 in Dark
+   (design guide row 60; tapestry-explorer-read #10). Only its colour changes. */
+.explorer .explorer-choice[aria-pressed="true"] .explorer-bar {
+  background: var(--surface-card);
+}
 .explorer .explorer-choice:disabled,
 .explorer .explorer-choice[aria-disabled="true"] {
   border-color: var(--text-muted);

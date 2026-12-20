@@ -42,7 +42,8 @@ const LABELS = [
   { label: 'JSONSchema', meaning: 'JSON Schema nodes' },
 ];
 
-const SPEC = { choices: ['all'], sorts: ['name', 'labels'], labels: LABELS.map((l) => l.label) };
+// The marks' choices and sort (ADR tapestry-explorer-validation/0001 Decision 4, "The view"), so the address carries them.
+const SPEC = { choices: ['all', 'passes', 'fails', 'unchecked'], sorts: ['name', 'labels', 'marks'], labels: LABELS.map((l) => l.label) };
 
 // X169's order: the words of each kind stand in the words file in this order.
 const KINDS = ['word', 'tag-node', 'change-entry', 'person-node', 'placeholder', 'outside'];
@@ -51,15 +52,20 @@ const text = (v) => typeof v === 'string' && v !== '';
 const labelsOf = (view) => (view && Array.isArray(view.labels) ? view.labels : []);
 const sameLabels = (a, b) => a.length === b.length && a.every((l, i) => l === b[i]);
 
-function requestOf(view) {
+// list-nodes knows no marks (ADR tapestry-explorer-validation/0001 Decision 6): the marks sort asks for the name order,
+// a view held while every word is checked asks for name A to Z, and words: false leaves every word out. The choice is
+// never sent.
+function requestOf(view, opts) {
+  const { held = false, words = true } = opts || {};
   const q = new URLSearchParams();
   q.set('pov', 'everyone');
   q.set('limit', String(PAGE));
   q.set('offset', String((view.page - 1) * PAGE));
-  q.set('sort', view.sort);
-  q.set('dir', view.dir);
+  q.set('sort', held || view.sort === 'marks' ? 'name' : view.sort);
+  q.set('dir', held ? 'asc' : view.dir);
   if (view.filter) q.set('filter', view.filter);
   for (const l of labelsOf(view)) q.append('labels', l);
+  if (words === false) q.set('words', 'false');
   return q;
 }
 
