@@ -63,7 +63,7 @@ module.exports = {
     dryRun: { schema: { type: 'boolean' }, description: 'true: change and record nothing, and answer what the same call would take out (would-remove); a dry run holds the locks the take-out holds until it answers' },
   },
   result: {
-    description: "The node, whether this call took the membership out or the concept didn't reach it; where its sections are kept; the links taken out (`links`); the concepts it left (`left`) and those it is still an element of (`concepts`); the instance's own letters that still state the membership; the node properties taken off (`copies`); whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing)",
+    description: "The node, whether this call took the membership out, or for a dry run would, or the concept didn't reach it; where its sections are kept; the links taken out (`links`); the concepts it left (`left`) and those it is still an element of (`concepts`); the instance's own letters that still state the membership; the node properties taken off (`copies`); whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing). A dry run's answer says each of these as it would be after the same call without dryRun, with `change` null",
     schema: {
       type: 'object',
       required: ['outcome', 'node', 'concept', 'set', 'kept', 'links', 'left', 'concepts', 'letters', 'letterOutOfDate', 'cacheOutOfDate', 'copies', 'change'],
