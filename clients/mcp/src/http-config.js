@@ -12,6 +12,7 @@ import path from 'node:path';
 import { parseRedirectAllowlist } from './oauth/redirects.js';
 import { DEFAULT_RATE_LIMITS, LIMITED_ROUTES } from './oauth/limits.js';
 import { DEFAULT_LIMITS } from './oauth/store.js';
+import { DEFAULT_PAIR_LINK_TTL_SEC, DEFAULT_PAIR_BROWSER_TTL_SEC } from './oauth/pairing.js';
 
 const cliRequire = createRequire(new URL('../../cli/package.json', import.meta.url));
 const nip19 = cliRequire('nostr-tools/nip19');
@@ -32,7 +33,7 @@ function parseBool(raw, defaultValue = false) {
   throw new Error(`Invalid boolean value '${raw}'.`);
 }
 
-function parsePositiveSeconds(raw, name, defaultValue) {
+export function parsePositiveSeconds(raw, name, defaultValue) {
   if (raw === undefined || raw === null || raw === '') return defaultValue;
   const n = Number(raw);
   if (!Number.isFinite(n) || n <= 0) {
@@ -53,7 +54,7 @@ function parsePort(raw, defaultValue) {
   return n;
 }
 
-function parsePublicUrl(raw) {
+export function parsePublicUrl(raw) {
   if (raw === undefined || raw === null || String(raw).trim() === '') return null;
   let u;
   try {
@@ -157,6 +158,8 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
     refreshTokenTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_REFRESH_TOKEN_TTL_SEC, 'TAPESTRY_MCP_REFRESH_TOKEN_TTL_SEC', 2592000),
     authCodeTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_AUTH_CODE_TTL_SEC, 'TAPESTRY_MCP_AUTH_CODE_TTL_SEC', 300),
     challengeTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_CHALLENGE_TTL_SEC, 'TAPESTRY_MCP_CHALLENGE_TTL_SEC', 300),
+    pairLinkTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_PAIR_LINK_TTL_SEC, 'TAPESTRY_MCP_PAIR_LINK_TTL_SEC', DEFAULT_PAIR_LINK_TTL_SEC),
+    pairBrowserTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_PAIR_BROWSER_TTL_SEC, 'TAPESTRY_MCP_PAIR_BROWSER_TTL_SEC', DEFAULT_PAIR_BROWSER_TTL_SEC),
     allowLoopbackClientMetadata: parseBool(env.TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA, false),
     allowedRedirects,
     rateLimits: parseRateLimits(env.TAPESTRY_MCP_RATE_LIMITS),
@@ -164,6 +167,7 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
       maxClients: parsePositiveInt(env.TAPESTRY_MCP_MAX_CLIENTS, 'TAPESTRY_MCP_MAX_CLIENTS', DEFAULT_LIMITS.maxClients),
       maxPending: parsePositiveInt(env.TAPESTRY_MCP_MAX_PENDING, 'TAPESTRY_MCP_MAX_PENDING', DEFAULT_LIMITS.maxPending),
       maxGrants: parsePositiveInt(env.TAPESTRY_MCP_MAX_GRANTS, 'TAPESTRY_MCP_MAX_GRANTS', DEFAULT_LIMITS.maxGrants),
+      maxPairedBrowsers: parsePositiveInt(env.TAPESTRY_MCP_MAX_PAIRED_BROWSERS, 'TAPESTRY_MCP_MAX_PAIRED_BROWSERS', DEFAULT_LIMITS.maxPairedBrowsers),
     }),
   });
 }

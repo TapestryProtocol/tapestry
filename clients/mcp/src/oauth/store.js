@@ -1,34 +1,44 @@
 /**
- * The OAuth store: its interface, and the one single-process file implementation (ADR mcp-server/0003 Decision 4).
+ * The OAuth store: its interface, and the one single-process file implementation (ADR mcp-server/0003 Decision 4;
+ * ADR mcp-server/0006).
  *
  * The interface (`OAuthStore`, below) is what every other OAuth module uses. A second store (a shared database for a
  * second replica) implements the same methods with the same meaning and passes the same contract test
- * (`test/mcp-server-http.test.js`, group S). Three methods are atomic single redemptions, and a store must make them so
+ * (`test/mcp-server-http.test.js`, group S). Four methods are atomic single redemptions, and a store must make them so
  * whatever its backing: `takePending` (one approval per authorization request), `consumeAuthCode` (one exchange per
- * code) and `rotateRefreshToken` (one rotation per refresh token). The other modules never read a record and then
- * write it back; every method returns copies, so nothing relies on a shared object.
+ * code), `rotateRefreshToken` (one rotation per refresh token) and `consumePairingToken` (one browser paired per link).
+ * The other modules never read a record and then write it back; every method returns copies, so nothing relies on a
+ * shared object.
  *
- * Bounds (H2 of the security review): every collection an unauthenticated caller can grow has a cap, and expired
- * records are dropped when the store is written. Pending authorizations live in memory only: they last minutes, and
- * writing them would put a disk write behind every unauthenticated GET.
+ * Bounds: every collection an unauthenticated caller can grow has a cap, and expired records are dropped when the store
+ * is written. Pending authorizations live in memory only: they last minutes, and writing them would put a disk write
+ * behind every GET.
  *
- * Storage: only SHA-256 digests of codes and tokens are kept. The file is written whole to a sibling temporary file
- * (mode 0600, in a 0700 directory) and renamed into place, like `clients/cli/src/sessions.js`. Its size is bounded by
- * the caps, so a write never grows without limit.
+ * Storage: only SHA-256 digests of codes, tokens, pairing link secrets and paired-browser cookies are kept. The file is
+ * written whole to a sibling temporary file (mode 0600, in a 0700 directory) and renamed into place, like
+ * `clients/cli/src/sessions.js`. Its size is bounded by the caps, so a write never grows without limit.
  *
- * Revocation from outside the process (`tapestry-mcp grants revoke`): the command never writes the store file, which
- * the running server owns. It writes a list of grant ids to a sibling file (`<store>.revoked.json`); the server reads
- * that file when it changes, before it answers any token or grant question, and revokes those grants.
+ * External CLI commands (`tapestry-mcp grants revoke`, `tapestry-mcp pair`, `tapestry-mcp pair revoke`) never write the
+ * main store file, which a running server owns. They write to locked sibling files (`<store>.revoked.json`,
+ * `<store>.pair-tokens.json`); the server syncs those files whenever they change and fails closed if either is
+ * malformed.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-export const STORE_VERSION = 2;
+export const STORE_VERSION = 3;
+
+const LOCK_RETRY_MS = 10;
+const LOCK_TIMEOUT_MS = 5000;
+const STALE_LOCK_MS = 10000;
+const SLEEP_BUF = new Int32Array(new SharedArrayBuffer(4));
 
 /**
  * @typedef {object} OAuthStore
+ * @property {(issuer: string, extraMeta?: object) => Promise<void>} setIssuer
+ * @property {() => Promise<string|null>} getIssuer
  * @property {(client: object) => Promise<void>} saveClient            throws StoreFullError at the client cap
  * @property {(clientId: string) => Promise<object|null>} getClient
  * @property {(clientId: string, now: number) => Promise<void>} markClientUsed
@@ -38,7 +48,7 @@ export const STORE_VERSION = 2;
  * @property {(requestId: string) => Promise<void>} dropPending
  * @property {(codeHash: string, record: object) => Promise<void>} saveAuthCode
  * @property {(codeHash: string) => Promise<{record: object, reused: boolean}|null>} consumeAuthCode  atomic
- * @property {(codeHash: string, grantId: string) => Promise<void>} setAuthCodeGrant
+ * @property {(codeHash: string, grantId: string) => Promise<{revoked: boolean}|void>} setAuthCodeGrant
  * @property {(grant: object) => Promise<void>} createGrant             throws StoreFullError at the grant cap
  * @property {(grantId: string) => Promise<object|null>} getGrant
  * @property {() => Promise<object[]>} listGrants
@@ -47,14 +57,24 @@ export const STORE_VERSION = 2;
  *   => Promise<{grant: object}|{reused: true, grantId: string}|{refused: object}|null>} rotateRefreshToken  atomic
  * @property {(tokenHash: string, record: object) => Promise<void>} saveAccessToken
  * @property {(tokenHash: string) => Promise<object|null>} getAccessToken
+ * @property {(tokenHash: string, record: object) => Promise<void>} savePairingToken   throws StoreFullError at the cap
+ * @property {(tokenHash: string) => Promise<{record: object, reused: boolean}|null>} consumePairingToken  atomic
+ * @property {(browser: object) => Promise<void>} savePairedBrowser     throws StoreFullError at the cap
+ * @property {(cookieHash: string) => Promise<object|null>} getPairedBrowserByHash
+ * @property {(browserId: string, now: number) => Promise<void>} touchPairedBrowser
+ * @property {() => Promise<object[]>} listPairedBrowsers
+ * @property {(browserId: string) => Promise<boolean>} revokePairedBrowser
  */
 
 export const OAUTH_STORE_METHODS = Object.freeze([
+  'setIssuer', 'getIssuer',
   'saveClient', 'getClient', 'markClientUsed',
   'savePending', 'getPending', 'takePending', 'dropPending',
   'saveAuthCode', 'consumeAuthCode', 'setAuthCodeGrant',
   'createGrant', 'getGrant', 'listGrants', 'revokeGrant', 'rotateRefreshToken',
   'saveAccessToken', 'getAccessToken',
+  'savePairingToken', 'consumePairingToken',
+  'savePairedBrowser', 'getPairedBrowserByHash', 'touchPairedBrowser', 'listPairedBrowsers', 'revokePairedBrowser',
 ]);
 
 /** Throw unless `store` has every method of the interface. */
@@ -78,16 +98,29 @@ export const DEFAULT_LIMITS = Object.freeze({
   maxGrants: 50,
   maxAccessTokensPerGrant: 5,
   maxPreviousRefreshHashes: 20,
+  maxPairingTokens: 20,
+  maxPairedBrowsers: 20,
   unusedClientTtlMs: 60 * 60 * 1000, // a registered client that never gets a token is dropped after an hour
   idleClientTtlMs: 30 * 24 * 60 * 60 * 1000, // a client with no live grant and no use for 30 days is dropped
   endedGrantRetentionMs: 24 * 60 * 60 * 1000, // a revoked or expired grant stays listed for a day
   codeRetentionMs: 60 * 60 * 1000, // a spent or expired code stays an hour, so a replay can still revoke its grant
+  pairingTokenRetentionMs: 60 * 60 * 1000, // a spent or expired link hash stays past expiry so side-file re-sync cannot resurrect it
+  endedBrowserRetentionMs: 24 * 60 * 60 * 1000, // a revoked or expired paired browser stays listed for a day
 });
 
 const copy = (v) => (v === null || v === undefined ? null : structuredClone(v));
 
 function emptyState() {
-  return { version: STORE_VERSION, clients: {}, authCodes: {}, grants: {}, accessTokens: {} };
+  return {
+    version: STORE_VERSION,
+    meta: { issuer: null, pairLinkTtlSec: null },
+    clients: {},
+    authCodes: {},
+    grants: {},
+    accessTokens: {},
+    pairingTokens: {},
+    pairedBrowsers: {},
+  };
 }
 
 function asTable(v) {
@@ -96,6 +129,15 @@ function asTable(v) {
     for (const [k, rec] of Object.entries(v)) if (rec && typeof rec === 'object') out[k] = rec;
   }
   return out;
+}
+
+function asMeta(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return { issuer: null, pairLinkTtlSec: null };
+  return {
+    issuer: typeof v.issuer === 'string' && v.issuer ? v.issuer : null,
+    pairLinkTtlSec: typeof v.pairLinkTtlSec === 'number' && Number.isFinite(v.pairLinkTtlSec) && v.pairLinkTtlSec > 0
+      ? v.pairLinkTtlSec : null,
+  };
 }
 
 function ensurePrivateDir(dir) {
@@ -114,8 +156,54 @@ export function writeAtomicPrivate(filePath, text) {
   fs.renameSync(tmp, filePath);
 }
 
+/**
+ * Serialize external CLI writes to a side file using an exclusive `0600` lockfile (N9).
+ * Prevents concurrent `grants revoke` or `pair` invocations from clobbering each other.
+ */
+export function withFileLock(targetPath, fn) {
+  const lockPath = `${path.resolve(targetPath)}.lock`;
+  ensurePrivateDir(path.dirname(lockPath));
+  const deadline = Date.now() + LOCK_TIMEOUT_MS;
+  let acquired = false;
+  while (!acquired) {
+    try {
+      const fd = fs.openSync(lockPath, 'wx', 0o600);
+      try {
+        fs.writeSync(fd, `${process.pid}\n`);
+      } finally {
+        fs.closeSync(fd);
+      }
+      acquired = true;
+    } catch (err) {
+      if (!err || err.code !== 'EEXIST') throw err;
+      try {
+        const st = fs.statSync(lockPath);
+        if (Date.now() - st.mtimeMs > STALE_LOCK_MS) {
+          try { fs.unlinkSync(lockPath); } catch { /* raced */ }
+          continue;
+        }
+      } catch {
+        continue;
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(`Timed out waiting for lock ${lockPath}.`);
+      }
+      Atomics.wait(SLEEP_BUF, 0, 0, LOCK_RETRY_MS);
+    }
+  }
+  try {
+    return fn();
+  } finally {
+    try { fs.unlinkSync(lockPath); } catch { /* already removed */ }
+  }
+}
+
 export function revocationFileFor(storePath) {
   return `${path.resolve(storePath)}.revoked.json`;
+}
+
+export function pairingTokensFileFor(storePath) {
+  return `${path.resolve(storePath)}.pair-tokens.json`;
 }
 
 function readJson(file) {
@@ -127,32 +215,141 @@ function readJson(file) {
   }
 }
 
-/** Read a store file without owning it (for `tapestry-mcp grants list`). */
-export function readStoreSnapshot(storePath) {
-  const parsed = readJson(path.resolve(storePath));
-  const revoked = readRevocationIds(storePath);
-  if (!parsed) return { grants: [], clients: {}, revocationRequested: revoked };
-  return { grants: Object.values(asTable(parsed.grants)), clients: asTable(parsed.clients), revocationRequested: revoked };
+function readRevocationDoc(storePath) {
+  const file = revocationFileFor(storePath);
+  const doc = readJson(file);
+  if (doc === null) return { grantIds: [], browserIds: [] };
+  if (typeof doc !== 'object' || Array.isArray(doc)) {
+    throw new Error(`Malformed revocation file ${file}: expected a JSON object.`);
+  }
+  if (doc.grantIds !== undefined && (!Array.isArray(doc.grantIds) || !doc.grantIds.every((id) => typeof id === 'string'))) {
+    throw new Error(`Malformed revocation file ${file}: grantIds must be an array of strings.`);
+  }
+  if (doc.browserIds !== undefined && (!Array.isArray(doc.browserIds) || !doc.browserIds.every((id) => typeof id === 'string'))) {
+    throw new Error(`Malformed revocation file ${file}: browserIds must be an array of strings.`);
+  }
+  return {
+    grantIds: doc.grantIds ? [...doc.grantIds] : [],
+    browserIds: doc.browserIds ? [...doc.browserIds] : [],
+  };
 }
 
-function readRevocationIds(storePath) {
-  const doc = readJson(revocationFileFor(storePath));
-  if (!doc || !Array.isArray(doc.grantIds)) return [];
-  return doc.grantIds.filter((id) => typeof id === 'string');
+function readPairingInboxDoc(storePath) {
+  const file = pairingTokensFileFor(storePath);
+  const doc = readJson(file);
+  if (doc === null) return { tokens: [] };
+  if (typeof doc !== 'object' || Array.isArray(doc) || !Array.isArray(doc.tokens)) {
+    throw new Error(`Malformed pairing token inbox ${file}: expected { tokens: [...] }.`);
+  }
+  const tokens = [];
+  for (const t of doc.tokens) {
+    if (!t || typeof t !== 'object' || typeof t.tokenHash !== 'string' || !/^[0-9a-f]{64}$/.test(t.tokenHash)
+      || typeof t.id !== 'string' || typeof t.expiresAt !== 'number' || !Number.isFinite(t.expiresAt)) {
+      throw new Error(`Malformed pairing token entry in ${file}.`);
+    }
+    tokens.push({
+      tokenHash: t.tokenHash,
+      id: t.id,
+      label: typeof t.label === 'string' ? t.label : null,
+      createdAt: typeof t.createdAt === 'number' && Number.isFinite(t.createdAt) ? t.createdAt : Date.now(),
+      expiresAt: t.expiresAt,
+    });
+  }
+  return { tokens };
+}
+
+/** Read a store file without owning it (for `tapestry-mcp grants list` and `tapestry-mcp pair`). */
+export function readStoreSnapshot(storePath) {
+  const parsed = readJson(path.resolve(storePath));
+  const rev = readRevocationDoc(storePath);
+  if (!parsed) {
+    return {
+      meta: { issuer: null, pairLinkTtlSec: null },
+      grants: [],
+      clients: {},
+      pairedBrowsers: [],
+      pairingTokens: {},
+      revocationRequested: rev.grantIds,
+      browserRevocationRequested: rev.browserIds,
+    };
+  }
+  return {
+    meta: asMeta(parsed.meta),
+    grants: Object.values(asTable(parsed.grants)),
+    clients: asTable(parsed.clients),
+    pairedBrowsers: Object.values(asTable(parsed.pairedBrowsers)),
+    pairingTokens: asTable(parsed.pairingTokens),
+    revocationRequested: rev.grantIds,
+    browserRevocationRequested: rev.browserIds,
+  };
 }
 
 /**
- * Ask the server that owns `storePath` to revoke a grant. Written to the side file only; the server applies it at its
- * next token or grant question, with no restart. Entries for grants no longer in the store are dropped here.
+ * Ask the server that owns `storePath` to revoke a grant. Written to the locked side file only; the server applies it
+ * at its next token or grant question, with no restart.
  */
 export function requestGrantRevocation(storePath, grantId) {
-  const snap = readStoreSnapshot(storePath);
-  const known = new Set(snap.grants.map((g) => g.id));
-  if (!known.has(grantId)) return { ok: false, reason: 'unknown' };
-  const ids = new Set(readRevocationIds(storePath).filter((id) => known.has(id)));
-  ids.add(grantId);
-  writeAtomicPrivate(revocationFileFor(storePath), `${JSON.stringify({ grantIds: [...ids] }, null, 2)}\n`);
-  return { ok: true };
+  const file = revocationFileFor(storePath);
+  return withFileLock(file, () => {
+    const snap = readStoreSnapshot(storePath);
+    const knownGrants = new Set(snap.grants.map((g) => g.id));
+    if (!knownGrants.has(grantId)) return { ok: false, reason: 'unknown' };
+    const knownBrowsers = new Set(snap.pairedBrowsers.map((b) => b.id));
+    const current = readRevocationDoc(storePath);
+    const grantIds = new Set(current.grantIds.filter((id) => knownGrants.has(id)));
+    const browserIds = new Set(current.browserIds.filter((id) => knownBrowsers.has(id)));
+    grantIds.add(grantId);
+    writeAtomicPrivate(file, `${JSON.stringify({ grantIds: [...grantIds], browserIds: [...browserIds] }, null, 2)}\n`);
+    return { ok: true };
+  });
+}
+
+/**
+ * Ask the server that owns `storePath` to revoke a paired browser. Written to the locked side file only; the server
+ * applies it before its next authorize/consent request, with no restart.
+ */
+export function requestBrowserRevocation(storePath, browserId) {
+  const file = revocationFileFor(storePath);
+  return withFileLock(file, () => {
+    const snap = readStoreSnapshot(storePath);
+    const knownBrowsers = new Set(snap.pairedBrowsers.map((b) => b.id));
+    if (!knownBrowsers.has(browserId)) return { ok: false, reason: 'unknown' };
+    const knownGrants = new Set(snap.grants.map((g) => g.id));
+    const current = readRevocationDoc(storePath);
+    const grantIds = new Set(current.grantIds.filter((id) => knownGrants.has(id)));
+    const browserIds = new Set(current.browserIds.filter((id) => knownBrowsers.has(id)));
+    browserIds.add(browserId);
+    writeAtomicPrivate(file, `${JSON.stringify({ grantIds: [...grantIds], browserIds: [...browserIds] }, null, 2)}\n`);
+    return { ok: true };
+  });
+}
+
+/**
+ * Add a hashed one-time pairing token to the locked sibling inbox so a running server sees it with no restart.
+ * Only SHA-256 hashes ever reach disk.
+ */
+export function writePairingTokenToInbox(storePath, entry, { maxTokens = DEFAULT_LIMITS.maxPairingTokens } = {}) {
+  const file = pairingTokensFileFor(storePath);
+  return withFileLock(file, () => {
+    const now = Date.now();
+    const snap = readStoreSnapshot(storePath);
+    const usedHashes = new Set(
+      Object.entries(snap.pairingTokens)
+        .filter(([, rec]) => rec && rec.used === true)
+        .map(([h]) => h),
+    );
+    const current = readPairingInboxDoc(storePath);
+    const kept = current.tokens.filter((t) => t.expiresAt > now && !usedHashes.has(t.tokenHash) && t.tokenHash !== entry.tokenHash);
+    kept.push({
+      tokenHash: entry.tokenHash,
+      id: entry.id,
+      label: entry.label || null,
+      createdAt: entry.createdAt,
+      expiresAt: entry.expiresAt,
+    });
+    const trimmed = kept.slice(-maxTokens);
+    writeAtomicPrivate(file, `${JSON.stringify({ tokens: trimmed }, null, 2)}\n`);
+  });
 }
 
 /** The single-process file implementation of `OAuthStore`. */
@@ -160,25 +357,30 @@ export class FileOAuthStore {
   constructor(filePath, limits = {}) {
     this.filePath = path.resolve(filePath);
     this.revocationFile = revocationFileFor(this.filePath);
+    this.pairingTokensFile = pairingTokensFileFor(this.filePath);
     this.limits = { ...DEFAULT_LIMITS, ...limits };
     this._pending = new Map();
     this._revocationStamp = null;
+    this._pairingTokensStamp = null;
     this._state = this._load();
   }
 
   _load() {
     const parsed = readJson(this.filePath);
     if (!parsed) return emptyState();
-    if (parsed.version !== STORE_VERSION) {
+    if (parsed.version !== STORE_VERSION && parsed.version !== 2) {
       // Version 1 held no grants table; its tokens cannot be carried over, so clients sign in again.
       return emptyState();
     }
     return {
       version: STORE_VERSION,
+      meta: asMeta(parsed.meta),
       clients: asTable(parsed.clients),
       authCodes: asTable(parsed.authCodes),
       grants: asTable(parsed.grants),
       accessTokens: asTable(parsed.accessTokens),
+      pairingTokens: asTable(parsed.pairingTokens),
+      pairedBrowsers: asTable(parsed.pairedBrowsers),
     };
   }
 
@@ -188,7 +390,12 @@ export class FileOAuthStore {
   }
 
   _grantEnded(g, now) {
-    return !g || g.revoked || g.expiresAt <= now;
+    return !g || g.revoked || g.expiresAt <= now
+      || (typeof g.maxExpiresAt === 'number' && g.maxExpiresAt <= now);
+  }
+
+  _browserEnded(b, now) {
+    return !b || b.revoked || b.expiresAt <= now;
   }
 
   _prune(now) {
@@ -212,31 +419,99 @@ export class FileOAuthStore {
       if (!c.lastUsedAt && c.registeredAt + L.unusedClientTtlMs < now) delete s.clients[k];
       else if (c.lastUsedAt && c.lastUsedAt + L.idleClientTtlMs < now) delete s.clients[k];
     }
+    for (const [k, pt] of Object.entries(s.pairingTokens)) {
+      if (pt.expiresAt + L.pairingTokenRetentionMs < now) delete s.pairingTokens[k];
+    }
+    for (const [k, b] of Object.entries(s.pairedBrowsers)) {
+      if (this._browserEnded(b, now)) {
+        if (!b.endedAt) b.endedAt = now;
+        if (b.endedAt + L.endedBrowserRetentionMs < now) delete s.pairedBrowsers[k];
+      }
+    }
   }
 
   _prunePending(now) {
     for (const [id, e] of this._pending) if (e.expiresAt <= now) this._pending.delete(id);
   }
 
-  /** Apply `tapestry-mcp grants revoke` requests written since the last look. */
+  /** Apply `tapestry-mcp grants revoke` and `pair revoke` requests written since the last look. Fails closed (N6). */
   _syncRevocations() {
     let st;
-    try { st = fs.statSync(this.revocationFile); } catch { return; }
+    try {
+      st = fs.statSync(this.revocationFile);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') return;
+      throw err;
+    }
     const stamp = `${st.mtimeMs}:${st.size}`;
     if (stamp === this._revocationStamp) return;
-    this._revocationStamp = stamp;
+    // Parse and validate BEFORE recording the stamp so a malformed file fails closed on every request (N6).
+    const doc = readRevocationDoc(this.filePath);
     let changed = false;
-    for (const id of readRevocationIds(this.filePath)) {
-      const g = this._state.grants[id];
-      if (g && !g.revoked) { g.revoked = true; g.endedAt = Date.now(); changed = true; }
+    const now = Date.now();
+    for (const id of doc.grantIds) {
+      const g = Object.hasOwn(this._state.grants, id) ? this._state.grants[id] : null;
+      if (g && !g.revoked) { g.revoked = true; g.endedAt = now; changed = true; }
+    }
+    for (const id of doc.browserIds) {
+      const b = Object.hasOwn(this._state.pairedBrowsers, id) ? this._state.pairedBrowsers[id] : null;
+      if (b && !b.revoked) { b.revoked = true; b.endedAt = now; changed = true; }
     }
     if (changed) {
       for (const [k, a] of Object.entries(this._state.accessTokens)) {
-        const g = this._state.grants[a.grantId];
+        const g = Object.hasOwn(this._state.grants, a.grantId) ? this._state.grants[a.grantId] : null;
         if (!g || g.revoked) delete this._state.accessTokens[k];
       }
-      this._persist();
+      this._persist(now);
     }
+    this._revocationStamp = stamp;
+  }
+
+  /** Import pairing token hashes written by `tapestry-mcp pair` without resurrecting spent hashes. Fails closed. */
+  _syncPairingTokens() {
+    let st;
+    try {
+      st = fs.statSync(this.pairingTokensFile);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') return;
+      throw err;
+    }
+    const stamp = `${st.mtimeMs}:${st.size}`;
+    if (stamp === this._pairingTokensStamp) return;
+    const doc = readPairingInboxDoc(this.filePath);
+    const now = Date.now();
+    let changed = false;
+    for (const t of doc.tokens) {
+      if (t.expiresAt <= now) continue;
+      if (Object.hasOwn(this._state.pairingTokens, t.tokenHash)) continue;
+      this._state.pairingTokens[t.tokenHash] = {
+        id: t.id,
+        label: t.label,
+        createdAt: t.createdAt,
+        expiresAt: t.expiresAt,
+        used: false,
+      };
+      changed = true;
+    }
+    if (changed) this._persist(now);
+    this._pairingTokensStamp = stamp;
+  }
+
+  // ── metadata ──
+  async setIssuer(issuer, extraMeta = {}) {
+    const nextIssuer = typeof issuer === 'string' && issuer ? issuer : null;
+    const nextLinkTtl = typeof extraMeta.pairLinkTtlSec === 'number' && Number.isFinite(extraMeta.pairLinkTtlSec) && extraMeta.pairLinkTtlSec > 0
+      ? extraMeta.pairLinkTtlSec
+      : this._state.meta.pairLinkTtlSec;
+    if (this._state.meta.issuer === nextIssuer && this._state.meta.pairLinkTtlSec === nextLinkTtl && fs.existsSync(this.filePath)) {
+      return;
+    }
+    this._state.meta = { issuer: nextIssuer, pairLinkTtlSec: nextLinkTtl };
+    this._persist();
+  }
+
+  async getIssuer() {
+    return this._state.meta.issuer;
   }
 
   // ── clients ──
@@ -291,23 +566,30 @@ export class FileOAuthStore {
 
   // ── authorization codes ──
   async saveAuthCode(codeHash, record) {
-    this._state.authCodes[codeHash] = { ...copy(record), used: false, grantId: null };
+    this._state.authCodes[codeHash] = { ...copy(record), used: false, grantId: null, replayDetected: false };
     this._persist();
   }
 
   async consumeAuthCode(codeHash) {
-    if (!Object.hasOwn(this._state.authCodes, codeHash)) return null;
+    if (typeof codeHash !== 'string' || !Object.hasOwn(this._state.authCodes, codeHash)) return null;
     const rec = this._state.authCodes[codeHash];
     const reused = rec.used === true;
     rec.used = true;
-    if (!reused) this._persist();
+    if (reused) rec.replayDetected = true;
+    this._persist();
     return { record: copy(rec), reused };
   }
 
   async setAuthCodeGrant(codeHash, grantId) {
-    if (!Object.hasOwn(this._state.authCodes, codeHash)) return;
-    this._state.authCodes[codeHash].grantId = grantId;
+    if (typeof codeHash !== 'string' || !Object.hasOwn(this._state.authCodes, codeHash)) return { revoked: false };
+    const rec = this._state.authCodes[codeHash];
+    rec.grantId = grantId;
+    if (rec.replayDetected) {
+      await this.revokeGrant(grantId);
+      return { revoked: true };
+    }
     this._persist();
+    return { revoked: false };
   }
 
   // ── grants ──
@@ -359,7 +641,8 @@ export class FileOAuthStore {
     current.prevRefreshHashes = [...(current.prevRefreshHashes || []), oldHash].slice(-this.limits.maxPreviousRefreshHashes);
     current.refreshHash = next.hash;
     current.refreshExpiresAt = next.expiresAt;
-    current.expiresAt = Math.max(current.expiresAt, next.expiresAt, next.accessExpiresAt || 0);
+    const rawExpires = Math.max(current.expiresAt, next.expiresAt, next.accessExpiresAt || 0);
+    current.expiresAt = typeof current.maxExpiresAt === 'number' ? Math.min(rawExpires, current.maxExpiresAt) : rawExpires;
     current.lastUsedAt = Date.now();
     this._persist();
     return { grant: copy(current) };
@@ -379,5 +662,68 @@ export class FileOAuthStore {
     this._syncRevocations();
     return typeof tokenHash === 'string' && Object.hasOwn(this._state.accessTokens, tokenHash)
       ? copy(this._state.accessTokens[tokenHash]) : null;
+  }
+
+  // ── browser pairing (N1; ADR 0006) ──
+  async savePairingToken(tokenHash, record) {
+    const now = Date.now();
+    this._syncPairingTokens();
+    this._prune(now);
+    const active = Object.values(this._state.pairingTokens).filter((t) => !t.used && t.expiresAt > now);
+    if (active.length >= this.limits.maxPairingTokens) throw new StoreFullError('pairing tokens');
+    this._state.pairingTokens[tokenHash] = { ...copy(record), used: false };
+    this._persist(now);
+  }
+
+  async consumePairingToken(tokenHash) {
+    this._syncPairingTokens();
+    if (typeof tokenHash !== 'string' || !Object.hasOwn(this._state.pairingTokens, tokenHash)) return null;
+    const rec = this._state.pairingTokens[tokenHash];
+    const reused = rec.used === true;
+    rec.used = true;
+    if (!reused) this._persist();
+    return { record: copy(rec), reused };
+  }
+
+  async savePairedBrowser(browser) {
+    const now = Date.now();
+    this._syncRevocations();
+    this._prune(now);
+    const live = Object.values(this._state.pairedBrowsers).filter((b) => !this._browserEnded(b, now));
+    if (live.length >= this.limits.maxPairedBrowsers) throw new StoreFullError('paired browsers');
+    const all = Object.values(this._state.pairedBrowsers).sort((a, b) => a.createdAt - b.createdAt);
+    while (all.length >= this.limits.maxPairedBrowsers * 2) delete this._state.pairedBrowsers[all.shift().id];
+    this._state.pairedBrowsers[browser.id] = { revoked: false, endedAt: null, ...copy(browser) };
+    this._persist(now);
+  }
+
+  async getPairedBrowserByHash(cookieHash) {
+    this._syncRevocations();
+    if (typeof cookieHash !== 'string' || !cookieHash) return null;
+    const found = Object.values(this._state.pairedBrowsers).find((b) => b.cookieHash === cookieHash) || null;
+    return copy(found);
+  }
+
+  async touchPairedBrowser(browserId, now = Date.now()) {
+    const b = typeof browserId === 'string' && Object.hasOwn(this._state.pairedBrowsers, browserId)
+      ? this._state.pairedBrowsers[browserId] : null;
+    if (!b || b.revoked) return;
+    b.lastUsedAt = now;
+    this._persist(now);
+  }
+
+  async listPairedBrowsers() {
+    this._syncRevocations();
+    return Object.values(this._state.pairedBrowsers).map(copy);
+  }
+
+  async revokePairedBrowser(browserId) {
+    this._syncRevocations();
+    const b = typeof browserId === 'string' && Object.hasOwn(this._state.pairedBrowsers, browserId)
+      ? this._state.pairedBrowsers[browserId] : null;
+    if (!b) return false;
+    if (!b.revoked) { b.revoked = true; b.endedAt = Date.now(); }
+    this._persist();
+    return true;
   }
 }

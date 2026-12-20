@@ -32,6 +32,7 @@ import { mapOperationsToTools } from './mapping.js';
 import { handleMetadataRequest, protectedResourceMetadataUrl } from './oauth/metadata.js';
 import { createClientRegistry } from './oauth/clients.js';
 import { createConsentManager } from './oauth/consent.js';
+import { createPairingService } from './oauth/pairing.js';
 import { createTokenService } from './oauth/tokens.js';
 import { createOAuthRouter } from './oauth/router.js';
 
@@ -118,6 +119,7 @@ export async function startHttpServer({
     : `http://${formatHostForUrl(httpCfg.host)}:${boundPort}`;
   const canonicalResource = `${publicOrigin}/mcp`;
   const prmUrl = protectedResourceMetadataUrl(publicOrigin);
+  await store.setIssuer(publicOrigin, { pairLinkTtlSec: httpCfg.pairLinkTtlSec });
 
   const publicHostname = new URL(publicOrigin).hostname;
   const allowedHostnames = isLoopbackBindHost(httpCfg.host) && isLoopbackBindHost(publicHostname)
@@ -136,6 +138,11 @@ export async function startHttpServer({
     issuer: publicOrigin,
     challengeTtlMs: httpCfg.challengeTtlSec * 1000,
   });
+  const pairing = createPairingService({
+    store,
+    issuer: publicOrigin,
+    browserTtlSec: httpCfg.pairBrowserTtlSec,
+  });
   const tokens = createTokenService({
     store,
     issuer: publicOrigin,
@@ -151,6 +158,7 @@ export async function startHttpServer({
     instanceOrigin: client.origin,
     clients,
     consent,
+    pairing,
     tokens,
     limiter: createRateLimiter(httpCfg.rateLimits || undefined),
     toolCount,

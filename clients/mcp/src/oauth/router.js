@@ -14,7 +14,8 @@
 
 import crypto from 'node:crypto';
 import { isValidPkceChallenge, normalizeResourceUri } from './crypto.js';
-import { renderConsentPage, renderErrorPage, csrfCookieName } from './consent.js';
+import { renderConsentPage, renderErrorPage, formatCsrfCookie } from './consent.js';
+import { isPrefetchRequest } from './pairing.js';
 import { MAX_OAUTH_BODY_BYTES } from './limits.js';
 
 const SUPPORTED_SCOPES = new Set(['mcp', 'offline_access']);
@@ -81,6 +82,7 @@ export function createOAuthRouter({
   instanceOrigin,
   clients,
   consent,
+  pairing,
   tokens,
   limiter,
   toolCount,
@@ -92,6 +94,32 @@ export function createOAuthRouter({
     const r = limiter ? limiter.take(route) : { ok: true };
     if (r.ok) return null;
     return oauthError(429, 'slow_down', 'Too many requests to this endpoint; try again shortly.', { 'Retry-After': String(r.retryAfterSec) });
+  }
+
+  async function handlePair(request) {
+    if (request.method !== 'GET') {
+      return oauthError(405, 'invalid_request', 'GET required for browser pairing.');
+    }
+    if (isPrefetchRequest(request)) {
+      return errorPage(400, 'Pairing link not opened', 'Open this one-time pairing link directly in your browser (prefetch requests are ignored).');
+    }
+    const tooMany = limited('pair');
+    if (tooMany) return errorPage(429, 'Too many requests', 'Too many pairing requests reached this server; wait a minute and try again.');
+    const url = new URL(request.url);
+    const token = url.searchParams.get('token') || '';
+    const result = await pairing.redeemPairingToken(token);
+    if (!result.ok) {
+      return errorPage(result.status || 400, result.title || 'Pairing refused', result.message);
+    }
+    const nonce = crypto.randomBytes(16).toString('base64');
+    const html = pairing.renderPairedSuccessPage(result.browser, nonce);
+    return new Response(html, {
+      status: 200,
+      headers: {
+        ...pageHeaders(nonce),
+        'Set-Cookie': result.setCookie,
+      },
+    });
   }
 
   async function handleRegister(request) {
@@ -122,6 +150,12 @@ export function createOAuthRouter({
   async function handleAuthorizeGet(request) {
     const tooMany = limited('authorize');
     if (tooMany) return errorPage(429, 'Too many requests', 'Too many sign-in requests reached this server; wait a minute and try again.');
+
+    const auth = await pairing.authenticateBrowser(request);
+    if (!auth.paired) {
+      return new Response(pairing.renderUnpairedPage(), { status: 403, headers: pageHeaders(null) });
+    }
+
     const url = new URL(request.url);
     const p = url.searchParams;
     const clientId = p.get('client_id') || '';
@@ -169,6 +203,7 @@ export function createOAuthRouter({
     let entry;
     try {
       entry = await consent.createPendingRequest({
+        pairingId: auth.browser.id,
         clientId: resolved.client.client_id,
         clientName: resolved.client.client_name,
         cimdHost: resolved.client.cimd_host || null,
@@ -190,7 +225,7 @@ export function createOAuthRouter({
     const nonce = crypto.randomBytes(16).toString('base64');
     const html = renderConsentPage({ entry, issuer, instanceOrigin, nonce });
     const maxAge = Math.max(1, Math.ceil((entry.expiresAt - Date.now()) / 1000));
-    const cookie = `${csrfCookieName(entry.requestId)}=${entry.csrf}; Path=/oauth/authorize; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${secureCookie ? '; Secure' : ''}`;
+    const cookie = formatCsrfCookie(entry.requestId, entry.csrf, { maxAgeSec: maxAge, secure: secureCookie });
     return new Response(html, { status: 200, headers: { ...pageHeaders(nonce), 'Set-Cookie': cookie } });
   }
 
@@ -203,6 +238,16 @@ export function createOAuthRouter({
     }
     const rawBody = await readBody(request);
     if (rawBody === null) return oauthError(413, 'invalid_request', 'Approval body is too large.');
+
+    const auth = await pairing.authenticateBrowser(request);
+    if (!auth.paired) {
+      return oauthError(
+        403,
+        'access_denied',
+        'This browser is not paired with this server. Run `tapestry-mcp pair` on the machine running the server and open the one-time link in this browser.',
+      );
+    }
+
     let body;
     try {
       body = JSON.parse(rawBody);
@@ -217,7 +262,7 @@ export function createOAuthRouter({
       return oauthError(400, 'invalid_request', 'decision must be "approve" or "deny".');
     }
 
-    const taken = await consent.takeForDecision(request, body);
+    const taken = await consent.takeForDecision(request, body, auth.browser);
     if (!taken.ok) return oauthError(taken.status, taken.error, taken.description);
     const { entry } = taken;
 
@@ -243,6 +288,7 @@ export function createOAuthRouter({
       resource: entry.resource,
       pubkey: verified.pubkey,
     });
+    await pairing.touchBrowser(auth.browser);
     return jsonResponse(200, { redirect_to: buildRedirectUrl(entry.redirectUri, { code, state: entry.state, iss: issuer }) });
   }
 
@@ -298,6 +344,7 @@ export function createOAuthRouter({
    */
   async function handleOAuthRequest(request) {
     const { pathname } = new URL(request.url);
+    if (pathname === '/oauth/pair') return handlePair(request);
     if (pathname === '/oauth/register') return handleRegister(request);
     if (pathname === '/oauth/authorize') {
       if (request.method === 'GET') return handleAuthorizeGet(request);

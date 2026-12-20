@@ -206,8 +206,13 @@ function parseCookies(header) {
   return out;
 }
 
-export function csrfCookieName(requestId) {
-  return `${CSRF_COOKIE_PREFIX}${String(requestId).slice(0, 16)}`;
+export function csrfCookieName(requestId, secure = false) {
+  return `${secure ? '__Host-' : ''}${CSRF_COOKIE_PREFIX}${String(requestId).slice(0, 16)}`;
+}
+
+export function formatCsrfCookie(requestId, csrf, { maxAgeSec, secure }) {
+  const pathAttr = secure ? '/' : '/oauth/authorize';
+  return `${csrfCookieName(requestId, secure)}=${csrf}; Path=${pathAttr}; Max-Age=${Math.max(1, maxAgeSec)}; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`;
 }
 
 /** Decode `Authorization: Nostr <base64 event>` (NIP-98). Returns the event object or null. */
@@ -227,6 +232,7 @@ const refuse = (description, status = 400, error = 'invalid_request') => ({ ok: 
 
 export function createConsentManager({ store, allowedPubkeys, issuer, challengeTtlMs = 5 * 60 * 1000 }) {
   const authorizeUrl = `${issuer}/oauth/authorize`;
+  const secureCookie = issuer.startsWith('https://');
 
   /** Create and store one pending authorization request. Throws StoreFullError at the store's cap. */
   async function createPendingRequest(params) {
@@ -248,18 +254,24 @@ export function createConsentManager({ store, allowedPubkeys, issuer, challengeT
   }
 
   /**
-   * Same-origin checks for any POST to the consent endpoint, then take the pending request (single use: whatever
-   * follows, a request can be decided once).
+   * Same-origin and paired-browser checks for any POST to the consent endpoint, then take the pending request
+   * (single use: whatever follows, a request can be decided once).
    */
-  async function takeForDecision(request, body) {
+  async function takeForDecision(request, body, browser) {
     const origin = request.headers.get('origin');
     if (!origin || origin !== issuer) {
       return refuse('The approval must come from this server\'s own consent page.', 403, 'access_denied');
     }
+    if (!browser || !browser.id) {
+      return refuse('This browser is not paired with this server.', 403, 'access_denied');
+    }
     const requestId = body && typeof body.request_id === 'string' ? body.request_id : '';
     const entry = requestId ? await store.getPending(requestId) : null;
     if (!entry) return refuse('Authorization request is unknown, expired or already used.');
-    const cookie = parseCookies(request.headers.get('cookie')).get(csrfCookieName(requestId));
+    if (entry.pairingId !== browser.id) {
+      return refuse('This approval request belongs to another paired browser.', 403, 'access_denied');
+    }
+    const cookie = parseCookies(request.headers.get('cookie')).get(csrfCookieName(requestId, secureCookie));
     if (typeof body.csrf !== 'string' || !timingSafeEqualStr(body.csrf, entry.csrf)
       || typeof cookie !== 'string' || !timingSafeEqualStr(cookie, entry.csrf)) {
       return refuse('The approval must come from this server\'s own consent page.', 403, 'access_denied');

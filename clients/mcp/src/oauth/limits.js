@@ -9,9 +9,10 @@
  * Replaceable alone: anything with `take(route) => { ok, retryAfterSec }` will do.
  */
 
-export const LIMITED_ROUTES = Object.freeze(['register', 'authorize', 'consent', 'token']);
+export const LIMITED_ROUTES = Object.freeze(['pair', 'register', 'authorize', 'consent', 'token']);
 
 export const DEFAULT_RATE_LIMITS = Object.freeze({
+  pair: 20,
   register: 10,
   authorize: 60,
   consent: 30,
