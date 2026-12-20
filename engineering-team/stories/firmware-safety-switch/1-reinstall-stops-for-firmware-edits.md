@@ -1,6 +1,6 @@
 # Story 1: The older reinstall stops for firmware edits, and the boot install keeps them
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-19
 **Type:** Feature
 
@@ -102,8 +102,18 @@ Left to the Architect, not product questions (the design leaves them to the buil
 - How the boot install learns of the stop. The ADR must confirm that nothing an instance needs at start depends on the letters only the older install signs.
 - The stop's status code, refusal code, undo input name, and the list's bound.
 
+## Deviations
+
+- **Story 73's local-trust suite needed the no-edits stand-in too.** The test plan gave it only to `test/helpers/firmwareInstallListChild.js`. `test/helpers/firmwareInstallRouteChild.js` stands in a driver with no graph, and `test/operations/firmware-install-refuses-without-local-trust.test.js` calls the route in its own process too. So once the route read edits it refused (500 `edits-unreadable`), or logged as the config reader looked up keys, and FR6 and FR7 there failed. Both now stand in `_edits.js` with one that answers no edits, so each case is again a graph with nothing edited. No assertion changed.
+- **No UI rebuild.** The ADR said to rebuild `public/kg/assets`, but that folder is an old bundle. The Dockerfile builds `ui/` into `dist/` (gitignored) on every deploy. The page test's JSX transform parses the changed page.
+- **The page says "and N more not shown",** not "and N more". In the page's text the line runs into the panel's dismiss button, and the fuller words read better.
+- **The stop panel has a dismiss button,** as the error panel beside it has. It is not an undo control.
+- **`keepFirmwareEdits` with seed-firmware refused** answers `list-not-written`, as the ADR says, but in its own words: firmware wasn't installed, since the older install didn't run. It carries `edits` where today's answer carries `install`.
+- **`src/api/openapi.yaml` documents the two inputs and the new answers** (400, 409 `firmware-edited`, 500 `edits-unreadable`, 200 skipped). The ADR's docs list named only BIBLE. The OpenAPI suites pass.
+- **`_edits.js` is a sixth file that may read the firmware's files** (ADR 0001 Amendment 1, David's ruling). It builds seed-firmware's plan from the firmware folder, as `seed-firmware.js` does. ADR graph-operations-first-slice/0120's list held five, so FL1 failed, naming it. `LISTED` in `test/operations/firmware-files-readers.test.js` now holds six. `docs/STACK.md` and BIBLE §7 say "Six files" and name it, and `test/operations/firmware-reading-docs.test.js`'s DR7 and DR8 follow.
+
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/firmware-safety-switch/0001-reinstall-stops-for-firmware-edits.md`
-- Test plan: (filled in after Test Design phase)
-- Review: (filled in after Review phase)
+- Test plan: `engineering-team/stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.test-plan.md`
+- Review: `engineering-team/reviews/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.md`

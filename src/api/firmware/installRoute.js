@@ -19,6 +19,18 @@
  * did. When the list can't be written the route answers 500 list-not-written, holding the install's answer, since
  * firmware's own can't be told from the instance's until it is. The operations module is required on the first
  * install, not when this file loads.
+ *
+ * The install stops for firmware edits (story firmware-safety-switch #1, ADR firmware-safety-switch/0001 Decision 2).
+ * Before it starts, the route reads the edits the older install would undo (src/operations/catalog/lifecycle/_edits.js):
+ * nodes and relationships seed-firmware keeps that a graph operation's change entry names. Two inputs, each a boolean
+ * when given and never both true, else 400 bad-request:
+ *   undoFirmwareEdits  run the install anyway, as it ran before; the answer gains nothing
+ *   keepFirmwareEdits  with edits, skip the older install and run seed-firmware alone, which keeps them: 200
+ *                      { success, skipped: 'firmware-edits', note, edits, list }. The boot install sends it.
+ * With edits and neither input, a run that writes (anything but a dry run, a single pass included) answers 409
+ * firmware-edited with the edits and words saying how to go ahead, and writes nothing. A dry run runs as before and adds
+ * the edits. With no edits every answer is as before. Edits that can't be read answer 500 edits-unreadable, and nothing
+ * runs: a reinstall never goes ahead blind. Local trust off still refuses first.
  */
 
 const { localTrustOn } = require('../../lib/instance-access');
@@ -29,6 +41,12 @@ const LOCAL_TRUST_OFF = 'Firmware was not installed. This route installs through
   + 'it accepts only while local trust is on, and local trust is off here (TAPESTRY_LOCAL_TRUST=off). Put firmware in '
   + 'with lifecycle seed-firmware instead. Nothing changed.';
 const MIGRATION = 'lifecycle migrate --migration installed-firmware-list';
+const BAD_INPUT = 'Firmware was not installed: undoFirmwareEdits and keepFirmwareEdits are each true or false when '
+  + 'given, and not both true. Nothing changed.';
+const EDITS_UNREADABLE = "Firmware wasn't installed: whether the graph holds firmware edits couldn't be read. Nothing changed.";
+const KEPT_NOTE = "The graph holds firmware edits someone made, so the older install didn't run: lifecycle seed-firmware "
+  + 'ran alone, which installs firmware and keeps them.';
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** A response that keeps what the install answers: its status and body. */
 function heldResponse() {
@@ -54,6 +72,24 @@ function notRun(body) {
   return null;
 }
 
+/** The 409 firmware-edited answer's words, with the edits' counts. */
+function editedWords(edits) {
+  return `Firmware wasn't reinstalled: the graph holds ${plural(edits.count, 'firmware edit', 'firmware edits')} someone made `
+    + `(${plural(edits.nodes, 'node', 'nodes')}, ${plural(edits.relationships, 'relationship', 'relationships')}), which the older `
+    + 'install would undo. To install firmware and keep them, run lifecycle seed-firmware. To bring them back in line with '
+    + 'firmware first, run lifecycle seed-firmware with take (the nodes to bring back) or takeAll. To reinstall and undo '
+    + 'them, send undoFirmwareEdits: true. Nothing changed.';
+}
+
+/** The two inputs, or { bad: true } when either isn't a boolean or both are true. */
+function editInputs(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const { undoFirmwareEdits: undo, keepFirmwareEdits: keep } = b;
+  if ((undo !== undefined && typeof undo !== 'boolean') || (keep !== undefined && typeof keep !== 'boolean')) return { bad: true };
+  if (undo === true && keep === true) return { bad: true };
+  return { undo: undo === true, keep: keep === true };
+}
+
 /** The list-not-written answer's words, with why the list wasn't written. */
 function notWritten(why) {
   return `Firmware was installed, but its installed-firmware list wasn't written: ${String(why).replace(/\.$/, '')}. Until it is, firmware's own nodes can't be told from the instance's. Run ${MIGRATION}.`;
@@ -69,36 +105,93 @@ function afterResponse(res, after, op, runAfterAnswer) {
   res.on('close', go);
 }
 
+/** lifecycle seed-firmware, run through the operations module as the caller → { op, answer, runAfterAnswer }. */
+async function seedFirmware(req) {
+  const { findOperation, callOperation, runAfterAnswer } = require('../../operations');
+  const { callerOf } = require('../../operations/http');
+  const op = findOperation('lifecycle', 'seed-firmware');
+  const answer = op ? await callOperation(op, {}, { via: 'http', caller: callerOf(req) }, { source: 'body' })
+    : { status: 500, body: { success: false, error: 'lifecycle seed-firmware isn\'t among the operations' }, after: [] };
+  return { op, answer, runAfterAnswer };
+}
+
+/** The list part of an answer from seed-firmware's 200. */
+function listOf(body) {
+  const d = body.data || {};
+  return { state: d.change ? 'written' : 'unchanged', version: d.version, counts: d.counts, change: d.change, note: d.note };
+}
+
+/** With edits, keepFirmwareEdits: seed-firmware alone, which keeps them; the older install doesn't run. */
+async function keepEdits(req, res, edits) {
+  let run;
+  try {
+    run = await seedFirmware(req);
+  } catch (err) {
+    answerFailure(res, err, { label: 'firmware install keep edits', body: { success: false, code: 'list-not-written', error: keptNotWritten('lifecycle seed-firmware failed'), edits } });
+    return undefined;
+  }
+  const { op, answer, runAfterAnswer } = run;
+  const body = answer.body || {};
+  if (answer.status !== 200 || body.success !== true) {
+    res.status(500).json({ success: false, code: 'list-not-written', error: keptNotWritten(body.error || `seed-firmware answered ${answer.status}`), edits });
+  } else {
+    res.status(200).json({ success: true, skipped: 'firmware-edits', note: KEPT_NOTE, edits, list: listOf(body) });
+  }
+  afterResponse(res, answer.after, op, runAfterAnswer);
+  return undefined;
+}
+
+/** The words when seed-firmware, run alone to keep the edits, didn't install. */
+function keptNotWritten(why) {
+  return `Firmware wasn't installed: the graph holds firmware edits, so the older install didn't run, and lifecycle seed-firmware, run alone to keep them, didn't finish: ${String(why).replace(/\.$/, '')}. Run lifecycle seed-firmware.`;
+}
+
 async function firmwareInstallRoute(req, res) {
   if (!localTrustOn()) {
     return res.status(409).json({ success: false, code: 'local-trust-off', error: LOCAL_TRUST_OFF });
   }
+  const inputs = editInputs(req.body);
+  if (inputs.bad) return res.status(400).json({ success: false, code: 'bad-request', error: BAD_INPUT });
+
+  let edits;
+  try {
+    const { readFirmwareEdits } = require('../../operations/catalog/lifecycle/_edits');
+    const graph = require('../../operations/graph');
+    edits = await readFirmwareEdits((cypher, params) => graph.read(cypher, params));
+  } catch (err) {
+    // A throw's words stay in the server's log (ADR security-auth-exposure/0008): the answer is a fixed sentence.
+    answerFailure(res, err, { label: 'firmware install edits', body: { success: false, code: 'edits-unreadable', error: EDITS_UNREADABLE } });
+    return undefined;
+  }
+  const edited = !!edits && edits.count > 0;
+  const { dryRun = false } = req.body && typeof req.body === 'object' ? req.body : {};
+  if (edited && !inputs.undo && !dryRun) {
+    if (inputs.keep) return keepEdits(req, res, edits);
+    return res.status(409).json({ success: false, code: 'firmware-edited', error: editedWords(edits), edits });
+  }
+
   const held = heldResponse();
   await handleFirmwareInstall(req, held);
   const install = held.body;
   if (held.statusCode >= 400 || !install || install.success !== true) return res.status(held.statusCode).json(install);
 
   const why = notRun(req.body);
-  if (why) return res.status(held.statusCode).json({ ...install, list: { state: 'not-run', why } });
+  if (why) return res.status(held.statusCode).json({ ...install, list: { state: 'not-run', why }, ...(dryRun && edited ? { edits } : {}) });
 
-  const { findOperation, callOperation, runAfterAnswer } = require('../../operations');
-  const { callerOf } = require('../../operations/http');
-  const op = findOperation('lifecycle', 'seed-firmware');
-  let answer;
+  let run;
   try {
-    answer = op ? await callOperation(op, {}, { via: 'http', caller: callerOf(req) }, { source: 'body' })
-      : { status: 500, body: { success: false, error: 'lifecycle seed-firmware isn\'t among the operations' }, after: [] };
+    run = await seedFirmware(req);
   } catch (err) {
     // A throw's words stay in the server's log (ADR security-auth-exposure/0008): the answer is a fixed sentence.
     answerFailure(res, err, { label: 'firmware install list', body: { success: false, code: 'list-not-written', error: notWritten('lifecycle seed-firmware failed'), install } });
     return undefined;
   }
+  const { op, answer, runAfterAnswer } = run;
   const body = answer.body || {};
   if (answer.status !== 200 || body.success !== true) {
     res.status(500).json({ success: false, code: 'list-not-written', error: notWritten(body.error || `seed-firmware answered ${answer.status}`), install });
   } else {
-    const d = body.data || {};
-    res.status(held.statusCode).json({ ...install, list: { state: d.change ? 'written' : 'unchanged', version: d.version, counts: d.counts, change: d.change, note: d.note } });
+    res.status(held.statusCode).json({ ...install, list: listOf(body) });
   }
   afterResponse(res, answer.after, op, runAfterAnswer);
   return undefined;

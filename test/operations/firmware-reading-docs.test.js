@@ -16,9 +16,10 @@
  *   DR5  BIBLE §7 names the reader, KERNEL and conceptAddress(slug), and holds neither old sentence
  *   DR6  BIBLE §7's install-status bullet counts TapestryNode headers, and doesn't say seed-firmware's install reads as
  *        not installed
- *   DR7  STACK's five-files bullet names the five of LISTED and the files module, no other path under src/; BIBLE §7
- *        names the five in one paragraph that says "Five files"
- *   DR8  the rule itself, over text the case builds: an old claim put back, a listed file left out and a sixth path
+ *   DR7  STACK's six-files bullet names the six of LISTED and the files module, no other path under src/; BIBLE §7
+ *        names the six in one paragraph that says "Six files" (story firmware-safety-switch #1, ADR
+ *        firmware-safety-switch/0001 Amendment 1, made it six)
+ *   DR8  the rule itself, over text the case builds: an old claim put back, a listed file left out and a seventh path
  *        each fail, naming the phrase or the path
  *   DR9  KERNEL is where the docs say: src/lib/installedFirmware.js exports it, with headerKind 39998 and a slugs list
  *
@@ -91,23 +92,23 @@ function missingNames(text, names, where) {
   return names.filter((n) => !text.includes(n)).map((n) => `${where} doesn't name ${show(n)}`);
 }
 
-/** The bullet of STACK's Firmware section that begins "Five files", or ''. */
+/** The bullet of STACK's Firmware section that begins "Six files", or ''. */
 function fiveFilesBullet(sectionText) {
-  return sectionText.split('\n').find((l) => /^\s*-\s+Five files\b/.test(l)) || '';
+  return sectionText.split('\n').find((l) => /^\s*-\s+Six files\b/.test(l)) || '';
 }
 /** Every path under src/ ending .js that a text names, as a sorted set. */
 function srcPaths(text) {
   return [...new Set(text.match(/src\/[\w./-]+?\.js\b/g) || [])].sort();
 }
-/** STACK's five-files bullet against the list: → problems, each naming a path. */
+/** STACK's six-files bullet against the list: → problems, each naming a path. */
 function listProblems(sectionText, listed = LISTED) {
   const bullet = fiveFilesBullet(sectionText);
-  if (!bullet) return ['docs/STACK.md\'s Firmware section has no bullet that begins "Five files"'];
+  if (!bullet) return ['docs/STACK.md\'s Firmware section has no bullet that begins "Six files"'];
   const named = srcPaths(bullet);
   const want = [...listed, FILES_MODULE].sort();
   const problems = [];
-  for (const p of want) if (!named.includes(p)) problems.push(`${p} is on the list and docs/STACK.md's five-files bullet doesn't name it`);
-  for (const p of named) if (!want.includes(p)) problems.push(`${p} is named in docs/STACK.md's five-files bullet and isn't on the list`);
+  for (const p of want) if (!named.includes(p)) problems.push(`${p} is on the list and docs/STACK.md's six-files bullet doesn't name it`);
+  for (const p of named) if (!want.includes(p)) problems.push(`${p} is named in docs/STACK.md's six-files bullet and isn't on the list`);
   return problems;
 }
 
@@ -159,32 +160,32 @@ test('DR6 [AC9; Decision 7]: BIBLE §7\'s bullet on GET /api/firmware/install-st
   assert(boot.length > 0 && boot.every((l) => l.includes('runs today\'s signing install')), `the text that names tools/firmware-on-boot.sh says it runs today's signing install; got ${show(boot)}`);
 });
 
-test('DR7 [AC7, AC9; Decisions 5 and 7]: docs/STACK.md\'s five-files bullet names the five of LISTED and the files module; BIBLE §7 names the five in one paragraph that says "Five files"', () => {
+test('DR7 [AC7, AC9; Decisions 5 and 7; ADR firmware-safety-switch/0001 Amendment 1]: docs/STACK.md\'s six-files bullet names the six of LISTED and the files module; BIBLE §7 names the six in one paragraph that says "Six files"', () => {
   expectNone(listProblems(stackFirmware()), 'the bullet matches the list');
   // Review round 1, finding 3 (S11): carried.js reads the folder itself, not through the files module.
   assert(fiveFilesBullet(stackFirmware()).includes('except `carried.js`, which reads the folder itself'), 'STACK\'s bullet says carried.js reads the folder itself');
   const paras = bible7().split(/\n\s*\n/);
   // Review round 1, finding 7: seed-firmware's source is read through the install target.
-  const five = ['src/firmware/install.js', 'src/firmware/element-sync.js', 'src/firmware/graph-rules.js', 'src/api/firmware/carried.js', 'lifecycle seed-firmware', 'src/firmware/target.js'];
-  const para = paras.find((p) => p.includes('Five files'));
-  assert(para, 'a paragraph of BIBLE §7 says "Five files"');
-  expectNone(missingNames(para, five, 'that paragraph'), 'the paragraph names the five');
+  const six = ['src/firmware/install.js', 'src/firmware/element-sync.js', 'src/firmware/graph-rules.js', 'src/api/firmware/carried.js', 'lifecycle seed-firmware', 'src/firmware/target.js', 'src/operations/catalog/lifecycle/_edits.js'];
+  const para = paras.find((p) => p.includes('Six files'));
+  assert(para, 'a paragraph of BIBLE §7 says "Six files"');
+  expectNone(missingNames(para, six, 'that paragraph'), 'the paragraph names the six');
 });
 
-test('DR8 [AC10; Decision 8]: an old claim put back, a listed file left out and a sixth path each fail, naming the phrase or the path', () => {
+test('DR8 [AC10; Decision 8]: an old claim put back, a listed file left out and a seventh path each fail, naming the phrase or the path', () => {
   const s = stackFirmware();
   const back = s.replace(/Code reads the installed firmware from the graph/, 'The operations read firmware from the files');
   assert(back !== s, 'the case finds the reading bullet\'s first sentence to put the old one back');
   const p1 = oldClaims(back, 'the copy');
   assert(p1.length === 1 && p1[0].includes('read firmware from the files'), `the old claim fails, naming the phrase; got ${show(p1)}`);
   const bullet = fiveFilesBullet(s);
-  assert(bullet, 'the case finds the five-files bullet');
+  assert(bullet, 'the case finds the six-files bullet');
   const without = s.replace(bullet, bullet.replace(/,? and `src\/api\/firmware\/carried\.js`/, '').replace(/`src\/api\/firmware\/carried\.js`/g, ''));
   const p2 = listProblems(without);
   assert(p2.length === 1 && p2[0].startsWith('src/api/firmware/carried.js '), `a listed file left out fails, naming it; got ${show(p2)}`);
   const sixth = s.replace(bullet, `${bullet} So does \`src/firmware/target.js\`.`);
   const p3 = listProblems(sixth);
-  assert(p3.length === 1 && p3[0].startsWith('src/firmware/target.js '), `a sixth path fails, naming it; got ${show(p3)}`);
+  assert(p3.length === 1 && p3[0].startsWith('src/firmware/target.js '), `a seventh path fails, naming it; got ${show(p3)}`);
 });
 
 test('DR9 [AC7 to AC9; Decision 8]: KERNEL is where the docs say: src/lib/installedFirmware.js exports it, with headerKind 39998 and a slugs list', () => {

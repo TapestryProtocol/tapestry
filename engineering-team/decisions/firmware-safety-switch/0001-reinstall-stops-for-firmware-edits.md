@@ -1,6 +1,6 @@
 # ADR 0001: The older reinstall stops for firmware edits, and the boot install keeps them
 
-**Status:** Accepted (David, 2026-12-19)
+**Status:** Accepted (David, 2026-12-19); Amendment 1 ratified (David, 2026-12-19); Amendment 2 ratified (David, 2026-12-19, at the review gate: "Fix findings first"; the Architect's choice, revised after review rounds 2 and 3)
 **Date:** 2026-12-19
 **Story:** `engineering-team/stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.md`
 
@@ -193,6 +193,48 @@ We chose **Option A**, with **1a** and **2a**.
   - The boot script's stand-in curl can answer the keep result and record the POST body.
   - The page mounts through `jsxRender` with a fetch stand-in answering 409.
 - **Branches.** Only `staging`. No sandbox branch carries this route's changes.
+
+## Amendment 1 (Implementation, 2026-12-19; the owner's ruling): `_edits.js` is a sixth file that may read the firmware's files
+
+The implementation notes have `_edits.js` require `src/firmware/target.js` and the files module, `src/api/normalize/firmware.js`, as `seed-firmware.js` does: the edits come from seed-firmware's plan, and the plan is built from the firmware folder. This ADR missed a guard on that. `test/operations/firmware-files-readers.test.js` (ADR graph-operations-first-slice/0120 Decision 1) holds the files under `src/` that require the files module or read its folder to an end-state list of five, and a file joins it only by an ADR. FL1 failed, naming `_edits.js`.
+
+There were two ways out:
+
+- **List `_edits.js` as a sixth.** The list exists so that every reader of the folder can be seen, and `_edits.js` is one. It goes with today's install, as `install.js` and `element-sync.js` do, once seed-firmware is the only install.
+- **Read through `seed-firmware.js`.** That file, already listed, would hand the folder to `_edits.js`, and the list would stay at five. But that hangs a helper on an operation's declaration module, and it hides a reader the list was made to show.
+
+David chose the first. So:
+
+- `LISTED` in `test/operations/firmware-files-readers.test.js` holds six files, with `src/operations/catalog/lifecycle/_edits.js` in path order, and FL1 asserts six. The suite's header gives the sixth file's reason.
+- `docs/STACK.md`'s bullet begins "Six files" and names `_edits.js`. BIBLE §7's paragraph says "Six files" and names it too. `test/operations/firmware-reading-docs.test.js` holds both: DR7 looks for "Six files", and DR8's added path is now a seventh.
+- `_edits.js` itself is unchanged.
+
+## Amendment 2 (review rounds 1 to 3, 2026-12-19; the Architect's choice, ratified by the owner at the review gate): what a change entry counts
+
+Review round 1 found that Decision 1's node rule misses one edit and over-counts others. The owner chose to fix the findings before the PR ("Fix findings first"). Where a finding left a choice, the Architect made it, as below. Review round 2 found one more gap (item 9) and corrected two of the round's claims (items 1 and 2). Review round 3 found a second node in the same gap, the primary property (item 9).
+
+1. **`concept-updated` counts its concept's header.** `graph update-concept` changes a header's name, JSON and `slug` and `description` tags. Its change entry names the header as `concept` (`src/operations/catalog/graph/update-concept.js:182`), with no `node`. Decision 1's rule read only `node` and `nodes`, so a firmware concept's description, slug or plural, once changed, counted for nothing, and a rename listed its core nodes without its header. Story 2 unlocks update-concept for firmware (`docs/loom/A12.15.md`), so the stop would have let today's install undo those edits. Now a `concept-updated` change counts the node its `concept` names. No other change kind names a node it changes outside `node` and `nodes`. A sweep of `src/operations/catalog/graph/` in the fix round found none, and review round 2 confirmed it. Two firmware nodes are changed with no change naming them at all: item 9.
+2. **A relationship change counts only by the relationship rule.** A change that holds `type`, `from` and `to` changes a relationship. `membership-added`, `membership-removed`, `enumeration-added` and `enumeration-removed` also name an end in `node` or `nodes`. Decision 1 counted that end as an edited node, though nothing about the node changed: these writes record each change to a node's JSON or tags in a change of its own. Review round 2 checked add-to-concept, move-element, remove-from-concept, create-element, enumerate and unenumerate. The property writes' tree graph and primary property are the exception: item 9. So a firmware element still carrying the older installer's leftover differences, which the owner only put into a set of their own, was listed as last changed by the owner (AC-4 (c)). Now such a change's `node` and `nodes` count for nothing. The relationship counts when it is one of firmware's own kept relationships, as before.
+3. **A tolerated misfit's record counts for nothing.** `misfit-tolerated` records a finding a write let through with tolerate, and writes nothing of its own. The write that let it through has its own change (`field-changed`, `section-added`, `membership-added`, `element-created`), and that change is the one judged.
+4. **What still counts though it may not change what seed-firmware compares.** `copies-set`, `copies-removed`, `field-marked`, `field-unmarked` and `properties-set-aligned` still count the nodes they name. Each may leave a node's name, JSON and tags as they were, so a node with leftover differences that one of them names is still listed. That fails safe: the stop fires and nothing is lost. Narrowing them needs proof that each never touches those three parts, and that is outside this round.
+5. **A guard over every change kind.** `test/operations/lifecycle/firmware-edits.test.js` holds a table of every change kind the graph catalog records, each with how it counts: a node by `node` and `nodes`, the header by `concept`, a node and its concept's property tree graph and primary property (item 9), a relationship, a deletion, or nothing. A case reads the kinds from `src/operations/catalog/graph/` (`change: '<kind>'` and `entry('<kind>'`) and fails, naming each kind that isn't in the table. Another case drives `editsOf` with each kind in its recorded shape and checks it counts as the table says. A new kind must then be classed before its operation lands. The scan reads text, so a kind built any other way (from a variable, or in a template) is not found. None is built that way today.
+6. **`last` breaks ties by entry id.** When two counting entries have the same `at`, the one with the greater tapestryKey is `last`, so the answer is the same on every run.
+7. **The keep branch's failure answer** (the Implementer's deviation 5). With `keepFirmwareEdits` and seed-firmware refused or thrown, the answer is 500 `list-not-written`, as Decision 2.4 says. Its words say firmware wasn't installed, since the older install didn't run. It carries `edits` where today's answer carries `install`.
+8. **Two more tests.** `readFirmwareEdits` answers none with no assistant key and with a held address. Each is now tested, as the review asked.
+9. **A property write counts its concept's property tree graph and primary property** (review rounds 2 and 3).
+   - **The gap.** The six property writes (add-property, update-property, remove-property, set-schema, enumerate, unenumerate) end in one commit, `_properties.js`'s. When the tree changes, that commit rewrites two nodes that no change entry names:
+     - the JSON of the concept's property tree graph (`_properties.js:910-911`);
+     - its primary property, the tree's root. `jsonFor` rebuilds the root's `property` from the section's own piece and from its children (`_properties.js:743-751`, `:781-784`). From the piece it takes the view (type, title, description and required list: `viewOf`, `:299-306`) and the piece itself as `schema` (`:746`). The change entries name only the records whose own piece was added, changed or taken out (`planFor`'s lists). `planFor` puts only the children in those lists (`:469-494`). It compares the root's piece only to set `rootChanged` (`:496`), which decides whether a catch-up runs (`:722`) and which no change records. So the root is never among them.
+
+     The commit records `property-added`, `property-changed`, `property-removed`, `schema-changed` and `properties-set-aligned`, each naming the concept's header as `concept`.
+   - **No other node of a firmware concept's property tree is firmware's.** A parent property is rewritten the same unnamed way when a child under it changes. But firmware ships no property nodes of its own: the target folds each schema into the primary property (`src/firmware/target.js` pass 2), and the `property` concept's firmware holds only its header and schema. So any other property node in such a tree was made by a graph write, and is never a kept firmware node.
+   - **Why it matters.** Both nodes are firmware core nodes, and story 2 unlocks these writes for firmware. An enumerate whose catch-up only adds a property would not have stopped the reinstall, and the older install would have put both back. Review round 3 ran real add-property writes on the installed fixture with the firmware lock lifted. The stop counted each concept's tree graph and schema node, but none of the 36 primary properties.
+   - **The rule now.** Each of those five kinds also counts the property tree graph and the primary property of the concept whose header its `concept` names, each when kept. In the plan, those are the nodes with role `propertyTreeGraph` or `primaryProperty` and the header's concept slug. The read asks for the entries that name such a header.
+   - **Over-counting.** `schema-changed`, `properties-set-aligned` or `property-changed` may come with the tree graph or the primary property left as it was. One of them may then be listed, or given that entry as its last change. That fails safe, as in item 4.
+   - **Not counted.** A tree graph or primary property rewritten with no property change beside it isn't counted. That write only brings a derived node back in line with its tree.
+   - **The other fix.** The commit could record the nodes it rewrites in a change of their own. That would change what six graph operations record, which other stories' suites hold, so it is left for the next revision of the change history.
+
+Docs follow: BIBLE §7's bullet says what a change entry counts, the property tree graph and primary property included; `src/api/openapi.yaml`'s 200 says a dry run with edits adds `edits`.
 
 ## Out of scope
 

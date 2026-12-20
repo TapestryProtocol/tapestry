@@ -35,6 +35,12 @@ export async function installFirmware({ pass1 = true, pass2 = true, dryRun = fal
     body: JSON.stringify({ pass1, pass2, dryRun }),
   });
   const data = await res.json();
-  if (!data.success) throw new Error(data.error || 'Firmware install failed');
+  if (!data.success) {
+    // The stop for firmware edits (firmware-safety-switch #1): the page shows its code and list, not just the words.
+    const err = new Error(data.error || 'Firmware install failed');
+    if (data.code) err.code = data.code;
+    if (data.edits) err.edits = data.edits;
+    throw err;
+  }
   return data;
 }

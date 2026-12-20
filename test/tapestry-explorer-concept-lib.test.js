@@ -203,7 +203,7 @@ const plain = (s) => String(s).split('**').join('');
 /** What WORDS must gain, read from the words file. */
 function expectedWords() {
   return {
-    K3: { kind: words('K3', 'Kind line')[0], sentence: words('K3', 'Sentence under the title')[0] },
+    K3: { kind: words('K3', 'Kind line')[0] },
     L4: words('L4', 'Accessible name')[0],
     W6: words('W6', 'Words'),
     X49: words('X49')[0],
@@ -363,7 +363,7 @@ test('CW1: WORDS.X85 holds X85\'s four strings and WORDS.X79 X79\'s six, as WORD
   assert(same(WORDS.X79, words('X79')) && WORDS.X79.length === 6, `WORDS.X79 is X79's six strings (${ADR} Decision 10); got ${show(WORDS.X79)}`);
 });
 
-test('CW2: WORDS gains K3 as { kind, sentence }, L4, W6, X49 to X51, X82, X93 to X98, X100, X102, X107, X108, X121, X148, X177, X183 and CP4, each as the words file holds it, bold marks and slots kept', () => {
+test('CW2: WORDS gains K3 as { kind } (its sentence removed at the owner\'s word, 2026-12-20), L4, W6, X49 to X51, X82, X93 to X98, X100, X102, X107, X108, X121, X148, X177, X183 and CP4, each as the words file holds it, bold marks and slots kept', () => {
   const { WORDS } = lib('CW2', 'explorerWords');
   const wrong = [];
   for (const [id, value] of Object.entries(expectedWords())) {
