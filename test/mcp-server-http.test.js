@@ -25,6 +25,7 @@
  *   T1–T3, U1  token gates in the endpoint and the token service                                    [AC5; ADR 0003 D4, D5]
  *   O1, D5, M3  foreign Origin, public Host only, pinned metadata document fetch                    [AC2, AC3; ADR 0003 D2, D3]
  *   P1–P5  one-time browser pairing, paired-browser cookie, traps, list/revoke, issuer seam         [N1, N8; ADR 0006]
+ *   N2a–N2b  per-caller rate limits, owner lane isolation under floods, refill rate (V13), proxy IP [N2; ADR 0006]
  */
 
 const fs = require('fs');
@@ -1823,6 +1824,8 @@ test('A4: every HTTP start-up setting the server cannot use stops it before it l
     ['a bad pair link TTL', { TAPESTRY_MCP_PAIR_LINK_TTL_SEC: '0' }, null, /TAPESTRY_MCP_PAIR_LINK_TTL_SEC must be a positive number/],
     ['a bad pair browser TTL', { TAPESTRY_MCP_PAIR_BROWSER_TTL_SEC: '-1' }, null, /TAPESTRY_MCP_PAIR_BROWSER_TTL_SEC must be a positive number/],
     ['a bad max paired browsers cap', { TAPESTRY_MCP_MAX_PAIRED_BROWSERS: '0' }, null, /TAPESTRY_MCP_MAX_PAIRED_BROWSERS must be a whole number of at least 1/],
+    ['client IP header on loopback without https public URL', { TAPESTRY_MCP_CLIENT_IP_HEADER: 'CF-Connecting-IP' }, null, /TAPESTRY_MCP_CLIENT_IP_HEADER/],
+    ['invalid client IP header name', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com', TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback', TAPESTRY_MCP_CLIENT_IP_HEADER: 'bad header:name' }, null, /TAPESTRY_MCP_CLIENT_IP_HEADER/],
   ];
   const mark = INST.mark();
   for (const [label, env, args, re] of cases) {
@@ -2726,6 +2729,147 @@ test('P5: PairingLinkIssuer seam works identically for CLI file issuer and direc
     assert(rev.ok, `${name}: revoke must succeed`);
     const after = await svc.authenticateBrowser(req);
     assert(!after.paired, `${name}: revoked browser must fail authenticateBrowser immediately`);
+  }
+});
+
+// ── N2: Per-caller rate limits and owner isolation (N2, V13; ADR 0006) ───────────────────────────────────────────
+
+test('N2a: a flood from one caller leaves a paired owner unaffected across /mcp, token refresh, pairing, and new sign-in (N2)', async () => {
+  const mcp = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_RATE_LIMITS: 'pair=2,register=3,authorize=3,consent=3,token=3',
+    TAPESTRY_MCP_MAX_PENDING: '5',
+  }));
+  try {
+    const pair1 = await pairBrowser(mcp, { label: 'Owner 1' });
+    const reg = await registerClient(mcp.origin);
+    assert(reg.status === 201, `register failed: ${reg.status}`);
+    const sess1 = await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id, pairCookie: pair1.cookie });
+
+    // Stranger floods token, authorize GET, authorize POST, and pair from the same loopback peer (127.0.0.1).
+    let token429 = 0;
+    for (let i = 0; i < 10; i += 1) {
+      const r = await tokenPost(mcp.origin, { grant_type: 'refresh_token', refresh_token: `junk-${i}`, client_id: reg.data.client_id });
+      if (r.status === 429) token429 += 1;
+    }
+    assert(token429 >= 5, `stranger token flood must hit 429; got ${token429}`);
+
+    let authGet429 = 0;
+    for (let i = 0; i < 10; i += 1) {
+      const r = await fetch(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }), { redirect: 'manual' });
+      if (r.status === 429) authGet429 += 1;
+    }
+    assert(authGet429 >= 5, `stranger authorize GET flood must hit 429; got ${authGet429}`);
+
+    let authPost429 = 0;
+    for (let i = 0; i < 10; i += 1) {
+      const r = await fetch(`${mcp.origin}/oauth/authorize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: mcp.origin },
+        body: JSON.stringify({ decision: 'deny', request_id: 'nope', csrf: 'nope' }),
+      });
+      if (r.status === 429) authPost429 += 1;
+    }
+    assert(authPost429 >= 5, `stranger authorize POST flood must hit 429; got ${authPost429}`);
+
+    let pair429 = 0;
+    for (let i = 0; i < 10; i += 1) {
+      const r = await fetch(`${mcp.origin}/oauth/pair?token=bogus-${i}`, { redirect: 'manual' });
+      if (r.status === 429) pair429 += 1;
+    }
+    assert(pair429 >= 5, `stranger pair flood must hit 429; got ${pair429}`);
+
+    // While all unauthenticated buckets are at 429, the owner's /mcp, refresh, new pairing link, and new sign-in ALL succeed!
+    assert((await mcpPost(mcp, sess1.tokens.access_token)).status === 200, 'owner /mcp must succeed during flood');
+
+    const ref = await tokenPost(mcp.origin, {
+      grant_type: 'refresh_token',
+      refresh_token: sess1.tokens.refresh_token,
+      client_id: reg.data.client_id,
+    });
+    assert(ref.status === 200 && ref.json.access_token && ref.json.refresh_token, `owner refresh must succeed during token flood; got ${ref.status} ${ref.text}`);
+    assert((await mcpPost(mcp, ref.json.access_token)).status === 200, 'refreshed owner token must work on /mcp');
+
+    // A fresh real one-time pairing link still works during the bogus-token flood.
+    const pair2 = await pairBrowser(mcp, { label: 'Owner 2' });
+    assert(pair2.cookie, 'owner pairing link must succeed during pair flood');
+
+    // A paired browser can still sign in end-to-end (authorize GET, consent POST, auth code exchange, /mcp) during all floods!
+    const sess2 = await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id, pairCookie: pair2.cookie });
+    assert(sess2.tokens.access_token, 'paired owner sign-in must succeed during floods');
+    assert((await mcpPost(mcp, sess2.tokens.access_token)).status === 200, 'new owner session must work on /mcp');
+
+    // Even if pair1 drains its OWN authorize bucket, pair2 is still unaffected!
+    for (let i = 0; i < 4; i += 1) {
+      await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }), { pairCookie: pair1.cookie });
+    }
+    const p1Limited = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }), { pairCookie: pair1.cookie });
+    assert(p1Limited.status === 429, `pair1 must hit its own authorize limit; got ${p1Limited.status}`);
+    const p2Ok = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }), { pairCookie: pair2.cookie });
+    assert(p2Ok.status === 200, `pair2 must be isolated from pair1's authorize limit; got ${p2Ok.status}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('N2b: per-caller rate limiter isolates callers, bounds memory, checks refill rate (V13), and respects opt-in client IP header only when configured (N2)', async () => {
+  const limitsMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/limits.js')).href);
+  // 1. Unit tests with fake clock: per-caller isolation, refill rate (V13), bounded memory.
+  let now = 1_000_000;
+  const lim = limitsMod.createRateLimiter({ pair: 2, register: 2, authorize: 2, consent: 2, token: 6 }, () => now, { maxCallerBuckets: 8 });
+  assert(lim.take('register', 'peer:1.1.1.1').ok && lim.take('register', 'peer:1.1.1.1').ok, 'caller A uses 2 tokens');
+  assert(!lim.take('register', 'peer:1.1.1.1').ok, 'caller A 3rd is refused');
+  assert(lim.take('register', 'peer:2.2.2.2').ok, 'caller B is unaffected by caller A');
+
+  // V13: refill rate for token=6/min is 1 token every 10,000 ms (NOT every 1,000 ms).
+  for (let i = 0; i < 6; i += 1) assert(lim.take('token', 'grant:g1', { lane: 'owner' }).ok, `drain ${i}`);
+  assert(!lim.take('token', 'grant:g1', { lane: 'owner' }).ok, 'drained');
+  now += 1500;
+  assert(!lim.take('token', 'grant:g1', { lane: 'owner' }).ok, '1.5s is NOT enough to refill a 6/min bucket (V13)');
+  now += 9000; // total +10.5s -> 1.05 tokens
+  assert(lim.take('token', 'grant:g1', { lane: 'owner' }).ok, '10.5s refills one token');
+
+  // Bounded caller memory: flooding 200 distinct caller keys caps the caller table and never touches owner lane.
+  for (let i = 0; i < 200; i += 1) {
+    lim.take('register', `peer:198.51.100.${i}`);
+    lim.take('register', `peer:198.51.100.${i}`);
+    lim.take('register', `peer:198.51.100.${i}`);
+  }
+  assert(lim.stats().callerBuckets.register <= 9, `caller bucket map must stay bounded; got ${show(lim.stats())}`);
+  assert(lim.take('register', 'paired:owner-1', { lane: 'owner' }).ok, 'owner lane must survive caller-map flood');
+
+  // 2. HTTP integration: TAPESTRY_MCP_CLIENT_IP_HEADER separates callers when explicitly configured; ignored when unset.
+  const pubOrigin = 'https://limit.example.test';
+  const pubCb = 'https://claude.ai/api/mcp/auth_callback';
+  const withHdr = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
+    TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
+    TAPESTRY_MCP_RATE_LIMITS: 'register=2',
+    TAPESTRY_MCP_CLIENT_IP_HEADER: 'CF-Connecting-IP',
+  }));
+  const withoutHdr = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
+    TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
+    TAPESTRY_MCP_RATE_LIMITS: 'register=2',
+  }));
+  try {
+    const p1 = listeningPortOf(withHdr.proc);
+    const regVia = (port, ip) => rawHttpRequest(`http://127.0.0.1:${port}`, '/oauth/register', {
+      method: 'POST',
+      headers: { Host: 'limit.example.test', 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+      body: JSON.stringify({ client_name: 'C', redirect_uris: [pubCb] }),
+    });
+    assert((await regVia(p1, '198.51.100.1')).status === 201, 'IP1 #1');
+    assert((await regVia(p1, '198.51.100.1')).status === 201, 'IP1 #2');
+    assert((await regVia(p1, '198.51.100.1')).status === 429, 'IP1 #3 limited');
+    assert((await regVia(p1, '203.0.113.2')).status === 201, 'IP2 unaffected by IP1 when client IP header configured');
+
+    const p2 = listeningPortOf(withoutHdr.proc);
+    assert((await regVia(p2, '198.51.100.1')).status === 201, 'unset #1');
+    assert((await regVia(p2, '203.0.113.2')).status === 201, 'unset #2');
+    assert((await regVia(p2, '192.0.2.3')).status === 429, 'forged CF-Connecting-IP must be ignored when TAPESTRY_MCP_CLIENT_IP_HEADER is unset');
+  } finally {
+    await withHdr.close();
+    await withoutHdr.close();
   }
 });
 

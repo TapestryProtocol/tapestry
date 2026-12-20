@@ -173,6 +173,25 @@ const CHECKS = [
     await store.savePairedBrowser({ id: 'browser_3', cookieHash: 'ch3', label: 'Desktop', createdAt: now, lastUsedAt: now, expiresAt: now + 60000 });
     assert(await store.revokePairedBrowser('missing') === false, 'revoking unknown browser is false');
   }],
+  ['live credential peeks for per-caller rate-limit lanes (N2)', async (makeStore) => {
+    const store = await makeStore();
+    const now = NOW();
+    await store.createGrant(grantRecord('g-peek', { refreshHash: 'rh-live' }));
+    assert(await store.findLiveRefreshGrantId('rh-live') === 'g-peek', 'live refresh hash resolves grant id');
+    assert(await store.findLiveRefreshGrantId('rh-unknown') === null, 'unknown refresh hash returns null');
+    await store.revokeGrant('g-peek');
+    assert(await store.findLiveRefreshGrantId('rh-live') === null, 'revoked grant refresh hash returns null');
+
+    await store.saveAuthCode('ac-live', { clientId: 'c-live', expiresAt: now + 60000 });
+    assert(await store.findLiveAuthCodeClientId('ac-live') === 'c-live', 'live auth code resolves clientId');
+    await store.consumeAuthCode('ac-live');
+    assert(await store.findLiveAuthCodeClientId('ac-live') === null, 'used auth code returns null');
+
+    await store.savePairingToken('pt-live', { id: 'pair_live', label: null, createdAt: now, expiresAt: now + 60000 });
+    assert(await store.peekLivePairingTokenId('pt-live') === 'pair_live', 'live pairing token resolves id');
+    await store.consumePairingToken('pt-live');
+    assert(await store.peekLivePairingTokenId('pt-live') === null, 'used pairing token returns null');
+  }],
 ];
 
 async function runOAuthStoreContract(makeStore, mod) {
