@@ -93,6 +93,24 @@ The Explorer reads these firmware concepts and writes none of them (PRD §7.5). 
 2. **A concept's superset that enumerates its own JSON Schema node, and no property of its own:** no such case on the owner's instance on 2026-12-19. It follows the first picture (ADR `tapestry-explorer-search-tapestries/0001`, statement 6): no line, and X184 counts properties only, as RT16's note counts them.
 3. **The measure on staging** reads only, and needs the owner's yes before it runs (the four Tapestry servers' admin key; a count there needs his yes).
 
+## Deviations
+
+Logged at Implementation (2026-12-20). None changes a criterion or the ADR's design.
+
+- **Loops in a class thread.** Where one loops, two concepts can each subsume the other, which would stop the reference layout. Placement leaves out the lines that close a loop, and a vertical line that would run up takes the long way round through the gutters. The saved read has no loop, and its figures don't change.
+- **Lane ties.** Where two lines want the same lane, the one first in the read's order gets it. 16 of the whole graph's 244 lines take another lane in the same gutter than on the clickable page, with 268 crossings against its 272. Every size matches.
+- **Lines out of view.** `foldHubs` ignores a line one of whose ends isn't among the concepts in view.
+- **A line's target with nowhere to go.** If every place along a line touches a card, its target goes at the middle of its first segment. The reference page drew no target there.
+- **The drawn line stops 10 px back from the head's tip**, at its base, so the dashes don't show through the head. The page stopped it 9 px back.
+- **A concept's line to itself (PROVIDES_VALUES_FOR)** is dropped only when its sole route is ENUMERATES into the concept's own JSON Schema node (properties 0), as planning note 2 says. A line to itself with properties keeps its schema route as well.
+- **`kept` and `leftOut` inside a tapestry.** `kept` counts the member headers the point of view keeps. `leftOut` counts the headers the tapestry's list names, matched by uuid, that it leaves out.
+- **Statement 3 returns `labels(x)`**, as Decision 1 words it. The rule doesn't use it.
+- **Two short cuts, same answer.** Statement 4b runs only when statement 3 found a HAS_ELEMENT, and with no superset the read stops after statement 2, with no lines.
+- **`readTapestryScope`'s description lookup now runs after the uuid lookup**, because `readTapestryMembers` (Decision 3) leaves the description out. `describe-tapestry` and `search-explorer` give the same answers.
+- **`PreviewPanel.jsx` imports `Parts`**, which the existing relationship preview used without importing.
+- **Two slips in the screens suite's own setup** were fixed without changing an assertion. The test plan records them under "Corrections made in Implementation".
+- **On staging, statements 5 and 6 open on the `ENUMERATES` relationship type,** not on a label as Decision 6 words it. The ADR's "Measured" section has the figures.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/tapestry-explorer-concept-headers-only/0001-the-picture-concept-headers-only.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-concept-headers-only/1-the-picture-concept-headers-only.test-plan.md`

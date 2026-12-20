@@ -168,6 +168,43 @@ Before Review, and only with the owner's yes before anything runs on staging:
 - **Gates.** Scoped suites only, through the safe wrapper; never the whole `npm test` on this Mac. The UI is built (`vite build`) and previewed, not served by `vite dev`. After any CSS merge conflict, rebuild and count braces.
 - No hardcoded assistant key, and no Cypher alias spelled `set`, which the query guard reads as a write.
 
+## Measured (2026-12-20, at Implementation)
+
+Decision 6's three measures, on the owner's yes ("Yes, run both"). Nothing was written anywhere. The scripts and their output are in the worktree's `tmp/a11-35-measure/`, to be copied to the main checkout's `tmp/` before the worktree goes.
+
+**On the owner's instance, read only.** `check.js` ran the operation's own `run` from this branch, its `graph.read` pointed at david.tapestry.ninja's public read endpoint and its writes made to throw, through the safe wrapper: the whole graph, then each of the instance's 7 tapestries. `compare.js` set the answers beside the saved read of 2026-12-19, by name.
+
+- **Lines: as the story says.** 244: 88 SUBSUMES, 101 HAS_INSTANCE and 55 PROVIDES_VALUES_FOR, no route left out. By name, all 236 lines between two concepts and all 8 from a concept to itself are the saved read's. So are bot team's (6 concepts, 9 lines and 3 to itself) and physics's (3 concepts, 2 lines and 2 to itself).
+- **Concepts: 98, not 92.** The 6 more are second copies of tag, tag pinning, nostr relay, nostr user tag, nostr event tagging and tagging with specific tag: nodes labelled `ListHeader` and not `ConceptHeader`, from the nostr import, signed by two other authors, made between June and November 2026. So they are not a change to the graph since 2026-12-19. The design round's read matched `ConceptHeader` alone (`reads.mjs`, line 13, in the main checkout's `tmp/concept-headers-only-design/`), and this read matches `ConceptHeader|ListHeader`, as `graph picture`'s statement 1 does (Decision 1, unchanged), so "Concepts with their supersets" already shows them. None has a line, so they stand in the band, which grows by one row: the whole graph's box is 5,304 by 3,912 against the saved read's 3,856. Decision 6 allows a difference only for a change to the graph; this one comes from the rule, and goes to the owner.
+- Timed this way, the whole graph took 2.5 s. That includes a round trip and the endpoint's own EXPLAIN for each of its 7 statements, so it is not the bound's figure.
+
+**On staging, read only.** `check.js` ran the same way against staging's public read endpoint, recording each statement with the parameters it sent. The whole graph has 57 concept headers and 106 lines: 43 SUBSUMES, 58 HAS_INSTANCE and 5 PROVIDES_VALUES_FOR. Staging holds 4 tapestries, the largest, "Tapestry for Cat", with 4 concepts and 2 lines. `profile.js` replayed the whole graph's 7 statements and that tapestry's 10 through `staging-shell.sh` (the admin key, `docker exec tapestry cypher-shell --access-mode read`), each as `PROFILE`, twice. Times in ms are Neo4j's own, first pass then second; hits are database hits, the same on both passes.
+
+| Statement | Whole graph: ms | hits | rows | Tapestry for Cat: ms | hits | rows |
+|---|---|---|---|---|---|---|
+| the tapestry's own reads (3) | — | — | — | 16, 3 · 11, 1 · 24, 3 | 10 · 14 · 40 | 1 · 1 · 4 |
+| 1, the concept headers | 33, 7 | 618 | 57 | 21, 5 | 618 | 57 |
+| 2, their supersets | 35, 7 | 1,523 | 50 | 34, 2 | 263 | 4 |
+| 3, HAS_ELEMENT arriving | 40, 6 | 1,487 | 58 | 29, 3 | 255 | 4 |
+| 4a, above the supersets | 37, 10 | 3,693 | 43 | 31, 4 | 480 | 4 |
+| 4b, above the holders | 40, 4 | 3,893 | 4 | 37, 3 | 473 | 1 |
+| 5, ENUMERATES into a property tree | 38, 2 | 11 | 0 | 30, 3 | 11 | 0 |
+| 6, ENUMERATES into a JSON Schema node | 31, 3 | 131 | 5 | 28, 1 | 11 | 0 |
+| **Total** | **254, 39** | | | **261, 28** | | |
+
+- **No plan scans `TapestryNode`, `Set` or `NostrUser`.** `NostrUser` is reached only by its unique index on `pubkey` (the trust test), and `TapestryNode` only by its index seeks on `tapestryKey` and `uuid`, in the tapestry's own reads.
+- **Statements 1 to 4b open on `ConceptHeader|ListHeader` or `Superset`, as Decision 6 asks. Statements 5 and 6 open on the `ENUMERATES` relationship type instead** (`DirectedRelationshipTypeScan`), at 11 to 131 hits. The planner chose it because enumerations are few. It never reaches a set's members, so it keeps the rule's purpose, but not its wording.
+
+**In Node.** `layout-timing.js` ran `foldHubs`, `layoutHeadersPicture` and `placeTargets` together, the first call in a fresh process cold, then 20 warm runs (median, largest), on this Mac.
+
+| Answer | Concepts, lines | Box | Cold | Warm |
+|---|---|---|---|---|
+| The saved read of 2026-12-19 | 92, 244 | 5,304 by 3,856 | 46.5 ms | 34.8 ms, 64.1 ms |
+| The owner's instance, 2026-12-20 | 98, 244 | 5,304 by 3,912 | 52.6 ms | 35.5 ms, 67.6 ms |
+| Staging, 2026-12-20 | 57, 106 | 2,040 by 3,504 | 11.7 ms | 2.9 ms, 15.7 ms |
+
+**The bound.** On staging, the statements take 254 ms cold and the layout at the owner's size 53 ms. Even allowing a full second for the request and the browser, the total stays under the 2 s of D60.
+
 ## Out of scope
 
 - Any change to "Concepts with their supersets", `graph picture`'s answer, its downward walk, or `describe-tapestry`.
