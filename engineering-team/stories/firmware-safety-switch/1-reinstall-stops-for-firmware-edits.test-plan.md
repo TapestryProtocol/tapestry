@@ -105,6 +105,21 @@ Round 3 found that the same property commit also rewrites the concept's primary 
 
 Before the fix, each fails because the primary property isn't counted. RE4 lists the tree graph alone (`count: 1`).
 
+After the fix, FE passes 21 of 21 and the route suite 15 of 15. The guards, taken out of `_edits.js` one at a time by scratch edits (the file restored and compared after each):
+
+| Guard taken out | Cases that fail |
+|---|---|
+| both rewritten nodes in a property write's names | FE18, FE20, FE21, RE4 |
+| the headers in the read's keys | FE21 |
+| the named concept's nodes (every concept's counted instead) | FE20 |
+| the property-write kinds (any kind naming a header counts its nodes) | FE18, FE20 |
+| the primary property (tree graph only) | FE18, FE20, FE21, RE4 |
+| the tree graph (primary property only) | FE18, FE20, FE21, RE4 |
+
+Round 1's bite table was run again over the new code, and every row still fails as listed.
+
+The round-3 fix's scoped gate (record `tmp/gate-runs/20261220T040242Z-12571-68da.json`) ran the same 310 suites: 5,277 passed, 3 failed, 70 skipped. The three failures are again `router-stream-limit-on-connect`'s macOS `sed` cases. There was no `safebin:` refusal.
+
 ## Edge cases
 
 - [x] **No edits.** RS4, RE2 and BK3 show today's answer and today's log, unchanged.
