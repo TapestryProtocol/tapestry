@@ -137,6 +137,17 @@ function runOn(file, requests, { mode = 'on', cli = [], spy = false } = {}) {
   return S.answered(S.runHarness({ spy, firmwareList: MG.firmwareListOf(S.readState(file)), scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env }));
 }
 
+/**
+ * Read-only requests over the file in runs of at most `size`, read back as one answer, so no run nears the harness's
+ * 100-second limit on a loaded machine. Only for requests that change nothing: each run sees the same graph.
+ */
+function runReads(file, requests, { mode = 'on', size = 80 } = {}) {
+  const parts = [];
+  for (let i = 0; i < requests.length; i += size) parts.push(runOn(file, requests.slice(i, i + size), { mode }));
+  const req = (id) => (parts.find((a) => Object.prototype.hasOwnProperty.call(a.requests, id)) || parts[parts.length - 1]).req(id);
+  return { req };
+}
+
 const q = (params) => {
   const u = new URLSearchParams();
   for (const [key, v] of Object.entries(params)) if (v !== undefined) u.set(key, String(v));
@@ -294,7 +305,7 @@ function main() {
     const lemId = new Map(nodes.map((node, i) => [node, `o-lm-${i}`]));
     const ADDS = { beagle: k.beagle, word: k.word, graphContext: k.graphContextConcept, conceptHeader: k.conceptHeader, set: k.fw.set, widget: k.widgets[0] };
     for (const [id, c] of Object.entries(ADDS)) r2.push(addTo(`add-${id}`, k.commandBeagle, c));
-    const a2 = runOn(file, r2);
+    const a2 = runReads(file, r2);
 
     // Run 3: safety off. The listings, json-data-type's dry runs and firmware's moves read.
     const r3 = [
@@ -302,7 +313,7 @@ function main() {
       ...[...rows.jdt.values()].map((r, i) => rm(`off-rm-${i}`, r.element, CON.jdt, r.set)),
       ...HAND_OFF.map(([, e], i) => lem(`off-lm-${i}`, k[e])),
     ];
-    const a3 = runOn(file, r3, { mode: 'off' });
+    const a3 = runReads(file, r3, { mode: 'off' });
 
     return { file, k, CON, name, a1, a2, a3, rows, oracle, csRows, lemId, ADDS };
   })();
