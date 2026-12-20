@@ -9,7 +9,7 @@
  *   ADR:   engineering-team/decisions/tapestry-explorer-concept-headers-only/0001-the-picture-concept-headers-only.md
  *          (Decisions 1 to 3)
  *   Plan:  engineering-team/stories/tapestry-explorer-concept-headers-only/1-the-picture-concept-headers-only.test-plan.md
- *          (CI1 to CI7)
+ *          (CI1 to CI9)
  *
  * Stack-free. Runs through test/helpers/operationsHarness.js with engine: 'cypher' (test/helpers/cypherEngine.js) and
  * firmwareList: false, over hand-seeded concept structures and over the saved read of the owner's instance
@@ -39,6 +39,10 @@
  *        the description names the three types, nearest, the route cap and that nothing is stored or written
  *   CI7  docs/GRAPH_OPERATIONS_CATALOG.md §1 row and "At a glance" count concept-integration; clients/cli/skill/SKILL.md
  *        names `graph concept-integration` under Read; the CLI matches the route
+ *   CI8  (review round 1) a tapestry from the owner's point of view: kept, and leftOut for a listed concept it leaves
+ *        out; one holding set with a clear route and a blocked one gives HAS_INSTANCE by the clear route
+ *   CI9  (review round 1, Amendment 1) the route walk's work is bounded: 6 levels of a lattice equal a full listing, 20
+ *        levels answer within 1 s with routesLeftOut 1,048,551, and with a loop within 1 s, 25 valid routes in order
  *
  * EXPECTED NOW (pre-implementation): CI1 to CI7 FAIL because src/operations/catalog/graph/concept-integration.js does
  * not exist yet (and CI7 also finds concept-integration absent from GRAPH_OPERATIONS_CATALOG.md and SKILL.md).
@@ -602,6 +606,152 @@ test('CI7: GRAPH_OPERATIONS_CATALOG.md §1 row and "At a glance" count concept-i
   assert(show(JSON.parse(cmd.stdout)) === show(a.req('everyone').body), 'CLI stdout equals the route\'s body');
   const bad = a.cmd('cli-refusal');
   assert(bad.code === 1 && show(JSON.parse(bad.stdout)) === show(a.req('pov-admin').body), 'a CLI refusal exits 1 and prints the route\'s refusal');
+});
+
+/**
+ * Review round 1 (CI8): a tapestry from the owner's point of view, and a HAS_INSTANCE that one holding set gives twice.
+ * Concepts alpha, beta, gamma and mine are the owner's; hearsay is an unscored outsider's. alpha-sup ─▶ between ─▶ holder
+ * and alpha-sup ─▶ gamma-sup ─▶ holder; holder holds beta's header. The tapestry mixed lists mine and hearsay.
+ */
+function seedRoundOne() {
+  const b = builder('r1');
+  const { link } = b;
+  for (const [slug, name] of [['alpha', 'alpha'], ['beta', 'beta'], ['gamma', 'gamma'], ['mine', 'mine']]) b.concept(slug, name);
+  b.concept('hearsay', 'hearsay', { author: OUTSIDER });
+  b.set('between', 'between');
+  b.set('holder', 'holder');
+  link('alpha-sup', 'IS_A_SUPERSET_OF', 'between');
+  link('between', 'IS_A_SUPERSET_OF', 'holder');
+  link('alpha-sup', 'IS_A_SUPERSET_OF', 'gamma-sup');
+  link('gamma-sup', 'IS_A_SUPERSET_OF', 'holder');
+  link('holder', 'HAS_ELEMENT', 'beta');
+  b.add('user-outsider', ['NostrUser', 'TapestryNode'], { pubkey: OUTSIDER, influence: 0.01 });
+  b.add('mixed', ['ListItem', 'TapestryNode'], { name: 'mixed', uuid: `39999:${OWNER}:mixed` });
+  const members = [`39998:${OWNER}:mine`, `39998:${OUTSIDER}:hearsay`];
+  b.add('mixed-json', ['NostrEventTag', 'TapestryNode'], { type: 'json', value: JSON.stringify({ graph: { nodes: members.map((u) => ({ uuid: u, slug: u.split(':').pop() })) } }), tapestryKey: undefined });
+  link('mixed', 'HAS_TAG', 'mixed-json');
+  for (const n of b.s.nodes) if (n.props.tapestryKey === undefined) delete n.props.tapestryKey;
+  return b;
+}
+
+test('CI8: a tapestry from the owner\'s point of view keeps its trusted concepts and counts the listed ones it leaves out; one holding set with a clear route and a blocked one gives HAS_INSTANCE to both concepts above it, each by its clear route', () => {
+  needDecl();
+  const b = seedRoundOne();
+  const { k } = b;
+  const { a } = runOver(b.s, [
+    get('everyone', 'pov=everyone'),
+    get('mixed-everyone', `pov=everyone&tapestry=${k('mixed')}`),
+    get('mixed-owner', `pov=owner&tapestry=${k('mixed')}`),
+  ]);
+  const ev = ok(a, 'mixed-everyone');
+  assert(ev.kept === 2 && ev.leftOut === 0 && show(ev.concepts.map((c) => c.name)) === show(['hearsay', 'mine']),
+    `from everyone the tapestry keeps both concepts it lists; got ${show({ kept: ev.kept, leftOut: ev.leftOut, names: ev.concepts.map((c) => c.name) })}`);
+  const ow = ok(a, 'mixed-owner');
+  assert(ow.pov.name === 'owner' && ow.kept === 1 && ow.leftOut === 1 && show(ow.concepts.map((c) => c.name)) === show(['mine']),
+    `from the owner's point of view the tapestry keeps mine and counts the listed outsider's hearsay in leftOut (story Deviations: leftOut counts the headers the tapestry's list names that the point of view leaves out); got ${show({ kept: ow.kept, leftOut: ow.leftOut, names: ow.concepts.map((c) => c.name) })}`);
+
+  const whole = ok(a, 'everyone');
+  const sup = (slug, name) => `superset for the concept of ${name} (${slug})`;
+  const wt = whole.lines.map((l) => lineText(whole, l));
+  assert(show(wt) === show([
+    `SUBSUMES alpha>gamma p=0 | IS_A_SUPERSET_OF ${sup('alpha-sup', 'alpha')}>${sup('gamma-sup', 'gamma')}`,
+    `HAS_INSTANCE alpha>beta p=0 | IS_A_SUPERSET_OF ${sup('alpha-sup', 'alpha')}>between, IS_A_SUPERSET_OF between>holder, HAS_ELEMENT holder>beta`,
+    `HAS_INSTANCE gamma>beta p=0 | IS_A_SUPERSET_OF ${sup('gamma-sup', 'gamma')}>holder, HAS_ELEMENT holder>beta`,
+  ]), `one holding set: alpha has beta as an instance by its clear route through between alone, and gamma by its own; the route through gamma's superset is not alpha's (${ADR} Decision 2); got ${show(wt)}`);
+});
+
+/**
+ * CI9's lattice: k levels between top's superset and bottom's, each two sets that join again below:
+ * top-sup ─▶ l0, r0 ─▶ j0 ─▶ l1, r1 ─▶ j1 … ─▶ j(k-1) ─▶ bottom-sup, so 2^k routes of 2k + 1 steps. With `holder`, the last
+ * join holds holder instead, which holds bottom's header. With `loop`, j(k-5) is also a superset of l3, a loop.
+ */
+const LATTICE = `
+  const RULE = process.argv[1];
+  const { k, holder, loop, keys } = JSON.parse(process.argv[2]);
+  const { integrationLines } = require(RULE);
+  const crypto = require('crypto');
+  const keyOf = (t) => { const h = crypto.createHash('md5').update('lat:' + t).digest('hex'); return h.slice(0, 8) + '-' + h.slice(8, 12) + '-4' + h.slice(13, 16) + '-8' + h.slice(17, 20) + '-' + h.slice(20, 32); };
+  const r = (n) => ({ tapestryKey: keyOf(n), name: n });
+  const up = (from, to) => ({ type: 'IS_A_SUPERSET_OF', from: r(from), to: r(to) });
+  const upEdges = [];
+  let prev = 'top-sup';
+  for (let i = 0; i < k; i++) {
+    upEdges.push(up(prev, 'l' + i), up(prev, 'r' + i), up('l' + i, 'j' + i), up('r' + i, 'j' + i));
+    prev = 'j' + i;
+  }
+  if (loop) upEdges.push(up('j' + (k - 5), 'l3'));
+  const arrivals = [];
+  if (holder) { upEdges.push(up(prev, 'holder')); arrivals.push({ type: 'HAS_ELEMENT', from: r('holder'), to: r('bottom') }); }
+  else upEdges.push(up(prev, 'bottom-sup'));
+  const concepts = [r('bottom'), r('top')];
+  const supersetsOf = new Map([[keyOf('top'), [r('top-sup')]], [keyOf('bottom'), [r('bottom-sup')]]]);
+  const t0 = process.hrtime.bigint();
+  const lines = integrationLines({ concepts, supersetsOf, arrivals, upEdges });
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  const type = holder ? 'HAS_INSTANCE' : 'SUBSUMES';
+  const line = lines.find((l) => l.type === type && l.from === keyOf('top') && l.to === keyOf('bottom'));
+  const out = { ms, found: !!line, left: line && line.routesLeftOut, routes: line && line.routes.map((x) => x.map((st) => [st.type, st.from.name, st.to.name])) };
+  if (keys) out.keys = Object.fromEntries(['top-sup', 'bottom-sup', 'holder', 'bottom'].concat(Array.from({ length: k }, (_, i) => ['l' + i, 'r' + i, 'j' + i]).flat()).map((n) => [n, keyOf(n)]));
+  process.stdout.write(JSON.stringify(out));
+`;
+
+function lattice(opts, timeoutMs = 10000) {
+  const child = spawnSync(process.execPath, ['-e', LATTICE, RULE, JSON.stringify(opts)], { encoding: 'utf8', timeout: timeoutMs, maxBuffer: 1 << 24 });
+  if (child.error && child.error.code === 'ETIMEDOUT') return { timedOut: true };
+  if (child.status !== 0) throw new Error(`the lattice run failed: ${String(child.stderr).slice(-600)}`);
+  return JSON.parse(child.stdout);
+}
+
+/** Every simple route up from `start` to `stop` in a lattice of k levels, top down, by length then by joined keys. */
+function allLatticeRoutes(k, keys, holder) {
+  const parents = new Map();
+  const edge = (from, to) => { if (!parents.has(to)) parents.set(to, []); parents.get(to).push(from); };
+  let prev = 'top-sup';
+  for (let i = 0; i < k; i++) { edge(prev, `l${i}`); edge(prev, `r${i}`); edge(`l${i}`, `j${i}`); edge(`r${i}`, `j${i}`); prev = `j${i}`; }
+  const start = holder ? 'holder' : 'bottom-sup';
+  edge(prev, start);
+  const out = [];
+  const visit = (node, route) => {
+    for (const p of parents.get(node) || []) {
+      const next = [['IS_A_SUPERSET_OF', p, node], ...route];
+      if (p === 'top-sup') out.push(next);
+      else visit(p, next);
+    }
+  };
+  visit(start, holder ? [['HAS_ELEMENT', 'holder', 'bottom']] : []);
+  const joined = (r) => r.map(([, f, t]) => `${keys[f]}>${keys[t]}`).join('|');
+  return out.sort((x, y) => x.length - y.length || (joined(x) < joined(y) ? -1 : joined(x) > joined(y) ? 1 : 0));
+}
+
+test('CI9: the route walk\'s work is bounded (Amendment 1): a lattice of 6 levels keeps the same 25 routes and routesLeftOut 39 as a full listing, for SUBSUMES and HAS_INSTANCE; 20 levels answer within 1 s with routesLeftOut 1,048,551; with a loop added, within 1 s and 25 valid routes in order', () => {
+  needDecl();
+  for (const holder of [false, true]) {
+    const six = lattice({ k: 6, holder, keys: true });
+    assert(!six.timedOut && six.found, `a lattice of 6 levels gives the line (${holder ? 'HAS_INSTANCE' : 'SUBSUMES'}); got ${show(six)}`);
+    const all = allLatticeRoutes(6, six.keys, holder);
+    assert(all.length === 64, `the full listing has 64 routes; got ${all.length}`);
+    assert(six.left === 39 && show(six.routes) === show(all.slice(0, 25)),
+      `${holder ? 'HAS_INSTANCE' : 'SUBSUMES'} over 6 levels keeps the first 25 routes of the full listing in its order and counts the other 39 (${ADR} Amendment 1); got left ${show(six.left)}, first ${show(six.routes && six.routes[0])}`);
+  }
+
+  const twenty = lattice({ k: 20 });
+  assert(!twenty.timedOut, `a lattice of 20 levels answers within 10 s at all; it did not (${ADR} Amendment 1: the walk visits each node once, and lists only the first 25 routes)`);
+  assert(twenty.ms < 1000 && twenty.found && twenty.routes.length === 25 && twenty.left === 1048551,
+    `a lattice of 20 levels answers within 1 s, with 25 routes and routesLeftOut 2^20 - 25 = 1,048,551; got ${show({ ms: twenty.ms, routes: twenty.routes && twenty.routes.length, left: twenty.left })}`);
+
+  const looped = lattice({ k: 20, loop: true, keys: true });
+  assert(!looped.timedOut, `a lattice of 20 levels with a loop answers within 10 s at all; it did not (${ADR} Amendment 1: a budget of 10,000 steps per start where the walk's nodes loop)`);
+  assert(looped.ms < 1000 && looped.found && looped.routes.length === 25 && Number.isInteger(looped.left) && looped.left > 0,
+    `with a loop it answers within 1 s, with 25 routes and a whole routesLeftOut above 0; got ${show({ ms: looped.ms, routes: looped.routes && looped.routes.length, left: looped.left })}`);
+  const K = looped.keys;
+  const joined = (r) => r.map(([, f, t]) => `${K[f]}>${K[t]}`).join('|');
+  for (const route of looped.routes) {
+    const names = [route[0][1], ...route.map(([, , t]) => t)];
+    assert(route[0][1] === 'top-sup' && route[route.length - 1][2] === 'bottom-sup' && route.every((st, i) => i === 0 || st[1] === route[i - 1][2]) && new Set(names).size === names.length,
+      `each route runs from top's superset down to bottom's, step to step, never meeting a node twice; got ${show(route)}`);
+  }
+  const ordered = looped.routes.every((x, i) => i === 0 || looped.routes[i - 1].length < x.length || (looped.routes[i - 1].length === x.length && joined(looped.routes[i - 1]) < joined(x)));
+  assert(ordered, 'the routes run by length, then by their keys in order');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

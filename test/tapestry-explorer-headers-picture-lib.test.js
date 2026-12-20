@@ -9,7 +9,9 @@
  * ADR:   engineering-team/decisions/tapestry-explorer-concept-headers-only/0001-the-picture-concept-headers-only.md
  *        (Decisions 4 and 5)
  * Plan:  engineering-team/stories/tapestry-explorer-concept-headers-only/1-the-picture-concept-headers-only.test-plan.md
- *        (HL1 to HL7)
+ *        (HL1 to HL7; HL8 and HL9 added at review round 1)
+ * Review: engineering-team/reviews/tapestry-explorer-concept-headers-only/1-the-picture-concept-headers-only.md
+ *        (Non-blocking 6 and 8)
  *
  * Stack-free. Every expected string comes from product-team/guides/tapestry-explorer-design-words.md, read at run time.
  * The check figures come from the saved read of the owner's instance (test/helpers/conceptHeadersFixture.js), which
@@ -33,10 +35,19 @@
  *   HL7  lightOf: a concept lights its lines and keeps the cards they join; a line lights itself and keeps its two
  *        cards; a count tints the cards it stands for; an own-line button keeps its card; nothing selected, nothing
  *        muted. fitScale: the width of the box, never above 1
+ *   HL8  (review round 1, N8) routeRows on a concept's PROVIDES_VALUES_FOR line to itself keeps only the ENUMERATES
+ *        into a property, since X184 counts properties only; between two concepts it keeps every ENUMERATES, the one
+ *        into a JSON Schema node too
+ *   HL9  (review round 1, N6) routeRows on a concept's HAS_INSTANCE line to itself keeps only the HAS_ELEMENT of each
+ *        route (B14: X258's preview lists "each HAS_ELEMENT that makes the line", RT4); between two concepts it keeps
+ *        every step
  *
  * EXPECTED NOW (pre-implementation): HL1 and HL4 to HL7 FAIL because src/lib/explorerHeadersPicture.js does not exist
  * yet; HL2 because explorerWords.js holds none of the 30 new ids; HL3 because explorerAddress.js exports no
  * pictureChoiceOf.
+ *
+ * EXPECTED NOW (review round 1, before its fixes): HL8 and HL9 FAIL because routeRows gives every step of every route
+ * a row, whatever the line.
  */
 
 const fs = require('fs');
@@ -404,6 +415,61 @@ test('HL7: lightOf lights a concept\'s lines and keeps the cards they join, a li
 
   assert(M.fitScale(5304, 1000) === 1000 / 5304 && M.fitScale(816, 1000) === 1 && M.fitScale(1000, 1000) === 1,
     `HL7: Fit all scales the picture to the width of the box and never above its own size; got ${show([M.fitScale(5304, 1000), M.fitScale(816, 1000), M.fitScale(1000, 1000)])}`);
+});
+
+// ── HL8 and HL9 (review round 1): the rows behind an own-line button ─────────────────────────────────────────────────
+
+/** Made-up nodes for HL8 and HL9: two concepts a and b (keyed by their headers), a's superset, a set under it. */
+const node = (text, name) => ({ tapestryKey: FX.keyOf(text), name });
+const RA = node('header:route a', 'route a');
+const RB = node('header:route b', 'route b');
+const SUP_A = node('node:superset for the concept of route as', 'superset for the concept of route as');
+const SET_A = node('node:some route as', 'some route as');
+const routeNameOf = (k) => (k === RA.tapestryKey ? RA.name : k === RB.tapestryKey ? RB.name : null);
+const rowBrief = (r) => `${r.type} ${r.from.name} > ${r.to.name}${r.toKind ? ` ${r.toKind}` : ''}`;
+
+test('HL8 (review round 1): routeRows on a concept\'s PROVIDES_VALUES_FOR line to itself keeps only the ENUMERATES into a property; between two concepts it keeps every ENUMERATES, the JSON Schema too', () => {
+  const M = pictureModule('HL8', 'routeRows()');
+  const { WORDS, fill } = wordsModule('HL8');
+  const into = (owner) => ({
+    first: node(`property:${owner.name}:first`, 'first'),
+    second: node(`property:${owner.name}:second`, 'second'),
+    schema: node(`node:JSON schema for the concept of ${owner.name}s`, `JSON schema for the concept of ${owner.name}s`),
+  });
+  const enumerates = (to, toKind) => [{ type: 'ENUMERATES', from: SUP_A, to, toKind }];
+  const line = (to, t) => ({ type: 'PROVIDES_VALUES_FOR', from: RA.tapestryKey, to: to.tapestryKey, properties: 2,
+    routes: [enumerates(t.first, 'property'), enumerates(t.second, 'property'), enumerates(t.schema, 'schema')], routesLeftOut: 0 });
+
+  const own = into(RA);
+  const self = M.routeRows(line(RA, own), routeNameOf, WORDS, fill);
+  const wantSelf = [`ENUMERATES ${SUP_A.name} > first property`, `ENUMERATES ${SUP_A.name} > second property`];
+  assert(show(self.map(rowBrief)) === show(wantSelf),
+    `HL8: X184's rows are the concept's properties only, one row each: a self ENUMERATES into its own JSON Schema node makes no row, as it makes no line (${ADR} Decision 2; B14; review round 1, N8); want ${show(wantSelf)}, got ${show(self.map(rowBrief))}`);
+
+  const other = into(RB);
+  const between = M.routeRows(line(RB, other), routeNameOf, WORDS, fill);
+  const wantBetween = [`ENUMERATES ${SUP_A.name} > first property`, `ENUMERATES ${SUP_A.name} > second property`, `ENUMERATES ${SUP_A.name} > ${other.schema.name} schema`];
+  assert(show(between.map(rowBrief)) === show(wantBetween),
+    `HL8: between two concepts "Behind this line" (X268) keeps each ENUMERATES, the JSON Schema's too (B14: "for PROVIDES_VALUES_FOR each ENUMERATES"); want ${show(wantBetween)}, got ${show(between.map(rowBrief))}`);
+});
+
+test('HL9 (review round 1): routeRows on a concept\'s HAS_INSTANCE line to itself keeps only each route\'s HAS_ELEMENT (X258, RT4); between two concepts it keeps every step', () => {
+  const M = pictureModule('HL9', 'routeRows()');
+  const { WORDS, fill } = wordsModule('HL9');
+  const through = (header) => [{ type: 'IS_A_SUPERSET_OF', from: SUP_A, to: SET_A }, { type: 'HAS_ELEMENT', from: SET_A, to: header }];
+  const line = (to) => ({ type: 'HAS_INSTANCE', from: RA.tapestryKey, to: to.tapestryKey, properties: 0, routes: [through(to)], routesLeftOut: 0 });
+
+  const self = M.routeRows(line(RA), routeNameOf, WORDS, fill);
+  const wantSelf = [`HAS_ELEMENT ${SET_A.name} > ${RA.name}`];
+  assert(show(self.map(rowBrief)) === show(wantSelf),
+    `HL9: X258's preview lists each HAS_ELEMENT that makes the line, one row each (B14, RT4; review round 1, N6), not the IS_A_SUPERSET_OF above it; want ${show(wantSelf)}, got ${show(self.map(rowBrief))}`);
+  assert(self.length === 1 && self[0].label === fill(words('L30', 'Accessible name')[0], { type: 'HAS_ELEMENT', from: SET_A.name, to: RA.name }),
+    `HL9: the row's link is named by L30; got ${show(self[0] && self[0].label)}`);
+
+  const between = M.routeRows(line(RB), routeNameOf, WORDS, fill);
+  const wantBetween = [`IS_A_SUPERSET_OF ${SUP_A.name} > ${SET_A.name}`, `HAS_ELEMENT ${SET_A.name} > ${RB.name}`];
+  assert(show(between.map(rowBrief)) === show(wantBetween),
+    `HL9: between two concepts "Behind this line" (X268) keeps the route and its HAS_ELEMENT (B14: "for HAS_INSTANCE the route and its HAS_ELEMENT"); want ${show(wantBetween)}, got ${show(between.map(rowBrief))}`);
 });
 
 async function run() {

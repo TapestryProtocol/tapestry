@@ -8,7 +8,9 @@
  * ADR:   engineering-team/decisions/tapestry-explorer-concept-headers-only/0001-the-picture-concept-headers-only.md
  *        (Decision 5)
  * Plan:  engineering-team/stories/tapestry-explorer-concept-headers-only/1-the-picture-concept-headers-only.test-plan.md
- *        (HP1 to HP8)
+ *        (HP1 to HP8; HP9 to HP15, and the changes to HP4 and HP7, added at review round 1)
+ * Review: engineering-team/reviews/tapestry-explorer-concept-headers-only/1-the-picture-concept-headers-only.md
+ *        (Blocking 2, Non-blocking 4 to 10)
  *
  * Stack-free. Every expected string is parsed at run time from product-team/guides/tapestry-explorer-design-words.md.
  * The read GET /api/tapestry/graph/concept-integration is answered from the saved read of the owner's instance
@@ -29,20 +31,40 @@
  *        with X265 (links), X267 for word's count, X266 for a card with no line; a line target lights its line alone
  *        and opens X264, RT14 to RT17 and X268 with each relationship (L30 link, RT1 to RT4); a count tints the cards
  *        it stands for and opens L27 with its names and links; X184 and X258 open the relationships behind them; every
- *        preview has "Close" and no "Open"
+ *        preview has "Close"; a selected concept's preview has "Open" (X194[0], named AN4) to its page, and the
+ *        previews of a line, a count, X184 and X258 have none (review round 1, Blocking 2; ADR Amendment 2)
  *   HP5  the filter mutes cards in place; the foot in order: X250 with three sample lines, X181, X180, L9 over X251
  *        pressed, X263 with "Open Concepts"; unpressing HAS_INSTANCE hides its lines, its count with its line of names
  *        and X258, and every card keeps its size and place
  *   HP6  "Fit all": one image named L29 with a mark for each card and a line for each line, no head and no control, the
  *        selected concept's name under its mark; "Reading size" returns
  *   HP7  Tab order: the cards in name order (name, counts, own-line buttons), then the line targets in the lines'
- *        order; each target named L26 and no other name
+ *        order; each target named L26 and no other name; the DOM's order of those controls is the lib's tabOrder
+ *        (review round 1, N9)
  *   HP8  states: X189 over three bars while it reads; X262 with "Open Concepts" and "Try again" (X33), which reads
  *        again; X190 for a tapestry with no concept; L16 for a whole graph with none; X261 over every card, with no
  *        rule, when no line is drawn; 403 reaches the gate
+ *   HP9  (review round 1, N5) the previews of a line and of X258 carry no kind caption, as the count's has none (B14)
+ *   HP10 (review round 1, N7) X265's block, with its rows, shows in a selected concept's preview while the concept's
+ *        own read (list-concepts) is pending, and after it fails, beside X195 or X43 (B34)
+ *   HP11 (review round 1, N8) X184's preview lists the properties only, one row each, each a link: an ENUMERATES into
+ *        the concept's own JSON Schema node gives no row
+ *   HP12 (review round 1, N4) the three legend samples of this picture's foot carry explorer-headers-legend-sample, and
+ *        explorer.css gives that class butt line ends, over the round ends of explorer-picture-legend-sample
+ *   HP13 (review round 1, N10) arriving counts: X253 named L27, over X256 with its names, or over X257
+ *   HP14 (review round 1, N10) plurals: a line with 2 properties takes RT16's plural in its target's name (L26) and
+ *        its preview; a line to itself with 2 properties takes X184's plural on the button (L24)
+ *   HP15 (review round 1, N10) the whole graph's box is 640 px high and scrolls, a tapestry's has no height limit; the
+ *        wheel zooms only while focus sits in the box
  *
  * EXPECTED NOW (pre-implementation): HP1 to HP8 FAIL because HeadersPicture.jsx, HeadersCanvas.jsx, HeadersFitAll.jsx
  * and src/lib/explorerHeadersPicture.js do not exist yet.
+ *
+ * EXPECTED NOW (review round 1, before its fixes): HP4 FAILS because a selected concept's preview has no "Open"
+ * (PreviewPanel.jsx, HEADERS_KINDS); HP9 because a line's and X258's previews carry K20; HP10 because X265's block
+ * renders only once list-concepts answers; HP11 because X184's preview gives the JSON Schema node a row; HP12 because
+ * the samples carry no explorer-headers-legend-sample and take round ends. HP7's tabOrder check, HP13, HP14 and HP15
+ * cover gaps the review names (N9, N10), and pass on today's code.
  */
 
 const fs = require('fs');
@@ -55,13 +77,18 @@ const EXPLORER = path.join(ROOT, 'ui/src/pages/explorer');
 const PAGE_FILE = path.join(EXPLORER, 'ExplorerPage.jsx');
 const ROUTES = path.join(EXPLORER, 'explorerRoutes.jsx');
 const CSS_FILE = path.join(EXPLORER, 'explorer.css');
+const TOKENS_FILE = path.join(EXPLORER, 'explorer-own-tokens.css');
+const LIB_FILE = path.join(ROOT, 'src/lib/explorerHeadersPicture.js');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const ADR = 'ADR tapestry-explorer-concept-headers-only/0001';
 const PLAN = 'the test plan, "Names this plan fixes"';
+const REVIEW = 'review round 1';
+const GUIDE = 'the design guide';
 const HOST = 'home.tapestry.example';
 const NL = String.fromCharCode(10);
 const PICTURE = '/explorer/picture';
 const CONCEPTS = '/explorer/concepts';
+const CONCEPT = '/explorer/concept/';
 const API = '/api/tapestry/graph/';
 
 const PIECES = [
@@ -107,10 +134,11 @@ let wCache = null;
 function W() {
   if (wCache) return wCache;
   const w = {};
-  for (const id of ['X33', 'X45', 'X79', 'X172', 'X180', 'X181', 'X183', 'X184', 'X185', 'X189', 'X190', 'X194', 'L9', 'L16']) w[id] = words(id);
+  for (const id of ['X33', 'X43', 'X45', 'X79', 'X172', 'X180', 'X181', 'X183', 'X184', 'X185', 'X189', 'X190', 'X194', 'X195', 'L9', 'L16']) w[id] = words(id);
   for (let n = 248; n <= 268; n++) w[`X${n}`] = words(`X${n}`);
   for (const id of ['RT1', 'RT2', 'RT3', 'RT4', 'RT14', 'RT15', 'RT16', 'RT17']) w[id] = words(id, 'Sentence');
-  for (const id of ['L8', 'L24', 'L26', 'L27', 'L28', 'L29', 'L30']) w[id] = words(id, 'Accessible name')[0];
+  for (const id of ['L8', 'L24', 'L26', 'L27', 'L28', 'L29', 'L30', 'AN4']) w[id] = words(id, 'Accessible name')[0];
+  w.K20 = words('K20', 'Kind line')[0];
   w.theWholeGraph = words('X189', 'Fill slots')[0];
   w.graph = words('L16', 'Fill slots')[0];
   w.X22 = words('X22')[0];
@@ -149,6 +177,53 @@ function drawnLines(view) {
   const ch = FX.headerKey('concept header');
   return a.lines.filter((l) => l.from !== l.to && !(view === 'whole' && ((l.type === 'SUBSUMES' && l.from === wd) || (l.type === 'HAS_INSTANCE' && l.from === ch))));
 }
+
+/**
+ * A made-up answer of graph concept-integration (review round 1, N10): concepts c00 to c<n-1> in name order, and lines
+ * [type, from, to, properties] by index, each with routes of its own in the answer's shape (ADR Decision 1). A
+ * PROVIDES_VALUES_FOR line gets one ENUMERATES route for each of its properties.
+ */
+function madeUp(n, specs) {
+  const nm = (i) => `c${String(i).padStart(2, '0')}`;
+  const concepts = Array.from({ length: n }, (_, i) => ({ tapestryKey: FX.keyOf(`header:${nm(i)}`), name: nm(i), address: null, author: null, own: true }));
+  const k = (i) => concepts[i].tapestryKey;
+  const sup = (i) => ({ tapestryKey: FX.keyOf(`node:superset for the concept of ${nm(i)}s`), name: `superset for the concept of ${nm(i)}s` });
+  const prop = (i, j) => ({ tapestryKey: FX.keyOf(`property:${nm(i)}:p${j}`), name: `p${j}` });
+  const lines = specs.map(([type, a, b, properties = 1]) => {
+    let routes;
+    if (type === 'SUBSUMES') routes = [[{ type: 'IS_A_SUPERSET_OF', from: sup(a), to: sup(b) }]];
+    else if (type === 'HAS_INSTANCE') routes = [[{ type: 'HAS_ELEMENT', from: sup(a), to: { tapestryKey: k(b), name: nm(b) } }]];
+    else routes = Array.from({ length: properties }, (_, j) => [{ type: 'ENUMERATES', from: sup(a), to: prop(b, j + 1), toKind: 'property' }]);
+    return { type, from: k(a), to: k(b), properties: type === 'PROVIDES_VALUES_FOR' ? properties : 0, routes, routesLeftOut: 0, a, b };
+  })
+    .sort((x, y) => x.a - y.a || KIND[x.type] - KIND[y.type] || x.b - y.b)
+    .map(({ a, b, ...l }) => l);
+  return { pov: FX.POV, kept: n, leftOut: 0, tapestry: null, concepts, lines };
+}
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+
+// ── the stylesheets, read as rules (HP12, HP15) ──────────────────────────────────────────────────────────────────────
+
+function cssRules() {
+  const text = [CSS_FILE, TOKENS_FILE].map((f) => fs.readFileSync(f, 'utf8')).join(NL).replace(/\/\*[\s\S]*?\*\//g, '');
+  return [...text.matchAll(/([^{}]*)\{([^{}]*)\}/g)].map((m, at) => ({ sel: m[1].trim(), body: m[2], at })).filter((r) => !r.sel.startsWith('@'));
+}
+const declOf = (body, prop) => { const m = body.match(new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`)); return m ? m[1].trim() : null; };
+function resolveVar(value, rules) {
+  const m = /^var\((--[\w-]+)\)$/.exec(String(value || '').trim());
+  if (!m) return value;
+  for (const r of rules) { const v = declOf(r.body, m[1]); if (v) return resolveVar(v, rules); }
+  return null;
+}
+/** The selectors of a rule whose subject (the last compound) is made only of classes a node carries, with no pseudo-class. */
+function subjectsOn(rule, classes) {
+  return rule.sel.split(',').map((s) => s.trim()).filter((part) => {
+    const last = part.split(/[\s>+~]+/).pop();
+    return /^(\.[\w-]+)+$/.test(last) && last.split('.').filter(Boolean).every((c) => classes.includes(c));
+  });
+}
+const classesOf = (x) => String((x && x.props && x.props.className) || '').split(/\s+/).filter(Boolean);
+const specificity = (sel) => (sel.match(/\.[\w-]|\[|:(?!:)/g) || []).length;
 
 // ── stand-in router and window (copied from test/tapestry-explorer-panels.test.js; navs and back as
 // test/tapestry-explorer-picture.test.js records them) ─────────────────────────────────────────────────────────────
@@ -311,7 +386,8 @@ function attachRefs(tree, domMap) {
         classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
         focus() {}, blur() {}, setPointerCapture() {}, releasePointerCapture() {},
         addEventListener() {}, removeEventListener() {},
-        contains() { return false; },
+        // As test/tapestry-explorer-picture.test.js's: a stand-in for focus inside the box names it as __parentDom (HP15).
+        contains(other) { return other === dom || Boolean(other && other.__parentDom === dom); },
         getBoundingClientRect: () => ({ top: 0, left: 0, right: 1000, bottom: 40, width: 1000, height: 40 }),
       };
       domMap.set(x, dom);
@@ -374,6 +450,11 @@ function conceptRow(k) {
   const c = a.concepts.find((x) => x.tapestryKey === k);
   return c && { ...c, names: { singular: c.name, plural: `${c.name}s` }, description: null, hasSuperset: true, counts: { elements: 0, sets: 1, properties: 0, leftOut: 0 }, placement: null };
 }
+/** list-concepts' answer for one concept, as the preview of a concept reads it. */
+function conceptsAnswer(k) {
+  const row = conceptRow(k);
+  return { status: 200, body: { success: true, data: { pov: FX.POV, kept: row ? 1 : 0, leftOut: 0, concepts: row ? [row] : [], cursor: null } } };
+}
 
 function hold() {
   let release;
@@ -381,7 +462,13 @@ function hold() {
   return { hold: true, promise, release: (x) => release(x) };
 }
 
-async function openApp(start, { integration = [], picture = null } = {}) {
+/**
+ * opts.integration  the answers to concept-integration, in turn (the last repeats), each a response or a hold()
+ * opts.picture      the answer to graph picture
+ * opts.concept      the answer to every list-concepts read that names a concept (a concept's preview reads it), a
+ *                   response or a hold(); by default the concept's row (review round 1, HP10)
+ */
+async function openApp(start, { integration = [], picture = null, concept = null } = {}) {
   const gone = PIECES.filter(([, abs]) => !fs.existsSync(abs)).map(([rel]) => rel);
   assert(gone.length === 0, `the picture "Concept headers only" needs ${gone.join(', ')}, which do not exist yet (${ADR} Decisions 4 and 5)`);
   const calls = [];
@@ -421,8 +508,10 @@ async function openApp(start, { integration = [], picture = null } = {}) {
       return resp(a.status, a.body);
     }
     if (op === 'list-concepts') {
-      const row = conceptRow(u.searchParams.get('concept'));
-      return resp(200, { success: true, data: { pov: FX.POV, kept: row ? 1 : 0, leftOut: 0, concepts: row ? [row] : [], cursor: null } });
+      let a = concept && u.searchParams.has('concept') ? concept : null;
+      if (a && a.hold) a = await a.promise;
+      if (!a) a = conceptsAnswer(u.searchParams.get('concept'));
+      return resp(a.status, a.body);
     }
     return resp(200, { success: true, data: { concepts: [], candidates: [], cursor: null } });
   };
@@ -686,7 +775,7 @@ test('HP3: word reads "subsumes 61 concepts" (L27) over X254 and concept header 
   });
 });
 
-test('HP4: selecting a concept, a line, a count or an own-line button lights, dims, mutes or tints as the entry gives, and opens its preview: X265 with X266 and X267, X264 with RT14 to RT17 and X268 rows, L27 with its concepts; "Close" and no "Open"', async () => {
+test('HP4: selecting a concept, a line, a count or an own-line button lights, dims, mutes or tints as the entry gives, and opens its preview: X265 with X266 and X267, X264 with RT14 to RT17 and X268 rows, L27 with its concepts; "Close" on each, and "Open" to the concept\'s page on a selected concept\'s preview alone (review round 1, Amendment 2)', async () => {
   const w = W();
   const answer = FX.answer('whole');
   const nm = nameOfKey(answer);
@@ -698,6 +787,19 @@ test('HP4: selecting a concept, a line, a count or an own-line button lights, di
   const noOpen = (where, panel) => {
     assert(panel && shows(panel, isButton, w.X194[1]), `${where}: the preview has "${w.X194[1]}"`);
     assert(!shows(panel, isButton, w.X194[0]) && !shows(panel, isLink, w.X194[0]), `${where}: the preview has no "${w.X194[0]}" (X194)`);
+  };
+  // Review round 1, Blocking 2 (ADR Amendment 2; the design guide's Preview panel entry, and B14: a concept selected in
+  // "Concept headers only" is "the same as a concept", whose preview has "Open"): the link leads to the concept's page.
+  const hasOpen = (where, panel, name, key) => {
+    assert(panel && shows(panel, isButton, w.X194[1]), `${where}: the preview has "${w.X194[1]}"`);
+    const open = visibleAll(panel, (x) => isLink(x) && flat(vtext(x)) === w.X194[0]);
+    assert(open.length === 1,
+      `${where}: the preview has one link "${w.X194[0]}" (X194), as a concept's preview does (${REVIEW}, Blocking 2; ${ADR} Amendment 2; ${GUIDE}, Preview panel and B14); got ${open.length}`);
+    assert(open[0].props['aria-label'] === fill(w.AN4, { name }),
+      `${where}: "${w.X194[0]}" is named "${fill(w.AN4, { name })}" (AN4); got ${show(open[0].props['aria-label'])}`);
+    const href = String(open[0].props.href || '');
+    assert(href.split('?')[0] === `${CONCEPT}${key}`,
+      `${where}: "${w.X194[0]}" leads to the concept's page ${CONCEPT}${key}, its overview (X194, B25); got ${show(href)}`);
   };
   await withApp(headersPath(null), {}, 'HP4', async (app) => {
     let tree = await press(app, buttonNamed(hostOf(app.env.tree), 'dog breed'), 'dog breed');
@@ -718,7 +820,7 @@ test('HP4: selecting a concept, a line, a count or an own-line button lights, di
     assert(panel && hasText(panel, w.X265[0]), `dog breed's preview holds "${w.X265[0]}" (X265)`);
     block(w.X265[3], ['irish setter']);
     block(w.X265[5], ['dog']);
-    noOpen('a concept', panel);
+    hasOpen('a selected concept, dog breed', panel, 'dog breed', k('dog breed'));
 
     tree = await press(app, buttonNamed(hostOf(tree), 'word'), 'word');
     panel = previewOf(tree);
@@ -846,7 +948,7 @@ test('HP6: "Fit all" draws one image named L29 with a mark for each card and a l
   });
 });
 
-test('HP7: Tab runs through the cards in name order (name, counts, own-line buttons), then the line targets in the lines\' order, each named L26', async () => {
+test('HP7: Tab runs through the cards in name order (name, counts, own-line buttons), then the line targets in the lines\' order, each named L26; that order is the lib\'s tabOrder (review round 1, N9)', async () => {
   const w = W();
   const answer = FX.answer('whole');
   const nm = nameOfKey(answer);
@@ -867,6 +969,32 @@ test('HP7: Tab runs through the cards in name order (name, counts, own-line butt
     const t = targetsOf(host)[0];
     assert(t && nameOf(t) === want[want.length - drawnLines('whole').length] && !vtext(t).trim() && placeOf(t)[2] === 44 && placeOf(t)[3] === 44,
       'a line target is 44 by 44 px, named L26 and no other name');
+
+    // Review round 1, N9: the lib's tabOrder (Decision 4), from the answer the page renders, is the DOM's order.
+    delete require.cache[require.resolve(LIB_FILE)];
+    const M = require(LIB_FILE);
+    assert(typeof M.tabOrder === 'function', `src/lib/explorerHeadersPicture.js exports tabOrder (${ADR} Decision 4; ${REVIEW}, N9)`);
+    const folds = M.foldHubs(answer.concepts, answer.lines);
+    const layout = M.layoutHeadersPicture({ concepts: answer.concepts, lines: answer.lines, folds });
+    const stops = M.tabOrder({ concepts: answer.concepts, folds, layout });
+    const stopName = (s) => {
+      if (s.kind === 'concept') return nm(s.key);
+      if (s.kind === 'count') {
+        const c = folds.counts.find((x) => x.concept === s.concept && x.type === s.type && x.dir === s.dir);
+        const words = c && fill((c.dir === 'leaving' ? w.X252 : w.X253)[KIND[c.type]], { n: c.n.toLocaleString('en-US') });
+        return c ? fill(w.L27, { name: nm(c.concept), words }) : `(no count ${show(s)})`;
+      }
+      if (s.kind === 'own') {
+        const o = folds.own.find((x) => x.concept === s.concept && x.type === s.type);
+        return o ? ownName(w, o.line, nm(o.concept)) : `(no own line ${show(s)})`;
+      }
+      if (s.kind === 'line') return folds.drawn[s.index] ? targetName(w, folds.drawn[s.index], nm) : `(no line ${show(s)})`;
+      return `(unknown stop ${show(s)})`;
+    };
+    const fromLib = stops.map(stopName);
+    const firstLib = fromLib.findIndex((x, i) => got[i] !== x);
+    assert(fromLib.length === got.length && firstLib === -1,
+      `the DOM's order of the picture's controls is tabOrder's (${ADR} Decision 4; ${REVIEW}, N9): ${fromLib.length} stops from tabOrder, ${got.length} in the DOM, first difference at ${firstLib}: tabOrder ${show(fromLib[firstLib])}, DOM ${show(got[firstLib])}`);
   });
 });
 
@@ -910,6 +1038,230 @@ test('HP8: X189 over three bars while it reads; X262 with "Open Concepts" and "T
   });
   await withApp(headersPath(null), { integration: [{ status: 403, body: { success: false, error: 'Only the owner and the admins.', code: 'not-allowed' } }] }, 'HP8 403', async (app) => {
     assert(flat(vtext(app.env.tree)).includes(fill(w.X22, { host: HOST })), `a 403 reaches the gate, which reads "${fill(w.X22, { host: HOST })}" (X22)`);
+  });
+});
+
+// ── HP9 to HP15: review round 1 ──────────────────────────────────────────────────────────────────────────────────
+
+test('HP9 (review round 1): the previews of a line and of X258 carry no kind caption, as the count\'s carries none', async () => {
+  const w = W();
+  const answer = FX.answer('whole');
+  const nm = nameOfKey(answer);
+  const k = FX.headerKey;
+  const noKind = (where, panel) => {
+    const kinds = all(panel, (x) => hasClass(x, 'explorer-preview-kind'));
+    assert(kinds.length === 0 && !hasText(panel, w.K20),
+      `${where}: the preview carries no kind caption; B14 gives these lines, worked out and never stored (D63), no kind word, as the count's preview has none (${REVIEW}, N5); got ${show(kinds.map((x) => flat(vtext(x))))}`);
+  };
+  await withApp(headersPath(null), {}, 'HP9', async (app) => {
+    const l = drawnLines('whole').find((x) => x.type === 'SUBSUMES' && x.from === k('dog') && x.to === k('irish setter'));
+    let tree = await press(app, buttonNamed(hostOf(app.env.tree), targetName(w, l, nm)), 'the target of dog SUBSUMES irish setter');
+    let panel = previewOf(tree);
+    assert(panel && hasText(panel, headOf(w, l, nm)), `the line's preview opens under "${headOf(w, l, nm)}" (X264)`);
+    noKind('a line', panel);
+
+    const chl = answer.lines.find((x) => x.from === k('concept header') && x.to === k('concept header'));
+    tree = await press(app, buttonNamed(hostOf(tree), ownName(w, chl, 'concept header')), 'concept header\'s X258');
+    panel = previewOf(tree);
+    assert(panel && hasText(panel, ownName(w, chl, 'concept header')), `X258's preview opens under "${ownName(w, chl, 'concept header')}" (L28)`);
+    noKind('X258', panel);
+
+    const countName = fill(w.L27, { name: 'word', words: fill(w.X252[0], { n: 61 }) });
+    tree = await press(app, buttonNamed(hostOf(tree), countName), 'word\'s count');
+    panel = previewOf(tree);
+    assert(panel && hasText(panel, countName), `the count's preview opens under "${countName}" (L27)`);
+    noKind('a count', panel);
+  });
+});
+
+test('HP10 (review round 1): X265\'s block shows in a selected concept\'s preview while the concept\'s own read is pending, and after it fails', async () => {
+  const w = W();
+  const k = FX.headerKey;
+  const block = (where, panel) => {
+    assert(panel && hasText(panel, w.X265[0]),
+      `${where}: "${w.X265[0]}" (X265) stands in the preview; it comes from the picture's own answer, and a failure of one part leaves the rest readable (B34; ${REVIEW}, N7)`);
+    for (const [label, n] of [[w.X265[3], 'irish setter'], [w.X265[5], 'dog']]) {
+      assert(hasText(panel, label) && linkNamed(panel, n), `${where}: under "${w.X265[0]}" the label "${label}" with the link ${n} (X265)`);
+    }
+  };
+  const reads = (app) => app.calls.filter((c) => c.op === 'list-concepts' && c.query.get('concept') === k('dog breed'));
+
+  const held = hold();
+  await withApp(headersPath(null), { concept: held }, 'HP10 pending', async (app) => {
+    try {
+      const tree = await press(app, buttonNamed(hostOf(app.env.tree), 'dog breed'), 'dog breed');
+      const panel = previewOf(tree);
+      assert(reads(app).length === 1, `the preview reads the concept (list-concepts?concept={key}) once; got ${show(reads(app).map((c) => c.url))}`);
+      const reading = fill(w.X195[0], { name: 'dog breed' });
+      assert(panel && flat(vtext(panel)).includes(reading), `while that read is pending the preview shows "${reading}" (X195)`);
+      block('while the concept\'s read is pending', panel);
+    } finally {
+      held.release(conceptsAnswer(k('dog breed')));
+      await calm(app);
+    }
+  });
+
+  await withApp(headersPath(null), { concept: FAIL }, 'HP10 failed', async (app) => {
+    const tree = await press(app, buttonNamed(hostOf(app.env.tree), 'dog breed'), 'dog breed');
+    const panel = previewOf(tree);
+    assert(reads(app).length === 1, `the preview reads the concept once; got ${show(reads(app).map((c) => c.url))}`);
+    const failed = fill(w.X43[0], { name: 'dog breed' });
+    assert(panel && flat(vtext(panel)).includes(failed), `after that read fails the preview shows "${failed}" (X43)`);
+    block('after the concept\'s read fails', panel);
+  });
+});
+
+test('HP11 (review round 1): X184\'s preview lists the properties only, one row each, each a link; an ENUMERATES into the concept\'s own JSON Schema node gives no row', async () => {
+  const w = W();
+  const answer = JSON.parse(JSON.stringify(FX.answer('whole')));
+  const nm = nameOfKey(answer);
+  const gbKey = FX.headerKey('grok bot');
+  const gb = answer.lines.find((l) => l.type === 'PROVIDES_VALUES_FOR' && l.from === gbKey && l.to === gbKey);
+  const props = gb.routes.flat().filter((s) => s.toKind === 'property');
+  const schemaName = 'JSON schema for the concept of grok bots';
+  const schema = { type: 'ENUMERATES', from: gb.routes[0][0].from, to: { tapestryKey: FX.nodeKey(schemaName), name: schemaName }, toKind: 'schema' };
+  gb.routes.push([schema]);
+  assert(props.length === 1 && gb.properties === 1, 'the crafted answer keeps grok bot\'s one property');
+  await withApp(headersPath(null), { integration: [ok(answer)] }, 'HP11', async (app) => {
+    const title = ownName(w, gb, 'grok bot');
+    const tree = await press(app, buttonNamed(hostOf(app.env.tree), title), 'grok bot\'s X184');
+    const panel = previewOf(tree);
+    assert(panel && hasText(panel, title), `X184's preview opens under "${title}" (L24)`);
+    const rows = visibleAll(panel, (x) => x.type === 'li');
+    assert(rows.length === props.length,
+      `X184's preview lists each property, one row each, and nothing else (X184 counts properties only; B14; ${REVIEW}, N8): ${props.length} row(s) for ${show(props.map((s) => s.to.name))}; got ${rows.length}: ${show(rows.map((r) => flat(vtext(r))))}`);
+    for (const s of props) {
+      const link = visibleAll(panel, (x) => isLink(x) && flat(vtext(x)) === s.to.name)[0];
+      assert(link && String(link.props.href || '').includes(s.to.tapestryKey), `the property ${s.to.name} is a link to its page (B14: "each property is a link"); got ${show(link && link.props.href)}`);
+      assert(hasText(panel, stepSentence(w, s, gb, nm)), `with its sentence "${stepSentence(w, s, gb, nm)}" (RT1)`);
+    }
+    assert(!visibleAll(panel, isLink).some((a) => flat(vtext(a)) === schemaName || String(a.props.href || '').includes(schema.to.tapestryKey)),
+      `the JSON Schema node "${schemaName}" is no row and no link in X184's preview (${REVIEW}, N8; ${ADR} Decision 2: X184 counts properties only)`);
+    assert(!flat(vtext(panel)).includes(schemaName) && !hasText(panel, stepSentence(w, schema, gb, nm)), 'and its RT2 sentence does not stand there');
+  });
+});
+
+test('HP12 (review round 1): the three legend samples of this picture\'s foot carry explorer-headers-legend-sample, and explorer.css gives them butt line ends over the round ends of explorer-picture-legend-sample', async () => {
+  await withApp(headersPath(null), {}, 'HP12', async (app) => {
+    const foot = all(app.env.tree, (x) => hasClass(x, 'explorer-picture-foot'))[0];
+    const samples = all(foot, (x) => x.type === 'svg' && isHidden(x));
+    assert(samples.length === 3, `three sample lines stand in the foot (X250); got ${samples.length}`);
+    const bad = samples.filter((s) => !hasClass(s, 'explorer-headers-legend-sample') || !hasClass(s, 'explorer-picture-legend-sample'));
+    assert(bad.length === 0,
+      `each sample <svg> carries explorer-headers-legend-sample beside explorer-picture-legend-sample, so its ends can be butt and the dotted and dashed samples read apart (D70; ${REVIEW}, N4); got ${show(samples.map((s) => s.props.className))}`);
+  });
+  const rules = cssRules();
+  const butt = rules.flatMap((r) => (declOf(r.body, 'stroke-linecap') === 'butt' ? subjectsOn(r, ['explorer-headers-legend-sample', 'explorer-picture-legend-sample']).filter((s) => s.includes('.explorer-headers-legend-sample')).map((sel) => ({ sel, at: r.at })) : []));
+  assert(butt.length > 0, `explorer.css has a rule on .explorer-headers-legend-sample with stroke-linecap: butt (${REVIEW}, N4; the canvas's samples take butt ends)`);
+  const round = rules.flatMap((r) => (declOf(r.body, 'stroke-linecap') === 'round' ? subjectsOn(r, ['explorer-headers-legend-sample', 'explorer-picture-legend-sample']).map((sel) => ({ sel, at: r.at })) : []));
+  const wins = butt.some((b) => round.every((r) => specificity(b.sel) > specificity(r.sel) || (specificity(b.sel) === specificity(r.sel) && b.at > r.at)));
+  assert(wins, `the butt rule wins over the round one on the samples: more specific, or as specific and later in the file; butt ${show(butt)}, round ${show(round)}`);
+  assert(butt.every((b) => /^\.explorer[\s.]/.test(b.sel)), `the rule sits under .explorer (${ADR} Decision 5); got ${show(butt.map((b) => b.sel))}`);
+});
+
+test('HP13 (review round 1): lines of one kind arriving at one concept fold into a count, X253 named L27, over X256 with the names it leaves out, or over X257 when it leaves out none', async () => {
+  const w = W();
+  // 16 concepts: c01 to c12 each provide values for c00, so c13, c14 and c15 are left out (X256).
+  const some = madeUp(16, range(1, 12).map((i) => ['PROVIDES_VALUES_FOR', i, 0]));
+  await withApp(headersPath(null), { integration: [ok(some)] }, 'HP13 X256', async (app) => {
+    const host = hostOf(app.env.tree);
+    const words = fill(w.X253[2], { n: 12 });
+    const label = fill(w.L27, { name: 'c00', words });
+    const count = buttonNamed(host, label);
+    assert(count && flat(vtext(count)) === words && String(count.props['aria-pressed']) === 'false',
+      `c00 carries the count "${words}" (X253), a toggle button named "${label}" (L27; ${REVIEW}, N10); got ${show(count && count.props)}`);
+    const card = cardFor(host, 'c00');
+    assert(card && contains(card, count), 'the count stands on c00\'s card');
+    const names = fill(w.X256[2], { name: 'c00', names: 'c13, c14, c15' });
+    const line = visibleAll(card, (x) => flat(vtext(x)) === names && !(x.children || []).some((c) => typeof c !== 'string' && flat(vtext(c)) === names))[0];
+    const at = orderOf(card);
+    assert(line && at.get(count) < at.get(line), `under it stands "${names}" (X256: 5 or fewer in view left out, in name order)`);
+    const tree = await press(app, count, 'c00\'s count');
+    const panel = previewOf(tree);
+    assert(panel && hasText(panel, label) && hasText(panel, names), `its preview is titled "${label}" (L27) over "${names}" (B14)`);
+    const links = visibleAll(panel, isLink).map((a) => flat(vtext(a))).filter((t) => /^c\d\d$/.test(t));
+    assert(show(links) === show(range(1, 12).map((i) => `c${String(i).padStart(2, '0')}`)), `then the 12 concepts it stands for, in name order, each a link; got ${show(links)}`);
+  });
+
+  // 13 concepts: c01 to c12 each have c00 as an instance, and none is left out (X257).
+  const none = madeUp(13, range(1, 12).map((i) => ['HAS_INSTANCE', i, 0]));
+  await withApp(headersPath(null), { integration: [ok(none)] }, 'HP13 X257', async (app) => {
+    const host = hostOf(app.env.tree);
+    const words = fill(w.X253[1], { n: 12 });
+    const label = fill(w.L27, { name: 'c00', words });
+    const count = buttonNamed(host, label);
+    assert(count && flat(vtext(count)) === words, `c00 carries the count "${words}" (X253) named "${label}" (L27); got ${show(count && count.props)}`);
+    const card = cardFor(host, 'c00');
+    const all257 = fill(w.X257[1], { name: 'c00' });
+    const line = visibleAll(card, (x) => flat(vtext(x)) === all257 && !(x.children || []).some((c) => typeof c !== 'string' && flat(vtext(c)) === all257))[0];
+    const at = orderOf(card);
+    assert(card && contains(card, count) && line && at.get(count) < at.get(line), `under c00's count stands "${all257}" (X257: no concept in view left out)`);
+  });
+});
+
+test('HP14 (review round 1): a line with 2 properties takes RT16\'s plural in its target\'s name (L26) and its preview; a line to itself with 2 properties takes X184\'s plural on the button (L24)', async () => {
+  const w = W();
+  const answer = madeUp(3, [['PROVIDES_VALUES_FOR', 0, 1, 2], ['PROVIDES_VALUES_FOR', 0, 0, 2]]);
+  const nm = nameOfKey(answer);
+  const between = answer.lines.find((l) => l.from !== l.to);
+  const self = answer.lines.find((l) => l.from === l.to);
+  const plural = fill(w.RT16[0], { a: 'c00', n: 2, b: 'c01' });
+  await withApp(headersPath(null), { integration: [ok(answer)] }, 'HP14', async (app) => {
+    const host = hostOf(app.env.tree);
+    const name = targetName(w, between, nm);
+    const target = buttonNamed(host, name);
+    assert(target && name.endsWith(plural), `the target of c00 PROVIDES_VALUES_FOR c01 is named "${name}" (L26), with RT16's plural "${plural}" (${REVIEW}, N10)`);
+    let tree = await press(app, target, 'the target of c00 PROVIDES_VALUES_FOR c01');
+    let panel = previewOf(tree);
+    assert(panel && hasText(panel, headOf(w, between, nm)) && hasText(panel, plural), `its preview holds "${headOf(w, between, nm)}" (X264) and "${plural}" (RT16)`);
+    for (const s of between.routes.flat()) assert(hasText(panel, stepSentence(w, s, between, nm)), `and the row "${stepSentence(w, s, between, nm)}" (RT1)`);
+
+    const words = fill(w.X184[0], { n: 2 });
+    const ownLabel = fill(w.L24, { words, concept: 'c00' });
+    const own = buttonNamed(hostOf(tree), ownLabel);
+    assert(own && flat(vtext(own)) === words, `c00 carries "${words}" (X184's plural), named "${ownLabel}" (L24); got ${show(own && own.props)}`);
+    tree = await press(app, own, 'c00\'s X184');
+    panel = previewOf(tree);
+    assert(panel && hasText(panel, ownLabel), `X184's preview is titled "${ownLabel}" (L24)`);
+    for (const s of self.routes.flat()) {
+      assert(visibleAll(panel, (x) => isLink(x) && flat(vtext(x)) === s.to.name).length === 1, `X184's preview lists the property ${s.to.name} as a link`);
+    }
+  });
+});
+
+test('HP15 (review round 1): the whole graph\'s box is 640 px high and scrolls, a tapestry\'s has no height limit; the wheel zooms only while focus sits in the box', async () => {
+  const w = W();
+  const rules = cssRules();
+  const declsOn = (box, prop) => rules.filter((r) => subjectsOn(r, classesOf(box)).length).map((r) => declOf(r.body, prop)).filter(Boolean).map((v) => resolveVar(v, rules));
+  await withApp(headersPath(null), {}, 'HP15 whole graph', async (app) => {
+    const name = fill(w.L8, { name: w.theWholeGraph });
+    let box = boxOf(app.env.tree, name);
+    assert(box, `the box "${name}" (L8) stands`);
+    assert(declsOn(box, 'max-height').includes('640px'),
+      `for the whole graph at reading size the box is 640 px high and no higher (${GUIDE}, Picture card, the scroll box; ${REVIEW}, N10): its classes ${show(classesOf(box))} take max-height ${show(declsOn(box, 'max-height'))}`);
+    assert(declsOn(box, 'overflow').includes('auto'), `and it scrolls (overflow: auto); got ${show(declsOn(box, 'overflow'))}`);
+
+    const zoomOf = () => { const h = hostOf(app.env.tree); return h ? Number(h.props['data-zoom']) : null; };
+    assert(zoomOf() === 1, `the picture opens at 1x; got ${show(zoomOf())}`);
+    assert(typeof box.props.onWheel === 'function', 'the box handles the wheel');
+    app.doc.activeElement = app.doc.body;
+    let prevented = false;
+    await box.props.onWheel({ deltaY: -100, preventDefault() { prevented = true; } });
+    await calm(app);
+    assert(!prevented && zoomOf() === 1, `with focus outside the box the wheel leaves the zoom at 1x and lets the page scroll (B22; ${REVIEW}, N10); got ${show({ prevented, zoom: zoomOf() })}`);
+    box = boxOf(app.env.tree, name);
+    app.doc.activeElement = { __parentDom: app.domMap.get(box) };
+    try {
+      await box.props.onWheel({ deltaY: -100, preventDefault() { prevented = true; } });
+      await calm(app);
+    } finally { app.doc.activeElement = app.doc.body; }
+    assert(prevented && zoomOf() === 1.25, `with focus in the box the wheel zooms in a step, to 1.25x, and keeps the page still; got ${show({ prevented, zoom: zoomOf() })}`);
+  });
+
+  await withApp(headersPath(TAPESTRIES['bot team']), {}, 'HP15 tapestry', async (app) => {
+    const box = boxOf(app.env.tree, fill(w.L8, { name: 'bot team' }));
+    assert(box && declsOn(box, 'max-height').length === 0,
+      `a tapestry's picture has no height limit (${GUIDE}, "Concept headers only", Size); its box's classes ${show(classesOf(box))} take max-height ${show(box && declsOn(box, 'max-height'))}`);
   });
 });
 

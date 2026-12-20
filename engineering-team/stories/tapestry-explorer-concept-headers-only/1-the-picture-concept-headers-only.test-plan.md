@@ -219,3 +219,24 @@ Two slips in the screens suite's own setup came to light once the screens existe
 
 - **The stand-in router had no `navs` and no `back()`.** HP1 reads both. They were lost when the router was copied from `test/tapestry-explorer-panels.test.js`, whose router has neither. The suite now records each navigation and steps back as `test/tapestry-explorer-picture.test.js`'s router does.
 - **`noOpen` looked for "Close" by accessible name.** The preview panel's Close button is named AN5 ("Close the preview"), with "Close" as its visible text, and an Open link is named AN4 ("Open {name}"). HP4 now looks for both by their visible text, X194, which is the rule the ADR states ("Close" and no "Open").
+
+## Added at review round 1
+
+Review round 1 found the route walk's work unbounded, a preview missing "Open", and gaps in what the suites assert. The tests below were written and committed before the fixes, and each fails on the code as reviewed unless marked a gap, which only pins what the code already does.
+
+- **CI8** (`test/operations/graph/concept-integration.test.js`; Non-blocking 2 and 3). A gap. A tapestry read from the owner's point of view keeps its trusted concept and counts the listed outsider's in `leftOut`, which no test asserted before. One holding set, reached by a clear route and by one blocked at a nearer concept's superset, gives HAS_INSTANCE to both concepts above it, each by its own clear route.
+- **CI9** (the same suite; Blocking 1, ADR Amendment 1). The lattice cases call `integrationLines` in a child process with a 10-second limit, so the code as reviewed fails by timing out rather than hanging the suite:
+  - 6 levels: the 25 routes and `routesLeftOut` 39 must equal a full listing's, for SUBSUMES and for HAS_INSTANCE.
+  - 20 levels: an answer within 1 s, with `routesLeftOut` 1,048,551.
+  - 20 levels with a loop: within 1 s, 25 valid routes in order.
+- **HP4, changed** (`test/tapestry-explorer-headers-picture.test.js`; Blocking 2, ADR Amendment 2). A selected concept's preview has one "Open" link (X194), named by AN4 with the concept's name, leading to its concept page. A line, a count, X184 and X258 keep "Close" and no "Open".
+- **HP7, extended** (Non-blocking 9). A gap. The DOM order of the picture's controls equals `tabOrder`, worked out from the same answer.
+- **HP9** (Non-blocking 5). The previews of a line and of X258 carry no kind caption; the count's, already without one, is checked beside them.
+- **HP10** (Non-blocking 7). X265's block and its rows stand in a selected concept's preview while the concept's own read is held, beside X195, and after it answers 500, beside X43. `openApp` gains the option `concept`: a response, or a `hold()`.
+- **HP11** (Non-blocking 8). Grok bot's line to itself gains a route into its JSON Schema node. Its X184 preview must still list one row per property, each a link, and none for the schema node.
+- **HP12** (Non-blocking 4). The foot's three samples carry `explorer-headers-legend-sample`, and explorer.css gives that class `stroke-linecap: butt` in a rule that beats the round one.
+- **HP13, HP14, HP15** (Non-blocking 10). Gaps:
+  - HP13: arriving counts, from two made-up answers. One gives X253 over X256's names, the other X257.
+  - HP14: RT16's plural in a target's name and its preview, and X184's plural on a button.
+  - HP15: the whole graph's box is 640 px high (`--picture-max-h`) and scrolls, while a tapestry's box takes no maximum; the wheel zooms only while focus is inside the box, as PP7 checks in the first picture. The suite's stand-in `contains()` now follows `__parentDom`, as that suite's does.
+- **HL8 and HL9** (`test/tapestry-explorer-headers-picture-lib.test.js`; Non-blocking 8 and 6). On a concept's line to itself, `routeRows` keeps only what makes the line: the ENUMERATES into properties for PROVIDES_VALUES_FOR (HL8), the HAS_ELEMENT for HAS_INSTANCE (HL9). Between two concepts it keeps every step.
