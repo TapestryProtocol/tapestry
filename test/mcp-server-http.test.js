@@ -24,10 +24,13 @@
  *   S1     FileOAuthStore passes the store contract (test/helpers/oauthStoreContract.js)            [AC5; ADR 0003 D4]
  *   T1–T3, U1  token gates in the endpoint and the token service                                    [AC5; ADR 0003 D4, D5]
  *   O1, D5, M3  foreign Origin, public Host only, pinned metadata document fetch                    [AC2, AC3; ADR 0003 D2, D3]
- *   P1–P5  one-time browser pairing, paired-browser cookie, traps, list/revoke, issuer seam         [N1, N8; ADR 0006]
- *   N2a–N2b  per-caller rate limits, owner lane isolation under floods, refill rate (V13), proxy IP [N2; ADR 0006]
- *   N3–N9, M1, V1  CIMD deadline/cap/neg-cache & IPv6, loopback tunnel guard, name sanitize, fail-closed
- *                  side files, code-replay race, CLI locks, max grant age, mutation-check gaps     [N3–N9, M1, M3; ADR 0006]
+ *   P1–P6  one-time browser pairing, out-of-band code, cookie traps, list/revoke, issuer seam,
+ *          and per-field NIP-98 pairing signature verification                                      [ADR 0006]
+ *   E1–E2  per-caller rate limits, owner lane isolation under floods, anti-self-reset limiter,
+ *          IPv6 /64 & /48 grouping, authorized-client eviction protection, proxy IP header rules    [ADR 0006]
+ *   E3–E10 CIMD deadline/cap/neg-cache & token code-first & IPv6 SSRF, loopback tunnel guard,
+ *          name sanitization, fail-closed side files, code-replay race, CLI locks, max grant age,
+ *          and revoke-then-refresh / CSRF / redirect-query / decision edge cases                    [ADR 0006]
  */
 
 const fs = require('fs');
@@ -1970,6 +1973,9 @@ test('C1: the consent page says what is granted (graph, read only, tool count), 
     assert(html.includes(`<code id="grant-text">${esc(data.content)}</code>`), 'the page must show the exact words the signer is asked to sign');
     assert(/Approve only if you started this sign-in yourself just now/i.test(html) && /press Deny/i.test(html),
       'the consent page must plainly warn to approve only a self-initiated sign-in started just now');
+    const warnMatch = html.match(/<p[^>]*id="self-initiated-warning"[^>]*>([\s\S]*?)<\/p>/);
+    assert(warnMatch && !/opened at|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/i.test(warnMatch[1]),
+      `consent warning must not show a page-render timestamp as sign-in start time; got ${show(warnMatch && warnMatch[1])}`);
     assert(/<button[^>]*id="approve-btn"[^>]*\bdisabled\b/.test(html),
       'the consent page approve button must start disabled until the short focus/visibility delay elapses');
     assert(/visibilityState/.test(html) && /hasFocus/.test(html) && /1500/.test(html),
@@ -2335,9 +2341,9 @@ test('S1: FileOAuthStore passes the OAuth store contract (atomic single redempti
   assert(await live.peekLivePairingTokenId(hashA) === null, 'spent token A must stay spent after inbox re-sync');
   assert(await live.peekLivePairingTokenId(hashB) === 'pair_b', 'fresh token B must be imported on re-sync');
   const secondConsume = await live.consumePairingToken(hashA);
-  assert(secondConsume && secondConsume.reused === true, 're-consuming token A after inbox re-sync must still report reused (M27)');
+  assert(secondConsume && secondConsume.reused === true, 're-consuming token A after inbox re-sync must still report reused');
 
-  // R3-R9: damaged store files (array, null, unknown version, bad table shape, invalid JSON) refuse to start and are never overwritten.
+  // Damaged store files (array, null, unknown version, bad table shape, invalid JSON) refuse to start and are never overwritten.
   for (const [label, body] of [
     ['array', '[]'],
     ['null', 'null'],
@@ -2356,16 +2362,28 @@ test('S1: FileOAuthStore passes the OAuth store contract (atomic single redempti
     assert(fs.readFileSync(badPath, 'utf8') === body, `damaged store (${label}) must stay intact after refused startup`);
   }
 
-  // R1-F10: withFileLock reclaims a stale lock atomically (timeout > stale threshold) and never drops another waiter's live lock.
+  // withFileLock reclaims a stale lock atomically (timeout > stale threshold) and a paused holder never unlinks a replacement lock.
   const lockTarget = path.join(tmp('tapestry-mcp-lock-'), 'side.json');
   const lockFile = `${path.resolve(lockTarget)}.lock`;
-  fs.writeFileSync(lockFile, '999999\n', { mode: 0o600 });
+  fs.writeFileSync(lockFile, '999999:stale-owner\n', { mode: 0o600 });
   const past = new Date(Date.now() - 5000);
   fs.utimesSync(lockFile, past, past);
   let ran = false;
   mod.withFileLock(lockTarget, () => { ran = true; }, { staleLockMs: 50, lockTimeoutMs: 500 });
   assert(ran, 'withFileLock must reclaim a stale lock and execute fn');
-  assert(!fs.existsSync(lockFile), 'withFileLock must clean up the lockfile on exit');
+  assert(!fs.existsSync(lockFile), 'withFileLock must clean up its own lockfile on exit');
+
+  // If a holder pauses long enough that another process replaces the lockfile with a fresh owner token,
+  // the paused holder's release MUST NOT remove the new holder's lockfile.
+  const replacementToken = '888888:fresh-replacement-owner\n';
+  mod.withFileLock(lockTarget, () => {
+    const tmpRep = `${lockFile}.replacement`;
+    fs.writeFileSync(tmpRep, replacementToken, { mode: 0o600 });
+    fs.renameSync(tmpRep, lockFile);
+  }, { staleLockMs: 5000, lockTimeoutMs: 500 });
+  assert(fs.existsSync(lockFile) && fs.readFileSync(lockFile, 'utf8') === replacementToken,
+    'a paused lock holder must NOT delete a replacement lockfile owned by another holder');
+  fs.unlinkSync(lockFile);
 
   // writePairingTokenToInbox refuses once full instead of silently dropping earlier links.
   const capStore = path.join(tmp('tapestry-mcp-inboxcap-'), 'store.json');
@@ -2642,9 +2660,9 @@ test('W3: a redirect taken off the allowlist stops working for clients registere
   }
 });
 
-// ── P: Browser pairing (N1, N8, V5; ADR 0006) ────────────────────────────────────────────────────────────────────
+// ── P: Browser pairing (ADR 0006) ────────────────────────────────────────────────────────────────────────────────
 
-test('P1: unpaired browser is refused on GET and POST /oauth/authorize with no code anywhere in the response, and two paired browsers cannot cross-submit (N1)', async () => {
+test('P1: unpaired browser is refused on GET and POST /oauth/authorize with no code anywhere in the response, and two paired browsers cannot cross-submit', async () => {
   const cimd = await startCimdServer(TLS, 'http://127.0.0.1:43212/callback');
   const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA: '1', NODE_EXTRA_CA_CERTS: TLS.certPath }));
   try {
@@ -2927,7 +2945,7 @@ test('P2: GET /oauth/pair never pairs or spends a link; POST requires pairing co
   }
 });
 
-test('P3: `tapestry-mcp pair list` (with pubkey/UA) and `pair revoke <id>` immediately end the browser AND all grants it approved; paired browser expiry and cap hold (N1)', async () => {
+test('P3: `tapestry-mcp pair list` (with pubkey/UA) and `pair revoke <id>` immediately end the browser AND all grants it approved; paired browser expiry and cap hold', async () => {
   const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_MAX_PAIRED_BROWSERS: '2' }));
   const shortBrowser = await startMcpHttp(baseEnv({ TAPESTRY_MCP_PAIR_BROWSER_TTL_SEC: '1' }));
   const runGrants = (args, home) => new Promise((resolve) => {
@@ -2950,7 +2968,7 @@ test('P3: `tapestry-mcp pair list` (with pubkey/UA) and `pair revoke <id>` immed
     assert(capRes.status === 503 && !capRes.setCookie && /tapestry-mcp pair revoke/.test(capRes.text),
       `third paired browser past cap 2 must return 503 naming revoke; got ${capRes.status} ${capRes.text}`);
 
-    // List paired browsers (JSON and plain), including pubkey and user_agent (R3-R2).
+    // List paired browsers (JSON and plain), including pubkey and user_agent.
     const listed = await runPair(['list', '--json'], cliEnv);
     assert(listed.code === 0, `pair list --json failed: ${show(listed)}`);
     const rows = JSON.parse(listed.out).browsers;
@@ -2985,7 +3003,7 @@ test('P3: `tapestry-mcp pair list` (with pubkey/UA) and `pair revoke <id>` immed
     const rv = await runPair(['revoke', laptopId], cliEnv);
     assert(rv.code === 0 && rv.out.includes(laptopId) && /grants/i.test(rv.out), `pair revoke failed or omitted grant notice: ${show(rv)}`);
 
-    // R3-R5: b1's existing grant (access token + refresh token) and unexchanged auth code stop IMMEDIATELY!
+    // Revoking b1 immediately ends its existing grants (access + refresh tokens) and unexchanged auth codes.
     assert((await mcpPost(mcp, sess1.tokens.access_token)).status === 401, 'revoking b1 must immediately end access tokens it approved');
     const ref1 = await tokenPost(mcp.origin, { grant_type: 'refresh_token', refresh_token: sess1.tokens.refresh_token, client_id: reg.data.client_id });
     assert(ref1.status === 400 && ref1.json.error === 'invalid_grant', `revoking b1 must end refresh tokens it approved; got ${ref1.status} ${ref1.text}`);
@@ -3035,7 +3053,7 @@ test('P3: `tapestry-mcp pair list` (with pubkey/UA) and `pair revoke <id>` immed
   }
 });
 
-test('P4: cookie traps settled: SameSite=Lax on pairing vs SameSite=Strict on CSRF; __Host- + Secure + exact Path=/ on https vs unprefixed on loopback http (N1, N8, V5, M24)', async () => {
+test('P4: cookie traps settled: SameSite=Lax on pairing vs SameSite=Strict on CSRF; __Host- + Secure + exact Path=/ on https vs unprefixed on loopback http', async () => {
   const pubOrigin = 'https://pair.example.test';
   const pubCb = 'https://claude.ai/api/mcp/auth_callback';
   const loop = await startMcpHttp(baseEnv());
@@ -3133,7 +3151,7 @@ test('P4: cookie traps settled: SameSite=Lax on pairing vs SameSite=Strict on CS
   }
 });
 
-test('P5: PairingLinkIssuer seam works identically for CLI file issuer and direct in-process store issuer with NIP-07 pairing and TTL cap (N1)', async () => {
+test('P5: PairingLinkIssuer seam works identically for CLI file issuer and direct in-process store issuer with NIP-07 pairing, pairing code, and TTL cap', async () => {
   const storeMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/store.js')).href);
   const pairingMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/pairing.js')).href);
 
@@ -3217,9 +3235,103 @@ test('P5: PairingLinkIssuer seam works identically for CLI file issuer and direc
   }
 });
 
-// ── N2: Per-caller rate limits and owner isolation (N2, V13; ADR 0006) ───────────────────────────────────────────
+test('P6: pairing POST enforces every NIP-98 signature gate alone without spending the link, and rejects non-JSON Content-Type', async () => {
+  const mcp = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_RATE_LIMITS: 'pair=100,register=100,authorize=100,consent=100',
+  }));
+  try {
+    const cliEnv = { TAPESTRY_HOME: mcp.home };
+    const issued = JSON.parse((await runPair(['--json', '--ttl', '60', '--label', 'SigChecks'], cliEnv)).out);
+    const { url: link, code } = issued;
+    const nowSec = Math.floor(Date.now() / 1000);
 
-test('N2a: a flood from one caller leaves a paired owner unaffected across /mcp, token refresh, pairing, and new sign-in (N2)', async () => {
+    const checkRejected = async (label, buildOpts) => {
+      const pg = await openPairPage(link);
+      assert(pg.status === 200 && pg.data, `${label}: link must still open before rejected attempt; got ${pg.status}`);
+      const res = await submitPair(mcp.origin, pg, OWNER, { code, ...buildOpts(pg) });
+      assert(res.status === 400 && !res.setCookie,
+        `${label} must return 400 with no pairing cookie; got ${res.status} ${res.text}`);
+    };
+
+    // 1. Invalid Schnorr signature (flipped hex digit) under OWNER's pubkey.
+    await checkRejected('flipped signature hex', (pg) => {
+      const body = JSON.stringify({ ...pg.data.body, pairing_code: code });
+      const ev = signApproval(OWNER, { url: pg.data.url, body, content: pg.data.content });
+      const flipped = (ev.sig[0] === '0' ? '1' : '0') + ev.sig.slice(1);
+      return { rawEvent: { ...ev, sig: flipped } };
+    });
+
+    // 2. Signature produced by STRANGER with event.pubkey forged to OWNER.pubkey.
+    await checkRejected('stranger sig with forged owner pubkey', (pg) => {
+      const body = JSON.stringify({ ...pg.data.body, pairing_code: code });
+      const ev = signApproval(STRANGER, { url: pg.data.url, body, content: pg.data.content });
+      return { rawEvent: { ...ev, pubkey: OWNER.pubkey } };
+    });
+
+    // 3. Wrong payload hash (validly signed by OWNER over a different body).
+    await checkRejected('wrong payload hash', () => ({ signedBody: '{"different":true}' }));
+
+    // 4. Wrong signed content (words modified, validly signed by OWNER with valid payload).
+    await checkRejected('wrong signed words', (pg) => ({ event: { content: `${pg.data.content} tampered` } }));
+
+    // 5. Wrong HTTP method tag (GET instead of POST).
+    await checkRejected('method=GET', () => ({ event: { method: 'GET' } }));
+
+    // 6. Wrong event kinds (NIP-42 kind 22242 and kind 1).
+    await checkRejected('kind 22242', () => ({ event: { kind: 22242 } }));
+    await checkRejected('kind 1', () => ({ event: { kind: 1 } }));
+
+    // 7. Outside the ±60s freshness window (61s old and 61s in the future).
+    await checkRejected('created_at -61s', () => ({ event: { created_at: nowSec - 61 } }));
+    await checkRejected('created_at +61s', () => ({ event: { created_at: nowSec + 61 } }));
+
+    // 8. Wrong `u` tags (authorize URL, trailing slash, query string, duplicate `u` tags).
+    await checkRejected('u=/oauth/authorize', () => ({ event: { u: `${mcp.origin}/oauth/authorize` } }));
+    await checkRejected('u=/oauth/pair/', () => ({ event: { u: `${mcp.origin}/oauth/pair/` } }));
+    await checkRejected('u with query token', () => ({ event: { u: link } }));
+    await checkRejected('duplicate u tag', (pg) => ({ event: { extraTags: [['u', pg.data.url]] } }));
+
+    // 9. Extra `challenge` tag.
+    await checkRejected('extra challenge tag', (pg) => ({ event: { extraTags: [['challenge', pg.challenge]] } }));
+
+    // 10. Tampered body.challenge WITH a fresh valid OWNER signature over the tampered body (payload matches tampered body!).
+    await checkRejected('tampered body.challenge with matching payload', () => ({ body: { challenge: 'f'.repeat(64) } }));
+
+    // 11. Tampered body.token_id WITH a fresh valid OWNER signature over the tampered body.
+    await checkRejected('tampered body.token_id with matching payload', () => ({ body: { token_id: 'pair_other' } }));
+
+    // 12. Strict Content-Type media-type parsing: `text/plain; x=application/json` must be refused 400 on /oauth/pair, /oauth/register, and /oauth/authorize.
+    await checkRejected('spoofed Content-Type text/plain; x=application/json on /oauth/pair', () => ({
+      headers: { 'Content-Type': 'text/plain; x=application/json' },
+    }));
+    const badRegCt = await fetch(`${mcp.origin}/oauth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain; x=application/json' },
+      body: JSON.stringify({ client_name: 'BadCT', redirect_uris: ['http://127.0.0.1:43210/callback'] }),
+    });
+    assert(badRegCt.status === 400, `spoofed Content-Type on /oauth/register must return 400; got ${badRegCt.status}`);
+
+    // 13. None of the invalid attempts burned the link: a valid OWNER submission still pairs 200!
+    const goodPage = await openPairPage(link);
+    assert(goodPage.status === 200 && goodPage.data, 'link must remain live after all rejected signature checks');
+    const paired = await submitPair(mcp.origin, goodPage, OWNER, { code });
+    assert(paired.status === 200 && paired.setCookie, `valid OWNER submission must still succeed 200; got ${paired.status} ${paired.text}`);
+
+    // Spoofed Content-Type on /oauth/authorize is also refused 400.
+    const reg = await registerClient(mcp.origin);
+    const consentPage = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }), { pairCookie: paired.cookie });
+    const badAuthCt = await approveConsent(mcp.origin, consentPage, OWNER, {
+      headers: { 'Content-Type': 'text/plain; x=application/json' },
+    });
+    assert(badAuthCt.status === 400, `spoofed Content-Type on /oauth/authorize must return 400; got ${badAuthCt.status}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+// ── E: Exposure hardening & edge-case tests (ADR 0006) ───────────────────────────────────────────────────────────
+
+test('E1: a flood from one caller leaves a paired owner unaffected across /mcp, token refresh, pairing, and new sign-in', async () => {
   const mcp = await startMcpHttp(baseEnv({
     TAPESTRY_MCP_RATE_LIMITS: 'pair=2,register=3,authorize=3,consent=3,token=3',
     TAPESTRY_MCP_MAX_PENDING: '5',
@@ -3296,7 +3408,7 @@ test('N2a: a flood from one caller leaves a paired owner unaffected across /mcp,
   }
 });
 
-test('N2b: per-caller rate limiter groups IPv6 by /64, uses LRU eviction without a poisoned overflow bucket, checks refill rate (V13), isolates fair client eviction, and enforces safe client IP header rules (N2)', async () => {
+test('E2: per-caller rate limiter groups IPv6 by /64 and /48, resists self-reset under churn, protects authorized clients from eviction, hashes registrant keys, and enforces safe client IP header rules', async () => {
   const limitsMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/limits.js')).href);
   // 1. IPv6 /64 (default) and /48 (registration) grouping & extractPeerKey rightmost + normalization.
   assert(limitsMod.normalizeRemoteAddress('2001:0db8:0001:0002::1') === '2001:db8:1:2::/64',
@@ -3476,9 +3588,7 @@ test('N2b: per-caller rate limiter groups IPv6 by /64, uses LRU eviction without
   }
 });
 
-// ── N3–N9, M1, M3 & regression checks ────────────────────────────────────────────────────────────────────────────
-
-test('N3: CIMD fetch enforces overall wall-clock deadline, concurrency cap, negative cache, and blocks IPv6 special/NAT64/6to4/IPv4-compat ranges (N3, M3)', async () => {
+test('E3: CIMD fetch enforces overall wall-clock deadline, concurrency cap, negative cache, token code-first check, and blocks IPv6 special/NAT64/6to4/IPv4-compat ranges', async () => {
   const clientsMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/clients.js')).href);
   const storeMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/store.js')).href);
 
@@ -3533,10 +3643,10 @@ test('N3: CIMD fetch enforces overall wall-clock deadline, concurrency cap, nega
   const pB = reg.resolveClient('https://b.example/c2.json');
   await sleep(20);
   assert(fetchCalls === 2, `identical concurrent URL must coalesce to 1 fetch (total 2); got ${fetchCalls}`);
-  // M14: timeout race guarantees removing the concurrency cap fails cleanly instead of hanging.
+  // Timeout race guarantees removing the concurrency cap fails cleanly instead of hanging.
   const pC = await Promise.race([
     reg.resolveClient('https://c.example/c3.json'),
-    sleep(1000).then(() => { throw new Error('over-cap resolveClient hung instead of returning 503 (M14)'); }),
+    sleep(1000).then(() => { throw new Error('over-cap resolveClient hung instead of returning 503'); }),
   ]);
   assert(!pC.ok && pC.status === 503, `3rd distinct concurrent fetch past cap 2 must be refused 503; got ${show(pC)}`);
   assert(fetchCalls === 2, `refused over-cap fetch must not call fetchDocument; got ${fetchCalls}`);
@@ -3657,7 +3767,7 @@ test('N3: CIMD fetch enforces overall wall-clock deadline, concurrency cap, nega
   assert(!neg1.ok && !neg2.ok, 'failing CIMD must be refused');
   assert(fetchCalls === callsBeforeNeg + 1, `negative cache must suppress repeated fetch; delta=${fetchCalls - callsBeforeNeg}`);
 
-  // 3. IPv6 SSRF ranges (M3): all special/NAT64/6to4/IPv4-compat/site-local forms blocked; public IPv6 allowed.
+  // 3. IPv6 SSRF ranges: all special/NAT64/6to4/IPv4-compat/site-local forms blocked; public IPv6 allowed.
   const blockedHosts = [
     '[::7f00:1]', '[::127.0.0.1]', '[64:ff9b::7f00:1]', '[64:ff9b:1::1]', '[::ffff:7f00:1]',
     '[::ffff:127.0.0.1]', '[2002:7f00:1::]', '[2001:0::1]', '[2001:db8::1]', '[100::1]',
@@ -3676,7 +3786,7 @@ test('N3: CIMD fetch enforces overall wall-clock deadline, concurrency cap, nega
   assert(pubV6 && pubV6.family === 6, `public IPv6 literal must be allowed; got ${show(pubV6)}`);
 });
 
-test('N4: loopback server refuses proxy/tunnel forwarding headers and non-loopback Origin or Referer, while public URL accepts tunnel headers (N4)', async () => {
+test('E4: loopback server refuses proxy/tunnel forwarding headers and non-loopback Origin or Referer, while public URL accepts tunnel headers', async () => {
   const loop = await startMcpHttp(baseEnv());
   const pubOrigin = 'https://tunnel-pub.example.test';
   const pubCb = 'https://claude.ai/api/mcp/auth_callback';
@@ -3730,7 +3840,7 @@ test('N4: loopback server refuses proxy/tunnel forwarding headers and non-loopba
   }
 });
 
-test('N5: client_name is sanitized (controls, bidi, quotes, 60-char cap) in signed grant text and redirect URI comes first (N5)', async () => {
+test('E5: client_name is sanitized (controls, bidi, quotes, 60-char cap) in signed grant text and redirect URI comes first', async () => {
   const mcp = await startMcpHttp(baseEnv());
   try {
     const pair = await pairBrowser(mcp);
@@ -3755,7 +3865,7 @@ test('N5: client_name is sanitized (controls, bidi, quotes, 60-char cap) in sign
   }
 });
 
-test('N6: malformed revocation and pairing-inbox files fail closed on every request until repaired (N6)', async () => {
+test('E6: malformed revocation and pairing-inbox files fail closed on every request until repaired', async () => {
   const home = newHome();
   const store = path.join(home, 'mcp-oauth.json');
   const mcp = await startMcpHttp(baseEnv({ TAPESTRY_HOME: home, TAPESTRY_MCP_OAUTH_STORE: store }));
@@ -3769,7 +3879,7 @@ test('N6: malformed revocation and pairing-inbox files fail closed on every requ
     const revFile = `${path.resolve(store)}.revoked.json`;
     fs.writeFileSync(revFile, '{not json');
     assert((await mcpPost(mcp, tokens.access_token)).status === 500, '1st /mcp with malformed .revoked.json must return 500');
-    assert((await mcpPost(mcp, tokens.access_token)).status === 500, '2nd /mcp with malformed .revoked.json must STILL return 500 (N6)');
+    assert((await mcpPost(mcp, tokens.access_token)).status === 500, '2nd /mcp with malformed .revoked.json must STILL return 500');
     const authCorrupt = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }), { pairCookie: pair.cookie });
     assert(authCorrupt.status === 500, `authorize with malformed .revoked.json must return 500; got ${authCorrupt.status}`);
 
@@ -3789,7 +3899,7 @@ test('N6: malformed revocation and pairing-inbox files fail closed on every requ
   }
 });
 
-test('N7: an auth-code replay racing between consumeAuthCode and setAuthCodeGrant revokes the grant and emits no tokens (N7)', async () => {
+test('E7: an auth-code replay racing between consumeAuthCode and setAuthCodeGrant revokes the grant and emits no tokens', async () => {
   const storeMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/store.js')).href);
   const tokensMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/tokens.js')).href);
   const realStore = new storeMod.FileOAuthStore(path.join(tmp('tapestry-mcp-n7-'), 'store.json'));
@@ -3836,7 +3946,7 @@ test('N7: an auth-code replay racing between consumeAuthCode and setAuthCodeGran
   assert(grants.length === 1 && grants[0].revoked === true, `the grant created during the race must be revoked; got ${show(grants)}`);
 });
 
-test('N9: concurrent `grants revoke` and `pair` CLI invocations serialize cleanly without losing updates (N9)', async () => {
+test('E8: concurrent `grants revoke` and `pair` CLI invocations serialize cleanly without losing updates', async () => {
   const home = newHome();
   const mcp = await startMcpHttp(baseEnv({ TAPESTRY_HOME: home, TAPESTRY_MCP_RATE_LIMITS: 'pair=100,authorize=100,consent=100,token=100' }));
   const runGrants = (args) => new Promise((resolve) => {
@@ -3878,7 +3988,7 @@ test('N9: concurrent `grants revoke` and `pair` CLI invocations serialize cleanl
   }
 });
 
-test('M1: grants enforce an absolute maximum age across refresh rotations (M1)', async () => {
+test('E9: grants enforce an absolute maximum age across refresh rotations', async () => {
   const home = newHome();
   const mcp = await startMcpHttp(baseEnv({
     TAPESTRY_HOME: home,
@@ -3945,7 +4055,7 @@ test('M1: grants enforce an absolute maximum age across refresh rotations (M1)',
   }
 });
 
-test('V1: verifies revoke-then-refresh, multi-cookie CSRF isolation, any-port query refusal, and unknown decision refusal', async () => {
+test('E10: verifies revoke-then-refresh, multi-cookie CSRF isolation, any-port query refusal, and unknown decision refusal', async () => {
   const home = newHome();
   const mcp = await startMcpHttp(baseEnv({
     TAPESTRY_HOME: home,
@@ -3955,32 +4065,32 @@ test('V1: verifies revoke-then-refresh, multi-cookie CSRF isolation, any-port qu
     const pair = await pairBrowser(mcp);
     const reg = await registerClient(mcp.origin, { redirect_uris: ['http://127.0.0.1/callback'] });
 
-    // V14: any-port loopback rule must refuse query strings on redirect_uri.
+    // Any-port loopback rule must refuse query strings on redirect_uri.
     const qRes = await fetch(authorizeUrl(mcp.origin, { clientId: reg.data.client_id, redirectUri: 'http://127.0.0.1:51234/callback?extra=1' }), {
       redirect: 'manual',
       headers: { Cookie: pair.cookie },
     });
-    assert(qRes.status === 400 && !qRes.headers.get('location'), `any-port rule must refuse query string (V14); got ${qRes.status}`);
+    assert(qRes.status === 400 && !qRes.headers.get('location'), `any-port rule must refuse query string; got ${qRes.status}`);
 
-    // V9: grants revoke -> immediate refresh WITHOUT calling /mcp first MUST fail 400 invalid_grant!
+    // grants revoke -> immediate refresh WITHOUT calling /mcp first MUST fail 400 invalid_grant!
     const { tokens } = await directAuthorizeAndExchange(mcp.origin, { clientId: reg.data.client_id, redirectUri: 'http://127.0.0.1:51234/callback', pairCookie: pair.cookie });
     const gid = JSON.parse(execFileSync(process.execPath, [BIN, 'grants', 'list', '--json'], { env: cleanEnv({ TAPESTRY_HOME: home }), encoding: 'utf8' })).grants[0].id;
     execFileSync(process.execPath, [BIN, 'grants', 'revoke', gid], { env: cleanEnv({ TAPESTRY_HOME: home }) });
     const immediateRefresh = await tokenPost(mcp.origin, { grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: reg.data.client_id });
     assert(immediateRefresh.status === 400 && immediateRefresh.json.error === 'invalid_grant',
-      `refresh immediately after grants revoke (without /mcp first) must fail (V9); got ${immediateRefresh.status} ${immediateRefresh.text}`);
+      `refresh immediately after grants revoke (without /mcp first) must fail; got ${immediateRefresh.status} ${immediateRefresh.text}`);
 
-    // V12: two open consent pages -> wrong request's CSRF cookie refused, multi-cookie header with right cookie second accepted.
+    // Two open consent pages -> wrong request's CSRF cookie refused, multi-cookie header with right cookie second accepted.
     const pageA = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id, redirectUri: 'http://127.0.0.1:51234/callback' }), { pairCookie: pair.cookie });
     const pageB = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id, redirectUri: 'http://127.0.0.1:51234/callback' }), { pairCookie: pair.cookie });
     const wrongCsrf = await approveConsent(mcp.origin, pageA, OWNER, { headers: { Cookie: mergeCookies(pair.cookie, pageB.cookie) } });
-    assert(wrongCsrf.status === 403, `pageB csrf cookie must not satisfy pageA (V12); got ${wrongCsrf.status}`);
+    assert(wrongCsrf.status === 403, `pageB csrf cookie must not satisfy pageA; got ${wrongCsrf.status}`);
     const bothCookies = await approveConsent(mcp.origin, pageA, OWNER, { headers: { Cookie: mergeCookies(pair.cookie, pageB.cookie, pageA.cookie) } });
-    assert(bothCookies.status === 200 && /code=/.test(bothCookies.json.redirect_to), `right csrf cookie in multi-cookie header must succeed (V12); got ${bothCookies.status}`);
+    assert(bothCookies.status === 200 && /code=/.test(bothCookies.json.redirect_to), `right csrf cookie in multi-cookie header must succeed; got ${bothCookies.status}`);
 
-    // V16: unknown decision value must return 400 without issuing a code or consuming the pending request.
+    // Unknown decision value must return 400 without issuing a code or consuming the pending request.
     const badDec = await approveConsent(mcp.origin, pageB, OWNER, { body: { decision: 'maybe' } });
-    assert(badDec.status === 400 && !(badDec.json && badDec.json.redirect_to), `unknown decision must return 400 (V16); got ${badDec.status} ${badDec.text}`);
+    assert(badDec.status === 400 && !(badDec.json && badDec.json.redirect_to), `unknown decision must return 400; got ${badDec.status} ${badDec.text}`);
     const okB = await approveConsent(mcp.origin, pageB, OWNER);
     assert(okB.status === 200 && /code=/.test(okB.json.redirect_to), `unknown decision must leave pending request open; got ${okB.status}`);
   } finally {
