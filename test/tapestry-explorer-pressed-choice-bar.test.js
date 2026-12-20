@@ -181,7 +181,7 @@ test('PB3: nothing else changes: an unpressed bar, every other bar, the bar\'s s
   });
   const stray = groundsABar.filter((r) => !(!r.context && sel(r.selector) === BASE_BAR) && !reachesPressedBar(r.selector));
   assert(stray.length === 0,
-    `only ${BASE_BAR} and the pressed choice's rule set a choice bar's ground, so an unpressed choice's bar keeps var(--surface-muted); got ${stray.map((r) => show((r.context ? `${r.context} ` : '') + r.selector)).join(' | ')}`);
+    `only ${BASE_BAR} and the pressed choice's rule may set a ground on a selector ending in .explorer-bar or .explorer-bar-choice, the two classes a choice's bar carries, so an unpressed choice's bar keeps var(--surface-muted). A bar outside a choice can be coloured through a class of its own, such as .explorer-picker-count-bar; got ${stray.map((r) => show((r.context ? `${r.context} ` : '') + r.selector)).join(' | ')}`);
 
   // A choice a reader cannot use now, pressed or not, keeps the ground it had, so the bar's figure holds there too.
   for (const s of ['.explorer .explorer-choice:disabled', '.explorer .explorer-choice[aria-disabled="true"]']) {
