@@ -212,3 +212,10 @@ Checked behind the failures, so they fail for the right reason:
   - The owner's rebuilt graph gives `graph picture` 92 concepts.
 - **A plain-JS rendering of B22's rules**, written for this check and not shipped, agrees with every expected line of CI2 and CI3. Run over the rebuilt owner's graph, it gives back the saved read's 88, 101 and 55 lines exactly, routes included.
 - **The design's reference layout** gives every layout figure HL4 to HL6 assert: the sizes, card heights, band places, drawn lines by kind, the physics thirds and the target rule. In those figures no line crosses a card or turns off a right angle, no two lanes run closer than 16 px, no point falls on a fractional pixel, and every target lies on its own line.
+
+## Corrections made in Implementation
+
+Two slips in the screens suite's own setup came to light once the screens existed. Neither changes what a test asserts, and the Tester's role made both changes, apart from the code:
+
+- **The stand-in router had no `navs` and no `back()`.** HP1 reads both. They were lost when the router was copied from `test/tapestry-explorer-panels.test.js`, whose router has neither. The suite now records each navigation and steps back as `test/tapestry-explorer-picture.test.js`'s router does.
+- **`noOpen` looked for "Close" by accessible name.** The preview panel's Close button is named AN5 ("Close the preview"), with "Close" as its visible text, and an Open link is named AN4 ("Open {name}"). HP4 now looks for both by their visible text, X194, which is the rule the ADR states ("Close" and no "Open").

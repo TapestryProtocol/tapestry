@@ -150,7 +150,8 @@ function drawnLines(view) {
   return a.lines.filter((l) => l.from !== l.to && !(view === 'whole' && ((l.type === 'SUBSUMES' && l.from === wd) || (l.type === 'HAS_INSTANCE' && l.from === ch))));
 }
 
-// ── stand-in router and window (copied from test/tapestry-explorer-panels.test.js) ───────────────────────────────
+// ── stand-in router and window (copied from test/tapestry-explorer-panels.test.js; navs and back as
+// test/tapestry-explorer-picture.test.js records them) ─────────────────────────────────────────────────────────────
 
 const PARAM = /^:[\w-]+$/;
 const joinPaths = (a, b) => `${a}/${b}`.replace(/\/\/+/g, '/');
@@ -194,7 +195,7 @@ function matchRoutes(tree, pathname) {
 }
 function makeRouter(start) {
   let made = 0;
-  const r = { entries: [{ path: start, key: 'default', state: null }], at: 0, version: 0, listeners: new Set() };
+  const r = { entries: [{ path: start, key: 'default', state: null }], at: 0, version: 0, navs: [], listeners: new Set() };
   r.subscribe = (fn) => { r.listeners.add(fn); return () => r.listeners.delete(fn); };
   const tell = () => { r.version += 1; for (const fn of [...r.listeners]) fn(); };
   r.location = () => {
@@ -207,10 +208,12 @@ function makeRouter(start) {
     const u = new URL(to, `https://${HOST}`);
     const target = `${u.pathname}${u.search}${u.hash}`;
     const entry = { path: target, key: `k${++made}`, state: opts.state || null };
+    r.navs.push({ to: target, replace: !!opts.replace });
     if (opts.replace) r.entries[r.at] = entry;
     else { r.entries = r.entries.slice(0, r.at + 1); r.entries.push(entry); r.at += 1; }
     tell();
   };
+  r.back = () => { assert(r.at > 0, 'Back: no earlier history entry'); r.at -= 1; tell(); };
   return r;
 }
 function routerModule(h, ref) {
@@ -285,7 +288,7 @@ function routerModule(h, ref) {
     useNavigate: () => {
       const c = useRoute();
       const base = c.matches[c.depth].pathnameBase;
-      if (!navigators.has(base)) navigators.set(base, (to, opts = {}) => r.go(resolveTo(to, c), opts));
+      if (!navigators.has(base)) navigators.set(base, (to, opts = {}) => (typeof to === 'number' ? (to === -1 ? r.back() : assert(false, `navigate(${to})`)) : r.go(resolveTo(to, c), opts)));
       return navigators.get(base);
     },
   };
@@ -690,9 +693,11 @@ test('HP4: selecting a concept, a line, a count or an own-line button lights, di
   const drawn = drawnLines('whole');
   const k = FX.headerKey;
   const lineIs = (l, t, a, b) => l.type === t && l.from === k(a) && l.to === k(b);
+  // By visible text: the panel's Close is named AN5 ("Close the preview") and an Open link AN4 ("Open {name}").
+  const shows = (panel, pred, s) => visibleAll(panel, (x) => pred(x) && flat(vtext(x)) === s).length > 0;
   const noOpen = (where, panel) => {
-    assert(panel && buttonNamed(panel, w.X194[1]), `${where}: the preview has "${w.X194[1]}"`);
-    assert(!buttonNamed(panel, w.X194[0]) && !linkNamed(panel, w.X194[0]), `${where}: the preview has no "${w.X194[0]}" (X194)`);
+    assert(panel && shows(panel, isButton, w.X194[1]), `${where}: the preview has "${w.X194[1]}"`);
+    assert(!shows(panel, isButton, w.X194[0]) && !shows(panel, isLink, w.X194[0]), `${where}: the preview has no "${w.X194[0]}" (X194)`);
   };
   await withApp(headersPath(null), {}, 'HP4', async (app) => {
     let tree = await press(app, buttonNamed(hostOf(app.env.tree), 'dog breed'), 'dog breed');
