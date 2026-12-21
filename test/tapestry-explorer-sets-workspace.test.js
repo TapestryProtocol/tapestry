@@ -73,6 +73,9 @@
  *   WP11 (AC1, AC7) review round 1: Decision 10's layout and scroll boxes; the guide's cards, rows and tags; "∩"'s
  *              empty column; "Open {other}" under the name; the Sets table's name cell untouched. Round 2: the heads
  *              padded exactly --space-4 at each side; a row's padding exactly one of the guide's pairs
+ *   WP13 (AC7) review round 3: the hint placed whenever it shows, from its own row's column: when the counts come in under
+ *     a resting pointer or focus, after a commit, on a scroll or resize, which write it straight on and close it once
+ *     its row has left the window.
  *   WP12 (AC7) review round 2: the count's hint fixed in the window's frame, under its set's button or over it; open
  *              over the button, "Open {other}" and the hint only; "Clear the filter" moves focus to its box; the
  *              list's filter box in its head; each scroll box keeps a focus ring whole; the cards leave the page's
@@ -719,11 +722,17 @@ function install(vals) {
 const STYLE = () => ({ setProperty() {}, removeProperty() {}, getPropertyValue: () => '' });
 function fakeWindow(p, { narrow, platform }) {
   const listeners = p.keyListeners;
-  const on = (where) => (type, fn) => { if (type === 'keydown' || type === 'keyup' || type === 'keypress') listeners.push({ where, type, fn }); };
+  // Key listeners as before; every other listener (scroll, resize) in p.domListeners, which removeEventListener empties,
+  // so fire(p, where, type) reaches only the live ones.
+  const on = (where) => (type, fn) => {
+    if (type === 'keydown' || type === 'keyup' || type === 'keypress') listeners.push({ where, type, fn });
+    else p.domListeners.push({ where, type, fn });
+  };
+  const off = (where) => (type, fn) => { p.domListeners = p.domListeners.filter((l) => !(l.where === where && l.type === type && l.fn === fn)); };
   const doc = {
     documentElement: { clientWidth: narrow ? 760 : 1440, clientHeight: 900, classList: { add() {}, remove() {}, contains: () => false }, style: STYLE() },
     body: { style: STYLE(), classList: { add() {}, remove() {}, contains: () => false }, appendChild() {}, removeChild() {} },
-    activeElement: null, addEventListener: on('document'), removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null,
+    activeElement: null, addEventListener: on('document'), removeEventListener: off('document'), querySelector: () => null, querySelectorAll: () => [], getElementById: () => null,
   };
   const mac = platform !== 'windows';
   const nav = {
@@ -751,7 +760,7 @@ function fakeWindow(p, { narrow, platform }) {
     document: doc, fetch: p.f.fetch, innerWidth: narrow ? 760 : 1440, innerHeight: 900, devicePixelRatio: 1, navigator: nav, matchMedia,
     location: { host: HOST, hostname: HOST, origin: `https://${HOST}`, pathname: '/explorer', search: '', hash: '', href: `https://${HOST}/explorer` },
     history: { length: 1, state: null, pushState() {}, replaceState() {} },
-    addEventListener: on('window'), removeEventListener() {}, setTimeout, clearTimeout,
+    addEventListener: on('window'), removeEventListener: off('window'), setTimeout, clearTimeout,
     requestAnimationFrame: (fn) => setTimeout(() => fn(Date.now()), 0), cancelAnimationFrame: (t) => clearTimeout(t),
     getComputedStyle: () => ({ getPropertyValue: () => '' }),
     ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
@@ -1109,23 +1118,31 @@ function customProps(p, el) {
 /**
  * Give each ref a node, the same node at the same place from one commit to the next, as React keeps an element's DOM
  * node: a callback ref that keeps its node in state (as a Virtuoso customScrollParent may) then settles instead of
- * rendering again for ever. focus() records the element now at that place.
+ * rendering again for ever. An element that was gone for a commit and mounts again gets a fresh node, as in a browser.
+ * focus() records the element now at that place. A node's box is the top 160, bottom 180, left 0 and height 20 of
+ * every node, unless p.boxFor(element) gives one ({ top, bottom, left, right, width, height }).
  */
+const BOX = { top: 160, left: 0, right: 300, bottom: 180, width: 300, height: 20 };
 function attachRefs(p, tree) {
+  const live = new Set();
   (function go(x, at) {
     if (!isNode(x)) return;
     if (x.props.ref) {
       const id = `${at}:${x.type}`;
+      live.add(id);
       p.refElements.set(id, x);
-      let node = p.refNodes.get(id);
+      let node = p.refLive.has(id) ? p.refNodes.get(id) : null;
       if (!node) {
+        const boxOf = () => (p.boxFor && p.boxFor(p.refElements.get(id))) || null;
         node = {
-          scrollHeight: 20, clientHeight: 20, offsetHeight: 20, offsetTop: 0, scrollWidth: 300, clientWidth: 300, scrollTop: 0, scrollLeft: 0,
+          scrollHeight: 20, clientHeight: 20, offsetTop: 0, scrollWidth: 300, clientWidth: 300, scrollTop: 0, scrollLeft: 0,
+          get offsetHeight() { const b = boxOf(); return b ? b.height : 20; },
+          get offsetWidth() { const b = boxOf(); return b ? b.width : undefined; },
           value: '', style: recordingStyle(p, id), dataset: {}, tagName: String(x.type).toUpperCase(),
           classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
           focus() { p.focused.push(p.refElements.get(id)); }, blur() {}, select() {}, scrollIntoView() {}, scrollTo() {}, addEventListener() {}, removeEventListener() {},
           contains: () => false, closest: () => null, querySelector: () => null, querySelectorAll: () => [], getAttribute: () => null, setAttribute() {}, removeAttribute() {},
-          getBoundingClientRect: () => ({ top: 160, left: 0, right: 300, bottom: 180, width: 300, height: 20, x: 0, y: 160 }),
+          getBoundingClientRect: () => { const b = boxOf() || BOX; return { ...b, x: b.left, y: b.top }; },
         };
         p.refNodes.set(id, node);
       }
@@ -1135,6 +1152,25 @@ function attachRefs(p, tree) {
     }
     (x.children || []).forEach((c, i) => go(c, `${at}/${i}`));
   })(tree, 'r');
+  p.refLive = live;
+}
+/** Fire the live listeners of one type on the document or the window (a scroll, a resize), as a browser does. */
+async function fire(p, where, type) {
+  for (const l of p.domListeners.filter((x) => x.where === where && x.type === type)) {
+    try { await l.fn({ type, target: where, preventDefault() {}, stopPropagation() {} }); } catch (err) { p.handlerErrors.push(err); }
+  }
+}
+/** Where an element stands (top, left): its style prop's, then what was written straight onto its node. */
+function placedAt(p, el) {
+  const out = {};
+  const st = el && el.props && el.props.style;
+  if (st && typeof st === 'object') for (const k of ['top', 'left']) if (st[k] !== undefined) out[k] = st[k];
+  for (const [id, x] of p.refElements) {
+    if (x !== el || !p.refLive.has(id)) continue;
+    const n = p.refNodes.get(id);
+    if (n && n.style) for (const k of ['top', 'left']) if (n.style[k] !== undefined && n.style[k] !== '') out[k] = n.style[k];
+  }
+  return out;
 }
 
 // ── mounting ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1146,7 +1182,7 @@ function attachRefs(p, tree) {
  * o.virtuosoWindow is how many items the Virtuoso stub draws.
  */
 async function open(o = {}) {
-  const p = { status: [], router: makeRouter(o.at), handlerErrors: [], focused: [], keyListeners: [], preview: null, refNodes: new Map(), refElements: new Map(), setProps: new Map() };
+  const p = { status: [], router: makeRouter(o.at), handlerErrors: [], focused: [], keyListeners: [], domListeners: [], preview: null, refNodes: new Map(), refElements: new Map(), refLive: new Set(), setProps: new Map(), boxFor: null };
   p.world = o.world || petsWorld();
   p.f = makeFetch(p.world, o.answers || {}, o.caps || {});
   const { win, doc } = fakeWindow(p, { narrow: !!o.narrow, platform: o.platform || 'mac' });
@@ -2078,6 +2114,21 @@ function tokens() {
   for (const m of css.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) out[m[1]] = m[2].trim();
   return out;
 }
+/** A length in px: a px or rem value, or a var() of either from the two token files (1rem = 16px); NaN otherwise. */
+function pxOfToken(value) {
+  const toks = {};
+  for (const f of [path.join(EXPLORER, 'explorer-tokens.css'), OWN_TOKENS]) {
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) toks[m[1]] = m[2].trim();
+  }
+  let v = String(value === undefined || value === null ? '' : value).trim();
+  for (let i = 0; i < 4; i++) {
+    const m = /^var\((--[\w-]+)(?:\s*,\s*([^)]+))?\)$/.exec(v);
+    if (!m) break;
+    v = (toks[m[1]] || (m[2] || '')).trim();
+  }
+  const n = /^(-?\d*\.?\d+)(px|rem)$/.exec(v);
+  return n ? Number(n[1]) * (n[2] === 'rem' ? 16 : 1) : (v === '0' ? 0 : NaN);
+}
 function resolves(value, want, toks) {
   const v = String(value).trim();
   if (v === want) return true;
@@ -2566,7 +2617,7 @@ test('WP12 (AC7; review round 2): the count\'s hint opens clear of every box tha
     if (!h) { wrong.push(`pointing at Indoor's set button opens its hint "${indoor}" (CH405)`); return; }
     const pos = declsFor(h, wideRules).filter(([prop]) => prop === 'position').map(([, v]) => v);
     if (pos[pos.length - 1] !== 'fixed') wrong.push(`the hint stands in the window's frame (position: fixed), clear of the tree's scroll box and the card, which clip; its rules give ${show(pos)}`);
-    const st = h.props.style || {};
+    const st = placedAt(p, h);
     if (px(st.top) !== ANCHOR.bottom || px(st.left) !== ANCHOR.left) wrong.push(`the hint stands under its set's button, placed from the button's box: top ${ANCHOR.bottom} px and left ${ANCHOR.left} px here; its style is ${show(st)}`);
     // No room under the button: the window's foot is 10 px under it, and the hint is 20 px high. It stands over it.
     const innerHeight = globalThis.window.innerHeight;
@@ -2575,7 +2626,7 @@ test('WP12 (AC7; review round 2): the count\'s hint opens clear of every box tha
       await pointerMove(p, indoorButton(), away());
       await pointerMove(p, away(), indoorButton());
       const over = hintFor(indoor);
-      const st2 = (over && over.props.style) || {};
+      const st2 = over ? placedAt(p, over) : {};
       if (!over || px(st2.top) !== ANCHOR.top - HINT_H) wrong.push(`where the window has no room under the button (its foot ${ANCHOR.bottom} px, the window ${ANCHOR.bottom + 10} px, the hint ${HINT_H} px), the hint stands over it: top ${ANCHOR.top - HINT_H} px; got ${show(over ? st2 : 'no hint')}`);
     } finally { globalThis.window.innerHeight = innerHeight; }
 
@@ -2649,8 +2700,10 @@ test('WP12 (AC7; review round 2): the count\'s hint opens clear of every box tha
         else if (prop === 'padding-top' || prop === 'padding-block-start') topPad = v.trim();
         else if (prop === 'padding-block') topPad = splitTop(v.replace(/\s+(?![^(]*\))/g, ',')).filter(Boolean)[0];
       }
-      if (!topPad || /^0(px)?$/.test(topPad)) wrong.push(`the ${what}'s scroll box leaves room at its top for a focus ring, which stands 4 px off a control; its top padding is ${show(topPad)}`);
-      if (!decls.some(([prop, v]) => /^scroll-padding/.test(prop) && !/^0(px)?$/.test(v.trim()))) wrong.push(`the ${what}'s scroll box scrolls a focused control in with room for its ring (scroll-padding)`);
+      const ring = 2 * pxOfToken('var(--line-2)');
+      if (!(pxOfToken(topPad) >= ring)) wrong.push(`the ${what}'s scroll box leaves room at its top for a focus ring, which stands ${ring} px off a control (--line-2 wide, --line-2 off); its top padding is ${show(topPad)}`);
+      const sp = decls.filter(([prop]) => /^scroll-padding(-block|-top|-block-start)?$/.test(prop)).map(([, v]) => splitTop(v.trim().replace(/\s+(?![^(]*\))/g, ',')).filter(Boolean)[0]).pop();
+      if (!(pxOfToken(sp) >= ring)) wrong.push(`the ${what}'s scroll box scrolls a focused control in with room for its ring, ${ring} px (scroll-padding at its top); got ${show(sp)}`);
     }
 
     // Non-blocking 5: the cards leave the page body's foot padding under them, so the page does not scroll.
@@ -2662,10 +2715,123 @@ test('WP12 (AC7; review round 2): the count\'s hint opens clear of every box tha
     else if (!bodyPad) wrong.push('the page body (.explorer .explorer-body) pads its foot');
     else {
       const reads = wideRules.filter((x) => x.body.includes(`var(${measured[0]}`));
-      if (!reads.some((x) => declsOf(x.body).some(([prop, v]) => /height/.test(prop) && v.includes(`var(${measured[0]}`) && v.includes(bodyPad)))) wrong.push(`each card is the window's height less its measured top and the page body's foot padding (${bodyPad}), so the page does not scroll by the difference; got ${show(reads.flatMap((x) => declsOf(x.body)).filter(([prop]) => /height/.test(prop)).map(([, v]) => v))}`);
+      const less = (v, t) => new RegExp(`-\\s*${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(v);
+      if (!reads.some((x) => declsOf(x.body).some(([prop, v]) => /height/.test(prop) && less(v, `var(${measured[0]}`) && less(v, bodyPad)))) wrong.push(`each card is the window's height less its measured top and the page body's foot padding (${bodyPad}), so the page does not scroll by the difference; got ${show(reads.flatMap((x) => declsOf(x.body)).filter(([prop]) => /height/.test(prop)).map(([, v]) => v))}`);
     }
   });
   assert(wrong.length === 0, `review round 2: ${wrong.join('; ')}`);
+}));
+
+test('WP13 (AC7; review round 3): the count\'s hint is placed from the column that holds its set\'s button and "Open {other}", whenever it shows: when it opens, when the counts come in under a resting pointer or on a focused button, after a commit that moves its row, and on a scroll or a resize, which write its place straight onto it and close it once its row has left the window', caseOf('WP13', async () => {
+  const k = P();
+  const w = W();
+  const o = oracle(petsWorld(), k.concept);
+  const wrong = [];
+  const px = (v) => { if (typeof v === 'number') return v; const m = /^(-?\d+(?:\.\d+)?)px$/.exec(String(v === undefined || v === null ? '' : v).trim()); return m ? Number(m[1]) : NaN; };
+  const sentenceOf = (key, name) => (o.full.some((x) => x.key === key && x.hasKids)
+    ? fill(w.CH405[0], { d: o.direct(key), set: name, t: o.total(key) })
+    : fill(w.CH405[1], { d: o.direct(key), set: name }));
+  // Each set's column has a box of its own, apart from its button's (the harness's one box: top 160, left 0), and the
+  // hint is 320 by 74 px, placed at the window's top-left corner until something places it.
+  const COL_H = 44;
+  const HINT = { width: 320, height: 74 };
+  const cols = { Indoor: { top: 300, left: 120 }, Wild: { top: 400, left: 140 } };
+  const boxFor = (el) => {
+    if (!el) return null;
+    if (el.props.role === 'tooltip') return { top: 0, bottom: HINT.height, left: 0, right: HINT.width, ...HINT };
+    if (!classesOf(el).includes('explorer-set-name-col')) return null;
+    const nameEl = all(el, (x) => isNode(x) && classesOf(x).includes('explorer-set-row-name'))[0];
+    const name = nameEl ? Object.keys(cols).find((n) => flat(vtext(nameEl)) === n) : null;
+    const c = name ? cols[name] : { top: 600, left: 100 };
+    return { top: c.top, bottom: c.top + COL_H, left: c.left, right: c.left + 200, width: 200, height: COL_H };
+  };
+  const want = (name, where = 'under') => ({ top: where === 'under' ? cols[name].top + COL_H : cols[name].top - HINT.height, left: cols[name].left });
+  const placed = (p, sentence) => { const h = tooltips(p.env.tree).find((x) => flat(vtext(x)) === sentence); return h ? placedAt(p, h) : null; };
+  const check = (got, exp, what) => {
+    if (!got) wrong.push(`${what}: the hint shows`);
+    else if (px(got.top) !== exp.top || px(got.left) !== exp.left) wrong.push(`${what}: the hint stands at top ${exp.top} px and left ${exp.left} px, from its set's column; got ${show(got)}`);
+  };
+  const win = (k2, v) => { const was = globalThis.window[k2]; globalThis.window[k2] = v; return () => { globalThis.window[k2] = was; }; };
+  const indoor = sentenceOf(k.Indoor, 'Indoor');
+  const wild = sentenceOf(k.Wild, 'Wild');
+
+  // Blocking 1: the pointer rests on Indoor's button while the elements read, then the counts come in.
+  const held = hold();
+  await withPage({ at: SETS(k.concept), answers: { elements: held } }, async (p) => {
+    p.boxFor = boxFor;
+    const btn = () => rowOf(p.env.tree, 'Indoor') && rowOf(p.env.tree, 'Indoor').button;
+    if (!btn()) { wrong.push('while the elements read, the outline shows Indoor\'s set button'); held.release(null); return; }
+    await pointerMove(p, null, btn());
+    if (tooltips(p.env.tree).length) wrong.push('no hint opens while the counts are bars (ADR 0003)');
+    held.release(null);
+    await calm(p);
+    check(placed(p, indoor), want('Indoor'), 'the counts come in while the pointer rests on Indoor\'s button');
+  });
+  // ... and focus rests on Wild's button, near the window's foot: the hint opens over the column.
+  const held2 = hold();
+  await withPage({ at: SETS(k.concept), answers: { elements: held2 } }, async (p) => {
+    p.boxFor = boxFor;
+    const back = win('innerHeight', cols.Wild.top + COL_H + 20);
+    try {
+      const btn = rowOf(p.env.tree, 'Wild') && rowOf(p.env.tree, 'Wild').button;
+      if (!btn) { wrong.push('while the elements read, the outline shows Wild\'s set button'); held2.release(null); return; }
+      await focusOn(p, btn);
+      held2.release(null);
+      await calm(p);
+      check(placed(p, wild), want('Wild', 'over'), 'the counts come in while focus rests on Wild\'s button, 20 px over the window\'s foot');
+    } finally { back(); }
+  });
+
+  await withPage({ at: SETS(k.concept) }, async (p) => {
+    needWorkspace(p, 'pets', 'WP13');
+    p.boxFor = boxFor;
+    const tree = () => p.env.tree;
+    const away = () => visibleAll(cards(tree()).list, isHeading)[0];
+    const btn = (n) => rowOf(tree(), n).button;
+    // Placed from the hinted row's own column: not the button's box, not the hint's own, not another row's.
+    await pointerMove(p, null, btn('Indoor'));
+    check(placed(p, indoor), want('Indoor'), 'pointing at Indoor\'s button');
+    await pointerMove(p, btn('Indoor'), away());
+    await pointerMove(p, away(), btn('Wild'));
+    check(placed(p, wild), want('Wild'), 'pointing at Wild\'s button, after Indoor\'s');
+    // Inside the window's width: a window 400 px wide puts a 320 px hint at 80 px.
+    {
+      const back = win('innerWidth', 400);
+      try {
+        await pointerMove(p, btn('Wild'), away());
+        await pointerMove(p, away(), btn('Indoor'));
+        check(placed(p, indoor), { top: want('Indoor').top, left: 400 - HINT.width }, 'in a window 400 px wide');
+      } finally { back(); }
+    }
+    await pointerMove(p, btn('Indoor'), away());
+    await pointerMove(p, away(), btn('Indoor'));
+    // Non-blocking 1: a commit that moves the row moves the hint (pressing the set selects it; its name may wrap).
+    cols.Indoor.top = 320;
+    await press(p, btn('Indoor'), 'Indoor\'s set button');
+    check(placed(p, indoor), want('Indoor'), 'after pressing Indoor, its row 20 px lower');
+    // Non-blocking 2: a scroll places it on the scroll itself, written straight onto the hint, before any render.
+    cols.Indoor.top = 250;
+    await fire(p, 'document', 'scroll');
+    check(placed(p, indoor), want('Indoor'), 'on a scroll that moves Indoor\'s row up 70 px, before any render');
+    await calm(p);
+    // ... and a scroll that takes the row out of the window closes it.
+    cols.Indoor.top = -100;
+    await fire(p, 'document', 'scroll');
+    await calm(p);
+    if (tooltips(tree()).length) wrong.push('a scroll that takes the row above the window\'s top closes its hint');
+    // Non-blocking 3: a resize places it, and closes it when the row has left the window.
+    cols.Indoor.top = 300;
+    await pointerMove(p, away(), btn('Indoor'));
+    cols.Indoor.top = 310;
+    await fire(p, 'window', 'resize');
+    check(placed(p, indoor), want('Indoor'), 'on a resize that moves Indoor\'s row 10 px');
+    cols.Indoor.top = 1000;
+    await fire(p, 'window', 'resize');
+    await calm(p);
+    if (tooltips(tree()).length) wrong.push('a resize that leaves the row under the window\'s foot closes its hint');
+    cols.Indoor.top = 300;
+  });
+  assert(wrong.length === 0, `review round 3: ${wrong.join('; ')}`);
 }));
 
 async function run() {

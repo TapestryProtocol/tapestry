@@ -286,7 +286,7 @@ Review round 2 (the same file, section "Round 2 (2026-12-21)") found two new blo
 
 | Finding | Case | What it pins |
 |---|---|---|
-| Blocking 1: the count's hint is clipped by the tree's scroll box | WP12 | the hint's rule gives `position: fixed`; its style places it from the button's box in the window's frame, under the button, or over it where the window has no room under it |
+| Blocking 1: the count's hint is clipped by the tree's scroll box | WP12 | the hint's rule gives `position: fixed`; it is placed in the window's frame from the box of the column that holds its set's button and "Open {other}", under it, or over it where the window has no room under it |
 | Blocking 2: "Clear the filter" drops focus | WP12 | in each card, "Clear the filter" moves focus to that card's filter box |
 | Non-blocking 1: the row's padding mixes the guide's pairs | WP11 | the row's padding is exactly one pair; beside a control, the name takes `--space-2` at its sides |
 | Non-blocking 2: the row keeps the hint open | WP12 | the hint closes when the pointer leaves the button for the count or the triangle; it stays open across "Open {other}" and over the hint |
@@ -298,6 +298,28 @@ Review round 2 (the same file, section "Round 2 (2026-12-21)") found two new blo
 The suite gains one helper, `sidePadding`, which reads an element's left and right padding from the rules for its classes.
 
 At the `test:` commit, the page suite fails WP11 (the row's padding) and WP12, each at the finding it pins. WP9's new retry case passes already: it pins a guard that round 1's fixes put in, which no case could reach apart from the clearing. The lib suite and `list-set-links` are unchanged.
+
+### Review round 3's asks (2026-12-21, David chose "Fix findings first")
+
+Review round 3 (the same file, section "Round 3 (2026-12-21)") found one blocking and six non-blocking findings. David asked for all of them to be fixed; non-blocking 6's three departures from the guide's words go on Loom's deviations. Each fix gets a case first, in a `test:` commit of its own:
+
+| Finding | Case | What it pins |
+|---|---|---|
+| Blocking 1: a hint that opens before the counts are in is never placed | WP13 | the elements read held, the pointer on Indoor's button: no hint; the read let go: the hint placed under Indoor's column. The same with focus on Wild's button near the window's foot: the hint placed over the column |
+| Non-blocking 1: a placed hint left behind when its row moves without a scroll | WP13 | Indoor's row 20 px lower, then a press of Indoor: the hint follows |
+| Non-blocking 2: scroll through React state; the hint over the top bar | WP13 | a scroll places the hint on the scroll itself, before any render; a scroll that takes the row above the window's top closes it |
+| Non-blocking 3: a resize skips the check | WP13 | a resize places the hint, and closes it when the row has gone under the window's foot |
+| Non-blocking 4: WP12 can't tell which element the hint is placed from | WP13 | each set's column has a box of its own, apart from its button's and the hint's: Indoor's hint stands under Indoor's column, Wild's under Wild's, and a window 400 px wide moves a 320 px hint to 80 px |
+| Non-blocking 5: two loose CSS checks | WP12 | the scroll box's top padding and `scroll-padding` each come to at least the ring, twice `--line-2`, in px from the token files; the card's height subtracts the measured top and the page body's foot padding |
+| Non-blocking 6: the wording "from its set's button" | none | the CSS comment and this plan's WP12 row say "from the column that holds its set's button and "Open {other}"". Checked by reading |
+
+The page suite's harness gains four pieces:
+- `p.boxFor(element)` gives a ref node its own box, and its `offsetHeight` and `offsetWidth`.
+- An element that was gone for a commit and mounts again gets a fresh node, as a browser gives it.
+- The fake document and window keep their scroll and resize listeners, which `removeEventListener` takes away, and `fire(p, where, type)` calls them.
+- `placedAt(p, element)` reads where an element stands, from its style prop or from what was written straight onto its node.
+
+At the `test:` commit, the page suite fails WP13 alone, at blocking 1 and non-blocking 1 to 3. Its placement checks for non-blocking 4 pass already: the code places the hint from its row's column, and WP13 now shows that it does. WP12's tighter checks pass already too. The lib suite and `list-set-links` are unchanged.
 
 ## Edge cases
 
