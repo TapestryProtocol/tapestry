@@ -11,11 +11,14 @@ import { useToast } from './ToastContext';
  * answer, which never carries the operation's own words.
  *
  * A send made while this instance's call is still out sends nothing and resolves to null. null is not an answer: a
- * caller returns on it and reads nothing into it (NewElementForm, useDescriptionOffer). A caller that must have the
- * answer of the call already out keeps that call's promise and awaits it again (useDeleteWord).
+ * caller returns on it and reads nothing into it (NewElementForm, useDescriptionOffer). A caller that must not lose a
+ * press keeps the promise of the call out, waits for it, then sends its own (useConfirmDelete, SetsTable).
  *
- * With { keepToast: true } the call is a check, not a change (ADR tapestry-explorer-change/0007 Decision 8): a word's
- * page asks delete-node's dry run whether "Delete {name}…" shows, and that leaves the toast as it is.
+ * With { keepToast: true } starting the call leaves the toast as it is. Either the call is a check, not a change (ADR
+ * tapestry-explorer-change/0007 Decision 8: a word's page asks delete-node's dry run whether "Delete {name}…" shows), or
+ * its caller takes the toast away itself when the reader acts, since the call may go later: a delete press is the next
+ * change, and the dry run it sends once an earlier one has answered leaves a toast shown meanwhile (useConfirmDelete,
+ * SetsTable; story firmware-safety-switch #3, review round 12, finding 35).
  *
  * A firmware lock's refusal (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 § 5) resolves to the
  * answer with `lock: { code, sentOff }`: `sentOff` says the page read firmware safety off when the change was sent, so

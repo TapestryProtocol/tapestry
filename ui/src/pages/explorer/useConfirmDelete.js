@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useToast } from './ToastContext';
 import useChange from './useChange';
 
 /**
@@ -29,12 +30,16 @@ import useChange from './useChange';
  * press's dry run is still out (dryOut) waits for it, drops its answer, then sends its own, so the card never lists an
  * answer sent for a page that may have changed since, as the Sets tab's does (story firmware-safety-switch #3, review
  * rounds 10 and 11, findings 31 and 33; ADR firmware-safety-switch/0003 Amendment 2, item 3). A press whose page has
- * gone by then sends nothing (finding 32). A second "Delete {name}" while the delete is out does nothing (delOut). Once
+ * gone by then sends nothing (finding 32). The press is the next change, so it takes the toast away as it is pressed;
+ * the dry run it sends, at once or once the wait ends, leaves the toast as it is, so one shown while it waited stays
+ * (review round 12, finding 35). A second "Delete {name}" while the delete is out does nothing (delOut). Once
  * the page has gone, an answer moves no one: a delete's toast still shows where the reader is, without the move and the
  * focus; any other answer is dropped.
  */
 export default function useConfirmDelete({ path, input, outcomeOf, shown, after, onReadStatus, fallbackRef = null }) {
-  const dry = useChange(path);
+  // The press clears the toast itself (runDry), so its dry run, which may go later, leaves the toast as it is.
+  const dry = useChange(path, { keepToast: true });
+  const { clear: clearToast } = useToast();
   const del = useChange(path);
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState('reading');
@@ -120,12 +125,14 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
   }, [outcomeOf, after, onReadStatus, closeCard, toPhase, toOutcome]);
 
   // One dry run out at a time (useChange): a press while one is out waits for it, then sends its own; the earlier
-  // press's answer is dropped by settle, its run being stale. Nothing goes once the page has gone.
+  // press's answer is dropped by settle, its run being stale. Nothing goes once the page has gone. The press takes the
+  // toast away as it is pressed, the next change, whether or not it waits.
   const sendDry = dry.send;
   const runDry = useCallback(async () => {
     run.current += 1;
     const mine = run.current;
     last.current = 'dry';
+    clearToast();
     toPhase('reading');
     toOutcome(null);
     while (dryOut.current) {
@@ -136,7 +143,7 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
     dryOut.current = out;
     out.then(() => { if (dryOut.current === out) dryOut.current = null; });
     settle(await out, mine);
-  }, [sendDry, settle, toPhase, toOutcome]);
+  }, [sendDry, settle, toPhase, toOutcome, clearToast]);
 
   const sendDelete = del.send;
   const confirm = useCallback(async () => {

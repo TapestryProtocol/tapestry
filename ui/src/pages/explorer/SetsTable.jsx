@@ -118,7 +118,8 @@ export default function SetsTable() {
   });
 
   // ── delete: the dry run, the confirm and the delete (Decision 9) ──
-  const dry = useChange(DELETE);
+  // A CH111 press clears the toast itself (runDry), so its dry run, which may go later, leaves the toast as it is.
+  const dry = useChange(DELETE, { keepToast: true });
   const del = useChange(DELETE);
   const [phase, setPhase] = useState('reading');
   const [outcome, setOutcomeState] = useState(null);
@@ -126,6 +127,11 @@ export default function SetsTable() {
   const run = useRef(0);
   const last = useRef(null);
   const dryOut = useRef(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const known = useMemo(() => [{ tapestryKey: concept.key, name }], [concept.key, name]);
   const closeCard = () => { run.current += 1; setOpen(CLOSED); setOutcomeState(null); setPhase('reading'); };
   const deleted = (row, o) => {
@@ -160,16 +166,19 @@ export default function SetsTable() {
     kept.current = place && place.remove ? null : row.tapestryKey;
   };
   // useChange answers null to a send made while its call is out, so a dry run waits for the one already out (another
-  // row's, whose answer is then dropped) before it sends its own, as useDeleteWord's dryOut does.
+  // row's, whose answer is then dropped) before it sends its own, as useConfirmDelete's does. It sends nothing once the
+  // tab has gone, and the press takes the toast away as it is pressed, so one shown while it waited stays (story
+  // firmware-safety-switch #3, review round 12, findings 35 and 37).
   const runDry = async (row) => {
     run.current += 1;
     const mine = run.current;
     sendFor(row);
     last.current = 'dry';
+    toast.clear();
     setPhase('reading');
     setOutcomeState(null);
     while (dryOut.current) await dryOut.current; // eslint-disable-line no-await-in-loop
-    if (mine !== run.current) return;
+    if (mine !== run.current || !mounted.current) return;
     const out = dry.send({ set: row.tapestryKey, dryRun: true });
     dryOut.current = out;
     out.then(() => { if (dryOut.current === out) dryOut.current = null; });
