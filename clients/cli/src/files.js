@@ -13,7 +13,8 @@
  *   - No redirects followed (3xx fails naming `Location`).
  *   - Atomic download placement: refuses an answer with neither `Content-Length` nor chunked encoding, writes to a 0600
  *     temp file beside the target, verifies exact byte count against declared `Content-Length` and stream completeness, and only then places into the target (never overwriting unless
- *     `overwrite` is true, and never leaving a partial file or leftover temp file on failure).
+ *     `overwrite` is true, and never leaving a partial file or leftover temp file on failure, or when SIGINT or SIGTERM
+ *     stops the process mid-download).
  *   - An upload's write-side EPIPE/ECONNRESET waits for 'response' or 'close', so a refusal already parsed is kept. When
  *     the instance closes the connection before its refusal is read, the error says that the connection closed while
  *     the file was being sent and that the instance probably refused it. Stopgap: the lasting fix is on the instance,
@@ -150,6 +151,26 @@ function placeFile(tmpPath, target, overwrite) {
     throw new Usage(`${target} already exists. Give --overwrite before the command to replace it, or choose another path.`);
   }
   fs.renameSync(tmpPath, target);
+}
+
+const STOP_SIGNALS = ['SIGINT', 'SIGTERM'];
+
+/**
+ * While a temporary file exists, a SIGINT or SIGTERM removes it and then stops the process by the same signal. Returns
+ * the function that removes the handlers again.
+ */
+function removeOnSignal(cleanup) {
+  const handlers = STOP_SIGNALS.map((sig) => {
+    const h = () => {
+      off();
+      try { cleanup(); } catch { /* best effort */ }
+      process.kill(process.pid, sig);
+    };
+    process.once(sig, h);
+    return [sig, h];
+  });
+  function off() { for (const [sig, h] of handlers) process.removeListener(sig, h); }
+  return off;
 }
 
 /** A Writable sink forwarding to `stdout` with backpressure without ever calling `stdout.end()`. */
@@ -491,13 +512,17 @@ function receiveFile(origin, method, route, { expectedContentType, output, overw
 
         let tmpPath = null;
         let ws = null;
+        let releaseSignals = () => {};
         let sink;
         if (output !== null) {
           tmpPath = path.join(path.dirname(output), `.${path.basename(output)}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
-          activeCleanup = () => {
+          const removeTemp = () => {
             if (ws) { try { ws.destroy(); } catch { /* best effort */ } ws = null; }
             try { fs.rmSync(tmpPath, { force: true }); } catch { /* best effort */ }
           };
+          const signalsOff = removeOnSignal(removeTemp);
+          activeCleanup = () => { signalsOff(); removeTemp(); };
+          releaseSignals = signalsOff;
           ws = fs.createWriteStream(tmpPath, { flags: 'wx', mode: 0o600, highWaterMark: 64 * 1024 });
           sink = ws;
         } else {
@@ -535,6 +560,7 @@ function receiveFile(origin, method, route, { expectedContentType, output, overw
             try {
               placeFile(tmpPath, output, overwrite);
               activeCleanup = null;
+              releaseSignals();
             } catch (placeErr) {
               runCleanup();
               rejectOnce(placeErr instanceof Usage || placeErr instanceof Failed
