@@ -321,6 +321,40 @@ The page suite's harness gains four pieces:
 
 At the `test:` commit, the page suite fails WP13 alone, at blocking 1 and non-blocking 1 to 3. Its placement checks for non-blocking 4 pass already: the code places the hint from its row's column, and WP13 now shows that it does. WP12's tighter checks pass already too. The lib suite and `list-set-links` are unchanged.
 
+### Review round 4's asks (2026-12-21, David chose "Fix findings first")
+
+Review round 4 (the same file, section "Round 4 (2026-12-21)") passed, with six non-blocking findings. David asked for all six to be fixed. Each code fix gets a case first, in a `test:` commit of its own:
+
+| Finding | Case | What it pins |
+|---|---|---|
+| Non-blocking 1: the hint closes once its row's middle is hidden, past the guide's words | none | a deviation: listed below, for Loom |
+| Non-blocking 2: Node couldn't reach the box check or the top-bar check | WP14 | the harness's `elementFromPoint` and `closest`: a scroll that takes the row past the box's foot, still in the window, closes its hint; so does one that puts the row's middle under a top bar, inside the window and the box |
+| Non-blocking 3: the box shrinking with nothing scrolled leaves the hint under a hidden row | WP14 | while the hint is open, its row's scroll box is watched for a change of size; a change that leaves the row inside keeps the hint, and one that ends the box over the row closes it |
+| Non-blocking 4: a style prop could come back beside the direct writes | WP14 | the hint carries no `top` or `left` in a style prop |
+| Non-blocking 5: listener cleanup not pinned | WP14 | once the hint closes, the page has the scroll and resize listeners it had before the hint opened, and no watcher on the box |
+| Non-blocking 6: wording | none | WP12's title and message say "the column that holds its set's button and "Open {other}""; the suite's header lists WP12, WP13, WP14 in order; the harness comment says a place that lost its ref for a commit gets a fresh node too. Checked by reading |
+
+The timing before the paint stays checked by reading: the harness runs a layout effect as an effect.
+
+The page suite's harness gains four pieces:
+- a ResizeObserver that keeps its callback and targets, and `boxResized(p, target)`, which calls the live ones watching it. None is called on `observe`, so no other component's watcher moves;
+- a ref node contains itself;
+- `closest(selector)` gives what `p.closestFor(element, selector)` gives;
+- `liveNodeOf(p, pick)` finds a live element's node, for a case's own `document.elementFromPoint`.
+
+At the `test:` commit, the page suite fails WP14 alone, at non-blocking 3. Its other checks pass already: they pin what round 3's fix does. The lib suite and `list-set-links` are unchanged.
+
+#### Deviations to record on Loom (A12.16.d)
+
+From round 1 (non-blocking 10, and blocking 1's choice) and rounds 3 and 4:
+- The lib's signatures beyond ADR Decision 5: `listLine(selection, names, conceptName, n)` returns `{ count, sentence }`; `emptyLine(selection, names, conceptName)`; `tally` also returns `isNone`; `indexSets` skips a superset whose `supersetOf` names this concept.
+- The list's filter, both ways round 1 offered: it clears when the selection changes, and it filters only while its box shows.
+- The count's hint, against the guide's words (workspace section: the hint "opens under the tag" and "stays open while the pointer is over the tag or the hint"):
+  - on a row with "Open {other}", it opens under that link, placed from the column that holds the button and the link;
+  - it stays open over "Open {other}", which stands between the button and the hint;
+  - it opens over the column when the window has no room under it, which follows from "A hint must open clear of any box that clips";
+  - it closes once its row's middle no longer shows (out of the window or its box, or under the top bar), on a scroll, a resize, or the box changing size.
+
 ## Edge cases
 
 - [x] Empty: a concept with no sets below its superset (WP3), no elements (WP5), an empty selection (WP5).
