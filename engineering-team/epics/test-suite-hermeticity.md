@@ -65,6 +65,12 @@ trustworthy, and it is the one that had degraded furthest.
    inside a search's expansion with a 1 s bound on one call, set on this Mac. CI runs that call 3.5 to
    5 times slower, so the check failed a markdown-only pull request at 1,236 ms (2026-12-21). Ledger
    row `2026-12-21-ci17g-wall-clock-bound-flake`. A Bug. Also numbered past #2.
+8. **key-new-profile-keeps-its-entry** — the named-profiles suite's NP11b found the external CLI
+   counting on time: a `key new --profile` run read its entry back 100 ms after writing `config.json`,
+   assuming every other run had written by then. On CI one run's write landed later and dropped a
+   profile whose run had exited 0 (2026-12-21). Every CLI write of `config.json` now takes a lock
+   (ADR `test-suite-hermeticity/0006`). Ledger row `2026-12-21-np11b-profile-dropped-under-load`. A
+   Bug. Also numbered past #2.
 
 ## Out of scope (whole epic, unless a later story says otherwise)
 

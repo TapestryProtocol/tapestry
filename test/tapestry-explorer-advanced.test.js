@@ -18,6 +18,15 @@
  *
  * EXPECTED NOW (pre-implementation): AP1 to AP9 FAIL because "Advanced" is plain text, no page answers
  * ?advanced=properties, and graph describe-properties does not exist.
+ *
+ * Story node-reduction #1 (ADR node-reduction/0001 Decisions 6 and 7; plan
+ * engineering-team/stories/node-reduction/1-readiness-checklist.test-plan.md): the third tab "Node reduction" keeps
+ * its place in the tab row (AP3), and its placeholder sentence X269 is retired, so W() no longer reads it. AP11 holds
+ * the tab row on ?advanced=reduction, the placeholder gone and the tab's one read, graph check-reduction-readiness;
+ * test/tapestry-explorer-node-reduction.test.js holds the checklist itself. makeFetch answers that read with a word
+ * that has no JSON Schema.
+ * EXPECTED NOW for that story: AP11 fails, since the tab still shows the placeholder and reads nothing; every other
+ * test passes.
  */
 
 const fs = require('fs');
@@ -103,6 +112,8 @@ const SCHEMA_NAME = 'JSON schema for the concept of written content';
 const ROUTE_TEXT = `concepts.c-${K.dog}.elements`;
 const LONG_VALUE = `${'v'.repeat(300)}TAIL_TEXT`;
 const LONG_DESC = `${'d'.repeat(80)}MORE`;
+// The placeholder tab's sentence, X269 until story node-reduction #1 retired it (ADR node-reduction/0001 Decision 7).
+const PLACEHOLDER = 'Node reduction is not built yet. This tab is a placeholder.';
 
 const POV = { name: 'everyone', observer: null, cutoff: null, scored: null };
 const ok = (data) => ({ __status: 200, body: { success: true, data } });
@@ -248,6 +259,8 @@ function makeFetch(overrides = {}) {
     'list-node-fields': (q) => ok({ node: q.get('node'), pov: POV, header: false, json: 'missing', concepts: [], sections: {}, schemas: [], enumerated: [] }),
     'list-node-concepts': (q) => ok({ node: q.get('node'), pov: POV, concepts: [], wordTypes: null }),
     'check-node': (q) => ok({ node: q.get('node'), pov: POV, checks: [] }),
+    // Story node-reduction #1: the tab "Node reduction" reads its checklist (ADR node-reduction/0001 Decision 1).
+    'check-reduction-readiness': (q) => ok({ node: q.get('node'), pov: POV, json: 'held', word: { outcome: 'unchecked', cause: 'no-schemas', failing: 0, unchecked: 0, total: 0 }, schemas: [] }),
     'list-node-links': (q) => ok({ node: q.get('node'), pov: POV, targets: [] }),
     resolve: (q) => ok({ candidate: { tapestryKey: q.get('node'), name: 'Rover' } }),
   };
@@ -622,7 +635,7 @@ test('AP2 [AC1, AC2]: a tag node, a person node, a placeholder and a node outsid
   }
 });
 
-test('AP3 [AC2]: a word\'s Advanced has a tab row named L4 with "Neo4j properties" in view and "Stored JSON" as a link to ?advanced=stored; /relationships?advanced=properties and unknown values open "Neo4j properties"', async () => {
+test('AP3 [AC2]: a word\'s Advanced has a tab row named L4 with "Neo4j properties" in view, "Stored JSON" as a link to ?advanced=stored and "Node reduction" as a link to ?advanced=reduction; /relationships?advanced=properties and unknown values open "Neo4j properties"', async () => {
   const w = W();
   for (const at of [advancedAddress(K.schema), `${advancedAddress(K.schema).replace('advanced=properties', 'advanced=unknown')}`, `/explorer/node/${K.schema}/relationships?advanced=properties`]) {
     await withPage({ at }, async (p) => {
@@ -634,6 +647,9 @@ test('AP3 [AC2]: a word\'s Advanced has a tab row named L4 with "Neo4j propertie
       const storedLinks = linksNamed(tabs, w.X198[1]);
       assert(storedLinks.length === 1 && qOf(storedLinks[0].props.href).get('advanced') === 'stored' && !storedLinks[0].props['aria-current'],
         `AP3 (${at}): "${w.X198[1]}" is a link to ?advanced=stored (story 18); got ${show(storedLinks.map((a) => a.props))}`);
+      const reductionLinks = linksNamed(tabs, w.X198[2]);
+      assert(reductionLinks.length === 1 && qOf(reductionLinks[0].props.href).get('advanced') === 'reduction' && !reductionLinks[0].props['aria-current'],
+        `AP3 (${at}): "${w.X198[2]}" is a link to ?advanced=reduction, the third tab; got ${show(reductionLinks.map((a) => a.props))}`);
       assert(rowOf(p.env.tree, w.X199[0]) && !linksNamed(p.env.tree, w.X126[1]).length, `AP3 (${at}): "Neo4j properties" shows, not the Relationships tab`);
     });
   }
@@ -797,6 +813,29 @@ test('AP8 [AC7]: reading shows "Reading this node…"; a failed read shows X43 a
   }
   await withPage({ at: advancedAddress(K.schema), answers: { 'list-validation-nodes': R403 } }, async (p) => {
     assert(p.status.includes(403) && !p.f.calls.some((c) => c.kind === 'describe-properties'), `AP8: the refusal stands before Advanced reads anything (${show(p.f.calls.map((c) => c.kind))})`);
+  });
+});
+
+test('AP11: a word\'s Advanced at ?advanced=reduction has "Node reduction" in view and "Neo4j properties" as a plain link back; the placeholder sentence is gone and the tab reads graph check-reduction-readiness, not describe-properties (story node-reduction #1; test/tapestry-explorer-node-reduction.test.js holds its checklist); a node that is not a word opens "Neo4j properties" there, with no checklist read', async () => {
+  const w = W();
+  await withPage({ at: advancedAddress(K.schema, { tab: 'reduction' }) }, async (p) => {
+    const tabs = navNamed(p.env.tree, fill(w.L4, { name: SCHEMA_NAME }));
+    assert(tabs, 'AP11: the tab row stands on a word\'s Node reduction');
+    const cur = linksNamed(tabs, w.X198[2]);
+    assert(cur.length === 1 && cur[0].props['aria-current'] === 'page' && qOf(cur[0].props.href).get('advanced') === 'reduction',
+      `AP11: "${w.X198[2]}" is the tab in view; got ${show(cur.map((a) => a.props))}`);
+    const props = linksNamed(tabs, w.X198[0]);
+    assert(props.length === 1 && !props[0].props['aria-current'] && isAdvancedHref(props[0].props.href, K.schema), `AP11: "${w.X198[0]}" is a plain link back; got ${show(props.map((a) => a.props))}`);
+    assert(!body(p).includes(PLACEHOLDER), `AP11: the placeholder sentence "${PLACEHOLDER}" is gone (ADR node-reduction/0001 Decision 7: X269 is retired, and the checklist takes its place)`);
+    assert(!rowOf(p.env.tree, w.X199[0]), 'AP11: no Neo4j properties field list on Node reduction');
+    const kinds = p.f.calls.map((c) => c.kind);
+    assert(kinds.filter((k) => k === 'check-reduction-readiness').length === 1 && !kinds.some((k) => k === 'describe-properties' || k === 'describe-stored-json'),
+      `AP11: the tab sends graph check-reduction-readiness once, and neither describe-properties nor describe-stored-json (ADR node-reduction/0001 Decision 6); sent ${show(kinds)}`);
+  });
+  await withPage({ at: advancedAddress(K.outside, { tab: 'reduction' }) }, async (p) => {
+    const kinds = p.f.calls.map((c) => c.kind);
+    assert(rowOf(p.env.tree, w.X199[0]) && kinds.includes('describe-properties'), `AP11: a node that is not a word opens Neo4j properties on ?advanced=reduction; sent ${show(kinds)}`);
+    assert(!kinds.includes('check-reduction-readiness') && !body(p).includes(PLACEHOLDER), `AP11: and sends no checklist read, and shows no placeholder; sent ${show(kinds)}`);
   });
 });
 
