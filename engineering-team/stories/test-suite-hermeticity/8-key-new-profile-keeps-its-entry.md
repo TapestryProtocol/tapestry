@@ -132,3 +132,29 @@ None ran the full `npm test`. Logs and scripts are in the worktree's `tmp/np11b/
   - `identity.js`'s header and its lock section's comments name ADR 0006, and NP18 still passes on the header;
   - the CLI's README lists `config.json.lock` under What it keeps.
 - **AC7** waits on the pull request's own CI run.
+
+### Round 2 (2026-12-21, after review round 1)
+
+Review round 1 asked for two test changes and found more without blocking; the owner chose to fix them all first. ADR 0006 Amendment 1 (`bbea45ce4`) records the choices, the tests are `d5eb7fa93`, and the code `562a917d6`. Logs and scripts are in `tmp/np11b/round2/`, run through the same safe wrapper.
+
+- **The new suite, idle:** 8 of 8 in 12 s (`round2/after-fix.log`). Before the code change it gave 6 and 2, CL7 and CL8 failing for the reasons they name (`round2/before-fix.log`). The guards CL6, CL5's new check and CL3's pid guard each fail when a scratch edit takes their guard out (the test plan's Round 2).
+- **AC2 again, on the final code** (`tmp/np11b/scripts/ac2-round2.sh`, `round2/ac2-round2.out`):
+  - held 1 s, 10 trials; held 150 ms, 20 trials; idle, 30 trials; busy efficiency cores, 30 trials: 0 failed each, 0 profiles dropped;
+  - on busy efficiency cores, the named-profiles suite three times: 20 of 20 each time, NP11b passing, in 151, 144 and 142 s;
+  - on busy efficiency cores, the new suite three times: 8 of 8 each time, in 22, 24 and 22 s.
+- **The scoped gate,** derived from the final diff, the same 58 entries as round 1's review gate. Its record, `20261221T160204Z-92299-b3e1 [ste8-review-r2]` on `562a917d+dirty`: 5,611 passed, 3 failed, 91 skipped, 334 suites.
+  - The three failures are `router-stream-limit-on-connect` P1–P3, which fail on this Mac's BSD `sed` whatever the branch.
+  - `+dirty` is the link to a sibling worktree's MCP install, whose lock file is the same, for `mcp-server` (52 of 52); the link was removed afterwards. The epic file's story list was changed after the gate started, and is committed with this Evidence.
+  - `safebin:` 3: the stub `docker` refusing the live probes of `operational-direction`, `attach-the-world` and `break-a-goal-into-pieces`, whose live parts skipped.
+- **After the independent check of this round,** which found nothing blocking:
+  - Amendment 1's own-token sentence is narrowed to a `link` (`c82ff3503`). A `wx` open that reports `EEXIST` though it succeeded is recorded instead, as leaving an empty lock.
+  - CL6's holder now starts first, so the mover's 10 s wait doesn't cover the holder's start-up. CL7 runs with hard links only (`fea30aed0`). No code changed.
+  - The suite: 8 of 8 (`round2/after-check-fixes.log`).
+  - On busy efficiency cores, three times: 8 of 8 each, in 20, 22 and 23 s (`round2/ac2-round3.out`).
+  - CL6 fails with the put-back taken out of HEAD's code, and CL7 fails with the own-token rule taken out (`round2/r3-mutant-*.log`).
+  - The CL3 guard's ending is saved: the round-1 suite was killed by SIGKILL, and this suite exited 0 (`round2/cl3-guard-r3.out`).
+  - Only this suite loads the preload, so the scoped gate's other suites are untouched by these changes.
+- **Records:**
+  - the epic's Stories list names this story, which Planning left out;
+  - ADR 0090 Decision 7 step 4 names the `updateConfig` call;
+  - the ledger row's pointer says the logs are copied.
