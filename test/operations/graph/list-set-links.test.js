@@ -6,6 +6,9 @@
  *   Story: engineering-team/stories/tapestry-explorer-change/9-sets.md (AC1's rows, AC4's take-out lines)
  *   ADR:   engineering-team/decisions/tapestry-explorer-change/0009-sets.md (Decision 1)
  *   Plan:  engineering-team/stories/tapestry-explorer-change/9-sets.test-plan.md (LK1 to LK12)
+ *   And:   engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.md, ADR
+ *          engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md Decision 4, and its plan
+ *          (LK3's supersetOf, LK14)
  *
  * Stack-free: the real catalog over test/helpers/cypherGraphFake.js (delete-set's statements need the Cypher engine), on test/helpers/classThreadSeed.js's unlinkSetGraph()
  * (its header draws it), with firmware's concept-header concept added (delete-set refuses not-installed without it)
@@ -25,7 +28,8 @@
  *   LK1  the declaration: a GET read for the owner and admins with the inputs concept, cursor and limit (no pov), its
  *        refusals, /docs; its description names no story, task or ADR
  *   LK2  the rows: for each concept, exactly list-sets' rows, in the same tapestryKey order, with the same total
- *   LK3  a row is { tapestryKey, kind, core, deleteRefused, links }, each link { parent, firmware, peer, parentRefused }; the links'
+ *   LK3  a row is { tapestryKey, kind, core, deleteRefused, links, supersetOf }, each link { parent, firmware, peer,
+ *        parentRefused }, each supersetOf entry { tapestryKey, name }; the links'
  *        parents are the keys of list-sets' `inside`, each once, in tapestryKey order with a holder that has no key last
  *   LK4  kind and core, by hand: Indoor pets a set, not core; Card set A other; Wolves a superset, core
  *   LK5  firmware links, by hand: firmware's superset ─▶ organization-by-monetization and organization-by-monetization ─▶
@@ -48,6 +52,9 @@
  *   LK13 a set with more than 10,000 relationships of its own reads deleteRefused too-many-relationships, as delete-set's
  *        dry run refuses it, and one under the bound reads as before (review 1, NB6); a link from a card set, which only an
  *        import makes, reads parentRefused not-a-parent, as unlink-set refuses it (review 1, NB9)
+ *   LK14 supersetOf (ADR concept-sets-workspace/0003 Decision 4): Wolves, the wolf concept's superset that mammal's thread
+ *        reaches, names the wolf header; Mammals names the mammal header; a set and a card set name none; with a second
+ *        header pointing to Wolves through IS_THE_CONCEPT_FOR, both, A to Z by name; the declared row describes it
  *
  * EXPECTED at Test Design: every test fails at the missing src/operations/catalog/graph/list-set-links.js (each asks
  * for it before reading an answer); LK12 also at the missing ./_setTarget.js.
@@ -76,7 +83,8 @@ const ADR = 'ADR tapestry-explorer-change/0009';
 const PEER = 'ee'.repeat(32);
 const PROP = CT.PROP;
 const CONCEPTS = ['pet', 'mammal', 'fw:nostr-relay', 'collection', 'garden'];
-const ROW_KEYS = ['core', 'deleteRefused', 'kind', 'links', 'tapestryKey'];
+const ROW_KEYS = ['core', 'deleteRefused', 'kind', 'links', 'supersetOf', 'tapestryKey'];
+const ADR3 = 'ADR concept-sets-workspace/0003';
 const LINK_KEYS = ['firmware', 'parent', 'parentRefused', 'peer'];
 const ANSWER_KEYS = ['concept', 'cursor', 'sets', 'total'];
 const OBM = 'fw:nostr-relay/sets/organization-by-monetization';
@@ -291,13 +299,14 @@ test('LK2: for each concept, the rows are exactly list-sets\' rows, in the same 
   }
 });
 
-test('LK3: a row is { tapestryKey, kind, core, deleteRefused, links }; each link { parent, firmware, peer }; the links\' parents are list-sets\' inside keys, once each, in tapestryKey order, a holder with no key last', () => {
+test('LK3: a row is { tapestryKey, kind, core, deleteRefused, links, supersetOf }; each link { parent, firmware, peer }; the links\' parents are list-sets\' inside keys, once each, in tapestryKey order, a holder with no key last', () => {
   for (const c of CONCEPTS) {
     const d = ok(c);
     const inside = new Map(main().a.req(`sets-${c}`).body.data.sets.map((r) => [r.tapestryKey, r.inside]));
     for (const r of d.sets) {
       assert(same(Object.keys(r).sort(), ROW_KEYS), `${c}: a row holds ${ROW_KEYS.join(', ')}; got ${show(Object.keys(r))}`);
       assert(['set', 'superset', 'other'].includes(r.kind) && typeof r.core === 'boolean' && (r.deleteRefused === null || typeof r.deleteRefused === 'string'), `${c}: kind, core and deleteRefused are typed; got ${show(r)}`);
+      assert(Array.isArray(r.supersetOf) && r.supersetOf.every((h) => h && same(Object.keys(h).sort(), ['name', 'tapestryKey'])), `${c}: supersetOf is a list of { tapestryKey, name } (${ADR3} Decision 4); got ${show(r.supersetOf)}`);
       for (const l of r.links) {
         assert(same(Object.keys(l).sort(), LINK_KEYS), `${c}: a link holds ${LINK_KEYS.join(', ')}; got ${show(l)}`);
         assert(typeof l.firmware === 'boolean' && (l.peer === null || typeof l.peer === 'string'), `${c}: firmware is a boolean and peer a key or null; got ${show(l)}`);
@@ -477,6 +486,40 @@ test('LK13: a set with more than 10,000 relationships of its own reads too-many-
     if (u !== 'not-a-parent') wrong.push(`unlink-set of Indoor pets from Card set A refuses not-a-parent; got ${show(u)}`);
   }
   assert(wrong.length === 0, `LK13 (${ADR} Decision 1, the same answer; review 1, Non-blocking 6 and 9): ${wrong.join('; ')}`);
+});
+
+test('LK14: supersetOf names the concept headers that point to the node through IS_THE_CONCEPT_FOR: Wolves the wolf header, Mammals the mammal header, a set and a card set none; two headers A to Z by name; the declared row describes it', () => {
+  needDecl();
+  const { g, k } = main();
+  const nameOf = (key) => { const n = g.state.nodes.find((x) => x.props.tapestryKey === key); return n ? n.props.name : null; };
+  const wrong = [];
+  const want = (got, expect, what) => { if (!same(got, expect)) wrong.push(`${what}: supersetOf ${show(got)}, want ${show(expect)}`); };
+  want(row('mammal', 'Wolves').supersetOf, [{ tapestryKey: k.wolf, name: nameOf(k.wolf) }], 'Wolves, the wolf concept\'s superset, which mammal\'s thread reaches');
+  want(row('mammal', 'Mammals').supersetOf, [{ tapestryKey: k.mammal, name: nameOf(k.mammal) }], 'Mammals, mammal\'s own superset');
+  want(row('pet', 'Pets').supersetOf, [{ tapestryKey: k.pet, name: nameOf(k.pet) }], 'Pets, pet\'s own superset');
+  want(row('pet', 'Indoor pets').supersetOf, [], 'Indoor pets, a set');
+  want(row('pet', 'Card set A').supersetOf, [], 'Card set A, a card set');
+  want(row('mammal', 'Pack animals').supersetOf, [], 'Pack animals, a set');
+  // A copy of the seed in which a second header, lupine, also points to Wolves: both, A to Z by name.
+  const g2 = seedGraph();
+  g2.node('lupine', ['NostrEvent', 'ListHeader', 'ConceptHeader'], { uuid: `39998:${CT.TA}:lupine`, name: 'lupine', pubkey: CT.TA, kind: 39998, id: 'cd'.repeat(32), created_at: 1763000000 });
+  g2.rel('IS_THE_CONCEPT_FOR', 'lupine', 'Wolves');
+  const x = harness(g2, tmp('list-set-links-two-headers-'), [get('mammal', { concept: g2.keys.mammal, limit: 200 }), sets('sets', { concept: g2.keys.mammal, pov: 'everyone', limit: 200 })]);
+  const d = x.a.req('mammal');
+  if (d.status !== 200) wrong.push(`with two headers, mammal answers 200; got ${d.status} ${show(d.body).slice(0, 300)}`);
+  else {
+    const wolves = d.body.data.sets.find((r) => r.tapestryKey === g2.keys.Wolves);
+    want(wolves && wolves.supersetOf, [{ tapestryKey: g2.keys.lupine, name: 'lupine' }, { tapestryKey: g2.keys.wolf, name: 'wolf' }], 'Wolves with a second header, lupine');
+    const listed = x.a.req('sets').body.data.sets.map((r) => r.tapestryKey);
+    if (!same(d.body.data.sets.map((r) => r.tapestryKey), listed)) wrong.push('with two headers, the rows are still list-sets\' rows, in its order');
+  }
+  const child = spawnSync(process.execPath, ['-e', `process.stdout.write('RESULT:' + JSON.stringify(require(${JSON.stringify(DECL)}).result))`], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp('list-set-links-result-3-')) });
+  const result = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
+  const rowSchema = result && result.schema && result.schema.properties && result.schema.properties.sets && result.schema.properties.sets.items;
+  const field = rowSchema && rowSchema.properties && rowSchema.properties.supersetOf;
+  if (!field || field.type !== 'array' || !(rowSchema.required || []).includes('supersetOf')) wrong.push(`the declared row describes supersetOf as a required array; got ${show(field)} and required ${show(rowSchema && rowSchema.required)}`);
+  else if (!field.items || !field.items.properties || !field.items.properties.tapestryKey || !field.items.properties.name) wrong.push(`each supersetOf entry is declared { tapestryKey, name }; got ${show(field.items)}`);
+  assert(wrong.length === 0, `LK14 (${ADR3} Decision 4): ${wrong.join('; ')}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

@@ -619,6 +619,13 @@ const suites = [
   // tapestry-explorer-change-lib.test.js (CL38 to CL44, CW8); the read list-set-links has its own suite,
   // test/operations/graph/list-set-links.test.js. Stack-free.
   { file: 'tapestry-explorer-sets-change.test.js' },
+  // concept-sets-workspace #3 (ADR concept-sets-workspace/0003): the Sets tab's Tree view. Its pure rules (the address's
+  // view and select, the outline, the counts, the matching, the words CH400 to CH419 and the wiring) are in
+  // tapestry-explorer-sets-workspace-lib.test.js (WA, WL, WW, WM); the page, rendered in Node through
+  // test/helpers/jsxRender.js with react-virtuoso stubbed, is in tapestry-explorer-sets-workspace.test.js (WP).
+  // list-set-links' supersetOf is LK14 of test/operations/graph/list-set-links.test.js. Stack-free.
+  { file: 'tapestry-explorer-sets-workspace-lib.test.js' },
+  { file: 'tapestry-explorer-sets-workspace.test.js' },
   // tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015): make a concept. The form's own rules in
   // src/lib/explorerChange.js (conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine, the
   // refused answer's input and holder) and the words CH2 and CH144 to CH158; then "New concept" on the whole graph's

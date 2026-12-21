@@ -1,0 +1,343 @@
+# Test Plan: Story 3 — The sets workspace for looking: the tree, the selection and the list
+
+**Story:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.md`
+**ADR:** `engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md`
+**Date:** 2026-12-20
+
+Every suite here is stack-free. The pure rules are tested by requiring `src/lib/explorerSetsWorkspace.js` and `src/lib/explorerAddress.js`. The page is mounted in Node through `test/helpers/jsxRender.js`, as the Explorer's page suites mount it: `explorerRoutes.jsx` at an address, over a fake `fetch`, with `react-virtuoso` stubbed. `graph list-set-links` runs the real catalog over `test/helpers/cypherGraphFake.js`, as its suite does today. Every expected string is read at run time from `product-team/guides/tapestry-explorer-design-words.md`, never typed into a test.
+
+## Coverage map
+
+Three suites are new or extended, and three page suites are re-aimed:
+- `test/tapestry-explorer-sets-workspace-lib.test.js` (new): WA, WL, WW and WM. It covers the pure rules, the address, the words and the wiring.
+- `test/tapestry-explorer-sets-workspace.test.js` (new): WP, the page in Node.
+- `test/operations/graph/list-set-links.test.js` (extended): LK3 updated, LK14 new.
+- Re-aimed (RA): `tapestry-explorer-concept`, `-panels` and `-sets-change`.
+
+| Criterion | Tests | File | Level |
+|---|---|---|---|
+| AC1 Tree opens, Table unchanged | WP1; WA1, WA3; WM2; RA1–RA3 (today's Table cases run on the Table address and still pass) | page, lib, re-aimed suites | page / unit |
+| AC2 A link reopens the same view | WP2; WA2, WA3; WL9 | page, lib | page / unit |
+| AC3 The tree agrees with the graph | WP3; WL1–WL8; LK14 | page, lib, list-set-links | page / unit / operation |
+| AC4 Selecting lists exactly the matching | WP4; WL10, WL11 | page, lib | page / unit |
+| AC5 Each element with its sets, nothing to change | WP5; WL13 | page, lib | page / unit |
+| AC6 Bulk reads only; word loads in full | WP6, WP8; WL14 | page, lib | page / unit |
+| AC7 Keyboard, narrow, Light and Dark, approved words | WP7; WW1; WM3 | page, lib | page / unit / source |
+| ADR Decision 4 (`supersetOf`) | LK3, LK14 | list-set-links | operation |
+
+### `test/tapestry-explorer-sets-workspace-lib.test.js`
+
+**The address** (`src/lib/explorerAddress.js`, ADR Decision 2):
+- **WA1** `SETS_VIEWS` is `['tree', 'table']`. `setsViewOf` reads `view=table` as table, and no `view`, an empty one or any other value as tree.
+- **WA2** `setsSelectionOf` gives the `select` tokens split on ".", in order: `{k1}.{k2}` gives `[k1, k2]`, `none` gives `['none']`, and no `select` or an empty one gives `[]`.
+- **WA3** `setsPath(key, { view, select }, search)`:
+  - Tree with the superset gives exactly `/explorer/concept/{key}/sets`.
+  - `select` joins its keys with "." in the order given, and `['none']` writes `select=none`.
+  - `view: 'table'` writes `view=table`, and Tree writes no `view`.
+  - It keeps every other parameter of `search` (`graph`, `route`, `filter`, `sort`, `dir`, `page`) and their order. It replaces only `view` and `select`, and removes `select` for the superset's selection.
+
+**The tree's rules** (`src/lib/explorerSetsWorkspace.js`, ADR Decision 5). The fixture is a hand-built concept "pets":
+- Pets is the superset, holding Indoor, Outdoor, "shared" (written lowercase, so the order's case rule shows) and Wild.
+- Indoor holds Cats and Dogs; Cats holds Kittens; Outdoor holds Dogs too, so Dogs has two parents.
+- "shared" also sits inside Garden, a set of another concept, not in the walk.
+- Kittens holds Cats, a loop back to its parent.
+- Wild is the superset of the concept "wildlife", and holds Foxes.
+
+Its eleven elements cover direct-in-superset, no set, one set, two sets and nested membership. Fully open, the outline has 12 rows; the expected counts and matches were checked by a brute-force count before they went into the suite.
+
+- **WL1** `indexSets`:
+  - `superset` is the row with `superset: true`.
+  - `kids` gives each set's children A to Z by name, as `explorerConcept.byName` orders them (case-insensitive, then as written, then by key; a null name last).
+  - `others` holds Wild only, mapped to `{ tapestryKey, name }` of wildlife's header from its `supersetOf[0]`, because its links row has `kind: 'superset'`.
+  - With `linkRows` null, `others` is empty.
+- **WL2** `outlineRows` with only the superset's place open draws, in order:
+  1. the superset's row (`kind: 'superset'`, level 0);
+  2. the no-set row (`kind: 'none'`, level 0);
+  3. Indoor, Outdoor, "shared" and Wild at level 1, A to Z, each `isOpen` false, with `hasKids` true where it has children and false where it has none.
+
+  Each `place` is the keys from the superset joined by "/".
+- **WL3** With every place on the way open:
+  - Dogs stands under Indoor and under Outdoor. Under Indoor its `alsoInside` names Outdoor, and under Outdoor it names Indoor.
+  - "shared"'s `alsoInside` names Garden, a holder outside the walk; Cats under Indoor names Kittens.
+  - Cats under Kittens is a `loop` row: `hasKids` false, and no row under it. No other row is a loop.
+- **WL4** Wild carries `other` = wildlife's `{ tapestryKey, name }`. Opened, it holds Foxes at the next level.
+- **WL5** Filter text "dog", any case, draws the superset's row, the no-set row, and every path to Dogs: Indoor then Dogs, and Outdoor then Dogs, those ancestors shown open. It draws no other set row. `open` is the same object, unchanged, before and after. Text matching nothing draws only the first two rows.
+- **WL6** `outlineSize(index, cap)` counts every row with every set open, repeats and loop rows included: 12 on the fixture. It returns `cap` when the count reaches it. A superset with 8 sets (10 rows) and one with 9 (11 rows) lie on either side of the filter box's rule.
+- **WL7** `tally`:
+  - `all` counts each element once.
+  - `none` counts the elements with no direct set but the superset, one with an empty `sets` included.
+  - `direct(Dogs)` counts the elements whose `sets` hold Dogs.
+  - `total(Indoor)` counts each element in Indoor, Cats, Kittens or Dogs once, even an element directly in both Cats and Dogs.
+  - The loop doesn't make it run forever, and doesn't count anything twice: Cats and Kittens each total the same three elements.
+  - Garden, outside the index, takes no count.
+- **WL8** On the fixture, every set's `direct` equals the fixture's `list-sets` `elements` for that set. The fixture is built so they must agree.
+- **WL9** `settleSelection`:
+  - `[]` gives the superset.
+  - `[Dogs, Cats]` gives sets `[Dogs, Cats]`.
+  - An unknown key drops, and so does the superset's own key.
+  - `[Dogs, Dogs, Cats]` gives `[Dogs, Cats]`.
+  - `['none']` gives the no-set row.
+  - `['none', Dogs]` gives `[Dogs]`.
+  - Only unknown keys give the superset.
+- **WL10** `selectAlone(k)` gives `[k]`.
+  - `toggleSet` adds at the end and takes out in place.
+  - Taking the last set out gives the superset.
+  - Toggling while the superset or the no-set row is selected gives the set alone.
+- **WL11** `matching`:
+  - One set lists the elements in it or in a set below it.
+  - Two sets list the elements every selected set holds, directly or through a set below.
+  - The superset lists every element, and the no-set row lists `none`'s elements.
+  - Each result is in `byName`'s order and holds no element twice.
+- **WL12** `modKey` gives "⌘" for a platform naming a Mac, iPhone or iPad, and "Ctrl" for Windows, Linux, an empty string or undefined.
+- **WL13** The word builders equal the words file's forms, filled:
+  - `alsoInsideLine`: one, two and more parents, for CH403;
+  - `countHint`: sets below, no sets below, the superset and the no-set row, for CH405;
+  - `listTitle`: the superset, one set, several sets joined by " ∩ " in selection order, and the no-set row, for CH412;
+  - `listLine`: the count line by selection, for CH413;
+  - `emptyLine`: one set, several sets and the no-set row, for CH415.
+- **WL14** At word's size (a generated concept of 269 sets nested four deep, with some two-parent sets, and 2,929 elements), `tally` and `matching` give the right totals, against a count by brute force in the test, for the superset, two deep sets and a two-set selection. No time bound: the browser check times the real load.
+
+**Words and wiring:**
+- **WW1** `WORDS` holds CH400–CH419, each equal to the words file's row: the quoted strings in order, as an array where the row has several.
+- **WM1** `src/lib/explorerSetsWorkspace.js` is pure CJS that touches no DOM: no `window`, `document` or `navigator`. It exports every function of ADR Decision 5, and its header names ADR concept-sets-workspace/0003.
+- **WM2** `explorerRoutes.jsx` gives `sets` the element `SetsTab`. `SetsTab.jsx` imports `SetsTable` and renders it for Table with no prop.
+- **WM3** `ui/vite.config.js` aliases `@tapestry/explorerSetsWorkspace` to the module and lists it in `commonjsOptions.include`.
+
+### `test/tapestry-explorer-sets-workspace.test.js` (the page in Node)
+
+The fake `fetch` answers `list-concepts` (the concept page), `list-sets`, `list-elements` and `list-set-links`, with pages and cursors it controls. It records every call, and any other address fails the case.
+
+Its fake graph is its own, and so is its oracle: no expectation comes from `src/lib/explorerSetsWorkspace.js`. pets is the WL shape with two changes:
+- Birds is a set with nothing in it.
+- Kittens holds Indoor, so the loop goes back to a grandparent, where the lib suite's loop goes back to a parent. Between them, the two suites cover both loop shapes.
+
+It has twelve elements. Beside pets stand wildlife, lonely (no set below its superset), bare (no element), ten and eleven (10 and 11 rows fully open, and 10 and 11 elements), crowd (230 elements) and word (the WL14 size). `react-virtuoso`'s `Virtuoso` is stubbed to record its props (`data`, `totalCount`, `customScrollParent`, `useWindowScroll`, `increaseViewportBy`) and to render each item through `itemContent`. `window.matchMedia` is stubbed for wide or narrow.
+
+- **WP1 (AC1)** On the bare Sets path:
+  - The switch shows "Show the sets as" and the links "Tree" and "Table" (CH400), in a group named by CH400's fourth form, filled with the concept's name. "Tree" carries `aria-current="page"` and "Table" none.
+  - The workspace shows: the tree card's title "Sets" and the list's title CH412.
+  - "Table" is a link to `setsPath(key, { view: 'table', select }, search)`. Pressing it pushes, not replaces, and shows today's Sets table: its caption CP4, its column headings, and "New set" (CH10) for the owner. "Table" is then current.
+  - Pressing "Tree" pushes and shows the workspace again.
+  - A selection made before the switch is still in the address after Table and back.
+- **WP2 (AC2)**
+  - `?select={Dogs}` opens with Dogs pressed on both its rows and CH412 naming Dogs.
+  - `?select={Cats}.{Dogs}` names "Cats ∩ Dogs" in that order, and the bar's tags are in that order.
+  - `?select=none` opens the no-set row's list.
+  - `?select={unknown}.{Dogs}` shows Dogs alone, and once the sets read is in, the address is rewritten once with replace to `select={Dogs}`.
+  - `?select={unknown}` shows the superset, with the address rewritten without `select`.
+  - Pressing Cats, then ⌘-clicking Dogs, makes two pushes. Back shows Cats alone, Forward shows both, and neither sends a read.
+- **WP3 (AC3)**
+  - **The tree as it opens:** the superset's row first, caption X183[1] ("superset"), with `all`. Then the no-set row (CH402) with `none`. Then the level-1 sets A to Z, deeper rows closed, each triangle named CH408's first form.
+  - **Opening a row:** pressing Indoor's triangle renames it to CH408's second form and shows Cats and Dogs.
+  - **The special rows:**
+    - Dogs, under Indoor and under Outdoor, shows CH403's one-parent form naming the other.
+    - The loop row shows CH404's caption, has no triangle, and carries CH404's sentence through `aria-describedby`.
+    - Wild shows CH406's caption, and "Open wildlife" links to `setsPath(wildlife)` with a route step. Opened, it shows Foxes.
+  - **Counts:**
+    - Each set's count is `total`.
+    - The set button's accessible name ends with CH405's form, `direct` filled.
+    - The hint opens on focus with the same sentence.
+    - Each count agrees with the fake `list-sets`' `elements` and with the fake list-elements' rows.
+  - **Open rows survive:** opened rows stay open after selecting a set and after typing in the filter, then clearing it.
+  - **The filter box** (X79[3]) is absent with 10 rows when fully open, and present with 11. It keeps parents in view, and reads X80 for no match.
+  - **No sets:** a concept with no set below its superset shows CH409 under the two first rows.
+- **WP4 (AC4)**
+  - A plain press on a set selects it alone. A press with `metaKey` toggles it into the selection, and so does one with `ctrlKey`.
+  - "∩" (CH407, its name filled) is `aria-pressed` while its set is selected, and toggles it.
+  - The superset's row and the no-set row have no "∩", and a press with a modifier on them selects them alone.
+  - Taking the last set out by "∩" selects the superset.
+  - Dogs selected is pressed and tinted (its selected class) on both its rows.
+  - The list holds exactly the expected elements, by key:
+    - Indoor alone: Indoor's, Cats', Kittens' and Dogs' elements;
+    - Cats with Dogs: only the elements both hold;
+    - the superset: every element;
+    - the no-set row: `none`'s elements.
+  - With two sets or more: the bar reads "Selected", then one tag per set in selection order, each × named CH414's second form, then "Clear" named CH414's fourth form. Each × takes its set out, and "Clear" selects the superset.
+- **WP5 (AC5)**
+  - **Head:** the title CH412 and the line CH413, its count the result's size.
+  - **Filter:** the box X79[2] is absent with 10 rows and present with 11, and filters by name. X80 reads for no match.
+  - **Rows**, A to Z. Each row holds:
+    - the name, a link to `nodePath(element, concept)` with the route's `sets` step;
+    - its direct sets but the superset as tags, A to Z. Each tag name is a button named CH419's form, and pressing it selects that set alone;
+    - "Preview" (X69), which opens the preview panel for the element, and is pressed for the previewed element.
+  - **Empty states:** an empty selection shows CH415's title and the form for one set, for several (with "Clear"), or for the no-set row. A concept with no elements shows X107 and X108.
+  - **No change control:**
+    - no button named CH418's form, CH420 or CH421;
+    - no "New set" (CH10);
+    - no `draggable` element;
+    - CH401's drag sentence absent: the tree caption is exactly CH401's second form, {key} filled with `modKey`'s "⌘" or "Ctrl".
+- **WP6 (AC6)**
+  - **The three reads:** `list-sets` (`pov=everyone`), `list-elements` (`sets=true`, `pov=everyone`) and `list-set-links` (no `pov`), each `limit=200`, each followed to its last cursor, each started once.
+  - **No other read:** no request carries a set's or an element's key as `concept`, `set` or `node`. Opening rows, selecting, filtering, pressing a tag and scrolling the stub send none.
+  - **While reading:** X85 for the sets, over five skeleton rows, while the sets read is out. The list's X85 for the elements while its first page is out, then CH416 with {m} after the first page. Each count is a skeleton bar until the last elements page is in.
+  - **A later elements page fails:**
+    - Every count reads X40[0], and the list keeps its rows read so far under CH417 with {m} and X33.
+    - X33 reads the elements again from the first page.
+    - The rows stay until the new last page.
+  - **The first elements page fails:** the list shows X43 for the elements with X33.
+  - **The sets read fails:** the tree card shows X43 for the sets with X33, and no list card. X33 reads the sets alone.
+  - **`list-set-links` fails:**
+    - CH410 with X33 stands over the tree, and Wild draws as a plain set row with no CH406 or "Open" link.
+    - X33 reads the links alone, after which Wild carries CH406.
+  - A 403 on any read goes to the gate.
+- **WP7 (AC7)**
+  - **Tab order:** the DOM order of focusable elements in each card matches the guide's:
+    1. the switch's links;
+    2. the tree's filter box;
+    3. per row: the triangle, the set button, "Open {other}" where it shows, then "∩";
+    4. the list's bar tags and "Clear";
+    5. the list's filter box;
+    6. per row: the name, the tag buttons, then "Preview".
+
+    No row element is focusable itself (no `tabIndex` on a row).
+  - **No shortcuts:** no `onKeyDown` handler in the new files acts on a single printable key.
+  - **Narrow:** with `matchMedia('(max-width: 1023px)')` true:
+    - The tree card's head holds "Hide the sets" (CH411[0]). Pressing it leaves the tree card's head alone, and "Show the sets" (CH411[1]) brings the card back.
+    - The virtualized list uses `useWindowScroll`.
+  - **Wide:** CH411 is absent, and the list's Virtuoso has `customScrollParent`.
+  - **Words:** every text node the workspace draws is a WORDS string, filled, or data from the fake (a name or a count).
+  - **CSS:** the stylesheet's workspace rules give 44 px minimum heights to the row, the triangle, the set button, "∩" and the tag targets. They give a `max-height` of 352 px to the outline under `@media (max-width: 1023px)`. They use no literal colour, only `var(--…)` tokens, so Light and Dark take the same rules.
+- **Choices the ADR left open, as the suite pins them.** The Implementer may change only what is marked free:
+  - A set button's accessible name starts with the set's name and ends with CH405's form, `**` taken out. The separator is free.
+  - A count of one reads W6 ("1 element"), and thousands take a comma, as the Explorer's counts read. WL13 pins the same rule for `listLine`.
+  - "Preview" is named AN1 with the element's name.
+  - Each bar tag is a name button (CH419) and then a × (CH414). The guide's tab order lists "its tags (name, then ×)", and a bar tag "takes the same box".
+  - CH413's count and sentence stand in one element, count first. The joiner is free.
+  - Virtuoso may take `data` or `totalCount`. `increaseViewportBy` may be `480` or `{ top: 480, bottom: 480 }`.
+  - CH404's sentence may be referenced from the loop row's button or from the row.
+  - A ⌘-press on the superset's or the no-set row selects it alone. "∩" while the superset is selected selects that set alone.
+  - Titles are real headings.
+- **WP8 (AC6, word's size)** On the WL14-sized fixture, with pages of 200:
+  - The fake answers 15 element pages, 2 sets pages and 2 links pages, and the page sends exactly those 19 reads.
+  - Selecting the superset hands Virtuoso all 2,929 rows (`data.length`), with `increaseViewportBy` 480 at top and bottom.
+  - A selection of 200 rows or fewer renders plainly, with no Virtuoso.
+  - Pressing deep sets and filtering sends no read.
+
+### `test/operations/graph/list-set-links.test.js`
+
+- **LK3 (updated)** A row is `{ tapestryKey, kind, core, deleteRefused, links, supersetOf }`. Each `supersetOf` entry is `{ tapestryKey, name }`.
+- **LK14 (new)**
+  - Wolves, the wolf concept's superset, which the mammal concept's thread reaches, reads `supersetOf` = `[{ tapestryKey, name }]` of the wolf header.
+  - Mammals, mammal's own superset, names the mammal header.
+  - Indoor pets, a set, reads `[]`, and so does Card set A, a card set.
+  - In a copy of the seed where a second header also points to Wolves through the class thread's initiation, `supersetOf` lists both, A to Z by name.
+  - The field changes no row, order, total or cursor: the rows' keys, without it, are LK2's.
+  - The declared result describes the field, so LK11's validation holds it.
+
+### Re-aims (RA)
+
+The bare Sets path now opens Tree. These page cases mounted it to test the table, so they mount Table's address, `setsPath(key, { view: 'table' })`, and change nothing else:
+
+- **RA1** `tapestry-explorer-concept`: the CG13 and CG14 cases at the Sets address (`custom-nip`, `dog`, `nested`, `physics`, the held and R500 answers, and CG14's `sets` const). CG14's page-2 write keeps checking the pathname and `page`, with `view=table` beside them.
+- **RA2** `tapestry-explorer-panels`: LP-U2's `openApp` address.
+- **RA3** `tapestry-explorer-sets-change`: the `SETS` const.
+
+These stay as they are, because the path they test doesn't change:
+- CG2 and CG7, which check the Sets tab link's `href` and the route;
+- CG4's no-superset redirect and `tapestry-explorer-outside`'s, where no Sets tab mounts;
+- `-place-node`, `-marks`, `-trail` and `-new-concept`, which name `sets` only as a read or a fixture.
+
+After this story merges staging in, once A12.15.c lands, the re-aim is done again in full, per ADR 0003's Consequences:
+- grep every Sets page address in `-sets-change`, `-place-node`, `-trail` and any new A12.15.c suite;
+- re-aim every bare Sets path;
+- put the bare path back in one absence case and show that it fails.
+
+## Edge cases
+
+- [x] Empty: a concept with no sets below its superset (WP3), no elements (WP5), an empty selection (WP5).
+- [x] Unknown and repeated keys in the address (WL9, WP2).
+- [x] Loops and two-parent sets (WL3, WL7, WP3), and a holder outside the walk (WL3, WL7).
+- [x] A failed read at each place: sets, first and later element pages, links (WP6).
+- [x] A superset with two headers (LK14).
+- [x] Concept Graph API unavailable: not applicable. The page reads the graph operations, faked here.
+- [ ] Browser-only checks, recorded at Review: see "Browser checks".
+
+## Test infrastructure
+
+- Test framework: each suite's own runner, as the Explorer suites run (`run()` exported, `node test/<file>`). Registered in `test/registry.js` after `tapestry-explorer-sets-change.test.js`, away from A12.15.c's entries, which follow `tapestry-explorer-top-bar.test.js`.
+- No live stack and no firmware precondition. On this Mac each suite runs through the safe gate wrapper. Never the full `npm test`.
+- Fixtures: built in each suite. The WL fixture, and the word-sized generator shared in shape by WL14 and WP8, live in the suites themselves.
+
+## How to run
+
+```
+zsh /private/tmp/claude-501/s/869736684438/scratchpad/safe/safe-run.sh test/tapestry-explorer-sets-workspace-lib.test.js
+zsh /private/tmp/claude-501/s/869736684438/scratchpad/safe/safe-run.sh test/tapestry-explorer-sets-workspace.test.js
+zsh /private/tmp/claude-501/s/869736684438/scratchpad/safe/safe-run.sh test/operations/graph/list-set-links.test.js
+```
+
+The re-aimed suites run the same way. CI runs everything through the registry.
+
+## Browser checks (Review, on the built UI and on staging after the merge)
+
+- Word's workspace on a word-sized concept: the load time (open question 3); its fully open outline's row count; tabbing past the first drawn window of a 2,929-row list reaches later rows.
+- 1440, 1023 and 760 px: the layout, the fold, and no sideways scroll at 760 px.
+- Light and Dark: the same states and words, the selection tint, the 2 px focus outline.
+
+## Verification
+
+The new tests fail with the current code, each for the reason it names. Confirmed on 2026-12-20, on the code of 17990eed8 (the story and ADR commit, merged into staging by #544 as 0c9aee398) with this plan's test changes. Every suite ran through the safe gate wrapper, never the full `npm test`. Each FAIL line below is shortened to its first message, with keys cut to "…":
+
+```
+$ safe-run.sh test/tapestry-explorer-sets-workspace-lib.test.js
+  FAIL  WA1: WA1: explorerAddress.js exports SETS_VIEWS ["tree","table"] (ADR concept-sets-workspace/0003 Decision 2); got undefined
+  FAIL  WA2: WA2: explorerAddress.js exports no function setsSelectionOf (ADR concept-sets-workspace/0003 Decision 2)
+  FAIL  WA3: WA3: explorerAddress.js exports no function setsPath (ADR concept-sets-workspace/0003 Decision 2)
+  FAIL  WL1: WL1: src/lib/explorerSetsWorkspace.js does not exist yet (ADR concept-sets-workspace/0003 Decision 5)
+  FAIL  WL2: WL2: src/lib/explorerSetsWorkspace.js does not exist yet (ADR concept-sets-workspace/0003 Decision 5)
+  FAIL  WL3: WL3: src/lib/explorerSetsWorkspace.js does not exist yet (ADR concept-sets-workspace/0003 Decision 5)
+  FAIL  WL4: WL4: src/lib/explorerSetsWorkspace.js does not exist yet (ADR concept-sets-workspace/0003 Decision 5)
+  FAIL  WL5: WL5: src/lib/explorerSetsWorkspace.js does not exist yet (ADR concept-sets-workspace/0003 Decision 5)
+  FAIL  WL6: WL6: src/lib/explorerSetsWorkspace.js does not exist yet (ADR concept-sets-workspace/0003 Decision 5)
+  FAIL  WL7: WL7: src/lib/explorerSetsWorkspace.js does not exist yet (ADR concept-sets-workspace/0003 Decision 5)
+  FAIL  WL8: WL8: src/lib/explorerSetsWorkspace.js does not exist yet (ADR concept-sets-workspace/0003 Decision 5)
+  FAIL  WL9: WL9: src/lib/explorerSetsWorkspace.js does not exist yet (ADR concept-sets-workspace/0003 Decision 5)
+  FAIL  WL10: WL10: src/lib/explorerSetsWorkspace.js does not exist yet (ADR concept-sets-workspace/0003 Decision 5)
+  FAIL  WL11: WL11: src/lib/explorerSetsWorkspace.js does not exist yet (ADR concept-sets-workspace/0003 Decision 5)
+  FAIL  WL12: WL12: src/lib/explorerSetsWorkspace.js does not exist yet (ADR concept-sets-workspace/0003 Decision 5)
+  FAIL  WL13: WL13: src/lib/explorerSetsWorkspace.js does not exist yet (ADR concept-sets-workspace/0003 Decision 5)
+  FAIL  WL14: WL14: src/lib/explorerSetsWorkspace.js does not exist yet (ADR concept-sets-workspace/0003 Decision 5)
+  FAIL  WW1: WW1: src/lib/explorerWords.js (ADR concept-sets-workspace/0003 Decision 10): CH400: missing, want ["Show the sets as","Tree","Table","Views of the sets of {concept}"]; CH401: missing, want ["Sets","The sets of the concept **{co…
+  FAIL  WM1: WM1: src/lib/explorerSetsWorkspace.js does not exist yet (ADR concept-sets-workspace/0003 Decision 5)
+  FAIL  WM2: WM2 (ADR concept-sets-workspace/0003 Decision 1): explorerRoutes.jsx imports no SetsTab from ./SetsTab; explorerRoutes.jsx gives sets the element <SetsTable />, want <SetsTab />; ui/src/pages/explorer/SetsTab.jsx does not exist
+  FAIL  WM3: WM3 (ADR concept-sets-workspace/0003 Implementation notes): no alias @tapestry/explorerSetsWorkspace; commonjsOptions.include lists no /src\/lib\/explorerSetsWorkspace\.js/
+  0 passed, 21 failed
+exit 1 in 0 s
+
+$ safe-run.sh test/tapestry-explorer-sets-workspace.test.js
+  FAIL  WP1 (AC1): WP1: the switch "Show the sets as" with the links "Tree" and "Table" (CH400) is not drawn on the bare Sets path /explorer/concept/…/sets; the tab shows today's Sets table, captioned "Named groups of the elements of the concept …
+  FAIL  WP2 (AC2): WP2: ?select={Dogs}: no sets workspace at /explorer/concept/…/sets?select=…: no tree card titled "Sets" (CH401, ADR concept-sets-workspace/0003 Decision 6); the tab shows today's Sets table, captioned "Named groups of the eleme…
+  FAIL  WP3 (AC3): WP3: no sets workspace at /explorer/concept/…/sets: no tree card titled "Sets" (CH401, ADR concept-sets-workspace/0003 Decision 6); the tab shows today's Sets table, captioned "Named groups of the elements of the concept pets. …
+  FAIL  WP4 (AC4): WP4: no sets workspace at /explorer/concept/…/sets: no tree card titled "Sets" (CH401, ADR concept-sets-workspace/0003 Decision 6); the tab shows today's Sets table, captioned "Named groups of the elements of the concept pets. …
+  FAIL  WP5 (AC5): WP5: no sets workspace at /explorer/concept/…/sets?select=…: no tree card titled "Sets" (CH401, ADR concept-sets-workspace/0003 Decision 6); the tab shows today's Sets table, captioned "Named groups of the elements of the conce…
+  FAIL  WP6 (AC6): WP6: no sets workspace at /explorer/concept/…/sets: no tree card titled "Sets" (CH401, ADR concept-sets-workspace/0003 Decision 6); the tab shows today's Sets table, captioned "Named groups of the elements of the concept pets. …
+  FAIL  WP7 (AC7): WP7: no sets workspace at /explorer/concept/…/sets: no tree card titled "Sets" (CH401, ADR concept-sets-workspace/0003 Decision 6); the tab shows today's Sets table, captioned "Named groups of the elements of the concept pets. …
+  FAIL  WP8 (AC6): WP8: no sets workspace at /explorer/concept/…/sets: no tree card titled "Sets" (CH401, ADR concept-sets-workspace/0003 Decision 6); the tab shows today's Sets table, captioned "Named groups of the elements of the concept word. …
+  0 passed, 8 failed
+exit 1 in 2 s
+
+$ safe-run.sh test/operations/graph/list-set-links.test.js
+  FAIL  LK3: pet: a row holds core, deleteRefused, kind, links, supersetOf, tapestryKey; got ["tapestryKey","kind","core","deleteRefused","links"]
+  FAIL  LK14: LK14 (ADR concept-sets-workspace/0003 Decision 4): Wolves, the wolf concept's superset, which mammal's thread reaches: supersetOf undefined, want [{"tapestryKey":"…","name":"wolf"}]; Mammals, mammal's own superset: supersetOf u…
+operations: graph list-set-links: 12 passed, 2 failed, 0 skipped
+exit 1 in 8 s
+
+$ safe-run.sh test/tapestry-explorer-concept.test.js
+  29 passed, 0 failed
+exit 0 in 33 s
+
+$ safe-run.sh test/tapestry-explorer-panels.test.js
+tapestry-explorer-panels: 7 passed, 0 failed
+exit 0 in 4 s
+
+$ safe-run.sh test/tapestry-explorer-sets-change.test.js
+  16 passed, 0 failed
+exit 0 in 12 s
+```
+
+Summary:
+- **Lib suite:** 21 of 21 fail, each at the code it tests.
+- **Page suite:** 8 of 8 fail at the missing workspace. The Tester checked the rest of each case against a throwaway prototype of the ADR, kept outside the repo. There 7 of 8 passed, and WP7 failed only on its CSS checks, since the prototype had no styles. Each of 15 deliberate breakages was caught by the case it targets, and that run took 14 s.
+- **`list-set-links`:** fails LK3 and LK14 alone, at the missing `supersetOf`.
+- **Re-aimed suites:** pass on today's code (concept 29 of 29, panels 7 of 7, sets-change 16 of 16), so the re-aim changes only the address.
+- **Registry completeness** (`test/stack-free-npm-test.test.js` G5) passes with both new suites registered.

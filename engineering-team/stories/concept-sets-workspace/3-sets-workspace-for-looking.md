@@ -102,5 +102,5 @@ Left to the Architect, not product questions:
 ## Linked artifacts
 
 - ADR: [`engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md`](../../decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md)
-- Test plan: (filled in after Test Design phase)
+- Test plan: [`engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.test-plan.md`](./3-sets-workspace-for-looking.test-plan.md)
 - Review: (filled in after Review phase)
