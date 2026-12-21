@@ -436,6 +436,56 @@ holds `tapestryKey`, `name`, `kind`, `concepts` (`[{ tapestryKey, name }]`), `fi
 `name`), and `words` (included only when `q` has more than one word). Cursor scope leaves out `view`, so a cursor from a
 `full` page works on a `lean` page and vice versa. Which words match, and in which fields, is unchanged.
 
+## Amendment 3 (2026-12-21) — Bare numbers skip exact system-written timestamp paths
+
+### Problem
+
+A `graph search` for a bare number (such as `2026`, `14`, `03`, or a date `2026-03-14`, whose word segments are all digits) matches timestamps that the instance itself wrote into node `json` tags, burying real matches. Skipping timestamp fields by leaf key name (`created`, `updated`, `timestamp`, `at`, etc.) is wrong because authors legitimately write date fields under those names (for example `post.created`, `meeting.timestamp`, or `item.at`).
+
+### Audit of every system-written stamp in what `graph search` reads
+
+`graph search` reads `TapestryNode.name`, `description` tags, and the string values of `json` tags (excluding `GraphChange`, `NostrEventTag`, and `word.*` except `word.description`). Auditing every writer under `src/` finds nine exact `<section>.<field>` paths where the instance always stamps the current date or time automatically into a node's `json` tag (never caller-supplied):
+
+| Exact path | Format | Writer under `src/` |
+|---|---|---|
+| `installedFirmware.at` | ISO-8601 UTC | `src/operations/catalog/lifecycle/seed-firmware.js:157` → `src/operations/catalog/lifecycle/_seed.js:493-509, 675-677` |
+| `externalResource.notedOn` | `YYYY-MM-DD` | `src/api/normalize/index.js` (`createResource`) |
+| `externalResource.lastVerified` | `YYYY-MM-DD` | `src/api/normalize/index.js` (`createResource`, `verifyResource`) |
+| `workRecord.happenedOn` | `YYYY-MM-DD` | `src/api/normalize/index.js` (`createWorkRecord`, `noteGoalIdea`, `mintWorkRecordElement`) |
+| `proposal.happenedOn` | `YYYY-MM-DD` | `src/api/normalize/index.js` (`makeProposal`, `decideProposal`, `mintProposalElement`) |
+| `prioritySignal.judgedOn` | `YYYY-MM-DD` | `src/api/normalize/index.js` (`recordPrioritySignal`, `mintSignalElement`) |
+| `restoreDrill.drilledOn` | `YYYY-MM-DD` | `src/api/normalize/index.js` (`recordRestoreDrill`, `mintRestoreDrillElement`) |
+| `adoptionDisposition.decidedOn` | `YYYY-MM-DD` | `src/api/normalize/index.js` (`handleAdoptionDisposition`) |
+| `trustedDictionarySnapshot.computedAt` | ISO-8601 UTC | `src/api/normalize/index.js` (`handleTrustedDictionarySnapshot`) |
+
+Intentionally left searchable (excluded from this list):
+
+- **`tapestryOwnerGoal.capturedOn`**: caller-supplied in `createChildGoal` (`src/api/normalize/index.js:2305, 2344`) and preserved verbatim on restore (`restoreBrain`). Excluding that path would hide author-supplied goal capture dates.
+- **`restoreDrill.exportTakenOn`**: caller-supplied (`src/api/normalize/index.js:5372, 5401`).
+- **Dated node titles** (`restoreDrill`, `adoptionDisposition`, and `trustedDictionarySnapshot` embed a date in `name` / `<section>.name` to disambiguate same-day records): these are node names, not dedicated timestamp fields.
+- **Non-indexed or unread stamps**: `n.created_at`, `n.installed`, `n.tapestryJsonUpdatedAt`, `GraphChange.at` (excluded by `NOT n:GraphChange`), LMDB cache stamps (`derivedAt`, `updatedAt`, `lastValidated`), export/backup files, and HTTP-only responses are never read by `graph search`.
+
+### Options considered
+
+1. **Exact field paths in one shared module, applied at match time (chosen).** Put the nine exact `<section>.<field>` paths in `src/lib/system-stamps.js` (pure, frozen, zero side effects at load). Both `src/api/normalize/index.js` and `src/operations/catalog/graph/_search.js` import it directly. (`src/operations/catalog/lifecycle/_seed.js` is a protected firmware path left untouched in this change; `SR38` asserts that its `installedGraphJson` writer still matches `SYSTEM_STAMPS.INSTALLED_FIRMWARE_AT`.)
+2. **Exclude the stamps when building the search index (not chosen now).** `graph_search_text` (`src/lib/graph-search-index.js`) is a Neo4j native full-text index directly over `NostrEventTag.value`, which stores the whole `json` tag string. Neo4j cannot exclude individual JSON paths inside a string property, and stripping stamps from `json` tags would break signed events and readers. Index-time exclusion therefore requires **Option B** above: maintaining a separate `searchText` node property across every write path (operations, normalize routes, imports, and firmware install), plus a backfill migration and replacing `graph_search_text`.
+
+### Decision
+
+We choose **Option 1** because it reuses Decision 1's native index and Decision 3's field-level filter with zero stored text duplication, zero migration, and exact writer-to-search alignment:
+
+- `src/lib/system-stamps.js` exports `SYSTEM_STAMPS`, `SYSTEM_STAMP_LIST`, `SYSTEM_STAMP_PATHS`, and `isSystemStampPath(field)`.
+- In `src/operations/catalog/graph/_search.js`, both `holds()` and `check()` ignore any bare-number query word (`BARE_NUMBER = /^\d+$/`) when `isSystemStampPath(t.field)` is true.
+- Because `Intl.Segmenter` splits `2026`, `14`, `03`, and `2026-03-14` entirely into bare-number segments, none of them matches any of the nine system-written timestamp fields.
+- Leaf key names are never matched on their own: author-written date fields under any key name (`created`, `updated`, `timestamp`, `startDate`, `at`, `happenedOn` in another section, `tapestryOwnerGoal.capturedOn`, `restoreDrill.exportTakenOn`, etc.) stay findable.
+- Non-bare-number queries (and non-bare-number words in mixed queries) are unchanged.
+- `graph search-explorer` (`src/operations/catalog/graph/search-explorer.js`) is unchanged.
+- **Caller impact:** default `graph search` answers change only for queries containing a bare number that previously matched one of the nine system-written timestamp fields; every other answer is unchanged.
+
+### Trade-off (named stopgap)
+
+Lucene's 5,000-node candidate window (`BOUND`, Decision 5) still queries raw `NostrEventTag.value` before `_search.js` filters out system-stamp bare-number hits. For `installedFirmware.at` (one node per instance) this has no measurable effect; if an instance accumulates more than 5,000 system-stamped normalize records matching a bare number (for example a year), those records can occupy slots in the 5,000-node candidate window ahead of real matches. **What replaces it if scale requires:** Option B above — a maintained `searchText` node property built without `SYSTEM_STAMP_PATHS`, replacing the raw `json` tag index for bare-number candidate generation.
+
 ## Out of scope
 
 - **Everything the story leaves out:**
