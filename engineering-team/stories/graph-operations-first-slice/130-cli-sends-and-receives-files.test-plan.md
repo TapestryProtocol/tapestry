@@ -23,7 +23,7 @@
 | AC5 | `CF6: an admin calling owner-only file operations gets a readable refusal (omitted from list, or direct 403)` | same | integration |
 | AC5 | `CF7: missing file, folder, unreadable file, empty file/stdin, and over-cap file/stdin each fail exit 2 without sending a bad upload` | same | integration |
 | AC5 | `CF10: wrong Content-Type on download exits 3 with no file written; 415 JSON on upload exits 1; 413 HTML proxy exits 3` | same | integration |
-| AC5 | `CF11: JSON refusal on download (404/413) exits 1 with the instance JSON; mid-upload (422 while streaming 4 MiB) gives that refusal or says the connection closed while sending` | same | integration |
+| AC5 | `CF11: JSON refusal on download (404/413) exits 1 with the instance JSON; mid-upload (422 while streaming 4 MiB) exits 1 with the refusal JSON` | same | integration |
 | AC5 | `CF12: 302 redirects on download and upload are refused with exit 3, naming target, and nothing reaches the trap` | same | integration |
 | AC5 | `CF14: --file-body never sends files in TAPESTRY_HOME or any key file (direct, symlink, hard link, or redirected stdin)` | same | integration |
 | AC5 | `CF15: flag validation rejects wrong operations, missing --file-body, CLI own commands, duplicates, and --all-pages; --help touches nothing` | same | integration |
@@ -35,7 +35,7 @@
 
 ## Edge cases
 
-- [x] A refusal mid-upload has two possible outcomes on any machine, and CF11 accepts either, but not a third: exit 1 with the instance's JSON, or exit 3 with the closed-while-sending message naming `tapestry <group> <operation> --help`. CF9's upload drop makes the second outcome every time, so the message is held on each run.
+- [x] A mid-upload refusal within the instance's 8 MiB / 2-second drain bound (Story 131 / ADR 0131) must deliver exit 1 with the instance's JSON refusal (`CF11`). `CF9`'s upload drop continues to test the closed-while-sending message (exit 3) naming `tapestry <group> <operation> --help` for transfers cut off past the bound or dropped mid-transfer.
 - [x] A chunked answer with no length is still saved (CF9, `ok-chunked`); only a close-delimited one is refused.
 - [x] A file that shrinks while it is sent fails exit 3 (the counter's end check); one that grows fails as soon as more bytes are read than it held (CF18).
 - [x] A stopped download exits by the signal it was given, so a shell sees SIGINT or SIGTERM (CF19).

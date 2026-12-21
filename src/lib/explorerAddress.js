@@ -14,6 +14,14 @@
  *   conceptPath(key, tab)  /explorer/concept/{key} for overview (or no tab), /explorer/concept/{key}/{tab} for the rest
  *   tabOf(segment)       the tab an address's last segment names: overview for none, the tab for any other entry of
  *                        TABS, null for anything else
+ *   SETS_VIEWS           the Sets tab's views, in order: tree (the default) and table (ADR concept-sets-workspace/0003
+ *                        Decision 2)
+ *   setsViewOf(search)   table for view=table, tree for anything else
+ *   setsSelectionOf(search)  the select parameter's tokens, split on ".", in order: a set's tapestryKey each, or none
+ *                        for the no-set row; an empty list for no select
+ *   setsPath(key, { view, select }, search)  the Sets tab's address: view=table for Table and no view for Tree; select
+ *                        the tokens joined by ".", and none for the superset's selection (an empty list). Both are
+ *                        written where they stood in search, and every other parameter of search is kept in its place
  *   NODE_PATH            a word's page: /explorer/node
  *   nodePath(key, from)  /explorer/node/{key}, then ?from={from} when from, the key of the concept the word is seen
  *                        from, is a nonempty string
@@ -146,6 +154,32 @@ function searchPath(q, page = 1, graphKey = null) {
 }
 
 // A tapestryKey is a UUID, so it stands in the address as it is.
+const SETS_VIEWS = ['tree', 'table'];
+function setsViewOf(search) {
+  return new URLSearchParams(search || '').get('view') === 'table' ? 'table' : 'tree';
+}
+function setsSelectionOf(search) {
+  const value = new URLSearchParams(search || '').get('select');
+  return value ? value.split('.').filter(Boolean) : [];
+}
+function setsPath(key, { view = 'tree', select = [] } = {}, search = '') {
+  const want = { view: view === 'table' ? 'table' : null, select: select && select.length ? select.join('.') : null };
+  const written = { view: false, select: false };
+  const pairs = [];
+  for (const [k, v] of new URLSearchParams(search || '')) {
+    if (k === 'view' || k === 'select') {
+      if (want[k] !== null && !written[k]) pairs.push([k, want[k]]);
+      written[k] = true;
+    } else {
+      pairs.push([k, v]);
+    }
+  }
+  for (const k of ['view', 'select']) if (want[k] !== null && !written[k]) pairs.push([k, want[k]]);
+  const qs = new URLSearchParams(pairs).toString();
+  const base = conceptPath(key, 'sets');
+  return qs ? `${base}?${qs}` : base;
+}
+
 function conceptPath(key, tab) {
   const base = `${CONCEPT_PATH}/${key}`;
   return !tab || tab === 'overview' ? base : `${base}/${tab}`;
@@ -330,4 +364,4 @@ function nodeAddressOf(pathname) {
   return { form: 'none', held };
 }
 
-module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, PICTURE_CHOICES, pictureChoiceOf, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, SETS_VIEWS, setsViewOf, setsSelectionOf, setsPath, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, PICTURE_CHOICES, pictureChoiceOf, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, TABLE_STEPS, readRoute, writeRoute, pageOf };

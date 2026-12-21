@@ -1,6 +1,6 @@
 # ADR 0003: The Explorer reads firmware safety once, and its firmware branches follow it
 
-**Status:** Accepted (David, 2026-12-20, at the Architecture gate: "Approve the ADR"; deviations (a) and (b) ratified)
+**Status:** Accepted (David, 2026-12-20, at the Architecture gate: "Approve the ADR"; deviations (a) and (b) ratified); Amendment 1 ratified at the test gate (David, 2026-12-20: "Approve the tests"); Amendment 2 (review round 2) for the owner to ratify at the Review gate
 **Date:** 2026-12-20
 **Story:** `engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md` (Loom A12.15.c)
 
@@ -362,3 +362,31 @@ The switch is read on every page open, so this lasts until the next read succeed
 - **The switch on the product's other pages** (story 3, question 2).
 - **Polling the switch.** It is read when the Explorer opens, as each page opens, and after a lock refusal sent while the page read safety off. Nothing else re-reads it.
 - **Any notice that safety is off** beyond the switch (the switch design's decision 7).
+
+## Amendment 1 (Test Design, 2026-12-20; ratified by the owner at the test gate, "Approve the tests"): names the tests fix
+
+Writing the failing tests showed seven places where this ADR left a name open or said slightly more than the code needs. The test plan's "Names this plan fixes" holds them; this amendment makes them the ADR's.
+
+1. **The state has five keys:** `status`, `on`, `version`, `change`, `failure`. `readFailed` is dropped, since `status: 'failed'` says the same. `safetyRead` and `changeDone` take the raw result of one call, `{ status, body, networkError }`. A twelfth export, **`gateStatus(answer)`**, gives 401 or 403 for a gate answer, else null.
+   - For a gate answer, `safetyRead` gives the state unchanged.
+   - `changeDone` gives `change: null` and `failure: null`.
+   - The provider hands the status to `onReadStatus`.
+2. **CH341 reads `outcome.data.firmware`.** A confirm outcome already carries the dry run's `data`, in `deleteOutcome`, `setOutcome` and `conceptDeleteOutcome` alike, so none of the three readers changes. § 6's "pass `firmware` through" is met by `data`.
+3. **"Every 200 answer" means every one.** That includes the blocked answers and the already-gone answers: delete-node's repeat answer, and `_removal.js`'s gone answer. Each carries `firmware`, as the result schema requires.
+4. **`ui/vite.config.js`** gains the alias `@tapestry/explorerSafety`, as each Explorer library has one.
+5. **FirmwareSafetyContext.jsx also exports** `FirmwareSafetyContext`, the React context, and `DEFAULT_SAFETY`. Page suites then hold a safety value with a plain provider.
+6. **The switch's pressed half** carries the class `is-active`, as the "Searching as" pair's does. The skeleton bar is Skeleton.jsx's `explorer-bar`.
+7. **Focus while a change is out.** A disabled control loses focus in a browser. So when the answer comes, the group puts focus back on the switch, for turning on as for turning off.
+
+**The seven retired rows** read "retired 2026-12-20" at the start of their "Where it stands" cell, and hold no string, as CH20's and CH29's do. Tests that read them as words move to the new ids.
+
+## Amendment 2 (review round 2, 2026-12-20; for the owner to ratify at the Review gate): a card that shows a lock refusal stays
+
+Review round 2's finding 15: AC-12's re-read takes away the control of the card whose change the lock refused. Each of the four delete cards closed with its control, so the lock panel stood for one round trip and told the reader nothing. § 4's rule for useDeleteWord, and round 1's "a confirm card closes with its control" (finding 8), now read as follows, for all four cards: the concept's (useDeleteConcept), a word's (useDeleteWord), a set's on the Sets tab (SetsTable), and a property's (PropertiesTable).
+
+1. **A card shows a lock refusal** when its phase is failed and its outcome carries `lock` (§ 5). It stays when its control goes, until the reader closes it with Esc or leaves the page. Its panel, the lock sentence, then CH340 when it went while the page read safety off, then CH330 or CH331, stands as AC-12 and the guide's "A lock that refuses" say.
+2. **A card whose delete is out** stays until the answer comes, and the answer decides. A deletion moves on as it does today. Any panel the answer brings, a lock refusal or another failure, stays until the reader closes it with Esc, even when the control has gone meanwhile. PropertiesTable learns from ConfirmPropertyDelete when its delete is out (review round 2, finding 17).
+3. **Every other open card closes with its control**: one reading its dry run, one asking to confirm, and one showing any other failure. Closed means closed, not hidden: the control coming back opens no card, and a later press runs a new dry run. That includes a set's card on the Sets tab (review round 2, finding 16). Such a close moves no focus: the control usually goes because the owner flipped the switch in the account menu, and focus stays there.
+4. **Focus when a kept card closes.** It goes to the card's control if that is drawn. Otherwise it goes to a place still drawn: the page's title for the concept's and a word's card, and the card's head for the Sets and Properties cards, as PropertiesTable's kept forms do (review round 1, finding 4).
+5. **A card is kept for one send** (review round 5, findings 22 to 24). A new card, or a new send from a card (a press, a confirm, a Try again), starts unkept, unless it goes while the control is gone, when item 2 keeps it for that send. A delete still out when the control comes back is no longer kept, so its answer follows item 3; a panel a kept send's answer brought stays kept until Esc (review round 4, nit 20). On the Sets tab the mark names the card it was set for, so another set's card never inherits it.
+

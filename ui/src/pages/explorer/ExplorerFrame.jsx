@@ -5,6 +5,8 @@ import BrainstormUserMenu from '../../components/BrainstormUserMenu';
 import { announceFloatingOpen, onOtherFloatingOpen } from '@tapestry/explorerFloating';
 import { menuUser } from '@tapestry/explorerGate';
 import { WORDS } from '@tapestry/explorerWords';
+import { useFirmwareSafety } from './FirmwareSafetyContext';
+import FirmwareSafetyGroup from './FirmwareSafetyGroup';
 import './explorer-tokens.css';
 import './explorer-own-tokens.css';
 import './explorer.css';
@@ -26,6 +28,11 @@ import './explorer.css';
  *
  * `contextRow`, when given, stands between the top bar and main: the trail and "Copy link" (tapestry-explorer-connections
  * #1; ADR tapestry-explorer-connections/0001 Decision 5). ExplorerPage gives it only while the gate is open.
+ *
+ * While the gate holds owner or admin, the menu holds the group "Firmware safety" after "Searching as" (story
+ * firmware-safety-switch #3; ADR firmware-safety-switch/0003 § 2). The menu opens when the safety context's openRequest
+ * rises, as LockLine's "Open firmware safety" asks. openSignal is passed in every state: openRequest rises only from an
+ * open gate's pages, and a value swapped for the default would itself open the menu.
  */
 
 // The design shell's name for the same link (ui/src/components/BrainstormDesignShell.jsx), not an Explorer word, so it
@@ -36,6 +43,7 @@ const ROLE_LINE = { owner: WORDS.X2, admin: WORDS.X3 };
 export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, leftPanel = null, rightPanel = null, children }) {
   const { user: authUser, login, logout } = useAuth();
   const { state, pubkey, classification } = gate;
+  const { openRequest } = useFirmwareSafety();
   const user = useMemo(() => menuUser({ pubkey, classification }, authUser), [authUser, pubkey, classification]);
 
   const [menuCloseSignal, setMenuCloseSignal] = useState(0);
@@ -50,6 +58,7 @@ export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, le
 
   const host = window.location.host;
   const roleLine = ROLE_LINE[state];
+  const safetyGroup = state === 'owner' || state === 'admin' ? <FirmwareSafetyGroup /> : null;
 
   return (
     <div className="explorer">
@@ -77,6 +86,8 @@ export default function ExplorerFrame({ gate, onSignedOut, contextRow = null, le
                 showIcons={false}
                 onMenuOpen={onMenuOpen}
                 closeSignal={menuCloseSignal}
+                extraSection={safetyGroup}
+                openSignal={openRequest}
               />
             )}
           </div>

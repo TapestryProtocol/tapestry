@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { holdsWords, setOutcome } from '@tapestry/explorerChange';
+import { lockSentence } from '@tapestry/explorerSafety';
 import ChangeFailure from './ChangeFailure';
+import LockLine from './LockLine';
 import SetChooser from './SetChooser';
 import failureOf from './relationshipFailure';
 import { useToast } from './ToastContext';
@@ -22,9 +24,10 @@ import { useTrailLinks } from './useTrail';
  * out, CH160, each with Close alone. Each reads the tab again (onChanged) and keeps the card open; after a take-out
  * focus moves to the card's title, since the line it was on goes. A set that sits in no set has one line, "No set"
  * (X148). A refusal turns the card into the panel alone, titled CH118, which takes
- * focus: CH119 with what the set holds and CH114 as its way on for not-empty, CH120 for firmware-link, CH121 for
- * peer-link (both then leave that line without CH113, onRefusedLink), CH47 for a held change, CH52 with "Try again"
- * when the graph was not reached, and CH54 with the code otherwise. A 401 or a 403 goes to the gate.
+ * focus: CH119 with what the set holds and CH114 as its way on for not-empty, CH333 for firmware-link, in a LockLine
+ * (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 § 5), CH121 for peer-link (both then leave that
+ * line without CH113, onRefusedLink, with the code), CH47 for a held change, CH52 with "Try again" when the graph was
+ * not reached, and CH54 with the code otherwise. A 401 or a 403 goes to the gate.
  */
 
 const LINK = '/api/tapestry/graph/link-set';
@@ -86,9 +89,9 @@ export default function SetWhere({
       onChanged();
       return;
     }
-    if (o.kind === 'refused' && (o.code === 'firmware-link' || o.code === 'peer-link')) onRefusedLink(parent);
+    if (o.kind === 'refused' && (o.code === 'firmware-link' || o.code === 'peer-link')) onRefusedLink(parent, o.code);
     const shown = await failureOf(o, [{ tapestryKey: concept.key, name: conceptName }]);
-    setPanel({ ...shown, code: o.kind === 'refused' ? o.code : null, parent, parentName });
+    setPanel({ ...shown, code: o.kind === 'refused' ? o.code : null, lock: a.lock || null, parent, parentName });
     setFocusTo('place');
   }
   const retry = () => { if (last.current) send(last.current.kind, last.current.parent); };
@@ -111,8 +114,9 @@ export default function SetWhere({
     if (panel.code === 'not-empty') {
       const holds = holdsWords(row.elements, childCount, WORDS);
       if (holds) { sentence = fill(WORDS.CH119, { ...values, count: holds }); more = put; }
-    } else if (panel.code === 'firmware-link') sentence = fill(WORDS.CH120, values);
-    else if (panel.code === 'peer-link') sentence = fill(WORDS.CH121, { ...values, author: cut8(row.author) });
+    } else if (panel.code === 'firmware-link') {
+      sentence = <LockLine sentence={lockSentence(panel.code, null, values, WORDS)} sentOff={!!(panel.lock && panel.lock.sentOff)} />;
+    } else if (panel.code === 'peer-link') sentence = fill(WORDS.CH121, { ...values, author: cut8(row.author) });
     body = (
       <ChangeFailure answer={panel.answer} concept={panel.concept} name={name} title={fill(WORDS.CH118, { name })} sentence={sentence} onTryAgain={retry} off={busy}>
         {more}

@@ -6,10 +6,13 @@ import {
   MOVE_FIXED, RESERVED_KEYS, addToast, canChange, fillRuns, lineStates, moveControls, moveOutcome, moveSentence, placeShown,
   takeOutRefusal, takeOutToast,
 } from '@tapestry/explorerChange';
+import { LOCK_CODES } from '@tapestry/explorerSafety';
 import { Card } from './ds/Card';
 import { Button } from './ds/Button';
 import ChangeFailure, { Runs, TechnicalDetails, boldWords } from './ChangeFailure';
 import FailurePanel from './FailurePanel';
+import { useSafetyFollow } from './FirmwareSafetyContext';
+import LockLine from './LockLine';
 import MoveElement from './MoveElement';
 import Parts from './Parts';
 import PlaceAddCard from './PlaceAddCard';
@@ -51,8 +54,13 @@ import { useTrailLinks } from './useTrail';
  * shows, every control, the card's buttons and the panel's "Try again" are aria-disabled and a press does nothing
  * (`out`): the answer is settled once, by the press that sent it, and a null from useChange is never read as one. Moved, the card closes, both reads read again keeping
  * the lines shown, focus goes to the card's head and the toast says so (CH132, or CH133 for already-moved). Refused,
- * the failure panel stands in the card's place, titled CH134, and takes focus; after firmware-membership (CH135) or
+ * the failure panel stands in the card's place, titled CH134, and takes focus; after firmware-membership (CH334) or
  * author-claim (CH136), that line's control is not drawn again while the page is open.
+ *
+ * Firmware safety (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 §§ 4 and 5): a firmware lock's
+ * refusal, of a move (CH334) or a take-out (CH336), stands in a LockLine. A change of the switch reads list-element-moves
+ * again and forgets the moves a firmware lock refused (`gone`), so their controls come back when the new read allows
+ * them; the take-outs it refused are WordPage's to forget (`placing`).
  *
  * The two stories share one line (design guide, "Placing a word in a concept, and taking it out": CH6 at the right end
  * of each line, after the set's CH11): the line's text block holds the sentence (explorer-concept-sentence) and then
@@ -149,6 +157,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
   const move = useChange(MOVE);
   const [moveOpen, setMoveOpen] = useState(null);
   const [movePanel, setMovePanel] = useState(null);
+  // The moves refused for good this visit, each { pair, code }: a change of the switch forgets the firmware locks'.
   const [gone, setGone] = useState([]);
   const [focusTo, setFocusTo] = useState(null);
   const [pending, setPending] = useState(false);
@@ -199,6 +208,10 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
   }, [focusTo, moveOpen, movePanel]);
   const focusAfter = (to, o = {}) => { if (placing) placing.focus.current = { to, card: read.value, order, ...o }; };
   const readAgain = () => { read.refresh(); moves.refresh(); if (refreshPage) refreshPage(); };
+  useSafetyFollow(() => {
+    moves.refresh();
+    setGone((g) => g.filter((x) => !LOCK_CODES.includes(x.code)));
+  });
 
   const toggle = (by) => {
     if (busy) return;
@@ -246,7 +259,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
       return;
     }
     const p = takeOutRefusal(a, { name: word, concept, conceptKey: line.tapestryKey, deleteShown: !!(deleteWord && deleteWord.shown) });
-    if (p.hide && placing) placing.refuse(line.tapestryKey);
+    if (p.hide && placing) placing.refuse(line.tapestryKey, a.code);
     setPanel({ ...p, answer: a, line });
     focusAfter('panel', { now: true });
     if (p.reread) readAgain();
@@ -294,7 +307,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
   };
 
   // Moving the word between sets of one concept (story tapestry-explorer-change #10), as staging's card had it.
-  const controls = writes && data ? moveControls(data.concepts, moves.answer, gone) : null;
+  const controls = writes && data ? moveControls(data.concepts, moves.answer, gone.map((x) => x.pair)) : null;
 
   const settle = useCallback(async (a, ctx) => {
     if (a === null) return;
@@ -314,7 +327,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
       return;
     }
     if (!mounted.current) return;
-    if (o.kind === 'refused' && MOVE_FIXED.includes(o.code)) setGone((g) => [...g, ctx.pair]);
+    if (o.kind === 'refused' && MOVE_FIXED.includes(o.code)) setGone((g) => [...g, { pair: ctx.pair, code: o.code }]);
     const panelShown = await failureOf(o, [{ tapestryKey: ctx.concept, name: ctx.conceptName }]);
     if (!mounted.current) return;
     setMovePanel({
@@ -323,6 +336,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
       // author-claim names the letter of the node's own author (authorClaim reads facts.author), and a row the read
       // refuses draws no control, so the author is the page's.
       sentence: moveSentence(o, { name: word, set: ctx.fromName, author }, WORDS),
+      lock: a.lock || null,
     });
     setFocusTo('panel');
   }, [onReadStatus, word, link, toast, read, moves, author]);
@@ -362,7 +376,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
             concept={movePanel.concept}
             name={word}
             title={fill(WORDS.CH134, { name: word, set: movePanel.ctx.fromName })}
-            sentence={movePanel.sentence}
+            sentence={movePanel.lock ? <LockLine sentence={movePanel.sentence} sentOff={movePanel.lock.sentOff} /> : movePanel.sentence}
             onTryAgain={() => { if (lastMove.current) go(lastMove.current); }}
             off={busy}
           />
@@ -437,7 +451,15 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
     });
     panelNode = (
       <div className="explorer-place-panel">
-        <ChangeFailure answer={panel.answer} title={panel.title} sentence={<Runs of={fillRuns(panel.sentence)} />} ways={ways} titleRef={panelRef} />
+        <ChangeFailure
+          answer={panel.answer}
+          title={panel.title}
+          sentence={panel.answer.lock
+            ? <LockLine sentence={fillRuns(panel.sentence)} sentOff={panel.answer.lock.sentOff} />
+            : <Runs of={fillRuns(panel.sentence)} />}
+          ways={ways}
+          titleRef={panelRef}
+        />
       </div>
     );
   }

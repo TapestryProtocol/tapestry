@@ -19,7 +19,9 @@ import { Card } from './ds/Card';
 import { Runs } from './ChangeFailure';
 import EditWordFields from './EditWordFields';
 import FailurePanel from './FailurePanel';
+import { useFirmwareSafety } from './FirmwareSafetyContext';
 import { useGraph } from './GraphContext';
+import LockLine from './LockLine';
 import Parts from './Parts';
 import { Status } from './Reading';
 import { Sentence } from './ValidationNodes';
@@ -34,10 +36,15 @@ import { useTrailLinks } from './useTrail';
  *
  * Editing the fields (tapestry-explorer-change #20; ADR tapestry-explorer-change/0020 Decisions 4, 7 and 9): for the
  * owner and an admin the card's head holds "Fields" and, once graph describe-section answers fields yes for the concept
- * seen from, "Edit {name}'s fields" (CH3) at its right end; in its place CH250 or CH251 says why the section can't be
+ * seen from, "Edit {name}'s fields" (CH3) at its right end; in its place CH250 or CH337 says why the section can't be
  * changed here. Pressed, the card holds the edit (EditWordFields) in place of its rows while that concept stays the one
  * seen from. After a save the page reads again quietly, and CH258 stands under the head when the answer says the
  * stored Tapestry JSON could not be built again. No other reader sends the read or sees a control.
+ *
+ * Firmware safety (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 §§ 3 and 4): sectionEdit takes the
+ * Explorer's `locked`, and CH337 stands in a LockLine. A change of the switch reads describe-section again with the
+ * page (WordPage), and the card follows its answer. The edit keeps the answer it opened with, so a change of the switch
+ * never closes it or changes what was typed (decision 54); its save meets the server's lock.
  */
 
 const FIELDS = '/api/tapestry/graph/list-node-fields';
@@ -274,7 +281,8 @@ export default function WordFields({ nodeKey, data, seen, check, onReadStatus, r
   const may = canChange('owner-and-admins', role) && typeof seen === 'string' && seen !== '';
   const sectionRead = useReadOne(may ? SECTION : null, { node: nodeKey, concept: seen || '' }, sectionAnswer, onReadStatus, { again: version });
   const section = may && sectionRead.state === IN && sectionRead.value.concept.tapestryKey === seen ? sectionRead.value : null;
-  const edit = sectionEdit(section, WORDS);
+  const { locked } = useFirmwareSafety();
+  const edit = sectionEdit(section, WORDS, locked);
   const tier = tierOf(data.validationNodes, seen, check && { answer: check.state === IN ? check.value : null, failed: check.state === FAILED });
   const concept = data.concepts.find((c) => c.tapestryKey === seen);
   const conceptName = named(concept && concept.name);
@@ -284,10 +292,19 @@ export default function WordFields({ nodeKey, data, seen, check, onReadStatus, r
   const hasLinks = linkKeys.length > 0;
   const linkAsk = linkKeys.join(' ');
 
-  // The edit is open for the concept it was opened from; "Seen from" changed closes it, asking nothing (Decision 9).
+  // The edit is open for the concept it was opened from, with the answer it opened with; "Seen from" changed closes it,
+  // asking nothing (Decision 9).
   const [open, setOpen] = useState(null);
-  const isOpen = !!open && open.seen === seen && edit.control;
+  const isOpen = !!open && open.seen === seen && may;
   useEffect(() => { if (open && open.seen !== seen) setOpen(null); }, [open, seen]);
+  // A change of firmware safety never closes the edit, nor anything in it (decision 54; ADR firmware-safety-switch/0003
+  // § 4): it keeps the answer it holds where a new one would close something, no edit or a name that could change and
+  // can't. Otherwise it takes the new answer in place, as one of firmware's elements does once safety goes off (story
+  // AC-5), and what was typed stays.
+  const follows = isOpen && edit.control && section !== open.answer && (edit.form.renamable || !open.form.renamable);
+  useEffect(() => {
+    if (follows) setOpen((o) => (o ? { ...o, answer: section, form: edit.form } : o));
+  }, [follows, section, locked]); // eslint-disable-line react-hooks/exhaustive-deps
   // CH258 after a save whose stored Tapestry JSON could not be built: its form, and the name it was saved as.
   const [unbuilt, setUnbuilt] = useState(null);
   const unbuiltId = useId();
@@ -369,7 +386,7 @@ export default function WordFields({ nodeKey, data, seen, check, onReadStatus, r
             ref={controlRef}
             className="explorer-text-control body-small"
             aria-describedby={unbuilt ? unbuiltId : undefined}
-            onClick={() => setOpen({ seen })}
+            onClick={() => setOpen({ seen, answer: section, form: edit.form })}
           >
             {fill(WORDS.CH3, { name: wordName })}
           </button>
@@ -387,8 +404,8 @@ export default function WordFields({ nodeKey, data, seen, check, onReadStatus, r
             nodeKey={nodeKey}
             seen={seen}
             name={wordName}
-            answer={section}
-            form={edit.form}
+            answer={open.answer}
+            form={open.form}
             concepts={data.concepts}
             onReadStatus={onReadStatus}
             onCancel={close}
@@ -398,7 +415,11 @@ export default function WordFields({ nodeKey, data, seen, check, onReadStatus, r
           <>
             {head}
             <Status caption={read.state === READING ? fill(WORDS.X85[3], { name: FILLS.wordFields }) : null} />
-            {edit.why ? <p className="body-small explorer-fields-why"><Runs of={edit.why} /></p> : null}
+            {edit.why ? (
+              <p className="body-small explorer-fields-why">
+                {section.fields === 'firmware-node' ? <LockLine sentence={edit.why} /> : <Runs of={edit.why} />}
+              </p>
+            ) : null}
             {unbuilt && edit.control ? <p id={unbuiltId} className="body-small explorer-fields-why">{fill(WORDS.CH258[unbuilt.form], { name: unbuilt.name })}</p> : null}
             {linksState.state === FAILED && (
               <FailurePanel strip title={fill(WORDS.X43, { name: FILLS.linkNames })} onTryAgain={retryLinks} />
