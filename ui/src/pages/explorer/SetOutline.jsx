@@ -23,8 +23,8 @@ import Parts from './Parts';
  * that clips (the guide's "Term button and hint"): fixed in the window's frame, placed from the box of the column that
  * holds the button and "Open {other}", under it, or over it when the window has no room under it. It is placed after
  * every render while it shows (it may just have come in with the counts, or its row may have moved), and on every
- * scroll and resize, written straight onto it; it closes once its row no longer shows. "Clear the filter" empties the
- * box and moves focus to it, as the tables' does.
+ * scroll, resize and change of the outline's box's size, written straight onto it; it closes once its row no longer
+ * shows. "Clear the filter" empties the box and moves focus to it, as the tables' does.
  *
  * It draws two parts of the tree card: the strip CH410 and the filter box, which stay, then the card's scroll box,
  * which holds the outline. The caller holds what is open, the filter text and the selection: `open` (a Set of places),
@@ -96,15 +96,21 @@ export default function SetOutline({
   // After every render while a hint shows, before the paint: it may just have mounted, the counts in under a resting
   // pointer or a focused button, or its row may have moved (a press, the links read, the strip CH410, the fold button).
   useLayoutEffect(() => { if (hint !== null) placeHint(false); });
-  // While it is open, a scroll anywhere or a resize places it again, or closes it once its row no longer shows.
+  // While it is open, a scroll anywhere, a resize, or the outline's box changing size with nothing scrolled (the strip
+  // CH410 coming in over it) places it again, or closes it once its row no longer shows.
   useEffect(() => {
     if (hint === null || typeof window === 'undefined' || typeof document === 'undefined') return undefined;
     const again = () => placeHint(true);
     document.addEventListener('scroll', again, true);
     window.addEventListener('resize', again);
+    const a = anchorRef.current;
+    const box = a && typeof a.closest === 'function' ? a.closest('.explorer-set-scroll') : null;
+    const watch = box && typeof ResizeObserver === 'function' ? new ResizeObserver(again) : null;
+    if (watch) watch.observe(box);
     return () => {
       document.removeEventListener('scroll', again, true);
       window.removeEventListener('resize', again);
+      if (watch) watch.disconnect();
     };
   }, [hint, placeHint]);
   const clearFilter = () => {

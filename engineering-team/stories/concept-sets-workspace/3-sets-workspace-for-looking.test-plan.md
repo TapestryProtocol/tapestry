@@ -492,3 +492,13 @@ The browser check on the built UI, with every read faked as before, showed the f
 - **A press.** Pressing a set whose name sits between its two weights' widths rewraps the name (20 px to 40 px), and the hint follows the column's foot.
 - **The top bar.** At 760 px, scrolling the window until a focused set's row stands under the top bar closes its hint.
 - **Round 2's checks hold.** These cover the hint at every row and at the box's foot, the hover rule, focus after "Clear the filter", the row's padding, the focus rings, the page's 900 px height, and the layout at 1440, 1023 and 760 px in Light and Dark.
+
+### After review round 4's fixes (2026-12-21)
+
+On the fixes, the same 96 suites ran through the safe gate wrapper, four at a time, with no `ui/node_modules` linked. 96 of 96 passed: the page suite 14 of 14, the lib suite 22 of 22, `list-set-links` 14 of 14, concept 29 of 29, sets-change 16 of 16, and the registry check 6 with 1 skipped (G2). The UI builds; its CSS balances and holds 145 `:is(`.
+
+The browser check on the built UI, with every read faked as before, showed the following:
+- **The strip CH410 coming in over the box.** The links read was held, then failed, with a hint open by focus. The tree's box shrank from 326 px to 208 px. A hint on the row at the box's foot, now 92 px past it, closed. A hint on a middle row, still inside, stayed under its column, whole. On the build before this fix, the foot row's hint stayed open. A hint opened by pointing also closes when the strip comes in: the row moves away from under the still pointer, and the browser fires `mouseleave`. That is the hover rule, and it closed on the build before this fix too.
+- **The watcher's first call.** A hint opened by pointing, and one opened by Tab, stay open.
+- **Round 3's checks hold:** the counts coming in late (pointer and focus, at the box's foot and in the middle), a scroll (placed by the next frame), a press that rewraps a name, the top bar at 760 px, the box's top edge, a resize across 1024 px, the list's box scrolling, and Esc.
+- **Round 2's checks hold:** the hint at every row, the hover rule, focus after "Clear the filter", the row's padding, the focus rings, the page's 900 px height, and the layout at 1440, 1023 and 760 px in Light and Dark.
