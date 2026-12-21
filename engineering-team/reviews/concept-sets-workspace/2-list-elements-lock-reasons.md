@@ -4,7 +4,7 @@
 **Date:** 2026-12-20
 **Diff:** `git diff 0bf865443..HEAD` (HEAD 8b0c4f043): three commits on `A12.16.b-list-elements-lock-reasons`, cba5282e0 (failing tests, test plan, ADR Amendment 1), 3ea0a29b9 (the loops sweep lists `_locks.js`, and SW42), 8b0c4f043 (implementation)
 **Story:** `engineering-team/stories/concept-sets-workspace/2-list-elements-lock-reasons.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0002-list-elements-lock-reasons.md` (with Amendment 1 and its ratified "Departures from the story") · **Test plan:** `engineering-team/stories/concept-sets-workspace/2-list-elements-lock-reasons.test-plan.md`
-**Verdict:** PASS after round 2 (2026-12-20). Round 1 passed with four non-blocking findings. Findings 1, 2 and 4 are now addressed; finding 3, the staging timing, waits for the merge by the owner's choice. Round 2 adds one non-blocking finding and corrects one sentence of round 1. See "Round 2 (2026-12-20)" at the end.
+**Verdict:** PASS after round 2 (2026-12-20). Round 1 passed with four non-blocking findings. Findings 1, 2 and 4 are now addressed; finding 3, the staging timing, was measured after the merge (see "After the merge: finding 3 on staging" at the end). Round 2 adds one non-blocking finding and corrects one sentence of round 1. See "Round 2 (2026-12-20)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -299,3 +299,25 @@ All runs went through the safe wrapper, one at a time, at a load average between
 Finding 2 is fixed, and its new check fails when the rule it holds breaks. Finding 4 is fixed. Finding 1 is fixed for the concept's own refusals and leaves one inexact clause about the set's refusal: new finding 1, non-blocking, in a case no operation builds and where the code's answer is the safer one. The split runs weaken nothing. Finding 3 waits for the merge.
 
 **PASS**
+
+## After the merge: finding 3 on staging (2026-12-20)
+
+On the owner's yes, after #534 merged, `graph list-elements` of word was timed on staging:
+- **The setup.** Staging's deploy of 983573a15, which carries #534's 7faea2297, had just restarted the container. Every call was a read-only GET from inside staging's container, by the loopback caller, one at a time, with `limit: 200`.
+- **Word's size.** On staging, word lists 521 elements, from the default point of view and from everyone's, with none left out. That is 3 pages, not the 15 this finding expected.
+- **The reasons.**
+  - Word's listing carries `addRefused` `reserved-key`.
+  - Over its 668 memberships, `removeRefused` is `made-elsewhere` 491 times and `reserved-key` 177 times.
+  - `moveRefused` is `made-elsewhere` 545 times, `firmware-membership` 107 times and null 16 times.
+  - The 54 more `made-elsewhere` rows for the move fit Decision 2 and Decision 3: the take-out takes a concept header and the move refuses one.
+
+| Call | Without `sets` | With `sets` |
+|---|---|---|
+| Page 1, the first call after the restart | 467 ms | 2,009 ms |
+| Page 1, warm (default point of view) | 70 ms | 584 ms |
+| The 3 pages, warm (default point of view) | 45–260 ms a page, 364 ms in all | 514–589 ms a page, 1,629 ms in all |
+| The 3 pages, warm (everyone's point of view) | 28–51 ms a page, 117 ms in all | 417–470 ms a page, 1,341 ms in all |
+
+**What it shows.** With `sets`, a warm page of 200 costs about 0.4–0.6 s, against 0.03–0.26 s without, on staging's 3.9 million nodes. The cost follows the page, as ADR Consequences says, not the graph. The first call after a restart takes 2 s.
+
+**An estimate, not measured.** A word of 15 pages would load in full in about 7–9 s at that rate, one page at a time.
