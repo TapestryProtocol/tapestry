@@ -1,9 +1,9 @@
 # Book of Work: Tapestry Explorer, the picture "Concept headers only"
 
 **Slug:** tapestry-explorer-concept-headers-only
-**Status:** Open
+**Status:** Closed
 **Opened:** 2026-12-19
-**Closed:** —
+**Closed:** 2026-12-21
 
 ## Intent anchor
 
@@ -22,7 +22,7 @@ The first version's book (`audits/tapestry-explorer-first-version/`) is closed, 
 ## Provenance
 
 - **Mode:** PRD-backed
-- **Confidence at close:** —
+- **Confidence at close:** high (PRD-backed; one story, Done, merged into staging in TapestryProtocol/tapestry#536, `70989fa05`)
 
 ## Close artifacts *(filled by `/close-book`)*
 

@@ -1,7 +1,7 @@
 # Epic: Tapestry Explorer, the picture "Concept headers only"
 
 **Created:** 2026-12-19
-**Status:** Open
+**Status:** Done (2026-12-21, at the book's close; its folders stay outside `done/`, audit § 5)
 **Book:** `engineering-team/audits/tapestry-explorer-concept-headers-only/book.md` (PRD-backed)
 **Source PRD:** `product-team/prd/tapestry-explorer.md` §5.7, D63 to D77
 **Guides:** `product-team/guides/tapestry-explorer-design-guide.md` (Pictures: "Count on a card" and "Concept headers only"; B14, B22, B24, B34, B35; "Names for the lines in a picture"; the screen inventory's "Beside the canvas · the picture 'Concept headers only'") with its words file `tapestry-explorer-design-words.md` (§5.21 X248 to X268, §4.5 RT14 to RT17, §4.8 L26 to L30), and `tapestry-explorer-style-guide.md`. Binding at review.

@@ -15,4 +15,6 @@ No harness document names that obligation: not the Architect's role or the ADR t
 
 Fix shape: one line where the Architect and the Tester will see it. For example, the ADR template's implementation notes, or the Tester's checklist, could ask: "Does this add a class-thread walk? Then the loops sweep's `READERS` lists the file with its count of paths, and the sweep calls the operation over the loops."
 
+**A second cost, 2026-12-20 (book `tapestry-explorer-concept-headers-only`, audit § 7 F5): the sweep's next number collides between parallel stories.** Story tapestry-explorer-concept-headers-only #1 added its call as SW42. It became SW44 at its first merge of staging, where tapestry-explorer-validation #1 had taken SW42 and SW43. Then it became SW45 at its second merge, after CI had passed, where this row's own story had taken SW44 (merge commits `e6da05f1f` and `96e4d6c02`). Each time the call, the test and the header paragraph conflicted, and each was renumbered by hand. Whatever line fixes the obligation above could also say that the number is taken at merge time, or name the tests by operation instead.
+
 **Pointer:** `engineering-team/reviews/concept-sets-workspace/2-list-elements-lock-reasons.md` § Harness friction; `engineering-team/stories/concept-sets-workspace/2-list-elements-lock-reasons.test-plan.md` § Changed after Test Design
