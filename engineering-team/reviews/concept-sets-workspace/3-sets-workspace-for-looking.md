@@ -8,7 +8,7 @@
 - 6ee7b7f45: the implementation, 14 files, +1,193 −11.
 
 **Story:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md` (with its two departures, ratified at its gate) · **Test plan:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.test-plan.md` · **Approved design:** `product-team/guides/tapestry-explorer-design-guide.md`, "A concept's sets workspace (A12.16)", and CH400–CH419 of `tapestry-explorer-design-words.md`
-**Verdict:** CHANGES_REQUESTED (round 6, 2026-12-21). Round 1 (2026-12-20) gave five blocking and twelve non-blocking findings, round 2 two new blocking and six non-blocking, round 3 one blocking and six non-blocking, round 4 passed with six non-blocking, and round 5 gave one blocking and six non-blocking. Round 5's findings are fixed, but the fix for its blocking 1 loses the hint when a set focused by the keyboard is scrolled into view after its focus event, as WebKit does: one blocking finding, and five non-blocking. See "Round 6 (2026-12-21)" at the end.
+**Verdict:** PASS (round 7, 2026-12-21). Round 1 (2026-12-20) gave five blocking and twelve non-blocking findings, round 2 two new blocking and six non-blocking, round 3 one blocking and six non-blocking, round 4 passed with six non-blocking, round 5 gave one blocking and six non-blocking, and round 6 one blocking and five non-blocking. Round 6's findings are fixed: a set focused by the keyboard keeps its hint in either focus order, and no frame paints a hint over a hidden set. Three non-blocking findings remain, all wording or optional cases. See "Round 7 (2026-12-21)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -758,3 +758,121 @@ A read-only Reviewer subagent that hadn't written the code audited the round's d
 Round 5's blocking 1 is fixed in Chrome: no flash, and no hint over a hidden set. The six non-blocking asks are fixed. All 96 suites pass and the build is clean.
 
 But the check on the render closes a focused hint before WebKit has scrolled the set into view, so in Safari a set reached by keyboard loses its hint, where round 5's build kept it. That's a change this round makes, in a browser David uses, so it is blocking 1. The story stays Approved until a round passes.
+
+## Round 7 (2026-12-21)
+
+**Diff:** `git diff db42f064f..43818ab20`, two commits on `A12.16.d-workspace-tree`:
+- e793504c3: the tests for round 6's asks and the test plan's section for them, with the deviations list and the lib suite's header brought up to date. It touches only `test/` and the test plan. The pieces:
+  - WP16;
+  - the harness's held frames (`p.holdFrames`, `nextFrame`);
+  - a `sightOf` that sees several columns and the count's hint, unplaced over its column and the top bar.
+- 43818ab20: the fix in `SetOutline.jsx`, plus the test plan's after-fixes results. It touches no test.
+
+David chose "Fix findings" for round 6's blocking 1 and non-blocking 1–5.
+
+### Gates (round 7)
+
+- **96 of 96 suites passed**: the same list and wrapper as before, at HEAD 43818ab20 with no `ui/node_modules` linked, run by me after the implementer's own run and after the second reviewer had finished and restored `SetOutline.jsx`.
+
+  | Suite | Passed | Failed | Skipped |
+  |---|---|---|---|
+  | `test/tapestry-explorer-sets-workspace.test.js` (WP1–WP16) | 16 | 0 | 0 |
+  | `test/tapestry-explorer-sets-workspace-lib.test.js` | 22 | 0 | 0 |
+  | `test/operations/graph/list-set-links.test.js` | 14 | 0 | 0 |
+  | `test/tapestry-explorer-concept.test.js` | 29 | 0 | 0 |
+  | `test/tapestry-explorer-panels.test.js` | 7 | 0 | 0 |
+  | `test/tapestry-explorer-sets-change.test.js` | 16 | 0 | 0 |
+  | `test/tapestry-explorer-wiring.test.js` | 11 | 0 | 0 |
+  | `test/operations/catalog-counts.test.js` | 15 | 0 | 0 |
+  | `test/openapi-document.test.js` | 10 | 0 | 0 |
+  | `test/firmware-safety-switch.test.js` | 25 | 0 | — |
+  | `test/stack-free-npm-test.test.js` | 6 | 0 | 1 (G2, as before) |
+
+  The page suite ran in 20 s.
+- **The test commit fails for the right reason.** The test commit changes nothing under `ui/`. With `SetOutline.jsx` as it stood at db42f064f, the page suite fails WP15 and WP16 (14 passed, 2 failed), as the plan says: WP15 at its top-bar case, WP16 at blocking 1 and non-blocking 1 and 2. The file was restored after.
+- **The second reviewer's regressions**, each tried on `SetOutline.jsx` alone and restored:
+
+  | Regression | Result |
+  |---|---|
+  | the check before the place | WP15 and WP16 fail |
+  | a plain `setHint(null)` | WP16 fails (non-blocking 2) |
+  | no wait for a focused set; no hide; visibility never cleared; no frame asked for; `focusRef` never set | WP16 fails |
+  | the frame checks again with `mayWait` true | WP16 fails (the control: a hint hidden for ever) |
+  | the check after `if (!h) return` | WP16 fails (non-blocking 3) |
+  | the window test back to an overlap test | WP16 fails (non-blocking 4) |
+  | `shownRef` set in the passive effect | WP12, WP13, WP15 and WP16 fail |
+  | wait for every set, not just a focused one | all 16 pass: non-blocking 2 |
+  | the listeners call `placeHint(true)` | all 16 pass: non-blocking 2 |
+  | `onBlur` leaves `focusRef` set | all 16 pass: non-blocking 2 |
+  | the frame's callback without its guard | all 16 pass, harmlessly: `placeHint` reads `shownRef` itself |
+- **The UI builds** at 43818ab20, with health-audit-tab's install as in round 6. My build is byte for byte the implementer's. The built CSS balances (4,235 braces each way) and still holds 145 `:is(`. Its CSS asset's name equals round 6's: no CSS changed.
+- `bash scripts/harness-lint.sh`: clean.
+
+### Browser check (round 7)
+
+The same scratch server and faked reads as before, on the build at 43818ab20, run by me. No page error, and no write sent.
+
+| Check | 43818ab20 | Round 6's build |
+|---|---|---|
+| **Focus with `preventScroll`, then `scrollIntoView` in a microtask queued after React's: WebKit's order** | **family F focused and in view, with its hint**; every one of 90 frames tracked paints it visible | no hint (blocking 1) |
+| The same in Chrome's order (scroll, then focus) | the hint shows | the same |
+| Focus on family F, wholly under the box's foot, never scrolled into view | one frame holds the hint hidden, then it closes; no frame paints it | — |
+| The strip before the counts, focus on the box's foot set | no hint, before or after the counts; no frame paints one | the same |
+| The pointer on the shown top of a set whose middle is past the window's foot (760 × 700) | added and removed in the same task; no frame paints it | the same |
+| The pointer on a set whose middle (58 px) is under the top bar (64 px), at 760 × 700 | added and removed in the same task; no frame paints it | the same |
+| The same with the middle at 70 px, below the bar | opens, placed | the same |
+| Tab and Shift+Tab across all 19 sets, at 1440 × 900 and 760 × 700 (Chrome) | every focused set has its hint, on its own column, placed | the same |
+| Pointing at five sets in turn | each opens its hint, with one box watcher; none once it closes | family B's didn't open (non-blocking 2) |
+| The strip after the counts | focus on the foot set: closes at once (the box's watcher doesn't wait); focus on a middle set: stays; the pointer on the foot set: family B's hint opens under the still pointer; the pointer on a middle set: closes | the same |
+
+### Independent check (round 7)
+
+A read-only Reviewer subagent that hadn't written the code audited the round's diff. It was given the paths and round 6's findings, and none of mine. It ran only the page suite (16 of 16), confirmed the test commit fails as the plan says, and tried fifteen regressions on `SetOutline.jsx` alone, restoring it each time (above). It recommended no blocking finding. It read, as I did:
+- **No hidden hint is left for good.** Only `placeHint` sets `visibility`, and every hide asks for a frame that shows or closes the hint.
+- **The frame's guard can't strand a hint.** When `shownRef` names another hint, this hint's span is gone, and a hint that opens again is a fresh element.
+- **`shownRef` and `anchorRef` always come from the same commit when read.** The listeners, the box watcher and the frame all run outside commits.
+- **A stale `focusRef`** (a focused button removed in a commit) costs at most one hidden frame before a pointer hint closes.
+
+Its three points are the non-blocking findings below, each checked against the source.
+
+### Round 6's findings
+
+| Finding | Round 7 | Evidence |
+|---|---|---|
+| Blocking 1: in WebKit's focus order, a set focused by the keyboard loses its hint | fixed | the button's `onFocus` notes the focused set (`SetOutline.jsx:206`); on the render's check a focused set whose column doesn't show is hidden, not closed, and a frame decides (`:113-116`); the frame checks with `mayWait` false (`:115`), so it can't loop. WP16; browser, both orders |
+| N1 the check relied on where the browser puts an unplaced hint | fixed | the place is written first (`:100-108`), then the check (`:109`). The harness's sight now puts an unplaced hint over its column and the bar, so checking first fails WP15 and WP16 |
+| N2 the stale-anchor close | fixed | the close is `setHint((cur) => (cur === place ? null : cur))` (`:118`), `place` being the last committed hint (`:96`, `:124`). WP16; browser (family B) |
+| N3 "before its element is needed" | pinned | WP16: a scroll while the counts are bars closes the hint, and the column's return doesn't bring it back. The check runs whether or not the hint is drawn (`:99`, `:109`) |
+| N4 the window half of the middle rule | pinned | WP16: the column's middle at 902 px, past the window's foot, its top inside, closes the hint |
+| N5 wording | fixed | the comments at `:90` and `:128` give the middle of the set's column; the deviations list says set rows carry `setsBelow` (`src/lib/explorerSetsWorkspace.js:93-116`); the lib suite's header gives `emptyLine` with `total` |
+
+### Findings (round 7)
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **WP15's title and the suite's header line for it still say the check is made "before the hint is placed"** (`test/tapestry-explorer-sets-workspace.test.js:3010` and `:86`). The code now places the hint first (`SetOutline.jsx:100-109`), WP16's header line says "placed before it is checked" (`:90`), and WP15 itself now fails if the check comes first. Reword WP15's title and header line.
+2. **Three edges of the focus rule aren't pinned** (optional). Each regression passes all 16 cases:
+   - waiting a frame for every set, not just a focused one;
+   - the listeners waiting a frame, where the plan says a scroll, a resize or the box's watcher still closes the hint at once;
+   - `onBlur` not clearing `focusRef`. The harness's `focusOn` (`test:1073`) never fires `onBlur` on what loses focus.
+
+   Each would cost one hidden frame before a close, with nothing painted. The browser shows the watcher's close is at once (the strip after the counts, focus on the foot set). If pinned: with frames held, a pointer hint on a hidden column, and a scroll that hides a focused set's column, each have no hint before `nextFrame`.
+3. **The deviations list's lead-in** (test plan `:349`) says "and rounds 3 to 5". The list now carries round 6's focus rule, so it should say "rounds 3 to 6".
+
+#### Harness friction
+
+1. Playwright here has only Chromium, so WebKit's order was simulated in Chrome, as in round 6. A run in Safari on staging would confirm it.
+
+### Verdict (round 7)
+
+**PASS**
+
+Round 6's blocking finding is fixed. In either focus order, a set focused by the keyboard keeps its hint, placed. Round 5's two guarantees still hold: no frame paints a hint over a hidden column, and none shows over a hidden set when the counts come in, focus included. Round 6's five non-blocking asks are fixed or pinned.
+
+All 96 affected suites pass, the build is clean, and the test commit failed for the right reason. The second reviewer's regressions show WP16 catches every change that would matter. The three findings left are a test title, optional cases, and one word in the plan.
+
+Still owed before this story merges, from ADR 0003's Consequences: A12.15.c lands first; then staging is merged in, with the vite entries kept, the UI rebuilt and its CSS counted, the Sets page URLs re-aimed in full, and the CH ids checked for duplicates.
