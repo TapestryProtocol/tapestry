@@ -43,6 +43,8 @@
  *   DN20 view defaults to full, rejects invalid view, and surfaces cap flags (memberOfMore, relationshipCountsMore,
  *        jsonProblem, sections, sectionsMore) in view=lean
  *   DN21 view=lean honours pov (counts and not-counted) and matches full problem codes across every warning kind
+ *   DN22 view=lean says whether the node is the instance's own (own, as the full view's node.own), and the description
+ *        says that lean leaves out each concept's fits and which reads judge them
  */
 
 const fs = require('fs');
@@ -59,7 +61,7 @@ const { test, run } = S.makeSuite('operations: graph describe-node');
 const ROUTE = '/api/tapestry/graph/describe-node';
 const DECL = path.join(ROOT, 'src/operations/catalog/graph/describe-node.js');
 const ANSWER_KEYS = ['concepts', 'conceptsMore', 'fields', 'node', 'partOf', 'partOfMore', 'pov', 'problems', 'provenance', 'relationships', 'tags', 'tagsMore'];
-const LEAN_ANSWER_KEYS = ['counts', 'json', 'kind', 'memberOf', 'name', 'problemCodes', 'relationshipCounts', 'tapestryKey'];
+const LEAN_ANSWER_KEYS = ['counts', 'json', 'kind', 'memberOf', 'name', 'own', 'problemCodes', 'relationshipCounts', 'tapestryKey'];
 const REPORTS = ['json-too-large', 'no-concept', 'no-letter', 'not-counted', 'person-node', 'placeholder-node', 'record-too-large', 'tag-node', 'tangled-tree', 'unreadable-json'];
 
 function needDecl() {
@@ -186,6 +188,9 @@ function mainRun() {
       get('lean-bot', { node: c.bot, view: 'lean' }),
       get('lean-superset', { node: sup.bot, view: 'lean' }),
       get('lean-crew', { node: set.crew, view: 'lean' }),
+      get('lean-theirs', { node: nodes.theirs, view: 'lean' }),
+      get('lean-big-letter-everyone', { node: nodes.bigLetter, pov: 'everyone', view: 'lean' }),
+      get('big-letter-everyone', { node: nodes.bigLetter, pov: 'everyone' }),
       get('full-odd', { node: el.oddOne, view: 'full' }),
       get('r-view-bad', { node: el.oddOne, view: 'compact' }),
       { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' },
@@ -756,6 +761,39 @@ test('DN21: view=lean honours pov and matches full problemCodes and kind across 
     assert(show(lean.memberOf) === show(full.concepts.map((c) => ({ tapestryKey: c.tapestryKey, name: c.name }))),
       `${leanId}: memberOf matches full concepts`);
   }
+});
+
+test('DN22: view=lean says whether the node is the instance\'s own, and the description says lean leaves out fits', async () => {
+  const { a } = await mainRun();
+  const answer = (id) => {
+    const x = a.req(id);
+    assert(x && x.status === 200 && x.body && x.body.success === true && x.body.data, `${id} must answer 200; got ${x && x.status} ${show(x && x.body)}`);
+    return x.body.data;
+  };
+  const pairs = [
+    ['odd', 'lean-odd'], ['lo', 'lean-lo'], ['person', 'lean-person'], ['placeholder', 'lean-placeholder'],
+    ['theirs', 'lean-theirs'], ['big-letter-everyone', 'lean-big-letter-everyone'],
+  ];
+  const seen = new Set();
+  for (const [fullId, leanId] of pairs) {
+    const full = answer(fullId);
+    const lean = answer(leanId);
+    assert(typeof lean.own === 'boolean' && lean.own === full.node.own,
+      `${leanId}: own is a boolean equal to the full view's node.own (${show(full.node.own)}); got ${show(lean.own)}`);
+    seen.add(lean.own);
+  }
+  assert(seen.has(true) && seen.has(false), `the pairs hold both an own node and another author's; got ${show([...seen])}`);
+  const big = answer('lean-big-letter-everyone');
+  assert(big.own === false && big.counts === true, `another author's node read with pov=everyone counts but is not own; got ${show(big)}`);
+
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  const D = require(DECL);
+  const valid = new Ajv({ allErrors: true, strict: false }).compile(D.result.schema);
+  assert(valid(big) && valid(answer('lean-odd')), `lean answers with own validate against result.schema; errors=${show(valid.errors)}`);
+  assert(!valid({ ...answer('lean-odd'), own: 'yes' }), 'result.schema must reject a lean answer whose own is not a boolean');
+  const leanLine = D.description.split('\n\n').find((l) => l.includes('view=lean')) || '';
+  assert(/`own`/.test(leanLine) && /`fits`/.test(leanLine) && /graph check-node/.test(leanLine) && /graph list-misfits/.test(leanLine),
+    `the description's view=lean paragraph names own, says lean leaves out fits, and names graph check-node and graph list-misfits; got ${show(leanLine)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

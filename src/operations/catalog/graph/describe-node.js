@@ -97,7 +97,7 @@ const CONCEPT_ENTRY = {
 };
 
 const FULL_ANSWER_KEYS = ['node', 'pov', 'fields', 'tags', 'tagsMore', 'concepts', 'conceptsMore', 'partOf', 'partOfMore', 'relationships', 'provenance', 'problems'];
-const LEAN_ANSWER_KEYS = ['tapestryKey', 'name', 'kind', 'counts', 'memberOf', 'json', 'relationshipCounts', 'problemCodes'];
+const LEAN_ANSWER_KEYS = ['tapestryKey', 'name', 'kind', 'own', 'counts', 'memberOf', 'json', 'relationshipCounts', 'problemCodes'];
 
 const SECTIONS_ARRAY_SCHEMA = {
   type: 'array',
@@ -158,7 +158,7 @@ module.exports = {
     `Each concept listed says whether the node fits it now (\`fits\`), judged as graph list-misfits judges the concept's elements, so the two agree: the node's JSON as the writes read it (with this instance's sections laid over a letter kept beside), never the derived cache; the rules element-fits-schema (problems only about graphContext set aside, and, for word, those of the allowed list of wordTypes an install by the old route leaves in its schema) and enumerated-value-allowed (from the owner's point of view, whatever pov is). A node is an instance of every concept whose class thread reaches it, so after graph link-set brings it into a concept it must fit that concept's schema too, in its own section. When it doesn't fit, \`problems\` gives the first ${MAX_PROBLEMS}, each the field and what is wrong, and \`problemsMore\` counts the rest; each path and message is cut at ${count(MAX_VALUE)} characters. graph list-misfits on the concept lists every problem whole, and graph add-to-concept gives a node a section it lacks. A node the point of view leaves out is judged all the same, and graph list-misfits names it only with pov=everyone. JSON too large for fields to answer is judged whole. \`fits\` is null, with \`problem\` saying why, when the concept has no JSON schema to judge by or the node's JSON isn't there or can't be read; the read refuses nothing for it.`,
     "Read from a point of view: the owner's by default, or everyone's (`pov=everyone`). The node itself is described whoever wrote it, and node.counts says whether the point of view counts it; the point of view decides which relationships are listed. The counts by type count every relationship, whatever the point of view.",
     `What is wrong with the node, or worth knowing before writing to it, comes back in problems, each { code, message }: ${Object.entries(PROBLEMS).map(([c, w]) => `${c}, ${w}`).join('; ')}.`,
-    'Pass `view=lean` for a smaller answer holding `tapestryKey`, `name`, `kind`, `counts` (honouring `pov`), `memberOf` (concepts reaching it, each `{ tapestryKey, name }`), `json` (the node JSON as writes read it, or null with `jsonProblem` and `sections` when unreadable or too large), `relationshipCounts` (counted by type and direction), and `problemCodes` (warning codes from `problems`). `view=full` is the default. graph list-relationships pages every relationship; graph history pages every change entry that names the node; graph walk goes further out.',
+    'Pass `view=lean` for a smaller answer holding `tapestryKey`, `name`, `kind`, `own` (whether it is the instance\'s own, as `node.own` says in the full view), `counts` (honouring `pov`), `memberOf` (concepts reaching it, each `{ tapestryKey, name }`), `json` (the node JSON as writes read it, or null with `jsonProblem` and `sections` when unreadable or too large), `relationshipCounts` (counted by type and direction), and `problemCodes` (warning codes from `problems`). The lean view leaves out whether the node fits each concept (`fits`): graph check-node judges one node against its concepts, and graph list-misfits a concept\'s elements. `view=full` is the default. graph list-relationships pages every relationship; graph history pages every change entry that names the node; graph walk goes further out.',
   ].join('\n\n'),
   inputs: {
     node: { ...RS.refInput('The node: its tapestryKey, or a name, slug, address or event id that names one node'), required: true },
@@ -166,7 +166,7 @@ module.exports = {
     view: R.VIEW_INPUT,
   },
   result: {
-    description: 'The node, its fields, tags (`tags`), concepts (`concepts`), the concepts whose structure it is part of (`partOf`), its relationships and provenance, with what is wrong with it in `problems`; with `view=lean`, returns `tapestryKey`, `name`, `kind`, `counts`, `memberOf`, `json` (with `jsonProblem`/`sections` when null), `relationshipCounts`, and `problemCodes`',
+    description: 'The node, its fields, tags (`tags`), concepts (`concepts`), the concepts whose structure it is part of (`partOf`), its relationships and provenance, with what is wrong with it in `problems`; with `view=lean`, returns `tapestryKey`, `name`, `kind`, `own`, `counts`, `memberOf`, `json` (with `jsonProblem`/`sections` when null), `relationshipCounts`, and `problemCodes`',
     schema: {
       type: 'object',
       oneOf: [
@@ -177,6 +177,7 @@ module.exports = {
         tapestryKey: { type: 'string', description: "In view=lean, the node's tapestryKey" },
         name: { type: 'string', nullable: true, description: "In view=lean, the node's name" },
         kind: { type: 'string', enum: ['concept', 'superset', 'set', 'node'], description: "In view=lean, the node's kind" },
+        own: { type: 'boolean', description: "In view=lean, whether it is the instance's own, as node.own says in the full view" },
         counts: { type: 'boolean', description: 'In view=lean, whether the point of view counts the node' },
         memberOf: {
           type: 'array',
@@ -397,6 +398,7 @@ async function describeLean(read, key, pov, D) {
     tapestryKey: key,
     name: facts.name,
     kind,
+    own: facts.own,
     counts,
     memberOf: concepts.listed,
     json: fields.json,

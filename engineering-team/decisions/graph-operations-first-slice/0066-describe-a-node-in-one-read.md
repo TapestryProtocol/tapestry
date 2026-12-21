@@ -208,8 +208,10 @@ omitted or `view=full`) are byte-for-byte unchanged, and the declared `result.sc
 
 `view=lean` returns distinct top-level keys so no key changes meaning between views:
 
-- `tapestryKey`, `name`, `kind`, `counts` (honouring `pov`),
+- `tapestryKey`, `name`, `kind`, `own` (whether the node is the instance's own, as the full view's `node.own`), `counts` (honouring `pov`),
 - `memberOf` (`[{ tapestryKey, name }]`, up to `MAX_CONCEPTS`, with `memberOfMore: true` when capped; skips schema `judgePairs`),
 - `json` (the merged JSON as writes read it, or `null` with `jsonProblem` and optional `sections` / `sectionsMore` when unreadable or over `MAX_JSON`),
 - `relationshipCounts` (counted by type and direction, with `relationshipCountsMore: true` when capped; omits `out`/`in` relationship pages, pointing callers to `graph list-relationships` and `graph walk`),
 - `problemCodes` (warning codes matching the full view's `problems` codes in order, including `not-counted` under `pov`, `placeholder-node`, `person-node`, `tag-node`, `no-concept`, `tangled-tree`, `no-letter`, `unreadable-json`, `json-too-large`, and `record-too-large`).
+
+The lean view leaves out whether the node fits each concept (`fits`, with its `problems`), and the description says so: `graph check-node` judges one node against its concepts, and `graph list-misfits` a concept's elements.
