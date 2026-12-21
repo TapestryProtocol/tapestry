@@ -19,9 +19,7 @@ import { useTrailLinks } from './useTrail';
  * firmware-safety-switch/0003 § 4), unless its delete is out: that answer still decides. So it never comes back holding
  * an old dry run. A card that shows a lock refusal, or the panel its delete's answer brought once the control had gone,
  * stays until the reader closes it, and focus then goes to the title, `pageTitleRef`, as its control is not drawn
- * (review round 2; ADR firmware-safety-switch/0003 Amendment 2). It closes through closeWithControl, so a later press
- * runs a new dry run rather than take the answer of one this card left out (Amendment 2, item 3; review round 10,
- * finding 31).
+ * (review round 2; ADR firmware-safety-switch/0003 Amendment 2).
  */
 
 const DELETE = '/api/tapestry/graph/delete-concept';
@@ -50,9 +48,9 @@ export default function useDeleteConcept({ conceptKey, name, shown, onReadStatus
   }, [link, graphKey, name, show, navigate]);
 
   const card = useConfirmDelete({ path: DELETE, input: { concept: conceptKey }, outcomeOf: conceptDeleteOutcome, shown, after, onReadStatus, fallbackRef: pageTitleRef });
-  const { open, closeWithControl, staysNow } = card;
+  const { open, closeCard, staysNow } = card;
   useEffect(() => {
-    if (!shown && open && !staysNow()) closeWithControl();
-  }, [shown, open, closeWithControl, staysNow]);
+    if (!shown && open && !staysNow()) closeCard();
+  }, [shown, open, closeCard, staysNow]);
   return { ...card, shown, open: card.open && (shown || card.stays) };
 }

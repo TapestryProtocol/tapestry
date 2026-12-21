@@ -67,7 +67,7 @@ export default function useDeleteWord({ nodeKey, data, role, name, onReadStatus 
 
   const pageTitleRef = useRef(null);
   const card = useConfirmDelete({ path: DELETE, input: { node: nodeKey }, outcomeOf: deleteOutcome, shown, after, onReadStatus, fallbackRef: pageTitleRef });
-  const { closeCard, closeWithControl, staysNow } = card;
+  const { closeCard, staysNow } = card;
 
   // The check: once for the word as the page read it, again when the page reads it again. OneWord is keyed by the node,
   // so every answer is this word's; one still out when the page reads again is its answer (a second send waits on it,
@@ -90,14 +90,13 @@ export default function useDeleteWord({ nodeKey, data, role, name, onReadStatus 
       const s = deleteShown(a);
       setChecked({ shown: s });
       // A re-read that hides the control closes an open card, unless it stays: its delete is out (that answer still
-      // decides), or it shows a lock refusal or its delete's answer. It closes with its control, so a later press runs a
-      // new dry run (ADR firmware-safety-switch/0003 Amendment 2, item 3; review round 10, finding 31).
-      if (!s && !staysNow()) closeWithControl();
+      // decides), or it shows a lock refusal or its delete's answer.
+      if (!s && !staysNow()) closeCard();
     });
     // The word read again, or the reader's role changed: a card still open belongs to the last reading, so it closes.
     // A re-read a change of the switch sent leaves it to the new check. A card that stays is left as it is.
     return () => { if (!followed.current && !staysNow()) closeCard(); };
-  }, [asks, nodeKey, data, sendCheck, onReadStatus, closeCard, closeWithControl, staysNow]);
+  }, [asks, nodeKey, data, sendCheck, onReadStatus, closeCard, staysNow]);
 
   // CH47's concept: the first protected concept the refusal names that the word is an element of, else its first.
   const { outcome } = card;
