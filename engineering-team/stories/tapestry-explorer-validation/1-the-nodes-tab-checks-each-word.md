@@ -119,3 +119,48 @@ Logged at Implementation (2026-12-20), one line each: what was done and why.
 - **At review round 1's fixes:** a word with no check gets its empty cell in `NodesTable.jsx`'s marks cell (non-blocking 3, Decision 6), so `nodeCell` and the Elements table's cells stay as they are.
 - **At review round 1's fixes:** a failed count read's X35 strip also shows on a large graph, where X244 or X245 stands in the table's place, so its "Try again" stays reachable there (non-blocking 7).
 - **At review round 2's fixes (2026-12-20):** X35 stays the words of a failed count read, though its sentence "The rows below are the last ones it read" doesn't fit over X244 or X245, where no rows stand (R2-N3). The words file has no string for this case. The owner kept X35 for now; the wording goes to the product team at the book's close, with the three VN strings.
+
+## Evidence
+
+**On staging (2026-12-20, UTC).** On the owner's yes, the story merged into staging at 20:57:18 UTC as `57dbb69c2` (TapestryProtocol/tapestry#527), together with the book's close.
+- **Before the merge:** CI passed on the PR's head: the six `stack-free-part` jobs and `stack-free`. Staging's safe-to-merge check answered safe on its first attempt, at 20:57:16.
+- **The deploy:** run 50678960570 succeeded in 1 minute 54 seconds.
+- **The smoke test passed:**
+  - Staging was stable after three polls, and Neo4j answered after three more.
+  - Every page and public API answered 200, apart from `get-user-data`'s expected 504. Search found hits.
+  - Staging serves `index-N9E_wbGC.js`, which replaced `index-BaARPOtT.js` and holds VN1, VN2 and VN3.
+  - The served API docs added exactly `list-words` and `check-nodes`, and both answer "Sign in as the owner or an admin" when signed out.
+- **In a Chrome session signed in on staging:**
+  - On the whole graph (3,894,589 nodes), "Check every word" stands beside X244.
+  - With ConceptHeader pressed, the column shows "Passes" and "Fails", with "The section graphType is missing." under a fail.
+  - The concept word's Elements table still reads "All 521", "Passes 520", "Fails 1".
+- **"Check every word" timed** (ADR Decision 8), on the owner's yes, with no label pressed, on 537 words:
+  - Every mark arrived in 1.36 s on the first press and 0.71 s on a warm second press. Both gave "All" (no count: the graph is too large to count), "Passes 344", "Fails 193", "Could not be checked 0".
+  - On the first press, the first three 100-key `check-nodes` requests took 570–718 ms, against the 500 ms bound. They ran three at once and were the first such requests since the deploy. Every later one took 225–301 ms.
+  - The first `list-words` page took 343 ms, the first call since the deploy, which Amendment 2 records but doesn't bound. Every later page took 67–208 ms.
+  - Pressing "Fails 193" listed the failing words with no label pressed: "1 to 25 of 193 that match, of 537".
+- **Light and Dark by eye**, on the owner's yes. The slow and failing states were made in the one tab, by holding or failing its own requests; every request was a read. All of these read clearly in both appearances:
+  - checking ("Checked 300 of 537", with the button at full colour);
+  - done;
+  - the column's pills and reasons;
+  - every check failing (X36 with X37, "Try again", "No mark");
+  - failing partway (X36 with VN3, "319 of 537 words have no mark");
+  - "Try again" recovering;
+  - the Explorer's 760 px minimum width, where the button and its four choices hold one row.
+- **One defect seen, from before this story:** a pressed choice's loading bar can't be seen. The pressed fill and `.explorer-bar` share `--surface-muted`, since tapestry-explorer-read #2. This story's "All" reuses that choice. The fix is tapestry-explorer-read story 10, on its own branch.
+
+**On production (2026-12-20, UTC).** The owner approved the promotion, and the story reached main through TapestryProtocol/tapestry#530. That PR's branch, `promote/explorer-nodes-validation-2026-12-20`, was pinned at `57dbb69c2`.
+- **The bundle:** it carried what sat under that commit: #519, #520, #521, #522, #523, #525 and #526.
+- **The merge:** CI passed on that head (the six `stack-free-part` jobs, `stack-free`, `main-source-guard`). The owner merged by hand at 22:19:45 as `09f6751e8`, so no safe-to-merge check ran. Production's hourly search-index refresh had finished at 22:06:17, so the deploy cut nothing off.
+- **The deploy:** run 50687726674 succeeded, 22:19:48 to 22:22:00.
+- **The smoke test passed:**
+  - Production was stable after three polls, and Neo4j answered after three more.
+  - The same pages and public APIs answered 200, `/explorer/nodes` among them. `get-user-data` gave the expected 504 in 15.9 s, and search found hits.
+  - Production serves `index-N9E_wbGC.js`, the bundle staging was checked on.
+  - The served API docs list `list-words`, `check-nodes`, `list-nodes` and `remove-from-concept`. The two new reads refuse signed-out requests.
+- **In a Chrome session signed in on production**, which reads as the owner's or an admin's:
+  - On the ConceptHeader page of the 4,669,104-node graph, the column marked all 25 rows, 19 passing and 6 failing, with no console errors.
+  - The concept word's Elements table reads "All 495", "Passes 494", "Fails 1".
+  - "Check every word" was not pressed on production.
+
+The records are in the main checkout's `tmp/explorer-nodes-validation/`.

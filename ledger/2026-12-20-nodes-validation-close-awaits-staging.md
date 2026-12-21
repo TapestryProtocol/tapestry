@@ -31,4 +31,14 @@ After the merge, each with the owner's yes:
 
 Then set this row DONE with the merge commit and the three results.
 
+**Progress (2026-12-20):** two of the three checks are done. The figures on david.tapestry.ninja keep the row open. The details are in the story's Evidence.
+- **The merge:** TapestryProtocol/tapestry#527 merged into staging as `57dbb69c2`, then reached production through #530, merged as `09f6751e8`.
+- **Light and Dark, by eye:** done on staging, in both appearances. Covered:
+  - checking, done, and the column;
+  - every check failing, failing partway, and "Try again";
+  - the Explorer's 760 px minimum width.
+
+  It found one defect, from before this story: a pressed choice's skeleton bar can't be seen, so "All"'s bar never shows while its count reads. The pressed fill and `.explorer-bar` share `--surface-muted`. The fix is tapestry-explorer-read story 10.
+- **Timed on staging:** 537 words, no label pressed. Every mark arrived in 1.36 s on the first press and 0.71 s warm, and "All" stood with no count. The first three `check-nodes` requests after the deploy took 570–718 ms, over the 500 ms bound; every later one took 225–301 ms.
+
 **Pointer:** `engineering-team/audits/tapestry-explorer-nodes-validation/audit.md` § 5, § 6 and § 7; `engineering-team/reviews/tapestry-explorer-validation/1-the-nodes-tab-checks-each-word.md`, round 4, "Manual checks still open".

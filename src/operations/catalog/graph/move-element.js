@@ -206,6 +206,8 @@ module.exports = {
     await S.lockNode(tx, to);
 
     // 4. The node.
+    // graph list-elements follows step 4, from's checks in step 5 and step 9's in _locks.js (moveRefused, ADR
+    // concept-sets-workspace/0002 Decision 3): a change to them changes it too.
     const facts = await N.whoseNode(read, key);
     if (!facts) throw refusal(UNKNOWN_NODE.code, say.unknownNode('node', key), { input: 'node' });
     if (facts.labels.includes('NostrEventTag')) throw refusal(M.TAG_NODE.code, say.tagNode(facts), { input: 'node' });

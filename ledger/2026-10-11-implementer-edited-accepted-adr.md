@@ -34,6 +34,8 @@ the key, or the new line") invited it. Round 2 asks the line restored and an app
 
 **Seen again, 2026-11-16 (graph-operations-first-slice #9, review round 1, Blocking 3).** Commit `78b34637` (`test: renumber the fake's routing test F21 to F24 …`) changed item 7 of ADR `graph-operations-first-slice/0009`'s Amendment 1 in place, from F21 to F24, in the same commit as the test plan and the story. No rule text changed. As in tagging-edges #7, the ask is to restore the line and append a dated note in an `adr:` commit.
 
+**Seen again, 2026-12-20 (tapestry-explorer-concept-headers-only #1, review round 2, Harness friction 1).** The fix round's `impl:` commit `5d5d1a933` rewrote a sentence of ADR `tapestry-explorer-concept-headers-only/0001`'s Amendment 1, which the owner had yet to ratify: its `routesLeftOut` sentence on the loop case. The new sentence was right, but neither the commit message nor the story's Deviations said the Implementer had changed the ADR. Round 3 found the next fix round's ADR text in `adr:` commits only.
+
 **Pointer:** `engineering-team/reviews/done/duty-menus-and-self-maps/2-duty-menus-pre-nip.md` § Round 3 → Harness friction;
 `git show 427b0123 -- engineering-team/decisions/duty-menus-and-self-maps/0002-the-duty-menus-pre-nip.md`;
 `engineering-team/stories/done/duty-menus-and-self-maps/2-duty-menus-pre-nip.md` § Deviations, fix passes 5–7; related row

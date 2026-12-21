@@ -7,6 +7,9 @@
  *   CONCEPTS_PATH        the Concepts table: /explorer/concepts
  *   NODES_PATH           the Nodes table: /explorer/nodes
  *   PICTURE_PATH         the Picture tab: /explorer/picture
+ *   pictureChoiceOf(search)  the Picture tab's picture: headers for picture=headers, else supersets
+ *   picturePath(graphKey, choice)  the Picture tab's address, with graph when a tapestry is in view and picture=headers
+ *                        for "Concept headers only" (ADR tapestry-explorer-concept-headers-only/0001 Decision 5)
  *   TABS                 a concept page's tabs, in order: overview, elements, sets, properties, core, relationships
  *   conceptPath(key, tab)  /explorer/concept/{key} for overview (or no tab), /explorer/concept/{key}/{tab} for the rest
  *   tabOf(segment)       the tab an address's last segment names: overview for none, the tab for any other entry of
@@ -119,7 +122,17 @@ function withGraph(url, graphKey) {
 
 const conceptsPath = (graphKey = null) => withGraph(CONCEPTS_PATH, graphKey);
 const nodesPath = (graphKey = null) => withGraph(NODES_PATH, graphKey);
-const picturePath = (graphKey = null) => withGraph(PICTURE_PATH, graphKey);
+// The Picture tab's two pictures (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): picture=headers opens
+// "Concept headers only"; an address with no picture, or another, opens "Concepts with their supersets".
+const PICTURE_CHOICES = ['supersets', 'headers'];
+function pictureChoiceOf(search) {
+  return new URLSearchParams(search || '').get('picture') === 'headers' ? 'headers' : 'supersets';
+}
+function picturePath(graphKey = null, choice = 'supersets') {
+  const base = withGraph(PICTURE_PATH, graphKey);
+  if (choice !== 'headers') return base;
+  return `${base}${base.includes('?') ? '&' : '?'}picture=headers`;
+}
 
 function searchPath(q, page = 1, graphKey = null) {
   const params = new URLSearchParams();
@@ -215,7 +228,7 @@ function pageOf(pathname, search) {
   if (segs[0] !== 'explorer') return page;
   if (segs.length === 2 && segs[1] === 'concepts') return { ...page, kind: 'concepts' };
   if (segs.length === 2 && segs[1] === 'nodes') return { ...page, kind: 'nodes' };
-  if (segs.length === 2 && segs[1] === 'picture') return { ...page, kind: 'picture' };
+  if (segs.length === 2 && segs[1] === 'picture') return { ...page, kind: 'picture', picture: pictureChoiceOf(search) };
   if (segs.length === 2 && segs[1] === 'search') {
     const rawPage = Number(params.get('page'));
     return {
@@ -316,4 +329,4 @@ function nodeAddressOf(pathname) {
   return { form: 'none', held };
 }
 
-module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, PICTURE_CHOICES, pictureChoiceOf, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, TABLE_STEPS, readRoute, writeRoute, pageOf };
