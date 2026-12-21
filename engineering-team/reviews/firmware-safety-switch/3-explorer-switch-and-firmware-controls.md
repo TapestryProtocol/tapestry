@@ -257,3 +257,278 @@ Three should-fix issues are confirmed by probe or by reading the code:
 - the Properties kept forms lose focus, and later steal it (finding 4).
 
 AC-13's browser check is still owed (finding 5).
+
+## Round 2
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-20
+**Diff:** `git diff 227973b5b..93c49d46b`: three commits, 20 files, +929 −29. HEAD is 93c49d46b on branch `A12.15.c-explorer-switch`.
+- 34fffcaf6, tests: L11e to L11j in the locks suite (finding 13).
+- ca0f0d9e5, tests:
+  - RD18 re-aimed;
+  - RS5 to RS7, DS4, SS5, PS-P4 to PS-P7, DO-S2, CL48, ES4, SG13 and SG14;
+  - the test plan's "Cases from the review (round 1)".
+- 93c49d46b, code and records: findings 1 to 4 and 7 to 9, and the story's `## Deviations`.
+
+**Inputs:**
+- round 1 above (findings 1 to 14);
+- the story with its Deviations, ADR 0003 and the test plan;
+- the whole story's diff against staging;
+- the AC-13 record, `/private/tmp/claude-501/s/332368011228/scratchpad/ac13-check/record.md`, with its screenshots and its harness (`scratchpad/ac13-dist/safety-harness.html`, source `scratchpad/copy-ac13/ui/src/safetyHarness.jsx`).
+
+### What I ran
+
+The rules were round 1's:
+- I didn't run `npm test`, and I never ran `test/operations.test.js` alone.
+- Every run went through `safe-run-in.sh`, in the scratch copy `copy-review2`.
+
+The copy matched the worktree at HEAD before the gate, and again after the bites and probes. I compared all 5,788 tracked files under `src/`, `ui/src/`, `test/`, `product-team/guides/`, `scripts/`, `engineering-team/`, `ledger/` and `package.json`, and none differed.
+
+**The scoped gate.** The suites are the 84 files in `words-suites.txt` or `c-impl-suites.txt`, plus `operations.test.js=operations`, run with `GATE_JOBS=6`. `npm run gate:status`:
+
+> `20261221T004258Z-42777-294a [review-c2] started 2026-12-21T00:42:58.617Z on an unknown commit — FAIL, exit 1, 5231 passed, 4 failed, 25 skipped, 355/355 suites; failed: harness-lint, operations/graph/batch-agent-through-cli, operations/graph/batch, operations/input-from-a-file-agent-through-cli`
+
+- **The four failures are round 1's four.** Each comes from the copy having no `.git`:
+  - XB2, GB36 and FV20 say "could not read the history … not a git repository";
+  - harness-lint's shallow-clone case fails on `git rev-parse --path-format=absolute --git-common-dir`.
+- **The totals match the worktree run** the brief quotes, `Overall: PASS — 5239 passed, 0 failed, 21 skipped across 355 suites`: 5231 + 4 + 25 = 5260 = 5239 + 0 + 21. The four extra skips depend on git.
+- **One suite hung: `operations/import/file-rebuild-answer`.**
+  - Its harness child wrote its answers at 19:50, then didn't exit, holding a closed socket.
+  - After about 17 minutes I killed that child, a process of my own scratch run. The suite then reported 14 passed, 0 failed, in 1,090 s.
+  - Run alone afterwards, it passed 14 of 14 in normal time. The story doesn't touch import.
+- **A slip of mine.** I ran the probe generator once by mistake while the gate ran. It wrote four probe files into the copy's `test/` from 19:51:57 to 19:52:01, and I removed them at once.
+  - The gate runs an explicit list, so no suite ran them.
+  - The only listed suite that reads `test/` is `stack-free-npm-test`. It ran fifth and finished in 1.3 s at about 19:43.
+
+**16 bite checks** (table below). For each, I backed the file up, made one edit that had to match exactly once, ran the named suites, restored the file, and compared it byte for byte with the backup. All 16 applied and were restored identical. R08 needed a redo, explained under the table.
+
+**Seven probes, A to G** (table below).
+- Each is a copy of a page suite with probe cases added and its runner limited to them. They ran in the copy and were deleted afterwards. None is committed.
+- Each probe stands in for FirmwareSafetyProvider's re-read once the switch is on: after the refusal, it turns the safety value locked, at version 2. Probe F instead turns safety on and off, as the owner's switch does.
+
+**Not run:**
+- harness-lint: the copy has no `.git`, and I run git in the worktree only for `log`, `show` and `diff`. The brief reports it clean on the committed branch.
+- Playwright.
+
+No run printed a `safebin:` line.
+
+### Bite checks (round 2)
+
+| # | Guard taken out | Cases that failed |
+|---|---|---|
+| R01 | ChangeFailure never takes the lock branch (`ChangeFailure.jsx:107`) | RS5, RS6; DS4; SS5; PS-P4; DO-S2 |
+| R02 | ChangeFailure's LockLine always `sentOff={false}` (`:108`) | RS5, RS6; DS4; SS5; PS-P4; DO-S2 |
+| R03 | `deleteOutcome` drops `lock` (`src/lib/explorerChange.js:710`) | CL48; RS6; DS4 |
+| R04 | `setOutcome` drops `lock` (`:976`) | CL48; SS5 |
+| R05 | No `keep()` when the group unmounts (`FirmwareSafetyGroup.jsx:56`) | SG13 |
+| R06 | No second `readSeq` raise when the PUT answers (`FirmwareSafetyContext.jsx:104`) | SG14 |
+| R07 | PropertiesTable's focus as in round 1: the target kept until met, no fallback to the head (`PropertiesTable.jsx:168-170`) | PS-P6 |
+| R08 | `groups` gated by `controls` again: round 1's line, deps included (`:131`) | PS-P7 |
+| R09 | No close of a property's delete card when its control goes (`:399`) | PS-P5 |
+| R10 | No close of the concept's delete card when its control goes (`useDeleteConcept.js:51`) | RS7 |
+| R11 | WordFields never takes the new answer (`WordFields.jsx:306`) | ES4 |
+| R12 | WordFields always takes it, with no decision-54 guard (`:304`) | ES4 |
+| R13 | delete-node's already-gone answer says `firmware: false` (round 1's B7; `delete-node.js:305`) | L11e |
+| R14 | `goneAnswer` always says `firmware: false` (round 1's B8; `_removal.js:727`) | L11f, L11g |
+| R15 | delete-node's blocked dry run says `firmware: false` (`delete-node.js:221`) | L11h |
+| R16 | `carryOut`'s answers say `firmware: false` (`_removal.js:706`) | L11b, L11c, L11i, L11j |
+
+R08's first try changed only the condition. It left the memo's deps as `[formsStay, facts]`, so the memo never recomputed, and nothing failed. That was my bite's fault. The row above is the redo, with round 1's line exactly.
+
+### Probes (round 2)
+
+In every probe the change was sent while the page read safety off.
+
+| Probe | Where | Before the re-read | After the re-read answers locked |
+|---|---|---|---|
+| A | set's delete card on its concept page, its dry run refused `firmware-concept` | CH339's second form, CH340 and CH330; `recheck` called once | no panel, no card, no "Delete set…" |
+| B | set's rename form (kept open, decision 54), refused `firmware-concept` | CH339's second form and CH340 | both still stand; the form is open |
+| C | Fido's delete card, its dry run refused `firmware-node`, the follow-up check refused too | CH339 and CH340 | no panel; the follow-up check (the third dry run) closed the card |
+| D | alias's delete card on relationship type's Properties tab, its dry run refused `firmware-concept` | CH339's second form and CH340 | no panel, no card |
+| E | alias's change card (kept open), its save refused `firmware-concept` | CH339's second form and CH340 | both still stand; the card is open |
+| F | firmware breeds' delete card on the Sets tab: opened with safety off, then safety on (version 2), then off again (version 3) | the card with its list, after one dry run | with safety on, no card. Off again, the card is back with its first list, still after one dry run |
+| G | firmware breeds' delete card, its dry run refused `firmware-node` | CH339 and CH340 | no panel, no card |
+
+### Round 1's findings
+
+**Finding 1 (blocking): resolved in the forms kept open; not in the four delete cards (finding 15).**
+- **The lock branch.** ChangeFailure (`ui/src/pages/explorer/ChangeFailure.jsx:107-108`) draws a refusal marked with `lock` for `firmware-node` or `firmware-concept` like this:
+  - CH339's form for the code, in a LockLine;
+  - then CH340 when `lock.sentOff`;
+  - then CH330 for the owner or CH331 for an admin;
+  - and no CH54, no CH53 and no "Try again".
+- **It applies only when the caller gives no `sentence`.** No caller round 1 named gives one for a lock code:
+  - RenameConceptForm (`:152`);
+  - ConfirmDelete under ConceptHead, whose `refused` covers only CH300 to CH302, and under SetsTable and WordPage;
+  - the property panels, since `propertyFailure` has no sentence for a code it doesn't word;
+  - the description offer, since `useDescriptionOffer` passes the answer through.
+- **The fills hold.**
+  - The property operations refuse only `firmware-concept` (`_properties.js:672`). Its CH339 form takes `{concept}`, which every property panel passes.
+  - The delete cards pass `name`. The concept's card passes its own name as `heldConcept`.
+- **`lock` reaches the cards.**
+  - `deleteOutcome`, and with it `conceptDeleteOutcome`, and `setOutcome` keep `lock` (`src/lib/explorerChange.js:702,710,976`).
+  - SetsTable's `failureOf` passes a refusal through unchanged.
+- **`recheck` is called once for a change sent unlocked, and never for one sent locked** (`useChange.js:59`). Each new case's spy pins that.
+- **The tests.**
+  - Bites R01 to R04 fail the new cases.
+  - RD18's re-aim to `not-own-concept` is fair, since that code still reads CH54.
+- **No import cycle.** ChangeFailure imports LockLine, and LockLine imports Runs.jsx, not ChangeFailure. ChangeFailure re-exports `Runs` and `boldWords`.
+- **The gap:** in the delete cards, the panel lasts only until the re-read it asks for answers (probes A, C, D and G; finding 15).
+
+**Finding 2: resolved.**
+- WordFields (`:304-307`) takes describe-section's new answer into an open edit, unless the new answer would take away a name input the edit holds.
+- What was typed survives the swap. EditWordFields keeps `values = { ...initial, ...edits }`, and the name in its own state.
+- describe-section's `firmwareEnumerated` doesn't follow the switch, so the name is the only thing a new answer could close.
+- ES4 passes, and R11 and R12 each fail it.
+
+**Finding 3: resolved.**
+- The group calls `keep()` when it unmounts (`FirmwareSafetyGroup.jsx:56`).
+- `keep` keeps its identity and goes through `changeKept`, which clears only a confirm. A change already sending, and a CH328 panel, stay.
+- SG13 passes, and R05 fails it.
+
+**Finding 4: resolved.**
+- Focus falls back to the card's head (`PropertiesTable.jsx:168`), and the target is used up either way.
+- The one target set before its control may be drawn is `sendValues`' (`:212`). It meets a control that is drawn while the choice goes (`:259-264`, aria-disabled), so the fallback doesn't pull focus in the middle of a choice.
+- PS-P6 passes, now that the suite's `attachRefs` clears a ref whose element has gone. R07 fails it.
+
+**Finding 5: discharged, with limits.**
+- **What the record and screenshots show:**
+  - every step's words and order against the drawing's markup;
+  - Dark at all ten steps, Light at four;
+  - red only inside role="alert" panels, by computed colour;
+  - all 11 controls at 44 px or more;
+  - the 2 px outline on the switch and on the confirm's title;
+  - role="switch" with aria-checked, and aria-disabled for an admin;
+  - the narrow layout at a 760 px window.
+
+  The screenshots I opened match the record.
+- **What it leaves out:**
+  1. **No side-by-side view.** The drawing was never rendered beside the harness: words, order and states were compared through the `.dc.html`'s markup and step logic. Spacing, radii and colours against the drawing were not compared by eye.
+  2. **Not the real menu.** The account menu is a static copy of BrainstormUserMenu's open panel. The real menu, floating over a page, wasn't seen.
+  3. **No clicking.** Focus moves, Esc, and the confirm opening and closing were left to the stack-free menu suite.
+  4. **Not all of Light.** Light was seen at four of the ten steps.
+  5. **Not the fix round's code.** The record says the harness was built "with the fix round merged". It wasn't:
+     - it was built at 19:35 from `copy-ac13`, before the fix commit at 19:41;
+     - that copy holds the fix round's FirmwareSafetyGroup and FirmwareSafetyContext;
+     - it holds round 1's ChangeFailure, LockLine, PropertiesTable, WordFields, useDeleteConcept and explorerChange, and has no Runs.jsx.
+
+     explorer.css and the components the ten steps draw match HEAD byte for byte, apart from LockLine's import line, so the record's results hold at HEAD. The fix round's one new look, CH339's panel in a delete card or a form, wasn't viewed.
+- **Why I accept it:**
+  - the measurable parts of AC-13 were measured;
+  - the drawing can't run outside its design-canvas runtime.
+
+  The owner should know that "matches the drawings" rests on markup.
+
+**Finding 6: recorded, for the owner** as the story's deviation 2 (below).
+
+**Finding 7: resolved.** `FirmwareSafetyContext.jsx:104` raises `readSeq` when the PUT answers. SG14 passes, and R06 fails it.
+
+**Finding 8: resolved for the concept's and the property's cards; the Sets tab's card still comes back (finding 16).**
+- RS7 and PS-P5 pass, and R10 and R09 fail them.
+- Closing with the control is also what removes finding 15's panel.
+
+**Finding 9: resolved.** `groups` takes `formsStay` (`PropertiesTable.jsx:131`). PS-P7 passes, and R08 fails it.
+
+**Finding 10: recorded, for the owner** as deviation 1 (below).
+
+**Finding 11: resolved.** The section is there, but one of its sentences is wrong (finding 16).
+
+**Finding 12: closed, as left.** ADR § 1 fixes the signature `groupView(state, role, WORDS)`. The change was optional.
+
+**Finding 13: resolved.** L11e to L11j pass, and R13 to R16 fail them.
+
+**Finding 14: closed.** It was recorded only.
+
+### The story's deviations — audited
+
+The two ratified at the Architecture gate match ADR 0003 (lines 314-316). The four for the owner:
+
+1. **`openSignal` in every gate state.** It matches `ExplorerFrame.jsx:61,89-90`: the group is passed only for the owner and an admin, `openSignal` always. The reason holds: CH330 calls `openSwitch()`, and CH330 shows only for the owner.
+2. **"Try again" after a failed turn-off.** It matches `tryAgain`'s `changeSent(changeAsked(…))` and round 1's probe F.
+3. **Decision 54 on the concept page.**
+   - It matches ConceptHead's `formStays` and PropertiesTable's `formsStay`, and the title fallback.
+   - **Wrong:** "A delete confirm still closes with its control". It doesn't on the Sets tab (probe F; finding 16).
+   - **Unnamed:** PropertiesTable's fallback to the card's head (finding 4's fix), the same kind of choice as the title fallback.
+4. **An already-gone answer's `firmware`, worked out when the answer is given.** It matches `delete-node.js:305` and `delete-set.js:47`, and round 1 judged it sound.
+
+### Findings
+
+#### Blocking
+
+15. **The four delete cards drop AC-12's lock panel as soon as the re-read it asks for answers.**
+    - **Where:**
+      - the cards: `ui/src/pages/explorer/useDeleteConcept.js:51,53`; `useDeleteWord.js:87`; `PropertiesTable.jsx:399,402`; `SetsTable.jsx:316`;
+      - the trigger: `useChange.js:59`.
+    - **What happens:**
+      1. A delete card's dry run or delete, sent while the page reads safety off, meets a firmware lock.
+      2. The card shows CH339, CH340 and CH330: finding 1's fix.
+      3. useChange calls `recheck()`. The re-read answers locked, and the page follows, which takes away the card's control.
+      4. Each card then goes with its control:
+         - the concept's card and a property's close (finding 8's fix);
+         - a word's closes when the follow-up check hides "Delete {name}…";
+         - a set's is hidden.
+      5. Probes A, C, D and G: after one read, the panel is gone, and focus, which stood on the panel's place, drops to the body.
+    - **Why it blocks.**
+      - AC-12 says "the failure panel says so in the lock line's words. From then on, the page shows safety on."
+      - The guide's "A lock that refuses" says "The failure panel stands where that change's panel stands".
+      - A panel that stands for one read's round trip tells the reader nothing they can take in. These are four of the places round 1's blocking finding 1 named.
+      - The forms kept open are fine (probes B and E).
+    - **Why the cases miss it.** RS6, DS4 and SS5 pass a `recheck` spy that counts its calls and never changes the safety value, so the page never follows inside them.
+    - **Where it came from.** Two rules were written for the owner flipping the switch in the menu, and neither meets AC-12's own re-read:
+      - ADR § 4's rule for useDeleteWord: "keeps an open card open, unless its answer hides the control";
+      - round 1's ask under finding 8, "Close the card when its control goes". That ask was mine. This round I checked it as a claim (the reviewer role, step 10).
+    - **Asked change:**
+      - Keep a card that shows a lock refusal (phase failed, with `outcome.lock`) when its control goes, until the reader closes it. Its Esc then puts focus on a place that is still drawn, such as the title or the card's head.
+      - A card that is still reading, or asking to confirm, still closes with its control (finding 8).
+      - Record the rule in ADR 0003 as an amendment to § 4, for the owner.
+      - Back to the Tester for cases on the element's, the set's, the concept's and a property's delete cards. In each, `recheck` turns the safety value locked, with its version raised. The panel, with its words, still stands after that, and Esc then closes it.
+
+#### Non-blocking
+
+16. **nit: a set's delete card on the Sets tab is hidden, not closed** (`ui/src/pages/explorer/SetsTable.jsx:316`).
+    - The card stands only while `place.remove` holds, and nothing closes it.
+    - Probe F: it opened with safety off and went with safety on. When safety went off again, it came back with its first dry run's list, and no second dry run was sent.
+    - This is finding 8's defect, on the one card round 1 didn't name. It makes the story's deviation 3 wrong where it says "A delete confirm still closes with its control" (`engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md:142`).
+    - **Asked change:**
+      - Either close the card when `place.remove` turns false (unless its delete is out, and keeping finding 15's lock panel), with an SS case like RS7;
+      - or correct the sentence.
+
+      Either way, name PropertiesTable's fallback to the card's head in deviation 3.
+17. **nit: PropertiesTable closes a property's delete card even while its delete is out** (`ui/src/pages/explorer/PropertiesTable.jsx:399`).
+    - useDeleteConcept (`:51`) and useDeleteWord (`:87`) leave a card whose delete is out to its answer.
+    - If safety comes on in this tab while a property's delete is out, the answer lands in an unmounted ConfirmPropertyDelete. A success still shows its toast through `onDone`, but a refusal's panel is lost.
+    - **Optional:** keep a card whose delete is out, as the other two do. ConfirmPropertyDelete would have to say when its delete is out.
+
+#### Harness friction
+
+None new.
+- The gate hang (above) came from a harness child that didn't exit. It didn't recur when the suite ran alone, so I count it as the environment's.
+- The page suites' safety stand-ins make `recheck` a spy that never moves the switch. That is how finding 15 got past every case. This is a note for the Tester, not a defect in the harness definition.
+- Like story 2's round 2, this section ends at its verdict, with no "On PASS" heading after it.
+
+### Verdict
+
+**CHANGES_REQUESTED**
+
+- **One blocking item:** finding 15, the four delete cards losing AC-12's panel.
+- **Round 1's findings:**
+  - resolved: 2, 3, 4, 7, 9, 11 and 13;
+  - discharged with limits: 5;
+  - recorded for the owner: 6 and 10;
+  - closed: 12 and 14;
+  - finding 1: resolved in the forms kept open, open in the delete cards (finding 15);
+  - finding 8: resolved for two of its three cards (finding 16).
+- **What is right:**
+  - ChangeFailure's lock branch, with its fills;
+  - `lock` carried through to the cards;
+  - the menu's unmount and the PUT's read drop;
+  - the edit following safety going off;
+  - the Properties focus and groups;
+  - the `firmware` values on the server.
+
+  Each fix fails a case under its bite.
+- **What round 3 needs:**
+  - finding 15's fix, with cases whose `recheck` actually turns the switch on;
+  - the ADR amendment for the owner;
+  - findings 16 and 17, if taken;
+  - deviation 3's sentence.
