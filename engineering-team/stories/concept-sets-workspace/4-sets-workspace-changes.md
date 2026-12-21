@@ -128,6 +128,6 @@ Left to the Architect, not product questions:
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: [`engineering-team/decisions/concept-sets-workspace/0004-sets-workspace-changes.md`](../../decisions/concept-sets-workspace/0004-sets-workspace-changes.md)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
