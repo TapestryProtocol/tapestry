@@ -191,12 +191,20 @@ export default function SetsTable() {
   // the control coming back opens no card.
   const removable = open.kind === 'delete' && !!(places && places[open.key] && places[open.key].remove);
   const keeps = phase === 'sending' || (phase === 'failed' && !!outcome && !!outcome.lock);
-  const kept = useRef(false);
+  // The key of the card kept past its control, else null.
+  const kept = useRef(null);
   useEffect(() => {
-    if (open.kind !== 'delete' || removable) kept.current = false;
-    else if (keeps) kept.current = true;
+    if (open.kind !== 'delete') { kept.current = null; return; }
+    if (removable) {
+      // The control is back: a delete still out is no longer held, so an answer met while the control is drawn follows
+      // item 3. A panel a held delete's answer brought stays kept until Esc (item 2; review round 4, nit 20).
+      if (phase === 'sending' && kept.current === open.key) kept.current = null;
+      return;
+    }
+    if (kept.current === open.key) return;
+    if (keeps) kept.current = open.key;
     else closeCard();
-  }, [open.kind, removable]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open.kind, open.key, removable]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleWhere = (row) => {
     if (open.kind === 'where' && open.key === row.tapestryKey) {
       closeCard();
@@ -327,7 +335,7 @@ export default function SetsTable() {
         />
       );
     }
-    if (open.kind === 'delete' && (place.remove || keeps || kept.current)) {
+    if (open.kind === 'delete' && (place.remove || keeps || kept.current === open.key)) {
       return (
         <tr key={`delete-${row.tapestryKey}`} className="explorer-set-confirm-row">
           <td colSpan={colSpan}>

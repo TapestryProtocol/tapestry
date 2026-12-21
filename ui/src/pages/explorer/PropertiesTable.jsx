@@ -400,10 +400,11 @@ export default function PropertiesTable() {
   const deleteKept = !!open && open.kind === 'delete' && (open.phase === 'deleting' || (open.phase === 'failed' && (open.lock || open.held)));
   useEffect(() => {
     if (!open || open.kind !== 'delete') return;
-    // The control is back: the card is no longer held, so an answer met while it is drawn follows item 3 (review round 3,
-    // finding 18). Its delete still out is held again if the control goes again.
+    // The control is back: a delete still out is no longer held, so an answer met while the control is drawn follows
+    // item 3 (review round 3, finding 18); it is held again if the control goes again. A panel a held delete's answer
+    // brought stays held until Esc (item 2; review round 4, nit 20).
     if (controls) {
-      if (open.held) setOpen((o) => (o && o.kind === 'delete' && o.key === open.key ? { ...o, held: false } : o));
+      if (open.held && open.phase === 'deleting') setOpen((o) => (o && o.kind === 'delete' && o.key === open.key ? { ...o, held: false } : o));
       return;
     }
     if (open.phase === 'deleting' && !open.held) setOpen((o) => (o && o.kind === 'delete' && o.key === open.key ? { ...o, held: true } : o));
