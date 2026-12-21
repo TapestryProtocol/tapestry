@@ -4,16 +4,26 @@
  * `TAPESTRY_PROFILE`, `TAPESTRY_KEY_FILE`, `TAPESTRY_SECRET_KEY`, `TAPESTRY_SIGNER`, `TAPESTRY_PUBKEY`,
  * `TAPESTRY_TIMEOUT`, and `config.json`), plus:
  *   - `TAPESTRY_MCP_WRITES` (`off` | `phase-1` | `phase-2`)
+ *   - `TAPESTRY_MCP_DEFAULTS` (`on` | `off`)
  *   - `TAPESTRY_MCP_TRANSPORT` (`stdio` | `http`) or `--http` / `--stdio`
  * Over HTTP, writes stay off: any other `TAPESTRY_MCP_WRITES` stops the server (an open owner decision, ADR 0003).
- * It returns the transport, the write policy and the writes note. The HTTP transport's own settings (`--host`,
- * `--port`, `--public-url` and the `TAPESTRY_MCP_*` HTTP variables) are read by `http-config.js`, so the HTTP
- * transport can be replaced without touching this module; this one only passes the HTTP flags on as `httpArgs`.
+ * It returns the transport, the write policy (with the read defaults) and the writes note. The HTTP transport's own
+ * settings (`--host`, `--port`, `--public-url` and the `TAPESTRY_MCP_*` HTTP variables) are read by `http-config.js`,
+ * so the HTTP transport can be replaced without touching this module; this one only passes the HTTP flags on as
+ * `httpArgs`.
  */
 
 import { resolveWritePhase } from './phases.js';
-import { toolNameFor } from './mapping.js';
+import { MCP_DEFAULTS, toolNameFor } from './mapping.js';
 import { formatWritesNote } from './instructions.js';
+
+const NO_DEFAULTS = Object.freeze({ enabled: false, view: null, pageLimit: null });
+
+export function resolveMcpDefaults(raw) {
+  if (raw === undefined || raw === 'on') return MCP_DEFAULTS;
+  if (raw === 'off') return NO_DEFAULTS;
+  throw new Error(`Invalid TAPESTRY_MCP_DEFAULTS=${JSON.stringify(String(raw))}. Valid values: on, off.`);
+}
 
 function parseCliArgs(argv) {
   const opts = {};
@@ -42,6 +52,7 @@ export function loadConfig(env = process.env, argv = []) {
   }
 
   const { phase, allowedWrites } = resolveWritePhase(env.TAPESTRY_MCP_WRITES);
+  const defaults = resolveMcpDefaults(env.TAPESTRY_MCP_DEFAULTS);
   if (rawTransport === 'http' && phase !== 'off') {
     throw new Error(
       `TAPESTRY_MCP_WRITES=${phase} is refused over HTTP: whether a remote client may write is an open decision for the `
@@ -64,6 +75,7 @@ export function loadConfig(env = process.env, argv = []) {
     policy: Object.freeze({
       writes: phase,
       allowedWrites,
+      defaults,
     }),
     writesNote: formatWritesNote(phase, configuredTools),
   });

@@ -427,6 +427,15 @@ Decision 7 gave `search-not-ready` the status 503. The foundation's declaration 
 - `search-not-ready` is 409. What it says doesn't change: whether the index is missing or still filling, how far it has filled, and that it fills by itself after the control panel starts.
 - Tests SR27 and SR33 expect 409, which the Tester changed with the owner's approval. The test plan says so too.
 
+## Amendment 2 (2026-12-20) — `view=lean` (C7)
+
+`graph search` takes an optional `view` (`full` default, or `lean`; `reads.js` C7). Default answers (`view` omitted or
+`view=full`) are byte-for-byte unchanged for every existing caller. Passing `view=lean` omits query echo (`q`, `words`,
+`kind`, `concept`, `pov`) and returns `{ kept, leftOut, complete, offloaded, matches, cursor }`, where each lean match
+holds `tapestryKey`, `name`, `kind`, `concepts` (`[{ tapestryKey, name }]`), `field`, `passage` (omitted when equal to
+`name`), and `words` (included only when `q` has more than one word). Cursor scope leaves out `view`, so a cursor from a
+`full` page works on a `lean` page and vice versa. Which words match, and in which fields, is unchanged.
+
 ## Out of scope
 
 - **Everything the story leaves out:**
