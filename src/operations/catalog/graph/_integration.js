@@ -4,7 +4,7 @@
  * tapestry-explorer-concept-headers-only/0001 Decision 2 and Amendment 1; design guide B22): the three kinds of line
  * between the concepts in view, worked out from the rows the operation read. A pure function, with no imports and no I/O.
  *
- *   integrationLines({ concepts, supersetsOf, arrivals, upEdges, enumerations, scope }, { stepBudget }) → lines
+ *   integrationLines({ concepts, supersetsOf, arrivals, upEdges, enumerations, scope }, { stepBudget, counts }) → lines
  *     concepts      the concept headers in view, in the answer's order, each with its tapestryKey
  *     supersetsOf   Map(concept key → [{ tapestryKey, name }]): each concept's kept supersets
  *     arrivals      [step]: each HAS_ELEMENT that arrives at a concept header in view, its `to` the header
@@ -13,6 +13,9 @@
  *                   tree (`step.toKind` 'property') or into its JSON Schema node ('schema')
  *     scope         the concept keys whose supersets count as between (PRD D66): every concept in view by default
  *     stepBudget    the read's budget, STEP_BUDGET unless a test gives a smaller one; the operation never passes it
+ *     counts        an object a test may pass to see the searches' work: the rule sets its searchEntries to 0, then adds
+ *                   1 for each entry any search adds to its heap; the operation never passes it (story
+ *                   test-suite-hermeticity #7, ADR test-suite-hermeticity/0005 Decision 1)
  *   A step is a route's relationship as the answer gives it: { type, from: { tapestryKey, name }, to: { … }, toKind? }.
  *
  * The stop set is each superset of a concept in scope, mapped to its concepts; a superset of a concept outside the scope
@@ -69,13 +72,14 @@ function ordered(routes) {
   return keyed.map((k) => k.route);
 }
 
-/** A binary heap over `less`. */
-function makeHeap(less) {
+/** A binary heap over `less`, counting each item pushed into `counts.searchEntries` when given `counts`. */
+function makeHeap(less, counts) {
   const items = [];
   const swap = (i, j) => { const t = items[i]; items[i] = items[j]; items[j] = t; };
   return {
     get size() { return items.length; },
     push(item) {
+      if (counts) counts.searchEntries += 1;
       items.push(item);
       let i = items.length - 1;
       while (i > 0) {
@@ -261,16 +265,16 @@ function bySequence(a, b, budget) {
  * the fewest steps left, which never overstates a route's length, then by the nodes so far. Each entry points to the one
  * it came from. Where a loop lies below, an entry never meets a node twice; it need not look back while each node has
  * fewer steps left than every node before it. `arrival` maps each start to the HAS_ELEMENT a HAS_INSTANCE route ends
- * with.
+ * with. `counts`, a test's, goes to the heap, which counts each entry the search adds.
  */
-function firstRoutes(walk, roots, want, budget, arrival) {
+function firstRoutes(walk, roots, want, budget, arrival, counts) {
   const route = (e) => e.done ? e.of : e;
   const less = (a, b) => {
     if (a.f !== b.f) return a.f < b.f;
     const c = bySequence(route(a), route(b), budget);
     return c ? c < 0 : a.done && !b.done;
   };
-  const heap = makeHeap(less);
+  const heap = makeHeap(less, counts);
   for (const root of roots) {
     if (budget.spent) return [];
     const least = walk.dist.has(root) ? walk.dist.get(root) : Infinity;
@@ -353,7 +357,8 @@ function unionSize(sets) {
   return largest.size + more.size;
 }
 
-function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], enumerations = [], scope } = {}, { stepBudget = STEP_BUDGET } = {}) {
+function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], enumerations = [], scope } = {}, { stepBudget = STEP_BUDGET, counts } = {}) {
+  if (counts) counts.searchEntries = 0;
   const at = new Map((concepts || []).map((c, i) => [c.tapestryKey, i]));
   const inScope = new Set((scope || [...at.keys()]).filter((k) => at.has(k)));
   const supersets = supersetsOf instanceof Map ? supersetsOf : new Map(Object.entries(supersetsOf || {}));
@@ -425,7 +430,7 @@ function integrationLines({ concepts, supersetsOf, arrivals = [], upEdges = [], 
     for (const root of roots) shortest = Math.min(shortest, walk.reached.get(root) + (arrival ? 1 : 0));
     const affords = whole && p.affords(shortest * LISTED_STEP_COST);
     if (affords && l.routes.length < ROUTE_CAP) {
-      l.routes.push(...firstRoutes(walk, roots, ROUTE_CAP - l.routes.length, p, arrival));
+      l.routes.push(...firstRoutes(walk, roots, ROUTE_CAP - l.routes.length, p, arrival, counts));
     }
     const limit = { left: LOOP_STEPS };
     for (const root of roots) {
