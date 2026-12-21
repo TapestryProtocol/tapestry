@@ -8,7 +8,7 @@
 - 6ee7b7f45: the implementation, 14 files, +1,193 −11.
 
 **Story:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md` (with its two departures, ratified at its gate) · **Test plan:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.test-plan.md` · **Approved design:** `product-team/guides/tapestry-explorer-design-guide.md`, "A concept's sets workspace (A12.16)", and CH400–CH419 of `tapestry-explorer-design-words.md`
-**Verdict:** CHANGES_REQUESTED (round 1, 2026-12-20). Five blocking findings: two bugs the suites don't reach, the ADR's layout, the guide's look for the cards, rows and tags, and the count's hint. Twelve non-blocking findings.
+**Verdict:** CHANGES_REQUESTED (round 2, 2026-12-21). Round 1 (2026-12-20) gave five blocking and twelve non-blocking findings. Its blocking 1–5 and non-blocking 1–8 are now fixed, but two new blocking findings came out of the fixes: the count's hint is clipped by the new scroll box, and "Clear the filter" drops keyboard focus. See "Round 2 (2026-12-21)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -204,3 +204,124 @@ The diff reads the graph as the ADR designed: three bulk reads, `supersetOf` fro
 - the count's hint, which can't be closed.
 
 Each has a file:line reference and an asked change above. The fixes stay inside the story's files.
+
+## Round 2 (2026-12-21)
+
+**Diff:** `git diff 6b76fcec0..16ebc520c`, two commits on `A12.16.d-workspace-tree`, 11 files, +781 −197:
+- 4465ecacc: the tests for round 1's asks, and the test plan's section for them. It touches only `test/` and the test plan;
+- 16ebc520c: the fixes, in seven files under `src/` and `ui/`, plus the test plan's after-fixes results. It touches no test.
+
+David chose "Fix findings first" for blocking 1–5 and non-blocking 1–8. Non-blocking 9 stays a design question, 10 a record for Loom, 11 needed nothing, and 12 waits for staging.
+
+### Gates (round 2)
+
+- **96 of 96 suites passed**: the same list and wrapper as round 1, at HEAD 16ebc520c with a clean tree and no `ui/node_modules` linked, run by me after the implementer's own run.
+
+  | Suite | Passed | Failed | Skipped |
+  |---|---|---|---|
+  | `test/tapestry-explorer-sets-workspace.test.js` (WP1–WP11) | 11 | 0 | 0 |
+  | `test/tapestry-explorer-sets-workspace-lib.test.js` (WL15 added) | 22 | 0 | 0 |
+  | `test/operations/graph/list-set-links.test.js` (LK14 changed) | 14 | 0 | 0 |
+  | `test/tapestry-explorer-concept.test.js` | 29 | 0 | 0 |
+  | `test/tapestry-explorer-panels.test.js` | 7 | 0 | 0 |
+  | `test/tapestry-explorer-sets-change.test.js` | 16 | 0 | 0 |
+  | `test/tapestry-explorer-wiring.test.js` | 11 | 0 | 0 |
+  | `test/operations/catalog-counts.test.js` | 15 | 0 | 0 |
+  | `test/openapi-document.test.js` | 10 | 0 | 0 |
+  | `test/firmware-safety-switch.test.js` | 25 | 0 | — |
+  | `test/stack-free-npm-test.test.js` | 6 | 0 | 1 (G2, as before) |
+
+  The page suite ran in 16 s.
+- **The UI builds** at 16ebc520c. `explorer.css` has 762 `{` and 762 `}` once comments are stripped; the built CSS balances and still holds 145 `:is(`. The build's content-hashed asset names equal those of the build the browser checks below used.
+- `bash scripts/harness-lint.sh`: clean.
+
+### Browser check (round 2)
+
+The same scratch server and faked reads as round 1, on the build at 16ebc520c. No page error, and no write sent.
+
+| Check | Result |
+|---|---|
+| Layout at 1440 × 900 | tree card 360 px, list card 856 px, 16 px apart; each 524 px high (900 − the measured top 360 − 16) |
+| Heads stay | scrolling the list's box to its end leaves its title in place; on word, scrolling the fully open outline (290 rows) to its end leaves the list's title in place |
+| Preview panel open at 1440 | list card 520 px, as the guide gives |
+| Under 1024 px | single column; the outline's box 352 px; the list grows with the page (word at 760: the document is 144,693 px and the list scrolls with the window) |
+| Sideways scroll | none at 1440, 1023 or 760, Light or Dark |
+| Element rows | 48 px and a hairline above; padding 2 px 16 px |
+| Set tags | box 28 px, radius 3 px (`--radius-sm`), hairline edge; name and × targets 44 px; the × after a hairline line 26 px high |
+| Counts | one right edge for every row's count at each width |
+| "Open wildlife" | under the name at every width |
+| The list's filter | "zzz" gives X80 with "Clear the filter"; pressing it shows all 12; "zzz" then Indoor: 6 rows, no box; back to the superset: an empty box and 12 rows. The tree's filter: X80 with "Clear the filter", which brings back all 7 rows |
+| The fold | folded at 900 px, widened to 1440: the outline shows and no fold button; narrowed again: the outline shows, with "Hide the sets" |
+| The count's hint | 320 px, 16 px padding, stacking order 60, 14 px text; stays open while the pointer moves down onto it; closes when the pointer leaves the row; Esc closes it. **Clipped at the scroll box's foot**: new finding 1 |
+| Focus after "Clear the filter" | the page's body, in both cards: new finding 2 |
+| Focus rings at a scroll box's edge | cut by 1–4 px: the superset's button at the outline's top (3 px), a list row's controls at the list's top (1 px), "Open wildlife" at the outline's foot (4 px). Non-blocking 3 |
+
+### Independent check (round 2)
+
+A read-only Reviewer subagent that hadn't written the code audited the round's diff. It was given the paths and round 1's asks, and none of my findings. It found the clipped hint independently, and found the focus loss, which I then confirmed in the browser. Its other points are non-blocking 2, 4, 5 and 6 below. I checked each against the source.
+
+### Round 1's findings
+
+| Finding | Round 2 | Evidence |
+|---|---|---|
+| B1 the list's filter | fixed | The filter applies only while its box shows, and a new selection clears it (`SetsList.jsx:39-45`, `:54-56`). X80 carries "Clear the filter" in both cards (`SetsList.jsx:105-110`, `SetOutline.jsx:145-150`). WP9; browser. The implementer did both of the two options. That choice goes on Loom's deviations with non-blocking 10's |
+| B2 the fold | fixed | `foldedNow = narrow && folded`, and the fold resets when the window widens (`SetsWorkspace.jsx:94-95`, `:176-184`). WP10; browser |
+| B3 Decision 10's layout | fixed | `explorer.css:3502-3531`, `SetsWorkspace.jsx:39-55`, `:108-109`; WP11; browser (above) |
+| B4a card padding | fixed | The heads and the rows take `--space-4`, the Table card's head padding (guide, Table card, line 874). These are list cards, not mounted cards |
+| B4b element rows | fixed, one nit | 48 px, a hairline above. The padding mixes the guide's two pairs: non-blocking 1 |
+| B4c set tags | fixed | `explorer.css` from the tag rule on; `SetTag.jsx`; browser |
+| B4d "∩"'s column | fixed | `SetOutline.jsx:138`; every count shares one right edge in the browser |
+| B4e "Open {other}" | fixed | `SetOutline.jsx:102-124`; under the name at every width |
+| B5 the count's hint | fixed as asked, but clipped | Esc closes it (`SetOutline.jsx:48-54`, `:113`), and the row keeps it open (`:89`). The new scroll box clips it: new finding 1 |
+| N1 triangles while filtering | fixed | `SetOutline.jsx:91`; WP3 |
+| N2 a loop row's words | fixed | `setsBelow` (`explorerSetsWorkspace.js:94`, `:284`); WL15 |
+| N3 the table's name cell | fixed | the outline's name is `explorer-set-row-name`; WP11 checks `.explorer-set-name` gets no wrap rule |
+| N4 captions announced | fixed | `aria-describedby` holds the caption's id (`SetOutline.jsx:83`, `:108`, `:116`); WP3 |
+| N5 `?select=none`, no elements | fixed | `emptyWords` (`explorerSetsWorkspace.js`), fed `tally.all`; WL15 |
+| N6 counts during a retry | fixed | `countState` (`SetsWorkspace.jsx:162`); WP6 |
+| N7 `**` in names | fixed | `countHintParts`, `listLineParts` and `emptyLineParts` split the words before filling, as `explorerWords.parts` does; WL15, WP9 |
+| N8 `supersetsOf`' name | fixed | `coalesce(h.tapestryValue, h.name)`, as `list-sets.js:49`; LK14 now tells the two apart |
+| N9, N10, N12 | open, as David chose | N9 a design question; N10 and B1's choice for Loom's deviations; N12 waits for staging |
+
+### Findings (round 2)
+
+#### Blocking
+
+1. **ui/src/pages/explorer/SetOutline.jsx:123 and explorer.css:3511-3531, 3660: the count's hint is clipped by the tree's scroll box.**
+   - The hint is absolute, under its row, inside `.explorer-set-scroll` (`overflow-y: auto`) and inside the card (`overflow: hidden`). The guide's hint piece says "A hint must open clear of any box that clips" ("Term button and hint", line 823).
+   - In the browser on pets at 1440, Wild's hint opens at 914–968 px while the box ends at 883 px. None of it shows, and opening it grows the box's scroll height from 382 to 419 px. On word, the row at the box's foot shows only the hint's top edge.
+   - This is new at 1024 px and over: before this round the tree card had no scroll box at those widths.
+   - **Asked change:** the hint opens clear of the scroll box and the card, for instance placed `position: fixed` from the button's box, or in a portal. A page case pins that the hint isn't clipped, and the next browser check points at the row at the box's foot.
+2. **ui/src/pages/explorer/SetsList.jsx:108 and SetOutline.jsx:148: "Clear the filter" drops keyboard focus to the page.**
+   - The button empties the text, unmounts while it has focus, and focus falls to the page's body. Confirmed in the browser, in both cards.
+   - The tables' version moves focus back to the filter box (`ExplorerTable.jsx:292-295`), and ADR 0003 says X80 reads "as the tables' filters do" (line 254).
+   - **Asked change:** in both cards, "Clear the filter" empties the box and moves focus to it, and WP9 pins where focus goes.
+
+#### Non-blocking
+
+1. **explorer.css:3724-3732: an element row's padding is `--space-0-5 --space-4`, where the guide gives `--space-3 --space-4`, or `--space-0-5 --space-2` beside a control.** The name's text starts 16 px in, as a table's does, but "Preview" (`0 --space-2` of its own) stands 24 px from the right edge, 8 px further in than in a table. Optional: `--space-0-5 --space-2`, with the name taking `--space-2` at its sides.
+2. **SetOutline.jsx:89: the row keeps the hint open over the whole row.** That covers the triangle, the count and "∩", where the guide's hint stays open "over the tag or the hint". The hint, 320 px wide in a 360 px card, covers the next row nearly edge to edge. A pointer moving straight down lands on it and can't reach the next row until it goes round or Esc is pressed. The narrower rule has the same occlusion when the pointer moves down from the button, so the design should decide this. Optional: keep it open only over the button and the hint.
+3. **explorer.css:3526-3531: focus rings are cut by 1–4 px at a scroll box's top and foot.** The ring stands 4 px off a control, and the box clips it. Optional: a few px of padding at the box's top, and `scroll-padding` so a control scrolled in brings its ring.
+4. **SetsWorkspace.jsx:41: `--sets-top` is measured in `useEffect`, after the first paint.** The first frame draws each card at `100vh − 16px`, then they shorten. Optional: `useLayoutEffect`.
+5. **The page scrolls 8 px at 1440 × 900.** The cards leave `--space-4` under them, but the page's foot pads `--space-6` (the document is 908 px high on word). Optional: subtract the page's foot padding.
+6. **The new page cases read the CSS text, loosely.** WP11 accepts any `--space-1` to `--space-9` for the card padding and accepts the mixed row pair. WP9 doesn't test "filters only while the box shows" apart from the clearing, which masks it. The browser check covers the real measures, which no suite can.
+
+#### Harness friction
+
+1. None.
+
+### Verdict (round 2)
+
+**CHANGES_REQUESTED**
+
+Every finding David chose to fix is fixed:
+- the list's filter;
+- the fold;
+- Decision 10's layout;
+- the guide's cards, rows, tags and columns;
+- the hint's look and its Esc;
+- non-blocking 1–8.
+
+The browser shows each at 1440, 1023 and 760 px, in Light and Dark. All 96 affected suites pass. Two small defects came out of the fixes, and each has an asked change:
+- the hint the scroll box now clips;
+- the focus that "Clear the filter" drops.
