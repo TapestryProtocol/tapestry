@@ -8,7 +8,7 @@
 - 6ee7b7f45: the implementation, 14 files, +1,193 −11.
 
 **Story:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md` (with its two departures, ratified at its gate) · **Test plan:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.test-plan.md` · **Approved design:** `product-team/guides/tapestry-explorer-design-guide.md`, "A concept's sets workspace (A12.16)", and CH400–CH419 of `tapestry-explorer-design-words.md`
-**Verdict:** PASS (round 9, 2026-12-21). Round 1 (2026-12-20) gave five blocking and twelve non-blocking findings, round 2 two new blocking and six non-blocking, round 3 one blocking and six non-blocking, round 4 passed with six non-blocking, round 5 gave one blocking and six non-blocking, round 6 one blocking and five non-blocking, round 7 passed with three non-blocking, and round 8 passed with one. Round 8's finding, a sentence in the test plan, is fixed, and no finding remains. See "Round 9 (2026-12-21)" at the end.
+**Verdict:** PASS (round 9, 2026-12-21). Round 1 (2026-12-20) gave five blocking and twelve non-blocking findings, round 2 two new blocking and six non-blocking, round 3 one blocking and six non-blocking, round 4 passed with six non-blocking, round 5 gave one blocking and six non-blocking, round 6 one blocking and five non-blocking, round 7 passed with three non-blocking, and round 8 passed with one. Round 8's finding, a sentence in the test plan, is fixed, and no finding remains. See "Round 9 (2026-12-21)" near the end. The merge conditions were met and the story was checked on staging after #563 merged: see "After the merge: the merge conditions, and the story on staging (2026-12-21)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -964,3 +964,45 @@ None.
 Round 8's finding is fixed: the sentence claims what the cases rely on and no more. No finding remains from any round. The story stays Done.
 
 Still owed before this story merges, from ADR 0003's Consequences: A12.15.c lands first; then staging is merged in, with the vite entries kept, the UI rebuilt and its CSS counted, the Sets page URLs re-aimed in full, and the CH ids checked for duplicates.
+
+## After the merge: the merge conditions, and the story on staging (2026-12-21)
+
+### The merge conditions, met before the PR
+
+The firmware safety switch's Explorer build (A12.15.c) merged into staging via #562 (d56c556f3). Its last branch head, a01681ff4, was the floor. Staging was then merged into `A12.16.d-workspace-tree` as 39a9f1e76:
+- **The vite entries.** The one conflict was `ui/vite.config.js`'s CJS include list. Both sides are kept: `explorerSafety` after `explorerChange`, as staging has it, and `explorerSetsWorkspace` after `slug`, as this branch had it. The aliases merged on their own, in the same order.
+- **The UI, rebuilt.** The built CSS has 4,262 opening and 4,262 closing braces. That is round 7's build (4,235) plus staging's (4,218), less the merge base 202bd6e3d's (4,191). `:is(` is 145 in all four builds, so no rule got nested. The source `explorer.css` has 814 of each.
+- **The Sets page URLs.** Every page suite that mounts the Sets page asks for `?view=table`: the concept suite's `setsTable`, the panels suite's LP-U2, and the sets-change suite's `SETS`, which is also its `withPage` default.
+  - A12.15.c's new suites (`firmware-safety-menu`, `node-reduction` and their libs) mount no Sets page. Nor do `place-node` and `trail`; `trail` presses the Sets tab and checks only that the address changes.
+  - The bare uses left are on purpose: the tab link's and the count link's href (CG2, CG7), the redirects for a concept with no superset (CG4, ONP3), and CG14's pathname.
+  - With the bare path put back, in a scratch copy, two absence cases fail. ST2 fails because the page asks for a `list-elements` read the fixture doesn't serve. A12.15.c's SS7 fails because the row has no "Delete firmware breeds…".
+- **The CH ids.** None is defined twice, in the words file (375 rows) or in `explorerWords.js`'s keys. A12.15.c's CH320 to CH353 and this story's CH400 to CH453 sit apart. This branch adds no OPEN.md or ledger row.
+- **The gate.** 105 suites, at 39a9f1e76, through the safe wrapper, all passing:
+  - round 8's 96;
+  - A12.15.c's four new Explorer suites;
+  - five operation suites that read a module this branch changes: `check-elements`, `check-nodes`, `firmware-safety-locks`, `list-nodes` and `values-from-a-concept`.
+
+  `sets-workspace` passed 17 of 17, `sets-workspace-lib` 22 of 22, and `sets-change` 34 of 34.
+- **The browser checks.** The 13 runs (checks 2, 7, 11 to 14, 16, 17 A and B, 18, 21, 23 and 24) ran on round 7's build and on the merged build, in headless Chromium. They agree apart from frame numbers and load times, and the merged page's `GET /api/firmware-safety` as each page opens. Neither build sent a write. The checks' stand-in server now answers `/api/firmware-safety` as the page suites do.
+
+PR #563's seven checks passed. Staging's deploy-safety check said safe. #563 merged at 39a9f1e76 as 881040b4e (21:42:29 UTC), and the `deploy-staging.yml` run 50906025655 succeeded in 2 min 8 s.
+
+### On staging
+
+Staging serves `index-DLuHprq8.js` and `index-CFmqNEMD.css`, the names the merged local build gave, so the browser checks above ran on the same files. The smoke test's tiers 1 and 2 passed. The checks below were made in Chrome, signed in, on the concept word (521 elements, 118 sets on staging):
+- **AC1.** The bare Sets path opens Tree, with Tree current (`aria-current="page"`) and Table linking to `?view=table`. That address shows the Sets table, with Table current and no tree.
+- **AC3, the counts against the reads.** The superset's row reads "521 elements of word", and `list-elements` with `sets` answers 521 elements over 3 pages. The no-set row reads 0: no element of word has word's superset as a direct set, so none has it as its only one. The tree drew 33 rows at first.
+- **AC2, the address.**
+  - A click selected concept headers' superset (`?select=fb77ac90…`), and a Ctrl-click added dogs' (`?select=fb77ac90….a5a7d168…`). The list's title read "superset for the concept of concept headers ∩ superset for the concept of dogs".
+  - Opening that address afresh selected both, in that order, under the same title. The two share no element, so the list showed its empty state.
+  - With concept headers' superset alone, the list showed its 46 elements, each with its tags.
+- **AC6, bulk reads and word's load.**
+  - From a fresh load, `list-sets`, `list-elements` and `list-set-links` started together at 0.3 s.
+  - `list-elements`' three pages had answered by 1.7 s, and `list-set-links` by 2.0 s. No read went out for one set or one element.
+  - The full counts were showing at 3.2 s, the first moment the check looked.
+- **The console.** No error on a fresh load of Tree.
+
+**Not checked on staging:**
+- the widths, Light, and the tab walk, which the browser checks above cover on the built files;
+- Safari;
+- word on david.tapestry.ninja, at 2,929 elements in 269 sets. Staging has 521. The browser checks ran a list of that size on stand-in reads.
