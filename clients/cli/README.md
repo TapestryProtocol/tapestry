@@ -105,7 +105,8 @@ The command inside an instance takes the same form, by the same rules.
 - `sessions.json`: the sign-ins, per instance and key;
 - `config.json`: the default instance, and the profiles, if there are any;
 - `key`: the key `tapestry key new` made, if it made one;
-- `keys/<name>`: the key of each profile that `tapestry key new --profile <name>` made.
+- `keys/<name>`: the key of each profile that `tapestry key new --profile <name>` made;
+- `config.json.lock`, only while a run writes `config.json`: which run is writing it. Runs started at once take turns, so none drops what another wrote. A lock left by a run that has gone is taken over by the next run that writes.
 
 If several agents share one machine user, give each its own `TAPESTRY_HOME`, or give each a profile in one home.
 
