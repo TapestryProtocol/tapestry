@@ -62,9 +62,20 @@
  *            for the owner's own (REX, PLUSH, widget). Every request carries X-Test-Firmware-Safety: off.
  *   L11d     delete-node's, delete-set's and delete-concept's result schemas declare firmware, a required boolean
  *
+ * Story 3's review round 1 (engineering-team/reviews/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md)
+ * added, for finding 13 (its bite checks B7 and B8 broke these values and nothing failed):
+ *   L11e-L11g a repeat delete answers already-gone with firmware (ADR 0003 Amendment 1, item 3): true for L11a's to
+ *            L11c's firmware items (FIDO, GUARD, list), false for the owner's (REX, PLUSH, widget)
+ *   L11h-L11j a blocked dry run answers firmware: true for firmware's element (FIDO), set (HERDING) and concept (dog), none
+ *            of them load-bearing; false for the owner's (REX, SOFT, toy). L11h's graph is FW with FIDO and REX each
+ *            holding BALL (holding()), since no element of FW or SEEDED holds another node.
+ *            Every request carries X-Test-Firmware-Safety: off.
+ *
  * EXPECTED NOW (story 3, pre-implementation): L11a to L11c fail on their first answer, which is 200 with the outcome
  * the case expects and no firmware key ("its answer carries firmware: true ...; got no firmware key"); L11d fails
  * because none of the three result schemas declares firmware. Every case before L11 passes, as it did after story 2.
+ * EXPECTED NOW (story 3, review round 1): every case passes, L11e to L11j included, since the server already answers
+ * these values; each fails when the value it pins is set to the other boolean, as B7 and B8 did.
  *
  * Nothing here signs, writes a key, reaches a stack or reads the live instance.
  */
@@ -1181,6 +1192,144 @@ test('L11d [story 3 AC-7; ADR 0003 § 6, Implementation notes]: delete-node\'s, 
     if (!(Array.isArray(schema.required) && schema.required.includes('firmware'))) wrong.push(`graph ${name}'s result schema lists firmware as required; required is ${show(schema.required)}`);
   }
   assert(wrong.length === 0, `${ADR3} and its Implementation notes (each delete answer gains firmware in its result schema, required): ${wrong.join(NL)}`);
+});
+
+/* ─────────── L11e-L11j — firmware on the already-gone and blocked answers (story 3, review round 1, finding 13) ─────────── */
+
+const AMEND3 = 'ADR firmware-safety-switch/0003 Amendment 1, item 3';
+
+/**
+ * FW, the owner, every request with X-Test-Firmware-Safety: off: each of L11a's and L11b's items deleted, then deleted
+ * again, which answers already-gone from the entry that records the first delete.
+ */
+const goneNodesSets = once(async () => {
+  const { state, k } = await fw();
+  return runOps(state, [
+    post('gone-fido-1', 'delete-node', { node: k.FIDO }, 'owner', 'off'),
+    post('gone-fido', 'delete-node', { node: k.FIDO }, 'owner', 'off'),
+    post('gone-rex-1', 'delete-node', { node: k.REX }, 'owner', 'off'),
+    post('gone-rex', 'delete-node', { node: k.REX }, 'owner', 'off'),
+    post('gone-guard-1', 'delete-set', { set: k.GUARD }, 'owner', 'off'),
+    post('gone-guard', 'delete-set', { set: k.GUARD }, 'owner', 'off'),
+    post('gone-plush-1', 'delete-set', { set: k.PLUSH }, 'owner', 'off'),
+    post('gone-plush', 'delete-set', { set: k.PLUSH }, 'owner', 'off'),
+  ], { flip: true, label: 'firmware-safety-gone-fw-' });
+});
+/** GADGET, the owner, every request with X-Test-Firmware-Safety: off: list and widget deleted, then deleted again. */
+const goneConcepts = once(async () => {
+  const { state, k } = await gadget();
+  const { sk } = await seeded();
+  return runOps(state, [
+    post('gone-list-1', 'delete-concept', { concept: sk.LIST_C }, 'owner', 'off'),
+    post('gone-list', 'delete-concept', { concept: sk.LIST_C }, 'owner', 'off'),
+    post('gone-widget-1', 'delete-concept', { concept: k.WIDGET }, 'owner', 'off'),
+    post('gone-widget', 'delete-concept', { concept: k.WIDGET }, 'owner', 'off'),
+  ], { flip: true, label: 'firmware-safety-gone-gadget-' });
+});
+
+/**
+ * A copy of `st` where each [from, to] pair of tapestryKeys gains a class-thread link, HAS_ELEMENT: other nodes are then
+ * elements through `from`, which delete-node's dry run answers blocked. No element of FW or SEEDED has one of its own.
+ */
+function holding(st, pairs) {
+  const s = copy(st);
+  for (const [from, to] of pairs) {
+    const a = nodeByKey(s, from);
+    const b = nodeByKey(s, to);
+    assert(a && b, `building the graph: ${from} and ${to} are nodes of it`);
+    s.rels.push({ eid: s.nextEid++, type: 'HAS_ELEMENT', from: a.eid, to: b.eid, props: {} });
+  }
+  return s;
+}
+/**
+ * FW with FIDO and REX each holding BALL, the owner, every request a dry run with X-Test-Firmware-Safety: off. FIDO is
+ * firmware's element and REX the owner's, each with BALL an element through it (holds-elements). HERDING is firmware's
+ * set, with LASSIE in it, and SOFT the owner's, with PLUSH under it (not-empty); neither is one of L8's load-bearing few.
+ * dog is firmware's concept, outside KERNEL.slugs, and toy the owner's, each with its sets and elements (not-empty).
+ */
+const blockedFw = once(async () => {
+  const { state, k } = await fw();
+  return runOps(holding(state, [[k.FIDO, k.BALL], [k.REX, k.BALL]]), [
+    post('blocked-fido', 'delete-node', { node: k.FIDO, dryRun: true }, 'owner', 'off'),
+    post('blocked-rex', 'delete-node', { node: k.REX, dryRun: true }, 'owner', 'off'),
+    post('blocked-herding', 'delete-set', { set: k.HERDING, dryRun: true }, 'owner', 'off'),
+    post('blocked-soft', 'delete-set', { set: k.SOFT, dryRun: true }, 'owner', 'off'),
+    post('blocked-dog', 'delete-concept', { concept: k.H_DOG, dryRun: true }, 'owner', 'off'),
+    post('blocked-toy', 'delete-concept', { concept: k.H_TOY, dryRun: true }, 'owner', 'off'),
+  ], { flip: true, label: 'firmware-safety-blocked-fw-' });
+});
+
+/** The first delete of a repeat answered 200 deleted, so the repeat is a repeat. → problems */
+function firstDeleted(a, id, what) {
+  const r = a.req(id);
+  const d = (r.body && r.body.data) || {};
+  return r.status === 200 && d.outcome === 'deleted' ? [] : [`${what}, the first delete: answers 200 deleted, so the second is a repeat; got ${r.status} ${show(r.body).slice(0, 300)}`];
+}
+/** A blocked dry run's reasons include `code`, so it was blocked where the case means. → problems */
+function blockedBy(a, id, code, what) {
+  const d = (a.req(id).body || {}).data || {};
+  const codes = (d.reasons || []).map((r) => r && r.code);
+  return d.outcome !== 'blocked' || codes.includes(code) ? [] : [`${what}: blocked by ${code}; its reasons are ${show(codes)}`];
+}
+
+test('L11e [story 3 AC-7; ADR 0003 Amendment 1 item 3; review finding 13]: safety off, a repeat delete-node of firmware\'s own element answers already-gone with firmware: true; a repeat delete of an own element answers firmware: false', async () => {
+  const a = await goneNodesSets();
+  check([
+    ...firstDeleted(a, 'gone-fido-1', 'delete-node FIDO (firmware\'s)'),
+    ...factProblems(a, 'gone-fido', 'already-gone', true, `delete-node FIDO (firmware's) again (${AMEND3})`),
+    ...firstDeleted(a, 'gone-rex-1', 'delete-node REX (the owner\'s)'),
+    ...factProblems(a, 'gone-rex', 'already-gone', false, `delete-node REX (the owner's) again (${AMEND3})`),
+  ]);
+});
+
+test('L11f [story 3 AC-7; ADR 0003 Amendment 1 item 3; review finding 13]: safety off, a repeat delete-set of one of firmware\'s sets answers already-gone with firmware: true; a repeat delete of an own set answers firmware: false', async () => {
+  const a = await goneNodesSets();
+  check([
+    ...firstDeleted(a, 'gone-guard-1', 'delete-set GUARD (firmware\'s)'),
+    ...factProblems(a, 'gone-guard', 'already-gone', true, `delete-set GUARD (firmware's) again (${AMEND3})`),
+    ...firstDeleted(a, 'gone-plush-1', 'delete-set PLUSH (the owner\'s)'),
+    ...factProblems(a, 'gone-plush', 'already-gone', false, `delete-set PLUSH (the owner's) again (${AMEND3})`),
+  ]);
+});
+
+test('L11g [story 3 AC-7; ADR 0003 Amendment 1 item 3; review finding 13]: safety off, a repeat delete-concept of a firmware concept outside KERNEL.slugs answers already-gone with firmware: true; a repeat delete of an own concept answers firmware: false', async () => {
+  const a = await goneConcepts();
+  check([
+    ...firstDeleted(a, 'gone-list-1', 'delete-concept list (firmware\'s)'),
+    ...factProblems(a, 'gone-list', 'already-gone', true, `delete-concept list (firmware's) again (${AMEND3})`),
+    ...firstDeleted(a, 'gone-widget-1', 'delete-concept widget (the owner\'s)'),
+    ...factProblems(a, 'gone-widget', 'already-gone', false, `delete-concept widget (the owner's) again (${AMEND3})`),
+  ]);
+});
+
+test('L11h [story 3 AC-7; ADR 0003 § 6; review finding 13]: safety off, delete-node\'s blocked dry run of firmware\'s own element, a node another is an element through, answers firmware: true; an own element\'s blocked dry run answers firmware: false', async () => {
+  const a = await blockedFw();
+  check([
+    ...factProblems(a, 'blocked-fido', 'blocked', true, 'delete-node FIDO (firmware\'s, holding BALL), dry run'),
+    ...blockedBy(a, 'blocked-fido', 'holds-elements', 'delete-node FIDO (firmware\'s, holding BALL), dry run'),
+    ...factProblems(a, 'blocked-rex', 'blocked', false, 'delete-node REX (the owner\'s, holding BALL), dry run'),
+    ...blockedBy(a, 'blocked-rex', 'holds-elements', 'delete-node REX (the owner\'s, holding BALL), dry run'),
+  ]);
+});
+
+test('L11i [story 3 AC-7; ADR 0003 § 6; review finding 13]: safety off, delete-set\'s blocked dry run of one of firmware\'s sets, not empty, answers firmware: true; an own set\'s blocked dry run answers firmware: false', async () => {
+  const a = await blockedFw();
+  check([
+    ...factProblems(a, 'blocked-herding', 'blocked', true, 'delete-set HERDING (firmware\'s, holding LASSIE), dry run'),
+    ...blockedBy(a, 'blocked-herding', 'not-empty', 'delete-set HERDING (firmware\'s, holding LASSIE), dry run'),
+    ...factProblems(a, 'blocked-soft', 'blocked', false, 'delete-set SOFT (the owner\'s, over PLUSH), dry run'),
+    ...blockedBy(a, 'blocked-soft', 'not-empty', 'delete-set SOFT (the owner\'s, over PLUSH), dry run'),
+  ]);
+});
+
+test('L11j [story 3 AC-7; ADR 0003 § 6; review finding 13]: safety off, delete-concept\'s blocked dry run of a firmware concept outside KERNEL.slugs, not empty, answers firmware: true; an own concept\'s blocked dry run answers firmware: false', async () => {
+  const a = await blockedFw();
+  check([
+    ...factProblems(a, 'blocked-dog', 'blocked', true, 'delete-concept dog (firmware\'s, with its sets and elements), dry run'),
+    ...blockedBy(a, 'blocked-dog', 'not-empty', 'delete-concept dog (firmware\'s, with its sets and elements), dry run'),
+    ...factProblems(a, 'blocked-toy', 'blocked', false, 'delete-concept toy (the owner\'s, with its sets and elements), dry run'),
+    ...blockedBy(a, 'blocked-toy', 'not-empty', 'delete-concept toy (the owner\'s, with its sets and elements), dry run'),
+  ]);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
