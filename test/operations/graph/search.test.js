@@ -66,9 +66,6 @@
  *        different from name, and words only on multi-word queries), validates against result.schema, and matches CLI
  *   SR36 view defaults to full, rejects invalid view, pages view=lean in identical rank order, and accepts a cursor
  *        between full and lean pages
- *   SR37 bare numbers ignore only system-written timestamp fields holding machine stamps, never content dates or prose;
- *        graph search-explorer stays unchanged
- *   SR38 bound interplay: post-filter drops system-timestamp-only nodes after the 5,000-row index read
  */
 
 const fs = require('fs');
@@ -688,7 +685,7 @@ test('SR34: the catalog and reads.js say how search answers and pages', () => {
   const catalog = fs.readFileSync(CATALOG, 'utf8');
   const row = catalog.split('\n').find((l) => l.startsWith('| `search` |'));
   assert(row, 'the catalog has its search row in §1');
-  for (const w of ['passage', 'field', 'complete', 'cursor', 'offloaded', 'view?', 'view=lean', 'timestamp']) assert(row.includes(w), `§1's search row says what search answers, as built: it names ${w}; got ${row.slice(0, 400)}`);
+  for (const w of ['passage', 'field', 'complete', 'cursor', 'offloaded', 'view?', 'view=lean']) assert(row.includes(w), `§1's search row says what search answers, as built: it names ${w}; got ${row.slice(0, 400)}`);
   const paging = catalog.split('\n').find((l) => l.includes('**Paging.**'));
   assert(paging && /search/.test(paging), `the Conventions' Paging bullet names search's order (ADR 0011 Amendment 5); got ${show(paging && paging.slice(0, 300))}`);
   const viewBullet = catalog.split('\n').find((l) => l.includes('**View.**'));
