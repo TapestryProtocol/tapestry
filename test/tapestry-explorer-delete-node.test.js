@@ -104,10 +104,15 @@
  *        "Delete Fido…": the card stays; the delete's answer decides (Amendment 2, item 2): refused firmware-node, the
  *        card shows the same lock panel; a 500, CH52 with Try again; either stays till Esc, which closes it with focus on
  *        the title, and nothing is sent
+ *   DS7  (review round 7, finding 27) Fido's card, asking to confirm, closes when safety comes on and the new check
+ *        hides "Delete Fido…", moving no focus; when safety goes off again and the control comes back, no card stands:
+ *        closed, not hidden (Amendment 2, item 3)
  *
  * EXPECTED NOW (review round 2, before its fixes): DS5 fails at the panel, which the new check closes with its control;
  * DS6 fails at the card, which is hidden while its delete is out once the new check hides its control, and closed when
  * its answer comes.
+ * DS7 (review round 7) passes: it pins the word page's close, which no case covered. It fails with the card hidden, not
+ * closed, when the new check hides its control.
  */
 
 const fs = require('fs');
@@ -1600,6 +1605,36 @@ test('DS6: Fido\'s delete, sent while the page read safety off, is out when safe
     } catch (err) { wrong.push(`${v.what}: ${firstLine(err.message)}`); }
   }
   assert(wrong.length === 0, `DS6 (story AC-12; ${SAFETY_ADR} Amendment 2, items 1, 2 and 4): ${wrong.join('; ')}`);
+});
+
+test('DS7: Fido\'s card, asking to confirm, closes when safety comes on and the new check hides "Delete Fido…", moving no focus; when safety goes off again and the control comes back, no card stands', async () => {
+  const wrong = [];
+  const name = 'Fido';
+  const G = makeGraph();
+  const state = { on: false };
+  const lock = refused(409, 'firmware-node', { input: 'node' });
+  const recheck = () => {};
+  try {
+    await withPage({ at: nodePath('tk-fido'), graph: G, safety: unlocked('owner', { version: 1, recheck }), answers: { dry: (call) => (state.on ? lock : fidoWouldDelete(G)(call)) } }, async (p) => {
+      assert(await until(p, () => !!controlOf(p.env.tree, name)), `DS7: guard: Fido's check answers would-delete with safety off, so "${fill(W().CH14, { name })}" (CH14) shows`);
+      const card = await openCard(p, name, 'DS7');
+      await calm(p);
+      assert(card && titleIn(confirmCard(p.env.tree), fill(W().CH55, { name })) && buttonNamed(confirmCard(p.env.tree), fill(W().CH59, { name })), `DS7: guard: the card asks to confirm, titled "${fill(W().CH55, { name })}" (CH55) with "${fill(W().CH59, { name })}" (CH59); got ${show(confirmCard(p.env.tree) && flat(vtext(confirmCard(p.env.tree))).slice(0, 120))}`);
+      const before = p.focused.length;
+      state.on = true;
+      await resafe(p, { role: 'owner', locked: true, on: true, version: 2, recheck });
+      assert(await until(p, () => !controlOf(p.env.tree, name)), `DS7: guard: safety comes on, the new check is refused firmware-node, and "${fill(W().CH14, { name })}" goes`);
+      if (confirmCard(p.env.tree) || panelOf(p.env.tree)) wrong.push(`the card, asking to confirm, closes with its control (${SAFETY_ADR} Amendment 2, item 3)`);
+      if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2, item 3); it moved to ${show(p.focused.slice(before).map((f) => flat(vtext(f)).slice(0, 40)))}`);
+      state.on = false;
+      await resafe(p, unlocked('owner', { version: 3, recheck }));
+      assert(await until(p, () => !!controlOf(p.env.tree, name)), `DS7: guard: safety goes off again and "${fill(W().CH14, { name })}" comes back`);
+      await calm(p);
+      if (confirmCard(p.env.tree) || panelOf(p.env.tree)) wrong.push(`with the control back, no card stands: the card was closed, not hidden (${SAFETY_ADR} Amendment 2, item 3; review round 7, finding 27); got ${show(flat(vtext(confirmCard(p.env.tree) || panelOf(p.env.tree).alert)).slice(0, 120))}`);
+      if (deletes(p).length) wrong.push('nothing is deleted');
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `DS7 (${SAFETY_ADR} Amendment 2, item 3; review round 7, finding 27): ${wrong.join('; ')}`);
 });
 
 // ── runner ──
