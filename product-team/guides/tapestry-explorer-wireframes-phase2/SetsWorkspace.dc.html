@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A concept's sets workspace: the tree of its sets, the elements of the selected sets, and changing where an element sits</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ab094085b8ccddf7af5c9952bd6a76a0">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&amp;family=IBM+Plex+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+/* Shared with the other drawings in this folder: .tc text control, .card, .inp input, .btn1 filled button, .btn2 secondary button, .strip. */
+.tc{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-2);background:transparent;border:0;color:rgb(var(--brand-link));cursor:pointer;font:500 14px/20px var(--font-sans);text-decoration:none}
+.tc:disabled,.tc[aria-disabled="true"]{color:hsl(var(--muted-foreground));cursor:default}
+.tc[aria-pressed="true"]{color:hsl(var(--foreground));font-weight:600}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius-2xl);box-shadow:var(--shadow-sm)}
+.inp{box-sizing:border-box;width:100%;max-width:480px;min-height:44px;padding:0 var(--space-3);border:1px solid hsl(var(--muted-foreground));border-radius:var(--radius-md);background:hsl(var(--card));color:hsl(var(--foreground));font:500 14px/20px var(--font-sans)}
+.btn1{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-4);border:0;border-radius:var(--radius-lg);background:rgb(var(--brand-primary));color:#fff;font:600 14px/20px var(--font-sans);cursor:pointer}
+.btn2{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-4);border:2px solid rgb(var(--brand-link));border-radius:var(--radius-lg);background:transparent;color:rgb(var(--brand-link));font:500 14px/20px var(--font-sans);cursor:pointer}
+.tl-on-light{color:#a78bfa}
+.tl-on-dark{color:#7237ff}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-1);padding:var(--space-2) var(--space-6);border-bottom:1px dashed hsl(var(--muted-foreground));background:hsl(var(--muted))}
+/* This drawing's own classes, each prefixed sw- (sets workspace). None of them is a class of ui/src/pages/explorer/explorer.css. */
+.sw-frame{box-sizing:border-box;width:100%}
+.sw-narrow .sw-frame{max-width:760px;margin:0 auto;border-left:1px dashed hsl(var(--muted-foreground));border-right:1px dashed hsl(var(--muted-foreground))}
+.sw-b{font-weight:600}
+.sw-link{color:rgb(var(--brand-link));text-decoration:none}
+.sw-focus{outline:2px solid rgb(var(--brand-link));outline-offset:2px}
+.sw-open{color:hsl(var(--foreground));font-weight:600}
+.sw-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sw-acct{display:block;box-sizing:border-box;width:44px;height:44px;padding:0;border:1px solid hsl(var(--muted-foreground));border-radius:9999px;background:hsl(var(--muted))}
+/* The page: crumbs, kind line, title row, tabs, as on the other drawings. */
+.sw-main{box-sizing:border-box;max-width:var(--container-app);margin:0 auto;padding:var(--space-6);display:flex;flex-direction:column;gap:var(--space-4)}
+.sw-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1)}
+.sw-kind{display:flex;flex-direction:column;gap:var(--space-1)}
+.sw-kind > p{margin:0}
+.sw-titlerow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4)}
+.sw-titlerow > h1{margin:0}
+.sw-ctls{display:flex;flex-wrap:wrap;gap:0 var(--space-2);margin-inline-start:auto}
+.sw-tabs{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.sw-tab{display:inline-flex;align-items:center;box-sizing:border-box;min-height:44px;padding:0 var(--space-4);border:1px solid transparent;border-radius:var(--radius-lg);color:rgb(var(--brand-link));font:500 14px/20px var(--font-sans);text-decoration:none}
+.sw-tab[aria-current="page"]{border-color:hsl(var(--border));background:hsl(var(--card));color:hsl(var(--foreground));font-weight:600}
+/* The view switch: two links in the choice button's look; the current one pressed. */
+.sw-switch{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.sw-choice{display:inline-flex;align-items:center;box-sizing:border-box;min-height:44px;padding:0 var(--space-4);border:1px solid rgb(var(--brand-link));border-radius:var(--radius-lg);color:rgb(var(--brand-link));font:500 14px/20px var(--font-sans);text-decoration:none}
+.sw-choice[aria-current="page"]{border-color:hsl(var(--muted-foreground));background:hsl(var(--muted));color:hsl(var(--foreground));font-weight:600}
+.sw-note{padding:var(--space-4);border:1px dashed hsl(var(--muted-foreground));border-radius:var(--radius-lg);background:hsl(var(--muted))}
+.sw-roline{margin:0;max-width:var(--container-prose)}
+/* The two cards: the tree 360 px wide, the list the rest; each fills the window under the tabs and scrolls inside. */
+.sw-body{display:grid;grid-template-columns:360px minmax(0,1fr);gap:var(--space-4);align-items:start}
+.sw-pane{display:flex;flex-direction:column;height:max(480px, calc(100vh - 360px));min-width:0}
+.sw-head{padding:var(--space-4) var(--space-4) var(--space-2);display:flex;flex-direction:column;gap:var(--space-1)}
+.sw-head h2{margin:0}
+.sw-headrow{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.sw-headp{margin:0}
+.sw-ltitle{overflow-wrap:anywhere}
+.sw-filter{padding:var(--space-2) var(--space-4);display:flex;flex-direction:column;gap:var(--space-1)}
+.sw-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:0 0 var(--space-2)}
+.sw-foot{padding:var(--space-2) var(--space-2);border-top:1px solid hsl(var(--border))}
+.sw-dragline{margin:0 var(--space-4) var(--space-2);padding:var(--space-2) var(--space-3);background:hsl(var(--muted));border-radius:var(--radius-lg)}
+/* The set outline: one 44 px row for each set, 24 px of indent for each level below the first set level. */
+.sw-tree{list-style:none;margin:0;padding:0}
+.sw-tli{position:relative}
+.sw-trow{display:flex;align-items:center;min-height:44px;padding-right:var(--space-2);margin:0 var(--space-2);border-top:1px solid transparent;border-bottom:1px solid transparent;border-radius:var(--radius-md)}
+.sw-trow.sw-sel{background:var(--tone-brand-bg);border-top-color:var(--tone-brand-border);border-bottom-color:var(--tone-brand-border)}
+.sw-trow.sw-sel .sw-setname{font-weight:600}
+.sw-trow.sw-dim .sw-setname,.sw-trow.sw-dim .sw-count,.sw-trow.sw-dim .sw-cap{color:hsl(var(--muted-foreground))}
+/* The drop target: a 2 px dashed edge in the accent, inside the row's box. */
+.sw-trow.sw-target{outline:2px dashed rgb(var(--brand-link));outline-offset:-2px}
+.sw-tri,.sw-tri-space{flex:none;width:44px;height:44px}
+.sw-tri{display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:transparent;color:hsl(var(--foreground));cursor:pointer}
+.sw-setbtn{flex:1 1 auto;min-width:0;min-height:44px;padding:var(--space-1) var(--space-2) var(--space-1) 0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;background:transparent;border:0;color:rgb(var(--brand-link));font:400 14px/20px var(--font-sans);cursor:pointer;overflow-wrap:anywhere}
+.sw-trow.sw-sel .sw-setbtn{color:hsl(var(--foreground))}
+.sw-cap{color:hsl(var(--muted-foreground))}
+.sw-trow.sw-sel .sw-cap{color:hsl(var(--foreground))}
+.sw-count{flex:none;min-width:32px;padding:0 var(--space-2);text-align:right;font:500 14px/20px var(--font-sans);font-variant-numeric:tabular-nums}
+.sw-cap-btn,.sw-cap-space{flex:none;box-sizing:border-box;width:44px;height:44px}
+.sw-cap-btn{display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid rgb(var(--brand-link));border-radius:var(--radius-lg);background:transparent;color:rgb(var(--brand-link));font:500 16px/20px var(--font-sans);cursor:pointer}
+.sw-cap-btn[aria-pressed="true"]{border-color:hsl(var(--muted-foreground));background:hsl(var(--muted));color:hsl(var(--foreground));font-weight:600}
+.sw-other{margin:-4px var(--space-2) 0}
+/* The hint: a floating card 320 px wide, stacking order 60. It holds one sentence and no control. */
+.sw-hint{position:absolute;z-index:60;box-sizing:border-box;width:320px;padding:var(--space-4);background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);color:hsl(var(--foreground));margin:var(--space-1) 0 0 var(--space-2)}
+/* The list. */
+.sw-bar-sel{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2);padding:0 var(--space-4)}
+.sw-lockline{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2);padding:var(--space-1) var(--space-4) 0;max-width:var(--container-prose)}
+.sw-lockline > p{margin:0;flex:1 1 320px}
+.sw-lockline2{margin:0;padding:var(--space-1) var(--space-4) 0}
+.sw-rows{list-style:none;margin:0;padding:0}
+.sw-erow{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-4);min-height:48px;padding:var(--space-0-5) var(--space-2) var(--space-0-5) var(--space-4);border-top:1px solid hsl(var(--border))}
+.sw-ename{flex:0 0 140px;padding:var(--space-3) 0}
+.sw-tags{flex:1 1 200px;display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2);min-width:0}
+.sw-ectls{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2);margin-inline-start:auto}
+/* The set tag: a 28 px box, a hairline edge, --radius-sm; its name and its × are controls with 44 px targets. */
+.sw-tagwrap{position:relative;display:inline-flex}
+.sw-tag{display:inline-flex;align-items:center;box-sizing:border-box;height:28px;margin:8px 0;border:1px solid hsl(var(--border));border-radius:var(--radius-sm)}
+.sw-tn,.sw-tx{flex:none;height:44px;padding:0 var(--space-2);background:transparent;border:0;color:rgb(var(--brand-link));font:400 14px/20px var(--font-sans);cursor:pointer}
+.sw-tx{min-width:32px;font-size:16px}
+.sw-tdiv{flex:none;width:1px;height:26px;background:hsl(var(--border))}
+.sw-tagwrap .sw-hint{top:100%;left:0;margin:0}
+.sw-tli > sc-if > .sw-hint,.sw-tli > .sw-hint{left:var(--space-2);right:var(--space-2);width:auto;max-width:320px;margin:var(--space-1) 0 0}
+.sw-under{flex:0 0 100%;box-sizing:border-box;padding:0 var(--space-2) var(--space-3) 0}
+.sw-box{box-sizing:border-box;max-width:var(--container-prose);padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3);box-shadow:none;border-radius:var(--radius-lg)}
+.sw-golist{margin:0;padding:0;list-style:none}
+.sw-golist > li{min-height:44px;display:flex;align-items:center;border-top:1px solid hsl(var(--border))}
+.sw-golist > li:last-child{border-bottom:1px solid hsl(var(--border))}
+.sw-btns{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+/* The failure panel: the only red on the page. */
+.sw-panel{box-sizing:border-box;max-width:var(--container-prose);padding:var(--space-4);background:var(--tone-red-bg);border:1px solid var(--tone-red-border);border-radius:var(--radius-lg);display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1)}
+.sw-panel p{margin:0}
+.sw-panel-title{font-weight:600;color:var(--tone-red-text)}
+/* The chooser: a floating card 400 px wide under its button, 44 px rows, the key cut to 8 characters at the right. */
+.sw-chooser{position:absolute;z-index:50;top:100%;right:var(--space-2);box-sizing:border-box;width:400px;padding:var(--space-3);background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);display:flex;flex-direction:column;gap:var(--space-2)}
+.sw-chrows{list-style:none;margin:0;padding:0}
+.sw-chrow{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 var(--space-2);background:transparent;border:0;border-top:1px solid hsl(var(--border));color:rgb(var(--brand-link));font:500 14px/20px var(--font-sans);cursor:pointer;text-align:left}
+.sw-chrow .caption{color:hsl(var(--foreground))}
+/* Reading, and nothing to show. */
+.sw-reading{padding:var(--space-2) var(--space-4);display:flex;flex-direction:column;gap:var(--space-3)}
+.sw-reading .sw-erow{padding-left:0;gap:var(--space-4)}
+.sw-bar{display:inline-block;height:16px;border-radius:var(--radius-md);background:hsl(var(--muted))}
+.sw-empty{margin:var(--space-6) var(--space-4);display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1)}
+/* The Explorer's one narrow rule, under 1024 px: the cards stack, the tree first and at most 352 px of rows; a row's
+   controls fall under its tags at its left edge. The strip's 760 px switch draws the same rules on the 1440 px canvas. */
+@media (max-width: 1023px){
+.sw-body{grid-template-columns:minmax(0,1fr)}
+.sw-pane{height:auto}
+.sw-tscroll{max-height:352px}
+.sw-ename{flex:1 1 100%}
+.sw-ectls{flex:1 1 100%;margin-inline-start:calc(-1 * var(--space-2))}
+.sw-chooser{right:auto;left:0;width:min(400px, 100%)}
+.sw-titlerow{flex-direction:column;align-items:flex-start}
+.sw-ctls{margin-inline-start:calc(-1 * var(--space-2))}
+}
+.sw-narrow .sw-body{grid-template-columns:minmax(0,1fr)}
+.sw-narrow .sw-pane{height:auto}
+.sw-narrow .sw-tscroll{max-height:352px}
+.sw-narrow .sw-ename{flex:1 1 100%}
+.sw-narrow .sw-ectls{flex:1 1 100%;margin-inline-start:calc(-1 * var(--space-2))}
+.sw-narrow .sw-chooser{right:auto;left:0;width:min(400px, 100%)}
+.sw-narrow .sw-titlerow{flex-direction:column;align-items:flex-start}
+.sw-narrow .sw-ctls{margin-inline-start:calc(-1 * var(--space-2))}
+</style>
+</helmet>
+<div class="{{ rootClass }}" style="min-height: 100vh; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: 500;">
+<div class="strip" aria-label="Wireframe states, not part of the page">
+<span class="caption" style="font-weight: 600; margin-right: var(--space-2);">Wireframe states, not part of the page:</span>
+<button type="button" class="tc" aria-pressed="{{ is_whole }}" onClick="{{ go_whole }}">1 The whole concept</button><button type="button" class="tc" aria-pressed="{{ is_one }}" onClick="{{ go_one }}">2 One set</button><button type="button" class="tc" aria-pressed="{{ is_two }}" onClick="{{ go_two }}">3 Two sets</button><button type="button" class="tc" aria-pressed="{{ is_noset }}" onClick="{{ go_noset }}">4 No set but the superset</button><button type="button" class="tc" aria-pressed="{{ is_add }}" onClick="{{ go_add }}">5 Add to a set</button><button type="button" class="tc" aria-pressed="{{ is_confirm }}" onClick="{{ go_confirm }}">6 Take out: the confirm</button><button type="button" class="tc" aria-pressed="{{ is_moved }}" onClick="{{ go_moved }}">7 Moved, with its toast</button><button type="button" class="tc" aria-pressed="{{ is_refused }}" onClick="{{ go_refused }}">8 Take-out refused</button><button type="button" class="tc" aria-pressed="{{ is_fw }}" onClick="{{ go_fw }}">9 Firmware's locks: the owner</button><button type="button" class="tc" aria-pressed="{{ is_admin }}" onClick="{{ go_admin }}">10 The same: an admin</button><button type="button" class="tc" aria-pressed="{{ is_drag }}" onClick="{{ go_drag }}">11 An ⌥-drag</button><button type="button" class="tc" aria-pressed="{{ is_reading }}" onClick="{{ go_reading }}">12 Reading: word</button><button type="button" class="tc" aria-pressed="{{ is_empty }}" onClick="{{ go_empty }}">13 Nothing in common</button>
+<span style="flex: 1 1 auto;"></span>
+<button type="button" class="tc" aria-pressed="{{ isLight }}" onClick="{{ goLight }}">Light</button>
+<button type="button" class="tc" aria-pressed="{{ dark }}" onClick="{{ goDark }}">Dark</button>
+<button type="button" class="tc" aria-pressed="{{ narrow }}" onClick="{{ toggleNarrow }}">760 px</button>
+</div>
+<div class="sw-frame">
+<header style="box-sizing: border-box; min-height: 64px; display: flex; align-items: center; background: hsl(var(--card)); border-bottom: 1px solid hsl(var(--border));">
+<div style="flex: 1 1 auto; min-width: 0; max-width: var(--container-app); margin: 0 auto; padding: 0 var(--space-6); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4);">
+<img src="{{ wordmark }}" alt="Brainstorm" style="height: 24px; width: auto;">
+<span class="body" style="font-weight: 600;">Explorer</span>
+<sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}"><span class="mono">home.tapestry.example</span></sc-if>
+<span style="flex: 1 1 auto;"></span>
+<button type="button" aria-label="Account menu" aria-expanded="false" class="sw-acct"></button>
+</div>
+</header>
+<main class="sw-main">
+<nav aria-label="Where you are" class="body-small sw-crumbs">
+<a class="tc" href="#top" style="padding: 0;">Whole graph</a><span aria-hidden="true">›</span>
+<a class="tc" href="#top" style="padding: 0;">Concepts</a><span aria-hidden="true">›</span>
+<span aria-current="page" class="sw-b">{{ cName }}</span>
+</nav>
+<div class="sw-kind">
+<p class="body-small"><span class="sw-b">Concept</span> · a category of words</p>
+<div class="sw-titlerow">
+<h1 class="h2">{{ cName }}</h1>
+<sc-if value="{{ dogCtls }}" hint-placeholder-val="{{ true }}"><div class="sw-ctls"><button type="button" class="tc" aria-expanded="false">Rename dog</button><button type="button" class="tc" aria-expanded="false">Delete dog…</button></div></sc-if>
+</div>
+</div>
+<nav aria-label="{{ tabsLabel }}" class="sw-tabs">
+<a class="sw-tab" href="#top">Overview</a>
+<a class="sw-tab" href="#top">Elements</a>
+<a class="sw-tab" href="#top" aria-current="page">Sets</a>
+<a class="sw-tab" href="#top">Properties</a>
+<a class="sw-tab" href="#top">Core nodes</a>
+<a class="sw-tab" href="#top">Relationships</a>
+<a class="sw-tab" href="#top">Pictures</a>
+</nav>
+<div class="sw-switch" role="group" aria-label="{{ viewsLabel }}">
+<span class="body-small">Show the sets as</span>
+<a class="sw-choice" href="#top" aria-current="{{ treeCur }}" onClick="{{ goTree }}">Tree</a>
+<a class="sw-choice" href="#top" aria-current="{{ tableCur }}" onClick="{{ goTable }}">Table</a>
+</div>
+<sc-if value="{{ viewTable }}" hint-placeholder-val="{{ false }}">
+<div class="sw-note body-small">Wireframe note, not part of the page: the view “Table” is the Sets table as it stands, with every control of “Sets (A12.11)”. The drawing <span class="mono">Sets.dc.html</span> draws it.</div>
+</sc-if>
+<sc-if value="{{ viewTree }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ readOnly }}" hint-placeholder-val="{{ false }}"><p class="body-small sw-roline">The graph keeps the elements of <b>word</b> itself, so this workspace only reads.</p></sc-if>
+<div class="sw-body">
+<section class="card sw-pane" aria-labelledby="sw-tree-h">
+<div class="sw-head">
+<div class="sw-headrow"><h2 id="sw-tree-h" class="h4">Sets</h2>
+<sc-if value="{{ narrow }}" hint-placeholder-val="{{ false }}"><button type="button" class="tc sw-fold" aria-expanded="{{ treeOpen }}" onClick="{{ toggleFold }}">{{ foldLabel }}</button></sc-if>
+</div>
+<sc-if value="{{ treeShown }}" hint-placeholder-val="{{ true }}">
+<p class="body-small sw-headp">The sets of the concept <b>{{ cName }}</b>, as the graph nests them. Select a set to list its elements. ⌘-click another set, or press its ∩, to list the elements every selected set holds.<sc-if value="{{ dragSentence }}" hint-placeholder-val="{{ true }}"> Drag an element onto a set to add it there. Hold ⌥ as you drop to move it out of the selected set.</sc-if></p>
+</sc-if>
+</div>
+<sc-if value="{{ treeShown }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ dragLine }}" hint-placeholder-val="{{ false }}"><p class="body-small sw-dragline" aria-live="polite">Drop on a set to move Buddy out of working dogs. working dogs itself and the sets in muted text take no drop.</p></sc-if>
+<sc-if value="{{ treeFilter }}" hint-placeholder-val="{{ true }}"><div class="sw-filter"><label class="body-small" for="sw-tf">Filter these sets by name</label><input id="sw-tf" class="inp" type="text" style="background: hsl(var(--muted));"></div></sc-if>
+<div class="sw-scroll sw-tscroll">
+<sc-if value="{{ dogTree }}" hint-placeholder-val="{{ true }}"><ul class="sw-tree" aria-label="Sets of dog"><li class="sw-tli"><div class="{{ c_t_sup }}" style="padding-left: 0px;"><span class="sw-tri-space" aria-hidden="true"></span><button type="button" class="{{ b_t_sup }}" aria-pressed="{{ p_t_sup }}"><span class="sw-setname">superset for the concept of dogs</span><span class="caption sw-cap">superset</span></button><span class="sw-count">12</span><span class="sw-cap-space" aria-hidden="true"></span></div></li><li class="sw-tli"><div class="{{ c_t_noset }}" style="padding-left: 0px;"><span class="sw-tri-space" aria-hidden="true"></span><button type="button" class="{{ b_t_noset }}" aria-pressed="{{ p_t_noset }}"><span class="sw-setname">No set but the superset</span></button><span class="sw-count">2</span><span class="sw-cap-space" aria-hidden="true"></span></div></li><li class="sw-tli"><div class="{{ c_t_show }}" style="padding-left: 0px;"><button type="button" class="sw-tri" aria-expanded="true" aria-label="Hide the sets inside show dogs"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="fill: currentColor;"><path d="M1 3 L9 3 L5 8 Z"></path></svg></button><button type="button" class="{{ b_t_show }}" aria-pressed="{{ p_t_show }}"><span class="sw-setname">show dogs</span></button><span class="sw-count">7</span><button type="button" class="sw-cap-btn" aria-pressed="{{ q_t_show }}" aria-label="Also select show dogs">∩</button></div><ul class="sw-tree"><li class="sw-tli"><div class="{{ c_t_pup1 }}" style="padding-left: 24px;"><button type="button" class="sw-tri" aria-expanded="true" aria-label="Hide the sets inside puppies"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="fill: currentColor;"><path d="M1 3 L9 3 L5 8 Z"></path></svg></button><button type="button" class="{{ b_t_pup1 }}" aria-pressed="{{ p_t_pup1 }}"><span class="sw-setname">puppies</span><span class="caption sw-cap">also inside working dogs</span></button><span class="sw-count">4</span><button type="button" class="sw-cap-btn" aria-pressed="{{ q_t_pup1 }}" aria-label="Also select puppies">∩</button></div><ul class="sw-tree"><li class="sw-tli"><div class="{{ c_t_lit }}" style="padding-left: 48px;"><button type="button" class="sw-tri" aria-expanded="true" aria-label="Hide the sets inside litters"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="fill: currentColor;"><path d="M1 3 L9 3 L5 8 Z"></path></svg></button><button type="button" class="{{ b_t_lit }}" aria-pressed="{{ p_t_lit }}"><span class="sw-setname">litters</span></button><span class="sw-count">4</span><button type="button" class="sw-cap-btn" aria-pressed="{{ q_t_lit }}" aria-label="Also select litters">∩</button></div><ul class="sw-tree"><li class="sw-tli"><div class="{{ c_t_loop }}" style="padding-left: 72px;"><span class="sw-tri-space" aria-hidden="true"></span><button type="button" class="{{ b_t_loop }}" aria-pressed="{{ p_t_loop }}"><span class="sw-setname">puppies</span><span class="caption sw-cap">a loop: already above</span></button><span class="sw-count">4</span><button type="button" class="sw-cap-btn" aria-pressed="{{ q_t_loop }}" aria-label="Also select puppies">∩</button></div></li></ul></li></ul></li></ul></li><li class="sw-tli"><div class="{{ c_t_work }}" style="padding-left: 0px;"><button type="button" class="sw-tri" aria-expanded="true" aria-label="Hide the sets inside working dogs"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="fill: currentColor;"><path d="M1 3 L9 3 L5 8 Z"></path></svg></button><button type="button" class="{{ b_t_work }}" aria-pressed="{{ p_t_work }}"><span class="sw-setname">working dogs</span><span class="sw-vh">, 3 directly in working dogs, 9 with the sets below</span></button><span class="sw-count">9</span><button type="button" class="sw-cap-btn" aria-pressed="{{ q_t_work }}" aria-label="Also select working dogs">∩</button></div><sc-if value="{{ hs_t_work }}" hint-placeholder-val="{{ true }}"><div aria-hidden="true" class="sw-hint body-small">3 directly in working dogs, 9 with the sets below</div></sc-if><ul class="sw-tree"><li class="sw-tli"><div class="{{ c_t_herd }}" style="padding-left: 24px;"><span class="sw-tri-space" aria-hidden="true"></span><button type="button" class="{{ b_t_herd }}" aria-pressed="{{ p_t_herd }}"><span class="sw-setname">herding dogs</span></button><span class="sw-count">4</span><button type="button" class="sw-cap-btn" aria-pressed="{{ q_t_herd }}" aria-label="Also select herding dogs">∩</button></div></li><li class="sw-tli"><div class="{{ c_t_pup2 }}" style="padding-left: 24px;"><button type="button" class="sw-tri" aria-expanded="false" aria-label="Show the sets inside puppies"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="fill: currentColor;"><path d="M3 1 L8 5 L3 9 Z"></path></svg></button><button type="button" class="{{ b_t_pup2 }}" aria-pressed="{{ p_t_pup2 }}"><span class="sw-setname">puppies</span><span class="caption sw-cap">also inside show dogs</span></button><span class="sw-count">4</span><button type="button" class="sw-cap-btn" aria-pressed="{{ q_t_pup2 }}" aria-label="Also select puppies">∩</button></div></li><li class="sw-tli"><div class="{{ c_t_serv }}" style="padding-left: 24px;"><button type="button" class="sw-tri" aria-expanded="true" aria-label="Hide the sets inside service dogs"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="fill: currentColor;"><path d="M1 3 L9 3 L5 8 Z"></path></svg></button><button type="button" class="{{ b_t_serv }}" aria-pressed="{{ p_t_serv }}"><span class="sw-setname">service dogs</span><span class="caption sw-cap">the superset of <b>service dog</b></span></button><span class="sw-count">1</span><button type="button" class="sw-cap-btn" aria-pressed="{{ q_t_serv }}" aria-label="Also select service dogs">∩</button></div><div class="sw-other" style="padding-left: 68px;"><a class="tc" href="#top" style="padding-left: 0;">Open service dog</a></div><ul class="sw-tree"><li class="sw-tli"><div class="{{ c_t_guide }}" style="padding-left: 48px;"><span class="sw-tri-space" aria-hidden="true"></span><button type="button" class="{{ b_t_guide }}" aria-pressed="{{ p_t_guide }}"><span class="sw-setname">guide dogs</span></button><span class="sw-count">1</span><button type="button" class="sw-cap-btn" aria-pressed="{{ q_t_guide }}" aria-label="Also select guide dogs">∩</button></div></li></ul></li></ul></li></ul></sc-if>
+<sc-if value="{{ rtTree }}" hint-placeholder-val="{{ false }}"><ul class="sw-tree" aria-label="Sets of relationship type"><li class="sw-tli"><div class="{{ c_r_sup }}" style="padding-left: 0px;"><span class="sw-tri-space" aria-hidden="true"></span><button type="button" class="{{ b_r_sup }}" aria-pressed="{{ p_r_sup }}"><span class="sw-setname">superset for the concept of relationship types</span><span class="caption sw-cap">superset</span></button><span class="sw-count">4</span><span class="sw-cap-space" aria-hidden="true"></span></div></li><li class="sw-tli"><div class="{{ c_r_noset }}" style="padding-left: 0px;"><span class="sw-tri-space" aria-hidden="true"></span><button type="button" class="{{ b_r_noset }}" aria-pressed="{{ p_r_noset }}"><span class="sw-setname">No set but the superset</span></button><span class="sw-count">0</span><span class="sw-cap-space" aria-hidden="true"></span></div></li><li class="sw-tli"><div class="{{ c_r_class }}" style="padding-left: 0px;"><span class="sw-tri-space" aria-hidden="true"></span><button type="button" class="{{ b_r_class }}" aria-pressed="{{ p_r_class }}"><span class="sw-setname">class relationship types</span></button><span class="sw-count">1</span><button type="button" class="sw-cap-btn" aria-pressed="{{ q_r_class }}" aria-label="Also select class relationship types">∩</button></div></li><li class="sw-tli"><div class="{{ c_r_core }}" style="padding-left: 0px;"><span class="sw-tri-space" aria-hidden="true"></span><button type="button" class="{{ b_r_core }}" aria-pressed="{{ p_r_core }}"><span class="sw-setname">core relationship types</span></button><span class="sw-count">4</span><button type="button" class="sw-cap-btn" aria-pressed="{{ q_r_core }}" aria-label="Also select core relationship types">∩</button></div></li><li class="sw-tli"><div class="{{ c_r_my }}" style="padding-left: 0px;"><span class="sw-tri-space" aria-hidden="true"></span><button type="button" class="{{ b_r_my }}" aria-pressed="{{ p_r_my }}"><span class="sw-setname">my relationship types</span></button><span class="sw-count">1</span><button type="button" class="sw-cap-btn" aria-pressed="{{ q_r_my }}" aria-label="Also select my relationship types">∩</button></div></li></ul></sc-if>
+<sc-if value="{{ wordTree }}" hint-placeholder-val="{{ false }}"><ul class="sw-tree" aria-label="Sets of word"><li class="sw-tli"><div class="{{ c_w_sup }}" style="padding-left: 0px;"><span class="sw-tri-space" aria-hidden="true"></span><button type="button" class="{{ b_w_sup }}" aria-pressed="{{ p_w_sup }}"><span class="sw-setname">superset for the concept of words</span><span class="caption sw-cap">superset</span></button><span class="sw-count"><span class="sw-bar" aria-hidden="true" style="width: 24px; height: 12px;"></span></span><span class="sw-cap-space" aria-hidden="true"></span></div></li><li class="sw-tli"><div class="{{ c_w_noset }}" style="padding-left: 0px;"><span class="sw-tri-space" aria-hidden="true"></span><button type="button" class="{{ b_w_noset }}" aria-pressed="{{ p_w_noset }}"><span class="sw-setname">No set but the superset</span></button><span class="sw-count"><span class="sw-bar" aria-hidden="true" style="width: 24px; height: 12px;"></span></span><span class="sw-cap-space" aria-hidden="true"></span></div></li><li class="sw-tli"><div class="{{ c_w_dog }}" style="padding-left: 0px;"><button type="button" class="sw-tri" aria-expanded="false" aria-label="Show the sets inside superset for the concept of dogs"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="fill: currentColor;"><path d="M3 1 L8 5 L3 9 Z"></path></svg></button><button type="button" class="{{ b_w_dog }}" aria-pressed="{{ p_w_dog }}"><span class="sw-setname">superset for the concept of dogs</span><span class="caption sw-cap">the superset of <b>dog</b></span></button><span class="sw-count"><span class="sw-bar" aria-hidden="true" style="width: 24px; height: 12px;"></span></span><button type="button" class="sw-cap-btn" aria-pressed="{{ q_w_dog }}" aria-label="Also select superset for the concept of dogs">∩</button></div><div class="sw-other" style="padding-left: 44px;"><a class="tc" href="#top" style="padding-left: 0;">Open dog</a></div></li><li class="sw-tli"><div class="{{ c_w_rt }}" style="padding-left: 0px;"><button type="button" class="sw-tri" aria-expanded="false" aria-label="Show the sets inside superset for the concept of relationship types"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="fill: currentColor;"><path d="M3 1 L8 5 L3 9 Z"></path></svg></button><button type="button" class="{{ b_w_rt }}" aria-pressed="{{ p_w_rt }}"><span class="sw-setname">superset for the concept of relationship types</span><span class="caption sw-cap">the superset of <b>relationship type</b></span></button><span class="sw-count"><span class="sw-bar" aria-hidden="true" style="width: 24px; height: 12px;"></span></span><button type="button" class="sw-cap-btn" aria-pressed="{{ q_w_rt }}" aria-label="Also select superset for the concept of relationship types">∩</button></div><div class="sw-other" style="padding-left: 44px;"><a class="tc" href="#top" style="padding-left: 0;">Open relationship type</a></div></li><li class="sw-tli"><div class="{{ c_w_tip }}" style="padding-left: 0px;"><button type="button" class="sw-tri" aria-expanded="false" aria-label="Show the sets inside superset for the concept of tapestry implementation proposals"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="fill: currentColor;"><path d="M3 1 L8 5 L3 9 Z"></path></svg></button><button type="button" class="{{ b_w_tip }}" aria-pressed="{{ p_w_tip }}"><span class="sw-setname">superset for the concept of tapestry implementation proposals</span><span class="caption sw-cap">the superset of <b>tapestry implementation proposal</b></span></button><span class="sw-count"><span class="sw-bar" aria-hidden="true" style="width: 24px; height: 12px;"></span></span><button type="button" class="sw-cap-btn" aria-pressed="{{ q_w_tip }}" aria-label="Also select superset for the concept of tapestry implementation proposals">∩</button></div><div class="sw-other" style="padding-left: 44px;"><a class="tc" href="#top" style="padding-left: 0;">Open tapestry implementation proposal</a></div></li></ul></sc-if>
+</div>
+<sc-if value="{{ newSet }}" hint-placeholder-val="{{ true }}"><div class="sw-foot"><button type="button" class="tc" aria-expanded="false">New set</button></div></sc-if>
+</sc-if>
+</section>
+<section class="card sw-pane" aria-labelledby="sw-list-h">
+<div class="sw-head">
+<h2 id="sw-list-h" class="h4 sw-ltitle"><sc-if value="{{ tWhole }}" hint-placeholder-val="{{ true }}">Every element of <b>{{ cName }}</b></sc-if><sc-if value="{{ tSet }}" hint-placeholder-val="{{ false }}">{{ listTitle }}</sc-if><sc-if value="{{ tNoset }}" hint-placeholder-val="{{ false }}">Elements of no set but the superset</sc-if></h2>
+<sc-if value="{{ countLine }}" hint-placeholder-val="{{ true }}"><p class="body-small sw-headp">{{ countText }}{{ captionText }}</p></sc-if>
+</div>
+<sc-if value="{{ bar }}" hint-placeholder-val="{{ false }}"><div class="sw-bar-sel"><span class="body-small">Selected</span><sc-if value="{{ bar_two }}" hint-placeholder-val="{{ false }}"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select working dogs">working dogs</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="sw-tx" aria-label="Take working dogs out of the selection">×</button></span></span><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select show dogs">show dogs</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="sw-tx" aria-label="Take show dogs out of the selection">×</button></span></span><button type="button" class="tc" aria-label="Clear the selection">Clear</button></sc-if><sc-if value="{{ bar_empty }}" hint-placeholder-val="{{ false }}"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select herding dogs">herding dogs</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="sw-tx" aria-label="Take herding dogs out of the selection">×</button></span></span><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select litters">litters</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="sw-tx" aria-label="Take litters out of the selection">×</button></span></span><button type="button" class="tc" aria-label="Clear the selection">Clear</button></sc-if></div></sc-if>
+<sc-if value="{{ lockFw }}" hint-placeholder-val="{{ false }}"><div class="sw-lockline body-small"><p>5 tags in this list name a set that firmware put the element in. Those tags have no ×: firmware's own memberships change only while firmware safety is off.</p><sc-if value="{{ lockOwner }}" hint-placeholder-val="{{ false }}"><a class="tc" href="#top">Open firmware safety</a></sc-if><sc-if value="{{ lockAdmin }}" hint-placeholder-val="{{ false }}"><p>Only the owner can turn firmware safety off.</p></sc-if></div></sc-if>
+<sc-if value="{{ lockAny }}" hint-placeholder-val="{{ true }}"><p class="body-small sw-lockline2">A tag with no × says why when you point at it or move focus to it.</p></sc-if>
+<sc-if value="{{ listFilter }}" hint-placeholder-val="{{ true }}"><div class="sw-filter"><label class="body-small" for="sw-lf">Filter these elements by name</label><input id="sw-lf" class="inp" type="text" style="background: hsl(var(--muted));"></div></sc-if>
+<div class="sw-scroll">
+<sc-if value="{{ reading }}" hint-placeholder-val="{{ false }}"><div class="sw-reading"><div role="status"><p class="body-small" style="margin: 0;">Reading the elements of the concept <b>word</b>…</p><p class="body-small" style="margin: 0;">1,400 elements read so far</p></div><ul class="sw-rows"><li class="sw-erow" aria-hidden="true"><span class="sw-bar" style="width: 120px;"></span><span class="sw-bar" style="width: 96px; height: 20px;"></span></li><li class="sw-erow" aria-hidden="true"><span class="sw-bar" style="width: 96px;"></span><span class="sw-bar" style="width: 96px; height: 20px;"></span></li><li class="sw-erow" aria-hidden="true"><span class="sw-bar" style="width: 150px;"></span><span class="sw-bar" style="width: 96px; height: 20px;"></span></li><li class="sw-erow" aria-hidden="true"><span class="sw-bar" style="width: 110px;"></span><span class="sw-bar" style="width: 96px; height: 20px;"></span></li><li class="sw-erow" aria-hidden="true"><span class="sw-bar" style="width: 132px;"></span><span class="sw-bar" style="width: 96px; height: 20px;"></span></li></ul></div></sc-if>
+<sc-if value="{{ emptySel }}" hint-placeholder-val="{{ false }}"><div class="sw-empty"><p class="body sw-b" style="margin: 0;">No elements here</p><p class="body-small" style="margin: 0;">No word is an element of every selected set.</p><button type="button" class="tc" style="padding-left: 0;">Clear</button></div></sc-if>
+<ul class="sw-rows" aria-labelledby="sw-list-h">
+<sc-if value="{{ v_Bailey }}" hint-placeholder-val="{{ true }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">Bailey</a></div><div class="sw-tags"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select puppies">puppies</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="sw-tx" aria-label="Take Bailey out of puppies">×</button></span></span><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select working dogs" aria-describedby="sw-t2">working dogs</button></span><span id="sw-t2" class="sw-vh">Taking Bailey out of working dogs would leave Bailey in no concept, so Bailey stays in working dogs.</span></span></div><div class="sw-ectls"><button type="button" class="tc" aria-label="Add Bailey to a set" aria-expanded="false">Add to a set…</button><sc-if value="{{ mv_Bailey_w }}" hint-placeholder-val="{{ false }}"><button type="button" class="tc" aria-label="Move Bailey out of working dogs to another set" aria-expanded="false">Move out of working dogs…</button></sc-if><button type="button" class="tc" aria-label="Preview Bailey">Preview</button></div></li></sc-if><sc-if value="{{ v_Bella }}" hint-placeholder-val="{{ true }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">Bella</a></div><div class="sw-tags"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select puppies" aria-describedby="sw-t3">puppies</button></span><span id="sw-t3" class="sw-vh">Taking Bella out of puppies would leave Bella in no concept, so Bella stays in puppies.</span></span></div><div class="sw-ectls"><button type="button" class="tc" aria-label="Add Bella to a set" aria-expanded="false">Add to a set…</button><button type="button" class="tc" aria-label="Preview Bella">Preview</button></div></li></sc-if><sc-if value="{{ v_Buddy }}" hint-placeholder-val="{{ true }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">Buddy</a></div><div class="sw-tags"><sc-if value="{{ buddy_work }}" hint-placeholder-val="{{ true }}"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select working dogs" aria-describedby="sw-t4">working dogs</button></span><span id="sw-t4" class="sw-vh">Taking Buddy out of working dogs would leave Buddy in no concept, so Buddy stays in working dogs.</span></span></sc-if><sc-if value="{{ buddy_herd }}" hint-placeholder-val="{{ false }}"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select herding dogs" aria-describedby="sw-t5">herding dogs</button></span><span id="sw-t5" class="sw-vh">Taking Buddy out of herding dogs would leave Buddy in no concept, so Buddy stays in herding dogs.</span></span></sc-if></div><div class="sw-ectls"><button type="button" class="tc" aria-label="Add Buddy to a set" aria-expanded="false">Add to a set…</button><sc-if value="{{ mv_Buddy_w }}" hint-placeholder-val="{{ false }}"><button type="button" class="tc" aria-label="Move Buddy out of working dogs to another set" aria-expanded="false">Move out of working dogs…</button></sc-if><button type="button" class="tc" aria-label="Preview Buddy">Preview</button></div></li></sc-if><sc-if value="{{ v_Charlie }}" hint-placeholder-val="{{ true }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">Charlie</a></div><div class="sw-tags"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select herding dogs">herding dogs</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="sw-tx" aria-label="Take Charlie out of herding dogs">×</button></span></span><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select puppies">puppies</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="sw-tx" aria-label="Take Charlie out of puppies">×</button></span></span></div><div class="sw-ectls"><button type="button" class="{{ add_charlie }}" aria-label="Add Charlie to a set" aria-expanded="false">Add to a set…</button><button type="button" class="tc" aria-label="Preview Charlie">Preview</button></div><sc-if value="{{ ch_charlie }}" hint-placeholder-val="{{ false }}"><div class="sw-chooser" role="dialog" aria-label="Add Charlie to a set"><label class="body-small" for="sw-ch-f" style="display: block; margin-bottom: var(--space-1);">Filter the choices</label><input id="sw-ch-f" class="inp sw-focus" type="text" style="background: hsl(var(--muted));"><ul class="sw-chrows"><li><button type="button" class="sw-chrow"><span>litters</span><span class="mono caption">7c1e04b9…</span></button></li><li><button type="button" class="sw-chrow"><span>show dogs</span><span class="mono caption">2b8d5f13…</span></button></li><li><button type="button" class="sw-chrow"><span>working dogs</span><span class="mono caption">e40a9c62…</span></button></li></ul><p class="caption" style="margin: 0;">The sets of the concept <b>dog</b> that Charlie is not directly in.</p></div></sc-if></li></sc-if><sc-if value="{{ v_Cooper }}" hint-placeholder-val="{{ true }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">Cooper</a></div><div class="sw-tags"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select guide dogs" aria-describedby="sw-t8">guide dogs</button></span><span id="sw-t8" class="sw-vh">guide dogs is a set of the concept <b>service dog</b>. Change what guide dogs holds on the Sets tab of <b>service dog</b>.</span></span></div><div class="sw-ectls"><button type="button" class="tc" aria-label="Add Cooper to a set" aria-expanded="false">Add to a set…</button><button type="button" class="tc" aria-label="Preview Cooper">Preview</button></div></li></sc-if><sc-if value="{{ v_Daisy }}" hint-placeholder-val="{{ true }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">Daisy</a></div><div class="sw-tags"></div><div class="sw-ectls"><button type="button" class="tc" aria-label="Add Daisy to a set" aria-expanded="false">Add to a set…</button><sc-if value="{{ mv_Daisy_s }}" hint-placeholder-val="{{ true }}"><button type="button" class="tc" aria-label="Move Daisy out of superset for the concept of dogs to another set" aria-expanded="false">Move into a set…</button></sc-if><button type="button" class="tc" aria-label="Preview Daisy">Preview</button></div></li></sc-if><sc-if value="{{ v_Luna }}" hint-placeholder-val="{{ true }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">Luna</a></div><div class="sw-tags"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select herding dogs">herding dogs</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="sw-tx" aria-label="Take Luna out of herding dogs">×</button></span></span></div><div class="sw-ectls"><button type="button" class="tc" aria-label="Add Luna to a set" aria-expanded="false">Add to a set…</button><sc-if value="{{ mv_Luna_s }}" hint-placeholder-val="{{ true }}"><button type="button" class="tc" aria-label="Move Luna out of superset for the concept of dogs to another set" aria-expanded="false">Move into a set…</button></sc-if><button type="button" class="tc" aria-label="Preview Luna">Preview</button></div><sc-if value="{{ rf_luna }}" hint-placeholder-val="{{ false }}"><div class="sw-under"><div class="sw-panel" role="alert"><p class="body sw-panel-title sw-focus" tabindex="-1">Luna is still an element of herding dogs</p><p class="body-small">Taking Luna out of herding dogs would also take Luna out of the concept <b>sheepdog</b>, which reaches Luna through herding dogs. Take Luna out of <b>sheepdog</b> on its own Sets tab, or change where herding dogs sits from the Table view.</p><a class="tc" href="#top" style="padding-left: 0;">Open sheepdog</a></div></div></sc-if></li></sc-if><sc-if value="{{ v_Max }}" hint-placeholder-val="{{ true }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">Max</a></div><div class="sw-tags"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select herding dogs">herding dogs</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="sw-tx" aria-label="Take Max out of herding dogs">×</button></span></span><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select show dogs">show dogs</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="sw-tx" aria-label="Take Max out of show dogs">×</button></span></span><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select working dogs">working dogs</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="{{ x_max_work }}" aria-label="Take Max out of working dogs">×</button></span></span></div><div class="sw-ectls"><button type="button" class="tc" aria-label="Add Max to a set" aria-expanded="false">Add to a set…</button><sc-if value="{{ mv_Max_w }}" hint-placeholder-val="{{ false }}"><button type="button" class="tc" aria-label="Move Max out of working dogs to another set" aria-expanded="false">Move out of working dogs…</button></sc-if><button type="button" class="tc" aria-label="Preview Max">Preview</button></div><sc-if value="{{ cf_max }}" hint-placeholder-val="{{ false }}"><div class="sw-under"><div class="card sw-box" role="group" aria-labelledby="sw-cf-h"><h3 id="sw-cf-h" class="body sw-b sw-focus" tabindex="-1" style="margin: 0;">Take Max out of working dogs?</h3><p class="body-small" style="margin: 0;">Taking Max out of working dogs also takes Max out of:</p><ul class="sw-golist body-small"><li>herding dogs</li></ul><p class="body-small" style="margin: 0;">Nothing else changes.</p><div class="sw-btns"><button type="button" class="btn1">Take Max out of working dogs</button><button type="button" class="tc">Keep Max in working dogs</button></div></div></div></sc-if></li></sc-if><sc-if value="{{ v_Molly }}" hint-placeholder-val="{{ true }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">Molly</a></div><div class="sw-tags"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select show dogs">show dogs</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="sw-tx" aria-label="Take Molly out of show dogs">×</button></span></span></div><div class="sw-ectls"><button type="button" class="tc" aria-label="Add Molly to a set" aria-expanded="false">Add to a set…</button><sc-if value="{{ mv_Molly_s }}" hint-placeholder-val="{{ true }}"><button type="button" class="tc" aria-label="Move Molly out of superset for the concept of dogs to another set" aria-expanded="false">Move into a set…</button></sc-if><button type="button" class="tc" aria-label="Preview Molly">Preview</button></div></li></sc-if><sc-if value="{{ v_Rover }}" hint-placeholder-val="{{ true }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">Rover</a></div><div class="sw-tags"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select herding dogs">herding dogs</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="sw-tx" aria-label="Take Rover out of herding dogs">×</button></span></span><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select show dogs">show dogs</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="sw-tx" aria-label="Take Rover out of show dogs">×</button></span></span></div><div class="sw-ectls"><button type="button" class="tc" aria-label="Add Rover to a set" aria-expanded="false">Add to a set…</button><button type="button" class="tc" aria-label="Preview Rover">Preview</button></div></li></sc-if><sc-if value="{{ v_Sadie }}" hint-placeholder-val="{{ true }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">Sadie</a></div><div class="sw-tags"></div><div class="sw-ectls"><button type="button" class="tc" aria-label="Add Sadie to a set" aria-expanded="false">Add to a set…</button><sc-if value="{{ mv_Sadie_s }}" hint-placeholder-val="{{ true }}"><button type="button" class="tc" aria-label="Move Sadie out of superset for the concept of dogs to another set" aria-expanded="false">Move into a set…</button></sc-if><button type="button" class="tc" aria-label="Preview Sadie">Preview</button></div></li></sc-if><sc-if value="{{ v_Tucker }}" hint-placeholder-val="{{ true }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">Tucker</a></div><div class="sw-tags"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select litters">litters</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="sw-tx" aria-label="Take Tucker out of litters">×</button></span></span></div><div class="sw-ectls"><button type="button" class="tc" aria-label="Add Tucker to a set" aria-expanded="false">Add to a set…</button><sc-if value="{{ mv_Tucker_s }}" hint-placeholder-val="{{ true }}"><button type="button" class="tc" aria-label="Move Tucker out of superset for the concept of dogs to another set" aria-expanded="false">Move into a set…</button></sc-if><button type="button" class="tc" aria-label="Preview Tucker">Preview</button></div></li></sc-if>
+<sc-if value="{{ v_rt_enumerates }}" hint-placeholder-val="{{ false }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">enumerates</a></div><div class="sw-tags"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select core relationship types" aria-describedby="sw-t17">core relationship types</button></span><span id="sw-t17" class="sw-vh">Firmware puts enumerates in core relationship types, so enumerates leaves or moves out of core relationship types only while firmware safety is off.</span></span></div><div class="sw-ectls"><button type="button" class="tc" aria-label="Add enumerates to a set" aria-expanded="false">Add to a set…</button><button type="button" class="tc" aria-label="Preview enumerates">Preview</button></div></li></sc-if><sc-if value="{{ v_rt_is_a_property_of }}" hint-placeholder-val="{{ false }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">is a property of</a></div><div class="sw-tags"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select core relationship types" aria-describedby="sw-t18">core relationship types</button></span><span id="sw-t18" class="sw-vh">Firmware puts is a property of in core relationship types, so is a property of leaves or moves out of core relationship types only while firmware safety is off.</span></span></div><div class="sw-ectls"><button type="button" class="tc" aria-label="Add is a property of to a set" aria-expanded="false">Add to a set…</button><button type="button" class="tc" aria-label="Preview is a property of">Preview</button></div></li></sc-if><sc-if value="{{ v_rt_is_a_superset_of }}" hint-placeholder-val="{{ false }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">is a superset of</a></div><div class="sw-tags"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select class relationship types" aria-describedby="sw-t19">class relationship types</button></span><span id="sw-t19" class="sw-vh">Firmware puts is a superset of in class relationship types, so is a superset of leaves or moves out of class relationship types only while firmware safety is off.</span></span><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="{{ tn_20 }}" aria-label="Select core relationship types" aria-describedby="sw-t20">core relationship types</button></span><sc-if value="{{ th_20 }}" hint-placeholder-val="{{ false }}"><span role="tooltip" id="sw-t20" class="sw-hint body-small" style="left: 0;">Firmware puts is a superset of in core relationship types, so is a superset of leaves or moves out of core relationship types only while firmware safety is off.</span></sc-if><sc-if value="{{ thn_20 }}" hint-placeholder-val="{{ true }}"><span id="sw-t20" class="sw-vh">Firmware puts is a superset of in core relationship types, so is a superset of leaves or moves out of core relationship types only while firmware safety is off.</span></sc-if></span><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select my relationship types">my relationship types</button><span class="sw-tdiv" aria-hidden="true"></span><button type="button" class="sw-tx" aria-label="Take is a superset of out of my relationship types">×</button></span></span></div><div class="sw-ectls"><button type="button" class="tc" aria-label="Preview is a superset of">Preview</button></div></li></sc-if><sc-if value="{{ v_rt_is_an_element_of }}" hint-placeholder-val="{{ false }}"><li class="sw-erow" draggable="true"><div class="sw-ename body-small"><a href="#top" class="sw-link">is an element of</a></div><div class="sw-tags"><span class="sw-tagwrap"><span class="sw-tag"><button type="button" class="sw-tn" aria-label="Select core relationship types" aria-describedby="sw-t22">core relationship types</button></span><span id="sw-t22" class="sw-vh">Firmware puts is an element of in core relationship types, so is an element of leaves or moves out of core relationship types only while firmware safety is off.</span></span></div><div class="sw-ectls"><button type="button" class="tc" aria-label="Add is an element of to a set" aria-expanded="false">Add to a set…</button><button type="button" class="tc" aria-label="Preview is an element of">Preview</button></div></li></sc-if>
+</ul>
+</div>
+</section>
+</div>
+</sc-if>
+</main>
+<sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}"><div aria-live="polite" style="position: fixed; left: 0; right: 0; bottom: var(--space-6); z-index: 50; display: flex; justify-content: center; padding: 0 var(--space-4); pointer-events: none;">
+<div role="status" style="pointer-events: auto; box-sizing: border-box; max-width: 560px; padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); background: hsl(var(--foreground)); color: hsl(var(--background)); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex: none;"><path d="M3 8.5 L6.5 12 L13 4.5" style="fill: none; stroke: currentColor; stroke-width: 2;"></path></svg>
+<p class="body-small" style="margin: 0; flex: 1 1 320px;"><span style="font-weight: 600;">Saved.</span> Buddy moved from working dogs to herding dogs.</p>
+<a class="{{ toastLinkClass }}" href="#top" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); font-weight: 600;">See the change</a>
+<button type="button" class="{{ toastLinkClass }}" aria-label="Close the notice that Buddy was saved" onClick="{{ closeToast }}" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); background: transparent; border: 0; cursor: pointer;">Close</button>
+</div>
+</div></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"appearance": {"editor": "enum", "options": ["light", "dark"], "default": "light"}, "step": {"editor": "enum", "options": ["whole", "one", "two", "noset", "add", "confirm", "moved", "refused", "fw", "admin", "drag", "reading", "empty"], "default": "whole"}, "$preview": {"width": 1440, "height": 1300}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const step = s.step || this.props.step || 'whole';
+const dark = s.dark !== undefined ? s.dark : (this.props.appearance ?? 'light') === 'dark';
+const narrow = !!s.narrow;
+const view = s.view || 'tree';
+const folded = !!s.folded && narrow;
+const any = (...xs) => xs.indexOf(step) !== -1;
+const go = (x) => () => this.setState({ step: x, toastClosed: false, view: 'tree' });
+return {
+rootClass: 'explorer' + (dark ? ' dark' : '') + (narrow ? ' sw-narrow' : ''),
+wordmark: dark ? '/_blob/3bf593f8371ee79185a763061f8a7aa8' : '/_blob/b9d74f29681bb36c859eacf9673f966e',
+toastLinkClass: dark ? 'body-small tl-on-dark' : 'body-small tl-on-light',
+dark: dark,
+isLight: !dark,
+narrow: narrow,
+wide: !narrow,
+viewTree: view === 'tree',
+viewTable: view === 'table',
+treeCur: view === 'tree' ? 'page' : 'false',
+tableCur: view === 'table' ? 'page' : 'false',
+goTree: () => this.setState({ view: 'tree' }),
+goTable: () => this.setState({ view: 'table' }),
+treeShown: !folded,
+treeOpen: folded ? 'false' : 'true',
+foldLabel: folded ? 'Show the sets' : 'Hide the sets',
+toggleFold: () => this.setState({ folded: !folded }),
+closeToast: () => this.setState({ toastClosed: true }),
+goLight: () => this.setState({ dark: false }),
+goDark: () => this.setState({ dark: true }),
+toggleNarrow: () => this.setState({ narrow: !narrow, folded: false }),
+c_t_sup: ({"whole": "sw-trow sw-sel", "add": "sw-trow sw-sel"})[step] ?? "sw-trow",
+p_t_sup: ({"whole": "true", "add": "true"})[step] ?? "false",
+b_t_sup: "sw-setbtn",
+c_t_noset: ({"noset": "sw-trow sw-sel", "drag": "sw-trow sw-dim"})[step] ?? "sw-trow",
+p_t_noset: ({"noset": "true"})[step] ?? "false",
+b_t_noset: "sw-setbtn",
+c_t_show: ({"two": "sw-trow sw-sel"})[step] ?? "sw-trow",
+p_t_show: ({"two": "true"})[step] ?? "false",
+b_t_show: "sw-setbtn",
+q_t_show: ({"two": "true"})[step] ?? "false",
+c_t_pup1: "sw-trow",
+p_t_pup1: "false",
+b_t_pup1: "sw-setbtn",
+q_t_pup1: "false",
+c_t_lit: ({"empty": "sw-trow sw-sel"})[step] ?? "sw-trow",
+p_t_lit: ({"empty": "true"})[step] ?? "false",
+b_t_lit: "sw-setbtn",
+q_t_lit: ({"empty": "true"})[step] ?? "false",
+c_t_loop: "sw-trow",
+p_t_loop: "false",
+b_t_loop: "sw-setbtn",
+q_t_loop: "false",
+c_t_work: ({"one": "sw-trow sw-sel", "two": "sw-trow sw-sel", "confirm": "sw-trow sw-sel", "moved": "sw-trow sw-sel", "refused": "sw-trow sw-sel", "drag": "sw-trow sw-sel"})[step] ?? "sw-trow",
+p_t_work: ({"one": "true", "two": "true", "confirm": "true", "moved": "true", "refused": "true", "drag": "true"})[step] ?? "false",
+b_t_work: ({"whole": "sw-setbtn sw-focus"})[step] ?? "sw-setbtn",
+q_t_work: ({"one": "true", "two": "true", "confirm": "true", "moved": "true", "refused": "true", "drag": "true"})[step] ?? "false",
+c_t_herd: ({"drag": "sw-trow sw-target", "empty": "sw-trow sw-sel"})[step] ?? "sw-trow",
+p_t_herd: ({"empty": "true"})[step] ?? "false",
+b_t_herd: "sw-setbtn",
+q_t_herd: ({"empty": "true"})[step] ?? "false",
+c_t_pup2: "sw-trow",
+p_t_pup2: "false",
+b_t_pup2: "sw-setbtn",
+q_t_pup2: "false",
+c_t_serv: ({"drag": "sw-trow sw-dim"})[step] ?? "sw-trow",
+p_t_serv: "false",
+b_t_serv: "sw-setbtn",
+q_t_serv: "false",
+c_t_guide: ({"drag": "sw-trow sw-dim"})[step] ?? "sw-trow",
+p_t_guide: "false",
+b_t_guide: "sw-setbtn",
+q_t_guide: "false",
+c_r_sup: "sw-trow",
+p_r_sup: "false",
+b_r_sup: "sw-setbtn",
+c_r_noset: "sw-trow",
+p_r_noset: "false",
+b_r_noset: "sw-setbtn",
+c_r_class: "sw-trow",
+p_r_class: "false",
+b_r_class: "sw-setbtn",
+q_r_class: "false",
+c_r_core: ({"fw": "sw-trow sw-sel", "admin": "sw-trow sw-sel"})[step] ?? "sw-trow",
+p_r_core: ({"fw": "true", "admin": "true"})[step] ?? "false",
+b_r_core: "sw-setbtn",
+q_r_core: ({"fw": "true", "admin": "true"})[step] ?? "false",
+c_r_my: "sw-trow",
+p_r_my: "false",
+b_r_my: "sw-setbtn",
+q_r_my: "false",
+c_w_sup: ({"reading": "sw-trow sw-sel"})[step] ?? "sw-trow",
+p_w_sup: ({"reading": "true"})[step] ?? "false",
+b_w_sup: "sw-setbtn",
+c_w_noset: "sw-trow",
+p_w_noset: "false",
+b_w_noset: "sw-setbtn",
+c_w_dog: "sw-trow",
+p_w_dog: "false",
+b_w_dog: "sw-setbtn",
+q_w_dog: "false",
+c_w_rt: "sw-trow",
+p_w_rt: "false",
+b_w_rt: "sw-setbtn",
+q_w_rt: "false",
+c_w_tip: "sw-trow",
+p_w_tip: "false",
+b_w_tip: "sw-setbtn",
+q_w_tip: "false",
+add_charlie: ({"add": "tc sw-open"})[step] ?? "tc",
+x_max_work: ({"confirm": "sw-tx sw-open"})[step] ?? "sw-tx",
+tn_20: ({"fw": "sw-tn sw-focus"})[step] ?? "sw-tn",
+is_whole: step === 'whole' ? 'true' : 'false',
+go_whole: go('whole'),
+is_one: step === 'one' ? 'true' : 'false',
+go_one: go('one'),
+is_two: step === 'two' ? 'true' : 'false',
+go_two: go('two'),
+is_noset: step === 'noset' ? 'true' : 'false',
+go_noset: go('noset'),
+is_add: step === 'add' ? 'true' : 'false',
+go_add: go('add'),
+is_confirm: step === 'confirm' ? 'true' : 'false',
+go_confirm: go('confirm'),
+is_moved: step === 'moved' ? 'true' : 'false',
+go_moved: go('moved'),
+is_refused: step === 'refused' ? 'true' : 'false',
+go_refused: go('refused'),
+is_fw: step === 'fw' ? 'true' : 'false',
+go_fw: go('fw'),
+is_admin: step === 'admin' ? 'true' : 'false',
+go_admin: go('admin'),
+is_drag: step === 'drag' ? 'true' : 'false',
+go_drag: go('drag'),
+is_reading: step === 'reading' ? 'true' : 'false',
+go_reading: go('reading'),
+is_empty: step === 'empty' ? 'true' : 'false',
+go_empty: go('empty'),
+cName: ({"whole": "dog", "one": "dog", "two": "dog", "noset": "dog", "add": "dog", "confirm": "dog", "moved": "dog", "refused": "dog", "drag": "dog", "empty": "dog", "fw": "relationship type", "admin": "relationship type", "reading": "word"})[step],
+tabsLabel: 'Tabs of ' + ({"whole": "dog", "one": "dog", "two": "dog", "noset": "dog", "add": "dog", "confirm": "dog", "moved": "dog", "refused": "dog", "drag": "dog", "empty": "dog", "fw": "relationship type", "admin": "relationship type", "reading": "word"})[step],
+viewsLabel: 'Views of the sets of ' + ({"whole": "dog", "one": "dog", "two": "dog", "noset": "dog", "add": "dog", "confirm": "dog", "moved": "dog", "refused": "dog", "drag": "dog", "empty": "dog", "fw": "relationship type", "admin": "relationship type", "reading": "word"})[step],
+listTitle: ({"one": "working dogs", "confirm": "working dogs", "moved": "working dogs", "refused": "working dogs", "drag": "working dogs", "fw": "core relationship types", "admin": "core relationship types", "two": "working dogs ∩ show dogs", "empty": "herding dogs ∩ litters"})[step] ?? "",
+countText: ({"whole": "12 elements", "add": "12 elements", "one": "9 elements", "confirm": "9 elements", "moved": "9 elements", "refused": "9 elements", "drag": "9 elements", "two": "6 elements", "noset": "2 elements", "empty": "0 elements", "fw": "4 elements", "admin": "4 elements"})[step] ?? "",
+captionText: (c => c ? ". " + c : ".")(({"one": "The elements of working dogs, directly or through a set below it.", "confirm": "The elements of working dogs, directly or through a set below it.", "moved": "The elements of working dogs, directly or through a set below it.", "refused": "The elements of working dogs, directly or through a set below it.", "drag": "The elements of working dogs, directly or through a set below it.", "fw": "The elements of core relationship types, directly or through a set below it.", "admin": "The elements of core relationship types, directly or through a set below it.", "noset": "The elements of <b>dog</b> that no set below its superset holds.", "two": "The elements that every selected set holds, directly or through a set below it.", "empty": "The elements that every selected set holds, directly or through a set below it."})[step]),
+hs_t_work: any('whole'),
+mv_Bailey_w: any('one', 'confirm', 'moved', 'refused', 'drag'),
+v_Bailey: any('whole', 'one', 'two', 'add', 'confirm', 'moved', 'refused', 'drag'),
+v_Bella: any('whole', 'one', 'two', 'add', 'confirm', 'moved', 'refused', 'drag'),
+buddy_work: any('whole', 'one', 'two', 'noset', 'add', 'confirm', 'refused', 'fw', 'admin', 'drag', 'reading', 'empty'),
+buddy_herd: any('moved'),
+mv_Buddy_w: any('one', 'confirm', 'refused', 'drag'),
+v_Buddy: any('whole', 'one', 'add', 'confirm', 'moved', 'refused', 'drag'),
+ch_charlie: any('add'),
+v_Charlie: any('whole', 'one', 'two', 'add', 'confirm', 'moved', 'refused', 'drag'),
+v_Cooper: any('whole', 'one', 'add', 'confirm', 'moved', 'refused', 'drag'),
+mv_Daisy_s: any('whole', 'add', 'noset'),
+v_Daisy: any('whole', 'noset', 'add'),
+mv_Luna_s: any('whole', 'add', 'noset'),
+rf_luna: any('refused'),
+v_Luna: any('whole', 'one', 'add', 'confirm', 'moved', 'refused', 'drag'),
+mv_Max_w: any('one', 'confirm', 'moved', 'refused', 'drag'),
+cf_max: any('confirm'),
+v_Max: any('whole', 'one', 'two', 'add', 'confirm', 'moved', 'refused', 'drag'),
+mv_Molly_s: any('whole', 'add', 'noset'),
+v_Molly: any('whole', 'add'),
+v_Rover: any('whole', 'one', 'two', 'add', 'confirm', 'moved', 'refused', 'drag'),
+mv_Sadie_s: any('whole', 'add', 'noset'),
+v_Sadie: any('whole', 'noset', 'add'),
+mv_Tucker_s: any('whole', 'add', 'noset'),
+v_Tucker: any('whole', 'one', 'two', 'add', 'confirm', 'moved', 'refused', 'drag'),
+v_rt_enumerates: any('fw', 'admin'),
+v_rt_is_a_property_of: any('fw', 'admin'),
+th_20: any('fw'),
+thn_20: any('whole', 'one', 'two', 'noset', 'add', 'confirm', 'moved', 'refused', 'admin', 'drag', 'reading', 'empty'),
+v_rt_is_a_superset_of: any('fw', 'admin'),
+v_rt_is_an_element_of: any('fw', 'admin'),
+dogCtls: any('whole', 'one', 'two', 'noset', 'add', 'confirm', 'moved', 'refused', 'drag', 'empty'),
+readOnly: any('reading'),
+dragSentence: any('whole', 'one', 'two', 'noset', 'add', 'confirm', 'moved', 'refused', 'drag', 'empty', 'fw', 'admin'),
+dragLine: any('drag'),
+treeFilter: any('whole', 'one', 'two', 'noset', 'add', 'confirm', 'moved', 'refused', 'drag', 'empty'),
+dogTree: any('whole', 'one', 'two', 'noset', 'add', 'confirm', 'moved', 'refused', 'drag', 'empty'),
+rtTree: any('fw', 'admin'),
+wordTree: any('reading'),
+newSet: any('whole', 'one', 'two', 'noset', 'add', 'confirm', 'moved', 'refused', 'drag', 'empty', 'fw', 'admin'),
+tWhole: any('whole', 'add', 'reading'),
+tSet: any('one', 'confirm', 'moved', 'refused', 'drag', 'fw', 'admin', 'two', 'empty'),
+tNoset: any('noset'),
+countLine: any('whole', 'one', 'two', 'noset', 'add', 'confirm', 'moved', 'refused', 'fw', 'admin', 'drag', 'empty'),
+bar: any('two', 'empty'),
+lockOwner: any('fw'),
+lockAdmin: any('admin'),
+lockFw: any('fw', 'admin'),
+lockAny: any('whole', 'one', 'two', 'add', 'confirm', 'moved', 'refused', 'drag', 'fw', 'admin'),
+listFilter: any('whole', 'add'),
+reading: any('reading'),
+emptySel: any('empty'),
+toast: any('moved') && !s.toastClosed,
+bar_two: any('two'),
+bar_empty: any('empty'),
+};
+}
+}
+</script>
+</body>
+</html>
