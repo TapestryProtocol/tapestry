@@ -284,7 +284,7 @@ Review round 6 passed. Its finding 25 named three paths of ADR 0003 Amendment 2 
 
 Review round 7 passed. Its finding 27: no case checked that a word's delete card closes when its control goes, as the concept page's RS7 and the tabs' SS7 and PS-P5 do.
 
-- **DS7.** Fido's card, asking to confirm, closes when safety comes on and the new check hides "Delete Fido…", moving no focus. When safety goes off again and the control comes back, no card stands: closed, not hidden (ADR 0003 Amendment 2, item 3). It passes, and fails with the card hidden rather than closed (`useDeleteWord.js`'s close taken out). With RS10 on the shared hook, it pins RS10's path on a word from start to end.
+- **DS7.** Fido's card, asking to confirm, closes when safety comes on and the new check hides "Delete Fido…", moving no focus. When safety goes off again and the control comes back, no card stands: closed, not hidden (ADR 0003 Amendment 2, item 3). It passes, and fails with the card hidden rather than closed (`useDeleteWord.js`'s close taken out).
 
 ## Edge cases
 
