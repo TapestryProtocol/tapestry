@@ -87,6 +87,6 @@ The Tapestry JSON is no concept. It sits in the Tapestry LMDB under each word's 
 None. Which copy of a JSON Schema judges the word was settled on 2026-12-20: its Tapestry JSON, for every row of this tab (answer 8). The words marked *(new words)* bind with this story's approval.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/node-reduction/0001-readiness-checklist.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
