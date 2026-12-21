@@ -298,17 +298,29 @@ async function tapestryScope(read, rootKey, own) {
  */
 async function existingTapestries(read, ta, own) {
   const Sc = require('../export/_scope');
-  const R = Sc.rel();
+  const W = require('../graph/_walk');
+  const R = require('../../reads');
   const header = require('../../../lib/installedFirmware').conceptAddress('tapestry');
   const candidates = new Set();
   if (header) {
-    const viaClass = await read(
-      `MATCH (h:TapestryNode {uuid: $header})-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..6]->(s)-[:${R.TERM}]->(t:TapestryNode)
-       WHERE t.uuid IS NOT NULL AND t.tapestryKey IS NOT NULL
-       RETURN DISTINCT t.tapestryKey AS key`,
+    const hRows = await read(
+      `MATCH (h:TapestryNode {uuid: $header})
+       WHERE (h:ConceptHeader OR h:ListHeader) AND h.tapestryKey IS NOT NULL AND h.tapestryKey <> '{}'
+       RETURN h.tapestryKey AS key
+       ORDER BY key
+       LIMIT 1`,
       { header },
     );
-    for (const r of viaClass) if (typeof r.key === 'string') candidates.add(r.key);
+    if (hRows.length) {
+      const T = W.types();
+      const params = { key: hRows[0].key, ...R.trustParams({ name: 'everyone', observer: null, cutoff: null, scored: false, own }) };
+      for (let after = null; ;) {
+        const rows = await read(W.pageOf(T, { fromConcept: true, direct: false }, BATCH), { ...params, after });
+        for (const r of rows) if (typeof r.tapestryKey === 'string') candidates.add(r.tapestryKey);
+        if (rows.length < BATCH) break;
+        after = rows[rows.length - 1].tapestryKey;
+      }
+    }
     const viaZ = await read(
       `MATCH (t:TapestryNode)-[:HAS_TAG]->(z:NostrEventTag {type: 'z', value: $header})
        WHERE t.uuid IS NOT NULL AND t.tapestryKey IS NOT NULL
@@ -344,13 +356,14 @@ async function existingTapestries(read, ta, own) {
 /** Own concept headers in the graph (under `ta`), with derived concept key (`oKey`). */
 async function ownConceptHeaders(read, ta) {
   const { derivedOf } = require('../graph/_concepts');
+  const { KERNEL } = require('../../../lib/installedFirmware');
   const rows = await read(
     `MATCH (h)
      WHERE (h:ConceptHeader OR h:ListHeader) AND (h.pubkey = $ta OR h.uuid STARTS WITH $prefix)
      OPTIONAL MATCH (h)-[:HAS_TAG]->(t:NostrEventTag)
      WHERE t.type IN ['slug', 'names', 'json']
      RETURN h.tapestryKey AS key, h.uuid AS uuid, coalesce(h.tapestryValue, h.name) AS name, t.type AS type, t.value AS value, t.value1 AS value1`,
-    { ta, prefix: `39998:${ta}:` },
+    { ta, prefix: `${KERNEL.headerKind}:${ta}:` },
   );
   const byId = new Map();
   for (const r of rows) {
