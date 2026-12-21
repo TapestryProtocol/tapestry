@@ -1,6 +1,6 @@
 # Story 8: A profile `key new` reports made stays in config.json, however slow the machine
 
-**Status:** Approved
+**Status:** In Progress
 **Created:** 2026-12-21
 **Type:** Bug
 
@@ -79,3 +79,8 @@ None in the concept graph: this is the external CLI, `clients/cli/`, and its hom
 - Test plan: `engineering-team/stories/test-suite-hermeticity/8-key-new-profile-keeps-its-entry.test-plan.md`
 - Review: to come
 - Ledger row: `2026-12-21-np11b-profile-dropped-under-load`
+
+## Deviations
+
+- **`updateConfig` takes an optional third argument, `outcome`.** ADR 0006 Decision 1 names `updateConfig(home, change)`. The third argument only words the message of a run that gives up (Decision 5): `addProfile` passes "profile '<name>' wasn't added", so `key new --profile` says ", so profile 'x' wasn't added" before the message's last sentence, and `newProfileKey` adds "The key made for it was removed." after it, as it does today. `tapestry use` passes nothing, and its message is Decision 5's, word for word.
+- The ledger row is closed in the implementation commit, before the pull request exists. Its **Done** line gets the pull request's number when it opens.
