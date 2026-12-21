@@ -19,8 +19,16 @@ const { answerFailure } = require('../../lib/answer-failure');
 const dtag = require('../../lib/dtag');
 // The form of a tapestryKey, as the graph operations check it (ADR graph-operations-foundation/0004 Decision 7).
 const { KEY_PATTERN } = require('../../operations/catalog/graph/_nodes');
-// Exact system-written timestamp paths shared with `graph search` (ADR graph-operations-first-slice/0008 Amendment 3).
-const { SYSTEM_STAMPS } = require('../../lib/system-stamps');
+// Exact system-written timestamp paths and dated-name builders shared with `graph search` (ADR graph-operations-first-slice/0008 Amendment 3).
+const {
+  SYSTEM_STAMPS,
+  conceptHeaderOf,
+  formatRestoreDrillName,
+  formatAdoptionDispositionName,
+  formatAdoptionDispositionSlug,
+  formatTrustedDictionarySnapshotName,
+  formatTrustedDictionarySnapshotSlug,
+} = require('../../lib/system-stamps');
 
 // ── Relationship type aliases from the installed firmware ────
 // Use REL.XXX instead of hardcoded strings. Each key is a getter that answers the Neo4j alias the installed firmware
@@ -5217,10 +5225,10 @@ async function restoreBrain({ artifact }) {
   const goalHeaderUuid = `39998:${ta}:tapestry-owner-goal`;
   const existing = {
     goals: await fetchFamilyRecords(goalHeaderUuid, parseGoalRow),
-    resources: await fetchFamilyRecords(`39998:${ta}:tapestry-external-resource`, parseResourceRow),
-    workRecords: await fetchFamilyRecords(`39998:${ta}:tapestry-work-record`, parseWorkRecordRow),
-    proposals: await fetchFamilyRecords(`39998:${ta}:tapestry-proposal`, parseProposalRow),
-    signals: await fetchFamilyRecords(`39998:${ta}:tapestry-priority-signal`, parseSignalRow),
+    resources: await fetchFamilyRecords(conceptHeaderOf(SYSTEM_STAMPS.EXTERNAL_RESOURCE_NOTED_ON, ta), parseResourceRow),
+    workRecords: await fetchFamilyRecords(conceptHeaderOf(SYSTEM_STAMPS.WORK_RECORD_HAPPENED_ON, ta), parseWorkRecordRow),
+    proposals: await fetchFamilyRecords(conceptHeaderOf(SYSTEM_STAMPS.PROPOSAL_HAPPENED_ON, ta), parseProposalRow),
+    signals: await fetchFamilyRecords(conceptHeaderOf(SYSTEM_STAMPS.PRIORITY_SIGNAL_JUDGED_ON, ta), parseSignalRow),
   };
 
   // ALL checks precede ALL writes (ADR 0008 d5): the pure core computes every
@@ -5245,10 +5253,10 @@ async function restoreBrain({ artifact }) {
   // the ADR 0001 gap for truly fresh targets).
   const FAMILY_TO_KEY = {
     goals: 'tapestryOwnerGoal',
-    resources: 'externalResource',
-    workRecords: 'workRecord',
-    proposals: 'proposal',
-    signals: 'prioritySignal',
+    resources: SYSTEM_STAMPS.EXTERNAL_RESOURCE_NOTED_ON.section,
+    workRecords: SYSTEM_STAMPS.WORK_RECORD_HAPPENED_ON.section,
+    proposals: SYSTEM_STAMPS.PROPOSAL_HAPPENED_ON.section,
+    signals: SYSTEM_STAMPS.PRIORITY_SIGNAL_JUDGED_ON.section,
   };
   const FAMILY_ENSURE = {
     goals: ensureGoalConcept,
@@ -5409,7 +5417,7 @@ async function recordRestoreDrill({ exportTakenOn, outcome, target }) {
   };
   const { uuid, slug } = await mintRestoreDrillElement({
     headerUuid: concept.headerUuid, supersetUuid: concept.supersetUuid,
-    label: `restore drill ${drilledOn}`, section,
+    label: formatRestoreDrillName(drilledOn), section,
   });
   return { success: true, result: 'journaled', drill: { uuid, slug, drilledOn, outcome } };
 }
@@ -5493,11 +5501,9 @@ async function handleAdoptionDisposition(req, res) {
 
     const now = new Date();
     const decidedOn = now.toISOString().slice(0, 10);
-    const stamp = now.toISOString().slice(0, 19).replace('T', ' ');
     const targetDTag = trimmedTarget.split(':').slice(2).join(':');
-    const name = `adoption: ${targetDTag} — ${disposition} ${stamp}`;
-    const slug = `adoption-${targetDTag}-${disposition}-${now.getTime()}`
-      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    const name = formatAdoptionDispositionName(targetDTag, disposition, now);
+    const slug = formatAdoptionDispositionSlug(targetDTag, disposition, now);
 
     const minted = await invokeNormalizeHandler(handleCreateElement, {
       concept: ADOPTION_DISPOSITION_CONCEPT_NAME,
@@ -5608,9 +5614,8 @@ async function handleTrustedDictionarySnapshot(req, res) {
     // create-element dedupes by name-under-superset, and each publish is a
     // distinct dated record — a date-only name collides on the second
     // same-day publish.
-    const stamp = computedAt.slice(0, 19).replace('T', ' ');
-    const name = `dictionary ${stamp} — ${members.length} concept${members.length === 1 ? '' : 's'}`;
-    const slug = `trusted-dictionary-${now.getTime()}`;
+    const name = formatTrustedDictionarySnapshotName(computedAt, members.length);
+    const slug = formatTrustedDictionarySnapshotSlug(now);
 
     const minted = await invokeNormalizeHandler(handleCreateElement, {
       concept: TRUSTED_DICTIONARY_SNAPSHOT_CONCEPT_NAME,

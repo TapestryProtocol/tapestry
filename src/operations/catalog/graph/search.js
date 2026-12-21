@@ -52,8 +52,9 @@ function nodesRead(kind, T) {
      WITH n, score, counts ORDER BY score DESC, n.tapestryKey LIMIT ${X.BOUND + 1}
      OPTIONAL MATCH (n)-[:HAS_TAG]->(j:NostrEventTag {type: 'json'})
      OPTIONAL MATCH (n)-[:HAS_TAG]->(d:NostrEventTag {type: 'description'})
+     OPTIONAL MATCH (n)-[:HAS_TAG]->(z:NostrEventTag {type: 'z'})
      RETURN ${R.nodeColumns('n')}, n:ConceptHeader OR n:ListHeader AS isHeader, n:Superset AS isSuperset, n:Set AS isSet,
-            head(collect(j.value)) AS json, head(collect(d.value)) AS description, score, counts`;
+            head(collect(j.value)) AS json, head(collect(d.value)) AS description, collect(DISTINCT z.value) AS zTags, score, counts`;
 }
 
 const asCount = (x) => (typeof x === 'number' ? x : x && typeof x.toNumber === 'function' ? x.toNumber() : Number(x) || 0);
@@ -148,7 +149,7 @@ module.exports = {
   access: 'owner-and-admins',
   summary: 'Concepts and elements found by the words in their names and fields, best first, each with the field it matched in and a passage, from a point of view',
   description: [
-    `The nodes whose texts hold \`q\`'s words: a node's name, its description, and the values of its fields, a concept's plural and description among them. A word matches only a whole word, whatever its case, and a plain plural or singular matches too (\`rule\` finds "rules"). Stop words such as the, of and is are left out when \`q\` has other words. JSON keys are never matched: \`statement\` finds the rules whose statement says the word, not every rule. Bare numbers (such as \`2026\`, \`14\`, \`03\`, or a date \`2026-03-14\`) do not match the nine system-written timestamp fields (${SYSTEM_STAMP_LIST.map((p) => `\`${p}\``).join(', ')}); author-written date fields under any key name stay findable, and non-bare-number queries are unchanged.`,
+    `The nodes whose texts hold \`q\`'s words: a node's name, its description, and the values of its fields, a concept's plural and description among them. A word matches only a whole word, whatever its case, and a plain plural or singular matches too (\`rule\` finds "rules"). Stop words such as the, of and is are left out when \`q\` has other words. JSON keys are never matched: \`statement\` finds the rules whose statement says the word, not every rule. A query whose words are all digits (such as \`2026\`, \`14\`, \`03\`, \`14:30\`, or \`2026-03-14\`) does not match system-written timestamp fields (${SYSTEM_STAMP_LIST.map((p) => `\`${p}\``).join(', ')}) — nor the matching system-stamped date inside the generated name or slug of restore drills, adoption dispositions, and dictionary snapshots — on nodes belonging to this instance's system concept for that record (matched by \`z\` tag). System records can therefore no longer be found by their date through \`graph search\`. Author-written date fields under any key name — including an author's own concept sharing a section and field name — stay findable, and non-digit queries are unchanged.`,
     "Each match comes with its five facts, its kind, the concepts it is an element of, the field its words were found in and a passage of at most 200 characters around them. Matches come best first: one holding every word before one holding some, then by how well it matches (Lucene's score), then by tapestryKey; up to `limit` a page, with a `cursor` for the next. A search reads the 5,000 best nodes at most: past that, the answer says `complete: false`, and its counts cover those 5,000.",
     "`kind` narrows to concept headers (`concept`) or to supersets and sets (`set`); `concept`, a concept header's tapestryKey, to that concept's elements, through its class thread. Read from a point of view: the owner's by default; `pov=everyone` counts every author's claims. The answer says how many matches the point of view kept and left out, and how many nodes' JSON is offloaded to the LMDB store, which are found by their name and description only.",
     "Pass `view=lean` for a smaller answer: each match holds `tapestryKey`, `name`, `kind`, `concepts` (each `{ tapestryKey, name }`), `field`, `passage` (omitted when it equals `name`), and `words` (included only when `q` has more than one word), without repeating query echo or point-of-view metadata. `view=full` is the default.",
@@ -204,6 +205,8 @@ module.exports = {
     if (!state || state.state !== 'ONLINE') throw refusal(SEARCH_NOT_READY.code, notReady(state));
 
     const T = types();
+    const ta = R.assistantKey();
+    const matchOpts = { ta };
     const rows = await read(nodesRead(kind, concept ? T : null), { lucene: X.luceneOf(words, forms), concept, ...R.trustParams(pov) });
     const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
     const best = [...rows].sort((a, b) => (b.score - a.score) || cmp(a.tapestryKey, b.tapestryKey));
@@ -212,13 +215,13 @@ module.exports = {
     // field and passage.
     const matches = [];
     for (const row of best.slice(0, X.BOUND)) {
-      const h = X.holds(row, words, forms);
+      const h = X.holds(row, words, forms, matchOpts);
       if (h.held.size) matches.push({ row, every: h.every ? 1 : 0, score: row.score, tapestryKey: row.tapestryKey });
     }
     const kept = matches.filter((m) => m.row.counts === true).sort(X.order);
     const listed = after ? kept.filter((m) => X.after(m, after)) : kept;
     const paged = R.pageOf(listed, limit, (last) => R.encodeCursor(READ, scope, [last.every, last.score, last.tapestryKey]));
-    const page = { items: paged.items.map((m) => ({ ...m, ...X.check(m.row, words, forms) })), cursor: paged.cursor };
+    const page = { items: paged.items.map((m) => ({ ...m, ...X.check(m.row, words, forms, matchOpts) })), cursor: paged.cursor };
     const concepts = await conceptsOf(read, page.items.map((m) => m.tapestryKey), T);
     const off = await read("MATCH (t:NostrEventTag {type: 'json'}) WHERE t.value STARTS WITH 'lmdb:' RETURN count(t) AS n", {});
     const offloaded = off.length ? asCount(off[0].n) : 0;

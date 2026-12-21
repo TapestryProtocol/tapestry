@@ -66,11 +66,13 @@
  *        different from name, and words only on multi-word queries), validates against result.schema, and matches CLI
  *   SR36 view defaults to full, rejects invalid view, pages view=lean in identical rank order, and accepts a cursor
  *        between full and lean pages
- *   SR37 bare numbers do not match the nine system-written timestamp paths (exact <section>.<field> only), while
- *        author-written date fields under any key name stay findable by 2026, 14, 03 and 2026-03-14, and non-bare-number
- *        queries are unchanged (ADR 0008 Amendment 3)
- *   SR38 src/lib/system-stamps.js is the single frozen registry shared by search and the normalize writers, opens
- *        nothing at load, matches lifecycle/_seed.js's installedFirmware.at, and is documented in search.js and the catalog
+ *   SR37 all-digit queries skip only exact system-written timestamp paths (and writer-built stamp spans in dated
+ *        system names/slugs) on nodes belonging to this instance's system concept (z tag), keeping author concepts
+ *        sharing section/field names and all non-digit queries untouched (ADR 0008 Amendment 3)
+ *   SR38 src/lib/system-stamps.js is frozen, stack-free, shared by search, normalize writers (including restore-brain
+ *        and dated-name builders), and api/adoption, verified against _seed.js and all pure readers, and documented
+ *   SR39 live stack-free drift guard: running every normalize dated-record writer produces no unlisted date-shaped
+ *        field and no bare-number match leak through _search.js, and every toISOString() writer in normalize is listed
  */
 
 const fs = require('fs');
@@ -773,143 +775,212 @@ test('SR36: view defaults to full, rejects invalid view, pages through view=lean
   assert(show(crossKeys) === show(page2Keys), `cursor from view=full continues cleanly on view=lean; expected ${show(page2Keys)}, got ${show(crossKeys)}`);
 });
 
-test('SR37: bare numbers skip only the nine exact system-written timestamp paths, keep author-written date fields under any key name, and leave non-bare-number queries unchanged', () => {
+test('SR37: all-digit queries skip only system-concept stamp paths and writer-built name dates, keeping author concepts and non-digit queries intact', () => {
   const X = require(path.join(ROOT, 'src/operations/catalog/graph/_search'));
+  const zOf = (slug, pubkey = TA) => `39998:${pubkey}:${slug}`;
 
-  // 1. Every one of the nine exact system-written stamp paths, in its real JSON shape.
+  // 1. Every one of the nine system-written stamp paths, with the writers' REAL names, slugs, JSON shapes, and z tags.
   const systemCases = [
-    ['installedFirmware.at', 'graph: installed firmware', {
+    ['installedFirmware.at', 'installed firmware', zOf('graph'), {
       word: { slug: 'graph--installed-firmware', name: 'graph: installed firmware', title: 'Graph: Installed Firmware', wordTypes: ['word', 'graph'] },
       graph: { nodes: [], relationshipTypes: [], relationships: [], imports: [] },
-      installedFirmware: { version: '1.0.0', source: { kind: 'bundle', digest: 'abc', files: 1 }, at: '2026-03-14T10:00:00.000Z', by: { role: 'owner' }, nodes: 0, relationships: 0, references: [], keptRelationships: [] },
+      installedFirmware: { version: '1.0.0', source: { kind: 'bundle', digest: 'abc', files: 1 }, at: '2026-03-14T10:15:30.000Z', by: { role: 'owner' }, nodes: 0, relationships: 0, references: [], keptRelationships: [] },
     }],
-    ['externalResource.notedOn', 'Reference note', {
+    ['externalResource.notedOn', 'Reference note', zOf('tapestry-external-resource'), {
       externalResource: { name: 'Reference note', slug: 'reference-note', description: 'Pointer', locatorKind: 'url', locator: 'https://example.org', goal: 'g1', notedOn: '2026-03-14', lastVerified: '2025-01-02', lastVerifyStatus: 'reachable' },
     }],
-    ['externalResource.lastVerified', 'Verified link', {
+    ['externalResource.lastVerified', 'Verified link', zOf('tapestry-external-resource'), {
       externalResource: { name: 'Verified link', slug: 'verified-link', description: 'Pointer', locatorKind: 'url', locator: 'https://example.org', goal: 'g1', notedOn: '2025-01-02', lastVerified: '2026-03-14', lastVerifyStatus: 'reachable' },
     }],
-    ['workRecord.happenedOn', 'worked: launch', {
+    ['workRecord.happenedOn', 'worked: launch', zOf('tapestry-work-record'), {
       workRecord: { name: 'worked: launch', slug: 'worked-launch-a1b2', description: 'Shipped milestone', type: 'worked', goal: 'launch', session: 's1', summary: 'Shipped milestone', happenedOn: '2026-03-14' },
     }],
-    ['proposal.happenedOn', 'proposed: launch', {
+    ['proposal.happenedOn', 'proposed: launch', zOf('tapestry-proposal'), {
       proposal: { name: 'proposed: launch', slug: 'proposed-launch-a1b2', description: 'Ready now', type: 'proposed', goal: 'launch', summary: 'Ready now', whyNow: 'Ready now', happenedOn: '2026-03-14' },
     }],
-    ['prioritySignal.judgedOn', 'preferred: alpha over beta', {
+    ['prioritySignal.judgedOn', 'preferred: alpha over beta', zOf('tapestry-priority-signal'), {
       prioritySignal: { name: 'preferred: alpha over beta', slug: 'preferred-alpha-a1b2', description: 'chose alpha over beta', prefers: 'alpha', over: 'beta', judgedBy: 'owner', judgedOn: '2026-03-14', framing: 'v1' },
     }],
-    ['restoreDrill.drilledOn', 'restore drill entry', {
-      restoreDrill: { name: 'restore drill entry', slug: 'restore-drill-a1b2', description: 'drill matched', exportTakenOn: '2025-01-02', drilledOn: '2026-03-14', outcome: 'matched', target: 'scratch', performedBy: 'owner' },
+    ['restoreDrill.drilledOn', 'restore drill 2026-03-14', zOf('tapestry-restore-drill'), {
+      restoreDrill: { name: 'restore drill 2026-03-14', slug: 'restore-drill-2026-03-14-a1b2c3d4', description: 'restore drill: the export taken 2024-07-08 was restored to a fresh scratch instance and matched the export.', exportTakenOn: '2024-07-08', drilledOn: '2026-03-14', outcome: 'matched', target: 'a fresh scratch instance', performedBy: 'owner' },
     }],
-    ['adoptionDisposition.decidedOn', 'adoption: shared — declined', {
-      adoptionDisposition: { name: 'adoption: shared — declined', slug: 'adoption-shared-declined-1', target: '39998:aa:shared', disposition: 'declined', decidedOn: '2026-03-14' },
+    ['adoptionDisposition.decidedOn', 'adoption: shared-concept — declined 2026-03-14 10:15:30', zOf('adoption-disposition'), {
+      adoptionDisposition: { name: 'adoption: shared-concept — declined 2026-03-14 10:15:30', slug: 'adoption-shared-concept-declined-1773483330000', target: '39998:aa:shared-concept', disposition: 'declined', decidedOn: '2026-03-14' },
     }],
-    ['trustedDictionarySnapshot.computedAt', 'dictionary snapshot', {
-      trustedDictionarySnapshot: { name: 'dictionary snapshot', slug: 'trusted-dictionary-1', derivation: 'z-usage', pov: { branch: 'owner', observer: 'aa' }, cutoff: 0.05, threshold: 2, computedAt: '2026-03-14T10:00:00.000Z', memberCount: 0, members: [] },
+    ['trustedDictionarySnapshot.computedAt', 'dictionary 2026-03-14 10:15:30 — 3 concepts', zOf('trusted-dictionary-snapshot'), {
+      trustedDictionarySnapshot: { name: 'dictionary 2026-03-14 10:15:30 — 3 concepts', slug: 'trusted-dictionary-1773483330000', derivation: 'z-usage', pov: { branch: 'owner', observer: 'aa' }, cutoff: 0.05, threshold: 2, computedAt: '2026-03-14T10:15:30.000Z', memberCount: 3, members: [] },
     }],
   ];
 
-  for (const [label, name, wrapper] of systemCases) {
-    const row = { name, description: null, json: JSON.stringify(wrapper) };
-    for (const q of ['2026', '14', '03', '2026-03-14']) {
+  for (const [label, name, z, wrapper] of systemCases) {
+    const row = { name, description: null, json: JSON.stringify(wrapper), zTags: [z] };
+    for (const q of ['2026', '14', '03', '2026-03-14', '2026-03', '2026/03/14']) {
       const parsed = X.words(q);
-      const h = X.holds(row, parsed.words, parsed.forms);
-      const c = X.check(row, parsed.words, parsed.forms);
+      const h = X.holds(row, parsed.words, parsed.forms, { ta: TA });
+      const c = X.check(row, parsed.words, parsed.forms, { ta: TA });
       assert(h.held.size === 0 && c === null, `system stamp ${label} must not match ${show(q)}; holds=${show([...h.held])}, check=${show(c)}`);
     }
   }
+  // Time digits & epoch ms in dated system names/slugs (adoptionDisposition & trustedDictionarySnapshot) are also skipped.
+  for (const idx of [7, 8]) {
+    const [label, name, z, wrapper] = systemCases[idx];
+    const row = { name, description: null, json: JSON.stringify(wrapper), zTags: [z] };
+    for (const q of ['10', '15', '30', '10:15', '1773483330000']) {
+      const parsed = X.words(q);
+      const h = X.holds(row, parsed.words, parsed.forms, { ta: TA });
+      const c = X.check(row, parsed.words, parsed.forms, { ta: TA });
+      assert(h.held.size === 0 && c === null, `${label} dated name/slug must not match ${show(q)}; holds=${show([...h.held])}, check=${show(c)}`);
+    }
+  }
 
-  // A real non-stamp field on the same node stays findable by bare numbers, and non-bare-number queries stay unchanged.
+  // Non-stamp numbers on those exact system nodes STILL match:
+  // - caller-supplied exportTakenOn on restoreDrill
+  const drillRow = { name: systemCases[6][1], description: null, json: JSON.stringify(systemCases[6][3]), zTags: [systemCases[6][2]] };
+  for (const q of ['2024', '07', '08', '2024-07-08']) {
+    const parsed = X.words(q);
+    const c = X.check(drillRow, parsed.words, parsed.forms, { ta: TA });
+    assert(c && (c.field === 'restoreDrill.description' || c.field === 'restoreDrill.exportTakenOn'), `restoreDrill caller-supplied exportTakenOn must match ${show(q)}; got ${show(c)}`);
+  }
+  // - memberCount ("3") in trustedDictionarySnapshot name
+  const snapRow = { name: systemCases[8][1], description: null, json: JSON.stringify(systemCases[8][3]), zTags: [systemCases[8][2]] };
+  const snapCount = X.words('3');
+  assert(X.check(snapRow, snapCount.words, snapCount.forms, { ta: TA })?.field === 'name', 'dictionary snapshot memberCount in name stays findable');
+  // - digits inside target d-tag of adoptionDisposition ("rfc-2026") stay findable while the trailing stamp is skipped
+  const numberedTargetDisp = {
+    name: 'adoption: rfc-2026 — declined 2026-03-14 10:15:30',
+    description: null,
+    json: JSON.stringify({ adoptionDisposition: { name: 'adoption: rfc-2026 — declined 2026-03-14 10:15:30', slug: 'adoption-rfc-2026-declined-1773483330000', target: '39998:aa:rfc-2026', disposition: 'declined', decidedOn: '2026-03-14' } }),
+    zTags: [zOf('adoption-disposition')],
+  };
+  const q2026 = X.words('2026');
+  const targetHit = X.check(numberedTargetDisp, q2026.words, q2026.forms, { ta: TA });
+  assert(targetHit && targetHit.field === 'name', `target d-tag digits in adoptionDisposition name stay findable; got ${show(targetHit)}`);
+  const q14 = X.words('14');
+  assert(X.check(numberedTargetDisp, q14.words, q14.forms, { ta: TA }) === null, 'trailing stamp day on adoptionDisposition still skipped');
+
+  // A real non-stamp field on a system-concept node stays findable; non-digit queries stay unchanged.
   const stampedWithRealDate = {
     name: 'worked: launch',
     description: null,
+    zTags: [zOf('tapestry-work-record')],
     json: JSON.stringify({
       workRecord: { name: 'worked: launch', slug: 'worked-launch-a1b2', type: 'worked', goal: 'launch', session: 's1', summary: 'Shipped 2026-03-14 milestone', happenedOn: '2026-03-14' },
     }),
   };
   for (const q of ['2026', '14', '03', '2026-03-14']) {
     const parsed = X.words(q);
-    const c = X.check(stampedWithRealDate, parsed.words, parsed.forms);
-    assert(c && c.field === 'workRecord.summary', `non-stamp field on stamped node must still match ${show(q)}; got ${show(c)}`);
+    const c = X.check(stampedWithRealDate, parsed.words, parsed.forms, { ta: TA });
+    assert(c && c.field === 'workRecord.summary', `non-stamp field on system node must still match ${show(q)}; got ${show(c)}`);
   }
-  const fwRow = { name: systemCases[0][1], description: null, json: JSON.stringify(systemCases[0][2]) };
+  const fwRow = { name: systemCases[0][1], description: null, json: JSON.stringify(systemCases[0][3]), zTags: [systemCases[0][2]] };
   const fwWord = X.words('installed firmware');
-  assert(X.holds(fwRow, fwWord.words, fwWord.forms).every && X.check(fwRow, fwWord.words, fwWord.forms).field === 'name', 'non-bare-number query still finds installed firmware by name');
+  assert(X.holds(fwRow, fwWord.words, fwWord.forms, { ta: TA }).every && X.check(fwRow, fwWord.words, fwWord.forms, { ta: TA }).field === 'name', 'non-digit query still finds installed firmware by name');
   const fwNonNumToken = X.words('14t10');
-  assert(X.holds(fwRow, fwNonNumToken.words, fwNonNumToken.forms).every && X.check(fwRow, fwNonNumToken.words, fwNonNumToken.forms).field === 'installedFirmware.at', 'non-bare-number token in system stamp is unchanged');
+  assert(X.holds(fwRow, fwNonNumToken.words, fwNonNumToken.forms, { ta: TA }).every && X.check(fwRow, fwNonNumToken.words, fwNonNumToken.forms, { ta: TA }).field === 'installedFirmware.at', 'non-digit token in system stamp is unchanged');
+  for (const [idx, word] of [[6, 'restore drill'], [7, 'declined'], [8, 'dictionary']]) {
+    const row = { name: systemCases[idx][1], description: null, json: JSON.stringify(systemCases[idx][3]), zTags: [systemCases[idx][2]] };
+    const parsed = X.words(word);
+    assert(X.holds(row, parsed.words, parsed.forms, { ta: TA }).every, `non-digit query ${show(word)} still finds ${systemCases[idx][0]}`);
+  }
 
   // Mixed query: bare number in a system stamp does not promote a node to every:true.
   const mixed = X.words('firmware 2026');
-  const fwMixedH = X.holds(fwRow, mixed.words, mixed.forms);
-  const fwMixedC = X.check(fwRow, mixed.words, mixed.forms);
+  const fwMixedH = X.holds(fwRow, mixed.words, mixed.forms, { ta: TA });
+  const fwMixedC = X.check(fwRow, mixed.words, mixed.forms, { ta: TA });
   assert(show([...fwMixedH.held]) === show(['firmware']) && !fwMixedH.every, `mixed query must not count installedFirmware.at for 2026; got ${show([...fwMixedH.held])}`);
   assert(fwMixedC && show(fwMixedC.words) === show(['firmware']) && fwMixedC.field === 'name', `mixed check keeps firmware only; got ${show(fwMixedC)}`);
 
-  // 2. Author-written date fields under ANY key name stay findable by 2026, 14, 03 and 2026-03-14.
+  // 2. M3 BOTH ROUTES + author-written date fields under ANY key name stay findable:
+  //    - Route (2): an author's OWN concept whose section key and field name match a system stamp (e.g. proposal.happenedOn
+  //      under 39998:<ta>:proposal, externalResource.notedOn under 39998:<ta>:external-resource), a peer's concept, or
+  //      an author node named "restore drill 2026-03-14" under another concept — ALL STAY FINDABLE.
+  //    - Route (1): a node whose z tag IS this instance's system concept (e.g. created directly under 39998:<ta>:tapestry-work-record)
+  //      has its stamp path skipped (tested by systemCases[3] and stampedWithRealDate above).
   const authorCases = [
-    ['post.created', { post: { created: '2026-03-14' } }],
-    ['event.updated', { event: { updated: '2026-03-14' } }],
-    ['meeting.timestamp', { meeting: { timestamp: '2026-03-14' } }],
-    ['note.createdAt', { note: { createdAt: '2026-03-14' } }],
-    ['note.updatedAt', { note: { updatedAt: '2026-03-14' } }],
-    ['event.startDate', { event: { startDate: '2026-03-14' } }],
-    ['book.published', { book: { published: '2026-03-14' } }],
-    ['item.at', { item: { at: '2026-03-14' } }],
-    ['log.happenedOn', { log: { happenedOn: '2026-03-14' } }],
-    ['log.notedOn', { log: { notedOn: '2026-03-14' } }],
-    ['log.lastVerified', { log: { lastVerified: '2026-03-14' } }],
-    ['log.judgedOn', { log: { judgedOn: '2026-03-14' } }],
-    ['log.drilledOn', { log: { drilledOn: '2026-03-14' } }],
-    ['log.decidedOn', { log: { decidedOn: '2026-03-14' } }],
-    ['log.computedAt', { log: { computedAt: '2026-03-14' } }],
-    ['record.meta.created', { record: { meta: { created: '2026-03-14' } } }],
-    ['tapestryOwnerGoal.capturedOn', { tapestryOwnerGoal: { name: 'Goal', slug: 'goal', description: 'Ship', capturedOn: '2026-03-14' } }],
-    ['restoreDrill.exportTakenOn', { restoreDrill: { name: 'Drill', slug: 'drill-1', description: 'ok', exportTakenOn: '2026-03-14', drilledOn: '2025-01-02', outcome: 'matched', target: 'scratch', performedBy: 'owner' } }],
+    ['proposal.happenedOn', 'Author proposal', zOf('proposal'), { proposal: { happenedOn: '2026-03-14', title: 'Author proposal' } }],
+    ['externalResource.notedOn', 'Author resource', zOf('external-resource'), { externalResource: { notedOn: '2026-03-14' } }],
+    ['externalResource.lastVerified', 'Author verified resource', zOf('external-resource'), { externalResource: { lastVerified: '2026-03-14' } }],
+    ['workRecord.happenedOn', 'Peer work record', zOf('tapestry-work-record', PEERS.hi), { workRecord: { happenedOn: '2026-03-14', summary: 'Peer note' } }],
+    ['name', 'restore drill 2026-03-14', zOf('document'), { document: { title: 'restore drill 2026-03-14' } }],
+    ['post.created', 'Author node', zOf('post'), { post: { created: '2026-03-14' } }],
+    ['event.updated', 'Author node', zOf('event'), { event: { updated: '2026-03-14' } }],
+    ['meeting.timestamp', 'Author node', zOf('meeting'), { meeting: { timestamp: '2026-03-14' } }],
+    ['note.createdAt', 'Author node', zOf('note'), { note: { createdAt: '2026-03-14' } }],
+    ['note.updatedAt', 'Author node', zOf('note'), { note: { updatedAt: '2026-03-14' } }],
+    ['event.startDate', 'Author node', zOf('event'), { event: { startDate: '2026-03-14' } }],
+    ['book.published', 'Author node', zOf('book'), { book: { published: '2026-03-14' } }],
+    ['item.at', 'Author node', zOf('item'), { item: { at: '2026-03-14' } }],
+    ['log.happenedOn', 'Author node', zOf('log'), { log: { happenedOn: '2026-03-14' } }],
+    ['log.notedOn', 'Author node', zOf('log'), { log: { notedOn: '2026-03-14' } }],
+    ['log.lastVerified', 'Author node', zOf('log'), { log: { lastVerified: '2026-03-14' } }],
+    ['log.judgedOn', 'Author node', zOf('log'), { log: { judgedOn: '2026-03-14' } }],
+    ['log.drilledOn', 'Author node', zOf('log'), { log: { drilledOn: '2026-03-14' } }],
+    ['log.decidedOn', 'Author node', zOf('log'), { log: { decidedOn: '2026-03-14' } }],
+    ['log.computedAt', 'Author node', zOf('log'), { log: { computedAt: '2026-03-14' } }],
+    ['record.meta.created', 'Author node', zOf('record'), { record: { meta: { created: '2026-03-14' } } }],
+    ['tapestryOwnerGoal.capturedOn', 'Author goal', zOf('tapestry-owner-goal'), { tapestryOwnerGoal: { name: 'Goal', slug: 'goal', description: 'Ship', capturedOn: '2026-03-14' } }],
+    ['restoreDrill.exportTakenOn', 'Drill', zOf('tapestry-restore-drill'), { restoreDrill: { name: 'restore drill 2025-01-02', slug: 'restore-drill-2025-01-02-abcd', description: 'ok', exportTakenOn: '2026-03-14', drilledOn: '2025-01-02', outcome: 'matched', target: 'scratch', performedBy: 'owner' } }],
   ];
-  for (const [expectedField, wrapper] of authorCases) {
-    const row = { name: 'Author node', description: null, json: JSON.stringify(wrapper) };
+  for (const [expectedField, name, z, wrapper] of authorCases) {
+    const row = { name, description: null, json: JSON.stringify(wrapper), zTags: [z] };
     for (const q of ['2026', '14', '03', '2026-03-14']) {
       const parsed = X.words(q);
-      const h = X.holds(row, parsed.words, parsed.forms);
-      const c = X.check(row, parsed.words, parsed.forms);
-      assert(h.every && c && c.field === expectedField, `author field ${expectedField} must match ${show(q)}; holds=${show([...h.held])}, check=${show(c)}`);
+      const h = X.holds(row, parsed.words, parsed.forms, { ta: TA });
+      const c = X.check(row, parsed.words, parsed.forms, { ta: TA });
+      assert(h.every && c && c.field === expectedField, `author field ${expectedField} (z=${z}) must match ${show(q)}; holds=${show([...h.held])}, check=${show(c)}`);
     }
   }
-  // ISO timestamp in an author-written timestamp field is found by 2026, 03 and 2026-03-14.
-  const isoMeeting = { name: 'Board meeting', description: null, json: JSON.stringify({ meeting: { timestamp: '2026-03-14T09:00:00Z' } }) };
+  const isoMeeting = { name: 'Board meeting', description: null, json: JSON.stringify({ meeting: { timestamp: '2026-03-14T09:00:00Z' } }), zTags: [zOf('meeting')] };
   for (const q of ['2026', '03', '2026-03-14']) {
     const parsed = X.words(q);
-    const c = X.check(isoMeeting, parsed.words, parsed.forms);
+    const c = X.check(isoMeeting, parsed.words, parsed.forms, { ta: TA });
     assert(c && c.field === 'meeting.timestamp', `author ISO meeting.timestamp must match ${show(q)}; got ${show(c)}`);
   }
 
   // 3. End-to-end through the HTTP route (both view=full and view=lean).
   const seed = seedSearch();
-  const addTagged = (alias, title, wrapper) => {
+  const addTagged = (alias, title, wrapper, { z, pubkey = TA } = {}) => {
     const key = crypto.randomUUID();
-    const node = { eid: seed.state.nextEid++, labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { tapestryKey: key, kind: 39999, uuid: `39999:${TA}:${alias}`, name: title, pubkey: TA } };
-    const tag = { eid: seed.state.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { tapestryKey: crypto.randomUUID(), type: 'json', value: JSON.stringify(wrapper) } };
-    seed.state.nodes.push(node, tag);
-    seed.state.rels.push({ eid: seed.state.nextEid++, type: 'HAS_TAG', from: node.eid, to: tag.eid, props: {} });
+    const node = { eid: seed.state.nextEid++, labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { tapestryKey: key, kind: 39999, uuid: `39999:${pubkey}:${alias}`, name: title, pubkey } };
+    const jTag = { eid: seed.state.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { tapestryKey: crypto.randomUUID(), type: 'json', value: JSON.stringify(wrapper) } };
+    seed.state.nodes.push(node, jTag);
+    seed.state.rels.push({ eid: seed.state.nextEid++, type: 'HAS_TAG', from: node.eid, to: jTag.eid, props: {} });
+    if (z) {
+      const zTag = { eid: seed.state.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { tapestryKey: crypto.randomUUID(), type: 'z', value: z } };
+      seed.state.nodes.push(zTag);
+      seed.state.rels.push({ eid: seed.state.nextEid++, type: 'HAS_TAG', from: node.eid, to: zTag.eid, props: {} });
+    }
     seed.state.rels.push({ eid: seed.state.nextEid++, type: 'HAS_ELEMENT', from: seed.eids.ruleSuperset, to: node.eid, props: {} });
     seed.keys[alias] = key;
   };
 
-  systemCases.forEach(([, title, wrapper], i) => addTagged(`sys${i}`, title, wrapper));
-  addTagged('authorCreated', 'Post created entry', { post: { created: '2026-03-14' } });
-  addTagged('authorTimestamp', 'Board meeting', { meeting: { timestamp: '2026-03-14', title: 'Board meeting' } });
-  addTagged('authorSameLeaf', 'Note with same leaf', { note: { at: '2026-03-14', happenedOn: '2026-03-14' } });
-  addTagged('authorGoal', 'Captured goal', { tapestryOwnerGoal: { name: 'Captured goal', slug: 'captured-goal', description: 'Ship', capturedOn: '2026-03-14' } });
-  addTagged('authorFwDate', 'Firmware schedule', { event: { created: '2026-03-14', note: 'Firmware window' } });
+  systemCases.forEach(([, title, z, wrapper], i) => addTagged(`sys${i}`, title, wrapper, { z }));
+  // M3 Route (1): owner-authored element directly inside this instance's system concept (z = 39998:<ta>:tapestry-work-record).
+  addTagged('sysRoute1Direct', 'worked: direct', { workRecord: { name: 'worked: direct', slug: 'worked-direct', summary: 'Owner direct entry', happenedOn: '2026-03-14' } }, { z: zOf('tapestry-work-record') });
+  // M3 Route (2): author's own concepts sharing key & field names, peer's work record, and author node with dated drill name.
+  addTagged('authorOwnProposal', 'Budget proposal', { proposal: { title: 'Budget proposal', happenedOn: '2026-03-14' } }, { z: zOf('proposal') });
+  addTagged('authorOwnResource', 'Book link', { externalResource: { title: 'Book link', notedOn: '2026-03-14' } }, { z: zOf('external-resource') });
+  addTagged('peerWorkRecord', 'Peer work note', { workRecord: { name: 'Peer work note', summary: 'Peer log', happenedOn: '2026-03-14' } }, { z: zOf('tapestry-work-record', PEERS.hi), pubkey: PEERS.hi });
+  addTagged('authorDrillTitle', 'restore drill 2026-03-14', { document: { title: 'restore drill 2026-03-14' } }, { z: zOf('document') });
+  addTagged('authorCreated', 'Post created entry', { post: { created: '2026-03-14' } }, { z: zOf('post') });
+  addTagged('authorTimestamp', 'Board meeting', { meeting: { timestamp: '2026-03-14', title: 'Board meeting' } }, { z: zOf('meeting') });
+  addTagged('authorSameLeaf', 'Note with same leaf', { note: { at: '2026-03-14', happenedOn: '2026-03-14' } }, { z: zOf('note') });
+  addTagged('authorGoal', 'Captured goal', { tapestryOwnerGoal: { name: 'Captured goal', slug: 'captured-goal', description: 'Ship', capturedOn: '2026-03-14' } }, { z: zOf('tapestry-owner-goal') });
+  addTagged('authorFwDate', 'Firmware schedule', { event: { created: '2026-03-14', note: 'Firmware window' } }, { z: zOf('event') });
 
-  const expectedAuthor = ['authorCreated', 'authorFwDate', 'authorGoal', 'authorSameLeaf', 'authorTimestamp'];
+  const expectedAuthor = [
+    'authorCreated', 'authorDrillTitle', 'authorFwDate', 'authorGoal',
+    'authorOwnProposal', 'authorOwnResource', 'authorSameLeaf', 'authorTimestamp', 'peerWorkRecord',
+  ];
   const reqs = [];
   for (const q of ['2026', '14', '03', '2026-03-14']) {
     reqs.push(get(`full-${q}`, 'owner', { q }));
     reqs.push(get(`lean-${q}`, 'owner', { q, view: 'lean' }));
   }
+  reqs.push(get('time-10-15', 'owner', { q: '10:15' }));
   reqs.push(get('mixed-fw', 'owner', { q: 'firmware 2026' }));
   reqs.push(get('non-num-fw', 'owner', { q: 'installed firmware' }));
+  reqs.push(get('non-num-drill', 'owner', { q: 'restore drill' }));
   reqs.push(get('non-num-hardcode', 'owner', { q: 'hardcode' }));
 
   const res = runOver(fileOf(seed), reqs);
@@ -921,15 +992,17 @@ test('SR37: bare numbers skip only the nine exact system-written timestamp paths
     assert(full.kept === expectedAuthor.length && full.leftOut === 0, `full ${q}: kept ${expectedAuthor.length}, leftOut 0; got ${show({ kept: full.kept, leftOut: full.leftOut })}`);
     assert(lean.kept === expectedAuthor.length && lean.leftOut === 0, `lean ${q}: kept ${expectedAuthor.length}, leftOut 0; got ${show({ kept: lean.kept, leftOut: lean.leftOut })}`);
   }
+  assert(ok(res, 'time-10-15').kept === 0, `10:15 must not match system timestamps; got ${show(ok(res, 'time-10-15').matches)}`);
   const mixedRes = ok(res, 'mixed-fw');
   assert(namesOf(seed.keys, mixedRes)[0] === 'authorFwDate', `authorFwDate holds both words and ranks first; got ${show(namesOf(seed.keys, mixedRes))}`);
   const sysFwHit = byName(seed.keys, mixedRes, 'sys0');
   assert(sysFwHit && show(sysFwHit.words) === show(['firmware']) && sysFwHit.field === 'name', `installedFirmware matches firmware only; got ${show(sysFwHit)}`);
   sameSet(seed.keys, ok(res, 'non-num-fw'), ['sys0', 'authorFwDate'], 'installed firmware');
+  sameSet(seed.keys, ok(res, 'non-num-drill'), ['sys6', 'authorDrillTitle'], 'restore drill');
   sameSet(seed.keys, ok(res, 'non-num-hardcode'), ['ruleTa'], 'hardcode unchanged');
 });
 
-test('SR38: src/lib/system-stamps.js is frozen, loads stack-free, is shared by search and normalize writers, matches _seed.js, and is documented', () => {
+test('SR38: src/lib/system-stamps.js is frozen, stack-free, shared by search, normalize writers/restore and api/adoption, aligned with all readers and _seed.js, and documented', () => {
   const STAMPS_FILE = path.join(ROOT, 'src/lib/system-stamps.js');
   assert(fs.existsSync(STAMPS_FILE), 'src/lib/system-stamps.js must exist');
   const expectedPaths = [
@@ -947,53 +1020,371 @@ test('SR38: src/lib/system-stamps.js is frozen, loads stack-free, is shared by s
   // Loads cleanly in an isolated child process with all endpoints dead (opens nothing at load).
   const child = spawnSync(process.execPath, ['-e', `
     const M = require(${JSON.stringify(STAMPS_FILE)});
+    const ta = ${JSON.stringify(TA)};
     process.stdout.write('RESULT:' + JSON.stringify({
       frozenMap: Object.isFrozen(M.SYSTEM_STAMPS),
       frozenList: Object.isFrozen(M.SYSTEM_STAMP_LIST),
       list: M.SYSTEM_STAMP_LIST,
-      hasAt: M.isSystemStampPath('installedFirmware.at'),
-      rejectsLeafOnly: M.isSystemStampPath('at') || M.isSystemStampPath('created') || M.isSystemStampPath('post.created'),
+      hasHelpers: typeof M.conceptHeaderOf === 'function' && typeof M.systemStampFor === 'function' && typeof M.nameStampSpan === 'function',
+      hasFormatters: typeof M.formatRestoreDrillName === 'function' && typeof M.formatAdoptionDispositionName === 'function' && typeof M.formatAdoptionDispositionSlug === 'function' && typeof M.formatTrustedDictionarySnapshotName === 'function' && typeof M.formatTrustedDictionarySnapshotSlug === 'function',
+      matchOwn: !!M.systemStampFor('proposal.happenedOn', ['39998:' + ta + ':tapestry-proposal'], ta),
+      rejectAuthorConcept: M.systemStampFor('proposal.happenedOn', ['39998:' + ta + ':proposal'], ta) === null,
+      rejectNoZ: M.systemStampFor('proposal.happenedOn', [], ta) === null,
+      rejectNoTa: M.systemStampFor('proposal.happenedOn', ['39998:' + ta + ':tapestry-proposal'], null) === null,
     }));
   `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp('stamps-load-')) });
   const line = (child.stdout || '').split('RESULT:')[1];
   const info = line ? JSON.parse(line) : null;
   assert(child.status === 0 && info, `system-stamps.js must load cleanly stack-free; stderr=${child.stderr}`);
-  assert(info.frozenMap && info.frozenList, 'exports must be frozen');
+  assert(info.frozenMap && info.frozenList && info.hasHelpers && info.hasFormatters, `exports must be frozen with concept/name helpers; got ${show(info)}`);
   assert(show(info.list) === show(expectedPaths), `exact nine system-stamp paths; got ${show(info.list)}`);
-  assert(info.hasAt && !info.rejectsLeafOnly, `isSystemStampPath matches exact paths only; got ${show(info)}`);
+  assert(info.matchOwn && info.rejectAuthorConcept && info.rejectNoZ && info.rejectNoTa, `systemStampFor must require matching system concept z tag; got ${show(info)}`);
 
-  // Both _search.js and normalize/index.js import system-stamps.
+  // _search.js, normalize/index.js (writers + restoreBrain + name builders), and api/adoption/index.js share system-stamps.
   const searchHelperSrc = fs.readFileSync(path.join(ROOT, 'src/operations/catalog/graph/_search.js'), 'utf8');
   assert(/require\(['"][^'"]*lib\/system-stamps['"]\)/.test(searchHelperSrc), '_search.js must import src/lib/system-stamps');
   const normalizeSrc = fs.readFileSync(path.join(ROOT, 'src/api/normalize/index.js'), 'utf8');
   assert(/require\(['"][^'"]*lib\/system-stamps['"]\)/.test(normalizeSrc), 'src/api/normalize/index.js must import src/lib/system-stamps');
-  for (const key of [
-    'EXTERNAL_RESOURCE_NOTED_ON',
-    'EXTERNAL_RESOURCE_LAST_VERIFIED',
-    'WORK_RECORD_HAPPENED_ON',
-    'PROPOSAL_HAPPENED_ON',
-    'PRIORITY_SIGNAL_JUDGED_ON',
-    'RESTORE_DRILL_DRILLED_ON',
-    'ADOPTION_DISPOSITION_DECIDED_ON',
-    'TRUSTED_DICTIONARY_SNAPSHOT_COMPUTED_AT',
+  for (const sym of [
+    'SYSTEM_STAMPS.EXTERNAL_RESOURCE_NOTED_ON',
+    'SYSTEM_STAMPS.EXTERNAL_RESOURCE_LAST_VERIFIED',
+    'SYSTEM_STAMPS.WORK_RECORD_HAPPENED_ON',
+    'SYSTEM_STAMPS.PROPOSAL_HAPPENED_ON',
+    'SYSTEM_STAMPS.PRIORITY_SIGNAL_JUDGED_ON',
+    'SYSTEM_STAMPS.RESTORE_DRILL_DRILLED_ON',
+    'SYSTEM_STAMPS.ADOPTION_DISPOSITION_DECIDED_ON',
+    'SYSTEM_STAMPS.TRUSTED_DICTIONARY_SNAPSHOT_COMPUTED_AT',
+    'formatRestoreDrillName',
+    'formatAdoptionDispositionName',
+    'formatAdoptionDispositionSlug',
+    'formatTrustedDictionarySnapshotName',
+    'formatTrustedDictionarySnapshotSlug',
   ]) {
-    assert(normalizeSrc.includes(`SYSTEM_STAMPS.${key}`), `normalize/index.js must use SYSTEM_STAMPS.${key}`);
+    assert(normalizeSrc.includes(sym), `normalize/index.js must use ${sym}`);
+  }
+  const restoreSlice = normalizeSrc.slice(normalizeSrc.indexOf('async function restoreBrain('), normalizeSrc.indexOf('const DRILL_CONCEPT_NAME'));
+  assert(restoreSlice.includes('SYSTEM_STAMPS.EXTERNAL_RESOURCE_NOTED_ON.section') && restoreSlice.includes('SYSTEM_STAMPS.WORK_RECORD_HAPPENED_ON.section')
+    && restoreSlice.includes('SYSTEM_STAMPS.PROPOSAL_HAPPENED_ON.section') && restoreSlice.includes('SYSTEM_STAMPS.PRIORITY_SIGNAL_JUDGED_ON.section'),
+    'restoreBrain FAMILY_TO_KEY must come from SYSTEM_STAMPS');
+
+  const adoptionSrc = fs.readFileSync(path.join(ROOT, 'src/api/adoption/index.js'), 'utf8');
+  assert(/require\(['"][^'"]*lib\/system-stamps['"]\)/.test(adoptionSrc)
+    && adoptionSrc.includes('SYSTEM_STAMPS.TRUSTED_DICTIONARY_SNAPSHOT_COMPUTED_AT')
+    && adoptionSrc.includes('SYSTEM_STAMPS.ADOPTION_DISPOSITION_DECIDED_ON'),
+    'src/api/adoption/index.js must import and use SYSTEM_STAMPS');
+
+  // All zero-require / import-pinned readers agree dynamically with SYSTEM_STAMPS (preventing silent writer/reader split).
+  const { SYSTEM_STAMPS } = require(STAMPS_FILE);
+  const { parseResourceRow } = require(path.join(ROOT, 'src/lib/brain/resources'));
+  const { parseWorkRecordRow } = require(path.join(ROOT, 'src/lib/brain/work-records'));
+  const { parseProposalRow } = require(path.join(ROOT, 'src/lib/brain/proposals'));
+  const { parseSignalRow } = require(path.join(ROOT, 'src/lib/brain/signals'));
+  const { computeQueue } = require(path.join(ROOT, 'src/lib/adoptionQueue'));
+  const r1 = parseResourceRow({ uuid: '39999:aa:r1', name: 'R', json: JSON.stringify({ [SYSTEM_STAMPS.EXTERNAL_RESOURCE_NOTED_ON.section]: { [SYSTEM_STAMPS.EXTERNAL_RESOURCE_NOTED_ON.field]: '2026-03-14', [SYSTEM_STAMPS.EXTERNAL_RESOURCE_LAST_VERIFIED.field]: '2026-03-15' } }) });
+  assert(r1 && r1.notedOn === '2026-03-14' && r1.lastVerified === '2026-03-15', 'resources.js reader agrees with SYSTEM_STAMPS');
+  const w1 = parseWorkRecordRow({ uuid: '39999:aa:w1', name: 'W', json: JSON.stringify({ [SYSTEM_STAMPS.WORK_RECORD_HAPPENED_ON.section]: { [SYSTEM_STAMPS.WORK_RECORD_HAPPENED_ON.field]: '2026-03-14' } }) });
+  assert(w1 && w1.happenedOn === '2026-03-14', 'work-records.js reader agrees with SYSTEM_STAMPS');
+  const p1 = parseProposalRow({ uuid: '39999:aa:p1', name: 'P', json: JSON.stringify({ [SYSTEM_STAMPS.PROPOSAL_HAPPENED_ON.section]: { [SYSTEM_STAMPS.PROPOSAL_HAPPENED_ON.field]: '2026-03-14' } }) });
+  assert(p1 && p1.happenedOn === '2026-03-14', 'proposals.js reader agrees with SYSTEM_STAMPS');
+  const s1 = parseSignalRow({ uuid: '39999:aa:s1', name: 'S', json: JSON.stringify({ [SYSTEM_STAMPS.PRIORITY_SIGNAL_JUDGED_ON.section]: { [SYSTEM_STAMPS.PRIORITY_SIGNAL_JUDGED_ON.field]: '2026-03-14' } }) });
+  assert(s1 && s1.judgedOn === '2026-03-14', 'signals.js reader agrees with SYSTEM_STAMPS');
+  const q1 = computeQueue({
+    foreignHeaders: [{ kind: 39998, pubkey: '11'.repeat(32), created_at: 1, id: 'h1', tags: [['d', 'x'], ['name', 'x']] }],
+    zCarriers: [{ id: 'c1', pubkey: '22'.repeat(32), tags: [['z', `39998:${'11'.repeat(32)}:x`]] }],
+    myBTargets: [],
+    registryRecords: [],
+    dispositionRecords: [{ created_at: 2, tags: [['json', JSON.stringify({ [SYSTEM_STAMPS.ADOPTION_DISPOSITION_DECIDED_ON.section]: { target: `39998:${'11'.repeat(32)}:x`, disposition: 'declined', [SYSTEM_STAMPS.ADOPTION_DISPOSITION_DECIDED_ON.field]: '2026-03-14' } })]] }],
+    taPubkey: TA,
+  });
+  assert(q1.declined.length === 1 && q1.declined[0].decidedOn === '2026-03-14', 'adoptionQueue.js reader agrees with SYSTEM_STAMPS');
+  const brainApiSrc = fs.readFileSync(path.join(ROOT, 'src/api/brain/index.js'), 'utf8');
+  for (const st of [SYSTEM_STAMPS.EXTERNAL_RESOURCE_NOTED_ON, SYSTEM_STAMPS.WORK_RECORD_HAPPENED_ON, SYSTEM_STAMPS.PROPOSAL_HAPPENED_ON, SYSTEM_STAMPS.PRIORITY_SIGNAL_JUDGED_ON]) {
+    assert(brainApiSrc.includes(`'${st.conceptSlug}'`) && brainApiSrc.includes(`'${st.section}'`), `src/api/brain/index.js agrees with SYSTEM_STAMPS for ${st.path}`);
   }
 
-  // Protected lifecycle/_seed.js still writes installedFirmware.at matching SYSTEM_STAMPS.INSTALLED_FIRMWARE_AT.
-  const { SYSTEM_STAMPS } = require(STAMPS_FILE);
+  // Protected lifecycle/_seed.js still writes installedFirmware.at under 39998:<ta>:graph.
   const seedSrc = fs.readFileSync(path.join(ROOT, 'src/operations/catalog/lifecycle/_seed.js'), 'utf8');
   const igFn = seedSrc.slice(seedSrc.indexOf('function installedGraphJson('), seedSrc.indexOf('// ── the writes'));
-  assert(igFn.includes(`${SYSTEM_STAMPS.INSTALLED_FIRMWARE_AT.section}: {`) && /\bat\s*,/.test(igFn),
-    'lifecycle/_seed.js installedGraphJson must still match SYSTEM_STAMPS.INSTALLED_FIRMWARE_AT');
+  assert(igFn.includes(`${SYSTEM_STAMPS.INSTALLED_FIRMWARE_AT.section}: {`) && /\bat\s*,/.test(igFn)
+    && seedSrc.includes(`'z', \`39998:\${ta}:${SYSTEM_STAMPS.INSTALLED_FIRMWARE_AT.conceptSlug}\``),
+    'lifecycle/_seed.js installedGraphJson and z tag must match SYSTEM_STAMPS.INSTALLED_FIRMWARE_AT');
 
-  // search.js description and catalog row name all nine paths explicitly.
+  // search.js description and catalog row name all paths without hardcoding a stale count, use all-digit phrasing,
+  // state concept-tied scoping and dated system names, and note system records are no longer found by date via search.
   const declDesc = require(DECL).description;
   const catalogRow = fs.readFileSync(CATALOG, 'utf8').split('\n').find((l) => l.startsWith('| `search` |')) || '';
+  assert(!/\bthe nine\b/i.test(declDesc), 'search.js description must not hardcode "the nine" beside generated SYSTEM_STAMP_LIST');
   for (const p of expectedPaths) {
     assert(declDesc.includes(p), `search.js description must name ${p}`);
     assert(catalogRow.includes(p), `catalog search row must name ${p}`);
   }
+  assert(/14:30/.test(declDesc) && /z tag|system concept/i.test(declDesc) && /no longer/i.test(declDesc),
+    `search.js description must describe all-digit queries, concept-tied scoping, and loss of date lookup for system records; got ${declDesc.slice(0, 500)}`);
+});
+
+test('SR39: live stack-free drift guard catches any unlisted date field written by normalize routes and verifies minted events leak no bare-number match', () => {
+  const childScript = `
+    'use strict';
+    const fs = require('fs');
+    const path = require('path');
+    const Module = require('module');
+    const { EventEmitter } = require('events');
+    const { getPublicKey } = require('nostr-tools');
+    const ROOT = ${JSON.stringify(ROOT)};
+    const privHex = '11'.repeat(32);
+    const ta = getPublicKey(Uint8Array.from(Buffer.from(privHex, 'hex')));
+    const captured = [];
+
+    const origLoad = Module._load;
+    const conceptHeaders = {
+      'tapestry owner goal': '39998:' + ta + ':tapestry-owner-goal',
+      'tapestry external resource': '39998:' + ta + ':tapestry-external-resource',
+      'tapestry work record': '39998:' + ta + ':tapestry-work-record',
+      'tapestry proposal': '39998:' + ta + ':tapestry-proposal',
+      'tapestry priority signal': '39998:' + ta + ':tapestry-priority-signal',
+      'tapestry restore drill': '39998:' + ta + ':tapestry-restore-drill',
+      'adoption disposition': '39998:' + ta + ':adoption-disposition',
+      'trusted dictionary snapshot': '39998:' + ta + ':trusted-dictionary-snapshot',
+    };
+    const goalRows = [
+      { uuid: '39999:' + ta + ':g-alpha', name: 'Alpha', createdAt: 1700000000, json: JSON.stringify({ tapestryOwnerGoal: { name: 'Alpha', slug: 'alpha', description: 'Goal A', deliverable: 'Done A', boundary: 'Scope A' } }) },
+      { uuid: '39999:' + ta + ':g-beta', name: 'Beta', createdAt: 1700000001, json: JSON.stringify({ tapestryOwnerGoal: { name: 'Beta', slug: 'beta', description: 'Goal B', deliverable: 'Done B', boundary: 'Scope B' } }) },
+    ];
+    let attachedResourceRow = null;
+    let proposedRow = null;
+
+    Module._load = function (request, parent, isMain) {
+      if (request === 'child_process') {
+        const real = origLoad.call(this, request, parent, isMain);
+        return {
+          ...real,
+          exec(cmd, opts, cb) {
+            const fn = typeof opts === 'function' ? opts : cb;
+            const stdin = new EventEmitter();
+            let buf = '';
+            stdin.write = (s) => { buf += s; return true; };
+            stdin.end = () => {
+              const trimmed = buf.trim();
+              if (trimmed) captured.push(JSON.parse(trimmed));
+              if (fn) setImmediate(() => fn(null, '', ''));
+            };
+            return { stdin };
+          },
+        };
+      }
+      const resolved = request.startsWith('.') && parent ? path.resolve(path.dirname(parent.filename), request) : request;
+      if (resolved.endsWith(path.join('src', 'lib', 'neo4j-driver'))) {
+        return {
+          async runCypher(cypher, params = {}) {
+            if (params.concept && conceptHeaders[params.concept]) {
+              const h = conceptHeaders[params.concept];
+              const s = '39999:' + ta + ':' + h.split(':')[2] + '-superset';
+              return [{ headerUuid: h, supersetUuid: s, bRows: [] }];
+            }
+            if (params.headerUuid === conceptHeaders['tapestry owner goal']) return goalRows;
+            if (params.headerUuid === conceptHeaders['tapestry external resource']) return attachedResourceRow ? [attachedResourceRow] : [];
+            if (params.headerUuid === conceptHeaders['tapestry proposal']) return proposedRow ? [proposedRow] : [];
+            if (params.uuid && attachedResourceRow && params.uuid === attachedResourceRow.uuid) {
+              return [{ type: 'd', value: 'res-1' }, { type: 'name', value: 'Spec' }, { type: 'z', value: conceptHeaders['tapestry external resource'] }, { type: 'json', value: attachedResourceRow.json }];
+            }
+            return [];
+          },
+          async writeCypher() { return []; },
+        };
+      }
+      if (resolved.endsWith(path.join('src', 'utils', 'assistantKeys'))) {
+        return {
+          getOwnerAssistantKeys: async () => ({ privkey: privHex, pubkey: ta }),
+          getOwnerAssistantPubkey: () => ta,
+        };
+      }
+      if (resolved.endsWith(path.join('src', 'lib', 'routeFirmware'))) {
+        const REL = new Proxy({}, { get: (_, k) => String(k) });
+        return {
+          REL,
+          load: async () => true,
+          loadFirst: (req, res, next) => next(),
+          relNames: (m) => Object.fromEntries(Object.keys(m || {}).map((k) => [k, String(m[k])])),
+          relAlias: (s) => String(s),
+          conceptUuid: () => null,
+          getTAPubkey: () => ta,
+          JSON_SCHEMA_WORD_TYPES: [],
+          communityReferences: async () => new Map(),
+        };
+      }
+      if (resolved.endsWith(path.join('src', 'api', 'adoption'))) {
+        return {
+          assembleTrustedDictionary: async () => ({
+            entries: [{ coord: '39998:aa:c1', name: 'c1', qualifyingAuthorCount: 3, sentinelDeferred: false }],
+            pov: { branch: 'owner', observer: ta },
+            cutoff: 0.05,
+            threshold: 2,
+          }),
+        };
+      }
+      return origLoad.call(this, request, parent, isMain);
+    };
+
+    const { registerNormalizeRoutes } = require(path.join(ROOT, 'src/api/normalize/index.js'));
+    const M = require(path.join(ROOT, 'src/lib/system-stamps.js'));
+    const X = require(path.join(ROOT, 'src/operations/catalog/graph/_search.js'));
+
+    const routes = {};
+    const app = { use() {}, get() {}, post(p, h) { routes[p] = h; } };
+
+    async function call(route, body) {
+      return new Promise((resolve, reject) => {
+        const req = { body, localTrusted: true, params: {}, query: {} };
+        const res = {
+          statusCode: 200,
+          status(c) { this.statusCode = c; return this; },
+          json(p) { resolve({ status: this.statusCode, body: p }); return this; },
+        };
+        Promise.resolve(routes[route](req, res)).catch(reject);
+      });
+    }
+
+    const DATE_RE = /\\b\\d{4}-\\d{2}-\\d{2}\\b/;
+    const CALLER_DATE_PATHS = new Set(['tapestryOwnerGoal.capturedOn', 'restoreDrill.exportTakenOn', 'restoreDrill.description']);
+
+    function auditEvent(ev) {
+      const zTags = (ev.tags || []).filter((t) => t[0] === 'z').map((t) => t[1]);
+      const jsonTag = (ev.tags || []).find((t) => t[0] === 'json');
+      if (!jsonTag) return [];
+      const json = JSON.parse(jsonTag[1]);
+      const problems = [];
+      for (const [sec, body] of Object.entries(json)) {
+        if (!body || typeof body !== 'object' || Array.isArray(body)) continue;
+        for (const [k, v] of Object.entries(body)) {
+          if (typeof v !== 'string' || !DATE_RE.test(v)) continue;
+          const field = sec + '.' + k;
+          if (CALLER_DATE_PATHS.has(field)) continue;
+          if (M.systemStampFor(field, zTags, ta)) continue;
+          if (M.nameStampSpan(json, field, v, zTags, ta)) continue;
+          problems.push(field + '=' + v);
+        }
+      }
+      return problems;
+    }
+
+    (async () => {
+      await registerNormalizeRoutes(app);
+      const rCreate = await call('/api/normalize/create-resource', { goal: 'alpha', title: 'Spec doc', locatorKind: 'web-address', locator: 'https://example.org/spec' });
+      if (!rCreate.body.success) throw new Error('create-resource failed: ' + JSON.stringify(rCreate));
+      const resEvt = captured[captured.length - 1];
+      attachedResourceRow = { uuid: rCreate.body.resource.uuid, name: 'Spec doc', createdAt: resEvt.created_at, json: resEvt.tags.find((t) => t[0] === 'json')[1] };
+
+      const rVerify = await call('/api/normalize/verify-resource', { goal: 'alpha', locator: 'https://example.org/spec', reachable: true });
+      if (!rVerify.body.success) throw new Error('verify-resource failed: ' + JSON.stringify(rVerify));
+
+      const rWork = await call('/api/normalize/create-work-record', { goal: 'alpha', session: 's1', summary: 'Finished pass' });
+      if (!rWork.body.success) throw new Error('create-work-record failed: ' + JSON.stringify(rWork));
+
+      const rIdea = await call('/api/normalize/note-goal-idea', { name: 'Gamma idea', statement: 'Explore gamma', session: 's1' });
+      if (!rIdea.body.success) throw new Error('note-goal-idea failed: ' + JSON.stringify(rIdea));
+
+      const rProp = await call('/api/normalize/make-proposal', { goal: 'alpha', whyNow: 'Ready now', passedOver: [] });
+      if (!rProp.body.success) throw new Error('make-proposal failed: ' + JSON.stringify(rProp));
+      const propEvt = captured[captured.length - 1];
+      proposedRow = { uuid: rProp.body.proposal.uuid, name: 'proposed: alpha', createdAt: propEvt.created_at, json: propEvt.tags.find((t) => t[0] === 'json')[1] };
+
+      const rApprove = await call('/api/normalize/approve-proposal', { proposalId: rProp.body.proposal.slug });
+      if (!rApprove.body.success) throw new Error('approve-proposal failed: ' + JSON.stringify(rApprove));
+
+      const rSkip = await call('/api/normalize/skip-proposal', { proposalId: rProp.body.proposal.slug, reason: 'Later' });
+      if (!rSkip.body.success) throw new Error('skip-proposal failed: ' + JSON.stringify(rSkip));
+
+      const rSig = await call('/api/normalize/record-priority-signal', { prefers: 'alpha', over: 'beta', reason: 'Urgent' });
+      if (!rSig.body.success) throw new Error('record-priority-signal failed: ' + JSON.stringify(rSig));
+
+      const rDrill = await call('/api/normalize/record-restore-drill', { exportTakenOn: '2024-07-08', outcome: 'matched', target: 'scratch' });
+      if (!rDrill.body.success) throw new Error('record-restore-drill failed: ' + JSON.stringify(rDrill));
+
+      const rDisp = await call('/api/normalize/adoption-disposition', { target: '39998:' + '22'.repeat(32) + ':shared-concept', disposition: 'declined' });
+      if (!rDisp.body.success) throw new Error('adoption-disposition failed: ' + JSON.stringify(rDisp));
+
+      const rSnap = await call('/api/normalize/trusted-dictionary-snapshot', {});
+      if (!rSnap.body.success) throw new Error('trusted-dictionary-snapshot failed: ' + JSON.stringify(rSnap));
+
+      const { assembleExport } = require(path.join(ROOT, 'src/lib/brain/export.js'));
+      const rRestore = await call('/api/normalize/restore-brain', {
+        artifact: assembleExport({
+          goals: [],
+          resources: [{ name: 'Restored link', section: { name: 'Restored link', slug: 'restored-link', description: 'Ref', locatorKind: 'web-address', locator: 'https://example.org/r', goal: 'alpha', notedOn: '2025-11-10', lastVerified: '2025-11-11', lastVerifyStatus: 'reachable' } }],
+          workRecords: [{ name: 'worked: alpha', section: { name: 'worked: alpha', slug: 'worked-alpha-restored', description: 'Past work', type: 'worked', goal: 'alpha', session: 's0', summary: 'Past work', happenedOn: '2025-11-10' } }],
+          proposals: [{ name: 'proposed: alpha', section: { name: 'proposed: alpha', slug: 'proposed-alpha-restored', description: 'Past prop', type: 'proposed', goal: 'alpha', summary: 'Past prop', whyNow: 'Past prop', happenedOn: '2025-11-10' } }],
+          signals: [{ name: 'preferred: alpha over beta', section: { name: 'preferred: alpha over beta', slug: 'preferred-alpha-restored', description: 'Past choice', prefers: 'alpha', over: 'beta', judgedBy: 'owner', judgedOn: '2025-11-10', framing: 'solve-one-today' } }],
+        }, '2025-11-11'),
+      });
+      if (!rRestore.body.success) throw new Error('restore-brain failed: ' + JSON.stringify(rRestore));
+
+      const unlisted = [];
+      const searchLeaks = [];
+      const today = new Date().toISOString().slice(0, 10);
+      const [yyyy, mm, dd] = today.split('-');
+
+      for (const ev of captured) {
+        const probs = auditEvent(ev);
+        if (probs.length) unlisted.push({ probs, z: ev.tags.filter((t) => t[0] === 'z').map((t) => t[1]) });
+
+        const zTags = ev.tags.filter((t) => t[0] === 'z').map((t) => t[1]);
+        const name = (ev.tags.find((t) => t[0] === 'name') || [])[1] || null;
+        const jsonStr = (ev.tags.find((t) => t[0] === 'json') || [])[1] || null;
+        // Skip the captured goal node (tapestryOwnerGoal.capturedOn intentionally stays searchable).
+        if (zTags.includes(conceptHeaders['tapestry owner goal'])) continue;
+        const row = { name, description: null, json: jsonStr, zTags };
+        const probes = zTags.includes(conceptHeaders['tapestry external resource']) && jsonStr.includes('2025-11-10')
+          ? ['2025', '11', '10', '2025-11-10', '2025-11-11']
+          : jsonStr.includes('2025-11-10')
+            ? ['2025', '11', '10', '2025-11-10']
+            : [yyyy, mm, dd, today];
+        for (const q of probes) {
+          const parsed = X.words(q);
+          const c = X.check(row, parsed.words, parsed.forms, { ta });
+          if (c) searchLeaks.push({ name, q, field: c.field, passage: c.passage });
+        }
+      }
+
+      // Negative control: an unlisted date field must be caught by auditEvent.
+      const negCaught = auditEvent({ tags: [['z', '39998:' + ta + ':custom'], ['json', JSON.stringify({ customThing: { stampedAt: '2026-03-14' } })]] });
+
+      process.stdout.write('RESULT:' + JSON.stringify({ count: captured.length, unlisted, searchLeaks, negCaught }));
+    })().catch((e) => { console.error(e.stack || e); process.exit(1); });
+  `;
+
+  const child = spawnSync(process.execPath, ['-e', childScript], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp('stamps-drift-')) });
+  const line = (child.stdout || '').split('RESULT:')[1];
+  const out = line ? JSON.parse(line) : null;
+  assert(child.status === 0 && out, `SR39 drift harness must run cleanly; stderr=${child.stderr}`);
+  assert(out.count >= 14, `expected >= 14 minted events across all 12 routes; got ${out.count}`);
+  assert(out.unlisted.length === 0, `every minted date field must be listed in SYSTEM_STAMPS or caller allowlist; unlisted=${show(out.unlisted)}`);
+  assert(out.searchLeaks.length === 0, `no minted system record may leak bare-number matches via stamp or dated name; leaks=${show(out.searchLeaks)}`);
+  assert(show(out.negCaught) === show(['customThing.stampedAt=2026-03-14']), `negative control must catch unlisted date field; got ${show(out.negCaught)}`);
+
+  // Source guard: every function in src/api/normalize/index.js calling toISOString() must be in the known writer list.
+  const normalizeSrc = fs.readFileSync(path.join(ROOT, 'src/api/normalize/index.js'), 'utf8');
+  const lines = normalizeSrc.split('\n');
+  const expectedIsoFns = new Set([
+    'createResource',
+    'verifyResource',
+    'createWorkRecord',
+    'noteGoalIdea',
+    'makeProposal',
+    'decideProposal',
+    'recordPrioritySignal',
+    'recordRestoreDrill',
+    'handleAdoptionDisposition',
+    'handleTrustedDictionarySnapshot',
+  ]);
+  const foundIsoFns = new Set();
+  let curFn = '<top>';
+  for (const l of lines) {
+    const m = l.match(/^(?:async\s+)?function\s+([A-Za-z0-9_]+)\s*\(/);
+    if (m) curFn = m[1];
+    if (l.includes('toISOString(')) foundIsoFns.add(curFn);
+  }
+  const extraIsoFns = [...foundIsoFns].filter((f) => !expectedIsoFns.has(f));
+  assert(extraIsoFns.length === 0, `untracked toISOString() writer(s) in src/api/normalize/index.js: ${show(extraIsoFns)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
