@@ -166,6 +166,11 @@
  *        refusal, is dropped (one rule for every press)
  *   RS14 (review round 11, finding 32) a press waiting for an old dry run sends nothing once the reader has left
  *        set's page: the toast a rename of cat shows on cat's page stays, and no second dry run for set goes
+ *   RS15 (review round 12, finding 35) a press that waits for the dry run out takes the toast away as it is pressed;
+ *        a toast shown while it waits (a stand-in, through the harness's hand on the toast) stays once its own dry run
+ *        goes, and the card lists that dry run's answer
+ *   RS16 (review round 12, finding 36) set's card opened three times while the first dry run is out: one new dry run
+ *        once it answers, the last press's
  *
  * EXPECTED NOW (review round 2, before its fixes): RS8 fails at the panel, which goes with its control once the page
  * follows the re-read; RS9 fails at the card, which is hidden while its delete is out once its control goes, and closed
@@ -179,6 +184,9 @@
  * EXPECTED NOW (review round 11, before its fix): RS13 fails: the press takes the old dry run's answer, so the card
  * shows the old lock refusal; RS14 fails: once the old dry run answers, the press sends its own for set from cat's page,
  * and starting it clears cat's toast.
+ * EXPECTED NOW (review round 12, before its fix): RS15 fails: the waiting press leaves the toast until its dry run
+ * goes, then takes away the one shown while it waited. RS16 passes and stands as a guard: it fails when a press that a
+ * later one replaced still sends once the wait ends.
  */
 
 const fs = require('fs');
@@ -868,11 +876,14 @@ async function open(o = {}) {
     // firmware-safety-switch #3: o.safety wraps the outlet in ExplorerPage's safety context; with none, nothing loads.
     const safety = o.safety === undefined ? null : loadSafety(p.env);
     // The stand-in for ExplorerPage: it passes the role and holds the toast.
+    // A hand on the toast, standing in for a change made elsewhere on the page: p.toaster.show(toast) (story
+    // firmware-safety-switch #3, review round 12, finding 35). It draws nothing.
+    function ToastHand() { p.toaster = toast.useToast(); return null; }
     function ExplorerShell() {
-      if (!safety) return h(ToastProvider, null, h(Outlet, { context }));
+      if (!safety) return h(ToastProvider, null, h(ToastHand), h(Outlet, { context }));
       const [value, setValue] = ref.React.useState(() => ({ ...safety.DEFAULT_SAFETY, ...o.safety }));
       p.setSafety = (next) => setValue({ ...safety.DEFAULT_SAFETY, ...next });
-      return h(ToastProvider, null, h(safety.Context.Provider, { value }, h(Outlet, { context })));
+      return h(ToastProvider, null, h(ToastHand), h(safety.Context.Provider, { value }, h(Outlet, { context })));
     }
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
@@ -2312,6 +2323,65 @@ test('RS14: a press waiting for an old dry run sends nothing once the reader has
     if (calls(p, 'delete').length) wrong.push('nothing is deleted');
   });
   assert(wrong.length === 0, `RS14 (review round 11, finding 32): ${wrong.join('; ')}`);
+});
+
+/** A toast standing in for a change made elsewhere on the page (review round 12, finding 35). */
+const standIn = (p, what) => { p.toaster.show({ template: `**Saved.** ${what}, a stand-in for another change.`, name: 'set' }); };
+
+test('RS15: a press that waits for the dry run out takes the toast away as it is pressed, and a toast shown while it waits stays: its own dry run, sent once the old one answers, keeps it', async () => {
+  const wrong = [];
+  const h = hold();
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck: () => {} }), answers: { dry: [h, null] } }, async (p) => {
+    await openCard(p, 'set', 'RS15');
+    await press(p, deleteControl(p.env.tree, 'set'), `"${fill(one('CH13'), { concept: 'set' })}", to close`);
+    assert(!confirmCard(p.env.tree) && calls(p, 'dry').length === 1, 'RS15: guard: the control again closes the card, its dry run still out');
+    standIn(p, 'First');
+    await calm(p);
+    assert(toastOf(p.env.tree), 'RS15: guard: the stand-in toast shows');
+    await press(p, deleteControl(p.env.tree, 'set'), `"${fill(one('CH13'), { concept: 'set' })}", again`);
+    await calm(p);
+    assert(confirmCard(p.env.tree) && calls(p, 'dry').length === 1, `RS15: guard: the press opens the card, which waits for the old dry run; got ${calls(p, 'dry').length} dry runs`);
+    const first = toastOf(p.env.tree);
+    if (first) wrong.push(`the press is the next change, so it takes the toast away as it is pressed, as a press with no dry run out does (guide, the toast; review round 12, finding 35); got ${show(flat(vtext(first)).slice(0, 120))}`);
+    standIn(p, 'Second');
+    await calm(p);
+    const words = toastOf(p.env.tree) && flat(vtext(toastOf(p.env.tree)));
+    assert(words, 'RS15: guard: a toast shown while the press waits shows');
+    h.release(null);
+    await calm(p);
+    await calm(p);
+    await calm(p);
+    if (calls(p, 'dry').length !== 2) wrong.push(`once the old dry run answers, the press sends its own; got ${calls(p, 'dry').length} dry runs in all`);
+    const after = toastOf(p.env.tree);
+    if (!after || flat(vtext(after)) !== words) wrong.push(`the toast shown while the press waited stays once its dry run goes: the press took the toast away already (review round 12, finding 35); got ${show(after && flat(vtext(after)).slice(0, 120))}`);
+    const card = confirmCard(p.env.tree);
+    if (!card || !rowsOf(card).length || !buttonNamed(card, fill(one('CH59'), { name: 'set' }))) wrong.push(`the card lists its own dry run's answer, with "${fill(one('CH59'), { name: 'set' })}" (CH59); got ${show(card && flat(vtext(card)).slice(0, 160))}`);
+    if (calls(p, 'delete').length) wrong.push('nothing is deleted');
+  });
+  assert(wrong.length === 0, `RS15 (review round 12, finding 35): ${wrong.join('; ')}`);
+});
+
+test('RS16: set\'s card opened three times while the first dry run is out: once it answers, one new dry run goes, the last press\'s, and the card lists its answer', async () => {
+  const wrong = [];
+  const h = hold();
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck: () => {} }), answers: { dry: [h, null] } }, async (p) => {
+    await openCard(p, 'set', 'RS16');
+    for (const step of ['to close', 'to open again', 'to close again', 'to open a third time']) {
+      await press(p, deleteControl(p.env.tree, 'set'), `"${fill(one('CH13'), { concept: 'set' })}", ${step}`);
+      await calm(p);
+    }
+    assert(confirmCard(p.env.tree) && calls(p, 'dry').length === 1, `RS16: guard: the card stands again, and the first dry run is still the only one; got ${calls(p, 'dry').length}`);
+    h.release(null);
+    await calm(p);
+    await calm(p);
+    await calm(p);
+    await calm(p);
+    if (calls(p, 'dry').length !== 2) wrong.push(`once the first dry run answers, only the last press sends its own; a press that a later one replaced while it waited sends nothing (review round 12, finding 36); got ${calls(p, 'dry').length} dry runs in all`);
+    const card = confirmCard(p.env.tree);
+    if (!card || !rowsOf(card).length || !buttonNamed(card, fill(one('CH59'), { name: 'set' }))) wrong.push(`the card lists the new dry run's answer, with "${fill(one('CH59'), { name: 'set' })}" (CH59); got ${show(card && flat(vtext(card)).slice(0, 160))}`);
+    if (panelOf(p.env.tree)) wrong.push(`no panel; got ${show(panelOf(p.env.tree).words.slice(0, 160))}`);
+  });
+  assert(wrong.length === 0, `RS16 (review round 12, finding 36): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

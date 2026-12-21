@@ -146,6 +146,10 @@
  *   SS16 (review round 10, finding 31) firmware breeds' card closes with its control while its dry run is out; safety
  *        goes off again; a press runs a new dry run, whose answer the card lists, and the old one's answer, a lock
  *        refusal, is dropped (item 3: "a later press runs a new dry run")
+ *   SS17 (review round 12, finding 35) a CH111 that waits for another row's dry run takes the toast away as it is
+ *        pressed; a toast shown while it waits (a stand-in) stays once its own dry run goes
+ *   SS18 (review round 12, finding 37) a CH111 waiting for another row's dry run sends nothing once the reader has
+ *        left for dog's Overview, and the toast there stays
  *
  * EXPECTED NOW (review round 2, before its fixes): SS6 fails at the panel, gone once the re-read answered; SS7 fails at
  * the card, which comes back holding its first dry run's list when safety goes off again; SS8 fails at the card, hidden
@@ -159,6 +163,9 @@
  * SS13's last step and SS15 (review round 9) pass too: they fail with a card showing a failure, or reading its dry
  * run, hidden rather than closed when its control goes.
  * SS16 (review round 10) passes and stands as a guard: the Sets tab already waits for the old dry run, then sends its own.
+ * EXPECTED NOW (review round 12, before its fix): SS17 fails: the waiting press leaves the toast until its dry run goes,
+ * then takes away the one shown while it waited. SS18 fails: herding dogs' dry run goes from dog's Overview, and
+ * starting it takes the toast there away.
  */
 
 const fs = require('fs');
@@ -375,6 +382,7 @@ function defaultAnswer(G, call) {
     if (call.kind === 'sets') return ok({ concept: 'tk-dog', pov: POV, total: keys.length, sets: keys.map((k) => setRowOf(G, k)), cursor: null });
     return ok({ concept: 'tk-dog', total: keys.length, sets: keys.map((k) => linkRowOf(G, k)), cursor: null });
   }
+  if (call.kind === 'tapestries') return ok({ pov: POV, kept: 0, leftOut: 0, tapestries: [], cursor: null });
   if (call.kind === 'create') return createAnswer(G, call.body || {});
   if (call.kind === 'link') return linkAnswer(G, call.body || {});
   if (call.kind === 'unlink') return unlinkAnswer(G, call.body || {});
@@ -390,7 +398,8 @@ function kindOf(op, q, method, body) {
   }
   if (method !== 'GET') return null;
   if (op === 'list-concepts' && q.get('concept')) return 'page';
-  return { 'list-sets': 'sets', 'list-set-links': 'links' }[op] || null;
+  // list-tapestries: dog's Overview, where SS18 leaves the Sets tab for (review round 12, finding 37).
+  return { 'list-sets': 'sets', 'list-set-links': 'links', 'list-tapestries': 'tapestries' }[op] || null;
 }
 
 function hold() {
@@ -870,11 +879,14 @@ async function open(o = {}) {
     // firmware-safety-switch #3: o.safety wraps the outlet in ExplorerPage's safety context; with none, nothing loads.
     const safety = o.safety === undefined ? null : loadSafety(p.env);
     // The stand-in for ExplorerPage: the gate is story tapestry-explorer-read #1's; this passes the role and holds the toast.
+    // A hand on the toast, standing in for a change made elsewhere on the page: p.toaster.show(toast) (story
+    // firmware-safety-switch #3, review round 12, finding 35). It draws nothing.
+    function ToastHand() { p.toaster = toast.useToast(); return null; }
     function ExplorerShell() {
-      if (!safety) return h(ToastProvider, null, h(Outlet, { context }));
+      if (!safety) return h(ToastProvider, null, h(ToastHand), h(Outlet, { context }));
       const [value, setValue] = ref.React.useState(() => ({ ...safety.DEFAULT_SAFETY, ...o.safety }));
       p.setSafety = (next) => setValue({ ...safety.DEFAULT_SAFETY, ...next });
-      return h(ToastProvider, null, h(safety.Context.Provider, { value }, h(Outlet, { context })));
+      return h(ToastProvider, null, h(ToastHand), h(safety.Context.Provider, { value }, h(Outlet, { context })));
     }
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
@@ -2348,6 +2360,69 @@ test('SS16: firmware breeds\' card, closed with its control while its dry run wa
     });
   } catch (err) { wrong.push(firstLine(err.message)); }
   assert(wrong.length === 0, `SS16 (${SAFETY_ADR} Amendment 2 item 3; review round 10, finding 31): ${wrong.join('; ')}`);
+});
+
+/** A toast standing in for a change made elsewhere (review round 12, findings 35 and 37). */
+const standIn = (p, what) => { p.toaster.show({ template: `**Saved.** ${what}, a stand-in for another change.`, name: 'dog' }); };
+
+test('SS17: a CH111 that waits for another row\'s dry run takes the toast away as it is pressed, and a toast shown while it waits stays: its own dry run, sent once the other answers, keeps it', async () => {
+  const wrong = [];
+  const h = hold();
+  try {
+    await withPage({ at: SETS, answers: { dry: [h, null] } }, async (p) => {
+      await openDelete(p, 'show dogs', 'SS17');
+      standIn(p, 'First');
+      await calm(p);
+      if (!toastOf(p.env.tree)) { wrong.push('guard: the stand-in toast shows'); return; }
+      await openDelete(p, 'herding dogs', 'SS17');
+      await calm(p);
+      if (show(kinds(p, 'dry').map((c) => c.body.set)) !== show(['tk-show'])) { wrong.push(`guard: herding dogs' press waits for show dogs' dry run; got ${show(kinds(p, 'dry').map((c) => c.body.set))}`); return; }
+      const first = toastOf(p.env.tree);
+      if (first) wrong.push(`the press is the next change, so it takes the toast away as it is pressed, as a press with no dry run out does (guide, the toast; review round 12, finding 35); got ${show(flat(vtext(first)).slice(0, 120))}`);
+      standIn(p, 'Second');
+      await calm(p);
+      const words = toastOf(p.env.tree) && flat(vtext(toastOf(p.env.tree)));
+      if (!words) { wrong.push('guard: a toast shown while the press waits shows'); return; }
+      h.release(null);
+      await wait(p, 20);
+      const sent = kinds(p, 'dry').map((c) => c.body.set);
+      if (show(sent) !== show(['tk-show', 'tk-herding'])) wrong.push(`once show dogs' dry run answers, herding dogs' goes; got ${show(sent)}`);
+      const after = toastOf(p.env.tree);
+      if (!after || flat(vtext(after)) !== words) wrong.push(`the toast shown while the press waited stays once its dry run goes: the press took the toast away already (review round 12, finding 35); got ${show(after && flat(vtext(after)).slice(0, 120))}`);
+      const card = confirmCard(p.env.tree);
+      if (!card || !flat(vtext(card)).includes(fill(W().CH56, { name: 'herding dogs' }))) wrong.push(`herding dogs' card reads its own answer, "${fill(W().CH56, { name: 'herding dogs' })}"; got ${show(card && flat(vtext(card)).slice(0, 160))}`);
+      if (kinds(p, 'delete').length) wrong.push('nothing is deleted');
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `SS17 (review round 12, finding 35): ${wrong.join('; ')}`);
+});
+
+test('SS18: a CH111 waiting for another row\'s dry run sends nothing once the reader has left the Sets tab: no dry run for herding dogs goes, and the toast where the reader is stays', async () => {
+  const wrong = [];
+  const h = hold();
+  try {
+    await withPage({ at: SETS, answers: { dry: [h, null] } }, async (p) => {
+      await openDelete(p, 'show dogs', 'SS18');
+      await openDelete(p, 'herding dogs', 'SS18');
+      await calm(p);
+      if (show(kinds(p, 'dry').map((c) => c.body.set)) !== show(['tk-show'])) { wrong.push(`guard: herding dogs' press waits for show dogs' dry run; got ${show(kinds(p, 'dry').map((c) => c.body.set))}`); return; }
+      p.router.go(conceptPath('tk-dog'));
+      await calm(p);
+      await calm(p);
+      standIn(p, 'On the Overview');
+      await calm(p);
+      const words = toastOf(p.env.tree) && flat(vtext(toastOf(p.env.tree)));
+      if (!words) { wrong.push('guard: on dog\'s Overview, the stand-in toast shows'); return; }
+      h.release(null);
+      await wait(p, 20);
+      const sent = kinds(p, 'dry').map((c) => c.body.set);
+      if (show(sent) !== show(['tk-show'])) wrong.push(`the press sends nothing once its tab has gone (review round 12, finding 37); got ${show(sent)}`);
+      const after = toastOf(p.env.tree);
+      if (!after || flat(vtext(after)) !== words) wrong.push(`the toast where the reader is stays (guide, the toast; review round 12, finding 37); got ${show(after && flat(vtext(after)).slice(0, 120))}`);
+      if (kinds(p, 'delete').length) wrong.push('nothing is deleted');
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `SS18 (review round 12, finding 37): ${wrong.join('; ')}`);
 });
 
 async function run() {

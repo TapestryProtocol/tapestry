@@ -324,6 +324,17 @@ Review round 11 passed, with three findings. The owner chose to have them fixed.
 - **Finding 33 → RS13 and DS11.** A card the reader closed while its dry run was out took that dry run's answer after safety came on and went off again. RS13 and DS11 close the card with the control, turn safety on and off, press, and let the old dry run answer a lock refusal: a new dry run goes, the card lists its answer, and no panel stands. RS13 failed at b6be0ef2e; DS11 passed there (round 10's fix closed a word's card through the stale mark, open or not) and stands as a guard.
 - **Finding 34 → DN14.** The plan said DN14 checks that a card closed by the reader takes the answer of the dry run out; it checked only the wait. DN14 now also counts the dry runs once the first answers: three, the page's check, the first press's and the reopened card's own. It failed at b6be0ef2e, with two. The round 10 section's sentence is corrected.
 
+## Cases from the review (round 12)
+
+Review round 12 passed, with four findings; the owner chose to have them fixed. The rule of round 11 gains one part, and the Sets tab takes all of it: **the press takes the toast away as it is pressed, since it is the next change, and the dry run it sends once the wait ends leaves the toast as it is.** Each delete's dry-run call is made with `keepToast`, and the press clears the toast itself. A press with no dry run out behaves as before.
+
+Each toast below is a stand-in for another change on the page, shown through a hand on the toast that each suite's harness now holds (`p.toaster`): none of the three suites serves a second change on the page.
+
+- **Finding 35, new with round 11's rule → RS15, DS13 and SS17.** A press that waited left the toast until its dry run went, then took away the one shown while it waited. Each case shows a toast, makes a press that waits, and checks that the toast is gone. It then shows a second toast while the press waits and lets the old dry run answer: the second toast stays, and the card lists the new answer. All three failed at 5c69a619f, at both steps.
+- **Finding 36 → RS16 and DS14.** No case pinned the check that stops a press a later one replaced while it waited. Each opens the card three times while the first dry run is out: one new dry run goes once it answers, the last press's. Both passed at 5c69a619f and stand as guards; the reviewer's bite that takes out `mine !== run.current` sends two.
+- **Finding 37 → SS18.** The Sets tab still sent after the reader had left. SS18 leaves for dog's Overview (the suite now serves its list-tapestries) while herding dogs' press waits: no dry run for herding dogs goes, and the toast there stays. It failed at 5c69a619f. With it, the round 11 section's "the Sets tab's rule" holds whole.
+- **Finding 38**, records outside this story that still said a press takes the answer of the dry run out, is a record change, with no case.
+
 ## Edge cases
 
 - [x] An answer to the switch's GET that arrives after a newer GET started is dropped. Covered by SG10's sequence.
