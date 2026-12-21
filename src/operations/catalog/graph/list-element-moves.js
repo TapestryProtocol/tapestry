@@ -9,8 +9,9 @@
  *   - the node: not-installed (K.assistant), tag-node, made-elsewhere (M.lookedAfterElsewhere); then wordOf's concepts
  *     and the sets of each that hold the node directly, the same walk graph list-node-concepts answers;
  *   - each such set as `from`: not-a-set (S.kindOf), properties-set (K.isPropertiesSet), then firmware-membership and
- *     author-claim (M.firmwareMembership, M.authorClaim) over its own links (M.waysIn) with nothing left, which is what
- *     move-element weighs for any `to` that keeps the node's concepts;
+ *     author-claim (M.firmwareMembership, M.authorClaim, through _locks.js's claimRefusal, which graph list-elements'
+ *     reasons share: ADR concept-sets-workspace/0002 Decision 7) over its own links (M.waysIn) with nothing left, which
+ *     is what move-element weighs for any `to` that keeps the node's concepts;
  *   - each `to`, of the concept's class thread (setsWalk), `from` aside: a set or superset, no Properties Set, sharing a
  *     concept with `from` that isn't reserved (X.conceptsReaching, different-concepts), and leaving no concept and
  *     joining none (F.conceptsOfNodes without from's links, leaves-concept and joins-concept). word's and
@@ -27,6 +28,8 @@ const S = require('./_sets');
 const X = require('./_elements');
 const M = require('./_memberships');
 const FS = require('./_firmwareSafety');
+// The firmware and author check graph list-elements' reasons end with too (ADR concept-sets-workspace/0002 Decision 7).
+const L = require('./_locks');
 const { types } = require('./_walk');
 const { setsWalk, nameOrder } = require('./_conceptParts');
 const { wordOf, UNKNOWN_NODE } = require('./_word');
@@ -152,9 +155,8 @@ module.exports = {
         if (await propertiesSet(from)) { row('properties-set'); continue; }
         const ways = (await M.waysIn(read, { anchor: from, node: key })).filter((w) => w.from === from);
         if (!ways.length) continue;
-        if (firmwareLocked && await M.firmwareMembership(read, { facts, ways, left: [] })) { row('firmware-membership'); continue; }
-        const claim = M.authorClaim({ facts, tags, ways, left: [] });
-        if (claim) { row('author-claim', text(claim.author)); continue; }
+        const claim = await L.claimRefusal({ facts, tags, ways, left: [], locked: firmwareLocked });
+        if (claim) { row(claim.code, claim.author); continue; }
 
         const fromIn = await reaching(from);
         const others = M.keysOf(await F.conceptsOfNodes(read, [key], { without: ways.map((w) => w.rel) }));

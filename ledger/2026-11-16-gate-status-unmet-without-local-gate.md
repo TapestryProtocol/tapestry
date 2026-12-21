@@ -16,4 +16,6 @@
 - the pull request's CI run, its URL and its verdict, once it exists;
 - a rule that the review's PASS is read together with that CI result before merging.
 
+**Recurred 2026-12-20 (book `node-reduction-checklist`, audit § 5 and § 7 F6), and this time it reached the book close too.** Workflow 6 step 10 asks the close to run `npm test` over the final tree and quote its `gate:status` line. Neither the review nor the close could: `npm test` is never run on this Mac, and the worktree had no gate record. The close recorded the main session's 312-suite scoped gate, the reviewer's 15 suites and its own re-runs instead. CI on the pull request will be the first full run. OPEN.md row 294 and row `2026-12-08-review-gate-on-live-instance` record the same gap, so three rows now hold one fix.
+
 **Pointer:** `engineering-team/reviews/graph-operations-first-slice/28-link-set-and-unlink-set.md` (round 1, Gates); `engineering-team/templates/review-checklist.md`; `engineering-team/workflows/5-review.md`.

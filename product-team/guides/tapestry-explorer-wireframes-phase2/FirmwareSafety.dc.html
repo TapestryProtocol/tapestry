@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Firmware safety: the switch in the account menu, its confirm and failures, and firmware's own items with safety on and off</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/ab094085b8ccddf7af5c9952bd6a76a0">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&amp;family=IBM+Plex+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+/* Shared with the other drawings in this folder: .tc text control, .card, .inp input, .btn1 filled button, .btn2 secondary button, .t table, .strip. */
+.tc{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-2);background:transparent;border:0;color:rgb(var(--brand-link));cursor:pointer;font:500 14px/20px var(--font-sans);text-decoration:none}
+.tc:disabled,.tc[aria-disabled="true"]{color:hsl(var(--muted-foreground));cursor:default}
+.tc[aria-pressed="true"]{color:hsl(var(--foreground));font-weight:600}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius-2xl);box-shadow:var(--shadow-sm)}
+.inp{box-sizing:border-box;width:100%;max-width:480px;min-height:44px;padding:0 var(--space-3);border:1px solid hsl(var(--muted-foreground));border-radius:var(--radius-md);background:hsl(var(--card));color:hsl(var(--foreground));font:500 14px/20px var(--font-sans)}
+.btn1{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-4);border:0;border-radius:var(--radius-lg);background:rgb(var(--brand-primary));color:#fff;font:600 14px/20px var(--font-sans);cursor:pointer}
+.btn1:disabled{opacity:.6;cursor:default}
+.btn2{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-4);border:2px solid rgb(var(--brand-link));border-radius:var(--radius-lg);background:transparent;color:rgb(var(--brand-link));font:500 14px/20px var(--font-sans);cursor:pointer}
+.t{border-collapse:separate;border-spacing:0;width:100%}
+.t th,.t td{border-top:1px solid hsl(var(--border));padding:0 var(--space-4);height:48px;text-align:left}
+.tl-on-light{color:#a78bfa}
+.tl-on-dark{color:#7237ff}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-1);padding:var(--space-2) var(--space-6);border-bottom:1px dashed hsl(var(--muted-foreground));background:hsl(var(--muted))}
+/* This drawing's own classes, each prefixed fs- (firmware safety). None of them is a class of ui/src/pages/explorer/explorer.css. */
+.fs-frame{box-sizing:border-box;width:100%}
+.fs-narrow .fs-frame{max-width:760px;margin:0 auto;border-left:1px dashed hsl(var(--muted-foreground));border-right:1px dashed hsl(var(--muted-foreground))}
+.fs-b{font-weight:600}
+.fs-link{color:rgb(var(--brand-link))}
+.fs-focus{outline:2px solid rgb(var(--brand-link));outline-offset:2px}
+.fs-open{color:hsl(var(--foreground));font-weight:600}
+/* The account button and its menu: a floating card 320 px wide under the button, stacking order 50, a 1 px hairline between groups. */
+.fs-acctwrap{position:relative;flex:none;display:flex}
+.fs-acct{display:block;box-sizing:border-box;width:44px;height:44px;padding:0;border:1px solid hsl(var(--muted-foreground));border-radius:9999px;background:hsl(var(--muted));cursor:pointer}
+.fs-menu{position:absolute;top:calc(100% + var(--space-2));right:0;z-index:50;box-sizing:border-box;width:320px;padding:var(--space-2);display:flex;flex-direction:column;background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius-2xl);box-shadow:var(--shadow-lg);color:hsl(var(--foreground))}
+.fs-menu p,.fs-menu h2,.fs-menu h3{margin:0}
+.fs-row{display:flex;align-items:center;min-height:44px;padding:0 var(--space-3)}
+.fs-grp{margin:0;padding:var(--space-2) var(--space-3);list-style:none;display:flex;flex-direction:column;gap:var(--space-1);border-top:1px solid hsl(var(--border))}
+.fs-pair{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.fs-chip{display:inline-flex;align-items:center;box-sizing:border-box;min-height:44px;padding:0 var(--space-3);border:1px solid rgb(var(--brand-link));border-radius:var(--radius-lg);background:transparent;color:rgb(var(--brand-link));font:500 14px/20px var(--font-sans);cursor:pointer}
+.fs-chip[aria-pressed="true"]{border-color:hsl(var(--muted-foreground));background:hsl(var(--muted));color:hsl(var(--foreground));font-weight:600}
+/* The switch: one 44 px control, two halves in the look of the "Searching as" pair; the half in force takes the pressed look.
+   Disabled for an admin: --text-muted, the 44 px box kept. Its state is in the words "On" and "Off", never in color alone. */
+.fs-sw{display:flex;box-sizing:border-box;width:100%;min-height:44px;padding:0;border:0;border-radius:var(--radius-lg);background:transparent;font:500 14px/20px var(--font-sans);cursor:pointer}
+.fs-sw > span{flex:1 1 0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;border:1px solid rgb(var(--brand-link));color:rgb(var(--brand-link))}
+.fs-sw > span:first-child{border-radius:var(--radius-lg) 0 0 var(--radius-lg)}
+.fs-sw > span:last-child{margin-left:-1px;border-radius:0 var(--radius-lg) var(--radius-lg) 0}
+.fs-sw > .fs-in{position:relative;border-color:hsl(var(--muted-foreground));background:hsl(var(--muted));color:hsl(var(--foreground));font-weight:600}
+.fs-sw[aria-disabled="true"]{cursor:default}
+.fs-sw[aria-disabled="true"] > span{border-color:hsl(var(--muted-foreground));color:hsl(var(--muted-foreground))}
+/* The confirm in the menu: the confirm card's look at the menu's width, 16 px padding, 12 px between items. */
+.fs-mconf{margin-top:var(--space-1);padding:var(--space-4);background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius-lg);display:flex;flex-direction:column;gap:var(--space-3)}
+.fs-btns{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+/* The failure panel in its strip form: the only red on the page. */
+.fs-panel{box-sizing:border-box;padding:var(--space-2) var(--space-3);background:var(--tone-red-bg);border:1px solid var(--tone-red-border);border-radius:var(--radius-lg);display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1)}
+.fs-panel p{margin:0}
+.fs-panel-title{font-weight:600;color:var(--tone-red-text)}
+/* The page: the title row with its controls at the right end, the tabs, the cards. */
+.fs-main{box-sizing:border-box;max-width:var(--container-app);margin:0 auto;padding:var(--space-6);display:flex;flex-direction:column;gap:var(--space-4)}
+.fs-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1)}
+.fs-kind{display:flex;flex-direction:column;gap:var(--space-1)}
+.fs-kind > p{margin:0;max-width:var(--container-prose)}
+.fs-titlerow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4)}
+.fs-titlerow > h1{margin:0;min-width:0;overflow-wrap:anywhere}
+.fs-ctls{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2);margin-inline-start:auto}
+.fs-tabs{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.fs-tab{display:inline-flex;align-items:center;box-sizing:border-box;min-height:44px;padding:0 var(--space-4);border:1px solid transparent;border-radius:var(--radius-lg);color:rgb(var(--brand-link));font:500 14px/20px var(--font-sans);text-decoration:none}
+.fs-tab[aria-current="page"]{border-color:hsl(var(--border));background:hsl(var(--card));color:hsl(var(--foreground));font-weight:600}
+.fs-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4)}
+.fs-head > p,.fs-head > h2{margin:0}
+.fs-note{padding:0 var(--space-4) var(--space-4)}
+/* A sentence with its text control after it, on its line where it fits. */
+.fs-ln{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2)}
+.fs-ln > p{flex:1 1 320px;margin:0;max-width:var(--container-prose)}
+/* The confirm card: on the page, the card with 24 px padding; in a table row, a 1 px edge with 16 px padding. */
+.fs-place{box-sizing:border-box;max-width:var(--container-prose);padding:var(--space-6);display:flex;flex-direction:column;gap:var(--space-3)}
+.fs-box{box-sizing:border-box;max-width:var(--container-prose);padding:var(--space-4);border:1px solid hsl(var(--border));border-radius:var(--radius-lg);display:flex;flex-direction:column;gap:var(--space-3)}
+.fs-place h2,.fs-place p,.fs-box h4,.fs-box p{margin:0}
+.fs-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.fs-list > li{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-2);min-height:44px;border-top:1px solid hsl(var(--border))}
+.fs-list > li:last-child{border-bottom:1px solid hsl(var(--border))}
+.fs-cell{padding-right:var(--space-2);text-align:right;white-space:nowrap}
+.fs-cardrow td{height:auto;padding:var(--space-2) var(--space-4) var(--space-4)}
+.fs-scroll{overflow-x:auto}
+/* The Explorer's one narrow rule, under 1024 px: the menu takes the frame's width less its padding; the title row's controls
+   fall under the title at its left edge; "Open firmware safety" and a row's control fall under their sentence at the left.
+   The strip's 760 px switch draws the same rules on the canvas, which is 1440 px wide. */
+@media (max-width: 1023px){
+.fs-menu{width:calc(100vw - 2 * var(--space-6))}
+.fs-titlerow{flex-direction:column;align-items:flex-start}
+.fs-ctls{margin-inline-start:calc(-1 * var(--space-2))}
+.fs-ln{flex-direction:column;align-items:flex-start}
+.fs-ln > p{flex:none}
+.fs-ln > .tc{padding-left:0}
+.fs-cell{white-space:normal}
+}
+.fs-narrow .fs-menu{width:calc(760px - 2 * var(--space-6))}
+.fs-narrow .fs-titlerow{flex-direction:column;align-items:flex-start}
+.fs-narrow .fs-ctls{margin-inline-start:calc(-1 * var(--space-2))}
+.fs-narrow .fs-ln{flex-direction:column;align-items:flex-start}
+.fs-narrow .fs-ln > p{flex:none}
+.fs-narrow .fs-ln > .tc{padding-left:0}
+.fs-narrow .fs-cell{white-space:normal}
+</style>
+</helmet>
+<div class="{{ rootClass }}" style="min-height: 100vh; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: 500;">
+<div class="strip" aria-label="Wireframe states, not part of the page">
+<span class="caption" style="font-weight: 600; margin-right: var(--space-2);">Wireframe states, not part of the page:</span>
+<button type="button" class="tc" aria-pressed="{{ isOwnerOn }}" onClick="{{ goOwnerOn }}">1 Menu: the owner, safety on</button>
+<button type="button" class="tc" aria-pressed="{{ isAdmin }}" onClick="{{ goAdmin }}">2 Menu: an admin</button>
+<button type="button" class="tc" aria-pressed="{{ isConfirmOff }}" onClick="{{ goConfirmOff }}">3 Turn safety off?</button>
+<button type="button" class="tc" aria-pressed="{{ isOff }}" onClick="{{ goOff }}">4 Safety off</button>
+<button type="button" class="tc" aria-pressed="{{ isNotChanged }}" onClick="{{ goNotChanged }}">5 Not changed</button>
+<button type="button" class="tc" aria-pressed="{{ isCouldNotRead }}" onClick="{{ goCouldNotRead }}">6 Could not read</button>
+<button type="button" class="tc" aria-pressed="{{ isMoveRefused }}" onClick="{{ goMoveRefused }}">7 Safety on: a move refused</button>
+<button type="button" class="tc" aria-pressed="{{ isMoved }}" onClick="{{ goMoved }}">8 Safety off: moved</button>
+<button type="button" class="tc" aria-pressed="{{ isDeleteSet }}" onClick="{{ goDeleteSet }}">9 Safety off: delete a firmware set</button>
+<button type="button" class="tc" aria-pressed="{{ isProperties }}" onClick="{{ goProperties }}">10 Safety on: the Properties card</button>
+<button type="button" class="tc" aria-pressed="{{ isLoadBearing }}" onClick="{{ goLoadBearing }}">11 Story 4: a load-bearing delete</button>
+<button type="button" class="tc" aria-pressed="{{ isRestore }}" onClick="{{ goRestore }}">12 Story 4: restore</button>
+<span style="flex: 1 1 auto;"></span>
+<button type="button" class="tc" aria-pressed="{{ isLight }}" onClick="{{ goLight }}">Light</button>
+<button type="button" class="tc" aria-pressed="{{ dark }}" onClick="{{ goDark }}">Dark</button>
+<button type="button" class="tc" aria-pressed="{{ narrow }}" onClick="{{ toggleNarrow }}">760 px</button>
+</div>
+<div class="fs-frame">
+<header style="box-sizing: border-box; min-height: 64px; display: flex; align-items: center; background: hsl(var(--card)); border-bottom: 1px solid hsl(var(--border));">
+<div style="flex: 1 1 auto; min-width: 0; max-width: var(--container-app); margin: 0 auto; padding: 0 var(--space-6); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4);">
+<img src="{{ wordmark }}" alt="Brainstorm" style="height: 24px; width: auto;">
+<span class="body" style="font-weight: 600;">Explorer</span>
+<sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}"><span class="mono">home.tapestry.example</span></sc-if>
+<span style="flex: 1 1 auto;"></span>
+<div class="fs-acctwrap">
+<button type="button" aria-label="Account menu" aria-expanded="{{ acctOpen }}" class="{{ acctClass }}"></button>
+<sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ true }}">
+<div class="fs-menu">
+<sc-if value="{{ narrow }}" hint-placeholder-val="{{ false }}"><p class="mono fs-row" style="margin-bottom: var(--space-2); border-bottom: 1px solid hsl(var(--border));">home.tapestry.example</p></sc-if>
+<p class="body-small fs-row fs-b">{{ role }}</p>
+<div class="fs-grp">
+<h2 class="body-small fs-b">Searching as</h2>
+<div class="fs-pair"><button type="button" class="fs-chip" aria-pressed="true">House</button><button type="button" class="fs-chip" aria-pressed="false">My WoT</button></div>
+<p class="caption">The Explorer shows everything this graph holds, whichever you choose.</p>
+</div>
+<div class="fs-grp">
+<h2 id="fs-sw-h" class="body-small fs-b">Firmware safety</h2>
+<sc-if value="{{ hasSwitch }}" hint-placeholder-val="{{ true }}"><button type="button" role="switch" class="{{ swClass }}" aria-checked="{{ swChecked }}" aria-disabled="{{ swDisabled }}" aria-labelledby="fs-sw-h" aria-describedby="{{ swDescribedBy }}" onClick="{{ pressSwitch }}"><span class="{{ onHalf }}">On</span><span class="{{ offHalf }}">Off</span></button></sc-if>
+<sc-if value="{{ isConfirmOff }}" hint-placeholder-val="{{ false }}">
+<section aria-labelledby="fs-cf-t" class="fs-mconf">
+<h3 id="fs-cf-t" tabindex="-1" class="{{ cfTitleClass }}">Turn firmware safety off?</h3>
+<p class="body-small">Anyone who can write to this graph can then change firmware's own concepts, sets and elements. That means you, every admin, and every agent that writes for one of you. Safety stays off until you turn it on again.</p>
+<div class="fs-btns">
+<button type="button" class="btn1" onClick="{{ turnOff }}" disabled="{{ busy }}">{{ offLabel }}</button>
+<button type="button" class="tc" onClick="{{ goOwnerOn }}" disabled="{{ busy }}">Keep safety on</button>
+</div>
+</section>
+</sc-if>
+<sc-if value="{{ isNotChanged }}" hint-placeholder-val="{{ false }}">
+<div role="alert" aria-labelledby="fs-nc-t" class="fs-panel">
+<p id="fs-nc-t" class="body-small fs-panel-title">Firmware safety did not change</p>
+<p class="body-small">The Explorer could not reach the graph. Firmware safety is still on.</p>
+<button type="button" class="btn2">Try again</button>
+</div>
+</sc-if>
+<sc-if value="{{ isCouldNotRead }}" hint-placeholder-val="{{ false }}">
+<div role="alert" aria-labelledby="fs-cr-t" class="fs-panel">
+<p id="fs-cr-t" class="body-small fs-panel-title">The Explorer could not read firmware safety</p>
+<p class="body-small">Until it can, the Explorer keeps firmware's own items locked.</p>
+<button type="button" class="btn2">Try again</button>
+</div>
+</sc-if>
+<sc-if value="{{ lineOn }}" hint-placeholder-val="{{ true }}"><p id="fs-sw-d" class="body-small">While safety is on, nobody can change firmware's own concepts, sets and elements.</p></sc-if>
+<sc-if value="{{ lineOff }}" hint-placeholder-val="{{ false }}"><p id="fs-sw-d" class="body-small">Anyone who can write to this graph can change firmware's own concepts, sets and elements, agents included.</p></sc-if>
+<sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ false }}"><p id="fs-sw-a" class="body-small">Only the owner of this graph can change firmware safety.</p></sc-if>
+</div>
+<ul class="fs-grp">
+<li><a class="body-small fs-row fs-link" href="#top" style="padding: 0;">My Profile</a></li>
+<li class="caption" aria-hidden="true">…</li>
+</ul>
+</div>
+</sc-if>
+</div>
+</div>
+</header>
+
+<!-- ========== The concept relationship type (P5), which comes with the firmware ========== -->
+<sc-if value="{{ onConcept }}" hint-placeholder-val="{{ true }}">
+<main class="fs-main">
+<nav aria-label="Where you are" class="body-small fs-crumbs">
+<a class="tc" href="#top" style="padding: 0;">Whole graph</a><span aria-hidden="true">›</span>
+<a class="tc" href="#top" style="padding: 0;">Concepts</a><span aria-hidden="true">›</span>
+<span aria-current="page" class="fs-b">relationship type</span>
+</nav>
+<div class="fs-kind">
+<p class="body-small"><span class="fs-b">Concept</span> · a category of words</p>
+<div class="fs-titlerow">
+<h1 class="h2">relationship type</h1>
+<sc-if value="{{ conceptCtls }}" hint-placeholder-val="{{ false }}">
+<div class="fs-ctls">
+<button type="button" class="tc" aria-expanded="false">Rename relationship type</button>
+<button type="button" class="tc" aria-expanded="false">Delete relationship type…</button>
+</div>
+</sc-if>
+</div>
+</div>
+<nav aria-label="Tabs of relationship type" class="fs-tabs">
+<a class="fs-tab" href="#top" aria-current="{{ tabOverview }}">Overview</a>
+<a class="fs-tab" href="#top">Elements</a>
+<a class="fs-tab" href="#top" aria-current="{{ tabSets }}">Sets</a>
+<a class="fs-tab" href="#top" aria-current="{{ tabProps }}">Properties</a>
+<a class="fs-tab" href="#top">Core nodes</a>
+<a class="fs-tab" href="#top">Relationships</a>
+<a class="fs-tab" href="#top">Pictures</a>
+</nav>
+
+<sc-if value="{{ isDeleteSet }}" hint-placeholder-val="{{ false }}">
+<section class="card" aria-labelledby="fs-st-cap" style="padding-bottom: var(--space-2);">
+<div class="fs-head"><p id="fs-st-cap" class="body-small">Named groups of the elements of the concept <span class="fs-b">relationship type</span>. The superset holds them all.</p><button type="button" class="tc">New set</button></div>
+<div class="fs-scroll">
+<table class="t">
+<thead><tr><th scope="col" class="body-small fs-b" style="width: 30%;">Name</th><th scope="col" class="body-small fs-b" style="width: 25%;">Sits inside</th><th scope="col" class="body-small fs-b" style="width: 15%; text-align: right;">Elements directly in it</th><th scope="col" style="width: 30%;"></th></tr></thead>
+<tbody>
+<tr><th scope="row" class="body-small" style="font-weight: 500; height: 56px;"><span style="display: flex; flex-direction: column;"><a class="fs-link" href="#top">superset for the concept of relationship types</a><span class="caption">superset</span></span></th><td class="body-small">No set</td><td class="body-small" style="text-align: right;">0</td><td></td></tr>
+<tr><th scope="row" class="body-small" style="font-weight: 500;"><a class="fs-link" href="#top">class relationship types</a></th><td class="body-small"><a class="fs-link" href="#top">superset for the concept of relationship types</a></td><td class="body-small" style="text-align: right;">0</td><td class="fs-cell"><button type="button" class="tc" aria-expanded="false">Change where class relationship types sits</button><button type="button" class="tc fs-open" aria-expanded="true">Delete class relationship types…</button></td></tr>
+<tr class="fs-cardrow"><td colspan="4">
+<section aria-labelledby="fs-sd-t" class="fs-box">
+<h4 id="fs-sd-t" tabindex="-1" class="h4">Delete class relationship types?</h4>
+<p class="body-small">Deleting class relationship types also deletes:</p>
+<ul class="fs-list"><li class="body-small">3 tags</li></ul>
+<p class="body-small">class relationship types comes with the firmware, so the next firmware install puts class relationship types back.</p>
+<p class="body-small">Nothing else is deleted.</p>
+<div class="fs-btns"><button type="button" class="btn1">Delete class relationship types</button><button type="button" class="tc">Keep class relationship types</button></div>
+</section>
+</td></tr>
+<tr><th scope="row" class="body-small" style="font-weight: 500;"><a class="fs-link" href="#top">core relationship types</a></th><td class="body-small"><a class="fs-link" href="#top">superset for the concept of relationship types</a></td><td class="body-small" style="text-align: right;">5</td><td class="fs-cell"><button type="button" class="tc" aria-expanded="false">Change where core relationship types sits</button><button type="button" class="tc" aria-expanded="false">Delete core relationship types…</button></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ isProperties }}" hint-placeholder-val="{{ false }}">
+<section class="card" aria-labelledby="fs-pp-cap" style="overflow: hidden;">
+<div class="fs-head" style="padding: var(--space-4);"><p id="fs-pp-cap" class="body-small">The fields an element of the concept <span class="fs-b">relationship type</span> can have, each as a property node.</p></div>
+<div class="fs-ln fs-note"><p class="body-small">The concept <span class="fs-b">relationship type</span> comes with the firmware, so the properties of <span class="fs-b">relationship type</span> change only while firmware safety is off.</p><button type="button" class="tc" onClick="{{ openSafety }}">Open firmware safety</button></div>
+<div class="fs-scroll">
+<table class="t">
+<thead><tr><th scope="col" class="caption fs-b" style="width: 24%;">Field name</th><th scope="col" class="caption fs-b" style="width: 18%;">JSON type</th><th scope="col" class="caption fs-b" style="width: 12%;">Required</th><th scope="col" class="caption fs-b" style="width: 23%;">Parent property</th><th scope="col" class="caption fs-b" style="width: 23%;">Takes its values from</th></tr></thead>
+<tbody>
+<tr><th scope="row" class="body-small" style="font-weight: 500;"><a class="fs-link" href="#top">alias</a></th><td class="body-small">text (<span class="mono">string</span>)</td><td class="body-small">Yes</td><td class="body-small"><a class="fs-link" href="#top">relationship type</a></td><td class="body-small">No concept</td></tr>
+<tr><th scope="row" class="body-small" style="font-weight: 500;"><a class="fs-link" href="#top">relationship type</a></th><td class="body-small">group (<span class="mono">object</span>)</td><td class="body-small">No</td><td class="body-small"></td><td class="body-small">No concept</td></tr>
+</tbody>
+</table>
+</div>
+<p class="body-small" style="margin: 0; padding: var(--space-4); border-top: 1px solid hsl(var(--border));">2 properties</p>
+</section>
+</sc-if>
+</main>
+</sc-if>
+
+<!-- ========== The element is a superset of (P7), one of firmware's own elements ========== -->
+<sc-if value="{{ onWord }}" hint-placeholder-val="{{ false }}">
+<main class="fs-main">
+<nav aria-label="Where you are" class="body-small fs-crumbs">
+<a class="tc" href="#top" style="padding: 0;">Whole graph</a><span aria-hidden="true">›</span>
+<a class="tc" href="#top" style="padding: 0;">Concepts</a><span aria-hidden="true">›</span>
+<a class="tc" href="#top" style="padding: 0;">relationship type</a><span aria-hidden="true">›</span>
+<a class="tc" href="#top" style="padding: 0;">Elements</a><span aria-hidden="true">›</span>
+<span aria-current="page" class="fs-b">is a superset of</span>
+</nav>
+<div class="fs-kind">
+<p class="body-small"><span class="fs-b">Word</span> · an element of <span class="fs-b">relationship type</span></p>
+<div class="fs-titlerow">
+<h1 class="h2">is a superset of</h1>
+<div class="fs-ctls">
+<sc-if value="{{ isRestore }}" hint-placeholder-val="{{ false }}"><button type="button" class="tc fs-open" aria-expanded="true">Restore firmware's version…</button></sc-if>
+<sc-if value="{{ wordDelete }}" hint-placeholder-val="{{ false }}"><button type="button" class="{{ deleteClass }}" aria-expanded="{{ deleteOpen }}">Delete is a superset of…</button></sc-if>
+</div>
+</div>
+<p class="body-small">A node whose data is expected to be JSON.</p>
+</div>
+
+<sc-if value="{{ isLoadBearing }}" hint-placeholder-val="{{ false }}">
+<section aria-labelledby="fs-lb-t" class="card fs-place">
+<h2 id="fs-lb-t" tabindex="-1" class="h4 fs-focus">Delete is a superset of?</h2>
+<p class="body-small">Firmware's own code needs is a superset of.</p>
+<p class="body-small">Until the next firmware install puts is a superset of back, the graph does not declare the relationship type is a superset of, and firmware's code reads is a superset of from its own list instead.</p>
+<p class="body-small">Deleting is a superset of also deletes:</p>
+<ul class="fs-list">
+<li class="body-small">core relationship types <span class="mono">HAS_ELEMENT</span> is a superset of</li>
+<li class="body-small">class relationship types <span class="mono">HAS_ELEMENT</span> is a superset of</li>
+</ul>
+<p class="body-small">is a superset of comes with the firmware, so the next firmware install puts is a superset of back.</p>
+<p class="body-small">Nothing else is deleted.</p>
+<div class="fs-btns"><button type="button" class="btn1">Delete is a superset of anyway</button><button type="button" class="tc">Keep is a superset of</button></div>
+</section>
+</sc-if>
+
+<sc-if value="{{ isRestore }}" hint-placeholder-val="{{ false }}">
+<section aria-labelledby="fs-rs-t" class="card fs-place">
+<h2 id="fs-rs-t" tabindex="-1" class="{{ rsTitleClass }}">Restore firmware's version of is a superset of?</h2>
+<p class="body-small">The firmware's version of is a superset of replaces every change made to is a superset of on this graph.</p>
+<div class="fs-btns"><button type="button" class="btn1" onClick="{{ restore }}" disabled="{{ busy }}">{{ restoreLabel }}</button><button type="button" class="tc" disabled="{{ busy }}">Keep this version</button></div>
+</section>
+</sc-if>
+
+<nav aria-label="Tabs of is a superset of" class="fs-tabs">
+<a class="fs-tab" href="#top" aria-current="page">Overview</a>
+<a class="fs-tab" href="#top">Relationships</a>
+<span style="flex: 1 1 auto;"></span>
+<a class="fs-tab" href="#top">Advanced</a>
+</nav>
+
+<sc-if value="{{ showConcepts }}" hint-placeholder-val="{{ false }}">
+<section class="card" aria-labelledby="fs-cn" style="box-sizing: border-box; max-width: var(--container-prose); padding: var(--space-2) var(--space-2) var(--space-6) var(--space-6); display: flex; flex-direction: column; gap: var(--space-3);">
+<div class="fs-head" style="padding: 0;"><h2 id="fs-cn" class="h4">Concepts is a superset of is an element of</h2><button type="button" class="tc">Add is a superset of to a concept</button></div>
+<div class="fs-ln" style="padding-right: var(--space-4);">
+<p class="body-small">An element of the concept <a class="fs-link fs-b" href="#top">relationship type</a>. Directly in: <a class="fs-link" href="#top">{{ inSet }}</a>.</p>
+<sc-if value="{{ showMoveCtl }}" hint-placeholder-val="{{ true }}">
+<button type="button" class="{{ moveClass }}" aria-expanded="{{ moveOpen }}" aria-label="{{ moveLabel }}">Move is a superset of to another set</button>
+</sc-if>
+</div>
+<div style="padding-right: var(--space-4); display: flex; flex-direction: column;">
+<p class="body-small" style="margin: 0; max-width: var(--container-prose);"><span class="fs-b">relationship type</span> is the only concept is a superset of is an element of, and every word must be an element of at least one concept. To take is a superset of out of <span class="fs-b">relationship type</span>, add is a superset of to another concept first, or delete is a superset of.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; margin-left: calc(-1 * var(--space-2));"><button type="button" class="tc">Add is a superset of to a concept</button><sc-if value="{{ isMoved }}" hint-placeholder-val="{{ false }}"><button type="button" class="tc">Delete is a superset of…</button></sc-if></div>
+</div>
+<sc-if value="{{ isMoveRefused }}" hint-placeholder-val="{{ false }}">
+<div role="alert" aria-labelledby="fs-mr-t" style="margin-right: var(--space-4); padding: var(--space-4); background: var(--tone-red-bg); border: 1px solid var(--tone-red-border); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: var(--space-1);">
+<p id="fs-mr-t" class="body fs-panel-title" style="margin: 0;">is a superset of stays in core relationship types</p>
+<div class="fs-ln"><p class="body-small">Firmware puts is a superset of in core relationship types, so is a superset of moves only while firmware safety is off.</p><button type="button" class="tc" onClick="{{ openSafety }}">Open firmware safety</button></div>
+</div>
+</sc-if>
+</section>
+</sc-if>
+</main>
+</sc-if>
+</div>
+
+<sc-if value="{{ showToast }}" hint-placeholder-val="{{ false }}">
+<div aria-live="polite" style="position: fixed; left: 0; right: 0; bottom: var(--space-6); z-index: 50; display: flex; justify-content: center; padding: 0 var(--space-4); pointer-events: none;">
+<div role="status" style="pointer-events: auto; box-sizing: border-box; max-width: 560px; padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); background: hsl(var(--foreground)); color: hsl(var(--background)); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex: none;"><path d="M3 8.5 L6.5 12 L13 4.5" style="fill: none; stroke: currentColor; stroke-width: 2;"></path></svg>
+<p class="body-small" style="margin: 0; flex: 1 1 320px;"><span style="font-weight: 600;">Saved.</span> is a superset of moved from core relationship types to class relationship types.</p>
+<a class="{{ toastLinkClass }}" href="#top" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); font-weight: 600;">See the change</a>
+<button type="button" class="{{ toastLinkClass }}" aria-label="Close the notice that is a superset of was saved" onClick="{{ closeToast }}" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); background: transparent; border: 0; cursor: pointer;">Close</button>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["light","dark"],"default":"light"},"step":{"editor":"enum","options":["ownerOn","admin","confirmOff","off","notChanged","couldNotRead","moveRefused","moved","deleteSet","properties","loadBearing","restore"],"default":"ownerOn"},"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const step = s.step || this.props.step || 'ownerOn';
+const dark = s.dark !== undefined ? s.dark : (this.props.appearance ?? 'light') === 'dark';
+const narrow = !!s.narrow;
+const is = (x) => step === x;
+const any = (...xs) => xs.indexOf(step) !== -1;
+// swFocus: "Open firmware safety" (CH330) opens the menu with focus on the switch.
+const go = (x, swFocus) => () => this.setState({ step: x, busy: false, toastClosed: false, swFocus: !!swFocus });
+const noop = () => {};
+// States 1 to 6 draw the menu open over the concept relationship type. Safety is off in states 4, 8, 9, 11 and 12.
+const menuOpen = any('ownerOn', 'admin', 'confirmOff', 'off', 'notChanged', 'couldNotRead');
+const onWord = any('moveRefused', 'moved', 'loadBearing', 'restore');
+const busy = !!s.busy && any('confirmOff', 'restore');
+const swOff = is('off');
+const swFocus = !!s.swFocus && is('ownerOn');
+const tab = is('deleteSet') ? 'sets' : is('properties') ? 'props' : 'overview';
+const cur = (t) => (tab === t ? 'page' : 'false');
+// Pressing the switch: on asks first (the confirm); off sends at once; after "Not changed" the next press asks again.
+const PRESS = { ownerOn: go('confirmOff'), off: go('ownerOn'), notChanged: go('confirmOff') };
+return {
+rootClass: 'explorer' + (dark ? ' dark' : '') + (narrow ? ' fs-narrow' : ''),
+wordmark: dark ? '/_blob/3bf593f8371ee79185a763061f8a7aa8' : '/_blob/b9d74f29681bb36c859eacf9673f966e',
+toastLinkClass: dark ? 'body-small tl-on-dark' : 'body-small tl-on-light',
+dark: dark,
+isLight: !dark,
+narrow: narrow,
+wide: !narrow,
+isOwnerOn: is('ownerOn'),
+isAdmin: is('admin'),
+isConfirmOff: is('confirmOff'),
+isOff: swOff,
+isNotChanged: is('notChanged'),
+isCouldNotRead: is('couldNotRead'),
+isMoveRefused: is('moveRefused'),
+isMoved: is('moved'),
+isDeleteSet: is('deleteSet'),
+isProperties: is('properties'),
+isLoadBearing: is('loadBearing'),
+isRestore: is('restore'),
+menuOpen: menuOpen,
+acctOpen: menuOpen ? 'true' : 'false',
+acctClass: any('ownerOn', 'admin', 'couldNotRead') && !swFocus ? 'fs-acct fs-focus' : 'fs-acct',
+role: is('admin') ? 'Admin' : 'Owner',
+hasSwitch: !is('couldNotRead'),
+swClass: any('off', 'notChanged') || swFocus ? 'fs-sw fs-focus' : 'fs-sw',
+swChecked: swOff ? 'false' : 'true',
+swDisabled: is('admin') || busy ? 'true' : 'false',
+swDescribedBy: is('admin') ? 'fs-sw-d fs-sw-a' : 'fs-sw-d',
+onHalf: swOff ? '' : 'fs-in',
+offHalf: swOff ? 'fs-in' : '',
+pressSwitch: busy ? noop : (PRESS[step] || noop),
+cfTitleClass: busy ? 'body fs-b' : 'body fs-b fs-focus',
+busy: busy,
+offLabel: busy ? 'Turning safety off…' : 'Turn safety off',
+turnOff: () => this.setState({ busy: true }),
+lineOn: !swOff && !is('couldNotRead'),
+lineOff: swOff,
+onConcept: !onWord, onWord: onWord,
+conceptCtls: any('off', 'deleteSet'),
+tabOverview: cur('overview'),
+tabSets: cur('sets'),
+tabProps: cur('props'),
+wordDelete: any('moved', 'loadBearing', 'restore'),
+deleteClass: is('loadBearing') ? 'tc fs-open' : 'tc',
+deleteOpen: is('loadBearing') ? 'true' : 'false',
+rsTitleClass: busy ? 'h4' : 'h4 fs-focus',
+restoreLabel: busy ? 'Restoring is a superset of…' : 'Restore is a superset of',
+restore: () => this.setState({ busy: true }),
+showConcepts: any('moveRefused', 'moved'),
+// After a refusal for firmware-membership the set's move control no longer shows: the same press would be refused
+// the same way (the guide's "Relationships, sets and moving an element", Refused).
+showMoveCtl: !is('moveRefused'),
+inSet: is('moved') ? 'class relationship types' : 'core relationship types',
+moveClass: is('moveRefused') ? 'tc fs-open' : 'tc',
+moveOpen: is('moveRefused') ? 'true' : 'false',
+moveLabel: is('moved') ? 'Move is a superset of out of class relationship types to another set' : 'Move is a superset of out of core relationship types to another set',
+showToast: is('moved') && !s.toastClosed,
+closeToast: () => this.setState({ toastClosed: true }),
+openSafety: go('ownerOn', true),
+goOwnerOn: go('ownerOn'),
+goAdmin: go('admin'),
+goConfirmOff: go('confirmOff'),
+goOff: go('off'),
+goNotChanged: go('notChanged'),
+goCouldNotRead: go('couldNotRead'),
+goMoveRefused: go('moveRefused'),
+goMoved: go('moved'),
+goDeleteSet: go('deleteSet'),
+goProperties: go('properties'),
+goLoadBearing: go('loadBearing'),
+goRestore: go('restore'),
+goLight: () => this.setState({ dark: false }),
+goDark: () => this.setState({ dark: true }),
+toggleNarrow: () => this.setState({ narrow: !narrow })
+};
+}
+}
+</script>
+</body>
+</html>
