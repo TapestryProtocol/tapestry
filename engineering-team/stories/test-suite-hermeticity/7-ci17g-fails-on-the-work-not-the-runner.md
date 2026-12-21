@@ -80,7 +80,7 @@ None in the concept graph: this is test infrastructure. The read under test is `
 ## Deviations
 
 - None at Implementation. Test Design's changes (CI17g's child stops the read once the count passes the bound, and the new CI17k) are ADR `test-suite-hermeticity/0005` Amendment 1, ratified at the Test Design gate.
-- The ledger row is closed in the implementation commit, before the pull request exists. Its **Done** line gets the pull request's number when it opens.
+- The ledger row is closed in the implementation commit, before the pull request exists. Its **Done** line got the pull request's number, #545, when it opened.
 
 ## Evidence
 
