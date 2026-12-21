@@ -158,6 +158,9 @@
  *   RS11 (review round 9, finding 30) set's card, reading its dry run, closes when safety comes on, moving no focus;
  *        once safety is off again, and once the held dry run answers, no card stands and no second dry run has gone:
  *        closed, not hidden (item 3)
+ *   RS12 (review round 10, finding 31) set's card closes with its control while its dry run is out; safety goes off
+ *        again; a press runs a new dry run, whose answer the card lists, and the old one's answer, a lock refusal, is
+ *        dropped (item 3: "a later press runs a new dry run")
  *
  * EXPECTED NOW (review round 2, before its fixes): RS8 fails at the panel, which goes with its control once the page
  * follows the re-read; RS9 fails at the card, which is hidden while its delete is out once its control goes, and closed
@@ -166,6 +169,8 @@
  * delete's answer kept whether or not the control is drawn when it comes. Its last step (review round 8) passes too: it
  * fails with a card showing a failure hidden, not closed, when its control goes.
  * RS11 (review round 9) passes: it fails with a card reading its dry run hidden, not closed, when its control goes.
+ * EXPECTED NOW (review round 10, before its fix): RS12 fails: the press takes the old dry run's answer and sends none of
+ * its own, so the card shows the old lock refusal with safety off.
  */
 
 const fs = require('fs');
@@ -2194,6 +2199,39 @@ test('RS11: set\'s confirm card, reading its dry run, closes when safety comes o
     if (calls(p, 'delete').length) wrong.push('nothing is deleted');
   });
   assert(wrong.length === 0, `RS11 (${SAFETY_ADR} Amendment 2, item 3; review round 9, finding 30): ${wrong.join('; ')}`);
+});
+
+test('RS12: set\'s card, closed with its control while its dry run was out: a press once safety is off again runs a new dry run, whose answer the card lists; the old one\'s answer, a lock refusal, is dropped', async () => {
+  const wrong = [];
+  const h = hold();
+  const recheck = () => {};
+  const locked = (version) => ({ role: 'owner', locked: true, on: true, version, recheck });
+  // The card's first dry run is held; the next answers as the graph does.
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck }), answers: { dry: [h, null] } }, async (p) => {
+    await openCard(p, 'set', 'RS12');
+    await calm(p);
+    await resafe(p, locked(2));
+    await calm(p);
+    assert(!deleteControl(p.env.tree, 'set') && !confirmCard(p.env.tree), `RS12: guard: safety comes on, "${fill(one('CH13'), { concept: 'set' })}" goes, and the card, reading its dry run, closes with it`);
+    await resafe(p, unlocked('owner', { version: 3, recheck }));
+    await calm(p);
+    assert(deleteControl(p.env.tree, 'set') && !confirmCard(p.env.tree) && calls(p, 'dry').length === 1, `RS12: guard: safety goes off again, the control is back, no card stands, and the first dry run is still the only one; got ${calls(p, 'dry').length}`);
+    await press(p, deleteControl(p.env.tree, 'set'), `"${fill(one('CH13'), { concept: 'set' })}"`);
+    await calm(p);
+    const reading = confirmCard(p.env.tree);
+    if (!reading || rowsOf(reading).length || panelOf(p.env.tree)) wrong.push(`the press opens the card reading, with no list and no panel, while the old dry run is out; got ${show(reading && flat(vtext(reading)).slice(0, 120))}`);
+    h.release(LOCK_CONCEPT);
+    await calm(p);
+    await calm(p);
+    await calm(p);
+    if (calls(p, 'dry').length !== 2) wrong.push(`the press runs a new dry run: the card closed with its control, so the old one belongs to a page that has changed (${SAFETY_ADR} Amendment 2, item 3: "a later press runs a new dry run"; review round 10, finding 31); got ${calls(p, 'dry').length} dry runs in all`);
+    const pan = panelOf(p.env.tree);
+    if (pan) wrong.push(`the old dry run's answer, a lock refusal, is dropped: no panel stands with safety off (review round 10, finding 31); got ${show(pan.words.slice(0, 160))}`);
+    const card = confirmCard(p.env.tree);
+    if (!card || !rowsOf(card).length || !buttonNamed(card, fill(one('CH59'), { name: 'set' }))) wrong.push(`the card lists the new dry run's answer, with "${fill(one('CH59'), { name: 'set' })}" (CH59); got ${show(card && flat(vtext(card)).slice(0, 160))}`);
+    if (calls(p, 'delete').length) wrong.push('nothing is deleted');
+  });
+  assert(wrong.length === 0, `RS12 (${SAFETY_ADR} Amendment 2, item 3; review round 10, finding 31): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

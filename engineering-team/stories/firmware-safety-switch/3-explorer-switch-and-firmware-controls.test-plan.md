@@ -307,6 +307,15 @@ Review round 9 passed. Its finding 30: ADR 0003 Amendment 2 item 3 names three k
 | Asking to confirm | RS7 | DS7 | SS7 | PS-P10 |
 | Showing a failure | RS10 | DS8 | SS13 | PS-P10 |
 
+## Cases from the review (round 10)
+
+Review round 10 passed. Its finding 31: on the concept page, a press made after a card closed with its control, while that card's dry run was still out, sent no dry run of its own. The card took the old one's answer, though ADR 0003 Amendment 2 item 3 says "a later press runs a new dry run". In the reviewer's probe that answer was a lock refusal, so the card read "Firmware safety came on after this page opened" with safety off. The owner chose to have it fixed. The fix is in the shared hook (`useConfirmDelete`), so item 3 holds as written and no amendment is needed. A card closed by the reader (Keep, Esc, the control again) still waits for the dry run out and takes its answer, as DN14 checks.
+
+Each case holds the card's first dry run, turns safety on, so the card closes with its control, then off again, and presses the control. The old dry run then answers with a lock refusal, and the next as the graph does:
+
+- **RS12 and DS10**, the concept page and a word's. The press opens the card reading; a new dry run goes, and the card lists its answer with "Delete {name}"; no panel stands. Both failed at f476d050d: the press sent no dry run, and the card showed the old lock refusal. DS10 shows a word's page, which the review didn't probe, had the same gap.
+- **SS16 and PS-P15**, the Sets and Properties tabs, the same path. Both passed at f476d050d and stand as guards: the Sets tab waits for the old dry run and then sends its own, and a property's card sends its own as it opens.
+
 ## Edge cases
 
 - [x] An answer to the switch's GET that arrives after a newer GET started is dropped. Covered by SG10's sequence.

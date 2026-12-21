@@ -143,6 +143,9 @@
  *   SS15 (review round 9, finding 30) firmware breeds' card, reading its dry run, closes when safety comes on, moving
  *        no focus; once safety is off again, and once the held dry run answers, no card stands and no second dry run
  *        has gone: closed, not hidden (item 3)
+ *   SS16 (review round 10, finding 31) firmware breeds' card closes with its control while its dry run is out; safety
+ *        goes off again; a press runs a new dry run, whose answer the card lists, and the old one's answer, a lock
+ *        refusal, is dropped (item 3: "a later press runs a new dry run")
  *
  * EXPECTED NOW (review round 2, before its fixes): SS6 fails at the panel, gone once the re-read answered; SS7 fails at
  * the card, which comes back holding its first dry run's list when safety goes off again; SS8 fails at the card, hidden
@@ -155,6 +158,7 @@
  * the kept mark left standing when the control comes back, SS14 with a send made while the control is gone left unkept.
  * SS13's last step and SS15 (review round 9) pass too: they fail with a card showing a failure, or reading its dry
  * run, hidden rather than closed when its control goes.
+ * SS16 (review round 10) passes and stands as a guard: the Sets tab already waits for the old dry run, then sends its own.
  */
 
 const fs = require('fs');
@@ -2312,6 +2316,38 @@ test('SS15: firmware breeds\' card, reading its dry run, closes when safety come
     });
   } catch (err) { wrong.push(firstLine(err.message)); }
   assert(wrong.length === 0, `SS15 (${SAFETY_ADR} Amendment 2 item 3; review round 9, finding 30): ${wrong.join('; ')}`);
+});
+
+test('SS16: firmware breeds\' card, closed with its control while its dry run was out: a press once safety is off again runs a new dry run, whose answer the card lists; the old one\'s answer, a lock refusal, is dropped', async () => {
+  const wrong = [];
+  const G = safetyOffGraph();
+  const h = hold();
+  try {
+    // The card's first dry run is held; the next answers as the graph does.
+    await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }), answers: { dry: [h, null] } }, async (p) => {
+      await openDelete(p, FB, 'SS16');
+      await calm(p);
+      await safetyOn(p, G, 2);
+      if (deleteOf(p.env.tree, FB) || confirmCard(p.env.tree)) { wrong.push(`guard: safety comes on, "${fill(W().CH111, { name: FB })}" goes, and the card, reading its dry run, closes with it`); return; }
+      await safetyOff(p, G, 3);
+      if (!deleteOf(p.env.tree, FB) || confirmCard(p.env.tree) || kinds(p, 'dry').length !== 1) { wrong.push(`guard: safety goes off again, the control is back, no card stands, and the first dry run is still the only one; got ${kinds(p, 'dry').length}`); return; }
+      await press(p, deleteOf(p.env.tree, FB), `"${fill(W().CH111, { name: FB })}"`);
+      await calm(p);
+      const reading = confirmCard(p.env.tree);
+      if (!reading || hasText(reading, W().CH58) || panelOf(p.env.tree)) wrong.push(`the press opens the card reading, with no list and no panel, while the old dry run is out; got ${show(reading && flat(vtext(reading)).slice(0, 120))}`);
+      h.release(refused(409, 'firmware-node', { input: 'set' }));
+      await calm(p);
+      await calm(p);
+      await calm(p);
+      if (kinds(p, 'dry').length !== 2) wrong.push(`the press runs a new dry run (${SAFETY_ADR} Amendment 2 item 3: "a later press runs a new dry run"; review round 10, finding 31); got ${kinds(p, 'dry').length} dry runs in all`);
+      const pan = panelOf(p.env.tree);
+      if (pan) wrong.push(`the old dry run's answer, a lock refusal, is dropped: no panel stands with safety off (review round 10, finding 31); got ${show(pan.words.slice(0, 160))}`);
+      const card = confirmCard(p.env.tree);
+      if (!card || !hasText(card, W().CH58) || !buttonNamed(card, fill(W().CH59, { name: FB }))) wrong.push(`the card lists the new dry run's answer, then CH58, with "${fill(W().CH59, { name: FB })}" (CH59); got ${show(card && flat(vtext(card)).slice(0, 160))}`);
+      if (kinds(p, 'delete').length) wrong.push('nothing is deleted');
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `SS16 (${SAFETY_ADR} Amendment 2 item 3; review round 10, finding 31): ${wrong.join('; ')}`);
 });
 
 async function run() {

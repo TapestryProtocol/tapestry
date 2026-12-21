@@ -174,6 +174,9 @@
  *        500 is met with the control drawn; safety on closes the card, moving no focus (item 5: a new send starts unkept)
  *   PS-P14 (review round 5, finding 24) a 500 met with the control drawn; Try again; safety on while the retry is out
  *        keeps the card, reading CH184; the retry's 500 then stands until Esc puts focus on the card's head (items 2, 5)
+ *   PS-P15 (review round 10, finding 31) alias's card closes with its control while its dry run is out; safety goes off
+ *        again; a press runs a new dry run, whose answer the card lists, and the old one's answer, a lock refusal, is
+ *        dropped (item 3: "a later press runs a new dry run")
  *
  * EXPECTED NOW (review round 2, before its fixes): PS-P8 fails at the panel, gone with the card once safety comes back
  * on; PS-P9 at the card, closed while its delete was out, and so at the refusal's panel and the removed answer's focus.
@@ -187,6 +190,7 @@
  * at the card, which closes while its retried delete is out, since ConfirmPropertyDelete reports the retry as reading.
  * PS-P10's last step (review round 9) passes: it fails with a card reading its dry run or showing a failure hidden,
  * not closed, when its control goes.
+ * PS-P15 (review round 10) passes and stands as a guard: each card sends its own dry run as it opens.
  */
 
 const fs = require('fs');
@@ -2753,6 +2757,35 @@ test('PS-P14: a 500 met with the control drawn, then Try again: safety on while 
     }
   });
   assert(wrong.length === 0, `PS-P14 (${SAFETY_ADR} Amendment 2, items 2, 4 and 5; review round 5, finding 24): ${wrong.join('; ')}`);
+});
+
+test('PS-P15: alias\'s card, closed with its control while its dry run was out: a press once safety is off again runs a new dry run, whose answer the card lists; the old one\'s answer, a lock refusal, is dropped', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const h = hold();
+  // The card's first dry run is held; the next answers as the graph does.
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers: { dry: [h, null] } }, async (p) => {
+    await press(p, deleteControls(p.env.tree, 'alias', rel)[0], `"${deleteName('alias', rel)}"`);
+    await calm(p);
+    await resafe(p, { role: 'owner', version: 2 });
+    await calm(p);
+    assert(!deleteControls(p.env.tree, 'alias', rel).length && !rowCardIn(p.env.tree), `PS-P15: guard: safety comes on, "${deleteName('alias', rel)}" goes, and the card, reading its dry run, closes with it`);
+    await resafe(p, unlocked('owner', { version: 3 }));
+    await calm(p);
+    assert(deleteControls(p.env.tree, 'alias', rel).length && !rowCardIn(p.env.tree) && calls(p, 'dry').length === 1, `PS-P15: guard: safety goes off again, the control is back, no card stands, and the first dry run is still the only one; got ${calls(p, 'dry').length}`);
+    await press(p, deleteControls(p.env.tree, 'alias', rel)[0], `"${deleteName('alias', rel)}"`);
+    h.release(refused(409, 'firmware-concept', { input: 'property' }));
+    await calm(p);
+    await calm(p);
+    await calm(p);
+    if (calls(p, 'dry').length !== 2) wrong.push(`the press runs a new dry run (${SAFETY_ADR} Amendment 2, item 3: "a later press runs a new dry run"; review round 10, finding 31); got ${calls(p, 'dry').length} dry runs in all`);
+    const pan = panelOf(rowCardIn(p.env.tree));
+    if (pan) wrong.push(`the old dry run's answer, a lock refusal, is dropped: no panel stands with safety off (review round 10, finding 31); got ${show(pan.words.slice(0, 160))}`);
+    const card = confirmCardOf(p.env.tree, 'alias');
+    if (!card || !buttonNamed(card, fill(W().CH59, { name: 'alias' }))) wrong.push(`the card lists the new dry run's answer, with "${fill(W().CH59, { name: 'alias' })}" (CH59); got ${show(rowCardIn(p.env.tree) && flat(vtext(rowCardIn(p.env.tree))).slice(0, 160))}`);
+    if (calls(p, 'remove').length) wrong.push('nothing is deleted');
+  });
+  assert(wrong.length === 0, `PS-P15 (${SAFETY_ADR} Amendment 2, item 3; review round 10, finding 31): ${wrong.join('; ')}`);
 });
 
 // ── runner ──
