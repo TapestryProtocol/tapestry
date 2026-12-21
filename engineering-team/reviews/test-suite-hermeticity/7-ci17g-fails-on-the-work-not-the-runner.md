@@ -204,3 +204,46 @@ The five non-blocking findings are wording in the records. AC5 is still open: th
 ## On PASS (same commit)
 - [ ] Story `**Status:**` flipped to `Done`: left to the main session, at the coordinator's instruction. This file isn't committed either, for the same reason.
 - [x] Completion detection: left to the main session, and reported in the chat, not here.
+
+---
+
+## Round 2
+
+**Date:** 2026-12-21
+**Diff:** `git show 196258ef6`, one commit on top of round 1's `fd5ced1eb`. It changes four record files and nothing in `src/` or `test/` (`git diff --stat 196258ef6^ 196258ef6 -- src test` is empty). So I ran no suite, apart from one mutant to check a new claim (below).
+
+### Round 1's findings, checked
+
+| Round 1 | The line that now addresses it | Holds |
+|---|---|---|
+| **1,** "zero, or a constant" fails the lower bound | ADR 0005 `:50`: such a count fails the lower bound "if it stays under that, as zero does. A constant at or above it would pass; CI17k … catches that" | **Yes.** In its paragraph, "pass" means the lower bound, and that is right. The test plan's new edge case that goes with it overstates (R2-N1) |
+| **2,** the AC1 logs don't show 478,130 | Story `:98`: "The suite doesn't print the count on a pass. The rule is deterministic, and the call alone counted 478,130 on idle performance cores (`cost-runs.log`), and again on busy efficiency cores in Review round 1's runs." Test plan `:49`: the idle log "was overwritten by the busy run after it, which used the same name", and points to `real-nostop.log` | **Yes.** `cost-runs.log` has one `"searchEntries":478130`, and my `ecore-call.log` has three. `ac1-ecore-busy-1.log` has none. `run-mutants.sh` writes `mutant-$mode.log` whatever the cores, so the overwrite account fits the script. `real-nostop.log` is the idle stop-removed run on the committed code |
+| **3,** "31 of 31" | ADR 0005 `:156`: "32 of 32, with Amendment 1's CI17k" | **Yes** |
+| **4,** the red run's commit | Test plan `:78`: "on the ADR commit `8b375a4e6` … (after the branch was rebased onto `staging`, that commit is `f13751161`, with the same `src/` and `test/`)" | **Yes.** `8b375a4e6` is the pre-rebase ADR commit (`adr: 0005 …`), and `git diff 8b375a4e6 f13751161 -- src test` is empty |
+| **5,** "A fan-out of 10,000 sets" | ADR 0001 `:261`: the bracket now reads "[Amendment 3: CI17g, whose fan-out is 20,000 sets, now pins that stop …]" | **Yes.** CI17g builds SA over 20,000 sets (`concept-integration.test.js:2077`). The old sentence stands, annotated, as Decision 3 does for the rest of Amendment 1 |
+
+### Quality gates
+
+- [x] **`bash scripts/harness-lint.sh`** at `196258ef6`: `harness-lint: clean (0 violations)`. The round-1 L1 cleared once the story was set to Done (story `:3`).
+- [x] **One mutant,** to test the new edge case (R2-N1): the `+= 1` dropped, and `searchEntries = 2000000` written once at the end. It ran in the same scratch copy, through the safe wrapper, with `safebin:` 0. Result: 30 passed, 2 failed. CI17g says "the searches ran past their budget: they had added 2,000,000 search entries, past 1,004,000 … when the child stopped the read there", and CI17k counted 2,000,000 and 2,000,000. The copy's rule was restored to HEAD's afterwards.
+
+### Findings (round 2)
+
+#### Blocking
+None.
+
+#### Non-blocking
+
+1. **R2-N1 — The new edge case covers too many constants.** `engineering-team/stories/test-suite-hermeticity/7-ci17g-fails-on-the-work-not-the-runner.test-plan.md:35` says: "A constant count at or above 220,011: CI17g's bounds pass, so CI17g alone can't tell it from a real count."
+   - That is true only up to 1,004,000. Above that, the child's setter throws on the single write, and CI17g fails with "ran past their budget" (my 2,000,000 mutant, above).
+   - Optional: "A constant count from 220,011 to 1,004,000".
+
+#### Harness friction
+1. None.
+
+### Verdict (round 2)
+**PASS**
+
+All five round-1 findings are fixed, and each fix's new claims check out. One new wording slip came in: the test plan's edge case covers constants above the upper bound, which CI17g in fact fails. It is non-blocking. No code changed, and harness-lint is clean. AC5 still waits on the pull request's own CI run.
+
+**After round 2 (main session):** R2-N1 was fixed in the commit that records this section, with the wording above: the test plan's edge case now reads "A constant count from 220,011 to 1,004,000", and notes that a constant above that fails CI17g. Nothing else changed.

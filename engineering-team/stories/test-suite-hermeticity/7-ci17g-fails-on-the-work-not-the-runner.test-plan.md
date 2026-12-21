@@ -32,7 +32,7 @@ All the tests are in `test/operations/graph/concept-integration.test.js`, which 
 
 - [x] **The rule takes no `counts`** (today): CI17g and CI17k fail with "it counted null", naming Decision 1.
 - [x] **A count wired to nothing** (always 0): CI17g fails on its lower bound, with "the count isn't counting the searches". CI17k fails too, with 0 and 0.
-- [x] **A constant count at or above 220,011:** CI17g's bounds pass, so CI17g alone can't tell it from a real count. CI17k fails it. Found at Review round 1, whose mutant reporting 500,000 failed CI17k only.
+- [x] **A constant count from 220,011 to 1,004,000:** CI17g's bounds pass, so CI17g alone can't tell it from a real count. CI17k fails it. Found at Review round 1, whose mutant reporting 500,000 failed CI17k only. Above 1,004,000, the child's setter throws on the write and CI17g fails (Review round 2's mutant writing 2,000,000).
 - [x] **A count of children alone**, leaving out far ends and routes marked done: CI17g's bounds pass (the count is lower but still above 220,011). CI17k fails with 31 and 65. That's why CI17k exists.
 - [x] **The stop removed:** CI17g fails at 1,004,001, both on idle performance cores and on busy efficiency cores, well before the 10 s stop. CI17k fails with 41 against 32.
 - [x] **A slow, busy machine:** CI17g reads no time, so its verdict is the same on any machine short of the 10 s stop. With the candidate count, the suite passed 32 of 32 on busy efficiency cores in 65 s.
