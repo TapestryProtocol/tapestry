@@ -34,6 +34,8 @@ tapestry <group> <operation> --help
 tapestry <group> <operation> --name value
 tapestry <group> <operation> --name-file <path>   # the value from a file; --name-file - for standard input
 tapestry --all-pages <group> <operation> …         # an operation that takes a cursor: every page in one answer
+tapestry --file-body <path> <group> <operation> …  # an operation whose body is a file (--file-body - for stdin)
+tapestry --output <path> <group> <operation> …     # an operation that answers with a file (--overwrite to replace)
 ```
 
 The key can also come from `--key-file <path>` or `TAPESTRY_KEY_FILE`, from `TAPESTRY_SECRET_KEY`, or from a signer command of your own (`TAPESTRY_SIGNER` with `TAPESTRY_PUBKEY`), which gets the unsigned sign-in event on stdin and prints the signed one. The key signs only the instance's sign-in challenge, and the CLI never stores, prints or sends it. If a run picks a profile, with `--profile` or `TAPESTRY_PROFILE`, the profile is its only key source, and `tapestry key new` makes `keys/<name>` for it.
@@ -41,7 +43,32 @@ The key can also come from `--key-file <path>` or `TAPESTRY_KEY_FILE`, from `TAP
 - **Exit codes,** as with the internal command: 0 answered, 1 refused, 2 usage, 3 failed.
 - **A concept the owner protects.** A write refused `protected-concept` would have changed a concept the owner protects. Stop, ask the owner for a ruling that names the concepts in the refusal's `concepts`, then run the same command again with `--ruling <key>`. `import nostr` and `export nostr` hold only the items that would change one: each answers outcome `protected`, with its `concepts`, and the rest of the call goes on. The skill (`skill/SKILL.md`) says more.
 - **An operation that is the owner's only.** `lifecycle restore`, `migrate`, `seed-firmware`, `upload-backup` and `download-backup`, and `import file`, are the owner's alone: an admin's list leaves them out, and a call is refused 403, `Only the owner can do this.`, with nothing run. Stop, tell the owner what you meant to run and why, and leave it to them.
-- **Output:** stdout holds only the instance's JSON answer, or, with `--all-pages`, one document that holds each page's `data`.
+- **Output:** stdout holds only the instance's JSON answer, with `--all-pages` one document that holds each page's `data`, or, for an operation that answers with a file without `--output`, the file's raw bytes.
+
+## Sending and receiving files
+
+Some operations carry a whole file rather than JSON, marked in the instance's listing (check `tapestry <group> <operation> --help`):
+
+- **Sending a file body.** Put `--file-body <path>` before the command, or `--file-body -` to stream standard input:
+
+```
+tapestry --file-body backup.tar lifecycle upload-backup
+tapestry --file-body - import file --dryRun < tapestry.json
+```
+
+  The CLI streams the file with the operation's declared content type without buffering it in memory, and sends any other inputs in the query string. Missing, empty (0-byte), or over-limit files, terminals on standard input, and files in `TAPESTRY_HOME` or any key file are refused with exit 2 before anything is uploaded.
+- **Receiving a file answer.** Put `--output <path>` before the command to save to disk, or pipe stdout (or give `--output -`). Writing a file directly to a terminal is refused with exit 2:
+
+```
+tapestry --output backup.tar lifecycle download-backup --backup <id>
+tapestry --output backup.tar --overwrite lifecycle download-backup --backup <id>
+tapestry lifecycle download-backup --backup <id> > backup.tar
+```
+
+  When you redirect stdout, check the exit code: on a refusal (exit 1) the file holds the instance's JSON refusal, as stdout always does. `--output` writes nothing on a refusal.
+
+  With `--output <path>`, the CLI streams into a temporary file (mode `0600`) beside `<path>`, checks the byte count against what the instance declared, and renames it into place only once complete. An answer that declares no length and isn't sent chunked is refused (exit 3) and nothing is saved, since a cut-off copy of it would look whole. An existing target file is never overwritten unless `--overwrite` is given, and a failed or interrupted transfer, or one stopped with Ctrl-C (SIGINT) or SIGTERM, removes the temporary file and leaves `<path>` untouched. On success, stdout prints a JSON summary (`{ "success": true, "file", "bytes", "contentType" }`).
+- **Timeouts, redirects and errors.** `TAPESTRY_TIMEOUT` measures silence (no bytes moving) during a transfer, so a large active transfer is not cut off. After the last byte of an upload it also counts the wait for the answer, while the instance checks what it received: for a backup of several GiB that check can take minutes, so raise `TAPESTRY_TIMEOUT` (in seconds) for large uploads. Redirects are never followed (exit 3), wrong content types fail without writing the target (exit 3), and a JSON refusal from the instance prints on stdout with exit 1. An instance that refuses a file while it is still being sent closes the connection early, and its refusal can be lost: the CLI then says the connection closed while the file was being sent and that the instance probably refused it, exits 3, and names the operation's `--help`, which lists its refusals.
 
 ## Every page in one call
 

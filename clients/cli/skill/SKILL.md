@@ -83,6 +83,8 @@ An instance on your own machine is at `http://localhost:<port>`. To the CLI, `ht
 
 A file is read as UTF-8, and other bytes are a usage error. A byte order mark at the start and one line ending at the end are dropped, and the rest is sent as written. One value holds at most 16,777,216 bytes. Give each input one way: `--steps` with `--steps-file` is refused, and only one file form may read standard input. A file in the CLI's home, or any key file the CLI is given, isn't sent, even on standard input. A value you type is always sent as typed, so text you were given, put in a typed value, can't make the CLI read a file.
 
+For an operation whose body is a whole file (its `--help` shows a `Body: file` line), pass `--file-body <path>` before the command, or `--file-body -` to stream standard input; files in the CLI's home or any key file are never sent. For an operation that answers with a file (its `--help` shows a `File answer` line), pass `--output <path>` before the command (add `--overwrite` to replace an existing file) to save atomically via a temporary file, or pipe stdout; writing a file to a terminal is refused (exit 2). During a file transfer, `TAPESTRY_TIMEOUT` measures silence between chunks rather than total transfer duration.
+
 No one operation says whether the graph is sound. Start with the checks in the rules group: each one's help says what it covers, what it leaves out, and which other check covers that.
 
 The instance checks every input, so you can't skip a rule from here, and you needn't guess at types: a wrong input comes back as a refusal that names it.

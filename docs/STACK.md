@@ -42,7 +42,7 @@ The firmware agreed in December keeps the rules R0 to R11, plus three rules of t
 - Several callers that run as one OS user each get a key: a home each, or a named profile each in one home (`--profile <name>` or `TAPESTRY_PROFILE`; `tapestry key new --profile <name>`, `tapestry key list`; `clients/cli/src/identity.js`). A picked profile is the run's only key source.
 - Any input's value can come from a file, `--<input>-file <path>`, or from standard input, `--<input>-file -` (ADR graph-operations-first-slice/0115).
 - The internal `tapestry` (`bin/tapestry.js`) runs inside the container with no sign-in.
-- Not built: sending and receiving files through the external CLI. `download-backup` answers with a tar file, `upload-backup` and `import file` take a file as their body, and the CLI sends JSON and reads only a JSON object (`clients/cli/src/instance.js`).
+- Sending and receiving files through the external CLI (ADR graph-operations-first-slice/0130): `--file-body <path|->` streams a file body for operations that declare `body.file` (such as `lifecycle upload-backup` and `import file`), and `--output <path|->` (with optional `--overwrite`, or piped stdout) streams file answers atomically for operations that declare `result.file` (such as `lifecycle download-backup` and `export file`). Transfer transport sits in `clients/cli/src/files.js`, called by `clients/cli/src/instance.js`.
 
 ### Skills layer
 
