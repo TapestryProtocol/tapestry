@@ -1,6 +1,6 @@
 # Story 1: A word's readiness checklist on Node reduction
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-20
 **Type:** Feature
 
@@ -106,4 +106,4 @@ Implementation, 2026-12-20. Judgment calls the ADR and its Amendment 1 leave ope
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction/0001-readiness-checklist.md`
 - Test plan: `engineering-team/stories/node-reduction/1-readiness-checklist.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/node-reduction/1-readiness-checklist.md` (PASS, 2026-12-20)
