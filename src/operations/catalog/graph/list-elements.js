@@ -13,6 +13,11 @@
  * With `sets`, each element of the page carries the sets of the listed walk that hold it directly, read in one more
  * statement over the page's keys, walking back up to the listed concept or set (ADR tapestry-explorer-read/0003
  * Decision 2). The walk, the count, the order and the paging stay _walk.js's.
+ *
+ * With `sets`, each set also says what always stops a take-out from it (`removeRefused`) and a move out of it
+ * (`moveRefused`), and a concept's listing what stops every add to it (`addRefused`): each the operation's own first
+ * refusal, in its order, from _locks.js's bulk reads, whose number doesn't depend on the page (story
+ * concept-sets-workspace #2, ADR concept-sets-workspace/0002 Decisions 1–9 and Amendment 1). They read no point of view.
  */
 
 const graph = require('../../graph');
@@ -23,6 +28,9 @@ const { KEY_PATTERN } = require('./_nodes');
 // Decision 2; ADR graph-operations-first-slice/0065 Decision 4), and the order of an element's sets, shared with the
 // reads of one word (ADR tapestry-explorer-read/0005 Decision 1).
 const { types, countElements, pageOf, setsByElement } = require('./_walk');
+// What always stops a take-out, a move or an add: the operations' own checks, in their order (ADR
+// concept-sets-workspace/0002 Decision 7).
+const L = require('./_locks');
 
 const READ = 'graph list-elements';
 const KEY = new RegExp(KEY_PATTERN);
@@ -50,6 +58,11 @@ function setsOf(T, fromConcept) {
               elementId(s) = elementId(top) AS listed`;
 }
 
+// ADR concept-sets-workspace/0002 Decision 1 (and Amendment 1, item 2): each in its operation's order.
+const REMOVE_REFUSED = ['tag-node', 'made-elsewhere', 'reserved-key', 'not-a-set', 'last-concept', 'firmware-membership', 'author-claim'];
+const MOVE_REFUSED = ['tag-node', 'made-elsewhere', 'not-a-set', 'properties-set', 'firmware-membership', 'author-claim'];
+const ADD_REFUSED = ['reserved-key', 'no-superset', 'made-elsewhere'];
+
 const ELEMENT = {
   type: 'object',
   required: R.NODE.required,
@@ -61,10 +74,12 @@ const ELEMENT = {
       description: 'With sets: each set of the listed walk that holds it directly, once; the listed superset or set first, then by name',
       items: {
         type: 'object',
-        required: ['tapestryKey', 'name'],
+        required: ['tapestryKey', 'name', 'removeRefused', 'moveRefused'],
         properties: {
           tapestryKey: { type: 'string', nullable: true, description: "The set's tapestryKey; null when it has none or the placeholder {}" },
           name: { type: 'string', nullable: true, description: 'Its name; null when it has none' },
+          removeRefused: { type: 'string', nullable: true, enum: [...REMOVE_REFUSED, null], description: 'What graph remove-from-concept refuses every time, taking the element out of the listed concept with this set as set: tag-node, made-elsewhere, reserved-key, not-a-set, last-concept, firmware-membership or author-claim; null when nothing here always stops it, or the set has no tapestryKey' },
+          moveRefused: { type: 'string', nullable: true, enum: [...MOVE_REFUSED, null], description: "What graph move-element refuses every time, moving the element with this set as from into a set that keeps the element's concepts: tag-node, made-elsewhere, not-a-set, properties-set, firmware-membership or author-claim; null when nothing here always stops it, or the set has no tapestryKey" },
         },
       },
     },
@@ -86,13 +101,14 @@ module.exports = {
     "The elements of a concept (`concept`, its header's tapestryKey): every node its class thread reaches, through its sets and the sets below them, each once. Or those of a set (`set`, a set's or a superset's tapestryKey): its own and those of the sets below it. With `direct`, only those directly under the superset or the set. A node that only names the concept in its z tag is listed once it is wired.",
     "Read from a point of view: the owner's by default. An element counts when it has no author, when its author is the instance's assistant or its owner, or when the owner's web of trust scores its author above the verified cutoff (GrapeRank's influence, above VERIFIED_FOLLOWERS_INFLUENCE_CUTOFF). `pov=everyone` counts every author's claims. The answer says how many the point of view kept and left out, across the whole list.",
     'Each element comes as { tapestryKey, name, address, author, own }, up to `limit` a page in tapestryKey order. Pass the answer\'s `cursor` to get the next page; it is null on the last. A cursor works only with the inputs that gave it.',
-    "With `sets`, each element also carries `sets`: each set of the listed walk that holds it directly, once, as { tapestryKey, name }. For a concept, the walk's sets are its superset and every set below it; for a set, the set and every set below it. The listed concept's superset, or the listed set, comes first when it holds the element, then the rest by name from A to Z without case, then as written, then by tapestryKey. A set keyed {} or with no key answers a null tapestryKey. Sets are structure, whoever wrote them; `sets` changes no row, no order, no count and no page.",
+    "With `sets`, each element also carries `sets`: each set of the listed walk that holds it directly, once, as { tapestryKey, name, removeRefused, moveRefused }. For a concept, the walk's sets are its superset and every set below it; for a set, the set and every set below it. The listed concept's superset, or the listed set, comes first when it holds the element, then the rest by name from A to Z without case, then as written, then by tapestryKey. A set keyed {} or with no key answers a null tapestryKey. Sets are structure, whoever wrote them; `sets` changes no row, no order, no count and no page.",
+    "With `sets`, each set also says what always stops a change to it, as the operation itself would refuse it, first refusal first. `removeRefused` is what `graph remove-from-concept` refuses taking the element out of the listed concept with this set as `set` (for a set's listing, judged for every concept reaching the set: a refusal of the concept itself only when each of them gives it): the element itself (`tag-node`, `made-elsewhere`), the concept (`reserved-key`, or `made-elsewhere` for a concept header taken out of a concept another operation makes), the set (`not-a-set`), the rule that every node keeps a concept (`last-concept`), then whose claim the membership is (`firmware-membership`, `author-claim`). `moveRefused` is what `graph move-element` refuses moving the element with this set as `from`, into any set that keeps its concepts: `tag-node`, `made-elsewhere` (a concept header never moves), `not-a-set`, `properties-set`, then `firmware-membership` or `author-claim` over the set's own links. A move into a set that would take the element out of a concept or into one can be refused for that target's sake, and neither field says so; nor do they say what depends on the call's other inputs or on the rest of the graph (`other-concept`, `different-concepts`, a target's checks, JSON that can't be read). The firmware reason follows the owner's firmware safety switch: with safety off no set says `firmware-membership`, and the next check answers. A concept's listing with `sets` also says `addRefused`: what `graph add-to-concept` refuses every add to the concept with (`reserved-key`, `no-superset`, `made-elsewhere`), or null; a set's listing doesn't. The reasons are facts of structure, the same from every point of view, and a snapshot: a write in between can change them.",
   ].join('\n\n'),
   inputs: {
     concept: { schema: { type: 'string', pattern: KEY_PATTERN }, description: "A concept header's tapestryKey: list the concept's elements" },
     set: { schema: { type: 'string', pattern: KEY_PATTERN }, description: "A set's or a superset's tapestryKey: list its elements, and those of the sets below it" },
     direct: { schema: { type: 'boolean', default: false }, description: 'Only the elements directly under the superset or the set, not those in the sets below it' },
-    sets: { schema: { type: 'boolean', default: false }, description: 'Add each element\'s sets: the sets of the listed walk that hold it directly' },
+    sets: { schema: { type: 'boolean', default: false }, description: 'Add each element\'s sets: the sets of the listed walk that hold it directly, each saying what always stops a take-out from it (removeRefused) or a move out of it (moveRefused); a concept\'s listing also says what stops every add (addRefused)' },
     pov: R.POV_INPUT,
     limit: R.LIMIT_INPUT,
     cursor: R.CURSOR_INPUT,
@@ -111,6 +127,7 @@ module.exports = {
         leftOut: { type: 'integer', minimum: 0, description: 'How many it left out, across the whole list' },
         elements: { type: 'array', items: ELEMENT, description: 'This page of the elements, in tapestryKey order' },
         cursor: { type: 'string', nullable: true, description: 'Pass it as cursor for the next page; null on the last' },
+        addRefused: { type: 'string', nullable: true, enum: [...ADD_REFUSED, null], description: "With sets, for a concept's listing only: what graph add-to-concept refuses every add to the concept with: reserved-key, no-superset or made-elsewhere; null when nothing about the concept stops an add" },
       },
     },
   },
@@ -172,9 +189,19 @@ module.exports = {
     const rows = await read(pageOf(T, walk, limit + 1), { ...params, after });
     const page = R.pageOf(rows, limit, (last) => R.encodeCursor(READ, scope, last.tapestryKey));
     const elements = page.items.map((r) => R.nodeOf(r, pov.own));
-    if (withSets && elements.length) {
-      const held = setsByElement(await read(setsOf(T, !!concept), { key, keys: elements.map((e) => e.tapestryKey) }));
-      for (const e of elements) e.sets = held.get(e.tapestryKey) || [];
+    let addRefused;
+    if (withSets && (elements.length || concept)) {
+      const held = elements.length ? setsByElement(await read(setsOf(T, !!concept), { key, keys: elements.map((e) => e.tapestryKey) })) : new Map();
+      // ADR concept-sets-workspace/0002 Decisions 1 and 6: every set's reasons, and the concept's add refusal, at once.
+      const locks = await L.lockReasons(read, { concept, set, held });
+      for (const e of elements) {
+        const reasons = locks.reasons.get(e.tapestryKey) || new Map();
+        e.sets = (held.get(e.tapestryKey) || []).map((s) => {
+          const r = (s.tapestryKey && reasons.get(s.tapestryKey)) || { removeRefused: null, moveRefused: null };
+          return { ...s, removeRefused: r.removeRefused, moveRefused: r.moveRefused };
+        });
+      }
+      addRefused = locks.addRefused;
     }
     return {
       concept,
@@ -185,6 +212,7 @@ module.exports = {
       leftOut: Math.max(0, seen - kept),
       elements,
       cursor: page.cursor,
+      ...(concept && withSets ? { addRefused } : {}),
     };
   },
 };

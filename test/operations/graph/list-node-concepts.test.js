@@ -227,7 +227,10 @@ test('NC5: Squeaky, in toy\'s superset and four of its sets: one concept, the su
   assert(row && Array.isArray(row.sets) && row.sets.length === 5, `guard: list-elements gives Squeaky's five sets in toy; got ${el.status} ${show(row).slice(0, 400)}`);
   const d = ok(a, 'squeaky');
   compare(d, seed, 'squeaky');
-  assert(same(d.concepts[0].sets, row.sets), `the sets as list-elements orders an element's sets (${ADR} Decision 1: setsByElement, shared); got ${show(d.concepts[0].sets)}, list-elements ${show(row.sets)}`);
+  // list-elements' sets also carry their lock reasons (ADR concept-sets-workspace/0002 Decision 1); the sets and their
+  // order are what this holds.
+  const bare = row.sets.map((x) => ({ tapestryKey: x.tapestryKey, name: x.name }));
+  assert(same(d.concepts[0].sets, bare), `the sets as list-elements orders an element's sets (${ADR} Decision 1: setsByElement, shared); got ${show(d.concepts[0].sets)}, list-elements ${show(bare)}`);
   const child = spawnSync(process.execPath, ['-e', `process.stdout.write('RESULT:' + JSON.stringify({ walk: typeof require(${JSON.stringify(WALK)}).setsByElement }))`], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp(`${NAME}-walk-`)) });
   const x = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
   assert(x && x.walk === 'function', `_walk.js exports setsByElement, moved from list-elements.js unchanged (${ADR} Decision 1); it is ${show(x && x.walk)}`);

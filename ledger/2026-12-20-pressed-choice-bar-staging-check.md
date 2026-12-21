@@ -3,8 +3,8 @@
 **Id:** 2026-12-20-pressed-choice-bar-staging-check
 **Type:** cleanup
 **Opened:** 2026-12-20 (`tapestry-explorer-read` #10, review round 1, finding 4)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-20, by the records PR after TapestryProtocol/tapestry#533; the result is in the story's Deviations
 
 Story `tapestry-explorer-read` #10 reads Done at its review, but its fourth criterion can only be checked after the merge to `staging`: a pressed choice held while its count reads shows its bar, seen in Light and in Dark. No review round can make that check, because the Reviewer has no browser.
 
