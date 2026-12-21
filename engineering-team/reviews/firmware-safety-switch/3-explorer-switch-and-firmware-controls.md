@@ -1384,3 +1384,120 @@ None.
   - W2 and W5 show DS8's other checks run. C2 and C5 show RS10's earlier checks still run with the new step after them.
 - **New:** finding 30. Item 3's "closed, not hidden" is pinned by no case in two places: a card reading its dry run, on any page, and a card showing a failure, on the Sets and Properties tabs. It predates the round and doesn't block: the code does what item 3 says on every path probed.
 - **The story's Status** stays Done, as the brief asked. For the owner at this gate: Amendment 2 with item 5, and deviations 1 to 4, with deviation 3 as reworded.
+
+## Round 10
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-21
+**Diff:** `git diff f05da3a49..d6a9e5655`: one commit, 5 files, +166 −8. HEAD is d6a9e5655 on branch `A12.15.c-explorer-switch`. No code changed. The copy has no `.git`, so I read the commit as the brief's patch.
+- d6a9e5655, tests and the test plan, for finding 30:
+  - a last step in PS-P10, for each of its three kinds (`test/tapestry-explorer-properties.test.js:2600-2612`), with its name (`:2581`), header lines (`:163-166`) and EXPECTED NOW note (`:188-189`);
+  - a last step in SS13 (`test/tapestry-explorer-sets-change.test.js:2241-2244`), with its name (`:2221`) and header lines (`:137-140`);
+  - SS15 (`:2286-2315`), with its header line (`:143-145`); one EXPECTED NOW note covers both (`:156-157`);
+  - RS11 (`test/tapestry-explorer-rename-delete-concept.test.js:2167-2197`), with its header line (`:158-160`) and note (`:168`);
+  - DS9 (`test/tapestry-explorer-delete-node.test.js:1689-1732`), with its header line (`:113-115`) and note (`:124-125`);
+  - the test plan's PS-P10 entry (`3-explorer-switch-and-firmware-controls.test-plan.md:248`) and its "Cases from the review (round 9)", with the table of kind × page (`:296-308`).
+
+### What I ran
+
+Same rules as rounds 1 to 9: no `npm test`, every run through `safe-run-in.sh` in `copy-review10`, and scripts, backups and probes in `scratchpad/review-c10/`. Each probe file went into the copy's `test/` as `zz-r10probe*.test.js` for its run only, and was deleted straight after.
+- **The copy is round 9's checked copy plus this commit.**
+  - `diff -rq` against `copy-review9` finds the patch's five files and nothing else. This review file is byte for byte as round 9 left it.
+  - The patch, reversed, gives all five files byte for byte as round 9's copy.
+  - After every bite and probe, the copy still differs from round 9's in those five files alone, each bitten file matches its backup and round 9's copy, and `test/` holds no `zz-` file.
+- **Suites at HEAD.**
+  - The four story suites, run twice: delete-node 24 of 24, rename-delete-concept 39 of 39, sets-change 31 of 31, properties 41 of 41, the same on both runs. RS11, DS9, SS15, SS13 and PS-P10 pass on both.
+  - The other five of round 9's nine, once: description-optional 18 of 18, edit-word 22 of 22, move-element 14 of 14, place-node 22 of 22, values 15 of 15.
+- **Bites** (table below). Round 9's six went across the nine suites; the rest ran on their own page's suite. Each file was restored and compared byte for byte.
+- **Probes** H and H2 (table below), new.
+- **Not run:**
+  - the scoped gate. The brief's worktree run: `Overall: PASS — 5265 passed, 0 failed, 21 skipped across 355 suites · record tmp/gate-runs/20261221T163140Z-34911-c332.json`. That is round 9's 5262 plus RS11, DS9 and SS15; the last steps in PS-P10 and SS13 add no case. In a copy without `.git` the gate shows 4 known failures;
+  - harness-lint, since the copy has no `.git`. The brief reports it clean after the commit;
+  - Playwright's suite. No code changed.
+
+### Bite checks (round 10)
+
+Round 8's and 9's bites keep their names. W7, C7, S12 and P12, and everything from W8 down, are new.
+
+| Bite | Edit | Suites | Result |
+|---|---|---|---|
+| W6, a word's close skips a card reading its dry run (round 9's) | `useDeleteWord.js:94`, `&& card.phaseNow.current !== 'reading'` added | the nine suites | DS9 fails alone (delete-node 23 of 24), at "with the control back, no card stands: the card reading its dry run was closed, not hidden …; got "Delete Fido?"", then at the late answer |
+| C6, the concept's close, the same (round 9's) | `useDeleteConcept.js:53`, the same condition | the nine suites | RS11 fails alone (rename-delete-concept 38 of 39), at "with the control back, no card stands …; got "Delete set?"", then at the late answer |
+| S11, the Sets close, the same (round 9's) | `SetsTable.jsx:215` → `else if (phase !== 'reading') closeCard();` | the nine suites | SS15 fails alone (sets-change 30 of 31), at "with the control back, no card stands …; got "Delete firmware breeds?"", then at the late answer |
+| P11, the Properties close, the same (round 9's) | `PropertiesTable.jsx:413`, as round 9: also a card with no phase yet | the nine suites | PS-P10 fails alone (properties 40 of 41), at its reading kind only: the card back ("Delete alias?"), the late answer, and "no second dry run until a press; got 2" |
+| S10, the Sets close skips a card showing a failure (round 9's) | `SetsTable.jsx:215` → `else if (phase !== 'failed') closeCard();` | the nine suites | SS13 fails alone (30 of 31), at its last step only: "…; got "firmware breeds is not deletedThe Explorer could not reach the graph. Nothing changed.Try again"" |
+| P10, the Properties close, the same (round 9's) | `PropertiesTable.jsx:413`, `&& open.phase !== 'failed'` added | the nine suites | PS-P10 fails alone (40 of 41), at its 500 kind only: the card back ("alias is not deleted…Try again"), and "no second dry run until a press; got 2" |
+| W4 and C4, a word's and the concept's close skip a card showing a failure (round 8's) | as round 9 | delete-node; rename-delete-concept | DS8 fails alone (23 of 24); RS10 fails alone (38 of 39). Each at "no card stands" |
+| W7, C7, S12 and P12, each page's close skips a card asking to confirm | each of the four close lines, `!== 'confirm'` | each page's suite | W7: DS7 alone (23 of 24). C7: RS7 alone (38 of 39). S12: SS7 alone (30 of 31). P12: PS-P5 and PS-P10 (39 of 41), PS-P10 at its confirm kind only. Each at "no card stands" |
+| W2 and C2, the close moves focus (round 9's) | `closeCard()` → `card.keep()` | delete-node; rename-delete-concept | W2: DS7, DS8 and DS9 (21 of 24), each at "the close moves no focus …; it moved to ["Fido"]". C2: RS10 and RS11 (37 of 39), each at focus |
+| S13, the Sets close moves focus | `SetsTable.jsx:215` → `else { closeCard(); setFocus('head'); }` | sets-change | SS10, SS11, SS13 and SS15 (27 of 31), each at "the close moves no focus" |
+| W8, C8 and S14: W6, C6 and S11 with the card drawn without its control | also `useDeleteWord.js:111` → `open: card.open,`; `useDeleteConcept.js:55` → `open: card.open`; `SetsTable.jsx:347` → `if (open.kind === 'delete') {` | each page's suite | DS9, RS11 and SS15 each fail alone, now also at "the card, reading its dry run, closes with its control" |
+| P14: P11 with the card drawn without its control | also `PropertiesTable.jsx:416`, `controls \|\| deleteKept` → `true` | properties | PS-P10 fails alone, its reading kind now also at "the card closes with its control" |
+| S16 and P15: S10 and P10 with the card drawn without its control | as S14 and P14 | sets-change; properties | S16: SS11 and SS13 (29 of 31), SS13 at its round 6 check and at its last step. P15: PS-P10, PS-P11 and PS-P13 (38 of 41), PS-P10's 500 kind at its round 2 check and at its last step |
+| U2, the shared hook: a closed card takes a stale dry run's confirm answer and opens | `useConfirmDelete.js:74`, `run.current += 1;` taken out of `closeCard`; `:114` → `{ setOpen(true); toPhase('confirm'); }` | delete-node, rename-delete-concept | RS11 fails alone (38 of 39), at "when the dry run answers, still no card stands" only. delete-node 24 of 24: Fido's released dry run answers a refusal, not a confirm |
+| U3, U2 for any answer | `:74` as U2; `:113` → `setOpen(true); toOutcome(o, controlGone);` | delete-node, rename-delete-concept | DS9 fails alone (23 of 24) and RS11 alone (38 of 39), each at the late answer only |
+| S15, U2 on the Sets tab | `SetsTable.jsx:130`, `run.current += 1;` taken out of `closeCard`; `:145`, `setOpen({ kind: 'delete', key: row.tapestryKey });` added | sets-change | SS15 fails alone (30 of 31), at the late answer only |
+
+### Probes (round 10)
+
+Both at HEAD. Each starts on RS11's or SS15's path: the card's dry run held, safety on, safety off again, no card standing. Then, with the closed card's dry run still out, the reader presses the control.
+
+| Probe | Path | HEAD |
+|---|---|---|
+| H, concept | the press; then the old dry run answers (the suite's default) | The press opens the card reading ("Delete set?") and sends no dry run (1 in all). When the old one answers, the card lists it ("Delete set?Deleting set also deletes:Superset…"), still 1 |
+| H, Sets | the same, on firmware breeds' card | The press opens the card reading and sends nothing until the old dry run answers. Then its own goes (2 in all), and the card lists |
+| H2, concept | H, the old dry run answering RS8's lock refusal (firmware-concept) | With safety off and "Delete set…" drawn, the card shows "set is not deletedThe concept set comes with the firmware, so set changes only while firmware safety is off. Firmware safety came on after this page opened. Open firmware safety". Still 1 dry run; recheck called once |
+
+### Round 9's findings
+
+- **Finding 30: resolved.** Every kind of card item 3 names is now checked "closed, not hidden" on every page, by the case the test plan's table names.
+  - **The Implementer's account holds on all six bites,** across the nine suites, not only each page's own. W6 fails DS9 alone; C6, RS11 alone; S11, SS15 alone; S10, SS13 alone, at its last step; P11, PS-P10 alone, at its reading kind; P10, PS-P10 alone, at its 500 kind. Each fails at "with the control back, no card stands", for the right kind.
+  - **The table's other cells hold too.**
+    - A card showing a failure: W4 fails DS8, and C4 RS10, as in round 9.
+    - A card asking to confirm, with four new bites: W7 fails DS7, C7 RS7, S12 SS7, and P12 PS-P5 and PS-P10, at PS-P10's confirm kind. Round 9 credited that cell to PS-P5; PS-P10 now pins it too, as the table says.
+  - **The new cases' other steps run,** each on a bite of its own:
+    - focus: W2 fails DS9, C2 RS11, and S13 SS15;
+    - the card drawn without its control: W8, C8 and S14 fail DS9, RS11 and SS15 at "closes with its control";
+    - the late answer: U3 fails DS9 and RS11, and S15 fails SS15, at "when the dry run answers" alone. The step tests a real answer: each suite's fetch turns `release(null)` into its default answer (delete-node `:357-358`, rename-delete-concept `:455-456`, sets-change `:425-426`, properties `:501-502`), not a null the page would drop;
+    - the dry-run count: P11, P10 and P12 fail PS-P10 at "no second dry run until a press; got 2". In RS11 and SS15 I read the count but didn't bite it; it is RS7's and SS7's check.
+  - **The steps added to PS-P10 and SS13 don't weaken their earlier checks.**
+    - The diff only appends to them. It also moves PS-P10's release of its held dry run from just after safety comes on to after safety goes off; no check followed the old release.
+    - Under P14 and P15, PS-P10 still fails at its earlier close check. Under S16, SS13 still fails at its earlier check, and under S13 at focus.
+  - **Style.** Each new case follows its neighbours:
+    - RS11 follows RS10: an `assert` guard for the card's start, then `wrong.push` guards and checks, and two `calm`s after a release.
+    - DS9 follows DS7 and DS8: `assert` guards inside the `try`, then the `wrong` list, `until` and `resafe`. DS8's dry-run counter holds the card's own dry run, the second call. Another order would fail the reading guard (`:1710`), not pass silently.
+    - SS15 follows SS7 and SS13: `try`, `wrong.push(…); return;` guards, `safetyOn`, `safetyOff` and `kinds`.
+  - **The record matches the bites.**
+    - Each header line and EXPECTED NOW note says what its bite shows: DS9's (`:113-115`, `:124-125`) W6; RS11's (`:158-160`, `:168`) C6; SS13's and SS15's (`:137-140`, `:143-145`, `:156-157`) S10 and S11; PS-P10's (`:163-166`, `:188-189`) P11 and P10.
+    - The plan's PS-P10 entry (`:248`) and round 9 section (`:296-308`) hold. Each case the section lists fails under the bite it names, and every cell of the table names a case that fails when that page's close skips that kind of card.
+    - The section's reason DS9 counts no dry runs holds. A word's check is itself a dry run (`useDeleteWord.js:87`), sent again on each change of the switch (DS3), so a count would mix the two.
+- **Nothing in the diff says something untrue.** No new case claims anything about a press after the close; probes H and H2 go there (finding 31).
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+31. **On the concept page, a press after a card closed while reading, made before its dry run answers, sends no new dry run. The card takes the old one's answer** (`ui/src/pages/explorer/useConfirmDelete.js:118-131`). The gap predates the round.
+    - **The rule.** Amendment 2 item 3: "Closed means closed, not hidden: the control coming back opens no card, and a later press runs a new dry run."
+    - **The code.** The shared hook keeps one dry run out at a time: "a press while one is out waits for it and takes its answer" (`:118`). `closeCard` drops the old answer for the closed card (`:74`). But a new press reuses the request still out (`:126-131`), whose answer is then the new card's.
+    - **Probe H.** At HEAD, the press opens the card reading and sends no dry run (1 in all). When the old one answers, the card lists it. On the Sets tab, the same press waits for the old dry run, then sends its own (2 in all), as `SetsTable.jsx:162-176` says.
+    - **What the reader can then see (probe H2).** The old dry run went before safety came on. If it is answered by a lock refusal, the card shows that refusal while safety is off: "Firmware safety came on after this page opened. Open firmware safety". Esc, then a new press, sends a new dry run.
+    - **A word's card** uses the same hook. I didn't probe it.
+    - **Why it doesn't block.** The path needs a dry run unanswered across two flips of the switch, and a press before it answers. No code changed this round. No case or record in the diff says otherwise: RS11, DS9 and SS15 check that no dry run goes before a press, not after one.
+    - **Optional, for the owner:** either the shared hook sends its own dry run once the old one answers, as the Sets tab does; or item 3 says that a press made while the closed card's dry run is out takes its answer.
+
+#### Harness friction
+
+- The copy has no `.git`, so this round isn't committed from it. The session that copies the file in commits it.
+
+### Verdict
+
+**PASS**
+
+- **Round 9's finding:** 30 is resolved. Each of round 9's six bites fails its one case and nothing else across the nine suites: W6 DS9, C6 RS11, S11 SS15, S10 SS13, P11 and P10 PS-P10. New bites for a card asking to confirm (W7, C7, S12, P12) show the table's last row holds as well. Bites of their own show the new steps run: focus, the card drawn without its control, and the late answer.
+- **New:** finding 31. On the concept page, a press after a card closed while reading, made before its dry run answers, takes the old answer instead of running a new dry run. It predates the round and doesn't block. Whether to change the hook or item 3's wording is the owner's call.
+- **The story's Status** stays Done, as the brief asked. For the owner at this gate: Amendment 2 with item 5, and deviations 1 to 4, with deviation 3 as reworded.
