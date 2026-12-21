@@ -255,8 +255,21 @@ async function prepareUpload(io, op, g, { home, env, words }) {
       if (maxBytes !== null && stat.size > BigInt(maxBytes)) {
         throw new Usage(`${label} holds ${commas(stat.size)} bytes, over ${op.group} ${op.name}'s limit of ${commas(maxBytes)} bytes.`);
       }
+      const checked = idOf(stat);
+      // Each send (the first, and the one after a 401) opens the path again and sends it only if it is still the file
+      // checked here, so a path swapped in between, such as for a link to a key file, is never sent.
+      const open = () => {
+        const fd = fs.openSync(abs, 'r');
+        let now;
+        try { now = fs.fstatSync(fd, { bigint: true }); } catch (e) { fs.closeSync(fd); throw e; }
+        if (!now.isFile() || idOf(now) !== checked) {
+          fs.closeSync(fd);
+          throw new Usage(`${label} was replaced by another file after it was checked, so it wasn't sent.`);
+        }
+        return fs.createReadStream(abs, { fd, highWaterMark: 64 * 1024 });
+      };
       return {
-        open: () => fs.createReadStream(abs, { highWaterMark: 64 * 1024 }),
+        open,
         contentLength: Number(stat.size),
         canRetry: () => true,
         label,
