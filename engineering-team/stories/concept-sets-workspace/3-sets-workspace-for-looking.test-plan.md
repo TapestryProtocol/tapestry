@@ -447,3 +447,14 @@ The browser check on the built UI, with every read faked as before, showed the f
 - **An element's row** has padding of 2 px and 8 px; the name's and "Preview"'s words stand 16 px in.
 - **The page's height.** At 1440 × 900 the page is 900 px high (each card 516 px), so the page no longer scrolls.
 - **Round 1's checks** hold at 1440, 1023 and 760 px.
+
+### After review round 3's fixes (2026-12-21)
+
+On the fixes, the same 96 suites ran through the safe gate wrapper, four at a time, with no `ui/node_modules` linked. 96 of 96 passed: the page suite 13 of 13, the lib suite 22 of 22, `list-set-links` 14 of 14, concept 29 of 29, sets-change 16 of 16, and the registry check 6 with 1 skipped (G2). The UI builds; its CSS balances and holds 145 `:is(`.
+
+The browser check on the built UI, with every read faked as before, showed the following:
+- **Counts that come in under the pointer or on focus.** The elements read was held, then let go. With the pointer on word's last set in the box, the hint opens over its column, whole and in the window. On a middle row it opens under its column. With focus on the last set, it opens over its column. No hint opens while the counts are bars.
+- **A scroll.** After a scroll of the tree's box of 10, 25 or 40 px, the hint stands under its column by the next frame. A far scroll closes it.
+- **A press.** Pressing a set whose name sits between its two weights' widths rewraps the name (20 px to 40 px), and the hint follows the column's foot.
+- **The top bar.** At 760 px, scrolling the window until a focused set's row stands under the top bar closes its hint.
+- **Round 2's checks hold.** These cover the hint at every row and at the box's foot, the hover rule, focus after "Clear the filter", the row's padding, the focus rings, the page's 900 px height, and the layout at 1440, 1023 and 760 px in Light and Dark.

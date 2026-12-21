@@ -3661,7 +3661,8 @@
 }
 /* The count's hint is the guide's hint ("Term button and hint"): a floating card 320 px wide, --space-4 of padding, the
    stacking order 60, the card ground with a hairline edge and --shadow-lg, body-small text. It opens clear of every box
-   that clips: fixed in the window's frame, where SetOutline places it (top and left) under or over its set's button. */
+   that clips: fixed in the window's frame, where SetOutline places it (top and left) under or over the column that
+   holds its set's button and "Open {other}". */
 .explorer .explorer-set-hint {
   position: fixed;
   z-index: var(--z-hint);

@@ -21,9 +21,10 @@ import Parts from './Parts';
  * The count's hint is the guide's hint: it opens on pointing at the set button or moving focus to it, stays open while
  * the pointer is over the button, "Open {other}" under it, or the hint, and Esc closes it. It opens clear of every box
  * that clips (the guide's "Term button and hint"): fixed in the window's frame, placed from the box of the column that
- * holds the button and "Open {other}", under it, or over it when the window has no room under it. It follows its row
- * when anything scrolls, and closes when its row leaves the outline's scroll box. "Clear the filter" empties the box
- * and moves focus to it, as the tables' does.
+ * holds the button and "Open {other}", under it, or over it when the window has no room under it. It is placed after
+ * every render while it shows (it may just have come in with the counts, or its row may have moved), and on every
+ * scroll and resize, written straight onto it; it closes once its row no longer shows. "Clear the filter" empties the
+ * box and moves focus to it, as the tables' does.
  *
  * It draws two parts of the tree card: the strip CH410 and the filter box, which stay, then the card's scroll box,
  * which holds the outline. The caller holds what is open, the filter text and the selection: `open` (a Set of places),
@@ -34,13 +35,30 @@ import Parts from './Parts';
 
 const textOf = (ps) => ps.map((p) => p.text).join('');
 
+/**
+ * Whether a set's row still shows: inside the window and the outline's scroll box, and, where the browser can say, not
+ * under something that stands over it, such as the top bar while the window scrolls under 1024 px.
+ */
+function rowShows(anchor, r) {
+  if (r.bottom <= 0 || r.top >= window.innerHeight) return false;
+  const box = typeof anchor.closest === 'function' ? anchor.closest('.explorer-set-scroll') : null;
+  if (box && typeof box.getBoundingClientRect === 'function') {
+    const b = box.getBoundingClientRect();
+    if (r.bottom <= b.top || r.top >= b.bottom) return false;
+  }
+  if (typeof document !== 'undefined' && typeof document.elementFromPoint === 'function' && typeof anchor.contains === 'function') {
+    const at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    if (!at || !anchor.contains(at)) return false;
+  }
+  return true;
+}
+
 export default function SetOutline({
   index, open, onToggleOpen, filter, onFilter, showFilter, selection, onPress, onToggleSet, tally, countState,
   conceptName, link, linksFailed, onLinksRetry,
 }) {
   const id = useId();
   const [hint, setHint] = useState(null);
-  const [hintAt, setHintAt] = useState(null);
   const anchorRef = useRef(null);
   const hintRef = useRef(null);
   const filterRef = useRef(null);
@@ -61,35 +79,32 @@ export default function SetOutline({
     return () => document.removeEventListener('keydown', onKey);
   }, [hint]);
 
-  // The hint's place in the window's frame: under its anchor, or over it when the window has no room under it, and
-  // inside the window's width. On a scroll, a row that has left the outline's scroll box takes its hint with it.
-  const placeHint = useCallback((scrolled) => {
+  // The hint's place in the window's frame, written straight onto it: under its anchor, or over it when the window has
+  // no room under it, and inside the window's width. With `check`, a row that no longer shows takes its hint with it.
+  const placeHint = useCallback((check) => {
     const a = anchorRef.current;
     const h = hintRef.current;
     if (!a || !h || typeof a.getBoundingClientRect !== 'function' || typeof window === 'undefined') return;
     const r = a.getBoundingClientRect();
-    const box = scrolled && typeof a.closest === 'function' ? a.closest('.explorer-set-scroll') : null;
-    if (box && typeof box.getBoundingClientRect === 'function') {
-      const b = box.getBoundingClientRect();
-      if (r.bottom <= b.top || r.top >= b.bottom) { setHint(null); return; }
-    }
+    if (check && !rowShows(a, r)) { setHint(null); return; }
     const height = h.offsetHeight || 0;
     const width = h.offsetWidth || 0;
     const top = r.bottom + height <= window.innerHeight || r.top - height < 0 ? r.bottom : r.top - height;
     const left = Math.max(0, Math.min(r.left, window.innerWidth - width));
-    setHintAt((was) => (was && was.top === top && was.left === left ? was : { top, left }));
+    if (h.style) { h.style.top = `${top}px`; h.style.left = `${left}px`; }
   }, []);
-  useLayoutEffect(() => {
-    if (hint === null) { setHintAt(null); return undefined; }
-    placeHint(false);
-    if (typeof window === 'undefined' || typeof document === 'undefined') return undefined;
-    const onScroll = () => placeHint(true);
-    const onResize = () => placeHint(false);
-    document.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', onResize);
+  // After every render while a hint shows, before the paint: it may just have mounted, the counts in under a resting
+  // pointer or a focused button, or its row may have moved (a press, the links read, the strip CH410, the fold button).
+  useLayoutEffect(() => { if (hint !== null) placeHint(false); });
+  // While it is open, a scroll anywhere or a resize places it again, or closes it once its row no longer shows.
+  useEffect(() => {
+    if (hint === null || typeof window === 'undefined' || typeof document === 'undefined') return undefined;
+    const again = () => placeHint(true);
+    document.addEventListener('scroll', again, true);
+    window.addEventListener('resize', again);
     return () => {
-      document.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', onResize);
+      document.removeEventListener('scroll', again, true);
+      window.removeEventListener('resize', again);
     };
   }, [hint, placeHint]);
   const clearFilter = () => {
@@ -172,7 +187,6 @@ export default function SetOutline({
                       ref={hintRef}
                       role="tooltip"
                       className="explorer-set-hint body-small"
-                      style={hintAt ? { top: `${hintAt.top}px`, left: `${hintAt.left}px` } : undefined}
                     >
                       <Parts of={hintParts} />
                     </span>
