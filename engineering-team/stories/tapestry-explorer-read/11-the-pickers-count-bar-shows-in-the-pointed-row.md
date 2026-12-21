@@ -1,6 +1,6 @@
 # Story 11: The graph picker's count bar shows in the row a reader points at
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-20
 **Type:** Bug
 
@@ -39,7 +39,7 @@ None. This story changes only how the Explorer page looks. It reads and writes n
 ## Linked artifacts
 - ADR: none (Architecture skipped, Open question 1)
 - Test plan: `engineering-team/stories/tapestry-explorer-read/11-the-pickers-count-bar-shows-in-the-pointed-row.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestry-explorer-read/11-the-pickers-count-bar-shows-in-the-pointed-row.md`
 
 ## Deviations
 
