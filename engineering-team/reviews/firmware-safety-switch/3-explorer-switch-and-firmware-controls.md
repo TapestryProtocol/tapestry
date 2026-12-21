@@ -1072,3 +1072,103 @@ None.
 - **Round 5's findings:** 22, 23 and 24 are resolved. Each new case fails with its fix out, and the four cards now agree on probes K, T and W.
 - **New:** finding 25, about item 5's coverage on the Sets tab and on the concept's and a word's cards, and nit 26. Neither blocks.
 - **The story's Status** is left as it stands, as the brief asked. For the owner at this gate: Amendment 2, now with item 5, and deviations 1 to 4.
+
+## Round 7
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-21
+**Diff:** `git diff 1d41c03e4..0baf71ae2`: two commits, 5 files, +108 −2. HEAD is 0baf71ae2 on branch `A12.15.c-explorer-switch`. No code changed: SetsTable.jsx's change is to its header comment.
+- 57ae41fbb, tests: SS13 and SS14 (`test/tapestry-explorer-sets-change.test.js:2214`, `:2240`) and RS10 (`test/tapestry-explorer-rename-delete-concept.test.js:2127`), for finding 25. Also the test plan's "Cases from the review (round 6)".
+- 0baf71ae2, docs: SetsTable.jsx's header and the story's deviation 3, for nit 26.
+
+### What I ran
+
+Same rules as rounds 1 to 6: no `npm test`, every run through `safe-run-in.sh` in `copy-review7`, and scripts, backups and probes in `scratchpad/review-c7/`. The probe file went into the copy's `test/` as `zz-r7probe-delete-node.test.js` for its run only, and was deleted straight after.
+- **The copy matched the worktree** (`diff -rq` over `ui/src`, `test`, `src`, `lib`, `engineering-team`, `product-team/guides`, `scripts`) before the runs and after them. The brief's patch, reversed, gives all five files byte for byte as round 6's copy, and no other file differs from it.
+- **Suites at HEAD:**
+  - the four story suites: sets-change 30 of 30, rename-delete-concept 38 of 38, properties 41 of 41, delete-node 21 of 21. SS13, SS14 and RS10 pass;
+  - concept 29 of 29 (the one other suite that names SetsTable.jsx) and wiring 11 of 11.
+- **Bites** (table below). Each file was restored and compared byte for byte.
+- **Probes** on a word's card (table below).
+- **Not run:**
+  - the scoped gate. The brief's worktree run: `Overall: PASS — 5260 passed, 0 failed, 21 skipped across 355 suites · record tmp/gate-runs/20261221T044319Z-80273-743d.json`. That is round 6's 5257 plus SS13, SS14 and RS10. In a copy without `.git` the gate shows 4 known failures;
+  - harness-lint, since the copy has no `.git`. The brief reports it clean;
+  - Playwright's suite. No code changed.
+
+### Bite checks (round 7)
+
+| Bite | Edit | Suites | Result |
+|---|---|---|---|
+| S5, `sendFor` never keeps | `SetsTable.jsx:160` → `kept.current = null;` | sets-change | SS14 fails alone (29 of 30): "the retry, sent with the control gone, is kept for that send, so its 500 (CH52) stands …; got null" |
+| S8, the mark never dropped on the control's return | `SetsTable.jsx:210` taken out | sets-change | SS13 fails alone (29 of 30): "the card, whose delete was still out when its control came back, is no longer kept, so its answer met with the control drawn closes with the control …" |
+| U1, every delete's answer kept | `useConfirmDelete.js:113` → `toOutcome(o, controlGone \|\| last.current === 'delete')` | rename-delete-concept, delete-node | RS10 fails alone (37 of 38), with the same sentence as SS13. delete-node 21 of 21 |
+| S7, the mark dropped on every return of the control | `SetsTable.jsx:210`, `phase === 'sending' &&` taken out | sets-change | SS9 and SS14 fail (28 of 30). SS14: "the kept send's panel stays until Esc, through safety off and on" |
+| S9, Esc puts focus on the card's title, not the head row | `SetsTable.jsx:192`, `'head'` → `'title'` | sets-change | SS6, SS8, SS9, SS12 and SS14 fail (25 of 30). SS14: "focus goes to the head row". So its Esc step, which sits under `if (confirmCard(…))`, runs |
+| C1, the concept's card not closed when its control goes | `useDeleteConcept.js:53`, `&& false` added | rename-delete-concept | RS7 fails alone (37 of 38). RS10 passes |
+| W1, a word's card not closed when its check hides the control | `useDeleteWord.js:94`, `&& false` added | the 15 suites that render the word page or change safety | All pass, delete-node 21 of 21 (finding 27) |
+
+W1's 15 suites: delete-node, edit-word, non-word, part, place-node, properties, rename-delete-concept, rl2, seen-from, trail, word-lib, word, move-element, sets-change and values.
+
+### Probes (round 7)
+
+The word is Fido, one of firmware's own. Its check answers would-delete while safety is off, and is refused firmware-node while safety is on.
+
+| Probe | Path | HEAD | W1 | U1 |
+|---|---|---|---|---|
+| C | A card asking to confirm; safety on; safety off again | The card closes, and no focus moves. Nothing comes back | Off again, the card comes back with its first dry run's list ("Delete Fido?…"). Four dry runs, as at HEAD | As HEAD |
+| R | RS10's path on a word: the delete out as safety comes on, still out when it goes off; a 500 met with the control drawn; on; off | It closes when safety comes on, and no focus moves. Nothing comes back when it goes off | It looks closed when safety comes on. When safety goes off again, the 500's panel comes back | The 500's panel stays, through on and off |
+
+### Round 6's findings
+
+- **Finding 25: resolved, on the three paths it named.** The Implementer's account holds on all three:
+  - **Sets, a send made with the control gone** (`SetsTable.jsx:160`). SS14 pins it, and is the only case that fails under S5.
+  - **Sets, a delete still out when the control comes back** (`SetsTable.jsx:210`). SS13 pins it, and is the only case that fails under S8.
+  - **Concept, a delete's answer met with the control drawn** (`useConfirmDelete.js:111-113`). RS10 pins it, and is the only case that fails under U1. delete-node stays at 21 of 21.
+  - **The cases** test what their names and header lines say, in their suites' style. SS13 and SS14 follow SS10 to SS12: the `wrong` list, and guards that return early. RS10 follows RS9. Bites S7 and S9 show that SS14's later steps run.
+  - **The record.** These match S5, S8 and U1:
+    - the two EXPECTED NOW paragraphs (`tapestry-explorer-sets-change.test.js:149-150`, `tapestry-explorer-rename-delete-concept.test.js:160-161`);
+    - the test plan's round 6 section (`3-explorer-switch-and-firmware-controls.test-plan.md:275-281`).
+  - **A word's card without a case of its own.**
+    - **For finding 25's rule, this is acceptable.** The rule is one shared line, `useConfirmDelete.js:113`, which both wrappers feed. U1 changes a word's card just as it changes the concept's (probe R), and RS10 fails on it.
+    - **But RS10 pins only that half of the path.** The other half is the close when the control goes, and each wrapper has its own. On the concept page it is `useDeleteConcept.js:53`, which RS7 pins (C1). On a word's page it is `useDeleteWord.js:94`, which no case pins (finding 27).
+- **Nit 26: resolved.**
+  - **The wording.** SetsTable.jsx's header (`:45-47`) and deviation 3 (`3-explorer-switch-and-firmware-controls.md:142`) now name all three kinds of kept card:
+    - one whose delete is out (item 2);
+    - one that shows a lock refusal (item 1);
+    - one that shows the panel a delete's answer brought once the control had gone (items 2 and 5).
+
+    Each then says a card is kept for one send (item 5). The words are the ones useDeleteConcept's and useDeleteWord's headers already use.
+  - **They match the code:**
+    - SetsTable keeps a card by `keeps` (`SetsTable.jsx:204`) or by `kept.current === open.key` (`:213`, `:347`);
+    - PropertiesTable by `deleteKept` (`PropertiesTable.jsx:400`);
+    - the concept's card and a word's by `staysNow()` and `stays` (`useConfirmDelete.js:69-71`).
+  - **Nothing else still uses the old summary.** A search for "unless its delete is out or it shows a lock refusal" finds nothing else. It covered `ui/src`, `src`, the epic's stories and decisions, the guides, and the explorer suites. Nothing else in the diff says something untrue.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+27. **No case checks that a word's delete card closes when its control goes** (`ui/src/pages/explorer/useDeleteWord.js:94`). This gap predates the round.
+    - **The rule.** Amendment 2 item 3: a card reading its dry run, asking to confirm, or showing any other failure closes with its control, and "Closed means closed, not hidden".
+    - **The code.** On a word's page, the check closes the card with `if (!s && !staysNow()) closeCard();`. Without that line, `open` (`:111`) only hides the card.
+    - **Bite W1** takes the close out, and all 15 suites that render the word page or change safety still pass (delete-node 21 of 21).
+    - **What the reader would then see.** Probes C and R show the old card coming back when safety goes off again. A card asking to confirm comes back with its first dry run's list. On RS10's path, the 500's panel comes back. At HEAD neither comes back.
+    - **The other three cards have this checked.** On the concept page RS7 pins it: C1 fails RS7 alone. SS7 (`tapestry-explorer-sets-change.test.js:1995`) and PS-P5 (`tapestry-explorer-properties.test.js:2364`) make the same check on the Sets and Properties tabs. On a word's page, DS3 pins only the other half: a card stays open while the new check still shows its control.
+    - **Why it doesn't block.** On every path probed, the code does what item 3 says. As with finding 25, what's missing is a case.
+    - **Optional:** a DS case like RS7. A word's card asks to confirm; safety comes on, then goes off again; no card stands, and no dry run is sent for it. Together with RS10 on the shared hook, that would pin RS10's path on a word from start to end.
+
+#### Harness friction
+
+- The copy has no `.git`, so this round isn't committed from it. The session that copies the file in commits it.
+
+### Verdict
+
+**PASS**
+
+- **Round 6's findings:** 25 and 26 are resolved. Under each bite finding 25 named, one new case fails, and only that case: SS14 under S5, SS13 under S8, RS10 under U1.
+- **New:** finding 27. No case checks that a word's card closes with its control. It predates the round and doesn't block.
+- **The story's Status** stays Done, as the brief asked. For the owner at this gate: Amendment 2 with item 5, and deviations 1 to 4, with deviation 3 as reworded.
