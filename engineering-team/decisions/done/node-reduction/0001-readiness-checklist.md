@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-20
-**Story:** `engineering-team/stories/node-reduction/1-readiness-checklist.md`
+**Story:** `engineering-team/stories/done/node-reduction/1-readiness-checklist.md`
 
 ## Context
 
@@ -196,7 +196,7 @@ AC5 binds the word page's marks, so the tab draws `Mark.jsx` unchanged. The owne
 
 **Status:** Ratified by the owner at the Test Design gate, 2026-12-20.
 
-The Tester's plan (`engineering-team/stories/node-reduction/1-readiness-checklist.test-plan.md`, "Unclear or contradictory") names points that Decisions 3, 6 and 7 leave open. This amendment settles each one.
+The Tester's plan (`engineering-team/stories/done/node-reduction/1-readiness-checklist.test-plan.md`, "Unclear or contradictory") names points that Decisions 3, 6 and 7 leave open. This amendment settles each one.
 
 1. **A relationship record with no JSON document.** As Decision 3 stood, `noDocument` could never take effect. A word with no Tapestry JSON blocks row 4 before `checkOf` runs, so the first row failed `no-json`, while the word page reads such a record as could not be checked (`no-document`). That breaks answer 1. Now, when the word's Tapestry JSON is missing and `noDocument` holds (worked out as `check-node.js:67-75` does), the first row could not be checked, with cause `no-document`. Its line is the word page's own RS9, "This word holds no JSON document.", so no new words are needed. Row 4 stays blocked by `word`. The `{ noDocument }` option on row 4's `checkOf` call goes, since it can never be reached.
 2. **A `jsonSchema` member that isn't an object** gives row 2 fails, cause `no-section`, as Decision 3's guard says.

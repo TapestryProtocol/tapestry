@@ -104,6 +104,6 @@ Implementation, 2026-12-20. Judgment calls the ADR and its Amendment 1 leave ope
 - **`explorerAddress.js`'s header comment no longer calls the reduction tab "a placeholder for now".** `ADVANCED_TABS` itself is unchanged from the owner's placeholder.
 
 ## Linked artifacts
-- ADR: `engineering-team/decisions/node-reduction/0001-readiness-checklist.md`
-- Test plan: `engineering-team/stories/node-reduction/1-readiness-checklist.test-plan.md`
-- Review: `engineering-team/reviews/node-reduction/1-readiness-checklist.md` (PASS, 2026-12-20)
+- ADR: `engineering-team/decisions/done/node-reduction/0001-readiness-checklist.md`
+- Test plan: `engineering-team/stories/done/node-reduction/1-readiness-checklist.test-plan.md`
+- Review: `engineering-team/reviews/done/node-reduction/1-readiness-checklist.md` (PASS, 2026-12-20)

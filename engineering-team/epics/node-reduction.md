@@ -1,7 +1,7 @@
 # Epic: Node reduction
 
 **Created:** 2026-12-20
-**Status:** Open (story 1 Approved)
+**Status:** Done (story 1 Done 2026-12-20; book closed 2026-12-20 on the unmerged branch `feat/explorer-node-reduction-tab`: `engineering-team/audits/node-reduction-checklist/book.md`). The owner plans more steps, but this epic is retired with its book, because lint L2 lets a Closed book list only Done epics and a later book can't list a retired epic. The next step (whether the node is already reduced, then reducing it) opens a new epic in a new book, and carries this epic's guardrails below (audit § 6).
 **Book:** `engineering-team/audits/node-reduction-checklist/book.md` (acceptance frame)
 **Source:** the owner's ask in conversation, 2026-12-20: a "Node reduction" tab on a word's Advanced that, when finished, checks whether the node is already reduced and, if it isn't, reduces it. He wants it built one step at a time, each step only once he asks for it.
 **Guides:** `product-team/guides/tapestry-explorer-design-guide.md` with its words file `tapestry-explorer-design-words.md`, and `tapestry-explorer-style-guide.md`, binding at review as for every Explorer story. A string the words file lacks is marked *(new words)* in its story and binds once the owner approves it at Planning.
@@ -15,13 +15,13 @@ The tab itself was built on 2026-12-20 as a placeholder, at the owner's request,
 
 ## Stories
 
-`stories/node-reduction/`, numbered within this epic from 1 in the order they are planned.
+`stories/done/node-reduction/` (moved under `done/` at the book's close), numbered within this epic from 1 in the order they are planned.
 
-1. **A word's readiness checklist on Node reduction.** Approved 2026-12-20.
+1. **A word's readiness checklist on Node reduction.** Approved 2026-12-20, Done 2026-12-20.
 
 ## ADRs
 
-`decisions/node-reduction/`, created per story at Architecture.
+`decisions/done/node-reduction/` (moved under `done/` at the book's close), created per story at Architecture. The review is in `reviews/done/node-reduction/`.
 
 ## Key facts / guardrails
 

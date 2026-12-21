@@ -3,9 +3,9 @@
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-20
 **Diff:** `git diff 752452143..54718c9ef` (tests `4efb83fc6`, implementation `54718c9ef`, on `feat/explorer-node-reduction-tab`). Also `git diff 4efb83fc6..54718c9ef -- test/`, to check the Implementer left the Tester's tests alone.
-**Story:** `engineering-team/stories/node-reduction/1-readiness-checklist.md`
-**ADR:** `engineering-team/decisions/node-reduction/0001-readiness-checklist.md`, with Amendment 1 (ratified at the Test Design gate)
-**Test plan:** `engineering-team/stories/node-reduction/1-readiness-checklist.test-plan.md`, with its "Added at implementation" note
+**Story:** `engineering-team/stories/done/node-reduction/1-readiness-checklist.md`
+**ADR:** `engineering-team/decisions/done/node-reduction/0001-readiness-checklist.md`, with Amendment 1 (ratified at the Test Design gate)
+**Test plan:** `engineering-team/stories/done/node-reduction/1-readiness-checklist.test-plan.md`, with its "Added at implementation" note
 **Book:** `engineering-team/audits/node-reduction-checklist/book.md`
 
 ## Quality gates (run by reviewer, not trusted)

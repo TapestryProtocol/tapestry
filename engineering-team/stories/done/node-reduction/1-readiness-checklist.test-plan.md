@@ -1,7 +1,7 @@
 # Test Plan: Story node-reduction #1 — A word's readiness checklist on Node reduction
 
-**Story:** `engineering-team/stories/node-reduction/1-readiness-checklist.md`
-**ADR:** `engineering-team/decisions/node-reduction/0001-readiness-checklist.md`, with its Amendment 1 (proposed at this gate)
+**Story:** `engineering-team/stories/done/node-reduction/1-readiness-checklist.md`
+**ADR:** `engineering-team/decisions/done/node-reduction/0001-readiness-checklist.md`, with its Amendment 1 (proposed at this gate)
 **Date:** 2026-12-20
 
 Four suites carry the story. All four are stack-free.
