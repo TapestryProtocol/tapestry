@@ -574,3 +574,28 @@ The browser check on the built UI, with every read faked as before, showed the f
 - **Round 2's to 4's checks hold:**
   - the counts coming in late, a scroll placed by the next frame, a press that rewraps a name, the top bar at 760 px, the box's top edge (6 px inside: open; 6 px past: closed), a resize across 1024 px, the list's box scrolling, and Esc;
   - the hint at every row, the hover rule, focus after "Clear the filter", the rows' padding, the focus rings, the page 900 px high, and the layout at 1440, 1023 and 760 px in Light and Dark.
+
+### After review round 6's fixes (2026-12-21)
+
+The fix, all in `SetOutline.jsx`'s `placeHint`, has three parts:
+- **Placed first, then checked.** The hint's place is written before the check, so a hint never stands over its own column while the check reads that column's middle.
+- **Only the checked hint is closed.** A check closes the hint it was made for, the last committed one, and only that one: `setHint((cur) => (cur === place ? null : cur))`. So a scroll between another set's mouseenter and React's commit no longer closes the new hint.
+- **A focused set waits a frame.** On a render's check, a set that holds focus (tracked by its button's `onFocus` and `onBlur`) and whose column doesn't show has its hint hidden (`visibility: hidden`), not closed. The next frame decides, by then after any scroll that reveals the set. A scroll, a resize or the box's watcher still closes it at once.
+
+On the fixes, the same 96 suites ran through the safe gate wrapper, four at a time, with no `ui/node_modules` linked. 96 of 96 passed: the page suite 16 of 16, the lib suite 22 of 22, `list-set-links` 14 of 14, concept 29 of 29, sets-change 16 of 16, and the registry check 6 with 1 skipped (G2).
+
+The UI builds, with health-audit-tab's install as in round 6. Its CSS asset's name is unchanged, and it holds 145 `:is(`.
+
+The browser check on the built UI (Chrome), with every read faked as before, showed the following:
+
+- **WebKit's order, simulated.** Focus with `preventScroll` moved to family F, wholly under the box's foot, then `scrollIntoView` ran in a microtask queued after React's. Family F's hint shows, and every frame tracked paints it visible. In Chrome's order (scroll, then focus) it shows too. Round 6's build lost it in WebKit's order.
+- **Focus on a hidden set that stays hidden.** One frame holds the hint hidden, then it closes. No frame paints it visible.
+- **The strip before the counts, with focus on the foot set.** No hint, and no frame paints one.
+- **Tab and Shift+Tab across all 19 sets**, at 1440 × 900 and 760 × 700. Every focused set has its hint, on its own column, placed.
+- **The top bar at 760 × 700.** With the column's middle at 58 px, under the 64 px bar, the hint is added and removed in the same task, and no frame paints it. With the middle at 70 px, it opens.
+- **The flash case.** The pointer on the shown top of a set whose middle is past the window's foot: added and removed in the same task, no frame painted.
+- **Pointing at five sets in turn.** Each opens its hint. Family B's now opens too: on round 5's and 6's builds, the previous set's late check closed it (round 6's non-blocking 2). There is never more than one box watcher, and none once the hint closes.
+- **Rounds 2 to 5's checks hold:**
+  - the strip after the counts, with focus on the foot set (closes) or a middle set (stays);
+  - the counts coming in late, a scroll placed by the next frame, a press that rewraps a name, the box's top edge, a resize across 1024 px, the list's box scrolling, Esc;
+  - the hint at every row, the hover rule, focus after "Clear the filter", the rows' padding, the focus rings, the page 900 px high, the layout at 1440, 1023 and 760 px in Light and Dark.

@@ -23,9 +23,10 @@ import Parts from './Parts';
  * that clips (the guide's "Term button and hint"): fixed in the window's frame, placed from the box of the column that
  * holds the button and "Open {other}", under it, or over it when the window has no room under it. It is placed after
  * every render while it is set (it may just have come in with the counts, or its row may have moved), and on every
- * scroll, resize and change of the outline's box's size, written straight onto it. Each time, it first asks whether
- * the middle of that column shows; where it doesn't, the hint doesn't open, or closes. "Clear the filter" empties the
- * box and moves focus to it, as the tables' does.
+ * scroll, resize and change of the outline's box's size, written straight onto it. Each time, it then asks whether
+ * the middle of that column shows; where it doesn't, the hint doesn't open, or closes. A focused set's hint is only
+ * hidden by a render's check, until the next frame: a browser may scroll a focused set into view after its focus event.
+ * "Clear the filter" empties the box and moves focus to it, as the tables' does.
  *
  * It draws two parts of the tree card: the strip CH410 and the filter box, which stay, then the card's scroll box,
  * which holds the outline. The caller holds what is open, the filter text and the selection: `open` (a Set of places),
@@ -63,6 +64,9 @@ export default function SetOutline({
   const [hint, setHint] = useState(null);
   const anchorRef = useRef(null);
   const hintRef = useRef(null);
+  // The hint as last committed, whose column the anchor ref holds; and the set whose button holds focus.
+  const shownRef = useRef(null);
+  const focusRef = useRef(null);
   const filterRef = useRef(null);
   const rows = outlineRows(index, open, filter);
   const counted = countState === 'in' && tally;
@@ -82,30 +86,49 @@ export default function SetOutline({
   }, [hint]);
 
   // The hint's place in the window's frame, written straight onto it: under its anchor, or over it when the window has
-  // no room under it, and inside the window's width. With `check`, a row that no longer shows takes its hint with it.
-  const placeHint = useCallback((check) => {
+  // no room under it, and inside the window's width. It is placed first, so it never stands over its own column while
+  // the check reads that column's middle. Then the check: a set whose column's middle no longer shows takes its hint
+  // with it, and only that hint, so a check made for one set never closes the next set's hint before React commits it.
+  // `mayWait` is for the render's check: a focused set's hint is hidden instead, and the next frame decides, since a
+  // browser may scroll a focused set into view after its focus event (WebKit does).
+  const placeHint = useCallback((mayWait) => {
     const a = anchorRef.current;
-    if (!a || typeof a.getBoundingClientRect !== 'function' || typeof window === 'undefined') return;
+    const place = shownRef.current;
+    if (!a || place === null || typeof a.getBoundingClientRect !== 'function' || typeof window === 'undefined') return;
     const r = a.getBoundingClientRect();
-    // Asked before the hint's element is needed: while the counts are read, a hint is set but not drawn.
-    if (check && !rowShows(a, r)) { setHint(null); return; }
+    // While the counts are read, a hint is set but not drawn: the check still runs.
     const h = hintRef.current;
-    if (!h) return;
-    const height = h.offsetHeight || 0;
-    const width = h.offsetWidth || 0;
-    const top = r.bottom + height <= window.innerHeight || r.top - height < 0 ? r.bottom : r.top - height;
-    const left = Math.max(0, Math.min(r.left, window.innerWidth - width));
-    if (h.style) { h.style.top = `${top}px`; h.style.left = `${left}px`; }
+    if (h && h.style) {
+      const height = h.offsetHeight || 0;
+      const width = h.offsetWidth || 0;
+      const top = r.bottom + height <= window.innerHeight || r.top - height < 0 ? r.bottom : r.top - height;
+      const left = Math.max(0, Math.min(r.left, window.innerWidth - width));
+      h.style.top = `${top}px`;
+      h.style.left = `${left}px`;
+    }
+    if (rowShows(a, r)) {
+      if (h && h.style) h.style.visibility = '';
+      return;
+    }
+    if (mayWait && focusRef.current === place && typeof window.requestAnimationFrame === 'function') {
+      if (h && h.style) h.style.visibility = 'hidden';
+      window.requestAnimationFrame(() => { if (shownRef.current === place) placeHint(false); });
+      return;
+    }
+    setHint((cur) => (cur === place ? null : cur));
   }, []);
   // After every render while a hint is set, before the paint: it may just have mounted, the counts in under a resting
   // pointer or a focused button, or its row may have moved (a press, the links read, the strip CH410, the fold button).
-  // Whether its row shows is asked here too, so a hint on a hidden row never paints.
-  useLayoutEffect(() => { if (hint !== null) placeHint(true); });
+  // Whether its set's column shows is asked here too, so a hint over a hidden column never paints.
+  useLayoutEffect(() => {
+    shownRef.current = hint;
+    if (hint !== null) placeHint(true);
+  });
   // While it is open, a scroll anywhere, a resize, or the outline's box changing size with nothing scrolled (the strip
-  // CH410 coming in over it) places it again, or closes it once its row no longer shows.
+  // CH410 coming in over it) places it again, or closes it once the middle of its set's column no longer shows.
   useEffect(() => {
     if (hint === null || typeof window === 'undefined' || typeof document === 'undefined') return undefined;
-    const again = () => placeHint(true);
+    const again = () => placeHint(false);
     document.addEventListener('scroll', again, true);
     window.addEventListener('resize', again);
     const a = anchorRef.current;
@@ -180,8 +203,11 @@ export default function SetOutline({
                     aria-label={sentence ? `${name}, ${sentence}` : name}
                     aria-describedby={describedBy}
                     onClick={(e) => onPress(r, e)}
-                    onFocus={() => setHint(r.place)}
-                    onBlur={() => setHint((h) => (h === r.place ? null : h))}
+                    onFocus={() => { focusRef.current = r.place; setHint(r.place); }}
+                    onBlur={() => {
+                      if (focusRef.current === r.place) focusRef.current = null;
+                      setHint((h) => (h === r.place ? null : h));
+                    }}
                     onMouseEnter={() => setHint(r.place)}
                     onKeyDown={(e) => { if (e && e.key === 'Escape') setHint(null); }}
                   >
