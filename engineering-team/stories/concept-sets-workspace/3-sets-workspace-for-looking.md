@@ -103,4 +103,4 @@ Left to the Architect, not product questions:
 
 - ADR: [`engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md`](../../decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md)
 - Test plan: [`engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.test-plan.md`](./3-sets-workspace-for-looking.test-plan.md)
-- Review: [`engineering-team/reviews/concept-sets-workspace/3-sets-workspace-for-looking.md`](../../reviews/concept-sets-workspace/3-sets-workspace-for-looking.md) (round 1: CHANGES_REQUESTED, 2026-12-20)
+- Review: [`engineering-team/reviews/concept-sets-workspace/3-sets-workspace-for-looking.md`](../../reviews/concept-sets-workspace/3-sets-workspace-for-looking.md)
