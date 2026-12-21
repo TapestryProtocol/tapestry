@@ -272,6 +272,14 @@ Review round 5 asked for changes: two regressions from round 4's fix and an olde
 - **Finding 24 → PS-P14.** A 500 met with the control drawn, then Try again: safety on while the retry is out keeps the card, reading CH184, and the retry's 500 stands until Esc puts focus on the card's head. It failed at fa33e7104: ConfirmPropertyDelete reported the retry as reading.
 - **SS12** is the same as PS-P14 on the Sets tab. It passed at fa33e7104 and stands as a guard.
 
+## Cases from the review (round 6)
+
+Review round 6 passed. Its finding 25 named three paths of ADR 0003 Amendment 2 item 5 that the code already took but no case covered. Each case below passes, and fails when its path is broken:
+
+- **SS13.** Firmware breeds' delete, out as safety comes on and still out when it goes off, answers a 500 with the control drawn; safety on closes the card and moves no focus. It fails with the Sets tab's kept mark left standing when the control comes back.
+- **SS14.** After a kept 500 panel, Try again with the control still gone; its 500 stands through safety off and on, until Esc puts focus on the head row. It fails with a send made while the control is gone left unkept.
+- **RS10.** Set's delete on the concept page, on the same path as SS13; safety on closes the card and moves no focus. It fails with the shared hook keeping a delete's answer whether or not the control is drawn when it comes. A word's card uses the same hook.
+
 ## Edge cases
 
 - [x] An answer to the switch's GET that arrives after a newer GET started is dropped. Covered by SG10's sequence.

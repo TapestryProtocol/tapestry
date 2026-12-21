@@ -151,10 +151,14 @@
  *        stays; the delete's answer decides (Amendment 2, item 2): refused firmware-concept, the card shows the same lock
  *        panel; a 500, CH52 with Try again; either stays till Esc, which closes it with focus on the title, and nothing
  *        is sent
+ *   RS10 (review round 6, finding 25) set's delete, out as safety comes on and still out when it goes off again,
+ *        answers a 500 with "Delete set…" drawn; safety on closes the card, moving no focus (Amendment 2, items 3 and 5)
  *
  * EXPECTED NOW (review round 2, before its fixes): RS8 fails at the panel, which goes with its control once the page
  * follows the re-read; RS9 fails at the card, which is hidden while its delete is out once its control goes, and closed
  * when its answer comes.
+ * RS10 (review round 6) passes: it pins a path the shared hook already took, which no case covered. It fails with a
+ * delete's answer kept whether or not the control is drawn when it comes.
  */
 
 const fs = require('fs');
@@ -2118,6 +2122,32 @@ test('RS9: set\'s delete, sent while the page read safety off, is out when safet
     });
   }
   assert(wrong.length === 0, `RS9 (story AC-12; ${SAFETY_ADR} Amendment 2, items 1, 2 and 4): ${wrong.join('; ')}`);
+});
+
+test('RS10: set\'s delete, out as safety comes on and still out when it goes off again, answers a 500 with "Delete set…" drawn: safety on closes the card and moves no focus', async () => {
+  const wrong = [];
+  const h = hold();
+  const recheck = () => {};
+  const locked = (version) => ({ role: 'owner', locked: true, on: true, version, recheck });
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck }), answers: { delete: h } }, async (p) => {
+    await openCard(p, 'set', 'RS10');
+    await confirm(p, 'set', 'RS10');
+    assert(calls(p, 'delete').length === 1, `RS10: guard: "${fill(one('CH59'), { name: 'set' })}" sent the delete, once; got ${calls(p, 'delete').length}`);
+    await resafe(p, locked(2));
+    assert(!deleteControl(p.env.tree, 'set') && confirmCard(p.env.tree), `RS10: guard: safety comes on, "${fill(one('CH13'), { concept: 'set' })}" goes, and the card stays while its delete is out`);
+    await resafe(p, unlocked('owner', { version: 3, recheck }));
+    h.release(R500);
+    await calm(p);
+    await calm(p);
+    const panel = panelOf(p.env.tree);
+    assert(panel && panel.words.includes(one('CH52')) && deleteControl(p.env.tree, 'set'), `RS10: guard: the 500 (CH52) stands with the control drawn; got ${show(panel && panel.words)}`);
+    const before = p.focused.length;
+    await resafe(p, locked(4));
+    if (deleteControl(p.env.tree, 'set')) wrong.push(`guard: "${fill(one('CH13'), { concept: 'set' })}" goes once safety is on`);
+    if (confirmCard(p.env.tree) || panelOf(p.env.tree)) wrong.push(`the card, whose delete was still out when its control came back, is no longer kept, so its answer met with the control drawn closes with the control (${SAFETY_ADR} Amendment 2, items 3 and 5; review round 6, finding 25)`);
+    if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2, item 3); it moved to ${show(p.focused.slice(before).map((f) => flat(vtext(f)).slice(0, 40)))}`);
+  });
+  assert(wrong.length === 0, `RS10 (${SAFETY_ADR} Amendment 2, items 3 and 5; review round 6, finding 25): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

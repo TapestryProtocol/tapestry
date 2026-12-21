@@ -134,6 +134,10 @@
  *        is met with the control drawn; safety on closes the card, moving no focus (item 5: a new send starts unkept)
  *   SS12 (review round 5, finding 24's rule) a 500 met with the control drawn; Try again; safety on while the retry is
  *        out keeps the card; the retry's 500 then stands until Esc (items 2 and 5)
+ *   SS13 (review round 6, finding 25) firmware breeds' delete, out when safety comes on, still out when it goes off
+ *        again, answers a 500 with the control drawn; safety on closes the card, moving no focus (items 3 and 5)
+ *   SS14 (review round 6, finding 25) after SS9's kept 500 panel, Try again with the control still gone; its 500
+ *        stands, and stays through safety off and on, until Esc puts focus on the head row (items 2, 4 and 5)
  *
  * EXPECTED NOW (review round 2, before its fixes): SS6 fails at the panel, gone once the re-read answered; SS7 fails at
  * the card, which comes back holding its first dry run's list when safety goes off again; SS8 fails at the card, hidden
@@ -142,6 +146,8 @@
  * since the card stopped being kept when its control came back.
  * EXPECTED NOW (review round 5, before its fix): SS10 fails at the card, which stays asking to confirm with its control
  * gone; SS11 at the card, which stays showing the retry's 500. SS12 passes and stands as a guard.
+ * SS13 and SS14 (review round 6) pass: they pin paths the code already took, which no case covered. SS13 fails with
+ * the kept mark left standing when the control comes back, SS14 with a send made while the control is gone left unkept.
  */
 
 const fs = require('fs');
@@ -2203,6 +2209,67 @@ test('SS12: a 500 met with the control drawn, then Try again: safety on while th
     });
   } catch (err) { wrong.push(firstLine(err.message)); }
   assert(wrong.length === 0, `SS12 (${SAFETY_ADR} Amendment 2 items 2, 4 and 5; review round 5): ${wrong.join('; ')}`);
+});
+
+test('SS13: firmware breeds\' delete, out as safety comes on and still out when it goes off, answers a 500 with the control drawn: safety on closes the card and moves no focus', async () => {
+  const wrong = [];
+  const G = safetyOffGraph();
+  const out = hold();
+  try {
+    await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }), answers: { delete: out } }, async (p) => {
+      await openDelete(p, FB, 'SS13');
+      await press(p, filled(confirmCard(p.env.tree))[0], 'CH59');
+      await safetyOn(p, G, 2);
+      if (!confirmCard(p.env.tree) || deleteOf(p.env.tree, FB)) { wrong.push('guard: the card stays while its delete is out, its control gone'); return; }
+      await safetyOff(p, G, 3);
+      out.release(R500);
+      await calm(p);
+      await calm(p);
+      const pan = panelOf(p.env.tree);
+      if (!pan || !pan.words.includes(W().CH52) || !deleteOf(p.env.tree, FB)) { wrong.push(`guard: the 500 (CH52) stands with the control drawn; got ${show(pan && pan.words)}`); return; }
+      const before = p.focused.length;
+      await safetyOn(p, G, 4);
+      if (confirmCard(p.env.tree)) wrong.push(`the card, whose delete was still out when its control came back, is no longer kept, so its answer met with the control drawn closes with the control (${SAFETY_ADR} Amendment 2 items 3 and 5; review round 6, finding 25)`);
+      if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2 item 3); it moved to ${show(p.focused.slice(before).map((f) => flat(vtext(f)).slice(0, 40)))}`);
+      if (kinds(p, 'delete').length !== 1) wrong.push(`guard: one delete; got ${kinds(p, 'delete').length}`);
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `SS13 (${SAFETY_ADR} Amendment 2 items 3 and 5; review round 6, finding 25): ${wrong.join('; ')}`);
+});
+
+test('SS14: after a kept 500 panel, Try again with the control still gone: its 500 stands through safety off and on, until Esc puts focus on the head row', async () => {
+  const wrong = [];
+  const G = safetyOffGraph();
+  const out = hold();
+  const out2 = hold();
+  try {
+    await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }), answers: { delete: [out, out2] } }, async (p) => {
+      await heldPanel(p, G, out, 'SS14');
+      const pan = panelOf(p.env.tree);
+      const again = pan && buttonNamed(pan.alert, W().X33[0]);
+      if (!again) { wrong.push(`guard: the kept panel offers "${W().X33[0]}"`); return; }
+      await press(p, again, W().X33[0]);
+      await calm(p);
+      if (kinds(p, 'delete').length !== 2) { wrong.push(`guard: Try again sends the delete again; got ${kinds(p, 'delete').length}`); return; }
+      out2.release(R500);
+      await calm(p);
+      await calm(p);
+      const pan2 = panelOf(p.env.tree);
+      if (!pan2 || !pan2.words.includes(W().CH52)) { wrong.push(`the retry, sent with the control gone, is kept for that send, so its 500 (CH52) stands (${SAFETY_ADR} Amendment 2 items 2 and 5; review round 6, finding 25); got ${show(pan2 && pan2.words)}`); return; }
+      await safetyOff(p, G, 3);
+      if (!deleteOf(p.env.tree, FB)) wrong.push(`guard: "${fill(W().CH111, { name: FB })}" is back once safety is off`);
+      const before = p.focused.length;
+      await safetyOn(p, G, 4);
+      if (!panelOf(p.env.tree)) wrong.push(`the kept send's panel stays until Esc, through safety off and on (${SAFETY_ADR} Amendment 2 item 5; review round 4, nit 20)`);
+      if (p.focused.length !== before) wrong.push(`nothing moves focus meanwhile; it moved to ${show(p.focused.slice(before).map((f) => flat(vtext(f)).slice(0, 40)))}`);
+      if (confirmCard(p.env.tree)) {
+        await key(p, confirmCard(p.env.tree), 'Escape', 'SS14: the panel\'s place');
+        if (confirmCard(p.env.tree)) wrong.push('Esc closes the card');
+        if (!focusedOn(p, isHead)) wrong.push(`focus goes to the head row (${SAFETY_ADR} Amendment 2 item 4)`);
+      }
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `SS14 (${SAFETY_ADR} Amendment 2 items 2, 4 and 5; review round 6, finding 25): ${wrong.join('; ')}`);
 });
 
 async function run() {
