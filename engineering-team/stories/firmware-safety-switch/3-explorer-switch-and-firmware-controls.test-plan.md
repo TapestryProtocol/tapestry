@@ -223,6 +223,21 @@ Light and Dark against the drawing, the 2 px focus outline and the 44 px targets
 - **L11c (AC-7).** delete-concept does the same for a firmware concept outside `KERNEL.slugs`, and an own concept.
 - **L11d (AC-7).** Each of the three declarations' result schemas lists `firmware` as a required boolean.
 
+## Cases from the review (round 1)
+
+Review round 1 (`engineering-team/reviews/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md`) asked for changes. The owner chose to have the findings fixed, tests first. Each case below failed at 227973b5b for the missing behaviour and passes after the fix; each suite's header lists its cases and an EXPECTED NOW paragraph for the round.
+
+- **Finding 1 → RD18 re-aimed, RS5, RS6, DS4, SS5, PS-P4, DO-S2, CL48.** A refusal for `firmware-node` or `firmware-concept` reads, in ChangeFailure's panel, CH339's form, then CH340 only for a change sent while the page read safety off, then CH330 (the owner) or CH331 (an admin); no CH54, no CH53, no "Try again"; `recheck` once when sent unlocked, never when sent locked. RS5 is the rename (a form kept by decision 54), RS6 the concept delete card, DS4 the element delete card, SS5 a set's delete card, PS-P4 a property write, DO-S2 the description offer. CL48 holds that `deleteOutcome`, `conceptDeleteOutcome` and `setOutcome` keep a refusal's `lock`. RD18's "any other code" sample is now `not-own-concept`, since `firmware-node` is no longer "any other".
+- **Finding 2 → ES4.** An edit opened while safety is on takes describe-section's next answer when safety goes off (the name input, no CH252, no CH338 or CH330), keeping what was typed; safety coming back on closes nothing in it.
+- **Finding 3 → SG13.** A confirm closed by a click outside the menu doesn't come back when the menu reopens.
+- **Finding 4 → PS-P6.** A kept add form or change card closed while safety is on puts focus on the card's head, and safety going off again moves no focus. The suite's `attachRefs` now clears a ref whose element left the tree, as React does.
+- **Finding 7 → SG14.** A re-read that answers while the PUT is out is dropped; the PUT's answer stands.
+- **Finding 8 → RS7, PS-P5.** The concept delete card and the property delete card, open with safety off, close with their control as safety comes back on, and don't come back when it goes off again; no second dry run.
+- **Finding 9 → PS-P7.** A kept add form keeps its "Where the property goes" choice (CH171) and what was typed.
+- **Finding 13 → L11e to L11j** (locks suite). The `firmware` value on delete-node's, delete-set's and delete-concept's already-gone and blocked answers, each for firmware's item and an own one.
+
+Findings 6 and 10 are recorded as deviations in the story; findings 5 (the browser check), 11 (the Deviations section), 12 (left as the ADR fixes `groupView`) and 14 (recorded only) need no case.
+
 ## Edge cases
 
 - [x] An answer to the switch's GET that arrives after a newer GET started is dropped. Covered by SG10's sequence.

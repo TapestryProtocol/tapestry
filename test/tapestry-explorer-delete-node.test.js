@@ -80,6 +80,16 @@
  * EXPECTED NOW (pre-implementation): DS1 fails at the missing CH14 (deleteShown hides the control for a refused
  * check); DS2 at the missing CH341; DS3 at the missing FirmwareSafetyContext.jsx, which a case that passes a safety
  * value loads. Every other case passes, run with no safety value.
+ *
+ * Story 3's review round 1 (finding 1; ADR firmware-safety-switch/0003 § 5's table, "ChangeFailure": CH339) adds:
+ *   DS4  Fido's check answers would-delete, so "Delete Fido…" shows, and the card's dry run is refused firmware-node: in
+ *        the card's place under CH50, in LockLine's root (.explorer-lock-line), CH339's first form, then CH340 only for
+ *        a dry run sent while the page read safety off, then CH330 as a button for the owner or CH331 as text for an
+ *        admin; no CH54, no CH53 and no "Try again"; recheck (a spy) is called once for a dry run sent while the page
+ *        read safety off, and never for one sent while it read safety on
+ *
+ * EXPECTED NOW (review round 1, before its fixes): DS4 fails at the panel, which reads CH54 with the code under CH53
+ * and no lock line.
  */
 
 const fs = require('fs');
@@ -1372,6 +1382,72 @@ test('DS3: a change of the switch sends the check again, and a card open on one 
     });
   } catch (err) { wrong.push(firstLine(err.message)); }
   assert(wrong.length === 0, `DS3 (${SAFETY_ADR} § 4; AC-5): ${wrong.join('; ')}`);
+});
+
+// ── DS4: a lock that refuses the card's dry run (story 3's review round 1, finding 1) ─────────────────────────────────
+
+/** A spy for the context's recheck: a function that counts its calls. */
+function spy() { const f = () => { f.calls += 1; }; f.calls = 0; return f; }
+/**
+ * What is wrong with a lock refusal's panel, or null (ADR firmware-safety-switch/0003 §§ 5 and 6; guide, "A lock that
+ * refuses"): in LockLine's root, `sentence`, then CH340 only when `ch340`, then CH330 as the line's one control, a button
+ * type="button", for the owner, or CH331 as text for an admin, and nothing else; and no CH54, no CH53 and no "Try again".
+ */
+function lockPanelWrong(alert, sentence, { role = 'owner', ch340 = false } = {}) {
+  if (!alert) return 'no panel with the role alert';
+  const lines = visibleAll(alert, (x) => hasClass(x, 'explorer-lock-line'));
+  const line = lines.find((x) => squash(vtext(x)).startsWith(squash(sentence)));
+  if (!line) return `a lock line (.explorer-lock-line, ${SAFETY_ADR} § 6) reading ${show(sentence)}; lock lines here: ${show(lines.map((x) => flat(vtext(x))))}; the panel reads ${show(flat(vtext(alert)))}`;
+  const out = [];
+  const [ch330, ch331, ch340w] = [words('CH330')[0], words('CH331')[0], words('CH340')[0]];
+  const parts = [sentence, ...(ch340 ? [ch340w] : []), role === 'admin' ? ch331 : ch330];
+  if (squash(vtext(line)) !== parts.map(squash).join('')) out.push(`the lock line reads the sentence${ch340 ? ', then CH340' : ''}, then ${role === 'admin' ? 'CH331' : 'CH330'}, and nothing else: ${show(parts.join(' '))}; got ${show(flat(vtext(line)))}`);
+  const bs = buttonsIn(line);
+  if (role === 'admin' && bs.length) out.push(`an admin's CH331 is plain text, with no control; got ${show(bs.map(nameOf))}`);
+  if (role !== 'admin' && (bs.length !== 1 || nameOf(bs[0]) !== ch330 || bs[0].props.type !== 'button')) out.push(`the owner's CH330 is the line's one control, a button type="button"; got ${show(bs.map((b) => [b.props.type, nameOf(b)]))}`);
+  if (flat(vtext(alert)).includes(W().CH54)) out.push('no CH54: the lock sentence stands in its place');
+  if (buttonNamed(alert, W().CH53[0])) out.push(`no "${W().CH53[0]}" (CH53)`);
+  if (buttonNamed(alert, W().X33[0])) out.push(`no "${W().X33[0]}": the same change would be refused the same way (${SAFETY_ADR} § 5)`);
+  return out.length ? out.join('; ') : null;
+}
+
+test('DS4: the card\'s dry run refused firmware-node reads, under CH50, CH339\'s first form then CH330, with CH340 and a recheck only for a dry run sent while the page read safety off', async () => {
+  const wrong = [];
+  const name = 'Fido';
+  const sentence = fill(words('CH339')[0], { name });
+  const lock = refused(409, 'firmware-node', { input: 'node' });
+  const variants = [
+    { what: 'sent locked', role: 'owner', unlocked: false },
+    { what: 'sent unlocked, owner', role: 'owner', unlocked: true },
+    { what: 'sent unlocked, admin', role: 'admin', unlocked: true },
+  ];
+  for (const v of variants) {
+    const G = makeGraph();
+    // The page's check answers would-delete, so "Delete Fido…" shows; the switch then came on elsewhere, so the card's
+    // dry run meets the lock.
+    const check = (call) => {
+      const wd = G.words.get(call.body.node);
+      return ok({ outcome: 'would-delete', node: answerNode(wd), concepts: CONCEPTS_WERE, relationships: wd.rels, tags: wd.tags, letterRemains: false, cacheRemains: false, deletion: null, reasons: [], note: SECRET, change: null, firmware: true });
+    };
+    const recheck = spy();
+    const safety = v.unlocked ? unlocked(v.role, { recheck }) : { role: v.role, recheck };
+    try {
+      await withPage({ at: nodePath('tk-fido'), graph: G, role: v.role, safety, answers: { dry: [check, lock] } }, async (p) => {
+        const before = recheck.calls;
+        await openCard(p, name, `DS4 ${v.what}`);
+        if (dries(p).length !== 2) wrong.push(`${v.what}: guard: the check, then the card's dry run; got ${dries(p).length} dry runs`);
+        const panel = panelOf(p.env.tree);
+        if (!panel) { wrong.push(`${v.what}: the refusal stands in the card's place, role alert; the page reads ${show(flat(vtext(p.env.tree)).slice(0, 300))}`); return; }
+        if (panel.title !== fill(W().CH50[0], { name })) wrong.push(`${v.what}: under the card's title, "${fill(W().CH50[0], { name })}" (CH50); got ${show(panel.title)}`);
+        const lw = lockPanelWrong(panel.alert, sentence, { role: v.role, ch340: v.unlocked });
+        if (lw) wrong.push(`${v.what}: CH339's first form${v.unlocked ? ', then CH340' : ''}, then ${v.role === 'admin' ? 'CH331' : 'CH330'}: ${lw}`);
+        const want = v.unlocked ? 1 : 0;
+        if (recheck.calls - before !== want) wrong.push(`${v.what}: recheck ${v.unlocked ? 'once: the page had read safety off' : 'never: a lock refusal while the page reads safety on is expected'} (${SAFETY_ADR} § 5); it called ${recheck.calls - before} time(s)`);
+        if (deletes(p).length) wrong.push(`${v.what}: nothing is deleted`);
+      });
+    } catch (err) { wrong.push(`${v.what}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `DS4 (story AC-12; ${SAFETY_ADR} § 5, "ChangeFailure ... firmware-node: CH339"): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

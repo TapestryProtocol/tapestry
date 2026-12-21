@@ -120,12 +120,33 @@
  *   PS-P3 relationship type's add form and alias's change card, each opened with safety off and typed into, stay open
  *        with what was typed when safety comes back on (locked, version 2), and nothing is sent; alias's confirm card
  *        still follows its control and closes (ADR § 4, "An open form is never closed by a change"; guide decision 54)
+ *   PS-P6 (review round 1, finding 4) relationship type's add form and alias's change card, kept open as safety comes
+ *        back on, then cancelled: focus goes to the card's head, since the control is locked away; safety going off
+ *        again then moves no focus
+ *   PS-P7 (review round 1, finding 9) dog, firmware's for this case: its add form, kept open as safety comes back on,
+ *        still asks CH171 with "Under owner" chosen, and Name keeps what was typed
+ * For PS-P6, attachRefs clears a ref whose element left the tree, as React does in a browser (review round 1).
  *
  * EXPECTED NOW (pre-implementation): PP2 fails at its firmware rows, PS-P1 and PS-P2 at once, each at the missing
  * FirmwareSafetyContext.jsx, which a case that passes a safety value loads. PP2's other three concepts pass before
  * its firmware rows run. Every other case passes, run with no safety value. PS-P3, added after PS-P1 and PS-P2 were
  * built, fails at the add form and the change card: PropertiesTable draws them only while the writer's controls show,
  * so they close as safety comes back on. Its confirm-card half passes now and stays a guard.
+ *
+ * Story 3's review round 1 (findings 1 and 8; ADR firmware-safety-switch/0003 § 5's table, "ChangeFailure,
+ * propertyFailure": CH339; § 4, a confirm card follows its control) adds two cases on relationship type. recheck is a
+ * spy that records its calls.
+ *   PS-P4 alias's change card, its save refused firmware-concept: under CH43, CH339's second form, then CH340 only for a
+ *        save sent while the page read safety off, then CH330 as a button for the owner or CH331 as text for an admin,
+ *        in the lock line; no CH54, no CH53 and no "Try again"; recheck called once for a save sent while the page read
+ *        safety off, and never for one sent after safety came back on (the card kept open, as PS-P3)
+ *   PS-P5 alias's confirm card, open with safety off, closes with its control as safety comes back on: once safety is off
+ *        again no card stands, "Delete alias…" reads closed, and no second dry run is sent
+ *
+ * EXPECTED NOW (review round 1, before its fixes): PS-P4 fails at the panel, which reads CH54 with the code under CH53;
+ * PS-P5 at the card, which comes back once safety is off again.
+ * EXPECTED NOW (review round 1, before its fixes): PS-P6 fails at focus, which goes nowhere when the kept form closes,
+ * then to CH7 or alias's control when safety goes off again; PS-P7 at CH171, gone from the kept form.
  */
 
 const fs = require('fs');
@@ -829,6 +850,17 @@ async function back(p) { p.router.back(); await calm(p); return p.env.tree; }
  */
 function attachRefs(p, tree) {
   const hiddenBy = p.narrow ? 'explorer-property-controls-col' : 'explorer-property-under';
+  // Review round 1 of firmware-safety-switch #3 (finding 4): a ref whose element left the tree is cleared first, as React
+  // clears it in a browser: an object ref's current goes to null, and a callback ref is called with null. Without this, a
+  // control no longer drawn keeps its node, and focus sent to it could not be seen to go nowhere.
+  const now = all(tree, (y) => y.props && y.props.ref).map((y) => y.props.ref);
+  const still = new Set(now);
+  for (const r of p.refsHeld || []) {
+    if (still.has(r)) continue;
+    if (typeof r === 'function') r(null);
+    else if (r && typeof r === 'object') r.current = null;
+  }
+  p.refsHeld = now;
   for (const x of all(tree, (y) => y.props && y.props.ref)) {
     const up = pathTo(tree, x) || [];
     const hidden = up.some((y) => y !== x && hasClass(y, hiddenBy));
@@ -2226,6 +2258,138 @@ test('PS-P3: relationship type\'s add form and alias\'s change card, opened with
     if (calls(p, 'remove').length) wrong.push('delete: nothing is deleted');
   });
   assert(wrong.length === 0, `PS-P3 (story AC-5; ${SAFETY_ADR} § 4, "An open form is never closed by a change"; guide decision 54): ${wrong.join('; ')}`);
+});
+
+// ── PS-P4 and PS-P5: a lock that refuses, and a card that closes with its control (story 3's review round 1) ────────
+
+test('PS-P4: alias\'s save refused firmware-concept reads, under CH43, CH339\'s second form then CH330, with CH340 and a recheck only for a save sent while the page read safety off', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const sentence = said(words('CH339')[1], { concept: rel });
+  const lock = refused(409, 'firmware-concept', { input: 'concept' });
+  const typed = 'Another name for it.';
+  const lockWrong = (p, what, o) => {
+    if (calls(p, 'update').length !== 1) wrong.push(`${what}: guard: the save went, once; got ${calls(p, 'update').length}`);
+    const panel = panelOf(changeCardOf(p.env.tree, 'alias'));
+    if (!panel) { wrong.push(`${what}: the refusal stands in the card, role alert; the card reads ${show(changeCardOf(p.env.tree, 'alias') && flat(vtext(changeCardOf(p.env.tree, 'alias'))))}`); return; }
+    if (panel.title !== W().CH43) wrong.push(`${what}: under its own title, "${W().CH43}" (CH43); got ${show(panel.title)}`);
+    const f = followWrong(panel.alert, sentence, o);
+    if (f) wrong.push(`${what}: ${f}`);
+    if (panel.words.includes(W().CH54)) wrong.push(`${what}: no CH54: the lock sentence stands in its place`);
+    if (buttonNamed(panel.alert, W().CH53[0])) wrong.push(`${what}: no "${W().CH53[0]}" (CH53)`);
+    if (buttonNamed(panel.alert, W().X33[0])) wrong.push(`${what}: no "${W().X33[0]}": the same change would be refused the same way (${SAFETY_ADR} § 5)`);
+  };
+  const openTyped = async (p, what) => {
+    const b = changeControls(p.env.tree, 'alias', rel)[0];
+    assert(b, `PS-P4 (${what}): alias's row holds "${fill(W().CH195[0], { property: 'alias' })}" (CH195) with safety off`);
+    await press(p, b, `"${changeName('alias', rel)}"`);
+    await type(p, descInput(changeCardOf(p.env.tree, 'alias')), typed);
+  };
+  // Decision 54: the card, opened with safety off and kept as safety comes back on (PS-P3), sends its save while the page
+  // reads safety on.
+  const recheck = spy();
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1, recheck }), answers: { update: lock } }, async (p) => {
+    await openTyped(p, 'sent locked');
+    await resafe(p, { role: 'owner', version: 2, recheck });
+    assert(changeCardOf(p.env.tree, 'alias'), 'PS-P4 (sent locked): guard: the card stays open as safety comes back on (PS-P3)');
+    const before = recheck.calls.length;
+    await save(p, 'alias', 'PS-P4');
+    lockWrong(p, 'sent locked', { role: 'owner', sentOff: false });
+    if (recheck.calls.length !== before) wrong.push(`sent locked: no recheck: a lock refusal while the page reads safety on is expected (${SAFETY_ADR} § 5); it called ${recheck.calls.length - before} time(s)`);
+  });
+  for (const role of ['owner', 'admin']) {
+    const recheck2 = spy();
+    await withPage({ at: REL_PROPS, role, safety: unlocked(role, { recheck: recheck2 }), answers: { update: lock } }, async (p) => {
+      await openTyped(p, `sent unlocked, ${role}`);
+      const before = recheck2.calls.length;
+      await save(p, 'alias', 'PS-P4');
+      lockWrong(p, `sent unlocked, ${role}`, { role, sentOff: true });
+      if (recheck2.calls.length - before !== 1) wrong.push(`sent unlocked, ${role}: recheck once: the page had read safety off (${SAFETY_ADR} § 5); it called ${recheck2.calls.length - before} time(s)`);
+    });
+  }
+  assert(wrong.length === 0, `PS-P4 (story AC-12; ${SAFETY_ADR} § 5, "ChangeFailure, propertyFailure ... firmware-concept: CH339"; guide decision 54): ${wrong.join('; ')}`);
+});
+
+test('PS-P5: alias\'s confirm card, open with safety off, closes with its control as safety comes back on: once safety is off again no card stands, "Delete alias…" reads closed, and no second dry run is sent', async () => {
+  const rel = 'relationship type';
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    const wrong = [];
+    const b = deleteControls(p.env.tree, 'alias', rel)[0];
+    assert(b, `PS-P5: alias's row holds "${fill(W().CH161[0], { property: 'alias' })}" (CH161) with safety off`);
+    await press(p, b, `"${deleteName('alias', rel)}"`);
+    assert(confirmCardOf(p.env.tree, 'alias') && calls(p, 'dry').length === 1, `PS-P5: guard: the press sends one dry run and opens the confirm card titled "${said(W().CH55, { name: 'alias' })}" (CH55)`);
+    await resafe(p, { role: 'owner', version: 2 });
+    if (confirmCardOf(p.env.tree, 'alias')) wrong.push('the card goes with its control as safety comes back on');
+    await resafe(p, unlocked('owner', { version: 3 }));
+    const card = confirmCardOf(p.env.tree, 'alias');
+    if (card) wrong.push(`no card stands once safety is off again: it closed with its control, as a word's does (${SAFETY_ADR} § 4, useDeleteWord); got ${show(flat(vtext(card)))}`);
+    const back = deleteControls(p.env.tree, 'alias', rel);
+    if (!back.length) wrong.push(`guard: "${deleteName('alias', rel)}" is back once safety is off again`);
+    else if (back.some((x) => String(x.props['aria-expanded']) !== 'false')) wrong.push(`"${deleteName('alias', rel)}" reads closed (aria-expanded false); got ${show(back.map((x) => x.props['aria-expanded']))}`);
+    if (calls(p, 'dry').length !== 1) wrong.push(`no second dry run; got ${calls(p, 'dry').length}`);
+    if (calls(p, 'remove').length) wrong.push('nothing is deleted');
+    assert(wrong.length === 0, `PS-P5 (story AC-5; ${SAFETY_ADR} § 4, a confirm card follows its control, as useDeleteWord's does): ${wrong.join('; ')}`);
+  });
+});
+
+// ── PS-P6 and PS-P7: a kept form, closed and filled (review round 1 of firmware-safety-switch #3, findings 4 and 9) ──
+
+test('PS-P6: a kept add form or change card closed while safety is on puts focus on the card\'s head, and nothing pulls focus when safety goes off again', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const onHead = (f) => !!f && hasClass(f, 'explorer-change-head') && f.props.tabIndex === -1;
+  const seen = (f) => show(f && (nameOf(f) || f.props.className || f.type));
+  const close = async (p, what, cancelIn) => {
+    await resafe(p, { role: 'owner', version: 2 });
+    const scope = cancelIn();
+    assert(scope, `PS-P6 (${what}): guard: the form stays open when safety comes back on (PS-P3)`);
+    const before = p.focused.length;
+    await press(p, buttonNamed(scope, W().CH27), `"${W().CH27}"`);
+    if (cancelIn()) wrong.push(`${what}: "${W().CH27}" closes it`);
+    const moved = p.focused.slice(before);
+    if (!moved.length || !onHead(moved[moved.length - 1])) wrong.push(`${what}: its control is locked away, so focus goes to the card's head, .explorer-change-head with tabIndex -1, as ConceptHead's title takes it; got ${moved.length ? seen(moved[moved.length - 1]) : 'no focus'}`);
+    const after = p.focused.length;
+    await resafe(p, unlocked('owner', { version: 3 }));
+    if (!addControl(p.env.tree)) wrong.push(`${what}: guard: "${W().CH7}" is back once safety is off again`);
+    if (p.focused.length !== after) wrong.push(`${what}: safety going off again moves no focus: the target was used up when the form closed, and focus stays where the owner pressed the switch; it moved to ${p.focused.slice(after).map(seen).join(', ')}`);
+  };
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    p.concept = rel;
+    await openAdd(p, 'PS-P6 (add)');
+    await type(p, nameInput(addFormOf(p.env.tree, rel)), 'symbol');
+    await close(p, 'add', () => addFormOf(p.env.tree, rel));
+  });
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    const b = changeControls(p.env.tree, 'alias', rel)[0];
+    assert(b, `PS-P6 (change): alias's row holds "${fill(W().CH195[0], { property: 'alias' })}" (CH195) with safety off`);
+    await press(p, b, `"${changeName('alias', rel)}"`);
+    await type(p, descInput(changeCardOf(p.env.tree, 'alias')), 'Another name for it.');
+    await close(p, 'change', () => changeCardOf(p.env.tree, 'alias'));
+  });
+  assert(wrong.length === 0, `PS-P6 (${SAFETY_ADR} § 4 and decision 54, a form kept open; story AC-13, focus): ${wrong.join('; ')}`);
+});
+
+test('PS-P7: a kept add form keeps its "where it goes" choice (CH171) when safety comes back on', async () => {
+  const G = makeGraph();
+  G.concepts.get('tk-dog').firmware = true;
+  await withPage({ graph: G, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    const wrong = [];
+    const want = [said(W().CH171[1], { concept: 'dog' }), fill(W().CH171[2], { group: 'owner' })];
+    await openAdd(p, 'PS-P7');
+    await type(p, nameInput(addFormOf(p.env.tree)), 'vet');
+    const place0 = placeRadios(addFormOf(p.env.tree));
+    assert(place0 && show(Object.keys(place0)) === show(want), `PS-P7: guard: dog, firmware's here, has the group owner, so with safety off the form asks "${W().CH171[0]}" (CH171); got ${show(place0 && Object.keys(place0))}`);
+    await choose(p, place0[want[1]], 'Under owner');
+    await resafe(p, { role: 'owner', version: 2 });
+    const form = addFormOf(p.env.tree);
+    assert(form, 'PS-P7: guard: the form stays open when safety comes back on (PS-P3)');
+    const place = placeRadios(form);
+    if (!place || show(Object.keys(place)) !== show(want)) wrong.push(`"${W().CH171[0]}" (CH171) still stands with ${show(want)}; got ${show(place && Object.keys(place))}`);
+    else if (checkedOf(place) !== want[1]) wrong.push(`the choice stays: "${want[1]}" chosen; got ${show(checkedOf(place))}`);
+    if (!nameInput(form) || nameInput(form).props.value !== 'vet') wrong.push(`Name keeps what was typed, vet; got ${show(nameInput(form) && nameInput(form).props.value)}`);
+    if (p.f.calls.some((x) => x.method !== 'GET')) wrong.push('nothing is sent');
+    assert(wrong.length === 0, `PS-P7 (${SAFETY_ADR} § 4 and decision 54: what an open form holds stays): ${wrong.join('; ')}`);
+  });
 });
 
 // ── runner ──

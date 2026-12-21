@@ -104,6 +104,14 @@
  * FirmwareSafetyContext.jsx, which a case that passes a safety value loads; SS3 fails at the missing CH341. SS4 passes
  * now, as a guard: a set's refused dry run already shows CH54 under CH50 (ADR firmware-safety-switch/0003, finding 3).
  * Every other case passes, run with no safety value.
+ *
+ * Story 3's review round 1 (finding 1; ADR firmware-safety-switch/0003 § 5's table, "ChangeFailure": CH339) adds:
+ *   SS5  firmware breeds' dry run refused firmware-node: in the card's place under CH50, CH339's first form, then CH340
+ *        only for a dry run sent while the page read safety off, then CH330 as a button for the owner or CH331 as text
+ *        for an admin, in the lock line; no CH54, no CH53 and no "Try again"; recheck() called once for a dry run sent
+ *        while the page read safety off, and never for one sent while it read safety on
+ *
+ * EXPECTED NOW (review round 1, before its fixes): SS5 fails at the panel, which reads CH54 with the code under CH53.
  */
 
 const fs = require('fs');
@@ -1869,6 +1877,39 @@ test('SS4: a set\'s dry run refused load-bearing: "{name} is not deleted" over C
     if (kinds(p, 'delete').length) wrong.push('nothing is deleted');
   });
   assert(wrong.length === 0, `SS4 (${SAFETY_ADR} § 4; guide, "A load-bearing write, until story 4"; AC-8): ${wrong.join('; ')}`);
+});
+
+test('SS5: a set\'s dry run refused firmware-node reads, under CH50, CH339\'s first form then CH330, with CH340 and a recheck only for a dry run sent while the page read safety off', async () => {
+  const wrong = [];
+  const name = 'firmware breeds';
+  const sentence = fill(words('CH339')[0], { name });
+  const variants = [
+    { what: 'sent locked', role: 'owner', sentOff: false },
+    { what: 'sent unlocked, owner', role: 'owner', sentOff: true },
+    { what: 'sent unlocked, admin', role: 'admin', sentOff: true },
+  ];
+  for (const v of variants) {
+    const recheck = spy();
+    const safety = v.sentOff ? unlocked(v.role, { recheck }) : { role: v.role, recheck };
+    try {
+      // list-set-links lets delete-set take firmware breeds; the switch came on elsewhere, so its dry run meets the lock.
+      await withPage({ at: SETS, graph: safetyOffGraph(), role: v.role, safety, answers: { dry: refused(409, 'firmware-node', { input: 'set' }) } }, async (p) => {
+        await openDelete(p, name, `SS5 ${v.what}`);
+        if (kinds(p, 'dry').length !== 1) wrong.push(`${v.what}: guard: the press sent one dry run; got ${kinds(p, 'dry').length}`);
+        const panel = panelOf(p.env.tree);
+        if (!panel || panel.title !== fill(W().CH50[0], { name })) { wrong.push(`${v.what}: the refusal in the card's place, under "${fill(W().CH50[0], { name })}" (CH50); got ${show(panel && panel.words)}`); return; }
+        const lock = followWrong(panel.alert, sentence, { role: v.role, sentOff: v.sentOff });
+        if (lock) wrong.push(`${v.what}: ${lock}`);
+        if (panel.words.includes(W().CH54)) wrong.push(`${v.what}: no CH54: the lock sentence stands in its place`);
+        if (buttonNamed(panel.alert, W().CH53[0])) wrong.push(`${v.what}: no "${W().CH53[0]}" (CH53)`);
+        if (buttonNamed(panel.alert, W().X33[0])) wrong.push(`${v.what}: no "${W().X33[0]}": the same change would be refused the same way (${SAFETY_ADR} § 5)`);
+        const want = v.sentOff ? 1 : 0;
+        if (recheck.calls.length !== want) wrong.push(`${v.what}: recheck() is called ${v.sentOff ? 'once: the page had read safety off' : 'never: a refusal while the page reads safety on is expected'}; got ${recheck.calls.length}`);
+        if (kinds(p, 'delete').length) wrong.push(`${v.what}: nothing is deleted`);
+      });
+    } catch (err) { wrong.push(`${v.what}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `SS5 (story AC-12; ${SAFETY_ADR} § 5, "ChangeFailure ... firmware-node: CH339"): ${wrong.join('; ')}`);
 });
 
 async function run() {

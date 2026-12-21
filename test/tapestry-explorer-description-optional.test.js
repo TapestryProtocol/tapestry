@@ -86,6 +86,15 @@
  *
  * EXPECTED NOW (pre-implementation): DO5 and DO-S1 fail at the missing FirmwareSafetyContext.jsx, which a case that
  * passes a safety value loads. Every other case passes, run with no safety value.
+ *
+ * Story 3's review round 1 (finding 1; ADR firmware-safety-switch/0003 § 5's table, "ChangeFailure": CH339) adds:
+ *   DO-S2 the offer refused firmware-concept: the panel at the top of the form, under CH69, reads CH339's second form,
+ *        then CH340 only for an offer sent while the page read safety off, then CH330 as a button for the owner or CH331
+ *        as text for an admin, in the lock line; no CH54, no CH53 and no "Try again"; recheck (a spy) called once for
+ *        an offer sent while the page read safety off (json data type), and never for one sent while it read safety on
+ *        (dog, whose offer stands with safety on)
+ *
+ * EXPECTED NOW (review round 1, before its fixes): DO-S2 fails at the panel, which reads CH54 with the code under CH53.
  */
 
 const fs = require('fs');
@@ -1193,6 +1202,44 @@ test('DO-S1: with safety off, a concept that comes with the firmware shows the o
       assert(updates(p).length === 0, `DO-S1 (${role}): nothing is sent before the press`);
     });
   }
+});
+
+/** A spy for the context's recheck: a function that counts its calls. */
+function spy() { const f = () => { f.calls += 1; }; f.calls = 0; return f; }
+
+test('DO-S2: the offer refused firmware-concept reads, under CH69, CH339\'s second form then CH330, with CH340 and a recheck only for an offer sent while the page read safety off', async () => {
+  const w = W();
+  const wrong = [];
+  const lock = refused(409, 'firmware-concept', { input: 'concept' });
+  const variants = [
+    // dog's offer stands with safety on; the graph's answer says dog came with a firmware install since the page read it.
+    { what: 'sent locked', role: 'owner', sentOff: false, at: undefined, concept: 'dog' },
+    { what: 'sent unlocked, owner', role: 'owner', sentOff: true, at: conceptPath('tk-json-data-type', 'elements'), concept: 'json data type' },
+    { what: 'sent unlocked, admin', role: 'admin', sentOff: true, at: conceptPath('tk-json-data-type', 'elements'), concept: 'json data type' },
+  ];
+  for (const v of variants) {
+    const recheck = spy();
+    const safety = v.sentOff ? unlocked(v.role, { recheck }) : { role: v.role, recheck };
+    try {
+      await withPage({ ...(v.at ? { at: v.at } : {}), role: v.role, safety, answers: { update: lock } }, async (p) => {
+        await openForm(p);
+        const before = recheck.calls;
+        await pressOffer(p);
+        if (updates(p).length !== 1) wrong.push(`${v.what}: guard: the offer sent one update-property; got ${updates(p).length}`);
+        const a = alertOf(formOf(p.env.tree));
+        if (!a) { wrong.push(`${v.what}: a failure panel with the role alert, at the top of the form`); return; }
+        if (!hasText(a, ch('CH69', { concept: v.concept }))) wrong.push(`${v.what}: under the offer's own title, "${ch('CH69', { concept: v.concept })}" (CH69); got ${show(flat(vtext(a)))}`);
+        const f = followWrong(a, plain(fill(words('CH339')[1], { concept: v.concept })), { role: v.role, sentOff: v.sentOff });
+        if (f) wrong.push(`${v.what}: ${f}`);
+        if (flat(vtext(a)).includes(w.CH54)) wrong.push(`${v.what}: no CH54: the lock sentence stands in its place`);
+        if (buttonNamed(a, w.CH53[0])) wrong.push(`${v.what}: no "${w.CH53[0]}" (CH53)`);
+        if (buttonNamed(a, w.X33[0])) wrong.push(`${v.what}: no "${w.X33[0]}": the same change would be refused the same way (${SAFETY_ADR} § 5)`);
+        const want = v.sentOff ? 1 : 0;
+        if (recheck.calls - before !== want) wrong.push(`${v.what}: recheck ${v.sentOff ? 'once: the page had read safety off' : 'never: a lock refusal while the page reads safety on is expected'} (${SAFETY_ADR} § 5); it called ${recheck.calls - before} time(s)`);
+      });
+    } catch (err) { wrong.push(`${v.what}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `DO-S2 (story AC-12; ${SAFETY_ADR} § 5, "ChangeFailure ... firmware-concept: CH339"): ${wrong.join('; ')}`);
 });
 
 // ── DO6 to DO9: pressing the offer, and made optional ────────────────────────────────────────────────────────────

@@ -38,6 +38,11 @@
  *   SG1..SG12  FirmwareSafetyProvider around ExplorerFrame, rendered: the owner's switch; an admin's; reading and a failed
  *              read; the confirm; turning off; turning on; failures; open on request; the state the pages read; a re-read
  *              per page; a narrow window; a gate answer (component; ADR §§ 1 and 2, AC-1 to AC-5, AC-9, AC-13)
+ *   SG13       a confirm open when a click outside closes the menu closes with it, safety kept on: reopened by the
+ *              account button or by openSwitch(), the switch shows with no confirm, and openSwitch() focuses the switch;
+ *              a change already sending goes on (component; ADR § 2; review round 1, finding 3)
+ *   SG14       the PUT's answer stands over a read out before it answered, one out when the PUT went and one sent while
+ *              it was out (component; ADR § 1; review round 1, finding 7)
  *
  * Where the plan leaves a look to the build, this suite reads it as follows:
  *   - A half of the switch is drawn pressed when it, or an element inside it, carries the class is-active (the
@@ -52,6 +57,10 @@
  * SG1 to SG12 FAIL now, each on its first check: ui/src/pages/explorer/FirmwareSafetyContext.jsx does not exist (ADR
  * § 1). FirmwareSafetyGroup.jsx (ADR § 2) is checked next. Each SG case loads both inside its own test, so the SM cases
  * keep running.
+ *
+ * EXPECTED NOW (review round 1's fixes, before them): SG13 FAILS on its first reopen: the confirm a click outside left
+ * in the provider's state comes back. SG14 FAILS in its second half: a read sent while the PUT was out answers after it
+ * and turns the switch back on. Its first half, a read out when the PUT went, PASSES now and guards that drop.
  */
 
 const fs = require('fs');
@@ -1289,6 +1298,118 @@ test('SG12 [AC-4]: a 401 or a 403 on the GET goes to onReadStatus with its statu
       cleanRun(env, stage, `SG12, ${status}`);
     });
   }
+});
+
+/** A mousedown on the page outside the menu, as a click there makes it: focus goes to the body, and the menu closes. */
+async function clickOutside(env, stage, what) {
+  stage.doc.activeElement = stage.doc.body;
+  const threw = stage.doc.dispatch('mousedown', { type: 'mousedown', target: stage.doc.body });
+  await env.settle();
+  assert(threw.length === 0, `${what}: a handler threw on the mousedown outside the menu: ${threw.map(firstLine).join('; ')}`);
+  assert(!dropdownOf(env.tree), `${what}: a mousedown outside the menu closes it (BrainstormUserMenu's click outside)`);
+}
+
+test('SG13 [AC-2, AC-13]: a confirm open when a click outside closes the menu closes with it, safety kept on: reopened by the account button, and again by openSwitch(), the group shows the switch with no confirm, and openSwitch() puts focus on the switch; a change already sending when the menu closes goes on', async () => {
+  const W = words();
+  await onStage({}, async (stage) => {
+    const out = hold();
+    stage.f.script.get.push(READ_ON);
+    stage.f.script.put.push(out);
+    const { env, seen } = await mountSafety(stage, { id: 'SG13' });
+    const reads = () => ({ locked: seen.safety && seen.safety.locked, version: seen.safety && seen.safety.version });
+    const askThenClickOutside = async (round) => {
+      await pressAsKey(env, switchIn(groupIn(env, 'SG13'), 'SG13'), `SG13, ${round}, the switch`);
+      assert(holds(groupIn(env, 'SG13'), W.CH323), `${round}: the owner's press with safety on opens the confirm "${W.CH323}" (plan SG4)`);
+      await clickOutside(env, stage, `SG13, ${round}`);
+    };
+    const switchAlone = (round) => {
+      const group = groupIn(env, 'SG13');
+      const sw = switchIn(group, 'SG13');
+      assert(!holds(group, W.CH323),
+        `${round}: the confirm "${W.CH323}" that was open when a click outside closed the menu comes back; want the switch alone, the confirm closed with the menu and safety kept on (review round 1, finding 3: "the menu's close takes the confirm with it"; guide, "Keyboard, focus")`);
+      assert(attrOf(sw, 'aria-checked') === 'true' && putsOf(stage.f).length === 0,
+        `${round}: safety stays on and nothing was sent; aria-checked ${show(attrOf(sw, 'aria-checked'))}, ${putsOf(stage.f).length} PUT(s) (plan SG4)`);
+    };
+
+    await openMenu(env, 'SG13, the owner\'s menu');
+    await askThenClickOutside('the first confirm');
+    await openMenu(env, 'SG13, the menu reopened by its button');
+    switchAlone('reopened by the account button');
+
+    await askThenClickOutside('the second confirm');
+    seen.safety.openSwitch();
+    await env.settle();
+    assert(dropdownOf(env.tree), `openSwitch() opened no menu; want the closed account menu open (${ADR} § 2; plan SG8)`);
+    switchAlone('reopened by openSwitch()');
+    assert(focusIsOnSwitch(stage),
+      `after openSwitch(), focus is on the switch; it stands on ${whereFocus(stage)} (review round 1, finding 3; ${ADR} § 2, "Opening on request"; guide, "With safety on": "with the switch in view and focus on it")`);
+
+    // A change already sending when the menu closes is not called back: it goes on, and its answer stands.
+    await pressAsKey(env, switchIn(groupIn(env, 'SG13'), 'SG13'), 'SG13, the switch, a third time');
+    await pressAsKey(env, buttonReading(groupIn(env, 'SG13'), W.CH325[0]), `SG13, "${W.CH325[0]}"`);
+    assert(putsOf(stage.f).length === 1 && out.reached, `"${W.CH325[0]}" sends one PUT; ${putsOf(stage.f).length} went (plan SG5)`);
+    await clickOutside(env, stage, 'SG13, while the PUT is out');
+    await openMenu(env, 'SG13, the menu reopened while the PUT is out');
+    const sending = switchIn(groupIn(env, 'SG13'), 'SG13');
+    assert(isDisabled(sending) && seen.safety.change && seen.safety.change.phase === 'sending',
+      `a change already sending when the menu closed is still out: want the switch disabled and the change sending; the switch ${isDisabled(sending) ? 'is' : 'is not'} disabled, and the change is ${show(seen.safety.change)} (review round 1, finding 3: "Don't cancel a change that is already sending"; plan SG5)`);
+    out.release(NOW_OFF);
+    await env.settle();
+    assert(show(reads()) === show({ locked: false, version: 1 }) && attrOf(switchIn(groupIn(env, 'SG13'), 'SG13'), 'aria-checked') === 'false',
+      `the PUT's 200 turned safety off: want locked false, version 1 and the switch unchecked; got ${show(reads())} (plan SG5)`);
+    cleanRun(env, stage, 'SG13');
+  });
+});
+
+test('SG14 [AC-4]: the PUT\'s answer stands over a read that was out before it answered: a read out when the PUT went, and a read sent while the PUT was out, each answering after the PUT with the switch from before it (on), are dropped', async () => {
+  const W = words();
+  const reads = (seen) => ({ locked: seen.safety && seen.safety.locked, version: seen.safety && seen.safety.version });
+  const turnOff = async (env, what) => {
+    await openMenu(env, `${what}, the owner's menu`);
+    await pressAsKey(env, switchIn(groupIn(env, 'SG14'), 'SG14'), `${what}, the switch`);
+    await pressAsKey(env, buttonReading(groupIn(env, 'SG14'), W.CH325[0]), `${what}, "${W.CH325[0]}"`);
+  };
+
+  // A read out when the PUT goes (a page opened just before).
+  await onStage({}, async (stage) => {
+    const before = hold();
+    stage.f.script.get.push(READ_ON, before);
+    stage.f.script.put.push(NOW_OFF);
+    const { env, seen } = await mountSafety(stage, { id: 'SG14' });
+    seen.go('/explorer/nodes');
+    await env.settle();
+    assert(getsOf(stage.f).length === 2 && before.reached, `the next page sends its GET; ${getsOf(stage.f).length} GET(s) went (plan SG10)`);
+    await turnOff(env, 'SG14, a read out when the PUT goes');
+    assert(putsOf(stage.f).length === 1 && show(reads(seen)) === show({ locked: false, version: 1 }),
+      `the PUT answered off: want one PUT, locked false and version 1; ${putsOf(stage.f).length} PUT(s), ${show(reads(seen))} (plan SG5)`);
+    before.release(READ_ON);
+    await env.settle();
+    assert(show(reads(seen)) === show({ locked: false, version: 1 }) && attrOf(switchIn(groupIn(env, 'SG14'), 'SG14'), 'aria-checked') === 'false',
+      `a read out when the PUT went answered after it with the switch from before it (on), and it stood: want it dropped, so the PUT's answer stands (locked false, version 1, the switch unchecked); got ${show(reads(seen))} (review round 1, finding 7; ${ADR} § 1, "An answer that arrives after a newer read started is dropped")`);
+    cleanRun(env, stage, 'SG14, a read out when the PUT goes');
+  });
+
+  // A read sent while the PUT is out (a recheck()).
+  await onStage({}, async (stage) => {
+    const out = hold();
+    const during = hold();
+    stage.f.script.get.push(READ_ON, during);
+    stage.f.script.put.push(out);
+    const { env, seen } = await mountSafety(stage, { id: 'SG14' });
+    await turnOff(env, 'SG14, a read sent while the PUT is out');
+    assert(putsOf(stage.f).length === 1 && out.reached, `"${W.CH325[0]}" sends one PUT; ${putsOf(stage.f).length} went (plan SG5)`);
+    seen.safety.recheck();
+    await env.settle();
+    assert(getsOf(stage.f).length === 2 && during.reached, `recheck() while the PUT is out sends a GET; ${getsOf(stage.f).length} GET(s) went (${ADR} § 1, "on recheck()")`);
+    out.release(NOW_OFF);
+    await env.settle();
+    assert(show(reads(seen)) === show({ locked: false, version: 1 }), `the PUT answered off: want locked false and version 1; got ${show(reads(seen))} (plan SG5)`);
+    during.release(READ_ON);
+    await env.settle();
+    assert(show(reads(seen)) === show({ locked: false, version: 1 }) && attrOf(switchIn(groupIn(env, 'SG14'), 'SG14'), 'aria-checked') === 'false',
+      `a read sent while the PUT was out answered after it with the switch from before it (on), and it stood: want it dropped, so the PUT's answer stands (locked false, version 1, the switch unchecked); got ${show(reads(seen))} (review round 1, finding 7: "Raise readSeq again when the PUT answers")`);
+    cleanRun(env, stage, 'SG14, a read sent while the PUT is out');
+  });
 });
 
 // ── runner ─────────────────────────────────────────────────────────────────────────────────────────────────────────

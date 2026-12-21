@@ -174,6 +174,13 @@
  * CH333 and still holding CH120; CW9 at WORDS with no CH334 and still holding CH135; CW10 at WORDS still holding CH162
  * and with no CH335; CL47 at moveSentence still giving the retiring sentence for firmware-membership. Every other case
  * passes now.
+ *
+ * Story 3's review round 1 (finding 1; ADR firmware-safety-switch/0003 § 5: useChange gives a lock refusal
+ * `lock: { code, sentOff }`, and the confirm card's panel draws CH339 with CH340 only when sentOff) adds:
+ *   CL48 deleteOutcome, conceptDeleteOutcome and setOutcome keep a refusal's lock as it came, so the card's panel can
+ *        read sentOff; a refusal with no lock gives none, as before
+ * propertyFailure needs no case: for a lock code it gives no sentence, and ChangeFailure draws the lock sentence.
+ * EXPECTED NOW (review round 1, before its fixes): CL48 fails at deleteOutcome, which drops the lock.
  */
 
 const fs = require('fs');
@@ -1726,6 +1733,22 @@ test('CW9: WORDS holds CH11 and CH127 to CH136 (with CH334 in CH135\'s place) eq
   }
   if ('CH135' in WORDS) wrong.push(`WORDS holds CH135, which is retired (${ADR_FS3} § 7)`);
   assert(wrong.length === 0, `CW9 (${ADR10} Decision 7): ${wrong.join('; ')}`);
+});
+
+test('CL48: deleteOutcome, conceptDeleteOutcome and setOutcome keep a firmware lock\'s lock ({ code, sentOff }) on the refusal they give; a refusal with no lock gives none', () => {
+  const m = lib('CL48');
+  const wrong = [];
+  for (const [name, code] of [['deleteOutcome', 'firmware-node'], ['conceptDeleteOutcome', 'firmware-concept'], ['setOutcome', 'firmware-node']]) {
+    const f = fn(m, name, 'CL48', ADR_FS3);
+    for (const sentOff of [true, false]) {
+      const lock = { code, sentOff };
+      const o = f({ kind: 'refused', code, lock });
+      if (!o || o.kind !== 'refused' || o.code !== code || show(o.lock) !== show(lock)) wrong.push(`${name}: a refusal with lock ${show(lock)} gives { kind: 'refused', code, lock } with that lock; got ${show(o)}`);
+    }
+    const none = f({ kind: 'refused', code: 'not-own-node' });
+    if (!none || none.kind !== 'refused' || none.code !== 'not-own-node' || 'lock' in none) wrong.push(`${name}: a refusal with no lock gives none, as before; got ${show(none)}`);
+  }
+  assert(wrong.length === 0, `CL48 (${ADR_FS3} § 5: the confirm card's panel reads useChange's lock): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

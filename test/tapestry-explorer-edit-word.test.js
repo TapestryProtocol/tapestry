@@ -109,6 +109,10 @@
  *        the same refusal on a save sent while unlocked reads CH339, then CH340, then CH330, and recheck is called once
  *   ES3  a change of firmware safety (version 1) sends describe-section again, and the card follows its answer; a new
  *        value with the same version sends nothing
+ *   ES4  (review round 1, finding 2) an edit of Bella opened while locked follows safety going off (version 1): no CH252,
+ *        no CH338 and no CH330, the name becomes an input holding Bella, what was typed stays, and no focus moves;
+ *        back on (version 2), the name stays an input holding what was typed into it. Decision 54 keeps the answer the
+ *        edit holds only where the live one would close something
  *
  * EXPECTED at Test Design: every test fails at the first missing piece: EP1, EP3 to EP17 at "Edit Rover's fields" (CH3)
  * not on the page, or the line CH250 not there; EP2 passes today where it asks for nothing (no control is shown, and no
@@ -121,6 +125,9 @@
  * no lock line and no recheck; ES3 at describe-section, not read again when version rises. ES2's first half (the form
  * stays open) and ES3's guard (a value that keeps its version reads nothing) pass today. EP1, EP2, EP4 to EP14 and EP16
  * to EP18 pass: they pass no safety value.
+ *
+ * EXPECTED NOW (review round 1, before its fix): ES4 fails at CH252, still under the title once safety goes off, since
+ * the edit keeps the answer it opened with.
  */
 
 const fs = require('fs');
@@ -1740,6 +1747,42 @@ test('ES3: a change of firmware safety (version 1) sends describe-section again,
     const card = fieldsCard(p.env.tree);
     const w337 = fill(w.CH337, { name: 'Fido', 'concept key': 'dog' });
     assert(card && editControl(p.env.tree, 'Fido') && !squash(vtext(card)).includes(squash(w337)), `ES3 (story AC-5): the card follows the new answer, fields yes: "${fill(w.CH3, { name: 'Fido' })}" (CH3) in CH337's place, with no reload; the card reads ${show(card && flat(vtext(card)).slice(0, 300))}`);
+  });
+});
+
+test('ES4: an edit opened with safety on follows safety going off: no CH252, no CH338 and no CH330, the name becomes an input, what was typed stays, and focus stays put', async () => {
+  const w = W();
+  const typed = 'Typed while safety was on.';
+  const G = makeGraph();
+  await withPage({ at: nodePath('tk-bella'), graph: G, safety: { role: 'owner' } }, async (p) => {
+    let form = await openEdit(p, 'Bella', 'ES4');
+    const text0 = squash(vtext(form));
+    const row0 = rowFor(form, 'name');
+    const inputs0 = row0 ? row0.controls.filter((c) => !(c.type === 'button' && nameOf(c) === w.CH330)) : null;
+    assert(text0.includes(squash(fill(w.CH252, { name: 'Bella' }))) && !lockLineWrong(row0 && row0.td, fill(w.CH338, { name: 'Bella' })) && inputs0 && inputs0.length === 0, `ES4: guard: opened while the page reads safety on, Bella's edit holds CH252, CH338 followed by CH330, and a plain name; the form reads ${show(flat(vtext(form)).slice(0, 300))}`);
+    await type(p, controlFor(form, 'description'), typed, 'description');
+    const focusBefore = p.focused.length;
+    unlockedCodes(G);
+    await setSafety(p, { locked: false, on: false, version: 1 });
+    form = editForm(p.env.tree);
+    assert(form, `ES4 (decision 54): the edit stays open when safety goes off; the card reads ${show(fieldsCard(p.env.tree) && flat(vtext(fieldsCard(p.env.tree))).slice(0, 300))}`);
+    const wrong = [];
+    const text = squash(vtext(form));
+    if (text.includes(squash(fill(w.CH252, { name: 'Bella' })))) wrong.push(`no CH252 under the title: with safety off it is the form of the instance's own element (decision 55; ${ADR_SAFETY} § 3)`);
+    if (text.includes(squash(fill(w.CH338, { name: 'Bella' })))) wrong.push('no CH338 under the name');
+    if (buttonsIn(form).some((b) => nameOf(b) === w.CH330)) wrong.push(`no "${w.CH330}" (CH330) in the form`);
+    const n = controlFor(form, 'name');
+    if (!n || n.type !== 'input' || inputValue(n) !== 'Bella' || n.props.disabled === true || n.props.readOnly === true) wrong.push(`the name is an input holding "Bella", as for the instance's own element; got ${show(n && [n.type, inputValue(n), n.props.disabled, n.props.readOnly])}`);
+    if (inputValue(controlFor(form, 'description')) !== typed) wrong.push(`what was typed stays: description holds ${show(typed)}; got ${show(inputValue(controlFor(form, 'description')))}`);
+    if (p.focused.length !== focusBefore) wrong.push(`the change moves no focus: it stays where the owner pressed the switch; it moved to ${show(p.focused.slice(focusBefore).map((x) => [x.type, x.props.id]))}`);
+    assert(wrong.length === 0, `ES4 (story AC-5; the guide's table: "the form of the instance's own element"; ${ADR_SAFETY} § 4, decision 54 keeps a form only from what would close it): ${wrong.join('; ')}`);
+    // And back on: the new answer would take the name's input away, so the form keeps the one it holds (decision 54).
+    await type(p, controlFor(form, 'name'), 'Bella Two', 'name');
+    lockedCodes(G);
+    await setSafety(p, { locked: true, on: true, version: 2 });
+    form = editForm(p.env.tree);
+    const n2 = form && controlFor(form, 'name');
+    assert(n2 && n2.type === 'input' && inputValue(n2) === 'Bella Two' && inputValue(controlFor(form, 'description')) === typed, `ES4 (decision 54; ${ADR_SAFETY} § 4): safety coming back on closes nothing in the form: the name stays an input holding "Bella Two", and description what was typed; got ${show(n2 && [n2.type, inputValue(n2)])}, the form reads ${show(form && flat(vtext(form)).slice(0, 300))}`);
   });
 });
 
