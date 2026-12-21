@@ -46,7 +46,9 @@
  *        for more, with "3 nodes" and the first two names, and no delete button
  *   DN13 blocked by one node: the one CH137 row is its form for one node, with that node's name and no count
  *   DN14 the card opened, closed and opened again while the first press's dry run is out: no failure panel, no second
- *        dry run, and the card lists once that dry run answers
+ *        dry run while it is out, and the card lists once that dry run answers. Story firmware-safety-switch #3 (review
+ *        round 11, findings 33 and 34) sets one rule for every press: once the first dry run answers, the reopened card
+ *        sends its own, so it never lists an answer sent before it opened; DN14 now counts three dry runs then
  *   DN15 the reader leaves the page while the delete is out: no move to dog's Elements tab and no focus move there;
  *        the toast CH138 shows where the reader is
  *   DN8  deleting: CH59 and CH60 disabled; one POST of { node }; then dog's Elements tab, the toast CH138 with "See the
@@ -116,6 +118,11 @@
  *   DS10 (review round 10, finding 31) Fido's card closes with its control while its dry run is out; safety goes off
  *        again; a press runs a new dry run, whose answer the card lists, and the old one's answer, a lock refusal, is
  *        dropped (item 3: "a later press runs a new dry run")
+ *   DS11 (review round 11, finding 33) Fido's card, closed by the reader while its dry run is out; safety on, then
+ *        off again; a press runs a new dry run once that one answers, the card lists it, and the old answer, a lock
+ *        refusal, is dropped
+ *   DS12 (review round 11, finding 32) a press waiting for an old dry run sends nothing once the reader has left
+ *        Fido's page for Rex's
  *
  * EXPECTED NOW (review round 2, before its fixes): DS5 fails at the panel, which the new check closes with its control;
  * DS6 fails at the card, which is hidden while its delete is out once the new check hides its control, and closed when
@@ -128,6 +135,10 @@
  * control.
  * EXPECTED NOW (review round 10, before its fix): DS10 fails: the press takes the old dry run's answer and sends none of
  * its own, so the card shows the old lock refusal with safety off.
+ * EXPECTED NOW (review round 11, before its fix): DN14 fails at its new count: the reopened card takes the first dry
+ * run's answer and sends none of its own. DS11 and DS12 pass and stand as guards: round 10's fix already closes a
+ * word's card through closeWithControl whether or not it is open, and the page's cleanup closes the card when the
+ * reader leaves.
  */
 
 const fs = require('fs');
@@ -1264,7 +1275,7 @@ test('DN11: the other refusals stand in the card\'s place under CH50\'s title: C
 
 // ── DN14 and DN15: answers that come late ──────────────────────────────────────────────────────────────────────
 
-test('DN14: opened, closed and opened again while the first press\'s dry run is out, the card waits for it and lists', async () => {
+test('DN14: opened, closed and opened again while the first press\'s dry run is out, the card waits for it, then sends its own and lists', async () => {
   const h = hold();
   await withPage({ answers: { dry: [null, h, null] } }, async (p) => {
     const wrong = [];
@@ -1279,6 +1290,8 @@ test('DN14: opened, closed and opened again while the first press\'s dry run is 
     if (dries(p).length !== 2) wrong.push(`the reopened card sends no dry run of its own while one is out: two dry runs, the page's and the first press's; got ${dries(p).length}`);
     h.release(null);
     await calm(p);
+    await calm(p);
+    if (dries(p).length !== 3) wrong.push(`once the first dry run answers, the reopened card sends its own, so it never lists an answer sent before it opened (firmware-safety-switch #3, review round 11, findings 33 and 34): three dry runs; got ${dries(p).length}`);
     if (panelOf(p.env.tree)) wrong.push(`once the dry run answers, still no failure panel; got ${show(panelOf(p.env.tree).words)}`);
     const card = confirmCard(p.env.tree);
     const want = ['Rover LIVES_ON the farm', 'Rover CHILD_OF Bella', 'Max FRIEND_OF Rover', W().CH142[0]];
@@ -1780,6 +1793,96 @@ test('DS10: Fido\'s card, closed with its control while its dry run was out: a p
     });
   } catch (err) { wrong.push(firstLine(err.message)); }
   assert(wrong.length === 0, `DS10 (${SAFETY_ADR} Amendment 2, item 3; review round 10, finding 31): ${wrong.join('; ')}`);
+});
+
+/** DS10's page: the check answers would-delete, the card's first dry run (the second call) is held, every dry run meets
+ * the lock while safety is on, and every other one answers would-delete. */
+function heldFido(h) {
+  const G = makeGraph();
+  const state = { on: false, n: 0 };
+  const lock = refused(409, 'firmware-node', { input: 'node' });
+  const dry = (call) => {
+    const i = state.n++;
+    if (state.on) return lock;
+    return i === 1 ? h : fidoWouldDelete(G)(call);
+  };
+  return { G, state, lock, dry };
+}
+
+test('DS11: Fido\'s card, closed by the reader while its dry run is out: after safety comes on and goes off again, a press runs a new dry run once that one answers, and the card lists the new answer; the old one\'s, a lock refusal, is dropped', async () => {
+  const wrong = [];
+  const name = 'Fido';
+  const h = hold();
+  const f = heldFido(h);
+  const recheck = () => {};
+  try {
+    await withPage({ at: nodePath('tk-fido'), graph: f.G, safety: unlocked('owner', { version: 1, recheck }), answers: { dry: f.dry } }, async (p) => {
+      assert(await until(p, () => !!controlOf(p.env.tree, name)), `DS11: guard: "${fill(W().CH14, { name })}" (CH14) shows`);
+      await openCard(p, name, 'DS11');
+      await calm(p);
+      await press(p, controlOf(p.env.tree, name), `"${fill(W().CH14, { name })}", to close`);
+      await calm(p);
+      assert(!confirmCard(p.env.tree), 'DS11: guard: the control again closes the card, its dry run still out');
+      f.state.on = true;
+      await resafe(p, { role: 'owner', locked: true, on: true, version: 2, recheck });
+      assert(await until(p, () => !controlOf(p.env.tree, name)), `DS11: guard: safety comes on and the new check hides "${fill(W().CH14, { name })}"`);
+      f.state.on = false;
+      await resafe(p, unlocked('owner', { version: 3, recheck }));
+      assert(await until(p, () => !!controlOf(p.env.tree, name)) && !confirmCard(p.env.tree), 'DS11: guard: safety goes off again, the control is back and no card stands');
+      await calm(p);
+      const sent = dries(p).length;
+      await press(p, controlOf(p.env.tree, name), `"${fill(W().CH14, { name })}"`);
+      await calm(p);
+      const reading = confirmCard(p.env.tree);
+      if (!reading || buttonNamed(reading, fill(W().CH59, { name })) || panelOf(p.env.tree)) wrong.push(`the press opens the card reading, with no list and no panel, while the old dry run is out; got ${show(reading && flat(vtext(reading)).slice(0, 120))}`);
+      h.release(f.lock);
+      await until(p, () => dries(p).length > sent && !!confirmCard(p.env.tree) && !!buttonNamed(confirmCard(p.env.tree), fill(W().CH59, { name })), 6);
+      await calm(p);
+      if (dries(p).length !== sent + 1) wrong.push(`once the old dry run answers, the press runs its own (one rule for every press; review round 11, finding 33); got ${dries(p).length - sent} dry runs after the press`);
+      const pan = panelOf(p.env.tree);
+      if (pan) wrong.push(`the old dry run's answer, a lock refusal, is dropped: no panel stands with safety off; got ${show(pan.words.slice(0, 160))}`);
+      const card = confirmCard(p.env.tree);
+      if (!card || !buttonNamed(card, fill(W().CH59, { name }))) wrong.push(`the card lists the new dry run's answer, with "${fill(W().CH59, { name })}" (CH59); got ${show(card && flat(vtext(card)).slice(0, 160))}`);
+      if (deletes(p).length) wrong.push('nothing is deleted');
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `DS11 (${SAFETY_ADR} Amendment 2, item 3; review round 11, finding 33): ${wrong.join('; ')}`);
+});
+
+test('DS12: a press waiting for an old dry run sends nothing once the reader has left Fido\'s page: no second dry run for Fido goes', async () => {
+  const wrong = [];
+  const name = 'Fido';
+  const h = hold();
+  const f = heldFido(h);
+  const recheck = () => {};
+  try {
+    await withPage({ at: nodePath('tk-fido'), graph: f.G, safety: unlocked('owner', { version: 1, recheck }), answers: { dry: f.dry } }, async (p) => {
+      assert(await until(p, () => !!controlOf(p.env.tree, name)), `DS12: guard: "${fill(W().CH14, { name })}" (CH14) shows`);
+      await openCard(p, name, 'DS12');
+      await calm(p);
+      f.state.on = true;
+      await resafe(p, { role: 'owner', locked: true, on: true, version: 2, recheck });
+      assert(await until(p, () => !controlOf(p.env.tree, name)) && !confirmCard(p.env.tree), 'DS12: guard: safety comes on, the new check hides the control, and the card closes with it');
+      f.state.on = false;
+      await resafe(p, unlocked('owner', { version: 3, recheck }));
+      assert(await until(p, () => !!controlOf(p.env.tree, name)), 'DS12: guard: safety goes off again and the control is back');
+      await calm(p);
+      await press(p, controlOf(p.env.tree, name), `"${fill(W().CH14, { name })}"`);
+      await calm(p);
+      assert(confirmCard(p.env.tree), 'DS12: guard: the press opens the card, which waits for the old dry run');
+      const fidos = () => dries(p).filter((c) => c.body && c.body.node === 'tk-fido').length;
+      const before = fidos();
+      p.router.go(nodePath('tk-rex'));
+      await calm(p);
+      h.release(null);
+      await calm(p);
+      await calm(p);
+      await calm(p);
+      if (fidos() !== before) wrong.push(`the press sends nothing once its page has gone (review round 11, finding 32); got ${fidos() - before} dry runs for Fido after leaving`);
+      if (deletes(p).length) wrong.push('nothing is deleted');
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `DS12 (review round 11, finding 32): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

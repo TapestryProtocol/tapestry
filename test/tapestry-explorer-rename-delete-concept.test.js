@@ -161,6 +161,11 @@
  *   RS12 (review round 10, finding 31) set's card closes with its control while its dry run is out; safety goes off
  *        again; a press runs a new dry run, whose answer the card lists, and the old one's answer, a lock refusal, is
  *        dropped (item 3: "a later press runs a new dry run")
+ *   RS13 (review round 11, finding 33) set's card, closed by the reader while its dry run is out; safety on, then off
+ *        again; a press runs a new dry run once that one answers, the card lists it, and the old answer, a lock
+ *        refusal, is dropped (one rule for every press)
+ *   RS14 (review round 11, finding 32) a press waiting for an old dry run sends nothing once the reader has left
+ *        set's page: the toast a rename of cat shows on cat's page stays, and no second dry run for set goes
  *
  * EXPECTED NOW (review round 2, before its fixes): RS8 fails at the panel, which goes with its control once the page
  * follows the re-read; RS9 fails at the card, which is hidden while its delete is out once its control goes, and closed
@@ -171,6 +176,9 @@
  * RS11 (review round 9) passes: it fails with a card reading its dry run hidden, not closed, when its control goes.
  * EXPECTED NOW (review round 10, before its fix): RS12 fails: the press takes the old dry run's answer and sends none of
  * its own, so the card shows the old lock refusal with safety off.
+ * EXPECTED NOW (review round 11, before its fix): RS13 fails: the press takes the old dry run's answer, so the card
+ * shows the old lock refusal; RS14 fails: once the old dry run answers, the press sends its own for set from cat's page,
+ * and starting it clears cat's toast.
  */
 
 const fs = require('fs');
@@ -2232,6 +2240,78 @@ test('RS12: set\'s card, closed with its control while its dry run was out: a pr
     if (calls(p, 'delete').length) wrong.push('nothing is deleted');
   });
   assert(wrong.length === 0, `RS12 (${SAFETY_ADR} Amendment 2, item 3; review round 10, finding 31): ${wrong.join('; ')}`);
+});
+
+test('RS13: set\'s card, closed by the reader while its dry run is out: after safety comes on and goes off again, a press runs a new dry run once that one answers, and the card lists the new answer; the old one\'s, a lock refusal, is dropped', async () => {
+  const wrong = [];
+  const h = hold();
+  const recheck = () => {};
+  const locked = (version) => ({ role: 'owner', locked: true, on: true, version, recheck });
+  // The card's first dry run is held; the next answers as the graph does.
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck }), answers: { dry: [h, null] } }, async (p) => {
+    await openCard(p, 'set', 'RS13');
+    await calm(p);
+    await press(p, deleteControl(p.env.tree, 'set'), `"${fill(one('CH13'), { concept: 'set' })}", to close`);
+    await calm(p);
+    assert(!confirmCard(p.env.tree), 'RS13: guard: the control again closes the card, its dry run still out');
+    await resafe(p, locked(2));
+    await calm(p);
+    await resafe(p, unlocked('owner', { version: 3, recheck }));
+    await calm(p);
+    assert(deleteControl(p.env.tree, 'set') && !confirmCard(p.env.tree) && calls(p, 'dry').length === 1, `RS13: guard: safety comes on and goes off again, the control is back, no card stands, and the first dry run is still the only one; got ${calls(p, 'dry').length}`);
+    await press(p, deleteControl(p.env.tree, 'set'), `"${fill(one('CH13'), { concept: 'set' })}"`);
+    await calm(p);
+    const reading = confirmCard(p.env.tree);
+    if (!reading || rowsOf(reading).length || panelOf(p.env.tree)) wrong.push(`the press opens the card reading, with no list and no panel, while the old dry run is out; got ${show(reading && flat(vtext(reading)).slice(0, 120))}`);
+    h.release(LOCK_CONCEPT);
+    await calm(p);
+    await calm(p);
+    await calm(p);
+    if (calls(p, 'dry').length !== 2) wrong.push(`once the old dry run answers, the press runs its own, so the card never lists an answer sent before it opened (one rule for every press; review round 11, finding 33); got ${calls(p, 'dry').length} dry runs in all`);
+    const pan = panelOf(p.env.tree);
+    if (pan) wrong.push(`the old dry run's answer, a lock refusal, is dropped: no panel stands with safety off (review round 11, finding 33); got ${show(pan.words.slice(0, 160))}`);
+    const card = confirmCard(p.env.tree);
+    if (!card || !rowsOf(card).length || !buttonNamed(card, fill(one('CH59'), { name: 'set' }))) wrong.push(`the card lists the new dry run's answer, with "${fill(one('CH59'), { name: 'set' })}" (CH59); got ${show(card && flat(vtext(card)).slice(0, 160))}`);
+    if (calls(p, 'delete').length) wrong.push('nothing is deleted');
+  });
+  assert(wrong.length === 0, `RS13 (${SAFETY_ADR} Amendment 2, item 3; review round 11, finding 33): ${wrong.join('; ')}`);
+});
+
+test('RS14: a press waiting for an old dry run sends nothing once the reader has left set\'s page: the toast on cat\'s page stays, and no second dry run for set goes', async () => {
+  const wrong = [];
+  const h = hold();
+  const recheck = () => {};
+  const locked = (version) => ({ role: 'owner', locked: true, on: true, version, recheck });
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck }), answers: { dry: [h, null] } }, async (p) => {
+    await openCard(p, 'set', 'RS14');
+    await calm(p);
+    await resafe(p, locked(2));
+    await calm(p);
+    await resafe(p, unlocked('owner', { version: 3, recheck }));
+    await calm(p);
+    assert(deleteControl(p.env.tree, 'set') && !confirmCard(p.env.tree), 'RS14: guard: the card closed with its control, which is back once safety is off again');
+    await press(p, deleteControl(p.env.tree, 'set'), `"${fill(one('CH13'), { concept: 'set' })}"`);
+    await calm(p);
+    assert(confirmCard(p.env.tree) && calls(p, 'dry').length === 1, `RS14: guard: the press opens the card, which waits for the old dry run; got ${calls(p, 'dry').length} dry runs`);
+    p.router.go(CAT);
+    await calm(p);
+    await rename(p, 'barn cat', undefined, 'RS14');
+    await calm(p);
+    await calm(p);
+    const before = toastOf(p.env.tree);
+    assert(before, 'RS14: guard: on cat\'s page, the rename shows its toast');
+    const words = flat(vtext(before));
+    h.release(null);
+    await calm(p);
+    await calm(p);
+    await calm(p);
+    const sets = calls(p, 'dry').filter((c) => c.body && c.body.concept === 'tk-set');
+    if (sets.length !== 1) wrong.push(`the press sends nothing once its page has gone: one dry run for set in all (review round 11, finding 32); got ${show(sets.map((c) => c.body))}`);
+    const after = toastOf(p.env.tree);
+    if (!after || flat(vtext(after)) !== words) wrong.push(`the toast on cat's page stays until the reader closes it, makes another change or leaves (guide, the toast; review round 11, finding 32); got ${show(after && flat(vtext(after)).slice(0, 120))}`);
+    if (calls(p, 'delete').length) wrong.push('nothing is deleted');
+  });
+  assert(wrong.length === 0, `RS14 (review round 11, finding 32): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

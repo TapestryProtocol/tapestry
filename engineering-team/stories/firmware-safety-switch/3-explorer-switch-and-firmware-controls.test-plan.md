@@ -309,12 +309,20 @@ Review round 9 passed. Its finding 30: ADR 0003 Amendment 2 item 3 names three k
 
 ## Cases from the review (round 10)
 
-Review round 10 passed. Its finding 31: on the concept page, a press made after a card closed with its control, while that card's dry run was still out, sent no dry run of its own. The card took the old one's answer, though ADR 0003 Amendment 2 item 3 says "a later press runs a new dry run". In the reviewer's probe that answer was a lock refusal, so the card read "Firmware safety came on after this page opened" with safety off. The owner chose to have it fixed. The fix is in the shared hook (`useConfirmDelete`), so item 3 holds as written and no amendment is needed. A card closed by the reader (Keep, Esc, the control again) still waits for the dry run out and takes its answer, as DN14 checks.
+Review round 10 passed. Its finding 31: on the concept page, a press made after a card closed with its control, while that card's dry run was still out, sent no dry run of its own. The card took the old one's answer, though ADR 0003 Amendment 2 item 3 says "a later press runs a new dry run". In the reviewer's probe that answer was a lock refusal, so the card read "Firmware safety came on after this page opened" with safety off. The owner chose to have it fixed. The fix is in the shared hook (`useConfirmDelete`), so item 3 holds as written and no amendment is needed. Round 10's fix marked as stale the dry run a card left out when it closed with its control; round 11 replaced it with one rule for every press (below).
 
 Each case holds the card's first dry run, turns safety on, so the card closes with its control, then off again, and presses the control. The old dry run then answers with a lock refusal, and the next as the graph does:
 
 - **RS12 and DS10**, the concept page and a word's. The press opens the card reading; a new dry run goes, and the card lists its answer with "Delete {name}"; no panel stands. Both failed at f476d050d: the press sent no dry run, and the card showed the old lock refusal. DS10 shows a word's page, which the review didn't probe, had the same gap.
 - **SS16 and PS-P15**, the Sets and Properties tabs, the same path. Both passed at f476d050d and stand as guards: the Sets tab waits for the old dry run and then sends its own, and a property's card sends its own as it opens.
+
+## Cases from the review (round 11)
+
+Review round 11 passed, with three findings. The owner chose to have them fixed. One rule now covers all three: **every press waits for any dry run still out, then sends its own, and sends nothing once its page has gone.** It is the Sets tab's rule, and ADR tapestry-explorer-change/0007's "It sends a fresh dry run" on a press. Taking the answer of the dry run out was a later fix for useChange's one call at a time (review 1, blocking 1 of that story), which the wait keeps. Round 10's stale mark (`closeWithControl`, `staleDry`) goes, since the rule covers its path.
+
+- **Finding 32, new with round 10's fix → RS14 and DS12.** A press waiting for an old dry run sent its own after the reader had left the concept page, and starting that send took away the toast on the page they went to. RS14: the reader leaves set's page for cat's and renames cat; once set's old dry run answers, the toast stays and no second dry run for set goes. It failed at b6be0ef2e. DS12 is the same on Fido's page, without the toast; it passed at b6be0ef2e, since a word's page closes the card as it goes, and stands as a guard.
+- **Finding 33 → RS13 and DS11.** A card the reader closed while its dry run was out took that dry run's answer after safety came on and went off again. RS13 and DS11 close the card with the control, turn safety on and off, press, and let the old dry run answer a lock refusal: a new dry run goes, the card lists its answer, and no panel stands. RS13 failed at b6be0ef2e; DS11 passed there (round 10's fix closed a word's card through the stale mark, open or not) and stands as a guard.
+- **Finding 34 → DN14.** The plan said DN14 checks that a card closed by the reader takes the answer of the dry run out; it checked only the wait. DN14 now also counts the dry runs once the first answers: three, the page's check, the first press's and the reopened card's own. It failed at b6be0ef2e, with two. The round 10 section's sentence is corrected.
 
 ## Edge cases
 
