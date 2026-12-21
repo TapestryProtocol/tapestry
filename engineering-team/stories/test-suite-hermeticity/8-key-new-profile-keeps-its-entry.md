@@ -75,7 +75,7 @@ None in the concept graph: this is the external CLI, `clients/cli/`, and its hom
 
 ## Linked artifacts
 
-- ADR: to come, under `engineering-team/decisions/test-suite-hermeticity/`
+- ADR: `engineering-team/decisions/test-suite-hermeticity/0006-cli-config-writes-take-a-lock.md`
 - Test plan: to come
 - Review: to come
 - Ledger row: `2026-12-21-np11b-profile-dropped-under-load`
