@@ -19,7 +19,7 @@ An Explorer concept page shows a concept's elements and its sets, but never the 
 1. `stories/concept-sets-workspace/1-remove-from-concept-dry-run.md` (Loom A12.16.a): `remove-from-concept` takes `dryRun`.
 2. `stories/concept-sets-workspace/2-list-elements-lock-reasons.md` (Loom A12.16.b): `list-elements` gives each membership's lock reason. Waits on A12.15.b, and starts from staging after A12.15.b merges (its branch was cut at feea41d8f, after #525): its reason follows the switch through `_firmwareSafety.firmwareLocked()`, which only A12.15.b's branch has, and that branch also edits `_memberships.js` and `list-element-moves.js`.
 3. Loom A12.16.c: the workspace in the Explorer's design guide and words file. This one goes through the product team's Experience Design phase, not this harness.
-4. Loom A12.16.d: the workspace for looking: the tree, the selection and the list.
+4. `stories/concept-sets-workspace/3-sets-workspace-for-looking.md` (Loom A12.16.d): the workspace for looking: the tree, the selection and the list. ADR 0003. A12.15.c lands first; the conditions for merging after it are in ADR 0003's Consequences.
 5. Loom A12.16.e: changes by chooser and menu.
 6. Loom A12.16.f: drag and drop.
 7. Loom A12.16.g: the firmware lock line. Waits on A12.15.c.

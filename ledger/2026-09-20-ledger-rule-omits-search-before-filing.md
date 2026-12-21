@@ -46,3 +46,5 @@ asks for, `git grep -n -i -e 'RW7' -- OPEN.md ledger/`, finds the older row at o
 into the older row and closed the new one as a duplicate.
 
 **Pointer:** `OPEN.md` § "How to use this ledger"; `engineering-team/templates/open-row.md`; rows 290 and 330; PR #690; the `ledger-row-identity` book's audit, §7 (F1).
+
+**Seen again, 2026-12-21 (TapestryProtocol/tapestry#548).** A session recorded #546's CI17g failure as a new row, `2026-12-21-concept-integration-ci17g-timing-flake`, and merged it. `git grep -n CI17g origin/staging -- ledger/` would have found `2026-12-21-ci17g-wall-clock-bound-flake` at once; it was filed and closed that morning. The new row was closed as a duplicate the same day, and the occurrence was moved to the older row.

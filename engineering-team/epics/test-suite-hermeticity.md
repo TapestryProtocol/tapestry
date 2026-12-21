@@ -61,6 +61,10 @@ trustworthy, and it is the one that had degraded furthest.
    So they fail on a machine that already holds `~/.tapestry/lmdb`, and on CI they can't see a store
    the run makes. Ledger row `2026-12-09-describe-node-home-lmdb-absence-check`. A Bug. Also numbered
    past #2.
+7. **ci17g-fails-on-the-work-not-the-runner** — `graph concept-integration`'s CI17g pins the stop
+   inside a search's expansion with a 1 s bound on one call, set on this Mac. CI runs that call 3.5 to
+   5 times slower, so the check failed a markdown-only pull request at 1,236 ms (2026-12-21). Ledger
+   row `2026-12-21-ci17g-wall-clock-bound-flake`. A Bug. Also numbered past #2.
 
 ## Out of scope (whole epic, unless a later story says otherwise)
 

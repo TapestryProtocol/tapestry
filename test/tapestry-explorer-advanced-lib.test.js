@@ -65,14 +65,15 @@ function lib(where, name, wanted = []) {
 
 // ── AL1: the words ──────────────────────────────────────────────────────────────────────────────────────────────
 
-test('AL1: WORDS holds X196, X197, X200, X202, L23, X204 and L25 as strings, and X198 (two), X199 (six), X201 (four) and X203 (two) as lists, each as the words file holds it', () => {
+test('AL1: WORDS holds X196, X197, X200, X202, L23, X204 and L25 as strings, and X198 (three), X199 (six), X201 (four) and X203 (two) as lists, each as the words file holds it', () => {
   const { WORDS } = lib('AL1', 'explorerWords', ['WORDS']);
   const wrong = [];
+  // X269, the placeholder tab's sentence, is retired (ADR node-reduction/0001 Decision 7); test/tapestry-explorer-reduction-lib.test.js RX2 holds it gone.
   for (const id of ['X196', 'X197', 'X200', 'X202', 'L23', 'X204', 'L25']) {
     const want = words(id)[0];
     if (WORDS[id] !== want) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)}`);
   }
-  for (const [id, n] of [['X198', 2], ['X199', 6], ['X201', 4], ['X203', 2]]) {
+  for (const [id, n] of [['X198', 3], ['X199', 6], ['X201', 4], ['X203', 2]]) {
     const want = words(id);
     if (want.length !== n) wrong.push(`test bug: the words file's ${id} has ${want.length} strings, want ${n}`);
     if (show(WORDS[id]) !== show(want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)}`);
@@ -82,13 +83,14 @@ test('AL1: WORDS holds X196, X197, X200, X202, L23, X204 and L25 as strings, and
 
 // ── AL2-AL3: the address ──────────────────────────────────────────────────────────────────────────────────────
 
-test('AL2: explorerAddress gives ADVANCED_TABS ["properties", "stored"] and advancedOf: null with no advanced parameter, the tab when it is one, and "properties" for any unknown value or none', () => {
+test('AL2: explorerAddress gives ADVANCED_TABS ["properties", "stored", "reduction"] and advancedOf: null with no advanced parameter, the tab when it is one, and "properties" for any unknown value or none', () => {
   const A = lib('AL2', 'explorerAddress', ['ADVANCED_TABS', 'advancedOf']);
-  assert(show(A.ADVANCED_TABS) === show(['properties', 'stored']), `AL2: ADVANCED_TABS is ["properties", "stored"]; got ${show(A.ADVANCED_TABS)}`);
+  assert(show(A.ADVANCED_TABS) === show(['properties', 'stored', 'reduction']), `AL2: ADVANCED_TABS is ["properties", "stored", "reduction"]; got ${show(A.ADVANCED_TABS)}`);
   const cases = [
     ['', null], ['?', null], [`?from=${K.dog}`, null], ['?route=concepts', null],
     ['?advanced=properties', 'properties'], [`?from=${K.dog}&advanced=properties&route=concepts`, 'properties'], ['advanced=properties', 'properties'],
     ['?advanced=stored', 'stored'], [`?from=${K.dog}&advanced=stored&route=concepts`, 'stored'],
+    ['?advanced=reduction', 'reduction'], [`?from=${K.dog}&advanced=reduction&route=concepts`, 'reduction'],
     ['?advanced=nonsense', 'properties'], ['?advanced=', 'properties'], ['?advanced', 'properties'],
   ];
   const wrong = cases.filter(([s, want]) => A.advancedOf(s) !== want).map(([s, want]) => `advancedOf(${show(s)}) is ${show(A.advancedOf(s))}, want ${show(want)}`);

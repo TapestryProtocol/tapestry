@@ -10,6 +10,9 @@
  *          (Decisions 1 to 3)
  *   Plan:  engineering-team/stories/tapestry-explorer-concept-headers-only/1-the-picture-concept-headers-only.test-plan.md
  *          (CI1 to CI17)
+ *   CI17g changed and CI17k added by story test-suite-hermeticity #7
+ *          (engineering-team/stories/test-suite-hermeticity/7-ci17g-fails-on-the-work-not-the-runner.md, its test plan
+ *          beside it, and ADR engineering-team/decisions/test-suite-hermeticity/0005-ci17g-counts-the-search-entries.md)
  *
  * Stack-free. Runs through test/helpers/operationsHarness.js with engine: 'cypher' (test/helpers/cypherEngine.js) and
  * firmwareList: false, over hand-seeded concept structures and over the saved read of the owner's instance
@@ -73,11 +76,15 @@
  *           and the lines' order (c), the charge cap (d), the check before a search and the stop after it fails (e);
  *        f) 3,000 concepts sharing a superset that enumerates 30 properties list at most 50,000 relationships, their
  *           target served first and last;
- *        g) 2,000 lines over one far end with 20,000 children answer within 1 s under a 256 MB heap;
+ *        g) 2,000 lines over one far end with 20,000 children add at most the budget plus 2 for each line in search
+ *           entries, and at least SA and its 20,000 children for each line that keeps a route, under a 256 MB heap
+ *           (until test-suite-hermeticity #7, within 1 s);
  *        h) 3,000 concepts sharing a superset that enumerates 3,000 properties answer within 1 s under a 256 MB heap;
  *        i) direct routes are a full listing's, over one superset and several, out of key order and duplicated
  *   CI17j (review round 5) two concepts whose values come from the same two supersets each keep their own routes and
  *        properties: what is put in order once for a set of supersets is put in order for one value target only
+ *   CI17k (test-suite-hermeticity #7) the search entries CI17g reads, counted by hand on CI17d's graph, on a budget of
+ *        81 and the default; passing counts changes no answer
  *
  * EXPECTED NOW (pre-implementation): CI1 to CI7 FAIL because src/operations/catalog/graph/concept-integration.js does
  * not exist yet (and CI7 also finds concept-integration absent from GRAPH_OPERATIONS_CATALOG.md and SKILL.md).
@@ -100,6 +107,9 @@
  *
  * EXPECTED NOW (review round 5): CI17j passes, as a gap that pins what the rule does; it fails if the routes and
  * properties put in order for a set of supersets are kept for every value target rather than for one.
+ *
+ * EXPECTED NOW (test-suite-hermeticity #7, before its fix): CI17g and CI17k FAIL, since the rule counts no search
+ * entries into its second argument's `counts`; every other check passes, CI17k's answers with counts among them.
  */
 
 const fs = require('fs');
@@ -826,6 +836,12 @@ const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
  *               and whether every step is an IS_A_SUPERSET_OF that starts where the last one ended (CI12, whose answer on
  *               round 2's rule is too large to send whole)
  *     keys      give each route as its steps' keys, `from>to` joined by '|' (CI17's large answers)
+ *     counts    pass the first call a fresh `counts` object as the second argument, { counts }, and give back the search
+ *               entries the rule counted into it as `searchEntries`, null if it counted none (CI17g; story
+ *               test-suite-hermeticity #7, ADR test-suite-hermeticity/0005)
+ *     countsAtMost  with counts: stop the read as soon as the rule counts past this many, giving back the count it
+ *               reached, `stoppedPast: true` and no lines; a rule that ran on would take the child to its 10 s stop
+ *               before it gave a count (ADR test-suite-hermeticity/0005 Amendment 1)
  */
 const RULE_RUN = `
   const fs = require('fs');
@@ -833,12 +849,25 @@ const RULE_RUN = `
   const { integrationLines } = require(RULE);
   const opts = JSON.parse(OPTS);
   const input = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-  const call = (upEdges, arrivals) => integrationLines({ concepts: input.concepts, supersetsOf: new Map(Object.entries(input.supersetsOf)),
-    arrivals, upEdges, enumerations: input.enumerations || [], scope: input.scope });
+  const call = (upEdges, arrivals, second) => integrationLines({ concepts: input.concepts, supersetsOf: new Map(Object.entries(input.supersetsOf)),
+    arrivals, upEdges, enumerations: input.enumerations || [], scope: input.scope }, second);
+  const PAST = new Error('counted past countsAtMost');
+  let counted;
+  const counts = opts.counts ? Object.defineProperty({}, 'searchEntries', { enumerable: true,
+    get: () => counted,
+    set: (v) => { counted = v; if (opts.countsAtMost != null && v > opts.countsAtMost) throw PAST; } }) : null;
   const t0 = process.hrtime.bigint();
-  const lines = call(input.upEdges, input.arrivals || []);
+  let lines;
+  try {
+    lines = call(input.upEdges, input.arrivals || [], counts ? { counts } : undefined);
+  } catch (e) {
+    if (e !== PAST) throw e;
+    process.stdout.write(JSON.stringify({ ms: Number(process.hrtime.bigint() - t0) / 1e6, searchEntries: counted, stoppedPast: true, lines: null }));
+    process.exit(0);
+  }
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
   const out = { ms };
+  if (counts) out.searchEntries = Number.isFinite(counted) ? counted : null;
   if (opts.names) {
     out.lines = lines.map((l) => ({ type: l.type, from: l.from, to: l.to, properties: l.properties, routesLeftOut: l.routesLeftOut,
       routes: l.routes.map((r) => ({ nodes: [r[0].from.name].concat(r.map((s) => s.to.name)).join(','), steps: r.length,
@@ -1575,7 +1604,9 @@ function randomInput(rand, i) {
 
 /**
  * CI16a's child: runs integrationLines on each input of a file, and gives each line with its routes as their keys. An
- * input with a `stepBudget` (CI17) passes it as the second argument, `{ stepBudget }`; one without passes none.
+ * input with a `stepBudget` (CI17) passes it as the second argument, `{ stepBudget }`; one without passes none. An
+ * input with `counts: true` (CI17k) passes a fresh `counts` object there too, and `searchEntries[i]` gives the search
+ * entries the rule counted into it, null for an input without it or a rule that counted none.
  */
 const BATCH_RUN = `
   const fs = require('fs');
@@ -1583,11 +1614,16 @@ const BATCH_RUN = `
   const { integrationLines } = require(RULE);
   const cases = JSON.parse(fs.readFileSync(FILE, 'utf8'));
   const key = (r) => r.map((s) => s.from.tapestryKey + '>' + s.to.tapestryKey).join('|');
+  const searchEntries = [];
   const t0 = process.hrtime.bigint();
-  const answers = cases.map((c) => integrationLines(Object.assign({}, c, { supersetsOf: new Map(Object.entries(c.supersetsOf)) }),
-    c.stepBudget ? { stepBudget: c.stepBudget } : undefined)
-    .map((l) => ({ type: l.type, from: l.from, to: l.to, properties: l.properties, routesLeftOut: l.routesLeftOut, routes: l.routes.map(key) })));
-  process.stdout.write(JSON.stringify({ ms: Number(process.hrtime.bigint() - t0) / 1e6, answers }));
+  const answers = cases.map((c) => {
+    const counts = c.counts ? {} : null;
+    const second = c.stepBudget || counts ? Object.assign({}, c.stepBudget ? { stepBudget: c.stepBudget } : {}, counts ? { counts } : {}) : undefined;
+    const lines = integrationLines(Object.assign({}, c, { supersetsOf: new Map(Object.entries(c.supersetsOf)) }), second);
+    searchEntries.push(counts && Number.isFinite(counts.searchEntries) ? counts.searchEntries : null);
+    return lines.map((l) => ({ type: l.type, from: l.from, to: l.to, properties: l.properties, routesLeftOut: l.routesLeftOut, routes: l.routes.map(key) }));
+  });
+  process.stdout.write(JSON.stringify({ ms: Number(process.hrtime.bigint() - t0) / 1e6, answers, searchEntries }));
 `;
 
 function runBatch(cases) {
@@ -2009,30 +2045,88 @@ test('CI17f (review round 4, Amendment 1 revised at round 4): the charge for dir
     `the answer lists at most 50,000 relationships, direct routes charged as found ones (${SHARE}: "20 steps for each relationship of a route kept, direct or found. So the answer lists at most 50,000 relationships"; "A line lists its direct routes while its part pays for them"; Direct routes: "A line takes the first 25 of its supersets' routes in that order and counts the rest"); listed ${figures.join(' and ')} (the r5 prototype: 25,100 and 50,000); ${problems.join(' | ')}`);
 });
 
+// ── Story test-suite-hermeticity #7 (CI17g changed, CI17k): the stop inside a search's expansion, read from the count
+// of search entries the rule adds, in place of a clock (ADR test-suite-hermeticity/0005) ─────────────────────────────
+
+const COUNTED = 'ADR test-suite-hermeticity/0005';
+const fmt = (n) => (typeof n === 'number' ? n.toLocaleString('en-US') : show(n));
+
 /**
  * CI17g's fan-out: 2,000 concepts, 0 a0000 …, sharing one superset SA, and b, last, with superset SB; SA ─▶ f00000 …
  * f19999 ─▶ SB. Each of the 2,000 lines into b has one far end, SA, and 20,000 routes of two steps, and each search
- * starts by pushing SA's 20,000 children. A search stops pushing once its part is spent, so the read's searches come to
- * about the budget, 1,000,000 steps; one that pushed every child before it looked would push 2,000 × 20,000 = 40,000,000.
- * Measured on the Mac the bound was set on, the call alone in this child: the r5 prototype 159 to 177 ms over five runs;
- * with the stop inside the expansion removed, 5.6 to 7.3 s over three, and 6.0 s in the suite. The bound, 1 s, sits
- * about 6 times above the first and about 6 times under the second; CI runners vary about 1.9 times.
+ * starts by pushing SA's 20,000 children. A search stops pushing once its part is spent, so the read adds about half a
+ * million search entries; one that pushed every child before it looked would add 2,000 × 20,000 = 40,000,000. The
+ * answer is the same either way, since a part is charged its steps at most, so CI17g reads the search entries the rule
+ * counts into its second argument's `counts` (story test-suite-hermeticity #7, ADR test-suite-hermeticity/0005):
+ *   - at most STEP_BUDGET plus 2 for each line, 1,004,000: each entry costs its search at least a step of its part, the
+ *     parts' charges come to at most the budget, and a search adds at most two entries once its part is spent;
+ *   - at least 20,001 for each line that keeps a route: such a line took SA from its heap and added SA and all 20,000
+ *     of SA's children before its first route, since a search cut short in that expansion keeps none.
+ * The child stops the read as soon as the count passes the first bound: a rule without the stop takes 6.6 s here, and
+ * would reach the child's 10 s stop on a slower machine before it gave a count (ADR test-suite-hermeticity/0005
+ * Amendment 1). Measured on this Mac: 478,130 entries with the stop, 40,002,550 with it removed. Until 2026-12-21
+ * CI17g bounded the call at 1 s instead, a bound set on this Mac, where the call takes about 245 ms; CI runs it 3.5 to
+ * 5 times slower, and failed it at 1,236 ms (ledger row 2026-12-21-ci17g-wall-clock-bound-flake).
  */
-test('CI17g (review round 4, Amendment 1 revised at round 4): the stop inside a search\'s expansion: 2,000 concepts sharing one superset over 20,000 sets that each sit over b\'s superset answer within 1 s under a 256 MB heap, each of the 2,000 lines keeping the first of its 20,000 routes in order and counting the rest exactly', () => {
+test('CI17g (review round 4, Amendment 1 revised at round 4; changed by test-suite-hermeticity #7): the stop inside a search\'s expansion: 2,000 concepts sharing one superset over 20,000 sets that each sit over b\'s superset add at most the budget plus 2 for each line in search entries, and at least SA and its 20,000 children for each line that keeps a route, under a 256 MB heap, each of the 2,000 lines keeping the first of its 20,000 routes in order and counting the rest exactly', () => {
   needDecl();
+  const { STEP_BUDGET } = require(RULE);
   const g = smallGraph('ci17g');
   const them = numbered(2000, '0 a', 4).map((name) => g.concept(name, 'SA'));
   const b = g.concept('b', 'SB');
   const routes = answerOrder(numbered(20000, 'f', 5).map((f) => [g.up('SA', f), g.up(f, 'SB')])).map(routeKeyOf);
   assert(g.input.upEdges.length === 40000, `the shape itself: 40,000 IS_A_SUPERSET_OF; got ${g.input.upEdges.length}`);
   const where = '2,000 concepts sharing one superset over 20,000 sets over b\'s superset';
-  const res = answeredInTime(where, runRule(g.input, { keys: true }),
-    `${SHARE}: "each search entry added" is in the budget, so a search stops once its part is spent, even while it pushes one entry's children; with the stop inside the expansion removed the r5 prototype took 5.6 to 7.3 s`);
+  const most = STEP_BUDGET + 2 * them.length;
+  const ranPast = (n, stopped) => `${where}: the searches ran past their budget: they ${stopped ? 'had ' : ''}added ${fmt(n)} search entries, past ${fmt(most)}, the budget's ${fmt(STEP_BUDGET)} steps plus 2 for each of the ${fmt(them.length)} lines${stopped ? ', when the child stopped the read there' : ''} (${SHARE}: "each search entry added" is in the budget, so a search stops once its part is spent, even while it pushes one entry's children; ${COUNTED} Decision 2; the rule with that stop removed adds 40,002,550)`;
+  const res = answeredInTime(where, runRule(g.input, { keys: true, counts: true, countsAtMost: most }),
+    `${SHARE}: "each search entry added" is in the budget, so a search stops once its part is spent, even while it pushes one entry's children; the child stops the read once it counts past ${fmt(most)} search entries`);
+  assert(!res.stoppedPast, ranPast(res.searchEntries, true));
   const { listed, problems } = sharedChecks(res, { type: 'SUBSUMES', b, them, routes, properties: 0 });
   assert(problems.length === 0,
     `${where}: each line keeps the first of its routes in order, at most 25, its sum exact with no loop below, and the answer lists at most 50,000 relationships (${ADR} Decision 2; ${ROUND4}, routesLeftOut; listed ${listed.toLocaleString('en-US')}); ${problems.join(' | ')}`);
-  assert(res.ms < 1000,
-    `${where} answers within 1 s (${SHARE}: "A budget of 1,000,000 steps covers the work of finding, counting and listing routes: each search entry added, each step comparing or looking back along entries"; the r5 prototype took 159 to 177 ms, and 5.6 to 7.3 s with the stop inside a search's expansion removed); took ${Math.round(res.ms)} ms`);
+  const n = res.searchEntries;
+  assert(Number.isInteger(n),
+    `${where}: the rule counts the search entries it adds into its second argument's \`counts\` (${COUNTED} Decision 1: "When \`counts\` is an object, the rule sets \`counts.searchEntries = 0\` before it serves any line, and adds 1 for each entry pushed onto a search's heap"); it counted ${fmt(n)}`);
+  assert(n <= most, ranPast(n, false));
+  const keeping = res.lines.filter((l) => l.routes.length > 0).length;
+  const least = 20001 * keeping;
+  assert(n >= least,
+    `${where}: the count isn't counting the searches: it gave ${fmt(n)}, under ${fmt(least)}, 20,001 for each of the ${fmt(keeping)} lines that keep a route, each of which added SA and its 20,000 children before its first route (${COUNTED} Decision 2)`);
+});
+
+/**
+ * CI17k: the count CI17g reads, worked out by hand on CI17d's graph: a0 SUBSUMES b by 40 routes of two steps, through
+ * x00 … x39, and a1 PROVIDES_VALUES_FOR b by 3 direct routes, which no search adds. Only a0's line searches.
+ *   - On a budget of 81 (CI17d): it adds SA0, then SA0's children in key order, and the 31st takes its part past its
+ *     61, where the search stops: 32 entries, while it spends 62 steps. So the count is of entries, not of steps.
+ *   - On the default budget: SA0 (1) and its 40 children (40), then for each of the 25 routes kept the entry for b's
+ *     superset under its set and the route marked done (2 × 25): 91.
+ * And an answer with `counts` is the answer without it.
+ */
+test('CI17k (test-suite-hermeticity #7): the search entries counted, worked out by hand on CI17d\'s graph: 32 on a budget of 81, where a0\'s search spends 62 steps, and 91 on the default budget; passing counts changes no answer', () => {
+  needDecl();
+  const g = smallGraph('ci17k');
+  g.concept('a0', 'SA0');
+  g.concept('a1', 'SA1');
+  g.concept('b', 'SB');
+  for (const x of numbered(40, 'x')) { g.up('SA0', x); g.up(x, 'SB'); }
+  for (const p of numbered(3, 'p')) g.enumerates('SA1', 'b', p);
+  const res = ruleAnswered('CI17k\'s graph', runBatch([
+    { ...g.input, stepBudget: 81, counts: true }, { ...g.input, stepBudget: 81 },
+    { ...g.input, counts: true }, { ...g.input },
+  ]));
+  const brief = (ls) => (ls || []).map((l) => [l.type, l.routes.length, l.routesLeftOut]);
+  assert(show(brief(res.answers[1])) === show([['SUBSUMES', 0, 40], ['PROVIDES_VALUES_FOR', 1, 2]])
+    && show(brief(res.answers[3])) === show([['SUBSUMES', 25, 15], ['PROVIDES_VALUES_FOR', 3, 0]]),
+  `the shape itself: CI17d's figures, a0 keeping none of its 40 routes and a1 one of its 3 on a budget of 81, and 25 and 3 on the default; got ${show(brief(res.answers[1]))} and ${show(brief(res.answers[3]))}`);
+  assert(show(res.answers[0]) === show(res.answers[1]) && show(res.answers[2]) === show(res.answers[3]),
+    `an answer with counts is the answer without it (${COUNTED} Decision 1: "Nothing else reads or changes it. With no \`counts\`, the rule behaves and answers exactly as today"); on a budget of 81 ${show(brief(res.answers[0]))} against ${show(brief(res.answers[1]))}, on the default ${show(brief(res.answers[2]))} against ${show(brief(res.answers[3]))}`);
+  const [on81, , onDefault] = res.searchEntries || [];
+  assert(Number.isInteger(on81) && Number.isInteger(onDefault),
+    `the rule counts the search entries it adds into its second argument's \`counts\` (${COUNTED} Decision 1); it counted ${fmt(on81)} on a budget of 81 and ${fmt(onDefault)} on the default`);
+  assert(on81 === 32 && onDefault === 91,
+    `one for each entry a search adds to its heap, worked out by hand (${COUNTED} Decision 1): on a budget of 81, SA0 and 31 of its children, 32, while the search spends 62 steps; on the default budget SA0, its 40 children and 2 for each of the 25 routes kept, 91; counted ${fmt(on81)} and ${fmt(onDefault)}`);
 });
 
 test('CI17h (review round 4, Amendment 1 revised at round 4): direct routes bounded: 3,000 concepts sharing a superset that enumerates 3,000 properties answer within 1 s under a 256 MB heap, each line keeping the first of its 3,000 routes in order and counting the rest', () => {
