@@ -399,7 +399,13 @@ export default function PropertiesTable() {
   // its answer and then, with any panel the answer brings, until Esc. Any other closes, and moves no focus (item 3).
   const deleteKept = !!open && open.kind === 'delete' && (open.phase === 'deleting' || (open.phase === 'failed' && (open.lock || open.held)));
   useEffect(() => {
-    if (controls || !open || open.kind !== 'delete') return;
+    if (!open || open.kind !== 'delete') return;
+    // The control is back: the card is no longer held, so an answer met while it is drawn follows item 3 (review round 3,
+    // finding 18). Its delete still out is held again if the control goes again.
+    if (controls) {
+      if (open.held) setOpen((o) => (o && o.kind === 'delete' && o.key === open.key ? { ...o, held: false } : o));
+      return;
+    }
     if (open.phase === 'deleting' && !open.held) setOpen((o) => (o && o.kind === 'delete' && o.key === open.key ? { ...o, held: true } : o));
     else if (!deleteKept) setOpen(null);
   }, [controls, open, deleteKept]);
