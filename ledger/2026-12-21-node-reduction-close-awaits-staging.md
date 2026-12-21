@@ -1,0 +1,46 @@
+# The Node reduction book closed on its unmerged branch, with hand merges and checks owed at or after the merge
+
+**Id:** 2026-12-21-node-reduction-close-awaits-staging
+**Type:** cleanup
+**Opened:** 2026-12-20 (book close `node-reduction-checklist`)
+**Status:** OPEN
+**Done:** —
+
+Story `node-reduction` #1 and the book's close are on `feat/explorer-node-reduction-tab`. That branch reaches `staging` as one pull request. At the close the branch was on this machine only, not pushed, with no pull request, because the owner said no staging yet. The book closed first, as `test-gate-speed`, `publish-switch` and `tapestry-explorer-nodes-validation` did (row `2026-12-03-book-close-before-merge-unwritten`). Until the merge, a session reading `staging` sees no book, no epic and no checklist.
+
+**At the merge.** Merge `origin/staging` into the branch before opening the pull request. A trial merge on 2026-12-20 (`git merge-tree`, `origin/staging` at `05252d941`, 58 commits ahead) found the following.
+- **Three conflicts. Keep both sides in each:**
+  - `docs/GRAPH_OPERATIONS_CATALOG.md`'s "Graph reads (45)" line: staging added `concept-integration`, this branch `check-reduction-readiness`.
+  - `product-team/guides/tapestry-explorer-design-words.md`'s table of string families: this branch's X row ("X1 to X268, X270 to X282") sits beside staging's CH row (CH400 and on).
+  - `ui/vite.config.js`'s `commonjsOptions.include` line: staging added `explorerHeadersPicture`, this branch `explorerReduction`.
+- **Two counts that git keeps wrong without a conflict:**
+  - **The catalog's "At a glance" heading** reads "(109 operations)" on both sides. After the merge it must read **110 operations** and **Graph reads (46)**, with both names in the list. `catalog-counts` CC1 and CC5 catch a total raised only once.
+  - **`docs/STACK.md:32`**. This branch never updated it, and it still reads "89 operations are built: graph 71 … plans 108". Staging's reads "90 … graph 72 … plans 109", and the merge takes that silently. After the merge it must read **91 operations are built, graph 73**, and **plans 110**. No suite checks this line (row `2026-12-13-stack-md-built-count-unchecked`).
+- **`explorer.css` auto-merges.** Staging grew it by 188 lines. In the trial merge its braces balance (752 and 752). After the real merge, count them again, rebuild the UI, and look for new `:is(` nesting (row `2026-12-13-merge-resolution-broke-staging-css`).
+- **No id collides.** Staging's word ids stop at X268 and its guide at 5.21, so X270 to X282 and 5.22 stand as they are.
+- **Run the scoped gate again on the merged tree,** through the safe wrapper. Include:
+  - the story's three suites;
+  - `catalog-counts`, `help-matches-answers` (HM23), `tapestry-explorer-wiring`, and the two Advanced suites;
+  - every suite that reads a file the merge changed.
+
+  Eight suites need a `node_modules` in the worktree, and `mcp-server` needs `clients/mcp/node_modules` (row `2026-11-16-route-walk-needs-node-modules`).
+- **CI's run on the pull request is the first full gate** for this book. `npm test` never ran on this Mac, and the worktree has no gate record (audit § 5). Read CI's result before merging.
+
+**Before or at the merge: Light and Dark, by eye.** Nobody has seen the tab yet. The local instance runs its own built image, not this branch, and the Reviewer has no browser (audit § 7 F7). Do it wide and narrow, from a build served by a fake that reaches no instance, or on staging after the deploy. It covers:
+- "Checking…" with its bars;
+- the checklist with each mark: "Passes", "Fails", "Could not be checked";
+- a failing row's "Show details" fold, closed and open;
+- row 3's fold of its own checks;
+- the property tree rows;
+- "Check again", and how it looks while disabled;
+- the failure panel, the not-found card, and "No JSON Schema has a validation thread to this node."
+
+**After the deploy, with the owner's yes:** open the tab on a word on staging, or on david.tapestry.ninja after its nightly roll, signed in as the owner or an admin. Check two things:
+- The entries match that word's card "Validation nodes".
+- Row 3 finds a JSON Schema node of its own on each entry. The Architect checked that `json-schema`'s header has one only on the local instance (ADR Constraints).
+
+The graph may differ from the fakes, so read what differs before calling it a fault.
+
+Then set this row DONE with the merge commit and what the look and the live check showed.
+
+**Pointer:** `engineering-team/audits/node-reduction-checklist/audit.md` § 4, § 5 and § 6; `engineering-team/reviews/done/node-reduction/1-readiness-checklist.md`, non-blocking finding 1.
