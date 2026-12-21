@@ -1172,3 +1172,89 @@ None.
 - **Round 6's findings:** 25 and 26 are resolved. Under each bite finding 25 named, one new case fails, and only that case: SS14 under S5, SS13 under S8, RS10 under U1.
 - **New:** finding 27. No case checks that a word's card closes with its control. It predates the round and doesn't block.
 - **The story's Status** stays Done, as the brief asked. For the owner at this gate: Amendment 2 with item 5, and deviations 1 to 4, with deviation 3 as reworded.
+
+## Round 8
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-21
+**Diff:** `git diff 9939ea214..6e33353cf`: one commit, 2 files, +41 −0. HEAD is 6e33353cf on branch `A12.15.c-explorer-switch`. No code changed.
+- 6e33353cf, tests: DS7 (`test/tapestry-explorer-delete-node.test.js:1610-1638`), its header line (`:107-109`) and its EXPECTED NOW note (`:114-115`), for finding 27. Also the test plan's "Cases from the review (round 7)" (`3-explorer-switch-and-firmware-controls.test-plan.md:283-287`).
+
+### What I ran
+
+Same rules as rounds 1 to 7: no `npm test`, every run through `safe-run-in.sh` in `copy-review8`, and scripts, backups and probes in `scratchpad/review-c8/`. Each probe file went into the copy's `test/` as `zz-r8probe-*.test.js` for its run only, and was deleted straight after.
+- **The copy is round 7's checked copy plus this commit.** `diff -rq` against `copy-review7` finds the patch's two files and nothing else, and this review file is byte for byte as round 7 left it. The patch, reversed, gives both files byte for byte as round 7's copy.
+- **Suites at HEAD, run twice:** delete-node 22 of 22, rename-delete-concept 38 of 38, sets-change 30 of 30, properties 41 of 41, the same on both runs. DS7 passes on both.
+- **Bites** on `useDeleteWord.js` and `useDeleteConcept.js` (table below). Each file was restored and compared byte for byte.
+- **Probes** (table below): round 7's C and R on a word's card; new, F on a word's card, and R on the concept's card with a last step, safety off again.
+- **Not run:**
+  - the scoped gate. The brief's worktree run: `Overall: PASS — 5261 passed, 0 failed, 21 skipped across 355 suites · record tmp/gate-runs/20261221T051421Z-67220-64c4.json`. That is round 7's 5260 plus DS7. In a copy without `.git` the gate shows 4 known failures;
+  - harness-lint, since the copy has no `.git`. The brief reports it clean;
+  - Playwright's suite. No code changed.
+
+### Bite checks (round 8)
+
+| Bite | Edit | Suites | Result |
+|---|---|---|---|
+| W1, a word's card not closed when its check hides the control (round 7's bite) | `useDeleteWord.js:94`, `&& false` added | delete-node, rename-delete-concept | DS7 fails alone (21 of 22): "with the control back, no card stands: the card was closed, not hidden …; got "Delete Fido?Deleting Fido also deletes:Fido comes with the firmware, …"". rename-delete-concept 38 of 38 |
+| W2, the close moves focus | `useDeleteWord.js:94`, `closeCard()` → `card.keep()` | delete-node | DS7 fails alone (21 of 22): "the close moves no focus …; it moved to ["Fido"]" |
+| W3, the card stays drawn without its control | W1, and `useDeleteWord.js:111` → `open: card.open,` | delete-node | DS7 fails alone (21 of 22), at "the card, asking to confirm, closes with its control" and at "with the control back, no card stands" |
+| W4, the close skips a card showing a failure | `useDeleteWord.js:94`, `&& card.phaseNow.current !== 'failed'` added | the 15 suites W1 ran in round 7 | All pass, delete-node 22 of 22 and rename-delete-concept 38 of 38 (findings 28 and 29) |
+| C4, W4 on the concept page | `useDeleteConcept.js:53`, the same condition added | rename-delete-concept | 38 of 38, RS10 included (finding 29) |
+
+Each of DS7's three checks runs and fails on a bite of its own: the card drawn without its control (`:1627`, W3), focus (`:1628`, W2), and closed rather than hidden (`:1633`, W1).
+
+### Probes (round 8)
+
+The word is Fido: its check answers would-delete while safety is off, and is refused firmware-node while safety is on.
+
+| Probe | Path | HEAD | Bitten |
+|---|---|---|---|
+| C, word | A card asking to confirm; safety on; safety off again | Closes, no focus move. Nothing comes back | W1: off again, the card comes back with its first dry run's list. W2: focus moves to the title ("h1/h2/Fido"). W4: as HEAD |
+| R, word | RS10's path on a word: the delete out as safety comes on, still out when it goes off; a 500 met with the control drawn; on; off | Closes when safety comes on, no focus move. Nothing comes back | W1 and W4: looks closed when safety comes on; off again, the 500's panel comes back. W2: focus moves to the title |
+| F, word (new) | The card's dry run answers a 500, with safety off; safety on; safety off again | Closes, no focus move. Nothing comes back | W4: looks closed when safety comes on; off again, "Fido is not deletedThe Explorer could not reach the graph. Nothing changed.Try again" comes back |
+| R, concept (new) | RS10's path, then safety off again | Closes, no focus move. Nothing comes back | C4: looks closed when safety comes on; off again, "set is not deletedThe Explorer could not reach the graph. Nothing changed.Try again" comes back |
+
+### Round 7's findings
+
+- **Finding 27: resolved, for a card asking to confirm.** DS7 pins `useDeleteWord.js:94`, the close round 7 found no case covered.
+  - **The Implementer's account holds.** Under W1, round 7's bite, DS7 fails alone (21 of 22), at "with the control back, no card stands: the card was closed, not hidden".
+  - **Its other steps run.** W2 fails it at focus, and W3 at the card still drawn once its control has gone.
+  - **The case tests what its name and header line say, in the suite's style.** Like DS5 and DS6, its guards are `assert`s inside the `try`, so a guard that fails fails the case; then the `wrong` list, `until` and `resafe`. Safety turns through `resafe`, the owner's flip; its `recheck` is a no-op.
+  - **The record matches W1:** DS7's header line (`test/tapestry-explorer-delete-node.test.js:107-109`), the EXPECTED NOW note (`:114-115`), and the test plan's entry up to its last sentence (`3-explorer-switch-and-firmware-controls.test-plan.md:287`). The last sentence doesn't hold (finding 28).
+  - **Round 7's optional also asked that "no dry run is sent for it".** DS7 doesn't count dry runs. For W1 it needn't: probe C sends four dry runs under W1, as at HEAD, so a count wouldn't tell them apart.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+28. **nit: the test plan's DS7 entry says more than the cases do** (`engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.test-plan.md:287`).
+    - **The sentence:** "With RS10 on the shared hook, it pins RS10's path on a word from start to end."
+    - **Bite W4** breaks that path's last step on a word: a card showing a 500, met with the control drawn, is hidden rather than closed when safety comes on. All 15 suites pass. Probe R then shows the 500's panel coming back when safety goes off again.
+    - **Why.** DS7's card asks to confirm, but RS10's path ends with a card showing a failure. And RS10 runs on the concept page, whose close is `useDeleteConcept.js:53`, not `useDeleteWord.js:94`. So RS10 and DS7 pin the two lines round 7 found uncovered on that path (U1 fails RS10, W1 fails DS7), not the path itself.
+    - **The sentence is round 7's,** from finding 27's optional (`:1162` of this file), taken in word for word. Round 7 checked each wrapper's close only as a whole (W1, C1), not for each kind of card item 3 names. On the concept page, its "RS7 pins it" holds for a card asking to confirm, not for one showing a failure (finding 29).
+    - **Optional:** cut the sentence, or say what holds: with RS10 on the shared hook, the two lines of RS10's path that no case covered in round 7 are now pinned. A case for finding 29 on a word's card, on RS10's path, would make it true as written.
+29. **On the concept's card and a word's, no case checks that a card showing a failure is closed, not hidden, when its control goes** (`ui/src/pages/explorer/useDeleteWord.js:94`, `ui/src/pages/explorer/useDeleteConcept.js:53`). The gap predates the round.
+    - **The rule.** Amendment 2 item 3: "one showing any other failure" closes with its control, and "Closed means closed, not hidden".
+    - **The code** closes it with each wrapper's one close line, whatever the card's phase. Without the close, `open` (`useDeleteWord.js:111`, `useDeleteConcept.js:55`) only hides the card.
+    - **Bites W4 and C4** keep the close from a card showing a failure. W4 passes all 15 suites, and C4 all 38 rename-delete-concept cases.
+    - **What the reader would then see.** In probes F and R on a word, and R on the concept's card, the 500's panel comes back when safety goes off again. Probe F needs no delete: the card's own dry run answers a 500 with safety off, then safety goes on and off. At HEAD nothing comes back.
+    - **Why RS10 doesn't catch C4.** It ends at "safety on closes the card", where a hidden card looks closed. RS7, for a card asking to confirm, goes on to safety off again; RS10 doesn't. DS7 now does what RS7 does, on a word.
+    - **Why it doesn't block.** On every path probed, the code does what item 3 says. As with findings 25 and 27, what's missing is a case.
+    - **Optional:** a last step in RS10, safety off again with no card standing; and a DS case for a word's card showing a failure, on probe F's path or RS10's. Each would fail under C4 or W4.
+
+#### Harness friction
+
+- The copy has no `.git`, so this round isn't committed from it. The session that copies the file in commits it.
+
+### Verdict
+
+**PASS**
+
+- **Round 7's finding:** 27 is resolved for the case it asked for. Under W1, round 7's bite, DS7 fails alone, and W2 and W3 show its other two checks run.
+- **New:** nit 28, a sentence in the test plan's DS7 entry that W4 shows to be untrue; and finding 29, item 3's close for a card showing a failure, pinned on neither the concept's card nor a word's. Neither blocks: no code changed, and the code does what item 3 says on every path probed.
+- **The story's Status** stays Done, as the brief asked. For the owner at this gate: Amendment 2 with item 5, and deviations 1 to 4, with deviation 3 as reworded.
