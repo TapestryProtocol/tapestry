@@ -191,3 +191,17 @@ AC5 binds the word page's marks, so the tab draws `Mark.jsx` unchanged. The owne
 - The other places that show marks, which stay on the json tag (answer 8).
 - A ✓ or ✗ glyph for the marks (Decision 8).
 - Checking a JSON Schema node's own JSON Schemas' JSON Schemas (one level, answer 4).
+
+## Amendment 1 (2026-12-20, Test Design): what the Tester found unpinned
+
+**Status:** Ratified by the owner at the Test Design gate, 2026-12-20.
+
+The Tester's plan (`engineering-team/stories/node-reduction/1-readiness-checklist.test-plan.md`, "Unclear or contradictory") names points that Decisions 3, 6 and 7 leave open. This amendment settles each one.
+
+1. **A relationship record with no JSON document.** As Decision 3 stood, `noDocument` could never take effect. A word with no Tapestry JSON blocks row 4 before `checkOf` runs, so the first row failed `no-json`, while the word page reads such a record as could not be checked (`no-document`). That breaks answer 1. Now, when the word's Tapestry JSON is missing and `noDocument` holds (worked out as `check-node.js:67-75` does), the first row could not be checked, with cause `no-document`. Its line is the word page's own RS9, "This word holds no JSON document.", so no new words are needed. Row 4 stays blocked by `word`. The `{ noDocument }` option on row 4's `checkOf` call goes, since it can never be reached.
+2. **A `jsonSchema` member that isn't an object** gives row 2 fails, cause `no-section`, as Decision 3's guard says.
+3. **The null fields.** On a row that passes, and on a row 4 that runs, `cause`, `problem` and `blockedBy` are null. A row that runs and fails, or could not be checked for cause `checks`, keeps the cause Decision 3 gives it. `problem` is a string only with `no-compile`. On a blocked row 3, `failing`, `unchecked` and `total` are 0 and `checks` is empty.
+4. **Row 4 never meets `checkOf`'s own could-not-be-checked outcomes.** Each of their causes is blocked first: `schema` by row 2, and `unreadable-json` and `no-document` by `word`. So X278 is the only line a could-not-be-checked row 4 needs.
+5. **Row 3's fold** stands whenever any of its own checks doesn't pass, whether it fails or could not be checked. A row 3 that could not be checked for cause `checks` folds its own checks, so the reason for each shows.
+6. **Row ids** are the Implementer's to name. They must be six distinct ids, the same in every entry.
+7. **The guide's totals.** The Implementer also updates the design words guide's line that counts the ids ("X1 to X268") and its sentence that counts the groups ("twenty-one groups"), so that they cover section 5.22. The note on the guide's RS9 row that no word page shows it has been wrong since tapestry-explorer-connections #7, and this tab shows it too, so the Implementer corrects that note as well.

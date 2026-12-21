@@ -88,5 +88,5 @@ None. Which copy of a JSON Schema judges the word was settled on 2026-12-20: its
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction/0001-readiness-checklist.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/node-reduction/1-readiness-checklist.test-plan.md`
 - Review: (filled in after Review phase)
