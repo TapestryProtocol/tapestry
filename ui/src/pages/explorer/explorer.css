@@ -2241,6 +2241,13 @@
   background: var(--tone-brand-bg);
   border-color: var(--tone-brand-border);
 }
+/* A counted kind's bar, while the picker reads, stands on the selection tint in the row a reader points at, where the
+   muted ground measures 1.01:1 in Light. So it takes the design system's translucent outline shade. It stands 1.25:1
+   from the tint in Light, and in Dark as far as a bar in a row nobody points at stands from the card: 1.36:1, the
+   design guide's row 60, equal within rounding (tapestry-explorer-read #11). Only its colour changes. */
+.explorer .explorer-picker-kind-active .explorer-picker-count-bar {
+  background: var(--button-outline);
+}
 .explorer .explorer-picker-kind-meta {
   display: inline-flex;
   align-items: center;
