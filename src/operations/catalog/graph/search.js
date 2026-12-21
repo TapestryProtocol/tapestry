@@ -24,6 +24,7 @@ const X = require('./_search');
 const { KEY_PATTERN } = require('./_nodes');
 const { types, conceptsOf } = require('./_walk');
 const { INDEX_NAME, indexState } = require('../../../lib/graph-search-index');
+const { SYSTEM_STAMP_LIST } = require('../../../lib/system-stamps');
 
 const READ = 'graph search';
 
@@ -147,7 +148,7 @@ module.exports = {
   access: 'owner-and-admins',
   summary: 'Concepts and elements found by the words in their names and fields, best first, each with the field it matched in and a passage, from a point of view',
   description: [
-    "The nodes whose texts hold `q`'s words: a node's name, its description, and the values of its fields, a concept's plural and description among them. A word matches only a whole word, whatever its case, and a plain plural or singular matches too (`rule` finds \"rules\"). Stop words such as the, of and is are left out when `q` has other words. JSON keys are never matched: `statement` finds the rules whose statement says the word, not every rule.",
+    `The nodes whose texts hold \`q\`'s words: a node's name, its description, and the values of its fields, a concept's plural and description among them. A word matches only a whole word, whatever its case, and a plain plural or singular matches too (\`rule\` finds "rules"). Stop words such as the, of and is are left out when \`q\` has other words. JSON keys are never matched: \`statement\` finds the rules whose statement says the word, not every rule. Bare numbers (such as \`2026\`, \`14\`, \`03\`, or a date \`2026-03-14\`) do not match the nine system-written timestamp fields (${SYSTEM_STAMP_LIST.map((p) => `\`${p}\``).join(', ')}); author-written date fields under any key name stay findable, and non-bare-number queries are unchanged.`,
     "Each match comes with its five facts, its kind, the concepts it is an element of, the field its words were found in and a passage of at most 200 characters around them. Matches come best first: one holding every word before one holding some, then by how well it matches (Lucene's score), then by tapestryKey; up to `limit` a page, with a `cursor` for the next. A search reads the 5,000 best nodes at most: past that, the answer says `complete: false`, and its counts cover those 5,000.",
     "`kind` narrows to concept headers (`concept`) or to supersets and sets (`set`); `concept`, a concept header's tapestryKey, to that concept's elements, through its class thread. Read from a point of view: the owner's by default; `pov=everyone` counts every author's claims. The answer says how many matches the point of view kept and left out, and how many nodes' JSON is offloaded to the LMDB store, which are found by their name and description only.",
     "Pass `view=lean` for a smaller answer: each match holds `tapestryKey`, `name`, `kind`, `concepts` (each `{ tapestryKey, name }`), `field`, `passage` (omitted when it equals `name`), and `words` (included only when `q` has more than one word), without repeating query echo or point-of-view metadata. `view=full` is the default.",

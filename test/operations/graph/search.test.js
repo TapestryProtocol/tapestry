@@ -66,6 +66,11 @@
  *        different from name, and words only on multi-word queries), validates against result.schema, and matches CLI
  *   SR36 view defaults to full, rejects invalid view, pages view=lean in identical rank order, and accepts a cursor
  *        between full and lean pages
+ *   SR37 bare numbers do not match the nine system-written timestamp paths (exact <section>.<field> only), while
+ *        author-written date fields under any key name stay findable by 2026, 14, 03 and 2026-03-14, and non-bare-number
+ *        queries are unchanged (ADR 0008 Amendment 3)
+ *   SR38 src/lib/system-stamps.js is the single frozen registry shared by search and the normalize writers, opens
+ *        nothing at load, matches lifecycle/_seed.js's installedFirmware.at, and is documented in search.js and the catalog
  */
 
 const fs = require('fs');
@@ -685,7 +690,7 @@ test('SR34: the catalog and reads.js say how search answers and pages', () => {
   const catalog = fs.readFileSync(CATALOG, 'utf8');
   const row = catalog.split('\n').find((l) => l.startsWith('| `search` |'));
   assert(row, 'the catalog has its search row in §1');
-  for (const w of ['passage', 'field', 'complete', 'cursor', 'offloaded', 'view?', 'view=lean']) assert(row.includes(w), `§1's search row says what search answers, as built: it names ${w}; got ${row.slice(0, 400)}`);
+  for (const w of ['passage', 'field', 'complete', 'cursor', 'offloaded', 'view?', 'view=lean', 'installedFirmware.at', 'Amendments 2 and 3']) assert(row.includes(w), `§1's search row says what search answers, as built: it names ${w}; got ${row.slice(0, 500)}`);
   const paging = catalog.split('\n').find((l) => l.includes('**Paging.**'));
   assert(paging && /search/.test(paging), `the Conventions' Paging bullet names search's order (ADR 0011 Amendment 5); got ${show(paging && paging.slice(0, 300))}`);
   const viewBullet = catalog.split('\n').find((l) => l.includes('**View.**'));
@@ -766,6 +771,229 @@ test('SR36: view defaults to full, rejects invalid view, pages through view=lean
   const crossKeys = cross.matches.map((m) => m.tapestryKey);
   const page2Keys = fullPages[1].matches.map((m) => m.tapestryKey);
   assert(show(crossKeys) === show(page2Keys), `cursor from view=full continues cleanly on view=lean; expected ${show(page2Keys)}, got ${show(crossKeys)}`);
+});
+
+test('SR37: bare numbers skip only the nine exact system-written timestamp paths, keep author-written date fields under any key name, and leave non-bare-number queries unchanged', () => {
+  const X = require(path.join(ROOT, 'src/operations/catalog/graph/_search'));
+
+  // 1. Every one of the nine exact system-written stamp paths, in its real JSON shape.
+  const systemCases = [
+    ['installedFirmware.at', 'graph: installed firmware', {
+      word: { slug: 'graph--installed-firmware', name: 'graph: installed firmware', title: 'Graph: Installed Firmware', wordTypes: ['word', 'graph'] },
+      graph: { nodes: [], relationshipTypes: [], relationships: [], imports: [] },
+      installedFirmware: { version: '1.0.0', source: { kind: 'bundle', digest: 'abc', files: 1 }, at: '2026-03-14T10:00:00.000Z', by: { role: 'owner' }, nodes: 0, relationships: 0, references: [], keptRelationships: [] },
+    }],
+    ['externalResource.notedOn', 'Reference note', {
+      externalResource: { name: 'Reference note', slug: 'reference-note', description: 'Pointer', locatorKind: 'url', locator: 'https://example.org', goal: 'g1', notedOn: '2026-03-14', lastVerified: '2025-01-02', lastVerifyStatus: 'reachable' },
+    }],
+    ['externalResource.lastVerified', 'Verified link', {
+      externalResource: { name: 'Verified link', slug: 'verified-link', description: 'Pointer', locatorKind: 'url', locator: 'https://example.org', goal: 'g1', notedOn: '2025-01-02', lastVerified: '2026-03-14', lastVerifyStatus: 'reachable' },
+    }],
+    ['workRecord.happenedOn', 'worked: launch', {
+      workRecord: { name: 'worked: launch', slug: 'worked-launch-a1b2', description: 'Shipped milestone', type: 'worked', goal: 'launch', session: 's1', summary: 'Shipped milestone', happenedOn: '2026-03-14' },
+    }],
+    ['proposal.happenedOn', 'proposed: launch', {
+      proposal: { name: 'proposed: launch', slug: 'proposed-launch-a1b2', description: 'Ready now', type: 'proposed', goal: 'launch', summary: 'Ready now', whyNow: 'Ready now', happenedOn: '2026-03-14' },
+    }],
+    ['prioritySignal.judgedOn', 'preferred: alpha over beta', {
+      prioritySignal: { name: 'preferred: alpha over beta', slug: 'preferred-alpha-a1b2', description: 'chose alpha over beta', prefers: 'alpha', over: 'beta', judgedBy: 'owner', judgedOn: '2026-03-14', framing: 'v1' },
+    }],
+    ['restoreDrill.drilledOn', 'restore drill entry', {
+      restoreDrill: { name: 'restore drill entry', slug: 'restore-drill-a1b2', description: 'drill matched', exportTakenOn: '2025-01-02', drilledOn: '2026-03-14', outcome: 'matched', target: 'scratch', performedBy: 'owner' },
+    }],
+    ['adoptionDisposition.decidedOn', 'adoption: shared — declined', {
+      adoptionDisposition: { name: 'adoption: shared — declined', slug: 'adoption-shared-declined-1', target: '39998:aa:shared', disposition: 'declined', decidedOn: '2026-03-14' },
+    }],
+    ['trustedDictionarySnapshot.computedAt', 'dictionary snapshot', {
+      trustedDictionarySnapshot: { name: 'dictionary snapshot', slug: 'trusted-dictionary-1', derivation: 'z-usage', pov: { branch: 'owner', observer: 'aa' }, cutoff: 0.05, threshold: 2, computedAt: '2026-03-14T10:00:00.000Z', memberCount: 0, members: [] },
+    }],
+  ];
+
+  for (const [label, name, wrapper] of systemCases) {
+    const row = { name, description: null, json: JSON.stringify(wrapper) };
+    for (const q of ['2026', '14', '03', '2026-03-14']) {
+      const parsed = X.words(q);
+      const h = X.holds(row, parsed.words, parsed.forms);
+      const c = X.check(row, parsed.words, parsed.forms);
+      assert(h.held.size === 0 && c === null, `system stamp ${label} must not match ${show(q)}; holds=${show([...h.held])}, check=${show(c)}`);
+    }
+  }
+
+  // A real non-stamp field on the same node stays findable by bare numbers, and non-bare-number queries stay unchanged.
+  const stampedWithRealDate = {
+    name: 'worked: launch',
+    description: null,
+    json: JSON.stringify({
+      workRecord: { name: 'worked: launch', slug: 'worked-launch-a1b2', type: 'worked', goal: 'launch', session: 's1', summary: 'Shipped 2026-03-14 milestone', happenedOn: '2026-03-14' },
+    }),
+  };
+  for (const q of ['2026', '14', '03', '2026-03-14']) {
+    const parsed = X.words(q);
+    const c = X.check(stampedWithRealDate, parsed.words, parsed.forms);
+    assert(c && c.field === 'workRecord.summary', `non-stamp field on stamped node must still match ${show(q)}; got ${show(c)}`);
+  }
+  const fwRow = { name: systemCases[0][1], description: null, json: JSON.stringify(systemCases[0][2]) };
+  const fwWord = X.words('installed firmware');
+  assert(X.holds(fwRow, fwWord.words, fwWord.forms).every && X.check(fwRow, fwWord.words, fwWord.forms).field === 'name', 'non-bare-number query still finds installed firmware by name');
+  const fwNonNumToken = X.words('14t10');
+  assert(X.holds(fwRow, fwNonNumToken.words, fwNonNumToken.forms).every && X.check(fwRow, fwNonNumToken.words, fwNonNumToken.forms).field === 'installedFirmware.at', 'non-bare-number token in system stamp is unchanged');
+
+  // Mixed query: bare number in a system stamp does not promote a node to every:true.
+  const mixed = X.words('firmware 2026');
+  const fwMixedH = X.holds(fwRow, mixed.words, mixed.forms);
+  const fwMixedC = X.check(fwRow, mixed.words, mixed.forms);
+  assert(show([...fwMixedH.held]) === show(['firmware']) && !fwMixedH.every, `mixed query must not count installedFirmware.at for 2026; got ${show([...fwMixedH.held])}`);
+  assert(fwMixedC && show(fwMixedC.words) === show(['firmware']) && fwMixedC.field === 'name', `mixed check keeps firmware only; got ${show(fwMixedC)}`);
+
+  // 2. Author-written date fields under ANY key name stay findable by 2026, 14, 03 and 2026-03-14.
+  const authorCases = [
+    ['post.created', { post: { created: '2026-03-14' } }],
+    ['event.updated', { event: { updated: '2026-03-14' } }],
+    ['meeting.timestamp', { meeting: { timestamp: '2026-03-14' } }],
+    ['note.createdAt', { note: { createdAt: '2026-03-14' } }],
+    ['note.updatedAt', { note: { updatedAt: '2026-03-14' } }],
+    ['event.startDate', { event: { startDate: '2026-03-14' } }],
+    ['book.published', { book: { published: '2026-03-14' } }],
+    ['item.at', { item: { at: '2026-03-14' } }],
+    ['log.happenedOn', { log: { happenedOn: '2026-03-14' } }],
+    ['log.notedOn', { log: { notedOn: '2026-03-14' } }],
+    ['log.lastVerified', { log: { lastVerified: '2026-03-14' } }],
+    ['log.judgedOn', { log: { judgedOn: '2026-03-14' } }],
+    ['log.drilledOn', { log: { drilledOn: '2026-03-14' } }],
+    ['log.decidedOn', { log: { decidedOn: '2026-03-14' } }],
+    ['log.computedAt', { log: { computedAt: '2026-03-14' } }],
+    ['record.meta.created', { record: { meta: { created: '2026-03-14' } } }],
+    ['tapestryOwnerGoal.capturedOn', { tapestryOwnerGoal: { name: 'Goal', slug: 'goal', description: 'Ship', capturedOn: '2026-03-14' } }],
+    ['restoreDrill.exportTakenOn', { restoreDrill: { name: 'Drill', slug: 'drill-1', description: 'ok', exportTakenOn: '2026-03-14', drilledOn: '2025-01-02', outcome: 'matched', target: 'scratch', performedBy: 'owner' } }],
+  ];
+  for (const [expectedField, wrapper] of authorCases) {
+    const row = { name: 'Author node', description: null, json: JSON.stringify(wrapper) };
+    for (const q of ['2026', '14', '03', '2026-03-14']) {
+      const parsed = X.words(q);
+      const h = X.holds(row, parsed.words, parsed.forms);
+      const c = X.check(row, parsed.words, parsed.forms);
+      assert(h.every && c && c.field === expectedField, `author field ${expectedField} must match ${show(q)}; holds=${show([...h.held])}, check=${show(c)}`);
+    }
+  }
+  // ISO timestamp in an author-written timestamp field is found by 2026, 03 and 2026-03-14.
+  const isoMeeting = { name: 'Board meeting', description: null, json: JSON.stringify({ meeting: { timestamp: '2026-03-14T09:00:00Z' } }) };
+  for (const q of ['2026', '03', '2026-03-14']) {
+    const parsed = X.words(q);
+    const c = X.check(isoMeeting, parsed.words, parsed.forms);
+    assert(c && c.field === 'meeting.timestamp', `author ISO meeting.timestamp must match ${show(q)}; got ${show(c)}`);
+  }
+
+  // 3. End-to-end through the HTTP route (both view=full and view=lean).
+  const seed = seedSearch();
+  const addTagged = (alias, title, wrapper) => {
+    const key = crypto.randomUUID();
+    const node = { eid: seed.state.nextEid++, labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { tapestryKey: key, kind: 39999, uuid: `39999:${TA}:${alias}`, name: title, pubkey: TA } };
+    const tag = { eid: seed.state.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { tapestryKey: crypto.randomUUID(), type: 'json', value: JSON.stringify(wrapper) } };
+    seed.state.nodes.push(node, tag);
+    seed.state.rels.push({ eid: seed.state.nextEid++, type: 'HAS_TAG', from: node.eid, to: tag.eid, props: {} });
+    seed.state.rels.push({ eid: seed.state.nextEid++, type: 'HAS_ELEMENT', from: seed.eids.ruleSuperset, to: node.eid, props: {} });
+    seed.keys[alias] = key;
+  };
+
+  systemCases.forEach(([, title, wrapper], i) => addTagged(`sys${i}`, title, wrapper));
+  addTagged('authorCreated', 'Post created entry', { post: { created: '2026-03-14' } });
+  addTagged('authorTimestamp', 'Board meeting', { meeting: { timestamp: '2026-03-14', title: 'Board meeting' } });
+  addTagged('authorSameLeaf', 'Note with same leaf', { note: { at: '2026-03-14', happenedOn: '2026-03-14' } });
+  addTagged('authorGoal', 'Captured goal', { tapestryOwnerGoal: { name: 'Captured goal', slug: 'captured-goal', description: 'Ship', capturedOn: '2026-03-14' } });
+  addTagged('authorFwDate', 'Firmware schedule', { event: { created: '2026-03-14', note: 'Firmware window' } });
+
+  const expectedAuthor = ['authorCreated', 'authorFwDate', 'authorGoal', 'authorSameLeaf', 'authorTimestamp'];
+  const reqs = [];
+  for (const q of ['2026', '14', '03', '2026-03-14']) {
+    reqs.push(get(`full-${q}`, 'owner', { q }));
+    reqs.push(get(`lean-${q}`, 'owner', { q, view: 'lean' }));
+  }
+  reqs.push(get('mixed-fw', 'owner', { q: 'firmware 2026' }));
+  reqs.push(get('non-num-fw', 'owner', { q: 'installed firmware' }));
+  reqs.push(get('non-num-hardcode', 'owner', { q: 'hardcode' }));
+
+  const res = runOver(fileOf(seed), reqs);
+  for (const q of ['2026', '14', '03', '2026-03-14']) {
+    const full = ok(res, `full-${q}`);
+    const lean = ok(res, `lean-${q}`);
+    sameSet(seed.keys, full, expectedAuthor, `full ${q}`);
+    sameSet(seed.keys, lean, expectedAuthor, `lean ${q}`);
+    assert(full.kept === expectedAuthor.length && full.leftOut === 0, `full ${q}: kept ${expectedAuthor.length}, leftOut 0; got ${show({ kept: full.kept, leftOut: full.leftOut })}`);
+    assert(lean.kept === expectedAuthor.length && lean.leftOut === 0, `lean ${q}: kept ${expectedAuthor.length}, leftOut 0; got ${show({ kept: lean.kept, leftOut: lean.leftOut })}`);
+  }
+  const mixedRes = ok(res, 'mixed-fw');
+  assert(namesOf(seed.keys, mixedRes)[0] === 'authorFwDate', `authorFwDate holds both words and ranks first; got ${show(namesOf(seed.keys, mixedRes))}`);
+  const sysFwHit = byName(seed.keys, mixedRes, 'sys0');
+  assert(sysFwHit && show(sysFwHit.words) === show(['firmware']) && sysFwHit.field === 'name', `installedFirmware matches firmware only; got ${show(sysFwHit)}`);
+  sameSet(seed.keys, ok(res, 'non-num-fw'), ['sys0', 'authorFwDate'], 'installed firmware');
+  sameSet(seed.keys, ok(res, 'non-num-hardcode'), ['ruleTa'], 'hardcode unchanged');
+});
+
+test('SR38: src/lib/system-stamps.js is frozen, loads stack-free, is shared by search and normalize writers, matches _seed.js, and is documented', () => {
+  const STAMPS_FILE = path.join(ROOT, 'src/lib/system-stamps.js');
+  assert(fs.existsSync(STAMPS_FILE), 'src/lib/system-stamps.js must exist');
+  const expectedPaths = [
+    'installedFirmware.at',
+    'externalResource.notedOn',
+    'externalResource.lastVerified',
+    'workRecord.happenedOn',
+    'proposal.happenedOn',
+    'prioritySignal.judgedOn',
+    'restoreDrill.drilledOn',
+    'adoptionDisposition.decidedOn',
+    'trustedDictionarySnapshot.computedAt',
+  ];
+
+  // Loads cleanly in an isolated child process with all endpoints dead (opens nothing at load).
+  const child = spawnSync(process.execPath, ['-e', `
+    const M = require(${JSON.stringify(STAMPS_FILE)});
+    process.stdout.write('RESULT:' + JSON.stringify({
+      frozenMap: Object.isFrozen(M.SYSTEM_STAMPS),
+      frozenList: Object.isFrozen(M.SYSTEM_STAMP_LIST),
+      list: M.SYSTEM_STAMP_LIST,
+      hasAt: M.isSystemStampPath('installedFirmware.at'),
+      rejectsLeafOnly: M.isSystemStampPath('at') || M.isSystemStampPath('created') || M.isSystemStampPath('post.created'),
+    }));
+  `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp('stamps-load-')) });
+  const line = (child.stdout || '').split('RESULT:')[1];
+  const info = line ? JSON.parse(line) : null;
+  assert(child.status === 0 && info, `system-stamps.js must load cleanly stack-free; stderr=${child.stderr}`);
+  assert(info.frozenMap && info.frozenList, 'exports must be frozen');
+  assert(show(info.list) === show(expectedPaths), `exact nine system-stamp paths; got ${show(info.list)}`);
+  assert(info.hasAt && !info.rejectsLeafOnly, `isSystemStampPath matches exact paths only; got ${show(info)}`);
+
+  // Both _search.js and normalize/index.js import system-stamps.
+  const searchHelperSrc = fs.readFileSync(path.join(ROOT, 'src/operations/catalog/graph/_search.js'), 'utf8');
+  assert(/require\(['"][^'"]*lib\/system-stamps['"]\)/.test(searchHelperSrc), '_search.js must import src/lib/system-stamps');
+  const normalizeSrc = fs.readFileSync(path.join(ROOT, 'src/api/normalize/index.js'), 'utf8');
+  assert(/require\(['"][^'"]*lib\/system-stamps['"]\)/.test(normalizeSrc), 'src/api/normalize/index.js must import src/lib/system-stamps');
+  for (const key of [
+    'EXTERNAL_RESOURCE_NOTED_ON',
+    'EXTERNAL_RESOURCE_LAST_VERIFIED',
+    'WORK_RECORD_HAPPENED_ON',
+    'PROPOSAL_HAPPENED_ON',
+    'PRIORITY_SIGNAL_JUDGED_ON',
+    'RESTORE_DRILL_DRILLED_ON',
+    'ADOPTION_DISPOSITION_DECIDED_ON',
+    'TRUSTED_DICTIONARY_SNAPSHOT_COMPUTED_AT',
+  ]) {
+    assert(normalizeSrc.includes(`SYSTEM_STAMPS.${key}`), `normalize/index.js must use SYSTEM_STAMPS.${key}`);
+  }
+
+  // Protected lifecycle/_seed.js still writes installedFirmware.at matching SYSTEM_STAMPS.INSTALLED_FIRMWARE_AT.
+  const { SYSTEM_STAMPS } = require(STAMPS_FILE);
+  const seedSrc = fs.readFileSync(path.join(ROOT, 'src/operations/catalog/lifecycle/_seed.js'), 'utf8');
+  const igFn = seedSrc.slice(seedSrc.indexOf('function installedGraphJson('), seedSrc.indexOf('// ── the writes'));
+  assert(igFn.includes(`${SYSTEM_STAMPS.INSTALLED_FIRMWARE_AT.section}: {`) && /\bat\s*,/.test(igFn),
+    'lifecycle/_seed.js installedGraphJson must still match SYSTEM_STAMPS.INSTALLED_FIRMWARE_AT');
+
+  // search.js description and catalog row name all nine paths explicitly.
+  const declDesc = require(DECL).description;
+  const catalogRow = fs.readFileSync(CATALOG, 'utf8').split('\n').find((l) => l.startsWith('| `search` |')) || '';
+  for (const p of expectedPaths) {
+    assert(declDesc.includes(p), `search.js description must name ${p}`);
+    assert(catalogRow.includes(p), `catalog search row must name ${p}`);
+  }
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

@@ -19,6 +19,8 @@ const { answerFailure } = require('../../lib/answer-failure');
 const dtag = require('../../lib/dtag');
 // The form of a tapestryKey, as the graph operations check it (ADR graph-operations-foundation/0004 Decision 7).
 const { KEY_PATTERN } = require('../../operations/catalog/graph/_nodes');
+// Exact system-written timestamp paths shared with `graph search` (ADR graph-operations-first-slice/0008 Amendment 3).
+const { SYSTEM_STAMPS } = require('../../lib/system-stamps');
 
 // ── Relationship type aliases from the installed firmware ────
 // Use REL.XXX instead of hardcoded strings. Each key is a getter that answers the Neo4j alias the installed firmware
@@ -2683,8 +2685,8 @@ async function createResource({ goalSlug, title, locatorKind, locator, whyKept, 
     locatorKind,
     locator,
     goal: goalSlug,
-    notedOn: today,
-    lastVerified: today,
+    [SYSTEM_STAMPS.EXTERNAL_RESOURCE_NOTED_ON.field]: today,
+    [SYSTEM_STAMPS.EXTERNAL_RESOURCE_LAST_VERIFIED.field]: today,
     lastVerifyStatus: 'reachable',
   };
   if (whyKept) section.whyKept = whyKept;
@@ -2695,7 +2697,7 @@ async function createResource({ goalSlug, title, locatorKind, locator, whyKept, 
     ['d', dTag],
     ['name', title],
     ['z', headerUuid],
-    ['json', JSON.stringify({ externalResource: section })],
+    ['json', JSON.stringify({ [SYSTEM_STAMPS.EXTERNAL_RESOURCE_NOTED_ON.section]: section })],
   ];
   const evt = signAndFinalize({ kind: 39999, tags, content: '' });
   const elemUuid = `39999:${evt.pubkey}:${dTag}`;
@@ -2756,13 +2758,14 @@ async function verifyResource({ goalSlug, locator, reachable }) {
   const row = rowByUuid.get(match.uuid);
   let wrapper;
   try { wrapper = JSON.parse(row.json); } catch { wrapper = null; }
-  const section = wrapper && wrapper.externalResource;
+  const resourceSection = SYSTEM_STAMPS.EXTERNAL_RESOURCE_LAST_VERIFIED.section;
+  const section = wrapper && wrapper[resourceSection];
   if (!section || typeof section !== 'object' || Array.isArray(section)) {
     return { success: false, error: `resource ${match.uuid} has no readable record — refusing to rewrite it.` };
   }
-  section.lastVerified = new Date().toISOString().slice(0, 10);
+  section[SYSTEM_STAMPS.EXTERNAL_RESOURCE_LAST_VERIFIED.field] = new Date().toISOString().slice(0, 10);
   section.lastVerifyStatus = reachable ? 'reachable' : 'unreachable';
-  await regenerateJson(match.uuid, { ...wrapper, externalResource: section });
+  await regenerateJson(match.uuid, { ...wrapper, [resourceSection]: section });
 
   const { deriveFreshness } = require('../../lib/brain/resources');
   return {
@@ -2900,7 +2903,7 @@ async function mintWorkRecordElement({ headerUuid, supersetUuid, label, section 
     ['d', dTag],
     ['name', recordSection.name],
     ['z', headerUuid],
-    ['json', JSON.stringify({ workRecord: recordSection })],
+    ['json', JSON.stringify({ [SYSTEM_STAMPS.WORK_RECORD_HAPPENED_ON.section]: recordSection })],
   ];
   const evt = signAndFinalize({ kind: 39999, tags, content: '' });
   const elemUuid = `39999:${evt.pubkey}:${dTag}`;
@@ -2986,7 +2989,7 @@ async function createWorkRecord({ goalSlug, session, summary, questions, produce
   // Provision the concept if this is the first record ever (ADR 0005 d8).
   const concept = await ensureWorkRecordConcept();
   const today = new Date().toISOString().slice(0, 10);
-  const section = { type: 'worked', goal: goalSlug, session, summary, happenedOn: today };
+  const section = { type: 'worked', goal: goalSlug, session, summary, [SYSTEM_STAMPS.WORK_RECORD_HAPPENED_ON.field]: today };
   if (questions && questions.length) section.questions = questions;
   if (producedLocators.length) section.produced = producedLocators;
 
@@ -3077,7 +3080,7 @@ async function noteGoalIdea({ name, statement, session, intent }) {
   const wr = await ensureWorkRecordConcept();
   const record = await mintWorkRecordElement({
     headerUuid: wr.headerUuid, supersetUuid: wr.supersetUuid, label: `noted-${derivedSlug}`,
-    section: { type: 'noted', goal: derivedSlug, session, summary: statement, happenedOn: today },
+    section: { type: 'noted', goal: derivedSlug, session, summary: statement, [SYSTEM_STAMPS.WORK_RECORD_HAPPENED_ON.field]: today },
   });
 
   return {
@@ -3228,7 +3231,7 @@ async function mintProposalElement({ headerUuid, supersetUuid, label, section })
     ['d', dTag],
     ['name', recordSection.name],
     ['z', headerUuid],
-    ['json', JSON.stringify({ proposal: recordSection })],
+    ['json', JSON.stringify({ [SYSTEM_STAMPS.PROPOSAL_HAPPENED_ON.section]: recordSection })],
   ];
   const evt = signAndFinalize({ kind: 39999, tags, content: '' });
   const elemUuid = `39999:${evt.pubkey}:${dTag}`;
@@ -3341,7 +3344,7 @@ async function makeProposal({ goalSlug, whyNow, passedOver }) {
   }
 
   const today = new Date().toISOString().slice(0, 10);
-  const section = { type: 'proposed', goal: goalSlug, summary: whyNow, whyNow, happenedOn: today };
+  const section = { type: 'proposed', goal: goalSlug, summary: whyNow, whyNow, [SYSTEM_STAMPS.PROPOSAL_HAPPENED_ON.field]: today };
   if (passedOver.length) section.passedOver = passedOver;
 
   const { uuid, slug } = await mintProposalElement({
@@ -3418,7 +3421,7 @@ async function decideProposal({ proposalId, decision, reason }) {
   }
   const today = new Date().toISOString().slice(0, 10);
   const summary = decision === 'skipped' ? reason : proposed.whyNow;
-  const section = { type: decision, goal: proposed.goal, proposalId, summary, happenedOn: today };
+  const section = { type: decision, goal: proposed.goal, proposalId, summary, [SYSTEM_STAMPS.PROPOSAL_HAPPENED_ON.field]: today };
   if (decision === 'skipped') section.reason = reason;
   const { uuid, slug } = await mintProposalElement({
     headerUuid: concept.headerUuid, supersetUuid: concept.supersetUuid, label: `${decision}-${proposed.goal}`, section,
@@ -4937,7 +4940,7 @@ async function mintSignalElement({ headerUuid, supersetUuid, label, section }) {
     ['d', dTag],
     ['name', recordSection.name],
     ['z', headerUuid],
-    ['json', JSON.stringify({ prioritySignal: recordSection })],
+    ['json', JSON.stringify({ [SYSTEM_STAMPS.PRIORITY_SIGNAL_JUDGED_ON.section]: recordSection })],
   ];
   const evt = signAndFinalize({ kind: 39999, tags, content: '' });
   const elemUuid = `39999:${evt.pubkey}:${dTag}`;
@@ -5009,13 +5012,13 @@ async function recordPrioritySignal({ prefersSlug, overSlug, reason }) {
 
   // Provision the concept if this is the first signal ever (ADR 0007 d9).
   const concept = await ensureSignalConcept();
-  const today = new Date().toISOString().slice(0, 10);
+  const judgedOn = new Date().toISOString().slice(0, 10);
   const section = {
     description: `chose "${prefersGoal.name || prefersSlug}" over "${overGoal.name || overSlug}"`,
     prefers: prefersSlug,
     over: overSlug,
     judgedBy: 'owner',              // ADR 0007 d7: v1's single judge, instance-relative.
-    judgedOn: today,
+    [SYSTEM_STAMPS.PRIORITY_SIGNAL_JUDGED_ON.field]: judgedOn,
     framing: SIGNAL_FRAMING_V1,     // ADR 0007 d8: server-stamped, never caller-supplied.
   };
   if (reason) section.reason = reason;
@@ -5349,7 +5352,7 @@ async function mintRestoreDrillElement({ headerUuid, supersetUuid, label, sectio
     ['d', dTag],
     ['name', recordSection.name],
     ['z', headerUuid],
-    ['json', JSON.stringify({ restoreDrill: recordSection })],
+    ['json', JSON.stringify({ [SYSTEM_STAMPS.RESTORE_DRILL_DRILLED_ON.section]: recordSection })],
   ];
   const evt = signAndFinalize({ kind: 39999, tags, content: '' });
   const elemUuid = `39999:${evt.pubkey}:${dTag}`;
@@ -5399,7 +5402,7 @@ async function recordRestoreDrill({ exportTakenOn, outcome, target }) {
   const section = {
     description: `restore drill: the export taken ${exportTakenOn} was restored to ${target} and ${worded}.`,
     exportTakenOn,
-    drilledOn,
+    [SYSTEM_STAMPS.RESTORE_DRILL_DRILLED_ON.field]: drilledOn,
     outcome,
     target,
     performedBy: 'owner',   // ADR 0008 d9 — the d7 precedent, instance-relative.
@@ -5500,7 +5503,7 @@ async function handleAdoptionDisposition(req, res) {
       concept: ADOPTION_DISPOSITION_CONCEPT_NAME,
       name,
       random: true,
-      json: { adoptionDisposition: { name, slug, target: trimmedTarget, disposition, decidedOn } },
+      json: { [SYSTEM_STAMPS.ADOPTION_DISPOSITION_DECIDED_ON.section]: { name, slug, target: trimmedTarget, disposition, [SYSTEM_STAMPS.ADOPTION_DISPOSITION_DECIDED_ON.field]: decidedOn } },
     });
     if (!minted.body || minted.body.success !== true) {
       return res.status(minted.statusCode >= 400 ? minted.statusCode : 500)
@@ -5614,14 +5617,14 @@ async function handleTrustedDictionarySnapshot(req, res) {
       name,
       random: true,
       json: {
-        trustedDictionarySnapshot: {
+        [SYSTEM_STAMPS.TRUSTED_DICTIONARY_SNAPSHOT_COMPUTED_AT.section]: {
           name,
           slug,
           derivation: 'z-usage',
           pov: { branch: dict.pov.branch, observer: dict.pov.observer },
           cutoff: dict.cutoff,
           threshold: dict.threshold,
-          computedAt,
+          [SYSTEM_STAMPS.TRUSTED_DICTIONARY_SNAPSHOT_COMPUTED_AT.field]: computedAt,
           memberCount: members.length,
           members,
         },

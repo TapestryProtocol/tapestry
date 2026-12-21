@@ -24,8 +24,11 @@
 
 const { refusal } = require('../../refusal');
 const { KEY_PATTERN } = require('./_nodes');
+const { isSystemStampPath } = require('../../../lib/system-stamps');
 
 const KEY = new RegExp(KEY_PATTERN);
+/** A query word of ASCII digits only (ADR 0008, Amendment 3): skipped on exact system-written timestamp paths. */
+const BARE_NUMBER = /^\d+$/;
 
 /** How many nodes a search reads at most (Decision 5), how long q may be, a passage's length, and its lead. */
 const BOUND = 5000;
@@ -174,38 +177,66 @@ const mayHold = (text, owners) => {
 };
 
 /**
- * The words a row holds, for the order and the counts (Decision 3), read only as far as needed: its texts in order,
- * stopping once it holds every word. → { held, every }: the words held, and whether they are all of them. A row that
- * holds none is no match: the index found it only by a JSON key, or the word section's boilerplate.
+ * Query words owned by segment `seg` on a field (ADR 0008, Amendment 3): when `stamp` is true (an exact system-written
+ * timestamp path from `src/lib/system-stamps.js`), bare-number words do not match. Non-bare-number words are unchanged.
+ */
+function matchedWords(owners, seg, stamp) {
+  const list = owners.get(seg);
+  if (!list) return null;
+  if (!stamp) return list;
+  const kept = list.filter((w) => !BARE_NUMBER.test(w));
+  return kept.length ? kept : null;
+}
+
+/**
+ * The words a row holds, for the order and the counts (Decision 3, Amendment 3), read only as far as needed: its texts
+ * in order, stopping once it holds every word. → { held, every }: the words held, and whether they are all of them. A
+ * row that holds none is no match: the index found it only by a JSON key, the word section's boilerplate, or a bare
+ * number in an exact system-written timestamp path.
  */
 function holds(row, list, forms) {
   const owners = ownersOf(list, forms);
+  const allNumbers = list.every((w) => BARE_NUMBER.test(w));
   const held = new Set();
   for (const t of textsOf(row)) {
+    const stamp = isSystemStampPath(t.field);
+    if (stamp && allNumbers) continue;
     if (!mayHold(t.text, owners)) continue;
-    for (const s of segments(t.text)) for (const w of owners.get(s.w) || []) held.add(w);
+    for (const s of segments(t.text)) {
+      const hit = matchedWords(owners, s.w, stamp);
+      if (hit) for (const w of hit) held.add(w);
+    }
     if (held.size === list.length) break;
   }
   return { held, every: held.size === list.length };
 }
 
 /**
- * The check (Decision 3), whole, for a match on the page: a row is a match when one of its texts holds a word, or one
- * of its forms. → { words, field, passage } or null: the words it holds, in q's order; the field of the text holding
- * the most of them, the first on a tie; its passage.
+ * The check (Decision 3, Amendment 3), whole, for a match on the page: a row is a match when one of its texts holds a
+ * word, or one of its forms (excluding bare-number matches on exact system-written timestamp paths). → { words, field,
+ * passage } or null: the words it holds, in q's order; the field of the text holding the most of them, the first on a
+ * tie; its passage.
  */
 function check(row, list, forms) {
   const owners = ownersOf(list, forms);
+  const allNumbers = list.every((w) => BARE_NUMBER.test(w));
   const held = new Set();
   let best = null;
   for (const t of textsOf(row)) {
+    const stamp = isSystemStampPath(t.field);
+    if (stamp && allNumbers) continue;
     if (!mayHold(t.text, owners)) continue;
-    const hits = segments(t.text).filter((s) => owners.has(s.w));
-    if (!hits.length) continue;
+    let firstAt = -1;
     const here = new Set();
-    for (const h of hits) for (const w of owners.get(h.w)) here.add(w);
+    for (const s of segments(t.text)) {
+      const hit = matchedWords(owners, s.w, stamp);
+      if (!hit) continue;
+      if (firstAt === -1) firstAt = s.at;
+      for (const w of hit) here.add(w);
+    }
+    if (!here.size) continue;
     for (const w of here) held.add(w);
-    if (!best || here.size > best.distinct) best = { field: t.field, text: t.text, at: hits[0].at, distinct: here.size };
+    if (!best || here.size > best.distinct) best = { field: t.field, text: t.text, at: firstAt, distinct: here.size };
   }
   if (!best) return null;
   return { words: list.filter((w) => held.has(w)), field: best.field, passage: passageOf(best.text, best.at) };
