@@ -52,7 +52,7 @@ Then set this row DONE with the merge commit and what the look and the live chec
   - `docs/STACK.md` reads 91 built, graph 73, plans 110;
   - `explorer.css` has 752 opening and 752 closing braces, the UI build passed, and `:is(` was unchanged.
 - **The scoped gate on the merged tree,** 646 suites through the safe wrapper: 9,951 passed. A further 95 suites that run only when called gave 2,039 passed. Only the two suites that always fail on macOS failed.
-- **CI's first full gate** failed on one check, in a suite this branch doesn't touch: `concept-integration`'s CI17g, a 1 s timing budget, under load (row `2026-12-21-concept-integration-ci17g-timing-flake`). It was not run again. `stack-free` is advisory on `staging`, and the owner chose to merge.
+- **CI's first full gate** failed on one check, in a suite this branch doesn't touch: `concept-integration`'s CI17g, a 1 s timing budget, under load. That check's fix, TapestryProtocol/tapestry#545, landed on `staging` 17 minutes before #546 merged, after #546's head had merged `staging`; so the merged tree carries the fix (row `2026-12-21-ci17g-wall-clock-bound-flake`). It was not run again. `stack-free` is advisory on `staging`, and the owner chose to merge.
 - **The smoke test** passed all five tiers. Staging's served API docs list the new read, a signed-out call answers 401, and the bundle carries the new words without X269.
 - **Seen in Chrome on staging, Dark, at desktop width,** on "JSON schema for the concept of dogs" (`a09bb14f-fc34-422b-8a0b-1b24940ff642`):
   - The first row "Fails" ("It fails 1 of its 3 JSON Schemas").
