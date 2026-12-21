@@ -1000,7 +1000,7 @@ test('CF8: existing target file is never overwritten unless --overwrite is given
 
 // ── CF9: connection drops halfway each way ────────────────────────────────────────────────────────────────────────
 
-test('CF9: connection dropping halfway on download (Content-Length, chunked, --overwrite, pipe) or upload exits 3 and leaves no half file', async () => {
+test('CF9: connection dropping halfway on download (Content-Length, chunked, --overwrite, pipe) or upload exits 3 and leaves no half file; a saved answer with no length and no chunking is refused', async () => {
   await ready();
   const d = tmp('cf9-');
   const fa = { home: newHome(), env: { TAPESTRY_INSTANCE: FAULT.url, TAPESTRY_KEY_FILE: OWNER_AGENT.keyFile } };

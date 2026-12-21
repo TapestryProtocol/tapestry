@@ -18,13 +18,13 @@ As an instance owner or admin using the external `tapestry` CLI, I want to strea
 
 ## Acceptance criteria
 
-- [ ] AC1. File body upload. When a listed operation declares `body.file`, `tapestry --file-body <path> <group> <operation> [inputs]` streams the file from `<path>` (and `--file-body -` streams from standard input) with the operation's declared content type, passing declared inputs in the query string.
-- [ ] AC2. File result download. When a listed operation declares `result.file`, `tapestry --output <path> <group> <operation> [inputs]` streams the answer into a temporary file (mode `0600`) beside `<path>`, checks the byte count against the declared `Content-Length`, and places it at `<path>` atomically. Without `--output` (or with `--output -`), it streams raw bytes to stdout when stdout is not a terminal, and refuses a terminal (exit 2).
-- [ ] AC3. Never overwrite unless asked. Existing target files are refused before calling the operation (exit 2) unless `--overwrite` is given with `--output <path>`. A failed or interrupted transfer removes its temporary file and leaves any existing target file untouched.
-- [ ] AC4. Constant-memory streaming and silence timeout. Uploads and downloads stream without holding whole files in memory (verified with 200 MB transfers both ways under capped RSS/heap/ArrayBuffers). `TAPESTRY_TIMEOUT` measures silence (idle time with no bytes moving), so long active transfers succeed while stalled transfers fail promptly.
-- [ ] AC5. Shared CLI rules and failures. Both sign-in paths (local key and external signer), named profiles, 401 session retry, no-redirect policy, guarded-file checks, readable owner-only refusals for admins, exit codes, and JSON refusals (including mid-upload) match JSON calls. Missing, empty, unreadable, directory or over-cap inputs fail with exit 2; connection drops and wrong `Content-Type` responses fail with exit 3.
-- [ ] AC6. Generic and modular. No operation name or archive format is hardcoded in `clients/cli/src/`. Transfer transport sits in `clients/cli/src/files.js` behind `sendFile` and `receiveFile`, called by `clients/cli/src/instance.js`.
-- [ ] AC7. Server, `identity.js`, `clients/mcp`, and `parseFlags`/`resolveValues` stay unchanged. Docs (`clients/cli/README.md`, `clients/cli/skill/SKILL.md`, `docs/STACK.md`) are updated.
+- [x] AC1. File body upload. When a listed operation declares `body.file`, `tapestry --file-body <path> <group> <operation> [inputs]` streams the file from `<path>` (and `--file-body -` streams from standard input) with the operation's declared content type, passing declared inputs in the query string.
+- [x] AC2. File result download. When a listed operation declares `result.file`, `tapestry --output <path> <group> <operation> [inputs]` streams the answer into a temporary file (mode `0600`) beside `<path>`, checks the byte count against the declared `Content-Length`, and places it at `<path>` atomically. An answer with neither `Content-Length` nor chunked encoding is refused (exit 3) and nothing is saved. Without `--output` (or with `--output -`), it streams raw bytes to stdout when stdout is not a terminal, and refuses a terminal (exit 2).
+- [x] AC3. Never overwrite unless asked. Existing target files are refused before calling the operation (exit 2) unless `--overwrite` is given with `--output <path>`. A failed or interrupted transfer, or one stopped by SIGINT or SIGTERM, removes its temporary file and leaves any existing target file untouched.
+- [x] AC4. Constant-memory streaming and silence timeout. Uploads and downloads stream without holding whole files in memory (verified with 200 MB transfers both ways under capped RSS/heap/ArrayBuffers). `TAPESTRY_TIMEOUT` measures silence (idle time with no bytes moving), so long active transfers succeed while stalled transfers fail promptly.
+- [x] AC5. Shared CLI rules and failures. Both sign-in paths (local key and external signer), named profiles, 401 session retry, no-redirect policy, guarded-file checks, readable owner-only refusals for admins, exit codes, and JSON refusals match JSON calls. A refusal the instance sends while the file is still arriving is printed when it reaches the CLI; when the instance's close reaches it first, the CLI exits 3 and says the connection closed while the file was being sent and that the instance probably refused it (a stopgap, ADR 0130). Missing, empty, unreadable, directory or over-cap inputs fail with exit 2; connection drops, a file that changes size while it is sent, and wrong `Content-Type` responses fail with exit 3.
+- [x] AC6. Generic and modular. No operation name or archive format is hardcoded in `clients/cli/src/`. Transfer transport sits in `clients/cli/src/files.js` behind `sendFile` and `receiveFile`, called by `clients/cli/src/instance.js`.
+- [x] AC7. Server, `identity.js`, `clients/mcp`, and `parseFlags`/`resolveValues` stay unchanged. Docs (`clients/cli/README.md`, `clients/cli/skill/SKILL.md`, `docs/STACK.md`) are updated.
 
 ## Concepts touched
 
@@ -34,7 +34,9 @@ None. No concept, schema or firmware file changes.
 
 - Resumable or multi-part transfers (isolated to `clients/cli/src/files.js` if needed later).
 - Changes to `src/operations/`, `clients/cli/src/identity.js`, or `clients/mcp/`.
+- The instance reading the rest of a refused file body before it closes, which keeps a mid-upload refusal from being lost (ADR 0130, Consequences). It changes `src/operations/http.js` and is its own story.
 
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0130-cli-sends-and-receives-files.md`
+- Test plan: `engineering-team/stories/graph-operations-first-slice/130-cli-sends-and-receives-files.test-plan.md`
