@@ -388,3 +388,9 @@ On the implementation, with the Phase 4 amendment above, each suite ran through 
 - `list-set-links`, catalog counts, the OpenAPI document, the firmware safety switch, and the registry check.
 
 96 of 96 passed. The slowest were rename-delete-concept (52 s), concept (40 s) and new-concept (39 s); the new page suite took 14 s.
+
+### After review round 1's fixes (2026-12-21)
+
+On the fixes, the same 96 suites ran through the safe gate wrapper, four at a time, with no `ui/node_modules` linked. 96 of 96 passed: the page suite 11 of 11, the lib suite 22 of 22, `list-set-links` 14 of 14, concept 29 of 29, sets-change 16 of 16, and the registry check 6 with 1 skipped (G2, as before).
+
+The browser check on the built UI then showed two looks the cases don't reach: the tree's filter box stood centered, from the shared `.explorer-filter` rule, and on a row with "Open {other}" the triangle and count sat at the row's middle. Two CSS changes fixed them. The 35 of the 96 suites that read `explorer.css` ran again: 35 of 35 passed.

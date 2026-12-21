@@ -55,10 +55,11 @@ const holdersOf = (T) => `MATCH (s:TapestryNode)
      MATCH (p)-[:${T.PROP}]->(s)
      RETURN DISTINCT s.tapestryKey AS key, elementId(p) AS id, p.tapestryKey AS tapestryKey, p.uuid AS uuid`;
 
-/** Each node of the page keyed in $keys: each concept header that points to it through the class thread's initiation. */
+/** Each node of the page keyed in $keys: each concept header that points to it through the class thread's initiation,
+ *  named as list-sets names a holder: its tapestryValue, else its name. */
 const supersetsOf = (T) => `MATCH (h:ConceptHeader|ListHeader)-[:${T.INIT}]->(s:TapestryNode)
      WHERE s.tapestryKey IN $keys
-     RETURN DISTINCT s.tapestryKey AS key, h.tapestryKey AS tapestryKey, h.name AS name`;
+     RETURN DISTINCT s.tapestryKey AS key, h.tapestryKey AS tapestryKey, coalesce(h.tapestryValue, h.name) AS name`;
 
 /** A to Z by name without case, then as written, then by tapestryKey (explorerConcept.byName's order). */
 const headerOrder = (a, b) => {
@@ -116,7 +117,7 @@ const SET_ROW = {
         required: ['tapestryKey', 'name'],
         properties: {
           tapestryKey: { type: 'string', nullable: true, description: "The header's tapestryKey" },
-          name: { type: 'string', nullable: true, description: "The header's name" },
+          name: { type: 'string', nullable: true, description: "The header's name: its tapestryValue, else its name property; null when it has neither" },
         },
       },
     },

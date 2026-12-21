@@ -3501,9 +3501,33 @@
 }
 .explorer .explorer-sets-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: 360px minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
+}
+/* Each card fills the window's height under the tabs, at least 480 px (ADR Decision 10): --sets-top is the
+   workspace's top from the page's top, which SetsWorkspace measures on mount and on resize. The card's head stays and
+   its scroll box, which holds only the outline or the rows, scrolls. */
+.explorer .explorer-set-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: max(480px, calc(100vh - var(--sets-top, 0px) - var(--space-4)));
+  overflow: hidden;
+}
+.explorer .explorer-set-pad {
+  padding-left: var(--space-4);
+  padding-right: var(--space-4);
+}
+.explorer .explorer-set-card-top {
+  flex: none;
+  padding-top: var(--space-4);
+}
+.explorer .explorer-set-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: var(--space-4);
 }
 .explorer .explorer-set-card-head {
   display: flex;
@@ -3524,6 +3548,7 @@
 .explorer .explorer-set-list-filter {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-1);
   margin-bottom: var(--space-3);
 }
@@ -3533,13 +3558,16 @@
   padding: 0;
   list-style: none;
 }
+/* A row of the outline: the indent, 24 px a level, inside the card's padding; the triangle or its space; the column of
+   the set button with "Open {other}" under it; the count; "∩" or its empty space. Each part stands at the top of the
+   row, beside the set button, when "Open {other}" makes the row taller. */
 .explorer .explorer-set-row {
   position: relative;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   min-height: var(--control-h);
-  padding-left: calc(var(--set-level, 0) * var(--space-6));
+  padding: 0 var(--space-4) 0 calc(var(--space-4) + var(--set-level, 0) * var(--space-6));
   border-top: var(--line-1) solid transparent;
   border-bottom: var(--line-1) solid transparent;
 }
@@ -3548,16 +3576,23 @@
   border-top-color: var(--tone-brand-border);
   border-bottom-color: var(--tone-brand-border);
 }
-.explorer .explorer-set-row-selected .explorer-set-name {
+.explorer .explorer-set-row-selected .explorer-set-row-name {
   font-weight: var(--font-weight-semibold);
 }
 .explorer .explorer-set-triangle {
   min-height: var(--control-h);
 }
-.explorer .explorer-set-button {
+.explorer .explorer-set-name-col {
   display: flex;
   flex: 1;
   flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.explorer .explorer-set-button {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
   align-items: flex-start;
   justify-content: center;
   min-width: 0;
@@ -3569,7 +3604,7 @@
   text-align: left;
   cursor: pointer;
 }
-.explorer .explorer-set-name {
+.explorer .explorer-set-row-name {
   overflow-wrap: anywhere;
 }
 .explorer .explorer-set-caption {
@@ -3582,8 +3617,12 @@
   color: var(--text-link);
 }
 .explorer .explorer-set-count {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: flex-end;
   min-width: var(--space-6);
+  min-height: var(--control-h);
   text-align: right;
   font-variant-numeric: tabular-nums;
   color: var(--text-body);
@@ -3612,59 +3651,84 @@
   color: var(--text-body);
   font-weight: var(--font-weight-semibold);
 }
+.explorer .explorer-set-also-space {
+  flex: none;
+  width: var(--control-h);
+}
+/* The count's hint is the guide's hint ("Term button and hint"): a floating card 320 px wide, --space-4 of padding, the
+   stacking order 60, the card ground with a hairline edge and --shadow-lg, body-small text, under its row. */
 .explorer .explorer-set-hint {
   position: absolute;
-  left: var(--control-h);
+  left: var(--space-4);
   top: 100%;
   z-index: var(--z-hint);
-  max-width: var(--panel-w);
-  padding: var(--space-2) var(--space-3);
+  width: var(--panel-w);
+  max-width: calc(100% - var(--space-8));
+  padding: var(--space-4);
   border: var(--line-1) solid var(--border-hairline);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
   color: var(--text-body);
   box-shadow: var(--shadow-lg);
 }
+:root[data-appearance="dark"] .explorer .explorer-set-hint {
+  border-color: var(--text-muted);
+}
 .explorer .explorer-set-outline-note {
   margin: var(--space-2) 0 0;
   color: var(--text-muted);
-}
-.explorer .explorer-set-list-scroll {
-  max-height: 80vh;
-  overflow-y: auto;
 }
 .explorer .explorer-set-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-4) var(--space-2);
   margin-bottom: var(--space-3);
 }
+/* The set tag: a box 28 px high with a hairline edge and --radius-sm. Each control's target is 44 px high, reaching 8 px
+   above and below the box, so tags that wrap stand --space-4 apart; the × stands after a hairline line. */
 .explorer .explorer-set-tag {
   display: inline-flex;
   align-items: center;
+  height: 28px;
   border: var(--line-1) solid var(--border-hairline);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-sm);
 }
 .explorer .explorer-set-tag-name,
 .explorer .explorer-set-tag-x {
+  display: inline-flex;
+  align-items: center;
   min-height: var(--control-h);
-  padding: 0 var(--space-2);
+  margin: calc((28px - var(--control-h)) / 2) 0;
   border: none;
   background: none;
   color: var(--text-link);
   cursor: pointer;
 }
+.explorer .explorer-set-tag-name {
+  padding: 0 var(--space-2);
+}
 .explorer .explorer-set-tag-x {
   min-width: var(--control-h);
+  padding: 0;
 }
+.explorer .explorer-set-tag-x-mark {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  height: calc(28px - 2 * var(--line-1));
+  border-left: var(--line-1) solid var(--border-hairline);
+}
+/* An element's row: at least 48 px, a table cell's padding beside controls, a hairline above it. */
 .explorer .explorer-set-list-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  min-height: var(--control-h);
-  border-bottom: var(--line-1) solid var(--border-hairline);
+  gap: var(--space-4) var(--space-3);
+  min-height: var(--row-h);
+  padding: var(--space-0-5) var(--space-4);
+  border-top: var(--line-1) solid var(--border-hairline);
 }
 .explorer .explorer-set-list-name {
   overflow-wrap: anywhere;
@@ -3673,24 +3737,26 @@
   display: inline-flex;
   flex: 1;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  align-items: center;
+  gap: var(--space-4) var(--space-2);
 }
 .explorer .explorer-set-list-empty p {
   margin: 0 0 var(--space-2);
 }
 
-/* Under 1024 px the two cards stand one above the other, the outline scrolls inside its card past 352 px, and the long
-   list scrolls with the window. */
+/* Under 1024 px the two cards stand one above the other and grow with the page: the outline scrolls inside its card
+   past 352 px, and the long list scrolls with the window. */
 @media (max-width: 1023px) {
   .explorer .explorer-sets-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
-  .explorer .explorer-set-outline {
-    max-height: 352px;
-    overflow-y: auto;
+  .explorer .explorer-set-card {
+    height: auto;
   }
-  .explorer .explorer-set-list-scroll {
-    max-height: none;
+  .explorer .explorer-set-tree .explorer-set-scroll {
+    max-height: 352px;
+  }
+  .explorer .explorer-set-list .explorer-set-scroll {
     overflow-y: visible;
   }
 }

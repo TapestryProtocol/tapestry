@@ -10,7 +10,8 @@
  *                        linkRows null (still reading, or failed), others is empty
  *   outlineRows(index, open, filterText)  → the rows the tree card draws, top to bottom: the superset's, the no-set row,
  *                        then the sets by a depth-first walk. Each row: { place, key, name, level, kind, hasKids,
- *                        isOpen, alsoInside, loop, other }. A place is the keys from the superset down to the row,
+ *                        isOpen, alsoInside, loop, other }, and setsBelow on a set's row (it has sets below in the
+ *                        graph, even as a loop row, which draws none). A place is the keys from the superset down to the row,
  *                        joined by "/". The superset's own sets always show; a set's show while its place is in
  *                        `open`. A child already on its own path is a loop row, with no children. A set with
  *                        several holders stands under each, and alsoInside names its other holders, A to Z. With
@@ -28,9 +29,14 @@
  *                        element for the superset; the no-set row's for none
  *   modKey(platform)     "⌘" on a Mac, iPhone or iPad, else "Ctrl", for CH401's {key}
  *   alsoInsideLine(names), countHint(row, tally, conceptName), listTitle(selection, names, conceptName),
- *   listLine(selection, names, conceptName, n), emptyLine(selection, names, conceptName)
+ *   listLine(selection, names, conceptName, n), emptyLine(selection, names, conceptName, total)
  *                        CH403, CH405, CH412, CH413 (W6 for a count of one, thousands with a comma) and CH415, filled.
- *                        `names` are the selected sets' names, in the order of the selection
+ *                        `names` are the selected sets' names, in the order of the selection. A row's CH405 takes the
+ *                        form for a set with sets below whenever the set has any in the graph, a loop row too, since
+ *                        its count holds them. emptyLine's `total`, the concept's elements, makes the no-set row of a
+ *                        concept with none read X107 and X108
+ *   countHintParts, listLineParts, emptyLineParts  the same words as parts, [{ text, bold }], for the page to draw:
+ *                        the words' own marks are bold, and a name that holds "**" stays as written
  *
  * Pure CJS that touches no DOM. Imported by the browser through the `@tapestry/explorerSetsWorkspace` alias in
  * ui/vite.config.js.
@@ -39,7 +45,7 @@
 'use strict';
 
 const { byName } = require('./explorerConcept');
-const { WORDS, fill } = require('./explorerWords');
+const { WORDS, fill, parts } = require('./explorerWords');
 
 const keyOf = (r) => (r && typeof r === 'object' ? r.tapestryKey : null);
 const nameOf = (r) => (r && typeof r.name === 'string' ? r.name : null);
@@ -85,7 +91,8 @@ function alsoInsideOf(index, key, parent) {
 }
 
 function setRow(index, key, parent, path, level, isOpen, loop) {
-  const hasKids = !loop && kidsOf(index, key).length > 0;
+  const setsBelow = kidsOf(index, key).length > 0;
+  const hasKids = !loop && setsBelow;
   return {
     place: [...path, key].join('/'),
     key,
@@ -93,6 +100,7 @@ function setRow(index, key, parent, path, level, isOpen, loop) {
     level,
     kind: 'set',
     hasKids,
+    setsBelow,
     isOpen: hasKids && isOpen,
     alsoInside: alsoInsideOf(index, key, parent),
     loop,
@@ -268,14 +276,16 @@ function alsoInsideLine(names) {
   return fill(WORDS.CH403[2], { other: list[0], n: list.length - 1 });
 }
 
-function countHint(row, t, conceptName) {
-  if (row.kind === 'superset') return fill(WORDS.CH405[2], { t: number(t.all), concept: conceptName });
-  if (row.kind === 'none') return fill(WORDS.CH405[3], { t: number(t.none) });
+/** Each builder picks its words and their values once: [template, values], filled as a string or drawn as parts. */
+function hintWords(row, t, conceptName) {
+  if (row.kind === 'superset') return [WORDS.CH405[2], { t: number(t.all), concept: conceptName }];
+  if (row.kind === 'none') return [WORDS.CH405[3], { t: number(t.none) }];
   const d = number(t.direct(row.key));
-  return row.hasKids
-    ? fill(WORDS.CH405[0], { d, set: row.name, t: number(t.total(row.key)) })
-    : fill(WORDS.CH405[1], { d, set: row.name });
+  const below = row.setsBelow === undefined ? row.hasKids : row.setsBelow;
+  return below ? [WORDS.CH405[0], { d, set: row.name, t: number(t.total(row.key)) }] : [WORDS.CH405[1], { d, set: row.name }];
 }
+const countHint = (row, t, conceptName) => fill(...hintWords(row, t, conceptName));
+const countHintParts = (row, t, conceptName) => parts(...hintWords(row, t, conceptName));
 
 /** CH412's third form joins the names with what stands between its first two {set}s. */
 const JOIN = () => WORDS.CH412[2].split('{set}')[1];
@@ -286,20 +296,39 @@ function listTitle(selection, names, conceptName) {
   return names.length === 1 ? fill(WORDS.CH412[1], { set: names[0] }) : names.join(JOIN());
 }
 
+function lineWords(selection, names, conceptName) {
+  if (selection.kind === 'none') return [WORDS.CH413[3], { concept: conceptName }];
+  if (selection.kind !== 'sets') return null;
+  return names.length === 1 ? [WORDS.CH413[1], { set: names[0] }] : [WORDS.CH413[2], {}];
+}
+const lineCount = (n) => (n === 1 ? WORDS.W6[2] : fill(WORDS.CH413[0], { n: number(n) }));
+
 function listLine(selection, names, conceptName, n) {
-  const count = n === 1 ? WORDS.W6[2] : fill(WORDS.CH413[0], { n: number(n) });
-  if (selection.kind === 'none') return { count, sentence: fill(WORDS.CH413[3], { concept: conceptName }) };
-  if (selection.kind !== 'sets') return { count, sentence: null };
-  return { count, sentence: names.length === 1 ? fill(WORDS.CH413[1], { set: names[0] }) : WORDS.CH413[2] };
+  const w = lineWords(selection, names, conceptName);
+  return { count: lineCount(n), sentence: w ? fill(...w) : null };
+}
+function listLineParts(selection, names, conceptName, n) {
+  const w = lineWords(selection, names, conceptName);
+  return { count: lineCount(n), sentence: w ? parts(...w) : null };
 }
 
-function emptyLine(selection, names, conceptName) {
-  if (selection.kind === 'none') return { title: WORDS.CH415[0], sentence: fill(WORDS.CH415[3], { concept: conceptName }) };
-  if (selection.kind !== 'sets') return { title: WORDS.X107, sentence: fill(WORDS.X108, { concept: conceptName }) };
-  return { title: WORDS.CH415[0], sentence: names.length === 1 ? fill(WORDS.CH415[1], { set: names[0] }) : WORDS.CH415[2] };
+/** The superset, and the no-set row of a concept with no elements (total 0), read X107 and X108. */
+function emptyWords(selection, names, conceptName, total) {
+  if (selection.kind === 'none' && total === 0) return [WORDS.X107, WORDS.X108, { concept: conceptName }];
+  if (selection.kind === 'none') return [WORDS.CH415[0], WORDS.CH415[3], { concept: conceptName }];
+  if (selection.kind !== 'sets') return [WORDS.X107, WORDS.X108, { concept: conceptName }];
+  return names.length === 1 ? [WORDS.CH415[0], WORDS.CH415[1], { set: names[0] }] : [WORDS.CH415[0], WORDS.CH415[2], {}];
+}
+function emptyLine(selection, names, conceptName, total) {
+  const [title, template, values] = emptyWords(selection, names, conceptName, total);
+  return { title, sentence: fill(template, values) };
+}
+function emptyLineParts(selection, names, conceptName, total) {
+  const [title, template, values] = emptyWords(selection, names, conceptName, total);
+  return { title, sentence: parts(template, values) };
 }
 
 module.exports = {
   indexSets, outlineRows, outlineSize, tally, settleSelection, selectAlone, toggleSet, matching, modKey,
-  alsoInsideLine, countHint, listTitle, listLine, emptyLine,
+  alsoInsideLine, countHint, countHintParts, listTitle, listLine, listLineParts, emptyLine, emptyLineParts,
 };

@@ -4,7 +4,8 @@ import { Virtuoso } from 'react-virtuoso';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName } from '@tapestry/explorerConcept';
 import { previewRowKey } from '@tapestry/explorerPanels';
-import { emptyLine, listLine, listTitle, matching } from '@tapestry/explorerSetsWorkspace';
+import { emptyLineParts, listLineParts, listTitle, matching } from '@tapestry/explorerSetsWorkspace';
+import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import Parts from './Parts';
@@ -16,8 +17,12 @@ import Skeleton from './Skeleton';
  * 8 and 9; design guide, "A concept's sets workspace (A12.16)"). Its title and line name what is selected (CH412,
  * CH413); with two sets or more, the bar of selected sets (CH414); then the elements every selected set holds, A to Z,
  * each with its name as a link, its direct sets but the superset as tags that select that set (CH419), and "Preview".
- * Past 200 rows only the rows in view are drawn (Virtuoso): in the card's own scroll at 1024 px and wider, and in the
- * window's scroll under 1024 px. It offers nothing to change.
+ * The head (title, line, bar, the strip and the filter box) stays; the card's scroll box holds the rows. Past 200 rows
+ * only the rows in view are drawn (Virtuoso): in that scroll box at 1024 px and wider, and in the window's scroll
+ * under 1024 px. It offers nothing to change.
+ *
+ * The filter box shows when the result holds more than 10 rows, and filters only then. Its text belongs to one
+ * selection: a new selection clears it. A filter that matches nothing reads X80 with "Clear the filter" (B34).
  *
  * While the first page of elements reads: X85 over still bars, then CH416. A failed first page: X43 with "Try again".
  * A later page that failed: CH417 over the rows read so far, with "Try again", which reads them again from the first
@@ -26,26 +31,31 @@ import Skeleton from './Skeleton';
 
 const LONG = 200;
 
-/** A filled string's words as parts: the text between two bold marks is bold (NameTaken's Bold). */
-const boldParts = (text) => String(text).split('**').map((t, i) => ({ text: t, bold: i % 2 === 1 }));
-
 export default function SetsList({
   selection, names, conceptName, conceptKey, elements, tally, supersetKey, onSelectAlone, onToggleSet, onClear, link,
   narrow, openPreview, selectedPreviewKey,
 }) {
   const id = useId();
+  const selectionKey = selection.kind === 'sets' ? `sets:${selection.keys.join('.')}` : selection.kind;
   const [filter, setFilter] = useState('');
+  const [filterFor, setFilterFor] = useState(selectionKey);
+  if (filterFor !== selectionKey) {
+    setFilterFor(selectionKey);
+    setFilter('');
+  }
   const [scroller, setScroller] = useState(null);
   // The status region stands in the card from its first render and takes X85 a render later, so a screen reader hears it.
   const [captionOn, setCaptionOn] = useState(false);
   useEffect(() => { setCaptionOn(true); }, []);
 
   const result = tally ? matching(elements.rows, selection, tally) : [];
-  const text = filter.toLowerCase();
-  const shown = text ? result.filter((e) => typeof e.name === 'string' && e.name.toLowerCase().includes(text)) : result;
-  const line = listLine(selection, names, conceptName, result.length);
-  const several = selection.kind === 'sets' && selection.keys.length > 1;
   const firstRead = elements.state === 'reading' && !elements.retrying;
+  const firstFailed = elements.state === 'failed' && !elements.rows.length;
+  const boxShows = !firstRead && !firstFailed && result.length > 10;
+  const text = boxShows ? filter.toLowerCase() : '';
+  const shown = text ? result.filter((e) => typeof e.name === 'string' && e.name.toLowerCase().includes(text)) : result;
+  const line = listLineParts(selection, names, conceptName, result.length);
+  const several = selection.kind === 'sets' && selection.keys.length > 1;
 
   const row = (e) => {
     const name = e.name || WORDS.X84;
@@ -73,35 +83,31 @@ export default function SetsList({
   let body;
   if (firstRead) {
     body = (
-      <>
+      <div className="explorer-set-pad">
         <p role="status" className="body-small">{captionOn ? <Parts of={parts(WORDS.X85[2], { concept: conceptName })} /> : null}</p>
         {elements.read ? <p className="body-small">{fill(WORDS.CH416, { m: elements.read.toLocaleString('en-US') })}</p> : null}
         <Skeleton />
-      </>
+      </div>
     );
-  } else if (elements.state === 'failed' && !elements.rows.length) {
-    body = <FailurePanel title={parts(within(WORDS.X43, 'name', FILLS.elementsOf), { concept: conceptName })} onTryAgain={elements.retry} />;
+  } else if (firstFailed) {
+    body = <div className="explorer-set-pad"><FailurePanel title={parts(within(WORDS.X43, 'name', FILLS.elementsOf), { concept: conceptName })} onTryAgain={elements.retry} /></div>;
   } else {
-    const empty = result.length ? null : emptyLine(selection, names, conceptName);
+    const empty = result.length ? null : emptyLineParts(selection, names, conceptName, tally ? tally.all : elements.rows.length);
     body = (
       <>
-        {elements.state === 'failed' ? (
-          <FailurePanel strip title={parts(WORDS.CH417, { concept: conceptName, m: elements.rows.length.toLocaleString('en-US') })} onTryAgain={elements.retry} />
-        ) : null}
-        {result.length > 10 ? (
-          <span className="explorer-filter explorer-set-list-filter">
-            <label htmlFor={`${id}-filter`} className="body-small">{WORDS.X79[2]}</label>
-            <input id={`${id}-filter`} className="explorer-input body-small" value={filter} onChange={(e) => setFilter(e.target.value)} />
-          </span>
-        ) : null}
         {empty ? (
-          <div className="explorer-set-list-empty">
+          <div className="explorer-set-pad explorer-set-list-empty">
             <p className="body">{empty.title}</p>
-            <p className="body-small"><Parts of={boldParts(empty.sentence)} /></p>
+            <p className="body-small"><Parts of={empty.sentence} /></p>
             {several ? <button type="button" className="explorer-text-control body-small" aria-label={WORDS.CH414[3]} onClick={onClear}>{WORDS.CH414[2]}</button> : null}
           </div>
         ) : null}
-        {result.length && !shown.length ? <p className="body-small">{fill(WORDS.X80, { thing: FILLS.elementThing, text: filter })}</p> : null}
+        {result.length && !shown.length ? (
+          <div className="explorer-nothing">
+            <p className="body-small">{fill(WORDS.X80, { thing: FILLS.elementThing, text: filter })}</p>
+            <span><Button variant="secondary" onClick={() => setFilter('')}>{WORDS.B34}</Button></span>
+          </div>
+        ) : null}
         {shown.length > LONG ? (
           <Virtuoso
             data={shown}
@@ -118,15 +124,15 @@ export default function SetsList({
   }
 
   return (
-    <Card className="explorer-set-list">
-      <div ref={setScroller} className="explorer-set-list-scroll">
+    <Card className="explorer-set-card explorer-set-list">
+      <div className="explorer-set-pad explorer-set-card-top">
         <h2 className="h4 explorer-set-list-title">
           {selection.kind === 'superset' ? <Parts of={parts(WORDS.CH412[0], { concept: conceptName })} /> : listTitle(selection, names, conceptName)}
         </h2>
         <p className="body-small explorer-set-list-line">
           {line.count}
           {line.sentence ? ' ' : null}
-          {line.sentence ? <Parts of={boldParts(line.sentence)} /> : null}
+          {line.sentence ? <Parts of={line.sentence} /> : null}
         </p>
         {several ? (
           <div className="explorer-set-bar">
@@ -143,6 +149,17 @@ export default function SetsList({
             <button type="button" className="explorer-text-control body-small" aria-label={WORDS.CH414[3]} onClick={onClear}>{WORDS.CH414[2]}</button>
           </div>
         ) : null}
+        {!firstRead && elements.state === 'failed' && elements.rows.length ? (
+          <FailurePanel strip title={parts(WORDS.CH417, { concept: conceptName, m: elements.rows.length.toLocaleString('en-US') })} onTryAgain={elements.retry} />
+        ) : null}
+        {boxShows ? (
+          <span className="explorer-filter explorer-set-list-filter">
+            <label htmlFor={`${id}-filter`} className="body-small">{WORDS.X79[2]}</label>
+            <input id={`${id}-filter`} className="explorer-input body-small" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          </span>
+        ) : null}
+      </div>
+      <div ref={setScroller} className="explorer-set-scroll">
         {body}
       </div>
     </Card>
