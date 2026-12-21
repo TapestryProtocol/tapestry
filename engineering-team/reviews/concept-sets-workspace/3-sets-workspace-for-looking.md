@@ -8,7 +8,7 @@
 - 6ee7b7f45: the implementation, 14 files, +1,193 −11.
 
 **Story:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md` (with its two departures, ratified at its gate) · **Test plan:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.test-plan.md` · **Approved design:** `product-team/guides/tapestry-explorer-design-guide.md`, "A concept's sets workspace (A12.16)", and CH400–CH419 of `tapestry-explorer-design-words.md`
-**Verdict:** CHANGES_REQUESTED (round 5, 2026-12-21). Round 1 (2026-12-20) gave five blocking and twelve non-blocking findings, round 2 two new blocking and six non-blocking, round 3 one blocking and six non-blocking, and round 4 passed with six non-blocking, which David chose to fix. Round 5 finds that the fix for round 4's non-blocking 3 adds a one-frame flash and leaves the finding's own case open: one blocking finding, and six non-blocking. See "Round 5 (2026-12-21)" at the end.
+**Verdict:** CHANGES_REQUESTED (round 6, 2026-12-21). Round 1 (2026-12-20) gave five blocking and twelve non-blocking findings, round 2 two new blocking and six non-blocking, round 3 one blocking and six non-blocking, round 4 passed with six non-blocking, and round 5 gave one blocking and six non-blocking. Round 5's findings are fixed, but the fix for its blocking 1 loses the hint when a set focused by the keyboard is scrolled into view after its focus event, as WebKit does: one blocking finding, and five non-blocking. See "Round 6 (2026-12-21)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -638,3 +638,123 @@ Blocking 1 is a change this round makes: a hint that paints for one frame and go
 - rounds 2 to 4's browser checks hold.
 
 The story's Status goes back to Approved until a round passes.
+
+## Round 6 (2026-12-21)
+
+**Diff:** `git diff ebff8fb16..df3663509`, two commits on `A12.16.d-workspace-tree`, 3 files, +214 −48:
+- f89411cf4: the tests for round 5's asks (WP15, a stricter WP14, the harness's `sightOf` and a `contains` that claims its stub, WP12's wording) and the test plan's section for them, with the deviations list brought up to date. It touches only `test/` and the test plan;
+- df3663509: the fix in `SetOutline.jsx`, plus the test plan's after-fixes results. It touches no test.
+
+David chose "Fix findings" for round 5's blocking 1 and non-blocking 1–6.
+
+### Gates (round 6)
+
+- **96 of 96 suites passed**: the same list and wrapper as before, at HEAD df3663509 with no `ui/node_modules` linked, run by me after the implementer's own run. A read-only subagent tried regressions on `SetOutline.jsx` during that run and restored it each time, so I ran the five suites that exercise the outline again on a clean tree: the page suite 15 of 15, concept 29 of 29, sets-change 16 of 16, panels 7 of 7, wiring 11 of 11.
+
+  | Suite | Passed | Failed | Skipped |
+  |---|---|---|---|
+  | `test/tapestry-explorer-sets-workspace.test.js` (WP1–WP15) | 15 | 0 | 0 |
+  | `test/tapestry-explorer-sets-workspace-lib.test.js` | 22 | 0 | 0 |
+  | `test/operations/graph/list-set-links.test.js` | 14 | 0 | 0 |
+  | `test/tapestry-explorer-concept.test.js` | 29 | 0 | 0 |
+  | `test/tapestry-explorer-panels.test.js` | 7 | 0 | 0 |
+  | `test/tapestry-explorer-sets-change.test.js` | 16 | 0 | 0 |
+  | `test/tapestry-explorer-wiring.test.js` | 11 | 0 | 0 |
+  | `test/operations/catalog-counts.test.js` | 15 | 0 | 0 |
+  | `test/openapi-document.test.js` | 10 | 0 | 0 |
+  | `test/firmware-safety-switch.test.js` | 25 | 0 | — |
+  | `test/stack-free-npm-test.test.js` | 6 | 0 | 1 (G2, as before) |
+
+  The page suite ran in 19 s.
+- **The test commit fails for the right reason.** With `SetOutline.jsx` as it stood at f89411cf4, the page suite fails WP15 alone, at its four checks (14 passed, 1 failed). The file was restored after. The subagent's regressions show what the cases catch:
+
+  | Regression on `SetOutline.jsx` | Result |
+  |---|---|
+  | the layout effect calls `placeHint(false)` | WP15 fails at its four checks |
+  | `at === anchor` | WP14 and WP15 fail |
+  | the point at the column's top edge | WP14 and WP15 fail |
+  | the box test back to an overlap test | WP15 fails (the 602 px case) |
+  | the check after `if (!h) return` | all 15 pass: non-blocking 3 |
+  | the window test back to an overlap test | all 15 pass: non-blocking 4 |
+- **The UI builds** at df3663509. The built CSS balances and still holds 145 `:is(`. Its CSS asset's name equals round 5's: no CSS changed. The build used health-audit-tab's install, whose lockfile matches but for optional platform packages, since goofy-franklin's is gone.
+- `bash scripts/harness-lint.sh`: clean.
+
+### Browser check (round 6)
+
+The same scratch server and faked reads as before, on the build at df3663509, with earlier builds beside it where they differ. No page error, and no write sent.
+
+| Check | df3663509 | Earlier build |
+|---|---|---|
+| The strip before the counts, focus on the box's foot set | no hint | round 5's: a hint over a set 70 px past the box's foot |
+| The pointer on the shown top of a set whose middle is 6 px past the window's foot (760 × 700) | added and removed in the same task; no frame paints it | round 5's: painted for one frame, removed 43 ms later |
+| The pointer on the shown part of a set whose middle (58 px) is under the top bar (64 px), at 760 × 700 | added and removed in the same task; no frame paints it | round 4's: opens and stays |
+| The same with the middle at 70 px, below the bar | opens, placed | the same |
+| Tab and Shift+Tab across all 19 sets, at 1440 × 900 and 760 × 700 (Chrome) | every focused set has its hint, on its own column, placed | — |
+| **Focus with `preventScroll`, then `scrollIntoView` in a microtask queued after React's: WebKit's order** | **family F focused and in view, its middle inside the box: no hint** (blocking 1) | round 5's: the hint shows |
+| The same in Chrome's order (scroll, then focus) | the hint shows | the same |
+| The strip after the counts | focus on the foot set: closes; focus on a middle set: stays, placed; the pointer on the foot set: family B's hint opens, its button having moved under the still pointer | round 5's: no hint in the last case (non-blocking 2) |
+| Rounds 2 to 4's checks | they hold | — |
+
+**Where an unplaced hint stands.** The second reviewer read that, on the render that first draws it, the hint has no `top` or `left` yet, so it would stand at the column's top-left and cover the middle the check reads. Chrome doesn't put it there. A fixed box with no `top` or `left` stands at its place in the document as if the page were unscrolled: 744 px with the page scrolled, while its column was at 48 to 92 px. A set reaches the top bar only once the page has scrolled, so in Chrome the unplaced hint can't cover a column under the bar. The bar case above confirms it. This is non-blocking 1.
+
+### Independent check (round 6)
+
+A read-only Reviewer subagent that hadn't written the code audited the round's diff. It was given the paths and round 5's findings, and none of mine. It ran only the page suite (15 of 15), and tried six regressions on `SetOutline.jsx` alone, restoring it each time. It recommended CHANGES_REQUESTED, on the unplaced hint. I couldn't reproduce that in Chrome (above), so I rate it non-blocking 1. Its point on WebKit's focus order, which it rated non-blocking until checked, I reproduced in Chrome by simulating WebKit's order: blocking 1. Its other points are non-blocking 2–5, each checked against the source.
+
+### Round 5's findings
+
+| Finding | Round 6 | Evidence |
+|---|---|---|
+| Blocking 1: a flash on a hidden column; a render places a hint without asking | fixed in Chrome, with a new failure in WebKit's focus order | the layout effect calls `placeHint(true)` on every render while a hint is set (`SetOutline.jsx:103`); the check comes before the hint's element is needed (`:91` before `:92-93`); `rowShows` tests the middle against the window and the box (`:44-50`). WP15; browser. Blocking 1 below |
+| N1 the fake `elementFromPoint` too generous | fixed | `sightOf` gives a child only the column's node claims (`test:1186-1199`); WP14's bar case keeps a hint whose top is under the bar and middle below it. `at === anchor` and a top-edge point now fail |
+| N2 WP14's title | fixed | it names the box and the bar, and leaves the window and a resize to WP13 |
+| N3 shadowed names | fixed | `SCROLL` and `openAt` |
+| N4 WP12's "no room under the button" | fixed | WP12's comment and message say the column |
+| N5 the deviations list | fixed, but for one word | it matches the lib and the components. Only set rows carry `setsBelow`: non-blocking 5 |
+| N6 the plan's row for round 4's N3 | fixed | the row gives the finding's own title |
+
+### Findings (round 6)
+
+#### Blocking
+
+1. **SetOutline.jsx:103 with :91: in WebKit's focus order, a set the keyboard focuses below or above the box's edge loses its hint.**
+   - WebKit fires the focus event first and scrolls the focused element into view after it (`Element::focus` sets the focused element, which dispatches the events, then reveals it).
+   - React flushes the `onFocus` update (`:183`) in a microtask, inside that dispatch. So the layout effect's check runs while the set is still outside the box, and closes the hint.
+   - The scroll that follows finds no hint: the listeners went with it.
+   - Chrome scrolls first, which is why the Tab check passed. Simulated in Chrome with WebKit's order (focus with `preventScroll`, then `scrollIntoView` in a microtask queued after React's): family F is focused and in view, its middle inside the box, with no hint. Round 5's build shows it.
+   - This is new in this round. Round 5's build placed the hint on the render without asking, and asked on the scroll.
+   - It reaches anyone in Safari who moves focus by keyboard onto a set outside the box. That takes Option+Tab, or "Press Tab to highlight each item".
+
+   **Ask:** make the check on the render hold whatever order the browser takes: a hint whose column holds the focused element isn't closed on the render's check alone. For example, the render hides it (no paint) and the next frame decides, by which time any scroll that reveals the focused set has run. A hint whose column doesn't show then closes; one that shows is placed and shown.
+
+   Both of round 5's cases must still hold: no flash, and no hint over a hidden set when the counts come in, focus included.
+
+   Pin it in Node: focus moves to a set whose column is hidden when the render checks, then a scroll shows it, and the hint shows, placed. Add a control where the column stays hidden: no hint, and none painted. Check the browser in both orders, as above.
+
+#### Non-blocking
+
+1. **The render's check relies on where the browser puts a hint that isn't placed yet (`:91` runs before `:98` writes its place).** In Chrome a fixed box with no `top` or `left` stands where it would in the unscrolled document, so it can't cover a column under the bar (above). That is the browser's choice, not the code's. Writing the place first, then checking, would make it the code's. A placed hint never covers its own column, and nothing paints in between.
+2. **The stale-anchor close, older than this round (the implementer's note, and the second reviewer's).**
+   - The listeners' `placeHint(true)` reads `anchorRef` (`:87`), which still points at the old column until React commits the new one (`:172`). The close at `:91` is a plain `setHint(null)`, which wins over a queued `setHint(other)`.
+   - React gives mouseover continuous priority, so it renders it in a later task. A scroll, a resize or the box watcher can call in between, check the old column, and close the hint for the new one. Focus updates flush in a microtask, so focus can't hit this.
+   - It came in with the scroll listener (d96f48157), the resize listener (ec71f85e1) and the box watcher (c13bcffa4).
+   - Likeliest trigger: a wheel scroll with the pointer within half a row of the box's edge. The harm is a hint that doesn't open until the pointer moves.
+   - Optional fix: close only the hint that was checked, e.g. `setHint((cur) => (cur === checked ? null : cur))`.
+3. **WP15 doesn't pin "before its element is needed".** With the check moved after `if (!h) return`, all 15 cases pass. A case could hide the column and fire a scroll while the counts are bars, show it again before they come in, and expect no hint. Or WP15's title could drop those words.
+4. **The window half of the middle rule isn't pinned.** With the window test back to an overlap test, all 15 pass: WP13 moves rows only wholly out of the window. In a browser the point check returns nothing outside the window anyway. Optional: a WP13 step with the column's middle just past the window's foot.
+5. **Wording.**
+   - `SetOutline.jsx:85` and `:105` still say a "row no longer shows", where the rule is now the middle of the set's column.
+   - The test plan's deviations list says outline rows carry `setsBelow`. Only set rows do (`src/lib/explorerSetsWorkspace.js:93-108`). The superset's row and the no-set row carry `name` but not `setsBelow` (`:111-116`).
+   - Outside the diff, optional: the lib suite's header (`test/tapestry-explorer-sets-workspace-lib.test.js:24`) gives `emptyLine` without `total`.
+
+#### Harness friction
+
+1. Playwright here has only Chromium. WebKit's order was simulated in Chrome. A WebKit run needs Playwright's WebKit download, which waits on David's yes.
+
+### Verdict (round 6)
+
+**CHANGES_REQUESTED**
+
+Round 5's blocking 1 is fixed in Chrome: no flash, and no hint over a hidden set. The six non-blocking asks are fixed. All 96 suites pass and the build is clean.
+
+But the check on the render closes a focused hint before WebKit has scrolled the set into view, so in Safari a set reached by keyboard loses its hint, where round 5's build kept it. That's a change this round makes, in a browser David uses, so it is blocking 1. The story stays Approved until a round passes.
