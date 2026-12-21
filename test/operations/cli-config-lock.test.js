@@ -23,8 +23,8 @@
  *        run's token when the write ends is left                                             [ADR 0006 Decisions 1, 3, 4]
  *   CL6  a run that moves another run's live lock aside, judging it stale, puts it back: both keep their profiles, with
  *        hard links and with hard links refused                                  [AC1; ADR 0006 Decision 3, step 3]
- *   CL7  a lock that a run made, though making it reported EEXIST, is the run's: it writes at once, with hard links
- *        and with hard links refused                                                         [ADR 0006 Amendment 1]
+ *   CL7  a lock that a run linked into place, though the link reported EEXIST, is the run's: it writes at once
+ *                                                                                            [ADR 0006 Amendment 1]
  *   CL8  a temporary record whose write fails after the file was made is removed, and the run fails plainly, leaving
  *        the home as it was                                              [AC5; ADR 0006 Decision 2, Amendment 1]
  */
@@ -110,12 +110,13 @@ const said = (r) => `exit ${r.code}${r.signal ? ` (${r.signal})` : ''}; stdout $
 const NO_STACK = (r) => !/\n\s+at /.test(r.stderr) && !/^tapestry: /m.test(r.stderr);
 
 /** The preload's environment for one run (test/helpers/cliConfigWriteHold.js). */
-function holdEnv(dir, tag, { hold = false, takeover = false, noLink = false, lockEexist = false, tmpFail = null } = {}) {
+function holdEnv(dir, tag, { hold = false, start = false, takeover = false, noLink = false, lockEexist = false, tmpFail = null } = {}) {
   return {
     NODE_OPTIONS: `--require "${HOLD}"`,
     CLI_HOLD_DIR: dir,
     CLI_HOLD_TAG: tag,
     ...(hold ? { CLI_HOLD: '1' } : {}),
+    ...(start ? { CLI_HOLD_START: '1' } : {}),
     ...(takeover ? { CLI_HOLD_TAKEOVER: '1' } : {}),
     ...(noLink ? { CLI_HOLD_NO_LINK: '1' } : {}),
     ...(lockEexist ? { CLI_HOLD_LOCK_EEXIST: '1' } : {}),
@@ -331,20 +332,26 @@ test('CL6 [AC1; ADR 0006 Decision 3]: a run that judged a lock stale and then mo
     const h = homeWith(undefined);
     placeLock(h, { pid: deadPid(), host: HOST, token: '0123456789abcdef', since: '2026-12-21T00:00:00.000Z' });
     const dir = tmp('cl-marks-');
-    // The mover judges the stale lock stale and is held before it moves it.
-    const mover = cli(['key', 'new', '--profile', 'mover'], { home: h, env: holdEnv(dir, 'mover', { takeover: true, noLink }) });
-    let holder = null;
+    // The holder starts first and is held before it first tries the lock, so that its start-up falls outside the
+    // mover's wait for the lock (ADR 0006 Decision 2, step 4).
+    const holder = cli(['key', 'new', '--profile', 'holder'], { home: h, env: holdEnv(dir, 'holder', { start: true, hold: true, noLink }) });
+    let mover = null;
     try {
+      await until(() => marked(dir, 'holder', 'at-start') || holder.state.ended, 'the holder to be held before it tries the lock');
+      if (holder.state.ended) assert(false, `${way}: the holder was held before it tried the lock; it ended instead: ${said(await holder)}`);
+      // The mover judges the stale lock stale and is held before it moves it.
+      mover = cli(['key', 'new', '--profile', 'mover'], { home: h, env: holdEnv(dir, 'mover', { takeover: true, noLink }) });
       await until(() => marked(dir, 'mover', 'at-takeover') || mover.state.ended, 'the mover to be held at its takeover');
       if (mover.state.ended) assert(false, `${way}: the mover was held before it moved the stale lock; it ended instead: ${said(await mover)}`);
       // The holder takes the stale lock over itself, takes the lock, and is held at its write.
-      holder = cli(['key', 'new', '--profile', 'holder'], { home: h, env: holdEnv(dir, 'holder', { hold: true, noLink }) });
+      release(dir, 'holder', 'go-start');
       await until(() => marked(dir, 'holder', 'held') || holder.state.ended, 'the holder to be held at its write of config.json');
       if (holder.state.ended) assert(false, `${way}: the holder was held at its write of config.json; it ended instead: ${said(await holder)}`);
       // Released, the mover moves the holder's live lock aside. It must put it back, and then meet it.
       release(dir, 'mover', 'go-takeover');
       await until(() => mover.state.ended || marked(dir, 'mover', 'met-lock-after-takeover'), 'the mover to end or to meet the lock after its takeover');
     } finally {
+      release(dir, 'holder', 'go-start');
       release(dir, 'mover', 'go-takeover');
       release(dir, 'holder');
     }
@@ -360,17 +367,16 @@ test('CL6 [AC1; ADR 0006 Decision 3]: a run that judged a lock stale and then mo
 
 // ── CL7: a lock whose making reported EEXIST is the run's own (ADR 0006 Amendment 1) ───────────────────────────────
 
-test('CL7 [ADR 0006 Amendment 1]: a run whose making of the lock succeeded but reported EEXIST, as NFS can, finds its own token in the lock and writes at once: it exits 0 with its profile, and no lock file is left; with hard links and with hard links refused', async () => {
-  for (const noLink of [false, true]) {
-    const way = noLink ? 'hard links refused' : 'hard links';
-    const h = newHome();
-    const dir = tmp('cl-marks-');
-    const r = await cli(['key', 'new', '--profile', 'mine'], { home: h, env: holdEnv(dir, 'mine', { lockEexist: true, noLink }) });
-    assert(marked(dir, 'mine', 'lock-eexist'), `${way}: the preload reported EEXIST for a lock the run made; ${said(r)}`);
-    assert(r.code === 0 && NO_STACK(r), `${way}: the run exits 0, holding the lock it made; ${said(r)}`);
-    assert(holdsProfile(h, 'mine'), `${way}: the run exited 0, so its profile is in config.json; config holds ${show(Object.keys(configOf(h).profiles || {}))}`);
-    assert(lockFilesIn(h).length === 0, `${way}: no lock file is left; found ${show(lockFilesIn(h))}`);
-  }
+// A wx open that reports EEXIST though it succeeded throws before its write, so its lock holds no record and no rule
+// can call it the run's own (ADR 0006 Amendment 1, More that is left): this case has hard links only.
+test('CL7 [ADR 0006 Amendment 1]: a run whose link of the lock succeeded but reported EEXIST, as NFS can on a retried call, finds its own token in the lock and writes at once: it exits 0 with its profile, and no lock file is left', async () => {
+  const h = newHome();
+  const dir = tmp('cl-marks-');
+  const r = await cli(['key', 'new', '--profile', 'mine'], { home: h, env: holdEnv(dir, 'mine', { lockEexist: true }) });
+  assert(marked(dir, 'mine', 'lock-eexist'), `the preload reported EEXIST for a lock the run linked; ${said(r)}`);
+  assert(r.code === 0 && NO_STACK(r), `the run exits 0, holding the lock it made; ${said(r)}`);
+  assert(holdsProfile(h, 'mine'), `the run exited 0, so its profile is in config.json; config holds ${show(Object.keys(configOf(h).profiles || {}))}`);
+  assert(lockFilesIn(h).length === 0, `no lock file is left; found ${show(lockFilesIn(h))}`);
 });
 
 // ── CL8: a temporary record whose write fails is removed (ADR 0006 Decision 2, Amendment 1) ───────────────────────

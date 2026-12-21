@@ -19,8 +19,8 @@ The new suite is `test/operations/cli-config-lock.test.js`, found and run by the
 | AC7 | The pull request's own CI run, part by part, never run again whatever it says (OPERATIONS.md §15). | CI |
 | AC8 | No test. The records are written at Implementation and audited at Review: the ledger row closed, OPERATIONS.md §15's bullet, ADR 0090's **Amended by** line and its two passages, story 90's Out of scope line, `identity.js`'s comments, and the README line. NP18 pins `identity.js`'s header (TAPESTRY_PROFILE above its numbered list) and ADR 0006's **Amended by** line, so the comment edits must keep both. | review |
 | ADR 0006 Decisions 1, 3 and 4 | **CL5,** in the suite's own process: `identity.updateConfig` is exported. A lock of this process's own pid under another token is a run that died with this pid, so it is taken over and the change written. A change that returns `null` writes nothing. A change that throws gives its error unchanged and writes nothing. `writeConfig` sets its key and keeps the rest. No lock is left after any of them. A change that replaces the lock with another token's record leaves that lock in place: a run removes only its own (Decision 4; review round 1, Non-blocking 1). | unit |
-| AC1; ADR 0006 Decision 3, step 3 | **CL6:** a home with a lock whose pid no process has. The mover, `key new --profile mover`, is held at its first rename of `config.json.lock` aside: after it judged the lock stale, before it moved it. Then the holder, `key new --profile holder`, takes the stale lock over itself, takes the lock, and is held at its rename onto `config.json`. The mover is released, so it moves the holder's live lock aside, and must put it back. The holder is released once the mover has ended or has met a lock after its takeover. Both exit 0 with their profiles, the mover met the live lock after its takeover, and no lock file is left. It runs with hard links and with them refused. Review round 1, Blocking 2. | suite |
-| ADR 0006 Amendment 1 (own token) | **CL7:** `key new --profile mine` in a fresh home, where the preload makes the first lock the run makes succeed and then report `EEXIST`, as NFS can for a retried call. The run exits 0 with its profile, at once, and no lock file is left. It runs with hard links and with them refused (the `wx` way). | suite |
+| AC1; ADR 0006 Decision 3, step 3 | **CL6:** a home with a lock whose pid no process has. The holder, `key new --profile holder`, starts first and is held before it first tries the lock, so its start-up falls outside the mover's 10 s wait. The mover, `key new --profile mover`, is held at its first rename of `config.json.lock` aside: after it judged the lock stale, before it moved it. Then the holder goes on: it takes the stale lock over itself, takes the lock, and is held at its rename onto `config.json`. The mover is released, so it moves the holder's live lock aside, and must put it back. The holder is released once the mover has ended or has met a lock after its takeover. Both exit 0 with their profiles, the mover met the live lock after its takeover, and no lock file is left. It runs with hard links and with them refused. Review round 1, Blocking 2. | suite |
+| ADR 0006 Amendment 1 (own token) | **CL7:** `key new --profile mine` in a fresh home, where the preload makes the run's first link of the lock succeed and then report `EEXIST`, as NFS can for a retried call. The run exits 0 with its profile, at once, and no lock file is left. Hard links only: a `wx` open that reports `EEXIST` though it succeeded throws before its write, so its lock holds no record, and the own-token rule can't apply (ADR 0006 Amendment 1, More that is left). | suite |
 | AC5; ADR 0006 Decision 2, Amendment 1 (temporary record) | **CL8:** `key new --profile full` in a home with `config.json` and `keys/`, where the preload makes the temporary record's write make the file, empty, and then fail with `ENOSPC`. The run exits 3 with nothing on stdout and no stack trace. The message names `config.json`, `ENOSPC` and `profile 'full' wasn't added`. The home's snapshot is as before: no key file, no temporary record and no lock. | suite |
 
 ## Edge cases
@@ -32,7 +32,7 @@ The new suite is `test/operations/cli-config-lock.test.js`, found and run by the
 - [x] **A lock that doesn't parse, and another host's lock:** CL4.
 - [x] **Putting back a lock moved by mistake** (ADR 0006 Decision 3, step 3): CL6. Round 1 of this plan said a suite couldn't arrange it without hooks in the CLI. That was wrong, as review round 1 showed: the preload holds the mover at its rename of the lock aside, as it holds a run at its rename onto `config.json`.
 - [x] **A run that releases a lock holding another token** (Decision 4): CL5.
-- [x] **A making of the lock that reports `EEXIST` though it succeeded:** CL7.
+- [x] **A link of the lock that reports `EEXIST` though it succeeded:** CL7. A `wx` open that does the same leaves an empty lock that never clears. ADR 0006 records it under More that is left, and no test covers it.
 - [x] **A temporary record whose write fails part-way:** CL8.
 - [ ] **A lock whose pid the system has given to another process.** That looks like a live lock, and CL4's live case covers what a run does then.
 
@@ -53,9 +53,10 @@ To show the tests can pass and catch what they're for, a prototype of ADR 0006 w
 - Test framework: the repo's own suite runner (`makeSuite` in `test/helpers/graphOpsSuite.js`), as every suite under `test/operations/` uses.
 - **`test/helpers/cliConfigWriteHold.js`,** a preload given to one CLI child only, through `NODE_OPTIONS=--require`. It wraps `fs.renameSync`, `fs.linkSync` and `fs.writeFileSync` on the `fs` module's object, and reads only `CLI_HOLD_*` variables:
   - `CLI_HOLD=1` holds the run at its first rename onto `config.json`. It writes `<tag>.held` with its pid, and goes on once `<tag>.go` exists.
+  - `CLI_HOLD_START=1` holds the run at its first write of the lock's temporary record, before it first tries the lock. It writes `<tag>.at-start`, and goes on once `<tag>.go-start` exists.
   - `CLI_HOLD_TAKEOVER=1` holds the run at its first rename of `config.json.lock` aside. It writes `<tag>.at-takeover`, and goes on once `<tag>.go-takeover` exists.
   - `CLI_HOLD_NO_LINK=1` makes a link onto `config.json.lock` throw `ENOTSUP`.
-  - `CLI_HOLD_LOCK_EEXIST=1` makes the first lock the run makes (a link, or a `wx` write) succeed and then throw `EEXIST`, and writes `<tag>.lock-eexist`.
+  - `CLI_HOLD_LOCK_EEXIST=1` makes the run's first link of `config.json.lock` succeed and then throw `EEXIST`, and writes `<tag>.lock-eexist`.
   - `CLI_HOLD_TMP_FAIL=<code>` makes the first write of the temporary record make the file, empty, and then throw that code, and writes `<tag>.tmp-failed`.
   - It writes `<tag>.met-lock` the first time making `config.json.lock` fails with `EEXIST`, and `<tag>.met-lock-after-takeover` the first time after a `CLI_HOLD_TAKEOVER` hold.
   - Every marker is written whole: under a temporary name, then renamed. So the suite never reads a half-written one.
@@ -103,7 +104,7 @@ CL1's failure is NP11b's, made deterministic: a run that exited 0, whose profile
 
 The review asked for two test changes (Blocking 1 and 2) and found more without blocking. The owner chose to fix them all before the pull request. ADR 0006 Amendment 1 (`bbea45ce4`) records the Architect's choices. This round adds CL6 to CL8, a check in CL5, and CL3's pid guard, and extends the preload. Logs and scripts are in `tmp/np11b/round2/`.
 
-**Against the code before Amendment 1's changes** (the implementation commit `19f747cea`), the suite gives 6 passed and 2 failed (`round2/before-fix.log`, `safebin:` 0). CL7 and CL8 fail for the reasons they name:
+**Against the code before Amendment 1's changes** (the implementation commit `19f747cea`), the suite gives 6 passed and 2 failed (`round2/before-fix.log`, with no `safebin:` line). CL7 and CL8 fail for the reasons they name:
 
 ```
   FAIL  CL7 [ADR 0006 Amendment 1]: …
@@ -120,4 +121,22 @@ The review asked for two test changes (Blocking 1 and 2) and found more without 
 | Release removes the lock whoever holds it (Decision 4) | 5 of 8 (`r2-mutant-release-any-token.log`) | CL5: "a run leaves a lock that holds another run's token when its write ends …; the lock holds null", besides CL7 and CL8 |
 | The preload's `held` marker made empty and filled 30 ms later, as a half-written one | the round-1 suite: **killed by SIGKILL** during CL3, its whole process group (`round2/cl3-guard-old.log`). This suite: CL3 passes (`round2/cl3-guard-new.log`) | — |
 
-Each suite file ran in a process group of its own (`round2/cl3-guard.js`), so the round-1 suite's signal to pid 0 reached nothing else. The scratch edits were then undone; the copy's files match the worktree's.
+Each suite file ran in a process group of its own (`round2/cl3-guard.js`), so the round-1 suite's signal to pid 0 reached nothing else. The scratch edits were then undone; the copy's files matched the worktree's at `d5eb7fa93`.
+
+### After the round-2 check (2026-12-21)
+
+The independent check of round 2 found nothing blocking, and four slips, each fixed here:
+- **One sentence of Amendment 1 was untrue.** Its own-token rule can't help a `wx` open that reports `EEXIST`. Such an open throws before its write, so the lock it made holds no record. The wording is fixed in `c82ff3503`. That left CL7's second pass testing something that can't happen, so the preload's `CLI_HOLD_LOCK_EEXIST` now applies to a link only, and CL7 runs with hard links only.
+- **CL6's mover used up its 10 s bound while held.** Its wait starts at its first `EEXIST`, and the holder's whole start-up came after that. The holder now starts first and is held before it tries the lock (`CLI_HOLD_START`), so the mover's wait covers only the holder's takeover and the test's own steps.
+- **The CL3 guard's ending wasn't saved.** `cl3-guard.js` printed it to a terminal that kept nothing. It ran again through `round2/cl3-guard-r3.sh`, which saves it to `round2/cl3-guard-r3.out`:
+  - the round-1 suite with the half-written marker: `exit null, signal SIGKILL`, after CL2 (`cl3-guard-old-r3.log`);
+  - this suite with the same marker: `exit 0`, 8 passed (`cl3-guard-new-r3.log`).
+- **This plan's own wording:** the `safebin:` and copy-matches lines above.
+
+This suite passes 8 of 8 (`round2/after-check-fixes.log`). Against HEAD's code, in the scratch copy (`round2/run-mutants-r3.sh`, `round2/mutate.py`):
+
+| Scratch edit | Result | Fails |
+|---|---|---|
+| none | 8 of 8 (`r3-mutant-none.log`) | — |
+| The put-back removed (Decision 3 step 3) | 7 of 8 (`r3-mutant-no-put-back-r2.log`) | CL6: "hard links: run 'mover' exited 0, so its profile is in config.json and names its key file; config holds ["holder"]" |
+| The own-token rule removed (Amendment 1) | 7 of 8 (`r3-mutant-no-own-token.log`) | CL7: "the run exits 0, holding the lock it made; exit 3; … is being written by another run (process 35756 on …)" |

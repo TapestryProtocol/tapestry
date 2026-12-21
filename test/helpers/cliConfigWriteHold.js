@@ -11,14 +11,15 @@
  *   CLI_HOLD=1      hold the run at its first rename onto a file named config.json: write <tag>.held, holding this
  *                   process's pid, then wait until <tag>.go exists (polled every 5 ms, for 60 s at most), then rename.
  *                   So the run is held after it read config.json to change it and before its write lands.
+ *   CLI_HOLD_START=1  hold the run at its first write of the lock's temporary record (.config.json.lock.<token>.tmp),
+ *                   before it first tries the lock: write <tag>.at-start, then wait until <tag>.go-start exists.
  *   CLI_HOLD_TAKEOVER=1  hold the run at its first rename of a file named config.json.lock aside: write
  *                   <tag>.at-takeover, then wait until <tag>.go-takeover exists, then rename. So the run is held after
  *                   it judged a lock stale and before it moves it (ADR 0006 Decision 3, step 1).
  *   CLI_HOLD_NO_LINK=1  a link onto a file named config.json.lock throws ENOTSUP, as on a filesystem with no hard
  *                   links, so the CLI's other way of making its lock is taken (ADR 0006 Decision 2).
- *   CLI_HOLD_LOCK_EEXIST=1  the first making of a file named config.json.lock that succeeds (a link, or a write with
- *                   flag wx) then throws EEXIST, as NFS can report a retried call that in fact succeeded; writes
- *                   <tag>.lock-eexist (ADR 0006 Amendment 1).
+ *   CLI_HOLD_LOCK_EEXIST=1  the first link onto a file named config.json.lock that succeeds then throws EEXIST, as NFS
+ *                   can report a retried link that in fact succeeded; writes <tag>.lock-eexist (ADR 0006 Amendment 1).
  *   CLI_HOLD_TMP_FAIL=<code>  the first write of the lock's temporary record (.config.json.lock.<token>.tmp) makes the
  *                   file, empty, then throws an error with that code, as a full disk does; writes <tag>.tmp-failed
  *                   (ADR 0006 Decision 2, Amendment 1).
@@ -51,6 +52,7 @@ if (dir) {
     for (let waited = 0; !fs.existsSync(go) && waited < ms; waited += 5) wait(5);
   };
   let held = false;
+  let heldAtStart = false;
   let heldAtTakeover = false;
   let afterTakeover = false;
   let met = false;
@@ -68,7 +70,7 @@ if (dir) {
     e.syscall = syscall;
     return e;
   };
-  /** CLI_HOLD_LOCK_EEXIST: after the first lock made, say EEXIST, as a retried call can. */
+  /** CLI_HOLD_LOCK_EEXIST: after the first link made, say EEXIST, as a retried call can. */
   const reportEexist = (p, syscall) => {
     if (process.env.CLI_HOLD_LOCK_EEXIST === '1' && !eexistReported) {
       eexistReported = true;
@@ -101,15 +103,17 @@ if (dir) {
   };
 
   fs.writeFileSync = function writeFileSync(file, data, options) {
+    if (isLockTmp(file) && process.env.CLI_HOLD_START === '1' && !heldAtStart) {
+      heldAtStart = true;
+      marker('at-start', String(process.pid));
+      waitFor('go-start', 60000);
+    }
     if (isLockTmp(file) && process.env.CLI_HOLD_TMP_FAIL && !tmpFailed) {
       tmpFailed = true;
       realWrite.call(this, file, '', options);
       marker('tmp-failed');
       throw errorOf(process.env.CLI_HOLD_TMP_FAIL, 'write', file);
     }
-    let out;
-    try { out = realWrite.call(this, file, data, options); } catch (e) { if (isLock(file)) metLock(e); throw e; }
-    if (isLock(file)) reportEexist(file, 'open');
-    return out;
+    try { return realWrite.call(this, file, data, options); } catch (e) { if (isLock(file)) metLock(e); throw e; }
   };
 }
