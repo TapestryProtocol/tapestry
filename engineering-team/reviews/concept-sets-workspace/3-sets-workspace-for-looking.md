@@ -8,7 +8,7 @@
 - 6ee7b7f45: the implementation, 14 files, +1,193 −11.
 
 **Story:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md` (with its two departures, ratified at its gate) · **Test plan:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.test-plan.md` · **Approved design:** `product-team/guides/tapestry-explorer-design-guide.md`, "A concept's sets workspace (A12.16)", and CH400–CH419 of `tapestry-explorer-design-words.md`
-**Verdict:** CHANGES_REQUESTED (round 3, 2026-12-21). Round 1 (2026-12-20) gave five blocking and twelve non-blocking findings, and round 2 two new blocking and six non-blocking. All of those David chose to fix are fixed but one path of the hint's: a hint that opens before the counts are in is never placed, and stands over its own set button. See "Round 3 (2026-12-21)" at the end.
+**Verdict:** PASS (round 4, 2026-12-21). Round 1 (2026-12-20) gave five blocking and twelve non-blocking findings, round 2 two new blocking and six non-blocking, and round 3 one blocking and six non-blocking. Every finding David chose to fix is fixed, and round 4 found nothing blocking; its six non-blocking findings are below. See "Round 4 (2026-12-21)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -435,4 +435,104 @@ Round 2's eight asks are answered, and seven are fixed whole:
 - the tighter checks.
 
 The hint no longer clips, and the browser shows it whole at every width tried. But a hint that opens while the counts read, under a resting pointer or on focus, is never placed and covers its own set button. It is the hint's fix incomplete on one path, and it needs a small change with a page case.
+
+## Round 4 (2026-12-21)
+
+**Diff:** `git diff b8deae24e..ec71f85e1`, two commits on `A12.16.d-workspace-tree`, 4 files, +253 −39:
+- 8b2f6fa91: the tests for round 3's asks (WP13, WP12's tighter checks, four harness pieces) and the test plan's section for them. It touches only `test/` and the test plan;
+- ec71f85e1: the fix, in `SetOutline.jsx` and a comment in `explorer.css`, plus the test plan's after-fixes results. It touches no test.
+
+David chose "Fix findings first" for round 3's blocking 1 and non-blocking 1–6. Non-blocking 6's three departures from the guide's words go on Loom's deviations.
+
+### Gates (round 4)
+
+- **96 of 96 suites passed**: the same list and wrapper as before, at HEAD ec71f85e1 with a clean tree and no `ui/node_modules` linked, run by me after the implementer's own run.
+
+  | Suite | Passed | Failed | Skipped |
+  |---|---|---|---|
+  | `test/tapestry-explorer-sets-workspace.test.js` (WP1–WP13) | 13 | 0 | 0 |
+  | `test/tapestry-explorer-sets-workspace-lib.test.js` | 22 | 0 | 0 |
+  | `test/operations/graph/list-set-links.test.js` | 14 | 0 | 0 |
+  | `test/tapestry-explorer-concept.test.js` | 29 | 0 | 0 |
+  | `test/tapestry-explorer-panels.test.js` | 7 | 0 | 0 |
+  | `test/tapestry-explorer-sets-change.test.js` | 16 | 0 | 0 |
+  | `test/tapestry-explorer-wiring.test.js` | 11 | 0 | 0 |
+  | `test/operations/catalog-counts.test.js` | 15 | 0 | 0 |
+  | `test/openapi-document.test.js` | 10 | 0 | 0 |
+  | `test/firmware-safety-switch.test.js` | 25 | 0 | — |
+  | `test/stack-free-npm-test.test.js` | 6 | 0 | 1 (G2, as before) |
+
+  The page suite ran in 17 s.
+- **The test commit fails for the right reason.** With `SetOutline.jsx` and `explorer.css` as they stood at 8b2f6fa91, the page suite fails WP13 alone (12 passed, 1 failed). Both files were restored after, and the tree is clean.
+- **The UI builds** at ec71f85e1. The built CSS balances and still holds 145 `:is(`. My build's content-hashed asset names equal those of the implementer's build, which the browser checks used.
+- `bash scripts/harness-lint.sh`: clean.
+
+### Browser check (round 4)
+
+The same scratch server and faked reads as before, on the build at ec71f85e1. No page error, and no write sent. The implementer's checks and mine:
+
+| Check | Result |
+|---|---|
+| Counts that come in under the pointer | the elements read held, the pointer on word's last set in the box, then the read let go: the hint opens over its column, whole, in the window, at 753 px with an inline `top`. On a middle row it opens under its column. No hint opens while the counts are bars |
+| Counts that come in on focus | the same, with focus on the last set: over its column |
+| A scroll of the tree's box | 10, 25 and 40 px: one frame later the hint stands under its column with no gap. A far scroll closes it |
+| A press that rewraps the name | the name between its two weights' widths goes from 20 px to 40 px high when pressed; the hint follows the column's foot (644 to 648 px) |
+| The top bar | at 760 px, the window scrolled until a focused set's row's centre stands under the top bar (64 px high): the hint closes |
+| The list's box scrolls under an open tree hint | the hint stays, under its column |
+| A focus-opened hint, nothing moving | it stays open |
+| The tree box's top edge | the row's centre 6 px inside the box: open; 6 px past its top: closed |
+| A resize across 1024 px with a hint open | under its column at 1440, at 900, and back at 1440 |
+| Esc | closes it |
+| Round 2's and round 3's checks | they hold: the hint whole at every visible row and at the box's foot; the hover rule; focus after "Clear the filter"; the row's padding; no focus ring cut; the page 900 px high at 1440 × 900; the layout at 1440, 1023 and 760 px in Light and Dark |
+
+### Independent check (round 4)
+
+A read-only Reviewer subagent that hadn't written the code audited the round's diff. It was given the paths and round 3's asks, and none of my findings. It ran only the page suite (13 of 13). It found nothing blocking. Its points are non-blocking 1–6 below, which I checked against the source and the guide.
+
+### Round 3's findings
+
+| Finding | Round 4 | Evidence |
+|---|---|---|
+| Blocking 1: a hint opened before the counts are in is never placed | fixed | A layout effect with no deps places an open hint after every render, before the paint (`SetOutline.jsx:98`). The hint renders only inside the column that holds the anchor ref, so both attach in the same commit. WP13; browser |
+| N1 a hint left behind when its row moves | fixed | the same effect; each of those moves renders the outline again. WP13 (a press); browser (a press that rewraps the name) |
+| N2 scroll through React state; the hint over the top bar | fixed | the place is written straight onto the hint (`:94`); `rowShows` closes it once its row's centre is out of the window or its box, or under something else such as the top bar (`:42-54`). WP13 (the write before any render, the window); browser (the top bar, the box's edge) |
+| N3 a resize skips the check | fixed | `placeHint(true)` on resize (`:102-104`). WP13; browser |
+| N4 WP12 can't tell the anchor | fixed | `p.boxFor` gives each set's column a box of its own; WP13 tells Indoor's from Wild's, the button's and the hint's own |
+| N5 two loose CSS checks | fixed | the ring's room comes to at least twice `--line-2` in px, and the card height must subtract both lengths. WP12 |
+| N6 the wording | fixed where asked | the CSS comment (`explorer.css:3662-3665`) and the test plan's WP12 row. Two places it didn't name still read the old way: non-blocking 6 below |
+
+React never fights the direct writes: the hint has no `style` prop now, so React leaves its `top` and `left` alone, and a hint that mounts again is a new element that the layout effect places.
+
+### Findings (round 4)
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **SetOutline.jsx:42-54 with :102: the hint now closes once its row's centre is hidden, which goes past the guide's words.** The guide's hint "stays open while the pointer is over the tag or the hint" (workspace section, line 4163). Here a row less than half shown at its box's edge loses its hint on the next scroll from any scroller, the list card's included, even with the pointer on the part of the button that shows. Round 3 asked for a close at the window's edge, so this is defensible. It belongs on Loom's deviations with round 3's three.
+2. **Node can't reach two of `rowShows`'s three checks, nor the timing before the paint.** The harness's `closest` gives nothing and its document has no `elementFromPoint`, so taking out the box check or the top-bar check would still pass WP13. `useLayoutEffect` is `useEffect` in the harness (`test/helpers/jsxRender.js`), so a passive effect, which would show the hint unplaced for a frame, would pass too. The browser covers the box's edge and the top bar; the timing is checked by reading. Optional: a fake `elementFromPoint`.
+3. **SetOutline.jsx:98: placing after a render doesn't ask whether the row still shows.** At 1024 px and over, the strip CH410 arriving over the box (`:119`) shrinks the box, and can hide the hinted row at its foot with no scroll. Its hint then stands under a hidden row until the next scroll, resize or pointer move. This is the change round 3 suggested; the case is rare.
+4. **`placedAt` would hide a style prop that came back beside the direct writes (`test/tapestry-explorer-sets-workspace.test.js:1164-1174`).** It takes the node's values first, and the harness never applies a style prop to the node. Optional: WP13 checks that the hint has no `top` or `left` in a style prop.
+5. **No case pins that the scroll and resize listeners go when the hint closes.** A leak would show nothing here, since every listener calls the same `placeHint`. Optional: WP13 checks the fake's listeners are gone after a close.
+6. **Wording.** WP12's title (`test:2590`) still says "under its set's button", and its message (`test:2621`) says "placed from the button's box", where it is the column's. The suite's header lists WP13 before WP12 (`test:76-82`). The harness comment (`test:1121`) says only an element that was gone for a commit gets a fresh node, but a column that loses its anchor ref for one commit gets one too.
+
+#### Harness friction
+
+1. None.
+
+### Verdict (round 4)
+
+**PASS**
+
+Every finding David chose to fix across four rounds is fixed, and the browser shows each:
+- the tree, the selection and the list, as the story's criteria and ADR 0003 give them;
+- the guide's cards, rows, tags, columns and hint;
+- the filters, the fold, the counts and the reads' failures;
+- the hint's placement in every path tried: pointing, focus, the counts coming in late, a press, a scroll, a resize, the top bar.
+
+All 96 affected suites pass, the build is clean, and the test commit failed for the right reason. The six non-blocking findings are small: a deviation to record, coverage that only the browser can give, and wording.
+
+Before the PR, as ADR 0003's Consequences give it: A12.15.c's build branch has not landed on staging, so staging is merged in only once it has, with the re-aim, the build and the brace count redone then; the deviations go on Loom.
 

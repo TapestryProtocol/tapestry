@@ -1,6 +1,6 @@
 # Story 3: The sets workspace for looking: the tree, the selection and the list
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-20
 **Type:** Feature
 
