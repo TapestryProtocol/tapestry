@@ -1,12 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import { editInputs, editRows, editSlug, problemLine, problemTargets } from '@tapestry/explorerChange';
+import { lockSentence } from '@tapestry/explorerSafety';
 import { valueOf } from '@tapestry/explorerWord';
 import ChangeFailure, { ProblemLines, Runs, boldWords } from './ChangeFailure';
 import ChangeForm from './ChangeForm';
 import Chooser from './Chooser';
 import FailurePanel from './FailurePanel';
 import { FieldControl } from './FieldInput';
+import LockLine from './LockLine';
 import { useSourceNames } from './NewElementForm';
 import { usePanels } from './PanelsContext';
 import Skeleton from './Skeleton';
@@ -29,6 +31,10 @@ import { useTrailLinks } from './useTrail';
  * (explorerChange.editInputs); updated or unchanged, the toast says so and the card reads again (onSaved). Fields that
  * need a change stand under their inputs with "Save anyway" (CH46) in the panel; bad-name stands under Name (CH254);
  * every other answer stands in the panel, and everything typed stays.
+ *
+ * Firmware safety (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 §§ 3 and 5): CH338 under the name of
+ * one of firmware's elements stands in a LockLine, and a save a firmware lock refused shows CH339 in one under CH43,
+ * passing on whether it was sent while the page read safety off (useChange's `lock`).
  */
 
 const DESCRIBE = '/api/tapestry/graph/describe-concept';
@@ -190,6 +196,8 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
       sentence = boldWords(fill(WORDS.CH49[1], { concept: (held && held.name) || conceptName, 'new name': name.trim().replace(/\s+/g, ' ') }));
     } else if (a.kind === 'refused' && a.code === 'not-own-node') {
       sentence = boldWords(fill(WORDS.CH51, { name: openingName, 'public key': short(answer.node && answer.node.author) }));
+    } else if (a.lock) {
+      sentence = <LockLine sentence={lockSentence(a.lock.code, null, { name: openingName, concept: conceptName }, WORDS)} sentOff={a.lock.sentOff} />;
     }
     failure = (
       <ChangeFailure
@@ -217,7 +225,12 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
       return (
         <tr key="name">
           <th scope="row"><span className="mono explorer-edit-field">name</span>{required}</th>
-          <td className="body-small">{openingName}{form && form.nameLine ? <div className="caption"><Runs of={form.nameLine} /></div> : null}</td>
+          <td className="body-small">
+            {openingName}
+            {form && form.nameLine
+              ? <div className="caption">{answer.whose === 'firmware' ? <LockLine sentence={form.nameLine} /> : <Runs of={form.nameLine} />}</div>
+              : null}
+          </td>
         </tr>
       );
     }

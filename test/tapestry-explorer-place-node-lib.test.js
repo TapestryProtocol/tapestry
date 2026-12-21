@@ -31,11 +31,19 @@
  *   PC12 answerOf passes on input, holder, author, other and via on refused, each to its shape, and never error;
  *        held keeps its concepts
  *   PW1  WORDS holds CH5, CH6, CH143, CH48 as [title, sentence], CH220 to CH244 (CH229 [ready, before], CH238
- *        [many, one]) equal to the words file
+ *        [many, one]) but the retired one, and CH336 in its place, equal to the words file
+ *
+ * Story firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 7; plan
+ * engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.test-plan.md) re-aims two cases:
+ * the take-out's firmware-membership sentence retires, and CH336 takes its place. PC10's firmware-membership row reads
+ * CH336, and PW1 asks WORDS for CH336 in its place.
  *
  * EXPECTED at Test Design: PC1 to PC11 fail at the first function explorerChange.js does not export yet; PC12 at the
  * first field answerOf drops (input and holder are story 15's, ADR 0015 Decision 4; author, other and via this
  * story's); PW1 at the first id WORDS lacks (CH5).
+ *
+ * EXPECTED NOW (pre-implementation, story firmware-safety-switch #3): PC10 fails at the firmware-membership row, whose
+ * sentence is still the retired one rather than CH336; PW1 fails at "WORDS has no CH336". Every other case passes.
  */
 
 const fs = require('fs');
@@ -299,7 +307,8 @@ test('PC10: takeOutRefusal gives each refusal\'s title, sentence, ways, and whet
   const other = { tapestryKey: 'tk-pet', name: 'pet' };
   const via = { tapestryKey: 'tk-walkers', name: 'walkers' };
   const cases = [
-    ['firmware-membership', answerOf(409, body('firmware-membership', { input: 'node' })), { title: T48, sentence: fill(ONE('CH242'), { name: 'Rover', concept: 'dog' }), ways: 0, hide: true, reread: false }],
+    // firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 5 and § 7): CH336 in the retired sentence's place.
+    ['firmware-membership', answerOf(409, body('firmware-membership', { input: 'node' })), { title: T48, sentence: fill(ONE('CH336'), { name: 'Rover', concept: 'dog' }), ways: 0, hide: true, reread: false }],
     ['author-claim', answerOf(409, body('author-claim', { input: 'node', author: OTHER })), { title: T48, sentence: fill(ONE('CH243'), { name: 'Rover', concept: 'dog', author: cut8(OTHER) }), ways: 0, hide: true, reread: false }],
     ['other-concept', answerOf(409, body('other-concept', { input: 'concept', other, via })), { title: T48, sentence: fill(ONE('CH244'), { name: 'Rover', concept: 'dog', other: 'pet', set: 'walkers' }), ways: 1, hide: false, reread: false, holds: 'tk-pet' }],
     ['other-concept without other', answerOf(409, body('other-concept', { input: 'concept' })), { title: ONE('CH43'), sentence: ONE('CH54'), ways: 1, hide: false, reread: false }],
@@ -322,7 +331,7 @@ test('PC10: takeOutRefusal gives each refusal\'s title, sentence, ways, and whet
     if (!!p.reread !== want.reread) wrong.push(`${what}: reread ${want.reread}; got ${show(p.reread)}`);
     if (show(p).includes(SECRET)) wrong.push(`${what}: carries none of the operation's words`);
   }
-  assert(wrong.length === 0, `PC10 (${ADR} Decision 10's table): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `PC10 (${ADR} Decision 10's table; firmware-membership's sentence CH336, ADR firmware-safety-switch/0003 § 5): ${wrong.join('; ')}`);
 });
 
 test('PC11: addRefusal gives name-in-use its own panel with the holder, and the shared panels otherwise', () => {
@@ -387,13 +396,17 @@ test('PC12: answerOf passes on input, holder, author, other and via on refused, 
 
 // ── PW1: the words ──
 
-test('PW1: WORDS holds CH5, CH6, CH143, CH48 as [title, sentence], and CH220 to CH244 as the words file gives them', () => {
+test('PW1: WORDS holds CH5, CH6, CH143, CH48 as [title, sentence], and CH220 to CH244 as the words file gives them, with CH336 in the retired sentence\'s place', () => {
   const { WORDS } = wordsModule();
   const want = { CH5: ONE('CH5'), CH6: ONE('CH6'), CH143: ONE('CH143'), CH48: words('CH48').slice(0, 2) };
   for (let n = 220; n <= 244; n++) {
+    // firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 7): the take-out's firmware-membership sentence,
+    // 242, retires from WORDS; CH336 takes its place.
+    if (n === 242) continue;
     const id = `CH${n}`;
     want[id] = id === 'CH229' || id === 'CH238' ? words(id) : ONE(id);
   }
+  want.CH336 = ONE('CH336');
   const wrong = [];
   if (words('CH229').length !== 2) wrong.push(`the words file's CH229 holds [ready, before]; got ${show(words('CH229'))}`);
   if (words('CH238').length !== 2) wrong.push(`the words file's CH238 holds [many, one]; got ${show(words('CH238'))}`);
@@ -402,7 +415,7 @@ test('PW1: WORDS holds CH5, CH6, CH143, CH48 as [title, sentence], and CH220 to 
     if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
     if (!same(WORDS[id], w)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(w)} (words file line ${wordsRows().get(id).line})`);
   }
-  assert(wrong.length === 0, `PW1 (${ADR} Decision 12): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `PW1 (${ADR} Decision 12; CH336, ADR firmware-safety-switch/0003 § 7): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

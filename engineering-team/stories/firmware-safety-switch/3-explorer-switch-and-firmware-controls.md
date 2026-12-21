@@ -1,6 +1,6 @@
 # Story 3: The switch and firmware's controls in the Explorer
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-20
 **Type:** Feature
 
@@ -130,8 +130,20 @@ The design addition this story waits on. Missing:
 - **Drawings:** the menu with the switch, for the owner and for an admin, in Light and Dark and narrow; the confirm; a firmware concept's page with safety off and with safety on; relationship type's sets with an element moving.
 - **Story 4's two pieces**, the load-bearing confirm card and "Restore firmware's version", worded in the same addition.
 
+## Deviations
+
+**Ratified at the Architecture gate** (ADR 0003, deviations (a) and (b)):
+- **CH4 waits on story `tapestry-explorer-change` #17.**
+- **AC-4's narrow limit.** If the switch read fails while safety is off on the server, switch-following rows show what the server takes.
+
+**For the owner to ratify at the next gate:**
+- **The menu's `openSignal` is passed in every gate state**, not only for the owner and an admin, as ADR § 2 has it. Swapping it on a change of role would itself count as a change and open the menu. It rises only from an open gate's pages.
+- **"Try again" after a failed turn-off** shows the confirm again, briefly, in its sending form ("Turning safety off…") until the answer comes. CH325's second form is the only place the design gives those words.
+- **On the concept page, decision 54 keeps open** the rename form, the Properties add form, an open row card and the values chooser: what the reader types or chooses into. A delete card still closes with its control, on every page and on the Sets and Properties tabs, unless its delete is out, it shows a lock refusal, or it shows the panel a delete's answer brought once the control had gone; a card is kept for one send (ADR 0003 Amendment 2, items 1, 2 and 5). When a kept form is cancelled while its control is locked away, focus goes to a place still drawn: the concept's title for the rename form, and the card's head for the Properties add form and row cards.
+- **An already-gone delete answer's `firmware`** is worked out when the answer is given, from the installed-firmware list as it is then, since no change entry records it.
+
 ## Linked artifacts
 
 - ADR: [`engineering-team/decisions/firmware-safety-switch/0003-explorer-follows-firmware-safety.md`](../../decisions/firmware-safety-switch/0003-explorer-follows-firmware-safety.md)
-- Test plan: (filled in after Test Design phase)
-- Review: (filled in after Review phase)
+- Test plan: [`3-explorer-switch-and-firmware-controls.test-plan.md`](./3-explorer-switch-and-firmware-controls.test-plan.md)
+- Review: [`engineering-team/reviews/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md`](../../reviews/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md)

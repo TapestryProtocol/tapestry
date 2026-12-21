@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useToast } from './ToastContext';
 import useChange from './useChange';
 
 /**
@@ -10,24 +11,43 @@ import useChange from './useChange';
  *   path         the operation's web route
  *   input        what the dry run (with dryRun: true) and the delete send
  *   outcomeOf    what an answer means: explorerChange's deleteOutcome or conceptDeleteOutcome
- *   shown        whether the control stands; an answer while it no longer does closes the card
+ *   shown        whether the control stands; a dry run's answer while it no longer does closes the card
  *   after(o, { move })  deleted or already gone: the toast, and unless move is false, the move to another page
  *   onReadStatus a 401 or a 403 goes to the gate
+ *   fallbackRef  where focus goes when the card closes and its control is not drawn: the page's title (optional)
  *
- * It returns { open, press, keep, phase, outcome, retry, confirm, titleRef, controlRef, placeRef, closeCard, phaseNow }.
- * phase is reading, confirm, sending or failed; outcome is outcomeOf's reading of the last answer.
+ * It returns { open, press, keep, phase, outcome, retry, confirm, titleRef, controlRef, placeRef, closeCard, phaseNow,
+ * stays, staysNow }. phase is reading, confirm, sending or failed; outcome is outcomeOf's reading of the last answer.
+ *
+ * A card that stays when its control goes (story firmware-safety-switch #3, review round 2; ADR firmware-safety-switch/0003
+ * Amendment 2, items 1 and 2): one whose delete is out, one that shows a lock refusal (failed, its outcome carrying
+ * `lock`), and one that shows a panel its delete's answer brought once the control had gone, until the reader closes it.
+ * `stays` says so for the render, staysNow() for an effect or an answer. A dry run's answer that comes once the control
+ * has gone closes the card, unless it is a lock refusal.
  *
  * useChange sends one call at a time and answers null to a send made while its call is out; null is never an answer
- * here. A press made while the last press's dry run is still out takes that dry run's answer (dryOut), and a second
- * "Delete {name}" while the delete is out does nothing (delOut). Once the page has gone, an answer moves no one: a
- * delete's toast still shows where the reader is, without the move and the focus; any other answer is dropped.
+ * here. Every press sends a fresh dry run (ADR tapestry-explorer-change/0007 Decision 2): one made while an earlier
+ * press's dry run is still out (dryOut) waits for it, drops its answer, then sends its own, so the card never lists an
+ * answer sent for a page that may have changed since, as the Sets tab's does (story firmware-safety-switch #3, review
+ * rounds 10 and 11, findings 31 and 33; ADR firmware-safety-switch/0003 Amendment 2, item 3). A press whose page has
+ * gone by then sends nothing (finding 32). The press is the next change, so it takes the toast away as it is pressed;
+ * the dry run it sends, at once or once the wait ends, leaves the toast as it is, so one shown while it waited stays
+ * (review round 12, finding 35). A second "Delete {name}" while the delete is out does nothing (delOut). Once
+ * the page has gone, an answer moves no one: a delete's toast still shows where the reader is, without the move and the
+ * focus; any other answer is dropped.
  */
-export default function useConfirmDelete({ path, input, outcomeOf, shown, after, onReadStatus }) {
-  const dry = useChange(path);
+export default function useConfirmDelete({ path, input, outcomeOf, shown, after, onReadStatus, fallbackRef = null }) {
+  // The press clears the toast itself (runDry), so its dry run, which may go later, leaves the toast as it is.
+  const dry = useChange(path, { keepToast: true });
+  const { clear: clearToast } = useToast();
   const del = useChange(path);
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState('reading');
   const [outcome, setOutcome] = useState(null);
+  const outcomeNow = useRef(null);
+  // Whether the outcome is the answer of a delete, or a lock refusal, that came once the control had gone: it stays.
+  const [lateAnswer, setLateAnswer] = useState(false);
+  const lateNow = useRef(false);
   const focusNext = useRef(null);
   const phaseNow = useRef('reading');
   const dryOut = useRef(null);
@@ -49,25 +69,35 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
     return () => { mounted.current = false; };
   }, []);
   const toPhase = useCallback((to) => { phaseNow.current = to; setPhase(to); }, []);
+  const toOutcome = useCallback((o, late = false) => {
+    outcomeNow.current = o;
+    lateNow.current = late;
+    setOutcome(o);
+    setLateAnswer(late);
+  }, []);
+  const staysNow = useCallback(() => phaseNow.current === 'sending'
+    || (phaseNow.current === 'failed' && (lateNow.current || (!!outcomeNow.current && !!outcomeNow.current.lock))), []);
+  const stays = phase === 'sending' || (phase === 'failed' && (lateAnswer || (!!outcome && !!outcome.lock)));
   // The card closes with nothing pending: its answers still out are dropped, and no focus move waits for it.
   const closeCard = useCallback(() => {
     run.current += 1;
     focusNext.current = null;
     setOpen(false);
-    setOutcome(null);
+    toOutcome(null);
     toPhase('reading');
-  }, [toPhase]);
+  }, [toPhase, toOutcome]);
   const shownNow = useRef(shown);
   useEffect(() => { shownNow.current = shown; }, [shown]);
 
   // Focus goes to the card's title when it opens, to the panel in its place, and back to the control when it closes:
-  // the render that draws the target moves it.
+  // the render that draws the target moves it. A card kept when its control went sends it to fallbackRef instead.
   const setFocus = (to) => { focusNext.current = to; };
   useEffect(() => {
     const to = focusNext.current;
     if (!to) return;
     const back = opener.current && opener.current.isConnected !== false ? opener : controlRef;
-    const target = { title: titleRef, place: placeRef, control: back }[to];
+    const control = !back.current && fallbackRef ? fallbackRef : back;
+    const target = { title: titleRef, place: placeRef, control }[to];
     if (target && target.current && typeof target.current.focus === 'function') {
       focusNext.current = null;
       target.current.focus();
@@ -85,27 +115,35 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
     }
     if (o.kind === 'gate') { onReadStatus(o.status); return; }
     if (o.kind === 'deleted' || o.kind === 'gone') { after(o); return; }
-    if (!shownNow.current) { closeCard(); return; }
-    setOutcome(o);
+    // Once the control has gone, a dry run's answer closes the card (Amendment 2, item 3); a delete's answer and a lock
+    // refusal stay until the reader closes it (items 1 and 2).
+    const controlGone = !shownNow.current;
+    if (controlGone && last.current !== 'delete' && !o.lock) { closeCard(); return; }
+    toOutcome(o, controlGone);
     if (o.kind === 'confirm') toPhase('confirm');
     else { toPhase('failed'); setFocus('place'); }
-  }, [outcomeOf, after, onReadStatus, closeCard, toPhase]);
+  }, [outcomeOf, after, onReadStatus, closeCard, toPhase, toOutcome]);
 
-  // One dry run out at a time: a press while one is out waits for it and takes its answer.
+  // One dry run out at a time (useChange): a press while one is out waits for it, then sends its own; the earlier
+  // press's answer is dropped by settle, its run being stale. Nothing goes once the page has gone. The press takes the
+  // toast away as it is pressed, the next change, whether or not it waits.
   const sendDry = dry.send;
   const runDry = useCallback(async () => {
     run.current += 1;
     const mine = run.current;
     last.current = 'dry';
+    clearToast();
     toPhase('reading');
-    setOutcome(null);
-    if (!dryOut.current) {
-      const out = sendDry({ ...inputNow.current, dryRun: true });
-      dryOut.current = out;
-      out.then(() => { if (dryOut.current === out) dryOut.current = null; });
+    toOutcome(null);
+    while (dryOut.current) {
+      await dryOut.current; // eslint-disable-line no-await-in-loop
+      if (mine !== run.current || !mounted.current) return;
     }
-    settle(await dryOut.current, mine);
-  }, [sendDry, settle, toPhase]);
+    const out = sendDry({ ...inputNow.current, dryRun: true });
+    dryOut.current = out;
+    out.then(() => { if (dryOut.current === out) dryOut.current = null; });
+    settle(await out, mine);
+  }, [sendDry, settle, toPhase, toOutcome, clearToast]);
 
   const sendDelete = del.send;
   const confirm = useCallback(async () => {
@@ -141,5 +179,5 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
     else runDry();
   }, [confirm, runDry]);
 
-  return { open, press, keep, phase, outcome, retry, confirm, titleRef, controlRef, placeRef, closeCard, phaseNow };
+  return { open, press, keep, phase, outcome, retry, confirm, titleRef, controlRef, placeRef, closeCard, phaseNow, stays, staysNow };
 }

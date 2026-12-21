@@ -792,6 +792,15 @@ const suites = [
   // tapestry-explorer-read #9 (ADR tapestry-explorer-read/0009): the top bar takes the design shell's look, and its
   // wordmark is the shell's home link. Stack-free: the frame and the shell rendered, the stylesheets parsed.
   { file: 'tapestry-explorer-top-bar.test.js' },
+  // firmware-safety-switch #3 (ADR firmware-safety-switch/0003): the switch and firmware's controls in the Explorer. The
+  // pure safety module (src/lib/explorerSafety.js), the change helpers' locked input and the words CH320 to CH341 are in
+  // tapestry-explorer-firmware-safety-lib.test.js (FL, FB, FW); the shared menu's extraSection and openSignal, the
+  // provider and the switch group, rendered in Node, are in tapestry-explorer-firmware-safety-menu.test.js (SM, SG). The
+  // page suites above carry the lock line and the follow on a change; S4 of tapestry-explorer-wiring.test.js allows the
+  // switch's GET and PUT; the delete answers' firmware fact is L11 of test/operations/graph/firmware-safety-locks.test.js.
+  // Stack-free.
+  { file: 'tapestry-explorer-firmware-safety-lib.test.js' },
+  { file: 'tapestry-explorer-firmware-safety-menu.test.js' },
   // tapestry-explorer-read #10: a pressed choice's count bar shows while its count reads. Stack-free: the stylesheets
   // parsed and their colours resolved in Light and in Dark.
   { file: 'tapestry-explorer-pressed-choice-bar.test.js' },

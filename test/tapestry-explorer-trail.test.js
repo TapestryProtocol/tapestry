@@ -356,6 +356,9 @@ function makeFetch(G, answers, role) {
     let a;
     if (u.pathname === CHECK) a = typeof role === 'function' ? role() : { __status: 200, body: role };
     else if (MENU[u.pathname]) a = { __status: 200, body: MENU[u.pathname]() };
+    // The Explorer's firmware safety switch reads this as it opens and on each page (story firmware-safety-switch #3,
+    // ADR firmware-safety-switch/0003 § 1); it answers as the route does with no switch set.
+    else if (u.pathname === '/api/firmware-safety') a = { __status: 200, body: { success: true, on: true, source: 'default' } };
     else if (u.pathname.startsWith(GRAPH_API)) {
       const op = u.pathname.slice(GRAPH_API.length);
       const call = { url: raw, op, query: u.searchParams, method: (init && init.method) || 'GET', index: calls.length };

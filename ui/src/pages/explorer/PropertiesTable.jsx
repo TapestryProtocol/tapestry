@@ -10,6 +10,8 @@ import ConceptChooserCard from './ConceptChooserCard';
 import ConfirmPropertyDelete from './ConfirmPropertyDelete';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
+import { useFirmwareSafety } from './FirmwareSafetyContext';
+import LockLine from './LockLine';
 import MoreList from './MoreList';
 import NewPropertyForm from './NewPropertyForm';
 import Parts from './Parts';
@@ -41,8 +43,15 @@ import useChange from './useChange';
  * explorerChange.propertiesWriter says what the card shows: on the instance's own concept (controls), "Add a property"
  * (CH7) at the right end of the card's head, CH164 under the caption for another author's rows, and on each row
  * propertyRows lets change, "Change {property}" (CH195) and "Delete {property}…" (CH161), in a sixth column and, under
- * 1024 px, under the field name; the primary property reads CH165 under its name. Firmware's concept reads CH162 and
+ * 1024 px, under the field name; the primary property reads CH165 under its name. Firmware's concept reads CH335 and
  * another author's CH163, with no control. Any other reader, and a writer while the facts read, sees the table as before.
+ *
+ * Firmware safety (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 §§ 3 and 6): the concept's firmware
+ * fact counts only while the safety context reads `locked`. Then CH335 stands under the caption in a LockLine, followed
+ * by CH330 for the owner or CH331 for an admin; with safety off the writer's controls show, as on the instance's own.
+ * A form opened with safety off (the add form, a change card, the values chooser) stays open with what was typed when
+ * safety comes back on (ADR § 4, decision 54), so its gate is the writer computed with `locked: false`; its save then
+ * meets the lock. The confirm card follows its control, as a word's does.
  *
  * One thing opens at a time: the form of a new property (NewPropertyForm) above the table, or a row's change card
  * (ChangePropertyCard) or confirm card (ConfirmPropertyDelete) in a row of its own under the property's row. Opening
@@ -112,10 +121,14 @@ export default function PropertiesTable() {
   const name = concept.name || WORDS.X84;
   const { read, facts, author, reread } = useProperties(concept, role, onReadStatus);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
-  const writer = facts && author ? propertiesWriter({ role, authorAs: author.as, firmware: facts.firmware === true }) : 'none';
+  const { locked } = useFirmwareSafety();
+  const writer = facts && author ? propertiesWriter({ role, authorAs: author.as, firmware: facts.firmware === true, locked }) : 'none';
   const controls = writer === 'controls';
+  // Decision 54 (ADR firmware-safety-switch/0003 § 4): the gate for a form that is already open.
+  const formsStay = !!(facts && author) && propertiesWriter({ role, authorAs: author.as, firmware: facts.firmware === true, locked: false }) === 'controls';
   const models = useMemo(() => (controls ? propertyRows(read.rows, facts) : {}), [controls, read.rows, facts]);
-  const groups = useMemo(() => (controls ? facts.properties.filter((p) => p.type === 'object' && Array.isArray(p.path)).sort(byPath).map((p) => ({ property: p.property, name: p.name })) : []), [controls, facts]);
+  // The add form's "where it goes" (CH171) is the open form's, so it takes the form's gate (decision 54).
+  const groups = useMemo(() => (formsStay ? facts.properties.filter((p) => p.type === 'object' && Array.isArray(p.path)).sort(byPath).map((p) => ({ property: p.property, name: p.name })) : []), [formsStay, facts]);
   // A choice or a stop on its way (ADR 0016 Decision 8): { key, kind: 'choose' | 'stop', source, rowsAt }, held until the
   // reads after its answer land (rowsAt, the rows drawn when the answer came); and the refusal at the top of the card.
   const enumerate = useChange(ENUMERATE);
@@ -150,7 +163,11 @@ export default function PropertiesTable() {
     if (to.kind === 'add') node = addControl.current;
     else if (to.kind === 'head') node = head.current;
     else node = COPIES.map((c) => ctl.current.get([to.kind, to.key, c].join(String.fromCharCode(0)))).find((n) => n && n.offsetParent) || null;
-    if (node) { focusTo.current = null; node.focus(); }
+    // A form kept open while safety came back on (decision 54) closes with no control drawn to return to: the card's
+    // head takes focus, as ConceptHead's title does. The target is used up either way, so no control drawn later takes it.
+    if (!node) node = head.current;
+    focusTo.current = null;
+    if (node) node.focus();
   });
   const isOpen = (kind, key) => !!open && open.kind === kind && open.key === key;
   const isGoing = (key) => !!going && going.key === key;
@@ -376,8 +393,27 @@ export default function PropertiesTable() {
     return own;
   }, [link, openListFromTable, concept.key, name, rows, view, spec, controls, models, open, going]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A confirm card closes when its control goes, as a word's does, so it never comes back holding an old dry run (story
+  // firmware-safety-switch #3, review round 1; ADR firmware-safety-switch/0003 § 4). Amendment 2 (review round 2): one
+  // that shows a lock refusal stays until Esc; one whose delete is out when its control goes is held, and stays until
+  // its answer and then, with any panel the answer brings, until Esc. Any other closes, and moves no focus (item 3).
+  const deleteKept = !!open && open.kind === 'delete' && (open.phase === 'deleting' || (open.phase === 'failed' && (open.lock || open.held)));
+  useEffect(() => {
+    if (!open || open.kind !== 'delete') return;
+    // The control is back: a delete still out is no longer held, so an answer met while the control is drawn follows
+    // item 3 (review round 3, finding 18); it is held again if the control goes again. A panel a held delete's answer
+    // brought stays held until Esc (item 2; review round 4, nit 20). So a card is kept for one send (item 5): a new
+    // card is a new `open`, and a retry sent with the control drawn reads 'deleting' here and drops the mark (review
+    // round 5, findings 23 and 24).
+    if (controls) {
+      if (open.held && open.phase === 'deleting') setOpen((o) => (o && o.kind === 'delete' && o.key === open.key ? { ...o, held: false } : o));
+      return;
+    }
+    if (open.phase === 'deleting' && !open.held) setOpen((o) => (o && o.kind === 'delete' && o.key === open.key ? { ...o, held: true } : o));
+    else if (!deleteKept) setOpen(null);
+  }, [controls, open, deleteKept]);
   // A row's card, in a row of its own under the property's row (Decision 6), its one cell spanning every column.
-  const rowAfter = controls && open && open.kind !== 'add' ? (row, colSpan) => {
+  const rowAfter = open && open.kind !== 'add' && (open.kind === 'delete' ? controls || deleteKept : formsStay) ? (row, colSpan) => {
     if (row.tapestryKey !== open.key) return null;
     return (
       <tr key={`${open.kind}:${open.key}:card`} className="explorer-row-card">
@@ -427,16 +463,17 @@ export default function PropertiesTable() {
         onKeep={() => closeTo({ kind: 'delete', key: open.key })}
         onReadStatus={onReadStatus}
         onReread={reread}
+        onPhase={(phase, lock) => setOpen((o) => (o && o.kind === 'delete' && o.key === open.key && (o.phase !== phase || o.lock !== lock) ? { ...o, phase, lock } : o))}
       />
     );
   };
 
-  // The line under the caption: firmware's concept (CH162), another author's (CH163), or another author's rows (CH164).
+  // The line under the caption: firmware's concept (CH335, in a LockLine), another author's (CH163), or another author's
+  // rows (CH164).
   const lines = [];
-  if (writer === 'firmware') lines.push(fill(WORDS.CH162, { concept: name }));
   if (writer === 'not-own') lines.push(fill(WORDS.CH163, { author: authorWords(author, WORDS), concept: name }));
   if (controls) { const theirs = theirsLine(read.rows, WORDS); if (theirs) lines.push(theirs); }
-  const addOpen = controls && !!open && open.kind === 'add';
+  const addOpen = formsStay && !!open && open.kind === 'add';
 
   let body = null;
   let notes = [];
@@ -477,6 +514,7 @@ export default function PropertiesTable() {
           <button ref={addControl} type="button" className="explorer-text-control body-small" onClick={() => { setFocusTo(null); setFailure(null); setOpen({ kind: 'add' }); }}>{WORDS.CH7}</button>
         ) : null}
       </div>
+      {writer === 'firmware' ? <p className="body-small explorer-properties-note"><LockLine sentence={fill(WORDS.CH335, { concept: name })} /></p> : null}
       {lines.map((l, i) => <p key={i} className="body-small explorer-properties-note">{boldWords(l)}</p>)}
       {failure ? (
         <div className="explorer-properties-failure">

@@ -96,6 +96,97 @@
  * rule. Depends on story 15 (Loom A12.6, not yet on staging): the words CH144 (the Plural label), CH149, CH153 and
  * CH154, read lazily so a test fails at the feature first; lookup-name's of=concepts; ChangeForm's className and
  * ChangeFailure's sentence; Toast's tick.
+ *
+ * Story firmware-safety-switch #3, the switch and firmware's controls in the Explorer
+ * (engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md; ADR
+ * firmware-safety-switch/0003; plan 3-explorer-switch-and-firmware-controls.test-plan.md, "Existing suites: new cases
+ * and re-aims"), adds three cases on set, firmware's concept. open() takes o.safety: the stand-in for ExplorerPage then
+ * wraps its outlet in FirmwareSafetyContext.Provider with the value { ...DEFAULT_SAFETY, ...o.safety }, loading
+ * FirmwareSafetyContext.jsx only then, and resafe(p, next) gives the provider a new value, as its state changes, with
+ * the page kept mounted. A case with no safety value runs as before: the default context, locked. The fake's dry run
+ * carries `firmware` only where a case asks for it (withFirmware).
+ *   RS1  with safety off, set's title row holds "Rename set" and "Delete set…", for the owner and an admin; with no
+ *        safety value, neither
+ *   RS2  with safety off, Delete set…'s card, on a dry run answering firmware: true, holds CH341's second form with the
+ *        concept bold, after the list and before CH58; a dry run answering firmware: false holds no CH341
+ *   RS3  set's page rendered locked, then with locked false and version 1: the two controls appear in place, and no
+ *        second list-concepts read is sent
+ *   RS4  set's rename form, opened with safety off and typed into, stays open with what was typed when safety comes
+ *        back on (locked, version 2); the title row loses its controls, and nothing is sent (ADR § 4, "An open form is
+ *        never closed by a change"; guide decision 54)
+ *
+ * EXPECTED NOW (pre-implementation): RS1 to RS3 fail at the missing FirmwareSafetyContext.jsx, which a case that passes
+ * a safety value loads. RS1's first half, set with no safety value, holds now, as RD2 does. Every RD case passes, run
+ * with no safety value. RS4, added after RS1 to RS3 were built, fails at the form: ConceptHead draws the rename form
+ * only while the title row shows "Rename set", so the form closes as safety comes back on.
+ *
+ * Story 3's review round 1 (findings 1 and 8; ADR firmware-safety-switch/0003 § 5's table, "ChangeFailure,
+ * propertyFailure": CH339) re-aims RD18's "any other" sample to not-own-concept, since a firmware lock now reads its
+ * lock sentence, and adds three cases. A lock panel reads, in LockLine's root (.explorer-lock-line), the sentence, then
+ * CH340 only for a change sent while the page read safety off, then CH330 as a button for the owner or CH331 as text for
+ * an admin; with no CH54, no CH53 and no "Try again". recheck is a spy that counts its calls.
+ *   RS5  set's rename refused firmware-concept: a save sent after safety came back on (the form kept, as RS4) reads,
+ *        under CH43, CH339's second form, the concept bold, then CH330, with no CH340, and recheck is not called; a save
+ *        sent while the page read safety off reads CH339, then CH340, then CH330 for the owner or CH331 for an admin,
+ *        and recheck is called once
+ *   RS6  the confirm card's dry run refused firmware-concept, in the card's place under CH50: cat's, sent while the
+ *        page read safety on, CH339's second form then CH330, with no CH340 and no recheck; set's, sent with safety
+ *        off, CH339, then CH340, then CH330 for the owner or CH331 for an admin, and recheck once
+ *   RS7  set's confirm card, open with safety off, closes when safety comes back on and its control goes: once safety is
+ *        off again no card stands, "Delete set…" reads closed, and no second dry run is sent
+ *
+ * EXPECTED NOW (review round 1, before its fixes): RS5 and RS6 fail at the panel, which reads CH54 with the code under
+ * CH53 and no lock line; RS7 fails at the card, which comes back with its old dry run when safety goes off again. RD18
+ * passes, re-aimed.
+ *
+ * Story 3's review round 2 (finding 15; ADR firmware-safety-switch/0003 Amendment 2, items 1, 2 and 4) adds two cases
+ * whose recheck turns the switch: relock() counts its calls and, once the re-read's round trip is over (a timer), gives
+ * the safety value locked with its version raised, as FirmwareSafetyProvider does when the switch came on elsewhere, so
+ * the page follows. attachRefs now clears a ref whose element left the tree, as React does.
+ *   RS8  set's confirm card, its dry run refused firmware-concept while the page read safety off: the re-read answers
+ *        locked and "Delete set…" goes, and the card and its lock panel still stand under CH50: CH339's second form,
+ *        CH340, then CH330 for the owner or CH331 for an admin. Esc closes it; focus goes to the title (tabIndex -1),
+ *        the control stays gone, and nothing is sent
+ *   RS9  set's delete, sent while the page read safety off, is out when safety comes on and "Delete set…" goes: the card
+ *        stays; the delete's answer decides (Amendment 2, item 2): refused firmware-concept, the card shows the same lock
+ *        panel; a 500, CH52 with Try again; either stays till Esc, which closes it with focus on the title, and nothing
+ *        is sent
+ *   RS10 (review round 6, finding 25) set's delete, out as safety comes on and still out when it goes off again,
+ *        answers a 500 with "Delete set…" drawn; safety on closes the card, moving no focus (Amendment 2, items 3 and 5).
+ *        Review round 8 (finding 29) adds a last step: once safety is off again and the control is back, no card
+ *        stands: the card showing the 500 was closed, not hidden (item 3)
+ *   RS11 (review round 9, finding 30) set's card, reading its dry run, closes when safety comes on, moving no focus;
+ *        once safety is off again, and once the held dry run answers, no card stands and no second dry run has gone:
+ *        closed, not hidden (item 3)
+ *   RS12 (review round 10, finding 31) set's card closes with its control while its dry run is out; safety goes off
+ *        again; a press runs a new dry run, whose answer the card lists, and the old one's answer, a lock refusal, is
+ *        dropped (item 3: "a later press runs a new dry run")
+ *   RS13 (review round 11, finding 33) set's card, closed by the reader while its dry run is out; safety on, then off
+ *        again; a press runs a new dry run once that one answers, the card lists it, and the old answer, a lock
+ *        refusal, is dropped (one rule for every press)
+ *   RS14 (review round 11, finding 32) a press waiting for an old dry run sends nothing once the reader has left
+ *        set's page: the toast a rename of cat shows on cat's page stays, and no second dry run for set goes
+ *   RS15 (review round 12, finding 35) a press that waits for the dry run out takes the toast away as it is pressed;
+ *        a toast shown while it waits (a stand-in, through the harness's hand on the toast) stays once its own dry run
+ *        goes, and the card lists that dry run's answer
+ *   RS16 (review round 12, finding 36) set's card opened three times while the first dry run is out: one new dry run
+ *        once it answers, the last press's
+ *
+ * EXPECTED NOW (review round 2, before its fixes): RS8 fails at the panel, which goes with its control once the page
+ * follows the re-read; RS9 fails at the card, which is hidden while its delete is out once its control goes, and closed
+ * when its answer comes.
+ * RS10 (review round 6) passes: it pins a path the shared hook already took, which no case covered. It fails with a
+ * delete's answer kept whether or not the control is drawn when it comes. Its last step (review round 8) passes too: it
+ * fails with a card showing a failure hidden, not closed, when its control goes.
+ * RS11 (review round 9) passes: it fails with a card reading its dry run hidden, not closed, when its control goes.
+ * EXPECTED NOW (review round 10, before its fix): RS12 fails: the press takes the old dry run's answer and sends none of
+ * its own, so the card shows the old lock refusal with safety off.
+ * EXPECTED NOW (review round 11, before its fix): RS13 fails: the press takes the old dry run's answer, so the card
+ * shows the old lock refusal; RS14 fails: once the old dry run answers, the press sends its own for set from cat's page,
+ * and starting it clears cat's toast.
+ * EXPECTED NOW (review round 12, before its fix): RS15 fails: the waiting press leaves the toast until its dry run
+ * goes, then takes away the one shown while it waited. RS16 passes and stands as a guard: it fails when a press that a
+ * later one replaced still sends once the wait ends.
  */
 
 const fs = require('fs');
@@ -110,6 +201,9 @@ const CSS = path.join(EXPLORER, 'explorer.css');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const DRAWING = path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/RenameDeleteConcept.dc.html');
 const ADR = 'ADR tapestry-explorer-change/0011';
+// Story firmware-safety-switch #3: the safety context, loaded only by a case that passes a safety value.
+const SAFETY_CONTEXT = path.join(EXPLORER, 'FirmwareSafetyContext.jsx');
+const SAFETY_ADR = 'ADR firmware-safety-switch/0003';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
 const NL = String.fromCharCode(10);
@@ -279,6 +373,15 @@ function deleteAnswer(G, call) {
   G.concepts.delete(c.key);
   return ok({ outcome: 'deleted', ...base, change: change(G, 'graph delete-concept') });
 }
+/**
+ * delete-concept's answer with the fact firmware-safety-switch #3 adds to it (ADR firmware-safety-switch/0003 § 6,
+ * "CH341"): `firmware`, whether the concept is one of firmware's own, on a dry run too. A case passes it as
+ * answers: { dry: withFirmware(true) }; the fake's own answer leaves it out, as today's operation does.
+ */
+const withFirmware = (firmware) => () => (G, call) => {
+  const a = deleteAnswer(G, call);
+  return a.body && a.body.success ? { ...a, body: { ...a.body, data: { ...a.body.data, firmware } } } : a;
+};
 const goneAnswer = (G) => ok({
   outcome: 'already-gone', concept: { conceptHeader: 'tk-cat', name: 'cat', slug: 'feline', key: 'cat', address: `39998:${AUTHOR}:feline` },
   nodes: [], missing: [], doubled: [], relationships: [], counts: { nodes: 0, tags: 0, relationships: 0 }, reasons: [], letters: [], caches: [], deletion: { id: 'tk-change-0' }, note: SECRET, change: null,
@@ -718,6 +821,18 @@ async function pause(p, ms = PAUSE_MS) { await new Promise((r) => setTimeout(r, 
 
 /** Give each ref a node; focus() records the element it was given to, in p.focused. */
 function attachRefs(p, tree) {
+  // Review round 2 of firmware-safety-switch #3 (finding 15), as round 1 did in the properties suite: a ref whose element
+  // left the tree is cleared first, as React clears it in a browser: an object ref's current goes to null, and a callback
+  // ref is called with null. Without this, a control no longer drawn keeps its node, and focus sent to it could not be
+  // seen to go nowhere.
+  const now = all(tree, (y) => y.props && y.props.ref).map((y) => y.props.ref);
+  const still = new Set(now);
+  for (const r of p.refsHeld || []) {
+    if (still.has(r)) continue;
+    if (typeof r === 'function') r(null);
+    else if (r && typeof r === 'object') r.current = null;
+  }
+  p.refsHeld = now;
   for (const x of all(tree, (y) => y.props && y.props.ref)) {
     const node = {
       scrollHeight: 20, clientHeight: 20, offsetHeight: 20, scrollWidth: 300, clientWidth: 300, scrollTop: 0, scrollLeft: 0,
@@ -758,8 +873,18 @@ async function open(o = {}) {
     const h = p.env.h;
     const { Outlet } = ref.routerModule;
     const context = { onReadStatus: (s) => { p.status.push(s); }, role: o.role === undefined ? 'owner' : o.role };
+    // firmware-safety-switch #3: o.safety wraps the outlet in ExplorerPage's safety context; with none, nothing loads.
+    const safety = o.safety === undefined ? null : loadSafety(p.env);
     // The stand-in for ExplorerPage: it passes the role and holds the toast.
-    function ExplorerShell() { return h(ToastProvider, null, h(Outlet, { context })); }
+    // A hand on the toast, standing in for a change made elsewhere on the page: p.toaster.show(toast) (story
+    // firmware-safety-switch #3, review round 12, finding 35). It draws nothing.
+    function ToastHand() { p.toaster = toast.useToast(); return null; }
+    function ExplorerShell() {
+      if (!safety) return h(ToastProvider, null, h(ToastHand), h(Outlet, { context }));
+      const [value, setValue] = ref.React.useState(() => ({ ...safety.DEFAULT_SAFETY, ...o.safety }));
+      p.setSafety = (next) => setValue({ ...safety.DEFAULT_SAFETY, ...next });
+      return h(ToastProvider, null, h(ToastHand), h(safety.Context.Provider, { value }, h(Outlet, { context })));
+    }
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
     await calm(p);
@@ -770,6 +895,27 @@ async function open(o = {}) {
     throw err;
   }
 }
+/** FirmwareSafetyContext.jsx's context and default, for a case that passes a safety value (plan, "Names this plan fixes"). */
+function loadSafety(env) {
+  assert(fs.existsSync(SAFETY_CONTEXT), `ui/src/pages/explorer/FirmwareSafetyContext.jsx does not exist yet, so the stand-in for ExplorerPage cannot hold a safety value (${SAFETY_ADR} § 1)`);
+  let mod;
+  try { mod = env.load(SAFETY_CONTEXT); } catch (err) { throw new Error(`ui/src/pages/explorer/FirmwareSafetyContext.jsx did not load in the render harness, so the stand-in for ExplorerPage cannot hold a safety value (${SAFETY_ADR} § 1): ${firstLine(err.message)}`); }
+  const Context = mod && mod.FirmwareSafetyContext;
+  const DEFAULT_SAFETY = mod && mod.DEFAULT_SAFETY;
+  assert(Context && Context.Provider, `FirmwareSafetyContext.jsx exports FirmwareSafetyContext, the React context pages read (${SAFETY_ADR} § 1); got ${show(mod && Object.keys(mod))}`);
+  assert(DEFAULT_SAFETY && typeof DEFAULT_SAFETY === 'object', `FirmwareSafetyContext.jsx exports DEFAULT_SAFETY, the value with no provider (${SAFETY_ADR} § 1); got ${show(mod && Object.keys(mod))}`);
+  return { Context, DEFAULT_SAFETY };
+}
+/** Give the safety context a new value, { ...DEFAULT_SAFETY, ...next }, as the provider's state changes, and let the page
+ *  draw again. The renderer keeps every hook by its place, so the page stays mounted, as under ExplorerPage. */
+async function resafe(p, next) {
+  assert(typeof p.setSafety === 'function', 'the case passed a safety value, so the stand-in can give it a new one');
+  p.setSafety(next);
+  await calm(p);
+  return p.env.tree;
+}
+/** "Unlocked" in the plan: safety read off, for this role. */
+const unlocked = (role, more = {}) => ({ locked: false, on: false, role, ...more });
 async function calm(p) {
   await p.env.settle();
   await new Promise((r) => setTimeout(r, 2));
@@ -1328,7 +1474,8 @@ test('RD18: protected-concept reads CH47; a 500 and a failed fetch CH52 with Try
       if (!nameInput(p) && !toastOf(p.env.tree)) wrong.push(`${what}: then renamed`);
     });
   }
-  await withPage({ answers: { update: refused(409, 'firmware-concept', { input: 'concept' }) } }, async (p) => {
+  // Not a firmware lock: since firmware-safety-switch #3's review round 1, a lock refusal reads its lock sentence (RS5).
+  await withPage({ answers: { update: refused(409, 'not-own-concept', { input: 'concept' }) } }, async (p) => {
     await rename(p, 'barn cat', undefined, 'RD18');
     const panel = panelOf(renameForm(p.env.tree));
     if (!panel || !panel.words.includes(one('CH54'))) { wrong.push(`any other: CH54; got ${show(panel && panel.words)}`); return; }
@@ -1337,7 +1484,7 @@ test('RD18: protected-concept reads CH47; a 500 and a failed fetch CH52 with Try
     if (!more) { wrong.push(`any other: "${words('CH53')[0]}"`); return; }
     await press(p, more, 'CH53');
     const after = panelOf(renameForm(p.env.tree));
-    if (!after || !monoTexts(after.alert).includes('firmware-concept')) wrong.push('any other: its code in mono, alone');
+    if (!after || !monoTexts(after.alert).includes('not-own-concept')) wrong.push('any other: its code in mono, alone');
     if (secretShown(p.env.tree)) wrong.push('any other: none of the operation\'s words');
   });
   await withPage({ answers: { update: R401 } }, async (p) => {
@@ -1676,6 +1823,565 @@ test('RD28: explorer.css draws the three new classes to the drawing\'s values, i
   if (colors.length) wrong.push(`the new rules use tokens alone; got ${show(colors)}`);
   if (/transition|animation/.test(mine)) wrong.push('no motion in the new rules');
   assert(wrong.length === 0, `RD28 (${ADR} Decision 12; RenameDeleteConcept.dc.html lines 33 to 78): ${wrong.join('; ')}`);
+});
+
+// ── RS1 to RS3: firmware's concept follows the safety switch (story firmware-safety-switch #3) ──────────────────────
+
+/** The deepest visible element whose words are `s`. */
+function textNode(scope, s) {
+  const hits = scope ? visibleAll(scope, (x) => flat(vtext(x)) === s) : [];
+  return hits.find((x) => !hits.some((y) => y !== x && contains(x, y))) || null;
+}
+const FIRMWARE_SET = conceptPath('tk-set');
+const setControls = () => [fill(one('CH12'), { concept: 'set' }), fill(one('CH13'), { concept: 'set' })];
+
+test('RS1: with safety off, firmware\'s concept shows "Rename set" and "Delete set…" on its title row, for the owner and an admin; with no safety value it shows neither', async () => {
+  const wrong = [];
+  const want = setControls();
+  // The guard, as RD2 holds it: with no safety value (the default context, locked), firmware's concept shows neither.
+  await withPage({ at: FIRMWARE_SET }, async (p) => {
+    const row = calls(p, 'page')[0];
+    if (!visibleAll(p.env.tree, (x) => x.type === 'h1' && flat(vtext(x)) === 'set').length) wrong.push('with no safety value: the page shows set\'s head');
+    if (!row || row.query.get('identity') !== 'true') wrong.push('with no safety value: the page read asks identity=true, so the row carries firmware and authorAs');
+    if (headControls(p.env.tree).length) wrong.push(`with no safety value (locked): no control; got ${show(headControls(p.env.tree))}`);
+  });
+  for (const role of ['owner', 'admin']) {
+    await withPage({ at: FIRMWARE_SET, role, safety: unlocked(role) }, async (p) => {
+      if (!visibleAll(p.env.tree, (x) => x.type === 'h1' && flat(vtext(x)) === 'set').length) { wrong.push(`${role}, safety off: the page shows set's head`); return; }
+      const got = headControls(p.env.tree);
+      if (show(got) !== show(want)) wrong.push(`${role}, safety off: ${show(want)} (CH12, CH13), the controls an own concept shows; got ${show(got)}`);
+      const box = controlsBox(p.env.tree);
+      if (got.length && (!box || !renameControl(p.env.tree, 'set') || !contains(box, renameControl(p.env.tree, 'set')))) wrong.push(`${role}, safety off: the controls stand in div.explorer-title-controls, as cat's do`);
+      if (writes(p).length) wrong.push(`${role}, safety off: no write as the page opens; got ${show(writes(p).map((c) => c.op))}`);
+    });
+  }
+  assert(wrong.length === 0, `RS1 (story AC-6; ${SAFETY_ADR} § 3, conceptControls(role, row, locked): firmware's row with authorAs assistant, unlocked, gives rename and delete): ${wrong.join('; ')}`);
+});
+
+test('RS2: with safety off, the confirm card for deleting firmware\'s concept holds CH341\'s second form, the concept bold, after the list and before CH58; a dry run answering firmware: false holds no CH341', async () => {
+  const wrong = [];
+  const [forNode, forConcept] = words('CH341');
+  const sentence = plain(fill(forConcept, { concept: 'set' }));
+  const anyForm = [sentence, plain(fill(forNode, { name: 'set' }))];
+  for (const firmware of [true, false]) {
+    await withPage({ at: FIRMWARE_SET, safety: unlocked('owner'), answers: { dry: withFirmware(firmware) } }, async (p) => {
+      const what = `firmware: ${firmware}`;
+      const card = await openCard(p, 'set', `RS2 (${what})`);
+      const d = calls(p, 'dry');
+      if (d.length !== 1 || show(d[0].body) !== show({ concept: 'tk-set', dryRun: true })) wrong.push(`${what}: one dry run of { concept: tk-set, dryRun: true }; got ${show(d.map((c) => c.body))}`);
+      if (!card) { wrong.push(`${what}: the press opens the confirm card, explorer-confirm-card`); return; }
+      const words58 = textNode(card, one('CH58'));
+      if (!words58) wrong.push(`${what}: CH58 stands in the card`);
+      if (!firmware) {
+        if (anyForm.some((s) => flat(vtext(card)).includes(s))) wrong.push(`${what}: no CH341, since the dry run says the concept is not firmware's own; got ${show(flat(vtext(card)))}`);
+        return;
+      }
+      const line = textNode(card, sentence);
+      if (!line) { wrong.push(`${what}: the card holds CH341's second form, for a concept: ${show(sentence)}; got ${show(flat(vtext(card)))}`); return; }
+      // The concept form holds the node form word for word, so look for the node form in what is left once the concept form is taken out.
+      if (flat(vtext(card)).split(sentence).join('').includes(anyForm[1])) wrong.push(`${what}: not CH341's first form, which is for a node or a set`);
+      const want = boldParts(fill(forConcept, { concept: 'set' }));
+      if (show(bolds(line)) !== show(want)) wrong.push(`${what}: the concept is bold in CH341, as the words file marks it: ${show(want)}; got ${show(bolds(line))}`);
+      const items = visibleAll(card, (x) => x.type === 'li');
+      if (!items.length) wrong.push(`${what}: the card lists what goes (set's superset at least)`);
+      else if (!before(p.env.tree, items[items.length - 1], line)) wrong.push(`${what}: CH341 stands after the list`);
+      if (words58 && !before(p.env.tree, line, words58)) wrong.push(`${what}: CH341 stands before CH58`);
+      if (calls(p, 'delete').length) wrong.push(`${what}: nothing is deleted before CH59`);
+    });
+  }
+  assert(wrong.length === 0, `RS2 (story AC-7; ${SAFETY_ADR} § 6, "CH341": the confirm card reads the dry run's firmware): ${wrong.join('; ')}`);
+});
+
+test('RS3: firmware\'s concept rendered locked, then with locked false and version 1, gains "Rename set" and "Delete set…" in place, with no second list-concepts read', async () => {
+  await withPage({ at: FIRMWARE_SET, safety: { role: 'owner' } }, async (p) => {
+    const wrong = [];
+    assert(visibleAll(p.env.tree, (x) => x.type === 'h1' && flat(vtext(x)) === 'set').length, 'RS3: the page shows set\'s head (the path under test ran)');
+    if (headControls(p.env.tree).length) wrong.push(`locked (version 0): no control; got ${show(headControls(p.env.tree))}`);
+    const listReads = () => p.f.calls.filter((c) => c.op === 'list-concepts').length;
+    const readsBefore = listReads();
+    await resafe(p, unlocked('owner', { version: 1 }));
+    const got = headControls(p.env.tree);
+    if (show(got) !== show(setControls())) wrong.push(`after the switch turns off: ${show(setControls())} (CH12, CH13), with no reload; got ${show(got)}`);
+    if (listReads() !== readsBefore) wrong.push(`no second list-concepts read: the title row combines the row's firmware fact with locked on the client (${SAFETY_ADR} § 3); got ${listReads() - readsBefore} more`);
+    if (!visibleAll(p.env.tree, (x) => x.type === 'h1' && flat(vtext(x)) === 'set').length) wrong.push('the page stays drawn, with no reading state');
+    if (writes(p).length) wrong.push(`no write; got ${show(writes(p).map((c) => c.op))}`);
+    assert(wrong.length === 0, `RS3 (story AC-5; ${SAFETY_ADR} § 1, the context's locked and version, and § 3): ${wrong.join('; ')}`);
+  });
+});
+
+test('RS4: set\'s rename form, opened with safety off and typed into, stays open with what was typed when safety comes back on', async () => {
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    const wrong = [];
+    await openRename(p, 'set', 'RS4');
+    await type(p, nameInput(p), 'collection');
+    await type(p, pluralInput(p), 'collections');
+    assert(nameInput(p) && nameInput(p).props.value === 'collection', `RS4: Name takes the typing (the path under test ran); got ${show(nameInput(p) && nameInput(p).props.value)}`);
+    await resafe(p, { role: 'owner', version: 2 });
+    if (!renameForm(p.env.tree)) wrong.push('the rename form stays open when safety comes back on');
+    else {
+      if (!nameInput(p) || nameInput(p).props.value !== 'collection') wrong.push(`Name keeps what was typed, collection; got ${show(nameInput(p) && nameInput(p).props.value)}`);
+      if (!pluralInput(p) || pluralInput(p).props.value !== 'collections') wrong.push(`Plural keeps what was typed, collections; got ${show(pluralInput(p) && pluralInput(p).props.value)}`);
+    }
+    if (headControls(p.env.tree).length) wrong.push(`the title row loses its controls, as for firmware's concept with safety on (guide, "With safety off", P5); got ${show(headControls(p.env.tree))}`);
+    if (writes(p).length) wrong.push(`nothing is sent; got ${show(writes(p).map((c) => c.op))}`);
+    assert(wrong.length === 0, `RS4 (story AC-5; ${SAFETY_ADR} § 4, "An open form is never closed by a change"; guide decision 54): ${wrong.join('; ')}`);
+  });
+});
+
+// ── RS5 to RS7: a lock that refuses, and a card that closes with its control (story 3's review round 1) ─────────────
+
+/** A spy for the context's recheck: a function that counts its calls. */
+function spy() { const f = () => { f.calls += 1; }; f.calls = 0; return f; }
+const squash = (s) => String(s).replace(/\s+/g, '');
+const LOCK_CONCEPT = refused(409, 'firmware-concept', { input: 'concept' });
+/**
+ * What is wrong with a lock refusal's panel, or null (ADR firmware-safety-switch/0003 §§ 5 and 6; guide, "A lock that
+ * refuses"): in LockLine's root, the sentence `template` filled with `values`, then CH340 only when `ch340`, then CH330
+ * as the line's one control, a button type="button", for the owner, or CH331 as text for an admin, and nothing else; its
+ * bold as the words file marks it; and no CH54, no CH53 and no "Try again" in the panel.
+ */
+function lockPanelWrong(alert, template, values, { role = 'owner', ch340 = false } = {}) {
+  if (!alert) return 'no panel with the role alert';
+  const sentence = plain(fill(template, values));
+  const lines = visibleAll(alert, (x) => hasClass(x, 'explorer-lock-line'));
+  const line = lines.find((x) => squash(vtext(x)).startsWith(squash(sentence)));
+  if (!line) return `a lock line (.explorer-lock-line, ${SAFETY_ADR} § 6) reading ${show(sentence)}; lock lines here: ${show(lines.map((x) => flat(vtext(x))))}; the panel reads ${show(flat(vtext(alert)))}`;
+  const out = [];
+  const parts = [sentence, ...(ch340 ? [one('CH340')] : []), role === 'admin' ? one('CH331') : one('CH330')];
+  if (squash(vtext(line)) !== parts.map(squash).join('')) out.push(`the lock line reads the sentence${ch340 ? ', then CH340' : ''}, then ${role === 'admin' ? 'CH331' : 'CH330'}, and nothing else: ${show(parts.join(' '))}; got ${show(flat(vtext(line)))}`);
+  const bs = buttonsIn(line);
+  if (role === 'admin' && bs.length) out.push(`an admin's CH331 is plain text, with no control; got ${show(bs.map(nameOf))}`);
+  if (role !== 'admin' && (bs.length !== 1 || nameOf(bs[0]) !== one('CH330') || bs[0].props.type !== 'button')) out.push(`the owner's CH330 is the line's one control, a button type="button"; got ${show(bs.map((b) => [b.props.type, nameOf(b)]))}`);
+  const bold = boldParts(fill(template, values));
+  if (show(bolds(line)) !== show(bold)) out.push(`the sentence's bold as the words file marks it: ${show(bold)}; got ${show(bolds(line))}`);
+  if (flat(vtext(alert)).includes(one('CH54'))) out.push('no CH54: the lock sentence stands in its place');
+  if (buttonNamed(alert, words('CH53')[0])) out.push(`no "${words('CH53')[0]}" (CH53)`);
+  if (retryIn(alert)) out.push(`no "${words('X33')[0]}": the same change would be refused the same way (${SAFETY_ADR} § 5)`);
+  return out.length ? out.join('; ') : null;
+}
+/** Type a new name into the open rename form and press its filled button. */
+async function saveRename(p, what) {
+  await type(p, nameInput(p), 'collection');
+  await pause(p);
+  const b = submitOf(p);
+  assert(b, `${what}: the rename form has its filled button`);
+  await press(p, b, 'the rename button');
+  return p.env.tree;
+}
+
+test('RS5: set\'s rename refused firmware-concept reads CH339\'s second form under CH43, then CH330, with CH340 and a recheck only for a save sent while the page read safety off', async () => {
+  const wrong = [];
+  const forConcept = words('CH339')[1];
+  const values = { concept: 'set' };
+  const lockWrong = (p, what, o) => {
+    if (calls(p, 'update').length !== 1) wrong.push(`${what}: guard: the save went, once; got ${calls(p, 'update').length}`);
+    const panel = panelOf(renameForm(p.env.tree));
+    if (!panel) { wrong.push(`${what}: the refusal stands in the form, role alert; the form reads ${show(renameForm(p.env.tree) && flat(vtext(renameForm(p.env.tree))))}`); return; }
+    if (panel.title !== one('CH43')) wrong.push(`${what}: under its own title, "${one('CH43')}" (CH43); got ${show(panel.title)}`);
+    const lw = lockPanelWrong(panel.alert, forConcept, values, o);
+    if (lw) wrong.push(`${what}: CH339's second form${o.ch340 ? ', then CH340' : ''}, then ${o.role === 'admin' ? 'CH331' : 'CH330'}: ${lw}`);
+  };
+  // Decision 54: the form, opened with safety off and kept as safety comes back on (RS4), sends its save while the page
+  // reads safety on.
+  const recheck = spy();
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck }), answers: { update: LOCK_CONCEPT } }, async (p) => {
+    await openRename(p, 'set', 'RS5');
+    await resafe(p, { role: 'owner', version: 2, recheck });
+    assert(renameForm(p.env.tree), 'RS5: guard: the rename form stays open as safety comes back on (RS4)');
+    const before = recheck.calls;
+    await saveRename(p, 'RS5');
+    lockWrong(p, 'sent locked', { role: 'owner', ch340: false });
+    if (recheck.calls !== before) wrong.push(`sent locked: no recheck: a lock refusal while the page reads safety on is expected (${SAFETY_ADR} § 5); it called ${recheck.calls - before} time(s)`);
+  });
+  // A save sent while the page read safety off: the switch has moved since, elsewhere.
+  for (const role of ['owner', 'admin']) {
+    const recheck2 = spy();
+    await withPage({ at: FIRMWARE_SET, role, safety: unlocked(role, { recheck: recheck2 }), answers: { update: LOCK_CONCEPT } }, async (p) => {
+      await openRename(p, 'set', 'RS5');
+      const before = recheck2.calls;
+      await saveRename(p, 'RS5');
+      lockWrong(p, `sent unlocked, ${role}`, { role, ch340: true });
+      if (recheck2.calls - before !== 1) wrong.push(`sent unlocked, ${role}: recheck once: the page had read safety off, so it reads the switch again (${SAFETY_ADR} § 5); it called ${recheck2.calls - before} time(s)`);
+    });
+  }
+  assert(wrong.length === 0, `RS5 (story AC-12; ${SAFETY_ADR} § 5, "ChangeFailure ... firmware-concept: CH339"; guide decision 54): ${wrong.join('; ')}`);
+});
+
+test('RS6: the confirm card\'s dry run refused firmware-concept reads, under CH50, CH339\'s second form then CH330, with CH340 and a recheck only for a dry run sent while the page read safety off', async () => {
+  const wrong = [];
+  const forConcept = words('CH339')[1];
+  const lockWrong = (p, what, c, o) => {
+    const panel = panelOf(p.env.tree);
+    if (!panel) { wrong.push(`${what}: the refusal stands in the card's place, role alert; the page reads ${show(flat(vtext(p.env.tree)).slice(0, 300))}`); return; }
+    if (panel.title !== fill(one('CH50'), { name: c })) wrong.push(`${what}: under the card's title, "${fill(one('CH50'), { name: c })}" (CH50); got ${show(panel.title)}`);
+    const lw = lockPanelWrong(panel.alert, forConcept, { concept: c }, o);
+    if (lw) wrong.push(`${what}: CH339's second form${o.ch340 ? ', then CH340' : ''}, then ${o.role === 'admin' ? 'CH331' : 'CH330'}: ${lw}`);
+    if (calls(p, 'delete').length) wrong.push(`${what}: nothing is deleted`);
+  };
+  // cat shows "Delete cat…" with safety on; its dry run meets a lock the page did not know of, sent while it read safety on.
+  const recheck = spy();
+  await withPage({ safety: { role: 'owner', recheck }, answers: { dry: LOCK_CONCEPT } }, async (p) => {
+    const before = recheck.calls;
+    await openCard(p, 'cat', 'RS6');
+    if (calls(p, 'dry').length !== 1) wrong.push(`sent locked: guard: the press sent one dry run; got ${calls(p, 'dry').length}`);
+    lockWrong(p, 'sent locked', 'cat', { role: 'owner', ch340: false });
+    if (recheck.calls !== before) wrong.push(`sent locked: no recheck (${SAFETY_ADR} § 5); it called ${recheck.calls - before} time(s)`);
+  });
+  for (const role of ['owner', 'admin']) {
+    const recheck2 = spy();
+    await withPage({ at: FIRMWARE_SET, role, safety: unlocked(role, { recheck: recheck2 }), answers: { dry: LOCK_CONCEPT } }, async (p) => {
+      const before = recheck2.calls;
+      await openCard(p, 'set', 'RS6');
+      lockWrong(p, `sent unlocked, ${role}`, 'set', { role, ch340: true });
+      if (recheck2.calls - before !== 1) wrong.push(`sent unlocked, ${role}: recheck once (${SAFETY_ADR} § 5); it called ${recheck2.calls - before} time(s)`);
+    });
+  }
+  assert(wrong.length === 0, `RS6 (story AC-12; ${SAFETY_ADR} § 5, "ChangeFailure ... firmware-concept: CH339"): ${wrong.join('; ')}`);
+});
+
+test('RS7: set\'s confirm card, open with safety off, closes when safety comes back on and its control goes: once safety is off again no card stands, "Delete set…" reads closed, and no second dry run is sent', async () => {
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    const wrong = [];
+    const card = await openCard(p, 'set', 'RS7');
+    assert(card && rowsOf(card).length > 0, `RS7: guard: the press opens the confirm card and it lists set's parts; got ${show(card && flat(vtext(card)))}`);
+    await resafe(p, { role: 'owner', version: 2 });
+    if (confirmCard(p.env.tree)) wrong.push('the card goes with its control as safety comes back on');
+    await resafe(p, unlocked('owner', { version: 3 }));
+    const after = confirmCard(p.env.tree);
+    if (after) wrong.push(`no card stands once safety is off again: it closed with its control, as a word's does (${SAFETY_ADR} § 4, useDeleteWord), and holds no old dry run; got ${show(flat(vtext(after)))}`);
+    const dl = deleteControl(p.env.tree, 'set');
+    if (!dl) wrong.push(`guard: "${fill(one('CH13'), { concept: 'set' })}" is back once safety is off again`);
+    else if (String(dl.props['aria-expanded']) !== 'false') wrong.push(`"${fill(one('CH13'), { concept: 'set' })}" reads closed (aria-expanded false); got ${show(dl.props['aria-expanded'])}`);
+    if (calls(p, 'dry').length !== 1) wrong.push(`no second dry run; got ${calls(p, 'dry').length}`);
+    if (calls(p, 'delete').length) wrong.push('nothing is deleted');
+    assert(wrong.length === 0, `RS7 (story AC-5; ${SAFETY_ADR} § 4, a confirm card follows its control, as useDeleteWord's does): ${wrong.join('; ')}`);
+  });
+});
+
+// ── RS8 and RS9: a card that shows a lock refusal stays (story 3's review round 2, finding 15) ───────────────────────
+
+/**
+ * A recheck that turns the switch, as FirmwareSafetyProvider's re-read does when safety came on elsewhere (review round 2,
+ * finding 15): it counts its calls and, once the re-read's round trip is over (a timer), gives the safety value locked
+ * with `version`, so the page follows. The case sets `p` once the page is open.
+ */
+function relock(role, version = 2) {
+  const f = () => {
+    f.calls += 1;
+    setTimeout(() => { if (f.p) f.p.setSafety({ role, version, recheck: f }); }, 0);
+  };
+  f.calls = 0;
+  f.p = null;
+  return f;
+}
+const pageTitle = (tree) => (titleRow(tree) ? visibleAll(titleRow(tree), (x) => x.type === 'h1')[0] || null : null);
+/**
+ * What is wrong once the kept card's lock panel stands and the reader presses Esc in it, or null (Amendment 2, item 4):
+ * the card closes, focus goes to the concept's title, which takes it (tabIndex -1), "Delete {c}…" stays gone, and
+ * nothing is sent.
+ */
+async function escToTitle(p, c, panel) {
+  const out = [];
+  const sent = writes(p).length;
+  const focused = p.focused.length;
+  await key(p, panel.alert, 'Escape', 'Esc in the lock panel');
+  if (panelOf(p.env.tree) || confirmCard(p.env.tree)) out.push('Esc closes the card');
+  const t = pageTitle(p.env.tree);
+  if (!t || t.props.tabIndex !== -1) out.push(`the title takes focus (tabIndex -1); got ${show(t && t.props.tabIndex)}`);
+  if (p.focused.length === focused || !focusedOn(p, (f) => f.type === 'h1' && flat(vtext(f)) === c)) out.push(`focus goes to the title, "${c}", as "${fill(one('CH13'), { concept: c })}" is not drawn; got ${show(lastFocus(p) && [lastFocus(p).type, flat(vtext(lastFocus(p)))])}`);
+  if (deleteControl(p.env.tree, c)) out.push(`"${fill(one('CH13'), { concept: c })}" stays gone`);
+  if (writes(p).length !== sent) out.push(`nothing is sent; got ${show(writes(p).slice(sent).map((x) => x.kind))}`);
+  return out.length ? out.join('; ') : null;
+}
+
+test('RS8: set\'s confirm card, its dry run refused firmware-concept while the page read safety off, keeps its lock panel when the re-read answers locked and "Delete set…" goes; Esc closes it, focus goes to the title, and nothing is sent', async () => {
+  const wrong = [];
+  const forConcept = words('CH339')[1];
+  for (const role of ['owner', 'admin']) {
+    const recheck = relock(role);
+    await withPage({ at: FIRMWARE_SET, role, safety: unlocked(role, { version: 1, recheck }), answers: { dry: LOCK_CONCEPT } }, async (p) => {
+      recheck.p = p;
+      await openCard(p, 'set', `RS8 ${role}`);
+      await calm(p);
+      assert(calls(p, 'dry').length === 1, `RS8 ${role}: guard: the press sent one dry run; got ${calls(p, 'dry').length}`);
+      assert(recheck.calls === 1, `RS8 ${role}: guard: the refusal, sent while the page read safety off, calls recheck once (${SAFETY_ADR} § 5); got ${recheck.calls}`);
+      assert(!deleteControl(p.env.tree, 'set'), `RS8 ${role}: guard: the re-read answers locked (version 2) and the page follows, so "${fill(one('CH13'), { concept: 'set' })}" goes; the title row reads ${show(titleRow(p.env.tree) && flat(vtext(titleRow(p.env.tree))))}`);
+      const panel = panelOf(p.env.tree);
+      if (!panel) { wrong.push(`${role}: the card and its lock panel still stand once its control has gone, until the reader closes it (${SAFETY_ADR} Amendment 2, item 1); the page reads ${show(flat(vtext(p.env.tree)).slice(0, 300))}`); return; }
+      if (panel.title !== fill(one('CH50'), { name: 'set' })) wrong.push(`${role}: under the card's title, "${fill(one('CH50'), { name: 'set' })}" (CH50); got ${show(panel.title)}`);
+      const lw = lockPanelWrong(panel.alert, forConcept, { concept: 'set' }, { role, ch340: true });
+      if (lw) wrong.push(`${role}: CH339's second form, then CH340, then ${role === 'admin' ? 'CH331' : 'CH330'}: ${lw}`);
+      const ew = await escToTitle(p, 'set', panel);
+      if (ew) wrong.push(`${role}: ${ew}`);
+      if (calls(p, 'delete').length) wrong.push(`${role}: nothing is deleted`);
+    });
+  }
+  assert(wrong.length === 0, `RS8 (story AC-12; ${SAFETY_ADR} Amendment 2, items 1 and 4; guide, "A lock that refuses"): ${wrong.join('; ')}`);
+});
+
+test('RS9: set\'s delete, sent while the page read safety off, is out when safety comes on and "Delete set…" goes: the card stays, and the panel its answer brings, a lock refusal or a 500, stands till Esc, which puts focus on the title', async () => {
+  const wrong = [];
+  const answers = [
+    { what: 'refused firmware-concept', answer: LOCK_CONCEPT },
+    { what: 'a 500', answer: R500 },
+  ];
+  for (const v of answers) {
+    const h = hold();
+    const recheck = relock('owner', 3);
+    await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck }), answers: { delete: h } }, async (p) => {
+      recheck.p = p;
+      const card = await openCard(p, 'set', `RS9 ${v.what}`);
+      assert(card && rowsOf(card).length > 0, `RS9 ${v.what}: guard: the press opens the confirm card and it lists set's parts; got ${show(card && flat(vtext(card)))}`);
+      await confirm(p, 'set', `RS9 ${v.what}`);
+      assert(calls(p, 'delete').length === 1, `RS9 ${v.what}: guard: "${fill(one('CH59'), { name: 'set' })}" sent the delete, once; got ${calls(p, 'delete').length}`);
+      await resafe(p, { role: 'owner', version: 2, recheck });
+      assert(!deleteControl(p.env.tree, 'set'), `RS9 ${v.what}: guard: safety comes on (version 2) and "${fill(one('CH13'), { concept: 'set' })}" goes`);
+      if (!confirmCard(p.env.tree)) wrong.push(`${v.what}: the card stays while its delete is out, as its control goes (${SAFETY_ADR} Amendment 2, item 2)`);
+      h.release(v.answer);
+      await calm(p);
+      await calm(p);
+      const panel = panelOf(p.env.tree);
+      if (!panel) { wrong.push(`${v.what}: the delete's answer decides, and its panel stands in the card's place, with the control gone (${SAFETY_ADR} Amendment 2, items 1 and 2); the page reads ${show(flat(vtext(p.env.tree)).slice(0, 300))}`); return; }
+      if (panel.title !== fill(one('CH50'), { name: 'set' })) wrong.push(`${v.what}: under the card's title, "${fill(one('CH50'), { name: 'set' })}" (CH50); got ${show(panel.title)}`);
+      if (v.answer === LOCK_CONCEPT) {
+        const lw = lockPanelWrong(panel.alert, words('CH339')[1], { concept: 'set' }, { role: 'owner', ch340: true });
+        if (lw) wrong.push(`${v.what}: CH339's second form, then CH340, then CH330: ${lw}`);
+      } else if (!panel.words.includes(one('CH52')) || !retryIn(panel.alert)) wrong.push(`${v.what}: CH52 with "${words('X33')[0]}"; got ${show(panel.words)}`);
+      const ew = await escToTitle(p, 'set', panel);
+      if (ew) wrong.push(`${v.what}: ${ew}`);
+      if (calls(p, 'delete').length !== 1) wrong.push(`${v.what}: one delete in all; got ${calls(p, 'delete').length}`);
+    });
+  }
+  assert(wrong.length === 0, `RS9 (story AC-12; ${SAFETY_ADR} Amendment 2, items 1, 2 and 4): ${wrong.join('; ')}`);
+});
+
+test('RS10: set\'s delete, out as safety comes on and still out when it goes off again, answers a 500 with "Delete set…" drawn: safety on closes the card and moves no focus; once safety is off again no card stands', async () => {
+  const wrong = [];
+  const h = hold();
+  const recheck = () => {};
+  const locked = (version) => ({ role: 'owner', locked: true, on: true, version, recheck });
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck }), answers: { delete: h } }, async (p) => {
+    await openCard(p, 'set', 'RS10');
+    await confirm(p, 'set', 'RS10');
+    assert(calls(p, 'delete').length === 1, `RS10: guard: "${fill(one('CH59'), { name: 'set' })}" sent the delete, once; got ${calls(p, 'delete').length}`);
+    await resafe(p, locked(2));
+    assert(!deleteControl(p.env.tree, 'set') && confirmCard(p.env.tree), `RS10: guard: safety comes on, "${fill(one('CH13'), { concept: 'set' })}" goes, and the card stays while its delete is out`);
+    await resafe(p, unlocked('owner', { version: 3, recheck }));
+    h.release(R500);
+    await calm(p);
+    await calm(p);
+    const panel = panelOf(p.env.tree);
+    assert(panel && panel.words.includes(one('CH52')) && deleteControl(p.env.tree, 'set'), `RS10: guard: the 500 (CH52) stands with the control drawn; got ${show(panel && panel.words)}`);
+    const before = p.focused.length;
+    await resafe(p, locked(4));
+    if (deleteControl(p.env.tree, 'set')) wrong.push(`guard: "${fill(one('CH13'), { concept: 'set' })}" goes once safety is on`);
+    if (confirmCard(p.env.tree) || panelOf(p.env.tree)) wrong.push(`the card, whose delete was still out when its control came back, is no longer kept, so its answer met with the control drawn closes with the control (${SAFETY_ADR} Amendment 2, items 3 and 5; review round 6, finding 25)`);
+    if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2, item 3); it moved to ${show(p.focused.slice(before).map((f) => flat(vtext(f)).slice(0, 40)))}`);
+    await resafe(p, unlocked('owner', { version: 5, recheck }));
+    await calm(p);
+    await calm(p);
+    if (!deleteControl(p.env.tree, 'set')) wrong.push(`guard: "${fill(one('CH13'), { concept: 'set' })}" comes back once safety is off again`);
+    const back = confirmCard(p.env.tree) || (panelOf(p.env.tree) && panelOf(p.env.tree).alert);
+    if (back) wrong.push(`with the control back, no card stands: the card showing the 500 was closed, not hidden (${SAFETY_ADR} Amendment 2, item 3; review round 8, finding 29); got ${show(flat(vtext(back)).slice(0, 120))}`);
+    if (calls(p, 'delete').length !== 1) wrong.push(`one delete in all; got ${calls(p, 'delete').length}`);
+  });
+  assert(wrong.length === 0, `RS10 (${SAFETY_ADR} Amendment 2, items 3 and 5; review rounds 6 and 8, findings 25 and 29): ${wrong.join('; ')}`);
+});
+
+test('RS11: set\'s confirm card, reading its dry run, closes when safety comes on and its control goes, moving no focus; once safety is off again, and once the dry run answers, no card stands and no second dry run has gone', async () => {
+  const wrong = [];
+  const h = hold();
+  const recheck = () => {};
+  const locked = (version) => ({ role: 'owner', locked: true, on: true, version, recheck });
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck }), answers: { dry: h } }, async (p) => {
+    await openCard(p, 'set', 'RS11');
+    await calm(p);
+    const card = confirmCard(p.env.tree);
+    assert(card && !buttonNamed(card, fill(one('CH59'), { name: 'set' })) && rowsOf(card).length === 0, `RS11: guard: the card stands reading its dry run, with no list and no "${fill(one('CH59'), { name: 'set' })}" (CH59); got ${show(card && flat(vtext(card)).slice(0, 120))}`);
+    const before = p.focused.length;
+    await resafe(p, locked(2));
+    await calm(p);
+    if (deleteControl(p.env.tree, 'set')) wrong.push(`guard: "${fill(one('CH13'), { concept: 'set' })}" goes once safety is on`);
+    if (confirmCard(p.env.tree) || panelOf(p.env.tree)) wrong.push(`the card, reading its dry run, closes with its control (${SAFETY_ADR} Amendment 2, item 3)`);
+    if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2, item 3); it moved to ${show(p.focused.slice(before).map((f) => flat(vtext(f)).slice(0, 40)))}`);
+    await resafe(p, unlocked('owner', { version: 3, recheck }));
+    await calm(p);
+    if (!deleteControl(p.env.tree, 'set')) wrong.push(`guard: "${fill(one('CH13'), { concept: 'set' })}" is back once safety is off again`);
+    const back = confirmCard(p.env.tree) || (panelOf(p.env.tree) && panelOf(p.env.tree).alert);
+    if (back) wrong.push(`with the control back, no card stands: the card reading its dry run was closed, not hidden (${SAFETY_ADR} Amendment 2, item 3; review round 9, finding 30); got ${show(flat(vtext(back)).slice(0, 120))}`);
+    h.release(null);
+    await calm(p);
+    await calm(p);
+    const late = confirmCard(p.env.tree) || (panelOf(p.env.tree) && panelOf(p.env.tree).alert);
+    if (late) wrong.push(`when the dry run answers, still no card stands: the closed card takes no answer (review round 9, finding 30); got ${show(flat(vtext(late)).slice(0, 120))}`);
+    if (calls(p, 'dry').length !== 1) wrong.push(`no second dry run until a press; got ${calls(p, 'dry').length}`);
+    if (calls(p, 'delete').length) wrong.push('nothing is deleted');
+  });
+  assert(wrong.length === 0, `RS11 (${SAFETY_ADR} Amendment 2, item 3; review round 9, finding 30): ${wrong.join('; ')}`);
+});
+
+test('RS12: set\'s card, closed with its control while its dry run was out: a press once safety is off again runs a new dry run, whose answer the card lists; the old one\'s answer, a lock refusal, is dropped', async () => {
+  const wrong = [];
+  const h = hold();
+  const recheck = () => {};
+  const locked = (version) => ({ role: 'owner', locked: true, on: true, version, recheck });
+  // The card's first dry run is held; the next answers as the graph does.
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck }), answers: { dry: [h, null] } }, async (p) => {
+    await openCard(p, 'set', 'RS12');
+    await calm(p);
+    await resafe(p, locked(2));
+    await calm(p);
+    assert(!deleteControl(p.env.tree, 'set') && !confirmCard(p.env.tree), `RS12: guard: safety comes on, "${fill(one('CH13'), { concept: 'set' })}" goes, and the card, reading its dry run, closes with it`);
+    await resafe(p, unlocked('owner', { version: 3, recheck }));
+    await calm(p);
+    assert(deleteControl(p.env.tree, 'set') && !confirmCard(p.env.tree) && calls(p, 'dry').length === 1, `RS12: guard: safety goes off again, the control is back, no card stands, and the first dry run is still the only one; got ${calls(p, 'dry').length}`);
+    await press(p, deleteControl(p.env.tree, 'set'), `"${fill(one('CH13'), { concept: 'set' })}"`);
+    await calm(p);
+    const reading = confirmCard(p.env.tree);
+    if (!reading || rowsOf(reading).length || panelOf(p.env.tree)) wrong.push(`the press opens the card reading, with no list and no panel, while the old dry run is out; got ${show(reading && flat(vtext(reading)).slice(0, 120))}`);
+    h.release(LOCK_CONCEPT);
+    await calm(p);
+    await calm(p);
+    await calm(p);
+    if (calls(p, 'dry').length !== 2) wrong.push(`the press runs a new dry run: the card closed with its control, so the old one belongs to a page that has changed (${SAFETY_ADR} Amendment 2, item 3: "a later press runs a new dry run"; review round 10, finding 31); got ${calls(p, 'dry').length} dry runs in all`);
+    const pan = panelOf(p.env.tree);
+    if (pan) wrong.push(`the old dry run's answer, a lock refusal, is dropped: no panel stands with safety off (review round 10, finding 31); got ${show(pan.words.slice(0, 160))}`);
+    const card = confirmCard(p.env.tree);
+    if (!card || !rowsOf(card).length || !buttonNamed(card, fill(one('CH59'), { name: 'set' }))) wrong.push(`the card lists the new dry run's answer, with "${fill(one('CH59'), { name: 'set' })}" (CH59); got ${show(card && flat(vtext(card)).slice(0, 160))}`);
+    if (calls(p, 'delete').length) wrong.push('nothing is deleted');
+  });
+  assert(wrong.length === 0, `RS12 (${SAFETY_ADR} Amendment 2, item 3; review round 10, finding 31): ${wrong.join('; ')}`);
+});
+
+test('RS13: set\'s card, closed by the reader while its dry run is out: after safety comes on and goes off again, a press runs a new dry run once that one answers, and the card lists the new answer; the old one\'s, a lock refusal, is dropped', async () => {
+  const wrong = [];
+  const h = hold();
+  const recheck = () => {};
+  const locked = (version) => ({ role: 'owner', locked: true, on: true, version, recheck });
+  // The card's first dry run is held; the next answers as the graph does.
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck }), answers: { dry: [h, null] } }, async (p) => {
+    await openCard(p, 'set', 'RS13');
+    await calm(p);
+    await press(p, deleteControl(p.env.tree, 'set'), `"${fill(one('CH13'), { concept: 'set' })}", to close`);
+    await calm(p);
+    assert(!confirmCard(p.env.tree), 'RS13: guard: the control again closes the card, its dry run still out');
+    await resafe(p, locked(2));
+    await calm(p);
+    await resafe(p, unlocked('owner', { version: 3, recheck }));
+    await calm(p);
+    assert(deleteControl(p.env.tree, 'set') && !confirmCard(p.env.tree) && calls(p, 'dry').length === 1, `RS13: guard: safety comes on and goes off again, the control is back, no card stands, and the first dry run is still the only one; got ${calls(p, 'dry').length}`);
+    await press(p, deleteControl(p.env.tree, 'set'), `"${fill(one('CH13'), { concept: 'set' })}"`);
+    await calm(p);
+    const reading = confirmCard(p.env.tree);
+    if (!reading || rowsOf(reading).length || panelOf(p.env.tree)) wrong.push(`the press opens the card reading, with no list and no panel, while the old dry run is out; got ${show(reading && flat(vtext(reading)).slice(0, 120))}`);
+    h.release(LOCK_CONCEPT);
+    await calm(p);
+    await calm(p);
+    await calm(p);
+    if (calls(p, 'dry').length !== 2) wrong.push(`once the old dry run answers, the press runs its own, so the card never lists an answer sent before it opened (one rule for every press; review round 11, finding 33); got ${calls(p, 'dry').length} dry runs in all`);
+    const pan = panelOf(p.env.tree);
+    if (pan) wrong.push(`the old dry run's answer, a lock refusal, is dropped: no panel stands with safety off (review round 11, finding 33); got ${show(pan.words.slice(0, 160))}`);
+    const card = confirmCard(p.env.tree);
+    if (!card || !rowsOf(card).length || !buttonNamed(card, fill(one('CH59'), { name: 'set' }))) wrong.push(`the card lists the new dry run's answer, with "${fill(one('CH59'), { name: 'set' })}" (CH59); got ${show(card && flat(vtext(card)).slice(0, 160))}`);
+    if (calls(p, 'delete').length) wrong.push('nothing is deleted');
+  });
+  assert(wrong.length === 0, `RS13 (${SAFETY_ADR} Amendment 2, item 3; review round 11, finding 33): ${wrong.join('; ')}`);
+});
+
+test('RS14: a press waiting for an old dry run sends nothing once the reader has left set\'s page: the toast on cat\'s page stays, and no second dry run for set goes', async () => {
+  const wrong = [];
+  const h = hold();
+  const recheck = () => {};
+  const locked = (version) => ({ role: 'owner', locked: true, on: true, version, recheck });
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck }), answers: { dry: [h, null] } }, async (p) => {
+    await openCard(p, 'set', 'RS14');
+    await calm(p);
+    await resafe(p, locked(2));
+    await calm(p);
+    await resafe(p, unlocked('owner', { version: 3, recheck }));
+    await calm(p);
+    assert(deleteControl(p.env.tree, 'set') && !confirmCard(p.env.tree), 'RS14: guard: the card closed with its control, which is back once safety is off again');
+    await press(p, deleteControl(p.env.tree, 'set'), `"${fill(one('CH13'), { concept: 'set' })}"`);
+    await calm(p);
+    assert(confirmCard(p.env.tree) && calls(p, 'dry').length === 1, `RS14: guard: the press opens the card, which waits for the old dry run; got ${calls(p, 'dry').length} dry runs`);
+    p.router.go(CAT);
+    await calm(p);
+    await rename(p, 'barn cat', undefined, 'RS14');
+    await calm(p);
+    await calm(p);
+    const before = toastOf(p.env.tree);
+    assert(before, 'RS14: guard: on cat\'s page, the rename shows its toast');
+    const words = flat(vtext(before));
+    h.release(null);
+    await calm(p);
+    await calm(p);
+    await calm(p);
+    const sets = calls(p, 'dry').filter((c) => c.body && c.body.concept === 'tk-set');
+    if (sets.length !== 1) wrong.push(`the press sends nothing once its page has gone: one dry run for set in all (review round 11, finding 32); got ${show(sets.map((c) => c.body))}`);
+    const after = toastOf(p.env.tree);
+    if (!after || flat(vtext(after)) !== words) wrong.push(`the toast on cat's page stays until the reader closes it, makes another change or leaves (guide, the toast; review round 11, finding 32); got ${show(after && flat(vtext(after)).slice(0, 120))}`);
+    if (calls(p, 'delete').length) wrong.push('nothing is deleted');
+  });
+  assert(wrong.length === 0, `RS14 (review round 11, finding 32): ${wrong.join('; ')}`);
+});
+
+/** A toast standing in for a change made elsewhere on the page (review round 12, finding 35). */
+const standIn = (p, what) => { p.toaster.show({ template: `**Saved.** ${what}, a stand-in for another change.`, name: 'set' }); };
+
+test('RS15: a press that waits for the dry run out takes the toast away as it is pressed, and a toast shown while it waits stays: its own dry run, sent once the old one answers, keeps it', async () => {
+  const wrong = [];
+  const h = hold();
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck: () => {} }), answers: { dry: [h, null] } }, async (p) => {
+    await openCard(p, 'set', 'RS15');
+    await press(p, deleteControl(p.env.tree, 'set'), `"${fill(one('CH13'), { concept: 'set' })}", to close`);
+    assert(!confirmCard(p.env.tree) && calls(p, 'dry').length === 1, 'RS15: guard: the control again closes the card, its dry run still out');
+    standIn(p, 'First');
+    await calm(p);
+    assert(toastOf(p.env.tree), 'RS15: guard: the stand-in toast shows');
+    await press(p, deleteControl(p.env.tree, 'set'), `"${fill(one('CH13'), { concept: 'set' })}", again`);
+    await calm(p);
+    assert(confirmCard(p.env.tree) && calls(p, 'dry').length === 1, `RS15: guard: the press opens the card, which waits for the old dry run; got ${calls(p, 'dry').length} dry runs`);
+    const first = toastOf(p.env.tree);
+    if (first) wrong.push(`the press is the next change, so it takes the toast away as it is pressed, as a press with no dry run out does (guide, the toast; review round 12, finding 35); got ${show(flat(vtext(first)).slice(0, 120))}`);
+    standIn(p, 'Second');
+    await calm(p);
+    const words = toastOf(p.env.tree) && flat(vtext(toastOf(p.env.tree)));
+    assert(words, 'RS15: guard: a toast shown while the press waits shows');
+    h.release(null);
+    await calm(p);
+    await calm(p);
+    await calm(p);
+    if (calls(p, 'dry').length !== 2) wrong.push(`once the old dry run answers, the press sends its own; got ${calls(p, 'dry').length} dry runs in all`);
+    const after = toastOf(p.env.tree);
+    if (!after || flat(vtext(after)) !== words) wrong.push(`the toast shown while the press waited stays once its dry run goes: the press took the toast away already (review round 12, finding 35); got ${show(after && flat(vtext(after)).slice(0, 120))}`);
+    const card = confirmCard(p.env.tree);
+    if (!card || !rowsOf(card).length || !buttonNamed(card, fill(one('CH59'), { name: 'set' }))) wrong.push(`the card lists its own dry run's answer, with "${fill(one('CH59'), { name: 'set' })}" (CH59); got ${show(card && flat(vtext(card)).slice(0, 160))}`);
+    if (calls(p, 'delete').length) wrong.push('nothing is deleted');
+  });
+  assert(wrong.length === 0, `RS15 (review round 12, finding 35): ${wrong.join('; ')}`);
+});
+
+test('RS16: set\'s card opened three times while the first dry run is out: once it answers, one new dry run goes, the last press\'s, and the card lists its answer', async () => {
+  const wrong = [];
+  const h = hold();
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck: () => {} }), answers: { dry: [h, null] } }, async (p) => {
+    await openCard(p, 'set', 'RS16');
+    for (const step of ['to close', 'to open again', 'to close again', 'to open a third time']) {
+      await press(p, deleteControl(p.env.tree, 'set'), `"${fill(one('CH13'), { concept: 'set' })}", ${step}`);
+      await calm(p);
+    }
+    assert(confirmCard(p.env.tree) && calls(p, 'dry').length === 1, `RS16: guard: the card stands again, and the first dry run is still the only one; got ${calls(p, 'dry').length}`);
+    h.release(null);
+    await calm(p);
+    await calm(p);
+    await calm(p);
+    await calm(p);
+    if (calls(p, 'dry').length !== 2) wrong.push(`once the first dry run answers, only the last press sends its own; a press that a later one replaced while it waited sends nothing (review round 12, finding 36); got ${calls(p, 'dry').length} dry runs in all`);
+    const card = confirmCard(p.env.tree);
+    if (!card || !rowsOf(card).length || !buttonNamed(card, fill(one('CH59'), { name: 'set' }))) wrong.push(`the card lists the new dry run's answer, with "${fill(one('CH59'), { name: 'set' })}" (CH59); got ${show(card && flat(vtext(card)).slice(0, 160))}`);
+    if (panelOf(p.env.tree)) wrong.push(`no panel; got ${show(panelOf(p.env.tree).words.slice(0, 160))}`);
+  });
+  assert(wrong.length === 0, `RS16 (review round 12, finding 36): ${wrong.join('; ')}`);
 });
 
 // ── runner ──
