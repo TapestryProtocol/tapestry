@@ -162,11 +162,16 @@
  *        again, no lock line), which stays until Esc, and Esc puts focus on the card's head (Amendment 2, item 2 as tightened)
  *   PS-P10 (Amendment 2, item 3) a card never kept closes with its control and moves no focus: reading its dry run,
  *        asking to confirm, or showing a 500 from its dry run when safety comes back on
+ *   PS-P11 (review round 3, finding 18) alias's delete, held as safety came on, then answered with a 500 after safety
+ *        went off again and its control came back: when safety comes on again the card, no longer held, closes with its
+ *        control and moves no focus (Amendment 2, items 2 and 3)
  *
  * EXPECTED NOW (review round 2, before its fixes): PS-P8 fails at the panel, gone with the card once safety comes back
  * on; PS-P9 at the card, closed while its delete was out, and so at the refusal's panel and the removed answer's focus.
  * EXPECTED NOW (item 2 tightened, item 3's focus): PS-P9 fails at the 500's panel, closed on its answer; PS-P10 at the
  * card showing a 500, whose close puts focus on the card's head. Its reading and confirm halves pass and stay guards.
+ * EXPECTED NOW (review round 3, before its fix): PS-P11 fails at the card, which keeps its held mark after its control
+ * comes back and so stays, showing the 500, when safety comes on again.
  */
 
 const fs = require('fs');
@@ -2582,6 +2587,42 @@ test('PS-P10: a confirm card never kept closes with its control and moves no foc
     });
   }
   assert(wrong.length === 0, `PS-P10 (${SAFETY_ADR} Amendment 2, item 3): ${wrong.join('; ')}`);
+});
+
+test('PS-P11: a delete held as safety came on, then answered with a 500 after its control came back, closes with its control when safety comes on again and moves no focus', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const busyWords = said(W().CH184, { property: 'alias' });
+  const h = hold();
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers: { remove: h } }, async (p) => {
+    const b = deleteControls(p.env.tree, 'alias', rel)[0];
+    assert(b, `PS-P11: alias's row holds "${fill(W().CH161[0], { property: 'alias' })}" (CH161) with safety off`);
+    await press(p, b, `"${deleteName('alias', rel)}"`);
+    await confirmDelete(p, 'alias', 'PS-P11');
+    assert(calls(p, 'remove').length === 1, 'PS-P11: guard: the delete is out');
+    // Safety comes on while the delete is out: the card is kept (Amendment 2, item 2).
+    await resafe(p, { role: 'owner', version: 2 });
+    const kept = confirmCardOf(p.env.tree, 'alias');
+    assert(!deleteControls(p.env.tree, 'alias', rel).length && kept && buttonsIn(kept).some((x) => flat(vtext(x)) === busyWords), `PS-P11: guard: the control goes and the card, its delete out, stays reading "${busyWords}" (CH184)`);
+    // Safety goes off again while the delete is still out: the control comes back, and the card stands under it.
+    await resafe(p, unlocked('owner', { version: 3 }));
+    assert(deleteControls(p.env.tree, 'alias', rel).length, `PS-P11: guard: "${deleteName('alias', rel)}" is back with safety off`);
+    // The delete answers with a 500 while its control is drawn.
+    h.release(R500);
+    await calm(p);
+    await calm(p);
+    const pan = panelOf(rowCardIn(p.env.tree));
+    assert(pan && pan.words.includes(W().CH52), `PS-P11: guard: the 500's panel (CH52) stands in alias's row; got ${show(pan)}`);
+    // Safety comes on again: this card shows a failure that is not a lock, met while its control was drawn, so it is not
+    // kept any more and closes with its control, moving no focus (Amendment 2, item 3).
+    const before = p.focused.length;
+    await resafe(p, { role: 'owner', version: 4 });
+    if (deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`guard: "${deleteName('alias', rel)}" goes as safety comes back on`);
+    if (rowCardIn(p.env.tree)) wrong.push(`the card closes with its control: its delete answered while its control was drawn, so it is no longer held (${SAFETY_ADR} Amendment 2, items 2 and 3; review round 3, finding 18); the row card reads ${show(flat(vtext(rowCardIn(p.env.tree))).slice(0, 200))}`);
+    if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2, item 3); it moved to ${p.focused.slice(before).map(focusSeen).join(', ')}`);
+    if (calls(p, 'remove').length !== 1) wrong.push(`guard: one delete; got ${calls(p, 'remove').length}`);
+  });
+  assert(wrong.length === 0, `PS-P11 (${SAFETY_ADR} Amendment 2, items 2 and 3; review round 3, finding 18): ${wrong.join('; ')}`);
 });
 
 // ── runner ──
