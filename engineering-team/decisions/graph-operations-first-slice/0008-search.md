@@ -436,55 +436,59 @@ holds `tapestryKey`, `name`, `kind`, `concepts` (`[{ tapestryKey, name }]`), `fi
 `name`), and `words` (included only when `q` has more than one word). Cursor scope leaves out `view`, so a cursor from a
 `full` page works on a `lean` page and vice versa. Which words match, and in which fields, is unchanged.
 
-## Amendment 3 (2026-12-21) — Bare numbers skip exact system-written timestamp paths
+## Amendment 3 (2026-12-21) — All-digit queries skip exact system-concept timestamps and writer-stamped names
 
 ### Problem
 
-A `graph search` for a bare number (such as `2026`, `14`, `03`, or a date `2026-03-14`, whose word segments are all digits) matches timestamps that the instance itself wrote into node `json` tags, burying real matches. Skipping timestamp fields by leaf key name (`created`, `updated`, `timestamp`, `at`, etc.) is wrong because authors legitimately write date fields under those names (for example `post.created`, `meeting.timestamp`, or `item.at`).
+A `graph search` whose words are all digits (such as `2026`, `14`, `03`, `14:30`, or `2026-03-14`) matches timestamps that the instance itself wrote into system records, burying real matches. Skipping timestamp fields by leaf key name (`created`, `updated`, `timestamp`, `at`, etc.) is wrong because authors write date fields under those names (for example `post.created`, `meeting.timestamp`, or `item.at`). Even skipping by `<section>.<field>` alone would hide an author's own concept that happens to share a section key and field name (such as a user-defined `"proposal"` concept with `proposal.happenedOn`), and would miss the system-stamped dates embedded in the generated names and slugs of restore drills, adoption dispositions, and dictionary snapshots.
 
 ### Audit of every system-written stamp in what `graph search` reads
 
-`graph search` reads `TapestryNode.name`, `description` tags, and the string values of `json` tags (excluding `GraphChange`, `NostrEventTag`, and `word.*` except `word.description`). Auditing every writer under `src/` finds nine exact `<section>.<field>` paths where the instance always stamps the current date or time automatically into a node's `json` tag (never caller-supplied):
+`graph search` reads `TapestryNode.name`, `description` tags, and the string values of `json` tags (excluding `GraphChange`, `NostrEventTag`, and `word.*` except `word.description`).
 
-| Exact path | Format | Writer under `src/` |
-|---|---|---|
-| `installedFirmware.at` | ISO-8601 UTC | `src/operations/catalog/lifecycle/seed-firmware.js:157` → `src/operations/catalog/lifecycle/_seed.js:493-509, 675-677` |
-| `externalResource.notedOn` | `YYYY-MM-DD` | `src/api/normalize/index.js` (`createResource`) |
-| `externalResource.lastVerified` | `YYYY-MM-DD` | `src/api/normalize/index.js` (`createResource`, `verifyResource`) |
-| `workRecord.happenedOn` | `YYYY-MM-DD` | `src/api/normalize/index.js` (`createWorkRecord`, `noteGoalIdea`, `mintWorkRecordElement`) |
-| `proposal.happenedOn` | `YYYY-MM-DD` | `src/api/normalize/index.js` (`makeProposal`, `decideProposal`, `mintProposalElement`) |
-| `prioritySignal.judgedOn` | `YYYY-MM-DD` | `src/api/normalize/index.js` (`recordPrioritySignal`, `mintSignalElement`) |
-| `restoreDrill.drilledOn` | `YYYY-MM-DD` | `src/api/normalize/index.js` (`recordRestoreDrill`, `mintRestoreDrillElement`) |
-| `adoptionDisposition.decidedOn` | `YYYY-MM-DD` | `src/api/normalize/index.js` (`handleAdoptionDisposition`) |
-| `trustedDictionarySnapshot.computedAt` | ISO-8601 UTC | `src/api/normalize/index.js` (`handleTrustedDictionarySnapshot`) |
+**Inclusion criterion:** a field belongs on the list when its date/time value was chosen by an instance when it wrote the record, or carried verbatim from such a record by `POST /api/normalize/restore-brain` (`restoreBrain` / `mintRestoredElement`). Auditing every writer under `src/` finds nine exact `<section>.<field>` paths across eight instance-local system concepts:
+
+| Exact path | System concept (`z` tag `39998:<ta>:<slug>`) | Format | Also in name/slug? | Writers under `src/` |
+|---|---|---|---|---|
+| `installedFirmware.at` | `graph` | ISO-8601 UTC | No | `src/operations/catalog/lifecycle/seed-firmware.js` → `src/operations/catalog/lifecycle/_seed.js` (`installedGraphJson`) |
+| `externalResource.notedOn` | `tapestry-external-resource` | `YYYY-MM-DD` | No | `src/api/normalize/index.js` (`createResource`, `restoreBrain` / `mintRestoredElement`) |
+| `externalResource.lastVerified` | `tapestry-external-resource` | `YYYY-MM-DD` | No | `src/api/normalize/index.js` (`createResource`, `verifyResource`, `restoreBrain` / `mintRestoredElement`) |
+| `workRecord.happenedOn` | `tapestry-work-record` | `YYYY-MM-DD` | No | `src/api/normalize/index.js` (`createWorkRecord`, `noteGoalIdea`, `mintWorkRecordElement`, `restoreBrain` / `mintRestoredElement`) |
+| `proposal.happenedOn` | `tapestry-proposal` | `YYYY-MM-DD` | No | `src/api/normalize/index.js` (`makeProposal`, `decideProposal`, `mintProposalElement`, `restoreBrain` / `mintRestoredElement`) |
+| `prioritySignal.judgedOn` | `tapestry-priority-signal` | `YYYY-MM-DD` | No | `src/api/normalize/index.js` (`recordPrioritySignal`, `mintSignalElement`, `restoreBrain` / `mintRestoredElement`) |
+| `restoreDrill.drilledOn` | `tapestry-restore-drill` | `YYYY-MM-DD` | Yes (`name`, `restoreDrill.name`, `restoreDrill.slug`) | `src/api/normalize/index.js` (`recordRestoreDrill`, `mintRestoreDrillElement`) |
+| `adoptionDisposition.decidedOn` | `adoption-disposition` | `YYYY-MM-DD` (`YYYY-MM-DD HH:MM:SS` in name, epoch ms in slug) | Yes (`name`, `adoptionDisposition.name`, `adoptionDisposition.slug`) | `src/api/normalize/index.js` (`handleAdoptionDisposition`) |
+| `trustedDictionarySnapshot.computedAt` | `trusted-dictionary-snapshot` | ISO-8601 UTC (`YYYY-MM-DD HH:MM:SS` in name, epoch ms in slug) | Yes (`name`, `trustedDictionarySnapshot.name`, `trustedDictionarySnapshot.slug`) | `src/api/normalize/index.js` (`handleTrustedDictionarySnapshot`) |
 
 Intentionally left searchable (excluded from this list):
 
-- **`tapestryOwnerGoal.capturedOn`**: caller-supplied in `createChildGoal` (`src/api/normalize/index.js:2305, 2344`) and preserved verbatim on restore (`restoreBrain`). Excluding that path would hide author-supplied goal capture dates.
-- **`restoreDrill.exportTakenOn`**: caller-supplied (`src/api/normalize/index.js:5372, 5401`).
-- **Dated node titles** (`restoreDrill`, `adoptionDisposition`, and `trustedDictionarySnapshot` embed a date in `name` / `<section>.name` to disambiguate same-day records): these are node names, not dedicated timestamp fields.
+- **`tapestryOwnerGoal.capturedOn`**: callers supply it on purpose in `createChildGoal` (`src/api/normalize/index.js`), so it stays searchable even though it is also system-filled in two paths (`noteGoalIdea` stamps today's date, and `updateGoal` backfills legacy goals from `created_at`). Goals captured through those paths will therefore still match a year or date query.
+- **`restoreDrill.exportTakenOn`**: caller-supplied export date (`recordRestoreDrill`), also echoed in `restoreDrill.description`.
 - **Non-indexed or unread stamps**: `n.created_at`, `n.installed`, `n.tapestryJsonUpdatedAt`, `GraphChange.at` (excluded by `NOT n:GraphChange`), LMDB cache stamps (`derivedAt`, `updatedAt`, `lastValidated`), export/backup files, and HTTP-only responses are never read by `graph search`.
 
 ### Options considered
 
-1. **Exact field paths in one shared module, applied at match time (chosen).** Put the nine exact `<section>.<field>` paths in `src/lib/system-stamps.js` (pure, frozen, zero side effects at load). Both `src/api/normalize/index.js` and `src/operations/catalog/graph/_search.js` import it directly. (`src/operations/catalog/lifecycle/_seed.js` is a protected firmware path left untouched in this change; `SR38` asserts that its `installedGraphJson` writer still matches `SYSTEM_STAMPS.INSTALLED_FIRMWARE_AT`.)
-2. **Exclude the stamps when building the search index (not chosen now).** `graph_search_text` (`src/lib/graph-search-index.js`) is a Neo4j native full-text index directly over `NostrEventTag.value`, which stores the whole `json` tag string. Neo4j cannot exclude individual JSON paths inside a string property, and stripping stamps from `json` tags would break signed events and readers. Index-time exclusion therefore requires **Option B** above: maintaining a separate `searchText` node property across every write path (operations, normalize routes, imports, and firmware install), plus a backfill migration and replacing `graph_search_text`.
+1. **Concept-tied exact paths and writer-derived name spans in one shared module, applied at match time (chosen).** Put the exact `<section>.<field>` paths, their system concept slugs (`z` tags), and the dated-name/slug builders in `src/lib/system-stamps.js` (pure, frozen, zero side effects at load). `src/operations/catalog/graph/_search.js`, `src/api/normalize/index.js` (all normalize writers, `restoreBrain`, and the three dated-name builders), and `src/api/adoption/index.js` import it directly. (`src/operations/catalog/lifecycle/_seed.js` is a protected firmware path left untouched here and pinned by `SR38`; the zero-require pure cores `src/lib/brain/{resources,work-records,proposals,signals}.js`, `src/lib/adoptionQueue.js`, and import-surface-pinned `src/api/brain/index.js` keep literal keys under their own ADRs and are verified dynamically against `SYSTEM_STAMPS` in `SR38`.)
+2. **Exclude the stamps when building the search index (not chosen now).** `graph_search_text` (`src/lib/graph-search-index.js`) is a Neo4j native full-text index directly over `NostrEventTag.value`, which stores the whole `json` tag string. Neo4j cannot exclude individual JSON paths inside a string property, and stripping stamps from `json` tags would break signed events and readers. Index-time exclusion therefore requires **Option B** above: maintaining a separate `searchText` node property across every write path, plus a backfill migration and replacing `graph_search_text`.
 
 ### Decision
 
-We choose **Option 1** because it reuses Decision 1's native index and Decision 3's field-level filter with zero stored text duplication, zero migration, and exact writer-to-search alignment:
+We choose **Option 1** because it reuses Decision 1's native index and Decision 3's field-level filter with zero stored text duplication, zero migration, and exact concept-tied scoping:
 
-- `src/lib/system-stamps.js` exports `SYSTEM_STAMPS`, `SYSTEM_STAMP_LIST`, `SYSTEM_STAMP_PATHS`, and `isSystemStampPath(field)`.
-- In `src/operations/catalog/graph/_search.js`, both `holds()` and `check()` ignore any bare-number query word (`BARE_NUMBER = /^\d+$/`) when `isSystemStampPath(t.field)` is true.
-- Because `Intl.Segmenter` splits `2026`, `14`, `03`, and `2026-03-14` entirely into bare-number segments, none of them matches any of the nine system-written timestamp fields.
-- Leaf key names are never matched on their own: author-written date fields under any key name (`created`, `updated`, `timestamp`, `startDate`, `at`, `happenedOn` in another section, `tapestryOwnerGoal.capturedOn`, `restoreDrill.exportTakenOn`, etc.) stay findable.
-- Non-bare-number queries (and non-bare-number words in mixed queries) are unchanged.
-- `graph search-explorer` (`src/operations/catalog/graph/search-explorer.js`) is unchanged.
-- **Caller impact:** default `graph search` answers change only for queries containing a bare number that previously matched one of the nine system-written timestamp fields; every other answer is unchanged.
+- S1 (`src/operations/catalog/graph/search.js`) additionally collects each candidate node's `z` tag values (`collect(DISTINCT z.value) AS zTags`), and `run()` resolves this instance's assistant pubkey at runtime (`R.assistantKey()`) and passes `{ ta }` to `holds()` and `check()`.
+- `src/lib/system-stamps.js` exports `SYSTEM_STAMPS`, `SYSTEM_STAMP_LIST`, `SYSTEM_STAMP_PATHS`, `conceptHeaderOf`, `isSystemStampPath`, `systemStampFor`, `nameStampSpan`, and the shared name/slug builders for the three dated-name concepts.
+- In `src/operations/catalog/graph/_search.js`, both `holds()` and `check()` ignore any all-digit query word (`BARE_NUMBER = /^\d+$/`) when:
+  1. `systemStampFor(t.field, row.zTags, ta)` matches — i.e., `t.field` is an exact listed `<section>.<field>` path **and** the node's `z` tags include this instance's system concept header `39998:<ta>:<conceptSlug>`; **or**
+  2. `nameStampSpan(json, t.field, t.text, row.zTags, ta)` returns an exact `[start, end)` span inside `name`, `<section>.name`, or `<section>.slug` on one of the three dated-name system concepts (`tapestry-restore-drill`, `adoption-disposition`, `trusted-dictionary-snapshot`), derived strictly from the node's own stamp value and writer format (never by guessing a regex pattern on arbitrary names). Only digit segments inside that span are ignored; non-stamp digits in the same name (such as a dictionary snapshot's `memberCount` or digits inside an adoption target's d-tag) stay findable.
+- **Author concepts stay untouched.** Because matching requires this instance's own system concept `z` tag (`39998:<ta>:<conceptSlug>`), an author's own concept sharing a section key and field name (for example `proposal.happenedOn` under `39998:<ta>:proposal` or `externalResource.notedOn` under `39998:<ta>:external-resource`), a peer's concept (`39998:<peer>:tapestry-work-record`), or an author node named `"restore drill 2026-03-14"` under another concept all stay findable. (Note: `graph create-element` and `update-node` do not block writing directly into the system normalize concepts because `MADE_ELSEWHERE` does not list them; an element written directly under `39998:<ta>:tapestry-work-record` shares the same `z` tag and assistant key, so its listed stamp path is skipped while its other fields remain searchable.)
+- **Non-digit queries are unchanged** (including non-digit tokens like `3.14`, `v2026`, `14t10`, or words in mixed queries such as `firmware 2026` where `firmware` still matches and only the bare number `2026` is ignored on the stamp).
+- **What is lost (caller impact):** default `graph search` answers change only for queries containing an all-digit word that previously matched a listed system stamp or its writer-generated dated name/slug. A caller can **no longer find a system record by its date through `graph search`** (for example, searching `2026-03-14` for what was proposed or worked on that day). Dedicated reads list those records by date instead: `GET /api/brain/goals/:slug`, `GET /api/brain/orient`, and `GET /api/brain/proposals` (backed by `src/lib/brain/work-records.js`, `src/lib/brain/proposals.js`, `src/lib/brain/resources.js`, and `src/lib/brain/signals.js`), `GET /api/adoption-queue` (`src/lib/adoptionQueue.js`), `GET /api/adoption/trusted-dictionary` (`src/api/adoption/index.js`), and `lifecycle status` (`src/operations/catalog/lifecycle/status.js`).
+- **Drift guard:** `SR39` in `test/operations/graph/search.test.js` runs every normalize dated-record writer stack-free and fails if any minted JSON contains an unlisted date field, if any minted system record leaks a bare-number match through `_search.js`, or if a new `toISOString()` writer appears in `src/api/normalize/index.js`.
 
-### Trade-off (named stopgap)
+### Trade-off (named stopgap) and follow-ups
 
-Lucene's 5,000-node candidate window (`BOUND`, Decision 5) still queries raw `NostrEventTag.value` before `_search.js` filters out system-stamp bare-number hits. For `installedFirmware.at` (one node per instance) this has no measurable effect; if an instance accumulates more than 5,000 system-stamped normalize records matching a bare number (for example a year), those records can occupy slots in the 5,000-node candidate window ahead of real matches. **What replaces it if scale requires:** Option B above — a maintained `searchText` node property built without `SYSTEM_STAMP_PATHS`, replacing the raw `json` tag index for bare-number candidate generation.
+- **Shared 5,000-node candidate window (`BOUND`, Decision 5):** Lucene still queries raw `NostrEventTag.value` and node `name` before `_search.js` drops system-stamp digit hits. Because the 5,000-node candidate window is **shared** between system-stamped records and real matches — and short system records often outscore longer author texts in Lucene — real matches can be pushed out once system-stamped records plus real matches together pass 5,000 (not only when system records alone exceed 5,000). For example, with 4,995 work records and 10 author notes all holding `2026`, S1 reads only the 5,000 best by score, dropping 5 of the 10 author notes before `_search.js` runs (`kept: 6, complete: false`, vs `kept: 5000, complete: false` previously). **What replaces it if scale requires:** Option B above — a maintained `searchText` node property built without system-concept stamp values or dated system name spans.
+- **Follow-up (`graph search-explorer`):** `graph search-explorer` (`src/operations/catalog/graph/search-explorer.js`) is out of scope here and unchanged, so the Explorer's search panel still surfaces system stamps for all-digit queries until a follow-up applies the same rule there.
 
 ## Out of scope
 
