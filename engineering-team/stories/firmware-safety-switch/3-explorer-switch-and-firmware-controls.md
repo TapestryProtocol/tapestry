@@ -134,4 +134,4 @@ The design addition this story waits on. Missing:
 
 - ADR: [`engineering-team/decisions/firmware-safety-switch/0003-explorer-follows-firmware-safety.md`](../../decisions/firmware-safety-switch/0003-explorer-follows-firmware-safety.md)
 - Test plan: [`3-explorer-switch-and-firmware-controls.test-plan.md`](./3-explorer-switch-and-firmware-controls.test-plan.md)
-- Review: (filled in after Review phase)
+- Review: [`engineering-team/reviews/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md`](../../reviews/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md)
