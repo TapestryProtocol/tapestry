@@ -1,0 +1,294 @@
+/**
+ * Streamable HTTP transport for the Tapestry MCP server (Story mcp-server #3, ADR mcp-server/0003).
+ *
+ * Mounts:
+ * - RFC 9728 Protected Resource Metadata (/.well-known/oauth-protected-resource/mcp and root fallback)
+ * - RFC 8414 Authorization Server Metadata (/.well-known/oauth-authorization-server)
+ * - Embedded OAuth 2.1 Authorization Server (/oauth/register, /oauth/authorize, /oauth/token) with a
+ *   NIP-98 signed consent bound to this server, this request, the client and the redirect URI
+ * - Bearer-protected MCP Streamable HTTP endpoint at /mcp via createMcpHandler (@modelcontextprotocol/server)
+ *   adapted to node:http with toNodeHandler (@modelcontextprotocol/node)
+ *
+ * Imports nothing from other transports. Client Bearer tokens are verified only at /mcp and are never
+ * forwarded to the Tapestry instance (no token passthrough). A request to /mcp that carries an Origin other than this
+ * server's own is refused (MCP transport rule against DNS rebinding and cross-site calls); clients that send no Origin
+ * (servers, CLIs) are unaffected. Every POST body is capped, and the unauthenticated OAuth routes are rate limited
+ * (oauth/limits.js).
+ */
+
+import http from 'node:http';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import {
+  createMcpHandler,
+  requireBearerAuth,
+  hostHeaderValidationResponse,
+  localhostAllowedHostnames,
+} from '@modelcontextprotocol/server';
+import { toNodeHandler } from '@modelcontextprotocol/node';
+import { createTapestryMcpFactory } from './server.js';
+import { loadHttpConfig, resolveStorePath } from './http-config.js';
+import { FileOAuthStore, assertOAuthStore } from './oauth/store.js';
+import { createRateLimiter, extractPeerKey, MAX_MCP_BODY_BYTES } from './oauth/limits.js';
+import { mapOperationsToTools } from './mapping.js';
+import { handleMetadataRequest, protectedResourceMetadataUrl } from './oauth/metadata.js';
+import { createClientRegistry } from './oauth/clients.js';
+import { createConsentManager } from './oauth/consent.js';
+import { createPairingService } from './oauth/pairing.js';
+import { createTokenService } from './oauth/tokens.js';
+import { createOAuthRouter } from './oauth/router.js';
+
+const LOOPBACK_TUNNEL_HEADERS = new Set([
+  'cf-connecting-ip',
+  'cf-ray',
+  'cf-visitor',
+  'true-client-ip',
+  'fly-client-ip',
+  'fastly-client-ip',
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-forwarded-proto',
+  'x-forwarded-server',
+  'x-real-ip',
+  'forwarded',
+  'via',
+]);
+
+function isLoopbackUrlOrigin(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return false;
+  let u;
+  try { u = new URL(raw.trim()); } catch { return false; }
+  return (u.protocol === 'http:' || u.protocol === 'https:') && isLoopbackBindHost(u.hostname);
+}
+
+/**
+ * Refuse requests that arrive at a loopback-only server carrying tunnel/proxy forwarding headers or a non-loopback
+ * Origin or Referer (ADR mcp-server/0006). Prevents a Host-rewriting tunnel from bypassing the public-URL
+ * redirect allowlist.
+ */
+function loopbackTunnelGuard(request) {
+  for (const [name] of request.headers.entries()) {
+    const lower = name.toLowerCase();
+    if (LOOPBACK_TUNNEL_HEADERS.has(lower) || lower.startsWith('ngrok-')) {
+      return new Response(JSON.stringify({
+        error: 'access_denied',
+        error_description: 'Forwarded tunnel requests are refused on a loopback server. Set TAPESTRY_MCP_PUBLIC_URL and TAPESTRY_MCP_ALLOWED_REDIRECT_URIS to serve behind a tunnel.',
+      }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+    }
+  }
+  const origin = request.headers.get('origin');
+  if (origin !== null && origin !== '' && !isLoopbackUrlOrigin(origin)) {
+    return new Response(JSON.stringify({
+      error: 'access_denied',
+      error_description: 'Non-loopback Origin is refused on a loopback server.',
+    }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+  }
+  const referer = request.headers.get('referer');
+  if (referer !== null && referer !== '' && !isLoopbackUrlOrigin(referer)) {
+    return new Response(JSON.stringify({
+      error: 'access_denied',
+      error_description: 'Non-loopback Referer is refused on a loopback server.',
+    }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+  }
+  return null;
+}
+
+function isLoopbackBindHost(host) {
+  const h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '');
+  return h === '127.0.0.1' || h === 'localhost' || h === '::1';
+}
+
+function formatHostForUrl(host) {
+  return host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+}
+
+/**
+ * Resolve allowed consent pubkeys (ADR mcp-server/0003 Decision 3):
+ * - Use TAPESTRY_MCP_ALLOWED_PUBKEYS when configured.
+ * - Otherwise fetch GET /api/tapestry/operations and admit caller.pubkey ONLY when caller.role === 'owner'.
+ * - Fail fast when running with an admin key and no TAPESTRY_MCP_ALLOWED_PUBKEYS.
+ */
+async function resolveAllowedPubkeys(client, configuredPubkeys) {
+  if (configuredPubkeys && configuredPubkeys.size > 0) {
+    return configuredPubkeys;
+  }
+  const data = await client.fetchOperations();
+  const caller = data && data.caller ? data.caller : null;
+  if (caller && caller.role === 'owner' && typeof caller.pubkey === 'string' && /^[0-9a-f]{64}$/i.test(caller.pubkey)) {
+    return new Set([caller.pubkey.toLowerCase()]);
+  }
+  const role = caller && caller.role ? caller.role : 'unknown';
+  throw new Error(
+    `HTTP mode requires TAPESTRY_MCP_ALLOWED_PUBKEYS when signed in to the instance as '${role}' (not 'owner'). `
+    + 'Set TAPESTRY_MCP_ALLOWED_PUBKEYS to a comma-separated list of owner hex pubkeys or npubs.',
+  );
+}
+
+export async function startHttpServer({
+  client,
+  config,
+  http: httpCfg = loadHttpConfig(config.env, config.httpArgs),
+  store: customStore,
+  onWarning = (msg) => process.stderr.write(`${msg}\n`),
+  onError = (err) => process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`),
+}) {
+  const allowedPubkeys = await resolveAllowedPubkeys(client, httpCfg.allowedPubkeys);
+
+  // The same path `tapestry-mcp grants` reads (http-config.js resolveStorePath).
+  const storePath = httpCfg.storePath || resolveStorePath(config.env);
+  const store = assertOAuthStore(customStore || new FileOAuthStore(storePath, httpCfg.storeLimits || {}));
+
+  // The consent page states how many tools the grant reaches; the count is the instance's own list, re-read at most
+  // every 30 seconds.
+  let toolCountCache = null;
+  const toolCount = async () => {
+    if (toolCountCache && toolCountCache.at > Date.now() - 30000) return toolCountCache.count;
+    const data = await client.fetchOperations();
+    const count = mapOperationsToTools(data.operations, config.policy).tools.length;
+    toolCountCache = { count, at: Date.now() };
+    return count;
+  };
+
+  const factory = createTapestryMcpFactory({ client, config, onWarning });
+  const mcpHandler = createMcpHandler(factory, { onerror: onError });
+
+  let fetchDispatcher = null;
+  const peerStorage = new AsyncLocalStorage();
+  const nodeHandler = toNodeHandler({
+    fetch: (request, opts) => fetchDispatcher(request, opts),
+  }, { onerror: onError, maxRequestBodySize: MAX_MCP_BODY_BYTES });
+
+  const server = http.createServer((req, res) => {
+    const remoteAddress = (req.socket && req.socket.remoteAddress) || 'unknown';
+    peerStorage.run(remoteAddress, () => {
+      void nodeHandler(req, res);
+    });
+  });
+
+  await new Promise((resolve, reject) => {
+    const onErr = (err) => { server.off('listening', onListen); reject(err); };
+    const onListen = () => { server.off('error', onErr); resolve(); };
+    server.once('error', onErr);
+    server.once('listening', onListen);
+    server.listen(httpCfg.port, httpCfg.host);
+  });
+
+  const addr = server.address();
+  const boundPort = typeof addr === 'object' && addr ? addr.port : httpCfg.port;
+  const publicOrigin = httpCfg.publicUrl
+    ? httpCfg.publicUrl
+    : `http://${formatHostForUrl(httpCfg.host)}:${boundPort}`;
+  const canonicalResource = `${publicOrigin}/mcp`;
+  const prmUrl = protectedResourceMetadataUrl(publicOrigin);
+  await store.setIssuer(publicOrigin, { pairLinkTtlSec: httpCfg.pairLinkTtlSec });
+
+  const publicHostname = new URL(publicOrigin).hostname;
+  const publicIsLoopback = isLoopbackBindHost(publicHostname);
+  if (isLoopbackBindHost(httpCfg.host) && !publicIsLoopback && !httpCfg.clientIpHeader) {
+    onWarning(
+      `tapestry-mcp: serving public URL ${publicOrigin} on loopback without TAPESTRY_MCP_CLIENT_IP_HEADER; `
+      + 'unauthenticated /oauth/register callers behind a proxy share one rate-limit bucket. '
+      + 'Set TAPESTRY_MCP_CLIENT_IP_HEADER (for example CF-Connecting-IP behind Cloudflare Tunnel) to isolate callers by proxy-overwritten IP.',
+    );
+  }
+  const allowedHostnames = isLoopbackBindHost(httpCfg.host) && publicIsLoopback
+    ? [...new Set([publicHostname, ...localhostAllowedHostnames()])]
+    : [publicHostname];
+
+  const clients = createClientRegistry({
+    store,
+    allowLoopbackClientMetadata: httpCfg.allowLoopbackClientMetadata,
+    allowedRedirects: httpCfg.allowedRedirects || null,
+    onWarning,
+  });
+  const consent = createConsentManager({
+    store,
+    allowedPubkeys,
+    issuer: publicOrigin,
+    challengeTtlMs: httpCfg.challengeTtlSec * 1000,
+  });
+  const pairing = createPairingService({
+    store,
+    issuer: publicOrigin,
+    instanceOrigin: client.origin,
+    allowedPubkeys,
+    browserTtlSec: httpCfg.pairBrowserTtlSec,
+    challengeTtlMs: httpCfg.challengeTtlSec * 1000,
+  });
+  const tokens = createTokenService({
+    store,
+    issuer: publicOrigin,
+    canonicalResource,
+    allowedPubkeys,
+    accessTokenTtlSec: httpCfg.accessTokenTtlSec,
+    refreshTokenTtlSec: httpCfg.refreshTokenTtlSec,
+    maxGrantAgeSec: httpCfg.maxGrantAgeSec,
+    authCodeTtlSec: httpCfg.authCodeTtlSec,
+  });
+  const oauthRouter = createOAuthRouter({
+    issuer: publicOrigin,
+    canonicalResource,
+    instanceOrigin: client.origin,
+    clients,
+    consent,
+    pairing,
+    tokens,
+    limiter: createRateLimiter(httpCfg.rateLimits || undefined),
+    toolCount,
+    getPeerKey: (request, opts) => extractPeerKey(request, peerStorage.getStore(), httpCfg.clientIpHeader, opts),
+  });
+
+  // Audience verification is enforced inside tokens.verifyAccessToken (verifyTokenAudience).
+  const bearerGate = requireBearerAuth({
+    verifier: { verifyAccessToken: (token) => tokens.verifyAccessToken(token) },
+    requiredScopes: ['mcp'],
+    resourceMetadataUrl: prmUrl,
+  });
+
+  fetchDispatcher = async (request) => {
+    const hostRejected = hostHeaderValidationResponse(request, allowedHostnames);
+    if (hostRejected) return hostRejected;
+
+    if (publicIsLoopback) {
+      const tunnelRejected = loopbackTunnelGuard(request);
+      if (tunnelRejected) return tunnelRejected;
+    }
+
+    const metadataRes = handleMetadataRequest(request, publicOrigin);
+    if (metadataRes) return metadataRes;
+
+    const oauthRes = await oauthRouter.handleOAuthRequest(request);
+    if (oauthRes) return oauthRes;
+
+    const { pathname } = new URL(request.url);
+    if (pathname === '/mcp') {
+      const origin = request.headers.get('origin');
+      if (origin && origin !== publicOrigin) {
+        return new Response(JSON.stringify({ error: 'forbidden', error_description: 'Cross-origin requests to /mcp are refused.' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      const auth = await bearerGate(request);
+      if (auth instanceof Response) return auth;
+      return mcpHandler.fetch(request, { authInfo: auth });
+    }
+
+    return new Response(JSON.stringify({ error: 'not_found' }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+
+  const close = async () => {
+    await mcpHandler.close().catch(() => {});
+    await new Promise((resolve) => server.close(() => resolve()));
+  };
+
+  return {
+    server,
+    origin: publicOrigin,
+    mcpUrl: canonicalResource,
+    storePath,
+    close,
+  };
+}
