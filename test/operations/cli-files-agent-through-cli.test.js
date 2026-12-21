@@ -25,8 +25,8 @@
  *         upload, which says the connection closed while sending), and a file answer with neither a length nor chunked
  *         encoding is refused under --output
  *   CF10  wrong Content-Type on download (200 HTML / JSON), 415 JSON refusal on upload, 413 HTML proxy refusal
- *   CF11  JSON refusal in the middle of a file operation (404/413 on download; mid-upload 422 JSON while streaming gives
- *         the refusal, or the closed-while-sending message when the instance's early close beats it)
+ *   CF11  JSON refusal in the middle of a file operation (404/413 on download; mid-upload 422 JSON while streaming
+ *         4 MiB arrives with exit 1 because the instance drains refused bodies up to its bound before closing)
  *   CF12  redirects (302) on upload and download are never followed, naming target, nothing reaches trap
  *   CF13  idle/silence timeout (TAPESTRY_TIMEOUT): stalls fail and clean up; active trickle longer than timeout succeeds
  *   CF14  guarded CLI files (home, key files, links, stdin < key) are never sent by --file-body
@@ -1074,7 +1074,7 @@ test('CF10: wrong Content-Type on download exits 3 with no file written; 415 JSO
 
 // ── CF11: JSON refusal in the middle of a file operation ──────────────────────────────────────────────────────────
 
-test('CF11: JSON refusal on download (404/413) exits 1 with the instance JSON; mid-upload (422 while streaming 4 MiB) gives that refusal or says the connection closed while sending', async () => {
+test('CF11: JSON refusal on download (404/413) exits 1 with the instance JSON; mid-upload (422 while streaming 4 MiB) exits 1 with the refusal JSON', async () => {
   await ready();
   const d = tmp('cf11-');
   const out = path.join(d, 'should-not-exist.tar');
@@ -1089,17 +1089,12 @@ test('CF11: JSON refusal on download (404/413) exits 1 with the instance JSON; m
   assert(badEx.code === 1 && json(badEx.stdout) && json(badEx.stdout).code === 'not-a-tapestry' && !fs.existsSync(out), `400 JSON on export file; ${said(badEx)}`);
   assert(fs.readdirSync(d).length === 0, 'no temp files left on JSON refusals');
 
-  // Mid-upload JSON refusal while streaming 4 MiB!
+  // Mid-upload JSON refusal while streaming 4 MiB (within the instance's 8 MiB drain bound): must deliver the refusal.
   const midFile = path.join(d, 'four-mb.bin');
   fs.writeFileSync(midFile, Buffer.alloc(4 * 1024 * 1024, 0x5a));
-  // The instance answers and closes while bytes are still on the way, so the refusal can reach the CLI, or the
-  // close can reach it first (EPIPE or ECONNRESET). Either outcome is accepted; any other is a failure.
   const mid = await cli(['--file-body', midFile, 'graph', 'mid-refuse-upload'], { agent: ADMIN_AGENT });
-  const refusedMid = mid.code === 1 && json(mid.stdout) && json(mid.stdout).code === 'not-a-backup';
-  const closedMid = mid.code === 3 && mid.stdout === '' && CLOSED_WHILE_SENDING.test(mid.stderr)
-    && mid.stderr.includes('tapestry graph mid-refuse-upload --help');
-  assert(refusedMid || closedMid,
-    `mid-upload 422 gives the instance's refusal (exit 1) or says the connection closed while sending (exit 3); ${said(mid)}`);
+  assert(mid.code === 1 && json(mid.stdout) && json(mid.stdout).code === 'not-a-backup',
+    `mid-upload 422 within drain bound must deliver the instance's refusal (exit 1); ${said(mid)}`);
 
   // End-of-upload JSON refusal
   const badTar = path.join(d, 'bad.tar');
