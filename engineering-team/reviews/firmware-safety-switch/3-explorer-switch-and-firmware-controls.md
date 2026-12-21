@@ -946,3 +946,129 @@ Same rules as rounds 1 to 4: no `npm test`, every run through `safe-run-in.sh` i
 - **Round 4's nits:** 20 and 21 resolved.
 - **New:** 22 and 23 are regressions from bcf664296. Checks 2 and 3 of the round fail on them. 24 predates the round.
 - **The story's Status** is left as it stands, as the brief asked.
+
+## Round 6
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-20
+**Diff:** `git diff c075ca2b0..1356cecf0`: three commits, 7 files, +216 −10. HEAD is 1356cecf0 on branch `A12.15.c-explorer-switch`.
+- 8e5f5e898, ADR: Amendment 2 item 5, "A card is kept for one send".
+- ee8c18f5c, tests: SS10 to SS12, PS-P13 and PS-P14; the test plan's "Cases from the review (round 5)".
+- 1356cecf0, code: SetsTable sets its kept mark at each send (`sendFor`). ConfirmPropertyDelete repeats a retry by its kind, with this render's call. PropertiesTable's change is a comment.
+
+### What I ran
+
+Same rules as rounds 1 to 5: no `npm test`, every run through `safe-run-in.sh` in `copy-review6`, and probes and bites in `scratchpad/review-c6/`. Each probe file went into the copy's `test/` as `zz-r6probe-*.test.js` for its run only, and was deleted straight after.
+- **The copy matched the worktree** (`diff -rq` over `ui/src`, `test`, `src`, `engineering-team`, `product-team/guides`, `scripts`) before the runs and after them. The brief's patch, reversed, gives SetsTable and PropertiesTable byte for byte as round 5's backups. PropertiesTable's change is a comment only.
+- **Suites:**
+  - the four story suites: sets-change 28 of 28, properties 41 of 41, rename-delete-concept 37 of 37, delete-node 21 of 21;
+  - the other suites that read the changed files: concept 29 of 29, trail 26 of 26, values 15 of 15, wiring 11 of 11.
+- **Bites**, each file restored and compared byte for byte (table below).
+- **Probes** (table below):
+  - round 5's: K, K2, KC, E, T, R, H, L, W and O;
+  - round 4's: alias's R, Rp, H, HD and L; the concept's R and Rp; the set's Rp;
+  - new: G, G2, DR, DR3, the concept's K, and T and W on a word's card.
+- **Not run:**
+  - the scoped gate. The brief's worktree run: `Overall: PASS — 5257 passed, 0 failed, 21 skipped across 355 suites`, record `tmp/gate-runs/20261221T040142Z-67939-e006.json`;
+  - harness-lint, since the copy has no `.git`. The brief reports it clean;
+  - the vite build. The brief reports it builds; the render harness compiles each changed file, and no CSS changed;
+  - Playwright's suite.
+
+### Bite checks (round 6)
+
+| Bite | Suite | Probes |
+|---|---|---|
+| S1, SetsTable as at fa33e7104 | SS10 and SS11 fail (26 of 28), each as the header's EXPECTED NOW says | K, K2 and T stay |
+| S2, `sendFor` a no-op | SS10 and SS11 fail | As S1 |
+| S3, no `sendFor` on a delete | SS11 fails alone | T stays |
+| S4, no `sendFor` on a dry run | SS10 fails alone | K and K2 stay |
+| S5, `sendFor` never keeps | 28 of 28 | G loses the retry's 500 panel (finding 25) |
+| S6, `sendFor` always keeps | SS7, SS10 and SS11 fail | K, K2, KC, E, T, DR and DR3 stay |
+| S7, the mark dropped on every return of the control | SS9 fails alone | G closes when safety comes on again |
+| S8, the mark never dropped on the control's return (`:209` out) | 28 of 28 | R and G2 stay (finding 25) |
+| P1, ConfirmPropertyDelete as at fa33e7104 | PS-P13 and PS-P14 fail (39 of 41), each as EXPECTED NOW says | W closes; G's card closes while its retry is out |
+| P2, Try again as `send(false, …)` | PS-P13 and PS-P14 fail | As P1 |
+| P3, every send through `dry` | PP17, PS-P9, PS-P11 and PS-P14 fail | |
+| P4, PropertiesTable's `:409` out | PS-P11 and PS-P13 fail | T and G2 stay |
+| P5, `held` dropped on every return | PS-P12 fails alone | G closes when safety comes on again |
+| P6, `held` never set as the control goes | PS-P9, PS-P12, PS-P13 and PS-P14 fail | |
+| U1, useConfirmDelete keeps every delete's answer (`:113`) | rename-delete-concept 37 of 37, delete-node 21 of 21 | T (concept, word), R and G2 (concept) keep the panel (finding 25) |
+
+### Probes (round 6)
+
+| Probe | Path | Now | At fa33e7104 |
+|---|---|---|---|
+| K, K2 | firmware breeds: a kept 500 panel; off; working dogs' card; firmware breeds' again, asking to confirm; on | Closes, no focus move | Stayed |
+| KC, E | As K, with Esc on working dogs' card; or Esc on the kept card, then open it again | Close | Closed |
+| T | Set, alias, concept, word: a kept 500 panel; off; Try again, its 500 met with the control drawn; on | Closes on all four, no focus move | Set and alias stayed |
+| W | Set, alias, concept, word: a 500 met with the control drawn; Try again; on while the retry is out; a 500 | The card stays (alias's reads CH184), then the 500's panel stands, on all four | Alias's closed |
+| R, H, HD, L, Rp | Rounds 4 and 5: set, alias, concept | As round 4 records: R closes; Rp stays; H and L stay until Esc, which puts focus on the head; HD closes and alias leaves | |
+| O | alias: a kept panel; Esc; off; a new card; on | Closes | |
+| G | Set, alias, concept: a kept 500 panel; Try again with the control gone; its 500 with the control gone; off; on | Kept for that send: the panel stands through off and on. Esc puts focus on the head (set, alias) | |
+| G2 | As G, with safety off while the retry is out, so its 500 is met with the control drawn; on | Closes on all three, no focus move | |
+| DR, DR3 | Set, alias: the dry run answers 500; Try again; on while the retried dry run is out, or once it asks to confirm | Closes, no focus move. Alias's retry goes as a dry run: two dry runs, no delete | |
+| K, concept | A kept 500 panel; off; the control closes the card, and pressed again opens a new one; on | Closes, no focus move | |
+
+### Round 5's findings
+
+- **Finding 22: resolved.** A new card's dry run clears the mark: `sendFor` (`SetsTable.jsx:157-160`), called at `:166`. K and K2 close and move no focus. SS10 pins it. It fails at fa33e7104's SetsTable (S1), with `sendFor` a no-op (S2), and with no `sendFor` on a dry run (S4).
+- **Finding 23: resolved, on both cards.**
+  - **Sets.** A delete sent with the control drawn clears the mark (`:181`). T closes. SS11 pins it (S1, S2, S3).
+  - **Properties.** The retry now tells `deleting`, so round 3's rule at `PropertiesTable.jsx:409` drops `held`. T closes. PS-P13 pins it (P1, P2, P4).
+  - **The Implementer's account of PS-P13 holds.** PropertiesTable's diff is a comment. PS-P13 fails with `:409` out (P4), and with the retry told as reading (P1, P2).
+  - The four cards now agree on T, a word's included.
+- **Finding 24: resolved.** `ConfirmPropertyDelete.jsx:73-77` sends by kind, with this render's `del` or `dry`. W keeps alias's card, reading CH184, and then the 500's panel. PS-P14 pins it (P1, P2, P3). A retried dry run still goes as a dry run (DR3).
+
+### Item 5 against the code
+
+- **A new card, or a new send, starts unkept.**
+  - Sets: `sendFor` at each dry run and each delete (`SetsTable.jsx:166`, `:181`).
+  - Properties: a new card is a new `open`. A delete sent with the control drawn reads `deleting`, and `:409` drops `held`.
+  - Concept and word: `runDry` clears `lateAnswer` (`useConfirmDelete.js:125`), and each answer sets it again from whether the control is drawn (`:111-113`). The round doesn't touch the hook. Probes K, T, W, G and G2 on the concept's card, and T and W on a word's, follow item 5.
+- **Unless it goes while the control is gone.**
+  - Sets: `sendFor` keeps a send made with the control gone (`SetsTable.jsx:159`).
+  - Properties: `held` stands while the phase is `deleting`.
+  - Concept and word: the hook marks the answer late.
+  - Probe G on three cards. No card can send a dry run with the control gone: a card reading or failing its dry run closes when the control goes, and a lock panel offers no Try again (`ChangeFailure.jsx:104-108`).
+- **A delete still out when the control comes back is no longer kept:** `SetsTable.jsx:209`, `PropertiesTable.jsx:409`, and the hook, which works out `late` when the answer comes. Probes R and G2.
+- **A kept send's panel stays until Esc:** probes Rp and G.
+- **On the Sets tab, the mark names its card:** `kept.current === open.key` at `:209`, `:212` and `:346`. Probes K and K2.
+- **Nothing else reads the marks.**
+  - `kept.current` is read only by the effect (`SetsTable.jsx:204-215`) and `rowAfter` (`:346`).
+  - `held` is read only by `deleteKept` (`PropertiesTable.jsx:400`), the effect, and `rowAfter` (`:416`).
+- **Items 1 to 4 still hold.** SS6 to SS9, PS-P5, PS-P8 to PS-P12, RS8, RS9, DS5 and DS6 pass. Round 4's probes give round 4's results.
+- **The record.**
+  - The comments by SetsTable's mark (`:153-155`), its effect (`:207-208`), PropertiesTable's effect (`:403-407`) and ConfirmPropertyDelete's `send` (`:71-72`) match the code. useChange does return a new object each render.
+  - The test plan's round 5 section and both suites' EXPECTED NOW paragraphs match S1 and P1. SS12 passes at fa33e7104 (S1).
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+25. **Parts of item 5 are pinned on some cards only.** On every path probed, the code does what item 5 says. But three bites pass every case:
+    - **Sets, a send made with the control gone** (`ui/src/pages/explorer/SetsTable.jsx:159`). S5, `kept.current = null` for every send, passes 28 of 28. Probe G then loses the retry's 500 panel: "retry 500 (gone): panel false | card null".
+    - **Sets, a delete still out when the control comes back** (`SetsTable.jsx:209`, round 5's line). S8, the line taken out, passes 28 of 28. Probes R and G2 then keep the card.
+    - **Concept and word, a delete's answer met with the control drawn** (`ui/src/pages/explorer/useConfirmDelete.js:111-113`). U1 keeps every delete's answer: rename-delete-concept 37 of 37, delete-node 21 of 21. Probes T (concept, word), R and G2 (concept) then keep the panel.
+    - **So finding 18's rule is pinned on Properties alone, by PS-P11.** Round 4's and earlier cases pin items 1 to 4, and nit 20 on the Sets and Properties tabs (SS9, PS-P12), but not that rule. Item 5 now writes it down for all four cards.
+    - **Why it doesn't block.** Nothing behaves wrongly. But round 5's two regressions came from paths no case covered.
+    - **Optional:** add a Sets case for R (SS11's path without the Try again) and one for G, and a case for T or R on the concept's card or a word's.
+26. **nit: two summaries of Amendment 2 leave out the kept panel** (`ui/src/pages/explorer/SetsTable.jsx:45-46`; the story's deviation 3, `3-explorer-switch-and-firmware-controls.md:142`).
+    - Each says a delete card closes with its control "unless its delete is out or it shows a lock refusal". Since nit 20, the panel a kept send's answer brought stays too (SS9, PS-P12).
+    - Both predate the round. useDeleteConcept's and useDeleteWord's headers say it right.
+    - **Optional:** add it, or point to Amendment 2 alone. Deviation 3 is the owner's to ratify, so its words matter at the gate.
+
+#### Harness friction
+
+- The copy has no `.git`, so this round isn't committed from it. The session that copies the file in commits it.
+
+### Verdict
+
+**PASS**
+
+- **Round 5's findings:** 22, 23 and 24 are resolved. Each new case fails with its fix out, and the four cards now agree on probes K, T and W.
+- **New:** finding 25, about item 5's coverage on the Sets tab and on the concept's and a word's cards, and nit 26. Neither blocks.
+- **The story's Status** is left as it stands, as the brief asked. For the owner at this gate: Amendment 2, now with item 5, and deviations 1 to 4.
