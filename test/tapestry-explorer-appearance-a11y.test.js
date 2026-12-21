@@ -840,4 +840,5 @@ if (require.main === module) {
   run().then((r) => process.exit(r.fail ? 1 : 0));
 }
 
-module.exports = { run };
+// tapestry-explorer-pressed-choice-bar.test.js (tapestry-explorer-read #10) resolves its colours with these two.
+module.exports = { run, helpers: { evalColor, collectTokenMap } };

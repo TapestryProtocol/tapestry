@@ -24,6 +24,7 @@ const { types, asCount } = require('./_walk');
 const { setsWalk, conceptNode, UNKNOWN_NODE, NOT_A_CONCEPT } = require('./_conceptParts');
 const { targetRefusal, wiredAsCore } = require('./_setTarget');
 const { isPropertiesSet } = require('./_concepts');
+const FS = require('./_firmwareSafety');
 
 const READ = 'graph list-set-links';
 const KEY = new RegExp(KEY_PATTERN);
@@ -154,6 +155,9 @@ module.exports = {
     // The count carryOut weighs first, for the sets delete-set's target check takes.
     const counts = await D.countsOf(read, keys);
 
+    // unlink-set's firmware lock, and delete-set's through targetRefusal, follow the owner's firmware safety switch
+    // (ADR firmware-safety-switch/0002 § 4).
+    const firmwareLocked = FS.firmwareLocked();
     const sets = [];
     for (const key of keys) {
       const n = whole.get(key);
@@ -166,7 +170,7 @@ module.exports = {
       const links = [];
       for (const h of holders.get(key).sort(linkOrder)) {
         const parentNode = { key: h.parent, uuid: h.uuid };
-        const firmware = !!(setNode && (await S.isFirmwareLink(read, parentNode, setNode)));
+        const firmware = firmwareLocked && !!(setNode && (await S.isFirmwareLink(read, parentNode, setNode)));
         const claim = setNode && h.parent ? await S.peerClaim(read, parentNode, setNode) : null;
         links.push({ parent: h.parent, firmware, peer: claim ? claim.author : null, parentRefused: await parentRefusal(read, h.parent) });
       }

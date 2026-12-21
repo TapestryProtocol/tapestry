@@ -16,9 +16,10 @@ const K = require('./_concepts');
 const S = require('./_sets');
 const X = require('./_elements');
 const N = require('./_nodes');
+const FS = require('./_firmwareSafety');
 
 const NOT_A_SET = Object.freeze({ code: 'not-a-set', status: 409, when: "A set that isn't one: an element, a concept header, a concept's superset or properties set (graph delete-concept), a node with no address, such as one of the trust pipeline's card sets, or any other node" });
-const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: "One of firmware's own sets, which the installed-firmware list names and a firmware reinstall would make again, the set of marked fields among them; the refusal names the list" });
+const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: `One of firmware's own sets, which the installed-firmware list names and a firmware reinstall would make again, the set of marked fields among them; the refusal names the list; ${FS.LOCK_WHEN}` });
 
 const labelOf = (name, at) => (name ? `The set "${name}" (${at})` : `The set ${at}`);
 
@@ -47,7 +48,8 @@ async function wiredAsCore(read, key) {
 /**
  * The refusal graph delete-set throws for the node keyed `key`, whose facts (_nodes.js factsOf) are `facts` and whose
  * concepts' addresses are `conceptUuids`: not-a-set, person-node, placeholder-node, not-own-node or firmware-node, in
- * that order; or null when the node is one of this instance's own sets.
+ * that order; or null when the node is one of this instance's own sets. firmware-node only while firmware safety is on
+ * (ADR firmware-safety-switch/0002 § 2): with it off, one of firmware's sets answers null too.
  */
 async function targetRefusal(read, key, facts, conceptUuids) {
   const hit = X.changedElsewhere({ conceptUuids: conceptUuids || [], labels: facts.labels, uuid: facts.uuid });
@@ -61,8 +63,8 @@ async function targetRefusal(read, key, facts, conceptUuids) {
     throw err;
   }
   const file = S.firmwareSetOf(facts.uuid);
-  if (file) {
-    return refusal(FIRMWARE_NODE.code, `${labelOf(facts.name, facts.uuid || key)} is one of firmware's own sets, which the installed-firmware list (${file}) names: a firmware reinstall would make it again, so it changes in firmware's definition, through lifecycle seed-firmware, never here. Nothing changed.`, { input: 'set' });
+  if (file && FS.firmwareLocked()) {
+    return FS.lockRefusal(FIRMWARE_NODE.code, `${labelOf(facts.name, facts.uuid || key)} is one of firmware's own sets, which the installed-firmware list (${file}) names: a firmware reinstall would make it again, so it changes in firmware's definition, through lifecycle seed-firmware, never here. Nothing changed.`, { input: 'set' });
   }
   return null;
 }

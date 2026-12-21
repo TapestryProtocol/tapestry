@@ -681,6 +681,12 @@ const suites = [
   // test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-nodes-lib.test.js' },
   { file: 'tapestry-explorer-nodes.test.js' },
+  // tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001): the Nodes table's marks column and "Check
+  // every word". Its pure modules (explorerNodeMarks.js, SPEC and requestOf in explorerNodes.js, the new words), and the
+  // page through its route table, rendered in Node through test/helpers/jsxRender.js. The reads list-words and
+  // check-nodes, and list-nodes' words input, have their suites under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-validation-lib.test.js' },
+  { file: 'tapestry-explorer-validation.test.js' },
   // tapestry-explorer-nodes #2 (ADR tapestry-explorer-nodes/0002): pages for a node that is not a word (tag node,
   // change entry, person node, placeholder). Its pure module (explorerNonWord.js, new words) and NonWordPage/WordPage
   // rendered in Node through test/helpers/jsxRender.js. Stack-free.
@@ -698,6 +704,12 @@ const suites = [
   // suite under test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-advanced-lib.test.js' },
   { file: 'tapestry-explorer-advanced.test.js' },
+  // node-reduction #1 (ADR node-reduction/0001): Advanced, "Node reduction", a word's readiness checklist. Its words
+  // (X270 to X282) and pure module explorerReduction.js, and NodeReductionTab through explorerRoutes.jsx rendered in
+  // Node via test/helpers/jsxRender.js. The read graph check-reduction-readiness has its own suite under
+  // test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-reduction-lib.test.js' },
+  { file: 'tapestry-explorer-node-reduction.test.js' },
   // tapestry-explorer-connections #1 (ADR tapestry-explorer-connections/0001): the route in every address, the trail
   // "Where you are" and "Copy link". Its pure modules (the route's spelling in explorerAddress.js, the trail's rules in
   // explorerTrail.js, the new words), and the Explorer through ExplorerPage and its routes, rendered in Node through
@@ -746,6 +758,11 @@ const suites = [
   // tapestry-explorer-search-tapestries #6 (ADR tapestry-explorer-search-tapestries/0002): one concept's three pictures.
   { file: 'tapestry-explorer-concept-pictures-lib.test.js' },
   { file: 'tapestry-explorer-concept-pictures.test.js' },
+  // tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001): the picture "Concept
+  // headers only". Its pure module (explorerHeadersPicture.js, the new words and address), and the picture through the
+  // whole ExplorerPage, rendered in Node. The read graph concept-integration has its own suite under test/operations/graph/.
+  { file: 'tapestry-explorer-headers-picture-lib.test.js' },
+  { file: 'tapestry-explorer-headers-picture.test.js' },
   // tapestry-explorer-finish #1 (ADR tapestry-explorer-finish/0001): the list panel and the preview panel.
   { file: 'tapestry-explorer-panels-lib.test.js' },
   { file: 'tapestry-explorer-panels.test.js' },
@@ -772,6 +789,12 @@ const suites = [
   // tapestry-explorer-read #9 (ADR tapestry-explorer-read/0009): the top bar takes the design shell's look, and its
   // wordmark is the shell's home link. Stack-free: the frame and the shell rendered, the stylesheets parsed.
   { file: 'tapestry-explorer-top-bar.test.js' },
+  // tapestry-explorer-read #10: a pressed choice's count bar shows while its count reads. Stack-free: the stylesheets
+  // parsed and their colours resolved in Light and in Dark.
+  { file: 'tapestry-explorer-pressed-choice-bar.test.js' },
+  // tapestry-explorer-read #11: the graph picker's count bar shows in the row a reader points at. Stack-free: the
+  // picker's elements built as its JSX nests them, the stylesheets parsed and run through a small model of the cascade.
+  { file: 'tapestry-explorer-picker-pointed-bar.test.js' },
   // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
   // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
   // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.
@@ -784,6 +807,11 @@ const suites = [
   // graph-operations-first-slice #122: no write to strfry import stops its process, in the seven other places that write
   // to it. Each case runs in a child process of its own. Stack-free: a stand-in import, or the real exec with no strfry.
   { file: 'strfry-import-writes-never-stop-a-process.test.js' },
+  // firmware-safety-switch #2 (ADR firmware-safety-switch/0002): the owner's firmware safety switch — its reader, GET and
+  // PUT /api/firmware-safety in child processes with a temp settings file, the route table, the real authMiddleware
+  // through test/helpers/accessHarness.js, the general settings routes that never write it, and the docs. The locks,
+  // reads, load-bearing few and delete notes are test/operations/graph/firmware-safety-locks.test.js. Stack-free.
+  { file: 'firmware-safety-switch.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so
