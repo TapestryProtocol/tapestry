@@ -1258,3 +1258,129 @@ None.
 - **Round 7's finding:** 27 is resolved for the case it asked for. Under W1, round 7's bite, DS7 fails alone, and W2 and W3 show its other two checks run.
 - **New:** nit 28, a sentence in the test plan's DS7 entry that W4 shows to be untrue; and finding 29, item 3's close for a card showing a failure, pinned on neither the concept's card nor a word's. Neither blocks: no code changed, and the code does what item 3 says on every path probed.
 - **The story's Status** stays Done, as the brief asked. For the owner at this gate: Amendment 2 with item 5, and deviations 1 to 4, with deviation 3 as reworded.
+
+## Round 9
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-21
+**Diff:** `git diff 42cb32733..b8e2a8484`: two commits, 3 files, +66 −5. HEAD is b8e2a8484 on branch `A12.15.c-explorer-switch`. No code changed. The copy has no `.git`, so I read the two commits as one patch; the split below is the brief's.
+- 92f1926da, docs: the test plan's DS7 entry (`3-explorer-switch-and-firmware-controls.test-plan.md:287`) cut to what the cases bear out, for nit 28.
+- b8e2a8484, tests, for finding 29:
+  - a last step in RS10 (`test/tapestry-explorer-rename-delete-concept.test.js:2152-2158`), with its name, header line (`:154-157`) and EXPECTED NOW note (`:162-164`);
+  - DS8 (`test/tapestry-explorer-delete-node.test.js:1645-1682`), with its header line (`:110-112`) and EXPECTED NOW note (`:119-120`);
+  - the test plan's "Cases from the review (round 8)" (`:289-294`).
+
+### What I ran
+
+Same rules as rounds 1 to 8: no `npm test`, every run through `safe-run-in.sh` in `copy-review9`, and scripts, backups and probes in `scratchpad/review-c9/`. Each probe file went into the copy's `test/` as `zz-r9probe*.test.js` for its run only, and was deleted straight after.
+- **The copy is round 8's checked copy plus these two commits.**
+  - `diff -rq` against `copy-review8` finds the patch's three files and nothing else. This review file is byte for byte as round 8 left it.
+  - The patch, reversed, gives all three files byte for byte as round 8's copy.
+  - After every bite and probe, the copy still differs from round 8's in those three files alone, and `test/` holds no `zz-` file.
+- **Suites at HEAD, run twice:** delete-node 23 of 23, rename-delete-concept 38 of 38, sets-change 30 of 30, properties 41 of 41, the same on both runs. DS8 and RS10 pass on both.
+- **Bites** on each page's close and on the shared hook (table below). Each file was restored and compared byte for byte. "The nine suites" are the ones that change safety: delete-node, description-optional, edit-word, move-element, place-node, properties, rename-delete-concept, sets-change and values.
+- **Probes** (table below), all new: F on the Sets and Properties cards, and G, a card reading its dry run, on all four pages.
+- **Not run:**
+  - the scoped gate. The brief's worktree run: `Overall: PASS — 5262 passed, 0 failed, 21 skipped across 355 suites · record tmp/gate-runs/20261221T152117Z-28163-8391.json`. That is round 8's 5261 plus DS8; RS10's last step adds no case. In a copy without `.git` the gate shows 4 known failures;
+  - harness-lint, since the copy has no `.git`. The brief reports it clean after both commits;
+  - Playwright's suite. No code changed.
+
+### Bite checks (round 9)
+
+| Bite | Edit | Suites | Result |
+|---|---|---|---|
+| C4, the concept's close skips a card showing a failure (round 8's bite) | `useDeleteConcept.js:53`, `&& card.phaseNow.current !== 'failed'` added | the nine suites | RS10 fails alone (rename-delete-concept 37 of 38), at its last step only: "with the control back, no card stands: the card showing the 500 was closed, not hidden …; got "set is not deletedThe Explorer could not reach the graph. Nothing changed.Try again"" |
+| W4, a word's close skips a card showing a failure (round 8's bite) | `useDeleteWord.js:94`, the same condition added | round 7's 15 suites and description-optional | DS8 fails alone (delete-node 22 of 23), at "with the control back, no card stands: the card showing the 500 was closed, not hidden …; got "Fido is not deletedThe Explorer could not reach the graph. Nothing changed.Try again"" |
+| W1, a word's close never runs (round 7's bite) | `useDeleteWord.js:94`, `&& false` added | delete-node | DS7 and DS8 fail (21 of 23), each at "with the control back, no card stands" |
+| W2, a word's close moves focus | `useDeleteWord.js:94`, `closeCard()` → `card.keep()` | delete-node | DS7 and DS8 fail (21 of 23), each at "the close moves no focus …; it moved to ["Fido"]" |
+| W3, W1 with the card drawn without its control | W1, and `useDeleteWord.js:111` → `open: card.open,` | delete-node | DS7 and DS8 fail (21 of 23), each at the close and at "no card stands" |
+| W5, W4 with the card drawn without its control | W4, and `:111` as in W3 | delete-node | DS8 fails alone (22 of 23), at "the card, showing a failure, closes with its control" and at "no card stands" |
+| C2, the concept's close moves focus | `useDeleteConcept.js:53`, `closeCard()` → `card.keep()` | rename-delete-concept | RS10 fails alone (37 of 38), at "the close moves no focus …; it moved to ["set"]" |
+| C5, C4 with the card drawn without its control | C4, and `useDeleteConcept.js:55` → `open: card.open` | rename-delete-concept | RS10 fails alone (37 of 38), at round 6's check (the card closes with the control) and at its last step |
+| U1, every delete's answer kept (round 7's bite) | `useConfirmDelete.js:113` → `toOutcome(o, controlGone \|\| last.current === 'delete')` | rename-delete-concept, delete-node | RS10 fails alone (37 of 38), at round 6's check and at its last step. delete-node 23 of 23 |
+| S10 and P10, a tab's close skips a card showing a failure | `SetsTable.jsx:215` → `else if (phase !== 'failed') closeCard();`; `PropertiesTable.jsx:413`, `&& open.phase !== 'failed'` added | the nine suites | All pass (finding 30) |
+| W6, C6, S11 and P11, each page's close skips a card reading its dry run | `!== 'reading'` added to each of the four close lines above; on the Properties tab, also a card with no phase yet | the nine suites | All pass (finding 30) |
+
+### Probes (round 9)
+
+At HEAD, on every path below, the card closes when safety comes on, no focus moves, and nothing comes back when safety goes off again.
+
+| Probe | Path | Bitten |
+|---|---|---|
+| F, Sets | firmware breeds' card, its dry run met with a 500 while safety is off; safety on; safety off again | S10: looks closed when safety comes on; off again, "firmware breeds is not deletedThe Explorer could not reach the graph. Nothing changed.Try again" comes back |
+| F, Properties | alias' card, the same path | P10: looks closed when safety comes on; off again, "alias is not deletedThe Explorer could not reach the graph. Nothing changed.Try again" comes back, and a second dry run has gone (1 at HEAD) |
+| G, each page | the card's dry run held; safety on; safety off again; then the dry run answers | W6, C6, S11 and P11: looks closed when safety comes on. Off again, the card comes back still reading ("Delete Fido?", "Delete set?", "Delete firmware breeds?", "Delete alias?"), then lists the answer when it comes. Under P11, a second dry run has gone (1 at HEAD) |
+
+### Round 8's findings
+
+- **Nit 28: resolved.**
+  - **The entry** (`3-explorer-switch-and-firmware-controls.test-plan.md:287`) now ends at "(`useDeleteWord.js`'s close taken out)." That holds: under W1, DS7 fails at "with the control back, no card stands".
+  - **The cut sentence is gone.** A search over `engineering-team`, `ui/src`, `test` and the guides finds it only in this review's rounds 7 and 8.
+  - **The record says so:** the round 8 section's first sentence (`:291`).
+- **Finding 29: resolved, on both pages.** The Implementer's account holds on all three bites:
+  - **C4:** rename-delete-concept 37 of 38, RS10 alone, at its last step only. Nothing else fails across the nine suites.
+  - **W4:** delete-node 22 of 23, DS8 alone. Nothing else fails across round 7's 15 suites and description-optional.
+  - **W1:** delete-node 21 of 23, DS7 and DS8, each at "no card stands".
+  - **DS8's other steps run.**
+    - W2 fails it at focus (`:1671`), and W5 and W3 at the card still drawn once its control has gone (`:1670`).
+    - Like DS5 to DS7, its guards are `assert`s inside the `try`, then the `wrong` list, `until` and `resafe`.
+    - Its dry-run counter makes the card's own dry run, the second call, the 500. Another order would fail the guard at `:1665`, not pass silently.
+  - **RS10's last step doesn't weaken its earlier checks.**
+    - The diff only appends to the case (`:2152-2158`), and widens its name and its message.
+    - Under C2 it still fails at focus; under C5 and U1, at round 6's check, now with the last step as well.
+    - The new guard, the control back, is a `wrong.push`, as RS10's guard once safety comes on again (`:2149`) is. Its two `calm`s follow RS9's and RS10's after a release.
+  - **The record matches the bites.** Each of these says what C4, W4, W2 and W5 show:
+    - DS8's header line (`test/tapestry-explorer-delete-node.test.js:110-112`) and EXPECTED NOW note (`:119-120`);
+    - RS10's header line (`test/tapestry-explorer-rename-delete-concept.test.js:154-157`) and note (`:162-164`);
+    - the test plan's round 8 section (`:289-294`).
+
+    CH52 is "The Explorer could not reach the graph. Nothing changed." with X33, whose first form is "Try again" (`product-team/guides/tapestry-explorer-design-words.md:668`, `:1080`), as DS8's guard and header say.
+  - **RS10's path on a word is still not one case.** DS8 is on round 8's probe F path, a dry run's 500, not RS10's, a delete's. The record no longer says otherwise: nit 28's sentence is cut. Each line on that path now fails a case: U1 fails RS10, and W4 and W1 fail DS8.
+- **Nothing in the diff says something untrue.** The AC table (`:82-96`) lists no review-round case, as before, so DS8's absence there follows the plan's own practice.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+30. **No case checks that a card reading its dry run is closed, not hidden, when its control goes, on any of the four pages. On the Sets and Properties tabs, none checks this for a card showing a failure either.** The code is `ui/src/pages/explorer/useDeleteWord.js:94`, `useDeleteConcept.js:53`, `SetsTable.jsx:215` and `PropertiesTable.jsx:413`. The gap predates the round.
+    - **The rule.** Amendment 2 item 3: a card reading its dry run, asking to confirm, or showing any other failure closes with its control. "Closed means closed, not hidden: the control coming back opens no card."
+    - **What is pinned now:**
+      - for a card asking to confirm, all four pages: RS7, DS7, SS7 and PS-P5;
+      - for a card showing a failure, the concept page and a word's: RS10's last step and DS8, this round.
+    - **The bites.** Each page draws its card only while the control stands or the card is kept, so a skipped close leaves the card hidden.
+      - W6, C6, S11 and P11 keep the close from a card reading its dry run, one page each.
+      - S10 and P10 keep it from a card showing a failure, on the tabs.
+      - All six pass every case of the nine suites.
+    - **What the reader would then see** (probes F and G). When safety goes off again, the card comes back:
+      - a card reading its dry run comes back still reading, then lists the answer when it comes;
+      - a card showing a 500 comes back with the 500.
+
+      On the Properties tab, P10 and P11 also send a second dry run. At HEAD nothing comes back.
+    - **Why the cases miss it.**
+      - PS-P10 (`test/tapestry-explorer-properties.test.js:2577`) walks all three kinds of card on the Properties tab. SS11, SS13, PS-P11 and PS-P13 each walk a 500 met with the control drawn.
+      - Each stops when safety comes on, where a hidden card looks closed. RS10 did the same before this round.
+      - So PS-P10's name and its test plan entry ("closes with its control", `3-explorer-switch-and-firmware-controls.test-plan.md:248`) hold only in that sense.
+    - **Why it doesn't block.** On every path probed, the code does what item 3 says. As with findings 25, 27 and 29, what's missing is a case.
+    - **Optional:**
+      - a last step in PS-P10, for each of its three kinds, and in SS13: safety off again, and no card stands;
+      - a case like RS7 or DS7 for a card reading its dry run, on the concept page, a word's and the Sets tab: the dry run held, safety on, safety off, then the answer, with no card standing at either point.
+
+      Each would fail under its bite.
+
+#### Harness friction
+
+- The copy has no `.git`, so this round isn't committed from it. The session that copies the file in commits it.
+
+### Verdict
+
+**PASS**
+
+- **Round 8's findings:** nit 28 and finding 29 are resolved.
+  - Under C4, RS10 fails alone; under W4, DS8 fails alone; under W1, DS7 and DS8.
+  - W2 and W5 show DS8's other checks run. C2 and C5 show RS10's earlier checks still run with the new step after them.
+- **New:** finding 30. Item 3's "closed, not hidden" is pinned by no case in two places: a card reading its dry run, on any page, and a card showing a failure, on the Sets and Properties tabs. It predates the round and doesn't block: the code does what item 3 says on every path probed.
+- **The story's Status** stays Done, as the brief asked. For the owner at this gate: Amendment 2 with item 5, and deviations 1 to 4, with deviation 3 as reworded.
