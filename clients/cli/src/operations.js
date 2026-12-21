@@ -208,6 +208,7 @@ async function callOperation(ctx, op, inputs, transfer) {
         ...transfer.upload,
         contentType,
         maxBytes,
+        checks: `tapestry ${op.group} ${op.name} --help`,
         cookie,
         ...ctx.http,
       }),

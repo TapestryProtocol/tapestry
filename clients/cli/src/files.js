@@ -14,7 +14,10 @@
  *   - Atomic download placement: writes to a 0600 temp file beside the target, verifies exact byte count against
  *     declared `Content-Length` and stream completeness, and only then places into the target (never overwriting unless
  *     `overwrite` is true, and never leaving a partial file or leftover temp file on failure).
- *   - Mid-upload JSON refusals (e.g. 413/415/422) are preserved even when the server closes the connection early.
+ *   - An upload's write-side EPIPE/ECONNRESET waits for 'response' or 'close', so a refusal already parsed is kept. When
+ *     the instance closes the connection before its refusal is read, the error says that the connection closed while
+ *     the file was being sent and that the instance probably refused it. Stopgap: the lasting fix is on the instance,
+ *     which should read the rest of a refused body, up to a bound, before closing (ADR 0130, Consequences).
  */
 
 const fs = require('fs');
@@ -28,6 +31,8 @@ const { Usage, Failed } = require('./errors');
 const MAX_JSON_RESPONSE_BYTES = 64 * 1024 * 1024;
 const MAX_ERROR_RESPONSE_BYTES = 16 * 1024 * 1024;
 const IMMEDIATE_FAIL_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH']);
+/** Errors from the instance closing the connection while the CLI is still writing a body. */
+const CLOSED_WHILE_SENDING_CODES = new Set(['EPIPE', 'ECONNRESET']);
 
 const commas = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
@@ -188,13 +193,14 @@ function stdoutSink(stdout) {
  *   contentLength?: number|null,
  *   maxBytes?: number,
  *   label?: string,
+ *   checks?: string,
  *   cookie?: string,
  *   timeout: number,
  *   version: string,
- * }} opts
+ * }} opts  `checks` is the command whose help lists the operation's refusals, named when the instance closes early
  * @returns {Promise<{ status: number, json: object, cookies: string[] }>}
  */
-function sendFile(origin, method, route, { open, contentType, contentLength = null, maxBytes, label = 'The file', cookie, timeout, version }) {
+function sendFile(origin, method, route, { open, contentType, contentLength = null, maxBytes, label = 'The file', checks, cookie, timeout, version }) {
   const url = new URL(route, origin);
   const transport = url.protocol === 'https:' ? https : http;
   const what = `${method} ${route.split('?')[0]}`;
@@ -247,6 +253,9 @@ function sendFile(origin, method, route, { open, contentType, contentLength = nu
       const code = (reqErr && reqErr.code) || (reqErr && reqErr.message) || 'connection closed';
       if (reqErr && IMMEDIATE_FAIL_CODES.has(reqErr.code)) {
         rejectOnce(new Failed(`Couldn't reach ${origin}: ${code}.`));
+      } else if (reqErr && CLOSED_WHILE_SENDING_CODES.has(reqErr.code)) {
+        const next = checks ? `Run \`${checks}\` for the checks it makes, or send it again.` : 'Send it again.';
+        rejectOnce(new Failed(`${what} on ${origin}: the instance closed the connection while the file was being sent (${code}, after ${commas(bytesSent)} bytes), so it probably refused the file; its answer, if it gave one, was lost. ${next}`));
       } else {
         rejectOnce(new Failed(`${what} on ${origin} failed before the instance answered: ${code}.`));
       }

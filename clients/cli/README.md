@@ -66,7 +66,7 @@ tapestry lifecycle download-backup --backup <id> > backup.tar
 ```
 
   With `--output <path>`, the CLI streams into a temporary file (mode `0600`) beside `<path>`, checks the byte count against what the instance declared, and renames it into place only once complete. An existing target file is never overwritten unless `--overwrite` is given, and a failed or interrupted transfer removes the temporary file and leaves `<path>` untouched. On success, stdout prints a JSON summary (`{ "success": true, "file", "bytes", "contentType" }`).
-- **Timeouts, redirects and errors.** `TAPESTRY_TIMEOUT` measures silence (no bytes moving) during a transfer, so a large active transfer is not cut off. Redirects are never followed (exit 3), wrong content types fail without writing the target (exit 3), and a JSON refusal from the instance (even mid-upload) prints on stdout with exit 1.
+- **Timeouts, redirects and errors.** `TAPESTRY_TIMEOUT` measures silence (no bytes moving) during a transfer, so a large active transfer is not cut off. Redirects are never followed (exit 3), wrong content types fail without writing the target (exit 3), and a JSON refusal from the instance prints on stdout with exit 1. An instance that refuses a file while it is still being sent closes the connection early, and its refusal can be lost: the CLI then says the connection closed while the file was being sent and that the instance probably refused it, exits 3, and names the operation's `--help`, which lists its refusals.
 
 ## Every page in one call
 

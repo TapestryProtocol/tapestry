@@ -21,15 +21,20 @@
  *   CF6   owner-only refusal for an admin stays readable (omitted from list, and direct 403 refusal)
  *   CF7   upload failures: missing file, folder, unreadable file, empty file, empty stdin, over declared maxBytes
  *   CF8   existing target file refused without --overwrite; replaced atomically with --overwrite; folder refused
- *   CF9   connection drops halfway each way (Content-Length download, chunked download, --overwrite keeps old file, pipe, upload)
+ *   CF9   connection drops halfway each way (Content-Length download, chunked download, --overwrite keeps old file, pipe,
+ *         upload, which says the connection closed while sending), and a file answer with neither a length nor chunked
+ *         encoding is refused under --output
  *   CF10  wrong Content-Type on download (200 HTML / JSON), 415 JSON refusal on upload, 413 HTML proxy refusal
- *   CF11  JSON refusal in the middle of a file operation (404/413 on download, mid-upload 422 JSON while streaming)
+ *   CF11  JSON refusal in the middle of a file operation (404/413 on download; mid-upload 422 JSON while streaming gives
+ *         the refusal, or the closed-while-sending message when the instance's early close beats it)
  *   CF12  redirects (302) on upload and download are never followed, naming target, nothing reaches trap
  *   CF13  idle/silence timeout (TAPESTRY_TIMEOUT): stalls fail and clean up; active trickle longer than timeout succeeds
  *   CF14  guarded CLI files (home, key files, links, stdin < key) are never sent by --file-body
  *   CF15  flag validation: wrong operation, missing --file-body, CLI own commands, --help, --all-pages, duplicates
  *   CF16  200 MB stream both ways (upload and download), SHA-256 verified, child RSS and heap measured and capped
  *   CF17  generic design, modularity (files.js behind sendFile/receiveFile, called by instance.js), help and docs
+ *   CF18  a file that grows while it is sent fails exit 3, as one that shrinks does
+ *   CF19  a download stopped by SIGINT or SIGTERM removes its temporary file
  */
 
 const fs = require('fs');
@@ -81,6 +86,8 @@ const sha256File = (filePath) => new Promise((resolve, reject) => {
 });
 
 const json = (s) => { try { return JSON.parse(s); } catch { return null; } };
+/** What the CLI says when the instance closes the connection while a file body is still being sent. */
+const CLOSED_WHILE_SENDING = /closed the connection while the file was being sent.*probably refused/is;
 const said = (r) => `exit ${r.code}${r.timedOut ? ' (timed out)' : ''}; stdout ${show(String(r.stdout || '').slice(-300))}; stderr ${show(String(r.stderr || '').slice(-400))}`;
 const isRoot = () => typeof process.getuid === 'function' && process.getuid() === 0;
 
@@ -413,6 +420,7 @@ function control(inst, method, p) {
 /** Raw HTTP fault-injection server with minimal valid sign-in and custom faulty file routes. */
 async function startFaultServer(trapUrl) {
   let trapHits = 0;
+  let onFirstUploadChunk = null;
   const trap = http.createServer((req, res) => {
     trapHits++;
     req.resume();
@@ -496,6 +504,18 @@ async function startFaultServer(trapUrl) {
         sendJson(403, { success: false, error: 'Only the owner can do this.', code: 'not-allowed' });
         return;
       }
+      if (mode === 'nolen-clean') {
+        // A close-delimited answer: no Content-Length, no chunked encoding, cut short by a clean close.
+        const sock = req.socket;
+        sock.write('HTTP/1.1 200 OK\r\nContent-Type: application/x-tar\r\nConnection: close\r\n\r\n');
+        sock.end(Buffer.alloc(1000, 0x4e));
+        return;
+      }
+      if (mode === 'stall-cl') {
+        res.writeHead(200, { 'Content-Type': 'application/x-tar', 'Content-Length': '100000' });
+        res.write(Buffer.alloc(100, 0x53));
+        return;
+      }
       if (mode === 'ok-chunked') {
         const data = Buffer.from('chunked-tar-payload-1234567890');
         res.writeHead(200, { 'Content-Type': 'application/x-tar', 'Transfer-Encoding': 'chunked' });
@@ -548,6 +568,22 @@ async function startFaultServer(trapUrl) {
         });
         return;
       }
+      if (mode === 'grow') {
+        let bytes = 0;
+        let first = true;
+        req.on('data', (c) => {
+          bytes += c.length;
+          if (first) {
+            first = false;
+            req.pause();
+            if (onFirstUploadChunk) onFirstUploadChunk();
+            setTimeout(() => req.resume(), 50);
+          }
+        });
+        req.on('end', () => sendJson(200, { success: true, data: { bytes } }));
+        req.on('error', () => {});
+        return;
+      }
       if (mode === 'slow-ok') {
         const h = crypto.createHash('sha256');
         let bytes = 0;
@@ -570,6 +606,7 @@ async function startFaultServer(trapUrl) {
     trapUrl: actualTrapUrl,
     trapHits: () => trapHits,
     requests: () => reqLog,
+    onFirstUploadChunk: (fn) => { onFirstUploadChunk = fn; },
   };
 }
 
@@ -628,7 +665,7 @@ async function ready() {
  *   binaryStdout: true -> collect stdout as Buffer instead of UTF-8 string
  *   memProbe: path to JSON file where a preload hook records peak RSS / heapUsed / maxRSS
  */
-function cli(args, { agent, home, env, cwd, stdin, binaryStdout = false, memProbe = null, timeoutMs = 60000 } = {}) {
+function cli(args, { agent, home, env, cwd, stdin, binaryStdout = false, memProbe = null, timeoutMs = 60000, onSpawn = null } = {}) {
   const baseEnv = agent ? agent.env : {};
   const tHome = home || (agent && agent.home) || newHome();
   const childEnv = { PATH: process.env.PATH, HOME: BASE_HOME || tmp('cf-h-'), TAPESTRY_HOME: tHome, ...baseEnv, ...(env || {}) };
@@ -658,6 +695,7 @@ function cli(args, { agent, home, env, cwd, stdin, binaryStdout = false, memProb
     const started = Date.now();
     const child = spawn(process.execPath, nodeArgs, { cwd: cwd || BASE_HOME, env: childEnv, stdio: [stdio0, 'pipe', 'pipe'] });
     if (fd !== null) fs.closeSync(fd);
+    if (onSpawn) onSpawn(child);
     if (child.stdin) {
       child.stdin.on('error', () => {});
       if (stdin.buf !== undefined) child.stdin.end(stdin.buf);
@@ -678,6 +716,7 @@ function cli(args, { agent, home, env, cwd, stdin, binaryStdout = false, memProb
         stdout: binaryStdout ? outBuf : outBuf.toString('utf8'),
         stderr,
         timedOut,
+        signal: child.signalCode,
         ms: Date.now() - started,
       });
     });
@@ -999,7 +1038,15 @@ test('CF9: connection dropping halfway on download (Content-Length, chunked, --o
   const big = path.join(d, 'big.tar');
   fs.writeFileSync(big, Buffer.alloc(1024 * 1024, 0x42));
   const r5 = await cli(['--file-body', big, 'fault', 'ul', '--mode', 'drop-mid'], { agent: fa });
-  assert(r5.code === 3 && r5.stdout === '' && r5.stderr.trim().length > 0, `upload drop exits 3; ${said(r5)}`);
+  assert(r5.code === 3 && r5.stdout === '' && CLOSED_WHILE_SENDING.test(r5.stderr) && r5.stderr.includes('tapestry fault ul --help'),
+    `upload drop exits 3, says the connection closed while sending and points to the operation's help; ${said(r5)}`);
+
+  // A file answer with no Content-Length and no chunked encoding, cut by a clean close: refused, nothing saved.
+  const t6 = path.join(d, 'nolen.tar');
+  const r6 = await cli(['--output', t6, 'fault', 'dl', '--mode', 'nolen-clean'], { agent: fa });
+  assert(r6.code === 3 && r6.stdout === '' && /declared no length/i.test(r6.stderr) && !fs.existsSync(t6),
+    `a close-delimited file answer is refused under --output; ${said(r6)}`);
+  assert(fs.readdirSync(d).filter((n) => n.endsWith('.tmp')).length === 0, `no temp file left after nolen-clean; found ${show(fs.readdirSync(d))}`);
 });
 
 // ── CF10: wrong content type & proxy 413 ──────────────────────────────────────────────────────────────────────────
@@ -1027,7 +1074,7 @@ test('CF10: wrong Content-Type on download exits 3 with no file written; 415 JSO
 
 // ── CF11: JSON refusal in the middle of a file operation ──────────────────────────────────────────────────────────
 
-test('CF11: JSON refusal on download (404/413) or mid-upload (422 while streaming 4 MiB) exits 1 with the instance JSON on stdout', async () => {
+test('CF11: JSON refusal on download (404/413) exits 1 with the instance JSON; mid-upload (422 while streaming 4 MiB) gives that refusal or says the connection closed while sending', async () => {
   await ready();
   const d = tmp('cf11-');
   const out = path.join(d, 'should-not-exist.tar');
@@ -1045,9 +1092,14 @@ test('CF11: JSON refusal on download (404/413) or mid-upload (422 while streamin
   // Mid-upload JSON refusal while streaming 4 MiB!
   const midFile = path.join(d, 'four-mb.bin');
   fs.writeFileSync(midFile, Buffer.alloc(4 * 1024 * 1024, 0x5a));
+  // The instance answers and closes while bytes are still on the way, so the refusal can reach the CLI, or the
+  // close can reach it first (EPIPE or ECONNRESET). Either outcome is accepted; any other is a failure.
   const mid = await cli(['--file-body', midFile, 'graph', 'mid-refuse-upload'], { agent: ADMIN_AGENT });
-  assert(mid.code === 1 && json(mid.stdout) && json(mid.stdout).code === 'not-a-backup',
-    `mid-upload 422 JSON refusal preserved (not lost to EPIPE); ${said(mid)}`);
+  const refusedMid = mid.code === 1 && json(mid.stdout) && json(mid.stdout).code === 'not-a-backup';
+  const closedMid = mid.code === 3 && mid.stdout === '' && CLOSED_WHILE_SENDING.test(mid.stderr)
+    && mid.stderr.includes('tapestry graph mid-refuse-upload --help');
+  assert(refusedMid || closedMid,
+    `mid-upload 422 gives the instance's refusal (exit 1) or says the connection closed while sending (exit 3); ${said(mid)}`);
 
   // End-of-upload JSON refusal
   const badTar = path.join(d, 'bad.tar');
@@ -1279,6 +1331,46 @@ test('CF17: generic design (no operation names in CLI code), modular files.js be
   assert(skill.includes('--file-body') && skill.includes('--output') && skill.includes('--overwrite'), 'SKILL.md documents file transfer flags');
   const stack = fs.readFileSync(path.join(ROOT, 'docs/STACK.md'), 'utf8');
   assert(!/Not built:\s*sending and receiving files/i.test(stack), 'docs/STACK.md no longer lists CLI file transfers as Not built');
+});
+
+// ── CF18: a file that grows while it is sent ──────────────────────────────────────────────────────────────────────
+
+test('CF18: a file that grows while it is sent fails exit 3 naming the change, as one that shrinks does', async () => {
+  await ready();
+  const d = tmp('cf18-');
+  const fa = { home: newHome(), env: { TAPESTRY_INSTANCE: FAULT.url, TAPESTRY_KEY_FILE: OWNER_AGENT.keyFile } };
+  const f = path.join(d, 'grows.tar');
+  fs.writeFileSync(f, Buffer.alloc(8 * 1024 * 1024, 0x47));
+  FAULT.onFirstUploadChunk(() => fs.appendFileSync(f, Buffer.alloc(1024 * 1024, 0x48)));
+  try {
+    const r = await cli(['--file-body', f, 'fault', 'ul', '--mode', 'grow'], { agent: fa });
+    assert(r.code === 3 && r.stdout === '' && /changed size while uploading/.test(r.stderr), `a growing file fails exit 3; ${said(r)}`);
+  } finally {
+    FAULT.onFirstUploadChunk(null);
+  }
+});
+
+// ── CF19: a download stopped by a signal removes its temporary file ───────────────────────────────────────────────
+
+test('CF19: a download stopped by SIGINT or SIGTERM leaves neither the target nor its temporary file', async () => {
+  await ready();
+  const fa = { home: newHome(), env: { TAPESTRY_INSTANCE: FAULT.url, TAPESTRY_KEY_FILE: OWNER_AGENT.keyFile } };
+  for (const sig of ['SIGINT', 'SIGTERM']) {
+    const d = tmp('cf19-');
+    const out = path.join(d, 'stopped.tar');
+    const r = await cli(['--output', out, 'fault', 'dl', '--mode', 'stall-cl'], {
+      agent: fa,
+      timeoutMs: 20000,
+      onSpawn: (child) => {
+        const poll = setInterval(() => {
+          if (fs.readdirSync(d).some((n) => n.endsWith('.tmp'))) { clearInterval(poll); child.kill(sig); }
+        }, 20);
+        child.on('exit', () => clearInterval(poll));
+      },
+    });
+    assert(!r.timedOut && r.signal === sig, `${sig} stops the download by that signal; signal ${r.signal}; ${said(r)}`);
+    assert(fs.readdirSync(d).length === 0, `${sig}: no target and no temp file left; found ${show(fs.readdirSync(d))}`);
+  }
 });
 
 async function runAll() {
