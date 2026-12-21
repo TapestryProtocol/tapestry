@@ -295,6 +295,11 @@ test('PP3: nothing else changes: a bar in a row nobody points at, the right pane
       ['a row nobody points at', plain.row, COLOR_PROPS, 'transparent'],
       // (4) The picker's card.
       ['the picker', pointed.card, COLOR_PROPS, 'var(--surface-card)'],
+      // The elements between the picker and the bar keep no ground of their own, so the bar stands on the row's.
+      ['the left pane', pointed.bar.slice(0, 8), COLOR_PROPS, null],
+      ['the list of kinds', pointed.bar.slice(0, 9), COLOR_PROPS, null],
+      ['a kind\'s list item', pointed.bar.slice(0, 10), COLOR_PROPS, null],
+      ['the pointed-at row\'s count holder', pointed.bar.slice(0, 12), COLOR_PROPS, null],
     ];
     // (5) The bar keeps its size, its radius and its display in both rows.
     for (const [which, chain] of [['the pointed-at row\'s bar', pointed.bar], ['a bar in a row nobody points at', plain.bar]]) {
@@ -359,6 +364,24 @@ test('PP3: nothing else changes: a bar in a row nobody points at, the right pane
   }
   assert(/\{kind\.counted && \(\s*reading\s*\?\s*<span className="explorer-bar explorer-bar-choice explorer-picker-count-bar"/.test(src),
     'GraphPicker.jsx draws the count bar in a counted kind\'s row while the picker reads');
+
+  // (9) Nothing hides the bar or paints over a ground (review round 1, finding 2). The model reads ground colours
+  // alone, so no rule, in any state and at any width, may hide or paint over anything from the Explorer's root down
+  // to a kind's bar or a right-pane bar: no opacity, visibility, filter, blend, mask, clip, background image,
+  // gradient or `display: none`.
+  const HIDES = ['opacity', 'visibility', 'filter', 'backdrop-filter', 'mix-blend-mode', 'background-image',
+    'background-blend-mode', 'mask', 'mask-image', 'clip-path', 'content-visibility'];
+  const hidesOrPaints = ([p, v]) => HIDES.includes(p)
+    || (p === 'display' && /^none\b/.test(norm(v)))
+    || (COLOR_PROPS.includes(p) && /(url|gradient)\(/.test(norm(v)));
+  const reached = [];
+  for (const look of ['Light', 'Dark']) {
+    for (const chain of [kindRow(look, true).bar, kindRow(look, false).bar, readingBar(look, 'medium'), readingBar(look, 'short')]) {
+      for (let i = 4; i <= chain.length; i += 1) reached.push(chain.slice(0, i));
+    }
+  }
+  const hiding = rules.filter((r) => r.decls.some(hidesOrPaints) && reached.some((chain) => matches(r.selector, chain, true)));
+  assert(hiding.length === 0, `no rule hides or paints over the picker, its rows, their bars or a right-pane bar; got ${hiding.map((r) => `${show((r.context ? `${r.context} ` : '') + r.selector)} (${r.decls.filter(hidesOrPaints).map(([p, v]) => `${p}: ${v}`).join('; ')})`).join(' | ')}`);
 });
 
 test('PP4: the pointed-at row\'s count bar is the case that was broken: before the fix it took the base bar\'s colour, at 1.01:1 on the tint in Light and 1.22:1 in Dark', () => {
