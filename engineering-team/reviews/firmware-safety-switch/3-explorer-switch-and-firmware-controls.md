@@ -1840,3 +1840,213 @@ None.
   - 38: `useChange`'s doc and story 7's record still describe taking the answer.
   - None blocks. Whether to fix any of them before the PR is the owner's call.
 - **The story's Status** stays Done, as the brief asked. For the owner at this gate: Amendment 2 with item 5, and deviations 1 to 4, with deviation 3 as reworded.
+
+## Round 13
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-21
+**Diff:** `git diff 5c69a619f..614bc565a`: three commits, 9 files, +262 −20. HEAD is 614bc565a on branch `A12.15.c-explorer-switch`. Code changed this round: the shared hook, the Sets tab, and `useChange`'s comment. The copy has no `.git`, so I read the three commits as the brief's patch; the split below is the brief's.
+- 2f336dbb9, tests and the test plan, for findings 35 to 37:
+  - RS15 (`test/tapestry-explorer-rename-delete-concept.test.js:2331-2362`) and RS16 (`:2364-2385`), with `standIn` (`:2329`), their header lines (`:169-173`) and EXPECTED NOW note (`:187-189`);
+  - DS13 (`test/tapestry-explorer-delete-node.test.js:1898-1930`) and DS14 (`:1932-1953`), with their header lines (`:126-129`) and note (`:146-148`);
+  - SS17 (`test/tapestry-explorer-sets-change.test.js:2368-2398`) and SS18 (`:2400-2426`), with `standIn` (`:2366`), their header lines (`:149-152`) and note (`:166-168`). The fake now serves `list-tapestries` (`:385`, `:401-402`);
+  - each harness's `ToastHand`, which sets `p.toaster` (`rename-delete-concept.test.js:881-886`, `delete-node.test.js:826-831`, `sets-change.test.js:884-889`);
+  - the test plan's "Cases from the review (round 12)" (`3-explorer-switch-and-firmware-controls.test-plan.md:327-336`).
+- 3fc7f8094, the fix:
+  - `ui/src/pages/explorer/useConfirmDelete.js`: `dry` made with `keepToast` (`:40-41`), `useToast` (`:2`, `:42`), `clearToast()` at the top of `runDry` (`:135`) and in its deps (`:146`), and the comments (`:33-35`, `:127-129`);
+  - `ui/src/pages/explorer/SetsTable.jsx`: `dry` made with `keepToast` (`:121-122`), a `mounted` ref (`:130-134`), `toast.clear()` in `runDry` (`:177`), `|| !mounted.current` after the wait (`:181`), and the comment (`:168-171`);
+  - `ui/src/pages/explorer/useChange.js:13-21`, comments only.
+- 614bc565a, docs: dated notes under story tapestry-explorer-change #7's "Fixes from review 1", item 1 (`7-delete-a-node.md:73`), and under its plan's correction 5 (`7-delete-a-node.test-plan.md:128`).
+
+### What I ran
+
+Same rules as rounds 1 to 12: no `npm test`, every run through `safe-run-in.sh` in `copy-review13`, and scripts, backups and probes in `scratchpad/review-c13/`. Each probe file went into the copy's `test/` as `zz-r13probe-*.test.js` for its run only, and was deleted straight after.
+- **The copy is round 12's checked copy plus these three commits.**
+  - `diff -rq` against `copy-review12` finds the patch's nine files and nothing else. This review file is byte for byte as round 12 left it.
+  - The patch, reversed, gives all nine files byte for byte as round 12's copy. Applied forward to round 12's copy, it gives all nine byte for byte as this copy.
+  - After every bite and probe the forward check still holds, each bitten file matches its backup, and `test/` holds no `zz-` file.
+- **The nine suites that change safety, at HEAD, run twice:** delete-node 29 of 29, description-optional 18 of 18, edit-word 22 of 22, move-element 14 of 14, place-node 22 of 22, properties 42 of 42, rename-delete-concept 44 of 44, sets-change 34 of 34, values 15 of 15. The two runs give the same results. RS15, RS16, DS13, DS14, SS17 and SS18 pass on both, as do DN14, RS14, DS12 and SS16. delete-node, rename-delete-concept and sets-change each have two cases more than in round 12.
+- **The other sixteen, once at HEAD:** relationships-change 17 of 17, wiring 11 of 11, concept 29 of 29, word 18 of 18, change-lib 60 of 60, rename-delete-concept-lib 13 of 13, firmware-safety-lib 21 of 21, firmware-safety-menu 18 of 18, marks 21 of 21, name-taken 10 of 10, new-concept 18 of 18, new-element 14 of 14, trail 26 of 26, appearance-a11y 7 of 7, `graph-rule-firmware` 13 passed and 4 skipped, `neo4j-property-firmware` 9 of 9.
+- **Bites** and **probes** (tables below). Round 12's probes T, T2, L1, H2 and S-M are rebuilt on this copy's suites, through the harness's own `p.toaster` in place of round 12's grafted hook. The rest are new: T0 and RT on the concept page and a word's, and S-T0, S-R, S-L and S-L1 on the Sets tab.
+- **Not run:**
+  - the scoped gate. The brief's worktree run: `Overall: PASS — 5279 passed, 0 failed, 21 skipped across 355 suites · record tmp/gate-runs/20261221T195007Z-82707-b38e.json`. It ran on 3fc7f8094's code; 614bc565a changed two story documents only. That is round 12's 5273 plus RS15, RS16, DS13, DS14, SS17 and SS18, as the three suites' counts above show. In a copy without `.git` the gate shows 4 known failures;
+  - harness-lint, since the copy has no `.git`. The brief reports it clean after all three commits;
+  - the UI's `vite build`. The brief reports that one in a scratch copy succeeded. The suites above load the three changed UI files through their render harness and run them, as the bites show;
+  - Playwright's suite.
+
+### Bite checks (round 13)
+
+All new. "The nine suites" are round 9's. Line numbers are HEAD's. B1, B2, B3 and M3 repeat the Implementer's four bites.
+
+| Bite | Edit | Suites | Result |
+|---|---|---|---|
+| R12, round 12's code with the new cases | `useConfirmDelete.js`, `SetsTable.jsx` and `useChange.js` put back to `copy-review12`'s (5c69a619f) | delete-node, rename-delete-concept, sets-change, properties | DS13 fails alone (28 of 29) and RS15 alone (43 of 44), each at both steps: "…so it takes the toast away as it is pressed…; got "Saved. First, a stand-in for another change.Close"; the toast shown while the press waited stays once its dry run goes…; got null". SS17 fails the same way, and SS18 at "got ["tk-show","tk-herding"]" and the toast `null` (32 of 34). RS16 and DS14 pass. properties 42 of 42 |
+| B1, the Sets tab's mounted check out | `SetsTable.jsx:181` → `if (mine !== run.current) return;` | sets-change | SS18 fails alone (33 of 34), at "got ["tk-show","tk-herding"]" only: the toast stays, since `dry` keeps it |
+| B2, the Sets tab's clear out | `:177` removed | sets-change | SS17 fails alone (33 of 34), at the first step |
+| B3, the hook's clear out | `useConfirmDelete.js:135` removed | the nine suites | DS13 fails alone (28 of 29) and RS15 alone (43 of 44), at the first step. The other seven suites pass |
+| M3, the hook's run check out | `:140` → `if (!mounted.current) return;` | delete-node, rename-delete-concept | DS14 fails alone (28 of 29), at "got 4 dry runs in all, the page's check included"; RS16 alone (43 of 44), at "got 3 dry runs in all". RS15 and DS13 pass, each having one waiting press. The brief's account, that RS15 and DS13 fail too, does not hold |
+| S3, the Sets tab's run check out | `SetsTable.jsx:181` → `if (!mounted.current) return;` | sets-change | All 34 pass. Probe S-L1 then sends two dry runs for herding dogs, and S-R one from the card "New set" closed (finding 40) |
+| K1, the hook's `dry` without `keepToast` | `useConfirmDelete.js:41` → `useChange(path)` | delete-node, rename-delete-concept | DS13 fails alone and RS15 alone, at the second step: "the toast shown while the press waited stays…; got null" |
+| K2, the Sets tab's `dry` without `keepToast` | `SetsTable.jsx:122` → `useChange(DELETE)` | sets-change | SS17 fails alone (33 of 34), at the second step |
+| C1, the hook clears as its dry run goes, not at the press | `:135` moved to just before `sendDry` | delete-node, rename-delete-concept | DS13 fails alone and RS15 alone, at both steps |
+| C2, the hook clears only when the press waits | `:135` moved into the wait loop | the nine suites | All pass. Probes T0 and RT on both pages then keep the toast through the press and through "Try again" (finding 40) |
+| C2S, the same on the Sets tab | `:177` moved into the wait loop | sets-change | All 34 pass. S-T0 then keeps the toast (finding 40) |
+| K0R, round 12's code with both `dry`s made `keepToast` and no clear by the press | R12, then `keepToast` on both | the nine suites | Only this round's cases fail: DS13, RS15 and SS17 at the first step, SS18 at the send. No older case pinned a press's clear |
+| LT, the Sets fake without `list-tapestries` | `sets-change.test.js:402` | sets-change | SS18 fails alone (33 of 34), at "the page asked for an address the test does not serve: ["GET /api/tapestry/graph/list-tapestries?lists=tk-dog&pov=everyone&limit=200"]" |
+| H12, round 12's three test files at HEAD's code | the three suites put back to `copy-review12`'s, with no `ToastHand` | delete-node, rename-delete-concept, sets-change | 27 of 27, 42 of 42, 32 of 32 |
+| I3, instrumentation, no change of behaviour | `runDry` logs each press (and whether a dry run is out), each wait and each send | both probe files | All pass. Every press with no dry run out logs one send at once. L1 logs two waiting presses and one send, the last press's, on both pages |
+
+### Probes (round 13)
+
+At HEAD and under R12, on the concept page (set), a word's (Rover, or Fido for L1) and the Sets tab. A word's count includes the page's checks.
+
+| Probe | Path | HEAD | Under R12 |
+|---|---|---|---|
+| T, both pages | DN14's path (press, the control again, press); a toast shown before the second press, and another while it waits; then the old dry run answers | The first toast is gone at the press (`null`); the second stays once the card's own dry run goes (concept 1 → 2, word 2 → 3); the card lists | The first toast stays through the press; the second is `null` once the dry run goes |
+| T2, concept | T, but the reader opens set's Elements tab while the press waits, and the toast shows there | The card stands there, reading; the toast stays once its dry run goes (1 → 2); the card lists | The toast `null` |
+| L1, both pages | round 12's: the old dry run answers a lock refusal; the reader closed the card and pressed again while it was out | One new dry run (concept 2 in all; word 4 → 5); the card lists; no panel | The same |
+| H2, concept | the old dry run, sent while the page read safety off, answers a lock refusal | A new dry run; the card lists; no panel; `recheck` called once | The same |
+| T0, both pages, new | a toast stands; a press with no dry run out, its dry run held | The toast is `null` after the press, the dry run still held (concept 1; word 2), and after the answer; the card lists | The same |
+| RT, both pages, new | the card's dry run is not reached (CH52 with "Try again"); a toast; "Try again", its dry run held | The toast is `null` after "Try again" (concept 2; word 3); the card lists | The same |
+| S-M, Sets | round 12's: show dogs' dry run held; herding dogs' press waits; the reader leaves for dog's Overview; a toast there; show dogs' answers | No dry run for herding dogs (`["tk-show"]`); the toast stays | `["tk-show","tk-herding"]`; the toast `null` |
+| S-M0, Sets | S-M without leaving | `["tk-show","tk-herding"]`; herding dogs' card lists | The same |
+| S-T0, Sets, new | a toast; herding dogs' press with no dry run out, held | The toast `null` after the press (`["tk-herding"]`), and after the answer | The same |
+| S-R, Sets, new | show dogs' dry run held; herding dogs' press waits; the reader makes a real set, Guard dogs, through "New set" (CH10); show dogs' answers | CH10 closes herding dogs' card; no dry run for it goes (`["tk-show"]`); CH106 "Saved. The set Guard dogs was made in dogs." stays | The same |
+| S-L, Sets, new | herding dogs' dry run goes at once, held; the reader leaves for dog's Overview; it answers already-gone | CH140 "Nothing changed. herding dogs was already deleted." shows on dog's Overview | The same (finding 41) |
+| S-L1, Sets, new | show dogs' dry run held; herding dogs pressed, closed with its control, and pressed again while it waits | One dry run for herding dogs once show dogs' answers (`["tk-show","tk-herding"]`); the card lists | The same |
+
+### Round 12's findings
+
+- **Finding 35: resolved, on the concept page, a word's and the Sets tab.**
+  - **The cases fail without the fix.** On round 12's code (R12), RS15, DS13 and SS17 each fail at both steps, as the plan (`:333`) and the three notes say. Each half of the fix is pinned on its own. Without the press's clear (B3, B2) they fail at the first step, and without `keepToast` on `dry` (K1, K2) at the second. Clearing as the dry run goes (C1) fails both.
+  - **What the reader sees now.** T and T2 keep a toast shown while the press waits, on the page and on set's Elements tab, once the card's own dry run goes, and the card lists its answer. Under R12 that toast goes.
+  - **A press with no dry run out is unchanged** (T0, S-T0): the toast goes at the press, while the dry run is still held, as under R12. In code, the clear moved from the first lines of `useChange`'s `send` (`useChange.js:38-40`), which ran in the same click when nothing was out, to the top of `runDry` (`useConfirmDelete.js:135`, `SetsTable.jsx:177`), also in the click. A press that waits, or that a later press or leaving then stops, now clears at the press too.
+  - **"Try again" clears too, and that is right.** It goes through `runDry` (`useConfirmDelete.js:177-180`, `SetsTable.jsx:372`), so it clears as it is pressed (RT on both pages), as under R12. It is the reader acting again, and it sends a new dry run whose answer replaces the card's panel. ADR 0007 Decision 8 counts the press's dry run as a change, and ADR 0003 Amendment 2 item 5 counts "a Try again" as a new send.
+  - **No path skips a clear it made before.** `dry.send` and `sendDry` are called only in the two `runDry`s (`SetsTable.jsx:182`, `useConfirmDelete.js:142`), and each starts with the clear. The delete (`del`) and a word's check (`check`, `useDeleteWord.js:42`) are untouched.
+  - **The deletes' own toasts still show.** `keepToast` gates only `clear()` (`useChange.js:40`); `show` is untouched. DN8, DN9 and DN10 (CH138, CH139, and CH140 from the delete or the press's dry run), RD23, RD24 and RD25 (CH297, CH298, CH299), and ST13 (CH126) pass on both runs.
+  - **Nothing else `dry` does changed.** `busy`, `sentOff` and `recheck` (`useChange.js:38-39`, `:42`, `:61-63`) don't read `keepToast`, and `send` keeps its identity, as `keepToast` is constant. RS6, a lock refusal of set's dry run sent with safety off, still reads CH340 and calls `recheck` once; H2's count is 1.
+- **Finding 36: resolved for the hook.** RS16 and DS14 pass at R12, as the plan says. M3 fails each alone, at 3 and 4 dry runs in all: two new. L1 sends one at HEAD, and I3 logs two waits and one send. The Sets tab's own run check has no case (finding 40).
+- **Finding 37: resolved.** SS18 fails at R12, at the send and the toast, and under B1 at the send alone. At HEAD, S-M sends nothing after the reader leaves the tab, and the toast there stays.
+- **Finding 38: resolved.** `useChange.js:13-15` now names the wait. Story 7's two entries carry dated notes (`7-delete-a-node.md:73`, `7-delete-a-node.test-plan.md:128`). SetsTable's stale name now reads "as useConfirmDelete's does" (`:169`). One live comment outside the diff still credits `useChange` alone (finding 42).
+
+### The Sets tab's mounted check
+
+- **When it stops a press.** SetsTable unmounts while its concept page stays in two ways:
+  - the reader switches tabs (SS18, S-M: dog's Overview);
+  - a rename remounts the tab (`ConceptPage.jsx:115-121`, `:186`: `<Outlet key={version}>`). This one is by reading: no suite serves a rename on the Sets tab.
+
+  Either way the card that made the press was drawn by the instance that has gone, and the new instance opens with no card. A dry run sent then would feed a card no one sees. So the check stops no press that should still go. At R12 the rename path is finding 37's: the old instance's press sends after the wait and takes away the rename's toast. The mounted check now covers it.
+- **A press with no dry run out** sends at once, while the tab is there, so nothing checks it.
+- **`settle`** (`SetsTable.jsx:146-159`) is unchanged.
+  - A stopped press never reaches it, and it drops `null` and stale answers as before.
+  - A dry run that went before the reader left is not stale, so its answer is read: already-gone shows CH140 where the reader now is (S-L, the same under R12). The hook drops that answer (finding 41).
+- **Under StrictMode's second mount** the ref stays right: the effect sets `mounted.current = true` on every mount (`:130-134`), as the hook's does.
+
+### The toast rule against the guide and ADR 0007
+
+- **The guide.** The toast "stays until the reader presses "Close", makes another change, or leaves the page" (`product-team/guides/tapestry-explorer-design-guide.md:3200`). The press is the reader's next change, so the toast goes then. A toast that something else shows while the press waits is not undone by the press's later dry run (T, T2).
+- **ADR 0007 Decision 8** (`decisions/tapestry-explorer-change/0007-delete-a-node.md:199`): "`useChange(path, { keepToast: true })` sends as `useChange` does, but does not clear the toast. The control's dry run uses it … The press's dry run and the delete clear it, as every change does."
+  - `useChange`'s new paragraph (`useChange.js:17-21`) does not contradict it. The option still does only that, and a word's check still uses it.
+  - The press's dry run still takes the toast away in the same click as before (T0), only through its caller.
+  - Decision 8 never covered a press made while a dry run was out: at story 7 such a press sent nothing and cleared nothing (round 12's R10).
+  - Its last sentence names the call, which now keeps the toast, so it no longer reads exactly (finding 42).
+
+### The test harness
+
+- **`ToastHand` changes no other case.** It returns `null` and only reads the context. `ToastProvider`'s value is memoised over two stable callbacks (`ToastContext.jsx:34-40`), so the hand never draws again. H12 runs round 12's three suites, without it, at HEAD's code: 27, 42 and 32 pass. With it, at HEAD, the same cases pass.
+- **`list-tapestries` hides nothing.** Only SS18 reads it. Every other Sets case starts at `SETS`, and none goes to the Overview. LT fails SS18 alone, at the fake's own check.
+- **The stand-in is honest on the concept page and a word's.** A real change on another tab calls `show` from the same provider (`ToastContext.jsx:34-38`). On the same page, with or without `path`, it replaces the toast, as `p.toaster.show` does.
+  - On the concept page, T2 shows the card standing on set's Elements tab while it waits.
+  - On a word's page, the card sits in the head above the tabs (`WordPage.jsx:103`, `:138-140`). A relationship added or removed on its Relationships tab reads only that table again, then shows its toast (`WordRelationships.jsx:308-327`), so the card stays and waits. This is by reading: the delete-node suite serves no relationship change. Round 12's finding 35 said a change on a word's page reads the word again and so closes the card first. That holds for a save of the word's fields, not for this path, so finding 35 reached a word's page more widely than round 12 said.
+- **On the Sets tab the stand-in stands for no change the Explorer offers there today** (finding 39).
+
+### The record in the diff
+
+- **The header lines and notes say what the bites show.**
+  - Each "EXPECTED NOW (review round 12, before its fix)" holds under R12 (`rename-delete-concept.test.js:187-189`, `delete-node.test.js:146-148`, `sets-change.test.js:166-168`).
+  - RS16's and DS14's "fails when a press that a later one replaced still sends once the wait ends" holds under M3.
+- **The plan's round 12 section (`:327-336`) holds, with two exceptions.**
+  - `:331` says "none of the three suites serves a second change on the page". The Sets suite serves create-set, link-set and unlink-set (`sets-change.test.js:397`), as finding 39 sets out.
+  - `:329` says "Each delete's dry-run call is made with `keepToast`". A property's is not (`ConfirmPropertyDelete.jsx:29`). It needs no wait: each card has its own call, sent as the card opens, so it still clears at the press (finding 42).
+  - "the reviewer's bite that takes out `mine !== run.current` sends two" holds: two new dry runs, three and four in all (M3).
+  - "With it, the round 11 section's "the Sets tab's rule" holds whole" holds for the code. The tab waits (S-M0), then sends its own, one for the last press (S-L1), and sends nothing once it has gone (SS18, S-M). One of those parts has no case (finding 40).
+- **Story 7's notes say what the code does.**
+  - The waiting press drops the old answer and sends its own: round 12's K0, and L1 here.
+  - It takes the toast away as it is pressed (T0, T), and sends nothing once the page has gone (round 12's M; DS12).
+  - DN14 counts three dry runs.
+  - The ADR 0007 quote, "It sends a fresh dry run", is exact (`0007-delete-a-node.md:122`).
+- **The comments say what the code does:** the hook's (`useConfirmDelete.js:33-35`, `:40`, `:127-129`), SetsTable's (`:121`, `:168-171`) and `useChange`'s (`:13-21`).
+- **The new cases follow their neighbours.**
+  - RS15 and RS16 follow RS13 and RS14: `assert` guards, then `wrong.push`, with `calm`s after the release.
+  - DS13 and DS14 take DN14's path and its answers (`dry: [null, h, null]`), with `assert` guards, then the `wrong` list.
+  - SS17 and SS18 follow SS16: the `try`, `wrong.push(…); return;` guards, and `kinds`.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+39. **On the Sets tab, SS17's stand-in toast stands for no change the Explorer offers there, and the plan's reason for the stand-in is wrong for that suite** (`engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.test-plan.md:331`; SS17, `test/tapestry-explorer-sets-change.test.js:2368-2398`).
+    - **The record.** `:331` says "none of the three suites serves a second change on the page". The Sets suite serves create-set, link-set and unlink-set (`sets-change.test.js:397`), and ST5 makes a set.
+    - **Probe S-R.** Herding dogs' press waits, and the reader makes Guard dogs through "New set". CH10 closes herding dogs' card (`SetsTable.jsx:417`), so its dry run never goes (`["tk-show"]`), and CH106 stays. The same happens under R12.
+    - **The tab's other changes close or replace the waiting card first too:**
+      - "Change where…" (`:232`);
+      - another row's press;
+      - a rename remounts the tab (`ConceptPage.jsx:186`), and the mounted check stops the press.
+
+      Nothing else drawn beside the Sets tab shows a toast.
+    - **What holds.** On the concept page and a word's, the stand-in has real counterparts (The test harness, above). SS17 still pins `keepToast` on the Sets tab (K2), which keeps the rule one rule.
+    - **Why it doesn't block.** The cases bite, and the code is right on every path. Only the stated reason is off.
+    - **Optional:** `:331` says instead that the Sets suite serves changes on the tab, but each closes the waiting card first. SS17's toast then keeps the Sets tab under the same rule for a change that can't show today while such a press waits.
+40. **Two parts of the rule have no case of their own** (`ui/src/pages/explorer/SetsTable.jsx:181`; `useConfirmDelete.js:135`, `SetsTable.jsx:177`).
+    - **The Sets tab's run check after the wait.**
+      - S3 takes out `mine !== run.current` and keeps the mounted check, and sets-change passes whole.
+      - S-L1 then sends two dry runs for herding dogs once show dogs' answers (`["tk-show","tk-herding","tk-herding"]`). S-R sends one from the card "New set" closed.
+      - HEAD sends one and none.
+      - This is finding 36 on the Sets tab: RS16 and DS14 pin the hook's check only.
+    - **The clear on a press with no dry run out.**
+      - C2 and C2S clear only when the press waits. The nine suites and sets-change pass whole, and T0, S-T0 and RT keep the toast through the press and through "Try again".
+      - The first step of RS15, DS13 and SS17 checks a press that waits. Its words, "as a press with no dry run out does", name a baseline no case checks.
+      - K0R shows no older case pinned a press's clear either. This round moved that clear from `useChange` into the two callers without a case for it.
+    - **Why it doesn't block.** HEAD does both (S-L1, T0, S-T0, RT), and the likelier bites (B2, B3, K1, K2) fail a case. A stray dry run changes nothing, and `settle` drops its stale answer.
+    - **Optional:** a Sets case on S-L1's path that counts one dry run for herding dogs; and a case like T0 for a press with no dry run out, on each surface.
+41. **On the Sets tab, a dry run that went before the reader left still shows its already-gone toast where they went; the hook drops it** (`ui/src/pages/explorer/SetsTable.jsx:146-150`). It predates the story, and `settle` is not in the diff.
+    - **Probe S-L.** Herding dogs' dry run goes at once and is held, and the reader goes to dog's Overview. It then answers already-gone, and CH140, "Nothing changed. herding dogs was already deleted.", shows on the Overview. The same happens under R12.
+    - **The hook's rule.** "Once the page has gone, an answer moves no one: a delete's toast still shows where the reader is…; any other answer is dropped" (`useConfirmDelete.js:35-37`, in code `:112-115`). Story 7 kept a late delete's toast because "the delete happened and the reader should learn of it". Here only a dry run went. ADR 0009 sets no rule for a late answer.
+    - **Why it doesn't block.** It needs a dry run held across leaving the tab, and an already-gone answer. The graph is unchanged, and the toast is true.
+    - **Optional:** `settle` returns once `!mounted.current` unless the answer is a delete's, as the hook does. The ref is there now.
+42. **Three sentences outside the code still name the call as what takes the toast away** (`ui/src/pages/explorer/ToastContext.jsx:9-10`; `engineering-team/decisions/tapestry-explorer-change/0007-delete-a-node.md:199`; the plan, `:329`).
+    - **`ToastContext.jsx:9-10`.** The toast goes "when the next change starts (useChange clears it)". A delete press now clears it itself (`useConfirmDelete.js:135`, `SetsTable.jsx:177`), and its dry run's `useChange` keeps it. Like finding 38's sentence, this is a live comment.
+    - **ADR 0007 Decision 8.** "The press's dry run and the delete clear it, as every change does." The press still does; its call now keeps the toast. This is not a contradiction (The toast rule, above).
+    - **The plan, `:329`.** "Each delete's dry-run call is made with `keepToast`": the delete hook's and the Sets tab's are, but a property's is not (`ConfirmPropertyDelete.jsx:29`).
+    - **Why it doesn't block.** The behaviour is right, and `useChange`'s paragraph explains the second use.
+    - **Optional:** ToastContext reads "(useChange clears it, or the control that starts it)"; a dated note under Decision 8, like story 7's; and `:329` names the delete hook's and the Sets tab's calls.
+
+#### Harness friction
+
+- The copy has no `.git`, so this round isn't committed from it. The session that copies the file in commits it.
+
+### Verdict
+
+**PASS**
+
+- **Round 12's findings:** 35, 36, 37 and 38 are resolved.
+  - **The cases bite.**
+    - R12 fails RS15, DS13 and SS17 at both steps, and SS18. It passes RS16 and DS14, as the record says.
+    - Each half of the toast fix fails a case alone (B2, B3, K1, K2).
+    - M3 fails RS16 and DS14, and B1 fails SS18.
+  - **The probes show the fixed behaviour.**
+    - T and T2 keep a toast shown while a press waits.
+    - S-M sends nothing after the reader leaves the Sets tab.
+    - L1 and S-L1 send one new dry run.
+    - A press with no dry run out, and "Try again", take the toast away in the same click as before (T0, S-T0, RT).
+- **New:**
+  - 39: on the Sets tab, SS17's stand-in stands for no change the Explorer offers there, and the plan's reason for it is wrong for that suite.
+  - 40: the Sets tab's run check after the wait, and the clear on a press with no dry run out, have no case of their own.
+  - 41, older: on the Sets tab, a dry run's already-gone answer still shows CH140 after the reader has left.
+  - 42: ToastContext's comment, ADR 0007 Decision 8 and the plan's `:329` still name the call as what clears the toast.
+  - None blocks. Whether to fix any of them before the PR is the owner's call.
+- **The story's Status** stays Done, as the brief asked. For the owner at this gate: Amendment 2 with item 5, and deviations 1 to 4, with deviation 3 as reworded.
