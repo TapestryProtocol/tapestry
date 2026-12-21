@@ -71,9 +71,10 @@ The scoped gate for this story (each through the wrapper):
 - `npx vite build` in `ui/`, since neither CI nor the gate builds the UI
 
 ## Manual verification (AC-4)
-After the merge to staging, on `https://staging.brainstorm.world/explorer`, signed in as an owner or admin. The picker reads the list of graphs the first time it opens on a page. To hold that read, wrap `window.fetch` in the tab so that a `graph/list-graphs` request waits until released, then open the picker:
+After the merge to staging, on `https://staging.brainstorm.world/explorer`, signed in as an owner or admin. The picker reads the list of graphs the first time it opens on a page. On a tapestry's page the list reads as the page opens, so start from the Concepts page (review round 1, finding 3). To hold that read, wrap `window.fetch` in the tab so that a `graph/list-graphs` request waits until released, then open the picker:
 
-- In Light and then in Dark, the bar shows in the Tapestry row, which the picker opens pointed at. Measure the bar's `span` and the row's `button` with `getComputedStyle(...).backgroundColor` and compare them with a bar in a row nobody points at.
+- In Light and then in Dark, the bar shows in the Tapestry row, which the picker opens pointed at. Measure the bar's `span` and the row's `button` with `getComputedStyle(...).backgroundColor` and compare them with a bar in a row nobody points at. The bar should read `rgba(0, 0, 0, 0.1)` in Light and `rgba(255, 255, 255, 0.1)` in Dark, over the tint.
+- In Dark the pointed-at row's bar stands from the tint as far as the other bars stand from the card, within rounding, so compare the two side by side: they should look equally plain (review round 1, finding 1).
 - The bars in the other rows, and the right pane's three bars, look as before.
 
 ## Verification
