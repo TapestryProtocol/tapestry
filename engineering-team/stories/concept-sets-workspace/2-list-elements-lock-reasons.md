@@ -1,6 +1,6 @@
 # Story 2: `list-elements` says which take-outs and moves the operations always refuse: each membership's lock reason
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-20
 **Type:** Feature
 
@@ -71,6 +71,10 @@ As the owner or an admin of an instance, or an agent working as one, I want a co
 - The fields are named after the operations: `removeRefused` for the take-out, `moveRefused` for the move, and `addRefused` for the concept-wide add refusal.
 - AC7's catalog row is in §1, the graph reads, not §2.
 
+**Amended at the tests gate (2026-12-20).** ADR 0002's Amendment 1, found at Test Design:
+- A take-out reason can also be `last-concept`. It is the refusal of the rule that every node keeps a concept, and the take-out applies that rule before its own lock checks. So most take-outs a firmware membership or an author's claim holds are refused `last-concept` first.
+- A move reason speaks for a target that keeps the node's concepts. A move into a set that leaves a concept can be refused for that target's own sake.
+
 ## Concepts touched
 
 None: this story adds to one read's answer. The read looks at what the take-out and the move look at for each membership: who makes or claims the link, which set holds it, and what the element and the concept are. It writes nothing.
@@ -103,8 +107,13 @@ Left to the Architect, not product questions:
 - How the take-out reason is found without running a take-out for each row, while still being the code the take-out refuses with.
 - Whether `list-element-moves` and this read share their checks.
 
+## Deviations
+
+- The loops sweep changed at implementation, a test change the test plan records. Its SW24 found `_locks.js`, a new file that walks a class thread, missing from its list: the sweep now lists it and runs `list-elements` with `sets` over the six loops (SW44). OPEN.md row `2026-12-20-loops-sweep-unnamed-in-harness` asks the harness to name the sweep before Implementation.
+- For a set's listing, ADR Decision 2's "only when it holds for each" concept is read code by code. A refusal of the concept itself (`reserved-key`, or `made-elsewhere` for a concept header) counts when every concept reaching the set gives that same code. When they give different codes, or one gives none, the row goes on: `not-a-set` when the set isn't a set (Decision 2, item 3, whichever concept is named), then the guard and the claims. So on commonSet, which beagle and word reach, a row gives what beagle's take-out gives, not word's `reserved-key`.
+
 ## Linked artifacts
 
 - ADR: [`decisions/concept-sets-workspace/0002-list-elements-lock-reasons.md`](../../decisions/concept-sets-workspace/0002-list-elements-lock-reasons.md)
-- Test plan: (filled in after Test Design phase)
-- Review: (filled in after Review phase)
+- Test plan: [`stories/concept-sets-workspace/2-list-elements-lock-reasons.test-plan.md`](./2-list-elements-lock-reasons.test-plan.md)
+- Review: [`reviews/concept-sets-workspace/2-list-elements-lock-reasons.md`](../../reviews/concept-sets-workspace/2-list-elements-lock-reasons.md)

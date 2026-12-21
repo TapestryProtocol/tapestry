@@ -17,6 +17,9 @@
  *                                        (ADR tapestry-explorer-change/0019 Decision 2)
  *   lookedAfterElsewhere(read, facts)    whether another operation looks after the node (X.changedElsewhere), which
  *                                        theNode refuses and the rule's guard leaves to it (Amendment 2, item 3)
+ *   keyOf(header, concept)               the key a concept files its elements' section under: its header's, else its
+ *                                        JSON's; _locks.js judges a concept by it as theConcept does (ADR
+ *                                        concept-sets-workspace/0002 Decision 4)
  *   theConcept(read, key, { add, nodeIsHeader })  the concept, its header, key and superset; refuses unknown-concept,
  *                                        reserved-key, no-superset and, for an add or a header's removal, made-elsewhere
  *                                        (Decision 3; ADR 0049 Decision 2)
@@ -676,6 +679,6 @@ module.exports = {
   UNKNOWN_NODE, TAG_NODE, MADE_ELSEWHERE_ADD, MADE_ELSEWHERE_REMOVE, MADE_ELSEWHERE_FROM_CONCEPT, UNREADABLE_JSON, NAME_IN_USE, FIRMWARE_MEMBERSHIP, AUTHOR_CLAIM, OTHER_CONCEPT,
   NOT_INSTALLED_ADD, NOT_INSTALLED_REMOVE, NO_SUPERSET_ADD, NO_SUPERSET_REMOVE,
   NODE, CONCEPT_KEYS, LETTERS, MENDS,
-  say, nodeOf, keysOf, keptIn, theNode, memberRefusal, isHeaderHit, lockOrder, lookedAfterElsewhere, theConcept, anchorOf, sectionFields, readNode, tagsOf, jsonOf, jsonFrom, jsonRead, nodesWithJson,
+  say, nodeOf, keysOf, keptIn, theNode, memberRefusal, isHeaderHit, lockOrder, lookedAfterElsewhere, keyOf, theConcept, anchorOf, sectionFields, readNode, tagsOf, jsonOf, jsonFrom, jsonRead, nodesWithJson,
   isElementLink, waysIn, reaches, firmwareMembership, authorClaim, relationshipEvents, ownLetters,
 };

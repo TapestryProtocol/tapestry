@@ -17,7 +17,8 @@
  *   ES7  sets changes no row, no order, no count and no paging
  *   ES8  pages of 3 with sets give every element once, with the sets of one page of 200
  *   ES9  sets joins the cursor's scope
- *   ES10 one more statement a page, and every statement a read
+ *   ES10 one more statement a page for the sets, at most 8 more for their lock reasons (ADR concept-sets-workspace/0002
+ *        Decision 6), and every statement a read
  *   ES11 every answer validates against the declared result
  *   ES12 the command graph list-elements --sets prints the route's body
  *   ES13 the catalog's list-elements row names sets and ADR 0003
@@ -59,10 +60,15 @@ function refused(a, id, status, code) {
   const x = a.req(id);
   assert(x.status === status && x.body && x.body.code === code, `${id} must be refused ${status} ${code}; got ${x.status} ${show(x.body).slice(0, 600)}`);
 }
-/** Each element's sets by element id, through the seed's keys. */
+/**
+ * Each element's sets by element id, through the seed's keys, each set as { tapestryKey, name }. Each set also carries
+ * its lock reasons (ADR concept-sets-workspace/0002 Decision 1), which test/operations/graph/list-elements-lock-reasons.test.js
+ * holds; this suite holds the sets themselves.
+ */
 function setsById(d, keys) {
   const idOf = new Map(Object.entries(keys).map(([id, k]) => [k, id]));
-  return Object.fromEntries(d.elements.map((e) => [idOf.get(e.tapestryKey) || e.tapestryKey, e.sets]));
+  const bare = (sets) => (Array.isArray(sets) ? sets.map((s) => ({ tapestryKey: s.tapestryKey, name: s.name })) : sets);
+  return Object.fromEntries(d.elements.map((e) => [idOf.get(e.tapestryKey) || e.tapestryKey, bare(e.sets)]));
 }
 function compare(label, got, want) {
   const wrong = [];
@@ -220,7 +226,7 @@ test('ES9: sets joins the cursor\'s scope: a cursor read with sets is refused wi
   ok(b, 'own-plain');
 });
 
-test('ES10: a page with sets reads one statement more than the same page without, and every statement is a read', () => {
+test('ES10: a page with sets reads one statement more than the same page without for its sets, and at most 8 more for their lock reasons; every statement is a read', () => {
   const { seed, k } = main();
   const statements = (params) => {
     const file = seed.file(tmp('list-elements-sets-count-'));
@@ -235,7 +241,9 @@ test('ES10: a page with sets reads one statement more than the same page without
     const base = { concept: k['custom-nip'], pov, limit: 200 };
     const plain = statements(base);
     const withSets = statements({ ...base, sets: true });
-    assert(withSets === plain + 1, `from ${pov}: one statement more a page (${ADR} Decision 2: "One statement a page"); got ${withSets} with sets and ${plain} without`);
+    // One statement for the sets (ADR tapestry-explorer-read/0003 Decision 2), and at most 8 for their lock reasons
+    // (ADR concept-sets-workspace/0002 Decision 6), which list-elements-lock-reasons.test.js LR6 holds to the page.
+    assert(withSets > plain && withSets <= plain + 9, `from ${pov}: one statement more a page for the sets (${ADR} Decision 2: "One statement a page"), and at most 8 for their reasons (ADR concept-sets-workspace/0002 Decision 6); got ${withSets} with sets and ${plain} without`);
   }
 });
 
