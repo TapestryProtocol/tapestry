@@ -15,10 +15,11 @@
  *     temp file beside the target, verifies exact byte count against declared `Content-Length` and stream completeness, and only then places into the target (never overwriting unless
  *     `overwrite` is true, and never leaving a partial file or leftover temp file on failure, or when SIGINT or SIGTERM
  *     stops the process mid-download).
- *   - An upload's write-side EPIPE/ECONNRESET waits for 'response' or 'close', so a refusal already parsed is kept. When
- *     the instance closes the connection before its refusal is read, the error says that the connection closed while
- *     the file was being sent and that the instance probably refused it. Stopgap: the lasting fix is on the instance,
- *     which should read the rest of a refused body, up to a bound, before closing (ADR 0130, Consequences).
+ *   - An upload's write-side EPIPE/ECONNRESET waits for 'response' or 'close', so a refusal already parsed is kept. The
+ *     instance drains up to 8 MiB and 2 seconds of a refused body before closing (ADR 0131) so refusals within that
+ *     bound arrive cleanly; when a transfer is cut off past that bound or dropped mid-upload before the refusal is
+ *     read, the error says that the connection closed while the file was being sent and that the instance probably
+ *     refused it.
  */
 
 const fs = require('fs');
