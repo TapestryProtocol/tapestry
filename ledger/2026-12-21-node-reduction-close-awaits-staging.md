@@ -44,3 +44,26 @@ The graph may differ from the fakes, so read what differs before calling it a fa
 Then set this row DONE with the merge commit and what the look and the live check showed.
 
 **Pointer:** `engineering-team/audits/node-reduction-checklist/audit.md` § 4, § 5 and § 6; `engineering-team/reviews/done/node-reduction/1-readiness-checklist.md`, non-blocking finding 1.
+
+**Progress, 2026-12-21.** The branch reached `staging` via TapestryProtocol/tapestry#546, merge commit `5a3e8f4e6`, deployed by run 50724384295 in 1 min 34 s.
+- **At the merge,** everything above was done:
+  - the three conflicts kept both sides;
+  - the catalog reads 110 operations and Graph reads (46);
+  - `docs/STACK.md` reads 91 built, graph 73, plans 110;
+  - `explorer.css` has 752 opening and 752 closing braces, the UI build passed, and `:is(` was unchanged.
+- **The scoped gate on the merged tree,** 646 suites through the safe wrapper: 9,951 passed. A further 95 suites that run only when called gave 2,039 passed. Only the two suites that always fail on macOS failed.
+- **CI's first full gate** failed on one check, in a suite this branch doesn't touch: `concept-integration`'s CI17g, a 1 s timing budget, under load (row `2026-12-21-concept-integration-ci17g-timing-flake`). It was not run again. `stack-free` is advisory on `staging`, and the owner chose to merge.
+- **The smoke test** passed all five tiers. Staging's served API docs list the new read, a signed-out call answers 401, and the bundle carries the new words without X269.
+- **Seen in Chrome on staging, Dark, at desktop width,** on "JSON schema for the concept of dogs" (`a09bb14f-fc34-422b-8a0b-1b24940ff642`):
+  - The first row "Fails" ("It fails 1 of its 3 JSON Schemas").
+  - The three entries are json schema, validation tool and word, the same nodes and order the Stored JSON tab checks.
+  - Row 3 found JSON Schema nodes of its own on every entry.
+  - Both folds opened, and "Check again" ran again.
+  - The console showed no errors, and the two neighbouring tabs still render.
+  - The disagreement of the owner's answer 8 shows here. The Stored JSON tab reads the json tag and fails the node against word's JSON Schema ("graphContext is missing"). This tab reads Tapestry JSON and passes it.
+
+**Still owed before DONE:**
+- Light, and a narrow width.
+- "Checking…" with its bars, and "Check again" while disabled.
+- The failure panel, the not-found card, and "No JSON Schema has a validation thread to this node."
+- The tab on david.tapestry.ninja after its nightly roll.
