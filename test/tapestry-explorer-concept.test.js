@@ -166,6 +166,8 @@ const AUTHOR = '3c'.repeat(32);
 const CONCEPTS = '/explorer/concepts';
 const conceptPath = (key, tab) => `/explorer/concept/${key}${tab && tab !== 'overview' ? `/${tab}` : ''}`;
 // The Sets table's own address: the bare Sets path opens the Tree view (ADR concept-sets-workspace/0003 Decisions 1 and 2).
+// CG2's tab addresses, CG11's 401 from the sets read, CG13, CG14 and CG16 mount it. The Sets tab's link stays the bare
+// path (CG1), so a press on it opens Tree, whose reads the fake server answers too (list-set-links among them).
 const setsTable = (key) => `${conceptPath(key, 'sets')}?view=table`;
 
 const tests = [];
@@ -619,6 +621,14 @@ function defaultAnswer(G, call, caps) {
       const pg = page(list, q, caps.sets);
       return ok({ concept: c.key, pov: POV, total: list.length, sets: pg.rows, cursor: pg.cursor });
     }
+    // The Tree view's third read (ADR concept-sets-workspace/0003 Decision 2): the concept's sets, each with no
+    // concept it is the superset of, so the tree marks none as another concept's.
+    case 'set-links': {
+      if (!c) return refused(404, 'unknown-node', 'No node.', 'concept');
+      const list = c.sets.slice().sort(byKey).map((x) => ({ ...x, supersetOf: [] }));
+      const pg = page(list, q, caps.sets);
+      return ok({ concept: c.key, total: list.length, sets: pg.rows, cursor: pg.cursor });
+    }
     case 'tapestries': {
       const lists = q.get('lists');
       const list = G.taps.filter((t) => !lists || t.lists.includes(lists)).sort(byKey).map(({ lists: _l, ...rest }) => rest);
@@ -670,7 +680,7 @@ function kindOf(op, q) {
   return {
     'list-elements': 'elements', 'list-sets': 'sets', 'list-tapestries': 'tapestries', resolve: 'resolve',
     'list-properties': 'properties', 'list-core-nodes': 'core', 'list-concept-relationships': 'relationships',
-    'check-elements': 'marks',
+    'check-elements': 'marks', 'list-set-links': 'set-links',
   }[op] || null;
 }
 
@@ -1348,7 +1358,7 @@ test('CG2: a tab press adds a history entry and Back returns to the tab before; 
   const firstHeading = { elements: w.X102[1], sets: w.X121[1], properties: w.X116[0], core: w.X122[0], relationships: w.X112[0] };
   const tabWords = { elements: w.X177[1], sets: w.X177[2], properties: w.X177[3], core: w.X177[4], relationships: w.X177[5] };
   for (const tab of ['elements', 'sets', 'properties', 'core', 'relationships']) {
-    await withPage({ at: conceptPath(nip, tab) }, async (p) => {
+    await withPage({ at: tab === 'sets' ? setsTable(nip) : conceptPath(nip, tab) }, async (p) => {
       if (NEW_TABS[tab]) stays(p, conceptPath(nip, tab), 'CG2');
       const x = tabsNav(p.env.tree);
       const cur = x ? linksIn(x).filter((a) => a.props['aria-current'] === 'page').map((a) => flat(vtext(a))) : null;
@@ -1699,13 +1709,17 @@ test('CG11: each read sends the query its ADR fixes, with pov=everyone, by GET, 
       relationships: { concept: dog, pov: 'everyone', limit: '200' },
       // Story 7: the marks of the Elements table, one nodes value for each element (ADR 0007 Decision 3).
       marks: { concept: dog, nodes: key('rover'), pov: 'everyone' },
+      // The Sets tab opens the Tree view, which reads list-set-links (ADR concept-sets-workspace/0003 Decision 2).
+      'set-links': { concept: dog, limit: '200' },
     };
-    const wrong = Object.entries(want).filter(([k, q]) => reads(p, k).length !== 1 || !sameQuery(reads(p, k)[0], q)).map(([k, q]) => `${k}: want ${show(q)}, got ${show(reads(p, k).map(queryOf))}`);
+    // Each read runs once, but list-elements: the Tree view reads it again, with the Elements table's query.
+    const times = { elements: 2 };
+    const wrong = Object.entries(want).filter(([k, q]) => reads(p, k).length !== (times[k] || 1) || !reads(p, k).every((r) => sameQuery(r, q))).map(([k, q]) => `${k}: want ${show(q)}, got ${show(reads(p, k).map(queryOf))}`);
     const notGet = p.f.calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.url}`);
     assert(wrong.length === 0 && notGet.length === 0, `CG11: ${[...wrong, ...notGet.map((x) => `not a GET: ${x}`)].join('; ')} (${ADR} Decision 6; ${ADR4} Decision 5; ${ADR7} Decision 3 and the plan's "The requests" for marks; D3)`);
   });
   for (const [kind, at, answer, status] of [['page', 'overview', R401, 401], ['counts', 'overview', R403, 403], ['tapestries', 'overview', R401, 401], ['elements', 'elements', R403, 403], ['sets', 'sets', R401, 401], ['properties', 'properties', R403, 403], ['core', 'core', R401, 401], ['relationships', 'relationships', R403, 403]]) {
-    await withPage({ at: conceptPath(dog, at), answers: { [kind]: answer } }, async (p) => {
+    await withPage({ at: at === 'sets' ? setsTable(dog) : conceptPath(dog, at), answers: { [kind]: answer } }, async (p) => {
       if (NEW_TABS[at]) stays(p, conceptPath(dog, at), `CG11 (${kind})`);
       assert(p.status.includes(status), `CG11: a ${status} from the ${kind} read goes to the gate: onReadStatus(${status}) (${NEW_TABS[at] ? `${ADR4} Decision 5` : `${ADR} Decision 6`}: "A 401 or 403 ... goes to the gate"); got ${show(p.status)}`);
     });
@@ -1924,7 +1938,7 @@ test('CG16: a table cell that holds a button carries the class explorer-cell-con
   const w = W();
   const lead = w.X82.split('{n}')[0];
   for (const tab of ['elements', 'sets']) {
-    await withPage({ at: conceptPath(key('nested'), tab) }, async (p) => {
+    await withPage({ at: tab === 'sets' ? setsTable(key('nested')) : conceptPath(key('nested'), tab) }, async (p) => {
       const check = (when) => {
         const rows = bodyRows(p.env.tree);
         const wrong = [];

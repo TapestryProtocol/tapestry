@@ -233,7 +233,7 @@ The bare Sets path now opens Tree. These page cases mounted it to test the table
 - **RA3** `tapestry-explorer-sets-change`: the `SETS` const.
 
 These stay as they are, because the path they test doesn't change:
-- CG2 and CG7, which check the Sets tab link's `href` and the route;
+- CG2's tab presses and CG7, which check the Sets tab link's `href` and the route;
 - CG4's no-superset redirect and `tapestry-explorer-outside`'s, where no Sets tab mounts;
 - `-place-node`, `-marks`, `-trail` and `-new-concept`, which name `sets` only as a read or a fixture.
 
@@ -241,6 +241,20 @@ After this story merges staging in, once A12.15.c lands, the re-aim is done agai
 - grep every Sets page address in `-sets-change`, `-place-node`, `-trail` and any new A12.15.c suite;
 - re-aim every bare Sets path;
 - put the bare path back in one absence case and show that it fails.
+
+### Amendment in Phase 4 (2026-12-20, approved by David)
+
+Implementation found two gaps in this plan. Both are test changes, so they were made as a Phase 3 amendment, in a `test:` commit of their own:
+
+- **jsxRender's Virtuoso stand-in.** ADR 0003's Implementation notes list "a Virtuoso stub for `jsxRender`" as Phase 3 work. This plan put the stub in the page suite alone. The Explorer's routes reach `react-virtuoso` through the list card, so every suite that mounts them loads it. In this worktree the 40 such suites failed to load (`Cannot find module 'react-virtuoso'`), and CI's test job doesn't install `ui/` either. With the module present they still failed (`document.createElement is not a function`), because the real module reads `document` as it loads. `test/helpers/jsxRender.js` now answers `react-virtuoso` with a stand-in that draws every item through `itemContent`, keyed by `computeItemKey`. A test that names its own stub, as the page suite does, still gets its own.
+- **RA1, finished.** Three more concept cases mounted the bare Sets path to test the table:
+  - CG2's loop over each tab's address;
+  - CG11's 401 from the sets read;
+  - CG16's control-padding check.
+
+  They now mount Table's address. CG2's and CG11's tab presses still land on Tree, through the Sets tab's bare link. So the suite's fake server answers `list-set-links`, and CG11 counts `list-elements` twice, since Tree reads it again with the Elements table's query. CG11 also pins `list-set-links`' query, `{ concept, limit: '200' }`. With the bare path, CG2 failed on the unserved `list-set-links`, CG11 on the second `list-elements`, and CG16 found 0 rows. Those failures are the absence check for this re-aim.
+
+After the amendment, the implementation passes all 96 suites that read the files this story touches. The list is in "Verification" below.
 
 ## Edge cases
 
@@ -341,3 +355,12 @@ Summary:
 - **`list-set-links`:** fails LK3 and LK14 alone, at the missing `supersetOf`.
 - **Re-aimed suites:** pass on today's code (concept 29 of 29, panels 7 of 7, sets-change 16 of 16), so the re-aim changes only the address.
 - **Registry completeness** (`test/stack-free-npm-test.test.js` G5) passes with both new suites registered.
+
+### After implementation (2026-12-20)
+
+On the implementation, with the Phase 4 amendment above, each suite ran through the safe gate wrapper, four at a time, with no `ui/node_modules` linked. The suites run were:
+- every `test/tapestry-explorer-*.test.js`;
+- every suite that renders through `jsxRender`;
+- `list-set-links`, catalog counts, the OpenAPI document, the firmware safety switch, and the registry check.
+
+96 of 96 passed. The slowest were rename-delete-concept (52 s), concept (40 s) and new-concept (39 s); the new page suite took 14 s.
