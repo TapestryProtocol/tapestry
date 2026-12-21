@@ -130,6 +130,6 @@ The firmware handles are per deployment, so the Architect resolves them on the i
 The story, then the ADR (which picks the membership's way back), then a small design addition that words it, and AC-3's card for several fields if question 2 goes as recommended. The owner approves that addition before the tests take its words. Then the failing tests, the code and the review, all on the branch `A12.15.d-load-bearing-and-restore`.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/firmware-safety-switch/0004-load-bearing-confirm-and-restore.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
