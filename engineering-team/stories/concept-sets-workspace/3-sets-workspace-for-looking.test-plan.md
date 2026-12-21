@@ -530,3 +530,27 @@ The browser check on the built UI, with every read faked as before, showed the f
 - **The watcher's first call.** A hint opened by pointing, and one opened by Tab, stay open.
 - **Round 3's checks hold:** the counts coming in late (pointer and focus, at the box's foot and in the middle), a scroll (placed by the next frame), a press that rewraps a name, the top bar at 760 px, the box's top edge, a resize across 1024 px, the list's box scrolling, and Esc.
 - **Round 2's checks hold:** the hint at every row, the hover rule, focus after "Clear the filter", the row's padding, the focus rings, the page's 900 px height, and the layout at 1440, 1023 and 760 px in Light and Dark.
+
+### After review round 5's fixes (2026-12-21)
+
+The fix has two parts:
+- `placeHint` asks whether the hinted set's column shows before it looks for the hint's element, and the layout effect calls it with that check on every render while a hint is set. So a hint on a hidden column never paints, and the box's watcher has nothing to close when it first calls.
+- `rowShows` tests the middle of the column against the window and the box, where it tested any overlap. That is the rule the deviation states. In a browser the point check already held it to the middle, since a point a box clips hits something else.
+
+On the fixes, the same 96 suites ran through the safe gate wrapper, four at a time, with no `ui/node_modules` linked. 96 of 96 passed: the page suite 15 of 15, the lib suite 22 of 22, `list-set-links` 14 of 14, concept 29 of 29, sets-change 16 of 16, and the registry check 6 with 1 skipped (G2).
+
+The UI builds; its CSS balances and holds 145 `:is(`. The CSS asset's name equals round 5's, since no CSS changed. The two builds before this one used goofy-franklin's install, which is gone. This build used health-audit-tab's, whose lockfile matches this one but for optional platform packages.
+
+The browser check on the built UI, with every read faked as before, showed the following:
+- **The strip before the counts.** Focus on the box's foot set, with both reads held. The links failed, and the box shrank from 326 px to 208 px. Then the counts came in: no hint shows, where round 5's build showed one over a set 70 px past the box's foot.
+- **No flash.** At 760 × 700 the pointer went on the shown top of a set whose middle is 6 px past the window's foot. The hint was added and removed in the same task, and no frame painted it. Round 5's build painted it for one frame and took it away 43 ms later.
+- **Tab and Shift+Tab across all 19 sets**, at 1440 × 900 and at 760 × 700, the browser scrolling each into view. Every focused set has its hint open, on its own column, placed. A set scrolled into view by focus is not closed by the check on the render.
+- **The strip coming in after the counts.**
+  - Focus on the foot set: its hint closes.
+  - Focus on a middle set: its hint stays, placed.
+  - The pointer on the foot set: Chrome sends mouseout to it and mouseover to family B, whose button moved under the still pointer, and family B's hint opens with its middle inside the box.
+  - Round 5's build showed none there. Its box watcher's late call still read the foot set's column and closed what was by then family B's hint. That stale-anchor close predates this round, and it can still happen if a scroll, a resize or the watcher calls between another set's mouseenter and React's commit. It is noted for review, not fixed here: no ask names it.
+- **The box's watchers:** never more than one, across five sets pointed at and 20 Tab stops; none once the hint closes.
+- **Round 2's to 4's checks hold:**
+  - the counts coming in late, a scroll placed by the next frame, a press that rewraps a name, the top bar at 760 px, the box's top edge (6 px inside: open; 6 px past: closed), a resize across 1024 px, the list's box scrolling, and Esc;
+  - the hint at every row, the hover rule, focus after "Clear the filter", the rows' padding, the focus rings, the page 900 px high, and the layout at 1440, 1023 and 760 px in Light and Dark.

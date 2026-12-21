@@ -22,9 +22,10 @@ import Parts from './Parts';
  * the pointer is over the button, "Open {other}" under it, or the hint, and Esc closes it. It opens clear of every box
  * that clips (the guide's "Term button and hint"): fixed in the window's frame, placed from the box of the column that
  * holds the button and "Open {other}", under it, or over it when the window has no room under it. It is placed after
- * every render while it shows (it may just have come in with the counts, or its row may have moved), and on every
- * scroll, resize and change of the outline's box's size, written straight onto it; it closes once its row no longer
- * shows. "Clear the filter" empties the box and moves focus to it, as the tables' does.
+ * every render while it is set (it may just have come in with the counts, or its row may have moved), and on every
+ * scroll, resize and change of the outline's box's size, written straight onto it. Each time, it first asks whether
+ * the middle of that column shows; where it doesn't, the hint doesn't open, or closes. "Clear the filter" empties the
+ * box and moves focus to it, as the tables' does.
  *
  * It draws two parts of the tree card: the strip CH410 and the filter box, which stay, then the card's scroll box,
  * which holds the outline. The caller holds what is open, the filter text and the selection: `open` (a Set of places),
@@ -36,15 +37,16 @@ import Parts from './Parts';
 const textOf = (ps) => ps.map((p) => p.text).join('');
 
 /**
- * Whether a set's row still shows: inside the window and the outline's scroll box, and, where the browser can say, not
- * under something that stands over it, such as the top bar while the window scrolls under 1024 px.
+ * Whether the middle of a set's column still shows: inside the window and the outline's scroll box, and, where the
+ * browser can say, not under something that stands over it, such as the top bar while the window scrolls under 1024 px.
  */
 function rowShows(anchor, r) {
-  if (r.bottom <= 0 || r.top >= window.innerHeight) return false;
+  const middle = (r.top + r.bottom) / 2;
+  if (middle <= 0 || middle >= window.innerHeight) return false;
   const box = typeof anchor.closest === 'function' ? anchor.closest('.explorer-set-scroll') : null;
   if (box && typeof box.getBoundingClientRect === 'function') {
     const b = box.getBoundingClientRect();
-    if (r.bottom <= b.top || r.top >= b.bottom) return false;
+    if (middle <= b.top || middle >= b.bottom) return false;
   }
   if (typeof document !== 'undefined' && typeof document.elementFromPoint === 'function' && typeof anchor.contains === 'function') {
     const at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
@@ -83,19 +85,22 @@ export default function SetOutline({
   // no room under it, and inside the window's width. With `check`, a row that no longer shows takes its hint with it.
   const placeHint = useCallback((check) => {
     const a = anchorRef.current;
-    const h = hintRef.current;
-    if (!a || !h || typeof a.getBoundingClientRect !== 'function' || typeof window === 'undefined') return;
+    if (!a || typeof a.getBoundingClientRect !== 'function' || typeof window === 'undefined') return;
     const r = a.getBoundingClientRect();
+    // Asked before the hint's element is needed: while the counts are read, a hint is set but not drawn.
     if (check && !rowShows(a, r)) { setHint(null); return; }
+    const h = hintRef.current;
+    if (!h) return;
     const height = h.offsetHeight || 0;
     const width = h.offsetWidth || 0;
     const top = r.bottom + height <= window.innerHeight || r.top - height < 0 ? r.bottom : r.top - height;
     const left = Math.max(0, Math.min(r.left, window.innerWidth - width));
     if (h.style) { h.style.top = `${top}px`; h.style.left = `${left}px`; }
   }, []);
-  // After every render while a hint shows, before the paint: it may just have mounted, the counts in under a resting
+  // After every render while a hint is set, before the paint: it may just have mounted, the counts in under a resting
   // pointer or a focused button, or its row may have moved (a press, the links read, the strip CH410, the fold button).
-  useLayoutEffect(() => { if (hint !== null) placeHint(false); });
+  // Whether its row shows is asked here too, so a hint on a hidden row never paints.
+  useLayoutEffect(() => { if (hint !== null) placeHint(true); });
   // While it is open, a scroll anywhere, a resize, or the outline's box changing size with nothing scrolled (the strip
   // CH410 coming in over it) places it again, or closes it once its row no longer shows.
   useEffect(() => {
