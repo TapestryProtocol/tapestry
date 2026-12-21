@@ -11,7 +11,10 @@
  * it (peerClaim, as graph unlink-set asks), and whether unlink-set refuses the holder itself as no parent or as a
  * concept's Properties Set (the checks requireEnds runs on a parent). A set delete-set's target check takes is weighed
  * against the count carryOut weighs first (_removal.js countsOf and CAP), so a set past that bound reads
- * too-many-relationships. No point of view: these are facts of structure.
+ * too-many-relationships. Each row also names the concept headers that point to the node through the class thread's
+ * initiation, as list-sets tests a superset (story concept-sets-workspace #3; ADR concept-sets-workspace/0003
+ * Decision 4), so a page can tell which concept another concept's superset belongs to. No point of view: these are
+ * facts of structure.
  */
 
 const graph = require('../../graph');
@@ -52,6 +55,20 @@ const holdersOf = (T) => `MATCH (s:TapestryNode)
      MATCH (p)-[:${T.PROP}]->(s)
      RETURN DISTINCT s.tapestryKey AS key, elementId(p) AS id, p.tapestryKey AS tapestryKey, p.uuid AS uuid`;
 
+/** Each node of the page keyed in $keys: each concept header that points to it through the class thread's initiation. */
+const supersetsOf = (T) => `MATCH (h:ConceptHeader|ListHeader)-[:${T.INIT}]->(s:TapestryNode)
+     WHERE s.tapestryKey IN $keys
+     RETURN DISTINCT s.tapestryKey AS key, h.tapestryKey AS tapestryKey, h.name AS name`;
+
+/** A to Z by name without case, then as written, then by tapestryKey (explorerConcept.byName's order). */
+const headerOrder = (a, b) => {
+  const code = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+  const x = typeof a.name === 'string' && a.name !== '' ? a.name : null;
+  const y = typeof b.name === 'string' && b.name !== '' ? b.name : null;
+  if (x === null || y === null) return ((x === null) - (y === null)) || code(String(a.tapestryKey), String(b.tapestryKey));
+  return code(x.toLowerCase(), y.toLowerCase()) || code(x, y) || code(String(a.tapestryKey), String(b.tapestryKey));
+};
+
 /** What graph unlink-set refuses a holder with as its parent (_sets.js requireEnds, in its order): not-a-parent, then
  *  properties-set; null for a holder it takes, and for a holder with no key. */
 async function parentRefusal(read, parent) {
@@ -83,7 +100,7 @@ const LINK_ROW = {
 
 const SET_ROW = {
   type: 'object',
-  required: ['tapestryKey', 'kind', 'core', 'deleteRefused', 'links'],
+  required: ['tapestryKey', 'kind', 'core', 'deleteRefused', 'links', 'supersetOf'],
   description: 'A set of the concept, as graph list-sets lists it, with what the set writes would say of it',
   properties: {
     tapestryKey: { type: 'string', description: "The set's tapestryKey" },
@@ -91,6 +108,18 @@ const SET_ROW = {
     core: { type: 'boolean', description: "Whether it is wired to a concept header as one of its core nodes, as a concept's superset is" },
     deleteRefused: { type: 'string', nullable: true, enum: ['not-a-set', 'person-node', 'placeholder-node', 'not-own-node', 'firmware-node', 'too-many-relationships', null], description: "What graph delete-set refuses the set with before it looks at what the set holds: its check of its target, then too-many-relationships when the set's own relationships pass the bound one call removes; null for one of this instance's own sets under that bound, whose dry run answers would-delete or blocked unless its tags' relationships take the count past the bound" },
     links: { type: 'array', items: LINK_ROW, description: "One for each node that holds the set directly through the class thread, once, by the holder's tapestryKey, a holder with no key last" },
+    supersetOf: {
+      type: 'array',
+      description: "The concept headers that point to the node through the class thread's initiation, A to Z by name; empty when none does",
+      items: {
+        type: 'object',
+        required: ['tapestryKey', 'name'],
+        properties: {
+          tapestryKey: { type: 'string', nullable: true, description: "The header's tapestryKey" },
+          name: { type: 'string', nullable: true, description: "The header's name" },
+        },
+      },
+    },
   },
 };
 
@@ -99,11 +128,12 @@ module.exports = {
   name: 'list-set-links',
   kind: 'read',
   access: 'owner-and-admins',
-  summary: "For each of a concept's sets, what kind of node it is, what graph delete-set refuses it with, and which of its links firmware or a peer made",
+  summary: "For each of a concept's sets, what kind of node it is, what graph delete-set refuses it with, which of its links firmware or a peer made, and which concepts it is the superset of",
   description: [
     "The sets of a concept (`concept`, its header's tapestryKey), the rows graph list-sets answers, in the same tapestryKey order, each with what the set writes would say of it before they look at what it holds. A page that changes sets reads it to show a control only where the operation would take it.",
-    "`sets` holds the page, each row as { tapestryKey, kind, core, deleteRefused, links }. `kind` is set, superset or other, as the set writes sort a node. `core` says whether the node is wired to a concept header as a core node. `deleteRefused` is the code graph delete-set refuses the node with after reading it: not-a-set, person-node, placeholder-node, not-own-node or firmware-node, then too-many-relationships when the set's own relationships number more than the 10,000 one call removes. It is null for one of this instance's own sets under that bound, whose dry run answers would-delete or blocked; the dry run can still refuse too-many-relationships when the relationships of the set's tags take the count past the bound, which this read does not weigh.",
+    "`sets` holds the page, each row as { tapestryKey, kind, core, deleteRefused, links, supersetOf }. `kind` is set, superset or other, as the set writes sort a node. `core` says whether the node is wired to a concept header as a core node. `deleteRefused` is the code graph delete-set refuses the node with after reading it: not-a-set, person-node, placeholder-node, not-own-node or firmware-node, then too-many-relationships when the set's own relationships number more than the 10,000 one call removes. It is null for one of this instance's own sets under that bound, whose dry run answers would-delete or blocked; the dry run can still refuse too-many-relationships when the relationships of the set's tags take the count past the bound, which this read does not weigh.",
     "`links` has one entry for each node that holds the set directly through the class thread, as list-sets' `inside` lists them, in the holder's tapestryKey order, a holder with no key last as a null parent. `firmware` is true when graph unlink-set would refuse the link firmware-link: firmware made it, or may have when no installed-firmware list says. `peer` is the pubkey of the peer whose letter for the set names the holder, when graph unlink-set would refuse the link peer-link; else null. `parentRefused` is not-a-parent when the holder is neither a superset nor a set, properties-set when it is a concept's Properties Set, as graph unlink-set refuses such a parent before it looks at the link; else null.",
+    "`supersetOf` lists the concept headers that point to the node through the class thread's initiation, each as { tapestryKey, name }, A to Z by name: the concept a superset belongs to, so a page can tell another concept's superset from this concept's own sets. It is empty for a node no header points to, and like the rest of the read it takes no point of view.",
     "Up to `limit` sets a page; `total` counts every row across the whole list. Pass the answer's `cursor` to get the next page; it is null on the last. A cursor works only with the `concept` that gave it.",
   ].join('\n\n'),
   inputs: {
@@ -145,6 +175,14 @@ module.exports = {
     const whole = await D.nodesWhole(read, keys);
     const concepts = keys.length ? await D.conceptsFor(read, keys) : { addresses: new Map() };
     const holders = new Map(keys.map((k) => [k, []]));
+    const headers = new Map(keys.map((k) => [k, []]));
+    if (keys.length) {
+      for (const r of await read(supersetsOf(T), { keys })) {
+        const list = headers.get(r.key);
+        const tapestryKey = keyOf(r.tapestryKey);
+        if (list && !list.some((x) => x.tapestryKey === tapestryKey)) list.push({ tapestryKey, name: typeof r.name === 'string' ? r.name : null });
+      }
+    }
     if (keys.length) {
       for (const r of await read(holdersOf(T), { keys })) {
         const list = holders.get(r.key);
@@ -174,7 +212,7 @@ module.exports = {
         const claim = setNode && h.parent ? await S.peerClaim(read, parentNode, setNode) : null;
         links.push({ parent: h.parent, firmware, peer: claim ? claim.author : null, parentRefused: await parentRefusal(read, h.parent) });
       }
-      sets.push({ tapestryKey: key, kind, core, deleteRefused: refused, links });
+      sets.push({ tapestryKey: key, kind, core, deleteRefused: refused, links, supersetOf: headers.get(key).sort(headerOrder) });
     }
     return {
       concept,

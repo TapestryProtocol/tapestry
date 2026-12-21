@@ -762,6 +762,27 @@ const WORDS = {
   L28: "{words}, {concept}",
   L29: "All {n} concept headers of {name} and their lines, drawn small",
   L30: "{type} from {from} to {to}",
+  // concept-sets-workspace #3 (ADR concept-sets-workspace/0003 Decision 10): the sets workspace's Tree view and its list, CH400 to CH419.
+  CH400: ["Show the sets as","Tree","Table","Views of the sets of {concept}"],
+  CH401: ["Sets","The sets of the concept **{concept}**, as the graph nests them. Select a set to list its elements. {key}-click another set, or press its ∩, to list the elements every selected set holds.","Drag an element onto a set to add it there. Hold {alt} as you drop to move it out of the selected set."],
+  CH402: "No set but the superset",
+  CH403: ["also inside {other}","also inside {other} and {second}","also inside {other} and {n} more"],
+  CH404: ["a loop: already above","{set} already stands above this row, so the tree does not open {set} again."],
+  CH405: ["{d} directly in {set}, {t} with the sets below","{d} directly in {set}","{t} elements of **{concept}**","{t} elements of no set but the superset"],
+  CH406: ["the superset of **{other}**","Open {other}"],
+  CH407: ["∩","Also select {set}"],
+  CH408: ["Show the sets inside {set}","Hide the sets inside {set}"],
+  CH409: "The concept **{concept}** has no sets below its superset yet.",
+  CH410: "The Explorer could not read which concept each set is a set of, so it offers no change on this tab until it can.",
+  CH411: ["Hide the sets","Show the sets"],
+  CH412: ["Every element of **{concept}**","{set}","{set} ∩ {set} ∩ …","Elements of no set but the superset"],
+  CH413: ["{n} elements","The elements of {set}, directly or through a set below it.","The elements that every selected set holds, directly or through a set below it.","The elements of **{concept}** that no set below its superset holds."],
+  CH414: ["Selected","Take {set} out of the selection","Clear","Clear the selection"],
+  CH415: ["No elements here","No word is an element of {set}, directly or through a set below it.","No word is an element of every selected set.","Every element of **{concept}** is an element of a set below its superset."],
+  CH416: "{m} elements read so far",
+  CH417: "The Explorer could not read every element of **{concept}**. The list shows the first {m}.",
+  CH418: ["×","Take {name} out of {set}"],
+  CH419: "Select {set}",
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

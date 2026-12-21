@@ -3485,6 +3485,216 @@
   text-align: right;
 }
 
+/* The Sets tab's Tree view, the sets workspace (story concept-sets-workspace #3; ADR concept-sets-workspace/0003
+   Decision 10; design guide, "A concept's sets workspace (A12.16)"). The switch "Show the sets as" (CH400) takes the
+   choice button's look; the tree card and the list card stand side by side from 1024 px and one above the other under
+   it. Every target is 44 px high (--control-h). Colours come from tokens only, so Light and Dark take the same rules. */
+.explorer .explorer-sets-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.explorer .explorer-sets-switch-label {
+  color: var(--text-muted);
+}
+.explorer .explorer-sets-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.explorer .explorer-set-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.explorer .explorer-set-card-head h2,
+.explorer .explorer-set-list-title {
+  margin: 0;
+}
+.explorer .explorer-set-tree-caption,
+.explorer .explorer-set-list-line {
+  margin: var(--space-1) 0 var(--space-3);
+  color: var(--text-muted);
+}
+.explorer .explorer-set-outline-filter,
+.explorer .explorer-set-list-filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+.explorer .explorer-set-outline,
+.explorer .explorer-set-list-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.explorer .explorer-set-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding-left: calc(var(--set-level, 0) * var(--space-6));
+  border-top: var(--line-1) solid transparent;
+  border-bottom: var(--line-1) solid transparent;
+}
+.explorer .explorer-set-row-selected {
+  background: var(--tone-brand-bg);
+  border-top-color: var(--tone-brand-border);
+  border-bottom-color: var(--tone-brand-border);
+}
+.explorer .explorer-set-row-selected .explorer-set-name {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-set-triangle {
+  min-height: var(--control-h);
+}
+.explorer .explorer-set-button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: var(--space-1) 0;
+  border: none;
+  background: none;
+  color: var(--text-body);
+  text-align: left;
+  cursor: pointer;
+}
+.explorer .explorer-set-name {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-set-caption {
+  color: var(--text-muted);
+}
+.explorer .explorer-set-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  color: var(--text-link);
+}
+.explorer .explorer-set-count {
+  flex: none;
+  min-width: var(--space-6);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-body);
+}
+.explorer .explorer-set-count-bar {
+  display: inline-block;
+  width: var(--space-6);
+}
+.explorer .explorer-set-also {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: var(--line-1) solid var(--text-link);
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--text-link);
+  cursor: pointer;
+}
+.explorer .explorer-set-also[aria-pressed="true"] {
+  border-color: var(--text-muted);
+  background: var(--surface-muted);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-set-hint {
+  position: absolute;
+  left: var(--control-h);
+  top: 100%;
+  z-index: var(--z-hint);
+  max-width: var(--panel-w);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  color: var(--text-body);
+  box-shadow: var(--shadow-lg);
+}
+.explorer .explorer-set-outline-note {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+}
+.explorer .explorer-set-list-scroll {
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.explorer .explorer-set-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.explorer .explorer-set-tag {
+  display: inline-flex;
+  align-items: center;
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+}
+.explorer .explorer-set-tag-name,
+.explorer .explorer-set-tag-x {
+  min-height: var(--control-h);
+  padding: 0 var(--space-2);
+  border: none;
+  background: none;
+  color: var(--text-link);
+  cursor: pointer;
+}
+.explorer .explorer-set-tag-x {
+  min-width: var(--control-h);
+}
+.explorer .explorer-set-list-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  border-bottom: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-set-list-name {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-set-list-tags {
+  display: inline-flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.explorer .explorer-set-list-empty p {
+  margin: 0 0 var(--space-2);
+}
+
+/* Under 1024 px the two cards stand one above the other, the outline scrolls inside its card past 352 px, and the long
+   list scrolls with the window. */
+@media (max-width: 1023px) {
+  .explorer .explorer-sets-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .explorer .explorer-set-outline {
+    max-height: 352px;
+    overflow-y: auto;
+  }
+  .explorer .explorer-set-list-scroll {
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
 /* Under 1024 px a row's controls fall under the row's text, at its left edge, as a relationship's do: each row lays its
    cells out on a grid whose first line is the row's text and "Preview", and the controls cell takes a line of its own
    across the row. The heading row keeps the same columns, without the controls column's empty heading. */
