@@ -67,3 +67,5 @@ Then set this row DONE with the merge commit and what the look and the live chec
 - "Checking…" with its bars, and "Check again" while disabled.
 - The failure panel, the not-found card, and "No JSON Schema has a validation thread to this node."
 - The tab on david.tapestry.ninja after its nightly roll.
+
+**On production, 2026-12-21.** The story reached `main` through TapestryProtocol/tapestry#550, at 04:42 UTC as `e1ced147a`, with every required check green. The production deploy ran in 1 min 47 s, and the smoke test passed. The tab shows the same marks on production's "JSON schema for the concept of dogs" as on staging's. The look by eye and the david.tapestry.ninja check above are still owed. The story's Evidence section has the details.
