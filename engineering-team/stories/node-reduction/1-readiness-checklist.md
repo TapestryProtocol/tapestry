@@ -1,0 +1,92 @@
+# Story 1: A word's readiness checklist on Node reduction
+
+**Status:** Approved
+**Created:** 2026-12-20
+**Type:** Feature
+
+**Epic:** `node-reduction` (#1), `engineering-team/epics/node-reduction.md`
+**Book:** `engineering-team/audits/node-reduction-checklist/book.md` (acceptance frame)
+**Loom:** none. The owner decides whether to file one.
+**Branch:** `feat/explorer-node-reduction-tab`, in the worktree `.claude/worktrees/node-reduction-tab`. It already holds the placeholder tab, uncommitted.
+**Source:** the owner's ask in conversation, 2026-12-20, his answers that day to seven questions, and his choice on the one conflict between them (below).
+**Builds on:** `tapestry-explorer-nodes` #4 and #5 (a node's Advanced and its tabs), and `tapestry-explorer-read` #5 (a word's validation nodes and their marks). All three are Done and on staging and production.
+**Guides:** the Explorer's design guide, words file and style guide bind as for every Explorer story. A string the words file lacks is marked *(new words)*. It binds once the owner approves it at this gate.
+
+## Background
+
+*Reduced* is one of a node's states in the owner's glossary: its data leaves its own properties for value nodes, and the node keeps its tapestryKey. Nothing in the product puts a node in that state yet. The owner wants a tab that will, when finished, say whether a node is already reduced and, if it isn't, reduce it. He wants it built one step at a time.
+
+In his words: "When we're done, it will check to see whether the node is already reduced, and if not, it will provide the capability to make it reduced. There are several steps, and we will build the feature slowly, one step at a time. For starters, we need to check a few things. The user will see a checklist, and each one will show the result of the status check, including a green checkmark if it passes."
+
+This story is that first step: the checklist. It covers the word's Tapestry JSON and each JSON Schema that judges the word. The tab came first, earlier the same day, as a placeholder at the owner's request: a third tab, "Node reduction", on a word's Advanced. This story puts the checklist in place of its placeholder sentence.
+
+### The owner's answers, 2026-12-20
+
+| # | Question | His answer |
+|---|---|---|
+| 1 | Should the word's verdicts be the word page's, so this tab and the word page's marks can't disagree? The word page judges the word's Tapestry JSON in the Tapestry LMDB, whole and strictly (D59). | Agree |
+| 2 | Is a validation thread what it is today: the edge `IS_THE_JSON_SCHEMA_FOR` to a concept's header, then that concept's class thread down to the word? A concept with two JSON Schema nodes gives two entries. | Agree |
+| 3 | Which copy of a JSON Schema node's JSON must exist? | "Look in the Tapestry JSON. Don't look anywhere else." |
+| 4 | Does "validates properly" mean (a) usable as a JSON Schema, (b) passes its own validation nodes, one level deep, or both? | Both |
+| 5 | What does it mean for a JSON Schema to be associated with a property tree? | Leave it as a placeholder for now. "It's complicated enough we need to discuss it." |
+| 6 | What counts as a match between a property tree and its JSON Schema? | Discuss it too, as with 5 |
+| 7 | A pass shows a green check, a fail a red cross with its reason and the findings folded under it, and a check that an earlier one blocks reads "not checked" in grey. Checks run when the tab opens, with "Check again". | Agree |
+| 8 | Answers 1 and 3 conflict: the word page reads each JSON Schema from the schema node's json tag. Should this tab read each schema from its Tapestry JSON, the word page staying as it is (a), or should every place that shows marks switch too (b)? | "Go with (a)" |
+
+## User-facing description
+
+As the owner or an admin of an instance, when I open a word's Advanced and choose "Node reduction", I want a checklist that says whether the word's Tapestry JSON and each JSON Schema that judges it are in order, with a green check on each row that passes, so that I know whether the word is ready for the reduction steps still to come.
+
+## Acceptance criteria
+
+- [ ] **AC1. The checklist takes the placeholder's place.** Given a word, when the owner or an admin opens its Advanced on "Node reduction", then the tab shows the checklist, and no longer the placeholder sentence. The checks run when the tab opens. While they run, the tab reads "Checking…" *(new words)*. A button, "Check again" *(new words)*, runs every check again. A node that isn't a word still has no tab row, as today. Opening the tab, or checking again, changes nothing in the graph or the Tapestry LMDB.
+
+- [ ] **AC2. The word's own row.** The first row reads "This node's Tapestry JSON is in the Tapestry LMDB and fits each of its JSON Schemas" *(new words)*.
+  - It fails, saying "The Tapestry LMDB holds no Tapestry JSON for this node." *(new words)*, when the Tapestry LMDB holds none for the word.
+  - Otherwise it fails when any JSON Schema's "This node fits it" row (AC4) fails, saying "It fails {n} of its {m} JSON Schemas." *(new words)*.
+  - Otherwise it could not be checked when any of those rows could not be checked, or when no JSON Schema has a validation thread to the word.
+  - Otherwise it passes.
+
+- [ ] **AC3. The list of JSON Schemas.** Below the first row stands the heading "JSON Schemas with a validation thread to this node · {n}" *(new words)*. Then comes one entry for each JSON Schema node from which a validation thread runs to the word (answer 2). These are the same nodes, in the same order, as the word page's card "Validation nodes". Each entry names the JSON Schema node, as a link to its own page, and the concept it is the JSON Schema for. When there is none, the list says "No JSON Schema has a validation thread to this node." *(new words)*.
+
+- [ ] **AC4. Each JSON Schema's rows.** Every row of the tab that uses a JSON Schema reads it from that JSON Schema node's Tapestry JSON, and from nowhere else: the first row and each "This node fits it" included (answers 3 and 8). Under each entry stand these rows, in this order:
+  1. **"Its Tapestry JSON is in the Tapestry LMDB"** *(new words)*. This reads the JSON Schema node's Tapestry JSON from the Tapestry LMDB, and from nowhere else (answer 3). It fails when the Tapestry LMDB holds none for the node, or holds something that can't be read as JSON.
+  2. **"It is a usable JSON Schema"** *(new words)*. It passes when the JSON Schema that this Tapestry JSON holds can be used to check a document. When it can't, it fails with the reason. It could not be checked when row 1 fails.
+  3. **"It fits its own JSON Schemas"** *(new words)*. The JSON Schema node is itself a word. This row judges its Tapestry JSON against each JSON Schema with a validation thread to it, as the first row judges the word. It fails naming each schema it fails, with the findings folded under it. It goes one level deep: the JSON Schemas that judge it get no rows of their own. It could not be checked when row 1 fails.
+  4. **"This node fits it"** *(new words)*. This judges the word's Tapestry JSON against this JSON Schema. It fails with the findings folded under it. It could not be checked when row 1 or row 2 fails, or when the Tapestry LMDB holds no Tapestry JSON for the word.
+  5. **"It has a property tree"** *(new words)* and
+  6. **"Its property tree and it match"** *(new words)*. Both are placeholders until the owner has discussed them (answers 5 and 6). Each always reads "Not checked yet. This check is still to be worked out." *(new words)* with the grey mark. In this story they never pass or fail.
+
+- [ ] **AC5. Marks.** Each row shows a green check when it passes, a red cross when it fails, and a grey mark when it could not be checked. These are the marks the word page uses, with its words "Passes", "Fails" and "Could not be checked" (W3). A row that fails or could not be checked says why in one line. A failing row's findings fold under it, closed at first, as on the word page.
+
+- [ ] **AC6. Reading, failure, not found and refusal.** Each of these behaves as on the other two Advanced tabs. A read that fails shows the Explorer's failure panel with "Try again". A node gone since the page opened shows the not-found card. A refusal (not signed in, or neither owner nor admin) goes to the sign-in gate.
+
+## Concepts touched
+
+The checklist reads these firmware concepts and writes none of them. Each handle takes the instance's assistant key, which code resolves at runtime and never hardcodes (house rule).
+
+- `39998:<SBA>:json-schema`: JSON Schema. Each entry of the list is a node of it. Each such node is also a word, judged by the JSON Schema of its own concepts (AC4, row 3).
+- `39998:<SBA>:word`: word. Its JSON Schema judges every word the graph joins to it, the JSON Schema nodes included.
+- `39998:<SBA>:concept-header`, `39998:<SBA>:superset`, `39998:<SBA>:set` and `39998:<SBA>:class-thread`: the class thread a validation thread follows down to the word.
+- `39998:<SBA>:property`: property. The property tree rows (AC4, rows 5 and 6) will read it once they are worked out. In this story they read nothing.
+
+The Tapestry JSON is no concept. It sits in the Tapestry LMDB under each word's tapestryKey, and only the derive step writes it. The Architect resolves each handle on the instance at Architecture.
+
+## Out of scope
+
+- Whether the node is already reduced, and reducing it. Any write at all.
+- The property tree checks beyond their placeholders (answers 5 and 6). They wait for a discussion with the owner.
+- The JSON Schemas that judge a JSON Schema node get no rows of their own: one level only (answer 4).
+- Building or rebuilding a missing Tapestry JSON. The checklist reports it and makes nothing (the Explorer only reads, D3).
+- Storing any verdict. Each is worked out on each visit and kept nowhere (D57).
+- Nodes that aren't words. They have no tab row, as today.
+- The other places that show marks (the word page, a concept's Elements table, the Nodes tab's validation column) and the Stored JSON tab. This story changes none of them (answer 8). They still read each JSON Schema from its json tag, so while a schema's json tag and its Tapestry JSON differ, this tab and those marks can disagree. Moving every mark onto the Tapestry JSON would be a story of its own, if the owner wants it.
+
+## Open questions
+
+None. Which copy of a JSON Schema judges the word was settled on 2026-12-20: its Tapestry JSON, for every row of this tab (answer 8). The words marked *(new words)* bind with this story's approval.
+
+## Linked artifacts
+- ADR: (filled in after Architecture phase)
+- Test plan: (filled in after Test Design phase)
+- Review: (filled in after Review phase)
