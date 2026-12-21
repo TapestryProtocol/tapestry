@@ -14,7 +14,7 @@
    - ADR graph-operations-foundation/0006 Decision 2 and ADR graph-operations-first-slice/0129 Decision 1 place all CLI-owned flags before `<group> <operation>` (parsed by `parseGlobal`), keeping everything after `<group> <operation>` strictly for the operation's declared inputs (parsed by `parseFlags`, held identical to `src/operations/cli.js` by K10).
    - `INPUT_NAME_RE` in `src/operations/declaration.js` is `/^[A-Za-z][A-Za-z0-9]*$/`. Single words without hyphens (`output`, `overwrite`, `body`) are legal operation input names.
    - ADR graph-operations-first-slice/0115 reserves `--<input>-file <path>` after `<group> <operation>` for reading one declared input's text value from a file. A flag ending in `-file` (such as `--body-file` or `--from-file`) visually mimics `--<input>-file` and would collide if placed after `<group> <operation>` on an operation declaring an input named `body` or `from`.
-4. **Scale and reliability.** `lifecycle upload-backup` accepts archives up to 8 GiB + 64 MiB. A backup transfer can run longer than `TAPESTRY_TIMEOUT` (300 s) in wall-clock time while moving steadily, yet a hung socket must still time out. Partial downloads must never appear under the target path. When the instance refuses a file body before reading all of it (`upload-backup` refusing a tar member that isn't a regular file, among others), `src/operations/http.js` sends the refusal and drains up to 8 MiB and 2 seconds of the unread body before closing (ADR `graph-operations-first-slice/0131`); only a transfer cut off past that bound or dropped by a proxy/network fault can hit `EPIPE` or `ECONNRESET` before reading the answer.
+4. **Scale and reliability.** `lifecycle upload-backup` accepts archives up to 8 GiB + 64 MiB. A backup transfer can run longer than `TAPESTRY_TIMEOUT` (300 s) in wall-clock time while moving steadily, yet a hung socket must still time out. Partial downloads must never appear under the target path. An instance that refuses a file body as it reads it (`upload-backup` refuses a tar member that isn't a regular file) answers early with `Connection: close` and closes with unread bytes on the socket, so the CLI's write side can get `EPIPE` or `ECONNRESET` before the answer is parsed.
 
 ## Options considered
 
@@ -34,7 +34,7 @@
   - Zero new npm dependencies (preserves `external-cli.test.js` P1).
   - True idle/silence timeout reset on every chunk sent or received.
   - True constant-memory backpressure via `stream.pipeline` (peak V8 heap ~14 MiB and peak RSS ~128–153 MiB on 200 MB transfers, flat at 400 MB).
-  - Defers write-side `EPIPE`/`ECONNRESET` until `response` or `close`, so a refusal already parsed is kept. Within the instance's 8 MiB / 2-second drain bound (ADR `graph-operations-first-slice/0131`), mid-upload refusals arrive cleanly; past that bound or on a dropped connection, the error says the connection closed while sending.
+  - Defers write-side `EPIPE`/`ECONNRESET` until `response` or `close`, so a refusal already parsed is kept. A refusal still unread when the instance closes is lost, and the error says so (Consequences, stopgap).
   - Isolated behind two functions called by `instance.js`, so swapping the HTTP library or adding resumable uploads touches `files.js` alone.
 - **Option B — Extend `fetch` in `instance.js`.**
   - `AbortSignal.timeout` is a fixed wall-clock timer rather than an idle/silence timer; streaming a Node `ReadStream` through Web Streams adds bridging overhead and frequently loses early mid-upload JSON refusals to `fetch failed` (`EPIPE`).
@@ -58,7 +58,7 @@
    - When `--output <path>` succeeds, stdout prints `{ "success": true, "file": "<resolved path>", "bytes": <n>, "contentType": "<type>", "name"?: "<filename>" }`. When streaming to stdout (pipe), stdout receives only the file's raw bytes.
 4. **Shared rules, sign-in and errors.**
    - `signin.js` extracts `authedWith` so file uploads and downloads share session lookup, fresh sign-in (local key, env secret, external signer, named profiles), and single 401 re-sign-in retry with JSON calls.
-   - Non-2xx JSON answers (including 403 `not-allowed`, 404, 413 declared refusals, 415, and mid-upload 422 refusals within the instance's 8 MiB / 2-second drain bound, ADR 0131) return `{ status, json }` and pass through `answer()` identically to JSON calls (exit 1 for 4xx, exit 3 for 5xx). Non-JSON 413 responses (e.g. reverse-proxy limits) fail with exit 3 naming the size; 3xx redirects fail with exit 3 naming `Location` and are never followed.
+   - Non-2xx JSON answers (including 403 `not-allowed`, 404, 413 declared refusals, 415, and a 422 that reaches the CLI) return `{ status, json }` and pass through `answer()` identically to JSON calls (exit 1 for 4xx, exit 3 for 5xx). Non-JSON 413 responses (e.g. reverse-proxy limits) fail with exit 3 naming the size; 3xx redirects fail with exit 3 naming `Location` and are never followed.
    - `clients/cli/src/operations.js`'s `callOperation(ctx, op, inputs)` keeps its 3-argument JSON behavior unchanged for `clients/mcp`.
 5. **Module boundary.**
    - `clients/cli/src/files.js` exports `sendFile` and `receiveFile`.
@@ -71,6 +71,15 @@
 - `test/operations/input-from-a-file-agent-through-cli.test.js` FV14 is updated from asserting the pre-feature 415 refusal when calling `graph take-file` without a file body to passing `--file-body -` alongside `--note-file note.txt`, matching the internal command.
 - All other existing CLI, skill, and MCP suites (`external-cli`, `help-matches-answers`, `all-pages`, `named-profiles`, `local-trust`, `mcp-server`) pass unchanged.
 - `clients/cli/src/files.js` uses Node's built-in `http`/`https` directly rather than `fetch`; keeping both behind `instance.js` isolates that difference and leaves room for resumable transfers later without touching callers.
-- **Stopgaps:** none. The earlier mid-upload refusal stopgap was replaced by Story 131 / ADR `graph-operations-first-slice/0131`: `src/operations/http.js` now writes the JSON refusal with `Connection: close` and drains up to **8 MiB** and **2 seconds** of any unread body before closing cleanly (cutting off the connection past either bound), and `CF11` requires exit 1 with the refusal JSON for its 4 MiB upload. The CLI keeps its closed-while-sending message (exit 3) for uploads cut off past that bound or dropped mid-transfer.
+- **Stopgaps:** one. A refusal the instance sends while a file body is still arriving is lost whenever its close reaches the CLI first (about one upload in four or five on loopback). The CLI then fails with exit 3 and says that the instance closed the connection while the file was being sent, that it probably refused the file, and which `--help` lists its refusals; test CF11 accepts either outcome. What replaces it: the instance reads and discards the rest of a refused body, up to a bound, before closing (Go's `net/http` drains up to 256 KiB), so the refusal is read before the close. That change is in `src/operations/http.js` and is outside this story.
 - **The silence timeout after the upload.** Once the last byte is sent, the timer waits for the answer, so `TAPESTRY_TIMEOUT` also counts the time the instance spends checking a large upload before it answers. The README says to raise it for large backups. A separate limit for the wait after the body would replace that advice, if large uploads show it is needed.
 - **Firmware reinstall required?** No: no concept, rule or server file changes.
+
+## Amendment 1 (2026-12-21) — The instance drains refused upload bodies (ADR 0131)
+
+ADR `graph-operations-first-slice/0131` (Story 131) replaces the mid-upload refusal stopgap recorded in Context 4, Options considered (HTTP transport), Decision 4, and Consequences above:
+
+- `src/operations/http.js` now writes the JSON refusal with `Connection: close` and drains up to **8 MiB** (`REFUSED_BODY_DRAIN_BYTES`) and **2 seconds** (`REFUSED_BODY_DRAIN_MS`) of any unread request body before closing cleanly, destroying the socket immediately past either bound.
+- Mid-upload refusals within that bound (including 422 `not-a-backup`) arrive reliably and exit 1 with the instance's JSON refusal; `CF11` in `test/operations/cli-files-agent-through-cli.test.js` now requires exit 1 with the refusal JSON for its 4 MiB upload.
+- `clients/cli/src/files.js` keeps its closed-while-sending message (exit 3, covered by `CF9`) for transfers cut off past the instance's 8 MiB / 2-second bound or dropped mid-transfer by a proxy or network fault.
+- **Stopgaps:** none (the mid-upload refusal stopgap is retired; losing a refusal past the bound is a stated limit).

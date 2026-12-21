@@ -6,7 +6,7 @@
  * Stack-free. Mounts src/operations/http.js's registerOperationRoutes on local Express servers over a fixture catalog
  * and tests both clients/cli/src/files.js's sendFile and raw TCP (net.connect) senders.
  *
- *   RD1  250 consecutive 4 MiB mid-upload refusals deliver 422 JSON every time without exceeding the drain bound
+ *   RD1  250 consecutive 12 MiB mid-upload refusals deliver 422 JSON every time without exceeding the 8 MiB drain bound
  *   RD2  every refusal and early-answer path in http.js drains unread bodies and delivers its JSON answer
  *        (gate 401/403, file 415, declared 413 + declaredOnly, JSON POST 415, 400 missing-input,
  *         chunked limitStream 413, 500 before/during read, catch 500 on unserializable result)
@@ -34,6 +34,7 @@ const { sendFile } = require(path.join(ROOT, 'clients/cli/src/files.js'));
 const EXPECTED_DRAIN_BYTES = 8 * 1024 * 1024;
 const EXPECTED_DRAIN_MS = 2000;
 const FOUR_MB = Buffer.alloc(4 * 1024 * 1024, 0x5a);
+const TWELVE_MB_LENGTH = 12 * 1024 * 1024;
 const SIXTY_FOUR_KB = Buffer.alloc(64 * 1024, 0x41);
 
 const servers = [];
@@ -46,6 +47,18 @@ function bufferStream(buf, chunkSize = 65536) {
       const end = Math.min(off + chunkSize, buf.length);
       this.push(buf.subarray(off, end));
       off = end;
+    },
+  });
+}
+
+function repeatedStream(chunk, totalBytes) {
+  let sent = 0;
+  return new Readable({
+    read() {
+      if (sent >= totalBytes) { this.push(null); return; }
+      const n = Math.min(chunk.length, totalBytes - sent);
+      this.push(n === chunk.length ? chunk : chunk.subarray(0, n));
+      sent += n;
     },
   });
 }
@@ -238,7 +251,7 @@ async function ready() {
 
 // ── RD1: 250 consecutive refused uploads ──────────────────────────────────────────────────────────────────────────
 
-test('RD1: 250 consecutive 4 MiB mid-upload refusals deliver 422 JSON every time without exceeding the drain bound', async () => {
+test('RD1: 250 consecutive 12 MiB mid-upload refusals deliver 422 JSON every time without exceeding the 8 MiB drain bound', async () => {
   await ready();
   const httpMod = require(HTTP_MOD_PATH);
   const runs = 250;
@@ -249,9 +262,9 @@ test('RD1: 250 consecutive 4 MiB mid-upload refusals deliver 422 JSON every time
   for (let i = 0; i < runs; i++) {
     try {
       const r = await sendFile(APP.origin, 'POST', '/api/tapestry/graph/mid-refuse', {
-        open: () => bufferStream(FOUR_MB),
+        open: () => repeatedStream(SIXTY_FOUR_KB, TWELVE_MB_LENGTH),
         contentType: 'application/octet-stream',
-        contentLength: FOUR_MB.length,
+        contentLength: TWELVE_MB_LENGTH,
         timeout: 10000,
         version: '0.0.0',
       });
@@ -263,13 +276,14 @@ test('RD1: 250 consecutive 4 MiB mid-upload refusals deliver 422 JSON every time
   }
   assert(got422 === runs, `expected ${runs}/${runs} 422 refusals, got ${got422}/${runs}; first failures: ${show(failures.slice(0, 3))}`);
 
-  // Let server sockets finish closing and verify no request exceeded the byte bound.
+  // Let server sockets finish closing and verify every connection stayed within the 8 MiB bound.
+  // Because each upload declares 12 MiB (> 8 MiB), reading the full body would fail this check.
   await new Promise((r) => setTimeout(r, 50));
   const reads = APP.socketReads.slice(readsBefore);
+  assert(reads.length === runs, `expected ${runs} closed sockets recorded, got ${reads.length}`);
   const maxRead = reads.reduce((m, n) => (n > m ? n : m), 0);
   const bound = httpMod.REFUSED_BODY_DRAIN_BYTES || EXPECTED_DRAIN_BYTES;
-  // Total socket bytes include HTTP headers (~200 B) + at most the 4 MiB body (< 8 MiB bound).
-  assert(maxRead <= bound, `max socket bytesRead (${maxRead}) must stay within the drain bound (${bound})`);
+  assert(maxRead > 0 && maxRead <= bound, `max socket bytesRead (${maxRead}) must be > 0 and <= drain bound (${bound})`);
 });
 
 // ── RD2: every refusal and early-answer path in http.js ───────────────────────────────────────────────────────────

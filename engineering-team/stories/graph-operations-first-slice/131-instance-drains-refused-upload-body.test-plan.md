@@ -10,7 +10,7 @@
 
 | Criterion | Test name | Test file | Level |
 |---|---|---|---|
-| AC1, AC2 | `RD1: 250 consecutive 4 MiB mid-upload refusals deliver 422 JSON every time without exceeding the drain bound` | `test/operations/refused-upload-drain.test.js` | integration |
+| AC1, AC2 | `RD1: 250 consecutive 12 MiB mid-upload refusals deliver 422 JSON every time without exceeding the 8 MiB drain bound` | `test/operations/refused-upload-drain.test.js` | integration |
 | AC1 | `RD2: every refusal and early-answer path in http.js drains unread bodies and delivers its JSON answer (gate 401/403, file 415, declared 413 + declaredOnly, JSON POST 415, 400 missing-input, chunked 413, 500 before/during read, catch 500)` | same | integration |
 | AC3 | `RD3: a sender that never stops writing is cut off at the byte bound (8 MiB)` | same | integration + unit |
 | AC3 | `RD4: a sender that stalls without finishing or closing is cut off at the time bound (2 s) after receiving the refusal` | same | integration |
@@ -40,4 +40,4 @@ node test/operations/cli-files-agent-through-cli.test.js
 
 ## Verification
 
-Before the `src/operations/http.js` change, `RD1` fails because baseline closes the socket with unread bytes and loses refusals to `EPIPE`/`ECONNRESET`; `RD2`, `RD3`, `RD4`, `RD5`, and `RD6` fail on baseline as well.
+Before the `src/operations/http.js` change, `RD1` fails because baseline closes the socket with unread bytes and loses refusals to `EPIPE`/`ECONNRESET`; `RD2`, `RD3`, `RD4`, `RD5`, and `RD6` fail on baseline as well. `RD1` and `RD5` are the deterministic regression tests for the early-close reset bug (`CF11` alone can pass on loopback even without the server fix).
