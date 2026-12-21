@@ -9,6 +9,9 @@
  *                          from the graph
  *   install({ step, pack, caller })  runs one step to its end → { step, pack, installed: [weft names], nodes, triples }
  *   missing(list, loaded)  the entries of a list whose weft isn't in the graph
+ *   leftOut(list)          the wefts the app carries that a foundation of several files names no file for, which the
+ *                          server's log tells: it is installed all the same, since a graph may do without some. None
+ *                          for a list that names none of them, which is taken as one combined file
  *   REFUSALS               what install can refuse with, for the declaration
  *
  * The environment, each file an address the server can GET:
@@ -58,6 +61,12 @@ function sources() {
 }
 
 const missing = (list, loaded) => list.filter((f) => !loaded.some((w) => w.name === f.name));
+
+function leftOut(list) {
+  const names = require('../../../firmware/v2/fibercode').WEFTS.map((w) => require('path').basename(w.file, '.weft'));
+  const lacking = names.filter((n) => !list.some((f) => f.name === n));
+  return lacking.length === names.length ? [] : lacking;
+}
 
 let job = null;
 const current = () => (job ? { ...job } : null);
@@ -137,6 +146,7 @@ async function installWefts(files, caller) {
       throw refusal(WRONG_FILE.code, `The ${files[i].name} file isn't a .weft: ${err.message}. Nothing was installed.`);
     }
     if (!read.weft || read.weft.name !== files[i].name) throw refusal(WRONG_FILE.code, `The file for ${files[i].name} holds ${read.weft ? `the weft ${read.weft.name}` : 'a .warp'}. Nothing was installed.`);
+    if (fibercode.isDraft(read)) throw refusal(WRONG_FILE.code, `The ${files[i].name} file is an old draft, from before json, wot and neo4j were split off it. Nothing was installed.`);
     sizes.push(read.nodes.size + 20); // a small weft's check and write take a while too
   }
   const whole = sizes.reduce((sum, n) => sum + n, 0);
@@ -166,6 +176,8 @@ async function start({ step, pack, caller }) {
   if (!(await W.warpOf(read))) throw refusal(OUT_OF_ORDER.code, 'Install the firmware first. Nothing was installed.');
   if (!from.wefts.length) throw none();
   const loaded = await W.loadedWefts(read);
+  const lacking = leftOut(from.wefts);
+  if (step === 'foundation' && lacking.length) console.warn(`[setup] TAPESTRY_SETUP_WEFTS names no ${lacking.join(', ')}: the foundation is installed without ${lacking.length === 1 ? 'it' : 'them'}`);
   const base = missing(from.wefts, loaded);
   if (step === 'foundation') return installWefts(base, caller);
   if (base.length) throw refusal(OUT_OF_ORDER.code, 'Install the foundation first. Nothing was installed.');
@@ -192,4 +204,4 @@ async function install({ step, pack = null, caller }) {
   }
 }
 
-module.exports = { REFUSALS, sources, missing, current, install };
+module.exports = { REFUSALS, sources, missing, leftOut, current, install };

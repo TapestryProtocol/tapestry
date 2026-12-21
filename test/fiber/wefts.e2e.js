@@ -97,7 +97,7 @@ const BROKEN = DOGS.replace('weft dogs 1', 'weft strays 1').replace(/(\n)(t )/, 
     await page.getByRole('cell', { name: 'stem', exact: true }).waitFor();
     await shot('11-tapestries-stem-loaded', true);
 
-    const files = { meaning: 'wefts/meaning.weft', nostr: 'wefts/nostr.weft', app: 'wefts/app.weft' };
+    const files = { meaning: 'wefts/meaning.weft', json: 'wefts/json.weft', nostr: 'wefts/nostr.weft', wot: 'wefts/wot.weft', neo4j: 'wefts/neo4j.weft', app: 'wefts/app.weft' };
     for (const name of [...Object.keys(files), 'dogs', 'stem', 'the warp']) {
       const want = files[name] ? fs.readFileSync(path.join(FILES, files[name])) : { dogs: DOGS, stem: STEM }[name] || fs.readFileSync(path.join(FILES, 'warps/firmware-slim.warp'));
       const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: `${name === 'the warp' ? 'Export .warp' : 'Export .weft'}: ${name}`, exact: true }).click()]);

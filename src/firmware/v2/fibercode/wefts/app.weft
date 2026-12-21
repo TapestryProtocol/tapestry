@@ -2,7 +2,6 @@ fibercode 1
 weft app 1
 warp 620b30036b4bf970f56da0ba984ac0cae0117d2b2a2c11ea1ad7559fdf21c437
 on meaning 1
-on nostr 1
 n 300000 {"layer":"F1e","name":"tapestry link names a node"}
 n 300001 {"layer":"F1e","name":"enumerated value allowed"}
 n 300002 {"layer":"F1e","name":"word types hold concept keys"}
@@ -37,18 +36,12 @@ n 300030 {"alias":"IMPORT","layer":"F1k","name":"import","sym":"IMPORT"}
 n 300031 {"alias":"SUPERCEDES","layer":"F1k","name":"supersession","sym":"SUPERCEDES"}
 n 300032 {"alias":"SPECIFIC_INSTANCE","layer":"F1k","name":"specific instance","sym":"SPECIFIC_INSTANCE"}
 n 300033 {"alias":"SERVES","layer":"F1k","name":"service","sym":"SERVES"}
-n 300034 {"layer":"F1k","name":"neo4j property","plural":"neo4j properties"}
-n 300035 {"layer":"F1k","name":"superset of neo4j properties","sym":"S·neo4j property"}
-n 300036 {"layer":"F1k","name":"intension of neo4j property","sym":"I·neo4j property"}
-n 300037 {"layer":"F1k","name":"neo4j only properties"}
-n 300038 {"layer":"F1k","name":"neo4j properties that are also fields"}
 t 99008 99004 300005
 t 99008 99004 300008
 t 99008 99004 300011
 t 99008 99004 300014
 t 99008 99004 300017
 t 99008 99004 300020
-t 99008 99004 300034
 t 99009 99004 300023
 t 99009 99004 300024
 t 99009 99004 300025
@@ -68,21 +61,16 @@ t 99010 99004 300012
 t 99010 99004 300015
 t 99010 99004 300018
 t 99010 99004 300021
-t 99010 99004 300035
 t 99011 99004 300007
 t 99011 99004 300010
 t 99011 99004 300013
 t 99011 99004 300016
 t 99011 99004 300019
 t 99011 99004 300022
-t 99011 99004 300036
 t 99017 99004 300003
 t 99017 99004 300004
-t 99017 99004 300037
-t 99017 99004 300038
 t 99017 99007 300009
 t 99020 99007 300021
-t 99020 99007 300035
 t 99023 99007 300006
 t 99029 99004 300007
 t 99029 99004 300010
@@ -90,7 +78,6 @@ t 99029 99004 300013
 t 99029 99004 300016
 t 99029 99004 300019
 t 99029 99004 300022
-t 99029 99004 300036
 t 99092 99004 300000
 t 99092 99004 300001
 t 99092 99004 300002
@@ -124,7 +111,3 @@ t 300021 99004 300014
 t 300021 99004 300017
 t 300021 99032 100025
 t 300022 99006 300020
-t 300034 99005 300035
-t 300035 99007 300037
-t 300035 99007 300038
-t 300036 99006 300034

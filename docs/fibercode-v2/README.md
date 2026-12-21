@@ -11,14 +11,17 @@
 
 ## The firmware
 
-Only the warp is firmware, and only its nodes are locked. The three strata are wefts that ship with the app, for other wefts to sit on. The four files are copied unedited from github.com/vcavallo/fibercode `6484fcb` into `src/firmware/v2/fibercode/`:
+Only the warp is firmware, and only its nodes are locked. The six strata are wefts that ship with the app, for other wefts to sit on. The files are copied unedited from github.com/vcavallo/fibercode (the commits are in the README there) into `src/firmware/v2/fibercode/`:
 
 | File | Nodes | Links | What it holds |
 |---|---|---|---|
 | `warps/firmware-slim.warp` | 44 | 79 | Firmware: what the rules R1 to R11 need, and the rules |
-| `wefts/meaning.weft` | 30 | 59 | Stratum: JSON types, lists, graphs, tapestries |
-| `wefts/nostr.weft` | 53 | 103 | Stratum, on meaning: nostr, tags, follows |
-| `wefts/app.weft` | 39 | 86 | Stratum, on meaning and nostr: what the app keeps for itself |
+| `wefts/meaning.weft` | 17 | 39 | Stratum: relationships, lists, graphs, tapestries |
+| `wefts/json.weft` | 13 | 20 | Stratum, on meaning: JSON types |
+| `wefts/nostr.weft` | 49 | 99 | Stratum, on meaning: users, events, relays, tags |
+| `wefts/wot.weft` | 4 | 4 | Stratum: follows, mutes, reports, trust cards |
+| `wefts/neo4j.weft` | 5 | 11 | Stratum: Neo4j properties |
+| `wefts/app.weft` | 34 | 75 | Stratum, on meaning: what the app keeps for itself |
 
 A warp node's tapestryKey is its number, `99004`. A weft node's is the weft's name and its number, `nostr#200000`; in an address its `#` is written `%23`.
 

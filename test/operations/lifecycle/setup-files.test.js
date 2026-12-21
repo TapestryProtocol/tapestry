@@ -41,6 +41,13 @@ test('SF4: a missing file and a silent host are refused as download-failed, and 
   }
 });
 
+test('SF5: a foundation of several files says which of the carried wefts it leaves out; one file is taken as all', () => {
+  const of = (...names) => names.map((name) => ({ name, url: 'https://x.test' }));
+  assert.deepStrictEqual(S.leftOut(of('meaning', 'nostr', 'app', 'stem')), ['json', 'wot', 'neo4j']);
+  assert.deepStrictEqual(S.leftOut(of('meaning', 'json', 'nostr', 'wot', 'neo4j', 'app')), []);
+  assert.deepStrictEqual(S.leftOut(of('everything')), []);
+});
+
 (async () => {
   const warn = console.warn; const error = console.error;
   console.warn = () => {}; console.error = () => {};

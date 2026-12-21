@@ -42,6 +42,8 @@
  *        it is loaded and where it was made; loaded back here it is already present
  *   FV29 an empty tapestry is a file with no node, one named as a loaded weft gets another name, and it only grows
  *   FV30 what a tapestry's nodes link to and it doesn't hold is told, and is not in its file
+ *   FV40 meaning, nostr or app from before json, wot and neo4j were split off them is refused, and so is one of those three
+ *        where such a draft is loaded
  *   FV21 only the owner loads; an admin sees the list; on firmware v1 both say so
  */
 
@@ -62,7 +64,7 @@ const ready = fibercode.load().then((l) => { ({ nodes: NODES, triples: TRIPLES, 
 test('FV1 the files are the recorded ones, and read and write back byte for byte', () => {
   assert(WARP.sha256 === fibercode.WARP.sha256 && fibercode.write(WARP.nodes, WARP.triples) === WARP.text, 'the same warp back');
   CARRIED.forEach((w, i) => assert(w.sha256 === fibercode.WEFTS[i].sha256 && fibercode.write(w.nodes, w.triples, w.weft) === w.text, `the same ${w.weft.name} back`));
-  assert(CARRIED.map((w) => w.weft.name).join() === 'meaning,nostr,app' && WARP.nodes.size === 44 && NODES.length === 166 && TRIPLES.length === 327, show([WARP.nodes.size, NODES.length, TRIPLES.length]));
+  assert(CARRIED.map((w) => w.weft.name).join() === 'meaning,json,nostr,wot,neo4j,app' && WARP.nodes.size === 44 && NODES.length === 166 && TRIPLES.length === 327, show([WARP.nodes.size, NODES.length, TRIPLES.length]));
 });
 
 test("FV2 a text that isn't canonical fibercode is refused", async () => {
@@ -82,7 +84,7 @@ test('FV3 the target keeps every key and triple, with an address each', () => {
   assert(t.nodes.length === NODES.length && t.links.length === TRIPLES.length, 'every node and triple');
   assert(new Set(t.nodes.map((n) => n.uuid)).size === t.nodes.length, 'no two nodes share an address');
   for (const n of t.nodes) {
-    assert((n.weft === null ? /^99\d{3}$/ : /^(meaning#1|nostr#2|app#3)\d{5}$/).test(n.key) && n.uuid.split(':')[1] === TA, show(n.key));
+    assert((n.weft === null ? /^99\d{3}$/ : /^(meaning#1|json#8|nostr#2|wot#9|neo4j#10|app#3)\d{5}$/).test(n.key) && n.uuid.split(':')[1] === TA, show(n.key));
     assert(n.labels.every((l) => /^[A-Za-z][A-Za-z0-9_]*$/.test(l)), show(n.labels));
   }
 });
@@ -111,9 +113,9 @@ test('FV4 seed-warp writes every node and link, tight, and export-warp gives the
   const made = F.data(a, 'seed');
   assert(made.sha256 === WARP.sha256 && show(made.wefts) === show(CARRIED.map((w) => ({ name: w.weft.name, version: 1, sha256: w.sha256 }))) && made.nodes === 166 && made.triples === 327 && made.tight === true, show(made));
   assert(state.nodes.filter((n) => n.props.warp === WARP.sha256).length === 44 && CARRIED.every((w) => state.nodes.filter((n) => n.props.weft === w.sha256).length === w.nodes.size), 'each node carries the file it came from');
-  assert(byKey(state, '99004').props.alias === 'HAS_ELEMENT' && byKey(state, `${WEFT}#200049`).props.alias === 'FOLLOWS', 'keys are the whole concept graph\'s');
+  assert(byKey(state, '99004').props.alias === 'HAS_ELEMENT' && byKey(state, 'wot#900000').props.alias === 'FOLLOWS', 'keys are the whole concept graph\'s');
   const out = F.data(a, 'export');
-  assert(out.same === true && out.files.length === 4 && out.files.every((f, i) => f.text === [WARP, ...CARRIED][i].text), show(out.files.map((f) => ({ ...f, text: undefined }))));
+  assert(out.same === true && out.files.length === 7 && out.files.every((f, i) => f.text === [WARP, ...CARRIED][i].text), show(out.files.map((f) => ({ ...f, text: undefined }))));
 });
 
 test('FV5 a graph that holds anything, and an instance on v1, are refused, and nothing is written', () => {
@@ -253,7 +255,7 @@ test("FV15 only the warp is locked: a weft's nodes are edited and deleted, still
     at('rename', 'POST', 'graph/update-node', { node: relay, name: 'nos dot lol' }),
     at('named', 'GET', `graph/describe-node?node=${encodeURIComponent(relay)}`),
     at('delete', 'POST', 'graph/delete-node', { node: relay }),
-    at('unused', 'POST', 'graph/delete-node', { node: `${WEFT}#200051` }),
+    at('unused', 'POST', 'graph/delete-node', { node: 'wot#900002' }),
     wire, at('export', 'GET', 'lifecycle/export-warp'), wefts('list'),
   ]);
   assert(a.req('warp').status === 409, `a warp node stays: ${show(a.req('warp').body)}`);
@@ -263,8 +265,8 @@ test("FV15 only the warp is locked: a weft's nodes are edited and deleted, still
   assert(!byKey(a.state(), relay) && byKey(a.state(), '99021'), 'the relay is gone, and the warp node is there');
   assert(F.data(a, 'wire').tight === true, show(F.data(a, 'wire').brokenEnds));
   const { files } = F.data(a, 'export');
-  assert(show(files.map((f) => f.same)) === show([true, true, false, true]), 'only the nostr file differs from what was loaded');
-  assert(F.data(a, 'list').wefts[1].inGraph === F.data(a, 'list').wefts[1].nodes - 2, show(F.data(a, 'list')));
+  assert(show(files.map((f) => f.same)) === show([true, true, true, false, false, true, true]), 'only the nostr and wot files differ from what was loaded');
+  assert([2, 3].every((i) => F.data(a, 'list').wefts[i].inGraph === F.data(a, 'list').wefts[i].nodes - 1), show(F.data(a, 'list')));
   const inUse = v2(seeded().state, [at('type', 'POST', 'graph/delete-node', { node: 'meaning#100003' })]);
   assert(inUse.req('type').status === 409 && byKey(inUse.state(), 'meaning#100003'), `a link type in use stays: ${show(inUse.req('type').body)}`);
 });
@@ -282,16 +284,16 @@ test('FV16 Dogs: the preview writes nothing, the load is tight and listed, and t
   const { a, state } = kennel();
   const seen = F.data(a, 'preview');
   assert(seen.dryRun === true && seen.tight === true && seen.nodes === 11 && seen.triples === 20 && seen.was === null && seen.change === null && seen.weft.name === 'dogs', show(seen));
-  assert(F.data(a, 'before').wefts.length === 3, 'the preview loaded nothing');
+  assert(F.data(a, 'before').wefts.length === 6, 'the preview loaded nothing');
   const made = F.data(a, 'dogs');
   assert(made.dryRun === false && made.nodes === 11 && made.triples === 20 && made.change.operation === 'lifecycle load-weft', show(made));
   assert(byKey(state, 'dogs#100007').props.name === 'Fido' && byKey(state, 'dogs#100000').props.uuid === `39998:${TA}:dog`, 'its nodes are there');
   F.refused(a, 'again', 409, 'already-loaded');
   const listed = F.data(a, 'after');
-  assert(listed.mayLoad === true && listed.wefts.length === 4 && listed.wefts[3].name === 'dogs' && listed.wefts[3].stratum === false && listed.wefts[2].stratum === true && listed.wefts[3].version === 1 && listed.wefts[3].inGraph === 11 && listed.warp.inGraph === 44, show(listed));
+  assert(listed.mayLoad === true && listed.wefts.length === 7 && listed.wefts[6].name === 'dogs' && listed.wefts[6].stratum === false && listed.wefts[5].stratum === true && listed.wefts[6].version === 1 && listed.wefts[6].inGraph === 11 && listed.warp.inGraph === 44, show(listed));
   assert(F.data(a, 'wire').tight === true && F.data(a, 'wire').nodes === seen.graph.nodes && F.data(a, 'wire').triples === seen.graph.triples, 'the preview foresaw the graph');
   const out = F.data(a, 'export');
-  assert(out.same === true && out.files[4].text === DOGS, 'Dogs, byte for byte');
+  assert(out.same === true && out.files[7].text === DOGS, 'Dogs, byte for byte');
 });
 
 const DOGS2 = DOGS.replace('weft dogs 1', 'weft dogs 2').replace('"Rex"', '"Rexie"').replace('"chihuahua"}\n', '"chihuahua"}\nn 100011 {"name":"Lassie"}\n').replace('t 100001 99007 100006\n', 't 100001 99004 100011\nt 100001 99007 100006\n');
@@ -311,7 +313,7 @@ test('FV17 a newer version adds only what is new, and may take nothing out', () 
   assert(two.was === 1 && two.nodes === 1 && two.triples === 1 && two.relabelled === 1 && two.tight === true, show(two));
   const state = a.state();
   assert(byKey(state, 'dogs#100011').props.name === 'Lassie' && byKey(state, 'dogs#100008').props.name === 'Rex' && !byKey(state, 'dogs#100009'), 'Lassie is new, Rex keeps the name, and the beagle stays deleted');
-  const dogs = F.data(a, 'list').wefts[3];
+  const dogs = F.data(a, 'list').wefts[6];
   assert(dogs.version === 2 && dogs.nodes === 12 && dogs.inGraph === 11, show(dogs));
   assert(F.data(a, 'wire').tight === true, 'tight');
 });
@@ -339,9 +341,24 @@ test('FV18 each weft that does not fit is refused, with nothing written', () => 
     assert(r.status === status && r.body.code === code && /Nothing was loaded\.$/.test(r.body.error), `${what}: ${r.status} ${show(r.body)}`);
   });
   assert(size(a.state()) === size(state), 'nothing is written');
-  const gone = v2(state, [at('gone', 'POST', 'graph/delete-node', { node: `${WEFT}#200051` }), load('x', `${on(['meaning 1', 'nostr 1'])}t 900000 200051 900000\n`)]);
+  const gone = v2(state, [at('gone', 'POST', 'graph/delete-node', { node: 'wot#900002' }), load('x', `${on(['wot 1'], 1100000)}t 1100000 900002 1100000\n`)]);
   F.data(gone, 'gone');
-  assert(/nostr#200051 \(report\)/.test(F.refused(gone, 'x', 409, 'missing-node').error), 'the deleted node is named');
+  assert(/wot#900002 \(report\)/.test(F.refused(gone, 'x', 409, 'missing-node').error), 'the deleted node is named');
+});
+
+test('FV40 meaning, nostr or app from before the split is refused, and so is json, wot or neo4j where one is loaded', async () => {
+  const draft = (text, n) => text.replace('\nn ', `\nn ${n} {"name":"moved"}\nn `);
+  for (const w of CARRIED) assert(!fibercode.isDraft(w), `${w.weft.name} is current`);
+  const old = draft(CARRIED[0].text, 100001);
+  assert(fibercode.isDraft(await fibercode.read(old)), 'a draft is told by a number that moved');
+  const { state } = seeded();
+  const a = v2(state, [load('old', old)]);
+  F.refused(a, 'old', 409, 'draft-weft');
+  assert(size(a.state()) === size(state), 'nothing is written');
+  // A graph that took a draft: the change entry of its load keeps the file.
+  const held = JSON.parse(JSON.stringify(state));
+  held.nodes.find((n) => n.props.weftName === 'meaning').props.weftText = old;
+  F.refused(v2(held, [load('json', CARRIED[1].text)]), 'json', 409, 'draft-weft');
 });
 
 test('FV19 a weft that would break a rule shows it first, and is kept only when accepted', () => {
@@ -370,7 +387,7 @@ test('FV21 only the owner loads, an admin sees the list, and v1 takes none', () 
   const { state } = seeded();
   const a = v2(state, [load('admin', DOGS, '', 'admin'), load('stranger', DOGS, '?dryRun=true', 'stranger'), wefts('list', 'admin')]);
   assert(a.req('admin').status === 403 && a.req('stranger').status === 403 && size(a.state()) === size(state), 'refused');
-  assert(F.data(a, 'list').mayLoad === false && F.data(a, 'list').wefts.length === 3, show(F.data(a, 'list')));
+  assert(F.data(a, 'list').mayLoad === false && F.data(a, 'list').wefts.length === 6, show(F.data(a, 'list')));
   const v1 = v2(null, [load('v1', DOGS), wefts('list')], '');
   F.refused(v1, 'v1', 409, 'not-v2');
   assert(F.data(v1, 'list').on === false, 'off on v1');
@@ -380,7 +397,7 @@ const out = (id, weft, caller) => at(id, 'GET', `lifecycle/export-weft${weft ? `
 
 test('FV22 export-weft: the same file back, a changed weft as its next version, and nothing taken out', () => {
   const { state } = kennel();
-  const names = ['meaning', 'nostr', 'app', 'dogs'];
+  const names = ['meaning', 'json', 'nostr', 'wot', 'neo4j', 'app', 'dogs'];
   const a = v2(state, [out('warp'), ...names.map((n) => out(n, n)), out('cats', 'cats'), out('admin', 'dogs', 'admin')]);
   assert(F.data(a, 'warp').text === WARP.text && F.data(a, 'warp').sha256 === WARP.sha256, 'the warp');
   names.forEach((n, i) => { const d = F.data(a, n); assert(d.text === [...CARRIED.map((w) => w.text), DOGS][i] && d.changed === false && d.version === 1 && d.leftOut === 0, `${n}: ${show({ ...d, text: undefined })}`); });
@@ -461,7 +478,7 @@ test("FV24 a deleted node's number is never given again, and local keeps out of 
   const ops = v2(seeded().state, [load('ops', seven.replace('weft cats 1', 'weft ops 1').replace(/([ ])7000(\d\d)/g, '$15000$2')), at('lamp', 'POST', 'graph/create-concept', { name: 'lamp' })]);
   F.data(ops, 'ops');
   assert(F.data(ops, 'lamp').concept.conceptHeader === 'local#700000', `a weft in block 5 doesn't move it: ${F.data(ops, 'lamp').concept.conceptHeader}`);
-  assert(F.data(b, 'lamp').concept.conceptHeader === 'local#800000', F.data(b, 'lamp').concept.conceptHeader);
+  assert(F.data(b, 'lamp').concept.conceptHeader === 'local#1100000', F.data(b, 'lamp').concept.conceptHeader);
 });
 
 test('FV25 export-local: a tight weft, the same bytes again, and a next version that only adds', async () => {

@@ -51,10 +51,6 @@ n 200045 {"layer":"F1h","name":"tagging with specific tag","plural":"taggings wi
 n 200046 {"layer":"F1h","name":"superset of taggings with specific tags","sym":"S·tagging with specific tag"}
 n 200047 {"layer":"F1h","name":"intension of tagging with specific tag","sym":"I·tagging with specific tag"}
 n 200048 {"alias":"TAGS","layer":"F1h","name":"tagging","sym":"TAGS","verb":"tags"}
-n 200049 {"alias":"FOLLOWS","layer":"F1k","name":"follow","sym":"FOLLOWS"}
-n 200050 {"alias":"MUTES","layer":"F1k","name":"mute","sym":"MUTES"}
-n 200051 {"alias":"REPORTS","layer":"F1k","name":"report","sym":"REPORTS"}
-n 200052 {"alias":"WOT_METRICS_CARDS","layer":"F1k","name":"wot metrics cards","sym":"WOT_METRICS_CARDS"}
 t 99008 99004 200000
 t 99008 99004 200003
 t 99008 99004 200006
@@ -66,10 +62,6 @@ t 99009 99004 200009
 t 99009 99004 200010
 t 99009 99004 200011
 t 99009 99004 200048
-t 99009 99004 200049
-t 99009 99004 200050
-t 99009 99004 200051
-t 99009 99004 200052
 t 99009 99007 200035
 t 99010 99004 200001
 t 99010 99004 200004

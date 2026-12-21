@@ -54,7 +54,7 @@ const wire = () => JSON.parse(inside('/api/tapestry/rules/check-wire').body).dat
     await load.waitFor();
     check('the Wefts tab opens /explorer/wefts', new URL(page.url()).pathname === '/explorer/wefts', page.url());
     for (const title of ['Your tapestries', 'Made here', 'Tapestries from .weft files', 'Strata', 'Firmware (warp)']) check(`it has "${title}"`, await page.getByRole('heading', { name: title, exact: true }).count() === 1);
-    for (const name of ['weft-test', 'local', 'dogs', 'stem', 'meaning', 'nostr', 'app']) check(`${name} has Export .weft`, await page.getByRole('button', { name: `Export .weft: ${name}`, exact: true }).count() === 1);
+    for (const name of ['weft-test', 'local', 'dogs', 'stem', 'meaning', 'json', 'nostr', 'wot', 'neo4j', 'app']) check(`${name} has Export .weft`, await page.getByRole('button', { name: `Export .weft: ${name}`, exact: true }).count() === 1);
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => localStorage.setItem('tapestry_appearance', 'light'));
     await page.reload(); await load.waitFor(); await page.waitForLoadState('networkidle');

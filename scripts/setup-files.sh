@@ -7,8 +7,13 @@ from="${1:?give the path of a fibercode checkout}"
 to="$(cd "$(dirname "$0")/.." && pwd)/.setup-files"
 mkdir -p "$to"
 cp "$from/warps/firmware-slim.warp" "$to/firmware-slim.warp"
-for name in meaning nostr app dogs; do cp "$from/wefts/$name.weft" "$to/$name.weft"; done
+names="meaning json nostr wot neo4j app dogs"
+for name in $names; do
+  [ -f "$from/wefts/$name.weft" ] || { echo "$from has no wefts/$name.weft: is it older than the split into six wefts (fibercode pull request 5)?" >&2; exit 1; }
+done
+for name in $names; do cp "$from/wefts/$name.weft" "$to/$name.weft"; done
 stem="$(ls "$from"/wefts/stem/stem-*.weft | sort -V | tail -1)"
 cp "$stem" "$to/stem.weft"
 chmod a+rX "$to" "$to"/*
 echo "Filled $to (Stem from $(basename "$stem"))"
+for f in "$from"/wefts/*.weft; do [ -f "$to/$(basename "$f")" ] || echo "Not copied: $(basename "$f")"; done

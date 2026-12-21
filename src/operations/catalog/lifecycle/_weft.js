@@ -33,7 +33,8 @@ const WONT_WEAVE = R('wont-weave', 409, "Fibercode's weaver refuses it beside th
 const MISSING_NODE = R('missing-node', 409, 'It links to nodes of the warp or of a loaded weft that were deleted from this graph since');
 const ALIAS_TAKEN = R('alias-taken', 409, 'It declares a link type by a name another node declares already. Neo4j could not tell their links apart');
 const RESERVED = R('reserved-name', 409, "Its name is one this app numbers its own nodes by (tag, change, person, card, counter), or it is another local.weft than this instance's, whose numbers this graph uses already");
-const REFUSALS = Object.freeze([RESERVED, NOT_SEEDED, NO_ASSISTANT, BAD_WEFT, TOO_BIG, WRONG_WARP, MISSING_STRATUM, ALREADY_LOADED, NOT_APPEND_ONLY, WONT_WEAVE, MISSING_NODE, ALIAS_TAKEN]);
+const DRAFT = R('draft-weft', 409, 'It is meaning, nostr or app from before json, wot and neo4j were split off them, or one of those three for a graph that holds such a draft. Together they would hold the same nodes twice');
+const REFUSALS = Object.freeze([RESERVED, DRAFT, NOT_SEEDED, NO_ASSISTANT, BAD_WEFT, TOO_BIG, WRONG_WARP, MISSING_STRATUM, ALREADY_LOADED, NOT_APPEND_ONLY, WONT_WEAVE, MISSING_NODE, ALIAS_TAKEN]);
 
 const NOTHING = 'Nothing was loaded.';
 const no = (r, message) => refusal(r.code, `${message} ${NOTHING}`);
@@ -74,6 +75,12 @@ async function readWeft(text, warp, loaded, made) {
   if (!file.weft) throw no(BAD_WEFT, 'This is a .warp, the firmware itself, and not a .weft.');
   const { name, version, beneath } = file.weft;
   if (K.SERIES.includes(name) && name !== K.LOCAL || name === 'counter') throw no(RESERVED, `A weft can't be named ${name}: the app numbers nodes of its own by that name. Give it another.`);
+  if (fibercode.isDraft(file)) throw no(DRAFT, `This ${name} is a draft from before json, wot and neo4j were split off it. Take the current file.`);
+  if (fibercode.SPLIT_OFF.includes(name)) {
+    for (const w of loaded.values()) {
+      if (fibercode.isDraft(await fibercode.read(w.text))) throw no(DRAFT, `This graph holds a draft of ${w.name}, from before json, wot and neo4j were split off, so ${name} could put the same nodes in it twice. Start over from an empty graph to take the current files.`);
+    }
+  }
   if (file.nodes.size > MAX_NODES) throw no(TOO_BIG, `The weft ${name} has ${file.nodes.size} nodes; one load takes at most ${MAX_NODES}.`);
   if (file.weft.warp !== warp.sha256) throw no(WRONG_WARP, `The weft ${name} is woven onto the warp ${file.weft.warp.slice(0, 12)}…, and this graph runs ${warp.sha256.slice(0, 12)}….`);
   const was = loaded.get(name) || null;

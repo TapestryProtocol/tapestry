@@ -5,7 +5,7 @@ A new instance starts with nothing in Neo4j. While it is blank, `/explorer` open
 | Step | What it writes | Nodes now |
 |---|---|---|
 | Firmware | The `.warp`: the kernel and the rules | 44 |
-| Foundation | The bottom wefts, in order: meaning, nostr, app, Stem | 1,547 |
+| Foundation | The bottom wefts, in order: meaning, json, nostr, wot, neo4j, app, Stem | 1,547 |
 | Knowledge packs | Optional wefts, one button each; Dogs is the only one so far | 11 |
 
 "Open the Explorer" shows once the foundation is in. The names and all other words of the page are in `SETUP` in `src/lib/explorerWords.js`; a pack with no entry there shows its weft's name.
@@ -18,12 +18,14 @@ Three environment variables, read by the server. No answer or error holds an add
 
 ```
 TAPESTRY_SETUP_WARP=https://host/firmware-slim.warp
-TAPESTRY_SETUP_WEFTS=meaning=https://host/meaning.weft,nostr=https://host/nostr.weft,app=https://host/app.weft,stem=https://host/stem.weft
+TAPESTRY_SETUP_WEFTS=meaning=https://host/meaning.weft,json=https://host/json.weft,nostr=https://host/nostr.weft,wot=https://host/wot.weft,neo4j=https://host/neo4j.weft,app=https://host/app.weft,stem=https://host/stem.weft
 TAPESTRY_SETUP_PACKS=dogs=https://host/dogs.weft
 ```
 
 - Each weft is `name=address`. The name is the one in the file's second line, and another name in the file is refused.
 - `TAPESTRY_SETUP_WEFTS` is in the order to load, each after those it sits on. The foundation is one button however many files it is: for one combined file, give one entry.
+- A foundation of several files that leaves out one of the six wefts the app carries is installed all the same, and the server's log names what is missing: a graph may do without some.
+- meaning, nostr and app from before json, wot and neo4j were split off them also say version 1. They are refused, by the numbers that moved. So are json, wot and neo4j in a graph that holds such a draft: start over there.
 - Wefts can be replaced on the host at any time. The warp can't: the app is built for one warp, by its sha256 in `src/firmware/v2/fibercode.js`, and refuses another.
 - A weft that is loaded isn't loaded again, also when its hosted file is newer. To take new files, start over from an empty graph, or load the new version on the Wefts tab.
 

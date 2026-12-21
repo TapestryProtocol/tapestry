@@ -14,6 +14,7 @@
  *                                   number as text, "99004"; a weft node's is its weft's name and its number, "nostr#200000"
  *   compat(old, next)               why `next`, read, isn't an append-only successor of `old`, in words; [] when it is.
  *                                   tools/fibercode.py's compat
+ *   isDraft(read)                   whether a weft, read, is meaning, nostr or app from before json, wot and neo4j were split off
  *   await load()                    the files the app carries, each checked against its recorded sha256:
  *                                   { warp: { text, sha256, … }, wefts: [the same], … what weave gives }
  *   await isFibercodeError(e)       whether fibercode refused the text, rather than something failing
@@ -29,10 +30,20 @@ const file = (name, sha256) => Object.freeze({ file: path.join(DIR, name), sha25
 /** ./fibercode/README.md has the commit they come from. The wefts stand in the order they are woven, each above those it names. */
 const WARP = file('warps/firmware-slim.warp', '620b30036b4bf970f56da0ba984ac0cae0117d2b2a2c11ea1ad7559fdf21c437');
 const WEFTS = Object.freeze([
-  file('wefts/meaning.weft', '31eec06baafb7adf119e5e0d54d64343ade241d82eb06be5eacae74fb3a1db62'),
-  file('wefts/nostr.weft', 'c9f10d49cd7435aab60766005a36e873de7436aa8fdb20e36819100b670baa76'),
-  file('wefts/app.weft', '232f077fc411f6fe72438e259933a5b362be685066ecec031206f65335998a10'),
+  file('wefts/meaning.weft', '84596171c0a059b6822a9d888d1c231001cec657970eb75bc1e26ff5998c1b13'),
+  file('wefts/json.weft', '99de16131eca7f5d28c5c17f45aa65ed7e41d656478c2b3fdb997d2814d1c23a'),
+  file('wefts/nostr.weft', 'df4b118cd025d503c6f473ffa3f4ef87bac62599d712ceea4f6497c94fb78e14'),
+  file('wefts/wot.weft', '1877b6c7f287c940c0d094704598e16fc1e950f6206433b1b44232e38e4c23b2'),
+  file('wefts/neo4j.weft', '049150e3b2453bc42d1d335dd7b596d65a7cb9a0ee699bbb3abe9a0123fec745'),
+  file('wefts/app.weft', 'e09ddc6315f40c4c0fe8c2dda8eaab65af8144a9bfe85ec0f6a6da0e783149e4'),
 ]);
+/**
+ * The numbers that left meaning, nostr and app when json, wot and neo4j were split off them, as [first, last]
+ * (fibercode's sources/vacated.tsv). The three kept version 1, so only a node at one of these tells a draft from its
+ * replacement. No number is ever given again, so no later version has one either.
+ */
+const VACATED = Object.freeze({ meaning: [[100000, 100002], [100004, 100013]], nostr: [[200049, 200052]], app: [[300034, 300038]] });
+const SPLIT_OFF = Object.freeze(['json', 'wot', 'neo4j']);
 /** A weft's own nodes are numbered from here; a lower number in its triples names a warp node. */
 const WEFT_FIRST = 100000;
 
@@ -116,6 +127,8 @@ function compat(old, next) {
   return out;
 }
 
+const isDraft = ({ weft, nodes }) => !!weft && Object.hasOwn(VACATED, weft.name) && [...nodes.keys()].some((n) => VACATED[weft.name].some(([a, b]) => n >= a && n <= b));
+
 async function loadFile({ file: from, sha256: expected }) {
   const text = fs.readFileSync(from, 'utf8');
   const sum = sha256(text);
@@ -130,4 +143,4 @@ async function load() {
   return { warp, wefts, ...(await weave(warp.text, wefts.map((w) => w.text))) };
 }
 
-module.exports = { DIR, WARP, WEFTS, WEFT_FIRST, read, write, sha256, weave, compat, load, isFibercodeError };
+module.exports = { DIR, WARP, WEFTS, WEFT_FIRST, SPLIT_OFF, read, write, sha256, weave, compat, isDraft, load, isFibercodeError };
