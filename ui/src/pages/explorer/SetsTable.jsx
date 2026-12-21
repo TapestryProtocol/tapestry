@@ -43,7 +43,8 @@ import useTableView from './useTableView';
  * A change of firmware safety (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 § 4) reads
  * list-set-links again and forgets the set links a firmware lock refused (`refusedLinks`), so their take-outs come back
  * when the new read allows them; a peer's refusal stays for the visit. A delete card whose control goes closes, unless
- * its delete is out or it shows a lock refusal (Amendment 2).
+ * its delete is out, it shows a lock refusal, or it shows the panel a delete's answer brought once the control had gone
+ * (Amendment 2). A card is kept for one send (item 5).
  */
 
 const LIST = '/api/tapestry/graph/list-sets';
