@@ -47,7 +47,7 @@ So round 4 used the clock. CI17g (`test/operations/graph/concept-integration.tes
 **And what the answer says the count must at least be.**
 - A line that keeps a route has taken its far end SA from the heap. It added SA (1) and then all 20,000 of SA's children: the stop returns from `firstRoutes` with nothing, so a search cut short in that expansion keeps no route.
 - So the count is at least 20,001 for each line that keeps a route: 11 × 20,001 = 220,011 here.
-- A count that isn't wired to the searches (zero, or a constant) fails this.
+- A count that isn't wired to the searches fails this if it stays under that, as zero does. A constant at or above it would pass; CI17k, which pins the count by hand (Amendment 1), catches that.
 
 **What the read passes today.** `concept-integration.js:234` calls `integrationLines(...)` with one argument. The second argument, `{ stepBudget }`, is the tests' alone (Amendment 1: "`integrationLines` takes a second argument, `{ stepBudget }`, so that tests can work out the shares by hand on a small budget; the operation never passes it").
 
@@ -153,7 +153,7 @@ A missing count, from a rule with no `counts`, fails with its own message. That 
 - **AC2.** The stop at `_integration.js:311` removed, in a scratch copy of the rule and never in the worktree. CI17g fails with the count it saw, on the idle performance cores and on the busy efficiency cores.
   - Also the count wired to nothing (Decision 1 with the `+= 1` dropped): CI17g fails on its lower bound.
 - **AC4.**
-  - The suite passes 31 of 31 alone.
+  - The suite passes all its tests alone: 32 of 32, with Amendment 1's CI17k.
   - A scoped gate covers the suites that read this rule or this ADR's records: `operations/graph/concept-integration`, `harness-lint`, `ledger-row-ids`, `ci-test-job`, `rollup-scanners`, and any suite a grep for `_integration` or the ADR path finds.
   - The cost of the count: CI17g's call timed with no `counts`, before and after the change, a few runs each on the idle performance cores. They should be within the runs' own spread.
 - **AC5.** The pull request's CI run, part by part. It is not run again whatever it says (§15).

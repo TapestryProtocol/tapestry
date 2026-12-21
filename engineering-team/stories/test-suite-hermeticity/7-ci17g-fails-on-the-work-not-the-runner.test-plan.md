@@ -32,6 +32,7 @@ All the tests are in `test/operations/graph/concept-integration.test.js`, which 
 
 - [x] **The rule takes no `counts`** (today): CI17g and CI17k fail with "it counted null", naming Decision 1.
 - [x] **A count wired to nothing** (always 0): CI17g fails on its lower bound, with "the count isn't counting the searches". CI17k fails too, with 0 and 0.
+- [x] **A constant count at or above 220,011:** CI17g's bounds pass, so CI17g alone can't tell it from a real count. CI17k fails it. Found at Review round 1, whose mutant reporting 500,000 failed CI17k only.
 - [x] **A count of children alone**, leaving out far ends and routes marked done: CI17g's bounds pass (the count is lower but still above 220,011). CI17k fails with 31 and 65. That's why CI17k exists.
 - [x] **The stop removed:** CI17g fails at 1,004,001, both on idle performance cores and on busy efficiency cores, well before the 10 s stop. CI17k fails with 41 against 32.
 - [x] **A slow, busy machine:** CI17g reads no time, so its verdict is the same on any machine short of the 10 s stop. With the candidate count, the suite passed 32 of 32 on busy efficiency cores in 65 s.
@@ -45,7 +46,7 @@ To show that the tests can pass and that they catch what they're for, `tmp/ci17g
 | Change | Result | CI17g says | CI17k says |
 |---|---|---|---|
 | The candidate: Decision 1 as written | 32 of 32; 32 of 32 again on busy efficiency cores | passes | passes |
-| The stop at `_integration.js:311` removed | 30 of 32 | "had added 1,004,001 search entries, past 1,004,000 … when the child stopped the read there" | counted 41 and 91 |
+| The stop at `_integration.js:311` removed (the idle run's log was overwritten by the busy run after it, which used the same name; Implementation's idle run on the committed code is `real-nostop.log`) | 30 of 32 | "had added 1,004,001 search entries, past 1,004,000 … when the child stopped the read there" | counted 41 and 91 |
 | The count wired to nothing | 30 of 32 | "it gave 0, under 220,011" | counted 0 and 0 |
 | Only children counted | 31 of 32 | passes | counted 31 and 65 |
 
@@ -74,7 +75,7 @@ zsh tmp/ci17g/scripts/ecore-busy.sh candidate nostop
 
 ## Verification
 
-The new tests fail with the current code. Confirmed on 2026-12-21, on the ADR commit `f13751161` with this phase's test diff, through the safe wrapper on Node 22 (`tmp/ci17g/phase3-red.log`, `safebin:` 0):
+The new tests fail with the current code. Confirmed on 2026-12-21, on the ADR commit `8b375a4e6` with this phase's test diff (after the branch was rebased onto `staging`, that commit is `f13751161`, with the same `src/` and `test/`), through the safe wrapper on Node 22 (`tmp/ci17g/phase3-red.log`, `safebin:` 0):
 
 ```
   FAIL  CI17g (review round 4, Amendment 1 revised at round 4; changed by test-suite-hermeticity #7): …
