@@ -138,7 +138,7 @@ A missing count, from a rule with no `counts`, fails with its own message. That 
 ## Implementation notes
 
 **Phase 3 (Tester), in `test/operations/graph/concept-integration.test.js` only:**
-- `RULE_RUN` (`:830`): a `counts` option. When set, the child calls `integrationLines(input…, { counts })` with `counts = {}`, and adds `searchEntries: counts.searchEntries` to its output.
+- `RULE_RUN` (`:830`): a `counts` option. When set, the child calls `integrationLines(input…, { counts })` with `counts = {}`, and adds `searchEntries: counts.searchEntries` to its output. (Amendment 1: `counts` holds the count behind an accessor, and `countsAtMost` stops the read.)
   - Every other option and check is unchanged. CI17g's child call stays the one it times, and the `ms` it reports goes unread by CI17g.
 - CI17g (`:2021`): `runRule(g.input, { keys: true, counts: true })`; the asserts of Decision 2 replace `res.ms < 1000`. The test's title and comment say what it now checks.
 - The suite's header line for CI17g, and a note under "EXPECTED NOW" for this story: CI17g fails until the rule counts.
@@ -159,6 +159,17 @@ A missing count, from a rule with no `counts`, fails with its own message. That 
 - **AC5.** The pull request's CI run, part by part. It is not run again whatever it says (§15).
 
 **Branches.** `staging` only. The rule isn't on `main` yet (`git cat-file -e origin/main:src/operations/catalog/graph/_integration.js` fails). It reaches `main` with the next promotion that takes concept-integration, so nothing is ported.
+
+## Amendment 1 (2026-12-21, at Test Design): CI17g's child stops the read once the count passes the bound, and CI17k checks the count by hand
+
+**Why.** At Test Design, the rule with the stop at `:311` removed took 6.6 s alone on this Mac's idle performance cores, and ran past the child's 10 s stop inside the suite. So on any machine slower than this one, CI17g would fail on time, with "the child was still working when stopped at 10 s", and never give the count AC2 asks for.
+
+**What changes.** Decision 1 is unchanged: the rule only adds to `counts.searchEntries`.
+- **The child stops the read.** `RULE_RUN`'s `counts` object holds `searchEntries` behind an accessor. With a `countsAtMost` option, the setter throws once the count passes it. The child catches that throw alone, and gives back the count it reached, `stoppedPast: true` and no lines. Any other error still fails the child.
+- **CI17g checks the stop first.** It passes `countsAtMost` = `STEP_BUDGET + 2 × 2,000`, the 2,000 lines its shape must answer. So the bound is known before the call; `sharedChecks` then holds the answer to those 2,000 lines. A stopped read fails first, with "the searches ran past their budget" and the count. Then come the answer's checks, and then Decision 2's two bounds.
+- **CI17k, a new check, pins what Decision 1 counts.** It counts by hand on CI17d's graph: 32 on CI17d's budget of 81, where the search spends 62 steps, and 91 on the default budget. It also checks that passing `counts` changes no answer (AC4). Without CI17k, a count of children alone (leaving out far ends and routes marked done) would pass CI17g's bounds on its shape.
+
+Measured at Test Design: the stop removed fails CI17g with "had added 1,004,001 search entries, past 1,004,000", both on idle performance cores and on busy efficiency cores.
 
 ## Out of scope
 
