@@ -8,7 +8,7 @@
 - 6ee7b7f45: the implementation, 14 files, +1,193 −11.
 
 **Story:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md` (with its two departures, ratified at its gate) · **Test plan:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.test-plan.md` · **Approved design:** `product-team/guides/tapestry-explorer-design-guide.md`, "A concept's sets workspace (A12.16)", and CH400–CH419 of `tapestry-explorer-design-words.md`
-**Verdict:** PASS (round 8, 2026-12-21). Round 1 (2026-12-20) gave five blocking and twelve non-blocking findings, round 2 two new blocking and six non-blocking, round 3 one blocking and six non-blocking, round 4 passed with six non-blocking, round 5 gave one blocking and six non-blocking, round 6 one blocking and five non-blocking, and round 7 passed with three non-blocking. Round 7's three findings are fixed, in the tests and the test plan alone. One non-blocking finding remains: a sentence in the plan. See "Round 8 (2026-12-21)" at the end.
+**Verdict:** PASS (round 9, 2026-12-21). Round 1 (2026-12-20) gave five blocking and twelve non-blocking findings, round 2 two new blocking and six non-blocking, round 3 one blocking and six non-blocking, round 4 passed with six non-blocking, round 5 gave one blocking and six non-blocking, round 6 one blocking and five non-blocking, round 7 passed with three non-blocking, and round 8 passed with one. Round 8's finding, a sentence in the test plan, is fixed, and no finding remains. See "Round 9 (2026-12-21)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -935,5 +935,32 @@ None.
 Round 7's three findings are fixed. WP15 now says what the code does. WP17 pins the focus rule's three edges, and each of its parts fails on the regression it guards. The plan's lead-in is right.
 
 All 96 affected suites pass, and no app code changed, so round 7's build and browser check stand. The one finding left is a sentence in the plan that claims more than it needs. The story stays Done.
+
+Still owed before this story merges, from ADR 0003's Consequences: A12.15.c lands first; then staging is merged in, with the vite entries kept, the UI rebuilt and its CSS counted, the Sets page URLs re-aimed in full, and the CH ids checked for duplicates.
+
+## Round 9 (2026-12-21)
+
+**Diff:** `git diff 60f73e110..cf0fbb817`, one docs commit on `A12.16.d-workspace-tree`. It changes one line of the test plan: the sentence on which nodes have an `onBlur`. No code, test or other file changed.
+
+David chose "Fix findings first" for round 8's one non-blocking finding. This round checks just that line.
+
+### Check (round 9)
+
+The sentence now says that `focusOn` gives `onBlur` only to the node that held focus and its ancestors. Of the nodes these cases focus, only the set button has one on that path; the page has others, such as the signed-out top bar's appearance control, but no case focuses inside them. Checked against the source:
+- **What the cases focus.** Every `focusOn` in the page suite (`test/tapestry-explorer-sets-workspace.test.js:1573`, `:2580`, `:2886`, `:3168-3187`, `:3203`, `:3332-3351`) moves focus to a set button (`rowOf(…).button`), except WP17's last, which moves it to the tree's filter box (`:3351`).
+- **Their ancestors.** In `ui/src/pages/explorer/`, `onBlur` appears only in the new-concept, new-element and rename forms, `WordFields`, `SetOutline`'s set button (`SetOutline.jsx:207`), and a comment in `useNameLookup`. None of those forms is drawn around the outline: `SetsTab`, `SetsWorkspace`, `ExplorerPage` and `ExplorerFrame` have none.
+- **The others.** The appearance control's `onBlur` (`ui/src/components/AppearanceControl.jsx:100`) is drawn beside "Sign in with nostr" (`ui/src/components/BrainstormUserMenu.jsx:151`), in the top bar, which holds no focused node.
+
+`bash scripts/harness-lint.sh`: clean. No suite was run: none reads the test plan, and nothing else changed since round 8's 96 of 96.
+
+### Findings (round 9)
+
+None.
+
+### Verdict (round 9)
+
+**PASS**
+
+Round 8's finding is fixed: the sentence claims what the cases rely on and no more. No finding remains from any round. The story stays Done.
 
 Still owed before this story merges, from ADR 0003's Consequences: A12.15.c lands first; then staging is merged in, with the vite entries kept, the UI rebuilt and its CSS counted, the Sets page URLs re-aimed in full, and the CH ids checked for duplicates.
