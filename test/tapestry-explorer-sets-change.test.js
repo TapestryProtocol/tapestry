@@ -135,9 +135,14 @@
  *   SS12 (review round 5, finding 24's rule) a 500 met with the control drawn; Try again; safety on while the retry is
  *        out keeps the card; the retry's 500 then stands until Esc (items 2 and 5)
  *   SS13 (review round 6, finding 25) firmware breeds' delete, out when safety comes on, still out when it goes off
- *        again, answers a 500 with the control drawn; safety on closes the card, moving no focus (items 3 and 5)
+ *        again, answers a 500 with the control drawn; safety on closes the card, moving no focus (items 3 and 5).
+ *        Review round 9 (finding 30) adds a last step: once safety is off again and the control is back, no card
+ *        stands: the card showing the 500 was closed, not hidden (item 3)
  *   SS14 (review round 6, finding 25) after SS9's kept 500 panel, Try again with the control still gone; its 500
  *        stands, and stays through safety off and on, until Esc puts focus on the head row (items 2, 4 and 5)
+ *   SS15 (review round 9, finding 30) firmware breeds' card, reading its dry run, closes when safety comes on, moving
+ *        no focus; once safety is off again, and once the held dry run answers, no card stands and no second dry run
+ *        has gone: closed, not hidden (item 3)
  *
  * EXPECTED NOW (review round 2, before its fixes): SS6 fails at the panel, gone once the re-read answered; SS7 fails at
  * the card, which comes back holding its first dry run's list when safety goes off again; SS8 fails at the card, hidden
@@ -148,6 +153,8 @@
  * gone; SS11 at the card, which stays showing the retry's 500. SS12 passes and stands as a guard.
  * SS13 and SS14 (review round 6) pass: they pin paths the code already took, which no case covered. SS13 fails with
  * the kept mark left standing when the control comes back, SS14 with a send made while the control is gone left unkept.
+ * SS13's last step and SS15 (review round 9) pass too: they fail with a card showing a failure, or reading its dry
+ * run, hidden rather than closed when its control goes.
  */
 
 const fs = require('fs');
@@ -2211,7 +2218,7 @@ test('SS12: a 500 met with the control drawn, then Try again: safety on while th
   assert(wrong.length === 0, `SS12 (${SAFETY_ADR} Amendment 2 items 2, 4 and 5; review round 5): ${wrong.join('; ')}`);
 });
 
-test('SS13: firmware breeds\' delete, out as safety comes on and still out when it goes off, answers a 500 with the control drawn: safety on closes the card and moves no focus', async () => {
+test('SS13: firmware breeds\' delete, out as safety comes on and still out when it goes off, answers a 500 with the control drawn: safety on closes the card and moves no focus; once safety is off again no card stands', async () => {
   const wrong = [];
   const G = safetyOffGraph();
   const out = hold();
@@ -2231,10 +2238,14 @@ test('SS13: firmware breeds\' delete, out as safety comes on and still out when 
       await safetyOn(p, G, 4);
       if (confirmCard(p.env.tree)) wrong.push(`the card, whose delete was still out when its control came back, is no longer kept, so its answer met with the control drawn closes with the control (${SAFETY_ADR} Amendment 2 items 3 and 5; review round 6, finding 25)`);
       if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2 item 3); it moved to ${show(p.focused.slice(before).map((f) => flat(vtext(f)).slice(0, 40)))}`);
+      await safetyOff(p, G, 5);
+      if (!deleteOf(p.env.tree, FB)) wrong.push(`guard: "${fill(W().CH111, { name: FB })}" is back once safety is off again`);
+      const back = confirmCard(p.env.tree);
+      if (back) wrong.push(`with the control back, no card stands: the card showing the 500 was closed, not hidden (${SAFETY_ADR} Amendment 2 item 3; review round 9, finding 30); got ${show(flat(vtext(back)).slice(0, 120))}`);
       if (kinds(p, 'delete').length !== 1) wrong.push(`guard: one delete; got ${kinds(p, 'delete').length}`);
     });
   } catch (err) { wrong.push(firstLine(err.message)); }
-  assert(wrong.length === 0, `SS13 (${SAFETY_ADR} Amendment 2 items 3 and 5; review round 6, finding 25): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `SS13 (${SAFETY_ADR} Amendment 2 items 3 and 5; review rounds 6 and 9, findings 25 and 30): ${wrong.join('; ')}`);
 });
 
 test('SS14: after a kept 500 panel, Try again with the control still gone: its 500 stands through safety off and on, until Esc puts focus on the head row', async () => {
@@ -2270,6 +2281,37 @@ test('SS14: after a kept 500 panel, Try again with the control still gone: its 5
     });
   } catch (err) { wrong.push(firstLine(err.message)); }
   assert(wrong.length === 0, `SS14 (${SAFETY_ADR} Amendment 2 items 2, 4 and 5; review round 6, finding 25): ${wrong.join('; ')}`);
+});
+
+test('SS15: firmware breeds\' card, reading its dry run, closes when safety comes on and its control goes, moving no focus; once safety is off again, and once the dry run answers, no card stands and no second dry run has gone', async () => {
+  const wrong = [];
+  const G = safetyOffGraph();
+  const dry = hold();
+  try {
+    await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }), answers: { dry } }, async (p) => {
+      await openDelete(p, FB, 'SS15');
+      await calm(p);
+      const card = confirmCard(p.env.tree);
+      if (!card || buttonNamed(card, fill(W().CH59, { name: FB })) || hasText(card, W().CH58)) { wrong.push(`guard: the card stands reading its dry run, with no list and no "${fill(W().CH59, { name: FB })}" (CH59); got ${show(card && flat(vtext(card)).slice(0, 120))}`); return; }
+      const before = p.focused.length;
+      await safetyOn(p, G, 2);
+      if (deleteOf(p.env.tree, FB)) wrong.push(`guard: "${fill(W().CH111, { name: FB })}" goes once safety is on`);
+      if (confirmCard(p.env.tree)) wrong.push(`the card, reading its dry run, closes with its control (${SAFETY_ADR} Amendment 2 item 3)`);
+      if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2 item 3); it moved to ${show(p.focused.slice(before).map((f) => flat(vtext(f)).slice(0, 40)))}`);
+      await safetyOff(p, G, 3);
+      if (!deleteOf(p.env.tree, FB)) wrong.push(`guard: "${fill(W().CH111, { name: FB })}" is back once safety is off again`);
+      const back = confirmCard(p.env.tree);
+      if (back) wrong.push(`with the control back, no card stands: the card reading its dry run was closed, not hidden (${SAFETY_ADR} Amendment 2 item 3; review round 9, finding 30); got ${show(flat(vtext(back)).slice(0, 120))}`);
+      dry.release(null);
+      await calm(p);
+      await calm(p);
+      const late = confirmCard(p.env.tree);
+      if (late) wrong.push(`when the dry run answers, still no card stands: the closed card takes no answer (review round 9, finding 30); got ${show(flat(vtext(late)).slice(0, 120))}`);
+      if (kinds(p, 'dry').length !== 1) wrong.push(`no second dry run until a press; got ${kinds(p, 'dry').length}`);
+      if (kinds(p, 'delete').length) wrong.push('nothing is deleted');
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `SS15 (${SAFETY_ADR} Amendment 2 item 3; review round 9, finding 30): ${wrong.join('; ')}`);
 });
 
 async function run() {

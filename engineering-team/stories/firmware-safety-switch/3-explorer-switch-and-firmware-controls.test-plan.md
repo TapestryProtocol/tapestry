@@ -245,7 +245,7 @@ Review round 2 (the same review file, `## Round 2`) asked for changes. The owner
 - **Finding 15 → RS8, DS5, SS6, PS-P8** (Amendment 2 items 1 and 4). The concept's, a word's, a set's (Sets tab) and a property's delete card: a dry run sent while the page read safety off is refused by a firmware lock, and the re-read comes back on. The card and its lock panel still stand: the sentence, CH340, then CH330 for the owner or CH331 for an admin. Esc then closes it and puts focus on a place still drawn: the concept's title, the word's title, the Sets card's head, or the Properties card's head. Nothing more is sent. DS5 also covers the word's re-read: refreshWord, then a new check that hides "Delete {name}…".
 - **Item 2 → RS9, DS6, SS8, PS-P9** (finding 17 for PS-P9). A delete held unanswered when safety comes on: the card stays while its delete is out. Its answer decides. A lock refusal shows its panel, and a 500 shows its own panel (CH52 with "Try again"), each staying until Esc. A deletion moves on as it does today; PS-P9 checks the CH185 toast and focus on the card's head.
 - **Finding 16 → SS7** (item 3). A set's card on the Sets tab, open with safety off, closes when safety comes on. Once safety is off again, no card stands, the control reads closed, and no second dry run is sent until a press.
-- **Item 3 → PS-P10.** A property's card that was never kept (reading, asking to confirm, or showing a 500 from its dry run) closes with its control and moves no focus.
+- **Item 3 → PS-P10.** A property's card that was never kept (reading, asking to confirm, or showing a 500 from its dry run) closes with its control and moves no focus. Until review round 9 the case stopped when safety came on, where a hidden card looks closed; its last step now checks the card was closed, not hidden (round 9, below).
 
 The delete-node and rename-delete-concept suites' `attachRefs` now clear a ref whose element has left the tree, as the properties suite's did in round 1.
 
@@ -292,6 +292,20 @@ Review round 8 passed. Its nit 28: round 7's entry for DS7 ended with a sentence
 
 - **RS10, a last step.** Once safety is off again and "Delete set…" is back, no card stands: the card showing the 500 was closed, not hidden.
 - **DS8.** DS7 for a card showing a failure. Fido's card, its dry run met with a 500 while safety is off, shows CH52 with Try again. It closes when safety comes on and the new check hides "Delete Fido…", moving no focus. When safety goes off again and the control comes back, no card stands.
+
+## Cases from the review (round 9)
+
+Review round 9 passed. Its finding 30: ADR 0003 Amendment 2 item 3 names three kinds of card that close with their control, and two were not checked everywhere for "closed, not hidden". A card reading its dry run was checked on no page; a card showing a failure, on neither tab. The cases below make every kind checked on every page. Each passes, and fails with that page's close skipping that kind of card (review round 9's bites W6, C6, S11 and P11 for a card reading its dry run, S10 and P10 for one showing a failure):
+
+- **PS-P10, a last step for each of its three kinds.** Once safety is off again and "Delete alias…" is back, no card stands, nor once a held dry run answers, and no second dry run has gone.
+- **SS13, a last step.** Once safety is off again and the control is back, no card stands: the card showing the 500 was closed, not hidden.
+- **RS11, DS9 and SS15.** RS7, DS7 and SS7 for a card reading its dry run, on the concept page, a word's and the Sets tab. The card's dry run is held; safety on closes the card, moving no focus. Once safety is off again and the control is back, and once the dry run answers, no card stands. RS11 and SS15 also check that no second dry run has gone; on a word's page each switch change sends the check again, so DS9 doesn't count them.
+
+| Kind of card (item 3) | Concept page | A word's page | Sets tab | Properties tab |
+|---|---|---|---|---|
+| Reading its dry run | RS11 | DS9 | SS15 | PS-P10 |
+| Asking to confirm | RS7 | DS7 | SS7 | PS-P10 |
+| Showing a failure | RS10 | DS8 | SS13 | PS-P10 |
 
 ## Edge cases
 

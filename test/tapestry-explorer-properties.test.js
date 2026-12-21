@@ -161,7 +161,9 @@
  *        the card with the toast CH185 and focus on the card's head; a 500 shows its panel (CH50's title, CH52 and Try
  *        again, no lock line), which stays until Esc, and Esc puts focus on the card's head (Amendment 2, item 2 as tightened)
  *   PS-P10 (Amendment 2, item 3) a card never kept closes with its control and moves no focus: reading its dry run,
- *        asking to confirm, or showing a 500 from its dry run when safety comes back on
+ *        asking to confirm, or showing a 500 from its dry run when safety comes back on. Review round 9 (finding 30)
+ *        adds a last step to each: once safety is off again and "Delete alias…" is back, no card stands, nor once a
+ *        held dry run answers, and no second dry run has gone: the card was closed, not hidden
  *   PS-P11 (review round 3, finding 18) alias's delete, held as safety came on, then answered with a 500 after safety
  *        went off again and its control came back: when safety comes on again the card, no longer held, closes with its
  *        control and moves no focus (Amendment 2, items 2 and 3)
@@ -183,6 +185,8 @@
  * since round 3's fix drops the held mark whenever the control comes back.
  * EXPECTED NOW (review round 5, before its fix): PS-P13 fails at the card, which stays showing the retry's 500; PS-P14
  * at the card, which closes while its retried delete is out, since ConfirmPropertyDelete reports the retry as reading.
+ * PS-P10's last step (review round 9) passes: it fails with a card reading its dry run or showing a failure hidden,
+ * not closed, when its control goes.
  */
 
 const fs = require('fs');
@@ -2574,7 +2578,7 @@ test('PS-P9: alias\'s delete, out when safety comes back on, keeps its card unti
   assert(wrong.length === 0, `PS-P9 (${SAFETY_ADR} Amendment 2, items 1, 2 and 4; review round 2, finding 17): ${wrong.join('; ')}`);
 });
 
-test('PS-P10: a confirm card never kept closes with its control and moves no focus: reading its dry run, asking to confirm, or showing a 500 from its dry run', async () => {
+test('PS-P10: a confirm card never kept closes with its control and moves no focus: reading its dry run, asking to confirm, or showing a 500 from its dry run; once safety is off again no card stands', async () => {
   const wrong = [];
   const rel = 'relationship type';
   const h = hold();
@@ -2593,11 +2597,23 @@ test('PS-P10: a confirm card never kept closes with its control and moves no foc
       await resafe(p, { role: 'owner', version: 2 });
       if (rowCardIn(p.env.tree)) wrong.push(`${what}: the card closes with its control (${SAFETY_ADR} Amendment 2, item 3)`);
       if (p.focused.length !== before) wrong.push(`${what}: the close moves no focus, which stays where the owner flipped the switch (${SAFETY_ADR} Amendment 2, item 3); it moved to ${p.focused.slice(before).map(focusSeen).join(', ')}`);
-      if (what === 'reading') { h.release(null); await calm(p); }
+      await resafe(p, unlocked('owner', { version: 3 }));
+      await calm(p);
+      if (!deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`${what}: guard: "${deleteName('alias', rel)}" is back once safety is off again`);
+      const back = rowCardIn(p.env.tree);
+      if (back) wrong.push(`${what}: with the control back, no card stands: the card was closed, not hidden (${SAFETY_ADR} Amendment 2, item 3; review round 9, finding 30); got ${show(flat(vtext(back)).slice(0, 120))}`);
+      if (what === 'reading') {
+        h.release(null);
+        await calm(p);
+        await calm(p);
+        const late = rowCardIn(p.env.tree);
+        if (late) wrong.push(`${what}: when the dry run answers, still no card stands: the closed card takes no answer (review round 9, finding 30); got ${show(flat(vtext(late)).slice(0, 120))}`);
+      }
+      if (calls(p, 'dry').length !== 1) wrong.push(`${what}: no second dry run until a press; got ${calls(p, 'dry').length}`);
       if (calls(p, 'remove').length) wrong.push(`${what}: nothing is deleted`);
     });
   }
-  assert(wrong.length === 0, `PS-P10 (${SAFETY_ADR} Amendment 2, item 3): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `PS-P10 (${SAFETY_ADR} Amendment 2, item 3; review round 9, finding 30): ${wrong.join('; ')}`);
 });
 
 test('PS-P11: a delete held as safety came on, then answered with a 500 after its control came back, closes with its control when safety comes on again and moves no focus', async () => {

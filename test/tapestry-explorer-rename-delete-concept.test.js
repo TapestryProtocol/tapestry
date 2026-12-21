@@ -155,6 +155,9 @@
  *        answers a 500 with "Delete set…" drawn; safety on closes the card, moving no focus (Amendment 2, items 3 and 5).
  *        Review round 8 (finding 29) adds a last step: once safety is off again and the control is back, no card
  *        stands: the card showing the 500 was closed, not hidden (item 3)
+ *   RS11 (review round 9, finding 30) set's card, reading its dry run, closes when safety comes on, moving no focus;
+ *        once safety is off again, and once the held dry run answers, no card stands and no second dry run has gone:
+ *        closed, not hidden (item 3)
  *
  * EXPECTED NOW (review round 2, before its fixes): RS8 fails at the panel, which goes with its control once the page
  * follows the re-read; RS9 fails at the card, which is hidden while its delete is out once its control goes, and closed
@@ -162,6 +165,7 @@
  * RS10 (review round 6) passes: it pins a path the shared hook already took, which no case covered. It fails with a
  * delete's answer kept whether or not the control is drawn when it comes. Its last step (review round 8) passes too: it
  * fails with a card showing a failure hidden, not closed, when its control goes.
+ * RS11 (review round 9) passes: it fails with a card reading its dry run hidden, not closed, when its control goes.
  */
 
 const fs = require('fs');
@@ -2158,6 +2162,38 @@ test('RS10: set\'s delete, out as safety comes on and still out when it goes off
     if (calls(p, 'delete').length !== 1) wrong.push(`one delete in all; got ${calls(p, 'delete').length}`);
   });
   assert(wrong.length === 0, `RS10 (${SAFETY_ADR} Amendment 2, items 3 and 5; review rounds 6 and 8, findings 25 and 29): ${wrong.join('; ')}`);
+});
+
+test('RS11: set\'s confirm card, reading its dry run, closes when safety comes on and its control goes, moving no focus; once safety is off again, and once the dry run answers, no card stands and no second dry run has gone', async () => {
+  const wrong = [];
+  const h = hold();
+  const recheck = () => {};
+  const locked = (version) => ({ role: 'owner', locked: true, on: true, version, recheck });
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner', { version: 1, recheck }), answers: { dry: h } }, async (p) => {
+    await openCard(p, 'set', 'RS11');
+    await calm(p);
+    const card = confirmCard(p.env.tree);
+    assert(card && !buttonNamed(card, fill(one('CH59'), { name: 'set' })) && rowsOf(card).length === 0, `RS11: guard: the card stands reading its dry run, with no list and no "${fill(one('CH59'), { name: 'set' })}" (CH59); got ${show(card && flat(vtext(card)).slice(0, 120))}`);
+    const before = p.focused.length;
+    await resafe(p, locked(2));
+    await calm(p);
+    if (deleteControl(p.env.tree, 'set')) wrong.push(`guard: "${fill(one('CH13'), { concept: 'set' })}" goes once safety is on`);
+    if (confirmCard(p.env.tree) || panelOf(p.env.tree)) wrong.push(`the card, reading its dry run, closes with its control (${SAFETY_ADR} Amendment 2, item 3)`);
+    if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2, item 3); it moved to ${show(p.focused.slice(before).map((f) => flat(vtext(f)).slice(0, 40)))}`);
+    await resafe(p, unlocked('owner', { version: 3, recheck }));
+    await calm(p);
+    if (!deleteControl(p.env.tree, 'set')) wrong.push(`guard: "${fill(one('CH13'), { concept: 'set' })}" is back once safety is off again`);
+    const back = confirmCard(p.env.tree) || (panelOf(p.env.tree) && panelOf(p.env.tree).alert);
+    if (back) wrong.push(`with the control back, no card stands: the card reading its dry run was closed, not hidden (${SAFETY_ADR} Amendment 2, item 3; review round 9, finding 30); got ${show(flat(vtext(back)).slice(0, 120))}`);
+    h.release(null);
+    await calm(p);
+    await calm(p);
+    const late = confirmCard(p.env.tree) || (panelOf(p.env.tree) && panelOf(p.env.tree).alert);
+    if (late) wrong.push(`when the dry run answers, still no card stands: the closed card takes no answer (review round 9, finding 30); got ${show(flat(vtext(late)).slice(0, 120))}`);
+    if (calls(p, 'dry').length !== 1) wrong.push(`no second dry run until a press; got ${calls(p, 'dry').length}`);
+    if (calls(p, 'delete').length) wrong.push('nothing is deleted');
+  });
+  assert(wrong.length === 0, `RS11 (${SAFETY_ADR} Amendment 2, item 3; review round 9, finding 30): ${wrong.join('; ')}`);
 });
 
 // ── runner ──
