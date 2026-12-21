@@ -86,7 +86,7 @@ None in the concept graph: this is test infrastructure. The read under test is `
 
 ### Implementation (2026-12-21)
 
-The fix is the implementation commit, on the failing tests' `6d36e3304`. It changes `src/operations/catalog/graph/_integration.js` alone in `src/`, and nothing in `test/`. Every run below went through a safe wrapper:
+The fix is the implementation commit, on the failing tests' `d54428bec`. It changes `src/operations/catalog/graph/_integration.js` alone in `src/`, and nothing in `test/`. Every run below went through a safe wrapper:
 - `curl` and `docker` stubbed first on `PATH`;
 - a dead-conf `BRAINSTORM_CONF_PATH` and dead endpoints;
 - `TAPESTRY_CONTAINER` unset;

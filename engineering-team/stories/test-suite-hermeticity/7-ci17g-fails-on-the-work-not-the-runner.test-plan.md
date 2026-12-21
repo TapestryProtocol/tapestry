@@ -74,7 +74,7 @@ zsh tmp/ci17g/scripts/ecore-busy.sh candidate nostop
 
 ## Verification
 
-The new tests fail with the current code. Confirmed on 2026-12-21, on the ADR commit `8b375a4e6` with this phase's test diff, through the safe wrapper on Node 22 (`tmp/ci17g/phase3-red.log`, `safebin:` 0):
+The new tests fail with the current code. Confirmed on 2026-12-21, on the ADR commit `f13751161` with this phase's test diff, through the safe wrapper on Node 22 (`tmp/ci17g/phase3-red.log`, `safebin:` 0):
 
 ```
   FAIL  CI17g (review round 4, Amendment 1 revised at round 4; changed by test-suite-hermeticity #7): …
