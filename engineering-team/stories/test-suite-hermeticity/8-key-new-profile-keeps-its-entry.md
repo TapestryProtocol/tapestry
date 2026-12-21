@@ -1,0 +1,81 @@
+# Story 8: A profile `key new` reports made stays in config.json, however slow the machine
+
+**Status:** Approved
+**Created:** 2026-12-21
+**Type:** Bug
+
+## Background
+
+NP11b is one check in the named-profiles suite (`test/operations/named-profiles-agent-through-cli.test.js`), from story `graph-operations-first-slice` #90, review findings 2 and 3. It starts six `tapestry key new --profile <name>` runs at once in one home, five times, and requires every run that exits 0 to have its profile in `config.json`, naming its key file. That is the CLI's promise to a person: a run that prints an npub has made a profile they can hand to an instance's owner.
+
+**It failed on CI on 2026-12-21**, in run 50724360019, part 1: "par4-3 exited 0, so its profile is in config.json …; config holds" five other names. That was PR #547's run, which changes one story file. Ledger row `2026-12-21-np11b-profile-dropped-under-load` has the evidence. In short:
+- **The CLI keeps its promise by timing, not by exclusion.** A run reads `config.json`, adds its entry and writes the file back. Another run started at the same time can write a copy it read earlier, which drops the entry. So a run reads its entry back, waits 100 ms "by when such a run has written", reads it again, and exits 0. ADR `graph-operations-first-slice/0090` chose this and said "A lock is not added here".
+- **The race happens all the time.** On this Mac, idle, 52 of 90 runs had to write their entry again because another run's write had dropped it. The read-back hid every one, because every rival finished its write inside 100 ms: within 0.64 ms idle and 67 ms under heavy CPU and disk load.
+- **A rival that takes longer than 100 ms drops a profile whose run already said it was made.** On a CI runner, four suites share four CPUs on a virtual machine, and one write can stall longer. With one run held 150 ms before its write lands, 19 of 20 trials failed here, every dropped profile from a run that exited 0.
+- **`tapestry use` writes `config.json` the same way,** with no read-back at all, so it can drop a profile too, as ADR 0090's Consequences says.
+
+This is the same kind of flake as RW7 (story #3) and CI17g (story #7): a wall-clock assumption set on a fast machine. Unlike those, the assumption is in the CLI, not the test, so the CLI's behaviour changes.
+
+**Who it hurts:**
+- **Everyone whose pull request runs the gate.** A red NP11b on any change says nothing about that change. PR #547 is held for this fix now.
+- **The owner.** OPERATIONS.md §15 forbids running a failed check again, so each hit costs the owner a decision.
+- **Promotions.** `stack-free` is a required check on `main`.
+- **A person or agent making profiles in parallel** on a busy machine. Their run prints an npub, they hand it to an instance's owner, and the next call as that profile answers "No profile".
+
+## User-facing description
+
+As a person or agent who runs `tapestry key new --profile` beside other CLI runs in the same home, I want a run that exits 0 to keep its profile in `config.json`, however slow or busy the machine, so that the npub it printed is one I can use.
+
+As anyone whose pull request runs the gate, I want NP11b to fail only when the CLI really loses a profile, not when the runner is slow.
+
+## Acceptance criteria
+
+- [ ] **AC1: A stalled writer doesn't drop a profile another run reported made.**
+  - **Given** two `key new --profile` runs with different names in one home, the first held part-way through its write of `config.json` (after it has read the file, before its write lands) for as long as the second takes to end, and longer,
+  - **when** both runs have ended,
+  - **then** every run that exited 0 has its profile in `config.json`, naming its key file.
+  - Today this fails every time. Its verdict depends on no time.
+- [ ] **AC2: A busy machine doesn't fail NP11b.**
+  - The named-profiles suite passes three runs out of three on this Mac's efficiency cores with all eight busy.
+  - The reproduction in `tmp/np11b/` (six runs per trial as NP11b, one held 150 ms before its write lands), 20 trials, has no failed trial, where today 19 of 20 fail.
+- [ ] **AC3: `tapestry use` keeps profiles, and `key new --profile` keeps the instance.** A `tapestry use <url>` run and a `key new --profile` run that write `config.json` at the same time, either one held part-way as in AC1, both keep what they wrote: the instance and the profile are both in `config.json` afterwards.
+- [ ] **AC4: A run that dies part-way doesn't block the home.** After a CLI run is killed part-way through its write of `config.json`, later `key new --profile` and `tapestry use` runs in that home still write it, with no cleanup by hand.
+- [ ] **AC5: A run that can't write fails plainly.**
+  - A run that can't write `config.json` exits 3 with a message that names `config.json` and says what stopped it. It prints no npub, removes the key file it made, leaves the home as it was, and prints no stack trace.
+  - That holds for a home it can't write in (NP12's home at mode 0500, as today), and for a home where another writer never finishes: the run gives up in bounded time and never waits forever.
+  - No run exits 0 without its profile in `config.json`.
+- [ ] **AC6: Nothing else changes.**
+  - Every other case in the named-profiles suite and in `test/external-cli.test.js` passes as before. A run that writes alone, with no other run beside it, answers and leaves the home as before.
+  - Reading `config.json` (signing in, `key show`, `key list`, picking the instance) never waits on a writer.
+  - Nothing the CLI prints changes, except the new message of AC5's second case.
+- [ ] **AC7: CI passes it.** The pull request's own CI run passes NP11b and AC1's check, in whichever part runs the named-profiles suite. That run is the verdict, as §15 says; no run is repeated.
+- [ ] **AC8: The records say what happened.**
+  - Ledger row `2026-12-21-np11b-profile-dropped-under-load` is closed, with its cause and the fix.
+  - OPERATIONS.md §15's list of the stack-free flakes found names NP11b, with its row and its fix at the root.
+  - ADR `graph-operations-first-slice/0090` (its Consequences, and "A lock on `config.json`" under Not decided here), story 90's Out of scope, and the CLI's own comments say what the CLI does now. Story 90's review keeps its history.
+
+## Concepts touched
+
+None in the concept graph: this is the external CLI, `clients/cli/`, and its home's `config.json`. The rules it changes are ADR `graph-operations-first-slice/0090` Decision 7 and its Consequences.
+
+## Out of scope
+
+- **`sessions.json`.** The CLI writes it the same way (`clients/cli/src/sessions.js`, `put` and `drop`), so two sign-ins in one home at the same instant can drop one. The cost differs: a dropped sign-in is made again on the next call, and no profile, key or npub is lost. No check fails on it today. It gets a follow-up row if wanted.
+- **A person's editor, or another program, writing `config.json`.** The CLI can't stop a writer that isn't the CLI, as ADR 0090 says today.
+- **A `config.json` on a filesystem shared by two machines.** A home is one OS user's on one machine (ADR `graph-operations-foundation/0006` Decision 3).
+- **Commands to add, rename or remove a profile.** ADR 0090 leaves them out.
+- **NP11b's shape.** Six runs, five trials and its assertions stay as they are. They state the promise this story keeps.
+- **OPERATIONS.md §15's quarantine file.** It isn't needed if the CLI is fixed at its root.
+- **PR #547.** Whether it merges is the owner's call. Once this fix is on `staging`, `staging` merged into that branch gives it a fresh run.
+
+## Open questions
+
+- None that block.
+- **Architecture should run** although this is a Bug. Under Standard, a Bug may skip Architecture only if the fix is obvious. Here ADR 0090 decided against a lock and left "A lock on `config.json`" open. How runs exclude each other, how a run that died part-way is told from one still writing, and how long a run waits before it gives up are the Architect's calls, and the answer amends ADR 0090.
+
+## Linked artifacts
+
+- ADR: to come, under `engineering-team/decisions/test-suite-hermeticity/`
+- Test plan: to come
+- Review: to come
+- Ledger row: `2026-12-21-np11b-profile-dropped-under-load`
