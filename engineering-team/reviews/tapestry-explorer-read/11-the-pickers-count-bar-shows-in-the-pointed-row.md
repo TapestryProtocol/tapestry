@@ -364,3 +364,46 @@ None.
 The story stays Done. The one finding is an optional sentence in the test plan. Nothing in this round touches the suite or the CSS fix.
 
 `bash scripts/harness-lint.sh`, rerun with this section appended (uncommitted): `harness-lint: clean (0 violations)`.
+
+## Round 4
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-20
+**Diff:** `git show a551b3142` ("docs: fix review round 3's finding"). One file, the test plan, one line: two sentences added to the "Deliberately broad" limit (`:28`). Nothing under `ui/`, `src/` or `test/` has changed since round 3 (`git diff --quiet fd0d18337 HEAD -- ui src test` exits 0).
+**Scope:** this commit only. Rounds 1 to 3 stand. I checked both sentences as fresh claims, including the example that came from my own round-3 wording (reviewer rule 10).
+
+### Quality gates (run by reviewer)
+- `npm test`: not run, by this machine's rule. CI's `stack-free` check on the PR remains the full gate.
+- No suite rerun and no build: the commit is prose in a test plan.
+- Through the safe wrapper, with no stub reached, I ran HEAD's suite against three stylesheets, each the live `explorer.css` plus one rule, with `fs.readFileSync` intercepted for that file alone. No repo file was written.
+- `bash scripts/harness-lint.sh` at a551b3142, clean tree: `harness-lint: clean (0 violations)`. The rerun after appending is below.
+
+### The round-3 finding
+1. **Fixed.** Both examples behave as the plan says:
+   - `.explorer button:disabled { opacity: 0.5 }` fails PP3 (9), the case the limit opens with;
+   - `.explorer .explorer-text-control:disabled { opacity: 0.5 }` passes, 4 of 4;
+   - `.explorer button:disabled:not(.explorer-picker-kind) { opacity: 0.5 }` fails PP3 (9), with the message naming that rule. That holds in this order, as written, as well as with `:not()` first, as in round 3.
+
+   The reason given is accurate: `compoundMatches` reads every pseudo-class but `:root` as holding when it matches loosely, so `:not()`'s argument is never read.
+
+### Findings
+
+#### Blocking
+None.
+
+#### Non-blocking
+1. **Test plan `:28`. The plan says the picker's elements don't carry `explorer-text-control`, but its trigger button does.**
+   - The picker's trigger button is `className="explorer-text-control explorer-picker-btn body-small"` (`GraphPicker.jsx:98`). So the plan's "a class the picker's elements don't carry, such as `.explorer .explorer-text-control:disabled`" is inexact.
+   - The example passes because PP3 (9) reads only the elements from `.explorer` down through the panel to the bars. The trigger sits beside the panel, not above it, so the rule can't reach a bar.
+   - The wording is mine: my round-3 finding called it "a class that the picker's elements don't carry", and the plan adopted it.
+   - Optional: "a class that none of the elements PP3 reads carries (the Explorer's root down to the picker's bars)". Or pick an example class the picker doesn't use at all.
+
+#### Harness friction
+None.
+
+### Verdict
+**PASS**
+
+The story stays Done. The one finding is an optional wording change in the test plan, and it traces to my own round-3 text.
+
+`bash scripts/harness-lint.sh`, rerun with this section appended (uncommitted): `harness-lint: clean (0 violations)`.
