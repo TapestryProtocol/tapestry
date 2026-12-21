@@ -72,7 +72,7 @@ None in the concept graph: this is test infrastructure. The read under test is `
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/test-suite-hermeticity/0005-ci17g-counts-the-search-entries.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
 - Ledger row: `2026-12-21-ci17g-wall-clock-bound-flake`
