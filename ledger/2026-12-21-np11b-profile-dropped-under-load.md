@@ -4,7 +4,7 @@
 **Type:** bug
 **Opened:** 2026-12-21 (PR #547's CI run 50724360019; the side session fixing it, story test-suite-hermeticity #8)
 **Status:** DONE
-**Done:** 2026-12-21. Fixed at its root in story `test-suite-hermeticity` #8 (ADR `test-suite-hermeticity/0006`): every CLI write of `config.json` takes `config.json.lock`, so no write drops another's, whatever the machine's speed.
+**Done:** 2026-12-21. Fixed at its root in story `test-suite-hermeticity` #8 (ADR `test-suite-hermeticity/0006`): every CLI write of `config.json` takes `config.json.lock`, so no write drops another's, whatever the machine's speed. Pull request #553.
 
 **What was seen.** `test/operations/named-profiles-agent-through-cli.test.js` NP11b failed `stack-free-part (1)` of CI run 50724360019 (job 156523647122), on an `ubuntu-26.04` runner, at 03:56 UTC: "trial 4, par4-3 exited 0, so its profile is in config.json and names its file; config holds ["par4-1","par4-2","par4-5","par4-0","par4-4"]". It was PR #547's run, which changes one story file. Every other test in that part passed: 2,324 passed and 1 failed, and the named-profiles suite took 52 s there. NP11b starts six `tapestry key new --profile <name>` runs at once in one home, five trials, and requires every run that exits 0 to have its profile in `config.json`. NP11b came from story `graph-operations-first-slice` #90, review findings 2 and 3. Per OPERATIONS.md §15 the run was not run again.
 
