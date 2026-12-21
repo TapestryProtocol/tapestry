@@ -84,6 +84,12 @@ None in the concept graph: this is the external CLI, `clients/cli/`, and its hom
 
 - **`updateConfig` takes an optional third argument, `outcome`.** ADR 0006 Decision 1 names `updateConfig(home, change)`. The third argument only words the message of a run that gives up (Decision 5): `addProfile` passes "profile '<name>' wasn't added", so `key new --profile` says ", so profile 'x' wasn't added" before the message's last sentence, and `newProfileKey` adds "The key made for it was removed." after it, as it does today. `tapestry use` passes nothing, and its message is Decision 5's, word for word.
 - The ledger row is closed in the implementation commit, before the pull request exists. Its **Done** line gets the pull request's number when it opens.
+- **Round 2.** Review round 1 found more places where the code left ADR 0006 unsaid, and races it didn't name. ADR 0006 Amendment 1 (`bbea45ce4`) says each, or changes the code to match:
+  - a run that finds its own token in the lock holds it;
+  - the temporary record is written inside the `try`;
+  - a takeover reads the moved lock once.
+
+  Those three are in the round-2 implementation commit. An empty `keys/` left by a run that gives up is recorded there too, not removed: removing it could race another run's key.
 
 ## Evidence
 

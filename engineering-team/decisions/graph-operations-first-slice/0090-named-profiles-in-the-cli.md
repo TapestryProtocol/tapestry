@@ -154,7 +154,7 @@ With a profile picked, `key new`:
 1. checks the name (Decision 2);
 2. refuses if `config.json` holds a profile of that name: `Profile 'x' is already in <home>/config.json, and key new never replaces a profile.`;
 3. makes `<home>/keys` with mode 0700 if it isn't there, and writes the new `nsec` to `<home>/keys/<name>` with mode 0600 and flag `wx`. A file already there is refused, as `<home>/key` is today, since someone's key could be in it;
-4. writes `profiles.<name> = { "keyFile": "keys/<name>" }` into `config.json`, keeping every other key and every other profile (`writeConfig` merges the top level only, so the caller passes the whole `profiles` object);
+4. writes `profiles.<name> = { "keyFile": "keys/<name>" }` into `config.json`, keeping every other key and every other profile (`writeConfig` merges the top level only, so the caller passes the whole `profiles` object; since test-suite-hermeticity ADR 0006, one `updateConfig` call writes it under the lock, adding the entry to the `profiles` read there);
 5. prints `{ file, npub, pubkey, profile }`.
 
 The profile comes from `--profile` before the command, from `--profile` after `key new` (where a person will type it), or from `TAPESTRY_PROFILE`. Two flags that differ are a Usage error. `--file` with a profile is a Usage error: a profile's key made by the CLI has one place. An agent whose environment names a profile that already exists and that runs `tapestry key new` is refused at step 2, so it can't mint a stray key.

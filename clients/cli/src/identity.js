@@ -88,14 +88,20 @@ const NO_LINKS = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS']);
 const lockPath = (home) => path.join(home, 'config.json.lock');
 const nowMs = () => Number(process.hrtime.bigint() / 1000000n);
 
+/**
+ * A lock's record from its text, or null when it doesn't parse: it needs a positive whole-number pid, and a host and a
+ * token that are strings (ADR 0006 Amendment 1). One with no token can't be told from another, so it is never stale.
+ */
+function recordIn(text) {
+  let r = null;
+  try { r = JSON.parse(text); } catch { return null; }
+  return isObject(r) && Number.isInteger(r.pid) && r.pid > 0 && typeof r.host === 'string' && typeof r.token === 'string' ? r : null;
+}
 /** A lock file's record: { gone } when there is none, else { record }, null when it doesn't parse. */
 function readLockRecord(file) {
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return { gone: true, record: null }; throw e; }
-  let r = null;
-  try { r = JSON.parse(text); } catch { r = null; }
-  const ok = isObject(r) && Number.isInteger(r.pid) && r.pid > 0 && typeof r.host === 'string' && typeof r.token === 'string';
-  return { gone: false, record: ok ? r : null };
+  return { gone: false, record: recordIn(text) };
 }
 /** Whether no process has this pid. EPERM is a live process that is someone else's. */
 function processGone(pid) {
@@ -126,9 +132,10 @@ function takeOver(lock, stale, token, state) {
   const moved = `${lock}.stale.${token}`;
   try { fs.renameSync(lock, moved); } catch (e) { if (e.code === 'ENOENT') return; throw e; }
   try {
-    const { record } = readLockRecord(moved);
+    const text = fs.readFileSync(moved, 'utf8'); // read once: the text judged is the text put back (Amendment 1)
+    const record = recordIn(text);
     if (!(record && record.token === stale.token)) {
-      try { placeLock(lock, moved, fs.readFileSync(moved, 'utf8'), state); } catch (e) {
+      try { placeLock(lock, moved, text, state); } catch (e) {
         if (e.code !== 'EEXIST') throw e; // EEXIST: a third run holds it now (Decision 3, What is left)
       }
     }
@@ -138,22 +145,25 @@ function takeOver(lock, stale, token, state) {
 }
 /**
  * Take config.json's lock and return this run's token (Decision 2). `outcome`, if given, says what wasn't done, in the
- * message of a run that gives up (Decision 5).
+ * message of a run that gives up (Decision 5). The temporary record is written inside the try, so a write of it that
+ * fails part-way is removed too (Amendment 1).
  */
 function takeConfigLock(home, outcome) {
   const lock = lockPath(home);
   const token = crypto.randomBytes(8).toString('hex');
   const text = `${JSON.stringify({ pid: process.pid, host: os.hostname(), token, since: new Date().toISOString() })}\n`;
   const tmp = path.join(home, `.config.json.lock.${token}.tmp`);
-  fs.writeFileSync(tmp, text, { flag: 'wx', mode: 0o600 });
   const state = { noLinks: false };
   let deadline = null;
   try {
+    fs.writeFileSync(tmp, text, { flag: 'wx', mode: 0o600 });
     for (;;) {
       try { placeLock(lock, tmp, text, state); return token; } catch (e) { if (e.code !== 'EEXIST') throw e; }
       if (deadline === null) deadline = nowMs() + LOCK_WAIT_MS;
       const { gone, record } = readLockRecord(lock);
       if (gone) continue;
+      // This run's token: its own link or wx open made the lock, though it said EEXIST, as NFS can (Amendment 1).
+      if (record && record.token === token) return token;
       if (isStale(record, token)) { takeOver(lock, record, token, state); continue; }
       if (nowMs() >= deadline) {
         const who = record ? `process ${record.pid} on ${record.host}${typeof record.since === 'string' ? `, since ${record.since}` : ''}` : "its lock doesn't say which";

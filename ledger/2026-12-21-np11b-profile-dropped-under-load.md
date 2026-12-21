@@ -20,4 +20,4 @@
 
 **Fix shape.** Story `test-suite-hermeticity` #8: a CLI run that writes `config.json` keeps every entry another CLI run wrote, whatever the machine's speed, so a run that exits 0 keeps its profile. The fix is at the CLI's root: a lock around the read-modify-write, not a longer settle time. It is never a retry, a move out of the gate or a quarantine entry.
 
-**Pointer:** `engineering-team/stories/test-suite-hermeticity/8-key-new-profile-keeps-its-entry.md`. The scripts, logs, observations and CI log are in the worktree's `tmp/np11b/`, to be copied to the main checkout's `tmp/np11b/`.
+**Pointer:** `engineering-team/stories/test-suite-hermeticity/8-key-new-profile-keeps-its-entry.md`. The scripts, logs, observations and CI log are in the main checkout's `tmp/np11b/`, copied there from the worktree's.
