@@ -783,6 +783,9 @@ const suites = [
   // tapestry-explorer-read #9 (ADR tapestry-explorer-read/0009): the top bar takes the design shell's look, and its
   // wordmark is the shell's home link. Stack-free: the frame and the shell rendered, the stylesheets parsed.
   { file: 'tapestry-explorer-top-bar.test.js' },
+  // tapestry-explorer-read #10: a pressed choice's count bar shows while its count reads. Stack-free: the stylesheets
+  // parsed and their colours resolved in Light and in Dark.
+  { file: 'tapestry-explorer-pressed-choice-bar.test.js' },
   // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
   // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
   // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.

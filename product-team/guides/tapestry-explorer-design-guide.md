@@ -995,6 +995,7 @@ Each panel of this group is a floating card. One floating thing is open at a tim
 - **Visual:** A floating card under the account button, 320 px wide, with the stacking order 50. Its groups stand one under another with a 1 px `--border-hairline` line between them. The head of a group is `body-small` at semibold weight. Each entry is a link 44 px high. Top to bottom:
   1. the reader's role as text: "Owner" or "Admin". The screens show no name, no picture and no key;
   2. "Searching as", with the two choices "House" and "My WoT", and under them the caption X6;
+     On the Explorer only, the group "Firmware safety" follows, with its switch (A12.15; see "Firmware safety, and firmware's own items (A12.15)");
   3. the personal links;
   4. the destination links. "Explorer" is the page in view, so it is plain text, and it tells assistive technology that it is the current page;
   5. the account links;
@@ -1002,7 +1003,7 @@ Each panel of this group is a floating card. One floating thing is open at a tim
   7. the last links, which end with "Settings" and "Sign out".
 
   Words stand where the product's menu has pictograms. In the narrow layout the menu starts with the instance's web address in `mono` and the link to the terms panel. With every entry the menu is 1,076 px high. The identity header at the top of the menu is the product's own. The screens show the role alone there because the canvas is public, and the product shows what its own menu shows. The owner confirmed this reading on 2026-12-11 (call 89).
-- **Behavior:** B1 lists every entry, and the entries keep the product's spelling. The account button opens the menu and Esc closes it. "Explorer" is the one new entry. It stands after "Tapestry Dashboard", and only an instance's owner or an admin sees it. "Searching as" changes nothing in the Explorer, and the caption X6 says so.
+- **Behavior:** B1 lists every entry, and the entries keep the product's spelling. The account button opens the menu and Esc closes it. "Explorer" is the one new entry. It stands after "Tapestry Dashboard", and only an instance's owner or an admin sees it. "Searching as" changes nothing in the Explorer, and the caption X6 says so. The group "Firmware safety" (CH320) is the Explorer's one setting in the menu: the owner turns firmware safety on and off there, and an admin sees its state.
 - **Empty / loading / error:** None. The words of the menu are fixed.
 
 ### Stored JSON
@@ -1389,6 +1390,7 @@ The account menu is the product's own menu. Its entries keep the product's spell
 
 1. the identity header. On the canvas it shows the role, "Owner" or "Admin", and nothing else: no name, no picture, no key;
 2. "Searching as", with two choices: "House" and "My WoT". Under it, on the Explorer only, stands the caption X6: "The Explorer shows everything this graph holds, whichever you choose.";
+   On the Explorer only, the group "Firmware safety" follows: its switch, the line under it, and for an admin the line that only the owner can change it (CH320 to CH322; design addition, 2026-12-20);
 3. seven personal links: "My Profile", "My Assistant's Profile", "My Treasure Map", "My Assistants", "My Trusted Agents", "Dictionaries", "Dictionary";
 4. the destination links: "Brainstorm Landing Page", "Tapestry Dashboard", "Explorer", "Legacy Dashboard", "Reading Views (experimental)". "Explorer" is the one new entry. It sits after "Tapestry Dashboard", and only an instance's owner or an admin sees it;
 5. two account links: "Account Setup", "Assistant Management";
@@ -3855,6 +3857,144 @@ The Explorer never sends `withLinks` (decision 19).
 
 For Architecture, not for the page: whether the concept is this instance's own, made with the owner's key, firmware's, another author's, or kept for its name; its slug, its concept key and whether its JSON holds the key; for `key-in-use`, the concept that holds the key; for a blocked dry run, each reason's kind, count and first named nodes. Story 11's "For the Architect" questions stand.
 
+### Firmware safety, and firmware's own items (A12.15)
+
+**Status:** design addition, approved by the owner 2026-12-20 with decisions 50 to 58 as recommended. Story 3 of the epic `firmware-safety-switch`, "The switch and firmware's controls in the Explorer" (`engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md`, Loom A12.15.c), approved by the owner with its questions 1 to 3 as recommended. It also words story 4, "The load-bearing confirm and "Restore firmware's version" in the Explorer" (Loom A12.15.d), as the Loom spec asks. Story 4's story and ADR come later, and they may ask for a change through a later addition. The switch's approved design is `docs/superpowers/specs/2026-12-19-firmware-safety-switch-design.md`, and its decision 7 holds throughout: no banner, and no line anywhere but the switch says that safety is off. The new words are CH320 to CH353 in the words file, section 4.9, with CH354 to CH359 set aside for story 4. Decisions 50 to 58 below list this addition's calls.
+
+It reuses the pieces above as they stand: who sees a change control, the change controls in their places, the edit form, saving, the toast, the refusal, and the confirm card, with its blocked panel. It reuses the account menu as the product draws it.
+
+Screen: [FirmwareSafety](./tapestry-explorer-wireframes-phase2/FirmwareSafety.dc.html), in the folder and not yet on the canvas. The strip at its top switches between twelve states, and between Light, Dark and 760 px. The strip is not part of the page. The concept relationship type and the concepts set and word come with the firmware. The element "is a superset of", the sets "core relationship types" and "class relationship types", and the change to the description of "is a superset of" are samples.
+
+#### The switch in the account menu
+
+- **Where.** On the Explorer only (story 3, question 2), in a group of its own directly under "Searching as" and its caption X6, with the menu's 1 px `--border-hairline` line between groups (decision 50). The other pages keep the menu as it is. Reason: the menu is 1,076 px high with every entry, and the switch then shows without scrolling. It also stands beside the Explorer's other addition to the menu, the caption X6.
+- **Top to bottom.** The group's head, "Firmware safety" (CH320), in `body-small` at semibold weight, as "Searching as" and "Appearance" are. Then the switch. Then CH321 in `body-small`, its form for safety on or off. For an admin, CH322 follows it.
+- **The switch** is one control in the look of the "Searching as" pair: one 44 px row with two halves, "On" and "Off" (CH320), and the half in force in the pressed look of that pair (decision 51). It is one control. Pressing anywhere on it asks to change it. To assistive technology it is a switch: its accessible name is "Firmware safety" (CH320), and it reads checked while safety is on. Its state is in words, never in color alone.
+- **Who sees what.**
+  - The owner sees the switch.
+  - An admin sees it disabled, in the look of a control a reader cannot use now: `--text-muted`, the 44 px box kept, `aria-disabled="true"`. CH322 then stands under CH321.
+  - Only the owner and an admin open the Explorer, so no other reader meets the group.
+- **While the Explorer reads it.** The head stands over one skeleton bar of 120 by 16 px in the switch's place, as "Skeleton with its caption" draws a bar. The Explorer reads the switch when it opens, so the bar shows only when the menu opens before that read is back.
+- **When the Explorer cannot read it.** The strip form of the failure panel stands in the switch's place: CH329's title and sentence, and "Try again" (X33). CH321 does not show. Until a read succeeds, the Explorer treats safety as on, so no firmware item gains a control (story 3, AC-4).
+
+#### Turning safety off, and on
+
+- **Off asks once.** Pressing the switch while safety is on opens the confirm in place, in the menu, directly under the switch (decision 52). The switch still reads "On". The confirm is the confirm card's look at the menu's width: the card ground, a 1 px edge, `--radius-lg` and 16 px padding, with 12 px between its items. Top to bottom:
+  1. the title CH323, in `body` at semibold weight;
+  2. CH324, in `body-small`;
+  3. the filled button CH325, "Turn safety off", and after it the text control CH326, "Keep safety on".
+
+  CH321 stays, under the confirm. Focus moves to the title. Esc or "Keep safety on" closes the confirm, sends nothing, and puts focus back on the switch. A second Esc closes the menu. No red (decision 5).
+- **Sending off.** "Turn safety off" reads "Turning safety off…" (CH325's second string). It, "Keep safety on" and the switch are disabled until the answer. No motion.
+- **Off.** The confirm closes. The switch reads "Off", CH321 takes its form for safety off, and focus goes back to the switch. The menu stays open. No toast (decision 53): the switch is the one place that says safety is off.
+- **On asks nothing.** Pressing the switch while safety is off sends the change at once. The switch reads "Turning safety on…" (CH327), disabled, then "On", with CH321's form for safety on. Focus stays on the switch. No toast.
+- **Not changed.** The switch keeps reading what the graph holds. CH328 stands under the switch in the strip form of the failure panel, role `alert`. Focus stays on the switch, and the panel's role announces it.
+  - When the Explorer could not reach the graph: CH328's first sentence, with "Try again" (X33).
+  - When the graph could not read its settings: the second, with "Try again".
+  - Any other refusal: the third, with no "Try again".
+
+  "Try again" sends the same change again, with no second confirm. The panel stands in the confirm's place when the confirm was open, and CH321 stays under it. The next press of the switch clears it.
+
+#### What the page does when the switch changes
+
+- **At once.** When the owner changes the switch in the menu, the page behind it follows without a reload (story 3, AC-5). Firmware's items take the controls of the table below, or lose them, in place. The tab, the scroll and any open form stay where they were.
+- **A form open on one of firmware's items** stays open when safety comes on (decision 54). What the reader typed stays. Its save meets the lock: the failure panel carries the lock sentence for its code (see "A lock that refuses"). Reason: closing the form would throw away what the reader typed without asking.
+- **A page opened later** reads the switch as it opens.
+
+#### With safety off
+
+Firmware's own items take the controls the same item would show if this instance had made it, for the owner and for an admin (story 3, AC-6). Each control, form, card, toast and refusal is the one this section already designs for the instance's own item, and each refusal other than a firmware lock still applies, as for the instance's own. The table lists where the controls change:
+
+| Where | With safety on (as today, with the lock line) | With safety off |
+|---|---|---|
+| A concept's title row (P5) | no control and no sentence (A12.13, question 6) | "Rename {concept}" (CH12) and "Delete {concept}…" (CH13) |
+| A concept's Properties card | CH335 under the caption CP5, and no control | the writer's controls of "A concept's properties" |
+| The offer to make a description optional | CH332 in the control's place | the offer |
+| A word's edit form, seen from a concept that comes with the firmware | no "Add a field to {concept}" | "Add a field to {concept}" (CH4) |
+| One of firmware's own elements: its title row | no "Delete {name}…" | "Delete {name}…" (CH14) |
+| One of firmware's own elements: its Fields card and its edit | CH337 where only firmware's file holds the section; in an edit, CH252 under the title and CH338 under the name | the form of the instance's own element: the name and every section can change, with no CH252, CH337 or CH338 (decision 55) |
+| A membership firmware made, in the card "Concepts {name} is an element of" | the take-out refused with CH336 | the take-out |
+| A membership firmware made: "Move {name} to another set" | the move refused with CH334 | the move |
+| A set link firmware made, in the card of where a set sits | the take-out refused with CH333 | the take-out |
+| One of firmware's own sets: its row on a concept's Sets tab | no "Delete {name}…" | "Delete {name}…" (CH111) |
+
+- **A section the instance keeps beside one of firmware's elements** still changes beside it with safety off, as the operations change it. The form looks the same for both kinds of section, as it does for the instance's own element.
+- **A delete of one of firmware's own items** (an element, a set or a concept) adds one line to its confirm card, CH341, after the list and before CH58 ("Nothing else is deleted."), in `body-small`, in the place CH183 takes on a property's card. No red. The toast after the delete is the one the instance's own item gets (story 3, AC-7).
+- **A load-bearing write, until story 4.** The operations refuse a write that firmware's code depends on (`load-bearing`). One example is deleting the concept relationship type. The Explorer shows that refusal as a refusal with no words of its own: CH54, and "Show the technical details" (CH53), which opens the code `load-bearing`. It stands under the change's own title: "{name} is not deleted" for a delete, whose dry run already refuses, or "Not saved" (CH43) for an edit. Nothing changes (decision 7). Story 4 replaces it with the load-bearing confirm, below.
+
+#### With safety on: the lock line
+
+Seven sentences say today that only reinstalling firmware, or a change to the firmware, changes one of firmware's items. Each takes a new sentence in the same place, for the same reader (decision 56). The sentence still names what the firmware gives, and it ends by saying the item changes only while firmware safety is off.
+
+| Today | From story 3 | Where it stands |
+|---|---|---|
+| CH71 | CH332 | in the place of the offer to make a description optional |
+| CH120 | CH333 | the sentence of the panel when a set link's take-out is refused for `firmware-link` |
+| CH135 | CH334 | the sentence of the panel when a move is refused for `firmware-membership` |
+| CH162 | CH335 | under the Properties card's caption CP5 |
+| CH242 | CH336 | the sentence of the take-out's panel for `firmware-membership` |
+| CH251 | CH337 | over the Fields card's table, for a section only firmware's file holds |
+| CH253 | CH338 | under the name, in an edit of one of firmware's elements |
+
+- **For the owner**, the text control "Open firmware safety" (CH330) follows the sentence, on its line where it fits and under it at its left edge where it does not. Pressing it opens the account menu, with the switch in view and focus on it. Turning safety off then asks as above. Reason: the owner learns, where the lock stands, how to open it, and the switch keeps its one place.
+- **For an admin**, CH331 follows the sentence as plain text.
+- **Places that say nothing today stay silent** (story 3, question 3): a firmware concept's title row, and the rows of firmware's own sets and elements where no delete control shows.
+- **An item changed while safety was off** reads as the graph holds it once safety is on, with the lock line where its place has one. With story 4, the owner also sees "Restore firmware's version…".
+- **CH252 stays** while safety is on. A section the instance keeps beside one of firmware's elements still changes with safety on, and CH252 says so.
+
+#### A lock that refuses
+
+The owner can turn safety on from another tab or device after this page read it as off. A write the page offered is then refused by a firmware lock (story 3, AC-12). The failure panel stands where that change's panel stands, under its own title. Its sentence is the lock sentence for the code:
+
+- CH333 for `firmware-link`;
+- CH334 for `firmware-membership` in a move;
+- CH336 for `firmware-membership` in a take-out;
+- CH339 for `firmware-node`, and its second form for `firmware-concept`.
+
+CH340 follows the sentence, then CH330 for the owner or CH331 for an admin. No "Try again": the same change would be refused the same way. The page reads the switch again, and from then on shows safety on.
+
+#### Story 4: the load-bearing confirm (Loom A12.15.d)
+
+With safety off, the operations refuse a write that firmware's own code depends on (`load-bearing`), unless the write passes an acceptance. Story 4 puts a confirm in front of it, so the reader sees what would stop working before the write is sent (decision 57).
+
+- **A delete.** The confirm card of the delete, in its usual place and look, takes a block under its title CH55: CH342, then CH343 by what the delete takes, in `body-small`, 12 px apart. The list of what goes follows, then CH341 and CH58. The filled button reads "Delete {name} anyway" (CH344), and "Keep {name}" (CH60) follows it. No red. The four cases are:
+  - one of the concepts firmware's code looks up by name;
+  - one of the relationship types its code uses;
+  - the fields set;
+  - the general-purpose relays set.
+- **An edit.** One of firmware's relationship types may have its slug, alias or category changed in its edit form. When the save would make that change, a card stands at the top of the form, in the confirm card's look, in place of a failure panel. It holds CH345's title and its sentence for that field, then "Change the {field} anyway" (CH346) and "Keep editing" (CH347). "Keep editing" closes the card and keeps what was typed. Focus moves to the card's title.
+- **For Architecture:** the list of what a load-bearing delete takes needs a dry run that passes the acceptance, since the dry run without it is refused.
+
+#### Story 4: "Restore firmware's version" (Loom A12.15.d)
+
+- **Who and where.** For the owner only, with safety on or off. It stands on one of firmware's own nodes that this graph changed, as the reinstall stop of story 1 counts a change. "Restore firmware's version…" (CH348) stands at the right end of the node's title row, before "Delete {name}…" (decision 58).
+- **The confirm.** The control opens the confirm card in place under the title row. It holds the title CH349, which takes focus, CH350, the filled button "Restore {name}" (CH351) and "Keep this version" (CH352). Esc keeps. No red.
+- **Restored.** "Restore {name}" reads "Restoring {name}…" and disables the card until the answer. Then the card closes, the page reads the node again, and the toast reads CH353 with "Close" (CH64) alone. The control is gone, since the node now matches the firmware, so focus goes to the page's title.
+- **Refused.** A failure panel stands in the card's place, titled with CH43. It reads CH52 with "Try again" (X33) when the Explorer could not reach the graph, and CH54 with CH53 for any other refusal.
+- **A membership firmware made** has no restore in this addition. Story 4's ADR chooses between restoring one relationship and restoring everything firmware keeps behind one confirm. A later addition words the one it chooses.
+
+#### Keyboard, focus, narrow width, Light and Dark
+
+- **The switch.** Space and Enter press it. In the menu's tab order it comes after the "Searching as" choices and before the personal links. With the confirm open, the order runs: the title (focused, not a tab stop), "Turn safety off", "Keep safety on", then on through the menu.
+- **Esc** closes the confirm first, then the menu, as Esc closes one floating thing at a time.
+- **Under 1024 px** the menu starts with the instance's web address and the link to the terms panel (B23). The group "Firmware safety" still follows "Searching as". The confirm takes the menu's width. On a page, "Open firmware safety" falls under its sentence at the left, as a row's control falls under its text.
+- **Light and Dark** draw the same states in the same words, with no new color and no new token. Nothing is red but a failure panel.
+
+#### What the Explorer needs to know
+
+For Architecture, not for the page:
+- whether safety is on, for the owner and an admin, and when that read fails;
+- that the page follows a change of the switch without a reload;
+- which of firmware's items each page shows;
+- which code a firmware lock refused with.
+
+For story 4, also:
+- whether a node of firmware's has been changed on this graph;
+- which of the four load-bearing cases a refusal is;
+- the field, the old value and the new value of a load-bearing edit.
+
+Story 3's "For the Architect" questions stand.
+
 ### Strings that change
 
 Five strings of the first version say that the Explorer only reads. From Phase 2, for a reader who sees change controls, each takes a new form in the words file. One more, X134, changes for every reader: a card title names the node instead of saying "it".
@@ -3962,3 +4102,20 @@ Five strings of the first version say that the Explorer only reads. From Phase 2
 
 49. **CH258 in CH250's place and look, in two forms, until the page reads the word again.** Recommended: one plain line over the card's table. It says that the change is saved in the graph, that the card and the mark read the Tapestry JSON from before the change until the word is built again, and that "Edit {name}'s fields" opens with the saved values. A second form serves a save that changed nothing. The line promises no time and no step that would build the word, because when the build kept a Tapestry JSON that may hold what the graph does not, saving again keeps it again. The alternative the ADR names, filling the card from the graph in this case, puts two sources on one card and gives the reader nothing that says which row came from which.
 
+**The design addition of 2026-12-20 for firmware safety** (Loom A12.15.c, with story 4's words for Loom A12.15.d).
+
+**Decided by the owner, 2026-12-20:** decisions 50 to 58 as recommended ("Approve as drafted").
+
+The addition was put to the owner before Architecture. The owner already decided story 3's questions: one story; the switch on the Explorer's menu only; the lock line only where the Explorer explains a firmware lock today.
+
+50. **The switch stands in a group of its own, directly under "Searching as".** Recommended: on the Explorer only, after the caption X6. The menu is 1,076 px high, and there the switch shows without scrolling, beside the Explorer's other addition to the menu. The alternative is a place beside "Appearance", the menu's other setting with choices. That is nearer the bottom, under 13 links.
+51. **One switch control, in the look of the "Searching as" pair.** Recommended: one 44 px control with the halves "On" and "Off", the half in force pressed, which assistive technology reads as a switch named "Firmware safety". It reuses a look the menu already has, and its state is in words. The alternatives:
+    - the design system's Switch, which this guide has not measured for its 44 px target or its contrast;
+    - two choice buttons, which would read as two controls for one setting.
+52. **The confirm opens in place in the menu, under the switch.** Recommended: a small card in the confirm card's look, at the menu's width. The design system's Dialog lays a scrim over the page (gap 12), and the guide's rule is "no modal". A confirm on the page itself would sit away from the control that asked for it.
+53. **No toast and no other sign after the switch changes.** Recommended: the switch's state and CH321 say it, and the page's controls follow. Decision 7 of the switch's design asks for no notice that safety is off. A toast saying safety is off would be that notice.
+54. **A form open on one of firmware's items stays open when safety comes on.** Recommended: what the reader typed stays, and the save meets the lock, which says why in its panel. Closing the form, as Cancel does, would throw away the reader's typing without a word.
+55. **With safety off, one of firmware's elements takes the edit form of the instance's own element, with no line.** Recommended: no CH252, CH337 or CH338, and no new line. CH252's "the firmware's own JSON does not change" would be untrue for a section only firmware's file holds, and the confirm on turning safety off has already said what is open. The alternative is a line saying the change edits the JSON firmware gives the element, in this graph only.
+56. **The seven lock sentences take new ids, and each keeps its own first clause.** Recommended: CH332 to CH338 each say what the firmware gives, as today. Each ends by saying that the item changes only while firmware safety is off. The owner gets "Open firmware safety" after it, and an admin gets CH331. New ids keep the words file and the built Explorer in step until story 3 is built: the tests compare the two. The old seven then retire. The alternative is one shared lock sentence everywhere, which would drop the reason each place gives.
+57. **Story 4: the load-bearing confirm is the confirm card, with a block on what stops working and "anyway" on its button.** Recommended: no red, by decision 5. The words say what stops working, and the button says the reader goes ahead anyway. The alternative is the failure panel's red look with an "anyway" control, which would read as a failure when nothing has failed yet.
+58. **Story 4: "Restore firmware's version…" stands in the title row, for the owner only, and asks first.** Recommended: beside the page's delete, where a page-wide change already stands, with a confirm, since the restore replaces the changes. It covers nodes only. Story 4's ADR chooses a way back for a membership, and a later addition words it. The alternative is a place in Advanced, which most readers never open.

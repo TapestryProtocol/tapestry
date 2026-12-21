@@ -98,7 +98,7 @@ The ADR names the pieces. This plan fixes the shapes the tests read, so the Impl
 | AC-7 | HP7: the Tab order of all 186 stops on the whole graph, each named (card names, L27, L24, L28, then L26 for every line); no positive tabIndex | `test/tapestry-explorer-headers-picture.test.js` | component |
 | AC-8 States and speed | HP8: X189 over three bars; X262 with "Open Concepts" and "Try again", which reads again; X190; L16; X261 with no rule; 403 to the gate | same | component |
 | AC-8 (never scans every node) | CI5: a graph padded with thousands of nodes answers the same; every statement opens on `ConceptHeader\|ListHeader` or `Superset`, and a tapestry's adds only look-ups by key or uuid | `test/operations/graph/concept-integration.test.js` | integration |
-| AC-8 (loops) | SW44 (SW42 until the merge with staging at review round 4, where story tapestry-explorer-validation #1 had taken SW42 and SW43): over the six loops it answers in time, each line once, bird SUBSUMES fish and fish SUBSUMES bird, no concept SUBSUMES itself, every route a simple path. SW24 lists the file and its two paths | `test/operations/graph/loops-sweep.test.js` | integration |
+| AC-8 (loops) | SW45 (SW42 until the merge with staging at review round 4, where story tapestry-explorer-validation #1 had taken SW42 and SW43; SW44 until the merge with staging when PR 536 opened, where story concept-sets-workspace #2 had taken SW44): over the six loops it answers in time, each line once, bird SUBSUMES fish and fish SUBSUMES bird, no concept SUBSUMES itself, every route a simple path. SW24 lists the file and its two paths | `test/operations/graph/loops-sweep.test.js` | integration |
 | AC-8 (2 s on staging) | Not a test: ADR Decision 6's measure, read only and on the owner's yes, before Review | — | manual |
 | Words | HL2: X248 to X268, RT14 to RT17 and L26 to L30 verbatim | `test/tapestry-explorer-headers-picture-lib.test.js` | unit |
 | Wiring | S2: the alias `@tapestry/explorerHeadersPicture`. S4: an Explorer file names `/api/tapestry/graph/concept-integration`, and the Explorer sends only GETs to listed reads | `test/tapestry-explorer-wiring.test.js` | static |
@@ -130,7 +130,7 @@ CI2's cases, over one hand-seeded graph of eleven concepts (animal, bird, breed,
 
 - [x] Empty input: a tapestry that lists no concept (CI3, HP8), a whole graph with no concept (HP8), concepts and no line (HL5b, HP8).
 - [x] A tapestry whose list names a set and a uuid the graph lacks (CI3): neither becomes a card.
-- [x] Loops in the class thread (SW44, SW42 before the merge) and a superset above another superset of the same concept (CI2, bird).
+- [x] Loops in the class thread (SW45; SW42, then SW44, before the merges with staging) and a superset above another superset of the same concept (CI2, bird).
 - [x] A lattice of 30 parallel routes (CI6): 25 kept, the shortest first, 5 counted in `routesLeftOut`.
 - [x] Unknown tapestry 404, a malformed key 400, cursor and limit refused (CI1). The read is not paged.
 - [x] The stored one-off edges, in the hand-seeded graph (CI2) and in the owner's (CI4).
