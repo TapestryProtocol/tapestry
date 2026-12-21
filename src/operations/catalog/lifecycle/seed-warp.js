@@ -9,11 +9,9 @@ const C = require('./_common');
 const { refusal } = require('../../refusal');
 const { CHANGE_ENTRY } = require('../../changes');
 
-const D = (code, status, when) => Object.freeze({ code, status, when });
-const NOT_EMPTY = D('not-empty', 409, 'The graph already holds a node; seed-warp writes into an empty graph only');
-const NO_ASSISTANT = D('no-assistant', 409, "The instance has no assistant key, whose pubkey every firmware node's address carries");
-const WARP_UNREADABLE = D('warp-unreadable', 409, "A firmware file the app carries isn't the recorded one, isn't canonical fibercode, or doesn't weave with the others");
-const NOT_V2 = D('not-v2', 409, 'The instance is not set to run firmware v2 (TAPESTRY_FIRMWARE=v2)');
+const { NOT_EMPTY, NO_ASSISTANT, NOT_V2, seed } = require('./_seedWarp');
+
+const WARP_UNREADABLE = Object.freeze({ code: 'warp-unreadable', status: 409, when: "A firmware file the app carries isn't the recorded one, isn't canonical fibercode, or doesn't weave with the others" });
 
 module.exports = {
   group: 'lifecycle',
@@ -44,55 +42,14 @@ module.exports = {
   async run(inputs, context) {
     const F = require('../../../lib/installedFirmware');
     if (!F.isV2()) throw refusal(NOT_V2.code, 'This instance runs firmware v1: TAPESTRY_FIRMWARE is not v2. Nothing changed.');
-    const ta = require('../graph/_concepts').assistant();
-    if (!ta) throw refusal(NO_ASSISTANT.code, "This instance has no assistant key, so the firmware's nodes have no address. Nothing changed.");
     const fibercode = require('../../../firmware/v2/fibercode');
     let woven;
     try { woven = await fibercode.load(); } catch (e) { throw refusal(WARP_UNREADABLE.code, `The firmware files can't be used: ${e.message}. Nothing changed.`); }
-    const target = require('../../../firmware/v2/target').buildTarget({ woven, ta });
-    const { warp } = woven;
     const wefts = woven.wefts.map((w) => ({ name: w.weft.name, version: w.weft.version, sha256: w.sha256 }));
-    const sums = new Map([[null, warp.sha256], ...wefts.map((w) => [w.name, w.sha256])]);
-    const W = require('./_warp');
-    const graph = require('../../graph');
-    const store = require('./_store');
-    const { KEY_RULE, UUID_INDEX, COUNTER, COUNTER_RULE } = require('../../../lib/tapestry-key-cypher');
-    const L = require('./_local');
-    const lock = await C.begin('seed-firmware');
-    try {
-      const at = new Date().toISOString();
-      // R0: one node a key. Neo4j takes a rule and an index only in a transaction of their own; both are harmless alone.
-      await graph.writeTransaction(async (tx) => {
-        await tx.run(`CREATE CONSTRAINT ${KEY_RULE} IF NOT EXISTS FOR (n:TapestryNode) REQUIRE n.tapestryKey IS UNIQUE`);
-        await tx.run(`CREATE INDEX ${UUID_INDEX} IF NOT EXISTS FOR (n:TapestryNode) ON (n.uuid)`);
-        await tx.run(`CREATE CONSTRAINT ${COUNTER_RULE} IF NOT EXISTS FOR (c:${COUNTER}) REQUIRE c.name IS UNIQUE`);
-      });
-      const change = await graph.writeTransaction(async (tx) => {
-        const read = (cypher, params) => tx.read(cypher, params);
-        const there = await W.held(read);
-        if (there.count) throw refusal(NOT_EMPTY.code, `The graph already holds ${there.count} node${there.count === 1 ? '' : 's'} (${there.labels.map((l) => l.join(':')).join(', ')}). seed-warp writes into an empty graph only. Nothing changed.`);
-        await L.start(tx); // a counter left from before counts on: no number is given twice
-        await W.write(tx, target, { sums, at });
-        // The reader finds the firmware as this transaction holds it, so the check knows the nodes the rules name.
-        F.invalidate();
-        await F.ensure(read);
-        await require('../../checkwire').requireTight(read);
-        const entry = { at, caller: context && context.caller, operation: 'lifecycle seed-warp' };
-        const seeded = await require('../../changes').recordChange(tx, { ...entry, changes: [{ change: 'warp-seeded', field: 'warp', now: warp.sha256, count: warp.nodes.size }] });
-        for (const w of woven.wefts) await W.recordWeft(tx, { name: w.weft.name, version: w.weft.version, sha256: w.sha256, text: w.text, nodes: w.nodes.size }, entry);
-        return seeded;
-      });
-      F.invalidate();
-      await F.ensure((cypher, params) => graph.read(cypher, params));
-      const keys = target.nodes.map((n) => n.key);
-      const cacheOutOfDate = await require('./_seed').refreshCache({ json: keys, records: [] });
-      return {
-        sha256: warp.sha256, wefts, nodes: target.nodes.length, triples: target.links.length, tight: true, cacheOutOfDate, change,
-        note: `Firmware v2 written: ${target.nodes.length} nodes and ${target.links.length} links, with no broken ends: the warp, and the wefts ${wefts.map((w) => `${w.name} ${w.version}`).join(', ')}. Nothing was signed or sent to any relay.${cacheOutOfDate ? ` The cache of ${cacheOutOfDate} nodes could not be built; cache rebuild can.` : ''}`,
-      };
-    } finally {
-      F.invalidate(); // whatever it read inside a transaction that may have failed
-      store.releaseLock(lock.runId);
-    }
+    const { target, change, cacheOutOfDate } = await seed({ woven, caller: context && context.caller, operation: 'lifecycle seed-warp' });
+    return {
+      sha256: woven.warp.sha256, wefts, nodes: target.nodes.length, triples: target.links.length, tight: true, cacheOutOfDate, change,
+      note: `Firmware v2 written: ${target.nodes.length} nodes and ${target.links.length} links, with no broken ends: the warp, and the wefts ${wefts.map((w) => `${w.name} ${w.version}`).join(', ')}. Nothing was signed or sent to any relay.${cacheOutOfDate ? ` The cache of ${cacheOutOfDate} nodes could not be built; cache rebuild can.` : ''}`,
+    };
   },
 };

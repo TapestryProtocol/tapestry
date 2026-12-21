@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
+import { SETUP_PATH } from '@tapestry/explorerAddress';
 import { useAuth } from '../../context/AuthContext';
 import {
   initialGate, classify, onCheckDone, onTrigger, onSignInStart, onSignInEnd, onReadStatus, opensTable, menuUser,
@@ -83,7 +84,9 @@ function ExplorerShell({ gate, signedOut, open, trail, status, body, readStatus 
       {listOpen ? WORDS.X16[1] : WORDS.X16[0]}
     </button>
   ) : null;
-  const contextRow = open
+  // The Set up page stands before there is a graph to pick, search or link into.
+  const settingUp = useLocation().pathname.replace(/\/+$/, '') === SETUP_PATH;
+  const contextRow = open && !settingUp
     ? <>{listToggle}<GraphPicker /><Trail items={trail.items} onMore={trail.onMore} /><CopyLink /><SearchBox onReadStatus={readStatus} /></>
     : null;
   return (

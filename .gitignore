@@ -14,6 +14,8 @@ lerna-debug.log*
 .env.test
 .env.production
 .env.fiber
+.env.setup
+.setup-files/
 
 docker-compose.override.yml
 

@@ -86,6 +86,8 @@ module.exports = {
     };
     if (inputs.dryRun === true) return answer(await X.planLoad((cypher, params) => graph.read(cypher, params), text), { dryRun: true, change: null });
 
+    // Told as the work goes, for install-setup's progress: 'check', 'write', then 'cache' for each node whose JSON is built.
+    const onStep = (context && context.onStep) || (() => {});
     const W = require('./_warp');
     const L = require('./_local');
     const store = require('./_store');
@@ -95,7 +97,9 @@ module.exports = {
       loaded = await graph.writeTransaction(async (tx) => {
         const at = new Date().toISOString();
         const read = (cypher, params) => tx.read(cypher, params);
+        onStep('check', 0, 1);
         const p = await X.planLoad(read, text);
+        onStep('write', 0, 1);
         const accepted = inputs.acceptBroken === true;
         if (p.foreseen.brokenEnds.length && !accepted) throw CW.refused(p.foreseen.brokenEnds);
         await W.write(tx, p.target, { sums: p.sums, at });
@@ -110,13 +114,16 @@ module.exports = {
       F.invalidate();
       store.releaseLock(lock.runId);
     }
+    onStep('write', 1, 1);
     const { p, change } = loaded;
     const fresh = p.target.nodes.map((n) => n.key);
     const touched = [...new Set(p.target.links.flatMap((l) => [l.from, l.to]))];
     const { refreshCache } = require('./_seed');
     const lane = (keys, i) => keys.filter((_, at) => at % LANES === i);
     const others = touched.filter((key) => !fresh.includes(key));
-    const failed = await Promise.all(Array.from({ length: LANES }, (_, i) => refreshCache({ json: lane(fresh, i), records: lane(others, i) })));
+    let built = 0;
+    const each = () => onStep('cache', ++built, fresh.length + others.length);
+    const failed = await Promise.all(Array.from({ length: LANES }, (_, i) => refreshCache({ json: lane(fresh, i), records: lane(others, i) }, each)));
     const cacheOutOfDate = failed.reduce((sum, n) => sum + n, 0);
     return answer(p, { dryRun: false, cacheOutOfDate, change });
   },

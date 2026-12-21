@@ -19,7 +19,8 @@
  *                                           records, b claims, relationships, the installed-firmware graph, one change
  *                                           entry (Decision 10) → { change, written, letterOutOfDate, addresses }
  *   refreshCache(written)                   after the commit: each written json's cached entry removed, and each
- *                                           written node derived again → how many failed (cacheOutOfDate)
+ *                                           written node derived again → how many failed (cacheOutOfDate). A second
+ *                                           argument, a function, is called after each
  *   rulesCheck(target)                      rules check over the firmware's own nodes, the target's nodes the graph
  *                                           holds (Amendment 4), in a transaction of its own after the cache →
  *                                           { findings, rules, judged, first, more, leftOut }
@@ -716,7 +717,7 @@ async function apply(tx, target, state, p, { caller, at }) {
  * The cache (Decision 10): each written json's cached entry removed, then each written node derived again, so `cache
  * get` answers its record → how many could not be (cacheOutOfDate). A failure undoes nothing.
  */
-async function refreshCache(written) {
+async function refreshCache(written, onEach = () => {}) {
   const derive = require('../../../lib/tapestry-derive');
   if (!derive.registeredLabels().length) require('../../../lib/derivers').registerAll();
   const store = require('../../../lib/tapestry-store');
@@ -730,6 +731,7 @@ async function refreshCache(written) {
     } catch {
       failed++;
     }
+    onEach();
   }
   return failed;
 }

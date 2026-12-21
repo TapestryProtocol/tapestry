@@ -839,6 +839,41 @@ const WEFTS = {
   elsewhere: 'Load or export a .weft file on the Wefts tab',
 };
 
+/**
+ * The words of the Set up page (SetupPage.jsx; lifecycle setup-status and install-setup). The steps' names are chosen to be
+ * changed: each stands here alone. A pack with no entry in `packs` shows its weft's own name.
+ */
+const SETUP = {
+  title: 'Set up your Tapestry',
+  intro: 'Install the two pieces below, in order, and your graph is ready to use.',
+  introReady: 'Your graph is ready to use. You can add knowledge packs now or skip them.',
+  steps: {
+    firmware: ['Firmware', 'The core every Tapestry runs on: what a concept is, how things link, and the rules that keep your graph sound.'],
+    foundation: ['Foundation', 'The shared ideas everything else builds on: meaning, words, people, time, and how your graph connects to nostr.'],
+    packs: ['Knowledge packs', 'Optional. Each one adds a ready-made subject to your graph.'],
+  },
+  packs: { dogs: ['Dogs', 'Dogs, their breeds and two examples. A small pack to try things out with.'] },
+  install: 'Install',
+  goOn: 'Finish installing',
+  installing: 'Installing…',
+  installed: 'Installed',
+  nodes: ['{n} node', '{n} nodes'],
+  after: { foundation: 'Install the firmware first.', packs: 'Install the foundation first.' },
+  phases: { download: 'Downloading…', check: 'Checking it against your graph…', write: 'Writing it to your graph…', cache: 'Preparing each node…' },
+  progress: 'Installing {name}',
+  open: 'Open the Explorer',
+  failed: '{name} could not be installed. {why}',
+  noAnswer: 'The server did not start it. Nothing was installed.',
+  reading: 'Looking at your graph…',
+  unread: 'The setup could not be read',
+  starting: ['Starting your graph database…', 'This takes about a minute the first time. The page goes on by itself.'],
+  other: ['This graph already holds something', 'The setup starts from an empty graph, and this one holds nodes but no firmware of this kind. Nothing here has been changed.'],
+  off: ['This setup is not for this instance', 'It installs firmware v2, and this instance does not run it.'],
+  unconfigured: 'This instance has not been told where to get this from.',
+  noPacks: 'There are no packs to add yet.',
+  ownerOnly: 'Only the owner of this instance can install.',
+};
+
 /** The words of a demo stand-up's panel on the Findings page (DemoPanel.jsx; docs/fibercode-v2/DEMO.md). */
 const DEMO = {
   title: 'Try a bad write',
@@ -886,4 +921,4 @@ function within(template, slot, inner) {
   return String(template).split(`{${slot}}`).join(String(inner));
 }
 
-module.exports = { WORDS, FILLS, FINDINGS, WEFTS, DEMO, SHOW_DETAILS, PROBLEM_LINES, MONTHS, fill, parts, within };
+module.exports = { WORDS, FILLS, FINDINGS, WEFTS, SETUP, DEMO, SHOW_DETAILS, PROBLEM_LINES, MONTHS, fill, parts, within };

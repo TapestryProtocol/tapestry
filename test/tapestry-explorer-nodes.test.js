@@ -373,6 +373,8 @@ function makeFetch(answers) {
   async function fetch(input, init) {
     const raw = typeof input === 'string' ? input : (input && input.url) || String(input);
     const u = new URL(raw, `https://${HOST}`);
+    // What /explorer asks first: whether a first install is to be done. This instance's is not.
+    if (u.pathname === '/api/tapestry/lifecycle/setup-status') return { ok: true, status: 200, json: async () => ({ success: true, data: { on: false } }) };
     const op = u.pathname.startsWith(GRAPH_API) ? u.pathname.slice(GRAPH_API.length) : null;
     const kind = op && kindOf(op);
     if (!kind) { unknown.push(raw); throw new TypeError(`the test's fetch serves no address ${raw}`); }

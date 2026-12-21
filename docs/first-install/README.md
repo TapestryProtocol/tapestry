@@ -1,0 +1,63 @@
+# The first install, step by step
+
+A new instance starts with nothing in Neo4j. While it is blank, `/explorer` opens the Set up page (`/explorer/setup`), where the owner installs one step at a time:
+
+| Step | What it writes | Nodes now |
+|---|---|---|
+| Firmware | The `.warp`: the kernel and the rules | 44 |
+| Foundation | The bottom wefts, in order: meaning, nostr, app, Stem | 1,547 |
+| Knowledge packs | Optional wefts, one button each; Dogs is the only one so far | 11 |
+
+"Open the Explorer" shows once the foundation is in. The names and all other words of the page are in `SETUP` in `src/lib/explorerWords.js`; a pack with no entry there shows its weft's name.
+
+One button for all of it, or running it by itself on a first start, isn't built. Both would send the same three steps.
+
+## Where the files come from
+
+Three environment variables, read by the server. No answer or error holds an address; a failed download logs it on the server only.
+
+```
+TAPESTRY_SETUP_WARP=https://host/firmware-slim.warp
+TAPESTRY_SETUP_WEFTS=meaning=https://host/meaning.weft,nostr=https://host/nostr.weft,app=https://host/app.weft,stem=https://host/stem.weft
+TAPESTRY_SETUP_PACKS=dogs=https://host/dogs.weft
+```
+
+- Each weft is `name=address`. The name is the one in the file's second line, and another name in the file is refused.
+- `TAPESTRY_SETUP_WEFTS` is in the order to load, each after those it sits on. The foundation is one button however many files it is: for one combined file, give one entry.
+- Wefts can be replaced on the host at any time. The warp can't: the app is built for one warp, by its sha256 in `src/firmware/v2/fibercode.js`, and refuses another.
+- A weft that is loaded isn't loaded again, also when its hosted file is newer. To take new files, start over from an empty graph, or load the new version on the Wefts tab.
+
+## Trying it
+
+`docker-compose.setup.yml` is a stand-up of its own, `tapestry-setup`, that shares nothing with others. It uses the image `tapestry-fiber-app` (build it with `docker-compose.fiber.yml`), and serves `.setup-files` in place of a host. `.env.setup` holds `OWNER_PUBKEY`, who may install, and `NEO4J_PASSWORD`.
+
+```
+scripts/setup-files.sh ../fibercode
+docker compose -f docker-compose.setup.yml --env-file .env.setup up -d
+docker exec tapestry-setup bash -c 'cd /usr/local/lib/node_modules/brainstorm && npm ci && cd ui && npm ci && npm run build'
+```
+
+Then open http://127.0.0.1:17779/explorer and sign in as the owner. Neo4j takes about a minute to start; the page waits for it.
+
+Start over, from an empty graph:
+
+```
+scripts/setup-start-over.sh
+```
+
+From a shell, the same steps:
+
+```
+docker exec tapestry-setup curl -s http://127.0.0.1:7778/api/tapestry/lifecycle/setup-status
+docker exec tapestry-setup curl -s -X POST -H 'Content-Type: application/json' -d '{"step":"firmware"}' http://127.0.0.1:7778/api/tapestry/lifecycle/install-setup
+```
+
+## Checking it
+
+On an empty graph, with `SETUP_TEST_SECRET` in `.env.setup` the secret of a throwaway key that is `OWNER_PUBKEY`:
+
+```
+node test/fiber/setup.ui.e2e.js
+```
+
+It stops and starts the file host, opens the page again halfway, checks that no answer holds an address, and that the whole graph is tight at the end. `screens/` holds its pictures.
