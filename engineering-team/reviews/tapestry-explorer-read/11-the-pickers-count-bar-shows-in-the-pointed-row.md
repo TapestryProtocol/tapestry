@@ -290,3 +290,77 @@ None.
 The story stays Done. Both findings are optional refinements to how the guard and its plan are worded. Nothing in this round reopens the CSS fix, which is unchanged since 60657c21b.
 
 `bash scripts/harness-lint.sh`, rerun with this section appended (uncommitted): `harness-lint: clean (0 violations)`.
+
+## Round 3
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-20
+**Diff:** `git show c51fc0edc` ("docs: fix review round 2's findings 1 and 2"). One file, the test plan, four insertions and three deletions:
+- PP3 (9)'s cell in the coverage map (`:17`);
+- the "No widths" limit (`:24`);
+- the "Colours only" limit (`:27`);
+- a new "Deliberately broad" limit (`:28`).
+
+Nothing under `ui/`, `src/` or `test/` has changed since round 2 (`git diff --quiet 55b6ac212 HEAD -- ui src test` exits 0).
+**Scope:** this commit only. Rounds 1 and 2 stand. I checked each changed sentence as a fresh claim against the suite and `explorer.css`, including the one sentence the coordinator wrote.
+
+### Quality gates (run by reviewer)
+- `npm test`: not run, by this machine's rule. There is no `gate:status` line, and CI's `stack-free` check on the PR remains the full gate.
+- No suite rerun and no build. The commit is prose in a test plan, which no suite reads; the suite, the stylesheets and the JSX are as round 2 ran them.
+- Through the safe wrapper, with no stub reached, I checked the plan's sentences by running HEAD's suite against stylesheets with one rule added, with `fs.readFileSync` intercepted for `explorer.css` alone. I also ran three copies of the suite in the scratchpad, each with one property added to PP3 (9)'s list. No repo file was written.
+- `bash scripts/harness-lint.sh` at c51fc0edc, clean tree: `harness-lint: clean (0 violations)`. The rerun after appending is below.
+
+### Each round-2 finding
+1. **Fixed, with the first option.** PP3 (9) and the limits now describe the closed list they are.
+   - **The coverage map's (9) (`:17`)** now says that no rule reaching anything from the Explorer's root down to a kind's bar or a right-pane bar, in any state and at any width, "sets a property from a closed list". That matches the suite (`test/tapestry-explorer-picker-pointed-bar.test.js:372-384`):
+     - its chains start at `.explorer` (`slice(0, 4)`) and run down to both rows' bars and the right pane's bars;
+     - every state is read as holding;
+     - rules under `@media` are not left out.
+
+     The list's summary matches `HIDES`: "a blend mode" stands for `mix-blend-mode` and `background-blend-mode`, "a mask" for `mask` and `mask-image`, and "a gradient or image ground" for a `url()` or gradient in `background` or `background-color`. The cell's closing sentence points to the limits.
+   - **"No widths" (`:24`).** Each part holds:
+     - PP3 (6) refuses any pointed-only rule under `@media`;
+     - PP3 (7) refuses a ground under `@media` on the picker's card, either row, either bar and the right pane's bars, which are exactly its `read` chains;
+     - PP3 (9) refuses its list under `@media`;
+     - sizes under `@media` are not read, because `winning` skips a rule with a context;
+     - nor is a ground under `@media` on the elements between the picker and a row's bar.
+   - **"Colours only" (`:27`)** names every case from my round-2 finding 1. I re-ran each against HEAD's suite, and each passes every PP test:
+     - an inset `box-shadow` on the bar;
+     - `transform: scale(0)`;
+     - an `::after` overlay, and now a `::before` overlay too;
+     - `max-width: 0`;
+     - `position: relative` with `z-index: -1`;
+     - `width: 0` and `display: contents` under `@media`;
+     - a ground on the count holder under `@media` and on `:hover`, and now a ground on a hovered row's `li`, on the left pane under `@media`, and on the list of kinds under `@media`.
+
+     One wording note: for the four in-between grounds, "hiding the bar" is what they *can* do, depending on the colour chosen. A dark ground on the `li` shows through the Dark tint, for instance. The other cases hide the bar outright. That is precise enough for a list of limits.
+   - **The coordinator's sentence holds.** It reads: "`box-shadow`, for one, already stands on the picker's own card, so refusing it on every element the suite builds would fail the live stylesheet."
+     - `.explorer .explorer-picker-panel` sets `box-shadow: var(--shadow-lg)` (`explorer.css:2176`).
+     - With `box-shadow` added to the list in a scratchpad copy of the suite, PP3 fails the live stylesheet on exactly that rule.
+     - "For one" is fair. `z-index` added the same way fails on the panel's `z-index: var(--z-float)` (`:2172`). `max-width` fails on `.explorer .explorer-context-row` and the right pane's bars.
+     - Not every remaining case is held back that way: `transform` added to the list passes the live stylesheet today. The plan doesn't claim otherwise, so this is a note, not a finding.
+2. **Fixed.** "Deliberately broad" (`:28`) is accurate.
+   - It says PP3 (9) reads every rule as if every state held, and it names my round-2 example. `GraphPicker.jsx` never sets `disabled`, so `.explorer button:disabled { opacity: 0.5 }` can't reach a kind's row in fact, yet it fails PP3, as re-run.
+   - Its advice to a later story, narrow the rule or widen (9) in the same story, is sound. But one spelling of "narrow" doesn't work: round-3 finding 1.
+
+### Findings
+
+#### Blocking
+None.
+
+#### Non-blocking
+1. **Test plan `:28`. The natural way to narrow a rule still fails PP3 (9).**
+   - The plan tells a later story to narrow "its own rule's selector so it no longer reaches the picker".
+   - The plain spelling of that, `.explorer button:not(.explorer-picker-kind):disabled { opacity: 0.5 }`, still fails PP3. The model's loose matching reads every pseudo-class as matching, `:not()` included, whatever its argument.
+   - Narrowing with a class that the picker's elements don't carry passes: `.explorer .explorer-text-control:disabled { opacity: 0.5 }`, as re-run.
+   - Optional: add "with a class or attribute the picker's elements don't carry; `:not()` doesn't narrow, because the suite reads every pseudo-class as matching".
+
+#### Harness friction
+None.
+
+### Verdict
+**PASS**
+
+The story stays Done. The one finding is an optional sentence in the test plan. Nothing in this round touches the suite or the CSS fix.
+
+`bash scripts/harness-lint.sh`, rerun with this section appended (uncommitted): `harness-lint: clean (0 violations)`.
