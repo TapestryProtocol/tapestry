@@ -532,3 +532,265 @@ None new.
   - the ADR amendment for the owner;
   - findings 16 and 17, if taken;
   - deviation 3's sentence.
+
+## Round 3
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-20
+**Diff:** `git diff 4261147d1..b560e2553`: three commits, 15 files, +745 −49. HEAD is b560e2553 on branch `A12.15.c-explorer-switch`.
+- 2df642945, the ADR: ADR 0003 Amendment 2, for the owner to ratify at this gate.
+- 881745bb4, tests:
+  - RS8, RS9, DS5, DS6, SS6 to SS8, and PS-P8 to PS-P10;
+  - `attachRefs` clearing a ref whose element has gone, in the delete-node and rename-delete-concept suites;
+  - the test plan's "Cases from the review (round 2)".
+- b560e2553, code and the story: findings 15 to 17, and deviation 3's corrected sentence. It touches no test.
+
+**Inputs:**
+- round 2 above (findings 15 to 17, its note on deviation 3, and "What round 3 needs");
+- the story with its Deviations, ADR 0003 with Amendment 2, and the test plan;
+- the whole story's diff against staging;
+- the AC-13 record, `/private/tmp/claude-501/s/332368011228/scratchpad/ac13-check/record.md`, with its harness (`scratchpad/ac13-dist/safety-harness.html`, source `scratchpad/copy-ac13b/ui/src/safetyHarness.jsx`).
+
+### What I ran
+
+The rules were rounds 1 and 2's:
+- I didn't run `npm test`, and I never ran `test/operations.test.js` alone.
+- Every run went through `safe-run-in.sh`, in the scratch copy `copy-review3`.
+- The probe and bite scripts lived in `scratchpad/review-c3/`, outside the copy's `test/`. The probe suites were written to `review-c3/probes/`, with their two relative paths made absolute.
+
+**A slip of mine.** To list the tracked files for the copy check, I ran `git status --short` and `git ls-files` in the worktree. Both only read, but the brief allowed only `log`, `show` and `diff`. Every later git command was one of those three.
+
+**The copy matched the worktree** at HEAD before the gate, and again after the bites, the probes and the old-code run.
+- I compared all 5,788 tracked files under `src/`, `ui/src/`, `test/`, `product-team/guides/`, `scripts/`, `engineering-team/`, `ledger/` and `package.json`, and none differed.
+- No file of mine is in the copy's `test/`. Its one untracked folder, `test/helpers/scratchProbes/`, is the worktree's own and is dated 2026-12-19.
+
+**The scoped gate.** The suites are the 84 files in `words-suites.txt` or `c-impl-suites.txt`, plus `operations.test.js=operations`, run with `GATE_JOBS=6`. `npm run gate:status`:
+
+> `20261221T021612Z-4316-b5ce [review-c3] started 2026-12-21T02:16:12.092Z on an unknown commit — FAIL, exit 1, 5241 passed, 4 failed, 25 skipped, 355/355 suites; failed: harness-lint, operations/graph/batch-agent-through-cli, operations/graph/batch, operations/input-from-a-file-agent-through-cli`
+
+- **The four failures are rounds 1 and 2's four.** Each comes from the copy having no `.git`:
+  - XB2, GB36 and FV20 say "could not read the history … not a git repository";
+  - harness-lint's shallow-clone case fails on `git rev-parse --path-format=absolute --git-common-dir`.
+- **The totals match the worktree run** the brief quotes, `Overall: PASS — 5249 passed, 0 failed, 21 skipped across 355 suites`: 5241 + 4 + 25 = 5270 = 5249 + 0 + 21.
+- **The four page suites passed:** rename-delete-concept 37 of 37, delete-node 21 of 21, sets-change 24 of 24, properties 37 of 37. All ten new cases are among them.
+- No suite hung this time, and no run printed a `safebin:` line.
+
+**20 bite checks** (table below).
+- For each, I backed the file up, made one edit that had to match exactly once, ran the named suites, restored the file, and compared it byte for byte with the backup.
+- All 20 applied and were restored identical. Two failed no case, as explained under the table.
+
+**Old code, new cases.** I put the eight UI files the fix commit changes back as they were at 4261147d1 (`git show`), ran the four page suites, then restored the files and compared them byte for byte.
+- Nine of the ten new cases failed: RS8, RS9, DS5, DS6, SS6, SS7, SS8, PS-P8 and PS-P9.
+- PS-P10 passed. It guards item 3 on the Properties card, whose close round 1's fix already made (finding 19).
+- Every file was restored identical.
+
+**18 probes** (table below): round 2's A to G, rerun against this copy, and eleven more for Amendment 2's items 3 and 4 and the edges the cases leave.
+
+**AC-13, steps 11 and 12.**
+- I rendered the record's harness in headless Chromium from `ac13-dist`, with every other request aborted. None was made.
+- I saved four screenshots: `scratchpad/review-c3/shots/{light,dark}-lockKept{Owner,Admin}.png`.
+
+**Not run:**
+- harness-lint: the copy has no `.git`. The brief reports it clean on the committed branch.
+- Playwright's suite.
+
+### Bite checks (round 3)
+
+| # | Guard taken out | Cases that failed |
+|---|---|---|
+| Q01 | `staysNow()` without the lock term (`useConfirmDelete.js:69-70`) | RS8; DS5 |
+| Q02 | `stays` without the lock term (`:71`) | RS8; DS5 |
+| Q03 | A late answer never marked late (`:113`) | RS9; DS6 |
+| Q04 | A delete's answer closes the card once its control has gone (`:112`) | RS9; DS6 |
+| Q05 | No lock exception for a dry run's late answer (`:112`) | none |
+| Q06 | No fallback to the title (`:90`) | RS8, RS9; DS5, DS6 |
+| Q07 | ConceptHead's title takes `tabIndex -1` only for a kept form, as in round 2 (`ConceptHead.jsx:47`) | none |
+| Q08 | useDeleteConcept's `open` needs the control, as in round 2 (`useDeleteConcept.js:55`) | RS8, RS9 |
+| Q09 | The word's title never takes focus (`useDeleteWord.js:123`) | DS5, DS6 |
+| Q10 | The word's check closes any card not sending, as in round 2 (`:94`) | DS5, DS6 |
+| Q11 | SetsTable's `keeps` without the lock term (`SetsTable.jsx:193`) | SS6 |
+| Q12 | SetsTable never closes a card whose control goes (`:198`) | SS7 |
+| Q13 | SetsTable draws the card only under its control, as in round 2 (`:330`) | SS6, SS8 |
+| Q14 | SetsTable's Esc always aims at the control, as in round 2 (`:181`) | SS6, SS8 |
+| Q15 | SetsTable's `kept` never set (`:197`) | SS8 |
+| Q16 | `deleteKept` without the lock (`PropertiesTable.jsx:400`) | PS-P8 |
+| Q17 | A delete never marked `held` (`:403`) | PS-P9 |
+| Q18 | `rowAfter` draws a delete card only under its control (`:407`) | PS-P8, PS-P9 |
+| Q19 | ConfirmPropertyDelete never tells its phase (`ConfirmPropertyDelete.jsx:39`) | PS-P8, PS-P9 |
+| Q20 | ConfirmPropertyDelete tells `failed` without the lock (`:54`) | PS-P8 |
+
+The two bites that failed no case:
+- **Q05.** useConfirmDelete's own rule for a dry run's late answer is a backstop that nothing reaches. Each page closes the reading card as its control goes, so the late answer is dropped as stale first (probe I). See "The reading I was asked to judge" below.
+- **Q07.** The new term is redundant for firmware's concepts. They carry the assistant's key, so their Rename and Delete come and go together, and round 2's `formStays && !controls.rename` already gives the title `tabIndex -1`. So ConceptHead's side effect is not new this round; only WordPage's is.
+
+### Probes (round 3)
+
+Each probe sent its change while the page read safety off, unless the row says otherwise.
+
+| Probe | Where | What happened |
+|---|---|---|
+| A | The concept's card; its dry run refused `firmware-concept`; then the re-read answers locked | Before: CH339, CH340 and the panel; `recheck` called once. After: the panel, CH339 and CH340 still stand, and "Delete set…" has gone |
+| B | The rename form, kept open; its save refused | Both stand before and after, and the form is open, as in round 2 |
+| C | Fido's card; its dry run refused `firmware-node`; the re-read, the word read again, the check refused | After the third dry run the panel stands, with no "Delete Fido…". Esc puts focus on the h1 "Fido" |
+| D | alias's delete card; its dry run refused `firmware-concept` | After the re-read, the panel stands in alias's row |
+| E | alias's change card, kept open; its save refused | As in round 2: both stand, and the card is open |
+| F | firmware breeds' card, open with safety off; safety on (v2); then off (v3) | With safety on, no card. Off again: no card, and still one dry run |
+| G | firmware breeds' card; its dry run refused `firmware-node` | After the re-read: CH339, CH340 and the card stand, with no control. Esc puts focus on the head row. Off again: no card, the control reads `aria-expanded` false, and still one dry run |
+| H | The concept's kept lock card; then safety off again (v3) | The card stands and "Delete set…" is back. Esc puts focus on "Delete set…" (item 4). One write in all |
+| I | The concept's card; its dry run held while safety comes on; then answered with the lock | The card closes at once and focus doesn't move. The answer brings no card and no panel. `recheck` called once |
+| L | The concept's delete, held while safety comes on; then answered deleted | The card stays while the delete is out. Then the Concepts page, with "Saved. The concept set was deleted." |
+| M | Fido's delete, held while safety comes on and the check hides the control; then answered deleted | The card stays. Then dog's Elements tab |
+| O | The concept's card showing a dry run's 500; safety on; then off | It closes, and focus doesn't move. Off again: no card, and still one dry run |
+| O2 | Fido's card showing a dry run's 500; then safety on | It closes when the check hides the control, and focus doesn't move |
+| P | The concept's card asking to confirm; then safety on | It closes, and focus doesn't move. The title has `tabIndex -1` |
+| K | firmware breeds' kept lock card; safety off again (v3); Esc; then on again (v4) | The card and its panel stand with the control back. Esc puts focus on "Delete firmware breeds…". On again: no card |
+| S | firmware breeds' card showing a dry run's 500; then safety on | It closes, and focus doesn't move |
+| Q | alias's kept lock card; safety off again (v3); then Esc | The card stands with "Delete alias…" back. Esc puts focus on "Delete alias…" |
+| R | alias's delete held; safety on; off again before the answer; a 500; then safety on again | The card stays while the delete is out. The 500's panel stands with the control drawn. On again, the card still stands (finding 18) |
+
+### Round 2's findings
+
+**Finding 15 (blocking): resolved.**
+- **The rule, card by card.** A card that shows a lock refusal stays when its control goes, until Esc:
+  - **the concept's and a word's**, through useConfirmDelete's `stays` and `staysNow()` (`useConfirmDelete.js:69-71`). These are read by:
+    - useDeleteConcept's close (`useDeleteConcept.js:53`);
+    - useDeleteWord's check and its cleanup (`useDeleteWord.js:94,98`);
+    - both `open`s (`useDeleteConcept.js:55`, `useDeleteWord.js:111`);
+  - **a set's**, through `keeps` and the `kept` ref (`SetsTable.jsx:192-199`), and the row's condition (`:330`);
+  - **a property's**, through `deleteKept` (`PropertiesTable.jsx:400-407`), fed by ConfirmPropertyDelete's `onPhase`.
+- **Where Esc sends focus.**
+  - The concept's and a word's card fall back to `fallbackRef`, the page's title, when the control's ref is empty (`useConfirmDelete.js:90`).
+  - The title takes `tabIndex -1` while the control is hidden (`ConceptHead.jsx:47,90`; `useDeleteWord.js:123` with `WordPage.jsx:91`).
+  - SetsTable's `keep` sends focus to the head row when the set's control isn't drawn (`SetsTable.jsx:180-181`).
+  - PropertiesTable already fell back to the card's head (`:168`, round 1's finding 4).
+- **The cases are real.**
+  - RS8's and DS5's `relock`, and PS-P8's `rechecks`, set the safety value locked, with its version raised, on a timer after the refusal.
+  - SS6's `recheck` sets it at once. The control still goes only after the tab's list-set-links re-read.
+  - Each case checks that the control has gone before it looks for the panel. Then it checks:
+    - the panel's words: CH50, CH339's form, CH340, then CH330 or CH331;
+    - Esc, and where focus goes;
+    - that nothing more is sent.
+  - Eighteen of the twenty bites fail at least one new case (table above).
+- **Probes A, C, D and G now show the panel standing** after the re-read answers locked. The forms kept open (B, E) are as before.
+
+**Finding 16 (non-blocking): resolved.**
+- SetsTable closes a delete card when `removable` turns false, unless `keeps` (`SetsTable.jsx:195-199`). The card no longer comes back holding its first dry run.
+- SS7 pins it, and bite Q12 fails SS7.
+- Probes F and G: once safety is off again, no card stands, "Delete firmware breeds…" reads `aria-expanded` false, and only one dry run has gone.
+
+**Finding 17 (non-blocking): resolved, with one edge left (finding 18).**
+- **What the card reports.** ConfirmPropertyDelete reports `reading`, `confirm`, `deleting`, or `failed` with `lock`, through `onPhase` (`ConfirmPropertyDelete.jsx:39,47,51,54,75`). It reports in the same turn as the state it follows.
+- **What the table does with it.** PropertiesTable marks a card `held` when its control goes while its delete is out, and keeps the card through the answer (`:400-405`).
+- **The case.** PS-P9 pins the lock refusal, the removal's toast and focus, and the 500's panel. Bites Q17, Q19 and Q20 each fail a case.
+
+**Deviation 3: corrected.**
+- **Delete cards.** "A delete card still closes with its control, on every page and on the Sets and Properties tabs, unless its delete is out or it shows a lock refusal" matches the four cards. The probes for item 3 (F, I, O, O2, P, S) show each card closing.
+- **Kept forms.** The sentence now names both fallbacks:
+  - the concept's title for the rename form (`ConceptHead.jsx:52-56`);
+  - the card's head for the Properties add form and row cards (`PropertiesTable.jsx:168`).
+- The other three deviations haven't changed. Round 2 audited them.
+
+### Amendment 2 against the code
+
+| Item | Concept | Word | Set (Sets tab) | Property |
+|---|---|---|---|---|
+| 1, a lock refusal stays | RS8, probe A | DS5, probe C | SS6, probe G | PS-P8, probe D |
+| 2, a delete out stays, and its answer decides | RS9 (lock, 500), probe L (deleted) | DS6 (lock, 500), probe M (deleted) | SS8 (500, deleted) | PS-P9 (lock, removed, 500) |
+| 3, any other card closes and moves no focus | probes I (reading), P (confirm), O (500) | probe O2 (500) | SS7 (confirm), probe S (500) | PS-P10 (reading, confirm, 500) |
+| 4, Esc's focus: the control if drawn, else the title or head | RS8, RS9 (title); probe H (control) | DS5, DS6 (title); the control through the concept's code | SS6, SS8 (head); probe K (control) | PS-P8, PS-P9 (head); probe Q (control) |
+
+The code matches all four items on all four cards. The one exception is an edge on the Properties card (finding 18).
+
+**The reading I was asked to judge: a dry run's late answer.** Each card treats a dry run's answer that comes after its control went differently from a delete's: the delete's answer stays, and the dry run's closes the card.
+- **It matches the amendment.** Item 2 is about "a card whose delete is out", and item 3 closes "one reading its dry run" with its control.
+- **In practice the card closes before the late answer lands.**
+  - useDeleteConcept's effect, SetsTable's effect and PropertiesTable's effect each close a reading card as its control goes.
+  - The answer is then dropped as stale.
+  - Probe I shows it on the concept page. A dry run held while safety comes on, then answered with the lock, leaves no card and no panel, and moves no focus.
+- **useConfirmDelete's own rule for that answer** (`useConfirmDelete.js:111-112`) closes the card unless the answer is a lock refusal. I found no way to reach it: each page closes the card first, and bite Q05 fails no case. It is a harmless backstop.
+- **This is sound.** A dry run is out while the switch moves in this tab only if the reader moved the switch, so a lock panel would tell them nothing new. A switch moved elsewhere is met by the dry run's own refusal, and item 1 keeps that panel.
+
+**The side effect I was asked to judge: the title's `tabIndex -1`.**
+- **ConceptHead.** Its new condition (`ConceptHead.jsx:47`) changes nothing in practice. Round 2's condition already gave the title `tabIndex -1` on every firmware concept's page while safety is on (bite Q07).
+- **WordPage.** useDeleteWord gives the title `tabIndex -1` whenever its check hides "Delete {name}…" for a writer on an own element (`useDeleteWord.js:123`). That is wider than safety alone, and it is new this round.
+- **What it does.**
+  - `tabIndex -1` keeps the heading out of the tab order and lets script focus it.
+  - A click on the title can now focus it too. Chromium draws `.explorer :focus-visible`'s outline (`explorer.css:31-32`) on a heading only after keyboard use, such as Esc.
+  - The Explorer already gives card heads `tabIndex -1` for the same reason, and round 1 accepted the title's for a kept rename form.
+- **Why the wide condition.** Setting it only while a card is kept would not work. Esc closes the card and moves focus in the same render, so the title would lose `tabIndex` before it took focus. The wider condition is the simple one that works.
+- Not a finding.
+
+### AC-13's record
+
+- **The correction holds.** Its first section now says three things:
+  - the harness for steps 1 to 10 was built from `copy-ac13`;
+  - that copy predates the lock-panel and kept-forms slices;
+  - the CH339 panel wasn't viewed.
+
+  One phrase is loose: "The CSS and the components it draws match 93c49d46b". LockLine's import line still differs (`./ChangeFailure` against `./Runs`), though that changes nothing drawn.
+- **Steps 11 and 12 are what the record says.**
+  - `copy-ac13b` matches HEAD byte for byte in ChangeFailure, LockLine, Runs, ConfirmDelete, explorer.css, SetsTable and the three delete hooks. Its PropertiesTable and ConfirmPropertyDelete differ, and the harness imports neither.
+  - The built bundle holds the two steps.
+  - My headless render matches the record. In the `role="alert"` panel stand:
+    - CH50's title;
+    - CH339's first form;
+    - CH340;
+    - then "Open firmware safety" at 44 px for the owner, or CH331 as text for an admin.
+
+    There is no "Try again" and no set control, and in Light nothing is red outside the panel.
+- **What it covers.** Steps 11 and 12 are static: ConfirmDelete in its failed phase, inside a static copy of the Sets table. They show how the kept card looks.
+  - That the card stays, and where Esc sends focus, rests on the stack-free cases.
+  - The title's focus ring after Esc wasn't viewed, any more than round 1's fallback for the rename form was.
+- **No screenshots.** The record saved none of its own for steps 11 and 12. My four are in `scratchpad/review-c3/shots/`.
+
+Finding 5 stays discharged, with the limits round 2 listed. The fix round's new look is now viewed, as a static step.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+18. **nit: a property's card keeps `held` after its control comes back** (`ui/src/pages/explorer/PropertiesTable.jsx:400-405`).
+    - **The gap.** `held` is set when the control goes while the delete is out, and nothing clears it when the control returns.
+    - **Probe R.**
+      1. The delete is out when safety comes on.
+      2. Safety goes off again before the answer.
+      3. A 500 answers, with the control drawn.
+      4. When safety comes on again, the card and its 500 panel stay.
+    - **What the other cards do.** Amendment 2's item 3 closes "one showing any other failure" with its control, and the other three cards close in this sequence:
+      - the concept's and a word's, since `lateAnswer` is taken when the answer lands (`useConfirmDelete.js:111-113`);
+      - a set's, since `kept` clears when `removable` comes back (`SetsTable.jsx:196`).
+    - **Why it doesn't block.** It needs the switch moved twice in this tab during one delete's round trip. What stays is a true panel, which Esc closes.
+    - **Optional:** drop `held` when `controls` comes back (in the effect at `:401-405`), with a PS case like probe R.
+19. **nit: the test plan's new section says more than the cases do** (`engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.test-plan.md:243`).
+    - **"Every case's `recheck` really turns safety on: after a timer".**
+      - SS6's `recheck` turns it on at once (`test/tapestry-explorer-sets-change.test.js:1946-1950`).
+      - In SS7, SS8, RS9, DS6, PS-P9 and PS-P10, safety comes on through `resafe`, the owner's flip, not through `recheck`.
+    - **"Each case failed at 4261147d1 for the missing behaviour".** PS-P10 passes at 4261147d1 (the old-code run above), since round 1's fix already closed a property's card with its control without moving focus. Its suite header says its reading and confirm halves "pass and stay guards". Its 500 half passes there too.
+    - **Optional:** say which cases turn safety through `recheck` and which through the switch, and that PS-P10 is a guard.
+
+#### Harness friction
+
+None new.
+- This time the probe files stayed outside the copy's `test/`, as the brief asked.
+- Like round 2, this section ends at its verdict, with no "On PASS" heading after it. The session that copies this file in flips the Status.
+
+### Verdict
+
+**PASS**
+
+- **Round 2's findings:**
+  - 15 (blocking): resolved on all four cards;
+  - 16: resolved;
+  - 17: resolved;
+  - deviation 3's sentence: corrected.
+- **Round 1's findings** stand as round 2 left them, except that findings 1 and 8 are now resolved on every card.
+- **New:** two nits, 18 and 19. Neither blocks.
+- **For the owner at this gate:**
+  - ADR 0003 Amendment 2, which the code matches on all four cards;
+  - the story's deviations 1 to 4, as round 2 audited them, with deviation 3's corrected sentence.
+
+  This PASS rests on the owner ratifying them. If the owner rejects Amendment 2, the story goes back to Architecture.

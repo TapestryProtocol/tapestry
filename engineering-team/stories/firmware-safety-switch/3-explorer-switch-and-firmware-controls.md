@@ -1,6 +1,6 @@
 # Story 3: The switch and firmware's controls in the Explorer
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-20
 **Type:** Feature
 
