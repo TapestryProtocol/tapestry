@@ -165,6 +165,9 @@
  *   PS-P11 (review round 3, finding 18) alias's delete, held as safety came on, then answered with a 500 after safety
  *        went off again and its control came back: when safety comes on again the card, no longer held, closes with its
  *        control and moves no focus (Amendment 2, items 2 and 3)
+ *   PS-P12 (review round 4, nit 20) alias's delete, held as safety came on, answers a 500 while its control is gone;
+ *        safety goes off and on again: the 500's panel still stands, until Esc puts focus on the card's head
+ *        (Amendment 2, item 2: a panel the held delete's answer brings stays until Esc)
  *
  * EXPECTED NOW (review round 2, before its fixes): PS-P8 fails at the panel, gone with the card once safety comes back
  * on; PS-P9 at the card, closed while its delete was out, and so at the refusal's panel and the removed answer's focus.
@@ -172,6 +175,8 @@
  * card showing a 500, whose close puts focus on the card's head. Its reading and confirm halves pass and stay guards.
  * EXPECTED NOW (review round 3, before its fix): PS-P11 fails at the card, which keeps its held mark after its control
  * comes back and so stays, showing the 500, when safety comes on again.
+ * EXPECTED NOW (review round 4, before its fix): PS-P12 fails at the panel, which closes when safety comes on again,
+ * since round 3's fix drops the held mark whenever the control comes back.
  */
 
 const fs = require('fs');
@@ -2623,6 +2628,41 @@ test('PS-P11: a delete held as safety came on, then answered with a 500 after it
     if (calls(p, 'remove').length !== 1) wrong.push(`guard: one delete; got ${calls(p, 'remove').length}`);
   });
   assert(wrong.length === 0, `PS-P11 (${SAFETY_ADR} Amendment 2, items 2 and 3; review round 3, finding 18): ${wrong.join('; ')}`);
+});
+
+test('PS-P12: a delete held as safety came on, answered with a 500 while its control is gone, keeps its panel through safety going off and on again, until Esc puts focus on the card\'s head', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const h = hold();
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers: { remove: h } }, async (p) => {
+    const b = deleteControls(p.env.tree, 'alias', rel)[0];
+    assert(b, `PS-P12: alias's row holds "${fill(W().CH161[0], { property: 'alias' })}" (CH161) with safety off`);
+    await press(p, b, `"${deleteName('alias', rel)}"`);
+    await confirmDelete(p, 'alias', 'PS-P12');
+    await resafe(p, { role: 'owner', version: 2 });
+    assert(!deleteControls(p.env.tree, 'alias', rel).length && confirmCardOf(p.env.tree, 'alias'), 'PS-P12: guard: the control goes and the card, its delete out, stays');
+    h.release(R500);
+    await calm(p);
+    await calm(p);
+    const first = panelOf(rowCardIn(p.env.tree));
+    assert(first && first.words.includes(W().CH52), `PS-P12: guard: the 500's panel (CH52) stands though the control has gone; got ${show(first)}`);
+    await resafe(p, unlocked('owner', { version: 3 }));
+    if (!deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`guard: "${deleteName('alias', rel)}" is back with safety off`);
+    await resafe(p, { role: 'owner', version: 4 });
+    if (deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`guard: "${deleteName('alias', rel)}" goes again as safety comes back on`);
+    const pan = panelOf(rowCardIn(p.env.tree));
+    if (!pan || !pan.words.includes(W().CH52)) {
+      wrong.push(`the 500's panel still stands once safety is on again: a panel the held delete's answer brought stays until Esc (${SAFETY_ADR} Amendment 2, item 2; review round 4, nit 20); got ${show(pan)}`);
+    } else {
+      const before = p.focused.length;
+      await key(p, pan.alert, 'Escape', 'PS-P12: the panel');
+      if (rowCardIn(p.env.tree)) wrong.push('Esc closes the card');
+      const moved = p.focused.slice(before);
+      if (!moved.length || !onCardHead(moved[moved.length - 1])) wrong.push(`Esc puts focus on the card's head (${SAFETY_ADR} Amendment 2, item 4); got ${moved.length ? focusSeen(moved[moved.length - 1]) : 'no focus'}`);
+    }
+    if (calls(p, 'remove').length !== 1) wrong.push(`guard: one delete; got ${calls(p, 'remove').length}`);
+  });
+  assert(wrong.length === 0, `PS-P12 (${SAFETY_ADR} Amendment 2, items 2 and 4; review round 4, nit 20): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

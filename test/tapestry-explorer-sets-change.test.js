@@ -125,10 +125,15 @@
  *   SS8  firmware breeds' delete, out when safety comes on (version 2) and its control goes: the card stays until the
  *        answer, which decides (Amendment 2 item 2): a 500's panel, CH50 over CH52, stands until Esc, which puts focus
  *        on the head row; deleted closes the card with CH126 and focus on the head row
+ *   SS9  (review round 4, nit 20) firmware breeds' delete, out when safety comes on, answers a 500 while its control is
+ *        gone; safety goes off and on again: the 500's panel still stands, until Esc puts focus on the head row
+ *        (Amendment 2 item 2: a panel the held delete's answer brings stays until Esc)
  *
  * EXPECTED NOW (review round 2, before its fixes): SS6 fails at the panel, gone once the re-read answered; SS7 fails at
  * the card, which comes back holding its first dry run's list when safety goes off again; SS8 fails at the card, hidden
  * while its delete is out.
+ * EXPECTED NOW (review round 4, before its fix): SS9 fails at the panel, which closes when safety comes on again,
+ * since the card stopped being kept when its control came back.
  */
 
 const fs = require('fs');
@@ -2046,6 +2051,47 @@ test('SS8: firmware breeds\' delete, out when safety comes on and its control go
     } catch (err) { wrong.push(`${what}: ${firstLine(err.message)}`); }
   }
   assert(wrong.length === 0, `SS8 (${SAFETY_ADR} Amendment 2 items 2 and 4; review round 2, finding 17's rule): ${wrong.join('; ')}`);
+});
+
+test('SS9: firmware breeds\' delete, held as safety came on, answers a 500 while its control is gone; safety goes off and on again, and the 500\'s panel still stands until Esc puts focus on the head row', async () => {
+  const wrong = [];
+  const name = 'firmware breeds';
+  const G = safetyOffGraph();
+  const out = hold();
+  try {
+    await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }), answers: { delete: out } }, async (p) => {
+      await openDelete(p, name, 'SS9');
+      const del = confirmCard(p.env.tree) && filled(confirmCard(p.env.tree))[0];
+      if (!del) { wrong.push(`guard: the confirm card offers "${fill(W().CH59, { name })}" (CH59)`); return; }
+      await press(p, del, 'CH59');
+      G.sets.get('tk-fw').refused = 'firmware-node';
+      await resafe(p, lockedAt('owner', 2));
+      await calm(p);
+      if (deleteOf(p.env.tree, name)) wrong.push(`guard: "${fill(W().CH111, { name })}" goes once safety is on`);
+      out.release(R500);
+      await calm(p);
+      await calm(p);
+      const first = panelOf(p.env.tree);
+      if (!first || !first.words.includes(W().CH52)) { wrong.push(`guard: the 500's panel (CH52) stands though the control has gone; got ${show(first && first.words)}`); return; }
+      // Safety goes off again: the control comes back under the panel.
+      G.sets.get('tk-fw').refused = null;
+      await resafe(p, unlocked('owner', { version: 3 }));
+      await calm(p);
+      if (!deleteOf(p.env.tree, name)) wrong.push(`guard: "${fill(W().CH111, { name })}" is back once safety is off again`);
+      // And on again: the panel the held delete's answer brought still stands, until Esc.
+      G.sets.get('tk-fw').refused = 'firmware-node';
+      await resafe(p, lockedAt('owner', 4));
+      await calm(p);
+      if (deleteOf(p.env.tree, name)) wrong.push(`guard: "${fill(W().CH111, { name })}" goes again once safety is on again`);
+      const panel = panelOf(p.env.tree);
+      if (!panel || !panel.words.includes(W().CH52)) { wrong.push(`the 500's panel still stands once safety is on again: a panel the held delete's answer brought stays until Esc (${SAFETY_ADR} Amendment 2 item 2; review round 4, nit 20); got ${show(panel && panel.words)}`); return; }
+      await key(p, confirmCard(p.env.tree), 'Escape', 'the panel\'s place');
+      if (confirmCard(p.env.tree)) wrong.push('Esc closes the card');
+      if (!focusedOn(p, isHead)) wrong.push(`focus goes to the head row, since "${fill(W().CH111, { name })}" is not drawn (${SAFETY_ADR} Amendment 2 item 4)`);
+      if (kinds(p, 'delete').length !== 1) wrong.push(`nothing more is sent; got ${kinds(p, 'delete').length} deletes`);
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `SS9 (${SAFETY_ADR} Amendment 2 items 2 and 4; review round 4, nit 20): ${wrong.join('; ')}`);
 });
 
 async function run() {
