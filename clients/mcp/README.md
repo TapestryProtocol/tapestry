@@ -5,9 +5,14 @@ API, beside the external CLI (`clients/cli`). It reuses the CLI's library for id
 operations listing and calls, and turns each offered operation from `GET /api/tapestry/operations` into an MCP tool at
 run time. It defines no operations of its own.
 
-- **Design:** ADR [`mcp-server/0001`](../../engineering-team/decisions/mcp-server/0001-mcp-server-made-from-the-operations-list.md)
-  and ADR [`graph-operations-foundation/0006`](../../engineering-team/decisions/graph-operations-foundation/0006-external-cli-made-from-the-operations-list.md).
-- **Story:** [`mcp-server` #1](../../engineering-team/stories/mcp-server/1-mcp-server-reads.md).
+- **Design:** ADRs [`mcp-server/0001`](../../engineering-team/decisions/mcp-server/0001-mcp-server-made-from-the-operations-list.md),
+  [`mcp-server/0002`](../../engineering-team/decisions/mcp-server/0002-gated-write-phases.md),
+  [`mcp-server/0003`](../../engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md),
+  [`mcp-server/0006`](../../engineering-team/decisions/mcp-server/0006-browser-pairing-for-http-oauth-consent.md)
+  and [`graph-operations-foundation/0006`](../../engineering-team/decisions/graph-operations-foundation/0006-external-cli-made-from-the-operations-list.md).
+- **Stories:** [`mcp-server` #1](../../engineering-team/stories/mcp-server/1-mcp-server-reads.md),
+  [#2](../../engineering-team/stories/mcp-server/2-mcp-server-writes.md),
+  [#3](../../engineering-team/stories/mcp-server/3-mcp-server-http-oauth.md).
 - **Design handoff:** D14 in [`docs/GRAPH_OPERATIONS_DESIGN_HANDOFF.md`](../../docs/GRAPH_OPERATIONS_DESIGN_HANDOFF.md).
 
 ## Install from a checkout
@@ -63,7 +68,68 @@ agent key the instance's owner has made an admin.
 | `TAPESTRY_SECRET_KEY` | Agent secret key in the environment (`nsec` or hex) |
 | `TAPESTRY_SIGNER` + `TAPESTRY_PUBKEY` | External signer command receiving the unsigned sign-in event on stdin, plus its public key |
 | `TAPESTRY_TIMEOUT` | Request timeout in seconds (default `300`) |
-| `TAPESTRY_MCP_WRITES` | Write phase: `off` (default, reads only), `phase-1`, or `phase-2`. Any other value exits at startup |
+| `TAPESTRY_MCP_WRITES` | Write phase: `off` (default, reads only), `phase-1`, or `phase-2`. Any other value exits at startup. Over HTTP only `off` starts |
+| `TAPESTRY_MCP_TRANSPORT` | Transport: `stdio` (default) or `http` (or pass `--http`) |
+| `TAPESTRY_MCP_HOST` | HTTP listen host (default `127.0.0.1`) |
+| `TAPESTRY_MCP_PORT` | HTTP listen port (default `8787`; `0` for an ephemeral port) |
+| `TAPESTRY_MCP_PUBLIC_URL` | Public origin (`https://…`, or `http://` on loopback) used as OAuth `issuer` and `<origin>/mcp` `resource`; required when binding non-loopback |
+| `TAPESTRY_MCP_ALLOWED_PUBKEYS` | Comma-separated hex pubkeys or `npub` values allowed to approve NIP-07 consent in HTTP mode; defaults to the instance owner when signed in as owner, required when signed in as admin |
+| `TAPESTRY_MCP_OAUTH_STORE` | Path to the `0600` hash-only OAuth state file (default `<TAPESTRY_HOME>/mcp-oauth.json`) |
+| `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS` | Comma-separated exact redirect URIs clients may use; required in HTTP mode on a public URL that is not loopback. `http://127.0.0.1:*/path` admits that loopback path on any port |
+| `TAPESTRY_MCP_RATE_LIMITS` | Per-caller requests per minute per OAuth route (default `pair=20,register=10,authorize=60,consent=30,token=60`); verified owner credentials use isolated buckets |
+| `TAPESTRY_MCP_CLIENT_IP_HEADER` | Optional single-value proxy-overwritten header (`CF-Connecting-IP`, `True-Client-IP`, `Fly-Client-IP`, `Fastly-Client-IP`, or `X-Real-IP`) used to separate unauthenticated callers behind a trusted proxy/tunnel; unset by default, refused on loopback-only servers and on non-loopback binds (`0.0.0.0`) so external callers cannot spoof it |
+| `TAPESTRY_MCP_MAX_GRANT_AGE_SEC` | Absolute maximum lifetime of a grant across refresh rotations in seconds (default `7776000`, 90 days) |
+| `TAPESTRY_MCP_PAIR_LINK_TTL_SEC`, `TAPESTRY_MCP_PAIR_BROWSER_TTL_SEC` | One-time pairing link lifetime (default `300` s, max `3600` s) and paired browser cookie lifetime (default `2592000` s, 30 days) |
+| `TAPESTRY_MCP_MAX_CLIENTS`, `TAPESTRY_MCP_MAX_PENDING`, `TAPESTRY_MCP_MAX_GRANTS`, `TAPESTRY_MCP_MAX_PAIRED_BROWSERS` | Caps on registered clients (100), pending sign-ins (100), live grants (50) and paired browsers (20) |
+
+## Streamable HTTP mode with OAuth 2.1 (`--http`)
+
+HTTP mode serves remote MCP clients over Streamable HTTP (ADRs [`mcp-server/0003`](../../engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md) and [`mcp-server/0006`](../../engineering-team/decisions/mcp-server/0006-browser-pairing-for-http-oauth-consent.md)). Both ADRs are still proposals with open decisions for the owner, so HTTP mode is not yet meant for the public internet; use it on loopback or for trials.
+
+```sh
+TAPESTRY_INSTANCE=https://tapestry.example.com \
+TAPESTRY_PROFILE=agent \
+TAPESTRY_MCP_PUBLIC_URL=https://mcp.example.com \
+TAPESTRY_MCP_ALLOWED_PUBKEYS=npub1... \
+TAPESTRY_MCP_ALLOWED_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback \
+TAPESTRY_MCP_CLIENT_IP_HEADER=CF-Connecting-IP \
+  node clients/mcp/bin/tapestry-mcp.js --http --host 127.0.0.1 --port 8787
+```
+
+The two redirect URIs in the example are the OAuth callbacks Claude's connectors use, as listed in Anthropic's connector authentication guide (claude.com/docs/connectors/building/authentication). Claude Code signs in through a loopback redirect on a port it picks, which needs an entry such as `http://127.0.0.1:*/callback`; whether to admit that is one of the owner's open decisions, and the server admits it only when it is listed.
+
+**Tunnels:** A tunnel that rewrites `Host` to loopback (such as `cloudflared` `httpHostHeader` or `ngrok --host-header=rewrite`) is unsupported and refused (`403`): a loopback-only server refuses proxy/tunnel forwarding headers and non-loopback `Origin`/`Referer`. Behind a tunnel, pass the public `Host` through, bind `--host 127.0.0.1`, and set `TAPESTRY_MCP_PUBLIC_URL` and `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS`. Set `TAPESTRY_MCP_CLIENT_IP_HEADER` only to a single-value header that your tunnel/proxy overwrites (for example `CF-Connecting-IP` behind Cloudflare Tunnel); the server refuses `TAPESTRY_MCP_CLIENT_IP_HEADER` on non-loopback binds (`0.0.0.0`) and refuses list headers (`X-Forwarded-For`, `Forwarded`) so external callers cannot spoof it. Without `TAPESTRY_MCP_CLIENT_IP_HEADER` behind a tunnel, all unauthenticated `/oauth/register` callers share the proxy's loopback socket bucket (so a flood can delay new dynamic registrations while it runs; existing grants, `/mcp`, refresh, live pairing links, paired approvals, and CIMD sign-ins stay unaffected).
+
+- **MCP endpoint:** `/mcp` (Streamable HTTP). Requests without a valid Bearer token receive `401` with `WWW-Authenticate: Bearer … resource_metadata="…"`. A browser request from another origin is refused with `403`.
+- **Reads only:** with `--http`, any `TAPESTRY_MCP_WRITES` other than `off` stops the server at start-up. Every remote client acts as the server's one instance key; ADR `mcp-server/0004` proposes an instance-side read-only role.
+- **Discovery:** `/.well-known/oauth-protected-resource/mcp` (RFC 9728) and `/.well-known/oauth-authorization-server` (RFC 8414), advertising `S256` PKCE, Client ID Metadata Documents, dynamic registration (`/oauth/register`), RFC 9207 `iss`, and `offline_access` for rotating refresh tokens.
+- **Redirects:** a client may only use a redirect URI in `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS`. Errors at `/oauth/authorize` are shown as a page and never redirected.
+- **Browser pairing & consent:** Only a browser paired by the server owner via a one-time link plus a separate pairing code (`tapestry-mcp pair`) and signed once with an allowed owner NIP-07 key may view or submit `/oauth/authorize` (ADR `mcp-server/0006`). Browser pairing is what closes the server-side approval relay for any caller without a paired browser: signature binding and the redirect allowlist alone do not prevent a caller from fetching `/oauth/authorize` server-side and receiving the code in the response. Opening a pairing link (`GET /oauth/pair`) never pairs and never spends the link; only typing the printed pairing code (which never appears in the URL) and pressing **Pair this browser** to sign with the owner's Nostr extension (`POST /oauth/pair`) completes pairing. Because `tapestry-mcp pair` prints the code on the line below the link, **never paste, screenshot, or share the whole `tapestry-mcp pair` output**. A wrong pairing code fails without spending the link, with a per-caller attempt limit that a link holder without the owner's key cannot advance. On `https://`, the pairing cookie (`SameSite=Lax`) and both per-request CSRF cookies (`SameSite=Strict`) use the `__Host-` prefix with `Path=/`, `HttpOnly`, and `Secure`. `GET /oauth/authorize` refuses prefetch requests (`400`), shows what is granted (the graph, read only, and how many tools), marks the client's name as not verified, shows the whole redirect URI, and warns to approve only a sign-in you started yourself just now, with a `1.5 s` visible/focused delay before the approve button becomes active. **Never configure your NIP-07 extension to auto-approve kind `27235` events for this server's origin.** Only keys listed in `TAPESTRY_MCP_ALLOWED_PUBKEYS` (or the instance owner when running with the owner key) are admitted. Note: a stranger-started sign-in finished in the owner's paired browser has not yet been tested against `claude.ai` (see ADR `mcp-server/0006` "Open risks and untested areas").
+- **Tokens & isolation:** Short-lived access tokens bound to `<publicOrigin>/mcp`, rotating refresh tokens with reuse-triggered grant revocation, an absolute maximum grant age (90 days by default), and hash-only atomic `0600` storage (single-process only; damaged store files refuse to start without overwriting). Client Bearer tokens are never sent to the Tapestry instance; upstream calls always sign in with the server's own agent key via `clients/cli`.
+- **Limits:** OAuth routes use bounded per-caller token buckets (`429` with `Retry-After`) with IPv6 `/64` grouping (`/48` on `/oauth/register`), highest-remaining-tokens/LRU eviction plus a bounded two-generation rotating Bloom filter (12,000-write epoch cap, up to ~2.75% false-positive one-refill-interval delay for newcomers while full) to raise the bar against decoy-churn bucket resets (no shared overflow bucket), and isolated owner lanes for paired browsers (authorize/consent), live refresh grants, live authorization codes, and per-`(peer, link)` GET/POST pairing buckets (with a per-link cap of `10` pending pairing challenges and fair per-peer eviction so a leaked-link holder cannot fill the global pending-pair table). Existing grants, `/mcp`, refresh, paired approvals, and CIMD sign-ins stay unaffected during unauthenticated floods; behind a tunnel, configure `TAPESTRY_MCP_CLIENT_IP_HEADER` so unauthenticated `/oauth/register` callers do not share one proxy bucket. POST bodies are capped (16 KiB on OAuth routes, 1 MiB on `/mcp`), `/oauth/token` checks the authorization code before resolving `client_id`, and CIMD fetches have a single 5 s wall-clock deadline covering DNS and HTTPS, negative caching, and IPv4/IPv6 SSRF blocking (all runtime URL fetches run in the owner concurrency pool because authorize requires a paired browser and token requires a live matching code). Unused dynamic client registrations expire after 10 minutes; clients awaiting consent, holding a live code, or already used are protected from eviction at the cap, while unprotected unused entries evict oldest-first from the heaviest registrant key tag (stored as an HMAC keyed with an ephemeral per-process secret never written to disk, so neither plaintext IPs nor reversible IP hashes appear on disk). If all slots are held by protected/active clients, new registrations get `503`; a distributed burst before `GET /oauth/authorize` opens can still evict an unprotected registration (ADR `mcp-server/0006`).
+
+### Pairing a browser
+
+Before signing in from a browser, pair that browser once on the machine running the server (with the same `TAPESTRY_HOME` or `TAPESTRY_MCP_OAUTH_STORE`):
+
+```sh
+node clients/mcp/bin/tapestry-mcp.js pair [--label "My Browser"] [--ttl 300]  # prints a one-time link and pairing code (default 5 min, max 1 h)
+node clients/mcp/bin/tapestry-mcp.js pair list                                # add --json for JSON (includes pubkey and user_agent)
+node clients/mcp/bin/tapestry-mcp.js pair revoke <browser-id>                 # revokes the browser AND any grants it approved
+```
+
+Open the printed one-time link in the owner's browser, enter the pairing code printed beside it (never in the URL), press **Pair this browser**, and sign once with your NIP-07 extension. Treat the whole command output as sensitive — never paste, screenshot, or share both the URL and the pairing code together. `GET` never pairs and never spends the link. A running server honours newly issued links and browser revocations immediately, with no restart, and revoking a browser also revokes every grant and unexchanged code it approved. On plain-HTTP loopback (`http://127.0.0.1:<port>`), cookies are host-scoped rather than port-scoped (RFC 6265 §8.5), so other services on `127.0.0.1` receive `tapestry_mcp_pair` (approval still requires an owner NIP-07 signature); `https://` deployments use `__Host-` with `Secure` and are not affected.
+
+### Grants
+
+Each approval is a grant. List them, and revoke one, with the same `TAPESTRY_HOME` (or `TAPESTRY_MCP_OAUTH_STORE`) the server uses:
+
+```sh
+node clients/mcp/bin/tapestry-mcp.js grants list          # add --json for JSON
+node clients/mcp/bin/tapestry-mcp.js grants revoke <grant-id>
+```
+
+A running server honours a revocation before its next request, with no restart: that grant's access and refresh tokens stop working.
 
 ## Write phases (`TAPESTRY_MCP_WRITES`)
 
@@ -107,5 +173,6 @@ From the repository root:
 
 ```sh
 (cd clients/mcp && npm ci) && node test/mcp-server.test.js
+node test/mcp-server-http.test.js
 node test/external-cli.test.js
 ```

@@ -1,30 +1,66 @@
 /**
- * Configuration loader for the Tapestry MCP server (ADR mcp-server/0001, ADR mcp-server/0002).
+ * Configuration loader for the Tapestry MCP server (ADR mcp-server/0001, 0002, 0003).
  * Shares the external CLI's environment and home settings (`TAPESTRY_INSTANCE`, `TAPESTRY_HOME`,
  * `TAPESTRY_PROFILE`, `TAPESTRY_KEY_FILE`, `TAPESTRY_SECRET_KEY`, `TAPESTRY_SIGNER`, `TAPESTRY_PUBKEY`,
- * `TAPESTRY_TIMEOUT`, and `config.json`), plus `TAPESTRY_MCP_WRITES` (`off` | `phase-1` | `phase-2`).
+ * `TAPESTRY_TIMEOUT`, and `config.json`), plus:
+ *   - `TAPESTRY_MCP_WRITES` (`off` | `phase-1` | `phase-2`)
+ *   - `TAPESTRY_MCP_TRANSPORT` (`stdio` | `http`) or `--http` / `--stdio`
+ * Over HTTP, writes stay off: any other `TAPESTRY_MCP_WRITES` stops the server (an open owner decision, ADR 0003).
+ * It returns the transport, the write policy and the writes note. The HTTP transport's own settings (`--host`,
+ * `--port`, `--public-url` and the `TAPESTRY_MCP_*` HTTP variables) are read by `http-config.js`, so the HTTP
+ * transport can be replaced without touching this module; this one only passes the HTTP flags on as `httpArgs`.
  */
 
 import { resolveWritePhase } from './phases.js';
 import { toolNameFor } from './mapping.js';
+import { formatWritesNote } from './instructions.js';
 
-export function formatWritesNote(phase, offeredWriteTools) {
-  if (phase === 'off') return 'Writes are disabled (TAPESTRY_MCP_WRITES=off; reads only).';
-  if (offeredWriteTools && offeredWriteTools.length > 0) {
-    return `Writes enabled (${phase}): ${offeredWriteTools.map((t) => `\`${t}\``).join(', ')}. All other writes, deletes, lifecycle and owner-only operations remain disabled.`;
+function parseCliArgs(argv) {
+  const opts = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--http') opts.transport = 'http';
+    else if (arg === '--stdio') opts.transport = 'stdio';
+    else if (arg === '--host' && i + 1 < argv.length) opts.host = argv[++i];
+    else if (arg === '--port' && i + 1 < argv.length) opts.port = argv[++i];
+    else if (arg === '--public-url' && i + 1 < argv.length) opts.publicUrl = argv[++i];
+    else if (arg.startsWith('--host=')) opts.host = arg.slice('--host='.length);
+    else if (arg.startsWith('--port=')) opts.port = arg.slice('--port='.length);
+    else if (arg.startsWith('--public-url=')) opts.publicUrl = arg.slice('--public-url='.length);
+    else {
+      throw new Error(`Unknown option '${arg}'. Supported options: --stdio, --http, --host, --port, --public-url.`);
+    }
   }
-  return `Writes configured (${phase}), but none of this phase's writes are listed by this instance (reads only).`;
+  return opts;
 }
 
-export function loadConfig(env = process.env) {
+export function loadConfig(env = process.env, argv = []) {
+  const cli = parseCliArgs(argv);
+  const rawTransport = (cli.transport || env.TAPESTRY_MCP_TRANSPORT || 'stdio').trim().toLowerCase();
+  if (rawTransport !== 'stdio' && rawTransport !== 'http') {
+    throw new Error(`Invalid TAPESTRY_MCP_TRANSPORT='${rawTransport}'. Valid values: stdio, http.`);
+  }
+
   const { phase, allowedWrites } = resolveWritePhase(env.TAPESTRY_MCP_WRITES);
+  if (rawTransport === 'http' && phase !== 'off') {
+    throw new Error(
+      `TAPESTRY_MCP_WRITES=${phase} is refused over HTTP: whether a remote client may write is an open decision for the `
+      + 'owner (ADR mcp-server/0003, "Decisions for the owner"). Unset TAPESTRY_MCP_WRITES or set it to off.',
+    );
+  }
   const configuredTools = [...allowedWrites].map((full) => {
     const [group, name] = full.split(' ');
     return toolNameFor(group, name);
   }).sort();
 
+  const httpArgs = rawTransport === 'http'
+    ? Object.freeze({ host: cli.host, port: cli.port, publicUrl: cli.publicUrl })
+    : null;
+
   return Object.freeze({
     env,
+    transport: rawTransport,
+    httpArgs,
     policy: Object.freeze({
       writes: phase,
       allowedWrites,
