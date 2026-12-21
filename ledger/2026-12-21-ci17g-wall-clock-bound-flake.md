@@ -29,3 +29,5 @@
 **Fix shape.** Story `test-suite-hermeticity` #7 makes CI17g's verdict independent of the runner. It still fails when a search runs past its part, and it changes no other check's bound. The fix is never a retry, and never a move out of the gate.
 
 **Pointer:** `engineering-team/stories/test-suite-hermeticity/7-ci17g-fails-on-the-work-not-the-runner.md`. The measurements, scripts and CI logs are in the worktree's `tmp/ci17g/`, to be copied to the main checkout's `tmp/ci17g/`.
+
+**Seen again, 2026-12-21 (TapestryProtocol/tapestry#546).** CI17g failed `stack-free-part (4)` of run 50722226030 (job 156516883768) at 1,139 ms, the only failure in that part. That run predates the fix. #546's head, `2851ebc66`, merged `staging` before #545 landed at 03:37 UTC, so the run had the old wall-clock check. #546 merged at 03:54 UTC as `5a3e8f4e6`, which carries the fix. The occurrence was first filed as a new row, `2026-12-21-concept-integration-ci17g-timing-flake`, which is closed as a duplicate of this one.

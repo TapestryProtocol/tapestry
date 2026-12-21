@@ -3,8 +3,10 @@
 **Id:** 2026-12-21-concept-integration-ci17g-timing-flake
 **Type:** bug
 **Opened:** 2026-12-21 (TapestryProtocol/tapestry#546, node-reduction #1)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-21 — duplicate of `2026-12-21-ci17g-wall-clock-bound-flake`, which already recorded CI17g failing on CI and was closed by its fix, TapestryProtocol/tapestry#545, before #546 merged. This occurrence is recorded there.
+
+**Closed as a duplicate, the day it was filed.** Two things below are wrong. First, the fix was not owed: #545 had replaced CI17g's time with a count of search entries, and it merged into `staging` at 03:37 UTC, 17 minutes before #546. Second, #546's CI ran the old check, because its head, `2851ebc66`, merged `staging` before #545 landed. #546's merge commit `5a3e8f4e6` carries the fix, so this failure cannot block a promotion. The body is kept as filed.
 
 **What was seen.** CI's `stack-free-part (4)` failed on TapestryProtocol/tapestry#546 (run 50722226030, job 156516883768, head `2851ebc66`), with one failure in 2,073 checks across 128 suites. CI17g in `test/operations/graph/concept-integration.test.js` asks that 2,000 concepts sharing one superset over 20,000 sets answer within 1 s under a 256 MB heap. It took 1,139 ms. The other five parts passed.
 
