@@ -152,13 +152,16 @@
  *        panel; a 500, CH52 with Try again; either stays till Esc, which closes it with focus on the title, and nothing
  *        is sent
  *   RS10 (review round 6, finding 25) set's delete, out as safety comes on and still out when it goes off again,
- *        answers a 500 with "Delete set…" drawn; safety on closes the card, moving no focus (Amendment 2, items 3 and 5)
+ *        answers a 500 with "Delete set…" drawn; safety on closes the card, moving no focus (Amendment 2, items 3 and 5).
+ *        Review round 8 (finding 29) adds a last step: once safety is off again and the control is back, no card
+ *        stands: the card showing the 500 was closed, not hidden (item 3)
  *
  * EXPECTED NOW (review round 2, before its fixes): RS8 fails at the panel, which goes with its control once the page
  * follows the re-read; RS9 fails at the card, which is hidden while its delete is out once its control goes, and closed
  * when its answer comes.
  * RS10 (review round 6) passes: it pins a path the shared hook already took, which no case covered. It fails with a
- * delete's answer kept whether or not the control is drawn when it comes.
+ * delete's answer kept whether or not the control is drawn when it comes. Its last step (review round 8) passes too: it
+ * fails with a card showing a failure hidden, not closed, when its control goes.
  */
 
 const fs = require('fs');
@@ -2124,7 +2127,7 @@ test('RS9: set\'s delete, sent while the page read safety off, is out when safet
   assert(wrong.length === 0, `RS9 (story AC-12; ${SAFETY_ADR} Amendment 2, items 1, 2 and 4): ${wrong.join('; ')}`);
 });
 
-test('RS10: set\'s delete, out as safety comes on and still out when it goes off again, answers a 500 with "Delete set…" drawn: safety on closes the card and moves no focus', async () => {
+test('RS10: set\'s delete, out as safety comes on and still out when it goes off again, answers a 500 with "Delete set…" drawn: safety on closes the card and moves no focus; once safety is off again no card stands', async () => {
   const wrong = [];
   const h = hold();
   const recheck = () => {};
@@ -2146,8 +2149,15 @@ test('RS10: set\'s delete, out as safety comes on and still out when it goes off
     if (deleteControl(p.env.tree, 'set')) wrong.push(`guard: "${fill(one('CH13'), { concept: 'set' })}" goes once safety is on`);
     if (confirmCard(p.env.tree) || panelOf(p.env.tree)) wrong.push(`the card, whose delete was still out when its control came back, is no longer kept, so its answer met with the control drawn closes with the control (${SAFETY_ADR} Amendment 2, items 3 and 5; review round 6, finding 25)`);
     if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2, item 3); it moved to ${show(p.focused.slice(before).map((f) => flat(vtext(f)).slice(0, 40)))}`);
+    await resafe(p, unlocked('owner', { version: 5, recheck }));
+    await calm(p);
+    await calm(p);
+    if (!deleteControl(p.env.tree, 'set')) wrong.push(`guard: "${fill(one('CH13'), { concept: 'set' })}" comes back once safety is off again`);
+    const back = confirmCard(p.env.tree) || (panelOf(p.env.tree) && panelOf(p.env.tree).alert);
+    if (back) wrong.push(`with the control back, no card stands: the card showing the 500 was closed, not hidden (${SAFETY_ADR} Amendment 2, item 3; review round 8, finding 29); got ${show(flat(vtext(back)).slice(0, 120))}`);
+    if (calls(p, 'delete').length !== 1) wrong.push(`one delete in all; got ${calls(p, 'delete').length}`);
   });
-  assert(wrong.length === 0, `RS10 (${SAFETY_ADR} Amendment 2, items 3 and 5; review round 6, finding 25): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `RS10 (${SAFETY_ADR} Amendment 2, items 3 and 5; review rounds 6 and 8, findings 25 and 29): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

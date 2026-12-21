@@ -286,6 +286,13 @@ Review round 7 passed. Its finding 27: no case checked that a word's delete card
 
 - **DS7.** Fido's card, asking to confirm, closes when safety comes on and the new check hides "Delete Fido…", moving no focus. When safety goes off again and the control comes back, no card stands: closed, not hidden (ADR 0003 Amendment 2, item 3). It passes, and fails with the card hidden rather than closed (`useDeleteWord.js`'s close taken out).
 
+## Cases from the review (round 8)
+
+Review round 8 passed. Its nit 28: round 7's entry for DS7 ended with a sentence the cases didn't bear out, now cut. Its finding 29: on the concept page and a word's, no case checked that a card showing a failure is closed, not hidden, when its control goes (ADR 0003 Amendment 2, item 3). Each case below passes, and fails with each page's close skipping a card showing a failure (`useDeleteConcept.js` for RS10, `useDeleteWord.js` for DS8):
+
+- **RS10, a last step.** Once safety is off again and "Delete set…" is back, no card stands: the card showing the 500 was closed, not hidden.
+- **DS8.** DS7 for a card showing a failure. Fido's card, its dry run met with a 500 while safety is off, shows CH52 with Try again. It closes when safety comes on and the new check hides "Delete Fido…", moving no focus. When safety goes off again and the control comes back, no card stands.
+
 ## Edge cases
 
 - [x] An answer to the switch's GET that arrives after a newer GET started is dropped. Covered by SG10's sequence.

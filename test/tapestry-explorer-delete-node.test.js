@@ -107,12 +107,17 @@
  *   DS7  (review round 7, finding 27) Fido's card, asking to confirm, closes when safety comes on and the new check
  *        hides "Delete Fido…", moving no focus; when safety goes off again and the control comes back, no card stands:
  *        closed, not hidden (Amendment 2, item 3)
+ *   DS8  (review round 8, finding 29) DS7 for a card showing a failure: Fido's card, its dry run met with a 500 while
+ *        safety is off, shows CH52 with Try again; it closes when safety comes on and the new check hides "Delete Fido…",
+ *        moving no focus; when safety goes off again and the control comes back, no card stands (Amendment 2, item 3)
  *
  * EXPECTED NOW (review round 2, before its fixes): DS5 fails at the panel, which the new check closes with its control;
  * DS6 fails at the card, which is hidden while its delete is out once the new check hides its control, and closed when
  * its answer comes.
  * DS7 (review round 7) passes: it pins the word page's close, which no case covered. It fails with the card hidden, not
  * closed, when the new check hides its control.
+ * DS8 (review round 8) passes too: it fails with a card showing a failure hidden, not closed, when the new check hides
+ * its control.
  */
 
 const fs = require('fs');
@@ -1635,6 +1640,45 @@ test('DS7: Fido\'s card, asking to confirm, closes when safety comes on and the 
     });
   } catch (err) { wrong.push(firstLine(err.message)); }
   assert(wrong.length === 0, `DS7 (${SAFETY_ADR} Amendment 2, item 3; review round 7, finding 27): ${wrong.join('; ')}`);
+});
+
+test('DS8: Fido\'s card, showing the 500 its dry run met, closes when safety comes on and the new check hides "Delete Fido…", moving no focus; when safety goes off again and the control comes back, no card stands', async () => {
+  const wrong = [];
+  const name = 'Fido';
+  const G = makeGraph();
+  const state = { on: false, n: 0 };
+  const lock = refused(409, 'firmware-node', { input: 'node' });
+  const recheck = () => {};
+  // The page's check answers would-delete and the card's dry run, the second, a 500; with safety on every check meets
+  // the lock; off again, would-delete.
+  const dry = (call) => {
+    const i = state.n++;
+    if (state.on) return lock;
+    return i === 1 ? R500 : fidoWouldDelete(G)(call);
+  };
+  try {
+    await withPage({ at: nodePath('tk-fido'), graph: G, safety: unlocked('owner', { version: 1, recheck }), answers: { dry } }, async (p) => {
+      assert(await until(p, () => !!controlOf(p.env.tree, name)), `DS8: guard: Fido's check answers would-delete with safety off, so "${fill(W().CH14, { name })}" (CH14) shows`);
+      await openCard(p, name, 'DS8');
+      await until(p, () => !!panelOf(p.env.tree), 4);
+      const panel = panelOf(p.env.tree);
+      assert(panel && panel.words.includes(W().CH52) && buttonNamed(panel.alert, W().X33[0]) && !!controlOf(p.env.tree, name), `DS8: guard: the card's dry run meets a 500, so the card shows CH52 with "${W().X33[0]}", the control drawn; got ${show(panel && panel.words)}`);
+      const before = p.focused.length;
+      state.on = true;
+      await resafe(p, { role: 'owner', locked: true, on: true, version: 2, recheck });
+      assert(await until(p, () => !controlOf(p.env.tree, name)), `DS8: guard: safety comes on, the new check is refused firmware-node, and "${fill(W().CH14, { name })}" goes`);
+      if (confirmCard(p.env.tree) || panelOf(p.env.tree)) wrong.push(`the card, showing a failure, closes with its control (${SAFETY_ADR} Amendment 2, item 3)`);
+      if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2, item 3); it moved to ${show(p.focused.slice(before).map((f) => flat(vtext(f)).slice(0, 40)))}`);
+      state.on = false;
+      await resafe(p, unlocked('owner', { version: 3, recheck }));
+      assert(await until(p, () => !!controlOf(p.env.tree, name)), `DS8: guard: safety goes off again and "${fill(W().CH14, { name })}" comes back`);
+      await calm(p);
+      const back = confirmCard(p.env.tree) || (panelOf(p.env.tree) && panelOf(p.env.tree).alert);
+      if (back) wrong.push(`with the control back, no card stands: the card showing the 500 was closed, not hidden (${SAFETY_ADR} Amendment 2, item 3; review round 8, finding 29); got ${show(flat(vtext(back)).slice(0, 120))}`);
+      if (deletes(p).length) wrong.push('nothing is deleted');
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `DS8 (${SAFETY_ADR} Amendment 2, item 3; review round 8, finding 29): ${wrong.join('; ')}`);
 });
 
 // ── runner ──
