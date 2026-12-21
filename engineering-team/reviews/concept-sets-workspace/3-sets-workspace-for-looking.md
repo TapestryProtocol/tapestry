@@ -8,7 +8,7 @@
 - 6ee7b7f45: the implementation, 14 files, +1,193 −11.
 
 **Story:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md` (with its two departures, ratified at its gate) · **Test plan:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.test-plan.md` · **Approved design:** `product-team/guides/tapestry-explorer-design-guide.md`, "A concept's sets workspace (A12.16)", and CH400–CH419 of `tapestry-explorer-design-words.md`
-**Verdict:** PASS (round 7, 2026-12-21). Round 1 (2026-12-20) gave five blocking and twelve non-blocking findings, round 2 two new blocking and six non-blocking, round 3 one blocking and six non-blocking, round 4 passed with six non-blocking, round 5 gave one blocking and six non-blocking, and round 6 one blocking and five non-blocking. Round 6's findings are fixed: a set focused by the keyboard keeps its hint in either focus order, and no frame paints a hint over a hidden set. Three non-blocking findings remain, all wording or optional cases. See "Round 7 (2026-12-21)" at the end.
+**Verdict:** PASS (round 8, 2026-12-21). Round 1 (2026-12-20) gave five blocking and twelve non-blocking findings, round 2 two new blocking and six non-blocking, round 3 one blocking and six non-blocking, round 4 passed with six non-blocking, round 5 gave one blocking and six non-blocking, round 6 one blocking and five non-blocking, and round 7 passed with three non-blocking. Round 7's three findings are fixed, in the tests and the test plan alone. One non-blocking finding remains: a sentence in the plan. See "Round 8 (2026-12-21)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -874,5 +874,66 @@ None.
 Round 6's blocking finding is fixed. In either focus order, a set focused by the keyboard keeps its hint, placed. Round 5's two guarantees still hold: no frame paints a hint over a hidden column, and none shows over a hidden set when the counts come in, focus included. Round 6's five non-blocking asks are fixed or pinned.
 
 All 96 affected suites pass, the build is clean, and the test commit failed for the right reason. The second reviewer's regressions show WP16 catches every change that would matter. The three findings left are a test title, optional cases, and one word in the plan.
+
+Still owed before this story merges, from ADR 0003's Consequences: A12.15.c lands first; then staging is merged in, with the vite entries kept, the UI rebuilt and its CSS counted, the Sets page URLs re-aimed in full, and the CH ids checked for duplicates.
+
+## Round 8 (2026-12-21)
+
+**Diff:** `git diff 9ea5ad0e6..d7a12f3d1`, one commit on `A12.16.d-workspace-tree`, 2 files, +147 −7. d7a12f3d1 holds the tests and plan text for round 7's asks:
+- WP15's wording;
+- WP17;
+- a `focusOn` that blurs what loses focus;
+- the test plan's section for them, its results, and the deviations list's lead-in.
+
+It touches only `test/` and the test plan: nothing under `ui/` changed (`git diff 9ea5ad0e6 d7a12f3d1 -- ui` is empty).
+
+David chose "Fix findings first" for round 7's three non-blocking findings.
+
+### Gates (round 8)
+
+- **96 of 96 suites passed**: the same list and wrapper as before, at HEAD d7a12f3d1 with no `ui/node_modules` linked, run by me. The page suite passed 17 of 17 (WP1–WP17), in 20 s. The others are as in round 7: the lib suite 22 of 22, concept 29 of 29, sets-change 16 of 16, and the registry check 6 with 1 skipped (G2).
+- **WP17 guards code that already works, so it passes at its own commit.** I tried each of its three regressions on `SetOutline.jsx` alone, ran the page suite, and restored the file. Each fails WP17 alone (16 passed, 1 failed), at the parts it should:
+
+  | Regression | WP17's messages |
+  |---|---|
+  | a frame waited for whatever set is hinted, focused or not | part 1 (the pointer, focus on no set) and part 3 (the pointer after focus has left) |
+  | the scroll and resize listeners and the box's watcher call `placeHint(true)` | part 2, once each for a scroll, a resize and the box's watcher |
+  | `onBlur` leaves `focusRef` set | part 3 |
+
+  The implementer's run also showed WP16 still fails on its own two regressions (no wait for a focused set; a plain `setHint(null)`) with the blurring `focusOn`.
+- **No build and no browser check this round.** No file under `ui/` changed, so round 7's build and browser results stand.
+- `bash scripts/harness-lint.sh`: clean.
+
+No second reviewer this round: the diff is one test commit, with no code under review.
+
+### Round 7's findings
+
+| Finding | Round 8 | Evidence |
+|---|---|---|
+| N1 WP15's title and header line said the check comes before the hint is placed | fixed | the header line (`test/tapestry-explorer-sets-workspace.test.js:86`) and the title (`:3038`) say the check is made once the hint is placed (WP16), and before its element is needed |
+| N2 three edges of the focus rule not pinned | pinned | WP17 (`:3281`), with every frame held. Part 1: the pointer on a hidden column, focus on no set: no hint before any frame. Part 2: a scroll, a resize and the box's watcher each close a focused set's hint before any frame. Part 3: focus leaves for the filter box, then the pointer on the hidden column: no hint before any frame. Each part fails on its regression (above). `focusOn` (`:1088-1105`) now gives `onBlur` to what held focus, then `onFocus` to the new node |
+| N3 the deviations list's lead-in | fixed | "rounds 3 to 6" (test plan `:349`) |
+
+### Findings (round 8)
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **The test plan says "On this page only the set button has an `onBlur`"** (`:416`). Signed out, the top bar draws the appearance control beside "Sign in with nostr" (`ui/src/components/BrainstormUserMenu.jsx:151`), and that control's wrapper has an `onBlur` (`ui/src/components/AppearanceControl.jsx:100`). What the sentence needs is narrower, and true: `focusOn` gives `onBlur` only to the node that held focus and its ancestors, and of the nodes these cases focus, only the set button has one there. Reword it to say that.
+
+#### Harness friction
+
+1. `focusOn` finds the node that held focus by its child indexes (`placeOf` and `atPlace`, `test:1077-1086`). `jsxRender` drops empty children (`test/helpers/jsxRender.js:243`), so a sibling that came or went before that node between two focus moves would shift its place. That is the convention `attachRefs` already uses for refs. No case today changes a sibling before a focused set button between two moves; WP17's parts and WP16's regressions show the blur reaches the right button. Noted, not asked.
+
+### Verdict (round 8)
+
+**PASS**
+
+Round 7's three findings are fixed. WP15 now says what the code does. WP17 pins the focus rule's three edges, and each of its parts fails on the regression it guards. The plan's lead-in is right.
+
+All 96 affected suites pass, and no app code changed, so round 7's build and browser check stand. The one finding left is a sentence in the plan that claims more than it needs. The story stays Done.
 
 Still owed before this story merges, from ADR 0003's Consequences: A12.15.c lands first; then staging is merged in, with the vite entries kept, the UI rebuilt and its CSS counted, the Sets page URLs re-aimed in full, and the CH ids checked for duplicates.
