@@ -90,6 +90,24 @@
  *
  * EXPECTED NOW (review round 1, before its fixes): DS4 fails at the panel, which reads CH54 with the code under CH53
  * and no lock line.
+ *
+ * Story 3's review round 2 (finding 15; ADR firmware-safety-switch/0003 Amendment 2, items 1, 2 and 4) adds two cases
+ * whose recheck turns the switch: relock() counts its calls and, once the re-read's round trip is over (a timer), gives
+ * the safety value locked with its version raised, as FirmwareSafetyProvider does when the switch came on elsewhere. The
+ * word's page follows by reading the word again (refreshWord, ADR § 4), which sends the check again, and the new check,
+ * refused firmware-node, hides "Delete Fido…". attachRefs now clears a ref whose element left the tree, as React does.
+ *   DS5  Fido's card, its dry run refused firmware-node while the page read safety off: after the re-read, the word read
+ *        again and the new check, "Delete Fido…" has gone, and the card and its lock panel still stand under CH50:
+ *        CH339's first form, CH340, then CH330 for the owner or CH331 for an admin. Esc closes it; focus goes to the
+ *        word's title (tabIndex -1), the control stays gone, and nothing is sent
+ *   DS6  Fido's delete, sent while the page read safety off, is out when safety comes on and the new check hides
+ *        "Delete Fido…": the card stays; the delete's answer decides (Amendment 2, item 2): refused firmware-node, the
+ *        card shows the same lock panel; a 500, CH52 with Try again; either stays till Esc, which closes it with focus on
+ *        the title, and nothing is sent
+ *
+ * EXPECTED NOW (review round 2, before its fixes): DS5 fails at the panel, which the new check closes with its control;
+ * DS6 fails at the card, which is hidden while its delete is out once the new check hides its control, and closed when
+ * its answer comes.
  */
 
 const fs = require('fs');
@@ -708,6 +726,18 @@ async function back(p) { p.router.back(); await calm(p); return p.env.tree; }
 
 /** Give each ref a node; focus() records the element it was given to, in p.focused. */
 function attachRefs(p, tree) {
+  // Review round 2 of firmware-safety-switch #3 (finding 15), as round 1 did in the properties suite: a ref whose element
+  // left the tree is cleared first, as React clears it in a browser: an object ref's current goes to null, and a callback
+  // ref is called with null. Without this, a control no longer drawn keeps its node, and focus sent to it could not be
+  // seen to go nowhere.
+  const now = all(tree, (y) => y.props && y.props.ref).map((y) => y.props.ref);
+  const still = new Set(now);
+  for (const r of p.refsHeld || []) {
+    if (still.has(r)) continue;
+    if (typeof r === 'function') r(null);
+    else if (r && typeof r === 'object') r.current = null;
+  }
+  p.refsHeld = now;
   for (const x of all(tree, (y) => y.props && y.props.ref)) {
     const node = {
       scrollHeight: 20, clientHeight: 20, offsetHeight: 20, scrollWidth: 300, clientWidth: 300, scrollTop: 0, scrollLeft: 0,
@@ -1448,6 +1478,128 @@ test('DS4: the card\'s dry run refused firmware-node reads, under CH50, CH339\'s
     } catch (err) { wrong.push(`${v.what}: ${firstLine(err.message)}`); }
   }
   assert(wrong.length === 0, `DS4 (story AC-12; ${SAFETY_ADR} § 5, "ChangeFailure ... firmware-node: CH339"): ${wrong.join('; ')}`);
+});
+
+// ── DS5 and DS6: a card that shows a lock refusal stays (story 3's review round 2, finding 15) ───────────────────────
+
+/**
+ * A recheck that turns the switch, as FirmwareSafetyProvider's re-read does when safety came on elsewhere (review round 2,
+ * finding 15): it counts its calls and, once the re-read's round trip is over (a timer), gives the safety value locked
+ * with `version`, so the page follows. The case sets `p` once the page is open.
+ */
+function relock(role, version = 2) {
+  const f = () => {
+    f.calls += 1;
+    setTimeout(() => { if (f.p) f.p.setSafety({ role, version, recheck: f }); }, 0);
+  };
+  f.calls = 0;
+  f.p = null;
+  return f;
+}
+/** Let the page draw again till `cond` holds, a few rounds at most: a re-read of the word, then its check, each answer. */
+async function until(p, cond, rounds = 12) {
+  for (let i = 0; i < rounds && !cond(); i += 1) await calm(p);
+  return cond();
+}
+const wordReads = (p) => p.f.calls.filter((c) => c.kind === 'word').length;
+const pageTitle = (tree) => (titleRow(tree) ? visibleAll(titleRow(tree), (x) => x.type === 'h1')[0] || null : null);
+/** Fido's check as delete-node answers it with safety off: would-delete, one of firmware's own. */
+const fidoWouldDelete = (G) => (call) => {
+  const wd = G.words.get(call.body.node);
+  return ok({ outcome: 'would-delete', node: answerNode(wd), concepts: CONCEPTS_WERE, relationships: wd.rels, tags: wd.tags, letterRemains: false, cacheRemains: false, deletion: null, reasons: [], note: SECRET, change: null, firmware: true });
+};
+/**
+ * What is wrong once the kept card's lock panel stands and the reader presses Esc in it, or null (Amendment 2, item 4):
+ * the card closes, focus goes to the word's title, which takes it (tabIndex -1), "Delete {name}…" stays gone, and nothing
+ * is sent.
+ */
+async function escToTitle(p, name, panel) {
+  const out = [];
+  const sent = p.f.calls.filter((c) => c.method !== 'GET').length;
+  const focused = p.focused.length;
+  await key(p, panel.alert, 'Escape', 'Esc in the lock panel');
+  if (panelOf(p.env.tree) || confirmCard(p.env.tree)) out.push('Esc closes the card');
+  const t = pageTitle(p.env.tree);
+  if (!t || t.props.tabIndex !== -1) out.push(`the title takes focus (tabIndex -1); got ${show(t && t.props.tabIndex)}`);
+  if (p.focused.length === focused || !focusedOn(p, 'h1', name)) out.push(`focus goes to the title, "${name}", as "${fill(W().CH14, { name })}" is not drawn; got ${show(lastFocus(p) && [lastFocus(p).type, flat(vtext(lastFocus(p)))])}`);
+  if (controlOf(p.env.tree, name)) out.push(`"${fill(W().CH14, { name })}" stays gone`);
+  const now = p.f.calls.filter((c) => c.method !== 'GET');
+  if (now.length !== sent) out.push(`nothing is sent; got ${show(now.slice(sent).map((c) => c.kind))}`);
+  return out.length ? out.join('; ') : null;
+}
+
+test('DS5: Fido\'s card, its dry run refused firmware-node while the page read safety off, keeps its lock panel when the re-read answers locked, the word is read again and the new check hides "Delete Fido…"; Esc closes it, focus goes to the title', async () => {
+  const wrong = [];
+  const name = 'Fido';
+  const sentence = fill(words('CH339')[0], { name });
+  const lock = refused(409, 'firmware-node', { input: 'node' });
+  for (const role of ['owner', 'admin']) {
+    const G = makeGraph();
+    const recheck = relock(role);
+    try {
+      // The check answers would-delete, so "Delete Fido…" shows; every dry run after it meets the lock: the card's, and
+      // the check the word's re-read sends.
+      await withPage({ at: nodePath('tk-fido'), graph: G, role, safety: unlocked(role, { version: 1, recheck }), answers: { dry: [fidoWouldDelete(G), lock] } }, async (p) => {
+        recheck.p = p;
+        const reads = wordReads(p);
+        await openCard(p, name, `DS5 ${role}`);
+        const followed = await until(p, () => dries(p).length >= 3 && !controlOf(p.env.tree, name));
+        assert(recheck.calls === 1, `DS5 ${role}: guard: the refusal, sent while the page read safety off, calls recheck once (${SAFETY_ADR} § 5); got ${recheck.calls}`);
+        assert(followed && wordReads(p) > reads, `DS5 ${role}: guard: the re-read answers locked (version 2), the page reads the word again and sends the check again, which hides "${fill(W().CH14, { name })}" (${SAFETY_ADR} § 4); got ${dries(p).length} dry runs, ${wordReads(p) - reads} word read(s) more, the title row ${show(titleRow(p.env.tree) && flat(vtext(titleRow(p.env.tree))))}`);
+        const panel = panelOf(p.env.tree);
+        if (!panel) { wrong.push(`${role}: the card and its lock panel still stand once the new check has hidden its control, until the reader closes it (${SAFETY_ADR} Amendment 2, item 1); the page reads ${show(flat(vtext(p.env.tree)).slice(0, 300))}`); return; }
+        if (panel.title !== fill(W().CH50[0], { name })) wrong.push(`${role}: under the card's title, "${fill(W().CH50[0], { name })}" (CH50); got ${show(panel.title)}`);
+        const lw = lockPanelWrong(panel.alert, sentence, { role, ch340: true });
+        if (lw) wrong.push(`${role}: CH339's first form, then CH340, then ${role === 'admin' ? 'CH331' : 'CH330'}: ${lw}`);
+        const ew = await escToTitle(p, name, panel);
+        if (ew) wrong.push(`${role}: ${ew}`);
+        if (deletes(p).length) wrong.push(`${role}: nothing is deleted`);
+      });
+    } catch (err) { wrong.push(`${role}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `DS5 (story AC-12; ${SAFETY_ADR} Amendment 2, items 1 and 4; guide, "A lock that refuses"): ${wrong.join('; ')}`);
+});
+
+test('DS6: Fido\'s delete, sent while the page read safety off, is out when safety comes on and the new check hides "Delete Fido…": the card stays, and the panel its answer brings, a lock refusal or a 500, stands till Esc, which puts focus on the title', async () => {
+  const wrong = [];
+  const name = 'Fido';
+  const lock = refused(409, 'firmware-node', { input: 'node' });
+  const answers = [
+    { what: 'refused firmware-node', answer: lock },
+    { what: 'a 500', answer: R500 },
+  ];
+  for (const v of answers) {
+    const G = makeGraph();
+    const h = hold();
+    const recheck = relock('owner', 3);
+    try {
+      // The check and the card's dry run answer would-delete; the check the word's re-read sends meets the lock.
+      await withPage({ at: nodePath('tk-fido'), graph: G, safety: unlocked('owner', { version: 1, recheck }), answers: { dry: [fidoWouldDelete(G), fidoWouldDelete(G), lock], delete: h } }, async (p) => {
+        recheck.p = p;
+        const card = await openCard(p, name, `DS6 ${v.what}`);
+        assert(card && buttonNamed(card, fill(W().CH59, { name })), `DS6 ${v.what}: guard: the press opens the confirm card, with "${fill(W().CH59, { name })}" (CH59); got ${show(card && flat(vtext(card)))}`);
+        await confirm(p, name, `DS6 ${v.what}`);
+        assert(deletes(p).length === 1, `DS6 ${v.what}: guard: "${fill(W().CH59, { name })}" sent the delete, once; got ${deletes(p).length}`);
+        await resafe(p, { role: 'owner', version: 2, recheck });
+        const followed = await until(p, () => dries(p).length >= 3 && !controlOf(p.env.tree, name));
+        assert(followed, `DS6 ${v.what}: guard: safety comes on (version 2), the page reads the word again and the new check hides "${fill(W().CH14, { name })}"; got ${dries(p).length} dry runs, the title row ${show(titleRow(p.env.tree) && flat(vtext(titleRow(p.env.tree))))}`);
+        if (!confirmCard(p.env.tree)) wrong.push(`${v.what}: the card stays while its delete is out, as the new check hides its control (${SAFETY_ADR} Amendment 2, item 2)`);
+        h.release(v.answer);
+        await until(p, () => !!panelOf(p.env.tree), 4);
+        const panel = panelOf(p.env.tree);
+        if (!panel) { wrong.push(`${v.what}: the delete's answer decides, and its panel stands in the card's place, with the control gone (${SAFETY_ADR} Amendment 2, items 1 and 2); the page reads ${show(flat(vtext(p.env.tree)).slice(0, 300))}`); return; }
+        if (panel.title !== fill(W().CH50[0], { name })) wrong.push(`${v.what}: under the card's title, "${fill(W().CH50[0], { name })}" (CH50); got ${show(panel.title)}`);
+        if (v.answer === lock) {
+          const lw = lockPanelWrong(panel.alert, fill(words('CH339')[0], { name }), { role: 'owner', ch340: true });
+          if (lw) wrong.push(`${v.what}: CH339's first form, then CH340, then CH330: ${lw}`);
+        } else if (!panel.words.includes(W().CH52) || !buttonNamed(panel.alert, W().X33[0])) wrong.push(`${v.what}: CH52 with "${W().X33[0]}"; got ${show(panel.words)}`);
+        const ew = await escToTitle(p, name, panel);
+        if (ew) wrong.push(`${v.what}: ${ew}`);
+        if (deletes(p).length !== 1) wrong.push(`${v.what}: one delete in all; got ${deletes(p).length}`);
+      });
+    } catch (err) { wrong.push(`${v.what}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `DS6 (story AC-12; ${SAFETY_ADR} Amendment 2, items 1, 2 and 4): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

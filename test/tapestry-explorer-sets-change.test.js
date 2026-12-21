@@ -112,6 +112,23 @@
  *        while the page read safety off, and never for one sent while it read safety on
  *
  * EXPECTED NOW (review round 1, before its fixes): SS5 fails at the panel, which reads CH54 with the code under CH53.
+ *
+ * Story 3's review round 2 (findings 15 and 16; ADR firmware-safety-switch/0003 Amendment 2) adds two cases whose
+ * switch really moves: the safety value turns locked with its version raised, and the tab follows, reading
+ * list-set-links again, which then answers deleteRefused firmware-node for firmware breeds:
+ *   SS6  firmware breeds' dry run, sent while the page read safety off, refused firmware-node; recheck() turns safety on
+ *        (version 2) and "Delete firmware breeds…" goes; the card's panel still stands, CH339's first form, then CH340,
+ *        then CH330 for the owner or CH331 for an admin; Esc closes it, focus goes to the head row, nothing is sent
+ *   SS7  firmware breeds' card, open with safety off and listing what goes, closes when safety comes on (version 2) and
+ *        its control goes; once safety is off again (version 3) no card stands, CH111 reads closed (aria-expanded
+ *        false), no second dry run has gone, and a press sends a new one
+ *   SS8  firmware breeds' delete, out when safety comes on (version 2) and its control goes: the card stays until the
+ *        answer, which decides (Amendment 2 item 2): a 500's panel, CH50 over CH52, stands until Esc, which puts focus
+ *        on the head row; deleted closes the card with CH126 and focus on the head row
+ *
+ * EXPECTED NOW (review round 2, before its fixes): SS6 fails at the panel, gone once the re-read answered; SS7 fails at
+ * the card, which comes back holding its first dry run's list when safety goes off again; SS8 fails at the card, hidden
+ * while its delete is out.
  */
 
 const fs = require('fs');
@@ -1910,6 +1927,125 @@ test('SS5: a set\'s dry run refused firmware-node reads, under CH50, CH339\'s fi
     } catch (err) { wrong.push(`${v.what}: ${firstLine(err.message)}`); }
   }
   assert(wrong.length === 0, `SS5 (story AC-12; ${SAFETY_ADR} § 5, "ChangeFailure ... firmware-node: CH339"): ${wrong.join('; ')}`);
+});
+
+// ── SS6 and SS7: a lock refusal's card stays, and any other card closes with its control (review round 2) ─────────
+
+/** Safety read on, as FirmwareSafetyProvider's re-read answers once the switch is on: locked, at `version`. */
+const lockedAt = (role, version) => ({ role, locked: true, on: true, version });
+
+test('SS6: firmware breeds\' dry run refused firmware-node while the page read safety off; the re-read turns safety on and "Delete firmware breeds…" goes, but the panel stands, CH339 then CH340 then CH330 or CH331, until Esc, which puts focus on the head row', async () => {
+  const wrong = [];
+  const name = 'firmware breeds';
+  const sentence = fill(words('CH339')[0], { name });
+  for (const role of ['owner', 'admin']) {
+    const G = safetyOffGraph();
+    let page = null;
+    // recheck() does what FirmwareSafetyProvider's re-read does: the switch is on, so the value turns locked at version
+    // 2, and list-set-links, read again as the tab follows, refuses firmware breeds' delete.
+    const recheck = () => {
+      recheck.calls.push([]);
+      G.sets.get('tk-fw').refused = 'firmware-node';
+      page.setSafety(lockedAt(role, 2));
+    };
+    recheck.calls = [];
+    try {
+      await withPage({ at: SETS, graph: G, role, safety: unlocked(role, { recheck, version: 1 }), answers: { dry: refused(409, 'firmware-node', { input: 'set' }) } }, async (p) => {
+        page = p;
+        await openDelete(p, name, `SS6 ${role}`);
+        await calm(p);
+        await calm(p);
+        if (recheck.calls.length !== 1) wrong.push(`${role}: guard: recheck() is called once, since the page had read safety off; got ${recheck.calls.length}`);
+        if (kinds(p, 'links').length !== 2) wrong.push(`${role}: guard: the tab follows the new version and reads list-set-links again; got ${kinds(p, 'links').length} reads`);
+        if (deleteOf(p.env.tree, name)) wrong.push(`${role}: guard: "${fill(W().CH111, { name })}" goes once the new read refuses the delete`);
+        const panel = panelOf(p.env.tree);
+        if (!panel || panel.title !== fill(W().CH50[0], { name })) { wrong.push(`${role}: the card's panel still stands under "${fill(W().CH50[0], { name })}" (CH50) after the re-read answers and the control goes (${SAFETY_ADR} Amendment 2 item 1); got ${show(panel && panel.words)}`); return; }
+        const lock = followWrong(panel.alert, sentence, { role, sentOff: true });
+        if (lock) wrong.push(`${role}: ${lock}`);
+        const place = confirmCard(p.env.tree);
+        await key(p, place, 'Escape', 'the panel\'s place');
+        if (confirmCard(p.env.tree) || panelOf(p.env.tree)) wrong.push(`${role}: Esc closes the card`);
+        if (!focusedOn(p, isHead)) wrong.push(`${role}: focus goes to the head row, since "${fill(W().CH111, { name })}" is not drawn (${SAFETY_ADR} Amendment 2 item 4); got ${show(lastFocus(p) && { type: lastFocus(p).type, className: lastFocus(p).props.className })}`);
+        if (writes(p).length !== 1 || kinds(p, 'delete').length) wrong.push(`${role}: nothing is sent after the one dry run; got ${show(writes(p).map((c) => c.kind))}`);
+      });
+    } catch (err) { wrong.push(`${role}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `SS6 (story AC-12; ${SAFETY_ADR} Amendment 2 items 1 and 4; guide, "A lock that refuses"): ${wrong.join('; ')}`);
+});
+
+test('SS7: firmware breeds\' card, open with safety off, closes when safety comes on and its control goes: once safety is off again no card stands, CH111 reads closed, no second dry run has gone, and a press sends a new one', async () => {
+  const wrong = [];
+  const name = 'firmware breeds';
+  const G = safetyOffGraph();
+  try {
+    await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+      await openDelete(p, name, 'SS7');
+      const card = confirmCard(p.env.tree);
+      if (!card || !hasText(card, W().CH58)) { wrong.push(`guard: the press opens the confirm card, which lists what goes, then CH58; got ${show(card && flat(vtext(card)))}`); return; }
+      G.sets.get('tk-fw').refused = 'firmware-node';
+      await resafe(p, lockedAt('owner', 2));
+      await calm(p);
+      if (deleteOf(p.env.tree, name)) wrong.push(`guard: "${fill(W().CH111, { name })}" goes once safety is on and the new read refuses the delete`);
+      if (confirmCard(p.env.tree)) wrong.push('the card goes with its control as safety comes on');
+      G.sets.get('tk-fw').refused = null;
+      await resafe(p, unlocked('owner', { version: 3 }));
+      await calm(p);
+      const after = confirmCard(p.env.tree);
+      if (after) wrong.push(`no card stands once safety is off again: it closed with its control and holds no old dry run (${SAFETY_ADR} Amendment 2 item 3); got ${show(flat(vtext(after)))}`);
+      const control = deleteOf(p.env.tree, name);
+      if (!control) { wrong.push(`guard: "${fill(W().CH111, { name })}" is back once safety is off again`); return; }
+      if (String(control.props['aria-expanded']) !== 'false') wrong.push(`"${fill(W().CH111, { name })}" reads closed (aria-expanded false); got ${show(control.props['aria-expanded'])}`);
+      if (kinds(p, 'dry').length !== 1) wrong.push(`no second dry run until a press; got ${kinds(p, 'dry').length}`);
+      await press(p, control, `"${fill(W().CH111, { name })}"`);
+      if (kinds(p, 'dry').length !== 2) wrong.push(`a press sends a new dry run; got ${kinds(p, 'dry').length} in all`);
+      const again = confirmCard(p.env.tree);
+      if (!again || !hasText(again, W().CH58)) wrong.push(`the press opens the card on the new dry run's answer; got ${show(again && flat(vtext(again)))}`);
+      if (kinds(p, 'delete').length) wrong.push('nothing is deleted');
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `SS7 (story AC-5; ${SAFETY_ADR} Amendment 2 item 3; review round 2, finding 16): ${wrong.join('; ')}`);
+});
+
+test('SS8: firmware breeds\' delete, out when safety comes on and its control goes: the card stays until the answer, which decides: a 500\'s panel stands until Esc puts focus on the head row; deleted closes the card with CH126', async () => {
+  const wrong = [];
+  const name = 'firmware breeds';
+  const gone = ok({ set: { tapestryKey: 'tk-fw', name, address: null, parents: [] }, outcome: 'deleted', counts: { nodes: 1, tags: 3, relationships: 1 }, change: null });
+  for (const what of ['a 500', 'deleted']) {
+    const G = safetyOffGraph();
+    const out = hold();
+    try {
+      await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }), answers: { delete: out } }, async (p) => {
+        await openDelete(p, name, `SS8 ${what}`);
+        const del = confirmCard(p.env.tree) && filled(confirmCard(p.env.tree))[0];
+        if (!del) { wrong.push(`${what}: guard: the confirm card offers "${fill(W().CH59, { name })}" (CH59)`); return; }
+        await press(p, del, 'CH59');
+        if (kinds(p, 'delete').length !== 1) wrong.push(`${what}: guard: CH59 sends the delete; got ${kinds(p, 'delete').length}`);
+        G.sets.get('tk-fw').refused = 'firmware-node';
+        await resafe(p, lockedAt('owner', 2));
+        await calm(p);
+        if (deleteOf(p.env.tree, name)) wrong.push(`${what}: guard: "${fill(W().CH111, { name })}" goes once safety is on`);
+        if (!confirmCard(p.env.tree)) wrong.push(`${what}: the card stays while its delete is out (${SAFETY_ADR} Amendment 2 item 2)`);
+        if (what === 'deleted') G.sets.delete('tk-fw');
+        out.release(what === 'deleted' ? gone : R500);
+        await calm(p);
+        await calm(p);
+        if (what === 'deleted') {
+          if (confirmCard(p.env.tree)) wrong.push('deleted: the card closes');
+          const want = plain(fill(W().CH126, { name }));
+          if (toastWords(p.env.tree) !== want) wrong.push(`deleted: the toast reads "${want}"; got ${show(toastWords(p.env.tree))}`);
+          if (!focusedOn(p, isHead)) wrong.push('deleted: focus moves to the head row');
+          return;
+        }
+        const panel = panelOf(p.env.tree);
+        if (!panel || panel.title !== fill(W().CH50[0], { name }) || !panel.words.includes(W().CH52)) { wrong.push(`${what}: the answer's panel stands, "${fill(W().CH50[0], { name })}" over "${W().CH52}" (CH52), though the control has gone; got ${show(panel && panel.words)}`); return; }
+        await key(p, confirmCard(p.env.tree), 'Escape', 'the panel\'s place');
+        if (confirmCard(p.env.tree)) wrong.push(`${what}: Esc closes the card`);
+        if (!focusedOn(p, isHead)) wrong.push(`${what}: focus goes to the head row, since "${fill(W().CH111, { name })}" is not drawn (${SAFETY_ADR} Amendment 2 item 4)`);
+        if (kinds(p, 'delete').length !== 1) wrong.push(`${what}: nothing more is sent; got ${kinds(p, 'delete').length} deletes`);
+      });
+    } catch (err) { wrong.push(`${what}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `SS8 (${SAFETY_ADR} Amendment 2 items 2 and 4; review round 2, finding 17's rule): ${wrong.join('; ')}`);
 });
 
 async function run() {

@@ -238,6 +238,17 @@ Review round 1 (`engineering-team/reviews/firmware-safety-switch/3-explorer-swit
 
 Findings 6 and 10 are recorded as deviations in the story; findings 5 (the browser check), 11 (the Deviations section), 12 (left as the ADR fixes `groupView`) and 14 (recorded only) need no case.
 
+## Cases from the review (round 2)
+
+Review round 2 (the same review file, `## Round 2`) asked for changes. The owner chose to have the findings fixed, tests first. ADR 0003 Amendment 2, for the owner to ratify at the Review gate, sets the rule. Every case's `recheck` really turns safety on: after a timer it sets the safety value locked with its `version` raised, the page follows, and a guard checks that the control has gone before anything else is asserted. Each case failed at 4261147d1 for the missing behaviour.
+
+- **Finding 15 → RS8, DS5, SS6, PS-P8** (Amendment 2 items 1 and 4). The concept's, a word's, a set's (Sets tab) and a property's delete card: a dry run sent while the page read safety off is refused by a firmware lock, and the re-read comes back on. The card and its lock panel still stand: the sentence, CH340, then CH330 for the owner or CH331 for an admin. Esc then closes it and puts focus on a place still drawn: the concept's title, the word's title, the Sets card's head, or the Properties card's head. Nothing more is sent. DS5 also covers the word's re-read: refreshWord, then a new check that hides "Delete {name}…".
+- **Item 2 → RS9, DS6, SS8, PS-P9** (finding 17 for PS-P9). A delete held unanswered when safety comes on: the card stays while its delete is out. Its answer decides. A lock refusal shows its panel, and a 500 shows its own panel (CH52 with "Try again"), each staying until Esc. A deletion moves on as it does today; PS-P9 checks the CH185 toast and focus on the card's head.
+- **Finding 16 → SS7** (item 3). A set's card on the Sets tab, open with safety off, closes when safety comes on. Once safety is off again, no card stands, the control reads closed, and no second dry run is sent until a press.
+- **Item 3 → PS-P10.** A property's card that was never kept (reading, asking to confirm, or showing a 500 from its dry run) closes with its control and moves no focus.
+
+The delete-node and rename-delete-concept suites' `attachRefs` now clear a ref whose element has left the tree, as the properties suite's did in round 1.
+
 ## Edge cases
 
 - [x] An answer to the switch's GET that arrives after a newer GET started is dropped. Covered by SG10's sequence.
