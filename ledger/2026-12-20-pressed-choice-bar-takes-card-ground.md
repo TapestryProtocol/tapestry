@@ -3,8 +3,8 @@
 **Id:** 2026-12-20-pressed-choice-bar-takes-card-ground
 **Type:** docs
 **Opened:** 2026-12-20 (`tapestry-explorer-read` #10, a bug found in the Light and Dark check of PR #527)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-21, by the design-guide PR that names the ground of each skeleton bar: the Skeleton, Choice button and Graph picker pieces, the colour table, the token block, and Contrast rows 73 to 75
 
 The design guide's Choice button piece puts a 24 by 12 px skeleton bar in a choice's count place while the count reads (`product-team/guides/tapestry-explorer-design-guide.md:807`), and its pressed choice has the ground `--surface-muted` (`:805`). Its Skeleton piece draws every bar in `--surface-muted` and says that bars stand on a card only (`:950`). A pressed choice's bar therefore stood on its own colour, at 1.00:1 in Light and in Dark, and could not be seen. Story `tapestry-explorer-read` #10 fixed it: the bar inside a pressed choice takes `--surface-card` (`ui/src/pages/explorer/explorer.css`, the rule after `.explorer .explorer-choice[aria-pressed="true"]`). That is the unpressed bar's two colours swapped, at the same contrast as the guide's row 60 (1.14:1 in Light, 1.36:1 in Dark).
 

@@ -3,8 +3,8 @@
 **Id:** 2026-12-20-picker-pointed-bar-takes-button-outline
 **Type:** docs
 **Opened:** 2026-12-20 (`tapestry-explorer-read` #11, the fix for OPEN.md row `2026-12-20-picker-pointed-row-bar-unseen`)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-21, by the design-guide PR that names the ground of each skeleton bar: the Skeleton, Choice button and Graph picker pieces, the colour table, the token block, and Contrast rows 73 to 75
 
 While the graph picker reads the list of graphs, the design guide's Graph picker piece puts a 24 by 12 px skeleton bar in place of each count (`product-team/guides/tapestry-explorer-design-guide.md:1267`). The kind a reader points at takes the selection tint (`:1262`, and the colour table at `:169`). The guide's Skeleton piece draws every bar in `--surface-muted` and says that bars stand on a card only (`:950`). So the pointed-at kind's bar stood on the tint at 1.01:1 in Light (1.22:1 in Dark), and in Light it could not be seen. Story `tapestry-explorer-read` #11 fixed it: that bar takes `--button-outline`, the design system's neutral 10% shade (`ui/src/pages/explorer/explorer.css`, the rule after `.explorer .explorer-picker-kind-active`). Over the tint it stands 1.25:1 in Light, above the guide's row 60, and 1.36:1 in Dark, equal to row 60 within rounding. The story's Deviations give the other tokens it weighed.
 
