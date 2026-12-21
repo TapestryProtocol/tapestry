@@ -127,7 +127,8 @@ export default function PropertiesTable() {
   // Decision 54 (ADR firmware-safety-switch/0003 § 4): the gate for a form that is already open.
   const formsStay = !!(facts && author) && propertiesWriter({ role, authorAs: author.as, firmware: facts.firmware === true, locked: false }) === 'controls';
   const models = useMemo(() => (controls ? propertyRows(read.rows, facts) : {}), [controls, read.rows, facts]);
-  const groups = useMemo(() => (controls ? facts.properties.filter((p) => p.type === 'object' && Array.isArray(p.path)).sort(byPath).map((p) => ({ property: p.property, name: p.name })) : []), [controls, facts]);
+  // The add form's "where it goes" (CH171) is the open form's, so it takes the form's gate (decision 54).
+  const groups = useMemo(() => (formsStay ? facts.properties.filter((p) => p.type === 'object' && Array.isArray(p.path)).sort(byPath).map((p) => ({ property: p.property, name: p.name })) : []), [formsStay, facts]);
   // A choice or a stop on its way (ADR 0016 Decision 8): { key, kind: 'choose' | 'stop', source, rowsAt }, held until the
   // reads after its answer land (rowsAt, the rows drawn when the answer came); and the refusal at the top of the card.
   const enumerate = useChange(ENUMERATE);
@@ -162,7 +163,11 @@ export default function PropertiesTable() {
     if (to.kind === 'add') node = addControl.current;
     else if (to.kind === 'head') node = head.current;
     else node = COPIES.map((c) => ctl.current.get([to.kind, to.key, c].join(String.fromCharCode(0)))).find((n) => n && n.offsetParent) || null;
-    if (node) { focusTo.current = null; node.focus(); }
+    // A form kept open while safety came back on (decision 54) closes with no control drawn to return to: the card's
+    // head takes focus, as ConceptHead's title does. The target is used up either way, so no control drawn later takes it.
+    if (!node) node = head.current;
+    focusTo.current = null;
+    if (node) node.focus();
   });
   const isOpen = (kind, key) => !!open && open.kind === kind && open.key === key;
   const isGoing = (key) => !!going && going.key === key;
@@ -388,6 +393,11 @@ export default function PropertiesTable() {
     return own;
   }, [link, openListFromTable, concept.key, name, rows, view, spec, controls, models, open, going]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A confirm card closes when its control goes, as a word's does, so it never comes back holding an old dry run (story
+  // firmware-safety-switch #3, review round 1; ADR firmware-safety-switch/0003 § 4).
+  useEffect(() => {
+    if (!controls && open && open.kind === 'delete') setOpen(null);
+  }, [controls, open]);
   // A row's card, in a row of its own under the property's row (Decision 6), its one cell spanning every column.
   const rowAfter = open && open.kind !== 'add' && (open.kind === 'delete' ? controls : formsStay) ? (row, colSpan) => {
     if (row.tapestryKey !== open.key) return null;

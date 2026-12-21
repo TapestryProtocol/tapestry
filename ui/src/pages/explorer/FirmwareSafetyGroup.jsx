@@ -19,9 +19,11 @@ import { useFirmwareSafety } from './FirmwareSafetyContext';
  *
  * Focus: the confirm's title takes focus when the confirm opens. "Keep safety on", or Esc while the confirm asks, closes
  * it and puts focus back on the switch; that Esc calls preventDefault(), so the menu stays open and the next Esc closes
- * it. A disabled control loses focus, so when a change answers, the switch takes focus back (Amendment 1, item 7). When
- * the group mounts or openRequest rises past focusHandled (openSwitch(), LockLine's CH330), the switch takes focus and
- * the request is recorded, so a later open by the account button moves no focus.
+ * it. The menu closing any other way (a click outside, the account button) unmounts the group, which closes a confirm
+ * still asking, so it never comes back with the menu. A disabled control loses focus, so when a change answers, the
+ * switch takes focus back (Amendment 1, item 7). When the group mounts or openRequest rises past focusHandled
+ * (openSwitch(), LockLine's CH330), the switch takes focus and the request is recorded, so a later open by the account
+ * button moves no focus.
  */
 export default function FirmwareSafetyGroup() {
   const safety = useFirmwareSafety();
@@ -48,6 +50,10 @@ export default function FirmwareSafetyGroup() {
   useEffect(() => {
     if (asking && titleRef.current) titleRef.current.focus();
   }, [asking]);
+
+  // The menu's close takes the confirm with it: when the group leaves the page, a confirm still asking closes and safety
+  // stays on. keep() leaves a change already sending alone.
+  useEffect(() => () => keep(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // When a change answers, focus goes back to the switch, unless the reader has moved it out of the group since.
   const wasOut = useRef(out);

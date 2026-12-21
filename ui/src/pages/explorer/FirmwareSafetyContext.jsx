@@ -8,8 +8,9 @@ import { changeAsked, changeDone, changeKept, changeSent, gateStatus, locked as 
  *
  * FirmwareSafetyProvider reads the switch when `active` turns true, again as each Explorer page opens (a change of
  * location.pathname), and on recheck(). A re-read keeps the state drawn until it answers, and an answer that arrives
- * after a newer read started is dropped. It sends the owner's PUT on confirm(), at once for a press that asks no confirm
- * (turning safety on), and on "Try again", one call at a time. A 401 or a 403 goes to onReadStatus, as every read's does.
+ * after a newer read started, or after a PUT answered, is dropped. It sends the owner's PUT on confirm(), at once for
+ * a press that asks no confirm (turning safety on), and on "Try again", one call at a time. A 401 or a 403 goes to
+ * onReadStatus, as every read's does.
  * explorerSafety holds every rule; this file only sends the calls and keeps the state.
  *
  * The value: the state (status, on, version, change, failure), `locked`, `role`, and ask(to), keep(), confirm(),
@@ -96,9 +97,11 @@ export function FirmwareSafetyProvider({ active = true, role = null, onReadStatu
     if (sending.current) return;
     sending.current = true;
     lastTo.current = to;
-    // The PUT answers with the switch as the graph now holds it, so a read sent before it answers from before it.
+    // The PUT answers with the switch as the graph now holds it, so a read sent before it answers from before it. A read
+    // sent while it is out may too, so its answer drops every read still out.
     readSeq.current += 1;
     const answer = await call({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: to }) });
+    readSeq.current += 1;
     sending.current = false;
     if (!mounted.current) return;
     const gate = gateStatus(answer);

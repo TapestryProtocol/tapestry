@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { lockFollow } from '@tapestry/explorerSafety';
 import { WORDS } from '@tapestry/explorerWords';
-import { Runs, boldWords } from './ChangeFailure';
+import { Runs, boldWords } from './Runs';
 import { useFirmwareSafety } from './FirmwareSafetyContext';
 
 /**

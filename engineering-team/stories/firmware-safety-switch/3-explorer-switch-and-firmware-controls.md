@@ -130,6 +130,18 @@ The design addition this story waits on. Missing:
 - **Drawings:** the menu with the switch, for the owner and for an admin, in Light and Dark and narrow; the confirm; a firmware concept's page with safety off and with safety on; relationship type's sets with an element moving.
 - **Story 4's two pieces**, the load-bearing confirm card and "Restore firmware's version", worded in the same addition.
 
+## Deviations
+
+**Ratified at the Architecture gate** (ADR 0003, deviations (a) and (b)):
+- **CH4 waits on story `tapestry-explorer-change` #17.**
+- **AC-4's narrow limit.** If the switch read fails while safety is off on the server, switch-following rows show what the server takes.
+
+**For the owner to ratify at the next gate:**
+- **The menu's `openSignal` is passed in every gate state**, not only for the owner and an admin, as ADR § 2 has it. Swapping it on a change of role would itself count as a change and open the menu. It rises only from an open gate's pages.
+- **"Try again" after a failed turn-off** shows the confirm again, briefly, in its sending form ("Turning safety off…") until the answer comes. CH325's second form is the only place the design gives those words.
+- **On the concept page, decision 54 keeps open** the rename form, the Properties add form, an open row card and the values chooser: what the reader types or chooses into. A delete confirm still closes with its control, as on an element's page. When a kept rename form is cancelled while Rename is locked away, focus goes to the concept's title.
+- **An already-gone delete answer's `firmware`** is worked out when the answer is given, from the installed-firmware list as it is then, since no change entry records it.
+
 ## Linked artifacts
 
 - ADR: [`engineering-team/decisions/firmware-safety-switch/0003-explorer-follows-firmware-safety.md`](../../decisions/firmware-safety-switch/0003-explorer-follows-firmware-safety.md)

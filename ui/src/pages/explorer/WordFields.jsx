@@ -297,6 +297,14 @@ export default function WordFields({ nodeKey, data, seen, check, onReadStatus, r
   const [open, setOpen] = useState(null);
   const isOpen = !!open && open.seen === seen && may;
   useEffect(() => { if (open && open.seen !== seen) setOpen(null); }, [open, seen]);
+  // A change of firmware safety never closes the edit, nor anything in it (decision 54; ADR firmware-safety-switch/0003
+  // § 4): it keeps the answer it holds where a new one would close something, no edit or a name that could change and
+  // can't. Otherwise it takes the new answer in place, as one of firmware's elements does once safety goes off (story
+  // AC-5), and what was typed stays.
+  const follows = isOpen && edit.control && section !== open.answer && (edit.form.renamable || !open.form.renamable);
+  useEffect(() => {
+    if (follows) setOpen((o) => (o ? { ...o, answer: section, form: edit.form } : o));
+  }, [follows, section, locked]); // eslint-disable-line react-hooks/exhaustive-deps
   // CH258 after a save whose stored Tapestry JSON could not be built: its form, and the name it was saved as.
   const [unbuilt, setUnbuilt] = useState(null);
   const unbuiltId = useId();

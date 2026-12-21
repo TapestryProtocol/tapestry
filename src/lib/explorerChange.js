@@ -156,7 +156,9 @@
  * Story firmware-safety-switch #3 (ADR firmware-safety-switch/0003 §§ 3 to 5 and 7) has the firmware branches follow
  * firmware safety. conceptControls, propertiesWriter, descriptionOffer and sectionEdit take `locked`, which defaults to
  * true, so a firmware fact hides a control only while safety is on; deleteShown shows the control for a load-bearing
- * refusal; CH332 to CH338 stand in the seven retired sentences' places.
+ * refusal; CH332 to CH338 stand in the seven retired sentences' places. deleteOutcome (and with it conceptDeleteOutcome)
+ * and setOutcome keep a refusal's `lock`, useChange's { code, sentOff }, so the confirm card's panel draws the lock
+ * sentence (review round 1; ADR § 5).
  *
  * The problem lines are the design guide's table. src/lib/explorerWords.js holds the same sentences as PROBLEM_LINES for
  * the words test; both are held to the guide by test/tapestry-explorer-change-lib.test.js (CL8, CW3). The limit words,
@@ -696,13 +698,16 @@ function firstConcept(data) {
   return c ? { concept: c.concept, name: typeof c.name === 'string' ? c.name : null } : null;
 }
 
+/** A refusal with the `lock` useChange gave its answer, when it gave one (firmware-safety-switch #3, ADR § 5). */
+const withLock = (r, a) => (isObject(a.lock) ? { ...r, lock: a.lock } : r);
+
 /** What a dry run's or a delete's answer means (Decision 5), from answerOf's reading; never the operation's words. */
 function deleteOutcome(answer) {
   const a = isObject(answer) ? answer : { kind: 'unreached' };
   if (a.kind === 'gate') return { kind: 'gate', status: a.status };
   if (a.kind === 'held') return Array.isArray(a.concepts) ? { kind: 'held', concepts: a.concepts } : { kind: 'held' };
   if (a.kind === 'unreached') return { kind: 'unreached' };
-  if (a.kind !== 'done') return { kind: 'refused', code: typeof a.code === 'string' ? a.code : null };
+  if (a.kind !== 'done') return withLock({ kind: 'refused', code: typeof a.code === 'string' ? a.code : null }, a);
   const d = isObject(a.data) ? a.data : {};
   if (d.outcome === 'would-delete') return { kind: 'confirm', data: d };
   if (d.outcome === 'blocked') {
@@ -968,7 +973,7 @@ function setOutcome(answer) {
   if (a.kind === 'refused') {
     const r = { kind: 'refused', code: a.code };
     if (typeof a.input === 'string') r.input = a.input;
-    return r;
+    return withLock(r, a);
   }
   const d = a.kind === 'done' && isObject(a.data) ? a.data : null;
   if (!d) return { kind: 'refused', code: null };
