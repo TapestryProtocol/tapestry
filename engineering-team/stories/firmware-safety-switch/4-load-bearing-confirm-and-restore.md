@@ -131,5 +131,5 @@ The story, then the ADR (which picks the membership's way back), then a small de
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/firmware-safety-switch/0004-load-bearing-confirm-and-restore.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/firmware-safety-switch/4-load-bearing-confirm-and-restore.test-plan.md`
 - Review: (filled in after Review phase)

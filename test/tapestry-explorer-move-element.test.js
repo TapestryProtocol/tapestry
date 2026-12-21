@@ -87,6 +87,40 @@
  * FirmwareSafetyContext.jsx, which a case that passes a safety value loads. Once it loads, MV6 fails at CH334 and MS1
  * at the missing re-read; MS2 then passes as a guard, since the move follows list-element-moves already (ADR
  * firmware-safety-switch/0003, branch 8). Every other case passes, run with no safety value.
+ *
+ * Story firmware-safety-switch #4 (Loom A12.15.d), a membership's way back
+ * (engineering-team/stories/firmware-safety-switch/4-load-bearing-confirm-and-restore.md; ADR
+ * firmware-safety-switch/0004 § 5c and Amendment 1 items 1 and 2; plan 4-load-bearing-confirm-and-restore.test-plan.md;
+ * design guide, "Story 4: a membership's way back", decisions 73 and 76; words CH355, CH356). The fake fetch now also
+ * serves /api/tapestry/lifecycle/ and one more kind:
+ *   - 'edits'        GET  lifecycle/firmware-edits   for ?node=tk-rover, a missing HAS_ELEMENT into Rover from each set
+ *                                                    firmware puts it in (G.firmware) that does not hold it now, with
+ *                                                    from.concept; empty by default, so every case above reads as before
+ * makeGraph(o) takes o.lines (Rover's concepts, dog, pet and word by default), o.into (more sets that hold Rover),
+ * o.takes (list-node-concepts answers takesMemberships true, so the card's place controls and CH241 show) and o.firmware.
+ * The fake also holds the concept relationship type, with its superset "relationship types" and the sets "core
+ * relationship types", "class relationship types" and "symmetric relationship types", and breed with "working breeds".
+ * In these cases Rover stands for one of firmware's words: firmware puts it in "class relationship types", and this
+ * graph moved it to "core relationship types". WordConcepts gets the edits answer through the page's own read (the
+ * fake's 'edits' kind), as its prop `firmwareEdits`, so the read's wiring is tested with it.
+ *   MB1  for the owner, safety off: CH355 under relationship type's line, a p in that line after its sentence, naming
+ *        "class relationship types"; then "Move it back" (CH356), a button type="button" named CH356's second string,
+ *        reading as closed; with takesMemberships and relationship type the one concept, CH355 stands before CH241
+ *   MB2  the press opens the move card in that line for "core relationship types" (CH128), with "class relationship
+ *        types" chosen: CH129's button reads it, CH130 and the filled CH131 for it; CH356 reads as open; focus as the
+ *        move card's, on CH129's button; Cancel closes it, sends nothing, and focus goes back to CH356
+ *   MB3  CH131 sends move-element { node, from: core's key, to: class's key }; moved: the toast CH132, list-node-concepts
+ *        and the edits read go again, and with the new edits answer empty CH355 and CH356 are gone
+ *   MB4  a line holding Rover directly in two sets of relationship type: CH355, and no CH356
+ *   MB5  no CH355 for an admin (no edits read), nor for the owner when the edits read answers nothing or fails
+ *   MB6  the default context (safety on): CH355 and CH356 still show for the owner
+ *   MB7  a take-out (a missing membership from a set of breed, which is none of Rover's lines) shows nothing in this card
+ *
+ * EXPECTED NOW (Test Design, story 4): no Explorer file reads lifecycle firmware-edits, and WordConcepts takes no
+ * firmwareEdits. MB1 to MB4 and MB6 fail at the missing CH355 ("relationship type's line holds ... (CH355)"), each
+ * stopping there so later cases still run, and each message counts the edits reads sent: 0. MB5 and
+ * MB7 pass now: they ask that nothing show, each paired with a guard that relationship type's line is drawn. Every case
+ * above (MV1 to MV12, MS1, MS2) passes as before: the edits read answers empty for them, and today's page sends none.
  */
 
 const fs = require('fs');
@@ -105,6 +139,10 @@ const SAFETY_CONTEXT = path.join(EXPLORER, 'FirmwareSafetyContext.jsx');
 const SAFETY_ADR = 'ADR firmware-safety-switch/0003';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
+// Story firmware-safety-switch #4: the page's edits read (plan, "The pages").
+const LIFECYCLE_API = '/api/tapestry/lifecycle/';
+const EDITS_PATH = '/api/tapestry/lifecycle/firmware-edits';
+const RESTORE_ADR = 'ADR firmware-safety-switch/0004';
 const NL = String.fromCharCode(10);
 const AUTHOR = '3c'.repeat(32);
 const CONCEPTS = '/explorer/concepts';
@@ -157,6 +195,10 @@ function W() {
   // CH135 retires with firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 7): CH334 stands in its place.
   for (let n = 127; n <= 136; n++) if (n !== 135) wCache[`CH${n}`] = one(`CH${n}`);
   for (const id of ['CH330', 'CH331', 'CH334', 'CH340']) wCache[id] = one(id);
+  // Story firmware-safety-switch #4: the way back (CH355, CH356) and the last concept's line it stands before (CH241).
+  wCache.CH241 = one('CH241');
+  wCache.CH355 = one('CH355');
+  wCache.CH356 = words('CH356');
   return wCache;
 }
 const fill = (template, values) => Object.entries(values).reduce((t, [slot, v]) => t.split(`{${slot}}`).join(String(v)), template);
@@ -170,20 +212,33 @@ const ROVER = { tapestryKey: 'tk-rover', name: 'Rover', address: `39999:${AUTHOR
 const DOG_C = { tapestryKey: 'tk-dog', name: 'dog', key: 'dog' };
 const PET_C = { tapestryKey: 'tk-pet', name: 'pet', key: 'pet' };
 const WORD_C = { tapestryKey: 'tk-word', name: 'word', key: 'word' };
+// Story firmware-safety-switch #4: relationship type, whose sets firmware puts its words in, and breed, which is none
+// of Rover's lines (a membership into it that is missing is a take-out, the restore's, not the card's).
+const REL_C = { tapestryKey: 'tk-reltype', name: 'relationship type', key: 'relationshipType' };
+const BREED_C = { tapestryKey: 'tk-breed', name: 'breed', key: 'breed' };
 const SETS = [
   ['tk-dogs-superset', 'dogs', DOG_C, true], ['tk-working', 'working dogs', DOG_C], ['tk-herding', 'herding dogs', DOG_C],
   ['tk-show-dogs', 'show dogs', DOG_C], ['tk-fw-breeds', 'firmware breeds', DOG_C], ['tk-kennel', 'kennel', DOG_C],
   ['tk-pets-superset', 'pets', PET_C, true], ['tk-lap-pets', 'lap pets', PET_C],
   ['tk-words-superset', 'words', WORD_C, true],
+  ['tk-reltypes-superset', 'relationship types', REL_C, true], ['tk-core-rt', 'core relationship types', REL_C],
+  ['tk-class-rt', 'class relationship types', REL_C], ['tk-symmetric-rt', 'symmetric relationship types', REL_C],
+  ['tk-breeds-superset', 'breeds', BREED_C, true], ['tk-working-breeds', 'working breeds', BREED_C],
 ];
 /** The sets the read lets nothing leave (firmware's) or offers nowhere from (kennel), and offers as no to. */
 const FIXED = { 'tk-fw-breeds': 'firmware-membership' };
 const STUCK = ['tk-kennel'];
 
-function makeGraph() {
+/**
+ * Rover's graph. With no options it is the one every MV and MS case reads. Story firmware-safety-switch #4's cases pass:
+ * o.lines, Rover's concepts in the page read's order (dog, pet and word by default); o.into, more sets that hold Rover
+ * directly; o.takes, list-node-concepts' takesMemberships true; o.firmware, the sets firmware puts Rover in directly,
+ * which the edits read lists as a missing membership while they don't hold it.
+ */
+function makeGraph(o = {}) {
   const sets = new Map(SETS.map(([key, name, concept, superset]) => [key, { key, name, concept, superset: superset === true }]));
-  const into = new Set(['tk-fw-breeds', 'tk-kennel', 'tk-show-dogs', 'tk-working', 'tk-pets-superset', 'tk-words-superset']);
-  return { sets, into, changes: 0 };
+  const into = new Set(['tk-fw-breeds', 'tk-kennel', 'tk-show-dogs', 'tk-working', 'tk-pets-superset', 'tk-words-superset', ...(o.into || [])]);
+  return { sets, into, changes: 0, lines: o.lines || [DOG_C, PET_C, WORD_C], takes: o.takes === true, firmware: o.firmware || [] };
 }
 const ok = (data) => ({ __status: 200, body: { success: true, data } });
 const refused = (status, code, extra = {}) => ({ __status: status, body: { success: false, error: SECRET, code, ...extra } });
@@ -195,13 +250,13 @@ const byName = (a, b) => (a.superset !== b.superset ? (a.superset ? -1 : 1) : a.
 const setsOf = (G, concept) => [...G.sets.values()].filter((s) => s.concept.tapestryKey === concept).sort(byName);
 const holding = (G, concept) => setsOf(G, concept).filter((s) => G.into.has(s.key));
 function conceptsAnswer(G) {
-  return [DOG_C, PET_C, WORD_C].map((c) => ({ ...c, sets: holding(G, c.tapestryKey).map((s) => ({ tapestryKey: s.key, name: s.name })) }));
+  return G.lines.map((c) => ({ ...c, sets: holding(G, c.tapestryKey).map((s) => ({ tapestryKey: s.key, name: s.name })) }));
 }
 function movesAnswer(G) {
   return {
     node: 'tk-rover',
     refused: null,
-    concepts: [DOG_C, PET_C].map((c) => ({
+    concepts: G.lines.filter((c) => c !== WORD_C).map((c) => ({
       concept: c.tapestryKey,
       superset: setsOf(G, c.tapestryKey).find((s) => s.superset).key,
       moves: holding(G, c.tapestryKey).map((s) => {
@@ -224,29 +279,50 @@ function moveAnswer(G, b) {
 }
 
 // graph describe-section, which an owner's word page reads since edit-a-word (tapestry-explorer-change #20, ADR
-// tapestry-explorer-change/0020 Decisions 3 and 4). Rover's fields read above answers sections {}, so for dog and pet
-// the answer is no-section, and word's key is reserved: no "Edit Rover's fields" control and no line in its place.
-function sectionAnswer(concept) {
-  const c = [DOG_C, PET_C, WORD_C].find((x) => x.tapestryKey === concept);
+// tapestry-explorer-change/0020 Decisions 3 and 4). Rover's fields read above answers sections {}, so for dog, pet and
+// relationship type the answer is no-section, and word's key is reserved: no "Edit Rover's fields" control and no line
+// in its place.
+function sectionAnswer(G, concept) {
+  const c = G.lines.find((x) => x.tapestryKey === concept);
   if (!c) return refused(404, 'unknown-concept', { input: 'concept' });
   const code = c === WORD_C ? 'reserved-key' : null;
   return ok({ node: ROVER, concept: c, keptIn: 'json-tag', whose: 'own', fields: code || 'no-section', rename: code || 'yes', section: null });
 }
 
+// lifecycle firmware-edits for Rover (story firmware-safety-switch #4; plan, "Item shapes"; ADR 0004 Amendment 1 item
+// 1): one relationship item, differs missing, for each set firmware puts Rover in that does not hold it now. A move
+// back puts Rover in it again, so the read then lists nothing (the plan's FR9).
+const EDIT_LAST = { at: '2026-12-20T12:00:00.000Z', by: { role: 'owner', pubkey: AUTHOR }, operation: 'graph move-element', entry: 'tk-change-7' };
+function editsAnswer(G) {
+  const first = G.firmware.filter((k) => !G.into.has(k)).map((k) => {
+    const s = G.sets.get(k);
+    return {
+      kind: 'relationship', type: 'HAS_ELEMENT',
+      from: { address: `39999:${AUTHOR}:${k}`, tapestryKey: k, name: s.name, concept: { tapestryKey: s.concept.tapestryKey, name: s.concept.name } },
+      to: { address: ROVER.address, tapestryKey: ROVER.tapestryKey, name: ROVER.name },
+      differs: 'missing', last: EDIT_LAST,
+    };
+  });
+  return { count: first.length, nodes: 0, relationships: first.length, first, more: 0, wouldAdd: 0 };
+}
+
 function defaultAnswer(G, call) {
   const q = call.query;
-  if (['word', 'nodeConcepts', 'fields', 'moves', 'section'].includes(call.kind) && q.get('node') !== 'tk-rover') return refused(404, 'unknown-node', { input: 'node' });
-  if (call.kind === 'word') return ok({ node: ROVER, pov: POV, concepts: [DOG_C, PET_C, WORD_C].map((c) => ({ tapestryKey: c.tapestryKey, name: c.name })), validationNodes: [], place: { as: 'element', concept: { tapestryKey: 'tk-dog', name: 'dog' } }, relationshipRecord: false, tapestry: false });
-  if (call.kind === 'nodeConcepts') return ok({ node: 'tk-rover', pov: POV, concepts: conceptsAnswer(G), wordTypes: null });
-  if (call.kind === 'fields') return ok({ node: 'tk-rover', pov: POV, header: false, json: 'missing', concepts: [DOG_C, PET_C, WORD_C], sections: {}, schemas: [] });
+  if (['word', 'nodeConcepts', 'fields', 'moves', 'section', 'edits'].includes(call.kind) && q.get('node') !== 'tk-rover') return refused(404, 'unknown-node', { input: 'node' });
+  if (call.kind === 'word') return ok({ node: ROVER, pov: POV, concepts: G.lines.map((c) => ({ tapestryKey: c.tapestryKey, name: c.name })), validationNodes: [], place: { as: 'element', concept: { tapestryKey: 'tk-dog', name: 'dog' } }, relationshipRecord: false, tapestry: false });
+  if (call.kind === 'nodeConcepts') return ok({ node: 'tk-rover', pov: POV, concepts: conceptsAnswer(G), wordTypes: null, ...(G.takes ? { takesMemberships: true } : {}) });
+  if (call.kind === 'fields') return ok({ node: 'tk-rover', pov: POV, header: false, json: 'missing', concepts: G.lines, sections: {}, schemas: [] });
   if (call.kind === 'dry') return refused(409, 'firmware-node', { input: 'node' });
   if (call.kind === 'moves') return ok(movesAnswer(G));
-  if (call.kind === 'section') return sectionAnswer(q.get('concept'));
+  if (call.kind === 'section') return sectionAnswer(G, q.get('concept'));
   if (call.kind === 'move') return moveAnswer(G, call.body || {});
+  if (call.kind === 'edits') return ok(editsAnswer(G));
   return R500;
 }
 
 function kindOf(op, q, method, body) {
+  // Story firmware-safety-switch #4 (plan, "The pages"): the page's edits read, a GET.
+  if (op === 'lifecycle/firmware-edits') return method === 'GET' ? 'edits' : null;
   if (method === 'POST') {
     if (op === 'delete-node') return body && body.dryRun === true ? 'dry' : null;
     return op === 'move-element' ? 'move' : null;
@@ -280,14 +356,16 @@ function makeFetch(G, answers) {
     const raw = typeof input === 'string' ? input : (input && input.url) || String(input);
     const u = new URL(raw, `https://${HOST}`);
     const method = String((init && init.method) || 'GET').toUpperCase();
-    const op = u.pathname.startsWith(GRAPH_API) ? u.pathname.slice(GRAPH_API.length) : null;
+    // A graph operation by its name; a lifecycle one as lifecycle/<name> (story firmware-safety-switch #4).
+    const op = u.pathname.startsWith(GRAPH_API) ? u.pathname.slice(GRAPH_API.length)
+      : u.pathname.startsWith(LIFECYCLE_API) ? `lifecycle/${u.pathname.slice(LIFECYCLE_API.length)}` : null;
     const headers = (init && init.headers) || {};
     const type = typeof headers.get === 'function' ? headers.get('Content-Type') : (headers['Content-Type'] || headers['content-type']);
     let body = null;
     if (init && typeof init.body === 'string') { try { body = JSON.parse(init.body); } catch { body = init.body; } }
     const kind = op && kindOf(op, u.searchParams, method, body);
     if (!kind) { unknown.push(`${method} ${raw}`); throw new TypeError(`the test's fetch serves no address ${method} ${raw}`); }
-    const call = { url: raw, op, kind, query: u.searchParams, method, type: type || null, body, index: calls.length };
+    const call = { url: raw, pathname: u.pathname, op, kind, query: u.searchParams, method, type: type || null, body, index: calls.length };
     calls.push(call);
     let a = routes[kind] ? routes[kind](call) : null;
     if (a === null || a === undefined) a = defaultAnswer(G, call);
@@ -1414,6 +1492,189 @@ test('MS2: with safety off, a membership firmware made whose moves answer no ref
     });
   } catch (err) { wrong.push(firstLine(err.message)); }
   assert(wrong.length === 0, `MS2 (${SAFETY_ADR}, branch 8 follows the server; AC-6): ${wrong.join('; ')}`);
+});
+
+// ── MB1 to MB7: a membership's way back (story firmware-safety-switch #4; ADR firmware-safety-switch/0004 § 5c) ─────
+
+const REL = 'relationship type';
+const CORE = 'core relationship types';
+const CLASS = 'class relationship types';
+/** Rover directly in relationship type's core set, where firmware puts it in the class set: a moved membership. */
+const movedGraph = (o = {}) => makeGraph({ lines: [DOG_C, PET_C, WORD_C, REL_C], into: ['tk-core-rt'], firmware: ['tk-class-rt'], ...o });
+const wayBack = (set = CLASS) => fill(W().CH355, { name: R, set });
+const backLabel = (set = CLASS) => fill(W().CH356[1], { name: R, set });
+/** The deepest visible element in `scope` whose words are `s`. */
+function deepest(scope, s) {
+  const hits = scope ? visibleAll(scope, (x) => flat(vtext(x)) === s) : [];
+  return hits.find((x) => !hits.some((y) => y !== x && contains(x, y))) || null;
+}
+/** CH355's paragraph in `scope`: a p whose words, its buttons aside, are CH355's for `set`. */
+const wayBackLine = (scope, set = CLASS) => (scope ? visibleAll(scope, (x) => x.type === 'p' && flat(vtext(x, isButton)) === wayBack(set))[0] || null : null);
+/** "Move it back" (CH356): the button named CH356's second string for `set`. */
+const backControl = (scope, set = CLASS) => (scope ? buttonsIn(scope).find((b) => nameOf(b) === backLabel(set)) || null : null);
+/** Whether the card shows any of the way back: CH355's words for any set, or a control reading CH356. */
+function wayBackShown(tree) {
+  const card = conceptsCard(tree);
+  if (!card) return false;
+  const tail = W().CH355.split('{set}').pop().trim();
+  return flat(vtext(card)).includes(tail) || buttonsIn(card).some((b) => flat(vtext(b)) === W().CH356[0]);
+}
+const editsSent = (p) => reads(p, 'edits').length;
+/** Wait for CH355 in relationship type's line, and stop the case there, saying so, when it never comes. */
+async function wayBackShows(p, what, set = CLASS) {
+  for (let i = 0; i < 10 && !wayBackLine(lineOf(p.env.tree, REL), set); i += 1) await calm(p);
+  const line = lineOf(p.env.tree, REL);
+  assert(line, `${what}: guard: the card draws relationship type's line`);
+  const l = wayBackLine(line, set);
+  assert(l, `${what}: relationship type's line holds "${wayBack(set)}" (CH355), for the owner, once the edits read lists the membership firmware makes into ${set}; the line reads ${show(flat(vtext(line)))}; edits reads sent: ${editsSent(p)}`);
+  return l;
+}
+
+test('MB1: for the owner, CH355 stands in relationship type\'s line naming firmware\'s set, followed by "Move it back" (CH356); with CH241 under the line, CH355 comes first', async () => {
+  const wrong = [];
+  try {
+    await withPage({ graph: movedGraph(), safety: unlocked('owner') }, async (p) => {
+      const l = await wayBackShows(p, 'MB1');
+      const line = lineOf(p.env.tree, REL);
+      const ps = visibleAll(line, (x) => x.type === 'p');
+      if (ps[0] === l || !(orderOf(line, ps[0]) < orderOf(line, l))) wrong.push('CH355 is a p under the line\'s sentence (X135), not in its place');
+      const b = backControl(line);
+      if (!b) wrong.push(`"${W().CH356[0]}" (CH356) follows CH355, named "${backLabel()}"; the line's controls: ${show(buttonsIn(line).map(nameOf))}`);
+      else {
+        if (flat(vtext(b)) !== W().CH356[0]) wrong.push(`the control reads "${W().CH356[0]}"; got ${show(flat(vtext(b)))}`);
+        if (b.props.type !== 'button') wrong.push(`a button type="button"; got ${show(b.props.type)}`);
+        if (String(b.props['aria-expanded']) !== 'false') wrong.push(`it reads as closed (aria-expanded false); got ${show(b.props['aria-expanded'])}`);
+        if (orderOf(line, b) < orderOf(line, l)) wrong.push('CH356 follows CH355');
+      }
+      for (const other of ['dog', 'pet', 'word']) if (wayBackLine(lineOf(p.env.tree, other))) wrong.push(`no CH355 on ${other}'s line`);
+      const e = reads(p, 'edits');
+      if (e.length !== 1 || e[0].pathname !== EDITS_PATH || e[0].query.get('node') !== 'tk-rover') wrong.push(`the page reads ${EDITS_PATH}?node=tk-rover once; got ${show(e.map((x) => x.url))}`);
+      if (moveCalls(p).length) wrong.push('nothing is moved');
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  // Relationship type the one concept (word aside), with takesMemberships: its line is the last, so CH241 shows under it.
+  try {
+    await withPage({ graph: movedGraph({ lines: [REL_C, WORD_C], takes: true }), safety: unlocked('owner') }, async (p) => {
+      await calm(p);
+      const say = deepest(lineOf(p.env.tree, REL), plain(fill(W().CH241, { name: R, concept: REL, kind: 'word' })));
+      assert(say, `MB1 with CH241: guard: relationship type is Rover's one concept, so its line holds CH241; the line reads ${show(lineOf(p.env.tree, REL) && flat(vtext(lineOf(p.env.tree, REL))))}`);
+      const l = await wayBackShows(p, 'MB1 with CH241');
+      const line = lineOf(p.env.tree, REL);
+      const said = deepest(line, plain(fill(W().CH241, { name: R, concept: REL, kind: 'word' })));
+      if (!said || !(orderOf(line, l) < orderOf(line, said))) wrong.push('with CH241: CH355 stands before CH241, since it is about the line\'s set');
+      const b = backControl(line);
+      if (!b || !said || !(orderOf(line, b) < orderOf(line, said))) wrong.push('with CH241: "Move it back" follows CH355, before CH241');
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `MB1 (story AC-11; ${RESTORE_ADR} § 5c; guide, "Story 4: a membership's way back"): ${wrong.join('; ')}`);
+});
+
+test('MB2: "Move it back" opens the move card in the line for core relationship types, with class relationship types chosen: CH128, CH129\'s button, CH130, the filled CH131; Cancel closes it and sends nothing', async () => {
+  await withPage({ graph: movedGraph(), safety: unlocked('owner') }, async (p) => {
+    const wrong = [];
+    await wayBackShows(p, 'MB2');
+    const b = backControl(lineOf(p.env.tree, REL));
+    assert(b, `MB2: "${W().CH356[0]}" (CH356), named "${backLabel()}", follows CH355`);
+    await press(p, b, `"${W().CH356[0]}"`);
+    const card = moveCard(p.env.tree);
+    assert(card, 'MB2: the press opens the move card (.explorer-move-element)');
+    if (!contains(lineOf(p.env.tree, REL), card)) wrong.push('the card stands in relationship type\'s line');
+    if (!titleIn(card, fill(W().CH128, { name: R, set: CORE }))) wrong.push(`its title reads "${fill(W().CH128, { name: R, set: CORE })}" (CH128), for the set Rover sits in now`);
+    const chooser = chooserButton(card);
+    if (!chooser || flat(vtext(chooser)) !== CLASS) wrong.push(`firmware's set is already chosen: CH129's button reads "${CLASS}"; got ${show(chooser && flat(vtext(chooser)))}`);
+    const says = fill(W().CH130, { name: R, set: CORE, to: CLASS, concept: REL });
+    if (!hasText(card, says)) wrong.push(`"${says}" (CH130)`);
+    const go = filled(p.env.tree, CLASS);
+    if (!go || go.props['data-variant'] !== 'primary') wrong.push(`the filled "${fill(W().CH131, { name: R, to: CLASS })}" (CH131)`);
+    const again = backControl(lineOf(p.env.tree, REL));
+    if (!again || String(again.props['aria-expanded']) !== 'true') wrong.push(`"${W().CH356[0]}" reads as open (aria-expanded true); got ${show(again && again.props['aria-expanded'])}`);
+    if (!focusedOn(p, (f) => hasClass(f, 'explorer-chooser-button'))) wrong.push(`focus moves as the move card's does, to CH129's button; got ${show(lastFocus(p) && [lastFocus(p).type, flat(vtext(lastFocus(p)))])}`);
+    if (moveCalls(p).length) wrong.push('opening the card sends nothing');
+    await press(p, buttonNamed(card, W().CH27), `"${W().CH27}"`);
+    if (moveCard(p.env.tree)) wrong.push('Cancel closes the card');
+    if (moveCalls(p).length) wrong.push('Cancel sends nothing');
+    if (!focusedOn(p, focusNamed(backLabel()))) wrong.push(`after Cancel focus goes back to "${W().CH356[0]}", as the move card's does to its opener`);
+    assert(wrong.length === 0, `MB2 (story AC-11, AC-12; guide decision 73): ${wrong.join('; ')}`);
+  });
+});
+
+test('MB3: CH131 sends move-element { node, from: core, to: class }; moved: the toast CH132, both the concepts read and the edits read go again, and with the edits answer empty CH355 and CH356 are gone', async () => {
+  await withPage({ graph: movedGraph(), safety: unlocked('owner') }, async (p) => {
+    const wrong = [];
+    await wayBackShows(p, 'MB3');
+    const b = backControl(lineOf(p.env.tree, REL));
+    assert(b, `MB3: "${W().CH356[0]}" (CH356) follows CH355`);
+    await press(p, b, `"${W().CH356[0]}"`);
+    const go = filled(p.env.tree, CLASS);
+    assert(go, `MB3: the move card holds the filled "${fill(W().CH131, { name: R, to: CLASS })}" (CH131)`);
+    const concepts0 = reads(p, 'nodeConcepts').length;
+    const edits0 = editsSent(p);
+    await press(p, go, 'the filled button');
+    for (let i = 0; i < 6 && wayBackShown(p.env.tree); i += 1) await calm(p);
+    const m = moveCalls(p);
+    if (m.length !== 1 || !same(m[0].body, { node: 'tk-rover', from: 'tk-core-rt', to: 'tk-class-rt' })) wrong.push(`one move-element { node, from: core's key, to: class's key }; got ${show(m.map((x) => x.body))}`);
+    const t = toastOf(p.env.tree);
+    const words = plain(fill(W().CH132, { name: R, set: CORE, to: CLASS }));
+    if (!t || flat(vtext(visibleAll(t, (x) => x.type === 'p')[0])) !== words) wrong.push(`the toast reads "${words}" (CH132); got ${show(t && flat(vtext(t)))}`);
+    if (reads(p, 'nodeConcepts').length <= concepts0) wrong.push('the card reads list-node-concepts again');
+    if (editsSent(p) <= edits0) wrong.push('the page asks the edits read again');
+    if (wayBackShown(p.env.tree)) wrong.push(`with the new edits answer empty, CH355 and CH356 are gone; the line reads ${show(lineOf(p.env.tree, REL) && flat(vtext(lineOf(p.env.tree, REL))))}`);
+    if (moveCard(p.env.tree)) wrong.push('the move card closes');
+    assert(wrong.length === 0, `MB3 (story AC-11; guide, "Moved back"): ${wrong.join('; ')}`);
+  });
+});
+
+test('MB4: a line holding Rover directly in two sets of relationship type shows CH355 and no "Move it back"', async () => {
+  await withPage({ graph: movedGraph({ into: ['tk-core-rt', 'tk-symmetric-rt'] }), safety: unlocked('owner') }, async (p) => {
+    const wrong = [];
+    await wayBackShows(p, 'MB4');
+    const line = lineOf(p.env.tree, REL);
+    if (backControl(line) || buttonsIn(line).some((b) => flat(vtext(b)) === W().CH356[0])) wrong.push(`no "${W().CH356[0]}" (CH356) when Rover sits directly in two of the concept's sets`);
+    assert(wrong.length === 0, `MB4 (story AC-11; guide, "More than one set to leave"): ${wrong.join('; ')}`);
+  });
+});
+
+test('MB5: no CH355 for an admin, who sends no edits read, nor for the owner when the edits read answers nothing or fails', async () => {
+  const wrong = [];
+  const variants = [
+    { what: 'an admin', o: { role: 'admin', graph: movedGraph(), safety: unlocked('admin') }, read: false },
+    { what: 'the owner, the edits read answering nothing', o: { graph: movedGraph({ firmware: [] }), safety: unlocked('owner') } },
+    { what: 'the owner, the edits read answering 500', o: { graph: movedGraph(), safety: unlocked('owner'), answers: { edits: R500 } } },
+    { what: 'the owner, the edits read thrown', o: { graph: movedGraph(), safety: unlocked('owner'), answers: { edits: THROW } } },
+  ];
+  for (const v of variants) {
+    try {
+      await withPage(v.o, async (p) => {
+        await calm(p);
+        await calm(p);
+        assert(lineOf(p.env.tree, REL), `MB5 ${v.what}: guard: the card draws relationship type's line`);
+        if (wayBackShown(p.env.tree)) wrong.push(`${v.what}: no CH355 and no CH356`);
+        if (v.read === false && editsSent(p)) wrong.push(`${v.what}: no edits read; got ${editsSent(p)}`);
+        if (alertOf(conceptsCard(p.env.tree))) wrong.push(`${v.what}: no failure panel in the card (decision 76)`);
+      });
+    } catch (err) { wrong.push(`${v.what}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `MB5 (story AC-7; guide decision 76): ${wrong.join('; ')}`);
+});
+
+test('MB6: with the default context (safety on), CH355 and "Move it back" still show for the owner', async () => {
+  await withPage({ graph: movedGraph() }, async (p) => {
+    await wayBackShows(p, 'MB6');
+    const b = backControl(lineOf(p.env.tree, REL));
+    assert(b, `MB6: "${W().CH356[0]}" (CH356) shows with safety on: a move back takes out the instance's own link, which no lock holds (story AC-11)`);
+  });
+});
+
+test('MB7: a take-out, a missing membership from a set of a concept that is none of Rover\'s lines, shows nothing in this card', async () => {
+  await withPage({ graph: movedGraph({ firmware: ['tk-working-breeds'] }), safety: unlocked('owner') }, async (p) => {
+    const wrong = [];
+    await calm(p);
+    await calm(p);
+    assert(lineOf(p.env.tree, REL), 'MB7: guard: the card draws relationship type\'s line');
+    if (wayBackShown(p.env.tree)) wrong.push('no CH355 and no CH356: the take-out is the restore\'s (decision 74)');
+    if (flat(vtext(conceptsCard(p.env.tree))).includes('working breeds')) wrong.push('the card names no set of breed');
+    assert(wrong.length === 0, `MB7 (story AC-11; ${RESTORE_ADR} § 5c): ${wrong.join('; ')}`);
+  });
 });
 
 // ── runner ──

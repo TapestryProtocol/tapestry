@@ -29,6 +29,8 @@
  *   - 'section'      GET  describe-section        what the operation answers for the fake: yes with the section the fake
  *                                                 holds, no-section, reserved-key, not-its-concept or made-elsewhere
  *                                                 (edit-a-word's read, story 20)
+ *   - 'edits'        GET  lifecycle/firmware-edits   nothing listed (story firmware-safety-switch #4): a word's page asks it
+ *                                                 for the owner on any word of its own, so the fake answers it empty
  *
  * Rover is one of the instance's own words, an element of dog (its section holds breed), and in some tests of cat too,
  * directly in house cats (its section holds coat). Rex is another author's word in dog. Fido is a graph rule's element
@@ -130,6 +132,7 @@ const SAFETY_CONTEXT = path.join(EXPLORER, 'FirmwareSafetyContext.jsx');
 const ADR_SAFETY = 'ADR firmware-safety-switch/0003';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
+const EDITS_PATH = '/api/tapestry/lifecycle/firmware-edits';
 const NL = String.fromCharCode(10);
 const AUTHOR = '3c'.repeat(32);
 const OTHER = '9a'.repeat(32);
@@ -343,6 +346,7 @@ const movesOf = (G) => (call) => {
 
 function defaultAnswer(G, call) {
   const q = call.query;
+  if (call.kind === 'edits') return ok({ count: 0, nodes: 0, relationships: 0, first: [], more: 0, wouldAdd: 0 });
   if (['word', 'nodeConcepts', 'fields', 'nonWord', 'advanced'].includes(call.kind)) {
     const k = q.get('node');
     const wd = G.words.get(k);
@@ -392,6 +396,7 @@ function defaultAnswer(G, call) {
 }
 
 function kindOf(op, q, method, body) {
+  if (op === 'lifecycle/firmware-edits') return method === 'GET' ? 'edits' : null;
   if (method === 'POST') {
     if (op === 'delete-node') return body && body.dryRun === true ? 'dry' : 'delete';
     return { 'add-to-concept': 'add', 'remove-from-concept': 'remove', 'move-element': 'move' }[op] || null;
@@ -427,7 +432,7 @@ function makeFetch(G, answers) {
     const raw = typeof input === 'string' ? input : (input && input.url) || String(input);
     const u = new URL(raw, `https://${HOST}`);
     const method = String((init && init.method) || 'GET').toUpperCase();
-    const op = u.pathname.startsWith(GRAPH_API) ? u.pathname.slice(GRAPH_API.length) : null;
+    const op = u.pathname.startsWith(GRAPH_API) ? u.pathname.slice(GRAPH_API.length) : u.pathname === EDITS_PATH ? 'lifecycle/firmware-edits' : null;
     const headers = (init && init.headers) || {};
     const type = typeof headers.get === 'function' ? headers.get('Content-Type') : (headers['Content-Type'] || headers['content-type']);
     let body = null;
