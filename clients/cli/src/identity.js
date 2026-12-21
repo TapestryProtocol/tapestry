@@ -162,7 +162,8 @@ function takeConfigLock(home, outcome) {
       if (deadline === null) deadline = nowMs() + LOCK_WAIT_MS;
       const { gone, record } = readLockRecord(lock);
       if (gone) continue;
-      // This run's token: its own link or wx open made the lock, though it said EEXIST, as NFS can (Amendment 1).
+      // This run's token: its own link made the lock, though it said EEXIST, as NFS can (Amendment 1). A wx open that
+      // says EEXIST wrote nothing, so this can't help it.
       if (record && record.token === token) return token;
       if (isStale(record, token)) { takeOver(lock, record, token, state); continue; }
       if (nowMs() >= deadline) {
