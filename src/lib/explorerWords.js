@@ -282,7 +282,7 @@ const WORDS = {
   // Story tapestry-explorer-nodes #4 (ADR tapestry-explorer-nodes/0004 Decision 7): Advanced, "Neo4j properties".
   X196: "Advanced. This is the node as the graph stores it. The Explorer only reads.",
   X197: "Back to {name}",
-  X198: ["Neo4j properties", "Stored JSON"],
+  X198: ["Neo4j properties", "Stored JSON", "Node reduction"],
   X199: ["tapestryKey", "Copy key", "Address of this node", "Labels", "Author on record", "Tag nodes · {n}"],
   X200: "Only the owner and the admins of this instance can open this link.",
   X201: ["this instance's assistant", "the instance's owner", "another author", "No author recorded"],
@@ -409,6 +409,21 @@ const WORDS = {
   X209: ['Where', '{place} holds', '{place} holds', 'Show all {n}'],
   X210: ['Comparing…', 'Waiting for {place}'],
   X211: 'Holds · not read',
+  // Story node-reduction #1 (ADR node-reduction/0001 Decision 7): Advanced, "Node reduction", a word's readiness
+  // checklist (design words guide, 5.22). "Checking…" is X104[0].
+  X270: "This node's Tapestry JSON is in the Tapestry LMDB and fits each of its JSON Schemas",
+  X271: ['The Tapestry LMDB holds no Tapestry JSON for this node.', "The Tapestry LMDB holds something for this node that can't be read as JSON."],
+  X272: ['It fails {n} of its {m} JSON Schemas.', '{n} of its {m} JSON Schemas could not be checked.'],
+  X273: 'JSON Schemas with a validation thread to this node · {n}',
+  X274: 'No JSON Schema has a validation thread to this node.',
+  X275: ['Its Tapestry JSON is in the Tapestry LMDB', 'It is a usable JSON Schema', 'It fits its own JSON Schemas', 'This node fits it', 'It has a property tree', 'Its property tree and it match'],
+  X276: ['The Tapestry LMDB holds no Tapestry JSON for this JSON Schema.', "The Tapestry LMDB holds something for this JSON Schema that can't be read as JSON."],
+  X277: ['Its Tapestry JSON has no jsonSchema section.', "Its jsonSchema section can't be used as a JSON Schema: {problem}"],
+  X278: 'Could not be checked until “{row}” passes.',
+  X279: 'Not checked yet. This check is still to be worked out.',
+  X280: 'Check again',
+  X281: 'No JSON Schema has a validation thread to it.',
+  X282: "This node's Tapestry JSON doesn't fit it.",
   // Story tapestry-explorer-finish #3 (ADR tapestry-explorer-finish/0002): P15 graph failure page and three-state words.
   X30: 'The Explorer could not read the graph.',
   X31: 'Neo4j did not answer.',

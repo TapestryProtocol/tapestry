@@ -36,7 +36,8 @@
  *
  * Advanced (ADR tapestry-explorer-nodes/0004 Decision 1). A node's Advanced keeps the node's own path and adds the
  * parameter advanced={tab}, so the routes, the address guard and the trail read it as the node's page.
- *   ADVANCED_TABS        Advanced's tabs: properties ("Neo4j properties") and stored ("Stored JSON")
+ *   ADVANCED_TABS        Advanced's tabs: properties ("Neo4j properties"), stored ("Stored JSON") and reduction
+ *                        ("Node reduction", a word's readiness checklist; story node-reduction #1)
  *   advancedOf(search)   null when the query has no advanced parameter; its value when that is one of ADVANCED_TABS;
  *                        otherwise ADVANCED_TABS[0], so an address the Explorer cannot read opens what it names first
  *
@@ -73,7 +74,7 @@ const CONCEPT_PATH = '/explorer/concept';
 const TABS = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures'];
 const NODE_PATH = '/explorer/node';
 const NODE_TABS = ['overview', 'relationships'];
-const ADVANCED_TABS = ['properties', 'stored'];
+const ADVANCED_TABS = ['properties', 'stored', 'reduction'];
 const CONCEPT_PICTURES = ['main', 'property-tree', 'set-tree'];
 
 function pictureViewOf(search) {

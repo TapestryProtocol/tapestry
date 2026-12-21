@@ -34,7 +34,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | NW | a sentence for a node that is not a word | NW1 to NW8 | 4.6 |
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
-| X | every other string | X1 to X268 | 5 |
+| X | every other string | X1 to X268, X270 to X282 | 5 |
 | CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH353 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d), with CH354 to CH359 set aside for them. CH311 to CH319 stay free | 4.9 |
 | L | thirty more strings, numbered on their own: sixteen accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L30 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
@@ -378,7 +378,7 @@ A concept's name in a kind line is semibold and keeps the short form "of **dog**
 | RS6 | Fails | "{path} must be {value}. It holds {what it holds}." · for a field that holds a list: "{path} must be the one value {value}. It holds a list: {items}." | The second form serves a JSON Schema that asks for one value where the word holds a list. Real, both of the second form: "word.wordTypes must be the one value “conceptHeader”. It holds a list: “word” and “conceptHeader”." for the concept header of **physics glossary entry**, against the JSON Schema of the concept **word**. "word.wordTypes must be the one value “word”. It holds a list: “word”." for tapestry protocol, against the same JSON Schema |
 | RS7 | Fails | "Its word types do not say it is a {kind}." · when the word passes the JSON Schema of the concept that the constant names: "The JSON Schema of the concept **{concept}** asks for “{constant}” among this word's word types. They hold {what they hold}." | {kind}: the constant in plain lower-case words. {concept}: the concept of the check. Real, first form: JSON schema for the concept of dogs against the JSON Schema of the concept **validation tool**: "Its word types do not say it is a validation tool." Real, second form: tapestry protocol passes the JSON Schema of the concept **tapestry**. Against the JSON Schema of the concept **graph** it reads "The JSON Schema of the concept **graph** asks for “tapestry” among this word's word types. They hold “word”." Each sentence is an inference (sample). |
 | RS8 | Fails | "The JSON Schema reports a finding that the Explorer has no sentence for." | followed by the button "Show details" |
-| RS9 | Could not be checked | "This word holds no JSON document." | none. Since PRD D59 no word page shows it: a word with no Tapestry JSON fails with RS4 or RS5 |
+| RS9 | Could not be checked | "This word holds no JSON document." | none. Shown for a relationship record that holds no JSON document: on the word page since tapestry-explorer-connections #7, and as the first row's reason on Advanced's tab "Node reduction" (node-reduction #1). Any other word with no Tapestry JSON fails with RS4 or RS5 (PRD D59) |
 | RS10 | Could not be checked | "The Explorer cannot read its JSON." | none |
 | RS11 | Could not be checked | "The Explorer cannot use this JSON Schema." | none |
 
@@ -998,7 +998,7 @@ The seven sentences that say only reinstalling firmware, or a change to the firm
 
 One row for each string, or for each small group of labels that sit together. "Where it stands" says where the string shows. A string with no fill slot has "none".
 
-The rows keep the order of the screens, in twenty-one groups. Nine X ids stand out of number order: X212 is in 5.2, X213 in 5.5, X242 in 5.9, X243 in 5.10, X247 in 5.12, X241 in 5.13, and X244 to X246 in 5.16. Fourteen L ids stand beside the rows they belong with: L12 in 5.6, L20 in 5.8, L16 and L17 in 5.10, L1, L19 and L21 in 5.12, L22 in 5.16, L9 in 5.17, L23, L18 and L15 in 5.19, and L2 and L3 in 5.20. The other sixteen L ids are accessible names, in section 4.8.
+The rows keep the order of the screens, in twenty-two groups. Nine X ids stand out of number order: X212 is in 5.2, X213 in 5.5, X242 in 5.9, X243 in 5.10, X247 in 5.12, X241 in 5.13, and X244 to X246 in 5.16. Fourteen L ids stand beside the rows they belong with: L12 in 5.6, L20 in 5.8, L16 and L17 in 5.10, L1, L19 and L21 in 5.12, L22 in 5.16, L9 in 5.17, L23, L18 and L15 in 5.19, and L2 and L3 in 5.20. The other sixteen L ids are accessible names, in section 4.8.
 
 | Group | Ids |
 |---|---|
@@ -1023,6 +1023,7 @@ The rows keep the order of the screens, in twenty-one groups. Nine X ids stand o
 | 5.19 Advanced | X196 to X203, L23, X204 to X207, L18, X208 to X210, L15, X211 |
 | 5.20 The sheets and the trail screen | X214, X215, L2, L3, X216 to X240 |
 | 5.21 The picture "Concept headers only" | X248 to X268 |
+| 5.22 Node reduction | X270 to X282 |
 
 ### 5.1 Frame
 
@@ -1381,7 +1382,7 @@ See [R3-AdvancedNeo4j](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboar
 |---|---|---|---|
 | X196 | under the title | "Advanced. This is the node as the graph stores it. The Explorer only reads." | none |
 | X197 | link beside the title | "Back to {name}" | {name}: the node |
-| X198 | tabs | "Neo4j properties" · "Stored JSON" | none |
+| X198 | tabs | "Neo4j properties" · "Stored JSON" · "Node reduction" | none |
 | X199 | Neo4j properties, labels of the first rows | "tapestryKey" · "Copy key" · "Address of this node" · "Labels" · "Author on record" · "Tag nodes · {n}" | none |
 | X200 | under "Copy link" | "Only the owner and the admins of this instance can open this link." | none |
 | X201 | values of "Author on record", each followed by the public key cut | "this instance's assistant" · "the instance's owner" · "another author" · "No author recorded" | the canvas shows a declared sample key |
@@ -1469,6 +1470,26 @@ The second picture of a graph's tab "Picture" (design guide B22). See the clicka
 - X251 shows the three types in mono capitals, the form a stored relationship type takes. The graph stores no relationship of these types (PRD D63), so rule 2.11 does not cover them, and they break rule 2.7. They keep that form because the three declared types are named so, and a reader who meets SUBSUMES in a query or a description reads the same word. The owner approved these words as drafted on 2026-12-19 (PRD D75).
 - In X250, X252 to X258, X264 and X265, and in L26 to L28 through them, "instance" is the word of HAS_INSTANCE: a concept whose header is an element of another concept's superset. Term T50 uses "instance" for an installation of the product. The two senses never meet in one string, as with "part" in rule 2.4.
 - The names under a count follow the rule of PRD D65 for leaving lines and of D71 for arriving ones: for SUBSUMES, the concepts not reached at any depth, and for the other two kinds, the concepts with no such line. Past 5 the card names none, and the count's preview lists the concepts it stands for.
+
+### 5.22 Node reduction
+
+The third tab of a word's Advanced (X198), a checklist that says whether the word is ready for the reduction steps still to come. Story node-reduction #1; ADR node-reduction/0001 Decision 7. The owner approved the story's words with the story on 2026-12-20, and the ADR's own words with the ADR. While the checks run the tab reads X104's "Checking…". It also uses W3's marks, "Show details" (X33), X84 for a JSON Schema node with no name, X43 with "Try again", and RS1 to RS11 for a check's reasons, as the word page uses them.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X270 | the checklist's first row | "This node's Tapestry JSON is in the Tapestry LMDB and fits each of its JSON Schemas" | none |
+| X271 | the first row's reason, when the Tapestry LMDB holds no Tapestry JSON for the word, or holds one that can't be read | "The Tapestry LMDB holds no Tapestry JSON for this node." · "The Tapestry LMDB holds something for this node that can't be read as JSON." | none. A relationship record that holds no JSON document reads RS9 instead of the first |
+| X272 | a roll-up's reason, on the first row and on "It fits its own JSON Schemas": some fail · some could not be checked, none failing | "It fails {n} of its {m} JSON Schemas." · "{n} of its {m} JSON Schemas could not be checked." | {n}: the ones that fail, or could not be checked. {m}: all of them |
+| X273 | heading of the list of JSON Schema nodes, under the first row | "JSON Schemas with a validation thread to this node · {n}" | {n}: the JSON Schema nodes listed |
+| X274 | the list, and the first row's reason, when no JSON Schema node has a validation thread to the word | "No JSON Schema has a validation thread to this node." | none |
+| X275 | the six rows under each JSON Schema node, in order | "Its Tapestry JSON is in the Tapestry LMDB" · "It is a usable JSON Schema" · "It fits its own JSON Schemas" · "This node fits it" · "It has a property tree" · "Its property tree and it match" | none. The last two are placeholders until the owner has discussed them |
+| X276 | the first row's reason under a JSON Schema node: the Tapestry LMDB holds none · holds one that can't be read | "The Tapestry LMDB holds no Tapestry JSON for this JSON Schema." · "The Tapestry LMDB holds something for this JSON Schema that can't be read as JSON." | none |
+| X277 | the reason of "It is a usable JSON Schema": no jsonSchema section · it doesn't compile | "Its Tapestry JSON has no jsonSchema section." · "Its jsonSchema section can't be used as a JSON Schema: {problem}" | {problem}: the compile's own words, in mono |
+| X278 | the reason of a row an earlier row stops | "Could not be checked until “{row}” passes." | {row}: X275's first or second label, or X270 |
+| X279 | the reason of the two property tree rows, which always read "Could not be checked" | "Not checked yet. This check is still to be worked out." | none |
+| X280 | button under the checklist, which runs every check again | "Check again" | none. Disabled while the checks run |
+| X281 | the reason of "It fits its own JSON Schemas" when no JSON Schema node has a validation thread to the JSON Schema node | "No JSON Schema has a validation thread to it." | none |
+| X282 | the reason of "This node fits it" when it fails | "This node's Tapestry JSON doesn't fit it." | none. Its findings fold under "Show details", in RS2 to RS8 |
 
 ## 6. Words outside the string families
 

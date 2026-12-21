@@ -184,3 +184,7 @@ At Test Design the tests left twelve points unpinned. ADR Amendment 1, proposed 
 | 12 | The guide's "X1 to X268" line and its "twenty-one groups" sentence | **Settled by Amendment 1, point 7:** the Implementer updates both to cover section 5.22. Not tested: Amendment 1's new tests were scoped to points 1 and 5, with point 3 optional. |
 
 One more thing for the Implementer, not tested: the guide's RS9 row says "Since PRD D59 no word page shows it". The word page has shown it for a relationship record with no document since tapestry-explorer-connections #7 (CK22), and with Amendment 1 this tab shows it too, so that note will read wrong.
+
+## Added at implementation (2026-12-20)
+
+- **S4 in `test/tapestry-explorer-wiring.test.js`** lists every address an Explorer file may read. This plan missed it: the tab's new read, `/api/tapestry/graph/check-reduction-readiness`, had to join `ADDRESSES`. The main session added it in the Tester's role when the Implementer reported S4 red. S4 also fails when no Explorer file reads a listed address, so it now pins that `NodeReductionTab.jsx` sends this read (AC1, ADR Decision 6). Before the implementation it would have failed; after, it passes (11 of 11).

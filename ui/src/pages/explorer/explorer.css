@@ -2503,6 +2503,71 @@
   padding-top: var(--space-1);
 }
 
+/* Story node-reduction #1 (ADR node-reduction/0001 Decision 6): Advanced, "Node reduction", a word's readiness
+   checklist. The card, then "Check again" under it. A row is a grid: the word page's mark, then its label; its reason
+   and its fold stand under the label. The entries are a list with a hairline between them, each its JSON Schema node's
+   name and its concept over the ordered list of its six rows. */
+.explorer .explorer-reduction-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.explorer .explorer-reduction-tab > .explorer-mounted-card {
+  align-self: stretch;
+}
+.explorer .explorer-reduction {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-reduction-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.explorer .explorer-reduction-under {
+  grid-column: 2;
+  margin: 0;
+}
+.explorer .explorer-reduction-entries {
+  gap: 0;
+}
+.explorer .explorer-reduction-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-reduction-entry:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+.explorer .explorer-reduction-schema {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.explorer .explorer-reduction-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.explorer .explorer-reduction-fold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-reduction-own {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
 /* Story tapestry-explorer-finish #3: P15 whole-page graph failure panel and status h1 */
 .explorer .explorer-graph-failure {
   max-width: var(--container-prose);

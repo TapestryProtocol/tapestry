@@ -99,6 +99,8 @@
  * missing alias '@tapestry/explorerNodeMarks' and its CommonJS include, and S4's address test fails and names
  * /api/tapestry/graph/list-words and /api/tapestry/graph/check-nodes, which no Explorer file names yet; the other tests
  * pass.
+ * Story node-reduction #1 (ADR node-reduction/0001 Decision 6) adds check-reduction-readiness, the read the Advanced tab
+ * "Node reduction" sends, to S4's addresses. Added at implementation, when the test plan was found to have missed it.
  */
 
 const fs = require('fs');
@@ -221,6 +223,9 @@ const ADDRESSES = [
   // Story tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001 Decisions 1, 2 and 4): the Nodes tab's
   // marks. useNodeMarks.js reads list-words for "Check every word" and check-nodes for the page in view and the batches.
   '/api/tapestry/graph/list-words', '/api/tapestry/graph/check-nodes',
+  // Story node-reduction #1 (ADR node-reduction/0001 Decision 6): Advanced, "Node reduction". NodeReductionTab.jsx reads
+  // check-reduction-readiness on opening and on "Check again".
+  '/api/tapestry/graph/check-reduction-readiness',
 ];
 // Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
 // Decision 6): one file sends every change, as a POST, and no other file names a method but GET.

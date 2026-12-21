@@ -86,6 +86,23 @@ The Tapestry JSON is no concept. It sits in the Tapestry LMDB under each word's 
 
 None. Which copy of a JSON Schema judges the word was settled on 2026-12-20: its Tapestry JSON, for every row of this tab (answer 8). The words marked *(new words)* bind with this story's approval.
 
+## Deviations
+
+Implementation, 2026-12-20. Judgment calls the ADR and its Amendment 1 leave open.
+
+- **`Reasons` is exported from `ValidationNodes.jsx`.** It is a one-word change, so the tab's folds draw a check's reasons exactly as the word page does, rather than from a copy. The ADR's Implementation notes don't list that file.
+- **A row's `line` is a list of parts `{ text, mono }`.** This was the test plan's open point 6, and the ADR allows either form. With parts, X277's {problem} is drawn in mono through `ValidationNodes.jsx`'s `Sentence`.
+- **Row ids** (Amendment 1, point 6): `tapestryJson`, `usable`, `ownSchemas`, `nodeFits`, `propertyTree`, `propertyTreeMatch`.
+- **Row 2's `problem` is `validatorFor`'s own words** ("the JSON schema doesn't compile: …"), without the node's label. The row already stands under its JSON Schema node.
+- **Row 3's check of an own JSON Schema node whose schema text can't be had.** Its `problem` names that node as `checkOf`'s label does, then says why: it has no Tapestry JSON in the Tapestry LMDB, its Tapestry JSON can't be read as JSON, or it has no jsonSchema section.
+- **The no-document test is copied from `check-node.js`.** It is one Cypher statement for a json tag, not shared code: the ADR's Option A accepts that `check-node`'s composition is repeated.
+- **"Check again" shows only beside the checklist or its "Checking…" card.** It is disabled until an answer is in. A failed read shows the failure panel with its own "Try again", and a node that's gone shows the not-found card, so neither shows "Check again".
+- **A row's mark, label, reason and fold are the row's direct parts**, laid out by a CSS grid. The reason and the fold sit under the label.
+- **`_check.js`'s header comment gains a line for `validatorFor`.** Its code changes only by the export (Decision 4).
+- **The design words guide.** The ADR fixes each string's text. These are mine: the "Where it stands" and "Fill slots" cells of 5.22, and its opening paragraph. The X count line reads "X1 to X268, X270 to X282", since X269 is retired. The RS9 note now says where RS9 shows: on the word page for a relationship record with no JSON document, and as this tab's first row's reason.
+- **The CLI skill names the new read.** `clients/cli/skill/SKILL.md` lists `graph check-reduction-readiness` in its jobs table's Check row, and gives it a sentence in the Check section. `help-matches-answers` HM23 fails until the skill names every operation in the catalog. The ADR's Implementation notes don't list that file.
+- **`explorerAddress.js`'s header comment no longer calls the reduction tab "a placeholder for now".** `ADVANCED_TABS` itself is unchanged from the owner's placeholder.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction/0001-readiness-checklist.md`
 - Test plan: `engineering-team/stories/node-reduction/1-readiness-checklist.test-plan.md`
