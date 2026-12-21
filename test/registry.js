@@ -704,6 +704,12 @@ const suites = [
   // suite under test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-advanced-lib.test.js' },
   { file: 'tapestry-explorer-advanced.test.js' },
+  // node-reduction #1 (ADR node-reduction/0001): Advanced, "Node reduction", a word's readiness checklist. Its words
+  // (X270 to X282) and pure module explorerReduction.js, and NodeReductionTab through explorerRoutes.jsx rendered in
+  // Node via test/helpers/jsxRender.js. The read graph check-reduction-readiness has its own suite under
+  // test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-reduction-lib.test.js' },
+  { file: 'tapestry-explorer-node-reduction.test.js' },
   // tapestry-explorer-connections #1 (ADR tapestry-explorer-connections/0001): the route in every address, the trail
   // "Where you are" and "Copy link". Its pure modules (the route's spelling in explorerAddress.js, the trail's rules in
   // explorerTrail.js, the new words), and the Explorer through ExplorerPage and its routes, rendered in Node through
