@@ -11,6 +11,7 @@
  *   C3 a node          NODE, nodeColumns, nodeOf
  *   C5 a relationship  RELATIONSHIP, relationshipColumns, relationshipOf
  *   C6 judging one     trust(v, keep)
+ *   C7 view            VIEW_INPUT (full by default, or lean for a smaller answer)
  *
  * C1. A read that answers a list takes `limit` (1 to 200, 50 by default) and `cursor`, and answers its items with
  * `cursor`, null on the last page. Items come in an order that never changes for an item, which each read's ADR names:
@@ -53,6 +54,14 @@
  * and the node the read is about is never left out, since the caller named it. trust(v, keep) carries the variables
  * named in keep through its WITH, so a relationship read judges m and keeps r: trust('m', ['r']). When relationships
  * come to record who made them, this widens here, and callers stay as they are.
+ *
+ * C7. A read whose full answer carries repetitive or verbose metadata for interactive callers may offer `view`
+ * (`VIEW_INPUT`: `full` by default, or `lean`). `view=full` stays the default for every existing caller. A `lean`
+ * answer drops query echo, redundant node provenance and expanded detail, while always keeping: every `tapestryKey`
+ * a reader needs to take the next step (including referenced concepts' keys), `kind`, whether the point of view counts
+ * the node (`pov` honoured) and warning codes (`problemCodes` when the full read has `problems`), and all paging or
+ * truncation signals (`cursor`, `complete`, counts, and `*More` flags). Whenever a lean field has a different shape
+ * from the full view, it uses a distinct key so each key keeps one meaning and the full view's schema stays strict.
  *
  * It opens nothing at load (ADR graph-operations-foundation/0001 Decision 10): the config, the assistant's key and the
  * hash are required when first called.
@@ -110,6 +119,10 @@ function pageOf(rows, limit, cursorOf) {
 const POV_INPUT = {
   schema: { type: 'string', pattern: '^(owner|everyone|[0-9a-f]{64})$', default: 'owner' },
   description: "Whose point of view decides which nodes count: owner (the default; the owner's own pubkey means the same) or everyone (every author's claims). Other points of view are to come.",
+};
+const VIEW_INPUT = {
+  schema: { type: 'string', enum: ['full', 'lean'], default: 'full' },
+  description: 'Answer shape: full (the default, unchanged) or lean (smaller answer for reading and agents)',
 };
 const UNKNOWN_POV = Object.freeze({ code: 'unknown-pov', status: 400, when: "A pov this instance can't read from: it reads from its owner's point of view or from everyone's" });
 
@@ -289,7 +302,7 @@ function relationshipOf(row, { key, direction, own }) {
 }
 
 module.exports = {
-  LIMIT_INPUT, CURSOR_INPUT, POV_INPUT,
+  LIMIT_INPUT, CURSOR_INPUT, POV_INPUT, VIEW_INPUT,
   INVALID_CURSOR, UNKNOWN_POV,
   NODE, POV, RELATIONSHIP,
   scopeOf, encodeCursor, decodeCursor, pageOf,

@@ -159,14 +159,15 @@ One accent serves every control. Success and error are the only other colors. Th
 | Role | Light | Dark | How the Explorer uses it |
 |---|---|---|---|
 | Page ground, `--surface-page` | `#f3f3f1` | `#0b0f19` | The ground of every page. It is flat. |
-| Card ground, `--surface-card` | `#ffffff` | `#151c29` | Cards, the top bar, floating things, an input on the page ground, the current tab, the text of a Fails pill. |
-| Muted ground, `--surface-muted` | `#f0f1ef` | `#2a3441` | An input inside a card, the JSON viewer, a skeleton bar, the disc of the account button, a pressed filter choice. |
+| Card ground, `--surface-card` | `#ffffff` | `#151c29` | Cards, the top bar, floating things, an input on the page ground, the current tab, the text of a Fails pill, a skeleton bar inside a pressed filter choice. |
+| Muted ground, `--surface-muted` | `#f0f1ef` | `#2a3441` | An input inside a card, the JSON viewer, a skeleton bar on a card, the disc of the account button, a pressed filter choice. |
 | Body text, `--text-body` | `#0b0f19` | `#f3f3f1` | All text that is no link, on every ground. |
 | Muted text, `--text-muted` | `#66707f` | `#a1a1aa` | Quiet text on a card only. Also the 1 px edge of an input, of the hollow pill, of the account disc, of a pressed filter choice, and of a floating thing in Dark. |
 | The accent, `--text-link` | `#7237ff` | `#a78bfa` | Every link and text button, the edge of an outlined control, the selected outline and the focus outline. |
 | The accent as a fill, `--brand-primary` | `#7237ff` | `#7237ff` | The fill of the one filled button of a page, with a white label. |
 | Hairline, `--border-hairline` | `#d6d9db` | `#2a3441` | The edge of a card, the line between table rows, the edge of a square tag. Decoration only. |
 | Selection tint, `--tone-brand-bg` with the edge `--tone-brand-border` | `#eef2ff` and `#c7d2fe` | 10% and 25% of `rgb(99 102 241)` | The selected row of a table, the row in view in the list panel, the marked search result, the kind a reader points at in the graph picker, and in the picture "Concept headers only" the cards that a selected count stands for. Always on a card. |
+| Outline shade, `--button-outline` | 10% of `rgb(0 0 0)` | 10% of `rgb(255 255 255)` | A skeleton bar on the selection tint, such as the count bar of the kind a reader points at in the graph picker. Nothing else. The design system names it for the outline of a button. |
 | Success, `--tone-emerald-bg`, `--tone-emerald-text`, `--tone-emerald-border` | `#ecfdf5`, `#047857`, `#a7f3d0` | 10% of `rgb(16 185 129)`, `#6ee7b7`, 25% of the same | The Passes pill, and nothing else. |
 | Error, `--tone-red-text`, `--tone-red-bg`, `--tone-red-border` | `#b91c1c`, `#fef2f2`, `#fecaca` | `#fca5a5`, 10% of `rgb(239 68 68)`, 25% of the same | The Fails pill and the failure panel, and nothing else. |
 | Warning | none | none | The first version uses no warning color. |
@@ -294,7 +295,7 @@ Twelve screens draw Dark. Among them: [R3-DarkConcepts](https://claude.ai/artifa
 
 ### Contrast
 
-The product team worked out every figure below by script on 8 Dec 2026, from the design system's own values. The script resolved each token for Light and for Dark, laid each see-through tint over the ground under it and took the contrast ratio of the pair.
+The product team worked out every figure below by script on 8 Dec 2026, from the design system's own values. The script resolved each token for Light and for Dark, laid each see-through tint over the ground under it and took the contrast ratio of the pair. Rows 73 to 75 came on 21 Dec 2026, worked out the same way, for skeleton bars that stand on a ground other than a card.
 
 Three limits apply.
 
@@ -398,6 +399,9 @@ In the tables, "passes" means that the pair meets its limit in Light and in Dark
 | 63 | The hairline against the muted ground | none | 1.25 | 1.00 | decoration |
 | 64 | The edge of the selection tint against a card | none | 1.49 | 1.33 | decoration |
 | 65 | The selection tint against a card | none | 1.12 | 1.11 | decoration |
+| 73 | A skeleton bar inside a pressed choice, `--surface-card`, against the choice's muted ground | none | 1.14 | 1.36 | decoration |
+| 74 | A skeleton bar on the selection tint, `--button-outline`, against the tint on a card | none | 1.25 | 1.36 | decoration |
+| 75 | A skeleton bar in `--surface-muted` against the selection tint on a card | none | 1.02 | 1.23 | rejected |
 
 **Pictures**
 
@@ -419,7 +423,7 @@ Decisions that follow from the figures:
 4. **The three marks pass on a card, on the page ground and in a selected row** (rows 18 to 30). Their fills differ in lightness. In Light the relative luminance is 0.947 for the Passes fill, 0.112 for the Fails fill and 1.000 for the card under the hollow pill. In Dark it is 0.021, 0.503 and 0.011. The Fails fill stands 6.14:1 from the Passes fill in Light and 7.76:1 in Dark. Passes and Could not be checked differ by fill, edge, shape and word.
 5. **The edge of an input is `--text-muted`.** It passes 3:1 against the input's own ground and against the ground round it (rows 37 to 39). The hairline does not (rows 40 and 41).
 6. **The failure panel carries its state in its title and its words.** The title and the sentences pass (rows 5, 6, 31 and 32), and "Try again" passes as a secondary button (rows 16 and 47). The panel's edge is decoration. Laid over the panel's own fill, it measures 1.45:1 against a card in Light and 1.48:1 in Dark. Against the page ground it measures 1.30:1 and 1.48:1. The token `--tone-red-icon` would give an edge of 4.83:1 and 6.20:1 (row 36). The screens keep `--tone-red-border`, and this guide lists the faint edge as a gap.
-7. **A skeleton bar is decoration** (row 60). The caption in `--text-body` carries the state of a part that loads.
+7. **A skeleton bar is decoration** (rows 60, 73 and 74). The caption in `--text-body` carries the state of a part that loads. A bar still takes a color that differs from the ground under it, or it does not show at all: `--surface-muted` on a card, `--surface-card` on the muted ground of a pressed choice, and `--button-outline` on the selection tint. On the tint `--surface-muted` measures 1.02 in Light, and the bar cannot be seen (row 75).
 8. **The label carries the filled button.** In Dark its fill stands 3.03:1 from a card (row 43), and its white label passes at 5.67:1 (row 42).
 9. **The focus outline is the accent.** The design system's cyan ring fails 3:1 on every Light ground (rows 52 and 53). The 2 px outline in `--text-link` passes on every ground (rows 48 to 51).
 10. **A picture always sits on a card.** Its lines pass 3:1 there in Light and in Dark (rows 66 and 68).
@@ -466,8 +470,8 @@ The first block lists every token of the design system that the Explorer uses. `
 :root {
   /* color: channels. Each holds three numbers. Wrap it: hsl(var(--card)), rgb(var(--brand-link)). */
   --background: 80 8% 95%;           /* page ground */
-  --card: 0 0% 100%;                 /* card ground: cards, the top bar, floating things */
-  --muted: 80 6% 94%;                /* muted ground: an input in a card, the JSON viewer, a skeleton bar */
+  --card: 0 0% 100%;                 /* card ground: cards, the top bar, floating things, a bar in a pressed choice */
+  --muted: 80 6% 94%;                /* muted ground: an input in a card, the JSON viewer, a skeleton bar on a card */
   --foreground: 223 41% 7%;          /* body text, on every ground */
   --muted-foreground: 216 11% 45%;   /* quiet text on a card; the 1 px edge of an input and of the hollow pill */
   --brand-link: 114 55 255;          /* the accent: links, text buttons, outlined controls, focus */
@@ -487,6 +491,9 @@ The first block lists every token of the design system that the Explorer uses. `
   /* color: the selection tint */
   --tone-brand-bg: #eef2ff;          /* ground of a selected row */
   --tone-brand-border: #c7d2fe;      /* the 1 px edge of that tint */
+
+  /* color: the outline shade. A skeleton bar on the selection tint only. */
+  --button-outline: rgb(0 0 0 / 0.10);
 
   /* color: success. The Passes pill only. */
   --tone-emerald-bg: #ecfdf5;        /* ground of the pill */
@@ -552,6 +559,9 @@ The first block lists every token of the design system that the Explorer uses. `
   /* color: the selection tint */
   --tone-brand-bg: rgb(99 102 241 / 0.10);
   --tone-brand-border: rgb(99 102 241 / 0.25);
+
+  /* color: the outline shade */
+  --button-outline: rgb(255 255 255 / 0.10);
 
   /* color: success */
   --tone-emerald-bg: rgb(16 185 129 / 0.10);
@@ -632,7 +642,7 @@ A builder writes a size that joins two tokens with `calc()`. The top of a floati
 
 - **A channel token holds three numbers.** Written bare, as in `color: var(--card)`, it draws nothing. A builder wraps it: `hsl(var(--card))`, `rgb(var(--brand-link))`.
 - **A hand-built piece writes the channel form.** The channels follow Dark wherever the `.dark` class sits. The seven role names follow Dark only when the class sits on the root element of the document. So a hand-built piece writes `hsl(var(--background))`, `hsl(var(--card))`, `hsl(var(--muted))`, `hsl(var(--foreground))`, `hsl(var(--muted-foreground))`, `rgb(var(--brand-link))` and `hsl(var(--border))`.
-- **The tone tokens are ready to use.** A builder writes `var(--tone-red-text)` as it stands.
+- **The tone tokens and the outline shade are ready to use.** A builder writes `var(--tone-red-text)` or `var(--button-outline)` as it stands.
 - **The pointed-at wash** is `rgb(var(--brand-link) / 0.10)`.
 - **The design system's `--primary`** stays in reserve for a hand-built fill. No piece of the first version uses it.
 
@@ -804,7 +814,7 @@ A screen on the canvas is a still. It cannot show these things, so this guide gi
 - **Screen:** [R3-ConceptsOutside](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-ConceptsOutside) shows a filter choice pressed. [R3-NodesLabels](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-NodesLabels) shows two label buttons pressed.
 - **Visual:** The button is 44 px high with the radius `--radius-lg`, in `body-small`. It holds its words and, where it has one, its count in tabular figures. Unpressed, it has a 1 px `--text-link` edge, `--text-link` text and no ground. Pressed, it has a 1 px `--text-muted` edge, the ground `--surface-muted` and semibold text in `--text-body`. A relationship type as stored takes the class `mono`.
 - **Behavior:** The piece serves a filter choice above a table. Four tables use it: the Concepts table for its choices (B5, X87), the Elements table for its mark choices (B7, X103), a Relationships table for its type buttons (B8) and the Nodes table for its label buttons (B27). It also serves a relationship type in the foot of a picture (B22, X186). A choice changes the page in place, so it is a button, and it tells assistive technology whether a reader has pressed it. The three pictures of a concept each have an address, so their choices are links, and the current one tells assistive technology that it is current. A change of choice returns a table to its first page (B4).
-- **Empty / loading / error:** While the Explorer reads a count, a skeleton bar of 24 by 12 px stands in the count's place. A count that the Explorer could not read is absent. While the marks of the Elements table arrive, a reader cannot use the three mark choices yet. Each takes the look of a control that a reader cannot use now and carries the hint X105.
+- **Empty / loading / error:** While the Explorer reads a count, a skeleton bar of 24 by 12 px stands in the count's place. It is `--surface-muted` in an unpressed choice, and `--surface-card` in a pressed one, whose ground is `--surface-muted` (row 73). A count that the Explorer could not read is absent. While the marks of the Elements table arrive, a reader cannot use the three mark choices yet. Each takes the look of a control that a reader cannot use now and carries the hint X105.
 
 #### Input with its label
 
@@ -947,7 +957,7 @@ The last three entries of this group are the state blocks: the reading state, th
 
 - **Source:** hand-built from tokens. The caption has to stand with the bars, and the bars have to hide from assistive technology. The design system's Skeleton offers neither.
 - **Screen:** [R3-LoadingConcepts](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-LoadingConcepts) for a table, [R3-LoadingWord](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-LoadingWord) for a word and [R3-LoadingPicture](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-LoadingPicture) for a picture.
-- **Visual:** A caption in `body-small` and `--text-body`, then bars 12 px apart. A bar is `--surface-muted` with the radius `--radius-md`. It is 16 px high for a line of `body` or `body-small` and 12 px high for a line of `caption`, and as wide as the text it stands for. A skeleton row of a table takes 49 px, as a plain row does. Bars stand on a card only. No bar moves.
+- **Visual:** A caption in `body-small` and `--text-body`, then bars 12 px apart. A bar is `--surface-muted` with the radius `--radius-md`. It is 16 px high for a line of `body` or `body-small` and 12 px high for a line of `caption`, and as wide as the text it stands for. A skeleton row of a table takes 49 px, as a plain row does. The bars of a part stand on a card. A lone bar in a count's place stands on the ground of its row or its control, and there it takes a color that differs from that ground: `--surface-card` on the muted ground of a pressed choice, and `--button-outline` on the selection tint (rows 73 and 74). No bar moves.
 - **Behavior:** B34 names every part that loads on its own. The caption always says what the Explorer is reading, and assistive technology announces it as a status. The bars are decoration and hide from assistive technology.
 - **Empty / loading / error:** This piece is the reading state of the others.
 
@@ -1264,7 +1274,7 @@ A builder makes each of these four parts once, and every page that needs one mou
 
   The picker holds no description, no table, no search box and no picture. At 760 px it takes the full width of the context row, and the panes wrap when the picker is under 480 px wide. In Dark it takes the 1 px `--text-muted` edge of a floating card. With seven tapestries it is 370 px high.
 - **Behavior:** B3 gives the picker. Choosing a graph opens that graph's Concepts table and starts a new trail. Esc closes the picker. On the owner's instance the counts are 7 for Tapestry, 0 for Brain, 92 for One concept's own graph and 184 for Other. The product team inferred the counts 92 and 184. A reader cannot choose the last two kinds in the first version, so the right pane shows X62 and X63 and no names. Two calls stand here: that the picker lists no names for those kinds, which the owner confirmed on 2026-12-11 (call 6), and how it files a concept's three graphs under the two kinds, which is the owner's own choice (call 17).
-- **Empty / loading / error:** While the Explorer reads, a bar of 24 by 12 px stands in place of each count. The right pane holds the caption over three bars. The caption reads "Reading the list of graphs…" (X195). After a failure the strip form of the failure panel stands in the right pane with X44 and "Try again". The left pane stays, and so does the graph in view. With nothing to list, the right pane holds its sentence: X61 for Brain, and X64 or X65 elsewhere.
+- **Empty / loading / error:** While the Explorer reads, a bar of 24 by 12 px stands in place of each count. It is `--surface-muted`, and `--button-outline` in the kind that the reader points at, which has the selection tint (row 74). The right pane holds the caption over three bars. The caption reads "Reading the list of graphs…" (X195). After a failure the strip form of the failure panel stands in the right pane with X44 and "Try again". The left pane stays, and so does the graph in view. With nothing to list, the right pane holds its sentence: X61 for Brain, and X64 or X65 elsewhere.
 
 ### Pieces that only the canvas holds
 
@@ -1956,6 +1966,8 @@ X97 states the consequence and says that the Explorer cannot change it. It leave
 - A type filter stands above the table: one button for each type this concept holds, with its count. Several can be on at once. It opens with every type on except HAS_ELEMENT, and the line X114 stands beside it: "The Elements tab lists the HAS_ELEMENT relationships, one for each element in a set." The reader can add HAS_ELEMENT.
 - The filter box matches a name at either end.
 - Real case: dog shows 8 rows as it opens, with the total "8 relationships", and 9 with HAS_ELEMENT.
+
+From Phase 2 the Sets tab opens on the sets workspace, "Tree", and the Sets table above is its view "Table", unchanged (Loom A12.16; see "A concept's sets workspace (A12.16)").
 
 The Pictures tab follows B22.
 
@@ -3995,6 +4007,210 @@ For story 4, also:
 
 Story 3's "For the Architect" questions stand.
 
+### A concept's sets workspace (A12.16)
+
+**Status:** design addition for the owner's review, 2026-12-20. It is story c of the epic A12.16, "A concept's sets workspace" (Loom A12.16.c, spec `docs/loom/A12.16.md`). It draws and words every screen of the epic's stories d to g (Loom A12.16.d to A12.16.g). It follows the design the owner approved on 2026-12-19 (`docs/superpowers/specs/2026-12-19-concept-sets-workspace-design.md`). Where this subsection says more than that design, decisions 59 to 71 below list the calls. The owner decided 59 and 60 before the drafting, on 2026-12-20. The new words are CH400 to CH453 in the words file, section 4.9. The epic keeps CH400 to CH499.
+
+The **sets workspace** shows a concept's elements inside its sets: the sets as a tree on the left, and the elements of the selected sets as a list on the right. The owner and the admins also add an element to a set, take it out of one, and move it between sets, by chooser or by dragging. The workspace reuses these pieces as they stand: the choice button, the input with its label, the chooser, the skeleton with its caption, nothing to show, the failure panel and its strip, the refusal, the confirm card, the toast, the preview panel, and the form of a new set ("Sets (A12.11)"). It adds three pieces of its own: the set outline, the set tag, and the hint. The hint is the one that "Term button and hint" designs for a later phase, brought forward for two uses here.
+
+Screen: [SetsWorkspace](./tapestry-explorer-wireframes-phase2/SetsWorkspace.dc.html), in the folder and not yet on the canvas. The strip at its top switches between thirteen states, and between Light, Dark and 760 px. The strip is not part of the page. Its concept dog, dog's sets and elements, and the concepts service dog and sheepdog are samples. The concepts relationship type and word are real, and their sets and elements are samples, as on FirmwareSafety.
+
+**What each story builds.**
+
+| Story | Loom | What it builds from this subsection |
+|---|---|---|
+| d | A12.16.d | the view switch, the tree, the selection, the list and its rows, with no change control |
+| e | A12.16.e | the change controls, the choosers, the take-out's confirm, saving, the toasts, the refusals, and the locks with their hint and line |
+| f | A12.16.f | drag and drop |
+| g | A12.16.g | the firmware lock: the line's first sentence and its link, and the lock's hint and panel (the words CH440, CH441, CH450's first form and CH451's first sentence). If A12.15.c lands before story e is built, story e may build them, and a person then drops story g, as the epic's spec says |
+
+#### The view switch
+
+The Sets tab (B31) gets a switch at the left of its head: the label "Show the sets as" and two choices, "Tree" and "Table" (CH400). The choices take the look of the choice button. Each view has its own address, so each choice is a link, and the current one is pressed and tells assistive technology that it is current (the rule for the pictures' choices). The tab opens on Tree. Table is the Sets table of B31 and "Sets (A12.11)", with no change.
+
+The view and the selection go in the address: the view, then the selected sets by tapestryKey in the order the reader selected them, or the no-set row. Story d's ADR sets the spelling, by "Addresses".
+
+#### The layout
+
+At 1440 px the tab's body holds two cards side by side, `--space-4` apart: the tree card, 360 px wide, then the list card, which takes the rest (856 px). Each card fills the window's height under the tabs, at least 480 px. Each scrolls inside its own scroll box, so the tree stays in view while the list scrolls, and a dragged row can reach any set. With the preview panel open at the page body's right, the list card narrows to 520 px.
+
+When the concept refuses every add (`addRefused` in `list-elements`), one line stands under the switch, across both cards, in `body-small` (CH452). On **word** and **graphContext** (`reserved-key`), the workspace then shows no change control at all.
+
+#### The tree card (story d)
+
+Top to bottom:
+
+1. **The head:** the title "Sets" in the look `h4`, and its caption (CH401). The caption's second sentence, on dragging, shows only to a reader who sees change controls on this concept.
+2. **The filter box:** "Filter these sets by name" (X79). It shows when the outline, with every set open, holds more than 10 rows. It keeps each match's parents in view, so a match never stands without its place.
+3. **The set outline**, in the card's scroll box.
+4. **The foot**, for a reader who sees change controls: "New set" (CH10).
+
+#### The set outline
+
+- **Source:** hand-built from tokens. It is a nested list, not a picture: "Tree" (Pictures) draws trunks and lines, and this piece draws rows.
+- **A row** is at least 44 px high, with `--space-1` above and below its text. From the left: the indent, 24 px for each level below the superset; the disclosure triangle, a button of 44 px, for a set with sets below it, or an empty space of 44 px; the set's button, which holds its name in `body-small` and any caption under it in `caption`; the count, right-aligned in tabular figures; the selection control, "∩", at the right end. A long name wraps inside its button. Rows have no line between them.
+- **The set's button** is a toggle: pressed when its set is in the selection. Its accessible name is the set's name and its count's words (CH405). Pointing at it, or moving focus to it, opens its count's hint.
+- **A selected row** takes the selection tint, with a 1 px `--tone-brand-border` line above and below it, and its name is semibold. With several sets selected, each of them is tinted. No row draws a bar on its left edge.
+- **The selection control "∩"** (CH407) is a button of 44 by 44 px in the look of the choice button: unpressed, a 1 px `--text-link` edge and `--text-link` text; pressed, the muted ground, a 1 px `--text-muted` edge and semibold `--text-body`. It is a toggle with the accessible name "Also select {set}". The superset's row and the no-set row have none, so its column stays empty there.
+- **The disclosure triangle** is the hand-drawn shape of the table, with its one meaning. It points right while the row's sets are hidden and down while they show (CH408). The tree opens with the superset's own sets showing and every deeper row closed. Story d keeps what is open as the reader moves around the page, for each place in the tree.
+
+**The rows, top to bottom:**
+
+1. **The superset's row:** the superset's name, with the caption "superset" (X183) under it, and the count of the concept's elements, each once. Selecting it lists every element: the superset is "no set filter". It sits at the indent of level 0.
+2. **The no-set row** (CH402), at level 0 under the superset's row: a filter, not a set. It counts the elements whose only set is the superset, the elements of no set below it. Story d tells them by `list-elements` with `sets`: an element counts here when every set that holds it directly is the superset.
+3. **The sets,** under the superset's row at level 1 and below, nested as the graph nests them (each set's `inside` in `list-sets`), A to Z by name in each place. Grouping comes from the graph's own sets of sets, never from names.
+
+**The cases:**
+
+- **A set with more than one parent** stands under each, with the caption CH403 naming its other parents. Selecting it selects it wherever it stands, and each of its rows takes the tint.
+- **A set already on its own path** stands once more, with the caption CH404, no disclosure triangle and no sets under it. It is a loop in the graph, drawn once, and the tree does not open it again.
+- **Another concept's superset** that this concept's class thread reaches (as word's reaches every concept's) stands as a set row named as that superset. Its caption reads CH406, and under it stands the link "Open {other}", 44 px high, which opens that concept's sets workspace. It opens to its own sets. Those rows can be selected and combined, for reading. They take no drop and offer nothing to change. The list's tags for them have no take-out control. Story d tells those rows apart with `list-set-links`, as the Sets tab does (`setPlaces`).
+- **No set below the superset:** under the two first rows stands CH409, in `body-small`, then "New set" (CH10) for a reader who sees change controls.
+
+**Its states:**
+
+- **Reading.** The head and the filter box stay. The caption "Reading the sets of the concept **{concept}**…" (X85) stands over five skeleton rows of 44 px.
+- **Counts that wait.** A count includes the sets below, so it waits for every page of the elements. Until then each count is a skeleton bar of 24 by 12 px, and in a selected row, on the selection tint, the bar is `--button-outline` (row 74). When a page of the elements could not be read, each count reads "Not counted" (X40).
+- **Failed.** The failure panel stands under the head with "The Explorer could not read the sets of the concept **{concept}**." (X43) and "Try again" (X33).
+- **Not knowing which sets are this concept's.** For a reader who sees change controls, when `list-set-links` could not be read, the strip CH410 with "Try again" stands over the outline. Until a read works, the workspace offers no change on this tab, since it cannot tell this concept's sets from another concept's.
+
+#### Selecting sets (story d)
+
+- **Clicking a set's button** selects that set alone. **{key}-clicking it** ("⌘" on a Mac, "Ctrl" elsewhere), or pressing its "∩", adds it to the selection or takes it out. The caption CH401 says so.
+- **The superset's row and the no-set row** always select alone. A {key}-click on either acts as a click.
+- **What the list shows.** An element matches when every selected set holds it, directly or through a set below it.
+- **Taking the last set out** of the selection, by "∩" or {key}-click, selects the superset again.
+- **The bar of selected sets.** With two sets or more selected, a bar stands under the list's title: the label "Selected", then each selected set as a set tag whose × takes it out of the selection, then "Clear", which selects the superset again (CH414). The tags keep the order of selection.
+
+#### The list card (story d)
+
+Top to bottom:
+
+1. **The head:** the title, which names the selection (CH412), in the look `h4`, then one line in `body-small`: the count of the result and a sentence that says what it lists (CH413). The title of several sets joins their names with " ∩ ". A long title wraps.
+2. **The bar of selected sets,** with two sets or more selected.
+3. **The lock line** (CH451), when the result holds a set tag with no take-out control. See "Locked memberships".
+4. **The filter box:** "Filter these elements by name" (X79). It shows when the result holds more than 10 rows, and filters the rows by name.
+5. **The rows,** in the card's scroll box, A to Z by name. Past 200 rows the scroll box draws only the rows in view (story d uses `react-virtuoso`), and the reader sees no difference. A row has no line on its left, and a 1 px `--border-hairline` line above it.
+
+**An element's row**, at least 48 px high, with the cell padding of a table (`--space-3` and `--space-4`, or `--space-0-5` and `--space-2` beside a control). From the left:
+
+- the element's name, a link that opens its word page seen from this concept;
+- a set tag for each set that holds it directly, the superset aside, A to Z, in a row that wraps, `--space-2` apart;
+- for a reader who sees change controls: "Add to a set…" (CH420), then "Move out of {set}…" (CH421), each where it shows;
+- "Preview" (X69), at the end, as in every table: it opens the preview panel, with the element's description.
+
+An element of no set but the superset has no tag.
+
+#### The set tag
+
+- **Source:** hand-built from tokens. It takes the box of the square tag, but it holds controls, so it is a piece of its own.
+- **Visual:** a box 28 px high with a 1 px `--border-hairline` edge, the radius `--radius-sm` and no fill. It holds the set's name in `body-small`, regular, then, where it shows, the take-out control "×" (CH418) after a 1 px `--border-hairline` line. The name and the × are `--text-link`, since both are controls. Each control's target is 44 px high, 8 px above and 8 px below the box, so the box never touches its row's other targets. A set's name is a word, not a stored label, so it is not set in mono.
+- **The name** is a button that selects that set alone, with the accessible name "Select {set}" (CH419).
+- **The ×** takes the element out of that set. Its accessible name is "Take {name} out of {set}" (CH418). It shows for a reader who sees change controls, on a set of this concept, when `list-elements` gives the membership no take-out lock (`removeRefused` null).
+- **A tag whose membership is locked** (no ×, or no move while its set is selected) and a tag of another concept's set open their hint on pointing at the name or moving focus to it (see "Locked memberships"). A tag in the bar of selected sets takes the same box, and its × takes the set out of the selection.
+
+#### Changes by chooser (story e)
+
+Who sees them: a reader who sees change controls (the owner and the admins), on this concept's own sets, and not on word or graphContext.
+
+- **"Add to a set…"** (CH420) shows while one of this concept's sets does not hold the element directly. It opens the chooser of "The chooser" under it, listing those sets (the superset aside, and no set of another concept), with the caption CH423. Choosing one sends `add-to-concept` with that set at once (decision 64).
+- **"Move out of {set}…"** (CH421) shows while one set is selected and holds the element directly. The superset's row and the no-set row count as the superset, so an element of no set but the superset can be moved into a set: there the control reads "Move into a set…", since the superset's name is long. It shows only when `list-elements` gives the membership no move lock (`moveRefused` null). Its accessible name is CH127. It opens the chooser, which first reads `list-element-moves` for the element (CH424, "Checking where {name} can move…"), then lists the superset and the sets the move can go to, leaving out the set it leaves, with the caption CH424. The superset's row carries the caption "superset" (X183). Choosing one sends `move-element` at once.
+- **Either chooser** filters with "Filter the choices" (CH30) and reads CH425 when nothing matches. Esc closes it and returns focus to its button.
+- **"New set"** (CH10), at the tree's foot, opens the form of a new set ("Sets (A12.11)": CH103 to CH109) in place of the control, at the tree card's foot. "Put it directly in" (CH104) starts at the selected set when one of this concept's sets is selected alone, and at the superset otherwise. Once the set is made, the tree reads the graph again, the new set is selected, and the toast reads CH106.
+
+**Saving.** While a change goes, a line in `body-small` stands under the row (CH422), and the row's controls take `aria-disabled="true"`, so focus stays where it was. No spinner and no motion. When the answer comes, the workspace reads `list-sets` and `list-elements` again, and keeps what is on screen until the new read is in. Then the toast shows, as "The toast" designs it:
+
+- added: CH431, or CH432 after an {alt}-drop that could not move;
+- moved: CH132;
+- taken out: CH434, then CH238 when values went with a concept it left;
+- each with "See the change" (CH34) and "Close" (CH64);
+- nothing changed: CH433 (`already-element`), CH133 (`already-moved`) or CH435 (`already-removed`), with "Close" alone (accessible name CH240).
+
+Focus then returns to the control that started the change. When that control is gone, as the × of a set the element left, it moves to the row's name. When the row is gone from the result, it moves to the list's title.
+
+#### Taking an element out of a set (story e)
+
+`remove-from-concept` with a set takes the element out of that set and out of every set below it that holds it, and out of each concept it then no longer reaches. So every take-out asks the operation first, with its dry run (story a).
+
+1. **The ×** sends the dry run. The line CH422 ("Taking {name} out of {set}…") stands under the row.
+2. **When the answer holds the one link alone,** and the element leaves no concept, the take-out goes at once, with no card.
+3. **Otherwise the confirm card** of "Confirm before a destructive change" opens under the row, at the list's width less `--space-4` at each side. Its title CH426. The sentence CH427 over a list with one row for each other set it leaves and one for each concept it leaves (from the dry run's links and the concepts it leaves). Past 10 rows: "and {n} more" (CH57). CH428 when values go with a concept. "Nothing else changes." (CH429). The filled button "Take {name} out of {set}", the page's one filled button, then "Keep {name} in {set}" (CH430). Esc keeps. Focus moves to the card's title when it opens, and returns to the × when it closes.
+4. **The filled button** sends the take-out, and reads its second form while it goes.
+
+No red on the card (decision 5).
+
+#### Refused (story e)
+
+A refusal opens the failure panel under the row, at the confirm card's width, with the role `alert`. The rest of the list stays. Its title says what did not happen: CH436 for a take-out or an add, CH134 for a move. Its sentence is by code:
+
+| Change | Code | Sentence | Way on |
+|---|---|---|---|
+| take out | `last-concept` | CH437 | "Open {name}" (CH36) |
+| take out | `other-concept` | CH438 | "Open {other}" (CH406) |
+| take out, move | `author-claim` | CH439 | none |
+| take out | `firmware-membership` | CH440, then CH340 when the tag showed a × | CH330 for the owner, CH331 for an admin |
+| move | `firmware-membership` | CH441, then CH340 when the row showed the move | CH330 or CH331 |
+| move | `not-in-from` | CH442, and the list reads the graph again | none |
+| move | `same-set` | CH443 | none |
+| move | `leaves-concept` | CH444 | "Add {name} to {to}" (CH446) |
+| move | `joins-concept` | CH445 | CH446 |
+| move | `properties-set` | CH447 | none |
+| add | `invalid-fields`, `value-not-allowed` | CH448 | "Open {name}" (CH36) |
+| add | `no-schema` | CH449 | none |
+| any | `protected-concept` | CH47 | none |
+| any | the Explorer could not reach the graph | CH52 | "Try again" (X33) |
+| any | any other code | CH54, with CH53 | none |
+
+No panel shows the operation's own message, and no call sends `tolerate` or a `ruling`. After a refusal for `firmware-membership` or `author-claim`, the tag shows no × and the row no move for that set, since the same press would be refused the same way. "Try again" stands only where trying again could work. Focus moves to the panel's title.
+
+#### Locked memberships (stories e and g)
+
+`list-elements` with `sets` gives each membership what always stops a take-out from its set (`removeRefused`) and a move out of it (`moveRefused`) (story b). A control the operation would refuse every time does not show, so:
+
+- a membership with a take-out lock has no × on its tag;
+- a membership with a move lock has no "Move out of {set}…" while its set is selected, and its row is not moved by an {alt}-drop out of it.
+
+**The hint** says why (decision 60). It is the hint of "Term button and hint": a floating card 320 px wide, `--space-4` of padding, the stacking order 60, the card ground with a 1 px `--border-hairline` edge and `--shadow-lg`, `body-small` text. It opens under the tag when the reader points at the tag's name or moves focus to it, and holds one sentence for the take-out, then one for the move when its reason differs (CH450). It holds no control. It stays open while the pointer is over the tag or the hint, and Esc closes it. Its sentence is also the tag's accessible description (`aria-describedby`), so a screen reader reads it without opening anything. The count's hint (CH405) is the same piece.
+
+**The lock line** (CH451) stands over the list, under its title's line, in `body-small`. Its first sentence shows while the result holds a tag that firmware's lock leaves with no ×, and counts those tags. "Open firmware safety" (CH330) follows it for the owner, and CH331 for an admin, as after the lock sentences of "Firmware safety, and firmware's own items (A12.15)". The line's second sentence shows while the result holds any tag with no ×. With no such tag the line is absent. On relationship type, whose memberships are mostly firmware's, the line stands once, where a line under each row would stand on nearly every row.
+
+**With firmware safety off,** `list-elements` gives firmware's memberships no firmware lock (story b), so they show their controls like any other, and the line's first sentence is absent. The workspace never reads the switch: it follows the read. A take-out or a move refused for `firmware-membership` on a membership the read showed open means safety came on after the read, so its panel adds CH340.
+
+#### Drag and drop (story f)
+
+- **What drags.** An element's row, by any part that is not a control. The pointer shows that the row can be grabbed. The browser's own drag image is the only motion.
+- **The drag line.** When a drag starts, a line stands at the top of the tree card, over the filter box, in `body-small` on the muted ground: CH453, which says what a drop will do. It changes when the reader presses or lets go of {alt}, so the key that cannot be seen is said. It is a polite live region, and changes only when the drop's meaning does.
+- **A drop on a set row adds** the element to that set (`add-to-concept`). Its other sets stay.
+- **A drop with {alt} held moves** it out of the selected set into that set (`move-element`). This needs one set selected that holds the element directly, the superset's and the no-set rows counting as the superset. Without one, the drop adds, the line says so in its third form, and the toast reads CH432.
+- **The superset's row** takes a drop only with {alt} held: it moves the element up to the superset, out of the selected set. Without {alt}, a drop there does nothing, and the line reads its fourth form.
+- **Rows that take no drop:** the no-set row, a filter; another concept's sets; during an {alt}-drag, the selected set itself and the sets `list-element-moves` says would refuse the move. Those rows take `--text-muted` for their name and count, but the selected set keeps its tint and its text (muted text fails 4.5:1 on the tint), and the line names it (CH453's last form). The read starts with the drag; while it goes, the line reads CH424's first form, and nothing is muted yet. When it fails, the line reads CH453's fifth form, and a refused move shows its panel.
+- **The drop target.** The row under the pointer that takes the drop shows a 2 px dashed `--text-link` edge inside its box. The edge is dashed, so it does not read as focus or as selection.
+- **After the drop,** the change saves and shows its toast or panel as a chooser's change does. Every drag has its chooser way, so dragging is never the only way, and nothing that only the keyboard reaches is lost.
+
+#### Keyboard, focus, narrow width, Light and Dark
+
+- **The tab order.** The switch; in the tree card, the filter box, then each row's disclosure triangle, set button, "Open {other}" where it shows and "∩", then "New set"; in the list card, the bar's tags and "Clear", the line's "Open firmware safety", the filter box, then each row's name, its tags (name, then ×), "Add to a set…", "Move out of {set}…" and "Preview". No row is a tab stop of its own: the name is the link, and the row is no control.
+- **Keys.** Enter or Space presses a button: a set's button selects it alone, and "∩" toggles it. No one-key shortcut and no arrow-key roving (decision 62). {key}-click and {alt}-drag are for a pointer, and each has its control.
+- **Under 1024 px** the two cards stand one above the other, each the page's width: the tree card first, its outline at most 352 px high (eight rows) and scrolling inside, then the list card, which grows with the page. "Hide the sets" (CH411), at the right end of the tree card's head, folds the tree card to its head, and "Show the sets" opens it again. A row's controls fall under its tags, at its left edge, still 44 px high. The confirm card, the panel and the choosers take the list's width up to 480 px. The drag works while both cards show. At 760 px nothing scrolls sideways.
+- **Light and Dark** draw the same states with the same words. No new color and no new token. Nothing is red but a failure panel.
+
+#### What the Explorer needs to know
+
+For Architecture, not for the page:
+
+- each set of the concept, where it sits (`list-sets`), and which concept it is a set of (`list-set-links`), all pages, with `pov: 'everyone'`;
+- each element with the sets that hold it directly and each membership's two locks, and the concept's add lock (`list-elements` with `sets`), all pages, with `pov: 'everyone'`;
+- for a take-out, what it would take out (`remove-from-concept`'s dry run);
+- for a move or an {alt}-drag, where the element can move (`list-element-moves`).
+
+#### Not in this addition
+
+The epic's own list holds, and three more things:
+
+- taking an element out of its concept from here: the superset has no tag, and "Remove {name} from {concept}" (CH6) on the word's page does it;
+- the form of a new set itself, which stays as "Sets (A12.11)" draws it;
+- word's and graphContext's workspaces with any change control.
+
 ### Strings that change
 
 Five strings of the first version say that the Explorer only reads. From Phase 2, for a reader who sees change controls, each takes a new form in the words file. One more, X134, changes for every reader: a card title names the node instead of saying "it".
@@ -4119,3 +4335,19 @@ The addition was put to the owner before Architecture. The owner already decided
 56. **The seven lock sentences take new ids, and each keeps its own first clause.** Recommended: CH332 to CH338 each say what the firmware gives, as today. Each ends by saying that the item changes only while firmware safety is off. The owner gets "Open firmware safety" after it, and an admin gets CH331. New ids keep the words file and the built Explorer in step until story 3 is built: the tests compare the two. The old seven then retire. The alternative is one shared lock sentence everywhere, which would drop the reason each place gives.
 57. **Story 4: the load-bearing confirm is the confirm card, with a block on what stops working and "anyway" on its button.** Recommended: no red, by decision 5. The words say what stops working, and the button says the reader goes ahead anyway. The alternative is the failure panel's red look with an "anyway" control, which would read as a failure when nothing has failed yet.
 58. **Story 4: "Restore firmware's version…" stands in the title row, for the owner only, and asks first.** Recommended: beside the page's delete, where a page-wide change already stands, with a confirm, since the restore replaces the changes. It covers nodes only. Story 4's ADR chooses a way back for a membership, and a later addition words it. The alternative is a place in Advanced, which most readers never open.
+
+**The design addition of 2026-12-20 for a concept's sets workspace** (Loom A12.16.c, for the stories A12.16.d to A12.16.g). The owner decided 59 and 60 before the drafting, on 2026-12-20. Decisions 61 to 71 are for the owner's review.
+
+59. **No menu on an element's row: its changes stand as plain controls** (decided by the owner, 2026-12-20). The approved design gave each row a menu with "Add to a set…", "Move out of {set} to…" and "Take out of {set}". The first and the last repeat the row's own "Add to a set…" and each tag's ×. So the row shows "Add to a set…" and, when one set is selected and holds the element directly, "Move out of {set}…". Every change is one visible press, and the Explorer gets no menu piece. The alternative was the menu, as the design and story e had it.
+60. **A lock says why in a hint, and one line over the list carries the owner's link** (decided by the owner, 2026-12-20). A link cannot sit in a hint, and on relationship type a line under each row would stand on nearly every row. The hint holds the one sentence (CH450), on pointing and on focus, and is the tag's accessible description. The line CH451 counts firmware's locked tags and gives the owner "Open firmware safety". The alternative was a lock line under each row, as on the word page.
+61. **The view switch is two links in the choice button's look, Tree first.** Recommended: each view has an address, so each choice is a link, as the pictures' choices are. Tree is the tab's default, by the approved design. Table keeps every change control of the Sets table. The alternative is an eighth tab, which the approved design weighed and left out.
+62. **The set outline is a nested list of buttons in the tab order, with no arrow-key roving.** Recommended: the approved design puts rows and tags in the tab order, and the guide has no one-key shortcut. The cost is a long tab path on a concept with many sets, such as word's 269. The filter box shortens it, and the outline opens with only the superset's own sets showing. The alternative is the tree pattern of assistive technology, with arrow keys moving between rows, which a later addition can bring in for every tree of the Explorer at once.
+63. **A row shows its count with the sets below. Its count of elements directly in the set is in its hint and its accessible name.** Recommended: as the approved design says ("12 here, 30 with the sets below"). The count the reader selects by is the one that matches the list. The alternative is both counts on every row, "12 · 30", which reads as a code.
+64. **Choosing a set in either chooser sends the change at once.** Recommended: as "Put {name} in another set" does on the Sets table (CH114, decision 17). An add and a move delete nothing, each is recorded in a change entry, and the list and the toast show the result at once. A workspace for rearranging should take one press for each change. The alternative is the word page's move card, with a filled button after the choice, which is one more press for each change.
+65. **The tag's × and the row's ∩ are characters, each with an accessible name that says what it does.** Recommended: principle 7 has words name actions, and keeps five hand-drawn shapes. The approved design names × and ∩, and a word in their place ("Take out", "Also select") would stand on every tag and every set row, which crowds a row with seven tags. Each is a character of the body font in a 44 px target, and each has an accessible name in words (CH418, CH407). Neither is a new shape. The alternative is the words, at the cost of width.
+66. **The superset's row and the no-set row select alone, and count as the superset for a move.** Recommended: selecting the superset means "no set filter", and the no-set row is a filter, not a set, so neither combines with others, and neither has "∩". An element of no set but the superset can be moved into a set from either, which is the commonest way to file it.
+67. **Counts wait for every page of the elements.** Recommended: a count includes the sets below, so a count from part of the pages would be wrong, and the guide has a count equal its rows (principle 2). Until every page is read, the counts are skeleton bars. When a page fails, the counts read "Not counted", and the strip CH417 stands over the rows read so far.
+68. **Another concept's sets can be selected, and change nowhere but their own concept.** Recommended: reading what several sets share is the workspace's use, wherever the sets come from. Changing what such a set holds belongs to its concept, by the rules of "Sets (A12.11)" and "Moving an element (A12.12)", so those rows carry "Open {other}" and take no drop, and their tags have no ×.
+69. **The drag line says what a drop will do, and the drop target has a dashed edge.** Recommended: {alt} cannot be seen, so the line says whether a drop adds or moves, and says when a move cannot be made. A dashed edge marks the target without reading as focus (a solid outline) or selection (the tint).
+70. **A set tag is a 28 px box with 44 px targets, its name in body text, its controls in the accent.** Recommended: it holds two controls, so it takes the accent and the 44 px rule, and it keeps the square tag's box so the row stays light. A set's name is a word, not a stored label, so it is not set in mono. The alternative is a choice button per set, 44 px high and outlined, which turns a row of seven sets into a wall of buttons.
+71. **"New set" opens its form at the tree card's foot, inside the selected set.** Recommended: the reader makes a set where they are looking, and the form's chooser starts at the selected set when one of this concept's sets is selected alone. The new set is selected once it is made, so its list shows at once. The form is the one of "Sets (A12.11)", unchanged.

@@ -42,6 +42,7 @@ export default function GraphPicture({
   externalRead = null,
   onReadStatus,
   onGraphFailure,
+  choices = null,
 }) {
   if (externalRead) {
     return (
@@ -51,6 +52,7 @@ export default function GraphPicture({
         cols={cols}
         tablePath={tablePath}
         read={externalRead}
+        choices={choices}
       />
     );
   }
@@ -62,11 +64,12 @@ export default function GraphPicture({
       tablePath={tablePath}
       onReadStatus={onReadStatus}
       onGraphFailure={onGraphFailure}
+      choices={choices}
     />
   );
 }
 
-function WholeGraphPictureReader({ scope, graphName, cols, tablePath, onReadStatus, onGraphFailure }) {
+function WholeGraphPictureReader({ scope, graphName, cols, tablePath, onReadStatus, onGraphFailure, choices }) {
   const read = useReadOne(PICTURE_API, { pov: 'everyone' }, pickPicture, onReadStatus);
   const wholeFail = read.state === FAILED && isGraphFailure(read.failure) ? read.failure : null;
   useEffect(() => {
@@ -75,10 +78,10 @@ function WholeGraphPictureReader({ scope, graphName, cols, tablePath, onReadStat
   if (!onGraphFailure && wholeFail) {
     return <GraphFailurePanel failure={wholeFail} onTryAgain={read.retry} />;
   }
-  return <GraphPictureInner scope={scope} graphName={graphName} cols={cols} tablePath={tablePath} read={read} />;
+  return <GraphPictureInner scope={scope} graphName={graphName} cols={cols} tablePath={tablePath} read={read} choices={choices} />;
 }
 
-function GraphPictureInner({ scope, graphName, cols, tablePath, read }) {
+function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = null }) {
   const { openPreview, closePreview } = usePanels();
   const [filterText, setFilterText] = useState('');
   const [mode, setMode] = useState('reading');
@@ -202,6 +205,7 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read }) {
   return (
     <PictureCard
       title={WORDS.X172[2]}
+      choices={choices}
       subtitle={scope === 'whole' ? WORDS.X185 : null}
       state={cardState}
       readingCaption={fill(WORDS.X189, { name: graphName })}

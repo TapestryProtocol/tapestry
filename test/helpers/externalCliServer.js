@@ -35,7 +35,7 @@
  * central check with the headers the CLI sent, from a loopback peer. Absent or true, the header is added as before.
  *
  * Every request the instance receives is appended to spec.recordFile as one JSON line:
- *   { method, path, url, headers: { cookie, 'user-agent', 'content-type', accept }, body }
+ *   { method, path, url, headers: { cookie, authorization, 'user-agent', 'content-type', accept }, body }
  *
  * A second loopback port takes the suite's own controls, which the CLI never sees:
  *   POST /forget          drop every session, as an instance does when its sign-ins expire or its store is lost
@@ -71,7 +71,7 @@ function record(req) {
     method: req.method,
     path: req.path,
     url: req.originalUrl,
-    headers: { cookie: h.cookie || null, 'user-agent': h['user-agent'] || null, 'content-type': h['content-type'] || null, accept: h.accept || null },
+    headers: { cookie: h.cookie || null, authorization: h.authorization || null, 'user-agent': h['user-agent'] || null, 'content-type': h['content-type'] || null, accept: h.accept || null },
     body: req.body === undefined ? null : req.body,
   };
   fs.appendFileSync(spec.recordFile, `${JSON.stringify(line)}\n`);

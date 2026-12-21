@@ -1,6 +1,7 @@
 'use strict';
 /**
- * Tapestry membership and list parsing for Explorer tapestry reads (`describe-tapestry` and `search-explorer`).
+ * Tapestry membership and list parsing for Explorer tapestry reads (`describe-tapestry` and `search-explorer`; and
+ * `concept-integration`, which reads the tapestry's own list alone, through `readTapestryMembers`).
  * Reads Neo4j and resolved JSON tags only; opens no write transaction and writes nothing (D3).
  *
  * A tapestry holds (`inBy` precedence `'tapestry-list' > 'concept-graph' > 'class-thread'`):
@@ -144,14 +145,17 @@ function addInBy(inByMap, key, source) {
 }
 
 /**
- * Resolve a tapestry node's full read scope under `pov`:
- * - `tapestry`: shaped node + `description`
- * - `memberHeaderKeys`: kept concept headers listed in the tapestry's own `graph.nodes`
+ * A tapestry's own list under `pov` (ADR tapestry-explorer-concept-headers-only/0001 Decision 3): the first part of
+ * `readTapestryScope`, and all that `graph concept-integration` reads of a tapestry. It walks no element of a member
+ * concept, and refuses `UNKNOWN_TAPESTRY` for a key that names no node (or only a placeholder).
+ * - `tapRow`: the tapestry node's row (`R.nodeColumns`, `labels`, `created_at`)
+ * - `tapJson`: its stored JSON, or null
+ * - `listedEntries`: `[{ uuid, slug }]` its `graph.nodes` lists, each uuid once
+ * - `memberHeaderKeys`, `memberHeaderSet`: kept concept headers listed in the tapestry's own `graph.nodes`
  * - `missing`: `[{ slug, uuid }]` listed in `graph.nodes` but absent from Neo4j (or unkept/placeholder)
- * - `inByMap`: `Map<tapestryKey, 'tapestry-list' | 'concept-graph' | 'class-thread'>`
- * - `listedRelSet`: `Set<string>` (`JSON.stringify([type, fromKey, toKey])`) from the tapestry's own `graph.relationships`
+ * - `inByMap`: `Map<tapestryKey, 'tapestry-list'>`, each kept listed node
  */
-async function readTapestryScope(read, tapestryKey, pov) {
+async function readTapestryMembers(read, tapestryKey, pov) {
   const tapRows = await read(
     `MATCH (n:TapestryNode {tapestryKey: $key})
      WHERE NOT n:GraphChange AND NOT n:NostrEventTag
@@ -163,20 +167,9 @@ async function readTapestryScope(read, tapestryKey, pov) {
   }
   const tapRow = tapRows[0];
   const trust = R.trustParams(pov);
-  const T = types();
-  const rels = rel();
 
   const stored = await jsonOf(read, [tapestryKey]);
   const tapJson = stored.get(tapestryKey) || null;
-  const descMap = await descriptionTagsOf(read, [tapestryKey]);
-  const tapDescription = descMap.get(tapestryKey)
-    || (isObject(tapJson) && text(tapJson.description))
-    || null;
-
-  const tapestry = {
-    ...R.nodeOf(tapRow, pov.own),
-    description: tapDescription,
-  };
 
   const inByMap = new Map();
   const memberHeaderKeys = [];
@@ -229,6 +222,34 @@ async function readTapestryScope(read, tapestryKey, pov) {
       memberHeaderKeys.push(hit.tapestryKey);
     }
   }
+
+  return { tapRow, tapJson, listedEntries, memberHeaderKeys, memberHeaderSet, missing, inByMap };
+}
+
+/**
+ * Resolve a tapestry node's full read scope under `pov`:
+ * - `tapestry`: shaped node + `description`
+ * - `memberHeaderKeys`: kept concept headers listed in the tapestry's own `graph.nodes`
+ * - `missing`: `[{ slug, uuid }]` listed in `graph.nodes` but absent from Neo4j (or unkept/placeholder)
+ * - `inByMap`: `Map<tapestryKey, 'tapestry-list' | 'concept-graph' | 'class-thread'>`
+ * - `listedRelSet`: `Set<string>` (`JSON.stringify([type, fromKey, toKey])`) from the tapestry's own `graph.relationships`
+ */
+async function readTapestryScope(read, tapestryKey, pov) {
+  // 1. The tapestry's node, its stored JSON and its own graph.nodes -> 'tapestry-list' + member headers + missing.
+  const { tapRow, tapJson, memberHeaderKeys, memberHeaderSet, missing, inByMap } = await readTapestryMembers(read, tapestryKey, pov);
+  const trust = R.trustParams(pov);
+  const T = types();
+  const rels = rel();
+
+  const descMap = await descriptionTagsOf(read, [tapestryKey]);
+  const tapDescription = descMap.get(tapestryKey)
+    || (isObject(tapJson) && text(tapJson.description))
+    || null;
+
+  const tapestry = {
+    ...R.nodeOf(tapRow, pov.own),
+    description: tapDescription,
+  };
 
   // 2. Each member concept's core roles, own graphs (including coreNodesGraph refs), property tree, sets, and elements.
   for (const hk of memberHeaderKeys) {
@@ -313,6 +334,7 @@ module.exports = {
   UNKNOWN_TAPESTRY,
   HEADER_LABELS,
   descriptionTagsOf,
+  readTapestryMembers,
   readTapestryScope,
   nameOrder,
   byCode,

@@ -193,6 +193,11 @@ const WORDS = {
   CP2: "Every node this graph holds. Most are tag nodes, and each tag node holds one piece of another node's record.",
   L17: ["No nodes yet.", "The nodes of {graph} will show here. You add nodes on the Dashboard, outside the Explorer, or an agent adds them."],
   W7: ["json tag node of {name}", "{type} tag node of {name}", "{operation} · {date}", "person {8 characters}…", "placeholder for {name}"],
+  // Story tapestry-explorer-validation/1 (ADR tapestry-explorer-validation/0001 Decision 7): the Nodes table's marks.
+  // The words file holds none of the three yet; the story approved them, and the book's close sends them there.
+  VN1: "Checked against its validation nodes",
+  VN2: "Check every word",
+  VN3: "The checks did not finish. {m} of {n} words have no mark.",
   B27: ["every node", "tag nodes", "change entries", "items and elements", "person nodes", "nodes made from a signed record", "property nodes", "sets", "headers", "supersets", "this instance's concept headers", "JSON Schema nodes"],
   // Story tapestry-explorer-search-tapestries/3 (ADR tapestry-explorer-search-tapestries/0001 Decision 5): the picture of a graph.
   RT3: '{set B} sits inside {set A}.',
@@ -277,7 +282,7 @@ const WORDS = {
   // Story tapestry-explorer-nodes #4 (ADR tapestry-explorer-nodes/0004 Decision 7): Advanced, "Neo4j properties".
   X196: "Advanced. This is the node as the graph stores it. The Explorer only reads.",
   X197: "Back to {name}",
-  X198: ["Neo4j properties", "Stored JSON"],
+  X198: ["Neo4j properties", "Stored JSON", "Node reduction"],
   X199: ["tapestryKey", "Copy key", "Address of this node", "Labels", "Author on record", "Tag nodes · {n}"],
   X200: "Only the owner and the admins of this instance can open this link.",
   X201: ["this instance's assistant", "the instance's owner", "another author", "No author recorded"],
@@ -404,6 +409,21 @@ const WORDS = {
   X209: ['Where', '{place} holds', '{place} holds', 'Show all {n}'],
   X210: ['Comparing…', 'Waiting for {place}'],
   X211: 'Holds · not read',
+  // Story node-reduction #1 (ADR node-reduction/0001 Decision 7): Advanced, "Node reduction", a word's readiness
+  // checklist (design words guide, 5.22). "Checking…" is X104[0].
+  X270: "This node's Tapestry JSON is in the Tapestry LMDB and fits each of its JSON Schemas",
+  X271: ['The Tapestry LMDB holds no Tapestry JSON for this node.', "The Tapestry LMDB holds something for this node that can't be read as JSON."],
+  X272: ['It fails {n} of its {m} JSON Schemas.', '{n} of its {m} JSON Schemas could not be checked.'],
+  X273: 'JSON Schemas with a validation thread to this node · {n}',
+  X274: 'No JSON Schema has a validation thread to this node.',
+  X275: ['Its Tapestry JSON is in the Tapestry LMDB', 'It is a usable JSON Schema', 'It fits its own JSON Schemas', 'This node fits it', 'It has a property tree', 'Its property tree and it match'],
+  X276: ['The Tapestry LMDB holds no Tapestry JSON for this JSON Schema.', "The Tapestry LMDB holds something for this JSON Schema that can't be read as JSON."],
+  X277: ['Its Tapestry JSON has no jsonSchema section.', "Its jsonSchema section can't be used as a JSON Schema: {problem}"],
+  X278: 'Could not be checked until “{row}” passes.',
+  X279: 'Not checked yet. This check is still to be worked out.',
+  X280: 'Check again',
+  X281: 'No JSON Schema has a validation thread to it.',
+  X282: "This node's Tapestry JSON doesn't fit it.",
   // Story tapestry-explorer-finish #3 (ADR tapestry-explorer-finish/0002): P15 graph failure page and three-state words.
   X30: 'The Explorer could not read the graph.',
   X31: 'Neo4j did not answer.',
@@ -744,6 +764,39 @@ const WORDS = {
   CH339: ["{name} comes with the firmware, so {name} changes only while firmware safety is off.","The concept **{concept}** comes with the firmware, so **{concept}** changes only while firmware safety is off."],
   CH340: "Firmware safety came on after this page opened.",
   CH341: ["{name} comes with the firmware, so the next firmware install puts {name} back.","The concept **{concept}** comes with the firmware, so the next firmware install puts **{concept}** back."],
+  // Story tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): the
+  // picture "Concept headers only": its choice links, foot, counts, band, states and previews, the sentences of its three
+  // kinds of line, and the accessible names of its pieces.
+  X248: ["Concepts with their supersets","Concept headers only"],
+  X249: "Every line shows. Select a concept to pick out its lines.",
+  X250: ["Solid line: subsumes.","Dotted line: has as an instance.","Dashed line: provides values for.","Each line runs from the concept that does it to the other, and its head points at the other."],
+  X251: ["SUBSUMES","HAS_INSTANCE","PROVIDES_VALUES_FOR"],
+  X252: ["subsumes {n} concepts","has {n} concepts as instances","provides values for {n} concepts"],
+  X253: ["is subsumed by {n} concepts","is an instance of {n} concepts","takes values from {n} concepts"],
+  X254: ["Not under {name}: {names}","Not an instance of {name}: {names}","Takes no values from {name}: {names}"],
+  X255: ["Every other concept here is under {name}.","Every other concept here is an instance of {name}.","Every other concept here takes values from {name}."],
+  X256: ["Doesn't subsume {name}: {names}","Doesn't have {name} as an instance: {names}","Provides no values for {name}: {names}"],
+  X257: ["Every other concept here subsumes {name}.","Every other concept here has {name} as an instance.","Every other concept here provides values for {name}."],
+  X258: "Has itself as an instance",
+  X259: ["{n} concepts with no line of their own","1 concept with no line of its own"],
+  X260: "A count on a card above may stand for their lines.",
+  X261: "No line joins any two of these concepts.",
+  X262: "The Explorer could not draw this picture. Concepts lists the same concepts as a table.",
+  X263: "Concepts lists these concepts as a table.",
+  X264: ["{a} subsumes {b}","{a} has {b} as an instance","{a} provides values for {b}"],
+  X265: ["Its lines in this picture","Subsumes","Subsumed by","Has as instances","An instance of","Provides values for","Takes values from"],
+  X266: "No line of its own in this picture.",
+  X267: "{n} concepts, in the count on its card",
+  X268: "Behind this line",
+  RT14: "Every element of {b} is an element of {a}.",
+  RT15: "{b} is an element of {a}.",
+  RT16: ["The elements of {a} are the allowed values of {n} properties of {b}.","The elements of {a} are the allowed values of 1 property of {b}."],
+  RT17: "The superset of {a} enumerates the JSON Schema of {b}.",
+  L26: "{head}. {sentence}",
+  L27: "{name} {words}",
+  L28: "{words}, {concept}",
+  L29: "All {n} concept headers of {name} and their lines, drawn small",
+  L30: "{type} from {from} to {to}",
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
