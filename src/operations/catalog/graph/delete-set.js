@@ -44,7 +44,7 @@ async function repeatOf(read, key) {
   const props = was.properties && typeof was.properties === 'object' ? was.properties : {};
   const name = typeof props.tapestryValue === 'string' && props.tapestryValue ? props.tapestryValue : typeof props.name === 'string' && props.name ? props.name : null;
   const address = typeof props.uuid === 'string' ? props.uuid : null;
-  return { data: { set: { tapestryKey: key, name, address, parents: [] }, ...D.goneAnswer(found, labelOf(name, address || key)) }, changes: [] };
+  return { data: { set: { tapestryKey: key, name, address, parents: [] }, ...D.goneAnswer(found, labelOf(name, address || key), !!S.firmwareSetOf(address)) }, changes: [] };
 }
 
 module.exports = {
@@ -68,7 +68,7 @@ module.exports = {
     description: 'What happened, or would; the set, and each node that went or would go (`nodes`); the relationships that ended at nodes that stay (`relationships`); how many of each went; everything in its way, for a blocked dry run; the letters and cached copies that stay; for a repeat, the entry that records its deletion; and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
-      required: ['outcome', 'set', 'nodes', 'relationships', 'counts', 'reasons', 'letters', 'caches', 'deletion', 'change'],
+      required: ['outcome', 'set', 'nodes', 'relationships', 'counts', 'reasons', 'letters', 'caches', 'deletion', 'firmware', 'change'],
       properties: { ...D.RESULT, set: SET },
     },
   },

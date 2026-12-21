@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { conceptsPath } from '@tapestry/explorerAddress';
 import { conceptDeleteOutcome } from '@tapestry/explorerChange';
@@ -14,11 +14,17 @@ import { useTrailLinks } from './useTrail';
  * conceptControls), so no check is sent as the page opens. Deleted, the Explorer opens the Concepts page of the graph
  * in view with the toast CH297 (CH298 after it when letters stay), and focus on that card's head; already gone, the same
  * page with CH299, "Close" alone and no tick (the ADR's owner decision 3). It never sends withLinks (decision 19).
+ *
+ * The card closes when its control goes, as a word's does (story firmware-safety-switch #3, review round 1; ADR
+ * firmware-safety-switch/0003 § 4), unless its delete is out: that answer still decides. So it never comes back holding
+ * an old dry run. A card that shows a lock refusal, or the panel its delete's answer brought once the control had gone,
+ * stays until the reader closes it, and focus then goes to the title, `pageTitleRef`, as its control is not drawn
+ * (review round 2; ADR firmware-safety-switch/0003 Amendment 2).
  */
 
 const DELETE = '/api/tapestry/graph/delete-concept';
 
-export default function useDeleteConcept({ conceptKey, name, shown, onReadStatus }) {
+export default function useDeleteConcept({ conceptKey, name, shown, onReadStatus, pageTitleRef = null }) {
   const { link } = useTrailLinks();
   const { graphKey } = useGraph();
   const { show } = useToast();
@@ -41,6 +47,10 @@ export default function useDeleteConcept({ conceptKey, name, shown, onReadStatus
     navigate(to, { state: { focus: 'concepts-head' } });
   }, [link, graphKey, name, show, navigate]);
 
-  const card = useConfirmDelete({ path: DELETE, input: { concept: conceptKey }, outcomeOf: conceptDeleteOutcome, shown, after, onReadStatus });
-  return { ...card, shown, open: card.open && shown };
+  const card = useConfirmDelete({ path: DELETE, input: { concept: conceptKey }, outcomeOf: conceptDeleteOutcome, shown, after, onReadStatus, fallbackRef: pageTitleRef });
+  const { open, closeCard, staysNow } = card;
+  useEffect(() => {
+    if (!shown && open && !staysNow()) closeCard();
+  }, [shown, open, closeCard, staysNow]);
+  return { ...card, shown, open: card.open && (shown || card.stays) };
 }

@@ -59,14 +59,71 @@ export function toToolDescription(op) {
   return summary || description || `${op.group} ${op.name}`;
 }
 
-/** Single JSON Schema object describing the declaration's inputs (ADR 0001 Decision 7). */
-export function toInputSchema(op) {
+/**
+ * MCP-side default overrides for read operations, applied generically from each operation's declared
+ * inputs at run time (no per-tool special cases; ADR mcp-server/0001 Amendment):
+ * - any read declaring `view` with `'lean'` in its enum defaults to `'lean'` (caller may pass `'full'`);
+ * - any paged read (`cursor` or `offset`) declaring integer `limit` with default > pageLimit defaults to pageLimit.
+ * Set `TAPESTRY_MCP_DEFAULTS=off` to disable both overrides (`{ enabled: false, view: null, pageLimit: null }`).
+ */
+export const MCP_DEFAULTS = Object.freeze({
+  enabled: true,
+  view: 'lean',
+  pageLimit: 25,
+});
+
+/** Return `{ value, note }` for an MCP-side default override on `inputName` of `op`, or `null` if none applies. */
+function mcpDefaultSpecForInput(op, inputName, defaults = MCP_DEFAULTS) {
+  if (!defaults || defaults.enabled === false) return null;
+  if (!op || typeof op !== 'object' || op.kind !== 'read') return null;
+  const inputs = op.inputs || {};
+  const def = inputs[inputName];
+  const schema = def && def.schema && typeof def.schema === 'object' ? def.schema : null;
+  if (!schema) return null;
+
+  if (inputName === 'view' && defaults.view && Array.isArray(schema.enum) && schema.enum.includes(defaults.view)) {
+    const fallback = typeof schema.default === 'string' && schema.default !== defaults.view
+      ? schema.default
+      : (schema.enum.includes('full') ? 'full' : null);
+    const note = fallback
+      ? `MCP defaults to '${defaults.view}'; pass '${fallback}' for the ${fallback} view.`
+      : `MCP defaults to '${defaults.view}'.`;
+    return { value: defaults.view, note };
+  }
+  if (
+    inputName === 'limit'
+    && Number.isInteger(defaults.pageLimit)
+    && (Object.prototype.hasOwnProperty.call(inputs, 'cursor') || Object.prototype.hasOwnProperty.call(inputs, 'offset'))
+    && schema.type === 'integer'
+    && typeof schema.default === 'number'
+    && schema.default > defaults.pageLimit
+    && (schema.minimum === undefined || defaults.pageLimit >= schema.minimum)
+    && (schema.maximum === undefined || defaults.pageLimit <= schema.maximum)
+  ) {
+    return { value: defaults.pageLimit, note: `MCP defaults to ${defaults.pageLimit}.` };
+  }
+  return null;
+}
+
+/** Return the MCP-side default override for `inputName` on `op`, or `undefined` if none applies. */
+export function mcpDefaultForInput(op, inputName, defaults = MCP_DEFAULTS) {
+  const spec = mcpDefaultSpecForInput(op, inputName, defaults);
+  return spec ? spec.value : undefined;
+}
+
+/** Single JSON Schema object describing the declaration's inputs (ADR 0001 Decision 7, Amendment). */
+export function toInputSchema(op, defaults = MCP_DEFAULTS) {
   const properties = {};
   const required = [];
   for (const [inputName, def] of Object.entries(op.inputs || {})) {
     const schema = def && def.schema && typeof def.schema === 'object' ? { ...def.schema } : {};
     if (def && typeof def.description === 'string' && def.description && !schema.description) {
       schema.description = def.description;
+    }
+    const spec = mcpDefaultSpecForInput(op, inputName, defaults);
+    if (spec) {
+      schema.default = spec.value;
+      schema.description = schema.description ? `${schema.description} (${spec.note})` : spec.note;
     }
     properties[inputName] = schema;
     if (def && def.required === true) required.push(inputName);
@@ -102,6 +159,7 @@ export function mapOperationsToTools(operations, policy = {}) {
   const tools = [];
   const byName = new Map();
   const list = Array.isArray(operations) ? operations : [];
+  const defaults = policy && policy.defaults !== undefined ? policy.defaults : MCP_DEFAULTS;
   const listedKeys = new Set();
   for (const op of list) {
     if (op && typeof op === 'object') listedKeys.add(`${op.group} ${op.name}`);
@@ -115,7 +173,7 @@ export function mapOperationsToTools(operations, policy = {}) {
     tools.push({
       name,
       description: toToolDescription(op),
-      inputSchema: toInputSchema(op),
+      inputSchema: toInputSchema(op, defaults),
       annotations: toAnnotations(op),
     });
   }
@@ -130,12 +188,24 @@ export function mapOperationsToTools(operations, policy = {}) {
   return { tools, byName, missingWrites };
 }
 
-/** Convert MCP tool-call arguments to an operation input map, dropping undefined entries. */
-export function toOperationInputs(args) {
-  if (!args || typeof args !== 'object' || Array.isArray(args)) return {};
+/**
+ * Convert MCP tool-call arguments to an operation input map, dropping undefined entries and
+ * filling generic MCP defaults (from `mcpDefaultForInput`) for omitted inputs when `op` is given.
+ */
+export function toOperationInputs(args, op = null, defaults = MCP_DEFAULTS) {
   const out = {};
-  for (const [k, v] of Object.entries(args)) {
-    if (v !== undefined) out[k] = v;
+  if (args && typeof args === 'object' && !Array.isArray(args)) {
+    for (const [k, v] of Object.entries(args)) {
+      if (v !== undefined) out[k] = v;
+    }
+  }
+  if (op && op.inputs && typeof op.inputs === 'object') {
+    for (const inputName of Object.keys(op.inputs)) {
+      if (out[inputName] === undefined) {
+        const mcpDefault = mcpDefaultForInput(op, inputName, defaults);
+        if (mcpDefault !== undefined) out[inputName] = mcpDefault;
+      }
+    }
   }
   return out;
 }

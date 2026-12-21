@@ -458,6 +458,9 @@ const suites = [
   // mcp-server #1: the MCP server in clients/mcp/, made from the instance's list of operations (ADR mcp-server/0001).
   // Drives clients/mcp/bin/tapestry-mcp.js over stdio against loopback externalCliServer.js children.
   { file: 'mcp-server.test.js' },
+  // mcp-server #3: Streamable HTTP transport and OAuth 2.1 with NIP-07 consent (ADR mcp-server/0003).
+  // Drives clients/mcp/bin/tapestry-mcp.js --http over loopback against externalCliServer.js children.
+  { file: 'mcp-server-http.test.js' },
   // graph-operations-foundation #8: a firmware install's Pass 3 rebuilds only the nodes with an address, and no rebuild
   // reads the whole graph. Stack-free in every run; its live checks run only against a scratch container (tapestry-scratch…).
   { file: 'pass-3-finishes-in-minutes.test.js' },
@@ -711,6 +714,12 @@ const suites = [
   // suite under test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-advanced-lib.test.js' },
   { file: 'tapestry-explorer-advanced.test.js' },
+  // node-reduction #1 (ADR node-reduction/0001): Advanced, "Node reduction", a word's readiness checklist. Its words
+  // (X270 to X282) and pure module explorerReduction.js, and NodeReductionTab through explorerRoutes.jsx rendered in
+  // Node via test/helpers/jsxRender.js. The read graph check-reduction-readiness has its own suite under
+  // test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-reduction-lib.test.js' },
+  { file: 'tapestry-explorer-node-reduction.test.js' },
   // tapestry-explorer-connections #1 (ADR tapestry-explorer-connections/0001): the route in every address, the trail
   // "Where you are" and "Copy link". Its pure modules (the route's spelling in explorerAddress.js, the trail's rules in
   // explorerTrail.js, the new words), and the Explorer through ExplorerPage and its routes, rendered in Node through
@@ -790,6 +799,15 @@ const suites = [
   // tapestry-explorer-read #9 (ADR tapestry-explorer-read/0009): the top bar takes the design shell's look, and its
   // wordmark is the shell's home link. Stack-free: the frame and the shell rendered, the stylesheets parsed.
   { file: 'tapestry-explorer-top-bar.test.js' },
+  // firmware-safety-switch #3 (ADR firmware-safety-switch/0003): the switch and firmware's controls in the Explorer. The
+  // pure safety module (src/lib/explorerSafety.js), the change helpers' locked input and the words CH320 to CH341 are in
+  // tapestry-explorer-firmware-safety-lib.test.js (FL, FB, FW); the shared menu's extraSection and openSignal, the
+  // provider and the switch group, rendered in Node, are in tapestry-explorer-firmware-safety-menu.test.js (SM, SG). The
+  // page suites above carry the lock line and the follow on a change; S4 of tapestry-explorer-wiring.test.js allows the
+  // switch's GET and PUT; the delete answers' firmware fact is L11 of test/operations/graph/firmware-safety-locks.test.js.
+  // Stack-free.
+  { file: 'tapestry-explorer-firmware-safety-lib.test.js' },
+  { file: 'tapestry-explorer-firmware-safety-menu.test.js' },
   // tapestry-explorer-read #10: a pressed choice's count bar shows while its count reads. Stack-free: the stylesheets
   // parsed and their colours resolved in Light and in Dark.
   { file: 'tapestry-explorer-pressed-choice-bar.test.js' },

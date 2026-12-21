@@ -31,6 +31,22 @@ const FLAG_VALUES = Object.freeze({ '--instance': 'url', '--key-file': 'path', '
  */
 const PAGING = Object.freeze({ all: '--all-pages', max: '--max-pages', maxValue: 'n', maxDefault: 1000 });
 
+/**
+ * The file-transfer flags, which come before the command words too (ADR graph-operations-first-slice/0130):
+ * `--file-body <path>` streams a file (or `-` for standard input) as an operation's file body; `--output <path>`
+ * streams an operation's file answer to a file (or `-` for standard output); `--overwrite` goes with `--output` to
+ * replace an existing file.
+ */
+const FILES = Object.freeze({
+  body: '--file-body',
+  bodyValue: 'path',
+  output: '--output',
+  outputValue: 'path',
+  overwrite: '--overwrite',
+  stdin: '-',
+  stdout: '-',
+});
+
 const ENV = Object.freeze([
   'TAPESTRY_HOME',
   'TAPESTRY_INSTANCE',
@@ -62,4 +78,4 @@ const EXIT = Object.freeze({ ANSWERED: 0, REFUSED: 1, USAGE: 2, FAILED: 3 });
 /** First words the CLI keeps for itself; an operation group of one of these names can't be reached. */
 const RESERVED = Object.freeze(new Set(COMMANDS.map((c) => c.words[0])));
 
-module.exports = { COMMANDS, GLOBAL_FLAGS, FLAG_VALUES, PAGING, ENV, INSTANCE_SETTINGS, FILE_FORM, EXIT_CODES, EXIT, RESERVED };
+module.exports = { COMMANDS, GLOBAL_FLAGS, FLAG_VALUES, PAGING, FILES, ENV, INSTANCE_SETTINGS, FILE_FORM, EXIT_CODES, EXIT, RESERVED };

@@ -1,5 +1,5 @@
 import { blockedFills, deleteRows } from '@tapestry/explorerChange';
-import { WORDS, fill } from '@tapestry/explorerWords';
+import { WORDS, fill, parts } from '@tapestry/explorerWords';
 import ChangeFailure from './ChangeFailure';
 import { Bars } from './Reading';
 import SquareTag from './SquareTag';
@@ -27,6 +27,12 @@ import { Card } from './ds/Card';
  * `blockedLines` as one element (ConceptBlocked's list of reasons), which the blocked panel draws as it stands, no wider
  * than prose; and `refusedSentence`, ChangeFailure's sentence for a refusal the concept's delete words itself (CH300 to
  * CH302). A word's page gives none of them.
+ *
+ * A delete of one of firmware's own items (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 § 6 and
+ * Amendment 1 item 2): when the dry run's data says `firmware`, the card adds CH341 after the list and before CH58.
+ * `firmwareWords` is its first form, for a node or a set, by default; a concept's delete passes its second form,
+ * WORDS.CH341[1], whose concept stands bold. With safety on the dry run is refused first, so CH341 shows only with
+ * safety off.
  */
 
 const cut8 = (s) => `${String(s || '').slice(0, 8)}…`;
@@ -74,7 +80,7 @@ function Row({ row, name }) {
   );
 }
 
-export default function ConfirmDelete({ name, phase, outcome, heldConcept, titleRef, placeRef, onDelete, onKeep, onTryAgain, titleTag = 'h2', listRows = deleteRows, blockedLines = null, refusedSentence = null }) {
+export default function ConfirmDelete({ name, phase, outcome, heldConcept, titleRef, placeRef, onDelete, onKeep, onTryAgain, titleTag = 'h2', listRows = deleteRows, blockedLines = null, refusedSentence = null, firmwareWords = WORDS.CH341[0] }) {
   const onKeyDown = (e) => {
     if (e.key !== 'Escape') return;
     e.stopPropagation();
@@ -121,6 +127,7 @@ export default function ConfirmDelete({ name, phase, outcome, heldConcept, title
   const sending = phase === 'sending';
   const listed = (phase === 'confirm' || sending) && outcome && outcome.kind === 'confirm';
   const { rows, more } = listed ? listRows(outcome.data) : { rows: [], more: 0 };
+  const firmware = listed && outcome.data && outcome.data.firmware === true;
   const Title = titleTag;
   return (
     <Card className="explorer-confirm-card" onKeyDown={sending ? undefined : onKeyDown}>
@@ -132,6 +139,11 @@ export default function ConfirmDelete({ name, phase, outcome, heldConcept, title
             {rows.map((row, i) => <Row key={i} row={row} name={name} />)}
             {more ? <li className="body-small">{fill(WORDS.CH57, { n: more.toLocaleString('en-US') })}</li> : null}
           </ul>
+          {firmware ? (
+            <p className="body-small">
+              {parts(firmwareWords, { name, concept: name }).map((p, i) => (p.bold ? <strong key={i}>{p.text}</strong> : <span key={i}>{p.text}</span>))}
+            </p>
+          ) : null}
           <p className="body-small">{WORDS.CH58}</p>
           <div className="explorer-confirm-actions">
             <Button type="button" disabled={sending} onClick={() => { onDelete(); }}>{fill(WORDS.CH59, { name })}</Button>

@@ -50,7 +50,7 @@ export function Reason({ reason }) {
   );
 }
 
-function Reasons({ check, answer }) {
+export function Reasons({ check, answer }) {
   const reasons = reasonsOf(check, answer, WORDS);
   const lines = linesOf(reasons);
   return reasons.map((r, i) => (

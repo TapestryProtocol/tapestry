@@ -39,8 +39,9 @@
  *        property's, another author's and the stray, "Change {property}" and "Delete {property}…" with their long
  *        accessible names; the marked field "Change name" alone; "primary property" (CH165) under dog; CH164 naming
  *        microchip; describe-concept and describe-properties read once each
- *  PP2  firmware's concept reads CH162, another author's CH163 with the key cut, the owner's own key's CH163 with "The
- *        instance's owner", none recorded no line; no control and no CH165 on any of them
+ *   PP2  firmware's concept reads CH335 (CH162's place since firmware-safety-switch #3), followed by CH330 for the owner
+ *        and CH331 for an admin, in the lock line; another author's CH163 with the key cut, the owner's own key's CH163
+ *        with "The instance's owner", none recorded no line; no control and no CH165 on any of them
  *   PP3  any other reader sees the Phase 1 table: no control, not even a disabled one, no CH165, no line, no
  *        describe-concept and no describe-properties read, the columns' inline widths
  *   PP4  while the facts read is out, and after it fails, no control and no line; a 401 from it goes to the gate
@@ -104,6 +105,92 @@
  * first control story 18 adds ("Add a property" or a row's control); PP27 at the missing files, props and CSS rules
  * (the drawing's cited lines all hold). PP3 passes today and stays a guard: it fails only if the build shows a writer's
  * piece to any other reader, or drops the reader's inline widths.
+ *
+ * Story firmware-safety-switch #3, the switch and firmware's controls in the Explorer
+ * (engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md; ADR
+ * firmware-safety-switch/0003; plan 3-explorer-switch-and-firmware-controls.test-plan.md, "Existing suites: new cases
+ * and re-aims"), re-aims PP2's firmware line (above) and adds two cases on relationship type, firmware's concept.
+ * open() takes o.safety: the stand-in for ExplorerPage then wraps its outlet in FirmwareSafetyContext.Provider with the
+ * value { ...DEFAULT_SAFETY, ...o.safety }, loading FirmwareSafetyContext.jsx only then. A case with no safety value
+ * runs as before: the default context, locked. PP2's firmware rows pass { role }, still locked, since LockLine reads the
+ * role from the context.
+ *   PS-P1 with safety off, relationship type shows "Add a property" and alias's "Change" and "Delete", for the owner and
+ *        an admin, with no CH335, no lock line and no line under the caption
+ *   PS-P2 the owner's "Open firmware safety" (CH330) after CH335 calls the context's openSwitch once, and sends nothing
+ *   PS-P3 relationship type's add form and alias's change card, each opened with safety off and typed into, stay open
+ *        with what was typed when safety comes back on (locked, version 2), and nothing is sent; alias's confirm card
+ *        still follows its control and closes (ADR § 4, "An open form is never closed by a change"; guide decision 54)
+ *   PS-P6 (review round 1, finding 4) relationship type's add form and alias's change card, kept open as safety comes
+ *        back on, then cancelled: focus goes to the card's head, since the control is locked away; safety going off
+ *        again then moves no focus
+ *   PS-P7 (review round 1, finding 9) dog, firmware's for this case: its add form, kept open as safety comes back on,
+ *        still asks CH171 with "Under owner" chosen, and Name keeps what was typed
+ * For PS-P6, attachRefs clears a ref whose element left the tree, as React does in a browser (review round 1).
+ *
+ * EXPECTED NOW (pre-implementation): PP2 fails at its firmware rows, PS-P1 and PS-P2 at once, each at the missing
+ * FirmwareSafetyContext.jsx, which a case that passes a safety value loads. PP2's other three concepts pass before
+ * its firmware rows run. Every other case passes, run with no safety value. PS-P3, added after PS-P1 and PS-P2 were
+ * built, fails at the add form and the change card: PropertiesTable draws them only while the writer's controls show,
+ * so they close as safety comes back on. Its confirm-card half passes now and stays a guard.
+ *
+ * Story 3's review round 1 (findings 1 and 8; ADR firmware-safety-switch/0003 § 5's table, "ChangeFailure,
+ * propertyFailure": CH339; § 4, a confirm card follows its control) adds two cases on relationship type. recheck is a
+ * spy that records its calls.
+ *   PS-P4 alias's change card, its save refused firmware-concept: under CH43, CH339's second form, then CH340 only for a
+ *        save sent while the page read safety off, then CH330 as a button for the owner or CH331 as text for an admin,
+ *        in the lock line; no CH54, no CH53 and no "Try again"; recheck called once for a save sent while the page read
+ *        safety off, and never for one sent after safety came back on (the card kept open, as PS-P3)
+ *   PS-P5 alias's confirm card, open with safety off, closes with its control as safety comes back on: once safety is off
+ *        again no card stands, "Delete alias…" reads closed, and no second dry run is sent
+ *
+ * EXPECTED NOW (review round 1, before its fixes): PS-P4 fails at the panel, which reads CH54 with the code under CH53;
+ * PS-P5 at the card, which comes back once safety is off again.
+ * EXPECTED NOW (review round 1, before its fixes): PS-P6 fails at focus, which goes nowhere when the kept form closes,
+ * then to CH7 or alias's control when safety goes off again; PS-P7 at CH171, gone from the kept form.
+ *
+ * Story 3's review round 2 (findings 15 and 17; ADR firmware-safety-switch/0003 Amendment 2) adds two cases on
+ * relationship type. In them recheck moves the switch, as FirmwareSafetyProvider's re-read does (rechecks(), below): the
+ * read answers on a later turn with safety on, locked, at a version one higher, and the page follows. The stand-in for
+ * ExplorerPage keeps the value it holds in p.safetyNow.
+ *   PS-P8 (finding 15) alias's delete dry run, sent while the page read safety off, refused firmware-concept: recheck
+ *        turns safety on and "Delete alias…" goes, but the card's lock panel still stands in alias's row, under CH50's
+ *        title: CH339's second form, CH340, then CH330 for the owner or CH331 for an admin; Esc closes it, focus goes to
+ *        the card's head, and nothing more is sent
+ *   PS-P9 (finding 17) alias's delete, held unanswered, when safety comes back on: "Delete alias…" goes and the card
+ *        stays until the answer, reading CH184; a refusal firmware-concept then shows its lock panel, and removed closes
+ *        the card with the toast CH185 and focus on the card's head; a 500 shows its panel (CH50's title, CH52 and Try
+ *        again, no lock line), which stays until Esc, and Esc puts focus on the card's head (Amendment 2, item 2 as tightened)
+ *   PS-P10 (Amendment 2, item 3) a card never kept closes with its control and moves no focus: reading its dry run,
+ *        asking to confirm, or showing a 500 from its dry run when safety comes back on. Review round 9 (finding 30)
+ *        adds a last step to each: once safety is off again and "Delete alias…" is back, no card stands, nor once a
+ *        held dry run answers, and no second dry run has gone: the card was closed, not hidden
+ *   PS-P11 (review round 3, finding 18) alias's delete, held as safety came on, then answered with a 500 after safety
+ *        went off again and its control came back: when safety comes on again the card, no longer held, closes with its
+ *        control and moves no focus (Amendment 2, items 2 and 3)
+ *   PS-P12 (review round 4, nit 20) alias's delete, held as safety came on, answers a 500 while its control is gone;
+ *        safety goes off and on again: the 500's panel still stands, until Esc puts focus on the card's head
+ *        (Amendment 2, item 2: a panel the held delete's answer brings stays until Esc)
+ *   PS-P13 (review round 5, finding 23) after PS-P12's kept 500 panel, safety off: Try again sends a new delete, whose
+ *        500 is met with the control drawn; safety on closes the card, moving no focus (item 5: a new send starts unkept)
+ *   PS-P14 (review round 5, finding 24) a 500 met with the control drawn; Try again; safety on while the retry is out
+ *        keeps the card, reading CH184; the retry's 500 then stands until Esc puts focus on the card's head (items 2, 5)
+ *   PS-P15 (review round 10, finding 31) alias's card closes with its control while its dry run is out; safety goes off
+ *        again; a press runs a new dry run, whose answer the card lists, and the old one's answer, a lock refusal, is
+ *        dropped (item 3: "a later press runs a new dry run")
+ *
+ * EXPECTED NOW (review round 2, before its fixes): PS-P8 fails at the panel, gone with the card once safety comes back
+ * on; PS-P9 at the card, closed while its delete was out, and so at the refusal's panel and the removed answer's focus.
+ * EXPECTED NOW (item 2 tightened, item 3's focus): PS-P9 fails at the 500's panel, closed on its answer; PS-P10 at the
+ * card showing a 500, whose close puts focus on the card's head. Its reading and confirm halves pass and stay guards.
+ * EXPECTED NOW (review round 3, before its fix): PS-P11 fails at the card, which keeps its held mark after its control
+ * comes back and so stays, showing the 500, when safety comes on again.
+ * EXPECTED NOW (review round 4, before its fix): PS-P12 fails at the panel, which closes when safety comes on again,
+ * since round 3's fix drops the held mark whenever the control comes back.
+ * EXPECTED NOW (review round 5, before its fix): PS-P13 fails at the card, which stays showing the retry's 500; PS-P14
+ * at the card, which closes while its retried delete is out, since ConfirmPropertyDelete reports the retry as reading.
+ * PS-P10's last step (review round 9) passes: it fails with a card reading its dry run or showing a failure hidden,
+ * not closed, when its control goes.
+ * PS-P15 (review round 10) passes and stands as a guard: each card sends its own dry run as it opens.
  */
 
 const fs = require('fs');
@@ -118,6 +205,9 @@ const CSS = path.join(EXPLORER, 'explorer.css');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const DRAWING = path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/Properties.dc.html');
 const ADR = 'ADR tapestry-explorer-change/0018';
+// Story firmware-safety-switch #3: the safety context, loaded only by a case that passes a safety value.
+const SAFETY_CONTEXT = path.join(EXPLORER, 'FirmwareSafetyContext.jsx');
+const SAFETY_ADR = 'ADR firmware-safety-switch/0003';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
 const NL = String.fromCharCode(10);
@@ -181,7 +271,8 @@ function W() {
     CH43: one('CH43'), CH47: one('CH47'), CH50: words('CH50'), CH51: one('CH51'), CH52: one('CH52'), CH53: words('CH53'),
     CH54: one('CH54'), CH55: one('CH55'), CH56: one('CH56'), CH57: one('CH57'), CH58: one('CH58'), CH59: one('CH59'),
     CH60: one('CH60'), CH64: words('CH64'), CH109: one('CH109'),
-    CH195: words('CH195'), CH161: words('CH161'), CH162: one('CH162'), CH163: one('CH163'), CH164: words('CH164'),
+    // CH162 retires with firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 7): CH335 stands in its place.
+    CH195: words('CH195'), CH161: words('CH161'), CH335: one('CH335'), CH163: one('CH163'), CH164: words('CH164'),
     CH165: one('CH165'), CH166: one('CH166'), CH167: one('CH167'), CH168: one('CH168'), CH169: one('CH169'),
     CH170: one('CH170'), CH171: words('CH171'), CH172: words('CH172'), CH173: one('CH173'), CH174: one('CH174'),
     CH175: one('CH175'), CH176: one('CH176'), CH177: one('CH177'), CH178: words('CH178'), CH179: one('CH179'),
@@ -190,6 +281,8 @@ function W() {
     CH190: one('CH190'), CH191: one('CH191'), CH192: one('CH192'), CH193: one('CH193'), CH194: one('CH194'),
     CP5: words('CP5', 'Caption')[0], X33: words('X33'), X116: words('X116'), X117: words('X117'), X118: words('X118'),
     X119: one('X119'), X127: words('X127'), X177: words('X177'), X201: words('X201'),
+    // What follows a lock sentence (firmware-safety-switch #3): CH330 for the owner, CH331 for an admin, and CH340.
+    CH330: one('CH330'), CH331: one('CH331'), CH340: one('CH340'),
   };
   wCache.CH178one = whole(wCache.CH178[1], wCache.CH178[0]);
   wCache.CH183one = whole(wCache.CH183[1], wCache.CH183[0]);
@@ -801,6 +894,17 @@ async function back(p) { p.router.back(); await calm(p); return p.env.tree; }
  */
 function attachRefs(p, tree) {
   const hiddenBy = p.narrow ? 'explorer-property-controls-col' : 'explorer-property-under';
+  // Review round 1 of firmware-safety-switch #3 (finding 4): a ref whose element left the tree is cleared first, as React
+  // clears it in a browser: an object ref's current goes to null, and a callback ref is called with null. Without this, a
+  // control no longer drawn keeps its node, and focus sent to it could not be seen to go nowhere.
+  const now = all(tree, (y) => y.props && y.props.ref).map((y) => y.props.ref);
+  const still = new Set(now);
+  for (const r of p.refsHeld || []) {
+    if (still.has(r)) continue;
+    if (typeof r === 'function') r(null);
+    else if (r && typeof r === 'object') r.current = null;
+  }
+  p.refsHeld = now;
   for (const x of all(tree, (y) => y.props && y.props.ref)) {
     const up = pathTo(tree, x) || [];
     const hidden = up.some((y) => y !== x && hasClass(y, hiddenBy));
@@ -847,8 +951,17 @@ async function open(o = {}) {
     const h = p.env.h;
     const { Outlet } = ref.routerModule;
     const context = { onReadStatus: (s) => { p.status.push(s); }, role: o.role === undefined ? 'owner' : o.role };
+    // firmware-safety-switch #3: o.safety wraps the outlet in ExplorerPage's safety context; with none, nothing loads.
+    const safety = o.safety === undefined ? null : loadSafety(p.env);
     // The stand-in for ExplorerPage: the gate is story tapestry-explorer-read #1's; this passes the role and holds the toast.
-    function ExplorerShell() { return h(ToastProvider, null, h(Outlet, { context })); }
+    function ExplorerShell() {
+      if (!safety) return h(ToastProvider, null, h(Outlet, { context }));
+      const [value, setValue] = ref.React.useState(() => ({ ...safety.DEFAULT_SAFETY, ...o.safety }));
+      p.setSafety = (next) => setValue({ ...safety.DEFAULT_SAFETY, ...next });
+      // The value the page reads now, for rechecks() and a case's guard (story 3's review round 2).
+      p.safetyNow = value;
+      return h(ToastProvider, null, h(safety.Context.Provider, { value }, h(Outlet, { context })));
+    }
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
     await calm(p);
@@ -857,6 +970,42 @@ async function open(o = {}) {
     p.restore();
     throw err;
   }
+}
+/** FirmwareSafetyContext.jsx's context and default, for a case that passes a safety value (plan, "Names this plan fixes"). */
+function loadSafety(env) {
+  assert(fs.existsSync(SAFETY_CONTEXT), `ui/src/pages/explorer/FirmwareSafetyContext.jsx does not exist yet, so the stand-in for ExplorerPage cannot hold a safety value (${SAFETY_ADR} § 1)`);
+  let mod;
+  try { mod = env.load(SAFETY_CONTEXT); } catch (err) { throw new Error(`ui/src/pages/explorer/FirmwareSafetyContext.jsx did not load in the render harness, so the stand-in for ExplorerPage cannot hold a safety value (${SAFETY_ADR} § 1): ${firstLine(err.message)}`); }
+  const Context = mod && mod.FirmwareSafetyContext;
+  const DEFAULT_SAFETY = mod && mod.DEFAULT_SAFETY;
+  assert(Context && Context.Provider, `FirmwareSafetyContext.jsx exports FirmwareSafetyContext, the React context pages read (${SAFETY_ADR} § 1); got ${show(mod && Object.keys(mod))}`);
+  assert(DEFAULT_SAFETY && typeof DEFAULT_SAFETY === 'object', `FirmwareSafetyContext.jsx exports DEFAULT_SAFETY, the value with no provider (${SAFETY_ADR} § 1); got ${show(mod && Object.keys(mod))}`);
+  return { Context, DEFAULT_SAFETY };
+}
+/** A counting function, for the context's openSwitch. */
+function spy() { const f = (...args) => { f.calls.push(args); }; f.calls = []; return f; }
+/**
+ * The context's recheck, as FirmwareSafetyProvider's (story 3's review round 2, finding 15): it reads the switch again,
+ * and the read answers on a later turn with safety on, locked, at a version one higher than the page's, so the page
+ * follows. It counts its calls, as spy() does. `box.p` is the page, set by the case once it is open.
+ */
+function rechecks(box, role) {
+  const f = (...args) => {
+    f.calls.push(args);
+    setTimeout(() => { const p = box.p; p.setSafety({ role, version: p.safetyNow.version + 1, recheck: f }); }, 0);
+  };
+  f.calls = [];
+  return f;
+}
+/** "Unlocked" in the plan: safety read off, for this role. */
+const unlocked = (role, more = {}) => ({ locked: false, on: false, role, ...more });
+/** Give the safety context a new value, { ...DEFAULT_SAFETY, ...next }, as the provider's state changes, and let the page
+ *  draw again. The renderer keeps every hook by its place, so the page stays mounted, as under ExplorerPage. */
+async function resafe(p, next) {
+  assert(typeof p.setSafety === 'function', 'the case passed a safety value, so the stand-in can give it a new one');
+  p.setSafety(next);
+  await calm(p);
+  return p.env.tree;
 }
 async function calm(p) {
   await p.env.settle();
@@ -982,6 +1131,41 @@ const within = (tree, x, cls) => (pathTo(tree, x) || []).some((y) => y !== x && 
 const shownCopy = (p, btns) => btns.find((b) => within(p.env.tree, b, p.narrow ? 'explorer-property-under' : 'explorer-property-controls-col')) || null;
 const rowControlsOf = (scope) => buttonsIn(scope).filter((b) => / a property of .+(…)?$/.test(nameOf(b)) && /^(Change|Delete) /.test(nameOf(b)));
 const notesOf = (tree) => { const c = tableCard(tree); return c ? visibleAll(c, (x) => hasClass(x, 'explorer-properties-note')).map((x) => flat(vtext(x))) : []; };
+/** LockLine's root in a scope (firmware-safety-switch #3; plan, "Names this plan fixes"). */
+const lockLineOf = (scope) => (scope ? visibleAll(scope, (x) => hasClass(x, 'explorer-lock-line'))[0] || null : null);
+/**
+ * What is wrong with a lock sentence and what follows it in `scope`, or null (plan, "What 'followed by' means"; ADR
+ * firmware-safety-switch/0003 § 1 lockFollow and § 6 LockLine): the sentence, then CH340 only when the page had read
+ * safety off when the change was sent, then for the owner CH330 as a button type="button", or for an admin CH331 as
+ * text, all inside the lock line (explorer-lock-line).
+ */
+function followWrong(scope, sentence, { role, sentOff }) {
+  if (!scope) return 'no place to read';
+  const words = flat(vtext(scope));
+  const at = words.indexOf(sentence);
+  if (at < 0) return `the lock sentence "${sentence}"; got ${show(words)}`;
+  const out = [];
+  const after = words.slice(at + sentence.length);
+  const line = lockLineOf(scope);
+  if (!line || !flat(vtext(line)).includes(sentence)) out.push('the sentence and what follows it stand in the lock line (explorer-lock-line)');
+  const iOff = after.indexOf(W().CH340);
+  if (sentOff && iOff < 0) out.push(`"${W().CH340}" (CH340) follows the sentence, since the page had read safety off when the change was sent`);
+  if (!sentOff && words.includes(W().CH340)) out.push(`no "${W().CH340}" (CH340), since the page read safety on`);
+  const open = buttonNamed(scope, W().CH330);
+  if (role === 'owner') {
+    const iOpen = after.indexOf(W().CH330);
+    if (!open || open.props.type !== 'button') out.push(`"${W().CH330}" (CH330) follows for the owner, a button type="button"; got ${show(open && open.props.type)}`);
+    else if (iOpen < 0 || (sentOff && iOff >= 0 && iOpen < iOff)) out.push(`CH330 comes after the sentence${sentOff ? ' and CH340' : ''}`);
+    else if (line && !contains(line, open)) out.push('CH330 stands in the lock line');
+    if (words.includes(W().CH331)) out.push(`no "${W().CH331}" (CH331) for the owner`);
+  } else {
+    const iOnly = after.indexOf(W().CH331);
+    if (iOnly < 0 || (sentOff && iOff >= 0 && iOnly < iOff)) out.push(`"${W().CH331}" (CH331) follows the sentence${sentOff ? ' and CH340' : ''} for an admin`);
+    if (buttonNamed(scope, W().CH331)) out.push('CH331 is plain text, not a control');
+    if (open) out.push(`no "${W().CH330}" (CH330) for an admin`);
+  }
+  return out.length ? out.join('; ') : null;
+}
 /** A form or section in the card by its heading. */
 function formTitled(tree, title) {
   const hits = visibleAll(tree, (x) => (x.type === 'form' || x.type === 'section') && visibleAll(x, (y) => /^h[1-6]$/.test(y.type) && flat(vtext(y)) === title).length > 0);
@@ -1126,27 +1310,45 @@ test('PP1: the owner and an admin see "Add a property" in the head, a row\'s con
   }
 });
 
-test('PP2: a concept the operations will not change shows one line under the caption, CH162 or CH163, and no control and no CH165', async () => {
+test('PP2: a concept the operations will not change shows one line under the caption: CH335 (in CH162\'s place) followed by CH330 for the owner or CH331 for an admin, or CH163; and no control and no CH165', async () => {
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  for (const [key, name, line] of [
-    ['tk-rel', 'relationship type', () => said(W().CH162, { concept: 'relationship type' })],
+  // Firmware's concept, with safety on (the default value, locked), takes the lock line in CH162's place
+  // (firmware-safety-switch #3, AC-9); its role is in the safety value, since LockLine reads it there.
+  const rel = () => said(W().CH335, { concept: 'relationship type' });
+  for (const [key, name, line, role] of [
     ['tk-cat', 'cat', () => said(W().CH163, { author: cut8(OTHER), concept: 'cat' })],
     ['tk-mine', 'kennel', () => said(W().CH163, { author: cap(W().X201[1]), concept: 'kennel' })],
     ['tk-nobody', 'barn', () => null],
+    ['tk-rel', 'relationship type', rel, 'owner'],
+    ['tk-rel', 'relationship type', rel, 'admin'],
   ]) {
-    await withPage({ at: conceptPath(key, 'properties') }, async (p) => {
+    const firmware = key === 'tk-rel';
+    const who = firmware ? `${name}, ${role}` : name;
+    await withPage({ at: conceptPath(key, 'properties'), ...(firmware ? { role, safety: { role } } : {}) }, async (p) => {
       const wrong = [];
       const tree = p.env.tree;
-      assert(tableCard(tree) && propRows(tree).length > 0, `PP2 (${name}): its Properties tab shows its table`);
+      assert(tableCard(tree) && propRows(tree).length > 0, `PP2 (${who}): its Properties tab shows its table`);
       const want = line();
       const got = notesOf(tree);
-      if (want && show(got) !== show([want])) wrong.push(`one line under the caption: ${show(want)}; got ${show(got)}`);
-      if (!want && got.length) wrong.push(`no line, since no author is on record (${ADR} Decision 5, case 2); got ${show(got)}`);
+      if (firmware) {
+        const card = tableCard(tree);
+        const f = followWrong(card, want, { role, sentOff: false });
+        if (f) wrong.push(`CH335 (in CH162's place), followed by ${role === 'owner' ? 'CH330' : 'CH331'}: ${f}`);
+        const lock = lockLineOf(card);
+        const others = visibleAll(card, (x) => hasClass(x, 'explorer-properties-note')).filter((n) => !lock || (!contains(n, lock) && !contains(lock, n)));
+        if (others.length) wrong.push(`no line under the caption but the lock line; got ${show(others.map((n) => flat(vtext(n))))}`);
+        const b = lock ? bolds(lock).filter((x) => x === name) : [];
+        if (lock && b.length !== 2) wrong.push(`relationship type is bold twice in CH335, as the words file marks it; got ${show(bolds(lock))}`);
+      } else {
+        if (want && show(got) !== show([want])) wrong.push(`one line under the caption: ${show(want)}; got ${show(got)}`);
+        if (!want && got.length) wrong.push(`no line, since no author is on record (${ADR} Decision 5, case 2); got ${show(got)}`);
+      }
       if (addControl(tree)) wrong.push(`no "${W().CH7}"`);
       if (rowControlsOf(tableCard(tree)).length) wrong.push(`no row control; got ${show(rowControlsOf(tableCard(tree)).map(nameOf))}`);
       if (flat(vtext(tableCard(tree))).includes(W().CH165)) wrong.push(`no "${W().CH165}" under the primary property (the drawing's states 2 and 3)`);
       if (reads(p, 'facts').length !== 1) wrong.push(`the page asked describe-concept (the path under test ran); got ${reads(p, 'facts').length} reads`);
-      assert(wrong.length === 0, `PP2 (${name}; story AC1; ${ADR} Decision 5): ${wrong.join('; ')}`);
+      const why = firmware ? `story firmware-safety-switch #3 AC-9; ${SAFETY_ADR} § 3, propertiesWriter and the lock line in CH162's place` : `story AC1; ${ADR} Decision 5`;
+      assert(wrong.length === 0, `PP2 (${who}; ${why}): ${wrong.join('; ')}`);
     });
   }
 });
@@ -2028,6 +2230,562 @@ test('PP27: the files and props the ADR names, and explorer.css drawn to Propert
     [252, 'width: 20%;">Field name'],
   ]) if (!String(drawing[n - 1]).includes(s)) wrong.push(`Properties.dc.html line ${n} no longer holds ${show(s)}`);
   assert(wrong.length === 0, `PP27 (${ADR} Decisions 6 to 12, Implementation notes; owner decisions 3 and 4): ${wrong.join('; ')}`);
+});
+
+// ── PS-P1 and PS-P2: firmware's concept follows the safety switch (story firmware-safety-switch #3) ────────────────
+
+const REL_PROPS = conceptPath('tk-rel', 'properties');
+
+test('PS-P1: with safety off, firmware\'s concept shows "Add a property" and its rows\' controls, for the owner and an admin, and no CH335', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  for (const role of ['owner', 'admin']) {
+    await withPage({ at: REL_PROPS, role, safety: unlocked(role) }, async (p) => {
+      const tree = p.env.tree;
+      assert(tableCard(tree) && rowNamed(tree, 'alias'), `PS-P1 (${role}): relationship type's Properties tab shows its table with alias's row (the path under test ran)`);
+      const add = addControl(tree);
+      if (!add || isOff(add)) wrong.push(`${role}: "${W().CH7}" (CH7), usable, in the card's head`);
+      else if (!headOf(tree) || !contains(headOf(tree), add)) wrong.push(`${role}: CH7 stands in the card's head row, .explorer-change-head`);
+      const c = changeControls(tree, 'alias', rel);
+      const d = deleteControls(tree, 'alias', rel);
+      if (!c.length) wrong.push(`${role}: alias's row holds "${fill(W().CH195[0], { property: 'alias' })}" named "${changeName('alias', rel)}" (CH195)`);
+      if (!d.length) wrong.push(`${role}: alias's row holds "${fill(W().CH161[0], { property: 'alias' })}" named "${deleteName('alias', rel)}" (CH161)`);
+      const pp = rowNamed(tree, 'relationshipType');
+      if (pp && rowControlsOf(pp.node).length) wrong.push(`${role}: no control on the primary property, as on an own concept; got ${show(rowControlsOf(pp.node).map(nameOf))}`);
+      const card = tableCard(tree);
+      if (flat(vtext(card)).includes(said(W().CH335, { concept: rel }))) wrong.push(`${role}: no CH335, since safety is off`);
+      if (lockLineOf(card)) wrong.push(`${role}: no lock line, since safety is off; got ${show(flat(vtext(lockLineOf(card))))}`);
+      if (notesOf(tree).length) wrong.push(`${role}: no line under the caption, as for an own concept whose properties are all its own; got ${show(notesOf(tree))}`);
+      if (p.f.calls.some((x) => x.method !== 'GET')) wrong.push(`${role}: nothing is sent as the page opens`);
+    });
+  }
+  assert(wrong.length === 0, `PS-P1 (story firmware-safety-switch #3 AC-6; ${SAFETY_ADR} § 3, propertiesWriter({ firmware: true, locked: false }) gives 'controls'): ${wrong.join('; ')}`);
+});
+
+test('PS-P2: the owner\'s "Open firmware safety" (CH330) after CH335 calls the safety context\'s openSwitch once, and sends nothing', async () => {
+  const openSwitch = spy();
+  await withPage({ at: REL_PROPS, safety: { role: 'owner', openSwitch } }, async (p) => {
+    const card = tableCard(p.env.tree);
+    assert(card && propRows(p.env.tree).length > 0, 'PS-P2: relationship type\'s Properties tab shows its table (the path under test ran)');
+    const lock = lockLineOf(card);
+    const b = buttonNamed(lock || card, W().CH330);
+    assert(b, `PS-P2: the lock line under the caption holds "${W().CH330}" (CH330) for the owner (${SAFETY_ADR} § 6, LockLine); the card reads ${show(flat(vtext(card)).slice(0, 300))}`);
+    assert(openSwitch.calls.length === 0, `PS-P2: openSwitch is not called before the press; got ${openSwitch.calls.length}`);
+    await press(p, b, `"${W().CH330}"`);
+    assert(openSwitch.calls.length === 1, `PS-P2: pressing CH330 calls openSwitch() once (${SAFETY_ADR} § 6: "CH330 is a text control that calls openSwitch()"; story AC-9); got ${openSwitch.calls.length}`);
+    assert(!p.f.calls.some((x) => x.method !== 'GET'), `PS-P2: the press sends nothing; got ${show(p.f.calls.filter((x) => x.method !== 'GET').map((x) => x.op))}`);
+  });
+});
+
+test('PS-P3: relationship type\'s add form and alias\'s change card, opened with safety off and typed into, stay open with what was typed when safety comes back on; the confirm card follows its control', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const relocked = { role: 'owner', version: 2 };
+  // The add form.
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    p.concept = rel;
+    await openAdd(p, 'PS-P3 (add)');
+    await type(p, nameInput(addFormOf(p.env.tree, rel)), 'symbol');
+    assert(nameInput(addFormOf(p.env.tree, rel)).props.value === 'symbol', 'PS-P3 (add): Name takes the typing (the path under test ran)');
+    await resafe(p, relocked);
+    const form = addFormOf(p.env.tree, rel);
+    if (!form) wrong.push(`add: the form titled "${said(W().CH166, { concept: rel })}" (CH166) stays open when safety comes back on`);
+    else if (!nameInput(form) || nameInput(form).props.value !== 'symbol') wrong.push(`add: Name keeps what was typed, symbol; got ${show(nameInput(form) && nameInput(form).props.value)}`);
+    if (p.f.calls.some((x) => x.method !== 'GET')) wrong.push('add: nothing is sent');
+  });
+  // alias's change card.
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    const b = changeControls(p.env.tree, 'alias', rel)[0];
+    assert(b, `PS-P3 (change): alias's row holds "${fill(W().CH195[0], { property: 'alias' })}" (CH195) with safety off`);
+    await press(p, b, `"${changeName('alias', rel)}"`);
+    assert(changeCardOf(p.env.tree, 'alias'), `PS-P3 (change): the press opens the card titled "${said(W().CH176, { property: 'alias' })}" (CH176)`);
+    await type(p, descInput(changeCardOf(p.env.tree, 'alias')), 'Another name for it.');
+    await resafe(p, relocked);
+    const card = changeCardOf(p.env.tree, 'alias');
+    if (!card) wrong.push(`change: the card titled "${said(W().CH176, { property: 'alias' })}" (CH176) stays open when safety comes back on`);
+    else if (!descInput(card) || descInput(card).props.value !== 'Another name for it.') wrong.push(`change: Description keeps what was typed; got ${show(descInput(card) && descInput(card).props.value)}`);
+    if (p.f.calls.some((x) => x.method !== 'GET')) wrong.push('change: nothing is sent');
+  });
+  // alias's confirm card follows its control, as a word's does (ADR § 4, useDeleteWord).
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    const b = deleteControls(p.env.tree, 'alias', rel)[0];
+    assert(b, `PS-P3 (delete): alias's row holds "${fill(W().CH161[0], { property: 'alias' })}" (CH161) with safety off`);
+    await press(p, b, `"${deleteName('alias', rel)}"`);
+    assert(confirmCardOf(p.env.tree, 'alias'), `PS-P3 (delete): the press opens the confirm card titled "${said(W().CH55, { name: 'alias' })}" (CH55)`);
+    await resafe(p, relocked);
+    if (confirmCardOf(p.env.tree, 'alias')) wrong.push('delete: the confirm card closes with its control when safety comes back on');
+    if (calls(p, 'remove').length) wrong.push('delete: nothing is deleted');
+  });
+  assert(wrong.length === 0, `PS-P3 (story AC-5; ${SAFETY_ADR} § 4, "An open form is never closed by a change"; guide decision 54): ${wrong.join('; ')}`);
+});
+
+// ── PS-P4 and PS-P5: a lock that refuses, and a card that closes with its control (story 3's review round 1) ────────
+
+test('PS-P4: alias\'s save refused firmware-concept reads, under CH43, CH339\'s second form then CH330, with CH340 and a recheck only for a save sent while the page read safety off', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const sentence = said(words('CH339')[1], { concept: rel });
+  const lock = refused(409, 'firmware-concept', { input: 'concept' });
+  const typed = 'Another name for it.';
+  const lockWrong = (p, what, o) => {
+    if (calls(p, 'update').length !== 1) wrong.push(`${what}: guard: the save went, once; got ${calls(p, 'update').length}`);
+    const panel = panelOf(changeCardOf(p.env.tree, 'alias'));
+    if (!panel) { wrong.push(`${what}: the refusal stands in the card, role alert; the card reads ${show(changeCardOf(p.env.tree, 'alias') && flat(vtext(changeCardOf(p.env.tree, 'alias'))))}`); return; }
+    if (panel.title !== W().CH43) wrong.push(`${what}: under its own title, "${W().CH43}" (CH43); got ${show(panel.title)}`);
+    const f = followWrong(panel.alert, sentence, o);
+    if (f) wrong.push(`${what}: ${f}`);
+    if (panel.words.includes(W().CH54)) wrong.push(`${what}: no CH54: the lock sentence stands in its place`);
+    if (buttonNamed(panel.alert, W().CH53[0])) wrong.push(`${what}: no "${W().CH53[0]}" (CH53)`);
+    if (buttonNamed(panel.alert, W().X33[0])) wrong.push(`${what}: no "${W().X33[0]}": the same change would be refused the same way (${SAFETY_ADR} § 5)`);
+  };
+  const openTyped = async (p, what) => {
+    const b = changeControls(p.env.tree, 'alias', rel)[0];
+    assert(b, `PS-P4 (${what}): alias's row holds "${fill(W().CH195[0], { property: 'alias' })}" (CH195) with safety off`);
+    await press(p, b, `"${changeName('alias', rel)}"`);
+    await type(p, descInput(changeCardOf(p.env.tree, 'alias')), typed);
+  };
+  // Decision 54: the card, opened with safety off and kept as safety comes back on (PS-P3), sends its save while the page
+  // reads safety on.
+  const recheck = spy();
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1, recheck }), answers: { update: lock } }, async (p) => {
+    await openTyped(p, 'sent locked');
+    await resafe(p, { role: 'owner', version: 2, recheck });
+    assert(changeCardOf(p.env.tree, 'alias'), 'PS-P4 (sent locked): guard: the card stays open as safety comes back on (PS-P3)');
+    const before = recheck.calls.length;
+    await save(p, 'alias', 'PS-P4');
+    lockWrong(p, 'sent locked', { role: 'owner', sentOff: false });
+    if (recheck.calls.length !== before) wrong.push(`sent locked: no recheck: a lock refusal while the page reads safety on is expected (${SAFETY_ADR} § 5); it called ${recheck.calls.length - before} time(s)`);
+  });
+  for (const role of ['owner', 'admin']) {
+    const recheck2 = spy();
+    await withPage({ at: REL_PROPS, role, safety: unlocked(role, { recheck: recheck2 }), answers: { update: lock } }, async (p) => {
+      await openTyped(p, `sent unlocked, ${role}`);
+      const before = recheck2.calls.length;
+      await save(p, 'alias', 'PS-P4');
+      lockWrong(p, `sent unlocked, ${role}`, { role, sentOff: true });
+      if (recheck2.calls.length - before !== 1) wrong.push(`sent unlocked, ${role}: recheck once: the page had read safety off (${SAFETY_ADR} § 5); it called ${recheck2.calls.length - before} time(s)`);
+    });
+  }
+  assert(wrong.length === 0, `PS-P4 (story AC-12; ${SAFETY_ADR} § 5, "ChangeFailure, propertyFailure ... firmware-concept: CH339"; guide decision 54): ${wrong.join('; ')}`);
+});
+
+test('PS-P5: alias\'s confirm card, open with safety off, closes with its control as safety comes back on: once safety is off again no card stands, "Delete alias…" reads closed, and no second dry run is sent', async () => {
+  const rel = 'relationship type';
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    const wrong = [];
+    const b = deleteControls(p.env.tree, 'alias', rel)[0];
+    assert(b, `PS-P5: alias's row holds "${fill(W().CH161[0], { property: 'alias' })}" (CH161) with safety off`);
+    await press(p, b, `"${deleteName('alias', rel)}"`);
+    assert(confirmCardOf(p.env.tree, 'alias') && calls(p, 'dry').length === 1, `PS-P5: guard: the press sends one dry run and opens the confirm card titled "${said(W().CH55, { name: 'alias' })}" (CH55)`);
+    await resafe(p, { role: 'owner', version: 2 });
+    if (confirmCardOf(p.env.tree, 'alias')) wrong.push('the card goes with its control as safety comes back on');
+    await resafe(p, unlocked('owner', { version: 3 }));
+    const card = confirmCardOf(p.env.tree, 'alias');
+    if (card) wrong.push(`no card stands once safety is off again: it closed with its control, as a word's does (${SAFETY_ADR} § 4, useDeleteWord); got ${show(flat(vtext(card)))}`);
+    const back = deleteControls(p.env.tree, 'alias', rel);
+    if (!back.length) wrong.push(`guard: "${deleteName('alias', rel)}" is back once safety is off again`);
+    else if (back.some((x) => String(x.props['aria-expanded']) !== 'false')) wrong.push(`"${deleteName('alias', rel)}" reads closed (aria-expanded false); got ${show(back.map((x) => x.props['aria-expanded']))}`);
+    if (calls(p, 'dry').length !== 1) wrong.push(`no second dry run; got ${calls(p, 'dry').length}`);
+    if (calls(p, 'remove').length) wrong.push('nothing is deleted');
+    assert(wrong.length === 0, `PS-P5 (story AC-5; ${SAFETY_ADR} § 4, a confirm card follows its control, as useDeleteWord's does): ${wrong.join('; ')}`);
+  });
+});
+
+// ── PS-P6 and PS-P7: a kept form, closed and filled (review round 1 of firmware-safety-switch #3, findings 4 and 9) ──
+
+test('PS-P6: a kept add form or change card closed while safety is on puts focus on the card\'s head, and nothing pulls focus when safety goes off again', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const onHead = (f) => !!f && hasClass(f, 'explorer-change-head') && f.props.tabIndex === -1;
+  const seen = (f) => show(f && (nameOf(f) || f.props.className || f.type));
+  const close = async (p, what, cancelIn) => {
+    await resafe(p, { role: 'owner', version: 2 });
+    const scope = cancelIn();
+    assert(scope, `PS-P6 (${what}): guard: the form stays open when safety comes back on (PS-P3)`);
+    const before = p.focused.length;
+    await press(p, buttonNamed(scope, W().CH27), `"${W().CH27}"`);
+    if (cancelIn()) wrong.push(`${what}: "${W().CH27}" closes it`);
+    const moved = p.focused.slice(before);
+    if (!moved.length || !onHead(moved[moved.length - 1])) wrong.push(`${what}: its control is locked away, so focus goes to the card's head, .explorer-change-head with tabIndex -1, as ConceptHead's title takes it; got ${moved.length ? seen(moved[moved.length - 1]) : 'no focus'}`);
+    const after = p.focused.length;
+    await resafe(p, unlocked('owner', { version: 3 }));
+    if (!addControl(p.env.tree)) wrong.push(`${what}: guard: "${W().CH7}" is back once safety is off again`);
+    if (p.focused.length !== after) wrong.push(`${what}: safety going off again moves no focus: the target was used up when the form closed, and focus stays where the owner pressed the switch; it moved to ${p.focused.slice(after).map(seen).join(', ')}`);
+  };
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    p.concept = rel;
+    await openAdd(p, 'PS-P6 (add)');
+    await type(p, nameInput(addFormOf(p.env.tree, rel)), 'symbol');
+    await close(p, 'add', () => addFormOf(p.env.tree, rel));
+  });
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    const b = changeControls(p.env.tree, 'alias', rel)[0];
+    assert(b, `PS-P6 (change): alias's row holds "${fill(W().CH195[0], { property: 'alias' })}" (CH195) with safety off`);
+    await press(p, b, `"${changeName('alias', rel)}"`);
+    await type(p, descInput(changeCardOf(p.env.tree, 'alias')), 'Another name for it.');
+    await close(p, 'change', () => changeCardOf(p.env.tree, 'alias'));
+  });
+  assert(wrong.length === 0, `PS-P6 (${SAFETY_ADR} § 4 and decision 54, a form kept open; story AC-13, focus): ${wrong.join('; ')}`);
+});
+
+test('PS-P7: a kept add form keeps its "where it goes" choice (CH171) when safety comes back on', async () => {
+  const G = makeGraph();
+  G.concepts.get('tk-dog').firmware = true;
+  await withPage({ graph: G, safety: unlocked('owner', { version: 1 }) }, async (p) => {
+    const wrong = [];
+    const want = [said(W().CH171[1], { concept: 'dog' }), fill(W().CH171[2], { group: 'owner' })];
+    await openAdd(p, 'PS-P7');
+    await type(p, nameInput(addFormOf(p.env.tree)), 'vet');
+    const place0 = placeRadios(addFormOf(p.env.tree));
+    assert(place0 && show(Object.keys(place0)) === show(want), `PS-P7: guard: dog, firmware's here, has the group owner, so with safety off the form asks "${W().CH171[0]}" (CH171); got ${show(place0 && Object.keys(place0))}`);
+    await choose(p, place0[want[1]], 'Under owner');
+    await resafe(p, { role: 'owner', version: 2 });
+    const form = addFormOf(p.env.tree);
+    assert(form, 'PS-P7: guard: the form stays open when safety comes back on (PS-P3)');
+    const place = placeRadios(form);
+    if (!place || show(Object.keys(place)) !== show(want)) wrong.push(`"${W().CH171[0]}" (CH171) still stands with ${show(want)}; got ${show(place && Object.keys(place))}`);
+    else if (checkedOf(place) !== want[1]) wrong.push(`the choice stays: "${want[1]}" chosen; got ${show(checkedOf(place))}`);
+    if (!nameInput(form) || nameInput(form).props.value !== 'vet') wrong.push(`Name keeps what was typed, vet; got ${show(nameInput(form) && nameInput(form).props.value)}`);
+    if (p.f.calls.some((x) => x.method !== 'GET')) wrong.push('nothing is sent');
+    assert(wrong.length === 0, `PS-P7 (${SAFETY_ADR} § 4 and decision 54: what an open form holds stays): ${wrong.join('; ')}`);
+  });
+});
+
+// ── PS-P8 and PS-P9: a delete card that stays (story 3's review round 2, findings 15 and 17; ADR Amendment 2) ──────
+
+/** The row card under a property's row, tr.explorer-row-card, where a confirm card and its panel stand. */
+const rowCardIn = (tree) => visibleAll(tableCard(tree) || tree, (x) => x.type === 'tr' && hasClass(x, 'explorer-row-card'))[0] || null;
+const onCardHead = (f) => !!f && hasClass(f, 'explorer-change-head') && f.props.tabIndex === -1;
+const focusSeen = (f) => show(f && (nameOf(f) || f.props.className || f.type));
+
+test('PS-P8: alias\'s delete dry run, refused firmware-concept while the page read safety off, keeps its lock panel when recheck turns safety on; Esc closes it and focus goes to the card\'s head', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const sentence = said(words('CH339')[1], { concept: rel });
+  for (const role of ['owner', 'admin']) {
+    const box = {};
+    const recheck = rechecks(box, role);
+    await withPage({ at: REL_PROPS, role, safety: unlocked(role, { version: 1, recheck }), answers: { dry: refused(409, 'firmware-concept', { input: 'concept' }) } }, async (p) => {
+      box.p = p;
+      const b = deleteControls(p.env.tree, 'alias', rel)[0];
+      assert(b, `PS-P8 (${role}): alias's row holds "${fill(W().CH161[0], { property: 'alias' })}" (CH161) with safety off`);
+      await press(p, b, `"${deleteName('alias', rel)}"`);
+      await calm(p);
+      // The dry run, sent while the page read safety off, is refused; recheck turns safety on, and the page follows.
+      if (calls(p, 'dry').length !== 1) wrong.push(`${role}: guard: the press sends one dry run; got ${calls(p, 'dry').length}`);
+      if (recheck.calls.length !== 1) wrong.push(`${role}: guard: recheck once, since the page read safety off (${SAFETY_ADR} § 5); got ${recheck.calls.length}`);
+      if (p.safetyNow.locked !== true || !(p.safetyNow.version > 1)) wrong.push(`${role}: guard: the re-read answers locked, its version raised; got ${show({ locked: p.safetyNow.locked, version: p.safetyNow.version })}`);
+      if (deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`${role}: guard: the page follows safety on, so "${deleteName('alias', rel)}" goes`);
+      // The card's lock panel still stands, until Esc.
+      const pan = panelOf(rowCardIn(p.env.tree));
+      if (!pan) {
+        wrong.push(`${role}: the card's lock panel still stands in alias's row once safety is on, until Esc (${SAFETY_ADR} Amendment 2, item 1); the table card reads ${show(tableCard(p.env.tree) && flat(vtext(tableCard(p.env.tree))).slice(0, 240))}`);
+      } else {
+        if (pan.title !== fill(W().CH50[0], { name: 'alias' })) wrong.push(`${role}: the panel stands under "${fill(W().CH50[0], { name: 'alias' })}" (CH50); got ${show(pan.title)}`);
+        const f = followWrong(pan.alert, sentence, { role, sentOff: true });
+        if (f) wrong.push(`${role}: ${f}`);
+        if (buttonNamed(pan.alert, W().X33[0])) wrong.push(`${role}: no "${W().X33[0]}": the same change would be refused the same way (${SAFETY_ADR} § 5)`);
+        const before = p.focused.length;
+        await key(p, pan.alert, 'Escape', `PS-P8 (${role}): the panel`);
+        if (rowCardIn(p.env.tree)) wrong.push(`${role}: Esc closes the card`);
+        const moved = p.focused.slice(before);
+        if (!moved.length || !onCardHead(moved[moved.length - 1])) wrong.push(`${role}: "${deleteName('alias', rel)}" is not drawn, so focus goes to the card's head, .explorer-change-head with tabIndex -1 (${SAFETY_ADR} Amendment 2, item 4); got ${moved.length ? focusSeen(moved[moved.length - 1]) : 'no focus'}`);
+      }
+      if (calls(p, 'dry').length !== 1 || calls(p, 'remove').length) wrong.push(`${role}: nothing more is sent; got ${calls(p, 'dry').length} dry run(s) and ${calls(p, 'remove').length} delete(s)`);
+    });
+  }
+  assert(wrong.length === 0, `PS-P8 (story AC-12; ${SAFETY_ADR} Amendment 2, items 1 and 4; review round 2, finding 15): ${wrong.join('; ')}`);
+});
+
+test('PS-P9: alias\'s delete, out when safety comes back on, keeps its card until the answer: a refusal firmware-concept then shows its lock panel, and removed toasts CH185 with focus on the card\'s head', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const sentence = said(words('CH339')[1], { concept: rel });
+  const busyWords = said(W().CH184, { property: 'alias' });
+  // The delete goes with safety off and is held; safety comes back on while it is out (the owner's switch, version 2).
+  const outThenOn = async (p, what, recheck) => {
+    const b = deleteControls(p.env.tree, 'alias', rel)[0];
+    assert(b, `PS-P9 (${what}): alias's row holds "${fill(W().CH161[0], { property: 'alias' })}" (CH161) with safety off`);
+    await press(p, b, `"${deleteName('alias', rel)}"`);
+    await confirmDelete(p, 'alias', `PS-P9 (${what})`);
+    const busy = buttonsIn(confirmCardOf(p.env.tree, 'alias')).find((x) => flat(vtext(x)) === busyWords);
+    assert(calls(p, 'remove').length === 1 && busy, `PS-P9 (${what}): guard: the delete is out, its button reading "${busyWords}" (CH184)`);
+    await resafe(p, { role: 'owner', version: 2, recheck });
+    if (deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`${what}: guard: "${deleteName('alias', rel)}" goes as safety comes back on`);
+    const card = confirmCardOf(p.env.tree, 'alias');
+    if (!card || !buttonsIn(card).some((x) => flat(vtext(x)) === busyWords)) wrong.push(`${what}: the card, its delete out, stays until the answer comes, still reading "${busyWords}" (CH184) (${SAFETY_ADR} Amendment 2, item 2)`);
+  };
+  {
+    const h = hold();
+    const box = {};
+    const recheck = rechecks(box, 'owner');
+    await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1, recheck }), answers: { remove: h } }, async (p) => {
+      box.p = p;
+      await outThenOn(p, 'refused', recheck);
+      h.release(refused(409, 'firmware-concept', { input: 'concept' }));
+      await calm(p);
+      await calm(p);
+      const pan = panelOf(rowCardIn(p.env.tree));
+      if (!pan) {
+        wrong.push(`refused: the refusal's lock panel stands in alias's row (${SAFETY_ADR} Amendment 2, items 1 and 2); the table card reads ${show(tableCard(p.env.tree) && flat(vtext(tableCard(p.env.tree))).slice(0, 240))}`);
+      } else {
+        if (pan.title !== fill(W().CH50[0], { name: 'alias' })) wrong.push(`refused: the panel stands under "${fill(W().CH50[0], { name: 'alias' })}" (CH50); got ${show(pan.title)}`);
+        const f = followWrong(pan.alert, sentence, { role: 'owner', sentOff: true });
+        if (f) wrong.push(`refused: ${f}`);
+      }
+      if (recheck.calls.length !== 1) wrong.push(`refused: recheck once, since the delete was sent while the page read safety off (${SAFETY_ADR} § 5); got ${recheck.calls.length}`);
+      if (calls(p, 'remove').length !== 1) wrong.push(`refused: guard: one delete; got ${calls(p, 'remove').length}`);
+    });
+  }
+  {
+    const h = hold();
+    const box = {};
+    const recheck = rechecks(box, 'owner');
+    await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1, recheck }), answers: { remove: h } }, async (p) => {
+      box.p = p;
+      await outThenOn(p, 'removed', recheck);
+      h.release(null);
+      await calm(p);
+      if (rowCardIn(p.env.tree)) wrong.push('removed: the card closes');
+      if (rowNamed(p.env.tree, 'alias')) wrong.push('removed: guard: alias is gone from the table');
+      if (!onCardHead(lastFocus(p))) wrong.push(`removed: focus on the card's head, .explorer-change-head with tabIndex -1 (${SAFETY_ADR} Amendment 2, item 4; ${ADR} Decision 9); got ${focusSeen(lastFocus(p))}`);
+      toastCheck(p, { sentence: said(W().CH185, { property: 'alias', concept: rel }), change: 'tk-change-1', close: 'alias', tick: true, wrong, what: 'removed' });
+    });
+  }
+  // A failure without a lock: its panel stays until Esc, even though the control went while the delete was out.
+  {
+    const h = hold();
+    const box = {};
+    const recheck = rechecks(box, 'owner');
+    await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1, recheck }), answers: { remove: h } }, async (p) => {
+      box.p = p;
+      await outThenOn(p, '500', recheck);
+      h.release(R500);
+      await calm(p);
+      await calm(p);
+      const pan = panelOf(rowCardIn(p.env.tree));
+      if (!pan) {
+        wrong.push(`500: the answer's panel stands in alias's row until Esc, even though the control went while the delete was out (${SAFETY_ADR} Amendment 2, item 2); the table card reads ${show(tableCard(p.env.tree) && flat(vtext(tableCard(p.env.tree))).slice(0, 240))}`);
+      } else {
+        if (pan.title !== fill(W().CH50[0], { name: 'alias' }) || !pan.words.includes(W().CH52) || !buttonNamed(pan.alert, W().X33[0])) wrong.push(`500: the panel reads "${fill(W().CH50[0], { name: 'alias' })}" (CH50) with CH52 and "${W().X33[0]}", a 500 reading as not reached; got ${show(pan)}`);
+        if (lockLineOf(pan.alert)) wrong.push('500: no lock line: the answer carries no lock');
+        const before = p.focused.length;
+        await key(p, pan.alert, 'Escape', 'PS-P9 (500): the panel');
+        if (rowCardIn(p.env.tree)) wrong.push('500: Esc closes the card');
+        const moved = p.focused.slice(before);
+        if (!moved.length || !onCardHead(moved[moved.length - 1])) wrong.push(`500: "${deleteName('alias', rel)}" is not drawn, so Esc puts focus on the card's head (${SAFETY_ADR} Amendment 2, item 4); got ${moved.length ? focusSeen(moved[moved.length - 1]) : 'no focus'}`);
+      }
+      if (recheck.calls.length !== 0) wrong.push(`500: no recheck: the answer carries no lock; got ${recheck.calls.length}`);
+      if (calls(p, 'remove').length !== 1) wrong.push(`500: guard: one delete; got ${calls(p, 'remove').length}`);
+    });
+  }
+  assert(wrong.length === 0, `PS-P9 (${SAFETY_ADR} Amendment 2, items 1, 2 and 4; review round 2, finding 17): ${wrong.join('; ')}`);
+});
+
+test('PS-P10: a confirm card never kept closes with its control and moves no focus: reading its dry run, asking to confirm, or showing a 500 from its dry run; once safety is off again no card stands', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const h = hold();
+  const states = [
+    ['reading', { dry: h }, (p) => !!confirmCardOf(p.env.tree, 'alias') && !buttonNamed(confirmCardOf(p.env.tree, 'alias'), fill(W().CH59, { name: 'alias' }))],
+    ['confirm', {}, (p) => !!buttonNamed(confirmCardOf(p.env.tree, 'alias'), fill(W().CH59, { name: 'alias' }))],
+    ['500', { dry: R500 }, (p) => { const pan = panelOf(rowCardIn(p.env.tree)); return !!pan && pan.words.includes(W().CH52); }],
+  ];
+  for (const [what, answers, ready] of states) {
+    await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers }, async (p) => {
+      const b = deleteControls(p.env.tree, 'alias', rel)[0];
+      assert(b, `PS-P10 (${what}): alias's row holds "${fill(W().CH161[0], { property: 'alias' })}" (CH161) with safety off`);
+      await press(p, b, `"${deleteName('alias', rel)}"`);
+      assert(ready(p), `PS-P10 (${what}): guard: the card stands ${what === '500' ? 'showing the dry run\'s 500 (CH52)' : what === 'reading' ? 'reading its dry run' : 'asking to confirm'}`);
+      const before = p.focused.length;
+      await resafe(p, { role: 'owner', version: 2 });
+      if (rowCardIn(p.env.tree)) wrong.push(`${what}: the card closes with its control (${SAFETY_ADR} Amendment 2, item 3)`);
+      if (p.focused.length !== before) wrong.push(`${what}: the close moves no focus, which stays where the owner flipped the switch (${SAFETY_ADR} Amendment 2, item 3); it moved to ${p.focused.slice(before).map(focusSeen).join(', ')}`);
+      await resafe(p, unlocked('owner', { version: 3 }));
+      await calm(p);
+      if (!deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`${what}: guard: "${deleteName('alias', rel)}" is back once safety is off again`);
+      const back = rowCardIn(p.env.tree);
+      if (back) wrong.push(`${what}: with the control back, no card stands: the card was closed, not hidden (${SAFETY_ADR} Amendment 2, item 3; review round 9, finding 30); got ${show(flat(vtext(back)).slice(0, 120))}`);
+      if (what === 'reading') {
+        h.release(null);
+        await calm(p);
+        await calm(p);
+        const late = rowCardIn(p.env.tree);
+        if (late) wrong.push(`${what}: when the dry run answers, still no card stands: the closed card takes no answer (review round 9, finding 30); got ${show(flat(vtext(late)).slice(0, 120))}`);
+      }
+      if (calls(p, 'dry').length !== 1) wrong.push(`${what}: no second dry run until a press; got ${calls(p, 'dry').length}`);
+      if (calls(p, 'remove').length) wrong.push(`${what}: nothing is deleted`);
+    });
+  }
+  assert(wrong.length === 0, `PS-P10 (${SAFETY_ADR} Amendment 2, item 3; review round 9, finding 30): ${wrong.join('; ')}`);
+});
+
+test('PS-P11: a delete held as safety came on, then answered with a 500 after its control came back, closes with its control when safety comes on again and moves no focus', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const busyWords = said(W().CH184, { property: 'alias' });
+  const h = hold();
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers: { remove: h } }, async (p) => {
+    const b = deleteControls(p.env.tree, 'alias', rel)[0];
+    assert(b, `PS-P11: alias's row holds "${fill(W().CH161[0], { property: 'alias' })}" (CH161) with safety off`);
+    await press(p, b, `"${deleteName('alias', rel)}"`);
+    await confirmDelete(p, 'alias', 'PS-P11');
+    assert(calls(p, 'remove').length === 1, 'PS-P11: guard: the delete is out');
+    // Safety comes on while the delete is out: the card is kept (Amendment 2, item 2).
+    await resafe(p, { role: 'owner', version: 2 });
+    const kept = confirmCardOf(p.env.tree, 'alias');
+    assert(!deleteControls(p.env.tree, 'alias', rel).length && kept && buttonsIn(kept).some((x) => flat(vtext(x)) === busyWords), `PS-P11: guard: the control goes and the card, its delete out, stays reading "${busyWords}" (CH184)`);
+    // Safety goes off again while the delete is still out: the control comes back, and the card stands under it.
+    await resafe(p, unlocked('owner', { version: 3 }));
+    assert(deleteControls(p.env.tree, 'alias', rel).length, `PS-P11: guard: "${deleteName('alias', rel)}" is back with safety off`);
+    // The delete answers with a 500 while its control is drawn.
+    h.release(R500);
+    await calm(p);
+    await calm(p);
+    const pan = panelOf(rowCardIn(p.env.tree));
+    assert(pan && pan.words.includes(W().CH52), `PS-P11: guard: the 500's panel (CH52) stands in alias's row; got ${show(pan)}`);
+    // Safety comes on again: this card shows a failure that is not a lock, met while its control was drawn, so it is not
+    // kept any more and closes with its control, moving no focus (Amendment 2, item 3).
+    const before = p.focused.length;
+    await resafe(p, { role: 'owner', version: 4 });
+    if (deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`guard: "${deleteName('alias', rel)}" goes as safety comes back on`);
+    if (rowCardIn(p.env.tree)) wrong.push(`the card closes with its control: its delete answered while its control was drawn, so it is no longer held (${SAFETY_ADR} Amendment 2, items 2 and 3; review round 3, finding 18); the row card reads ${show(flat(vtext(rowCardIn(p.env.tree))).slice(0, 200))}`);
+    if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2, item 3); it moved to ${p.focused.slice(before).map(focusSeen).join(', ')}`);
+    if (calls(p, 'remove').length !== 1) wrong.push(`guard: one delete; got ${calls(p, 'remove').length}`);
+  });
+  assert(wrong.length === 0, `PS-P11 (${SAFETY_ADR} Amendment 2, items 2 and 3; review round 3, finding 18): ${wrong.join('; ')}`);
+});
+
+test('PS-P12: a delete held as safety came on, answered with a 500 while its control is gone, keeps its panel through safety going off and on again, until Esc puts focus on the card\'s head', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const h = hold();
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers: { remove: h } }, async (p) => {
+    const b = deleteControls(p.env.tree, 'alias', rel)[0];
+    assert(b, `PS-P12: alias's row holds "${fill(W().CH161[0], { property: 'alias' })}" (CH161) with safety off`);
+    await press(p, b, `"${deleteName('alias', rel)}"`);
+    await confirmDelete(p, 'alias', 'PS-P12');
+    await resafe(p, { role: 'owner', version: 2 });
+    assert(!deleteControls(p.env.tree, 'alias', rel).length && confirmCardOf(p.env.tree, 'alias'), 'PS-P12: guard: the control goes and the card, its delete out, stays');
+    h.release(R500);
+    await calm(p);
+    await calm(p);
+    const first = panelOf(rowCardIn(p.env.tree));
+    assert(first && first.words.includes(W().CH52), `PS-P12: guard: the 500's panel (CH52) stands though the control has gone; got ${show(first)}`);
+    await resafe(p, unlocked('owner', { version: 3 }));
+    if (!deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`guard: "${deleteName('alias', rel)}" is back with safety off`);
+    await resafe(p, { role: 'owner', version: 4 });
+    if (deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`guard: "${deleteName('alias', rel)}" goes again as safety comes back on`);
+    const pan = panelOf(rowCardIn(p.env.tree));
+    if (!pan || !pan.words.includes(W().CH52)) {
+      wrong.push(`the 500's panel still stands once safety is on again: a panel the held delete's answer brought stays until Esc (${SAFETY_ADR} Amendment 2, item 2; review round 4, nit 20); got ${show(pan)}`);
+    } else {
+      const before = p.focused.length;
+      await key(p, pan.alert, 'Escape', 'PS-P12: the panel');
+      if (rowCardIn(p.env.tree)) wrong.push('Esc closes the card');
+      const moved = p.focused.slice(before);
+      if (!moved.length || !onCardHead(moved[moved.length - 1])) wrong.push(`Esc puts focus on the card's head (${SAFETY_ADR} Amendment 2, item 4); got ${moved.length ? focusSeen(moved[moved.length - 1]) : 'no focus'}`);
+    }
+    if (calls(p, 'remove').length !== 1) wrong.push(`guard: one delete; got ${calls(p, 'remove').length}`);
+  });
+  assert(wrong.length === 0, `PS-P12 (${SAFETY_ADR} Amendment 2, items 2 and 4; review round 4, nit 20): ${wrong.join('; ')}`);
+});
+
+test('PS-P13: after a kept 500 panel and safety off, Try again sends a new delete whose 500 is met with the control drawn: safety on closes the card and moves no focus', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const h = hold();
+  const h2 = hold();
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers: { remove: [h, h2] } }, async (p) => {
+    await press(p, deleteControls(p.env.tree, 'alias', rel)[0], `"${deleteName('alias', rel)}"`);
+    await confirmDelete(p, 'alias', 'PS-P13');
+    await resafe(p, { role: 'owner', version: 2 });
+    h.release(R500);
+    await calm(p);
+    await calm(p);
+    assert(panelOf(rowCardIn(p.env.tree)) && !deleteControls(p.env.tree, 'alias', rel).length, 'PS-P13: guard: the held delete\'s 500 panel stands with the control gone');
+    await resafe(p, unlocked('owner', { version: 3 }));
+    const pan = panelOf(rowCardIn(p.env.tree));
+    const again = pan && buttonNamed(pan.alert, W().X33[0]);
+    assert(again && deleteControls(p.env.tree, 'alias', rel).length, `PS-P13: guard: with safety off, the panel offers "${W().X33[0]}" and the control is back`);
+    await press(p, again, W().X33[0]);
+    h2.release(R500);
+    await calm(p);
+    await calm(p);
+    const pan2 = panelOf(rowCardIn(p.env.tree));
+    assert(pan2 && pan2.words.includes(W().CH52) && calls(p, 'remove').length === 2, `PS-P13: guard: the retry's 500 (CH52) stands, two deletes sent; got ${show(pan2)}, ${calls(p, 'remove').length}`);
+    const before = p.focused.length;
+    await resafe(p, { role: 'owner', version: 4 });
+    if (deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`guard: "${deleteName('alias', rel)}" goes as safety comes back on`);
+    if (rowCardIn(p.env.tree)) wrong.push(`the card, whose retry's failure was met with the control drawn, closes with its control: a new send starts unkept (${SAFETY_ADR} Amendment 2, items 3 and 5; review round 5, finding 23)`);
+    if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2, item 3); it moved to ${p.focused.slice(before).map(focusSeen).join(', ')}`);
+  });
+  assert(wrong.length === 0, `PS-P13 (${SAFETY_ADR} Amendment 2, items 3 and 5; review round 5, finding 23): ${wrong.join('; ')}`);
+});
+
+test('PS-P14: a 500 met with the control drawn, then Try again: safety on while the retry is out keeps the card, and the retry\'s 500 stands until Esc puts focus on the card\'s head', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const busyWords = said(W().CH184, { property: 'alias' });
+  const h2 = hold();
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers: { remove: [R500, h2] } }, async (p) => {
+    await press(p, deleteControls(p.env.tree, 'alias', rel)[0], `"${deleteName('alias', rel)}"`);
+    await confirmDelete(p, 'alias', 'PS-P14');
+    await calm(p);
+    await calm(p);
+    const pan = panelOf(rowCardIn(p.env.tree));
+    const again = pan && buttonNamed(pan.alert, W().X33[0]);
+    assert(again, `PS-P14: guard: the 500's panel offers "${W().X33[0]}"`);
+    await press(p, again, W().X33[0]);
+    assert(calls(p, 'remove').length === 2, `PS-P14: guard: Try again sends the delete again; got ${calls(p, 'remove').length}`);
+    await resafe(p, { role: 'owner', version: 2 });
+    if (deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`guard: "${deleteName('alias', rel)}" goes as safety comes back on`);
+    const card = confirmCardOf(p.env.tree, 'alias');
+    if (!card || !buttonsIn(card).some((x) => flat(vtext(x)) === busyWords)) wrong.push(`the card, its retried delete out, stays when its control goes, reading "${busyWords}" (CH184) (${SAFETY_ADR} Amendment 2, items 2 and 5; review round 5, finding 24); the row card reads ${show(rowCardIn(p.env.tree) && flat(vtext(rowCardIn(p.env.tree))).slice(0, 120))}`);
+    h2.release(R500);
+    await calm(p);
+    await calm(p);
+    const pan2 = panelOf(rowCardIn(p.env.tree));
+    if (!pan2 || !pan2.words.includes(W().CH52)) {
+      wrong.push(`the retry's 500 (CH52) stands though the control has gone (${SAFETY_ADR} Amendment 2, item 2); got ${show(pan2)}`);
+    } else {
+      const before = p.focused.length;
+      await key(p, pan2.alert, 'Escape', 'PS-P14: the panel');
+      if (rowCardIn(p.env.tree)) wrong.push('Esc closes the card');
+      const moved = p.focused.slice(before);
+      if (!moved.length || !onCardHead(moved[moved.length - 1])) wrong.push(`Esc puts focus on the card's head (${SAFETY_ADR} Amendment 2, item 4); got ${moved.length ? focusSeen(moved[moved.length - 1]) : 'no focus'}`);
+    }
+  });
+  assert(wrong.length === 0, `PS-P14 (${SAFETY_ADR} Amendment 2, items 2, 4 and 5; review round 5, finding 24): ${wrong.join('; ')}`);
+});
+
+test('PS-P15: alias\'s card, closed with its control while its dry run was out: a press once safety is off again runs a new dry run, whose answer the card lists; the old one\'s answer, a lock refusal, is dropped', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const h = hold();
+  // The card's first dry run is held; the next answers as the graph does.
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers: { dry: [h, null] } }, async (p) => {
+    await press(p, deleteControls(p.env.tree, 'alias', rel)[0], `"${deleteName('alias', rel)}"`);
+    await calm(p);
+    await resafe(p, { role: 'owner', version: 2 });
+    await calm(p);
+    assert(!deleteControls(p.env.tree, 'alias', rel).length && !rowCardIn(p.env.tree), `PS-P15: guard: safety comes on, "${deleteName('alias', rel)}" goes, and the card, reading its dry run, closes with it`);
+    await resafe(p, unlocked('owner', { version: 3 }));
+    await calm(p);
+    assert(deleteControls(p.env.tree, 'alias', rel).length && !rowCardIn(p.env.tree) && calls(p, 'dry').length === 1, `PS-P15: guard: safety goes off again, the control is back, no card stands, and the first dry run is still the only one; got ${calls(p, 'dry').length}`);
+    await press(p, deleteControls(p.env.tree, 'alias', rel)[0], `"${deleteName('alias', rel)}"`);
+    h.release(refused(409, 'firmware-concept', { input: 'property' }));
+    await calm(p);
+    await calm(p);
+    await calm(p);
+    if (calls(p, 'dry').length !== 2) wrong.push(`the press runs a new dry run (${SAFETY_ADR} Amendment 2, item 3: "a later press runs a new dry run"; review round 10, finding 31); got ${calls(p, 'dry').length} dry runs in all`);
+    const pan = panelOf(rowCardIn(p.env.tree));
+    if (pan) wrong.push(`the old dry run's answer, a lock refusal, is dropped: no panel stands with safety off (review round 10, finding 31); got ${show(pan.words.slice(0, 160))}`);
+    const card = confirmCardOf(p.env.tree, 'alias');
+    if (!card || !buttonNamed(card, fill(W().CH59, { name: 'alias' }))) wrong.push(`the card lists the new dry run's answer, with "${fill(W().CH59, { name: 'alias' })}" (CH59); got ${show(rowCardIn(p.env.tree) && flat(vtext(rowCardIn(p.env.tree))).slice(0, 160))}`);
+    if (calls(p, 'remove').length) wrong.push('nothing is deleted');
+  });
+  assert(wrong.length === 0, `PS-P15 (${SAFETY_ADR} Amendment 2, item 3; review round 10, finding 31): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

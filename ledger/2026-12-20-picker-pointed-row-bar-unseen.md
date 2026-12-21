@@ -3,8 +3,8 @@
 **Id:** 2026-12-20-picker-pointed-row-bar-unseen
 **Type:** bug
 **Opened:** 2026-12-20 (`tapestry-explorer-read` #10, found beside its bug and left out of its scope)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-20, by the records PR after TapestryProtocol/tapestry#538 (story `tapestry-explorer-read` #11); the check by eye is in the story's Deviations
 
 While the graph picker counts its kinds, each counted kind's row shows a 24 by 12 px skeleton bar in its count's place (`ui/src/pages/explorer/GraphPicker.jsx:143`, classes `explorer-bar explorer-bar-choice explorer-picker-count-bar`). The bar takes `--surface-muted`, the colour of every skeleton bar (`explorer.css`, `.explorer .explorer-bar`).
 

@@ -34,7 +34,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | NW | a sentence for a node that is not a word | NW1 to NW8 | 4.6 |
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
-| X | every other string | X1 to X268 | 5 |
+| X | every other string | X1 to X268, X270 to X282 | 5 |
 | CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH353 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d), with CH354 to CH359 set aside for them; CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps. CH311 to CH319 and CH360 to CH399 stay free | 4.9 |
 | L | thirty more strings, numbered on their own: sixteen accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L30 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
@@ -378,7 +378,7 @@ A concept's name in a kind line is semibold and keeps the short form "of **dog**
 | RS6 | Fails | "{path} must be {value}. It holds {what it holds}." · for a field that holds a list: "{path} must be the one value {value}. It holds a list: {items}." | The second form serves a JSON Schema that asks for one value where the word holds a list. Real, both of the second form: "word.wordTypes must be the one value “conceptHeader”. It holds a list: “word” and “conceptHeader”." for the concept header of **physics glossary entry**, against the JSON Schema of the concept **word**. "word.wordTypes must be the one value “word”. It holds a list: “word”." for tapestry protocol, against the same JSON Schema |
 | RS7 | Fails | "Its word types do not say it is a {kind}." · when the word passes the JSON Schema of the concept that the constant names: "The JSON Schema of the concept **{concept}** asks for “{constant}” among this word's word types. They hold {what they hold}." | {kind}: the constant in plain lower-case words. {concept}: the concept of the check. Real, first form: JSON schema for the concept of dogs against the JSON Schema of the concept **validation tool**: "Its word types do not say it is a validation tool." Real, second form: tapestry protocol passes the JSON Schema of the concept **tapestry**. Against the JSON Schema of the concept **graph** it reads "The JSON Schema of the concept **graph** asks for “tapestry” among this word's word types. They hold “word”." Each sentence is an inference (sample). |
 | RS8 | Fails | "The JSON Schema reports a finding that the Explorer has no sentence for." | followed by the button "Show details" |
-| RS9 | Could not be checked | "This word holds no JSON document." | none. Since PRD D59 no word page shows it: a word with no Tapestry JSON fails with RS4 or RS5 |
+| RS9 | Could not be checked | "This word holds no JSON document." | none. Shown for a relationship record that holds no JSON document: on the word page since tapestry-explorer-connections #7, and as the first row's reason on Advanced's tab "Node reduction" (node-reduction #1). Any other word with no Tapestry JSON fails with RS4 or RS5 (PRD D59) |
 | RS10 | Could not be checked | "The Explorer cannot read its JSON." | none |
 | RS11 | Could not be checked | "The Explorer cannot use this JSON Schema." | none |
 
@@ -692,14 +692,14 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH68 | the toast when the description was already optional (`unchanged`), followed by "Close" (CH64) alone | "Nothing changed. The JSON Schema of the concept **{concept}** already lets each element leave its description empty." | as above |
 | CH69 | the title of the failure panel at the top of the form when the offer is refused. The sentence under it: CH47 for `protected-concept`, CH52 when the Explorer could not reach the graph, CH54 for any other | "The JSON Schema of the concept **{concept}** still requires a description" | as above |
 | CH70 | in CH19's place, for a concept this instance did not make | "{author} made the concept **{concept}**, so the Explorer cannot change what the JSON Schema of the concept **{concept}** requires." | {author}: who made the concept, in the words of the concept's kind line: its public key cut to 8 characters and "…", or "The instance's owner" (X201) |
-| CH71 | in CH19's place, for a concept that comes with the firmware | "The concept **{concept}** comes with the firmware, so only reinstalling firmware changes what the JSON Schema of the concept **{concept}** requires." | as above |
+| CH71 | retired 2026-12-20 | no string. Where it stood: in CH19's place, for a concept that comes with the firmware. CH332 stands there now, for the same reader, since the owner can turn firmware safety off (story 3 of the epic `firmware-safety-switch`, Loom A12.15.c; ADR firmware-safety-switch/0003 § 7) | as above |
 
 **A concept's properties** (2026-12-15, story 18 of the change epic, Loom A12.9 part 1). Design addition for review: the owner approves these words before Architecture. The design guide's subsection "A concept's properties, and where a property's values come from" says where each stands. The Properties card also takes, as they stand, CH7, CH16, CH26's "Save {name}", CH27, CH32's "Saving {name}…", CH34, CH47, CH50's title, CH51, CH52 to CH60, CH64, CH109, and X127's "Name" and "Description" and X117's seven words and X118's "Yes" and "No" in its forms. {property} is the field name as the table writes it; {concept} is the concept whose page this is. Real: breed, owner, coat, dog.
 
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
 | CH161 | after CH195, on each such row whose field is not marked | "Delete {property}…". Its accessible name: "Delete {property}, a property of {concept}…" | as above |
-| CH162 | under the caption CP5, for a concept that comes with the firmware, where no control shows | "The concept **{concept}** comes with the firmware, so only reinstalling firmware changes the properties of **{concept}**." | as above |
+| CH162 | retired 2026-12-20 | no string. Where it stood: under the caption CP5, for a concept that comes with the firmware, where no control shows. CH335 stands there now, for the same reader, since the owner can turn firmware safety off (story 3 of the epic `firmware-safety-switch`, Loom A12.15.c; ADR firmware-safety-switch/0003 § 7) | as above |
 | CH163 | under the caption CP5, for a concept this instance did not make, where no control shows | "{author} made the concept **{concept}**, so the Explorer cannot change the properties of **{concept}**." | {author}: as in CH70 |
 | CH164 | under the caption CP5, when another author made the property node of a row | "{author} made the property node {property}, so the row of {property} has no controls." · for several: "Other authors made the property nodes {properties}, so the rows of {properties} have no controls." | {author}: as in CH70. {properties}: the field names, joined by "and" |
 | CH165 | under the primary property's name, on a writer's table | "primary property" | none |
@@ -810,7 +810,7 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH117 | in CH116's place, when the set now sits in no set and holds nothing, followed by "Delete {name}…" (CH111), "See the change" (CH34) and "Close" (CH64) | "**Saved.** {name} no longer sits in {parent}, and now sits in no set. Delete {name}, or put it in another set." | as above |
 | CH118 | the title of the failure panel of that card | "Where {name} sits is unchanged" | as CH110 |
 | CH119 | its sentence, for `not-empty` | "{parent} is the only set {name} sits in, and {name} holds {count}. Put {name} in another set first, or empty it." | {count}: what it holds, in the words of W6 and X94: "3 elements", "1 set" |
-| CH120 | its sentence, for `firmware-link` | "Firmware puts {name} in {parent}, and reinstalling firmware would put it back. Only a change to the firmware moves it." | as CH113 |
+| CH120 | retired 2026-12-20 | no string. Where it stood: its sentence, for `firmware-link`. CH333 stands there now, for the same reader, since the owner can turn firmware safety off (story 3 of the epic `firmware-safety-switch`, Loom A12.15.c; ADR firmware-safety-switch/0003 § 7) | as CH113 |
 | CH121 | its sentence, for `peer-link` | "{author} put {name} in {parent}, so the next read of their sets would put it back." | {author}: in the words of the kind line: a public key cut to 8 characters and "…" |
 | CH122 | a row of the blocked delete card of a set, for `not-empty` | "{name} holds {count}. Move them out, or delete them, first." | as CH119 |
 | CH123 | the same, for `in-use`. Two forms: for one field, then for more | "1 field takes its values from {name}, or names it. Change that field first." · "{count} fields take their values from {name}, or name it. Change those fields first." | {count}: the count `delete-set` reports |
@@ -825,7 +825,7 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH132 | the toast after a move, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {name} moved from {set} to {to}." | as above |
 | CH133 | the toast when it was already moved (`already-moved`), followed by "Close" (CH64) | "Nothing changed. {name} is already directly in {to}." | as above |
 | CH134 | the title of the failure panel of that card | "{name} stays in {set}" | as above |
-| CH135 | its sentence, for `firmware-membership` | "Firmware puts {name} in {set}, and reinstalling firmware would put it back. Only a change to the firmware moves it." | as above |
+| CH135 | retired 2026-12-20 | no string. Where it stood: its sentence, for `firmware-membership`. CH334 stands there now, for the same reader, since the owner can turn firmware safety off (story 3 of the epic `firmware-safety-switch`, Loom A12.15.c; ADR firmware-safety-switch/0003 § 7) | as above |
 | CH136 | its sentence, for `author-claim` | "{author} put {name} in {set}, so the next read of their sets would put it back." | as CH121 |
 | CH137 | the one row of the blocked delete card of a word, for `holds-elements`. Two forms: for one node, then for more | "{first} is an element of a concept through {name}. Move it out of {name} first, or delete it." · "{count} are elements of a concept through {name}, among them {first}. Move them out of {name} first, or delete them." | {count}: "3 nodes"; {first}: the one node's name, or the first two names the dry run gives, joined by "and" |
 | CH138 | the toast after a word was deleted, on its concept's page, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {name} was deleted." | {name}: the word's name |
@@ -842,9 +842,9 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
 | CH250 | under the head of the Fields card, in place of "Edit {name}'s fields" (CH3), on another author's word whose section of the concept seen from only the author's letter holds | "{public key} made {name} and published the section {concept key} in {name}'s JSON. Only {public key} can change the fields in the section {concept key}." | {name}: the word's name. Real: 9a410c3d… made Rover and published the section `dog` in Rover's JSON |
-| CH251 | the same place, on one of firmware's own elements whose section of the concept seen from only firmware's file holds | "{name} comes with the firmware, and the firmware gives {name} the section {concept key}. Only a change to the firmware changes the fields in the section {concept key}." | as above |
+| CH251 | retired 2026-12-20 | no string. Where it stood: the same place, on one of firmware's own elements whose section of the concept seen from only firmware's file holds. CH337 stands there now, for the same reader, since the owner can turn firmware safety off (story 3 of the epic `firmware-safety-switch`, Loom A12.15.c; ADR firmware-safety-switch/0003 § 7) | as above |
 | CH252 | under the title of an edit of one of firmware's own elements: firmware's form of CH21 | "{name} comes with the firmware. Your changes extend the JSON that the firmware gives {name}, in this graph only. The firmware's own JSON does not change." | as above |
-| CH253 | under the name of one of firmware's own elements, in an edit: firmware's form of CH22 | "{name} comes with the firmware, so only a change to the firmware renames {name}." | as above |
+| CH253 | retired 2026-12-20 | no string. Where it stood: under the name of one of firmware's own elements, in an edit: firmware's form of CH22. CH338 stands there now, for the same reader, since the owner can turn firmware safety off (story 3 of the epic `firmware-safety-switch`, Loom A12.15.c; ADR firmware-safety-switch/0003 § 7) | as above |
 | CH254 | under the Name input of an edit, for `bad-name` | "**Needs a change:** a word's name needs a letter or digit, at most 200 characters, and no control character or character that draws nothing." | none |
 | CH255 | the caption under the field name of a field whose values come from another concept's elements, in an edit | "one of the elements of {concept}" | {concept}: the concept whose elements the field takes. Real: breed |
 | CH256 | after the button of an optional field whose values come from another concept's elements, when the field holds a value | "Clear {field}" | {field}: the field's name. Real: Clear breed |
@@ -909,7 +909,7 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH239 | the toast when the word was already taken out (`already-removed`), followed by "Close" (CH64) with the accessible name CH240 | "Nothing changed. {name} was already not an element of **{concept}**." | as CH236 |
 | CH240 | the accessible name of "Close" (CH64) in the toasts CH235 and CH239 | "Close the notice that nothing changed for {name}" | as CH220 |
 | CH241 | under the line of the only concept the word is an element of (**word** aside), in CH6's place, followed by "Add {name} to a concept" (CH5) and "Delete {name}…" (CH14) | "**{concept}** is the only concept {name} is an element of, and every {kind} must be an element of at least one concept. To take {name} out of **{concept}**, add {name} to another concept first, or delete {name}." | {kind}: as in CH48, "word" for a word. CH14 only where the title row carries it |
-| CH242 | the sentence of the take-out's panel, titled with CH48's title, for `firmware-membership` | "Firmware makes {name} an element of **{concept}**, and reinstalling firmware would make {name} an element of **{concept}** again. Only a change to the firmware takes {name} out of **{concept}**." | as CH236 |
+| CH242 | retired 2026-12-20 | no string. Where it stood: the sentence of the take-out's panel, titled with CH48's title, for `firmware-membership`. CH336 stands there now, for the same reader, since the owner can turn firmware safety off (story 3 of the epic `firmware-safety-switch`, Loom A12.15.c; ADR firmware-safety-switch/0003 § 7) | as CH236 |
 | CH243 | the same, for `author-claim` | "{author}'s letter makes {name} an element of **{concept}**, so the next read of that letter would make {name} an element of **{concept}** again." | {author}: as CH121 |
 | CH244 | the same, for `other-concept`, followed by "Remove {name} from {other}" (CH6) | "{name} is an element of **{concept}** through the set {set}, which the concept **{other}** reaches too. So taking {name} out of **{concept}** would take {name} out of **{other}** as well. Remove {name} from **{other}** instead, or change where {set} sits on the Sets tab of **{concept}**." | {other}: the concept the refusal names; {set}: the set it names |
 
@@ -955,7 +955,7 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 
 **Firmware safety, and firmware's own items** (2026-12-20, story 3 of the epic `firmware-safety-switch`, Loom A12.15.c, with the words of story 4, Loom A12.15.d). Design addition, approved by the owner 2026-12-20. The design guide's subsection "Firmware safety, and firmware's own items (A12.15)" says where each stands. The switch, its confirm and its lines stand in the account menu on the Explorer only. Story 4's words (CH342 to CH353) bind story 4, whose story and ADR come later and may ask for a change through a later addition. CH354 to CH359 stay set aside for that.
 
-The seven sentences that say only reinstalling firmware, or a change to the firmware, changes one of firmware's items (CH71, CH120, CH135, CH162, CH242, CH251 and CH253) become untrue once the owner can turn safety off. Each takes a new id below, CH332 to CH338, in the same place and for the same reader. The seven old rows retire once story 3 is built, and their rows stay until then, as section 1.1 keeps a retired id's row.
+The seven sentences that say only reinstalling firmware, or a change to the firmware, changes one of firmware's items (CH71, CH120, CH135, CH162, CH242, CH251 and CH253) become untrue once the owner can turn safety off. Each takes a new id below, CH332 to CH338, in the same place and for the same reader. The seven old rows retired on 2026-12-20, when story 3 was built. Their rows stay, marked retired, as section 1.1 keeps a retired id's row, and a builder cites none of them.
 
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
@@ -1097,7 +1097,7 @@ A refusal stands in a failure panel under the row, with the role `alert`. A move
 
 One row for each string, or for each small group of labels that sit together. "Where it stands" says where the string shows. A string with no fill slot has "none".
 
-The rows keep the order of the screens, in twenty-one groups. Nine X ids stand out of number order: X212 is in 5.2, X213 in 5.5, X242 in 5.9, X243 in 5.10, X247 in 5.12, X241 in 5.13, and X244 to X246 in 5.16. Fourteen L ids stand beside the rows they belong with: L12 in 5.6, L20 in 5.8, L16 and L17 in 5.10, L1, L19 and L21 in 5.12, L22 in 5.16, L9 in 5.17, L23, L18 and L15 in 5.19, and L2 and L3 in 5.20. The other sixteen L ids are accessible names, in section 4.8.
+The rows keep the order of the screens, in twenty-two groups. Nine X ids stand out of number order: X212 is in 5.2, X213 in 5.5, X242 in 5.9, X243 in 5.10, X247 in 5.12, X241 in 5.13, and X244 to X246 in 5.16. Fourteen L ids stand beside the rows they belong with: L12 in 5.6, L20 in 5.8, L16 and L17 in 5.10, L1, L19 and L21 in 5.12, L22 in 5.16, L9 in 5.17, L23, L18 and L15 in 5.19, and L2 and L3 in 5.20. The other sixteen L ids are accessible names, in section 4.8.
 
 | Group | Ids |
 |---|---|
@@ -1122,6 +1122,7 @@ The rows keep the order of the screens, in twenty-one groups. Nine X ids stand o
 | 5.19 Advanced | X196 to X203, L23, X204 to X207, L18, X208 to X210, L15, X211 |
 | 5.20 The sheets and the trail screen | X214, X215, L2, L3, X216 to X240 |
 | 5.21 The picture "Concept headers only" | X248 to X268 |
+| 5.22 Node reduction | X270 to X282 |
 
 ### 5.1 Frame
 
@@ -1480,7 +1481,7 @@ See [R3-AdvancedNeo4j](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboar
 |---|---|---|---|
 | X196 | under the title | "Advanced. This is the node as the graph stores it. The Explorer only reads." | none |
 | X197 | link beside the title | "Back to {name}" | {name}: the node |
-| X198 | tabs | "Neo4j properties" · "Stored JSON" | none |
+| X198 | tabs | "Neo4j properties" · "Stored JSON" · "Node reduction" | none |
 | X199 | Neo4j properties, labels of the first rows | "tapestryKey" · "Copy key" · "Address of this node" · "Labels" · "Author on record" · "Tag nodes · {n}" | none |
 | X200 | under "Copy link" | "Only the owner and the admins of this instance can open this link." | none |
 | X201 | values of "Author on record", each followed by the public key cut | "this instance's assistant" · "the instance's owner" · "another author" · "No author recorded" | the canvas shows a declared sample key |
@@ -1568,6 +1569,26 @@ The second picture of a graph's tab "Picture" (design guide B22). See the clicka
 - X251 shows the three types in mono capitals, the form a stored relationship type takes. The graph stores no relationship of these types (PRD D63), so rule 2.11 does not cover them, and they break rule 2.7. They keep that form because the three declared types are named so, and a reader who meets SUBSUMES in a query or a description reads the same word. The owner approved these words as drafted on 2026-12-19 (PRD D75).
 - In X250, X252 to X258, X264 and X265, and in L26 to L28 through them, "instance" is the word of HAS_INSTANCE: a concept whose header is an element of another concept's superset. Term T50 uses "instance" for an installation of the product. The two senses never meet in one string, as with "part" in rule 2.4.
 - The names under a count follow the rule of PRD D65 for leaving lines and of D71 for arriving ones: for SUBSUMES, the concepts not reached at any depth, and for the other two kinds, the concepts with no such line. Past 5 the card names none, and the count's preview lists the concepts it stands for.
+
+### 5.22 Node reduction
+
+The third tab of a word's Advanced (X198), a checklist that says whether the word is ready for the reduction steps still to come. Story node-reduction #1; ADR node-reduction/0001 Decision 7. The owner approved the story's words with the story on 2026-12-20, and the ADR's own words with the ADR. While the checks run the tab reads X104's "Checking…". It also uses W3's marks, "Show details" (X33), X84 for a JSON Schema node with no name, X43 with "Try again", and RS1 to RS11 for a check's reasons, as the word page uses them.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X270 | the checklist's first row | "This node's Tapestry JSON is in the Tapestry LMDB and fits each of its JSON Schemas" | none |
+| X271 | the first row's reason, when the Tapestry LMDB holds no Tapestry JSON for the word, or holds one that can't be read | "The Tapestry LMDB holds no Tapestry JSON for this node." · "The Tapestry LMDB holds something for this node that can't be read as JSON." | none. A relationship record that holds no JSON document reads RS9 instead of the first |
+| X272 | a roll-up's reason, on the first row and on "It fits its own JSON Schemas": some fail · some could not be checked, none failing | "It fails {n} of its {m} JSON Schemas." · "{n} of its {m} JSON Schemas could not be checked." | {n}: the ones that fail, or could not be checked. {m}: all of them |
+| X273 | heading of the list of JSON Schema nodes, under the first row | "JSON Schemas with a validation thread to this node · {n}" | {n}: the JSON Schema nodes listed |
+| X274 | the list, and the first row's reason, when no JSON Schema node has a validation thread to the word | "No JSON Schema has a validation thread to this node." | none |
+| X275 | the six rows under each JSON Schema node, in order | "Its Tapestry JSON is in the Tapestry LMDB" · "It is a usable JSON Schema" · "It fits its own JSON Schemas" · "This node fits it" · "It has a property tree" · "Its property tree and it match" | none. The last two are placeholders until the owner has discussed them |
+| X276 | the first row's reason under a JSON Schema node: the Tapestry LMDB holds none · holds one that can't be read | "The Tapestry LMDB holds no Tapestry JSON for this JSON Schema." · "The Tapestry LMDB holds something for this JSON Schema that can't be read as JSON." | none |
+| X277 | the reason of "It is a usable JSON Schema": no jsonSchema section · it doesn't compile | "Its Tapestry JSON has no jsonSchema section." · "Its jsonSchema section can't be used as a JSON Schema: {problem}" | {problem}: the compile's own words, in mono |
+| X278 | the reason of a row an earlier row stops | "Could not be checked until “{row}” passes." | {row}: X275's first or second label, or X270 |
+| X279 | the reason of the two property tree rows, which always read "Could not be checked" | "Not checked yet. This check is still to be worked out." | none |
+| X280 | button under the checklist, which runs every check again | "Check again" | none. Disabled while the checks run |
+| X281 | the reason of "It fits its own JSON Schemas" when no JSON Schema node has a validation thread to the JSON Schema node | "No JSON Schema has a validation thread to it." | none |
+| X282 | the reason of "This node fits it" when it fails | "This node's Tapestry JSON doesn't fit it." | none. Its findings fold under "Show details", in RS2 to RS8 |
 
 ## 6. Words outside the string families
 

@@ -20,9 +20,9 @@
  * mono"): the tests read its text, with ** and ` marks taken out.
  *
  *   EL1  sectionEdit: fields yes → control and form: renamable from rename; no sentence for the instance's own word, CH21
- *        for another author's, CH252 for firmware's; the line under a plain name CH22 or CH253, none when renamable
+ *        for another author's, CH252 for firmware's; the line under a plain name CH22 or CH338, none when renamable
  *   EL2  sectionEdit: not-own-node → no control, why CH250 (the key cut to 8 and "…", the concept's key); firmware-node →
- *        CH251; every other code, a person node, a placeholder, and no answer at all → no control and no why
+ *        CH337; every other code, a person node, a placeholder, and no answer at all → no control and no why
  *   EL3  shortKey: a public key's first 8 characters and "…"
  *   EL4  editRows: slug, name, description, then the JSON Schema's section fields in its order, no field twice; name is
  *        required whatever the schema says; the rest required as the schema's section says
@@ -37,13 +37,24 @@
  *   EL9  editInputs: node and concept always; nothing changed → { node, concept, fields: {} } exactly; name only when
  *        renamable and it differs once cleaned; tolerate only from "Save anyway"
  *   EW1  WORDS holds CH3, CH21, CH22, CH33, CH46, CH49 (title and sentence), CH51 and CH250 to CH258 (CH258 both its
- *        forms), equal to the words file
+ *        forms) but the two that retire, with CH337 and CH338 in their places, equal to the words file
+ *
+ * Story firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 3 and § 7; plan
+ * engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.test-plan.md) re-aims three
+ * cases. Two of the edit's firmware sentences retire: CH337 takes the place of the line for a section only firmware's
+ * file holds, and CH338 the place of the line under firmware's plain name. EL1's line under the name reads CH338, EL2's
+ * firmware-node why reads CH337, and EW1 asks WORDS for both. sectionEdit called with two arguments counts as locked
+ * (its `locked` defaults to true), so CH252 stays in EL1.
  *   EW2  CH16 is ["· required", "required"]; CH44oneEdit is CH44's one-field edit form, as the words file's Fill slots
  *        cell words it (owner decision 3)
  *
  * EXPECTED at Test Design: EL1 to EL9 fail at the first function explorerChange.js does not export yet (sectionEdit,
  * shortKey, editRows, editSlug, editFieldsOf, editInputs); EW1 at the first id WORDS lacks (CH3); EW2 at CH16, still
  * one string.
+ *
+ * EXPECTED NOW (pre-implementation, story firmware-safety-switch #3): EL1 fails at firmware's line under the name, still
+ * the retired sentence rather than CH338; EL2 at firmware-node's why, still the retired sentence rather than CH337; EW1
+ * at "WORDS has no CH337" and "WORDS has no CH338". EL3 to EL9 and EW2 pass.
  */
 
 const fs = require('fs');
@@ -181,21 +192,21 @@ test('EL1: sectionEdit with fields yes: a control, and its form says whether the
   const fw = sectionEdit(answer({ whose: 'firmware', rename: 'firmware-node', node: { own: true, author: 'dd'.repeat(32) } }), WORDS);
   assert(fw.control === true && fw.form.renamable === false, `EL1: firmware's own element with the owner's section: a control, the name plain; got ${show(fw)}`);
   assert(flat(fw.form.sentence) === fill(ONE('CH252'), { name: 'Rover' }), `EL1: firmware's sentence is CH252; got ${show(flat(fw.form.sentence))}`);
-  assert(flat(fw.form.nameLine) === fill(ONE('CH253'), { name: 'Rover' }), `EL1: firmware's line under the name is CH253; got ${show(flat(fw.form.nameLine))}`);
+  assert(flat(fw.form.nameLine) === fill(ONE('CH338'), { name: 'Rover' }), `EL1: firmware's line under the name is CH338 (ADR firmware-safety-switch/0003 § 3: sectionEdit's nameLine becomes CH338); got ${show(flat(fw.form.nameLine))}, want ${show(fill(ONE('CH338'), { name: 'Rover' }))}`);
 
   const ownNoRename = sectionEdit(answer({ whose: 'own', keptIn: 'json-tag', rename: 'unreadable-json', node: { own: true } }), WORDS);
   assert(ownNoRename.control === true && ownNoRename.form.renamable === false, `EL1: renamable is rename === 'yes' and nothing else; got ${show(ownNoRename.form)}`);
 });
 
-test('EL2: sectionEdit: CH250 for another author\'s section, CH251 for firmware\'s; nothing for every other case', () => {
+test('EL2: sectionEdit: CH250 for another author\'s section, CH337 for firmware\'s; nothing for every other case', () => {
   const sectionEdit = fn('sectionEdit', 'EL2');
   const { WORDS } = wordsModule();
   const theirs = sectionEdit(answer({ fields: 'not-own-node', section: null }), WORDS);
   const want250 = fill(ONE('CH250'), { name: 'Rover', 'public key': SHORT, 'concept key': 'dog' });
   assert(theirs && theirs.control === false && flat(theirs.why) === want250, `EL2 (${ADR} Decision 4): not-own-node gives { control: false, why: CH250 }; got ${show(theirs)}, want why ${show(want250)}`);
   const fw = sectionEdit(answer({ fields: 'firmware-node', whose: 'firmware', section: null }), WORDS);
-  const want251 = fill(ONE('CH251'), { name: 'Rover', 'concept key': 'dog' });
-  assert(fw && fw.control === false && flat(fw.why) === want251, `EL2: firmware-node gives CH251; got ${show(fw)}, want why ${show(want251)}`);
+  const want337 = fill(ONE('CH337'), { name: 'Rover', 'concept key': 'dog' });
+  assert(fw && fw.control === false && flat(fw.why) === want337, `EL2: firmware-node gives CH337 (ADR firmware-safety-switch/0003 § 3: the fields === 'firmware-node' line becomes CH337); got ${show(fw)}, want why ${show(want337)}`);
   const nothing = [
     ['no-section', answer({ fields: 'no-section', section: null })],
     ['unreadable-json', answer({ fields: 'unreadable-json', section: null })],
@@ -320,7 +331,8 @@ test('EW1: WORDS holds the edit\'s words, equal to the words file', () => {
   const { WORDS } = wordsModule();
   const want = {
     CH3: ONE('CH3'), CH21: ONE('CH21'), CH22: ONE('CH22'), CH33: ONE('CH33'), CH46: ONE('CH46'), CH49: words('CH49'), CH51: ONE('CH51'),
-    CH250: ONE('CH250'), CH251: ONE('CH251'), CH252: ONE('CH252'), CH253: ONE('CH253'), CH254: ONE('CH254'), CH255: ONE('CH255'),
+    // firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 7): CH337 and CH338 in the places of the two that retire.
+    CH250: ONE('CH250'), CH337: ONE('CH337'), CH252: ONE('CH252'), CH338: ONE('CH338'), CH254: ONE('CH254'), CH255: ONE('CH255'),
     CH256: ONE('CH256'), CH257: ONE('CH257'), CH258: words('CH258'),
   };
   const wrong = [];
@@ -330,7 +342,7 @@ test('EW1: WORDS holds the edit\'s words, equal to the words file', () => {
     if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
     if (show(WORDS[id]) !== show(w)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(w)} (words file line ${wordsRows().get(id).line})`);
   }
-  assert(wrong.length === 0, `EW1 (${ADR} Decision 10): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `EW1 (${ADR} Decision 10; CH337 and CH338, ADR firmware-safety-switch/0003 § 7): ${wrong.join('; ')}`);
 });
 
 test('EW2: CH16 holds both its forms; CH44oneEdit is CH44\'s one-field edit form', () => {

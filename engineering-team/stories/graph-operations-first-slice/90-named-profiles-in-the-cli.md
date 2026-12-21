@@ -44,7 +44,7 @@ As a person who runs the CLI beside one or more agents under one OS user, I want
 - Isolation between profiles. Processes of one OS user can read each other's files; the ADR says so plainly.
 - A default profile in `config.json`, an instance per profile, and commands that add a profile for a key file or a signer the person already has, rename one or remove one. Those entries are written by hand, and the README shows their shape.
 - Profiles in the internal command (`src/operations/cli.js`) or anywhere in the instance's graph.
-- A lock on `config.json`. A `key new --profile` run reads its entry back and merges it again if another run dropped it, and fails, removing its key file, if it can't keep it. A `tapestry use` run that writes at the same instant can still drop an entry, as two `tapestry use` runs can lose one today.
+- A lock on `config.json`. A `key new --profile` run reads its entry back and merges it again if another run dropped it, and fails, removing its key file, if it can't keep it. A `tapestry use` run that writes at the same instant can still drop an entry, as two `tapestry use` runs can lose one today. *Since story test-suite-hermeticity #8 (ADR test-suite-hermeticity/0006, 2026-12-21), every CLI write of `config.json` takes a lock instead, and neither command drops what the other wrote.*
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0090-named-profiles-in-the-cli.md`
