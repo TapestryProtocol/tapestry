@@ -332,3 +332,51 @@ RETURN k, collect(DISTINCT m.uuid)
    - A dry run that finds an overlap is refused `already-here`, as the real import would be.
    - `counts.nodes` counts nodes created. Reused nodes are in `counts.reused`, and are reported once, as `already-here-reused`, not also as `other-author`.
    - `kind` and `created_at` are stored as `_eventless.makeNode` stores them, so an imported node is indistinguishable from one made here.
+
+
+## Amendment 2 (2026-12-21, Proposed — Refuse a clash between two tapestries)
+
+**Status:** Proposed
+**Story:** `engineering-team/stories/firmware-from-file/5-import-refuses-tapestry-clash.md`
+
+### Why
+
+Story 3 allowed an import to overwrite any of this instance's own nodes already at an address in the file, on the assumption that an address already held here came from an earlier version of the *same* tapestry. When a second, different tapestry brings a concept with the same short name (key) — and therefore the same address under this instance's assistant pubkey — that assumption silently overwrites the first tapestry's concept and its core nodes, breaking rule `concept-slug-unique` (one author holds no two concepts with the same key) and damaging the first tapestry.
+
+### Decision
+
+1. **New refusal: `held-by-another-tapestry` (HTTP 409).**
+   Before writing — in step 7 (for both `--dryRun` and real imports) and again inside step 8's write transaction after taking the concept lock and checking `already-here` — `import file` checks whether any own node of the file clashes with a node belonging to a *different* tapestry already in the graph. If one or more clashes exist, the import refuses the whole file and writes nothing: no node, relationship, tag or change entry is created or modified.
+   - **All clashes listed, never truncated.** Both the error message (ending `Nothing was imported.`) and the structured `clashes` array on the refusal body (copied by `src/operations/refusal.js`) list every clash — whether one or fifty or more — naming:
+     - `address`: the clashing address already held here;
+     - `key`: the existing node's `tapestryKey`;
+     - `name`: the existing node's name (or the arriving node's when the graph holds none);
+     - `conceptKey`: for a `ConceptHeader` or `ListHeader`, the concept key (`oKeys.singular`, derived via `graph/_concepts.js`'s `derivedOf`);
+     - `reason`: `'address'` (own node at an address already held by another tapestry) or `'concept-key'` (own `ConceptHeader` at a different address whose concept key is already held by another tapestry's own `ConceptHeader`, with `incomingAddress` naming the arriving address);
+     - `existingTapestry`: `{ address, key, name }` of the tapestry already holding the node;
+     - `incomingTapestry`: `{ address, name }` of the arriving file's root tapestry.
+   - **`--dryRun` gives the exact same refusal** and writes nothing.
+
+2. **How "belongs to a different tapestry" is decided (graph-structural, never guessed from names).**
+   - **Existing own tapestries in the graph:** every live own `TapestryNode` (not `NostrEventTag`, `NostrUser`, `GraphChange` or bare placeholder, carrying `uuid` and `tapestryKey`, matching `export/_scope.js`'s `isOwn`) that satisfies any of the graph's structural tapestry markers:
+     1. reached on the class thread of the instance's firmware `tapestry` concept (`39998:<assistant>:tapestry` → `IS_THE_CONCEPT_FOR` → `Superset` → `IS_A_SUPERSET_OF*0..6` → `s` → `HAS_ELEMENT` → `t`);
+     2. carrying a `z` tag naming `39998:<assistant>:tapestry`;
+     3. carrying a `json` tag whose parsed object holds both a `tapestry` object and a `graph` object (the same rule `export/file.js`'s `isTapestry` uses; concept core graphs and `installed-firmware` hold no `tapestry` object and are never matched).
+   - **Nodes belonging to a tapestry `T`:** the exact scope `export file` (and `import file`'s own `droppedOf`) computes for `T` on this instance via `export/_scope.js`: `scopeOf(read, { form: 'graph', key: T.key, own })` plus own `propertyTreesOf(read, found.keys)` (`T` itself, `graph.nodes`, `graph.imports` up to 4 levels / 50 graphs, concept graphs' headers/core nodes/supersets/sets/elements, and concept property trees).
+   - **Same tapestry and its nested sub-tapestries:** when the incoming file's `root` address is already in the graph, its current scope `selfScope` is computed the same way. Any own node already in `selfScope` belongs to the *same* tapestry (re-import or upgrade behaves identically to story 3, byte for byte). Any own tapestry whose root address lies inside `selfScope` is an internal sub-tapestry of the arriving tapestry, not a different tapestry.
+   - **Different tapestries and enclosing-tapestry attribution:** every other own tapestry `T` (`T.address !== doc.root` and `T.address ∉ selfScope`) is a different tapestry. When both an enclosing tapestry `T_outer` and an internal sub-tapestry `T_inner` (`T_inner.address ∈ scope(T_outer)` and `T_outer.address ∉ scope(T_inner)`) hold a clashing node, the clash is attributed once to `T_outer`. If two independent tapestries both hold a clashing node, both are listed.
+   - **Other authors unchanged:** a node whose address carries another author's pubkey (`author !== assistant`) is never checked for tapestry clashes and is still reused untouched (`already-here-reused`).
+
+3. **Explicit boundaries (what the graph does not attribute to a tapestry).**
+   - **Standalone nodes outside any tapestry** — such as a concept created directly without a tapestry, a bare placeholder node, or firmware nodes installed by `lifecycle seed-firmware` (which writes `installed-firmware`, not a Tapestry) — belong to no tapestry in the graph and are not refused by this check. That preserves story 3's bare-placeholder and standalone-node behaviour and importing firmware over a seeded instance (`docs/TAPESTRY_GRAPH_FILE.md`).
+   - **Orphaned nodes dropped by an earlier upgrade (`no-longer-in-file`)** are no longer in any tapestry's scope in the graph once removed from that tapestry's `graph.nodes` / `graph.imports`, so the graph holds no tapestry ownership for them.
+   - **Unreadable tapestry JSON:** a tapestry whose `json` tag cannot be parsed or whose `lmdb:` target is missing lists no nodes in `scopeOf`, matching `graph list-tapestries`.
+   - **Fast path:** when no own node of the file is at an address held in the graph and no arriving own concept header shares a concept key with an existing own concept header, no tapestry scopes are scanned.
+
+### Consequences
+
+- Two different tapestries can no longer overwrite each other's concepts silently during `import file`.
+- A same-tapestry re-import or upgrade — including tapestries carrying internal sub-tapestries — produces the exact same answer and graph state as before.
+- Checking clashes adds reads proportional to the number of other own tapestries in the graph only when an own address or concept key overlaps an existing own node; fresh imports into a clean graph pay zero extra tapestry reads.
+- **Stopgaps:** none. The ownership model uses the graph's existing tapestry scope definition (`export/_scope.js`).
+- **Firmware reinstall required?** No. No concept definitions change.

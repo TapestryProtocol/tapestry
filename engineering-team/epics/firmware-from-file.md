@@ -19,6 +19,7 @@ Firmware in the repo means a firmware change ships only with new code. The team 
 2. **Import a tapestry file** ([story](../stories/firmware-from-file/2-import-a-tapestry-file.md)): into any instance that holds none of the file's own nodes (widened from "an empty graph" by the operator, 2026-12-09).
 3. **Import a newer version of a tapestry** ([story](../stories/firmware-from-file/3-import-a-newer-version.md)): the file's version replaces what is here, keys kept, nothing deleted (operator, 2026-12-10).
 4. **A newer import shows the file's values, not the old ones** ([story](../stories/firmware-from-file/4-newer-import-refreshes-stored-json.md)): bug from the 2026-12-15 round trip. The stored Tapestry JSON of changed elements kept the old values. Draft, awaiting the owner.
+5. **`import file` refuses a clash between two tapestries** ([story](../stories/firmware-from-file/5-import-refuses-tapestry-clash.md)): refuses `held-by-another-tapestry` when an own node of an arriving file clashes with a different tapestry already in the graph, listing every clash and writing nothing (ADR 0002 Amendment 2, Proposed).
 
 **To come,** numbered when they are planned:
 

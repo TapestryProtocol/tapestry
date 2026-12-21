@@ -41,6 +41,7 @@ const BAD_RECORD = R('bad-record', 400, 'The file contradicts itself or the form
 const TOO_BIG = R('too-big', 413, `The file holds more than ${MAX_NODES} nodes`);
 const NO_ASSISTANT_KEY = R('no-assistant-key', 409, 'This instance has no assistant pubkey to put in the placeholder\'s place');
 const ALREADY_HERE = R('already-here', 409, 'A node arrived at an address of the file after the import read the graph and before it wrote, so the keys the file\'s links were given are stale; the refusal names each, up to fifty, with its key and name. Import the file again');
+const HELD_BY_ANOTHER_TAPESTRY = R('held-by-another-tapestry', 409, 'An own node of the file would write at an address already held by a node belonging to another tapestry, or bring an own concept whose key another tapestry\'s concept already holds; the refusal lists every clash with its key, name, the tapestry already there and the tapestry arriving. Nothing is imported');
 
 module.exports = {
   group: 'import',
@@ -50,7 +51,7 @@ module.exports = {
   summary: 'Import a tapestry file (what export file writes) into this instance, under its own key',
   description: [
     'The body is a tapestry file, format tapestry-graph-file version 1 (docs/TAPESTRY_GRAPH_FILE.md), sent as application/octet-stream. Its nodes and relationships are made here, all or nothing, in one transaction: the assistant-pubkey placeholder in the file becomes this instance\'s assistant pubkey, each element\'s, set\'s and property\'s address is recomputed over its parent\'s address here (dParent), and each tapestry: link the file wrote as a key placeholder for one of its addresses names the new node\'s key. A link the file left out is restored where this instance holds its other end.',
-    'A newer version of a tapestry already here updates it: each of this instance\'s own nodes at an address of the file keeps its key and takes the file\'s labels, kept properties and tags, and between two of the file\'s nodes here, one of them this instance\'s own, the relationships become the file\'s. A node the tapestry here brings that the file no longer holds is kept, and reported no-longer-in-file. Another author\'s node already here is the same signed node, so the import links to it, never changes it, and reports it (already-here-reused). The imported nodes have no letter: nothing is signed or sent to any relay. With dryRun, it answers what it would do — what it would make, change and leave unchanged, and the relationships it would add and remove — and changes nothing.',
+    'A newer version of a tapestry already here updates it: each of this instance\'s own nodes at an address of the file keeps its key and takes the file\'s labels, kept properties and tags, and between two of the file\'s nodes here, one of them this instance\'s own, the relationships become the file\'s. A node the tapestry here brings that the file no longer holds is kept, and reported no-longer-in-file. When an own node of the file would write at an address already held by a node belonging to a different tapestry, or bring an own concept whose key another tapestry\'s concept already holds, the whole file is refused (held-by-another-tapestry), every clash is listed, and nothing is written; dryRun gives the same refusal. Another author\'s node already here is the same signed node, so the import links to it, never changes it, and reports it (already-here-reused). The imported nodes have no letter: nothing is signed or sent to any relay. With dryRun, it answers what it would do — what it would make, change and leave unchanged, and the relationships it would add and remove — and changes nothing.',
     'From a shell inside the instance: `tapestry import file --dryRun < tapestry.json` previews, and `tapestry import file < tapestry.json` imports.',
   ].join('\n\n'),
   inputs: {
@@ -82,7 +83,7 @@ module.exports = {
       },
     },
   },
-  refusals: [BAD_FILE, UNKNOWN_VERSION, BAD_RECORD, TOO_BIG, NO_ASSISTANT_KEY, ALREADY_HERE],
+  refusals: [BAD_FILE, UNKNOWN_VERSION, BAD_RECORD, TOO_BIG, NO_ASSISTANT_KEY, ALREADY_HERE, HELD_BY_ANOTHER_TAPESTRY],
   // The most nodes one file may hold, read through the declaration at each call, so a suite can shrink it.
   MAX_NODES,
 
@@ -109,15 +110,19 @@ module.exports = {
     const fileAddressOf = new Map(doc.nodes.map((n, i) => [n.address, parsed.nodes[i].address]));
     const minted = F.mintKeys(doc);
 
-    // 7. What is here already: the nodes at the file's addresses (an own one is changed to the file's, another author's
-    //    reused), the own ones' records, the relationships among them, the left-out links here already, and what the
-    //    tapestry here brings that the file no longer holds (story #3). Each node held here keeps its key.
+    // 7. What is here already: the nodes at the file's addresses (an own one belonging to another tapestry refuses the
+    //    file, held-by-another-tapestry; one belonging to this tapestry or to no tapestry is changed to the file's;
+    //    another author's is reused), the own ones' records, the relationships among them, the left-out links here
+    //    already, and what the tapestry here brings that the file no longer holds (story #3). Each node held here keeps
+    //    its key.
     const lookups = addressesToRead(doc);
     const readG = (q, params) => graph.read(q, params);
     const existing = await heldAt(readG, lookups);
     const keyOf = keysOf(minted, doc, existing);
     const final = F.substituteKeys(doc, keyOf);
-    const dropped = await droppedOf(readG, final, existing);
+    const { selfScopeResult, clashes } = await checkClashes(readG, final, existing, ta);
+    if (clashes.length) throw F.heldByAnotherTapestry(clashes);
+    const dropped = await droppedOf(readG, final, existing, selfScopeResult);
     let p = F.plan(final, { ta, fileAddressOf, dropped, ...await look(readG, final, existing, ta) });
     if (inputs.dryRun === true) return F.answerOf(final, p, { dryRun: true, keyOf });
 
@@ -134,6 +139,8 @@ module.exports = {
       const arrived = final.nodes.filter((n) => now.has(n.address) && !existing.has(n.address))
         .map((n) => ({ address: n.address, key: now.get(n.address).key, name: now.get(n.address).name }));
       if (arrived.length) throw F.alreadyHere(arrived);
+      const txCheck = await checkClashes(readT, final, now, ta);
+      if (txCheck.clashes.length) throw F.heldByAnotherTapestry(txCheck.clashes);
       p = F.plan(final, { ta, fileAddressOf, dropped, ...await look(readT, final, now, ta) });
       await removeRels(tx, p.relsRemoved);
       const changedKeys = await updateNodes(tx, F.updateGroups(p.toChange, keyOf));
@@ -266,20 +273,157 @@ async function look(read, doc, existing, ta) {
 }
 
 /**
- * The nodes the tapestry here brings that the file no longer holds (story #3, AC4): when its root is here already, the
- * scope export file would take of it on this instance — what its graph lists and imports, their concepts' nodes and
- * property trees — less the file's addresses → [{ address, key, name }]. They are kept, and reported.
+ * The scope export file would take of a tapestry rooted at `rootKey` on this instance: what its graph lists and
+ * imports, their concepts' nodes and property trees → { all, facts, addresses }.
  */
-async function droppedOf(read, doc, existing) {
-  const root = existing.get(doc.root);
-  if (!root || typeof root.key !== 'string') return [];
+async function tapestryScope(read, rootKey, own) {
   const Sc = require('../export/_scope');
-  const own = require('../../reads').ownKeys();
-  const found = await Sc.scopeOf(read, { form: 'graph', key: root.key, own });
+  const found = await Sc.scopeOf(read, { form: 'graph', key: rootKey, own });
   const trees = await Sc.propertyTreesOf(read, found.keys);
   const treeFacts = await Sc.factsOf(read, trees);
   const all = [...new Set([...found.keys, ...trees.filter((k) => Sc.isOwn(treeFacts.get(k), own))])];
   const facts = await Sc.factsOf(read, all);
+  const addresses = new Set();
+  for (const k of all) {
+    const f = facts.get(k);
+    if (Sc.canBeLetter(f) && f.uuid) addresses.add(f.uuid);
+  }
+  return { all, facts, addresses };
+}
+
+/**
+ * Every own tapestry currently in the graph (ADR firmware-from-file/0002 Amendment 2): own live TapestryNodes reached
+ * by the firmware tapestry concept's class thread, carrying a z tag naming that concept, or holding both tapestry and
+ * graph objects in their json tag (export/file.js's isTapestry rule). → [{ key, address, name }].
+ */
+async function existingTapestries(read, ta, own) {
+  const Sc = require('../export/_scope');
+  const R = Sc.rel();
+  const header = require('../../../lib/installedFirmware').conceptAddress('tapestry');
+  const candidates = new Set();
+  if (header) {
+    const viaClass = await read(
+      `MATCH (h:TapestryNode {uuid: $header})-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..6]->(s)-[:${R.TERM}]->(t:TapestryNode)
+       WHERE t.uuid IS NOT NULL AND t.tapestryKey IS NOT NULL
+       RETURN DISTINCT t.tapestryKey AS key`,
+      { header },
+    );
+    for (const r of viaClass) if (typeof r.key === 'string') candidates.add(r.key);
+    const viaZ = await read(
+      `MATCH (t:TapestryNode)-[:HAS_TAG]->(z:NostrEventTag {type: 'z', value: $header})
+       WHERE t.uuid IS NOT NULL AND t.tapestryKey IS NOT NULL
+       RETURN DISTINCT t.tapestryKey AS key`,
+      { header },
+    );
+    for (const r of viaZ) if (typeof r.key === 'string') candidates.add(r.key);
+  }
+  const viaJson = await read(
+    `MATCH (t:TapestryNode)-[:HAS_TAG]->(j:NostrEventTag {type: 'json'})
+     WHERE t.uuid IS NOT NULL AND t.tapestryKey IS NOT NULL
+       AND j.value IS NOT NULL AND j.value CONTAINS '"tapestry"' AND j.value CONTAINS '"graph"'
+     RETURN DISTINCT t.tapestryKey AS key, j.value AS raw`,
+  );
+  for (const r of viaJson) {
+    if (typeof r.key !== 'string' || candidates.has(r.key)) continue;
+    const j = Sc.storedJson(r.raw);
+    if (j && j.tapestry && typeof j.tapestry === 'object' && !Array.isArray(j.tapestry)
+      && j.graph && typeof j.graph === 'object' && !Array.isArray(j.graph)) {
+      candidates.add(r.key);
+    }
+  }
+  if (!candidates.size) return [];
+  const facts = await Sc.factsOf(read, [...candidates]);
+  const out = [];
+  for (const k of candidates) {
+    const f = facts.get(k);
+    if (Sc.isOwn(f, own) && f.uuid) out.push({ key: f.key, address: f.uuid, name: f.name || null });
+  }
+  return out.sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
+}
+
+/** Own concept headers in the graph (under `ta`), with derived concept key (`oKey`). */
+async function ownConceptHeaders(read, ta) {
+  const { derivedOf } = require('../graph/_concepts');
+  const rows = await read(
+    `MATCH (h)
+     WHERE (h:ConceptHeader OR h:ListHeader) AND (h.pubkey = $ta OR h.uuid STARTS WITH $prefix)
+     OPTIONAL MATCH (h)-[:HAS_TAG]->(t:NostrEventTag)
+     WHERE t.type IN ['slug', 'names', 'json']
+     RETURN h.tapestryKey AS key, h.uuid AS uuid, coalesce(h.tapestryValue, h.name) AS name, t.type AS type, t.value AS value, t.value1 AS value1`,
+    { ta, prefix: `39998:${ta}:` },
+  );
+  const byId = new Map();
+  for (const r of rows) {
+    const id = r.key || r.uuid;
+    if (!id) continue;
+    if (!byId.has(id)) byId.set(id, []);
+    byId.get(id).push(r);
+  }
+  const Sc = require('../export/_scope');
+  const out = [];
+  for (const group of byId.values()) {
+    const r0 = group[0];
+    const tag = (type) => group.find((x) => x.type === type) || null;
+    const json = Sc.storedJson(tag('json') && tag('json').value);
+    const ch = json && json.conceptHeader && typeof json.conceptHeader === 'object' ? json.conceptHeader : {};
+    const namesTag = tag('names');
+    const singular = (namesTag && namesTag.value) || (ch.oNames && ch.oNames.singular) || r0.name || '';
+    const plural = (namesTag && namesTag.value1) || (ch.oNames && ch.oNames.plural) || '';
+    const slugTag = tag('slug');
+    const { oKey } = derivedOf(json, singular, slugTag && slugTag.value);
+    out.push({ key: r0.key || null, uuid: r0.uuid || null, name: r0.name || null, names: { singular, plural }, oKey });
+  }
+  return out;
+}
+
+/**
+ * Check whether any own node of `doc` clashes with a node belonging to another tapestry already in the graph
+ * (ADR firmware-from-file/0002 Amendment 2). Returns `{ selfScopeResult, clashes }`.
+ */
+async function checkClashes(read, doc, existing, ta) {
+  const F = require('./_file');
+  const hasOwnHeld = doc.nodes.some((n) => n.address.split(':')[1] === ta && existing.has(n.address));
+  const incomingConceptKeys = new Set();
+  for (const n of doc.nodes) {
+    if (n.address.split(':')[1] !== ta) continue;
+    const ck = F.conceptKeyOfNode(n);
+    if (ck) incomingConceptKeys.add(ck);
+  }
+  if (!hasOwnHeld && !incomingConceptKeys.size) return { selfScopeResult: null, clashes: [] };
+
+  const existingConcepts = incomingConceptKeys.size ? await ownConceptHeaders(read, ta) : [];
+  const hasKeyOverlap = incomingConceptKeys.size > 0
+    && existingConcepts.some((c) => c.oKey && incomingConceptKeys.has(c.oKey));
+  if (!hasOwnHeld && !hasKeyOverlap) return { selfScopeResult: null, clashes: [] };
+
+  const own = require('../../reads').ownKeys();
+  const root = existing.get(doc.root);
+  const selfScopeResult = root && typeof root.key === 'string' ? await tapestryScope(read, root.key, own) : null;
+  const selfScope = selfScopeResult ? selfScopeResult.addresses : new Set();
+
+  const allTapestries = await existingTapestries(read, ta, own);
+  const otherTapestries = allTapestries.filter((t) => t.address !== doc.root && !selfScope.has(t.address));
+  if (!otherTapestries.length) return { selfScopeResult, clashes: [] };
+
+  const scopeByTapestry = new Map();
+  for (const t of otherTapestries) {
+    scopeByTapestry.set(t.address, (await tapestryScope(read, t.key, own)).addresses);
+  }
+  const clashes = F.findClashes(doc, { ta, existing, selfScope, otherTapestries, scopeByTapestry, existingConcepts });
+  return { selfScopeResult, clashes };
+}
+
+/**
+ * The nodes the tapestry here brings that the file no longer holds (story #3, AC4): when its root is here already, the
+ * scope export file would take of it on this instance — what its graph lists and imports, their concepts' nodes and
+ * property trees — less the file's addresses → [{ address, key, name }]. They are kept, and reported.
+ */
+async function droppedOf(read, doc, existing, precomputed = null) {
+  const root = existing.get(doc.root);
+  if (!root || typeof root.key !== 'string') return [];
+  const Sc = require('../export/_scope');
+  const own = require('../../reads').ownKeys();
+  const { all, facts } = precomputed || await tapestryScope(read, root.key, own);
   const inFile = new Set(doc.nodes.map((n) => n.address));
   return all.map((k) => facts.get(k)).filter((f) => Sc.canBeLetter(f) && f.uuid && !inFile.has(f.uuid))
     .map((f) => ({ address: f.uuid, key: f.key, name: f.name || null }))

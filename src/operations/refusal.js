@@ -27,7 +27,9 @@
  * tapestry-explorer-change/0018 Decision 3), and for enumerated-elsewhere and enumerated-field the source a property's
  * values come from. And, for graph enumerate's not-enumerable, what the property `holds`, a
  * string, and for its refuses-references the `keywords` that refuse, a list kept to its strings (ADR
- * tapestry-explorer-change/0016 Decision 5).
+ * tapestry-explorer-change/0016 Decision 5). And, for import file's held-by-another-tapestry, the `clashes` list
+ * naming every clashing own node with its key, name, the tapestry already there and the tapestry arriving (ADR
+ * firmware-from-file/0002 Amendment 2).
  */
 
 const EXTRA_FIELDS = Object.freeze(['rule', 'input', 'holds', 'author']);
@@ -63,6 +65,34 @@ function refOf(r) {
   return out;
 }
 
+/** A tapestry named in an import clash: { address, key?, name? }, or null. */
+function tapestryRefOf(t) {
+  if (!t || typeof t !== 'object' || Array.isArray(t) || typeof t.address !== 'string') return null;
+  const out = { address: t.address };
+  if (typeof t.key === 'string') out.key = t.key;
+  if (typeof t.name === 'string' || t.name === null) out.name = t.name;
+  return out;
+}
+
+/** One import file clash entry, of its shape, or null (ADR firmware-from-file/0002 Amendment 2). */
+function clashOf(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c) || typeof c.address !== 'string') return null;
+  const existingTapestry = tapestryRefOf(c.existingTapestry);
+  const incomingTapestry = tapestryRefOf(c.incomingTapestry);
+  if (!existingTapestry || !incomingTapestry) return null;
+  const out = {
+    address: c.address,
+    key: typeof c.key === 'string' ? c.key : null,
+    name: typeof c.name === 'string' ? c.name : null,
+    reason: c.reason === 'concept-key' ? 'concept-key' : 'address',
+    existingTapestry,
+    incomingTapestry,
+  };
+  if (typeof c.conceptKey === 'string') out.conceptKey = c.conceptKey;
+  if (typeof c.incomingAddress === 'string' && c.incomingAddress !== c.address) out.incomingAddress = c.incomingAddress;
+  return out;
+}
+
 class Refusal extends Error {
   constructor(code, message, extra = {}) {
     super(message);
@@ -85,6 +115,10 @@ class Refusal extends Error {
     for (const k of ['other', 'via']) {
       const r = extra ? refOf(extra[k]) : null;
       if (r) this.extra[k] = r;
+    }
+    if (extra && Array.isArray(extra.clashes)) {
+      const list = extra.clashes.map(clashOf).filter(Boolean);
+      if (list.length) this.extra.clashes = list;
     }
   }
 }

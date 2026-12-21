@@ -18,6 +18,9 @@
  *                                  tapestry here brings that the file no longer holds) → { reused, toCreate, toChange,
  *                                  unchanged, rels, relsRemoved, relsChanged, restores, dropped, reports } (Decisions 5,
  *                                  7 and 8; story #3's Approach: an own node already here is changed to the file's)
+ *   findClashes(doc, context)      every own node of the file that clashes with a node belonging to another tapestry
+ *                                  already in the graph — by address or by concept key (ADR firmware-from-file/0002
+ *                                  Amendment 2); heldByAnotherTapestry(clashes) builds the refusal naming every clash
  *   recordHere(row)                an own node's labels, kept properties, integers and tags, as the graph holds them,
  *                                  in the file's terms; differences(node, record) → what differs: labels, properties, tags
  *   rebuildList(p, keyOf, { made, changed })  the nodes whose stored Tapestry JSON a real import rebuilds after its
@@ -378,6 +381,143 @@ function alreadyHere(arrived) {
   return refusal('already-here', `${arrived.length === 1 ? 'A node' : `${arrived.length} nodes`} arrived at ${arrived.length === 1 ? 'an address' : 'addresses'} of this file after the import read the graph and before it wrote: ${shown.join('; ')}${more ? `; and ${more} more` : ''}. Import the file again to see what it would change now. ${NOTHING}`);
 }
 
+// ── tapestry clash detection (ADR firmware-from-file/0002 Amendment 2) ──
+const isConceptHeader = (n) => Array.isArray(n.labels) && (n.labels.includes('ConceptHeader') || n.labels.includes('ListHeader'));
+
+/** A file ConceptHeader's concept key (oKeys.singular, else derived from singular name), matching _concepts.derivedOf. */
+function conceptKeyOfNode(n) {
+  if (!n || !isConceptHeader(n)) return null;
+  const tags = Array.isArray(n.tags) ? n.tags : [];
+  const jsonTag = tags.find((t) => t[0] === 'json');
+  let json = null;
+  if (jsonTag && typeof jsonTag[1] === 'string') {
+    try { const parsed = JSON.parse(jsonTag[1]); if (isObject(parsed)) json = parsed; } catch { json = null; }
+  }
+  const namesTag = tags.find((t) => t[0] === 'names');
+  const slugTag = tags.find((t) => t[0] === 'slug');
+  const ch = json && isObject(json.conceptHeader) ? json.conceptHeader : {};
+  const singular = (namesTag && namesTag[1]) || (isObject(ch.oNames) && ch.oNames.singular) || nameOf(n) || '';
+  const { derivedOf } = require('../graph/_concepts');
+  return derivedOf(json, singular, slugTag && slugTag[1]).oKey || null;
+}
+
+/**
+ * Drop any claiming tapestry that is itself inside another claiming tapestry's scope (e.g. a sub-listing inside a
+ * release tapestry), unless the two scopes mutually contain each other. Sorted by tapestry address.
+ */
+function topLevelHolders(holders, scopeByTapestry) {
+  const out = holders.filter((t) => !holders.some((outer) => {
+    if (outer.address === t.address) return false;
+    const outerScope = scopeByTapestry.get(outer.address);
+    const innerScope = scopeByTapestry.get(t.address);
+    return !!(outerScope && outerScope.has(t.address) && !(innerScope && innerScope.has(outer.address)));
+  }));
+  return out.sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
+}
+
+/**
+ * Every own node of `doc` that clashes with a node belonging to another tapestry already in the graph:
+ *   1. An own node of `doc` whose address is held in the graph, not already in `selfScope` (the incoming root's own
+ *      scope here, when the root is already here), and in the scope of at least one other own tapestry.
+ *   2. An own ConceptHeader of `doc` whose concept key matches an existing own ConceptHeader at a different address
+ *      that is not in `selfScope` and belongs to another own tapestry (treatise 8.51, rule concept-slug-unique).
+ * Returns clashes sorted deterministically by address, reason, existingTapestry.address, incomingAddress.
+ */
+function findClashes(doc, { ta, existing, selfScope = new Set(), otherTapestries = [], scopeByTapestry = new Map(), existingConcepts = [] }) {
+  const rootNode = doc.nodes.find((n) => n.address === doc.root);
+  const incomingTapestry = { address: doc.root, name: rootNode ? nameOf(rootNode) : null };
+  const holdersOf = (address) => topLevelHolders(
+    otherTapestries.filter((t) => { const sc = scopeByTapestry.get(t.address); return sc && sc.has(address); }),
+    scopeByTapestry,
+  );
+  const conceptByAddr = new Map();
+  const conceptsByKey = new Map();
+  for (const c of existingConcepts) {
+    if (c.uuid && !conceptByAddr.has(c.uuid)) conceptByAddr.set(c.uuid, c);
+    if (c.oKey) {
+      if (!conceptsByKey.has(c.oKey)) conceptsByKey.set(c.oKey, []);
+      conceptsByKey.get(c.oKey).push(c);
+    }
+  }
+
+  const clashes = [];
+  const seen = new Set();
+  const push = (c) => {
+    const id = `${c.address}\u0000${c.reason}\u0000${c.existingTapestry.address}\u0000${c.incomingAddress || ''}`;
+    if (seen.has(id)) return;
+    seen.add(id);
+    clashes.push(c);
+  };
+
+  for (const n of doc.nodes) {
+    if (authorOf(n.address) !== ta) continue;
+    const held = existing.get(n.address);
+    if (held && !selfScope.has(n.address)) {
+      const holders = holdersOf(n.address);
+      if (holders.length) {
+        const ec = conceptByAddr.get(n.address);
+        const ck = (ec && ec.oKey) || conceptKeyOfNode(n);
+        for (const t of holders) {
+          push({
+            address: n.address,
+            key: held.key || null,
+            name: held.name || nameOf(n) || null,
+            ...(ck ? { conceptKey: ck } : {}),
+            reason: 'address',
+            existingTapestry: { address: t.address, key: t.key, name: t.name },
+            incomingTapestry,
+          });
+        }
+      }
+    }
+    if (isConceptHeader(n)) {
+      const ck = conceptKeyOfNode(n);
+      if (!ck) continue;
+      for (const ec of conceptsByKey.get(ck) || []) {
+        if (!ec.uuid || ec.uuid === n.address || selfScope.has(ec.uuid)) continue;
+        const holders = holdersOf(ec.uuid);
+        for (const t of holders) {
+          push({
+            address: ec.uuid,
+            incomingAddress: n.address,
+            key: ec.key || null,
+            name: (ec.names && ec.names.singular) || ec.name || nameOf(n) || null,
+            conceptKey: ck,
+            reason: 'concept-key',
+            existingTapestry: { address: t.address, key: t.key, name: t.name },
+            incomingTapestry,
+          });
+        }
+      }
+    }
+  }
+
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  clashes.sort((a, b) => cmp(a.address, b.address)
+    || cmp(a.reason, b.reason)
+    || cmp(a.existingTapestry.address, b.existingTapestry.address)
+    || cmp(a.incomingAddress || '', b.incomingAddress || ''));
+  return clashes;
+}
+
+/** The refusal held-by-another-tapestry: every single clash listed (never truncated), naming key, name and both tapestries. */
+function heldByAnotherTapestry(clashes) {
+  const tapLabel = (t) => (t && t.name ? `"${t.name}" (${t.address})` : (t && t.address) || 'unknown tapestry');
+  const format = (c) => {
+    const parts = [`key ${c.key || 'unknown'}`];
+    if (c.name) parts.push(`"${c.name}"`);
+    if (c.conceptKey) parts.push(`concept key ${c.conceptKey}`);
+    const where = c.reason === 'concept-key'
+      ? `held by ${tapLabel(c.existingTapestry)}; arriving at ${c.incomingAddress} in ${tapLabel(c.incomingTapestry)}`
+      : `held by ${tapLabel(c.existingTapestry)}; arriving in ${tapLabel(c.incomingTapestry)}`;
+    return `${c.address} (${parts.join(', ')}, ${where})`;
+  };
+  const head = clashes.length === 1
+    ? 'An own node of this file clashes with another tapestry already here'
+    : `${clashes.length} own nodes of this file clash with another tapestry already here`;
+  return refusal('held-by-another-tapestry', `${head}: ${clashes.map(format).join('; ')}. ${NOTHING}`, { clashes });
+}
+
 // ── what the statements write (Decision 6) ──
 const tally = (xs) => Object.fromEntries([...xs.reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map())].sort((a, b) => (a[0] < b[0] ? -1 : 1)));
 
@@ -490,5 +630,6 @@ function answerOf(doc, p, { dryRun, keyOf, change, landed, cacheOutOfDate, cache
 module.exports = {
   NOTHING, ADDRESS, DERIVED, MAX_PROBLEMS,
   parseFile, validate, badRecord, substitutePubkey, recomputeAddresses, rewriteAddresses, rewriterOf, mintKeys, substituteKeys,
-  plan, recordHere, differences, alreadyHere, tagRows, nodeGroups, updateGroups, relGroups, rebuildList, answerOf, tally, relId, sortKeys: X.sortKeys,
+  plan, recordHere, differences, alreadyHere, conceptKeyOfNode, topLevelHolders, findClashes, heldByAnotherTapestry,
+  tagRows, nodeGroups, updateGroups, relGroups, rebuildList, answerOf, tally, relId, sortKeys: X.sortKeys,
 };
