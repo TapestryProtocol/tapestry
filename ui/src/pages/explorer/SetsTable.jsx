@@ -42,7 +42,8 @@ import useTableView from './useTableView';
  *
  * A change of firmware safety (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 § 4) reads
  * list-set-links again and forgets the set links a firmware lock refused (`refusedLinks`), so their take-outs come back
- * when the new read allows them; a peer's refusal stays for the visit.
+ * when the new read allows them; a peer's refusal stays for the visit. A delete card whose control goes closes, unless
+ * its delete is out or it shows a lock refusal (Amendment 2).
  */
 
 const LIST = '/api/tapestry/graph/list-sets';
@@ -175,7 +176,9 @@ export default function SetsTable() {
   const keep = (row) => {
     if (phase === 'sending') return;
     closeCard();
-    setFocus(`delete:${row.tapestryKey}`);
+    // A card kept past its control (below) puts focus on the head row when the control is not drawn.
+    const place = placeOf(row);
+    setFocus(place && place.remove ? `delete:${row.tapestryKey}` : 'head');
   };
   const startDelete = (row) => {
     if (open.kind === 'delete' && open.key === row.tapestryKey) { keep(row); return; }
@@ -183,6 +186,17 @@ export default function SetsTable() {
     setFocus('title');
     runDry(row);
   };
+  // When its control goes (ADR firmware-safety-switch/0003 Amendment 2), a delete card whose delete is out stays, and
+  // the answer decides; one that shows a lock refusal stays; a card kept so stays until it closes. Any other closes, so
+  // the control coming back opens no card.
+  const removable = open.kind === 'delete' && !!(places && places[open.key] && places[open.key].remove);
+  const keeps = phase === 'sending' || (phase === 'failed' && !!outcome && !!outcome.lock);
+  const kept = useRef(false);
+  useEffect(() => {
+    if (open.kind !== 'delete' || removable) kept.current = false;
+    else if (keeps) kept.current = true;
+    else closeCard();
+  }, [open.kind, removable]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleWhere = (row) => {
     if (open.kind === 'where' && open.key === row.tapestryKey) {
       closeCard();
@@ -313,7 +327,7 @@ export default function SetsTable() {
         />
       );
     }
-    if (open.kind === 'delete' && place.remove) {
+    if (open.kind === 'delete' && (place.remove || keeps || kept.current)) {
       return (
         <tr key={`delete-${row.tapestryKey}`} className="explorer-set-confirm-row">
           <td colSpan={colSpan}>

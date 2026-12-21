@@ -25,7 +25,8 @@ import { useTrailLinks } from './useTrail';
  * fact counts only while the safety context reads `locked`, so the controls follow a change of the switch in place, with
  * no second read. The confirm card's CH341 takes its second form, for a concept. The rename form, opened with safety off,
  * stays open with what was typed when safety comes back on (ADR § 4, decision 54), so its gate is conceptControls with
- * `locked: false`; its save then meets the lock. The confirm card follows its control.
+ * `locked: false`; its save then meets the lock. The confirm card follows its control, unless it shows a lock refusal or
+ * its delete is out: that card stays until Esc, and focus then goes to the title (ADR § 4 as Amendment 2 reads it).
  */
 
 const REFUSED = { 'shared-part': 'CH300', 'no-superset': 'CH301', 'too-many-relationships': 'CH302' };
@@ -41,10 +42,12 @@ export default function ConceptHead({ row, conceptKey, role, onReadStatus, onRen
   const [focusRename, setFocusRename] = useState(0);
   const renameRef = useRef(null);
   // A form kept open while safety came back on has no "Rename {concept}" to return to: focus goes to the title instead.
+  // So does a confirm card kept for its lock refusal, with no "Delete {concept}…" (Amendment 2, item 4).
   const titleRef = useRef(null);
+  const titleTakesFocus = (formStays && !controls.rename) || (conceptControls(role, row, false).delete && !controls.delete);
   const { show } = useToast();
   const { link } = useTrailLinks();
-  const card = useDeleteConcept({ conceptKey, name, shown: controls.delete, onReadStatus });
+  const card = useDeleteConcept({ conceptKey, name, shown: controls.delete, onReadStatus, pageTitleRef: titleRef });
 
   useEffect(() => {
     if (!focusRename) return;
@@ -84,7 +87,7 @@ export default function ConceptHead({ row, conceptKey, role, onReadStatus, onRen
       <div className="explorer-head">
         <KindLine kind={WORDS.K3.kind} />
         <div className="explorer-title-row">
-          <h1 className="h2" ref={titleRef} tabIndex={formStays && !controls.rename ? -1 : undefined}>{name}</h1>
+          <h1 className="h2" ref={titleRef} tabIndex={titleTakesFocus ? -1 : undefined}>{name}</h1>
           {controls.rename || controls.delete ? (
             <div className="explorer-title-controls">
               {controls.rename ? (

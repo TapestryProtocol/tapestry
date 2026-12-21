@@ -88,7 +88,7 @@ function Head({ data, fail, seen, onChooseSeen, del = null }) {
       <div className="explorer-head">
         <KindLine kind={kindValue} />
         <div className="explorer-title-row">
-          <h1 className="h2">{named(data.node && data.node.name)}</h1>
+          <h1 className="h2" ref={del ? del.pageTitleRef : undefined} tabIndex={del && del.titleTakesFocus ? -1 : undefined}>{named(data.node && data.node.name)}</h1>
           {concepts.length > 1 && <SeenFromSwitch concepts={concepts} seen={seen} onChoose={onChooseSeen} />}
           {del && del.shown ? <DeleteControl name={name} open={del.open} onPress={del.press} controlRef={del.controlRef} /> : null}
         </div>

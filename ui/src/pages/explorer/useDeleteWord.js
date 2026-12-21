@@ -19,8 +19,10 @@ import { useTrailLinks } from './useTrail';
  * of the first concept the answer names, with the toast, and focus on that card's head.
  *
  * It returns what the head draws: { shown, open, press, keep, phase, outcome, retry, confirm, titleRef, controlRef,
- * placeRef, heldConcept }. open is true only while the card stands under a shown control. phase is reading, confirm,
- * sending or failed; outcome is deleteOutcome's reading of the last answer.
+ * placeRef, heldConcept, pageTitleRef, titleTakesFocus }. open is true only while the card stands under a shown control,
+ * or stays without it. phase is reading, confirm, sending or failed; outcome is deleteOutcome's reading of the last
+ * answer. pageTitleRef is for the word's title, where focus goes when a card kept without its control closes;
+ * titleTakesFocus says the title takes focus then (tabIndex -1), since the check hides the control.
  *
  * The card's state machine (one dry run and one delete out at a time, stale answers dropped, the focus moves, an
  * answer after the page has gone) is useConfirmDelete's, which a concept's delete shares (tapestry-explorer-change #11;
@@ -28,6 +30,9 @@ import { useTrailLinks } from './useTrail';
  *
  * A change of firmware safety reads the word's page again, and so sends the check again (story firmware-safety-switch
  * #3; ADR firmware-safety-switch/0003 § 4). That re-read keeps an open card open, unless the new check hides the control.
+ * A card whose delete is out, that shows a lock refusal, or that shows the panel its delete's answer brought once the
+ * control had gone, stays even then, and through a re-read of the word, until the reader closes it (review round 2; ADR
+ * firmware-safety-switch/0003 Amendment 2).
  */
 
 const DELETE = '/api/tapestry/graph/delete-node';
@@ -60,8 +65,9 @@ export default function useDeleteWord({ nodeKey, data, role, name, onReadStatus 
     navigate(target.to, { state: { ...(target.state || {}), ...(c ? { focus: 'elements-head' } : {}) } });
   }, [link, graphKey, name, show, navigate]);
 
-  const card = useConfirmDelete({ path: DELETE, input: { node: nodeKey }, outcomeOf: deleteOutcome, shown, after, onReadStatus });
-  const { closeCard, phaseNow } = card;
+  const pageTitleRef = useRef(null);
+  const card = useConfirmDelete({ path: DELETE, input: { node: nodeKey }, outcomeOf: deleteOutcome, shown, after, onReadStatus, fallbackRef: pageTitleRef });
+  const { closeCard, staysNow } = card;
 
   // The check: once for the word as the page read it, again when the page reads it again. OneWord is keyed by the node,
   // so every answer is this word's; one still out when the page reads again is its answer (a second send waits on it,
@@ -83,13 +89,14 @@ export default function useDeleteWord({ nodeKey, data, role, name, onReadStatus 
       if (a.kind === 'gate') { onReadStatus(a.status); return; }
       const s = deleteShown(a);
       setChecked({ shown: s });
-      // A re-read that hides the control closes an open card, unless its delete is out: that answer still decides.
-      if (!s && phaseNow.current !== 'sending') closeCard();
+      // A re-read that hides the control closes an open card, unless it stays: its delete is out (that answer still
+      // decides), or it shows a lock refusal or its delete's answer.
+      if (!s && !staysNow()) closeCard();
     });
     // The word read again, or the reader's role changed: a card still open belongs to the last reading, so it closes.
-    // A re-read a change of the switch sent leaves it to the new check.
-    return () => { if (!followed.current && phaseNow.current !== 'sending') closeCard(); };
-  }, [asks, nodeKey, data, sendCheck, onReadStatus, closeCard, phaseNow]);
+    // A re-read a change of the switch sent leaves it to the new check. A card that stays is left as it is.
+    return () => { if (!followed.current && !staysNow()) closeCard(); };
+  }, [asks, nodeKey, data, sendCheck, onReadStatus, closeCard, staysNow]);
 
   // CH47's concept: the first protected concept the refusal names that the word is an element of, else its first.
   const { outcome } = card;
@@ -101,7 +108,7 @@ export default function useDeleteWord({ nodeKey, data, role, name, onReadStatus 
 
   return {
     shown,
-    open: card.open && shown,
+    open: card.open && (shown || card.stays),
     press: card.press,
     keep: card.keep,
     phase: card.phase,
@@ -112,5 +119,7 @@ export default function useDeleteWord({ nodeKey, data, role, name, onReadStatus 
     controlRef: card.controlRef,
     placeRef: card.placeRef,
     heldConcept,
+    pageTitleRef,
+    titleTakesFocus: asks && !!checked && !checked.shown,
   };
 }

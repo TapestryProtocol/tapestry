@@ -394,12 +394,17 @@ export default function PropertiesTable() {
   }, [link, openListFromTable, concept.key, name, rows, view, spec, controls, models, open, going]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A confirm card closes when its control goes, as a word's does, so it never comes back holding an old dry run (story
-  // firmware-safety-switch #3, review round 1; ADR firmware-safety-switch/0003 § 4).
+  // firmware-safety-switch #3, review round 1; ADR firmware-safety-switch/0003 § 4). Amendment 2 (review round 2): one
+  // that shows a lock refusal stays until Esc; one whose delete is out when its control goes is held, and stays until
+  // its answer and then, with any panel the answer brings, until Esc. Any other closes, and moves no focus (item 3).
+  const deleteKept = !!open && open.kind === 'delete' && (open.phase === 'deleting' || (open.phase === 'failed' && (open.lock || open.held)));
   useEffect(() => {
-    if (!controls && open && open.kind === 'delete') setOpen(null);
-  }, [controls, open]);
+    if (controls || !open || open.kind !== 'delete') return;
+    if (open.phase === 'deleting' && !open.held) setOpen((o) => (o && o.kind === 'delete' && o.key === open.key ? { ...o, held: true } : o));
+    else if (!deleteKept) setOpen(null);
+  }, [controls, open, deleteKept]);
   // A row's card, in a row of its own under the property's row (Decision 6), its one cell spanning every column.
-  const rowAfter = open && open.kind !== 'add' && (open.kind === 'delete' ? controls : formsStay) ? (row, colSpan) => {
+  const rowAfter = open && open.kind !== 'add' && (open.kind === 'delete' ? controls || deleteKept : formsStay) ? (row, colSpan) => {
     if (row.tapestryKey !== open.key) return null;
     return (
       <tr key={`${open.kind}:${open.key}:card`} className="explorer-row-card">
@@ -449,6 +454,7 @@ export default function PropertiesTable() {
         onKeep={() => closeTo({ kind: 'delete', key: open.key })}
         onReadStatus={onReadStatus}
         onReread={reread}
+        onPhase={(phase, lock) => setOpen((o) => (o && o.kind === 'delete' && o.key === open.key && (o.phase !== phase || o.lock !== lock) ? { ...o, phase, lock } : o))}
       />
     );
   };
