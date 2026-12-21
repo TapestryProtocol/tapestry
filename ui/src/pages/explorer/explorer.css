@@ -3506,13 +3506,14 @@
   align-items: start;
 }
 /* Each card fills the window's height under the tabs, at least 480 px (ADR Decision 10): --sets-top is the
-   workspace's top from the page's top, which SetsWorkspace measures on mount and on resize. The card's head stays and
-   its scroll box, which holds only the outline or the rows, scrolls. */
+   workspace's top from the page's top, which SetsWorkspace measures on mount and on resize, and --space-6 is the page
+   body's foot padding (.explorer-body), so the page itself does not scroll. The card's head stays and its scroll box,
+   which holds only the outline or the rows, scrolls. */
 .explorer .explorer-set-card {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  height: max(480px, calc(100vh - var(--sets-top, 0px) - var(--space-4)));
+  height: max(480px, calc(100vh - var(--sets-top, 0px) - var(--space-6)));
   overflow: hidden;
 }
 .explorer .explorer-set-pad {
@@ -3523,11 +3524,15 @@
   flex: none;
   padding-top: var(--space-4);
 }
+/* The scroll box leaves --space-1 at its top for a focus ring, which stands 4 px off its control, and scrolls a
+   focused control in with the same room. */
 .explorer .explorer-set-scroll {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  padding-top: var(--space-1);
   padding-bottom: var(--space-4);
+  scroll-padding-block: var(--space-1);
 }
 .explorer .explorer-set-card-head {
   display: flex;
@@ -3562,7 +3567,6 @@
    the set button with "Open {other}" under it; the count; "∩" or its empty space. Each part stands at the top of the
    row, beside the set button, when "Open {other}" makes the row taller. */
 .explorer .explorer-set-row {
-  position: relative;
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
@@ -3656,14 +3660,13 @@
   width: var(--control-h);
 }
 /* The count's hint is the guide's hint ("Term button and hint"): a floating card 320 px wide, --space-4 of padding, the
-   stacking order 60, the card ground with a hairline edge and --shadow-lg, body-small text, under its row. */
+   stacking order 60, the card ground with a hairline edge and --shadow-lg, body-small text. It opens clear of every box
+   that clips: fixed in the window's frame, where SetOutline places it (top and left) under or over its set's button. */
 .explorer .explorer-set-hint {
-  position: absolute;
-  left: var(--space-4);
-  top: 100%;
+  position: fixed;
   z-index: var(--z-hint);
   width: var(--panel-w);
-  max-width: calc(100% - var(--space-8));
+  max-width: calc(100vw - var(--space-8));
   padding: var(--space-4);
   border: var(--line-1) solid var(--border-hairline);
   border-radius: var(--radius-lg);
@@ -3720,17 +3723,19 @@
   height: calc(28px - 2 * var(--line-1));
   border-left: var(--line-1) solid var(--border-hairline);
 }
-/* An element's row: at least 48 px, a table cell's padding beside controls, a hairline above it. */
+/* An element's row: at least 48 px, a table cell's padding beside controls (--space-0-5 and --space-2), a hairline
+   above it. The name takes --space-2 at its sides, so its words start 16 px in, as a table's and "Preview"'s do. */
 .explorer .explorer-set-list-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4) var(--space-3);
   min-height: var(--row-h);
-  padding: var(--space-0-5) var(--space-4);
+  padding: var(--space-0-5) var(--space-2);
   border-top: var(--line-1) solid var(--border-hairline);
 }
 .explorer .explorer-set-list-name {
+  padding: 0 var(--space-2);
   overflow-wrap: anywhere;
 }
 .explorer .explorer-set-list-tags {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { alsoInsideLine, countHintParts, outlineRows } from '@tapestry/explorerSetsWorkspace';
@@ -19,7 +19,11 @@ import Parts from './Parts';
  * stop of its own.
  *
  * The count's hint is the guide's hint: it opens on pointing at the set button or moving focus to it, stays open while
- * the pointer is over the row, the hint included, and Esc closes it.
+ * the pointer is over the button, "Open {other}" under it, or the hint, and Esc closes it. It opens clear of every box
+ * that clips (the guide's "Term button and hint"): fixed in the window's frame, placed from the box of the column that
+ * holds the button and "Open {other}", under it, or over it when the window has no room under it. It follows its row
+ * when anything scrolls, and closes when its row leaves the outline's scroll box. "Clear the filter" empties the box
+ * and moves focus to it, as the tables' does.
  *
  * It draws two parts of the tree card: the strip CH410 and the filter box, which stay, then the card's scroll box,
  * which holds the outline. The caller holds what is open, the filter text and the selection: `open` (a Set of places),
@@ -36,6 +40,10 @@ export default function SetOutline({
 }) {
   const id = useId();
   const [hint, setHint] = useState(null);
+  const [hintAt, setHintAt] = useState(null);
+  const anchorRef = useRef(null);
+  const hintRef = useRef(null);
+  const filterRef = useRef(null);
   const rows = outlineRows(index, open, filter);
   const counted = countState === 'in' && tally;
   const nameOf = (r) => (r.kind === 'none' ? WORDS.CH402 : r.name || WORDS.X84);
@@ -53,6 +61,42 @@ export default function SetOutline({
     return () => document.removeEventListener('keydown', onKey);
   }, [hint]);
 
+  // The hint's place in the window's frame: under its anchor, or over it when the window has no room under it, and
+  // inside the window's width. On a scroll, a row that has left the outline's scroll box takes its hint with it.
+  const placeHint = useCallback((scrolled) => {
+    const a = anchorRef.current;
+    const h = hintRef.current;
+    if (!a || !h || typeof a.getBoundingClientRect !== 'function' || typeof window === 'undefined') return;
+    const r = a.getBoundingClientRect();
+    const box = scrolled && typeof a.closest === 'function' ? a.closest('.explorer-set-scroll') : null;
+    if (box && typeof box.getBoundingClientRect === 'function') {
+      const b = box.getBoundingClientRect();
+      if (r.bottom <= b.top || r.top >= b.bottom) { setHint(null); return; }
+    }
+    const height = h.offsetHeight || 0;
+    const width = h.offsetWidth || 0;
+    const top = r.bottom + height <= window.innerHeight || r.top - height < 0 ? r.bottom : r.top - height;
+    const left = Math.max(0, Math.min(r.left, window.innerWidth - width));
+    setHintAt((was) => (was && was.top === top && was.left === left ? was : { top, left }));
+  }, []);
+  useLayoutEffect(() => {
+    if (hint === null) { setHintAt(null); return undefined; }
+    placeHint(false);
+    if (typeof window === 'undefined' || typeof document === 'undefined') return undefined;
+    const onScroll = () => placeHint(true);
+    const onResize = () => placeHint(false);
+    document.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [hint, placeHint]);
+  const clearFilter = () => {
+    onFilter('');
+    if (filterRef.current) filterRef.current.focus();
+  };
+
   return (
     <>
       {linksFailed || showFilter ? (
@@ -61,7 +105,7 @@ export default function SetOutline({
           {showFilter ? (
             <span className="explorer-filter explorer-set-outline-filter">
               <label htmlFor={`${id}-filter`} className="body-small">{WORDS.X79[3]}</label>
-              <input id={`${id}-filter`} className="explorer-input body-small" value={filter} onChange={(e) => onFilter(e.target.value)} />
+              <input ref={filterRef} id={`${id}-filter`} className="explorer-input body-small" value={filter} onChange={(e) => onFilter(e.target.value)} />
             </span>
           ) : null}
         </div>
@@ -86,7 +130,6 @@ export default function SetOutline({
                 key={r.place}
                 className={selected ? 'explorer-set-row explorer-set-row-selected' : 'explorer-set-row'}
                 style={{ '--set-level': r.level }}
-                onMouseLeave={() => setHint((h) => (h === r.place ? null : h))}
               >
                 {r.kind === 'set' && r.hasKids && !filter ? (
                   <button
@@ -99,7 +142,11 @@ export default function SetOutline({
                     <span className={r.isOpen ? 'explorer-triangle-shape explorer-triangle-open' : 'explorer-triangle-shape'} aria-hidden="true" />
                   </button>
                 ) : <span className="explorer-triangle-space" aria-hidden="true" />}
-                <span className="explorer-set-name-col">
+                <span
+                  ref={hint === r.place ? anchorRef : undefined}
+                  className="explorer-set-name-col"
+                  onMouseLeave={() => setHint((h) => (h === r.place ? null : h))}
+                >
                   <button
                     type="button"
                     className="explorer-set-button"
@@ -120,7 +167,16 @@ export default function SetOutline({
                       {fill(WORDS.CH406[1], { other: r.other.name || WORDS.X84 })}
                     </Link>
                   ) : null}
-                  {hint === r.place && hintParts ? <span role="tooltip" className="explorer-set-hint body-small"><Parts of={hintParts} /></span> : null}
+                  {hint === r.place && hintParts ? (
+                    <span
+                      ref={hintRef}
+                      role="tooltip"
+                      className="explorer-set-hint body-small"
+                      style={hintAt ? { top: `${hintAt.top}px`, left: `${hintAt.left}px` } : undefined}
+                    >
+                      <Parts of={hintParts} />
+                    </span>
+                  ) : null}
                 </span>
                 <span className="explorer-set-count body-small">
                   {counted ? countOf(r).toLocaleString('en-US') : countState === 'failed' ? WORDS.X40[0] : <span className="explorer-bar explorer-set-count-bar" aria-hidden="true" />}
@@ -145,7 +201,7 @@ export default function SetOutline({
         {filter && rows.length <= 2 ? (
           <div className="explorer-nothing">
             <p className="body-small">{fill(WORDS.X80, { thing: FILLS.setThing, text: filter })}</p>
-            <span><Button variant="secondary" onClick={() => onFilter('')}>{WORDS.B34}</Button></span>
+            <span><Button variant="secondary" onClick={clearFilter}>{WORDS.B34}</Button></span>
           </div>
         ) : null}
       </div>

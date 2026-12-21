@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, parts, within } from '@tapestry/explorerWords';
 import { setsPath, setsSelectionOf } from '@tapestry/explorerAddress';
@@ -26,8 +26,8 @@ import { usePanels } from './PanelsContext';
  * folds with CH411 and the long list scrolls with the window; the fold ends when the window widens.
  *
  * At 1024 px and over each card fills the window's height under the tabs, at least 480 px, and scrolls in its own box
- * (ADR Decision 10): the workspace measures its own top, from the page's top, on mount and on resize, and sets it as
- * the custom property --sets-top, which the cards' rule reads.
+ * (ADR Decision 10): the workspace measures its own top, from the page's top, on mount (before the first paint) and on
+ * resize, and sets it as the custom property --sets-top, which the cards' rule reads with the page body's foot padding.
  */
 
 const NARROW = '(max-width: 1023px)';
@@ -35,10 +35,11 @@ const SUPERSET = { kind: 'superset', keys: [] };
 const NONE = { kind: 'none', keys: [] };
 const tokensOf = (s) => (s.kind === 'sets' ? s.keys : s.kind === 'none' ? ['none'] : []);
 
-/** The element's top from the page's top, kept up to date on resize: what --sets-top holds. */
+/** The element's top from the page's top, measured before the first paint and kept up to date on resize: what
+ *  --sets-top holds. */
 function useTop(ref, again) {
   const [top, setTop] = useState(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const measure = () => {
       const el = ref.current;

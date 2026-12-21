@@ -413,3 +413,15 @@ On the implementation, with the Phase 4 amendment above, each suite ran through 
 On the fixes, the same 96 suites ran through the safe gate wrapper, four at a time, with no `ui/node_modules` linked. 96 of 96 passed: the page suite 11 of 11, the lib suite 22 of 22, `list-set-links` 14 of 14, concept 29 of 29, sets-change 16 of 16, and the registry check 6 with 1 skipped (G2, as before).
 
 The browser check on the built UI then showed two looks the cases don't reach: the tree's filter box stood centered, from the shared `.explorer-filter` rule, and on a row with "Open {other}" the triangle and count sat at the row's middle. Two CSS changes fixed them. The 35 of the 96 suites that read `explorer.css` ran again: 35 of 35 passed.
+
+### After review round 2's fixes (2026-12-21)
+
+On the fixes, the same 96 suites ran through the safe gate wrapper, four at a time, with no `ui/node_modules` linked. 96 of 96 passed: the page suite 12 of 12, the lib suite 22 of 22, `list-set-links` 14 of 14, concept 29 of 29, sets-change 16 of 16, and the registry check 6 with 1 skipped (G2).
+
+The browser check on the built UI, with every read faked as before, showed the following:
+- **The count's hint.** At 1440 px in Light and Dark, every visible row's hint shows whole, inside the window. A row at the box's foot opens its hint over the row. On word, the hint follows a small scroll of the box and closes once its row leaves. Thirty Tabs down word's outline cut no focus ring, and each hint shows whole.
+- **The hover rule.** The hint closes when the pointer moves from the button to the count. It stays open across "Open wildlife" and over the hint, and closes when the pointer leaves.
+- **"Clear the filter"** moves focus to its card's box, in both cards.
+- **An element's row** has padding of 2 px and 8 px; the name's and "Preview"'s words stand 16 px in.
+- **The page's height.** At 1440 × 900 the page is 900 px high (each card 516 px), so the page no longer scrolls.
+- **Round 1's checks** hold at 1440, 1023 and 760 px.

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Virtuoso } from 'react-virtuoso';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
@@ -22,7 +22,8 @@ import Skeleton from './Skeleton';
  * under 1024 px. It offers nothing to change.
  *
  * The filter box shows when the result holds more than 10 rows, and filters only then. Its text belongs to one
- * selection: a new selection clears it. A filter that matches nothing reads X80 with "Clear the filter" (B34).
+ * selection: a new selection clears it. A filter that matches nothing reads X80 with "Clear the filter" (B34), which
+ * empties the box and moves focus to it, as the tables' does.
  *
  * While the first page of elements reads: X85 over still bars, then CH416. A failed first page: X43 with "Try again".
  * A later page that failed: CH417 over the rows read so far, with "Try again", which reads them again from the first
@@ -44,6 +45,11 @@ export default function SetsList({
     setFilter('');
   }
   const [scroller, setScroller] = useState(null);
+  const filterRef = useRef(null);
+  const clearFilter = () => {
+    setFilter('');
+    if (filterRef.current) filterRef.current.focus();
+  };
   // The status region stands in the card from its first render and takes X85 a render later, so a screen reader hears it.
   const [captionOn, setCaptionOn] = useState(false);
   useEffect(() => { setCaptionOn(true); }, []);
@@ -105,7 +111,7 @@ export default function SetsList({
         {result.length && !shown.length ? (
           <div className="explorer-nothing">
             <p className="body-small">{fill(WORDS.X80, { thing: FILLS.elementThing, text: filter })}</p>
-            <span><Button variant="secondary" onClick={() => setFilter('')}>{WORDS.B34}</Button></span>
+            <span><Button variant="secondary" onClick={clearFilter}>{WORDS.B34}</Button></span>
           </div>
         ) : null}
         {shown.length > LONG ? (
@@ -155,7 +161,7 @@ export default function SetsList({
         {boxShows ? (
           <span className="explorer-filter explorer-set-list-filter">
             <label htmlFor={`${id}-filter`} className="body-small">{WORDS.X79[2]}</label>
-            <input id={`${id}-filter`} className="explorer-input body-small" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            <input ref={filterRef} id={`${id}-filter`} className="explorer-input body-small" value={filter} onChange={(e) => setFilter(e.target.value)} />
           </span>
         ) : null}
       </div>
