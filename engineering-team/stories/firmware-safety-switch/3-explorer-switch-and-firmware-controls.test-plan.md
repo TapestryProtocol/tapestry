@@ -263,6 +263,15 @@ Review round 4 passed, with two nits, fixed in the same fix round.
 - **Nit 20 → SS9, PS-P12** (Amendment 2, item 2). A set's and a property's delete, held as safety came on, answers a 500 while the control is gone; safety goes off and on again. The 500's panel still stands, until Esc puts focus on the head row or the card's head. Each failed at 2b1dc1b8b. Round 3's fix had dropped the Properties card's held mark whenever its control came back, and the Sets card had done the same since round 2; both now drop it only while the delete is still out.
 - **Nit 21** corrected the round 2 section's first paragraph. No case.
 
+## Cases from the review (round 5)
+
+Review round 5 asked for changes: two regressions from round 4's fix and an older gap. The owner chose one rule, ADR 0003 Amendment 2 item 5: a card is kept for one send.
+
+- **Finding 22 → SS10.** After a kept 500 panel and safety off, working dogs' card opens, then firmware breeds' again, asking to confirm; safety on closes it and moves no focus. It failed at fa33e7104, the card staying with its control gone.
+- **Finding 23 → SS11, PS-P13.** After a kept 500 panel and safety off, Try again sends a new delete whose 500 is met with the control drawn; safety on closes the card and moves no focus. Both failed at fa33e7104.
+- **Finding 24 → PS-P14.** A 500 met with the control drawn, then Try again: safety on while the retry is out keeps the card, reading CH184, and the retry's 500 stands until Esc puts focus on the card's head. It failed at fa33e7104: ConfirmPropertyDelete reported the retry as reading.
+- **SS12** is the same as PS-P14 on the Sets tab. It passed at fa33e7104 and stands as a guard.
+
 ## Edge cases
 
 - [x] An answer to the switch's GET that arrives after a newer GET started is dropped. Covered by SG10's sequence.

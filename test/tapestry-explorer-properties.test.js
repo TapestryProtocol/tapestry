@@ -168,6 +168,10 @@
  *   PS-P12 (review round 4, nit 20) alias's delete, held as safety came on, answers a 500 while its control is gone;
  *        safety goes off and on again: the 500's panel still stands, until Esc puts focus on the card's head
  *        (Amendment 2, item 2: a panel the held delete's answer brings stays until Esc)
+ *   PS-P13 (review round 5, finding 23) after PS-P12's kept 500 panel, safety off: Try again sends a new delete, whose
+ *        500 is met with the control drawn; safety on closes the card, moving no focus (item 5: a new send starts unkept)
+ *   PS-P14 (review round 5, finding 24) a 500 met with the control drawn; Try again; safety on while the retry is out
+ *        keeps the card, reading CH184; the retry's 500 then stands until Esc puts focus on the card's head (items 2, 5)
  *
  * EXPECTED NOW (review round 2, before its fixes): PS-P8 fails at the panel, gone with the card once safety comes back
  * on; PS-P9 at the card, closed while its delete was out, and so at the refusal's panel and the removed answer's focus.
@@ -177,6 +181,8 @@
  * comes back and so stays, showing the 500, when safety comes on again.
  * EXPECTED NOW (review round 4, before its fix): PS-P12 fails at the panel, which closes when safety comes on again,
  * since round 3's fix drops the held mark whenever the control comes back.
+ * EXPECTED NOW (review round 5, before its fix): PS-P13 fails at the card, which stays showing the retry's 500; PS-P14
+ * at the card, which closes while its retried delete is out, since ConfirmPropertyDelete reports the retry as reading.
  */
 
 const fs = require('fs');
@@ -2663,6 +2669,74 @@ test('PS-P12: a delete held as safety came on, answered with a 500 while its con
     if (calls(p, 'remove').length !== 1) wrong.push(`guard: one delete; got ${calls(p, 'remove').length}`);
   });
   assert(wrong.length === 0, `PS-P12 (${SAFETY_ADR} Amendment 2, items 2 and 4; review round 4, nit 20): ${wrong.join('; ')}`);
+});
+
+test('PS-P13: after a kept 500 panel and safety off, Try again sends a new delete whose 500 is met with the control drawn: safety on closes the card and moves no focus', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const h = hold();
+  const h2 = hold();
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers: { remove: [h, h2] } }, async (p) => {
+    await press(p, deleteControls(p.env.tree, 'alias', rel)[0], `"${deleteName('alias', rel)}"`);
+    await confirmDelete(p, 'alias', 'PS-P13');
+    await resafe(p, { role: 'owner', version: 2 });
+    h.release(R500);
+    await calm(p);
+    await calm(p);
+    assert(panelOf(rowCardIn(p.env.tree)) && !deleteControls(p.env.tree, 'alias', rel).length, 'PS-P13: guard: the held delete\'s 500 panel stands with the control gone');
+    await resafe(p, unlocked('owner', { version: 3 }));
+    const pan = panelOf(rowCardIn(p.env.tree));
+    const again = pan && buttonNamed(pan.alert, W().X33[0]);
+    assert(again && deleteControls(p.env.tree, 'alias', rel).length, `PS-P13: guard: with safety off, the panel offers "${W().X33[0]}" and the control is back`);
+    await press(p, again, W().X33[0]);
+    h2.release(R500);
+    await calm(p);
+    await calm(p);
+    const pan2 = panelOf(rowCardIn(p.env.tree));
+    assert(pan2 && pan2.words.includes(W().CH52) && calls(p, 'remove').length === 2, `PS-P13: guard: the retry's 500 (CH52) stands, two deletes sent; got ${show(pan2)}, ${calls(p, 'remove').length}`);
+    const before = p.focused.length;
+    await resafe(p, { role: 'owner', version: 4 });
+    if (deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`guard: "${deleteName('alias', rel)}" goes as safety comes back on`);
+    if (rowCardIn(p.env.tree)) wrong.push(`the card, whose retry's failure was met with the control drawn, closes with its control: a new send starts unkept (${SAFETY_ADR} Amendment 2, items 3 and 5; review round 5, finding 23)`);
+    if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2, item 3); it moved to ${p.focused.slice(before).map(focusSeen).join(', ')}`);
+  });
+  assert(wrong.length === 0, `PS-P13 (${SAFETY_ADR} Amendment 2, items 3 and 5; review round 5, finding 23): ${wrong.join('; ')}`);
+});
+
+test('PS-P14: a 500 met with the control drawn, then Try again: safety on while the retry is out keeps the card, and the retry\'s 500 stands until Esc puts focus on the card\'s head', async () => {
+  const wrong = [];
+  const rel = 'relationship type';
+  const busyWords = said(W().CH184, { property: 'alias' });
+  const h2 = hold();
+  await withPage({ at: REL_PROPS, safety: unlocked('owner', { version: 1 }), answers: { remove: [R500, h2] } }, async (p) => {
+    await press(p, deleteControls(p.env.tree, 'alias', rel)[0], `"${deleteName('alias', rel)}"`);
+    await confirmDelete(p, 'alias', 'PS-P14');
+    await calm(p);
+    await calm(p);
+    const pan = panelOf(rowCardIn(p.env.tree));
+    const again = pan && buttonNamed(pan.alert, W().X33[0]);
+    assert(again, `PS-P14: guard: the 500's panel offers "${W().X33[0]}"`);
+    await press(p, again, W().X33[0]);
+    assert(calls(p, 'remove').length === 2, `PS-P14: guard: Try again sends the delete again; got ${calls(p, 'remove').length}`);
+    await resafe(p, { role: 'owner', version: 2 });
+    if (deleteControls(p.env.tree, 'alias', rel).length) wrong.push(`guard: "${deleteName('alias', rel)}" goes as safety comes back on`);
+    const card = confirmCardOf(p.env.tree, 'alias');
+    if (!card || !buttonsIn(card).some((x) => flat(vtext(x)) === busyWords)) wrong.push(`the card, its retried delete out, stays when its control goes, reading "${busyWords}" (CH184) (${SAFETY_ADR} Amendment 2, items 2 and 5; review round 5, finding 24); the row card reads ${show(rowCardIn(p.env.tree) && flat(vtext(rowCardIn(p.env.tree))).slice(0, 120))}`);
+    h2.release(R500);
+    await calm(p);
+    await calm(p);
+    const pan2 = panelOf(rowCardIn(p.env.tree));
+    if (!pan2 || !pan2.words.includes(W().CH52)) {
+      wrong.push(`the retry's 500 (CH52) stands though the control has gone (${SAFETY_ADR} Amendment 2, item 2); got ${show(pan2)}`);
+    } else {
+      const before = p.focused.length;
+      await key(p, pan2.alert, 'Escape', 'PS-P14: the panel');
+      if (rowCardIn(p.env.tree)) wrong.push('Esc closes the card');
+      const moved = p.focused.slice(before);
+      if (!moved.length || !onCardHead(moved[moved.length - 1])) wrong.push(`Esc puts focus on the card's head (${SAFETY_ADR} Amendment 2, item 4); got ${moved.length ? focusSeen(moved[moved.length - 1]) : 'no focus'}`);
+    }
+  });
+  assert(wrong.length === 0, `PS-P14 (${SAFETY_ADR} Amendment 2, items 2, 4 and 5; review round 5, finding 24): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

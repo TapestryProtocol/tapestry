@@ -128,12 +128,20 @@
  *   SS9  (review round 4, nit 20) firmware breeds' delete, out when safety comes on, answers a 500 while its control is
  *        gone; safety goes off and on again: the 500's panel still stands, until Esc puts focus on the head row
  *        (Amendment 2 item 2: a panel the held delete's answer brings stays until Esc)
+ *   SS10 (review round 5, finding 22) after SS9's kept 500 panel, safety off: working dogs' card opens, then firmware
+ *        breeds' again, asking to confirm; safety on closes it, moving no focus (item 5: a new card starts unkept)
+ *   SS11 (review round 5, finding 23) after SS9's kept 500 panel, safety off: Try again sends a new delete, whose 500
+ *        is met with the control drawn; safety on closes the card, moving no focus (item 5: a new send starts unkept)
+ *   SS12 (review round 5, finding 24's rule) a 500 met with the control drawn; Try again; safety on while the retry is
+ *        out keeps the card; the retry's 500 then stands until Esc (items 2 and 5)
  *
  * EXPECTED NOW (review round 2, before its fixes): SS6 fails at the panel, gone once the re-read answered; SS7 fails at
  * the card, which comes back holding its first dry run's list when safety goes off again; SS8 fails at the card, hidden
  * while its delete is out.
  * EXPECTED NOW (review round 4, before its fix): SS9 fails at the panel, which closes when safety comes on again,
  * since the card stopped being kept when its control came back.
+ * EXPECTED NOW (review round 5, before its fix): SS10 fails at the card, which stays asking to confirm with its control
+ * gone; SS11 at the card, which stays showing the retry's 500. SS12 passes and stands as a guard.
  */
 
 const fs = require('fs');
@@ -2092,6 +2100,109 @@ test('SS9: firmware breeds\' delete, held as safety came on, answers a 500 while
     });
   } catch (err) { wrong.push(firstLine(err.message)); }
   assert(wrong.length === 0, `SS9 (${SAFETY_ADR} Amendment 2 items 2 and 4; review round 4, nit 20): ${wrong.join('; ')}`);
+});
+
+// ── SS10 to SS12: a card is kept for one send (review round 5; ADR firmware-safety-switch/0003 Amendment 2 item 5) ──
+const FB = 'firmware breeds';
+const heldPanel = async (p, G, out, tag) => {
+  await openDelete(p, FB, tag);
+  const del = confirmCard(p.env.tree) && filled(confirmCard(p.env.tree))[0];
+  assert(del, `${tag}: guard: the confirm card offers "${fill(W().CH59, { name: FB })}" (CH59)`);
+  await press(p, del, 'CH59');
+  G.sets.get('tk-fw').refused = 'firmware-node';
+  await resafe(p, lockedAt('owner', 2));
+  await calm(p);
+  out.release(R500);
+  await calm(p);
+  await calm(p);
+  const pan = panelOf(p.env.tree);
+  assert(pan && pan.words.includes(W().CH52) && !deleteOf(p.env.tree, FB), `${tag}: guard: the held delete's 500 panel (CH52) stands with the control gone`);
+};
+const safetyOff = async (p, G, version) => { G.sets.get('tk-fw').refused = null; await resafe(p, unlocked('owner', { version })); await calm(p); };
+const safetyOn = async (p, G, version) => { G.sets.get('tk-fw').refused = 'firmware-node'; await resafe(p, lockedAt('owner', version)); await calm(p); };
+
+test('SS10: after a kept 500 panel and safety off, working dogs\' card opens, then firmware breeds\' again, asking to confirm: safety on closes it and moves no focus', async () => {
+  const wrong = [];
+  const G = safetyOffGraph();
+  const out = hold();
+  try {
+    await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }), answers: { delete: out } }, async (p) => {
+      await heldPanel(p, G, out, 'SS10');
+      await safetyOff(p, G, 3);
+      await openDelete(p, 'working dogs', 'SS10 working dogs');
+      await calm(p);
+      await openDelete(p, FB, 'SS10 firmware breeds again');
+      await calm(p);
+      if (!buttonNamed(p.env.tree, fill(W().CH59, { name: FB }))) { wrong.push(`guard: firmware breeds' card, opened again, asks to confirm with "${fill(W().CH59, { name: FB })}" (CH59)`); return; }
+      const before = p.focused.length;
+      await safetyOn(p, G, 4);
+      if (deleteOf(p.env.tree, FB)) wrong.push(`guard: "${fill(W().CH111, { name: FB })}" goes once safety is on`);
+      if (confirmCard(p.env.tree)) wrong.push(`the card, opened afresh and asking to confirm, closes with its control: a new card starts unkept (${SAFETY_ADR} Amendment 2 items 3 and 5; review round 5, finding 22); got ${show(flat(vtext(confirmCard(p.env.tree))).slice(0, 80))}`);
+      if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2 item 3); it moved to ${show(p.focused.slice(before).map((f) => flat(vtext(f)).slice(0, 40)))}`);
+      if (kinds(p, 'delete').length !== 1) wrong.push(`guard: one delete; got ${kinds(p, 'delete').length}`);
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `SS10 (${SAFETY_ADR} Amendment 2 items 3 and 5; review round 5, finding 22): ${wrong.join('; ')}`);
+});
+
+test('SS11: after a kept 500 panel and safety off, Try again sends a new delete whose 500 is met with the control drawn: safety on closes the card and moves no focus', async () => {
+  const wrong = [];
+  const G = safetyOffGraph();
+  const out = hold();
+  const out2 = hold();
+  try {
+    await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }), answers: { delete: [out, out2] } }, async (p) => {
+      await heldPanel(p, G, out, 'SS11');
+      await safetyOff(p, G, 3);
+      const pan = panelOf(p.env.tree);
+      const again = pan && buttonNamed(pan.alert, W().X33[0]);
+      if (!again || !deleteOf(p.env.tree, FB)) { wrong.push(`guard: with safety off, the panel offers "${W().X33[0]}" and the control is back`); return; }
+      await press(p, again, W().X33[0]);
+      await calm(p);
+      out2.release(R500);
+      await calm(p);
+      await calm(p);
+      const pan2 = panelOf(p.env.tree);
+      if (!pan2 || !pan2.words.includes(W().CH52) || kinds(p, 'delete').length !== 2) { wrong.push(`guard: the retry's 500 (CH52) stands, two deletes sent; got ${show(pan2 && pan2.words)}, ${kinds(p, 'delete').length}`); return; }
+      const before = p.focused.length;
+      await safetyOn(p, G, 4);
+      if (confirmCard(p.env.tree)) wrong.push(`the card, whose retry's failure was met with the control drawn, closes with its control: a new send starts unkept (${SAFETY_ADR} Amendment 2 items 3 and 5; review round 5, finding 23)`);
+      if (p.focused.length !== before) wrong.push(`the close moves no focus (${SAFETY_ADR} Amendment 2 item 3); it moved to ${show(p.focused.slice(before).map((f) => flat(vtext(f)).slice(0, 40)))}`);
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `SS11 (${SAFETY_ADR} Amendment 2 items 3 and 5; review round 5, finding 23): ${wrong.join('; ')}`);
+});
+
+test('SS12: a 500 met with the control drawn, then Try again: safety on while the retry is out keeps the card, and the retry\'s 500 stands until Esc', async () => {
+  const wrong = [];
+  const G = safetyOffGraph();
+  const out2 = hold();
+  try {
+    await withPage({ at: SETS, graph: G, safety: unlocked('owner', { version: 1 }), answers: { delete: [R500, out2] } }, async (p) => {
+      await openDelete(p, FB, 'SS12');
+      await press(p, filled(confirmCard(p.env.tree))[0], 'CH59');
+      await calm(p);
+      await calm(p);
+      const pan = panelOf(p.env.tree);
+      const again = pan && buttonNamed(pan.alert, W().X33[0]);
+      if (!again) { wrong.push(`guard: the 500's panel offers "${W().X33[0]}"`); return; }
+      await press(p, again, W().X33[0]);
+      await calm(p);
+      await safetyOn(p, G, 2);
+      if (deleteOf(p.env.tree, FB)) wrong.push(`guard: "${fill(W().CH111, { name: FB })}" goes once safety is on`);
+      if (!confirmCard(p.env.tree)) wrong.push(`the card, its retried delete out, stays when its control goes (${SAFETY_ADR} Amendment 2 items 2 and 5)`);
+      out2.release(R500);
+      await calm(p);
+      await calm(p);
+      const pan2 = panelOf(p.env.tree);
+      if (!pan2 || !pan2.words.includes(W().CH52)) { wrong.push(`the retry's 500 (CH52) stands though the control has gone (${SAFETY_ADR} Amendment 2 item 2); got ${show(pan2 && pan2.words)}`); return; }
+      await key(p, confirmCard(p.env.tree), 'Escape', 'the panel\'s place');
+      if (confirmCard(p.env.tree)) wrong.push('Esc closes the card');
+      if (!focusedOn(p, isHead)) wrong.push(`focus goes to the head row (${SAFETY_ADR} Amendment 2 item 4)`);
+      if (kinds(p, 'delete').length !== 2) wrong.push(`guard: two deletes; got ${kinds(p, 'delete').length}`);
+    });
+  } catch (err) { wrong.push(firstLine(err.message)); }
+  assert(wrong.length === 0, `SS12 (${SAFETY_ADR} Amendment 2 items 2, 4 and 5; review round 5): ${wrong.join('; ')}`);
 });
 
 async function run() {
