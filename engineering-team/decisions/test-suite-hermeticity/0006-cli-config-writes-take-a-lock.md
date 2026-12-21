@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-21
 **Story:** `engineering-team/stories/test-suite-hermeticity/8-key-new-profile-keeps-its-entry.md`
+**Amended:** Amendment 1 (2026-12-21, after review round 1), below.
 **Amends:** ADR graph-operations-first-slice/0090: its Consequences bullet on writing `config.json` with no lock, and "A lock on `config.json`" under Not decided here, which this ADR decides.
 
 ## Context
@@ -130,11 +131,11 @@ To take a stale lock over, a run:
 2. reads the moved file's record. If its token is the stale one's, it removes the moved file and goes back to taking the lock;
 3. otherwise it moved a lock that another run had just taken, between its read and its rename. It puts that lock back the way Decision 2 step 2 makes one (`link`, else `wx`), removes the moved file, and goes back to taking the lock.
 
-**What is left.** In step 3, if a third run takes the lock between the move and the putting back, the putting back fails with `EEXIST`, and two runs hold the lock at once. That needs a run that died holding the lock, two runs that judge it stale together, and a third that takes the lock inside the few microseconds between another run's rename and its link. The CLI doesn't guard further against it.
+**What is left.** In step 3, if a third run takes the lock between the move and the putting back, the putting back fails with `EEXIST`, and two runs hold the lock at once. That needs a run that died holding the lock, two runs that judge it stale together, and a third that takes the lock inside the few microseconds between another run's rename and its link. The CLI doesn't guard further against it. [Amendment 1 names more such cases, under More that is left.]
 
 ### Decision 4. Releasing the lock
 
-A run reads the lock's record, and removes the lock only if the token is its own. A lock that has gone, or holds another token, is left. A live run's lock can't be taken over by a run on its machine (Decision 3), so between that read and the removal it stays this run's.
+A run reads the lock's record, and removes the lock only if the token is its own. A lock that has gone, or holds another token, is left. A live run's lock can't be taken over by a run on its machine (Decision 3), so between that read and the removal it stays this run's. [Amendment 1: except when another run has moved it aside by mistake.]
 
 ### Decision 5. A run that gives up
 
@@ -173,6 +174,34 @@ When the lock's record doesn't parse, the parenthesis reads "(its lock doesn't s
   - Story graph-operations-first-slice #90's Out of scope line on the lock says the same.
   - Its review is history and is not edited.
 - **For the Tester.** Story AC1, AC3 and AC4 need a run held between its read and its rename. A preload given only to the CLI child under test through `NODE_OPTIONS=--require <helper>` can wrap `fs.renameSync` for a rename onto `config.json`, since the CLI calls it through the `fs` module's object. It holds the run until the suite releases it, with a marker file each way. A run's wait for the lock shows as `fs.linkSync` (or a `wx` write) failing with `EEXIST` on `config.json.lock`, which the same preload can mark. So the suite can release the held run once the other run has ended, or has met the lock. Before the fix the other run never meets a lock, and the check fails every time. After it, the check passes, and neither verdict reads a clock. AC5's second case is a lock file whose record names the suite's own process and host, which stays alive. That case waits the whole `LOCK_WAIT_MS`. Which suites pin the README's "What it keeps" list, and how the new cases sit beside NP11b, is the Tester's call.
+
+## Amendment 1 (2026-12-21, after review round 1): three changes to taking the lock, and what else is left
+
+**Why.** Review round 1 (`engineering-team/reviews/test-suite-hermeticity/8-key-new-profile-keeps-its-entry.md`) asked for two tests, which the test plan now has. It also found, without blocking, small departures from this ADR in the code, and races this ADR didn't name. The owner chose to fix the findings before the pull request. Where a finding could be met by a change to the code or by saying so here, the Architect chose as below. These choices are ratified at the round-2 review gate.
+
+**What changes in the code.** Decisions 1, 4 and 5 are unchanged.
+- **A run that finds its own token in the lock holds it** (Decision 2, step 3, review Non-blocking 6). On a filesystem that can report `EEXIST` for a `link` or a `wx` open that in fact succeeded, as NFS can on a retried call, a run would otherwise wait the whole `LOCK_WAIT_MS` for its own lock and then name itself. So after `EEXIST`, a lock whose record holds this run's token is held. No other run places that token: it is this run's random one, and a takeover moves a lock aside under the taker's own token and puts back only the record it moved. So a lock holding it while the run is still taking the lock is one the run's own `link` or `wx` open made.
+- **The temporary record is written inside the `try`** (Decision 2, review Non-blocking 4). A write of it that fails after the file was made, as with `ENOSPC`, then has it removed by the `finally`, as Decision 2 says.
+- **A takeover reads the moved lock once** (Decision 3, step 2, review Non-blocking 4). The text read is the one parsed and, if the lock was moved by mistake, the one put back. That shortens the window What is left describes.
+
+**What the code does, said here** (review Non-blocking 4). None of these changes:
+- **A record holds a positive whole-number `pid`, and a `host` and a `token` that are strings.** A record without them reads as one that doesn't parse (Decision 3): never stale, and named in Decision 5's message as "(its lock doesn't say which)". A lock with no token can't be told from another with none in step 2 of a takeover, so none is taken over.
+- **Decision 5's message leaves out ", since <since>"** when the record has no `since` string.
+- **A run that can't read the lock when it releases it leaves the lock** (Decision 4). Its process ends with the run, so the next writer finds the lock stale and takes it over.
+
+**More that is left** (review Non-blocking 3, 5, 6 and 7). Each needs a lock left by a run that died, or a failing disk, and none can drop an entry from a run that exits 0, except as in What is left:
+- **Two holders, more ways than What is left says.** Decision 4's "between that read and the removal it stays this run's" fails when a lock is moved aside by mistake. Holder C reads its token. Run A moves C's lock aside. Run D takes the lock. C's removal then deletes D's lock, so a fifth run can take it while D holds it. A run killed between such a move and its putting back also leaves the live holder with no lock file. Both need, as What is left does, a lock left by a run that died, two runs judging it stale together, and a third run inside microseconds.
+- **An empty lock that never clears, with no hard links.** On such a filesystem a lock is made by a `wx` open and then a write. A run that moves aside, by mistake, a lock opened but not yet written puts back the empty text it read. The holder's record goes into the moved file, which is removed. An empty lock is never stale, so later writers wait and give up, naming it (Decision 5), until it is removed by hand. A `wx` write that fails with `ENOSPC` after its open leaves the same.
+- **A host name that changes.** A lock left by a run that died is never stale once `os.hostname()` changes, as it can on macOS when joining another network with no HostName set, or when a container over a home kept on a volume is made again. Every write then waits and gives up, naming the lock and how to remove it. Out of scope already names a home shared by machines or containers with different host names.
+- **Files a killed run leaves.** Beside the lock and the temporary record (Consequences), a run killed between moving a lock aside and removing it leaves `config.json.lock.stale.<token>`. It lies in the home, which ADR 0115 guards whole.
+- **An empty `keys/`.** A `key new --profile` run that gives up in a home with no `keys/` leaves the empty `keys/` it made, as ADR 0090's other failure paths do. Removing it could race another run that has made `keys/` and not yet written its key there.
+
+**Tests** (review Blocking 1 and 2, Non-blocking 1). The test plan maps each:
+- CL3 reads the killed run's pid only once its marker holds one;
+- a new case holds a run at its takeover so that it moves a live lock, which it must put back;
+- a new case has a link that succeeds report `EEXIST`;
+- a new case has the temporary record's write fail after the file is made;
+- CL5 checks a run leaves a lock holding another token.
 
 ## Out of scope
 
