@@ -1,6 +1,6 @@
 # Story 8: A profile `key new` reports made stays in config.json, however slow the machine
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-21
 **Type:** Bug
 

@@ -197,3 +197,120 @@ Checked and not a finding: `clients/cli/skill/SKILL.md`'s exit-3 row doesn't nam
   1. CL3 can signal pid 0 and kill its own process group. That is a new, if rare, flake source in a story that removes one.
   2. The put-back that stops a profile being lost in Decision 3's race has no test, and the test plan's reason for leaving it out is false. A mutant without it passes the suite.
 - **No change to `clients/` is asked.** The non-blocking items are records, and two optional code changes (Non-blocking 4 and 6).
+
+## Round 2
+
+**Date:** 2026-12-21
+**Diff:** `git diff f29a33a54..a28a930bd`, after the round-1 review. Seven commits:
+- `bbea45ce4` ADR 0006 Amendment 1, the Architect's choices;
+- `d5eb7fa93` tests: CL3's pid guard, a check in CL5, CL6 to CL8, the preload;
+- `562a917d6` Amendment 1's three code changes, with records;
+- `c82ff3503` Amendment 1's wording, after the first independent check;
+- `fea30aed0` CL6 and CL7, after the first independent check;
+- `0eaf956b1` the story's round-2 Evidence, and the epic's Stories list;
+- `a28a930bd` a code comment, after the second independent check.
+
+`origin/staging` is now `9f1193cc4`. Its new commits change two story files and two ledger rows, none of them a file this diff touches.
+
+**Verdict:** PASS
+
+**Independent check applied, twice.** The same read-only agent as round 1 checked each fix as a fresh claim, with no suites, only probes through the safe wrapper in scratch homes. I checked each of its findings against the sources before anything was changed.
+- **The first pass,** on `562a917d6`, found nothing blocking and four slips:
+  - Amendment 1 said the own-token rule helps a `wx` open, which throws before its write and so leaves no record;
+  - CL7's second pass therefore tested something that can't happen;
+  - CL6's mover spent its 10 s bound while the holder started up;
+  - the evidence had gaps: no round-2 Evidence in the story, and the CL3 guard's ending never saved.
+
+  Fixed in `c82ff3503`, `fea30aed0` and `0eaf956b1`.
+- **The second pass,** on `0eaf956b1`, found nothing blocking. It found:
+  - a code comment that still named a `wx` open, fixed in `a28a930bd`;
+  - a mutant script that read the session scratchpad, now pointed at its copies in `tmp/np11b/round2/`;
+  - the copy to the main checkout, then pending, now done.
+
+## Round 2: quality gates (run by reviewer, not trusted)
+
+Through the same safe wrapper as round 1.
+- [x] **The scoped gate,** derived again from the final diff. That diff has 13 paths, with the epic file new, and gives the same 58 entries as round 1.
+
+  `npm run gate:status -- --run 20261221T161317Z-52768-e65e` (record path omitted):
+  `20261221T161317Z-52768-e65e [ste8-review-r2-final] started 2026-12-21T16:13:17.866Z on 0eaf956b+dirty — FAIL, exit 1, 5611 passed, 3 failed, 91 skipped, 334/334 suites; failed: router-stream-limit-on-connect`
+  - **The one failure** is `router-stream-limit-on-connect` P1–P3, as in round 1: this Mac's BSD `sed`.
+  - **`+dirty`** is the borrowed `clients/mcp/node_modules` link alone, removed after the review.
+  - **`safebin:`** appears three times, the same three live probes as round 1, whose live parts skipped.
+  - **The suites this story is about:**
+    - `operations/cli-config-lock` 8 of 8, `operations/named-profiles-agent-through-cli` 20 of 20;
+    - `external-cli` 69 of 69, `mcp-server` 52 of 52;
+    - `gate-result-record` 34 of 34, `stack-free-npm-test` 6 of 6 (1 skipped);
+    - `live-link-checks` 26 of 26, `harness-lint` 85 of 85.
+- [x] **`a28a930bd` changes a comment only.** On it, `cli-config-lock` gives 8 of 8 and the named-profiles suite 20 of 20 (`tmp/np11b/round2/after-comment.log`, `after-comment-np.log`).
+- [x] **Every mutant, round 1's and the two new ones, against the final code** (`round2/run-mutants-r3.sh`, `round2/mutate.py`, `round2/identity.head.js` = `a28a930bd`'s `identity.js`; `round2/r3-mutants-all.out`). Round 1's suite let two of them through. This suite catches every one:
+
+  | Mutant | Suite | Fails |
+  |---|---|---|
+  | none | 8 of 8 | — |
+  | `config.json` read before the lock is taken | 4 of 8 | CL1, CL2, CL3, CL6 |
+  | another host's lock judged by its pid | 7 of 8 | CL4 |
+  | this run's own pid under another token never stale | 7 of 8 | CL5 |
+  | a waiting run never gives up | 7 of 8 | CL4 |
+  | release removes the lock whoever holds it (round 1: survived) | 7 of 8 | CL5 |
+  | the temporary record never removed | 0 of 8 | every case |
+  | a lock moved aside by mistake never put back (round 1: survived) | 7 of 8 | CL6: "run 'mover' exited 0 …; config holds ["holder"]" |
+  | the own-token rule taken out (Amendment 1) | 7 of 8 | CL7: the run waits out its bound and names itself |
+- [x] **CL3's pid guard,** with the preload's `held` marker made half-written by a scratch edit (`round2/cl3-guard-r3.sh`, `cl3-guard-r3.out`):
+  - the round-1 suite: `exit null, signal SIGKILL`, during CL3;
+  - this suite: `exit 0`, 8 passed.
+- [x] **AC2 again, on the final code,** from the story's round-2 Evidence, every figure checked against its log:
+  - the reproduction held 1 s, held 150 ms, idle and on busy efficiency cores: 0 failed trials of 90;
+  - on busy cores, the named-profiles suite three times at 20 of 20, NP11b passing;
+  - on busy cores, the lock suite six times at 8 of 8: three before CL6 changed, three after.
+- [x] **Records copied.** The worktree's `tmp/np11b/` (`round2/` included, the scratch copy `review-copy/` left out) matches the main checkout's: `diff -rq` finds no difference. So the ledger row's pointer line is true.
+- [x] `harness-lint` clean, `git diff --check` clean.
+
+## Round 2: each round-1 finding
+
+| Round 1 | What answers it | Checked by |
+|---|---|---|
+| Blocking 1: CL3 can signal pid 0 | Markers written whole; CL3 reads a pid only once its marker holds a positive whole number, and asserts it before signalling | the half-written-marker run above |
+| Blocking 2: the put-back untested | CL6, run with hard links and without; the test plan's false line corrected | the no-put-back mutant fails CL6 |
+| Non-blocking 1: Decision 4 untested | CL5 checks a run leaves a lock that holds another token | the release-any-token mutant fails CL5 |
+| Non-blocking 2: the probe's wait | CL6 waits on `met-lock-after-takeover`, written only after the takeover | reading CL6 |
+| Non-blocking 3: an empty lock with no hard links | Amendment 1, More that is left | reading the code |
+| Non-blocking 4: unrecorded departures | Two changed in the code (the temporary record inside the `try`, CL8; the moved lock read once); the rest said in Amendment 1 and the story's Deviations | the diff; CL8 against the code before it |
+| Non-blocking 5: more two-holder sequences | Amendment 1, More that is left | reading the code |
+| Non-blocking 6: host names; NFS | the host-name case in More that is left; a run that finds its own token after a link's `EEXIST` holds the lock | CL7; the no-own-token mutant |
+| Non-blocking 7: stale lines | The ledger's pointer line and ADR 0090 Decision 7 step 4 fixed; the empty `keys/` said in Amendment 1 | reading each |
+
+## Round 2: spec and ADR adherence
+
+- [x] **The code is Amendment 1, and nothing more.** `git diff 19f747cea..a28a930bd -- clients/` touches only `identity.js`:
+  - `recordIn` takes the parse out of `readLockRecord`, with the same conditions;
+  - `takeOver` reads the moved lock once, and puts back the text it parsed;
+  - `takeConfigLock` writes its temporary record inside the `try`, and holds a lock that holds its own token after `EEXIST`;
+  - comments.
+
+  No new dependency, no `console.log`, no commented-out code, no literal key.
+- [x] **Every sentence of Amendment 1 is true against `identity.js`**, which I read myself and the second check confirmed. That includes:
+  - the record's required fields (`recordIn`, `isStale`);
+  - release leaving a lock it can't read (`releaseConfigLock`);
+  - the narrowed own-token rule.
+- [x] **The story's Deviations and Evidence are true** against the code and the logs in `tmp/np11b/round2/`.
+- [ ] **AC7 still waits on the pull request's own CI run.**
+
+## Round 2: findings
+
+**Blocking:** none.
+
+**Non-blocking:**
+1. **CL6 still trusts a clock, much less than before.** The mover's 10 s bound now covers only the holder's takeover and the test's own steps. The independent check measured 17 and 21 ms. It slowed the holder's takeover to 3 s and CL6's steps still passed; at 10.5 s the mover gave up. CL1 and CL2 make the same kind of assumption. No change asked.
+2. **A `wx` open that reports `EEXIST` though it succeeded is untested.** It leaves an empty lock that never clears. Amendment 1 records it with the other empty-lock cases, and no suite here can make one without a filesystem that does it. No change asked.
+
+**Harness friction:** none new. The epic's Stories list didn't name this story until `0eaf956b1`. Many epics' lists leave stories out, and the planning workflow doesn't ask for the entry, so that isn't a defect here.
+
+## Round 2: verdict
+
+**PASS**
+
+- **The fix is right, and now fully tested.** The lock keeps every CLI writer out between its read and its rename. Every mutant of it fails the suite, the two that round 1 let through included.
+- **Both blocking asks are met**, and every non-blocking one is answered in the code or in Amendment 1.
+- **Amendment 1's choices** were made by the Architect after round 1, and are ratified at this gate.
+- **AC7** is the pull request's CI run.
