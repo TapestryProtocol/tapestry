@@ -134,6 +134,8 @@ module.exports = {
     if (set && !locked.includes(set)) await S.lockNode(tx, set);
 
     // 3. The node, the concept and where it goes (Decisions 2 and 3).
+    // graph list-elements follows the concept's checks (M.theConcept with add, X.addRefusalOf) in _locks.js (addRefused,
+    // ADR concept-sets-workspace/0002 Decision 4): a change to them changes it too.
     const { facts, conceptKeys } = await M.theNode(read, key);
     const kept = M.keptIn(facts);
     const { concept, oKey, superset } = await M.theConcept(read, inputs.concept, { add: true });

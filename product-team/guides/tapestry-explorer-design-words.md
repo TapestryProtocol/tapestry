@@ -4,7 +4,7 @@
 **Date:** 2026-12-09
 
 > Every word the Explorer says. This is the words file of the Tapestry Explorer design guide, and it binds during engineering review with that guide. It honors the product team's language guardrails.
-> Screens: [round 3 on the design canvas](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#page-round3)
+> Screens: [round 3 on the design canvas](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#page-round3), and for the picture "Concept headers only" the clickable page [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html)
 
 Contents: 1 What this file is · 2 The language rules · 3 The terms · 4 Fixed sentences, by family · 5 The strings table · 6 Words outside the string families · 7 Samples and inferred values · 8 Wording calls.
 
@@ -30,13 +30,13 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | RL | a line under a reason | RL1 to RL6 | 4.2 |
 | RA | the wording in Advanced | RA1 to RA15 | 4.3 |
 | TL | a tier line | TL1 to TL9 | 4.4 |
-| RT | a sentence the Explorer builds by rule for a relationship type | RT1 to RT13 | 4.5 |
+| RT | a sentence the Explorer builds by rule for a relationship type | RT1 to RT17 | 4.5 |
 | NW | a sentence for a node that is not a word | NW1 to NW8 | 4.6 |
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
-| X | every other string | X1 to X243 | 5 |
-| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task | 4.9 |
-| L | twenty-five more strings, numbered on their own: eleven accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L25 | 4.8 and 5 |
+| X | every other string | X1 to X268, X270 to X282 | 5 |
+| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH353 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d), with CH354 to CH359 set aside for them; CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps. CH311 to CH319 and CH360 to CH399 stay free | 4.9 |
+| L | thirty more strings, numbered on their own: sixteen accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L30 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
 | B | words that a behavior of the design guide holds, with no row in a table of strings. A B id has the number of that behavior | B1, B13, B24, B27, B34 | 6.1, 6.2, 6.3, 6.5, 6.6 |
 
@@ -319,7 +319,7 @@ A concept's name in a kind line is semibold and keeps the short form "of **dog**
 |---|---|---|---|---|
 | K1 | the whole graph: Concepts, Nodes, Picture | "Graph · everything this instance holds" | "Whole graph" | none. The table's caption follows (CP1 or CP2) |
 | K2 | a tapestry as the graph in view | "Graph · a tapestry, a group of concepts woven together" | the tapestry's name | its description (B32) |
-| K3 | a concept | "Concept · a category of words" | the concept's name | "Its elements are the words that belong to it. Its sets are named groups of those elements. Its properties are the fields those elements have." |
+| K3 | a concept | "Concept · a category of words" | the concept's name | none |
 | K4 | a concept header with no superset in this graph | "Concept · a concept header with no superset in this graph" | the header's name | X100 |
 | K5 | a word that is an element of one concept | "Word · an element of **{concept}**" | the word's name | T2 |
 | K6 | a word that is an element of several concepts | "Word · an element of {n} concepts" | the word's name | T2 |
@@ -378,7 +378,7 @@ A concept's name in a kind line is semibold and keeps the short form "of **dog**
 | RS6 | Fails | "{path} must be {value}. It holds {what it holds}." · for a field that holds a list: "{path} must be the one value {value}. It holds a list: {items}." | The second form serves a JSON Schema that asks for one value where the word holds a list. Real, both of the second form: "word.wordTypes must be the one value “conceptHeader”. It holds a list: “word” and “conceptHeader”." for the concept header of **physics glossary entry**, against the JSON Schema of the concept **word**. "word.wordTypes must be the one value “word”. It holds a list: “word”." for tapestry protocol, against the same JSON Schema |
 | RS7 | Fails | "Its word types do not say it is a {kind}." · when the word passes the JSON Schema of the concept that the constant names: "The JSON Schema of the concept **{concept}** asks for “{constant}” among this word's word types. They hold {what they hold}." | {kind}: the constant in plain lower-case words. {concept}: the concept of the check. Real, first form: JSON schema for the concept of dogs against the JSON Schema of the concept **validation tool**: "Its word types do not say it is a validation tool." Real, second form: tapestry protocol passes the JSON Schema of the concept **tapestry**. Against the JSON Schema of the concept **graph** it reads "The JSON Schema of the concept **graph** asks for “tapestry” among this word's word types. They hold “word”." Each sentence is an inference (sample). |
 | RS8 | Fails | "The JSON Schema reports a finding that the Explorer has no sentence for." | followed by the button "Show details" |
-| RS9 | Could not be checked | "This word holds no JSON document." | none. Since PRD D59 no word page shows it: a word with no Tapestry JSON fails with RS4 or RS5 |
+| RS9 | Could not be checked | "This word holds no JSON document." | none. Shown for a relationship record that holds no JSON document: on the word page since tapestry-explorer-connections #7, and as the first row's reason on Advanced's tab "Node reduction" (node-reduction #1). Any other word with no Tapestry JSON fails with RS4 or RS5 (PRD D59) |
 | RS10 | Could not be checked | "The Explorer cannot read its JSON." | none |
 | RS11 | Could not be checked | "The Explorer cannot use this JSON Schema." | none |
 
@@ -473,10 +473,19 @@ A relationship type shows as the graph stores it, in mono capitals. A plain sent
 | RT11 | IS_THE_CORE_GRAPH_FOR, from a node to a concept header | "{node} is the core nodes graph of the concept **{concept}**." |
 | RT12 | IS_A_PROPERTY_OF, from a property to its parent | "{property} sits under {parent} in the property tree." |
 | RT13 | a JSON Schema's summary, on the JSON Schema node's page | "In the section {concept key}, it requires {n} fields: {names}. It names {m} more: {names}." |
+| RT14 | SUBSUMES, from concept A to concept B: a line of the picture "Concept headers only", which the Explorer works out when read | "Every element of {b} is an element of {a}." |
+| RT15 | HAS_INSTANCE, from concept A to concept B, worked out the same way | "{b} is an element of {a}." |
+| RT16 | PROVIDES_VALUES_FOR, from concept A to concept B, worked out the same way, where A's superset ENUMERATES at least one property of B | "The elements of {a} are the allowed values of {n} properties of {b}." · "The elements of {a} are the allowed values of 1 property of {b}." |
+| RT17 | PROVIDES_VALUES_FOR, where A's superset ENUMERATES the JSON Schema node of B and no property of B | "The superset of {a} enumerates the JSON Schema of {b}." |
 
 - RT1 stays true when a value is no link. Real: "reportsTo is set to take its values from the concept **grok bot**."
 - RT2 says only what the graph holds. No sentence says that the JSON Schema takes its values from the concept. In both real cases the JSON Schema holds a fixed list of its own (B17).
 - RT13, real: "In the section dog, it requires 2 fields: slug and name. It names 1 more: breed."
+- RT14 to RT17 serve only the lines of the picture "Concept headers only" (design guide B22). The picture reads no stored relationship of these three types. It works out each line from the graph, and these sentences with it (PRD D63). {a} and {b} are the names of the two concepts, A and B.
+- RT14, real: "Every element of irish setter is an element of dog." RT15, real: "irish setter is an element of dog breed." RT16, real: "The elements of grok bot are the allowed values of 1 property of memory fact."
+- {n} in RT16 counts the properties of B that A's superset ENUMERATES. An ENUMERATES to the JSON Schema node of B adds nothing to it. With no property, RT17 stands instead.
+- RT17 says only what the graph holds, as RT2 does. No sentence says that the JSON Schema takes its values from the concept (PRD D75). Real: "The superset of dog breed enumerates the JSON Schema of dog." On 2026-12-19 five lines took it: concept header to word, graph type to graph, json data type to property, relationship type to relationship, and dog breed to dog.
+- RT14 to RT17 name each concept by its name alone, with no "the concept" before it and no bold. That is against rule 2.5, and the owner approved these words as drafted on 2026-12-19 (PRD D75). Each names two cards of the picture. The strings X254 to X257, X264, and the accessible names L26 and L27 do the same.
 - No sentence exists for HAS_TAG, FOLLOWS, AUTHORS, CORRESPONDS_TO, REFERENCES or SOURCED_FROM.
 
 ### 4.6 Nodes that are not words (NW), and nodes with no name
@@ -545,18 +554,23 @@ A control whose visible word repeats on a page has an accessible name with its o
 | L6 | the search panel | "Search results for “{words}”", where {words} is what the reader typed |
 | L7 | the box of a stored text in Advanced | "The {place} of {name}", where {place} is json tag node, tapestryValue or Tapestry JSON, and {name} is the node's name |
 | L8 | the box of a picture, which scrolls | "Picture of {name}", where {name} is as in X189: "the whole graph", a tapestry or a concept |
-| L10 | a dashed line between two concepts in a picture | "{a} and {b} are joined through a property or a set.", where {a} and {b} are the names of the two concepts |
-| L11 | the plot of a picture at "Fit all" | "All {n} concepts of {name}, drawn small", where {name} is as in X189 |
+| L10 | a dashed line between two concepts in a picture. In "Concept headers only" every line takes L26 instead | "{a} and {b} are joined through a property or a set.", where {a} and {b} are the names of the two concepts |
+| L11 | the plot of a picture at "Fit all". The plot of "Concept headers only" takes L29 instead | "All {n} concepts of {name}, drawn small", where {name} is as in X189 |
 | L13 | the list panel, a region | "List of the {table} of {concept}", as in "List of the Elements of custom nip" |
 | L14 | the graph picker | "Choose a graph" |
 | L24 | the text button X184 under a header in a picture | "{words}, {concept}", the button's words and then the header's concept, as in "Takes values from itself · 1 property, grok bot" |
 | L25 | a link to a tag node in the row "Tag nodes" of Advanced | "{name} · {value}", the link's words and then the tag's value as the row draws it, cut, as in "d tag node of JSON schema for the concept of written content · written-content-schema" |
+| L26 | the line target of a line in the picture "Concept headers only" | "{head}. {sentence}", where {head} is the line's X264 and {sentence} is its RT14 to RT17, as in "dog breed provides values for dog. The superset of dog breed enumerates the JSON Schema of dog." |
+| L27 | a count on a card in the picture "Concept headers only" (X252, X253), a toggle button | "{name} {words}", the card's concept and then the count's words, as in "word subsumes 61 concepts" |
+| L28 | the text button X258 on a card | "{words}, {concept}", the button's words and then the card's concept, as in "Has itself as an instance, concept header" |
+| L29 | the plot of the picture "Concept headers only" at "Fit all" | "All {n} concept headers of {name} and their lines, drawn small", where {name} is as in X189 |
+| L30 | the link of one relationship in the preview of a line of "Concept headers only" | "{type} from {from} to {to}", the type as stored and the names of its two ends, as in "ENUMERATES from superset for the concept of dog breeds to JSON schema for the concept of dogs" |
 
 - A row with no description has no triangle.
 - AN9 has one exception. Where the link's own words equal the target's name, capitals aside, the accessible name is the link's words alone. A link "the canonical-measure principle" that opens "The canonical-measure principle" reads its words once.
 - The accessible name of the switch is the whole of X124, as in "Seen from: custom nip".
 - The accessible name of the trail is X12.
-- A solid line in a picture has no L id. Its accessible name is the RT sentence of its type (section 4.5), with the names filled in and no bold. No picture of the first version draws a solid line whose type has no RT sentence.
+- A solid line in a picture has no L id. Its accessible name is the RT sentence of its type (section 4.5), with the names filled in and no bold. No picture of the first version draws a solid line whose type has no RT sentence. In the picture "Concept headers only" every line, solid, dotted or dashed, takes L26.
 - The visible word "Close" has one row, X194, for the preview panel. The same word stands on the close control of the list panel (AN6) and of the terms panel (L5).
 
 
@@ -939,11 +953,151 @@ A task that meets a refusal code with no row here adds its row, in the form of C
 | CH302 | the same, for `too-many-relationships` | "Deleting the concept **{concept}** would remove more than 10,000 relationships, more than one delete removes. Nothing changed. Take elements, sets or properties out of **{concept}** first, so fewer go." | as above |
 | CH303 | the rename form of a concept whose JSON holds no concept key, which offers the Plural alone: one line under the title CH280, over the Plural input, flush with its left edge. Plural names it through `aria-describedby` | "Only the plural of the concept **{concept}** can change here. Its JSON holds no concept key, so the concept key {key} comes from its name. Its elements keep their fields under {key}. A new name would give **{concept}** a new concept key, and those fields would stop showing. Each element's JSON would still hold them." | {concept}: as CH280. {key} in mono: the concept key as the page read it. Real: cat, cat |
 
+**Firmware safety, and firmware's own items** (2026-12-20, story 3 of the epic `firmware-safety-switch`, Loom A12.15.c, with the words of story 4, Loom A12.15.d). Design addition, approved by the owner 2026-12-20. The design guide's subsection "Firmware safety, and firmware's own items (A12.15)" says where each stands. The switch, its confirm and its lines stand in the account menu on the Explorer only. Story 4's words (CH342 to CH353) bind story 4, whose story and ADR come later and may ask for a change through a later addition. CH354 to CH359 stay set aside for that.
+
+The seven sentences that say only reinstalling firmware, or a change to the firmware, changes one of firmware's items (CH71, CH120, CH135, CH162, CH242, CH251 and CH253) become untrue once the owner can turn safety off. Each takes a new id below, CH332 to CH338, in the same place and for the same reader. The seven old rows retire once story 3 is built, and their rows stay until then, as section 1.1 keeps a retired id's row.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH320 | the head of the group "Firmware safety" in the account menu, under "Searching as" and X6, on the Explorer only; the switch's accessible name; the switch's two halves, the one in force pressed | "Firmware safety" · "On" · "Off" | none |
+| CH321 | under the switch, for the owner and an admin: while safety is on, then while it is off | "While safety is on, nobody can change firmware's own concepts, sets and elements." · "Anyone who can write to this graph can change firmware's own concepts, sets and elements, agents included." | none |
+| CH322 | under CH321, for an admin, whose switch stands disabled | "Only the owner of this graph can change firmware safety." | none |
+| CH323 | the title of the confirm in the menu, under the switch, when the owner presses it while safety is on | "Turn firmware safety off?" | none |
+| CH324 | the confirm's sentence, under CH323 | "Anyone who can write to this graph can then change firmware's own concepts, sets and elements. That means you, every admin, and every agent that writes for one of you. Safety stays off until you turn it on again." | none |
+| CH325 | the confirm's filled button; then while the change is sent | "Turn safety off" · "Turning safety off…" | none |
+| CH326 | after CH325 | "Keep safety on" | none |
+| CH327 | the switch's words while the change to on is sent; turning safety on asks nothing first | "Turning safety on…" | none |
+| CH328 | a failure panel in its strip form under the switch, when a change of the switch was not made: its title; when the Explorer could not reach the graph, with "Try again" (X33); when the graph could not read its settings, with "Try again"; any other refusal, with no "Try again" | "Firmware safety did not change" · "The Explorer could not reach the graph. Firmware safety is still {state}." · "The graph could not read its own settings, so it changed nothing. Firmware safety is still {state}." · "The graph refused the change. Firmware safety is still {state}." | {state}: "on" · "off", as the graph holds it |
+| CH329 | in the switch's place, in the strip form of the failure panel, when the Explorer could not read the switch: its title, then its sentence, with "Try again" (X33) | "The Explorer could not read firmware safety" · "Until it can, the Explorer keeps firmware's own items locked." | none |
+| CH330 | after a lock sentence (CH332 to CH339), for the owner: a text control that opens the account menu with focus on the switch | "Open firmware safety" | none |
+| CH331 | after a lock sentence (CH332 to CH339), for an admin | "Only the owner can turn firmware safety off." | none |
+| CH332 | in CH71's place, for a concept that comes with the firmware, while safety is on | "The concept **{concept}** comes with the firmware, so what the JSON Schema of the concept **{concept}** requires changes only while firmware safety is off." | as CH71 |
+| CH333 | in CH120's place: the sentence for `firmware-link` | "Firmware puts {name} in {parent}, so {name} moves only while firmware safety is off." | as CH120 |
+| CH334 | in CH135's place: the sentence for `firmware-membership`, in a move | "Firmware puts {name} in {set}, so {name} moves only while firmware safety is off." | as CH135 |
+| CH335 | in CH162's place, under the caption CP5, for a concept that comes with the firmware, while safety is on | "The concept **{concept}** comes with the firmware, so the properties of **{concept}** change only while firmware safety is off." | as CH162 |
+| CH336 | in CH242's place: the sentence of the take-out's panel for `firmware-membership` | "Firmware makes {name} an element of **{concept}**, so {name} leaves **{concept}** only while firmware safety is off." | as CH242 |
+| CH337 | in CH251's place, on one of firmware's own elements whose section of the concept seen from only firmware's file holds, while safety is on | "{name} comes with the firmware, and the firmware gives {name} the section {concept key}. The fields in the section {concept key} change only while firmware safety is off." | as CH251 |
+| CH338 | in CH253's place, under the name of one of firmware's own elements in an edit, while safety is on | "{name} comes with the firmware, so its name changes only while firmware safety is off." | as CH253 |
+| CH339 | the sentence of a failure panel for `firmware-node`, then for `firmware-concept`, under the panel's own title (CH43, or "{name} is not deleted" for a delete) | "{name} comes with the firmware, so {name} changes only while firmware safety is off." · "The concept **{concept}** comes with the firmware, so **{concept}** changes only while firmware safety is off." | {name}: the node's name. {concept}: the concept's name |
+| CH340 | after the lock sentence of a failure panel, when the page read safety off and a firmware lock refused the change | "Firmware safety came on after this page opened." | none |
+| CH341 | in the confirm card of a delete of one of firmware's own items, while safety is off: after the list (after CH56's list, or after CH55 when nothing is listed), before CH58; for a node or a set, then for a concept | "{name} comes with the firmware, so the next firmware install puts {name} back." · "The concept **{concept}** comes with the firmware, so the next firmware install puts **{concept}** back." | {name}: the node's or the set's name. {concept}: the concept's name |
+| CH342 | story 4: the first line of the load-bearing block in a delete's confirm card, under CH55; for a node or a set, then for a concept | "Firmware's own code needs {name}." · "Firmware's own code needs the concept **{concept}**." | as CH341 |
+| CH343 | story 4: after CH342, what stops working, by what the delete takes: one of the concepts firmware's code looks up by name; one of its relationship types; the fields set; the general-purpose relays set | "Until the next firmware install puts **{concept}** back, the graph refuses every change that needs the concept **{concept}**, here and from agents." · "Until the next firmware install puts {name} back, the graph does not declare the relationship type {name}, and firmware's code reads {name} from its own list instead." · "Every field mark in the graph goes with {name}, until the next firmware install puts {name} back." · "Feeds and notes stop using this instance's own relays until the next firmware install puts {name} back." | as CH341 |
+| CH344 | story 4: the filled button of a load-bearing delete's confirm card, in CH59's place | "Delete {name} anyway" | as CH59 |
+| CH345 | story 4: the card at the top of an edit form when the save would change what firmware's code reads of one of its relationship types: its title; then its sentence, for the slug, the alias and the category | "Firmware's own code reads the {field} of {name}" · "Firmware's code finds the relationship type {name} by its slug, {old}. With the slug {new}, the code cannot read {name}, and it reads {name} from its own list instead." · "Statements name the relationship type {name} by its alias, {old}. With the alias {new}, those statements no longer match the graph." · "The category of {name} decides which relationships the graph's rules allow, and what import and export carry. Changing it from {old} to {new} changes both." | {field}: "slug" · "alias" · "category". {old}, {new}: the value the graph holds and the value typed, in mono |
+| CH346 | story 4: the filled button of CH345's card | "Change the {field} anyway" | as CH345 |
+| CH347 | story 4: after CH346, closing the card and keeping the form open with what was typed | "Keep editing" | none |
+| CH348 | story 4: at the right end of the title row of one of firmware's own nodes that this graph changed, for the owner only, before "Delete {name}…" | "Restore firmware's version…" | none |
+| CH349 | story 4: the title of the restore's confirm card | "Restore firmware's version of {name}?" | {name}: the node's name as the page read it |
+| CH350 | story 4: the restore's sentence, under CH349 | "The firmware's version of {name} replaces every change made to {name} on this graph." | as CH349 |
+| CH351 | story 4: the restore's filled button; then while it restores | "Restore {name}" · "Restoring {name}…" | as CH349 |
+| CH352 | story 4: after CH351 | "Keep this version" | none |
+| CH353 | story 4: the toast after a restore, followed by "Close" (CH64), whose accessible name is the second string | "**Restored.** {name} is the firmware's version again." · "Close the notice that {name} was restored" | as CH349 |
+
+**A concept's sets workspace** (2026-12-20, story c of the epic A12.16, Loom A12.16.c, for its stories d to g, Loom A12.16.d to A12.16.g). Design addition, for the owner's review. The design guide's subsection "A concept's sets workspace (A12.16)" says where each stands. The epic keeps CH400 to CH499: this story takes CH400 to CH453, and CH454 to CH499 stay kept for the epic's later stories. On the screens, dog, its sets, its elements and the concepts service dog and sheepdog are samples. The concept relationship type is real; its sets "core relationship types", "class relationship types" and "my relationship types" and its elements are samples, as on the drawing FirmwareSafety. The concept word is real; the sets the drawing shows under it, and its count of elements read, are samples.
+
+The workspace's lock sentences for firmware (CH440, CH441 and the first form of CH450) are this epic's own. Each holds whether firmware safety is on or off. After one, the owner gets "Open firmware safety" (CH330) and an admin gets CH331, as after the lock sentences of firmware safety.
+
+{key} is "⌘" on a Mac and "Ctrl" elsewhere. {alt} is "⌥" on a Mac and "Alt" elsewhere. A count of one takes the singular, as W6 does: "1 element", "1 tag".
+
+**The view switch and the tree**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH400 | the head of a concept's Sets tab, at its left: the label, then two links in the look of a choice button, the current one pressed; then the group's accessible name | "Show the sets as" · "Tree" · "Table" · "Views of the sets of {concept}" | {concept}: the concept whose page this is. Real: relationship type |
+| CH401 | the tree card: its title; its caption; then, for a reader who sees change controls on this concept, the caption's second sentence | "Sets" · "The sets of the concept **{concept}**, as the graph nests them. Select a set to list its elements. {key}-click another set, or press its ∩, to list the elements every selected set holds." · "Drag an element onto a set to add it there. Hold {alt} as you drop to move it out of the selected set." | as CH400 |
+| CH402 | the row under the superset's row: a filter, not a set | "No set but the superset" | none |
+| CH403 | under the name of a set with more than one parent, in each place the tree draws it: one other parent; two; more | "also inside {other}" · "also inside {other} and {second}" · "also inside {other} and {n} more" | {other}, {second}: the names of the set's other parents, A to Z. {n}: the count past the first |
+| CH404 | under the name of a set that already stands above it on its path, which the tree does not open again; then the row's accessible description | "a loop: already above" · "{set} already stands above this row, so the tree does not open {set} again." | {set}: the row's set |
+| CH405 | a row's count: its hint, on pointing at the row or moving focus to its name, and the end of the row's accessible name. For a set with sets below it; a set with none; the superset's row; the no-set row | "{d} directly in {set}, {t} with the sets below" · "{d} directly in {set}" · "{t} elements of **{concept}**" · "{t} elements of no set but the superset" | {d}: the elements directly in the set. {t}: the elements in it and in every set below it, each counted once. {concept}: as CH400 |
+| CH406 | under the name of another concept's superset that the concept's class thread reaches: the caption; then a link 44 px high that opens that concept's sets workspace | "the superset of **{other}**" · "Open {other}" | {other}: that concept's name. Sample: service dog |
+| CH407 | the selection control at the right end of each set row (not the superset's row or the no-set row): its visible text; then its accessible name, which keeps its words and says pressed or not | "∩" · "Also select {set}" | as CH404 |
+| CH408 | the disclosure triangle of a set row with sets below it: its accessible name while closed, then while open | "Show the sets inside {set}" · "Hide the sets inside {set}" | as CH404 |
+| CH409 | under the superset's row and the no-set row, when no set stands below the superset. For a reader who sees change controls, "New set" (CH10) follows | "The concept **{concept}** has no sets below its superset yet." | as CH400 |
+| CH410 | a strip in the tree card, for a reader who sees change controls, when the Explorer could not read which concept each set is a set of. "Try again" (X33) follows | "The Explorer could not read which concept each set is a set of, so it offers no change on this tab until it can." | none |
+| CH411 | under 1024 px, the tree card's text control at the right end of its head: while the tree shows, then while it is folded away | "Hide the sets" · "Show the sets" | none |
+
+**The list**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH412 | the list card's title, by what is selected: the superset; one set; several sets, in the order the reader selected them; the no-set row | "Every element of **{concept}**" · "{set}" · "{set} ∩ {set} ∩ …" · "Elements of no set but the superset" | {set}: each selected set's name. {concept}: as CH400 |
+| CH413 | under the title: the count, then one sentence by what is selected (none for the superset) | "{n} elements" · "The elements of {set}, directly or through a set below it." · "The elements that every selected set holds, directly or through a set below it." · "The elements of **{concept}** that no set below its superset holds." | {n}: the rows of the result |
+| CH414 | the bar of selected sets, with two sets or more selected: its label; each set's tag, whose × (CH418's visible text) takes the set out of the selection, with this accessible name; then the text control that selects the superset again, with its accessible name | "Selected" · "Take {set} out of the selection" · "Clear" · "Clear the selection" | as CH412 |
+| CH415 | a selection that holds no element: the title; then the sentence for one set; for several sets, followed by "Clear" (CH414); for the no-set row. A concept with no elements reads X107 and X108 | "No elements here" · "No word is an element of {set}, directly or through a set below it." · "No word is an element of every selected set." · "Every element of **{concept}** is an element of a set below its superset." | as CH412 |
+| CH416 | under the reading caption (X85, "Reading the elements of the concept **{concept}**…"), while the list reads its second page and later | "{m} elements read so far" | {m}: the elements read |
+| CH417 | a strip over the list when a later page could not be read, with "Try again" (X33). The rows read so far stay, and the tree's counts read "Not counted" (X40) | "The Explorer could not read every element of **{concept}**. The list shows the first {m}." | as CH416 |
+
+**An element's row, and its changes**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH418 | a set tag's take-out control, for a reader who sees change controls: its visible text; then its accessible name | "×" · "Take {name} out of {set}" | {name}: the element's name. {set}: the tag's set. Sample: Max, working dogs |
+| CH419 | a set tag's name, a button that selects that set: its accessible name | "Select {set}" | as CH418 |
+| CH420 | an element's row, for a reader who sees change controls, while one of this concept's sets does not hold the element directly: the visible text; then the accessible name | "Add to a set…" · "Add {name} to a set" | as CH418 |
+| CH421 | an element's row, for a reader who sees change controls, while one set is selected and holds the element directly; then while the superset's row or the no-set row is selected and the superset holds the element directly. Its accessible name is CH127, with the superset's name as {set} in the second case | "Move out of {set}…" · "Move into a set…" | {set}: the selected set |
+| CH422 | a line under the row while its change goes. The row's controls take `aria-disabled` until the answer | "Adding {name} to {set}…" · "Moving {name} to {to}…" · "Taking {name} out of {set}…" | {to}: the set chosen. Else as CH418 |
+| CH423 | the caption of the add's chooser | "The sets of the concept **{concept}** that {name} is not directly in." | as CH418 |
+| CH424 | the move's chooser: its caption while it reads where the element can move; its caption; its failed read, with "Try again" (X33) | "Checking where {name} can move…" · "The superset and sets of the concept **{concept}** that {name} can move to from {set}. Sets that would refuse the move are not here." · "The Explorer could not check where {name} can move." | as CH421 |
+| CH425 | either chooser, when its filter matches nothing | "No set in this list has a name that matches {words}." | {words}: what the reader typed |
+| CH426 | the take-out's confirm card, under the row: its title | "Take {name} out of {set}?" | as CH418 |
+| CH427 | the sentence over the card's list; a row for each other set the element leaves; a row for each concept it leaves | "Taking {name} out of {set} also takes {name} out of:" · "{set}" · "the concept **{concept}**" | the rows come from the dry run of `remove-from-concept`: its links, then the concepts it leaves |
+| CH428 | after the list, when the element leaves a concept and held values for it besides its name and slug: several fields; one field | "{name}'s values for **{concept}** in {fields} go with it. The change entry keeps them." · "{name}'s value for **{concept}** in {field} goes with it. The change entry keeps that value." | {fields}: the field names in mono, joined by "and". Sample: breed |
+| CH429 | under the list | "Nothing else changes." | none. The list above names everything that goes |
+| CH430 | the card's filled button; the same while the take-out goes; the text control after it | "Take {name} out of {set}" · "Taking {name} out of {set}…" · "Keep {name} in {set}" | as CH418 |
+
+**Saved, and nothing changed**
+
+The workspace's moves take CH132 and CH133. A new set takes CH106 and CH107.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH431 | the toast after an add, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {name} is now an element of {set}." | as CH418 |
+| CH432 | the toast after an {alt}-drop that could not move, so added, followed by CH34 and CH64 | "**Saved.** {name} is now an element of {set}. It was added, not moved: a move needs one selected set that {name} is directly in." | as CH418 |
+| CH433 | the toast when the set already held the element (`already-element`), followed by "Close" (CH64) with the accessible name CH240 | "Nothing changed. {name} is already an element of {set}." | as CH418 |
+| CH434 | the toast after a take-out, followed by CH34 and CH64: the one set; with the other sets it left; then, after either, when the element left a concept. CH238 follows when values went with it | "**Saved.** {name} is no longer an element of {set}." · "**Saved.** {name} is no longer an element of {set} or of {sets}." · "{name} is no longer an element of **{concept}** either." | {sets}: the other sets' names, joined by "and"; past three, the first three and "{n} more sets" |
+| CH435 | the toast when the set already did not hold the element (`already-removed`), followed by "Close" (CH64) with the accessible name CH240 | "Nothing changed. {name} was already not an element of {set}." | as CH418 |
+
+**Refused**
+
+A refusal stands in a failure panel under the row, with the role `alert`. A move's panel takes the title CH134. A refusal for `protected-concept` takes CH47's sentence; the Explorer not reaching the graph, CH52 with "Try again" (X33); any other code, CH54 with CH53. Each stands under the panel's own title.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH436 | the panel's title: a take-out; an add | "{name} is still an element of {set}" · "{name} is not added to {set}" | as CH418 |
+| CH437 | a take-out, `last-concept`, followed by "Open {name}" (CH36) | "Taking {name} out of {set} would leave {name} in no concept, and every word must be an element of at least one concept. Add {name} to another concept on its page first." | as CH418 |
+| CH438 | a take-out, `other-concept`, followed by "Open {other}" (CH406's second form) | "Taking {name} out of {set} would also take {name} out of the concept **{other}**, which reaches {name} through {start}. Take {name} out of **{other}** on its own Sets tab, or change where {start} sits from the Table view." | {other}: the concept the refusal names. {start}: the set it names. Sample: sheepdog, herding dogs |
+| CH439 | a take-out or a move, `author-claim` | "{author}'s letter puts {name} in {set}, so the next read of that letter would put {name} back." | {author}: as CH121 |
+| CH440 | a take-out, `firmware-membership`. "Open firmware safety" (CH330) follows for the owner, CH331 for an admin, and CH340 when the element's tag showed a take-out control | "Firmware puts {name} in {set}, so {name} leaves {set} only while firmware safety is off." | as CH418 |
+| CH441 | a move, `firmware-membership`. As CH440 | "Firmware puts {name} in {set}, so {name} moves out of {set} only while firmware safety is off." | as CH418 |
+| CH442 | a move, `not-in-from`. The list reads the graph again | "{name} is no longer directly in {set}: another change came first. The list now shows where {name} is." | as CH421 |
+| CH443 | a move, `same-set` | "{name} would leave {set} for {set}, so nothing moves." | as CH421 |
+| CH444 | a move, `leaves-concept`, followed by CH446 | "Moving {name} from {set} to {to} would take {name} out of the concept **{other}**. To keep {name} in **{other}**, add {name} to {to} instead." | {to}: the set chosen. {other}: the concept the refusal names |
+| CH445 | a move, `joins-concept`, followed by CH446 | "Moving {name} to {to} would make {name} an element of the concept **{other}** too, and a move keeps the concepts {name} is an element of. Add {name} to {to} instead." | as CH444 |
+| CH446 | the way on of CH444 and CH445: a text control that sends the add | "Add {name} to {to}" | as CH444 |
+| CH447 | a move, `properties-set` | "{set} holds the properties of the concept **{concept}**. What {set} holds changes only when a property of **{concept}** is added or deleted, on its Properties tab." | {concept}: the concept whose properties the set holds |
+| CH448 | an add, `invalid-fields` or `value-not-allowed`, followed by "Open {name}" (CH36) | "{name} does not fit the JSON Schema of the concept **{concept}**: {n} of its fields need a change. Change them on {name}'s page, then add {name} to {set} again." · for one: "{name} does not fit the JSON Schema of the concept **{concept}**: 1 of its fields needs a change. Change it on {name}'s page, then add {name} to {set} again." | {n}: the problems the refusal lists |
+| CH449 | an add, `no-schema` | "The JSON Schema of the concept **{concept}** is missing or cannot be read, so the graph cannot check {name} against it. Nothing changed." | as CH423 |
+
+**Locked memberships**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH450 | the hint of a set tag with no take-out control, or with no move while its set is the selected set, on pointing at the tag's name or moving focus to it; also its accessible description. One sentence for the take-out, then one for the move when its reason differs. By reason: `firmware-membership`; `author-claim`; `last-concept`; `properties-set`; a set of another concept; any other reason, for a take-out, then for a move | "Firmware puts {name} in {set}, so {name} leaves or moves out of {set} only while firmware safety is off." · "Another author's letter puts {name} in {set}, so the next read of that letter would put {name} back." · "Taking {name} out of {set} would leave {name} in no concept, so {name} stays in {set}." · "{set} holds the properties of a concept, so {name} does not move out of {set}." · "{set} is a set of the concept **{other}**. Change what {set} holds on the Sets tab of **{other}**." · "The graph refuses every take-out of {name} from {set}." · "The graph refuses every move of {name} out of {set}." | as CH418. {other}: as CH406 |
+| CH451 | one line over the list, under CH413: while the result holds a tag with no take-out control because firmware put the element in its set, followed by "Open firmware safety" (CH330) for the owner, or CH331 for an admin; then, while the result holds any tag with no take-out control | "{n} tags in this list name a set that firmware put the element in. Those tags have no ×: firmware's own memberships change only while firmware safety is off." · "A tag with no × says why when you point at it or move focus to it." | {n}: the tags of the result whose lock is firmware's, whatever the name filter shows |
+| CH452 | one line under the view switch, across both cards, when every add to the concept is refused: `reserved-key`; `made-elsewhere`; `no-superset` | "The graph keeps the elements of **{concept}** itself, so this workspace only reads." · "Other changes of the graph make the elements of **{concept}**, so no element is added here." · "The concept **{concept}** has no superset, so no element can be added to it." | as CH400 |
+
+**Drag and drop**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH453 | the drag line at the top of the tree card while an element is dragged: a drop adds; with {alt} held, a drop moves; {alt} held with no single selected set that holds the element directly; over the superset's row with no {alt}; the read of where it can move failed. Then, after the first or the third form, when a row takes no drop; after the second form. While the read of where it can move goes, the line reads CH424's first form | "Drop on a set to add {name} to it." · "Drop on a set to move {name} out of {set}." · "Drop on a set to add {name} to it. A move needs one selected set that {name} is directly in." · "A drop on the superset changes nothing. Hold {alt} as you drop to move {name} up to it." · "The Explorer could not check where {name} can move, so a move may be refused." · "Sets in muted text take no drop." · "{set} itself and the sets in muted text take no drop." | {set}: the selected set, or the superset. Else as CH418 |
+
 ## 5. The strings table (X, L)
 
 One row for each string, or for each small group of labels that sit together. "Where it stands" says where the string shows. A string with no fill slot has "none".
 
-The rows keep the order of the screens, in twenty groups. Nine X ids stand out of number order: X212 is in 5.2, X213 in 5.5, X242 in 5.9, X243 in 5.10, X247 in 5.12, X241 in 5.13, and X244 to X246 in 5.16. Fourteen L ids stand beside the rows they belong with: L12 in 5.6, L20 in 5.8, L16 and L17 in 5.10, L1, L19 and L21 in 5.12, L22 in 5.16, L9 in 5.17, L23, L18 and L15 in 5.19, and L2 and L3 in 5.20. The other eleven L ids are accessible names, in section 4.8.
+The rows keep the order of the screens, in twenty-two groups. Nine X ids stand out of number order: X212 is in 5.2, X213 in 5.5, X242 in 5.9, X243 in 5.10, X247 in 5.12, X241 in 5.13, and X244 to X246 in 5.16. Fourteen L ids stand beside the rows they belong with: L12 in 5.6, L20 in 5.8, L16 and L17 in 5.10, L1, L19 and L21 in 5.12, L22 in 5.16, L9 in 5.17, L23, L18 and L15 in 5.19, and L2 and L3 in 5.20. The other sixteen L ids are accessible names, in section 4.8.
 
 | Group | Ids |
 |---|---|
@@ -967,6 +1121,8 @@ The rows keep the order of the screens, in twenty groups. Nine X ids stand out o
 | 5.18 Panels | X191 to X195 |
 | 5.19 Advanced | X196 to X203, L23, X204 to X207, L18, X208 to X210, L15, X211 |
 | 5.20 The sheets and the trail screen | X214, X215, L2, L3, X216 to X240 |
+| 5.21 The picture "Concept headers only" | X248 to X268 |
+| 5.22 Node reduction | X270 to X282 |
 
 ### 5.1 Frame
 
@@ -1299,7 +1455,7 @@ See [R3-DogPictureMain](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboa
 | X184 | text button under a header whose concept takes values from itself. Its accessible name is L24 | "Takes values from itself · {n} properties" · "Takes values from itself · 1 property" | real: grok bot, 1, the property reportsTo. In the picture of the tapestry bot team three concepts carry the button: grok bot, memory fact and ruling (inferred for the concept ruling) |
 | X185 | line over the picture of the whole graph | "Select a concept to see its lines to other concepts." | none |
 | X186 | relationship types as choice buttons in the foot of a graph's picture | "IS_THE_CONCEPT_FOR" · "IS_A_SUPERSET_OF" · "HAS_ELEMENT" | none |
-| L9 | heading over the relationship types X186 in the foot of a graph's picture | "Relationship types" | none |
+| L9 | heading over the relationship types X186 in the foot of a graph's picture, and over X251 in the foot of "Concept headers only" | "Relationship types" | none |
 | X187 | preview of a join inside a tapestry, one line for each property | "The tapestry's own list names this relationship." · "The tapestry's own list does not name this relationship." | none |
 | X188 | under a picture, with the link "Open {table}" | "{table} holds the same content as a table." | {table}: Concepts, Sets, Properties or Core nodes |
 | X189 | a picture's box while the Explorer reads the picture | "Drawing the picture of {name}…" | {name}: "the whole graph", a tapestry or a concept |
@@ -1325,7 +1481,7 @@ See [R3-AdvancedNeo4j](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboar
 |---|---|---|---|
 | X196 | under the title | "Advanced. This is the node as the graph stores it. The Explorer only reads." | none |
 | X197 | link beside the title | "Back to {name}" | {name}: the node |
-| X198 | tabs | "Neo4j properties" · "Stored JSON" | none |
+| X198 | tabs | "Neo4j properties" · "Stored JSON" · "Node reduction" | none |
 | X199 | Neo4j properties, labels of the first rows | "tapestryKey" · "Copy key" · "Address of this node" · "Labels" · "Author on record" · "Tag nodes · {n}" | none |
 | X200 | under "Copy link" | "Only the owner and the admins of this instance can open this link." | none |
 | X201 | values of "Author on record", each followed by the public key cut | "this instance's assistant" · "the instance's owner" · "another author" · "No author recorded" | the canvas shows a declared sample key |
@@ -1381,6 +1537,59 @@ These strings stand on the canvas only: on the three sheets and on the trail scr
 
 The sheets write no rule. A row names its specimen. A row of R3-Marks also names what its mark compares.
 
+### 5.21 The picture "Concept headers only"
+
+The second picture of a graph's tab "Picture" (design guide B22). See the clickable page [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html), states 1 to 15. The owner approved these words as drafted on 2026-12-19 (PRD D75). This picture also uses X79, X180, X181, X183, X184 with L24, X189, X190, X194, L8 and L9 as the other pictures do. Its line preview uses RT1 to RT4, and its lines' sentences RT14 to RT17.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X248 | choice links under the title of the picture card of a graph: the whole graph or a tapestry | "Concepts with their supersets" · "Concept headers only" | none. The first is the picture round 3 drew, and the card opens on it |
+| X249 | line under the choice links, in "Concept headers only" | "Every line shows. Select a concept to pick out its lines." | none. "Concepts with their supersets" keeps X185 |
+| X250 | legend in the foot of "Concept headers only": one item beside each sample line, then a last item | "Solid line: subsumes." · "Dotted line: has as an instance." · "Dashed line: provides values for." · "Each line runs from the concept that does it to the other, and its head points at the other." | none. It stands in the place of X182 |
+| X251 | relationship types as choice buttons in the foot of "Concept headers only", under L9 | "SUBSUMES" · "HAS_INSTANCE" · "PROVIDES_VALUES_FOR" | none. All three open pressed |
+| X252 | the count on a card whose lines of one kind leave it and fold. Its accessible name is L27 | "subsumes {n} concepts" · "has {n} concepts as instances" · "provides values for {n} concepts" | {n}: the lines that fold. Real: word, "subsumes 61 concepts"; concept header, "has 91 concepts as instances" |
+| X253 | the count on a card whose lines of one kind arrive at it and fold. Its accessible name is L27 | "is subsumed by {n} concepts" · "is an instance of {n} concepts" · "takes values from {n} concepts" | {n}: as X252. No concept on the owner's instance had one on 2026-12-19 |
+| X254 | under a count of X252, when 5 or fewer concepts in view are left out | "Not under {name}: {names}" · "Not an instance of {name}: {names}" · "Takes no values from {name}: {names}" | {name}: the card's concept. {names}: the concepts left out, in name order, with commas. Real: "Not under word: graperank, ruling, web of trust" |
+| X255 | under a count of X252, when no concept in view is left out | "Every other concept here is under {name}." · "Every other concept here is an instance of {name}." · "Every other concept here takes values from {name}." | {name}: the card's concept. Real: "Every other concept here is an instance of concept header." |
+| X256 | under a count of X253, when 5 or fewer concepts in view are left out | "Doesn't subsume {name}: {names}" · "Doesn't have {name} as an instance: {names}" · "Provides no values for {name}: {names}" | as X254 |
+| X257 | under a count of X253, when no concept in view is left out | "Every other concept here subsumes {name}." · "Every other concept here has {name} as an instance." · "Every other concept here provides values for {name}." | as X255 |
+| X258 | text button on a card whose concept has itself as an instance. Its accessible name is L28 | "Has itself as an instance" | none. Real: concept header |
+| X259 | heading of the band at the foot of the picture, over the cards with no line of their own | "{n} concepts with no line of their own" · "1 concept with no line of its own" | {n}: the cards in the band. Real: 28 on the whole graph |
+| X260 | caption under X259, when a count on any card folds lines | "A count on a card above may stand for their lines." | none |
+| X261 | heading over the cards when no line joins any two concepts in view | "No line joins any two of these concepts." | none. It stands in the place of X259, and every card stands under it |
+| X262 | the picture's box, the picture failed, with the link "Open Concepts" | "The Explorer could not draw this picture. Concepts lists the same concepts as a table." | none. It stands in the place of X45 |
+| X263 | last line of the foot of "Concept headers only", with the link "Open Concepts" | "Concepts lists these concepts as a table." | none. It stands in the place of X188 |
+| X264 | title of the preview of a line | "{a} subsumes {b}" · "{a} has {b} as an instance" · "{a} provides values for {b}" | {a}: the concept the line runs from. {b}: the concept it runs to. Real: "dog breed provides values for dog" |
+| X265 | a concept's preview in this picture: a block title, then a label over each kind of line the concept has | "Its lines in this picture" · "Subsumes" · "Subsumed by" · "Has as instances" · "An instance of" · "Provides values for" · "Takes values from" | none. Under each label stand the names of the concepts at the line's other end, each a link. Real: dog breed, "Has as instances" irish setter and "Provides values for" dog |
+| X266 | that block, for a concept with no line of its own | "No line of its own in this picture." | none |
+| X267 | that block, under a label, in the place of the names, for the lines a count folds | "{n} concepts, in the count on its card" | {n}: as X252. Real: word, under "Subsumes", "61 concepts, in the count on its card" |
+| X268 | a line's preview, title over the relationships behind the line | "Behind this line" | none. One row for each relationship: its type as stored, a link whose accessible name is L30, and its sentence RT1 to RT4 |
+
+- X253's first form holds "is" followed by "by", the sign of the passive voice (rule 2.3). It had its second reading. The card's concept is the one the lines arrive at, so the form keeps it as the subject.
+- X251 shows the three types in mono capitals, the form a stored relationship type takes. The graph stores no relationship of these types (PRD D63), so rule 2.11 does not cover them, and they break rule 2.7. They keep that form because the three declared types are named so, and a reader who meets SUBSUMES in a query or a description reads the same word. The owner approved these words as drafted on 2026-12-19 (PRD D75).
+- In X250, X252 to X258, X264 and X265, and in L26 to L28 through them, "instance" is the word of HAS_INSTANCE: a concept whose header is an element of another concept's superset. Term T50 uses "instance" for an installation of the product. The two senses never meet in one string, as with "part" in rule 2.4.
+- The names under a count follow the rule of PRD D65 for leaving lines and of D71 for arriving ones: for SUBSUMES, the concepts not reached at any depth, and for the other two kinds, the concepts with no such line. Past 5 the card names none, and the count's preview lists the concepts it stands for.
+
+### 5.22 Node reduction
+
+The third tab of a word's Advanced (X198), a checklist that says whether the word is ready for the reduction steps still to come. Story node-reduction #1; ADR node-reduction/0001 Decision 7. The owner approved the story's words with the story on 2026-12-20, and the ADR's own words with the ADR. While the checks run the tab reads X104's "Checking…". It also uses W3's marks, "Show details" (X33), X84 for a JSON Schema node with no name, X43 with "Try again", and RS1 to RS11 for a check's reasons, as the word page uses them.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X270 | the checklist's first row | "This node's Tapestry JSON is in the Tapestry LMDB and fits each of its JSON Schemas" | none |
+| X271 | the first row's reason, when the Tapestry LMDB holds no Tapestry JSON for the word, or holds one that can't be read | "The Tapestry LMDB holds no Tapestry JSON for this node." · "The Tapestry LMDB holds something for this node that can't be read as JSON." | none. A relationship record that holds no JSON document reads RS9 instead of the first |
+| X272 | a roll-up's reason, on the first row and on "It fits its own JSON Schemas": some fail · some could not be checked, none failing | "It fails {n} of its {m} JSON Schemas." · "{n} of its {m} JSON Schemas could not be checked." | {n}: the ones that fail, or could not be checked. {m}: all of them |
+| X273 | heading of the list of JSON Schema nodes, under the first row | "JSON Schemas with a validation thread to this node · {n}" | {n}: the JSON Schema nodes listed |
+| X274 | the list, and the first row's reason, when no JSON Schema node has a validation thread to the word | "No JSON Schema has a validation thread to this node." | none |
+| X275 | the six rows under each JSON Schema node, in order | "Its Tapestry JSON is in the Tapestry LMDB" · "It is a usable JSON Schema" · "It fits its own JSON Schemas" · "This node fits it" · "It has a property tree" · "Its property tree and it match" | none. The last two are placeholders until the owner has discussed them |
+| X276 | the first row's reason under a JSON Schema node: the Tapestry LMDB holds none · holds one that can't be read | "The Tapestry LMDB holds no Tapestry JSON for this JSON Schema." · "The Tapestry LMDB holds something for this JSON Schema that can't be read as JSON." | none |
+| X277 | the reason of "It is a usable JSON Schema": no jsonSchema section · it doesn't compile | "Its Tapestry JSON has no jsonSchema section." · "Its jsonSchema section can't be used as a JSON Schema: {problem}" | {problem}: the compile's own words, in mono |
+| X278 | the reason of a row an earlier row stops | "Could not be checked until “{row}” passes." | {row}: X275's first or second label, or X270 |
+| X279 | the reason of the two property tree rows, which always read "Could not be checked" | "Not checked yet. This check is still to be worked out." | none |
+| X280 | button under the checklist, which runs every check again | "Check again" | none. Disabled while the checks run |
+| X281 | the reason of "It fits its own JSON Schemas" when no JSON Schema node has a validation thread to the JSON Schema node | "No JSON Schema has a validation thread to it." | none |
+| X282 | the reason of "This node fits it" when it fails | "This node's Tapestry JSON doesn't fit it." | none. Its findings fold under "Show details", in RS2 to RS8 |
+
 ## 6. Words outside the string families
 
 These words fill a slot of a string, come from the product, or stand with another row. Some of them have a W or B id of their own, and a builder cites them by that id: W1 in 6.5, and B1, B13, B24, B27 and B34 (section 1.1). The rest have no id of their own.
@@ -1429,10 +1638,11 @@ A step of the trail reads one of four things: the graph in view, a table's name,
 
 ### 6.3 The account menu
 
-The account menu is the product's own menu. The Explorer adds one entry and one caption. Every other entry keeps the product's spelling. The entries are the string B1. The caption X6 has its own row. The entries, as read from the product, top to bottom:
+The account menu is the product's own menu. The Explorer adds one entry, one caption and one group, "Firmware safety" (CH320 to CH329, section 4.9). Every other entry keeps the product's spelling. The entries are the string B1. The caption X6 has its own row. The entries, as read from the product, top to bottom:
 
 1. The identity header. On the canvas it shows the role, as text, "Owner" or "Admin", and nothing else: no name, no picture, no key.
 2. "Searching as", with two choices: "House" and "My WoT". Under it, on the Explorer only, the caption X6. "House" on the canvas stands for the name of the house point of view.
+   On the Explorer only, the group "Firmware safety" follows: its head and switch (CH320), the line under the switch (CH321), and for an admin CH322 (design addition, 2026-12-20, Loom A12.15.c).
 3. Seven personal links: "My Profile", "My Assistant's Profile", "My Treasure Map", "My Assistants", "My Trusted Agents", "Dictionaries", "Dictionary".
 4. The destination links: "Brainstorm Landing Page", "Tapestry Dashboard", "Explorer", "Legacy Dashboard", "Reading Views (experimental)". "Explorer" is the one new entry. It sits after "Tapestry Dashboard", and only an instance's owner or an admin sees it.
 5. Two account links: "Account Setup", "Assistant Management".
@@ -1568,3 +1778,4 @@ This section lists the calls that are about words. A call on looks or behavior c
 | A link in text names its own words and then its target's name, and keeps its words alone where the two are equal, capitals aside. | AN9 | The target's name alone. |
 | The Explorer keeps a caption for a link whose target sits outside the source concept, and no screen draws it. | X143 | A screen that draws it, or no such caption. |
 | The caption on the author stands under every value of "Author on record", "No author recorded" included. | X202 | The caption only where an author is on record. |
+| The words of the picture "Concept headers only". Approved by the owner as drafted on 2026-12-19 (PRD D75), the sentence of a line through a JSON Schema included. | X248 to X268, RT14 to RT17, L26 to L30 | "The elements of {a} are the allowed values of {b}." for a line through a JSON Schema, which the owner turned down. |

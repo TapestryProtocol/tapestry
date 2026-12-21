@@ -16,6 +16,12 @@
 #
 # An install's or a migration's answer counts as success only when it starts {"success":true: the install route's 500
 # list-not-written holds the install's own answer, success and all, further in.
+#
+# The install keeps the owner's firmware edits (story firmware-safety-switch #1, ADR firmware-safety-switch/0001
+# Decision 3). It asks the route for keepFirmwareEdits: when the graph holds firmware edits, the route skips the older
+# install and runs lifecycle seed-firmware alone, which keeps them, and answers success with "skipped":"firmware-edits".
+# The marker is written as for any success, so GET /api/ready answers, and one line says the edits were kept. With no
+# edits the route installs as it did.
 
 API="http://127.0.0.1:${CONTROL_PANEL_PORT:-7778}"
 MARKER="${FIRMWARE_ON_BOOT_MARKER:-/var/lib/brainstorm/firmware-on-boot.installed}"
@@ -72,9 +78,14 @@ for ((try = 1; try <= TRIES; try++)); do
           ;;
       esac
       echo "[firmware-on-boot] installing firmware $VERSION (try $try)"
-      RESULT="$(curl -s --max-time 900 -X POST -H 'Content-Type: application/json' -d '{}' "$API/api/firmware/install" || true)"
+      RESULT="$(curl -s --max-time 900 -X POST -H 'Content-Type: application/json' -d '{"keepFirmwareEdits":true}' "$API/api/firmware/install" || true)"
       case "$RESULT" in
-        '{"success":true'*) printf '%s' "$VERSION" > "$MARKER" ;;
+        '{"success":true'*)
+          printf '%s' "$VERSION" > "$MARKER"
+          case "$RESULT" in
+            *'"skipped":"firmware-edits"'*) echo "[firmware-on-boot] kept the owner's firmware edits: ran lifecycle seed-firmware alone, not the older install" ;;
+          esac
+          ;;
         *) echo "[firmware-on-boot] the install did not finish, trying again" ;;
       esac
       ;;

@@ -17,6 +17,9 @@
  *                                        (ADR tapestry-explorer-change/0019 Decision 2)
  *   lookedAfterElsewhere(read, facts)    whether another operation looks after the node (X.changedElsewhere), which
  *                                        theNode refuses and the rule's guard leaves to it (Amendment 2, item 3)
+ *   keyOf(header, concept)               the key a concept files its elements' section under: its header's, else its
+ *                                        JSON's; _locks.js judges a concept by it as theConcept does (ADR
+ *                                        concept-sets-workspace/0002 Decision 4)
  *   theConcept(read, key, { add, nodeIsHeader })  the concept, its header, key and superset; refuses unknown-concept,
  *                                        reserved-key, no-superset and, for an add or a header's removal, made-elsewhere
  *                                        (Decision 3; ADR 0049 Decision 2)
@@ -85,7 +88,7 @@ const MADE_ELSEWHERE_REMOVE = Object.freeze({ code: 'made-elsewhere', status: 40
 const MADE_ELSEWHERE_FROM_CONCEPT = Object.freeze({ code: 'made-elsewhere', status: 409, when: `${MADE_ELSEWHERE_MEMBER}. Also a concept header taken out of a concept whose elements another operation makes: the concept-header concept, which a header leaves only with its concept (graph delete-concept), and the core-node concepts (graph create-concept), set (graph create-set), property (graph add-property) and graph rule (the rulebook); the refusal names concept` });
 const UNREADABLE_JSON = Object.freeze({ code: 'unreadable-json', status: 409, when: "A node whose JSON can't be read: json tags that differ, JSON that doesn't parse, an LMDB entry that is missing, JSON that isn't an object, or sections kept beside another author's letter (tapestryOwnSections) that aren't JSON of an object; nothing could be checked or changed" });
 const NAME_IN_USE = Object.freeze({ code: 'name-in-use', status: 409, when: "A node whose author is one of the instance's own keys, added to a concept where another of the instance's own elements, its assistant's or its owner's, has the node's name, without regard to case, or sits at the address the name gives: the element create-element would answer for the name; the refusal names it" });
-const FIRMWARE_MEMBERSHIP = Object.freeze({ code: 'firmware-membership', status: 409, when: "A membership firmware made, which the installed-firmware list names, or, while firmware has no list, one firmware may have made; a firmware reinstall would make it again, so it changes through lifecycle seed-firmware; the refusal names the list" });
+const FIRMWARE_MEMBERSHIP = Object.freeze({ code: 'firmware-membership', status: 409, when: `A membership firmware made, which the installed-firmware list names, or, while firmware has no list, one firmware may have made; a firmware reinstall would make it again, so it changes through lifecycle seed-firmware; the refusal names the list; ${require('./_firmwareSafety').LOCK_WHEN}` });
 const AUTHOR_CLAIM = Object.freeze({ code: 'author-claim', status: 409, when: "A membership another author's letter claims: its z tag names the concept, or its n tag names the set, which the instance records as theirs and the next import would make again; whether it counts is decided per point of view; the refusal names the tag and its author" });
 const OTHER_CONCEPT = Object.freeze({ code: 'other-concept', status: 409, when: "A call that would also take the node out of a concept it didn't name: one whose superset is under the named concept's class thread, or that shares a set with it; the refusal names that concept and the link's start, and says how to go on: take the node out of that concept instead, or unlink the two (graph unlink-set)" });
 // Each operation's own not-installed and no-superset (ADR 0022 Amendment 2, item 7), with create-element's codes and statuses.
@@ -149,10 +152,13 @@ const say = {
     const how = typeof other.name === 'string' && other.name.toLowerCase() === String(name).toLowerCase() ? `has the name ${JSON.stringify(other.name)}` : `sits at the address the name ${name} gives, ${other.uuid}`;
     return `In ${X.conceptLabel(concept)}, whose tapestryKey is ${concept.key}, another of this instance's own elements, ${other.name ? `"${other.name}"` : 'one'} (${other.key}), ${how}: adding ${labelOf(facts)} would leave two of the instance's own elements of one name in one concept, and graph create-element would find that one for the name. Nothing changed. Rename one of them first (graph update-node), or merge the two (graph merge-nodes, to come).`;
   },
+  // Said only while firmware safety is on, so it ends with the line on how firmware opens (ADR
+  // firmware-safety-switch/0002 § 2).
   firmwareMembership(facts, made) {
+    const { SAFETY_LINE } = require('./_firmwareSafety');
     const u = require('../../../lib/installedFirmware').unlisted();
-    if (u && made.what === u.message) return `${labelOf(facts)}'s membership may be firmware's own: ${made.what} So it isn't taken out. Nothing changed.`;
-    return `${labelOf(facts)}'s membership is firmware's own: it comes from ${made.what}. Firmware's memberships stay as firmware made them, and a firmware reinstall would make this one again, so it isn't taken out. Nothing changed. Firmware changes through lifecycle seed-firmware.`;
+    if (u && made.what === u.message) return `${labelOf(facts)}'s membership may be firmware's own: ${made.what} So it isn't taken out. Nothing changed. ${SAFETY_LINE}`;
+    return `${labelOf(facts)}'s membership is firmware's own: it comes from ${made.what}. Firmware's memberships stay as firmware made them, and a firmware reinstall would make this one again, so it isn't taken out. Nothing changed. Firmware changes through lifecycle seed-firmware. ${SAFETY_LINE}`;
   },
   authorClaim(facts, claim) {
     return `${labelOf(facts)}'s membership is its author's claim: their letter, ${claim.address}, signed by ${claim.author}, names ${claim.value} in its ${claim.tag} tag. The instance records an author's claims as theirs, and a firmware reinstall, or the next import of their letter, would make the membership again; whether it counts is each point of view's call, when the graph is read. Nothing changed.`;
@@ -673,6 +679,6 @@ module.exports = {
   UNKNOWN_NODE, TAG_NODE, MADE_ELSEWHERE_ADD, MADE_ELSEWHERE_REMOVE, MADE_ELSEWHERE_FROM_CONCEPT, UNREADABLE_JSON, NAME_IN_USE, FIRMWARE_MEMBERSHIP, AUTHOR_CLAIM, OTHER_CONCEPT,
   NOT_INSTALLED_ADD, NOT_INSTALLED_REMOVE, NO_SUPERSET_ADD, NO_SUPERSET_REMOVE,
   NODE, CONCEPT_KEYS, LETTERS, MENDS,
-  say, nodeOf, keysOf, keptIn, theNode, memberRefusal, isHeaderHit, lockOrder, lookedAfterElsewhere, theConcept, anchorOf, sectionFields, readNode, tagsOf, jsonOf, jsonFrom, jsonRead, nodesWithJson,
+  say, nodeOf, keysOf, keptIn, theNode, memberRefusal, isHeaderHit, lockOrder, lookedAfterElsewhere, keyOf, theConcept, anchorOf, sectionFields, readNode, tagsOf, jsonOf, jsonFrom, jsonRead, nodesWithJson,
   isElementLink, waysIn, reaches, firmwareMembership, authorClaim, relationshipEvents, ownLetters,
 };

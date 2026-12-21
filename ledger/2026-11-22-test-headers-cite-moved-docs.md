@@ -21,4 +21,6 @@ Fix shape: a one-time sweep that rewrites each dead path whose `done/` form exis
 the close-out step could rewrite the moved epic's own paths under `test/`, or a harness-lint check could report a dead
 header path (a harness change, with a CHANGELOG row).
 
+**Seen again, 2026-12-20 (book `node-reduction-checklist`, audit § 5).** Epic `node-reduction`'s folders moved under `done/`. Five test files' headers now cite 11 pre-move paths: `test/operations/catalog-counts.test.js:61`, `test/operations/graph/check-reduction-readiness.test.js:6-8`, `test/tapestry-explorer-advanced.test.js:23`, `test/tapestry-explorer-node-reduction.test.js:10-12` and `test/tapestry-explorer-reduction-lib.test.js:7-9`. Each resolves once `done/` is inserted. No suite reads them.
+
 **Pointer:** `test/gate-side-by-side.test.js:5–7`; `test/ci-test-job.test.js:4`; `engineering-team/workflows/5-review.md` § Epic close-out.

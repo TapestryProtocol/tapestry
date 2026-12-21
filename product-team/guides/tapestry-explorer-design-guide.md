@@ -30,9 +30,11 @@ This guide tells a builder how the Explorer looks and how it behaves. The first 
 
 **Where the screens are.** The design step drew 111 screens in its third round. They stand on one page of the design canvas: https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#page-round3. The canvas itself opens at https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm. A screen has a canvas name, such as R3-Concepts, and this guide links a screen by that name: https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Concepts. A link of the form https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#play-R3-Concepts plays a journey from that screen. The section "Screen inventory" links every screen.
 
+**The second picture of a graph.** "Concept headers only" has no screen on the canvas. Its screens stand on one clickable page beside this guide, [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html), with a strip of fifteen states, Light and Dark, at 1440 and 760 px (PRD D68). The page is laid out from a saved read of the owner's instance on 2026-12-19. Its entry under "Pictures" says how the picture looks, and B22 how it behaves.
+
 **The version engineering keeps.** The owner reviewed round 3 on 2026-12-11 (PRD D57). Engineering keeps version 1796823049-08f2 of the canvas, the version round 3 was saved as on 2026-12-09. The folder [tapestry-explorer-wireframes](./tapestry-explorer-wireframes/README.md) beside this guide holds that version's 111 screens and the canvas's layout file, unchanged. Twelve screens are behind this guide and the words file, and each says so on its line in "Screen inventory": eleven draw the old words of RL2, and R3-WordNoConcept draws a reading that PRD D53 replaced. Where a screen and this guide differ, this guide binds.
 
-**Where the words are.** The words file of this guide stands beside it and holds the exact words of every label, sentence and accessible name. Each stands under a string id: letters and a number, such as X124 or TL1. The strings L1 to L25 give words to pieces and states that had none, and they are words of the Explorer like every other string. This guide cites a string by its id and quotes it where a builder needs the words at hand. Where a quoted string and the words file differ, the words file binds.
+**Where the words are.** The words file of this guide stands beside it and holds the exact words of every label, sentence and accessible name. Each stands under a string id: letters and a number, such as X124 or TL1. The strings L1 to L30 give words to pieces and states that had none, and they are words of the Explorer like every other string. This guide cites a string by its id and quotes it where a builder needs the words at hand. Where a quoted string and the words file differ, the words file binds.
 
 **Handles.** The later sections define the page types P1 to P15 and the behaviors B1 to B35. Each behavior stands once, in full, under its number, and a builder builds from these. The entries below cite them by those handles. The section "Visual identity" defines the visual decisions V1 to V25.
 
@@ -164,7 +166,7 @@ One accent serves every control. Success and error are the only other colors. Th
 | The accent, `--text-link` | `#7237ff` | `#a78bfa` | Every link and text button, the edge of an outlined control, the selected outline and the focus outline. |
 | The accent as a fill, `--brand-primary` | `#7237ff` | `#7237ff` | The fill of the one filled button of a page, with a white label. |
 | Hairline, `--border-hairline` | `#d6d9db` | `#2a3441` | The edge of a card, the line between table rows, the edge of a square tag. Decoration only. |
-| Selection tint, `--tone-brand-bg` with the edge `--tone-brand-border` | `#eef2ff` and `#c7d2fe` | 10% and 25% of `rgb(99 102 241)` | The selected row of a table, the row in view in the list panel, the marked search result, the kind a reader points at in the graph picker. Always on a card. |
+| Selection tint, `--tone-brand-bg` with the edge `--tone-brand-border` | `#eef2ff` and `#c7d2fe` | 10% and 25% of `rgb(99 102 241)` | The selected row of a table, the row in view in the list panel, the marked search result, the kind a reader points at in the graph picker, and in the picture "Concept headers only" the cards that a selected count stands for. Always on a card. |
 | Success, `--tone-emerald-bg`, `--tone-emerald-text`, `--tone-emerald-border` | `#ecfdf5`, `#047857`, `#a7f3d0` | 10% of `rgb(16 185 129)`, `#6ee7b7`, 25% of the same | The Passes pill, and nothing else. |
 | Error, `--tone-red-text`, `--tone-red-bg`, `--tone-red-border` | `#b91c1c`, `#fef2f2`, `#fecaca` | `#fca5a5`, 10% of `rgb(239 68 68)`, 25% of the same | The Fails pill and the failure panel, and nothing else. |
 | Warning | none | none | The first version uses no warning color. |
@@ -993,6 +995,7 @@ Each panel of this group is a floating card. One floating thing is open at a tim
 - **Visual:** A floating card under the account button, 320 px wide, with the stacking order 50. Its groups stand one under another with a 1 px `--border-hairline` line between them. The head of a group is `body-small` at semibold weight. Each entry is a link 44 px high. Top to bottom:
   1. the reader's role as text: "Owner" or "Admin". The screens show no name, no picture and no key;
   2. "Searching as", with the two choices "House" and "My WoT", and under them the caption X6;
+     On the Explorer only, the group "Firmware safety" follows, with its switch (A12.15; see "Firmware safety, and firmware's own items (A12.15)");
   3. the personal links;
   4. the destination links. "Explorer" is the page in view, so it is plain text, and it tells assistive technology that it is the current page;
   5. the account links;
@@ -1000,7 +1003,7 @@ Each panel of this group is a floating card. One floating thing is open at a tim
   7. the last links, which end with "Settings" and "Sign out".
 
   Words stand where the product's menu has pictograms. In the narrow layout the menu starts with the instance's web address in `mono` and the link to the terms panel. With every entry the menu is 1,076 px high. The identity header at the top of the menu is the product's own. The screens show the role alone there because the canvas is public, and the product shows what its own menu shows. The owner confirmed this reading on 2026-12-11 (call 89).
-- **Behavior:** B1 lists every entry, and the entries keep the product's spelling. The account button opens the menu and Esc closes it. "Explorer" is the one new entry. It stands after "Tapestry Dashboard", and only an instance's owner or an admin sees it. "Searching as" changes nothing in the Explorer, and the caption X6 says so.
+- **Behavior:** B1 lists every entry, and the entries keep the product's spelling. The account button opens the menu and Esc closes it. "Explorer" is the one new entry. It stands after "Tapestry Dashboard", and only an instance's owner or an admin sees it. "Searching as" changes nothing in the Explorer, and the caption X6 says so. The group "Firmware safety" (CH320) is the Explorer's one setting in the menu: the owner turns firmware safety on and off there, and an admin sees its state.
 - **Empty / loading / error:** None. The words of the menu are fixed.
 
 ### Stored JSON
@@ -1045,29 +1048,29 @@ A picture is one box of a fixed size in px, the host, with every element placed 
 
 - **A node is a card with its name and its role.** No shape carries meaning alone.
 - **A line is a chain of straight segments.** Each segment runs across or down through a gap. No line is diagonal, no line curves, and no line crosses a card.
-- **Solid and dashed mean two things.** A solid line with a filled head is a relationship that the graph holds, with its type in `mono` beside it. A dashed line with no head is a join between two concepts.
+- **Solid and dashed mean two things.** A solid line with a filled head is a relationship that the graph holds, with its type in `mono` beside it. A dashed line with no head is a join between two concepts. The picture "Concept headers only" is the one exception: there solid, dotted and dashed name its three kinds of line, and every line carries a head (see its entry).
 - **Gaps are wide enough to read.** A gap is 48 px or wider. It is 96 px where a line runs. Where a label stands, it is the width of the label plus 16 px.
 - **The order inside the host is fixed:** every line, then every node card, then every line label, then every own-concept button, then every line target.
 - **A picture always stands on a card,** and it holds no motion.
 
-Four pieces build any picture: the node card, the line, the line label and the line target. The own-concept button belongs to the picture of a graph. Four layouts place them: the picture of a graph, the tree, the main picture of a concept, and Fit all.
+Four pieces build any picture: the node card, the line, the line label and the line target. The own-concept button belongs to the picture of a graph, and the count on a card to the picture "Concept headers only". Five layouts place them: the picture of a graph, the tree, the main picture of a concept, Fit all, and "Concept headers only".
 
 #### Picture card
 
 - **Source:** hand-built from tokens, with the values of the design system's Card.
 - **Screen:** [R3-PhysicsPicture](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-PhysicsPicture), and [R3-DarkPhysicsPicture](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-DarkPhysicsPicture) in Dark.
 - **Visual:** The card holds four things, top to bottom.
-  1. **The head:** the title in the class `h4`. On the whole graph the line X185 stands under it. On a concept's page a row of three choice links stands under it: "Main", "Property tree" and "Set tree" (X179).
+  1. **The head:** the title in the class `h4`. On a graph's picture two choice links stand under it, "Concepts with their supersets" and "Concept headers only" (X248), as text links 44 px high, the one in view plain and semibold. Under them stands the line of the picture in view: X185 on the whole graph in "Concepts with their supersets", X249 in "Concept headers only". On a concept's page a row of three choice links stands under the title: "Main", "Property tree" and "Set tree" (X179).
   2. **The filter row:** a filter box that filters by name. A concept's pictures have no filter row.
-  3. **The scroll box:** a named region that takes focus, with the host inside it. Its name says which picture it holds: "Picture of {name}" (L8). Its padding is `--space-4` at 1440 px and `--space-10` at 760 px. For the whole graph at reading size the box is 640 px high and no higher, and it scrolls. Every other picture shows whole.
+  3. **The scroll box:** a named region that takes focus, with the host inside it. Its name says which picture it holds: "Picture of {name}" (L8). Its padding is `--space-4` at 1440 px and `--space-10` at 760 px. For the whole graph at reading size the box is 640 px high and no higher, and it scrolls. Every other picture shows whole. In "Concept headers only" a picture wider than the box scrolls sideways (its entry).
   4. **The foot**, which holds five things in this order:
-     - the legend, a list with a sample of a solid line and of a dashed line (X182). The sample lines take `--text-muted`;
+     - the legend, a list with a sample of a solid line and of a dashed line (X182). The sample lines take `--text-muted`. In "Concept headers only" the legend holds a sample of each of its three lines with a head, then one more item (X250);
      - the sentence on moving, zooming and selecting (X181);
      - the text buttons "Zoom in", "Zoom out", "Fit all" and "Reading size" (X180);
-     - on a graph's picture, the heading "Relationship types" (L9) and the relationship types as choice buttons in `mono` (X186);
-     - the line that names the table with the same content (X188).
+     - on a graph's picture, the heading "Relationship types" (L9) and the relationship types as choice buttons in `mono` (X186, or X251 in "Concept headers only");
+     - the line that names the table with the same content (X188, or X263 in "Concept headers only").
 - **Behavior:** Selecting a node or a line opens the preview panel on it (B14). Tab moves through the nodes in name order and then through the lines. Scroll zooms only after the picture has focus. Before that the page scrolls. Of "Fit all" and "Reading size", the one in use is plain text in `--text-body` and tells assistive technology that it is current. The other is a text button. On the canvas it is a link to the screen that draws the other state.
-- **Empty / loading / error:** While the Explorer reads, the head stays. The caption (X189) stands over three bars, each 312 by 16 px, in the place of the filter row, the scroll box and the foot. After a failure the failure panel stands in the card under the head (X45). With nothing to draw, the nothing-to-show block stands under the head with its link. A tapestry that lists no concept reads X190. A Property tree with only a primary property reads X120, with "Open Properties".
+- **Empty / loading / error:** While the Explorer reads, the head stays. The caption (X189) stands over three bars, each 312 by 16 px, in the place of the filter row, the scroll box and the foot. After a failure the failure panel stands in the card under the head (X45, or X262 in "Concept headers only"). With nothing to draw, the nothing-to-show block stands under the head with its link. A tapestry that lists no concept reads X190. A Property tree with only a primary property reads X120, with "Open Properties".
 
 #### Node card
 
@@ -1089,7 +1092,7 @@ Four pieces build any picture: the node card, the line, the line label and the l
   5. A line takes `--text-muted`, and a selected line takes `--text-link`. On the design canvas the four values stand as literals: `#66707f` in Light and `#a1a1aa` in Dark, and `#7237ff` and `#a78bfa` for a selected line. These literals are a limit of the design canvas. See "Gaps in the design system".
   6. Each line has one accessible name, on its last segment. The name says what the line joins and by which relationship, in the words of the cards. A solid line takes the RT sentence of its type, with the names filled and no bold. No picture of the first version draws a solid line whose type has no RT sentence. A dashed line reads "{a} and {b} are joined through a property or a set." (L10). Every other segment hides from assistive technology. A tree is the one exception: its trunk hides, and each child's own segment carries the name, whichever end the head is on.
   7. Lines may cross at right angles. No segment lies on another, except where lines share the stub into one edge of a card. No segment touches a card except at its own two ends. No segment passes under a label, an own-concept button or a line target.
-- **Behavior:** A line is a drawing. A reader cannot press it. Its line target makes it selectable. One dashed line stands for every property and every set that joins the same two concepts, and its preview lists each.
+- **Behavior:** A line is a drawing. A reader cannot press it. Its line target makes it selectable. One dashed line stands for every property and every set that joins the same two concepts, and its preview lists each. The picture "Concept headers only" keeps rules 1 and 2, keeps rules 5 and 7 with the exceptions its entry names, and changes the others.
 - **Empty / loading / error:** None.
 
 #### Line label
@@ -1112,9 +1115,17 @@ Four pieces build any picture: the node card, the line, the line label and the l
 
 - **Source:** hand-built from tokens.
 - **Screen:** [R3-GrokBotPropertyTree](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-GrokBotPropertyTree) shows a relationship selected.
-- **Visual:** A clear control, 44 px high, with the accessible name of its line and no words. On a line with a label of its own, the target lies over the label, with the label's left edge and width. On a line with no label, the target is 44 by 44 px. It is centered on the middle of the line's main segment, the one that runs farther than the others. Where it would touch a card, a label, another target or another line, it moves along that segment in steps of 48 px, first toward the segment's start and then toward its end. A segment starts at the end that the line reaches first. In a tree the target of a child's line lies on the segment that enters the child, and the shared trunk has none. The target comes last in the host.
+- **Visual:** A clear control, 44 px high, with the accessible name of its line and no words. On a line with a label of its own, the target lies over the label, with the label's left edge and width. On a line with no label, the target is 44 by 44 px. It is centered on the middle of the line's main segment, the one that runs farther than the others. Where it would touch a card, a label, another target or another line, it moves along that segment in steps of 48 px, first toward the segment's start and then toward its end. A segment starts at the end that the line reaches first. In a tree the target of a child's line lies on the segment that enters the child, and the shared trunk has none. The target comes last in the host. The picture "Concept headers only" places its targets by a rule of its own (its entry).
 - **Behavior:** A reader selects a line through its target, and Tab reaches each target after the nodes. Selecting opens the preview panel on the line.
 - **Empty / loading / error:** None.
+
+#### Count on a card
+
+- **Source:** hand-built from tokens. It belongs to the picture "Concept headers only".
+- **Screen:** [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html), state 1 (two counts), state 4 (word's count selected) and state 5 (a card's own-line button selected).
+- **Visual:** Under the role caption of a node card, one row for each count the card carries. A count is a text button in `body-small`, 36 px high, in `--text-link`: X252 for lines that leave the card's concept, X253 for lines that arrive at it. Under a count that names what it leaves out stands one line in `caption` and `--text-muted`: X254 or X256 when 5 or fewer concepts in view are left out, or X255 or X257 when none is. The names may run to two lines, so that line takes 32 px. A count with more than 5 concepts left out has no such line. Leaving counts come first, then arriving ones, each in the order SUBSUMES, HAS_INSTANCE, PROVIDES_VALUES_FOR. A card whose concept provides values for itself carries the text button X184 under them, as in the picture of a graph, and a card whose concept has itself as an instance carries the text button X258. Each is in `caption`, 36 px high. The card grows by each row it holds, and the rest of the card is as the node card entry says.
+- **Behavior:** A count is a toggle button. Its accessible name is the card's concept and then its words (L27). Selecting it gives the cards it stands for the selection tint, `--tone-brand-bg` with the edge `--tone-brand-border`, mutes every other card but its own, and opens the preview panel on the count (B14). The pressed count turns semibold in `--text-body`. X258 and X184 are toggle buttons too, with the accessible names L28 and L24. Selecting one opens the preview panel on the relationships behind it. When a reader unpresses a kind in the foot, that kind's counts, the lines of names under them and its own-line buttons hide, and the card keeps its size and its place.
+- **Empty / loading / error:** None of its own. The picture card holds the states.
 
 #### Picture of a graph
 
@@ -1163,9 +1174,29 @@ Four pieces build any picture: the node card, the line, the line label and the l
   | The filter matches it | `--text-link` | none |
   | Selected | `--text-link` | 2 px `--text-body` |
 
-  The colors are tokens, so the plot follows Dark with no literal. The three looks differ in lightness. The name of the selected concept stands in a band of 24 px under its mark. The plot draws no line, and its marks are no controls. It has one accessible name that says what it shows: "All {n} concepts of {name}, drawn small" (L11).
-- **Behavior:** Fit all is the second state of the whole graph's picture. "Fit all" and "Reading size" switch between the two. The picture opens at reading size. The owner confirmed that call on 2026-12-11 (call 48).
+  The colors are tokens, so the plot follows Dark with no literal. The three looks differ in lightness. The name of the selected concept stands in a band of 24 px under its mark. The plot draws no line, and its marks are no controls. It has one accessible name that says what it shows: "All {n} concepts of {name}, drawn small" (L11). The picture "Concept headers only" has a Fit all of its own, which draws its lines (its entry, PRD D72).
+- **Behavior:** Fit all is the second state of the whole graph's picture "Concepts with their supersets". "Fit all" and "Reading size" switch between the two. The picture opens at reading size. The owner confirmed that call on 2026-12-11 (call 48).
 - **Empty / loading / error:** None of its own. The picture card holds the states.
+
+#### Concept headers only
+
+- **Source:** hand-built from tokens. It is a layout of the node card, the line, the line target and the count on a card. It draws no line label.
+- **Screen:** [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html): the whole graph at reading size in states 1 to 5, at Fit all in states 6 and 7, filtered in state 8, with a kind hidden in state 9, the tapestries bot team and physics in states 10 and 11, and a tapestry with no line at all in state 12, a sample. Each state has Light and Dark, and 1440 and 760 px.
+- **Visual:**
+  - **Cards.** One node card for each concept header in the graph in view, with its role "concept header" (X183). The picture draws no superset, set, property or element. A card is 72 px high, and more with each row of counts and buttons it holds (Count on a card). A card's top stands on its row's top.
+  - **Three kinds of line.** Each line joins two cards and runs from the concept that does it to the other. The kind shows in the dash and the direction, never in color alone (PRD D70). SUBSUMES is solid. HAS_INSTANCE is dotted, dashes of 2 px with gaps of 4 px. PROVIDES_VALUES_FOR is dashed, dashes of 6 px with gaps of 6 px. Every line carries a filled head on its last segment, which points at the concept the line runs to and is never dashed. Its tip stops 1 px short of that card. Every line takes `--text-muted` at 2 px. Lines rules 1 and 2 hold as they stand. Rule 5 holds, and while a concept is selected the lines it does not light take `--border-hairline`. Rule 7 holds, except that a line target may lie over another line where the lanes leave no room (the line target, under Behavior).
+  - **Where a line meets a card.** SUBSUMES and HAS_INSTANCE run down, from the bottom edge of the card above to the top edge of the card below. SUBSUMES leaves and enters at a third of the card's width from its left edge, and HAS_INSTANCE at two thirds. PROVIDES_VALUES_FOR runs sideways, from the middle of a side edge to the middle of the side edge of the other card that faces it. Where the two cards stand in one column, it runs from the right edge of one to the right edge of the other, through the gutter on their right. Lines of one kind that leave one card share one trunk until they part, and so do lines of one kind that arrive at one card. On a side edge that carries PROVIDES_VALUES_FOR lines running both ways, a line that runs right there meets the edge at a third of the card's height, and a line that runs left there at two thirds, so that no stub lies on another. So where two such lines join the same two cards, one each way, the line from the card on the left stands at the upper third at both ends and the other at the lower third (PRD D77).
+  - **Groups.** Cards that the picture's lines join, directly or through other cards, form a group, and each group is laid out on its own. Here and in the families only the lines the picture draws count: a line that a count folds counts for neither. The group that holds a count stands first, then the others from the largest down, and two of a size in the name order of their first concept. Groups fill rows from the left, each row no wider than the widest group, with 48 px between two groups beyond the gutters at their edges.
+  - **Families inside a group.** A card hangs under one parent: the first concept, in name order, that subsumes it by a line the picture draws, or else the first that has it as an instance by one. A family is a parent with every card that hangs under it, drawn as a tree: a card stands centered over its children, which stand in a row under it in name order. A family that provides values for another stands to its left, as does a family with a card that another family's card hangs under through any vertical line. Where those rules make a loop, as when two families provide values for each other, the picture drops the order that closes it and keeps the order of the rest, and every line that runs against the kept order runs right to left. Families with the same place stand one under another, the one holding a count first, then the larger. Every card stands below each concept that subsumes it or has it as an instance by a line the picture draws.
+  - **Gutters and lanes.** Cards stand in columns and rows of cells. Lines run in the gutters between them, in lanes 16 px apart, and turn only at right angles. A gutter is 96 px wide or high, or 16 px for each lane it holds plus 16 px where that is more. The gutters at a group's edges are 48 px. In a gutter, a line's lanes fill from the side of the card it turns into. Where a line leaves a card's side and another arrives at the facing card's side at the same height, the leaving line takes the lane nearer its own card, so that the two never share a stub.
+  - **The band.** Cards with no line of their own once the counts fold stand last, in a band under the groups, in name order, 48 px apart, five to a row, or one row of all of them when there are fewer (PRD D77). A hairline rule spans the picture 48 px under the groups when the picture draws any line. The band's heading X259 stands 16 px under the rule in `body-small` semibold, and the caption X260 under it in `caption` and `--text-muted` when a count folds any lines. The cards start 72 px under the rule.
+  - **Size.** The host is as wide as its widest row of groups, and never narrower than the band: 48 px and then 360 px for each card in its widest row, which makes 1848 px with five. On the owner's instance on 2026-12-19 the whole graph was 5304 by 3856 px, and the box scrolls both ways. A tapestry's picture has no height limit, as the picture card says, and scrolls sideways only where it is wider than the box. On 2026-12-19 the tapestry bot team was 1224 by 456 px, and the tapestry physics 816 by 444 px.
+- **Behavior:** B22 gives how the picture behaves.
+  - **Selecting a concept** lights its lines: each turns `--text-link` at 3 px and lies over the rest, and every other line turns `--border-hairline`. Every card that no lit line joins draws its name in `--text-muted`. Selecting a line lights that line alone, and its two cards stay as they are. A count lights nothing and tints the cards it stands for (Count on a card).
+  - **The line target** of each line is 44 by 44 px, as the line target entry says, with its center on a segment of its line. The lines take their places in the order Tab reaches them (B22). A target tries the line's segments from the longest down, and its first and last segments only after the others where the line has three or more, so a line of one segment carries its target on that segment. On each segment it starts at the middle and moves toward the segment's start and then toward its end, in steps of 48 px. Where no segment gives it a place in steps of 48 px, it tries them all again, in the same order, in steps of 4 px. The first place that touches no card, no other target and no other line wins; failing that, the first that touches no card and no other target. Lanes stand 16 px apart, so in a busy gutter a target lies over the lines beside its own. Where no place is left, an earlier target in its way moves to its next place that leaves room. Its accessible name is L26.
+  - **Fit all** shows the same layout, scaled down to the width of the box and never above its own size. Every card is a mark of its own size and place, with the three looks of the Fit all entry, and every line shows, 1 px wide, with no head. A lit line is 2 px in `--text-link`. The name of the selected concept stands in a band of 24 px under its mark, in `caption` size. The plot is one image, its marks and lines are no controls, and its accessible name is L29 (PRD D72).
+  - **With no line at all**, the band holds every card and its heading reads X261 in the place of X259, with no rule over it (PRD D74).
+- **Empty / loading / error:** None of its own. The picture card holds the states, with X262 for a failure.
 
 ### The four reused parts
 
@@ -1220,7 +1251,7 @@ A builder makes each of these four parts once, and every page that needs one mou
   4. "Open", the link twin of the filled button. It is the one filled control of the page.
 
   A preview that lists several relationships gives each one a row with its sentence and a link 44 px high. The panel holds no table, no picture, no JSON viewer, no second filled control and no tabs. At 760 px it floats over the page at the right, as the list panel does at the left.
-- **Behavior:** B14 gives the panel and what a preview holds for each kind of thing. The panel opens from "Preview" on a row, or when a reader selects a node or a line in a picture. "Open" leads to the page of the thing (X194). The preview of a dashed join has "Close" and no "Open", and each of its rows links to the page of one relationship. That link reads the property's name, as in "project". The panel closes on any move to another page.
+- **Behavior:** B14 gives the panel and what a preview holds for each kind of thing. The panel opens from "Preview" on a row, or when a reader selects a node or a line in a picture. "Open" leads to the page of the thing (X194). The preview of a dashed join has "Close" and no "Open", and each of its rows links to the page of one relationship. That link reads the property's name, as in "project". In "Concept headers only" the preview of a line, of a count and of an own-line button also has "Close" and no "Open". A line's rows each link to one relationship's page, and the link reads the type as stored, in `mono`, with the accessible name L30. The panel closes on any move to another page.
 - **Empty / loading / error:** While the Explorer reads, "Close" stays and the caption (X195) stands over three bars: 160, 286 and 240 px wide, each 16 px high. After a failure the failure panel stands under "Close" with X43 and "Try again". The panel has no empty state.
 
 #### Graph picker
@@ -1359,6 +1390,7 @@ The account menu is the product's own menu. Its entries keep the product's spell
 
 1. the identity header. On the canvas it shows the role, "Owner" or "Admin", and nothing else: no name, no picture, no key;
 2. "Searching as", with two choices: "House" and "My WoT". Under it, on the Explorer only, stands the caption X6: "The Explorer shows everything this graph holds, whichever you choose.";
+   On the Explorer only, the group "Firmware safety" follows: its switch, the line under it, and for an admin the line that only the owner can change it (CH320 to CH322; design addition, 2026-12-20);
 3. seven personal links: "My Profile", "My Assistant's Profile", "My Treasure Map", "My Assistants", "My Trusted Agents", "Dictionaries", "Dictionary";
 4. the destination links: "Brainstorm Landing Page", "Tapestry Dashboard", "Explorer", "Legacy Dashboard", "Reading Views (experimental)". "Explorer" is the one new entry. It sits after "Tapestry Dashboard", and only an instance's owner or an admin sees it;
 5. two account links: "Account Setup", "Assistant Management";
@@ -1463,7 +1495,11 @@ Both panels are closed on an address opened fresh, and neither is part of the ad
 | a placeholder | "Stands for" |
 | a pair selected in a graph's picture | the same as a concept |
 | a dashed line selected in a graph's picture | each relationship behind the line, one row each: its plain sentence and a link to its page. Inside a tapestry each row adds one line of X187 |
-| the button "Takes values from itself" (X184), selected | each property, one row each, with its plain sentence |
+| the button "Takes values from itself" (X184), selected | each property, one row each, with its plain sentence. In "Concept headers only" the button's accessible name L24 is the title, and each property is a link |
+| a concept selected in "Concept headers only" | the same as a concept, then the block "Its lines in this picture" (X265): a label for each kind of line the concept has, leaving and arriving, with the names of the concepts at the other end, each a link. Where a count folds that kind, X267 stands in the place of the names. With no line, X266 |
+| a line selected in "Concept headers only" | the title X264, the line's plain sentence (RT14 to RT17), then "Behind this line" (X268): each relationship that makes the line, one row each, with its type as a link and its plain sentence (RT1 to RT4). For SUBSUMES that is each IS_A_SUPERSET_OF on the route, for HAS_INSTANCE the route and its HAS_ELEMENT, for PROVIDES_VALUES_FOR each ENUMERATES. Where several routes make one line, each shows |
+| a count selected in "Concept headers only" | the count's accessible name L27 as the title, the line of names under it where the card shows one, then every concept the count stands for, in name order, one row each, as a link |
+| the button "Has itself as an instance" (X258), selected | the button's accessible name L28 as the title, then each HAS_ELEMENT that makes the line, one row each: its type as a link, named by L30, and its plain sentence (RT4) |
 
 No screen draws the description of the tapestry test ontology in a preview. The stored text is a test string.
 
@@ -1533,6 +1569,8 @@ The sheet R3-Addresses shows each form as one line in mono with the state it ope
 | Advanced | home.tapestry.example/explorer/node/{tapestryKey}?advanced=stored | a word's Stored JSON |
 | a relationship | home.tapestry.example/explorer/relationship/{TYPE}/{tapestryKey}/{tapestryKey} | a relationship's page |
 | the results page in a tapestry | home.tapestry.example/explorer/search?graph={tapestryKey}&q=random+walk | results for “random walk” inside a tapestry |
+
+A graph's Picture tab carries which of its two pictures is in view, as a concept's tab "Pictures" does. "Concept headers only" adds `picture=headers` to the tab's address, and an address with no picture opens "Concepts with their supersets". The sheet R3-Addresses draws no line for it.
 
 ### The trail
 
@@ -1668,7 +1706,7 @@ Screens: R3-AdvancedNeo4j, R3-AdvancedTagNode, R3-StoredToday, R3-StoredBuiltGon
 - No motion. State changes are instant.
 - No one-key shortcut exists. Every action has a visible control.
 - Esc closes a floating thing: a hint, the picker, the search panel, the account menu, the terms panel, the open menu of the switch.
-- The order of focus follows the reading order. In a picture Tab moves through the nodes in name order, then through the lines.
+- The order of focus follows the reading order. In a picture Tab moves through the nodes in name order, then through the lines. In "Concept headers only" a card's counts and own-line buttons follow its name, and the lines follow the cards in the order B22 gives.
 - The browser's Back and Forward follow B24.
 
 ## Page types
@@ -1776,7 +1814,7 @@ Screens: R3-Nodes, R3-NodesLabels.
 
 ### P3 · The whole graph, Picture
 
-Top to bottom: the same head and tabs as P1. Then one card: the line "Select a concept to see its lines to other concepts." (X185), the filter box, the picture, and the picture's foot.
+Top to bottom: the same head and tabs as P1. Then one card: the choice links "Concepts with their supersets" and "Concept headers only" (X248), the line of the picture in view, "Select a concept to see its lines to other concepts." (X185) or "Every line shows. Select a concept to pick out its lines." (X249), the filter box, the picture, and the picture's foot.
 
 **B22 · Pictures.**
 
@@ -1795,7 +1833,7 @@ The picture of a graph:
 - A solid line is a relationship the graph holds: IS_THE_CONCEPT_FOR inside each pair, and IS_A_SUPERSET_OF between two supersets that the picture draws.
 - A dashed line is a join between two concepts: a property of one takes its values from the other, or a set of one sits inside a set of the other. The picture draws a dashed line only where no solid line already joins the two pairs. One dashed line stands for every property and set that joins the same two concepts, and its preview lists each.
 - A property that takes its values from its own concept draws no line. Neither does a set inside another set of the same concept. The pair carries the text button "Takes values from itself · {n} properties" (X184) under the header, and selecting it lists each property in the preview. The button's accessible name is its words and then the header's concept (L24).
-- A concept header with no superset stands alone. Its preview reads "No superset in this graph". The whole graph holds 92 pairs and 6 lone headers.
+- A concept header with no superset stands alone. Its preview reads "No superset in this graph". On the owner's instance on 2026-12-08 the whole graph held 92 pairs and 6 lone headers.
 - The picture draws no superset whose concept header is outside the graph in view.
 - The picture of the whole graph has two states. At reading size the pairs stand in rows of five in name order, the names are readable, and the box scrolls. At "Fit all" every concept is a small mark with no name, and the pairs that match the filter and the selected pair take the accent. "Fit all" and "Reading size" switch between the two.
 - The whole graph opens at reading size. It draws a line between two pairs for the selected pair only. It always draws the line inside each pair.
@@ -1803,6 +1841,27 @@ The picture of a graph:
 - The filter box above the picture filters by name. A pair that does not match keeps its place and turns muted.
 - The foot of a graph's picture lists three relationship types as choice buttons (X186): IS_THE_CONCEPT_FOR, IS_A_SUPERSET_OF, HAS_ELEMENT. The first two open pressed. HAS_ELEMENT opens unpressed. Pressing it draws HAS_ELEMENT from a superset to a concept header directly in it. No screen draws that pressed state.
 - Real cases. The tapestry physics: three pairs; one dashed line, from physics manuscript to physics glossary entry; the button X184 on physics glossary entry and on physics manuscript; physics stub joined to nothing. The tapestry bot team: six pairs; nine dashed lines; the button X184 on grok bot, memory fact and ruling.
+
+The picture "Concept headers only" (PRD D63 to D67, and the design round's answers D68 to D77):
+
+- It is the second picture of a graph's tab "Picture", the whole graph's and a tapestry's alike. The choice links X248 switch between the two pictures, and each picture has its own address (B24). The tab opens on "Concepts with their supersets", the picture above, unchanged. The two pictures share the filter box, the zoom buttons, the foot's order and the preview panel.
+- It draws one card for each concept header in the graph in view, from every author, and lines of three kinds between them: SUBSUMES, HAS_INSTANCE and PROVIDES_VALUES_FOR. The Explorer works out every line from the graph when the picture opens, and reads no stored relationship of these three types (PRD D63).
+  - A SUBSUMES from A to B: A's superset sits above B's through IS_A_SUPERSET_OF, and no other concept's superset lies between them on at least one route.
+  - A HAS_INSTANCE from A to B: B's concept header is an element, through HAS_ELEMENT, of A's superset or of a set under it, and no other concept's superset lies between them on at least one route.
+  - A PROVIDES_VALUES_FOR from A to B: A's superset ENUMERATES a property in B's property tree, or B's JSON Schema node. It has no rule of nearest.
+  - Inside a tapestry, "another concept" means one of the tapestry's own concepts (PRD D66). A concept that the tapestry does not hold does not count as lying between two that it holds.
+- Every line shows at once. The legend says what each kind means in words (X250), and a kind never rests on color alone (PRD D70).
+- A concept that provides values for itself draws no line, and its card carries "Takes values from itself · {n} properties" (X184). A concept that has itself as an instance carries "Has itself as an instance" (X258). On the owner's instance on 2026-12-19 concept header has itself as an instance, and seven concepts provide values for themselves.
+- **Hubs fold** (PRD D65 and D71). The lines of one kind that leave one concept fold into a count on its card when they reach more than a quarter of the concepts in view and at least 10. So do the lines of one kind that arrive at one concept. Both counts look at every line in view, and a line that either end folds is not drawn. A folded count reads X252 or X253. Under it the card names the concepts in view that the count leaves out, when there are 5 or fewer (PRD D73): for SUBSUMES leaving a concept, those not under it at any depth; for SUBSUMES arriving, those not over it at any depth; for the other kinds, those with no such line. On the owner's instance word's card reads "subsumes 61 concepts" and "Not under word: graperank, ruling, web of trust", and concept header's reads "has 91 concepts as instances" and "Every other concept here is an instance of concept header." No arriving count occurs there.
+- The 28 concepts on the owner's instance that have no line of their own once the counts fold stand in the band at the foot, under X259 and X260.
+- Selecting a concept lights its lines and fades the rest, mutes the cards no lit line joins, and opens the preview on the concept. Selecting a line opens the preview on the relationships behind it. Selecting a count tints the cards it stands for and opens its preview. B14 gives what each preview holds.
+- The foot lists the three kinds as choice buttons (X251), all pressed as the picture opens. Unpressing one hides that kind's lines, its counts and its own-line buttons, and every card keeps its place.
+- The filter box mutes the cards that do not match and keeps every card in its place, as in the other picture.
+- "Fit all" keeps the lines (PRD D72). "Fit all" and "Reading size" switch between the two states, and the picture opens at reading size.
+- Tab moves through the cards in name order: a card's name, then its counts, then its own-line buttons. Then it moves through the lines, ordered by the name of the concept each runs from, then by kind, SUBSUMES, HAS_INSTANCE, PROVIDES_VALUES_FOR, then by the name of the concept it runs to.
+- Its states are those of every picture (B34): X189 while it reads, X262 when it fails, X190 for a tapestry that lists no concept. With concepts and no line at all, every card stands under X261 (PRD D74).
+- Reading: the reads start from the concept headers and never scan the whole graph. On a graph with millions of elements the HAS_INSTANCE read starts from the HAS_ELEMENT that arrives at each concept header. The whole picture answers within the 2 seconds of PRD D60 on a graph of staging's size, measured before review.
+- Real cases on 2026-12-19. The whole graph: 92 cards, 27 SUBSUMES, 9 HAS_INSTANCE and 48 PROVIDES_VALUES_FOR drawn between two different concepts, 84 lines, two counts and 28 cards in the band. The tapestry bot team: six cards, nine PROVIDES_VALUES_FOR lines, and X184 on grok bot, memory fact and ruling. The tapestry physics: three cards, two PROVIDES_VALUES_FOR lines, one each way between physics glossary entry and physics manuscript, at the upper and lower thirds of their facing edges, X184 on both, and physics stub alone in the band.
 
 The three pictures of a concept (X179):
 
@@ -1812,7 +1871,7 @@ The three pictures of a concept (X179):
 - **Set tree:** the superset and every set under it, joined by IS_A_SUPERSET_OF. A set inside several sets has a line to each.
 - Where one line splits to several children, the reader selects a relationship by the segment that enters the child. The shared segment is no control.
 
-Screens: R3-GraphPicture, R3-GraphPictureAll and R3-LoadingPicture for the whole graph. R3-PhysicsPicture, R3-BotTeamPicture and R3-DarkPhysicsPicture for a tapestry. R3-DogPictureMain, R3-GrokBotPropertyTree and R3-CustomNipSetTree for the three pictures of a concept.
+Screens: R3-GraphPicture, R3-GraphPictureAll and R3-LoadingPicture for the whole graph. R3-PhysicsPicture, R3-BotTeamPicture and R3-DarkPhysicsPicture for a tapestry. R3-DogPictureMain, R3-GrokBotPropertyTree and R3-CustomNipSetTree for the three pictures of a concept. [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html) for "Concept headers only", in fifteen states.
 
 ### P4 · A tapestry as the graph in view
 
@@ -1844,10 +1903,9 @@ Screens: R3-Physics, R3-PhysicsNodes, R3-PhysicsPicture, R3-PhysicsSearch, R3-Bo
 
 Top to bottom:
 
-1. the kind line K3, "Concept · a category of words", and the concept's name as title;
-2. the sentence "Its elements are the words that belong to it. Its sets are named groups of those elements. Its properties are the fields those elements have.";
-3. the tabs (X177): "Overview", "Elements", "Sets", "Properties", "Core nodes", "Relationships", "Pictures";
-4. the body of the tab.
+1. the kind line K3, "Concept · a category of words", and the concept's name as title, with no sentence under it;
+2. the tabs (X177): "Overview", "Elements", "Sets", "Properties", "Core nodes", "Relationships", "Pictures";
+3. the body of the tab.
 
 **B6 · A concept's overview.**
 
@@ -1898,6 +1956,8 @@ X97 states the consequence and says that the Explorer cannot change it. It leave
 - A type filter stands above the table: one button for each type this concept holds, with its count. Several can be on at once. It opens with every type on except HAS_ELEMENT, and the line X114 stands beside it: "The Elements tab lists the HAS_ELEMENT relationships, one for each element in a set." The reader can add HAS_ELEMENT.
 - The filter box matches a name at either end.
 - Real case: dog shows 8 rows as it opens, with the total "8 relationships", and 9 with HAS_ELEMENT.
+
+From Phase 2 the Sets tab opens on the sets workspace, "Tree", and the Sets table above is its view "Table", unchanged (Loom A12.16; see "A concept's sets workspace (A12.16)").
 
 The Pictures tab follows B22.
 
@@ -2315,6 +2375,28 @@ Each screen carries its canvas name. The purpose line says what the screen shows
 | R3-States | A sheet: a control at rest, pointed at and focused, then a table, a card and a panel while reading, after a failed read and with nothing to show. | [R3-States](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-States) |
 | R3-Addresses | A sheet: each form of address as one line with the state it opens. The host and the key are samples. | [R3-Addresses](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Addresses) |
 
+### Beside the canvas · the picture "Concept headers only" (1 page, 15 states)
+
+One clickable page beside this guide, [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html), holds the screens of the second picture (PRD D68). A strip at its top picks a state, Light or Dark, and 1440 or 760 px. The strip is no part of the Explorer. Each state shows the whole page: the frame, the tabs and the picture card.
+
+| State | Purpose |
+|---|---|
+| 1 The whole graph | The whole graph at reading size: the two counts on word and concept header, the groups, and the band of 28 cards. |
+| 2 dog breed selected | dog breed's lines lit, the cards it is not joined to muted, and its preview open. |
+| 3 A line selected | The PROVIDES_VALUES_FOR from dog breed to dog selected, with its preview: X264, RT17 and its one ENUMERATES. |
+| 4 word's count selected | The 61 cards that word's count stands for, tinted, and the count's preview. |
+| 5 Takes values from itself | grok bot's button X184 selected, with the property behind it. |
+| 6 Fit all | The whole graph at Fit all, every line kept. |
+| 7 Fit all, physics document selected | Fit all with physics document's lines lit and its name under its mark. |
+| 8 Filter "phys" | The cards that do not match "phys" muted, every card in its place. |
+| 9 Values lines hidden | PROVIDES_VALUES_FOR unpressed in the foot: its lines and own-line buttons hidden. |
+| 10 Tapestry: bot team | The tapestry bot team: six cards, nine lines. |
+| 11 Tapestry: physics | The tapestry physics: three cards, two lines. |
+| 12 No line at all (sample) | A sample tapestry of three concepts that no line joins, under X261. |
+| 13 Drawing | The picture while it reads. |
+| 14 Could not draw | The picture's failure, X262. |
+| 15 The other picture | "Concepts with their supersets" chosen. The page draws no screen of it and points to R3-GraphPicture. |
+
 ## Journeys
 
 Six journeys run through the screens. On the canvas a control that leads to the next screen of a journey is a link, so a reviewer can walk each journey by pressing the control the reader would press. A play link opens the canvas on the journey's first screen.
@@ -2453,7 +2535,7 @@ Dark draws the same states with the same words.
 | the search panel and the results page | "Searching {graph}…" (X57) over three skeleton rows. Earlier results stay until new ones arrive | "The Explorer could not run the search. The graph did not answer." (X42), with "Try again". The typed words stay | "Nothing in {graph} matches “{term}”. Search looks in names, descriptions and field values." (X58). Inside a tapestry the link "Search the whole graph" (X59) follows |
 | the list panel | skeleton rows under "Reading the rows of {table}…" (X195) | X43 with "Try again". The close control stays | "No row matches “{text}”." (X193), with "Clear the filter" |
 | the preview panel | a skeleton of the summary under "Reading {name}…" (X195). "Close" stays | X43 with "Try again" and "Close" | not possible |
-| a picture | a skeleton under "Drawing the picture of {name}…" (X189) | "The Explorer could not draw this picture. {table} holds the same content." (X45), with the link "Open {table}" | X120 with "Open Properties", for a property tree with one node. "Nothing to draw. This tapestry lists no concept." (X190) |
+| a picture | a skeleton under "Drawing the picture of {name}…" (X189) | "The Explorer could not draw this picture. {table} holds the same content." (X45), with the link "Open {table}". In "Concept headers only": X262, with the link "Open Concepts" | X120 with "Open Properties", for a property tree with one node. "Nothing to draw. This tapestry lists no concept." (X190). In "Concept headers only", concepts with no line at all stand under X261 |
 | the cards of a concept's overview | skeleton lines under the card's title | X43 in the card, with "Try again" | the sentence X97 in "Under which concepts". "No tapestry lists this concept." (X98) |
 | a word's Relationships tables | as a table | as a table | "Apart from its tag nodes, no relationship starts or ends at this word." (X141). With rows in one table only, the other table's card reads "No relationship starts at this word." or "No relationship ends at this word." (L21) |
 | a set's elements, and a property's values | as a table | as a table | X109 for a set. X152 for a property |
@@ -2485,7 +2567,7 @@ The canvas does not draw every state of every part. Where the table below reads 
 | the search panel and the results page | no screen | no screen | R3-SearchNothing |
 | the list panel | R3-States | R3-States | R3-States |
 | the preview panel | no screen | no screen | not possible |
-| a picture | R3-LoadingPicture | no screen | no screen |
+| a picture | R3-LoadingPicture. For "Concept headers only", state 13 of its page | no screen. For "Concept headers only", state 14 of its page | no screen. For "Concept headers only", state 12 of its page draws X261 on a sample tapestry |
 | the cards of a concept's overview | R3-States | R3-States | R3-Dog, R3-CustomNip, R3-LongDescription, R3-DarkDog, R3-States |
 | a word's Relationships tables | no screen | no screen | R3-RoverRelationships, for one empty table. No screen draws X141 |
 | a set's elements, and a property's values | no screen | no screen | R3-PropertyDog |
@@ -2616,7 +2698,7 @@ A script measured each pair against the tokens of the Brainstorm design system o
 | AN10 | "Show details" in a failure | "Show details of this failure" |
 | AN11 | the account button | "Account menu" (X5) |
 
-The words file adds the strings L1 to L25. Eleven of them are accessible names. The others are titles, labels, captions, counts and empty states.
+The words file adds the strings L1 to L30. Sixteen of them are accessible names. The others are titles, labels, captions, counts and empty states.
 
 | Id | What it names |
 |---|---|
@@ -2643,8 +2725,13 @@ The words file adds the strings L1 to L25. Eleven of them are accessible names. 
 | L23 | the label of Neo4j's own id |
 | L24 | the button X184 in a picture |
 | L25 | a link to a tag node in Advanced |
+| L26 | the line target of a line in the picture "Concept headers only" |
+| L27 | a count on a card in that picture |
+| L28 | the button X258 on a card in that picture |
+| L29 | that picture's plot at "Fit all" |
+| L30 | the link of one relationship in the preview of a line of that picture |
 
-A solid line takes the RT sentence of its type, with the names filled and no bold.
+A solid line takes the RT sentence of its type, with the names filled and no bold. In the picture "Concept headers only" every line takes L26.
 
 ### Real controls
 
@@ -2664,17 +2751,18 @@ A solid line takes the RT sentence of its type, with the names filled and no bol
 
 ### Names for the lines in a picture
 
-- Every node is a card with its name and a caption for its role. No shape carries meaning alone. The legend says in words what a solid line and a dashed line mean.
+- Every node is a card with its name and a caption for its role. No shape carries meaning alone. The legend says in words what a solid line and a dashed line mean. In the picture "Concept headers only" it says what each of its three dashes means (X250).
 - Each line has one accessible name.
-- A drawn line takes no focus. So each line a reader can select carries one clear control over it: a button or a link, 44 px high, with the line's name and no visible words (V25). The control sits over the line's own label where the line has one, and at the middle of the line's longest segment where it has none.
+- A drawn line takes no focus. So each line a reader can select carries one clear control over it: a button or a link, 44 px high, with the line's name and no visible words (V25). The control sits over the line's own label where the line has one, and at the middle of the line's longest segment where it has none. In "Concept headers only" the entry of that picture places it.
 - In a tree, one trunk serves several relationships. The markup hides the trunk from assistive technology, and the trunk has no control. Each child's own segment carries the name and the control.
-- Under each picture one line names the table with the same content, with a link to it (X188). A reader who cannot use the picture has the table.
+- Under each picture one line names the table with the same content, with a link to it (X188). A reader who cannot use the picture has the table. In "Concept headers only" that line is X263, and the table is Concepts.
+- In "Concept headers only" each line, of every kind, takes the name L26: what the line says and its plain sentence. A count is a toggle button named L27, and its card's name says whose count it is.
 
 ### Focus
 
 - The focus outline is 2 px solid in the link color, 2 px off the control (V18). It passes 3:1 on every ground in Light and in Dark.
 - The design system's own focus ring is cyan. It fails 3:1 on every Light ground: 1.45:1 on a card and 1.38:1 on the page ground. This guide lists it as a gap in the design system. On the canvas the system's ring still shows on focus. The sheet R3-States draws the Explorer's outline once, as a still.
-- The order of focus follows the reading order. In a picture Tab moves through the nodes in name order, then through the lines.
+- The order of focus follows the reading order. In a picture Tab moves through the nodes in name order, then through the lines. In "Concept headers only" a card's counts and own-line buttons follow its name (B22).
 - A cut link in the trail shows its cut form at all times, and its accessible name holds the whole name. The page's main heading holds the whole name of the last step. The hint on a link by key shows on pointing and on focus.
 - Scroll zooms a picture only after the picture has focus. Before that the page scrolls.
 
@@ -2732,6 +2820,7 @@ The canvas is a set of stills. A still shows one state of one page. Nobody shoul
 - No screen draws sign-in. It is the product's existing one.
 - No screen draws a Tier 3 page. None exists in the first version.
 - No screen draws HAS_ELEMENT pressed in a picture's foot, the page of the Concepts table that holds the last three duplicate names, or a word whose two json tag nodes differ.
+- No state of the page [ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html) draws a count of lines arriving at a concept (X253, X256, X257): no concept on the owner's instance had one on 2026-12-19. It looks as a count of lines that leave does.
 - No screen draws the caption X143 on a link that names a node outside the source concept. B12 gives it in words.
 - No screen draws L18 or L19. The product never shows L18, because it shows every line of a stored text. The canvas would show L18 only under a stored text too long to draw whole, and no screen holds one. L19 is the row of a concept whose sets no read gives, and every concept row on the screens has a set. In the product a row shows L19 when the Explorer's reads give no set of that concept that holds the word (B10).
 
@@ -2759,6 +2848,8 @@ Some things were out of reach of the saved reads. Each value that depends on one
 - the true first page of the Nodes table, because no saved read lists every node;
 - the count for each label inside a tapestry;
 - the Tapestry LMDB. No saved read shows it.
+
+The page of "Concept headers only" ([ConceptHeadersOnly.html](./tapestry-explorer-wireframes-concept-headers-only/ConceptHeadersOnly.html)) draws from one more saved read, made on 2026-12-19 through the same public route: the concept headers, the three kinds of line worked out by the rules of B22, and every SUBSUMES at any depth. Its values are real but three. The tapestry "reading list" of state 12 is a declared sample, built from three real concepts to draw a graph with no line. The concepts of the tapestry bot team come from R3-BotTeamPicture, because a tapestry's own list sits in the Tapestry LMDB, which no public read reaches. The tapestry physics lists its three concepts as round 3 drew them.
 
 ### How the privacy pass changed the values
 
@@ -2924,6 +3015,8 @@ The owner has settled one point, and it stands here so that the record is whole:
 | 48 | Confirmed by the owner on 2026-12-11 (PRD D57, open question 29). The picture of the whole graph has two states. It opens at reading size: pairs in rows of five, in name order, with names. "Fit all" and "Reading size" are text buttons. On the whole graph a line between two pairs shows for the selected pair only. Inside a tapestry every line shows. | Open on "Fit all", a map of every concept with no names. Or draw every line at once. |
 | 49 | A concept that takes values from itself draws no line. The pair carries a text button. One dashed line stands for every property and set that joins the same two concepts. | Draw a line for each property, and a loop for a concept that takes values from itself. |
 | 50 | The picture draws no superset whose concept header is outside the graph in view. | Draw it, marked as outside. |
+
+The picture "Concept headers only" makes three calls of this table's kind, all after the owner's answers. Its design round put each open point to the owner on 2026-12-19, and PRD D68 to D77 record the answers. The two reviews of the write-up then found the page's line targets off their lines and stubs lying on each other, and the product team set three rules that the owner was not asked about (the entry "Concept headers only"): how a line target finds its place where the lanes leave no room; which lane a line takes where a leaving line and an arriving line meet at one height; and that the upper and lower thirds of D77 hold on any side edge that carries values lines running both ways, not only between two cards that provide values for each other. Each keeps a rule the owner approved working, and none changes a look the owner chose. Shown the three, the owner let them stand on 2026-12-19, choosing "They stand (Recommended)" over "Ask me each". Two things the page drew before the owner was asked, X184 on a card whose concept takes values from itself and X258 in the place of a line to itself, the owner confirmed in that review (D77).
 
 ### Search and addresses
 
@@ -3766,6 +3859,348 @@ The Explorer never sends `withLinks` (decision 19).
 
 For Architecture, not for the page: whether the concept is this instance's own, made with the owner's key, firmware's, another author's, or kept for its name; its slug, its concept key and whether its JSON holds the key; for `key-in-use`, the concept that holds the key; for a blocked dry run, each reason's kind, count and first named nodes. Story 11's "For the Architect" questions stand.
 
+### Firmware safety, and firmware's own items (A12.15)
+
+**Status:** design addition, approved by the owner 2026-12-20 with decisions 50 to 58 as recommended. Story 3 of the epic `firmware-safety-switch`, "The switch and firmware's controls in the Explorer" (`engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md`, Loom A12.15.c), approved by the owner with its questions 1 to 3 as recommended. It also words story 4, "The load-bearing confirm and "Restore firmware's version" in the Explorer" (Loom A12.15.d), as the Loom spec asks. Story 4's story and ADR come later, and they may ask for a change through a later addition. The switch's approved design is `docs/superpowers/specs/2026-12-19-firmware-safety-switch-design.md`, and its decision 7 holds throughout: no banner, and no line anywhere but the switch says that safety is off. The new words are CH320 to CH353 in the words file, section 4.9, with CH354 to CH359 set aside for story 4. Decisions 50 to 58 below list this addition's calls.
+
+It reuses the pieces above as they stand: who sees a change control, the change controls in their places, the edit form, saving, the toast, the refusal, and the confirm card, with its blocked panel. It reuses the account menu as the product draws it.
+
+Screen: [FirmwareSafety](./tapestry-explorer-wireframes-phase2/FirmwareSafety.dc.html), in the folder and not yet on the canvas. The strip at its top switches between twelve states, and between Light, Dark and 760 px. The strip is not part of the page. The concept relationship type and the concepts set and word come with the firmware. The element "is a superset of", the sets "core relationship types" and "class relationship types", and the change to the description of "is a superset of" are samples.
+
+#### The switch in the account menu
+
+- **Where.** On the Explorer only (story 3, question 2), in a group of its own directly under "Searching as" and its caption X6, with the menu's 1 px `--border-hairline` line between groups (decision 50). The other pages keep the menu as it is. Reason: the menu is 1,076 px high with every entry, and the switch then shows without scrolling. It also stands beside the Explorer's other addition to the menu, the caption X6.
+- **Top to bottom.** The group's head, "Firmware safety" (CH320), in `body-small` at semibold weight, as "Searching as" and "Appearance" are. Then the switch. Then CH321 in `body-small`, its form for safety on or off. For an admin, CH322 follows it.
+- **The switch** is one control in the look of the "Searching as" pair: one 44 px row with two halves, "On" and "Off" (CH320), and the half in force in the pressed look of that pair (decision 51). It is one control. Pressing anywhere on it asks to change it. To assistive technology it is a switch: its accessible name is "Firmware safety" (CH320), and it reads checked while safety is on. Its state is in words, never in color alone.
+- **Who sees what.**
+  - The owner sees the switch.
+  - An admin sees it disabled, in the look of a control a reader cannot use now: `--text-muted`, the 44 px box kept, `aria-disabled="true"`. CH322 then stands under CH321.
+  - Only the owner and an admin open the Explorer, so no other reader meets the group.
+- **While the Explorer reads it.** The head stands over one skeleton bar of 120 by 16 px in the switch's place, as "Skeleton with its caption" draws a bar. The Explorer reads the switch when it opens, so the bar shows only when the menu opens before that read is back.
+- **When the Explorer cannot read it.** The strip form of the failure panel stands in the switch's place: CH329's title and sentence, and "Try again" (X33). CH321 does not show. Until a read succeeds, the Explorer treats safety as on, so no firmware item gains a control (story 3, AC-4).
+
+#### Turning safety off, and on
+
+- **Off asks once.** Pressing the switch while safety is on opens the confirm in place, in the menu, directly under the switch (decision 52). The switch still reads "On". The confirm is the confirm card's look at the menu's width: the card ground, a 1 px edge, `--radius-lg` and 16 px padding, with 12 px between its items. Top to bottom:
+  1. the title CH323, in `body` at semibold weight;
+  2. CH324, in `body-small`;
+  3. the filled button CH325, "Turn safety off", and after it the text control CH326, "Keep safety on".
+
+  CH321 stays, under the confirm. Focus moves to the title. Esc or "Keep safety on" closes the confirm, sends nothing, and puts focus back on the switch. A second Esc closes the menu. No red (decision 5).
+- **Sending off.** "Turn safety off" reads "Turning safety off…" (CH325's second string). It, "Keep safety on" and the switch are disabled until the answer. No motion.
+- **Off.** The confirm closes. The switch reads "Off", CH321 takes its form for safety off, and focus goes back to the switch. The menu stays open. No toast (decision 53): the switch is the one place that says safety is off.
+- **On asks nothing.** Pressing the switch while safety is off sends the change at once. The switch reads "Turning safety on…" (CH327), disabled, then "On", with CH321's form for safety on. Focus stays on the switch. No toast.
+- **Not changed.** The switch keeps reading what the graph holds. CH328 stands under the switch in the strip form of the failure panel, role `alert`. Focus stays on the switch, and the panel's role announces it.
+  - When the Explorer could not reach the graph: CH328's first sentence, with "Try again" (X33).
+  - When the graph could not read its settings: the second, with "Try again".
+  - Any other refusal: the third, with no "Try again".
+
+  "Try again" sends the same change again, with no second confirm. The panel stands in the confirm's place when the confirm was open, and CH321 stays under it. The next press of the switch clears it.
+
+#### What the page does when the switch changes
+
+- **At once.** When the owner changes the switch in the menu, the page behind it follows without a reload (story 3, AC-5). Firmware's items take the controls of the table below, or lose them, in place. The tab, the scroll and any open form stay where they were.
+- **A form open on one of firmware's items** stays open when safety comes on (decision 54). What the reader typed stays. Its save meets the lock: the failure panel carries the lock sentence for its code (see "A lock that refuses"). Reason: closing the form would throw away what the reader typed without asking.
+- **A page opened later** reads the switch as it opens.
+
+#### With safety off
+
+Firmware's own items take the controls the same item would show if this instance had made it, for the owner and for an admin (story 3, AC-6). Each control, form, card, toast and refusal is the one this section already designs for the instance's own item, and each refusal other than a firmware lock still applies, as for the instance's own. The table lists where the controls change:
+
+| Where | With safety on (as today, with the lock line) | With safety off |
+|---|---|---|
+| A concept's title row (P5) | no control and no sentence (A12.13, question 6) | "Rename {concept}" (CH12) and "Delete {concept}…" (CH13) |
+| A concept's Properties card | CH335 under the caption CP5, and no control | the writer's controls of "A concept's properties" |
+| The offer to make a description optional | CH332 in the control's place | the offer |
+| A word's edit form, seen from a concept that comes with the firmware | no "Add a field to {concept}" | "Add a field to {concept}" (CH4) |
+| One of firmware's own elements: its title row | no "Delete {name}…" | "Delete {name}…" (CH14) |
+| One of firmware's own elements: its Fields card and its edit | CH337 where only firmware's file holds the section; in an edit, CH252 under the title and CH338 under the name | the form of the instance's own element: the name and every section can change, with no CH252, CH337 or CH338 (decision 55) |
+| A membership firmware made, in the card "Concepts {name} is an element of" | the take-out refused with CH336 | the take-out |
+| A membership firmware made: "Move {name} to another set" | the move refused with CH334 | the move |
+| A set link firmware made, in the card of where a set sits | the take-out refused with CH333 | the take-out |
+| One of firmware's own sets: its row on a concept's Sets tab | no "Delete {name}…" | "Delete {name}…" (CH111) |
+
+- **A section the instance keeps beside one of firmware's elements** still changes beside it with safety off, as the operations change it. The form looks the same for both kinds of section, as it does for the instance's own element.
+- **A delete of one of firmware's own items** (an element, a set or a concept) adds one line to its confirm card, CH341, after the list and before CH58 ("Nothing else is deleted."), in `body-small`, in the place CH183 takes on a property's card. No red. The toast after the delete is the one the instance's own item gets (story 3, AC-7).
+- **A load-bearing write, until story 4.** The operations refuse a write that firmware's code depends on (`load-bearing`). One example is deleting the concept relationship type. The Explorer shows that refusal as a refusal with no words of its own: CH54, and "Show the technical details" (CH53), which opens the code `load-bearing`. It stands under the change's own title: "{name} is not deleted" for a delete, whose dry run already refuses, or "Not saved" (CH43) for an edit. Nothing changes (decision 7). Story 4 replaces it with the load-bearing confirm, below.
+
+#### With safety on: the lock line
+
+Seven sentences say today that only reinstalling firmware, or a change to the firmware, changes one of firmware's items. Each takes a new sentence in the same place, for the same reader (decision 56). The sentence still names what the firmware gives, and it ends by saying the item changes only while firmware safety is off.
+
+| Today | From story 3 | Where it stands |
+|---|---|---|
+| CH71 | CH332 | in the place of the offer to make a description optional |
+| CH120 | CH333 | the sentence of the panel when a set link's take-out is refused for `firmware-link` |
+| CH135 | CH334 | the sentence of the panel when a move is refused for `firmware-membership` |
+| CH162 | CH335 | under the Properties card's caption CP5 |
+| CH242 | CH336 | the sentence of the take-out's panel for `firmware-membership` |
+| CH251 | CH337 | over the Fields card's table, for a section only firmware's file holds |
+| CH253 | CH338 | under the name, in an edit of one of firmware's elements |
+
+- **For the owner**, the text control "Open firmware safety" (CH330) follows the sentence, on its line where it fits and under it at its left edge where it does not. Pressing it opens the account menu, with the switch in view and focus on it. Turning safety off then asks as above. Reason: the owner learns, where the lock stands, how to open it, and the switch keeps its one place.
+- **For an admin**, CH331 follows the sentence as plain text.
+- **Places that say nothing today stay silent** (story 3, question 3): a firmware concept's title row, and the rows of firmware's own sets and elements where no delete control shows.
+- **An item changed while safety was off** reads as the graph holds it once safety is on, with the lock line where its place has one. With story 4, the owner also sees "Restore firmware's version…".
+- **CH252 stays** while safety is on. A section the instance keeps beside one of firmware's elements still changes with safety on, and CH252 says so.
+
+#### A lock that refuses
+
+The owner can turn safety on from another tab or device after this page read it as off. A write the page offered is then refused by a firmware lock (story 3, AC-12). The failure panel stands where that change's panel stands, under its own title. Its sentence is the lock sentence for the code:
+
+- CH333 for `firmware-link`;
+- CH334 for `firmware-membership` in a move;
+- CH336 for `firmware-membership` in a take-out;
+- CH339 for `firmware-node`, and its second form for `firmware-concept`.
+
+CH340 follows the sentence, then CH330 for the owner or CH331 for an admin. No "Try again": the same change would be refused the same way. The page reads the switch again, and from then on shows safety on.
+
+#### Story 4: the load-bearing confirm (Loom A12.15.d)
+
+With safety off, the operations refuse a write that firmware's own code depends on (`load-bearing`), unless the write passes an acceptance. Story 4 puts a confirm in front of it, so the reader sees what would stop working before the write is sent (decision 57).
+
+- **A delete.** The confirm card of the delete, in its usual place and look, takes a block under its title CH55: CH342, then CH343 by what the delete takes, in `body-small`, 12 px apart. The list of what goes follows, then CH341 and CH58. The filled button reads "Delete {name} anyway" (CH344), and "Keep {name}" (CH60) follows it. No red. The four cases are:
+  - one of the concepts firmware's code looks up by name;
+  - one of the relationship types its code uses;
+  - the fields set;
+  - the general-purpose relays set.
+- **An edit.** One of firmware's relationship types may have its slug, alias or category changed in its edit form. When the save would make that change, a card stands at the top of the form, in the confirm card's look, in place of a failure panel. It holds CH345's title and its sentence for that field, then "Change the {field} anyway" (CH346) and "Keep editing" (CH347). "Keep editing" closes the card and keeps what was typed. Focus moves to the card's title.
+- **For Architecture:** the list of what a load-bearing delete takes needs a dry run that passes the acceptance, since the dry run without it is refused.
+
+#### Story 4: "Restore firmware's version" (Loom A12.15.d)
+
+- **Who and where.** For the owner only, with safety on or off. It stands on one of firmware's own nodes that this graph changed, as the reinstall stop of story 1 counts a change. "Restore firmware's version…" (CH348) stands at the right end of the node's title row, before "Delete {name}…" (decision 58).
+- **The confirm.** The control opens the confirm card in place under the title row. It holds the title CH349, which takes focus, CH350, the filled button "Restore {name}" (CH351) and "Keep this version" (CH352). Esc keeps. No red.
+- **Restored.** "Restore {name}" reads "Restoring {name}…" and disables the card until the answer. Then the card closes, the page reads the node again, and the toast reads CH353 with "Close" (CH64) alone. The control is gone, since the node now matches the firmware, so focus goes to the page's title.
+- **Refused.** A failure panel stands in the card's place, titled with CH43. It reads CH52 with "Try again" (X33) when the Explorer could not reach the graph, and CH54 with CH53 for any other refusal.
+- **A membership firmware made** has no restore in this addition. Story 4's ADR chooses between restoring one relationship and restoring everything firmware keeps behind one confirm. A later addition words the one it chooses.
+
+#### Keyboard, focus, narrow width, Light and Dark
+
+- **The switch.** Space and Enter press it. In the menu's tab order it comes after the "Searching as" choices and before the personal links. With the confirm open, the order runs: the title (focused, not a tab stop), "Turn safety off", "Keep safety on", then on through the menu.
+- **Esc** closes the confirm first, then the menu, as Esc closes one floating thing at a time.
+- **Under 1024 px** the menu starts with the instance's web address and the link to the terms panel (B23). The group "Firmware safety" still follows "Searching as". The confirm takes the menu's width. On a page, "Open firmware safety" falls under its sentence at the left, as a row's control falls under its text.
+- **Light and Dark** draw the same states in the same words, with no new color and no new token. Nothing is red but a failure panel.
+
+#### What the Explorer needs to know
+
+For Architecture, not for the page:
+- whether safety is on, for the owner and an admin, and when that read fails;
+- that the page follows a change of the switch without a reload;
+- which of firmware's items each page shows;
+- which code a firmware lock refused with.
+
+For story 4, also:
+- whether a node of firmware's has been changed on this graph;
+- which of the four load-bearing cases a refusal is;
+- the field, the old value and the new value of a load-bearing edit.
+
+Story 3's "For the Architect" questions stand.
+
+### A concept's sets workspace (A12.16)
+
+**Status:** design addition for the owner's review, 2026-12-20. It is story c of the epic A12.16, "A concept's sets workspace" (Loom A12.16.c, spec `docs/loom/A12.16.md`). It draws and words every screen of the epic's stories d to g (Loom A12.16.d to A12.16.g). It follows the design the owner approved on 2026-12-19 (`docs/superpowers/specs/2026-12-19-concept-sets-workspace-design.md`). Where this subsection says more than that design, decisions 59 to 71 below list the calls. The owner decided 59 and 60 before the drafting, on 2026-12-20. The new words are CH400 to CH453 in the words file, section 4.9. The epic keeps CH400 to CH499.
+
+The **sets workspace** shows a concept's elements inside its sets: the sets as a tree on the left, and the elements of the selected sets as a list on the right. The owner and the admins also add an element to a set, take it out of one, and move it between sets, by chooser or by dragging. The workspace reuses these pieces as they stand: the choice button, the input with its label, the chooser, the skeleton with its caption, nothing to show, the failure panel and its strip, the refusal, the confirm card, the toast, the preview panel, and the form of a new set ("Sets (A12.11)"). It adds three pieces of its own: the set outline, the set tag, and the hint. The hint is the one that "Term button and hint" designs for a later phase, brought forward for two uses here.
+
+Screen: [SetsWorkspace](./tapestry-explorer-wireframes-phase2/SetsWorkspace.dc.html), in the folder and not yet on the canvas. The strip at its top switches between thirteen states, and between Light, Dark and 760 px. The strip is not part of the page. Its concept dog, dog's sets and elements, and the concepts service dog and sheepdog are samples. The concepts relationship type and word are real, and their sets and elements are samples, as on FirmwareSafety.
+
+**What each story builds.**
+
+| Story | Loom | What it builds from this subsection |
+|---|---|---|
+| d | A12.16.d | the view switch, the tree, the selection, the list and its rows, with no change control |
+| e | A12.16.e | the change controls, the choosers, the take-out's confirm, saving, the toasts, the refusals, and the locks with their hint and line |
+| f | A12.16.f | drag and drop |
+| g | A12.16.g | the firmware lock: the line's first sentence and its link, and the lock's hint and panel (the words CH440, CH441, CH450's first form and CH451's first sentence). If A12.15.c lands before story e is built, story e may build them, and a person then drops story g, as the epic's spec says |
+
+#### The view switch
+
+The Sets tab (B31) gets a switch at the left of its head: the label "Show the sets as" and two choices, "Tree" and "Table" (CH400). The choices take the look of the choice button. Each view has its own address, so each choice is a link, and the current one is pressed and tells assistive technology that it is current (the rule for the pictures' choices). The tab opens on Tree. Table is the Sets table of B31 and "Sets (A12.11)", with no change.
+
+The view and the selection go in the address: the view, then the selected sets by tapestryKey in the order the reader selected them, or the no-set row. Story d's ADR sets the spelling, by "Addresses".
+
+#### The layout
+
+At 1440 px the tab's body holds two cards side by side, `--space-4` apart: the tree card, 360 px wide, then the list card, which takes the rest (856 px). Each card fills the window's height under the tabs, at least 480 px. Each scrolls inside its own scroll box, so the tree stays in view while the list scrolls, and a dragged row can reach any set. With the preview panel open at the page body's right, the list card narrows to 520 px.
+
+When the concept refuses every add (`addRefused` in `list-elements`), one line stands under the switch, across both cards, in `body-small` (CH452). On **word** and **graphContext** (`reserved-key`), the workspace then shows no change control at all.
+
+#### The tree card (story d)
+
+Top to bottom:
+
+1. **The head:** the title "Sets" in the look `h4`, and its caption (CH401). The caption's second sentence, on dragging, shows only to a reader who sees change controls on this concept.
+2. **The filter box:** "Filter these sets by name" (X79). It shows when the outline, with every set open, holds more than 10 rows. It keeps each match's parents in view, so a match never stands without its place.
+3. **The set outline**, in the card's scroll box.
+4. **The foot**, for a reader who sees change controls: "New set" (CH10).
+
+#### The set outline
+
+- **Source:** hand-built from tokens. It is a nested list, not a picture: "Tree" (Pictures) draws trunks and lines, and this piece draws rows.
+- **A row** is at least 44 px high, with `--space-1` above and below its text. From the left: the indent, 24 px for each level below the superset; the disclosure triangle, a button of 44 px, for a set with sets below it, or an empty space of 44 px; the set's button, which holds its name in `body-small` and any caption under it in `caption`; the count, right-aligned in tabular figures; the selection control, "∩", at the right end. A long name wraps inside its button. Rows have no line between them.
+- **The set's button** is a toggle: pressed when its set is in the selection. Its accessible name is the set's name and its count's words (CH405). Pointing at it, or moving focus to it, opens its count's hint.
+- **A selected row** takes the selection tint, with a 1 px `--tone-brand-border` line above and below it, and its name is semibold. With several sets selected, each of them is tinted. No row draws a bar on its left edge.
+- **The selection control "∩"** (CH407) is a button of 44 by 44 px in the look of the choice button: unpressed, a 1 px `--text-link` edge and `--text-link` text; pressed, the muted ground, a 1 px `--text-muted` edge and semibold `--text-body`. It is a toggle with the accessible name "Also select {set}". The superset's row and the no-set row have none, so its column stays empty there.
+- **The disclosure triangle** is the hand-drawn shape of the table, with its one meaning. It points right while the row's sets are hidden and down while they show (CH408). The tree opens with the superset's own sets showing and every deeper row closed. Story d keeps what is open as the reader moves around the page, for each place in the tree.
+
+**The rows, top to bottom:**
+
+1. **The superset's row:** the superset's name, with the caption "superset" (X183) under it, and the count of the concept's elements, each once. Selecting it lists every element: the superset is "no set filter". It sits at the indent of level 0.
+2. **The no-set row** (CH402), at level 0 under the superset's row: a filter, not a set. It counts the elements whose only set is the superset, the elements of no set below it. Story d tells them by `list-elements` with `sets`: an element counts here when every set that holds it directly is the superset.
+3. **The sets,** under the superset's row at level 1 and below, nested as the graph nests them (each set's `inside` in `list-sets`), A to Z by name in each place. Grouping comes from the graph's own sets of sets, never from names.
+
+**The cases:**
+
+- **A set with more than one parent** stands under each, with the caption CH403 naming its other parents. Selecting it selects it wherever it stands, and each of its rows takes the tint.
+- **A set already on its own path** stands once more, with the caption CH404, no disclosure triangle and no sets under it. It is a loop in the graph, drawn once, and the tree does not open it again.
+- **Another concept's superset** that this concept's class thread reaches (as word's reaches every concept's) stands as a set row named as that superset. Its caption reads CH406, and under it stands the link "Open {other}", 44 px high, which opens that concept's sets workspace. It opens to its own sets. Those rows can be selected and combined, for reading. They take no drop and offer nothing to change. The list's tags for them have no take-out control. Story d tells those rows apart with `list-set-links`, as the Sets tab does (`setPlaces`).
+- **No set below the superset:** under the two first rows stands CH409, in `body-small`, then "New set" (CH10) for a reader who sees change controls.
+
+**Its states:**
+
+- **Reading.** The head and the filter box stay. The caption "Reading the sets of the concept **{concept}**…" (X85) stands over five skeleton rows of 44 px.
+- **Counts that wait.** A count includes the sets below, so it waits for every page of the elements. Until then each count is a skeleton bar of 24 by 12 px. When a page of the elements could not be read, each count reads "Not counted" (X40).
+- **Failed.** The failure panel stands under the head with "The Explorer could not read the sets of the concept **{concept}**." (X43) and "Try again" (X33).
+- **Not knowing which sets are this concept's.** For a reader who sees change controls, when `list-set-links` could not be read, the strip CH410 with "Try again" stands over the outline. Until a read works, the workspace offers no change on this tab, since it cannot tell this concept's sets from another concept's.
+
+#### Selecting sets (story d)
+
+- **Clicking a set's button** selects that set alone. **{key}-clicking it** ("⌘" on a Mac, "Ctrl" elsewhere), or pressing its "∩", adds it to the selection or takes it out. The caption CH401 says so.
+- **The superset's row and the no-set row** always select alone. A {key}-click on either acts as a click.
+- **What the list shows.** An element matches when every selected set holds it, directly or through a set below it.
+- **Taking the last set out** of the selection, by "∩" or {key}-click, selects the superset again.
+- **The bar of selected sets.** With two sets or more selected, a bar stands under the list's title: the label "Selected", then each selected set as a set tag whose × takes it out of the selection, then "Clear", which selects the superset again (CH414). The tags keep the order of selection.
+
+#### The list card (story d)
+
+Top to bottom:
+
+1. **The head:** the title, which names the selection (CH412), in the look `h4`, then one line in `body-small`: the count of the result and a sentence that says what it lists (CH413). The title of several sets joins their names with " ∩ ". A long title wraps.
+2. **The bar of selected sets,** with two sets or more selected.
+3. **The lock line** (CH451), when the result holds a set tag with no take-out control. See "Locked memberships".
+4. **The filter box:** "Filter these elements by name" (X79). It shows when the result holds more than 10 rows, and filters the rows by name.
+5. **The rows,** in the card's scroll box, A to Z by name. Past 200 rows the scroll box draws only the rows in view (story d uses `react-virtuoso`), and the reader sees no difference. A row has no line on its left, and a 1 px `--border-hairline` line above it.
+
+**An element's row**, at least 48 px high, with the cell padding of a table (`--space-3` and `--space-4`, or `--space-0-5` and `--space-2` beside a control). From the left:
+
+- the element's name, a link that opens its word page seen from this concept;
+- a set tag for each set that holds it directly, the superset aside, A to Z, in a row that wraps, `--space-2` apart;
+- for a reader who sees change controls: "Add to a set…" (CH420), then "Move out of {set}…" (CH421), each where it shows;
+- "Preview" (X69), at the end, as in every table: it opens the preview panel, with the element's description.
+
+An element of no set but the superset has no tag.
+
+#### The set tag
+
+- **Source:** hand-built from tokens. It takes the box of the square tag, but it holds controls, so it is a piece of its own.
+- **Visual:** a box 28 px high with a 1 px `--border-hairline` edge, the radius `--radius-sm` and no fill. It holds the set's name in `body-small`, regular, then, where it shows, the take-out control "×" (CH418) after a 1 px `--border-hairline` line. The name and the × are `--text-link`, since both are controls. Each control's target is 44 px high, 8 px above and 8 px below the box, so the box never touches its row's other targets. A set's name is a word, not a stored label, so it is not set in mono.
+- **The name** is a button that selects that set alone, with the accessible name "Select {set}" (CH419).
+- **The ×** takes the element out of that set. Its accessible name is "Take {name} out of {set}" (CH418). It shows for a reader who sees change controls, on a set of this concept, when `list-elements` gives the membership no take-out lock (`removeRefused` null).
+- **A tag whose membership is locked** (no ×, or no move while its set is selected) and a tag of another concept's set open their hint on pointing at the name or moving focus to it (see "Locked memberships"). A tag in the bar of selected sets takes the same box, and its × takes the set out of the selection.
+
+#### Changes by chooser (story e)
+
+Who sees them: a reader who sees change controls (the owner and the admins), on this concept's own sets, and not on word or graphContext.
+
+- **"Add to a set…"** (CH420) shows while one of this concept's sets does not hold the element directly. It opens the chooser of "The chooser" under it, listing those sets (the superset aside, and no set of another concept), with the caption CH423. Choosing one sends `add-to-concept` with that set at once (decision 64).
+- **"Move out of {set}…"** (CH421) shows while one set is selected and holds the element directly. The superset's row and the no-set row count as the superset, so an element of no set but the superset can be moved into a set: there the control reads "Move into a set…", since the superset's name is long. It shows only when `list-elements` gives the membership no move lock (`moveRefused` null). Its accessible name is CH127. It opens the chooser, which first reads `list-element-moves` for the element (CH424, "Checking where {name} can move…"), then lists the superset and the sets the move can go to, leaving out the set it leaves, with the caption CH424. The superset's row carries the caption "superset" (X183). Choosing one sends `move-element` at once.
+- **Either chooser** filters with "Filter the choices" (CH30) and reads CH425 when nothing matches. Esc closes it and returns focus to its button.
+- **"New set"** (CH10), at the tree's foot, opens the form of a new set ("Sets (A12.11)": CH103 to CH109) in place of the control, at the tree card's foot. "Put it directly in" (CH104) starts at the selected set when one of this concept's sets is selected alone, and at the superset otherwise. Once the set is made, the tree reads the graph again, the new set is selected, and the toast reads CH106.
+
+**Saving.** While a change goes, a line in `body-small` stands under the row (CH422), and the row's controls take `aria-disabled="true"`, so focus stays where it was. No spinner and no motion. When the answer comes, the workspace reads `list-sets` and `list-elements` again, and keeps what is on screen until the new read is in. Then the toast shows, as "The toast" designs it:
+
+- added: CH431, or CH432 after an {alt}-drop that could not move;
+- moved: CH132;
+- taken out: CH434, then CH238 when values went with a concept it left;
+- each with "See the change" (CH34) and "Close" (CH64);
+- nothing changed: CH433 (`already-element`), CH133 (`already-moved`) or CH435 (`already-removed`), with "Close" alone (accessible name CH240).
+
+Focus then returns to the control that started the change. When that control is gone, as the × of a set the element left, it moves to the row's name. When the row is gone from the result, it moves to the list's title.
+
+#### Taking an element out of a set (story e)
+
+`remove-from-concept` with a set takes the element out of that set and out of every set below it that holds it, and out of each concept it then no longer reaches. So every take-out asks the operation first, with its dry run (story a).
+
+1. **The ×** sends the dry run. The line CH422 ("Taking {name} out of {set}…") stands under the row.
+2. **When the answer holds the one link alone,** and the element leaves no concept, the take-out goes at once, with no card.
+3. **Otherwise the confirm card** of "Confirm before a destructive change" opens under the row, at the list's width less `--space-4` at each side. Its title CH426. The sentence CH427 over a list with one row for each other set it leaves and one for each concept it leaves (from the dry run's links and the concepts it leaves). Past 10 rows: "and {n} more" (CH57). CH428 when values go with a concept. "Nothing else changes." (CH429). The filled button "Take {name} out of {set}", the page's one filled button, then "Keep {name} in {set}" (CH430). Esc keeps. Focus moves to the card's title when it opens, and returns to the × when it closes.
+4. **The filled button** sends the take-out, and reads its second form while it goes.
+
+No red on the card (decision 5).
+
+#### Refused (story e)
+
+A refusal opens the failure panel under the row, at the confirm card's width, with the role `alert`. The rest of the list stays. Its title says what did not happen: CH436 for a take-out or an add, CH134 for a move. Its sentence is by code:
+
+| Change | Code | Sentence | Way on |
+|---|---|---|---|
+| take out | `last-concept` | CH437 | "Open {name}" (CH36) |
+| take out | `other-concept` | CH438 | "Open {other}" (CH406) |
+| take out, move | `author-claim` | CH439 | none |
+| take out | `firmware-membership` | CH440, then CH340 when the tag showed a × | CH330 for the owner, CH331 for an admin |
+| move | `firmware-membership` | CH441, then CH340 when the row showed the move | CH330 or CH331 |
+| move | `not-in-from` | CH442, and the list reads the graph again | none |
+| move | `same-set` | CH443 | none |
+| move | `leaves-concept` | CH444 | "Add {name} to {to}" (CH446) |
+| move | `joins-concept` | CH445 | CH446 |
+| move | `properties-set` | CH447 | none |
+| add | `invalid-fields`, `value-not-allowed` | CH448 | "Open {name}" (CH36) |
+| add | `no-schema` | CH449 | none |
+| any | `protected-concept` | CH47 | none |
+| any | the Explorer could not reach the graph | CH52 | "Try again" (X33) |
+| any | any other code | CH54, with CH53 | none |
+
+No panel shows the operation's own message, and no call sends `tolerate` or a `ruling`. After a refusal for `firmware-membership` or `author-claim`, the tag shows no × and the row no move for that set, since the same press would be refused the same way. "Try again" stands only where trying again could work. Focus moves to the panel's title.
+
+#### Locked memberships (stories e and g)
+
+`list-elements` with `sets` gives each membership what always stops a take-out from its set (`removeRefused`) and a move out of it (`moveRefused`) (story b). A control the operation would refuse every time does not show, so:
+
+- a membership with a take-out lock has no × on its tag;
+- a membership with a move lock has no "Move out of {set}…" while its set is selected, and its row is not moved by an {alt}-drop out of it.
+
+**The hint** says why (decision 60). It is the hint of "Term button and hint": a floating card 320 px wide, `--space-4` of padding, the stacking order 60, the card ground with a 1 px `--border-hairline` edge and `--shadow-lg`, `body-small` text. It opens under the tag when the reader points at the tag's name or moves focus to it, and holds one sentence for the take-out, then one for the move when its reason differs (CH450). It holds no control. It stays open while the pointer is over the tag or the hint, and Esc closes it. Its sentence is also the tag's accessible description (`aria-describedby`), so a screen reader reads it without opening anything. The count's hint (CH405) is the same piece.
+
+**The lock line** (CH451) stands over the list, under its title's line, in `body-small`. Its first sentence shows while the result holds a tag that firmware's lock leaves with no ×, and counts those tags. "Open firmware safety" (CH330) follows it for the owner, and CH331 for an admin, as after the lock sentences of "Firmware safety, and firmware's own items (A12.15)". The line's second sentence shows while the result holds any tag with no ×. With no such tag the line is absent. On relationship type, whose memberships are mostly firmware's, the line stands once, where a line under each row would stand on nearly every row.
+
+**With firmware safety off,** `list-elements` gives firmware's memberships no firmware lock (story b), so they show their controls like any other, and the line's first sentence is absent. The workspace never reads the switch: it follows the read. A take-out or a move refused for `firmware-membership` on a membership the read showed open means safety came on after the read, so its panel adds CH340.
+
+#### Drag and drop (story f)
+
+- **What drags.** An element's row, by any part that is not a control. The pointer shows that the row can be grabbed. The browser's own drag image is the only motion.
+- **The drag line.** When a drag starts, a line stands at the top of the tree card, over the filter box, in `body-small` on the muted ground: CH453, which says what a drop will do. It changes when the reader presses or lets go of {alt}, so the key that cannot be seen is said. It is a polite live region, and changes only when the drop's meaning does.
+- **A drop on a set row adds** the element to that set (`add-to-concept`). Its other sets stay.
+- **A drop with {alt} held moves** it out of the selected set into that set (`move-element`). This needs one set selected that holds the element directly, the superset's and the no-set rows counting as the superset. Without one, the drop adds, the line says so in its third form, and the toast reads CH432.
+- **The superset's row** takes a drop only with {alt} held: it moves the element up to the superset, out of the selected set. Without {alt}, a drop there does nothing, and the line reads its fourth form.
+- **Rows that take no drop:** the no-set row, a filter; another concept's sets; during an {alt}-drag, the selected set itself and the sets `list-element-moves` says would refuse the move. Those rows take `--text-muted` for their name and count, but the selected set keeps its tint and its text (muted text fails 4.5:1 on the tint), and the line names it (CH453's last form). The read starts with the drag; while it goes, the line reads CH424's first form, and nothing is muted yet. When it fails, the line reads CH453's fifth form, and a refused move shows its panel.
+- **The drop target.** The row under the pointer that takes the drop shows a 2 px dashed `--text-link` edge inside its box. The edge is dashed, so it does not read as focus or as selection.
+- **After the drop,** the change saves and shows its toast or panel as a chooser's change does. Every drag has its chooser way, so dragging is never the only way, and nothing that only the keyboard reaches is lost.
+
+#### Keyboard, focus, narrow width, Light and Dark
+
+- **The tab order.** The switch; in the tree card, the filter box, then each row's disclosure triangle, set button, "Open {other}" where it shows and "∩", then "New set"; in the list card, the bar's tags and "Clear", the line's "Open firmware safety", the filter box, then each row's name, its tags (name, then ×), "Add to a set…", "Move out of {set}…" and "Preview". No row is a tab stop of its own: the name is the link, and the row is no control.
+- **Keys.** Enter or Space presses a button: a set's button selects it alone, and "∩" toggles it. No one-key shortcut and no arrow-key roving (decision 62). {key}-click and {alt}-drag are for a pointer, and each has its control.
+- **Under 1024 px** the two cards stand one above the other, each the page's width: the tree card first, its outline at most 352 px high (eight rows) and scrolling inside, then the list card, which grows with the page. "Hide the sets" (CH411), at the right end of the tree card's head, folds the tree card to its head, and "Show the sets" opens it again. A row's controls fall under its tags, at its left edge, still 44 px high. The confirm card, the panel and the choosers take the list's width up to 480 px. The drag works while both cards show. At 760 px nothing scrolls sideways.
+- **Light and Dark** draw the same states with the same words. No new color and no new token. Nothing is red but a failure panel.
+
+#### What the Explorer needs to know
+
+For Architecture, not for the page:
+
+- each set of the concept, where it sits (`list-sets`), and which concept it is a set of (`list-set-links`), all pages, with `pov: 'everyone'`;
+- each element with the sets that hold it directly and each membership's two locks, and the concept's add lock (`list-elements` with `sets`), all pages, with `pov: 'everyone'`;
+- for a take-out, what it would take out (`remove-from-concept`'s dry run);
+- for a move or an {alt}-drag, where the element can move (`list-element-moves`).
+
+#### Not in this addition
+
+The epic's own list holds, and three more things:
+
+- taking an element out of its concept from here: the superset has no tag, and "Remove {name} from {concept}" (CH6) on the word's page does it;
+- the form of a new set itself, which stays as "Sets (A12.11)" draws it;
+- word's and graphContext's workspaces with any change control.
+
 ### Strings that change
 
 Five strings of the first version say that the Explorer only reads. From Phase 2, for a reader who sees change controls, each takes a new form in the words file. One more, X134, changes for every reader: a card title names the node instead of saying "it".
@@ -3873,3 +4308,36 @@ Five strings of the first version say that the Explorer only reads. From Phase 2
 
 49. **CH258 in CH250's place and look, in two forms, until the page reads the word again.** Recommended: one plain line over the card's table. It says that the change is saved in the graph, that the card and the mark read the Tapestry JSON from before the change until the word is built again, and that "Edit {name}'s fields" opens with the saved values. A second form serves a save that changed nothing. The line promises no time and no step that would build the word, because when the build kept a Tapestry JSON that may hold what the graph does not, saving again keeps it again. The alternative the ADR names, filling the card from the graph in this case, puts two sources on one card and gives the reader nothing that says which row came from which.
 
+**The design addition of 2026-12-20 for firmware safety** (Loom A12.15.c, with story 4's words for Loom A12.15.d).
+
+**Decided by the owner, 2026-12-20:** decisions 50 to 58 as recommended ("Approve as drafted").
+
+The addition was put to the owner before Architecture. The owner already decided story 3's questions: one story; the switch on the Explorer's menu only; the lock line only where the Explorer explains a firmware lock today.
+
+50. **The switch stands in a group of its own, directly under "Searching as".** Recommended: on the Explorer only, after the caption X6. The menu is 1,076 px high, and there the switch shows without scrolling, beside the Explorer's other addition to the menu. The alternative is a place beside "Appearance", the menu's other setting with choices. That is nearer the bottom, under 13 links.
+51. **One switch control, in the look of the "Searching as" pair.** Recommended: one 44 px control with the halves "On" and "Off", the half in force pressed, which assistive technology reads as a switch named "Firmware safety". It reuses a look the menu already has, and its state is in words. The alternatives:
+    - the design system's Switch, which this guide has not measured for its 44 px target or its contrast;
+    - two choice buttons, which would read as two controls for one setting.
+52. **The confirm opens in place in the menu, under the switch.** Recommended: a small card in the confirm card's look, at the menu's width. The design system's Dialog lays a scrim over the page (gap 12), and the guide's rule is "no modal". A confirm on the page itself would sit away from the control that asked for it.
+53. **No toast and no other sign after the switch changes.** Recommended: the switch's state and CH321 say it, and the page's controls follow. Decision 7 of the switch's design asks for no notice that safety is off. A toast saying safety is off would be that notice.
+54. **A form open on one of firmware's items stays open when safety comes on.** Recommended: what the reader typed stays, and the save meets the lock, which says why in its panel. Closing the form, as Cancel does, would throw away the reader's typing without a word.
+55. **With safety off, one of firmware's elements takes the edit form of the instance's own element, with no line.** Recommended: no CH252, CH337 or CH338, and no new line. CH252's "the firmware's own JSON does not change" would be untrue for a section only firmware's file holds, and the confirm on turning safety off has already said what is open. The alternative is a line saying the change edits the JSON firmware gives the element, in this graph only.
+56. **The seven lock sentences take new ids, and each keeps its own first clause.** Recommended: CH332 to CH338 each say what the firmware gives, as today. Each ends by saying that the item changes only while firmware safety is off. The owner gets "Open firmware safety" after it, and an admin gets CH331. New ids keep the words file and the built Explorer in step until story 3 is built: the tests compare the two. The old seven then retire. The alternative is one shared lock sentence everywhere, which would drop the reason each place gives.
+57. **Story 4: the load-bearing confirm is the confirm card, with a block on what stops working and "anyway" on its button.** Recommended: no red, by decision 5. The words say what stops working, and the button says the reader goes ahead anyway. The alternative is the failure panel's red look with an "anyway" control, which would read as a failure when nothing has failed yet.
+58. **Story 4: "Restore firmware's version…" stands in the title row, for the owner only, and asks first.** Recommended: beside the page's delete, where a page-wide change already stands, with a confirm, since the restore replaces the changes. It covers nodes only. Story 4's ADR chooses a way back for a membership, and a later addition words it. The alternative is a place in Advanced, which most readers never open.
+
+**The design addition of 2026-12-20 for a concept's sets workspace** (Loom A12.16.c, for the stories A12.16.d to A12.16.g). The owner decided 59 and 60 before the drafting, on 2026-12-20. Decisions 61 to 71 are for the owner's review.
+
+59. **No menu on an element's row: its changes stand as plain controls** (decided by the owner, 2026-12-20). The approved design gave each row a menu with "Add to a set…", "Move out of {set} to…" and "Take out of {set}". The first and the last repeat the row's own "Add to a set…" and each tag's ×. So the row shows "Add to a set…" and, when one set is selected and holds the element directly, "Move out of {set}…". Every change is one visible press, and the Explorer gets no menu piece. The alternative was the menu, as the design and story e had it.
+60. **A lock says why in a hint, and one line over the list carries the owner's link** (decided by the owner, 2026-12-20). A link cannot sit in a hint, and on relationship type a line under each row would stand on nearly every row. The hint holds the one sentence (CH450), on pointing and on focus, and is the tag's accessible description. The line CH451 counts firmware's locked tags and gives the owner "Open firmware safety". The alternative was a lock line under each row, as on the word page.
+61. **The view switch is two links in the choice button's look, Tree first.** Recommended: each view has an address, so each choice is a link, as the pictures' choices are. Tree is the tab's default, by the approved design. Table keeps every change control of the Sets table. The alternative is an eighth tab, which the approved design weighed and left out.
+62. **The set outline is a nested list of buttons in the tab order, with no arrow-key roving.** Recommended: the approved design puts rows and tags in the tab order, and the guide has no one-key shortcut. The cost is a long tab path on a concept with many sets, such as word's 269. The filter box shortens it, and the outline opens with only the superset's own sets showing. The alternative is the tree pattern of assistive technology, with arrow keys moving between rows, which a later addition can bring in for every tree of the Explorer at once.
+63. **A row shows its count with the sets below. Its count of elements directly in the set is in its hint and its accessible name.** Recommended: as the approved design says ("12 here, 30 with the sets below"). The count the reader selects by is the one that matches the list. The alternative is both counts on every row, "12 · 30", which reads as a code.
+64. **Choosing a set in either chooser sends the change at once.** Recommended: as "Put {name} in another set" does on the Sets table (CH114, decision 17). An add and a move delete nothing, each is recorded in a change entry, and the list and the toast show the result at once. A workspace for rearranging should take one press for each change. The alternative is the word page's move card, with a filled button after the choice, which is one more press for each change.
+65. **The tag's × and the row's ∩ are characters, each with an accessible name that says what it does.** Recommended: principle 7 has words name actions, and keeps five hand-drawn shapes. The approved design names × and ∩, and a word in their place ("Take out", "Also select") would stand on every tag and every set row, which crowds a row with seven tags. Each is a character of the body font in a 44 px target, and each has an accessible name in words (CH418, CH407). Neither is a new shape. The alternative is the words, at the cost of width.
+66. **The superset's row and the no-set row select alone, and count as the superset for a move.** Recommended: selecting the superset means "no set filter", and the no-set row is a filter, not a set, so neither combines with others, and neither has "∩". An element of no set but the superset can be moved into a set from either, which is the commonest way to file it.
+67. **Counts wait for every page of the elements.** Recommended: a count includes the sets below, so a count from part of the pages would be wrong, and the guide has a count equal its rows (principle 2). Until every page is read, the counts are skeleton bars. When a page fails, the counts read "Not counted", and the strip CH417 stands over the rows read so far.
+68. **Another concept's sets can be selected, and change nowhere but their own concept.** Recommended: reading what several sets share is the workspace's use, wherever the sets come from. Changing what such a set holds belongs to its concept, by the rules of "Sets (A12.11)" and "Moving an element (A12.12)", so those rows carry "Open {other}" and take no drop, and their tags have no ×.
+69. **The drag line says what a drop will do, and the drop target has a dashed edge.** Recommended: {alt} cannot be seen, so the line says whether a drop adds or moves, and says when a move cannot be made. A dashed edge marks the target without reading as focus (a solid outline) or selection (the tint).
+70. **A set tag is a 28 px box with 44 px targets, its name in body text, its controls in the accent.** Recommended: it holds two controls, so it takes the accent and the 44 px rule, and it keeps the square tag's box so the row stays light. A set's name is a word, not a stored label, so it is not set in mono. The alternative is a choice button per set, 44 px high and outlined, which turns a row of seven sets into a wall of buttons.
+71. **"New set" opens its form at the tree card's foot, inside the selected set.** Recommended: the reader makes a set where they are looking, and the form's chooser starts at the selected set when one of this concept's sets is selected alone. The new set is selected once it is made, so its list shows at once. The form is the one of "Sets (A12.11)", unchanged.

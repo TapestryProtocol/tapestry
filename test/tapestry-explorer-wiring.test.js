@@ -21,7 +21,7 @@
  *        P30) no class or attribute set on the document element.                  [ADR Decisions 2, 3, 5, 7; D3]
  *   S5 - an OPEN ledger row under ledger/ asks to sync ui/src/pages/explorer/ds/ from the brand repository.
  *                                                                                   [ADR Decision 7, Consequences]
- *   S6 - the Explorer takes Button, Card and Wordmark from ./ds/, and builds no stand-in.          [ADR Decision 7]
+ *   S6 - the Explorer takes Button and Card from ./ds/, mounts no Wordmark (ADR 0009), builds no stand-in. [ADR Decision 7]
  *   S7 - the pages take their words from src/lib/explorerWords.js: every Explorer file outside ds/ that shows words
  *        imports it, the page or the frame among them, and no such file retypes a string WORDS or FILLS holds.
  *                                                                                              [ADR Decision 8]
@@ -93,6 +93,14 @@
  * Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010) adds list-element-moves and move-element to S4's
  * addresses. EXPECTED NOW (change #10, pre-implementation): S4's address test fails and names those two, which no
  * Explorer file names yet; the other tests pass.
+ * Story tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001 Decisions 1, 2 and 4, and Amendment 1,
+ * point 1) adds explorerNodeMarks, the Nodes tab's mark rules, to S2's aliases, and the reads useNodeMarks.js sends,
+ * list-words and check-nodes, to S4's addresses. EXPECTED NOW (validation #1, pre-implementation): S2 fails on the
+ * missing alias '@tapestry/explorerNodeMarks' and its CommonJS include, and S4's address test fails and names
+ * /api/tapestry/graph/list-words and /api/tapestry/graph/check-nodes, which no Explorer file names yet; the other tests
+ * pass.
+ * Story node-reduction #1 (ADR node-reduction/0001 Decision 6) adds check-reduction-readiness, the read the Advanced tab
+ * "Node reduction" sends, to S4's addresses. Added at implementation, when the test plan was found to have missed it.
  */
 
 const fs = require('fs');
@@ -123,8 +131,10 @@ const PURE_MODULES = ['explorerGate', 'explorerConcepts', 'explorerWords'];
 // and tapestry-explorer-connections #5 explorerWordRelationships (ADR tapestry-explorer-connections/0002 Implementation notes),
 // and tapestry-explorer-connections #7 explorerRelationship (ADR tapestry-explorer-connections/0003 Implementation notes),
 // and tapestry-explorer-connections #4 explorerLinks (ADR tapestry-explorer-connections/0004 Decision 2),
-// and tapestry-explorer-nodes #4 explorerAdvanced (ADR tapestry-explorer-nodes/0004 Decision 7).
-const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerTrail', 'explorerPicture', 'explorerWordRelationships', 'explorerRelationship', 'explorerLinks', 'explorerNonWord', 'explorerPart', 'explorerPanels', 'explorerAdvanced', 'explorerSearch', 'explorerGraphPicker', 'explorerTapestry', 'explorerFailure', 'explorerFloating'];
+// and tapestry-explorer-nodes #4 explorerAdvanced (ADR tapestry-explorer-nodes/0004 Decision 7),
+// and tapestry-explorer-validation #1 explorerNodeMarks (ADR tapestry-explorer-validation/0001 Amendment 1, point 1).
+// and tapestry-explorer-concept-headers-only #1 explorerHeadersPicture (ADR tapestry-explorer-concept-headers-only/0001 Decision 4).
+const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerTrail', 'explorerPicture', 'explorerWordRelationships', 'explorerRelationship', 'explorerLinks', 'explorerNonWord', 'explorerPart', 'explorerPanels', 'explorerAdvanced', 'explorerSearch', 'explorerGraphPicker', 'explorerTapestry', 'explorerFailure', 'explorerFloating', 'explorerHeadersPicture', 'explorerNodeMarks'];
 const EXPLORER_PATH_VALUE = '/explorer/concepts';
 // Story tapestry-explorer-read #3 reads four more (ADR tapestry-explorer-read/0003 Decisions 6 and 7). Story #4 reads
 // three more, one for each new table (ADR tapestry-explorer-read/0004 Decision 5).
@@ -142,6 +152,9 @@ const ADDRESSES = [
   '/api/tapestry/graph/check-elements',
   // Story tapestry-explorer-search-tapestries #3 (ADR tapestry-explorer-search-tapestries/0001 Decision 1): the graph picture read.
   '/api/tapestry/graph/picture',
+  // Story tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): the
+  // picture "Concept headers only" reads its concept headers and lines.
+  '/api/tapestry/graph/concept-integration',
   // Story tapestry-explorer-connections #5 (ADR tapestry-explorer-connections/0002 Decision 1): a word's Relationships tab read.
   '/api/tapestry/graph/list-node-relationships',
   // Story tapestry-explorer-connections #7 (ADR tapestry-explorer-connections/0003 Decision 1): a relationship's page reads.
@@ -211,11 +224,20 @@ const ADDRESSES = [
   // Story tapestry-explorer-change #11 (ADR tapestry-explorer-change/0011 Decisions 6 and 8): a concept's rename form sends
   // update-concept, and its confirm card delete-concept's dry run and delete, through useChange.js (WRITER).
   '/api/tapestry/graph/update-concept', '/api/tapestry/graph/delete-concept',
+  // Story tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001 Decisions 1, 2 and 4): the Nodes tab's
+  // marks. useNodeMarks.js reads list-words for "Check every word" and check-nodes for the page in view and the batches.
+  '/api/tapestry/graph/list-words', '/api/tapestry/graph/check-nodes',
+  // Story node-reduction #1 (ADR node-reduction/0001 Decision 6): Advanced, "Node reduction". NodeReductionTab.jsx reads
+  // check-reduction-readiness on opening and on "Check again".
+  '/api/tapestry/graph/check-reduction-readiness',
 ];
 // Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
 // Decision 6): one file sends every change, as a POST, and no other file names a method but GET.
 const WRITER = 'ui/src/pages/explorer/useChange.js';
 const DS_PIECES = ['Button', 'Card', 'Wordmark'];
+// The pieces the page mounts. The top bar's wordmark is the design shell's home link, so the page mounts no Wordmark
+// (ADR tapestry-explorer-read/0009 Decisions 2 and 4); a Wordmark of its own is still a stand-in.
+const DS_MOUNTED = ['Button', 'Card'];
 const CODE_FILE = /\.(jsx?|mjs|cjs|tsx?)$/;
 const NL = String.fromCharCode(10);
 
@@ -745,7 +767,7 @@ test('S5: an OPEN ledger row under ledger/ asks to sync ui/src/pages/explorer/ds
 // S6: the design system's pieces
 // =================================================================================================================
 
-test('S6: the Explorer takes Button, Card and Wordmark from ./ds/, and builds no stand-in', () => {
+test('S6: the Explorer takes Button and Card from ./ds/, imports no ./ds/Wordmark (ADR tapestry-explorer-read/0009), and builds no stand-in', () => {
   needExplorerFolder();
   const outside = filesUnder(EXPLORER_DIR).filter((f) => CODE_FILE.test(f) && !isUnder(f, DS_DIR));
   const fromDs = new Set();
@@ -776,9 +798,10 @@ test('S6: the Explorer takes Button, Card and Wordmark from ./ds/, and builds no
       if (declared) wrong.push(`${rel(f)}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1} declares its own ${n.name.text}`);
     });
   }
-  const missing = DS_PIECES.filter((p) => !fromDs.has(p));
+  const missing = DS_MOUNTED.filter((p) => !fromDs.has(p));
   if (missing.length) wrong.push(`no Explorer file imports ${missing.map((p) => `./ds/${p}`).join(', ')}`);
-  assert(wrong.length === 0, `${ADR} Decision 7 (the page mounts Button, Card and Wordmark from ds/ as they are, and builds no stand-in); plan S6 and "The page and its pieces": ${unique(wrong).join('; ')}`);
+  if (fromDs.has('Wordmark')) wrong.push('an Explorer file imports ./ds/Wordmark, but the top bar mounts the design shell\'s home link and no Wordmark (ADR tapestry-explorer-read/0009 Decisions 2 and 4)');
+  assert(wrong.length === 0, `${ADR} Decision 7 as ADR tapestry-explorer-read/0009 Decision 4 leaves it (the page mounts Button and Card from ds/ as they are, and builds no stand-in); plan S6 and "The page and its pieces": ${unique(wrong).join('; ')}`);
 });
 
 // =================================================================================================================
