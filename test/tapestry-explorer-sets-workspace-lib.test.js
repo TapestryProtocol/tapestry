@@ -43,6 +43,8 @@
  *   WL12 modKey
  *   WL13 the word builders: CH403, CH405, CH412, CH413, CH415
  *   WL14 at word's size, totals and matching agree with a brute-force count
+ *   WL15 review round 1: a loop row's hint counts its sets below; ?select=none on a concept with no elements; names
+ *        that hold "**" keep it in the parts builders (countHintParts, listLineParts, emptyLineParts)
  *   WW1  WORDS holds CH400 to CH419 as the words file has them
  *   WM1  the module is pure CJS, exports Decision 5's functions, and names ADR concept-sets-workspace/0003
  *   WM2  explorerRoutes gives sets the element SetsTab, which renders SetsTable with no prop
@@ -615,6 +617,60 @@ test('WM3: ui/vite.config.js aliases @tapestry/explorerSetsWorkspace to the modu
   const include = (vite.match(/include:\s*\[([^\]]*)\]/) || [])[1] || '';
   if (!include.includes('/src\\/lib\\/explorerSetsWorkspace\\.js/')) wrong.push('commonjsOptions.include lists no /src\\/lib\\/explorerSetsWorkspace\\.js/');
   assert(!wrong.length, `WM3 (${ADR} Implementation notes): ${wrong.join('; ')}`);
+});
+
+// ── WL15: review round 1 ───────────────────────────────────────────────────────────────────────────────────────────
+
+test('WL15 (review round 1): a loop row\'s hint takes CH405\'s form for a set with sets below; ?select=none on a concept with no elements reads X107 and X108; the parts builders keep a name\'s "**" as text', () => {
+  const mod = lib('WL15');
+  const { parts } = wordsModule();
+  const ix = index(mod);
+  const t = fn(mod, 'tally', 'WL15')(ix, elementRows());
+  const wrong = [];
+  const want = (got, expect, what) => { if (show(got) !== show(expect)) wrong.push(`${what}: got ${show(got)}, want ${show(expect)}`); };
+  const ch405 = words('CH405');
+  // Cats stands under Kittens as a loop row. Its count includes Kittens, so its words are the "with the sets below" form.
+  const open = new Set([PLACE('Pets'), PLACE('Pets', 'Indoor'), PLACE('Pets', 'Indoor', 'Cats'), PLACE('Pets', 'Indoor', 'Cats', 'Kittens')]);
+  const rows = fn(mod, 'outlineRows', 'WL15')(ix, open, '');
+  const loop = rows.find((r) => r.place === PLACE('Pets', 'Indoor', 'Cats', 'Kittens', 'Cats'));
+  if (!loop) wrong.push('the loop row Cats under Kittens is drawn');
+  else want(fn(mod, 'countHint', 'WL15')({ ...loop, name: 'Cats' }, t, 'pets'), fill(ch405[0], { d: 2, set: 'Cats', t: 3 }), 'CH405 on the loop row of Cats, whose count holds Kittens');
+  const leaf = rows.find((r) => r.place === PLACE('Pets', 'Indoor', 'Cats', 'Kittens'));
+  if (leaf) want(fn(mod, 'countHint', 'WL15')({ ...leaf, name: 'Kittens' }, t, 'pets'), fill(ch405[0], { d: 1, set: 'Kittens', t: 3 }), 'CH405 on Kittens, whose set below is Cats');
+  // ?select=none: on a concept with no elements, the guide's X107 and X108; on one with elements, CH415 as before.
+  const empty = fn(mod, 'emptyLine', 'WL15');
+  want(empty(NONE, [], 'pets', 0), { title: words('X107')[0], sentence: fill(words('X108')[0], { concept: 'pets' }) }, 'emptyLine, the no-set row of a concept with no elements');
+  want(empty(NONE, [], 'pets', 11), { title: words('CH415')[0], sentence: fill(words('CH415')[3], { concept: 'pets' }) }, 'emptyLine, the no-set row of a concept with elements');
+  // The parts builders: the words\' own marks are bold, and a name that holds "**" stays as written.
+  const text = (ps) => (Array.isArray(ps) ? ps.map((x) => x.text).join('') : ps);
+  const bold = (ps) => (Array.isArray(ps) ? ps.filter((x) => x.bold).map((x) => x.text) : null);
+  const star = 'In**door';
+  const named = (r, n) => ({ ...r, name: n });
+  const indoor = rows.find((r) => r.place === PLACE('Pets', 'Indoor'));
+  const hintParts = fn(mod, 'countHintParts', 'WL15');
+  if (indoor) {
+    const hp = hintParts(named(indoor, star), t, 'pets');
+    want(text(hp), fill(ch405[0].replace(/\*\*/g, ''), { d: 1, set: star, t: 6 }), 'countHintParts on a set named "In**door"');
+  }
+  const top = rows.find((r) => r.kind === 'superset');
+  const tp = hintParts(named(top, 'Pets'), t, 'st**ar');
+  want(text(tp), fill(ch405[2].replace(/\*\*/g, ''), { t: 11, concept: 'st**ar' }), 'countHintParts on the superset of a concept named "st**ar"');
+  want(bold(tp), parts(ch405[2], { t: 11, concept: 'st**ar' }).filter((x) => x.bold).map((x) => x.text), 'countHintParts bolds what the words bold');
+  const lineParts = fn(mod, 'listLineParts', 'WL15');
+  const lp = lineParts(SETS('Indoor'), [star], 'pets', 6);
+  want(lp && lp.count, fill(words('CH413')[0], { n: 6 }), 'listLineParts\' count');
+  want(text(lp && lp.sentence), fill(words('CH413')[1], { set: star }), 'listLineParts\' sentence for a set named "In**door"');
+  const np = lineParts(NONE, [], 'st**ar', 2);
+  want(text(np && np.sentence), fill(words('CH413')[3].replace(/\*\*/g, ''), { concept: 'st**ar' }), 'listLineParts\' sentence for the no-set row of "st**ar"');
+  want(bold(np && np.sentence), ['st**ar'], 'listLineParts bolds the concept\'s name, as the words do');
+  want(lineParts(SUPERSET, [], 'pets', 11).sentence, null, 'listLineParts: the superset has no sentence');
+  const emptyParts = fn(mod, 'emptyLineParts', 'WL15');
+  const ep = emptyParts(SETS('Indoor'), [star], 'pets', 11);
+  want(ep && ep.title, words('CH415')[0], 'emptyLineParts\' title');
+  want(text(ep && ep.sentence), fill(words('CH415')[1], { set: star }), 'emptyLineParts\' sentence for a set named "In**door"');
+  const sp = emptyParts(SUPERSET, [], 'st**ar', 0);
+  want(text(sp && sp.sentence), fill(words('X108')[0].replace(/\*\*/g, ''), { concept: 'st**ar' }), 'emptyLineParts for a concept named "st**ar" with no elements');
+  assert(!wrong.length, `WL15: ${wrong.join('; ')}`);
 });
 
 async function run() {

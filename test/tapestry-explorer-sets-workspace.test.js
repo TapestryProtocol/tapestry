@@ -17,7 +17,8 @@
  * real ToastProvider. It also stubs:
  *   - react-virtuoso: Virtuoso (and TableVirtuoso) record their props (data, totalCount, customScrollParent,
  *     useWindowScroll, increaseViewportBy) and render each item through itemContent, up to a window the case sets;
- *   - window.matchMedia: '(max-width: 1023px)' matches when the case is narrow, nothing else matches;
+ *   - window.matchMedia: '(max-width: 1023px)' matches when the case is narrow, nothing else matches; p.setNarrow
+ *     moves the window across 1024 px and fires the 'change' listeners;
  *   - navigator: a Mac (platform MacIntel) or Windows (Win32), for CH401's {key}.
  * fetch answers, by kind, from one fake graph, with pages and cursors it controls (a case may cap a page's size):
  *   - 'page'      GET list-concepts with concept   the concept page's read
@@ -65,6 +66,11 @@
  *   WP8 (AC6)  word's size: 15 + 2 + 2 reads and no more; Virtuoso holds all 2,929 rows with 480 px either way, the
  *              last row drawable; a selection of 200 rows or fewer drawn plainly; no read after deep presses,
  *              filtering and scrolling
+ *   WP9 (AC4, AC5)  review round 1: the list's filter only while its box shows, cleared by a new selection; X80 with
+ *              B34 in both cards; names that hold "**" keep it
+ *   WP10 (AC7) review round 1: the fold only under 1024 px; the count's hint stays under the pointer, Esc closes it
+ *   WP11 (AC1, AC7) review round 1: Decision 10's layout and scroll boxes; the guide's cards, rows and tags; "∩"'s
+ *              empty column; "Open {other}" under the name; the Sets table's name cell untouched
  *
  * EXPECTED at Test Design: every case fails at its first look for the workspace. The route `sets` still renders
  * SetsTable, so the bare Sets path shows today's table (CP4) and no switch, no tree card titled "Sets" and no list.
@@ -140,6 +146,7 @@ function W() {
   for (const id of ['CH10', 'X33', 'X40', 'X43', 'X69', 'X79', 'X80', 'X84', 'X85', 'X107', 'X108', 'X121', 'X177', 'X183']) w[id] = words(id);
   w.CP4 = words('CP4', 'Caption');
   w.W6 = words('W6', 'Words');
+  w.B34 = words('B34', 'Words');
   w.AN1 = words('AN1', 'Accessible name');
   const m = fs.readFileSync(WORDS_MD, 'utf8').match(/\{key\} is "([^"]+)" on a Mac and "([^"]+)" elsewhere/);
   assert(m, 'the words file says what {key} is on a Mac and elsewhere (section 4.9\'s preamble)');
@@ -719,7 +726,21 @@ function fakeWindow(p, { narrow, platform }) {
     userAgentData: { platform: mac ? 'macOS' : 'Windows', mobile: false, brands: [] },
     language: 'en-US', languages: ['en-US'], maxTouchPoints: 0,
   };
-  const matchMedia = (q) => ({ matches: !!narrow && String(q).replace(/\s+/g, '') === NARROW.replace(/\s+/g, ''), media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false });
+  // One '(max-width: 1023px)' list for the page: p.setNarrow(bool) moves the window across 1024 px and fires each
+  // 'change' listener, as a browser does on a resize.
+  p.narrowNow = !!narrow;
+  p.mediaListeners = [];
+  const isNarrowQuery = (q) => String(q).replace(/\s+/g, '') === NARROW.replace(/\s+/g, '');
+  const matchMedia = (q) => {
+    const mql = {
+      get matches() { return p.narrowNow && isNarrowQuery(q); }, media: q, onchange: null,
+      addEventListener(type, fn) { if (type === 'change') p.mediaListeners.push({ q, fn }); },
+      removeEventListener(type, fn) { p.mediaListeners = p.mediaListeners.filter((l) => l.fn !== fn); },
+      addListener(fn) { p.mediaListeners.push({ q, fn }); }, removeListener(fn) { p.mediaListeners = p.mediaListeners.filter((l) => l.fn !== fn); },
+      dispatchEvent: () => false,
+    };
+    return mql;
+  };
   const win = {
     document: doc, fetch: p.f.fetch, innerWidth: narrow ? 760 : 1440, innerHeight: 900, devicePixelRatio: 1, navigator: nav, matchMedia,
     location: { host: HOST, hostname: HOST, origin: `https://${HOST}`, pathname: '/explorer', search: '', hash: '', href: `https://${HOST}/explorer` },
@@ -1031,8 +1052,53 @@ async function pressSet(p, name, what, mods = {}, nth = 0) {
   return press(p, r.button, `the set button of ${name}`, mods);
 }
 const lastNav = (p) => p.router.navs[p.router.navs.length - 1] || null;
+/**
+ * The pointer moves from one node to another (either may be null), as a browser fires mouseleave and mouseenter: each
+ * node the pointer leaves, deepest first, gets onMouseLeave, and each it enters, outermost first, onMouseEnter. A node
+ * inside another, even one drawn floating, is still inside it.
+ */
+async function pointerMove(p, from, to) {
+  const chainOf = (n) => (n ? (pathTo(p.env.tree, n) || [n]) : []);
+  const a = chainOf(from);
+  const b = chainOf(to);
+  const e = (target) => ({ target, currentTarget: target, relatedTarget: null, preventDefault() {}, stopPropagation() {} });
+  for (const x of a.slice().reverse()) if (!b.includes(x) && typeof x.props.onMouseLeave === 'function') { try { await x.props.onMouseLeave(e(x)); } catch (err) { p.handlerErrors.push(err); } }
+  for (const x of b) if (!a.includes(x) && typeof x.props.onMouseEnter === 'function') { try { await x.props.onMouseEnter(e(x)); } catch (err) { p.handlerErrors.push(err); } }
+  await calm(p);
+}
+/** A key pressed with focus on a node (or on the page's body for null): onKeyDown from the node up, then the document's
+ *  and the window's keydown listeners, as the event bubbles, unless a handler stops it. */
+async function keyDown(p, node, key) {
+  let stopped = false;
+  const e = {
+    key, code: key, keyCode: key === 'Escape' ? 27 : 0, which: key === 'Escape' ? 27 : 0, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false,
+    target: node || { tagName: 'BODY', value: '' }, currentTarget: null, defaultPrevented: false,
+    preventDefault() { this.defaultPrevented = true; }, stopPropagation() { stopped = true; },
+  };
+  const chain = node ? (pathTo(p.env.tree, node) || [node]).slice().reverse() : [];
+  for (const x of chain) { if (stopped) break; if (typeof x.props.onKeyDown === 'function') { try { await x.props.onKeyDown(e); } catch (err) { p.handlerErrors.push(err); } } }
+  for (const where of ['document', 'window']) for (const l of p.keyListeners.filter((x) => x.where === where && x.type === 'keydown')) { if (stopped) break; try { await l.fn(e); } catch (err) { p.handlerErrors.push(err); } }
+  await calm(p);
+}
+const tooltips = (scope) => visibleAll(scope, (x) => x.props.role === 'tooltip');
 
 // ── focus and layout ────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A ref node's style: setProperty records each custom property set on it, in p.setProps by the node's place. */
+function recordingStyle(p, id) {
+  return {
+    setProperty(prop, value) { if (!p.setProps.has(id)) p.setProps.set(id, {}); p.setProps.get(id)[prop] = String(value); },
+    removeProperty(prop) { if (p.setProps.has(id)) delete p.setProps.get(id)[prop]; }, getPropertyValue: (prop) => ((p.setProps.get(id) || {})[prop] || ''),
+  };
+}
+/** The custom properties set on an element: its style prop's, then what was set on its ref node. */
+function customProps(p, el) {
+  const out = {};
+  const st = el && el.props && el.props.style;
+  if (st && typeof st === 'object') for (const [k, v] of Object.entries(st)) if (k.startsWith('--')) out[k] = String(v);
+  for (const [id, x] of p.refElements) if (x === el && p.setProps.has(id)) Object.assign(out, p.setProps.get(id));
+  return out;
+}
 
 /**
  * Give each ref a node, the same node at the same place from one commit to the next, as React keeps an element's DOM
@@ -1049,7 +1115,7 @@ function attachRefs(p, tree) {
       if (!node) {
         node = {
           scrollHeight: 20, clientHeight: 20, offsetHeight: 20, offsetTop: 0, scrollWidth: 300, clientWidth: 300, scrollTop: 0, scrollLeft: 0,
-          value: '', style: STYLE(), dataset: {}, tagName: String(x.type).toUpperCase(),
+          value: '', style: recordingStyle(p, id), dataset: {}, tagName: String(x.type).toUpperCase(),
           classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
           focus() { p.focused.push(p.refElements.get(id)); }, blur() {}, select() {}, scrollIntoView() {}, scrollTo() {}, addEventListener() {}, removeEventListener() {},
           contains: () => false, closest: () => null, querySelector: () => null, querySelectorAll: () => [], getAttribute: () => null, setAttribute() {}, removeAttribute() {},
@@ -1074,7 +1140,7 @@ function attachRefs(p, tree) {
  * o.virtuosoWindow is how many items the Virtuoso stub draws.
  */
 async function open(o = {}) {
-  const p = { status: [], router: makeRouter(o.at), handlerErrors: [], focused: [], keyListeners: [], preview: null, refNodes: new Map(), refElements: new Map() };
+  const p = { status: [], router: makeRouter(o.at), handlerErrors: [], focused: [], keyListeners: [], preview: null, refNodes: new Map(), refElements: new Map(), setProps: new Map() };
   p.world = o.world || petsWorld();
   p.f = makeFetch(p.world, o.answers || {}, o.caps || {});
   const { win, doc } = fakeWindow(p, { narrow: !!o.narrow, platform: o.platform || 'mac' });
@@ -1110,6 +1176,12 @@ async function open(o = {}) {
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
     await calm(p);
+    p.setNarrow = async (to) => {
+      p.narrowNow = !!to;
+      win.innerWidth = to ? 760 : 1440;
+      for (const l of p.mediaListeners.slice()) { try { l.fn({ matches: p.narrowNow && String(l.q).replace(/\s+/g, '') === NARROW.replace(/\s+/g, ''), media: l.q }); } catch (err) { p.handlerErrors.push(err); } }
+      await calm(p);
+    };
     return p;
   } catch (err) {
     p.restore();
@@ -1380,12 +1452,23 @@ test('WP3 (AC3): the outline opens with the superset (X183, every element), the 
       const sentence = fill(w.CH404[1], { set: 'Indoor' });
       const described = [loop.button, loop.row].some((x) => String(x.props['aria-describedby'] || '').split(/\s+/).filter(Boolean).some((id) => { const n = byId(p.env.tree, id); return n && flat(text(n)) === sentence; }));
       if (!described) wrong.push(`the loop row carries "${sentence}" (CH404) through aria-describedby`);
+      // Its count holds the sets below it, so its words are the form for a set with sets below (review round 1).
+      const loopHint = fill(w.CH405[0], { d: o.direct(k.Indoor), set: 'Indoor', t: o.total(k.Indoor) });
+      if (!loop.acc.endsWith(loopHint)) wrong.push(`the loop row's count counts the sets below Indoor, so its set button's name ends "${loopHint}" (CH405's form for a set with sets below); got ${show(loop.acc)}`);
     }
+    // A row's caption is part of what a screen reader hears: the set button names it in aria-describedby (review round 1).
+    const describedBy = (r, sentence) => !!r && String(r.button.props['aria-describedby'] || '').split(/\s+/).filter(Boolean).some((id) => { const n = byId(p.env.tree, id); return n && flat(text(n)) === sentence; });
+    const supRow = outline(p.env.tree)[0];
+    if (!describedBy(supRow, w.X183[1])) wrong.push(`the superset's set button is described by its caption "${w.X183[1]}" (X183), through aria-describedby`);
+    const dogsCap = fill(w.CH403[0], { other: 'Indoor' });
+    if (!describedBy(rowOf(p.env.tree, 'Dogs', 1), dogsCap)) wrong.push(`Dogs under Outdoor's set button is described by its caption "${dogsCap}" (CH403)`);
+    if (loop && !describedBy(loop, w.CH404[0])) wrong.push(`the loop row's set button is described by its caption "${w.CH404[0]}" (CH404) as well as its sentence`);
 
     const wild = rowOf(p.env.tree, 'Wild');
     if (wild) {
       const cap = plain(fill(w.CH406[0], { other: 'wildlife' }));
       if (!wild.text.includes(cap)) wrong.push(`Wild reads "${cap}" (CH406)`);
+      if (!describedBy(wild, cap)) wrong.push(`Wild's set button is described by its caption "${cap}" (CH406)`);
       const linkTo = wild.open;
       const name = fill(w.CH406[1], { other: 'wildlife' });
       if (!linkTo || flat(vtext(linkTo)) !== name) wrong.push(`Wild's row holds the link "${name}" (CH406)`);
@@ -1408,6 +1491,9 @@ test('WP3 (AC3): the outline opens with the superset (X183, every element), the 
       await type(p, box, 'DOG', 'the tree\'s filter box');
       const want = [o.full[0].name, w.CH402[0], 'Indoor', 'Dogs', 'Outdoor', 'Dogs'];
       if (show(names(outline(p.env.tree))) !== show(want)) wrong.push(`filtering "DOG" draws ${show(want)}, Dogs' parents in view; got ${show(names(outline(p.env.tree)))}`);
+      // While the filter holds text, the rows open by match, so a triangle would change nothing in view: none shows (review round 1).
+      const tri = outline(p.env.tree).filter((r) => r.triangle).map((r) => r.name);
+      if (tri.length) wrong.push(`while the tree is filtered, no row shows a triangle, since the filter decides what is open; got one on ${show(tri)}`);
       await type(p, boxLabelled(p.env.tree, cards(p.env.tree).tree, w.X79[3]), 'fox', 'the tree\'s filter box');
       const fox = [o.full[0].name, w.CH402[0], 'Wild', 'Foxes'];
       if (show(names(outline(p.env.tree))) !== show(fox)) wrong.push(`filtering "fox" draws ${show(fox)}; got ${show(names(outline(p.env.tree)))}`);
@@ -1766,6 +1852,9 @@ test('WP6 (AC6): three bulk reads, each to its last page and started once, and n
       const again = reads(p, 'elements').slice(n0);
       if (!again.length || again[0].query.get('cursor')) wrong.push(`"${w.X33[0]}" reads the elements again from the first page; got ${show(again.map((c) => c.query.get('cursor')))}`);
       if (show(rowKeys(t())) !== show(firstSorted)) wrong.push(`the rows read so far stay while the elements are read again; got ${show(rowKeys(t()).map(o.nameOf))}`);
+      // ADR Decision 7: every count reads "Not counted" until a retry brings every page, not a skeleton bar (review round 1).
+      const midRetry = outline(t()).filter((r) => !r.text.includes(w.X40[0]) || r.count !== null).map((r) => r.name);
+      if (midRetry.length) wrong.push(`while "${w.X33[0]}" reads the elements again, every count still reads "${w.X40[0]}" (X40); not on ${show(midRetry)}`);
       h3.release(null);
       await calm(p);
       if (show(rowKeys(t())) !== show(o.matching([]))) wrong.push(`once the new last page is in, every element is listed; got ${show(rowKeys(t()).map(o.nameOf))}`);
@@ -1889,7 +1978,7 @@ function strays(p, conceptName, data) {
   const forms = [];
   const add = (f) => { if (typeof f === 'string') forms.push(f); };
   for (let n = 400; n <= 419; n++) w[`CH${n}`].forEach(add);
-  [w.X33, w.X40, w.X69, w.X79, w.X84, w.X107, w.X108, w.X183, w.W6, w.X85.slice(0, 3)].forEach((list) => list.forEach(add));
+  [w.B34.slice(0, 1), w.X33, w.X40, w.X69, w.X79, w.X84, w.X107, w.X108, w.X183, w.W6, w.X85.slice(0, 3)].forEach((list) => list.forEach(add));
   add(within(w.X43[0], 'name', w.FILLS.setsOf));
   add(within(w.X43[0], 'name', w.FILLS.elementsOf));
   add(within(w.X85[3], 'name', w.FILLS.setsOf));
@@ -2160,6 +2249,240 @@ test('WP8 (AC6): at word\'s size, 2,929 elements in 269 sets read in pages of 20
     if (p.f.calls.length !== n0) wrong.push(`deep presses, filtering and scrolling send no read; got ${show(p.f.calls.slice(n0).map((c) => c.url))}`);
   });
   assert(wrong.length === 0, `${ADR} Decisions 3 and 9: ${wrong.join('; ')}`);
+}));
+
+// ── WP9 to WP11: review round 1 ───────────────────────────────────────────────────────────────────────────────────
+
+/** A small world whose set and concept names hold "**", for the words that bold a name. */
+function starsWorld() {
+  const w = makeWorld();
+  const sup = addSet(w, 'stars:sup', 'Stars');
+  const star = addSet(w, 'stars:In**door', 'In**door', [sup]);
+  const plainSet = addSet(w, 'stars:Plain', 'Plain', [sup]);
+  addElement(w, 'stars:a', 'Ada', [star]);
+  addElement(w, 'stars:b', 'Bo', [star, plainSet]);
+  addElement(w, 'stars:c', 'Cy', [sup]);
+  addConcept(w, 'stars', 'st**ar', sup);
+  return { w, concept: K('concept:stars'), star };
+}
+const clearButton = (scope) => (scope ? visibleAll(scope, (x) => isButton(x) && flat(vtext(x)) === W().B34[0])[0] || null : null);
+
+test('WP9 (AC4, AC5; review round 1): the list\'s filter applies only while its box shows and clears when the selection changes; a filter that matches nothing reads X80 with "Clear the filter" (B34) in both cards; a set\'s or a concept\'s name that holds "**" keeps it', caseOf('WP9', async () => {
+  const k = P();
+  const w = W();
+  const o = oracle(petsWorld(), k.concept);
+  const wrong = [];
+  const listBox = (p) => { const c = cards(p.env.tree); return c.list ? boxLabelled(p.env.tree, c.list, w.X79[2]) : null; };
+  const x80el = fill(w.X80[0], { thing: w.FILLS.elementThing, text: 'zzz' });
+  const x80set = fill(w.X80[0], { thing: w.FILLS.setThing, text: 'zzz' });
+
+  await withPage({ at: SETS(k.concept) }, async (p) => {
+    needWorkspace(p, 'pets', 'WP9');
+    if (!listBox(p)) { wrong.push(`pets' superset lists ${o.all} elements, so the box "${w.X79[2]}" (X79) stands over the list`); return; }
+    // X80 with B34 in the list card.
+    await type(p, listBox(p), 'zzz', 'the list\'s filter box');
+    const clear = clearButton(cards(p.env.tree).list);
+    if (!textHas(cards(p.env.tree).list, x80el) || !clear) wrong.push(`a filter that matches no element reads "${x80el}" (X80) with the button "${w.B34[0]}" (B34), as the tables' filters do`);
+    else {
+      await press(p, clear, `"${w.B34[0]}"`);
+      const box = listBox(p);
+      if (!box || box.props.value !== '' || show(rowKeys(p.env.tree)) !== show(o.matching([]))) wrong.push(`"${w.B34[0]}" empties the box and lists every element again; the box reads ${show(box && box.props.value)}, ${rowKeys(p.env.tree).length} rows`);
+    }
+    // A filter typed for one selection does not reach the next, whose box may not show at all.
+    await type(p, listBox(p), 'zzz', 'the list\'s filter box');
+    await pressSet(p, 'Indoor', 'WP9');
+    const indoor = o.matching([k.Indoor]);
+    if (indoor.length > 10) wrong.push(`the test's own fixture is wrong: Indoor holds ${indoor.length} elements, so its box would show`);
+    if (show(rowKeys(p.env.tree)) !== show(indoor)) wrong.push(`after "zzz" in the superset's list, pressing Indoor lists Indoor's ${indoor.length} elements ${show(indoor.map(o.nameOf))}; got ${show(rowKeys(p.env.tree).map(o.nameOf))}`);
+    if (textHas(cards(p.env.tree).list, x80el)) wrong.push(`Indoor's list, with no filter box, does not read "${x80el}" (X80)`);
+    await press(p, rowOf(p.env.tree, o.full[0].name).button, 'the superset\'s set button');
+    const back = listBox(p);
+    if (!back || back.props.value !== '') wrong.push(`back on the superset, the list's box is empty: the filter cleared when the selection changed; it reads ${show(back && back.props.value)}`);
+    if (show(rowKeys(p.env.tree)) !== show(o.matching([]))) wrong.push(`back on the superset, every element is listed; got ${rowKeys(p.env.tree).length} rows`);
+    // X80 with B34 in the tree card.
+    const treeBox = boxLabelled(p.env.tree, cards(p.env.tree).tree, w.X79[3]);
+    if (!treeBox) wrong.push(`pets opens fully to ${o.full.length} rows, so the box "${w.X79[3]}" (X79) stands over the tree`);
+    else {
+      const full = names(outline(p.env.tree));
+      await type(p, treeBox, 'zzz', 'the tree\'s filter box');
+      const tclear = clearButton(cards(p.env.tree).tree);
+      if (!textHas(cards(p.env.tree).tree, x80set) || !tclear) wrong.push(`a filter that matches no set reads "${x80set}" (X80) with the button "${w.B34[0]}" (B34)`);
+      else {
+        await press(p, tclear, `the tree's "${w.B34[0]}"`);
+        const box2 = boxLabelled(p.env.tree, cards(p.env.tree).tree, w.X79[3]);
+        if (!box2 || box2.props.value !== '' || show(names(outline(p.env.tree))) !== show(full)) wrong.push(`the tree's "${w.B34[0]}" empties its box and draws the outline as before; got ${show(names(outline(p.env.tree)))}`);
+      }
+    }
+  });
+
+  // A name that holds "**" keeps it: the words' bold marks are the words', not the name's.
+  const st = starsWorld();
+  await withPage({ at: setsHref(st.concept, { select: [st.star] }), world: st.w }, async (p) => {
+    sane(p, 'st**ar');
+    needWorkspace(p, 'st**ar', 'WP9 (stars)');
+    const lc = cards(p.env.tree).list;
+    const sentence = fill(w.CH413[1], { set: 'In**door' });
+    if (!lc || !textHas(lc, sentence)) wrong.push(`the list's line reads "${sentence}" (CH413), the name's "**" kept; it reads ${show(lc ? flat(vtext(lc)).slice(0, 160) : null)}`);
+    const row = rowOf(p.env.tree, 'In**door');
+    const hint = fill(w.CH405[1], { d: 2, set: 'In**door' });
+    if (!row || !row.acc.endsWith(hint)) wrong.push(`In**door's set button's name ends "${hint}" (CH405), the "**" kept; got ${show(row && row.acc)}`);
+    const top = outline(p.env.tree)[0];
+    const supHint = fill(plain(w.CH405[2]), { t: 3, concept: 'st**ar' });
+    if (!top || !top.acc.endsWith(supHint)) wrong.push(`the superset's set button's name ends "${supHint}" (CH405), the concept's "**" kept; got ${show(top && top.acc)}`);
+  });
+  assert(wrong.length === 0, `review round 1 (B1, non-blocking 7): ${wrong.join('; ')}`);
+}));
+
+test('WP10 (AC7; review round 1): "Hide the sets" folds the tree only under 1024 px, and a fold does not outlast a wider window; the count\'s hint is the guide\'s hint: it stays open while the pointer is over the set button or the hint, and Esc closes it', caseOf('WP10', async () => {
+  const k = P();
+  const w = W();
+  const o = oracle(petsWorld(), k.concept);
+  const wrong = [];
+  await withPage({ at: SETS(k.concept), narrow: true }, async (p) => {
+    const c = needWorkspace(p, 'pets', 'WP10 (narrow)');
+    const hide = visibleAll(c.tree, (x) => isButton(x) && flat(vtext(x)) === w.CH411[0])[0];
+    if (!hide) { wrong.push(`under 1024 px the tree card's head holds "${w.CH411[0]}" (CH411)`); return; }
+    await press(p, hide, `"${w.CH411[0]}"`);
+    if (outline(p.env.tree).length) wrong.push(`"${w.CH411[0]}" folds the tree card`);
+    await p.setNarrow(false);
+    const wide = cards(p.env.tree).tree;
+    if (!outline(p.env.tree).length) wrong.push(`folded at 760 px, then widened to 1440 px, the tree card shows its outline again; it reads ${show(wide ? flat(vtext(wide)).slice(0, 120) : null)}`);
+    if (wide && visibleAll(wide, (x) => isButton(x) && w.CH411.includes(flat(vtext(x)))).length) wrong.push(`at 1024 px and over the tree card holds no "${w.CH411[0]}" or "${w.CH411[1]}"`);
+    await p.setNarrow(true);
+    if (!outline(p.env.tree).length) wrong.push('narrowed again, the tree card opens unfolded: the fold ended when the window widened');
+  });
+
+  await withPage({ at: SETS(k.concept) }, async (p) => {
+    needWorkspace(p, 'pets', 'WP10 (the hint)');
+    const sentence = fill(w.CH405[0], { d: o.direct(k.Indoor), set: 'Indoor', t: o.total(k.Indoor) });
+    const hintOf = () => tooltips(p.env.tree).find((x) => flat(vtext(x)) === sentence) || null;
+    const button = () => rowOf(p.env.tree, 'Indoor').button;
+    const away = () => visibleAll(cards(p.env.tree).list, isHeading)[0];
+    await pointerMove(p, null, button());
+    const h = hintOf();
+    if (!h) { wrong.push(`pointing at Indoor's set button opens its hint "${sentence}" (CH405)`); return; }
+    // The guide's hint: a floating card 320 px wide, --space-4 of padding, stacking order 60, body-small.
+    const css = cssRules(fs.readFileSync(CSS, 'utf8'));
+    const toks = tokens();
+    const cls = classesOf(h);
+    const ruled = (pred) => css.some((r) => !r.media && cls.some((cl) => styles(r, cl)) && declsOf(r.body).some(pred));
+    if (!cls.includes('body-small')) wrong.push(`the hint's text is body-small, as the guide's hint; its classes are ${show(cls)}`);
+    if (!ruled(([prop, val]) => prop === 'width' && resolves(val, '320px', toks))) wrong.push(`the hint is 320 px wide (--panel-w), as the guide's hint (${cls.join(' ')})`);
+    if (!ruled(([prop, val]) => prop === 'padding' && /^var\(--space-4\)$/.test(val))) wrong.push('the hint has --space-4 of padding, as the guide\'s hint');
+    if (!ruled(([prop, val]) => prop === 'z-index' && resolves(val, '60', toks))) wrong.push('the hint stacks at 60 (--z-hint)');
+    // The pointer moves from the button onto the hint: it stays open.
+    await pointerMove(p, button(), h);
+    const still = hintOf();
+    if (!still) wrong.push('the hint stays open while the pointer moves from the set button onto the hint');
+    await pointerMove(p, still || h, away());
+    if (hintOf()) wrong.push('the hint closes when the pointer leaves both the set button and the hint');
+    // Esc closes it, with focus on the button, and when the pointer opened it with focus elsewhere.
+    await focusOn(p, button());
+    if (!hintOf()) wrong.push('moving focus to the set button opens its hint');
+    await keyDown(p, button(), 'Escape');
+    if (hintOf()) wrong.push('Esc closes the hint, with focus on the set button');
+    await pointerMove(p, away(), button());
+    if (!hintOf()) wrong.push('pointing at the set button opens its hint again');
+    await keyDown(p, null, 'Escape');
+    if (hintOf()) wrong.push('Esc closes a hint the pointer opened, with focus elsewhere on the page');
+  });
+  assert(wrong.length === 0, `review round 1 (B2, B5): ${wrong.join('; ')}`);
+}));
+
+test('WP11 (AC1, AC7; review round 1): ADR Decision 10\'s layout (360 px and the rest, --space-4 apart; each card\'s scroll box, from a measured top, at least 480 px, holding only the outline or the rows); the guide\'s cards, rows and set tags; "∩"\'s column kept on the superset\'s and the no-set rows; "Open {other}" under the name; the Sets table\'s name cell untouched', caseOf('WP11', async () => {
+  const k = P();
+  const w = W();
+  const wrong = [];
+  const css = cssRules(fs.readFileSync(CSS, 'utf8'));
+  const toks = tokens();
+  const wideRules = css.filter((r) => !r.media);
+  const ruledFor = (el, rules, pred) => !!el && rules.some((r) => classesOf(el).some((cl) => styles(r, cl)) && declsOf(r.body).some(pred));
+  await withPage({ at: setsHref(k.concept, { select: [k.Indoor, k.Outdoor] }) }, async (p) => {
+    needWorkspace(p, 'pets', 'WP11');
+    await openRow(p, 'Wild', 0, 'WP11');
+    const tree = () => p.env.tree;
+    const cc = cards(tree());
+    const ws = cc.tree && cc.list ? all(tree(), (x) => isNode(x) && contains(x, cc.tree) && contains(x, cc.list) && classesOf(x).length).pop() || null : null;
+    // The two columns: 360 px and the rest, --space-4 apart.
+    if (!ws) wrong.push('the two cards stand in one element with a class');
+    else {
+      const cols = wideRules.filter((r) => classesOf(ws).some((cl) => styles(r, cl))).flatMap((r) => declsOf(r.body)).filter(([prop]) => prop === 'grid-template-columns').map(([, v]) => v);
+      if (!cols.some((v) => { const first = splitTop(v.replace(/\s+(?![^(]*\))/g, ',')).filter(Boolean)[0] || ''; return resolves(first, '360px', toks); })) wrong.push(`at 1024 px and over the tree card is 360 px and the list card the rest (ADR Decision 10); grid-template-columns ${show(cols)}`);
+      if (!ruledFor(ws, wideRules, ([prop, val]) => (prop === 'gap' || prop === 'column-gap') && /^var\(--space-4\)$/.test(val))) wrong.push('the two cards stand --space-4 apart');
+      // The measured top: one custom property on the workspace, read by the cards' rules with 480 px.
+      const props = customProps(p, ws);
+      const measured = Object.entries(props).find(([, v]) => v === '160px');
+      if (!measured) wrong.push(`the workspace measures its top (160 px here) and sets it as one custom property; got ${show(props)}`);
+      else {
+        const reads = wideRules.filter((r) => r.body.includes(`var(${measured[0]}`));
+        if (!reads.length) wrong.push(`a rule reads ${measured[0]}`);
+        else if (!reads.some((r) => r.body.includes('480px') || declsOf(r.body).some(([prop, v]) => prop === 'min-height' && resolves(v, '480px', toks)))) wrong.push(`the rule that reads ${measured[0]} keeps the card at least 480 px high; got ${show(reads.map((r) => r.body.trim()))}`);
+      }
+    }
+    // Each card's scroll box holds only the outline or the rows: the head, the filter box and the bar stay.
+    const scrollBoxes = (card) => all(card, (x) => isNode(x) && ruledFor(x, wideRules, ([prop, v]) => (prop === 'overflow-y' || prop === 'overflow') && /auto|scroll/.test(v)));
+    const btns = outline(tree()).map((r) => r.button);
+    const treeBox = scrollBoxes(cc.tree).find((b) => btns.every((x) => contains(b, x)));
+    const treeHead = visibleAll(cc.tree, isHeading)[0];
+    const treeField = boxLabelled(tree(), cc.tree, w.X79[3]);
+    if (!treeBox) wrong.push('at 1024 px and over the tree card scrolls its outline in a box of its own');
+    else if ((treeHead && contains(treeBox, treeHead)) || (treeField && contains(treeBox, treeField))) wrong.push('the tree card\'s scroll box holds the outline, not the head or the filter box');
+    const links = listRows(tree()).map((r) => r.link);
+    const listBox = scrollBoxes(cc.list).find((b) => links.every((x) => contains(b, x)));
+    const listHead = visibleAll(cc.list, isHeading)[0];
+    const bar = visibleAll(cc.list, (x) => isButton(x) && flat(vtext(x)) === w.CH414[2])[0];
+    if (!listBox) wrong.push('the list card scrolls its rows in a box of its own');
+    else if ((listHead && contains(listBox, listHead)) || (bar && contains(listBox, bar))) wrong.push('the list card\'s scroll box holds the rows, not the title, the line or the bar of selected sets');
+    // The cards have inner padding.
+    for (const [what, card, head] of [['tree', cc.tree, treeHead], ['list', cc.list, listHead]]) {
+      const chain = head ? (pathTo(card, head) || []) : [];
+      if (!chain.some((x) => ruledFor(x, wideRules, ([prop, v]) => /^padding/.test(prop) && /var\(--space-[1-9]/.test(v)))) wrong.push(`the ${what} card pads its head: no element from the card to its title carries a padding`);
+    }
+    // An element's row: at least 48 px, the cell padding of a table, a hairline above it.
+    const lrow = listRows(tree())[0];
+    const rowEl = lrow && [lrow.row, ...((pathTo(lrow.row, lrow.link) || []).slice(1, -1))].find((x) => classesOf(x).length);
+    if (!rowEl) wrong.push('an element\'s row carries a class to style');
+    else {
+      if (!ruledFor(rowEl, css, ([prop, v]) => prop === 'min-height' && resolves(v, '48px', toks))) wrong.push(`an element's row is at least 48 px high (--row-h); ${classesOf(rowEl).join(' ')}`);
+      if (!ruledFor(rowEl, css, ([prop, v]) => prop === 'border-top' && v.includes('var(--border-hairline)'))) wrong.push('an element\'s row has a 1 px --border-hairline line above it');
+      if (ruledFor(rowEl, css, ([prop, v]) => prop === 'border-bottom' && v.includes('var(--border-hairline)'))) wrong.push('an element\'s row draws its line above it, not below');
+      if (!ruledFor(rowEl, css, ([prop, v]) => prop === 'padding' && /var\(--space-(3|0-5)\)/.test(v) && /var\(--space-(4|2)\)/.test(v))) wrong.push('an element\'s row has the cell padding of a table (--space-3 and --space-4, or --space-0-5 and --space-2 beside a control)');
+    }
+    // The set tag: a 28 px box, a hairline edge, --radius-sm; a hairline line before the ×.
+    const tagName = lrow && lrow.tags[0];
+    const tagBox = tagName && (pathTo(tree(), tagName) || []).slice(-2, -1)[0];
+    if (!tagBox || !classesOf(tagBox).length) wrong.push('a set tag is a box with a class, around its name');
+    else {
+      if (!ruledFor(tagBox, css, ([prop, v]) => ['height', 'block-size'].includes(prop) && resolves(v, '28px', toks))) wrong.push(`a set tag's box is 28 px high (${classesOf(tagBox).join(' ')})`);
+      if (!ruledFor(tagBox, css, ([prop, v]) => /^border(-width|-style|-color)?$/.test(prop) && v.includes('var(--border-hairline)'))) wrong.push('a set tag has a 1 px --border-hairline edge');
+      if (!ruledFor(tagBox, css, ([prop, v]) => prop === 'border-radius' && v === 'var(--radius-sm)')) wrong.push('a set tag has the radius --radius-sm');
+    }
+    const barX = visibleAll(cc.list, (x) => isButton(x) && tplRe(w.CH414[1]).test(accName(tree(), x)))[0];
+    const xParts = barX ? all(barX, isNode) : [];
+    if (!barX) wrong.push('the bar\'s tag has its ×');
+    else if (!xParts.some((x) => css.some((r) => classesOf(x).some((cl) => r.sel.includes(`.${cl}`)) && declsOf(r.body).some(([prop, v]) => ['border-left', 'border-inline-start'].includes(prop) && v.includes('var(--border-hairline)'))))) wrong.push('the × stands after a 1 px --border-hairline line');
+    // "∩"'s column stays empty, not absent, on the superset's and the no-set rows.
+    const rows = outline(tree());
+    for (const r of [rows[0], rows[1]]) {
+      const spaces = all(r.row, (x) => isNode(x) && isHidden(x) && order(tree(), x) > order(tree(), r.button));
+      if (!spaces.some((x) => ruledFor(x, css, ([prop, v]) => ['width', 'min-width', 'flex-basis', 'inline-size'].includes(prop) && resolves(v, '44px', toks)))) wrong.push(`the ${r === rows[0] ? 'superset\'s' : 'no-set'} row keeps "∩"'s column as an empty space of 44 px, so its count lines up with the sets' counts`);
+    }
+    // "Open {other}" stands under the name.
+    const wild = rowOf(tree(), 'Wild');
+    if (!wild || !wild.open) wrong.push('Wild\'s row holds "Open wildlife"');
+    else {
+      const chain = pathTo(wild.row, wild.open) || [];
+      const col = chain.slice().reverse().find((x) => x !== wild.open && contains(x, wild.button));
+      if (!col || col === wild.row || (wild.count && flat(vtext(col)).includes(wild.count))) wrong.push('"Open wildlife" stands with the set button in a column of their own, apart from the count');
+      else if (!ruledFor(col, css, ([prop, v]) => (prop === 'flex-direction' && v === 'column') || (prop === 'display' && /^(block|grid)$/.test(v)))) wrong.push(`the column of the set button and "Open wildlife" stacks them, the link under the name (${classesOf(col).join(' ')})`);
+    }
+    // The Sets table's name cell is untouched: no rule gives .explorer-set-name a wrap; the outline's name wraps.
+    const leak = css.filter((r) => styles(r, 'explorer-set-name') && declsOf(r.body).some(([prop]) => prop === 'overflow-wrap' || prop === 'word-break'));
+    if (leak.length) wrong.push(`no rule gives the Sets table's .explorer-set-name a wrap (AC1, Table unchanged); got ${show(leak.map((r) => r.sel))}`);
+    const nameEl = wild && all(wild.button, (x) => isNode(x) && flat(vtext(x)) === 'Wild' && x !== wild.button)[0];
+    if (!nameEl || classesOf(nameEl).includes('explorer-set-name') || !ruledFor(nameEl, css, ([prop, v]) => prop === 'overflow-wrap' && /anywhere|break-word/.test(v))) wrong.push(`the outline's name takes a class of its own, not the Sets table's .explorer-set-name, and wraps; got ${show(nameEl && classesOf(nameEl))}`);
+  });
+  assert(wrong.length === 0, `review round 1 (B3, B4, non-blocking 3): ${wrong.join('; ')}`);
 }));
 
 async function run() {

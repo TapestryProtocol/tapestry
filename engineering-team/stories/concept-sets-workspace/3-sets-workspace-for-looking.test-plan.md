@@ -256,6 +256,30 @@ Implementation found two gaps in this plan. Both are test changes, so they were 
 
 After the amendment, the implementation passes all 96 suites that read the files this story touches. The list is in "Verification" below.
 
+### Review round 1's asks (2026-12-21, David chose "Fix findings first")
+
+Review round 1 (`engineering-team/reviews/concept-sets-workspace/3-sets-workspace-for-looking.md`) found five blocking and twelve non-blocking findings. David asked for the blocking five and non-blocking 1 to 8 to be fixed. Each fix gets a failing case first, in a `test:` commit of its own:
+
+| Finding | Case | What it pins |
+|---|---|---|
+| B1: the list's filter outlives its box; X80 has no "Clear the filter" | WP9 | the filter clears when the selection changes and filters only while its box shows; X80 with B34 in the list card and the tree card |
+| B2: the fold outlasts a wider window | WP10 | folded under 1024 px, then widened: the outline shows and CH411 is gone; narrowed again, unfolded |
+| B3: Decision 10's layout | WP11 | the tree card 360 px and the list card the rest, `--space-4` apart; the workspace sets its measured top as one custom property, read by a rule with 480 px; each card's scroll box holds only the outline or the rows |
+| B4: the guide's cards, rows and tags | WP11 | card padding; an element's row at least 48 px, a table cell's padding, a hairline above; a 28 px tag with a hairline edge, `--radius-sm` and a hairline before the ×; "∩"'s column kept as a 44 px empty space on the superset's and the no-set rows; "Open {other}" in a column with the set button, under it |
+| B5: the count's hint | WP10 | the guide's hint (320 px, `--space-4`, stacking 60, `body-small`); it stays open while the pointer moves onto it, and Esc closes it, focused or not |
+| Non-blocking 1: triangles while filtering | WP3 | no triangle while the tree's filter holds text |
+| Non-blocking 2: a loop row's words | WP3, WL15 | a loop row's CH405 is the form for a set with sets below |
+| Non-blocking 3: Table's name cell | WP11 | no rule gives `.explorer-set-name` a wrap; the outline's name has a class of its own that wraps |
+| Non-blocking 4: captions not announced | WP3 | each caption (X183, CH403, CH404, CH406) is in the set button's `aria-describedby` |
+| Non-blocking 5: `?select=none` with no elements | WL15 | `emptyLine(none, …, 0)` reads X107 and X108 |
+| Non-blocking 6: counts during a retry | WP6 | every count reads X40 while "Try again" reads again |
+| Non-blocking 7: "**" in a name | WL15, WP9 | `countHintParts`, `listLineParts` and `emptyLineParts` keep a name's "**"; on the page, a set named "In**door" and a concept named "st**ar" |
+| Non-blocking 8: the superset's name | LK14 | a header with a tapestryValue is named by it, as `list-sets` names a holder |
+
+The page suite's harness gains three pieces: `p.setNarrow` moves the window across 1024 px and fires the `change` listeners; a ref node records the custom properties set on it; and `pointerMove` and `keyDown` fire mouseenter, mouseleave and keydown as a browser does. B34 joins the words the suite reads, and its form "Clear the filter" joins the strings WP7 accepts.
+
+At the `test:` commit, the lib suite fails WL15 alone (at the missing `countHintParts`), the page suite fails WP3, WP6, WP9, WP10 and WP11, each at the finding it pins, and `list-set-links` fails LK14 alone, at the tapestryValue. Every other case passes.
+
 ## Edge cases
 
 - [x] Empty: a concept with no sets below its superset (WP3), no elements (WP5), an empty selection (WP5).

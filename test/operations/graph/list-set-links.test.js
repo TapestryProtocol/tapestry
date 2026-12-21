@@ -488,7 +488,7 @@ test('LK13: a set with more than 10,000 relationships of its own reads too-many-
   assert(wrong.length === 0, `LK13 (${ADR} Decision 1, the same answer; review 1, Non-blocking 6 and 9): ${wrong.join('; ')}`);
 });
 
-test('LK14: supersetOf names the concept headers that point to the node through IS_THE_CONCEPT_FOR: Wolves the wolf header, Mammals the mammal header, a set and a card set none; two headers A to Z by name; the declared row describes it', () => {
+test('LK14: supersetOf names the concept headers that point to the node through IS_THE_CONCEPT_FOR: Wolves the wolf header, Mammals the mammal header, a set and a card set none; two headers A to Z by name, each named by its tapestryValue, else its name; the declared row describes it', () => {
   needDecl();
   const { g, k } = main();
   const nameOf = (key) => { const n = g.state.nodes.find((x) => x.props.tapestryKey === key); return n ? n.props.name : null; };
@@ -502,14 +502,15 @@ test('LK14: supersetOf names the concept headers that point to the node through 
   want(row('mammal', 'Pack animals').supersetOf, [], 'Pack animals, a set');
   // A copy of the seed in which a second header, lupine, also points to Wolves: both, A to Z by name.
   const g2 = seedGraph();
-  g2.node('lupine', ['NostrEvent', 'ListHeader', 'ConceptHeader'], { uuid: `39998:${CT.TA}:lupine`, name: 'lupine', pubkey: CT.TA, kind: 39998, id: 'cd'.repeat(32), created_at: 1763000000 });
+  // lupine's tapestryValue differs from its name: a header is named as list-sets names a holder, its tapestryValue first.
+  g2.node('lupine', ['NostrEvent', 'ListHeader', 'ConceptHeader'], { uuid: `39998:${CT.TA}:lupine`, name: 'lupine', tapestryValue: 'Lupus', pubkey: CT.TA, kind: 39998, id: 'cd'.repeat(32), created_at: 1763000000 });
   g2.rel('IS_THE_CONCEPT_FOR', 'lupine', 'Wolves');
   const x = harness(g2, tmp('list-set-links-two-headers-'), [get('mammal', { concept: g2.keys.mammal, limit: 200 }), sets('sets', { concept: g2.keys.mammal, pov: 'everyone', limit: 200 })]);
   const d = x.a.req('mammal');
   if (d.status !== 200) wrong.push(`with two headers, mammal answers 200; got ${d.status} ${show(d.body).slice(0, 300)}`);
   else {
     const wolves = d.body.data.sets.find((r) => r.tapestryKey === g2.keys.Wolves);
-    want(wolves && wolves.supersetOf, [{ tapestryKey: g2.keys.lupine, name: 'lupine' }, { tapestryKey: g2.keys.wolf, name: 'wolf' }], 'Wolves with a second header, lupine');
+    want(wolves && wolves.supersetOf, [{ tapestryKey: g2.keys.lupine, name: 'Lupus' }, { tapestryKey: g2.keys.wolf, name: 'wolf' }], 'Wolves with a second header, lupine, named by its tapestryValue "Lupus" (coalesce(tapestryValue, name), as list-sets\' inside)');
     const listed = x.a.req('sets').body.data.sets.map((r) => r.tapestryKey);
     if (!same(d.body.data.sets.map((r) => r.tapestryKey), listed)) wrong.push('with two headers, the rows are still list-sets\' rows, in its order');
   }
