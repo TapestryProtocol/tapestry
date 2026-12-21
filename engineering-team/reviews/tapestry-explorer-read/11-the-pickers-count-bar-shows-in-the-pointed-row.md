@@ -197,3 +197,96 @@ None.
   - flip the epic's line for story 11 (`engineering-team/epics/tapestry-explorer-read.md:28`). It reads "Approved." although the story has been In Progress since Test Design;
   - add story 11 to the epic's header Status (`:4`), as stories 9 and 10 were.
 - [ ] Completion detection performed. This epic's book, `tapestry-explorer-first-version`, closed on 2026-12-13, and story 11 opens no book of its own (story, Open question 2). There is no book to offer to close. The result goes in the chat, not this file.
+
+## Round 2
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-20
+**Diff:** `git diff ce1b3de6c..HEAD`, the two commits after the round-1 review commit:
+- fd1cc06b7 (test, finding 2) changes the suite and the test plan.
+- 4e278478e (docs, findings 1, 3 and 4) changes a comment in `explorer.css`, the story, the test plan and both ledger rows.
+
+The `explorer.css` change is the comment at `:2244-2247` and nothing else; the rule below it is untouched. Nothing under `src/` or `product-team/` changed.
+**Scope:** these two commits only. I checked each fix as a fresh claim (reviewer rule 10), including the ones worded from my own round-1 suggestions and one figure the coordinator wrote. Round 1's verdict on the CSS fix stands.
+
+### Quality gates (run by reviewer)
+- `npm test`: not run, by this machine's rule (a live personal instance). So there is no `gate:status` line. CI's `stack-free` check on the PR remains the full gate.
+- Through the safe wrapper, with the stubs checked first (`7 1`):
+  - **The scoped gate, rerun in full at HEAD 4e278478e.** The same 38 suites as round 1: the diff changes the suite, a comment in `explorer.css` and two ledger rows, and the same set reads them. Through the gate engine's unit runner, four at a time: **38 suites, 540 passed, 0 failed, 1 skipped, no strays, every exit 0.** The skip is `stack-free-npm-test` G2, by design. The counts equal round 1's because PP3 (9) is a new check inside PP3, not a new test. The new suite gives `4 passed, 0 failed`. `grep -c safebin:` over all 38 logs is 0.
+  - **Probes against HEAD's suite.** I ran 24 stylesheets, each HEAD's `explorer.css` (or the base's) plus one rule, through `-picker-pointed-bar`, `-pressed-choice-bar` and `-tokens`, with `fs.readFileSync` intercepted for `explorer.css` alone. I also ran one more case through `-picker-pointed-bar` alone. No repo file was written and no stub was reached. The results are under "Each round-1 finding" and in the findings below.
+- **UI build,** since `explorer.css` changed. I symlinked `ui/node_modules` to `vigilant-shirley-043c82/ui/node_modules` as in round 1, then unlinked it.
+  - `vite build` exited 0, `built in 11.02s`, with only the old chunk-size warning.
+  - The built CSS, `index-DzXwchX6.css`, is byte-identical to round 1's (`cmp` clean). The minifier drops the comment, so the bundle can't differ.
+  - In the source, the comment markers balance (144 open, 144 close), and so do the braces once comments are stripped (682 and 682).
+  - Afterwards `git status --short` printed nothing.
+- `bash scripts/harness-lint.sh` at 4e278478e, clean tree: `harness-lint: clean (0 violations)`. The rerun after this section was appended is recorded under the round-2 verdict.
+
+### Each round-1 finding
+1. **Fixed.** The Dark figure now reads as equal to row 60 within rounding, in each of these places:
+   - the CSS comment (`explorer.css:2244-2247`);
+   - the story (`:47`: "1.358 against 1.354 with the tokens rounded to 8-bit channels … and 1.357 against 1.360 unrounded");
+   - the new ledger row (`:9`: "equal to row 60 within rounding").
+
+   I re-derived the figures with my own maths: painted 1.3581 against 1.3544, unrounded 1.3571 against 1.3601. Light's "well above the floor of 1.13:1" holds (1.2495). The test plan's manual check (`:76-77`) adds the side-by-side look in Dark, and the values `getComputedStyle(…).backgroundColor` should give. `rgba(0, 0, 0, 0.1)` and `rgba(255, 255, 255, 0.1)` are right: the computed value is the token's own colour, not the composite.
+
+   The fix commit's message (60657c21b) still says "at least the design guide's row 60". That is history, and no file repeats it. The one remaining "at least as far as" (test plan `:85`) is PP1's name quoted inside the Verification block's output, which is correct.
+2. **Fixed as asked.** PP3 (9) (`test/tapestry-explorer-picker-pointed-bar.test.js:368-384`) refuses a list of properties on any rule that reaches anything from `.explorer` down to either row's bar or a right-pane bar. The rule may be in any state or under `@media`: matching is loose, and `@media` rules are included. The list is `opacity`, `visibility`, `filter`, `backdrop-filter`, blend modes, masks, `clip-path`, `content-visibility`, `background-image`, a `url()` or gradient ground, and `display: none`. A new check (`:298-302`) gives no ground to the left pane, the list of kinds, a kind's `li` or the count holder.
+   - My round-1 probes now fail: P3 (opacity on the count holder), P4 (a muted `background-image` on every picker bar) and P5 (`opacity: 0` on every picker bar) each fail PP3, and the message names the rule.
+   - The test plan's new edge-case line (`:46`) names five more cases, and I ran each one. `visibility: hidden` on a hovered row's count holder, `display: none` under a narrow `@media`, a ground on the count holder, `filter` on the picker, and `opacity` on a right-pane bar all fail PP3, as stated.
+   - Further cases also fail PP3: `opacity` on the context row, `opacity` on a `li` written with `:is()`, and a `url()` in the bar's `background` shorthand (which also fails PP1 and PP4).
+   - The correct fix spelt with child combinators still passes. So does an opacity on the top bar, outside the picker, correctly.
+   - The base stylesheet still fails PP1 alone, so the Verification block still describes this suite's red run.
+   - The two new limits (`:27-28`) are added. The `@container` / `@layer` line is accurate: `parseCss` skips every at-rule but `@media` and `@supports`, and no Explorer stylesheet sets a `container-type`.
+   - What (9)'s list doesn't reach, and where it reaches too far, are round-2 findings 1 and 2.
+3. **Fixed.**
+   - (a) The story's new sentence (`:47`) holds. Of the 88 colour tokens in `explorer-tokens.css` that clear row 60 in both looks, 80 are not among the eight named. They are 21 text or link colours, 14 icon, 14 dot, 4 status and 6 trust colours, and 21 fixed-value palette steps. One of those steps is `--border-default`: it has a border's name, but it sits in the raw brand palette block (`explorer-tokens.css:4-34`) with one value in both looks.
+     - The lowest of their stronger figures is `--tone-violet-dot`: 3.787 painted, 3.7868 unrounded, in Light, against 3.647 in Dark. That is "3.79:1 … and 3.65:1" at two places, as written.
+     - **The coordinator's question.** The coordinator wrote that figure and read my round-1 "at least 3.7:1 in its harder look" as wrong, because `--text-disabled` stands 2.32 in Dark. Both texts are right. "Its harder look" meant the look in which a token stands harder. For `--text-disabled` that is Light, at 5.95, which clears 3.7. Round 1's figure was a looser floor (3.7), and the story's is the exact lowest (3.79). The story's "in one look or the other" is the clearer wording.
+   - (b) "a step darker in Light and a step lighter in Dark" holds: muted `rgb(42 52 65)` against card `rgb(21 28 41)` in Dark.
+   - (c) The story's `:8` now names the read that starts when a tapestry is in view (`GraphContext.jsx:138-141`). The list has exactly three ways to read: the picker opening (`GraphPicker.jsx:48`), a tapestry in view, and the failure panel's "Try again" (`GraphPicker.jsx:173`, `retry`).
+     - The test plan's manual check now starts from the Concepts page (`:74`). Its address `/explorer` redirects there (`explorerRoutes.jsx:60`, `CONCEPTS_PATH` is `/explorer/concepts`), with no tapestry in view.
+4. **Fixed.**
+   - The bug row now carries a "Fixed by `tapestry-explorer-read` #11" paragraph (`ledger/2026-12-20-picker-pointed-row-bar-unseen.md:17`). It says the row stays open until AC-4 is recorded, which matches the story's `:49`. Its Pointer (`:19`) names both stories, and its Status stays OPEN (`:6`).
+   - The new row (`:19`) now names the open book. Its citation holds: `engineering-team/epics/tapestry-explorer-change.md:7` says "Every earlier rule of the guide still binds", and `audits/tapestry-explorer-change-the-graph/book.md` reads `**Status:** Open`.
+   - Both headers still follow `templates/open-row.md`. `ledger-row-ids` passes 6 of 6, and L15 is clean.
+
+### Claims checked against the files they cite
+- **The round-1 On-PASS items, done in ce1b3de6c:**
+  - story `:3` reads Done, and `:42` links this review;
+  - the epic's line 11 (`:28`) reads Done;
+  - its header Status (`:4`) adds "story 11, another, Done 2026-12-20".
+- **The suite's new chain slices** (`:299-302`) name the right elements. In `kindRow`'s chain, indices 7 to 11 are the left pane, `ul`, `li`, the row button and the count holder, so `slice(0, 8)`, `(0, 9)`, `(0, 10)` and `(0, 12)` end at the pane, the list, the item and the count holder.
+- **Commits.** fd1cc06b7 touches only the suite and the test plan. 4e278478e touches no test and no JSX.
+
+### Findings
+
+#### Blocking
+None.
+
+#### Non-blocking
+1. **Test plan `:17` (9) and `:27`, with `test/tapestry-explorer-picker-pointed-bar.test.js:368-384`. The plan says more than the check does.**
+   - The coverage map's (9) says no rule "hides or paints over anything" in the picker. The limits line says PP3 (9) "refuses every such property". But (9) is a closed list.
+   - Each of these keeps the fix and adds one rule, passes all three suites, yet hides the bar or paints over it in a browser:
+     - an inset `box-shadow` in the muted ground on every picker bar;
+     - `transform: scale(0)`;
+     - an `::after` overlay (the model never matches a pseudo-element);
+     - `max-width: 0`;
+     - `position: relative; z-index: -1`.
+   - Under a narrow `@media`, `width: 0` and `display: contents` pass too, because PP3 (5) reads sizes outside `@media` only. That gap was there in round 1, and my round-1 probes missed it.
+   - A ground on the count holder passes under `@media` or on `:hover`. The new no-ground check is read outside states and `@media` only, and PP3 (7)'s list of elements leaves out the pane, the list, the `li` and the count holder.
+   - The diff contains none of these. By reading it is one rule with one declaration, and the bundle holds nothing else that reaches a bar.
+   - A closed list always has a tail, so the ask is about the record. Word (9) and the limits line as the list they are, and name these as remaining limits. Or extend the list: `box-shadow`, `transform`, `z-index`; `::before` and `::after` rules that reach the chain; and the four in-between elements in PP3 (7).
+2. **`test/tapestry-explorer-picker-pointed-bar.test.js:382`. PP3 (9) refuses rules that can't reach the picker's rows.**
+   - Its loose matching reads every state as holding. So a generic `.explorer button:disabled { opacity: 0.5 }`, a style a later story might add for its own buttons, fails PP3 (9), although the picker's kind buttons never carry `disabled`.
+   - Over-reach is the safe direction, and the message names the rule. So this is the cost to future work that story 10's round 2 accepted for its PB3 (8).
+   - Optional: say in the test plan that (9) is deliberately broad. A failing story would then narrow the rule's selector, or widen (9) in the same story, rather than read the failure as a regression.
+
+#### Harness friction
+None.
+
+### Verdict
+**PASS**
+
+The story stays Done. Both findings are optional refinements to how the guard and its plan are worded. Nothing in this round reopens the CSS fix, which is unchanged since 60657c21b.
+
+`bash scripts/harness-lint.sh`, rerun with this section appended (uncommitted): `harness-lint: clean (0 violations)`.
