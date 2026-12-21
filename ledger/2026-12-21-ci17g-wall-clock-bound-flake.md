@@ -3,8 +3,11 @@
 **Id:** 2026-12-21-ci17g-wall-clock-bound-flake
 **Type:** bug
 **Opened:** 2026-12-21 (PR #539's CI run 50706614825; the side session fixing it, story test-suite-hermeticity #7)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-21. Fixed at its root in story `test-suite-hermeticity` #7 (ADR `test-suite-hermeticity/0005`), PR into staging #PR-NUMBER.
+- **The fix:** `integrationLines` takes a test-only `counts` in its second argument, and counts each entry any search adds to its heap. The operation never passes it. CI17g reads that count and no time. It holds the count between 20,001 for each line that keeps a route and the budget plus 2 for each line, 1,004,000. Its child stops the read once the count passes 1,004,000.
+- **What it reads:** 478,130 as built. With the stop inside a search's expansion removed, the child stops the read at 1,004,001, on idle performance cores and on busy efficiency cores alike.
+- **The tests:** CI17g passed on this Mac's efficiency cores with all eight busy, three runs of three, where the call took 1,043 to 1,483 ms before. CI17k counts by hand on CI17d's graph.
 
 **What was seen.** `test/operations/graph/concept-integration.test.js` CI17g failed `stack-free-part (4)` of CI run 50706614825 (job 156467458763), with "took 1236 ms" against its 1 s bound. It was PR #539's run, which changes only a story file and a ledger file. Every other test passed: 2,035 passed and 1 failed in part 4, and parts 1, 2, 3, 5 and 6 were green. CI17g came from story `tapestry-explorer-concept-headers-only` #1, review round 4, under ADR `tapestry-explorer-concept-headers-only/0001` Amendment 1, which says it "pins the stop inside a search's expansion". Its comment gives the r5 prototype's time on this Mac, 159 to 177 ms. Per OPERATIONS.md §15 the run was not run again.
 
