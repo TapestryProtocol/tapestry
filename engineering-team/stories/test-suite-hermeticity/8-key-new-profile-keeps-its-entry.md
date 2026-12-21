@@ -84,3 +84,45 @@ None in the concept graph: this is the external CLI, `clients/cli/`, and its hom
 
 - **`updateConfig` takes an optional third argument, `outcome`.** ADR 0006 Decision 1 names `updateConfig(home, change)`. The third argument only words the message of a run that gives up (Decision 5): `addProfile` passes "profile '<name>' wasn't added", so `key new --profile` says ", so profile 'x' wasn't added" before the message's last sentence, and `newProfileKey` adds "The key made for it was removed." after it, as it does today. `tapestry use` passes nothing, and its message is Decision 5's, word for word.
 - The ledger row is closed in the implementation commit, before the pull request exists. Its **Done** line gets the pull request's number when it opens.
+
+## Evidence
+
+### Implementation (2026-12-21)
+
+The fix is the implementation commit `19f747cea`, on the failing tests' `2a2ec3644`. It changes `clients/cli/src/identity.js` alone in code, and nothing in `test/`. Every run below went through a safe wrapper (`tmp/np11b/scripts/safe-run22.sh`):
+- `curl` and `docker` stubbed first on `PATH`;
+- a dead-conf `BRAINSTORM_CONF_PATH` and dead endpoints;
+- `TAPESTRY_CONTAINER` unset;
+- Node 22.23.1, as on CI.
+
+None ran the full `npm test`. Logs and scripts are in the worktree's `tmp/np11b/`, which git ignores, and are copied to the main checkout's `tmp/np11b/`.
+
+- **The new suite alone, idle performance cores:** 5 of 5 in 11 s, against 0 of 5 before the change (`phase3/before.log`, `phase4/cli-config-lock.log`).
+- **AC1, AC3, AC4, AC5:** CL1 to CL4 pass in every run here.
+- **AC2, a slow, busy machine.** Each of these runs used `taskpolicy -c background` with eight busy loops at the same policy, so every efficiency core was busy (`tmp/np11b/scripts/ac2-after.sh`):
+  - the named-profiles suite three times: 20 of 20 each time, NP11b passing, in 160, 153 and 151 s (`phase4/ac2-final-named-profiles-agent-through-cli-{1,2,3}.log`);
+  - the new suite three times: 5 of 5 each time, in 19, 19 and 20 s (`phase4/ac2-final-cli-config-lock-{1,2,3}.log`);
+  - the reproduction, 30 trials of six runs: 0 failed (`logs/ecore-busy-final.log`).
+- **AC2, the stalled write.** The reproduction with one of six runs held before its rename, by the observing preload, never the CLI's code:
+  - held 150 ms, 20 trials: 0 failed and 0 profiles dropped, where 19 of 20 failed and 53 were dropped before (`logs/stall150-before.log`, `logs/stall150-final.log`);
+  - held 1 s, 10 trials: 0 failed. The other five runs wait for the lock, and a trial takes 1.14 s (`logs/stall1000-final.log`);
+  - idle, 30 trials: 0 failed (`logs/idle-final.log`).
+- **AC5, the unwritable home:** NP12 passes. A run that gives up was checked by hand too, beside a lock of a live shell. `key new --profile x` and `tapestry use` each exit 3 after 10 s. `use`'s message is Decision 5's, word for word. `key new`'s adds ", so profile 'x' wasn't added" and "The key made for it was removed.", and its key file is gone.
+- **AC6, the rest unchanged:**
+  - the named-profiles suite passes 20 of 20, and `test/external-cli.test.js` 69 of 69, on idle cores (`phase4/named-profiles-agent-through-cli.log`, `phase4/external-cli.log`);
+  - CL4's `key list` and `key show` answer while the lock is held.
+- **The scoped gate,** through the checkout's own engine (the main checkout's `tmp/ste4/gate-entries.js`), on the implementation commit's tree. Its 46 suites (`tmp/np11b/scripts/gate-suites.txt`):
+  - every suite that runs the CLI with a home of its own: the 34 `*-agent-through-cli` suites, `cli-config-lock`, `external-cli` and `mcp-server`;
+  - `help-matches-answers`;
+  - `ci-test-job`, `gate-side-by-side`, `llms-txt` and `information-for-agents`, which read OPERATIONS.md;
+  - `harness-lint`, `session-start`, `ledger-row-ids` and `rollup-scanners`.
+
+  Its record, `20261221T052541Z-74116-141d [ste8-impl]`: 45 suites PASS, and `mcp-server` FAIL on 36 of its 52 tests, all for one reason: "clients/mcp/node_modules is missing", because this worktree has no MCP install (`phase4/scoped-gate.log`, `safebin:` 0). Run again with a matching install linked in from a sibling worktree, whose lock file is the same, and unlinked after, `mcp-server` passes 52 of 52 (`phase4/mcp-server.log`).
+- **AC8, the records:**
+  - ledger row `2026-12-21-np11b-profile-dropped-under-load` is DONE, with the fix;
+  - OPERATIONS.md §15's list of flakes found names NP11b, its row and its fix;
+  - ADR `graph-operations-first-slice/0090` has an **Amended by** line, its Consequences bullet on the lockless write is marked replaced, and "A lock on `config.json`" under Not decided here points to ADR 0006;
+  - story 90's Out of scope line on the lock says what replaced it;
+  - `identity.js`'s header and its lock section's comments name ADR 0006, and NP18 still passes on the header;
+  - the CLI's README lists `config.json.lock` under What it keeps.
+- **AC7** waits on the pull request's own CI run.
