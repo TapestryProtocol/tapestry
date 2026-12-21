@@ -413,7 +413,7 @@ Review round 7 (the same file, section "Round 7 (2026-12-21)") passed, with thre
 | Non-blocking 2: three edges of the focus rule aren't pinned | WP17 | every frame held throughout: (1) the pointer on Indoor, focus on no set, its column past the box's foot: no hint, before any frame; (2) focus on Indoor while it shows, then its column goes past the box's foot by a scroll, a resize, or the box's watcher: each closes the hint before any frame; (3) focus moves from Indoor to the filter box, which closes Indoor's hint; then the pointer on Indoor, its column past the box's foot: no hint, before any frame |
 | Non-blocking 3: the deviations list's lead-in | none | it says "rounds 3 to 6". Checked by reading |
 
-The page suite's `focusOn` now blurs what loses focus. It finds the node that held focus at its place in the current tree, as React keeps a DOM node, and gives it and its ancestors `onBlur`, then gives the new node and its ancestors `onFocus`. `focusOn(p, null)` moves focus to the page's body. On this page only the set button has an `onBlur`.
+The page suite's `focusOn` now blurs what loses focus. It finds the node that held focus at its place in the current tree, as React keeps a DOM node, and gives it and its ancestors `onBlur`, then gives the new node and its ancestors `onFocus`. `focusOn(p, null)` moves focus to the page's body. So `onBlur` goes only to the node that held focus and its ancestors. Of the nodes these cases focus, only the set button has an `onBlur` on that path. The page has others, such as the signed-out top bar's appearance control, but no case focuses inside them.
 
 WP17 guards what the code already does, so it passes at its `test:` commit. Each of its three parts fails on the regression it is there for (below).
 
