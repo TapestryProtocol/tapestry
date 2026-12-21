@@ -407,3 +407,42 @@ None.
 The story stays Done. The one finding is an optional wording change in the test plan, and it traces to my own round-3 text.
 
 `bash scripts/harness-lint.sh`, rerun with this section appended (uncommitted): `harness-lint: clean (0 violations)`.
+
+## Round 5
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-20
+**Diff:** `git show eb4d68ad2` ("docs: fix review round 4's finding"). One file, the test plan, one line: the narrowing example in the "Deliberately broad" limit (`:28`) is swapped. Nothing under `ui/`, `src/` or `test/` has changed since round 4 (`git diff --quiet 4176a1d85 HEAD -- ui src test` exits 0).
+**Scope:** this commit only. Rounds 1 to 4 stand. I checked the new sentence as a fresh claim.
+
+### Quality gates (run by reviewer)
+- `npm test`: not run, by this machine's rule. CI's `stack-free` check on the PR remains the full gate.
+- No suite rerun and no build: the commit is prose in a test plan.
+- Through the safe wrapper, with no stub reached, I ran HEAD's suite against the live `explorer.css` plus `.explorer .explorer-choice:disabled { opacity: 0.5; }`, with `fs.readFileSync` intercepted for that file alone. No repo file was written.
+- `bash scripts/harness-lint.sh` at eb4d68ad2, clean tree: `harness-lint: clean (0 violations)`. The rerun after appending is below.
+
+### The round-4 finding
+1. **Fixed.** The new sentence holds in each part:
+   - **The example passes.** `.explorer .explorer-choice:disabled { opacity: 0.5; }` gives `tapestry-explorer-picker-pointed-bar: 4 passed, 0 failed`.
+   - **It is the choice button's class.** `ExplorerTable.jsx:104` draws `className="explorer-choice body-small"`.
+   - **The suite builds no element with that class.** The classes it does build: `body-small`, `explorer`, `explorer-bar`, `explorer-bar-choice`, `explorer-card-bars`, `explorer-context-row`, `explorer-picker-count-bar`, `explorer-picker-kind`, `explorer-picker-kind-active`, `explorer-picker-kind-meta`, `explorer-picker-kinds`, `explorer-picker-left`, `explorer-picker-pane`, `explorer-picker-panel`, `explorer-picker-reading`, `explorer-picker-right` and `explorer-picker-wrap`. The bar's `explorer-bar-choice` is a different class token, and the matcher compares whole tokens (`el.classes.has(k)`).
+   - **Neither file draws a choice.** `git grep` finds `explorer-choice` in neither `GraphPicker.jsx` nor `ExplorerFrame.jsx`. Those two files draw every element from `.explorer` down to the picker's bars, so the rule can't reach them in a browser either.
+   - **The `:not()` sentence is unchanged.** Round 4 checked it.
+
+### Findings
+
+#### Blocking
+None.
+
+#### Non-blocking
+None.
+
+#### Harness friction
+None.
+
+### Verdict
+**PASS**
+
+The story stays Done.
+
+`bash scripts/harness-lint.sh`, rerun with this section appended (uncommitted): `harness-lint: clean (0 violations)`.
