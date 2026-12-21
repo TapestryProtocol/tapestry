@@ -99,6 +99,18 @@
  * READERS lists, have no declaration yet, and _nodeRows.js does not exist; SW42 and SW43 fail, since list-words' and
  * check-nodes' calls answer 404 and list-nodes refuses words until the reads are built. With the server half built,
  * every test passes.
+ *
+ * Story concept-sets-workspace #2 (ADR concept-sets-workspace/0002 Decision 6) adds _locks.js, whose two paths walk up
+ * from a page's elements: to the concepts reaching each (L2) and to each of the page's sets (L4); it also walks up from
+ * a listed set with conceptsReaching. READERS lists it under graph list-elements, and SW44 calls graph list-elements
+ * with sets over the loops: cat, Ring A and Self, before the writes. Added at that story's Implementation, when SW24
+ * found the new file, which its test plan had left out.
+ *
+ * Story tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001 Decision 1) adds graph
+ * concept-integration, whose two upward walks from the supersets and from the sets that hold concept headers run up the
+ * class thread with no bound: READERS lists its file with its two paths, and SW45 calls it over the loops, before the
+ * writes. EXPECTED NOW for that story: SW24 fails, since concept-integration.js, which READERS lists, does not exist yet;
+ * SW45 fails, since its call answers 404 until the read is built. Every other test passes as before.
  */
 
 const fs = require('fs');
@@ -236,6 +248,10 @@ const CALLS = () => {
       get(`sw42-other-${i}`, 'list-nodes', { pov: 'everyone', limit: 200, offset: i * 200, words: false }),
     ]).flat(),
     get('sw43', 'check-nodes', { nodes: [k.Robin, k.Tom, k.Felix, k.Robin], pov: 'everyone' }),
+    get('sw44-cat', 'list-elements', { concept: k.cat, ...ev, sets: true }),
+    get('sw44-ring-a', 'list-elements', { set: k['Ring A'], ...ev, sets: true }),
+    get('sw44-self', 'list-elements', { set: k.Self, ...ev, sets: true }),
+    get('sw45', 'concept-integration', { pov: 'everyone' }),
     { id: 'sw27', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
@@ -528,6 +544,40 @@ test('SW43 [AC12, AC13; story tapestry-explorer-validation #1, ADR 0001 Decision
     const pairs = e.checks.map((ch) => `${ch.schema.tapestryKey} ${ch.concept.tapestryKey}`);
     const theirs = ok(`sw32-ck-${n}`).checks.map((ch) => `${ch.schema.tapestryKey} ${ch.concept.tapestryKey}`);
     assert(once(pairs) && same(sorted(pairs), sorted(theirs)), `${n}: each (JSON Schema node, concept) pair check-node checks, once; got ${show(e.checks.map((ch) => [nameOf(ch.schema.tapestryKey), nameOf(ch.concept.tapestryKey)]))}, check-node's ${show(theirs.length)}`);
+  }
+});
+
+test('SW44 [AC12, AC13; story concept-sets-workspace #2, ADR concept-sets-workspace/0002 Decision 6]: graph list-elements with sets of cat, Ring A and Self answers inside its time over the six loops: the elements it lists without sets, each set of each element once, each with its two reasons', () => {
+  const REMOVE = ['tag-node', 'made-elsewhere', 'reserved-key', 'not-a-set', 'last-concept', 'firmware-membership', 'author-claim', null];
+  const MOVE = ['tag-node', 'made-elsewhere', 'not-a-set', 'properties-set', 'firmware-membership', 'author-claim', null];
+  for (const [id, plain] of [['cat', 'sw3-cat'], ['ring-a', 'sw3-ring-a'], ['self', 'sw3-self']]) {
+    const d = ok(`sw44-${id}`);
+    const keys = d.elements.map((e) => e.tapestryKey);
+    assert(same(keys, ok(plain).elements.map((e) => e.tapestryKey)), `SW44 ${id}: the elements ${plain} lists, in its order; got ${show(namesOf(keys))}`);
+    for (const e of d.elements) {
+      const sets = e.sets.map((x) => x.tapestryKey);
+      assert(sets.length > 0 && once(sets), `SW44 ${id} ${nameOf(e.tapestryKey)}: each set that holds it once, a loop ending the walk; got ${show(sets.map(nameOf))}`);
+      for (const x of e.sets) {
+        assert(REMOVE.includes(x.removeRefused) && MOVE.includes(x.moveRefused), `SW44 ${id} ${nameOf(e.tapestryKey)} in ${nameOf(x.tapestryKey)}: both reasons, each a code or null; got ${show(x)}`);
+      }
+    }
+    assert(id === 'cat' ? Object.prototype.hasOwnProperty.call(d, 'addRefused') : !Object.prototype.hasOwnProperty.call(d, 'addRefused'), `SW44 ${id}: addRefused for a concept's listing only; got ${show(d.addRefused)}`);
+  }
+});
+
+test('SW45 [AC12; story tapestry-explorer-concept-headers-only #1, ADR 0001 Decision 1]: graph concept-integration answers inside its time over the six loops: each line once, bird subsumes fish and fish subsumes bird round the Waters loop, no concept subsumes itself, each concept once, and every route a simple path', () => {
+  const d = ok('sw45');
+  const keys = d.concepts.map((c) => c.tapestryKey);
+  assert(once(keys), `each concept header once; got ${show(keys.map(nameOf))}`);
+  const ids = d.lines.map((l) => `${l.type} ${nameOf(l.from)} > ${nameOf(l.to)}`);
+  assert(once(ids), `each line once by its type and its two ends; got ${show(ids)}`);
+  assert(ids.includes('SUBSUMES bird > fish') && ids.includes('SUBSUMES fish > bird'), `round the Waters loop bird subsumes fish and fish subsumes bird; got ${show(ids.filter((x) => x.startsWith('SUBSUMES')))}`);
+  assert(d.lines.every((l) => l.type !== 'SUBSUMES' || l.from !== l.to), `no concept subsumes itself, though its superset sits on a loop; got ${show(ids.filter((x) => /SUBSUMES (\S+) > \1$/.test(x)))}`);
+  for (const l of d.lines) {
+    for (const r of l.routes) {
+      const met = [r[0].from.tapestryKey, ...r.map((st) => st.to.tapestryKey)];
+      assert(r.length > 0 && once(met), `${l.type} ${nameOf(l.from)} > ${nameOf(l.to)}: each route meets each node once; got ${show(met.map(nameOf))}`);
+    }
   }
 });
 
@@ -955,11 +1005,13 @@ test('SW23 [AC12]: the derive step: Ring A lists itself among its indirect child
 const READERS = Object.freeze({
   'src/operations/catalog/export/_scope.js': { ops: ['export nostr'], paths: 3 },
   'src/operations/catalog/export/file.js': { ops: [], paths: 1, why: 'export file\'s tapestry check walks down the tapestry concept\'s class thread a bounded number of levels (CLASS_LEVELS) and stops at the first match (LIMIT 1), so a loop can\'t keep it walking; its own suites run it' },
+  'src/operations/catalog/graph/concept-integration.js': { ops: ['graph concept-integration'], paths: 2 },
   'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships', 'graph list-validation-nodes', 'graph describe-relationship', 'graph find-relationship-record', 'graph list-nodes', 'graph check-nodes'], paths: 2 },
   'src/operations/catalog/graph/_concepts.js': { ops: ['graph unlink-set', 'graph link-set'], paths: 2, why: 'owedWordLink walks up from a JSON schema node to the JSON schema concept\'s superset, in graph unlink-set of a superset and in graph link-set under word\'s superset; SW30 runs both over loops. The other path is text a concept graph keeps in its JSON, which no operation runs' },
   'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element', 'graph lookup-name'], paths: 2 },
   'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept'], paths: 3 },
   'src/operations/catalog/graph/_fields.js': { ops: ['graph describe-node', 'graph create-element'], paths: 3 },
+  'src/operations/catalog/graph/_locks.js': { ops: ['graph list-elements'], paths: 2 },
   'src/operations/catalog/graph/_memberships.js': { ops: ['graph add-to-concept', 'graph remove-from-concept', 'graph move-element'], paths: 3 },
   // Story tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001 Decision 5): the class-thread pattern
   // down from the headers, written once; list-words walks it down, list-nodes with words=false tests it in an EXISTS.

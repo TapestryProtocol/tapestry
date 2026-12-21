@@ -107,6 +107,8 @@ module.exports = {
 
     // 3. The node, the concept and the anchor (Decisions 2 and 3). A concept header is taken, but never out of a concept
     // whose elements another operation makes (ADR 0049 Decisions 1 and 2).
+    // graph list-elements follows these checks, the guard node-has-a-concept and step 6's in _locks.js (removeRefused,
+    // ADR concept-sets-workspace/0002 Decision 2): a change to them changes it too.
     const { facts, conceptKeys: before, headers, isHeader } = await M.theNode(read, key);
     const kept = M.keptIn(facts);
     const { concept, superset } = await M.theConcept(read, inputs.concept, { nodeIsHeader: isHeader });

@@ -15,28 +15,15 @@ const graph = require('../../graph');
 const R = require('../../reads');
 const { nameOrder } = require('./_conceptParts');
 const { rel } = require('./_concepts');
+// Statements 1 and 2, and the kept headers of statement 1, are shared with graph concept-integration (ADR
+// tapestry-explorer-concept-headers-only/0001 Decision 3).
+const { supersetsStatement, keptHeaders: readKeptHeaders } = require('./_conceptHeaders');
 
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const text = (x) => (typeof x === 'string' && x.length > 0 ? x : null);
 const validKey = (k) => typeof k === 'string' && k.length > 0 && k !== '{}';
 
-// ── Label-anchored Cypher statements (Decision 1) ──
-
-/** 1. Every keyed concept header (ConceptHeader or ListHeader) with its trust verdict. */
-const headersStatement = () => `MATCH (h:ConceptHeader|ListHeader)
-     WHERE h:TapestryNode AND h.tapestryKey IS NOT NULL AND h.tapestryKey <> '' AND h.tapestryKey <> '{}'
-     WITH DISTINCT h
-     ${R.trust('h')}
-     RETURN ${R.nodeColumns('h')}, counts`;
-
-/** 2. Every kept superset linked from a kept concept header by class-thread initiation. */
-const supersetsStatement = (T) => `MATCH (s:Superset)<-[:${T.INIT}]-(h:ConceptHeader|ListHeader)
-     WHERE s:TapestryNode AND s.tapestryKey IS NOT NULL AND s.tapestryKey <> '' AND s.tapestryKey <> '{}'
-       AND h.tapestryKey IN $headers
-     WITH DISTINCT s, h.tapestryKey AS hKey
-     ${R.trust('s', ['hKey'])}
-     WHERE counts
-     RETURN DISTINCT hKey, ${R.nodeColumns('s')}`;
+// ── Label-anchored Cypher statements (Decision 1); 1 and 2 are in _conceptHeaders.js ──
 
 /** 3. Every trusted class-thread propagation link reachable down from the paired supersets. */
 const propagationStatement = (T) => `MATCH (s:Superset)-[:${T.PROP}*0..]->(a)
@@ -254,24 +241,7 @@ module.exports = {
     const trust = R.trustParams(pov);
 
     // 1. Keyed concept headers
-    const headerRows = await read(headersStatement(), trust);
-    const seenHeaders = new Map();
-    for (const row of headerRows) {
-      if (!validKey(row.tapestryKey)) continue;
-      const existing = seenHeaders.get(row.tapestryKey);
-      if (existing) {
-        if (row.counts === true) existing.counts = true;
-      } else {
-        seenHeaders.set(row.tapestryKey, { node: R.nodeOf(row, pov.own), counts: row.counts === true });
-      }
-    }
-    const keptHeaders = [...seenHeaders.values()]
-      .filter((entry) => entry.counts)
-      .map((entry) => entry.node)
-      .sort(nameOrder);
-    const seen = seenHeaders.size;
-    const kept = keptHeaders.length;
-    const leftOut = Math.max(0, seen - kept);
+    const { headers: keptHeaders, kept, leftOut } = await readKeptHeaders(read, pov);
 
     if (kept === 0) {
       return { pov: povAnswer, kept: 0, leftOut, pairs: [], relationships: [], joins: [] };
