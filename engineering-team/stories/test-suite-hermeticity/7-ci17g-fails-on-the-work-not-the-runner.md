@@ -110,4 +110,10 @@ None ran the full `npm test`. Logs and scripts are in the worktree's `tmp/ci17g/
   - OPERATIONS.md §15's list of flakes found names CI17g, its row and its fix;
   - ADR `tapestry-explorer-concept-headers-only/0001` has Amendment 3, and a pointer to it in Amendment 1's sentence on the stop;
   - the rule's header names `counts`.
-- **AC5** waits on the pull request's own CI run.
+- **AC5** waits on the pull request's own CI run (see CI, below).
+
+### CI (2026-12-21)
+
+- **AC5:** PR #545's own CI run, 50720635959, on its head `3edcf1e47`, passed all six `stack-free-part` jobs. Part 4 ran concept-integration's suite, and CI17g and CI17k passed there. Part 4's verdict: 2,037 passed, 0 failed, 124 skipped, across 127 suites.
+- **No run was repeated.** The run on the PR's first head, `79b4c254e`, was cancelled by the workflow's `cancel-in-progress` when the ledger row's push started run 50720635959.
+- **The merge:** PR #545 merged into `staging` on 2026-12-21 as `202bd6e3d`, pinned to the head CI tested. Staging's deploy of it, run 50722488705, succeeded.

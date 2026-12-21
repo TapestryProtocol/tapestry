@@ -3,8 +3,8 @@
 **Id:** 2026-12-21-node-reduction-close-awaits-staging
 **Type:** cleanup
 **Opened:** 2026-12-20 (book close `node-reduction-checklist`)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-21. Merged into `staging` via TapestryProtocol/tapestry#546 (`5a3e8f4e6`) and into `main` via #550 (`e1ced147a`). The look by eye and the live check were done on staging (below).
 
 Story `node-reduction` #1 and the book's close are on `feat/explorer-node-reduction-tab`. That branch reaches `staging` as one pull request. At the close the branch was on this machine only, not pushed, with no pull request, because the owner said no staging yet. The book closed first, as `test-gate-speed`, `publish-switch` and `tapestry-explorer-nodes-validation` did (row `2026-12-03-book-close-before-merge-unwritten`). Until the merge, a session reading `staging` sees no book, no epic and no checklist.
 
@@ -67,3 +67,28 @@ Then set this row DONE with the merge commit and what the look and the live chec
 - "Checking…" with its bars, and "Check again" while disabled.
 - The failure panel, the not-found card, and "No JSON Schema has a validation thread to this node."
 - The tab on david.tapestry.ninja after its nightly roll.
+
+**On production, 2026-12-21.** The story reached `main` through TapestryProtocol/tapestry#550, at 04:42 UTC as `e1ced147a`, with every required check green. The production deploy ran in 1 min 47 s, and the smoke test passed. The tab shows the same marks on production's "JSON schema for the concept of dogs" as on staging's. The look by eye and the david.tapestry.ninja check above are still owed. The story's Evidence section has the details.
+
+**Look by eye and live check, 2026-12-21 (staging, Chrome, signed in).** Everything owed above is done, on "JSON schema for the concept of dogs" (`a09bb14f-fc34-422b-8a0b-1b24940ff642`). The live check ran on staging, which this row allows in place of david.tapestry.ninja.
+- **Light and Dark, wide (1809 px) and at the Explorer's 760 px minimum.** Every item read clearly in both appearances, and at 760 px nothing overflows sideways:
+  - the checklist with all three marks;
+  - both kinds of "Show details" fold, closed and open (a failing "This node fits it", and row 3's own checks);
+  - the property tree rows;
+  - "Check again".
+
+  The narrow width was a same-origin 760 px frame of the page, since the window couldn't be resized.
+- **The other states, inside that frame.** Only the tab's own read was held or answered in the page; nothing reached the instance but ordinary reads. Each state read clearly in both appearances:
+  - "Checking…" with its bars, and "Check again" greyed out and disabled;
+  - the failure panel ("The Explorer could not read this node."), whose "Try again" read again;
+  - "No JSON Schema has a validation thread to this node.";
+  - the not-found card.
+- **The live check.**
+  - The tab's three entries are the word card "Validation nodes" entries, in the same order, with the same verdicts: json schema fails ("The field jsonSchema.definitions is missing."), validation tool and word pass.
+  - Row 3 found JSON Schema nodes of its own on each entry: json schema and validation tool pass, and word fails 1 of its 3.
+- **Two observations, neither a defect against the ADR:**
+  - With no JSON Schema, X274 shows twice: as the first row's reason (cause `no-schemas`), and again under the heading. This is as the ADR and `rowsOf` specify, but it reads as repetition. Whether to keep one is the owner's call, at the next step.
+  - "Show details" sits 8 px right of the reason above it. That is the shared `.explorer-text-control` padding, and the not-found card's "Search the whole graph" shows the same indent, so it isn't this story's.
+
+The appearance choice was set back to the owner's "dark".
+

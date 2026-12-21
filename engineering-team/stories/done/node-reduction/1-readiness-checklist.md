@@ -107,3 +107,37 @@ Implementation, 2026-12-20. Judgment calls the ADR and its Amendment 1 leave ope
 - ADR: `engineering-team/decisions/done/node-reduction/0001-readiness-checklist.md`
 - Test plan: `engineering-team/stories/done/node-reduction/1-readiness-checklist.test-plan.md`
 - Review: `engineering-team/reviews/done/node-reduction/1-readiness-checklist.md` (PASS, 2026-12-20)
+
+## Evidence
+
+**On staging (2026-12-21, UTC).** At the owner's "Ship to staging", the story merged into staging at 03:54:51 UTC as `5a3e8f4e6` (TapestryProtocol/tapestry#546), together with the book's close.
+- **Before the merge:**
+  - Five of the six `stack-free-part` jobs passed on the PR's head, `2851ebc66`.
+  - Part 4 failed one check, CI17g in `concept-integration`, at 1,139 ms against its 1 s bound. That head had merged staging before #545, the fix for CI17g, landed. The owner chose "Merge anyway", and the check was not run again (OPERATIONS § 15).
+  - Staging's safe-to-merge check answered safe.
+- **The deploy:** run 50724384295 succeeded in 1 minute 34 seconds.
+- **The smoke test passed:**
+  - Staging was stable after three polls, and Neo4j answered after three more.
+  - Every page and public API answered 200, apart from `get-user-data`'s expected 504. Search found hits.
+  - Staging serves `index-C_eLF8OG.js`. It holds X270, "Check again" and the property tree rows' placeholder words, and no longer X269.
+  - The served API docs list `check-reduction-readiness`, and a signed-out call answers "Sign in as the owner or an admin".
+- **In a Chrome session signed in on staging (Dark, desktop width),** on "JSON schema for the concept of dogs" (`a09bb14f-fc34-422b-8a0b-1b24940ff642`):
+  - The first row reads "Fails", with "It fails 1 of its 3 JSON Schemas."
+  - The three entries are json schema, validation tool and word, each with all six rows.
+  - Both "Show details" folds opened, one on a failing "This node fits it" row and one on row 3's own checks, and showed "The field jsonSchema.definitions is missing."
+  - "Check again" ran the checks again. The console showed no errors, and the two other Advanced tabs still render.
+  - The owner's answer 8 shows here. The Stored JSON tab reads the json tag and fails the node against word's JSON Schema ("graphContext is missing"). This tab reads Tapestry JSON and passes it.
+- **Records:** TapestryProtocol/tapestry#548 and #549 followed. #549 closed #548's CI17g row as a duplicate of `2026-12-21-ci17g-wall-clock-bound-flake`.
+
+**On production (2026-12-21, UTC).** At the owner's "Promote to main", the story reached main through TapestryProtocol/tapestry#550. That PR's branch, `promote/node-reduction-2026-12-21`, was pinned at staging's `24f10e41f`.
+- **The bundle:** #546, #548 and #549. `main` already held #545.
+- **The merge:**
+  - CI passed on that head: the six `stack-free-part` jobs, with part 4 including CI17g, plus `stack-free` and `main-source-guard`.
+  - Production's safe-to-merge check answered safe, and the PR merged at 04:42:02 as `e1ced147a`.
+- **The deploy:** run 50729921981 succeeded, 04:42:14 to 04:44:01.
+- **The smoke test passed:**
+  - Production was stable after three polls, and Neo4j answered after four.
+  - The same pages and public APIs answered 200, `/explorer` among them, apart from `get-user-data`'s expected 504. Search found hits.
+  - Production serves `index-C_eLF8OG.js`, the bundle staging was checked on. It replaced `index-BtvxTrVM.js`.
+  - The served API docs went from 90 paths to 91, adding exactly `check-reduction-readiness`. It refuses a signed-out call.
+- **In a Chrome session signed in on production,** on "JSON schema for the concept of dogs" (`62340231-1ab6-4766-bf24-b37be410461c`): the same three entries and the same marks as on staging, with no console errors. The other two Advanced tabs and the word's card "Validation nodes" still render.
