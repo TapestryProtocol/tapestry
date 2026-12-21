@@ -402,7 +402,9 @@ export default function PropertiesTable() {
     if (!open || open.kind !== 'delete') return;
     // The control is back: a delete still out is no longer held, so an answer met while the control is drawn follows
     // item 3 (review round 3, finding 18); it is held again if the control goes again. A panel a held delete's answer
-    // brought stays held until Esc (item 2; review round 4, nit 20).
+    // brought stays held until Esc (item 2; review round 4, nit 20). So a card is kept for one send (item 5): a new
+    // card is a new `open`, and a retry sent with the control drawn reads 'deleting' here and drops the mark (review
+    // round 5, findings 23 and 24).
     if (controls) {
       if (open.held && open.phase === 'deleting') setOpen((o) => (o && o.kind === 'delete' && o.key === open.key ? { ...o, held: false } : o));
       return;

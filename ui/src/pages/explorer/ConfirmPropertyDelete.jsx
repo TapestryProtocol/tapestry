@@ -59,7 +59,7 @@ export default function ConfirmPropertyDelete({ property, propertyKey, concept, 
   useEffect(() => {
     let live = true;
     if (!asked.current) {
-      last.current = { change: dry, inputs: { property: propertyKey, dryRun: true } };
+      last.current = { deleting: false, inputs: { property: propertyKey, dryRun: true } };
       asked.current = dry.send(last.current.inputs);
     }
     asked.current.then((a) => { if (live) answer(a); });
@@ -68,12 +68,13 @@ export default function ConfirmPropertyDelete({ property, propertyKey, concept, 
   useEffect(() => { if (titleRef.current) titleRef.current.focus(); }, []);
   useEffect(() => { if (failure && placeRef.current) placeRef.current.focus(); }, [failure]);
 
-  async function send(change, inputs) {
-    last.current = { change, inputs };
+  // `deleting` says which call goes: the delete, or the dry run. A retry repeats it with this render's call, since
+  // useChange gives a new object each render (review round 5, finding 24).
+  async function send(deleting, inputs) {
+    last.current = { deleting, inputs };
     setFailure(null);
-    const deleting = change === del;
     tell(deleting ? 'deleting' : 'reading');
-    answer(await change.send(inputs), deleting ? 'confirm' : 'reading');
+    answer(await (deleting ? del : dry).send(inputs), deleting ? 'confirm' : 'reading');
   }
 
   const onKeyDown = (e) => {
@@ -90,7 +91,7 @@ export default function ConfirmPropertyDelete({ property, propertyKey, concept, 
           concept={concept.name}
           title={failure.title}
           sentence={failure.sentence ? boldWords(failure.sentence) : null}
-          onTryAgain={() => { if (last.current) send(last.current.change, last.current.inputs); }}
+          onTryAgain={() => { if (last.current) send(last.current.deleting, last.current.inputs); }}
         />
       </section>
     );
@@ -116,7 +117,7 @@ export default function ConfirmPropertyDelete({ property, propertyKey, concept, 
         <p className="body-small">{boldWords(line)}</p>
         <p className="body-small">{WORDS.CH58}</p>
         <div className="explorer-confirm-actions">
-          <Button type="button" disabled={sending} onClick={() => { send(del, { property: propertyKey }); }}>
+          <Button type="button" disabled={sending} onClick={() => { send(true, { property: propertyKey }); }}>
             {sending ? fill(WORDS.CH184, { property }) : fill(WORDS.CH59, { name: property })}
           </Button>
           <button type="button" className="explorer-text-control body-small" disabled={sending} onClick={onKeep}>{fill(WORDS.CH60, { name: property })}</button>

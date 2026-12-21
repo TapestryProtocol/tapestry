@@ -150,11 +150,20 @@ export default function SetsTable() {
     setPhase('failed');
     setFocus('place');
   };
+  // The key of the card kept past its control, else null (ADR firmware-safety-switch/0003 Amendment 2). A card is kept
+  // for one send (item 5): a new card, or a new send from it, starts unkept, unless the send goes while the control is
+  // gone, when it is kept for that send (review round 5, findings 22 and 23).
+  const kept = useRef(null);
+  const sendFor = (row) => {
+    const place = placeOf(row);
+    kept.current = place && place.remove ? null : row.tapestryKey;
+  };
   // useChange answers null to a send made while its call is out, so a dry run waits for the one already out (another
   // row's, whose answer is then dropped) before it sends its own, as useDeleteWord's dryOut does.
   const runDry = async (row) => {
     run.current += 1;
     const mine = run.current;
+    sendFor(row);
     last.current = 'dry';
     setPhase('reading');
     setOutcomeState(null);
@@ -169,6 +178,7 @@ export default function SetsTable() {
     if (del.sending) return;
     run.current += 1;
     const mine = run.current;
+    sendFor(row);
     last.current = 'delete';
     setPhase('sending');
     settle(row, await del.send({ set: row.tapestryKey }), mine);
@@ -191,8 +201,6 @@ export default function SetsTable() {
   // the control coming back opens no card.
   const removable = open.kind === 'delete' && !!(places && places[open.key] && places[open.key].remove);
   const keeps = phase === 'sending' || (phase === 'failed' && !!outcome && !!outcome.lock);
-  // The key of the card kept past its control, else null.
-  const kept = useRef(null);
   useEffect(() => {
     if (open.kind !== 'delete') { kept.current = null; return; }
     if (removable) {
