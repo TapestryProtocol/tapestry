@@ -38,6 +38,13 @@
  *   DN17 the catalog's row says what the read takes and answers, and where a node's provenance is recorded
  *   DN18 an LMDB reference too long for the store is unreadable-json, not a failure; on a header, its elements are
  *        described (review finding 1)
+ *   DN19 view=lean returns distinct keys (tapestryKey, name, kind, counts, memberOf, json, relationshipCounts,
+ *        problemCodes) matching full view and CLI, while keeping the full view's fields and relationships schemas strict
+ *   DN20 view defaults to full, rejects invalid view, and surfaces cap flags (memberOfMore, relationshipCountsMore,
+ *        jsonProblem, sections, sectionsMore) in view=lean
+ *   DN21 view=lean honours pov (counts and not-counted) and matches full problem codes across every warning kind
+ *   DN22 view=lean says whether the node is the instance's own (own, as the full view's node.own), and the description
+ *        says that lean leaves out each concept's fits and which reads judge them
  */
 
 const fs = require('fs');
@@ -54,6 +61,7 @@ const { test, run } = S.makeSuite('operations: graph describe-node');
 const ROUTE = '/api/tapestry/graph/describe-node';
 const DECL = path.join(ROOT, 'src/operations/catalog/graph/describe-node.js');
 const ANSWER_KEYS = ['concepts', 'conceptsMore', 'fields', 'node', 'partOf', 'partOfMore', 'pov', 'problems', 'provenance', 'relationships', 'tags', 'tagsMore'];
+const LEAN_ANSWER_KEYS = ['counts', 'json', 'kind', 'memberOf', 'name', 'own', 'problemCodes', 'relationshipCounts', 'tapestryKey'];
 const REPORTS = ['json-too-large', 'no-concept', 'no-letter', 'not-counted', 'person-node', 'placeholder-node', 'record-too-large', 'tag-node', 'tangled-tree', 'unreadable-json'];
 
 function needDecl() {
@@ -162,10 +170,36 @@ function mainRun() {
       get('r-pov-bad', { node: el.oddOne, pov: 'someone' }),
       get('r-missing', {}),
       get('r-input', { node: el.oddOne, limit: 5 }),
+      get('lean-odd', { node: el.oddOne, view: 'lean' }),
+      get('lean-odd-name', { node: 'Odd One', view: 'lean' }),
+      get('lean-hub', { node: nodes.hub, view: 'lean' }),
+      get('lean-beside', { node: el.hiBeside, view: 'lean' }),
+      get('lean-offloaded', { node: nodes.offloaded, view: 'lean' }),
+      get('lean-broken', { node: el.brokenJson, view: 'lean' }),
+      get('lean-lo', { node: el.loBot, view: 'lean' }),
+      get('lean-lo-everyone', { node: el.loBot, pov: 'everyone', view: 'lean' }),
+      get('lean-plain', { node: nodes.plain, view: 'lean' }),
+      get('lean-placeholder', { node: nodes.placeholder, view: 'lean' }),
+      get('lean-person', { node: nodes.person, view: 'lean' }),
+      get('lean-tag', { node: nodes.oddTag, view: 'lean' }),
+      get('lean-tangled', { node: nodes.tangled, view: 'lean' }),
+      get('lean-word-only', { node: nodes.wordOnly, view: 'lean' }),
+      get('lean-loop', { node: nodes.loop, view: 'lean' }),
+      get('lean-bot', { node: c.bot, view: 'lean' }),
+      get('lean-superset', { node: sup.bot, view: 'lean' }),
+      get('lean-crew', { node: set.crew, view: 'lean' }),
+      get('lean-theirs', { node: nodes.theirs, view: 'lean' }),
+      get('lean-big-letter-everyone', { node: nodes.bigLetter, pov: 'everyone', view: 'lean' }),
+      get('big-letter-everyone', { node: nodes.bigLetter, pov: 'everyone' }),
+      get('full-odd', { node: el.oddOne, view: 'full' }),
+      get('r-view-bad', { node: el.oddOne, view: 'compact' }),
       { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' },
     ], {
       spy: true,
-      cli: [{ id: 'cli', argv: ['graph', 'describe-node', '--node', el.oddOne] }],
+      cli: [
+        { id: 'cli', argv: ['graph', 'describe-node', '--node', el.oddOne] },
+        { id: 'cli-lean', argv: ['graph', 'describe-node', '--node', el.oddOne, '--view', 'lean'] },
+      ],
     });
     return { a, ctx, file, before, after: S.readState(file), named, odd };
   })();
@@ -231,6 +265,8 @@ const settle = async (f) => { try { return { value: await f() }; } catch (e) { r
     Object.assign(D, { MAX_LABELS: 1, MAX_TAGS: 1, MAX_CONCEPTS: 1, MAX_PART_OF: 1, MAX_TYPES: 1, MAX_RELATIONSHIPS: 2, MAX_CHANGES: 2, MAX_DID: 1, MAX_SENT_TO: 1, MAX_SENT_IDS: 1, MAX_TAG_OF: 0 });
     out.cut = {};
     for (const [id, key] of Object.entries(k)) out.cut[id] = await settle(() => D.run({ node: key }));
+    out.leanCutHub = await settle(() => D.run({ node: k.hub, view: 'lean' }));
+    out.leanCutOdd = await settle(() => D.run({ node: k.odd, view: 'lean' }));
     // partOf cut by the wiring read (one), and by the total of its parts (two); a tag of two nodes with one named.
     Object.assign(D, { MAX_PART_OF: 2, MAX_TAG_OF: 1 });
     out.partOfTwo = await settle(() => D.run({ node: k.twoWired }));
@@ -245,6 +281,7 @@ const settle = async (f) => { try { return { value: await f() }; } catch (e) { r
     }
     Object.assign(D, { MAX_JSON: 100, MAX_SECTIONS: 1 });
     out.large = await settle(() => D.run({ node: k.odd }));
+    out.leanLarge = await settle(() => D.run({ node: k.odd, view: 'lean' }));
     Object.assign(D, { MAX_SECTIONS: 100 });
     out.loopLarge = await settle(() => D.run({ node: k.loop }));
   } catch (e) { out.error = String(e && e.stack || e); }
@@ -272,7 +309,8 @@ test('DN1 [AC1, Decision 1]: every answer holds the fields the ADR names and val
   needDecl();
   delete require.cache[require.resolve(DECL)];
   const schema = require(DECL).result.schema;
-  assert(show(sorted(schema.required || [])) === show(ANSWER_KEYS), `the declared result requires ${ANSWER_KEYS.join(', ')}; got ${show(schema.required)}`);
+  const fullReq = Array.isArray(schema.oneOf) ? (schema.oneOf[0] && schema.oneOf[0].required) : schema.required;
+  assert(show(sorted(fullReq || [])) === show(ANSWER_KEYS), `the declared result requires ${ANSWER_KEYS.join(', ')}; got ${show(fullReq)}`);
   const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
   const valid = new Ajv({ allErrors: true, strict: false }).compile(schema);
   for (const id of [...named.map(([x]) => x), 'odd-name', 'odd-address', 'odd-everyone', 'lo-everyone', 'hub-everyone', 'admin']) {
@@ -576,7 +614,7 @@ test('DN15 [AC6, Decision 9]: it is listed for an admin, with its inputs and ref
   const e = ((listed.body.data && listed.body.data.operations) || []).find((o) => o.group === 'graph' && o.name === 'describe-node');
   assert(e, `graph describe-node is listed for an admin; problems: ${show(listed.body.data && listed.body.data.problems)}`);
   assert(e.kind === 'read' && e.method === 'GET' && e.access === 'owner-and-admins' && e.route === ROUTE && e.command === 'tapestry graph describe-node', `a GET read for the owner and admins; got ${show({ kind: e.kind, method: e.method, access: e.access, route: e.route, command: e.command })}`);
-  assert(show(Object.keys(e.inputs).sort()) === show(['node', 'pov']), `its inputs: node and pov; got ${show(Object.keys(e.inputs))}`);
+  assert(show(Object.keys(e.inputs).sort()) === show(['node', 'pov', 'view']), `its inputs: node, pov and view; got ${show(Object.keys(e.inputs))}`);
   assert(e.inputs.node.required === true && e.inputs.node.schema.maxLength === 1000, `node is a required ref, as resolve.js's refInput gives one; got ${show(e.inputs.node)}`);
   const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
   for (const c of ['bad-ref:400', 'unknown-ref:404', 'ambiguous-ref:409', 'unknown-node:404', 'unknown-pov:400', 'missing-input:400', 'unknown-input:400', 'invalid-input:400', 'sign-in-required:401', 'not-allowed:403']) {
@@ -591,7 +629,7 @@ test('DN15 [AC6, Decision 9]: it is listed for an admin, with its inputs and ref
   const line = (child.stdout || '').split('RESULT:')[1];
   const docs = line ? JSON.parse(line) : null;
   assert(docs && show(docs.methods) === show(['get']), `/docs has GET ${ROUTE}; got ${String(line).slice(0, 300)} ${(child.stderr || '').slice(-300)}`);
-  assert(show(docs.names) === show(['node', 'pov']), `/docs gives its two query parameters; got ${show(docs.names)}`);
+  assert(show(docs.names) === show(['node', 'pov', 'view']), `/docs gives its three query parameters; got ${show(docs.names)}`);
   for (const code of REPORTS) assert(docs.text.includes(code), `/docs names the report ${code}`);
 });
 
@@ -612,7 +650,7 @@ test('DN16 [AC7, Decisions 4 and 5]: one relationships read and one concepts rea
 test('DN17 [AC7]: the catalog\'s row says what the read takes and answers, and where a node\'s provenance is recorded', () => {
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const row = catalog.split('\n').find((l) => l.startsWith('| `describe-node` |')) || '';
-  for (const w of ['`node`', '`pov?`', '`fields`', '`partOf`', '`provenance`', '`problems`', 'graph-operations-first-slice/0066']) {
+  for (const w of ['`node`', '`pov?`', '`view?`', '`fields`', '`partOf`', '`provenance`', '`problems`', '`problemCodes`', '`relationshipCounts`', 'graph-operations-first-slice/0066']) {
     assert(row.includes(w), `the catalog's describe-node row gives ${w}; got ${show(row.slice(0, 600))}`);
   }
   assert(/\| Built: `GET \/api\/tapestry\/graph\/describe-node`/.test(row), `its Today column says it is built, and where; got ${show(row.slice(-600))}`);
@@ -621,6 +659,141 @@ test('DN17 [AC7]: the catalog\'s row says what the read takes and answers, and w
   assert(/describe-node/.test(refs), `the paragraph on refs names this read; got ${show(refs)}`);
   const ledger = path.join(ROOT, 'ledger');
   assert(fs.readdirSync(ledger).some((f) => { const t = fs.readFileSync(path.join(ledger, f), 'utf8'); return /readHistory/.test(t) && /\$node IN c\.keys/.test(t) && /index/.test(t) && /graph-operations-first-slice #66/.test(t); }), 'a ledger row holds finding change entries by node through an index');
+});
+
+test('DN19: view=lean returns distinct keys matching full view and CLI, and keeps full fields/relationships schemas strict', async () => {
+  const { a, ctx } = await mainRun();
+  const leanOf = (id) => {
+    const x = a.req(id);
+    assert(x && x.status === 200 && x.body && x.body.success === true && x.body.data, `${id} must answer 200; got ${x && x.status} ${show(x && x.body)}`);
+    return x.body.data;
+  };
+  const oddFull = await main('odd');
+  const oddLean = leanOf('lean-odd');
+  assert(show(sorted(Object.keys(oddLean))) === show(LEAN_ANSWER_KEYS), `lean answer keys are ${show(LEAN_ANSWER_KEYS)}; got ${show(sorted(Object.keys(oddLean)))}`);
+  assert(oddLean.tapestryKey === ctx.el.oddOne && oddLean.name === 'Odd One' && oddLean.kind === 'node' && oddLean.counts === true, `key, name, kind, counts preserved; got ${show(oddLean)}`);
+  assert(show(oddLean.json) === show(oddFull.fields.json), `lean json equals full fields.json; got ${show(oddLean.json)}`);
+  assert(show(oddLean.relationshipCounts) === show(oddFull.relationships.byType), `lean relationshipCounts equal full relationships.byType; got ${show(oddLean.relationshipCounts)}`);
+  assert(show(oddLean.memberOf) === show(oddFull.concepts.map((c) => ({ tapestryKey: c.tapestryKey, name: c.name }))), `lean memberOf matches full concepts { tapestryKey, name }; got ${show(oddLean.memberOf)}`);
+  assert(show(oddLean.problemCodes) === show([]), `sound node has empty problemCodes; got ${show(oddLean.problemCodes)}`);
+  assert(!Object.prototype.hasOwnProperty.call(oddLean, 'fields') && !Object.prototype.hasOwnProperty.call(oddLean, 'relationships'), 'lean does not overload full keys fields or relationships');
+  assert(show(leanOf('lean-odd-name')) === show(oddLean), 'lean view resolves refs by name identically');
+
+  const hubFull = await main('hub');
+  const hubLean = leanOf('lean-hub');
+  assert(show(hubLean.relationshipCounts) === show(hubFull.relationships.byType), 'hub lean relationshipCounts match full byType');
+  assert(!Object.prototype.hasOwnProperty.call(hubLean, 'provenance') && !Object.prototype.hasOwnProperty.call(hubLean, 'tags'), 'lean omits provenance and tags');
+
+  const besideFull = await main('beside');
+  const besideLean = leanOf('lean-beside');
+  assert(show(besideLean.json) === show(besideFull.fields.json), 'beside node returns merged json');
+
+  const offFull = await main('offloaded');
+  const offLean = leanOf('lean-offloaded');
+  assert(show(offLean.json) === show(offFull.fields.json), 'offloaded node resolves json through store');
+
+  const brokenLean = leanOf('lean-broken');
+  assert(brokenLean.json === null && typeof brokenLean.jsonProblem === 'string' && brokenLean.jsonProblem.length > 0 && show(brokenLean.problemCodes) === show(['unreadable-json']),
+    `unreadable JSON sets json null, names jsonProblem, and reports unreadable-json; got ${show(brokenLean)}`);
+
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  const schema = require(DECL).result.schema;
+  const valid = new Ajv({ allErrors: true, strict: false }).compile(schema);
+  for (const d of [oddFull, hubFull, besideFull, offFull, oddLean, hubLean, besideLean, offLean, brokenLean]) {
+    assert(valid(d), `both full and lean answers validate against result.schema; errors=${show(valid.errors)}`);
+  }
+  // Full fields and relationships schemas must remain strict (reject arbitrary objects or wrong shapes).
+  assert(!valid({ ...oddFull, fields: { arbitrary: 1 } }), 'result.schema must reject a full answer whose fields is an arbitrary object');
+  assert(!valid({ ...oddFull, relationships: [] }), 'result.schema must reject a full answer whose relationships is an array');
+
+  const cliLean = a.cmd('cli-lean');
+  assert(cliLean.code === 0 && show(JSON.parse(cliLean.stdout).data) === show(oddLean), `CLI --view lean matches route; got ${cliLean.stdout}`);
+});
+
+test('DN20: view defaults to full, rejects invalid view, and surfaces cap flags in view=lean', async () => {
+  const { a } = await mainRun();
+  assert(show(await main('full-odd')) === show(await main('odd')), 'explicit view=full matches default');
+  refused(a.req('r-view-bad'), 'r-view-bad', 400, 'invalid-input', 'view');
+
+  const { out } = await capsRun();
+  const cutHub = settled(out.leanCutHub, 'leanCutHub');
+  assert(cutHub.relationshipCountsMore === true, `MAX_TYPES cap surfaces relationshipCountsMore: true in lean view; got ${show(cutHub)}`);
+  const cutOdd = settled(out.leanCutOdd, 'leanCutOdd');
+  assert(cutOdd.memberOfMore === true && cutOdd.memberOf.length === 1, `MAX_CONCEPTS cap surfaces memberOfMore: true in lean view; got ${show(cutOdd)}`);
+  const large = settled(out.leanLarge, 'leanLarge');
+  assert(large.json === null && typeof large.jsonProblem === 'string' && Array.isArray(large.sections) && large.sections.length === 1 && large.sectionsMore === true && large.problemCodes.includes('json-too-large'),
+    `MAX_JSON cap surfaces jsonProblem, sections, sectionsMore, and json-too-large in lean view; got ${show(large)}`);
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  const valid = new Ajv({ allErrors: true, strict: false }).compile(require(DECL).result.schema);
+  assert(valid(cutHub) && valid(cutOdd) && valid(large), `capped lean answers validate against result.schema; errors=${show(valid.errors)}`);
+});
+
+test('DN21: view=lean honours pov and matches full problemCodes and kind across every warning node', async () => {
+  const { a } = await mainRun();
+  const leanOf = (id) => {
+    const x = a.req(id);
+    assert(x && x.status === 200 && x.body && x.body.success === true && x.body.data, `${id} must answer 200; got ${x && x.status} ${show(x && x.body)}`);
+    return x.body.data;
+  };
+  const loOwner = leanOf('lean-lo');
+  const loEveryone = leanOf('lean-lo-everyone');
+  assert(loOwner.counts === false && loOwner.problemCodes.includes('not-counted'), `lean honours default owner pov (not-counted); got ${show(loOwner)}`);
+  assert(loEveryone.counts === true && !loEveryone.problemCodes.includes('not-counted'), `lean honours pov=everyone (counted); got ${show(loEveryone)}`);
+
+  assert(leanOf('lean-bot').kind === 'concept' && leanOf('lean-superset').kind === 'superset' && leanOf('lean-crew').kind === 'set',
+    'lean preserves kind for concept, superset, and set');
+
+  const pairs = [
+    ['odd', 'lean-odd'], ['broken', 'lean-broken'], ['plain', 'lean-plain'],
+    ['lo', 'lean-lo'], ['lo-everyone', 'lean-lo-everyone'], ['person', 'lean-person'],
+    ['placeholder', 'lean-placeholder'], ['tag', 'lean-tag'], ['tangled', 'lean-tangled'],
+    ['word-only', 'lean-word-only'], ['loop', 'lean-loop'],
+  ];
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  const valid = new Ajv({ allErrors: true, strict: false }).compile(require(DECL).result.schema);
+  for (const [fullId, leanId] of pairs) {
+    const full = await main(fullId);
+    const lean = leanOf(leanId);
+    assert(valid(lean), `${leanId} validates against result.schema; errors=${show(valid.errors)}`);
+    assert(lean.kind === full.node.kind && lean.counts === full.node.counts, `${leanId}: kind and counts match full`);
+    assert(show(lean.problemCodes) === show(full.problems.map((p) => p.code)),
+      `${leanId}: problemCodes match full problems; expected ${show(full.problems.map((p) => p.code))}, got ${show(lean.problemCodes)}`);
+    assert(show(lean.memberOf) === show(full.concepts.map((c) => ({ tapestryKey: c.tapestryKey, name: c.name }))),
+      `${leanId}: memberOf matches full concepts`);
+  }
+});
+
+test('DN22: view=lean says whether the node is the instance\'s own, and the description says lean leaves out fits', async () => {
+  const { a } = await mainRun();
+  const answer = (id) => {
+    const x = a.req(id);
+    assert(x && x.status === 200 && x.body && x.body.success === true && x.body.data, `${id} must answer 200; got ${x && x.status} ${show(x && x.body)}`);
+    return x.body.data;
+  };
+  const pairs = [
+    ['odd', 'lean-odd'], ['lo', 'lean-lo'], ['person', 'lean-person'], ['placeholder', 'lean-placeholder'],
+    ['theirs', 'lean-theirs'], ['big-letter-everyone', 'lean-big-letter-everyone'],
+  ];
+  const seen = new Set();
+  for (const [fullId, leanId] of pairs) {
+    const full = answer(fullId);
+    const lean = answer(leanId);
+    assert(typeof lean.own === 'boolean' && lean.own === full.node.own,
+      `${leanId}: own is a boolean equal to the full view's node.own (${show(full.node.own)}); got ${show(lean.own)}`);
+    seen.add(lean.own);
+  }
+  assert(seen.has(true) && seen.has(false), `the pairs hold both an own node and another author's; got ${show([...seen])}`);
+  const big = answer('lean-big-letter-everyone');
+  assert(big.own === false && big.counts === true, `another author's node read with pov=everyone counts but is not own; got ${show(big)}`);
+
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  const D = require(DECL);
+  const valid = new Ajv({ allErrors: true, strict: false }).compile(D.result.schema);
+  assert(valid(big) && valid(answer('lean-odd')), `lean answers with own validate against result.schema; errors=${show(valid.errors)}`);
+  assert(!valid({ ...answer('lean-odd'), own: 'yes' }), 'result.schema must reject a lean answer whose own is not a boolean');
+  const leanLine = D.description.split('\n\n').find((l) => l.includes('view=lean')) || '';
+  assert(/`own`/.test(leanLine) && /`fits`/.test(leanLine) && /graph check-node/.test(leanLine) && /graph list-misfits/.test(leanLine),
+    `the description's view=lean paragraph names own, says lean leaves out fits, and names graph check-node and graph list-misfits; got ${show(leanLine)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

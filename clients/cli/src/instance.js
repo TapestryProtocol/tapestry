@@ -10,6 +10,7 @@
 
 const { Usage, Setup, Failed } = require('./errors');
 const { readConfig } = require('./identity');
+const files = require('./files');
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 const DEFAULT_TIMEOUT_S = 300;
@@ -103,4 +104,14 @@ async function send(origin, method, route, { cookie, body, timeout, version }) {
   return { status: res.status, json, cookies: typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [] };
 }
 
-module.exports = { originOf, resolveInstance, timeoutMs, sessionCookie, send };
+/** Stream a file body to an operation route (ADR graph-operations-first-slice/0130). */
+function sendFile(origin, method, route, opts) {
+  return files.sendFile(origin, method, route, opts);
+}
+
+/** Stream a file answer from an operation route (ADR graph-operations-first-slice/0130). */
+function receiveFile(origin, method, route, opts) {
+  return files.receiveFile(origin, method, route, opts);
+}
+
+module.exports = { originOf, resolveInstance, timeoutMs, sessionCookie, send, sendFile, receiveFile };

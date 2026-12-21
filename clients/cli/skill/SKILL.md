@@ -83,6 +83,8 @@ An instance on your own machine is at `http://localhost:<port>`. To the CLI, `ht
 
 A file is read as UTF-8, and other bytes are a usage error. A byte order mark at the start and one line ending at the end are dropped, and the rest is sent as written. One value holds at most 16,777,216 bytes. Give each input one way: `--steps` with `--steps-file` is refused, and only one file form may read standard input. A file in the CLI's home, or any key file the CLI is given, isn't sent, even on standard input. A value you type is always sent as typed, so text you were given, put in a typed value, can't make the CLI read a file.
 
+For an operation whose body is a whole file (its `--help` shows a `Body: file` line), pass `--file-body <path>` before the command, or `--file-body -` to stream standard input; files in the CLI's home or any key file are never sent. For an operation that answers with a file (its `--help` shows a `File answer` line), pass `--output <path>` before the command (add `--overwrite` to replace an existing file) to save atomically via a temporary file, or pipe stdout; writing a file to a terminal is refused (exit 2). During a file transfer, `TAPESTRY_TIMEOUT` measures silence between chunks rather than total transfer duration.
+
 No one operation says whether the graph is sound. Start with the checks in the rules group: each one's help says what it covers, what it leaves out, and which other check covers that.
 
 The instance checks every input, so you can't skip a rule from here, and you needn't guess at types: a wrong input comes back as a refusal that names it.
@@ -128,6 +130,7 @@ When your person asks something the graph may hold:
 - Say something is not in the graph only after both `graph search` and `graph walk` found nothing.
 - Prefer one call that answers many nodes to many calls that answer one each.
 - An operation that takes `cursor` answers one page a call: pass the `cursor` it answers to get the next page.
+- A `cursor` that is not null means more pages exist: follow it before concluding something is not in the graph.
 
 ## Answers, refusals and exit codes
 
@@ -168,7 +171,7 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 ## Find
 
 - You have a name, a slug, an address or a key: `graph resolve`. It answers every node the reference names, each with its name, address, author and kind, but not its concepts. A name can name more than one node, so read each candidate's concepts with `graph describe-node` before you pick one.
-- You have some words, not a name: `graph search`. It finds concepts and elements whose names and fields hold the words, best first. `graph search-explorer` adds word-start prefix matching, Name -> Description -> Field ranking, all matched `places`, and D53 non-concept exclusions for the Explorer.
+- You have some words, not a name: `graph search`. It finds concepts and elements whose names and fields hold the words, best first; pass `--view=lean` for smaller hits without query echo. `graph search-explorer` adds word-start prefix matching, Name -> Description -> Field ranking, all matched `places`, and D53 non-concept exclusions for the Explorer.
 - You want the concepts there are: `graph list-concepts`, every concept header with its names, its description and its tapestryKey; with `takes`, whether `graph add-to-concept` would take an element into each. Look here before you make a concept, to see whether one like it is already there.
 - You want every node there is, of any kind: `graph list-nodes`, a page at a time, each with its kind, its labels, its concepts and, for a node with no name of its own, the name the Explorer works out for it. Narrow it by label and by name, or leave the words out with `--words=false`. `graph list-labels` counts the nodes that carry each label.
 - You want every word there is, any concept's element: `graph list-words`, each word's tapestryKey, a page at a time by cursor.
@@ -178,7 +181,7 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 ## Read
 
 - A concept, whole: `graph describe-concept` gives its schema, its properties, its sets, its elements and its `superset`, the key that sets and links hang from. Read it before you make elements of a concept, so you know which fields its schema asks for.
-- One node, whole: `graph describe-node` gives its fields, its tags, its relationships and its concepts, each with whether it fits.
+- One node, whole: `graph describe-node` gives its fields, its tags, its relationships and its concepts, each with whether it fits; pass `--view=lean` for smaller answers with its JSON fields, relationship counts, concepts, warning codes and whether it is the instance's own, but not whether it fits.
 - One tapestry, whole: `graph describe-tapestry` reads a tapestry's header, directly listed member `concepts`, held `nodes` with `inBy` provenance (`tapestry-list`, `concept-graph`, `class-thread`), `missing` listed entries, `labels`, and scoped `picture`.
 - The whole graph's concept-level picture: `graph picture` gives every concept header paired with its superset, its own-concept enumerated properties, the solid class-thread relationships between pairs, and cross-concept joins through properties, schemas or nested sets, in one unpaged read.
 - How the concepts hang together: `graph concept-integration` gives the concept headers in view, the whole graph's or one `tapestry`'s own, and the lines between them, worked out when read and never stored: SUBSUMES (by subset), HAS_INSTANCE (by element), both nearest-only, and PROVIDES_VALUES_FOR (by values). Inside a tapestry only its own concepts count as between. Each line carries its `routes`, the relationships that make it: at most 25, and fewer or none once the read's budget for that line is spent, with the rest counted in `routesLeftOut`, which may be a lower bound where class threads loop and is at least 1 when no route is listed.

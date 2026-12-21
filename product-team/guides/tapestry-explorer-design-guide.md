@@ -159,14 +159,15 @@ One accent serves every control. Success and error are the only other colors. Th
 | Role | Light | Dark | How the Explorer uses it |
 |---|---|---|---|
 | Page ground, `--surface-page` | `#f3f3f1` | `#0b0f19` | The ground of every page. It is flat. |
-| Card ground, `--surface-card` | `#ffffff` | `#151c29` | Cards, the top bar, floating things, an input on the page ground, the current tab, the text of a Fails pill. |
-| Muted ground, `--surface-muted` | `#f0f1ef` | `#2a3441` | An input inside a card, the JSON viewer, a skeleton bar, the disc of the account button, a pressed filter choice. |
+| Card ground, `--surface-card` | `#ffffff` | `#151c29` | Cards, the top bar, floating things, an input on the page ground, the current tab, the text of a Fails pill, a skeleton bar inside a pressed filter choice. |
+| Muted ground, `--surface-muted` | `#f0f1ef` | `#2a3441` | An input inside a card, the JSON viewer, a skeleton bar on a card, the disc of the account button, a pressed filter choice. |
 | Body text, `--text-body` | `#0b0f19` | `#f3f3f1` | All text that is no link, on every ground. |
 | Muted text, `--text-muted` | `#66707f` | `#a1a1aa` | Quiet text on a card only. Also the 1 px edge of an input, of the hollow pill, of the account disc, of a pressed filter choice, and of a floating thing in Dark. |
 | The accent, `--text-link` | `#7237ff` | `#a78bfa` | Every link and text button, the edge of an outlined control, the selected outline and the focus outline. |
 | The accent as a fill, `--brand-primary` | `#7237ff` | `#7237ff` | The fill of the one filled button of a page, with a white label. |
 | Hairline, `--border-hairline` | `#d6d9db` | `#2a3441` | The edge of a card, the line between table rows, the edge of a square tag. Decoration only. |
 | Selection tint, `--tone-brand-bg` with the edge `--tone-brand-border` | `#eef2ff` and `#c7d2fe` | 10% and 25% of `rgb(99 102 241)` | The selected row of a table, the row in view in the list panel, the marked search result, the kind a reader points at in the graph picker, and in the picture "Concept headers only" the cards that a selected count stands for. Always on a card. |
+| Outline shade, `--button-outline` | 10% of `rgb(0 0 0)` | 10% of `rgb(255 255 255)` | A skeleton bar on the selection tint, such as the count bar of the kind a reader points at in the graph picker. Nothing else. The design system names it for the outline of a button. |
 | Success, `--tone-emerald-bg`, `--tone-emerald-text`, `--tone-emerald-border` | `#ecfdf5`, `#047857`, `#a7f3d0` | 10% of `rgb(16 185 129)`, `#6ee7b7`, 25% of the same | The Passes pill, and nothing else. |
 | Error, `--tone-red-text`, `--tone-red-bg`, `--tone-red-border` | `#b91c1c`, `#fef2f2`, `#fecaca` | `#fca5a5`, 10% of `rgb(239 68 68)`, 25% of the same | The Fails pill and the failure panel, and nothing else. |
 | Warning | none | none | The first version uses no warning color. |
@@ -294,7 +295,7 @@ Twelve screens draw Dark. Among them: [R3-DarkConcepts](https://claude.ai/artifa
 
 ### Contrast
 
-The product team worked out every figure below by script on 8 Dec 2026, from the design system's own values. The script resolved each token for Light and for Dark, laid each see-through tint over the ground under it and took the contrast ratio of the pair.
+The product team worked out every figure below by script on 8 Dec 2026, from the design system's own values. The script resolved each token for Light and for Dark, laid each see-through tint over the ground under it and took the contrast ratio of the pair. Rows 73 to 75 came on 21 Dec 2026, worked out the same way, for skeleton bars that stand on a ground other than a card.
 
 Three limits apply.
 
@@ -398,6 +399,9 @@ In the tables, "passes" means that the pair meets its limit in Light and in Dark
 | 63 | The hairline against the muted ground | none | 1.25 | 1.00 | decoration |
 | 64 | The edge of the selection tint against a card | none | 1.49 | 1.33 | decoration |
 | 65 | The selection tint against a card | none | 1.12 | 1.11 | decoration |
+| 73 | A skeleton bar inside a pressed choice, `--surface-card`, against the choice's muted ground | none | 1.14 | 1.36 | decoration |
+| 74 | A skeleton bar on the selection tint, `--button-outline`, against the tint on a card | none | 1.25 | 1.36 | decoration |
+| 75 | A skeleton bar in `--surface-muted` against the selection tint on a card | none | 1.02 | 1.23 | rejected |
 
 **Pictures**
 
@@ -419,7 +423,7 @@ Decisions that follow from the figures:
 4. **The three marks pass on a card, on the page ground and in a selected row** (rows 18 to 30). Their fills differ in lightness. In Light the relative luminance is 0.947 for the Passes fill, 0.112 for the Fails fill and 1.000 for the card under the hollow pill. In Dark it is 0.021, 0.503 and 0.011. The Fails fill stands 6.14:1 from the Passes fill in Light and 7.76:1 in Dark. Passes and Could not be checked differ by fill, edge, shape and word.
 5. **The edge of an input is `--text-muted`.** It passes 3:1 against the input's own ground and against the ground round it (rows 37 to 39). The hairline does not (rows 40 and 41).
 6. **The failure panel carries its state in its title and its words.** The title and the sentences pass (rows 5, 6, 31 and 32), and "Try again" passes as a secondary button (rows 16 and 47). The panel's edge is decoration. Laid over the panel's own fill, it measures 1.45:1 against a card in Light and 1.48:1 in Dark. Against the page ground it measures 1.30:1 and 1.48:1. The token `--tone-red-icon` would give an edge of 4.83:1 and 6.20:1 (row 36). The screens keep `--tone-red-border`, and this guide lists the faint edge as a gap.
-7. **A skeleton bar is decoration** (row 60). The caption in `--text-body` carries the state of a part that loads.
+7. **A skeleton bar is decoration** (rows 60, 73 and 74). The caption in `--text-body` carries the state of a part that loads. A bar still takes a color that differs from the ground under it, or it does not show at all: `--surface-muted` on a card, `--surface-card` on the muted ground of a pressed choice, and `--button-outline` on the selection tint. On the tint `--surface-muted` measures 1.02 in Light, and the bar cannot be seen (row 75).
 8. **The label carries the filled button.** In Dark its fill stands 3.03:1 from a card (row 43), and its white label passes at 5.67:1 (row 42).
 9. **The focus outline is the accent.** The design system's cyan ring fails 3:1 on every Light ground (rows 52 and 53). The 2 px outline in `--text-link` passes on every ground (rows 48 to 51).
 10. **A picture always sits on a card.** Its lines pass 3:1 there in Light and in Dark (rows 66 and 68).
@@ -466,8 +470,8 @@ The first block lists every token of the design system that the Explorer uses. `
 :root {
   /* color: channels. Each holds three numbers. Wrap it: hsl(var(--card)), rgb(var(--brand-link)). */
   --background: 80 8% 95%;           /* page ground */
-  --card: 0 0% 100%;                 /* card ground: cards, the top bar, floating things */
-  --muted: 80 6% 94%;                /* muted ground: an input in a card, the JSON viewer, a skeleton bar */
+  --card: 0 0% 100%;                 /* card ground: cards, the top bar, floating things, a bar in a pressed choice */
+  --muted: 80 6% 94%;                /* muted ground: an input in a card, the JSON viewer, a skeleton bar on a card */
   --foreground: 223 41% 7%;          /* body text, on every ground */
   --muted-foreground: 216 11% 45%;   /* quiet text on a card; the 1 px edge of an input and of the hollow pill */
   --brand-link: 114 55 255;          /* the accent: links, text buttons, outlined controls, focus */
@@ -487,6 +491,9 @@ The first block lists every token of the design system that the Explorer uses. `
   /* color: the selection tint */
   --tone-brand-bg: #eef2ff;          /* ground of a selected row */
   --tone-brand-border: #c7d2fe;      /* the 1 px edge of that tint */
+
+  /* color: the outline shade. A skeleton bar on the selection tint only. */
+  --button-outline: rgb(0 0 0 / 0.10);
 
   /* color: success. The Passes pill only. */
   --tone-emerald-bg: #ecfdf5;        /* ground of the pill */
@@ -552,6 +559,9 @@ The first block lists every token of the design system that the Explorer uses. `
   /* color: the selection tint */
   --tone-brand-bg: rgb(99 102 241 / 0.10);
   --tone-brand-border: rgb(99 102 241 / 0.25);
+
+  /* color: the outline shade */
+  --button-outline: rgb(255 255 255 / 0.10);
 
   /* color: success */
   --tone-emerald-bg: rgb(16 185 129 / 0.10);
@@ -632,7 +642,7 @@ A builder writes a size that joins two tokens with `calc()`. The top of a floati
 
 - **A channel token holds three numbers.** Written bare, as in `color: var(--card)`, it draws nothing. A builder wraps it: `hsl(var(--card))`, `rgb(var(--brand-link))`.
 - **A hand-built piece writes the channel form.** The channels follow Dark wherever the `.dark` class sits. The seven role names follow Dark only when the class sits on the root element of the document. So a hand-built piece writes `hsl(var(--background))`, `hsl(var(--card))`, `hsl(var(--muted))`, `hsl(var(--foreground))`, `hsl(var(--muted-foreground))`, `rgb(var(--brand-link))` and `hsl(var(--border))`.
-- **The tone tokens are ready to use.** A builder writes `var(--tone-red-text)` as it stands.
+- **The tone tokens and the outline shade are ready to use.** A builder writes `var(--tone-red-text)` or `var(--button-outline)` as it stands.
 - **The pointed-at wash** is `rgb(var(--brand-link) / 0.10)`.
 - **The design system's `--primary`** stays in reserve for a hand-built fill. No piece of the first version uses it.
 
@@ -804,7 +814,7 @@ A screen on the canvas is a still. It cannot show these things, so this guide gi
 - **Screen:** [R3-ConceptsOutside](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-ConceptsOutside) shows a filter choice pressed. [R3-NodesLabels](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-NodesLabels) shows two label buttons pressed.
 - **Visual:** The button is 44 px high with the radius `--radius-lg`, in `body-small`. It holds its words and, where it has one, its count in tabular figures. Unpressed, it has a 1 px `--text-link` edge, `--text-link` text and no ground. Pressed, it has a 1 px `--text-muted` edge, the ground `--surface-muted` and semibold text in `--text-body`. A relationship type as stored takes the class `mono`.
 - **Behavior:** The piece serves a filter choice above a table. Four tables use it: the Concepts table for its choices (B5, X87), the Elements table for its mark choices (B7, X103), a Relationships table for its type buttons (B8) and the Nodes table for its label buttons (B27). It also serves a relationship type in the foot of a picture (B22, X186). A choice changes the page in place, so it is a button, and it tells assistive technology whether a reader has pressed it. The three pictures of a concept each have an address, so their choices are links, and the current one tells assistive technology that it is current. A change of choice returns a table to its first page (B4).
-- **Empty / loading / error:** While the Explorer reads a count, a skeleton bar of 24 by 12 px stands in the count's place. A count that the Explorer could not read is absent. While the marks of the Elements table arrive, a reader cannot use the three mark choices yet. Each takes the look of a control that a reader cannot use now and carries the hint X105.
+- **Empty / loading / error:** While the Explorer reads a count, a skeleton bar of 24 by 12 px stands in the count's place. It is `--surface-muted` in an unpressed choice, and `--surface-card` in a pressed one, whose ground is `--surface-muted` (row 73). A count that the Explorer could not read is absent. While the marks of the Elements table arrive, a reader cannot use the three mark choices yet. Each takes the look of a control that a reader cannot use now and carries the hint X105.
 
 #### Input with its label
 
@@ -947,7 +957,7 @@ The last three entries of this group are the state blocks: the reading state, th
 
 - **Source:** hand-built from tokens. The caption has to stand with the bars, and the bars have to hide from assistive technology. The design system's Skeleton offers neither.
 - **Screen:** [R3-LoadingConcepts](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-LoadingConcepts) for a table, [R3-LoadingWord](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-LoadingWord) for a word and [R3-LoadingPicture](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-LoadingPicture) for a picture.
-- **Visual:** A caption in `body-small` and `--text-body`, then bars 12 px apart. A bar is `--surface-muted` with the radius `--radius-md`. It is 16 px high for a line of `body` or `body-small` and 12 px high for a line of `caption`, and as wide as the text it stands for. A skeleton row of a table takes 49 px, as a plain row does. Bars stand on a card only. No bar moves.
+- **Visual:** A caption in `body-small` and `--text-body`, then bars 12 px apart. A bar is `--surface-muted` with the radius `--radius-md`. It is 16 px high for a line of `body` or `body-small` and 12 px high for a line of `caption`, and as wide as the text it stands for. A skeleton row of a table takes 49 px, as a plain row does. The bars of a part stand on a card. A lone bar in a count's place stands on the ground of its row or its control, and there it takes a color that differs from that ground: `--surface-card` on the muted ground of a pressed choice, and `--button-outline` on the selection tint (rows 73 and 74). No bar moves.
 - **Behavior:** B34 names every part that loads on its own. The caption always says what the Explorer is reading, and assistive technology announces it as a status. The bars are decoration and hide from assistive technology.
 - **Empty / loading / error:** This piece is the reading state of the others.
 
@@ -1264,7 +1274,7 @@ A builder makes each of these four parts once, and every page that needs one mou
 
   The picker holds no description, no table, no search box and no picture. At 760 px it takes the full width of the context row, and the panes wrap when the picker is under 480 px wide. In Dark it takes the 1 px `--text-muted` edge of a floating card. With seven tapestries it is 370 px high.
 - **Behavior:** B3 gives the picker. Choosing a graph opens that graph's Concepts table and starts a new trail. Esc closes the picker. On the owner's instance the counts are 7 for Tapestry, 0 for Brain, 92 for One concept's own graph and 184 for Other. The product team inferred the counts 92 and 184. A reader cannot choose the last two kinds in the first version, so the right pane shows X62 and X63 and no names. Two calls stand here: that the picker lists no names for those kinds, which the owner confirmed on 2026-12-11 (call 6), and how it files a concept's three graphs under the two kinds, which is the owner's own choice (call 17).
-- **Empty / loading / error:** While the Explorer reads, a bar of 24 by 12 px stands in place of each count. The right pane holds the caption over three bars. The caption reads "Reading the list of graphs…" (X195). After a failure the strip form of the failure panel stands in the right pane with X44 and "Try again". The left pane stays, and so does the graph in view. With nothing to list, the right pane holds its sentence: X61 for Brain, and X64 or X65 elsewhere.
+- **Empty / loading / error:** While the Explorer reads, a bar of 24 by 12 px stands in place of each count. It is `--surface-muted`, and `--button-outline` in the kind that the reader points at, which has the selection tint (row 74). The right pane holds the caption over three bars. The caption reads "Reading the list of graphs…" (X195). After a failure the strip form of the failure panel stands in the right pane with X44 and "Try again". The left pane stays, and so does the graph in view. With nothing to list, the right pane holds its sentence: X61 for Brain, and X64 or X65 elsewhere.
 
 ### Pieces that only the canvas holds
 
@@ -4060,7 +4070,7 @@ Top to bottom:
 **Its states:**
 
 - **Reading.** The head and the filter box stay. The caption "Reading the sets of the concept **{concept}**…" (X85) stands over five skeleton rows of 44 px.
-- **Counts that wait.** A count includes the sets below, so it waits for every page of the elements. Until then each count is a skeleton bar of 24 by 12 px. When a page of the elements could not be read, each count reads "Not counted" (X40).
+- **Counts that wait.** A count includes the sets below, so it waits for every page of the elements. Until then each count is a skeleton bar of 24 by 12 px, and in a selected row, on the selection tint, the bar is `--button-outline` (row 74). When a page of the elements could not be read, each count reads "Not counted" (X40).
 - **Failed.** The failure panel stands under the head with "The Explorer could not read the sets of the concept **{concept}**." (X43) and "Try again" (X33).
 - **Not knowing which sets are this concept's.** For a reader who sees change controls, when `list-set-links` could not be read, the strip CH410 with "Try again" stands over the outline. Until a read works, the workspace offers no change on this tab, since it cannot tell this concept's sets from another concept's.
 

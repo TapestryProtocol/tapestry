@@ -2,9 +2,11 @@
 
 *Draft: 2026-03-03, Nous*
 
+> **Historical draft (2026-03-03):** superseded by the graph operations rules stack. For the current graph rulebook, see [GRAPH_RULES.md](./GRAPH_RULES.md); to list, check, and repair rules on a running instance, use `rules list-rules`, `rules check`, `rules check-brain`, and `rules repair` ([GRAPH_OPERATIONS_CATALOG.md §4](./GRAPH_OPERATIONS_CATALOG.md#4-rules)) with the current `tapestry` CLI in [clients/cli](../clients/cli/README.md).
+
 ## The Problem
 
-The Tapestry knowledge graph has normalization rules (documented in `tapestry-cli/docs/NORMALIZATION.md`) that ensure data consistency across strfry events and the Neo4j concept graph. Violations accumulate naturally as events are authored by different users, re-authored under new keys, or created by automated tooling that doesn't enforce every rule.
+The Tapestry knowledge graph has normalization rules (today specified in [GRAPH_RULES.md](./GRAPH_RULES.md) and queried or checked through `rules list-rules` and `rules check-brain`; see [GRAPH_OPERATIONS_CATALOG.md §4](./GRAPH_OPERATIONS_CATALOG.md#4-rules)) that ensure data consistency across strfry events and the Neo4j concept graph. Violations accumulate naturally as events are authored by different users, re-authored under new keys, or created by automated tooling that doesn't enforce every rule.
 
 Currently, detection and repair is manual — we run ad hoc Cypher queries, write one-off scripts, and fix things case by case. This doesn't scale. We need a systematic approach.
 
@@ -113,7 +115,7 @@ Actions fall on a spectrum of automation safety:
 
 **Two surfaces, one engine:**
 
-1. **tapestry-cli** (`tapestry normalize check|fix`): command-line, runs against Docker container. Good for batch operations, CI, and agent automation.
+1. **CLI ([clients/cli](../clients/cli/README.md))** (`tapestry rules check`, `tapestry rules check-brain`, `tapestry rules repair`, replacing the retired `tapestry-cli` `normalize check|fix` commands): command-line client for batch operations, CI, and agent automation.
 
 2. **UI** (`/kg/settings/health` or `/kg/diagnostics`): browser-based dashboard. Good for human review, manual resolution, and ongoing monitoring.
 
@@ -189,7 +191,7 @@ POST /api/normalize/fix-all/:patternId — auto-fix all violations for a pattern
 - **setup.sh commands 1-9**: already do label assignment — these become the "auto-fix" for `missing-label`
 - **setup.sh command 10**: dangerous MERGE — the tooling should replace this with targeted, safe relationship creation
 - **batchTransfer.sh**: full resync — the tooling should make this unnecessary by doing incremental fixes
-- **tapestry-cli `normalize check`**: already exists for some rules — extend with the full pattern catalog
+- **`tapestry rules check` / `tapestry rules check-brain`** ([clients/cli](../clients/cli/README.md), replacing the retired `tapestry-cli` `normalize check`): run the rules that are built today, from the rulebook and from the firmware; the [operations catalog](./GRAPH_OPERATIONS_CATALOG.md#4-rules) says which
 
 ### UI Dashboard Concept
 
@@ -220,7 +222,7 @@ POST /api/normalize/fix-all/:patternId — auto-fix all violations for a pattern
 
 ## Phased Rollout
 
-**Phase 1 — Detection only**: Implement patterns + detection queries. CLI `tapestry normalize check` outputs a report. UI shows read-only dashboard.
+**Phase 1 — Detection only**: Implement patterns + detection queries. CLI (`tapestry rules check` / `tapestry rules check-brain`, superseding the draft's `tapestry normalize check`) outputs a report. UI shows read-only dashboard.
 
 **Phase 2 — Safe auto-fixes**: Add auto-fix for Neo4j-only operations (labels, names, re-imports). These don't touch strfry events.
 

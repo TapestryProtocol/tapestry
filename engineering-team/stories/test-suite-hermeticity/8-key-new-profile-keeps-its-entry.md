@@ -158,3 +158,29 @@ Review round 1 asked for two test changes and found more without blocking; the o
   - the epic's Stories list names this story, which Planning left out;
   - ADR 0090 Decision 7 step 4 names the `updateConfig` call;
   - the ledger row's pointer says the logs are copied.
+
+### On staging and production (2026-12-21)
+
+**Staging: TapestryProtocol/tapestry#553,** from `fix/np11b-profile-lock`.
+- **Its CI (AC7):** the `Test` run 50845548680 passed all seven jobs on the PR's head, `f9b5239aa`, on its first attempt. NP11b passed with the named-profiles suite (20 of 20) in `stack-free-part (1)`, and `operations/cli-config-lock` passed 8 of 8 in `stack-free-part (4)`. An earlier run, on `6c5e6dcc0`, was cancelled by the workflow when the ledger commit was pushed.
+- **The merge** was pinned with `--match-head-commit f9b5239aa`. Its merge commit is `e9ac409ff`.
+- **The deploy:** `deploy-staging.yml` run 50848532597 succeeded.
+- **#547,** the pull request whose run NP11b failed, then took `staging` into its branch (`5f2382fb7`). Its run 50849287230 passed all seven jobs, and it merged as `fa5ee6639`, deployed to staging by run 50852313656.
+- **The check on staging:** `/` answered 200 three times in a row, and `/api/assistant/pubkey` answered 200. The server runs no code from `clients/cli`, so there was nothing more to see there.
+
+**Production: TapestryProtocol/tapestry#554,** the promotion.
+- **What it carried:** `staging` at `fa5ee6639`, from `promote/np11b-lock-2026-12-21`, a branch cut at that commit. That is #553, this story, and four records-only pull requests: #547, #552, #551 and #539.
+- **Its CI:** `main-source-guard` and the `Test` run 50853152134 passed, all seven jobs.
+- **The safe-to-merge check** (`scripts/check-safe-to-merge.sh`) said safe at 17:13:16Z: no task active, and the next scheduled one at 18:00:00Z.
+- **The merge,** at 17:13:21Z, was pinned with `--match-head-commit fa5ee6639`. Its merge commit is `d1b04b105`.
+- **The deploy:** `deploy-tapestry.yml` run 50855246204 succeeded, 17:13:24Z to 17:15:20Z.
+- **The smoke test** (`docs/SMOKE_TEST.md`), 17:15:31Z to 17:16:18Z, was clean:
+  - tier 1: stable after 3 polls, with Neo4j answering after 7;
+  - tier 2: every page and public API answered 200, search gave hits, and `get-user-data` for the known large-graph pubkey gave the expected 504 in 15.7 s;
+  - tier 3: the served bundle stayed `index-C_eLF8OG.js`, as expected with no UI change, and `main`'s CLI README, which production links to agents, names `config.json.lock`;
+  - tier 5: `/api/assistant/pubkey` and `/llms.txt` answered 200.
+
+  Tier 4 didn't apply, since no UI changed.
+- **No Loom task, and no firmware change.**
+
+The logs are in the main checkout's `tmp/np11b/ci/`.
