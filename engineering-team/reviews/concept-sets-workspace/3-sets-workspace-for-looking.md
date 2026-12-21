@@ -8,7 +8,7 @@
 - 6ee7b7f45: the implementation, 14 files, +1,193 −11.
 
 **Story:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md` (with its two departures, ratified at its gate) · **Test plan:** `engineering-team/stories/concept-sets-workspace/3-sets-workspace-for-looking.test-plan.md` · **Approved design:** `product-team/guides/tapestry-explorer-design-guide.md`, "A concept's sets workspace (A12.16)", and CH400–CH419 of `tapestry-explorer-design-words.md`
-**Verdict:** CHANGES_REQUESTED (round 2, 2026-12-21). Round 1 (2026-12-20) gave five blocking and twelve non-blocking findings. Its blocking 1–5 and non-blocking 1–8 are now fixed, but two new blocking findings came out of the fixes: the count's hint is clipped by the new scroll box, and "Clear the filter" drops keyboard focus. See "Round 2 (2026-12-21)" at the end.
+**Verdict:** CHANGES_REQUESTED (round 3, 2026-12-21). Round 1 (2026-12-20) gave five blocking and twelve non-blocking findings, and round 2 two new blocking and six non-blocking. All of those David chose to fix are fixed but one path of the hint's: a hint that opens before the counts are in is never placed, and stands over its own set button. See "Round 3 (2026-12-21)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -325,3 +325,114 @@ Every finding David chose to fix is fixed:
 The browser shows each at 1440, 1023 and 760 px, in Light and Dark. All 96 affected suites pass. Two small defects came out of the fixes, and each has an asked change:
 - the hint the scroll box now clips;
 - the focus that "Clear the filter" drops.
+
+## Round 3 (2026-12-21)
+
+**Diff:** `git diff 55f9b85af..d96f48157`, two commits on `A12.16.d-workspace-tree`, 6 files, +314 −32:
+- a2f38baa6: the tests for round 2's asks (WP9's retry, WP11's exact padding, the new WP12, a `sidePadding` helper) and the test plan's section for them. It touches only `test/` and the test plan;
+- d96f48157: the fixes, in `SetOutline.jsx`, `SetsList.jsx`, `SetsWorkspace.jsx` and `explorer.css`, plus the test plan's after-fixes results. It touches no test.
+
+David chose "Fix findings first" for round 2's blocking 1–2 and non-blocking 1–6.
+
+### Gates (round 3)
+
+- **96 of 96 suites passed**: the same list and wrapper as before, at HEAD d96f48157 with a clean tree and no `ui/node_modules` linked, run by me after the implementer's own run.
+
+  | Suite | Passed | Failed | Skipped |
+  |---|---|---|---|
+  | `test/tapestry-explorer-sets-workspace.test.js` (WP1–WP12) | 12 | 0 | 0 |
+  | `test/tapestry-explorer-sets-workspace-lib.test.js` | 22 | 0 | 0 |
+  | `test/operations/graph/list-set-links.test.js` | 14 | 0 | 0 |
+  | `test/tapestry-explorer-concept.test.js` | 29 | 0 | 0 |
+  | `test/tapestry-explorer-panels.test.js` | 7 | 0 | 0 |
+  | `test/tapestry-explorer-sets-change.test.js` | 16 | 0 | 0 |
+  | `test/tapestry-explorer-wiring.test.js` | 11 | 0 | 0 |
+  | `test/operations/catalog-counts.test.js` | 15 | 0 | 0 |
+  | `test/openapi-document.test.js` | 10 | 0 | 0 |
+  | `test/firmware-safety-switch.test.js` | 25 | 0 | — |
+  | `test/stack-free-npm-test.test.js` | 6 | 0 | 1 (G2, as before) |
+
+  The page suite ran in 16 s.
+- **The UI builds** at d96f48157. `explorer.css` has 762 `{` and 762 `}` once comments are stripped; the built CSS balances and still holds 145 `:is(`. My build's content-hashed asset names equal those of the implementer's build, which the browser checks below used.
+- `bash scripts/harness-lint.sh`: clean.
+
+### Browser check (round 3)
+
+The same scratch server and faked reads as before, on the build at d96f48157. No page error, and no write sent. My own check added the late counts, all four sides of every focus ring, and 760 and 375 px.
+
+| Check | Result |
+|---|---|
+| Layout at 1440 × 900 | tree card 360 px, list card 856 px, 16 px apart; each 516 px high (900 − the measured top 360 − 24); the page is 900 px high on pets and on word, so it no longer scrolls |
+| Sideways scroll | none at 1440, 1023 or 760, Light or Dark |
+| The count's hint | on pets at 1440, Light and Dark, every visible row's hint shows whole in the window. At the box's foot (word, 1440 and 760) it opens over its row. On word it follows a small scroll of the box and closes once its row leaves; at 760 and 375 it follows the window's scroll; at 375 it is 320 px and stays in the window; Esc closes it |
+| The hover rule | the hint closes when the pointer moves from the button to the count; it stays open across "Open wildlife" and over the hint, and closes when the pointer leaves |
+| **Counts that arrive under the pointer** | the elements read held, the pointer rested on word's last set in the box, then the read let go: the hint opens **unplaced**, with no `top` or `left`, at 830–904 px over its own column (827–871 px), 4 px past the window's 900 px, not flipped. On a middle row it opens at the column's own top (646 px), over the set's name and "Open {other}". The next scroll places it (752 px, flipped). New finding 1 |
+| Focus after "Clear the filter" | the filter box, in both cards |
+| Focus rings at a scroll box's edges | no cut on any side: 25 stops in word's outline and 114 in its list going down (Dark), 30 going back up, and 34 on pets |
+| Element rows | 49 px, a hairline above, padding 2 px 8 px; the name's words and "Preview"'s stand 16 px in |
+| Round 1's checks | the list's and the tree's filters, X80 and "Clear the filter", and the fold hold at 1440, 1023 and 760 px |
+
+### Independent check (round 3)
+
+A read-only Reviewer subagent that hadn't written the code audited the round's diff. It was given the paths and round 2's asks, and none of my findings. It ran only the page suite (12 of 12). It found new finding 1 on its own, from the source, after my browser check had shown it. Its other points are non-blocking 1–6 below. I checked each against the source and the guide.
+
+### Round 2's findings
+
+| Finding | Round 3 | Evidence |
+|---|---|---|
+| Blocking 1: the hint clipped | fixed, but one path left | `position: fixed` (`explorer.css:3666`). No ancestor has a transform, filter, `contain` or container type, so no box clips it. It is placed from its column, under it or over it (`SetOutline.jsx:66-94`). WP12; browser. A hint that opens before the counts are in is never placed: new finding 1 |
+| Blocking 2: "Clear the filter" drops focus | fixed | `SetsList.jsx:49-52`, `SetOutline.jsx:95-98`. The box can't vanish under X80: the list's X80 shows only while its box does, and the tree's box depends only on the sets read. WP12; browser |
+| N1 the row's padding | fixed | `--space-0-5 --space-2`, the name `0 --space-2` (`explorer.css:3734`, `:3738`). WP11; browser |
+| N2 the hint open over the whole row | fixed | `onMouseLeave` is on the name's column (`SetOutline.jsx:148`). WP12; browser |
+| N3 focus rings cut | fixed | `padding-top` and `scroll-padding-block` of `--space-1` (`explorer.css:3533`, `:3535`): the ring's 2 px plus its 2 px offset fit exactly. WP12; browser |
+| N4 `--sets-top` after the first paint | fixed | `useLayoutEffect` (`SetsWorkspace.jsx:42`). By reading: Node can't see paint order |
+| N5 the page's 8 px scroll | fixed | `--space-6`, `.explorer-body`'s foot padding (`explorer.css:3516`). WP12; browser |
+| N6 loose checks | fixed, with new loose spots | WP9's retry fails if the filter applies while its box is hidden; WP11 takes the exact pairs. WP12 has loose spots of its own: non-blocking 4 and 5 |
+
+Removing `position: relative` from `.explorer-set-row` breaks nothing. No descendant of a row is absolutely positioned now, and the row has no pseudo-elements.
+
+### Findings (round 3)
+
+#### Blocking
+
+1. **ui/src/pages/explorer/SetOutline.jsx:82-94, with :117, :157, :159 and :170-176: a hint that opens before the counts are in is never placed, and stands over its own set button.**
+   - Pointing at a set button, or focusing it, sets `hint` at once (`:157`, `:159`). The hint itself renders only once the counts are in (`hintParts`, `:117`), as ADR 0003 asks (line 211).
+   - So the effect's first `placeHint` finds no hint and returns (`:69`). When the elements read's last page comes, the hint mounts with no `top` or `left`. The effect doesn't run again, because `hint` didn't change (`:94`).
+   - A fixed box with no `top` or `left` stands at its static place: the top of its column, a flex column. In the browser on word, the 320 px card covered the set's own name and "Open {other}". At the box's foot it ran 4 px past the window and didn't flip. Only the next scroll, resize or change of hint places it.
+   - Anyone who points at, or tabs into, the outline while a large concept's elements read is the one who meets it. Word reads 15 pages, so over a network this is the slow case. The same path opens after a failed count's "Try again", and when a filter hides the hinted row and brings it back.
+   - This round brought it in: before, the CSS (`top: 100%`) always put the hint under its row.
+   - **Asked change:** place the hint whenever it renders while open. For instance, call `placeHint(false)` in a layout effect after every commit (`setHintAt` already keeps the same object when nothing moved, so it can't loop), or make the hint's element part of the effect's deps. Add a page case: hold the elements read, point at a set (and focus one), release the read, and expect the hint placed, flipped too where the window has no room under it.
+
+#### Non-blocking
+
+1. **The same cause leaves a placed hint behind when the layout moves with no scroll or resize.** Pressing the set under the pointer turns its name semibold (`explorer.css:3583-3585`), and a name near the wrap width gains or loses a line. "Open {other}" and the loop captions arrive with the links read, the strip CH410 appears over the box, and crossing 1024 px adds the fold button. Each moves the row under an open hint. Blocking 1's change covers these too.
+2. **Every scroll event goes through React state (`SetOutline.jsx:80`, `:86`).** While a hint is open, each one re-renders the outline, and the hint may lag its row by a frame. Under 1024 px the check that closes the hint looks only at the outline's box, so a focused hint follows its row up past the window's top, over the top bar (stacking order 60 against the bar's 40). Optional: write `top` and `left` straight onto the hint's element, and close it when its row leaves the window as well.
+3. **A resize skips the box check (`:87`).** A resize that leaves the row outside its box keeps its hint, away from its row. Optional: `placeHint(true)` there too.
+4. **WP12 can't tell which element the hint is placed from.** Every ref node in the harness has the same box and no `offsetWidth` (`test/tapestry-explorer-sets-workspace.test.js:1128`), so `left` is always 0, the clamp's floor. An anchor ref on every row, a measure of the hint's own box, or a fixed `left: 0` would all pass. The test plan's row says the case pins "from the button's box". Scroll-following and closing can't be reached in Node either: the fake document keeps no scroll listener. Optional: give the anchor a box of its own, and add blocking 1's case.
+5. **Two of WP12's CSS checks are loose.** The focus ring's room accepts any top padding and `scroll-padding` above 0, though the ring needs 4 px. The card height accepts any rule that mentions `var(--space-6)`, so a `+` in place of the `−` would pass.
+6. **Three small departures from the guide's words, to ratify or record.** The guide's count hint "is the same piece" as the lock hint, which "opens under the tag" and "stays open while the pointer is over the tag or the hint" (workspace section, line 4163). Here:
+   - On a row with "Open {other}", it opens under that link, since it is placed from the column that holds the button and the link.
+   - It stays open over "Open {other}", which stands between the button and the hint.
+   - It opens over the button when the window has no room under it. The guide doesn't describe this, but it follows from "A hint must open clear of any box that clips" (line 823).
+
+   `SetOutline.jsx:21-26` says all three; the ADR doesn't. `explorer.css:3664` and the test plan's WP12 row say "from its set's button", where the code places it from the column. These go on Loom's deviations with round 1's.
+
+#### Harness friction
+
+1. The node-reduction-tab worktree, whose `ui/node_modules` the earlier builds borrowed, has been removed. This round's builds borrowed another worktree's with the same lockfile, and unlinked it after.
+
+### Verdict (round 3)
+
+**CHANGES_REQUESTED**
+
+Round 2's eight asks are answered, and seven are fixed whole:
+- the focus after "Clear the filter";
+- the row's padding;
+- the hint's hover rule;
+- room for the focus rings;
+- the measure before the first paint;
+- the page that no longer scrolls;
+- the tighter checks.
+
+The hint no longer clips, and the browser shows it whole at every width tried. But a hint that opens while the counts read, under a resting pointer or on focus, is never placed and covers its own set button. It is the hint's fix incomplete on one path, and it needs a small change with a page case.
+
