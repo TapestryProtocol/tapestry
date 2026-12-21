@@ -353,13 +353,14 @@ From round 1 (non-blocking 10, and blocking 1's choice) and rounds 3 to 5:
   - `countHintParts`, `listLineParts` and `emptyLineParts` give the same words as parts, `[{ text, bold }]`. The components draw these in place of the string builders Decision 5 names, which stay for the tests;
   - `tally` also returns `isNone`;
   - `indexSets` skips a superset whose `supersetOf` names this concept;
-  - outline rows also carry `setsBelow` and `name`.
+  - every outline row also carries `name`, and set rows carry `setsBelow`.
 - **The list's filter**, both ways round 1 offered: it clears when the selection changes, and it filters only while its box shows.
 - **The count's hint, against the guide's words** (workspace section: the hint "opens under the tag" and "stays open while the pointer is over the tag or the hint"):
   - on a row with "Open {other}", it opens under that link, placed from the column that holds the button and the link;
   - it stays open over "Open {other}", which stands between the button and the hint;
   - it opens over the column when the window has no room under it, which follows from "A hint must open clear of any box that clips";
-  - it doesn't open, or it closes, once the middle of its set's column no longer shows: out of the window or the outline's box, or under something that stands over it, such as the top bar. This is asked on every render while a hint is set, and on a scroll, a resize, or the box changing size.
+  - it doesn't open, or it closes, once the middle of its set's column no longer shows: out of the window or the outline's box, or under something that stands over it, such as the top bar. This is asked on every render while a hint is set, and on a scroll, a resize, or the box changing size;
+  - while its set holds focus, a render's check hides it rather than closing it, and the next frame decides, since a browser may scroll a focused set into view after its focus event.
 
 ### Review round 5's asks (2026-12-21, David chose "Fix findings")
 
@@ -382,6 +383,25 @@ The page suite's harness changes in two ways:
 The fake ResizeObserver still isn't called when it starts to watch, unlike a browser's. So WP15 asks the render itself to check, not the watcher. The timing before the paint is checked by reading and in the browser: the harness runs a layout effect as an effect.
 
 At the `test:` commit, the page suite fails WP15 alone, at its four checks; its controls pass. With `rowShows` comparing the point's element to the column's node itself, or with its point at the column's top edge, WP14 and WP15 both fail. The lib suite and `list-set-links` are unchanged.
+
+### Review round 6's asks (2026-12-21, David chose "Fix findings")
+
+Review round 6 (the same file, section "Round 6 (2026-12-21)") requested changes: one blocking finding and five non-blocking. Each code fix gets a case first, in a `test:` commit of its own:
+
+| Finding | Case | What it pins |
+|---|---|---|
+| Blocking 1: in WebKit's order (focus first, the scroll that reveals the set after), a set reached by keyboard loses its hint | WP16 | with frames held, focus moves to Indoor while its column is past the box's foot: the render doesn't show the hint and doesn't close it. Then either a scroll event and the next frame, or the next frame alone, find the column in view, and the hint shows, placed. Controls: the column staying hidden, the frame closes the hint, never shown; focus on Indoor while the counts are bars, the box then ending over it: once the counts come in, the hint isn't shown, and the frame closes it |
+| Non-blocking 1: the check relied on where the browser puts a hint not yet placed | WP15, WP16 | the harness's sight now puts a hint with no place written at its column's top-left, over the column and over the top bar. So a check before placing sees the hint at the column's middle and finds it showing. Pointing at Indoor while its middle is under the bar must open no hint |
+| Non-blocking 2: a scroll between another set's mouseenter and React's commit closes the new hint | WP16 | the pointer leaves Indoor for Wild, Indoor's column has gone past the box's foot, and a scroll fires before React commits: Wild's hint opens |
+| Non-blocking 3: "before its element is needed" not pinned | WP16 | while the counts are bars, a scroll finds Indoor's column past the box's foot; the column comes back before the counts do: no hint |
+| Non-blocking 4: the window's half of the middle rule not pinned | WP16 | with the box reaching 2,000 px, a scroll puts the column's middle at 902 px, past the window's foot (900 px), its top still inside: the hint closes |
+| Non-blocking 5: wording | none | `SetOutline.jsx`'s two comments say the middle of the set's column. The deviations list says every outline row carries `name` and set rows carry `setsBelow`, and gives the focus rule. The lib suite's header gives `emptyLine` with `total`. Checked by reading |
+
+The page suite's harness changes in two ways:
+- `requestAnimationFrame` runs on the next timer, unless a case sets `p.holdFrames`. Then the frame waits for `nextFrame(p)`, so a case can scroll between a focus event and the next frame, as a browser does;
+- `sightOf(p, cols, bar)` sees several columns, and the count's hint. The hint stands where its place was written; with none written, at its column's top-left, over the column and the top bar.
+
+At the `test:` commit, the page suite fails WP15 (its top-bar case, at non-blocking 1) and WP16 (blocking 1, non-blocking 1 and 2). WP16's pins for non-blocking 3 and 4 pass already: they guard what round 5's fix does.
 
 ## Edge cases
 

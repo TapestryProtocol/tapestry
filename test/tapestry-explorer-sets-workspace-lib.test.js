@@ -21,7 +21,7 @@
  *   listTitle(selection, names, conceptName) → string
  *   listLine(selection, names, conceptName, n) → { count, sentence }   (sentence null for the superset; the count is
  *     CH413's first form with thousands by a comma, or W6's "1 element" for one, as the Explorer's counts read)
- *   emptyLine(selection, names, conceptName) → { title, sentence }
+ *   emptyLine(selection, names, conceptName, total) → { title, sentence }
  *   alsoInsideLine(names) → string;  countHint(row, tally, conceptName) → string
  * where `names` are the selected sets' names in the order of the selection. A selection is { kind, keys }, kind
  * superset, none or sets. tally's total and direct may be functions or Maps; kids and others may be Maps or objects.

@@ -86,6 +86,9 @@
  *   WP15 (AC7) review round 5: that check made on every render while a hint is set, before the hint is placed and
  *              before its element is needed: no hint opens on a hidden column, none shows when the counts come in
  *              under a column hidden meanwhile, and a render that moves the column out of the box closes it
+ *   WP16 (AC7) review round 6: that check whatever the order of a focus event and the scroll that reveals the
+ *              focused set (hidden, not closed, until the next frame); placed before it is checked; a scroll closes
+ *              only the hint it was set for; checked before the hint is drawn; the window's foot at the middle
  *
  * EXPECTED at Test Design: every case fails at its first look for the workspace. The route `sets` still renders
  * SetsTable, so the bare Sets path shows today's table (CP4) and no switch, no tree card titled "Sets" and no list.
@@ -767,7 +770,13 @@ function fakeWindow(p, { narrow, platform }) {
     location: { host: HOST, hostname: HOST, origin: `https://${HOST}`, pathname: '/explorer', search: '', hash: '', href: `https://${HOST}/explorer` },
     history: { length: 1, state: null, pushState() {}, replaceState() {} },
     addEventListener: on('window'), removeEventListener: off('window'), setTimeout, clearTimeout,
-    requestAnimationFrame: (fn) => setTimeout(() => fn(Date.now()), 0), cancelAnimationFrame: (t) => clearTimeout(t),
+    // A frame runs on the next timer, unless a case holds frames (p.holdFrames): then it waits for nextFrame(p), so the
+    // case can do what a browser does between a task and the next frame (a scroll that reveals a focused element).
+    requestAnimationFrame: (fn) => {
+      if (p.holdFrames) { p.frameQueue.push(fn); return -p.frameQueue.length; }
+      return setTimeout(() => fn(Date.now()), 0);
+    },
+    cancelAnimationFrame: (t) => { if (t < 0) p.frameQueue[-t - 1] = null; else clearTimeout(t); },
     getComputedStyle: () => ({ getPropertyValue: () => '' }),
     // Each ResizeObserver is kept in p.resizeObservers with its targets; boxResized(p, target) calls the live ones that
     // watch it, as a browser does when a box changes size. None is called on observe, so other watchers keep still.
@@ -1178,25 +1187,52 @@ async function boxResized(p, target) {
   }
 }
 /**
- * A document.elementFromPoint that sees one set's column and a top bar, for a case to put on the document:
+ * A document.elementFromPoint that sees some sets' columns, the count's hint and a top bar, for a case to put on the
+ * document. `cols` is a list of { isCol, boxOf }, each column's element test and its box (as p.boxFor gives it):
+ * - inside the hint's box, a child of the hint, which the hint's column's node contains. The hint stands where its place
+ *   was written onto it; with none written yet, at its column's top-left, over the column, as a browser may put a fixed
+ *   box with no top or left, and over the top bar, as its stacking order (60 over 40) puts it;
  * - above `bar` px, the top bar;
- * - inside the column's box (`boxOf()`, as p.boxFor gives it), a child that only the column's own node contains, never
- *   the node itself;
+ * - inside a column's box, a child that only that column's own node contains, never the node itself;
  * - anywhere else, the page's ground, which no node contains.
  * It knows nothing of scroll boxes, so a case can take the box check and the point check apart. It returns a function
  * that puts the document back.
  */
-function sightOf(isCol, boxOf, bar) {
+const HINT_SIZE = { width: 320, height: 74 };
+function sightOf(p, cols, bar) {
   const doc = globalThis.document;
   const header = { tagName: 'HEADER' };
-  const inner = { tagName: 'SPAN', within: (el) => !!el && isCol(el) };
   const ground = { tagName: 'DIV' };
+  const inners = cols.map((c) => ({ tagName: 'SPAN', within: (el) => !!el && c.isCol(el) }));
+  const inside = (b, x, y) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
+  const hintAt = () => {
+    for (const [id, el] of p.refElements) {
+      if (!p.refLive.has(id) || !isNode(el) || el.props.role !== 'tooltip') continue;
+      const i = cols.findIndex((c) => [...p.refElements].some(([cid, ce]) => p.refLive.has(cid) && isNode(ce) && c.isCol(ce) && all(ce, (x) => x === el).length > 0));
+      if (i < 0) return null;
+      const st = (p.refNodes.get(id) || {}).style || {};
+      const top = parseFloat(st.top);
+      const left = parseFloat(st.left);
+      const c = cols[i].boxOf();
+      const at = Number.isFinite(top) && Number.isFinite(left) ? { top, left } : { top: c.top, left: c.left };
+      return { i, box: { top: at.top, left: at.left, bottom: at.top + HINT_SIZE.height, right: at.left + HINT_SIZE.width } };
+    }
+    return null;
+  };
   doc.elementFromPoint = (x, y) => {
+    const h = hintAt();
+    if (h && inside(h.box, x, y)) return inners[h.i];
     if (y < bar) return header;
-    const b = boxOf();
-    return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom ? inner : ground;
+    const i = cols.findIndex((c) => inside(c.boxOf(), x, y));
+    return i >= 0 ? inners[i] : ground;
   };
   return () => { delete doc.elementFromPoint; };
+}
+/** Run the frames a case held (p.holdFrames), as the browser's next frame does, then settle. */
+async function nextFrame(p) {
+  const fns = p.frameQueue.splice(0);
+  for (const fn of fns) if (fn) { try { await fn(Date.now()); } catch (err) { p.handlerErrors.push(err); } }
+  await calm(p);
 }
 /** Fire the live listeners of one type on the document or the window (a scroll, a resize), as a browser does. */
 async function fire(p, where, type) {
@@ -1226,7 +1262,7 @@ function placedAt(p, el) {
  * o.virtuosoWindow is how many items the Virtuoso stub draws.
  */
 async function open(o = {}) {
-  const p = { status: [], router: makeRouter(o.at), handlerErrors: [], focused: [], keyListeners: [], domListeners: [], resizeObservers: [], preview: null, refNodes: new Map(), refElements: new Map(), refLive: new Set(), setProps: new Map(), boxFor: null };
+  const p = { status: [], router: makeRouter(o.at), handlerErrors: [], focused: [], keyListeners: [], domListeners: [], resizeObservers: [], holdFrames: false, frameQueue: [], preview: null, refNodes: new Map(), refElements: new Map(), refLive: new Set(), setProps: new Map(), boxFor: null };
   p.world = o.world || petsWorld();
   p.f = makeFetch(p.world, o.answers || {}, o.caps || {});
   const { win, doc } = fakeWindow(p, { narrow: !!o.narrow, platform: o.platform || 'mac' });
@@ -2908,7 +2944,7 @@ test('WP14 (AC7; review round 4): the count\'s hint closes once the middle of it
       return isIndoorCol(el) ? colBox() : null;
     };
     p.closestFor = (el, sel) => (sel === '.explorer-set-scroll' && isCol(el) ? scrollBox : null);
-    const unsee = sightOf(isIndoorCol, colBox, BAR);
+    const unsee = sightOf(p, [{ isCol: isIndoorCol, boxOf: colBox }], BAR);
     try {
       const tree = () => p.env.tree;
       const away = () => visibleAll(cards(tree()).list, isHeading)[0];
@@ -3000,7 +3036,7 @@ test('WP15 (AC7; review round 5): whether the hinted set\'s column shows is aske
       return isIndoorCol(el) ? colBox() : null;
     };
     p.closestFor = (el, sel) => (sel === '.explorer-set-scroll' && isCol(el) ? scrollBox : null);
-    return sightOf(isIndoorCol, colBox, BAR);
+    return sightOf(p, [{ isCol: isIndoorCol, boxOf: colBox }], BAR);
   };
   const hintIn = (p) => tooltips(p.env.tree).find((x) => flat(vtext(x)) === indoor) || null;
   const placedTop = (p) => (hintIn(p) ? px(placedAt(p, hintIn(p)).top) : null);
@@ -3055,6 +3091,163 @@ test('WP15 (AC7; review round 5): whether the hinted set\'s column shows is aske
     } finally { unsee(); SCROLL.top = 200; }
   });
   assert(wrong.length === 0, `review round 5: ${wrong.join('; ')}`);
+}));
+
+test('WP16 (AC7; review round 6): the check on a render holds whatever order the browser takes between a focus event and scrolling the focused set into view: a focused set\'s hint is hidden, not closed, while its column doesn\'t show, and the next frame decides; a hint that would cover its own column before it is placed is placed first; a scroll checks only the hint it was set for; the check is made before the hint is drawn; the window\'s edge is tested at the column\'s middle', caseOf('WP16', async () => {
+  const k = P();
+  const w = W();
+  const o = oracle(petsWorld(), k.concept);
+  const wrong = [];
+  const px = (v) => { if (typeof v === 'number') return v; const m = /^(-?\d+(?:\.\d+)?)px$/.exec(String(v === undefined || v === null ? '' : v).trim()); return m ? Number(m[1]) : NaN; };
+  const sentenceOf = (key, name) => (o.full.some((x) => x.key === key && x.hasKids)
+    ? fill(w.CH405[0], { d: o.direct(key), set: name, t: o.total(key) })
+    : fill(w.CH405[1], { d: o.direct(key), set: name }));
+  const indoor = sentenceOf(k.Indoor, 'Indoor');
+  const wild = sentenceOf(k.Wild, 'Wild');
+  // Indoor's and Wild's columns move; the outline's scroll box is 200 to 600 px; a top bar 64 px high.
+  const COL_H = 44;
+  const cols = { Indoor: { top: 300, left: 120 }, Wild: { top: 400, left: 140 } };
+  const SCROLL = { top: 200, bottom: 600, left: 0, right: 360 };
+  const BAR = 64;
+  const isCol = (el) => !!el && classesOf(el).includes('explorer-set-name-col');
+  const isColOf = (n) => (el) => isCol(el) && all(el, (x) => isNode(x) && classesOf(x).includes('explorer-set-row-name') && flat(vtext(x)) === n).length > 0;
+  const boxOf = (n) => () => ({ top: cols[n].top, bottom: cols[n].top + COL_H, left: cols[n].left, right: cols[n].left + 200, width: 200, height: COL_H });
+  const scrollBox = { getBoundingClientRect: () => ({ ...SCROLL, width: SCROLL.right - SCROLL.left, height: SCROLL.bottom - SCROLL.top, x: SCROLL.left, y: SCROLL.top }) };
+  const sight = (p) => {
+    p.boxFor = (el) => {
+      if (!el) return null;
+      if (el.props.role === 'tooltip') return { top: 0, bottom: HINT_SIZE.height, left: 0, right: HINT_SIZE.width, ...HINT_SIZE };
+      for (const n of Object.keys(cols)) if (isColOf(n)(el)) return boxOf(n)();
+      return null;
+    };
+    p.closestFor = (el, sel) => (sel === '.explorer-set-scroll' && isCol(el) ? scrollBox : null);
+    return sightOf(p, Object.keys(cols).map((n) => ({ isCol: isColOf(n), boxOf: boxOf(n) })), BAR);
+  };
+  const hintIn = (p, sentence) => tooltips(p.env.tree).find((x) => flat(vtext(x)) === sentence) || null;
+  const nodeOf = (p, el) => { for (const [id, x] of p.refElements) if (x === el && p.refLive.has(id)) return p.refNodes.get(id) || null; return null; };
+  const shown = (p, sentence) => { const h = hintIn(p, sentence); if (!h) return null; const n = nodeOf(p, h); return n && n.style && n.style.visibility === 'hidden' ? 'hidden' : 'shown'; };
+  const placedTop = (p, sentence) => (hintIn(p, sentence) ? px(placedAt(p, hintIn(p, sentence)).top) : null);
+  const reset = () => { cols.Indoor.top = 300; cols.Wild.top = 400; Object.assign(SCROLL, { top: 200, bottom: 600 }); };
+
+  // Blocking 1, in WebKit's order: focus moves to Indoor while its column is past the box's foot; the render's check
+  // finds it hidden. Then the browser scrolls it into view (a scroll event), and the next frame runs.
+  await withPage({ at: SETS(k.concept) }, async (p) => {
+    needWorkspace(p, 'pets', 'WP16');
+    const unsee = sight(p);
+    p.holdFrames = true;
+    try {
+      cols.Indoor.top = 620;
+      await focusOn(p, rowOf(p.env.tree, 'Indoor').button);
+      if (shown(p, indoor) === 'shown') wrong.push('focus on Indoor while its column is past the box\'s foot: its hint isn\'t shown on that render (no paint over a hidden column)');
+      if (!hintIn(p, indoor)) wrong.push('focus on Indoor while its column is past the box\'s foot: the render\'s check doesn\'t close a focused set\'s hint alone, since the browser may scroll it into view after the focus event (WebKit does)');
+      cols.Indoor.top = 300;
+      await fire(p, 'document', 'scroll');
+      await calm(p);
+      await nextFrame(p);
+      if (shown(p, indoor) !== 'shown' || placedTop(p, indoor) !== 344) wrong.push(`once the browser has scrolled the focused Indoor into view, its hint shows, placed under its column (344 px); got ${show({ hint: shown(p, indoor), top: placedTop(p, indoor) })}`);
+      // ... and in that order with no scroll event before the frame: the frame decides alone.
+      await pointerMove(p, null, null);
+      cols.Indoor.top = 620;
+      await focusOn(p, rowOf(p.env.tree, 'Wild').button);
+      await focusOn(p, rowOf(p.env.tree, 'Indoor').button);
+      cols.Indoor.top = 300;
+      await nextFrame(p);
+      if (shown(p, indoor) !== 'shown' || placedTop(p, indoor) !== 344) wrong.push(`the frame after focus finds the focused Indoor scrolled into view: its hint shows, placed (344 px); got ${show({ hint: shown(p, indoor), top: placedTop(p, indoor) })}`);
+      // The control: the column stays hidden. Never shown, and closed by the frame.
+      await focusOn(p, rowOf(p.env.tree, 'Wild').button);
+      cols.Indoor.top = 620;
+      await focusOn(p, rowOf(p.env.tree, 'Indoor').button);
+      if (shown(p, indoor) === 'shown') wrong.push('focus on Indoor, its column staying past the box\'s foot: its hint isn\'t shown');
+      await nextFrame(p);
+      if (hintIn(p, indoor)) wrong.push('focus on Indoor, its column staying past the box\'s foot: the next frame closes its hint');
+    } finally { unsee(); p.holdFrames = false; reset(); }
+  });
+
+  // Blocking 1's control from round 5, with focus: the strip comes in before the counts, hiding the focused set.
+  {
+    const held = hold();
+    await withPage({ at: SETS(k.concept), answers: { elements: held } }, async (p) => {
+      const unsee = sight(p);
+      p.holdFrames = true;
+      try {
+        const btn = rowOf(p.env.tree, 'Indoor') && rowOf(p.env.tree, 'Indoor').button;
+        if (!btn) { wrong.push('while the elements read, the outline shows Indoor\'s set button'); held.release(null); return; }
+        await focusOn(p, btn);
+        SCROLL.bottom = 290;
+        held.release(null);
+        await calm(p);
+        if (shown(p, indoor) === 'shown') wrong.push('focus on Indoor while the counts are bars, then the box ends over its column: once the counts come in, its hint isn\'t shown');
+        await nextFrame(p);
+        if (hintIn(p, indoor)) wrong.push('focus on Indoor while the counts are bars, then the box ends over its column: the next frame closes its hint');
+      } finally { unsee(); p.holdFrames = false; reset(); }
+    });
+  }
+
+  await withPage({ at: SETS(k.concept) }, async (p) => {
+    const unsee = sight(p);
+    try {
+      const tree = () => p.env.tree;
+      const away = () => visibleAll(cards(tree()).list, isHeading)[0];
+      const btn = (n) => rowOf(tree(), n).button;
+      const colEl = (n) => all(tree(), (x) => isNode(x) && isColOf(n)(x))[0];
+      // Non-blocking 1: a hint not yet placed stands over its column and over the bar; placed first, it stands clear of
+      // its column, so the check sees the bar over the column's middle.
+      SCROLL.top = 0;
+      cols.Indoor.top = 20;
+      await pointerMove(p, null, btn('Indoor'));
+      if (hintIn(p, indoor)) wrong.push(`pointing at Indoor while its column's middle (42 px) is under the top bar opens no hint, even where the hint, not yet placed, would stand over its own column: it is placed before the check`);
+      await pointerMove(p, btn('Indoor'), away());
+      reset();
+      // Non-blocking 2: the pointer leaves Indoor for Wild, and before React commits Wild's hint a scroll checks Indoor's
+      // column, which is now past the box's foot. Only Indoor's hint is closed by it.
+      await pointerMove(p, away(), btn('Indoor'));
+      if (!hintIn(p, indoor)) wrong.push('pointing at Indoor opens its hint');
+      cols.Indoor.top = 620;
+      const leave = colEl('Indoor');
+      const enter = btn('Wild');
+      const e = (t) => ({ target: t, currentTarget: t, relatedTarget: null, preventDefault() {}, stopPropagation() {} });
+      try { leave.props.onMouseLeave(e(leave)); } catch (err) { p.handlerErrors.push(err); }
+      try { enter.props.onMouseEnter(e(enter)); } catch (err) { p.handlerErrors.push(err); }
+      await fire(p, 'document', 'scroll');
+      await calm(p);
+      if (!hintIn(p, wild)) wrong.push('the pointer moves from Indoor to Wild and a scroll checks Indoor\'s column, past the box\'s foot, before Wild\'s hint is drawn: Wild\'s hint opens all the same (only the hint a check was made for is closed by it)');
+      await pointerMove(p, btn('Wild'), away());
+      reset();
+      // Non-blocking 4: the window's foot at the column's middle. The box reaches 2,000 px, so only the window decides.
+      SCROLL.bottom = 2000;
+      cols.Indoor.top = 860;
+      await pointerMove(p, away(), btn('Indoor'));
+      if (!hintIn(p, indoor)) wrong.push('pointing at Indoor while its column\'s middle (882 px) is inside the window (900 px) opens its hint');
+      cols.Indoor.top = 880;
+      await fire(p, 'document', 'scroll');
+      await calm(p);
+      if (hintIn(p, indoor)) wrong.push('a scroll that puts the column\'s middle (902 px) past the window\'s foot (900 px), its top still inside, closes its hint');
+      await pointerMove(p, btn('Indoor'), away());
+      reset();
+    } finally { unsee(); reset(); }
+  });
+
+  // Non-blocking 3: the check comes before the hint is drawn. While the counts are bars, a scroll finds the column past
+  // the box's foot and closes the hint; the column comes back before the counts do, and no hint shows.
+  {
+    const held = hold();
+    await withPage({ at: SETS(k.concept), answers: { elements: held } }, async (p) => {
+      const unsee = sight(p);
+      try {
+        const btn = rowOf(p.env.tree, 'Indoor') && rowOf(p.env.tree, 'Indoor').button;
+        if (!btn) { wrong.push('while the elements read, the outline shows Indoor\'s set button'); held.release(null); return; }
+        await pointerMove(p, null, btn);
+        cols.Indoor.top = 620;
+        await fire(p, 'document', 'scroll');
+        await calm(p);
+        cols.Indoor.top = 300;
+        held.release(null);
+        await calm(p);
+        if (hintIn(p, indoor)) wrong.push('while the counts are bars, a scroll that finds Indoor\'s column past the box\'s foot closes its hint before it is drawn; the column coming back before the counts doesn\'t bring it back');
+      } finally { unsee(); reset(); }
+    });
+  }
+  assert(wrong.length === 0, `review round 6: ${wrong.join('; ')}`);
 }));
 
 async function run() {
