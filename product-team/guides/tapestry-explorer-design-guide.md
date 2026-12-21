@@ -995,6 +995,7 @@ Each panel of this group is a floating card. One floating thing is open at a tim
 - **Visual:** A floating card under the account button, 320 px wide, with the stacking order 50. Its groups stand one under another with a 1 px `--border-hairline` line between them. The head of a group is `body-small` at semibold weight. Each entry is a link 44 px high. Top to bottom:
   1. the reader's role as text: "Owner" or "Admin". The screens show no name, no picture and no key;
   2. "Searching as", with the two choices "House" and "My WoT", and under them the caption X6;
+     On the Explorer only, the group "Firmware safety" follows, with its switch (A12.15; see "Firmware safety, and firmware's own items (A12.15)");
   3. the personal links;
   4. the destination links. "Explorer" is the page in view, so it is plain text, and it tells assistive technology that it is the current page;
   5. the account links;
@@ -1002,7 +1003,7 @@ Each panel of this group is a floating card. One floating thing is open at a tim
   7. the last links, which end with "Settings" and "Sign out".
 
   Words stand where the product's menu has pictograms. In the narrow layout the menu starts with the instance's web address in `mono` and the link to the terms panel. With every entry the menu is 1,076 px high. The identity header at the top of the menu is the product's own. The screens show the role alone there because the canvas is public, and the product shows what its own menu shows. The owner confirmed this reading on 2026-12-11 (call 89).
-- **Behavior:** B1 lists every entry, and the entries keep the product's spelling. The account button opens the menu and Esc closes it. "Explorer" is the one new entry. It stands after "Tapestry Dashboard", and only an instance's owner or an admin sees it. "Searching as" changes nothing in the Explorer, and the caption X6 says so.
+- **Behavior:** B1 lists every entry, and the entries keep the product's spelling. The account button opens the menu and Esc closes it. "Explorer" is the one new entry. It stands after "Tapestry Dashboard", and only an instance's owner or an admin sees it. "Searching as" changes nothing in the Explorer, and the caption X6 says so. The group "Firmware safety" (CH320) is the Explorer's one setting in the menu: the owner turns firmware safety on and off there, and an admin sees its state.
 - **Empty / loading / error:** None. The words of the menu are fixed.
 
 ### Stored JSON
@@ -1389,6 +1390,7 @@ The account menu is the product's own menu. Its entries keep the product's spell
 
 1. the identity header. On the canvas it shows the role, "Owner" or "Admin", and nothing else: no name, no picture, no key;
 2. "Searching as", with two choices: "House" and "My WoT". Under it, on the Explorer only, stands the caption X6: "The Explorer shows everything this graph holds, whichever you choose.";
+   On the Explorer only, the group "Firmware safety" follows: its switch, the line under it, and for an admin the line that only the owner can change it (CH320 to CH322; design addition, 2026-12-20);
 3. seven personal links: "My Profile", "My Assistant's Profile", "My Treasure Map", "My Assistants", "My Trusted Agents", "Dictionaries", "Dictionary";
 4. the destination links: "Brainstorm Landing Page", "Tapestry Dashboard", "Explorer", "Legacy Dashboard", "Reading Views (experimental)". "Explorer" is the one new entry. It sits after "Tapestry Dashboard", and only an instance's owner or an admin sees it;
 5. two account links: "Account Setup", "Assistant Management";
@@ -1954,6 +1956,8 @@ X97 states the consequence and says that the Explorer cannot change it. It leave
 - A type filter stands above the table: one button for each type this concept holds, with its count. Several can be on at once. It opens with every type on except HAS_ELEMENT, and the line X114 stands beside it: "The Elements tab lists the HAS_ELEMENT relationships, one for each element in a set." The reader can add HAS_ELEMENT.
 - The filter box matches a name at either end.
 - Real case: dog shows 8 rows as it opens, with the total "8 relationships", and 9 with HAS_ELEMENT.
+
+From Phase 2 the Sets tab opens on the sets workspace, "Tree", and the Sets table above is its view "Table", unchanged (Loom A12.16; see "A concept's sets workspace (A12.16)").
 
 The Pictures tab follows B22.
 
@@ -3855,6 +3859,348 @@ The Explorer never sends `withLinks` (decision 19).
 
 For Architecture, not for the page: whether the concept is this instance's own, made with the owner's key, firmware's, another author's, or kept for its name; its slug, its concept key and whether its JSON holds the key; for `key-in-use`, the concept that holds the key; for a blocked dry run, each reason's kind, count and first named nodes. Story 11's "For the Architect" questions stand.
 
+### Firmware safety, and firmware's own items (A12.15)
+
+**Status:** design addition, approved by the owner 2026-12-20 with decisions 50 to 58 as recommended. Story 3 of the epic `firmware-safety-switch`, "The switch and firmware's controls in the Explorer" (`engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md`, Loom A12.15.c), approved by the owner with its questions 1 to 3 as recommended. It also words story 4, "The load-bearing confirm and "Restore firmware's version" in the Explorer" (Loom A12.15.d), as the Loom spec asks. Story 4's story and ADR come later, and they may ask for a change through a later addition. The switch's approved design is `docs/superpowers/specs/2026-12-19-firmware-safety-switch-design.md`, and its decision 7 holds throughout: no banner, and no line anywhere but the switch says that safety is off. The new words are CH320 to CH353 in the words file, section 4.9, with CH354 to CH359 set aside for story 4. Decisions 50 to 58 below list this addition's calls.
+
+It reuses the pieces above as they stand: who sees a change control, the change controls in their places, the edit form, saving, the toast, the refusal, and the confirm card, with its blocked panel. It reuses the account menu as the product draws it.
+
+Screen: [FirmwareSafety](./tapestry-explorer-wireframes-phase2/FirmwareSafety.dc.html), in the folder and not yet on the canvas. The strip at its top switches between twelve states, and between Light, Dark and 760 px. The strip is not part of the page. The concept relationship type and the concepts set and word come with the firmware. The element "is a superset of", the sets "core relationship types" and "class relationship types", and the change to the description of "is a superset of" are samples.
+
+#### The switch in the account menu
+
+- **Where.** On the Explorer only (story 3, question 2), in a group of its own directly under "Searching as" and its caption X6, with the menu's 1 px `--border-hairline` line between groups (decision 50). The other pages keep the menu as it is. Reason: the menu is 1,076 px high with every entry, and the switch then shows without scrolling. It also stands beside the Explorer's other addition to the menu, the caption X6.
+- **Top to bottom.** The group's head, "Firmware safety" (CH320), in `body-small` at semibold weight, as "Searching as" and "Appearance" are. Then the switch. Then CH321 in `body-small`, its form for safety on or off. For an admin, CH322 follows it.
+- **The switch** is one control in the look of the "Searching as" pair: one 44 px row with two halves, "On" and "Off" (CH320), and the half in force in the pressed look of that pair (decision 51). It is one control. Pressing anywhere on it asks to change it. To assistive technology it is a switch: its accessible name is "Firmware safety" (CH320), and it reads checked while safety is on. Its state is in words, never in color alone.
+- **Who sees what.**
+  - The owner sees the switch.
+  - An admin sees it disabled, in the look of a control a reader cannot use now: `--text-muted`, the 44 px box kept, `aria-disabled="true"`. CH322 then stands under CH321.
+  - Only the owner and an admin open the Explorer, so no other reader meets the group.
+- **While the Explorer reads it.** The head stands over one skeleton bar of 120 by 16 px in the switch's place, as "Skeleton with its caption" draws a bar. The Explorer reads the switch when it opens, so the bar shows only when the menu opens before that read is back.
+- **When the Explorer cannot read it.** The strip form of the failure panel stands in the switch's place: CH329's title and sentence, and "Try again" (X33). CH321 does not show. Until a read succeeds, the Explorer treats safety as on, so no firmware item gains a control (story 3, AC-4).
+
+#### Turning safety off, and on
+
+- **Off asks once.** Pressing the switch while safety is on opens the confirm in place, in the menu, directly under the switch (decision 52). The switch still reads "On". The confirm is the confirm card's look at the menu's width: the card ground, a 1 px edge, `--radius-lg` and 16 px padding, with 12 px between its items. Top to bottom:
+  1. the title CH323, in `body` at semibold weight;
+  2. CH324, in `body-small`;
+  3. the filled button CH325, "Turn safety off", and after it the text control CH326, "Keep safety on".
+
+  CH321 stays, under the confirm. Focus moves to the title. Esc or "Keep safety on" closes the confirm, sends nothing, and puts focus back on the switch. A second Esc closes the menu. No red (decision 5).
+- **Sending off.** "Turn safety off" reads "Turning safety off…" (CH325's second string). It, "Keep safety on" and the switch are disabled until the answer. No motion.
+- **Off.** The confirm closes. The switch reads "Off", CH321 takes its form for safety off, and focus goes back to the switch. The menu stays open. No toast (decision 53): the switch is the one place that says safety is off.
+- **On asks nothing.** Pressing the switch while safety is off sends the change at once. The switch reads "Turning safety on…" (CH327), disabled, then "On", with CH321's form for safety on. Focus stays on the switch. No toast.
+- **Not changed.** The switch keeps reading what the graph holds. CH328 stands under the switch in the strip form of the failure panel, role `alert`. Focus stays on the switch, and the panel's role announces it.
+  - When the Explorer could not reach the graph: CH328's first sentence, with "Try again" (X33).
+  - When the graph could not read its settings: the second, with "Try again".
+  - Any other refusal: the third, with no "Try again".
+
+  "Try again" sends the same change again, with no second confirm. The panel stands in the confirm's place when the confirm was open, and CH321 stays under it. The next press of the switch clears it.
+
+#### What the page does when the switch changes
+
+- **At once.** When the owner changes the switch in the menu, the page behind it follows without a reload (story 3, AC-5). Firmware's items take the controls of the table below, or lose them, in place. The tab, the scroll and any open form stay where they were.
+- **A form open on one of firmware's items** stays open when safety comes on (decision 54). What the reader typed stays. Its save meets the lock: the failure panel carries the lock sentence for its code (see "A lock that refuses"). Reason: closing the form would throw away what the reader typed without asking.
+- **A page opened later** reads the switch as it opens.
+
+#### With safety off
+
+Firmware's own items take the controls the same item would show if this instance had made it, for the owner and for an admin (story 3, AC-6). Each control, form, card, toast and refusal is the one this section already designs for the instance's own item, and each refusal other than a firmware lock still applies, as for the instance's own. The table lists where the controls change:
+
+| Where | With safety on (as today, with the lock line) | With safety off |
+|---|---|---|
+| A concept's title row (P5) | no control and no sentence (A12.13, question 6) | "Rename {concept}" (CH12) and "Delete {concept}…" (CH13) |
+| A concept's Properties card | CH335 under the caption CP5, and no control | the writer's controls of "A concept's properties" |
+| The offer to make a description optional | CH332 in the control's place | the offer |
+| A word's edit form, seen from a concept that comes with the firmware | no "Add a field to {concept}" | "Add a field to {concept}" (CH4) |
+| One of firmware's own elements: its title row | no "Delete {name}…" | "Delete {name}…" (CH14) |
+| One of firmware's own elements: its Fields card and its edit | CH337 where only firmware's file holds the section; in an edit, CH252 under the title and CH338 under the name | the form of the instance's own element: the name and every section can change, with no CH252, CH337 or CH338 (decision 55) |
+| A membership firmware made, in the card "Concepts {name} is an element of" | the take-out refused with CH336 | the take-out |
+| A membership firmware made: "Move {name} to another set" | the move refused with CH334 | the move |
+| A set link firmware made, in the card of where a set sits | the take-out refused with CH333 | the take-out |
+| One of firmware's own sets: its row on a concept's Sets tab | no "Delete {name}…" | "Delete {name}…" (CH111) |
+
+- **A section the instance keeps beside one of firmware's elements** still changes beside it with safety off, as the operations change it. The form looks the same for both kinds of section, as it does for the instance's own element.
+- **A delete of one of firmware's own items** (an element, a set or a concept) adds one line to its confirm card, CH341, after the list and before CH58 ("Nothing else is deleted."), in `body-small`, in the place CH183 takes on a property's card. No red. The toast after the delete is the one the instance's own item gets (story 3, AC-7).
+- **A load-bearing write, until story 4.** The operations refuse a write that firmware's code depends on (`load-bearing`). One example is deleting the concept relationship type. The Explorer shows that refusal as a refusal with no words of its own: CH54, and "Show the technical details" (CH53), which opens the code `load-bearing`. It stands under the change's own title: "{name} is not deleted" for a delete, whose dry run already refuses, or "Not saved" (CH43) for an edit. Nothing changes (decision 7). Story 4 replaces it with the load-bearing confirm, below.
+
+#### With safety on: the lock line
+
+Seven sentences say today that only reinstalling firmware, or a change to the firmware, changes one of firmware's items. Each takes a new sentence in the same place, for the same reader (decision 56). The sentence still names what the firmware gives, and it ends by saying the item changes only while firmware safety is off.
+
+| Today | From story 3 | Where it stands |
+|---|---|---|
+| CH71 | CH332 | in the place of the offer to make a description optional |
+| CH120 | CH333 | the sentence of the panel when a set link's take-out is refused for `firmware-link` |
+| CH135 | CH334 | the sentence of the panel when a move is refused for `firmware-membership` |
+| CH162 | CH335 | under the Properties card's caption CP5 |
+| CH242 | CH336 | the sentence of the take-out's panel for `firmware-membership` |
+| CH251 | CH337 | over the Fields card's table, for a section only firmware's file holds |
+| CH253 | CH338 | under the name, in an edit of one of firmware's elements |
+
+- **For the owner**, the text control "Open firmware safety" (CH330) follows the sentence, on its line where it fits and under it at its left edge where it does not. Pressing it opens the account menu, with the switch in view and focus on it. Turning safety off then asks as above. Reason: the owner learns, where the lock stands, how to open it, and the switch keeps its one place.
+- **For an admin**, CH331 follows the sentence as plain text.
+- **Places that say nothing today stay silent** (story 3, question 3): a firmware concept's title row, and the rows of firmware's own sets and elements where no delete control shows.
+- **An item changed while safety was off** reads as the graph holds it once safety is on, with the lock line where its place has one. With story 4, the owner also sees "Restore firmware's version…".
+- **CH252 stays** while safety is on. A section the instance keeps beside one of firmware's elements still changes with safety on, and CH252 says so.
+
+#### A lock that refuses
+
+The owner can turn safety on from another tab or device after this page read it as off. A write the page offered is then refused by a firmware lock (story 3, AC-12). The failure panel stands where that change's panel stands, under its own title. Its sentence is the lock sentence for the code:
+
+- CH333 for `firmware-link`;
+- CH334 for `firmware-membership` in a move;
+- CH336 for `firmware-membership` in a take-out;
+- CH339 for `firmware-node`, and its second form for `firmware-concept`.
+
+CH340 follows the sentence, then CH330 for the owner or CH331 for an admin. No "Try again": the same change would be refused the same way. The page reads the switch again, and from then on shows safety on.
+
+#### Story 4: the load-bearing confirm (Loom A12.15.d)
+
+With safety off, the operations refuse a write that firmware's own code depends on (`load-bearing`), unless the write passes an acceptance. Story 4 puts a confirm in front of it, so the reader sees what would stop working before the write is sent (decision 57).
+
+- **A delete.** The confirm card of the delete, in its usual place and look, takes a block under its title CH55: CH342, then CH343 by what the delete takes, in `body-small`, 12 px apart. The list of what goes follows, then CH341 and CH58. The filled button reads "Delete {name} anyway" (CH344), and "Keep {name}" (CH60) follows it. No red. The four cases are:
+  - one of the concepts firmware's code looks up by name;
+  - one of the relationship types its code uses;
+  - the fields set;
+  - the general-purpose relays set.
+- **An edit.** One of firmware's relationship types may have its slug, alias or category changed in its edit form. When the save would make that change, a card stands at the top of the form, in the confirm card's look, in place of a failure panel. It holds CH345's title and its sentence for that field, then "Change the {field} anyway" (CH346) and "Keep editing" (CH347). "Keep editing" closes the card and keeps what was typed. Focus moves to the card's title.
+- **For Architecture:** the list of what a load-bearing delete takes needs a dry run that passes the acceptance, since the dry run without it is refused.
+
+#### Story 4: "Restore firmware's version" (Loom A12.15.d)
+
+- **Who and where.** For the owner only, with safety on or off. It stands on one of firmware's own nodes that this graph changed, as the reinstall stop of story 1 counts a change. "Restore firmware's version…" (CH348) stands at the right end of the node's title row, before "Delete {name}…" (decision 58).
+- **The confirm.** The control opens the confirm card in place under the title row. It holds the title CH349, which takes focus, CH350, the filled button "Restore {name}" (CH351) and "Keep this version" (CH352). Esc keeps. No red.
+- **Restored.** "Restore {name}" reads "Restoring {name}…" and disables the card until the answer. Then the card closes, the page reads the node again, and the toast reads CH353 with "Close" (CH64) alone. The control is gone, since the node now matches the firmware, so focus goes to the page's title.
+- **Refused.** A failure panel stands in the card's place, titled with CH43. It reads CH52 with "Try again" (X33) when the Explorer could not reach the graph, and CH54 with CH53 for any other refusal.
+- **A membership firmware made** has no restore in this addition. Story 4's ADR chooses between restoring one relationship and restoring everything firmware keeps behind one confirm. A later addition words the one it chooses.
+
+#### Keyboard, focus, narrow width, Light and Dark
+
+- **The switch.** Space and Enter press it. In the menu's tab order it comes after the "Searching as" choices and before the personal links. With the confirm open, the order runs: the title (focused, not a tab stop), "Turn safety off", "Keep safety on", then on through the menu.
+- **Esc** closes the confirm first, then the menu, as Esc closes one floating thing at a time.
+- **Under 1024 px** the menu starts with the instance's web address and the link to the terms panel (B23). The group "Firmware safety" still follows "Searching as". The confirm takes the menu's width. On a page, "Open firmware safety" falls under its sentence at the left, as a row's control falls under its text.
+- **Light and Dark** draw the same states in the same words, with no new color and no new token. Nothing is red but a failure panel.
+
+#### What the Explorer needs to know
+
+For Architecture, not for the page:
+- whether safety is on, for the owner and an admin, and when that read fails;
+- that the page follows a change of the switch without a reload;
+- which of firmware's items each page shows;
+- which code a firmware lock refused with.
+
+For story 4, also:
+- whether a node of firmware's has been changed on this graph;
+- which of the four load-bearing cases a refusal is;
+- the field, the old value and the new value of a load-bearing edit.
+
+Story 3's "For the Architect" questions stand.
+
+### A concept's sets workspace (A12.16)
+
+**Status:** design addition for the owner's review, 2026-12-20. It is story c of the epic A12.16, "A concept's sets workspace" (Loom A12.16.c, spec `docs/loom/A12.16.md`). It draws and words every screen of the epic's stories d to g (Loom A12.16.d to A12.16.g). It follows the design the owner approved on 2026-12-19 (`docs/superpowers/specs/2026-12-19-concept-sets-workspace-design.md`). Where this subsection says more than that design, decisions 59 to 71 below list the calls. The owner decided 59 and 60 before the drafting, on 2026-12-20. The new words are CH400 to CH453 in the words file, section 4.9. The epic keeps CH400 to CH499.
+
+The **sets workspace** shows a concept's elements inside its sets: the sets as a tree on the left, and the elements of the selected sets as a list on the right. The owner and the admins also add an element to a set, take it out of one, and move it between sets, by chooser or by dragging. The workspace reuses these pieces as they stand: the choice button, the input with its label, the chooser, the skeleton with its caption, nothing to show, the failure panel and its strip, the refusal, the confirm card, the toast, the preview panel, and the form of a new set ("Sets (A12.11)"). It adds three pieces of its own: the set outline, the set tag, and the hint. The hint is the one that "Term button and hint" designs for a later phase, brought forward for two uses here.
+
+Screen: [SetsWorkspace](./tapestry-explorer-wireframes-phase2/SetsWorkspace.dc.html), in the folder and not yet on the canvas. The strip at its top switches between thirteen states, and between Light, Dark and 760 px. The strip is not part of the page. Its concept dog, dog's sets and elements, and the concepts service dog and sheepdog are samples. The concepts relationship type and word are real, and their sets and elements are samples, as on FirmwareSafety.
+
+**What each story builds.**
+
+| Story | Loom | What it builds from this subsection |
+|---|---|---|
+| d | A12.16.d | the view switch, the tree, the selection, the list and its rows, with no change control |
+| e | A12.16.e | the change controls, the choosers, the take-out's confirm, saving, the toasts, the refusals, and the locks with their hint and line |
+| f | A12.16.f | drag and drop |
+| g | A12.16.g | the firmware lock: the line's first sentence and its link, and the lock's hint and panel (the words CH440, CH441, CH450's first form and CH451's first sentence). If A12.15.c lands before story e is built, story e may build them, and a person then drops story g, as the epic's spec says |
+
+#### The view switch
+
+The Sets tab (B31) gets a switch at the left of its head: the label "Show the sets as" and two choices, "Tree" and "Table" (CH400). The choices take the look of the choice button. Each view has its own address, so each choice is a link, and the current one is pressed and tells assistive technology that it is current (the rule for the pictures' choices). The tab opens on Tree. Table is the Sets table of B31 and "Sets (A12.11)", with no change.
+
+The view and the selection go in the address: the view, then the selected sets by tapestryKey in the order the reader selected them, or the no-set row. Story d's ADR sets the spelling, by "Addresses".
+
+#### The layout
+
+At 1440 px the tab's body holds two cards side by side, `--space-4` apart: the tree card, 360 px wide, then the list card, which takes the rest (856 px). Each card fills the window's height under the tabs, at least 480 px. Each scrolls inside its own scroll box, so the tree stays in view while the list scrolls, and a dragged row can reach any set. With the preview panel open at the page body's right, the list card narrows to 520 px.
+
+When the concept refuses every add (`addRefused` in `list-elements`), one line stands under the switch, across both cards, in `body-small` (CH452). On **word** and **graphContext** (`reserved-key`), the workspace then shows no change control at all.
+
+#### The tree card (story d)
+
+Top to bottom:
+
+1. **The head:** the title "Sets" in the look `h4`, and its caption (CH401). The caption's second sentence, on dragging, shows only to a reader who sees change controls on this concept.
+2. **The filter box:** "Filter these sets by name" (X79). It shows when the outline, with every set open, holds more than 10 rows. It keeps each match's parents in view, so a match never stands without its place.
+3. **The set outline**, in the card's scroll box.
+4. **The foot**, for a reader who sees change controls: "New set" (CH10).
+
+#### The set outline
+
+- **Source:** hand-built from tokens. It is a nested list, not a picture: "Tree" (Pictures) draws trunks and lines, and this piece draws rows.
+- **A row** is at least 44 px high, with `--space-1` above and below its text. From the left: the indent, 24 px for each level below the superset; the disclosure triangle, a button of 44 px, for a set with sets below it, or an empty space of 44 px; the set's button, which holds its name in `body-small` and any caption under it in `caption`; the count, right-aligned in tabular figures; the selection control, "∩", at the right end. A long name wraps inside its button. Rows have no line between them.
+- **The set's button** is a toggle: pressed when its set is in the selection. Its accessible name is the set's name and its count's words (CH405). Pointing at it, or moving focus to it, opens its count's hint.
+- **A selected row** takes the selection tint, with a 1 px `--tone-brand-border` line above and below it, and its name is semibold. With several sets selected, each of them is tinted. No row draws a bar on its left edge.
+- **The selection control "∩"** (CH407) is a button of 44 by 44 px in the look of the choice button: unpressed, a 1 px `--text-link` edge and `--text-link` text; pressed, the muted ground, a 1 px `--text-muted` edge and semibold `--text-body`. It is a toggle with the accessible name "Also select {set}". The superset's row and the no-set row have none, so its column stays empty there.
+- **The disclosure triangle** is the hand-drawn shape of the table, with its one meaning. It points right while the row's sets are hidden and down while they show (CH408). The tree opens with the superset's own sets showing and every deeper row closed. Story d keeps what is open as the reader moves around the page, for each place in the tree.
+
+**The rows, top to bottom:**
+
+1. **The superset's row:** the superset's name, with the caption "superset" (X183) under it, and the count of the concept's elements, each once. Selecting it lists every element: the superset is "no set filter". It sits at the indent of level 0.
+2. **The no-set row** (CH402), at level 0 under the superset's row: a filter, not a set. It counts the elements whose only set is the superset, the elements of no set below it. Story d tells them by `list-elements` with `sets`: an element counts here when every set that holds it directly is the superset.
+3. **The sets,** under the superset's row at level 1 and below, nested as the graph nests them (each set's `inside` in `list-sets`), A to Z by name in each place. Grouping comes from the graph's own sets of sets, never from names.
+
+**The cases:**
+
+- **A set with more than one parent** stands under each, with the caption CH403 naming its other parents. Selecting it selects it wherever it stands, and each of its rows takes the tint.
+- **A set already on its own path** stands once more, with the caption CH404, no disclosure triangle and no sets under it. It is a loop in the graph, drawn once, and the tree does not open it again.
+- **Another concept's superset** that this concept's class thread reaches (as word's reaches every concept's) stands as a set row named as that superset. Its caption reads CH406, and under it stands the link "Open {other}", 44 px high, which opens that concept's sets workspace. It opens to its own sets. Those rows can be selected and combined, for reading. They take no drop and offer nothing to change. The list's tags for them have no take-out control. Story d tells those rows apart with `list-set-links`, as the Sets tab does (`setPlaces`).
+- **No set below the superset:** under the two first rows stands CH409, in `body-small`, then "New set" (CH10) for a reader who sees change controls.
+
+**Its states:**
+
+- **Reading.** The head and the filter box stay. The caption "Reading the sets of the concept **{concept}**…" (X85) stands over five skeleton rows of 44 px.
+- **Counts that wait.** A count includes the sets below, so it waits for every page of the elements. Until then each count is a skeleton bar of 24 by 12 px. When a page of the elements could not be read, each count reads "Not counted" (X40).
+- **Failed.** The failure panel stands under the head with "The Explorer could not read the sets of the concept **{concept}**." (X43) and "Try again" (X33).
+- **Not knowing which sets are this concept's.** For a reader who sees change controls, when `list-set-links` could not be read, the strip CH410 with "Try again" stands over the outline. Until a read works, the workspace offers no change on this tab, since it cannot tell this concept's sets from another concept's.
+
+#### Selecting sets (story d)
+
+- **Clicking a set's button** selects that set alone. **{key}-clicking it** ("⌘" on a Mac, "Ctrl" elsewhere), or pressing its "∩", adds it to the selection or takes it out. The caption CH401 says so.
+- **The superset's row and the no-set row** always select alone. A {key}-click on either acts as a click.
+- **What the list shows.** An element matches when every selected set holds it, directly or through a set below it.
+- **Taking the last set out** of the selection, by "∩" or {key}-click, selects the superset again.
+- **The bar of selected sets.** With two sets or more selected, a bar stands under the list's title: the label "Selected", then each selected set as a set tag whose × takes it out of the selection, then "Clear", which selects the superset again (CH414). The tags keep the order of selection.
+
+#### The list card (story d)
+
+Top to bottom:
+
+1. **The head:** the title, which names the selection (CH412), in the look `h4`, then one line in `body-small`: the count of the result and a sentence that says what it lists (CH413). The title of several sets joins their names with " ∩ ". A long title wraps.
+2. **The bar of selected sets,** with two sets or more selected.
+3. **The lock line** (CH451), when the result holds a set tag with no take-out control. See "Locked memberships".
+4. **The filter box:** "Filter these elements by name" (X79). It shows when the result holds more than 10 rows, and filters the rows by name.
+5. **The rows,** in the card's scroll box, A to Z by name. Past 200 rows the scroll box draws only the rows in view (story d uses `react-virtuoso`), and the reader sees no difference. A row has no line on its left, and a 1 px `--border-hairline` line above it.
+
+**An element's row**, at least 48 px high, with the cell padding of a table (`--space-3` and `--space-4`, or `--space-0-5` and `--space-2` beside a control). From the left:
+
+- the element's name, a link that opens its word page seen from this concept;
+- a set tag for each set that holds it directly, the superset aside, A to Z, in a row that wraps, `--space-2` apart;
+- for a reader who sees change controls: "Add to a set…" (CH420), then "Move out of {set}…" (CH421), each where it shows;
+- "Preview" (X69), at the end, as in every table: it opens the preview panel, with the element's description.
+
+An element of no set but the superset has no tag.
+
+#### The set tag
+
+- **Source:** hand-built from tokens. It takes the box of the square tag, but it holds controls, so it is a piece of its own.
+- **Visual:** a box 28 px high with a 1 px `--border-hairline` edge, the radius `--radius-sm` and no fill. It holds the set's name in `body-small`, regular, then, where it shows, the take-out control "×" (CH418) after a 1 px `--border-hairline` line. The name and the × are `--text-link`, since both are controls. Each control's target is 44 px high, 8 px above and 8 px below the box, so the box never touches its row's other targets. A set's name is a word, not a stored label, so it is not set in mono.
+- **The name** is a button that selects that set alone, with the accessible name "Select {set}" (CH419).
+- **The ×** takes the element out of that set. Its accessible name is "Take {name} out of {set}" (CH418). It shows for a reader who sees change controls, on a set of this concept, when `list-elements` gives the membership no take-out lock (`removeRefused` null).
+- **A tag whose membership is locked** (no ×, or no move while its set is selected) and a tag of another concept's set open their hint on pointing at the name or moving focus to it (see "Locked memberships"). A tag in the bar of selected sets takes the same box, and its × takes the set out of the selection.
+
+#### Changes by chooser (story e)
+
+Who sees them: a reader who sees change controls (the owner and the admins), on this concept's own sets, and not on word or graphContext.
+
+- **"Add to a set…"** (CH420) shows while one of this concept's sets does not hold the element directly. It opens the chooser of "The chooser" under it, listing those sets (the superset aside, and no set of another concept), with the caption CH423. Choosing one sends `add-to-concept` with that set at once (decision 64).
+- **"Move out of {set}…"** (CH421) shows while one set is selected and holds the element directly. The superset's row and the no-set row count as the superset, so an element of no set but the superset can be moved into a set: there the control reads "Move into a set…", since the superset's name is long. It shows only when `list-elements` gives the membership no move lock (`moveRefused` null). Its accessible name is CH127. It opens the chooser, which first reads `list-element-moves` for the element (CH424, "Checking where {name} can move…"), then lists the superset and the sets the move can go to, leaving out the set it leaves, with the caption CH424. The superset's row carries the caption "superset" (X183). Choosing one sends `move-element` at once.
+- **Either chooser** filters with "Filter the choices" (CH30) and reads CH425 when nothing matches. Esc closes it and returns focus to its button.
+- **"New set"** (CH10), at the tree's foot, opens the form of a new set ("Sets (A12.11)": CH103 to CH109) in place of the control, at the tree card's foot. "Put it directly in" (CH104) starts at the selected set when one of this concept's sets is selected alone, and at the superset otherwise. Once the set is made, the tree reads the graph again, the new set is selected, and the toast reads CH106.
+
+**Saving.** While a change goes, a line in `body-small` stands under the row (CH422), and the row's controls take `aria-disabled="true"`, so focus stays where it was. No spinner and no motion. When the answer comes, the workspace reads `list-sets` and `list-elements` again, and keeps what is on screen until the new read is in. Then the toast shows, as "The toast" designs it:
+
+- added: CH431, or CH432 after an {alt}-drop that could not move;
+- moved: CH132;
+- taken out: CH434, then CH238 when values went with a concept it left;
+- each with "See the change" (CH34) and "Close" (CH64);
+- nothing changed: CH433 (`already-element`), CH133 (`already-moved`) or CH435 (`already-removed`), with "Close" alone (accessible name CH240).
+
+Focus then returns to the control that started the change. When that control is gone, as the × of a set the element left, it moves to the row's name. When the row is gone from the result, it moves to the list's title.
+
+#### Taking an element out of a set (story e)
+
+`remove-from-concept` with a set takes the element out of that set and out of every set below it that holds it, and out of each concept it then no longer reaches. So every take-out asks the operation first, with its dry run (story a).
+
+1. **The ×** sends the dry run. The line CH422 ("Taking {name} out of {set}…") stands under the row.
+2. **When the answer holds the one link alone,** and the element leaves no concept, the take-out goes at once, with no card.
+3. **Otherwise the confirm card** of "Confirm before a destructive change" opens under the row, at the list's width less `--space-4` at each side. Its title CH426. The sentence CH427 over a list with one row for each other set it leaves and one for each concept it leaves (from the dry run's links and the concepts it leaves). Past 10 rows: "and {n} more" (CH57). CH428 when values go with a concept. "Nothing else changes." (CH429). The filled button "Take {name} out of {set}", the page's one filled button, then "Keep {name} in {set}" (CH430). Esc keeps. Focus moves to the card's title when it opens, and returns to the × when it closes.
+4. **The filled button** sends the take-out, and reads its second form while it goes.
+
+No red on the card (decision 5).
+
+#### Refused (story e)
+
+A refusal opens the failure panel under the row, at the confirm card's width, with the role `alert`. The rest of the list stays. Its title says what did not happen: CH436 for a take-out or an add, CH134 for a move. Its sentence is by code:
+
+| Change | Code | Sentence | Way on |
+|---|---|---|---|
+| take out | `last-concept` | CH437 | "Open {name}" (CH36) |
+| take out | `other-concept` | CH438 | "Open {other}" (CH406) |
+| take out, move | `author-claim` | CH439 | none |
+| take out | `firmware-membership` | CH440, then CH340 when the tag showed a × | CH330 for the owner, CH331 for an admin |
+| move | `firmware-membership` | CH441, then CH340 when the row showed the move | CH330 or CH331 |
+| move | `not-in-from` | CH442, and the list reads the graph again | none |
+| move | `same-set` | CH443 | none |
+| move | `leaves-concept` | CH444 | "Add {name} to {to}" (CH446) |
+| move | `joins-concept` | CH445 | CH446 |
+| move | `properties-set` | CH447 | none |
+| add | `invalid-fields`, `value-not-allowed` | CH448 | "Open {name}" (CH36) |
+| add | `no-schema` | CH449 | none |
+| any | `protected-concept` | CH47 | none |
+| any | the Explorer could not reach the graph | CH52 | "Try again" (X33) |
+| any | any other code | CH54, with CH53 | none |
+
+No panel shows the operation's own message, and no call sends `tolerate` or a `ruling`. After a refusal for `firmware-membership` or `author-claim`, the tag shows no × and the row no move for that set, since the same press would be refused the same way. "Try again" stands only where trying again could work. Focus moves to the panel's title.
+
+#### Locked memberships (stories e and g)
+
+`list-elements` with `sets` gives each membership what always stops a take-out from its set (`removeRefused`) and a move out of it (`moveRefused`) (story b). A control the operation would refuse every time does not show, so:
+
+- a membership with a take-out lock has no × on its tag;
+- a membership with a move lock has no "Move out of {set}…" while its set is selected, and its row is not moved by an {alt}-drop out of it.
+
+**The hint** says why (decision 60). It is the hint of "Term button and hint": a floating card 320 px wide, `--space-4` of padding, the stacking order 60, the card ground with a 1 px `--border-hairline` edge and `--shadow-lg`, `body-small` text. It opens under the tag when the reader points at the tag's name or moves focus to it, and holds one sentence for the take-out, then one for the move when its reason differs (CH450). It holds no control. It stays open while the pointer is over the tag or the hint, and Esc closes it. Its sentence is also the tag's accessible description (`aria-describedby`), so a screen reader reads it without opening anything. The count's hint (CH405) is the same piece.
+
+**The lock line** (CH451) stands over the list, under its title's line, in `body-small`. Its first sentence shows while the result holds a tag that firmware's lock leaves with no ×, and counts those tags. "Open firmware safety" (CH330) follows it for the owner, and CH331 for an admin, as after the lock sentences of "Firmware safety, and firmware's own items (A12.15)". The line's second sentence shows while the result holds any tag with no ×. With no such tag the line is absent. On relationship type, whose memberships are mostly firmware's, the line stands once, where a line under each row would stand on nearly every row.
+
+**With firmware safety off,** `list-elements` gives firmware's memberships no firmware lock (story b), so they show their controls like any other, and the line's first sentence is absent. The workspace never reads the switch: it follows the read. A take-out or a move refused for `firmware-membership` on a membership the read showed open means safety came on after the read, so its panel adds CH340.
+
+#### Drag and drop (story f)
+
+- **What drags.** An element's row, by any part that is not a control. The pointer shows that the row can be grabbed. The browser's own drag image is the only motion.
+- **The drag line.** When a drag starts, a line stands at the top of the tree card, over the filter box, in `body-small` on the muted ground: CH453, which says what a drop will do. It changes when the reader presses or lets go of {alt}, so the key that cannot be seen is said. It is a polite live region, and changes only when the drop's meaning does.
+- **A drop on a set row adds** the element to that set (`add-to-concept`). Its other sets stay.
+- **A drop with {alt} held moves** it out of the selected set into that set (`move-element`). This needs one set selected that holds the element directly, the superset's and the no-set rows counting as the superset. Without one, the drop adds, the line says so in its third form, and the toast reads CH432.
+- **The superset's row** takes a drop only with {alt} held: it moves the element up to the superset, out of the selected set. Without {alt}, a drop there does nothing, and the line reads its fourth form.
+- **Rows that take no drop:** the no-set row, a filter; another concept's sets; during an {alt}-drag, the selected set itself and the sets `list-element-moves` says would refuse the move. Those rows take `--text-muted` for their name and count, but the selected set keeps its tint and its text (muted text fails 4.5:1 on the tint), and the line names it (CH453's last form). The read starts with the drag; while it goes, the line reads CH424's first form, and nothing is muted yet. When it fails, the line reads CH453's fifth form, and a refused move shows its panel.
+- **The drop target.** The row under the pointer that takes the drop shows a 2 px dashed `--text-link` edge inside its box. The edge is dashed, so it does not read as focus or as selection.
+- **After the drop,** the change saves and shows its toast or panel as a chooser's change does. Every drag has its chooser way, so dragging is never the only way, and nothing that only the keyboard reaches is lost.
+
+#### Keyboard, focus, narrow width, Light and Dark
+
+- **The tab order.** The switch; in the tree card, the filter box, then each row's disclosure triangle, set button, "Open {other}" where it shows and "∩", then "New set"; in the list card, the bar's tags and "Clear", the line's "Open firmware safety", the filter box, then each row's name, its tags (name, then ×), "Add to a set…", "Move out of {set}…" and "Preview". No row is a tab stop of its own: the name is the link, and the row is no control.
+- **Keys.** Enter or Space presses a button: a set's button selects it alone, and "∩" toggles it. No one-key shortcut and no arrow-key roving (decision 62). {key}-click and {alt}-drag are for a pointer, and each has its control.
+- **Under 1024 px** the two cards stand one above the other, each the page's width: the tree card first, its outline at most 352 px high (eight rows) and scrolling inside, then the list card, which grows with the page. "Hide the sets" (CH411), at the right end of the tree card's head, folds the tree card to its head, and "Show the sets" opens it again. A row's controls fall under its tags, at its left edge, still 44 px high. The confirm card, the panel and the choosers take the list's width up to 480 px. The drag works while both cards show. At 760 px nothing scrolls sideways.
+- **Light and Dark** draw the same states with the same words. No new color and no new token. Nothing is red but a failure panel.
+
+#### What the Explorer needs to know
+
+For Architecture, not for the page:
+
+- each set of the concept, where it sits (`list-sets`), and which concept it is a set of (`list-set-links`), all pages, with `pov: 'everyone'`;
+- each element with the sets that hold it directly and each membership's two locks, and the concept's add lock (`list-elements` with `sets`), all pages, with `pov: 'everyone'`;
+- for a take-out, what it would take out (`remove-from-concept`'s dry run);
+- for a move or an {alt}-drag, where the element can move (`list-element-moves`).
+
+#### Not in this addition
+
+The epic's own list holds, and three more things:
+
+- taking an element out of its concept from here: the superset has no tag, and "Remove {name} from {concept}" (CH6) on the word's page does it;
+- the form of a new set itself, which stays as "Sets (A12.11)" draws it;
+- word's and graphContext's workspaces with any change control.
+
 ### Strings that change
 
 Five strings of the first version say that the Explorer only reads. From Phase 2, for a reader who sees change controls, each takes a new form in the words file. One more, X134, changes for every reader: a card title names the node instead of saying "it".
@@ -3962,3 +4308,36 @@ Five strings of the first version say that the Explorer only reads. From Phase 2
 
 49. **CH258 in CH250's place and look, in two forms, until the page reads the word again.** Recommended: one plain line over the card's table. It says that the change is saved in the graph, that the card and the mark read the Tapestry JSON from before the change until the word is built again, and that "Edit {name}'s fields" opens with the saved values. A second form serves a save that changed nothing. The line promises no time and no step that would build the word, because when the build kept a Tapestry JSON that may hold what the graph does not, saving again keeps it again. The alternative the ADR names, filling the card from the graph in this case, puts two sources on one card and gives the reader nothing that says which row came from which.
 
+**The design addition of 2026-12-20 for firmware safety** (Loom A12.15.c, with story 4's words for Loom A12.15.d).
+
+**Decided by the owner, 2026-12-20:** decisions 50 to 58 as recommended ("Approve as drafted").
+
+The addition was put to the owner before Architecture. The owner already decided story 3's questions: one story; the switch on the Explorer's menu only; the lock line only where the Explorer explains a firmware lock today.
+
+50. **The switch stands in a group of its own, directly under "Searching as".** Recommended: on the Explorer only, after the caption X6. The menu is 1,076 px high, and there the switch shows without scrolling, beside the Explorer's other addition to the menu. The alternative is a place beside "Appearance", the menu's other setting with choices. That is nearer the bottom, under 13 links.
+51. **One switch control, in the look of the "Searching as" pair.** Recommended: one 44 px control with the halves "On" and "Off", the half in force pressed, which assistive technology reads as a switch named "Firmware safety". It reuses a look the menu already has, and its state is in words. The alternatives:
+    - the design system's Switch, which this guide has not measured for its 44 px target or its contrast;
+    - two choice buttons, which would read as two controls for one setting.
+52. **The confirm opens in place in the menu, under the switch.** Recommended: a small card in the confirm card's look, at the menu's width. The design system's Dialog lays a scrim over the page (gap 12), and the guide's rule is "no modal". A confirm on the page itself would sit away from the control that asked for it.
+53. **No toast and no other sign after the switch changes.** Recommended: the switch's state and CH321 say it, and the page's controls follow. Decision 7 of the switch's design asks for no notice that safety is off. A toast saying safety is off would be that notice.
+54. **A form open on one of firmware's items stays open when safety comes on.** Recommended: what the reader typed stays, and the save meets the lock, which says why in its panel. Closing the form, as Cancel does, would throw away the reader's typing without a word.
+55. **With safety off, one of firmware's elements takes the edit form of the instance's own element, with no line.** Recommended: no CH252, CH337 or CH338, and no new line. CH252's "the firmware's own JSON does not change" would be untrue for a section only firmware's file holds, and the confirm on turning safety off has already said what is open. The alternative is a line saying the change edits the JSON firmware gives the element, in this graph only.
+56. **The seven lock sentences take new ids, and each keeps its own first clause.** Recommended: CH332 to CH338 each say what the firmware gives, as today. Each ends by saying that the item changes only while firmware safety is off. The owner gets "Open firmware safety" after it, and an admin gets CH331. New ids keep the words file and the built Explorer in step until story 3 is built: the tests compare the two. The old seven then retire. The alternative is one shared lock sentence everywhere, which would drop the reason each place gives.
+57. **Story 4: the load-bearing confirm is the confirm card, with a block on what stops working and "anyway" on its button.** Recommended: no red, by decision 5. The words say what stops working, and the button says the reader goes ahead anyway. The alternative is the failure panel's red look with an "anyway" control, which would read as a failure when nothing has failed yet.
+58. **Story 4: "Restore firmware's version…" stands in the title row, for the owner only, and asks first.** Recommended: beside the page's delete, where a page-wide change already stands, with a confirm, since the restore replaces the changes. It covers nodes only. Story 4's ADR chooses a way back for a membership, and a later addition words it. The alternative is a place in Advanced, which most readers never open.
+
+**The design addition of 2026-12-20 for a concept's sets workspace** (Loom A12.16.c, for the stories A12.16.d to A12.16.g). The owner decided 59 and 60 before the drafting, on 2026-12-20. Decisions 61 to 71 are for the owner's review.
+
+59. **No menu on an element's row: its changes stand as plain controls** (decided by the owner, 2026-12-20). The approved design gave each row a menu with "Add to a set…", "Move out of {set} to…" and "Take out of {set}". The first and the last repeat the row's own "Add to a set…" and each tag's ×. So the row shows "Add to a set…" and, when one set is selected and holds the element directly, "Move out of {set}…". Every change is one visible press, and the Explorer gets no menu piece. The alternative was the menu, as the design and story e had it.
+60. **A lock says why in a hint, and one line over the list carries the owner's link** (decided by the owner, 2026-12-20). A link cannot sit in a hint, and on relationship type a line under each row would stand on nearly every row. The hint holds the one sentence (CH450), on pointing and on focus, and is the tag's accessible description. The line CH451 counts firmware's locked tags and gives the owner "Open firmware safety". The alternative was a lock line under each row, as on the word page.
+61. **The view switch is two links in the choice button's look, Tree first.** Recommended: each view has an address, so each choice is a link, as the pictures' choices are. Tree is the tab's default, by the approved design. Table keeps every change control of the Sets table. The alternative is an eighth tab, which the approved design weighed and left out.
+62. **The set outline is a nested list of buttons in the tab order, with no arrow-key roving.** Recommended: the approved design puts rows and tags in the tab order, and the guide has no one-key shortcut. The cost is a long tab path on a concept with many sets, such as word's 269. The filter box shortens it, and the outline opens with only the superset's own sets showing. The alternative is the tree pattern of assistive technology, with arrow keys moving between rows, which a later addition can bring in for every tree of the Explorer at once.
+63. **A row shows its count with the sets below. Its count of elements directly in the set is in its hint and its accessible name.** Recommended: as the approved design says ("12 here, 30 with the sets below"). The count the reader selects by is the one that matches the list. The alternative is both counts on every row, "12 · 30", which reads as a code.
+64. **Choosing a set in either chooser sends the change at once.** Recommended: as "Put {name} in another set" does on the Sets table (CH114, decision 17). An add and a move delete nothing, each is recorded in a change entry, and the list and the toast show the result at once. A workspace for rearranging should take one press for each change. The alternative is the word page's move card, with a filled button after the choice, which is one more press for each change.
+65. **The tag's × and the row's ∩ are characters, each with an accessible name that says what it does.** Recommended: principle 7 has words name actions, and keeps five hand-drawn shapes. The approved design names × and ∩, and a word in their place ("Take out", "Also select") would stand on every tag and every set row, which crowds a row with seven tags. Each is a character of the body font in a 44 px target, and each has an accessible name in words (CH418, CH407). Neither is a new shape. The alternative is the words, at the cost of width.
+66. **The superset's row and the no-set row select alone, and count as the superset for a move.** Recommended: selecting the superset means "no set filter", and the no-set row is a filter, not a set, so neither combines with others, and neither has "∩". An element of no set but the superset can be moved into a set from either, which is the commonest way to file it.
+67. **Counts wait for every page of the elements.** Recommended: a count includes the sets below, so a count from part of the pages would be wrong, and the guide has a count equal its rows (principle 2). Until every page is read, the counts are skeleton bars. When a page fails, the counts read "Not counted", and the strip CH417 stands over the rows read so far.
+68. **Another concept's sets can be selected, and change nowhere but their own concept.** Recommended: reading what several sets share is the workspace's use, wherever the sets come from. Changing what such a set holds belongs to its concept, by the rules of "Sets (A12.11)" and "Moving an element (A12.12)", so those rows carry "Open {other}" and take no drop, and their tags have no ×.
+69. **The drag line says what a drop will do, and the drop target has a dashed edge.** Recommended: {alt} cannot be seen, so the line says whether a drop adds or moves, and says when a move cannot be made. A dashed edge marks the target without reading as focus (a solid outline) or selection (the tint).
+70. **A set tag is a 28 px box with 44 px targets, its name in body text, its controls in the accent.** Recommended: it holds two controls, so it takes the accent and the 44 px rule, and it keeps the square tag's box so the row stays light. A set's name is a word, not a stored label, so it is not set in mono. The alternative is a choice button per set, 44 px high and outlined, which turns a row of seven sets into a wall of buttons.
+71. **"New set" opens its form at the tree card's foot, inside the selected set.** Recommended: the reader makes a set where they are looking, and the form's chooser starts at the selected set when one of this concept's sets is selected alone. The new set is selected once it is made, so its list shows at once. The form is the one of "Sets (A12.11)", unchanged.

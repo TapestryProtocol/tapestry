@@ -13,6 +13,9 @@
  *                          3. the store's entry isn't an object, or the store can't decode it: unchecked, cause
  *                             unreadable-json;
  *                          4. otherwise passes, or fails with a finding for each of ajv's errors.
+ *   validatorFor(schema) the compiled validator for a schema, from the cache below: { check } or { problem }. graph
+ *                        check-reduction-readiness shares it, so its compile and its checks use one entry (story
+ *                        node-reduction #1; ADR node-reduction/0001 Decision 4)
  *   findingOf(err, problem, schema, json)  one of ajv's errors, with detail, as a finding: its problem's words beside
  *                        it, `holds` and `wants` where they serve
  *   builtAtOf(v)         tapestryJsonUpdatedAt as an ISO 8601 date: above 10^12 milliseconds, any other positive number
@@ -176,4 +179,4 @@ const CHECK = {
   },
 };
 
-module.exports = { checkOf, findingOf, builtAtOf, FINDING, CHECK };
+module.exports = { checkOf, validatorFor, findingOf, builtAtOf, FINDING, CHECK };

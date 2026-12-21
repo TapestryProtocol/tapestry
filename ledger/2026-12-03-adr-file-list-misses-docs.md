@@ -12,6 +12,8 @@ Story 2's ADR learned from it and named its docs ("drop the 'Not yet' lines"), s
 
 **Fix shape.** One line in `engineering-team/templates/adr.md` § Implementation notes: "Docs: `git grep` the names this ADR changes (env variables, routes, settings keys, behavior words such as 'fails open') across `docs/`, `OPERATIONS.md`, `BIBLE.md` and `deploy/`, and list each passage to update, or say none." A harness-definition path, so the change owes a CHANGELOG row.
 
+**Recurred 2026-12-20 (book `node-reduction-checklist`, audit § 7 F2 and F9).** ADR `node-reduction/0001`'s Implementation notes named the catalog but not two more docs that a new operation changes. One was `clients/cli/skill/SKILL.md`, which must name every catalog operation or `help-matches-answers` HM23 fails. The Implementer found that one red and logged a deviation. The other was `docs/STACK.md`'s built-count line, which no suite reads, so it shipped stale (row `2026-12-13-stack-md-built-count-unchecked`). For an ADR that adds an operation, the fix shape's grep would be for the operation count and the catalog's name, across `docs/` and `clients/`.
+
 **Ports to Direction mode:** yes. A design judge can only check the list it is given.
 
 **Pointer:** `engineering-team/reviews/done/publish-switch/1-owner-publish-switch.md` round 1 § Blocking 1; commit `db67f7f16`; `engineering-team/audits/publish-switch/audit.md` § 7.

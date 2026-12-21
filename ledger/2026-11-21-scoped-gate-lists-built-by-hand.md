@@ -34,4 +34,6 @@
 - **How it was found.** The Reviewer's own derivation found them. All five passed.
 - **Recorded** in book `deploy-safety-sees-installs`'s audit §7.
 
+**Recurred 2026-12-20 (book `node-reduction-checklist`, audit § 7 F1): a new file in an area brings in the suites that scan every file there.** Story `node-reduction` #1's test plan listed nine suites to run, built by hand. It left out `test/tapestry-explorer-wiring.test.js`, whose S4 lists every address an Explorer file may read and scans every file under `ui/src/pages/explorer/`. The story added `NodeReductionTab.jsx`, which sends a new read. So S4 went red at implementation, and the main session added the address in the Tester's role (test plan, "Added at implementation"). A list derived from the changed files would have named the suite at Test Design.
+
 **Pointer:** `engineering-team/reviews/graph-operations-first-slice/47-wordtypes-hold-each-concepts-key.md` (round 1, Blocking 1, and its process note; round 2, non-blocking 3 and 4); `engineering-team/stories/graph-operations-first-slice/47-wordtypes-hold-each-concepts-key.test-plan.md` (Amendment 2).
