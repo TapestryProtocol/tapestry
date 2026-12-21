@@ -1,6 +1,6 @@
 # Story 7: CI17g fails when a search runs past its part, not when the runner is slow
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-21
 **Type:** Bug
 
@@ -74,7 +74,7 @@ None in the concept graph: this is test infrastructure. The read under test is `
 
 - ADR: `engineering-team/decisions/test-suite-hermeticity/0005-ci17g-counts-the-search-entries.md`
 - Test plan: `engineering-team/stories/test-suite-hermeticity/7-ci17g-fails-on-the-work-not-the-runner.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/test-suite-hermeticity/7-ci17g-fails-on-the-work-not-the-runner.md` (PASS)
 - Ledger row: `2026-12-21-ci17g-wall-clock-bound-flake`
 
 ## Deviations
