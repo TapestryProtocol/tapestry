@@ -794,3 +794,88 @@ None new.
   - the story's deviations 1 to 4, as round 2 audited them, with deviation 3's corrected sentence.
 
   This PASS rests on the owner ratifying them. If the owner rejects Amendment 2, the story goes back to Architecture.
+
+## Round 4
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-20
+**Diff:** `git diff 85b2c9401..2b1dc1b8b`: two commits, 3 files, +56 −2. HEAD is 2b1dc1b8b on branch `A12.15.c-explorer-switch`.
+- a7045e551, tests: PS-P11 (finding 18); the test plan's round 2 paragraph rewritten (finding 19), and a "round 3" section.
+- 2b1dc1b8b, code: PropertiesTable's effect drops `held` when the controls come back. It touches no test.
+
+### What I ran
+
+The rules were rounds 1 to 3's: no `npm test`, never `test/operations.test.js` alone, every run through `safe-run-in.sh` in the scratch copy `copy-review4`, and probes and bites in `scratchpad/review-c4/`, outside the copy's `test/`.
+- **The copy matched the worktree** (`diff -rq` over `ui/src`, `test`, `src`, `engineering-team`, `product-team/guides`, `scripts`) before the runs and after them. The brief's patch matched `git diff 85b2c9401..HEAD`.
+- **The properties suite:** 38 of 38, PS-P5 and PS-P8 to PS-P11 among them.
+- **Bites** on `PropertiesTable.jsx`, each restored and compared byte for byte:
+  - T1, the file as it was at 85b2c9401: PS-P11 fails alone (37 of 38), at the card: "the row card reads alias is not deleted…Try again". Its focus check doesn't fail.
+  - T2, `held` never cleared: the same.
+  - T3, no `return` while the controls are drawn: PS-P5 and PS-P8 to PS-P11 fail (25 of 38).
+  - T4, not a bite: `held` cleared only while the delete is out (`open.held && open.phase === 'deleting'`). 38 of 38 (finding 20).
+- **Old code, round 2's cases.** The eight UI files back as they were at 4261147d1, then the four page suites: RS8, RS9, DS5, DS6, SS6, SS7, SS8, PS-P8 and PS-P9 fail, PS-P10 passes, and PS-P11 fails too. Every file was restored identical.
+- **Eight probes** (table below).
+- **Not run:**
+  - the scoped gate. The brief's worktree run: `Overall: PASS — 5250 passed, 0 failed, 21 skipped across 355 suites`, record `tmp/gate-runs/20261221T030207Z-80300-3d05.json`;
+  - harness-lint, since the copy has no `.git`. The brief reports it clean;
+  - Playwright's suite.
+
+### Probes (round 4)
+
+| Probe | Where | What happened |
+|---|---|---|
+| R | alias: round 3's probe R | The 500's panel stands under the control. On again: no card, focus doesn't move, one delete |
+| H | alias: held; off; on again with the delete still out; then a 500 | Held again: the card stays, then the 500's panel. Esc puts focus on the card's head |
+| HD | alias: as H, answered removed | The card closes, alias leaves the table, focus on the card's head |
+| L | alias: held; off; a lock refusal with the control drawn; on again | The lock panel stays with the control gone. Esc puts focus on the card's head |
+| Rp | alias: held; a 500 while the control is gone; off; on again | Off: the panel stands under the control. On again: no card, focus doesn't move (finding 20). At 85b2c9401 it stayed |
+| R | The concept's card: as round 3's probe R | On again: no card and no panel |
+| Rp | The concept's card: as alias's Rp | On again: the panel still stands |
+| Rp | firmware breeds (Sets tab): as alias's Rp | On again: no card, focus doesn't move |
+
+### Round 3's findings
+
+**Finding 18: resolved.**
+- The effect drops `held` once `controls` is back (`PropertiesTable.jsx:405-408`). An answer met with the control drawn now follows item 3, as on the other three cards (probe R).
+- The other paths hold:
+  - a lock refusal stays, since `deleteKept` reads `lock` (probe L, PS-P8);
+  - a delete still out is held again when the control goes again (`:409`; probes H, HD);
+  - PS-P5, PS-P9 and PS-P10 pass.
+- PS-P11 pins it, and fails with the fix out (T1, T2).
+
+**Finding 19: resolved, with one clause left (finding 21).**
+- The split is right. RS8, DS5 and PS-P8 turn safety on through `recheck` after a timer (`relock`, `rechecks`), SS6's at once; the other six through `resafe`, the switch.
+- PS-P10's exception is right: in the old-code run above, nine of the ten fail and PS-P10 passes.
+- The round 3 section's account of PS-P11 matches T1.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+20. **nit: the fix also drops `held` from a card whose answer came while its control was gone** (`ui/src/pages/explorer/PropertiesTable.jsx:405-406`).
+    - **Probe Rp.** Held; a 500 while the control is gone, its panel kept (item 2); safety off, the panel standing under the control; safety on again: the card closes, and focus doesn't move. At 85b2c9401 it stayed.
+    - **Item 2** says such a panel "stays until the reader closes it with Esc".
+      - The concept's card keeps it, and so a word's, through the same hook: `lateAnswer` is set as the answer lands, and nothing clears it (`useConfirmDelete.js:63-71,111-113`).
+      - A set's card closes it, and has since round 2: `kept` clears when `removable` comes back (`SetsTable.jsx:196`). Round 3 cited that line as the model and missed this.
+    - **Why it doesn't block.** It needs three flips. The panel was seen while it stood, nothing is sent, and alias is still in the table.
+    - **Optional:** clear `held` only while the delete is out (T4 passes all 38 and keeps Rp's panel), and keep a set's `kept` past the control's return; or the owner reads item 2 as ending when the control comes back.
+21. **nit: one clause of the rewritten paragraph is not true of PS-P10** (`engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.test-plan.md:243`).
+    - "a guard checks that the control has gone before anything else is asserted": PS-P10 has no such guard. Right after `resafe` it asserts the card has closed (`test/tapestry-explorer-properties.test.js:2582-2583`).
+    - The clause came over from round 2's text, and round 3 missed it.
+    - **Optional:** say it of the other nine, or give PS-P10 the guard.
+
+#### Harness friction
+
+- The copy has no `.git`, so this round isn't committed from it. The session that copies the file in commits it.
+
+### Verdict
+
+**PASS**
+
+- **Round 3's findings:** 18 resolved; 19 resolved, with one clause left (21).
+- **New:** two nits, 20 and 21. Neither blocks.
+- **The story's Status stays Done.** For the owner at this gate, as round 3 said: Amendment 2 and the deviations 1 to 4. Finding 20 is a reading of item 2 that is the owner's to make too.
