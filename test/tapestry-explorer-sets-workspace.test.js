@@ -83,12 +83,15 @@
  *   WP14 (AC7) review round 4: the hint closes once the middle of its set's column no longer shows, against the
  *              outline's scroll box and a top bar, on a scroll or the box changing size with nothing scrolled; no
  *              top or left in a style prop; its listeners and box watcher go when it closes
- *   WP15 (AC7) review round 5: that check made on every render while a hint is set, before the hint is placed and
+ *   WP15 (AC7) review round 5: that check made on every render while a hint is set, once the hint is placed, and
  *              before its element is needed: no hint opens on a hidden column, none shows when the counts come in
  *              under a column hidden meanwhile, and a render that moves the column out of the box closes it
  *   WP16 (AC7) review round 6: that check whatever the order of a focus event and the scroll that reveals the
  *              focused set (hidden, not closed, until the next frame); placed before it is checked; a scroll closes
  *              only the hint it was set for; checked before the hint is drawn; the window's foot at the middle
+ *   WP17 (AC7) review round 7: the focus rule's edges: only a focused set's hint waits for the frame, only on a
+ *              render's check (a scroll, a resize or the box's watcher closes it at once), and a set that loses
+ *              focus no longer counts as focused
  *
  * EXPECTED at Test Design: every case fails at its first look for the workspace. The route `sets` still renders
  * SetsTable, so the bare Sets path shows today's table (CP4) and no switch, no tree card titled "Sets" and no list.
@@ -1069,11 +1072,36 @@ async function type(p, input, value, what) {
   await calm(p);
   return p.env.tree;
 }
-/** Focus moves to a node: its onFocus and each ancestor's, as React's focus event bubbles. */
+/** The child indexes that lead from the tree's root to a node, and the node now at such a place, as React keeps a
+ *  DOM node at its place from one commit to the next. */
+function placeOf(tree, node) {
+  const path = pathTo(tree, node);
+  if (!path) return null;
+  return path.slice(1).map((x, i) => path[i].children.indexOf(x));
+}
+function atPlace(tree, place) {
+  let x = tree;
+  for (const i of place) { const c = (x.children || [])[i]; if (!isNode(c)) return null; x = c; }
+  return x;
+}
+/**
+ * Focus moves to a node, or to the page's body for null. First the node that held focus, found at its place in the
+ * tree, gets onBlur, with each ancestor's, as React's blur event bubbles; then the new node gets onFocus, with each
+ * ancestor's.
+ */
 async function focusOn(p, node) {
-  const chain = (pathTo(p.env.tree, node) || [node]).slice().reverse();
-  const e = { target: node, currentTarget: node, relatedTarget: null, preventDefault() {}, stopPropagation() {} };
-  for (const x of chain) if (typeof x.props.onFocus === 'function') { try { await x.props.onFocus(e); } catch (err) { p.handlerErrors.push(err); } }
+  const was = p.focusPlace ? atPlace(p.env.tree, p.focusPlace) : null;
+  p.focusPlace = null;
+  if (was && was !== node) {
+    const e = { target: was, currentTarget: was, relatedTarget: node, preventDefault() {}, stopPropagation() {} };
+    for (const x of (pathTo(p.env.tree, was) || [was]).slice().reverse()) if (typeof x.props.onBlur === 'function') { try { await x.props.onBlur(e); } catch (err) { p.handlerErrors.push(err); } }
+  }
+  if (node) {
+    const chain = (pathTo(p.env.tree, node) || [node]).slice().reverse();
+    const e = { target: node, currentTarget: node, relatedTarget: was, preventDefault() {}, stopPropagation() {} };
+    for (const x of chain) if (typeof x.props.onFocus === 'function') { try { await x.props.onFocus(e); } catch (err) { p.handlerErrors.push(err); } }
+    p.focusPlace = placeOf(p.env.tree, node);
+  }
   await calm(p);
 }
 async function back(p) { p.router.back(); await calm(p); }
@@ -3007,7 +3035,7 @@ test('WP14 (AC7; review round 4): the count\'s hint closes once the middle of it
   assert(wrong.length === 0, `review round 4: ${wrong.join('; ')}`);
 }));
 
-test('WP15 (AC7; review round 5): whether the hinted set\'s column shows is asked on every render while a hint is set, before the hint is placed and before its element is needed, with no scroll, resize or box watcher: a hint that would open on a column whose middle is hidden is closed on the render that opens it; a hint set while the counts are bars, on a column hidden by the time they come in, doesn\'t show; a render that moves the column out of the box closes its hint; a column that shows keeps its hint through all of it', caseOf('WP15', async () => {
+test('WP15 (AC7; review round 5): whether the hinted set\'s column shows is asked on every render while a hint is set, once the hint is placed (WP16) and before its element is needed, with no scroll, resize or box watcher: a hint that would open on a column whose middle is hidden is closed on the render that opens it; a hint set while the counts are bars, on a column hidden by the time they come in, doesn\'t show; a render that moves the column out of the box closes its hint; a column that shows keeps its hint through all of it', caseOf('WP15', async () => {
   const k = P();
   const w = W();
   const o = oracle(petsWorld(), k.concept);
@@ -3248,6 +3276,90 @@ test('WP16 (AC7; review round 6): the check on a render holds whatever order the
     });
   }
   assert(wrong.length === 0, `review round 6: ${wrong.join('; ')}`);
+}));
+
+test('WP17 (AC7; review round 7): the focus rule\'s edges: only a set that holds focus has its hint wait for the next frame, and only on a render\'s check; a scroll, a resize or the box\'s watcher closes a focused set\'s hint at once; a set that has lost focus no longer counts as focused', caseOf('WP17', async () => {
+  const k = P();
+  const w = W();
+  const o = oracle(petsWorld(), k.concept);
+  const wrong = [];
+  const indoor = o.full.some((x) => x.key === k.Indoor && x.hasKids)
+    ? fill(w.CH405[0], { d: o.direct(k.Indoor), set: 'Indoor', t: o.total(k.Indoor) })
+    : fill(w.CH405[1], { d: o.direct(k.Indoor), set: 'Indoor' });
+  // As WP16: Indoor's and Wild's columns move; the outline's scroll box is 200 to 600 px; a top bar 64 px high. Every
+  // frame is held, so whatever the code leaves for the next frame is still there when each check reads the page.
+  const COL_H = 44;
+  const cols = { Indoor: { top: 300, left: 120 }, Wild: { top: 400, left: 140 } };
+  const SCROLL = { top: 200, bottom: 600, left: 0, right: 360 };
+  const isCol = (el) => !!el && classesOf(el).includes('explorer-set-name-col');
+  const isColOf = (n) => (el) => isCol(el) && all(el, (x) => isNode(x) && classesOf(x).includes('explorer-set-row-name') && flat(vtext(x)) === n).length > 0;
+  const boxOf = (n) => () => ({ top: cols[n].top, bottom: cols[n].top + COL_H, left: cols[n].left, right: cols[n].left + 200, width: 200, height: COL_H });
+  const scrollBox = { getBoundingClientRect: () => ({ ...SCROLL, width: SCROLL.right - SCROLL.left, height: SCROLL.bottom - SCROLL.top, x: SCROLL.left, y: SCROLL.top }) };
+  const hintIn = (p) => tooltips(p.env.tree).find((x) => flat(vtext(x)) === indoor) || null;
+  const reset = () => { cols.Indoor.top = 300; cols.Wild.top = 400; };
+
+  await withPage({ at: SETS(k.concept) }, async (p) => {
+    needWorkspace(p, 'pets', 'WP17');
+    p.boxFor = (el) => {
+      if (!el) return null;
+      if (el.props.role === 'tooltip') return { top: 0, bottom: HINT_SIZE.height, left: 0, right: HINT_SIZE.width, ...HINT_SIZE };
+      for (const n of Object.keys(cols)) if (isColOf(n)(el)) return boxOf(n)();
+      return null;
+    };
+    p.closestFor = (el, sel) => (sel === '.explorer-set-scroll' && isCol(el) ? scrollBox : null);
+    const unsee = sightOf(p, Object.keys(cols).map((n) => ({ isCol: isColOf(n), boxOf: boxOf(n) })), 64);
+    p.holdFrames = true;
+    try {
+      const tree = () => p.env.tree;
+      const away = () => visibleAll(cards(tree()).list, isHeading)[0];
+      const btn = (n) => rowOf(tree(), n).button;
+      const filterBox = () => boxLabelled(tree(), cards(tree()).tree, w.X79[3]);
+      // 1. The pointer, with focus nowhere, on Indoor while its column is past the box's foot: the render's check closes
+      //    the hint, with no frame to wait for.
+      cols.Indoor.top = 620;
+      await pointerMove(p, null, btn('Indoor'));
+      if (hintIn(p)) wrong.push('the pointer on Indoor, focus on no set, its column past the box\'s foot: the render\'s check closes the hint at once, before any frame (only a set that holds focus waits for the frame)');
+      await nextFrame(p);
+      await pointerMove(p, btn('Indoor'), away());
+      reset();
+      // 2. Focus on Indoor while it shows; then its column goes past the box's foot, by a scroll, a resize, or the box's
+      //    watcher. Each closes the hint at once, with no frame to wait for.
+      for (const [how, move] of [
+        ['a scroll', () => fire(p, 'document', 'scroll')],
+        ['a resize', () => fire(p, 'window', 'resize')],
+        ['the box\'s watcher', () => boxResized(p, scrollBox)],
+      ]) {
+        await focusOn(p, btn('Wild'));
+        await focusOn(p, btn('Indoor'));
+        await nextFrame(p);
+        if (!hintIn(p)) { wrong.push(`focus on Indoor while its column shows opens its hint (before ${how})`); continue; }
+        cols.Indoor.top = 620;
+        await move();
+        await calm(p);
+        if (hintIn(p)) wrong.push(`focus on Indoor, then ${how} puts its column past the box's foot: the hint closes at once, before any frame (a focused set waits for the frame only on a render's check)`);
+        await nextFrame(p);
+        reset();
+      }
+      // 3. Focus on Indoor, then on the filter box: Indoor's hint closes with the blur, and Indoor no longer counts as
+      //    focused. The pointer then on Indoor while its column is past the box's foot: the render's check closes the
+      //    hint at once.
+      const box = filterBox();
+      if (!box) wrong.push(`the tree card has its filter box, labelled "${w.X79[3]}"`);
+      else {
+        await focusOn(p, btn('Indoor'));
+        await nextFrame(p);
+        await focusOn(p, box);
+        if (hintIn(p)) wrong.push('focus moves from Indoor to the filter box: Indoor\'s hint closes');
+        cols.Indoor.top = 620;
+        await pointerMove(p, null, btn('Indoor'));
+        if (hintIn(p)) wrong.push('focus moved from Indoor to the filter box, then the pointer on Indoor while its column is past the box\'s foot: the render\'s check closes the hint at once (a set that has lost focus doesn\'t wait for the frame)');
+        await nextFrame(p);
+        await pointerMove(p, btn('Indoor'), away());
+        reset();
+      }
+    } finally { unsee(); p.holdFrames = false; reset(); }
+  });
+  assert(wrong.length === 0, `review round 7: ${wrong.join('; ')}`);
 }));
 
 async function run() {

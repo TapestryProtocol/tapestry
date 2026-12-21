@@ -346,7 +346,7 @@ At the `test:` commit, the page suite fails WP14 alone, at non-blocking 3. Its o
 
 #### Deviations to record on Loom (A12.16.d)
 
-From round 1 (non-blocking 10, and blocking 1's choice) and rounds 3 to 5:
+From round 1 (non-blocking 10, and blocking 1's choice) and rounds 3 to 6:
 - **The lib, beyond ADR Decision 5:**
   - `listLine(selection, names, conceptName, n)` returns `{ count, sentence }`, where Decision 5 has `listLine(selection, n, conceptName)`;
   - `emptyLine(selection, names, conceptName, total)` returns `{ title, sentence }`, where Decision 5 has `emptyLine(selection, conceptName)`;
@@ -402,6 +402,20 @@ The page suite's harness changes in two ways:
 - `sightOf(p, cols, bar)` sees several columns, and the count's hint. The hint stands where its place was written; with none written, at its column's top-left, over the column and the top bar.
 
 At the `test:` commit, the page suite fails WP15 (its top-bar case, at non-blocking 1) and WP16 (blocking 1, non-blocking 1 and 2). WP16's pins for non-blocking 3 and 4 pass already: they guard what round 5's fix does.
+
+### Review round 7's asks (2026-12-21, David chose "Fix findings first")
+
+Review round 7 (the same file, section "Round 7 (2026-12-21)") passed, with three non-blocking findings. None asks for a code change:
+
+| Finding | Case | What it pins |
+|---|---|---|
+| Non-blocking 1: WP15's title and its header line say the check comes before the hint is placed | WP15 | its title and header line now say the check is made once the hint is placed (WP16), and before its element is needed |
+| Non-blocking 2: three edges of the focus rule aren't pinned | WP17 | every frame held throughout: (1) the pointer on Indoor, focus on no set, its column past the box's foot: no hint, before any frame; (2) focus on Indoor while it shows, then its column goes past the box's foot by a scroll, a resize, or the box's watcher: each closes the hint before any frame; (3) focus moves from Indoor to the filter box, which closes Indoor's hint; then the pointer on Indoor, its column past the box's foot: no hint, before any frame |
+| Non-blocking 3: the deviations list's lead-in | none | it says "rounds 3 to 6". Checked by reading |
+
+The page suite's `focusOn` now blurs what loses focus. It finds the node that held focus at its place in the current tree, as React keeps a DOM node, and gives it and its ancestors `onBlur`, then gives the new node and its ancestors `onFocus`. `focusOn(p, null)` moves focus to the page's body. On this page only the set button has an `onBlur`.
+
+WP17 guards what the code already does, so it passes at its `test:` commit. Each of its three parts fails on the regression it is there for (below).
 
 ## Edge cases
 
@@ -599,3 +613,17 @@ The browser check on the built UI (Chrome), with every read faked as before, sho
   - the strip after the counts, with focus on the foot set (closes) or a middle set (stays);
   - the counts coming in late, a scroll placed by the next frame, a press that rewraps a name, the box's top edge, a resize across 1024 px, the list's box scrolling, Esc;
   - the hint at every row, the hover rule, focus after "Clear the filter", the rows' padding, the focus rings, the page 900 px high, the layout at 1440, 1023 and 760 px in Light and Dark.
+
+### After review round 7's fixes (2026-12-21)
+
+No code changed: the commit touches only the page suite and this plan. The page suite passes 17 of 17 through the safe gate wrapper. No other suite imports it.
+
+Each regression below was tried on `SetOutline.jsx` alone, the page suite run, and the file restored:
+
+| Regression | Result |
+|---|---|
+| a frame waited for whatever set is hinted, focused or not | WP17 fails; the other 16 pass |
+| the scroll and resize listeners and the box's watcher call `placeHint(true)` | WP17 fails; the other 16 pass |
+| `onBlur` leaves `focusRef` set | WP17 fails; the other 16 pass |
+| no wait for a focused set (WP16's, again with the blurring `focusOn`) | WP16 fails; the other 16 pass |
+| a plain `setHint(null)` (WP16's, again) | WP16 fails; the other 16 pass |
