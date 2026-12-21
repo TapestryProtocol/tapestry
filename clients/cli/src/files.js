@@ -310,6 +310,10 @@ function sendFile(origin, method, route, { open, contentType, contentLength = nu
         const chunk = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
         if (!chunk.length) { cb(); return; }
         bytesSent += chunk.length;
+        if (typeof contentLength === 'number' && bytesSent > contentLength) {
+          cb(new Failed(`${label} changed size while uploading (read more than the ${commas(contentLength)} bytes it held when checked).`));
+          return;
+        }
         if (typeof maxBytes === 'number' && bytesSent > maxBytes) {
           cb(new Usage(`${label} holds more than ${commas(maxBytes)} bytes, the most this operation takes.`));
           return;
