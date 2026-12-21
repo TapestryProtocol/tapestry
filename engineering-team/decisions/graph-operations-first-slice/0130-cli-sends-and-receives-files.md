@@ -53,6 +53,7 @@
 3. **Atomic downloads and output (`files.js`, `main.js`).**
    - Before calling the route, `--output <path>` checks that the parent directory exists, that `<path>` is not a directory, and that `<path>` does not exist unless `--overwrite` was given.
    - On HTTP 2xx, `receiveFile` verifies that the response `Content-Type` media type matches `op.result.file.contentType` (failing exit 3 with no file written otherwise) and sends `Accept-Encoding: identity` so proxies do not alter `Content-Length`.
+   - When writing to `<path>`, a 2xx file answer must declare `Content-Length` or be sent chunked, whose end marker `res.complete` checks. An answer with neither ends at a close, and a cut-off one can't be told from a whole one, so it is refused with exit 3 before any file is created. A pipe to stdout takes such an answer as it comes.
    - When writing to `<path>`, `receiveFile` streams into a mode `0600` temporary file beside `<path>`, verifies `res.complete` and exact byte count against `Content-Length`, and places it atomically (`linkSync` + `unlinkSync` when `!overwrite` to avoid TOCTOU clobbering; `renameSync` when `overwrite`). Any drop, mismatch, or timeout destroys the stream and removes the temporary file synchronously before exiting 3, leaving `<path>` untouched.
    - When `--output <path>` succeeds, stdout prints `{ "success": true, "file": "<resolved path>", "bytes": <n>, "contentType": "<type>", "name"?: "<filename>" }`. When streaming to stdout (pipe), stdout receives only the file's raw bytes.
 4. **Shared rules, sign-in and errors.**

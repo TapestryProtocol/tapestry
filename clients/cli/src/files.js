@@ -11,8 +11,8 @@
  *   - Silence/idle timeout (`timeout` ms): resets on every chunk sent or received, so a long active transfer succeeds
  *     while a stalled transfer fails promptly.
  *   - No redirects followed (3xx fails naming `Location`).
- *   - Atomic download placement: writes to a 0600 temp file beside the target, verifies exact byte count against
- *     declared `Content-Length` and stream completeness, and only then places into the target (never overwriting unless
+ *   - Atomic download placement: refuses an answer with neither `Content-Length` nor chunked encoding, writes to a 0600
+ *     temp file beside the target, verifies exact byte count against declared `Content-Length` and stream completeness, and only then places into the target (never overwriting unless
  *     `overwrite` is true, and never leaving a partial file or leftover temp file on failure).
  *   - An upload's write-side EPIPE/ECONNRESET waits for 'response' or 'close', so a refusal already parsed is kept. When
  *     the instance closes the connection before its refusal is read, the error says that the connection closed while
@@ -455,6 +455,13 @@ function receiveFile(origin, method, route, { expectedContentType, output, overw
             return;
           }
           declaredBytes = Number(s);
+        }
+        // A close-delimited answer (no length, not chunked) cut off by a clean close looks whole, so it isn't saved.
+        const chunked = /(^|,)\s*chunked\s*$/i.test(String(res.headers['transfer-encoding'] || ''));
+        if (output !== null && declaredBytes === null && !chunked) {
+          res.destroy();
+          rejectOnce(new Failed(`${origin} answered ${what} with a file but declared no length and didn't send it chunked, so a cut-off answer couldn't be told from a whole one; nothing was saved.`));
+          return;
         }
 
         const suggestedName = dispositionName(res.headers['content-disposition']);
