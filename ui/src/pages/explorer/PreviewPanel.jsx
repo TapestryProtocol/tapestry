@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { WORDS, fill } from '@tapestry/explorerWords';
+import { WORDS, fill, parts } from '@tapestry/explorerWords';
 import { relationshipPath } from '@tapestry/explorerAddress';
 import { sitsUnderText } from '@tapestry/explorerConcepts';
 import { typeCell, requiredWords, valuesFromParts } from '@tapestry/explorerConcept';
@@ -10,6 +10,7 @@ import { sentenceFor } from '@tapestry/explorerRelationship';
 import { markOf, reasonsOf, sentenceOf } from '@tapestry/explorerWord';
 import FailurePanel from './FailurePanel';
 import Mark from './Mark';
+import Parts from './Parts';
 import { Sentence } from './ValidationNodes';
 import { Status } from './Reading';
 import { FAILED, IN, READING, readAnswer } from './readAll';
@@ -59,13 +60,48 @@ function kindCaptionFor(summaryKind, target) {
       return WORDS.L9;
     case 'own-properties':
       return WORDS.X177[3];
+    case 'headers-concept':
+      return WORDS.K3.kind;
+    case 'headers-line':
+    case 'headers-self-instance':
+    case 'headers-count':
+      return null;
     default:
       return (target && target.roleCaption) || WORDS.X169[0];
   }
 }
 
+// The rows "Behind this line" of the picture "Concept headers only" (ADR tapestry-explorer-concept-headers-only/0001
+// Decision 5; B14): each relationship as its type, a link named L30 to its page, and its plain sentence (RT1 to RT4).
+function RouteRows({ rows, onFollow }) {
+  return (
+    <ul className="explorer-preview-join-list">
+      {rows.map((row, idx) => (
+        <li key={idx} className="explorer-preview-join-row">
+          <Link
+            to={relationshipPath(row.type, row.from.tapestryKey, row.to.tapestryKey)}
+            className="explorer-preview-row-link body-small mono"
+            aria-label={row.label}
+            onClick={onFollow}
+          >
+            {row.type}
+          </Link>
+          <p className="body-small"><Parts of={parts(row.template, row.values)} /></p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const HEADERS_KINDS = ['headers-concept', 'headers-line', 'headers-count', 'headers-self-instance'];
+
 /**
  * Right PreviewPanel (story tapestry-explorer-finish/1; ADR tapestry-explorer-finish/0001; design guide B14, B34).
+ * The picture "Concept headers only" adds four kinds (ADR tapestry-explorer-concept-headers-only/0001 Decision 5 and
+ * Amendment 2): a concept, with "Open" as a concept has it, its preview then X265's block, which comes from the
+ * picture's own answer and so stands whatever the concept's read does (B34); and a line, a count and X258, each with
+ * "Close" and no "Open" and no kind caption, as they are worked out and never stored. Its X184 opens `own-properties`
+ * with each property a link.
  */
 export default function PreviewPanel({ onReadStatus }) {
   const { preview, closePreview, layoutMode } = usePanels();
@@ -82,7 +118,7 @@ export default function PreviewPanel({ onReadStatus }) {
     const load = async () => {
       // Pre-populated picture joins, own properties, or complete concept/set/property rows load cleanly,
       // while word/non-word/relationship/picture-concept enrich via existing catalog GET endpoints.
-      if (sk === 'dashed-join' || sk === 'own-properties') {
+      if (sk === 'dashed-join' || sk === 'own-properties' || sk === 'headers-line' || sk === 'headers-count' || sk === 'headers-self-instance') {
         if (live) setState({ status: IN, data: preview, check: null });
         return;
       }
@@ -163,7 +199,7 @@ export default function PreviewPanel({ onReadStatus }) {
         return;
       }
 
-      if ((sk === 'concept' || sk === 'concept-no-superset') && !preview.row) {
+      if ((sk === 'concept' || sk === 'concept-no-superset' || sk === 'headers-concept') && !preview.row) {
         setState({ status: READING, data: preview, check: null });
         const { status, body } = await readAnswer(CONCEPTS_API, { concept: preview.key, counts: 'true', placement: 'true', pov: 'everyone' });
         if (!live) return;
@@ -211,11 +247,11 @@ export default function PreviewPanel({ onReadStatus }) {
   const cls = ['explorer-card', 'explorer-preview-panel', layoutMode.previewFloat && 'explorer-panel-floating'].filter(Boolean).join(' ');
 
   let openTarget = null;
-  if (summaryKind === 'concept' || summaryKind === 'concept-no-superset') {
+  if (summaryKind === 'concept' || summaryKind === 'concept-no-superset' || summaryKind === 'headers-concept') {
     openTarget = link({ concept: preview.key }, { name, route: preview.route === false ? false : undefined });
   } else if (summaryKind === 'relationship' && preview.relationship) {
     openTarget = link({ relationship: preview.relationship }, {});
-  } else if (summaryKind !== 'dashed-join' && summaryKind !== 'own-properties' && preview.key) {
+  } else if (summaryKind !== 'dashed-join' && summaryKind !== 'own-properties' && !HEADERS_KINDS.includes(summaryKind) && preview.key) {
     openTarget = link({ node: preview.key, from: preview.fromConceptKey || undefined }, { name, route: preview.route === false ? false : undefined });
   }
 
@@ -223,7 +259,7 @@ export default function PreviewPanel({ onReadStatus }) {
     <aside role="region" aria-label={name} className={cls}>
       <div className="explorer-panel-head">
         <div className="explorer-preview-title-wrap">
-          <p className="caption explorer-preview-kind">{kindCaptionFor(summaryKind, preview)}</p>
+          {kindCaptionFor(summaryKind, preview) && <p className="caption explorer-preview-kind">{kindCaptionFor(summaryKind, preview)}</p>}
           <h2 className="h4 explorer-preview-name">{name}</h2>
         </div>
         <button
@@ -262,7 +298,7 @@ export default function PreviewPanel({ onReadStatus }) {
             </div>
           )}
 
-          {summaryKind === 'concept' && (() => {
+          {(summaryKind === 'concept' || summaryKind === 'headers-concept') && (() => {
             const c = state.data;
             const singular = (c.names && c.names.singular) || c.name || WORDS.X84;
             const plural = (c.names && c.names.plural) || c.name || WORDS.X84;
@@ -404,11 +440,36 @@ export default function PreviewPanel({ onReadStatus }) {
             </ul>
           )}
 
+          {summaryKind === 'headers-line' && (
+            <div className="explorer-preview-fields">
+              <p className="body-small">{preview.sentence}</p>
+              <p className="body-small explorer-preview-label">{WORDS.X268}</p>
+              <RouteRows rows={preview.rows || []} onFollow={closePreview} />
+            </div>
+          )}
+
+          {summaryKind === 'headers-self-instance' && (
+            <RouteRows rows={preview.rows || []} onFollow={closePreview} />
+          )}
+
+          {summaryKind === 'headers-count' && (
+            <div className="explorer-preview-fields">
+              {preview.names && <p className="body-small">{preview.names}</p>}
+              <ul className="explorer-preview-join-list">
+                {(preview.concepts || []).map((c) => (
+                  <li key={c.key} className="explorer-preview-join-row">
+                    <Link {...link({ concept: c.key }, { name: c.name })} className="explorer-preview-row-link body-small" onClick={closePreview}>{c.name}</Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {summaryKind === 'own-properties' && (
             <ul className="explorer-preview-join-list">
               {(preview.items || []).map((item, idx) => (
                 <li key={idx} className="explorer-preview-join-row">
-                  <p className="body-small">{item.sentence}</p>
+                  <p className="body-small">{item.template ? <Parts of={parts(item.template, item.values)} /> : item.sentence}</p>
                   <Link
                     {...link({ node: item.key }, { name: item.name })}
                     className="explorer-preview-row-link body-small"
@@ -420,6 +481,37 @@ export default function PreviewPanel({ onReadStatus }) {
               ))}
             </ul>
           )}
+        </div>
+      )}
+
+      {summaryKind === 'headers-concept' && (
+        <div className="explorer-panel-body">
+          <div className="explorer-preview-fields explorer-headers-preview-lines">
+            <p className="body-small explorer-preview-label">{WORDS.X265[0]}</p>
+            {(preview.lines || []).length === 0 ? (
+              <p className="body-small">{WORDS.X266}</p>
+            ) : (
+              <ul className="explorer-preview-join-list">
+                {preview.lines.map((row) => (
+                  <li key={row.label} className="explorer-preview-join-row">
+                    <p className="caption explorer-preview-label">{row.label}</p>
+                    {row.count ? (
+                      <p className="body-small">{row.count}</p>
+                    ) : (
+                      <p className="body-small explorer-headers-preview-names">
+                        {row.concepts.map((c, i) => (
+                          <span key={c.key}>
+                            {i > 0 && ', '}
+                            <Link {...link({ concept: c.key }, { name: c.name })} className="explorer-link" onClick={closePreview}>{c.name}</Link>
+                          </span>
+                        ))}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       )}
 

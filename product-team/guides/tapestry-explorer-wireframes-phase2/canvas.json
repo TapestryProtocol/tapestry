@@ -146,6 +146,15 @@
       "w": 1440,
       "x": 0,
       "y": 4920
+    },
+    "SetsWorkspace.dc.html": {
+      "expand": "fill",
+      "h": 1300,
+      "is_interactive": true,
+      "title": "18 · A concept's sets workspace (thirteen states, Light, Dark and 760 px)",
+      "w": 1440,
+      "x": 4560,
+      "y": 4920
     }
   },
   "createdOnFiles": {
@@ -194,7 +203,8 @@
     "RenameDeleteConcept.dc.html",
     "EditWord.dc.html",
     "Properties.dc.html",
-    "FirmwareSafety.dc.html"
+    "FirmwareSafety.dc.html",
+    "SetsWorkspace.dc.html"
   ],
   "pages": [],
   "title": "Tapestry Explorer: changing the graph, the shared pieces"

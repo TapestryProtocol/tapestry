@@ -35,7 +35,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
 | X | every other string | X1 to X268, X270 to X282 | 5 |
-| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH353 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d), with CH354 to CH359 set aside for them. CH311 to CH319 stay free | 4.9 |
+| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH353 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d), with CH354 to CH359 set aside for them; CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps. CH311 to CH319 and CH360 to CH399 stay free | 4.9 |
 | L | thirty more strings, numbered on their own: sixteen accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L30 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
 | B | words that a behavior of the design guide holds, with no row in a table of strings. A B id has the number of that behavior | B1, B13, B24, B27, B34 | 6.1, 6.2, 6.3, 6.5, 6.6 |
@@ -993,6 +993,105 @@ The seven sentences that say only reinstalling firmware, or a change to the firm
 | CH351 | story 4: the restore's filled button; then while it restores | "Restore {name}" · "Restoring {name}…" | as CH349 |
 | CH352 | story 4: after CH351 | "Keep this version" | none |
 | CH353 | story 4: the toast after a restore, followed by "Close" (CH64), whose accessible name is the second string | "**Restored.** {name} is the firmware's version again." · "Close the notice that {name} was restored" | as CH349 |
+
+**A concept's sets workspace** (2026-12-20, story c of the epic A12.16, Loom A12.16.c, for its stories d to g, Loom A12.16.d to A12.16.g). Design addition, for the owner's review. The design guide's subsection "A concept's sets workspace (A12.16)" says where each stands. The epic keeps CH400 to CH499: this story takes CH400 to CH453, and CH454 to CH499 stay kept for the epic's later stories. On the screens, dog, its sets, its elements and the concepts service dog and sheepdog are samples. The concept relationship type is real; its sets "core relationship types", "class relationship types" and "my relationship types" and its elements are samples, as on the drawing FirmwareSafety. The concept word is real; the sets the drawing shows under it, and its count of elements read, are samples.
+
+The workspace's lock sentences for firmware (CH440, CH441 and the first form of CH450) are this epic's own. Each holds whether firmware safety is on or off. After one, the owner gets "Open firmware safety" (CH330) and an admin gets CH331, as after the lock sentences of firmware safety.
+
+{key} is "⌘" on a Mac and "Ctrl" elsewhere. {alt} is "⌥" on a Mac and "Alt" elsewhere. A count of one takes the singular, as W6 does: "1 element", "1 tag".
+
+**The view switch and the tree**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH400 | the head of a concept's Sets tab, at its left: the label, then two links in the look of a choice button, the current one pressed; then the group's accessible name | "Show the sets as" · "Tree" · "Table" · "Views of the sets of {concept}" | {concept}: the concept whose page this is. Real: relationship type |
+| CH401 | the tree card: its title; its caption; then, for a reader who sees change controls on this concept, the caption's second sentence | "Sets" · "The sets of the concept **{concept}**, as the graph nests them. Select a set to list its elements. {key}-click another set, or press its ∩, to list the elements every selected set holds." · "Drag an element onto a set to add it there. Hold {alt} as you drop to move it out of the selected set." | as CH400 |
+| CH402 | the row under the superset's row: a filter, not a set | "No set but the superset" | none |
+| CH403 | under the name of a set with more than one parent, in each place the tree draws it: one other parent; two; more | "also inside {other}" · "also inside {other} and {second}" · "also inside {other} and {n} more" | {other}, {second}: the names of the set's other parents, A to Z. {n}: the count past the first |
+| CH404 | under the name of a set that already stands above it on its path, which the tree does not open again; then the row's accessible description | "a loop: already above" · "{set} already stands above this row, so the tree does not open {set} again." | {set}: the row's set |
+| CH405 | a row's count: its hint, on pointing at the row or moving focus to its name, and the end of the row's accessible name. For a set with sets below it; a set with none; the superset's row; the no-set row | "{d} directly in {set}, {t} with the sets below" · "{d} directly in {set}" · "{t} elements of **{concept}**" · "{t} elements of no set but the superset" | {d}: the elements directly in the set. {t}: the elements in it and in every set below it, each counted once. {concept}: as CH400 |
+| CH406 | under the name of another concept's superset that the concept's class thread reaches: the caption; then a link 44 px high that opens that concept's sets workspace | "the superset of **{other}**" · "Open {other}" | {other}: that concept's name. Sample: service dog |
+| CH407 | the selection control at the right end of each set row (not the superset's row or the no-set row): its visible text; then its accessible name, which keeps its words and says pressed or not | "∩" · "Also select {set}" | as CH404 |
+| CH408 | the disclosure triangle of a set row with sets below it: its accessible name while closed, then while open | "Show the sets inside {set}" · "Hide the sets inside {set}" | as CH404 |
+| CH409 | under the superset's row and the no-set row, when no set stands below the superset. For a reader who sees change controls, "New set" (CH10) follows | "The concept **{concept}** has no sets below its superset yet." | as CH400 |
+| CH410 | a strip in the tree card, for a reader who sees change controls, when the Explorer could not read which concept each set is a set of. "Try again" (X33) follows | "The Explorer could not read which concept each set is a set of, so it offers no change on this tab until it can." | none |
+| CH411 | under 1024 px, the tree card's text control at the right end of its head: while the tree shows, then while it is folded away | "Hide the sets" · "Show the sets" | none |
+
+**The list**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH412 | the list card's title, by what is selected: the superset; one set; several sets, in the order the reader selected them; the no-set row | "Every element of **{concept}**" · "{set}" · "{set} ∩ {set} ∩ …" · "Elements of no set but the superset" | {set}: each selected set's name. {concept}: as CH400 |
+| CH413 | under the title: the count, then one sentence by what is selected (none for the superset) | "{n} elements" · "The elements of {set}, directly or through a set below it." · "The elements that every selected set holds, directly or through a set below it." · "The elements of **{concept}** that no set below its superset holds." | {n}: the rows of the result |
+| CH414 | the bar of selected sets, with two sets or more selected: its label; each set's tag, whose × (CH418's visible text) takes the set out of the selection, with this accessible name; then the text control that selects the superset again, with its accessible name | "Selected" · "Take {set} out of the selection" · "Clear" · "Clear the selection" | as CH412 |
+| CH415 | a selection that holds no element: the title; then the sentence for one set; for several sets, followed by "Clear" (CH414); for the no-set row. A concept with no elements reads X107 and X108 | "No elements here" · "No word is an element of {set}, directly or through a set below it." · "No word is an element of every selected set." · "Every element of **{concept}** is an element of a set below its superset." | as CH412 |
+| CH416 | under the reading caption (X85, "Reading the elements of the concept **{concept}**…"), while the list reads its second page and later | "{m} elements read so far" | {m}: the elements read |
+| CH417 | a strip over the list when a later page could not be read, with "Try again" (X33). The rows read so far stay, and the tree's counts read "Not counted" (X40) | "The Explorer could not read every element of **{concept}**. The list shows the first {m}." | as CH416 |
+
+**An element's row, and its changes**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH418 | a set tag's take-out control, for a reader who sees change controls: its visible text; then its accessible name | "×" · "Take {name} out of {set}" | {name}: the element's name. {set}: the tag's set. Sample: Max, working dogs |
+| CH419 | a set tag's name, a button that selects that set: its accessible name | "Select {set}" | as CH418 |
+| CH420 | an element's row, for a reader who sees change controls, while one of this concept's sets does not hold the element directly: the visible text; then the accessible name | "Add to a set…" · "Add {name} to a set" | as CH418 |
+| CH421 | an element's row, for a reader who sees change controls, while one set is selected and holds the element directly; then while the superset's row or the no-set row is selected and the superset holds the element directly. Its accessible name is CH127, with the superset's name as {set} in the second case | "Move out of {set}…" · "Move into a set…" | {set}: the selected set |
+| CH422 | a line under the row while its change goes. The row's controls take `aria-disabled` until the answer | "Adding {name} to {set}…" · "Moving {name} to {to}…" · "Taking {name} out of {set}…" | {to}: the set chosen. Else as CH418 |
+| CH423 | the caption of the add's chooser | "The sets of the concept **{concept}** that {name} is not directly in." | as CH418 |
+| CH424 | the move's chooser: its caption while it reads where the element can move; its caption; its failed read, with "Try again" (X33) | "Checking where {name} can move…" · "The superset and sets of the concept **{concept}** that {name} can move to from {set}. Sets that would refuse the move are not here." · "The Explorer could not check where {name} can move." | as CH421 |
+| CH425 | either chooser, when its filter matches nothing | "No set in this list has a name that matches {words}." | {words}: what the reader typed |
+| CH426 | the take-out's confirm card, under the row: its title | "Take {name} out of {set}?" | as CH418 |
+| CH427 | the sentence over the card's list; a row for each other set the element leaves; a row for each concept it leaves | "Taking {name} out of {set} also takes {name} out of:" · "{set}" · "the concept **{concept}**" | the rows come from the dry run of `remove-from-concept`: its links, then the concepts it leaves |
+| CH428 | after the list, when the element leaves a concept and held values for it besides its name and slug: several fields; one field | "{name}'s values for **{concept}** in {fields} go with it. The change entry keeps them." · "{name}'s value for **{concept}** in {field} goes with it. The change entry keeps that value." | {fields}: the field names in mono, joined by "and". Sample: breed |
+| CH429 | under the list | "Nothing else changes." | none. The list above names everything that goes |
+| CH430 | the card's filled button; the same while the take-out goes; the text control after it | "Take {name} out of {set}" · "Taking {name} out of {set}…" · "Keep {name} in {set}" | as CH418 |
+
+**Saved, and nothing changed**
+
+The workspace's moves take CH132 and CH133. A new set takes CH106 and CH107.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH431 | the toast after an add, followed by "See the change" (CH34) and "Close" (CH64) | "**Saved.** {name} is now an element of {set}." | as CH418 |
+| CH432 | the toast after an {alt}-drop that could not move, so added, followed by CH34 and CH64 | "**Saved.** {name} is now an element of {set}. It was added, not moved: a move needs one selected set that {name} is directly in." | as CH418 |
+| CH433 | the toast when the set already held the element (`already-element`), followed by "Close" (CH64) with the accessible name CH240 | "Nothing changed. {name} is already an element of {set}." | as CH418 |
+| CH434 | the toast after a take-out, followed by CH34 and CH64: the one set; with the other sets it left; then, after either, when the element left a concept. CH238 follows when values went with it | "**Saved.** {name} is no longer an element of {set}." · "**Saved.** {name} is no longer an element of {set} or of {sets}." · "{name} is no longer an element of **{concept}** either." | {sets}: the other sets' names, joined by "and"; past three, the first three and "{n} more sets" |
+| CH435 | the toast when the set already did not hold the element (`already-removed`), followed by "Close" (CH64) with the accessible name CH240 | "Nothing changed. {name} was already not an element of {set}." | as CH418 |
+
+**Refused**
+
+A refusal stands in a failure panel under the row, with the role `alert`. A move's panel takes the title CH134. A refusal for `protected-concept` takes CH47's sentence; the Explorer not reaching the graph, CH52 with "Try again" (X33); any other code, CH54 with CH53. Each stands under the panel's own title.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH436 | the panel's title: a take-out; an add | "{name} is still an element of {set}" · "{name} is not added to {set}" | as CH418 |
+| CH437 | a take-out, `last-concept`, followed by "Open {name}" (CH36) | "Taking {name} out of {set} would leave {name} in no concept, and every word must be an element of at least one concept. Add {name} to another concept on its page first." | as CH418 |
+| CH438 | a take-out, `other-concept`, followed by "Open {other}" (CH406's second form) | "Taking {name} out of {set} would also take {name} out of the concept **{other}**, which reaches {name} through {start}. Take {name} out of **{other}** on its own Sets tab, or change where {start} sits from the Table view." | {other}: the concept the refusal names. {start}: the set it names. Sample: sheepdog, herding dogs |
+| CH439 | a take-out or a move, `author-claim` | "{author}'s letter puts {name} in {set}, so the next read of that letter would put {name} back." | {author}: as CH121 |
+| CH440 | a take-out, `firmware-membership`. "Open firmware safety" (CH330) follows for the owner, CH331 for an admin, and CH340 when the element's tag showed a take-out control | "Firmware puts {name} in {set}, so {name} leaves {set} only while firmware safety is off." | as CH418 |
+| CH441 | a move, `firmware-membership`. As CH440 | "Firmware puts {name} in {set}, so {name} moves out of {set} only while firmware safety is off." | as CH418 |
+| CH442 | a move, `not-in-from`. The list reads the graph again | "{name} is no longer directly in {set}: another change came first. The list now shows where {name} is." | as CH421 |
+| CH443 | a move, `same-set` | "{name} would leave {set} for {set}, so nothing moves." | as CH421 |
+| CH444 | a move, `leaves-concept`, followed by CH446 | "Moving {name} from {set} to {to} would take {name} out of the concept **{other}**. To keep {name} in **{other}**, add {name} to {to} instead." | {to}: the set chosen. {other}: the concept the refusal names |
+| CH445 | a move, `joins-concept`, followed by CH446 | "Moving {name} to {to} would make {name} an element of the concept **{other}** too, and a move keeps the concepts {name} is an element of. Add {name} to {to} instead." | as CH444 |
+| CH446 | the way on of CH444 and CH445: a text control that sends the add | "Add {name} to {to}" | as CH444 |
+| CH447 | a move, `properties-set` | "{set} holds the properties of the concept **{concept}**. What {set} holds changes only when a property of **{concept}** is added or deleted, on its Properties tab." | {concept}: the concept whose properties the set holds |
+| CH448 | an add, `invalid-fields` or `value-not-allowed`, followed by "Open {name}" (CH36) | "{name} does not fit the JSON Schema of the concept **{concept}**: {n} of its fields need a change. Change them on {name}'s page, then add {name} to {set} again." · for one: "{name} does not fit the JSON Schema of the concept **{concept}**: 1 of its fields needs a change. Change it on {name}'s page, then add {name} to {set} again." | {n}: the problems the refusal lists |
+| CH449 | an add, `no-schema` | "The JSON Schema of the concept **{concept}** is missing or cannot be read, so the graph cannot check {name} against it. Nothing changed." | as CH423 |
+
+**Locked memberships**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH450 | the hint of a set tag with no take-out control, or with no move while its set is the selected set, on pointing at the tag's name or moving focus to it; also its accessible description. One sentence for the take-out, then one for the move when its reason differs. By reason: `firmware-membership`; `author-claim`; `last-concept`; `properties-set`; a set of another concept; any other reason, for a take-out, then for a move | "Firmware puts {name} in {set}, so {name} leaves or moves out of {set} only while firmware safety is off." · "Another author's letter puts {name} in {set}, so the next read of that letter would put {name} back." · "Taking {name} out of {set} would leave {name} in no concept, so {name} stays in {set}." · "{set} holds the properties of a concept, so {name} does not move out of {set}." · "{set} is a set of the concept **{other}**. Change what {set} holds on the Sets tab of **{other}**." · "The graph refuses every take-out of {name} from {set}." · "The graph refuses every move of {name} out of {set}." | as CH418. {other}: as CH406 |
+| CH451 | one line over the list, under CH413: while the result holds a tag with no take-out control because firmware put the element in its set, followed by "Open firmware safety" (CH330) for the owner, or CH331 for an admin; then, while the result holds any tag with no take-out control | "{n} tags in this list name a set that firmware put the element in. Those tags have no ×: firmware's own memberships change only while firmware safety is off." · "A tag with no × says why when you point at it or move focus to it." | {n}: the tags of the result whose lock is firmware's, whatever the name filter shows |
+| CH452 | one line under the view switch, across both cards, when every add to the concept is refused: `reserved-key`; `made-elsewhere`; `no-superset` | "The graph keeps the elements of **{concept}** itself, so this workspace only reads." · "Other changes of the graph make the elements of **{concept}**, so no element is added here." · "The concept **{concept}** has no superset, so no element can be added to it." | as CH400 |
+
+**Drag and drop**
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH453 | the drag line at the top of the tree card while an element is dragged: a drop adds; with {alt} held, a drop moves; {alt} held with no single selected set that holds the element directly; over the superset's row with no {alt}; the read of where it can move failed. Then, after the first or the third form, when a row takes no drop; after the second form. While the read of where it can move goes, the line reads CH424's first form | "Drop on a set to add {name} to it." · "Drop on a set to move {name} out of {set}." · "Drop on a set to add {name} to it. A move needs one selected set that {name} is directly in." · "A drop on the superset changes nothing. Hold {alt} as you drop to move {name} up to it." · "The Explorer could not check where {name} can move, so a move may be refused." · "Sets in muted text take no drop." · "{set} itself and the sets in muted text take no drop." | {set}: the selected set, or the superset. Else as CH418 |
 
 ## 5. The strings table (X, L)
 
