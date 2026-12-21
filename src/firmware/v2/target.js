@@ -7,6 +7,8 @@
  *                               links: [{ from, by, type, to, weft }] }, from, by and to being keys, weft the file's name or null
  *                               held is a Map from the key of each node the graph holds already to its address, and only
  *                               the Set of keys to answer nodes for; links are answered for every triple
+ *   nameOf(contents)            what the app calls a node: its name, or its sym where the file gives it no name, as fibercode's
+ *                               ops weft does for the blanks of an operation; null with neither
  *   CONTENTS                    the node properties that hold a node's contents, word for word
  *
  * A node's tapestryKey is its key in the whole concept graph ("99004", "nostr#200000"), and its contents are its
@@ -22,6 +24,7 @@ const dtag = require('../../lib/dtag');
 const CN = require('../../lib/conceptNames');
 
 const CONTENTS = Object.freeze(['alias', 'layer', 'name', 'plural', 'slug', 'sym', 'url', 'verb']);
+const nameOf = (c) => [c.name, c.sym].find((x) => typeof x === 'string' && x.trim()) || null;
 /** The warp's keys for what this file reads the structure by: the same numbers rules.dl names. */
 const N = Object.freeze({ RELATIONSHIP_TYPE: '99001', HAS_ELEMENT: '99004', INITIATION: '99005', VALIDATES: '99006', PROPAGATION: '99007', WORD: '99019', PROPERTY: '99022', GRAPH_RULE: '99091' });
 
@@ -57,7 +60,7 @@ function shape(nodes, triples) {
 
 /** A concept's names. A slug in the file is the concept's address, its slug and its key; its name stays the file's. */
 function namesOf(c) {
-  const names = CN.deriveAllNames(c.name, c.plural || `${c.name}s`);
+  const names = CN.deriveAllNames(nameOf(c), c.plural || `${nameOf(c)}s`);
   if (c.slug) {
     names.oSlugs.singular = c.slug;
     names.oKeys.singular = CN.toKeyName(c.slug.replace(/-/g, ' '));
@@ -111,21 +114,21 @@ function buildTarget({ woven, ta, held = new Map(), only = null }) {
     if (only && !only.has(n)) continue;
     const base = made.get(n);
     const reached = [...S.conceptsOf.get(n)].filter((x) => x !== N.WORD);
-    const json = base ? JSON.parse(JSON.stringify(base.json)) : { word: { slug: dtag.slug(c.slug || c.name), name: c.name, title: CN.toTitleName(c.name), wordTypes: [] } };
-    json.word.name = c.name;
+    const json = base ? JSON.parse(JSON.stringify(base.json)) : { word: { slug: dtag.slug(c.slug || nameOf(c)), name: nameOf(c), title: CN.toTitleName(nameOf(c)), wordTypes: [] } };
+    json.word.name = nameOf(c);
     json.word.wordTypes = [...new Set(['word', ...reached.map((x) => concepts.get(x).key)])];
     for (const x of reached) {
       const key = concepts.get(x).key;
-      if (!json[key]) json[key] = { name: c.name, slug: json.word.slug };
+      if (!json[key]) json[key] = { name: nameOf(c), slug: json.word.slug };
     }
     if (reached.includes(N.RELATIONSHIP_TYPE)) {
       const kernel = KERNEL.types.find((t) => t.alias === c.alias);
-      json.relationshipType = { slug: kernel ? kernel.slug : c.alias, alias: c.alias, name: c.name, category: kernel ? kernel.category : null };
+      json.relationshipType = { slug: kernel ? kernel.slug : c.alias, alias: c.alias, name: nameOf(c), category: kernel ? kernel.category : null };
     }
-    if (reached.includes(N.PROPERTY)) json.property = { key: c.name, title: CN.toTitleName(c.name), type: 'string' };
+    if (reached.includes(N.PROPERTY)) json.property = { key: nameOf(c), title: CN.toTitleName(nameOf(c)), type: 'string' };
     if (reached.includes(N.GRAPH_RULE)) {
-      const numbered = /^R(\d+)$/.exec(c.name);
-      json.graphRule = { name: numbered ? c.name.toLowerCase() : dtag.slug(c.name), ...(numbered ? { number: Number(numbered[1]) } : {}), status: 'enforced' };
+      const numbered = /^R(\d+)$/.exec(nameOf(c));
+      json.graphRule = { name: numbered ? nameOf(c).toLowerCase() : dtag.slug(nameOf(c)), ...(numbered ? { number: Number(numbered[1]) } : {}), status: 'enforced' };
     }
     const labels = base ? [...base.labels] : ['ListItem'];
     if (!base && S.sets.has(n)) labels.push('Set');
@@ -134,12 +137,12 @@ function buildTarget({ woven, ta, held = new Map(), only = null }) {
     let uuid;
     if (base) {
       ({ uuid } = base);
-      tags = base.tags.map((t) => (t[0] === 'json' ? ['json', JSON.stringify(json)] : t[0] === 'name' ? ['name', c.name] : t));
+      tags = base.tags.map((t) => (t[0] === 'json' ? ['json', JSON.stringify(json)] : t[0] === 'name' ? ['name', nameOf(c)] : t));
     } else {
-      const d = `${dtag.slug(c.alias ? c.alias.replace(/_/g, ' ') : c.name)}-${n.replace('#', '-')}`; // the key: two nodes can share a name
+      const d = `${dtag.slug(c.alias ? c.alias.replace(/_/g, ' ') : nameOf(c))}-${n.replace('#', '-')}`; // the key: two nodes can share a name
       uuid = `39999:${ta}:${d}`;
       const direct = [...S.directly.get(n)].filter((x) => x !== N.WORD);
-      tags = [['d', d], ['name', c.name], ...(direct.length ? direct : reached).map((x) => ['z', concepts.get(x).header]), ['json', JSON.stringify(json)]];
+      tags = [['d', d], ['name', nameOf(c)], ...(direct.length ? direct : reached).map((x) => ['z', concepts.get(x).header]), ['json', JSON.stringify(json)]];
     }
     out.push({ key: n, weft: weftOf.get(n), uuid, kind: base ? base.kind : 39999, labels, contents: c, tags });
   }
@@ -149,4 +152,4 @@ function buildTarget({ woven, ta, held = new Map(), only = null }) {
   return { nodes: out, links: triples.map(({ a, b, c, weft }) => ({ from: a, by: b, type: alias(b), to: c, weft })) };
 }
 
-module.exports = { CONTENTS, NUMBERS: N, buildTarget };
+module.exports = { CONTENTS, NUMBERS: N, nameOf, buildTarget };

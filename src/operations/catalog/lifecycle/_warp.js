@@ -25,12 +25,13 @@
  *   held(read)                        how many nodes the graph holds, its counters apart, and some of their labels
  *
  * Each node and link written from a file is marked with the file's sha256: `warp` for the warp's, and `weft` for a weft's.
- * The `warp` mark is how the app tells firmware from the instance's own (src/lib/installedFirmware.js), and both are how
+ * A node the file gives no name has no `name` property, so the file comes back as it was; its tapestryValue is what the
+ * app calls it (nameOf). The `warp` mark is how the app tells firmware from the instance's own (src/lib/installedFirmware.js), and both are how
  * export-warp finds what came from a file. A later version of a weft marks only what it added. The files themselves are
  * on the change entries of their loads, as weftName, weftVersion, weftSha256 and weftText: a new weft is woven with them.
  */
 
-const { CONTENTS } = require('../../../firmware/v2/target');
+const { CONTENTS, nameOf } = require('../../../firmware/v2/target');
 const { tagRows } = require('../graph/_eventless');
 const { keyNode, COUNTER, LOCAL } = require('../../../lib/tapestry-key-cypher');
 
@@ -57,7 +58,7 @@ async function write(tx, target, { sums, at }) {
   };
   // Labels and types go into the statement's text, so each is checked as a plain name first.
   for (const [labels, nodes] of group(target.nodes, (n) => n.labels.map(plain).join(':'))) {
-    const rows = nodes.map((n) => ({ ...n.contents, uuid: n.uuid, kind: n.kind, tapestryKey: n.key, tapestryValue: n.contents.name, pubkey: n.uuid.split(':')[1], created_at: createdAt, [markOf(n.weft)]: sums.get(n.weft) }));
+    const rows = nodes.map((n) => ({ ...n.contents, uuid: n.uuid, kind: n.kind, tapestryKey: n.key, tapestryValue: nameOf(n.contents), pubkey: n.uuid.split(':')[1], created_at: createdAt, [markOf(n.weft)]: sums.get(n.weft) }));
     const { rows: out } = await tx.run(
       `UNWIND $rows AS row CREATE (n:${labels}:TapestryNode) SET n = row
        ${keyNode('n')}

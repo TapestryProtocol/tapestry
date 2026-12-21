@@ -1,6 +1,6 @@
 # Fibercode, vendored: don't edit it here
 
-Copies from `github.com/vcavallo/fibercode`, at the same paths: the wefts from commit `d3c5751fbd56259c24f073caf4899a55309421ee` (pull request 5), the rest from `6484fcbe283746b58817f5fc4c78f018c8fcacdc`. Change them in fibercode, then copy them here again and record the new commit and sums here and in `../fibercode.js`. `test/operations/checkwire.test.js` fails when a sum differs.
+Copies from `github.com/vcavallo/fibercode`, at the same paths: the wefts from commit `d3c5751fbd56259c24f073caf4899a55309421ee` (pull request 5, merged), the rest from `6484fcbe283746b58817f5fc4c78f018c8fcacdc`. Change them in fibercode, then copy them here again and record the new commit and sums here and in `../fibercode.js`. `test/operations/checkwire.test.js` fails when a sum differs.
 
 | File | What it is | sha256 |
 |---|---|---|

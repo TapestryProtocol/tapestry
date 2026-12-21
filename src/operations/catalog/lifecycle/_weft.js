@@ -60,8 +60,9 @@ async function orRefuse(work, r, says) {
 
 /** Why a node of the weft can't be a node of the app's, or null. */
 function oddNode(contents) {
-  const { CONTENTS } = require('../../../firmware/v2/target');
-  if (typeof contents.name !== 'string' || !contents.name.trim()) return 'has no name';
+  const { CONTENTS, nameOf } = require('../../../firmware/v2/target');
+  if (contents.name !== undefined && (typeof contents.name !== 'string' || !contents.name.trim())) return 'has an empty name';
+  if (!nameOf(contents)) return 'has no name and no sym to call it by';
   const odd = Object.keys(contents).filter((k) => !CONTENTS.includes(k) || typeof contents[k] !== 'string');
   if (odd.length) return `holds ${odd.join(', ')}, which the app has no property for`;
   if (contents.alias !== undefined && !ALIAS.test(contents.alias)) return `has the alias ${JSON.stringify(contents.alias)}, which isn't a link type's name: capitals, digits and underscores, up to 64`;
@@ -124,6 +125,7 @@ async function localFits(read, file, added) {
 }
 
 async function planLoad(read, text) {
+  const { nameOf } = require('../../../firmware/v2/target');
   const fibercode = require('../../../firmware/v2/fibercode');
   const W = require('./_warp');
   const CW = require('../../checkwire');
@@ -154,7 +156,7 @@ async function planLoad(read, text) {
   const ends = [...new Set(triples.flatMap((t) => [t.a, t.b, t.c]))].filter((k) => !added.has(k));
   const held = new Map((await read(HELD, { keys: ends })).map((r) => [r.key, r.alias]));
   const gone = ends.filter((k) => !held.has(k));
-  if (gone.length) throw no(MISSING_NODE, `${name} links to ${some(gone.map((k) => `${k} (${contents.get(k).name})`))}, deleted from this graph since.`);
+  if (gone.length) throw no(MISSING_NODE, `${name} links to ${some(gone.map((k) => `${k} (${nameOf(contents.get(k))})`))}, deleted from this graph since.`);
   const T = require('../../rules/relationship-type-allowed');
   const declared = new Map((await T.declarations(read, T.conceptHandle())).elements.filter((e) => e.alias).map((e) => [e.alias, e.key]));
   const aliasOf = new Map([...held, ...[...declared].map(([alias, key]) => [key, alias])]);
@@ -168,7 +170,7 @@ async function planLoad(read, text) {
   }
   if (taken.length) throw no(ALIAS_TAKEN, `${name} declares the link type ${some(taken)}. Two link types of one name can't be told apart in the graph.`);
   const nameless = [...new Set(triples.map((t) => t.b))].filter((k) => !aliasOf.get(k));
-  if (nameless.length) throw no(BAD_WEFT, `${name} draws links of the type ${some(nameless.map((k) => `${k} (${contents.get(k).name})`))}, which has no alias, so the link has no name in the graph.`);
+  if (nameless.length) throw no(BAD_WEFT, `${name} draws links of the type ${some(nameless.map((k) => `${k} (${nameOf(contents.get(k))})`))}, which has no alias, so the link has no name in the graph.`);
 
   const address = new Map((await read(ADDRESSES, { headers: `39998:${ta}:`, items: `39999:${ta}:` })).map((r) => [r.key, r.uuid]));
   const target = require('../../../firmware/v2/target').buildTarget({ woven: { nodes: woven.nodes, triples: woven.triples }, ta, held: address, only: added });
@@ -178,7 +180,7 @@ async function planLoad(read, text) {
   if (!watch) throw no(NOT_SEEDED, "The graph lacks nodes the firmware's rules name, so a weft can't be checked against it.");
   const there2 = new Set(watch.before.triples);
   const fresh = triples.filter((t) => !there2.has(JSON.stringify([t.a, t.b, t.c])));
-  const foreseen = await CW.foresee(watch, { nodes: target.nodes.map((n) => ({ key: n.key, name: n.contents.name })), triples: fresh.map((t) => [t.a, t.b, t.c]) });
+  const foreseen = await CW.foresee(watch, { nodes: target.nodes.map((n) => ({ key: n.key, name: nameOf(n.contents) })), triples: fresh.map((t) => [t.a, t.b, t.c]) });
   const sha256 = fibercode.sha256(text);
   return {
     weft: file.weft, sha256, was, text, relabelled, watch, foreseen,

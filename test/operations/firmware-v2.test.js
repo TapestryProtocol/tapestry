@@ -42,6 +42,7 @@
  *        it is loaded and where it was made; loaded back here it is already present
  *   FV29 an empty tapestry is a file with no node, one named as a loaded weft gets another name, and it only grows
  *   FV30 what a tapestry's nodes link to and it doesn't hold is told, and is not in its file
+ *   FV41 a node with a sym and no name is called by its sym, and its file comes back with no name; one with neither is refused
  *   FV40 meaning, nostr or app from before json, wot and neo4j were split off them is refused, and so is one of those three
  *        where such a draft is loaded
  *   FV21 only the owner loads; an admin sees the list; on firmware v1 both say so
@@ -359,6 +360,25 @@ test('FV40 meaning, nostr or app from before the split is refused, and so is jso
   const held = JSON.parse(JSON.stringify(state));
   held.nodes.find((n) => n.props.weftName === 'meaning').props.weftText = old;
   F.refused(v2(held, [load('json', CARRIED[1].text)]), 'json', 409, 'draft-weft');
+});
+
+test('FV41 a node with no name is called by its sym, and its file comes back as it was', () => {
+  const nameless = DOGS.replace('"name":"Rex"', '"sym":"rex"');
+  assert(nameless !== DOGS, 'Rex lost his name');
+  const { state } = seeded();
+  const a = v2(state, [
+    load('preview', nameless, '?dryRun=true'), load('dogs', nameless), wire, at('node', 'GET', 'graph/describe-node?node=dogs%23100008'),
+    at('told', 'POST', 'graph/update-node', { node: 'dogs#100008', description: 'A good dog' }), out('same', 'dogs'),
+    at('rename', 'POST', 'graph/update-node', { node: 'dogs#100008', name: 'Rexie' }), out('named', 'dogs'),
+  ]);
+  assert(F.data(a, 'preview').tight === true && F.data(a, 'dogs').nodes === 11 && F.data(a, 'wire').tight === true, show(F.data(a, 'dogs')));
+  assert(show(F.data(a, 'node')).includes('"name":"rex"'), show(F.data(a, 'node')));
+  F.data(a, 'told');
+  assert(F.data(a, 'same').text === nameless && F.data(a, 'same').changed === false, F.data(a, 'same').text);
+  F.data(a, 'rename');
+  assert(F.data(a, 'named').text.includes('{"name":"Rexie","sym":"rex"}'), 'a name given here is its name');
+  const b = v2(state, [load('bare', DOGS.replace('"name":"Rex"', '"plural":"rexes"')), load('empty', DOGS.replace('"name":"Rex"', '"name":" ","sym":"rex"'))]);
+  for (const id of ['bare', 'empty']) assert(/Node 100008 has (no|an empty) name/.test(F.refused(b, id, 400, 'bad-weft').error), id);
 });
 
 test('FV19 a weft that would break a rule shows it first, and is kept only when accepted', () => {
