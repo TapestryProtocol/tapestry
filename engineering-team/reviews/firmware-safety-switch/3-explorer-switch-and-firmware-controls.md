@@ -879,3 +879,70 @@ None.
 - **Round 3's findings:** 18 resolved; 19 resolved, with one clause left (21).
 - **New:** two nits, 20 and 21. Neither blocks.
 - **The story's Status stays Done.** For the owner at this gate, as round 3 said: Amendment 2 and the deviations 1 to 4. Finding 20 is a reading of item 2 that is the owner's to make too.
+
+## Round 5
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-20
+**Diff:** `git diff 2b1dc1b8b..fa33e7104`, without this file: two commits, 5 files, +111 −9.
+- b1e763e63, tests: SS9 and PS-P12 (nit 20); the test plan's round 2 paragraph (nit 21), and a "round 4" section.
+- bcf664296, code: PropertiesTable drops `held` on the controls' return only while the phase is `deleting`. SetsTable keeps by the card's key, drops it on `removable`'s return only while `sending`, and returns early for a card already kept.
+
+### What I ran
+
+Same rules as rounds 1 to 4: no `npm test`, every run through `safe-run-in.sh` in `copy-review5`, and probes and bites in `scratchpad/review-c5/`.
+- **The copy matched the worktree** (`diff -rq` over `ui/src`, `test`, `src`, `engineering-team`, `product-team/guides`, `scripts`) before the runs and after them. The brief's patch matched the git range.
+- **Suites:** sets-change 25 of 25, properties 39 of 39, rename-delete-concept 37 of 37, delete-node 21 of 21.
+- **Bites**, each file restored and compared byte for byte:
+  - S1, SetsTable as at 2b1dc1b8b: SS9 fails alone (24 of 25). P1, PropertiesTable as at 2b1dc1b8b: PS-P12 fails alone (38 of 39). Each fails at the panel ("got null"), as the "EXPECTED NOW" notes say.
+  - S2, `kept` dropped on every return, and S3, no early return for a card already kept: SS9 fails. P2, `held` never dropped: PS-P11 fails.
+- **Round 4's probes**, run again against this copy: alias's R closes; Rp stays on all three cards; H, HD and L as round 4 records.
+- **New probes** (table below). A retry's answer is held, so the page draws the delete going out first.
+- **Not run:** the scoped gate (the brief's worktree run: `Overall: PASS — 5252 passed, 0 failed, 21 skipped across 355 suites`, record `tmp/gate-runs/20261221T032854Z-89659-e206.json`); harness-lint (the copy has no `.git`; the brief reports it clean); Playwright's suite.
+
+### Probes (round 5)
+
+| Probe | Path | Now | At 2b1dc1b8b |
+|---|---|---|---|
+| K | firmware breeds: a held 500, kept; off; open working dogs' card; open firmware breeds' again (a new dry run, asking to confirm); on | The card stays, "Delete firmware breeds" drawn, its control gone | Closes |
+| K2 | As K, working dogs' card opened while safety is on | Stays | Closes |
+| KC, E | As K, with Esc on working dogs' card; or Esc on the kept card, then open it again | Closes | |
+| T, set and alias | A held 500, kept; off; Try again, its 500 met with the control drawn; on | Stays, with the 500's panel | Closes |
+| T, concept | The same | Closes | |
+| R, H, L, set | As round 4's alias R, H and L | As Amendment 2 says | |
+| W, alias | A 500 met with the control drawn; Try again; on while the retry is out | The card closes, its delete out | The same |
+| W, set and concept | The same | The card stays; the answer's panel stands | |
+
+### Round 4's findings
+
+- **Nit 20: resolved on the paths round 4 traced.** SS9 and PS-P12 pin it, and each fails with its fix out (S1, P1).
+- **Nit 21: resolved.** RS8, RS9, DS5, DS6, SS6, SS7, SS8, PS-P8 and PS-P9 each check that the control has gone before asserting on the card. PS-P10 asserts the close itself. The round 4 section's claims match S1 and P1.
+
+### Findings
+
+#### Blocking
+
+22. **SetsTable keeps a stale key when another set's card opens** (`ui/src/pages/explorer/SetsTable.jsx:198-202`).
+    - With the control drawn, the effect drops `kept` only while `sending`. Opening another set's card (`startDelete`, `:183-188`) doesn't drop it either. So `kept` still holds firmware breeds' key while working dogs' card is open, which `:194`'s comment says can't happen.
+    - **Probe K.** Firmware breeds' card, opened again, is a new dry run asking to confirm. When safety comes on it stays, offering "Delete firmware breeds" with its control gone. Item 3 says a card asking to confirm closes with its control. K2 does the same. At 2b1dc1b8b the card closed. Esc in between clears it (KC, E).
+    - **Ask:** drop `kept` when a card opens for another key or a new dry run starts, and add a case that pins K.
+23. **A retried delete whose failure is met with the control drawn doesn't close when the control goes** (`SetsTable.jsx:201,207`; `PropertiesTable.jsx:407`).
+    - **What happens.** Try again on the kept 500's panel, with the control back, sends a new delete. Its 500 comes while the control is drawn, so item 3 should close the card when the control goes.
+    - **Probe T.** The set's and alias's cards stay. The concept's card closes, so the cards now disagree. At 2b1dc1b8b both closed.
+    - **Why.** Sets drops `kept` only at the moment `removable` comes back, and its effect doesn't run on `phase`. Properties drops `held` only while the phase reads `deleting`, and a retry is reported as `reading` (finding 24).
+    - **Ask:** on both cards, a delete sent while the control is drawn is no longer held. Add a case for each.
+
+#### Non-blocking
+
+24. **ConfirmPropertyDelete reports a retried delete as `reading`** (`ui/src/pages/explorer/ConfirmPropertyDelete.jsx:74`). This predates the round (b560e2553).
+    - `change === del` is false on Try again. useChange returns a new object every render, and `last.current.change` is the one from the first press. A trace of PropertiesTable's effect reads `failed`, then `reading`, then `failed`.
+    - **Probe W.** A retried delete still out when safety comes on closes its card, against item 2. The set's and the concept's cards keep theirs. It behaved the same at 2b1dc1b8b.
+    - Alone it doesn't block, but 23's Properties half can't be fixed without it.
+
+### Verdict
+
+**CHANGES_REQUESTED**
+
+- **Round 4's nits:** 20 and 21 resolved.
+- **New:** 22 and 23 are regressions from bcf664296. Checks 2 and 3 of the round fail on them. 24 predates the round.
+- **The story's Status** is left as it stands, as the brief asked.
