@@ -329,7 +329,7 @@ Review round 4 (the same file, section "Round 4 (2026-12-21)") passed, with six 
 |---|---|---|
 | Non-blocking 1: the hint closes once its row's middle is hidden, past the guide's words | none | a deviation: listed below, for Loom |
 | Non-blocking 2: Node couldn't reach the box check or the top-bar check | WP14 | the harness's `elementFromPoint` and `closest`: a scroll that takes the row past the box's foot, still in the window, closes its hint; so does one that puts the row's middle under a top bar, inside the window and the box |
-| Non-blocking 3: the box shrinking with nothing scrolled leaves the hint under a hidden row | WP14 | while the hint is open, its row's scroll box is watched for a change of size; a change that leaves the row inside keeps the hint, and one that ends the box over the row closes it |
+| Non-blocking 3: placing after a render doesn't ask whether the row still shows | WP14, then WP15 (round 5) | WP14: while the hint is open, its row's scroll box is watched for a change of size; a change that leaves the row inside keeps the hint, and one that ends the box over the row closes it. That answers only the box shrinking after the hint is drawn: review round 5 found the rest of the finding open, and WP15 pins it |
 | Non-blocking 4: a style prop could come back beside the direct writes | WP14 | the hint carries no `top` or `left` in a style prop |
 | Non-blocking 5: listener cleanup not pinned | WP14 | once the hint closes, the page has the scroll and resize listeners it had before the hint opened, and no watcher on the box |
 | Non-blocking 6: wording | none | WP12's title and message say "the column that holds its set's button and "Open {other}""; the suite's header lists WP12, WP13, WP14 in order; the harness comment says a place that lost its ref for a commit gets a fresh node too. Checked by reading |
@@ -346,14 +346,42 @@ At the `test:` commit, the page suite fails WP14 alone, at non-blocking 3. Its o
 
 #### Deviations to record on Loom (A12.16.d)
 
-From round 1 (non-blocking 10, and blocking 1's choice) and rounds 3 and 4:
-- The lib's signatures beyond ADR Decision 5: `listLine(selection, names, conceptName, n)` returns `{ count, sentence }`; `emptyLine(selection, names, conceptName)`; `tally` also returns `isNone`; `indexSets` skips a superset whose `supersetOf` names this concept.
-- The list's filter, both ways round 1 offered: it clears when the selection changes, and it filters only while its box shows.
-- The count's hint, against the guide's words (workspace section: the hint "opens under the tag" and "stays open while the pointer is over the tag or the hint"):
+From round 1 (non-blocking 10, and blocking 1's choice) and rounds 3 to 5:
+- **The lib, beyond ADR Decision 5:**
+  - `listLine(selection, names, conceptName, n)` returns `{ count, sentence }`, where Decision 5 has `listLine(selection, n, conceptName)`;
+  - `emptyLine(selection, names, conceptName, total)` returns `{ title, sentence }`, where Decision 5 has `emptyLine(selection, conceptName)`;
+  - `countHintParts`, `listLineParts` and `emptyLineParts` give the same words as parts, `[{ text, bold }]`. The components draw these in place of the string builders Decision 5 names, which stay for the tests;
+  - `tally` also returns `isNone`;
+  - `indexSets` skips a superset whose `supersetOf` names this concept;
+  - outline rows also carry `setsBelow` and `name`.
+- **The list's filter**, both ways round 1 offered: it clears when the selection changes, and it filters only while its box shows.
+- **The count's hint, against the guide's words** (workspace section: the hint "opens under the tag" and "stays open while the pointer is over the tag or the hint"):
   - on a row with "Open {other}", it opens under that link, placed from the column that holds the button and the link;
   - it stays open over "Open {other}", which stands between the button and the hint;
   - it opens over the column when the window has no room under it, which follows from "A hint must open clear of any box that clips";
-  - it closes once its row's middle no longer shows (out of the window or its box, or under the top bar), on a scroll, a resize, or the box changing size.
+  - it doesn't open, or it closes, once the middle of its set's column no longer shows: out of the window or the outline's box, or under something that stands over it, such as the top bar. This is asked on every render while a hint is set, and on a scroll, a resize, or the box changing size.
+
+### Review round 5's asks (2026-12-21, David chose "Fix findings")
+
+Review round 5 (the same file, section "Round 5 (2026-12-21)") requested changes: one blocking finding and six non-blocking. Each code fix gets a case first, in a `test:` commit of its own:
+
+| Finding | Case | What it pins |
+|---|---|---|
+| Blocking 1: a hint flashes for a frame on a hidden column, and a render places a hint without asking whether its column shows | WP15 | On every render while a hint is set, with no scroll, resize or box watcher:<br>• pointing at a set whose column's middle is under the top bar, or past the box's foot, opens no hint;<br>• a hint set while the counts are bars, on a column the box no longer shows when they come in, doesn't show;<br>• pressing a set while its column has moved past the box's foot closes its hint.<br>Controls: a column whose top is under the bar but whose middle is below it opens its hint; so does one that runs past the box's foot with its middle inside; and a hint set while the counts are bars, on a column that shows, opens under it once they come in |
+| Non-blocking 1: WP14's fake `elementFromPoint` is too generous | WP14, WP15 | the harness's `sightOf`: inside the column's box it gives a child that only the column's node contains, never the node; anywhere else the page's ground. It knows nothing of scroll boxes, so the box check and the point check stand apart. WP14 adds a column whose top is under the bar and whose middle is below it: its hint stays, placed |
+| Non-blocking 2: WP14's title | none | it names the box and the top bar, on a scroll or the box changing size, and leaves the window's edges and a resize to WP13. Checked by reading |
+| Non-blocking 3: WP14's local `BOX` and `open` | none | renamed `SCROLL` and `openAt`. Checked by reading |
+| Non-blocking 4: WP12's "no room under the button" | none | WP12's comment and message say the column. Checked by reading |
+| Non-blocking 5: the deviations list | none | the list above: the lib's signatures, the `*Parts` builders and the row fields as they stand, and "doesn't open, or closes" for the middle of its set's column |
+| Non-blocking 6: the plan's row for round 4's N3 | none | that row now gives the finding's own title |
+
+The page suite's harness changes in two ways:
+- a ref node contains any stub whose `within(element)` is true of its element;
+- `sightOf(isCol, boxOf, bar)` puts that `elementFromPoint` on the document and gives back a function that takes it away. It replaces round 4's `liveNodeOf`.
+
+The fake ResizeObserver still isn't called when it starts to watch, unlike a browser's. So WP15 asks the render itself to check, not the watcher. The timing before the paint is checked by reading and in the browser: the harness runs a layout effect as an effect.
+
+At the `test:` commit, the page suite fails WP15 alone, at its four checks; its controls pass. With `rowShows` comparing the point's element to the column's node itself, or with its point at the column's top edge, WP14 and WP15 both fail. The lib suite and `list-set-links` are unchanged.
 
 ## Edge cases
 

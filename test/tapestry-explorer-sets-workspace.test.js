@@ -80,9 +80,12 @@
  *   WP13 (AC7) review round 3: the hint placed whenever it shows, from its own row's column: when the counts come in
  *              under a resting pointer or focus, after a commit, on a scroll or resize, which write it straight on
  *              and close it once its row has left the window
- *   WP14 (AC7) review round 4: the hint closes once its row no longer shows, against the window, the outline's
- *              scroll box and a top bar, on a scroll, a resize, or the box changing size with nothing scrolled; no
+ *   WP14 (AC7) review round 4: the hint closes once the middle of its set's column no longer shows, against the
+ *              outline's scroll box and a top bar, on a scroll or the box changing size with nothing scrolled; no
  *              top or left in a style prop; its listeners and box watcher go when it closes
+ *   WP15 (AC7) review round 5: that check made on every render while a hint is set, before the hint is placed and
+ *              before its element is needed: no hint opens on a hidden column, none shows when the counts come in
+ *              under a column hidden meanwhile, and a render that moves the column out of the box closes it
  *
  * EXPECTED at Test Design: every case fails at its first look for the workspace. The route `sets` still renders
  * SetsTable, so the bare Sets path shows today's table (CP4) and no switch, no tree card titled "Sets" and no list.
@@ -1132,8 +1135,8 @@ function customProps(p, el) {
  * as in a browser, but also one that keeps its place and only had its ref taken away for a commit (the hint's anchor
  * moving off a row and back), where a browser would keep the node. focus() records the element now at that place. A
  * node's box is the top 160, bottom 180, left 0 and height 20 of every node, unless p.boxFor(element) gives one
- * ({ top, bottom, left, right, width, height }). A node contains itself, and closest(selector) gives what
- * p.closestFor(element, selector) gives, or null.
+ * ({ top, bottom, left, right, width, height }). A node contains itself and any stub whose within(element) is true
+ * of its element, and closest(selector) gives what p.closestFor(element, selector) gives, or null.
  */
 const BOX = { top: 160, left: 0, right: 300, bottom: 180, width: 300, height: 20 };
 function attachRefs(p, tree) {
@@ -1157,7 +1160,7 @@ function attachRefs(p, tree) {
           closest: (sel) => (p.closestFor && p.closestFor(p.refElements.get(id), sel)) || null, querySelector: () => null, querySelectorAll: () => [], getAttribute: () => null, setAttribute() {}, removeAttribute() {},
           getBoundingClientRect: () => { const b = boxOf() || BOX; return { ...b, x: b.left, y: b.top }; },
         };
-        node.contains = (n) => n === node;
+        node.contains = (n) => n === node || (!!n && typeof n.within === 'function' && n.within(p.refElements.get(id)));
         p.refNodes.set(id, node);
       }
       node.value = x.props.value === undefined ? '' : String(x.props.value);
@@ -1174,10 +1177,26 @@ async function boxResized(p, target) {
     try { await ob.cb([{ target }], ob); } catch (err) { p.handlerErrors.push(err); }
   }
 }
-/** The live ref node of the first element a predicate picks, or null. */
-function liveNodeOf(p, pick) {
-  for (const [id, x] of p.refElements) if (p.refLive.has(id) && pick(x)) return p.refNodes.get(id) || null;
-  return null;
+/**
+ * A document.elementFromPoint that sees one set's column and a top bar, for a case to put on the document:
+ * - above `bar` px, the top bar;
+ * - inside the column's box (`boxOf()`, as p.boxFor gives it), a child that only the column's own node contains, never
+ *   the node itself;
+ * - anywhere else, the page's ground, which no node contains.
+ * It knows nothing of scroll boxes, so a case can take the box check and the point check apart. It returns a function
+ * that puts the document back.
+ */
+function sightOf(isCol, boxOf, bar) {
+  const doc = globalThis.document;
+  const header = { tagName: 'HEADER' };
+  const inner = { tagName: 'SPAN', within: (el) => !!el && isCol(el) };
+  const ground = { tagName: 'DIV' };
+  doc.elementFromPoint = (x, y) => {
+    if (y < bar) return header;
+    const b = boxOf();
+    return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom ? inner : ground;
+  };
+  return () => { delete doc.elementFromPoint; };
 }
 /** Fire the live listeners of one type on the document or the window (a scroll, a resize), as a browser does. */
 async function fire(p, where, type) {
@@ -2644,7 +2663,7 @@ test('WP12 (AC7; review round 2): the count\'s hint opens clear of every box tha
     if (pos[pos.length - 1] !== 'fixed') wrong.push(`the hint stands in the window's frame (position: fixed), clear of the tree's scroll box and the card, which clip; its rules give ${show(pos)}`);
     const st = placedAt(p, h);
     if (px(st.top) !== ANCHOR.bottom || px(st.left) !== ANCHOR.left) wrong.push(`the hint stands under the column that holds its set's button and "Open {other}", placed from that column's box: top ${ANCHOR.bottom} px and left ${ANCHOR.left} px here (every node's box in this case); its place is ${show(st)}`);
-    // No room under the button: the window's foot is 10 px under it, and the hint is 20 px high. It stands over it.
+    // No room under the column: the window's foot is 10 px under it, and the hint is 20 px high. It stands over it.
     const innerHeight = globalThis.window.innerHeight;
     globalThis.window.innerHeight = ANCHOR.bottom + 10;
     try {
@@ -2652,7 +2671,7 @@ test('WP12 (AC7; review round 2): the count\'s hint opens clear of every box tha
       await pointerMove(p, away(), indoorButton());
       const over = hintFor(indoor);
       const st2 = over ? placedAt(p, over) : {};
-      if (!over || px(st2.top) !== ANCHOR.top - HINT_H) wrong.push(`where the window has no room under the button (its foot ${ANCHOR.bottom} px, the window ${ANCHOR.bottom + 10} px, the hint ${HINT_H} px), the hint stands over it: top ${ANCHOR.top - HINT_H} px; got ${show(over ? st2 : 'no hint')}`);
+      if (!over || px(st2.top) !== ANCHOR.top - HINT_H) wrong.push(`where the window has no room under the column that holds its set's button (its foot ${ANCHOR.bottom} px, the window ${ANCHOR.bottom + 10} px, the hint ${HINT_H} px), the hint stands over it: top ${ANCHOR.top - HINT_H} px; got ${show(over ? st2 : 'no hint')}`);
     } finally { globalThis.window.innerHeight = innerHeight; }
 
     // Non-blocking 2: open over the button, "Open {other}" and the hint; closed over the triangle or the count.
@@ -2859,7 +2878,7 @@ test('WP13 (AC7; review round 3): the count\'s hint is placed from the column th
   assert(wrong.length === 0, `review round 3: ${wrong.join('; ')}`);
 }));
 
-test('WP14 (AC7; review round 4): the count\'s hint closes once its row no longer shows, checked against the window, the outline\'s scroll box and anything that stands over the row\'s middle (a top bar), on a scroll, a resize, or the outline\'s box changing size with nothing scrolled; it carries no top or left in a style prop beside the place written onto it; its scroll and resize listeners and its box watcher go when it closes', caseOf('WP14', async () => {
+test('WP14 (AC7; review round 4): the count\'s hint closes once the middle of its set\'s column no longer shows, checked against the outline\'s scroll box and anything that stands over that middle (a top bar), on a scroll or the outline\'s box changing size with nothing scrolled (the window\'s edges and a resize are WP13\'s); it carries no top or left in a style prop beside the place written onto it; its scroll and resize listeners and its box watcher go when it closes', caseOf('WP14', async () => {
   const k = P();
   const w = W();
   const o = oracle(petsWorld(), k.concept);
@@ -2874,30 +2893,28 @@ test('WP14 (AC7; review round 4): the count\'s hint closes once its row no longe
   const COL_H = 44;
   const HINT = { width: 320, height: 74 };
   const col = { top: 300, left: 120 };
-  const BOX = { top: 200, bottom: 600, left: 0, right: 360 };
+  const SCROLL = { top: 200, bottom: 600, left: 0, right: 360 };
   const BAR = 64;
   const isCol = (el) => !!el && classesOf(el).includes('explorer-set-name-col');
   const isIndoorCol = (el) => isCol(el) && all(el, (x) => isNode(x) && classesOf(x).includes('explorer-set-row-name') && flat(vtext(x)) === 'Indoor').length > 0;
-  const scrollBox = { getBoundingClientRect: () => ({ ...BOX, width: BOX.right - BOX.left, height: BOX.bottom - BOX.top, x: BOX.left, y: BOX.top }) };
-  const bar = { tagName: 'HEADER' };
+  const colBox = () => ({ top: col.top, bottom: col.top + COL_H, left: col.left, right: col.left + 200, width: 200, height: COL_H });
+  const scrollBox = { getBoundingClientRect: () => ({ ...SCROLL, width: SCROLL.right - SCROLL.left, height: SCROLL.bottom - SCROLL.top, x: SCROLL.left, y: SCROLL.top }) };
 
   await withPage({ at: SETS(k.concept) }, async (p) => {
     needWorkspace(p, 'pets', 'WP14');
     p.boxFor = (el) => {
       if (!el) return null;
       if (el.props.role === 'tooltip') return { top: 0, bottom: HINT.height, left: 0, right: HINT.width, ...HINT };
-      if (isIndoorCol(el)) return { top: col.top, bottom: col.top + COL_H, left: col.left, right: col.left + 200, width: 200, height: COL_H };
-      return null;
+      return isIndoorCol(el) ? colBox() : null;
     };
     p.closestFor = (el, sel) => (sel === '.explorer-set-scroll' && isCol(el) ? scrollBox : null);
-    const doc = globalThis.document;
-    doc.elementFromPoint = (x, y) => (y < BAR ? bar : liveNodeOf(p, isIndoorCol));
+    const unsee = sightOf(isIndoorCol, colBox, BAR);
     try {
       const tree = () => p.env.tree;
       const away = () => visibleAll(cards(tree()).list, isHeading)[0];
       const btn = () => rowOf(tree(), 'Indoor').button;
       const hintEl = () => tooltips(tree()).find((x) => flat(vtext(x)) === indoor) || null;
-      const open = async (top) => { col.top = top; await pointerMove(p, null, away()); await pointerMove(p, away(), btn()); return !!hintEl(); };
+      const openAt = async (top) => { col.top = top; await pointerMove(p, null, away()); await pointerMove(p, away(), btn()); return !!hintEl(); };
       const placedTop = () => (hintEl() ? px(placedAt(p, hintEl()).top) : null);
       const listening = () => p.domListeners.filter((l) => l.type === 'scroll' || l.type === 'resize').length;
       const watching = () => p.resizeObservers.filter((ob) => ob.live && ob.targets.includes(scrollBox)).length;
@@ -2905,12 +2922,13 @@ test('WP14 (AC7; review round 4): the count\'s hint closes once its row no longe
       // The page's own listeners (the workspace measures its top on a resize), before any hint opens.
       const before = listening();
       // Non-blocking 4: the place is written onto the hint, with no top or left in a style prop beside it.
-      if (!(await open(300))) { wrong.push('pointing at Indoor\'s set button opens its hint'); return; }
+      if (!(await openAt(300))) { wrong.push('pointing at Indoor\'s set button opens its hint'); return; }
       const sp = hintEl().props.style || {};
       if (sp.top !== undefined || sp.left !== undefined) wrong.push(`the hint carries no top or left in a style prop, which React would write over the place set on it; got ${show(sp)}`);
       if (listening() < before + 2) wrong.push(`while the hint is open, a scroll and a resize reach it: ${before} listeners before it opened, ${listening()} now`);
 
-      // Non-blocking 2: the scroll box. In the window, under no bar, but past the box's foot: closed on a scroll.
+      // Non-blocking 2: the scroll box. In the window, under no bar, but past the box's foot: closed on a scroll. The
+      // point check alone would keep it: the fake sees the column wherever its box is.
       col.top = 500;
       await fire(p, 'document', 'scroll');
       await calm(p);
@@ -2923,29 +2941,120 @@ test('WP14 (AC7; review round 4): the count\'s hint closes once its row no longe
       if (listening() !== before) wrong.push(`a closed hint leaves no scroll or resize listener behind: ${before} before it opened, ${listening()} after it closed`);
       if (watching()) wrong.push('a closed hint leaves no watcher on the outline\'s box');
 
-      // Non-blocking 2: the top bar. In the window and the box, but the row's middle under the bar: closed on a scroll.
-      BOX.top = 0;
-      if (!(await open(300))) wrong.push('Indoor\'s hint opens again');
+      // Non-blocking 2: the top bar, with the box over the whole window. The column's top under the bar and its middle
+      // below it: the hint stays, placed. Its middle under the bar: closed on a scroll.
+      SCROLL.top = 0;
+      if (!(await openAt(300))) wrong.push('Indoor\'s hint opens again');
+      col.top = 50;
+      await fire(p, 'document', 'scroll');
+      await calm(p);
+      if (placedTop() !== 94) wrong.push(`a scroll that puts the column's top (50 px) under a top bar ${BAR} px high but its middle (72 px) below it keeps the hint, placed under the column (94 px); got ${show(placedTop())}`);
       col.top = 20;
       await fire(p, 'document', 'scroll');
       await calm(p);
-      if (hintEl()) wrong.push(`a scroll that puts the row's middle (42 px) under a top bar ${BAR} px high, inside the window and the box, closes its hint`);
-      BOX.top = 200;
+      if (hintEl()) wrong.push(`a scroll that puts the column's middle (42 px) under a top bar ${BAR} px high, inside the window and the box, closes its hint`);
+      SCROLL.top = 200;
 
       // Non-blocking 3: the box changes size with nothing scrolled (the strip CH410 coming in over it).
-      if (!(await open(300))) wrong.push('Indoor\'s hint opens once more');
+      if (!(await openAt(300))) wrong.push('Indoor\'s hint opens once more');
       if (!watching()) wrong.push('while the hint is open, its row\'s scroll box is watched for a change of size');
       await boxResized(p, scrollBox);
       await calm(p);
       if (!hintEl()) wrong.push('the box changing size with the row still inside it keeps the hint');
-      BOX.bottom = 290;
+      SCROLL.bottom = 290;
       await boxResized(p, scrollBox);
       await calm(p);
       if (hintEl()) wrong.push('the outline\'s box shrinking to end at 290 px, over the row at 300 px, closes its hint, with nothing scrolled');
-      BOX.bottom = 600;
-    } finally { delete doc.elementFromPoint; }
+      SCROLL.bottom = 600;
+    } finally { unsee(); }
   });
   assert(wrong.length === 0, `review round 4: ${wrong.join('; ')}`);
+}));
+
+test('WP15 (AC7; review round 5): whether the hinted set\'s column shows is asked on every render while a hint is set, before the hint is placed and before its element is needed, with no scroll, resize or box watcher: a hint that would open on a column whose middle is hidden is closed on the render that opens it; a hint set while the counts are bars, on a column hidden by the time they come in, doesn\'t show; a render that moves the column out of the box closes its hint; a column that shows keeps its hint through all of it', caseOf('WP15', async () => {
+  const k = P();
+  const w = W();
+  const o = oracle(petsWorld(), k.concept);
+  const wrong = [];
+  const px = (v) => { if (typeof v === 'number') return v; const m = /^(-?\d+(?:\.\d+)?)px$/.exec(String(v === undefined || v === null ? '' : v).trim()); return m ? Number(m[1]) : NaN; };
+  const sentenceOf = (key, name) => (o.full.some((x) => x.key === key && x.hasKids)
+    ? fill(w.CH405[0], { d: o.direct(key), set: name, t: o.total(key) })
+    : fill(w.CH405[1], { d: o.direct(key), set: name }));
+  const indoor = sentenceOf(k.Indoor, 'Indoor');
+  // The same sight as WP14: Indoor's column moves; the outline's scroll box is 200 to 600 px; a top bar 64 px high.
+  // The fake ResizeObserver isn't called when it starts to watch, unlike a browser's, so nothing here asks but the
+  // render itself.
+  const COL_H = 44;
+  const HINT = { width: 320, height: 74 };
+  const col = { top: 300, left: 120 };
+  const SCROLL = { top: 200, bottom: 600, left: 0, right: 360 };
+  const BAR = 64;
+  const isCol = (el) => !!el && classesOf(el).includes('explorer-set-name-col');
+  const isIndoorCol = (el) => isCol(el) && all(el, (x) => isNode(x) && classesOf(x).includes('explorer-set-row-name') && flat(vtext(x)) === 'Indoor').length > 0;
+  const colBox = () => ({ top: col.top, bottom: col.top + COL_H, left: col.left, right: col.left + 200, width: 200, height: COL_H });
+  const scrollBox = { getBoundingClientRect: () => ({ ...SCROLL, width: SCROLL.right - SCROLL.left, height: SCROLL.bottom - SCROLL.top, x: SCROLL.left, y: SCROLL.top }) };
+  const sight = (p) => {
+    p.boxFor = (el) => {
+      if (!el) return null;
+      if (el.props.role === 'tooltip') return { top: 0, bottom: HINT.height, left: 0, right: HINT.width, ...HINT };
+      return isIndoorCol(el) ? colBox() : null;
+    };
+    p.closestFor = (el, sel) => (sel === '.explorer-set-scroll' && isCol(el) ? scrollBox : null);
+    return sightOf(isIndoorCol, colBox, BAR);
+  };
+  const hintIn = (p) => tooltips(p.env.tree).find((x) => flat(vtext(x)) === indoor) || null;
+  const placedTop = (p) => (hintIn(p) ? px(placedAt(p, hintIn(p)).top) : null);
+
+  // The counts come in while the pointer rests on Indoor: in between, the strip or a scroll has hidden its column.
+  for (const hidden of [false, true]) {
+    const held = hold();
+    col.top = 300;
+    await withPage({ at: SETS(k.concept), answers: { elements: held } }, async (p) => {
+      const unsee = sight(p);
+      try {
+        const btn = rowOf(p.env.tree, 'Indoor') && rowOf(p.env.tree, 'Indoor').button;
+        if (!btn) { wrong.push('while the elements read, the outline shows Indoor\'s set button'); held.release(null); return; }
+        await pointerMove(p, null, btn);
+        if (hidden) SCROLL.bottom = 290;
+        held.release(null);
+        await calm(p);
+        if (hidden && hintIn(p)) wrong.push('a hint set while the counts are bars, on a column the box no longer shows (it ends at 290 px, over the column at 300 px), doesn\'t show once they come in');
+        if (!hidden && placedTop(p) !== 344) wrong.push(`a hint set while the counts are bars, on a column that shows, opens under it once they come in (344 px); got ${show(placedTop(p))}`);
+      } finally { unsee(); SCROLL.bottom = 600; }
+    });
+  }
+
+  await withPage({ at: SETS(k.concept) }, async (p) => {
+    needWorkspace(p, 'pets', 'WP15');
+    const unsee = sight(p);
+    try {
+      const tree = () => p.env.tree;
+      const away = () => visibleAll(cards(tree()).list, isHeading)[0];
+      const btn = () => rowOf(tree(), 'Indoor').button;
+      // The pointer leaves Indoor's button (closing any hint it has), the column moves, and the pointer comes back.
+      const openAt = async (top) => { await pointerMove(p, btn(), away()); col.top = top; await pointerMove(p, away(), btn()); };
+      // The pointer on the column's shown part, its middle hidden: no hint, with nothing scrolled or resized.
+      SCROLL.top = 0;
+      await openAt(20);
+      if (hintIn(p)) wrong.push(`pointing at Indoor's set button while its column's middle (42 px) stands under a top bar ${BAR} px high opens no hint: the render that would open it closes it, before any scroll, resize or box watcher`);
+      await openAt(50);
+      if (placedTop(p) !== 94) wrong.push(`pointing at Indoor's set button while its column's top is under the bar and its middle (72 px) below it opens the hint, under the column (94 px); got ${show(placedTop(p))}`);
+      SCROLL.top = 200;
+      await openAt(560);
+      if (!hintIn(p)) wrong.push('pointing at Indoor\'s set button while its column runs past the box\'s foot (to 604 px; the box ends at 600 px) but its middle (582 px) is inside opens the hint');
+      await openAt(580);
+      if (hintIn(p)) wrong.push('pointing at Indoor\'s set button while its column\'s middle (602 px) is past the box\'s foot (600 px) opens no hint');
+      // A render that moves the column out of the box, with nothing scrolled: pressing the set selects it.
+      await openAt(300);
+      if (placedTop(p) !== 344) wrong.push(`Indoor's hint opens under its column (344 px); got ${show(placedTop(p))}`);
+      col.top = 620;
+      await press(p, btn(), 'Indoor\'s set button');
+      await calm(p);
+      if (hintIn(p)) wrong.push('a render that moves the column past the box\'s foot (620 px, the box ends at 600 px), with nothing scrolled, closes its hint');
+      col.top = 300;
+    } finally { unsee(); SCROLL.top = 200; }
+  });
+  assert(wrong.length === 0, `review round 5: ${wrong.join('; ')}`);
 }));
 
 async function run() {
