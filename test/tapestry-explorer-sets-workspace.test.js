@@ -67,10 +67,16 @@
  *              last row drawable; a selection of 200 rows or fewer drawn plainly; no read after deep presses,
  *              filtering and scrolling
  *   WP9 (AC4, AC5)  review round 1: the list's filter only while its box shows, cleared by a new selection; X80 with
- *              B34 in both cards; names that hold "**" keep it
+ *              B34 in both cards; names that hold "**" keep it. Round 2: the box gone under one selection (a retry
+ *              that brings back fewer) takes its filter with it
  *   WP10 (AC7) review round 1: the fold only under 1024 px; the count's hint stays under the pointer, Esc closes it
  *   WP11 (AC1, AC7) review round 1: Decision 10's layout and scroll boxes; the guide's cards, rows and tags; "∩"'s
- *              empty column; "Open {other}" under the name; the Sets table's name cell untouched
+ *              empty column; "Open {other}" under the name; the Sets table's name cell untouched. Round 2: the heads
+ *              padded exactly --space-4 at each side; a row's padding exactly one of the guide's pairs
+ *   WP12 (AC7) review round 2: the count's hint fixed in the window's frame, under its set's button or over it; open
+ *              over the button, "Open {other}" and the hint only; "Clear the filter" moves focus to its box; the
+ *              list's filter box in its head; each scroll box keeps a focus ring whole; the cards leave the page's
+ *              foot padding under them
  *
  * EXPECTED at Test Design: every case fails at its first look for the workspace. The route `sets` still renders
  * SetsTable, so the bare Sets path shows today's table (CP4) and no switch, no tree card titled "Sets" and no list.
@@ -2078,6 +2084,23 @@ function resolves(value, want, toks) {
   const m = /^var\((--[\w-]+)(?:\s*,\s*([^)]+))?\)$/.exec(v);
   return !!m && ((toks[m[1]] || (m[2] || '').trim()) === want);
 }
+/** An element's left and right padding as written, from the rules for its classes, a later rule winning. */
+function sidePadding(el, rules) {
+  const out = { left: null, right: null };
+  if (!el) return out;
+  const split = (v) => splitTop(v.replace(/\s+(?![^(]*\))/g, ',')).filter(Boolean);
+  for (const r of rules) {
+    if (!classesOf(el).some((cl) => styles(r, cl))) continue;
+    for (const [prop, raw] of declsOf(r.body)) {
+      const v = raw.replace(/\s+/g, ' ').trim();
+      if (prop === 'padding') { const s = split(v); out.right = s.length === 1 ? s[0] : s[1]; out.left = s.length === 4 ? s[3] : out.right; }
+      else if (prop === 'padding-inline') { const s = split(v); out.left = s[0]; out.right = s[1] || s[0]; }
+      else if (prop === 'padding-left' || prop === 'padding-inline-start') out.left = v;
+      else if (prop === 'padding-right' || prop === 'padding-inline-end') out.right = v;
+    }
+  }
+  return out;
+}
 const LITERAL_COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(\s*[\d.]|\b(?:white|black|red|green|blue|gray|grey|silver|navy|purple|orange|yellow|pink|teal|maroon|olive|lime|aqua|fuchsia)\b/i;
 
 test('WP7 (AC7): the tab order is the guide\'s, no row is a tab stop, and no one-key shortcut; under 1024 px CH411 folds the tree card and the long list scrolls with the window, over it the list scrolls in its card; every string is a word or data; the styles give 44 px targets, the outline 352 px under 1024 px, and tokens only', caseOf('WP7', async () => {
@@ -2315,6 +2338,24 @@ test('WP9 (AC4, AC5; review round 1): the list\'s filter applies only while its 
     }
   });
 
+  // Review round 2: the filter applies only while its box shows, apart from the clearing, which a new selection would
+  // mask. Under one selection: a later page fails with 11 elements listed, so the box shows, and "zzz" stands in it;
+  // "Try again" brings back 8, the box goes, and so does its filter: all 8 are listed, and X80 does not stand alone.
+  const pw = petsWorld();
+  const eight = (call) => { const a = defaultAnswer(pw, call, { elements: 8 }); a.body.data.cursor = null; return a; };
+  await withPage({ at: SETS(k.concept), world: pw, caps: { elements: 11 }, answers: { elements: [null, R500, eight] } }, async (p) => {
+    needWorkspace(p, 'pets', 'WP9 (a retry that brings back fewer)');
+    if (rowKeys(p.env.tree).length !== 11 || !listBox(p)) { wrong.push(`the test's own setup: a failed second page leaves 11 elements listed under the box "${w.X79[2]}"; got ${rowKeys(p.env.tree).length} rows, box ${listBox(p) ? 'shown' : 'absent'}`); return; }
+    await type(p, listBox(p), 'zzz', 'the list\'s filter box');
+    if (!textHas(cards(p.env.tree).list, x80el)) wrong.push(`"zzz" over the 11 elements read so far reads "${x80el}" (X80)`);
+    const strip = alertWith(p.env.tree, plain(fill(w.CH417[0], { concept: 'pets', m: 11 })));
+    if (!strip.retry) { wrong.push(`a failed later page shows "${plain(fill(w.CH417[0], { concept: 'pets', m: 11 }))}" (CH417) with "${w.X33[0]}"`); return; }
+    await press(p, strip.retry, `"${w.X33[0]}"`);
+    if (listBox(p)) wrong.push(`with 8 elements, under the same selection, the list has no filter box; it still shows "${w.X79[2]}"`);
+    if (rowKeys(p.env.tree).length !== 8) wrong.push(`once the box is gone its filter is too: all 8 elements are listed; got ${rowKeys(p.env.tree).length} rows`);
+    if (textHas(cards(p.env.tree).list, x80el)) wrong.push(`with no box to clear it, the list does not read "${x80el}" (X80)`);
+  });
+
   // A name that holds "**" keeps it: the words' bold marks are the words', not the name's.
   const st = starsWorld();
   await withPage({ at: setsHref(st.concept, { select: [st.star] }), world: st.w }, async (p) => {
@@ -2433,10 +2474,12 @@ test('WP11 (AC1, AC7; review round 1): ADR Decision 10\'s layout (360 px and the
     const bar = visibleAll(cc.list, (x) => isButton(x) && flat(vtext(x)) === w.CH414[2])[0];
     if (!listBox) wrong.push('the list card scrolls its rows in a box of its own');
     else if ((listHead && contains(listBox, listHead)) || (bar && contains(listBox, bar))) wrong.push('the list card\'s scroll box holds the rows, not the title, the line or the bar of selected sets');
-    // The cards have inner padding.
+    // The cards pad their heads --space-4 at each side, as a Table card's head (review round 2 tightened this from
+    // "any padding").
     for (const [what, card, head] of [['tree', cc.tree, treeHead], ['list', cc.list, listHead]]) {
       const chain = head ? (pathTo(card, head) || []) : [];
-      if (!chain.some((x) => ruledFor(x, wideRules, ([prop, v]) => /^padding/.test(prop) && /var\(--space-[1-9]/.test(v)))) wrong.push(`the ${what} card pads its head: no element from the card to its title carries a padding`);
+      const sides = chain.map((x) => sidePadding(x, wideRules));
+      if (!sides.some((s) => s.left === 'var(--space-4)' && s.right === 'var(--space-4)')) wrong.push(`the ${what} card pads its head --space-4 at each side, as a Table card's head; from the card to its title got ${show(sides.filter((s) => s.left || s.right))}`);
     }
     // An element's row: at least 48 px, the cell padding of a table, a hairline above it.
     const lrow = listRows(tree())[0];
@@ -2446,7 +2489,15 @@ test('WP11 (AC1, AC7; review round 1): ADR Decision 10\'s layout (360 px and the
       if (!ruledFor(rowEl, css, ([prop, v]) => prop === 'min-height' && resolves(v, '48px', toks))) wrong.push(`an element's row is at least 48 px high (--row-h); ${classesOf(rowEl).join(' ')}`);
       if (!ruledFor(rowEl, css, ([prop, v]) => prop === 'border-top' && v.includes('var(--border-hairline)'))) wrong.push('an element\'s row has a 1 px --border-hairline line above it');
       if (ruledFor(rowEl, css, ([prop, v]) => prop === 'border-bottom' && v.includes('var(--border-hairline)'))) wrong.push('an element\'s row draws its line above it, not below');
-      if (!ruledFor(rowEl, css, ([prop, v]) => prop === 'padding' && /var\(--space-(3|0-5)\)/.test(v) && /var\(--space-(4|2)\)/.test(v))) wrong.push('an element\'s row has the cell padding of a table (--space-3 and --space-4, or --space-0-5 and --space-2 beside a control)');
+      // Exactly one of the guide's two pairs (review round 2: not a mix of them). Beside a control, the name takes
+      // --space-2 at its sides, so its words start 16 px in, as a table's do.
+      const pads = css.filter((r) => !r.media && classesOf(rowEl).some((cl) => styles(r, cl))).flatMap((r) => declsOf(r.body)).filter(([prop]) => prop === 'padding').map(([, v]) => v.replace(/\s+/g, ' ').trim());
+      const pair = pads[pads.length - 1] || null;
+      if (pair !== 'var(--space-3) var(--space-4)' && pair !== 'var(--space-0-5) var(--space-2)') wrong.push(`an element's row has the cell padding of a table, one of the guide's pairs: "var(--space-3) var(--space-4)", or "var(--space-0-5) var(--space-2)" beside a control; got ${show(pair)}`);
+      else if (pair === 'var(--space-0-5) var(--space-2)') {
+        const s = sidePadding(lrow.link, wideRules);
+        if (s.left !== 'var(--space-2)' || s.right !== 'var(--space-2)') wrong.push(`beside a control, the row's name takes --space-2 at its sides, so its words start 16 px in, as a table's do; got ${show(s)}`);
+      }
     }
     // The set tag: a 28 px box, a hairline edge, --radius-sm; a hairline line before the ×.
     const tagName = lrow && lrow.tags[0];
@@ -2483,6 +2534,138 @@ test('WP11 (AC1, AC7; review round 1): ADR Decision 10\'s layout (360 px and the
     if (!nameEl || classesOf(nameEl).includes('explorer-set-name') || !ruledFor(nameEl, css, ([prop, v]) => prop === 'overflow-wrap' && /anywhere|break-word/.test(v))) wrong.push(`the outline's name takes a class of its own, not the Sets table's .explorer-set-name, and wraps; got ${show(nameEl && classesOf(nameEl))}`);
   });
   assert(wrong.length === 0, `review round 1 (B3, B4, non-blocking 3): ${wrong.join('; ')}`);
+}));
+
+test('WP12 (AC7; review round 2): the count\'s hint opens clear of every box that clips, fixed in the window\'s frame under its set\'s button, or over it where the window has no room under it; it stays open over the set\'s button, "Open {other}" and the hint, and closes over the triangle or the count; "Clear the filter" moves focus to its card\'s filter box; each scroll box leaves room for a focus ring at its top and scrolls a control in with room for its ring; the cards leave the page\'s foot padding under them', caseOf('WP12', async () => {
+  const k = P();
+  const w = W();
+  const o = oracle(petsWorld(), k.concept);
+  const wrong = [];
+  const css = cssRules(fs.readFileSync(CSS, 'utf8'));
+  const wideRules = css.filter((r) => !r.media);
+  const declsFor = (el, rules) => (el ? rules.filter((r) => classesOf(el).some((cl) => styles(r, cl))).flatMap((r) => declsOf(r.body)) : []);
+  const px = (v) => { if (typeof v === 'number') return v; const m = /^(-?\d+(?:\.\d+)?)px$/.exec(String(v === undefined || v === null ? '' : v).trim()); return m ? Number(m[1]) : NaN; };
+  // Every ref node of this harness has the box top 160, bottom 180, left 0, and a height of 20 (attachRefs).
+  const ANCHOR = { top: 160, bottom: 180, left: 0 };
+  const HINT_H = 20;
+
+  await withPage({ at: SETS(k.concept) }, async (p) => {
+    needWorkspace(p, 'pets', 'WP12');
+    const tree = () => p.env.tree;
+    const away = () => visibleAll(cards(tree()).list, isHeading)[0];
+    const sentenceOf = (key, name) => (o.full.some((x) => x.key === key && x.hasKids)
+      ? fill(w.CH405[0], { d: o.direct(key), set: name, t: o.total(key) })
+      : fill(w.CH405[1], { d: o.direct(key), set: name }));
+    const hintFor = (sentence) => tooltips(tree()).find((x) => flat(vtext(x)) === sentence) || null;
+    const indoor = sentenceOf(k.Indoor, 'Indoor');
+    const indoorButton = () => rowOf(tree(), 'Indoor').button;
+
+    // Blocking 1: the hint is fixed in the window's frame, so no scroll box or card clips it.
+    await pointerMove(p, null, indoorButton());
+    const h = hintFor(indoor);
+    if (!h) { wrong.push(`pointing at Indoor's set button opens its hint "${indoor}" (CH405)`); return; }
+    const pos = declsFor(h, wideRules).filter(([prop]) => prop === 'position').map(([, v]) => v);
+    if (pos[pos.length - 1] !== 'fixed') wrong.push(`the hint stands in the window's frame (position: fixed), clear of the tree's scroll box and the card, which clip; its rules give ${show(pos)}`);
+    const st = h.props.style || {};
+    if (px(st.top) !== ANCHOR.bottom || px(st.left) !== ANCHOR.left) wrong.push(`the hint stands under its set's button, placed from the button's box: top ${ANCHOR.bottom} px and left ${ANCHOR.left} px here; its style is ${show(st)}`);
+    // No room under the button: the window's foot is 10 px under it, and the hint is 20 px high. It stands over it.
+    const innerHeight = globalThis.window.innerHeight;
+    globalThis.window.innerHeight = ANCHOR.bottom + 10;
+    try {
+      await pointerMove(p, indoorButton(), away());
+      await pointerMove(p, away(), indoorButton());
+      const over = hintFor(indoor);
+      const st2 = (over && over.props.style) || {};
+      if (!over || px(st2.top) !== ANCHOR.top - HINT_H) wrong.push(`where the window has no room under the button (its foot ${ANCHOR.bottom} px, the window ${ANCHOR.bottom + 10} px, the hint ${HINT_H} px), the hint stands over it: top ${ANCHOR.top - HINT_H} px; got ${show(over ? st2 : 'no hint')}`);
+    } finally { globalThis.window.innerHeight = innerHeight; }
+
+    // Non-blocking 2: open over the button, "Open {other}" and the hint; closed over the triangle or the count.
+    await pointerMove(p, null, away());
+    const r = rowOf(tree(), 'Indoor');
+    const countNode = r && r.count ? all(r.row, (x) => isNode(x) && !contains(r.button, x) && flat(vtext(x)) === r.count).pop() : null;
+    if (!countNode) wrong.push('Indoor\'s row shows its count');
+    else {
+      await pointerMove(p, away(), indoorButton());
+      await pointerMove(p, indoorButton(), all(rowOf(tree(), 'Indoor').row, (x) => isNode(x) && !contains(rowOf(tree(), 'Indoor').button, x) && flat(vtext(x)) === r.count).pop());
+      if (hintFor(indoor)) wrong.push('the hint closes when the pointer leaves the set\'s button for its count, as the guide\'s hint stays open only over its control and the hint');
+    }
+    await pointerMove(p, null, away());
+    await pointerMove(p, away(), indoorButton());
+    const tri = rowOf(tree(), 'Indoor').triangle;
+    if (!tri) wrong.push('Indoor\'s row has its triangle');
+    else {
+      await pointerMove(p, indoorButton(), tri);
+      if (hintFor(indoor)) wrong.push('the hint closes when the pointer leaves the set\'s button for its triangle');
+    }
+    const wildSentence = sentenceOf(k.Wild, 'Wild');
+    const wild = () => rowOf(tree(), 'Wild');
+    await pointerMove(p, null, away());
+    await pointerMove(p, away(), wild().button);
+    if (!hintFor(wildSentence)) wrong.push(`pointing at Wild's set button opens its hint "${wildSentence}"`);
+    else if (!wild().open) wrong.push('Wild\'s row holds "Open wildlife"');
+    else {
+      await pointerMove(p, wild().button, wild().open);
+      if (!hintFor(wildSentence)) wrong.push('the hint stays open while the pointer crosses "Open wildlife", which stands between the set\'s button and the hint');
+      const wh = hintFor(wildSentence);
+      if (wh) {
+        await pointerMove(p, wild().open, wh);
+        if (!hintFor(wildSentence)) wrong.push('the hint stays open while the pointer is over it');
+        await pointerMove(p, hintFor(wildSentence) || wh, away());
+        if (hintFor(wildSentence)) wrong.push('the hint closes when the pointer leaves it for the rest of the page');
+      }
+    }
+
+    // Blocking 2: "Clear the filter" empties its card's box and moves focus to it, as the tables' does.
+    for (const [what, label, thing] of [['list', w.X79[2], w.FILLS.elementThing], ['tree', w.X79[3], w.FILLS.setThing]]) {
+      const card = () => cards(tree())[what];
+      const box = () => boxLabelled(tree(), card(), label);
+      if (!box()) { wrong.push(`pets shows the box "${label}" over the ${what}`); continue; }
+      await type(p, box(), 'zzz', `the ${what}'s filter box`);
+      const clear = clearButton(card());
+      if (!clear) { wrong.push(`"zzz" in the ${what}'s box reads "${fill(w.X80[0], { thing, text: 'zzz' })}" with "${w.B34[0]}"`); continue; }
+      const n0 = p.focused.length;
+      await press(p, clear, `the ${what}'s "${w.B34[0]}"`);
+      const moved = p.focused.slice(n0).pop();
+      const now = box();
+      if (!now || !moved || moved.props.id !== now.props.id) wrong.push(`the ${what}'s "${w.B34[0]}" moves focus to the box "${label}", as the tables' does, not to the page; focus went to ${show(moved ? (moved.props.id || moved.type) : 'nothing')}`);
+    }
+
+    // The list card's filter box stands in its head, not in its scroll box (review round 2: WP11 never had it shown).
+    const cc = cards(tree());
+    const scrollBoxes = (card) => all(card, (x) => isNode(x) && declsFor(x, wideRules).some(([prop, v]) => (prop === 'overflow-y' || prop === 'overflow') && /auto|scroll/.test(v)));
+    const listField = boxLabelled(tree(), cc.list, w.X79[2]);
+    if (!listField) wrong.push(`the superset's list shows the box "${w.X79[2]}"`);
+    else if (scrollBoxes(cc.list).some((b) => contains(b, listField))) wrong.push('the list card\'s filter box stands in its head, not in its scroll box');
+
+    // Non-blocking 3: each scroll box leaves room for a focus ring (2 px, 2 px off the control) at its top, and scrolls
+    // a control in with room for its ring.
+    for (const [what, card] of [['tree', cc.tree], ['list', cc.list]]) {
+      const b = scrollBoxes(card)[0];
+      if (!b) { wrong.push(`the ${what} card has its scroll box`); continue; }
+      const decls = declsFor(b, wideRules);
+      let topPad = null;
+      for (const [prop, v] of decls) {
+        if (prop === 'padding') topPad = splitTop(v.replace(/\s+(?![^(]*\))/g, ',')).filter(Boolean)[0];
+        else if (prop === 'padding-top' || prop === 'padding-block-start') topPad = v.trim();
+        else if (prop === 'padding-block') topPad = splitTop(v.replace(/\s+(?![^(]*\))/g, ',')).filter(Boolean)[0];
+      }
+      if (!topPad || /^0(px)?$/.test(topPad)) wrong.push(`the ${what}'s scroll box leaves room at its top for a focus ring, which stands 4 px off a control; its top padding is ${show(topPad)}`);
+      if (!decls.some(([prop, v]) => /^scroll-padding/.test(prop) && !/^0(px)?$/.test(v.trim()))) wrong.push(`the ${what}'s scroll box scrolls a focused control in with room for its ring (scroll-padding)`);
+    }
+
+    // Non-blocking 5: the cards leave the page body's foot padding under them, so the page does not scroll.
+    const ws = all(tree(), (x) => isNode(x) && contains(x, cc.tree) && contains(x, cc.list) && classesOf(x).length).pop() || null;
+    const measured = ws ? Object.entries(customProps(p, ws)).find(([, v]) => v === '160px') : null;
+    const bodyRule = wideRules.find((x) => x.sel.replace(/\s+/g, ' ').trim() === '.explorer .explorer-body');
+    const bodyPad = bodyRule ? declsOf(bodyRule.body).filter(([prop]) => prop === 'padding' || prop === 'padding-bottom').map(([prop, v]) => (prop === 'padding' ? splitTop(v.replace(/\s+(?![^(]*\))/g, ',')).filter(Boolean) : [v.trim()])).map((s) => s[s.length === 4 ? 2 : 0]).pop() : null;
+    if (!measured) wrong.push('the workspace sets its measured top as one custom property');
+    else if (!bodyPad) wrong.push('the page body (.explorer .explorer-body) pads its foot');
+    else {
+      const reads = wideRules.filter((x) => x.body.includes(`var(${measured[0]}`));
+      if (!reads.some((x) => declsOf(x.body).some(([prop, v]) => /height/.test(prop) && v.includes(`var(${measured[0]}`) && v.includes(bodyPad)))) wrong.push(`each card is the window's height less its measured top and the page body's foot padding (${bodyPad}), so the page does not scroll by the difference; got ${show(reads.flatMap((x) => declsOf(x.body)).filter(([prop]) => /height/.test(prop)).map(([, v]) => v))}`);
+    }
+  });
+  assert(wrong.length === 0, `review round 2: ${wrong.join('; ')}`);
 }));
 
 async function run() {

@@ -280,6 +280,25 @@ The page suite's harness gains three pieces: `p.setNarrow` moves the window acro
 
 At the `test:` commit, the lib suite fails WL15 alone (at the missing `countHintParts`), the page suite fails WP3, WP6, WP9, WP10 and WP11, each at the finding it pins, and `list-set-links` fails LK14 alone, at the tapestryValue. Every other case passes.
 
+### Review round 2's asks (2026-12-21, David chose "Fix findings first")
+
+Review round 2 (the same file, section "Round 2 (2026-12-21)") found two new blocking and six non-blocking findings. David asked for all eight to be fixed. Each gets a case first, in a `test:` commit of its own:
+
+| Finding | Case | What it pins |
+|---|---|---|
+| Blocking 1: the count's hint is clipped by the tree's scroll box | WP12 | the hint's rule gives `position: fixed`; its style places it from the button's box in the window's frame, under the button, or over it where the window has no room under it |
+| Blocking 2: "Clear the filter" drops focus | WP12 | in each card, "Clear the filter" moves focus to that card's filter box |
+| Non-blocking 1: the row's padding mixes the guide's pairs | WP11 | the row's padding is exactly one pair; beside a control, the name takes `--space-2` at its sides |
+| Non-blocking 2: the row keeps the hint open | WP12 | the hint closes when the pointer leaves the button for the count or the triangle; it stays open across "Open {other}" and over the hint |
+| Non-blocking 3: focus rings cut at a scroll box's edge | WP12 | each scroll box pads its top and has `scroll-padding` |
+| Non-blocking 4: `--sets-top` measured after the first paint | none | Node can't see paint order: the harness's `useLayoutEffect` is its `useEffect`. Checked by reading the diff |
+| Non-blocking 5: the page scrolls 8 px | WP12 | the card's height subtracts the page body's foot padding, read from `.explorer .explorer-body`'s rule |
+| Non-blocking 6: loose checks | WP9, WP11, WP12 | WP9: under one selection, a retry that brings back 8 rows takes the box and its filter away (no X80 alone); WP11: the heads padded exactly `--space-4` at each side; WP12: the list's filter box stands in its head, not its scroll box |
+
+The suite gains one helper, `sidePadding`, which reads an element's left and right padding from the rules for its classes.
+
+At the `test:` commit, the page suite fails WP11 (the row's padding) and WP12, each at the finding it pins. WP9's new retry case passes already: it pins a guard that round 1's fixes put in, which no case could reach apart from the clearing. The lib suite and `list-set-links` are unchanged.
+
 ## Edge cases
 
 - [x] Empty: a concept with no sets below its superset (WP3), no elements (WP5), an empty selection (WP5).
