@@ -28,6 +28,7 @@ const https = require('https');
 const crypto = require('crypto');
 const { Transform, Writable, pipeline } = require('stream');
 const { Usage, Failed } = require('./errors');
+const { commas } = require('./format');
 
 const MAX_JSON_RESPONSE_BYTES = 64 * 1024 * 1024;
 const MAX_ERROR_RESPONSE_BYTES = 16 * 1024 * 1024;
@@ -35,7 +36,6 @@ const IMMEDIATE_FAIL_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 
 /** Errors from the instance closing the connection while the CLI is still writing a body. */
 const CLOSED_WHILE_SENDING_CODES = new Set(['EPIPE', 'ECONNRESET']);
 
-const commas = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 /** The media type part of a Content-Type header, lower-cased ('' when absent). */
 function mediaType(header) {

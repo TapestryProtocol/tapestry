@@ -33,6 +33,7 @@ const { Readable } = require('stream');
 const { parseFlags, parseGlobal, resolveValues, guardOf, isGuarded, namesStdin, STDIN_PATHS, reasonOf, idOf } = require('./flags');
 const { EXIT, PAGING, FILES, RESERVED } = require('./commands');
 const { CliError, Usage, Setup, Failed, messageOf } = require('./errors');
+const { commas } = require('./format');
 const identity = require('./identity');
 const { resolveInstance, originOf, timeoutMs } = require('./instance');
 const { signIn, signOut, isSignInRefusal, isNotAllowed } = require('./signin');
@@ -168,8 +169,6 @@ function key(io, env, home, g, rest) {
 function noPaging(what) {
   return new Usage(`${what} does not page, so ${PAGING.all} has nothing to follow. It goes before an operation that takes a cursor; leave it out here.`);
 }
-
-const commas = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 /** File-transfer flag used with a CLI command or group listing instead of a file-carrying operation. */
 function noFileFlag(g, what) {

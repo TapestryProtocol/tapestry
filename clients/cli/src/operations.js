@@ -15,6 +15,7 @@ const Ajv = require('ajv');
 const { authed, authedWith } = require('./signin');
 const { sendFile, receiveFile } = require('./instance');
 const { Refused, Failed, messageOf } = require('./errors');
+const { commas } = require('./format');
 const { COMMANDS, RESERVED, GLOBAL_FLAGS, FLAG_VALUES, PAGING, FILES, INSTANCE_SETTINGS, FILE_FORM } = require('./commands');
 
 const LIST_ROUTE = '/api/tapestry/operations';
@@ -22,7 +23,6 @@ const PREFIX = '/api/tapestry/';
 const ADMIN_PAGE = '/pages/manage/manage-administrators.html';
 const typer = new Ajv({ allErrors: true, strict: false, coerceTypes: 'array', useDefaults: false });
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-const commas = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 /** The help's line on the file form, after an operation's inputs (ADR graph-operations-first-slice/0115 Decision 15). */
 const FILE_FORM_LINE = `  Any input's value can come from a file: --<input>${FILE_FORM.suffix} <path>, or --<input>${FILE_FORM.suffix} ${FILE_FORM.stdin} for standard input.`;
 /** The help's line on the paging flags (ADR graph-operations-first-slice/0129 Decision 8). */
