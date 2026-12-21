@@ -493,7 +493,7 @@ Buttons: **Create** (for missing nodes), **Fix JSON** (for invalid JSON), **Rebu
 
 ## 10. Normalization Rules
 
-Current graph rules are specified in [docs/GRAPH_RULES.md](./docs/GRAPH_RULES.md) and queried or checked through the operations `rules list-rules` (`GET /api/tapestry/rules/list-rules`), `rules check-brain` (`GET /api/tapestry/rules/check-brain`, running firmware rules R0–R11 and three kept rulebook rules), `rules check`, and `rules repair` ([docs/GRAPH_OPERATIONS_CATALOG.md §4](./docs/GRAPH_OPERATIONS_CATALOG.md#4-rules)). Element schema validation (`element-fits-schema`) and `enumerated-value-allowed` are also checked across the graph by `graph list-misfits`.
+Current graph rules are specified in [docs/GRAPH_RULES.md](./docs/GRAPH_RULES.md) and queried or checked through the operations `rules list-rules` (`GET /api/tapestry/rules/list-rules`), `rules check-brain` (`GET /api/tapestry/rules/check-brain`, running the firmware rules that are built (R10 and R11 are listed but not built) and three kept rulebook rules), `rules check`, and `rules repair` ([docs/GRAPH_OPERATIONS_CATALOG.md §4](./docs/GRAPH_OPERATIONS_CATALOG.md#4-rules)). Element schema validation (`element-fits-schema`) and `enumerated-value-allowed` are also checked across the graph by `graph list-misfits`.
 
 Original 11-rule summary (historical baseline from the earlier DList/event model; parts are superseded by [docs/GRAPH_RULES.md](./docs/GRAPH_RULES.md) and `rules check-brain`):
 
@@ -835,8 +835,6 @@ npm ci --omit=dev
 npm link
 tapestry --version
 ```
-
-`tapestry --version` prints `tapestry 0.1.0 — the external CLI for a Tapestry instance's operations (/api/tapestry/)`.
 
 ### Picking an instance
 
@@ -1350,7 +1348,7 @@ cd ui && npm install && npx vite --host
 # → http://localhost:5173/        (Brainstorm Search at root)
 # → http://localhost:5173/tapestry (Tapestry Dashboard)
 
-# 4. Install the external CLI (from the repo root; Node 20+, see §12)
+# 4. Install the external CLI (in a new terminal, from the repo root; Node 20+, see §12)
 cd clients/cli && npm ci --omit=dev && npm link
 tapestry --help
 ```

@@ -191,7 +191,7 @@ POST /api/normalize/fix-all/:patternId — auto-fix all violations for a pattern
 - **setup.sh commands 1-9**: already do label assignment — these become the "auto-fix" for `missing-label`
 - **setup.sh command 10**: dangerous MERGE — the tooling should replace this with targeted, safe relationship creation
 - **batchTransfer.sh**: full resync — the tooling should make this unnecessary by doing incremental fixes
-- **`tapestry rules check` / `tapestry rules check-brain`** ([clients/cli](../clients/cli/README.md), replacing the retired `tapestry-cli` `normalize check`): runs the active rulebook and firmware rules
+- **`tapestry rules check` / `tapestry rules check-brain`** ([clients/cli](../clients/cli/README.md), replacing the retired `tapestry-cli` `normalize check`): run the rules that are built today, from the rulebook and from the firmware; the [operations catalog](./GRAPH_OPERATIONS_CATALOG.md#4-rules) says which
 
 ### UI Dashboard Concept
 
