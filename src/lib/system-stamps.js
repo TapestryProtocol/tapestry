@@ -146,7 +146,7 @@ function nameStampSpan(json, field, text, zTags, ta) {
   }
 
   // 2. Adoption disposition (`adoption-disposition`):
-  //    `adoption: <targetDTag> — <disposition> <decidedOn>[ HH:MM:SS]` / `adoption-<slug>-<disposition>-<epochMs>`.
+  //    `adoption: <targetDTag> — <disposition> <decidedOn>` (plus an optional UTC time of day) / `adoption-<slug>-<disposition>-<epochMs>`.
   const disp = SYSTEM_STAMPS.ADOPTION_DISPOSITION_DECIDED_ON;
   if (zTags.includes(conceptHeaderOf(disp, ta))) {
     const sec = json[disp.section];

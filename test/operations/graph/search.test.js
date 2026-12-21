@@ -1118,13 +1118,24 @@ test('SR38: src/lib/system-stamps.js is frozen, stack-free, shared by search, no
     assert(declDesc.includes(p), `search.js description must name ${p}`);
     assert(catalogRow.includes(p), `catalog search row must name ${p}`);
   }
-  assert(/14:30/.test(declDesc) && /z tag|system concept/i.test(declDesc) && /no longer/i.test(declDesc),
-    `search.js description must describe all-digit queries, concept-tied scoping, and loss of date lookup for system records; got ${declDesc.slice(0, 500)}`);
+  assert(/14:30/.test(declDesc) && /mixed query/i.test(declDesc) && /every-word/i.test(declDesc) && /create-element/.test(declDesc) && /z tag|system concept/i.test(declDesc) && /no longer/i.test(declDesc),
+    `search.js description must describe all-digit words (alone and in mixed queries), concept-tied scoping, direct system-concept writes, and loss of date lookup for system records; got ${declDesc.slice(0, 600)}`);
+  assert(/mixed query/i.test(catalogRow) && /every-word/i.test(catalogRow) && /create-element/.test(catalogRow),
+    `catalog search row must note mixed-query digit skipping and direct system-concept writes; got ${catalogRow.slice(0, 600)}`);
 });
 
 test('SR39: live stack-free drift guard catches any unlisted date field written by normalize routes and verifies minted events leak no bare-number match', () => {
   const childScript = `
     'use strict';
+    // Freeze Date to a fixed UTC instant whose parts do not collide with any fixture date, keeping SR39 deterministic.
+    const FIXED_NOW_MS = Date.parse('2026-03-14T05:16:17.000Z');
+    const RealDate = Date;
+    class FixedDate extends RealDate {
+      constructor(...args) { super(...(args.length === 0 ? [FIXED_NOW_MS] : args)); }
+      static now() { return FIXED_NOW_MS; }
+    }
+    global.Date = FixedDate;
+
     const fs = require('fs');
     const path = require('path');
     const Module = require('module');
@@ -1323,6 +1334,18 @@ test('SR39: live stack-free drift guard catches any unlisted date field written 
       const today = new Date().toISOString().slice(0, 10);
       const [yyyy, mm, dd] = today.split('-');
 
+      function stripCallerDatePaths(rawJson) {
+        if (!rawJson) return null;
+        const copy = JSON.parse(rawJson);
+        for (const p of CALLER_DATE_PATHS) {
+          const [sec, key] = p.split('.');
+          if (copy[sec] && typeof copy[sec] === 'object' && !Array.isArray(copy[sec])) {
+            delete copy[sec][key];
+          }
+        }
+        return JSON.stringify(copy);
+      }
+
       for (const ev of captured) {
         const probs = auditEvent(ev);
         if (probs.length) unlisted.push({ probs, z: ev.tags.filter((t) => t[0] === 'z').map((t) => t[1]) });
@@ -1332,7 +1355,9 @@ test('SR39: live stack-free drift guard catches any unlisted date field written 
         const jsonStr = (ev.tags.find((t) => t[0] === 'json') || [])[1] || null;
         // Skip the captured goal node (tapestryOwnerGoal.capturedOn intentionally stays searchable).
         if (zTags.includes(conceptHeaders['tapestry owner goal'])) continue;
-        const row = { name, description: null, json: jsonStr, zTags };
+        // Exclude caller-supplied date paths (such as restoreDrill.exportTakenOn and restoreDrill.description)
+        // from the leak probe so caller dates neither trigger false positives nor shadow a real stamp leak.
+        const row = { name, description: null, json: stripCallerDatePaths(jsonStr), zTags };
         const probes = zTags.includes(conceptHeaders['tapestry external resource']) && jsonStr.includes('2025-11-10')
           ? ['2025', '11', '10', '2025-11-10', '2025-11-11']
           : jsonStr.includes('2025-11-10')
