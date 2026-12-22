@@ -332,6 +332,9 @@ function routesFor(o) {
     '/api/user-prefs': () => ({ success: true, preferences: { rankAuthor: DELEGATE } }),
     '/api/grapevine/preferences': () => ({ success: true, preferences: { povPubkey: HOUSE } }),
     '/api/profiles': () => ({ success: true, profiles: { [HOUSE]: { name: W().MENU.house } } }),
+    // The Explorer's firmware safety switch reads this as it opens and on each page (story firmware-safety-switch #3,
+    // ADR firmware-safety-switch/0003 § 1); it answers as the route does with no switch set.
+    '/api/firmware-safety': () => ({ success: true, on: true, source: 'default' }),
   };
 }
 

@@ -20,11 +20,13 @@
  *
  * The home is TAPESTRY_HOME, by default ~/.config/tapestry, readable only by its user. Agents that share a machine
  * user may each set a home of their own, or each pick a profile in one home. A profile says which key a run used; it
- * keeps nothing from another process of the same OS user.
+ * keeps nothing from another process of the same OS user. Runs in one home may write config.json at once: each write
+ * takes <home>/config.json.lock, so none drops what another wrote (ADR test-suite-hermeticity/0006).
  */
 
 const fs = require('fs');
 const os = require('os');
+const crypto = require('crypto');
 const path = require('path');
 const { spawn } = require('child_process');
 const { generateSecretKey, getPublicKey, finalizeEvent, verifyEvent } = require('nostr-tools/pure');
@@ -69,11 +71,137 @@ function readConfig(home) {
     throw new Usage(`${file} isn't JSON (${e.message}). Fix or remove it.`);
   }
 }
-function writeConfig(home, patch) {
+// ── config.json's lock (ADR test-suite-hermeticity/0006) ─────────────────────────────────────────────────────────
+//
+// Every write of config.json reads it, changes it and writes it back whole, under <home>/config.json.lock, so a run
+// that read the file before another run's write can never land a copy that drops it. The lock holds one line of JSON
+// naming who took it: { pid, host, token, since }. It is made whole or not at all: the record is written to a
+// temporary file, then linked into place, which fails with EEXIST while another run holds it (Decision 2). A lock from
+// this host whose process is gone is stale, and the next run takes it over (Decision 3). A run removes only its own
+// lock (Decision 4), and one that waits LOCK_WAIT_MS gives up and says why (Decision 5). Reads take no lock: every
+// write is a rename, so a reader sees one whole file or another. No time decides whether a write keeps another's.
+
+/** How long a run waits for another run's lock before it gives up (Decision 5). It decides nothing else. */
+const LOCK_WAIT_MS = 10000;
+/** link() codes that mean the filesystem has no hard links, so the lock is made with flag wx instead (Decision 2). */
+const NO_LINKS = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS']);
+const lockPath = (home) => path.join(home, 'config.json.lock');
+const nowMs = () => Number(process.hrtime.bigint() / 1000000n);
+
+/**
+ * A lock's record from its text, or null when it doesn't parse: it needs a positive whole-number pid, and a host and a
+ * token that are strings (ADR 0006 Amendment 1). One with no token can't be told from another, so it is never stale.
+ */
+function recordIn(text) {
+  let r = null;
+  try { r = JSON.parse(text); } catch { return null; }
+  return isObject(r) && Number.isInteger(r.pid) && r.pid > 0 && typeof r.host === 'string' && typeof r.token === 'string' ? r : null;
+}
+/** A lock file's record: { gone } when there is none, else { record }, null when it doesn't parse. */
+function readLockRecord(file) {
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return { gone: true, record: null }; throw e; }
+  return { gone: false, record: recordIn(text) };
+}
+/** Whether no process has this pid. EPERM is a live process that is someone else's. */
+function processGone(pid) {
+  try { process.kill(pid, 0); return false; } catch (e) { return e.code === 'ESRCH'; }
+}
+/** A record from this host whose process is gone, or of this run's pid under another token: its run died (Decision 3). */
+function isStale(r, token) {
+  if (!r || r.host !== os.hostname()) return false;
+  if (r.pid === process.pid) return r.token !== token;
+  return processGone(r.pid);
+}
+/** Make `lock` exclusively, holding `text`: a link from `from`, a file that holds it, else a write with flag wx. */
+function placeLock(lock, from, text, state) {
+  if (!state.noLinks) {
+    try { fs.linkSync(from, lock); return; } catch (e) {
+      if (!NO_LINKS.has(e.code)) throw e;
+      state.noLinks = true;
+    }
+  }
+  fs.writeFileSync(lock, text, { flag: 'wx', mode: 0o600 });
+}
+/**
+ * Take a stale lock over (Decision 3): move it aside under this run's token, and remove it if it is the stale one. If
+ * it isn't, another run took the lock between this run's read and its move, so it is put back. A third run that took
+ * the lock in those microseconds keeps it, and the put-back fails: the one case two runs hold the lock at once.
+ */
+function takeOver(lock, stale, token, state) {
+  const moved = `${lock}.stale.${token}`;
+  try { fs.renameSync(lock, moved); } catch (e) { if (e.code === 'ENOENT') return; throw e; }
+  try {
+    const text = fs.readFileSync(moved, 'utf8'); // read once: the text judged is the text put back (Amendment 1)
+    const record = recordIn(text);
+    if (!(record && record.token === stale.token)) {
+      try { placeLock(lock, moved, text, state); } catch (e) {
+        if (e.code !== 'EEXIST') throw e; // EEXIST: a third run holds it now (Decision 3, What is left)
+      }
+    }
+  } finally {
+    try { fs.unlinkSync(moved); } catch { /* gone */ }
+  }
+}
+/**
+ * Take config.json's lock and return this run's token (Decision 2). `outcome`, if given, says what wasn't done, in the
+ * message of a run that gives up (Decision 5). The temporary record is written inside the try, so a write of it that
+ * fails part-way is removed too (Amendment 1).
+ */
+function takeConfigLock(home, outcome) {
+  const lock = lockPath(home);
+  const token = crypto.randomBytes(8).toString('hex');
+  const text = `${JSON.stringify({ pid: process.pid, host: os.hostname(), token, since: new Date().toISOString() })}\n`;
+  const tmp = path.join(home, `.config.json.lock.${token}.tmp`);
+  const state = { noLinks: false };
+  let deadline = null;
+  try {
+    fs.writeFileSync(tmp, text, { flag: 'wx', mode: 0o600 });
+    for (;;) {
+      try { placeLock(lock, tmp, text, state); return token; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+      if (deadline === null) deadline = nowMs() + LOCK_WAIT_MS;
+      const { gone, record } = readLockRecord(lock);
+      if (gone) continue;
+      // This run's token: its own link made the lock, though it said EEXIST, as NFS can (Amendment 1). A wx open that
+      // says EEXIST wrote nothing, so this can't help it.
+      if (record && record.token === token) return token;
+      if (isStale(record, token)) { takeOver(lock, record, token, state); continue; }
+      if (nowMs() >= deadline) {
+        const who = record ? `process ${record.pid} on ${record.host}${typeof record.since === 'string' ? `, since ${record.since}` : ''}` : "its lock doesn't say which";
+        throw new Failed(`${configPath(home)} is being written by another run (${who}), which didn't finish within ${LOCK_WAIT_MS / 1000} seconds${outcome ? `, so ${outcome}` : ''}. If no tapestry run is writing it, remove ${lock} and run this again.`);
+      }
+      pause(10 + Math.floor(Math.random() * 31));
+    }
+  } finally {
+    try { fs.unlinkSync(tmp); } catch { /* gone */ }
+  }
+}
+/** Remove the lock if it is still this run's (Decision 4). */
+function releaseConfigLock(home, token) {
+  const lock = lockPath(home);
+  let record = null;
+  try { ({ record } = readLockRecord(lock)); } catch { return; }
+  if (record && record.token === token) { try { fs.unlinkSync(lock); } catch { /* gone */ } }
+}
+/**
+ * The one writer of config.json (Decision 1): under the lock, read it, and write what `change(config)` returns, the
+ * next whole config, unless it returns null. An error from `change` comes out as it was, and the lock is released
+ * whatever happens.
+ */
+function updateConfig(home, change, outcome) {
   ensureHome(home);
-  const next = { ...readConfig(home), ...patch };
-  writePrivate(path.join(home, 'config.json'), `${JSON.stringify(next, null, 2)}\n`);
-  return next;
+  const token = takeConfigLock(home, outcome);
+  try {
+    const next = change(readConfig(home));
+    if (next) writePrivate(configPath(home), `${JSON.stringify(next, null, 2)}\n`);
+    return next;
+  } finally {
+    releaseConfigLock(home, token);
+  }
+}
+/** Set the top-level keys in `patch`, keeping the rest of config.json. */
+function writeConfig(home, patch) {
+  return updateConfig(home, (c) => ({ ...c, ...patch }));
 }
 
 function secretFrom(text, where) {
@@ -344,42 +472,25 @@ function newKey({ home, file }) {
   return { file: target, npub: nip19.npubEncode(pubkey), pubkey };
 }
 
-/** Whether config.json, read now, holds profiles.<name> as `entry`. */
-function holdsProfile(home, file, name, entry) {
-  try {
-    const profiles = profilesIn(readConfig(home), file);
-    return !!profiles && own(profiles, name) && isObject(profiles[name]) && profiles[name].keyFile === entry.keyFile;
-  } catch { return false; }
-}
-
-const ADD_TRIES = 5;
-const SETTLE_MS = 100;
-
 /**
- * Add profiles.<name> to config.json, keeping every other key and profile, and read it back. config.json has no lock,
- * so a key new --profile run started at the same time may write a copy read before this one's entry was there. So the
- * entry is read back, and again after SETTLE_MS, by when such a run has written; if it was dropped it is merged in
- * again, up to ADD_TRIES times (review finding 3, ADR graph-operations-first-slice/0090 Consequences).
+ * Add profiles.<name> to config.json, keeping every other key and profile, under the lock (ADR
+ * test-suite-hermeticity/0006 Decision 1, replacing ADR graph-operations-first-slice/0090's read-back). An entry of that
+ * name already naming this key file is kept; one naming anything else is something another writer put there.
  */
 function addProfile(home, file, name, entry) {
-  for (let attempt = 1; attempt <= ADD_TRIES; attempt++) {
-    const profiles = profilesIn(readConfig(home), file) || {};
-    if (own(profiles, name) && !(isObject(profiles[name]) && profiles[name].keyFile === entry.keyFile)) {
-      throw new Usage(`Profile '${name}' was put in ${file} by something else while key new ran, so it wasn't added.`);
-    }
-    if (!own(profiles, name)) {
-      try { writeConfig(home, { profiles: { ...profiles, [name]: entry } }); } catch (e) {
-        if (e instanceof CliError) throw e;
-        throw new Failed(`${file} can't be written (${e.code || e.message}), so profile '${name}' wasn't added.`);
+  try {
+    updateConfig(home, (config) => {
+      const profiles = profilesIn(config, file) || {};
+      if (own(profiles, name)) {
+        if (isObject(profiles[name]) && profiles[name].keyFile === entry.keyFile) return null;
+        throw new Usage(`Profile '${name}' was put in ${file} by something else while key new ran, so it wasn't added.`);
       }
-    }
-    if (holdsProfile(home, file, name, entry)) {
-      pause(SETTLE_MS);
-      if (holdsProfile(home, file, name, entry)) return;
-    }
-    pause(10 + Math.floor(Math.random() * 50));
+      return { ...config, profiles: { ...profiles, [name]: entry } };
+    }, `profile '${name}' wasn't added`);
+  } catch (e) {
+    if (e instanceof CliError) throw e;
+    throw new Failed(`${file} can't be written (${e.code || e.message}), so profile '${name}' wasn't added.`);
   }
-  throw new Failed(`Profile '${name}' kept being dropped from ${file} by other runs that wrote it at the same time, so it wasn't added. Run tapestry key new --profile ${name} again.`);
 }
 
 /** Remove a key file this run made, only if it still holds what this run wrote. */
@@ -449,6 +560,6 @@ function listProfiles(home) {
 }
 
 module.exports = {
-  homeDir, ensureHome, writePrivate, readConfig, writeConfig, resolveIdentity, pickProfile, picksProfile, newKey,
+  homeDir, ensureHome, writePrivate, readConfig, writeConfig, updateConfig, resolveIdentity, pickProfile, picksProfile, newKey,
   newProfileKey, listProfiles, pubkeyFrom, keyFilesOf,
 };

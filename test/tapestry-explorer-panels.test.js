@@ -538,7 +538,8 @@ test('LP-U1: Opening Rover from Elements (Fails) opens ListPanel with head "dog 
 
 test('LP-U2: ListPanel filter (X193 + Clear the filter), 25-row paging (X192), Show/Hide list, and shared link behavior', async () => {
   const fix = buildFixture();
-  const app = await openApp(`/explorer/concept/${fix.dog}/sets`, { extraSets: 30 });
+  // The Sets table's own address: the bare Sets path opens the Tree view (ADR concept-sets-workspace/0003 Decisions 1 and 2).
+  const app = await openApp(`/explorer/concept/${fix.dog}/sets?view=table`, { extraSets: 30 });
   try {
     const firstSet = all(app.env.tree, (n) => n.type === 'a' && text(n).includes('Set 00'))[0];
     await press(app.env, firstSet);

@@ -7,6 +7,9 @@
  *   CONCEPTS_PATH        the Concepts table: /explorer/concepts
  *   NODES_PATH           the Nodes table: /explorer/nodes
  *   PICTURE_PATH         the Picture tab: /explorer/picture
+ *   pictureChoiceOf(search)  the Picture tab's picture: headers for picture=headers, else supersets
+ *   picturePath(graphKey, choice)  the Picture tab's address, with graph when a tapestry is in view and picture=headers
+ *                        for "Concept headers only" (ADR tapestry-explorer-concept-headers-only/0001 Decision 5)
  *   HEALTH_AUDIT_PATH    the Health Audit tab, a placeholder for now: /explorer/health-audit
  *   HEALTH_AUDIT_PARTS   its sub-tabs, in order: overview, node-status, json-schemas ("JSON Schemas and Property
  *                        Trees"), node-reduction
@@ -16,6 +19,14 @@
  *   conceptPath(key, tab)  /explorer/concept/{key} for overview (or no tab), /explorer/concept/{key}/{tab} for the rest
  *   tabOf(segment)       the tab an address's last segment names: overview for none, the tab for any other entry of
  *                        TABS, null for anything else
+ *   SETS_VIEWS           the Sets tab's views, in order: tree (the default) and table (ADR concept-sets-workspace/0003
+ *                        Decision 2)
+ *   setsViewOf(search)   table for view=table, tree for anything else
+ *   setsSelectionOf(search)  the select parameter's tokens, split on ".", in order: a set's tapestryKey each, or none
+ *                        for the no-set row; an empty list for no select
+ *   setsPath(key, { view, select }, search)  the Sets tab's address: view=table for Table and no view for Tree; select
+ *                        the tokens joined by ".", and none for the superset's selection (an empty list). Both are
+ *                        written where they stood in search, and every other parameter of search is kept in its place
  *   NODE_PATH            a word's page: /explorer/node
  *   nodePath(key, from)  /explorer/node/{key}, then ?from={from} when from, the key of the concept the word is seen
  *                        from, is a nonempty string
@@ -34,15 +45,16 @@
  *   readRoute(text)      the steps, or null for no route: an absent or empty text, or one with a part of none of the forms
  *   writeRoute(steps)    the steps joined by "."
  *   pageOf(pathname, search)  the page an address names: { kind, key, tab, from, route }, kind concepts, nodes,
- *                        picture, health-audit, concept, node or null; tab a concept page's (overview when the path names none);
- *                        from a word page's; part a Health Audit page's (overview when the path names none);
- *                        route read by readRoute. The graph's three tabs carry no route (picture:
+ *                        picture, health-audit, concept, node or null; tab a concept page's (overview when the path
+ *                        names none); from a word page's; part a Health Audit page's (overview when the path names
+ *                        none); route read by readRoute. The graph's four tabs carry no route (picture:
  *                        ADR tapestry-explorer-connections/0001 Amendment 3). A node page also carries
  *                        advanced: advancedOf(search).
  *
  * Advanced (ADR tapestry-explorer-nodes/0004 Decision 1). A node's Advanced keeps the node's own path and adds the
  * parameter advanced={tab}, so the routes, the address guard and the trail read it as the node's page.
- *   ADVANCED_TABS        Advanced's tabs: properties ("Neo4j properties") and stored ("Stored JSON")
+ *   ADVANCED_TABS        Advanced's tabs: properties ("Neo4j properties"), stored ("Stored JSON") and reduction
+ *                        ("Node reduction", a word's readiness checklist; story node-reduction #1)
  *   advancedOf(search)   null when the query has no advanced parameter; its value when that is one of ADVANCED_TABS;
  *                        otherwise ADVANCED_TABS[0], so an address the Explorer cannot read opens what it names first
  *
@@ -79,7 +91,7 @@ const CONCEPT_PATH = '/explorer/concept';
 const TABS = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures'];
 const NODE_PATH = '/explorer/node';
 const NODE_TABS = ['overview', 'relationships'];
-const ADVANCED_TABS = ['properties', 'stored'];
+const ADVANCED_TABS = ['properties', 'stored', 'reduction'];
 const CONCEPT_PICTURES = ['main', 'property-tree', 'set-tree'];
 
 function pictureViewOf(search) {
@@ -127,7 +139,17 @@ function withGraph(url, graphKey) {
 
 const conceptsPath = (graphKey = null) => withGraph(CONCEPTS_PATH, graphKey);
 const nodesPath = (graphKey = null) => withGraph(NODES_PATH, graphKey);
-const picturePath = (graphKey = null) => withGraph(PICTURE_PATH, graphKey);
+// The Picture tab's two pictures (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): picture=headers opens
+// "Concept headers only"; an address with no picture, or another, opens "Concepts with their supersets".
+const PICTURE_CHOICES = ['supersets', 'headers'];
+function pictureChoiceOf(search) {
+  return new URLSearchParams(search || '').get('picture') === 'headers' ? 'headers' : 'supersets';
+}
+function picturePath(graphKey = null, choice = 'supersets') {
+  const base = withGraph(PICTURE_PATH, graphKey);
+  if (choice !== 'headers') return base;
+  return `${base}${base.includes('?') ? '&' : '?'}picture=headers`;
+}
 function healthAuditPath(graphKey = null, part = 'overview') {
   const sub = part !== 'overview' && HEALTH_AUDIT_PARTS.includes(part) ? `/${part}` : '';
   return withGraph(`${HEALTH_AUDIT_PATH}${sub}`, graphKey);
@@ -144,6 +166,32 @@ function searchPath(q, page = 1, graphKey = null) {
 }
 
 // A tapestryKey is a UUID, so it stands in the address as it is.
+const SETS_VIEWS = ['tree', 'table'];
+function setsViewOf(search) {
+  return new URLSearchParams(search || '').get('view') === 'table' ? 'table' : 'tree';
+}
+function setsSelectionOf(search) {
+  const value = new URLSearchParams(search || '').get('select');
+  return value ? value.split('.').filter(Boolean) : [];
+}
+function setsPath(key, { view = 'tree', select = [] } = {}, search = '') {
+  const want = { view: view === 'table' ? 'table' : null, select: select && select.length ? select.join('.') : null };
+  const written = { view: false, select: false };
+  const pairs = [];
+  for (const [k, v] of new URLSearchParams(search || '')) {
+    if (k === 'view' || k === 'select') {
+      if (want[k] !== null && !written[k]) pairs.push([k, want[k]]);
+      written[k] = true;
+    } else {
+      pairs.push([k, v]);
+    }
+  }
+  for (const k of ['view', 'select']) if (want[k] !== null && !written[k]) pairs.push([k, want[k]]);
+  const qs = new URLSearchParams(pairs).toString();
+  const base = conceptPath(key, 'sets');
+  return qs ? `${base}?${qs}` : base;
+}
+
 function conceptPath(key, tab) {
   const base = `${CONCEPT_PATH}/${key}`;
   return !tab || tab === 'overview' ? base : `${base}/${tab}`;
@@ -227,7 +275,7 @@ function pageOf(pathname, search) {
   if (segs[0] !== 'explorer') return page;
   if (segs.length === 2 && segs[1] === 'concepts') return { ...page, kind: 'concepts' };
   if (segs.length === 2 && segs[1] === 'nodes') return { ...page, kind: 'nodes' };
-  if (segs.length === 2 && segs[1] === 'picture') return { ...page, kind: 'picture' };
+  if (segs.length === 2 && segs[1] === 'picture') return { ...page, kind: 'picture', picture: pictureChoiceOf(search) };
   if (segs.length === 2 && segs[1] === 'health-audit') return { ...page, kind: 'health-audit', part: 'overview' };
   if (segs.length === 3 && segs[1] === 'health-audit' && segs[2] !== 'overview' && HEALTH_AUDIT_PARTS.includes(segs[2])) {
     return { ...page, kind: 'health-audit', part: segs[2] };
@@ -332,4 +380,4 @@ function nodeAddressOf(pathname) {
   return { form: 'none', held };
 }
 
-module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, HEALTH_AUDIT_PATH, HEALTH_AUDIT_PARTS, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, healthAuditPath, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, SETS_VIEWS, setsViewOf, setsSelectionOf, setsPath, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, PICTURE_CHOICES, pictureChoiceOf, HEALTH_AUDIT_PATH, HEALTH_AUDIT_PARTS, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, healthAuditPath, TABLE_STEPS, readRoute, writeRoute, pageOf };

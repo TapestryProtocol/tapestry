@@ -4,7 +4,7 @@ import ConceptsPage from './ConceptsPage';
 import ConceptPage from './ConceptPage';
 import ConceptOverview from './ConceptOverview';
 import ElementsTable from './ElementsTable';
-import SetsTable from './SetsTable';
+import SetsTab from './SetsTab';
 import PropertiesTable from './PropertiesTable';
 import CoreNodesTable from './CoreNodesTable';
 import RelationshipsTable from './RelationshipsTable';
@@ -32,7 +32,8 @@ import SearchResultsPage from './SearchResultsPage';
  *                                      /node-status, /json-schemas and /node-reduction open its other sub-tabs; any
  *                                      other path under it opens "Overview", with replace and the query kept
  *   /explorer/concept/{key}            one concept on "Overview"; /elements, /sets, /properties, /core and
- *                                      /relationships open its tables
+ *                                      /relationships open its tables. /sets opens on Tree, the sets workspace;
+ *                                      ?view=table opens the Sets table (ADR concept-sets-workspace/0003 Decision 1)
  *   /explorer/concept/{key}/...        any other path under a concept: its "Overview", with replace
  *   /explorer/node/{key}               one word's page on "Overview"; ?from={concept key} names the concept it is
  *                                      seen from; /relationships opens its Relationships tab
@@ -69,7 +70,7 @@ const explorerRoutes = [
     children: [
       { index: true, element: <ConceptOverview /> },
       { path: 'elements', element: <ElementsTable /> },
-      { path: 'sets', element: <SetsTable /> },
+      { path: 'sets', element: <SetsTab /> },
       { path: 'properties', element: <PropertiesTable /> },
       { path: 'core', element: <CoreNodesTable /> },
       { path: 'relationships', element: <RelationshipsTable /> },

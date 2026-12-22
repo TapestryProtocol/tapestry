@@ -7,6 +7,7 @@ import CopyText from './CopyText';
 import FailurePanel from './FailurePanel';
 import KindLine from './KindLine';
 import NoNode from './NoNode';
+import NodeReductionTab from './NodeReductionTab';
 import { Bars, Status } from './Reading';
 import SquareTag from './SquareTag';
 import StoredJsonTab from './StoredJsonTab';
@@ -19,10 +20,13 @@ import { useTrailLinks } from './useTrail';
  * 5): the node as the graph stores it. The node page renders AdvancedShell in place of its own shell once its head has
  * read, with the head's kind line and title, so Advanced sends no check read and renders no tab of the node page.
  *
- *   AdvancedShell   the head, a word's tab row, then "Neo4j properties" or "Stored JSON"
+ *   AdvancedShell   the head, a word's tab row, then "Neo4j properties", "Stored JSON" or "Node reduction"
  *   AdvancedHead    the node's own kind line, its title with "Back to {name}" (X197) beside it, X84 where its page
  *                   shows it, and X196
- *   AdvancedTabs    a word's tabs (L4): "Neo4j properties" and "Stored JSON" as links with aria-current on the active tab
+ *   AdvancedTabs    a word's tabs (L4): "Neo4j properties", "Stored JSON" and "Node reduction" as links with aria-current
+ *                   on the active tab
+ *   NodeReductionTab  "Node reduction", a word's readiness checklist from graph check-reduction-readiness (story
+ *                   node-reduction #1; ADR node-reduction/0001 Decision 6), in NodeReductionTab.jsx
  *   NodeProperties  reads graph describe-properties: the field list (tapestryKey, the short address, Labels, "Author
  *                   on record", "Tag nodes · {n}"), then the raw properties and "Neo4j id"
  */
@@ -31,14 +35,15 @@ const PROPERTIES = '/api/tapestry/graph/describe-properties';
 const GONE = 'gone';
 
 export function AdvancedShell({ nodeKey, kind, title, caption, word, tab, from, onReadStatus }) {
-  const activeTab = word && tab === 'stored' ? 'stored' : 'properties';
+  // Only a word has the tab row, so any other node opens "Neo4j properties" whatever the address names.
+  const activeTab = word && (tab === 'stored' || tab === 'reduction') ? tab : 'properties';
   return (
     <>
       <AdvancedHead nodeKey={nodeKey} kind={kind} title={title} caption={caption} from={from} />
       {word && <AdvancedTabs nodeKey={nodeKey} title={title} active={activeTab} from={from} />}
-      {activeTab === 'stored'
-        ? <StoredJsonTab nodeKey={nodeKey} title={title} onReadStatus={onReadStatus} />
-        : <NodeProperties nodeKey={nodeKey} onReadStatus={onReadStatus} />}
+      {activeTab === 'stored' && <StoredJsonTab nodeKey={nodeKey} title={title} onReadStatus={onReadStatus} />}
+      {activeTab === 'reduction' && <NodeReductionTab nodeKey={nodeKey} title={title} onReadStatus={onReadStatus} />}
+      {activeTab === 'properties' && <NodeProperties nodeKey={nodeKey} onReadStatus={onReadStatus} />}
     </>
   );
 }
@@ -75,6 +80,13 @@ export function AdvancedTabs({ nodeKey, title, active = 'properties', from }) {
         className={`explorer-tab body-small${active === 'stored' ? ' explorer-tab-current' : ''}`}
       >
         {WORDS.X198[1]}
+      </Link>
+      <Link
+        to={advanced(nodeKey, from, 'reduction')}
+        aria-current={active === 'reduction' ? 'page' : undefined}
+        className={`explorer-tab body-small${active === 'reduction' ? ' explorer-tab-current' : ''}`}
+      >
+        {WORDS.X198[2]}
       </Link>
     </nav>
   );

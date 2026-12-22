@@ -93,12 +93,21 @@
  * Story tapestry-explorer-change #10 (ADR tapestry-explorer-change/0010) adds list-element-moves and move-element to S4's
  * addresses. EXPECTED NOW (change #10, pre-implementation): S4's address test fails and names those two, which no
  * Explorer file names yet; the other tests pass.
+ * Story firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 1 and Implementation notes; its plan, the wiring
+ * row) re-aims S4's address test: /api/firmware-safety, GET and PUT, is allowed from
+ * ui/src/pages/explorer/FirmwareSafetyContext.jsx alone. Any other Explorer file that names the address, or sets PUT,
+ * fails S4, and only useChange.js may POST, as before. The address is kept out of ADDRESSES, whose every entry an
+ * Explorer file must name, so the re-aim asks nothing of a file that doesn't exist yet. EXPECTED NOW (story 3,
+ * pre-implementation): every test passes. S4 is a guard here: no Explorer file names the address or sets PUT today, and
+ * it fails only if one other than FirmwareSafetyContext.jsx comes to.
  * Story tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001 Decisions 1, 2 and 4, and Amendment 1,
  * point 1) adds explorerNodeMarks, the Nodes tab's mark rules, to S2's aliases, and the reads useNodeMarks.js sends,
  * list-words and check-nodes, to S4's addresses. EXPECTED NOW (validation #1, pre-implementation): S2 fails on the
  * missing alias '@tapestry/explorerNodeMarks' and its CommonJS include, and S4's address test fails and names
  * /api/tapestry/graph/list-words and /api/tapestry/graph/check-nodes, which no Explorer file names yet; the other tests
  * pass.
+ * Story node-reduction #1 (ADR node-reduction/0001 Decision 6) adds check-reduction-readiness, the read the Advanced tab
+ * "Node reduction" sends, to S4's addresses. Added at implementation, when the test plan was found to have missed it.
  */
 
 const fs = require('fs');
@@ -131,7 +140,8 @@ const PURE_MODULES = ['explorerGate', 'explorerConcepts', 'explorerWords'];
 // and tapestry-explorer-connections #4 explorerLinks (ADR tapestry-explorer-connections/0004 Decision 2),
 // and tapestry-explorer-nodes #4 explorerAdvanced (ADR tapestry-explorer-nodes/0004 Decision 7),
 // and tapestry-explorer-validation #1 explorerNodeMarks (ADR tapestry-explorer-validation/0001 Amendment 1, point 1).
-const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerTrail', 'explorerPicture', 'explorerWordRelationships', 'explorerRelationship', 'explorerLinks', 'explorerNonWord', 'explorerPart', 'explorerPanels', 'explorerAdvanced', 'explorerSearch', 'explorerGraphPicker', 'explorerTapestry', 'explorerFailure', 'explorerFloating', 'explorerNodeMarks'];
+// and tapestry-explorer-concept-headers-only #1 explorerHeadersPicture (ADR tapestry-explorer-concept-headers-only/0001 Decision 4).
+const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerTrail', 'explorerPicture', 'explorerWordRelationships', 'explorerRelationship', 'explorerLinks', 'explorerNonWord', 'explorerPart', 'explorerPanels', 'explorerAdvanced', 'explorerSearch', 'explorerGraphPicker', 'explorerTapestry', 'explorerFailure', 'explorerFloating', 'explorerHeadersPicture', 'explorerNodeMarks'];
 const EXPLORER_PATH_VALUE = '/explorer/concepts';
 // Story tapestry-explorer-read #3 reads four more (ADR tapestry-explorer-read/0003 Decisions 6 and 7). Story #4 reads
 // three more, one for each new table (ADR tapestry-explorer-read/0004 Decision 5).
@@ -149,6 +159,9 @@ const ADDRESSES = [
   '/api/tapestry/graph/check-elements',
   // Story tapestry-explorer-search-tapestries #3 (ADR tapestry-explorer-search-tapestries/0001 Decision 1): the graph picture read.
   '/api/tapestry/graph/picture',
+  // Story tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): the
+  // picture "Concept headers only" reads its concept headers and lines.
+  '/api/tapestry/graph/concept-integration',
   // Story tapestry-explorer-connections #5 (ADR tapestry-explorer-connections/0002 Decision 1): a word's Relationships tab read.
   '/api/tapestry/graph/list-node-relationships',
   // Story tapestry-explorer-connections #7 (ADR tapestry-explorer-connections/0003 Decision 1): a relationship's page reads.
@@ -221,10 +234,20 @@ const ADDRESSES = [
   // Story tapestry-explorer-validation #1 (ADR tapestry-explorer-validation/0001 Decisions 1, 2 and 4): the Nodes tab's
   // marks. useNodeMarks.js reads list-words for "Check every word" and check-nodes for the page in view and the batches.
   '/api/tapestry/graph/list-words', '/api/tapestry/graph/check-nodes',
+  // Story node-reduction #1 (ADR node-reduction/0001 Decision 6): Advanced, "Node reduction". NodeReductionTab.jsx reads
+  // check-reduction-readiness on opening and on "Check again".
+  '/api/tapestry/graph/check-reduction-readiness',
 ];
 // Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
 // Decision 6): one file sends every change, as a POST, and no other file names a method but GET.
 const WRITER = 'ui/src/pages/explorer/useChange.js';
+// Story firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 1, and its Implementation notes' "Test-file
+// changes"): the switch's read and its change, GET and PUT /api/firmware-safety, sent by FirmwareSafetyContext.jsx
+// alone. The address is not in ADDRESSES, so no other Explorer file may name it, and PUT is a method that file alone may
+// set. The rule that only WRITER POSTs stands: this is a PUT, and FirmwareSafetyContext.jsx may set no POST.
+const SAFETY_ADDRESS = '/api/firmware-safety';
+const SAFETY_FILE = 'ui/src/pages/explorer/FirmwareSafetyContext.jsx';
+const SAFETY_ADR = 'ADR firmware-safety-switch/0003 § 1';
 const DS_PIECES = ['Button', 'Card', 'Wordmark'];
 // The pieces the page mounts. The top bar's wordmark is the design shell's home link, so the page mounts no Wordmark
 // (ADR tapestry-explorer-read/0009 Decisions 2 and 4); a Wordmark of its own is still a stand-in.
@@ -535,20 +558,29 @@ test('S4: no Explorer file renders SetupAlert or TopBarAlert, so no alert sits i
   assert(hits.length === 0, `${ADR} Decision 5 (the Explorer passes showAlerts false, so no alert sits in the top bar; B1); plan S4: ${unique(hits).join('; ')}`);
 });
 
-/** Every request an Explorer file could send that is not a GET of one of the two addresses. */
+/**
+ * Every request an Explorer file could send that is not a GET of one of the listed addresses, a POST from WRITER, or
+ * firmware safety's GET or PUT from SAFETY_FILE.
+ */
 function requestFindings(file) {
   const sf = parse(file);
   const out = [];
   const at = (n) => `${rel(file)}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
+  const safetyFile = rel(file) === SAFETY_FILE;
   walk(sf, (n) => {
     let text = null;
     if (isStringy(n) || ts().isTemplateHead(n) || ts().isTemplateMiddle(n) || ts().isTemplateTail(n)) text = n.text;
     if (text !== null) {
-      for (const m of text.matchAll(/\/api\/[^\s'"`?#]*/g)) if (!ADDRESSES.includes(m[0])) out.push(`${at(n)} names the address ${m[0]}`);
+      for (const m of text.matchAll(/\/api\/[^\s'"`?#]*/g)) {
+        if (ADDRESSES.includes(m[0]) || (safetyFile && m[0] === SAFETY_ADDRESS)) continue;
+        out.push(m[0] === SAFETY_ADDRESS
+          ? `${at(n)} names the address ${m[0]}, which ${SAFETY_FILE} alone may name (${SAFETY_ADR})`
+          : `${at(n)} names the address ${m[0]}`);
+      }
     }
     // A request's method can only be named through a `method` key or member, so a bare word such as 'Delete' (a key's
-    // name) or 'Post' (a label) is no method. GET alone may be written.
-    const isGet = (i) => isStringy(i) && (/^get$/i.test(i.text) || (rel(file) === WRITER && i.text === 'POST'));
+    // name) or 'Post' (a label) is no method. GET alone may be written, but for WRITER's POST and SAFETY_FILE's PUT.
+    const isGet = (i) => isStringy(i) && (/^get$/i.test(i.text) || (rel(file) === WRITER && i.text === 'POST') || (safetyFile && i.text === 'PUT'));
     if (ts().isPropertyAssignment(n) && propName(n) === 'method' && !isGet(n.initializer)) out.push(`${at(n)} sets method: ${flat(n.initializer.getText())}`);
     if (ts().isShorthandPropertyAssignment(n) && n.name.text === 'method') out.push(`${at(n)} sets a method`);
     if (ts().isBinaryExpression(n) && n.operatorToken.kind === ts().SyntaxKind.EqualsToken) {
@@ -565,7 +597,8 @@ function requestFindings(file) {
       else if (a && ts().isTemplateExpression(a)) head = a.head.text;
       // A template that opens with a substitution (`${LIST}?...`) has an empty head: the address lives in the
       // constant, which the /api/ check above reads.
-      if (head && !ADDRESSES.some((x) => head === x || head.startsWith(`${x}?`))) out.push(`${at(n)} fetches ${show(head)}`);
+      const allowed = safetyFile ? [...ADDRESSES, SAFETY_ADDRESS] : ADDRESSES;
+      if (head && !allowed.some((x) => head === x || head.startsWith(`${x}?`))) out.push(`${at(n)} fetches ${show(head)}`);
     }
   });
   return out;
@@ -583,11 +616,11 @@ function addressesNamed(file) {
   return out;
 }
 
-test('S4: the Explorer sends GET alone, and only to /api/auth/user-classification and the graph reads its pages read (list-concepts; story 3 adds list-elements, list-sets, list-tapestries and resolve; story 4 adds list-properties, list-core-nodes and list-concept-relationships; story 5 adds list-validation-nodes, check-node and list-node-concepts; story 7 adds check-elements), and an Explorer file names each of them', () => {
+test('S4: the Explorer sends GET alone, and only to /api/auth/user-classification and the graph reads its pages read (list-concepts; story 3 adds list-elements, list-sets, list-tapestries and resolve; story 4 adds list-properties, list-core-nodes and list-concept-relationships; story 5 adds list-validation-nodes, check-node and list-node-concepts; story 7 adds check-elements), and an Explorer file names each of them; firmware safety\'s GET and PUT /api/firmware-safety come from FirmwareSafetyContext.jsx alone', () => {
   const hits = [];
   const files = explorerCodeFiles();
   for (const f of files) hits.push(...requestFindings(f));
-  assert(hits.length === 0, `${ADR} Decisions 2 and 3, and D3 (the Explorer reads and changes nothing: one role check, GET ${ADDRESSES[0]}, and the pages' reads, GET ${ADDRESSES.slice(1).join(', ')}; ADR tapestry-explorer-read/0003 Decisions 6 and 7 add four, ADR tapestry-explorer-read/0004 Decision 5 adds three, ADR tapestry-explorer-read/0005 Decisions 2 to 4 add three, and ADR tapestry-explorer-read/0007 Decisions 2 and 3 add check-elements); plan S4: ${unique(hits).join('; ')}`);
+  assert(hits.length === 0, `${ADR} Decisions 2 and 3, and D3 (the Explorer reads and changes nothing: one role check, GET ${ADDRESSES[0]}, and the pages' reads, GET ${ADDRESSES.slice(1).join(', ')}; ADR tapestry-explorer-read/0003 Decisions 6 and 7 add four, ADR tapestry-explorer-read/0004 Decision 5 adds three, ADR tapestry-explorer-read/0005 Decisions 2 to 4 add three, and ADR tapestry-explorer-read/0007 Decisions 2 and 3 add check-elements; ${SAFETY_ADR} lets ${SAFETY_FILE} alone send GET and PUT ${SAFETY_ADDRESS}, and WRITER alone POSTs); plan S4: ${unique(hits).join('; ')}`);
   // An address no file names is a list entry with nothing behind it (story 4's plan, "The earlier stories' suites").
   const named = new Set(files.flatMap((f) => [...addressesNamed(f)]));
   const unread = ADDRESSES.filter((a) => !named.has(a));
