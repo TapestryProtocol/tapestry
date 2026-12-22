@@ -19,6 +19,7 @@ import {
   formatToolError,
 } from './mapping.js';
 import { buildInstructions, formatWritesNote, loadSkillMarkdown, readSkillSections } from './instructions.js';
+import { httpAllowedWritesForPhase, httpDisallowedInputsForPhase } from './phases.js';
 
 const PKG = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
@@ -32,17 +33,34 @@ function extractWriteChange(response) {
   return { outcome, changeId, changeAt };
 }
 
+function phaseRank(p) {
+  if (p === 'phase-2') return 2;
+  if (p === 'phase-1') return 1;
+  return 0;
+}
+
 function policyForCaller(basePolicy, authInfo) {
   if (!authInfo) return basePolicy;
-  const grantWrites = authInfo.extra && authInfo.extra.writes === 'phase-1' ? 'phase-1' : 'off';
   const scopes = Array.isArray(authInfo.scopes) ? authInfo.scopes : [];
-  if (basePolicy.writes === 'phase-1' && grantWrites === 'phase-1' && scopes.includes('mcp:write:phase-1')) {
-    return basePolicy;
+  const scopeRank = scopes.includes('mcp:write:phase-2') ? 2 : (scopes.includes('mcp:write:phase-1') ? 1 : 0);
+  const grantRank = phaseRank(authInfo.extra && authInfo.extra.writes);
+  const serverRank = phaseRank(basePolicy.writes);
+  const effectiveRank = Math.min(serverRank, grantRank, scopeRank);
+  if (effectiveRank <= 0) {
+    return {
+      writes: 'off',
+      allowedWrites: new Set(),
+      disallowedInputs: {},
+      defaults: basePolicy.defaults,
+    };
   }
+  const effectivePhase = effectiveRank >= 2 ? 'phase-2' : 'phase-1';
+  const phaseAllowed = httpAllowedWritesForPhase(effectivePhase);
+  const allowedWrites = new Set([...phaseAllowed].filter((op) => basePolicy.allowedWrites.has(op)));
   return {
-    writes: 'off',
-    allowedWrites: new Set(),
-    disallowedInputs: {},
+    writes: effectivePhase,
+    allowedWrites,
+    disallowedInputs: httpDisallowedInputsForPhase(effectivePhase),
     defaults: basePolicy.defaults,
   };
 }

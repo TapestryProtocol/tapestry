@@ -50,7 +50,13 @@ export function createTokenService({
     return !norm || norm !== bound || norm !== expectedResource;
   };
 
-  const normalizeWrites = (v) => (v === 'phase-1' ? 'phase-1' : 'off');
+  const normalizeWrites = (v) => (v === 'phase-2' ? 'phase-2' : (v === 'phase-1' ? 'phase-1' : 'off'));
+  const writesForScopes = (baseWrites, scopes) => {
+    const b = normalizeWrites(baseWrites);
+    if (b === 'phase-2' && scopes.includes('mcp:write:phase-2')) return 'phase-2';
+    if ((b === 'phase-1' || b === 'phase-2') && scopes.includes('mcp:write:phase-1')) return 'phase-1';
+    return 'off';
+  };
 
   async function issueAuthorizationCode({ clientId, clientName, redirectUri, codeChallenge, scope, resource, pubkey, pairingId = null, writes = 'off' }) {
     const code = randomToken(32);
@@ -120,9 +126,7 @@ export function createTokenService({
     if (!stillAllowed(record.pubkey)) return fail('invalid_grant', 'The key that approved this code is no longer allowed.');
 
     const scopes = record.scope.split(' ').filter(Boolean);
-    const grantWrites = normalizeWrites(record.writes) === 'phase-1' && scopes.includes('mcp:write:phase-1')
-      ? 'phase-1'
-      : 'off';
+    const grantWrites = writesForScopes(record.writes, scopes);
     const allowsRefresh = !client || !Array.isArray(client.grant_types) || client.grant_types.includes('refresh_token');
     const issueRefresh = allowsRefresh && scopes.includes('offline_access');
 
@@ -232,11 +236,8 @@ export function createTokenService({
     }
 
     const { grant } = rotated;
-    const grantWrites = normalizeWrites(grant.writes);
     const grantedScopes = String(grantedScope || '').split(' ').filter(Boolean);
-    const tokenWrites = grantWrites === 'phase-1' && grantedScopes.includes('mcp:write:phase-1')
-      ? 'phase-1'
-      : 'off';
+    const tokenWrites = writesForScopes(grant.writes, grantedScopes);
     const access = await mintAccessToken({
       grantId: grant.id, clientId: grant.clientId, scope: grantedScope, writes: tokenWrites, resource: grant.resource, pubkey: grant.pubkey, maxExpiresAt: hardEnd,
     });
@@ -276,11 +277,12 @@ export function createTokenService({
       throw new OAuthError(OAuthErrorCode.InvalidToken, 'The key that approved this token is no longer allowed.');
     }
     const scopes = record.scope.split(' ').filter(Boolean);
-    const effectiveWrites = normalizeWrites(grant.writes) === 'phase-1'
-      && normalizeWrites(record.writes) === 'phase-1'
-      && scopes.includes('mcp:write:phase-1')
-      ? 'phase-1'
-      : 'off';
+    const rank = (p) => (p === 'phase-2' ? 2 : (p === 'phase-1' ? 1 : 0));
+    const byRank = (n) => (n >= 2 ? 'phase-2' : (n === 1 ? 'phase-1' : 'off'));
+    const effectiveWrites = byRank(Math.min(
+      rank(writesForScopes(grant.writes, scopes)),
+      rank(writesForScopes(record.writes, scopes)),
+    ));
     return {
       token,
       clientId: record.clientId,
