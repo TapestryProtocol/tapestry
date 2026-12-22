@@ -54,6 +54,20 @@
  *        in the very order, list-nodes lists once its rows of other kinds are dropped: by name and by labels, each way,
  *        with the filter apple and with the label ScoreCard
  *
+ * Story 2 (2-check-every-word-meets-its-bound.md and its test plan; Amendment 3, Decision 9). One child, as one server,
+ * runs check-nodes over the marks seed with 80 kinds and one referred kind added (nodeMarksSeeds.js's addKinds and
+ * addReferredKind): every word, 100 keys a call, three rounds, with a json tag, a store entry a json tag names and a
+ * word's Tapestry JSON changed between the second and the third.
+ *   CN12 each JSON Schema's text is read once and compiled once in the first round, none in the second, and only the
+ *        changed ones in the third
+ *   CN13 every word's entry is its hand answer (wordGraph.js's and marksGraph.js's, and each kind's) in the first round
+ *        and the second, and the second's entries are the first's, field for field
+ *   CN14 the third round's marks follow the changed json tag, the changed store entry and the changed word, and every
+ *        other entry is as it was
+ *
+ * EXPECTED at story 2's Test Design: CN12 fails, since check-nodes reads a JSON Schema's text for every check and
+ * compiles again past 32 schemas. CN13 and CN14 pass: they hold what the change must keep.
+ *
  * EXPECTED NOW (pre-implementation): every test fails. CN1 to CN10 fail at their first step, which checks that
  * src/operations/catalog/graph/check-nodes.js exists (ADR tapestry-explorer-validation/0001 Decision 2), before any
  * request is sent. CN11 fails first on src/lib/explorerNodeMarks.js, which does not exist yet (Decision 6, Amendment 1);
@@ -67,7 +81,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const OC = require('../../helpers/operationsCatalog');
 const { seedNodes } = require('../../helpers/nodesTableGraph');
-const { PAIR_KEYS } = require('../../helpers/wordGraph');
+const { PAIR_KEYS, BUILT_ISO } = require('../../helpers/wordGraph');
 const SEEDS = require('../../helpers/nodeMarksSeeds');
 
 const { ROOT, ADMIN, OWNER, STRANGER, assert, tmp } = S;
@@ -81,6 +95,7 @@ const ROUTE = `${GRAPH}/${NAME}`;
 const DECL = path.join(ROOT, `src/operations/catalog/graph/${NAME}.js`);
 const CE_DECL = path.join(ROOT, 'src/operations/catalog/graph/check-elements.js');
 const CHECK_FILE = path.join(ROOT, 'src/operations/catalog/graph/_check.js');
+const SCHEMAS_FILE = path.join(ROOT, 'src/operations/catalog/graph/_schemas.js');
 const READS = path.join(ROOT, 'src/operations/reads.js');
 const STORE = path.join(ROOT, 'src/lib/tapestry-store.js');
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
@@ -92,6 +107,7 @@ const D2 = `${ADR} Decision 2`;
 const D5 = `${ADR} Decision 5`;
 const D6 = `${ADR} Decision 6`;
 const A1 = `${ADR} Amendment 1`;
+const A3 = `${ADR} Amendment 3`;
 const ANSWER_KEYS = ['entries', 'pov'];
 const ENTRY_KEYS = ['built', 'builtAt', 'checks', 'json', 'node', 'row', 'word'];
 const CHECK_KEYS = ['cause', 'concept', 'findings', 'olderWordSchema', 'outcome', 'problem', 'schema'];
@@ -596,6 +612,197 @@ test('CN11: a mark view lists words in list-nodes\' order: over the Nodes seed w
     else if (page.matched !== expected.length || page.offset !== 0) problems.push(`${id}: matched ${show(page.matched)} and offset ${show(page.offset)}, want ${expected.length} and 0`);
   }
   assert(problems.length === 0, `markPage's name and label orders are list-nodes' for words, names equal without case and names missing included (${D6}: "The Tester pins markPage's name and label orders against list-nodes' on the same rows"; test plan, "The pure modules"): ${problems.join('; ')}`);
+});
+
+// ── story 2 (ADR tapestry-explorer-validation/0001 Amendment 3, Decision 9): every word checked, 100 at a time, three times ──
+const KINDS_ADDED = 80;
+const OWNERS_SCHEMAS = 67;
+const EVERY = 100;
+/**
+ * graph check-nodes run in one child, as one server runs it, over the marks seed with KINDS_ADDED kinds and the referred
+ * kind added: every word, EVERY keys a call, three rounds. _schemas.js's readSchema and validatorOf are counted from
+ * before _check.js loads, by the json tag's text and by the schema's JSON. Between rounds 2 and 3, and nowhere else:
+ *   - kind 1's JSON Schema node's json tag asks for a note where it asked for a title;
+ *   - the store's entry that the referred kind's json tag names (lmdb:<key>) asks for a note where it asked for a title,
+ *     the tag itself the same;
+ *   - the Tapestry JSON of 'kind-2-fits' loses its title.
+ * → { seed, rounds: [{ entries, reads, compiles }], tags, … }, reads and compiles as [text, times].
+ */
+let ROUNDS = null;
+function rounds() {
+  needDecl();
+  if (ROUNDS) return ROUNDS;
+  const seed = SEEDS.marksAsWords();
+  const kinds = SEEDS.addKinds(seed, KINDS_ADDED);
+  const referred = SEEDS.addReferredKind(seed);
+  const dir = tmp(`${NAME}-rounds-`);
+  const file = seed.file(dir);
+  seed.storeIn(dir);
+  seed.spoil(dir, ['mutt']);
+  const targets = SEEDS.elementTargets(seed.state);
+  const spec = path.join(dir, 'rounds.json');
+  fs.writeFileSync(spec, JSON.stringify({
+    calls: chunks(targets, EVERY),
+    kindOne: { was: JSON.stringify(SEEDS.kindSchema('kind1', 'title')), now: JSON.stringify(SEEDS.kindSchema('kind1', 'note')) },
+    referred: [referred.reference, SEEDS.kindSchema('referred', 'note')],
+    word: [seed.keys['kind-2-fits'], { ...seed.tapestryJson['kind-2-fits'], kind2: { note: 'its title is gone' } }],
+  }));
+  const child = spawnSync(process.execPath, ['-e', `
+    const fs = require('fs');
+    const spec = JSON.parse(fs.readFileSync(${JSON.stringify(spec)}, 'utf8'));
+    const P = require(${JSON.stringify(SCHEMAS_FILE)});
+    const out = { loadedBefore: Object.keys(require.cache).some((f) => f.endsWith('/_check.js')), rounds: [] };
+    let reads = new Map(), compiles = new Map();
+    const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+    const { readSchema, validatorOf } = P;
+    P.readSchema = function counted(value, ...rest) { bump(reads, String(value)); return readSchema.call(this, value, ...rest); };
+    P.validatorOf = function counted(schema, ...rest) { bump(compiles, JSON.stringify(schema)); return validatorOf.call(this, schema, ...rest); };
+    const CG = require(${JSON.stringify(path.join(ROOT, 'test/helpers/cypherGraphFake.js'))});
+    const file = ${JSON.stringify(file)};
+    const graph = require(${JSON.stringify(path.join(ROOT, 'src/operations/graph.js'))});
+    const fake = CG.fakeGraph(file);
+    graph.read = (cypher, params) => fake.read(cypher, params);
+    const op = require(${JSON.stringify(DECL)});
+    const store = require(${JSON.stringify(STORE)});
+    const round = async () => {
+      reads = new Map(); compiles = new Map();
+      const entries = [];
+      for (const nodes of spec.calls) entries.push(...(await op.run({ nodes, pov: 'everyone' })).entries);
+      out.rounds.push({ entries, reads: [...reads], compiles: [...compiles] });
+    };
+    (async () => {
+      await round();
+      await round();
+      const state = CG.readState(file);
+      const tags = state.nodes.filter((n) => n.props.type === 'json' && n.props.value === spec.kindOne.was);
+      out.changed = tags.length;
+      for (const t of tags) t.props.value = spec.kindOne.now;
+      CG.writeState(file, state);
+      await store.put(...spec.referred);
+      await store.put(...spec.word);
+      await round();
+      store.close();
+    })().catch((e) => { out.error = String(e && e.stack || e); }).finally(() => fs.writeFileSync(${JSON.stringify(path.join(dir, 'out.json'))}, JSON.stringify(out)));
+  `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir), timeout: 100000 });
+  let out = null;
+  try { out = JSON.parse(fs.readFileSync(path.join(dir, 'out.json'), 'utf8')); } catch { /* reported below */ }
+  assert(out && !out.error, `check-nodes runs in a child over the seed; ${out ? out.error : (child.stderr || '').slice(-600)}`);
+  assert(out.loadedBefore === false && out.rounds.length === 3 && out.changed === 1, `guard: the counters stand before _check.js loads, three rounds ran, and one json tag was changed; got ${show([out.loadedBefore, out.rounds.length, out.changed])}`);
+  // The json tags of the seed's keyed JSON Schema nodes, by text, told apart by hand: what reads as a schema by its text.
+  const { state } = seed;
+  const byEid = new Map(state.nodes.map((n) => [n.eid, n]));
+  const tags = new Map();
+  for (const r of state.rels) {
+    const n = byEid.get(r.from);
+    const t = byEid.get(r.to);
+    if (r.type === 'HAS_TAG' && n.labels.includes('JSONSchema') && t.props.type === 'json') tags.set(t.props.value, n.props.name);
+  }
+  ROUNDS = { ...out, seed, kinds, referred, targets, tags, calls: chunks(targets, EVERY).length };
+  return ROUNDS;
+}
+/** The rounds' entries by key, each round's. */
+const entriesOf = (round) => new Map(round.entries.map((e) => [e.node, e]));
+/** A check with its problem, when it has one, as wordGraph.js's hand answers write it, and by its JSON Schema node and concept. */
+const plainChecks = (checks) => checks.map((c) => ({ ...c, problem: typeof c.problem === 'string' && c.problem !== '' ? 'a string' : c.problem })).sort((x, y) => (canon([x.schema, x.concept]) < canon([y.schema, y.concept]) ? -1 : 1));
+const plainEntry = (e) => ({ built: e.built, builtAt: e.builtAt, json: e.json, checks: plainChecks(e.checks) });
+/** The hand answer for a kind's word against its one JSON Schema: passes, or fails for the field it lacks. */
+function kindEntry(seed, id, end, lacks) {
+  const section = id.replace('-', '');
+  const ref = (x) => ({ tapestryKey: seed.keys[x], name: seed.names[x] });
+  return {
+    built: true, builtAt: BUILT_ISO, json: 'held',
+    checks: [{
+      schema: ref(`${id}-schema`), concept: { ...ref(id), key: section }, outcome: lacks ? 'fails' : 'passes', cause: null, problem: null, olderWordSchema: false,
+      findings: lacks ? [{ keyword: 'required', path: section, schemaPath: `#/properties/${section}/required`, params: { missingProperty: lacks }, words: `\`${section}.${lacks}\` is required` }] : [],
+    }],
+  };
+}
+/** The hand answers of the seed: story 5's and story 7's words, mutt with its entry spoiled, and each kind's two words. */
+function handAnswers({ seed, kinds, referred }) {
+  const want = new Map();
+  for (const [id, e] of Object.entries({ ...seed.expected.checks, ...seed.expected.marks })) want.set(seed.keys[id], e);
+  const mutt = seed.expected.checks.mutt;
+  want.set(seed.keys.mutt, { ...mutt, json: 'unreadable', checks: mutt.checks.map((c) => ({ ...c, outcome: 'unchecked', cause: 'unreadable-json', findings: [] })) });
+  for (const id of [...kinds, referred.id]) {
+    want.set(seed.keys[`${id}-fits`], kindEntry(seed, id, 'fits', null));
+    want.set(seed.keys[`${id}-lacks`], kindEntry(seed, id, 'lacks', 'title'));
+  }
+  return want;
+}
+
+test('CN12: each JSON Schema is worked out once: with more JSON Schemas in use than the owner\'s 67, every word checked 100 at a time reads and compiles each one once, however many words it checks; checking every word again reads and compiles none; and after one JSON Schema changes, only that one is read and compiled', () => {
+  const r = rounds();
+  const [first, second, third] = r.rounds;
+  const usable = [...r.tags.keys()].filter((t) => !t.startsWith('lmdb:') && (() => { try { return !!JSON.parse(t); } catch { return false; } })());
+  const name = (t) => r.tags.get(t) || t.slice(0, 60);
+  const readIn = (round) => new Map(round.reads);
+  const inUse = usable.filter((t) => readIn(first).has(t));
+  assert(inUse.length > OWNERS_SCHEMAS && r.calls >= 2, `guard: the first round uses more JSON Schemas than the owner's ${OWNERS_SCHEMAS}, over two calls or more; got ${inUse.length} over ${r.calls}`);
+  assert(first.entries.length === r.targets.length && first.entries.reduce((n, e) => n + e.checks.length, 0) > inUse.length * 1.5, `guard: the round checks every word, more checks than JSON Schemas; got ${first.entries.length} entries`);
+  const over = (pairs, most) => pairs.filter(([, n]) => n > most).sort((a, b) => b[1] - a[1]);
+  const told = (pairs) => `${pairs.length} (${pairs.slice(0, 3).map(([t, n]) => `${name(t)}: ${n}`).join('; ')})`;
+  const problems = [];
+  const readTwice = over(inUse.map((t) => [t, readIn(first).get(t)]), 1);
+  if (readTwice.length) problems.push(`round 1 reads each JSON Schema's text once; read more than once: ${told(readTwice)}`);
+  const compiledTwice = over(first.compiles, 1);
+  if (compiledTwice.length) problems.push(`round 1 compiles each JSON Schema once; compiled more than once: ${told(compiledTwice)}`);
+  const readAgain = over(inUse.map((t) => [t, readIn(second).get(t) || 0]), 0);
+  if (readAgain.length) problems.push(`round 2 reads no JSON Schema's text again; read: ${told(readAgain)}`);
+  if (second.compiles.length) problems.push(`round 2 compiles none; compiled: ${told(second.compiles)}`);
+  const now = JSON.stringify(SEEDS.kindSchema('kind1', 'note'));
+  const readChanged = third.reads.filter(([t, n]) => (t === now ? n !== 1 : inUse.includes(t)));
+  if (readChanged.length || !readIn(third).has(now)) problems.push(`round 3 reads the one changed json tag, once; got ${told(readChanged)}${readIn(third).has(now) ? '' : ', the changed one unread'}`);
+  const changed = [SEEDS.kindSchema('kind1', 'note'), SEEDS.kindSchema('referred', 'note')].map((x) => JSON.stringify(x.jsonSchema)).sort();
+  if (!same(third.compiles.map(([t]) => t).sort(), changed) || over(third.compiles, 1).length) problems.push(`round 3 compiles the two changed JSON Schemas (kind 1's json tag, the referred kind's store entry), each once; got ${told(third.compiles)}`);
+  assert(problems.length === 0, `each JSON Schema is read once and compiled once (${A3} Decision 9): ${problems.join('. ')}`);
+});
+
+test('CN13: the marks do not change: every word of the seed has its hand answer in the first round and again in the second, one that passes, one that fails, one with no Tapestry JSON, one whose Tapestry JSON can\'t be read and one whose JSON Schema can\'t be used among them; and the second round\'s entries are the first\'s, field for field', () => {
+  const r = rounds();
+  const want = handAnswers(r);
+  const idOf = new Map(Object.entries(r.seed.keys).map(([id, key]) => [key, id]));
+  const judged = new Set();
+  for (const [i, round] of r.rounds.slice(0, 2).entries()) {
+    const wrong = [];
+    for (const [key, e] of entriesOf(round)) {
+      if (!want.has(key)) continue;
+      const got = plainEntry(e);
+      const hand = plainEntry(want.get(key));
+      for (const c of got.checks) judged.add(c.cause || c.outcome);
+      if (e.word !== true || !same(got, hand)) wrong.push([idOf.get(key), got, hand]);
+    }
+    assert(wrong.length === 0, `round ${i + 1}: every word's answer is its hand answer (criterion 2; ${A3} Decision 9: "its answer … stay as they are"); wrong: ${wrong.length}, first ${show(wrong[0]).slice(0, 900)}`);
+  }
+  assert(['passes', 'fails', 'no-json', 'unreadable-json', 'schema'].every((x) => judged.has(x)), `guard: the answers judged hold each of the five kinds of check; got ${show([...judged])}`);
+  assert([...entriesOf(r.rounds[0]).keys()].filter((k) => want.has(k)).length >= 2 * KINDS_ADDED + 20, 'guard: the hand answers cover the kinds\' words and twenty of the marks seed\'s');
+  const differs = r.rounds[0].entries.filter((e, i) => !same(e, r.rounds[1].entries[i])).map((e) => idOf.get(e.node));
+  assert(r.rounds[0].entries.length === r.rounds[1].entries.length && differs.length === 0, `the second round's entries are the first's, field for field and in the same order: a remembered JSON Schema gives the same check, and no check changes it; differing: ${show(differs)}`);
+});
+
+test('CN14: a change counts at once: after kind 1\'s json tag, the store entry the referred kind\'s json tag names, and one word\'s Tapestry JSON change, the next round\'s marks follow each of them, and every other entry is as it was', () => {
+  const r = rounds();
+  const { seed } = r;
+  const got = entriesOf(r.rounds[2]);
+  const before = entriesOf(r.rounds[1]);
+  const changed = new Map([
+    ['kind-1-fits', ['kind-1', 'note', 'its JSON Schema asks for a note now: it fails']],
+    ['kind-1-lacks', ['kind-1', null, 'its JSON Schema asks for a note now: it passes']],
+    ['referred-fits', ['referred', 'note', 'the store entry its json tag names asks for a note now, the tag the same: it fails']],
+    ['referred-lacks', ['referred', null, 'the store entry its json tag names asks for a note now, the tag the same: it passes']],
+    ['kind-2-fits', ['kind-2', 'title', 'its Tapestry JSON lost its title: it fails (no word and no mark is kept, D57)']],
+  ]);
+  const problems = [];
+  for (const [id, [kind, lacks, why]] of changed) {
+    const was = before.get(seed.keys[id]);
+    const e = got.get(seed.keys[id]);
+    const want = kindEntry(seed, kind, id, lacks);
+    if (same(plainEntry(was), want)) problems.push(`guard: ${id} read this way before the change too`);
+    if (!e || !same(plainEntry(e), want)) problems.push(`${id}: ${why}; got ${show(e && e.checks).slice(0, 400)}`);
+  }
+  const keys = new Set([...changed.keys()].map((id) => seed.keys[id]));
+  const others = [...before].filter(([key, e]) => !keys.has(key) && !same(e, got.get(key))).map(([key]) => key);
+  if (others.length) problems.push(`every other entry is as it was; differing: ${show(others)}`);
+  assert(problems.length === 0, `a changed JSON Schema is read and compiled again by the next check (criterion 3; ${A3} Decision 9: "A changed JSON Schema is a new text", "An LMDB reference is never remembered by its text", "Nothing about a word is kept"): ${problems.join('. ')}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

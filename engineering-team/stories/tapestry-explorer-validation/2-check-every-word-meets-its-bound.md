@@ -75,5 +75,5 @@ The records and scripts are in the main checkout's `tmp/explorer-nodes-validatio
 ## Linked artifacts
 
 - ADR: [0001-marks-on-the-nodes-tab.md](../../decisions/tapestry-explorer-validation/0001-marks-on-the-nodes-tab.md), Amendment 3 (Decisions 9 and 10), with ADR `tapestry-explorer-read/0007` Amendment 4
-- Test plan: (filled in after Test Design phase)
+- Test plan: [2-check-every-word-meets-its-bound.test-plan.md](2-check-every-word-meets-its-bound.test-plan.md)
 - Review: (filled in after Review phase)
