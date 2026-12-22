@@ -8,7 +8,7 @@
 
 **What happened.** A flaky stack-free check turns any pull request's CI red, so every session that sees it may start a fix. Twice, two sessions did:
 - **CI17g,** 2026-12-21: two branches, each with story `test-suite-hermeticity` #7 and ADR 0005. One was found only after its review; the owner kept PR #545 and dropped the other.
-- **CF18,** 2026-12-22: story #9 on `fix/cf18-growth-before-answer` and on `fix/cf18-grows-before-the-last-read`. The second was never pushed, so the first session's checks of open pull requests, remote branches and staging's ledger found nothing, before each gate. The second session's reviewer found the first branch among the repo's local branches. The owner kept the first; the second was set aside after its review.
+- **CF18,** 2026-12-22: story #9 on `fix/cf18-growth-before-answer` and on `fix/cf18-grows-before-the-last-read`, branched from staging 11 minutes apart (02:54 and 03:05 UTC). Neither was pushed until a pull request was due, so each session's checks of open pull requests, remote branches and staging's ledger found nothing, before each gate. The reviewer of `fix/cf18-grows-before-the-last-read` found the other branch among the repo's local branches. The owner kept `fix/cf18-growth-before-answer`; the other was set aside after its review.
 
 Each duplicate cost a whole story cycle, and each pair took the same story number.
 
