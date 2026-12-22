@@ -1,6 +1,6 @@
 # Story 6: A body over the cap always gets its 413, never a reset
 
-**Status:** Approved
+**Status:** In Progress
 **Created:** 2026-12-22
 **Type:** Bug
 **Strictness:** Standard. Architecture skipped as obvious; see § Fix shape.
@@ -26,17 +26,17 @@ As someone whose MCP client sends a request body over the server's cap, I want t
 
 ## Acceptance criteria
 
-- [ ] **AC1 — The 413 arrives, every time.**
+- [x] **AC1 — The 413 arrives, every time.**
   - **Given** the HTTP server, with the caps unchanged,
   - **when** a client posts a body declared at 2 MB to `/mcp` 40 times in a row, and once to an OAuth route,
   - **then** every one of them gets 413, and none ends in "fetch failed".
   - Today 40 in a row fail this with near certainty: 9 of 60 failed against the suite's server.
-- [ ] **AC2 — The wait is bounded.**
+- [x] **AC2 — The wait is bounded.**
   - **Given** a request that declares a body over the cap,
   - **when** its body hasn't all arrived 10 s after the request did, because the client stalls or is still sending,
   - **then** the server answers 413 and closes the connection anyway, as it does today. Declaring a large body can't hold a connection open past 10 s.
   - **And** when the client goes away before then, nothing more is done for that request.
-- [ ] **AC3 — Nothing else changes.**
+- [x] **AC3 — Nothing else changes.**
   - The caps stay 16 KiB on the OAuth routes and 1 MiB everywhere else. L2's checks on the three OAuth routes still pass.
   - The 413 is the adapter's own answer, with its body and headers unchanged.
   - A body declared at or under the cap, and every GET and HEAD, goes to the adapter at once, as today: nothing waits or reads it first.
@@ -76,3 +76,21 @@ None. This is the MCP client's HTTP transport, in `clients/mcp/`. No concept-gra
 - Ledger: `2026-12-22-mcp-http-oversized-body-reset` (this bug), `2026-12-22-mcp-http-chunked-oversized-body-reset` (the case left out).
 - Test plan: `engineering-team/stories/mcp-server/6-oversized-body-413-arrives.test-plan.md`
 - Review: (filled in after Review)
+
+## Evidence
+
+### Implementation (2026-12-22)
+
+The fix is the implementation commit `7a8a82001`, on the failing tests' `06cda3399`. In `clients/mcp/` it changes `src/oauth/limits.js` (`OVERSIZED_BODY_DRAIN_MS` and `drainOversizedBody`, as the test plan names them), `src/http.js` (one call in front of `toNodeHandler`, and the header comment) and the README's limits paragraph. It changes nothing in `test/`. Outside `clients/mcp/`, OPERATIONS.md §15's list of flakes found gains L2, and the ledger row notes the run's second attempt.
+
+Every run below went through a safe wrapper: `curl` and `docker` stubbed first on `PATH`, a dead-conf `BRAINSTORM_CONF_PATH`, dead endpoints, `TAPESTRY_CONTAINER` unset, and Node 22.23.1, as on CI. None ran the full `npm test`. Logs and scripts are in the worktree's `tmp/mcp-l2/`, which git ignores.
+
+- **The suite alone:** 63 of 63, against 61 passed with L5 and L6 failing before the change (`red-full.log`).
+- **AC1:** L5's 40 posts to `/mcp` and its post to `/oauth/token` each got 413, in every run here.
+- **AC2:** L6's stalled request reached the adapter once the 300 ms bound passed, and its 413 came back before the connection closed. Its abandoned request never reached the adapter. `OVERSIZED_BODY_DRAIN_MS` is 10 000, and `http.js` passes no `ms`, so the default applies.
+- **AC3:** L2 passes unchanged, L5 checks the 413 is the adapter's own, and L6 checks that a POST at the cap, a small POST, a chunked POST, a GET and a HEAD went to the adapter at once and unread.
+- **The scoped gate,** through the checkout's own engine (the main checkout's `tmp/ste4/gate-entries.js`), on the implementation commit's tree. Its 10 suites: `mcp-server-http`; `mcp-server`, which reads the README; `ci-test-job`, `gate-side-by-side`, `llms-txt` and `information-for-agents`, which read OPERATIONS.md; and `harness-lint`, `session-start`, `ledger-row-ids` and `rollup-scanners`. Its record, `20261222T032024Z-25918-4d47 [s6-impl]`: **PASS**, 362 passed, 0 failed, 41 skipped, across 10 suites (`scoped-gate-impl.log`, `safebin:` 0).
+- **A slow, busy machine:** L2, L5 and L6 alone, under `taskpolicy -c background` with eight busy loops at the same policy, so every efficiency core was busy (`tmp/mcp-l2/ecore-busy.sh`). Two rounds of five:
+  - **Round 2:** 3 of 3 each time, in 9 to 10 s (`ecore-busy-{1..5}.log`, `ecore-busy-summary.txt`).
+  - **Round 1:** 3 of 3 in its last two runs, in 28 and 16 s (`ecore-round1/`). Its first three runs, at 43, 32 and 37 s, stopped in the suite's setup before any test ran: the throwaway instance missed the suite's own 15 s start limit (`test/mcp-server-http.test.js:277`). This change doesn't touch that instance or the limit.
+  - **So 7 runs reached the tests, and L5 got 287 answers to over-cap posts, every one a 413.**
