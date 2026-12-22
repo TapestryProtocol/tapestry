@@ -102,6 +102,6 @@ None. The owner answered the draft's three at this gate, 2026-12-21:
 3. **What becomes of a word's nostr facts?** A placeholder row for now, not counted: "For now, let's ignore data that lives as properties in a word, other than the tapestryKey property." Where they go is settled before anything is stripped.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/node-reduction-verdict/0001-can-this-word-be-reduced.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
