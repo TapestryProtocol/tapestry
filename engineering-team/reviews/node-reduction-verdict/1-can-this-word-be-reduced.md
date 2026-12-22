@@ -255,3 +255,102 @@ I checked each with words and trees of my own, on the real operation or on the r
 ### Verdict (round 2)
 
 **CHANGES_REQUESTED**
+
+## Round 3
+
+**Reviewer:** Claude (acting as Reviewer; wrote neither the code nor rounds 1 and 2)
+**Date:** 2026-12-21
+**Scope:** `git diff 3bb125fc0..HEAD`: ADR Amendment 2 corrected (`e2fcd2933`), failing tests (`338b5c9be`), the code and documents (`d8e6b58ad`). Only round 2's four findings, and what their fixes changed.
+
+### In short
+
+All four findings are fixed. Nothing blocks. The fixes brought one small fault: a count that can read one too high, in a graph that is very unlikely. Three other small points are about tests and wording.
+
+### Quality gates (run by the reviewer)
+
+- [ ] `npm test`: **not run**, by rule, as in rounds 1 and 2. So there is no gate:status line to quote.
+- [x] These 11 suites, each alone, through the safe wrapper: **182 passed, 0 failed.**
+
+  | Suite | Result |
+  |---|---|
+  | `test/operations/graph/check-reduction-readiness-verdict.test.js` | 23 passed, 0 failed |
+  | `test/operations/graph/check-reduction-readiness.test.js` | 18 passed, 0 failed |
+  | `test/tapestry-explorer-reduction-lib.test.js` | 16 passed, 0 failed |
+  | `test/tapestry-explorer-node-reduction.test.js` | 19 passed, 0 failed |
+  | `test/tapestry-explorer-advanced.test.js` | 11 passed, 0 failed |
+  | `test/tapestry-explorer-wiring.test.js` | 11 passed, 0 failed |
+  | `test/tapestry-explorer-appearance-a11y.test.js` | 7 passed, 0 failed |
+  | `test/operations/catalog-counts.test.js` | 15 passed, 0 failed |
+  | `test/operations/help-matches-answers.test.js` | 24 passed, 0 failed |
+  | `test/operations/graph/check-node.test.js` | 22 passed, 0 failed |
+  | `test/operations/graph/list-validation-nodes.test.js` | 16 passed, 0 failed |
+
+- **Wider scoped run** (main session, over `d8e6b58ad`, through the same wrapper): 718 suites, 716 passed. The two that fail are the ones from rounds 1 and 2, which fail the same way on `origin/staging`'s code on this Mac. `test/operations.test.js` ran apart with only its own tests: 51 passed
+- [x] **The red run is true.** On a scratch copy of `338b5c9be` the first suite gave 19 passed and 4 failed (RV19, RV21, RV22, RV23). RV21 and RV22 failed only on the new shape of their direct calls, as the test plan says.
+- [ ] `npm run test:playwright` and the UI build: not run, by rule. This round changes no file under `ui/`.
+
+### Round 2's four findings
+
+I ran the real operation over a made-up graph and a temporary store, with my own words, on round 2's code and on today's.
+
+| Finding | Result | Proof |
+|---|---|---|
+| Blocking 1, "object or list" treated as a list | **Fixed** | A word whose JSON Schema and property tree differ inside such a field read "This node can be reduced." on round 2's code. It now reads "This node can't be reduced yet. 1 of 17 checks doesn't pass.", with both fields listed. A word with an object there, whose field has its node, went from "can't" to "This node can be reduced." |
+| Non-blocking 1, two concepts with one key | **Fixed** | Two trees that share two levels of objects, each with a field of its own at the third, now give "This node can be reduced." Round 2's code named one of the two fields wrongly. Fields that neither tree has are still named, at each level |
+| Non-blocking 2, "an answer, not an error" | **Fixed** | ADR line 205 now limits the claim to the rules, and says the whole read still fails. It does, in `_check.js:136`. The size it gives is loose: see Non-blocking 4 |
+| Non-blocking 3, what `too-large` means | **Fixed**, though round 2's own wording is still a little off | The declared answer now says the tree isn't searched. See Non-blocking 3 |
+
+**The reason in the ADR is right too.** I gave `schemaProblem`, the check `set-schema` runs first, a field with fields inside it under eight types. It accepted the four that name `object`, and refused `array`, `["array", "null"]`, `string` and no type. `add-property.js:98` and the older `generate-property-tree` agree with the ADR.
+
+### Round 2's random comparison, corrected
+
+Round 2 said it compared the old and new rules on 60,000 random trees, and on 60,000 more with lists. That overstates it. Its number generator repeats after about 14,000 numbers. I counted the 60,000 without lists: **only about 118 were different.** So that part of round 2 proved much less than it says.
+
+The main session's rerun is sound. I read its script and ran it with four seeds (three of them new):
+
+- Its generator doesn't fall into a short loop. In 25,000 cases about 22,400 differ, even by a count that leaves out part of each case.
+- Where no field is a list, today's rules and the code from before round 1's fixes agree every time.
+- Where some are, today's rules and the plain version agree every time.
+- It would notice a fault. With round 2's blocking fault put back, 1,930 of 5,000 cases differ.
+- Its third part, on two concepts with one key, is thinner. With only the first tree read, just 4 of 5,000 cases differ. It has no tree of over 1,000 fields and no node in two trees.
+
+So I wrote a second comparison for that part. It has up to three concepts in one graph, with nodes they share and trees of over 1,000 fields. In 100,000 cases, about 96,000 of them different, the outcome, the cause and the fields matched every time. Only the count in Non-blocking 1 didn't, in 60.
+
+### What else I checked
+
+- **`isList`** gives the right answer for 20 shapes of type: a name, lists of names in any order, none, an empty list, and odd values such as a number or an object. None throws.
+- **`dataRows` with several trees.** A field found in one tree passes when the other is too large or has an unreadable node. A field found in none could not be checked. A concept with no tree changes nothing beside one that has a tree, and alone its section is named whole. A field that is a list in one tree and an object in the other is searched in the object.
+- **Nothing else uses the old shape.** Only `check-reduction-readiness.js:363` calls `dataRows`, and only `_reduction.js` calls `isList`. Other files have functions with the same names, which are their own.
+- **The documents agree with the code** on lists and on shared trees: the operation's description, the catalog's row, ADR points 2 and 3, the test plan and the story's Deviation.
+- **The test plan's "56 ways" holds.** For 24 of them the scratch copy had no `docs/`, so even its unbroken copy failed RV14. Each of the 24 also failed another test.
+- No secrets, keys, debug code or new tooling. No concept definition changes.
+
+### New findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **`check-reduction-readiness.js:363-366` and `_reduction.js:231` — an unreadable property node that two trees hold is counted twice.**
+   - **Proof:** two concepts share a key, and one property node with no readable Tapestry JSON sits in both trees. A word in both, with a field that has no node, now reads "2 of its property nodes don't say which field they stand for." There is one. Round 2's code said 1. The same happens when one primary property serves both concepts.
+   - **Why it doesn't block:** the outcome, could not be checked, is right, and only the number is wrong. No property node on the owner's instance had two parents when the ADR was written, and no word there belongs to two concepts with one key.
+   - **Asked change:** count each node once for a section, with a test. Or leave it, and say in the ADR that the count is by tree.
+2. **`check-reduction-readiness-verdict.test.js:663` and `:682` — no test has two trees of which only one is unreadable or too large.** I broke the changed code 21 ways in scratch copies, and the suite caught 13. Of the eight it missed, six read those two marks from only the first tree, only the last, or only when every tree has them. The other two forget an earlier section's mark, a gap from before this round. The code is right in all eight. Asked: add a word with a readable tree beside an unreadable one, and one beside a tree of over 1,000 fields, in both orders.
+3. **`check-reduction-readiness.js:133` and ADR line 196 — `too-large` is said to mean "the word has a field in a property tree with over 1,000 fields".** Round 2 asked for those words, and they aren't quite true. Such a word passes when another concept's tree has the field. And when `too-large` does show, no one knows whether the field is in the large tree. Asked: "a field may have its node in a property tree with over 1,000 fields, which isn't searched", and the same in the ADR.
+4. **ADR line 205 — the read fails well below "about 200,000 fields".** The shared check answered at 120,000 fields and failed at 125,000, on this Mac. Asked: "of over about 120,000 fields".
+
+### Could not verify
+
+- What the main session read from the owner's instance: that its 92 JSON Schemas still read as before, and that no word there belongs to two concepts with one key.
+- The page in a browser.
+- The size in Non-blocking 4 on a server. It depends on the memory a process gives its calls.
+
+**Checked by the main session,** which wrote the fixes: it reproduced Non-blocking 1, 3 and 4 with a script of its own. On david.tapestry.ninja, read-only and with the final code, the 92 JSON Schemas still read 45 match, 44 differ and 3 have no section.
+
+The amendment is still proposed. Its new words wait for the owner at the next gate, so I count that as no finding. The main session asked me to leave the story's status as it is, so **setting it to Done is left to them**, with this review's commit.
+
+### Verdict (round 3)
+
+**PASS**

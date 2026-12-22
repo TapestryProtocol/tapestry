@@ -1,6 +1,6 @@
 # Story 1: Can this word be reduced?
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-21
 **Type:** Feature
 
