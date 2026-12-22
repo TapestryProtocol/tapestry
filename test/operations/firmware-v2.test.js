@@ -749,6 +749,12 @@ test("FV53 a person's values move from a retired field to the one that replaces 
   const b = v2(after, [at('again', 'POST', 'graph/update-node', { node: e, concept: 'dogs#500000', fields: { tail: 'back' }, tolerate: true }), load('three', three([500015]))]);
   F.data(b, 'again'); F.data(b, 'three');
   assert(of(b.state(), e).tail === 'back' && show(of(b.state(), e).plume) === show(['long', { curl: 2 }]), show(of(b.state(), e)));
+  // It goes by whether the last version named a replacement, not by the line's words: another `why` moves nothing again.
+  const reworded = [500013, { retired: { replacedBy: [{ node: 500014 }], why: 'Said another way.' } }];
+  const w = v2(after, [at('again', 'POST', 'graph/update-node', { node: e, concept: 'dogs#500000', fields: { tail: 'back', brush: null }, tolerate: true }),
+    load('three', dogs(BRUSH.replace('weft dogs 2', 'weft dogs 3'), SAYS[0], rex, SAYS[1], SAYS[2], reworded))]);
+  F.data(w, 'again');
+  assert(F.data(w, 'three').moves.length === 0 && F.data(w, 'three').movesKept.length === 0 && of(w.state(), e).tail === 'back', show([F.data(w, 'three').moves, of(w.state(), e)]));
   const c = v2(held, [load('three', three([500015]))]);
   assert(F.data(c, 'three').moves.every((m) => m.to === 'plume') && F.data(c, 'three').moves.length === 3, show(F.data(c, 'three').moves));
   const d = v2(held, [load('none', says([goneFor()]))]);
