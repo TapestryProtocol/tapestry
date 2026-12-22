@@ -417,3 +417,15 @@ R2-B1 is fixed. With the listener, L6's GET and HEAD left no unhandled socket er
 The pause matches the instance's drain. A paused request reaches the adapter once, and is never ended or destroyed. Nothing holds it, though: the server closes at once, and the request is collected. Each of round 2's five non-blocking findings is addressed, and each fix checks out. What's left is two slips in the test plan's table of builds, one of numbers and one of wording.
 
 The story's status: it says `In Progress`. With this verdict it goes back to `Done`. That is for the session that commits this review, in the same commit; this round writes only this file. Completion detection is for that session too, in the chat.
+
+### Round 3 findings, checked
+
+**Date:** 2026-12-22. **Commit:** `f2720dff0`, one doc commit on top of round 3's review (`fcc1e1388`). This check covers only that commit. I ran no gate, because the commit touches no code and no test.
+
+- **Scope.** `git show --numstat f2720dff0` shows one file, the test plan, with 3 lines added and 2 removed. A word diff against `fcc1e1388` shows the two corrected rows, the new row under them, and nothing else. Nowhere else in the story's folder or in `OPEN.md` is the old range or the old wording quoted.
+- **R3-N1, test plan `:60`: holds.** `tmp/mcp-l2/mutants-r2-noflag.log` has three `== no-pause` runs (`:3`, `:11`, `:19`). They read 9,412,087, 10,217,583 and 9,002,435 bytes at the close. At 1,048,576 bytes to the MiB, that is 8.976, 9.744 and 8.585 MiB, so the range is 8.6 to 9.7 MiB, as the row now says. Each run is over L7's bound of 8,650,752 bytes. The row's note is right too: all six runs in the log span 8,879,711 to 10,217,583 bytes, which is 8.9 to 10.2 in decimal MB.
+- **R3-N2, test plan `:65–66`: holds.**
+  - Row `:65` now names the build that was actually run: `mutants-r2.js`'s `pause-then-resume`, which adds `setImmediate(() => req.resume())` after `next()`. Its three runs in `mutants-r2-noflag.log` all pass, so "Passes, 3 of 3" holds. So did its run in `mutants-r2.log` and my run in round 3 (`review3/mutant-setimmediate-resume.log`, 64 of 64).
+  - The new row `:66` is round 3's `sync-resume` build. It calls `req.resume()` straight after `next()` returns, in the same call. Its one run failed L7 with 9,649,707 bytes read at the close, 63 passed and 1 failed (`review3/runs.out:7–9`, `review3/mutant-sync-resume.log:35`). The row says review round 3 tried it and `mutants-r2.js` didn't, which is right.
+
+**PASS**
