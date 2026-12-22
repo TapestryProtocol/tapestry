@@ -11,7 +11,7 @@
 
 **Story:** `engineering-team/stories/concept-sets-workspace/4-sets-workspace-changes.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0004-sets-workspace-changes.md` (with Amendment 1) · **Test plan:** `engineering-team/stories/concept-sets-workspace/4-sets-workspace-changes.test-plan.md` (with Amendment 2)
 
-**Verdict:** CHANGES_REQUESTED (round 2, 2026-12-21): one blocking finding, six non-blocking. Round 1 (2026-12-21) gave four blocking and thirteen non-blocking findings. See "Round 2 (2026-12-21)" at the end.
+**Verdict:** CHANGES_REQUESTED (round 3, 2026-12-21): one blocking finding, on the ADR's text only, and four non-blocking. Round 1 gave four blocking and thirteen non-blocking findings, round 2 one blocking and six non-blocking. See "Round 3 (2026-12-21)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -359,3 +359,114 @@ The four blocking findings and non-blocking 1–10 and 12 are fixed. Non-blockin
 - B4's widths hold.
 
 All 107 suites pass. One blocking finding remains: Amendment 2 to ADR 0004. It records the round's five design changes, and David chooses the form's layout. Non-blocking 1–5 are optional, and 6 is an observation.
+
+## Round 3 (2026-12-21)
+
+**Diff:** `git diff bdd6eafd5..0e3de3230`, two commits on `A12.16.e-chooser-and-menu`, 10 files, +207 −26:
+- a6ffebbd2: the tests for round 2's asks and the test plan's section for them. It touches only `test/` and the test plan;
+- 0e3de3230: the fixes in four files under `src/` and `ui/`, ADR 0004's Amendment 2, two ledger rows and the test plan's after-fixes results. It touches no test.
+
+Since then:
+- cfe773679 merges staging (47d5e4a44, the firmware-safety epic's story 4) into the branch, with no conflict. This round reviews that merged tree, as it will ship.
+- ca23ff857 records in Amendment 2's heading that David ratified its first five changes, as the session coordinating the epic relayed on 2026-12-21. The sixth, on focus, wasn't among what he was shown.
+
+David chose "Fix findings first" at round 2, and kept the growing card.
+
+### The merge (the checks for whichever story lands second, ADR 0004 Consequences)
+
+Both sides changed five files. Git merged them without conflict, so I checked each:
+1. **`src/lib/explorerWords.js`** holds CH354–CH358 and CH420–CH452 (less CH432, which is story f's). No CH id is defined twice there (350 ids) or in the words file (380 rows). CH359 is defined on neither side; A12.15.d's words end at CH358.
+2. **`docs/GRAPH_OPERATIONS_CATALOG.md`, `clients/cli/skill/SKILL.md` and `test/registry.js`.** Every line either side added since the merge base is in the merged file. `test/operations/catalog-counts.test.js` passes (15 of 15) with staging's 111 operations.
+3. **`remove-from-concept`'s result schema** still has `sections` in `required`.
+4. **`ui/src/pages/explorer/explorer.css`.** The merged build's CSS balances (4,358 `{` and `}`), as do staging's alone (4,335) and the branch's before the merge (4,285). All three hold 145 `:is(`, so the merge nested nothing. The merge adds exactly the branch's 23 braces to staging's.
+
+### Gates (round 3)
+
+- **120 of 120 suites passed: 2,084 checks, none failed, 21 skipped.** That's round 2's 107 suites, plus the 13 others the firmware-safety story touched, plus `test/openapi-coverage.test.js`. They ran at HEAD cfe773679, through the safe wrapper, with no `ui/node_modules` linked.
+- **`test/operations.test.js`'s own cases**, with the discovered suites run separately as the gate does: 51 passed, none failed.
+- **`test/stack-free-npm-test.test.js`:** 6 passed, 1 skipped (G2, as before).
+
+  | Suite | Passed | Failed | Skipped |
+  |---|---|---|---|
+  | `test/tapestry-explorer-sets-workspace-changes.test.js` (WC1–WC22) | 22 | 0 | 0 |
+  | `test/tapestry-explorer-sets-workspace-changes-lib.test.js` (CL16 added) | 19 | 0 | 0 |
+  | `test/tapestry-explorer-sets-workspace.test.js` and `-lib` (story 3) | 17, 22 | 0 | 0 |
+  | `test/operations/graph/remove-from-concept-dry-run.test.js` and `-sections` | 12, 6 | 0 | 0 |
+  | `test/openapi-document.test.js` and `test/openapi-coverage.test.js` | 10, 13 | 0 | 0 |
+  | The firmware-safety story's: `tapestry-explorer-restore-firmware`, `tapestry-explorer-firmware-restore-lib`, `operations/lifecycle/firmware-edits`, `firmware-edits-read`, `operations/graph/firmware-safety-locks` | 17, 15, 22, 12, 61 | 0 | 0 |
+
+- **The UI builds** at cfe773679 (the CSS checks are in the merge section above).
+- `bash scripts/harness-lint.sh`: clean.
+
+### Browser check (round 3)
+
+The implementer's check is in the test plan ("After review round 2's fixes"): the panel's title at 1440 and 760 px, and B1 again. It ran on 0e3de3230's build, before the merge. I didn't rerun it this round.
+
+Round 4 should rerun it on the merged build: B1, B3's form at three sizes and B4's widths, now beside staging's CSS, including the new `explorer-graphical.css`.
+
+### Independent check (round 3)
+
+A read-only subagent that hadn't written the code audited the round's diff. It got the paths and round 2's report, and none of my findings. It ran nothing. It traced the new cases against the old code: CL16, WC22's title check and WC17's new case each fail there for their finding's reason, and WC16's new case does too (the old code reads nothing after create-set answers, and only `madeSet` reads links).
+
+It made the ADR's focus bullet blocking, and so do I (Blocking 1 below). I checked each of its other points against the source; they are non-blocking 1–4 below.
+
+### Round 2's findings
+
+| Finding | Round 3 | Evidence |
+|---|---|---|
+| B1 ADR 0004 records none of round 1's design changes | fixed, but one new statement is wrong | Amendment 2 (ADR `:281-297`) records the five: the growing card, `gone`, the choosers, `held` and `madeSet`'s path. David ratified those five (ca23ff857). Its sixth bullet, on focus, doesn't match the code: Blocking 1 |
+| N1 the panel's title drops `**` | fixed | `refusalPanel` gives `titleRuns` from every return, through `panel()` (`explorerSetsWorkspace.js:637-688`). `SetsList.jsx:133` passes it, and `ChangeFailure.jsx:115` draws an array as runs. WC22, CL16 |
+| N2 the stale CSS comment | fixed | `explorer.css:3843` |
+| N3 `madeSet` selects without reading | fixed | `useWorkspaceChange.js:238-242` reads sets, elements and links, then selects. A later quiet refresh replaces an earlier one, and the earlier waiter settles on the later run (`useWorkspaceReads.js:72-75`), so the add's own read-back can't land over newer data. WC16. A waiting card: non-blocking 1 |
+| N4 `keepIn`'s focus rule in a browser | fixed in the code | Focus is read as each render is drawn (`useWorkspaceChange.js:74-75`) and again in `keepIn` (`:215`). In Safari, where a click leaves focus on the body, nothing moves. In Chrome, focus stays on the tree's button, so nothing moves. With focus taken by the commit, focus goes to the list's title. WC17's new case. The ADR's wording: Blocking 1 |
+| N5 non-blocking 11 lives only in the test plan | fixed | `ledger/2026-12-21-sets-add-offered-for-refused-elements.md` |
+| N6 suite time | an observation | not measured this round |
+
+The guide's matching exception waits in `ledger/2026-12-21-sets-guide-forming-card-exception.md`, with a proposed wording David hasn't approved. Round 2 cited the guide's card-height sentence as line 2066. It is line 4035, in the subsection that starts at line 4010.
+
+### Findings (round 3)
+
+#### Blocking
+
+1. **Amendment 2's sixth bullet (ADR `:297`) says something narrower than the code does.**
+   - The ADR says focus moves to the list's title only if it was "inside what stands under the row" as the read was drawn.
+   - The code moves it whenever a panel or card goes and the commit took focus off an element (`useWorkspaceChange.js:74-75`, `:215`). That element may be under the row, or one of the row's own controls, its name or a tag's ×. The hook's comment says this correctly (`:27-30`).
+   - WC17's first case may pass only through that wider rule. The chooser puts focus back on the row's Move button. The refusal's reread can drop the row before the panel's title takes focus, which happens one render later (`useWorkspaceChange.js:258-262`). Yet the case's message says "the panel held focus as it went".
+   - The code's rule is the better one: without it, focus left on the row's own button would fall to the body.
+   - **Asked change:**
+     - Reword `:297` to the code's rule: a panel or card goes, and the commit took focus off an element, wherever it was in the row. Focus on the page's body, or on an element that stays, is left where it is.
+     - Then put the bullet to David to ratify, since it wasn't in what he ratified.
+
+#### Non-blocking
+
+1. **`useWorkspaceChange.js:238`: a set made while a take-out card waits replaces the card.**
+   - `busyRef` is false while a card waits for "Take" (`:174`), so `madeSet` takes its usual path (`:243-246`): `new-set` reading replaces the card's change, then `finish()`.
+   - To reach it: under 1024 px, fold the tree while create-set goes, then press a tag's ×. The dry run passes and the card waits. When create-set answers, the card goes with no press, and focus on its "Take" falls to the body ("New set" isn't drawn while the tree is folded).
+   - Round 1 settled that a waiting card goes when another change starts (WC20), and a waiting card isn't a change "out", so this fits the amendment's letter. But here nobody started anything.
+   - Optional: keep a waiting card on that path. Test `c && c.kind !== 'new-set'` instead of `busyRef`, and add a WC16 case for it.
+2. **ADR 0004's text.**
+   - `:293` says "eleven forms" share `ChangeForm.jsx`. Ten do: ChangePropertyCard, EditWordFields, MoveRelationship, NewConceptForm, NewElementForm, NewPropertyForm, NewRelationshipForm, NewSetForm, PlaceAddCard and RenameConceptForm. Round 2's report said eleven too.
+   - The Consequences file list (`:316`) still leaves out `ChangeForm.jsx`, and `:361` doesn't give NewSetForm's `held` or its unmount cleanup. Amendment 1's files are named there.
+   - `:283` calls all six changes "round 1's fixes", but `madeSet`'s reads and the focus rule are round 2's code.
+   - Optional: fix these with Blocking 1.
+3. **The page suite's harness.** `p.closestFor` (`test/tapestry-explorer-sets-workspace-changes.test.js:1310-1316`) is dead: nothing calls `closest('.explorer-set-list-under')` any more. It only mattered for running the new cases against round 1's code, yet the suite's header and the test plan (`:246`) describe it as live. Optional: drop it and both descriptions, or say what it is for.
+4. **WC16's new case** pins the three reads and the selection. It doesn't pin the other half of "does not take over that change": the add's CH422 line lasting through its read-back, and its toast. Optional: check both.
+
+Observation, with no ask: if the tree is unfolded while create-set and an add are both out, `madeSet`'s callback can move focus to "New set" after the add has placed it, because `madeSet` also waits for links.
+
+#### Harness friction
+
+1. The harness now tracks `document.activeElement` through `attachRefs`' node identity, and that identity goes by child index (its caveat at `:1165-1171`). A focused node that a conditional sibling shifts counts as gone, so focus falls to the body where a browser would keep it. Rows are keyed, and no current case is affected. It's one more way the harness can differ from a browser, beside round 1's jsxRender row.
+
+### Verdict (round 3)
+
+**CHANGES_REQUESTED**
+
+Round 2's findings are fixed in the code, and all tests pass on the tree merged with staging:
+- the panel's title keeps a name as written;
+- `madeSet` reads before it selects;
+- `keepIn` leaves focus alone after a click that takes none.
+
+The merge's checks hold: the words, the catalog and its counts, SKILL.md, the registry, the result schema and the CSS.
+
+One blocking finding remains, and it's in the ADR's text only: Amendment 2's focus bullet must say what the code does, and then go to David to ratify. Non-blocking 1–4 are optional.
