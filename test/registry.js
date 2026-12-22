@@ -629,6 +629,14 @@ const suites = [
   // list-set-links' supersetOf is LK14 of test/operations/graph/list-set-links.test.js. Stack-free.
   { file: 'tapestry-explorer-sets-workspace-lib.test.js' },
   { file: 'tapestry-explorer-sets-workspace.test.js' },
+  // concept-sets-workspace #4 (ADR concept-sets-workspace/0004): changes by chooser and menu in that workspace. Its pure
+  // rules (which control shows, the choosers' rows, the take-out's plan, card, toasts, refusal panels, hints and lock
+  // line, the words CH420 to CH452 and the wiring) are in tapestry-explorer-sets-workspace-changes-lib.test.js (CL, CW,
+  // CM); the page, rendered in Node on story 3's harness with a fake graph the changes apply to, is in
+  // tapestry-explorer-sets-workspace-changes.test.js (WC). remove-from-concept's sections and the move's refusals naming
+  // their concept (Amendment 1) are in test/operations/graph/ (RS, MN), run by operations.test.js. Stack-free.
+  { file: 'tapestry-explorer-sets-workspace-changes-lib.test.js' },
+  { file: 'tapestry-explorer-sets-workspace-changes.test.js' },
   // tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015): make a concept. The form's own rules in
   // src/lib/explorerChange.js (conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine, the
   // refused answer's input and holder) and the words CH2 and CH144 to CH158; then "New concept" on the whole graph's

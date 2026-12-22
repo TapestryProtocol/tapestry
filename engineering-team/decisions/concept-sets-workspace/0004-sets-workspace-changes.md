@@ -218,8 +218,8 @@ It sends through `useChange`: one for `add-to-concept`, one for `move-element`, 
 | move | `firmware-membership` | CH441 in a `LockLine` | as above | hides that control |
 | move | `not-in-from` | CH442 | none | sets and elements read again |
 | move | `same-set` | CH443 | none | |
-| move | `leaves-concept`, `joins-concept` | CH444, CH445 | "Add {name} to {to}" (CH446): a new add change, as Decision 5's | |
-| move | `properties-set` | CH447 | none | |
+| move | `leaves-concept`, `joins-concept` | CH444, CH445, with `{other}` from the refusal's `other` (Amendment 1) | "Add {name} to {to}" (CH446): a new add change, as Decision 5's | |
+| move | `properties-set` | CH447, with `{concept}` from the refusal's `other` (Amendment 1) | none | |
 | add | `invalid-fields`, `value-not-allowed` | CH448, by the count of problems | "Open {name}" (CH36) | |
 | add | `no-schema` | CH449 | none | |
 | any | `protected-concept` | CH47 | none | |
@@ -268,6 +268,16 @@ It sends through `useChange`: one for `add-to-concept`, one for `move-element`, 
 2. **One change at a time across the workspace** (Decision 4). The design says the changing row's controls ignore presses. This also holds every other row's change controls, and "New set", until the read-back is in, so two read-backs never cross and each toast and focus follows its own change.
 3. **CH422 and `aria-disabled` stand until the read-back is in,** not only until the answer (the words file's CH422 says "until the answer"). Between the answer and the new read, the screen still shows the old state, so a press there would act on what is no longer true.
 
+### Amendment 1 — The move's refusals name their concept (chosen by David at Test Design, 2026-12-21)
+
+Test Design found that CH444, CH445 and CH447 need a concept's name that no refusal sends. `move-element` names the concept a move would leave or join, and `properties-set` the concept whose Properties Set it is, only in the refusal's message, which the Explorer never shows (`answerOf`). In the workspace these refusals come only when the graph changed after it was read, since `list-element-moves` leaves such sets out of `to`, and `list-elements` already gives a Properties Set's memberships `moveRefused: 'properties-set'`. David chose to name the concept in the refusal, over falling back to CH54.
+
+- **`move-element`'s `leaves-concept` and `joins-concept`** gain `other: { tapestryKey, name }`: the concept header the move would take the node out of, or put it into, as `remove-from-concept`'s `other-concept` names its `other`. When several, the first by name, then by tapestryKey. The message is unchanged.
+- **The shared `properties-set` refusal** (`refusePropertiesSet`, `src/operations/catalog/graph/_sets.js`) gains `other: { tapestryKey, name }`: the concept header its `IS_THE_PROPERTIES_SET_FOR` link ends at, read in the same statement as the check. Every operation that throws it names the concept so (`move-element`, `link-set`, `unlink-set`, `create-set`). The message is unchanged.
+- Each refusal's `when` text in its declaration says it names the concept as `other`.
+- `explorerChange.answerOf` already keeps `other` for any code, so the Explorer side reads it with no change to `explorerChange.js`. `refusalPanel` fills CH444's and CH445's `{other}`, and CH447's `{concept}`, from `outcome.other.name`.
+- A third departure from the story's "four operations that already exist": two operation files gain one refusal field each. Neither is in A12.15.d's plan.
+
 ### States the story leaves open, decided here
 
 - **A move whose row `list-element-moves` refuses** (the switch came on since the elements read) opens no choices. The card closes and the move's panel shows for that code, with CH340 where the elements read showed the move open.
@@ -285,7 +295,7 @@ It sends through `useChange`: one for `add-to-concept`, one for `move-element`, 
 - **Firmware reinstall required?** No. No concept definition changes.
 - **Files, and the safety switch's story 4 (A12.15.d).**
   - New: `useWorkspaceChange.js`, `useTagHint.js`, `TakeOutCard.jsx`, and two choosers, `AddToSetChooser.jsx` and `MoveOutChooser.jsx`.
-  - Changed, untouched by A12.15.d's plan: `SetsWorkspace.jsx`, `SetsList.jsx`, `SetTag.jsx`, `useWorkspaceReads.js`, `NewSetForm.jsx`, `src/lib/explorerSetsWorkspace.js`, `explorer.css` (in story 3's block), `src/operations/catalog/graph/remove-from-concept.js` and `clients/cli/skill/SKILL.md`.
+  - Changed, untouched by A12.15.d's plan: `SetsWorkspace.jsx`, `SetsList.jsx`, `SetTag.jsx`, `useWorkspaceReads.js`, `NewSetForm.jsx`, `src/lib/explorerSetsWorkspace.js`, `explorer.css` (in story 3's block), `src/operations/catalog/graph/remove-from-concept.js`, `clients/cli/skill/SKILL.md`, and, by Amendment 1, `src/operations/catalog/graph/move-element.js` and `src/operations/catalog/graph/_sets.js`.
   - Changed, also in A12.15.d's plan, to be coordinated before Implementation touches them:
     - `src/lib/explorerWords.js`: a block of CH420–CH452 after CH419. A12.15.d adds CH354–CH359 after CH353, about 55 lines above, so no conflict is expected.
     - `docs/GRAPH_OPERATIONS_CATALOG.md`: `remove-from-concept`'s row only. A12.15.d and #565 change other rows.
@@ -294,6 +304,7 @@ It sends through `useChange`: one for `add-to-concept`, one for `move-element`, 
 
 ## Implementation notes
 
+- `src/operations/catalog/graph/move-element.js` and `src/operations/catalog/graph/_sets.js`: `other` on `leaves-concept`, `joins-concept` and `properties-set`, and their `when` texts (Amendment 1).
 - `src/operations/catalog/graph/remove-from-concept.js`:
   - `sections` in `data` (Decision 2), with its property in the result schema and `required`;
   - the result description's added clause;
