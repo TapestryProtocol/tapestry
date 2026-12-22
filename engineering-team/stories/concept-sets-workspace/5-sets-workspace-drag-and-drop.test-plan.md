@@ -133,6 +133,33 @@ Not covered by anyone: Firefox, which isn't on this Mac, and Windows and Linux. 
 
 Nor does a test hold that moving over the tree redraws the tree alone, and not the list beside it. WD18 holds the nearer half: nothing renders while the row and the key stay the same.
 
+## Results (Implementation, 2026-12-22)
+
+On a scratch stack, against a real graph. The scripted checks ran on the build of 71f738ccf, before staging was merged in. The hand check ran on the merged build of d969019ef, except Duke's plain drop, which was on the first.
+
+| Check | Result |
+|---|---|
+| B1, each kind of drop | Pass. An add, a move, a move up to the superset, CH432's add, and a move refused because the membership had gone (409). The lists read back right, and a move left one change entry, with both halves. |
+| B2, nothing moves under the pointer | Pass. The rows kept one place, net of scrolling, and the block one height (56 px) through three of the line's forms. With no drag the region is 0 px high. |
+| B3, the cursor | Pass over a row, its name, its controls and an open chooser, where text can still be selected. A panel's cursor was not looked at. |
+| B4, firmware's locks | Pass, with "nostr relay". With {alt} held every set but the selected one is muted, and the line gives CH450's reason. |
+| B5, Light and Dark | Pass for the line, the muted rows and the edge. |
+| B6, the widths | Pass at 1440, 1023 and 760 px: no sideways scroll, before or during a drag. |
+| B7, on staging | Not yet: it is for after the merge. |
+
+David's hand check, each drop read back from the requests it sent:
+
+| Drag | Chrome 159 | Safari 27.0.1 |
+|---|---|---|
+| 1. A plain drop adds | Pass (Duke) | Pass (Finn) |
+| 2. ⌥ pressed after the drag began moves | Pass (Ada) | Pass (Cleo) |
+| 3. ⌥ let go before the drop adds | Pass (Ben) | Pass (Ella) |
+| 4. A drag at the tree's lower edge scrolls it | Not needed | Not reported |
+
+**For Review:**
+- **A move that turned into an add looked like a bug.** David's first four ⌥ drags in Chrome only added, because no single set holding Ada was selected. That is AC4, and by the design both the drag line and the toast say so. It still read as a fault.
+- **One deliberate break isn't caught.** The build was broken in 35 ways and the suites caught 34. The other removes `SetDropTree.jsx`'s check that a drag is an element's row, while one is still held.
+
 ## Verification
 
 ### The new tests fail with the current code, each for the reason it names
