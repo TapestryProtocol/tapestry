@@ -65,6 +65,7 @@
  *   FV55 what the things made here say goes in the text file of local and of a tapestry, and comes back where it is loaded
  *   FV56 a thing made here has its name and slug for each concept above its own, and can be renamed while one lacks more
  *   FV57 a newer version's field of the same name as one made here leaves that one, and its values, as they are
+ *   FV58 a person's values under a retired field move too when local was exported before, or was loaded from its file
  *   FV21 only the owner loads; an admin sees the list; on firmware v1 both say so
  */
 
@@ -775,6 +776,25 @@ test('FV57 a newer version that brings a field of the same name as one made here
   assert(held.properties.weight.description === 'A guess.' && held.properties.weight.pattern === undefined, show(held));
   assert(!F.data(a, 'misfits').elements.some((e) => e.name === 'Old' || e.name === 'More'), show(F.data(a, 'misfits')));
   assert(F.data(a, 'wire').tight && F.data(a, 'back').changed === false, 'tight, and both files back');
+});
+
+test("FV58 a person's values move also when local was exported before, or came from its file", () => {
+  const tail = { ...REX, tail: 'long' };
+  const one = v2(seeded().state, [load('dogs', dogs(FIELDS, ...SAYS)), make('e', 'E', tail), at('file', 'POST', 'lifecycle/export-local', {})]);
+  const key = F.data(one, 'e').element.tapestryKey;
+  const { text, textFile } = F.data(one, 'file');
+  const two = dogs(BRUSH, ...SAYS, goneFor(500014));
+  const moved = (r, how) => {
+    assert(show(F.data(r, 'two').moves.map((m) => [m.tapestryKey, m.from, m.to, m.value])) === show([[key, 'tail', 'brush', 'long']]), how + ': ' + show(F.data(r, 'two').moves));
+    const { dog: d } = jsonOf(r.state(), key);
+    assert(d.brush === 'long' && d.tail === undefined, how + ': ' + show(d));
+    assert(F.data(r, 'again').changed === true && F.data(r, 'again').textFile.text.includes('"brush":"long"') && F.data(r, 'wire').tight, how + ': the next export says where the value is now');
+  };
+  const after = [load('two', two), at('again', 'POST', 'lifecycle/export-local', {}), wire];
+  moved(v2(one.state(), after), 'exported here');
+  const fresh = v2(seeded().state, [load('dogs', dogs(FIELDS, ...SAYS)), load('mine', text + textFile.text), ...after]);
+  F.data(fresh, 'mine');
+  moved(fresh, 'loaded from the file');
 });
 
 test("FV54 a weft that puts another's node in its concept gives it that concept's section", () => {

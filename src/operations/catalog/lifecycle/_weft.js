@@ -381,7 +381,8 @@ async function planLoad(read, body) {
   // A person's values under a field it retires, where another takes its place.
   const R = require('./_replaced');
   const pairs = older ? R.replacements({ now: inPlaceOf, before: replacedBefore, marks, file, older, keyOf: (n) => keyIn(files, file, n) }) : [];
-  const filed = (key, field) => [wasSaid, nowSaid].map((s) => s.values.get(key)).filter((v) => v && Object.hasOwn(v, field)).map((v) => v[field]);
+  // local's file says what a person made, as it was when exported: those values are theirs, not a file's.
+  const filed = (key, field) => key.startsWith(`${K.LOCAL}#`) ? [] : [wasSaid, nowSaid].map((s) => s.values.get(key)).filter((v) => v && Object.hasOwn(v, field)).map((v) => v[field]);
   const { moves, stay, changes } = pairs.length ? await R.movesOf(read, { pairs, changes: renewed.changes, filed }) : { moves: [], stay: [], changes: renewed.changes };
 
   // The check wire's verdict on the whole graph with it, before anything is written.

@@ -11,7 +11,7 @@ A newer version of a weft can retire a field and bring another in its place. The
 ## Decision
 
 1. **The key `retired` on a retired node's entry** in the text file says why, and what replaces it: `{"retired":{"why":"…","replacedBy":[{"node":500014}]}}`. On a node with no `r` line, in another form, or with a replacement the weft can't know, it refuses the file (`wrong-text`).
-2. **With exactly one replacement, a person's value moves to it**, as it is, on the update that first says so. A value given to the old field later stays.
+2. **With exactly one replacement, a person's value moves to it**, as it is, on the update that first says so. A value given to the old field later stays. A weft's own value stays too, for its own next version to move. One in `local`'s exported file is the person's, and moves.
 3. **Only between two fields of one place**: under the same concept, and inside the same outer field.
 4. **A thing with a value in both keeps both.**
 5. **A replacement that was retired since** is followed to its own one replacement.
