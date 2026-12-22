@@ -8,26 +8,45 @@
  *   ADR:   engineering-team/decisions/node-reduction/0001-readiness-checklist.md (Decisions 6 and 7, Amendment 1)
  *   Plan:  engineering-team/stories/node-reduction/1-readiness-checklist.test-plan.md (RX1-RX10)
  *
+ * Story node-reduction-verdict #1 adds the answer at the top, the group "This node's data" and the two property tree
+ * rows, which were placeholders:
+ *
+ *   Story: engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.md
+ *   ADR:   engineering-team/decisions/node-reduction-verdict/0001-can-this-word-be-reduced.md (Decisions 6 and 7,
+ *          Amendment 1)
+ *   Plan:  engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.test-plan.md
+ *
  * Stack-free. The words are the ADR's Decision 7 table, which the owner approved with the ADR; RX1 holds the guide and
  * the words file to that table, and the rowsOf tests build what they expect from it, so a rowsOf test fails on
  * rowsOf, not on a missing guide row.
  *
- *   RX1  WORDS and the guide hold X270 to X282 exactly as ADR Decision 7 gives them, single strings as strings and
- *        groups as lists
- *   RX2  X269 is retired from WORDS and the guide; the guide has section 5.22 Node reduction with its line in the
- *        section list; X198 keeps its three tabs, and X104 still gives "Checking…"
+ *   RX1  WORDS and the guide hold X270 to X278 and X280 to X294 exactly as the two ADRs' Decision 7 give them, single
+ *        strings as strings and groups as lists
+ *   RX2  X269 and X279 are retired from WORDS and the guide; the guide has section 5.22 Node reduction with its line in
+ *        the section list; X198 keeps its three tabs, and X104 still gives "Checking…"
  *   RX3  the first row: label X270, the mark of its outcome, and its line by cause (X271, RS9 for no-document, X274,
  *        X272 with n and m), none on a pass
  *   RX4  row 1: X276 by cause, none on a pass
  *   RX5  row 2: X277 by cause, {problem} filled; blocked: X278 naming row 1
  *   RX6  row 3: X272 with its own counts, X281 for no-schemas, X278 naming row 1; it carries its checks
  *   RX7  row 4: X282 on a fail; blocked: X278 naming row 1, row 2 or the first row by blockedBy; it carries its check
- *   RX8  rows 5 and 6: always "Could not be checked" with X279; six rows in order, labelled X275, each with its own id
+ *   RX8  six rows in order, labelled X275, each with its own id, the same in every entry
  *   RX9  one entry per JSON Schema node, in the answer's order, with its tapestryKey, name and concept; no entry for
  *        none; the answer is left as it was
  *   RX10 ui/vite.config.js aliases @tapestry/explorerReduction and lists it in build.commonjsOptions.include
+ *   RX11 [verdict AC1] the answer: X283 by outcome and count, with its mark, from the answer's `reducible`
+ *   RX12 [verdict AC2] the five data rows in order, labelled X285, each with an id; no line on a pass; X286 to X289 with
+ *        their counts, "1" in its own words; X290 always, for the nostr facts
+ *   RX13 [verdict AC2] a data row the first row stops reads X278 naming it; X294 for property nodes that can't be read
+ *   RX14 [verdict AC3] row 5: none and several (X291)
+ *   RX15 [verdict AC4] row 6: X292 by cause and count; blocked, X278 naming row 1, 2 or 5; X294
+ *   RX16 [verdict AC4, AC5] what "Show details" lists: a data row's fields; row 6's differences in X293; nothing else
  *
- * EXPECTED NOW (pre-implementation): RX1 to RX10 FAIL. explorerWords.js and the guide hold no X270 to X282 and still
+ * EXPECTED NOW for story node-reduction-verdict #1 (pre-implementation): RX1, RX2 and RX11 to RX16 FAIL, since the
+ * words file and the guide hold no X283 to X294 and still hold X279, and rowsOf gives no `verdict` or `data` and still
+ * draws rows 5 and 6 as placeholders. RX3 to RX10 pass: step 1's rows keep their words and results (AC5).
+ *
+ * EXPECTED before story node-reduction #1 (pre-implementation): RX1 to RX10 FAIL. explorerWords.js and the guide hold no X270 to X282 and still
  * hold X269, the guide has no section 5.22, src/lib/explorerReduction.js does not exist, and ui/vite.config.js has no
  * alias for it.
  */
@@ -59,11 +78,26 @@ const T = {
   X276: ['The Tapestry LMDB holds no Tapestry JSON for this JSON Schema.', "The Tapestry LMDB holds something for this JSON Schema that can't be read as JSON."],
   X277: ['Its Tapestry JSON has no jsonSchema section.', "Its jsonSchema section can't be used as a JSON Schema: {problem}"],
   X278: 'Could not be checked until “{row}” passes.',
-  X279: 'Not checked yet. This check is still to be worked out.',
   X280: 'Check again',
   X281: 'No JSON Schema has a validation thread to it.',
   X282: "This node's Tapestry JSON doesn't fit it.",
 };
+/** ADR node-reduction-verdict/0001 Decision 7's table and Amendment 1, as the owner approved them. */
+const VERDICT_ADR = 'ADR node-reduction-verdict/0001';
+Object.assign(T, {
+  X283: ['This node can be reduced.', "This node can't be reduced yet. {n} of {m} checks don't pass.", "This node can't be reduced yet. 1 of {m} checks doesn't pass."],
+  X284: "This node's data",
+  X285: ["It isn't part of a concept's own structure", 'Every field has a property node', 'No field is a list', 'No value is too long to be a key', 'Its nostr facts have a place'],
+  X286: ['It is the {role} of {concept}.', 'It is a set of {concept}.', 'It is a property of {concept}.'],
+  X287: ['{n} fields have no property node.', '1 field has no property node.'],
+  X288: ['{n} fields are lists.', '1 field is a list.'],
+  X289: ['{n} values are over 1,978 bytes.', '1 value is over 1,978 bytes.'],
+  X290: 'Not checked yet, and not counted above.',
+  X291: ['No primary property is joined to it.', 'More than one primary property is joined to it.'],
+  X292: ['{n} fields differ.', '1 field differs.', 'It has no section for its own concept.'],
+  X293: ['{field}: only in the JSON Schema', '{field}: only in the property tree', '{field}: {type} in the JSON Schema, {type} in the property tree', 'no type', '{type} or {type}'],
+  X294: ['{n} of its property nodes have no readable Tapestry JSON.', '1 of its property nodes has no readable Tapestry JSON.'],
+});
 const NEW_IDS = Object.keys(T);
 
 let rowsCache = null;
@@ -140,13 +174,35 @@ const R4 = {
   fails: { outcome: 'fails', cause: null, blockedBy: null, check: check(302, 'fails', { findings: [FINDING] }) },
   blocked: (by) => ({ outcome: 'unchecked', cause: 'blocked', blockedBy: by, check: null }),
 };
-const GOOD = { tj: R1.passes, usable: R2.passes, own: R3.passes, fits: R4.passes };
+const R5 = {
+  passes: { outcome: 'passes', cause: null, primaryProperties: [uuid(401)] },
+  none: { outcome: 'fails', cause: 'none', primaryProperties: [] },
+  several: { outcome: 'fails', cause: 'several', primaryProperties: [uuid(401), uuid(402)] },
+};
+const R6 = {
+  passes: { outcome: 'passes', cause: null, blockedBy: null, unreadable: 0, differences: [] },
+  differs: (...differences) => ({ outcome: 'fails', cause: 'differs', blockedBy: null, unreadable: 0, differences }),
+  noSection: { outcome: 'fails', cause: 'no-section', blockedBy: null, unreadable: 0, differences: [] },
+  unreadable: (n) => ({ outcome: 'unchecked', cause: 'unreadable', blockedBy: null, unreadable: n, differences: [] }),
+  blocked: (by) => ({ outcome: 'unchecked', cause: 'blocked', blockedBy: by, unreadable: 0, differences: [] }),
+};
+const diff = (p, only, schemaType, treeType) => ({ path: p, only, schemaType, treeType });
+const PASS = { outcome: 'passes', cause: null };
+const DATA = {
+  structure: { ...PASS, as: 'element', concept: { tapestryKey: uuid(101), name: 'concept 1' } },
+  propertyNodes: { ...PASS, fields: [], unreadable: 0 },
+  noLists: { ...PASS, fields: [] },
+  keyLengths: { ...PASS, fields: [] },
+  nostrFacts: { outcome: 'unchecked', cause: 'not-worked-out' },
+};
+const GOOD = { tj: R1.passes, usable: R2.passes, own: R3.passes, fits: R4.passes, tree: R5.passes, match: R6.passes };
 const entry = (n, rows = {}) => {
   const r = { ...GOOD, ...rows };
-  return { tapestryKey: uuid(n), name: `JSON schema ${n}`, concept: conceptOf(n), tapestryJson: r.tj, usable: r.usable, ownSchemas: r.own, nodeFits: r.fits };
+  return { tapestryKey: uuid(n), name: `JSON schema ${n}`, concept: conceptOf(n), tapestryJson: r.tj, usable: r.usable, ownSchemas: r.own, nodeFits: r.fits, propertyTree: r.tree, propertyTreeMatch: r.match };
 };
 const WORD_PASSES = { outcome: 'passes', cause: null, failing: 0, unchecked: 0, total: 1 };
-const answer = (schemas, word = WORD_PASSES, json = 'held') => ({ node: uuid(1000), pov: POV, json, word, schemas });
+const REDUCIBLE = { outcome: 'passes', notPassing: 0, total: 11 };
+const answer = (schemas, word = WORD_PASSES, json = 'held', { reducible = REDUCIBLE, data = DATA } = {}) => ({ node: uuid(1000), pov: POV, json, reducible, word, data, schemas });
 
 /** rowsOf of one entry: the entry's rows. */
 function rowsOfEntry(where, e) {
@@ -163,7 +219,7 @@ function rowIs(where, row, { mark, label, line }) {
 
 // ── RX1-RX2: the words ────────────────────────────────────────────────────────────────────────────────────────────
 
-test('RX1: WORDS and the design words guide hold X270 to X282 exactly as ADR Decision 7 gives them: X270, X273, X274, X278 to X282 as strings, and X271 (two), X272 (two), X275 (six), X276 (two) and X277 (two) as lists', () => {
+test('RX1: WORDS and the design words guide hold X270 to X278 and X280 to X294 exactly as the two ADRs\' Decision 7 give them: a single string as a string, and X271, X272, X275 to X277, X283, X285 to X289 and X291 to X294 as lists', () => {
   const wrong = [];
   for (const id of NEW_IDS) {
     const want = Array.isArray(T[id]) ? T[id] : [T[id]];
@@ -173,20 +229,24 @@ test('RX1: WORDS and the design words guide hold X270 to X282 exactly as ADR Dec
   }
   const W = words('RX1');
   for (const id of NEW_IDS) if (show(W[id]) !== show(T[id])) wrong.push(`WORDS.${id} is ${show(W[id])}, want ${show(T[id])}`);
-  assert(wrong.length === 0, `RX1: ${wrong.join('; ')} (${ADR} Decision 7, section 5.22 of the guide)`);
+  assert(wrong.length === 0, `RX1: ${wrong.join('; ')} (${ADR} and ${VERDICT_ADR} Decision 7, section 5.22 of the guide)`);
 });
 
-test('RX2: X269, the placeholder\'s sentence, is retired from WORDS and from the guide; the guide has "### 5.22 Node reduction" and the section list\'s line "5.22 Node reduction | X270 to X282", and 5.19\'s line no longer names X269; X198 keeps "Node reduction" as its third tab and X104 still gives "Checking…"', () => {
+test('RX2: X269, the placeholder tab\'s sentence, and X279, the placeholder rows\', are retired from WORDS and from the guide; the guide has "### 5.22 Node reduction" and the section list\'s line "5.22 Node reduction | X270 to X278, X280 to X294", and 5.19\'s line no longer names X269; X198 keeps "Node reduction" as its third tab and X104 still gives "Checking…"', () => {
   const W = words('RX2');
   const wrong = [];
-  if (Object.prototype.hasOwnProperty.call(W, 'X269')) wrong.push(`WORDS still holds X269 (${show(W.X269)})`);
-  if (guideRows().has('X269')) wrong.push('the guide still has a row X269');
+  for (const id of ['X269', 'X279']) {
+    if (Object.prototype.hasOwnProperty.call(W, id)) wrong.push(`WORDS still holds ${id} (${show(W[id])})`);
+    if (guideRows().has(id)) wrong.push(`the guide still has a row ${id}`);
+  }
   const md = fs.readFileSync(WORDS_MD, 'utf8');
   const lines = md.split(NL);
   if (!lines.some((l) => /^### 5\.22 Node reduction\s*$/.test(l))) wrong.push('the guide has no heading "### 5.22 Node reduction"');
   const groupLine = lines.find((l) => /^\|\s*5\.22 Node reduction\s*\|/.test(l));
   if (!groupLine) wrong.push('the guide\'s section list has no line for 5.22 Node reduction');
-  else if (groupLine.split('|')[2].trim() !== 'X270 to X282') wrong.push(`5.22's line gives ${show(groupLine.split('|')[2].trim())}, want "X270 to X282"`);
+  else if (groupLine.split('|')[2].trim() !== 'X270 to X278, X280 to X294') wrong.push(`5.22's line gives ${show(groupLine.split('|')[2].trim())}, want "X270 to X278, X280 to X294"`);
+  const familyLine = lines.find((l) => /^\|\s*X\s*\|/.test(l)) || '';
+  if (!familyLine.includes('X270 to X278, X280 to X294')) wrong.push(`the family list's line for X names "X270 to X278, X280 to X294"; got ${show(familyLine)}`);
   const advancedLine = lines.find((l) => /^\|\s*5\.19 Advanced\s*\|/.test(l)) || '';
   if (/X269/.test(advancedLine)) wrong.push(`5.19's line still names X269: ${show(advancedLine)}`);
   const heading = lines.findIndex((l) => /^### 5\.22 Node reduction\s*$/.test(l));
@@ -198,7 +258,7 @@ test('RX2: X269, the placeholder\'s sentence, is retired from WORDS and from the
   }
   if (show(W.X198) !== show(['Neo4j properties', 'Stored JSON', 'Node reduction'])) wrong.push(`WORDS.X198 is ${show(W.X198)}, want its three tabs`);
   if (!Array.isArray(W.X104) || W.X104[0] !== 'Checking…') wrong.push(`WORDS.X104[0] is ${show(W.X104 && W.X104[0])}, want "Checking…", which the tab uses while it reads`);
-  assert(wrong.length === 0, `RX2: ${wrong.join('; ')} (${ADR} Decision 7: "X269 ... is retired before it ships"; Implementation notes)`);
+  assert(wrong.length === 0, `RX2: ${wrong.join('; ')} (${ADR} Decision 7: "X269 ... is retired before it ships"; ${VERDICT_ADR} Decision 7: X279 "is retired")`);
 });
 
 // ── RX3-RX8: rowsOf ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -276,8 +336,8 @@ test('RX7: row 4 is labelled X275[3] and carries its check: passes with no line;
   }
 });
 
-test('RX8: every entry has six rows in order, labelled by X275, each with an id of its own; rows 5 and 6 always read "Could not be checked" with X279, whatever the other rows say', () => {
-  const entries = [entry(1), entry(2, { tj: R1.missing, usable: R2.blocked, own: R3.blocked, fits: R4.blocked('tapestryJson') }), entry(3, { usable: R2.noCompile, own: R3.fails, fits: R4.blocked('usable') })];
+test('RX8: every entry has six rows in order, labelled by X275, each with an id of its own, the same in every entry', () => {
+  const entries = [entry(1), entry(2, { tj: R1.missing, usable: R2.blocked, own: R3.blocked, fits: R4.blocked('tapestryJson'), match: R6.blocked('tapestryJson') }), entry(3, { usable: R2.noCompile, own: R3.fails, fits: R4.blocked('usable'), match: R6.blocked('usable') })];
   const M = reduction('RX8');
   const out = M.rowsOf(answer(entries, { outcome: 'unchecked', cause: 'schemas', failing: 0, unchecked: 2, total: 3 }), words('RX8'));
   assert(out && Array.isArray(out.schemas) && out.schemas.length === 3, `RX8: one entry for each JSON Schema node; got ${show(out).slice(0, 300)}`);
@@ -287,7 +347,6 @@ test('RX8: every entry has six rows in order, labelled by X275, each with an id 
     assert(show(e.rows.map((r) => r.label)) === show(T.X275), `${where}: the rows in AC4's order, labelled X275; got ${show(e.rows.map((r) => r.label))}`);
     const ids = e.rows.map((r) => r.id);
     assert(ids.every((id) => typeof id === 'string' && id !== '') && new Set(ids).size === 6, `${where}: each row has an id of its own (${ADR} Decision 6); got ${show(ids)}`);
-    for (const r of [e.rows[4], e.rows[5]]) rowIs(`${where}, "${r.label}"`, r, { mark: 'unchecked', label: r.label, line: T.X279 });
   });
   const ids = out.schemas.map((e) => show(e.rows.map((r) => r.id)));
   assert(new Set(ids).size === 1, `RX8: a row's id is the same in every entry; got ${show(ids)}`);
@@ -313,6 +372,110 @@ test('RX9: one entry for each JSON Schema node, in the answer\'s order, with its
   assert(wrong.length === 0, `RX9: ${wrong.join('; ')} (${ADR} Decision 6)`);
 });
 
+// ── RX11-RX16: the answer, the word's data and the property tree rows (story node-reduction-verdict #1) ───────────
+
+const only = (rows, what) => rows.find((r) => r && r.label === what);
+/** What a row's "Show details" lists, each line as text: rowsOf gives them as `details` (Amendment 1); none is []. */
+const detailsOf = (row) => ((row && row.details) || []).map(lineText);
+/** rowsOf of an answer whose data rows are `data` over the passing ones: the five rows. */
+function dataRows(where, data) {
+  const out = reduction(where).rowsOf(answer([entry(1)], WORD_PASSES, 'held', { data: { ...DATA, ...data } }), words(where));
+  assert(out && Array.isArray(out.data), `${where}: rowsOf gives data, the rows of "${T.X284}" (${VERDICT_ADR} Decision 6); got ${show(out && Object.keys(out))}`);
+  return out.data;
+}
+const FAIL = (cause, fields, extra = {}) => ({ outcome: 'fails', cause, fields, ...extra });
+const STOPPED = { outcome: 'unchecked', cause: 'blocked', fields: [] };
+
+test('RX11 [verdict AC1]: rowsOf\'s verdict is the answer at the top, read from `reducible`: X283\'s first string with "passes"; its second with n and m, with "fails" or "unchecked" as the outcome says; its third when one check doesn\'t pass', () => {
+  const M = reduction('RX11');
+  const W = words('RX11');
+  for (const [reducible, line] of [
+    [{ outcome: 'passes', notPassing: 0, total: 17 }, T.X283[0]],
+    [{ outcome: 'fails', notPassing: 5, total: 17 }, fill(T.X283[1], { n: 5, m: 17 })],
+    [{ outcome: 'unchecked', notPassing: 2, total: 11 }, fill(T.X283[1], { n: 2, m: 11 })],
+    [{ outcome: 'fails', notPassing: 1, total: 23 }, fill(T.X283[2], { m: 23 })],
+    [{ outcome: 'unchecked', notPassing: 1, total: 5 }, fill(T.X283[2], { m: 5 })],
+  ]) {
+    const v = M.rowsOf(answer([entry(1)], WORD_PASSES, 'held', { reducible }), W).verdict;
+    assert(v && v.mark === reducible.outcome && lineText(v.line) === line, `RX11 (${show(reducible)}): verdict is { mark: "${reducible.outcome}", line: "${line}" } (${VERDICT_ADR} Decisions 2, 6 and 7); got ${show(v)}`);
+  }
+});
+
+test('RX12 [verdict AC2]: rowsOf\'s data is five rows in order, labelled X285, each with an id of its own; a pass has no line; structure reads X286, with the part\'s word (B31) and its concept, "a set of" and "a property of" in their own words; the next three read X287, X288 and X289 with how many, and one in its own words; the nostr facts row always reads X290, could not be checked', () => {
+  const pass = dataRows('RX12', {});
+  assert(show(pass.map((r) => r.label)) === show(T.X285), `RX12: five rows in AC2's order, labelled X285; got ${show(pass.map((r) => r.label))}`);
+  const ids = pass.map((r) => r.id);
+  assert(ids.every((id) => typeof id === 'string' && id !== '') && new Set(ids).size === 5, `RX12: each row has an id of its own; got ${show(ids)}`);
+  pass.slice(0, 4).forEach((r, i) => rowIs(`RX12 (row ${i + 1} passes)`, r, { mark: 'passes', label: T.X285[i], line: null }));
+  rowIs('RX12 (nostr facts)', pass[4], { mark: 'unchecked', label: T.X285[4], line: T.X290 });
+  const concept = { tapestryKey: uuid(9), name: 'dog' };
+  const roles = {
+    conceptHeader: 'concept header', superset: 'superset', jsonSchema: 'JSON Schema', primaryProperty: 'primary property', properties: 'set of properties',
+    propertyTreeGraph: 'property tree graph', conceptGraph: 'concept graph', coreNodesGraph: 'core nodes graph',
+  };
+  const lines = { ...Object.fromEntries(Object.entries(roles).map(([as, role]) => [as, fill(T.X286[0], { role, concept: 'dog' })])), set: fill(T.X286[1], { concept: 'dog' }), property: fill(T.X286[2], { concept: 'dog' }) };
+  for (const [as, line] of Object.entries(lines)) {
+    rowIs(`RX12 (structure, ${as})`, dataRows('RX12', { structure: { outcome: 'fails', cause: 'part', as, concept } })[0], { mark: 'fails', label: T.X285[0], line });
+  }
+  for (const [i, member, cause, tmpl] of [[1, 'propertyNodes', 'no-node', T.X287], [2, 'noLists', 'lists', T.X288], [3, 'keyLengths', 'too-long', T.X289]]) {
+    const extra = member === 'propertyNodes' ? { unreadable: 0 } : {};
+    rowIs(`RX12 (${member}, three)`, dataRows('RX12', { [member]: FAIL(cause, ['dog.a', 'dog.b', 'dog.c.d'], extra) })[i], { mark: 'fails', label: T.X285[i], line: fill(tmpl[0], { n: 3 }) });
+    rowIs(`RX12 (${member}, one)`, dataRows('RX12', { [member]: FAIL(cause, ['dog.a'], extra) })[i], { mark: 'fails', label: T.X285[i], line: tmpl[1] });
+  }
+});
+
+test('RX13 [verdict AC2]: a data row the first row stops could not be checked, with X278 naming the first row (X270); property nodes whose Tapestry JSON can\'t be read give X294, with how many, and one in its own words', () => {
+  const line = fill(T.X278, { row: T.X270 });
+  const rows = dataRows('RX13', { propertyNodes: { ...STOPPED, unreadable: 0 }, noLists: STOPPED, keyLengths: STOPPED });
+  for (const i of [1, 2, 3]) rowIs(`RX13 (row ${i + 1} blocked)`, rows[i], { mark: 'unchecked', label: T.X285[i], line });
+  for (const [n, want] of [[2, fill(T.X294[0], { n: 2 })], [1, T.X294[1]]]) {
+    const row = dataRows('RX13', { propertyNodes: { outcome: 'unchecked', cause: 'unreadable', fields: [], unreadable: n } })[1];
+    rowIs(`RX13 (unreadable, ${n})`, row, { mark: 'unchecked', label: T.X285[1], line: want });
+  }
+});
+
+test('RX14 [verdict AC3]: row 5, "It has a property tree": passes with no line; none and several fail with X291\'s first and second strings', () => {
+  for (const [tree, mark, line] of [[R5.passes, 'passes', null], [R5.none, 'fails', T.X291[0]], [R5.several, 'fails', T.X291[1]]]) {
+    const rows = rowsOfEntry('RX14', entry(1, { tree, ...(tree === R5.passes ? {} : { match: R6.blocked('propertyTree') }) }));
+    rowIs(`RX14 (row 5, ${tree.cause || 'passes'})`, rows[4], { mark, label: T.X275[4], line });
+  }
+});
+
+test('RX15 [verdict AC4]: row 6, "Its property tree and it match": passes with no line; fails with X292: how many fields differ, one in its own words, or no section; could not be checked with X278 naming row 1, row 2 or row 5 (X275), or with X294', () => {
+  const two = R6.differs(diff('dog.a', 'schema', 'string', null), diff('dog.b', 'tree', null, 'string'));
+  const cases = [
+    [R6.passes, 'passes', null],
+    [two, 'fails', fill(T.X292[0], { n: 2 })],
+    [R6.differs(two.differences[0]), 'fails', T.X292[1]],
+    [R6.noSection, 'fails', T.X292[2]],
+    [R6.blocked('tapestryJson'), 'unchecked', fill(T.X278, { row: T.X275[0] })],
+    [R6.blocked('usable'), 'unchecked', fill(T.X278, { row: T.X275[1] })],
+    [R6.blocked('propertyTree'), 'unchecked', fill(T.X278, { row: T.X275[4] })],
+    [R6.unreadable(3), 'unchecked', fill(T.X294[0], { n: 3 })],
+    [R6.unreadable(1), 'unchecked', T.X294[1]],
+  ];
+  for (const [match, mark, line] of cases) rowIs(`RX15 (row 6, ${match.cause || 'passes'}${match.blockedBy ? ` by ${match.blockedBy}` : ''})`, rowsOfEntry('RX15', entry(1, { match }))[5], { mark, label: T.X275[5], line });
+});
+
+test('RX16 [verdict AC2, AC4, AC5]: `details` is what "Show details" lists: each field a data row names, in the answer\'s order and in mono; each difference in X293\'s words with both types, "no type" for none and "or" between several, its field in mono; a row that names nothing has none', () => {
+  const fields = ['dog.b', 'dog.a.c'];
+  const rows = dataRows('RX16', { propertyNodes: FAIL('no-node', fields, { unreadable: 0 }), noLists: FAIL('lists', fields), keyLengths: FAIL('too-long', fields) });
+  const mono = (line, s) => Array.isArray(line) && line.some((p) => p && p.text === s && p.mono === true);
+  for (const label of T.X285.slice(1, 4)) {
+    const row = only(rows, label);
+    assert(row && show(detailsOf(row)) === show(fields), `RX16: "${label}" lists its fields, ${show(fields)} (${VERDICT_ADR} Decision 6); got ${show(row && row.details)}`);
+    assert(row.details.every((l, i) => mono(l, fields[i])), `RX16: "${label}": each field in mono; got ${show(row.details)}`);
+  }
+  assert(detailsOf(rows[0]).length === 0 && detailsOf(rows[4]).length === 0, 'RX16: structure and the nostr facts row list nothing');
+  const match = R6.differs(diff('dog.a', 'schema', 'string', null), diff('dog.b', 'tree', null, 'object'), diff('dog.c', null, 'number', 'string'), diff('dog.d', null, ['string', 'null'], null));
+  const row6 = rowsOfEntry('RX16', entry(1, { match }))[5];
+  const both = (field, x, y) => T.X293[2].replace('{field}', field).replace('{type}', x).replace('{type}', y);
+  const want = [fill(T.X293[0], { field: 'dog.a' }), fill(T.X293[1], { field: 'dog.b' }), both('dog.c', 'number', 'string'), both('dog.d', 'string or null', T.X293[3])];
+  assert(show(detailsOf(row6)) === show(want), `RX16: row 6 lists each difference, ${show(want)} (${VERDICT_ADR} Decision 7, X293); got ${show(detailsOf(row6))}`);
+  assert(row6.details.every((l, i) => mono(l, match.differences[i].path)), `RX16: each difference's field in mono; got ${show(row6.details)}`);
+  for (const r of rowsOfEntry('RX16', entry(1))) assert(detailsOf(r).length === 0, `RX16: a row that passes lists nothing; "${r.label}" lists ${show(r.details)}`);
+});
+
 // ── RX10: the alias ─────────────────────────────────────────────────────────────────────────────────────────────
 
 test('RX10: ui/vite.config.js aliases @tapestry/explorerReduction to src/lib/explorerReduction.js and lists it in build.commonjsOptions.include', () => {
@@ -326,7 +489,7 @@ async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}node-reduction #1: Node reduction lib tests${NL}`);
+  console.log(`${NL}node-reduction #1 and node-reduction-verdict #1: Node reduction lib tests${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

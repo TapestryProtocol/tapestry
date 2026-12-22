@@ -103,5 +103,5 @@ None. The owner answered the draft's three at this gate, 2026-12-21:
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction-verdict/0001-can-this-word-be-reduced.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.test-plan.md`
 - Review: (filled in after Review phase)

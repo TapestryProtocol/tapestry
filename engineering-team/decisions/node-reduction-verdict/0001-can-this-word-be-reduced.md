@@ -1,6 +1,6 @@
 # ADR 0001: The readiness read also says whether a word can be reduced
 
-**Status:** Accepted (by the owner, 2026-12-21, with its new wording)
+**Status:** Accepted (by the owner, 2026-12-21, with its new wording); Amendment 1 ratified (by the owner, 2026-12-21, at the Test Design gate)
 **Date:** 2026-12-21
 **Story:** `engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.md`
 **Builds on:** ADR `node-reduction/0001` (step 1's checklist). Its Decision 5 left the two property tree rows as words only, "so when they are designed, the answer grows a member". This is that growth, and it replaces Decision 5.
@@ -170,3 +170,14 @@ Ids run from X283, the first free one on every branch. The Implementer checks ag
 - Creating Atoms, value nodes or edges, and stripping anything.
 - Moving the property operations or `list-properties` off `json` tags.
 - Resolving `$ref`, `allOf` and the like inside a JSON Schema's section. A field defined only that way isn't seen.
+
+## Amendment 1 — the small points the tests settle
+
+**Status:** Ratified by the owner at the Test Design gate, 2026-12-21. Writing the tests showed six places where the decisions above allow two answers.
+
+1. **Order.** The fields a data row names, and the differences of "Its property tree and it match", go by path, in code order.
+2. **Every field differs at its own place.** When an object is only in the JSON Schema, the fields inside it are listed and counted too: `plant.stem`, then `plant.stem.core`. "Every field has a property node" still names such an object once.
+3. **A field that surely has no node beats one that can't be told.** `propertyNodes` then fails and names the sure ones alone. It could not be checked, cause `unreadable`, only when every field without a node is in a property tree that holds an unreadable one.
+4. **Nothing to say.** `fields` and `differences` are empty lists, and `unreadable` is 0, unless they are what the row's cause is about.
+5. **X293 has two more strings:** "no type", which Decision 7 noted, and "{type} or {type}" for a field that allows several, as in "string or null". No field on the owner's instance allows several today.
+6. **What `rowsOf` gives.** `verdict` is { mark, line }. `data` is five rows, each { id, mark, label, line, details }. `details` holds the lines "Show details" lists, on a data row and on "Its property tree and it match".

@@ -1,0 +1,68 @@
+# Test Plan: Story 1 — can-this-word-be-reduced
+
+**Story:** `engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.md`
+**ADR:** `engineering-team/decisions/node-reduction-verdict/0001-can-this-word-be-reduced.md` (Amendment 1 holds the small points these tests settle)
+**Date:** 2026-12-21
+
+## Coverage map
+
+| Criterion | Tests | File | Level |
+|---|---|---|---|
+| AC1, the answer first | RV1, RV2 (counts by hand), RV3 (recounted from the rows, for 25 nodes) | `test/operations/graph/check-reduction-readiness-verdict.test.js` (new) | the operation, over a fake graph and a real store |
+| | RX11 | `test/tapestry-explorer-reduction-lib.test.js` | unit |
+| | RP16 (its mark, and that it stands above the first row) | `test/tapestry-explorer-node-reduction.test.js` | rendered page |
+| AC2, the word's own data | RV4 (row 1), RV5 (row 2), RV6 (row 3), RV7 (row 4), RV8 (what is left out), RV9 (nothing readable, and row 5) | the new suite | operation |
+| | RX12, RX13, RX16; RP17, RP18 | the two Explorer suites | unit, page |
+| AC3, "It has a property tree" | RV10; RX14; RP6, RP7 | all three | all three |
+| AC4, "Its property tree and it match" | RV11 (differences), RV12 (no section, blocked), RV13 (loops, unreadable nodes); RX15, RX16; RP6, RP18 | all three | all three |
+| AC5, rows as in step 1 | RV1; RX3 to RX9 and RP1 to RP5, RP8 to RP15 unchanged; RP18 (folds), RP19 ("Check again") | all three | all three |
+| AC6, nothing changes, agents get the same | RV14 (reads only, the store included; the declared result), RP19 (every request a GET); CR12, CR13 | the new suite, the page suite, `check-reduction-readiness.test.js` | operation, page |
+| ADR Decision 7, the words | RX1, RX2 | the Explorer's unit suite | the words file against the guide |
+
+Three existing tests change what they expect: CR12 pinned that the answer has no property tree row, RX8 and RP7 pinned the two placeholders. CR13 follows CR12. `test/tapestry-explorer-advanced.test.js` only gains the new members in its stand-in answer.
+
+## Edge cases
+
+- [x] Every `json` tag and every property node's Neo4j name in the seed is stale, so a row that reads a value from the graph gives a wrong answer.
+- [x] 1,978 bytes passes and 1,979 fails; 990 two-byte characters fail, so bytes are counted and not characters.
+- [x] A concept with two JSON Schema nodes; one with no JSON Schema node but a property tree; one with no property tree; a word of no concept.
+- [x] Two property nodes for one field; types named in another order; no type on either side; both sides empty.
+- [x] A loop in a property tree; a node under it that is no `Property`, or has no tapestryKey.
+- [x] No Tapestry JSON, or an unreadable one, for the word, a JSON Schema node and a property node.
+- [ ] **Not covered: a null value.** Two real words hold one. The checks pass it, and story 2 settles what its value node is (ADR, Consequences).
+- [ ] **By eye, at implementation:** the answer is the largest text on the card, and the card reads well on a narrow screen, light and dark.
+- [ ] **On a real graph, before the review:** the fake graph runs the same statements, but only a real Neo4j shows their cost. Run the property tree statement read-only on david.tapestry.ninja, and compare the match row with the ADR's figures (45 pass, 47 fail).
+
+## Test infrastructure
+
+- Node's built-in runner; no new tooling. The new suite is found by `test/helpers/discoverSuites.js`, so it needs no line in `test/registry.js`.
+- Stack-free: `test/helpers/graphFake.js` and an LMDB in a temporary folder. No instance, no firmware install.
+
+## How to run
+
+Never the full `npm test` on the owner's Mac: its local instance is the agent-memory instance. Run the four suites one by one, with `curl` and `docker` stubbed and `BRAINSTORM_CONF_PATH` pointing at a dead address:
+
+```
+node test/operations/graph/check-reduction-readiness-verdict.test.js
+node test/operations/graph/check-reduction-readiness.test.js
+node test/tapestry-explorer-reduction-lib.test.js
+node test/tapestry-explorer-node-reduction.test.js
+```
+
+## Verification
+
+Red on 2026-12-21 over commit `02b891203`, each for a member, word or row that doesn't exist yet:
+
+```
+check-reduction-readiness-verdict: 0 passed, 14 failed
+  red: RV1 RV2 RV3 RV4 RV5 RV6 RV7 RV8 RV9 RV10 RV11 RV12 RV13 RV14
+check-reduction-readiness: 16 passed, 2 failed
+  red: CR12 CR13
+tapestry-explorer-reduction-lib: 8 passed, 8 failed
+  red: RX1 RX2 RX11 RX12 RX13 RX14 RX15 RX16
+tapestry-explorer-node-reduction: 13 passed, 6 failed
+  red: RP6 RP7 RP16 RP17 RP18 RP19
+tapestry-explorer-advanced: 11 passed, 0 failed
+```
+
+**The hand answers can be met.** A throwaway build outside the repository, kept out of this branch, passes all four suites. Breaking it 22 ways, one rule at a time, made at least one test fail each time: characters for bytes, lists walked, the install record kept, `json` tags read, an unjoined primary property counted, and so on.
