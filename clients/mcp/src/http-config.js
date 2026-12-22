@@ -43,6 +43,14 @@ function parseBool(raw, defaultValue = false) {
   throw new Error(`Invalid boolean value '${raw}'.`);
 }
 
+function parseOnOff(raw, name, defaultValue = false) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return defaultValue;
+  const v = String(raw).trim().toLowerCase();
+  if (v === 'on') return true;
+  if (v === 'off') return false;
+  throw new Error(`${name} must be 'off' or 'on'; got '${raw}'.`);
+}
+
 export function parsePositiveSeconds(raw, name, defaultValue, { max } = {}) {
   if (raw === undefined || raw === null || raw === '') return defaultValue;
   const n = Number(raw);
@@ -252,6 +260,7 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
     challengeTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_CHALLENGE_TTL_SEC, 'TAPESTRY_MCP_CHALLENGE_TTL_SEC', 300),
     pairLinkTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_PAIR_LINK_TTL_SEC, 'TAPESTRY_MCP_PAIR_LINK_TTL_SEC', DEFAULT_PAIR_LINK_TTL_SEC, { max: MAX_PAIR_LINK_TTL_SEC }),
     pairBrowserTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_PAIR_BROWSER_TTL_SEC, 'TAPESTRY_MCP_PAIR_BROWSER_TTL_SEC', DEFAULT_PAIR_BROWSER_TTL_SEC),
+    webPairing: parseOnOff(env.TAPESTRY_MCP_WEB_PAIRING, 'TAPESTRY_MCP_WEB_PAIRING', false),
     allowLoopbackClientMetadata: parseBool(env.TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA, false),
     allowedRedirects,
     rateLimits: parseRateLimits(env.TAPESTRY_MCP_RATE_LIMITS),

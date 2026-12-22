@@ -43,6 +43,9 @@ owner's key, and without maintaining a second hand-written catalog of operations
 8. `stories/mcp-server/8-mcp-server-http-writes-phase-2-gate.md` — opt-in phase-2 writes over HTTP behind its own
    off-by-default setting (`TAPESTRY_MCP_HTTP_PHASE_2=on`), separate plain-language consent warning that existing notes
    may change, and automated gate tests `GATE1`–`GATE5` (Proposed ADR `mcp-server/0008`).
+9. `stories/mcp-server/9-mcp-server-web-pairing.md` — opt-in web pairing for hosted brains (`TAPESTRY_MCP_WEB_PAIRING=on`,
+   off by default) mounting `/oauth/pair/start` via `createStorePairingIssuer` without terminal access (Proposed ADR
+   `mcp-server/0009`).
 
 ## Key facts / guardrails
 
