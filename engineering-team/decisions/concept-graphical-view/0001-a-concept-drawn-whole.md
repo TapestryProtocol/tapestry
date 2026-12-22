@@ -39,8 +39,6 @@ drive. `vis-network` is in `ui/package.json` for the older pages, and the Explor
      An element stands under the first set below the superset that holds it, else under the superset.
    - `layoutConceptGraph(graph)` places them. The header is (0, 0), the superset (0, 150), the JSON Schema node (-260, 0).
      When a tall property tree would meet the set tree, the property tree moves up, never the superset or its sets.
-   - A further JSON Schema node stands above the first with its own property tree. A further superset stands at the right,
-     clear of the other concepts there.
    - `linePoints(edge, places)` gives a line's points from where its two nodes stand now, so a dragged node's lines follow.
    - `openingView` and `fitView` give the scale and the scroll for a box of a given size.
 3. **Lines.** Lines of the frame and the two trees run across and down, as in the Explorer's other pictures. A line to a
@@ -65,6 +63,13 @@ drive. `vis-network` is in `ui/package.json` for the older pages, and the Explor
 - A line is pressed with a pointer only. Relationships lists every line for a keyboard or a screen reader, and the view
   links to it.
 - **Firmware reinstall required?** No.
+
+## Added after the approval (review round 1, 2026-12-21)
+
+The decision did not say where the rare second node of a role stands. It changes nothing for a concept with one of each.
+- A further JSON Schema node stands above the first, with its own property tree.
+- A further superset stands at the right, clear of the other concepts there.
+- A set of this concept that also supplies values for its own field stays in the set tree, and its line to the field crosses.
 
 ## Out of scope
 Replacing "Pictures"; saving places; changing the graph from this view.

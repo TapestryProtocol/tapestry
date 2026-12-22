@@ -232,6 +232,7 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
     const pts = linePoints(e, layout, places);
     if (pts !== layout.routes.get(e.id)) return null;
     if (e.type === 'IS_THE_CONCEPT_FOR' && pts.length === 2) return { id: e.id, type: e.type, left: pts[0][0] + 8, top: (pts[0][1] + pts[1][1]) / 2 - 10 };
+    if (e.type === 'IS_THE_JSON_SCHEMA_FOR' && pts.length > 2) return null; // a second one ends among the first's: the key names it
     // Over the line's longest stretch across.
     const [a, c] = pts.slice(1).map((p, i) => [pts[i], p]).filter(([f, t]) => f[1] === t[1]).sort((p, q) => Math.abs(q[1][0] - q[0][0]) - Math.abs(p[1][0] - p[0][0]))[0];
     return { id: e.id, type: e.type, left: (a[0] + c[0]) / 2, top: a[1] - 20, middle: true };
