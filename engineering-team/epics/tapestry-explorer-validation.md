@@ -16,7 +16,7 @@ The Explorer checks a word against its validation nodes in two places: on the wo
 `stories/tapestry-explorer-validation/`, numbered within this epic from 1 in the order they are planned.
 
 1. **The Nodes tab checks each word against its validation nodes**. Approved 2026-12-19, Done 2026-12-20.
-2. **"Check every word" meets its 4 s bound on the owner's instance** (a bug story 1's last check found on 2026-12-22 UTC, after the book closed; ledger row `2026-12-22-check-every-word-slow-owner-instance`). Approved 2026-12-21, Done 2026-12-21; its last criterion, the time on the owner's instance, is read after the merge. The server works each JSON Schema out again and again while it checks the words.
+2. **"Check every word" meets its 4 s bound on the owner's instance** (a bug story 1's last check found on 2026-12-22 UTC, after the book closed; ledger row `2026-12-22-check-every-word-slow-owner-instance`). Approved 2026-12-21, Done 2026-12-21; its last criterion was read on the owner's instance on 2026-12-22. The server worked each JSON Schema out again and again while it checked the words. With each worked out once, "Check every word" took 7.9 s on the first press after the nightly restart and 3.8 s on the second, from 9.5 s and 9.1 s. The owner left the first press after a restart out of the 4 s bound (ADR 0001 Amendment 4).
 
 ## ADRs
 
