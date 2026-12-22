@@ -34,7 +34,7 @@ const HOME = new Map();
 
 const count = (n) => Number(n).toLocaleString('en-US');
 const some = (pair, n) => (n === 1 ? pair[1] : fill(pair[0], { n: count(n) }));
-const pickOut = (data) => (data && data.out && Array.isArray(data.out.relationships) ? data.out.relationships : null);
+const pickOut = (data) => (data && data.out && Array.isArray(data.out.relationships) ? data.out : null);
 const nameOf = (n) => n.name || WORDS.X84;
 
 function roleOf(kind) {
@@ -109,7 +109,7 @@ function WholeConcept() {
   const ready = needed.every((r) => r.state === IN) && links.state !== READING;
   const failed = needed.some((r) => r.state === FAILED);
   const elementRows = elements.state === IN ? elements.rows : null;
-  const supplyRows = supplies.state === IN ? supplies.value : null;
+  const supplied = supplies.state === IN ? supplies.value : null;
 
   const graph = useMemo(() => (ready ? buildConceptGraph({
     conceptKey: concept.key,
@@ -119,8 +119,9 @@ function WholeConcept() {
     links: links.rows,
     elements: elementRows,
     properties: properties.rows,
-    supplies: supplyRows,
-  }) : null), [ready, concept.key, concept.name, core.rows, sets.rows, links.rows, elementRows, properties.rows, supplyRows]);
+    supplies: supplied && supplied.relationships,
+    suppliesTotal: supplied ? supplied.matched : 0,
+  }) : null), [ready, concept.key, concept.name, core.rows, sets.rows, links.rows, elementRows, properties.rows, supplied]);
   const layout = useMemo(() => (graph ? layoutConceptGraph(graph) : null), [graph]);
 
   const [moved, setMoved] = useState(HOME);

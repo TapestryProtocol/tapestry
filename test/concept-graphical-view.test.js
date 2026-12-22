@@ -283,6 +283,20 @@ test('CGV-U10 (AC-8): "Zoom in", "Zoom out" and "Fit all" change the scale', asy
   } finally { p.cleanup(); }
 });
 
+test('CGV-U11 (AC-6, AC-7): a drag the browser cancels leaves the next press of a node working', async () => {
+  const p = await open();
+  try {
+    const n = nodeNamed(p, 'Rover');
+    const ev = (x, y) => ({ button: 0, pointerId: 1, pointerType: 'touch', clientX: x, clientY: y, currentTarget: {}, preventDefault() {}, stopPropagation() {} });
+    n.props.onPointerDown(ev(100, 100));
+    n.props.onPointerMove(ev(140, 140));
+    n.props.onPointerCancel(ev(140, 140));
+    await p.settle();
+    await press(p.env, nodeNamed(p, 'Rover'));
+    assert(p.opened.length === 1 && p.opened[0].key === key(20), show(p.opened));
+  } finally { p.cleanup(); }
+});
+
 async function run() {
   let passed = 0;
   let failed = 0;

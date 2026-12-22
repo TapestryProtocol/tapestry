@@ -312,6 +312,110 @@ test('CGV-L18 (AC-8): the drawing has room to scroll to where "Fit all" and the 
   }
 });
 
+/** The shapes a resting line runs through that it does not join. */
+function through(L, g, layout) {
+  const out = [];
+  for (const e of g.edges.filter((x) => !x.crossing && layout.routes.has(x.id))) {
+    const pts = L.linePoints(e, layout, layout.places);
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = [pts[i - 1], pts[i]];
+      for (const n of layout.nodes) {
+        if (n.key === e.from || n.key === e.to) continue;
+        const s = L.shapeBox(n, layout.places.get(n.key));
+        if (Math.max(a[0], b[0]) > s.x && Math.min(a[0], b[0]) < s.x + s.w && Math.max(a[1], b[1]) > s.y && Math.min(a[1], b[1]) < s.y + s.h) out.push([e.type, n.name]);
+      }
+    }
+  }
+  return out;
+}
+
+test('CGV-L19 (AC-2, AC-3): with two JSON Schema nodes every property is placed, left of its own schema, and nothing overlaps, wherever the primary property hangs', () => {
+  const L = lib();
+  const field = (n, parent, o = {}) => ({ ...ref(n, `field ${n}`), primary: false, parents: [ref(parent, 'p')], valuesFrom: [], ...o });
+  const many = (from, parent) => Array.from({ length: 12 }, (_, i) => field(from + i, parent));
+  const cases = {
+    'the primary property under the second': [field(4, 30, { primary: true }), ...many(300, 4)],
+    'one under each': [field(4, 3, { primary: true }), field(31, 30, { primary: true }), ...many(300, 4), ...many(400, 31)],
+    'none under the second': [field(4, 3, { primary: true }), ...many(300, 4)],
+    'several under each': [field(4, 3, { primary: true }), field(33, 3), field(34, 3), field(31, 30, { primary: true }), field(35, 30), ...many(300, 4), ...many(400, 31)],
+  };
+  for (const [name, properties] of Object.entries(cases)) {
+    const r = { ...relays(), properties };
+    r.coreNodes = [...r.coreNodes, { role: 'jsonSchema', ...ref(30, 'a second JSON schema') }];
+    const g = L.buildConceptGraph(r);
+    const layout = L.layoutConceptGraph(g);
+    for (const p of properties) assert(layout.places.has(p.tapestryKey) && layout.places.get(p.tapestryKey).x < -260, `${name}: ${p.name} is placed left; ${show(layout.places.get(p.tapestryKey))}`);
+    assert(show(layout.places.get(key(3))) === show({ x: -260, y: 0 }), `${name}: the first schema keeps its place`);
+    const hit = overlaps(boxes(L, layout));
+    assert(hit.length === 0, `${name}: overlapping ${show(hit.slice(0, 6))}`);
+    const run = through(L, g, layout);
+    assert(run.length === 0, `${name}: a line runs through ${show(run.slice(0, 4))}`);
+    for (const e of g.edges.filter((x) => x.tree === 'frame')) assert(layout.routes.has(e.id), `${name}: ${e.type} runs across and down`);
+  }
+});
+
+test('CGV-L23 (AC-3): many properties right under the JSON Schema node, or with no parent, stand clear of the sets too', () => {
+  const L = lib();
+  for (const parents of [[ref(3, 'JSON schema')], []]) {
+    const r = relays();
+    r.properties = Array.from({ length: 25 }, (_, i) => ({ ...ref(i ? 300 + i : 4, `field ${i}`), primary: i === 0, parents: i ? parents : [ref(3, 's')], valuesFrom: [] }));
+    r.sets.push(...Array.from({ length: 12 }, (_, i) => ({ ...ref(700 + i, `set ${i}`), superset: false, inside: [ref(2, 's')], elements: 0 })));
+    const g = L.buildConceptGraph(r);
+    const layout = L.layoutConceptGraph(g);
+    const hit = overlaps(boxes(L, layout));
+    assert(hit.length === 0, `overlapping ${show(hit.slice(0, 6))}`);
+    const run = through(L, g, layout);
+    assert(run.length === 0, `a line runs through ${show(run.slice(0, 4))}`);
+  }
+});
+
+test('CGV-L20 (AC-3, AC-9): a set of the concept that also supplies values for its own field stays in the set tree, with everything it holds', () => {
+  const L = lib();
+  for (const own of [true, false]) {
+    const r = relays();
+    r.properties[2] = { ...r.properties[2], valuesFrom: [own ? { start: ref(10, 'by purpose') } : { start: ref(10, 'by purpose'), concept: ref(62, 'purpose') }] };
+    if (!own) r.links = [{ tapestryKey: key(10), kind: 'superset', supersetOf: [ref(62, 'purpose')] }];
+    const g = L.buildConceptGraph(r);
+    const layout = L.layoutConceptGraph(g);
+    for (const n of [11, 12, 20, 21, 22]) assert(layout.places.has(key(n)), `${n} is drawn`);
+    const set = g.nodes.find((n) => n.key === key(10));
+    assert(set.side === 'down' && set.row && layout.places.get(key(10)).y > 150, `the set stands below the superset; ${show(set)}`);
+    assert(edgeOf(g, 'ENUMERATES', 10, 6).crossing === true, 'its line to the field crosses');
+    assert(g.totals.drawnElements === 3 && g.totals.drawnSets === 3, show(g.totals));
+  }
+});
+
+test('CGV-L21 (AC-3): with two supersets nothing overlaps the other concepts on the right, and no line runs through a node', () => {
+  const L = lib();
+  for (const n of [0, 3, 20, 40]) {
+    for (const supplied of [0, 1, 6]) {
+      for (const held of [true, false]) {
+        const r = relays();
+        r.coreNodes = [...r.coreNodes, { role: 'superset', ...ref(40, 'a second superset') }];
+        r.sets = [held ? r.sets[0] : { ...r.sets[0], inside: [] }, { ...ref(40, 'a second superset'), superset: true, inside: [], elements: 1 }];
+        r.elements = [...Array.from({ length: n }, (_, i) => ({ ...ref(500 + i, `relay ${i}`), sets: [ref(2, 's')] })), { ...ref(41, 'other'), sets: [ref(40, 's')] }];
+        r.supplies = Array.from({ length: supplied }, (_, i) => ({ type: 'ENUMERATES', direction: 'out', node: { ...ref(600 + i, `field ${i}`), kind: i === 1 ? 'json-schema' : 'property' } }));
+        const g = L.buildConceptGraph(r);
+        const layout = L.layoutConceptGraph(g);
+        const said = `${n} elements, ${supplied} fields, held ${held}`;
+        const hit = overlaps(boxes(L, layout));
+        assert(hit.length === 0, `${said}: overlapping ${show(hit.slice(0, 6))}`);
+        const run = through(L, g, layout);
+        assert(run.length === 0, `${said}: a line runs through ${show(run.slice(0, 4))}`);
+      }
+    }
+  }
+});
+
+test('CGV-L22 (AC-9): the fields it supplies past the page read still count in "more"', () => {
+  const L = lib();
+  const r = relays();
+  r.supplies = Array.from({ length: 200 }, (_, i) => ({ type: 'ENUMERATES', direction: 'out', node: { ...ref(600 + i, `field ${i}`), kind: 'property' } }));
+  r.suppliesTotal = 250;
+  const more = L.buildConceptGraph(r).nodes.find((n) => n.key === 'more beside');
+  assert(more && more.links === 242, show(more));
+});
+
 async function run() {
   let passed = 0;
   let failed = 0;

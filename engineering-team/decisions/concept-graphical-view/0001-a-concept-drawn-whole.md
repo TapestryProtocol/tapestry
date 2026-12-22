@@ -1,6 +1,6 @@
 # ADR 0001: A concept drawn whole, from the reads its tabs already make
 
-**Status:** Proposed
+**Status:** Accepted (David, 2026-12-21: "I approve all 3.", of the story, the ADR and the test plan)
 **Date:** 2026-12-22
 **Story:** `engineering-team/stories/concept-graphical-view/1-graphical-view-tab.md`
 
@@ -39,6 +39,8 @@ drive. `vis-network` is in `ui/package.json` for the older pages, and the Explor
      An element stands under the first set below the superset that holds it, else under the superset.
    - `layoutConceptGraph(graph)` places them. The header is (0, 0), the superset (0, 150), the JSON Schema node (-260, 0).
      When a tall property tree would meet the set tree, the property tree moves up, never the superset or its sets.
+   - A further JSON Schema node stands above the first with its own property tree. A further superset stands at the right,
+     clear of the other concepts there.
    - `linePoints(edge, places)` gives a line's points from where its two nodes stand now, so a dragged node's lines follow.
    - `openingView` and `fitView` give the scale and the scroll for a box of a given size.
 3. **Lines.** Lines of the frame and the two trees run across and down, as in the Explorer's other pictures. A line to a

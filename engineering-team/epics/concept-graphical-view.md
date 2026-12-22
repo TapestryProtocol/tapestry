@@ -1,7 +1,7 @@
 # Epic: concept-graphical-view
 
 **Created:** 2026-12-22
-**Status:** Draft *(awaiting the owner's approval; the owner asked for the tab on 2026-12-21, evening)*
+**Status:** Active *(the owner asked for the tab, and approved the story, the ADR and the test plan, on 2026-12-21)*
 
 ## Goal
 
@@ -17,7 +17,7 @@ wants it to replace "Pictures" later.
 
 ## Stories
 
-1. `stories/concept-graphical-view/1-graphical-view-tab.md`: the tab "Graphical View" on a concept's page. *(Draft)*
+1. `stories/concept-graphical-view/1-graphical-view-tab.md`: the tab "Graphical View" on a concept's page. *(Approved)*
 
 ## Key facts / guardrails
 

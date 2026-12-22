@@ -8,10 +8,11 @@
  * (IS_A_SUPERSET_OF through the sets, HAS_ELEMENT to the elements), and the property tree runs left from the JSON Schema
  * node (IS_A_PROPERTY_OF). Other concepts stand on the right.
  *
- *   buildConceptGraph({ conceptKey, conceptName, coreNodes, sets, links, elements, properties, supplies })
+ *   buildConceptGraph({ conceptKey, conceptName, coreNodes, sets, links, elements, properties, supplies, suppliesTotal })
  *       → { nodes, edges, totals, conceptKey, kids, left, right }
  *       The rows are list-core-nodes', list-sets', list-set-links', list-elements' with sets, list-properties', and the
- *       outgoing ENUMERATES of the superset from list-node-relationships. elements and supplies are null while unread.
+ *       outgoing ENUMERATES of the superset from list-node-relationships. elements and supplies are null while unread. suppliesTotal is how many
+ *       of those ENUMERATES there are, when supplies holds only the first page.
  *       A node is { key, kind, name, side, row }, once for each key: the frame's role wins, then the property tree's,
  *       then a set's, then an element's. kind is one of KINDS, or empty (the place of a JSON Schema node the concept
  *       lacks) or more ({ holder, elements, sets }: what a group leaves out). side is frame, down, left or right.
@@ -94,7 +95,7 @@ function shareOf(sizes) {
   return { each, over: MAX_ELEMENTS - drawn(each) };
 }
 
-function buildConceptGraph({ conceptKey, conceptName = null, coreNodes, sets, links, elements, properties, supplies }) {
+function buildConceptGraph({ conceptKey, conceptName = null, coreNodes, sets, links, elements, properties, supplies, suppliesTotal = 0 }) {
   const nodes = new Map();
   const edges = new Map();
   const add = (key, kind, name, side, row = null, extra = {}) => {
@@ -155,16 +156,6 @@ function buildConceptGraph({ conceptKey, conceptName = null, coreNodes, sets, li
     walkTree([p.tapestryKey]);
   }
   for (const p of props) if (p.primary === true) join('IS_THE_PRIMARY_PROPERTY_FOR', p.tapestryKey, conceptKey, 'frame');
-  for (const p of props) {
-    for (const v of list(p.valuesFrom)) {
-      const start = v && v.start;
-      if (!start || !isKey(start.tapestryKey)) continue;
-      const placed = nodes.has(start.tapestryKey);
-      const kind = v.concept ? 'superset' : 'set';
-      if (!placed) { add(start.tapestryKey, kind, nameOf(start), 'left', null, { other: true }); under(p.tapestryKey, start.tapestryKey); }
-      join('ENUMERATES', start.tapestryKey, p.tapestryKey, 'left', placed);
-    }
-  }
 
   // 3. The sets, down from the superset: breadth first, each set once.
   const othersSupersets = new Set(list(links).filter((l) => l && l.kind === 'superset' && list(l.supersetOf).length).map((l) => l.tapestryKey));
@@ -193,6 +184,18 @@ function buildConceptGraph({ conceptKey, conceptName = null, coreNodes, sets, li
         order.push(s.tapestryKey);
       }
       join('IS_A_SUPERSET_OF', at, s.tapestryKey, 'down', placed);
+    }
+  }
+
+  // The sets that supply values for a property stand left of it, unless they are sets of this concept, drawn already.
+  for (const p of props) {
+    for (const v of list(p.valuesFrom)) {
+      const start = v && v.start;
+      if (!start || !isKey(start.tapestryKey)) continue;
+      const placed = nodes.has(start.tapestryKey);
+      const kind = v.concept ? 'superset' : 'set';
+      if (!placed) { add(start.tapestryKey, kind, nameOf(start), 'left', null, { other: true }); under(p.tapestryKey, start.tapestryKey); }
+      join('ENUMERATES', start.tapestryKey, p.tapestryKey, 'left', placed);
     }
   }
 
@@ -237,9 +240,10 @@ function buildConceptGraph({ conceptKey, conceptName = null, coreNodes, sets, li
   // 5. Other concepts, on the right: what holds this superset, and the fields it supplies values for.
   const right = { above: [], beside: [] };
   const mine = supersets.length ? supersets[0].tapestryKey : null;
-  const side = (rows, group, draw) => {
+  const side = (rows, group, draw, unread = 0) => {
     rows.slice(0, MAX_SIDE).forEach(draw);
-    if (rows.length > MAX_SIDE) right[group].push(add(`more ${group}`, 'more', null, 'right', null, { holder: mine, links: rows.length - MAX_SIDE }).key);
+    const cut = Math.max(0, rows.length - MAX_SIDE) + unread;
+    if (cut) right[group].push(add(`more ${group}`, 'more', null, 'right', null, { holder: mine, links: cut }).key);
   };
   const holders = [];
   for (const s of supersets) for (const h of byName(list((setRows.get(s.tapestryKey) || {}).inside))) if (h && isKey(h.tapestryKey) && !setRows.has(h.tapestryKey)) holders.push([h, s.tapestryKey]);
@@ -258,7 +262,7 @@ function buildConceptGraph({ conceptKey, conceptName = null, coreNodes, sets, li
       right.beside.push(n.tapestryKey);
     }
     join('ENUMERATES', mine, n.tapestryKey, 'right', placed);
-  });
+  }, Math.max(0, suppliesTotal - list(supplies).length));
 
   return {
     conceptKey,
@@ -288,6 +292,9 @@ const WRAP = 2200;           // a row of sets wider than this wraps
 const LEFT_STEP = 180;       // from one level of the property tree to the next
 const LEFT_GAP = 16;
 const SCHEMA_STEP = 110;     // between two JSON Schema nodes of one concept
+const ABOVE_X = 320;         // the other concepts on the right: those that hold the superset, and the fields it supplies
+const ABOVE_Y = 40;
+const BESIDE_X = 540;
 const PRIMARY_LINE_Y = -34;  // the primary property's line passes over the JSON Schema node and under the header's name
 
 const boxH = (kind) => LOOK[kind].h + (LOOK[kind].label ? LOOK[kind].label.gap + LOOK[kind].label.h : 0);
@@ -354,8 +361,6 @@ function layoutConceptGraph(graph) {
   const edgeId = (type, from, to) => `${type} ${from} ${to}`;
 
   put(graph.conceptKey, 0, 0);
-  put(graph.root, SCHEMA_X, 0);
-  graph.schemas.slice(1).forEach((k, i) => put(k, SCHEMA_X, -SCHEMA_STEP * (i + 1)));
 
   // Down: the sets and the elements.
   const size = measureDown(graph);
@@ -395,53 +400,75 @@ function layoutConceptGraph(graph) {
       rowY += line.h;
     });
   };
+  // A second superset stands clear of the lines to the other concepts on the right.
+  const aside = graph.right.beside.length ? BESIDE_X - 100 : graph.right.above.length ? ABOVE_X - 100 : 0;
   let nextLeft = null;
   graph.supersets.forEach((k) => {
     const w = size.get(k).w;
-    const x = nextLeft === null ? 0 : nextLeft + GAP + w / 2;
+    const x = nextLeft === null ? 0 : Math.max(nextLeft + GAP + w / 2, aside + GAP + LOOK.superset.label.w / 2);
     placeDown(k, x, SUPERSET_Y);
     nextLeft = x + w / 2;
   });
 
-  // Left: the property tree. Each parent stands at the middle of its children.
-  const ys = new Map();
-  const depths = new Map();
-  let cursor = 0;
-  const placeLeft = (key, depth) => {
-    depths.set(key, depth);
-    const children = graph.left.get(key) || [];
-    children.forEach((k) => placeLeft(k, depth + 1));
-    const tall = boxH(byKey.get(key).kind);
-    if (!children.length) { ys.set(key, cursor + half(key).h); cursor += tall + LEFT_GAP; return; }
-    ys.set(key, (ys.get(children[0]) + ys.get(children[children.length - 1])) / 2);
-  };
-  placeLeft(graph.root, 0);
-  const lift = ys.get(graph.root);
-  const tree = [...ys.keys()].filter((k) => k !== graph.root);
-  // One child keeps its parent's height, so a taller parent's name could touch the next branch: spread each level.
-  for (const depth of new Set(tree.map((k) => depths.get(k)))) {
-    let floor = -Infinity;
-    for (const k of tree.filter((x) => depths.get(x) === depth).sort((a, b) => ys.get(a) - ys.get(b))) {
-      const top = ys.get(k) - half(k).h;
-      if (top < floor) ys.set(k, floor + half(k).h);
-      floor = ys.get(k) - half(k).h + boxH(byKey.get(k).kind) + 8;
+  // Left: the property tree of each JSON Schema node. Each parent stands at the middle of its children. The first node's
+  // tree is level with the header, and each further node stands with its tree above what is placed there already.
+  const ceiling = new Map(); // the top of what stands in each level so far
+  const xOf = (depth) => SCHEMA_X - LEFT_STEP * depth;
+  [graph.root, ...graph.schemas.slice(1)].forEach((root, nth) => {
+    const ys = new Map();
+    const depths = new Map();
+    let cursor = 0;
+    const measureLeft = (key, depth) => {
+      depths.set(key, depth);
+      const children = graph.left.get(key) || [];
+      children.forEach((k) => measureLeft(k, depth + 1));
+      const tall = boxH(byKey.get(key).kind);
+      if (!children.length) { ys.set(key, cursor + half(key).h); cursor += tall + LEFT_GAP; return; }
+      ys.set(key, (ys.get(children[0]) + ys.get(children[children.length - 1])) / 2);
+    };
+    measureLeft(root, 0);
+    const lift = ys.get(root);
+    const tree = [...ys.keys()].filter((k) => k !== root);
+    // One child keeps its parent's height, so a taller parent's name could touch the next branch: spread each level.
+    const levels = new Map();
+    for (const k of tree) { const d = depths.get(k); if (!levels.has(d)) levels.set(d, []); levels.get(d).push(k); }
+    for (const level of levels.values()) {
+      let floor = -Infinity;
+      for (const k of level.sort((a, b) => ys.get(a) - ys.get(b))) {
+        const top = ys.get(k) - half(k).h;
+        if (top < floor) ys.set(k, floor + half(k).h);
+        floor = ys.get(k) - half(k).h + boxH(byKey.get(k).kind) + 8;
+      }
     }
-  }
-  const xOf = (k) => SCHEMA_X - LEFT_STEP * depths.get(k);
-  const deep = tree.filter((k) => depths.get(k) >= 2);
-  let up = 0;
-  if (deep.length) {
-    const low = Math.max(...deep.map((k) => ys.get(k) - lift + boxH(byKey.get(k).kind) - half(k).h));
-    const edge = Math.max(...deep.map(xOf)) + LOOK.property.label.w / 2 + GAP;
-    const downLeft = -(size.get(graph.supersets[0]) || { w: 0 }).w / 2;
-    if (low > SUPERSET_Y + FIRST_ROW - BUS - 20 && downLeft < edge) up = low - 110;
-  }
-  tree.forEach((k) => put(k, xOf(k), ys.get(k) - lift - (depths.get(k) >= 2 ? up : 0)));
+    const lowOf = (k) => ys.get(k) - lift - half(k).h + boxH(byKey.get(k).kind);
+    let shift = 0;
+    const up = [0, 0]; // for the first level, and for the levels past it
+    if (nth) {
+      shift = Math.min(-SCHEMA_STEP * nth, ...[root, ...tree].filter((k) => ceiling.has(depths.get(k))).map((k) => ceiling.get(depths.get(k)) - LEFT_GAP - lowOf(k)));
+    } else {
+      // A tall level that would meet the sets below the superset moves up: the first level by itself, the rest together.
+      const downLeft = -(size.get(graph.supersets[0]) || { w: 0 }).w / 2;
+      [tree.filter((k) => depths.get(k) === 1), tree.filter((k) => depths.get(k) >= 2)].forEach((part, i) => {
+        if (!part.length) return;
+        const low = Math.max(...part.map(lowOf));
+        const edge = Math.max(...part.map((k) => xOf(depths.get(k)))) + LOOK.property.label.w / 2 + GAP;
+        if (low > SUPERSET_Y + FIRST_ROW - BUS - 20 && downLeft < edge) up[i] = low - 110;
+      });
+    }
+    for (const k of [root, ...tree]) {
+      const depth = depths.get(k);
+      const y = ys.get(k) - lift + shift - (depth ? up[Math.min(depth, 2) - 1] : 0);
+      put(k, xOf(depth), y);
+      ceiling.set(depth, Math.min(ceiling.has(depth) ? ceiling.get(depth) : Infinity, y - half(k).h));
+    }
+  });
   for (const [parent, children] of graph.left) {
     const p = places.get(parent);
+    if (!p) continue;
     const turn = p.x - LEFT_STEP / 2;
     for (const k of children) {
       const c = places.get(k);
+      if (!c) continue;
       const e = graph.edges.find((x) => x.from === k && x.to === parent);
       if (e) routes.set(e.id, clean([[c.x + half(k).w, c.y], [turn, c.y], [turn, p.y], [p.x - half(parent).w, p.y]]));
     }
@@ -451,9 +478,22 @@ function layoutConceptGraph(graph) {
   for (const e of graph.edges.filter((x) => x.tree === 'frame')) {
     const a = places.get(e.from);
     const b = places.get(e.to);
+    if (!a || !b) continue;
     if (e.type === 'IS_THE_CONCEPT_FOR' && a.x === b.x) routes.set(e.id, [[0, half(e.from).h], [0, b.y - half(e.to).h]]);
+    else if (e.type === 'IS_THE_CONCEPT_FOR') routes.set(e.id, [[0, half(e.from).h], [0, b.y - 38], [b.x, b.y - 38], [b.x, b.y - half(e.to).h]]);
     else if (e.type === 'IS_THE_JSON_SCHEMA_FOR' && a.y === b.y) routes.set(e.id, [[a.x + half(e.from).w, 0], [-half(e.to).w, 0]]);
+    else if (e.type === 'IS_THE_JSON_SCHEMA_FOR') routes.set(e.id, [[a.x + half(e.from).w, a.y], [-160, a.y], [-160, 14], [-half(e.to).w, 14]]);
     else if (e.type === 'IS_THE_PRIMARY_PROPERTY_FOR' && a.y === 0) routes.set(e.id, [[a.x, -half(e.from).h], [a.x, PRIMARY_LINE_Y], [-60, PRIMARY_LINE_Y], [-60, -14], [-half(e.to).w, -14]]);
+    else if (e.type === 'IS_THE_PRIMARY_PROPERTY_FOR') {
+      // Beside its JSON Schema node or not, the line goes over that node, from the strip between the two.
+      const over = graph.schemas.find((k) => (graph.left.get(k) || []).includes(e.from));
+      if (over === undefined) continue;
+      const top = places.get(over).y + PRIMARY_LINE_Y;
+      const first = over === graph.root;
+      const turn = first ? -60 : -140;
+      const into = first ? -14 : 20;
+      routes.set(e.id, clean([[a.x + half(e.from).w, a.y - 6], [-355, a.y - 6], [-355, top], [turn, top], [turn, into], [-half(e.to).w, into]]));
+    }
   }
 
   // Right: other concepts. Those that hold this superset stand above it, the fields it supplies beside it.
@@ -470,8 +510,9 @@ function layoutConceptGraph(graph) {
     });
   };
   if (mine) {
-    stack(graph.right.above, 320, 40, 220, SUPERSET_Y - 6, true);
-    stack(graph.right.beside, 540, SUPERSET_Y + 6, 440, SUPERSET_Y + 6, false);
+    stack(graph.right.above, ABOVE_X, ABOVE_Y, ABOVE_X - 100, SUPERSET_Y - 6, true);
+    // With a second superset at the right, both stand high enough for the line to it to pass under them.
+    stack(graph.right.beside, BESIDE_X, graph.supersets.length > 1 ? ABOVE_Y : SUPERSET_Y + 6, BESIDE_X - 100, SUPERSET_Y + 6, false);
   }
 
   const nodes = graph.nodes.filter((n) => places.has(n.key));

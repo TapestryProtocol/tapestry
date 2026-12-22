@@ -11,7 +11,8 @@ import { fitView, groundOf, labelOf, linePoints, openingView, seenWidth, sizeOf 
  * still scrolls the box. The ground drags with a mouse and scrolls with a finger. The wheel zooms once focus sits in the
  * box, as in the Explorer's other pictures.
  *
- * It opens as openingView says, and again when the layout changes, until the reader moves the view.
+ * It opens as openingView says, and again when the layout or the box changes, until the reader moves the view or selects
+ * something.
  *
  *   view   { zoom, x, y }: x and y are the point of the layout at the box's top left corner
  *   onControls  takes { zoom(by), fit() }, what the page's controls call, and null when the drawing goes
@@ -75,7 +76,7 @@ const Node = memo(function Node({ node, x, y, label, name, pressed, near, drag, 
       onPointerDown={(e) => drag.down(e, node.key)}
       onPointerMove={drag.move}
       onPointerUp={drag.up}
-      onPointerCancel={drag.up}
+      onPointerCancel={drag.cancel}
     >
       {shape}{words}
     </button>
@@ -114,6 +115,7 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
 
   // A new view sets the scroll. When only the host changed size, as when the preview panel opens, the same point stays.
   const drawn = useRef(null);
+  const live = useRef(null); // the latest props and measures, for the handlers and the effects that must not run on them
   useLayoutEffect(() => {
     const el = boxRef.current;
     if (!el || !view) return;
@@ -121,6 +123,16 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
     el.scrollLeft = (at.current.x - x0) * view.zoom;
     el.scrollTop = (at.current.y - y0) * view.zoom;
   }, [view, x0, y0]);
+
+  // The preview panel narrows the box when it opens: what the reader selected stays in it.
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    const p = live.current && live.current.selected ? live.current.places.get(live.current.selected) : null;
+    if (!el || !box || !p || !at.current) return;
+    const x = (p.x - at.current.x) * at.current.zoom;
+    if (x > box.w - 90) el.scrollLeft += x - (box.w - 90);
+    else if (x < 90) el.scrollLeft -= 90 - x;
+  }, [box]);
 
   const zoomTo = useCallback((next, px, py) => {
     const v = at.current;
@@ -180,8 +192,7 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
   // Dragging a node. A press that moved is a drag, and the click that ends it selects nothing.
   const grip = useRef(null);
   const dragged = useRef(false);
-  const live = useRef(null);
-  useLayoutEffect(() => { live.current = { places, layout, x0, y0, width, height, onMove }; });
+  useLayoutEffect(() => { live.current = { places, layout, x0, y0, width, height, onMove, selected }; });
   const drag = useMemo(() => ({
     down: (e, key) => {
       dragged.current = false;
@@ -203,11 +214,16 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
       h.onMove(g.key, { x: inside(g.from.x + dx / z, h.x0, h.width), y: inside(g.from.y + dy / z, h.y0, h.height) });
     },
     up: () => { grip.current = null; },
+    cancel: () => { grip.current = null; dragged.current = false; }, // no click follows
   }), []);
+  // A press keeps the view as it stands, so that the preview panel it opens does not rescale the drawing.
+  const hold = useCallback(() => setMine((m) => m || at.current), []);
   const select = useCallback((key) => {
     if (dragged.current) { dragged.current = false; return; }
+    hold();
     onSelectNode(key);
-  }, [onSelectNode]);
+  }, [hold, onSelectNode]);
+  const selectLine = useCallback((id) => { hold(); onSelectLine(id); }, [hold, onSelectLine]);
 
   const anyLit = lit.size > 0;
   const lines = graph.edges.filter((e) => places.has(e.from) && places.has(e.to));
@@ -215,8 +231,9 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
   const frameLabels = lines.filter((e) => e.tree === 'frame' && layout.routes.has(e.id)).map((e) => {
     const pts = linePoints(e, layout, places);
     if (pts !== layout.routes.get(e.id)) return null;
-    if (e.type === 'IS_THE_CONCEPT_FOR') return { id: e.id, type: e.type, left: pts[0][0] + 8, top: (pts[0][1] + pts[1][1]) / 2 - 10 };
-    const [a, c] = pts.length > 2 ? [pts[1], pts[2]] : pts;
+    if (e.type === 'IS_THE_CONCEPT_FOR' && pts.length === 2) return { id: e.id, type: e.type, left: pts[0][0] + 8, top: (pts[0][1] + pts[1][1]) / 2 - 10 };
+    // Over the line's longest stretch across.
+    const [a, c] = pts.slice(1).map((p, i) => [pts[i], p]).filter(([f, t]) => f[1] === t[1]).sort((p, q) => Math.abs(q[1][0] - q[0][0]) - Math.abs(p[1][0] - p[0][0]))[0];
     return { id: e.id, type: e.type, left: (a[0] + c[0]) / 2, top: a[1] - 20, middle: true };
   }).filter(Boolean);
 
@@ -238,7 +255,7 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
             <svg aria-hidden="true" className="explorer-whole-lines" width="1" height="1">
               {[...lines.filter((e) => !lit.has(e.id)), ...lines.filter((e) => lit.has(e.id))].map((e) => {
                 const pts = linePoints(e, layout, places);
-                return <Line key={e.id} id={e.id} type={e.type} d={pathOf(pts)} head={headOf(pts)} crossing={e.crossing} lit={lit.has(e.id)} dim={anyLit && !lit.has(e.id)} onSelect={onSelectLine} />;
+                return <Line key={e.id} id={e.id} type={e.type} d={pathOf(pts)} head={headOf(pts)} crossing={e.crossing} lit={lit.has(e.id)} dim={anyLit && !lit.has(e.id)} onSelect={selectLine} />;
               })}
             </svg>
             {frameLabels.map((f) => (

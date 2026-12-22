@@ -1,6 +1,6 @@
 # Story 1: The tab "Graphical View" on a concept's page
 
-**Status:** Draft
+**Status:** Approved (David, 2026-12-21: "I approve all 3.", of the story, the ADR and the test plan)
 **Created:** 2026-12-22
 **Type:** Feature
 
