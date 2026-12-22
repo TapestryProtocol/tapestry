@@ -1,6 +1,6 @@
 # Story 6: A body over the cap always gets its 413, never a reset
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-22
 **Type:** Bug
 **Strictness:** Standard. Architecture skipped as obvious; see § Fix shape.
@@ -75,7 +75,7 @@ None. This is the MCP client's HTTP transport, in `clients/mcp/`. No concept-gra
 - ADR: none. Architecture skipped as obvious; ADR `mcp-server/0003` Decision 7's caps are unchanged.
 - Ledger: `2026-12-22-mcp-http-oversized-body-reset` (this bug), `2026-12-22-mcp-http-chunked-oversized-body-reset` (the case left out).
 - Test plan: `engineering-team/stories/mcp-server/6-oversized-body-413-arrives.test-plan.md`
-- Review: (filled in after Review)
+- Review: `engineering-team/reviews/mcp-server/6-oversized-body-413-arrives.md`
 
 ## Evidence
 
