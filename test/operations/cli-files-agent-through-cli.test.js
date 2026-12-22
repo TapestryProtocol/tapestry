@@ -11,7 +11,8 @@
  *      (graph echo-inputs).
  *   2. A raw Node http.createServer for transport-level faults that Express handlers don't produce: connections that
  *      drop halfway (Content-Length and chunked downloads, mid-upload drops), wrong Content-Type on HTTP 200, proxy
- *      HTML 413, direct 403 refusals, stalled uploads, and 302 redirects to a trap server.
+ *      HTML 413, direct 403 refusals, stalled uploads, 302 redirects to a trap server, and an upload that answers once
+ *      it holds the whole declared body and reports how each such upload ended (CF18).
  *
  *   CF1   upload from a file (tar body and JSON file with query inputs + --note-file)
  *   CF2   upload from standard input (--file-body -), and refusal on a terminal
@@ -33,7 +34,9 @@
  *   CF15  flag validation: wrong operation, missing --file-body, CLI own commands, --help, --all-pages, duplicates
  *   CF16  200 MB stream both ways (upload and download), SHA-256 verified, child RSS and heap measured and capped
  *   CF17  generic design, modularity (files.js behind sendFile/receiveFile, called by instance.js), help and docs
- *   CF18  a file that grows while it is sent fails exit 3, as one that shrinks does
+ *   CF18  a file that grows while it is sent fails exit 3, as one that shrinks does, and neither reaches the instance
+ *         whole. The file is changed by a preload (test/helpers/cliFileBodyChange.js) right after the CLI's first read
+ *         of it, so the change always lands part-way through the send (story test-suite-hermeticity #9).
  *   CF19  a download stopped by SIGINT or SIGTERM removes its temporary file
  */
 
@@ -54,6 +57,7 @@ const EXT_MAIN = path.join(CLI_DIR, 'src/main.js');
 const SERVER = path.join(ROOT, 'test/helpers/externalCliServer.js');
 const REFUSAL = path.join(ROOT, 'src/operations/refusal.js');
 const READY = 'externalCliServer-ready ';
+const CHANGE = path.join(ROOT, 'test/helpers/cliFileBodyChange.js');
 const NT = require(require.resolve('nostr-tools', { paths: [ROOT] }));
 
 const TWO_HUNDRED_MB = 200 * 1024 * 1024;
@@ -420,7 +424,7 @@ function control(inst, method, p) {
 /** Raw HTTP fault-injection server with minimal valid sign-in and custom faulty file routes. */
 async function startFaultServer(trapUrl) {
   let trapHits = 0;
-  let onFirstUploadChunk = null;
+  let onUploadEnded = null;
   const trap = http.createServer((req, res) => {
     trapHits++;
     req.resume();
@@ -568,19 +572,17 @@ async function startFaultServer(trapUrl) {
         });
         return;
       }
-      if (mode === 'grow') {
+      if (mode === 'answer-when-whole') {
+        // As an instance does: it acts once it holds the whole declared body, and answers. However the request ends,
+        // whole or cut off, the waiter set by uploadEnded() learns how many bytes arrived of how many declared.
+        const declared = Number(req.headers['content-length']);
+        const ended = onUploadEnded;
+        onUploadEnded = null;
         let bytes = 0;
-        let first = true;
-        req.on('data', (c) => {
-          bytes += c.length;
-          if (first) {
-            first = false;
-            req.pause();
-            if (onFirstUploadChunk) onFirstUploadChunk();
-            setTimeout(() => req.resume(), 50);
-          }
-        });
-        req.on('end', () => sendJson(200, { success: true, data: { bytes } }));
+        let whole = false;
+        req.on('data', (c) => { bytes += c.length; });
+        req.on('end', () => { whole = true; sendJson(200, { success: true, data: { bytes } }); });
+        req.on('close', () => { if (ended) ended({ declared, bytes, whole }); });
         req.on('error', () => {});
         return;
       }
@@ -606,7 +608,8 @@ async function startFaultServer(trapUrl) {
     trapUrl: actualTrapUrl,
     trapHits: () => trapHits,
     requests: () => reqLog,
-    onFirstUploadChunk: (fn) => { onFirstUploadChunk = fn; },
+    /** How the next answer-when-whole upload ends: { declared, bytes, whole }, once its request has closed. */
+    uploadEnded: () => new Promise((resolve) => { onUploadEnded = resolve; }),
   };
 }
 
@@ -1330,18 +1333,37 @@ test('CF17: generic design (no operation names in CLI code), modular files.js be
 
 // ── CF18: a file that grows while it is sent ──────────────────────────────────────────────────────────────────────
 
+// The file changes right after the CLI's first read of it (test/helpers/cliFileBodyChange.js), so the change always
+// lands part-way through the send, before the CLI reaches the file's end, whatever the machine's speed. The fault
+// server answers as soon as it holds the whole declared body, as an instance does, so a CLI that hands over every byte
+// it checked before it reads past them lets the instance act on the old size whole (story test-suite-hermeticity #9).
+
 test('CF18: a file that grows while it is sent fails exit 3 naming the change, as one that shrinks does', async () => {
   await ready();
-  const d = tmp('cf18-');
+  const EIGHT_MIB = 8 * 1024 * 1024;
   const fa = { home: newHome(), env: { TAPESTRY_INSTANCE: FAULT.url, TAPESTRY_KEY_FILE: OWNER_AGENT.keyFile } };
-  const f = path.join(d, 'grows.tar');
-  fs.writeFileSync(f, Buffer.alloc(8 * 1024 * 1024, 0x47));
-  FAULT.onFirstUploadChunk(() => fs.appendFileSync(f, Buffer.alloc(1024 * 1024, 0x48)));
-  try {
-    const r = await cli(['--file-body', f, 'fault', 'ul', '--mode', 'grow'], { agent: fa });
-    assert(r.code === 3 && r.stdout === '' && /changed size while uploading/.test(r.stderr), `a growing file fails exit 3; ${said(r)}`);
-  } finally {
-    FAULT.onFirstUploadChunk(null);
+  const cases = [
+    { name: 'grows', by: 1024 * 1024, says: /changed size while uploading \(read more than the 8,388,608 bytes it held when checked\)/ },
+    { name: 'shrinks', by: -4 * 1024 * 1024, says: /changed size while uploading \(sent 4,194,304 of 8,388,608 bytes\)/ },
+  ];
+  for (const c of cases) {
+    const f = path.join(tmp('cf18-'), `${c.name}.tar`);
+    fs.writeFileSync(f, Buffer.alloc(EIGHT_MIB, 0x47));
+    const ended = FAULT.uploadEnded();
+    const r = await cli(['--file-body', f, 'fault', 'ul', '--mode', 'answer-when-whole'], {
+      agent: fa,
+      env: { NODE_OPTIONS: `--require "${CHANGE}"`, CLI_CHANGE_FILE: f, CLI_CHANGE_BYTES: String(c.by) },
+    });
+    const got = await ended;
+    const marker = `${f}.changed`;
+    const change = fs.existsSync(marker) ? json(fs.readFileSync(marker, 'utf8')) : null;
+    assert(change && change.afterBytes > 0 && change.afterBytes < EIGHT_MIB && change.size === EIGHT_MIB + c.by,
+      `the file that ${c.name} was changed right after the CLI's first read of it; marker ${show(change)}; ${said(r)}`);
+    assert(got.declared === EIGHT_MIB && got.bytes > 0,
+      `the upload of the file that ${c.name} reached the instance, declaring the size the CLI checked; got ${show(got)}`);
+    assert(!got.whole && got.bytes < EIGHT_MIB,
+      `the instance never held the whole body of the file that ${c.name}: it got ${got.bytes} of ${EIGHT_MIB} bytes, whole ${got.whole}; ${said(r)}`);
+    assert(r.code === 3 && r.stdout === '' && c.says.test(r.stderr), `a file that ${c.name} fails exit 3 naming the change; ${said(r)}`);
   }
 });
 
