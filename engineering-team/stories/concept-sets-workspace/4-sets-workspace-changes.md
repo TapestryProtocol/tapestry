@@ -130,4 +130,4 @@ Left to the Architect, not product questions:
 
 - ADR: [`engineering-team/decisions/concept-sets-workspace/0004-sets-workspace-changes.md`](../../decisions/concept-sets-workspace/0004-sets-workspace-changes.md)
 - Test plan: [`engineering-team/stories/concept-sets-workspace/4-sets-workspace-changes.test-plan.md`](./4-sets-workspace-changes.test-plan.md)
-- Review: (filled in after Review phase)
+- Review: [`engineering-team/reviews/concept-sets-workspace/4-sets-workspace-changes.md`](../../reviews/concept-sets-workspace/4-sets-workspace-changes.md)
