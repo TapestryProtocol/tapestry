@@ -1585,7 +1585,7 @@ test('CF20: each fault-server upload mode that answers early reads the whole bod
     await up.closed;
     if (up.st.guard || up.st.written < BOUND_BYTES || up.st.written >= BOUND_BYTES + 24 * 1024 * 1024) {
       const ms = up.st.closedAt - a.at;
-      problems.push(`${mode} (endless sender): cut off after ${commas(up.st.written)} bytes written, ${commas(ms)} ms after its answer${up.st.guard ? ' (by the suite\'s guard)' : ''}; the instance reads ${commas(BOUND_BYTES)} bytes and stops, or stops at ${commas(BOUND_MS)} ms${ms >= BOUND_MS - 500 && up.st.written < BOUND_BYTES ? ', so here the time bound came first' : ''}`);
+      problems.push(`${mode} (endless sender): cut off after ${commas(up.st.written)} bytes written, ${commas(ms)} ms after its answer${up.st.guard ? ' (by the suite\'s guard)' : ''}; the instance reads ${commas(BOUND_BYTES)} bytes and stops, or stops at ${commas(BOUND_MS)} ms${!up.st.guard && ms >= BOUND_MS - 500 && up.st.written < BOUND_BYTES ? ', so here the time bound came first' : ''}`);
     }
   }
 
