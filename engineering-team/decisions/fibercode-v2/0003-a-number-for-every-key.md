@@ -33,3 +33,12 @@ On firmware v2 only. On v1 a key is still a random UUID.
 ## Out of scope
 
 Choosing the weft a node is made in, renaming or renumbering `local`, and moving a v1 graph.
+
+## Amendment 1 (2026-12-22): `local` starts at block 100
+
+It changes Decision 2, on Vinney's word of 2026-12-22, from Avi's review of PR 570.
+
+- **Block 100, or the first after it that no loaded weft uses.** `local` counts from 10000000. Fibercode's `SPEC.md` keeps blocks 1 to 99 for named wefts and gives 100 and up to tapestries a tool starts. An exported tapestry keeps its `local` numbers (ADR 0004), so from block 7 it stood among the named wefts.
+- **A graph that has numbered nodes keeps its block.** One seeded before this that has made nothing moves when its next weft loads. Empty and seed again to start at 100.
+- **Not solved:** `fiber.py` starts its tapestries at 100 too, and so does every instance. Such a weft loads beside `local`, but once `local` has numbered a node, an export of what links to both leaves the links to one out (Decision 8). Giving each shared tapestry a block of its own is still to be agreed with Avi.
+- `SPEC.md` still lists 7 for `local`.

@@ -77,7 +77,7 @@ const wire = () => JSON.parse(inside('/api/tapestry/rules/check-wire').body).dat
       return { name: download.suggestedFilename(), text: fs.readFileSync(await download.path(), 'utf8') };
     };
     const mine = await exportTapestry();
-    check(`weft-test saves as ${mine.name}, with its numbers in local`, /^weft-test-\d+\.weft$/.test(mine.name) && /^fibercode 1\nweft weft-test \d+\n/.test(mine.text) && /^n 700000 .*"teapot"/m.test(mine.text), mine.text.slice(0, 300));
+    check(`weft-test saves as ${mine.name}, with its numbers in local`, /^weft-test-\d+\.weft$/.test(mine.name) && /^fibercode 1\nweft weft-test \d+\n/.test(mine.text) && /^n 10000000 .*"teapot"/m.test(mine.text), mine.text.slice(0, 300));
 
     const dialog = page.getByRole('dialog', { name: 'Load .weft' });
     const choose = async (name, text) => { await page.getByLabel('Choose a .weft file').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(text) }); await dialog.waitFor(); await dialog.getByText('Checking it').waitFor({ state: 'hidden' }); return dialog.innerText(); };

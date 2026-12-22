@@ -33,10 +33,10 @@ A node's tapestryKey is its number. No node this app makes through its operation
 |---|---|
 | `99004` | A warp node |
 | `nostr#200000`, `dogs#100100` | A loaded weft's node |
-| `local#700000` | What is made here: a concept and its core nodes, elements, sets, properties, relationship types, imported nostr events |
+| `local#10000000` | What is made here: a concept and its core nodes, elements, sets, properties, relationship types, imported nostr events |
 | `tag#1`, `change#1`, `person#1`, `card#1`, `counter#1` | The app's own bookkeeping: tag nodes, change entries, people, trust cards and the counters. They are in no weft |
 
-`local` is this instance's own weft. Everything made in the app goes into it, also when you make it inside a loaded tapestry, until there is a way to choose. It counts up from 700000: block 7, which fibercode's registry (`SPEC.md`, "Blocks in use") keeps for `local`, as it keeps 5 for `ops` and 6 for `app-ops`. It holds 100,000 nodes. If you load a weft in that block before making anything here, `local` moves to the next free one; after the first node its block is fixed. A number is never used again, also after its node is deleted. The counters are `TapestryCounter` nodes in the graph.
+`local` is this instance's own weft. Everything made in the app goes into it, also when you make it inside a loaded tapestry, until there is a way to choose. It counts up from 10000000: block 100, the first that fibercode's `SPEC.md` keeps for a tapestry a tool starts. Blocks 1 to 99 are for named wefts. It holds 100,000 nodes. If you load a weft in that block before making anything here, `local` moves to the next free one; after the first node its block is fixed. A number is never used again, also after its node is deleted. The counters are `TapestryCounter` nodes in the graph.
 
 ## Wefts
 
@@ -44,7 +44,7 @@ A weft is a tapestry. The Explorer's Wefts tab (`/explorer/wefts`), and the olde
 
 - **Load .weft**: choose a file and see what it would add, with the check wire's verdict on the whole graph. Nothing is saved until you press Load. A file that can't fit is refused with the reason: another warp, a stratum missing or too old, numbers already used, or a newer version that takes something out.
 - **Export .weft** on `local`, under "Made here": what was made in the app, as a file. Each export with something new is the next version, and the app keeps it. The file names the wefts beneath it at the versions loaded here.
-- **Export .weft** on a tapestry made here, under "Your tapestries" in the Explorer and on its row on the Tapestries page: the concepts it lists, with their sets, properties and elements, as a weft named by its slug. The numbers are the ones they have in `local`, so `local#700000` here is `weft-test#700000` where the file is loaded. Each export with something new is the next version. It says what it couldn't hold: links to things made here that the tapestry doesn't hold, and concepts another weft has.
+- **Export .weft** on a tapestry made here, under "Your tapestries" in the Explorer and on its row on the Tapestries page: the concepts it lists, with their sets, properties and elements, as a weft named by its slug. The numbers are the ones they have in `local`, so `local#10000000` here is `weft-test#10000000` where the file is loaded. Each export with something new is the next version. It says what it couldn't hold: links to things made here that the tapestry doesn't hold, and concepts another weft has.
 - **Export .weft**, or **Export .warp**: the file as the graph holds it now. Nothing changed gives back the loaded file, byte for byte; links added here make it the next version. A weft that lost a node or a link here can't be exported, since a weft's versions only grow.
 
 From a shell:

@@ -19,7 +19,7 @@ Everything made in the app is numbered in one weft, `local` (ADR 0003). The owne
 
 ## Consequences
 
-- The same node has a different key in each graph: `local#700000` here, `weft-test#700000` there.
+- The same node has a different key in each graph: `local#10000000` here, `weft-test#10000000` there.
 - A concept in two tapestries is in both files. Loaded together elsewhere it is two concepts, and a link type both declare refuses the second.
 - Changes made to the file elsewhere can't come back into this graph.
 - **Firmware reinstall required?** No.

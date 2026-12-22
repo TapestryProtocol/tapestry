@@ -26,8 +26,8 @@ const UUID_INDEX = 'tapestry_node_uuid';
 const COUNTER = 'TapestryCounter';
 const COUNTER_RULE = 'tapestry_counter';
 const LOCAL = 'local';
-/** Block 7, which fibercode's registry (SPEC.md, "Blocks in use") keeps for `local`. 5 is ops, 6 is app-ops. */
-const LOCAL_FIRST = 700000;
+/** Block 100, the first of those fibercode keeps for a tapestry a tool starts. 1 to 99 are for named wefts (SPEC.md). */
+const LOCAL_FIRST = 10000000;
 /** Each label kept out of `local`, and its series. */
 const BOOKKEEPING = Object.freeze({ NostrEventTag: 'tag', GraphChange: 'change', NostrUser: 'person', SetOfNostrUserWotMetricsCards: 'card', NostrUserWotMetricsCard: 'card' });
 const SERIES = Object.freeze([LOCAL, ...new Set(Object.values(BOOKKEEPING))]);

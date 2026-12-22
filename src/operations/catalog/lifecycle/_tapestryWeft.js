@@ -1,7 +1,7 @@
 'use strict';
 /**
  * A tapestry made in the app, as a weft of its own: a slice of `local` (ADR fibercode-v2/0004). Its nodes keep the numbers
- * they have in local, so local#700000 here is weft-test#700000 where the file is loaded.
+ * they have in local, so local#10000000 here is weft-test#10000000 where the file is loaded.
  *
  *   made(read)                          the tapestries made here: [{ key, uuid, title, weft, last }], weft the name of its
  *                                       file, and last its last export (_warp.js's tapestryWefts) or null
