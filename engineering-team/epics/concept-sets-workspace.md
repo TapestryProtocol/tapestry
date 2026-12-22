@@ -21,7 +21,7 @@ An Explorer concept page shows a concept's elements and its sets, but never the 
 3. Loom A12.16.c: the workspace in the Explorer's design guide and words file. This one goes through the product team's Experience Design phase, not this harness.
 4. `stories/concept-sets-workspace/3-sets-workspace-for-looking.md` (Loom A12.16.d): the workspace for looking: the tree, the selection and the list. ADR 0003. A12.15.c lands first; the conditions for merging after it are in ADR 0003's Consequences.
 5. `stories/concept-sets-workspace/4-sets-workspace-changes.md` (Loom A12.16.e): the changes, by chooser: add, move, take out and a new set, with the locks. ADR 0004. Story g's firmware lock folds in here (decided by David at the story's gate, 2026-12-21).
-6. Loom A12.16.f: drag and drop.
+6. `stories/concept-sets-workspace/5-sets-workspace-drag-and-drop.md` (Loom A12.16.f): drag and drop.
 7. Loom A12.16.g: the firmware lock line. Folded into story 4 (A12.16.e); David retires it on Loom once story 4 lands.
 
 The engineering stories are numbered 1 to 6 here, in Loom's order, leaving out story c. So stories 2 to 6 here are Loom's b, d, e, f and g.
