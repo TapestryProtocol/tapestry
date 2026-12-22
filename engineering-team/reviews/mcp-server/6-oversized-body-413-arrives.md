@@ -292,4 +292,4 @@ But L6's last block, which round 1 passed, can crash the suite process with an u
 
 The non-blocking findings are one untested path through the guard, a test-plan sentence that is now wrong, and some wording.
 
-**The story's status.** Round 1 set the story to `Done`. This commit writes only this review file, so the story still says `Done`. With a blocking finding open, round 1's `## On PASS` ticks no longer hold for the story as it stands, and setting it back is for the main session.
+**The story's status.** Round 1 set the story to `Done`. This commit writes only this review file, so the story still says `Done`. With a blocking finding open, the ticks in round 1's on-pass checklist no longer hold for the story as it stands, and setting it back is for the main session.

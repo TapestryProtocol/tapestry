@@ -1,6 +1,6 @@
 # Story 6: A body over the cap always gets its 413, never a reset
 
-**Status:** Done
+**Status:** In Progress
 **Created:** 2026-12-22
 **Type:** Bug
 **Strictness:** Standard. Architecture skipped as obvious; see § Fix shape.
@@ -37,6 +37,7 @@ As someone whose MCP client sends a request body over the server's cap, I want t
   - **then** the server answers 413 and closes the connection anyway, as it does today. Declaring a large body can't hold a connection open past 10 s.
   - **And** when the client goes away before then, nothing more is done for that request.
   - **And it reads at most 8 MiB of such a body.** Past 8 MiB the server stops reading, answers 413 and closes the connection at once, as at the time bound. A body of exactly 8 MiB is still read whole. This is the ceiling the instance's own operations server uses for the same job (`src/operations/http.js`, story `graph-operations-first-slice` #131). *(Added at review round 1, finding 4, at the owner's choice on 2026-12-22.)*
+  - **And at either limit, 10 s or 8 MiB, it stops reading there.** It pauses the request before the adapter has it, as the instance's drain does, rather than reading on and throwing away whatever arrives until the connection closes. However the body ends, the adapter has the request once. *(Added at review round 2, R2-N1 and R2-N2, at the owner's choice on 2026-12-22.)*
 - [x] **AC3 — Nothing else changes.**
   - The caps stay 16 KiB on the OAuth routes and 1 MiB everywhere else. L2's checks on the three OAuth routes still pass.
   - The 413 is the adapter's own answer, with its body and headers unchanged.

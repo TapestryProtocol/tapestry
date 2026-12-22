@@ -13,23 +13,24 @@ The tests need one thing that doesn't exist yet. `clients/mcp/src/oauth/limits.j
 - **`drainOversizedBody(req, next, { maxBytes = MAX_MCP_BODY_BYTES, ms = OVERSIZED_BODY_DRAIN_MS, drainBytes = OVERSIZED_BODY_DRAIN_BYTES } = {})`**, which calls `next()` exactly once, or never:
   - **At once, before it returns, with the body untouched**, when the request's method is GET or HEAD, or its declared `Content-Length` is missing or at most `maxBytes`.
   - **Otherwise it reads the body and throws it away.** It calls `next()` when the body has all arrived, when `ms` has passed, or as soon as more than `drainBytes` has been thrown away, whichever comes first.
+  - **At either limit it pauses the request first**, so `next()` sees `req.readableFlowing` false and nothing more is read. *(Added at review round 2, R2-N2.)*
   - **Never**, when the request closes first.
 
 `clients/mcp/src/http.js` calls it for every request, in front of `toNodeHandler`, with `next` handing the request to the adapter inside `peerStorage.run`.
 
 ## Coverage map
 
-Both tests are in `test/mcp-server-http.test.js`, after L2.
+The three tests, L5, L6 and L7, are in `test/mcp-server-http.test.js`, after L2.
 
 | Criterion | Test | Level |
 |---|---|---|
 | AC1 — the 413 arrives, every time | **L5:** 40 two-MB posts in a row to `/mcp` on the spawned `tapestry-mcp --http`, each 413, then one 2 MB post to `/oauth/token`, 413. A failure names each outcome, a reset as its cause code (`EPIPE`, `ECONNRESET`). | integration (child process, loopback) |
 | AC1 — the adapter gets an over-cap body only once all of it has arrived | **L6**, first block: bodies of the cap + 1 byte and twice the cap, sent whole. Each gets 413, and reaches `next` once, not before `drainOversizedBody` returned, with `req.complete` true. After the bound has passed, still once. | unit (in-process `http` server, the real `toNodeHandler`) |
-| AC2 — the wait is bounded | **L6**, second block: a raw socket declares 5 MiB, sends 64 KiB, then nothing. With `ms: 300`, the adapter gets the request once, no sooner than 280 ms after it arrived, with `req.complete` false. Its 413 comes back and the connection closes within 5.3 s. | unit |
-| AC2 — the byte ceiling *(added at review round 1, finding 4)* | **L7:** an in-process server with the time bound set far off (`ms: 60000`). A body of exactly 8 MiB, sent whole, gets 413 and reaches `next` once with `req.complete` true. A raw socket then declares 20 MiB and sends as fast as the socket takes it: `next` runs once, within 10 s, with `req.complete` false and the socket's `bytesRead` over 8 MiB and at most 9 MiB, and the connection closes. `OVERSIZED_BODY_DRAIN_BYTES` is 8 MiB. | unit |
+| AC2 — the wait is bounded | **L6**, second block: a raw socket declares 5 MiB, sends 64 KiB, then nothing. With `ms: 300`, the adapter gets the request once, no sooner than 280 ms after it arrived, with `req.complete` false. `req.readableFlowing` is false by then: the drain paused it *(R2-N2)*. Its 413 comes back and the connection closes within 5.3 s. | unit |
+| AC2 — the byte ceiling *(added at review round 1, finding 4)* | **L7:** an in-process server with the time bound set far off (`ms: 60000`). A body of exactly 8 MiB, sent whole, gets 413 and reaches `next` once with `req.complete` true. A raw socket then declares 20 MiB and sends as fast as the socket takes it: `next` runs once, within 10 s, with `req.complete` false, `req.readableFlowing` false, and the socket's `bytesRead` over 8 MiB and at most 8 MiB + 128 KiB (one socket read is at most 64 KiB). The connection closes, and when it has, the server has read at most 8 MiB + 256 KiB. A body of 8 MiB + 64 KiB sent whole, whose last bytes cross the ceiling, reaches `next` exactly once, still once 300 ms after its connection closed. `OVERSIZED_BODY_DRAIN_BYTES` is 8 MiB. *(The pause, the tighter bounds and the body just over 8 MiB were added at review round 2, R2-N1 to R2-N3.)* | unit |
 | AC2 — a client that goes away | **L6**, third block: the same raw request, then the client destroys its socket once the request has reached the server. 400 ms past the bound, `next` has not been called. | unit |
 | AC3 — the caps and the 413 unchanged | **L6** checks `MAX_MCP_BODY_BYTES` is still 1 MiB and `OVERSIZED_BODY_DRAIN_MS` is 10 000. **L5** checks the 413 is the adapter's own: `Connection: close`, JSON-RPC 2.0, error `-32000` with "Payload Too Large", `id` null. **L2** is unchanged, and still checks the three OAuth routes at 20 KB. | integration, unit |
-| AC3 — at or under the cap, GET, HEAD and no declared length go straight through | **L6**, last block: a POST declared at exactly the cap, a small POST, a chunked POST, and a GET and a HEAD each declaring a 2 MiB body. Each gets the adapter's 200, and reached `next` before `drainOversizedBody` returned, with `req.readableFlowing` still null (no one has read the body). | unit |
+| AC3 — at or under the cap, GET, HEAD and no declared length go straight through | **L6**, last block: a POST declared at exactly the cap, a small POST, a chunked POST, and a GET and a HEAD each declaring a 2 MiB body. Each gets the adapter's 200, and reached `next` before `drainOversizedBody` returned, with `req.readableFlowing` still null (no one has read the body). The GET and HEAD each ignore errors on their own socket: the server answers without reading their bodies, so the socket can be reset once the answer is in, at a moment when Node has no handler on it *(R2-B1)*. | unit |
 | AC3 — the whole suite passes | All of `test/mcp-server-http.test.js`. | — |
 
 ## Edge cases
@@ -59,7 +60,7 @@ A build with no guard against a second call is caught only when nothing else cle
 - Node's own runner (the suite's `run()`), through the gate's registry entry `mcp-server-http.test.js`.
 - `clients/mcp/node_modules` must be installed (`npm ci` in `clients/mcp`, as CI does).
 - No stack, no Concept Graph API, no firmware. L5 uses the suite's throwaway instance (`test/helpers/externalCliServer.js`) and a spawned `tapestry-mcp --http`. L6 starts its own server in the test process on a free loopback port.
-- L5 adds about 1 s to the suite, and L6 about 1.5 s (most of it the 300 ms bound, waited three times).
+- L5 adds about 1 s to the suite, L6 about 1.5 s (most of it the 300 ms bound, waited three times), and L7 under 2 s (about 37 MiB over loopback, and a 300 ms wait).
 
 ## How to run
 
@@ -95,3 +96,14 @@ mcp-server-http: 61 passed, 2 failed, 0 skipped
 ```
 
 It fails because the ceiling isn't there yet. L5 and L6 passed.
+
+**Round 2's test changes (R2-B1, R2-N1 to R2-N3)** failed on 2026-12-22 at `31f2332ca` plus those changes, through the wrapper, in a copy of the suite cut to L6 and L7:
+
+```
+  FAIL - L6: …
+    Error: at the bound the drain must stop reading (pause the request) before the adapter has it; got flowing true
+  FAIL - L7: …
+    Error: past the ceiling the drain must stop reading (pause the request) before the adapter has it; got flowing true
+```
+
+Both fail because the drain doesn't pause yet. L6's change for R2-B1 doesn't fail on any build: it removes a crash of the test process, and the loop that shows it is under § Each check fails on the build it guards against.

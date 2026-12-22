@@ -2285,6 +2285,7 @@ test('L6: drainOversizedBody reads and throws away a body declared over the cap 
       assert(/^HTTP\/1\.1 413 /.test(result.data), `a stalled over-cap request must get the adapter's 413; got ${show(result.data.slice(0, 80))}`);
       assert(e && e.calls === 1 && e.complete === false && e.calledAfter >= BOUND - 20,
         `the adapter must get a stalled request once, when the bound passes and not before; got ${show(e)} (bound ${BOUND} ms)`);
+      assert(e.flowing === false, `at the bound the drain must stop reading (pause the request) before the adapter has it; got flowing ${show(e.flowing)}`);
       assert(result.at - started < BOUND + 5000, 'the connection must close once the 413 is sent');
     }
 
@@ -2310,11 +2311,17 @@ test('L6: drainOversizedBody reads and throws away a body declared over the cap 
       ['GET declaring a body over the cap', () => new Promise((resolve, reject) => {
         const r = http.request(`${base}/mcp`, { method: 'GET', headers: { 'Content-Length': String(2 * CAP) } }, (res) => { res.resume(); res.on('end', () => resolve({ status: res.statusCode })); });
         r.on('error', reject);
+        // The server answers without reading this body, so the client's socket can be reset once the answer is in,
+        // between Node's handlers (review round 2, R2-B1): only the answer matters here.
+        r.on('socket', (s) => s.on('error', () => {}));
         r.end('x'.repeat(2 * CAP));
       })],
       ['HEAD declaring a body over the cap', () => new Promise((resolve, reject) => {
         const r = http.request(`${base}/mcp`, { method: 'HEAD', headers: { 'Content-Length': String(2 * CAP) } }, (res) => { res.resume(); res.on('end', () => resolve({ status: res.statusCode })); });
         r.on('error', reject);
+        // The server answers without reading this body, so the client's socket can be reset once the answer is in,
+        // between Node's handlers (review round 2, R2-B1): only the answer matters here.
+        r.on('socket', (s) => s.on('error', () => {}));
         r.end('x'.repeat(2 * CAP));
       })],
     ];
@@ -2332,7 +2339,7 @@ test('L6: drainOversizedBody reads and throws away a body declared over the cap 
   }
 });
 
-test('L7: drainOversizedBody throws away at most 8 MiB of a body declared over the cap: a body of exactly 8 MiB is read whole, and past 8 MiB the adapter answers at once and the connection closes, long before the time bound (mcp-server #6 AC2, as amended at review round 1, finding 4)', async () => {
+test('L7: drainOversizedBody throws away at most 8 MiB of a body declared over the cap: a body of exactly 8 MiB is read whole; past 8 MiB the server stops reading, the adapter answers at once and the connection closes, long before the time bound; a body just over 8 MiB reaches the adapter once (mcp-server #6 AC2, as amended at review round 1, finding 4; round 2, R2-N1 to R2-N3)', async () => {
   const limits = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/limits.js')).href);
   const { toNodeHandler } = await import(pathToFileURL(path.join(MCP_DIR, 'node_modules/@modelcontextprotocol/node/dist/index.mjs')).href);
   const MiB = 1024 * 1024;
@@ -2343,11 +2350,13 @@ test('L7: drainOversizedBody throws away at most 8 MiB of a body declared over t
   const adapter = toNodeHandler({ fetch: async () => new Response('ok') }, { maxRequestBodySize: limits.MAX_MCP_BODY_BYTES });
   const seen = [];
   const server = http.createServer((req, res) => {
-    const entry = { at: Date.now(), calls: 0, complete: null, bytesRead: null, calledAfter: null };
+    const entry = { at: Date.now(), calls: 0, complete: null, flowing: undefined, bytesRead: null, bytesAtClose: null, calledAfter: null };
     seen.push(entry);
+    req.socket.once('close', () => { entry.bytesAtClose = req.socket.bytesRead; });
     limits.drainOversizedBody(req, () => {
       entry.calls += 1;
       entry.complete = req.complete;
+      entry.flowing = req.readableFlowing;
       entry.bytesRead = req.socket.bytesRead;
       entry.calledAfter = Date.now() - entry.at;
       void adapter(req, res);
@@ -2355,6 +2364,10 @@ test('L7: drainOversizedBody throws away at most 8 MiB of a body declared over t
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
+  /** Wait, up to 2 s, until the server side of a request's connection has closed. */
+  async function serverClosed(e) {
+    for (let waited = 0; e && e.bytesAtClose === null && waited < 2000; waited += 20) await sleep(20);
+  }
 
   try {
     // Exactly 8 MiB, sent whole: under the ceiling, so it is read to its end before the adapter refuses it.
@@ -2391,8 +2404,25 @@ test('L7: drainOversizedBody throws away at most 8 MiB of a body declared over t
       assert(result !== null, `a sender past the ceiling must have its connection closed; still open after 10 s, ${sent} bytes sent, ${show(e)}`);
       assert(e && e.calls === 1 && e.complete === false && e.calledAfter < 10000,
         `past 8 MiB the adapter must get the request once, before its body has all arrived and long before the ${BOUND} ms bound; got ${show(e)}`);
-      assert(e.bytesRead > 8 * MiB && e.bytesRead <= 9 * MiB,
-        `the server must stop reading just past 8 MiB; it had read ${e.bytesRead} bytes when it handed the request on`);
+      // One socket read is at most 64 KiB, so the ceiling is crossed by less than that, plus the request's head.
+      assert(e.bytesRead > 8 * MiB && e.bytesRead <= 8 * MiB + 128 * 1024,
+        `the drain must hand the request on just past 8 MiB; it had read ${e.bytesRead} bytes when it did`);
+      assert(e.flowing === false, `past the ceiling the drain must stop reading (pause the request) before the adapter has it; got flowing ${show(e.flowing)}`);
+      await serverClosed(e);
+      assert(e.bytesAtClose !== null && e.bytesAtClose <= 8 * MiB + 256 * 1024,
+        `the server must stop reading past 8 MiB, not read on until the connection closes; it had read ${show(e.bytesAtClose)} bytes at the close`);
+    }
+
+    // Just over 8 MiB, sent whole: the ceiling is crossed by the body's last bytes, so the request must still reach the
+    // adapter exactly once, never again when the body ends (review round 2, R2-N1). Whether the 413 arrives isn't
+    // promised past the ceiling, so only the calls are checked.
+    {
+      const before = seen.length;
+      await postOutcome(`http://127.0.0.1:${port}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'x'.repeat(8 * MiB + 64 * 1024) });
+      const e = seen[before];
+      await serverClosed(e);
+      await sleep(300);
+      assert(e && e.calls === 1, `a body just over 8 MiB must reach the adapter exactly once; got ${show(e)}`);
     }
   } finally {
     server.closeAllConnections();
