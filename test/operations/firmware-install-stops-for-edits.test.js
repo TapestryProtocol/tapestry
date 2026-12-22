@@ -29,6 +29,13 @@
  *   RE3   keepFirmwareEdits over the edit: 200 skipped firmware-edits, the list there, the rename kept
  *   RE4   a property write's entry naming only the concept's header stops the reinstall for the concept's property tree
  *         graph and primary property, which it lists (ADR 0001 Amendment 2 item 9)
+ *
+ * Story firmware-safety-switch #4's review round 1 (finding 9) adds RE5: story 4 gave the read of the edits each
+ * relationship end's name, from's concept and wouldAdd, for lifecycle firmware-edits alone (ADR firmware-safety-switch/
+ * 0004 Implementation notes "Server": "the reinstall route's answer stays as story 1 set it").
+ *   RE5   a header renamed and one of firmware's memberships taken out, each named by an entry: the stop's edits are
+ *         { count, nodes, relationships, first, more }, no wouldAdd, and the membership's from and to are each
+ *         { address, tapestryKey }, no name, no concept
  */
 
 const fs = require('fs');
@@ -303,6 +310,43 @@ test('RE4 [AC-1, AC-2; Amendment 2 item 9; review rounds 2 and 3, blocking 1]: a
     assert(item && item.address === at && item.last && item.last.entry === 'gc-prop', `the edits list ${pick.slug}'s ${what}, last changed by gc-prop; got ${show(body.edits).slice(0, 600)}`);
   }
   assert(graphOf(b.state()) === graphOf(st), 'the stopped reinstall wrote nothing to the graph');
+});
+
+test('RE5 [AC-2; ADR firmware-safety-switch/0004 Implementation notes "Server"; story 4 review round 1, finding 9]: the stop\'s edits are as story 1 set them: { count, nodes, relationships, first, more }, no wouldAdd, and a relationship\'s ends { address, tapestryKey }, no name or concept', async () => {
+  const { H, folder, state } = await installed();
+  const { buildTarget } = require(path.join(ROOT, 'src/firmware/target'));
+  const target = buildTarget({ dir: folder, ta: TA });
+  const { st } = renamedIn(state, ({ key: k, was, now }) => [byOwner('gc-rename', 'graph update-node', [{ change: 'node-renamed', node: k, was, now }])]);
+  const own = (uuid) => st.nodes.find((n) => n.props && n.props.uuid === uuid && n.props.installed && !n.labels.includes('NostrEventTag') && !n.labels.includes('GraphChange'));
+  const linkOf = (from, to) => st.rels.find((l) => l.type === 'HAS_ELEMENT' && l.from === from.eid && l.to === to.eid);
+  // One of firmware's memberships, taken out as remove-from-concept takes one out, and the entry naming it.
+  const pick = target.relationships.filter((r) => r.type === 'HAS_ELEMENT').map((r) => ({ from: own(r.from), to: own(r.to) })).find((x) => x.from && x.to && linkOf(x.from, x.to));
+  assert(pick, 'the installed graph holds one of firmware\'s memberships, both its ends with seed-firmware\'s record');
+  const link = linkOf(pick.from, pick.to);
+  st.rels = st.rels.filter((l) => l !== link);
+  const fromKey = pick.from.props.tapestryKey;
+  const toKey = pick.to.props.tapestryKey;
+  const out = [{ change: 'membership-removed', type: 'HAS_ELEMENT', from: fromKey, to: toKey, node: toKey, concept: 'k-concept' }];
+  st.nodes.push({ eid: st.nextEid, labels: ['GraphChange', 'TapestryNode'], props: { keys: [toKey, fromKey], ...byOwner('gc-out', 'graph remove-from-concept', out) } });
+  st.nextEid += 1;
+  const b = H.opsRun({ state: st, firmwareList: false, firmwareFolder: folder, preload: [preload()], label: 'install-stops-real-', requests: [install('stopped')] });
+  const r = b.req('stopped');
+  const body = r.body || {};
+  assert(r.status === 409 && body.code === 'firmware-edited', `409 firmware-edited; got ${r.status} ${show(body).slice(0, 600)}`);
+  const keysOf = (o) => (o && typeof o === 'object' ? Object.keys(o).sort() : null);
+  const edits = body.edits || {};
+  const problems = [];
+  const want = ['count', 'first', 'more', 'nodes', 'relationships'];
+  if (!same(keysOf(edits), want)) problems.push(`the edits' keys are exactly ${show(want)}, story 1's, with no wouldAdd; got ${show(keysOf(edits))}`);
+  const rel = (edits.first || []).find((x) => x && x.kind === 'relationship' && x.to && x.to.tapestryKey === toKey && x.from && x.from.tapestryKey === fromKey);
+  if (!rel) problems.push(`setup: the edits list the membership taken out, HAS_ELEMENT ${fromKey} -> ${toKey}; got ${show(edits).slice(0, 600)}`);
+  else {
+    for (const end of ['from', 'to']) {
+      if (!same(keysOf(rel[end]), ['address', 'tapestryKey'])) problems.push(`the membership's ${end} is exactly { address, tapestryKey }, with no name or concept; got ${show(rel[end])}`);
+    }
+  }
+  if (!(edits.first || []).some((x) => x && x.kind === 'node')) problems.push(`setup: the edits list the renamed header too; got ${show(edits).slice(0, 600)}`);
+  assert(problems.length === 0, problems.join(NL));
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

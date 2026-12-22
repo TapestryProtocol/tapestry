@@ -6,7 +6,7 @@
 
 ## Coverage map
 
-`test/operations/cli-files-agent-through-cli.test.js` is a suite of its own under `test/operations/` (the gate finds it without a registry line). It runs the CLI as a child process against two loopback servers. The first is `test/helpers/externalCliServer.js` over a fixture catalog, with the real sign-in and `registerOperationRoutes`: the four file operations of the catalog, and fixture operations under `graph` for streaming, trickling, stalling and refusing mid-upload. The second is a raw `http.createServer` for faults Express doesn't produce: drops halfway, a close-delimited answer, a wrong `Content-Type` on HTTP 200, a proxy's HTML 413, redirects to a trap server, a stall after headers, and an upload whose file the test grows after the first chunk arrives.
+`test/operations/cli-files-agent-through-cli.test.js` is a suite of its own under `test/operations/` (the gate finds it without a registry line). It runs the CLI as a child process against two loopback servers. The first is `test/helpers/externalCliServer.js` over a fixture catalog, with the real sign-in and `registerOperationRoutes`: the four file operations of the catalog, and fixture operations under `graph` for streaming, trickling, stalling and refusing mid-upload. The second is a raw `http.createServer` for faults Express doesn't produce: drops halfway, a close-delimited answer, a wrong `Content-Type` on HTTP 200, a proxy's HTML 413, redirects to a trap server, a stall after headers, and an upload that answers once it holds the whole declared body and reports how it ended. CF18 changes its file through a preload right after the CLI's first read of it, so the change lands part-way through the send on any machine (story `test-suite-hermeticity` #9; until then the fault server grew the file when the first chunk arrived, which let the CLI's check lose the race).
 
 | Criterion | Test name | Test file | Level |
 |---|---|---|---|
@@ -37,7 +37,7 @@
 
 - [x] A mid-upload refusal within the instance's 8 MiB / 2-second drain bound (Story 131 / ADR 0131) must deliver exit 1 with the instance's JSON refusal (`CF11`). `CF9`'s upload drop continues to test the closed-while-sending message (exit 3) naming `tapestry <group> <operation> --help` for transfers cut off past the bound or dropped mid-transfer.
 - [x] A chunked answer with no length is still saved (CF9, `ok-chunked`); only a close-delimited one is refused.
-- [x] A file that shrinks while it is sent fails exit 3 (the counter's end check); one that grows fails as soon as more bytes are read than it held (CF18).
+- [x] A file that shrinks while it is sent fails exit 3 (the counter's end check); one that grows fails as soon as more bytes are read than it held (CF18). Since story `test-suite-hermeticity` #9 the last checked bytes wait until the file's end is read, so in either case the instance never holds the whole body, which CF18 now checks.
 - [x] A stopped download exits by the signal it was given, so a shell sees SIGINT or SIGTERM (CF19).
 - [ ] A path swapped for another file between the checks and the send is refused by comparing device and inode at each open. Traced, not tested: the swap needs a second actor racing the CLI.
 - [ ] A full disk during a download. Traced: the write stream's error reaches the `pipeline` callback, which removes the temporary file.

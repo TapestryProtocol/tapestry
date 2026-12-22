@@ -9,11 +9,13 @@ import PropertiesTable from './PropertiesTable';
 import CoreNodesTable from './CoreNodesTable';
 import RelationshipsTable from './RelationshipsTable';
 import ConceptPictures from './ConceptPictures';
+import ConceptGraphical from './ConceptGraphical';
 import WordPage from './WordPage';
 import WordOverview from './WordOverview';
 import WordRelationships from './WordRelationships';
 import NodesPage from './NodesPage';
 import PicturePage from './PicturePage';
+import HealthAuditPage, { HealthAuditPart, HealthAuditToOverview } from './HealthAuditPage';
 import RelationshipPage from './RelationshipPage';
 import SearchResultsPage from './SearchResultsPage';
 
@@ -27,9 +29,14 @@ import SearchResultsPage from './SearchResultsPage';
  *   /explorer/concepts                 the Concepts page: K1's head and the Concepts table
  *   /explorer/nodes                    the Nodes page: K1's head and the Nodes table
  *   /explorer/picture                  the Picture page: K1's head and the whole graph's picture
+ *   /explorer/health-audit             the Health Audit page on "Overview": K1's head and a placeholder card, for now;
+ *                                      /node-status, /json-schemas and /node-reduction open its other sub-tabs; any
+ *                                      other path under it opens "Overview", with replace and the query kept
  *   /explorer/concept/{key}            one concept on "Overview"; /elements, /sets, /properties, /core and
  *                                      /relationships open its tables. /sets opens on Tree, the sets workspace;
- *                                      ?view=table opens the Sets table (ADR concept-sets-workspace/0003 Decision 1)
+ *                                      ?view=table opens the Sets table (ADR concept-sets-workspace/0003 Decision 1).
+ *                                      /pictures opens its three pictures, and /graphical the concept drawn whole (ADR
+ *                                      concept-graphical-view/0001)
  *   /explorer/concept/{key}/...        any other path under a concept: its "Overview", with replace
  *   /explorer/node/{key}               one word's page on "Overview"; ?from={concept key} names the concept it is
  *                                      seen from; /relationships opens its Relationships tab
@@ -71,6 +78,7 @@ const explorerRoutes = [
       { path: 'core', element: <CoreNodesTable /> },
       { path: 'relationships', element: <RelationshipsTable /> },
       { path: 'pictures', element: <ConceptPictures /> },
+      { path: 'graphical', element: <ConceptGraphical /> },
       { path: '*', element: <ToOverview /> },
     ],
   },
@@ -87,6 +95,17 @@ const explorerRoutes = [
   },
   { path: 'nodes', element: <NodesPage /> },
   { path: 'picture', element: <PicturePage /> },
+  {
+    path: 'health-audit',
+    element: <HealthAuditPage />,
+    children: [
+      { index: true, element: <HealthAuditPart part="overview" /> },
+      { path: 'node-status', element: <HealthAuditPart part="node-status" /> },
+      { path: 'json-schemas', element: <HealthAuditPart part="json-schemas" /> },
+      { path: 'node-reduction', element: <HealthAuditPart part="node-reduction" /> },
+      { path: '*', element: <HealthAuditToOverview /> },
+    ],
+  },
   { path: 'search', element: <SearchResultsPage /> },
   { path: 'relationship/:type/:from/:to', element: <RelationshipPage /> },
   { path: '*', element: <Navigate to={CONCEPTS_PATH} replace /> },

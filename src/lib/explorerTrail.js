@@ -253,6 +253,7 @@ function tableLabel(table, WORDS) {
   if (table === 'concepts') return WORDS.X172[0];
   if (table === 'nodes') return WORDS.X172[1];
   if (table === 'picture') return WORDS.X172[2]; // the Picture page's own step, never a route's (Amendment 3)
+  if (table === 'health-audit') return WORDS.X172[3]; // the Health Audit page's own step, as the Picture page's
   const i = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships'].indexOf(table);
   return i > 0 ? WORDS.X177[i] : table;
 }
@@ -276,7 +277,7 @@ function stepLabel(step, names, WORDS) {
 
 function ruleF(page, place) {
   if (!page) return null;
-  if (page.kind === 'concepts' || page.kind === 'nodes' || page.kind === 'picture' || page.kind === 'search') return [];
+  if (page.kind === 'concepts' || page.kind === 'nodes' || page.kind === 'picture' || page.kind === 'health-audit' || page.kind === 'search') return [];
   if (page.kind === 'concept') return [{ table: 'concepts' }];
   if (page.kind === 'relationship') {
     if (place === undefined) return null;

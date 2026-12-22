@@ -39,6 +39,11 @@ exit code is always true, and a red result always means signal.*
   say they can't judge instead of reporting a false violation. It falls under the frame's "a suite
   the environment can't run says SKIP and why". Closes ledger row
   `2026-10-07-shallow-clone-trips-lint-l10`.
+- `mcp-server` (`epics/mcp-server.md`) — joins 2026-12-22 with story #6 only
+  (`oversized-body-413-arrives`): L2 in the MCP server's HTTP suite failed CI with "fetch failed" on a
+  docs-only pull request, because the server sometimes lost its own 413 to a reset. It falls under the
+  objective's "a red result always means signal". Closes ledger row
+  `2026-12-22-mcp-http-oversized-body-reset`.
 
 ## Provenance
 

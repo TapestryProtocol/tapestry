@@ -85,7 +85,7 @@ const NOT_A_PARENT = Object.freeze({ code: 'not-a-parent', status: 409, when: "A
  * graph-operations-first-slice/0127 Decision 4): its links belong to its concept's property writes, as word's link to a
  * concept belongs to create-concept.
  */
-const PROPERTIES_SET = Object.freeze({ code: 'properties-set', status: 409, when: "A concept's Properties Set, the set under property's superset that holds the concept's properties: its place and what it holds follow its concept's properties, which graph add-property and graph remove-property change, so no set write puts a set under it, moves it or names it as a move's from or to; the refusal names it and its input" });
+const PROPERTIES_SET = Object.freeze({ code: 'properties-set', status: 409, when: "A concept's Properties Set, the set under property's superset that holds the concept's properties: its place and what it holds follow its concept's properties, which graph add-property and graph remove-property change, so no set write puts a set under it, moves it or names it as a move's from or to; the refusal names it and its input, and the concept whose Properties Set it is as `other` ({ tapestryKey, name }; the first by name, then by tapestryKey; ADR concept-sets-workspace/0004 Amendment 1)" });
 
 /** The link an answer is about. */
 const LINK = Object.freeze({
@@ -675,11 +675,18 @@ async function requireReached(read, node, input) {
 
 /**
  * Refuse properties-set when `node`, a node nodeOf read, is a concept's Properties Set (ADR 0127 Decision 4); `input`
- * names the input it came from. One read, K.isPropertiesSet.
+ * names the input it came from. One read, K.isPropertiesSet's check, which also reads the concept the set is for, so
+ * the refusal names it as `other` (ADR concept-sets-workspace/0004 Amendment 1).
  */
 async function refusePropertiesSet(read, node, input) {
-  if (!node || !(await require('./_concepts').isPropertiesSet(read, node.key))) return;
-  throw refusal(PROPERTIES_SET.code, `${describe(node)}, which ${input} names, is a concept's Properties Set: it holds that concept's properties, under property's superset, and graph add-property and graph remove-property change what it holds. Its place in the class thread follows them, so no set write puts a set under it, takes it from under its parent or moves an element into it or out of it. Nothing changed.`, { input });
+  if (!node) return;
+  const R = require('./_concepts').rel();
+  const rows = await read(`MATCH (h:TapestryNode)<-[:${R.PROPERTIES}]-(ps:TapestryNode {tapestryKey: $key})
+     RETURN DISTINCT h.tapestryKey AS key, h.name AS name
+     ORDER BY CASE WHEN h.name IS NULL THEN 1 ELSE 0 END, h.name, h.tapestryKey`, { key: node.key });
+  if (!rows.length) return;
+  const other = { tapestryKey: rows[0].key, name: typeof rows[0].name === 'string' ? rows[0].name : null };
+  throw refusal(PROPERTIES_SET.code, `${describe(node)}, which ${input} names, is a concept's Properties Set: it holds that concept's properties, under property's superset, and graph add-property and graph remove-property change what it holds. Its place in the class thread follows them, so no set write puts a set under it, takes it from under its parent or moves an element into it or out of it. Nothing changed.`, { input, other });
 }
 
 module.exports = {

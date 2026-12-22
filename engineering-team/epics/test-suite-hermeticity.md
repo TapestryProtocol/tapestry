@@ -71,6 +71,19 @@ trustworthy, and it is the one that had degraded furthest.
    profile whose run had exited 0 (2026-12-21). Every CLI write of `config.json` now takes a lock
    (ADR `test-suite-hermeticity/0006`). Ledger row `2026-12-21-np11b-profile-dropped-under-load`. A
    Bug. Also numbered past #2.
+9. **growing-file-never-arrives-whole** — the file suite's CF18 found the external CLI checking for a
+   growing file too late: when a read ended exactly at the size it checked, as it always does for a
+   multiple of 64 KiB such as CF18's 8 MiB, it read past that size only after it had sent every
+   checked byte. So the instance held the whole old-size body, and on CI it sometimes answered before the CLI
+   noticed, and the CLI printed success (2026-12-21). The CLI now holds back the last checked bytes
+   until it reads the file's end. Ledger row `2026-12-22-cf18-grown-file-reaches-instance-whole`. A
+   Bug: Architecture skipped as obvious. Also numbered past #2.
+10. **fault-server-refusals-arrive-whole** — the file suite's CF6 sometimes loses its 403, and the
+   CLI exits 3 saying the answer was lost. The suite's fault server answers a refused upload and closes
+   at once, while the CLI is still sending, and the kernel's reset can throw the answer away. The
+   instance stopped doing that in story `graph-operations-first-slice` #131: it reads a refused body,
+   within 8 MiB and 2 s, before it closes. The fault server's four early-answer upload modes now do the
+   same. Ledger row `2026-12-22-cf6-refusal-lost-to-reset`. A Bug. Also numbered past #2.
 
 ## Out of scope (whole epic, unless a later story says otherwise)
 

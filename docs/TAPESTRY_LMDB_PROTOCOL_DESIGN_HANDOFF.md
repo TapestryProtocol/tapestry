@@ -1,7 +1,7 @@
 # Tapestry LMDB Protocol — tapestryKey, tapestryValue and the Tapestry LMDB — Design Handoff
 
 **Status:** 🔴 OPEN: design settled with the owner on 2026-11-30, in two halves: a core to build (§3) and a research half (§4). Nothing is built yet. Seven of the core's ten decisions are ratified (next line), and the open questions are in §6.
-**Partly ratified (2026-12-01, `tapestry-lmdb-protocol` #1 / ADR 0001; 2026-12-04, #2 / ADR 0002):** C3, C10, C4, C5 and C6 are ratified by ADR 0001, and C1 and C2 by ADR 0002. `BIBLE.md` §29 states them as a model, apart from what an instance does today, and §30 says the LMDB's table of values that exist nowhere else is part of the self. C7 to C9 wait for story 3 of the epic [`tapestry-lmdb-protocol`](../engineering-team/epics/tapestry-lmdb-protocol.md), which Loom tracks as decision task A10.54 (proposal P-168 replaced P-161). The research half (§4) is held. §6's questions 1, 2, 4, 5 and 6 stay open by the owner's word, with six more that ADR 0001 found (its Decision 13) and eight that ADR 0002 found (its Decision 11: seven at Architecture and one at review).
+**Partly ratified (2026-12-01, `tapestry-lmdb-protocol` #1 / ADR 0001; 2026-12-04, #2 / ADR 0002):** C3, C10, C4, C5 and C6 are ratified by ADR 0001, and C1 and C2 by ADR 0002. `BIBLE.md` §29 states them as a model, apart from what an instance does today, and §30 says the LMDB's table of values that exist nowhere else is part of the self. C7 to C9 wait for story 3 of the epic [`tapestry-lmdb-protocol`](../engineering-team/epics/tapestry-lmdb-protocol.md), which Loom tracks as decision task A10.54 (proposal P-168 replaced P-161). The research half (§4) is not ratified. The owner settled more of it on 2026-12-21, for the Explorer's "Node reduction" tab ([`node-reduction-verdict`](../engineering-team/epics/node-reduction-verdict.md)), and R1 and R3 hold his answers. This line used to say the half "is held"; that was drafting's word, not the owner's. §6's questions 1, 2, 4, 5 and 6 stay open by the owner's word, with six more that ADR 0001 found (its Decision 13) and eight that ADR 0002 found (its Decision 11: seven at Architecture and one at review).
 **Created:** 2026-11-30
 **Provenance:** Scoped in direct conversation with the owner on 2026-11-29 and 2026-11-30 (his Claude Code session `222a4670`, in advisory mode, `/discuss` with the Product Expert lens), from his Keynote deck "Tapestry LMDB Protocol", a first draft of a Tapestry Improvement Proposal. This is the **Capture** step of the Protocol-Spec Workflow ([engineering-team/workflows/protocol-spec-workflow.md](../engineering-team/workflows/protocol-spec-workflow.md)): settled decisions and open questions, recorded so that nothing lives only in a transcript.
 **Reviewed by the owner:** not yet.
@@ -150,6 +150,16 @@ The first three are the core, to build now. The last is research. The owner agre
   - **Reduced:** the node's labels and properties are "stripped away", and "all of it has been exported into TapestryValue nodes".
 - A graph, or any part of one, is in a state when every node of it that can be is.
 - In the reduced state (deck, slide 8), "every neo4j node has the 'tapestryKey' property", "No other neo4j properties exist", and "No data exists in Tapestry LMDB". A datum's only home is its value node. (Owner, 2026-11-30: "In the Reduced state, data is in location (6) and nowhere else, so that is the truth.")
+- **The Tapestry LMDB is no part of the definition** (owner, 2026-12-21). This replaces the deck's "No data exists in Tapestry LMDB": "reduced does not require that the Tapestry LMDB is empty. Whether the Tapestry LMDB entry exists (and validates) or not is not relevant to the definition of reduced." He expects times "when we want to keep Tapestry LMDB fully populated + keep neo4j in its reduced format", when it "may serve as a backup".
+- **When one word is reduced** (drafting, agreed by the owner 2026-12-21). All three hold:
+  - the word and its Atoms are bare in Neo4j: a tapestryKey, the label `TapestryNode`, and no `json` tag;
+  - every Atom reaches its property node, and a value node directly or through its own Atoms;
+  - the JSON rebuilt from the Atoms fits each of the word's JSON Schemas.
+- **What may be dropped, and what can't be reduced yet** (the same agreement):
+  - Only what the graph can rebuild is dropped, such as labels and `wordTypes`. Everything else needs an Atom, the description included.
+  - A field with no property node can't be reduced yet, and neither can a list, or a value too long to be a key (Q7, Q10).
+  - Reducing a word touches only that word and its Atoms. Headers, sets, properties and JSON Schemas can't be reduced for now.
+- **Nothing is stripped yet** (owner, 2026-12-21): "let's focus on creating the requisite nodes and edges; let's not strip away the unnecessary neo4j properties. We might want to do that later, but let's not do that yet." The first writing step therefore stops at Pre-reduced: it creates the Atoms, the value nodes and the edges, and the word keeps its properties. The word's data then has two homes, and the Atom's counts (Q9).
 - Why (deck, slide 3): "The purpose of placing a node or an entire concept graph into the reduced and normalized state is, for now, for research purposes." The question behind it is the Tapestry Graph Conjecture ([GRAPH_OPERATIONS_DESIGN_HANDOFF.md](GRAPH_OPERATIONS_DESIGN_HANDOFF.md), §9).
 
 **R2. A tapestryKey is unique on every node, in every state.** (Owner, 2026-11-30: "we can keep the requirement that tapestryKey must be unique", and of the value nodes for three things called Spot: "we simply never make the second or the third one, so no need to merge it.")
@@ -165,10 +175,11 @@ The first three are the core, to build now. The last is research. The owner agre
 
   ```
   (element) -[IS_ATOMIZED_INTO]-> (Atom) -[IS_AN_ATOM_OF]-> (property node)
-                                  (Atom) -[tapestry_value]-> (value node)
+                                  (Atom) -[HAS_TAPESTRY_VALUE]-> (value node)
   ```
 
-  (Owner, 2026-11-30: "I like your solution using the IS_ATOMIZED_INTO and IS_AN_ATOM_OF relationship types.")
+  (Owner, 2026-11-30: "I like your solution using the IS_ATOMIZED_INTO and IS_AN_ATOM_OF relationship types.") The third was `tapestry_value` in the deck; the owner renamed it on 2026-12-21.
+- **The three types are declared on david.tapestry.ninja** (2026-12-21), in the set "relationship types for reduction", and on no other instance. Nothing uses them yet, and there is no concept for Atoms.
 - **How it got there.** The first deck made the property's key part of the relationship type, `atom_<key>`. That is one type per property, and Neo4j Community's store format allows 65,536 relationship types. The rule `relationship-type-allowed` also wants each type declared. The owner then drew the key as a property on the relationship. But the glossary's *fully reduced state* says a relationship there carries its type "and nothing else", and a key held in a property is a link nothing can follow. A second relationship keeps both.
 - An Atom then stands for one statement, such as "Spot's dog name is Spot". Its three relationships name the element, the property and the value.
 
@@ -229,14 +240,15 @@ The first three are the core, to build now. The last is research. The owner agre
 7. **The key of a value node.**
    - It needs a mark that a key made the usual way can't have. Otherwise a field whose value happens to be some node's key collides with that node.
    - It needs the value's type. Otherwise the number 5 and the text "5" share a node.
-   - A long value can't be its own key: an LMDB key stops at 1,978 bytes by default. So a long value's key is a hash, and its content needs a home. That conflicts with "No data exists in Tapestry LMDB" in the reduced state (R1).
+   - A long value can't be its own key: an LMDB key stops at 1,978 bytes by default. So a long value's key is a hash, and its content needs a home. Until that is settled, a word with a long value can't be reduced (owner, 2026-12-21; R1).
 8. **When a value node is made.** The deck (slides 7 and 8) gives a pre-reduced value node a temporary key, holds the value as its tapestryValue, and moves the value into the key at reduction: "check first to make sure not to violate the uniqueness requirement". Drafting suggested making the node with its value as the key at once, or reusing the one that exists, so that no key ever changes. Not decided.
-9. **Which copy counts while a node is atomized or pre-reduced.** The deck says properties are optional in both (slide 2), which suggests the Atom. It isn't stated.
-10. **Lists.** What an Atom for a list looks like, and how the list's order survives when relationships carry no properties. The same goes for relationships that carry properties today.
+9. **Which copy counts while a node is atomized or pre-reduced.** The deck says properties are optional in both (slide 2), which suggests the Atom. Answered in short by the owner, 2026-12-21: "the short answer is that the Atom wins. But the longer answer is that conflicts will arise (not just in this context, but others as well), and which version of any given piece of data 'wins' is often going to be: 'it depends'. Which is a topic for another time." So the Atom counts, and the general question stays open.
+10. **Lists.** What an Atom for a list looks like, and how the list's order survives when relationships carry no properties. The same goes for relationships that carry properties today. Until that is settled, a word with a list can't be reduced (owner, 2026-12-21; R1).
 11. **The backup file's details.** Whether it covers the concept graph only or the follow graph too; where a large value goes; quoting for values that contain commas and line breaks.
-12. **Three names a capital apart:** the property `tapestryValue`, the label `TapestryValue`, and the relationship type `tapestry_value`, which is also written in lower case where every other type is in upper case.
+12. **Two names a capital apart:** the property `tapestryValue` and the label `TapestryValue`. The relationship type was a third, `tapestry_value`, until the owner named it `HAS_TAPESTRY_VALUE` (2026-12-21; R3).
 13. **Two meanings of "normalized".** The owner's glossary: no two nodes contain the same piece of information. BIBLE §10 and §21: the graph follows its structural rules. The research half uses the first.
 14. **Where the proposals live.** The home of Tapestry Improvement Proposals isn't decided (Loom A7.1 and A7.2). Until it is, this document and the ADRs made from it are the record.
+15. **A word's nostr facts when it is reduced:** its address, author, date, kind and event id, which are properties of its node, and its letter's tags. No concept has property nodes for them, and a word with no signed letter has them nowhere else. Ignored for now (owner, 2026-12-21: "For now, let's ignore data that lives as properties in a word, other than the tapestryKey property."), and to be settled before anything strips a word.
 
 ## 7. What building the core takes (drafting; an outline, not a plan)
 

@@ -12,12 +12,14 @@ import SetChooser from './SetChooser';
  *
  * `off` holds every button aria-disabled while the move goes, so a press does nothing and focus stays. `chooserRef`
  * is the chooser's button, where focus goes when the card opens. onMove sends the set chosen; onCancel closes the card.
+ * `initial`, one of `to`, is the set chosen as the card opens: "Move it back" opens it with firmware's set chosen (story
+ * firmware-safety-switch #4; design decision 73). The reader can still choose another.
  */
 
 const NOTHING = () => {};
 
-export default function MoveElement({ name, set, to, conceptName, off, chooserRef, onMove, onCancel }) {
-  const [chosen, setChosen] = useState(null);
+export default function MoveElement({ name, set, to, conceptName, off, chooserRef, onMove, onCancel, initial = null }) {
+  const [chosen, setChosen] = useState(initial);
   const titleId = useId();
   const busy = off ? { 'aria-disabled': true } : {};
   return (

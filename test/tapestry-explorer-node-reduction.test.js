@@ -11,6 +11,14 @@
  *   ADR:   engineering-team/decisions/node-reduction/0001-readiness-checklist.md (Decisions 5 to 8, Amendment 1)
  *   Plan:  engineering-team/stories/node-reduction/1-readiness-checklist.test-plan.md (RP1-RP13)
  *
+ * Story node-reduction-verdict #1 adds the answer at the top, the group "This node's data" and the two property tree
+ * rows, which were placeholders:
+ *
+ *   Story: engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.md
+ *   ADR:   engineering-team/decisions/node-reduction-verdict/0001-can-this-word-be-reduced.md (Decisions 6 and 7,
+ *          Amendment 1)
+ *   Plan:  engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.test-plan.md (RP6, RP7, RP16-RP19)
+ *
  * Stack-free. The harness (router, window, fetch) is test/tapestry-explorer-advanced.test.js's. Words already in the
  * words file come from product-team/guides/tapestry-explorer-design-words.md; the new ones, X270 to X282, from ADR
  * Decision 7's table, which test/tapestry-explorer-reduction-lib.test.js RX1 holds the guide and the words file to, so
@@ -25,8 +33,9 @@
  *   RP5  [AC3] X273 as a heading with the count; one entry per JSON Schema node, in the answer's order, its name a link
  *        to its page (X84 when it has none) and its concept's name as plain text; with none, X274 and no entry
  *   RP6  [AC4, AC5] six rows per entry in AC4's order, labelled X275, each with the word page's mark (W3) and, unless
- *        it passes, its one-line reason (X276, X277 with the problem in mono, X272, X278, X282, X279)
- *   RP7  [AC4] rows 5 and 6 always read "Could not be checked" with X279, even when every other row passes
+ *        it passes, its one-line reason (X276, X277 with the problem in mono, X272, X278, X282, X291, X292)
+ *   RP7  [verdict AC3, AC4] rows 5 and 6 are checked: with every row passing they read "Passes" with no reason, and
+ *        the placeholder sentence is gone
  *   RP8  [AC5] a failing row 4 folds its findings under "Show details", closed at first; open, reasonsOf's sentence;
  *        no fold on a row that passes or could not be checked
  *   RP9  [AC5] a failing row 3 folds each own check that doesn't pass: its JSON Schema node as a link, its concept,
@@ -40,7 +49,17 @@
  *   RP15 [AC5; Amendment 1, point 5] a row 3 that could not be checked for cause checks, with nothing failing, folds
  *        too, closed at first; open, each own check that doesn't pass, with its link, its concept and its sentence
  *
- * EXPECTED NOW (pre-implementation): RP1 to RP11 and RP13 to RP15 FAIL, since the tab still shows the placeholder sentence
+ *   RP16 [verdict AC1] the answer comes first: its sentence with its mark, above the first row, for each outcome
+ *   RP17 [verdict AC2, AC5] under the first row the heading "This node's data" and its five rows, with their marks and
+ *        reasons, above the JSON Schemas; with no Tapestry JSON, rows 2 to 4 name the first row
+ *   RP18 [verdict AC2, AC4, AC5] "Show details" on a data row and on row 6, closed at first; open, one line a field
+ *   RP19 [verdict AC5] "Check again" brings the new answer, data rows and property tree rows
+ *
+ * EXPECTED NOW for story node-reduction-verdict #1 (pre-implementation): RP6, RP7 and RP16 to RP19 FAIL, since the tab
+ * draws no answer and no data rows, and still draws rows 5 and 6 as placeholders. The rest pass: step 1's rows keep
+ * their words and results (AC5).
+ *
+ * EXPECTED before story node-reduction #1 (pre-implementation): RP1 to RP11 and RP13 to RP15 FAIL, since the tab still shows the placeholder sentence
  * and reads nothing, and NodeReductionTab.jsx does not exist. RP12 passes today: the non-word path is unchanged, and
  * the story keeps it so.
  */
@@ -99,11 +118,25 @@ const T = {
   X276: ['The Tapestry LMDB holds no Tapestry JSON for this JSON Schema.', "The Tapestry LMDB holds something for this JSON Schema that can't be read as JSON."],
   X277: ['Its Tapestry JSON has no jsonSchema section.', "Its jsonSchema section can't be used as a JSON Schema: {problem}"],
   X278: 'Could not be checked until “{row}” passes.',
-  X279: 'Not checked yet. This check is still to be worked out.',
   X280: 'Check again',
   X281: 'No JSON Schema has a validation thread to it.',
   X282: "This node's Tapestry JSON doesn't fit it.",
 };
+/** ADR node-reduction-verdict/0001 Decision 7's table, as the owner approved it; test/tapestry-explorer-reduction-lib.test.js RX1 holds the guide to it. */
+const VERDICT_ADR = 'ADR node-reduction-verdict/0001';
+Object.assign(T, {
+  X283: ['This node can be reduced.', "This node can't be reduced yet. {n} of {m} checks don't pass.", "This node can't be reduced yet. 1 of {m} checks doesn't pass."],
+  X284: "This node's data",
+  X285: ["It isn't part of a concept's own structure", 'Every field has a property node', 'No field is a list', 'No value is too long to be a key', 'Its nostr facts have a place'],
+  X287: ['{n} fields have no property node.', '1 field has no property node.'],
+  X288: ['{n} fields are lists.', '1 field is a list.'],
+  X290: 'Not checked yet, and not counted above.',
+  X291: ['No primary property is joined to it.', 'More than one primary property is joined to it.'],
+  X292: ['{n} fields differ.', '1 field differs.', 'It has no section for its own concept.'],
+  X293: ['{field}: only in the JSON Schema', '{field}: only in the property tree', '{field}: {type} in the JSON Schema, {type} in the property tree'],
+});
+/** Step 1's placeholder sentence for the two property tree rows, X279 until this story retired it. */
+const NOT_WORKED_OUT = 'Not checked yet. This check is still to be worked out.';
 let wCache = null;
 function W() {
   if (wCache) return wCache;
@@ -176,9 +209,28 @@ const PASS1 = { outcome: 'passes', cause: null };
 const PASS2 = { outcome: 'passes', cause: null, problem: null };
 const BLOCKED2 = { outcome: 'unchecked', cause: 'blocked', problem: null };
 
+const TREE_PASS = { outcome: 'passes', cause: null, primaryProperties: [uuid(31)] };
+const TREE_NONE = { outcome: 'fails', cause: 'none', primaryProperties: [] };
+const MATCH_PASS = { outcome: 'passes', cause: null, blockedBy: null, unreadable: 0, differences: [] };
+const matchBlocked = (by) => ({ outcome: 'unchecked', cause: 'blocked', blockedBy: by, unreadable: 0, differences: [] });
+const DIFFERENCES = [{ path: 'dog.age', only: null, schemaType: 'number', treeType: 'string' }, { path: 'dog.coat', only: 'schema', schemaType: 'string', treeType: null }];
+const MATCH_DIFFERS = { outcome: 'fails', cause: 'differs', blockedBy: null, unreadable: 0, differences: DIFFERENCES };
+const NOSTR = { outcome: 'unchecked', cause: 'not-worked-out' };
+const AN_ELEMENT = { outcome: 'passes', cause: null, as: 'element', concept: { tapestryKey: K.dog, name: 'dog' } };
+/** Every data row passes; two of them fail; the first row stops three. */
+const DATA_PASS = { structure: AN_ELEMENT, propertyNodes: { outcome: 'passes', cause: null, fields: [], unreadable: 0 }, noLists: { outcome: 'passes', cause: null, fields: [] }, keyLengths: { outcome: 'passes', cause: null, fields: [] }, nostrFacts: NOSTR };
+const DATA_FAIL = { ...DATA_PASS, propertyNodes: { outcome: 'fails', cause: 'no-node', fields: ['dog.nickname', 'dog.tags'], unreadable: 0 }, noLists: { outcome: 'fails', cause: 'lists', fields: ['dog.tags'] } };
+const DATA_BLOCKED = { ...DATA_PASS, propertyNodes: { outcome: 'unchecked', cause: 'blocked', fields: [], unreadable: 0 }, noLists: { outcome: 'unchecked', cause: 'blocked', fields: [] }, keyLengths: { outcome: 'unchecked', cause: 'blocked', fields: [] } };
+/** The answer's own roll-up over its rows (ADR node-reduction-verdict/0001 Decision 2), so a hand answer can't disagree with itself. */
+function rolled(answer) {
+  const rows = [answer.word, answer.data.structure, answer.data.propertyNodes, answer.data.noLists, answer.data.keyLengths,
+    ...answer.schemas.flatMap((e) => [e.tapestryJson, e.usable, e.ownSchemas, e.nodeFits, e.propertyTree, e.propertyTreeMatch])].map((r) => r.outcome);
+  return { ...answer, reducible: { outcome: rows.includes('fails') ? 'fails' : rows.includes('unchecked') ? 'unchecked' : 'passes', notPassing: rows.filter((o) => o !== 'passes').length, total: rows.length } };
+}
+
 /** Three entries: dog's every row runs and row 4 fails; animal's row 1 fails; the unnamed word schema's row 2 fails. */
-const A_MAIN = {
-  node: K.rover, pov: POV, json: 'held',
+const A_MAIN = rolled({
+  node: K.rover, pov: POV, json: 'held', data: DATA_FAIL,
   word: { outcome: 'fails', cause: 'schemas', failing: 1, unchecked: 2, total: 3 },
   schemas: [
     {
@@ -186,51 +238,57 @@ const A_MAIN = {
       tapestryJson: PASS1, usable: PASS2,
       ownSchemas: { outcome: 'passes', cause: null, failing: 0, unchecked: 0, total: 1, checks: [OWN_PASS] },
       nodeFits: { outcome: 'fails', cause: null, blockedBy: null, check: DOG_FAIL },
+      propertyTree: TREE_PASS, propertyTreeMatch: MATCH_DIFFERS,
     },
     {
       tapestryKey: K.schemaAnimal, name: NAMES.animal, concept: CONCEPT.animal,
       tapestryJson: { outcome: 'fails', cause: 'missing' }, usable: BLOCKED2,
       ownSchemas: { outcome: 'unchecked', cause: 'blocked', failing: 0, unchecked: 0, total: 0, checks: [] },
       nodeFits: { outcome: 'unchecked', cause: 'blocked', blockedBy: 'tapestryJson', check: null },
+      propertyTree: TREE_NONE, propertyTreeMatch: matchBlocked('tapestryJson'),
     },
     {
       tapestryKey: K.schemaWord, name: null, concept: CONCEPT.word,
       tapestryJson: PASS1, usable: { outcome: 'fails', cause: 'no-compile', problem: PROBLEM },
       ownSchemas: { outcome: 'fails', cause: 'checks', failing: 1, unchecked: 0, total: 2, checks: [OWN_PASS, OWN_FAIL] },
       nodeFits: { outcome: 'unchecked', cause: 'blocked', blockedBy: 'usable', check: null },
+      propertyTree: TREE_PASS, propertyTreeMatch: matchBlocked('usable'),
     },
   ],
-};
+});
 /** No JSON Schema node. */
-const A_NONE = { node: K.rover, pov: POV, json: 'held', word: { outcome: 'unchecked', cause: 'no-schemas', failing: 0, unchecked: 0, total: 0 }, schemas: [] };
+const A_NONE = rolled({ node: K.rover, pov: POV, json: 'held', data: DATA_PASS, word: { outcome: 'unchecked', cause: 'no-schemas', failing: 0, unchecked: 0, total: 0 }, schemas: [] });
 /** One entry whose every row passes. */
-const A_PASS = {
-  node: K.rover, pov: POV, json: 'held', word: { outcome: 'passes', cause: null, failing: 0, unchecked: 0, total: 1 },
+const A_PASS = rolled({
+  node: K.rover, pov: POV, json: 'held', data: DATA_PASS, word: { outcome: 'passes', cause: null, failing: 0, unchecked: 0, total: 1 },
   schemas: [{
     tapestryKey: K.schemaDog, name: NAMES.dog, concept: CONCEPT.dog, tapestryJson: PASS1, usable: PASS2,
     ownSchemas: { outcome: 'passes', cause: null, failing: 0, unchecked: 0, total: 1, checks: [OWN_PASS] },
     nodeFits: { outcome: 'passes', cause: null, blockedBy: null, check: DOG_PASS },
+    propertyTree: TREE_PASS, propertyTreeMatch: MATCH_PASS,
   }],
-};
+});
 
 /** Amendment 1, point 1: a relationship record with no JSON document; row 4 is blocked by word. */
-const A_NODOC = {
-  node: K.rover, pov: POV, json: 'missing', word: { outcome: 'unchecked', cause: 'no-document', failing: 0, unchecked: 1, total: 1 },
+const A_NODOC = rolled({
+  node: K.rover, pov: POV, json: 'missing', data: DATA_BLOCKED, word: { outcome: 'unchecked', cause: 'no-document', failing: 0, unchecked: 1, total: 1 },
   schemas: [{
     tapestryKey: K.schemaDog, name: NAMES.dog, concept: CONCEPT.dog, tapestryJson: PASS1, usable: PASS2,
     ownSchemas: { outcome: 'passes', cause: null, failing: 0, unchecked: 0, total: 1, checks: [OWN_PASS] },
     nodeFits: { outcome: 'unchecked', cause: 'blocked', blockedBy: 'word', check: null },
+    propertyTree: TREE_PASS, propertyTreeMatch: MATCH_PASS,
   }],
-};
+});
 /** Amendment 1, point 5: row 3 could not be checked for cause checks, with nothing failing. */
-const A_OWN_UNCHECKED = {
-  node: K.rover, pov: POV, json: 'held', word: { outcome: 'passes', cause: null, failing: 0, unchecked: 0, total: 1 },
+const A_OWN_UNCHECKED = rolled({
+  node: K.rover, pov: POV, json: 'held', data: DATA_PASS, word: { outcome: 'passes', cause: null, failing: 0, unchecked: 0, total: 1 },
   schemas: [{
     tapestryKey: K.schemaDog, name: NAMES.dog, concept: CONCEPT.dog, tapestryJson: PASS1, usable: PASS2,
     ownSchemas: { outcome: 'unchecked', cause: 'checks', failing: 0, unchecked: 1, total: 2, checks: [OWN_PASS, OWN_UNCHECKED] },
     nodeFits: { outcome: 'passes', cause: null, blockedBy: null, check: DOG_PASS },
+    propertyTree: TREE_PASS, propertyTreeMatch: MATCH_PASS,
   }],
-};
+});
 
 /** reasonsOf's sentences for a check, as the word page words them. */
 function sentencesOf(check) {
@@ -579,9 +637,9 @@ function markIn(x) {
   const kind = ['passes', 'fails', 'unchecked'].find((k) => hasClass(m, `explorer-mark-${k}`)) || null;
   return { kind, word: flat(text(m)) };
 }
-/** The checklist's first row: the smallest part outside the entries' lists that holds X270 and a mark. */
+/** The checklist's first row: the smallest part outside every list of rows that holds X270 and a mark. */
 function firstRow(tree) {
-  const inLists = new Set(all(tree, (x) => isNode(x) && x.type === 'ol').flatMap((ol) => all(ol, isNode)));
+  const inLists = new Set(all(tree, (x) => isNode(x) && (x.type === 'ol' || x.type === 'ul')).flatMap((l) => all(l, isNode)));
   const hits = all(tree, (x) => isNode(x) && !inLists.has(x) && flat(text(x)).includes(T.X270) && markIn(x) !== null);
   hits.sort((a, b) => flat(text(a)).length - flat(text(b)).length);
   return hits[0] || null;
@@ -614,6 +672,18 @@ function rowIs(where, row, { mark, label, line }) {
   } else {
     assert(t.includes(line), `${where}: a row that doesn't pass says why in one line, "${line}" (story AC5; ${ADR} Decision 7); got ${show(t)}`);
   }
+}
+/** The answer at the top: the smallest part that holds its sentence and a mark. */
+function answerOf(tree, sentence) {
+  const hits = all(tree, (x) => isNode(x) && flat(text(x)).includes(sentence) && markIn(x) !== null);
+  hits.sort((a, b) => flat(text(a)).length - flat(text(b)).length);
+  return hits[0] || null;
+}
+/** The rows of "This node's data": the one list of five rows, in the order drawn. */
+function dataRowsOf(tree) {
+  const items = (l) => [].concat(l.children || []).filter((c) => isNode(c) && c.type === 'li');
+  const lists = all(tree, (x) => isNode(x) && (x.type === 'ol' || x.type === 'ul') && items(x).length === 5 && flat(text(x)).includes(T.X285[0]));
+  return lists.length === 1 ? items(lists[0]) : [];
 }
 const foldOf = (row) => buttonsNamed(row, W().X33[1])[0] || null;
 
@@ -715,15 +785,15 @@ test('RP5 [AC3]: below the first row, X273 as a heading with the count; then one
   });
 });
 
-test('RP6 [AC4, AC5]: each entry has six rows in AC4\'s order, labelled by X275, each with the word page\'s mark and, unless it passes, its reason in one line: X282 for a fail of row 4, X276 for row 1, X278 naming the row that blocks, X277 with the compile\'s problem in mono, X272 for row 3, X279 for rows 5 and 6', async () => {
+test('RP6 [AC4, AC5]: each entry has six rows in AC4\'s order, labelled by X275, each with the word page\'s mark and, unless it passes, its reason in one line: X282 for a fail of row 4, X276 for row 1, X278 naming the row that blocks, X277 with the compile\'s problem in mono, X272 for row 3, X291 and X292 for the property tree\'s rows', async () => {
   await withPage({ at: AT }, async (p) => {
     const entries = entriesOf(p.env.tree);
     assert(entries.length === 3, `RP6: three entries; got ${entries.length}`);
     const blocked = (row) => fill(T.X278, { row });
     const want = [
-      [['passes', null], ['passes', null], ['passes', null], ['fails', T.X282], ['unchecked', T.X279], ['unchecked', T.X279]],
-      [['fails', T.X276[0]], ['unchecked', blocked(T.X275[0])], ['unchecked', blocked(T.X275[0])], ['unchecked', blocked(T.X275[0])], ['unchecked', T.X279], ['unchecked', T.X279]],
-      [['passes', null], ['fails', fill(T.X277[1], { problem: PROBLEM })], ['fails', fill(T.X272[0], { n: 1, m: 2 })], ['unchecked', blocked(T.X275[1])], ['unchecked', T.X279], ['unchecked', T.X279]],
+      [['passes', null], ['passes', null], ['passes', null], ['fails', T.X282], ['passes', null], ['fails', fill(T.X292[0], { n: 2 })]],
+      [['fails', T.X276[0]], ['unchecked', blocked(T.X275[0])], ['unchecked', blocked(T.X275[0])], ['unchecked', blocked(T.X275[0])], ['fails', T.X291[0]], ['unchecked', blocked(T.X275[0])]],
+      [['passes', null], ['fails', fill(T.X277[1], { problem: PROBLEM })], ['fails', fill(T.X272[0], { n: 1, m: 2 })], ['unchecked', blocked(T.X275[1])], ['passes', null], ['unchecked', blocked(T.X275[1])]],
     ];
     entries.forEach((e, i) => {
       e.rows.forEach((row, j) => rowIs(`RP6 (entry ${i + 1}, row ${j + 1})`, row, { mark: want[i][j][0], label: T.X275[j], line: want[i][j][1] }));
@@ -733,18 +803,13 @@ test('RP6 [AC4, AC5]: each entry has six rows in AC4\'s order, labelled by X275,
   });
 });
 
-test('RP7 [AC4]: rows 5 and 6, the property tree\'s, are placeholders: they read "Could not be checked" with X279 even when every other row passes, and never pass or fail', async () => {
-  for (const [label, answers] of [['every other row passes', { [READ]: ok(A_PASS) }], ['some rows fail', {}]]) {
+test('RP7 [verdict AC3, AC4]: rows 5 and 6, the property tree\'s, are checked: when every row passes they read "Passes" with no reason, as the other four do, and step 1\'s placeholder sentence is nowhere on the tab', async () => {
+  for (const [label, answers] of [['every row passes', { [READ]: ok(A_PASS) }], ['some rows fail', {}]]) {
     await withPage({ at: AT, answers }, async (p) => {
       const entries = entriesOf(p.env.tree);
       assert(entries.length >= 1, `RP7 (${label}): the entries show`);
-      for (const [i, e] of entries.entries()) {
-        rowIs(`RP7 (${label}, entry ${i + 1}, row 5)`, e.rows[4], { mark: 'unchecked', label: T.X275[4], line: T.X279 });
-        rowIs(`RP7 (${label}, entry ${i + 1}, row 6)`, e.rows[5], { mark: 'unchecked', label: T.X275[5], line: T.X279 });
-      }
-      if (label === 'every other row passes') {
-        entries[0].rows.slice(0, 4).forEach((row, j) => rowIs(`RP7 (row ${j + 1} passes)`, row, { mark: 'passes', label: T.X275[j], line: null }));
-      }
+      assert(!body(p).includes(NOT_WORKED_OUT), `RP7 (${label}): "${NOT_WORKED_OUT}" is gone (${VERDICT_ADR} Decision 6: "The placeholder rows go")`);
+      if (label === 'every row passes') entries[0].rows.forEach((row, j) => rowIs(`RP7 (row ${j + 1} passes)`, row, { mark: 'passes', label: T.X275[j], line: null }));
     });
   }
 });
@@ -859,6 +924,79 @@ test('RP12 [AC1]: a node that isn\'t a word has no tab row on ?advanced=reductio
   });
 });
 
+test('RP16 [verdict AC1]: the answer comes first, its sentence beside its mark and above the first row: "This node can be reduced." with "Passes" when every row passes; how many checks don\'t pass with "Fails" when any fails; the same sentence with "Could not be checked" when none fails, in its own words for one', async () => {
+  const w = W();
+  assert(A_MAIN.reducible.outcome === 'fails' && A_NONE.reducible.notPassing === 1 && A_NONE.reducible.outcome === 'unchecked' && A_PASS.reducible.outcome === 'passes', `test bug: the hand answers' roll-ups are ${show([A_MAIN, A_NONE, A_PASS].map((x) => x.reducible))}`);
+  const n = A_MAIN.reducible.notPassing;
+  for (const [label, answers, mark, sentence] of [
+    ['every row passes', { [READ]: ok(A_PASS) }, 'passes', T.X283[0]],
+    ['some rows fail', {}, 'fails', fill(T.X283[1], { n, m: A_MAIN.reducible.total })],
+    ['one could not be checked', { [READ]: ok(A_NONE) }, 'unchecked', fill(T.X283[2], { m: A_NONE.reducible.total })],
+  ]) {
+    await withPage({ at: AT, answers }, async (p) => {
+      const t = body(p);
+      assert(t.includes(sentence), `RP16 (${label}): the tab reads "${sentence}" (story AC1; ${VERDICT_ADR} Decision 6); body ${show(t.slice(0, 500))}`);
+      const m = markIn(answerOf(p.env.tree, sentence));
+      const word = w.W3[['passes', 'fails', 'unchecked'].indexOf(mark)];
+      assert(m && m.kind === mark && m.word === word, `RP16 (${label}): with the mark "${word}"; got ${show(m)}`);
+      assert(t.indexOf(sentence) < t.indexOf(T.X270) && t.split(sentence).length === 2, `RP16 (${label}): once, above the first row (story AC1: "The answer comes first"); body ${show(t.slice(0, 500))}`);
+    });
+  }
+});
+
+test('RP17 [verdict AC2, AC5]: under the first row, the heading "This node\'s data" and five rows labelled X285, each with its mark and, unless it passes, its reason, the nostr facts always "Could not be checked" with X290; then the JSON Schemas; with no Tapestry JSON the middle three could not be checked and name the first row', async () => {
+  await withPage({ at: AT }, async (p) => {
+    const t = body(p);
+    const h2 = all(p.env.tree, (x) => isNode(x) && x.type === 'h2').map((x) => flat(text(x)));
+    assert(h2.includes(T.X284), `RP17: the heading "${T.X284}" as an h2, as the JSON Schemas' is (${VERDICT_ADR} Decision 6); h2s ${show(h2)}`);
+    assert(t.indexOf(T.X270) < t.indexOf(T.X284) && t.indexOf(T.X284) < t.indexOf(fill(T.X273, { n: 3 })), 'RP17: it stands under the first row and above the JSON Schemas (story AC2)');
+    const rows = dataRowsOf(p.env.tree);
+    assert(rows.length === 5, `RP17: one list of five rows; got ${rows.length}`);
+    const want = [['passes', null], ['fails', fill(T.X287[0], { n: 2 })], ['fails', T.X288[1]], ['passes', null], ['unchecked', T.X290]];
+    rows.forEach((row, i) => rowIs(`RP17 (row ${i + 1})`, row, { mark: want[i][0], label: T.X285[i], line: want[i][1] }));
+  });
+  await withPage({ at: AT, answers: { [READ]: ok(A_NODOC) } }, async (p) => {
+    const rows = dataRowsOf(p.env.tree);
+    assert(rows.length === 5, `RP17 (no Tapestry JSON): the five rows still stand; got ${rows.length}`);
+    rowIs('RP17 (no Tapestry JSON, row 1)', rows[0], { mark: 'passes', label: T.X285[0], line: null });
+    for (const i of [1, 2, 3]) rowIs(`RP17 (no Tapestry JSON, row ${i + 1})`, rows[i], { mark: 'unchecked', label: T.X285[i], line: fill(T.X278, { row: T.X270 }) });
+  });
+});
+
+test('RP18 [verdict AC2, AC4, AC5]: a data row that names fields, and "Its property tree and it match" when fields differ, fold them under "Show details", closed at first; open, one line for each, the field in mono; a row that names nothing has no fold', async () => {
+  const w = W();
+  const lines = [T.X293[2].replace('{field}', 'dog.age').replace('{type}', 'number').replace('{type}', 'string'), fill(T.X293[0], { field: 'dog.coat' })];
+  await withPage({ at: AT }, async (p) => {
+    const data = () => dataRowsOf(p.env.tree);
+    const row6 = () => entriesOf(p.env.tree)[0].rows[5];
+    assert(data().length === 5, `RP18: the five data rows show; got ${data().length}`);
+    for (const [label, at, want, fields] of [['"Every field has a property node"', () => data()[1], ['dog.nickname', 'dog.tags'], ['dog.nickname', 'dog.tags']], ['"Its property tree and it match"', row6, lines, ['dog.age', 'dog.coat']]]) {
+      const fold = foldOf(at());
+      assert(fold && fold.props['aria-expanded'] === false, `RP18: ${label} has "${w.X33[1]}" with aria-expanded false (story AC5; ${VERDICT_ADR} Decision 6); got ${show(fold && fold.props)}`);
+      assert(want.every((l) => !flat(text(at())).includes(l)), `RP18: ${label}: closed at first, nothing listed; got ${show(flat(text(at())))}`);
+      await press(p, fold, `"${w.X33[1]}" of ${label}`);
+      const open = at();
+      const items = all(open, (x) => isNode(x) && x.type === 'li' && x !== open).map((x) => flat(text(x)));
+      assert(foldOf(open).props['aria-expanded'] === true && show(items) === show(want), `RP18: ${label}: open, one line for each, ${show(want)}; got ${show(items)}`);
+      for (const f of fields) assert(all(open, (x) => isNode(x) && hasClass(x, 'mono') && flat(text(x)) === f).length >= 1, `RP18: ${label}: the field ${f} in mono`);
+    }
+    for (const [label, row] of [['a data row that passes', data()[0]], ['the nostr facts row', data()[4]], ['row 5, which passes', entriesOf(p.env.tree)[0].rows[4]], ['row 6, blocked', entriesOf(p.env.tree)[1].rows[5]]]) {
+      assert(!foldOf(row), `RP18: ${label} has no "${w.X33[1]}"`);
+    }
+  });
+});
+
+test('RP19 [verdict AC5]: "Check again" runs the new checks too: the answer, the data rows and the property tree rows are the new read\'s, and nothing is written', async () => {
+  await withPage({ at: AT, answers: { [READ]: [ok(A_MAIN), ok(A_PASS)] } }, async (p) => {
+    assert(!body(p).includes(T.X283[0]) && dataRowsOf(p.env.tree).length === 5, `RP19: first, the word can't be reduced, and its data rows show; body ${show(body(p).slice(0, 400))}`);
+    await press(p, buttonsNamed(p.env.tree, T.X280)[0], `"${T.X280}"`);
+    assert(body(p).includes(T.X283[0]), `RP19: then "${T.X283[0]}"; body ${show(body(p).slice(0, 400))}`);
+    dataRowsOf(p.env.tree).slice(0, 4).forEach((row, i) => rowIs(`RP19 (data row ${i + 1})`, row, { mark: 'passes', label: T.X285[i], line: null }));
+    entriesOf(p.env.tree)[0].rows.slice(4).forEach((row, i) => rowIs(`RP19 (row ${i + 5})`, row, { mark: 'passes', label: T.X275[i + 4], line: null }));
+    assert(reads(p).length === 2 && p.f.calls.every((c) => c.method === 'GET'), 'RP19: one more read, and every request is a GET (story AC6)');
+  });
+});
+
 test('RP13: ui/src/pages/explorer/NodeReductionTab.jsx exists, and AdvancedPage.jsx renders it for "reduction" in place of the placeholder, which no longer reads X269', () => {
   const tab = path.join(EXPLORER, 'NodeReductionTab.jsx');
   assert(fs.existsSync(tab), `RP13: ui/src/pages/explorer/NodeReductionTab.jsx does not exist yet (${ADR} Decision 6)`);
@@ -871,7 +1009,7 @@ async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}node-reduction #1: Node reduction UI tests${NL}`);
+  console.log(`${NL}node-reduction #1 and node-reduction-verdict #1: Node reduction UI tests${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

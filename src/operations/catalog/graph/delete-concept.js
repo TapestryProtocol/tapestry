@@ -7,6 +7,9 @@
  * its supersets, finds the concept's parts and locks the rest of them, refuses what isn't the instance's own to delete, reads the parts whole, works
  * out everything in the way, and deletes them when nothing is. Its entry names the concept and holds each node as it
  * was. A dry run answers what the call would do, and locks nothing. It signs nothing.
+ *
+ * A load-bearing delete (story firmware-safety-switch #4, ADR firmware-safety-switch/0004 § 1a): its refusal names its
+ * case, `loadBearing: 'concept'`, and accepted with acceptBreaking, its would-delete and deleted answers say so.
  */
 
 const { refusal } = require('../../refusal');
@@ -80,6 +83,7 @@ module.exports = {
       required: ['outcome', 'concept', 'nodes', 'missing', 'doubled', 'relationships', 'counts', 'reasons', 'letters', 'caches', 'deletion', 'firmware', 'change'],
       properties: {
         ...D.RESULT,
+        loadBearing: FS.LOAD_BEARING_ANSWER,
         concept: CONCEPT,
         missing: ROLES('The core nodes it lacked'),
         doubled: ROLES('The core nodes it had more than one of, all of which go'),
@@ -124,8 +128,9 @@ module.exports = {
     // name is load-bearing (ADR firmware-safety-switch/0002 §§ 2 and 3).
     const firmware = K.isFirmware(address);
     if (firmware && FS.firmwareLocked()) throw FS.lockRefusal(FIRMWARE_CONCEPT.code, `${label} is a firmware concept, which a firmware reinstall would make again from its definition: lifecycle seed-firmware is how those change. Nothing changed.`, { input: 'concept' });
-    if (firmware && inputs.acceptBreaking !== true && FS.kernelConcept(address)) {
-      throw FS.loadBearing(`${label} is one of the concepts firmware's code looks up by name: without it, every write that needs it refuses not-installed until the next firmware install puts it back.`);
+    const loadBearing = firmware && FS.kernelConcept(address) ? FS.CASES.kernelConcept : null;
+    if (loadBearing && inputs.acceptBreaking !== true) {
+      throw FS.loadBearing(`${label} is one of the concepts firmware's code looks up by name: without it, every write that needs it refuses not-installed until the next firmware install puts it back.`, { loadBearing });
     }
     const { nameKeyed } = require('../../../lib/conceptHeaderEdit');
     if (nameKeyed(String(name || ''))) throw refusal(NAME_KEYED.code, `${label} is one the server finds by its name for its own features, so deleting it would break what looks it up. Nothing changed.`, { input: 'concept' });
@@ -135,7 +140,7 @@ module.exports = {
     if (!concept.roles.superset.length) throw refusal(D.NO_SUPERSET.code, `${label} has no superset, through which its elements are found, so whether it has any can't be told (BIBLE §10, rule 1). Nothing changed. POST /api/normalize/skeleton makes it one, and only the owner can call it.`, { input: 'concept' });
 
     // 5 to 8.
-    const done = await D.carryOut(ctx, inputs, { parts: concept.parts, facts, whole, conceptsOf: concepts.of, label, input: 'concept', firmware });
+    const done = await D.carryOut(ctx, inputs, { parts: concept.parts, facts, whole, conceptsOf: concepts.of, label, input: 'concept', firmware, loadBearing });
     const slug = (h && h.slug) || null;
     return {
       data: { ...done.data, concept: { conceptHeader: key, name: name || null, slug, key: (h && h.oKey) || null, address: address || null }, missing: concept.missing, doubled: concept.doubled },

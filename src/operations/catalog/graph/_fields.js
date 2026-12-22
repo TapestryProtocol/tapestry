@@ -599,6 +599,7 @@ const SKIPPED = Object.freeze({
 });
 
 module.exports = {
+  LMDB_PREFIX,
   MAX_ELEMENTS,
   FIRST_SET_SLUG,
   NOT_INSTALLED,

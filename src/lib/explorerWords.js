@@ -182,7 +182,38 @@ const WORDS = {
   X169: ["word", "tag node", "change entry", "person node", "placeholder", "outside every concept"],
   X170: "{label} · {meaning} · {count}",
   X171: "{a} to {b} of {n} · nodes with {label} or {label}",
-  X172: ["Concepts", "Nodes", "Picture"],
+  X172: ["Concepts", "Nodes", "Picture", "Health Audit"],
+  // The Health Audit tab, a placeholder until the audit is designed: the one line on each sub-tab's card, and the
+  // sub-tabs themselves, in HEALTH_AUDIT_PARTS's order.
+  HA1: "The health audit of this graph is not built yet. This tab holds its place.",
+  HA2: ["Overview", "Node Status", "JSON Schemas and Property Trees", "Node Reduction"],
+  // The Health Audit's Overview, until the checks are built: what it will show. HA3 opens the checks (HA4), the fourth of
+  // which holds one bullet of its own (HA5); HA6 opens the stats (HA7).
+  HA3: "This panel will show an overview of the following checks for the tapestry being displayed:",
+  HA4: [
+    "no orphaned nodes: whether there are any orphaned nodes in this tapestry.",
+    "validation: whether there are any nodes that do not validate. This will be broken down into validation category, with JSON Schema being the only category so far. (The JSON Schema being validated will be the JSON Schema in the Tapestry LMDB, so this will also check whether the Tapestry LMDB even exists.)",
+    "uniqueness: whether every node has a tapestryKey, and whether each tapestryKey is unique. Also, a breakdown of the number of tapestryKeys in each category. (These categories have not yet been described formally, but there will be at least two: “arbitrary-valued”, which will be integers or strings and have no meaning outside the context of the local brain, and “social-valued” which could best be described as similar to the tokens of an LLM.)",
+    "JSON Schemas & Property Trees:",
+    "reduction: whether there are any nodes that are not in their reduced state.",
+  ],
+  HA5: "Whether every JSON Schema node has an associated property tree, and whether the JSON Schema and its property tree match",
+  HA6: "This tab, or perhaps a companion tab, will show a summary of stats of the tapestry databases:",
+  HA7: [
+    "number of neo4j nodes",
+    "number of neo4j edges",
+    "size of the neo4j database (in MB or GB)",
+    "number of nodes with and without a Tapestry LMDB file",
+    "size of the Tapestry LMDB database (in MB or GB)",
+    "number of events in the local strfry",
+    "size of the local strfry",
+  ],
+  // The Health Audit's Node Status, until it is built: what it will show, under HA1.
+  HA8: "This panel will show the status of each node in the tapestry being displayed: whether it is orphaned, whether it validates, whether it has a tapestryKey and whether that key is unique, and whether it is in its reduced state.",
+  // The Health Audit's Node Reduction, until it is built: what it will show, under HA1.
+  HA9: "This panel will show whether there are any nodes in the tapestry being displayed that are not in their reduced state, and which nodes those are.",
+  // The Health Audit's JSON Schemas and Property Trees, until it is built: what it will show, under HA1.
+  HA10: "This panel will show, for each JSON Schema node in the tapestry being displayed, whether it has an associated property tree, and whether the JSON Schema and its property tree match.",
   // ADR tapestry-explorer-nodes/0001 Amendment 3 (PRD D60): a graph too large to list at once. X244 stands in the
   // table's place with no label pressed, X245 with labels pressed; X246 under the label buttons on such a graph.
   X244: ["Too many nodes to list at once.", "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that."],
@@ -420,10 +451,23 @@ const WORDS = {
   X276: ['The Tapestry LMDB holds no Tapestry JSON for this JSON Schema.', "The Tapestry LMDB holds something for this JSON Schema that can't be read as JSON."],
   X277: ['Its Tapestry JSON has no jsonSchema section.', "Its jsonSchema section can't be used as a JSON Schema: {problem}"],
   X278: 'Could not be checked until “{row}” passes.',
-  X279: 'Not checked yet. This check is still to be worked out.',
   X280: 'Check again',
   X281: 'No JSON Schema has a validation thread to it.',
   X282: "This node's Tapestry JSON doesn't fit it.",
+  // Story node-reduction-verdict #1 (ADR node-reduction-verdict/0001 Decision 7): the answer at the top, the group
+  // "This node's data" and the two property tree rows, whose placeholder sentence, X279, is retired.
+  X283: ['This node can be reduced.', "This node can't be reduced yet. {n} of {m} checks don't pass.", "This node can't be reduced yet. 1 of {m} checks doesn't pass."],
+  X284: "This node's data",
+  X285: ["It isn't part of a concept's own structure", 'Every field has a property node', 'No field is a list', 'No value is too long to be a key', 'Its nostr facts have a place'],
+  X286: ['It is the {role} of {concept}.', 'It is a set of {concept}.', 'It is a property of {concept}.', "It is a {role} that isn't joined to any concept."],
+  X287: ['{n} fields have no property node.', '1 field has no property node.'],
+  X288: ['{n} fields are lists.', '1 field is a list.'],
+  X289: ['{n} values are over 1,978 bytes.', '1 value is over 1,978 bytes.'],
+  X290: 'Not checked yet, and not counted above.',
+  X291: ['No primary property is joined to it.', 'More than one primary property is joined to it.'],
+  X292: ['{n} fields differ.', '1 field differs.', 'It has no section for its own concept.'],
+  X293: ['{field}: only in the JSON Schema', '{field}: only in the property tree', '{field}: {type} in the JSON Schema, {type} in the property tree', 'no type', '{type} or {type}'],
+  X294: ["{n} of its property nodes don't say which field they stand for.", "1 of its property nodes doesn't say which field it stands for.", 'Its property tree is too large to check.'],
   // Story tapestry-explorer-finish #3 (ADR tapestry-explorer-finish/0002): P15 graph failure page and three-state words.
   X30: 'The Explorer could not read the graph.',
   X31: 'Neo4j did not answer.',
@@ -741,7 +785,7 @@ const WORDS = {
   // the words file holds them (section 4.9). CH320 [head, On, Off]; CH321 [on, off]; CH325 [the button, while sent];
   // CH328 [title, unreached, settings, other]; CH329 [title, sentence]; CH339 [a node, a concept]; CH341 [a node or a
   // set, a concept]. CH332 to CH338 stand in the places of CH71, CH120, CH135, CH162, CH242, CH251 and CH253, which
-  // retired 2026-12-20. Story 4's words, CH342 to CH353, stay out until story 4.
+  // retired 2026-12-20.
   CH320: ["Firmware safety","On","Off"],
   CH321: ["While safety is on, nobody can change firmware's own concepts, sets and elements.","Anyone who can write to this graph can change firmware's own concepts, sets and elements, agents included."],
   CH322: "Only the owner of this graph can change firmware safety.",
@@ -764,6 +808,28 @@ const WORDS = {
   CH339: ["{name} comes with the firmware, so {name} changes only while firmware safety is off.","The concept **{concept}** comes with the firmware, so **{concept}** changes only while firmware safety is off."],
   CH340: "Firmware safety came on after this page opened.",
   CH341: ["{name} comes with the firmware, so the next firmware install puts {name} back.","The concept **{concept}** comes with the firmware, so the next firmware install puts **{concept}** back."],
+  // Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004, Implementation notes, Explorer): the load-bearing
+  // confirm, the load-bearing edit card, the restore and the move back, as the words file holds them (section 4.9, with
+  // story 4's addition of 2026-12-21). CH342 [a node or a set, a concept]; CH343 [concept, relationship-type, fields-set,
+  // relays-set]; CH345 [title, slug, alias, category]; CH351 [the button, while sent]; CH353 [toast, Close's name]; CH354
+  // [title, button]; CH356 [control, accessible name]; CH357 [one set, more]; CH358 [one, more].
+  CH342: ["Firmware's own code needs {name}.","Firmware's own code needs the concept **{concept}**."],
+  CH343: ["Until the next firmware install puts **{concept}** back, the graph refuses every change that needs the concept **{concept}**, here and from agents.","Until the next firmware install puts {name} back, the graph does not declare the relationship type {name}, and firmware's code reads {name} from its own list instead.","Every field mark in the graph goes with {name}, until the next firmware install puts {name} back.","Feeds and notes stop using this instance's own relays until the next firmware install puts {name} back."],
+  CH344: "Delete {name} anyway",
+  CH345: ["Firmware's own code reads the {field} of {name}","Firmware's code finds the relationship type {name} by its slug, {old}. With the slug {new}, the code cannot read {name}, and it reads {name} from its own list instead.","Statements name the relationship type {name} by its alias, {old}. With the alias {new}, those statements no longer match the graph.","The category of {name} decides which relationships the graph's rules allow, and what import and export carry. Changing it from {old} to {new} changes both."],
+  CH346: "Change the {field} anyway",
+  CH347: "Keep editing",
+  CH348: "Restore firmware's version…",
+  CH349: "Restore firmware's version of {name}?",
+  CH350: "The firmware's version of {name} replaces every change made to {name} on this graph.",
+  CH351: ["Restore {name}","Restoring {name}…"],
+  CH352: "Keep this version",
+  CH353: ["**Restored.** {name} is the firmware's version again.","Close the notice that {name} was restored"],
+  CH354: ["Firmware's own code reads the {fields} of {name}","Change the {fields} anyway"],
+  CH355: "Firmware puts {name} directly in {set}. It was moved from there on this graph.",
+  CH356: ["Move it back","Move {name} back to {set}"],
+  CH357: ["{name} also goes back into {set}, where firmware puts it.","{name} also goes back into {count} sets firmware puts it in: {sets}."],
+  CH358: ["Restoring also puts back 1 firmware item that was deleted on this graph, as the next firmware install would.","Restoring also puts back {count} firmware items that were deleted on this graph, as the next firmware install would."],
   // Story tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): the
   // picture "Concept headers only": its choice links, foot, counts, band, states and previews, the sentences of its three
   // kinds of line, and the accessible names of its pieces.
@@ -818,6 +884,40 @@ const WORDS = {
   CH417: "The Explorer could not read every element of **{concept}**. The list shows the first {m}.",
   CH418: ["×","Take {name} out of {set}"],
   CH419: "Select {set}",
+  // concept-sets-workspace #4 (ADR concept-sets-workspace/0004, Implementation notes): changes by chooser and menu in the
+  // sets workspace, CH420 to CH452. CH432 and CH453 are story f's (drag and drop).
+  CH420: ["Add to a set…","Add {name} to a set"],
+  CH421: ["Move out of {set}…","Move into a set…"],
+  CH422: ["Adding {name} to {set}…","Moving {name} to {to}…","Taking {name} out of {set}…"],
+  CH423: "The sets of the concept **{concept}** that {name} is not directly in.",
+  CH424: ["Checking where {name} can move…","The superset and sets of the concept **{concept}** that {name} can move to from {set}. Sets that would refuse the move are not here.","The Explorer could not check where {name} can move."],
+  CH425: "No set in this list has a name that matches {words}.",
+  CH426: "Take {name} out of {set}?",
+  CH427: ["Taking {name} out of {set} also takes {name} out of:","{set}","the concept **{concept}**"],
+  CH428: ["{name}'s values for **{concept}** in {fields} go with it. The change entry keeps them.","{name}'s value for **{concept}** in {field} goes with it. The change entry keeps that value."],
+  CH429: "Nothing else changes.",
+  CH430: ["Take {name} out of {set}","Taking {name} out of {set}…","Keep {name} in {set}"],
+  CH431: "**Saved.** {name} is now an element of {set}.",
+  CH433: "Nothing changed. {name} is already an element of {set}.",
+  CH434: ["**Saved.** {name} is no longer an element of {set}.","**Saved.** {name} is no longer an element of {set} or of {sets}.","{name} is no longer an element of **{concept}** either."],
+  CH435: "Nothing changed. {name} was already not an element of {set}.",
+  CH436: ["{name} is still an element of {set}","{name} is not added to {set}"],
+  CH437: "Taking {name} out of {set} would leave {name} in no concept, and every word must be an element of at least one concept. Add {name} to another concept on its page first.",
+  CH438: "Taking {name} out of {set} would also take {name} out of the concept **{other}**, which reaches {name} through {start}. Take {name} out of **{other}** on its own Sets tab, or change where {start} sits from the Table view.",
+  CH439: "{author}'s letter puts {name} in {set}, so the next read of that letter would put {name} back.",
+  CH440: "Firmware puts {name} in {set}, so {name} leaves {set} only while firmware safety is off.",
+  CH441: "Firmware puts {name} in {set}, so {name} moves out of {set} only while firmware safety is off.",
+  CH442: "{name} is no longer directly in {set}: another change came first. The list now shows where {name} is.",
+  CH443: "{name} would leave {set} for {set}, so nothing moves.",
+  CH444: "Moving {name} from {set} to {to} would take {name} out of the concept **{other}**. To keep {name} in **{other}**, add {name} to {to} instead.",
+  CH445: "Moving {name} to {to} would make {name} an element of the concept **{other}** too, and a move keeps the concepts {name} is an element of. Add {name} to {to} instead.",
+  CH446: "Add {name} to {to}",
+  CH447: "{set} holds the properties of the concept **{concept}**. What {set} holds changes only when a property of **{concept}** is added or deleted, on its Properties tab.",
+  CH448: ["{name} does not fit the JSON Schema of the concept **{concept}**: {n} of its fields need a change. Change them on {name}'s page, then add {name} to {set} again.","{name} does not fit the JSON Schema of the concept **{concept}**: 1 of its fields needs a change. Change it on {name}'s page, then add {name} to {set} again."],
+  CH449: "The JSON Schema of the concept **{concept}** is missing or cannot be read, so the graph cannot check {name} against it. Nothing changed.",
+  CH450: ["Firmware puts {name} in {set}, so {name} leaves or moves out of {set} only while firmware safety is off.","Another author's letter puts {name} in {set}, so the next read of that letter would put {name} back.","Taking {name} out of {set} would leave {name} in no concept, so {name} stays in {set}.","{set} holds the properties of a concept, so {name} does not move out of {set}.","{set} is a set of the concept **{other}**. Change what {set} holds on the Sets tab of **{other}**.","The graph refuses every take-out of {name} from {set}.","The graph refuses every move of {name} out of {set}."],
+  CH451: ["{n} tags in this list name a set that firmware put the element in. Those tags have no ×: firmware's own memberships change only while firmware safety is off.","A tag with no × says why when you point at it or move focus to it."],
+  CH452: ["The graph keeps the elements of **{concept}** itself, so this workspace only reads.","Other changes of the graph make the elements of **{concept}**, so no element is added here.","The concept **{concept}** has no superset, so no element can be added to it."],
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.
