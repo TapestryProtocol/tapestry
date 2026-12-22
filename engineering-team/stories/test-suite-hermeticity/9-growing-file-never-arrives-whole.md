@@ -123,3 +123,13 @@ The review passed with four Non-blocking findings and two nits. The owner chose 
 - **Non-blocking 4, §15.** See Deviations.
 - **The scoped gate after these fixes:** the 50 suites plus `harness-stats` (`round2/gate-suites.txt`). Its first run, `20261222T042151Z-32995-8b23 [ste9-round2]`, failed in two ways. `harness-stats` was listed without its `.test.js`, so it didn't load. And `harness-lint`'s L15 refused the CF6 row's first id, which had seven words in its slug, one over the limit; the row was renamed `2026-12-22-cf6-refusal-lost-to-reset`. The second run, `20261222T042536Z-15776-0281 [ste9-round2b]` on `e7b38a417`, passed: 595 passed, 0 failed, 41 skipped, 51 suites, and `safebin:` 0 (`round2/scoped-gate.log`). The commit after it changes only the ledger row's table of failure times.
 - **The nits.** OPERATIONS.md §15, the ledger row, the Background above and the epic now say when the late check happens: when a read ends exactly at the checked size, as it does every time for a multiple of 64 KiB, such as CF18's 8 MiB. `files.js`'s header says the CLI sends exactly as many bytes as it held when checked.
+
+### Review round 2's findings (2026-12-22)
+
+Round 2 asked for one change, and the rest were Non-blocking. All are in commit `8a0f1a1c8`:
+- **Blocking 1, §15's count.** §15 names all nine failed runs run again, with who started each second attempt (Deviations). Each was checked with `gh api`: the three added were started by `aburra16`, and their first attempts failed `no-password-on-a-shell-command-line` (#334) and NP11b (#451, #510).
+- **Non-blocking 1, `mcp-server-http`'s L2.** §15 says L2 is being fixed in its own story, `mcp-server` #6, whose branch carries its ledger row. No second row here.
+- **Non-blocking 2 and 3, the CF16 and CF6 rows.** CF16's figures are each set's lowest and highest `maxRSS`, read again from the logs, under a heading that says so. The CF6 row says the rate moved in opposite directions on the two machines, and that CF10's 5-byte file likely can't meet the race.
+- **Non-blocking 4.** The review's two new scratch files are copied to the main checkout's `tmp/review9/`.
+- **Harness friction.** Meta row `2026-12-22-red-check-fixed-twice-in-parallel`.
+- **Checks:** `harness-lint` clean; the records suites and the five suites that read OPERATIONS.md, record `20261222T044231Z-31794-bc12 [ste9-r2fix]` on `8a0f1a1c8`: 282 passed, 0 failed, 41 skipped, 10 suites, `safebin:` 0 (`round2/r2fix-gate.log`). No code changed.
