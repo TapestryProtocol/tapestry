@@ -11,7 +11,7 @@
 
 **Story:** `engineering-team/stories/concept-sets-workspace/4-sets-workspace-changes.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0004-sets-workspace-changes.md` (with Amendment 1) · **Test plan:** `engineering-team/stories/concept-sets-workspace/4-sets-workspace-changes.test-plan.md` (with Amendment 2)
 
-**Verdict:** CHANGES_REQUESTED (round 1, 2026-12-21): four blocking findings, thirteen non-blocking.
+**Verdict:** CHANGES_REQUESTED (round 2, 2026-12-21): one blocking finding, six non-blocking. Round 1 (2026-12-21) gave four blocking and thirteen non-blocking findings. See "Round 2 (2026-12-21)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -233,3 +233,129 @@ No criterion is silently dropped. Nothing beyond the story was added, save NewSe
 **CHANGES_REQUESTED**
 
 Kick back to `/implement-feature` with Blocking 1 to 4. Blocking 2 also has a test change, which goes to the Tester. The non-blocking findings are optional. Blocking 1 and 3 change the same form, so Non-blocking 2 and 3 can go with them. After the fixes, round 2 re-runs B1 (New set under a selected set, and during an add) and B4 (the form at 1440×800 and 760) on a scratch stack.
+
+## Round 2 (2026-12-21)
+
+**Diff:** `git diff d30ca7d78..f71ef5913`, two commits on `A12.16.e-chooser-and-menu`, 14 files, +610 −102:
+- 4b09452bb: the tests for round 1's asks, and the test plan's section for them. It touches only `test/` and the test plan;
+- f71ef5913: the fixes, in ten files under `src/` and `ui/`, plus the ledger row for non-blocking 8 and the test plan's after-fixes results. It touches no test.
+
+David chose "Fix findings first". Non-blocking 11 stays a question for the Architect, and 13 an observation.
+
+### Gates (round 2)
+
+- **107 of 107 suites passed: 1,775 checks, none failed, 22 skipped.** That's the same list and wrapper as round 1, at HEAD f71ef5913, with a clean tree and no `ui/node_modules` linked. I ran it after the implementer's own run. The 22 skipped are the same as round 1's.
+
+  | Suite | Passed | Failed | Skipped |
+  |---|---|---|---|
+  | `test/tapestry-explorer-sets-workspace-changes.test.js` (WC1–WC22) | 22 | 0 | 0 |
+  | `test/tapestry-explorer-sets-workspace-changes-lib.test.js` (CL15 added) | 18 | 0 | 0 |
+  | `test/tapestry-explorer-sets-workspace.test.js` (story 3) | 17 | 0 | 0 |
+  | `test/tapestry-explorer-sets-workspace-lib.test.js` (story 3) | 22 | 0 | 0 |
+  | `test/stack-free-npm-test.test.js` | 6 | 0 | 1 (G2, as before) |
+
+- **Timing, run alone:** the page suite took 24.8 s and story 3's 24.3 s. See non-blocking 6.
+- **The UI builds** at f71ef5913. The built CSS balances (4,285 `{` and `}`) and still holds 145 `:is(`. The two new rules are there: `.explorer-set-forming` and the row choosers' `width: auto`. The build's content-hashed asset names equal those of the build the browser checks below used.
+- `bash scripts/harness-lint.sh`: clean.
+
+### Browser check (round 2)
+
+I booted a fresh scratch stack with the same setup, fixture and proxy as round 1, and took it down afterwards. The slot was free. These rerun B1 and B4, as round 1's verdict planned. No page error; the console's only errors are `/api/user-prefs` answering 401 (a loopback call has no session) and the 409 of the last-concept refusal the B4 run asks for.
+
+| Check | Result |
+|---|---|
+| B1, "Make the set" during an add | With "Racing two" typed, I added Bo to Dogs, and the browser held each elements read 4 s. The row read "Adding Bo to Dogs…", and "Make the set Racing two" had `aria-disabled="true"` and no `disabled`. A forced mouse press and Enter in the name box sent nothing; only `add-to-concept` went. Once the add was in, `aria-disabled` was gone, and one press sent `create-set` once. The new set was selected alone, the form closed, and focus was on "New set" |
+| B3's form, at 1440×800, 1440×1000 and 760×1000 | The tree card takes `.explorer-set-forming`, with `overflow: visible`. It is 863, 863 and 843 px high, so at 1440×800 the page scrolls (Blocking 1 below). The outline keeps a box of 270, 270 and 250 px (at most 352). Each of the form's four inputs and buttons, and each of the parent chooser's five rows, stands whole and takes a press at its centre. Nothing scrolls sideways |
+| Non-blocking 10, at 1023 and 760 px | Each row's "Add to a set…" (134 px) and "Move out of Indoor…" (184 px) share one top. Nothing scrolls sideways |
+| B4 at 1440, 1023 and 760 px | Under 1024 px every row's controls fall under its tags. The add chooser is 400, 480 and 480 px wide, the take-out card 822, 448 and 448, and the last-concept panel 822, 448 and 448. Nothing scrolls sideways, with the chooser, the card or the panel open |
+| The panel's sentence as runs | The last-concept panel reads CH437 whole, with "Coco" and "Outdoor" as written |
+
+Not rechecked in the browser:
+- **Blocking 4's order.** A live lock line needs two selected sets that share a firmware-locked element. WC19 pins the order, and so does the code: the bar is at `SetsList.jsx:273`, the lock line at `:288`, the filter at `:298`.
+- **Blocking 2's author.** It needs an element whose letter another key signed. WC9 pins it with the operation's own answer shape.
+- **Non-blocking 5 and 9.** WC20 pins them.
+
+### Independent check (round 2)
+
+A read-only Reviewer subagent that hadn't written the code audited the round's diff. It was given the paths and round 1's report, and none of my findings. It ran 14 suites one at a time through the safe wrapper, all passing. It also ran HEAD's two test files against round 1's code (d30ca7d78) in a scratch copy: only CL15 failed in the lib suite, and in the page suite exactly WC9 and WC16–WC22 failed, each for the reason it names. So the new cases pin the fixes.
+
+It found nothing blocking. Its six points are the findings below, and I checked each against the source. I make its ADR point blocking. The layout part of that point is a change to the approved design, and the browser shows the card past the window's height.
+
+### Round 1's findings
+
+| Finding | Round 2 | Evidence |
+|---|---|---|
+| B1 "Make the set" sends during another change | fixed | `held` (`ChangeForm.jsx:57`, `:62`), passed while another change goes (`SetsWorkspace.jsx`, NewSetForm's `held`); `madeSet` no longer takes over a change in flight (`useWorkspaceChange.js:231-235`). WC16; browser. Round 1 asked `madeSet` to refuse; it selects the set instead: non-blocking 3 |
+| B2 CH439 with no author after a move | fixed | `elementOf` keeps the author (`useWorkspaceChange.js:48`), and `refuse()` passes it as `ctx.author`. An author claim is the node's own letter (`_memberships.js:614`), so the element's author is right. WC9 now answers with move-element's own shape |
+| B3 the form cut off by the tree card | fixed in the browser, by a layout the ADR and guide don't have | `explorer.css:3911-3918`, `SetsWorkspace.jsx:253`; WC18; browser. Blocking 1 below |
+| B4 the lock line before the bar | fixed | `SetsList.jsx:273`, `:288`; WC19. The CSS comment is stale: non-blocking 2 |
+| N1 focus to the body after not-in-from | fixed | `keepIn` moves focus to the list's title (`useWorkspaceChange.js:205-213`, `:257-259`); WC17. Non-blocking 4 notes what the browser takes |
+| N2 focus after New set | fixed | `setFocusNew(true)` in `made`'s callback (`SetsWorkspace.jsx:206`); WC16; browser |
+| N3 the fold during create-set | fixed | NewSetForm's unmount calls `onSending(false)`; WC16's fold case |
+| N4 a second panel on a row | fixed | `refuse()` no longer nulls the ref; the harness now sets object refs as React does; WC17 |
+| N5 CH422 mounts with its words | fixed | `ChangingLine` (`SetsList.jsx`) stands empty for one render; WC20 |
+| N6 `gone` empties before the reads | fixed | It empties once `refreshAll` settles (`useWorkspaceChange.js:244-246`); WC21. Decision 8's text no longer matches: Blocking 1 |
+| N7 names through `markRuns` | partly fixed | `runsOf` (`explorerSetsWorkspace.js:352-374`) gives runs to the card, its values line, the toast, the panel's sentence and both choosers' captions; WC22, CL15; nothing imports `markRuns` now. The panel's title still drops `**`: non-blocking 1 |
+| N8 the ledger row | fixed | `ledger/2026-12-21-sets-hint-placement-two-copies.md`; its lines (`SetOutline.jsx:94`, `useTagHint.js:53`) and cases (WP10, WC11) are right |
+| N9 an open chooser outlives a change | fixed | `announceFloatingOpen('sets-workspace-change')` in `begin` and `formSending` (`useWorkspaceChange.js:86`, `:221`); WC20. No decision records it: Blocking 1 |
+| N10 a row's two buttons stack under 1024 px | fixed | `explorer.css`, the narrow block's `.explorer-set-list-controls .explorer-chooser-wrap`; WC18; browser |
+| N11 an add refused by `tag-node` or `made-elsewhere` | open, as David chose | it lives only in the test plan: non-blocking 5 |
+| N12 test gaps | fixed | WC20 |
+| N13 suite time | open, as an observation | non-blocking 6 |
+
+Callers of the changed results: only `SetsList`, `TakeOutCard`, `useWorkspaceChange` and the two choosers call `takeOutRows`, `valuesLine`, `changeToast` and `refusalPanel`. No other ChangeForm caller passes `held`, and the Table view's NewSetForm (`SetsTable.jsx:424`) passes neither `held` nor `onSending`. The open firmware-safety branch for its story 4 touches none of this round's files.
+
+### Findings (round 2)
+
+#### Blocking
+
+1. **ADR 0004 records none of the round's design changes, and one of them departs from the approved layout.**
+   - **The layout.** While the form of a new set is open, the tree card grows past the window's height and the page scrolls (`explorer.css:3911-3918`, `SetsWorkspace.jsx:253`). At 1440×800 the card is 863 px high. The guide keeps each card at the window's height under the tabs, each scrolling in its own box ("A concept's sets workspace (A12.16)", line 2066), and so does ADR 0003 Decision 10 (`0003-sets-workspace-tree-view.md:240`). Round 1's Blocking 3 offered two ways inside the card: the form scrolling in the tree's box, or the chooser drawn inline. The fix takes a third, which changes what David approved.
+   - **`gone`.** It now empties once the reads settle (`useWorkspaceChange.js:244-246`). Decision 8 gives the call as `gone.clear(); refreshAll(...)` (ADR `:248`), and Decision 7 says `gone` empties when the switch moves (`:229`).
+   - **Choosers.** A change starting now closes every open chooser and floating panel (`useWorkspaceChange.js:86`, `:221`). No decision says so.
+   - **`ChangeForm.jsx`.** This shared file, used by eleven forms, gains `held`. The Consequences file list (`:296-303`) doesn't name it.
+   - **`madeSet`.** It gains a path for when another change is out (`useWorkspaceChange.js:231-235`).
+
+   **Asked change:**
+   - Write an Amendment 2 to ADR 0004 recording these five, for David to ratify at the next gate, as with Amendment 1.
+   - For the layout, David picks one: keep the growing card as an exception to Decision 10, or one of round 1's two ways that keep the card at the window's height.
+   - If he keeps it, the guide's line 2066 needs the same exception from the design side; engineering doesn't write into `product-team/`.
+
+#### Non-blocking
+
+1. **`src/lib/explorerSetsWorkspace.js:637` and `ChangeFailure.jsx:115`: the panel's title still drops a name's `**`.**
+   - `refusalPanel` builds `title` with `fill`. `SetsList.jsx:133` passes it as a string, which ChangeFailure draws through `boldWords`.
+   - For an element named `Kit**ten`, a refused add titles its panel "Kitten is not added to Cats", with "ten is not added to Cats" in bold. WC22 checks only the sentence.
+   - Optional: give the title as runs (`runsOf` of CH436 or CH134), which ChangeFailure already draws, and add a WC22 check of it.
+2. **`explorer.css:3843`: the comment still puts the lock line "before the bar and the filter".** Optional: "under CH413 and the bar, before the filter".
+3. **`useWorkspaceChange.js:231-235`: `madeSet`'s new path selects the new set without reading the sets and links.**
+   - Under 1024 px, press "Make the set Tabby", then fold the tree before the answer. The unmount frees the busy state.
+   - While create-set is out, add Milo to a set. When create-set answers, `madeSet` only calls `go()`, and the add reads back sets and elements, not links (`:115`).
+   - If the add's sets read began before the set was made, the index lacks the new key. The selection then settles back to the superset, and the address is rewritten (`SetsWorkspace.jsx:124`, `:170-171`). Even if the key is there, `places` stays stale, so the new set has no controls until the links are read again.
+   - Optional: on that path, refresh sets, elements and links, then `go()`, without taking over the change. Add a WC16 case for it.
+4. **`useWorkspaceChange.js:50-55`: in a browser, `keepIn`'s focus move rests on focus being on the page's body.**
+   - `keepIn` runs in an effect after the commit that removed the row (`SetsWorkspace.jsx:147-150`). By then the panel is gone and focus has fallen to the body, so the `closest('.explorer-set-list-under')` branch fires only in the harness.
+   - That gives the right result here. But in Safari, where a click doesn't focus a button, selecting another set while a panel stands also moves focus to the list's title.
+   - Optional: note focus inside the row's under part before the panel goes, or keep this and say so in the comment.
+5. **Non-blocking 11 lives only in the test plan** (`4-sets-workspace-changes.test-plan.md:209`). Optional: a ledger row, so the Architect's question has a home after the story closes.
+6. **Suite time.** Run alone, the page suite took 24.8 s (18.0 s in round 1, with seven cases fewer) and story 3's took 24.3 s (21.1 s, unchanged this round, so part of this is the machine).
+   - Both are over the ~20 s a run should keep, and far under where CI's harness limit fell (52 s locally).
+   - No ask; the gate runner has no per-suite timeout.
+
+`runsOf` repeats `explorerChange.fillRuns` (`explorerChange.js:847-870`). It differs in taking runs for a slot, which it needs for "a, b and c". The ADR keeps `explorerChange.js` untouched, so this is fine. No finding.
+
+#### Harness friction
+
+1. None new. The jsxRender row from round 1 stays open, and non-blocking 4 is one more case of the harness taking a branch a browser doesn't.
+
+### Verdict (round 2)
+
+**CHANGES_REQUESTED**
+
+The four blocking findings and non-blocking 1–10 and 12 are fixed. Non-blocking 7 is partly fixed: the panel's title is left. The browser shows the fixes on a real graph:
+- "Make the set" is held during an add;
+- the form and its chooser are whole at three sizes;
+- the row's buttons share one line;
+- B4's widths hold.
+
+All 107 suites pass. One blocking finding remains: Amendment 2 to ADR 0004. It records the round's five design changes, and David chooses the form's layout. Non-blocking 1–5 are optional, and 6 is an observation.
