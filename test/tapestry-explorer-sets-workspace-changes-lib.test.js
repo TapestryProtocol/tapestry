@@ -78,6 +78,8 @@
  *   CM1  the module exports Decision 1's to 9's functions, names this ADR, and requires nothing of the UI
  *   CL15 (review round 1, non-blocking 7) runsOf; the card's rows, its values line, the toast and the panel as runs,
  *        every name as written though it holds "**" or a backtick
+ *   CL16 (review round 2, non-blocking 1) refusalPanel's titleRuns: CH436's two forms and CH134 as runs, the names as
+ *        written; title stays their string
  *
  * EXPECTED at Test Design: CL1 to CL14 fail at the first missing function (setOwner, addChoices, …); CW1 at the
  * missing CH420; CM1 at the missing exports and the ADR's name.
@@ -634,6 +636,24 @@ test('CL15 [review round 1, non-blocking 7; story 3\'s CL6]: runsOf reads a temp
   const u = refusalPanel('move', { kind: 'unreached' }, { name: ODD, set: 'Cats', conceptName: 'pets' });
   same(u && u.runs, runsOf(w('CH52'), {}), 'refusalPanel: a sentence with no slot as runs');
   assert(!wrong.length, `CL15 (${ADR} Decisions 6 and 7): ${wrong.join('; ')}`);
+});
+
+// ── CL16 (review round 2's non-blocking 1) ──────────────────────────────────────────────────────────────────────
+
+test('CL16 [review round 2, non-blocking 1]: refusalPanel gives its title as runs too, so a name that holds "**" or a backtick stands as written in the panel\'s title', () => {
+  const runsOf = fn('runsOf', 'CL16', 'Decision 6');
+  const refusalPanel = fn('refusalPanel', 'CL16', 'Decision 7');
+  const ODD = 'Ti**ny `cat`';
+  const KIT = 'Kit**ten';
+  const wrong = [];
+  const same = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) wrong.push(`${what}: want ${JSON.stringify(want)}; got ${JSON.stringify(got)}`); };
+  const ctx = { name: ODD, set: KIT, to: 'Cats', conceptName: 'pets' };
+  for (const [kind, tpl] of [['add', w('CH436', 1)], ['take-out', w('CH436', 0)], ['move', w('CH134')]]) {
+    const p = refusalPanel(kind, { kind: 'refused', code: 'same-set' }, ctx);
+    same(p && p.titleRuns, runsOf(tpl, { name: ODD, set: KIT }), `refusalPanel('${kind}').titleRuns: the title as runs, each name as written`);
+    if (!p || typeof p.title !== 'string') wrong.push(`refusalPanel('${kind}').title stays a string; got ${JSON.stringify(p && p.title)}`);
+  }
+  assert(!wrong.length, `CL16 (${ADR} Decision 7): ${wrong.join('; ')}`);
 });
 
 async function run() {

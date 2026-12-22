@@ -239,6 +239,18 @@ Non-blocking 7's fix also reaches two places the finding didn't name:
 
 The CH452 line (`noAddLine`) keeps its string. Only the concept's name goes in it, and story 3 draws that name the same way.
 
+### Review round 2's asks (2026-12-21, David chose "Fix findings first")
+
+Review round 2 found one blocking finding and six non-blocking. Blocking 1 is ADR 0004's Amendment 2, with David's pick on the form's layout: he kept the growing tree card. It needs no case of its own: WC18 already pins the card's class and rules. Non-blocking 2 is a CSS comment, 5 a ledger row and 6 an observation. The rest get a failing case first, in a `test:` commit of their own.
+
+The page suite's harness changes once more. It now keeps `document.activeElement` as a browser does: it is the node `focus()` was last called on, and the page's body once that node's element leaves the tree. `closest('.explorer-set-list-under')` walks the element's ancestors, and every other selector answers null, as before. Before, `activeElement` stayed null, so code that reads it took its "nothing focused" branch in every case.
+
+| Finding | Case | What it pins |
+|---|---|---|
+| Non-blocking 1: the panel's title drops a name's `**` | WC22, CL16 | the panel's title reads "Ti\*\*ny \`cat\` is not added to …" as written; `refusalPanel` gives `titleRuns` (CH436's two forms and CH134 as runs), `title` staying their string |
+| Non-blocking 3: `madeSet`'s path while another change is out | WC16 | under 1024 px, the form folded away while create-set goes and an add starts; once the set is made, the sets, elements and links are read again, and the address selects the new set |
+| Non-blocking 4: `keepIn`'s focus move in a browser | WC17 | focus on the page's body, as after a click that takes no focus, when a new selection drops the panel's row: focus is not moved to the list's title |
+
 ## Edge cases
 
 - [x] A loop and a set outside every walk (CL1); a set below another concept's superset (CL1, CL2, WC1, WC8).
