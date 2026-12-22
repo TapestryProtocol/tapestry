@@ -12,9 +12,17 @@
  *
  * Stack-free. Every expected string is parsed at run time from product-team/guides/tapestry-explorer-design-words.md.
  *
- *   PP1  "Tabs of Whole graph" (L4) holds "Concepts", "Nodes", "Picture" (X172) on all three pages; /explorer/picture
+ *   PP1  "Tabs of Whole graph" (L4) holds "Concepts", "Nodes", "Picture", "Health Audit" (X172) on the first three pages; /explorer/picture
  *        marks "Picture" aria-current="page", pushes history on tab switches, shows K1 head and Picture card with X185,
  *        and sends GET /api/tapestry/graph/picture?pov=everyone
+ *   PP1a the fourth tab, "Health Audit" (X172), opens /explorer/health-audit on its sub-tab "Overview": the tab current,
+ *        K1's head, and a card whose row "Tabs of Health Audit" (L4) holds "Overview", "Node Status" and "JSON Schemas"
+ *        (HA2); each sub-tab opens its own address with "Health Audit" still current, and shows its name and HA1;
+ *        "Overview" alone also shows its plan: HA3, the checks HA4 with HA5 under the fourth, HA6 and the stats HA7;
+ *        "Node Status" alone shows HA8, "JSON Schemas and Property Trees" alone HA10, and "Node Reduction" alone HA9; the sub-tabs are "Overview", "Node Status", "JSON Schemas and Property Trees"
+ *        and "Node Reduction";
+ *        nothing is read
+ *   PP1b the Health Audit's addresses, healthAuditPath and pageOf, for each sub-tab, with and without ?graph=
  *   PP2  reading-size view: focusable scroll region named "Picture of the whole graph" (L8), pairs and lone headers in
  *        answer order, 70-character name cut, internal IS_THE_CONCEPT_FOR lines/labels/targets (RT5), X184 own-concept
  *        button (L24), and fixed DOM order (lines, node cards, line labels, own-concept buttons, line targets)
@@ -55,6 +63,10 @@ const ELLIPSIS = String.fromCharCode(0x2026);
 const CONCEPTS = '/explorer/concepts';
 const NODES = '/explorer/nodes';
 const PICTURE = '/explorer/picture';
+const HEALTH_AUDIT = '/explorer/health-audit';
+const NODE_STATUS = '/explorer/health-audit/node-status';
+const JSON_SCHEMAS = '/explorer/health-audit/json-schemas';
+const NODE_REDUCTION = '/explorer/health-audit/node-reduction';
 
 const PIECES = [
   ['src/lib/explorerPicture.js', path.join(ROOT, 'src/lib/explorerPicture.js')],
@@ -125,6 +137,9 @@ function W() {
     X183: words('X183'),
     X184: words('X184'),
     X185: words('X185')[0],
+    HA1: words('HA1')[0],
+    HA2: words('HA2'),
+    HA3: words('HA3')[0], HA4: words('HA4'), HA5: words('HA5')[0], HA6: words('HA6')[0], HA7: words('HA7'), HA8: words('HA8')[0], HA9: words('HA9')[0], HA10: words('HA10')[0],
     X186: words('X186'),
     X188: words('X188')[0],
     X189: words('X189')[0],
@@ -620,7 +635,7 @@ async function type(p, input, value) {
 
 // ── PP1 to PP8 ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('PP1: "Tabs of Whole graph" (L4) renders "Concepts", "Nodes", "Picture" (X172) on all three pages; /explorer/picture marks "Picture" current, pushes history on tab switches, renders K1 and the Picture card head with X185, and fetches GET /api/tapestry/graph/picture?pov=everyone', async () => {
+test('PP1: "Tabs of Whole graph" (L4) renders "Concepts", "Nodes", "Picture", "Health Audit" (X172) on the first three pages; /explorer/picture marks "Picture" current, pushes history on tab switches, renders K1 and the Picture card head with X185, and fetches GET /api/tapestry/graph/picture?pov=everyone', async () => {
   const w = W();
   await withPicture({}, 'PP1', async (p) => {
     const tree = p.env.tree;
@@ -629,7 +644,7 @@ test('PP1: "Tabs of Whole graph" (L4) renders "Concepts", "Nodes", "Picture" (X1
     const nav = graphTabs(tree);
     const navName = fill(w.L4, { name: w.K1title });
     assert(nav && nav.props['aria-label'] === navName, `nav carries aria-label "${navName}"`);
-    const wantPic = [[w.X172[0], CONCEPTS, null], [w.X172[1], NODES, null], [w.X172[2], PICTURE, 'page']];
+    const wantPic = [[w.X172[0], CONCEPTS, null], [w.X172[1], NODES, null], [w.X172[2], PICTURE, 'page'], [w.X172[3], HEALTH_AUDIT, null]];
     assert(show(tabState(nav)) === show(wantPic), `Picture tab is aria-current="page"; got ${show(tabState(nav))}`);
     assert(hasText(tree, w.X172[2]) && hasText(tree, w.X185), `Picture card shows title "${w.X172[2]}" and X185 "${w.X185}"`);
 
@@ -643,13 +658,13 @@ test('PP1: "Tabs of Whole graph" (L4) renders "Concepts", "Nodes", "Picture" (X1
     assert(p.router.location().pathname === CONCEPTS && p.router.navs.slice(before).some((n) => n.to === CONCEPTS && !n.replace),
       'pressing Concepts pushes browser history');
     const navOnConcepts = graphTabs(p.env.tree);
-    assert(show(tabState(navOnConcepts)) === show([[w.X172[0], CONCEPTS, 'page'], [w.X172[1], NODES, null], [w.X172[2], PICTURE, null]]),
-      'Concepts page draws all three tabs with Concepts current');
+    assert(show(tabState(navOnConcepts)) === show([[w.X172[0], CONCEPTS, 'page'], [w.X172[1], NODES, null], [w.X172[2], PICTURE, null], [w.X172[3], HEALTH_AUDIT, null]]),
+      'Concepts page draws all four tabs with Concepts current');
 
     await press(p, linkNamed(navOnConcepts, w.X172[1]), 'Nodes tab');
     const navOnNodes = graphTabs(p.env.tree);
-    assert(p.router.location().pathname === NODES && show(tabState(navOnNodes)) === show([[w.X172[0], CONCEPTS, null], [w.X172[1], NODES, 'page'], [w.X172[2], PICTURE, null]]),
-      'Nodes page draws all three tabs with Nodes current');
+    assert(p.router.location().pathname === NODES && show(tabState(navOnNodes)) === show([[w.X172[0], CONCEPTS, null], [w.X172[1], NODES, 'page'], [w.X172[2], PICTURE, null], [w.X172[3], HEALTH_AUDIT, null]]),
+      'Nodes page draws all four tabs with Nodes current');
 
     await press(p, linkNamed(navOnNodes, w.X172[2]), 'Picture tab');
     assert(p.router.location().pathname === PICTURE && show(tabState(graphTabs(p.env.tree))) === show(wantPic),
@@ -658,6 +673,68 @@ test('PP1: "Tabs of Whole graph" (L4) renders "Concepts", "Nodes", "Picture" (X1
     await calm(p);
     assert(p.router.location().pathname === NODES, 'Back returns to /explorer/nodes');
   });
+});
+
+test('PP1a: the "Health Audit" tab (X172) opens /explorer/health-audit on "Overview" (HA2) with the tab current and K1\'s head; "Node Status", "JSON Schemas and Property Trees" and "Node Reduction" open their own addresses with "Health Audit" still current, each card showing its name and HA1; nothing is read; Back steps through them to /explorer/picture', async () => {
+  const w = W();
+  const subName = fill(w.L4, { name: w.X172[3] });
+  const subTabs = (tree) => visibleAll(tree, isNav).find((x) => x.props['aria-label'] === subName) || null;
+  const graphWant = (current) => [[w.X172[0], CONCEPTS, null], [w.X172[1], NODES, null], [w.X172[2], PICTURE, null], [w.X172[3], HEALTH_AUDIT, current]];
+  const subWant = (at) => [[w.HA2[0], HEALTH_AUDIT], [w.HA2[1], NODE_STATUS], [w.HA2[2], JSON_SCHEMAS], [w.HA2[3], NODE_REDUCTION]].map(([t, to]) => [t, to, to === at ? 'page' : null]);
+  await withPicture({}, 'PP1a', async (p) => {
+    const healthRoute = p.routes.find((r) => r.path === 'health-audit');
+    assert(healthRoute && (healthRoute.children || []).some((c) => c.index) && ['node-status', 'json-schemas', 'node-reduction'].every((x) => healthRoute.children.some((c) => c.path === x)),
+      'explorerRoutes.jsx holds { path: "health-audit" } with an index child, "node-status", "json-schemas" and "node-reduction"');
+    const callsBefore = p.f.calls.length;
+    const before = p.router.navs.length;
+    await press(p, linkNamed(graphTabs(p.env.tree), w.X172[3]), 'Health Audit tab');
+    assert(p.router.location().pathname === HEALTH_AUDIT && p.router.navs.slice(before).some((n) => n.to === HEALTH_AUDIT && !n.replace),
+      `pressing Health Audit pushes ${HEALTH_AUDIT}; at ${p.router.location().pathname}`);
+
+    for (const [i, at] of [[0, HEALTH_AUDIT], [1, NODE_STATUS], [2, JSON_SCHEMAS], [3, NODE_REDUCTION]]) {
+      if (i > 0) await press(p, linkNamed(subTabs(p.env.tree), w.HA2[i]), `${w.HA2[i]} sub-tab`);
+      const tree = p.env.tree;
+      assert(p.router.location().pathname === at, `the ${w.HA2[i]} sub-tab opens ${at}; at ${p.router.location().pathname}`);
+      assert(show(tabState(graphTabs(tree))) === show(graphWant('page')), `at ${at}, Health Audit is the current graph tab; got ${show(tabState(graphTabs(tree)))}`);
+      const sub = subTabs(tree);
+      assert(sub && show(tabState(sub)) === show(subWant(at)), `at ${at}, the row "${subName}" holds HA2 with ${w.HA2[i]} current; got ${show(sub && tabState(sub))}`);
+      assert(hasText(tree, w.HA2[i]) && hasText(tree, w.HA1), `at ${at}, the card shows "${w.HA2[i]}" and HA1 "${w.HA1}"`);
+      assert(hasText(tree, w.K1kind) && show(h1s(tree)) === show([w.K1title]), `at ${at}, K1 kind line and h1 "${w.K1title}" show`);
+      const plan = [w.HA3, ...w.HA4, w.HA5, w.HA6, ...w.HA7];
+      if (i === 0) {
+        const missing = plan.filter((x) => !hasText(tree, x));
+        assert(plan.length === 15 && missing.length === 0, `Overview shows its plan, HA3 to HA7 (15 strings); missing ${show(missing)}`);
+        const items = visibleAll(tree, (x) => x.type === 'li').map((li) => flat(vtext(li)));
+        const fourth = items.find((t) => t.startsWith(w.HA4[3]));
+        assert(fourth && fourth.includes(w.HA5), `the bullet HA5 stands inside the fourth check's bullet, "${w.HA4[3]}"; got ${show(fourth)}`);
+      } else {
+        assert(plan.every((x) => !hasText(tree, x)), `${w.HA2[i]} shows none of the Overview's plan`);
+      }
+      assert(hasText(tree, w.HA8) === (i === 1), `HA8 shows on Node Status alone; at ${at} it ${hasText(tree, w.HA8) ? 'shows' : 'does not show'}`);
+      assert(hasText(tree, w.HA9) === (i === 3), `HA9 shows on Node Reduction alone; at ${at} it ${hasText(tree, w.HA9) ? 'shows' : 'does not show'}`);
+      assert(hasText(tree, w.HA10) === (i === 2), `HA10 shows on JSON Schemas and Property Trees alone; at ${at} it ${hasText(tree, w.HA10) ? 'shows' : 'does not show'}`);
+    }
+    assert(p.f.calls.length === callsBefore, `the Health Audit reads nothing; got ${show(p.f.calls.slice(callsBefore).map((c) => `${c.method} ${c.url}`))}`);
+
+    for (const back of [JSON_SCHEMAS, NODE_STATUS, HEALTH_AUDIT, PICTURE]) {
+      p.router.back();
+      await calm(p);
+      assert(p.router.location().pathname === back, `Back returns to ${back}; at ${p.router.location().pathname}`);
+    }
+  });
+});
+
+test('PP1b: the Health Audit\'s addresses: healthAuditPath gives /explorer/health-audit for "Overview" and /explorer/health-audit/{part} for the rest, ?graph= kept; pageOf reads each as kind health-audit with its part, and reads an unknown part, or /overview, as no page', () => {
+  const A = require(path.join(ROOT, 'src/lib/explorerAddress.js'));
+  const key = '0a1b2c3d-0000-4000-8000-00000000abcd';
+  assert(show(A.HEALTH_AUDIT_PARTS) === show(['overview', 'node-status', 'json-schemas', 'node-reduction']), `HEALTH_AUDIT_PARTS; got ${show(A.HEALTH_AUDIT_PARTS)}`);
+  const paths = [A.healthAuditPath(), A.healthAuditPath(null, 'overview'), A.healthAuditPath(null, 'node-status'), A.healthAuditPath(null, 'json-schemas'), A.healthAuditPath(null, 'node-reduction'), A.healthAuditPath(null, 'nonsense'), A.healthAuditPath(key, 'node-status')];
+  const wantPaths = [HEALTH_AUDIT, HEALTH_AUDIT, NODE_STATUS, JSON_SCHEMAS, NODE_REDUCTION, HEALTH_AUDIT, `${NODE_STATUS}?graph=${key}`];
+  assert(show(paths) === show(wantPaths), `healthAuditPath; got ${show(paths)}, want ${show(wantPaths)}`);
+  const read = (pathname, search = '') => { const pg = A.pageOf(pathname, search); return [pg.kind, pg.part || null, pg.graph]; };
+  const got = [read(HEALTH_AUDIT), read(NODE_STATUS), read(JSON_SCHEMAS, `?graph=${key}`), read(NODE_REDUCTION), read(`${HEALTH_AUDIT}/overview`), read(`${HEALTH_AUDIT}/nonsense`)];
+  const want = [['health-audit', 'overview', null], ['health-audit', 'node-status', null], ['health-audit', 'json-schemas', key], ['health-audit', 'node-reduction', null], [null, null, null], [null, null, null]];
+  assert(show(got) === show(want), `pageOf; got ${show(got)}, want ${show(want)}`);
 });
 
 test('PP2: reading-size view draws focusable scroll region "Picture of the whole graph" (L8), pairs and lone headers in A to Z order, 70-character name cut, internal IS_THE_CONCEPT_FOR lines (RT5), X184 button (L24), and fixed host DOM order', async () => {

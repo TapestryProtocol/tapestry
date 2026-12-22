@@ -430,7 +430,7 @@ test('TAP-UI-1: Tapestry Concepts page shows K2 head, tabs, member concepts, cou
     const navs = all(app.env.tree, (n) => n.type === 'nav' && n.props && n.props.className === 'explorer-tabs');
     assert(navs.length === 1 && navs[0].props['aria-label'] === 'Tabs of physics', `L4 aria-label: ${show(navs[0] && navs[0].props)}`);
     const tabTexts = all(navs[0], (n) => n.type === 'a').map((a) => flat(text(a)));
-    assert(show(tabTexts) === show(['Concepts', 'Nodes', 'Picture']), `only 3 tabs: ${show(tabTexts)}`);
+    assert(show(tabTexts) === show(['Concepts', 'Nodes', 'Picture', 'Health Audit']), `only 4 tabs: ${show(tabTexts)}`);
 
     await go(app, `/explorer/concepts?graph=${kEmpty}`);
     const emptyOut = flat(text(app.env.tree));

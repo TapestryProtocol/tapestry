@@ -7,6 +7,11 @@
  *   CONCEPTS_PATH        the Concepts table: /explorer/concepts
  *   NODES_PATH           the Nodes table: /explorer/nodes
  *   PICTURE_PATH         the Picture tab: /explorer/picture
+ *   HEALTH_AUDIT_PATH    the Health Audit tab, a placeholder for now: /explorer/health-audit
+ *   HEALTH_AUDIT_PARTS   its sub-tabs, in order: overview, node-status, json-schemas ("JSON Schemas and Property
+ *                        Trees"), node-reduction
+ *   healthAuditPath(graphKey, part)  /explorer/health-audit for overview (or no part), /explorer/health-audit/{part}
+ *                        for the rest, ?graph= kept as the graph's other tabs keep it
  *   TABS                 a concept page's tabs, in order: overview, elements, sets, properties, core, relationships
  *   conceptPath(key, tab)  /explorer/concept/{key} for overview (or no tab), /explorer/concept/{key}/{tab} for the rest
  *   tabOf(segment)       the tab an address's last segment names: overview for none, the tab for any other entry of
@@ -29,8 +34,9 @@
  *   readRoute(text)      the steps, or null for no route: an absent or empty text, or one with a part of none of the forms
  *   writeRoute(steps)    the steps joined by "."
  *   pageOf(pathname, search)  the page an address names: { kind, key, tab, from, route }, kind concepts, nodes,
- *                        picture, concept, node or null; tab a concept page's (overview when the path names none);
- *                        from a word page's; route read by readRoute. The graph's three tabs carry no route (picture:
+ *                        picture, health-audit, concept, node or null; tab a concept page's (overview when the path names none);
+ *                        from a word page's; part a Health Audit page's (overview when the path names none);
+ *                        route read by readRoute. The graph's three tabs carry no route (picture:
  *                        ADR tapestry-explorer-connections/0001 Amendment 3). A node page also carries
  *                        advanced: advancedOf(search).
  *
@@ -97,6 +103,8 @@ function conceptPicturePath(key, view = 'main', search = '') {
 const RELATIONSHIP_PATH = '/explorer/relationship';
 const NODES_PATH = '/explorer/nodes';
 const PICTURE_PATH = '/explorer/picture';
+const HEALTH_AUDIT_PATH = '/explorer/health-audit';
+const HEALTH_AUDIT_PARTS = ['overview', 'node-status', 'json-schemas', 'node-reduction'];
 const SEARCH_PATH = '/explorer/search';
 
 function graphOf(search) {
@@ -120,6 +128,10 @@ function withGraph(url, graphKey) {
 const conceptsPath = (graphKey = null) => withGraph(CONCEPTS_PATH, graphKey);
 const nodesPath = (graphKey = null) => withGraph(NODES_PATH, graphKey);
 const picturePath = (graphKey = null) => withGraph(PICTURE_PATH, graphKey);
+function healthAuditPath(graphKey = null, part = 'overview') {
+  const sub = part !== 'overview' && HEALTH_AUDIT_PARTS.includes(part) ? `/${part}` : '';
+  return withGraph(`${HEALTH_AUDIT_PATH}${sub}`, graphKey);
+}
 
 function searchPath(q, page = 1, graphKey = null) {
   const params = new URLSearchParams();
@@ -216,6 +228,10 @@ function pageOf(pathname, search) {
   if (segs.length === 2 && segs[1] === 'concepts') return { ...page, kind: 'concepts' };
   if (segs.length === 2 && segs[1] === 'nodes') return { ...page, kind: 'nodes' };
   if (segs.length === 2 && segs[1] === 'picture') return { ...page, kind: 'picture' };
+  if (segs.length === 2 && segs[1] === 'health-audit') return { ...page, kind: 'health-audit', part: 'overview' };
+  if (segs.length === 3 && segs[1] === 'health-audit' && segs[2] !== 'overview' && HEALTH_AUDIT_PARTS.includes(segs[2])) {
+    return { ...page, kind: 'health-audit', part: segs[2] };
+  }
   if (segs.length === 2 && segs[1] === 'search') {
     const rawPage = Number(params.get('page'));
     return {
@@ -316,4 +332,4 @@ function nodeAddressOf(pathname) {
   return { form: 'none', held };
 }
 
-module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, HEALTH_AUDIT_PATH, HEALTH_AUDIT_PARTS, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, healthAuditPath, TABLE_STEPS, readRoute, writeRoute, pageOf };
