@@ -1,6 +1,6 @@
 # Story 6: A body over the cap always gets its 413, never a reset
 
-**Status:** Draft
+**Status:** Approved
 **Created:** 2026-12-22
 **Type:** Bug
 **Strictness:** Standard. Architecture skipped as obvious; see § Fix shape.
@@ -68,7 +68,7 @@ None. This is the MCP client's HTTP transport, in `clients/mcp/`. No concept-gra
 
 ## Open questions
 
-- **The bound.** 10 s is proposed. Confirm it at this gate, or name another figure.
+- None. The bound, 10 s, was approved with the story on 2026-12-22.
 
 ## Linked artifacts
 
