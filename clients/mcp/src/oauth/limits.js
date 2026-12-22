@@ -356,8 +356,10 @@ export function createRateLimiter(
 ) {
   const bloomSalt = crypto.randomBytes(16);
   const routes = new Map();
-  for (const route of LIMITED_ROUTES) {
+  const routeNames = new Set([...LIMITED_ROUTES, ...Object.keys(perMinute || {})]);
+  for (const route of routeNames) {
     const capacity = perMinute[route];
+    if (typeof capacity !== 'number' || !Number.isFinite(capacity) || capacity <= 0) continue;
     routes.set(route, {
       name: route,
       capacity,

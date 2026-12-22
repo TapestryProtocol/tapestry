@@ -1,19 +1,15 @@
 /**
- * The consent page and its signature (ADR mcp-server/0003 Decisions 3 and 4).
+ * The consent page and its signature (ADR mcp-server/0003 Decisions 3 and 4; ADR mcp-server/0007).
  *
  * Approval is an HTTP request signed the NIP-98 way: the page posts the authorization request's fields as a JSON body
  * and sends, in `Authorization: Nostr <base64>`, a kind 27235 event whose tags bind it to this server's authorize URL
  * (`u`), to POST (`method`) and to the SHA-256 of that exact body (`payload`). The body carries the request id, a
- * fresh single-use challenge, the client id, the redirect URI, the scope and the resource, so one signature approves
- * one request for one client and one redirect, on this server only. The event's content says in words what is
- * granted, so the signer's own prompt shows it, and the server checks it against the text it rendered.
+ * fresh single-use challenge, the client id, the redirect URI, the scope, the resource and (when writing is offered)
+ * the explicit `approved_writes` choice (`off` or `phase-1`). The event's content says in plain words what is allowed,
+ * so the extension's own prompt shows it, and the server checks it against the exact text for that choice.
  *
- * Such an event carries no `challenge` tag, and one that does is refused, so it is never the same shape as a sign-in
- * event for the instance, in either direction. The time window is NIP-98's: 60 seconds either side.
- *
- * The approval POST also needs the page's own origin in `Origin`, a paired-browser cookie matching the pending request
- * (pairing.js, ADR mcp-server/0006 — which closes server-side approval relays), and a per-request CSRF token sent
- * twice, in the body and in a SameSite=Strict HttpOnly cookie (`__Host-` with `Path=/` and `Secure` on https).
+ * Human-facing page text avoids protocol jargon ("nostr", "key", "sign", "grant", "scope", "concept") wherever a
+ * plain word exists (ADR mcp-server/0007).
  *
  * Loads nostr-tools/pure from clients/cli so clients/mcp adds no duplicate crypto dependencies.
  */
@@ -73,7 +69,7 @@ export function sanitizeClientNameForDisplay(raw) {
 }
 
 /**
- * Sanitize a client name for inclusion in the signed NIP-98 grant text: drop controls, bidi overrides and
+ * Sanitize a client name for inclusion in the signed NIP-98 text: drop controls, bidi overrides and
  * double quotes so an unverified name cannot break out of quotes or spoof another clause, and cap at 60 characters.
  */
 export function sanitizeClientNameForConsent(raw) {
@@ -82,44 +78,86 @@ export function sanitizeClientNameForConsent(raw) {
   return truncated || 'MCP Client';
 }
 
-/** The words the signer is asked to sign; also shown on the page. Redirect URI comes first. */
-export function describeGrant({ clientName, cimdHost, redirectUri, instanceOrigin, issuer, toolCount, challenge }) {
+/** The plain words the person is asked to confirm; also shown on the page. Redirect URI comes first. */
+export function describeGrant({
+  clientName,
+  cimdHost,
+  redirectUri,
+  instanceOrigin,
+  issuer,
+  toolCount,
+  writeToolCount = 0,
+  challenge,
+  writes = 'off',
+}) {
   const safeName = sanitizeClientNameForConsent(clientName);
   const who = cimdHost
     ? `"${safeName}" (name not verified; client document at ${cimdHost})`
     : `"${safeName}" (name not verified)`;
+  if (writes === 'phase-1') {
+    const total = Number(toolCount || 0) + Number(writeToolCount || 0);
+    const tools = `${total} tool${total === 1 ? '' : 's'}`;
+    return `Send access to ${describeRedirect(redirectUri).uri}. `
+      + `Allow ${who} to read your Tapestry notes and add new items, links, and categories `
+      + `(without changing or removing anything already there) at ${instanceOrigin}, through ${tools}`
+      + ` of the assistant bridge at ${issuer}. Request ${String(challenge).slice(0, 8)}.`;
+  }
   const tools = `${toolCount} tool${toolCount === 1 ? '' : 's'}`;
   return `Send access to ${describeRedirect(redirectUri).uri}. `
-    + `Allow ${who} to read the Tapestry graph at ${instanceOrigin}, read only, through ${tools}`
-    + ` of the MCP server at ${issuer}. Request ${String(challenge).slice(0, 8)}.`;
+    + `Allow ${who} to read your Tapestry notes at ${instanceOrigin}, read only, through ${tools}`
+    + ` of the assistant bridge at ${issuer}. Request ${String(challenge).slice(0, 8)}.`;
 }
 
 export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
   const redirect = describeRedirect(entry.redirectUri);
   const loopbackNotice = redirect.loopback
-    ? '<p class="warn">This client sends you back to an address on this computer. Approve only if you started the client here yourself.</p>'
+    ? '<p class="warn">This assistant sends you back to an address on this computer. Approve only if you started the assistant here yourself.</p>'
     : '';
+  const offersPhase1 = entry.offeredWrites === 'phase-1';
+  const readCount = Number(entry.toolCount || 0);
+  const writeCount = Number(entry.writeToolCount || 0);
+  const contentByMode = entry.contentByMode || { off: entry.content };
+
+  const baseBody = {
+    request_id: entry.requestId,
+    decision: 'approve',
+    csrf: entry.csrf,
+    challenge: entry.challenge,
+    client_id: entry.clientId,
+    redirect_uri: entry.redirectUri,
+    scope: entry.scope,
+    resource: entry.resource,
+  };
   const data = {
     url: `${issuer}/oauth/authorize`,
-    content: entry.content,
-    body: {
-      request_id: entry.requestId,
-      decision: 'approve',
-      csrf: entry.csrf,
-      challenge: entry.challenge,
-      client_id: entry.clientId,
-      redirect_uri: entry.redirectUri,
-      scope: entry.scope,
-      resource: entry.resource,
-    },
+    content: contentByMode.off,
+    ...(offersPhase1 ? { contentByMode } : {}),
+    body: baseBody,
   };
+
+  const heading = offersPhase1
+    ? 'Approve access to your Tapestry notes'
+    : 'Approve read-only access to your Tapestry notes';
+
+  const accessHtml = offersPhase1
+    ? `Read your notes through <strong>${escapeHtml(readCount)}</strong> tool${readCount === 1 ? '' : 's'}.`
+    : `Read only, through <strong>${escapeHtml(readCount)}</strong> tool${readCount === 1 ? '' : 's'}. Cannot add, change, or remove anything.`;
+
+  const writeOptInHtml = offersPhase1
+    ? `<div class="optin">
+      <label class="optin-label" for="allow-writes">
+        <input type="checkbox" id="allow-writes" name="allow_writes" />
+        <span><strong>Also allow adding new notes, links, and categories</strong> (${escapeHtml(writeCount)} extra tool${writeCount === 1 ? '' : 's'}). Leave unchecked for reading only. Nothing already in your notes can be changed or removed.</span>
+      </label>
+    </div>`
+    : '';
 
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Approve access to your Tapestry graph</title>
+  <title>Approve access to your Tapestry notes</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; max-width: 38rem; margin: 3rem auto; padding: 0 1.25rem; color: #111; line-height: 1.5; }
     .card { border: 1px solid #d4d4d8; border-radius: 10px; padding: 1.5rem; }
@@ -129,6 +167,9 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
     code { font-family: ui-monospace, SFMono-Regular, monospace; }
     .unverified { color: #b45309; font-weight: 600; }
     .warn { background: #fef3c7; border: 1px solid #f59e0b; padding: 0.75rem; border-radius: 6px; font-size: 0.9rem; }
+    .optin { background: #f4f4f5; border: 1px solid #a1a1aa; padding: 0.85rem; border-radius: 6px; margin-top: 1rem; font-size: 0.92rem; }
+    .optin-label { display: flex; gap: 0.6rem; align-items: flex-start; cursor: pointer; }
+    .optin-label input { margin-top: 0.25rem; }
     .err { color: #b91c1c; font-weight: 600; min-height: 1.25rem; margin-top: 0.75rem; }
     .actions { display: flex; gap: 0.75rem; margin-top: 1.25rem; }
     button { padding: 0.6rem 1.1rem; border-radius: 6px; border: 1px solid #27272a; cursor: pointer; font-size: 0.95rem; }
@@ -139,23 +180,24 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
 </head>
 <body>
   <div class="card">
-    <h1>Approve read-only access to your Tapestry graph</h1>
-    <p class="warn" id="self-initiated-warning">Approve only if you started this sign-in yourself just now in your own MCP client. If a link or another website brought you here, press Deny.</p>
+    <h1>${heading}</h1>
+    <p class="warn" id="self-initiated-warning">Approve only if you started this connection yourself just now in your own assistant. If a link or another website brought you here, press Deny.</p>
     <dl>
-      <dt>Client</dt>
+      <dt>Assistant</dt>
       <dd><strong>${escapeHtml(sanitizeClientNameForDisplay(entry.clientName))}</strong> <span class="unverified">(name given by the client, not verified)</span></dd>
       <dd><code>${escapeHtml(entry.clientId)}</code></dd>
-      <dt>Graph</dt><dd><code>${escapeHtml(instanceOrigin)}</code></dd>
-      <dt>Access</dt><dd>Read only, through <strong>${escapeHtml(entry.toolCount)}</strong> tool${entry.toolCount === 1 ? '' : 's'}. No writes.</dd>
+      <dt>Notes at</dt><dd><code>${escapeHtml(instanceOrigin)}</code></dd>
+      <dt>Access</dt><dd>${accessHtml}</dd>
       <dt>Sends you back to</dt><dd><code>${escapeHtml(redirect.uri)}</code></dd>
       <dd>Host: <code>${escapeHtml(redirect.where)}</code></dd>
-      <dt>MCP server</dt><dd><code>${escapeHtml(issuer)}</code></dd>
+      <dt>Bridge</dt><dd><code>${escapeHtml(issuer)}</code></dd>
     </dl>
+    ${writeOptInHtml}
     ${loopbackNotice}
-    <p>Your Nostr extension will ask you to sign these words:</p>
-    <p><code id="grant-text">${escapeHtml(entry.content)}</code></p>
+    <p>Your browser extension will ask you to confirm these words:</p>
+    <p><code id="grant-text">${escapeHtml(contentByMode.off)}</code></p>
     <div class="actions">
-      <button type="button" id="approve-btn" class="primary" disabled>Sign and approve</button>
+      <button type="button" id="approve-btn" class="primary" disabled>Approve</button>
       <button type="button" id="deny-btn" class="secondary">Deny</button>
     </div>
     <div id="status" class="err" role="alert"></div>
@@ -166,8 +208,26 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
       const data = JSON.parse(document.getElementById('consent-data').textContent);
       const statusEl = document.getElementById('status');
       const approveBtn = document.getElementById('approve-btn');
+      const allowWritesEl = document.getElementById('allow-writes');
+      const grantTextEl = document.getElementById('grant-text');
       const delayMs = ${APPROVE_BUTTON_DELAY_MS};
       let armTimer = null;
+
+      function currentMode() {
+        return allowWritesEl && allowWritesEl.checked ? 'phase-1' : 'off';
+      }
+
+      function currentContent() {
+        const mode = currentMode();
+        if (data.contentByMode && data.contentByMode[mode]) return data.contentByMode[mode];
+        return data.content;
+      }
+
+      function currentBody() {
+        const mode = currentMode();
+        if (data.contentByMode) return { ...data.body, approved_writes: mode };
+        return data.body;
+      }
 
       function disarmApprove() {
         if (armTimer) { clearTimeout(armTimer); armTimer = null; }
@@ -188,6 +248,12 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
         }, delayMs);
       }
 
+      if (allowWritesEl) {
+        allowWritesEl.addEventListener('change', () => {
+          grantTextEl.textContent = currentContent();
+        });
+      }
+
       document.addEventListener('visibilitychange', armApproveIfActive);
       window.addEventListener('focus', armApproveIfActive);
       window.addEventListener('blur', disarmApprove);
@@ -205,26 +271,26 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
         const res = await fetch(data.url, { method: 'POST', headers, body, credentials: 'same-origin' });
         const out = await res.json().catch(() => ({}));
         if (res.ok && out.redirect_to) { window.location.assign(out.redirect_to); return; }
-        statusEl.textContent = out.error_description || out.error || ('Authorization failed (' + res.status + ')');
+        statusEl.textContent = out.error_description || out.error || ('Approval failed (' + res.status + ')');
       }
 
       approveBtn.addEventListener('click', async () => {
         if (!window.nostr || typeof window.nostr.signEvent !== 'function') {
-          statusEl.textContent = 'No Nostr browser extension found (NIP-07).';
+          statusEl.textContent = 'No browser approval extension found.';
           return;
         }
         try {
-          const body = JSON.stringify(data.body);
+          const body = JSON.stringify(currentBody());
           const event = await window.nostr.signEvent({
             kind: ${CONSENT_EVENT_KIND},
             created_at: Math.floor(Date.now() / 1000),
             tags: [['u', data.url], ['method', 'POST'], ['payload', await sha256Hex(body)]],
-            content: data.content,
+            content: currentContent(),
           });
           const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(event))));
           await post(body, 'Nostr ' + b64);
         } catch (err) {
-          statusEl.textContent = (err && err.message) ? err.message : 'Signing cancelled or failed.';
+          statusEl.textContent = (err && err.message) ? err.message : 'Approval was cancelled or failed.';
         }
       });
 
@@ -291,15 +357,27 @@ export function createConsentManager({ store, allowedPubkeys, issuer, challengeT
     const requestId = randomHex(24);
     const challenge = randomHex(32);
     const csrf = randomHex(24);
+    const offeredWrites = params.offeredWrites === 'phase-1' ? 'phase-1' : 'off';
+    const writeToolCount = Number(params.writeToolCount || 0);
+    const contentOff = describeGrant({ ...params, writeToolCount: 0, issuer, challenge, writes: 'off' });
+    const contentByMode = offeredWrites === 'phase-1'
+      ? {
+          off: contentOff,
+          'phase-1': describeGrant({ ...params, writeToolCount, issuer, challenge, writes: 'phase-1' }),
+        }
+      : { off: contentOff };
     const entry = {
       ...params,
+      offeredWrites,
+      writeToolCount,
       requestId,
       challenge,
       csrf,
       createdAt: now,
       expiresAt: now + challengeTtlMs,
+      content: contentOff,
+      contentByMode,
     };
-    entry.content = describeGrant({ ...params, issuer, challenge });
     await store.savePending(requestId, entry);
     return entry;
   }
@@ -354,7 +432,18 @@ export function createConsentManager({ store, allowedPubkeys, issuer, challengeT
     if (!payload || !timingSafeEqualStr(payload.toLowerCase(), sha256Hex(rawBody))) {
       return refuse('The approval event does not match the posted request.');
     }
-    if (event.content !== entry.content) return refuse('The approval event does not carry the words shown on the page.');
+
+    const rawApprovedWrites = body.approved_writes === undefined ? 'off' : body.approved_writes;
+    if (rawApprovedWrites !== 'off' && rawApprovedWrites !== 'phase-1') {
+      return refuse('approved_writes must be "off" or "phase-1".');
+    }
+    if (rawApprovedWrites === 'phase-1' && entry.offeredWrites !== 'phase-1') {
+      return refuse('Writing was not offered on this approval page.');
+    }
+    const expectedContent = (entry.contentByMode && entry.contentByMode[rawApprovedWrites]) || entry.content;
+    if (event.content !== expectedContent) {
+      return refuse('The approval event does not carry the words shown on the page.');
+    }
 
     const nowSec = Math.floor(Date.now() / 1000);
     if (!Number.isInteger(event.created_at) || Math.abs(nowSec - event.created_at) > CONSENT_EVENT_MAX_SKEW_SEC) {
@@ -382,7 +471,7 @@ export function createConsentManager({ store, allowedPubkeys, issuer, challengeT
     if (!isConsentPubkeyAllowed(event.pubkey, allowedPubkeys)) {
       return refuse('This Nostr key is not allowed to authorize access to this server.', 403, 'access_denied');
     }
-    return { ok: true, pubkey: event.pubkey };
+    return { ok: true, pubkey: event.pubkey, approvedWrites: rawApprovedWrites };
   }
 
   return { createPendingRequest, takeForDecision, verifyApproval };

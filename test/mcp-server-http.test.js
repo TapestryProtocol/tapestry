@@ -172,6 +172,7 @@ module.exports = {
   inputs: {
     concept: { schema: { type: 'string' }, required: true, description: 'Concept key' },
     name: { schema: { type: 'string' }, required: true, description: 'Element name' },
+    tolerate: { schema: { type: 'boolean', default: false }, description: 'Tolerate misfits' },
   },
   result: { description: 'Created element', schema: { type: 'object' } },
   refusals: [],
@@ -179,7 +180,24 @@ module.exports = {
   async run(inputs) {
     globalThis.__opsRuns = globalThis.__opsRuns || {};
     globalThis.__opsRuns['graph create-element'] = (globalThis.__opsRuns['graph create-element'] || 0) + 1;
-    return { outcome: 'created', concept: inputs.concept, name: inputs.name };
+    return { outcome: 'created', concept: inputs.concept, name: inputs.name, change: { id: 'chg-el-' + globalThis.__opsRuns['graph create-element'], at: new Date().toISOString() } };
+  },
+};`,
+    'graph/create-concept.js': `'use strict';
+module.exports = {
+  group: 'graph', name: 'create-concept', kind: 'write', access: 'owner-and-admins',
+  summary: 'Create a concept (fixture)',
+  description: 'Fixture phase-1 create-concept.',
+  inputs: {
+    name: { schema: { type: 'string' }, required: true, description: 'Concept name' },
+  },
+  result: { description: 'Created concept', schema: { type: 'object' } },
+  refusals: [],
+  repeatKey: ['name'],
+  async run(inputs) {
+    globalThis.__opsRuns = globalThis.__opsRuns || {};
+    globalThis.__opsRuns['graph create-concept'] = (globalThis.__opsRuns['graph create-concept'] || 0) + 1;
+    return { outcome: 'created', name: inputs.name, change: { id: 'chg-concept-' + globalThis.__opsRuns['graph create-concept'], at: new Date().toISOString() } };
   },
 };`,
     'graph/add-relationship.js': `'use strict';
@@ -629,9 +647,16 @@ async function openConsent(authUrl, { pairCookie, headers = {} } = {}) {
  * prepared event as is.
  */
 async function approveConsent(origin, page, key, opts = {}) {
-  const body = JSON.stringify({ ...page.data.body, ...(opts.body || {}) });
+  const extraBody = { ...(opts.body || {}) };
+  if (opts.approvedWrites !== undefined && extraBody.approved_writes === undefined) {
+    extraBody.approved_writes = opts.approvedWrites;
+  }
+  const body = JSON.stringify({ ...page.data.body, ...extraBody });
   const signedBody = opts.signedBody !== undefined ? opts.signedBody : body;
-  const event = opts.rawEvent || signApproval(key, { url: page.data.url, body: signedBody, content: page.data.content }, opts.event || {});
+  const chosenContent = (opts.approvedWrites && page.data.contentByMode && page.data.contentByMode[opts.approvedWrites])
+    ? page.data.contentByMode[opts.approvedWrites]
+    : page.data.content;
+  const event = opts.rawEvent || signApproval(key, { url: page.data.url, body: signedBody, content: chosenContent }, opts.event || {});
   const pairCookie = opts.pairCookie !== undefined ? opts.pairCookie : page.pairCookie;
   const headers = {
     'Content-Type': 'application/json',
@@ -755,6 +780,7 @@ async function directAuthorizeAndExchange(origin, {
   signerKey = OWNER,
   stateParam = randHex(12),
   pairCookie = '',
+  approvedWrites = undefined,
 }) {
   const verifier = crypto.randomBytes(32).toString('base64url');
   const challenge = sha256B64u(verifier);
@@ -774,7 +800,7 @@ async function directAuthorizeAndExchange(origin, {
   const parsed = page;
   assert(parsed.requestId && parsed.challenge, `consent page must expose request_id and challenge; html=${html.slice(0, 400)}`);
 
-  const approved = await approveConsent(origin, page, signerKey);
+  const approved = await approveConsent(origin, page, signerKey, approvedWrites !== undefined ? { approvedWrites } : {});
   const signedEvent = approved.event;
   assert(approved.status === 200, `expected 200 approve response; got ${approved.status}: ${approved.text}`);
   const approveBody = approved.json;
@@ -1130,19 +1156,17 @@ test('F2: full end-to-end flow with @modelcontextprotocol/client via HTTPS Clien
   }
 });
 
-test('F3: writes over HTTP are refused at start-up, naming the open decision, and the HTTP server offers reads only (AC1; ADR 0003 owner decisions)', async () => {
-  for (const phase of ['phase-1', 'phase-2']) {
-    const r = await spawnMcpExpectExit({
-      TAPESTRY_INSTANCE: INST.url,
-      TAPESTRY_HOME: newHome(),
-      TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
-      TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
-      TAPESTRY_MCP_WRITES: phase,
-    });
-    assert(r.code === 2 && new RegExp(`TAPESTRY_MCP_WRITES=${phase} is refused over HTTP`).test(r.stderr) && /Decisions for the owner/.test(r.stderr),
-      `writes=${phase} over HTTP must stop the server naming the open decision; got ${show(r)}`);
-    assert(!/listening on/.test(r.stderr), 'must stop before it listens');
-  }
+test('F3: phase-2 writes over HTTP are refused at start-up, and off/unset HTTP servers offer reads only (AC1; ADR 0003, ADR 0007)', async () => {
+  const r = await spawnMcpExpectExit({
+    TAPESTRY_INSTANCE: INST.url,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+    TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+    TAPESTRY_MCP_WRITES: 'phase-2',
+  });
+  assert(r.code === 2 && /TAPESTRY_MCP_WRITES=phase-2 is refused over HTTP/.test(r.stderr) && /Decisions for the owner/.test(r.stderr),
+    `writes=phase-2 over HTTP must stop the server naming the open decision; got ${show(r)}`);
+  assert(!/listening on/.test(r.stderr), 'must stop before it listens');
   const off = await startMcpHttp({
     TAPESTRY_INSTANCE: INST.url,
     TAPESTRY_HOME: newHome(),
@@ -1901,7 +1925,8 @@ test('A4: every HTTP start-up setting the server cannot use stops it before it l
     ['a port in exponent form', { TAPESTRY_MCP_PORT: '1e3' }, null, /TAPESTRY_MCP_PORT must be an integer between 0 and 65535/],
     ['a port in hex', { TAPESTRY_MCP_PORT: '0x50' }, null, /TAPESTRY_MCP_PORT must be an integer between 0 and 65535/],
     ['a boolean that is neither', { TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA: 'maybe' }, null, /Invalid boolean value 'maybe'/],
-    ['writes over HTTP', { TAPESTRY_MCP_WRITES: 'phase-1' }, null, /TAPESTRY_MCP_WRITES=phase-1 is refused over HTTP/],
+    ['phase-2 writes over HTTP', { TAPESTRY_MCP_WRITES: 'phase-2' }, null, /TAPESTRY_MCP_WRITES=phase-2 is refused over HTTP/],
+    ['a zero write rate limit', { TAPESTRY_MCP_WRITE_RATE_LIMIT: '0' }, null, /TAPESTRY_MCP_WRITE_RATE_LIMIT must be a whole number of at least 1/],
     ['a public URL with no redirect allowlist', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com' }, null, /requires TAPESTRY_MCP_ALLOWED_REDIRECT_URIS/],
     ['a redirect allowlist entry that is no redirect', { TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'javascript:alert(1)' }, null, /invalid redirect URI/],
     ['a rate limit for no route', { TAPESTRY_MCP_RATE_LIMITS: 'everything=5' }, null, /TAPESTRY_MCP_RATE_LIMITS: unknown route 'everything'/],
@@ -1973,15 +1998,15 @@ test('C1: the consent page says what is granted (graph, read only, tool count), 
     assert(html.includes('&lt;img src=x onerror=alert(1)&gt;'), 'the escaped name must be shown');
     assert(/name given by the client, not verified/.test(html), 'the page must mark the name as not verified');
     assert(html.includes(INST.url), 'the page must name the graph (the instance)');
-    assert(/Read only, through <strong>1<\/strong> tool\. No writes\./.test(html), `the page must say read only and the tool count; got ${html.match(/Access<\/dt><dd>[^<]*<strong>[^<]*<\/strong>[^<]*/)}`);
+    assert(/Read only, through <strong>1<\/strong> tool\. Cannot add, change, or remove anything\./.test(html), `the page must say read only and the tool count in plain words; got ${html.match(/Access<\/dt><dd>[\s\S]*?<\/dd>/)}`);
     assert(html.includes('<dt>Sends you back to</dt><dd><code>https://xn--clude-jua.ai/cb</code></dd>') && html.includes('Host: <code>xn--clude-jua.ai</code>'), 'the redirect must be shown whole in its own row, host in punycode');
     assert(/name not verified/.test(data.content) && data.content.includes('read only') && data.content.includes('1 tool ')
       && data.content.includes(INST.url) && data.content.includes('https://xn--clude-jua.ai/cb') && data.content.includes(mcp.origin),
       `the words to sign must say all of it; got ${show(data.content)}`);
     const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    assert(html.includes(`<code id="grant-text">${esc(data.content)}</code>`), 'the page must show the exact words the signer is asked to sign');
-    assert(/Approve only if you started this sign-in yourself just now/i.test(html) && /press Deny/i.test(html),
-      'the consent page must plainly warn to approve only a self-initiated sign-in started just now');
+    assert(html.includes(`<code id="grant-text">${esc(data.content)}</code>`), 'the page must show the exact words the signer is asked to confirm');
+    assert(/Approve only if you started this connection yourself just now/i.test(html) && /press Deny/i.test(html),
+      'the consent page must plainly warn to approve only a self-initiated connection started just now');
     const warnMatch = html.match(/<p[^>]*id="self-initiated-warning"[^>]*>([\s\S]*?)<\/p>/);
     assert(warnMatch && !/opened at|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/i.test(warnMatch[1]),
       `consent warning must not show a page-render timestamp as sign-in start time; got ${show(warnMatch && warnMatch[1])}`);
@@ -4759,6 +4784,760 @@ test('SF3: trusted proxy setting isolates callers behind X-Forwarded-For and ign
     await trustedSrv.close();
     await wrongProxySrv.close();
     await defaultSrv.close();
+  }
+});
+
+// ── Phase 1 writes over HTTP (ADR mcp-server/0007) ───────────────────────────────────────────────────────────────
+
+function parseSseOrJson(text) {
+  const trimmed = String(text || '').trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try { return JSON.parse(trimmed); } catch { return null; }
+  }
+  const lines = trimmed.split('\n').filter((l) => l.startsWith('data:'));
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    try { return JSON.parse(lines[i].slice('data:'.length).trim()); } catch { /* next */ }
+  }
+  return null;
+}
+
+async function mcpRpc(mcp, token, method, params = {}, id = 1) {
+  const res = await fetch(mcp.mcpUrl, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
+  });
+  const text = await res.text();
+  return { status: res.status, text, rpc: parseSseOrJson(text) };
+}
+
+function parseToolResult(rpc) {
+  const result = rpc && rpc.result ? rpc.result : null;
+  const contentText = result && Array.isArray(result.content) && result.content[0] ? result.content[0].text : '';
+  let json = null;
+  try { json = JSON.parse(contentText); } catch { /* plain text */ }
+  return { isError: Boolean(result && result.isError), text: contentText, json };
+}
+
+function runGrantsCli(args, env = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [BIN, 'grants', ...args], {
+      cwd: MCP_DIR,
+      env: cleanEnv(env),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { err += d; });
+    const t = setTimeout(() => child.kill('SIGKILL'), 15000);
+    child.on('close', (code) => { clearTimeout(t); resolve({ code, out, err }); });
+  });
+}
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.once('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address();
+      srv.close(() => resolve(port));
+    });
+  });
+}
+
+function runWritesCli(args, env = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [BIN, 'writes', ...args], {
+      cwd: MCP_DIR,
+      env: cleanEnv(env),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { err += d; });
+    const t = setTimeout(() => child.kill('SIGKILL'), 15000);
+    child.on('close', (code) => { clearTimeout(t); resolve({ code, out, err }); });
+  });
+}
+
+async function startRealGraphInstance(owner, admin, stateFile) {
+  const dir = tmp('tapestry-mcp-real-graph-');
+  const recordFile = path.join(dir, 'requests.jsonl');
+  fs.writeFileSync(recordFile, '');
+  const specFile = path.join(dir, 'spec.json');
+  fs.writeFileSync(specFile, JSON.stringify({
+    root: ROOT,
+    catalogDir: REAL_CATALOG,
+    recordFile,
+    graphFakeState: stateFile,
+  }));
+  const S = require(path.join(ROOT, 'test/helpers/graphOpsSuite.js'));
+  const env = S.childEnv(dir);
+  fs.writeFileSync(env.BRAINSTORM_CONF_PATH, [
+    `export BRAINSTORM_OWNER_PUBKEY="${owner.pubkey}"`,
+    'export NEO4J_URI="bolt://127.0.0.1:9"',
+    'export REDIS_HOST="127.0.0.1"',
+    'export REDIS_PORT="9"',
+  ].join(NL) + NL);
+  fs.writeFileSync(env.TAPESTRY_SETTINGS_PATH, JSON.stringify({ adminPubkeys: [admin.pubkey] }));
+  const proc = spawn(process.execPath, [SERVER, specFile], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  children.push(proc);
+  const READY = 'externalCliServer-ready ';
+  const ports = await new Promise((resolve, reject) => {
+    let out = '';
+    let err = '';
+    let done = false;
+    const timer = setTimeout(() => reject(new Error(`real graph instance did not start: ${err.slice(-500)}`)), 30000);
+    proc.stdout.on('data', (d) => {
+      if (done) return;
+      out += d;
+      const at = out.indexOf(READY);
+      const end = at >= 0 ? out.indexOf(NL, at) : -1;
+      if (end < 0) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(JSON.parse(out.slice(at + READY.length, end)));
+    });
+    proc.stderr.on('data', (d) => { err += d; });
+    proc.on('exit', (code) => { if (!done) { clearTimeout(timer); reject(new Error(`real graph instance exited ${code}: ${err.slice(-500)}`)); } });
+  });
+  const readRecords = () => fs.readFileSync(recordFile, 'utf8').split(NL).filter(Boolean).map((l) => JSON.parse(l));
+  return {
+    url: `http://127.0.0.1:${ports.port}`,
+    recordFile,
+    mark: () => readRecords().length,
+    since: (n) => readRecords().slice(n),
+    close: () => { try { proc.kill('SIGKILL'); } catch { /* ok */ } },
+  };
+}
+
+test('HW1: default HTTP server offers reads only as today; phase-1 on keeps a reading grant strictly read-only without reaching the instance', async () => {
+  const off = await startMcpHttp(baseEnv());
+  const on = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WRITES: 'phase-1' }));
+  try {
+    // 1. Default (unset): metadata and offered tools identical to read-only today, no write checkbox on consent page.
+    const offPrm = await (await fetch(`${off.origin}/.well-known/oauth-protected-resource/mcp`)).json();
+    const offAs = await (await fetch(`${off.origin}/.well-known/oauth-authorization-server`)).json();
+    assert(!offPrm.scopes_supported.includes('mcp:write:phase-1') && !offAs.scopes_supported.includes('mcp:write:phase-1'),
+      `default HTTP server must not advertise write scopes; got PRM=${show(offPrm.scopes_supported)} AS=${show(offAs.scopes_supported)}`);
+    const pairOff = await pairBrowser(off);
+    const regOff = await registerClient(off.origin);
+    const offPage = await openConsent(authorizeUrl(off.origin, { clientId: regOff.data.client_id }), { pairCookie: pairOff.cookie });
+    assert(offPage.status === 200 && !offPage.html.includes('id="allow-writes"'), 'default server consent page must not offer write opt-in');
+    const badScopeOff = await openConsent(authorizeUrl(off.origin, { clientId: regOff.data.client_id, scope: 'mcp mcp:write:phase-1' }), { pairCookie: pairOff.cookie });
+    assert(badScopeOff.status === 400, `default server must refuse mcp:write:phase-1 scope; got ${badScopeOff.status}`);
+
+    // 2. Phase-1 on: advertises mcp:write:phase-1; consent page has an UNCHECKED write opt-in box.
+    const onPrm = await (await fetch(`${on.origin}/.well-known/oauth-protected-resource/mcp`)).json();
+    const onAs = await (await fetch(`${on.origin}/.well-known/oauth-authorization-server`)).json();
+    assert(onPrm.scopes_supported.includes('mcp:write:phase-1') && onAs.scopes_supported.includes('mcp:write:phase-1'),
+      `phase-1 HTTP server must advertise mcp:write:phase-1; got PRM=${show(onPrm.scopes_supported)} AS=${show(onAs.scopes_supported)}`);
+    const pairOn = await pairBrowser(on);
+    const regOn = await registerClient(on.origin, { client_name: 'Reader Assistant' });
+    const pageOn = await openConsent(authorizeUrl(on.origin, { clientId: regOn.data.client_id, scope: 'mcp mcp:write:phase-1 offline_access' }), { pairCookie: pairOn.cookie });
+    assert(pageOn.status === 200 && /<input[^>]*type="checkbox"[^>]*id="allow-writes"/.test(pageOn.html) && !/id="allow-writes"[^>]*checked/.test(pageOn.html),
+      'phase-1 consent page must present a separate unchecked write opt-in');
+
+    // Approve reading only (do NOT tick writes), even though client requested mcp:write:phase-1.
+    const reader = await directAuthorizeAndExchange(on.origin, {
+      clientId: regOn.data.client_id,
+      scope: 'mcp mcp:write:phase-1 offline_access',
+      pairCookie: pairOn.cookie,
+    });
+    assert(!String(reader.tokens.scope || '').includes('mcp:write:phase-1'),
+      `reading-only approval must drop mcp:write:phase-1 from granted scope; got ${show(reader.tokens.scope)}`);
+
+    const init = await mcpRpc(on, reader.tokens.access_token, 'initialize', {
+      protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'reader', version: '1.0' },
+    });
+    assert(init.status === 200 && init.rpc && init.rpc.result && /reads only/i.test(init.rpc.result.instructions),
+      `reading grant initialize instructions must say reads only; got ${show(init.rpc)}`);
+
+    const list = await mcpRpc(on, reader.tokens.access_token, 'tools/list', {}, 2);
+    const names = (list.rpc && list.rpc.result && list.rpc.result.tools || []).map((t) => t.name);
+    assert(names.includes('graph_read_thing') && !names.includes('graph_create_element') && !names.includes('graph_add_relationship') && !names.includes('graph_create_concept'),
+      `reading grant must see zero write tools; got ${show(names)}`);
+
+    const mark = INST.mark();
+    for (const [tool, args] of [
+      ['graph_create_element', { concept: 'c1', name: 'E1' }],
+      ['graph_add_relationship', { from: 'a', to: 'b' }],
+      ['graph_create_concept', { name: 'note' }],
+    ]) {
+      const call = await mcpRpc(on, reader.tokens.access_token, 'tools/call', { name: tool, arguments: args }, 3);
+      const parsed = parseToolResult(call.rpc);
+      assert(parsed.isError && parsed.json && parsed.json.code === 'tool-not-offered',
+        `reading grant call to ${tool} must return tool-not-offered; got ${show(call)}`);
+    }
+    const writeReqs = INST.since(mark).filter((q) => /\/api\/tapestry\/graph\/(create-element|add-relationship|create-concept)/.test(q.path));
+    assert(writeReqs.length === 0, `reading grant refused writes must never reach instance; sent ${show(writeReqs)}`);
+  } finally {
+    await off.close();
+    await on.close();
+  }
+});
+
+test('HW2: writing grant executes all three phase-1 writes against the real catalog, refuses tolerate and non-phase-1 ops, and repeats change or remove nothing', async () => {
+  const CEG = require(path.join(ROOT, 'test/helpers/createElementGraph.js'));
+  const GF = require(path.join(ROOT, 'test/helpers/graphFake.js'));
+  const seed = await CEG.seedCreateElement();
+  const stateFile = seed.file(tmp('tapestry-mcp-hw2-graph-'));
+  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile);
+  const storePath = path.join(tmp('tapestry-mcp-hw2-store-'), 'mcp-oauth.json');
+  const mcp = await startMcpHttp({
+    TAPESTRY_INSTANCE: realInst.url,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+    TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+    TAPESTRY_MCP_OAUTH_STORE: storePath,
+    TAPESTRY_MCP_WRITES: 'phase-1',
+  });
+  try {
+    const pair = await pairBrowser(mcp);
+    const reg = await registerClient(mcp.origin, { client_name: 'Writer Assistant' });
+    const writer = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: reg.data.client_id,
+      scope: 'mcp mcp:write:phase-1 offline_access',
+      pairCookie: pair.cookie,
+      approvedWrites: 'phase-1',
+    });
+    assert(String(writer.tokens.scope || '').includes('mcp:write:phase-1'),
+      `approved writing grant must carry mcp:write:phase-1; got ${show(writer.tokens.scope)}`);
+
+    const init = await mcpRpc(mcp, writer.tokens.access_token, 'initialize', {
+      protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'writer', version: '1.0' },
+    });
+    const instr = init.rpc && init.rpc.result && init.rpc.result.instructions || '';
+    assert(instr.includes('graph_create_element') && instr.includes('graph_add_relationship') && instr.includes('graph_create_concept') && !/Writes are disabled/.test(instr),
+      `writing grant instructions must name the 3 phase-1 write tools; got ${show(instr.slice(0, 400))}`);
+
+    const list = await mcpRpc(mcp, writer.tokens.access_token, 'tools/list', {}, 2);
+    const tools = list.rpc && list.rpc.result && list.rpc.result.tools || [];
+    const writeTools = tools.filter((t) => t.annotations && t.annotations.readOnlyHint === false).map((t) => t.name).sort();
+    assert(show(writeTools) === show(['graph_add_relationship', 'graph_create_concept', 'graph_create_element']),
+      `writing grant must offer ONLY the 3 phase-1 write tools; got ${show(writeTools)}`);
+
+    const ceTool = tools.find((t) => t.name === 'graph_create_element');
+    assert(ceTool && ceTool.inputSchema && ceTool.inputSchema.properties && !Object.prototype.hasOwnProperty.call(ceTool.inputSchema.properties, 'tolerate'),
+      `graph_create_element over HTTP phase-1 must omit tolerate from inputSchema; got ${show(ceTool && ceTool.inputSchema && Object.keys(ceTool.inputSchema.properties || {}))}`);
+
+    // Refuses tolerate and anything outside the 3 writes without reaching the instance.
+    const markRefused = realInst.mark();
+    const tolRes = parseToolResult((await mcpRpc(mcp, writer.tokens.access_token, 'tools/call', {
+      name: 'graph_create_element',
+      arguments: { concept: seed.keys.beagle, name: 'BadDog', fields: {}, tolerate: true },
+    }, 3)).rpc);
+    assert(tolRes.isError && tolRes.json && tolRes.json.code === 'input-not-allowed',
+      `tolerate on graph_create_element must be refused input-not-allowed; got ${show(tolRes)}`);
+    for (const forbidden of ['graph_update_node', 'graph_add_to_concept', 'graph_add_property', 'graph_update_property', 'graph_delete_node']) {
+      const r = parseToolResult((await mcpRpc(mcp, writer.tokens.access_token, 'tools/call', {
+        name: forbidden, arguments: { node: seed.keys.rover },
+      }, 4)).rpc);
+      assert(r.isError && r.json && r.json.code === 'tool-not-offered', `${forbidden} must be refused tool-not-offered; got ${show(r)}`);
+    }
+    const badCalls = realInst.since(markRefused).filter((q) => q.method === 'POST' && q.path.startsWith('/api/tapestry/'));
+    assert(badCalls.length === 0, `refused tolerate/non-phase-1 calls must not reach instance; sent ${show(badCalls)}`);
+
+    // 1. graph_create_concept + repeat with different description (must NOT change existing concept).
+    const c1 = parseToolResult((await mcpRpc(mcp, writer.tokens.access_token, 'tools/call', {
+      name: 'graph_create_concept',
+      arguments: { name: 'field note', description: 'Original description' },
+    }, 5)).rpc);
+    assert(!c1.isError && c1.json && c1.json.data && c1.json.data.outcome === 'created' && c1.json.data.change && c1.json.data.change.id,
+      `graph_create_concept must succeed with change id; got ${show(c1)}`);
+    const conceptKey = c1.json.data.concept.conceptHeader || c1.json.data.concept.tapestryKey;
+    const changeConceptId = c1.json.data.change.id;
+
+    const graphSnapshot = () => {
+      const s = GF.readState(stateFile);
+      return JSON.stringify({ nodes: s.nodes, rels: s.rels });
+    };
+    const snapAfterConcept = graphSnapshot();
+    const c1Repeat = parseToolResult((await mcpRpc(mcp, writer.tokens.access_token, 'tools/call', {
+      name: 'graph_create_concept',
+      arguments: { name: 'field note', description: 'Changed description attempt' },
+    }, 6)).rpc);
+    assert(!c1Repeat.isError && c1Repeat.json.data.outcome === 'already-exists' && c1Repeat.json.data.change === null
+      && c1Repeat.json.data.differs.some((d) => d.input === 'description'),
+      `repeating graph_create_concept must return already-exists without changing it; got ${show(c1Repeat)}`);
+    assert(graphSnapshot() === snapAfterConcept, 'repeating graph_create_concept must leave graph state identical');
+
+    // 2. graph_create_element (create a relationship type + two elements of field note) + repeat with different fields.
+    const rtEl = parseToolResult((await mcpRpc(mcp, writer.tokens.access_token, 'tools/call', {
+      name: 'graph_create_element',
+      arguments: {
+        concept: seed.keys.relationshipType,
+        name: 'cites',
+        fields: { alias: 'CITES', description: 'one note cites another' },
+      },
+    }, 7)).rpc);
+    assert(!rtEl.isError && rtEl.json.data.outcome === 'created', `creating relationship type element must succeed; got ${show(rtEl)}`);
+
+    const e1 = parseToolResult((await mcpRpc(mcp, writer.tokens.access_token, 'tools/call', {
+      name: 'graph_create_element',
+      arguments: { concept: conceptKey, name: 'Note Alpha', fields: { description: 'First note' } },
+    }, 8)).rpc);
+    assert(!e1.isError && e1.json.data.outcome === 'created' && e1.json.data.change && e1.json.data.change.id,
+      `graph_create_element #1 must succeed; got ${show(e1)}`);
+    const e2 = parseToolResult((await mcpRpc(mcp, writer.tokens.access_token, 'tools/call', {
+      name: 'graph_create_element',
+      arguments: { concept: conceptKey, name: 'Note Beta', fields: { description: 'Second note' } },
+    }, 9)).rpc);
+    assert(!e2.isError && e2.json.data.outcome === 'created', `graph_create_element #2 must succeed; got ${show(e2)}`);
+    const changeElId = e1.json.data.change.id;
+
+    const snapAfterEl = graphSnapshot();
+    const e1Repeat = parseToolResult((await mcpRpc(mcp, writer.tokens.access_token, 'tools/call', {
+      name: 'graph_create_element',
+      arguments: { concept: conceptKey, name: 'Note Alpha', fields: { description: 'Overwrite attempt' } },
+    }, 10)).rpc);
+    assert(!e1Repeat.isError && e1Repeat.json.data.outcome === 'already-exists' && e1Repeat.json.data.change === null,
+      `repeating graph_create_element must return already-exists without changing it; got ${show(e1Repeat)}`);
+    assert(graphSnapshot() === snapAfterEl, 'repeating graph_create_element must leave graph state identical');
+
+    // 3. graph_add_relationship + repeat (must NOT duplicate or alter existing link).
+    const r1 = parseToolResult((await mcpRpc(mcp, writer.tokens.access_token, 'tools/call', {
+      name: 'graph_add_relationship',
+      arguments: { from: e1.json.data.element.tapestryKey, to: e2.json.data.element.tapestryKey, type: 'CITES' },
+    }, 11)).rpc);
+    assert(!r1.isError && r1.json.data.outcome === 'added' && r1.json.data.change && r1.json.data.change.id,
+      `graph_add_relationship must succeed; got ${show(r1)}`);
+    const changeRelId = r1.json.data.change.id;
+
+    const snapAfterRel = graphSnapshot();
+    const r1Repeat = parseToolResult((await mcpRpc(mcp, writer.tokens.access_token, 'tools/call', {
+      name: 'graph_add_relationship',
+      arguments: { from: e1.json.data.element.tapestryKey, to: e2.json.data.element.tapestryKey, type: 'CITES' },
+    }, 12)).rpc);
+    assert(!r1Repeat.isError && r1Repeat.json.data.outcome === 'already-there' && r1Repeat.json.data.change === null,
+      `repeating graph_add_relationship must return already-there; got ${show(r1Repeat)}`);
+    assert(graphSnapshot() === snapAfterRel, 'repeating graph_add_relationship must leave graph state identical');
+
+    // Verify write audit log records every write with approval, assistant, time, and real changeId matching graph_history.
+    const auditCli = await runWritesCli(['list', '--json'], { TAPESTRY_MCP_OAUTH_STORE: storePath });
+    assert(auditCli.code === 0, `tapestry-mcp writes list --json failed: ${show(auditCli)}`);
+    const auditDoc = JSON.parse(auditCli.out);
+    assert(Array.isArray(auditDoc.writes) && auditDoc.writes.length >= 4, `expected write audit records; got ${show(auditDoc)}`);
+    const ids = new Set(auditDoc.writes.map((w) => w.changeId).filter(Boolean));
+    assert(ids.has(changeConceptId) && ids.has(changeElId) && ids.has(changeRelId),
+      `write audit log must hold real changeIds from all 3 phase-1 writes; got ${show([...ids])}`);
+    for (const entry of auditDoc.writes) {
+      assert(entry.grantId && entry.grantId.startsWith('grant_') && entry.clientId === reg.data.client_id
+        && entry.clientName === 'Writer Assistant' && typeof entry.at === 'string' && !Number.isNaN(Date.parse(entry.at))
+        && typeof entry.operation === 'string',
+      `each write audit entry must name grantId, clientId, clientName, at, operation; got ${show(entry)}`);
+    }
+    const auditFile = `${storePath}.writes.jsonl`;
+    if (process.platform !== 'win32') {
+      assert((fs.statSync(auditFile).mode & 0o777) === 0o600, 'write audit log must be mode 0600');
+    }
+    const rawAuditText = fs.readFileSync(auditFile, 'utf8');
+    assert(!rawAuditText.includes(writer.tokens.access_token) && !rawAuditText.includes(writer.tokens.refresh_token),
+      'write audit log must never store access or refresh tokens');
+
+    // Cross-check changeId against instance graph_history!
+    const hist = parseToolResult((await mcpRpc(mcp, writer.tokens.access_token, 'tools/call', {
+      name: 'graph_history', arguments: { limit: 50 },
+    }, 13)).rpc);
+    const histIds = new Set(((hist.json && hist.json.data && hist.json.data.entries) || []).map((h) => h.id));
+    assert(histIds.has(changeConceptId) && histIds.has(changeElId) && histIds.has(changeRelId),
+      `audit changeIds must match instance graph_history entries; hist=${show([...histIds])}`);
+  } finally {
+    await mcp.close();
+    realInst.close();
+  }
+});
+
+test('HW3: renewing a reading grant never adds writing, pre-existing grants stay read-only, tampering approval fails, and refresh can narrow writes away', async () => {
+  const storeDir = tmp('tapestry-mcp-hw3-store-');
+  const storePath = path.join(storeDir, 'mcp-oauth.json');
+
+  // 1. Seed a legacy grant (without a `writes` field) on a read-only server, then restart with TAPESTRY_MCP_WRITES=phase-1.
+  const legacyToken = 'legacy_access_token_' + randHex(16);
+  const legacyTokenHash = crypto.createHash('sha256').update(legacyToken).digest('hex');
+  const now = Date.now();
+  fs.writeFileSync(storePath, JSON.stringify({
+    version: 3,
+    meta: { issuer: null, pairLinkTtlSec: 300 },
+    clients: { c_legacy: { client_id: 'c_legacy', client_name: 'Older Client', redirect_uris: ['http://127.0.0.1:43210/callback'], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none', registeredAt: now - 5000, lastUsedAt: now - 1000 } },
+    authCodes: {},
+    grants: {
+      grant_legacy: {
+        id: 'grant_legacy',
+        clientId: 'c_legacy',
+        clientName: 'Older Client',
+        pubkey: OWNER.pubkey,
+        pairingId: null,
+        scope: 'mcp offline_access',
+        resource: 'http://127.0.0.1:9/mcp',
+        createdAt: now - 5000,
+        lastUsedAt: now - 1000,
+        expiresAt: now + 3600_000,
+        maxExpiresAt: now + 86400_000,
+        refreshHash: null,
+        refreshExpiresAt: null,
+      },
+    },
+    accessTokens: {
+      [legacyTokenHash]: {
+        grantId: 'grant_legacy',
+        clientId: 'c_legacy',
+        scope: 'mcp offline_access',
+        resource: 'http://127.0.0.1:9/mcp',
+        issuer: 'http://127.0.0.1:9',
+        pubkey: OWNER.pubkey,
+        createdAt: now - 1000,
+        expiresAt: now + 3600_000,
+      },
+    },
+    pairingTokens: {},
+    pairedBrowsers: {},
+  }), { mode: 0o600 });
+
+  // Also test real server with fixed port or direct store update after knowing origin:
+  const mcp = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_OAUTH_STORE: storePath,
+    TAPESTRY_MCP_WRITES: 'phase-1',
+  }));
+  // Patch the legacy grant's resource/issuer in a second store started on a freshly minted grant from an off server.
+  await mcp.close();
+
+  const offStorePath = path.join(tmp('tapestry-mcp-hw3-upgrade-'), 'mcp-oauth.json');
+  const offPort = await getFreePort();
+  const offSrv = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_PORT: String(offPort),
+    TAPESTRY_MCP_OAUTH_STORE: offStorePath,
+  }));
+  let legacyAccess;
+  try {
+    const pairOff = await pairBrowser(offSrv);
+    const regOff = await registerClient(offSrv.origin, { client_name: 'Before Upgrade Client' });
+    const oldGrant = await directAuthorizeAndExchange(offSrv.origin, { clientId: regOff.data.client_id, pairCookie: pairOff.cookie });
+    legacyAccess = oldGrant.tokens.access_token;
+  } finally {
+    await offSrv.close();
+  }
+  // Strip any `writes` property from the persisted store to simulate a store written by an older version before this change.
+  const storeDoc = JSON.parse(fs.readFileSync(offStorePath, 'utf8'));
+  for (const g of Object.values(storeDoc.grants || {})) delete g.writes;
+  fs.writeFileSync(offStorePath, JSON.stringify(storeDoc, null, 2), { mode: 0o600 });
+
+  const upgraded = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_PORT: String(offPort),
+    TAPESTRY_MCP_OAUTH_STORE: offStorePath,
+    TAPESTRY_MCP_WRITES: 'phase-1',
+  }));
+  try {
+    // Pre-existing grant stays strictly read-only.
+    const oldList = await mcpRpc(upgraded, legacyAccess, 'tools/list', {}, 1);
+    const oldNames = (oldList.rpc.result.tools || []).map((t) => t.name);
+    assert(oldNames.includes('graph_read_thing') && !oldNames.includes('graph_create_element'),
+      `pre-existing grant from older store must stay read-only; got ${show(oldNames)}`);
+    const markLegacy = INST.mark();
+    const oldWrite = parseToolResult((await mcpRpc(upgraded, legacyAccess, 'tools/call', {
+      name: 'graph_create_element', arguments: { concept: 'c1', name: 'E1' },
+    }, 2)).rpc);
+    assert(oldWrite.isError && oldWrite.json.code === 'tool-not-offered'
+      && !INST.since(markLegacy).some((q) => /create-element/.test(q.path)),
+      `pre-existing grant write must be refused locally; got ${show(oldWrite)}`);
+
+    const pair = await pairBrowser(upgraded);
+    const reg = await registerClient(upgraded.origin, { client_name: 'Upgrade Client' });
+
+    // Tampered approval: claim approved_writes=phase-1 while signing read-only text -> refused 400.
+    const tamperPage = await openConsent(authorizeUrl(upgraded.origin, { clientId: reg.data.client_id }), { pairCookie: pair.cookie });
+    const tamperRes = await approveConsent(upgraded.origin, tamperPage, OWNER, {
+      body: { approved_writes: 'phase-1' },
+      event: { content: tamperPage.data.content }, // read-only words
+    });
+    assert(tamperRes.status === 400, `mismatched approved_writes vs signed words must be refused 400; got ${tamperRes.status} ${tamperRes.text}`);
+
+    // Reading grant renewal: trying to widen scope to mcp:write:phase-1 is refused; normal refresh stays read-only.
+    const reader = await directAuthorizeAndExchange(upgraded.origin, { clientId: reg.data.client_id, scope: 'mcp offline_access', pairCookie: pair.cookie });
+    const widen = await tokenPost(upgraded.origin, {
+      grant_type: 'refresh_token',
+      refresh_token: reader.tokens.refresh_token,
+      client_id: reg.data.client_id,
+      scope: 'mcp mcp:write:phase-1 offline_access',
+    });
+    assert(widen.status === 400 && widen.json && widen.json.error === 'invalid_scope',
+      `renewing a reading grant with write scope must be refused invalid_scope; got ${widen.status} ${widen.text}`);
+    const refreshed = await tokenPost(upgraded.origin, {
+      grant_type: 'refresh_token',
+      refresh_token: reader.tokens.refresh_token,
+      client_id: reg.data.client_id,
+    });
+    assert(refreshed.status === 200 && !String(refreshed.json.scope || '').includes('mcp:write:phase-1'),
+      `normal renewal of reading grant must stay read-only; got ${show(refreshed.json)}`);
+    const refWrite = parseToolResult((await mcpRpc(upgraded, refreshed.json.access_token, 'tools/call', {
+      name: 'graph_create_element', arguments: { concept: 'c1', name: 'E2' },
+    }, 3)).rpc);
+    assert(refWrite.isError && refWrite.json.code === 'tool-not-offered', 'renewed reading grant must still be refused writes');
+
+    // Writing grant refreshing with narrowed scope 'mcp' drops writing on the new access token.
+    const writer = await directAuthorizeAndExchange(upgraded.origin, {
+      clientId: reg.data.client_id,
+      scope: 'mcp mcp:write:phase-1 offline_access',
+      pairCookie: pair.cookie,
+      approvedWrites: 'phase-1',
+    });
+    const narrowed = await tokenPost(upgraded.origin, {
+      grant_type: 'refresh_token',
+      refresh_token: writer.tokens.refresh_token,
+      client_id: reg.data.client_id,
+      scope: 'mcp',
+    });
+    assert(narrowed.status === 200 && narrowed.json.scope === 'mcp', `narrowed refresh must succeed; got ${narrowed.status} ${narrowed.text}`);
+    const narrowWrite = parseToolResult((await mcpRpc(upgraded, narrowed.json.access_token, 'tools/call', {
+      name: 'graph_create_element', arguments: { concept: 'c1', name: 'E3' },
+    }, 4)).rpc);
+    assert(narrowWrite.isError && narrowWrite.json.code === 'tool-not-offered',
+      `narrowed token without write scope must not write; got ${show(narrowWrite)}`);
+  } finally {
+    await upgraded.close();
+  }
+});
+
+test('HW4: write audit log preflight refuses writes when unwritable, and post-commit save failures fall back to stderr without hiding the committed result', async () => {
+  const badAuditDir = tmp('tapestry-mcp-hw4-dir-as-file-'); // directory path cannot be opened for append
+  const storePath = path.join(tmp('tapestry-mcp-hw4-store-'), 'mcp-oauth.json');
+  const mcp = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_OAUTH_STORE: storePath,
+    TAPESTRY_MCP_WRITES: 'phase-1',
+    TAPESTRY_MCP_WRITE_AUDIT_LOG: badAuditDir,
+  }));
+  try {
+    const pair = await pairBrowser(mcp);
+    const reg = await registerClient(mcp.origin, { client_name: 'Audit Test Client' });
+    const writer = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: reg.data.client_id,
+      scope: 'mcp mcp:write:phase-1 offline_access',
+      pairCookie: pair.cookie,
+      approvedWrites: 'phase-1',
+    });
+    const mark = INST.mark();
+    const res = parseToolResult((await mcpRpc(mcp, writer.tokens.access_token, 'tools/call', {
+      name: 'graph_create_element', arguments: { concept: 'c1', name: 'BlockedByAudit' },
+    }, 1)).rpc);
+    assert(res.isError && res.json && res.json.code === 'audit-unavailable',
+      `unwritable audit log must refuse write before calling instance with audit-unavailable; got ${show(res)}`);
+    assert(!INST.since(mark).some((q) => /create-element/.test(q.path)), 'must not call instance when audit preflight fails');
+
+    // Grants list exposes writes mode cleanly.
+    const grantsOut = await runGrantsCli(['list', '--json'], { TAPESTRY_MCP_OAUTH_STORE: storePath });
+    assert(grantsOut.code === 0, `grants list --json failed: ${show(grantsOut)}`);
+    const gDoc = JSON.parse(grantsOut.out);
+    assert(gDoc.grants.some((g) => g.writes === 'phase-1'), `grants list must report writes=phase-1; got ${show(gDoc.grants)}`);
+  } finally {
+    await mcp.close();
+  }
+
+  // Unit check: post-commit record() throw still returns the committed result and logs structured audit fallback to onError.
+  const serverMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/server.js')).href);
+  const mcpSdkServer = await import(pathToFileURL(path.join(MCP_DIR, 'node_modules/@modelcontextprotocol/server/dist/index.mjs')).href);
+  const { loadConfig } = await import(pathToFileURL(path.join(MCP_DIR, 'src/config.js')).href);
+  const errors = [];
+  const cfg = loadConfig({ TAPESTRY_MCP_TRANSPORT: 'http', TAPESTRY_MCP_WRITES: 'phase-1' });
+  const fakeClient = {
+    origin: 'http://127.0.0.1:9',
+    async fetchOperations() {
+      return {
+        operations: [{
+          group: 'graph', name: 'create-element', kind: 'write', access: 'owner-and-admins',
+          summary: 'Create', description: 'Create', inputs: { name: { schema: { type: 'string' }, required: true } },
+        }],
+      };
+    },
+    async callOperation() {
+      return { status: 200, json: { success: true, data: { outcome: 'created', change: { id: 'chg-post-fail', at: '2026-12-22T12:00:00.000Z' } } } };
+    },
+  };
+  const failingAudit = {
+    preflight() {},
+    record() { throw new Error('ENOSPC: no space left on device'); },
+    list() { return []; },
+  };
+  const auth = {
+    clientId: 'client_fallback',
+    scopes: ['mcp', 'mcp:write:phase-1'],
+    extra: { grantId: 'grant_fb', clientName: 'Fallback Bot', pubkey: OWNER.pubkey, writes: 'phase-1' },
+  };
+  const factory = serverMod.createTapestryMcpFactory({
+    client: fakeClient,
+    config: cfg,
+    getAuth: () => auth,
+    writeAudit: failingAudit,
+    onWarning: () => {},
+    onError: (err) => errors.push(String((err && err.message) || err)),
+  });
+  const mcpHandler = mcpSdkServer.createMcpHandler(factory, { onerror: (err) => errors.push(String((err && err.message) || err)) });
+  const httpReq = new Request('http://127.0.0.1:9/mcp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'graph_create_element', arguments: { name: 'Saved' } } }),
+  });
+  const httpRes = await mcpHandler.fetch(httpReq, { authInfo: auth });
+  const httpText = await httpRes.text();
+  const out = parseToolResult(parseSseOrJson(httpText));
+  assert(!out.isError && out.text.includes('chg-post-fail'), `committed result must still be returned; got ${show(out)} raw=${httpText}`);
+  assert(errors.some((e) => e.includes('grant_fb') && e.includes('chg-post-fail') && e.includes('ENOSPC')),
+    `post-commit audit save failure must emit structured fallback to onError; got ${show(errors)}`);
+  await mcpHandler.close().catch(() => {});
+});
+
+test('HW5: per-grant write rate limit refuses excess writes without reaching instance while reads and a second grant stay unaffected', async () => {
+  const mcp = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_WRITES: 'phase-1',
+    TAPESTRY_MCP_WRITE_RATE_LIMIT: '2',
+  }));
+  try {
+    const pair = await pairBrowser(mcp);
+    const regA = await registerClient(mcp.origin, { client_name: 'Writer A' });
+    const regB = await registerClient(mcp.origin, { client_name: 'Writer B' });
+    const grantA = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: regA.data.client_id, scope: 'mcp mcp:write:phase-1 offline_access', pairCookie: pair.cookie, approvedWrites: 'phase-1',
+    });
+    const grantB = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: regB.data.client_id, scope: 'mcp mcp:write:phase-1 offline_access', pairCookie: pair.cookie, approvedWrites: 'phase-1',
+    });
+
+    // Grant A: 2 writes succeed; 3rd is rate-limited locally without hitting instance.
+    assert(!parseToolResult((await mcpRpc(mcp, grantA.tokens.access_token, 'tools/call', { name: 'graph_create_element', arguments: { concept: 'c1', name: 'A1' } }, 1)).rpc).isError, 'Grant A write #1');
+    assert(!parseToolResult((await mcpRpc(mcp, grantA.tokens.access_token, 'tools/call', { name: 'graph_create_element', arguments: { concept: 'c1', name: 'A2' } }, 2)).rpc).isError, 'Grant A write #2');
+    const mark = INST.mark();
+    const limited = parseToolResult((await mcpRpc(mcp, grantA.tokens.access_token, 'tools/call', { name: 'graph_create_element', arguments: { concept: 'c1', name: 'A3' } }, 3)).rpc);
+    assert(limited.isError && limited.json && limited.json.code === 'rate-limited',
+      `Grant A write #3 must fail rate-limited; got ${show(limited)}`);
+    assert(!INST.since(mark).some((q) => /create-element/.test(q.path)), 'rate-limited write must not reach instance');
+
+    // Grant A reads remain unaffected.
+    const readA = parseToolResult((await mcpRpc(mcp, grantA.tokens.access_token, 'tools/call', { name: 'graph_read_thing', arguments: { id: 'ok' } }, 4)).rpc);
+    assert(!readA.isError, `reads must not be blocked by write rate limit; got ${show(readA)}`);
+
+    // Grant B has its own separate bucket and makes 2 writes cleanly.
+    assert(!parseToolResult((await mcpRpc(mcp, grantB.tokens.access_token, 'tools/call', { name: 'graph_create_element', arguments: { concept: 'c1', name: 'B1' } }, 5)).rpc).isError, 'Grant B write #1');
+    assert(!parseToolResult((await mcpRpc(mcp, grantB.tokens.access_token, 'tools/call', { name: 'graph_create_element', arguments: { concept: 'c1', name: 'B2' } }, 6)).rpc).isError, 'Grant B write #2');
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('HW6: revoking a writing grant via CLI or /oauth/revoke stops writes at the next request', async () => {
+  const storePath = path.join(tmp('tapestry-mcp-hw6-store-'), 'mcp-oauth.json');
+  const mcp = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_OAUTH_STORE: storePath,
+    TAPESTRY_MCP_WRITES: 'phase-1',
+  }));
+  try {
+    const pair = await pairBrowser(mcp);
+    const regA = await registerClient(mcp.origin, { client_name: 'CLI Revoke Writer' });
+    const regB = await registerClient(mcp.origin, { client_name: 'HTTP Revoke Writer' });
+    const grantA = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: regA.data.client_id, scope: 'mcp mcp:write:phase-1 offline_access', pairCookie: pair.cookie, approvedWrites: 'phase-1',
+    });
+    const grantB = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: regB.data.client_id, scope: 'mcp mcp:write:phase-1 offline_access', pairCookie: pair.cookie, approvedWrites: 'phase-1',
+    });
+
+    assert(!parseToolResult((await mcpRpc(mcp, grantA.tokens.access_token, 'tools/call', { name: 'graph_create_element', arguments: { concept: 'c1', name: 'BeforeCliRevoke' } }, 1)).rpc).isError, 'grantA write before revoke');
+    const grantsList = JSON.parse((await runGrantsCli(['list', '--json'], { TAPESTRY_MCP_OAUTH_STORE: storePath })).out).grants;
+    const rowA = grantsList.find((g) => g.client_id === regA.data.client_id);
+    assert(rowA && rowA.id, 'grantA must appear in grants list');
+    const revCli = await runGrantsCli(['revoke', rowA.id], { TAPESTRY_MCP_OAUTH_STORE: storePath });
+    assert(revCli.code === 0, `grants revoke failed: ${show(revCli)}`);
+
+    const mark1 = INST.mark();
+    const afterCli = await mcpRpc(mcp, grantA.tokens.access_token, 'tools/call', { name: 'graph_create_element', arguments: { concept: 'c1', name: 'AfterCliRevoke' } }, 2);
+    assert(afterCli.status === 401 && !INST.since(mark1).some((q) => /create-element/.test(q.path)),
+      `CLI-revoked writing grant must get 401 and never reach instance; got ${afterCli.status}`);
+
+    // Revoke grantB via POST /oauth/revoke
+    assert(!parseToolResult((await mcpRpc(mcp, grantB.tokens.access_token, 'tools/call', { name: 'graph_create_element', arguments: { concept: 'c1', name: 'BeforeHttpRevoke' } }, 3)).rpc).isError, 'grantB write before revoke');
+    const revHttp = await fetch(`${mcp.origin}/oauth/revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token: grantB.tokens.access_token, client_id: regB.data.client_id }).toString(),
+    });
+    assert(revHttp.status === 200, `POST /oauth/revoke must return 200; got ${revHttp.status}`);
+    const mark2 = INST.mark();
+    const afterHttp = await mcpRpc(mcp, grantB.tokens.access_token, 'tools/call', { name: 'graph_create_element', arguments: { concept: 'c1', name: 'AfterHttpRevoke' } }, 4);
+    assert(afterHttp.status === 401 && !INST.since(mark2).some((q) => /create-element/.test(q.path)),
+      `HTTP-revoked writing grant must get 401 and never reach instance; got ${afterHttp.status}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('HW7: human-facing HTML screens avoid jargon words (nostr, key, sign, grant, scope, concept) except listed pinned strings', async () => {
+  const FORBIDDEN = /\b(nostr|keys?|sign\w*|grants?|scopes?|concepts?)\b/gi;
+  // Explicit exceptions pinned by existing tests in this suite (P2 line 3087 and C4 line 2097):
+  const ALLOWED_EXCEPTIONS = [
+    (origin) => `Sign this only on ${origin}.`,
+  ];
+  const visibleText = (html) => String(html || '')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const checkScreen = (label, text, origin) => {
+    let scrubbed = String(text || '');
+    for (const ex of ALLOWED_EXCEPTIONS) scrubbed = scrubbed.split(ex(origin)).join('');
+    const hits = scrubbed.match(FORBIDDEN) || [];
+    assert(hits.length === 0, `${label} must not contain jargon words; found ${show(hits)} in: ${scrubbed}`);
+  };
+
+  const off = await startMcpHttp(baseEnv());
+  const on = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WRITES: 'phase-1' }));
+  try {
+    // Unpaired browser screen
+    const regOff = await registerClient(off.origin, { client_name: 'Plain Reader' });
+    const unpaired = await openConsent(authorizeUrl(off.origin, { clientId: regOff.data.client_id }));
+    assert(unpaired.status === 403, 'expected unpaired 403');
+    checkScreen('unpaired page', visibleText(unpaired.html), off.origin);
+
+    // Pairing challenge screen (both visible HTML and signed prompt text, with P2's single listed exception)
+    const pairOff = await pairBrowser(off);
+    checkScreen('pairing page HTML', visibleText(pairOff.html), off.origin);
+    checkScreen('pairing prompt text', pairOff.page.data.content, off.origin);
+
+    // Consent screen (read-only server)
+    const consentOff = await openConsent(authorizeUrl(off.origin, { clientId: regOff.data.client_id }), { pairCookie: pairOff.cookie });
+    checkScreen('read-only consent page HTML', visibleText(consentOff.html), off.origin);
+    checkScreen('read-only consent prompt text', consentOff.data.content, off.origin);
+
+    // Consent screen (phase-1 server: HTML + both read-only and phase-1 prompt texts)
+    const pairOn = await pairBrowser(on);
+    const regOn = await registerClient(on.origin, { client_name: 'Plain Writer' });
+    const consentOn = await openConsent(authorizeUrl(on.origin, { clientId: regOn.data.client_id, scope: 'mcp mcp:write:phase-1 offline_access' }), { pairCookie: pairOn.cookie });
+    checkScreen('phase-1 consent page HTML', visibleText(consentOn.html), on.origin);
+    assert(consentOn.data.contentByMode && consentOn.data.contentByMode.off && consentOn.data.contentByMode['phase-1'],
+      `phase-1 consent page must provide contentByMode for off and phase-1; got ${show(Object.keys(consentOn.data || {}))}`);
+    checkScreen('phase-1 consent read-only prompt', consentOn.data.contentByMode.off, on.origin);
+    checkScreen('phase-1 consent write prompt', consentOn.data.contentByMode['phase-1'], on.origin);
+
+    // Error pages (bad client, bad scope, bad redirect)
+    for (const [errLabel, url] of [
+      ['bad client error page', authorizeUrl(on.origin, { clientId: 'unknown_client' })],
+      ['bad scope error page', authorizeUrl(on.origin, { clientId: regOn.data.client_id, scope: 'mcp badscope' })],
+      ['bad redirect error page', authorizeUrl(on.origin, { clientId: regOn.data.client_id, redirectUri: 'https://wrong.example/cb' })],
+    ]) {
+      const errRes = await openConsent(url, { pairCookie: pairOn.cookie });
+      assert(errRes.status === 400, `${errLabel} expected 400`);
+      checkScreen(errLabel, visibleText(errRes.html), on.origin);
+    }
+  } finally {
+    await off.close();
+    await on.close();
   }
 });
 

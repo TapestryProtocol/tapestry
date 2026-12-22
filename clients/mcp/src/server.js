@@ -1,15 +1,19 @@
 /**
- * Transport-agnostic MCP server core (ADR mcp-server/0001 Decision 3, ADR mcp-server/0003 Decision 1).
+ * Transport-agnostic MCP server core (ADR mcp-server/0001 Decision 3, ADR mcp-server/0003 Decision 1,
+ * ADR mcp-server/0007).
  * Connects the client adapter, pure mapping and skill-generated instructions to `@modelcontextprotocol/server`'s
  * low-level `Server` so raw JSON Schema inputs from the instance pass through unchanged.
  *
- * Imports nothing from stdio or HTTP transports.
+ * Imports nothing from stdio or HTTP transports. When an authenticated HTTP caller (`authInfo`) is present,
+ * `tools/list`, `tools/call` and `initialize` instructions are scoped to that grant's approved write level
+ * intersected with the server's configured write policy.
  */
 
 import fs from 'node:fs';
 import { Server } from '@modelcontextprotocol/server';
 import {
   mapOperationsToTools,
+  findDisallowedInputs,
   toOperationInputs,
   formatOperationResult,
   formatToolError,
@@ -18,54 +22,87 @@ import { buildInstructions, formatWritesNote, loadSkillMarkdown, readSkillSectio
 
 const PKG = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
+function extractWriteChange(response) {
+  const json = response && response.json && typeof response.json === 'object' ? response.json : null;
+  const payload = json && json.data && typeof json.data === 'object' ? json.data : json;
+  const outcome = payload && typeof payload.outcome === 'string' ? payload.outcome : null;
+  const change = payload && payload.change && typeof payload.change === 'object' ? payload.change : null;
+  const changeId = change && typeof change.id === 'string' && change.id ? change.id : null;
+  const changeAt = change && typeof change.at === 'string' && change.at ? change.at : null;
+  return { outcome, changeId, changeAt };
+}
+
+function policyForCaller(basePolicy, authInfo) {
+  if (!authInfo) return basePolicy;
+  const grantWrites = authInfo.extra && authInfo.extra.writes === 'phase-1' ? 'phase-1' : 'off';
+  const scopes = Array.isArray(authInfo.scopes) ? authInfo.scopes : [];
+  if (basePolicy.writes === 'phase-1' && grantWrites === 'phase-1' && scopes.includes('mcp:write:phase-1')) {
+    return basePolicy;
+  }
+  return {
+    writes: 'off',
+    allowedWrites: new Set(),
+    disallowedInputs: {},
+    defaults: basePolicy.defaults,
+  };
+}
+
 /**
  * Create a factory `() => Promise<Server>` usable by both `serveStdio` (stdio) and `createMcpHandler` (HTTP).
- *
- * List-refresh behavior (ADR 0001 Option 4C; ADR 0003 Decision 1):
- * - Caches the latest mapped operations snapshot on the factory so per-request HTTP `tools/call` invokes
- *   operations directly (and refuses unoffered tool calls locally with zero upstream requests).
- * - On initial build, fetches the operations list once so `initialize` / `server/discover` carries
- *   instructions tailored to the instance's actual offered tools.
- * - The first `tools/list` returns that freshly loaded map; subsequent `tools/list` calls re-fetch the
- *   list and update the tool map if the instance's list changed.
- * - Any write named in the active phase that the instance does not list is omitted and warned once on stderr.
- * - Calling any tool name not in the offered map returns an MCP tool error (`tool-not-offered`) and never
- *   sends a request to the instance.
  */
-export function createTapestryMcpFactory({ client, config, skillMarkdown = loadSkillMarkdown(), onWarning = (msg) => process.stderr.write(`${msg}\n`) }) {
+export function createTapestryMcpFactory({
+  client,
+  config,
+  skillMarkdown = loadSkillMarkdown(),
+  getAuth = null,
+  writeAudit = null,
+  writeLimiter = null,
+  onWarning = (msg) => process.stderr.write(`${msg}\n`),
+  onError = (err) => process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`),
+}) {
   readSkillSections(skillMarkdown); // a skill without the sections the instructions need stops the server at start
-  const policy = config.policy;
+  const basePolicy = config.policy;
   const warnedMissing = new Set();
-  let sharedState = null; // { tools, byName, fresh }
+  let sharedRaw = null; // { operations, fresh }
 
   const refresh = async () => {
     const data = await client.fetchOperations();
-    const mapped = mapOperationsToTools(data.operations, policy);
-    for (const full of mapped.missingWrites || []) {
+    const operations = Array.isArray(data && data.operations) ? data.operations : [];
+    const serverMapped = mapOperationsToTools(operations, basePolicy);
+    for (const full of serverMapped.missingWrites || []) {
       if (!warnedMissing.has(full)) {
         warnedMissing.add(full);
-        onWarning(`tapestry-mcp: write '${full}' enabled by TAPESTRY_MCP_WRITES=${policy.writes} is not listed by ${client.origin}; leaving it out.`);
+        onWarning(`tapestry-mcp: write '${full}' enabled by TAPESTRY_MCP_WRITES=${basePolicy.writes} is not listed by ${client.origin}; leaving it out.`);
       }
     }
-    sharedState = { tools: mapped.tools, byName: mapped.byName, fresh: true };
-    return sharedState;
+    sharedRaw = { operations, fresh: true };
+    return sharedRaw;
   };
 
+  const resolveAuth = (extra) => (extra && extra.authInfo) || (typeof getAuth === 'function' ? getAuth() : null);
+
   return async function buildServer() {
-    if (!sharedState) {
+    if (!sharedRaw) {
       try {
         await refresh();
       } catch (err) {
         onWarning(`tapestry-mcp: initial operations list fetch failed (${err && err.message ? err.message : err}); will retry on tools/list.`);
-        sharedState = null;
+        sharedRaw = null;
       }
     }
 
-    const offeredNames = sharedState ? new Set(sharedState.byName.keys()) : null;
-    const offeredWrites = sharedState
-      ? [...sharedState.byName.entries()].filter(([, op]) => op.kind === 'write').map(([name]) => name).sort()
+    const initialAuth = resolveAuth(null);
+    const initialPolicy = policyForCaller(basePolicy, initialAuth);
+    const initialMapped = sharedRaw ? mapOperationsToTools(sharedRaw.operations, initialPolicy) : null;
+    const offeredNames = initialMapped ? new Set(initialMapped.byName.keys()) : null;
+    const offeredWrites = initialMapped
+      ? [...initialMapped.byName.entries()].filter(([, op]) => op.kind === 'write').map(([name]) => name).sort()
       : null;
-    const writesNote = sharedState ? formatWritesNote(policy.writes, offeredWrites) : config.writesNote;
+    const writesNote = initialMapped
+      ? formatWritesNote(initialPolicy.writes, offeredWrites, { perGrant: Boolean(initialAuth) })
+      : (initialAuth && initialPolicy.writes === 'off'
+        ? formatWritesNote('off', [], { perGrant: true })
+        : config.writesNote);
     const instructions = buildInstructions({
       skillMarkdown,
       offeredToolNames: offeredNames,
@@ -80,36 +117,104 @@ export function createTapestryMcpFactory({ client, config, skillMarkdown = loadS
       },
     );
 
-    server.setRequestHandler('tools/list', async () => {
-      if (sharedState && sharedState.fresh) {
-        sharedState.fresh = false;
-        return { tools: sharedState.tools };
+    server.setRequestHandler('tools/list', async (_request, extra) => {
+      const callerPolicy = policyForCaller(basePolicy, resolveAuth(extra));
+      if (sharedRaw && sharedRaw.fresh) {
+        sharedRaw.fresh = false;
+        return { tools: mapOperationsToTools(sharedRaw.operations, callerPolicy).tools };
       }
       const next = await refresh();
       next.fresh = false;
-      return { tools: next.tools };
+      return { tools: mapOperationsToTools(next.operations, callerPolicy).tools };
     });
 
-    server.setRequestHandler('tools/call', async (request) => {
+    server.setRequestHandler('tools/call', async (request, extra) => {
       const name = request && request.params ? request.params.name : '';
       const args = request && request.params ? request.params.arguments : {};
-      if (!sharedState) {
+      const auth = resolveAuth(extra);
+      const callerPolicy = policyForCaller(basePolicy, auth);
+
+      if (!sharedRaw) {
         try {
           await refresh();
         } catch (err) {
           return formatToolError('instance-unavailable', err && err.message ? err.message : String(err));
         }
       }
-      const op = sharedState.byName.get(name);
+      const mapped = mapOperationsToTools(sharedRaw.operations, callerPolicy);
+      const op = mapped.byName.get(name);
       if (!op) {
         return formatToolError('tool-not-offered', `Tool '${name}' is not offered by this server.`);
       }
+
+      const disallowed = findDisallowedInputs(args, op, callerPolicy);
+      if (disallowed.length > 0) {
+        return formatToolError(
+          'input-not-allowed',
+          `Input '${disallowed[0]}' on '${name}' is not allowed in this write phase.`,
+        );
+      }
+
+      const isRemoteWrite = op.kind === 'write' && Boolean(auth);
+      if (isRemoteWrite && writeLimiter) {
+        const grantKey = `grant:${(auth.extra && auth.extra.grantId) || auth.clientId || 'unknown'}`;
+        const lim = writeLimiter.take('write', grantKey, { lane: 'owner' });
+        if (!lim.ok) {
+          return formatToolError(
+            'rate-limited',
+            `Write rate limit exceeded for this approval; try again in ${lim.retryAfterSec}s.`,
+          );
+        }
+      }
+
+      if (isRemoteWrite && writeAudit) {
+        try {
+          writeAudit.preflight();
+        } catch (err) {
+          return formatToolError(
+            'audit-unavailable',
+            `Write audit log is not writable (${err && err.message ? err.message : err}); write refused before calling the instance.`,
+          );
+        }
+      }
+
+      let response;
       try {
-        const response = await client.callOperation(op, toOperationInputs(args, op, policy.defaults));
-        return formatOperationResult(op, response);
+        response = await client.callOperation(op, toOperationInputs(args, op, callerPolicy.defaults));
       } catch (err) {
         return formatToolError('call-failed', err && err.message ? err.message : String(err));
       }
+
+      const formatted = formatOperationResult(op, response);
+      if (isRemoteWrite && writeAudit) {
+        const { outcome, changeId, changeAt } = extractWriteChange(response);
+        const errorCode = formatted.isError && response && response.json && typeof response.json.code === 'string'
+          ? response.json.code
+          : null;
+        const entry = {
+          at: new Date().toISOString(),
+          grantId: (auth.extra && auth.extra.grantId) || null,
+          clientId: auth.clientId || null,
+          clientName: (auth.extra && auth.extra.clientName) || null,
+          pubkey: (auth.extra && auth.extra.pubkey) || null,
+          operation: `${op.group} ${op.name}`,
+          tool: name,
+          outcome,
+          changeId,
+          changeAt,
+          status: response.status,
+          ok: !formatted.isError,
+          ...(errorCode ? { errorCode } : {}),
+        };
+        try {
+          writeAudit.record(entry);
+        } catch (err) {
+          onError(new Error(
+            `write audit record could not be saved after committed write (${err && err.message ? err.message : err}); fallback record: ${JSON.stringify(entry)}`,
+          ));
+        }
+      }
+      return formatted;
     });
 
     return server;

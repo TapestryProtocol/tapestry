@@ -20,6 +20,9 @@ import {
 import { DEFAULT_LIMITS } from './oauth/store.js';
 import { DEFAULT_PAIR_LINK_TTL_SEC, MAX_PAIR_LINK_TTL_SEC, DEFAULT_PAIR_BROWSER_TTL_SEC } from './oauth/pairing.js';
 import { DEFAULT_MAX_GRANT_AGE_SEC } from './oauth/tokens.js';
+import { writeAuditFileFor } from './oauth/write-audit.js';
+
+export const DEFAULT_WRITE_RATE_LIMIT = 30;
 
 const cliRequire = createRequire(new URL('../../cli/package.json', import.meta.url));
 const nip19 = cliRequire('nostr-tools/nip19');
@@ -106,6 +109,12 @@ function parseRateLimits(raw) {
 export function resolveStorePath(env = process.env) {
   const configured = env.TAPESTRY_MCP_OAUTH_STORE && env.TAPESTRY_MCP_OAUTH_STORE.trim();
   return configured || path.join(cliIdentity.homeDir(env), 'mcp-oauth.json');
+}
+
+/** Where the HTTP write audit log lives: `TAPESTRY_MCP_WRITE_AUDIT_LOG`, else `<store>.writes.jsonl`. */
+export function resolveWriteAuditPath(env = process.env) {
+  const configured = env.TAPESTRY_MCP_WRITE_AUDIT_LOG && env.TAPESTRY_MCP_WRITE_AUDIT_LOG.trim();
+  return configured || writeAuditFileFor(resolveStorePath(env));
 }
 
 function parseAllowedPubkeys(raw) {
@@ -217,6 +226,14 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
   const storePath = env.TAPESTRY_MCP_OAUTH_STORE && env.TAPESTRY_MCP_OAUTH_STORE.trim()
     ? env.TAPESTRY_MCP_OAUTH_STORE.trim()
     : null;
+  const writeAuditLogPath = env.TAPESTRY_MCP_WRITE_AUDIT_LOG && env.TAPESTRY_MCP_WRITE_AUDIT_LOG.trim()
+    ? env.TAPESTRY_MCP_WRITE_AUDIT_LOG.trim()
+    : null;
+  const writeRateLimit = parsePositiveInt(
+    env.TAPESTRY_MCP_WRITE_RATE_LIMIT,
+    'TAPESTRY_MCP_WRITE_RATE_LIMIT',
+    DEFAULT_WRITE_RATE_LIMIT,
+  );
 
   return Object.freeze({
     host,
@@ -226,6 +243,8 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
     clientIpHeader,
     clientIpProxy,
     storePath,
+    writeAuditLogPath,
+    writeRateLimit,
     accessTokenTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_ACCESS_TOKEN_TTL_SEC, 'TAPESTRY_MCP_ACCESS_TOKEN_TTL_SEC', 3600),
     refreshTokenTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_REFRESH_TOKEN_TTL_SEC, 'TAPESTRY_MCP_REFRESH_TOKEN_TTL_SEC', 2592000),
     maxGrantAgeSec: parsePositiveSeconds(env.TAPESTRY_MCP_MAX_GRANT_AGE_SEC, 'TAPESTRY_MCP_MAX_GRANT_AGE_SEC', DEFAULT_MAX_GRANT_AGE_SEC),

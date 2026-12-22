@@ -28,6 +28,7 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createTapestryMcpFactory } from './server.js';
 import { loadHttpConfig, resolveStorePath } from './http-config.js';
 import { FileOAuthStore, assertOAuthStore } from './oauth/store.js';
+import { FileWriteAuditLog, assertWriteAuditLog, writeAuditFileFor } from './oauth/write-audit.js';
 import { createRateLimiter, drainOversizedBody, extractPeerKey, MAX_MCP_BODY_BYTES } from './oauth/limits.js';
 import { mapOperationsToTools } from './mapping.js';
 import { handleMetadataRequest, protectedResourceMetadataUrl } from './oauth/metadata.js';
@@ -128,6 +129,7 @@ export async function startHttpServer({
   config,
   http: httpCfg = loadHttpConfig(config.env, config.httpArgs),
   store: customStore,
+  writeAudit: customWriteAudit,
   onWarning = (msg) => process.stderr.write(`${msg}\n`),
   onError = (err) => process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`),
 }) {
@@ -136,19 +138,34 @@ export async function startHttpServer({
   // The same path `tapestry-mcp grants` reads (http-config.js resolveStorePath).
   const storePath = httpCfg.storePath || resolveStorePath(config.env);
   const store = assertOAuthStore(customStore || new FileOAuthStore(storePath, httpCfg.storeLimits || {}));
+  const auditPath = httpCfg.writeAuditLogPath || writeAuditFileFor(storePath);
+  const writeAudit = assertWriteAuditLog(customWriteAudit || new FileWriteAuditLog(auditPath));
+  const writeLimiter = createRateLimiter({ write: httpCfg.writeRateLimit });
 
-  // The consent page states how many tools the grant reaches; the count is the instance's own list, re-read at most
-  // every 30 seconds.
+  // The consent page states how many tools the approval reaches; the count is the instance's own list, re-read at
+  // most every 30 seconds. Splits reading tools from optional phase-1 write tools.
   let toolCountCache = null;
   const toolCount = async () => {
-    if (toolCountCache && toolCountCache.at > Date.now() - 30000) return toolCountCache.count;
+    if (toolCountCache && toolCountCache.at > Date.now() - 30000) return toolCountCache.counts;
     const data = await client.fetchOperations();
-    const count = mapOperationsToTools(data.operations, config.policy).tools.length;
-    toolCountCache = { count, at: Date.now() };
-    return count;
+    const readOnlyPolicy = { writes: 'off', allowedWrites: new Set(), disallowedInputs: {}, defaults: config.policy.defaults };
+    const readCount = mapOperationsToTools(data.operations, readOnlyPolicy).tools.length;
+    const totalCount = mapOperationsToTools(data.operations, config.policy).tools.length;
+    const counts = { readCount, writeCount: Math.max(0, totalCount - readCount), totalCount };
+    toolCountCache = { counts, at: Date.now() };
+    return counts;
   };
 
-  const factory = createTapestryMcpFactory({ client, config, onWarning });
+  const authStorage = new AsyncLocalStorage();
+  const factory = createTapestryMcpFactory({
+    client,
+    config,
+    getAuth: () => authStorage.getStore() || null,
+    writeAudit,
+    writeLimiter,
+    onWarning,
+    onError,
+  });
   const mcpHandler = createMcpHandler(factory, { onerror: onError });
 
   let fetchDispatcher = null;
@@ -237,6 +254,7 @@ export async function startHttpServer({
     tokens,
     limiter: createRateLimiter(httpCfg.rateLimits || undefined),
     toolCount,
+    writesPhase: config.policy.writes,
     getPeerKey: (request, opts) => extractPeerKey(request, peerStorage.getStore(), httpCfg.clientIpProxy || httpCfg.clientIpHeader, opts),
   });
 
@@ -256,7 +274,7 @@ export async function startHttpServer({
       if (tunnelRejected) return tunnelRejected;
     }
 
-    const metadataRes = handleMetadataRequest(request, publicOrigin);
+    const metadataRes = handleMetadataRequest(request, publicOrigin, { writesPhase: config.policy.writes });
     if (metadataRes) return metadataRes;
 
     const oauthRes = await oauthRouter.handleOAuthRequest(request);
@@ -273,7 +291,7 @@ export async function startHttpServer({
       }
       const auth = await bearerGate(request);
       if (auth instanceof Response) return auth;
-      return mcpHandler.fetch(request, { authInfo: auth });
+      return authStorage.run(auth, () => mcpHandler.fetch(request, { authInfo: auth }));
     }
 
     return new Response(JSON.stringify({ error: 'not_found' }), {
