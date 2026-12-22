@@ -12,12 +12,12 @@
 
 **The cause.** In mode `forbidden-403` the fault server calls `req.resume()`, sets `Connection: close` and answers at once. Node then closes the socket after the answer, while the CLI is still sending. Closing a socket with unread bytes makes the kernel reset the connection, and the reset can discard the 403 before the CLI reads it. That is the race story `graph-operations-first-slice` #131 fixed in the instance: the instance drains a refused body, within a bound, before it closes. The fault server's 403 mode was not changed with it. The CLI handles the reset as designed, and its message says the answer may have been lost.
 
-**Not caused by story #9.** The review's probe, `tmp/review9/cf6probe.js`, sends only this upload, 100 times a block, with the real CLI. It lost the 403 at about the same rate before and after #9's change to the CLI:
+**Not caused by story #9.** The review's probe, `tmp/review9/cf6probe.js`, sends only this upload, 100 times a block, with the real CLI. The rate moved in opposite directions on the two machines after #9's change to the CLI, so #9 neither causes nor cures it:
 - Linux, 300 runs: 47 lost with the CLI before #9, 22 with #9's.
 - This Mac, 300 runs (`tmp/cf18-probe/round2/cf6-mac-compare.out`): 60 lost before #9, 77 with #9's.
 
 A file that is a multiple of 64 KiB (131,072 bytes) lost none in 100 runs on Linux, either way. A parallel session found the same race while fixing CF18 (ledger row `2026-12-22-cf18-grown-file-reaches-instance-whole`): 32 of 300 refusals lost on this Mac, sending to a copy of the handler two at a time (the main checkout's `tmp/cf18/refuse.js`).
 
-**Fix direction (not done).** Have the fault server's `forbidden-403` mode drain the body before it answers, as the instance's drain helper does (story 131). CF10's `wrong-ct-415` and `proxy-413-html` modes close the same way and weren't measured; the same fix fits them. Do it as its own story in `test-suite-hermeticity`, with a check that repeats the upload enough times to show the refusal is never lost. If CF6 fails a CI run before then, that run gets no second attempt (OPERATIONS.md §15).
+**Fix direction (not done).** Have the fault server's `forbidden-403` mode drain the body before it answers, as the instance's drain helper does (story 131). CF10's `wrong-ct-415` and `proxy-413-html` modes close the same way. CF10 sends a 5-byte file, in one write, so it likely can't meet the race, but the same drain would keep those modes honest too. Do it as its own story in `test-suite-hermeticity`, with a check that repeats the upload enough times to show the refusal is never lost. If CF6 fails a CI run before then, that run gets no second attempt (OPERATIONS.md §15).
 
 **Pointer:** `engineering-team/reviews/test-suite-hermeticity/9-growing-file-never-arrives-whole.md` (Non-blocking 1). The probe and its logs are in the main checkout's `tmp/review9/` and `tmp/cf18-probe/round2/`, copied from story #9's worktree.
