@@ -174,3 +174,92 @@ Checked and not a finding:
 
 - [ ] Story `**Status:**` flipped to `Done` in place. Not done here: the session that launched this review asked me to write only this file and not to commit. The status flip and the review commit are left to it.
 - [x] Completion detection performed; the result is in the chat, not this file.
+
+## Round 2
+
+**Date:** 2026-12-22
+**Diff:** `git diff 3dae828a5 37fd54c7e`, after the round-1 review commit `3dae828a5`. Four commits:
+- `a4b7a8eaa`, test: CF20's failure messages (Non-blocking 2, Nit 3);
+- `fcddedc1c`, records: the ledger row's fix direction (Non-blocking 1), §15's CF6 bullet (Nit 1), and the before times in the story and test plan (Nit 2). It also corrects the whole-suite figure in §15 and the story, which the Implementer found;
+- `937b833f8`, merge of `origin/staging` at `3a3e6c303` (#577, #582, #580);
+- `37fd54c7e`, records: one story bullet for the scoped gate's rerun.
+
+The merge changes none of this story's files. `git diff fcddedc1c 937b833f8` is empty for the suite, `refused-upload-drain`, `src/operations/http.js`, `clients/cli/src` and `bin`, the suite helpers, OPERATIONS.md, the ledger row, and the story, epic and review folders. Its one change near the CLI is two doc lines in `clients/cli/skill/SKILL.md` about graph operations, and the file suite passes on the merged tree (below).
+
+## Round 2: quality gates (run by reviewer, not trusted)
+
+The same safe wrapper as round 1. My mutants were compiled from scratchpad copies of HEAD's suite, so the worktree was never changed. `git status --short` shows only the `node_modules` symlink before and after.
+
+- [x] **The scoped gate on HEAD,** with the same 15 suites, via `tmp/cf6/phase4/scoped-gate.sh ste10-review2`.
+
+  `npm run gate:status -- --run 20261222T125503Z-73762-de5f` (record path omitted):
+  `20261222T125503Z-73762-de5f [ste10-review2] started 2026-12-22T12:55:03.481Z on 37fd54c7+dirty — FAIL, exit 1, 386 passed, 3 failed, 45 skipped, 15/15 suites; failed: router-stream-limit-on-connect`
+  - The 3 failures are P1 to P3 again, each from BSD `sed`'s "invalid command code f", under open ledger row `2026-10-09-router-patch-sed-macos`.
+  - Every other suite passed, `safebin:` appears 0 times, and `+dirty` is again the `node_modules` symlink.
+- [x] **The Implementer's gate record reads back as the story says.** `gate:status --run 20261222T124922Z-21437-3f2f` gives "[ste10-round1] … on 937b833f+dirty — FAIL, exit 1, 386 passed, 3 failed, 45 skipped, 15/15 suites".
+  - Its log, `round2/scoped-gate.log`, is exactly as long as round 1's. Comparing the two, though, they differ only in the run id, temp-folder names and timings, so it is a separate run.
+- [x] **The file suite at HEAD** (Mac, Node 22.23.1): 20 of 20, 16.7 s, `safebin:` 0.
+- [x] **The round's own logs:** `round2/after-1.log` and `after-2.log` give 20 of 20 in 16.66 and 16.65 s, and `round2/linux-suite.log` gives 20 of 20. None has a `safebin:` line.
+- [x] **The new messages, checked with my own mutants** of HEAD's fault server, CF20 only, each affecting the endless sender only:
+  - **Slow reader,** with reads paused 100 ms apart: cut off after 2.36 to 3.15 MiB, 2,001 to 2,002 ms after the answer, each with ", so here the time bound came first".
+  - **No byte bound:** cut off after 67,108,864 bytes, the 64 MiB cap, 2,001 to 2,002 ms after the answer, with no such note.
+  - **Stuck,** where the server stops reading and never closes: see Nit 1.
+
+  The Implementer's two mutant logs show the same split, at about 4 MiB and at the 64 MiB cap.
+- [x] **`bash scripts/harness-lint.sh`** with this section in place: clean (0 violations). The story is `**Status:** Done` from the round-1 review commit, so round 1's expected L1 is gone.
+- [ ] **AC5, CI,** still waits on the pull request's own run, which §15 says is never run again.
+
+## Round 2: each round-1 finding
+
+1. **Non-blocking 1, the ledger row's fix direction: fixed** (`ledger/2026-12-22-cf6-refusal-lost-to-reset.md:21`).
+   - It now says "answer first, then read the rest of the body within the instance's bounds before closing", and that draining before answering is ADR 0131's rejected option. That is Option B at `0131-instance-drains-refused-upload-body.md:27`, and the test plan's failing "Drain before answering" mutant (`:60`).
+   - Its note on where the old wording came from is accurate: the story #9 review's "Asked", `9-growing-file-never-arrives-whole.md:154`.
+   - It now names CF20 as the check and the probe as kept outside the suite, which is what happened.
+2. **Non-blocking 2, CF20's messages: fixed** (`test/operations/cli-files-agent-through-cli.test.js:1588`, and the clean-end message at `:1560`).
+   - The endless sender's message gives the bytes, the milliseconds since the answer, both bounds, and the time-bound note when it applies. My slow-reader and no-byte-bound mutants read apart as asked.
+   - The assertions are unchanged: the diff changes only the two `problems.push` strings and adds a `const ms` beside one of them.
+3. **Nit 1, §15's figures: fixed** (`OPERATIONS.md:1200`). It now says "No CI run is known to have failed on it", and "47 of 300 on Linux with the CLI before story #9, 22 of 300 with #9's". Both match the ledger row's "Not caused by story #9".
+4. **Nit 2, the before times: fixed.** Story `:125` and test plan `:55` now say 16.5 to 19.9 s, matching `phase3/before-{1,2,3}.log` (16.543, 17.367 and 19.904 s).
+5. **Nit 3, `HTTP_OPS`: fixed** (`:1532`).
+6. **The Implementer's own find, the whole-suite figure: correct as fixed.**
+   - §15 (`OPERATIONS.md:1200`) and the story (`:18`) now say 2 of 4 on this Mac and 1 of 3 on Linux. That is exactly what the ledger row's "What was seen" records (`ledger/2026-12-22-cf6-refusal-lost-to-reset.md:9–12`): "Linux (`node:22` container): 1 of the review's 3 runs. This Mac: 2 of 4 runs on 2026-12-22."
+   - "3 of about 8" had no source in the row, and I didn't flag it in round 1, so this catch is the Implementer's.
+7. **§15 after the merge** keeps both L2 (`OPERATIONS.md:1199`, from #581) and CF6 (`:1200`), in that order, after RW7, CI17g, NP11b and CF18. §15's lead-in carries no count that the new bullet would make stale.
+8. **The story's "Review round 1" bullet** (story `:142–145`) matches the commits and logs:
+   - the mutants were cut at about 4 MiB and at the 64 MiB cap, each about 2,000 ms after the answer;
+   - the after logs give 20 of 20;
+   - the gate record is as quoted above;
+   - the reworded line at `:101`, "review round 1 changed only CF20's failure messages", is true.
+
+## Round 2: findings
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+None.
+
+### Nits
+
+1. **The time-bound note also prints when the suite's guard, not the server, ended the sender** (`test/operations/cli-files-agent-through-cli.test.js:1588`).
+   - My "stuck" mutant stops reading and never closes. It printed "cut off after 917,504 bytes written, 7,998 ms after its answer (by the suite's guard); … or stops at 2,000 ms, so here the time bound came first".
+   - The server's time bound never fired there. The note's condition, `ms >= BOUND_MS - 500 && up.st.written < BOUND_BYTES`, is also true at the guard's 8 s.
+   - "(by the suite's guard)" in the same message still tells the reader the truth, and the slow-runner case the fix is for reads correctly. So this is a corner of the message, not of the check.
+   - Optional: add `!up.st.guard &&` to the note's condition.
+
+### Harness friction
+
+1. None new.
+
+## Round 2: verdict
+
+- **Every round-1 finding is fixed, and each fix holds as a fresh claim.** That includes the ledger sentence, whose wrong wording came from a review, and the Implementer's own correction of the whole-suite figure, which I checked against the ledger row.
+- **CF20 checks what it checked before.** Only its failure messages changed, and the new messages tell a slow runner apart from a missing byte bound, as asked.
+- **The staging merge leaves this story's files alone,** and §15 keeps both L2 and CF6.
+- **My own gate on HEAD matches the Implementer's** count for count, with only the known BSD `sed` failures.
+- **Nothing blocks.** The one nit is an optional one-token change to a message.
+- AC5 is still the pull request's own CI run, with no second attempt under §15.
+
+**PASS**
