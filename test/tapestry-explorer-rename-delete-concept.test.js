@@ -187,6 +187,26 @@
  * EXPECTED NOW (review round 12, before its fix): RS15 fails: the waiting press leaves the toast until its dry run
  * goes, then takes away the one shown while it waited. RS16 passes and stands as a guard: it fails when a press that a
  * later one replaced still sends once the wait ends.
+ *
+ * Story firmware-safety-switch #4, the load-bearing confirm
+ * (engineering-team/stories/firmware-safety-switch/4-load-bearing-confirm-and-restore.md; ADR firmware-safety-switch/0004
+ * § 1a; plan 4-load-bearing-confirm-and-restore.test-plan.md, "Existing suites: new cases and re-aims"). The press's
+ * dry run now sends acceptBreaking: true, and the delete sends it only after a dry run that named loadBearing. A case
+ * gives a load-bearing answer as answers: { dry: withLoadBearing('concept') }: the fake's answer with firmware true and
+ * loadBearing, whatever the call sends; what the page sends is the cases' to pin. A body is compared with its keys
+ * sorted (canon). Re-aimed:
+ *   RD19 its body check: one dry run of { concept, dryRun: true, acceptBreaking: true }
+ *   RS2  its body check: one dry run of { concept: tk-set, dryRun: true, acceptBreaking: true }
+ * It adds:
+ *   RDL1 the press's dry run is { concept, dryRun: true, acceptBreaking: true }
+ *   RDL2 set's card, its dry run naming loadBearing concept: under CH55 the block (.explorer-load-bearing), CH342's
+ *        second form with the concept bold, then CH343's first sentence, each a p; then the list, CH341's second form
+ *        and CH58; the one filled button CH344, then CH60; no red
+ *   RDL3 CH344 sends { concept, acceptBreaking: true } and lands on the Concepts page; a concept with no loadBearing
+ *        (firmware true) sends { concept } alone from CH59
+ *
+ * EXPECTED NOW (story 4, pre-implementation): RD19, RS2 and RDL1 fail on the dry run's body, which lacks acceptBreaking;
+ * RDL2 at the missing block; RDL3 at the missing CH344 (its second half, { concept } alone from CH59, holds now).
  */
 
 const fs = require('fs');
@@ -220,6 +240,9 @@ function test(name, fn) { tests.push({ name, fn }); }
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const show = (v) => JSON.stringify(v);
 const firstLine = (s) => String(s).split(NL)[0];
+/** A body as JSON with its keys sorted (story firmware-safety-switch #4), so a check of what a page sends pins its keys
+ *  and values, not the order the page builds it in. */
+const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((y) => [y, x[y]])) : x));
 
 // The operation's own words: no page may show them (design guide, "A refusal").
 const SECRET = 'cat per design D45: run graph delete-concept --with-links';
@@ -381,6 +404,16 @@ function deleteAnswer(G, call) {
 const withFirmware = (firmware) => () => (G, call) => {
   const a = deleteAnswer(G, call);
   return a.body && a.body.success ? { ...a, body: { ...a.body, data: { ...a.body.data, firmware } } } : a;
+};
+/**
+ * Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004 § 1a): delete-concept's answer for a load-bearing
+ * delete with safety off, as it gives it once the call accepts: firmware true and loadBearing naming the case, on the
+ * dry run and on the delete. A case passes it as answers: { dry: withLoadBearing('concept') }; the fake gives it
+ * whatever the call sends, and the case pins what the page sends.
+ */
+const withLoadBearing = (lb) => () => (G, call) => {
+  const a = deleteAnswer(G, call);
+  return a.body && a.body.success ? { ...a, body: { ...a.body, data: { ...a.body.data, firmware: true, loadBearing: lb } } } : a;
 };
 const goneAnswer = (G) => ok({
   outcome: 'already-gone', concept: { conceptHeader: 'tk-cat', name: 'cat', slug: 'feline', key: 'cat', address: `39998:${AUTHOR}:feline` },
@@ -1512,7 +1545,8 @@ test('RD19: the confirm card lists the drawing\'s ten rows from a dry run of { c
     const wrong = [];
     const card = await openCard(p, 'cat', 'RD19');
     const d = calls(p, 'dry');
-    if (d.length !== 1 || d[0].method !== 'POST' || show(d[0].body) !== show({ concept: 'tk-cat', dryRun: true })) wrong.push(`one dry run, a POST of { concept, dryRun: true }; got ${show(d.map((c) => c.body))}`);
+    // Re-aimed by story firmware-safety-switch #4 (ADR 0004 § 1a): the press's dry run accepts.
+    if (d.length !== 1 || d[0].method !== 'POST' || canon(d[0].body) !== canon({ concept: 'tk-cat', dryRun: true, acceptBreaking: true })) wrong.push(`one dry run, a POST of { concept, dryRun: true, acceptBreaking: true } (story firmware-safety-switch #4); got ${show(d.map((c) => c.body))}`);
     assert(card, `RD19: the press opens a card with the class explorer-confirm-card (${ADR} Decision 8)`);
     const title = visibleAll(card, (x) => /^h[1-6]$/.test(x.type))[0];
     if (!title || title.type !== 'h2' || flat(vtext(title)) !== fill(one('CH55'), { name: 'cat' })) wrong.push(`its title "${fill(one('CH55'), { name: 'cat' })}" (CH55), an h2`);
@@ -1868,7 +1902,8 @@ test('RS2: with safety off, the confirm card for deleting firmware\'s concept ho
       const what = `firmware: ${firmware}`;
       const card = await openCard(p, 'set', `RS2 (${what})`);
       const d = calls(p, 'dry');
-      if (d.length !== 1 || show(d[0].body) !== show({ concept: 'tk-set', dryRun: true })) wrong.push(`${what}: one dry run of { concept: tk-set, dryRun: true }; got ${show(d.map((c) => c.body))}`);
+      // Re-aimed by story firmware-safety-switch #4 (ADR 0004 § 1a): the press's dry run accepts.
+      if (d.length !== 1 || canon(d[0].body) !== canon({ concept: 'tk-set', dryRun: true, acceptBreaking: true })) wrong.push(`${what}: one dry run of { concept: tk-set, dryRun: true, acceptBreaking: true } (story firmware-safety-switch #4); got ${show(d.map((c) => c.body))}`);
       if (!card) { wrong.push(`${what}: the press opens the confirm card, explorer-confirm-card`); return; }
       const words58 = textNode(card, one('CH58'));
       if (!words58) wrong.push(`${what}: CH58 stands in the card`);
@@ -2382,6 +2417,89 @@ test('RS16: set\'s card opened three times while the first dry run is out: once 
     if (panelOf(p.env.tree)) wrong.push(`no panel; got ${show(panelOf(p.env.tree).words.slice(0, 160))}`);
   });
   assert(wrong.length === 0, `RS16 (review round 12, finding 36): ${wrong.join('; ')}`);
+});
+
+// ── RDL1 to RDL3: the load-bearing confirm (story firmware-safety-switch #4; ADR firmware-safety-switch/0004 § 1a) ──────
+
+const LB_ADR = 'ADR firmware-safety-switch/0004';
+const blockOf = (scope) => (scope ? visibleAll(scope, (x) => hasClass(x, 'explorer-load-bearing'))[0] || null : null);
+const filledIn = (scope) => buttonsIn(scope).filter((b) => b.props['data-ds'] === 'Button' && b.props['data-variant'] === 'primary');
+
+test('RDL1: the press\'s dry run sends { concept, dryRun: true, acceptBreaking: true }', async () => {
+  await withPage({}, async (p) => {
+    const wrong = [];
+    await openCard(p, 'cat', 'RDL1');
+    const d = calls(p, 'dry');
+    const want = { concept: 'tk-cat', dryRun: true, acceptBreaking: true };
+    if (d.length !== 1) wrong.push(`guard: the press sends one dry run; got ${d.length}`);
+    else if (canon(d[0].body) !== canon(want)) wrong.push(`the dry run sends ${show(want)}; got ${show(d[0].body)}`);
+    if (calls(p, 'delete').length) wrong.push('nothing is deleted');
+    assert(wrong.length === 0, `RDL1 (story AC-1; ${LB_ADR} § 1a): ${wrong.join('; ')}`);
+  });
+});
+
+test('RDL2: a dry run naming loadBearing concept: under CH55 the block, CH342\'s second form with the concept bold, then CH343\'s first sentence; the list, CH341 and CH58; the filled "Delete set anyway", then Keep', async () => {
+  const wrong = [];
+  const c = 'set';
+  const filled342 = fill(words('CH342')[1], { concept: c });
+  const filled343 = fill(words('CH343')[0], { concept: c });
+  const lines = [plain(filled342), plain(filled343)];
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner'), answers: { dry: withLoadBearing('concept') } }, async (p) => {
+    const card = await openCard(p, c, 'RDL2');
+    if (!card) { wrong.push(`the press opens the confirm card (explorer-confirm-card); the page reads ${show(flat(vtext(p.env.tree)).slice(0, 300))}`); return; }
+    const title = visibleAll(card, (x) => /^h[1-6]$/.test(x.type) && flat(vtext(x)) === fill(one('CH55'), { name: c }))[0] || null;
+    if (!title) wrong.push(`the title "${fill(one('CH55'), { name: c })}" (CH55)`);
+    const block = blockOf(card);
+    if (!block) { wrong.push(`the load-bearing block (.explorer-load-bearing) under the title, reading ${show(lines)}; the card reads ${show(flat(vtext(card)))}`); return; }
+    const ps = visibleAll(block, (x) => x.type === 'p');
+    if (show(ps.map((x) => flat(vtext(x)))) !== show(lines)) wrong.push(`the block's lines, each a p, in order: ${show(lines)}; got ${show(ps.map((x) => flat(vtext(x))))}`);
+    const wantBold = [...boldParts(filled342), ...boldParts(filled343)];
+    if (show(bolds(block)) !== show(wantBold)) wrong.push(`the concept stands bold where the words file marks it: ${show(wantBold)}; got ${show(bolds(block))}`);
+    if (title && !before(p.env.tree, title, block)) wrong.push('the block stands under the title');
+    const lead = textNode(card, fill(one('CH56'), { name: c }));
+    const list = visibleAll(card, (x) => x.type === 'ul')[0] || null;
+    if (!lead || !list) wrong.push(`the list follows, led by "${fill(one('CH56'), { name: c })}" (CH56)`);
+    else if (!(before(p.env.tree, block, lead) && before(p.env.tree, lead, list))) wrong.push('the block stands before CH56 and the list');
+    const ch341 = textNode(card, plain(fill(words('CH341')[1], { concept: c })));
+    const ch58 = textNode(card, one('CH58'));
+    if (!ch341) wrong.push(`CH341's second form, for a concept, after the list; the card reads ${show(flat(vtext(card)))}`);
+    else if (list && !before(p.env.tree, list, ch341)) wrong.push('CH341 stands after the list');
+    if (!ch58) wrong.push('CH58');
+    else if (ch341 && !before(p.env.tree, ch341, ch58)) wrong.push('CH58 follows CH341');
+    const anyway = fill(one('CH344'), { name: c });
+    const filled = filledIn(card);
+    if (filled.length !== 1 || nameOf(filled[0]) !== anyway) wrong.push(`the card's one filled button reads "${anyway}" (CH344); got ${show(filled.map(nameOf))}`);
+    if (buttonNamed(card, fill(one('CH59'), { name: c }))) wrong.push(`no "${fill(one('CH59'), { name: c })}" (CH59): CH344 stands in its place`);
+    const keep = buttonNamed(card, fill(one('CH60'), { name: c }));
+    if (!keep) wrong.push(`"${fill(one('CH60'), { name: c })}" (CH60)`);
+    else if (filled[0] && !before(p.env.tree, filled[0], keep)) wrong.push('CH60 follows CH344');
+    if (all(card, (x) => isNode(x) && (hasClass(x, 'explorer-failure') || /destructive|danger/.test(String(x.props.className || '')))).length || alertOf(p.env.tree)) wrong.push('no red and no alert');
+    if (calls(p, 'delete').length) wrong.push('nothing is deleted before CH344');
+  });
+  assert(wrong.length === 0, `RDL2 (story AC-1 and AC-12; ${LB_ADR} § 1a; guide, "Story 4: the load-bearing confirm"): ${wrong.join('; ')}`);
+});
+
+test('RDL3: "Delete set anyway" sends { concept, acceptBreaking: true } and lands on the Concepts page; a concept with no loadBearing sends { concept } alone', async () => {
+  const wrong = [];
+  const c = 'set';
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner'), answers: { dry: withLoadBearing('concept'), delete: withLoadBearing('concept') } }, async (p) => {
+    const card = await openCard(p, c, 'RDL3');
+    const anyway = fill(one('CH344'), { name: c });
+    const b = card && buttonNamed(card, anyway);
+    if (!b) { wrong.push(`the confirm card holds "${anyway}" (CH344); its buttons: ${show(card ? buttonsIn(card).map(nameOf) : null)}`); return; }
+    await press(p, b, `"${anyway}"`);
+    await calm(p);
+    const d = calls(p, 'delete');
+    if (d.length !== 1 || canon(d[0].body) !== canon({ concept: 'tk-set', acceptBreaking: true })) wrong.push(`CH344 sends one delete of { concept, acceptBreaking: true }, since its dry run named loadBearing; got ${show(d.map((x) => x.body))}`);
+    if (p.router.location().pathname !== CONCEPTS) wrong.push(`deleted: the Explorer opens the Concepts page, as any concept's delete; it is at ${p.router.here()}`);
+  });
+  await withPage({ at: FIRMWARE_SET, safety: unlocked('owner'), answers: { dry: withFirmware(true) } }, async (p) => {
+    await openCard(p, c, 'RDL3');
+    await confirm(p, c, 'RDL3 (no loadBearing)');
+    const d = calls(p, 'delete');
+    if (d.length !== 1 || canon(d[0].body) !== canon({ concept: 'tk-set' }) || Object.prototype.hasOwnProperty.call(d[0].body || {}, 'acceptBreaking')) wrong.push(`with no loadBearing, CH59 sends { concept } alone, no acceptBreaking key; got ${show(d.map((x) => x.body))}`);
+  });
+  assert(wrong.length === 0, `RDL3 (story AC-2 and AC-5; ${LB_ADR} § 1a): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

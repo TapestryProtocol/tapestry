@@ -1,11 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
-import { editInputs, editRows, editSlug, problemLine, problemTargets } from '@tapestry/explorerChange';
+import { editInputs, editRows, editSlug, loadBearingEdit, problemLine, problemTargets } from '@tapestry/explorerChange';
 import { lockSentence } from '@tapestry/explorerSafety';
 import { valueOf } from '@tapestry/explorerWord';
 import ChangeFailure, { ProblemLines, Runs, boldWords } from './ChangeFailure';
 import ChangeForm from './ChangeForm';
 import Chooser from './Chooser';
+import { Button } from './ds/Button';
 import FailurePanel from './FailurePanel';
 import { FieldControl } from './FieldInput';
 import LockLine from './LockLine';
@@ -35,6 +36,14 @@ import { useTrailLinks } from './useTrail';
  * Firmware safety (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 §§ 3 and 5): CH338 under the name of
  * one of firmware's elements stands in a LockLine, and a save a firmware lock refused shows CH339 in one under CH43,
  * passing on whether it was sent while the page read safety off (useChange's `lock`).
+ *
+ * The load-bearing edit card (story firmware-safety-switch #4; ADR firmware-safety-switch/0004 § 2a; guide decision 72):
+ * a save refused `load-bearing` shows, in the panel's place at the form's top, the card explorerChange.loadBearingEdit
+ * words from the refusal's `fields`, the values the form opened with and those the save sent. No role alert and no red.
+ * Its title takes focus. "Change the {field} anyway" (CH346, or CH354's second string) sends the last body again with
+ * acceptBreaking: true; "Keep editing" (CH347) and Esc close it, keep what was typed, and put focus on the input of the
+ * first field the refusal names (Name for the slug, which follows it). Any change to the form closes it too, so the
+ * card never stands over a body the form no longer holds (review round 1, finding 1).
  */
 
 const DESCRIBE = '/api/tapestry/graph/describe-concept';
@@ -110,6 +119,7 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
   const values = { ...initial, ...edits };
   const last = useRef(null);
   const refs = useRef({});
+  const lbTitle = useRef(null);
   const baseId = useId();
   const change = useChange(UPDATE);
   const sending = change.sending;
@@ -141,6 +151,18 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
     return { problem: p, line: problemLine(p, { concept: conceptName, entry: row, sectionKey, source: row && row.input === 'chooser' ? sourceName(row) : null }) };
   };
   const badName = answerShown && answerShown.kind === 'refused' && answerShown.code === 'bad-name';
+  // A load-bearing refusal's card (ADR firmware-safety-switch/0004 § 2a): the old values as the form opened, the new as sent.
+  const sentBody = last.current || {};
+  const sentFields = sentBody.fields && typeof sentBody.fields === 'object' ? sentBody.fields : {};
+  const lb = answerShown ? loadBearingEdit(answerShown, {
+    name: openingName,
+    opening: { slug: editSlug(opening.slug, openingName, openingName), alias: opening.alias, category: opening.category },
+    sent: {
+      slug: editSlug(opening.slug, openingName, sentBody.name !== undefined ? sentBody.name : openingName),
+      alias: sentFields.alias !== undefined ? sentFields.alias : opening.alias,
+      category: sentFields.category !== undefined ? sentFields.category : opening.category,
+    },
+  }, WORDS) : null;
   const nameLines = ((targets && targets.name) || []).map(lineOf);
   const panelLines = ((targets && targets.panel) || []).map(lineOf);
   const places = (nameLines.length ? 1 : 0) + Object.keys((targets && targets.fields) || {}).length + panelLines.length;
@@ -148,6 +170,7 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
   // Focus moves to the first input with a problem, in the form's order; for bad-name, to Name.
   useEffect(() => {
     if (!sent) return;
+    if (lb) { if (lbTitle.current) lbTitle.current.focus(); return; }
     if (badName || nameLines.length) { if (refs.current.name) refs.current.name.focus(); return; }
     if (!targets) return;
     const first = rows.find((r) => targets.fields[r.field]);
@@ -177,15 +200,40 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
 
   const save = () => send(editInputs({ node: nodeKey, concept: seen, rows, opening, values, openingName, typedName: name, renamable }));
   const saveAnyway = () => { if (last.current) send({ ...last.current, tolerate: true }); };
+  const changeAnyway = () => { if (last.current) send({ ...last.current, acceptBreaking: true }); };
+  const keepEditing = () => {
+    const field = lb && lb.fields[0] === 'slug' ? 'name' : lb && lb.fields[0];
+    setAnswerShown(null);
+    setFocusOn({ field: refs.current[field] ? field : firstField });
+  };
   const retry = () => { if (last.current) send(last.current); };
+  // Any change to the form closes the load-bearing card, so the next Save sends what the form holds and asks again
+  // (story AC-4; guide decision 72; review round 1, finding 1). Focus stays where the reader typed.
+  const closeLoadBearing = () => { if (lb) setAnswerShown(null); };
   const setValue = (field, v, label) => {
+    closeLoadBearing();
     setEdits((e) => ({ ...e, [field]: v }));
     if (label !== undefined) setChosen((c) => ({ ...c, [field]: label }));
   };
 
   // The panel: CH49 for a name in use, CH51 for another author's node, CH43 with its kind's sentence for the rest.
   let failure = null;
-  if (answerShown && !badName) {
+  if (lb) {
+    failure = (
+      <section
+        className="explorer-confirm-card explorer-load-bearing-edit"
+        aria-labelledby={`${baseId}-lb`}
+        onKeyDown={sending ? undefined : (e) => { if (e.key === 'Escape') { e.stopPropagation(); keepEditing(); } }}
+      >
+        <h3 id={`${baseId}-lb`} ref={lbTitle} tabIndex={-1} className="body explorer-change-title">{lb.title}</h3>
+        {lb.sentences.map((line, i) => <p key={i} className="body-small"><Runs of={line} /></p>)}
+        <div className="explorer-confirm-actions">
+          <Button type="button" disabled={sending} onClick={changeAnyway}>{lb.confirm}</Button>
+          <button type="button" className="explorer-text-control body-small" disabled={sending} onClick={keepEditing}>{lb.keep}</button>
+        </div>
+      </section>
+    );
+  } else if (answerShown && !badName) {
     const a = answerShown;
     let title = WORDS.CH43;
     let sentence = null;
@@ -247,7 +295,7 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
             value={name}
             disabled={sending}
             autoComplete="off"
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => { closeLoadBearing(); setName(e.target.value); }}
             ref={(n) => { refs.current.name = n; }}
             {...(lined ? { 'aria-invalid': 'true', 'aria-describedby': linesId } : {})}
           />

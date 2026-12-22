@@ -1,0 +1,319 @@
+/* A concept's tab "Graphical View" (story concept-graphical-view #1; ADR concept-graphical-view/0001 Decision 6). The
+   owner's words fix the looks: each kind its own shape and color, properties rectangles, a superset round and larger than a
+   set, both almost white with the superset closer to white. The colors are this view's own, in Light and in Dark, until the
+   design guide names them. The two almost-white grounds stay almost white in Dark. Nothing moves by itself (B35). */
+.explorer .explorer-whole {
+  --whole-header: #1240e0;
+  --whole-superset-ground: #fbfdfc;
+  --whole-superset-edge: #0f9d74;
+  --whole-set-ground: #dfe6ef;
+  --whole-set-edge: #5f7a9c;
+  --whole-schema: #c0392b;
+  --whole-primary: #b0569e;
+  --whole-property: #7c4dff;
+  --whole-element: #d27f0c;
+  --whole-values: #d1366d;
+}
+:root[data-appearance="dark"] .explorer .explorer-whole {
+  --whole-header: #6f8cff;
+  --whole-superset-edge: #2cc497;
+  --whole-set-edge: #8fa8c8;
+  --whole-schema: #ee7466;
+  --whole-primary: #d183c1;
+  --whole-property: #a58bff;
+  --whole-element: #eda43c;
+  --whole-values: #f0729d;
+}
+
+.explorer .explorer-whole-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+  padding: 0 var(--space-2);
+}
+.explorer .explorer-whole-count {
+  margin: 0;
+  padding: 0 var(--space-2);
+  color: var(--text-muted);
+}
+.explorer .explorer-whole-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+
+.explorer .explorer-whole-box {
+  position: relative;
+  height: min(var(--picture-max-h), 78vh);
+  min-height: 420px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: var(--line-1) solid var(--border-hairline);
+  border-bottom: var(--line-1) solid var(--border-hairline);
+  cursor: grab;
+}
+.explorer .explorer-whole-box:active {
+  cursor: grabbing;
+}
+.explorer .explorer-whole-sizer {
+  position: relative;
+  overflow: hidden;
+}
+.explorer .explorer-whole-host {
+  position: relative;
+  transform-origin: top left;
+  user-select: none;
+}
+.explorer .explorer-whole-origin {
+  position: absolute;
+}
+
+/* The lines: one color for each relationship type, as the key names them. */
+.explorer .explorer-whole-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+.explorer .explorer-whole [data-type] {
+  --line: var(--text-muted);
+}
+.explorer .explorer-whole [data-type="IS_THE_CONCEPT_FOR"] { --line: var(--whole-header); }
+.explorer .explorer-whole [data-type="IS_THE_JSON_SCHEMA_FOR"] { --line: var(--whole-schema); }
+.explorer .explorer-whole [data-type="IS_THE_PRIMARY_PROPERTY_FOR"] { --line: var(--whole-primary); }
+.explorer .explorer-whole [data-type="IS_A_PROPERTY_OF"] { --line: var(--whole-property); }
+.explorer .explorer-whole [data-type="IS_A_SUPERSET_OF"] { --line: var(--whole-superset-edge); }
+.explorer .explorer-whole [data-type="HAS_ELEMENT"] { --line: var(--whole-element); }
+.explorer .explorer-whole [data-type="ENUMERATES"] { --line: var(--whole-values); }
+.explorer .explorer-whole-stroke {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+}
+.explorer .explorer-whole-head {
+  fill: var(--line);
+  stroke: none;
+}
+.explorer .explorer-whole-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12px;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.explorer .explorer-whole-line.is-crossing {
+  opacity: 0.45;
+}
+.explorer .explorer-whole-line.is-dim {
+  opacity: 0.22;
+}
+.explorer .explorer-whole-line.is-lit {
+  opacity: 1;
+}
+.explorer .explorer-whole-line.is-lit .explorer-whole-stroke {
+  stroke-width: var(--line-3);
+}
+.explorer .explorer-whole-type {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: var(--line-label-leading);
+  color: var(--text-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.explorer .explorer-whole-type.is-middle {
+  transform: translateX(-50%);
+}
+
+/* The nodes: a shape, and its name under it. The header's name stands above it. */
+.explorer .explorer-whole-node,
+.explorer .explorer-whole-place {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-body);
+}
+.explorer .explorer-whole-node {
+  cursor: pointer;
+}
+.explorer .explorer-whole-node[data-kind="header"] {
+  flex-direction: column-reverse;
+}
+.explorer .explorer-whole-shape {
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+  display: block;
+  touch-action: none;
+}
+/* A finger's reach round a small shape. */
+.explorer .explorer-whole-node .explorer-whole-shape::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+.explorer .explorer-whole-name {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+.explorer .explorer-whole-name > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0 3px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+}
+.explorer .explorer-whole-node[data-kind="property"] .explorer-whole-name > span {
+  -webkit-line-clamp: 1;
+}
+.explorer .explorer-whole-node[data-kind="header"] .explorer-whole-name {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-whole-node[data-kind="header"] .explorer-whole-name > span {
+  align-self: flex-end;
+}
+.explorer .explorer-whole-place {
+  color: var(--text-muted);
+}
+
+.explorer .explorer-whole-shape[data-shape-of="header"] {
+  border-radius: 10px;
+  background: var(--whole-header);
+}
+.explorer .explorer-whole-shape[data-shape-of="concept"] {
+  border-radius: 6px;
+  background: var(--whole-header);
+}
+.explorer .explorer-whole-shape[data-shape-of="superset"] {
+  border: 3px solid var(--whole-superset-edge);
+  border-radius: 50%;
+  background: var(--whole-superset-ground);
+}
+.explorer .explorer-whole-shape[data-shape-of="set"] {
+  border: 2.5px solid var(--whole-set-edge);
+  border-radius: 50%;
+  background: var(--whole-set-ground);
+}
+.explorer .explorer-whole-shape[data-shape-of="element"] {
+  border-radius: 50%;
+  background: var(--whole-element);
+}
+.explorer .explorer-whole-shape[data-shape-of="primary"] {
+  border-radius: 4px;
+  background: var(--whole-primary);
+}
+.explorer .explorer-whole-shape[data-shape-of="property"] {
+  border-radius: 3px;
+  background: var(--whole-property);
+}
+.explorer .explorer-whole-shape[data-shape-of="schema"]::before,
+.explorer .explorer-whole-shape[data-shape-of="empty"]::before {
+  content: "";
+  position: absolute;
+  inset: 14.6%;
+  box-sizing: border-box;
+  border-radius: 3px;
+  background: var(--whole-schema);
+  transform: rotate(45deg);
+}
+.explorer .explorer-whole-shape[data-shape-of="empty"]::before {
+  border: 2px dashed var(--text-muted);
+  background: none;
+}
+
+.explorer .explorer-whole-node:hover .explorer-whole-name > span {
+  text-decoration: underline;
+}
+.explorer .explorer-whole-node:focus-visible {
+  outline: none;
+}
+.explorer .explorer-whole-node:focus-visible .explorer-whole-shape,
+.explorer .explorer-whole-node[aria-pressed="true"] .explorer-whole-shape {
+  outline: var(--line-3) solid var(--text-link);
+  outline-offset: 3px;
+}
+.explorer .explorer-whole-node[aria-pressed="true"] .explorer-whole-name,
+.explorer .explorer-whole-node.is-near .explorer-whole-name {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-whole-more {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-1);
+  border: var(--line-1) dashed var(--text-muted);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  color: var(--text-link);
+  text-align: center;
+}
+.explorer .explorer-whole-more:hover {
+  color: var(--text-link);
+  text-decoration: underline;
+}
+
+/* The key: a sample of each shape and of each line drawn. */
+.explorer .explorer-whole-key h3 {
+  margin: 0 0 var(--space-1);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-whole-key ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.explorer .explorer-whole-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-whole-key li.mono {
+  font-size: 12px;
+}
+.explorer .explorer-whole-sample {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 28px;
+}
+.explorer .explorer-whole-sample .explorer-whole-shape { width: 16px; height: 16px; }
+.explorer .explorer-whole-sample [data-shape-of="header"] { width: 26px; height: 26px; border-radius: 6px; }
+.explorer .explorer-whole-sample [data-shape-of="superset"] { width: 24px; height: 24px; }
+.explorer .explorer-whole-sample [data-shape-of="set"] { width: 18px; height: 18px; }
+.explorer .explorer-whole-sample [data-shape-of="element"] { width: 12px; height: 12px; }
+.explorer .explorer-whole-sample [data-shape-of="schema"] { width: 24px; height: 24px; }
+.explorer .explorer-whole-sample [data-shape-of="primary"] { width: 30px; height: 16px; }
+.explorer .explorer-whole-sample [data-shape-of="property"] { width: 24px; height: 13px; }
+
+@media (max-width: 759px) {
+  .explorer .explorer-whole-box {
+    height: 68vh;
+  }
+}

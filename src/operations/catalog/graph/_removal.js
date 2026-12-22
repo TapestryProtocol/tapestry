@@ -19,6 +19,9 @@
  *   lockNodes(tx, keys)               a lock on each node, in the order given, and cleared again: two statements in all
  *   the refusals both declare, their inputs, and their answers' schemas
  *
+ * carryOut's answer carries a load-bearing delete's case, `loadBearing`, when acceptBreaking accepted it (story
+ * firmware-safety-switch #4, ADR firmware-safety-switch/0004 § 1a).
+ *
  * Like the other helpers it opens nothing when it loads, and it never signs, publishes or reads a secret key.
  */
 
@@ -668,9 +671,11 @@ const RESULT = Object.freeze({
  * Both operations' steps 5 to 8, once the parts are known and may be deleted: the count, what goes, the reasons, then
  * the preview, the refusal or the delete. → { data, changes }: the answer's shared fields, and the node-deleted changes.
  * `firmware` says the item is firmware's own: the answer carries it, a dry run's and a blocked one's too, and a delete's
- * note says the next install puts it back (ADR firmware-safety-switch/0002 § 5; 0003 § 6).
+ * note says the next install puts it back (ADR firmware-safety-switch/0002 § 5; 0003 § 6). `loadBearing` is the case
+ * of a load-bearing delete acceptBreaking accepted: a would-delete or deleted answer carries it, and no other answer
+ * has the key (story firmware-safety-switch #4, ADR firmware-safety-switch/0004 § 1a).
  */
-async function carryOut(ctx, inputs, { parts, facts, whole, conceptsOf, label, input, firmware = false }) {
+async function carryOut(ctx, inputs, { parts, facts, whole, conceptsOf, label, input, firmware = false, loadBearing = null }) {
   const { tx } = ctx;
   const read = (cypher, params) => tx.read(cypher, params);
   const keys = parts.map((p) => p.key);
@@ -691,8 +696,9 @@ async function carryOut(ctx, inputs, { parts, facts, whole, conceptsOf, label, i
   const letters = await lettersOf(read, { parts, facts });
   const caches = cachesOf(gathered);
   const ownKeys = R.ownKeys();
+  const outcome = !dryRun ? 'deleted' : reasons.length ? 'blocked' : 'would-delete';
   const data = {
-    outcome: !dryRun ? 'deleted' : reasons.length ? 'blocked' : 'would-delete',
+    outcome,
     nodes: parts.map(({ key, role }) => {
       const f = facts.get(key);
       return { role, ...R.nodeOf({ tapestryKey: key, name: f.name, address: f.uuid, author: f.author }, ownKeys), hasLetter: f.hasLetter === true };
@@ -704,6 +710,7 @@ async function carryOut(ctx, inputs, { parts, facts, whole, conceptsOf, label, i
     caches,
     deletion: null,
     firmware: firmware === true,
+    ...(loadBearing && outcome !== 'blocked' ? { loadBearing } : {}),
     note: noteOf({ dryRun, reasons, letters, caches, what: label, firmware }),
   };
   const tookLinks = inputs.withLinks === true && all.some((r) => r.clearedByWithLinks);
