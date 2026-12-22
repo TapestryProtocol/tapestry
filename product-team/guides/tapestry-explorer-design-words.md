@@ -35,6 +35,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
 | X | every other string | X1 to X268, X270 to X282 | 5 |
+| HA | the words of the Health Audit tab, a placeholder | HA1 to HA10 | 5.16 |
 | CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH358 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d; CH354 to CH358 from story 4's addition of 2026-12-21), with CH359 set aside for them; CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps. CH311 to CH319 and CH360 to CH399 stay free | 4.9 |
 | L | thirty more strings, numbered on their own: sixteen accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L30 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
@@ -1453,6 +1454,8 @@ See [R3-Nodes](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Nod
 | X174 | hint on "In by" | "A tapestry holds the nodes its own list names, the nodes each concept's graphs list, and each concept's class thread to any depth." | none |
 | X175 | a row the tapestry lists and the graph does not hold | "Not in this graph · {slug}" | {slug}: as the list stores it |
 | X176 | total line of a list with such rows | "{n} listed, {m} in this graph" | as in "8 listed, 7 in this graph" (sample) |
+
+- HA2 to HA10 are a placeholder's words, and "Health Audit" in X172 is its name. The owner chose the names and wrote HA3 to HA7. Their capitals ("Health Audit", "Node Status", "neo4j") break rule 2.7 and stay as the owner gave them, until the tab is designed.
 
 ### 5.17 A concept's tabs and the pictures
 

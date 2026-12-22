@@ -1,7 +1,7 @@
 'use strict';
 /**
  * tapestry-explorer-search-tapestries #4: Tapestry page (`K2`, `Concepts`, `Nodes` + `In by`, `Picture` + `X187`,
- * tapestry-scoped Search + `X59`, `X157` link, 404 `<NoNode />`, and CSS tokens) rendered in Node via
+ * tapestry-scoped Search + `X59`, `X157` link, 404 `<NoNode />`, and CSS tokens), and its Health Audit tab, rendered in Node via
  * `test/helpers/jsxRender.js`.
  *
  * Story: engineering-team/stories/tapestry-explorer-search-tapestries/4-a-tapestry-as-the-graph-in-view-and-its-page.md
@@ -246,6 +246,7 @@ const kPhysics = key(10);
 const kEmpty = key(20);
 const kMissingTap = key(30);
 const kErrorTap = key(40);
+const kDownTap = key(50);
 const kWordRoot = key(1);
 const kMs = key(101);
 const kGl = key(102);
@@ -365,6 +366,7 @@ async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, o
       if (s.includes(kEmpty)) return jsonResp(200, { success: true, data: emptyPayload() });
       if (s.includes(kMissingTap)) return jsonResp(404, { success: false, error: { code: 'unknown-node' } });
       if (s.includes(kErrorTap)) return jsonResp(500, { success: false });
+      if (s.includes(kDownTap)) return jsonResp(503, { success: false, error: 'neo4j unavailable', code: 'service-unavailable' });
     }
     if (s.includes('/api/tapestry/graph/search-explorer')) {
       searchCalls.push(s);
@@ -522,6 +524,46 @@ test('TAP-UI-4: Scoped search, X59 whole-graph link, X157 link target, 404 NoNod
   assert(opens === closes, 'balanced braces in explorer.css');
   const addedCss = css.slice(css.lastIndexOf('/* Story tapestry-explorer-search-tapestries #4'));
   assert(addedCss.includes('.explorer-inby-btn') && !/transition:|animation:/.test(addedCss), 'zero motion in new CSS rules');
+});
+
+test('TAP-UI-5: the Health Audit tab on a tapestry: K2 head, each sub-tab keeps ?graph=, an unknown sub-path opens Overview with the query kept, 404 NoNode, and the graph-failure card', async () => {
+  const { WORDS } = require(path.join(ROOT, 'src/lib/explorerWords.js'));
+  const HEALTH = '/explorer/health-audit';
+  const query = `?graph=${kPhysics}`;
+  const addresses = [HEALTH, `${HEALTH}/node-status`, `${HEALTH}/json-schemas`, `${HEALTH}/node-reduction`].map((a) => `${a}${query}`);
+  const here = (app) => `${app.router.location().pathname}${app.router.location().search}`;
+  const navNamed = (app, name) => all(app.env.tree, (n) => n.type === 'nav' && n.props && n.props['aria-label'] === name)[0];
+  const links = (nav) => all(nav, (n) => n.type === 'a').map((a) => [flat(text(a)), a.props.href, a.props['aria-current'] || null]);
+  const app = await mountExplorer({ start: `/explorer/picture${query}` });
+  try {
+    const tab = navNamed(app, 'Tabs of physics') && links(navNamed(app, 'Tabs of physics'))[3];
+    assert(show(tab) === show(['Health Audit', addresses[0], null]), `the fourth tab keeps the tapestry: ${show(tab)}`);
+    for (const [i, address] of addresses.entries()) {
+      await go(app, address);
+      assert(here(app) === address, `${address} stays; at ${here(app)}`);
+      const out = flat(text(app.env.tree));
+      assert(out.includes('Graph · a tapestry, a group of concepts woven together') && out.includes('Physics program description.'), `K2 head at ${address}`);
+      const sub = navNamed(app, 'Tabs of Health Audit');
+      const want = WORDS.HA2.map((name, k) => [name, addresses[k], k === i ? 'page' : null]);
+      assert(sub && show(links(sub)) === show(want), `the sub-tabs keep the tapestry at ${address}: ${show(sub && links(sub))}`);
+      assert(out.includes(WORDS.HA1), `HA1 at ${address}`);
+    }
+
+    for (const other of ['nonsense', 'overview']) {
+      await go(app, `${HEALTH}/${other}${query}`);
+      assert(here(app) === addresses[0], `/${other} opens Overview with the query kept; at ${here(app)}`);
+    }
+
+    await go(app, `${HEALTH}?graph=${kMissingTap}`);
+    assert(flat(text(app.env.tree)).includes('No node in this graph has this tapestryKey.'), '404 renders NoNode');
+    assert(!navNamed(app, 'Tabs of Health Audit'), 'a missing tapestry shows no sub-tabs');
+
+    await go(app, `${HEALTH}?graph=${kDownTap}`);
+    const down = flat(text(app.env.tree));
+    assert(down.includes(WORDS.X30) && !navNamed(app, 'Tabs of Health Audit'), `an unreachable graph shows X30 "${WORDS.X30}" and no sub-tabs; got ${show(down.slice(0, 300))}`);
+  } finally {
+    app.cleanup();
+  }
 });
 
 async function run() {

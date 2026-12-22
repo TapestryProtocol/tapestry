@@ -16,12 +16,11 @@
  *        marks "Picture" aria-current="page", pushes history on tab switches, shows K1 head and Picture card with X185,
  *        and sends GET /api/tapestry/graph/picture?pov=everyone
  *   PP1a the fourth tab, "Health Audit" (X172), opens /explorer/health-audit on its sub-tab "Overview": the tab current,
- *        K1's head, and a card whose row "Tabs of Health Audit" (L4) holds "Overview", "Node Status" and "JSON Schemas"
- *        (HA2); each sub-tab opens its own address with "Health Audit" still current, and shows its name and HA1;
- *        "Overview" alone also shows its plan: HA3, the checks HA4 with HA5 under the fourth, HA6 and the stats HA7;
- *        "Node Status" alone shows HA8, "JSON Schemas and Property Trees" alone HA10, and "Node Reduction" alone HA9; the sub-tabs are "Overview", "Node Status", "JSON Schemas and Property Trees"
- *        and "Node Reduction";
- *        nothing is read
+ *        K1's head, and a card whose row "Tabs of Health Audit" (L4) holds "Overview", "Node Status", "JSON Schemas and
+ *        Property Trees" and "Node Reduction" (HA2); each sub-tab opens its own address with "Health Audit" still
+ *        current, and shows its name and HA1; "Overview" alone also shows its plan: HA3, the checks HA4 with HA5 under
+ *        the fourth, HA6 and the stats HA7; "Node Status" alone shows HA8, "JSON Schemas and Property Trees" alone HA10,
+ *        and "Node Reduction" alone HA9; nothing is read
  *   PP1b the Health Audit's addresses, healthAuditPath and pageOf, for each sub-tab, with and without ?graph=
  *   PP2  reading-size view: focusable scroll region named "Picture of the whole graph" (L8), pairs and lone headers in
  *        answer order, 70-character name cut, internal IS_THE_CONCEPT_FOR lines/labels/targets (RT5), X184 own-concept

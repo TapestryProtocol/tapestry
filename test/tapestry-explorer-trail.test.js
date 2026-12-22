@@ -184,6 +184,7 @@ const X = {
   graph: () => word('X8'), where: () => word('X12'), copy: () => word('X13'), copied: () => word('X14'), refused: () => word('X15'),
   more: (n) => word('X17').split('{n}').join(String(n)), notKept: () => word('X18'),
   concepts: () => word('X172', 0), nodes: () => word('X172', 1), picture: () => word('X172', 2),
+  healthAudit: () => word('X172', 3),
   elements: () => word('X177', 1), sets: () => word('X177', 2), properties: () => word('X177', 3), core: () => word('X177', 4),
   notFound: () => word('X49'),
 };
@@ -792,7 +793,7 @@ test('TR0 (guard): each page this suite opens draws the links it presses: dog in
 
 // ── TR1–TR3: the trail goes with the reader ────────────────────────────────────────────────────────────────────────
 
-test('TR1 [AC1]: the Concepts page reads "Whole graph › Concepts", the Nodes page "Whole graph › Nodes" and the Picture page "Whole graph › Picture"; each tab changes the last step; "Whole graph" opens the Concepts table', async () => {
+test('TR1 [AC1]: the Concepts page reads "Whole graph › Concepts", the Nodes page "Whole graph › Nodes", the Picture page "Whole graph › Picture" and the Health Audit page "Whole graph › Health Audit"; each tab changes the last step; "Whole graph" opens the Concepts table', async () => {
   await withExplorer({ at: '/explorer/concepts' }, async (p) => {
     expectTrail(p, trailOfNames(X.graph(), X.concepts()), 'the Concepts page (R3-Concepts)');
     await press(p, mainLink(p, X.nodes(), 'the graph\'s tabs'), 'the tab Nodes');
@@ -800,7 +801,10 @@ test('TR1 [AC1]: the Concepts page reads "Whole graph › Concepts", the Nodes p
     await press(p, mainLink(p, X.picture(), 'the graph\'s tabs'), 'the tab Picture');
     assert(p.router.location().pathname === '/explorer/picture' && p.router.location().search === '', `the tab Picture opens /explorer/picture, with no route (${ADR} Amendment 3, item 4); at ${here(p)}`);
     expectTrail(p, trailOfNames(X.graph(), X.picture()), `the Picture page reads "Whole graph › Picture", as R3-GraphPicture draws it (${ADR} Amendment 3)`);
-    await press(p, mainLink(p, X.nodes(), 'the graph\'s tabs on the Picture page'), 'the tab Nodes');
+    await press(p, mainLink(p, X.healthAudit(), 'the graph\'s tabs on the Picture page'), 'the tab Health Audit');
+    assert(here(p) === '/explorer/health-audit', `the tab Health Audit opens /explorer/health-audit, with no route; at ${here(p)}`);
+    expectTrail(p, trailOfNames(X.graph(), X.healthAudit()), 'the Health Audit page: the last step names the tab, as the graph\'s other tabs do');
+    await press(p, mainLink(p, X.nodes(), 'the graph\'s tabs on the Health Audit page'), 'the tab Nodes');
     const graph = stepLink(p, X.graph(), 'the Nodes page');
     assert(graph.props.href === '/explorer/concepts', `"Whole graph" opens the Concepts table (${ADR} Decision 2, "A step of the trail"); got ${show(graph.props.href)}`);
     await press(p, graph, '"Whole graph"');

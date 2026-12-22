@@ -800,9 +800,11 @@
 .explorer .explorer-health-audit-tabs {
   padding: var(--space-2) var(--space-4) 0;
 }
-/* The Overview's plan (HA3 to HA7): two bulleted lists under the card's head, inset as the head is, the second list's
-   opening line set apart from the first list. */
+/* What a sub-tab will show (HA3 to HA10): on the Overview two bulleted lists, the second list's opening line set apart
+   from the first list. Inset as the card's head is, and no wider than reading text (V2). */
 .explorer .explorer-health-audit-plan {
+  box-sizing: content-box;
+  max-width: var(--container-prose);
   padding: 0 var(--space-4) var(--space-4);
   color: var(--text-body);
 }

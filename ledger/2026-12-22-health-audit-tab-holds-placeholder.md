@@ -18,5 +18,6 @@
 - **Two names close to names already in use.** A word's Advanced has "Node reduction", one word's readiness checklist (story node-reduction #1). This tab's "Node Reduction" is about every node of the graph. The older concept pages have a "Health Audit" of their own (BIBLE §9), whose verdicts OPEN.md rows 219 and 230 question.
 - **What a tapestry's stats are.** The database stats describe the whole instance, and this tab also opens on one tapestry.
 - **The words have had no design pass.** HA1 to HA10 stand on no screen of the design canvas, and the Overview's text reads as an outline for whoever builds it. The Explorer opens only to an instance's owner and admins, so they are who sees it until then.
+- **The PRD still lists three tabs.** `product-team/prd/tapestry-explorer.md` names "Concepts", "Nodes" and "Picture" where it describes the graph's page and a tapestry's page. The design guide and the words file name the fourth.
 
-**Pointer:** `ui/src/pages/explorer/HealthAuditPage.jsx`; `src/lib/explorerAddress.js` (`HEALTH_AUDIT_PARTS`); `src/lib/explorerWords.js` (HA1 to HA10); `test/tapestry-explorer-picture.test.js` (PP1a, PP1b).
+**Pointer:** `ui/src/pages/explorer/HealthAuditPage.jsx`; `src/lib/explorerAddress.js` (`HEALTH_AUDIT_PARTS`); `src/lib/explorerWords.js` (HA1 to HA10); `test/tapestry-explorer-picture.test.js` (PP1a, PP1b); `test/tapestry-explorer-tapestry.test.js` (TAP-UI-5).
