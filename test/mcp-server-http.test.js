@@ -1914,7 +1914,9 @@ test('A4: every HTTP start-up setting the server cannot use stops it before it l
     ['a bad max paired browsers cap', { TAPESTRY_MCP_MAX_PAIRED_BROWSERS: '0' }, null, /TAPESTRY_MCP_MAX_PAIRED_BROWSERS must be a whole number of at least 1/],
     ['client IP header on loopback without https public URL', { TAPESTRY_MCP_CLIENT_IP_HEADER: 'CF-Connecting-IP' }, null, /TAPESTRY_MCP_CLIENT_IP_HEADER/],
     ['client IP header on non-loopback bind (spoofable)', { TAPESTRY_MCP_HOST: '0.0.0.0', TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com', TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback', TAPESTRY_MCP_CLIENT_IP_HEADER: 'CF-Connecting-IP' }, null, /loopback/i],
-    ['client IP header X-Forwarded-For (spoofable list)', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com', TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback', TAPESTRY_MCP_CLIENT_IP_HEADER: 'X-Forwarded-For' }, null, /TAPESTRY_MCP_CLIENT_IP_HEADER/],
+    ['client IP header X-Forwarded-For without trusted proxy', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com', TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback', TAPESTRY_MCP_CLIENT_IP_HEADER: 'X-Forwarded-For' }, null, /TAPESTRY_MCP_TRUSTED_PROXY/],
+    ['trusted proxy without client IP header', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com', TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback', TAPESTRY_MCP_TRUSTED_PROXY: '127.0.0.1' }, null, /TAPESTRY_MCP_CLIENT_IP_HEADER/],
+    ['trusted proxy with /0 wildcard CIDR', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com', TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback', TAPESTRY_MCP_TRUSTED_PROXY: '0.0.0.0/0', TAPESTRY_MCP_CLIENT_IP_HEADER: 'X-Forwarded-For' }, null, /TAPESTRY_MCP_TRUSTED_PROXY/],
     ['client IP header Forwarded (spoofable list)', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com', TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback', TAPESTRY_MCP_CLIENT_IP_HEADER: 'Forwarded' }, null, /TAPESTRY_MCP_CLIENT_IP_HEADER/],
     ['invalid client IP header name', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com', TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback', TAPESTRY_MCP_CLIENT_IP_HEADER: 'bad header:name' }, null, /TAPESTRY_MCP_CLIENT_IP_HEADER/],
   ];
@@ -4482,6 +4484,281 @@ test('E10: verifies revoke-then-refresh, multi-cookie CSRF isolation, any-port q
     assert(okB.status === 200 && /code=/.test(okB.json.redirect_to), `unknown decision must leave pending request open; got ${okB.status}`);
   } finally {
     await mcp.close();
+  }
+});
+
+test('SF1: client document or dynamic registration with an extra unsupported grant type keeps only supported grants, and missing authorization_code is refused', async () => {
+  const redirectUri = 'https://claude.ai/api/mcp/auth_callback';
+  const customCimd = await new Promise((resolve, reject) => {
+    const server = https.createServer({ key: TLS.key, cert: TLS.cert }, (req, res) => {
+      const base = `https://127.0.0.1:${server.address().port}`;
+      if (req.url === '/three-grants.json') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=60' });
+        res.end(JSON.stringify({
+          client_id: `${base}/three-grants.json`,
+          client_name: 'Three Grant Client',
+          redirect_uris: [redirectUri],
+          grant_types: ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:token-exchange'],
+          response_types: ['code'],
+          token_endpoint_auth_method: 'none',
+        }));
+        return;
+      }
+      if (req.url === '/no-auth-code.json') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          client_id: `${base}/no-auth-code.json`,
+          client_name: 'No Code Client',
+          redirect_uris: [redirectUri],
+          grant_types: ['refresh_token', 'client_credentials'],
+          response_types: ['code'],
+          token_endpoint_auth_method: 'none',
+        }));
+        return;
+      }
+      res.writeHead(404);
+      res.end('not found');
+    });
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const base = `https://127.0.0.1:${server.address().port}`;
+      resolve({
+        threeGrantsUrl: `${base}/three-grants.json`,
+        noAuthCodeUrl: `${base}/no-auth-code.json`,
+        close: () => new Promise((r) => server.close(() => r())),
+      });
+    });
+  });
+
+  const storePath = path.join(tmp('tapestry-mcp-f4-store-'), 'mcp-oauth.json');
+  const mcp = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_OAUTH_STORE: storePath,
+    TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA: '1',
+    NODE_EXTRA_CA_CERTS: TLS.certPath,
+  }));
+  try {
+    const pair = await pairBrowser(mcp);
+
+    // 1. CIMD document with three grant types (like Claude's) completes sign-in, gets refresh token, and calls /mcp.
+    const authRes = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: customCimd.threeGrantsUrl,
+      redirectUri,
+      scope: 'mcp offline_access',
+      pairCookie: pair.cookie,
+    });
+    assert(authRes.tokens && authRes.tokens.access_token && authRes.tokens.refresh_token,
+      `CIMD with 3 grant types must complete sign-in with refresh token; got ${show(authRes)}`);
+    const mcpRes = await mcpPost(mcp, authRes.tokens.access_token);
+    assert(mcpRes.status === 200, `CIMD access token must call /mcp; got ${mcpRes.status}`);
+
+    // Confirm validateClientDocument filters the CIMD record down to ONLY the two supported grant types.
+    const clientsMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/clients.js')).href);
+    const validatedThree = clientsMod.validateClientDocument({
+      client_id: customCimd.threeGrantsUrl,
+      client_name: 'Three Grant Client',
+      redirect_uris: [redirectUri],
+      grant_types: ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:token-exchange'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
+    }, customCimd.threeGrantsUrl, null);
+    assert(validatedThree.ok && JSON.stringify(validatedThree.client.grant_types) === JSON.stringify(['authorization_code', 'refresh_token']),
+      `validated CIMD must keep only supported grant_types; got ${show(validatedThree)}`);
+
+    // 2. Dynamic registration with a third unknown grant type returns and stores ONLY the supported grant types.
+    const dcrExtra = await registerClient(mcp.origin, {
+      client_name: 'DCR Three Grants',
+      redirect_uris: [redirectUri],
+      grant_types: ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:token-exchange'],
+    });
+    assert(dcrExtra.status === 201, `DCR with extra grant type must succeed 201; got ${dcrExtra.status} ${show(dcrExtra.data)}`);
+    assert(JSON.stringify(dcrExtra.data.grant_types) === JSON.stringify(['authorization_code', 'refresh_token']),
+      `DCR response must keep only supported grant_types; got ${show(dcrExtra.data.grant_types)}`);
+    const savedStore = JSON.parse(fs.readFileSync(storePath, 'utf8'));
+    assert(JSON.stringify(savedStore.clients[dcrExtra.data.client_id].grant_types) === JSON.stringify(['authorization_code', 'refresh_token']),
+      `stored DCR client must keep only supported grant_types; got ${show(savedStore.clients[dcrExtra.data.client_id])}`);
+
+    // 3. Dynamic registration with only authorization_code + unknown keeps only ['authorization_code'] (no refresh token issued).
+    const dcrAuthOnly = await registerClient(mcp.origin, {
+      client_name: 'DCR Auth Only',
+      redirect_uris: [redirectUri],
+      grant_types: ['authorization_code', 'client_credentials'],
+    });
+    assert(dcrAuthOnly.status === 201 && JSON.stringify(dcrAuthOnly.data.grant_types) === JSON.stringify(['authorization_code']),
+      `DCR auth-only must store only ['authorization_code']; got ${show(dcrAuthOnly.data)}`);
+    const authOnlyEx = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: dcrAuthOnly.data.client_id,
+      redirectUri,
+      scope: 'mcp offline_access',
+      pairCookie: pair.cookie,
+    });
+    assert(authOnlyEx.tokens && authOnlyEx.tokens.access_token && !authOnlyEx.tokens.refresh_token,
+      `client without refresh_token grant must not receive refresh_token; got ${show(authOnlyEx.tokens)}`);
+
+    // 4. Document and DCR without authorization_code are BOTH refused 400.
+    const cimdNoCode = await fetch(authorizeUrl(mcp.origin, { clientId: customCimd.noAuthCodeUrl, redirectUri }), {
+      redirect: 'manual',
+      headers: { Cookie: pair.cookie },
+    });
+    assert(cimdNoCode.status === 400, `CIMD without authorization_code must be refused 400; got ${cimdNoCode.status}`);
+    const dcrNoCode = await registerClient(mcp.origin, {
+      client_name: 'No Code DCR',
+      redirect_uris: [redirectUri],
+      grant_types: ['refresh_token', 'client_credentials'],
+    });
+    assert(dcrNoCode.status === 400 && dcrNoCode.data && dcrNoCode.data.error === 'invalid_client_metadata',
+      `DCR without authorization_code must be refused 400 invalid_client_metadata; got ${dcrNoCode.status} ${show(dcrNoCode.data)}`);
+  } finally {
+    await mcp.close();
+    await customCimd.close();
+  }
+});
+
+test('SF2: RFC 7009 revocation endpoint is advertised, revoking ends the grant immediately, and unknown or wrong-client tokens give nothing away', async () => {
+  const home = newHome();
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_HOME: home }));
+  try {
+    // 1. RFC 8414 metadata advertises revocation_endpoint and auth methods.
+    const metaRes = await fetch(`${mcp.origin}/.well-known/oauth-authorization-server`);
+    assert(metaRes.status === 200, `AS metadata failed ${metaRes.status}`);
+    const meta = await metaRes.json();
+    assert(meta.revocation_endpoint === `${mcp.origin}/oauth/revoke`,
+      `AS metadata must advertise revocation_endpoint; got ${show(meta.revocation_endpoint)}`);
+    assert(Array.isArray(meta.revocation_endpoint_auth_methods_supported) && meta.revocation_endpoint_auth_methods_supported.includes('none'),
+      `AS metadata must advertise revocation_endpoint_auth_methods_supported ['none']; got ${show(meta.revocation_endpoint_auth_methods_supported)}`);
+
+    const pair = await pairBrowser(mcp);
+    const regA = await registerClient(mcp.origin, { client_name: 'Client A' });
+    const regB = await registerClient(mcp.origin, { client_name: 'Client B' });
+    const grantA = await directAuthorizeAndExchange(mcp.origin, { clientId: regA.data.client_id, scope: 'mcp offline_access', pairCookie: pair.cookie });
+    const grantB = await directAuthorizeAndExchange(mcp.origin, { clientId: regB.data.client_id, scope: 'mcp offline_access', pairCookie: pair.cookie });
+
+    const revokePost = async (params) => {
+      const res = await fetch(`${mcp.origin}/oauth/revoke`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(params).toString(),
+      });
+      return { status: res.status, text: await res.text(), cacheControl: res.headers.get('cache-control') };
+    };
+
+    // 2. Unknown token returns 200 with identical empty body and gives nothing away.
+    const unknownRev = await revokePost({ token: 'totally-unknown-token-value' });
+    assert(unknownRev.status === 200 && unknownRev.text === '' && /no-store/.test(unknownRev.cacheControl || ''),
+      `unknown token must return 200 empty no-store; got ${show(unknownRev)}`);
+
+    // 3. Wrong client_id returns the exact same 200 response and MUST NOT revoke Client A's grant.
+    const wrongClientRev = await revokePost({ token: grantA.tokens.access_token, client_id: regB.data.client_id });
+    assert(wrongClientRev.status === unknownRev.status && wrongClientRev.text === unknownRev.text,
+      `wrong client_id must match unknown-token response verbatim; got ${show(wrongClientRev)}`);
+    assert((await mcpPost(mcp, grantA.tokens.access_token)).status === 200,
+      'wrong client_id revocation attempt must leave Client A grant active');
+
+    // 4. Revoking Client A by access token returns the exact same 200 response and ends the grant immediately.
+    const revA = await revokePost({ token: grantA.tokens.access_token, token_type_hint: 'access_token', client_id: regA.data.client_id });
+    assert(revA.status === 200 && revA.text === unknownRev.text,
+      `revoking live access token must return 200 matching unknown response; got ${show(revA)}`);
+    assert((await mcpPost(mcp, grantA.tokens.access_token)).status === 401,
+      'next read after access-token revocation must be refused 401');
+    const refA = await tokenPost(mcp.origin, { grant_type: 'refresh_token', refresh_token: grantA.tokens.refresh_token, client_id: regA.data.client_id });
+    assert(refA.status === 400 && refA.json.error === 'invalid_grant',
+      `refresh after revocation must fail invalid_grant; got ${refA.status} ${refA.text}`);
+
+    // 5. Revoking Client B by refresh token (even with a mismatched hint) ends its grant and access token immediately.
+    const revB = await revokePost({ token: grantB.tokens.refresh_token, token_type_hint: 'access_token' });
+    assert(revB.status === 200 && revB.text === unknownRev.text, `revoking refresh token must return 200; got ${show(revB)}`);
+    assert((await mcpPost(mcp, grantB.tokens.access_token)).status === 401,
+      'next read after refresh-token revocation must be refused 401');
+    const grantsJson = JSON.parse(execFileSync(process.execPath, [BIN, 'grants', 'list', '--json'], { env: cleanEnv({ TAPESTRY_HOME: home }), encoding: 'utf8' }));
+    assert(grantsJson.grants.length === 2 && grantsJson.grants.every((g) => g.state === 'revoked'),
+      `both grants must show revoked in grants list; got ${show(grantsJson.grants)}`);
+
+    // 6. Missing token returns 400 invalid_request; GET returns 405.
+    const noTok = await revokePost({});
+    assert(noTok.status === 400 && /invalid_request/.test(noTok.text), `missing token must return 400; got ${show(noTok)}`);
+    const getRes = await fetch(`${mcp.origin}/oauth/revoke`);
+    assert(getRes.status === 405, `GET /oauth/revoke must return 405; got ${getRes.status}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('SF3: trusted proxy setting isolates callers behind X-Forwarded-For and ignores forged headers when no proxy is named or connection is not from the named proxy', async () => {
+  const limitsMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/limits.js')).href);
+
+  // 1. Unit checks on parseTrustedProxies, isTrustedProxy, and extractPeerKey with X-Forwarded-For.
+  const trustedLoopback = limitsMod.parseTrustedProxies('127.0.0.1, ::1');
+  const trustedCidr = limitsMod.parseTrustedProxies('10.0.0.0/24');
+  assert(limitsMod.isTrustedProxy('127.0.0.1', trustedLoopback) && limitsMod.isTrustedProxy('::ffff:127.0.0.1', trustedLoopback) && limitsMod.isTrustedProxy('::1', trustedLoopback),
+    'loopback IPv4, IPv4-mapped IPv6, and ::1 must match trusted loopback proxy');
+  assert(!limitsMod.isTrustedProxy('198.51.100.9', trustedLoopback), 'untrusted remote must not match trusted loopback proxy');
+  assert(limitsMod.isTrustedProxy('10.0.0.42', trustedCidr) && !limitsMod.isTrustedProxy('10.0.1.1', trustedCidr), 'CIDR match must be exact');
+
+  const xffReq = new Request('https://proxy.example.test/oauth/register', {
+    headers: { 'x-forwarded-for': '203.0.113.10, 198.51.100.5', 'cf-connecting-ip': '192.0.2.99' },
+  });
+  const proxyCfg = { header: 'x-forwarded-for', trustedProxies: trustedLoopback };
+  assert(limitsMod.extractPeerKey(xffReq, '127.0.0.1', proxyCfg) === '198.51.100.5',
+    `trusted proxy must read X-Forwarded-For rightmost untrusted IP; got ${limitsMod.extractPeerKey(xffReq, '127.0.0.1', proxyCfg)}`);
+  assert(limitsMod.extractPeerKey(xffReq, '198.51.100.77', proxyCfg) === '198.51.100.77',
+    'connection NOT from the named trusted proxy must ignore X-Forwarded-For');
+  assert(limitsMod.extractPeerKey(xffReq, '127.0.0.1', null) === '127.0.0.1',
+    'when no proxy is named, forged headers must be ignored');
+
+  // 2. HTTP integration: two callers behind the named proxy have separate limits; forged headers from untrusted proxy or default server are ignored.
+  const pubOrigin = 'https://proxy.example.test';
+  const pubCb = 'https://claude.ai/api/mcp/auth_callback';
+  const trustedSrv = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
+    TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
+    TAPESTRY_MCP_RATE_LIMITS: 'register=2',
+    TAPESTRY_MCP_TRUSTED_PROXY: '127.0.0.1,::1',
+    TAPESTRY_MCP_CLIENT_IP_HEADER: 'X-Forwarded-For',
+  }));
+  const wrongProxySrv = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
+    TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
+    TAPESTRY_MCP_RATE_LIMITS: 'register=2',
+    TAPESTRY_MCP_TRUSTED_PROXY: '10.255.255.1',
+    TAPESTRY_MCP_CLIENT_IP_HEADER: 'X-Forwarded-For',
+  }));
+  const defaultSrv = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
+    TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
+    TAPESTRY_MCP_RATE_LIMITS: 'register=2',
+  }));
+  try {
+    const pTrusted = listeningPortOf(trustedSrv.proc);
+    const pWrong = listeningPortOf(wrongProxySrv.proc);
+    const pDefault = listeningPortOf(defaultSrv.proc);
+    const regHdr = (port, headers, name = 'C') => rawHttpRequest(`http://127.0.0.1:${port}`, '/oauth/register', {
+      method: 'POST',
+      headers: { Host: 'proxy.example.test', 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ client_name: name, redirect_uris: [pubCb] }),
+    });
+
+    // Trusted proxy (127.0.0.1) + X-Forwarded-For: caller A exhausts 2/2 and gets 429; caller B still gets 201!
+    assert((await regHdr(pTrusted, { 'X-Forwarded-For': '198.51.100.1', 'CF-Connecting-IP': '192.0.2.1' })).status === 201, 'trusted caller A #1');
+    assert((await regHdr(pTrusted, { 'X-Forwarded-For': '198.51.100.1', 'CF-Connecting-IP': '192.0.2.2' })).status === 201, 'trusted caller A #2');
+    assert((await regHdr(pTrusted, { 'X-Forwarded-For': '198.51.100.1', 'CF-Connecting-IP': '192.0.2.3' })).status === 429,
+      'trusted caller A #3 must be limited even when forged CF-Connecting-IP rotates');
+    assert((await regHdr(pTrusted, { 'X-Forwarded-For': '203.0.113.2' })).status === 201,
+      'second caller behind named proxy must have its own separate bucket');
+
+    // Connection NOT from the named proxy (127.0.0.1 != 10.255.255.1): forged X-Forwarded-For MUST be ignored!
+    assert((await regHdr(pWrong, { 'X-Forwarded-For': '198.51.100.10' })).status === 201, 'wrong proxy #1');
+    assert((await regHdr(pWrong, { 'X-Forwarded-For': '198.51.100.11' })).status === 201, 'wrong proxy #2');
+    assert((await regHdr(pWrong, { 'X-Forwarded-For': '198.51.100.12' })).status === 429,
+      'forged X-Forwarded-For must be ignored when connection is not from the named proxy');
+
+    // Default server (no proxy named): forged X-Forwarded-For MUST be ignored!
+    assert((await regHdr(pDefault, { 'X-Forwarded-For': '198.51.100.20' })).status === 201, 'default #1');
+    assert((await regHdr(pDefault, { 'X-Forwarded-For': '198.51.100.21' })).status === 201, 'default #2');
+    assert((await regHdr(pDefault, { 'X-Forwarded-For': '198.51.100.22' })).status === 429,
+      'forged X-Forwarded-For must be ignored when no proxy is named');
+  } finally {
+    await trustedSrv.close();
+    await wrongProxySrv.close();
+    await defaultSrv.close();
   }
 });
 

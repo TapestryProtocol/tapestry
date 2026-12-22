@@ -29,6 +29,8 @@ export function buildAuthorizationServerMetadata(publicOrigin) {
     issuer: publicOrigin,
     authorization_endpoint: `${publicOrigin}/oauth/authorize`,
     token_endpoint: `${publicOrigin}/oauth/token`,
+    revocation_endpoint: `${publicOrigin}/oauth/revoke`,
+    revocation_endpoint_auth_methods_supported: ['none'],
     registration_endpoint: `${publicOrigin}/oauth/register`,
     response_types_supported: ['code'],
     response_modes_supported: ['query'],

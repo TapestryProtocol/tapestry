@@ -10,7 +10,13 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { parseRedirectAllowlist } from './oauth/redirects.js';
-import { ALLOWED_CLIENT_IP_HEADERS, DEFAULT_RATE_LIMITS, LIMITED_ROUTES } from './oauth/limits.js';
+import {
+  ALLOWED_CLIENT_IP_HEADERS,
+  SINGLE_VALUE_CLIENT_IP_HEADERS,
+  DEFAULT_RATE_LIMITS,
+  LIMITED_ROUTES,
+  parseTrustedProxies,
+} from './oauth/limits.js';
 import { DEFAULT_LIMITS } from './oauth/store.js';
 import { DEFAULT_PAIR_LINK_TTL_SEC, MAX_PAIR_LINK_TTL_SEC, DEFAULT_PAIR_BROWSER_TTL_SEC } from './oauth/pairing.js';
 import { DEFAULT_MAX_GRANT_AGE_SEC } from './oauth/tokens.js';
@@ -129,29 +135,58 @@ function parseAllowedPubkeys(raw) {
  * `--public-url` (each undefined when not given), which win over the environment. Throws a plain error naming the
  * setting at fault.
  */
-function parseClientIpHeader(raw, { publicIsLoopback, hostIsLoopback }) {
-  if (raw === undefined || raw === null || String(raw).trim() === '') return null;
-  const name = String(raw).trim();
+/**
+ * Parse and validate `TAPESTRY_MCP_CLIENT_IP_HEADER` and `TAPESTRY_MCP_TRUSTED_PROXY`.
+ * - Neither set: returns `{ clientIpHeader: null, clientIpProxy: null }` (never trusts any forwarded header).
+ * - `TAPESTRY_MCP_TRUSTED_PROXY` without `TAPESTRY_MCP_CLIENT_IP_HEADER`: refused.
+ * - `X-Forwarded-For` without `TAPESTRY_MCP_TRUSTED_PROXY`: refused (ADR mcp-server/0006 Amendment 1).
+ * - Single-value headers without `TAPESTRY_MCP_TRUSTED_PROXY`: require a loopback bind host and trust loopback only.
+ * - Any allowed header paired with `TAPESTRY_MCP_TRUSTED_PROXY`: requires a non-loopback `https://` public URL and
+ *   reads the header only on connections arriving from the named trusted proxy address(es)/CIDR(s).
+ */
+function parseClientIpProxy(rawHeader, rawTrustedProxy, { publicIsLoopback, hostIsLoopback }) {
+  const hasHeader = rawHeader !== undefined && rawHeader !== null && String(rawHeader).trim() !== '';
+  const hasProxy = rawTrustedProxy !== undefined && rawTrustedProxy !== null && String(rawTrustedProxy).trim() !== '';
+  if (!hasHeader && !hasProxy) return { clientIpHeader: null, clientIpProxy: null };
+  if (hasProxy && !hasHeader) {
+    throw new Error('TAPESTRY_MCP_TRUSTED_PROXY requires TAPESTRY_MCP_CLIENT_IP_HEADER naming the header that proxy sets.');
+  }
+  const name = String(rawHeader).trim();
   if (!/^[A-Za-z][A-Za-z0-9-]{0,63}$/.test(name)) {
-    throw new Error(`TAPESTRY_MCP_CLIENT_IP_HEADER must be a valid HTTP header name; got '${raw}'.`);
+    throw new Error(`TAPESTRY_MCP_CLIENT_IP_HEADER must be a valid HTTP header name; got '${rawHeader}'.`);
   }
   if (publicIsLoopback) {
     throw new Error(
       'TAPESTRY_MCP_CLIENT_IP_HEADER is allowed only with a non-loopback https:// TAPESTRY_MCP_PUBLIC_URL behind a trusted proxy or tunnel.',
     );
   }
-  if (!hostIsLoopback) {
-    throw new Error(
-      'TAPESTRY_MCP_CLIENT_IP_HEADER requires a loopback bind host (127.0.0.1, ::1 or localhost) so external callers cannot reach the server directly and spoof the header.',
-    );
-  }
   const lower = name.toLowerCase();
   if (!ALLOWED_CLIENT_IP_HEADERS.includes(lower)) {
     throw new Error(
-      `TAPESTRY_MCP_CLIENT_IP_HEADER '${raw}' is not allowed; only single-value proxy-overwritten headers are accepted (${ALLOWED_CLIENT_IP_HEADERS.join(', ')}).`,
+      `TAPESTRY_MCP_CLIENT_IP_HEADER '${rawHeader}' is not allowed; allowed headers are ${ALLOWED_CLIENT_IP_HEADERS.join(', ')}.`,
     );
   }
-  return lower;
+  if (hasProxy) {
+    const trustedProxies = parseTrustedProxies(rawTrustedProxy);
+    return {
+      clientIpHeader: lower,
+      clientIpProxy: Object.freeze({ header: lower, trustedProxies }),
+    };
+  }
+  if (!SINGLE_VALUE_CLIENT_IP_HEADERS.includes(lower)) {
+    throw new Error(
+      `TAPESTRY_MCP_CLIENT_IP_HEADER '${rawHeader}' requires TAPESTRY_MCP_TRUSTED_PROXY naming the trusted proxy IP or CIDR that sets it.`,
+    );
+  }
+  if (!hostIsLoopback) {
+    throw new Error(
+      'TAPESTRY_MCP_CLIENT_IP_HEADER without TAPESTRY_MCP_TRUSTED_PROXY requires a loopback bind host (127.0.0.1, ::1 or localhost) so external callers cannot reach the server directly and spoof the header.',
+    );
+  }
+  return {
+    clientIpHeader: lower,
+    clientIpProxy: Object.freeze({ header: lower, trustedProxies: parseTrustedProxies('127.0.0.1,::1') }),
+  };
 }
 
 export function loadHttpConfig(env = process.env, httpArgs = {}) {
@@ -174,7 +209,11 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
     );
   }
   const allowedPubkeys = parseAllowedPubkeys(env.TAPESTRY_MCP_ALLOWED_PUBKEYS);
-  const clientIpHeader = parseClientIpHeader(env.TAPESTRY_MCP_CLIENT_IP_HEADER, { publicIsLoopback, hostIsLoopback });
+  const { clientIpHeader, clientIpProxy } = parseClientIpProxy(
+    env.TAPESTRY_MCP_CLIENT_IP_HEADER,
+    env.TAPESTRY_MCP_TRUSTED_PROXY,
+    { publicIsLoopback, hostIsLoopback },
+  );
   const storePath = env.TAPESTRY_MCP_OAUTH_STORE && env.TAPESTRY_MCP_OAUTH_STORE.trim()
     ? env.TAPESTRY_MCP_OAUTH_STORE.trim()
     : null;
@@ -185,6 +224,7 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
     publicUrl,
     allowedPubkeys,
     clientIpHeader,
+    clientIpProxy,
     storePath,
     accessTokenTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_ACCESS_TOKEN_TTL_SEC, 'TAPESTRY_MCP_ACCESS_TOKEN_TTL_SEC', 3600),
     refreshTokenTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_REFRESH_TOKEN_TTL_SEC, 'TAPESTRY_MCP_REFRESH_TOKEN_TTL_SEC', 2592000),

@@ -4,8 +4,9 @@
  *   GET  /oauth/authorize
  *   POST /oauth/authorize
  *   POST /oauth/token
+ *   POST /oauth/revoke
  *
- * Implements MCP Authorization Specification (2026-07-28), RFC 7591, RFC 7636, RFC 8707 and RFC 9207.
+ * Implements MCP Authorization Specification (2026-07-28), RFC 7009, RFC 7591, RFC 7636, RFC 8707 and RFC 9207.
  *
  * Errors at GET /oauth/authorize are shown on a page here and never sent to the redirect URI: any caller can register a
  * client, so a redirect on error would make this server an open redirector (RFC 9700 §4.11.2). The redirect URI only
@@ -485,6 +486,50 @@ export function createOAuthRouter({
   }
 
   /**
+   * RFC 7009 token revocation endpoint (`POST /oauth/revoke`).
+   * Revokes the grant matching the submitted access or refresh token (honouring optional `token_type_hint` and
+   * `client_id`). Always responds `200 OK` with an empty `no-store` body whether the token existed or not so unknown
+   * or wrong-client tokens reveal nothing.
+   */
+  async function handleRevoke(request) {
+    if (request.method !== 'POST') {
+      return oauthError(405, 'invalid_request', 'POST required for revocation endpoint.');
+    }
+    const peer = `peer:${getPeerKey(request)}`;
+    if (!hasMediaType(request, 'application/x-www-form-urlencoded')) {
+      const tooMany = limited('revoke', peer, { lane: 'caller' });
+      if (tooMany) return tooMany;
+      return oauthError(400, 'invalid_request', 'Revocation endpoint requires application/x-www-form-urlencoded.');
+    }
+    const text = await readBody(request);
+    if (text === null) {
+      const tooMany = limited('revoke', peer, { lane: 'caller' });
+      if (tooMany) return tooMany;
+      return oauthError(413, 'invalid_request', 'Revocation request body is too large.');
+    }
+    const params = new URLSearchParams(text);
+    const token = params.get('token') || '';
+    const tokenTypeHint = params.get('token_type_hint') || null;
+    const clientId = params.get('client_id') || null;
+
+    const existingGrant = token && typeof tokens.findGrantForToken === 'function'
+      ? await tokens.findGrantForToken(token, tokenTypeHint)
+      : null;
+    const rateLimited = existingGrant && !existingGrant.revoked
+      ? limited('revoke', `grant:${existingGrant.id}`, { lane: 'owner' })
+      : limited('revoke', peer, { lane: 'caller' });
+    if (rateLimited) return rateLimited;
+
+    if (!token) {
+      return oauthError(400, 'invalid_request', 'token is required.');
+    }
+    if (typeof tokens.revokeToken === 'function') {
+      await tokens.revokeToken({ token, tokenTypeHint, clientId });
+    }
+    return new Response(null, { status: 200, headers: NO_STORE_HEADERS });
+  }
+
+  /**
    * Handle /oauth/* routes, or return null when the path is not an OAuth route.
    */
   async function handleOAuthRequest(request) {
@@ -497,6 +542,7 @@ export function createOAuthRouter({
       return oauthError(405, 'invalid_request', 'GET or POST required for /oauth/authorize.');
     }
     if (pathname === '/oauth/token') return handleToken(request);
+    if (pathname === '/oauth/revoke') return handleRevoke(request);
     return null;
   }
 
