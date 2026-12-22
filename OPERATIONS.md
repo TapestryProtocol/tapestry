@@ -1202,7 +1202,7 @@ The stack-free suite has had flakes, though. Each one found so far got a ledger 
 - **runs 43985723290** (2026-11-17) **and 44335714732** (2026-11-18), two of RW7's four CI failures. Each passed on its second attempt;
 - **run 48679453366,** PR #334's, on 2026-12-11. Its first attempt failed two cases of `no-password-on-a-shell-command-line`, and its second was cancelled;
 - **runs 49133281188** (PR #451, 2026-12-13) **and 50557429264** (PR #510, 2026-12-20). Each first attempt failed on NP11b, and each second passed. So NP11b had failed on CI twice before the run its bullet above names;
-- **run 50914815344,** PR #564's. Its second attempt, started at 02:51 UTC on 2026-12-22 at the owner's word ("re-run the failed checks on 564", relayed to the session that owned #564), failed on CF18 as its first had (above);
+- **run 50914815344,** PR #564's. Its second attempt, started at 02:51 UTC on 2026-12-22 by the session that had started #564's session, at the owner's word to it ("re-run the failed checks on 564"), failed on CF18 as its first had (above);
 - **run 50956702079,** PR #571's. Its first attempt failed on CF18, and its second, started at 03:02 UTC on 2026-12-22, passed;
 - **run 50958823094,** PR #570's. Its first attempt failed one case of `mcp-server-http`, L2, and its second, started at 03:14 UTC on 2026-12-22, passed. L2 is being fixed in its own story, `mcp-server` #6, on the branch `fix/mcp-http-oversized-body-drain`.
 
