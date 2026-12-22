@@ -116,3 +116,7 @@ The owner chose to fix the blocking finding and all five non-blocking ones befor
 - **R2-N4 and R2-N5** (`be01b2f81`, with the coverage map in `18a91f5f9`): the test plan names L5 to L7 and L7's time, and lists round 2's builds. The ledger row says "head".
 - **The whole suite, six times in a row** on `be01b2f81`: 64 passed, 0 failed each time, with no unhandled error and 0 `safebin:` lines (`tmp/mcp-l2/round2-suite-summary.txt`).
 - **The scoped gate** on `be01b2f81`: record `20261222T043840Z-31009-6572 [s6-round3-impl]`, **PASS, 429 passed, 0 failed, 42 skipped across 13 suites**, with 0 `safebin:` lines. The suites are the same 13 as round 1's fixes.
+
+### After merging `staging` (2026-12-22)
+
+- **The scoped gate** on the merged tree (`2a38e6981`, after the merge `e32329190`): record `20261222T051833Z-40907-a324 [s6-merged]`, **PASS, 429 passed, 0 failed, 42 skipped across 13 suites**, with 0 `safebin:` lines (`tmp/mcp-l2/scoped-gate-merged.log`).
