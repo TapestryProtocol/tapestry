@@ -113,4 +113,4 @@ Implementation, 2026-12-21. Judgment calls the ADR and its Amendment 1 leave ope
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction-verdict/0001-can-this-word-be-reduced.md`
 - Test plan: `engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/node-reduction-verdict/1-can-this-word-be-reduced.md`
