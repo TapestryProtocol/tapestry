@@ -47,6 +47,10 @@
  *                                 graph-operations-first-slice/0091 Decision 1)
  *   sharedOf(r)                   the store of a function sharing made, else null
  *   recordCarried(props)          the record sections a node carries, from its properties (ADR 0037 Amendment 3, item 6)
+ *   isWordHeader(address)         whether the address is firmware's word concept's header
+ *   ownKeys(top, word)            a schema's top-level properties less word's graphContext, for a concept that is
+ *                                 firmware's word: what the property operations, _fields.js and graph describe-concept
+ *                                 read a wrapped schema by (ADR word-property-nodes/0001 Decision 1)
  *   tapestryJsonOf(node)          the node's tapestryJson → { json }, or { problem, missing } (ADR 0042 Decision 1)
  *   validatorOf(schema, { detail })  a schema compiled once, as the check compiles one → { check(json) → { fits,
  *                                 problems, errors } }, or { problem } when it doesn't compile: the property operations'
@@ -356,6 +360,16 @@ function isWordHeader(address) {
   const word = require('../../../lib/installedFirmware').conceptAddress('word');
   return typeof word === 'string' && word.length > 0 && address === word;
 }
+/**
+ * The top-level properties of a JSON Schema that are the concept's own: every key of `top`, its `properties`, less
+ * graphContext beside word when `word` says the concept is firmware's word (isWordHeader). Word's schema governs
+ * graphContext on purpose, so there it stands beside the concept's section; no other concept has the exception (ADR
+ * word-property-nodes/0001 Decision 1).
+ */
+function ownKeys(top, word) {
+  const keys = isObject(top) ? Object.keys(top) : [];
+  return word && keys.includes('word') ? keys.filter((k) => k !== 'graphContext') : keys;
+}
 
 /**
  * The JSON as a schema judges it: lifecycle seed-firmware's install record, the top-level cameFrom and installed the
@@ -591,5 +605,5 @@ async function checkRule(read, name, items, { every = false, wayOn = null } = {}
 
 module.exports = {
   MAX_LISTED, TOP, schemaOf, readSchema, problemsOf, problemOf, problemDetail, listProblems, judge, sharing, sharedOf, fits, tapestryJsonOf, validatorOf, findingsOf, checkElements, checkRule, recordCarried,
-  TOLERABLE, toleratedOf, tolerateFindings, TOLERATED_ITEM,
+  TOLERABLE, toleratedOf, tolerateFindings, TOLERATED_ITEM, isWordHeader, ownKeys,
 };

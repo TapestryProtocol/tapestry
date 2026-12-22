@@ -170,7 +170,7 @@ function propertyName(oKey, field) {
 /**
  * S1: the concept a header's tapestryKey names → { key, uuid, name, oKey, fields, wrapped }, or null for anything that
  * isn't a concept header. `fields` maps each top-level field, jsonSchema.properties[oKey].properties, to its schema;
- * `wrapped` is true when the schema's only top-level key is oKey.
+ * `wrapped` is true when the schema's only top-level key is oKey, word's graphContext aside (_schemas.js's ownKeys).
  */
 async function conceptOf(read, key) {
   if (typeof key !== 'string' || !key) return null;
@@ -194,8 +194,9 @@ async function conceptOf(read, key) {
   const top = isObject(schema.properties) ? schema.properties : {};
   const section = oKey && isObject(top[oKey]) ? top[oKey] : null;
   const fields = section && isObject(section.properties) ? { ...section.properties } : {};
-  const topKeys = Object.keys(top);
-  return { key, uuid: rows[0].uuid || null, name: rows[0].name || null, oKey, fields, wrapped: !!oKey && topKeys.length === 1 && topKeys[0] === oKey };
+  const X = require('./_schemas');
+  const own = X.ownKeys(top, X.isWordHeader(rows[0].uuid));
+  return { key, uuid: rows[0].uuid || null, name: rows[0].name || null, oKey, fields, wrapped: !!oKey && own.length === 1 && own[0] === oKey };
 }
 
 /**
