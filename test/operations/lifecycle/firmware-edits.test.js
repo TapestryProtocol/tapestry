@@ -44,6 +44,11 @@
  *   FE21  readFirmwareEdits asks for the entries that name the header of a concept whose tree graph or primary property
  *         is kept, though the header is no candidate itself, and counts both from such an entry
  * FE17's scan reads text: a kind built any other way (from a variable, in a template) isn't found. None is today.
+ *
+ * Story firmware-safety-switch #4's review round 1 (finding 8; ADR firmware-safety-switch/0004 Amendment 1 item 1) adds:
+ *   FE22  with detail, a relationship's from carries its concept only when from is one of the concept's sets or its
+ *         superset: from a set or the superset, the concept's header { tapestryKey, name }; from the header itself or
+ *         an element of the same concept, null
  */
 
 const fs = require('fs');
@@ -501,6 +506,34 @@ test('FE21 [Amendment 2 item 9; review rounds 2 and 3, blocking 1]: readFirmware
   assert(Array.isArray(x.keys) && x.keys.includes('kh') && x.keys.includes('kg'), `the read asks for entries naming the header kh, beside the kept tree graph kg; got ${show(x)}`);
   const counted = x.answer && (x.answer.first || []).map((i) => i.tapestryKey).sort();
   assert(x.answer && x.answer.count === 2 && same(counted, ['kg', 'kq']) && x.answer.first.every((i) => i.last.entry === 'gc-prop'), `the tree graph and the primary property count, from gc-prop; got ${show(x)}`);
+});
+
+// ── story firmware-safety-switch #4, review round 1 ──
+
+test('FE22 [ADR firmware-safety-switch/0004 Amendment 1 item 1; story 4 review round 1, finding 8]: with detail, from carries its concept only for a set or the superset, as the concept\'s header; from the header itself or an element of the same concept, null', () => {
+  const plan = {
+    nodes: [
+      pn('h', 'unchanged', { role: 'conceptHeader', concept: 'dog' }), pn('p', 'unchanged', { role: 'superset', concept: 'dog' }),
+      pn('s', 'unchanged', { role: 'set', concept: 'dog' }), pn('e', 'unchanged', { role: 'element', concept: 'dog' }),
+    ],
+    relationships: [
+      pr('CLASS_THREAD_INITIATION', 'h', 'p', 'kept', { missing: true }), pr('CLASS_THREAD_PROPAGATION', 'p', 's', 'kept', { missing: true }),
+      pr('HAS_ELEMENT', 's', 'e', 'kept', { missing: true }), pr('REFERENCES', 'e', 'h', 'kept', { was: {} }),
+    ],
+  };
+  const names = { h: 'dog', p: 'all dogs', s: 'hounds', e: 'rex' };
+  const state = { found: new Map(Object.entries(names).map(([id, name]) => [`addr-${id}`, node(id, name)])), letters: new Map() };
+  const changes = [['CLASS_THREAD_INITIATION', 'h', 'p'], ['CLASS_THREAD_PROPAGATION', 'p', 's'], ['HAS_ELEMENT', 's', 'e'], ['REFERENCES', 'e', 'h']]
+    .map(([type, from, to]) => ({ change: 'relationship-removed', type, from: `k${from}`, to: `k${to}` }));
+  const r = editsOf(plan, state, [entry('gc-22', T1, 'graph batch', changes)], { detail: true });
+  const dog = { tapestryKey: 'kh', name: 'dog' };
+  const got = (r.first || []).map((x) => [x.type, x.from && x.from.concept]);
+  const want = [['CLASS_THREAD_INITIATION', null], ['CLASS_THREAD_PROPAGATION', dog], ['HAS_ELEMENT', dog], ['REFERENCES', null]];
+  assert(same(got, want), `from.concept by from's role: the header null, the superset and the set dog's header, the element null; ${show(want)}; got ${show(got)}`);
+  const set = (r.first || []).find((x) => x.type === 'HAS_ELEMENT') || {};
+  const ends = { from: { address: 'addr-s', tapestryKey: 'ks', name: 'hounds', concept: dog }, to: { address: 'addr-e', tapestryKey: 'ke', name: 'rex' } };
+  assert(same({ from: set.from, to: set.to }, ends), `the set's membership: from with its name and concept, to with its name; ${show(ends)}; got ${show({ from: set.from, to: set.to })}`);
+  assert(r.count === 4 && r.wouldAdd === 0, `four relationships, wouldAdd 0 (no node added); got ${show({ count: r.count, wouldAdd: r.wouldAdd })}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

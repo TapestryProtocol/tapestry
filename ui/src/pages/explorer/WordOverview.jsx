@@ -12,7 +12,7 @@ import WordPartBlock from './WordPartBlock';
 export default function WordOverview() {
   const ctx = useOutletContext();
   if (ctx.nonWord) return <NonWordOverview />;
-  const { nodeKey, data, seen, check, onReadStatus, role, placing, refresh, deleteWord, version, refreshWord } = ctx;
+  const { nodeKey, data, seen, check, onReadStatus, role, placing, refresh, deleteWord, version, refreshWord, firmwareEdits, refreshEdits } = ctx;
   return (
     <>
       <WordPartBlock nodeKey={nodeKey} data={data} onReadStatus={onReadStatus} />
@@ -30,6 +30,8 @@ export default function WordOverview() {
           placing={placing}
           refreshPage={refresh}
           deleteWord={deleteWord}
+          firmwareEdits={firmwareEdits}
+          refreshEdits={refreshEdits}
           author={data.node && data.node.author}
         />
       </div>
