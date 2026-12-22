@@ -1,7 +1,7 @@
 # Epic: firmware-safety-switch
 
 **Created:** 2026-12-19
-**Status:** Active
+**Status:** Done (2026-12-22, at the book's close; its folders stay outside `done/`, audit § 5)
 **Loom:** A12.15 (https://loom.brainstorm.world/t/A12.15), from proposal P-223. Spec and breakdown: [`docs/loom/A12.15.md`](../../docs/loom/A12.15.md), merged in TapestryProtocol/tapestry#513.
 
 ## Goal
@@ -18,8 +18,8 @@ David couldn't rearrange the relationship type concept on david.tapestry.ninja, 
 
 1. `stories/firmware-safety-switch/1-reinstall-stops-for-firmware-edits.md` (Loom A12.15.a): the older reinstall stops for firmware edits, and the boot install keeps them.
 2. `stories/firmware-safety-switch/2-safety-switch-and-firmware-guards.md` (Loom A12.15.b): the owner's safety switch, and the graph operations' firmware guards follow it.
-3. Loom A12.15.c: the switch and firmware's controls in the Explorer, after a design addition.
-4. Loom A12.15.d: the load-bearing confirm and "Restore firmware's version" in the Explorer.
+3. `stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md` (Loom A12.15.c): the switch and firmware's controls in the Explorer, after a design addition.
+4. `stories/firmware-safety-switch/4-load-bearing-confirm-and-restore.md` (Loom A12.15.d): the load-bearing confirm and "Restore firmware's version" in the Explorer.
 
 ## Key facts / guardrails
 

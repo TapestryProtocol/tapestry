@@ -27,10 +27,12 @@
  * tapestry-explorer-change/0018 Decision 3), and for enumerated-elsewhere and enumerated-field the source a property's
  * values come from. And, for graph enumerate's not-enumerable, what the property `holds`, a
  * string, and for its refuses-references the `keywords` that refuse, a list kept to its strings (ADR
- * tapestry-explorer-change/0016 Decision 5).
+ * tapestry-explorer-change/0016 Decision 5). And, for load-bearing, the case it names, `loadBearing`, a string, and for
+ * update-node's the `fields` the save would change, a list kept to its strings (story firmware-safety-switch #4, ADR
+ * firmware-safety-switch/0004 §§ 1a and 2a).
  */
 
-const EXTRA_FIELDS = Object.freeze(['rule', 'input', 'holds', 'author']);
+const EXTRA_FIELDS = Object.freeze(['rule', 'input', 'holds', 'author', 'loadBearing']);
 
 /** The step a batch's refusal is about, of its shape, or null. */
 function stepOf(step) {
@@ -76,6 +78,7 @@ class Refusal extends Error {
     if (extra && Array.isArray(extra.concepts)) this.extra.concepts = extra.concepts;
     if (extra && Array.isArray(extra.problems)) this.extra.problems = extra.problems;
     if (extra && Array.isArray(extra.keywords)) this.extra.keywords = extra.keywords.filter((k) => typeof k === 'string');
+    if (extra && Array.isArray(extra.fields)) this.extra.fields = extra.fields.filter((f) => typeof f === 'string');
     const step = extra ? stepOf(extra.step) : null;
     if (step) this.extra.step = step;
     const holder = extra ? holderOf(extra.holder) : null;

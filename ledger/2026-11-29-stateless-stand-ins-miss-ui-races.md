@@ -19,3 +19,8 @@ Fix shape:
 - Phase 3 asks for an in-flight behaviour check for any press that publishes.
 
 **Pointer:** engineering-team/reviews/owner-assistant/3-move-the-owners-scores-and-treasure-map-to-their-own-tapestry-assistant.md, rounds 2 to 4, § Harness friction
+
+**Recurred 2026-12-22 (book `firmware-safety-switch`, audit § 7 F2), in the Explorer's page suites.** Three times across two stories:
+- Story firmware-safety-switch #3, round 1, probe E: the render harness sets refs and never clears them on unmount, so no case could see focus sent to a control that had gone.
+- The same story, round 2: the page suites' safety stand-in made `recheck` a spy that never moved the switch, so finding 15 passed every case.
+- Story firmware-safety-switch #4, round 2: a remount can't be seen, since every commit gives the tree new nodes. RF2b pins the structure that prevents one (a word's title controls stay in one group), not the focus itself. A fix round's first version remounted "Delete {name}…" when the restore control came; it was caught by reading the fix, not by a case.

@@ -163,4 +163,24 @@ Logged at Implementation (2026-12-20), one line each: what was done and why.
   - The concept word's Elements table reads "All 495", "Passes 494", "Fails 1".
   - "Check every word" was not pressed on production.
 
+**On the owner's instance, david.tapestry.ninja (2026-12-22, 02:27 to 02:30 UTC).** On the owner's yes, in a Chrome session signed in there, after its nightly roll had brought this code. Every request was a read.
+- **The figures match, given one change to the graph:**
+
+  | | 2026-12-19 | 2026-12-22 |
+  |---|---|---|
+  | All | 29,708 | 29,737 |
+  | Words | 3,036 | 3,040 |
+  | Passes | 2,426 | 2,429 |
+  | Fails | 610, over 25 pages | 611, over 25 pages |
+  | Could not be checked | 0 | 0 |
+  | The first page | 24 passes, one fail | 24 passes, one fail |
+
+- **The change:** a set, "relationship types for reduction", and its three elements, added at 01:24 UTC that day. Those 4 words, their 4 change entries and their 21 tag nodes are the 29 extra nodes. The three elements pass. The set fails because the Tapestry LMDB holds no Tapestry JSON for it.
+- **An address with `choice=fails&page=25`** started the check itself and opened rows 601 to 611, with "Next" off.
+- **"Check every word" timed** (ADR Decision 8), on 3,040 words. It missed the 4 s bound:
+  - Every mark arrived in 9.5 s on the first press and 9.1 s on the second. Before Review, the local measure took 2.5 s (ADR Amendment 2).
+  - The 32 `check-nodes` requests took a median of 822 ms and then 833 ms, against 500 ms. The 16 `list-words` pages took a median of 506 ms and then 462 ms, against 300 ms.
+  - Sent again one at a time, five of six `check-nodes` requests took 323–472 ms and one took 766 ms, and four `list-words` pages took 129–169 ms.
+  - OPEN.md row `2026-12-22-check-every-word-slow-owner-instance` carries it.
+
 The records are in the main checkout's `tmp/explorer-nodes-validation/`.

@@ -1,7 +1,8 @@
-import { blockedFills, deleteRows } from '@tapestry/explorerChange';
+import { blockedFills, deleteRows, loadBearingBlock } from '@tapestry/explorerChange';
 import { WORDS, fill, parts } from '@tapestry/explorerWords';
 import ChangeFailure from './ChangeFailure';
 import { Bars } from './Reading';
+import { Runs } from './Runs';
 import SquareTag from './SquareTag';
 import { Button } from './ds/Button';
 import { Card } from './ds/Card';
@@ -33,6 +34,11 @@ import { Card } from './ds/Card';
  * `firmwareWords` is its first form, for a node or a set, by default; a concept's delete passes its second form,
  * WORDS.CH341[1], whose concept stands bold. With safety on the dry run is refused first, so CH341 shows only with
  * safety off.
+ *
+ * A load-bearing delete (story firmware-safety-switch #4; ADR firmware-safety-switch/0004 § 1a): when the dry run's data
+ * names `loadBearing`, the block (.explorer-load-bearing) stands under the title, before CH56: CH342, then CH343 by case
+ * (explorerChange.loadBearingBlock), each a p in body-small, 12 px apart, and the filled button reads CH344 in CH59's
+ * place. A concept's block names it in CH342's second form, the concept bold. No red.
  */
 
 const cut8 = (s) => `${String(s || '').slice(0, 8)}…`;
@@ -128,12 +134,18 @@ export default function ConfirmDelete({ name, phase, outcome, heldConcept, title
   const listed = (phase === 'confirm' || sending) && outcome && outcome.kind === 'confirm';
   const { rows, more } = listed ? listRows(outcome.data) : { rows: [], more: 0 };
   const firmware = listed && outcome.data && outcome.data.firmware === true;
+  const block = listed && outcome.data ? loadBearingBlock(outcome.data.loadBearing, { name, concept: name }, WORDS) : null;
   const Title = titleTag;
   return (
     <Card className="explorer-confirm-card" onKeyDown={sending ? undefined : onKeyDown}>
       <Title ref={titleRef} tabIndex={-1} className="h4">{fill(WORDS.CH55, { name })}</Title>
       {listed ? (
         <>
+          {block ? (
+            <div className="explorer-load-bearing">
+              {block.lines.map((line, i) => <p key={i} className="body-small"><Runs of={line} /></p>)}
+            </div>
+          ) : null}
           <p className="body-small">{fill(WORDS.CH56, { name })}</p>
           <ul className="explorer-confirm-list">
             {rows.map((row, i) => <Row key={i} row={row} name={name} />)}
@@ -146,7 +158,7 @@ export default function ConfirmDelete({ name, phase, outcome, heldConcept, title
           ) : null}
           <p className="body-small">{WORDS.CH58}</p>
           <div className="explorer-confirm-actions">
-            <Button type="button" disabled={sending} onClick={() => { onDelete(); }}>{fill(WORDS.CH59, { name })}</Button>
+            <Button type="button" disabled={sending} onClick={() => { onDelete(); }}>{block ? block.button : fill(WORDS.CH59, { name })}</Button>
             <button type="button" className="explorer-text-control body-small" disabled={sending} onClick={onKeep}>{fill(WORDS.CH60, { name })}</button>
           </div>
         </>

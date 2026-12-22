@@ -325,11 +325,11 @@ test('CL1: src/lib/explorerAddress.js and explorerConcept.js are plain CommonJS:
 });
 
 // ── CA ──
-test('CA1: explorerAddress holds CONCEPTS_PATH /explorer/concepts and TABS overview, elements, sets, properties, core, relationships and pictures; conceptPath(key, tab) spells each tab\'s address; tabOf reads each tab back from its address, an empty segment as overview and an unknown one as null', () => {
+test('CA1: explorerAddress holds CONCEPTS_PATH /explorer/concepts and TABS overview, elements, sets, properties, core, relationships, pictures and graphical; conceptPath(key, tab) spells each tab\'s address; tabOf reads each tab back from its address, an empty segment as overview and an unknown one as null', () => {
   const A = lib('CA1', 'explorerAddress', 'conceptPath', 'tabOf');
   const k = key(1);
   const base = `/explorer/concept/${k}`;
-  const tabs = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures'];
+  const tabs = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures', 'graphical'];
   const wrong = [];
   if (A.CONCEPTS_PATH !== '/explorer/concepts') wrong.push(`CONCEPTS_PATH is ${show(A.CONCEPTS_PATH)}`);
   if (!same(A.TABS, tabs)) wrong.push(`TABS is ${show(A.TABS)}, want ${show(tabs)}`);

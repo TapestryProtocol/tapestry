@@ -77,6 +77,35 @@
  * EXPECTED NOW (story 3, review round 1): every case passes, L11e to L11j included, since the server already answers
  * these values; each fails when the value it pins is set to the other boolean, as B7 and B8 did.
  *
+ * Story firmware-safety-switch #4 (story 4-load-bearing-confirm-and-restore.md AC-1 to AC-3, AC-5, AC-6; ADR
+ * firmware-safety-switch/0004 § 1a, § 2a and Implementation notes "Server"; its plan's "Names this plan fixes" and
+ * section "firmware-safety-locks.test.js: L12") adds, every request with X-Test-Firmware-Safety: off but L12e's:
+ *   L12a     each load-bearing refusal names its case, loadBearing: delete-concept of tapestry, dry run and delete
+ *            ('concept'); update-concept of tapestry's slug ('concept-slug'); delete-node of references, dry run and
+ *            delete ('relationship-type'); delete-set of the general-purpose relays set ('relays-set') and of the fields
+ *            set ('fields-set'), dry run and delete; update-node of authors' alias ('relationship-type', fields
+ *            ['alias']). Each 409, input acceptBreaking; SEEDED unchanged
+ *   L12b     update-node's fields names every load-bearing field the save changes, in the order slug, alias, category,
+ *            whatever order the request gives; a value equal to the one held is left out; the message names each
+ *   L12c     with acceptBreaking: true the three deletes' dry runs answer 200, would-delete with loadBearing, and the
+ *            deletes answer deleted with the same loadBearing. SEEDED has no kernel concept whose delete would go and
+ *            its relays set holds four relays, so this runs over SEEDED-LB: SEEDED with graph-rule's twelve rules (and
+ *            their tags) taken out and the relays set's four memberships taken out. graph-rule is then the kernel
+ *            concept; references, the fields set and the relays set are as in SEEDED. A blocked accepted dry run
+ *            (json-schema's concept in SEEDED-LB, the relays set in SEEDED) carries no loadBearing key
+ *   L12d     no loadBearing key, with acceptBreaking or without it: firmware's own element (FIDO) and set (GUARD) in FW,
+ *            firmware's concept list (SEEDED-LB with acceptBreaking; GADGET without, L11c's run), the owner's own (REX,
+ *            PLUSH, widget), and a description change to a kernel relationship type (L8's run)
+ *   L12e     with safety on, the lock refuses first: L1a's load-bearing writes answer their lock codes with no
+ *            loadBearing and no fields key (a guard)
+ *   L12f     delete-concept's, delete-node's and delete-set's result schemas declare loadBearing: an optional string
+ *            whose enum is exactly the four delete cases
+ *
+ * EXPECTED NOW (story 4, pre-implementation): L12a and L12b fail on their first refusal, which is 409 load-bearing
+ * with no loadBearing key ("the refusal names its case, loadBearing: ...; got no loadBearing key"); L12c fails on its
+ * first accepted dry run, 200 would-delete with no loadBearing key; L12f fails because no result schema declares
+ * loadBearing. L12d and L12e pass now, as guards. Every case before L12 passes, as it did after story 3.
+ *
  * Nothing here signs, writes a key, reaches a stack or reads the live instance.
  */
 
@@ -1330,6 +1359,233 @@ test('L11j [story 3 AC-7; ADR 0003 § 6; review finding 13]: safety off, delete-
     ...factProblems(a, 'blocked-toy', 'blocked', false, 'delete-concept toy (the owner\'s, with its sets and elements), dry run'),
     ...blockedBy(a, 'blocked-toy', 'not-empty', 'delete-concept toy (the owner\'s, with its sets and elements), dry run'),
   ]);
+});
+
+/* ───────────────────────── L12 — the load-bearing case, in refusals and answers (story 4) ───────────────────────── */
+
+const ADR4 = 'ADR firmware-safety-switch/0004';
+/** The four cases a delete names (plan "Names this plan fixes": the three result schemas' enum). */
+const DELETE_CASES = ['concept', 'relationship-type', 'fields-set', 'relays-set'];
+
+/**
+ * SEEDED, the owner, every request with X-Test-Firmware-Safety: off and none with acceptBreaking but the two blocked dry
+ * runs: each load-bearing write's refusal, and update-node's fields for one, two and three fields. Nothing here writes.
+ */
+const lbRefused = once(async () => {
+  const { state, sk } = await seeded();
+  const RT = sk.RT;
+  return runOps(state, [
+    post('lb12-dc-dry', 'delete-concept', { concept: sk.TAPESTRY, dryRun: true }, 'owner', 'off'),
+    post('lb12-dc', 'delete-concept', { concept: sk.TAPESTRY }, 'owner', 'off'),
+    post('lb12-uc', 'update-concept', { concept: sk.TAPESTRY, slug: 'tapestry-x' }, 'owner', 'off'),
+    post('lb12-dn-dry', 'delete-node', { node: sk.REFERENCES, dryRun: true }, 'owner', 'off'),
+    post('lb12-dn', 'delete-node', { node: sk.REFERENCES }, 'owner', 'off'),
+    post('lb12-gpr-dry', 'delete-set', { set: sk.GPR, dryRun: true }, 'owner', 'off'),
+    post('lb12-gpr', 'delete-set', { set: sk.GPR }, 'owner', 'off'),
+    post('lb12-fields-dry', 'delete-set', { set: sk.FIELDS, dryRun: true }, 'owner', 'off'),
+    post('lb12-fields', 'delete-set', { set: sk.FIELDS }, 'owner', 'off'),
+    post('lb12-alias', 'update-node', { node: sk.AUTHORS, concept: RT, fields: { alias: 'WROTE' } }, 'owner', 'off'),
+    // L12b: has tag holds slug HAS_TAG, alias HAS_TAG and category nostr.
+    post('lb12-two', 'update-node', { node: sk.HAS_TAG, concept: RT, fields: { alias: 'TAGGED', slug: 'TAGGED_X' } }, 'owner', 'off'),
+    post('lb12-three', 'update-node', { node: sk.HAS_TAG, concept: RT, fields: { category: 'custom', alias: 'TAGGED', slug: 'TAGGED_X' } }, 'owner', 'off'),
+    post('lb12-alias-desc', 'update-node', { node: sk.HAS_TAG, concept: RT, fields: { description: 'Connects, edited.', alias: 'TAGGED' } }, 'owner', 'off'),
+    post('lb12-same', 'update-node', { node: sk.HAS_TAG, concept: RT, fields: { slug: 'HAS_TAG', alias: 'TAGGED', category: 'nostr' } }, 'owner', 'off'),
+    // L12c's blocked pin: the relays set holds four relays, so its accepted dry run is blocked.
+    post('lb12-gpr-acc-dry', 'delete-set', { set: sk.GPR, dryRun: true, acceptBreaking: true }, 'owner', 'off'),
+  ], { flip: true, label: 'firmware-safety-lb12-refused-' });
+});
+
+/**
+ * SEEDED-LB: SEEDED with graph-rule's twelve rules taken out, with their tags and links, and the general-purpose relays
+ * set's four memberships taken out, so the kernel concept graph-rule and the relays set each have a delete that goes.
+ * SEEDED has neither: every kernel concept's accepted dry run there is blocked or refused (shared-part, name-keyed),
+ * and the relays set holds four relays (not-empty).
+ */
+const seededLb = once(async () => {
+  const { state, sk } = await seeded();
+  const st = copy(state);
+  const sup = nodeAt(st, `39999:${TA}:graph-rule-superset`);
+  assert(sup, 'SEEDED holds graph-rule\'s superset');
+  const rules = outOf(st, sup, 'HAS_ELEMENT');
+  assert(rules.length > 0, 'SEEDED\'s graph-rule superset holds the rules');
+  const gone = new Set();
+  for (const n of rules) { gone.add(n.eid); for (const t of outOf(st, n, 'HAS_TAG')) gone.add(t.eid); }
+  st.nodes = st.nodes.filter((n) => !gone.has(n.eid));
+  st.rels = st.rels.filter((r) => !gone.has(r.from) && !gone.has(r.to));
+  const gpr = nodeByKey(st, sk.GPR);
+  const before = st.rels.length;
+  st.rels = st.rels.filter((r) => !(r.from === gpr.eid && r.type === 'HAS_ELEMENT'));
+  assert(before - st.rels.length === 4, `SEEDED's general-purpose relays set held four relays; took out ${before - st.rels.length}`);
+  return { state: st, sk: { ...sk, JSON_SCHEMA: keyAt(st, `39998:${TA}:json-schema`) } };
+});
+
+/** SEEDED-LB, the owner, every request with acceptBreaking: true and X-Test-Firmware-Safety: off: dry runs, then deletes. */
+const lbAccepted = once(async () => {
+  const { state, sk } = await seededLb();
+  const acc = (id, name, body) => post(id, name, { ...body, acceptBreaking: true }, 'owner', 'off');
+  return runOps(state, [
+    acc('lb12-acc-gr-dry', 'delete-concept', { concept: sk.GRAPH_RULE, dryRun: true }),
+    acc('lb12-acc-js-dry', 'delete-concept', { concept: sk.JSON_SCHEMA, dryRun: true }),
+    acc('lb12-acc-dn-dry', 'delete-node', { node: sk.REFERENCES, dryRun: true }),
+    acc('lb12-acc-fields-dry', 'delete-set', { set: sk.FIELDS, dryRun: true }),
+    acc('lb12-acc-gpr-dry', 'delete-set', { set: sk.GPR, dryRun: true }),
+    acc('lb12-acc-list-dry', 'delete-concept', { concept: sk.LIST_C, dryRun: true }),
+    acc('lb12-acc-dn', 'delete-node', { node: sk.REFERENCES }),
+    acc('lb12-acc-fields', 'delete-set', { set: sk.FIELDS }),
+    acc('lb12-acc-gpr', 'delete-set', { set: sk.GPR }),
+    acc('lb12-acc-list', 'delete-concept', { concept: sk.LIST_C }),
+    // Last: a kernel concept gone, the writes that need it would refuse.
+    acc('lb12-acc-gr', 'delete-concept', { concept: sk.GRAPH_RULE }),
+  ], { flip: true, label: 'firmware-safety-lb12-accepted-' });
+});
+
+/** FW, the owner, every request with acceptBreaking: true and X-Test-Firmware-Safety: off: L11a's and L11b's items. */
+const fwAccepted = once(async () => {
+  const { state, k } = await fw();
+  const acc = (id, name, body) => post(id, name, { ...body, acceptBreaking: true }, 'owner', 'off');
+  return runOps(state, [
+    acc('acc-fido-dry', 'delete-node', { node: k.FIDO, dryRun: true }),
+    acc('acc-fido', 'delete-node', { node: k.FIDO }),
+    acc('acc-rex-dry', 'delete-node', { node: k.REX, dryRun: true }),
+    acc('acc-rex', 'delete-node', { node: k.REX }),
+    acc('acc-guard-dry', 'delete-set', { set: k.GUARD, dryRun: true }),
+    acc('acc-guard', 'delete-set', { set: k.GUARD }),
+    acc('acc-plush-dry', 'delete-set', { set: k.PLUSH, dryRun: true }),
+    acc('acc-plush', 'delete-set', { set: k.PLUSH }),
+  ], { flip: true, label: 'firmware-safety-lb12-fw-accepted-' });
+});
+
+/** `id` is refused load-bearing, 409, input acceptBreaking, naming `want` as its case; and `fields`, when given. → problems */
+function caseProblems(a, id, want, what, fields = null) {
+  const r = a.req(id);
+  const b = r.body || {};
+  if (!(r.status === 409 && b.code === 'load-bearing')) return [`${what}: expected 409 load-bearing; got ${r.status} ${show(b).slice(0, 300)}`];
+  const problems = [];
+  if (b.input !== 'acceptBreaking') problems.push(`${what}: the refusal names the input acceptBreaking; got ${show(b.input)}`);
+  if (b.loadBearing !== want) problems.push(`${what}: the refusal names its case, loadBearing: ${show(want)} (${ADR4}, Implementation notes "Server"; plan "Names this plan fixes"); got ${'loadBearing' in b ? `loadBearing: ${show(b.loadBearing)}` : 'no loadBearing key'}`);
+  if (fields) {
+    if (show(b.fields) !== show(fields)) problems.push(`${what}: update-node's refusal names the fields the save changes, fields: ${show(fields)}, in the order slug, alias, category; got ${'fields' in b ? `fields: ${show(b.fields)}` : 'no fields key'}`);
+    const words = String(b.error || '');
+    for (const f of fields) if (!words.includes(f)) problems.push(`${what}: the refusal's message names ${f}, one of the fields the save changes; got ${show(words)}`);
+  }
+  return problems;
+}
+/** `id` answered 200 with `outcome`; would-delete and deleted carry loadBearing `want`, any other outcome no loadBearing key. → problems */
+function acceptedProblems(a, id, outcome, want, what) {
+  const r = a.req(id);
+  const d = (r.body && r.body.data) || {};
+  if (!(r.status === 200 && d.outcome === outcome)) return [`${what}: with acceptBreaking: true, answers 200 ${outcome}; got ${r.status} ${show(r.body).slice(0, 300)}`];
+  if (outcome === 'would-delete' || outcome === 'deleted') {
+    return d.loadBearing === want ? [] : [`${what}: its ${outcome} answer carries loadBearing: ${show(want)} (${ADR4} § 1a: "the answer says it is load-bearing"); got ${'loadBearing' in d ? `loadBearing: ${show(d.loadBearing)}` : 'no loadBearing key'}`];
+  }
+  return 'loadBearing' in d ? [`${what}: a ${outcome} answer carries no loadBearing key (plan: "Otherwise the answer has no loadBearing key"); got loadBearing: ${show(d.loadBearing)}`] : [];
+}
+/** `id` answered 200, with no loadBearing key in its data. → problems */
+function noCaseProblems(a, id, what) {
+  const r = a.req(id);
+  const d = (r.body && r.body.data) || {};
+  if (r.status !== 200) return [`${what}: answers 200; got ${r.status} ${show(r.body).slice(0, 300)}`];
+  return 'loadBearing' in d ? [`${what}: not load-bearing, so its answer has no loadBearing key (${ADR4} AC-5); got loadBearing: ${show(d.loadBearing)}`] : [];
+}
+
+test('L12a [story 4 AC-1, AC-3; ADR 0004 § 1a, § 2a, Implementation notes]: safety off, each load-bearing refusal names its case in loadBearing, 409, input acceptBreaking; update-node\'s also names fields; nothing changes', async () => {
+  const { state } = await seeded();
+  const a = await lbRefused();
+  const problems = [
+    ...caseProblems(a, 'lb12-dc-dry', 'concept', 'delete-concept tapestry, dry run'),
+    ...caseProblems(a, 'lb12-dc', 'concept', 'delete-concept tapestry'),
+    ...caseProblems(a, 'lb12-uc', 'concept-slug', 'update-concept tapestry\'s slug'),
+    ...caseProblems(a, 'lb12-dn-dry', 'relationship-type', 'delete-node references, dry run'),
+    ...caseProblems(a, 'lb12-dn', 'relationship-type', 'delete-node references'),
+    ...caseProblems(a, 'lb12-gpr-dry', 'relays-set', 'delete-set of the general-purpose relays set, dry run'),
+    ...caseProblems(a, 'lb12-gpr', 'relays-set', 'delete-set of the general-purpose relays set'),
+    ...caseProblems(a, 'lb12-fields-dry', 'fields-set', 'delete-set of the fields set, dry run'),
+    ...caseProblems(a, 'lb12-fields', 'fields-set', 'delete-set of the fields set'),
+    ...caseProblems(a, 'lb12-alias', 'relationship-type', 'update-node of authors\' alias', ['alias']),
+  ];
+  if (graphOf(a.state()) !== graphOf(state)) problems.push('SEEDED: the load-bearing refusals change nothing; the graph changed');
+  check(problems);
+});
+
+test('L12b [story 4 AC-3; ADR 0004 § 2a]: safety off, update-node\'s refusal names every load-bearing field the save changes, slug then alias then category, whatever order it was sent in; a value equal to the one held is left out; the message names each', async () => {
+  const a = await lbRefused();
+  check([
+    ...caseProblems(a, 'lb12-two', 'relationship-type', 'update-node of has tag, alias then slug', ['slug', 'alias']),
+    ...caseProblems(a, 'lb12-three', 'relationship-type', 'update-node of has tag, category, alias and slug', ['slug', 'alias', 'category']),
+    ...caseProblems(a, 'lb12-alias-desc', 'relationship-type', 'update-node of has tag, a description and an alias', ['alias']),
+    ...caseProblems(a, 'lb12-same', 'relationship-type', 'update-node of has tag, its own slug and category with a new alias', ['alias']),
+  ]);
+});
+
+test('L12c [story 4 AC-1, AC-2; ADR 0004 § 1a]: safety off, with acceptBreaking: true the three deletes\' dry runs answer would-delete with loadBearing naming the case, and the deletes answer deleted with the same; a blocked accepted dry run carries no loadBearing', async () => {
+  const a = await lbAccepted();
+  const b = await lbRefused();
+  check([
+    ...acceptedProblems(a, 'lb12-acc-gr-dry', 'would-delete', 'concept', 'delete-concept graph-rule (SEEDED-LB), dry run'),
+    ...acceptedProblems(a, 'lb12-acc-gr', 'deleted', 'concept', 'delete-concept graph-rule (SEEDED-LB)'),
+    ...acceptedProblems(a, 'lb12-acc-dn-dry', 'would-delete', 'relationship-type', 'delete-node references, dry run'),
+    ...acceptedProblems(a, 'lb12-acc-dn', 'deleted', 'relationship-type', 'delete-node references'),
+    ...acceptedProblems(a, 'lb12-acc-fields-dry', 'would-delete', 'fields-set', 'delete-set of the fields set, dry run'),
+    ...acceptedProblems(a, 'lb12-acc-fields', 'deleted', 'fields-set', 'delete-set of the fields set'),
+    ...acceptedProblems(a, 'lb12-acc-gpr-dry', 'would-delete', 'relays-set', 'delete-set of the general-purpose relays set (emptied, SEEDED-LB), dry run'),
+    ...acceptedProblems(a, 'lb12-acc-gpr', 'deleted', 'relays-set', 'delete-set of the general-purpose relays set (emptied, SEEDED-LB)'),
+    ...acceptedProblems(a, 'lb12-acc-js-dry', 'blocked', null, 'delete-concept json-schema (a kernel concept, not empty), dry run'),
+    ...acceptedProblems(b, 'lb12-gpr-acc-dry', 'blocked', null, 'delete-set of the general-purpose relays set (holding four relays, SEEDED), dry run'),
+  ]);
+});
+
+test('L12d [story 4 AC-5]: no loadBearing key, with acceptBreaking or without it, for firmware\'s own element (FIDO), set (GUARD) and concept (list), the owner\'s own (REX, PLUSH, widget), and a description change to a kernel relationship type (a guard)', async () => {
+  const acc = await fwAccepted();
+  const lb = await lbAccepted();
+  const plain = await factNodesSets();
+  const concepts = await factConcepts();
+  const l8 = await loadBearingRun();
+  const problems = [];
+  for (const [run, id, what] of [
+    [acc, 'acc-fido-dry', 'delete-node FIDO with acceptBreaking, dry run'], [acc, 'acc-fido', 'delete-node FIDO with acceptBreaking'],
+    [acc, 'acc-rex-dry', 'delete-node REX with acceptBreaking, dry run'], [acc, 'acc-rex', 'delete-node REX with acceptBreaking'],
+    [acc, 'acc-guard-dry', 'delete-set GUARD with acceptBreaking, dry run'], [acc, 'acc-guard', 'delete-set GUARD with acceptBreaking'],
+    [acc, 'acc-plush-dry', 'delete-set PLUSH with acceptBreaking, dry run'], [acc, 'acc-plush', 'delete-set PLUSH with acceptBreaking'],
+    [lb, 'lb12-acc-list-dry', 'delete-concept list with acceptBreaking, dry run'], [lb, 'lb12-acc-list', 'delete-concept list with acceptBreaking'],
+    [plain, 'fact-fido-dry', 'delete-node FIDO, dry run'], [plain, 'fact-fido', 'delete-node FIDO'],
+    [plain, 'fact-rex-dry', 'delete-node REX, dry run'], [plain, 'fact-rex', 'delete-node REX'],
+    [plain, 'fact-guard-dry', 'delete-set GUARD, dry run'], [plain, 'fact-guard', 'delete-set GUARD'],
+    [plain, 'fact-plush-dry', 'delete-set PLUSH, dry run'], [plain, 'fact-plush', 'delete-set PLUSH'],
+    [concepts, 'fact-list-dry', 'delete-concept list, dry run'], [concepts, 'fact-list', 'delete-concept list'],
+    [concepts, 'fact-widget-dry', 'delete-concept widget, dry run'], [concepts, 'fact-widget', 'delete-concept widget'],
+    [l8, 'lb-un-desc', 'update-node of has tag\'s description'], [l8, 'lb-un-desc-acc', 'update-node of has tag\'s description with acceptBreaking'],
+  ]) problems.push(...noCaseProblems(run, id, what));
+  check(problems);
+});
+
+test('L12e [story 4 AC-6]: with safety on, firmware\'s lock refuses a load-bearing write first: its lock code, with no loadBearing and no fields key (a guard)', async () => {
+  const { sk } = await seeded();
+  const a = await seededOn.absent();
+  const problems = [];
+  for (const [q, code] of seededLoadBearingOn(sk)) {
+    const r = a.req(q.id);
+    const b = r.body || {};
+    if (!(r.status === 409 && b.code === code)) { problems.push(`${q.id}: expected 409 ${code}; got ${r.status} ${show(b).slice(0, 300)}`); continue; }
+    for (const k of ['loadBearing', 'fields']) if (k in b) problems.push(`${q.id}: the lock's refusal, with safety on, carries no ${k} key; got ${k}: ${show(b[k])}`);
+  }
+  check(problems);
+});
+
+test('L12f [story 4 AC-1; ADR 0004 § 1a, Implementation notes]: delete-concept\'s, delete-node\'s and delete-set\'s result schemas declare loadBearing, an optional string whose enum is exactly the four delete cases', async () => {
+  const a = await fwOn.absent();
+  const ops = (a.req('list').body.data || {}).operations || a.req('list').body.data;
+  assert(Array.isArray(ops) && ops.length > 20, `the list route lists the operations; got ${show(ops).slice(0, 200)}`);
+  const wrong = [];
+  for (const name of DELETES) {
+    const o = ops.find((x) => x.group === 'graph' && x.name === name);
+    if (!o) { wrong.push(`graph ${name} is listed`); continue; }
+    const schema = (o.result || {}).schema || {};
+    const lb = (schema.properties || {}).loadBearing;
+    const enumOk = lb && Array.isArray(lb.enum) && show([...lb.enum].sort()) === show([...DELETE_CASES].sort());
+    if (!(lb && lb.type === 'string' && enumOk)) wrong.push(`graph ${name}'s result schema declares loadBearing, a string with the enum ${show(DELETE_CASES)}; got ${show(lb)}`);
+    if (Array.isArray(schema.required) && schema.required.includes('loadBearing')) wrong.push(`graph ${name}'s result schema leaves loadBearing out of required (only a load-bearing delete carries it); required is ${show(schema.required)}`);
+  }
+  assert(wrong.length === 0, `${ADR4} Implementation notes ("Each operation's result schema documents the field"), plan "Names this plan fixes": ${wrong.join(NL)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
