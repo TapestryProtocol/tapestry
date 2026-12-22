@@ -20,7 +20,7 @@
 - **The suite's own server.** A copy of the suite cut down to L2, with its 2 MB post repeated 60 times against the spawned `tapestry-mcp --http`, under Node 22: 9 of 60 failed (4 `EPIPE`, 5 `ECONNRESET`). So a 40-post loop fails with near certainty, while one post passes about 85% of the time.
 - **The fix shape, tried before any story.** Reading the rest of the declared body, and throwing it away, before the adapter answers: 100 of 100 in the standalone script, and 60 of 60 against the suite's server (an uncommitted change, reverted).
 
-**Fix shape.** Story `mcp-server` #6: when a request declares a body over the cap, the server reads the rest of it and throws it away before the adapter answers, for at most a bounded time. The caps stay 16 KiB and 1 MiB, and the answer is the adapter's own 413. It is never a retry in the test, and L2 is not loosened.
+**Fix shape.** Story `mcp-server` #6: when a request declares a body over the cap, the server reads the rest of it and throws it away before the adapter answers, for at most 10 s or 8 MiB (the ceiling added at review round 1, finding 4). The caps stay 16 KiB and 1 MiB, and the answer is the adapter's own 413. It is never a retry in the test, and L2 is not loosened.
 
 **Not covered here.** A body over the cap sent chunked, with no `Content-Length`, also loses its 413 most of the time: 74 of 100 in the standalone script, because the adapter stops reading partway through. The drain acts on the declared length, so it doesn't reach that case. No suite sends one; its own row is `2026-12-22-mcp-http-chunked-oversized-body-reset`.
 

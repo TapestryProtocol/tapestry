@@ -35,7 +35,7 @@ owner's key, and without maintaining a second hand-written catalog of operations
    read operation (search plus bounded walk in one call).
 6. `stories/mcp-server/6-oversized-body-413-arrives.md` — bug: a body over the cap sometimes got a reset in place of
    its 413, because the 413 went out before the body was read; the fix reads and throws away the rest first, for at
-   most 10 s. Ledger row `2026-12-22-mcp-http-oversized-body-reset`; joins book `honest-test-gate`.
+   most 10 s or 8 MiB. Ledger row `2026-12-22-mcp-http-oversized-body-reset`; joins book `honest-test-gate`.
 
 ## Key facts / guardrails
 

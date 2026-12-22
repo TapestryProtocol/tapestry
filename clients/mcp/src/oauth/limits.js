@@ -54,6 +54,12 @@ export const MAX_OAUTH_BODY_BYTES = 16 * 1024;
 export const OVERSIZED_BODY_DRAIN_MS = 10_000;
 
 /**
+ * The most drainOversizedBody throws away before the adapter refuses the body anyway: the same ceiling as the
+ * instance's own drain of a refused body (`REFUSED_BODY_DRAIN_BYTES` in src/operations/http.js).
+ */
+export const OVERSIZED_BODY_DRAIN_BYTES = 8 * 1024 * 1024;
+
+/**
  * Hand a request to `next` (the HTTP adapter) once its body can be refused without losing the answer (Story
  * mcp-server #6).
  *
@@ -63,10 +69,15 @@ export const OVERSIZED_BODY_DRAIN_MS = 10_000;
  * such a body is read to its end and thrown away first. `next` runs exactly once, or never:
  *   - at once, with the body untouched, for GET and HEAD (whose bodies the adapter never reads) and for a body
  *     declared at or under `maxBytes` or not declared at all (a chunked body over the cap isn't caught here);
- *   - otherwise once the body has all arrived, or once `ms` has passed, whichever comes first;
+ *   - otherwise once the body has all arrived, once `ms` has passed, or as soon as more than `drainBytes` has been
+ *     thrown away, whichever comes first;
  *   - never, when the request closes first: its client has gone.
  */
-export function drainOversizedBody(req, next, { maxBytes = MAX_MCP_BODY_BYTES, ms = OVERSIZED_BODY_DRAIN_MS } = {}) {
+export function drainOversizedBody(req, next, {
+  maxBytes = MAX_MCP_BODY_BYTES,
+  ms = OVERSIZED_BODY_DRAIN_MS,
+  drainBytes = OVERSIZED_BODY_DRAIN_BYTES,
+} = {}) {
   const method = String(req.method || 'GET').toUpperCase();
   const declared = Number(req.headers['content-length']);
   if (method === 'GET' || method === 'HEAD' || !(declared > maxBytes)) {
@@ -74,16 +85,22 @@ export function drainOversizedBody(req, next, { maxBytes = MAX_MCP_BODY_BYTES, m
     return;
   }
   let settled = false;
+  let drained = 0;
+  const onData = (chunk) => {
+    drained += chunk.length;
+    if (drained > drainBytes) settle(true);
+  };
   const settle = (handOn) => {
     if (settled) return;
     settled = true;
     clearTimeout(timer);
+    req.off('data', onData); // the stream stays flowing: whatever still arrives is thrown away, uncounted
     if (handOn) next();
   };
   const timer = setTimeout(() => settle(true), ms);
+  req.on('data', onData);
   req.once('end', () => settle(true));
   req.once('close', () => settle(false));
-  req.resume();
 }
 
 const DEFAULT_MAX_CALLER_BUCKETS = 1024;
