@@ -25,6 +25,9 @@
  *   - 'section'      GET  describe-section          no-section: this fake's words hold no sections (tapestry-explorer-change #20)
  *   - 'dry'          POST delete-node, dryRun true  would-delete with what the fake holds, or any answer a test gives
  *   - 'delete'       POST delete-node, no dryRun    deleted, or any answer a test gives
+ *   - 'edits'        GET  /api/tapestry/lifecycle/firmware-edits?node=…   nothing listed ({ count: 0, … }); the read
+ *                                                  story firmware-safety-switch #4's word page sends for the owner on a
+ *                                                  word of its own; no case asserts on it, it keeps the page served
  *
  * Rover is one of the instance's own words, an element of dog, with three relationships (LIVES_ON the farm, CHILD_OF
  * Bella, and Max FRIEND_OF Rover) and one tag, as the ConfirmDelete drawing has it. Biscuit has twelve relationships
@@ -32,7 +35,9 @@
  * superset a set.
  *
  *   DN1  the owner and an admin see "Delete Rover…" at the title row's end once the page's dry run answers would-delete,
- *        and not while it is out; one dry run, a POST of { node, dryRun: true } as JSON
+ *        and not while it is out; one dry run, a POST of { node, dryRun: true } as JSON (story firmware-safety-switch #4
+ *        re-aims the body: { node, dryRun: true, acceptBreaking: true }; review round 1, finding 18: the end of the row's
+ *        controls group, the row's last child, counts as its end)
  *   DN2  no control and no dry run for a reader who may not write, another author's word, a set, or Advanced; no
  *        control when the dry run is refused, fails, or answers already-gone
  *   DN3  the confirm card: a fresh dry run; the control open (aria-expanded, body color and semibold); CH55 focused;
@@ -73,7 +78,7 @@
  * provider a new value, as its state changes. A case with no safety value runs as before: the default context is
  * locked, today's Explorer. Fido, firmware's own element, answers here as it would with safety off. It adds:
  *   DS1  a check refused load-bearing shows "Delete Fido…" (CH14); pressing it shows the card's refusal panel, titled
- *        CH50, with CH54 and load-bearing under CH53; nothing is deleted
+ *        CH50, with CH54 and load-bearing under CH53; nothing is deleted (re-aimed by story 4, below: no control)
  *   DS2  a dry run answering would-delete with firmware true: CH341's first form after the list and before CH58; with
  *        firmware false, no CH341
  *   DS3  version 1 sends the check again, and a card open on Rover, one of the instance's own words, stays open when
@@ -146,6 +151,42 @@
  * EXPECTED NOW (review round 12, before its fix): DS13 fails: the waiting press leaves the toast until its dry run goes,
  * then takes away the one shown while it waited. DS14 passes and stands as a guard: it fails when a press that a later
  * one replaced still sends once the wait ends.
+ *
+ * Story firmware-safety-switch #4, the load-bearing confirm
+ * (engineering-team/stories/firmware-safety-switch/4-load-bearing-confirm-and-restore.md; ADR firmware-safety-switch/0004
+ * § 1a; plan 4-load-bearing-confirm-and-restore.test-plan.md, "Existing suites: new cases and re-aims"). The check and
+ * the press's dry run now send acceptBreaking: true, and the delete sends it only after a dry run that named
+ * loadBearing. The fake gains a word setting: openFido(lb) gives a graph whose Fido answers delete-node as it does with
+ * safety off (would-delete, firmware true) and, when lb names a case, carries loadBearing on its dry run and its delete,
+ * whatever the call sends (the plan: "Its fake answers 'dry' with loadBearing when a test sets it"); what the page sends
+ * is pinned by the cases. A body is compared with its keys sorted (canon), so no case pins the order a page builds it
+ * in. The fake also serves GET /api/tapestry/lifecycle/firmware-edits ('edits', nothing listed), the read story 4's word
+ * page sends for the owner (ADR 0004 Amendment 1, item 2), so this suite's pages stay served once it does. Re-aimed:
+ *   DN1  its body check: { node, dryRun: true, acceptBreaking: true }
+ *   DS3  its body check: the check sent again is { node, dryRun: true, acceptBreaking: true }
+ *   DS1  a check refused load-bearing shows no "Delete Fido…": the check accepts, so such a refusal is no longer how a
+ *        load-bearing delete arrives (plan RL13)
+ * It adds:
+ *   DNL1 the check's dry run and the press's dry run are each POST { node, dryRun: true, acceptBreaking: true }
+ *   DNL2 a would-delete with loadBearing relationship-type and firmware true, for the owner and an admin with safety
+ *        off: CH55, then the block (.explorer-load-bearing) holding CH342's first form and CH343's second sentence, each
+ *        a p, then the list, CH341 and CH58; the one filled button reads CH344, then CH60; no red
+ *   DNL3 CH344 sends one POST { node, acceptBreaking: true }; deleted shows what DN8 shows
+ *   DNL4 a would-delete with no loadBearing (firmware true): no block, no CH342, CH59; the delete is { node } with no
+ *        acceptBreaking key
+ *   DNL5 Keep and Esc on DNL2's card close it, send nothing and delete nothing
+ *   DNL6 after DNL2's CH344, a lock refusal (firmware-node, sent with safety read off) shows story 3's lock panel under
+ *        CH50; a 500 shows CH52 with "Try again", which resends { node, acceptBreaking: true }
+ *   DNL7 (review round 1, finding 4) a would-delete naming a loadBearing case the card has no words for: no block,
+ *        CH59, and the delete is { node } with no acceptBreaking, so it meets the operation's refusal: CH54 under CH50,
+ *        with CH53 opening the code load-bearing. The Explorer accepts only a breaking change its card words
+ *
+ * EXPECTED NOW (story 4, pre-implementation): DN1, DS3 and DNL1 fail on the dry run's body, which lacks acceptBreaking;
+ * DS1 fails at "Delete Fido…", which deleteShown still shows for a load-bearing refusal; DNL2 fails at the missing
+ * block; DNL3 and DNL6 at the missing CH344. DNL4 and DNL5 pass now: they pin today's behaviour (no block, CH59, a
+ * delete of { node } alone; Keep and Esc).
+ * EXPECTED NOW (review round 1, before its fixes): DNL7 fails at the delete's body, which carries acceptBreaking for
+ * any loadBearing string.
  */
 
 const fs = require('fs');
@@ -177,6 +218,9 @@ function test(name, fn) { tests.push({ name, fn }); }
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const show = (v) => JSON.stringify(v);
 const firstLine = (s) => String(s).split(NL)[0];
+/** A body as JSON with its keys sorted (story firmware-safety-switch #4), so a check of what a page sends pins its keys
+ *  and values, not the order the page builds it in. */
+const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((y) => [y, x[y]])) : x));
 
 // The operation's own words: no page may show them (design guide, "A refusal").
 const SECRET = 'Rover per design D9: run graph delete-node with the change log';
@@ -214,6 +258,8 @@ function W() {
     CH54: one('CH54'), CH55: one('CH55'), CH56: one('CH56'), CH57: one('CH57'), CH58: one('CH58'), CH59: one('CH59'),
     CH60: one('CH60'), CH64: words('CH64'), CH137: words('CH137'), CH138: one('CH138'), CH139: one('CH139'), CH140: one('CH140'),
     CH142: words('CH142'), CH341: words('CH341'),
+    // firmware-safety-switch #4: the load-bearing block and its button.
+    CH342: words('CH342'), CH343: words('CH343'), CH344: one('CH344'),
     X33: words('X33'), X177: words('X177'),
   };
   return wCache;
@@ -275,9 +321,12 @@ function deleteAnswer(G, call) {
   const wd = G.words.get(k);
   if (!wd) return refused(404, 'unknown-node');
   if (G.gone.has(k)) return ok({ outcome: 'already-gone', node: answerNode(wd), concepts: CONCEPTS_WERE, relationships: [], tags: 0, letterRemains: wd.letter, cacheRemains: false, deletion: { id: 'tk-change-0' }, reasons: [], note: SECRET });
-  if (k === 'tk-fido') return refused(409, 'firmware-node', { input: 'node' });
+  if (k === 'tk-fido' && !wd.safetyOff) return refused(409, 'firmware-node', { input: 'node' });
   if (k === 'tk-rex') return refused(403, 'not-own-node', { input: 'node' });
   const base = { node: answerNode(wd), concepts: CONCEPTS_WERE, relationships: wd.rels, tags: wd.tags, letterRemains: wd.letter, cacheRemains: false, deletion: null, reasons: [], note: SECRET };
+  // firmware-safety-switch #4 (openFido): with safety off, firmware's own, and the load-bearing case a test sets.
+  if (wd.firmware) base.firmware = true;
+  if (wd.loadBearing) base.loadBearing = wd.loadBearing;
   if (call.body.dryRun === true) return ok({ outcome: 'would-delete', ...base, change: null });
   G.gone.add(k);
   G.deleted += 1;
@@ -329,9 +378,13 @@ function defaultAnswer(G, call) {
   // list-element-moves; here no set may be left, so the card draws no move control.
   if (call.kind === 'moves') return ok({ node: q.get('node'), refused: null, concepts: [] });
   if (call.kind === 'dry' || call.kind === 'delete') return deleteAnswer(G, call);
+  // Story firmware-safety-switch #4 (ADR 0004 Amendment 1, item 2): lifecycle firmware-edits, which a word's page sends
+  // for the owner on a word of its own. This fake's graph holds no firmware edit: nothing listed.
+  if (call.kind === 'edits') return ok({ count: 0, nodes: 0, relationships: 0, first: [], more: 0, wouldAdd: 0 });
   return R500;
 }
 
+const EDITS_PATH = '/api/tapestry/lifecycle/firmware-edits';
 function kindOf(op, q, method, body) {
   if (op === 'delete-node' && method === 'POST') return body && body.dryRun === true ? 'dry' : 'delete';
   if (method !== 'GET') return null;
@@ -371,7 +424,7 @@ function makeFetch(G, answers) {
     const type = typeof headers.get === 'function' ? headers.get('Content-Type') : (headers['Content-Type'] || headers['content-type']);
     let body = null;
     if (init && typeof init.body === 'string') { try { body = JSON.parse(init.body); } catch { body = init.body; } }
-    const kind = op && kindOf(op, u.searchParams, method, body);
+    const kind = u.pathname === EDITS_PATH && method === 'GET' ? 'edits' : op && kindOf(op, u.searchParams, method, body);
     if (!kind) { unknown.push(`${method} ${raw}`); throw new TypeError(`the test's fetch serves no address ${method} ${raw}`); }
     const call = { url: raw, op, kind, query: u.searchParams, method, type: type || null, body, index: calls.length };
     calls.push(call);
@@ -955,7 +1008,11 @@ test('DN1: the owner and an admin see "Delete Rover…" at the title row\'s end 
       if (!c) wrong.push(`the title row holds "${fill(W().CH14, { name: 'Rover' })}" (CH14); it reads ${show(titleRow(p.env.tree) && flat(vtext(titleRow(p.env.tree))))}`);
       else {
         const kids = (titleRow(p.env.tree).children || []).filter((x) => x && typeof x === 'object');
-        if (kids[kids.length - 1] !== c) wrong.push('the control is the title row\'s last child, at its right end');
+        // At its right end: the row's last child, or the last of the row's controls group, itself the row's last child
+        // (review round 1, finding 18: the word's title controls stand in one group, as a concept's do).
+        const last = kids[kids.length - 1];
+        const group = last && last !== c && hasClass(last, 'explorer-title-controls') ? (last.children || []).filter((x) => x && typeof x === 'object') : null;
+        if (last !== c && !(group && group[group.length - 1] === c)) wrong.push('the control is at the title row\'s right end: its last child, or the last of its controls group (explorer-title-controls)');
         if (!hasClass(c, 'explorer-text-control')) wrong.push('the control is a text control (explorer-text-control)');
         if (String(c.props['aria-expanded']) !== 'false') wrong.push(`the control reads as closed (aria-expanded false); got ${show(c.props['aria-expanded'])}`);
       }
@@ -963,7 +1020,8 @@ test('DN1: the owner and an admin see "Delete Rover…" at the title row\'s end 
       if (d.length !== 1) wrong.push(`one dry run when the page opens; got ${d.length}`);
       else {
         if (d[0].method !== 'POST' || !/application\/json/.test(String(d[0].type))) wrong.push(`the dry run is a POST of JSON; got ${d[0].method} ${show(d[0].type)}`);
-        if (show(d[0].body) !== show({ node: 'tk-rover', dryRun: true })) wrong.push(`the dry run sends { node, dryRun: true }; got ${show(d[0].body)}`);
+        // Re-aimed by story firmware-safety-switch #4 (ADR 0004 § 1a): the check accepts.
+        if (canon(d[0].body) !== canon({ node: 'tk-rover', dryRun: true, acceptBreaking: true })) wrong.push(`the dry run sends { node, dryRun: true, acceptBreaking: true } (story firmware-safety-switch #4); got ${show(d[0].body)}`);
       }
       if (deletes(p).length) wrong.push('nothing is deleted');
       assert(wrong.length === 0, `DN1 as ${role} (${ADR} Decisions 1 and 2): ${wrong.join('; ')}`);
@@ -1377,29 +1435,19 @@ function textNode(scope, s) {
   return hits.find((x) => !hits.some((y) => y !== x && contains(x, y))) || null;
 }
 
-test('DS1: a check refused load-bearing shows "Delete Fido…"; pressing it shows the card\'s refusal panel, CH54 with load-bearing under CH53, and nothing is deleted', async () => {
+// Re-aimed by story firmware-safety-switch #4 (plan, "DS1, re-aimed"; RL13): the check now sends acceptBreaking, so a
+// load-bearing delete answers would-delete with loadBearing, and a load-bearing refusal of the check no longer shows the
+// control. Story 3's form of this case pinned the control and the CH54 panel its press showed.
+test('DS1: a check refused load-bearing shows no "Delete Fido…": the check accepts, so such a refusal no longer opens a card', async () => {
   const name = 'Fido';
   await withPage({ at: nodePath('tk-fido'), answers: { dry: LOAD_BEARING } }, async (p) => {
     const wrong = [];
-    if (dries(p).length !== 1) wrong.push(`guard: the page sends its check once; got ${dries(p).length}`);
-    const c = controlOf(p.env.tree, name);
-    assert(c, `DS1 (${SAFETY_ADR} § 4; AC-8): a check refused load-bearing shows "${fill(W().CH14, { name })}" (CH14), since deleteShown answers true for it; the title row reads ${show(titleRow(p.env.tree) && flat(vtext(titleRow(p.env.tree))))}`);
-    await openCard(p, name, 'DS1');
-    if (dries(p).length !== 2) wrong.push(`pressing it sends the card's dry run; got ${dries(p).length} dry runs in all`);
-    const panel = panelOf(p.env.tree);
-    if (!panel || panel.title !== fill(W().CH50[0], { name }) || !panel.words.includes(W().CH54)) wrong.push(`the card's refusal panel: "${fill(W().CH50[0], { name })}" (CH50) over "${W().CH54}" (CH54); got ${show(panel && panel.words)}`);
-    else {
-      const more = buttonNamed(panel.alert, W().CH53[0]);
-      if (!more) wrong.push(`"${W().CH53[0]}" (CH53)`);
-      else {
-        await press(p, more, 'CH53');
-        const after = panelOf(p.env.tree);
-        if (!after || !monoTexts(after.alert).includes('load-bearing')) wrong.push(`CH53 opens the code load-bearing alone, in mono; got ${show(after && monoTexts(after.alert))}`);
-      }
-    }
-    if (buttonsIn(p.env.tree).some((b) => nameOf(b) === fill(W().CH59, { name }))) wrong.push('no delete button');
+    if (!titleRow(p.env.tree)) wrong.push('guard: the page shows the word\'s head');
+    if (dries(p).length !== 1) wrong.push(`guard: the page sends its check once, and it answers; got ${dries(p).length}`);
+    if (controlOf(p.env.tree, name) || deleteControls(p.env.tree).length) wrong.push(`no "${fill(W().CH14, { name })}" (CH14): deleteShown answers false for a load-bearing refusal now that the check accepts (ADR firmware-safety-switch/0004 § 1a; plan RL13); the title row reads ${show(titleRow(p.env.tree) && flat(vtext(titleRow(p.env.tree))))}`);
+    if (confirmCard(p.env.tree) || panelOf(p.env.tree)) wrong.push('no card and no panel stand');
     if (deletes(p).length) wrong.push('nothing is deleted');
-    assert(wrong.length === 0, `DS1 (${SAFETY_ADR} § 4; guide, "A load-bearing write, until story 4"; AC-8): ${wrong.join('; ')}`);
+    assert(wrong.length === 0, `DS1 (re-aimed by story firmware-safety-switch #4; ADR firmware-safety-switch/0004 § 1a): ${wrong.join('; ')}`);
   });
 });
 
@@ -1447,7 +1495,8 @@ test('DS3: a change of the switch sends the check again, and a card open on one 
       await resafe(p, unlocked('owner', { version: 1 }));
       const sent = dries(p).slice(before);
       if (!sent.length) wrong.push(`version 1 sends delete-node's check again (the page reads the word again, ${SAFETY_ADR} § 4); got no dry run`);
-      else if (sent.some((c) => show(c.body) !== show({ node: 'tk-rover', dryRun: true }))) wrong.push(`the check sends { node, dryRun: true }; got ${show(sent.map((c) => c.body))}`);
+      // Re-aimed by story firmware-safety-switch #4 (ADR 0004 § 1a): the check accepts.
+      else if (sent.some((c) => canon(c.body) !== canon({ node: 'tk-rover', dryRun: true, acceptBreaking: true }))) wrong.push(`the check sends { node, dryRun: true, acceptBreaking: true } (story firmware-safety-switch #4); got ${show(sent.map((c) => c.body))}`);
       const after = confirmCard(p.env.tree);
       if (!after || !titleIn(after, fill(W().CH55, { name: 'Rover' }))) wrong.push(`the card stays open, titled "${fill(W().CH55, { name: 'Rover' })}" (CH55): the new check still shows CH14 (${SAFETY_ADR} § 4)`);
       if (!controlOf(p.env.tree)) wrong.push(`"${fill(W().CH14, { name: 'Rover' })}" (CH14) stays`);
@@ -1950,6 +1999,231 @@ test('DS14: Rover\'s card opened three times while the first press\'s dry run is
     if (panelOf(p.env.tree)) wrong.push(`no panel; got ${show(panelOf(p.env.tree).words.slice(0, 160))}`);
   });
   assert(wrong.length === 0, `DS14 (review round 12, finding 36): ${wrong.join('; ')}`);
+});
+
+// ── DNL1 to DNL6: the load-bearing confirm (story firmware-safety-switch #4; ADR firmware-safety-switch/0004 § 1a) ──────
+
+const LB_ADR = 'ADR firmware-safety-switch/0004';
+/**
+ * A graph whose Fido answers delete-node as it does with safety off: would-delete, one of firmware's own (firmware true),
+ * with one relationship and one tag; with `lb`, loadBearing naming that case on its dry run and on its delete (plan:
+ * "Its fake answers 'dry' with loadBearing when a test sets it"). What the page sends is the cases' to pin.
+ */
+function openFido(lb = null) {
+  const G = makeGraph();
+  const fido = G.words.get('tk-fido');
+  fido.safetyOff = true;
+  fido.firmware = true;
+  fido.loadBearing = lb;
+  fido.rels = [rel('LIVES_ON', 'out', nodeOf('tk-farm', 'the farm'))];
+  fido.tags = 1;
+  return G;
+}
+/** The load-bearing block of a confirm card: its root carries explorer-load-bearing (plan, "The pages"). */
+const blockOf = (scope) => (scope ? visibleAll(scope, (x) => hasClass(x, 'explorer-load-bearing'))[0] || null : null);
+const filledIn = (scope) => buttonsIn(scope).filter((b) => b.props['data-ds'] === 'Button' && b.props['data-variant'] === 'primary');
+/**
+ * What is wrong with a load-bearing confirm card, or null (ADR 0004 § 1a; guide, "Story 4: the load-bearing confirm"):
+ * the title CH55; then the block (.explorer-load-bearing), each of its lines a p, reading `lines` in order; then the list,
+ * led by CH56; then CH341's first form and CH58; the card's one filled button reading CH344, with no CH59, then CH60;
+ * no red, and no alert.
+ */
+function loadBearingCardWrong(p, card, name, lines) {
+  const out = [];
+  const title = titleIn(card, fill(W().CH55, { name }));
+  if (!title) out.push(`the title "${fill(W().CH55, { name })}" (CH55)`);
+  const block = blockOf(card);
+  if (!block) return [...out, `the load-bearing block (.explorer-load-bearing) under the title, reading ${show(lines)}; the card reads ${show(flat(vtext(card)))}`].join('; ');
+  const ps = visibleAll(block, (x) => x.type === 'p').map((x) => flat(vtext(x)));
+  if (show(ps) !== show(lines)) out.push(`the block's lines, each a p, in order: ${show(lines)}; got ${show(ps)}`);
+  if (title && !(order(card, title) < order(card, block))) out.push('the block stands under the title');
+  const lead = textNode(card, fill(W().CH56, { name }));
+  const list = visibleAll(card, (x) => x.type === 'ul')[0] || null;
+  if (!lead || !list) out.push(`the list follows the block, led by "${fill(W().CH56, { name })}" (CH56)`);
+  else if (!(order(card, block) < order(card, lead) && order(card, lead) < order(card, list))) out.push('the block stands before CH56 and the list');
+  const ch341 = textNode(card, fill(W().CH341[0], { name }));
+  const ch58 = textNode(card, W().CH58);
+  if (!ch341) out.push(`"${fill(W().CH341[0], { name })}" (CH341) after the list`);
+  else if (list && !(order(card, list) < order(card, ch341))) out.push('CH341 stands after the list');
+  if (!ch58) out.push(`"${W().CH58}" (CH58)`);
+  else if (ch341 && !(order(card, ch341) < order(card, ch58))) out.push('CH58 follows CH341');
+  const filled = filledIn(card);
+  const anyway = fill(W().CH344, { name });
+  if (filled.length !== 1 || nameOf(filled[0]) !== anyway) out.push(`the card's one filled button reads "${anyway}" (CH344); got ${show(filled.map(nameOf))}`);
+  if (buttonNamed(card, fill(W().CH59, { name }))) out.push(`no "${fill(W().CH59, { name })}" (CH59): CH344 stands in its place`);
+  const keep = buttonNamed(card, fill(W().CH60, { name }));
+  if (!keep) out.push(`"${fill(W().CH60, { name })}" (CH60)`);
+  else if (filled[0] && !(order(card, filled[0]) < order(card, keep))) out.push('CH60 follows CH344');
+  if (all(card, (x) => !!x && !!x.props && (hasClass(x, 'explorer-failure') || /destructive|danger/.test(String(x.props.className || '')))).length) out.push('no red: no failure or destructive class in the card');
+  if (alertOf(p.env.tree)) out.push('no alert stands');
+  return out.length ? out.join('; ') : null;
+}
+
+test('DNL1: the check\'s dry run and the press\'s dry run each send { node, dryRun: true, acceptBreaking: true }', async () => {
+  await withPage({}, async (p) => {
+    const wrong = [];
+    const want = { node: 'tk-rover', dryRun: true, acceptBreaking: true };
+    const check = dries(p);
+    if (check.length !== 1) wrong.push(`guard: the page sends its check once; got ${check.length}`);
+    else if (canon(check[0].body) !== canon(want)) wrong.push(`the check sends ${show(want)}; got ${show(check[0].body)}`);
+    await openCard(p, 'Rover', 'DNL1');
+    const d = dries(p);
+    if (d.length !== 2) wrong.push(`guard: the press sends one dry run of its own; got ${d.length} dry runs in all`);
+    else if (canon(d[1].body) !== canon(want)) wrong.push(`the press's dry run sends ${show(want)}; got ${show(d[1].body)}`);
+    if (deletes(p).length) wrong.push('nothing is deleted');
+    assert(wrong.length === 0, `DNL1 (story AC-1; ${LB_ADR} § 1a: a dry run writes nothing, so accepting in it commits to nothing): ${wrong.join('; ')}`);
+  });
+});
+
+test('DNL2: a would-delete naming loadBearing relationship-type: under CH55 the block, CH342 then CH343\'s second sentence, then the list, CH341 and CH58; the filled "Delete Fido anyway", then Keep; no red', async () => {
+  const wrong = [];
+  const name = 'Fido';
+  const lines = [plain(fill(W().CH342[0], { name })), plain(fill(W().CH343[1], { name }))];
+  for (const role of ['owner', 'admin']) {
+    try {
+      await withPage({ at: nodePath('tk-fido'), graph: openFido('relationship-type'), role, safety: unlocked(role) }, async (p) => {
+        const card = await openCard(p, name, `DNL2 ${role}`);
+        if (!card) { wrong.push(`${role}: the press opens the confirm card (explorer-confirm-card); the page reads ${show(flat(vtext(p.env.tree)).slice(0, 300))}`); return; }
+        const w = loadBearingCardWrong(p, card, name, lines);
+        if (w) wrong.push(`${role}: ${w}`);
+        if (deletes(p).length) wrong.push(`${role}: nothing is deleted before CH344`);
+      });
+    } catch (err) { wrong.push(`${role}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `DNL2 (story AC-1 and AC-12; ${LB_ADR} § 1a; guide, "Story 4: the load-bearing confirm"): ${wrong.join('; ')}`);
+});
+
+test('DNL3: "Delete Fido anyway" sends one POST of { node, acceptBreaking: true }; deleted opens dog\'s Elements tab with CH138\'s toast and focus on its head, as DN8 shows', async () => {
+  const name = 'Fido';
+  await withPage({ at: nodePath('tk-fido'), graph: openFido('relationship-type'), safety: unlocked('owner') }, async (p) => {
+    const wrong = [];
+    const card = await openCard(p, name, 'DNL3');
+    const anyway = fill(W().CH344, { name });
+    const b = card && buttonNamed(card, anyway);
+    assert(b, `DNL3 (story AC-2): the confirm card holds "${anyway}" (CH344); its buttons: ${show(card ? buttonsIn(card).map(nameOf) : null)}`);
+    await press(p, b, `"${anyway}"`);
+    const d = deletes(p);
+    if (d.length !== 1) wrong.push(`one delete; got ${d.length}`);
+    else if (d[0].method !== 'POST' || canon(d[0].body) !== canon({ node: 'tk-fido', acceptBreaking: true })) wrong.push(`the delete is a POST of { node, acceptBreaking: true }, since its dry run named loadBearing; got ${d[0].method} ${show(d[0].body)}`);
+    if (p.router.location().pathname !== DOG) wrong.push(`the Explorer opens dog's Elements tab; it is at ${p.router.here()}`);
+    const t = toastOf(p.env.tree);
+    const sentence = t ? flat(vtext(visibleAll(t, (x) => x.type === 'p')[0])) : null;
+    if (sentence !== plain(fill(W().CH138, { name }))) wrong.push(`the toast reads "${plain(fill(W().CH138, { name }))}" (CH138), as any delete's; got ${show(t && flat(vtext(t)))}`);
+    const f = lastFocus(p);
+    if (!f || !hasClass(f, 'explorer-change-head') || f.props.tabIndex !== -1) wrong.push(`focus moves to the Elements card's head; got ${show(f && f.props.className)}`);
+    if (secretShown(p.env.tree)) wrong.push('none of the operation\'s words');
+    assert(wrong.length === 0, `DNL3 (story AC-2; ${LB_ADR} § 1a): ${wrong.join('; ')}`);
+  });
+});
+
+test('DNL4: a would-delete with no loadBearing, for one of firmware\'s own: no block and "Delete Fido"; the delete is { node } with no acceptBreaking', async () => {
+  const name = 'Fido';
+  await withPage({ at: nodePath('tk-fido'), graph: openFido(null), safety: unlocked('owner') }, async (p) => {
+    const wrong = [];
+    const card = await openCard(p, name, 'DNL4');
+    assert(card && textNode(card, fill(W().CH341[0], { name })), `DNL4: guard: the confirm card lists Fido's delete, with CH341 (firmware true); the card reads ${show(card && flat(vtext(card)))}`);
+    if (blockOf(card)) wrong.push('no load-bearing block (.explorer-load-bearing)');
+    const text = flat(vtext(card));
+    for (const s of [plain(fill(W().CH342[0], { name })), plain(fill(W().CH342[1], { concept: name }))]) if (text.includes(s)) wrong.push(`no CH342 (${show(s)})`);
+    if (buttonNamed(card, fill(W().CH344, { name }))) wrong.push(`no "${fill(W().CH344, { name })}" (CH344)`);
+    const del = buttonNamed(card, fill(W().CH59, { name }));
+    if (!del) wrong.push(`"${fill(W().CH59, { name })}" (CH59) on the filled button`);
+    else {
+      await press(p, del, `"${fill(W().CH59, { name })}"`);
+      const d = deletes(p);
+      if (d.length !== 1) wrong.push(`one delete; got ${d.length}`);
+      else if (canon(d[0].body) !== canon({ node: 'tk-fido' }) || Object.prototype.hasOwnProperty.call(d[0].body || {}, 'acceptBreaking')) wrong.push(`the delete is { node } with no acceptBreaking key: its dry run named no loadBearing (${LB_ADR} § 1a); got ${show(d[0].body)}`);
+    }
+    assert(wrong.length === 0, `DNL4 (story AC-5; ${LB_ADR} § 1a): ${wrong.join('; ')}`);
+  });
+});
+
+test('DNL5: Keep and Esc on a load-bearing card each close it, send nothing and delete nothing', async () => {
+  const wrong = [];
+  const name = 'Fido';
+  const ways = {
+    Keep: async (p) => press(p, buttonNamed(confirmCard(p.env.tree), fill(W().CH60, { name })), `"${fill(W().CH60, { name })}"`),
+    Esc: async (p) => key(p, titleIn(confirmCard(p.env.tree), fill(W().CH55, { name })), 'Escape', 'the card\'s title'),
+  };
+  for (const [how, act] of Object.entries(ways)) {
+    try {
+      await withPage({ at: nodePath('tk-fido'), graph: openFido('relationship-type'), safety: unlocked('owner') }, async (p) => {
+        const card = await openCard(p, name, `DNL5 ${how}`);
+        if (!card || !titleIn(card, fill(W().CH55, { name }))) { wrong.push(`${how}: guard: the card opens, titled "${fill(W().CH55, { name })}" (CH55)`); return; }
+        const before = p.f.calls.length;
+        await act(p);
+        if (confirmCard(p.env.tree)) wrong.push(`${how} closes the card`);
+        const c = controlOf(p.env.tree, name);
+        if (!c || String(c.props['aria-expanded']) !== 'false') wrong.push(`${how}: "${fill(W().CH14, { name })}" stands again, reading closed`);
+        if (p.f.calls.length !== before) wrong.push(`${how} sends nothing; got ${show(p.f.calls.slice(before).map((x) => x.kind))}`);
+        if (deletes(p).length) wrong.push(`${how}: nothing is deleted`);
+      });
+    } catch (err) { wrong.push(`${how}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `DNL5 (story AC-2): ${wrong.join('; ')}`);
+});
+
+test('DNL6: after "Delete Fido anyway", a lock refusal shows story 3\'s lock panel under CH50; a 500 shows CH52 with "Try again", which resends { node, acceptBreaking: true }', async () => {
+  const wrong = [];
+  const name = 'Fido';
+  const lock = refused(409, 'firmware-node', { input: 'node' });
+  for (const [what, answer] of [['refused firmware-node', lock], ['a 500', R500]]) {
+    try {
+      await withPage({ at: nodePath('tk-fido'), graph: openFido('relationship-type'), safety: unlocked('owner', { recheck: spy() }), answers: { delete: [answer, null] } }, async (p) => {
+        const card = await openCard(p, name, `DNL6 ${what}`);
+        const anyway = fill(W().CH344, { name });
+        const b = card && buttonNamed(card, anyway);
+        if (!b) { wrong.push(`${what}: the card holds "${anyway}" (CH344); its buttons: ${show(card ? buttonsIn(card).map(nameOf) : null)}`); return; }
+        await press(p, b, `"${anyway}"`);
+        const panel = panelOf(p.env.tree);
+        if (!panel || panel.title !== fill(W().CH50[0], { name })) { wrong.push(`${what}: a panel in the card's place, titled "${fill(W().CH50[0], { name })}" (CH50); got ${show(panel && panel.words)}`); return; }
+        if (answer === lock) {
+          const lw = lockPanelWrong(panel.alert, fill(words('CH339')[0], { name }), { role: 'owner', ch340: true });
+          if (lw) wrong.push(`${what}: CH339's first form, then CH340, then CH330 (story 3's lock panel): ${lw}`);
+          if (deletes(p).length !== 1) wrong.push(`${what}: one delete in all; got ${deletes(p).length}`);
+        } else {
+          const f = failure(p.env.tree, W().CH52);
+          if (!f.alert || !f.retry) { wrong.push(`${what}: CH52 with "${W().X33[0]}"; got ${show(panel.words)}`); return; }
+          await press(p, f.retry, `"${W().X33[0]}"`);
+          const d = deletes(p);
+          if (d.length !== 2 || canon(d[1].body) !== canon({ node: 'tk-fido', acceptBreaking: true })) wrong.push(`${what}: "${W().X33[0]}" resends { node, acceptBreaking: true }; got ${show(d.map((x) => x.body))}`);
+        }
+      });
+    } catch (err) { wrong.push(`${what}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `DNL6 (story AC-6; ${LB_ADR} § 1a; ${SAFETY_ADR} § 5): ${wrong.join('; ')}`);
+});
+
+test('DNL7: a would-delete naming a loadBearing case the card has no words for: no block and "Delete Fido"; the delete is { node } with no acceptBreaking, and meets the refusal: CH54 under CH50, with CH53 opening load-bearing', async () => {
+  const name = 'Fido';
+  // The operation as it answers a load-bearing node: refused load-bearing unless the call sends acceptBreaking: true.
+  const refusing = (call) => (call.body && call.body.acceptBreaking === true ? null : refused(409, 'load-bearing', { input: 'acceptBreaking', loadBearing: 'something-new' }));
+  await withPage({ at: nodePath('tk-fido'), graph: openFido('something-new'), safety: unlocked('owner'), answers: { delete: refusing } }, async (p) => {
+    const wrong = [];
+    const card = await openCard(p, name, 'DNL7');
+    assert(card && textNode(card, fill(W().CH341[0], { name })), `DNL7: guard: the confirm card lists Fido's delete, with CH341 (firmware true); the card reads ${show(card && flat(vtext(card)))}`);
+    if (blockOf(card)) wrong.push('no load-bearing block: the card has no words for the case');
+    if (buttonNamed(card, fill(W().CH344, { name }))) wrong.push(`no "${fill(W().CH344, { name })}" (CH344)`);
+    const del = buttonNamed(card, fill(W().CH59, { name }));
+    if (!del) { wrong.push(`"${fill(W().CH59, { name })}" (CH59) on the filled button`); assert(false, `DNL7: ${wrong.join('; ')}`); }
+    await press(p, del, `"${fill(W().CH59, { name })}"`);
+    const d = deletes(p);
+    if (d.length !== 1) wrong.push(`one delete; got ${d.length}`);
+    else if (canon(d[0].body) !== canon({ node: 'tk-fido' }) || Object.prototype.hasOwnProperty.call(d[0].body || {}, 'acceptBreaking')) wrong.push(`the delete is { node } with no acceptBreaking key: the Explorer accepts only a case its card words (${LB_ADR} § 1a); got ${show(d[0].body)}`);
+    const panel = panelOf(p.env.tree);
+    if (!panel || panel.title !== fill(W().CH50[0], { name }) || !panel.words.includes(W().CH54)) wrong.push(`the refusal stands in the card's place: CH54 under "${fill(W().CH50[0], { name })}" (CH50); got ${show(panel && panel.words)}`);
+    else {
+      const more = buttonNamed(panel.alert, W().CH53[0]);
+      if (!more) wrong.push(`"${W().CH53[0]}" (CH53)`);
+      else {
+        await press(p, more, `"${W().CH53[0]}"`);
+        const after = panelOf(p.env.tree);
+        if (!after || !monoTexts(after.alert).includes('load-bearing')) wrong.push(`CH53 opens the code load-bearing in mono; got ${show(after && monoTexts(after.alert))}`);
+      }
+    }
+    if (p.f.calls.some((c) => c.kind === 'delete' && c.body && c.body.acceptBreaking === true)) wrong.push('nothing is deleted: no delete accepts');
+    assert(wrong.length === 0, `DNL7 (${LB_ADR} § 1a; guide decision 7, a refusal with no words of its own; review round 1, finding 4): ${wrong.join('; ')}`);
+  });
 });
 
 // ── runner ──

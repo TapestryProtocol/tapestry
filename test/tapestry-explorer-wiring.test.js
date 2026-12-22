@@ -108,6 +108,12 @@
  * pass.
  * Story node-reduction #1 (ADR node-reduction/0001 Decision 6) adds check-reduction-readiness, the read the Advanced tab
  * "Node reduction" sends, to S4's addresses. Added at implementation, when the test plan was found to have missed it.
+ * Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004 §§ 3a and 4a, and Implementation notes, "A word's
+ * page"; its plan, engineering-team/stories/firmware-safety-switch/4-load-bearing-confirm-and-restore.test-plan.md,
+ * "Existing suites") re-aims S4's address test: ADDRESSES gains GET /api/tapestry/lifecycle/firmware-edits, the read a
+ * word's page sends for the owner, and /api/tapestry/lifecycle/seed-firmware, the restore, a POST sent through
+ * useChange.js (WRITER) alone, as every change is. EXPECTED NOW (story 4, pre-implementation): S4's address test fails
+ * and names those two addresses, which no Explorer file names yet; the other tests pass.
  */
 
 const fs = require('fs');
@@ -245,6 +251,10 @@ const ADDRESSES = [
   // Story node-reduction #1 (ADR node-reduction/0001 Decision 6): Advanced, "Node reduction". NodeReductionTab.jsx reads
   // check-reduction-readiness on opening and on "Check again".
   '/api/tapestry/graph/check-reduction-readiness',
+  // Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004 §§ 3a and 4a): a word's page reads
+  // lifecycle firmware-edits for the owner (GET, ?node=<key>), and "Restore firmware's version" sends seed-firmware
+  // through useChange.js (WRITER), which alone POSTs.
+  '/api/tapestry/lifecycle/firmware-edits', '/api/tapestry/lifecycle/seed-firmware',
 ];
 // Phase 2 of the Explorer changes the graph (story tapestry-explorer-change #4, ADR tapestry-explorer-change/0004
 // Decision 6): one file sends every change, as a POST, and no other file names a method but GET.

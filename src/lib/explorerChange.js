@@ -35,7 +35,6 @@
  *   deleteAsks(role, data)                      whether a word's page asks delete-node's dry run if it may show
  *                                               "Delete {name}…": a writer, one of the instance's own words, an element
  *   deleteShown(answer)                         whether that dry run's answer shows the control: would-delete or blocked
- *                                               (or a load-bearing refusal, firmware-safety-switch #3)
  *   deleteRows(data)                            the confirm card's list: { rows, more }, ten rows at most
  *   DELETE_ROWS_SHOWN                           those ten
  *   blockedFills(reason)                        CH137's { one, count, first } from a holds-elements reason
@@ -155,10 +154,28 @@
  *
  * Story firmware-safety-switch #3 (ADR firmware-safety-switch/0003 §§ 3 to 5 and 7) has the firmware branches follow
  * firmware safety. conceptControls, propertiesWriter, descriptionOffer and sectionEdit take `locked`, which defaults to
- * true, so a firmware fact hides a control only while safety is on; deleteShown shows the control for a load-bearing
- * refusal; CH332 to CH338 stand in the seven retired sentences' places. deleteOutcome (and with it conceptDeleteOutcome)
- * and setOutcome keep a refusal's `lock`, useChange's { code, sentOff }, so the confirm card's panel draws the lock
- * sentence (review round 1; ADR § 5).
+ * true, so a firmware fact hides a control only while safety is on; CH332 to CH338 stand in the seven retired sentences'
+ * places. deleteOutcome (and with it conceptDeleteOutcome) and setOutcome keep a refusal's `lock`, useChange's { code,
+ * sentOff }, so the confirm card's panel draws the lock sentence (review round 1; ADR § 5).
+ *
+ * Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004 §§ 1a, 2a, 3a, 4a and 5c, and its Amendment 1) adds
+ * the load-bearing confirm, the load-bearing edit card, "Restore firmware's version" and the move back:
+ *   loadBearingBlock(loadBearing, { name, concept }, WORDS)  the delete card's block, CH342 then CH343 by case, in runs,
+ *                                               and its button CH344: { lines, button }, or null for no delete case
+ *   loadBearingEdit(answer, { name, opening, sent }, WORDS)  the edit card from a load-bearing refusal: { title,
+ *                                               sentences, confirm, keep, fields } (CH345 to CH347, CH354), or null
+ *   firmwareEdits(edits, nodeKey, conceptKeys)  lifecycle firmware-edits' answer for one node: { node, relationships,
+ *                                               moves }; a missing membership of a concept the word is still in is a move
+ *   restoreShown(role, view)                    whether "Restore firmware's version…" shows: the owner, and a node item
+ *                                               or a relationship to take
+ *   restoreInputs(nodeKey, view)                seed-firmware's body: { take: [nodeKey] }, and takeRelationships when any
+ *   restoreCard(name, view, wouldAdd, WORDS)    the restore's confirm: { title, sentence, lines, confirm, keep } (CH349
+ *                                               to CH352, CH357, CH358)
+ *   restoreOutcome(answer)                      restored, refused with its code, unreached, or gate with its status
+ *   moveBacks(edits, nodeKey, concepts)         each move to undo: { concept, to, from }, from null when the concept's
+ *                                               line holds the word in two sets or more
+ *   moveBackLine(move, name, WORDS)             CH355 in runs, with CH356's control and label when there is a `from`
+ * deleteShown's load-bearing branch goes, since the check now accepts; answerOf keeps a refusal's `fields`.
  *
  * The problem lines are the design guide's table. src/lib/explorerWords.js holds the same sentences as PROBLEM_LINES for
  * the words test; both are held to the guide by test/tapestry-explorer-change-lib.test.js (CL8, CW3). The limit words,
@@ -337,6 +354,9 @@ function answerOf(status, body, networkError) {
   // broken-end names each rule the write would have broken, and where (ADR fibercode-v2/0001).
   const ends = brokenEndsOf(b && b.brokenEnds);
   if (ends.length) refused.brokenEnds = ends;
+  // A load-bearing refusal of update-node names every field the save would change (firmware-safety-switch #4, ADR
+  // firmware-safety-switch/0004 § 2a): the edit card reads them.
+  if (b && Array.isArray(b.fields)) refused.fields = b.fields.filter((f) => typeof f === 'string');
   return refused;
 }
 
@@ -658,12 +678,11 @@ function deleteAsks(role, data) {
 }
 
 /**
- * Whether the dry run's answer shows "Delete {name}…": the operation would take the word, or names what blocks it. A
- * load-bearing refusal shows it too, so the press shows that refusal under the card's title (ADR
- * firmware-safety-switch/0003 § 4; story 4 replaces that panel with its confirm).
+ * Whether the dry run's answer shows "Delete {name}…": the operation would take the word, or names what blocks it. The
+ * check sends acceptBreaking, so a load-bearing delete arrives as a would-delete naming `loadBearing`, and a
+ * load-bearing refusal no longer shows the control (ADR firmware-safety-switch/0004 § 1a).
  */
 function deleteShown(answer) {
-  if (isObject(answer) && answer.kind === 'refused' && answer.code === 'load-bearing') return true;
   if (!isObject(answer) || answer.kind !== 'done' || !isObject(answer.data)) return false;
   return answer.data.outcome === 'would-delete' || answer.data.outcome === 'blocked';
 }
@@ -1948,6 +1967,158 @@ function moveSentence(outcome, fills, WORDS) {
   return null;
 }
 
+// ── the load-bearing confirm, the restore and the move back (firmware-safety-switch #4; ADR firmware-safety-switch/0004) ──
+
+/** CH343's sentence for each delete case (ADR § 1a). concept-slug is update-concept's, which no delete answers with. */
+const LOAD_BEARING_STOPS = { concept: 0, 'relationship-type': 1, 'fields-set': 2, 'relays-set': 3 };
+
+/**
+ * The load-bearing block of a delete's confirm card (ADR § 1a): CH342, then CH343's sentence for the case, each in runs,
+ * and the filled button's words, CH344 in CH59's place. A concept takes CH342's second form, with {concept}. Null for no
+ * case, or one no delete answers with.
+ */
+function loadBearingBlock(loadBearing, fills, WORDS) {
+  const stops = typeof loadBearing === 'string' ? LOAD_BEARING_STOPS[loadBearing] : undefined;
+  if (!Number.isInteger(stops)) return null;
+  const v = isObject(fills) ? fills : {};
+  const concept = loadBearing === 'concept';
+  const values = concept ? { concept: v.concept } : { name: v.name };
+  return {
+    lines: [fillRuns(WORDS.CH342[concept ? 1 : 0], values), fillRuns(WORDS.CH343[stops], values)],
+    button: fill(WORDS.CH344, { name: v.name }),
+  };
+}
+
+/** The fields a load-bearing edit can name, in the order the card words them, and CH345's sentence for each (ADR § 2a). */
+const LOAD_BEARING_FIELDS = ['slug', 'alias', 'category'];
+const FIELD_SENTENCE = { slug: 1, alias: 2, category: 3 };
+
+/**
+ * The card of a load-bearing edit (ADR § 2a), from useChange's answer: CH345's title and CH346's button for one field,
+ * CH354's for several, the fields joined as the card joins sets (the words file's {field} words are the fields' own
+ * names); under the title CH345's sentence for each field in the order slug, alias, category, {old} from the values the
+ * form opened with and {new} from those sent, in mono; then CH347. `fields` lists the fields named, in that order. Null
+ * for any other answer, or a load-bearing refusal naming none of the three.
+ */
+function loadBearingEdit(answer, ctx, WORDS) {
+  if (!isObject(answer) || answer.kind !== 'refused' || answer.code !== 'load-bearing' || !Array.isArray(answer.fields)) return null;
+  const fields = LOAD_BEARING_FIELDS.filter((f) => answer.fields.includes(f));
+  if (!fields.length) return null;
+  const c = isObject(ctx) ? ctx : {};
+  const valueOf = (o, f) => (isObject(o) && o[f] !== undefined && o[f] !== null ? o[f] : '');
+  const one = fields.length === 1;
+  const named = one ? fields[0] : joinAnd(fields);
+  return {
+    title: one ? fill(WORDS.CH345[0], { field: named, name: c.name }) : fill(WORDS.CH354[0], { fields: named, name: c.name }),
+    sentences: fields.map((f) => fillRuns(WORDS.CH345[FIELD_SENTENCE[f]], { name: c.name, old: valueOf(c.opening, f), new: valueOf(c.sent, f) }, ['old', 'new'])),
+    confirm: one ? fill(WORDS.CH346, { field: named }) : fill(WORDS.CH354[1], { fields: named }),
+    keep: WORDS.CH347,
+    fields,
+  };
+}
+
+/**
+ * lifecycle firmware-edits' answer, for one word's page (ADR § 5c; Amendment 1, item 1): its node item, and the
+ * relationship items into it, sorted. A missing membership (HAS_ELEMENT) whose set belongs to a concept the word is
+ * still in (`from.concept` among conceptKeys) is a move, undone by moving back; any other missing one, a set link
+ * among them, which move-element cannot make (review round 1, finding 3), and one whose properties differ, is a
+ * relationship the restore takes. Items into another node, or out of this one, are left out.
+ */
+function firmwareEdits(edits, nodeKey, conceptKeys) {
+  const items = isObject(edits) && Array.isArray(edits.first) ? edits.first.filter(isObject) : [];
+  const keys = new Set(Array.isArray(conceptKeys) ? conceptKeys : []);
+  const into = items.filter((x) => x.kind === 'relationship' && isObject(x.from) && isObject(x.to) && x.to.tapestryKey === nodeKey);
+  const moved = (r) => r.type === 'HAS_ELEMENT' && r.differs === 'missing' && isObject(r.from.concept) && keys.has(r.from.concept.tapestryKey);
+  return {
+    node: items.find((x) => x.kind === 'node' && x.tapestryKey === nodeKey) || null,
+    relationships: into.filter((r) => !moved(r) && (r.differs === 'missing' || r.differs === 'properties')),
+    moves: into.filter(moved),
+  };
+}
+
+/** Whether "Restore firmware's version…" shows (ADR § 3a; decision 74): the owner, and a node item or a relationship to take. */
+function restoreShown(role, view) {
+  if (!canChange('owner-only', role) || !isObject(view)) return false;
+  return isObject(view.node) || (Array.isArray(view.relationships) && view.relationships.length > 0);
+}
+
+/**
+ * What the restore sends to lifecycle seed-firmware (ADR § 4a; Amendment 1, item 3): take is always the node, which
+ * changes nothing on a node that is unchanged; takeRelationships, each { type, from, to } by tapestryKey, only when the
+ * view lists a relationship to take. A move is never taken: it is moved back.
+ */
+function restoreInputs(nodeKey, view) {
+  const rels = isObject(view) && Array.isArray(view.relationships) ? view.relationships.filter(isObject) : [];
+  const inputs = { take: [nodeKey] };
+  if (rels.length) inputs.takeRelationships = rels.map((r) => ({ type: r.type, from: r.from.tapestryKey, to: r.to.tapestryKey }));
+  return inputs;
+}
+
+/**
+ * The restore's confirm card (ADR §§ 4a and 5c): CH349 and CH350 with {name}; its lines in runs, CH357 for the sets a
+ * taken-out membership goes back into (one set, or {count} and {sets} joined as the card joins sets), then CH358 when
+ * the run would also put back firmware nodes deleted here (one, or {count}); CH351's two strings; CH352. A relationship
+ * whose properties differ is still there, so CH357 names only the missing ones.
+ */
+function restoreCard(name, view, wouldAdd, WORDS) {
+  const rels = isObject(view) && Array.isArray(view.relationships) ? view.relationships.filter(isObject) : [];
+  const sets = rels.filter((r) => r.differs === 'missing').map((r) => endName(r.from));
+  const lines = [];
+  if (sets.length === 1) lines.push(fillRuns(WORDS.CH357[0], { name, set: sets[0] }));
+  else if (sets.length > 1) lines.push(fillRuns(WORDS.CH357[1], { name, count: sets.length.toLocaleString('en-US'), sets: joinAnd(sets) }));
+  const added = Number.isInteger(wouldAdd) && wouldAdd > 0 ? wouldAdd : 0;
+  if (added === 1) lines.push(fillRuns(WORDS.CH358[0]));
+  else if (added > 1) lines.push(fillRuns(WORDS.CH358[1], { count: added.toLocaleString('en-US') }));
+  return {
+    title: fill(WORDS.CH349, { name }),
+    sentence: fill(WORDS.CH350, { name }),
+    lines,
+    confirm: [fill(WORDS.CH351[0], { name }), fill(WORDS.CH351[1], { name })],
+    keep: WORDS.CH352,
+  };
+}
+
+/**
+ * What seed-firmware's answer means for the restore (ADR § 4a), from answerOf's reading: restored; gate with its
+ * status; unreached for a failed fetch and a server failure alike, as CH52 covers both; else refused with its code.
+ */
+function restoreOutcome(answer) {
+  const a = isObject(answer) ? answer : null;
+  if (!a || a.kind === 'unreached') return { kind: 'unreached' };
+  if (a.kind === 'gate') return { kind: 'gate', status: a.status };
+  if (a.kind === 'done') return { kind: 'restored' };
+  return { kind: 'refused', code: typeof a.code === 'string' ? a.code : null };
+}
+
+/**
+ * The moves to undo on a word's card "Concepts {name} is an element of" (ADR § 5c): for each move firmwareEdits finds,
+ * { concept, to, from }: concept the tapestryKey of the concept whose line it stands under; to firmware's set; from the
+ * one set or superset that line holds the word directly in, or null when it holds it in two or more (or in a set with
+ * no key), so no "Move it back" shows. `concepts` are list-node-concepts' concepts, each { tapestryKey, sets }.
+ */
+function moveBacks(edits, nodeKey, concepts) {
+  const lines = Array.isArray(concepts) ? concepts.filter((c) => isObject(c) && typeof c.tapestryKey === 'string') : [];
+  const end = (n) => ({ tapestryKey: n.tapestryKey, name: endName(n) });
+  return firmwareEdits(edits, nodeKey, lines.map((c) => c.tapestryKey)).moves.map((m) => {
+    const line = lines.find((c) => c.tapestryKey === m.from.concept.tapestryKey);
+    const sets = Array.isArray(line.sets) ? line.sets.filter(isObject) : [];
+    const sits = sets.length === 1 && typeof sets[0].tapestryKey === 'string' && sets[0].tapestryKey ? sets[0] : null;
+    return { concept: line.tapestryKey, to: end(m.from), from: sits ? end(sits) : null };
+  });
+}
+
+/** A move back's line (ADR § 5c): CH355 in runs, {set} firmware's set; with a `from`, CH356's control and its accessible name. */
+function moveBackLine(move, name, WORDS) {
+  const m = isObject(move) ? move : {};
+  const set = isObject(m.to) ? m.to.name : '';
+  const back = isObject(m.from);
+  return {
+    sentence: fillRuns(WORDS.CH355, { name, set }),
+    control: back ? WORDS.CH356[0] : null,
+    label: back ? fill(WORDS.CH356[1], { name, set }) : null,
+  };
+}
+
 module.exports = {
   brokenEndsOf,
   propertiesWriter, propertyRows, sourceChoices, typeWords, theirsLine, addInputs, changeInputs, confirmRows, oneForm, propertyFailure, propertyToast, failsAddress,
@@ -1963,4 +2134,5 @@ module.exports = {
   conceptDeleteOutcome, conceptDeleteRows, conceptBlockedRows,
   shortKey, sectionEdit, editRows, editSlug, editFieldsOf, editInputs,
   moveControls, moveOutcome, moveSentence, MOVE_FIXED,
+  loadBearingBlock, loadBearingEdit, firmwareEdits, restoreShown, restoreInputs, restoreCard, restoreOutcome, moveBacks, moveBackLine,
 };

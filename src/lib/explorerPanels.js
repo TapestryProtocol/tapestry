@@ -34,7 +34,7 @@ function byCode(a, b) {
  */
 function isTablePage(page) {
   if (!page || !page.kind) return true;
-  if (page.kind === 'concepts' || page.kind === 'nodes' || page.kind === 'picture' || page.kind === 'search') return true;
+  if (page.kind === 'concepts' || page.kind === 'nodes' || page.kind === 'picture' || page.kind === 'health-audit' || page.kind === 'search') return true;
   if (page.tab === 'advanced') return true;
   if (page.kind === 'concept' && page.tab && page.tab !== 'overview') return true;
   return false;

@@ -1,7 +1,7 @@
 # Epic: Tapestry Explorer, Validation across the graph
 
 **Created:** 2026-12-19
-**Status:** Done (story 1 Done 2026-12-20; book closed `engineering-team/audits/tapestry-explorer-nodes-validation/book.md`; the story, ADR and review folders stay outside `done/`, because four suites read them by path: audit § 5)
+**Status:** Done (story 1 Done 2026-12-20; book closed `engineering-team/audits/tapestry-explorer-nodes-validation/book.md`; the story, ADR and review folders stay outside `done/`, because four suites read them by path: audit § 5; story 2, a bug found after the close, planned 2026-12-21)
 **Book:** `engineering-team/audits/tapestry-explorer-nodes-validation/book.md` (acceptance frame)
 **Source:** the owner's ask in conversation, 2026-12-19: a column on the whole graph's Nodes tab that says whether each node validates against its validation nodes, with a button that checks every word. Not in the Explorer's PRD (`product-team/prd/tapestry-explorer.md`), whose rules on marks (§5.9, §6, D26, D56, D57, D59) it follows.
 **Guides:** `product-team/guides/tapestry-explorer-design-guide.md` with its words file `tapestry-explorer-design-words.md`, and `tapestry-explorer-style-guide.md`. Binding at review for every string and piece they already hold. A string the words file lacks is marked *(new words)* in the story and binds once the owner approves it at Planning.
@@ -16,6 +16,7 @@ The Explorer checks a word against its validation nodes in two places: on the wo
 `stories/tapestry-explorer-validation/`, numbered within this epic from 1 in the order they are planned.
 
 1. **The Nodes tab checks each word against its validation nodes**. Approved 2026-12-19, Done 2026-12-20.
+2. **"Check every word" meets its 4 s bound on the owner's instance** (a bug story 1's last check found on 2026-12-22 UTC, after the book closed; ledger row `2026-12-22-check-every-word-slow-owner-instance`). Approved 2026-12-21, Done 2026-12-21; its last criterion, the time on the owner's instance, is read after the merge. The server works each JSON Schema out again and again while it checks the words.
 
 ## ADRs
 

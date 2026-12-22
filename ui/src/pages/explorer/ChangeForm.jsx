@@ -45,17 +45,21 @@ import { Button } from './ds/Button';
  * .explorer-edit-head holds the title as an h2 in the h4 look and `under`, the sentence under it; then the failure
  * panel, the children (the card's table), and the foot .explorer-edit-foot with the filled button, Cancel, `footEnd` at
  * the right end and `footNote` under the buttons. The behaviour is the box's.
+ *
+ * `held` (default false) holds the filled button aria-disabled while a change outside the form goes, such as another
+ * change of the sets workspace (story concept-sets-workspace #4, review round 1, Blocking 1): it keeps its label and its
+ * focus, and neither it nor the form's submit does anything. Cancel and the inputs stay open.
  */
-export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel, submitShown = true, locked = false, ready = true, className = null, submitOff = false, titleTag = 'h3', titleAs = null, titleClassName = 'body explorer-change-title', submitDisabled = false, layout = 'box', under = null, footEnd = null, footNote = null }) {
+export default function ChangeForm({ title, failure, children, submitLabel, busyLabel, busy, onSubmit, onCancel, submitShown = true, locked = false, ready = true, className = null, submitOff = false, titleTag = 'h3', titleAs = null, titleClassName = 'body explorer-change-title', submitDisabled = false, layout = 'box', under = null, footEnd = null, footNote = null, held = false }) {
   const titleId = useId();
   const off = busy || locked;
   const noSubmit = submitOff || submitDisabled;
-  const go = () => { if (!off && submitShown && ready && !noSubmit) onSubmit(); };
+  const go = () => { if (!off && !held && submitShown && ready && !noSubmit) onSubmit(); };
   const Title = titleAs || titleTag;
   const submit = (e) => { if (e && e.preventDefault) e.preventDefault(); go(); };
   const buttons = (
     <>
-      {submitShown ? <Button type="submit" variant="primary" disabled={off || !ready || noSubmit} onClick={submit}>{busy ? busyLabel : submitLabel}</Button> : null}
+      {submitShown ? <Button type="submit" variant="primary" disabled={off || !ready || noSubmit} aria-disabled={held ? 'true' : undefined} onClick={submit}>{busy ? busyLabel : submitLabel}</Button> : null}
       <button type="button" className="explorer-text-control body-small" disabled={off} onClick={onCancel}>{WORDS.CH27}</button>
     </>
   );

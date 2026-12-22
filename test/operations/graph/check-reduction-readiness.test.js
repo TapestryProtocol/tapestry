@@ -58,7 +58,7 @@
  *   CR10 the first row: fails no-json, unchecked unreadable-json, unchecked no-schemas, fails schemas, unchecked
  *        schemas, passes; failing and unchecked count row 4's outcomes, total the entries
  *   CR11 json is held, missing or unreadable; node is the key asked; pov is reads.js's, the owner's by default
- *   CR12 the answer's shape at every level, as Decision 1 fixes it: no property tree row; each check a CHECK
+ *   CR12 the answer's shape at every level, as Decision 1 fixes it, story node-reduction-verdict #1's members with it; each check a CHECK
  *   CR13 refusals, and every answer validates against the declared result
  *   CR14 it only reads, the store included
  *   CR15 the command prints the route's body; no 64-character hex; the catalog's §1 row after check-node's, and "At a
@@ -101,8 +101,10 @@ const STORE = path.join(ROOT, 'src/lib/tapestry-store.js');
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const ADR = 'ADR node-reduction/0001';
 const INPUTS = ['node', 'pov'];
-const ANSWER_KEYS = ['json', 'node', 'pov', 'schemas', 'word'];
-const ENTRY_KEYS = ['concept', 'name', 'nodeFits', 'ownSchemas', 'tapestryJson', 'tapestryKey', 'usable'];
+// reducible, data, propertyTree and propertyTreeMatch are story node-reduction-verdict #1's (ADR node-reduction-verdict/0001
+// Decision 1); check-reduction-readiness-verdict.test.js holds what they say.
+const ANSWER_KEYS = ['data', 'json', 'node', 'pov', 'reducible', 'schemas', 'word'];
+const ENTRY_KEYS = ['concept', 'name', 'nodeFits', 'ownSchemas', 'propertyTree', 'propertyTreeMatch', 'tapestryJson', 'tapestryKey', 'usable'];
 const ROW_KEYS = {
   tapestryJson: ['cause', 'outcome'],
   usable: ['cause', 'outcome', 'problem'],
@@ -659,14 +661,14 @@ test('CR11: json is held, missing (no entry, or one with no data) or unreadable;
   assert(ok(a, 'rover-owner').pov.name === 'owner', `pov reads owner by default; got ${show(ok(a, 'rover-owner').pov)}`);
 });
 
-test('CR12: the answer is { node, pov, json, word, schemas }; word { outcome, cause, failing, unchecked, total }; an entry { tapestryKey, name, concept, tapestryJson, usable, ownSchemas, nodeFits } with each row\'s members as Decision 1 fixes them and no property tree row; every outcome passes, fails or unchecked; each check a CHECK', () => {
+test('CR12: the answer is { node, pov, json, reducible, word, data, schemas }; word { outcome, cause, failing, unchecked, total }; an entry { tapestryKey, name, concept, tapestryJson, usable, ownSchemas, nodeFits, propertyTree, propertyTreeMatch } with each of step 1\'s rows as Decision 1 fixes them; every outcome passes, fails or unchecked; each check a CHECK', () => {
   const { a } = main();
   for (const id of WORDS_CHECKED) {
     const d = ok(a, id);
     assert(same(keysOf(d), ANSWER_KEYS), `${id}: the answer is ${show(ANSWER_KEYS)} (${ADR} Decision 1); got ${show(keysOf(d))}`);
     assert(same(keysOf(d.word), WORD_KEYS) && OUTCOMES.includes(d.word.outcome), `${id}: word is ${show(WORD_KEYS)}; got ${show(d.word)}`);
     for (const e of d.schemas) {
-      assert(same(keysOf(e), ENTRY_KEYS), `${id}: an entry is ${show(ENTRY_KEYS)}: the property tree rows are words only and not in the answer (${ADR} Decision 5); got ${show(keysOf(e))}`);
+      assert(same(keysOf(e), ENTRY_KEYS), `${id}: an entry is ${show(ENTRY_KEYS)} (${ADR} Decision 1; ADR node-reduction-verdict/0001 Decision 1); got ${show(keysOf(e))}`);
       assert(same(keysOf(e.concept), ['key', 'name', 'tapestryKey']), `${id}: concept { tapestryKey, name, key }; got ${show(e.concept)}`);
       for (const [row, want] of Object.entries(ROW_KEYS)) {
         assert(same(keysOf(e[row]), want) && OUTCOMES.includes(e[row].outcome), `${id}: ${row} is ${show(want)} with an outcome of ${show(OUTCOMES)}; got ${show(e[row]).slice(0, 300)}`);

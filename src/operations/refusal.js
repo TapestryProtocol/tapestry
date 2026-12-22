@@ -27,13 +27,15 @@
  * tapestry-explorer-change/0018 Decision 3), and for enumerated-elsewhere and enumerated-field the source a property's
  * values come from. And, for graph enumerate's not-enumerable, what the property `holds`, a
  * string, and for its refuses-references the `keywords` that refuse, a list kept to its strings (ADR
- * tapestry-explorer-change/0016 Decision 5).
+ * tapestry-explorer-change/0016 Decision 5). And, for load-bearing, the case it names, `loadBearing`, a string, and for
+ * update-node's the `fields` the save would change, a list kept to its strings (story firmware-safety-switch #4, ADR
+ * firmware-safety-switch/0004 §§ 1a and 2a).
  * And, for broken-end, the `brokenEnds` the write would make: a list, each { rule, says, tapestryKey, name, inGraph }:
  * what the rule asks in words, the node's key and name, each a string or null, and whether the node is in the graph once
  * the write is refused (ADR check-wire/0001, ADR fibercode-v2/0001).
  */
 
-const EXTRA_FIELDS = Object.freeze(['rule', 'input', 'holds', 'author']);
+const EXTRA_FIELDS = Object.freeze(['rule', 'input', 'holds', 'author', 'loadBearing']);
 
 /** The step a batch's refusal is about, of its shape, or null. */
 function stepOf(step) {
@@ -80,6 +82,7 @@ class Refusal extends Error {
     if (extra && Array.isArray(extra.problems)) this.extra.problems = extra.problems;
     if (extra && Array.isArray(extra.keywords)) this.extra.keywords = extra.keywords.filter((k) => typeof k === 'string');
     if (extra && Array.isArray(extra.brokenEnds)) this.extra.brokenEnds = extra.brokenEnds.map((b) => ({ rule: b.rule, says: typeof b.says === 'string' ? b.says : null, tapestryKey: typeof b.tapestryKey === 'string' ? b.tapestryKey : null, name: typeof b.name === 'string' ? b.name : null, inGraph: b.inGraph === true }));
+    if (extra && Array.isArray(extra.fields)) this.extra.fields = extra.fields.filter((f) => typeof f === 'string');
     const step = extra ? stepOf(extra.step) : null;
     if (step) this.extra.step = step;
     const holder = extra ? holderOf(extra.holder) : null;

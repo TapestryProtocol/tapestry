@@ -629,6 +629,14 @@ const suites = [
   // list-set-links' supersetOf is LK14 of test/operations/graph/list-set-links.test.js. Stack-free.
   { file: 'tapestry-explorer-sets-workspace-lib.test.js' },
   { file: 'tapestry-explorer-sets-workspace.test.js' },
+  // concept-sets-workspace #4 (ADR concept-sets-workspace/0004): changes by chooser and menu in that workspace. Its pure
+  // rules (which control shows, the choosers' rows, the take-out's plan, card, toasts, refusal panels, hints and lock
+  // line, the words CH420 to CH452 and the wiring) are in tapestry-explorer-sets-workspace-changes-lib.test.js (CL, CW,
+  // CM); the page, rendered in Node on story 3's harness with a fake graph the changes apply to, is in
+  // tapestry-explorer-sets-workspace-changes.test.js (WC). remove-from-concept's sections and the move's refusals naming
+  // their concept (Amendment 1) are in test/operations/graph/ (RS, MN), run by operations.test.js. Stack-free.
+  { file: 'tapestry-explorer-sets-workspace-changes-lib.test.js' },
+  { file: 'tapestry-explorer-sets-workspace-changes.test.js' },
   // tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015): make a concept. The form's own rules in
   // src/lib/explorerChange.js (conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine, the
   // refused answer's input and holder) and the words CH2 and CH144 to CH158; then "New concept" on the whole graph's
@@ -768,6 +776,8 @@ const suites = [
   // tapestry-explorer-search-tapestries #6 (ADR tapestry-explorer-search-tapestries/0002): one concept's three pictures.
   { file: 'tapestry-explorer-concept-pictures-lib.test.js' },
   { file: 'tapestry-explorer-concept-pictures.test.js' },
+  { file: 'concept-graphical-view-lib.test.js' },
+  { file: 'concept-graphical-view.test.js' },
   // tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001): the picture "Concept
   // headers only". Its pure module (explorerHeadersPicture.js, the new words and address), and the picture through the
   // whole ExplorerPage, rendered in Node. The read graph concept-integration has its own suite under test/operations/graph/.
@@ -808,6 +818,14 @@ const suites = [
   // Stack-free.
   { file: 'tapestry-explorer-firmware-safety-lib.test.js' },
   { file: 'tapestry-explorer-firmware-safety-menu.test.js' },
+  // firmware-safety-switch #4 (ADR firmware-safety-switch/0004): the load-bearing confirm and "Restore firmware's version".
+  // The new explorerChange helpers and the words CH342 to CH358 are in tapestry-explorer-firmware-restore-lib.test.js (RL,
+  // RW); the restore on a word's page, rendered in Node, is in tapestry-explorer-restore-firmware.test.js (RF). The load-
+  // bearing cards are new cases of the delete, concept, sets and edit page suites above, the move back of
+  // tapestry-explorer-move-element.test.js; the server's side is L12 of test/operations/graph/firmware-safety-locks.test.js
+  // and two suites under test/operations/lifecycle/. Stack-free.
+  { file: 'tapestry-explorer-firmware-restore-lib.test.js' },
+  { file: 'tapestry-explorer-restore-firmware.test.js' },
   // tapestry-explorer-read #10: a pressed choice's count bar shows while its count reads. Stack-free: the stylesheets
   // parsed and their colours resolved in Light and in Dark.
   { file: 'tapestry-explorer-pressed-choice-bar.test.js' },

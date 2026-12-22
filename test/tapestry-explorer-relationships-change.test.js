@@ -25,6 +25,8 @@
  *   - 'add'            POST add-relationship           added, or already-there; unknown-node for a key it lacks
  *   - 'remove'         POST remove-relationship        removed, or already-gone
  *   - 'batch'          POST batch                      a removal then an addition, both or neither
+ *   - 'edits'        GET  lifecycle/firmware-edits   nothing listed (story firmware-safety-switch #4): a word's page asks it
+ *                                                 for the owner on any word of its own, so the fake answers it empty
  *   - 'conceptPage', 'elements', 'marks', 'describeConcept'   the relationship type concept's Elements tab, after CH1
  *
  * Rover, one of the instance's own words and an element of dog, has five relationships: Rover LIVES_ON the farm and
@@ -94,6 +96,7 @@ const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-w
 const ADR = 'ADR tapestry-explorer-change/0008';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
+const EDITS_PATH = '/api/tapestry/lifecycle/firmware-edits';
 const NL = String.fromCharCode(10);
 const AUTHOR = '3c'.repeat(32);
 const CONCEPTS = '/explorer/concepts';
@@ -264,6 +267,7 @@ function searchAnswer(G, call) {
 
 function defaultAnswer(G, call) {
   const q = call.query;
+  if (call.kind === 'edits') return ok({ count: 0, nodes: 0, relationships: 0, first: [], more: 0, wouldAdd: 0 });
   if (['word', 'nodeConcepts', 'fields'].includes(call.kind)) {
     const k = q.get('node');
     const n = G.nodes.get(k);
@@ -298,6 +302,7 @@ function defaultAnswer(G, call) {
 }
 
 function kindOf(op, q, method, body) {
+  if (op === 'lifecycle/firmware-edits') return method === 'GET' ? 'edits' : null;
   if (method === 'POST') {
     if (op === 'delete-node') return body && body.dryRun === true ? 'dry' : 'delete';
     return { 'add-relationship': 'add', 'remove-relationship': 'remove', batch: 'batch' }[op] || null;
@@ -334,7 +339,7 @@ function makeFetch(G, answers) {
     const raw = typeof input === 'string' ? input : (input && input.url) || String(input);
     const u = new URL(raw, `https://${HOST}`);
     const method = String((init && init.method) || 'GET').toUpperCase();
-    const op = u.pathname.startsWith(GRAPH_API) ? u.pathname.slice(GRAPH_API.length) : null;
+    const op = u.pathname.startsWith(GRAPH_API) ? u.pathname.slice(GRAPH_API.length) : u.pathname === EDITS_PATH ? 'lifecycle/firmware-edits' : null;
     const headers = (init && init.headers) || {};
     const type = typeof headers.get === 'function' ? headers.get('Content-Type') : (headers['Content-Type'] || headers['content-type']);
     let body = null;

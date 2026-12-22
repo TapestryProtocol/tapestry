@@ -56,7 +56,7 @@ Derived from the diff (`git diff 27004981..8e9888b9` — src/ changes are exactl
 ## 6. Carry-forward register
 
 - [ ] **`HAS_SUBGOAL` whitelist extension** — frame-excluded from this book; the second-brain queue's story 3 declares the dependency (from ADR 0001 Out-of-scope / book pre-arming refresh).
-- [ ] **Firmware-install overwrite protection** — documentation-only here by operator decision (2026-07-18); a real installer guard is its own epic. The second-brain queue's story 8 (export/restore) is the interim protection.
+- [ ] **Firmware-install overwrite protection** — documentation-only here by operator decision (2026-07-18); a real installer guard is its own epic. The second-brain queue's story 8 (export/restore) is the interim protection. *(Partly met 2026-12-22 by book `firmware-safety-switch`, story 1: when the graph holds an edit to one of firmware's own items, the older install stops and lists it. An instance's own concepts are still exposed to pass 1d.)*
 - [ ] **Whitelist growth to core-node wiring types** — needs a cardinality-safety design first (ADR 0001 Consequences).
 - [ ] **Un-awaited error-path + freeze hardening** — OPEN.md row 77 (trivial; next touch).
 - [x] **Wider authenticated-non-owner gap on the admin-mutation surface** — pre-existing scoped follow-up (intake 2026-07-21), not this book's. *(Closed 2026-10-11 by book `admin-action-owner-check`: one route table, default-deny; production PR #847 and the sandbox ports.)*

@@ -47,6 +47,64 @@ export const DEFAULT_RATE_LIMITS = Object.freeze({
 export const MAX_MCP_BODY_BYTES = 1024 * 1024;
 export const MAX_OAUTH_BODY_BYTES = 16 * 1024;
 
+/**
+ * How long drainOversizedBody reads a body declared over the cap before the adapter refuses it anyway. 10 s carries a
+ * 2 MB body over a link of about 1.6 Mbit/s; Node's own limit on a whole request is 300 s.
+ */
+export const OVERSIZED_BODY_DRAIN_MS = 10_000;
+
+/**
+ * The most drainOversizedBody throws away before the adapter refuses the body anyway: the same ceiling as the
+ * instance's own drain of a refused body (`REFUSED_BODY_DRAIN_BYTES` in src/operations/http.js).
+ */
+export const OVERSIZED_BODY_DRAIN_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Hand a request to `next` (the HTTP adapter) once its body can be refused without losing the answer (Story
+ * mcp-server #6).
+ *
+ * The adapter refuses a body declared over its cap without reading it, and answers 413 with `Connection: close`. Node
+ * then closes the socket while the client is still sending, the client's next bytes make this side's TCP stack reset
+ * the connection, and the reset can wipe out the 413 at the client before the client reads it (RFC 9112 §9.6). So
+ * such a body is read to its end and thrown away first. `next` runs exactly once, or never:
+ *   - at once, with the body untouched, for GET and HEAD (whose bodies the adapter never reads) and for a body
+ *     declared at or under `maxBytes` or not declared at all (a chunked body over the cap isn't caught here);
+ *   - otherwise once the body has all arrived, once `ms` has passed, or as soon as more than `drainBytes` has been
+ *     thrown away, whichever comes first. At either limit the request is paused first, so nothing more is read
+ *     (as the instance's own drain does) and the body never ends to hand it on a second time;
+ *   - never, when the request closes first: its client has gone.
+ */
+export function drainOversizedBody(req, next, {
+  maxBytes = MAX_MCP_BODY_BYTES,
+  ms = OVERSIZED_BODY_DRAIN_MS,
+  drainBytes = OVERSIZED_BODY_DRAIN_BYTES,
+} = {}) {
+  const method = String(req.method || 'GET').toUpperCase();
+  const declared = Number(req.headers['content-length']);
+  if (method === 'GET' || method === 'HEAD' || !(declared > maxBytes)) {
+    next();
+    return;
+  }
+  let settled = false;
+  let drained = 0;
+  const onData = (chunk) => {
+    drained += chunk.length;
+    if (drained > drainBytes) settle(true, true);
+  };
+  const settle = (handOn, atLimit) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    req.off('data', onData);
+    if (atLimit) req.pause();
+    if (handOn) next();
+  };
+  const timer = setTimeout(() => settle(true, true), ms);
+  req.on('data', onData);
+  req.once('end', () => settle(true, false));
+  req.once('close', () => settle(false, false));
+}
+
 const DEFAULT_MAX_CALLER_BUCKETS = 1024;
 const DEFAULT_MAX_OWNER_BUCKETS = 256;
 const EXHAUSTED_BLOOM_BYTES = 16384; // 131,072 bits per generation

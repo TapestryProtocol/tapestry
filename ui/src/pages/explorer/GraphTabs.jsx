@@ -1,17 +1,18 @@
 import { NavLink } from 'react-router-dom';
 import { FINDINGS, WEFTS, WORDS, fill } from '@tapestry/explorerWords';
-import { FINDINGS_PATH, WEFTS_PATH, conceptsPath, nodesPath, picturePath } from '@tapestry/explorerAddress';
+import { FINDINGS_PATH, WEFTS_PATH, conceptsPath, nodesPath, picturePath, healthAuditPath } from '@tapestry/explorerAddress';
 import { useGraph } from './GraphContext';
 import { useOnV2 } from './useSetup';
 
 /**
- * Concepts, Nodes, Picture — shared between the whole graph (`K1`) and a tapestry (`K2`, P4: no Relationships tab).
+ * Concepts, Nodes, Picture, Health Audit — shared between the whole graph (`K1`) and a tapestry (`K2`, P4: no Relationships tab).
  * On firmware v2 the whole graph has two more: Findings, since the firmware's rules judge the graph whole (ADR fibercode-v2/0001), and
  * Wefts, the .weft files it is loaded from (ADR fibercode-v2/0002).
- * Uses conceptsPath / nodesPath / picturePath so clicking any tab preserves `?graph={tapestryKey}`.
+ * Uses conceptsPath / nodesPath / picturePath / healthAuditPath so clicking any tab preserves `?graph={tapestryKey}`.
+ * Health Audit matches without `end`, so it stays current on each of its sub-tabs.
  */
 
-const TAB_PATHS = [conceptsPath, nodesPath, picturePath];
+const TAB_PATHS = [conceptsPath, nodesPath, picturePath, healthAuditPath];
 const tabClass = ({ isActive }) => (isActive ? 'explorer-tab explorer-tab-current body-small' : 'explorer-tab body-small');
 
 export default function GraphTabs() {
@@ -26,7 +27,7 @@ export default function GraphTabs() {
         <NavLink
           key={i}
           to={buildPath(graphKey)}
-          end
+          end={buildPath !== healthAuditPath}
           className={tabClass}
         >
           {WORDS.X172[i]}

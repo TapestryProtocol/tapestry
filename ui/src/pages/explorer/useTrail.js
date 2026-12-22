@@ -100,7 +100,7 @@ function oneStep(step) {
 }
 
 function pageStepOf(page) {
-  if (page.kind === 'concepts' || page.kind === 'nodes' || page.kind === 'picture') return { table: page.kind };
+  if (page.kind === 'concepts' || page.kind === 'nodes' || page.kind === 'picture' || page.kind === 'health-audit') return { table: page.kind };
   if (page.kind === 'concept') return oneStep({ concept: page.key });
   if (page.kind === 'node') return oneStep({ node: page.key });
   if (page.kind === 'relationship') {
@@ -153,12 +153,14 @@ export function useTrail({ active, onReadStatus, graphKey: givenGraph = null, ta
   // B24's address words have none for the picture, so readRoute reads no "picture": the Picture page's step joins its
   // trail here, after the route is read, not through it (Amendment 3, item 4). Similarly, search results read Whole graph > Search "{words}".
   const picture = page.kind === 'picture';
+  const healthAudit = page.kind === 'health-audit'; // a placeholder page, whose step joins as the Picture page's does
   const isSearch = page.kind === 'search';
   const trail = useMemo(() => {
     if (isSearch) return [{ search: page.q || '' }];
     if (picture) return [{ table: 'picture' }];
+    if (healthAudit) return [{ table: 'health-audit' }];
     return readRoute(trailText) || [];
-  }, [isSearch, page.q, picture, trailText]);
+  }, [isSearch, page.q, picture, healthAudit, trailText]);
   const kept = useMemo(() => trail.slice(0, -1), [trail]);
 
   // The names to read: each step of the route the cache lacks, once, while the gate is open.

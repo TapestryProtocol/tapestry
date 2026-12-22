@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { loadBearingBlock } from '@tapestry/explorerChange';
+import { WORDS } from '@tapestry/explorerWords';
 import { useToast } from './ToastContext';
 import useChange from './useChange';
 
@@ -35,6 +37,13 @@ import useChange from './useChange';
  * (review round 12, finding 35). A second "Delete {name}" while the delete is out does nothing (delOut). Once
  * the page has gone, an answer moves no one: a delete's toast still shows where the reader is, without the move and the
  * focus; any other answer is dropped.
+ *
+ * The load-bearing confirm (story firmware-safety-switch #4; ADR firmware-safety-switch/0004 § 1a): every dry run sends
+ * acceptBreaking: true, since a dry run writes nothing, so a load-bearing delete answers would-delete naming
+ * `loadBearing`, and the card shows its block. The delete sends acceptBreaking: true only when the dry run the card
+ * lists named a case the card words (explorerChange.loadBearingBlock gives its block), and "Try again" after it sends
+ * the same; a case with no words meets the operation's refusal, CH54 with its code (review round 1, finding 4). Still
+ * one dry run per press.
  */
 export default function useConfirmDelete({ path, input, outcomeOf, shown, after, onReadStatus, fallbackRef = null }) {
   // The press clears the toast itself (runDry), so its dry run, which may go later, leaves the toast as it is.
@@ -53,6 +62,9 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
   const dryOut = useRef(null);
   const delOut = useRef(null);
   const last = useRef('dry');
+  // Whether the dry run the card lists named a loadBearing case the card words: the delete then accepts (ADR
+  // firmware-safety-switch/0004 § 1a; review round 1, finding 4).
+  const breaking = useRef(false);
   const run = useRef(0);
   const titleRef = useRef(null);
   const controlRef = useRef(null);
@@ -120,8 +132,10 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
     const controlGone = !shownNow.current;
     if (controlGone && last.current !== 'delete' && !o.lock) { closeCard(); return; }
     toOutcome(o, controlGone);
-    if (o.kind === 'confirm') toPhase('confirm');
-    else { toPhase('failed'); setFocus('place'); }
+    if (o.kind === 'confirm') {
+      breaking.current = !!o.data && loadBearingBlock(o.data.loadBearing, {}, WORDS) !== null;
+      toPhase('confirm');
+    } else { toPhase('failed'); setFocus('place'); }
   }, [outcomeOf, after, onReadStatus, closeCard, toPhase, toOutcome]);
 
   // One dry run out at a time (useChange): a press while one is out waits for it, then sends its own; the earlier
@@ -132,6 +146,7 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
     run.current += 1;
     const mine = run.current;
     last.current = 'dry';
+    breaking.current = false;
     clearToast();
     toPhase('reading');
     toOutcome(null);
@@ -139,7 +154,7 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
       await dryOut.current; // eslint-disable-line no-await-in-loop
       if (mine !== run.current || !mounted.current) return;
     }
-    const out = sendDry({ ...inputNow.current, dryRun: true });
+    const out = sendDry({ ...inputNow.current, dryRun: true, acceptBreaking: true });
     dryOut.current = out;
     out.then(() => { if (dryOut.current === out) dryOut.current = null; });
     settle(await out, mine);
@@ -152,7 +167,7 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
     const mine = run.current;
     last.current = 'delete';
     toPhase('sending');
-    const out = sendDelete({ ...inputNow.current });
+    const out = sendDelete(breaking.current ? { ...inputNow.current, acceptBreaking: true } : { ...inputNow.current });
     delOut.current = out;
     const a = await out;
     delOut.current = null;

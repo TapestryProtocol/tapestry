@@ -17,6 +17,10 @@
  * graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 8). heldLock is never an input, so
  * no HTTP or command call can give it. Once the transaction commits, the installed-firmware reader is loaded again
  * before the rules check, so the check, and the calls after it, read the list just written (Decision 9).
+ *
+ * takeRelationships names kept relationships to bring in line, as take names kept nodes: the way a membership taken
+ * out of a concept comes back with its node (story firmware-safety-switch #4, ADR firmware-safety-switch/0004 § 5c).
+ * The answer and the note are unchanged.
  */
 
 const path = require('path');
@@ -80,12 +84,29 @@ module.exports = {
   summary: 'Install or update the built-in concepts as the instance\'s own nodes, unsigned, keeping local edits',
   description: [
     'Installs the firmware the instance carries as nodes of its own, at the addresses today\'s install gives them, under the instance\'s assistant, with no letter: nothing is signed or sent to any relay, and no guard runs. Today\'s install, POST /api/firmware/install, stays the install, signs as it writes, and only the owner can call it.',
-    'Run again, it brings each node in line with the firmware unless it was edited since it was installed: an edited node is **kept** as it is, and the answer names what differs (its JSON, its name, or a tag type such as a re-pointed b). A node today\'s install made has no record of what was installed: it is adopted when it matches, and kept when it differs. Name kept nodes in `take`, by tapestryKey or address, or pass `takeAll`, to bring them in line anyway. Graph-rule\'s items always follow the rulebook, an edit put back. A node the firmware no longer has is left as it is (`not-in-source`); a relationship the last install made that the firmware no longer makes is taken out, and nothing else is.',
+    'Run again, it brings each node in line with the firmware unless it was edited since it was installed: an edited node is **kept** as it is, and the answer names what differs (its JSON, its name, or a tag type such as a re-pointed b). A node today\'s install made has no record of what was installed: it is adopted when it matches, and kept when it differs. Name kept nodes in `take`, by tapestryKey or address, or pass `takeAll`, to bring them in line anyway. A kept relationship, such as a membership taken out, stays as it is unless `takeRelationships` names it, by its type and its two ends, or `takeAll` is passed. Graph-rule\'s items always follow the rulebook, an edit put back. A node the firmware no longer has is left as it is (`not-in-source`); a relationship the last install made that the firmware no longer makes is taken out, and nothing else is.',
     'Each node it writes records where it came from (`cameFrom`, its file) and what was installed (`installed`), which `cache get` answers. It keeps an installed-firmware graph, an element of the graph concept at `39999:<assistant>:installed-firmware`, that `lifecycle status` reads; it lists the relationships it kept apart, which no later install takes out. A node at that address without seed-firmware\'s mark is refused (`address-held`), and nothing is written. A run that changes nothing writes nothing. Then rules check runs over the firmware\'s own nodes, and reports what it finds on them. It runs the rules the install keeps a list of, named in `rulesCheck.rules`; `rulesCheck.leftOut` names each other rule that `rules check` can run, with its number and why the install leaves it out.',
   ].join('\n\n'),
   inputs: {
     version: { schema: { type: 'string', minLength: 1, maxLength: 64 }, required: false, description: 'The firmware to install: the version the instance carries (1.0.0, or its folder\'s name, v1.0.0); left out, that one' },
     take: { schema: { type: 'array', items: { type: 'string', minLength: 1, maxLength: 200 }, maxItems: MAX_TAKE }, required: false, description: `Up to ${MAX_TAKE} kept nodes to bring in line anyway, each by its tapestryKey or address (--take <ref> --take <ref>)` },
+    takeRelationships: {
+      schema: {
+        type: 'array',
+        maxItems: MAX_TAKE,
+        items: {
+          type: 'object',
+          required: ['type', 'from', 'to'],
+          properties: {
+            type: { type: 'string', minLength: 1, maxLength: 200, description: "The relationship's type, as the answer's relationships give it, such as HAS_ELEMENT" },
+            from: { type: 'string', minLength: 1, maxLength: 200, description: 'The firmware node it runs from, by its tapestryKey or address' },
+            to: { type: 'string', minLength: 1, maxLength: 200, description: 'The firmware node it runs to, by its tapestryKey or address' },
+          },
+        },
+      },
+      required: false,
+      description: `Up to ${MAX_TAKE} kept relationships to bring in line anyway, each { type, from, to }: one missing is made again, one whose properties differ is brought in line. A ref that names no relationship the firmware makes is refused not-firmware, and nothing is written. A claim a b tag makes can't be named, since the node it points to isn't firmware's: it comes back with its node's tags`,
+    },
     takeAll: { schema: { type: 'boolean' }, required: false, description: 'Bring every kept node and relationship in line' },
   },
   result: {
@@ -162,7 +183,7 @@ module.exports = {
         // The lock every concept write takes first, when the firmware's concept-header is there (Decision 10).
         await tx.run('MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n.tapestryLock = true REMOVE n.tapestryLock', { uuid: `39998:${ta}:concept-header` });
         const state = await S.readState((cypher, params) => tx.read(cypher, params), target);
-        const planned = S.plan(target, state, { take: inputs.take, takeAll: inputs.takeAll === true });
+        const planned = S.plan(target, state, { take: inputs.take, takeRelationships: inputs.takeRelationships, takeAll: inputs.takeAll === true });
         return { p: planned, wrote: planned.writes ? await S.apply(tx, target, state, planned, { caller, at }) : null };
       });
       const cacheOutOfDate = wrote ? await S.refreshCache(wrote.written) : 0;
