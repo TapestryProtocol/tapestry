@@ -43,6 +43,7 @@ function roleOf(kind) {
   if (kind === 'schema' || kind === 'empty') return WORDS.X183[5];
   if (kind === 'property') return WORDS.X183[3];
   if (kind === 'set') return WORDS.X183[4];
+  if (kind === 'concept') return OWN.headerElement;
   return OWN.kinds[kind];
 }
 

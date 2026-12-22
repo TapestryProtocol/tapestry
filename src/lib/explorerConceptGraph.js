@@ -41,7 +41,8 @@ const { byName } = require('./explorerConcept');
 const GRAPHICAL_WORDS = {
   tab: 'Graphical View',
   noSchema: 'JSON Schema: not set',
-  kinds: { primary: 'primary property', element: 'element', concept: 'concept header as an element' },
+  kinds: { primary: 'primary property', element: 'element' },
+  headerElement: 'concept header as an element',
   key: 'What each shape is',
   help: 'Drag a node to move it, or the background to move the view. Select a node or a line to read about it.',
   putBack: 'Put back',
