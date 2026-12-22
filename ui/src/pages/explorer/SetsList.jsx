@@ -130,7 +130,7 @@ export default function SetsList({
     return (
       <ChangeFailure
         answer={panel.answer}
-        title={panel.title}
+        title={panel.titleRuns || panel.title}
         sentence={panel.lock ? <LockLine sentence={panel.runs} sentOff={!!panel.lock.cameOn} /> : <Runs of={panel.runs} />}
         titleRef={change.panelTitleRef}
         ways={ways(panel, e, name)}

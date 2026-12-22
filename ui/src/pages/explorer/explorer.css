@@ -3840,7 +3840,7 @@
 .explorer .explorer-sets-no-add {
   margin: 0 0 var(--space-4);
 }
-/* The lock line (CH451) stands under CH413, before the bar and the filter, in CH413's look. */
+/* The lock line (CH451) stands under CH413 and the bar of selected sets, before the filter, in CH413's look. */
 .explorer .explorer-set-lock-line {
   margin: 0 0 var(--space-3);
   color: var(--text-muted);

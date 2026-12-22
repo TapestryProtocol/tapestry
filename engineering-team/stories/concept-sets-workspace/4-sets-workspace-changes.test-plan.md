@@ -398,3 +398,15 @@ The browser check ran on a fresh scratch stack with the fixture concept, using t
 - **Non-blocking 10.** At 1023 and 760 px, each row's "Add to a set…" (134 px) and "Move out of Indoor…" (184 px) stand on one line. Nothing scrolls sideways.
 
 Blocking 2, Blocking 4 and the other non-blocking fixes were not rechecked in the browser. Their cases pin them: WC9, WC17, WC19 to WC22, and CL15. The page's only console error is `/api/user-prefs` answering 401, since a loopback call has no session.
+
+### After review round 2's fixes (2026-12-21)
+
+Blocking 1 is ADR 0004's Amendment 2, with David's pick of the growing card. The guide's matching sentence waits in `ledger/2026-12-21-sets-guide-forming-card-exception.md` with a proposed wording. Non-blocking 5 is `ledger/2026-12-21-sets-add-offered-for-refused-elements.md`.
+
+On the fixes, round 1's 107 suites ran through the safe gate wrapper with no `ui/node_modules` linked. All passed: 1,776 cases passed, none failed, and 22 were skipped. That includes the page suite 22 of 22, the lib suite 19 of 19, and the registry check 6 with 1 skipped. Each new check failed first for its finding's reason (commit a6ffebbd2). The UI builds with vite; its CSS balances and holds 145 `:is(`, as before.
+
+The browser check ran on a fresh scratch stack with the fixture concept, using the built UI:
+- **Non-blocking 1.** At 1440 and 760 px a refused take-out of Coco out of Outdoor showed its panel. The title read "Coco is still an element of Outdoor", drawn from runs, and focus was on it.
+- **Round 1's Blocking 1, again, since `madeSet` changed.** While an add to Dogs read back, "Make the set" kept `aria-disabled="true"` and sent nothing. Once the add was in, one press sent create-set once, the new set was selected alone, and focus was on "New set".
+
+Non-blocking 3's path (the set made while another change is out) and non-blocking 4's focus rule were not rechecked in the browser. Chromium focuses a button on a click, so Safari's case can't be shown there. WC16 and WC17 pin them. The console errors are `/api/user-prefs` answering 401, since a loopback call has no session, and the refused take-out's 409.

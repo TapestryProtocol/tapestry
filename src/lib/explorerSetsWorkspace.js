@@ -626,17 +626,20 @@ function changeToast(kind, outcome, ctx) {
 const authorCut = (a) => (typeof a === 'string' && a ? `${a.slice(0, 8)}…` : null);
 
 /**
- * Decision 7 and Amendment 1: a refused change's panel, by the guide's table "Refused". → { title, sentence, ways,
- * hideControl, reread, lock }. ways [{ label, way }]: way open (the element's page), other (that concept's Sets tab,
+ * Decision 7 and Amendment 1: a refused change's panel, by the guide's table "Refused". → { title, titleRuns,
+ * sentence, runs, ways, hideControl, reread, lock }; titleRuns and runs are the title and the sentence as runs, every
+ * name as written. ways [{ label, way }]: way open (the element's page), other (that concept's Sets tab,
  * with `concept`), add-to (CH446's add), retry or details. lock { cameOn } for firmware's lock, cameOn CH340 when the
  * change went while the page read safety off, else null.
  */
 function refusalPanel(kind, outcome, ctx) {
   const name = ctx.name;
   const nv = { name, set: ctx.set };
-  const title = kind === 'take-out' ? fill(WORDS.CH436[0], nv) : kind === 'add' ? fill(WORDS.CH436[1], nv) : fill(WORDS.CH134, nv);
+  const titleWords = kind === 'take-out' ? WORDS.CH436[0] : kind === 'add' ? WORDS.CH436[1] : WORDS.CH134;
+  const title = fill(titleWords, nv);
+  const titleRuns = runsOf(titleWords, nv);
   // A sentence is its template and values, so the panel has it as a string and as runs with every name as written.
-  const panel = ([template, values = {}], ways = [], more = {}) => ({ title, sentence: fill(template, values), runs: runsOf(template, values), ways, hideControl: false, reread: false, lock: null, ...more });
+  const panel = ([template, values = {}], ways = [], more = {}) => ({ title, titleRuns, sentence: fill(template, values), runs: runsOf(template, values), ways, hideControl: false, reread: false, lock: null, ...more });
   const open = { label: fill(WORDS.CH36, { name }), way: 'open' };
   const other = () => (outcome.other && typeof outcome.other.name === 'string' ? outcome.other : null);
   const odd = () => panel([WORDS.CH54], [{ label: WORDS.CH53[0], way: 'details' }]);

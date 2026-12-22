@@ -5,7 +5,7 @@
 **Story:** `engineering-team/stories/concept-sets-workspace/4-sets-workspace-changes.md`
 **Amends:**
 - `engineering-team/decisions/graph-operations-first-slice/0022-add-to-concept-and-remove-from-concept.md` (the answer of `graph remove-from-concept`) and `engineering-team/decisions/concept-sets-workspace/0001-remove-from-concept-dry-run.md` Decision 4 (its dry run's answer): both answers gain `sections` (Decision 2). No other field, refusal or step changes.
-- `engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md` Decision 3: the reads hook gains a quiet refresh and keeps `addRefused` (Decision 3). Decision 6: the list's rows, the set tag and the tree card gain the change controls (Decisions 4 to 9).
+- `engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md` Decision 3: the reads hook gains a quiet refresh and keeps `addRefused` (Decision 3). Decision 6: the list's rows, the set tag and the tree card gain the change controls (Decisions 4 to 9). Decision 10: while the form of a new set is open, the tree card grows to hold it (Amendment 2).
 
 ## Context
 
@@ -277,6 +277,24 @@ Test Design found that CH444, CH445 and CH447 need a concept's name that no refu
 - Each refusal's `when` text in its declaration says it names the concept as `other`.
 - `explorerChange.answerOf` already keeps `other` for any code, so the Explorer side reads it with no change to `explorerChange.js`. `refusalPanel` fills CH444's and CH445's `{other}`, and CH447's `{concept}`, from `outcome.other.name`.
 - A third departure from the story's "four operations that already exist": two operation files gain one refusal field each. Neither is in A12.15.d's plan.
+
+### Amendment 2 — What review round 1's fixes changed (the layout chosen by David at review round 2, 2026-12-21; the rest for him to ratify at the next gate)
+
+Review round 1's fixes changed six things this ADR had not decided. Review round 2 asked that they be recorded here (`engineering-team/reviews/concept-sets-workspace/4-sets-workspace-changes.md`, round 2, Blocking 1). For the layout, David chose to keep the growing card over the form scrolling in the tree's box.
+
+- **The form of a new set grows the tree card (Decision 9; ADR 0003 Decision 10).**
+  - While the form is open, the tree card takes `.explorer-set-forming`, with `height: auto` and `overflow: visible` at every width. The form and its "Put it directly in" chooser then show whole, and the page scrolls to them.
+  - The outline keeps a scroll box of its own, 352 px at most, as it has under 1024 px.
+  - When the form closes, the card is back at the window's height. Only while the form is open does this depart from ADR 0003 Decision 10 and the guide's "A concept's sets workspace (A12.16)", which keep each card at the window's height in its own scroll box.
+  - The guide's sentence on the cards (line 4035) needs the same exception from the design side. Engineering does not write into `product-team/`, so a ledger row holds it (`ledger/2026-12-21-sets-guide-forming-card-exception.md`).
+- **`gone` empties once the reads are in (Decisions 7 and 8).** Decision 8's call becomes `refreshAll(['sets', 'elements', 'links']).finally(() => gone.clear())`, so a control a refusal hid stays hidden until the reads say whether its lock still holds. Decision 7's "when the safety switch moves" reads "once the reads that follow the switch are in".
+- **A change starting closes any open chooser (Decision 4).** As a change or the form's call starts, the controller announces itself on `src/lib/explorerFloating.js`, so a chooser open on another row closes. That module already keeps one floating thing open at a time.
+- **"Make the set" is held while another change goes (Decision 4, Departure 2).**
+  - `ChangeForm.jsx`, which eleven forms share, gains `held` (default false). The filled button takes `aria-disabled="true"` and keeps its label and its focus, and neither it nor the form's submit does anything. Cancel and the inputs stay open.
+  - Only the workspace's NewSetForm passes it, while a change other than its own call goes.
+  - `ChangeForm.jsx` joins the files this story changes. It is not in A12.15.d's plan.
+- **A set made while another change is out (Decision 9).** This happens when the form was folded away while its call went and another change started. The new set does not take over that change. The workspace reads sets, elements and links again, then selects the new set alone.
+- **Focus when a panel or card goes with its row (Decisions 7 and 9).** If focus was inside what stands under the row when the read that drops the row was drawn, focus moves to the list's title (`tabIndex -1`). Otherwise it stays where it is, as after a click that takes no focus.
 
 ### States the story leaves open, decided here
 

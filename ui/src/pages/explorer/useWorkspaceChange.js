@@ -24,13 +24,14 @@ import { useTrailLinks } from './useTrail';
  * and focus moves: to the control that started it while it still shows, else the row's name, else the list's title
  * (Decision 9). A refusal shows its panel (explorerSetsWorkspace.refusalPanel) under the element's row, its title
  * focused; a refusal that hides its control puts the membership in `gone` (a Map of goneKey to the refusal's code). The
- * panel goes when the next change starts or its element leaves the result (`keepIn`); a panel or card that goes as its
- * element leaves takes focus with it to the list's title, unless focus had moved elsewhere. No call sends tolerate or
- * ruling. When the safety switch moves, the three reads come back, then `gone` empties.
+ * panel goes when the next change starts or its element leaves the result (`keepIn`). When a panel or card goes as its
+ * element leaves, focus moves to the list's title if focus was on an element as that read was drawn and the commit took
+ * it; focus on the page's body (a click that takes no focus, as Safari's) or on what stays is left be. No call sends
+ * tolerate or ruling. When the safety switch moves, the three reads come back, then `gone` empties.
  *
  * A change starting closes any open chooser (src/lib/explorerFloating.js: one floating thing at a time). The form of a
- * new set is the change while its call goes (`formSending`), and `madeSet` reads back after it, unless another change
- * is out (review round 1 of the story, Blocking 1 and non-blocking 9).
+ * new set is the change while its call goes (`formSending`), and `madeSet` reads back after it. A set made while another
+ * change is out reads the three again and is selected, without taking that change over (ADR Amendment 2).
  *
  * `focusTarget({ elementKey, control, setKey })` says, from the latest reads, what still shows: control, name or
  * title. `refFor(id)` gives a control's ref by its id (controlId), `titleRef` the list's title and `panelTitleRef` the
@@ -46,12 +47,11 @@ const BUSY = ['dry', 'sending', 'reading'];
 export const controlId = (elementKey, control, setKey) => (control === 'x' ? `${elementKey}|x|${setKey}` : `${elementKey}|${control}`);
 // The element's author names the letter of an author claim (CH439), which move-element's refusal does not carry.
 const elementOf = (e) => ({ tapestryKey: e.tapestryKey, name: e.name || WORDS.X84, author: typeof e.author === 'string' ? e.author : null });
-/** Focus is on the page's body, or under a row (a panel or a card), so a panel or card that goes takes it along. */
-const focusUnderRow = () => {
+/** Whether focus is on an element now, not on the page's body or nowhere. */
+const focusOnElement = () => {
   const d = typeof document !== 'undefined' ? document : null;
   const a = d ? d.activeElement : null;
-  if (!a || a === d.body) return true;
-  return typeof a.closest === 'function' && !!a.closest('.explorer-set-list-under');
+  return !!a && a !== d.body;
 };
 
 export default function useWorkspaceChange({ conceptKey, conceptName, index, refreshAll, onReadStatus, focusTarget }) {
@@ -70,6 +70,9 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
   const changeRef = useRef(null);
   const panelNow = useRef(null);
   panelNow.current = panel;
+  // Read as each render is drawn, before its commit can take the focused element away (keepIn).
+  const focusAtDraw = useRef(false);
+  focusAtDraw.current = focusOnElement();
   const busyRef = useRef(false);
   const again = useRef(null);
   const titleRef = useRef(null);
@@ -209,7 +212,7 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
     const cardGoes = !!(c && c.phase === 'confirm' && !has(c.element.tapestryKey));
     if (panelGoes) setPanel(null);
     if (cardGoes) { busyRef.current = false; changeRef.current = null; setChange(null); }
-    if ((panelGoes || cardGoes) && focusUnderRow()) setToTitle((n) => n + 1);
+    if ((panelGoes || cardGoes) && focusAtDraw.current && !focusOnElement()) setToTitle((n) => n + 1);
   }, []);
 
   // The form of a new set is the workspace's change while its call goes, and while the reads come back after it.
@@ -229,10 +232,14 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
     }
   }, []);
   const madeSet = async (go) => {
-    // Another change is out (the form's call went before it, as when the tree folded the form away): it reads back
-    // itself, so the new set is only selected.
+    // Another change is out (the form's call went before it, as when the tree folded the form away). It stays that
+    // change: the three are read again, so the index and the places hold the new set, then it is selected.
     const c = changeRef.current;
-    if (busyRef.current && !(c && c.kind === 'new-set')) { go(); return; }
+    if (busyRef.current && !(c && c.kind === 'new-set')) {
+      await Promise.resolve(now.current.refreshAll(['sets', 'elements', 'links'])).catch(() => {});
+      go();
+      return;
+    }
     busyRef.current = true;
     put({ kind: 'new-set', phase: 'reading' });
     await now.current.refreshAll(['sets', 'elements', 'links']);
