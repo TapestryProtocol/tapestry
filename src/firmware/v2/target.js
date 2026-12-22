@@ -3,7 +3,7 @@
  * What lifecycle seed-warp and load-weft write for a warp and its wefts woven together (./fibercode.js): each of their
  * nodes as a node of the app's, and each triple as a link.
  *
- *   buildTarget({ woven, ta, held, only, described, named, schemas })  { nodes: [{ key, weft, uuid, kind, labels, contents, tags }],
+ *   buildTarget({ woven, ta, held, only, described, named, schemas, values })  { nodes: [{ key, weft, uuid, kind, labels, contents, tags }],
  *                               links: [{ from, by, type, to, weft }] }, from, by and to being keys, weft the file's name or null
  *                               held is a Map from the key of each node the graph holds already to its address, and only
  *                               the Set of keys to answer nodes for; links are answered for every triple
@@ -11,7 +11,9 @@
  *                               Map from a key to the contents a concept had when it was first loaded, whose slug and key
  *                               it keeps, since its elements' sections are filed under them; schemas, a Map from a key to its
  *                               schema, from a text file: a field's own, or the object's on a concept's JSON schema node.
- *                               They are put together into the concept's one JSON schema (fieldsUnder)
+ *                               They are put together into the concept's one JSON schema (fieldsUnder); values, a Map from a
+ *                               thing's key to its fields' values, from a text file. Each goes into the section of every
+ *                               concept it is in whose schema has the field; homeless lists the fields none has
  *   nameOf(contents)            what the app calls a node: its name, or its sym where the file gives it no name, as fibercode's
  *                               ops weft does for the blanks of an operation; null with neither
  *   CONTENTS                    the node properties that hold a node's contents, word for word
@@ -88,7 +90,7 @@ function fieldsUnder({ S, of, schemas, described, below }, top, above = []) {
 }
 const definitionOf = ({ piece, kids }) => (kids.length ? { ...piece, properties: Object.fromEntries(kids.map((k) => [k.field, definitionOf(k)])) } : piece);
 
-function buildTarget({ woven, ta, held = new Map(), only = null, described = new Map(), named = new Map(), schemas = new Map() }) {
+function buildTarget({ woven, ta, held = new Map(), only = null, described = new Map(), named = new Map(), schemas = new Map(), values = new Map() }) {
   const K = require('../../operations/catalog/graph/_concepts');
   const { KERNEL } = require('../../lib/installedFirmware');
   const nodes = new Map(woven.nodes.map((n) => [n.key, n.contents]));
@@ -149,6 +151,7 @@ function buildTarget({ woven, ta, held = new Map(), only = null, described = new
       Object.assign(section.properties, properties);
       Object.assign(section, rest, { required: Array.isArray(required) ? [...required] : [...section.required] });
       for (const f of fields) section.properties[f.field] = definitionOf(f);
+      c.fields = new Set(Object.keys(section.properties));
     }
   }
 
@@ -187,6 +190,12 @@ function buildTarget({ woven, ta, held = new Map(), only = null, described = new
       if (reached.includes(N.PROPERTY)) sections.push('property');
       for (const section of sections.length ? sections : ['word']) json[section].description = says;
     }
+    const homeless = [];
+    for (const [field, value] of Object.entries(values.get(n) || {})) {
+      const homes = base ? [] : reached.map((x) => concepts.get(x)).filter((x) => x.fields && x.fields.has(field));
+      if (!homes.length) homeless.push(field);
+      for (const { key } of homes) json[key][field] = value;
+    }
     const labels = base ? [...base.labels] : ['ListItem'];
     if (!base && S.sets.has(n)) labels.push('Set');
     if (!base && reached.includes(N.PROPERTY)) labels.push('Property');
@@ -201,7 +210,7 @@ function buildTarget({ woven, ta, held = new Map(), only = null, described = new
       const direct = [...S.directly.get(n)].filter((x) => x !== N.WORD);
       tags = [['d', d], ['name', nameOf(c)], ...(direct.length ? direct : reached).map((x) => ['z', concepts.get(x).header]), ...(tells ? [['description', says]] : []), ...(place ? [['type', json.property.type]] : []), ['json', JSON.stringify(json)]];
     }
-    out.push({ key: n, weft: weftOf.get(n), uuid, kind: base ? base.kind : 39999, labels, contents: c, tags, json, says, fromText: fromText.has(n) });
+    out.push({ key: n, weft: weftOf.get(n), uuid, kind: base ? base.kind : 39999, labels, contents: c, tags, json, says, fromText: fromText.has(n), homeless });
   }
   const seen = new Set();
   const twice = out.filter((x) => seen.size === seen.add(x.uuid).size);

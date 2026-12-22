@@ -16,6 +16,9 @@
  * one JSON schema (ADR fibercode-v2/0007). A thing here already that doesn't fit it stays as it is, and the load goes
  * through: graph list-misfits names it. A field that isn't given a schema is left out of the concept's.
  *
+ * The text file may give a thing its fields' values too, under the key fields (ADR fibercode-v2/0009). A value that names
+ * a node is tapestry:<key>, the form the app keeps one in.
+ *
  * A newer version of a weft already loaded adds its new nodes and links to the ones here. A label or a description it
  * changes is changed here too, unless someone edited it here (_renew.js): that stays, and changesKept counts it. And what was deleted here since isn't put back: a new link to it is left out
  * (skipped counts those).
@@ -124,27 +127,56 @@ async function readWeft(text, warp, loaded, made) {
   return { file, was };
 }
 
-/** Its text file, judged against it: { described: Map(key → description), schemas: Map(key → schema) }. */
+/** Its text file, judged against it: { described: Map(key → description), schemas: Map(key → schema), values: Map(key → fields) }. */
 async function saidBy(name, text, textFile, file) {
   const fibercode = require('../../../firmware/v2/fibercode');
   if (!textFile) {
     if (file.weft.text) throw no(NO_TEXT, `${name} ${file.weft.version} comes with a text file, which holds its descriptions. Send both: the .weft, then the .text.`);
-    return { described: new Map(), schemas: new Map() };
+    return { described: new Map(), schemas: new Map(), values: new Map() };
   }
   const why = await orRefuse(() => fibercode.checkText(text, textFile), WRONG_TEXT, "Its text file isn't canonical");
   if (why.length) throw no(WRONG_TEXT, `The text file doesn't belong to this ${name}: ${why.join('; ')}.`);
   const out = new Map();
   const schemas = new Map();
-  for (const [n, { description, schema }] of (await fibercode.readText(textFile)).nodes) {
+  const values = new Map();
+  for (const [n, { description, schema, fields }] of (await fibercode.readText(textFile)).nodes) {
     if (schema !== undefined) {
       if (schema === null || typeof schema !== 'object' || Array.isArray(schema)) throw no(WRONG_TEXT, `Its text file gives node ${n} a schema that isn't an object.`);
       schemas.set(`${name}#${n}`, schema);
+    }
+    if (fields !== undefined) {
+      if (fields === null || typeof fields !== 'object' || Array.isArray(fields) || !Object.keys(fields).length) throw no(WRONG_TEXT, `Its text file gives node ${n} fields that aren't an object of values.`);
+      const said = ['name', 'slug', 'description'].filter((k) => Object.hasOwn(fields, k));
+      if (said.length) throw no(WRONG_TEXT, `Its text file gives node ${n} ${said.join(' and ')} among its fields. A name and a slug are the node's own, in the .weft, and a description has its own key.`);
+      values.set(`${name}#${n}`, fields);
     }
     if (description === undefined) continue;
     if (typeof description !== 'string' || !description.trim() || description.length > MAX_DESCRIPTION) throw no(WRONG_TEXT, `Its text file gives node ${n} a description that isn't words, up to ${MAX_DESCRIPTION} characters.`);
     out.set(`${name}#${n}`, description.trim());
   }
-  return { described: out, schemas };
+  return { described: out, schemas, values };
+}
+
+/** Each tapestry:<key> among a thing's values, however deep. */
+function namedIn(value) {
+  if (typeof value === 'string') return [require('../graph/_enumerations').refOf(value)].filter(Boolean);
+  return value !== null && typeof value === 'object' ? Object.values(value).flatMap(namedIn) : [];
+}
+
+/**
+ * The values its text file gives things, judged: each names a field of a concept the thing is in, and a node it names is
+ * the warp's, this weft's or one of a weft beneath it, never of another that happens to be loaded. Whether a value fits
+ * the field is for list-misfits.
+ */
+function judgeValues(nodes, { values, files, name, known }) {
+  const stray = nodes.filter((n) => n.homeless.length && values.has(n.key)).map((n) => `${n.key} has ${n.homeless.join(' and ')}`);
+  if (stray.length) throw no(WRONG_TEXT, `Its text file gives values for fields that no concept of the thing has with a schema: ${some(stray)}.`);
+  const under = new Set();
+  const walk = (w) => { if (!under.has(w)) { under.add(w); for (const [b] of files.get(w).weft.beneath) walk(b); } };
+  walk(name);
+  const lost = nodes.filter((n) => values.has(n.key)).flatMap((n) => namedIn(values.get(n.key))
+    .filter((k) => !known.has(k) || (k.includes('#') && !under.has(k.slice(0, k.indexOf('#'))))).map((k) => `${n.key} names ${k}`));
+  if (lost.length) throw no(WRONG_TEXT, `Its text file has values that name no node of ${name} or of what it sits on: ${some(lost)}.`);
 }
 
 /** Each JSON schema the text files give something, judged as graph set-schema judges one. */
@@ -220,7 +252,7 @@ async function planLoad(read, body) {
   const loaded = new Map((await W.loadedWefts(read)).map((w) => [w.name, w]));
   const { file, was } = await readWeft(text, warp, loaded, [...(await W.tapestryWefts(read)).values()]);
   const { name } = file.weft;
-  const { described, schemas } = await saidBy(name, text, textFile, file);
+  const { described, schemas, values } = await saidBy(name, text, textFile, file);
 
   // What it adds to the whole concept graph: the weave with it, less the weave as it is.
   const now = [...loaded.values()].map((w) => w.text);
@@ -278,12 +310,14 @@ async function planLoad(read, body) {
   // A weft may add a field to a concept of another, so each concept's schema is put together from every file's.
   const texts = [];
   for (const w of loaded.values()) if (w.textFile) texts.push([w.name, await saidBy(w.name, w.text, w.textFile, w.name === name ? older : files.get(w.name))]);
-  const join = (list) => ({ described: new Map(list.flatMap(([, x]) => [...x.described])), schemas: new Map(list.flatMap(([, x]) => [...x.schemas])) });
+  const join = (list) => ({ described: new Map(list.flatMap(([, x]) => [...x.described])), schemas: new Map(list.flatMap(([, x]) => [...x.schemas])), values: new Map(list.flatMap(([, x]) => [...x.values])) });
   const wasSaid = join(texts);
-  const nowSaid = join([...texts.filter(([w]) => w !== name), [name, { described, schemas }]]);
+  const nowSaid = join([...texts.filter(([w]) => w !== name), [name, { described, schemas, values }]]);
   const build = (of, only, says) => buildTarget({ woven: { nodes: of.nodes, triples: of.triples }, ta, held: address, only, ...says, named }).nodes;
   const target = { nodes: build(woven, added, nowSaid) };
   judgeSchemas(target.nodes);
+  const judged = { values, files, name, known: contents };
+  judgeValues(target.nodes, judged);
   // What it says of this weft's nodes here already, against what the version before said.
   let renewed = { changes: [], kept: 0 };
   const kept = new Set([...(was ? woven.nodes.filter((n) => n.weft === name).map((n) => n.key) : []), ...triples.filter((t) => t.b === NUMBERS.MEMBER).map((t) => t.c)].filter((k) => had.has(k)));
@@ -294,6 +328,7 @@ async function planLoad(read, body) {
     });
     const after = build({ ...woven, nodes: alike }, kept, nowSaid);
     judgeSchemas(after);
+    judgeValues(after, judged);
     renewed = await require('./_renew').changesOf(read, { before: build(before, kept, wasSaid), after });
   }
 
