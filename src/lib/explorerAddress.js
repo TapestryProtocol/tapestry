@@ -10,10 +10,21 @@
  *   FINDINGS_PATH        the Findings tab, of the whole graph alone: /explorer/findings
  *   WEFTS_PATH           the Wefts tab, of the whole graph alone: /explorer/wefts
  *   SETUP_PATH           the Set up page of a first install: /explorer/setup
+ *   pictureChoiceOf(search)  the Picture tab's picture: headers for picture=headers, else supersets
+ *   picturePath(graphKey, choice)  the Picture tab's address, with graph when a tapestry is in view and picture=headers
+ *                        for "Concept headers only" (ADR tapestry-explorer-concept-headers-only/0001 Decision 5)
  *   TABS                 a concept page's tabs, in order: overview, elements, sets, properties, core, relationships
  *   conceptPath(key, tab)  /explorer/concept/{key} for overview (or no tab), /explorer/concept/{key}/{tab} for the rest
  *   tabOf(segment)       the tab an address's last segment names: overview for none, the tab for any other entry of
  *                        TABS, null for anything else
+ *   SETS_VIEWS           the Sets tab's views, in order: tree (the default) and table (ADR concept-sets-workspace/0003
+ *                        Decision 2)
+ *   setsViewOf(search)   table for view=table, tree for anything else
+ *   setsSelectionOf(search)  the select parameter's tokens, split on ".", in order: a set's tapestryKey each, or none
+ *                        for the no-set row; an empty list for no select
+ *   setsPath(key, { view, select }, search)  the Sets tab's address: view=table for Table and no view for Tree; select
+ *                        the tokens joined by ".", and none for the superset's selection (an empty list). Both are
+ *                        written where they stood in search, and every other parameter of search is kept in its place
  *   NODE_PATH            a word's page: /explorer/node
  *   nodePath(key, from)  /explorer/node/{key}, then ?from={from} when from, the key of the concept the word is seen
  *                        from, is a nonempty string
@@ -40,7 +51,8 @@
  *
  * Advanced (ADR tapestry-explorer-nodes/0004 Decision 1). A node's Advanced keeps the node's own path and adds the
  * parameter advanced={tab}, so the routes, the address guard and the trail read it as the node's page.
- *   ADVANCED_TABS        Advanced's tabs: properties ("Neo4j properties") and stored ("Stored JSON")
+ *   ADVANCED_TABS        Advanced's tabs: properties ("Neo4j properties"), stored ("Stored JSON") and reduction
+ *                        ("Node reduction", a word's readiness checklist; story node-reduction #1)
  *   advancedOf(search)   null when the query has no advanced parameter; its value when that is one of ADVANCED_TABS;
  *                        otherwise ADVANCED_TABS[0], so an address the Explorer cannot read opens what it names first
  *
@@ -77,7 +89,7 @@ const CONCEPT_PATH = '/explorer/concept';
 const TABS = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures'];
 const NODE_PATH = '/explorer/node';
 const NODE_TABS = ['overview', 'relationships'];
-const ADVANCED_TABS = ['properties', 'stored'];
+const ADVANCED_TABS = ['properties', 'stored', 'reduction'];
 const CONCEPT_PICTURES = ['main', 'property-tree', 'set-tree'];
 
 function pictureViewOf(search) {
@@ -126,7 +138,17 @@ function withGraph(url, graphKey) {
 
 const conceptsPath = (graphKey = null) => withGraph(CONCEPTS_PATH, graphKey);
 const nodesPath = (graphKey = null) => withGraph(NODES_PATH, graphKey);
-const picturePath = (graphKey = null) => withGraph(PICTURE_PATH, graphKey);
+// The Picture tab's two pictures (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): picture=headers opens
+// "Concept headers only"; an address with no picture, or another, opens "Concepts with their supersets".
+const PICTURE_CHOICES = ['supersets', 'headers'];
+function pictureChoiceOf(search) {
+  return new URLSearchParams(search || '').get('picture') === 'headers' ? 'headers' : 'supersets';
+}
+function picturePath(graphKey = null, choice = 'supersets') {
+  const base = withGraph(PICTURE_PATH, graphKey);
+  if (choice !== 'headers') return base;
+  return `${base}${base.includes('?') ? '&' : '?'}picture=headers`;
+}
 
 function searchPath(q, page = 1, graphKey = null) {
   const params = new URLSearchParams();
@@ -140,6 +162,32 @@ function searchPath(q, page = 1, graphKey = null) {
 
 // A key stands in the address as it is, but a weft node's #, which would begin a fragment.
 const inAddress = (key) => String(key).replace(/#/g, '%23');
+
+const SETS_VIEWS = ['tree', 'table'];
+function setsViewOf(search) {
+  return new URLSearchParams(search || '').get('view') === 'table' ? 'table' : 'tree';
+}
+function setsSelectionOf(search) {
+  const value = new URLSearchParams(search || '').get('select');
+  return value ? value.split('.').filter(Boolean) : [];
+}
+function setsPath(key, { view = 'tree', select = [] } = {}, search = '') {
+  const want = { view: view === 'table' ? 'table' : null, select: select && select.length ? select.join('.') : null };
+  const written = { view: false, select: false };
+  const pairs = [];
+  for (const [k, v] of new URLSearchParams(search || '')) {
+    if (k === 'view' || k === 'select') {
+      if (want[k] !== null && !written[k]) pairs.push([k, want[k]]);
+      written[k] = true;
+    } else {
+      pairs.push([k, v]);
+    }
+  }
+  for (const k of ['view', 'select']) if (want[k] !== null && !written[k]) pairs.push([k, want[k]]);
+  const qs = new URLSearchParams(pairs).toString();
+  const base = conceptPath(key, 'sets');
+  return qs ? `${base}?${qs}` : base;
+}
 
 function conceptPath(key, tab) {
   const base = `${CONCEPT_PATH}/${inAddress(key)}`;
@@ -221,7 +269,7 @@ function pageOf(pathname, search) {
   if (segs[0] !== 'explorer') return page;
   if (segs.length === 2 && segs[1] === 'concepts') return { ...page, kind: 'concepts' };
   if (segs.length === 2 && segs[1] === 'nodes') return { ...page, kind: 'nodes' };
-  if (segs.length === 2 && segs[1] === 'picture') return { ...page, kind: 'picture' };
+  if (segs.length === 2 && segs[1] === 'picture') return { ...page, kind: 'picture', picture: pictureChoiceOf(search) };
   if (segs.length === 2 && segs[1] === 'search') {
     const rawPage = Number(params.get('page'));
     return {
@@ -323,4 +371,4 @@ function nodeAddressOf(pathname) {
   return { form: 'none', held };
 }
 
-module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, FINDINGS_PATH, WEFTS_PATH, SETUP_PATH, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, SETS_VIEWS, setsViewOf, setsSelectionOf, setsPath, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, PICTURE_CHOICES, pictureChoiceOf, FINDINGS_PATH, WEFTS_PATH, SETUP_PATH, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, TABLE_STEPS, readRoute, writeRoute, pageOf };

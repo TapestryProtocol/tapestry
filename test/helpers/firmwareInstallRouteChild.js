@@ -20,6 +20,11 @@
  * The stand-ins: src/firmware/install.js (records each call of handleFirmwareInstall and createInternalBridge, and
  * returns a marker; the real file never runs), and those test/helpers/saveSchemaChild.js uses for the driver, the
  * assistant's keys and the store. Nothing is launched and nothing leaves the process.
+ *
+ * Since story firmware-safety-switch #1 (ADR firmware-safety-switch/0001 Decision 2) the route reads the firmware edits
+ * before it hands on, and refuses when it can't read them. src/operations/catalog/lifecycle/_edits.js is stood in for
+ * with one that answers no edits, as test/helpers/firmwareInstallListChild.js does, so each case here is still a graph
+ * with nothing edited and the route hands on as it did.
  */
 
 const path = require('path');
@@ -88,6 +93,9 @@ async function main() {
   stubModule(require.resolve(path.join(ROOT, 'src/utils/assistantKeys')), {
     getOwnerAssistantKeys: async () => ({ privkey: '11'.repeat(32), pubkey: 'dd'.repeat(32) }),
     getOwnerAssistantPubkey: () => 'dd'.repeat(32),
+  });
+  stubModule(path.join(ROOT, 'src/operations/catalog/lifecycle/_edits.js'), {
+    readFirmwareEdits: async () => ({ count: 0, nodes: 0, relationships: 0, first: [], more: 0 }),
   });
   const cache = new Map();
   stubModule(require.resolve(path.join(ROOT, 'src/lib/tapestry-store')), {

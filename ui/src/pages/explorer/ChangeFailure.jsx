@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { lockSentence } from '@tapestry/explorerSafety';
 import { FINDINGS, WORDS, fill, within } from '@tapestry/explorerWords';
 import { Button } from './ds/Button';
 import BrokenEnds from './BrokenEnds';
+import LockLine from './LockLine';
+import { Runs, boldWords } from './Runs';
 
 /**
  * What a change that did not happen shows (story tapestry-explorer-change #4, AC5 and AC7; ADR
@@ -44,22 +47,13 @@ import BrokenEnds from './BrokenEnds';
  * tapestry-explorer-change #20; ADR tapestry-explorer-change/0020 Decision 8).
  * `off` holds "Try again" aria-disabled while the call it sent is out, so a reader hears that it is going and focus stays
  * on it (story tapestry-explorer-change #10, review 1); the caller still ignores the press. Off by default.
+ *
+ * A firmware lock (story firmware-safety-switch #3, review round 1; ADR firmware-safety-switch/0003 § 5's table): a
+ * refusal useChange marked with `lock` for firmware-node or firmware-concept, given no `sentence`, takes CH339 in a
+ * LockLine in CH54's place, filled with `name` and `concept`, with CH340 when `lock.sentOff`; no CH53 and no "Try again".
  */
 
-/**
- * Runs of words ({ text, bold, mono }, explorerChange.fillRuns), each bold run in strong and each mono run in code: a
- * relationship's type stands in mono wherever its words name it (story tapestry-explorer-change #8; ADR
- * tapestry-explorer-change/0008 Decision 9).
- */
-export function Runs({ of }) {
-  return (of || []).map((r, i) => {
-    const t = r.mono ? <code className="mono">{r.text}</code> : r.text;
-    return r.bold ? <strong key={i}>{t}</strong> : <span key={i}>{t}</span>;
-  });
-}
-
-/** A string's words with its bold marks as strong, nothing filled: a line built by rule may hold any text. */
-export const boldWords = (s) => String(s).split('**').map((text, i) => (i % 2 === 1 ? <strong key={i}>{text}</strong> : <span key={i}>{text}</span>));
+export { Runs, boldWords };
 
 /** "Show the technical details" (CH53): opens `detail` in mono, and reads "Hide the technical details" while open. */
 export function TechnicalDetails({ detail }) {
@@ -94,6 +88,9 @@ export function ProblemLines({ id, lines, tail = null }) {
   );
 }
 
+// The codes ADR firmware-safety-switch/0003 § 5's table gives ChangeFailure: CH339's two forms.
+const LOCKS = ['firmware-node', 'firmware-concept'];
+
 export default function ChangeFailure({ answer, concept, name, count, panelLines, onTryAgain, fieldsWords = null, title = WORDS.CH43, sentence: given = null, action = null, ways = null, titleRef = null, children = null, onSaveAnyway = null, off = false }) {
   if (!answer) return null;
   let sentence = null;
@@ -116,6 +113,8 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
   } else if (answer.kind === 'unreached') {
     sentence = WORDS.CH52[0];
     more = <Button variant="secondary" type="button" aria-disabled={off || undefined} onClick={onTryAgain}>{WORDS.X33}</Button>;
+  } else if (answer.lock && LOCKS.includes(answer.lock.code)) {
+    sentence = <LockLine sentence={lockSentence(answer.lock.code, null, { name, concept }, WORDS)} sentOff={answer.lock.sentOff} />;
   } else {
     sentence = WORDS.CH54;
     more = <TechnicalDetails detail={answer.code || 'unknown'} />;

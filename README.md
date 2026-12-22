@@ -255,6 +255,7 @@ Tapestry can be operated by AI agents (e.g., under [OpenClaw](https://github.com
 
 1. **The `tapestry` CLI in this repo, [`clients/cli`](clients/cli/README.md)**: signs in with the agent's own nostr key and calls the instance's graph operations; install it as its README says
 2. **Its skill, [`clients/cli/skill/SKILL.md`](clients/cli/skill/SKILL.md)**: tells the agent which operation fits which job, and how to read answers and refusals
+3. **The MCP server, [`clients/mcp`](clients/mcp/README.md)**: exposes the instance's operations over MCP stdio for MCP-capable assistants, reusing the CLI's library and generating instructions from the skill
 
 The agent signs in with its own key, and the instance's owner makes that key an admin.
 

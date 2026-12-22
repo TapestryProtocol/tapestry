@@ -35,13 +35,15 @@
  * central check with the headers the CLI sent, from a loopback peer. Absent or true, the header is added as before.
  *
  * Every request the instance receives is appended to spec.recordFile as one JSON line:
- *   { method, path, url, headers: { cookie, 'user-agent', 'content-type', accept }, body }
+ *   { method, path, url, headers: { cookie, authorization, 'user-agent', 'content-type', accept }, body }
  *
  * A second loopback port takes the suite's own controls, which the CLI never sees:
  *   POST /forget          drop every session, as an instance does when its sign-ins expire or its store is lost
  *   POST /forget-always   ?on=1|0: drop every session before each call under /api/tapestry/, so a sign-in completes
  *                         but never sticks
  *   GET  /runs            how many times each fixture operation ran (globalThis.__opsRuns)
+ *   POST /hide            ?op=<group name>&on=1|0: leave that operation out of GET /api/tapestry/operations, or put it
+ *                         back, as an instance whose list changes while a client stays connected (mcp-server #1)
  *
  * spec.mode 'html' answers every request with an HTML page, and 'redirect' with a 302 to spec.redirectTo: stand-ins
  * for something that isn't a Tapestry instance.
@@ -69,13 +71,14 @@ function record(req) {
     method: req.method,
     path: req.path,
     url: req.originalUrl,
-    headers: { cookie: h.cookie || null, 'user-agent': h['user-agent'] || null, 'content-type': h['content-type'] || null, accept: h.accept || null },
+    headers: { cookie: h.cookie || null, authorization: h.authorization || null, 'user-agent': h['user-agent'] || null, 'content-type': h['content-type'] || null, accept: h.accept || null },
     body: req.body === undefined ? null : req.body,
   };
   fs.appendFileSync(spec.recordFile, `${JSON.stringify(line)}\n`);
 }
 
 let forgetAlways = false;
+const hidden = new Set();
 
 async function main() {
   const express = fromRoot('express');
@@ -150,6 +153,16 @@ async function main() {
     if (spec.strfry) require(path.join(__dirname, 'relayFake.js')).installStrfry({ root: ROOT, file: spec.strfry });
     // Story dlist-watchlist #4: graph adopt's rank reads, before the catalog loads.
     if (spec.rankFake) require(path.join(__dirname, 'rankFake.js')).install({ root: ROOT, file: spec.rankFake });
+    // POST /hide on the control port: the list as the real handler answers it, less the hidden operations.
+    app.get('/api/tapestry/operations', (req, res, next) => {
+      if (!hidden.size) return next();
+      const send = res.json.bind(res);
+      res.json = (body) => {
+        const ops = body && body.data && Array.isArray(body.data.operations) ? body.data.operations : null;
+        return send(ops ? { ...body, data: { ...body.data, operations: ops.filter((o) => !hidden.has(`${o.group} ${o.name}`)) } } : body);
+      };
+      return next();
+    });
     registerOperationRoutes(app, { dir: spec.catalogDir });
   }
 
@@ -161,6 +174,11 @@ async function main() {
     if (req.method === 'POST' && url.pathname === '/forget') return store.clear(() => done({ forgotten: true }));
     if (req.method === 'POST' && url.pathname === '/forget-always') { forgetAlways = url.searchParams.get('on') === '1'; return done({ forgetAlways }); }
     if (req.method === 'GET' && url.pathname === '/runs') return done(globalThis.__opsRuns || {});
+    if (req.method === 'POST' && url.pathname === '/hide') {
+      const op = url.searchParams.get('op') || '';
+      if (url.searchParams.get('on') === '1') hidden.add(op); else hidden.delete(op);
+      return done({ hidden: [...hidden] });
+    }
     res.writeHead(404); return res.end();
   });
   await new Promise((resolve) => control.listen(0, '127.0.0.1', resolve));

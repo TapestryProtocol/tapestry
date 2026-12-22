@@ -180,6 +180,10 @@ The agent signs in with its own key. It gives that key's npub to the instance's 
 
 [`clients/cli/skill/SKILL.md`](../clients/cli/skill/SKILL.md) teaches the agent the CLI: its key, being made an admin, where to start, which operation fits which job, and how to read answers and refusals. The CLI's README says how to link the skill's folder into an agent's skills.
 
+### The MCP server
+
+[`clients/mcp`](../clients/mcp/README.md) exposes the instance's operations over MCP stdio for MCP-capable assistants, reusing `clients/cli`'s library and generating instructions from the skill.
+
 ## Next steps
 
 - [Architecture Guide](ARCHITECTURE.md) — understand the system design

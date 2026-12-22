@@ -9,7 +9,9 @@
  *
  *   - load(file): the file transpiled by TypeScript (JSX to __h(...), ESM to CommonJS) and evaluated with a require
  *     that hands back a stub for each import the test names, loads any other ui/src import the same way, maps
- *     @tapestry/* to src/lib as the Vite alias does, and requires a bare package from ui/ or the root.
+ *     @tapestry/* to src/lib as the Vite alias does, and requires a bare package from ui/ or the root. react-virtuoso,
+ *     which reads document as it loads, is the one bare package with a default stand-in (virtuosoStandIn below); a
+ *     test that names its own stub for it gets that stub.
  *   - mount(element): a small renderer. Function components are called, hooks keep their state by place in the tree,
  *     effects run after each render, and a state change renders again until the tree is still. The result is a tree
  *     of host elements: { type, props, children }, with children strings or host elements.
@@ -178,6 +180,28 @@ function jsxEnv({ stubs = () => ({}), onCommit = null } = {}) {
 
   const given = stubs(h) || {};
 
+  // react-virtuoso's stand-in, for any test that gives none of its own (ADR concept-sets-workspace/0003, Implementation
+  // notes). The real module reads document as it loads, which this helper has none of, and the Explorer's routes reach
+  // it through the Sets tab's list card, so every suite that mounts those routes loads it. The stand-in draws every
+  // item through itemContent, keyed by computeItemKey, in one div: the rows a test reads are all there.
+  const virtuosoStandIn = (which) => function VirtuosoStandIn(props) {
+    const data = Array.isArray(props.data) ? props.data : null;
+    const count = data ? data.length : (typeof props.totalCount === 'number' ? props.totalCount : 0);
+    const items = [];
+    for (let i = 0; i < count; i++) {
+      const item = data ? data[i] : undefined;
+      const key = typeof props.computeItemKey === 'function' ? props.computeItemKey(i, item, props.context) : i;
+      const content = typeof props.itemContent === 'function' ? props.itemContent(i, item, props.context) : null;
+      items.push(h('div', { key, 'data-index': i }, content));
+    }
+    return h('div', { 'data-virtuoso-stand-in': which }, items);
+  };
+  const virtuosoModule = () => {
+    const Virtuoso = virtuosoStandIn('Virtuoso');
+    return { __esModule: true, Virtuoso, TableVirtuoso: virtuosoStandIn('TableVirtuoso'), default: Virtuoso };
+  };
+  let virtuoso = null;
+
   // ── the loader ──────────────────────────────────────────────────────────────────────────────────────────────────
   const cache = new Map();
   function requireFrom(fromFile, spec) {
@@ -198,6 +222,7 @@ function jsxEnv({ stubs = () => ({}), onCommit = null } = {}) {
       return load(file);
     }
     if (/\.css$/.test(spec)) return {};
+    if (spec === 'react-virtuoso') return virtuoso || (virtuoso = virtuosoModule());
     return require(require.resolve(spec, { paths: [path.join(ROOT, 'ui'), ROOT] }));
   }
   function load(file) {

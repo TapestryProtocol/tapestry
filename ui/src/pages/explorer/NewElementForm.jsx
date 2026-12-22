@@ -5,6 +5,7 @@ import ChangeFailure, { ProblemLines, boldWords } from './ChangeFailure';
 import ChangeForm from './ChangeForm';
 import FailurePanel from './FailurePanel';
 import FieldInput from './FieldInput';
+import LockLine from './LockLine';
 import NameTaken from './NameTaken';
 import Skeleton from './Skeleton';
 import { readAnswer, useReadOne, FAILED, IN } from './readAll';
@@ -35,10 +36,14 @@ import { useTrailLinks } from './useTrail';
  * or when the name changed to another during the wait.
  *
  * Story tapestry-explorer-change #6 (ADR tapestry-explorer-change/0006 Decisions 4 to 7 and 10) puts the offer under a
- * required Description (useDescriptionOffer): CH18 with CH19, CH70 or CH71 after it, or after the problem line CH45.
+ * required Description (useDescriptionOffer): CH18 with CH19, CH70 or CH332 after it, or after the problem line CH45.
  * While it goes the filled button and "Cancel" are locked; once made optional the form draws from the fresh answer in
  * the order it opened with, the problems recount without the description's, and focus goes to Description. Its refusal
  * shows in the one panel, until the next Make or Add.
+ *
+ * For a concept that comes with the firmware, while the safety context reads `locked` (story firmware-safety-switch #3;
+ * ADR firmware-safety-switch/0003 §§ 3 and 6), CH332 stands in the offer's place in a LockLine, followed by CH330 for
+ * the owner or CH331 for an admin. With safety off the offer shows, as for the instance's own concept.
  */
 
 const DESCRIBE = '/api/tapestry/graph/describe-concept';
@@ -246,7 +251,8 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
     else sendChange(l.inputs);
   }
 
-  // The line under a required Description: CH18 (or CH45 after a refusal), then the control CH19, or CH70 or CH71.
+  // The line under a required Description: CH18 (or CH45 after a refusal), then the control CH19, or CH70, or CH332 in a
+  // LockLine.
   const om = offer.model;
   const descriptionNote = om ? boldWords(fill(WORDS.CH18, { concept: conceptName })) : null;
   let descriptionTail = null;
@@ -274,7 +280,7 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
       </span>
     );
   } else if (om && om.show === 'firmware') {
-    descriptionTail = <span>{boldWords(fill(WORDS.CH71, { concept: conceptName }))}</span>;
+    descriptionTail = <LockLine sentence={fill(WORDS.CH332, { concept: conceptName })} />;
   }
 
   let fields;

@@ -31,6 +31,7 @@ const S = require('./_sets');
 const X = require('./_elements');
 const N = require('./_nodes');
 const E = require('./_enumerations');
+const FS = require('./_firmwareSafety');
 
 const CAP = 10000;
 const MAX_NAMED = 20;
@@ -443,19 +444,22 @@ async function reasonsOf(read, { gathered, parts, facts }) {
   }
 
   // A graph that lists one of its addresses (Decision 6). Another concept's own graph whose JSON is in the store isn't
-  // read there: it lists that concept's nodes, and reading every one would pass the bound (Amendment 2).
+  // read there: it lists that concept's nodes, and reading every one would pass the bound (Amendment 2). Nor is the
+  // installed-firmware graph, while firmware safety is off: it is firmware's record of what it installed, which every
+  // install rewrites, not a use (ADR firmware-safety-switch/0002 Amendment 1, item 1). With safety on the read is the
+  // one from before the switch, and the list counts as a use (Amendment 2, item 1).
   const addresses = uniq(parts.map((p) => facts.get(p.key) && facts.get(p.key).uuid).filter(text));
   const graphs = K.firmwareUuid('graph');
   if (graphs && addresses.length) {
     const rows = await read(
       `MATCH (h:TapestryNode {uuid: $graph})-[:${T.INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e:TapestryNode)
-       WHERE (h:ConceptHeader OR h:ListHeader) AND NOT e.tapestryKey IN $keys
+       WHERE (h:ConceptHeader OR h:ListHeader) AND NOT e.tapestryKey IN $keys AND ($installed IS NULL OR e.uuid IS NULL OR e.uuid <> $installed)
        WITH DISTINCT e
        MATCH (e)-[:HAS_TAG]->(t:${TAG} {type: 'json'})
        WHERE (t.value STARTS WITH 'lmdb:' AND NOT (e)-[:${[T.TREE, T.CORE, T.GRAPH].join('|')}]->()) OR size([a IN $addresses WHERE t.value CONTAINS a]) > 0
        RETURN ${R.nodeColumns('e')}, t.value AS json
        LIMIT ${CAP + 1}`,
-      { graph: graphs, keys: gathered.keys, addresses },
+      { graph: graphs, keys: gathered.keys, addresses, installed: FS.firmwareLocked() ? null : require('../../../lib/installedFirmware').listAddress() },
     );
     if (rows.length > CAP) put('not-checked', (await read(`MATCH (h:TapestryNode {uuid: $graph}) WHERE h:ConceptHeader OR h:ListHeader RETURN ${R.nodeColumns('h')} LIMIT 1`, { graph: graphs }))[0] || {});
     const wanted = new Set(addresses);
@@ -573,14 +577,18 @@ const cachesOf = (gathered) => gathered.keys.filter((k) => { const n = gathered.
 /** Who made an entry, in words. */
 const whoOf = (by) => (by && by.role === 'local' ? 'the command inside the instance' : `${by && by.role} ${by && by.pubkey}`);
 
-/** The note of an answer: what went or would go, and what stays. */
-function noteOf({ dryRun, reasons, letters, caches, what }) {
+/**
+ * The note of an answer: what went or would go, and what stays. A delete of firmware's own item, which firmware safety
+ * off let through, says the next install puts it back (ADR firmware-safety-switch/0002 § 5).
+ */
+function noteOf({ dryRun, reasons, letters, caches, what, firmware = false }) {
   if (dryRun && reasons.length) return `Nothing changed: a dry run. ${what} can't be deleted until everything in reasons is out of the way${reasons.every((r) => r.clearedByWithLinks) ? ', which withLinks: true does' : ''}.`;
   const notes = [dryRun ? `Nothing changed: a dry run. The same call without dryRun deletes ${what.charAt(0).toLowerCase()}${what.slice(1)}.` : `Deleted from this instance's graph only: nothing was signed or sent anywhere.`];
   if (letters.length) notes.push(`${count(letters.length)} letter${letters.length === 1 ? '' : 's'} in letters ${dryRun ? 'would stay' : 'stay'}.`);
   else notes.push('It had no letter, so nothing of it was sent anywhere.');
   if (caches.length) notes.push("The store keeps the cached copy of each node in caches until cache rebuild (to come) drops it.");
   notes.push(dryRun ? 'The change entry would keep each node whole.' : 'Its change entry keeps each node whole, and no operation puts them back yet: a backup does, or a call for each part, by hand.');
+  if (firmware && !dryRun) notes.push(FS.FIRMWARE_NOTE);
   return notes.join(' ');
 }
 
@@ -628,6 +636,8 @@ const DELETION = Object.freeze({
   properties: { id: ENTRY.properties.id, at: ENTRY.properties.at, by: ENTRY.properties.by, operation: ENTRY.properties.operation },
 });
 const OUTCOME = Object.freeze({ type: 'string', enum: ['deleted', 'already-gone', 'would-delete', 'blocked'], description: 'deleted; already-gone when an entry records that it was deleted before; for a dry run, would-delete, or blocked when something is in its way' });
+/** A fact in every 200 answer of the three deletes, delete-node's included (ADR firmware-safety-switch/0003 § 6, Amendment 1 item 3). */
+const FIRMWARE = Object.freeze({ type: 'boolean', description: "Whether the item is one of firmware's own, which the next firmware install puts back" });
 const COUNTS = Object.freeze({
   type: 'object',
   required: ['nodes', 'tags', 'relationships'],
@@ -649,6 +659,7 @@ const RESULT = Object.freeze({
   letters: LETTERS,
   caches: { type: 'array', items: { type: 'string' }, description: "The tapestryKeys of the nodes whose JSON the store keeps a copy of, until cache rebuild (to come): readers of the cache may still show it" },
   deletion: DELETION,
+  firmware: FIRMWARE,
   note: { type: 'string', description: 'In words: what went, and what stays' },
   change: CHANGE_ENTRY,
 });
@@ -656,8 +667,10 @@ const RESULT = Object.freeze({
 /**
  * Both operations' steps 5 to 8, once the parts are known and may be deleted: the count, what goes, the reasons, then
  * the preview, the refusal or the delete. → { data, changes }: the answer's shared fields, and the node-deleted changes.
+ * `firmware` says the item is firmware's own: the answer carries it, a dry run's and a blocked one's too, and a delete's
+ * note says the next install puts it back (ADR firmware-safety-switch/0002 § 5; 0003 § 6).
  */
-async function carryOut(ctx, inputs, { parts, facts, whole, conceptsOf, label, input }) {
+async function carryOut(ctx, inputs, { parts, facts, whole, conceptsOf, label, input, firmware = false }) {
   const { tx } = ctx;
   const read = (cypher, params) => tx.read(cypher, params);
   const keys = parts.map((p) => p.key);
@@ -690,14 +703,18 @@ async function carryOut(ctx, inputs, { parts, facts, whole, conceptsOf, label, i
     letters,
     caches,
     deletion: null,
-    note: noteOf({ dryRun, reasons, letters, caches, what: label }),
+    firmware: firmware === true,
+    note: noteOf({ dryRun, reasons, letters, caches, what: label, firmware }),
   };
   const tookLinks = inputs.withLinks === true && all.some((r) => r.clearedByWithLinks);
   return { data, changes: dryRun ? [] : changes, tookLinks };
 }
 
-/** The shared fields of an already-gone answer, from the entry that records the deletion. */
-function goneAnswer({ entry }, label) {
+/**
+ * The shared fields of an already-gone answer, from the entry that records the deletion. `firmware` says the item was
+ * one of firmware's own (ADR firmware-safety-switch/0003 Amendment 1, item 3).
+ */
+function goneAnswer({ entry }, label, firmware = false) {
   return {
     outcome: 'already-gone',
     nodes: [],
@@ -707,6 +724,7 @@ function goneAnswer({ entry }, label) {
     letters: [],
     caches: [],
     deletion: { id: entry.id, at: entry.at, by: entry.by, operation: entry.operation },
+    firmware: firmware === true,
     note: `${label} was deleted at ${entry.at}, by ${whoOf(entry.by)}, through ${entry.operation}: its entry is ${entry.id}. Nothing changed.`,
   };
 }
@@ -733,7 +751,7 @@ function factsFor(parts, whole) {
 }
 
 module.exports = {
-  INPUTS, RESULT, CAP,
+  INPUTS, RESULT, FIRMWARE, CAP,
   NOT_INSTALLED, SHARED_PART, NO_SUPERSET, NOT_EMPTY, IN_USE, CLAIMED, STILL_LINKED, TOO_MANY,
   requireInstalled, lockNodes, conceptParts, sharedPart, nodesWhole, countsOf, recordsOf, carryOut, goneAnswer, conceptsFor, factsFor,
 };

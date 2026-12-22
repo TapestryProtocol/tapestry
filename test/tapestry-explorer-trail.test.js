@@ -356,6 +356,9 @@ function makeFetch(G, answers, role) {
     let a;
     if (u.pathname === CHECK) a = typeof role === 'function' ? role() : { __status: 200, body: role };
     else if (MENU[u.pathname]) a = { __status: 200, body: MENU[u.pathname]() };
+    // The Explorer's firmware safety switch reads this as it opens and on each page (story firmware-safety-switch #3,
+    // ADR firmware-safety-switch/0003 § 1); it answers as the route does with no switch set.
+    else if (u.pathname === '/api/firmware-safety') a = { __status: 200, body: { success: true, on: true, source: 'default' } };
     else if (u.pathname.startsWith(GRAPH_API)) {
       const op = u.pathname.slice(GRAPH_API.length);
       const call = { url: raw, op, query: u.searchParams, method: (init && init.method) || 'GET', index: calls.length };
@@ -1414,7 +1417,8 @@ test('NK6 [AC6]: a short address\'s states: while it reads, the top bar and the 
   await withExplorer({ at: nodePath(K.rover), answers: { 'list-validation-nodes': () => held } }, async (p) => {
     const tree = p.env.tree;
     const bar = all(tree, (x) => isNode(x) && x.type === 'header' && classes(x).includes('explorer-top-bar'));
-    assert(bar.length === 1 && all(bar[0], (x) => isNode(x) && x.props['data-ds'] === 'Wordmark').length >= 1, 'the top bar, with its Wordmark, stays while the page reads (criterion 6)');
+    const homes = bar.length === 1 ? all(bar[0], (x) => isNode(x) && x.type === 'a' && x.props.href === '/' && all(x, (y) => isNode(y) && y.type === 'img').length === 1) : [];
+    assert(bar.length === 1 && homes.length === 1, 'the top bar, with its home link holding the wordmark (ADR tapestry-explorer-read/0009 Decision 1), stays while the page reads (criterion 6)');
     expectTrail(p, trailOfNames(X.graph(), key8(K.rover)), 'while it reads');
     const cur = all(trailNav(p, 'while it reads'), (x) => isNode(x) && x.props['aria-current'] === 'page')[0];
     assert(classes(cur).includes('mono'), 'the key cut to 8 is set in mono (story 7)');

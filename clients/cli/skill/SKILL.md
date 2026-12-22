@@ -83,6 +83,8 @@ An instance on your own machine is at `http://localhost:<port>`. To the CLI, `ht
 
 A file is read as UTF-8, and other bytes are a usage error. A byte order mark at the start and one line ending at the end are dropped, and the rest is sent as written. One value holds at most 16,777,216 bytes. Give each input one way: `--steps` with `--steps-file` is refused, and only one file form may read standard input. A file in the CLI's home, or any key file the CLI is given, isn't sent, even on standard input. A value you type is always sent as typed, so text you were given, put in a typed value, can't make the CLI read a file.
 
+For an operation whose body is a whole file (its `--help` shows a `Body: file` line), pass `--file-body <path>` before the command, or `--file-body -` to stream standard input; files in the CLI's home or any key file are never sent. For an operation that answers with a file (its `--help` shows a `File answer` line), pass `--output <path>` before the command (add `--overwrite` to replace an existing file) to save atomically via a temporary file, or pipe stdout; writing a file to a terminal is refused (exit 2). During a file transfer, `TAPESTRY_TIMEOUT` measures silence between chunks rather than total transfer duration.
+
 No one operation says whether the graph is sound. Start with the checks in the rules group: each one's help says what it covers, what it leaves out, and which other check covers that.
 
 The instance checks every input, so you can't skip a rule from here, and you needn't guess at types: a wrong input comes back as a refusal that names it.
@@ -119,6 +121,17 @@ When you make or change a node, hand your person a link to it, so they can see w
 - The link opens the node's page in the Explorer, which only the instance's owner and its admins can open.
 - Give your person one link for each node you made or changed. Never open the page yourself: you read the graph through the operations.
 
+## Answering
+
+When your person asks something the graph may hold:
+
+- Operations take nodes by tapestryKey, not by name: find the key first with `graph resolve` or `graph search`, and keep the keys each answer gives you.
+- Before you answer, follow the links of what you found with `graph walk`, so you don't miss what is connected to it.
+- Say something is not in the graph only after both `graph search` and `graph walk` found nothing.
+- Prefer one call that answers many nodes to many calls that answer one each.
+- An operation that takes `cursor` answers one page a call: pass the `cursor` it answers to get the next page.
+- A `cursor` that is not null means more pages exist: follow it before concluding something is not in the graph.
+
 ## Answers, refusals and exit codes
 
 stdout carries only the instance's JSON answer: `{ "success": true, "data": … }`, or a refusal, `{ "success": false, "error", "code", "input" }`, where `input` names the input at fault, if one is. Everything else goes to stderr.
@@ -143,12 +156,12 @@ Two habits save the most calls:
 
 | Job | Operations |
 |---|---|
-| Find | `graph resolve`, `graph search`, `graph search-explorer`, `graph list-concepts`, `graph list-nodes`, `graph list-labels`, `graph list-tapestries`, `graph list-graphs`, `graph history` |
-| Read | `graph describe-concept`, `graph describe-node`, `graph describe-non-word`, `graph describe-part`, `graph describe-properties`, `graph describe-relationship`, `graph describe-section`, `graph describe-stored-json`, `graph describe-tapestry`, `graph find-relationship-record`, `graph picture`, `graph list-elements`, `graph list-sets`, `graph list-properties`, `graph list-core-nodes`, `graph list-relationships`, `graph list-concept-relationships`, `graph list-node-relationships`, `graph walk`, `graph list-validation-nodes`, `graph list-node-concepts`, `graph list-element-moves`, `graph list-node-fields`, `graph list-node-links`, `graph lookup-nodes`, `graph lookup-name`, `graph list-relationship-types`, `graph list-set-links` |
+| Find | `graph resolve`, `graph search`, `graph search-explorer`, `graph list-concepts`, `graph list-nodes`, `graph list-words`, `graph list-labels`, `graph list-tapestries`, `graph list-graphs`, `graph history` |
+| Read | `graph describe-concept`, `graph describe-node`, `graph describe-non-word`, `graph describe-part`, `graph describe-properties`, `graph describe-relationship`, `graph describe-section`, `graph describe-stored-json`, `graph describe-tapestry`, `graph find-relationship-record`, `graph picture`, `graph concept-integration`, `graph list-elements`, `graph list-sets`, `graph list-properties`, `graph list-core-nodes`, `graph list-relationships`, `graph list-concept-relationships`, `graph list-node-relationships`, `graph walk`, `graph list-validation-nodes`, `graph list-node-concepts`, `graph list-element-moves`, `graph list-node-fields`, `graph list-node-links`, `graph lookup-nodes`, `graph lookup-name`, `graph list-relationship-types`, `graph list-set-links` |
 | Make | `graph create-concept`, `graph create-element`, `graph create-set`, `graph link-set`, `graph add-to-concept`, `graph add-property`, `graph enumerate`, `graph mark-field`, `graph add-relationship`, `graph batch` |
 | Change | `graph update-node`, `graph update-concept`, `graph update-property`, `graph set-schema`, `graph move-element`, `graph map-fields` |
 | Remove | `graph delete-node`, `graph delete-set`, `graph delete-concept`, `graph remove-from-concept`, `graph unlink-set`, `graph remove-relationship`, `graph remove-property`, `graph unenumerate`, `graph unmark-field` |
-| Check | `graph list-misfits`, `graph check-node`, `graph check-elements`, `rules check`, `rules check-brain`, `rules check-wire`, `rules list-rules`, `rules repair` |
+| Check | `graph list-misfits`, `graph check-node`, `graph check-reduction-readiness`, `graph check-elements`, `graph check-nodes`, `rules check`, `rules check-brain`, `rules check-wire`, `rules list-rules`, `rules repair` |
 | Share and look after | `graph declare-shared`, `graph defer-sharing`, `graph wire-to-shared`, `graph adopt`, `import nostr`, `export nostr`, `export file`, `import file`, `lifecycle status`, `lifecycle backup`, `lifecycle list-backups`, `lifecycle download-backup`, `lifecycle upload-backup`, `lifecycle restore`, `lifecycle migrate`, `lifecycle seed-firmware`, `lifecycle seed-warp`, `lifecycle setup-status`, `lifecycle install-setup`, `lifecycle export-warp`, `lifecycle load-weft`, `lifecycle list-wefts`, `lifecycle export-weft`, `lifecycle export-local`, `lifecycle export-tapestry`, `lifecycle auto-adopt`, `lifecycle auto-adopt-results` |
 
 ### `brain`'s verbs and the operations they call
@@ -158,19 +171,21 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 ## Find
 
 - You have a name, a slug, an address or a key: `graph resolve`. It answers every node the reference names, each with its name, address, author and kind, but not its concepts. A name can name more than one node, so read each candidate's concepts with `graph describe-node` before you pick one.
-- You have some words, not a name: `graph search`. It finds concepts and elements whose names and fields hold the words, best first. `graph search-explorer` adds word-start prefix matching, Name -> Description -> Field ranking, all matched `places`, and D53 non-concept exclusions for the Explorer.
+- You have some words, not a name: `graph search`. It finds concepts and elements whose names and fields hold the words, best first; pass `--view=lean` for smaller hits without query echo. `graph search-explorer` adds word-start prefix matching, Name -> Description -> Field ranking, all matched `places`, and D53 non-concept exclusions for the Explorer.
 - You want the concepts there are: `graph list-concepts`, every concept header with its names, its description and its tapestryKey; with `takes`, whether `graph add-to-concept` would take an element into each. Look here before you make a concept, to see whether one like it is already there.
-- You want every node there is, of any kind: `graph list-nodes`, a page at a time, each with its kind, its labels, its concepts and, for a node with no name of its own, the name the Explorer works out for it. Narrow it by label and by name. `graph list-labels` counts the nodes that carry each label.
+- You want every node there is, of any kind: `graph list-nodes`, a page at a time, each with its kind, its labels, its concepts and, for a node with no name of its own, the name the Explorer works out for it. Narrow it by label and by name, or leave the words out with `--words=false`. `graph list-labels` counts the nodes that carry each label.
+- You want every word there is, any concept's element: `graph list-words`, each word's tapestryKey, a page at a time by cursor.
 - You want the tapestries: `graph list-tapestries`. For counts across every kind of graph and name-ordered tapestries, use `graph list-graphs`.
 - You want what changed, who changed it or since when: `graph history`.
 
 ## Read
 
 - A concept, whole: `graph describe-concept` gives its schema, its properties, its sets, its elements and its `superset`, the key that sets and links hang from. Read it before you make elements of a concept, so you know which fields its schema asks for.
-- One node, whole: `graph describe-node` gives its fields, its tags, its relationships and its concepts, each with whether it fits.
+- One node, whole: `graph describe-node` gives its fields, its tags, its relationships and its concepts, each with whether it fits; pass `--view=lean` for smaller answers with its JSON fields, relationship counts, concepts, warning codes and whether it is the instance's own, but not whether it fits.
 - One tapestry, whole: `graph describe-tapestry` reads a tapestry's header, directly listed member `concepts`, held `nodes` with `inBy` provenance (`tapestry-list`, `concept-graph`, `class-thread`), `missing` listed entries, `labels`, and scoped `picture`.
 - The whole graph's concept-level picture: `graph picture` gives every concept header paired with its superset, its own-concept enumerated properties, the solid class-thread relationships between pairs, and cross-concept joins through properties, schemas or nested sets, in one unpaged read.
-- The members of a concept or a set: `graph list-elements`. Give it a set to list only that set's elements.
+- How the concepts hang together: `graph concept-integration` gives the concept headers in view, the whole graph's or one `tapestry`'s own, and the lines between them, worked out when read and never stored: SUBSUMES (by subset), HAS_INSTANCE (by element), both nearest-only, and PROVIDES_VALUES_FOR (by values). Inside a tapestry only its own concepts count as between. Each line carries its `routes`, the relationships that make it: at most 25, and fewer or none once the read's budget for that line is spent, with the rest counted in `routesLeftOut`, which may be a lower bound where class threads loop and is at least 1 when no route is listed.
+- The members of a concept or a set: `graph list-elements`. Give it a set to list only that set's elements. With `--sets`, each element's sets come with `removeRefused` and `moveRefused`, what `graph remove-from-concept` and `graph move-element` always refuse for that set, and a concept's listing with `addRefused`, what `graph add-to-concept` refuses every add with: read them before trying a change.
 - The nodes of one name: `graph lookup-name` gives every node whose name it is, case aside, with each one's concepts; give `concept` to learn whether each is in that concept and which element `graph create-element` would answer `already-exists` with (`repeat`).
 - A concept's parts, one kind at a time: `graph list-sets`, `graph list-properties` and `graph list-core-nodes`. `graph list-set-links` says, for each of the concept's sets, what `graph delete-set` refuses it with and which of its links `graph unlink-set` refuses to take out as firmware's or a peer's.
 - Before `graph move-element`: `graph list-element-moves` says, for each set of each concept that holds the node directly, whether the move takes it out, and every set it can go into.
@@ -192,7 +207,7 @@ A table here will map each verb of `brain`, the harness's memory command, to the
 
 ## Before you make a concept
 
-Firmware is the set of concepts every instance is installed with, such as `set`, `list` and `image`. A person's word may be close to one of them. You may make elements and sets under a firmware concept. Its schema, its properties and its names are closed: a write to them is refused `firmware-concept`.
+Firmware is the set of concepts every instance is installed with, such as `set`, `list` and `image`. A person's word may be close to one of them. You may make elements and sets under a firmware concept. Its schema, its properties and its names are closed while firmware safety is on, as it is unless the instance's owner turns it off: a write to them is refused `firmware-concept`.
 
 First run `graph lookup-name --name <word> --of concepts`: it lists the concepts whose singular or plural is the word, and its `repeat` is the concept `graph create-concept` would answer `already-exists` with.
 
@@ -249,7 +264,7 @@ Each delete takes `dryRun`. Run it first: its answer lists what the delete would
 - An element: `graph delete-node`, with its relationships and tags. Its `dryRun` answers `would-delete` with each relationship that would go, its tags' included, and how many tags, or `blocked` with `reasons` when other nodes are elements through it.
 - A set: `graph delete-set`, once nothing is in it.
 - A concept: `graph delete-concept`, with its core nodes and properties, once nothing depends on it.
-- A node out of one concept or set, the node kept: `graph remove-from-concept`.
+- A node out of one concept or set, the node kept: `graph remove-from-concept`. Its `dryRun` answers `would-remove` with each link that would go, the concepts the node would leave and those it would stay in, and changes nothing; every refusal is the same as without.
 - A set out from under one of its parents: `graph unlink-set`.
 - A relationship: `graph remove-relationship`.
 - A property, or its link to another concept: `graph remove-property`, or `graph unenumerate` for the link alone. Its `dryRun` answers `would-remove` with the property and each under it that would go, and the elements that still hold a value there. `graph unmark-field` takes a mark back.
@@ -262,7 +277,7 @@ Run these before your first write and again after your last, and compare.
 - The rulebook's rules: `rules check`, with `scope` set to `graph` for the whole graph, or to one node's key. Each violation comes with `fix`, what `rules repair` would do about it, or with `choice`, why nothing is planned. `rules list-rules` gives the rules.
 - The firmware's rules over the whole graph: `rules check-brain`, with `scope` set to `graph`.
 - The same rules, R1 to R11, as every write is judged by them: `rules check-wire`. It lists each broken end, and says whether a write that adds one is refused.
-- One node: `graph describe-node` says which of its concepts it fits. `graph check-node` checks it against each JSON Schema node of its concepts, with its Tapestry JSON whole and nothing set aside, so it can fail where `graph describe-node` says it fits. `graph check-elements` checks up to 100 nodes the same way at once, against one concept's JSON Schema nodes.
+- One node: `graph describe-node` says which of its concepts it fits. `graph check-node` checks it against each JSON Schema node of its concepts, with its Tapestry JSON whole and nothing set aside, so it can fail where `graph describe-node` says it fits. `graph check-reduction-readiness` says whether a word is ready for node reduction: its Tapestry JSON, and each JSON Schema node of its concepts read from that node's own Tapestry JSON rather than its json tag. `graph check-elements` checks up to 100 nodes the same way at once, against one concept's JSON Schema nodes. `graph check-nodes` checks up to 100 nodes at once against every concept of each, a word at a time as `graph check-node` checks it.
 
 If a violation names only nodes you didn't write and the first check already showed it, report it and leave it. Some fixes are the owner's alone, `lifecycle migrate` among them: name the fix and stop. No operation of yours changes a concept's core node, so a misfit there goes in your report too.
 

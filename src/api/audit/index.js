@@ -106,7 +106,7 @@ async function handleStats(req, res) {
       runCypher(`MATCH (n) WITH count(n) AS nodes OPTIONAL MATCH ()-[r]->() RETURN nodes, count(r) AS relationships`),
       runCypher(`MATCH (n) WITH labels(n) AS labels, count(n) AS count RETURN labels, count ORDER BY count DESC`),
       runCypher(`MATCH ()-[r]->() RETURN type(r) AS relType, count(r) AS count ORDER BY count DESC`),
-      runCypher(`MATCH (h:ListHeader)-[:HAS_TAG]->(t:NostrEventTag {type: 'names'}) OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(s:Superset) OPTIONAL MATCH (s)<-[:IS_A_SUPERSET_OF*0..10]-(sub)-[:HAS_ELEMENT]->(elem) WITH t.value AS concept, s IS NOT NULL AS hasSuperset, count(DISTINCT elem) AS elements RETURN concept, elements, hasSuperset ORDER BY concept`),
+      runCypher(`MATCH (h:ListHeader)-[:HAS_TAG]->(t:NostrEventTag {type: 'names'}) OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(s:Superset) OPTIONAL MATCH (s)-[:IS_A_SUPERSET_OF*0..10]->(sub)-[:HAS_ELEMENT]->(elem) WITH t.value AS concept, s IS NOT NULL AS hasSuperset, count(DISTINCT elem) AS elements RETURN concept, elements, hasSuperset ORDER BY concept`),
       runCypher(`MATCH (n:NostrEvent) RETURN substring(n.pubkey, 0, 16) + '...' AS signer, count(n) AS events ORDER BY events DESC`),
       runCypher(`MATCH (n:NostrEvent) OPTIONAL MATCH (n)-[:HAS_TAG]->(j:NostrEventTag {type: 'json'}) WITH CASE WHEN n:ListHeader THEN 'ListHeader' WHEN n:Superset THEN 'Superset' WHEN n:JSONSchema THEN 'JSONSchema' WHEN n:Property THEN 'Property' WHEN n:Relationship THEN 'Relationship' WHEN n:ListItem THEN 'ListItem (other)' ELSE 'Other' END AS nodeType, count(n) AS total, count(j) AS withJson RETURN nodeType, total, withJson, total - withJson AS missing ORDER BY total DESC`),
     ]);
@@ -282,10 +282,10 @@ async function handleThreads(req, res) {
       const rows = await runCypher(`
         MATCH (h:ListHeader)-[:IS_THE_CONCEPT_FOR]->(sup:Superset)
         OPTIONAL MATCH (h)-[:HAS_TAG]->(t:NostrEventTag {type: 'names'})
-        OPTIONAL MATCH path = (sup)-[:IS_A_SUPERSET_OF*0..${depth}]->(mid)
+        OPTIONAL MATCH (sup)-[:IS_A_SUPERSET_OF*0..${depth}]->(mid)
         WHERE mid:Set OR mid:Superset
         WITH h, t, sup, count(DISTINCT CASE WHEN mid:Set THEN mid END) AS sets
-        OPTIONAL MATCH (sup)<-[:IS_A_SUPERSET_OF*0..${depth}]-(container)-[:HAS_ELEMENT]->(elem)
+        OPTIONAL MATCH (sup)-[:IS_A_SUPERSET_OF*0..${depth}]->(container)-[:HAS_ELEMENT]->(elem)
         RETURN t.value AS concept, sets, count(DISTINCT elem) AS elements
         ORDER BY concept
       `);
@@ -340,7 +340,7 @@ async function handleThreads(req, res) {
       } else {
         rows = await runCypher(
           `MATCH (h:ListHeader {uuid: $uuid})-[:IS_THE_CONCEPT_FOR]->(sup:Superset)
-           MATCH (sup)<-[:IS_A_SUPERSET_OF*0..${depth}]-(container)-[:HAS_ELEMENT]->(elem)
+           MATCH (sup)-[:IS_A_SUPERSET_OF*0..${depth}]->(container)-[:HAS_ELEMENT]->(elem)
            RETURN DISTINCT elem.name AS name, elem.uuid AS uuid ORDER BY name`,
           { uuid: header.uuid }
         );
@@ -778,7 +778,7 @@ async function handleConcept(req, res) {
     if (supersetUuid) {
       const elemRows = await runCypher(
         `MATCH (h:ListHeader {uuid: $uuid})-[:IS_THE_CONCEPT_FOR]->(sup:Superset)
-         MATCH (sup)<-[:IS_A_SUPERSET_OF*0..10]-(container)-[:HAS_ELEMENT]->(elem)
+         MATCH (sup)-[:IS_A_SUPERSET_OF*0..10]->(container)-[:HAS_ELEMENT]->(elem)
          OPTIONAL MATCH (elem)-[:HAS_TAG]->(jt:NostrEventTag {type: 'json'})
          OPTIONAL MATCH (elem)-[:HAS_TAG]->(zt:NostrEventTag {type: 'z'})
          OPTIONAL MATCH (parent:NostrEvent|TapestryNode {uuid: zt.value})

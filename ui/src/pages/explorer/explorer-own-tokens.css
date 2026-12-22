@@ -6,7 +6,9 @@
   /* controls, rows and marks */
   --control-h: 44px;             /* the height of every control, at least */
   --row-h: 48px;                 /* a body row of a table, before its 1 px line */
-  --top-bar-h: 64px;             /* the top bar, with its 1 px line */
+  --top-bar-h: 64px;             /* the top bar, as tall as /treasure-map's (ADR tapestry-explorer-read/0009) */
+  --top-bar-blur: 12px;          /* the blur behind the top bar, the design shell's .bsd-nav (ADR 0009) */
+  --wordmark-h: 26px;            /* the wordmark in the top bar, the design shell's .bsd-logo img (ADR 0009) */
   --mark-h: 24px;                /* a mark pill */
   --tag-h: 20px;                 /* a square tag */
 

@@ -3,8 +3,9 @@
  * tapestry-explorer-change #6: make a required description optional. In the form of a new element of a concept whose
  * JSON Schema requires `description`, the line under the Description input reads CH18 and then the text control CH19,
  * which calls graph update-property with { property, required: false } on the concept's description property, asking
- * nothing first. CH70 (another author's concept, or the owner's key) and CH71 (a firmware concept) stand in the
- * control's place where update-property would refuse every time. Rendered in Node from the outside.
+ * nothing first. CH70 (another author's concept, or the owner's key) and CH71 (a firmware concept; CH332 and its lock
+ * line since firmware-safety-switch #3) stand in the control's place where update-property would refuse every time.
+ * Rendered in Node from the outside.
  *
  * Story: engineering-team/stories/tapestry-explorer-change/6-make-a-required-description-optional.md
  * ADR:   engineering-team/decisions/tapestry-explorer-change/0006-make-a-required-description-optional.md
@@ -23,8 +24,9 @@
  * description, made by this instance's assistant, with Bella, Daisy and Max (Max another author's); its fields in path
  * order description, breed (a chooser over breed's elements), born, weight and goodBoy. Two firmware fixtures (ADR
  * 0006 Decision 3 and Implementation notes: no live graph has either case): json data type, whose JSON Schema requires
- * a description and which has a description property node (CH71); and property tree graph, whose JSON Schema requires
- * a description with no description property node (no Description input, so no offer). A test changes who made dog
+ * a description and which has a description property node (CH332, CH71 before firmware-safety-switch #3); and property
+ * tree graph, whose JSON Schema requires a description with no description property node (no Description input, so no
+ * offer). A test changes who made dog
  * through makeGraph({ dog: { author } }): the owner's own key (CH70 reads "The instance's owner", design decision 12),
  * another author's key (CH70 reads the key cut to 8), or none (CH18 alone, owner's approval 2026-12-15).
  *
@@ -37,7 +39,8 @@
  *        Description input and no offer for a concept whose JSON Schema requires one with no description property node
  *   DO4  CH70 in the control's place, no control: "The instance's owner" for the owner's key, the key cut to 8 for
  *        another author, in mono (review 1)
- *   DO5  CH71 in the control's place, no control, for a firmware concept
+ *   DO5  CH332 (CH71's place since firmware-safety-switch #3) in the control's place, followed by CH330 for the owner
+ *        and CH331 for an admin, in the lock line; no offer, for a firmware concept
  *   DO6  pressed: asks nothing; one JSON POST of update-property, { property, required: false }; while it goes the
  *        control reads CH65, aria-disabled and not disabled, ignores presses, focus stays; "Make {name}" and "Cancel"
  *        disabled, the button keeping its label; the inputs open
@@ -69,6 +72,29 @@
  * control); DO3 passes today, as a guard: it fails only if the build reads describe-properties, or shows a line, where
  * it should not (each case also checks that the form drew its fields); DO15 at the missing useDescriptionOffer.js and the
  * missing .explorer-field-note rules.
+ *
+ * Story firmware-safety-switch #3, the switch and firmware's controls in the Explorer
+ * (engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md; ADR
+ * firmware-safety-switch/0003; plan 3-explorer-switch-and-firmware-controls.test-plan.md, "Existing suites: new cases
+ * and re-aims"), retires CH71, re-aims DO5 (above) and adds one case on json data type, the firmware fixture. open()
+ * takes o.safety: the stand-in for ExplorerPage then wraps its outlet in FirmwareSafetyContext.Provider with the value
+ * { ...DEFAULT_SAFETY, ...o.safety }, loading FirmwareSafetyContext.jsx only then. A case with no safety value runs as
+ * before: the default context, locked. DO5 passes { role }, still locked, since LockLine reads the role from the
+ * context.
+ *   DO-S1 with safety off, json data type's line reads CH18 and then the offer CH19, a usable button, for the owner and
+ *        an admin, with no CH332, no lock line and no CH330
+ *
+ * EXPECTED NOW (pre-implementation): DO5 and DO-S1 fail at the missing FirmwareSafetyContext.jsx, which a case that
+ * passes a safety value loads. Every other case passes, run with no safety value.
+ *
+ * Story 3's review round 1 (finding 1; ADR firmware-safety-switch/0003 § 5's table, "ChangeFailure": CH339) adds:
+ *   DO-S2 the offer refused firmware-concept: the panel at the top of the form, under CH69, reads CH339's second form,
+ *        then CH340 only for an offer sent while the page read safety off, then CH330 as a button for the owner or CH331
+ *        as text for an admin, in the lock line; no CH54, no CH53 and no "Try again"; recheck (a spy) called once for
+ *        an offer sent while the page read safety off (json data type), and never for one sent while it read safety on
+ *        (dog, whose offer stands with safety on)
+ *
+ * EXPECTED NOW (review round 1, before its fixes): DO-S2 fails at the panel, which reads CH54 with the code under CH53.
  */
 
 const fs = require('fs');
@@ -82,6 +108,9 @@ const TOAST_CONTEXT = path.join(EXPLORER, 'ToastContext.jsx');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const ADR = 'ADR tapestry-explorer-change/0004';
 const ADR6 = 'ADR tapestry-explorer-change/0006';
+// Story firmware-safety-switch #3: the safety context, loaded only by a case that passes a safety value.
+const SAFETY_CONTEXT = path.join(EXPLORER, 'FirmwareSafetyContext.jsx');
+const SAFETY_ADR = 'ADR firmware-safety-switch/0003';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
 const NL = String.fromCharCode(10);
@@ -137,7 +166,10 @@ function W() {
     // Story 6's words. CH18 is its row's first quoted string, the wording of 2026-12-15 (the second is the wording it
     // replaced). X201's second value is the owner, as CH70's {author}.
     CH18: one('CH18'), CH19: one('CH19'), CH65: one('CH65'), CH66: one('CH66'), CH67: one('CH67'), CH68: one('CH68'),
-    CH69: one('CH69'), CH70: one('CH70'), CH71: one('CH71'), X201: words('X201'),
+    // CH71 retires with firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 7): CH332 stands in its place,
+    // followed by CH330 for the owner or CH331 for an admin (CH340 follows a refusal's lock sentence alone).
+    CH69: one('CH69'), CH70: one('CH70'), CH332: one('CH332'), X201: words('X201'),
+    CH330: one('CH330'), CH331: one('CH331'), CH340: one('CH340'),
     // Story 5's box, for DO16: "Add this {name} to {concept}" and CH41's control "Make a new {name}".
     CH40: one('CH40'), CH41: words('CH41'),
   };
@@ -792,8 +824,15 @@ async function open(o = {}) {
     const h = p.env.h;
     const { Outlet } = ref.routerModule;
     const context = { onReadStatus: (s) => { p.status.push(s); }, role: o.role === undefined ? 'owner' : o.role };
+    // firmware-safety-switch #3: o.safety wraps the outlet in ExplorerPage's safety context; with none, nothing loads.
+    const safety = o.safety === undefined ? null : loadSafety(p.env);
     // The stand-in for ExplorerPage: the gate is story tapestry-explorer-read #1's; this passes the role and holds the toast.
-    function ExplorerShell() { return h(ToastProvider, null, h(Outlet, { context })); }
+    function ExplorerShell() {
+      if (!safety) return h(ToastProvider, null, h(Outlet, { context }));
+      const [value, setValue] = ref.React.useState(() => ({ ...safety.DEFAULT_SAFETY, ...o.safety }));
+      p.setSafety = (next) => setValue({ ...safety.DEFAULT_SAFETY, ...next });
+      return h(ToastProvider, null, h(safety.Context.Provider, { value }, h(Outlet, { context })));
+    }
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
     await calm(p);
@@ -803,6 +842,19 @@ async function open(o = {}) {
     throw err;
   }
 }
+/** FirmwareSafetyContext.jsx's context and default, for a case that passes a safety value (plan, "Names this plan fixes"). */
+function loadSafety(env) {
+  assert(fs.existsSync(SAFETY_CONTEXT), `ui/src/pages/explorer/FirmwareSafetyContext.jsx does not exist yet, so the stand-in for ExplorerPage cannot hold a safety value (${SAFETY_ADR} § 1)`);
+  let mod;
+  try { mod = env.load(SAFETY_CONTEXT); } catch (err) { throw new Error(`ui/src/pages/explorer/FirmwareSafetyContext.jsx did not load in the render harness, so the stand-in for ExplorerPage cannot hold a safety value (${SAFETY_ADR} § 1): ${firstLine(err.message)}`); }
+  const Context = mod && mod.FirmwareSafetyContext;
+  const DEFAULT_SAFETY = mod && mod.DEFAULT_SAFETY;
+  assert(Context && Context.Provider, `FirmwareSafetyContext.jsx exports FirmwareSafetyContext, the React context pages read (${SAFETY_ADR} § 1); got ${show(mod && Object.keys(mod))}`);
+  assert(DEFAULT_SAFETY && typeof DEFAULT_SAFETY === 'object', `FirmwareSafetyContext.jsx exports DEFAULT_SAFETY, the value with no provider (${SAFETY_ADR} § 1); got ${show(mod && Object.keys(mod))}`);
+  return { Context, DEFAULT_SAFETY };
+}
+/** "Unlocked" in the plan: safety read off, for this role. */
+const unlocked = (role, more = {}) => ({ locked: false, on: false, role, ...more });
 async function calm(p) {
   await p.env.settle();
   await new Promise((r) => setTimeout(r, 2));
@@ -935,6 +987,43 @@ const lineText = (p) => descLine(p).map((x) => flat(vtext(x))).join(' ');
 /** The offer's control: a button inside the line the Description input names. */
 const offerControl = (p) => descLine(p).flatMap((x) => buttonsIn(x))[0] || null;
 const lineBolds = (p) => descLine(p).flatMap((x) => bolds(x));
+/** The line under the Description input as one scope, for the lock line's readers (firmware-safety-switch #3). */
+const lineScope = (p) => ({ type: '#line', props: {}, children: descLine(p) });
+/** LockLine's root in a scope (plan, "Names this plan fixes"). */
+const lockLineOf = (scope) => (scope ? visibleAll(scope, (x) => hasClass(x, 'explorer-lock-line'))[0] || null : null);
+/**
+ * What is wrong with a lock sentence and what follows it in `scope`, or null (plan, "What 'followed by' means"; ADR
+ * firmware-safety-switch/0003 § 1 lockFollow and § 6 LockLine): the sentence, then CH340 only when the page had read
+ * safety off when the change was sent, then for the owner CH330 as a button type="button", or for an admin CH331 as
+ * text, all inside the lock line (explorer-lock-line).
+ */
+function followWrong(scope, sentence, { role, sentOff }) {
+  if (!scope) return 'no place to read';
+  const words = flat(vtext(scope));
+  const at = words.indexOf(sentence);
+  if (at < 0) return `the lock sentence "${sentence}"; got ${show(words)}`;
+  const out = [];
+  const after = words.slice(at + sentence.length);
+  const line = lockLineOf(scope);
+  if (!line || !flat(vtext(line)).includes(sentence)) out.push('the sentence and what follows it stand in the lock line (explorer-lock-line)');
+  const iOff = after.indexOf(W().CH340);
+  if (sentOff && iOff < 0) out.push(`"${W().CH340}" (CH340) follows the sentence, since the page had read safety off when the change was sent`);
+  if (!sentOff && words.includes(W().CH340)) out.push(`no "${W().CH340}" (CH340), since the page read safety on`);
+  const open = buttonNamed(scope, W().CH330);
+  if (role === 'owner') {
+    const iOpen = after.indexOf(W().CH330);
+    if (!open || open.props.type !== 'button') out.push(`"${W().CH330}" (CH330) follows for the owner, a button type="button"; got ${show(open && open.props.type)}`);
+    else if (iOpen < 0 || (sentOff && iOff >= 0 && iOpen < iOff)) out.push(`CH330 comes after the sentence${sentOff ? ' and CH340' : ''}`);
+    else if (line && !contains(line, open)) out.push('CH330 stands in the lock line');
+    if (words.includes(W().CH331)) out.push(`no "${W().CH331}" (CH331) for the owner`);
+  } else {
+    const iOnly = after.indexOf(W().CH331);
+    if (iOnly < 0 || (sentOff && iOff >= 0 && iOnly < iOff)) out.push(`"${W().CH331}" (CH331) follows the sentence${sentOff ? ' and CH340' : ''} for an admin`);
+    if (buttonNamed(scope, W().CH331)) out.push('CH331 is plain text, not a control');
+    if (open) out.push(`no "${W().CH330}" (CH330) for an admin`);
+  }
+  return out.length ? out.join('; ') : null;
+}
 const authorReads = (p) => reads(p, 'author');
 const updates = (p) => p.f.calls.filter((c) => c.kind === 'update');
 /** A word filled with { concept } (dog unless given) and its bold marks taken out. */
@@ -1048,7 +1137,7 @@ test('DO3: no line, no "· required" and no author read for a concept that does 
     assert(reads(p, 'describe').length === 1, 'DO3 (no description property node): the form read describe-concept');
     assert(nameInput(p), 'DO3 (no description property node): the form shows Name');
     assert(!descInput(p), `DO3 (no description property node): there is no Description input, since the form builds its inputs from the property nodes (${ADR6} Decision 3)`);
-    assert(!offerWords.test(flat(vtext(p.env.tree))), 'DO3 (no description property node): no CH18, CH19, CH70 or CH71');
+    assert(!offerWords.test(flat(vtext(p.env.tree))), 'DO3 (no description property node): no CH18, CH19, CH70 or CH332 (CH71 until firmware-safety-switch #3)');
     assert(authorReads(p).length === 0, 'DO3 (no description property node): no describe-properties read');
   });
 });
@@ -1072,17 +1161,85 @@ test('DO4: for a concept this instance did not make, CH70 stands in the control\
   }
 });
 
-test('DO5: for a concept that comes with the firmware, CH71 stands in the control\'s place, with no control', async () => {
+test('DO5: for a concept that comes with the firmware, CH332 (in CH71\'s place) stands in the control\'s place, followed by CH330 for the owner or CH331 for an admin, with no offer', async () => {
   const w = W();
-  await withPage({ at: conceptPath('tk-json-data-type', 'elements') }, async (p) => {
-    await openForm(p);
-    const a = authorReads(p);
-    assert(a.length === 1 && sameQuery(a[0], { node: 'tk-json-data-type' }), `DO5: the author read went, for the firmware concept's header; got ${show(a.map(queryOf))}`);
-    const want = `${ch('CH18', { concept: 'json data type' })} ${ch('CH71', { concept: 'json data type' })}`;
-    assert(squash(lineText(p)) === squash(want), `DO5: the line reads "${want}" (CH18, CH71); got ${show(lineText(p))}`);
-    assert(!offerControl(p), 'DO5: no control: update-property would refuse it every time (firmware-concept)');
-    assert(!flat(vtext(p.env.tree)).includes(fill(w.CH19, { concept: 'json data type' })), 'DO5: no CH19 anywhere');
-  });
+  const concept = 'json data type';
+  // With safety on (the default value, locked), the lock line takes CH71's place (firmware-safety-switch #3, AC-9); the
+  // role is in the safety value, since LockLine reads it there.
+  for (const role of ['owner', 'admin']) {
+    await withPage({ at: conceptPath('tk-json-data-type', 'elements'), role, safety: { role } }, async (p) => {
+      await openForm(p);
+      const a = authorReads(p);
+      assert(a.length === 1 && sameQuery(a[0], { node: 'tk-json-data-type' }), `DO5 (${role}): the author read went, for the firmware concept's header; got ${show(a.map(queryOf))}`);
+      const sentence = ch('CH332', { concept });
+      const follow = role === 'owner' ? w.CH330 : w.CH331;
+      const want = `${ch('CH18', { concept })} ${sentence} ${follow}`;
+      assert(squash(lineText(p)) === squash(want), `DO5 (${role}): the line reads "${want}" (CH18, then CH332 in CH71's place, then ${role === 'owner' ? 'CH330' : 'CH331'}; ${SAFETY_ADR} § 3, descriptionOffer and the lock line); got ${show(lineText(p))}`);
+      const f = followWrong(lineScope(p), sentence, { role, sentOff: false });
+      assert(!f, `DO5 (${role}): CH332, followed by ${role === 'owner' ? 'CH330' : 'CH331'} (plan, "What 'followed by' means"): ${f}`);
+      const others = descLine(p).flatMap((x) => buttonsIn(x)).filter((b) => nameOf(b) !== w.CH330);
+      assert(others.length === 0, `DO5 (${role}): no offer control: update-property would refuse it every time while safety is on (firmware-concept); the line's controls are ${show(others.map(nameOf))}`);
+      assert(!flat(vtext(p.env.tree)).includes(fill(w.CH19, { concept })), `DO5 (${role}): no CH19 anywhere`);
+      const b = bolds(lockLineOf(lineScope(p)) || lineScope(p)).filter((x) => x === concept);
+      assert(b.length === 2, `DO5 (${role}): json data type is bold twice in CH332, as the words file marks it; got ${show(lineBolds(p))}`);
+    });
+  }
+});
+
+test('DO-S1: with safety off, a concept that comes with the firmware shows the offer CH19 in CH332\'s place, for the owner and an admin', async () => {
+  const w = W();
+  const concept = 'json data type';
+  for (const role of ['owner', 'admin']) {
+    await withPage({ at: conceptPath('tk-json-data-type', 'elements'), role, safety: unlocked(role) }, async (p) => {
+      await openForm(p);
+      const offer = fill(w.CH19, { concept });
+      const want = `${ch('CH18', { concept })} ${offer}`;
+      assert(squash(lineText(p)) === squash(want), `DO-S1 (${role}): the line reads "${want}": CH18, then the offer CH19, as for the instance's own concept (story firmware-safety-switch #3 AC-6; ${SAFETY_ADR} § 3, descriptionOffer({ firmware: true, locked: false }) gives the offer); got ${show(lineText(p))}`);
+      const c = offerControl(p);
+      assert(c && flat(vtext(c)) === offer && c.type === 'button' && c.props.type === 'button' && !isOff(c), `DO-S1 (${role}): the line holds the offer "${offer}" (CH19), a usable button of type button; got ${show(c && [flat(vtext(c)), c.props.type, isOff(c)])}`);
+      assert(!lockLineOf(lineScope(p)) && !flat(vtext(p.env.tree)).includes(ch('CH332', { concept })), `DO-S1 (${role}): no CH332 and no lock line, since safety is off`);
+      assert(!buttonNamed(formOf(p.env.tree) || p.env.tree, w.CH330), `DO-S1 (${role}): no "${w.CH330}" (CH330)`);
+      assert(updates(p).length === 0, `DO-S1 (${role}): nothing is sent before the press`);
+    });
+  }
+});
+
+/** A spy for the context's recheck: a function that counts its calls. */
+function spy() { const f = () => { f.calls += 1; }; f.calls = 0; return f; }
+
+test('DO-S2: the offer refused firmware-concept reads, under CH69, CH339\'s second form then CH330, with CH340 and a recheck only for an offer sent while the page read safety off', async () => {
+  const w = W();
+  const wrong = [];
+  const lock = refused(409, 'firmware-concept', { input: 'concept' });
+  const variants = [
+    // dog's offer stands with safety on; the graph's answer says dog came with a firmware install since the page read it.
+    { what: 'sent locked', role: 'owner', sentOff: false, at: undefined, concept: 'dog' },
+    { what: 'sent unlocked, owner', role: 'owner', sentOff: true, at: conceptPath('tk-json-data-type', 'elements'), concept: 'json data type' },
+    { what: 'sent unlocked, admin', role: 'admin', sentOff: true, at: conceptPath('tk-json-data-type', 'elements'), concept: 'json data type' },
+  ];
+  for (const v of variants) {
+    const recheck = spy();
+    const safety = v.sentOff ? unlocked(v.role, { recheck }) : { role: v.role, recheck };
+    try {
+      await withPage({ ...(v.at ? { at: v.at } : {}), role: v.role, safety, answers: { update: lock } }, async (p) => {
+        await openForm(p);
+        const before = recheck.calls;
+        await pressOffer(p);
+        if (updates(p).length !== 1) wrong.push(`${v.what}: guard: the offer sent one update-property; got ${updates(p).length}`);
+        const a = alertOf(formOf(p.env.tree));
+        if (!a) { wrong.push(`${v.what}: a failure panel with the role alert, at the top of the form`); return; }
+        if (!hasText(a, ch('CH69', { concept: v.concept }))) wrong.push(`${v.what}: under the offer's own title, "${ch('CH69', { concept: v.concept })}" (CH69); got ${show(flat(vtext(a)))}`);
+        const f = followWrong(a, plain(fill(words('CH339')[1], { concept: v.concept })), { role: v.role, sentOff: v.sentOff });
+        if (f) wrong.push(`${v.what}: ${f}`);
+        if (flat(vtext(a)).includes(w.CH54)) wrong.push(`${v.what}: no CH54: the lock sentence stands in its place`);
+        if (buttonNamed(a, w.CH53[0])) wrong.push(`${v.what}: no "${w.CH53[0]}" (CH53)`);
+        if (buttonNamed(a, w.X33[0])) wrong.push(`${v.what}: no "${w.X33[0]}": the same change would be refused the same way (${SAFETY_ADR} § 5)`);
+        const want = v.sentOff ? 1 : 0;
+        if (recheck.calls - before !== want) wrong.push(`${v.what}: recheck ${v.sentOff ? 'once: the page had read safety off' : 'never: a lock refusal while the page reads safety on is expected'} (${SAFETY_ADR} § 5); it called ${recheck.calls - before} time(s)`);
+      });
+    } catch (err) { wrong.push(`${v.what}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `DO-S2 (story AC-12; ${SAFETY_ADR} § 5, "ChangeFailure ... firmware-concept: CH339"): ${wrong.join('; ')}`);
 });
 
 // ── DO6 to DO9: pressing the offer, and made optional ────────────────────────────────────────────────────────────

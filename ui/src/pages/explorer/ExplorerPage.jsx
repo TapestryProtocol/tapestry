@@ -22,6 +22,7 @@ import { GraphProvider, useGraph } from './GraphContext';
 import GraphPicker from './GraphPicker';
 import NoticeLine from './NoticeLine';
 import { ToastProvider } from './ToastContext';
+import { FirmwareSafetyProvider } from './FirmwareSafetyContext';
 
 /**
  * /explorer and every page under it: the Explorer, the whole graph in Neo4j for the instance's owner and its admins
@@ -41,6 +42,10 @@ import { ToastProvider } from './ToastContext';
  * keeps the trail's names for the whole visit, and TrailContext wraps the outlet, so every page builds its links with
  * useTrailLinks(). ToastProvider wraps them both: the one toast a change shows (ADR tapestry-explorer-change/0004
  * Decision 9), and the outlet's context carries the reader's role beside onReadStatus (Decision 1).
+ *
+ * FirmwareSafetyProvider, inside GraphProvider, reads firmware safety once the gate opens and as each page opens, for
+ * the frame's switch and every page's firmware controls; a 401 or a 403 from it goes to the gate as any read's does
+ * (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 § 1).
  */
 
 const CHECK = '/api/auth/user-classification';
@@ -147,17 +152,19 @@ function ExplorerPageBody() {
 
   return (
     <GraphProvider active={open} onReadStatus={readStatus}>
-      <ExplorerPageWithGraph
-        gate={gate}
-        opened={opened}
-        authUser={authUser}
-        signIn={signIn}
-        signedOut={signedOut}
-        tryAgain={tryAgain}
-        readStatus={readStatus}
-        outletContext={outletContext}
-        open={open}
-      />
+      <FirmwareSafetyProvider active={open} role={state} onReadStatus={readStatus}>
+        <ExplorerPageWithGraph
+          gate={gate}
+          opened={opened}
+          authUser={authUser}
+          signIn={signIn}
+          signedOut={signedOut}
+          tryAgain={tryAgain}
+          readStatus={readStatus}
+          outletContext={outletContext}
+          open={open}
+        />
+      </FirmwareSafetyProvider>
     </GraphProvider>
   );
 }
