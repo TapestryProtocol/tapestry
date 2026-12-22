@@ -7,6 +7,10 @@
  * set alone. It locks the header of each concept whose class thread reaches the set, which is what create-element into
  * it locks, then the set. A set's last parent goes with it, which unlink-set refuses to take out while the set holds
  * anything. It signs nothing.
+ *
+ * A load-bearing delete (story firmware-safety-switch #4, ADR firmware-safety-switch/0004 § 1a): its refusal names its
+ * case, `loadBearing` (fields-set or relays-set), and accepted with acceptBreaking, its would-delete and deleted answers
+ * say so.
  */
 
 const { refusal } = require('../../refusal');
@@ -69,7 +73,7 @@ module.exports = {
     schema: {
       type: 'object',
       required: ['outcome', 'set', 'nodes', 'relationships', 'counts', 'reasons', 'letters', 'caches', 'deletion', 'firmware', 'change'],
-      properties: { ...D.RESULT, set: SET },
+      properties: { ...D.RESULT, loadBearing: FS.LOAD_BEARING_ANSWER, set: SET },
     },
   },
   refusals: [D.NOT_INSTALLED, UNKNOWN_NODE, NOT_A_SET, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, FIRMWARE_NODE, FS.LOAD_BEARING, D.TOO_MANY, D.NOT_EMPTY, D.IN_USE, D.CLAIMED, D.STILL_LINKED],
@@ -102,12 +106,12 @@ module.exports = {
     // One of firmware's sets gets past targetRefusal only with firmware safety off; the two the code finds by their
     // address are load-bearing then (ADR firmware-safety-switch/0002 § 3).
     const firmware = !!S.firmwareSetOf(f.uuid);
-    const breaks = firmware && inputs.acceptBreaking !== true ? FS.loadBearingSet(f.uuid) : null;
-    if (breaks) throw FS.loadBearing(`${label} is one the code finds by its address: without it, ${breaks}.`);
+    const breaks = firmware ? FS.loadBearingSet(f.uuid) : null;
+    if (breaks && inputs.acceptBreaking !== true) throw FS.loadBearing(`${label} is one the code finds by its address: without it, ${breaks.words}.`, { loadBearing: breaks.case });
 
     // 5 to 8.
     const parents = [...new Set((await S.parentsOf(read, [key])).map((p) => p.parent))].sort();
-    const done = await D.carryOut(ctx, inputs, { parts, facts, whole, conceptsOf: concepts.of, label, input: 'set', firmware });
+    const done = await D.carryOut(ctx, inputs, { parts, facts, whole, conceptsOf: concepts.of, label, input: 'set', firmware, loadBearing: breaks ? breaks.case : null });
     return { data: { ...done.data, set: { tapestryKey: key, name: f.name, address: f.uuid, parents } }, changes: done.changes };
   },
 };

@@ -23,12 +23,15 @@ import { Bars } from './Reading';
 import SeenFromSwitch from './SeenFromSwitch';
 import { Card } from './ds/Card';
 import ConfirmDelete, { DeleteControl } from './ConfirmDelete';
+import RestoreCard, { RestoreControl } from './RestoreFirmware';
 import { useSafetyFollow } from './FirmwareSafetyContext';
 import { Sentence } from './ValidationNodes';
 import WordTabs from './WordTabs';
 import { IN, failureOf, readAnswer, useReadOne } from './readAll';
 import { useTrailLinks } from './useTrail';
 import useDeleteWord from './useDeleteWord';
+import useFirmwareEdits from './useFirmwareEdits';
+import useRestoreFirmware from './useRestoreFirmware';
 
 /**
  * /explorer/node/{key}: one word's or non-word node's page shell (tapestry-explorer-read #5, #6;
@@ -54,6 +57,13 @@ import useDeleteWord from './useDeleteWord';
  * A change of firmware safety (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 § 4) reads a word's page
  * again the same way, so every switch-following read under it follows, and drops the refusals a firmware lock gave from
  * the card's memory, `placing`; an author's claim stays for the visit.
+ *
+ * Restoring firmware's version (story firmware-safety-switch #4; ADR firmware-safety-switch/0004 §§ 3a, 4a and 5c, and
+ * Amendment 1): for the owner on a word of its own, the head reads lifecycle firmware-edits after each read of the page
+ * (useFirmwareEdits), and "Restore firmware's version…" stands in the title row before "Delete {name}…" when
+ * useRestoreFirmware shows it, its confirm card under the head where the delete's stands. Opening one card closes the
+ * other. The outlet hands the edits answer on as `firmwareEdits`, with `refreshEdits`, so the card "Concepts {name} is
+ * an element of" offers a moved membership's way back and reads the edits again after a move.
  */
 
 const PAGE = '/api/tapestry/graph/list-validation-nodes';
@@ -79,7 +89,7 @@ function wordHeadOf(data) {
   return { kind, sentence };
 }
 
-function Head({ data, fail, seen, onChooseSeen, del = null }) {
+function Head({ data, fail, seen, onChooseSeen, del = null, restore = null }) {
   const concepts = Array.isArray(data.concepts) ? data.concepts : [];
   const { kind: kindValue, sentence: sentenceValue } = wordHeadOf(data);
   const name = named(data.node && data.node.name);
@@ -88,8 +98,9 @@ function Head({ data, fail, seen, onChooseSeen, del = null }) {
       <div className="explorer-head">
         <KindLine kind={kindValue} />
         <div className="explorer-title-row">
-          <h1 className="h2" ref={del ? del.pageTitleRef : undefined} tabIndex={del && del.titleTakesFocus ? -1 : undefined}>{named(data.node && data.node.name)}</h1>
+          <h1 className="h2" ref={del ? del.pageTitleRef : undefined} tabIndex={(del && del.titleTakesFocus) || (restore && restore.titleTakesFocus) ? -1 : undefined}>{named(data.node && data.node.name)}</h1>
           {concepts.length > 1 && <SeenFromSwitch concepts={concepts} seen={seen} onChoose={onChooseSeen} />}
+          {restore && restore.shown ? <RestoreControl open={restore.open} onPress={restore.press} controlRef={restore.controlRef} /> : null}
           {del && del.shown ? <DeleteControl name={name} open={del.open} onPress={del.press} controlRef={del.controlRef} /> : null}
         </div>
         <p className="body-small explorer-sentence">{sentenceValue}</p>
@@ -112,6 +123,19 @@ function Head({ data, fail, seen, onChooseSeen, del = null }) {
           onTryAgain={del.retry}
         />
       ) : null}
+      {restore && restore.open ? (
+        <RestoreCard
+          name={name}
+          card={restore.card}
+          phase={restore.phase}
+          failure={restore.failure}
+          titleRef={restore.titleRef}
+          placeRef={restore.placeRef}
+          onRestore={restore.confirm}
+          onKeep={restore.keep}
+          onTryAgain={restore.retry}
+        />
+      ) : null}
       {fail && (
         <div className="explorer-title-fail">
           <p className="explorer-title-fail-reason">
@@ -125,6 +149,20 @@ function Head({ data, fail, seen, onChooseSeen, del = null }) {
   );
 }
 
+// A word's head changes (story firmware-safety-switch #4): the delete (useDeleteWord), the edits read and the restore. The
+// restore card closes the delete card as it opens, and the delete control (in the title row, or the last concept's in
+// the card "Concepts {name} is an element of") closes the restore card, so the two never stand together.
+function useWordHead({ nodeKey, data, role, name, onReadStatus, refreshWord }) {
+  const del = useDeleteWord({ nodeKey, data, role, name, onReadStatus });
+  const edits = useFirmwareEdits({ nodeKey, data, role });
+  const restore = useRestoreFirmware({
+    nodeKey, data, role, name, edits: edits.answer, onReadStatus, refreshWord, pageTitleRef: del.pageTitleRef,
+    closeDelete: () => { if (del.open) del.keep(); },
+  });
+  const pressDelete = (from) => { restore.close(); del.press(from); };
+  return { del: { ...del, press: pressDelete }, restore, edits };
+}
+
 // A word with a row: the check read runs for both the head's title-fail block and Overview's marks.
 function CheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus, role, placing, refresh, version, refreshWord }) {
   const check = useReadOne(CHECK, { node: nodeKey, pov: 'everyone' }, (answer) => (Array.isArray(answer.checks) ? answer : null), onReadStatus, { again: version });
@@ -132,12 +170,12 @@ function CheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus
   const rows = answer ? orderChecks(data.validationNodes, answer.checks).map((c, i) => ({ node: data.validationNodes[i], check: c })) : [];
   const fail = answer ? titleFail(rows, seen, answer, WORDS) : null;
   const title = named(data.node && data.node.name);
-  const del = useDeleteWord({ nodeKey, data, role, name: title, onReadStatus });
+  const { del, restore, edits } = useWordHead({ nodeKey, data, role, name: title, onReadStatus, refreshWord });
   return (
     <>
-      <Head data={data} fail={fail} seen={seen} onChooseSeen={onChooseSeen} del={del} />
+      <Head data={data} fail={fail} seen={seen} onChooseSeen={onChooseSeen} del={del} restore={restore} />
       <WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />
-      <Outlet context={{ nodeKey, data, seen, check, onReadStatus, role, placing, refresh, deleteWord: { shown: del.shown, press: del.press }, version, refreshWord }} />
+      <Outlet context={{ nodeKey, data, seen, check, onReadStatus, role, placing, refresh, deleteWord: { shown: del.shown, press: del.press }, version, refreshWord, firmwareEdits: edits.answer, refreshEdits: edits.refresh }} />
     </>
   );
 }
@@ -145,12 +183,12 @@ function CheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus
 // A word with no row: nothing checks it, and the check read is not sent.
 function UncheckedWord({ nodeKey, data, seen, keptFrom, onChooseSeen, onReadStatus, role, placing, refresh, version, refreshWord }) {
   const title = named(data.node && data.node.name);
-  const del = useDeleteWord({ nodeKey, data, role, name: title, onReadStatus });
+  const { del, restore, edits } = useWordHead({ nodeKey, data, role, name: title, onReadStatus, refreshWord });
   return (
     <>
-      <Head data={data} fail={null} seen={seen} onChooseSeen={onChooseSeen} del={del} />
+      <Head data={data} fail={null} seen={seen} onChooseSeen={onChooseSeen} del={del} restore={restore} />
       <WordTabs nodeKey={nodeKey} title={title} from={keptFrom} />
-      <Outlet context={{ nodeKey, data, seen, check: null, onReadStatus, role, placing, refresh, deleteWord: { shown: del.shown, press: del.press }, version, refreshWord }} />
+      <Outlet context={{ nodeKey, data, seen, check: null, onReadStatus, role, placing, refresh, deleteWord: { shown: del.shown, press: del.press }, version, refreshWord, firmwareEdits: edits.answer, refreshEdits: edits.refresh }} />
     </>
   );
 }

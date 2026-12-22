@@ -126,6 +126,9 @@ export default function SetsTable() {
   const [held, setHeld] = useState(null);
   const run = useRef(0);
   const last = useRef(null);
+  // Whether the dry run the card lists named loadBearing: the delete then accepts (story firmware-safety-switch #4; ADR
+  // firmware-safety-switch/0004 § 1a). Every dry run accepts, since it writes nothing.
+  const breaking = useRef(false);
   const dryOut = useRef(null);
   const mounted = useRef(true);
   useEffect(() => {
@@ -148,7 +151,12 @@ export default function SetsTable() {
     const o = setOutcome(a);
     if (o.kind === 'gate') { onReadStatus(o.status); return; }
     if (o.kind === 'deleted' || o.kind === 'gone') { deleted(row, o); return; }
-    if (o.kind === 'confirm') { setOutcomeState(o); setPhase('confirm'); return; }
+    if (o.kind === 'confirm') {
+      breaking.current = !!o.data && typeof o.data.loadBearing === 'string' && o.data.loadBearing !== '';
+      setOutcomeState(o);
+      setPhase('confirm');
+      return;
+    }
     if (o.kind === 'blocked') { setOutcomeState(o); setPhase('failed'); setFocus('place'); return; }
     const shown = await failureOf(o, known);
     if (mine !== run.current) return;
@@ -174,12 +182,13 @@ export default function SetsTable() {
     const mine = run.current;
     sendFor(row);
     last.current = 'dry';
+    breaking.current = false;
     toast.clear();
     setPhase('reading');
     setOutcomeState(null);
     while (dryOut.current) await dryOut.current; // eslint-disable-line no-await-in-loop
     if (mine !== run.current || !mounted.current) return;
-    const out = dry.send({ set: row.tapestryKey, dryRun: true });
+    const out = dry.send({ set: row.tapestryKey, dryRun: true, acceptBreaking: true });
     dryOut.current = out;
     out.then(() => { if (dryOut.current === out) dryOut.current = null; });
     settle(row, await out, mine);
@@ -191,7 +200,7 @@ export default function SetsTable() {
     sendFor(row);
     last.current = 'delete';
     setPhase('sending');
-    settle(row, await del.send({ set: row.tapestryKey }), mine);
+    settle(row, await del.send(breaking.current ? { set: row.tapestryKey, acceptBreaking: true } : { set: row.tapestryKey }), mine);
   };
   const keep = (row) => {
     if (phase === 'sending') return;
