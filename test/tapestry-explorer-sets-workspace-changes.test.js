@@ -76,13 +76,18 @@
  *   WC22       a name with "**" or a backtick as written in the add's caption, the panel, the card and the toast
  *
  * Review round 2's asks (2026-12-21; the harness now keeps document.activeElement as a browser does: the node focus()
- * was last called on, and the page's body once that node's element leaves the tree; closest('.explorer-set-list-under')
- * walks the element's ancestors):
+ * was last called on, and the page's body once that node's element leaves the tree):
  *   WC16       also: the form folded away while its call goes, an add starting before the set is made, then the set
  *              made: the sets, elements and links are read again, and the new set is selected
  *   WC17       also: focus on the page's body (a click that takes no focus, as Safari's) when a selection drops the
  *              panel's row: focus is not moved to the list's title
  *   WC22       also: the panel's title, the name as written
+ *
+ * Review round 3's asks (2026-12-21):
+ *   WC16       also: the add keeps its own change, its toast included, when the set is made; a take-out's card waiting
+ *              for "Take" when the set is made stays while the sets are read again, then goes with its row, and focus
+ *              with it to the list's title
+ *   WC17       its first page holds the refusal's read, so the panel's title holds focus before its row goes
  *
  * EXPECTED at Test Design: WC15 passes (it checks the test itself). Every other case fails at its first look for a
  * control of this story: no × on any tag, no "Add to a set…", no move, no "New set" in the tree card, no CH452 line.
@@ -1307,13 +1312,6 @@ async function open(o = {}) {
   const p = { status: [], router: makeRouter(o.at), handlerErrors: [], focused: [], keyListeners: [], domListeners: [], resizeObservers: [], holdFrames: false, frameQueue: [], preview: null, refNodes: new Map(), refElements: new Map(), refLive: new Set(), setProps: new Map(), boxFor: null };
   p.refObjects = new Map();
   p.commitWatchers = [];
-  // closest('.explorer-set-list-under') walks the element's ancestors in the tree now drawn, as a browser's does (review
-  // round 2 of story 4, non-blocking 4); every other selector answers null, as before.
-  p.closestFor = (el, sel) => {
-    if (sel !== '.explorer-set-list-under' || !el) return null;
-    const up = pathTo(p.env.tree, el) || [];
-    return up.some((x) => classesOf(x).includes('explorer-set-list-under')) ? { className: 'explorer-set-list-under' } : null;
-  };
   p.world = o.world || petsWorld();
   p.f = makeFetch(p.world, o.answers || {}, o.caps || {});
   const { win, doc } = fakeWindow(p, { narrow: !!o.narrow, platform: o.platform || 'mac' });
@@ -2547,11 +2545,17 @@ test('WC16 (review round 1: Blocking 1, non-blocking 2 and 3; review round 2: no
     await press(p, named(p, ADD('Milo'), rowBox(p, 'Milo')), 'Milo\'s "Add to a set…"');
     await chooseRow(p, chooserIn(p, listCard(p)), 'Outdoor', 'WC16 (the set made while an add reads back)');
     if (posts(p, 'add').length !== 1) wrong.push(`(sanity) Milo's add goes after the fold; got ${show(posts(p).map((c) => c.kind))}`);
+    const going = fill(w.CH422[0], { name: 'Milo', set: 'Outdoor' });
+    if (!textHas(listCard(p), going)) wrong.push(`(sanity) "${going}" (CH422) stands while the add reads back`);
     const from = p.f.calls.length;
     late.release(null);
     await calm(p);
     back.release(null);
     await calm(p);
+    // Review round 3, non-blocking 4: the set made does not take the add's change over; the add ends as itself.
+    const saved = plain(fill(w.CH431[0], { name: 'Milo', set: 'Outdoor' }));
+    if (!toastWith(p, saved)) wrong.push(`the add keeps its own change while the set is made, so its toast reads "${saved}" (CH431) once its read-back is in (review round 3, non-blocking 4); the toasts read ${show(toastTexts(p))}`);
+    if (textHas(p.env.tree, going)) wrong.push(`and "${going}" (CH422) goes once the add is read back`);
     const made = posts(p, 'create')[0];
     const key = made && made.answer && made.answer.body && made.answer.body.data && made.answer.body.data.set ? made.answer.body.data.set.tapestryKey : null;
     if (!key) { wrong.push('(sanity) create-set answers with the new set'); return; }
@@ -2559,6 +2563,34 @@ test('WC16 (review round 1: Blocking 1, non-blocking 2 and 3; review round 2: no
     for (const k of ['sets', 'elements', 'links']) if (!after.includes(k)) wrong.push(`once the set is made while the add reads back, the workspace reads ${k} again, so the new set is in the index and in places (non-blocking 3); the reads after it were ${show(after)}`);
     const sel = new URLSearchParams(p.router.location().search).get('select');
     if (sel !== key) wrong.push(`then the new set is selected alone: the address selects ${show(key)}; it reads ${show(p.router.here())}`);
+  });
+  // Review round 3, non-blocking 1: the form folded away while create-set goes, then Bo's take-out card waits for
+  // "Take" when the set is made. The card is a change: it stays while the sets are read again, then goes with Bo's row
+  // as the new set is selected, and focus goes with it to the list's title.
+  const late3 = hold();
+  const gate3 = elementsGate();
+  await withPage({ world: changeWorld(), answers: { create: late3, elements: gate3.answer }, at: setsHref(PETS(), { select: [S('Cats')] }), narrow: true }, async (p) => {
+    needWorkspace(p, 'pets', 'WC16 (the set made while a card waits)');
+    await press(p, worded(p, w.CH10[0], treeCard(p)), '"New set"');
+    await type(p, nameBoxIn(p), 'Tabby', 'the Name box');
+    await press(p, worded(p, fill(w.CH105[0], { name: 'Tabby' })), '"Make the set Tabby"');
+    await press(p, worded(p, w.CH411[0], treeCard(p)), `"${w.CH411[0]}"`);
+    await press(p, named(p, XN('Bo', 'Cats'), rowBox(p, 'Bo')), 'Bo\'s × on Cats');
+    const title = plain(fill(w.CH426[0], { name: 'Bo', set: 'Cats' }));
+    if (!textHas(listCard(p), title)) { wrong.push(`(sanity) after the fold, Bo's take-out out of Cats asks first: "${title}" (CH426); the list reads ${show(flat(vtext(listCard(p))).slice(0, 240))}`); return; }
+    const reads = gate3.arm();
+    late3.release(null);
+    await calm(p);
+    if (!textHas(listCard(p), title)) wrong.push(`a set made while Bo's card waits for "Take" leaves the card standing while the sets are read again: the card is a change, which the set does not take over (review round 3, non-blocking 1); the list reads ${show(flat(vtext(listCard(p))).slice(0, 240))}`);
+    reads.release(null);
+    await calm(p);
+    const made = posts(p, 'create')[0];
+    const key = made && made.answer && made.answer.body && made.answer.body.data && made.answer.body.data.set ? made.answer.body.data.set.tapestryKey : null;
+    const sel = new URLSearchParams(p.router.location().search).get('select');
+    if (!key || sel !== key) wrong.push(`then the new set is selected alone: the address selects ${show(key)}; it reads ${show(p.router.here())}`);
+    if (textHas(listCard(p), title)) wrong.push('(sanity) the new set does not hold Bo, so the card goes with its row');
+    const listTitle = cards(p.env.tree).listTitle;
+    if (focusName(p) !== listTitle) wrong.push(`focus was on the card as it went with its row, so focus moves to the list's title "${listTitle}" (ADR Amendment 2); focus is on ${show(focusName(p))}, and the page's focus is on ${p.doc.activeElement === p.doc.body ? 'its body' : 'an element'}`);
   });
   assert(!wrong.length, `WC16 (${ADR} Decisions 4 and 9): ${wrong.join('; ')}`);
 }));
@@ -2574,10 +2606,17 @@ test('WC17 (review round 1: non-blocking 1 and 4; review round 2: non-blocking 4
     world.views.clear();
     return refusedWith(422, 'not-in-from', { input: 'from' });
   };
-  await withPage({ world, answers: { move: leave }, at: setsHref(PETS(), { select: [S('Indoor')] }) }, async (p) => {
+  // The refusal's read is held (review round 3), so the panel's title holds focus before the read drops Coco's row.
+  const reread = elementsGate();
+  await withPage({ world, answers: { move: leave, elements: reread.answer }, at: setsHref(PETS(), { select: [S('Indoor')] }) }, async (p) => {
     needWorkspace(p, 'pets', 'WC17 (not-in-from)');
+    const held = reread.arm();
     await startChange(p, { act: 'move', el: 'Coco', set: 'Indoor', to: 'Shared' }, 'WC17 (not-in-from)');
     if (posts(p, 'move').length !== 1) wrong.push(`(sanity) the move goes; got ${show(posts(p).map((c) => c.kind))}`);
+    const panelTitle = plain(fill(w.CH134[0], { name: 'Coco', set: 'Indoor' }));
+    if (focusName(p) !== panelTitle) wrong.push(`(sanity) while the refusal's read is out, focus is on the panel's title "${panelTitle}"; focus is on ${show(focusName(p))}`);
+    held.release(null);
+    await calm(p);
     if (elRow(p, 'Coco')) wrong.push('(sanity) the read after not-in-from no longer holds Coco in Indoor');
     if (panelWith(p, plain(fill(w.CH442[0], { name: 'Coco', set: 'Indoor' })))) wrong.push('(sanity) the panel goes with its element (Decision 7)');
     const title = cards(p.env.tree).listTitle;

@@ -243,13 +243,26 @@ The CH452 line (`noAddLine`) keeps its string. Only the concept's name goes in i
 
 Review round 2 found one blocking finding and six non-blocking. Blocking 1 is ADR 0004's Amendment 2, with David's pick on the form's layout: he kept the growing tree card. It needs no case of its own: WC18 already pins the card's class and rules. Non-blocking 2 is a CSS comment, 5 a ledger row and 6 an observation. The rest get a failing case first, in a `test:` commit of their own.
 
-The page suite's harness changes once more. It now keeps `document.activeElement` as a browser does: it is the node `focus()` was last called on, and the page's body once that node's element leaves the tree. `closest('.explorer-set-list-under')` walks the element's ancestors, and every other selector answers null, as before. Before, `activeElement` stayed null, so code that reads it took its "nothing focused" branch in every case.
+The page suite's harness changes once more. It now keeps `document.activeElement` as a browser does: it is the node `focus()` was last called on, and the page's body once that node's element leaves the tree. `closest('.explorer-set-list-under')` walks the element's ancestors, and every other selector answers null, as before (dropped in review round 3: nothing calls it since round 2's fix). Before, `activeElement` stayed null, so code that reads it took its "nothing focused" branch in every case.
 
 | Finding | Case | What it pins |
 |---|---|---|
 | Non-blocking 1: the panel's title drops a name's `**` | WC22, CL16 | the panel's title reads "Ti\*\*ny \`cat\` is not added to …" as written; `refusalPanel` gives `titleRuns` (CH436's two forms and CH134 as runs), `title` staying their string |
 | Non-blocking 3: `madeSet`'s path while another change is out | WC16 | under 1024 px, the form folded away while create-set goes and an add starts; once the set is made, the sets, elements and links are read again, and the address selects the new set |
 | Non-blocking 4: `keepIn`'s focus move in a browser | WC17 | focus on the page's body, as after a click that takes no focus, when a new selection drops the panel's row: focus is not moved to the list's title |
+
+### Review round 3's asks (2026-12-21, David chose "Fix all findings")
+
+Review round 3 found one blocking finding and four non-blocking.
+- **Blocking 1** is the wording of ADR 0004 Amendment 2's focus bullet, so it gets no case. WC17 already pins the code's rule.
+- **Non-blocking 2** is the ADR's text, and has no case either.
+- **Non-blocking 3** drops the page harness's `closest('.explorer-set-list-under')` answer, which nothing calls any more.
+
+| Finding | Case | What it pins |
+|---|---|---|
+| Non-blocking 1: a set made while a take-out card waits replaces the card | WC16 | Under 1024 px, the form is folded away while create-set goes, and Bo's card out of Cats waits for "Take". When the set is made, the card stands while the sets are read again. Then the new set is selected, the card goes with Bo's row, and focus goes with it to the list's title. Fails today: the card goes at once, and focus falls to the page's body |
+| Non-blocking 4: WC16 doesn't pin that the add keeps its change | WC16 | Once the set is made and the add read back, the add's toast reads CH431 and its CH422 line has gone. This pins what the code already does; it passes today |
+| Blocking 1's WC17 point: its first page may pass through the wider rule | WC17 | The refusal's elements read is held, so the panel's title holds focus before the read drops Coco's row. Then focus moves to the list's title. This pins the case its message names; it passes today |
 
 ## Edge cases
 
