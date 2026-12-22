@@ -5782,26 +5782,38 @@ test('GATE2 (phase-2 gate 2): every phase-2 write records assistant, approval, t
     const w4 = await call('graph_update_property', { property: w3.json.data.property.property, description: 'Tag label' }, 6);
     for (const w of [w1, w2, w3, w4]) assert(!w.isError && w.json.data.change && w.json.data.change.id, `phase-2 write failed: ${show(w)}`);
 
+    // A write refused by the brain (duplicate property name with conflicting type -> name-in-use) must also be recorded.
+    const refusedWrite = await call('graph_add_property', { concept: cKey, name: 'tag', type: 'integer' }, 7);
+    assert(refusedWrite.isError && refusedWrite.json && refusedWrite.json.code === 'name-in-use',
+      `expected brain refusal name-in-use on conflicting duplicate property; got ${show(refusedWrite)}`);
+
     const cliJson = await runWritesCli(['list', '--json'], { TAPESTRY_MCP_OAUTH_STORE: storePath });
     assert(cliJson.code === 0, `writes list --json failed: ${show(cliJson)}`);
     const doc = JSON.parse(cliJson.out);
-    const byOp = new Map(doc.writes.map((r) => [r.operation, r]));
     for (const [opName, chgId] of [
       ['graph update-node', w1.json.data.change.id],
       ['graph add-to-concept', w2.json.data.change.id],
       ['graph add-property', w3.json.data.change.id],
       ['graph update-property', w4.json.data.change.id],
     ]) {
-      const rec = byOp.get(opName);
-      assert(rec && rec.changeId === chgId && rec.grantId && rec.grantId.startsWith('grant_')
+      const rec = doc.writes.find((r) => r.operation === opName && r.ok === true && r.changeId === chgId);
+      assert(rec && rec.grantId && rec.grantId.startsWith('grant_')
         && rec.clientId === reg.data.client_id && rec.clientName === 'Audited Phase2 Bot'
         && typeof rec.at === 'string' && !Number.isNaN(Date.parse(rec.at)),
-      `audit record for ${opName} incomplete; got ${show(rec)}`);
+      `audit record for ${opName} incomplete; got ${show(rec)} in ${show(doc.writes)}`);
     }
-    const grantId = byOp.get('graph update-node').grantId;
+    const grantId = doc.writes.find((r) => r.operation === 'graph update-node' && r.ok === true).grantId;
+    const refusedRec = doc.writes.find((r) => r.operation === 'graph add-property' && r.ok === false);
+    assert(refusedRec && refusedRec.grantId === grantId
+      && refusedRec.clientId === reg.data.client_id && refusedRec.clientName === 'Audited Phase2 Bot'
+      && typeof refusedRec.at === 'string' && !Number.isNaN(Date.parse(refusedRec.at))
+      && refusedRec.errorCode === 'name-in-use' && refusedRec.changeId === null,
+    `audit record for brain-refused write incomplete; got ${show(refusedRec)} in ${show(doc.writes)}`);
+
     const cliText = await runWritesCli(['list', '--grant', grantId], { TAPESTRY_MCP_OAUTH_STORE: storePath });
-    assert(cliText.code === 0 && cliText.out.includes('Audited Phase2 Bot') && cliText.out.includes(w1.json.data.change.id),
-      `human writes list output must show assistant and changeId; got ${show(cliText)}`);
+    assert(cliText.code === 0 && cliText.out.includes('Audited Phase2 Bot')
+      && cliText.out.includes(w1.json.data.change.id) && cliText.out.includes('name-in-use'),
+    `human writes list output must show assistant, changeId, and refused errorCode; got ${show(cliText)}`);
   } finally {
     await mcp.close();
     realInst.close();
@@ -5938,6 +5950,20 @@ test('GATE4 (phase-2 gate 4): revoking ends phase-2 writes at once, and per-gran
     assert(lim.isError && lim.json.code === 'rate-limited' && !INST.since(markLim).some((q) => /update-node/.test(q.path)),
       `3rd phase-2 write must fail rate-limited locally; got ${show(lim)}`);
 
+    // Renewing grant A must keep the allowance already spent (limit is per approval, never per token).
+    const renewedA = await tokenPost(mcp.origin, {
+      grant_type: 'refresh_token',
+      refresh_token: grantA.tokens.refresh_token,
+      client_id: regA.data.client_id,
+    });
+    assert(renewedA.status === 200 && renewedA.json && renewedA.json.access_token
+      && renewedA.json.access_token !== grantA.tokens.access_token,
+    `refreshing grant A must issue a new access token; got ${renewedA.status} ${renewedA.text}`);
+    const markRenewLim = INST.mark();
+    const renewLim = parseToolResult((await mcpRpc(mcp, renewedA.json.access_token, 'tools/call', { name: 'graph_update_node', arguments: { node: 'a3-renewed' } }, 30)).rpc);
+    assert(renewLim.isError && renewLim.json.code === 'rate-limited' && !INST.since(markRenewLim).some((q) => /update-node/.test(q.path)),
+      `renewed grant A token must inherit already-used write allowance and fail rate-limited; got ${show(renewLim)}`);
+
     // Grant B unaffected.
     assert(!parseToolResult((await mcpRpc(mcp, grantB.tokens.access_token, 'tools/call', { name: 'graph_update_node', arguments: { node: 'b1' } }, 4)).rpc).isError, 'B #1');
 
@@ -5948,7 +5974,8 @@ test('GATE4 (phase-2 gate 4): revoking ends phase-2 writes at once, and per-gran
     assert((await runGrantsCli(['revoke', rowA.id], { TAPESTRY_MCP_OAUTH_STORE: storePath })).code === 0, 'CLI revoke A');
     const markRevA = INST.mark();
     assert((await mcpRpc(mcp, grantA.tokens.access_token, 'tools/call', { name: 'graph_update_node', arguments: { node: 'a4' } }, 5)).status === 401
-      && !INST.since(markRevA).some((q) => /update-node/.test(q.path)), 'CLI-revoked phase-2 grant must fail 401 locally');
+      && (await mcpRpc(mcp, renewedA.json.access_token, 'tools/call', { name: 'graph_update_node', arguments: { node: 'a5' } }, 50)).status === 401
+      && !INST.since(markRevA).some((q) => /update-node/.test(q.path)), 'CLI-revoked phase-2 grant must fail 401 locally for old and renewed tokens');
 
     const revB = await fetch(`${mcp.origin}/oauth/revoke`, {
       method: 'POST',
@@ -5987,18 +6014,28 @@ test('GATE5 (phase-2 gate 5): misbehaving assistant cannot escape phase 2; tests
   const fwRover = state.nodes.find((x) => x.props && x.props.name === 'Rover' && String(x.props.uuid || '').startsWith(`39999:${TA}:`))?.props.tapestryKey;
   assert(fwDog && fwDogBreed && fwHasTag && fwRover, `seeded firmware fixture missing keys: ${show({ fwDog, fwDogBreed, fwHasTag, fwRover })}`);
 
-  // Start real-catalog instance with firmware safety ON (default).
-  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile, { firmwareSafety: true });
-  const mcp = await startMcpHttp({
-    TAPESTRY_INSTANCE: realInst.url,
-    TAPESTRY_HOME: newHome(),
-    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
-    TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
-    TAPESTRY_MCP_WRITES: 'phase-2',
-    TAPESTRY_MCP_HTTP_PHASE_2: 'on',
-    TAPESTRY_MCP_WRITE_RATE_LIMIT: '30',
-  });
+  // Start real-catalog instance, materialize firmware dog-breed's property nodes (seedFirmware installs
+  // schemas without child property nodes until caught up), then turn firmware safety ON before MCP runs.
+  const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile, { firmwareSafety: false });
+  let mcp = null;
   try {
+    const cliEnv = { TAPESTRY_INSTANCE: realInst.url, TAPESTRY_KEY_FILE: ADMIN_KEY_FILE };
+    const seedProp = await runTapestryCli(['graph', 'add-property', '--concept', fwDogBreed, '--name', 'tempCatchup', '--type', 'string'], cliEnv);
+    assert(seedProp.code === 0, `seeding firmware concept property tree failed: ${show(seedProp)}`);
+    const seedPropKey = JSON.parse(seedProp.out).data.property.property;
+    const cleanProp = await runTapestryCli(['graph', 'remove-property', '--property', seedPropKey], cliEnv);
+    assert(cleanProp.code === 0, `cleaning temp property failed: ${show(cleanProp)}`);
+    realInst.setFirmwareSafety(true);
+
+    mcp = await startMcpHttp({
+      TAPESTRY_INSTANCE: realInst.url,
+      TAPESTRY_HOME: newHome(),
+      TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+      TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+      TAPESTRY_MCP_WRITES: 'phase-2',
+      TAPESTRY_MCP_HTTP_PHASE_2: 'on',
+      TAPESTRY_MCP_WRITE_RATE_LIMIT: '30',
+    });
     const pair = await pairBrowser(mcp);
     const reg = await registerClient(mcp.origin, { client_name: 'Misbehaving Bot' });
     const readGrant = await directAuthorizeAndExchange(mcp.origin, {
@@ -6057,15 +6094,16 @@ test('GATE5 (phase-2 gate 5): misbehaving assistant cannot escape phase 2; tests
     assert(fwUpdRelOn.isError && fwUpdRelOn.json.code === 'firmware-node',
       `with safety ON, changing firmware relationship type must fail firmware-node; got ${show(fwUpdRelOn)}`);
 
-    // Find a firmware concept property to test update-property with safety ON.
+    // Require a firmware concept property node and test update-property with safety ON (never skipped).
     const dogDesc = await p2Call('graph_describe_concept', { concept: fwDogBreed }, 13);
-    const fwPropKey = (dogDesc.json && dogDesc.json.data && Array.isArray(dogDesc.json.data.properties)
-      && dogDesc.json.data.properties.find((p) => p && p.property && p.field !== 'dogBreed'))?.property;
-    if (fwPropKey) {
-      const fwUpdPropOn = await p2Call('graph_update_property', { property: fwPropKey, description: 'hijacked' }, 14);
-      assert(fwUpdPropOn.isError && fwUpdPropOn.json.code === 'firmware-concept',
-        `with safety ON, update-property on firmware concept must fail firmware-concept; got ${show(fwUpdPropOn)}`);
-    }
+    assert(!dogDesc.isError && dogDesc.json && dogDesc.json.data && Array.isArray(dogDesc.json.data.properties),
+      `describe-concept on firmware concept must return properties list; got ${show(dogDesc)}`);
+    const fwProp = dogDesc.json.data.properties.find((p) => p && typeof p.property === 'string' && p.property);
+    assert(fwProp && fwProp.property,
+      `GATE5 requires a firmware concept with a property node; got ${show(dogDesc.json.data.properties)}`);
+    const fwUpdPropOn = await p2Call('graph_update_property', { property: fwProp.property, description: 'hijacked' }, 14);
+    assert(fwUpdPropOn.isError && fwUpdPropOn.json.code === 'firmware-concept',
+      `with safety ON, update-property on firmware concept must fail firmware-concept; got ${show(fwUpdPropOn)}`);
 
     // 4. Documented core-touching surface with safety ON (OPEN question for owner):
     //    add-to-concept + update-node CAN write an owner section (tapestryOwnSections) beside a firmware node even when safety is ON.
@@ -6106,7 +6144,7 @@ test('GATE5 (phase-2 gate 5): misbehaving assistant cannot escape phase 2; tests
     assert(fwUpdHeaderOff.isError && fwUpdHeaderOff.json.code === 'made-elsewhere',
       `concept headers cannot be changed via update-node (must fail made-elsewhere); got ${show(fwUpdHeaderOff)}`);
   } finally {
-    await mcp.close();
+    if (mcp) await mcp.close();
     realInst.close();
   }
 });
