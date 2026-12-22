@@ -1,6 +1,6 @@
 # Story 10: The file suite's fault server reads a refused upload before it closes, so CF6's 403 always arrives
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-22
 **Type:** Bug
 
