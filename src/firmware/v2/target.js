@@ -13,7 +13,8 @@
  *                               schema, from a text file: a field's own, or the object's on a concept's JSON schema node.
  *                               They are put together into the concept's one JSON schema (fieldsUnder); values, a Map from a
  *                               thing's key to its fields' values, from a text file. Each goes into the section of every
- *                               concept it is in whose schema has the field; homeless lists the fields none has
+ *                               concept it is in whose schema has the field, and with none, where its description goes;
+ *                               homeless is true for a node that has values and isn't a thing in a concept
  *   nameOf(contents)            what the app calls a node: its name, or its sym where the file gives it no name, as fibercode's
  *                               ops weft does for the blanks of an operation; null with neither
  *   CONTENTS                    the node properties that hold a node's contents, word for word
@@ -155,6 +156,8 @@ function buildTarget({ woven, ta, held = new Map(), only = null, described = new
     }
   }
 
+  // The concepts a node is directly in, else all that reach it.
+  const nearest = (n, reached) => { const own = [...S.directly.get(n)].filter((x) => x !== N.WORD); return own.length ? own : reached; };
   const out = [];
   for (const [n, c] of nodes) {
     if (only && !only.has(n)) continue;
@@ -185,16 +188,14 @@ function buildTarget({ woven, ta, held = new Map(), only = null, described = new
       for (const section of ['superset', 'jsonSchema'].filter((k) => json[k])) json[section].description = says;
       if (json.word.description) json.word.description = says;
     } else if (says && !base) {
-      const own = [...S.directly.get(n)].filter((x) => x !== N.WORD);
-      const sections = (own.length ? own : reached).map((x) => concepts.get(x).key);
+      const sections = nearest(n, reached).map((x) => concepts.get(x).key);
       if (reached.includes(N.PROPERTY)) sections.push('property');
       for (const section of sections.length ? sections : ['word']) json[section].description = says;
     }
-    const homeless = [];
-    for (const [field, value] of Object.entries(values.get(n) || {})) {
-      const homes = base ? [] : reached.map((x) => concepts.get(x)).filter((x) => x.fields && x.fields.has(field));
-      if (!homes.length) homeless.push(field);
-      for (const { key } of homes) json[key][field] = value;
+    const homeless = values.has(n) && (!!base || S.sets.has(n) || !reached.length || reached.includes(N.PROPERTY));
+    for (const [field, value] of homeless ? [] : Object.entries(values.get(n) || {})) {
+      const homes = reached.filter((x) => concepts.get(x).fields && concepts.get(x).fields.has(field));
+      for (const x of homes.length ? homes : nearest(n, reached)) json[concepts.get(x).key][field] = value;
     }
     const labels = base ? [...base.labels] : ['ListItem'];
     if (!base && S.sets.has(n)) labels.push('Set');

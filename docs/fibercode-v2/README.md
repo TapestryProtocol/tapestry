@@ -65,7 +65,7 @@ A weft can name a text file, which holds its descriptions and schemas. Load the 
 cat dogs.weft dogs.text | docker exec -i tapestry-fiber tapestry lifecycle load-weft --dryRun
 ```
 
-Each description goes onto its node. Each field's schema, and what each concept requires, become the concept's fields and its JSON schema: a new thing must fit it, and what was there before stays and is listed where it doesn't (ADR 0007). A thing's own values go under `fields`, such as `{"fields":{"breed":"tapestry:dogs#500009"}}`, and are stored on it (ADR 0009). The descriptions of links are kept with the weft, and nothing reads them yet. An export gives the text file back as it was loaded.
+Each description goes onto its node. Each field's schema, and what each concept requires, become the concept's fields and its JSON schema: a new thing must fit it, and what was there before stays and is listed where it doesn't (ADR 0007). A thing's own values go under `fields`, such as `{"fields":{"age":4,"breed":{"node":500009}}}`, and are stored on it, a `node` as its `tapestry:` link (ADR 0009). The descriptions of links are kept with the weft, and nothing reads them yet. An export gives the text file back as it was loaded.
 
 A file holds at most 5,000 nodes and 16 MiB. Links to a node of `local` are in `local`'s file, not in the other weft's.
 

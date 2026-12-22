@@ -16,8 +16,8 @@
  * one JSON schema (ADR fibercode-v2/0007). A thing here already that doesn't fit it stays as it is, and the load goes
  * through: graph list-misfits names it. A field that isn't given a schema is left out of the concept's.
  *
- * The text file may give a thing its fields' values too, under the key fields (ADR fibercode-v2/0009). A value that names
- * a node is tapestry:<key>, the form the app keeps one in.
+ * The text file may give a thing its fields' values too, under the key fields (ADR fibercode-v2/0009). A value that points
+ * at a node is {"node": <number>} there, and tapestry:<key> on the thing.
  *
  * A newer version of a weft already loaded adds its new nodes and links to the ones here. A label or a description it
  * changes is changed here too, unless someone edited it here (_renew.js): that stays, and changesKept counts it. And what was deleted here since isn't put back: a new link to it is left out
@@ -157,26 +157,43 @@ async function saidBy(name, text, textFile, file) {
   return { described: out, schemas, values };
 }
 
-/** Each tapestry:<key> among a thing's values, however deep. */
-function namedIn(value) {
-  if (typeof value === 'string') return [require('../graph/_enumerations').refOf(value)].filter(Boolean);
-  return value !== null && typeof value === 'object' ? Object.values(value).flatMap(namedIn) : [];
+/** The key of a number a weft's file uses: the warp's, its own, or that of the one weft beneath it that has it; else null. */
+function keyIn(files, file, n) {
+  const { WEFT_FIRST } = require('../../../firmware/v2/fibercode');
+  if (n < WEFT_FIRST) return String(n);
+  const owner = (f) => (f.nodes.has(n) ? f.weft.name : f.weft.beneath.map(([under]) => owner(files.get(under))).find(Boolean));
+  const name = owner(file);
+  return name ? `${name}#${n}` : null;
+}
+
+/** A value as the app keeps it: each {"node": <number>} in it as that node's tapestry:<key>, and all else as it stands. */
+function valueOf(value, linkTo) {
+  if (value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((v) => valueOf(v, linkTo));
+  if (Object.keys(value).join() === 'node' && Number.isSafeInteger(value.node)) return linkTo(value.node);
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, valueOf(v, linkTo)]));
 }
 
 /**
- * The values its text file gives things, judged: each names a field of a concept the thing is in, and a node it names is
- * the warp's, this weft's or one of a weft beneath it, never of another that happens to be loaded. Whether a value fits
- * the field is for list-misfits.
+ * The values a text file gives, with their nodes named by key. known, given for the file being loaded, holds the key of
+ * every node the graph would have, and a value that points at any other refuses the file.
  */
-function judgeValues(nodes, { values, files, name, known }) {
-  const stray = nodes.filter((n) => n.homeless.length && values.has(n.key)).map((n) => `${n.key} has ${n.homeless.join(' and ')}`);
-  if (stray.length) throw no(WRONG_TEXT, `Its text file gives values for fields that no concept of the thing has with a schema: ${some(stray)}.`);
-  const under = new Set();
-  const walk = (w) => { if (!under.has(w)) { under.add(w); for (const [b] of files.get(w).weft.beneath) walk(b); } };
-  walk(name);
-  const lost = nodes.filter((n) => values.has(n.key)).flatMap((n) => namedIn(values.get(n.key))
-    .filter((k) => !known.has(k) || (k.includes('#') && !under.has(k.slice(0, k.indexOf('#'))))).map((k) => `${n.key} names ${k}`));
-  if (lost.length) throw no(WRONG_TEXT, `Its text file has values that name no node of ${name} or of what it sits on: ${some(lost)}.`);
+function valuesOf({ values }, { files, file, known = null }) {
+  const lost = [];
+  const linkTo = (at) => (n) => {
+    const key = keyIn(files, file, n);
+    if (known && !known.has(key)) lost.push(`${at} points at ${n}`);
+    return `tapestry:${key}`;
+  };
+  const out = new Map([...values].map(([at, fields]) => [at, valueOf(fields, linkTo(at))]));
+  if (lost.length) throw no(WRONG_TEXT, `Its text file has values that point at no node of ${file.weft.name} or of what it sits on, or at a retired one: ${some(lost)}.`);
+  return out;
+}
+
+/** Values belong to things: one on a concept, or on a core node of one, refuses the file. */
+function judgeValues(nodes) {
+  const stray = nodes.filter((n) => n.homeless).map((n) => n.key);
+  if (stray.length) throw no(WRONG_TEXT, `Its text file gives fields to ${some(stray)}, which ${stray.length === 1 ? 'is' : 'are'} a concept, part of one, or in none. Only a thing in a concept has values.`);
 }
 
 /** Each JSON schema the text files give something, judged as graph set-schema judges one. */
@@ -204,9 +221,7 @@ async function retiredLinks(read, { files, file, older, woven }) {
   const W = require('./_warp');
   const now = fibercode.retiredOf(file);
   const before = fibercode.retiredOf(older);
-  // A number is the warp's, this weft's own, or that of the one weft beneath it that has it.
-  const ownerOf = (n, f = file) => (f.nodes.has(n) ? f.weft.name : f.weft.beneath.map(([under]) => ownerOf(n, files.get(under))).find(Boolean));
-  const keyOf = (n) => (n < fibercode.WEFT_FIRST ? String(n) : `${ownerOf(n)}#${n}`);
+  const keyOf = (n) => keyIn(files, file, n);
   const said = new Set(woven.triples.map((t) => `${t.a} ${t.b} ${t.c}`)); // another weft may say it still
   const gone = file.triples.filter((t) => now.triples.has(t.join(' ')) && !before.triples.has(t.join(' ')) && !t.some((n) => now.nodes.has(n)))
     .map((t) => t.map(keyOf)).filter((t) => !said.has(t.join(' ')));
@@ -309,15 +324,19 @@ async function planLoad(read, body) {
   for (const r of await W.records(read)) for (const [n, c] of (await fibercode.read(r.text)).nodes) if (!named.has(`${r.name}#${n}`)) named.set(`${r.name}#${n}`, c);
   // A weft may add a field to a concept of another, so each concept's schema is put together from every file's.
   const texts = [];
-  for (const w of loaded.values()) if (w.textFile) texts.push([w.name, await saidBy(w.name, w.text, w.textFile, w.name === name ? older : files.get(w.name))]);
+  for (const w of loaded.values()) {
+    if (!w.textFile) continue;
+    const its = w.name === name ? older : files.get(w.name);
+    const says = await saidBy(w.name, w.text, w.textFile, its);
+    texts.push([w.name, { ...says, values: valuesOf(says, { files, file: its }) }]);
+  }
   const join = (list) => ({ described: new Map(list.flatMap(([, x]) => [...x.described])), schemas: new Map(list.flatMap(([, x]) => [...x.schemas])), values: new Map(list.flatMap(([, x]) => [...x.values])) });
   const wasSaid = join(texts);
-  const nowSaid = join([...texts.filter(([w]) => w !== name), [name, { described, schemas, values }]]);
+  const nowSaid = join([...texts.filter(([w]) => w !== name), [name, { described, schemas, values: valuesOf({ values }, { files, file, known: contents }) }]]);
   const build = (of, only, says) => buildTarget({ woven: { nodes: of.nodes, triples: of.triples }, ta, held: address, only, ...says, named }).nodes;
   const target = { nodes: build(woven, added, nowSaid) };
   judgeSchemas(target.nodes);
-  const judged = { values, files, name, known: contents };
-  judgeValues(target.nodes, judged);
+  judgeValues(target.nodes);
   // What it says of this weft's nodes here already, against what the version before said.
   let renewed = { changes: [], kept: 0 };
   const kept = new Set([...(was ? woven.nodes.filter((n) => n.weft === name).map((n) => n.key) : []), ...triples.filter((t) => t.b === NUMBERS.MEMBER).map((t) => t.c)].filter((k) => had.has(k)));
@@ -328,7 +347,7 @@ async function planLoad(read, body) {
     });
     const after = build({ ...woven, nodes: alike }, kept, nowSaid);
     judgeSchemas(after);
-    judgeValues(after, judged);
+    judgeValues(after);
     renewed = await require('./_renew').changesOf(read, { before: build(before, kept, wasSaid), after });
   }
 

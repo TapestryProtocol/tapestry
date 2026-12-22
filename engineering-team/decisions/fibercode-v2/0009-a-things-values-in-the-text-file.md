@@ -10,10 +10,10 @@ A node line of a weft holds labels, and its text file held a description and a s
 
 ## Decision
 
-1. **The key `fields` on a node's entry** holds that thing's values, as an object from a field's name to its value: `{"fields":{"age":4,"breed":"tapestry:dogs#500009"}}`.
-2. **A value that names a node is `tapestry:<weft>#<number>`**, or `tapestry:<number>` for the warp's: the form the app keeps one in, which patterns in schemas can match. A bare number stays a number, since a field may hold one. No link is drawn for it.
-3. **Each value goes into the section of every concept of the thing whose schema has a field of that name.** With no such concept, the file is refused (`wrong-text`), as is a value on a concept or one of its core nodes.
-4. **A node a value names** is the warp's, the weft's own or one of a weft beneath it. Any other refuses the file, whatever else is loaded.
+1. **The key `fields` on a node's entry** holds that thing's values, as an object from a field's name to its value: `{"fields":{"age":4,"breed":{"node":500009}}}`.
+2. **A value that points at a node is `{"node": <number>}`**, alone or in a list, with the number as the weft's own lines use it. The loader keeps it as `tapestry:<key>`, the form the app's own writes use, so a schema judges it as one. Every other value stands as it is, a bare number included, since a field may hold one. No link is drawn in the graph.
+3. **Each value goes into the section of every concept of the thing whose schema has a field of that name.** With no such concept, it goes where the thing's description goes, the section of the concepts it is directly in: a field needs no schema. Values on a concept or a part of one refuse the file (`wrong-text`).
+4. **A node a value points at** is the warp's, the weft's own or one of a weft beneath it. Any other refuses the file, whatever else is loaded, and so does one the weft retires.
 5. **`name`, `slug` and `description` aren't fields here**: the weft's line and the entry's own key say them.
 6. **Whether a value fits its schema** doesn't stop a load. `graph list-misfits` names the thing, as for everything a weft brings (ADR 0007, Decision 3).
 7. **A newer version's values** are taken one by one, as its descriptions are (ADR 0006, Decision 5). One a person changed stays.

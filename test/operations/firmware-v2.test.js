@@ -59,7 +59,7 @@
  *   FV50 such a concept takes a field made here, and its file's fields change here; one with no schema stays as it is
  *   FV51 a newer version brings fields to a concept in use: older things stay, and are listed where they don't fit
  *   FV52 a text file gives a thing its fields' values: they are kept as the app keeps its own, and a newer version's are
- *        taken where nobody changed them; a value for no field, or that names no node beneath, refuses the file
+ *        taken where nobody changed them; one that points at no node beneath, or on a concept, refuses the file
  *   FV21 only the owner loads; an admin sees the list; on firmware v1 both say so
  */
 
@@ -681,23 +681,24 @@ test("FV52 a text file gives a thing its fields' values", () => {
   const { state } = seeded();
   const rex = (fields) => [500008, { description: 'A red setter.', fields }];
   const says = (fields) => [SAYS[0], rex(fields), SAYS[1], SAYS[2]];
-  const wrong = { stray: { breed: 'tapestry:dogs#500009', colour: 'red' }, tail: { tail: 'long' }, name: { name: 'R' }, empty: {}, list: ['x'], lost: { breed: 'tapestry:dogs#500099' }, other: { breed: 'tapestry:app#100200' } };
+  const wrong = { name: { name: 'R' }, empty: {}, list: ['x'], lost: { breed: { node: 500099 } }, other: { colours: [{ node: 100200 }] } };
   const no = v2(state, Object.entries(wrong).map(([id, fields]) => load(id, dogs(FIELDS, ...says(fields)))));
   for (const id of Object.keys(wrong)) F.refused(no, id, 400, 'wrong-text');
   F.refused(v2(state, [load('core', dogs(FIELDS, [500000, { fields: { age: 1 } }], ...says({ age: 2 })))]), 'core', 400, 'wrong-text');
 
-  const file = dogs(FIELDS, ...says({ age: 4, breed: 'tapestry:dogs#500009' }));
+  const file = dogs(FIELDS, ...says({ age: 4, breed: { node: 500009 }, colour: 'red', likes: [{ node: 500007 }, { node: 99004 }, 3, { node: 1, or: 2 }], tail: 'long' }));
   const misfits = (id) => at(id, 'GET', 'graph/list-misfits?concept=dogs%23500000');
   const a = v2(state, [load('dogs', file), misfits('fit'), wire, out('back', 'dogs')]);
   F.data(a, 'dogs');
   const { dog: section } = jsonOf(a.state(), 'dogs#500008');
+  assert(show([section.colour, section.tail, section.likes]) === show(['red', 'long', ['tapestry:dogs#500007', 'tapestry:99004', 3, { node: 1, or: 2 }]]), `a value stands as it is, a field with no schema too: ${show(section)}`);
   assert(section.breed === 'tapestry:dogs#500009' && section.age === 4 && section.description === 'A red setter.', show(section));
   assert(!F.data(a, 'fit').elements.some((e) => e.tapestryKey === 'dogs#500008'), show(F.data(a, 'fit').elements));
   const back = F.data(a, 'back');
   assert(F.data(a, 'wire').tight && back.changed === false && back.text + back.textFile.text === file, 'both files back as they were');
 
   // A person's age stays; the breed nobody touched takes the new version's.
-  const next = dogs(grow(FIELDS.replace('weft dogs 1', 'weft dogs 2'), ['500015 {"name":"Setter"}'], ['500004 99004 500015']), ...says({ age: 5, breed: 'tapestry:dogs#500015' }));
+  const next = dogs(grow(FIELDS.replace('weft dogs 1', 'weft dogs 2'), ['500015 {"name":"Setter"}'], ['500004 99004 500015']), ...says({ age: 5, breed: { node: 500015 } }));
   const b = v2(a.state(), [at('mine', 'POST', 'graph/update-node', { node: 'dogs#500008', concept: 'dogs#500000', fields: { age: 9 } }), load('two', next), wire]);
   F.data(b, 'mine');
   const after = jsonOf(b.state(), 'dogs#500008').dog;
