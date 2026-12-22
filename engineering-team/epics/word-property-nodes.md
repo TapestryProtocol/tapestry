@@ -17,7 +17,7 @@ The JSON Schema of the concept *word* judges every word. On david.tapestry.ninja
 
 1. **The property operations accept *word*, and the Tapestry LMDB keeps up.** Code. Done, on staging 2026-12-22 (TapestryProtocol/tapestry#594).
 2. **Fix *word* on david.tapestry.ninja.** No code. Done 2026-12-22.
-3. **Fix *word* on staging.** No code. Planned after story 2. One question for the owner: does the staging write also drop the old list that limits `wordTypes`? Because of that list, "Rover" fails *word*'s JSON Schema there for "goldenRetriever".
+3. **Fix *word* on staging.** No code. Done 2026-12-22. The write also took out the old list that limited `wordTypes`: "Drop the list".
 
 ## ADRs
 

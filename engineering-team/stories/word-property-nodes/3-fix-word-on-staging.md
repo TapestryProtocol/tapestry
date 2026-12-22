@@ -1,6 +1,6 @@
 # Story 3: Fix *word* on staging
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-22
 **Type:** Bug (instance data, no code)
 
@@ -23,12 +23,12 @@ One `graph set-schema` on *word*, with the JSON Schema it has today, less the li
 
 ## Acceptance criteria
 
-- [ ] *word*'s JSON Schema passes "It fits its own JSON Schemas" and "Its property tree and it match".
-- [ ] "wot.grapevine.network" goes from 3 of 17 rows not passing to none, and reads "This node can be reduced."
-- [ ] "Rover" fits *word*'s JSON Schema. It goes from 7 of 17 rows not passing to 3, and those three belong to the concept *dog*.
-- [ ] *word*'s JSON Schema still has `graphContext`, as it was.
-- [ ] No word that fitted before the write stops fitting, counted before and after.
-- [ ] A backup was taken first, and the backup, the answer and the change entry are recorded in the book.
+- [x] *word*'s JSON Schema passes "It fits its own JSON Schemas" and "Its property tree and it match".
+- [x] "wot.grapevine.network" goes from 3 of 17 rows not passing to none, and reads "This node can be reduced."
+- [x] "Rover" fits *word*'s JSON Schema. It goes from 7 of 17 rows not passing to 3, and those three belong to the concept *dog*.
+- [x] *word*'s JSON Schema still has `graphContext`, as it was.
+- [x] No word that fitted before the write stops fitting, counted before and after.
+- [x] A backup was taken first, and the backup, the answer and the change entry are recorded in the book.
 
 ## Order of steps
 
@@ -61,4 +61,4 @@ None.
 
 - ADR: none of its own. It uses `engineering-team/decisions/word-property-nodes/0001-word-keeps-graph-context-and-writes-refresh-the-lmdb.md`
 - Test plan: none. The checks are the acceptance criteria
-- Review: (filled in after the write)
+- Review: `engineering-team/reviews/word-property-nodes/3-fix-word-on-staging.md`
