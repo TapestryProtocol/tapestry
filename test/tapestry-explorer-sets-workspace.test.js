@@ -55,7 +55,7 @@
  *   WP4 (AC4)  plain press, ⌘- and Ctrl-press, "∩"; the superset's and the no-set rows; the last set out; pressed on
  *              every row of a set; exactly the matching elements; the bar of selected sets with its ×'s and Clear
  *   WP5 (AC5)  the list's title and line (CH412, CH413, W6); its filter box past 10 rows; each row's name link, tags
- *              (CH419) and "Preview"; CH415's three forms, X107 and X108; no change control, nothing to drag, and the
+ *              (CH419) and "Preview"; CH415's three forms, X107 and X108; nothing to drag (story 4's controls aside), and the
  *              tree's caption exactly CH401's second form with ⌘ or Ctrl
  *   WP6 (AC6)  the three reads, their queries, each to its last cursor, each started once; no other read; reading
  *              (X85, five skeleton rows, CH416, skeleton counts); a later page failing (X40, CH417, Try again keeping
@@ -92,6 +92,10 @@
  *   WP17 (AC7) review round 7: the focus rule's edges: only a focused set's hint waits for the frame, only on a
  *              render's check (a scroll, a resize or the box's watcher closes it at once), and a set that loses
  *              focus no longer counts as focused
+ *
+ * Story concept-sets-workspace #4 (ADR 0004) adds change controls to this workspace. Its Test Design amended WP5 to
+ * leave them out of "nothing to drag", WP7's tab order to leave them out ('change'; story 4's WC13 places them), and
+ * the words a string may be to take in CH420 to CH452 and CH330.
  *
  * EXPECTED at Test Design: every case fails at its first look for the workspace. The route `sets` still renders
  * SetsTable, so the bare Sets path shows today's table (CP4) and no switch, no tree card titled "Sets" and no list.
@@ -163,8 +167,8 @@ let wCache = null;
 function W() {
   if (wCache) return wCache;
   const w = {};
-  for (let n = 400; n <= 421; n++) w[`CH${n}`] = words(`CH${n}`);
-  for (const id of ['CH10', 'X33', 'X40', 'X43', 'X69', 'X79', 'X80', 'X84', 'X85', 'X107', 'X108', 'X121', 'X177', 'X183']) w[id] = words(id);
+  for (let n = 400; n <= 452; n++) w[`CH${n}`] = words(`CH${n}`);
+  for (const id of ['CH10', 'CH127', 'CH330', 'X33', 'X40', 'X43', 'X69', 'X79', 'X80', 'X84', 'X85', 'X107', 'X108', 'X121', 'X177', 'X183']) w[id] = words(id);
   w.CP4 = words('CP4', 'Caption');
   w.W6 = words('W6', 'Words');
   w.B34 = words('B34', 'Words');
@@ -1759,7 +1763,7 @@ test('WP4 (AC4): a press selects a set alone; ⌘- or Ctrl-press and "∩" (CH40
 
 const CHANGE_NAMES = () => {
   const w = W();
-  return [tplRe(w.CH418[1]), tplRe(w.CH420[1]), tplRe(w.CH421[0]), tplRe(w.CH421[1])];
+  return [tplRe(w.CH418[1]), tplRe(w.CH420[1]), tplRe(w.CH421[0]), tplRe(w.CH421[1]), tplRe(w.CH127[0])];
 };
 function changeControls(p) {
   const w = W();
@@ -1781,7 +1785,7 @@ function changeControls(p) {
   return out;
 }
 
-test('WP5 (AC5): the list\'s title and line (CH412, CH413); its filter box past 10 rows; each row A to Z with its name link, its direct sets as tags (CH419) that select, and "Preview" (X69); CH415, X107 and X108; no change control, nothing to drag, and the tree\'s caption exactly CH401\'s second form', caseOf('WP5', async () => {
+test('WP5 (AC5): the list\'s title and line (CH412, CH413); its filter box past 10 rows; each row A to Z with its name link, its direct sets as tags (CH419) that select, and "Preview" (X69); CH415, X107 and X108; nothing to drag, and the tree\'s caption exactly CH401\'s second form', caseOf('WP5', async () => {
   const k = P();
   const w = W();
   const world = petsWorld();
@@ -1827,8 +1831,9 @@ test('WP5 (AC5): the list\'s title and line (CH412, CH413); its filter box past 
       const n = p.router.navs.slice(n0);
       if (n.length !== 1 || n[0].replace || !sameAddress(n[0].to, setsHref(k.concept, { select: [k.Outdoor] }))) wrong.push(`pressing a tag's name selects that set alone, with one push; got ${show(n)}`);
     }
-    const bad = changeControls(p);
-    if (bad.length) wrong.push(`no change control and nothing to drag; got ${show(bad)}`);
+    // Story concept-sets-workspace #4 adds the change controls (its own suite checks them): only dragging stays out.
+    const bad = changeControls(p).filter((s) => s.startsWith('something to drag'));
+    if (bad.length) wrong.push(`nothing to drag; got ${show(bad)}`);
   });
 
   await withPage({ at: SETS(k.concept) }, async (p) => {
@@ -1840,8 +1845,8 @@ test('WP5 (AC5): the list\'s title and line (CH412, CH413); its filter box past 
     if (!c.tree || !visibleAll(c.tree, (x) => flat(vtext(x)) === caption).length) wrong.push(`on a Mac the tree's caption is exactly "${caption}" (CH401's second form)`);
     const drag = plain(w.CH401[2]).split('{')[0].trim();
     if (textHas(t, drag)) wrong.push(`no sentence about dragging ("${drag}", CH401's third form)`);
-    const bad = changeControls(p);
-    if (bad.length) wrong.push(`no change control and nothing to drag on the superset's list; got ${show(bad)}`);
+    const bad = changeControls(p).filter((s) => s.startsWith('something to drag'));
+    if (bad.length) wrong.push(`nothing to drag on the superset's list; got ${show(bad)}`);
     const box = c.list && boxLabelled(t, c.list, w.X79[2]);
     if (!box) wrong.push(`with ${o.all} rows, the box "${w.X79[2]}" (X79) stands over the list`);
     else {
@@ -2090,6 +2095,7 @@ function tabTokens(p, conceptName) {
     if (m) return inRow(x) ? `tag:${m[1]}` : `bartag:${m[1]}`;
     if (words === w.X69[0]) { const n = tplRe(w.AN1[0]).exec(name); return `preview:${n ? n[1] : '?'}`; }
     if (c.tree && contains(c.tree, x) && x.props['aria-pressed'] !== undefined) return `set:${strings(x)[0] || ''}`;
+    if (CHANGE_NAMES().some((re) => re.test(name)) || words === w.CH10[0] || words === w.CH330[0]) return 'change';
     return `other:${name}`;
   });
 }
@@ -2127,7 +2133,9 @@ function strays(p, conceptName, data) {
   const start = sw.group || sw.tree;
   const forms = [];
   const add = (f) => { if (typeof f === 'string') forms.push(f); };
-  for (let n = 400; n <= 419; n++) w[`CH${n}`].forEach(add);
+  // Story concept-sets-workspace #4's words (CH420 to CH452, CH10 and CH330) show beside story 3's.
+  for (let n = 400; n <= 452; n++) w[`CH${n}`].forEach(add);
+  [w.CH10, w.CH330].forEach((list) => list.forEach(add));
   [w.B34.slice(0, 1), w.X33, w.X40, w.X69, w.X79, w.X84, w.X107, w.X108, w.X183, w.W6, w.X85.slice(0, 3)].forEach((list) => list.forEach(add));
   add(within(w.X43[0], 'name', w.FILLS.setsOf));
   add(within(w.X43[0], 'name', w.FILLS.elementsOf));
@@ -2276,7 +2284,7 @@ test('WP7 (AC7): the tab order is the guide\'s, no row is a tab stop, and no one
     await openRow(p, 'Indoor', 0, 'WP7');
     const open = new Set([o.sup, `${o.sup}/${k.Indoor}`]);
     const want = expectedTokens(o, open, [], o.all > 10, o.full.length > 10);
-    const got = tabTokens(p, 'pets');
+    const got = tabTokens(p, 'pets').filter((x) => x !== 'change');
     if (show(got) !== show(want)) wrong.push(`the superset selected, the tab order is the guide's: ${firstDifference(want, got)}`);
     const s = strays(p, 'pets', data);
     if (s.length) wrong.push(`every string is a word or data; got ${show(s.slice(0, 8))}`);
@@ -2302,7 +2310,7 @@ test('WP7 (AC7): the tab order is the guide\'s, no row is a tab stop, and no one
     const open = new Set([o.sup, `${o.sup}/${k.Indoor}`]);
     const sel = [k.Indoor, k.Outdoor];
     const want = expectedTokens(o, open, sel, o.matching(sel).length > 10, o.full.length > 10);
-    const got = tabTokens(p, 'pets');
+    const got = tabTokens(p, 'pets').filter((x) => x !== 'change');
     if (show(got) !== show(want)) wrong.push(`Indoor and Outdoor selected, the tab order is the guide's: ${firstDifference(want, got)}`);
     const t = p.env.tree;
     const rows = [...outline(t).map((r) => r.row !== r.button && r.row), ...listRows(t).map((r) => r.row !== r.link && r.row)].filter(Boolean);

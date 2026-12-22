@@ -44,7 +44,7 @@ The owner wants large values, such as an image or a long text, kept in the Tapes
 ## Key facts / guardrails
 
 - **The handoff doc is the source for what was settled,** with the owner's words. Where his Keynote deck and the doc differ, the doc has the later answer (its §8).
-- **The research half is held:** atoms, value nodes, the reduced state and the `.tsy` file (the doc's §4, R1 to R6). Nothing in the core depends on it.
+- **The research half is outside this epic:** atoms, value nodes, the reduced state and the `.tsy` file (the doc's §4, R1 to R6). Nothing in the core depends on it. The owner takes it up step by step in the Explorer's "Node reduction" tab (epic `node-reduction-verdict`, 2026-12-21).
 - **The doc's open questions (§6) are the owner's to answer.** An ADR records one as open, or as he answered it, and never settles one itself.
 - **Protocol words are checked against the owner's glossary first:** the concept *tapestry glossary entry* on david.tapestry.ninja. Editing an entry is a write to his instance and waits for his yes.
 - **What is decided is kept apart from what is built.** Until a build lands, the BIBLE says what an instance does today beside what was decided.

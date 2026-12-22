@@ -2558,6 +2558,17 @@
 .explorer .explorer-reduction {
   overflow-wrap: anywhere;
 }
+/* Story node-reduction-verdict #1: the answer, its mark over the largest text of the card (ADR node-reduction-verdict/0001
+   Decision 6). */
+.explorer .explorer-reduction-verdict {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.explorer .explorer-reduction-verdict > p {
+  margin: 0;
+}
 .explorer .explorer-reduction-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -2599,6 +2610,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.explorer .explorer-reduction-fields {
+  gap: var(--space-1);
 }
 .explorer .explorer-reduction-own {
   display: flex;
@@ -3861,6 +3875,120 @@
   }
   .explorer .explorer-set-list .explorer-set-scroll {
     overflow-y: visible;
+  }
+}
+
+/* ── The sets workspace's changes (concept-sets-workspace #4; ADR concept-sets-workspace/0004 Decisions 4 to 9; design
+   guide, "A concept's sets workspace (A12.16)", "Changes by chooser (story e)"). Tokens only, no new token, no motion;
+   nothing red but a failure panel. ── */
+
+/* CH452, when the concept refuses every add: one line under the view switch, across both cards, in body-small. */
+.explorer .explorer-sets-no-add {
+  margin: 0 0 var(--space-4);
+}
+/* The lock line (CH451) stands under CH413 and the bar of selected sets, before the filter, in CH413's look. */
+.explorer .explorer-set-lock-line {
+  margin: 0 0 var(--space-3);
+  color: var(--text-muted);
+}
+/* A row's change controls stand after its tags and before "Preview", --space-2 apart, each 44 px high (the chooser
+   button's own rule). The break is drawn only under 1024 px. */
+.explorer .explorer-set-list-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-set-list-break {
+  display: none;
+}
+/* A chooser opens under its row, at the row's right end, 400 px wide (the chooser's own width): the row holds it, so
+   it is not cut to the button's width, and the list's scroll box scrolls to it. */
+.explorer .explorer-set-list-row {
+  position: relative;
+}
+.explorer .explorer-set-list-controls .explorer-chooser-wrap {
+  position: static;
+}
+.explorer .explorer-set-list-controls .explorer-chooser {
+  left: auto;
+  right: var(--space-2);
+  max-width: calc(100% - 2 * var(--space-2));
+}
+/* What stands under a row: CH422 while its change goes, the take-out's card, or a refusal's panel, at the list's width
+   less --space-4 at each side. */
+.explorer .explorer-set-list-under {
+  padding: 0 var(--space-4) var(--space-3);
+}
+.explorer .explorer-set-list-changing {
+  margin: 0;
+}
+.explorer .explorer-set-list-under > .explorer-failure {
+  max-width: none;
+}
+/* The take-out's card: "Confirm before a destructive change", a card in place, no red. Its list and its buttons take
+   the confirm card's rules (explorer-confirm-list, explorer-confirm-actions). */
+.explorer .explorer-set-takeout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  color: var(--text-body);
+}
+.explorer .explorer-set-takeout p {
+  margin: 0;
+}
+.explorer .explorer-set-takeout-title {
+  font-weight: var(--font-weight-semibold);
+}
+/* The tree card's foot: "New set", or the form of a new set in its place, under a hairline. */
+.explorer .explorer-set-tree-foot {
+  flex: none;
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-4);
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+/* While the form of a new set is open the tree card grows to hold it, at every width, and shows the parent chooser
+   past its foot; the page scrolls to them. The outline keeps a scroll box of its own, 352 px at most, as under 1024 px
+   (review round 1 of story 4, Blocking 3). */
+.explorer .explorer-set-card.explorer-set-forming {
+  height: auto;
+  overflow: visible;
+}
+.explorer .explorer-set-forming .explorer-set-scroll {
+  flex: none;
+  max-height: 352px;
+}
+
+/* Under 1024 px a row's controls fall under its tags, at its left edge, with "Preview" at the end of that line. The
+   card, the panel and the choosers take the list's width up to 480 px; a chooser may hang below the list card. */
+@media (max-width: 1023px) {
+  .explorer .explorer-set-list-break {
+    display: block;
+    flex-basis: 100%;
+    height: 0;
+  }
+  .explorer .explorer-set-list-controls {
+    flex: 1 1 auto;
+  }
+  /* A row's two choosers keep their own width, on one line, over the change forms' full-width chooser above. */
+  .explorer .explorer-set-list-controls .explorer-chooser-wrap {
+    width: auto;
+  }
+  .explorer .explorer-set-list-controls .explorer-chooser {
+    left: var(--space-2);
+    right: auto;
+    width: calc(100% - 2 * var(--space-2));
+    max-width: 480px;
+  }
+  .explorer .explorer-set-list-under {
+    max-width: 480px;
+  }
+  .explorer .explorer-set-list.explorer-set-card {
+    overflow: visible;
   }
 }
 

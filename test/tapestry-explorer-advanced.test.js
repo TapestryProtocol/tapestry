@@ -259,8 +259,14 @@ function makeFetch(overrides = {}) {
     'list-node-fields': (q) => ok({ node: q.get('node'), pov: POV, header: false, json: 'missing', concepts: [], sections: {}, schemas: [], enumerated: [] }),
     'list-node-concepts': (q) => ok({ node: q.get('node'), pov: POV, concepts: [], wordTypes: null }),
     'check-node': (q) => ok({ node: q.get('node'), pov: POV, checks: [] }),
-    // Story node-reduction #1: the tab "Node reduction" reads its checklist (ADR node-reduction/0001 Decision 1).
-    'check-reduction-readiness': (q) => ok({ node: q.get('node'), pov: POV, json: 'held', word: { outcome: 'unchecked', cause: 'no-schemas', failing: 0, unchecked: 0, total: 0 }, schemas: [] }),
+    // Story node-reduction #1: the tab "Node reduction" reads its checklist (ADR node-reduction/0001 Decision 1), with
+    // the answer and the word's data that story node-reduction-verdict #1 adds (ADR node-reduction-verdict/0001 Decision 1).
+    'check-reduction-readiness': (q) => ok({ node: q.get('node'), pov: POV, json: 'held', word: { outcome: 'unchecked', cause: 'no-schemas', failing: 0, unchecked: 0, total: 0 }, schemas: [],
+      reducible: { outcome: 'unchecked', notPassing: 1, total: 5 },
+      data: {
+        structure: { outcome: 'passes', cause: null, as: null, concept: null }, propertyNodes: { outcome: 'passes', cause: null, fields: [], unreadable: 0 },
+        noLists: { outcome: 'passes', cause: null, fields: [] }, keyLengths: { outcome: 'passes', cause: null, fields: [] }, nostrFacts: { outcome: 'unchecked', cause: 'not-worked-out' },
+      } }),
     'list-node-links': (q) => ok({ node: q.get('node'), pov: POV, targets: [] }),
     resolve: (q) => ok({ candidate: { tapestryKey: q.get('node'), name: 'Rover' } }),
   };

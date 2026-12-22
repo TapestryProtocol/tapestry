@@ -1,6 +1,6 @@
 # Story 4: The sets workspace's changes: add, move, take out and a new set, by chooser
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-21
 **Type:** Feature
 
@@ -129,5 +129,5 @@ Left to the Architect, not product questions:
 ## Linked artifacts
 
 - ADR: [`engineering-team/decisions/concept-sets-workspace/0004-sets-workspace-changes.md`](../../decisions/concept-sets-workspace/0004-sets-workspace-changes.md)
-- Test plan: (filled in after Test Design phase)
-- Review: (filled in after Review phase)
+- Test plan: [`engineering-team/stories/concept-sets-workspace/4-sets-workspace-changes.test-plan.md`](./4-sets-workspace-changes.test-plan.md)
+- Review: [`engineering-team/reviews/concept-sets-workspace/4-sets-workspace-changes.md`](../../reviews/concept-sets-workspace/4-sets-workspace-changes.md)

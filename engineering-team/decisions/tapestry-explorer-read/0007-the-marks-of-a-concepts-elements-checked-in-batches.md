@@ -261,3 +261,11 @@ Every element failed word's JSON Schema in the seed, so each check found errors 
 **Seven statements from the owner's point of view.** Decision 2's "six statements at most" (five, or six on RS7's path, after Amendment 1) counts a call with `pov=everyone`, which is what the Explorer sends. With `pov=owner`, `resolvePov` adds its own read first, as it does for `graph check-node` and every other read that takes `pov`, so a call on RS7's path sends seven.
 
 **A mark choice whose count is 0.** Decision 4 keeps the rules ADR 0002 set for every table, and ADR 0002 Decision 5's "a choice whose count turns out 0 opens "All"" is one of them. It holds for the three mark choices once every mark is in: a choice named by the address, or held while the marks arrived, whose count is then 0 opens "All", and the page writes the address it shows with `replace`. While the marks arrive, and after a failure, the counts are not known, so the rule waits, and Decision 4's own settling applies.
+
+## Amendment 4 (2026-12-21, story `tapestry-explorer-validation` #2, ratified by the owner at its gate): what the compile cache is keyed by, and its limit
+
+ADR `tapestry-explorer-validation/0001` Amendment 3, Decision 9 replaces two sentences of Decision 1's "One compile per JSON Schema":
+- **`checkOf` finds a schema by its json tag's text, as the graph holds it,** and no longer by the JSON of the schema `readSchema` gives. That spares a parse and a stringify for every check. An LMDB reference is not remembered by its text. `validatorFor` keeps the old key, for the callers that hold a schema.
+- **The limit is 256 schemas, not 32.** The owner's words use 67, so a check of every word compiled them again and again.
+
+Everything else in Decision 1 stands: one compile per schema, the least recently used dropped, nothing kept about any word, and a changed schema is a new key.

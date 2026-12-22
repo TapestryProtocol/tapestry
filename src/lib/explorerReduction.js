@@ -1,19 +1,24 @@
 'use strict';
 /**
  * Advanced, "Node reduction": a word's readiness checklist as marks and words (story node-reduction #1; ADR
- * node-reduction/0001 Decisions 5 to 8). graph check-reduction-readiness answers the checklist; this module turns its
- * answer into what each row draws.
+ * node-reduction/0001 Decisions 5 to 8), and whether the word can be reduced (story node-reduction-verdict #1; ADR
+ * node-reduction-verdict/0001 Decisions 6 and 7, Amendments 1 and 2). graph check-reduction-readiness answers the checklist;
+ * this module turns its answer into what each row draws.
  *
- *   rowsOf(answer, WORDS)  { word, schemas }: word, the first row, { mark, label, line }; schemas, one entry for each
- *                          JSON Schema node in the answer's order, { tapestryKey, name, concept, rows }, rows its six
- *                          rows in AC4's order, each { id, mark, label, line }, row 3 with its `checks` and row 4 with
- *                          its `check`, for their folds. A mark is the row's outcome: passes, fails or unchecked. A line
+ *   rowsOf(answer, WORDS)  { verdict, word, data, schemas }: verdict, the answer at the top, { mark, line }; word, the
+ *                          first row, { mark, label, line }; data, the five rows about the word's own data, each
+ *                          { id, mark, label, line, details }; schemas, one entry for each JSON Schema node in the
+ *                          answer's order, { tapestryKey, name, concept, rows }, rows its six rows in AC4's order, each
+ *                          { id, mark, label, line }, row 3 with its `checks`, row 4 with its `check` and row 6 with its
+ *                          `details`, for their folds. A mark is the row's outcome: passes, fails or unchecked. A line
  *                          is the reason's words as parts { text, mono }, the slot {problem} in mono, or null on a pass.
- *                          Rows 5 and 6, the property tree's, are words only: always unchecked with X279 (Decision 5)
+ *                          `details` holds the lines "Show details" lists, one for each field, the field in mono
  *
- * Pure CJS, with no dependencies: WORDS comes in. It changes nothing in the answer. Imported by the browser through the
+ * Pure CJS; WORDS comes in, and explorerConcept.js gives the words of a concept's parts. It changes nothing in the answer. Imported by the browser through the
  * `@tapestry/explorerReduction` alias in ui/vite.config.js.
  */
+
+const { ROLE_WORDS } = require('./explorerConcept');
 
 /** The ids of the six rows, the same in every entry (Amendment 1, point 6). */
 const ROW_IDS = ['tapestryJson', 'usable', 'ownSchemas', 'nodeFits', 'propertyTree', 'propertyTreeMatch'];
@@ -43,6 +48,67 @@ function wordLine(w, WORDS) {
 /** The line of a row an earlier row stops: X278 naming the row that blocks it. */
 const blocked = (row, WORDS) => lineOf(WORDS.X278, { row });
 
+/** A pair of strings, one for {n} and one for 1. */
+const howMany = ([many, one], n) => (n === 1 ? lineOf(one) : lineOf(many, { n }));
+
+/** X283: whether the word can be reduced, and how many of its checks don't pass. */
+function verdictLine({ outcome, notPassing: n, total: m }, WORDS) {
+  if (outcome === 'passes') return lineOf(WORDS.X283[0]);
+  return n === 1 ? lineOf(WORDS.X283[2], { m }) : lineOf(WORDS.X283[1], { n, m });
+}
+
+/** The words of a part that no concept holds (Amendment 2, point 1). */
+const STRAY_WORDS = { ...ROLE_WORDS, set: 'set', property: 'property' };
+
+/** X286: which part of which concept the word is, or what it is when no concept holds it. */
+function partLine({ as, concept }, WORDS) {
+  if (!concept) return lineOf(WORDS.X286[3], { role: STRAY_WORDS[as] });
+  const fills = { concept: concept.name === null ? WORDS.X84 : concept.name };
+  if (as === 'set') return lineOf(WORDS.X286[1], fills);
+  if (as === 'property') return lineOf(WORDS.X286[2], fills);
+  return lineOf(WORDS.X286[0], { role: ROLE_WORDS[as], ...fills });
+}
+
+/** The five rows about the word's own data. */
+function dataRows(data, WORDS) {
+  const L = WORDS.X285;
+  const { structure } = data;
+  const naming = (id, i, words) => {
+    const r = data[id];
+    let line = null;
+    if (r.cause === 'blocked') line = blocked(WORDS.X270, WORDS);
+    else if (r.cause === 'unreadable') line = howMany(WORDS.X294, r.unreadable);
+    else if (r.cause === 'too-large') line = lineOf(WORDS.X294[2]);
+    else if (r.outcome !== 'passes') line = howMany(words, r.fields.length);
+    return { id, mark: r.outcome, label: L[i], line, details: r.fields.map((text) => [{ text, mono: true }]) };
+  };
+  return [
+    { id: 'structure', mark: structure.outcome, label: L[0], line: structure.outcome === 'passes' ? null : partLine(structure, WORDS), details: [] },
+    naming('propertyNodes', 1, WORDS.X287),
+    naming('noLists', 2, WORDS.X288),
+    naming('keyLengths', 3, WORDS.X289),
+    { id: 'nostrFacts', mark: data.nostrFacts.outcome, label: L[4], line: lineOf(WORDS.X290), details: [] },
+  ];
+}
+
+/** A field's type as X293 writes it: its name, several joined with "or", or "no type". */
+function typeWords(type, WORDS) {
+  const types = type === null ? [] : [].concat(type);
+  return types.length ? types.join(WORDS.X293[4].split('{type}')[1]) : WORDS.X293[3];
+}
+
+/** X293: one field the JSON Schema and the property tree don't share, or give another type. */
+function differenceLine(d, WORDS) {
+  if (d.only) return lineOf(WORDS.X293[d.only === 'schema' ? 0 : 1], { field: d.path }, ['field']);
+  // The string holds {type} twice, the JSON Schema's first.
+  const plain = (text) => ({ text, mono: false });
+  const [field, schema, tree] = WORDS.X293[2].split('{type}');
+  return [
+    ...lineOf(field, { field: d.path }, ['field']), plain(typeWords(d.schemaType, WORDS)),
+    plain(schema), plain(typeWords(d.treeType, WORDS)), plain(tree),
+  ];
+}
+
 function entryRows(e, WORDS) {
   const L = WORDS.X275;
   const row = (i, r, line, extra = {}) => ({ id: ROW_IDS[i], mark: r.outcome, label: L[i], line: r.outcome === 'passes' ? null : line, ...extra });
@@ -50,7 +116,7 @@ function entryRows(e, WORDS) {
   const usable = e.usable;
   const own = e.ownSchemas;
   const fits = e.nodeFits;
-  const BLOCKED_BY = { tapestryJson: L[0], usable: L[1], word: WORDS.X270 };
+  const BLOCKED_BY = { tapestryJson: L[0], usable: L[1], propertyTree: L[4], word: WORDS.X270 };
   let usableLine = null;
   if (usable.cause === 'blocked') usableLine = blocked(L[0], WORDS);
   else if (usable.cause === 'no-section') usableLine = lineOf(WORDS.X277[0]);
@@ -62,20 +128,29 @@ function entryRows(e, WORDS) {
   let fitsLine = null;
   if (fits.cause === 'blocked') fitsLine = blocked(BLOCKED_BY[fits.blockedBy], WORDS);
   else if (fits.outcome === 'fails') fitsLine = lineOf(WORDS.X282);
-  const placeholder = (i) => ({ id: ROW_IDS[i], mark: 'unchecked', label: L[i], line: lineOf(WORDS.X279) });
+  const tree = e.propertyTree;
+  const match = e.propertyTreeMatch;
+  let matchLine = null;
+  if (match.cause === 'blocked') matchLine = blocked(BLOCKED_BY[match.blockedBy], WORDS);
+  else if (match.cause === 'unreadable') matchLine = howMany(WORDS.X294, match.unreadable);
+  else if (match.cause === 'too-large') matchLine = lineOf(WORDS.X294[2]);
+  else if (match.cause === 'no-section') matchLine = lineOf(WORDS.X292[2]);
+  else if (match.cause === 'differs') matchLine = howMany(WORDS.X292, match.differences.length);
   return [
     row(0, tj, lineOf(WORDS.X276[tj.cause === 'unreadable' ? 1 : 0])),
     row(1, usable, usableLine),
     row(2, own, ownLine, { checks: own.checks }),
     row(3, fits, fitsLine, { check: fits.check }),
-    placeholder(4),
-    placeholder(5),
+    row(4, tree, lineOf(WORDS.X291[tree.cause === 'several' ? 1 : 0])),
+    row(5, match, matchLine, { details: match.differences.map((d) => differenceLine(d, WORDS)) }),
   ];
 }
 
 function rowsOf(answer, WORDS) {
   const schemas = Array.isArray(answer.schemas) ? answer.schemas : [];
   return {
+    verdict: { mark: answer.reducible.outcome, line: verdictLine(answer.reducible, WORDS) },
+    data: dataRows(answer.data, WORDS),
     word: { mark: answer.word.outcome, label: WORDS.X270, line: wordLine(answer.word, WORDS) },
     schemas: schemas.map((e) => ({ tapestryKey: e.tapestryKey, name: e.name, concept: e.concept, rows: entryRows(e, WORDS) })),
   };
