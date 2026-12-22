@@ -192,11 +192,11 @@ const ELEMENTS = Object.freeze({
 });
 const FILLED_IN = Object.freeze({ type: 'array', items: { type: 'string', enum: ['$schema', 'type', 'required', 'definitions'] }, description: "What the write filled in at the schema's top level, which the json-schema concept requires and it lacked: $schema (draft 2020-12), type object, an empty required list and empty definitions (Decision 3)" });
 const LETTER = Object.freeze({ type: 'boolean', description: 'Whether this call changed or took out a node that has a letter (a schema node, a primary property, a property tree graph or a property node that came from an event), which now differs from it. For one still in the graph, export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did; for one taken out, export retract (to come) is what takes its letter back' });
-const CACHE = Object.freeze({ type: 'boolean', description: 'Whether the Tapestry LMDB is still behind the graph after this call: whether cacheNotRebuilt names a node. Readers of it may see that node\'s JSON from before the call' });
+const CACHE = Object.freeze({ type: 'boolean', description: 'Whether the Tapestry LMDB is still behind the graph for any node this call refreshes: whether cacheNotRebuilt names one. Readers of it may see that node\'s JSON from before the call' });
 /** The nodes still behind, in import file's shape (ADR word-property-nodes/0001 Decision 5). */
 const CACHE_NOT_REBUILT = Object.freeze({
   type: 'array',
-  description: "Each node whose JSON in the Tapestry LMDB could not be brought in line with the graph after the commit; empty when all were, for a dry run and for already-gone. graph set-schema, given the concept's JSON Schema again, tries the concept's own nodes again",
+  description: "Each node whose JSON in the Tapestry LMDB could not be brought in line with the graph after the commit; empty when all were, for a dry run and for already-gone. graph set-schema, given the concept's JSON Schema again, tries the concept's own nodes and the property concept's superset again",
   items: {
     type: 'object',
     required: ['key', 'name', 'outcome', 'why'],
@@ -429,7 +429,7 @@ function schemaProblem(doc, oKey, { word = false } = {}) {
 // A tree is { root, recs: Map<ref, rec>, seq }. A rec is one property node: ref (its tapestryKey, or 'new:<n>' for one a
 // write makes), key, uuid, field (its key in the schema: the node's name), parent (its parent's ref; null for the
 // root, the primary property), piece, order (its children's keys, as its view lists them), and, for a node read from
-// the graph, existing, node (as U0 reads one), tags, json, facts (_nodes.js's), hasLetter, own and cached.
+// the graph, existing, node (as U0 reads one), tags, json, facts (_nodes.js's), hasLetter and own.
 
 /** Each rec's children, in the order its view lists them, then any the list lacks, by key (Decision 2). */
 function kidsOf(tree) {
@@ -530,7 +530,7 @@ function planFor(tree, section) {
       } else {
         next.seq += 1;
         const ref = `new:${next.seq}`;
-        recs.set(ref, { ref, key: null, uuid: null, field, parent: newRef, piece, order: orderOf(childDef), existing: false, hasLetter: false, own: true, cached: false });
+        recs.set(ref, { ref, key: null, uuid: null, field, parent: newRef, piece, order: orderOf(childDef), existing: false, hasLetter: false, own: true });
         added.push({ ref, path: at, now });
         walk(null, ref, childDef, at);
       }
@@ -1069,24 +1069,27 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
   }
 
   /**
-   * The nodes the work after the commit refreshes, in its order (ADR word-property-nodes/0001 Decision 5): the property
-   * nodes made or rewritten, the primary property among them, parents first; the JSON schema node and the property tree
-   * graph, when rewritten; property's superset, when a property node was made or taken out; and the concept's
-   * Properties Set, when it changed. The two sets go last, since a set's stored JSON names its elements from their own
-   * entries. When the write changed none of these, every one of the concept's own, so a repeat retries a refresh that
+   * The nodes the work after the commit refreshes, in its order (ADR word-property-nodes/0001 Decision 5 and Amendment
+   * 1): the property nodes made or rewritten, the primary property among them, parents first; the JSON schema node and
+   * the property tree graph, when rewritten; property's superset, when a property node was made or taken out; and the
+   * concept's Properties Set, when it changed. A write that put that set in order (its label, its link under property's
+   * superset, or a property already there made its element) takes in property's superset and every property node, since
+   * their entries name the sets they are in or above. The two sets go last, since a set's entry names its elements from
+   * their own entries. When the write changed none of these, it is the whole list, so a repeat retries a refresh that
    * failed.
    */
   function toRefresh() {
     const written = new Set([...newRecs, ...rewritten, ...coreWrites.map((c) => c.node)]);
-    const setChanged = removedRecs.length > 0 || (ps !== null && (ps.labelled || ps.linked || ps.elementsAdded > 0));
+    const putInOrder = ps !== null && (ps.labelled || ps.linked || ps.elementsAdded > newRecs.length);
+    const setChanged = putInOrder || removedRecs.length > 0 || (ps !== null && ps.elementsAdded > 0);
     const nodeOf = (r) => ({ key: ids.get(r.ref).key, name: r.existing ? nameOfNode(r.node) : r.field });
     const changed = [
-      ...kept.filter((r) => written.has(r)).map(nodeOf),
+      ...kept.filter((r) => putInOrder || written.has(r)).map(nodeOf),
       ...[st.schemaNode, st.treeGraph].filter((n) => written.has(n)),
-      ...(newRecs.length || removedRecs.length ? [st.propertySuperset] : []),
+      ...(putInOrder || newRecs.length || removedRecs.length ? [st.propertySuperset] : []),
       ...(setChanged ? [st.propertiesSet] : []),
     ].filter(Boolean);
-    return changed.length ? changed : [...kept.map(nodeOf), st.schemaNode, st.treeGraph, st.propertiesSet].filter(Boolean);
+    return changed.length ? changed : [...kept.map(nodeOf), st.schemaNode, st.treeGraph, st.propertySuperset, st.propertiesSet].filter(Boolean);
   }
 }
 

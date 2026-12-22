@@ -102,7 +102,9 @@ module.exports = {
     // Word's graphContext, and what judges it, stay as they are (ADR word-property-nodes/0001 Decision 4).
     const lost = st.word ? P.outsideChanged(st.doc0, doc, st.oKey) : [];
     if (lost.length) {
-      throw refusal(P.GRAPH_CONTEXT_KEPT.code, `That schema would change ${P.conceptLabel(st.header)}'s JSON schema outside its ${st.oKey} section: ${lost.join(', ')}. Word's schema governs graphContext on purpose, so these writes change only its ${st.oKey} section. Give the rest as it is now, as graph describe-concept answers it (schema.document). Nothing changed.`, { input: 'schema' });
+      // describe-concept's schema.document leaves $schema out, so the refusal gives it (Amendment 1).
+      const dialect = lost.includes('$schema') ? ` and its $schema, ${JSON.stringify(P.withFillIns(st.doc0).doc.$schema)}` : '';
+      throw refusal(P.GRAPH_CONTEXT_KEPT.code, `That schema would change ${P.conceptLabel(st.header)}'s JSON schema outside its ${st.oKey} section: ${lost.join(', ')}. Word's schema governs graphContext on purpose, so these writes change only its ${st.oKey} section. Give the rest as it is now, as graph describe-concept answers it (schema.document)${dialect}. Nothing changed.`, { input: 'schema' });
     }
 
     // 7 to 12. The tree made to match the schema given, by path (Decision 7.4).

@@ -97,3 +97,5 @@ For ADR 0001's Amendment 1. The tests go in the same two suites.
 | WP8b | `graph-context-kept` gives *word*'s `$schema` when that is what differs |
 
 **Red on 2026-12-22, before the fix.** `property-refresh-after-write`: 22 passed, 15 failed. `word-property-operations`: 24 passed, 1 failed. Each fails at what the amendment changes: a stale entry, a node missing from the list, or a description. PR15 passes: the code already did it, and no test held it.
+
+**Green on 2026-12-22, with the fix.** `property-refresh-after-write` passes 37 of 37 and `word-property-operations` 25 of 25. All 285 operations suites pass, and so do 54 of the 55 top-level suites that name the operations, the BIBLE or their docs, or test the MCP server or the OpenAPI output. `router-stream-limit-on-connect` still fails its same three tests, as it does without this change. The new rules were broken ten ways, one at a time, and the two suites caught each. The read-only dry run on *word* gives the same result as before on both instances.
