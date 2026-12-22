@@ -15,7 +15,7 @@ CF6 is one case in the external CLI's file suite (`test/operations/cli-files-age
 - **Measured with the review's probe,** which sends only this upload, 100 times a block, with the real CLI:
   - Linux, Node 22: 47 of 300 lost before story #9, 22 of 300 after (the review of story #9).
   - This Mac, Node 22: 60 and 77 of 300, before and after #9 (`tmp/cf18-probe/round2/cf6-mac-compare.out`). On 2026-12-22 for this story: 0 of 100 on Node 22, 10 of 100 on Node 24, and 2 of 100 on Node 26.
-  - CF6 also failed in 3 of about 8 whole-suite runs on this Mac on 2026-12-22. No CI run has failed on it yet.
+  - CF6 also failed in whole-suite runs on 2026-12-22: 2 of 4 on this Mac and 1 of 3 in a Linux container (the ledger row). No CI run is known to have failed on it.
 - **Story #9 neither causes nor cures it.** The rate moved in opposite directions on the two machines after #9's change to the CLI.
 
 This is the opposite kind of flake from #9 and NP11b (#8). There the flaw was in the CLI. Here the CLI is right, and the test's stand-in for an instance is wrong.
@@ -98,7 +98,7 @@ The fix is one function in the suite's fault server, `refuseUpload` (`test/opera
 - then the rest of the body read with the instance's own `drainRequestBody`, so with its bounds;
 - then `res.end()`, or the socket destroyed if a bound was passed.
 
-An empty answer, the 302's, flushes its head before the drain. Nothing in `clients/` or `src/` changed, and no test changed after the failing tests' commit `a8349dfc7`.
+An empty answer, the 302's, flushes its head before the drain. Nothing in `clients/` or `src/` changed. No test changed in Implementation, after the failing tests' commit `a8349dfc7`; review round 1 changed only CF20's failure messages (below).
 
 Runs on this Mac went through the safe wrapper (`tmp/cf6/safe/safe-run22.sh`, and `safe-run.sh`, the same with the Node binary as `NODE_BIN`):
 - `curl` and `docker` stubbed first on `PATH`;
@@ -122,7 +122,7 @@ Linux runs were in a `node:22` container (Node 22.24.0, kernel 6.8), with no net
   The Mac blocks are in `phase4/probe-mac.out`.
 - **AC4: nothing else changes.**
   - CF6, CF10 and CF12 assert what they did, and pass.
-  - The suite took 19.2 to 19.3 s in the three runs on the fix, against 15.4 to 19.9 s before. CF20 itself adds about 2.5 s, most of it the time bound's wait.
+  - The suite took 19.2 to 19.3 s in the three runs on the fix, against 16.5 to 19.9 s before (`phase3/before-{1,2,3}.log`). CF20 itself adds about 2.5 s, most of it the time bound's wait.
   - **The CLI exits as soon as it has the answer.** A probe block of 100 CLI runs took 13 to 20 s, about 0.15 s a run. A CLI that waited out the 2 s bound would take over 200 s a block.
   - `refused-upload-drain` is in the scoped gate below.
 - **The scoped gate** ran through the checkout's own engine (the main checkout's `tmp/ste4/gate-entries.js`), on the failing tests' commit merged with `origin/staging` (`cf0ccfd76`), with the implementation's diff on top. Its suites (`phase4/gate-suites.txt`):
@@ -139,3 +139,6 @@ Linux runs were in a `node:22` container (Node 22.24.0, kernel 6.8), with no net
   - OPERATIONS.md §15's list of flakes found names CF6, its row and its fix;
   - the suite's header says its fault server refuses an upload as an instance does, and lists CF20.
 - **AC5** waits on the pull request's own CI run.
+- **Review round 1** (no blocking findings) was fixed before the pull request:
+  - **CF20's messages** (`a4b7a8eaa`, Non-blocking 2 and Nit 3). The endless sender's message now names the time since the answer and says when the time bound came before 8 MiB. A slow runner then reads apart from a missing byte bound. The clean-end message names the time too, and CF20 reads the bounds through `HTTP_OPS`. Two scratch mutants of the fault server show the difference (`tmp/cf6/round2/`). One reads the endless sender in bursts 50 ms apart: it was cut at about 4 MiB after 2,000 ms, "so here the time bound came first". The other has no byte bound: it was cut at the 64 MiB cap after 2,000 ms, with no such note. The suite then passed 20 of 20 twice on this Mac and once in the Linux container (`round2/after-{1,2}.log`, `round2/linux-suite.log`).
+  - **The records.** The ledger row's fix direction now gives the instance's order, answer first and then the drain (Non-blocking 1). §15's bullet gives both Linux probe figures and says no CI run is *known* to have failed (Nit 1). The before times above match their logs (Nit 2). §15's bullet and this story also said CF6 failed "3 of about 8 whole-suite runs on this Mac", a figure from this story's brief; they now give the ledger row's 2 of 4 on this Mac and 1 of 3 on Linux.

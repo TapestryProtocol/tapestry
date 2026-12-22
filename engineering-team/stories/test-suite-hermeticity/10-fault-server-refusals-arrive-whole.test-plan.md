@@ -52,7 +52,7 @@ A candidate fix was put in the fault server, run and taken out again (`tmp/cf6/p
 
 | Change | Suite | Fails |
 |---|---|---|
-| The candidate | 20 of 20, 17.9 s (`prototype.log`; 15.4 to 19.9 s before) | — |
+| The candidate | 20 of 20, 17.9 s (`prototype.log`; 16.5 to 19.9 s before) | — |
 | The candidate, probe, 100 runs each on Node 24, 26 and 22 | 300 of 300 kept the 403 (`probe-prototype.out`) | — |
 | The drain unbounded (wait for the body's end) | 19 of 20 (`mutant-unbounded.log`) | CF20: time and byte bounds |
 | No byte bound (time bound only) | 19 of 20 (`mutant-no-byte-bound.log`) | CF20: byte bound |
