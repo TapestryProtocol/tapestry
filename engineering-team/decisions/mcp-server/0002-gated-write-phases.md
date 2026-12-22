@@ -119,6 +119,14 @@ We chose **Option A** (default).
 
 ## Out of scope
 
+- Remote HTTP write policies and per-grant approval (see Proposed Amendment 1 below and Proposed ADR `mcp-server/0007`).
+
+## Amendment 1 (2026-12-22, Proposed — HTTP phase-1 roster)
+
+**Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept it in a change of its own.
+
+Over Streamable HTTP (`--http`), Proposed ADR `mcp-server/0007` adds a separate `HTTP_WRITE_PHASES` table in `clients/mcp/src/phases.js` where HTTP `phase-1` lists `graph create-element`, `graph add-relationship`, and `graph create-concept` (and refuses `tolerate` on `graph create-element`). Stdio `WRITE_PHASES` stays unchanged here (`graph create-element` and `graph add-relationship` in `phase-1`) until the maintainers rule on whether stdio should follow.
+
 - Deletes, `lifecycle`, `import`, `export` writes, or `owner-only` operations.
 - Streamable HTTP and OAuth (Story 3).
 - Instance-side role or scope changes (Story 4).

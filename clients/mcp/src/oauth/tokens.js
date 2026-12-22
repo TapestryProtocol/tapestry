@@ -50,7 +50,15 @@ export function createTokenService({
     return !norm || norm !== bound || norm !== expectedResource;
   };
 
-  async function issueAuthorizationCode({ clientId, clientName, redirectUri, codeChallenge, scope, resource, pubkey, pairingId = null }) {
+  const normalizeWrites = (v) => (v === 'phase-2' ? 'phase-2' : (v === 'phase-1' ? 'phase-1' : 'off'));
+  const writesForScopes = (baseWrites, scopes) => {
+    const b = normalizeWrites(baseWrites);
+    if (b === 'phase-2' && scopes.includes('mcp:write:phase-2')) return 'phase-2';
+    if ((b === 'phase-1' || b === 'phase-2') && scopes.includes('mcp:write:phase-1')) return 'phase-1';
+    return 'off';
+  };
+
+  async function issueAuthorizationCode({ clientId, clientName, redirectUri, codeChallenge, scope, resource, pubkey, pairingId = null, writes = 'off' }) {
     const code = randomToken(32);
     const now = Date.now();
     await store.saveAuthCode(sha256Hex(code), {
@@ -60,6 +68,7 @@ export function createTokenService({
       codeChallenge,
       codeChallengeMethod: 'S256',
       scope,
+      writes: normalizeWrites(writes),
       resource: normalizeResourceUri(resource) || expectedResource,
       pubkey,
       pairingId: pairingId || null,
@@ -69,13 +78,13 @@ export function createTokenService({
     return code;
   }
 
-  async function mintAccessToken({ grantId, clientId, scope, resource, pubkey, maxExpiresAt = null }) {
+  async function mintAccessToken({ grantId, clientId, scope, writes = 'off', resource, pubkey, maxExpiresAt = null }) {
     const now = Date.now();
     const accessToken = randomToken(32);
     const rawExpiresAt = now + Math.round(accessTokenTtlSec * 1000);
     const expiresAt = typeof maxExpiresAt === 'number' ? Math.min(rawExpiresAt, maxExpiresAt) : rawExpiresAt;
     await store.saveAccessToken(sha256Hex(accessToken), {
-      grantId, clientId, scope, resource, issuer, pubkey, createdAt: now, expiresAt,
+      grantId, clientId, scope, writes: normalizeWrites(writes), resource, issuer, pubkey, createdAt: now, expiresAt,
     });
     return {
       expiresAt,
@@ -117,6 +126,7 @@ export function createTokenService({
     if (!stillAllowed(record.pubkey)) return fail('invalid_grant', 'The key that approved this code is no longer allowed.');
 
     const scopes = record.scope.split(' ').filter(Boolean);
+    const grantWrites = writesForScopes(record.writes, scopes);
     const allowsRefresh = !client || !Array.isArray(client.grant_types) || client.grant_types.includes('refresh_token');
     const issueRefresh = allowsRefresh && scopes.includes('offline_access');
 
@@ -134,6 +144,7 @@ export function createTokenService({
         pubkey: record.pubkey,
         pairingId: record.pairingId || null,
         scope: record.scope,
+        writes: grantWrites,
         resource: record.resource,
         createdAt: now,
         lastUsedAt: now,
@@ -156,7 +167,7 @@ export function createTokenService({
     await store.markClientUsed(record.clientId, now);
 
     const access = await mintAccessToken({
-      grantId, clientId: record.clientId, scope: record.scope, resource: record.resource, pubkey: record.pubkey, maxExpiresAt,
+      grantId, clientId: record.clientId, scope: record.scope, writes: grantWrites, resource: record.resource, pubkey: record.pubkey, maxExpiresAt,
     });
     const body = { ...access.body };
     if (refreshToken) body.refresh_token = refreshToken;
@@ -225,8 +236,10 @@ export function createTokenService({
     }
 
     const { grant } = rotated;
+    const grantedScopes = String(grantedScope || '').split(' ').filter(Boolean);
+    const tokenWrites = writesForScopes(grant.writes, grantedScopes);
     const access = await mintAccessToken({
-      grantId: grant.id, clientId: grant.clientId, scope: grantedScope, resource: grant.resource, pubkey: grant.pubkey, maxExpiresAt: hardEnd,
+      grantId: grant.id, clientId: grant.clientId, scope: grantedScope, writes: tokenWrites, resource: grant.resource, pubkey: grant.pubkey, maxExpiresAt: hardEnd,
     });
     return { ok: true, body: { ...access.body, refresh_token: nextRefresh } };
   }
@@ -263,13 +276,25 @@ export function createTokenService({
     if (!stillAllowed(record.pubkey)) {
       throw new OAuthError(OAuthErrorCode.InvalidToken, 'The key that approved this token is no longer allowed.');
     }
+    const scopes = record.scope.split(' ').filter(Boolean);
+    const rank = (p) => (p === 'phase-2' ? 2 : (p === 'phase-1' ? 1 : 0));
+    const byRank = (n) => (n >= 2 ? 'phase-2' : (n === 1 ? 'phase-1' : 'off'));
+    const effectiveWrites = byRank(Math.min(
+      rank(writesForScopes(grant.writes, scopes)),
+      rank(writesForScopes(record.writes, scopes)),
+    ));
     return {
       token,
       clientId: record.clientId,
-      scopes: record.scope.split(' ').filter(Boolean),
+      scopes,
       expiresAt: Math.ceil(record.expiresAt / 1000),
       resource: new URL(record.resource),
-      extra: { pubkey: record.pubkey, grantId: record.grantId },
+      extra: {
+        pubkey: record.pubkey,
+        grantId: record.grantId,
+        clientName: grant.clientName || null,
+        writes: effectiveWrites,
+      },
     };
   }
 
@@ -291,12 +316,47 @@ export function createTokenService({
     return store.findLiveAuthCodeClientId(sha256Hex(code));
   }
 
+  async function findGrantForToken(token, tokenTypeHint = null) {
+    if (typeof token !== 'string' || !token) return null;
+    const hash = sha256Hex(token);
+    const checkAccess = async () => {
+      const rec = await store.getAccessToken(hash);
+      if (!rec) return null;
+      return store.getGrant(rec.grantId);
+    };
+    const checkRefresh = async () => {
+      const grants = await store.listGrants();
+      return grants.find((g) => g.refreshHash === hash
+        || (Array.isArray(g.prevRefreshHashes) && g.prevRefreshHashes.includes(hash))) || null;
+    };
+    if (tokenTypeHint === 'refresh_token') {
+      return (await checkRefresh()) || (await checkAccess());
+    }
+    return (await checkAccess()) || (await checkRefresh());
+  }
+
+  /**
+   * RFC 7009 token revocation: accepts an access token or refresh token (honouring `tokenTypeHint` first, then falling
+   * back to the other type) and ends the whole grant. If `clientId` is given and does not match the grant's client,
+   * leaves the grant untouched. Callers always answer 200 regardless of outcome.
+   */
+  async function revokeToken({ token, tokenTypeHint = null, clientId = null } = {}) {
+    const grant = await findGrantForToken(token, tokenTypeHint);
+    if (!grant) return { revoked: false, grantId: null };
+    if (clientId && grant.clientId !== clientId) return { revoked: false, grantId: null };
+    if (grant.revoked) return { revoked: false, grantId: grant.id };
+    await store.revokeGrant(grant.id);
+    return { revoked: true, grantId: grant.id };
+  }
+
   return {
     issueAuthorizationCode,
     exchangeAuthorizationCode,
     exchangeRefreshToken,
     verifyAccessToken,
     findLiveRefreshGrantId,
+    findGrantForToken,
+    revokeToken,
     peekAuthCode,
     findLiveAuthCodeClientId,
   };

@@ -36,6 +36,16 @@ owner's key, and without maintaining a second hand-written catalog of operations
 6. `stories/mcp-server/6-oversized-body-413-arrives.md` — bug: a body over the cap sometimes got a reset in place of
    its 413, because the 413 went out before the body was read; the fix reads and throws away the rest first, for at
    most 10 s or 8 MiB. Ledger row `2026-12-22-mcp-http-oversized-body-reset`; joins book `honest-test-gate`.
+7. `stories/mcp-server/7-mcp-server-http-writes-phase-1.md` — opt-in phase-1 writes over HTTP (`graph create-element`
+   without `tolerate`, `graph add-relationship`, `graph create-concept`), off by default, with separate unchecked
+   approval on a plain-language screen, per-grant tool filtering, write audit log (`tapestry-mcp writes list`), and
+   per-grant write rate limits (Proposed ADR `mcp-server/0007`).
+8. `stories/mcp-server/8-mcp-server-http-writes-phase-2-gate.md` — opt-in phase-2 writes over HTTP behind its own
+   off-by-default setting (`TAPESTRY_MCP_HTTP_PHASE_2=on`), separate plain-language consent warning that existing notes
+   may change, and automated gate tests `GATE1`–`GATE5` (Proposed ADR `mcp-server/0008`).
+9. `stories/mcp-server/9-mcp-server-web-pairing.md` — opt-in web pairing for hosted brains (`TAPESTRY_MCP_WEB_PAIRING=on`,
+   off by default) mounting `/oauth/pair/start` via `createStorePairingIssuer` without terminal access (Proposed ADR
+   `mcp-server/0009`).
 
 ## Key facts / guardrails
 

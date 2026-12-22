@@ -52,6 +52,7 @@ export function runGrantsCommand(args, { env = process.env, out = (s) => process
         pubkey: g.pubkey,
         pairing_id: g.pairingId || null,
         scope: g.scope,
+        writes: g.writes || 'off',
         created_at: iso(g.createdAt),
         last_used_at: iso(g.lastUsedAt),
         expires_at: iso(g.expiresAt),
@@ -66,7 +67,7 @@ export function runGrantsCommand(args, { env = process.env, out = (s) => process
       return 0;
     }
     for (const r of rows) {
-      out(`${r.id}  ${r.state}  ${r.client_name || '(no name)'}  ${r.client_id}  key ${r.pubkey.slice(0, 12)}…  scope "${r.scope}"  `
+      out(`${r.id}  ${r.state}  ${r.client_name || '(no name)'}  ${r.client_id}  key ${r.pubkey.slice(0, 12)}…  scope "${r.scope}"  writes ${r.writes}  `
         + `created ${r.created_at}  last used ${r.last_used_at}  ends ${r.expires_at}\n`);
     }
     return 0;
