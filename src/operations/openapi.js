@@ -4,6 +4,8 @@
  * withOperationDocs(yaml.load(src/api/openapi.yaml)): the YAML plus, for each valid operation, an entry made from its
  * declaration — its group's tag, summary, description, who may call it, its command, its inputs, its result and its
  * refusals — and the list route's entry. A path the YAML already documents is refused, so no operation has two sources.
+ * A load-bearing refusal's facts, loadBearing and fields, are in its refusal schema (story firmware-safety-switch #4, ADR
+ * firmware-safety-switch/0004).
  */
 
 const { loadOperations, LIST_ROUTE } = require('./index');
@@ -42,6 +44,16 @@ const REFUSAL_SCHEMA = Object.freeze({
       description: "For graph enumerate's refuses-references: the JSON Schema keywords that refuse every reference, the property's own then its items', each once (ADR tapestry-explorer-change/0016 Decision 5)",
     },
     author: { type: 'string', description: "For remove-from-concept's author-claim: the hex public key of the author whose letter claims the membership" },
+    loadBearing: {
+      type: 'string',
+      enum: ['concept', 'concept-slug', 'relationship-type', 'fields-set', 'relays-set'],
+      description: "For load-bearing: what firmware's code relies on, concept or concept-slug (one of the concepts it looks up by name, deleted or given another slug), relationship-type (one of the relationship types it names), fields-set or relays-set (one of the two sets it finds by address) (ADR firmware-safety-switch/0004)",
+    },
+    fields: {
+      type: 'array',
+      items: { type: 'string' },
+      description: "For update-node's load-bearing: each of slug, alias and category the save would change, in that order (ADR firmware-safety-switch/0004)",
+    },
     other: {
       type: 'object',
       description: "For remove-from-concept's other-concept: the concept the call would also take the node out of, by its header's tapestryKey and its name",

@@ -58,3 +58,5 @@ before moving folders. (a) is durable and (b) is free; they are not exclusive.
 **Pointer:** `engineering-team/workflows/6-book-close.md` steps 9–10;
 `test/shared-concepts-row-detail.test.js` (`epicDoc`); audit
 `engineering-team/audits/shared-concepts-row-detail/audit.md` §7.
+
+**Recurred 2026-12-22 (book `firmware-safety-switch`, audit § 5 and § 7 F7).** The epic is flipped Done and its folders stay outside `done/`. The headers of 25 suites cite its story, ADR or test-plan paths (none as a constant), and so do 11 open ledger rows and `docs/loom/A12.15.md`.

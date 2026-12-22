@@ -33,6 +33,10 @@ import { useTrailLinks } from './useTrail';
  * A card whose delete is out, that shows a lock refusal, or that shows the panel its delete's answer brought once the
  * control had gone, stays even then, and through a re-read of the word, until the reader closes it (review round 2; ADR
  * firmware-safety-switch/0003 Amendment 2).
+ *
+ * The check sends acceptBreaking: true, as the press's dry run does (story firmware-safety-switch #4; ADR
+ * firmware-safety-switch/0004 § 1a): a load-bearing delete answers would-delete naming `loadBearing`, so the control
+ * shows, and the card asks first.
  */
 
 const DELETE = '/api/tapestry/graph/delete-node';
@@ -84,7 +88,7 @@ export default function useDeleteWord({ nodeKey, data, role, name, onReadStatus 
   useEffect(() => {
     followed.current = false;
     if (!asks) return;
-    sendCheck({ node: nodeKey, dryRun: true }).then((a) => {
+    sendCheck({ node: nodeKey, dryRun: true, acceptBreaking: true }).then((a) => {
       if (!mounted.current || !a) return;
       if (a.kind === 'gate') { onReadStatus(a.status); return; }
       const s = deleteShown(a);

@@ -25,6 +25,10 @@
  * firmware-node (story graph-operations-first-slice #119, ADR 0119 Decision 3). With tolerate, a change that still
  * leaves the JSON not fitting is saved anyway, its misfits answered in tolerated and recorded as misfit-tolerated
  * changes, with _schemas.js's pieces, which graph add-to-concept shares (Decisions 4–9).
+ *
+ * A load-bearing change to one of the relationship types firmware's code names, with firmware safety off, is refused
+ * naming its case, `loadBearing: 'relationship-type'`, and every one of slug, alias and category the save would change,
+ * `fields`, in that order (story firmware-safety-switch #4, ADR firmware-safety-switch/0004 § 2a).
  */
 
 const dtag = require('../../../lib/dtag');
@@ -318,7 +322,11 @@ module.exports = {
       if (inTag && inputs.acceptBreaking !== true && targetKey === 'relationshipType' && byKey.get(target).uuid === K.firmwareUuid('relationship-type')) {
         const type = FS.kernelSection(kept.base[targetKey]);
         const breaks = type && FS.typeBreaks(type, fields);
-        if (breaks) throw FS.loadBearing(`${labelOf(facts)} is one of the relationship types firmware's code names, ${type.slug}, and ${breaks.words}.`);
+        if (breaks) {
+          const named = breaks.map((b) => b.field);
+          const list = named.length === 1 ? named[0] : `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`;
+          throw FS.loadBearing(`${labelOf(facts)} is one of the relationship types firmware's code names, ${type.slug}, and the save changes its ${list}: ${breaks.map((b) => b.words).join('; and ')}.`, { loadBearing: FS.CASES.relationshipType, fields: named });
+        }
       }
     } else {
       const rows = await read(U1, { key });
