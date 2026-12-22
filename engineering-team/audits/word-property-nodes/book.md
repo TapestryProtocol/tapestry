@@ -20,6 +20,13 @@
 - [ ] No word that validated before stops validating, counted before and after each write.
 - [ ] Each write had a backup first and the owner's yes for that instance, and is recorded in this book with its change entries.
 
+### Progress
+
+| Instance | Backup | Write | Result |
+|---|---|---|---|
+| david.tapestry.ninja | `20261222T195800Z-bc865330` | 2026-12-22 19:59:25 UTC, change entry `f2ce6ddd-b778-48f0-87af-bfa9704ff754` | Every bullet holds there (story 2's review) |
+| staging | not yet | not yet | not yet |
+
 ## Epics in this book
 - `word-property-nodes` — the property operations learn to write *word*, then *word* is fixed on each instance.
 

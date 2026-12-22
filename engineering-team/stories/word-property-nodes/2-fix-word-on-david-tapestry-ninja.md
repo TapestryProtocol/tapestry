@@ -1,6 +1,6 @@
 # Story 2: Fix *word* on david.tapestry.ninja
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-22
 **Type:** Bug (instance data, no code)
 
@@ -10,7 +10,7 @@ Story 1 taught the property operations to write *word*. It was merged into stagi
 
 The owner, 2026-12-22: "then fix word on david.tapestry.ninja". Staging is a separate story, with its own yes.
 
-He approved the backup and the write the same day, for the morning of 2026-12-23: "Yes, both".
+He approved the backup and the write the same day: "Yes, both". Then, rather than wait for the night, he chose "Update every brain now", so the fix ran on 2026-12-22.
 
 ## User-facing description
 
@@ -27,12 +27,12 @@ One `graph set-schema` on *word*, as Zeus, with the JSON Schema *word* has today
 
 ## Acceptance criteria
 
-- [ ] Given the new code is on david.tapestry.ninja, when the write has run, then *word*'s JSON Schema passes "It fits its own JSON Schemas" and "Its property tree and it match".
-- [ ] "Holland Lop, from 81b2ba84" goes from 3 of 17 rows not passing to none, and reads "This node can be reduced."
-- [ ] *word*'s JSON Schema still has `graphContext`, as it was.
-- [ ] No word that fitted before the write stops fitting, counted before and after.
-- [ ] The same write again answers `unchanged`.
-- [ ] A backup was taken first, and the backup, the answer and the change entry are recorded in the book.
+- [x] Given the new code is on david.tapestry.ninja, when the write has run, then *word*'s JSON Schema passes "It fits its own JSON Schemas" and "Its property tree and it match".
+- [x] "Holland Lop, from 81b2ba84" goes from 3 of 17 rows not passing to none, and reads "This node can be reduced."
+- [x] *word*'s JSON Schema still has `graphContext`, as it was.
+- [x] No word that fitted before the write stops fitting, counted before and after.
+- [x] The same write again answers `unchanged`.
+- [x] A backup was taken first, and the backup, the answer and the change entry are recorded in the book.
 
 ## Order of steps
 
@@ -62,4 +62,4 @@ None.
 
 - ADR: none of its own. It uses `engineering-team/decisions/word-property-nodes/0001-word-keeps-graph-context-and-writes-refresh-the-lmdb.md`
 - Test plan: none. The checks are the acceptance criteria
-- Review: (filled in after the write)
+- Review: `engineering-team/reviews/word-property-nodes/2-fix-word-on-david-tapestry-ninja.md`
