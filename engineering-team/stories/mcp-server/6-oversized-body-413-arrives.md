@@ -95,3 +95,11 @@ Every run below went through a safe wrapper: `curl` and `docker` stubbed first o
   - **Round 2:** 3 of 3 each time, in 9 to 10 s (`ecore-busy-{1..5}.log`, `ecore-busy-summary.txt`).
   - **Round 1:** 3 of 3 in its last two runs, in 28 and 16 s (`ecore-round1/`). Its first three runs, at 43, 32 and 37 s, stopped in the suite's setup before any test ran: the throwaway instance missed the suite's own 15 s start limit (`test/mcp-server-http.test.js:277`). This change doesn't touch that instance or the limit.
   - **So 7 runs reached the tests, and L5 got 287 answers to over-cap posts, every one a 413.**
+
+### Review round 1 fixes (2026-12-22)
+
+The owner chose to fix all four non-blocking findings before the PR.
+
+- **Finding 4, the byte ceiling.** AC2 gained a ceiling of 8 MiB, at the owner's choice. The failing test came first (`42ca15756`): **L7** failed on the missing `OVERSIZED_BODY_DRAIN_BYTES`, and with only that constant added it failed again because the drain read all 20 MiB. The fix (`edd3ea395`) counts what the drain throws away, and hands the request on once more than 8 MiB has gone.
+- **Findings 1 to 3** (`0d640fe88`): the ledger row's wording on what a reset does, and on how often CI loses the 413. OPERATIONS §15's list of runs run again on request now has four, run 50914815344's attempt 2 included.
+- **The scoped gate** on `0d640fe88`: record `20261222T035730Z-15515-9bc7 [s6-round2]`, **PASS, 429 passed, 0 failed, 42 skipped across 13 suites**, with 0 `safebin:` lines. The suites are round 1's 11 (with `live-link-checks`) and the two that scan every test file, `gate-result-record` and `stack-free-npm-test`. `mcp-server-http` read 64 passed, 0 failed. Log: `tmp/mcp-l2/scoped-gate-round2.log`.
