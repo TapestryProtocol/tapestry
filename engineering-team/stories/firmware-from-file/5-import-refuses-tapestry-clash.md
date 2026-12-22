@@ -1,4 +1,4 @@
-# Story 5: `import file` refuses a clash between two tapestries
+# Story 5: `import file` refuses a clash with another tapestry or hand-made own node
 
 **Status:** Proposed
 **Created:** 2026-12-21
@@ -22,8 +22,8 @@ As an instance owner importing tapestry files, I want `import file` (and `--dryR
   - The refusal names every clash — whether one, three, or fifty or more — in both its error text (ending `Nothing was imported.`) and its structured `clashes` list: each clash carries `address`, `key` (`tapestryKey`), `name`, `conceptKey` (for concept headers), `reason` (`'address'` or `'concept-key'`), `incomingAddress` (when `reason` is `'concept-key'`), `existingTapestry` (`{ address, key, name }` or `null` when the node belongs to no tapestry) and `incomingTapestry`.
 - [ ] **AC3: `--dryRun` matches.**
   - Calling `import file` with `dryRun=true` on a clashing file returns the exact same `409` `held-by-another-tapestry` refusal and writes nothing.
-- [ ] **AC4: Unchanged nodes, re-import, upgrade, placeholders and firmware over seed still work.**
-  - An own node whose content would not change is never a clash (layered tapestries carrying an unchanged base pass in either install order). Re-importing or upgrading the same tapestry — including nested sub-tapestries — succeeds as before. Bare placeholders (`NostrEvent` without `created_at`) and firmware arriving over a seeded instance (marked `installed-firmware` list) keep working.
+- [ ] **AC4: Unchanged nodes, re-import, upgrade, placeholders and seeded firmware still work.**
+  - An own node whose content would not change is never a clash (layered tapestries carrying an unchanged base pass in either install order; links from the layer's own node to a base node stay allowed, while removing/altering a base link or adding a link between two base nodes is refused on first import). Re-importing or upgrading the same tapestry — including nested sub-tapestries, or when a pre-existing duplicate concept key already sits at another address — succeeds as before. Bare placeholders (no content, no `created_at`) are filled in, receive `created_at`, and stay protected afterwards (and previously filled placeholders without `created_at` are treated as live too). Seeded firmware addresses (marked `installed-firmware` list) remain updatable while no tapestry holds them.
 - [ ] **AC5: Other authors' nodes are still reused.**
   - A node authored by another pubkey at the same address across two different tapestries is still reused untouched and reported `already-here-reused`.
 - [ ] **AC6: Ownership and exemptions are graph-structural.**

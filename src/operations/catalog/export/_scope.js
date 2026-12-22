@@ -71,11 +71,32 @@ function rel() {
 }
 const coreTypes = (R) => [R.SCHEMA, R.PRIMARY, R.PROPERTIES, R.TREE, R.CORE, R.GRAPH].join('|');
 
+const CONTENT_LABELS = Object.freeze(['ListHeader', 'ListItem', 'ConceptHeader', 'Superset', 'JSONSchema', 'Property', 'Set']);
+
+/**
+ * Whether a node row is a bare placeholder: a NostrEvent with no created_at and no real content (none of the
+ * Tapestry content labels, no name/tapestryValue, no content, and no tags). A node filled by import file before
+ * created_at was set carries real labels/name/tags and therefore counts as a live node, not bare.
+ */
+function isBarePlaceholder(r) {
+  if (!r) return false;
+  const labels = Array.isArray(r.labels) ? r.labels : [];
+  if (!labels.includes('NostrEvent')) return false;
+  const createdAt = r.created_at !== undefined ? num(r.created_at) : num(r.createdAt);
+  if (createdAt !== null) return false;
+  if (labels.some((l) => CONTENT_LABELS.includes(l))) return false;
+  if (text(r.name) || text(r.tapestryValue) || text(r.content)) return false;
+  if (Number(r.tagCount || 0) > 0) return false;
+  return true;
+}
+
 // ── a node's facts ──
 const FACTS = `UNWIND $keys AS k
   MATCH (n:TapestryNode {tapestryKey: k})
+  OPTIONAL MATCH (n)-[:HAS_TAG]->(t:NostrEventTag)
   RETURN k AS key, n.uuid AS uuid, n.id AS id, n.created_at AS created_at, n.kind AS kind, n.pubkey AS pubkey,
-         labels(n) AS labels, n.name AS name, n.tapestryValue AS tapestryValue, n.sentTo AS sentTo`;
+         labels(n) AS labels, n.name AS name, n.tapestryValue AS tapestryValue, n.content AS content,
+         n.sentTo AS sentTo, count(t) AS tagCount`;
 
 /** One node's facts, from a row of FACTS (or any row with those columns). */
 function factsOfRow(r) {
@@ -94,7 +115,7 @@ function factsOfRow(r) {
     person: labels.includes('NostrUser'),
     tag: labels.includes('NostrEventTag'),
     change: labels.includes('GraphChange'),
-    placeholder: labels.includes('NostrEvent') && createdAt === null,
+    placeholder: isBarePlaceholder(r),
   };
 }
 
@@ -167,19 +188,23 @@ async function isGraphElement(read, key) {
 const AT_UUID = `UNWIND $uuids AS u
   MATCH (n:TapestryNode {uuid: u})
   WHERE NOT n:NostrEventTag AND NOT n:GraphChange
-  RETURN u AS at, n.tapestryKey AS key, labels(n) AS labels, n.created_at AS created_at`;
+  OPTIONAL MATCH (n)-[:HAS_TAG]->(t:NostrEventTag)
+  RETURN u AS at, n.tapestryKey AS key, labels(n) AS labels, n.created_at AS created_at,
+         n.name AS name, n.tapestryValue AS tapestryValue, n.content AS content, count(t) AS tagCount`;
 const WITH_ID = `UNWIND $ids AS i
   MATCH (n:NostrEvent|TapestryNode {id: i})
   WHERE NOT n:NostrEventTag AND NOT n:GraphChange
-  RETURN i AS at, n.tapestryKey AS key, labels(n) AS labels, n.created_at AS created_at`;
+  OPTIONAL MATCH (n)-[:HAS_TAG]->(t:NostrEventTag)
+  RETURN i AS at, n.tapestryKey AS key, labels(n) AS labels, n.created_at AS created_at,
+         n.name AS name, n.tapestryValue AS tapestryValue, n.content AS content, count(t) AS tagCount`;
 
 /**
  * The node each address or id names, as a Map(ref → key): by uuid first, then, for 64 hex characters, as an event's
- * id. A placeholder holds nothing, so a ref that finds only one names no node.
+ * id. A bare placeholder holds nothing, so a ref that finds only one names no node.
  */
 async function nodesNamed(read, refs) {
   const out = new Map();
-  const held = (r) => !(Array.isArray(r.labels) && r.labels.includes('NostrEvent') && (r.created_at === null || r.created_at === undefined));
+  const held = (r) => !isBarePlaceholder(r);
   const list = [...new Set(refs.filter((x) => typeof x === 'string' && x))];
   for (const part of chunks(list, BATCH)) {
     for (const r of await read(AT_UUID, { uuids: part })) if (!out.has(r.at) && typeof r.key === 'string' && held(r)) out.set(r.at, r.key);
@@ -450,8 +475,8 @@ function namesOf(tags) {
 }
 
 module.exports = {
-  READ, START, NAMING_TAGS,
-  isGraphElement, scopeOf, propertyTreesOf, entriesOf, factsOf, factsOfRow, canBeLetter, isOwn, storedJson, nodesNamed,
+  READ, START, NAMING_TAGS, CONTENT_LABELS,
+  isBarePlaceholder, isGraphElement, scopeOf, propertyTreesOf, entriesOf, factsOf, factsOfRow, canBeLetter, isOwn, storedJson, nodesNamed,
   // graph list-tapestries reads a tapestry's list as export reads it (ADR tapestry-explorer-read/0003 Decision 4).
   jsonOf, listed,
   fingerprint, encodeCursor, decodeCursor, isAfter, positionOf, sendOrder, namesOf, rel,

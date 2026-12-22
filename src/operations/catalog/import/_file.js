@@ -416,6 +416,19 @@ function topLevelHolders(holders, scopeByTapestry) {
 }
 
 /**
+ * Whether an incoming own ConceptHeader `n` (with concept key `ck`) would introduce a concept key here: true when
+ * the file would create the node, fill a bare placeholder, or give an existing node a different concept key; false
+ * when an existing live ConceptHeader at the same address already holds that exact concept key.
+ */
+function shouldCheckConceptKey(n, existing, conceptByAddr, ck) {
+  if (!ck) return false;
+  const held = existing.get(n.address);
+  if (!held || held.placeholder) return true;
+  const existingHeader = conceptByAddr.get(n.address);
+  return !existingHeader || existingHeader.oKey !== ck;
+}
+
+/**
  * Every own node of `doc` that clashes with a node belonging to another tapestry or to no tapestry already in the graph:
  *   1. An own node of `doc` whose address is held in the graph, would actually change (`wouldChange.has(n.address)`),
  *      is not in `selfScope` (the incoming root's own scope here, when the root is already here), and is not a bare
@@ -498,7 +511,7 @@ function findClashes(doc, {
     }
     if (isConceptHeader(n)) {
       const ck = conceptKeyOfNode(n);
-      if (!ck) continue;
+      if (!shouldCheckConceptKey(n, existing, conceptByAddr, ck)) continue;
       for (const ec of conceptsByKey.get(ck) || []) {
         if (!ec.uuid || ec.uuid === n.address || selfScope.has(ec.uuid)) continue;
         const holders = holdersOf(ec.uuid);
@@ -599,13 +612,13 @@ function nodeGroups(toCreate, keyOf, createdAt) {
   return out;
 }
 
-/** The own nodes to change, grouped by the file's labels: Map(labels joined by ':' → [{ key, uuid, props, tags }]). */
-function updateGroups(toChange, keyOf) {
+/** The own nodes to change, grouped by the file's labels: Map(labels joined by ':' → [{ key, uuid, createdAt, props, tags }]). */
+function updateGroups(toChange, keyOf, createdAt = null) {
   const out = new Map();
   for (const { node: n } of toChange) {
     const ls = [...n.labels].sort().join(':');
     if (!out.has(ls)) out.set(ls, []);
-    out.get(ls).push({ key: keyOf.get(n.address), uuid: n.address, props: propsOf(n), tags: tagRows(n.address, n.tags) });
+    out.get(ls).push({ key: keyOf.get(n.address), uuid: n.address, createdAt, props: propsOf(n), tags: tagRows(n.address, n.tags) });
   }
   return out;
 }
@@ -678,6 +691,6 @@ function answerOf(doc, p, { dryRun, keyOf, change, landed, cacheOutOfDate, cache
 module.exports = {
   NOTHING, ADDRESS, DERIVED, MAX_PROBLEMS,
   parseFile, validate, badRecord, substitutePubkey, recomputeAddresses, rewriteAddresses, rewriterOf, mintKeys, substituteKeys,
-  plan, recordHere, differences, alreadyHere, conceptKeyOfNode, topLevelHolders, findClashes, heldByAnotherTapestry,
+  plan, recordHere, differences, alreadyHere, conceptKeyOfNode, shouldCheckConceptKey, topLevelHolders, findClashes, heldByAnotherTapestry,
   tagRows, nodeGroups, updateGroups, relGroups, rebuildList, answerOf, tally, relId, sortKeys: X.sortKeys,
 };
