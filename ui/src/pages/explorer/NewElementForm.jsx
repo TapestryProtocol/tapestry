@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
-import { authorWords, fieldsOf, formFields, keepOrder, nameBox, nameKey, problemLine, problemTargets, slugOf, withoutRequired } from '@tapestry/explorerChange';
+import { authorWords, fieldsOf, formFields, isChooser, keepOrder, nameBox, nameKey, problemLine, problemTargets, slugOf, withoutRequired } from '@tapestry/explorerChange';
 import ChangeFailure, { ProblemLines, boldWords } from './ChangeFailure';
 import ChangeForm from './ChangeForm';
 import FailurePanel from './FailurePanel';
@@ -85,7 +85,7 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
   const opened = useRef(null);
   if (!opened.current && drawn.length) opened.current = drawn;
   const entries = useMemo(() => keepOrder(opened.current, drawn), [drawn]);
-  const sources = useSourceNames(entries.filter((e) => e.input === 'chooser').map((e) => e.enumerates.concept));
+  const sources = useSourceNames(entries.filter((e) => isChooser(e.input)).map((e) => e.enumerates.concept));
   const sourceName = (e) => (e && e.enumerates && sources[e.enumerates.concept]) || WORDS.X84;
 
   const [name, setName] = useState('');
@@ -135,7 +135,7 @@ export default function NewElementForm({ concept, onReadStatus, onClose }) {
   };
   const lineOf = (p) => {
     const entry = entryOf(p);
-    return { problem: p, line: problemLine(p, { concept: conceptName, entry, sectionKey, source: entry && entry.input === 'chooser' ? sourceName(entry) : null }) };
+    return { problem: p, line: problemLine(p, { concept: conceptName, entry, sectionKey, source: entry && isChooser(entry.input) ? sourceName(entry) : null }) };
   };
   const nameProblem = { keyword: 'required', field: `${sectionKey || 'name'}.name`, path: sectionKey || '', params: { missingProperty: 'name' } };
   const nameLines = [...(noName ? [lineOf(nameProblem)] : []), ...((targets && targets.name) || []).map(lineOf)];

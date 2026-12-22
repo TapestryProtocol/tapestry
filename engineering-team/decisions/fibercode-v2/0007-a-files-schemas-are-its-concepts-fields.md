@@ -24,5 +24,5 @@ Moving the fields under a primary property made here would change links the file
 
 - A field added here to a file's concept is a node of `local`, linked to the file's JSON schema node. An exported text file doesn't hold it, or a change made here to a file's field: it is the one the weft was loaded with.
 - A weft can add a field to a concept of a weft beneath it.
-- A required field that takes a list of a concept's elements can't be given in the Explorer's form, which has no chooser of several (ADR tapestry-explorer-change/0016, Decision 11). `graph create-element` takes it.
+- A required field that takes a list of a concept's elements needed a chooser of several in the Explorer's form, which ADR 0008 adds.
 - **Firmware reinstall required?** No.

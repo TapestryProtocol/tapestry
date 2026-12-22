@@ -3197,6 +3197,7 @@ An enumerated field or a link by key opens a chooser: a floating card under its 
 - The current choice has the muted ground and the body color, in semibold. The other choices take the accent.
 - Under the rows, the caption CH31 says where the choices come from. How the word's JSON stores the choice (a link by key: "tapestry:" and the key) stays out of the form.
 - Esc closes it and returns focus to its button. Choosing closes it too.
+- **A field that holds a list** of a concept's elements shows the elements chosen over its button, numbered, in the order they are held. The button then reads CH500, and each choice goes at the end. Each element has "Remove" (CH502), and "Move up" (CH501) but for the first. One element may stand twice, unless the JSON Schema refuses it. Design addition of 2026-12-22 (ADR fibercode-v2/0008), for the owner's review.
 
 ### Saving, and saved
 

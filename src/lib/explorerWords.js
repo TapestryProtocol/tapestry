@@ -918,6 +918,12 @@ const WORDS = {
   CH450: ["Firmware puts {name} in {set}, so {name} leaves or moves out of {set} only while firmware safety is off.","Another author's letter puts {name} in {set}, so the next read of that letter would put {name} back.","Taking {name} out of {set} would leave {name} in no concept, so {name} stays in {set}.","{set} holds the properties of a concept, so {name} does not move out of {set}.","{set} is a set of the concept **{other}**. Change what {set} holds on the Sets tab of **{other}**.","The graph refuses every take-out of {name} from {set}.","The graph refuses every move of {name} out of {set}."],
   CH451: ["{n} tags in this list name a set that firmware put the element in. Those tags have no ×: firmware's own memberships change only while firmware safety is off.","A tag with no × says why when you point at it or move focus to it."],
   CH452: ["The graph keeps the elements of **{concept}** itself, so this workspace only reads.","Other changes of the graph make the elements of **{concept}**, so no element is added here.","The concept **{concept}** has no superset, so no element can be added to it."],
+  // A list of a concept's elements in the element forms (ADR fibercode-v2/0008): the button once one is chosen, then each
+  // chosen element's two controls, as [the words shown, the accessible name].
+  CH500: "Choose another {concept}",
+  CH501: ["Move up", "Move {name} up in {field}"],
+  CH502: ["Remove", "Remove {name} from {field}"],
+  CH503: "elements of {concept}, in order",
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

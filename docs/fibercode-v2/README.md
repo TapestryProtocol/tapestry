@@ -170,7 +170,7 @@ node test/fiber/explorer-wefts.ui.e2e.js
 - A loaded weft can't be unloaded.
 - The warp's and the wefts' concepts have a header, a superset and a JSON schema, and not the five other core nodes the app gives a concept. Concepts made in the app have all eight. A field whose file gives it no schema is listed, and limits nothing.
 - The addresses, labels and JSON bodies of firmware's nodes are made by `src/firmware/v2/target.js`; the files hold none.
-- The Explorer's form has no chooser of several, so a list whose values come from a concept isn't offered there. `graph create-element` takes one.
+- A list whose values come from a concept is filled in the Explorer's forms by choosing elements one after another; they keep the order they were chosen in, and can be moved up or removed.
 - `graph adopt` draws `SOURCED_FROM` links, a type v2 doesn't declare. Declare it as a relationship type first.
 - `FOLLOWS`, `MUTES` and `REPORTS` links aren't judged, though the weft declares them: there can be millions.
 

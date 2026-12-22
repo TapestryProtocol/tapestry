@@ -1,5 +1,6 @@
 import { WORDS } from '@tapestry/explorerWords';
-import Chooser from './Chooser';
+import { isChooser } from '@tapestry/explorerChange';
+import Chooser, { ListChooser } from './Chooser';
 import { ProblemLines } from './ChangeFailure';
 
 /**
@@ -8,7 +9,7 @@ import { ProblemLines } from './ChangeFailure';
  * the concept's JSON Schema requires it. What the field holds decides its input: a text input, a text area for a
  * description, a text input that takes digits for a number, a text input with "Written like 2021-04-02." (CH28) under
  * it for a date, "Yes" and "No" (X118) for yes or no, and the chooser for a field whose values are a concept's
- * elements. Under it, its problems' lines; the input then carries aria-invalid and names them by aria-describedby.
+ * elements, or the chooser of several for a list of them. Under it, its problems' lines; the input then carries aria-invalid and names them by aria-describedby.
  *
  * `note` and `tail` (story tapestry-explorer-change #6; ADR tapestry-explorer-change/0006 Decision 7): with no problem
  * lines, `note` stands as one line under the input with `tail` after it; with problem lines, `tail` ends the last one.
@@ -62,13 +63,14 @@ export function FieldControl({ entry, id, value, valueName, onChange, disabled, 
   }
 
   let control;
-  if (entry.input === 'chooser') {
+  if (isChooser(entry.input)) {
+    const Picks = entry.input === 'choosers' ? ListChooser : Chooser;
     control = (
-      <Chooser
+      <Picks
         entry={entry}
         conceptName={conceptName}
         value={value}
-        valueName={valueName}
+        {...(entry.input === 'choosers' ? { names: valueName } : { valueName })}
         disabled={disabled}
         onReadStatus={onReadStatus}
         onChange={(v, name) => onChange(v, name)}
@@ -105,7 +107,7 @@ export default function FieldInput(props) {
   }
   return (
     <div className="explorer-change-row">
-      <label id={labelId} htmlFor={entry.input === 'chooser' ? undefined : id} className="body-small explorer-field-label">
+      <label id={labelId} htmlFor={isChooser(entry.input) ? undefined : id} className="body-small explorer-field-label">
         <RequiredLabel text={entry.label} required={entry.required} />
       </label>
       <div className="explorer-change-control">

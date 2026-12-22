@@ -207,13 +207,18 @@ function sectionOf(schema, sectionKey) {
   return isObject(s) ? s : null;
 }
 
+/** Whether an input picks a concept's elements: one (chooser) or several, in order (choosers). */
+const isChooser = (input) => input === 'chooser' || input === 'choosers';
+
 /** The fields a form fills from the name input, and never shows inputs of their own. */
 const FROM_NAME = ['name', 'slug'];
 
 function inputOf(prop, fieldSchema) {
-  // A list of text with a source takes no input until a chooser that picks several is designed (ADR 0016 Decision 11).
-  if (prop.enumerates && typeof prop.enumerates.concept === 'string' && prop.enumerates.concept && prop.type === 'array') return null;
-  if (prop.enumerates && typeof prop.enumerates.concept === 'string' && prop.enumerates.concept) return 'chooser';
+  if (prop.enumerates && typeof prop.enumerates.concept === 'string' && prop.enumerates.concept) {
+    // A list of text with a source picks several (ADR fibercode-v2/0008); any other list of one has no input.
+    if (prop.type === 'array') return prop.holdsReference === 'list' ? 'choosers' : null;
+    return 'chooser';
+  }
   switch (prop.type) {
     case 'object':
     case 'array':
@@ -253,7 +258,7 @@ function formFields(properties, schema, sectionKey) {
       required: required.has(prop.name),
       description: typeof fieldSchema.description === 'string' && fieldSchema.description ? fieldSchema.description : (typeof prop.description === 'string' && prop.description ? prop.description : null),
       examples: Array.isArray(fieldSchema.examples) && fieldSchema.examples.length ? fieldSchema.examples : null,
-      enumerates: input === 'chooser' ? prop.enumerates : null,
+      enumerates: isChooser(input) ? prop.enumerates : null,
     });
   }
   return [...out.filter((e) => e.required), ...out.filter((e) => !e.required)];
@@ -277,7 +282,7 @@ const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 /**
  * The `fields` of a change: an empty or blank input is left out; a number input's text is a number when it is a finite
  * number in full, else it is sent as text, so the operation's type problem words it; Yes and No are true and false, and
- * no answer is left out; a chooser's value is sent as given. Nothing is made up for a field left empty.
+ * no answer is left out; a chooser's value is sent as given, and a list's in the order chosen, left out when empty. Nothing is made up for a field left empty.
  */
 function fieldsOf(entries, values) {
   const given = isObject(values) ? values : {};
@@ -292,6 +297,11 @@ function fieldsOf(entries, values) {
     }
     if (e.input === 'chooser') {
       if (typeof v === 'string' && v) out[e.field] = v;
+      continue;
+    }
+    if (e.input === 'choosers') {
+      const list = (Array.isArray(v) ? v : []).filter((x) => typeof x === 'string' && x);
+      if (list.length) out[e.field] = list;
       continue;
     }
     const text = String(v).trim();
@@ -1648,7 +1658,7 @@ const isLink = (v) => typeof v === 'string' && v.startsWith('tapestry:');
 /**
  * The edit form's rows (Decision 5): slug, name, description, then each field the JSON Schema names in the section, in
  * its order. Each is formFields-like, { field, label, input, required, description, examples, enumerates }, with input
- * null for a row that stands as the card reads it: the slug; an object or a list; a tapestry: value in a field that is
+ * null for a row that stands as the card reads it: the slug; an object, or a list but one of text with a source; a tapestry: value in a field that is
  * not a chooser; a property whose values come from a set (enumerates with no concept); and each field named in
  * readOnly, those firmware's form of an ENUMERATES link fills (describe-section's firmwareEnumerated). A field the JSON
  * Schema names with no property node takes the input its schema type gives. Name is always required.
@@ -1669,8 +1679,10 @@ function editRows({ properties, schema, sectionKey, section, readOnly } = {}) {
     const prop = props.get(field) || { name: field, type: firstType(fieldSchema.type || 'string') };
     let input = field === 'slug' ? null : field === 'name' ? 'text' : inputOf(prop, fieldSchema);
     const value = values[field];
-    if (input && (isObject(value) || Array.isArray(value))) input = null;
-    if (input && input !== 'chooser' && isLink(value)) input = null;
+    if (input === 'choosers') {
+      if (value !== undefined && value !== null && !(Array.isArray(value) && value.every((x) => typeof x === 'string'))) input = null;
+    } else if (input && (isObject(value) || Array.isArray(value))) input = null;
+    if (input && !isChooser(input) && isLink(value)) input = null;
     if (input && prop.enumerates && !(typeof prop.enumerates.concept === 'string' && prop.enumerates.concept)) input = null;
     if (input && fixed.has(field)) input = null;
     const description = typeof fieldSchema.description === 'string' && fieldSchema.description ? fieldSchema.description : (typeof prop.description === 'string' && prop.description ? prop.description : null);
@@ -1681,7 +1693,7 @@ function editRows({ properties, schema, sectionKey, section, readOnly } = {}) {
       required: field === 'name' || required.has(field),
       description,
       examples: Array.isArray(fieldSchema.examples) && fieldSchema.examples.length ? fieldSchema.examples : null,
-      enumerates: input === 'chooser' ? prop.enumerates : null,
+      enumerates: isChooser(input) ? prop.enumerates : null,
     };
   });
 }
@@ -2122,7 +2134,7 @@ function moveBackLine(move, name, WORDS) {
 module.exports = {
   brokenEndsOf,
   propertiesWriter, propertyRows, sourceChoices, typeWords, theirsLine, addInputs, changeInputs, confirmRows, oneForm, propertyFailure, propertyToast, failsAddress,
-  canChange, formFields, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox,
+  canChange, formFields, isChooser, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox,
   descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder,
   deleteAsks, deleteShown, deleteRows, DELETE_ROWS_SHOWN, blockedFills, deleteOutcome,
   relationshipControls, endName, relationshipEnds, newRelationship, moveSteps, moveChange, relationshipOutcome, lostEnd, heldConcept,

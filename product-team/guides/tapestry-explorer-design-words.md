@@ -628,6 +628,10 @@ Every rule of section 2 holds. Three more hold here:
 | CH29 | retired 2026-12-14 | no string. Whether a new element is signed or sent belongs to the sharing screens of a later phase (Vinney's review). | none |
 | CH30 | the chooser's filter label | "Filter the choices" | none |
 | CH31 | the chooser's caption | "The elements of the concept **{concept}**." | {concept}: the concept whose elements the field allows |
+| CH500 | a list field's chooser button once one element is chosen (before that it reads as any chooser's) | "Choose another {concept}" | as CH31 |
+| CH501 | a chosen element of a list field, but the first: the visible text; then the accessible name | "Move up" · "Move {name} up in {field}" | {name}: the element. {field}: the field's name |
+| CH502 | a chosen element of a list field: the visible text; then the accessible name | "Remove" · "Remove {name} from {field}" | as CH501 |
+| CH503 | the caption under a list field's name in the edit of a word's fields | "elements of {concept}, in order" | as CH31 |
 
 **Saving and saved**
 

@@ -39,8 +39,10 @@
  *   VL8  propertyToast's four outcomes: CH206 (tick, the change), CH207 (the answer's source first), CH210 (tick, the
  *        change), CH211; never CH187
  *   VL9  CH208 after CH206: its form for n, for one, and "at least" when values.beyond; none for 0
- *   VL10 the new-element form (formFields): a list of text with a source has no input; text with one keeps its chooser
- *   VL11 story 20's edit form (editRows): a list of text with a source stands read-only, with or without a value
+ *   VL10 the new-element form (formFields): a list of text with a source picks several, sent as a list in its order (ADR
+ *        fibercode-v2/0008, which changes Decision 11); another list with one has no input; text with one keeps its chooser
+ *   VL11 story 20's edit form (editRows): the same list picks several, with or without a value; read-only when it holds
+ *        anything but texts; a save sends the list when it changed and null when it was emptied
  *
  * EXPECTED at Test Design: VL1 at the missing export sourceChoices; VL2 and VL3 at the values field propertyRows does
  * not give; VL4 at sourceChoices; VL5 at keywords answerOf leaves out; VL6 and VL7 at the title or sentence
@@ -424,27 +426,37 @@ const ELEMENT_SCHEMA = {
   properties: { dog: { type: 'object', required: ['name', 'slug'], properties: { name: { type: 'string' }, slug: { type: 'string' }, description: { type: 'string' }, breed: { type: 'string' }, colors: { type: 'array', items: { type: 'string' } }, coat: { type: 'string' } } } },
 };
 
-test('VL10: the new-element form (formFields): a list of text with a source has no input; text with a source keeps its chooser', () => {
+test('VL10: the new-element form (formFields): a list of text with a source picks several, sent in its order; text with a source keeps its chooser', () => {
   const ff = fn('formFields', 'VL10');
   const entries = ff(ELEMENT_PROPS, ELEMENT_SCHEMA, 'dog');
   const by = Object.fromEntries(entries.map((e) => [e.field, e]));
   const wrong = [];
-  if ('colors' in by) wrong.push(`colors, a list of text with a source, gets no input, as any list; got ${show(by.colors)}`);
+  if (!by.colors || by.colors.input !== 'choosers' || !by.colors.enumerates || by.colors.enumerates.concept !== 'tk-color') wrong.push(`colors, a list of text with a source, picks several of tk-color; got ${show(by.colors)}`);
+  if (ff([prop('colors', 'array', { enumerates: { superset: 'tk-color-superset', concept: 'tk-color' } })], ELEMENT_SCHEMA, 'dog').length) wrong.push('a list that cannot hold a reference gets no input');
+  const list = ['tapestry:b', 'tapestry:a', 'tapestry:b'];
+  const sent = [fn('fieldsOf', 'VL10')(entries, { colors: list }), fn('fieldsOf', 'VL10')(entries, { colors: [] })];
+  if (show(sent) !== show([{ colors: list }, {}])) wrong.push(`a list is sent as chosen, repeats and all, and an empty one left out; got ${show(sent)}`);
   if (!by.breed || by.breed.input !== 'chooser' || !by.breed.enumerates || by.breed.enumerates.concept !== 'tk-dog-breed') wrong.push(`breed, text with a source, keeps its chooser; got ${show(by.breed)}`);
   if (!by.coat || by.coat.input !== 'text') wrong.push(`coat, text with none, a text input; got ${show(by.coat)}`);
   assert(wrong.length === 0, `VL10 (${ADR} Decision 11; owner decision 6): ${wrong.join('; ')}`);
 });
 
-test('VL11: story 20\'s edit form (editRows): a list of text with a source stands read-only, with or without a value; text with a source keeps its chooser', () => {
+test('VL11: story 20\'s edit form (editRows): a list of text with a source picks several, with or without a value; text with a source keeps its chooser', () => {
   const m = lib();
   assert(typeof m.editRows === 'function', `VL11: explorerChange.js has no editRows on this branch: story 20 ("Edit a word", ADR 0020) is on staging at 54f216d1f; merge staging, then this test holds Decision 11's rule over its editRows (${ADR} Decision 11, Implementation notes "Branch")`);
   const wrong = [];
   for (const [what, section] of [['with no value', { name: 'Rex', slug: 'rex' }], ['with a value', { name: 'Rex', slug: 'rex', colors: ['tapestry:00000000-0000-4000-8000-000000000001'] }]]) {
     const rows = m.editRows({ properties: ELEMENT_PROPS, schema: ELEMENT_SCHEMA, sectionKey: 'dog', section, readOnly: [] });
     const by = Object.fromEntries((rows || []).map((r) => [r.field, r]));
-    if (!by.colors || by.colors.input !== null) wrong.push(`${what}: colors stands read-only (input null); got ${show(by.colors)}`);
+    if (!by.colors || by.colors.input !== 'choosers') wrong.push(`${what}: colors picks several; got ${show(by.colors)}`);
+    const held = section.colors || [];
+    const saves = [held, [...held, 'tapestry:b'], []].map((colors) => m.editFieldsOf(rows, section, { colors }));
+    const want = [{}, { colors: [...held, 'tapestry:b'] }, held.length ? { colors: null } : {}];
+    if (show(saves) !== show(want)) wrong.push(`${what}: a save sends the list only when it changed, null when emptied: want ${show(want)}, got ${show(saves)}`);
     if (!by.breed || by.breed.input !== 'chooser') wrong.push(`${what}: breed keeps its chooser; got ${show(by.breed)}`);
   }
+  const odd = m.editRows({ properties: ELEMENT_PROPS, schema: ELEMENT_SCHEMA, sectionKey: 'dog', section: { name: 'Rex', slug: 'rex', colors: [{ a: 1 }] }, readOnly: [] }).find((r) => r.field === 'colors');
+  if (!odd || odd.input !== null) wrong.push(`a list that holds anything but texts stands read-only; got ${show(odd)}`);
   assert(wrong.length === 0, `VL11 (${ADR} Decision 11; owner decision 6): ${wrong.join('; ')}`);
 });
 

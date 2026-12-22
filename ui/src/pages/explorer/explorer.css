@@ -2829,6 +2829,18 @@
   position: relative;
   max-width: 100%;
 }
+/* The elements chosen for a list field, over its chooser's button (ADR fibercode-v2/0008): a numbered row for each. */
+.explorer .explorer-chosen {
+  margin: 0;
+  padding-left: var(--space-5);
+  max-width: 100%;
+}
+.explorer .explorer-chosen > li > * + * {
+  margin-left: var(--space-3);
+}
+.explorer .explorer-chosen-name {
+  overflow-wrap: anywhere;
+}
 .explorer .explorer-chooser-button {
   min-height: var(--control-h);
   padding: 0 var(--space-4);
