@@ -214,7 +214,7 @@ Before Review, the Implementer measures, with the owner's yes before any setup, 
   - `check-nodes` of 100 keys within 500 ms, from the second request after a server start;
   - 25 keys within 300 ms;
   - a page of `list-words` within 300 ms;
-  - every mark of the 3,036 words within 4 s on the first visit after a start, as `useNodeMarks` schedules them;
+  - every mark of the 3,036 words within 4 s on the first visit after a start, as `useNodeMarks` schedules them *(on the owner's instance, from the second full check after a start: Amendment 4)*;
   - `list-nodes` with `words=false` within the Nodes table's 2 s bound.
 
   If any bound misses, Implementation stops and brings the figures to the owner.
@@ -379,7 +379,7 @@ This replaces two sentences of ADR `tapestry-explorer-read/0007` Decision 1: tha
 ### Decision 10: the measure, before Review and after the merge
 
 - **Before Review,** the Implementer runs the story's stack-free measure on the finished code (`tmp/explorer-nodes-validation/speed/bench5.js`, with its in-memory changes removed): the owner's real word-to-concept lists, 3,036 words, 100 at a time. It must show 67 compiles on the first full check, none on the next, and the same hash over every answer as staging's code gives. The times are recorded. No test pins a time.
-- **After the merge,** once david.tapestry.ninja has taken the code in its nightly update, "Check every word" is pressed twice there, signed in, on the owner's yes. Each press is held to Decision 8's 4 s.
+- **After the merge,** once david.tapestry.ninja has taken the code in its nightly update, "Check every word" is pressed twice there, signed in, on the owner's yes. Each press is held to Decision 8's 4 s *(the first after a restart no longer is: Amendment 4)*.
 - **If a press misses,** the figures go to the owner. The next lever is Amendment 2's: `list-words` counting its total on its first page only. It changes what that read answers, so it is a story of its own.
 
 ### Consequences
@@ -397,6 +397,28 @@ This replaces two sentences of ADR `tapestry-explorer-read/0007` Decision 1: tha
 - No other source file changes, apart from that export.
 - The concept named here, `39998:<SBA>:json-schema`, was read from firmware's files and not from a live graph: the local stack is the agent-memory instance, which this story does not call. Nothing in the change reads the handle.
 - **For the Tester:** `test/operations/graph/check-elements.test.js`'s CE14 pins the limit of 32 and moves to 256. New checks count `readSchema` and `validatorOf` from before `_check.js` loads, as CE14 does: more than 67 schemas over two full checks; a changed tag; an LMDB reference whose entry changes; a text that can't be read, under two nodes, each problem naming its own. All of it is stack-free, and none of it times anything.
+
+## Amendment 4 (2026-12-22, story 2's last criterion, decided by the owner): the first "Check every word" after a server start is not bounded
+
+**Measured.** Decision 10's two presses on david.tapestry.ninja came at 04:07 to 04:09 New York time on 2026-12-22, on the owner's yes, about three minutes after the instance's nightly restart. They checked 3,040 words, and the marks were the same as before the fix.
+
+| | Bound | 2026-12-22 UTC, before the fix | First press | Second press |
+|---|---|---|---|---|
+| Every mark | 4,000 ms | 9,509 and 9,082 ms | **7,857 ms, missed** | **3,752 ms, held** |
+| `check-nodes`, 100 keys, median of 32 | 500 ms | 822 and 833 ms | 432 ms (223 to 1,618) | 333 ms (136 to 370) |
+| `list-words`, a page of 200, median of 16 | 300 ms | 506 and 462 ms | 254 ms (162 to 1,670) | 169 ms (122 to 233) |
+
+**Decided by the owner,** in conversation, 2026-12-22, on those figures: the first press after a restart is left out of the 4 s bound.
+- **The bound now reads:** on the owner's instance, every mark arrives within 4 s from the second "Check every word" after a server start. The first is recorded and not bounded. This replaces "on the first visit after a start" in Decision 8, and "Each press is held to Decision 8's 4 s" in Decision 10.
+- **It follows Amendment 2,** which leaves the first request after a server start out of the request bounds.
+- **What it accepts:** david.tapestry.ninja restarts every night, so the first full check of a day may take about 8 s. The page shows its progress and stays usable meanwhile.
+
+**What the figures show:**
+- **The first press was slow at its start.** Its slowest `list-words` pages were its first five, and its three slowest checks were among its first eight. A server warming up after its restart fits that. One press doesn't prove it.
+- **Its slow requests were not the first alone.** Nine of its 32 `check-nodes` requests took over 500 ms, and six of its 16 `list-words` pages over 300 ms. So Amendment 2's reading, that only the first request after a start is slow, held in the local measure and not on this instance.
+- **The second press held every request bound,** in all 48 requests. It held the 4 s by 248 ms, and that is one reading.
+
+**The next lever is weaker than Decision 10 says.** `list-words` counting its total on its first page only would not have brought the first press under 4 s: its checks alone, shared over the page's three at a time, come to 5.8 s. On the second press the checks come to 3.3 s of the 3.75 s, so it would gain little there too. If a later press after the first goes over 4 s, look first at what `check-nodes` still costs, and only then at `list-words`.
 
 ## Out of scope
 
