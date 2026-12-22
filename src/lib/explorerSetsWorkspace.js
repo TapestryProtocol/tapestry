@@ -48,6 +48,13 @@
  * non-blocking 7). Their arguments and results are pinned in
  * test/tapestry-explorer-sets-workspace-changes-lib.test.js's header.
  *
+ * Story concept-sets-workspace #5 (ADR concept-sets-workspace/0005, Decisions 1 to 5): the changes by drag and drop.
+ * canDrag says which row drags; dragFacts what one drag can do; dropKind what a drop on a row of the tree does; dragMuted
+ * which rows show that they take none; dragLine and dragLines what the drag line reads, and every line it could read;
+ * altHeld and altWord {alt}, the key that makes a drop a move; edgeStep the scrolling Safari leaves out. rowControls and
+ * dragFacts work out the membership a move leaves in one place (moveSource), so a chooser and a drag can't disagree.
+ * Their arguments and results are pinned in test/tapestry-explorer-sets-workspace-drag-lib.test.js's header.
+ *
  * Pure CJS that touches no DOM. Imported by the browser through the `@tapestry/explorerSetsWorkspace` alias in
  * ui/vite.config.js.
  */
@@ -279,6 +286,11 @@ function modKey(platform) {
   return /mac|iphone|ipad|ipod/i.test(String(platform || '')) ? '⌘' : 'Ctrl';
 }
 
+/** {alt} in CH401 and CH453: "⌥" where modKey is "⌘", else "Alt". */
+function altWord(platform) {
+  return modKey(platform) === '⌘' ? '⌥' : 'Alt';
+}
+
 function alsoInsideLine(names) {
   const list = Array.isArray(names) ? names : [];
   if (!list.length) return null;
@@ -490,26 +502,37 @@ function tagHintParts(element, set, ctx) {
 }
 
 /**
+ * The membership a move would take the element out of: the one selected set, or the superset for its row and the no-set
+ * row, when that set holds the element directly; else null. → { key, name, superset, mine, code }: mine for the superset
+ * and the concept's own sets; code, what refuses a move out of it (its moveRefused, or a code in `gone`), or null.
+ */
+function moveSource(element, selection, ctx) {
+  const superset = keyOf(ctx.index && ctx.index.superset);
+  let key = null;
+  if (selection && selection.kind === 'sets' && selection.keys.length === 1) [key] = selection.keys;
+  else if (selection && (selection.kind === 'superset' || selection.kind === 'none')) key = superset;
+  const m = key ? (element && Array.isArray(element.sets) ? element.sets : []).find((s) => keyOf(s) === key) : null;
+  if (!m) return null;
+  const gone = ctx.gone || new Map();
+  return {
+    key,
+    name: nameOf(m) || setName(ctx.index, key),
+    superset: key === superset,
+    mine: key === superset || ownSet(ctx, key),
+    code: m.moveRefused || gone.get(goneKey(element, key, 'move')) || null,
+  };
+}
+
+/**
  * Decision 1: a row's add and move. add while the reader writes, addRefused is null and an own set lacks the element.
- * move from the one selected own set that holds the element directly, or from the superset for its row and the no-set
- * row, while that membership has no move lock and no move gone.
+ * move out of moveSource's set, while that set is the concept's and nothing refuses the move.
  */
 function rowControls(element, selection, ctx) {
   if (!isWriter(ctx)) return { add: false, move: null };
   const add = ctx.addRefused === null && addChoices(element, ctx.index, ctx.places).length > 0;
-  const sk = keyOf(ctx.index && ctx.index.superset);
-  let from = null;
-  let label = null;
-  if (selection && selection.kind === 'sets' && selection.keys.length === 1 && ownSet(ctx, selection.keys[0])) {
-    from = selection.keys[0];
-  } else if (selection && (selection.kind === 'superset' || selection.kind === 'none') && sk) {
-    from = sk;
-    label = WORDS.CH421[1];
-  }
-  const m = from ? (element && Array.isArray(element.sets) ? element.sets : []).find((s) => keyOf(s) === from) : null;
-  const gone = ctx.gone || new Map();
-  if (!m || m.moveRefused || gone.has(goneKey(element, from, 'move'))) return { add, move: null };
-  return { add, move: { from, label: label || fill(WORDS.CH421[0], { set: nameOf(m) || setName(ctx.index, from) }) } };
+  const from = moveSource(element, selection, ctx);
+  if (!from || !from.mine || from.code) return { add, move: null };
+  return { add, move: { from: from.key, label: from.superset ? WORDS.CH421[1] : fill(WORDS.CH421[0], { set: from.name }) } };
 }
 
 /**
@@ -584,7 +607,8 @@ const TOAST_SETS = 3;
 /**
  * Decision 6: a change's toast. → { template, name, values, runs, see, closeLabel }; the toast reads fill(template,
  * { name, ...values }), and runs are those words with every name as written. see: "See the change" follows;
- * closeLabel: CH240 for an answer that changed nothing, else null.
+ * closeLabel: CH240 for an answer that changed nothing, else null. ctx.asked 'move', on an add, says it was a drop that
+ * asked for a move with nothing to move out of (CH432).
  */
 function changeToast(kind, outcome, ctx) {
   const data = (outcome && outcome.data) || {};
@@ -598,7 +622,10 @@ function changeToast(kind, outcome, ctx) {
   };
   const same = (template, values) => said(template, values, { see: false, closeLabel: fill(WORDS.CH240, { name }) });
   const made = (template, values) => said(template, values, { see: true, closeLabel: null });
-  if (kind === 'add') return data.outcome === 'already-element' ? same(WORDS.CH433, { set: ctx.set }) : made(WORDS.CH431, { set: ctx.set });
+  if (kind === 'add') {
+    if (data.outcome === 'already-element') return same(WORDS.CH433, { set: ctx.set });
+    return made(ctx.asked === 'move' ? WORDS.CH432 : WORDS.CH431, { set: ctx.set });
+  }
   if (kind === 'move') return data.outcome === 'already-moved' ? same(WORDS.CH133, { to: ctx.to }) : made(WORDS.CH132, { set: ctx.set, to: ctx.to });
   if (data.outcome === 'already-removed') return same(WORDS.CH435, { set: ctx.set });
   const tagKey = ctx.setKey || data.set || null;
@@ -725,9 +752,146 @@ function focusAfter({ control, row } = {}) {
   return control ? 'control' : row ? 'name' : 'title';
 }
 
+// ── Changes by drag and drop (story concept-sets-workspace #5; ADR concept-sets-workspace/0005) ─────────────────────
+
+/** Decision 1: whether an element's row can be dragged: where its choosers offer an add or a move. */
+function canDrag(element, selection, ctx) {
+  const { add, move } = rowControls(element, selection, ctx);
+  return add || move !== null;
+}
+
+/**
+ * Decision 3: what one drag of `element` can do, the selection and the read of where it can move being what they are.
+ * → { name, from, mode, reason, adds, moves, read, superset, alt }:
+ *   from      the set a move would leave, { key, name }, or null
+ *   mode      what {alt} means: add (nothing to move it out of), move, or locked (that membership refuses a move)
+ *   reason    for locked, why: CH450's sentence for the lock, as the set's tag says it, as parts
+ *   adds      a Set of the keys a drop without {alt} adds to
+ *   moves     a Set of the keys a drop with {alt} moves to, while mode is move: the superset and the concept's own sets
+ *             but `from`, and once the read is in only those the graph lists
+ *   read      for move: reading, in or failed. An answer that no longer has the membership (another change came first)
+ *             counts as failed: the drop's own answer says more
+ *   superset  the superset's key; alt, {alt}'s word
+ */
+function dragFacts(element, selection, ctx, read) {
+  const name = nameOf(element) || WORDS.X84;
+  const superset = keyOf(ctx.index && ctx.index.superset);
+  const from = moveSource(element, selection, ctx);
+  const facts = {
+    name,
+    from: from ? { key: from.key, name: from.name } : null,
+    mode: 'add',
+    reason: null,
+    adds: new Set(ctx.addRefused === null ? addChoices(element, ctx.index, ctx.places).map(keyOf) : []),
+    moves: new Set(),
+    read: null,
+    superset,
+    alt: ctx.alt,
+  };
+  if (!from) return facts;
+
+  let { code } = from;
+  let state = read ? read.state : 'reading';
+  let listed = null;
+  if (from.mine && !code && state === 'in') {
+    const { refused, rows } = moveChoices(read.data, ctx.conceptKey, from.key);
+    if (refused === 'not-in-from') state = 'failed';
+    else if (refused) code = refused;
+    else listed = new Set(rows.map(keyOf));
+  }
+  if (!from.mine || code) {
+    const { other } = from.mine ? {} : setOwner(ctx.index, ctx.places, from.key);
+    const hint = other ? OTHER_HINT : own(MOVE_HINT, code) ? MOVE_HINT[code] : ANY_MOVE_HINT;
+    return { ...facts, mode: 'locked', reason: parts(WORDS.CH450[hint], { name, set: from.name, other: other ? other.name : null }) };
+  }
+  const targets = [superset, ...Object.keys(ctx.places || {}).filter((k) => ownSet(ctx, k))];
+  return { ...facts, mode: 'move', moves: new Set(targets.filter((k) => k !== from.key && (!listed || listed.has(k)))), read: state };
+}
+
+/**
+ * Decision 3: what a drop on a row of the tree does: 'add'; 'move'; 'add-not-moved', an add where {alt} asked for a move
+ * and there is nothing to move the element out of; or null, no drop.
+ */
+function dropKind(facts, row, alt) {
+  if (row.kind === 'none') return null;
+  if (alt && facts.mode === 'move') return facts.moves.has(row.key) ? 'move' : null;
+  if (alt && facts.mode === 'locked') return null;
+  if (row.kind !== 'set' || !facts.adds.has(row.key)) return null;
+  return alt ? 'add-not-moved' : 'add';
+}
+
+/** Decision 3: whether a row shows that it takes no drop. A selected row keeps its text, on its tint. */
+function dragMuted(facts, row, alt, selected) {
+  return !selected && dropKind(facts, row, alt) === null;
+}
+
+// CH453's forms, by what they say.
+const DROP_ADDS = 0;
+const DROP_MOVES = 1;
+const DROP_ADDS_NOT_MOVES = 2;
+const HOLD_TO_MOVE_UP = 3;
+const MOVE_NOT_CHECKED = 4;
+const MUTED_TAKE_NONE = 5;
+const SET_AND_MUTED_TAKE_NONE = 6;
+
+/** CH453's forms named, filled for this drag, as parts with a space between two. */
+function dragWords(facts, ...forms) {
+  const values = { name: facts.name, set: facts.from ? facts.from.name : null, alt: facts.alt };
+  return forms.flatMap((form, i) => [...(i ? [{ text: ' ', bold: false }] : []), ...parts(WORDS.CH453[form], values)]);
+}
+const lockedWords = (facts) => [...facts.reason, { text: ' ', bold: false }, ...dragWords(facts, SET_AND_MUTED_TAKE_NONE)];
+const checkingWords = (facts) => parts(WORDS.CH424[0], { name: facts.name });
+
+/** Decision 3: what the drag line reads, as parts, by {alt} and whether the pointer is over the superset's row. */
+function dragLine(facts, alt, overSuperset) {
+  if (!alt) {
+    return overSuperset && facts.mode === 'move' && facts.moves.has(facts.superset) ? dragWords(facts, HOLD_TO_MOVE_UP) : dragWords(facts, DROP_ADDS, MUTED_TAKE_NONE);
+  }
+  if (facts.mode === 'add') return dragWords(facts, DROP_ADDS_NOT_MOVES, MUTED_TAKE_NONE);
+  if (facts.mode === 'locked') return lockedWords(facts);
+  if (facts.read === 'reading') return checkingWords(facts);
+  return facts.read === 'failed' ? dragWords(facts, MOVE_NOT_CHECKED) : dragWords(facts, DROP_MOVES, SET_AND_MUTED_TAKE_NONE);
+}
+
+/**
+ * Decision 4: every line this drag can show, so the line's block can be as high as the tallest from the start. A drag
+ * that could move has all of its lines before, during and after the read, so none leaves as the read comes in.
+ */
+function dragLines(facts) {
+  const adds = dragWords(facts, DROP_ADDS, MUTED_TAKE_NONE);
+  if (facts.mode === 'add') return [adds, dragWords(facts, DROP_ADDS_NOT_MOVES, MUTED_TAKE_NONE)];
+  if (facts.mode === 'locked') return [adds, lockedWords(facts)];
+  return [
+    adds,
+    ...(facts.from.key === facts.superset ? [] : [dragWords(facts, HOLD_TO_MOVE_UP)]),
+    checkingWords(facts),
+    dragWords(facts, MOVE_NOT_CHECKED),
+    dragWords(facts, DROP_MOVES, SET_AND_MUTED_TAKE_NONE),
+  ];
+}
+
+/**
+ * Decision 2: whether {alt} is held, from a drag event. Safari's altKey keeps the value it had as the drag began (WebKit
+ * bug 202418, https://bugs.webkit.org/show_bug.cgi?id=202418), but the key narrows what the drag allows to a copy there.
+ */
+function altHeld(event, vendor) {
+  return /^Apple/.test(String(vendor || '')) ? event.dataTransfer.effectAllowed === 'copy' : event.altKey === true;
+}
+
+// Within EDGE px of a box's top or bottom a drag scrolls it, STEP px an event.
+const EDGE = 20;
+const STEP = 12;
+/** Decision 4: how far to scroll a box from `top` to `bottom` with the pointer at y: up under 0, down over 0, else 0. */
+function edgeStep(y, top, bottom) {
+  if (y < top || y > bottom) return 0;
+  if (y - top < EDGE) return -STEP;
+  return bottom - y < EDGE ? STEP : 0;
+}
+
 module.exports = {
-  indexSets, outlineRows, outlineSize, tally, settleSelection, selectAlone, toggleSet, matching, modKey,
+  indexSets, outlineRows, outlineSize, tally, settleSelection, selectAlone, toggleSet, matching, modKey, altWord,
   alsoInsideLine, countHint, countHintParts, listTitle, listLine, listLineParts, emptyLine, emptyLineParts,
   setOwner, tagControls, tagHintParts, rowControls, addChoices, moveChoices, takeOutPlan, takeOutRows, valuesLine, runsOf,
   changeToast, refusalPanel, lockLine, noAddLine, changingLine, focusAfter, goneKey,
+  canDrag, dragFacts, dropKind, dragMuted, dragLine, dragLines, altHeld, edgeStep,
 };

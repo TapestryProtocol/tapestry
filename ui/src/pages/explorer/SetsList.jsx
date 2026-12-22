@@ -49,6 +49,9 @@ import { controlId } from './useWorkspaceChange';
  * MoveOutChooser). Under the row: CH422 while its change goes, in a polite live region that stands a render before its
  * words; the take-out's card (TakeOutCard); or a refusal's panel (ChangeFailure), its sentence as runs. While a change goes every change control is aria-disabled. The
  * title takes focus (tabIndex -1) when a change's row leaves the result.
+ *
+ * Story concept-sets-workspace #5 (ADR concept-sets-workspace/0005 Decision 1): `dragProps(element)` (useSetDrag) makes a
+ * row draggable, by its name too: the name's link doesn't drag itself.
  */
 
 const LONG = 200;
@@ -62,7 +65,7 @@ function ChangingLine({ words }) {
 
 export default function SetsList({
   selection, names, conceptName, conceptKey, elements, tally, supersetKey, onSelectAlone, onToggleSet, onClear, link,
-  narrow, openPreview, selectedPreviewKey, ctx = null, change = null, onReadStatus,
+  narrow, openPreview, selectedPreviewKey, ctx = null, change = null, onReadStatus, dragProps = () => ({}),
 }) {
   const id = useId();
   const tagHint = useTagHint();
@@ -148,8 +151,8 @@ export default function SetsList({
     const below = ctx && change ? under(e, name) : null;
     return (
       <>
-        <div className="explorer-set-list-row">
-          <Link ref={ref('name')} className="explorer-set-list-name body-small" {...link({ node: e.tapestryKey, from: conceptKey }, { table: 'sets', name })}>{name}</Link>
+        <div className="explorer-set-list-row" {...dragProps(e)}>
+          <Link ref={ref('name')} draggable={false} className="explorer-set-list-name body-small" {...link({ node: e.tapestryKey, from: conceptKey }, { table: 'sets', name })}>{name}</Link>
           <span className="explorer-set-list-tags">
             {tags.map((s) => {
               const set = s.name || WORDS.X84;
