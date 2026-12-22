@@ -44,6 +44,8 @@ read-only filter stopgap and let the instance remain the single authority on acc
     `getReaderPubkeys()` (and is neither `owner` nor `admin`; precedence: `local` > `owner` > `admin` > `reader` >
     `signed-in`).
   - `gate` admits `role === 'reader'` solely on operations where `op.kind === 'read'` and `op.access === 'owner-and-admins'`.
+    Three reads are the exception and stay with the owner and admins: `lifecycle status`, `lifecycle list-backups` and
+    `lifecycle auto-adopt-results`.
   - Any `write` operation or any `owner-only` operation (including `owner-only` reads such as `lifecycle download-backup`)
     called by a `reader` session is refused with HTTP `403`, `code: 'not-allowed'`.
 - [ ] **AC3 — Central route table and sign-in alignment.**
@@ -86,9 +88,12 @@ None.
 1. Should `reader` pubkeys be manageable through new owner-only `/api/reader/add`, `/api/reader/remove` and
    `/api/reader/list` endpoints alongside `/api/admin/*`, or via `settings.json` / `BRAINSTORM_READER_PUBKEYS` only in
    the first slice?
+   **Answered 2026-12-22:** `settings.json` and `BRAINSTORM_READER_PUBKEYS` only, in the first slice. The endpoints
+   follow in a change of their own.
 2. Should a `reader` key be allowed to call `lifecycle list-backups`, `lifecycle status` and `lifecycle auto-adopt-results`
    (which are `kind: 'read'`, `access: 'owner-and-admins'`), or should `lifecycle` reads stay `owner-and-admins` only?
    ADR 0004 notes both options for the owner's call.
+   **Answered 2026-12-22:** they stay `owner-and-admins` only.
 
 ## Linked artifacts
 

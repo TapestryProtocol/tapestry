@@ -1,6 +1,8 @@
 # ADR 0004: Instance-side read-only role for operations callers
 
-**Status:** Proposed. A proposal for the maintainers to rule on; nothing here is built.
+**Status:** Proposed. One owner approved Option A on 2026-12-22 and answered the two questions under "Decisions for
+the owner". A second maintainer reviews the decision in this pull request. Merging the pull request does not accept
+the record. Nothing here is built.
 **Date:** 2026-12-19
 **Story:** `engineering-team/stories/mcp-server/4-instance-read-only-role.md`
 
@@ -82,10 +84,10 @@ We recommend **Option A (a third role `reader` beside `owner` and `admin`)** for
      - `reader` passes ONLY `op.access === 'owner-and-admins' && op.kind === 'read'`; on any `write` or `owner-only`
        operation, returns `403 { success: false, error: 'Only the owner or an admin can do this.', code: 'not-allowed' }`
        (or `'Only the owner can do this.'` for `owner-only`).
-   - Open detail for owner review: whether `lifecycle` reads (`lifecycle status`, `lifecycle list-backups`,
-     `lifecycle auto-adopt-results`) are included for `reader` (consistent with `op.kind === 'read'`) or excluded by
-     marking them `access: 'owner-and-admins'` vs a group check. Default recommendation: follow `op.kind === 'read'`
-     uniformly so `gate` has no group special cases, unless the owner wants `lifecycle` reads restricted to admins.
+   - Answered on 2026-12-22: the three `lifecycle` reads (`lifecycle status`, `lifecycle list-backups`,
+     `lifecycle auto-adopt-results`) stay with the owner and admins. A `reader` is refused them with `403`
+     (`code: 'not-allowed'`), and they are not in a reader's operations list. The implementing change marks this in
+     each operation's declaration, so `gate` reads the declaration and has no special case for a group.
 3. **Operations list (`GET /api/tapestry/operations`, `listHandler` in `src/operations/http.js`):**
    - `listHandler` admits `local`, `owner`, `admin` and `reader`.
    - Returns `data.caller = { role: caller.role, pubkey: caller.pubkey }`.
@@ -130,6 +132,16 @@ We recommend **Option A (a third role `reader` beside `owner` and `admin`)** for
 3. **Managing readers.** Whether `readerPubkeys` is edited only in `settings.json` and `READER_PUBKEYS` at first, or also
    through management routes like the admins' in the same change.
 
+**Answers, 2026-12-22.**
+
+1. Option A: a `reader` role.
+2. Kept to admins. A reader reads the graph and does not see how the instance is run. Opening these reads later
+   breaks nobody, and closing them later would. `clients/mcp` calls none of the three. Wherever this record admits a
+   reader to every `owner-and-admins` read, these three are the exception.
+3. `settings.json` and `READER_PUBKEYS` only, in this change. Management routes follow in a change of their own. Until
+   then, adding or removing a reader needs access to the instance's settings, which a person on a hosted instance does
+   not have.
+
 ## Alignment with `CLAUDE.md` architecture invariants
 
 1. **POV-first:** The `reader` role governs *instance API authorization* (which delegated keys may call read operations
@@ -160,6 +172,8 @@ We recommend **Option A (a third role `reader` beside `owner` and `admin`)** for
      runs (zero write transactions opened).
    - Calling any `owner-only` read (`lifecycle download-backup`) or write (`import file`, `lifecycle restore`) as
      `reader` returns `403` (`code: 'not-allowed'`).
+   - Calling `lifecycle status`, `lifecycle list-backups` or `lifecycle auto-adopt-results` as `reader` returns `403`
+     (`code: 'not-allowed'`), and none of the three is in a reader's operations list.
    - `/docs` (`openapi.js`) names readers on `owner-and-admins` reads and omits readers on writes and `owner-only` ops.
 3. **Client integration tests:**
    - `test/external-cli.test.js`: `tapestry whoami` reports `reader`; `tapestry <read>` succeeds; unlisted writes fail
@@ -174,7 +188,8 @@ We recommend **Option A (a third role `reader` beside `owner` and `admin`)** for
 - **What this constrains:** Adds a fourth role (`reader`) to `ACCESS_ORDER` and `callerOf`, requiring `clients/cli`
   (`whoami`) and any caller inspecting `caller.role` to handle `'reader'`. Does not by itself replace write-phase
   gating for keys that do need limited writes (Story 2).
-- **New debt and stopgaps:** None (this proposal retires an existing stopgap).
+- **New debt and stopgaps:** One. Readers are managed in `settings.json` and `READER_PUBKEYS` only, until management
+  routes like the admins' are added in a change of their own. This proposal also retires an existing stopgap.
 - **What it does not retire:** the MCP server's hand list of delete-like writes (ADR `mcp-server/0001` Decision 6). A
   declaration says nothing about what a write removes. A `destructive` (or `effect`) field in the declaration, listed
   by `GET /api/tapestry/operations`, would let every client read it there and retire the hand list.
