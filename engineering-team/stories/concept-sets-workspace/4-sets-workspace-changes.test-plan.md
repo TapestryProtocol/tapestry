@@ -191,6 +191,16 @@ Story 3's suite checked that the workspace offers nothing to change. This story 
 
 If this story's code breaks any other story 3 case, it goes back to the Tester, not into a change of that case by the Implementer.
 
+### Amendment 2, in Phase 4 (2026-12-21, approved by David)
+
+Implementation found five defects in the tests. Each is a test change, so they are made in a `test:` commit of their own, apart from the implementation:
+
+- **RS2 looks for the section's JSON field.** It looked for `gadget_size` among the gadget section's fields. That is the node property the field is stored on. A section's fields are its JSON fields: name, slug, size and color. RS2 now looks for `size`.
+- **WC5 reads the superset's mark in the guide's form.** It looked for X183's first form, "concept header". The guide ("Changes by chooser (story e)") and SetChooser mark the superset's row with the second form, "superset". WC5's two checks now read `X183[1]`.
+- **`listRows` skips a refusal panel's links.** It counted every `/explorer/node/` link in the list card as a row. The panel's way on, "Open {name}" (CH36, Decision 7), is such a link. So under a take-out's `last-concept` and an add's `invalid-fields`, WC9's "the rest of the list stays" counted one row too many. `listRows` now skips a link inside a `role="alert"` element.
+- **WC11 orders the lock line in the tree it reads.** It kept `p.env.tree` from before it pointed at tags and focused them. Each of those draws a new tree, so the order check looked in the old tree for the new tree's nodes and found none. It now reads `p.env.tree` at that check.
+- **Story 3's WP7 knows the move control by its name.** The suite's list of change-control names held CH418, CH420 and CH421, but not CH127. The guide gives the move control CH127 as its accessible name, and the suite's words reader did not read CH127 either. So with the superset selected, WP7's tab order read the "Move into a set…" control as an unknown control. Both lists now take in CH127. This plan said story 3's amended checks pass after this story's code; that could not be run until the code existed.
+
 ## Edge cases
 
 - [x] A loop and a set outside every walk (CL1); a set below another concept's superset (CL1, CL2, WC1, WC8).
@@ -313,3 +323,17 @@ $ safe-run.sh test/tapestry-explorer-sets-workspace.test.js     (story 3's, amen
 ```
 
 CL0 and WC15 pass by design: they check the test itself, so a fault in a fixture reads as one.
+
+### After implementation (2026-12-21)
+
+On the implementation, with Amendment 2, each suite ran through the safe gate wrapper with no `ui/node_modules` linked. The suites run were:
+- every suite that reads a file this story changes: the 82 `test/tapestry-explorer-*` and `test/operations/graph/*` suites that read the words file, `explorer.css`, `explorerSetsWorkspace.js` or the workspace's components;
+- this story's four suites, the firmware safety switch and its menu, `state-on-concept-page`;
+- the operations this story changes or reads: remove-from-concept, its dry run, move-element, link-set, unlink-set, create-set, list-element-moves, list-elements' lock reasons;
+- catalog counts, help matching answers, no task ids, change-entry fields, the external CLI, `llms.txt`, and the MCP server over stdio and HTTP (with `clients/mcp`'s own install).
+
+All passed: the page suite 15 of 15, the lib suite 17 of 17, RS 6 of 6, MN 5 of 5, story 3's suite 17 of 17, the MCP server 55 and 61. The UI builds with vite, and its CSS has no new nesting.
+
+Two runs found faults in the code, not the tests, and the code was fixed:
+- FW3 (firmware safety): `explorerSetsWorkspace.js` named CH340, which the safety module owns. The panel now takes that sentence from `explorerSafety.js`'s `lockFollow`.
+- WC9: focus stayed on a chooser's button after a refusal, since the chooser returns focus in an effect of its own. The panel's title now takes focus one render later.

@@ -172,7 +172,7 @@ test('RS2 [AC4; ADR Decision 2]: every take-out answers sections as its change e
   const inner = await answer('set-inner-real', 'removed');
   if (show(sectionsOf(inner)) !== show([])) wrong.push(`set-inner: a take-out from a set that keeps the node in beagle answers sections []; got ${show(sectionsOf(inner))}`);
   const marks = await answer('marks-real', 'removed');
-  if (!Array.isArray(marks.sections) || !marks.sections.some((s) => s.key === 'gadget' && s.fields.includes('gadget_size'))) wrong.push(`marks: gadgetPet's gadget section, with gadget_size among its fields; got ${show(sectionsOf(marks))}`);
+  if (!Array.isArray(marks.sections) || !marks.sections.some((s) => s.key === 'gadget' && s.fields.includes('size'))) wrong.push(`marks: gadgetPet's gadget section, with size (its JSON field) among its fields; got ${show(sectionsOf(marks))}`);
   assert(!wrong.length, `RS2 (${ADR} Decision 2): ${wrong.join('; ')}`);
 });
 

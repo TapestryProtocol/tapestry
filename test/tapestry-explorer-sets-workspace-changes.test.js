@@ -988,7 +988,8 @@ const names = (rows) => rows.map((r) => r.name);
 function listRows(tree) {
   const lc = cards(tree).list;
   if (!lc) return [];
-  const links = visibleAll(lc, (x) => isLink(x) && typeof x.props.href === 'string' && urlOf(x.props.href).pathname.startsWith('/explorer/node/'));
+  const links = visibleAll(lc, (x) => isLink(x) && typeof x.props.href === 'string' && urlOf(x.props.href).pathname.startsWith('/explorer/node/')
+    && !(pathTo(lc, x) || []).some((y) => y.props && y.props.role === 'alert'));
   const counts = anchorCounts(lc, new Set(links));
   const tagRe = tplRe(W().CH419[0]);
   return links.map((a) => {
@@ -1917,8 +1918,8 @@ test('WC5 (AC3; ADR Decision 5): the move\'s chooser checks first (CH424), then 
     ch = chooserIn(p, listCard(p));
     const want = ['Pets', ...OWN.filter((n) => n !== 'Indoor')];
     if (!ch || show(ch.names) !== show(want)) wrong.push(`the chooser lists the superset first, then the sets the graph gives, less Indoor, A to Z: ${show(want)}; got ${show(ch && ch.names)}`);
-    if (ch && !(ch.rows[0] && ch.rows[0].words.includes(w.X183[0]))) wrong.push(`the superset's row carries "${w.X183[0]}" (X183)`);
-    if (ch && ch.rows.slice(1).some((r) => r.words.includes(w.X183[0]))) wrong.push('only the superset\'s row carries X183');
+    if (ch && !(ch.rows[0] && ch.rows[0].words.includes(w.X183[1]))) wrong.push(`the superset's row carries "${w.X183[1]}" (X183)`);
+    if (ch && ch.rows.slice(1).some((r) => r.words.includes(w.X183[1]))) wrong.push('only the superset\'s row carries X183');
     const cap = plain(fill(w.CH424[1], { name: 'Coco', concept: 'pets', set: 'Indoor' }));
     if (ch && !ch.text.includes(cap)) wrong.push(`its caption reads "${cap}" (CH424)`);
     await chooseRow(p, ch, 'Shared', 'WC5');
@@ -2274,7 +2275,8 @@ test('WC11 (AC7; ADR Decision 8): a locked membership has no ×; pointing at its
     const line = visibleAll(lc, (x) => flat(vtext(x)).includes(second) && !visibleAll(x, (y) => y !== x && flat(vtext(y)).includes(second)).length)[0];
     const count = visibleAll(lc, (x) => flat(vtext(x)) === countWords(oracle(p.world, PETS()).all))[0];
     const firstRow = listRows(p.env.tree)[0];
-    if (line && count && firstRow && !(order(t, line) > order(t, count) && order(t, line) < order(t, firstRow.link))) wrong.push('the lock line stands over the list, under CH413');
+    const t2 = p.env.tree;
+    if (line && count && firstRow && !(order(t2, line) > order(t2, count) && order(t2, line) < order(t2, firstRow.link))) wrong.push('the lock line stands over the list, under CH413');
   });
   await withPage({ world: changeWorld(), at: setsHref(PETS(), { select: [S('Indoor')] }) }, async (p) => {
     needWorkspace(p, 'pets', 'WC11 (no lock)');

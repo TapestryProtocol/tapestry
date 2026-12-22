@@ -168,7 +168,7 @@ function W() {
   if (wCache) return wCache;
   const w = {};
   for (let n = 400; n <= 452; n++) w[`CH${n}`] = words(`CH${n}`);
-  for (const id of ['CH10', 'CH330', 'X33', 'X40', 'X43', 'X69', 'X79', 'X80', 'X84', 'X85', 'X107', 'X108', 'X121', 'X177', 'X183']) w[id] = words(id);
+  for (const id of ['CH10', 'CH127', 'CH330', 'X33', 'X40', 'X43', 'X69', 'X79', 'X80', 'X84', 'X85', 'X107', 'X108', 'X121', 'X177', 'X183']) w[id] = words(id);
   w.CP4 = words('CP4', 'Caption');
   w.W6 = words('W6', 'Words');
   w.B34 = words('B34', 'Words');
@@ -1763,7 +1763,7 @@ test('WP4 (AC4): a press selects a set alone; ⌘- or Ctrl-press and "∩" (CH40
 
 const CHANGE_NAMES = () => {
   const w = W();
-  return [tplRe(w.CH418[1]), tplRe(w.CH420[1]), tplRe(w.CH421[0]), tplRe(w.CH421[1])];
+  return [tplRe(w.CH418[1]), tplRe(w.CH420[1]), tplRe(w.CH421[0]), tplRe(w.CH421[1]), tplRe(w.CH127[0])];
 };
 function changeControls(p) {
   const w = W();
