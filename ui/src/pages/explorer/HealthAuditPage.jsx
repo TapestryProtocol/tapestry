@@ -1,0 +1,107 @@
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { HEALTH_AUDIT_PARTS, healthAuditPath } from '@tapestry/explorerAddress';
+import { isGraphFailure } from '@tapestry/explorerFailure';
+import { WORDS, fill } from '@tapestry/explorerWords';
+import { Card } from './ds/Card';
+import { useGraph } from './GraphContext';
+import GraphFailurePanel from './GraphFailurePanel';
+import GraphHead from './GraphHead';
+import GraphTabs from './GraphTabs';
+import NoNode from './NoNode';
+
+/**
+ * /explorer/health-audit (with optional `?graph={tapestryKey}`): GraphHead + GraphTabs and a card whose top row holds
+ * the Health Audit's sub-tabs, "Overview", "Node Status", "JSON Schemas and Property Trees" and "Node Reduction" (HA2),
+ * and under it the sub-tab in view, through <Outlet>. Each sub-tab is a placeholder until the audit itself is designed.
+ * The page reads nothing of its own, so a tapestry that is not found, or a graph the Explorer cannot reach, shows what
+ * the other graph tabs show.
+ */
+export default function HealthAuditPage() {
+  const { graphKey, tapestryData, retryTapestry } = useGraph();
+
+  if (graphKey && tapestryData.status === 'not-found') {
+    return <NoNode tapestryKey={graphKey} />;
+  }
+  if (graphKey && tapestryData.status === 'error' && isGraphFailure(tapestryData.failure)) {
+    return <GraphFailurePanel failure={tapestryData.failure} onTryAgain={retryTapestry} />;
+  }
+
+  return (
+    <>
+      <GraphHead />
+      <GraphTabs />
+      <Card className="explorer-picture-card">
+        <nav className="explorer-tabs explorer-health-audit-tabs" aria-label={fill(WORDS.L4, { name: WORDS.X172[3] })}>
+          {HEALTH_AUDIT_PARTS.map((part, i) => (
+            <NavLink
+              key={part}
+              to={healthAuditPath(graphKey, part)}
+              end
+              className={({ isActive }) => (isActive ? 'explorer-tab explorer-tab-current body-small' : 'explorer-tab body-small')}
+            >
+              {WORDS.HA2[i]}
+            </NavLink>
+          ))}
+        </nav>
+        <Outlet />
+      </Card>
+    </>
+  );
+}
+
+// The sub-tabs whose plan is one line, under HA1.
+const PLAN_LINES = { 'node-status': WORDS.HA8, 'json-schemas': WORDS.HA10, 'node-reduction': WORDS.HA9 };
+
+/**
+ * One sub-tab of the Health Audit, a placeholder: its name as the card's title, then HA1. "Overview" then says what it
+ * will show: the checks (HA3, HA4, the fourth holding HA5) and the stats (HA6, HA7). Each other sub-tab says what it
+ * will show in one line: "Node Status" HA8, "JSON Schemas and Property Trees" HA10, "Node Reduction" HA9.
+ */
+export function HealthAuditPart({ part }) {
+  const i = HEALTH_AUDIT_PARTS.indexOf(part);
+  return (
+    <>
+      <div className="explorer-picture-head">
+        <h2 className="h4">{WORDS.HA2[i < 0 ? 0 : i]}</h2>
+        <p className="body-small">{WORDS.HA1}</p>
+      </div>
+      {part === 'overview' && <HealthAuditOverviewPlan />}
+      {PLAN_LINES[part] && (
+        <div className="explorer-health-audit-plan body-small">
+          <p>{PLAN_LINES[part]}</p>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** What the Overview will show, as two lists: the checks, then the stats. */
+function HealthAuditOverviewPlan() {
+  return (
+    <div className="explorer-health-audit-plan body-small">
+      <p>{WORDS.HA3}</p>
+      <ul>
+        {WORDS.HA4.map((check, i) => (
+          <li key={check}>
+            <span>{check}</span>
+            {i === 3 && (
+              <ul>
+                <li>{WORDS.HA5}</li>
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p>{WORDS.HA6}</p>
+      <ul>
+        {WORDS.HA7.map((stat) => <li key={stat}>{stat}</li>)}
+      </ul>
+    </div>
+  );
+}
+
+/** Any other path under /explorer/health-audit opens "Overview", the query (and so ?graph=) kept, with replace. */
+export function HealthAuditToOverview() {
+  const { search } = useLocation();
+  return <Navigate to={`${healthAuditPath()}${search}`} replace />;
+}
