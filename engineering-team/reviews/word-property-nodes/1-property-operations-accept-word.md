@@ -112,3 +112,96 @@ Both change the list in ADR Decision 5, so the ADR needs a short amendment with 
 **CHANGES_REQUESTED**
 
 Blocking 1 and 2. The run on a real Neo4j is also still to come. It is best done on the fixed code, and only with the owner's yes.
+
+---
+
+## Round 2
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-22
+**Scope:** `git diff 12e1dd1db..2b9f3c68b`: ADR 0001's Amendment 1 (`a608ec6fe`), failing tests (`dfe00f834`), the fix (`2b9f3c68b`)
+
+### In short
+
+Both blocking faults are fixed, and so are the wording points. The writes and the refresh have now run on a real Neo4j too. There, one `set-schema` puts *word* right in each instance's state, and a plain word goes from "can't be reduced yet" to "can be reduced".
+
+Four small points are left. None makes an operation do the wrong thing.
+
+A separate reader who hadn't written the code went over the fix first. Each finding of theirs below was run again before it was written down.
+
+### Quality gates (run by the reviewer)
+
+- [ ] `npm test`: **not run**, by rule, as in round 1. So there is no gate:status line to quote. CI runs it on the pull request.
+- [x] Each suite alone, through the safe wrapper:
+
+  | Suites | Result |
+  |---|---|
+  | The two new ones, at `2b9f3c68b` | 25 and 37 passed, 0 failed |
+  | All 285 operations suites, by the separate reader, at `2b9f3c68b` | 4,262 passed, 0 failed, 20 skipped |
+  | The same 285, merged with `origin/staging` (`0c40416e9`), which merges cleanly and shares no changed file with this branch | 282 pass. The other three read the commit history, which the merged copy lacks, and pass on the branch |
+  | 51 top-level suites, on the same merged copy | All pass but `router-stream-limit-on-connect`, which fails the same 3 tests on staging alone. `harness-lint`'s suite needs the history too, and passes on the branch |
+
+- [x] **The red run is true.** The test plan's counts before the fix are 22 passed and 15 failed, and 24 passed and 1 failed. The fix commit changes no test.
+- [x] `scripts/harness-lint.sh` is clean.
+- [ ] `npm run test:playwright`: not applicable, no page changes.
+
+### On a real Neo4j
+
+Run with the owner's yes, on a scratch stack of this branch's own code. It is a temporary Tapestry on this Mac, apart from the live one, and it has been taken down. After each write, every stored entry (483 to 589 of them) was compared with what the derive step builds from the graph.
+
+| What | Result |
+|---|---|
+| *word* as on david.tapestry.ninja: Properties Set unlabelled, unlinked and empty, no `wordTypes` list | Before, its JSON Schema fails its own JSON Schemas and doesn't match its property tree. After one `set-schema`, all six of its rows pass. 460 words judged, none stops fitting |
+| *word* as on staging: Properties Set in order, with a `wordTypes` list | The same |
+| A plain word whose own concept is in order | Held back by three rows of 17 before, by none after. "Can this word be reduced" goes from fails to passes, in both states |
+| *word*'s JSON Schema outside its `word` section | The same but for `definitions`, now `{}`. A schema without `graphContext` is refused, and changes nothing |
+| Firmware safety on | Refused, `firmware-concept`, and nothing changes |
+| The six writes, on a concept in order and on one in the older state | No entry is behind without the answer naming it, apart from the ADR's known limits |
+| A refresh of the *property* concept's superset that can't be made | Named. The same call names it again, then puts it right once it can |
+| 12 pairs of writes at the same moment on two concepts, 8 pairs on one | All 40 land, none is lost, and no entry is left behind |
+
+*word*'s write took about 1.2 seconds, its refresh of 11 entries included.
+
+### Round 1's findings
+
+| Finding | Result | Proof |
+|---|---|---|
+| Blocking 1, a Properties Set put in order | **Fixed** | Each of the six writes on a concept in the older state, on the real Neo4j |
+| Blocking 2, a failed refresh never retried | **Fixed** | As above. `remove-property` is the exception the ADR names: see Non-blocking 1 |
+| Non-blocking 1, no test for the second deviation | **Fixed** | PR13 and PR15. The reader took each part of the rule out in turn, and the tests caught seven of eight changes: see Non-blocking 2 |
+| Non-blocking 2, two writes at once | **Recorded** | The ADR's known limits |
+| Non-blocking 3, `$schema` in the refusal | **Fixed** | WP8b |
+| Non-blocking 4, wording and leftovers | **Fixed** | All four |
+| Non-blocking 5, seen, not this change's | **Recorded** | The null slug is among the known limits. A repeat puts it right |
+
+### Spec and ADR adherence
+
+- [x] AC1 to AC5 are met. AC4, which round 1 found not met, now is.
+- [x] The code does what Decision 5 and Amendment 1 say, and nothing outside them. The rule for "a property already there was made an element" counts right in every state tried, one with an old and a new property joining together included.
+- [x] No new dependency. No package, firmware or UI file changes. No secrets, debug code or TODO.
+
+### Findings
+
+#### Blocking
+None.
+
+#### Non-blocking
+1. **`BIBLE.md:2099`, and the comment at `src/operations/catalog/graph/_properties.js:1071-1080`** — both say a repeat retries a refresh that failed. For `remove-property` it doesn't: the property is gone, so the repeat answers `already-gone` and refreshes nothing. The *property* concept's superset went on listing the removed property until `set-schema` was given the same JSON Schema. The ADR says this (Amendment 1, item 2). Optional: one clause in each.
+2. **`test/operations/graph/property-refresh-after-write.test.js:529-536`** — no test has an old property and a new one join the Properties Set in the same write. With `ps.elementsAdded > newRecs.length` changed to `ps.elementsAdded > 0 && !newRecs.length`, all 37 tests still pass, though the old property's entry would then stay behind. The code itself is right. Optional: one more case in PR13.
+3. **ADR 0001's known limits are a little short.**
+   - On a new concept's first write, the *property* concept's superset's entry also gives the Properties Set a null slug, not only the new nodes' entries.
+   - Two neighbouring sets aren't named. A set between the *property* concept's superset and the Properties Set stays behind on `elements.indirect`. A set below the Properties Set stays behind on `parentSets.indirect`. `graph link-set` makes neither, so only an older route or an import could have.
+   - Optional: add both.
+4. **`test/helpers/fileRebuildFixtures.js:215`** — the helper that reads back every stored entry stops at 100, and says nothing. The refresh suite already reads back up to 97. A few more firmware concepts would make these tests fail for no real reason. The line is older than this change. Optional: pass it a high limit.
+
+#### For story 2
+1. **A full firmware install can bring back staging's `wordTypes` list.** On both instances the *concept header* concept's superset has an `ENUMERATES` link to *word*'s JSON Schema. A full install's last pass reads that link and writes the keys of that moment into *word*'s `json` tag (`src/firmware/install.js:1329`). Seen on the scratch stack, not tried on an instance. So leaving the list out on staging lasts until the next full install.
+2. **The checklist reads the stored Tapestry JSON, and the write judges the `json` tag.** If the two differ before the write, words can start or stop fitting on the page with no word of it in the answer. It happened on the scratch stack, whose install had just added the list. On both instances the two are the same today (read-only). Check again right before each write.
+
+### Harness friction
+1. None.
+
+### Verdict
+**PASS**
+
+Not covered: the full `npm test`, which CI runs, and anything on either instance, which is story 2.
