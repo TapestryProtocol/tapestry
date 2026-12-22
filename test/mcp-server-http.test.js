@@ -1925,6 +1925,7 @@ test('A4: every HTTP start-up setting the server cannot use stops it before it l
     ['a port in exponent form', { TAPESTRY_MCP_PORT: '1e3' }, null, /TAPESTRY_MCP_PORT must be an integer between 0 and 65535/],
     ['a port in hex', { TAPESTRY_MCP_PORT: '0x50' }, null, /TAPESTRY_MCP_PORT must be an integer between 0 and 65535/],
     ['a boolean that is neither', { TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA: 'maybe' }, null, /Invalid boolean value 'maybe'/],
+    ['invalid web pairing setting', { TAPESTRY_MCP_WEB_PAIRING: 'maybe' }, null, /TAPESTRY_MCP_WEB_PAIRING/],
     ['phase-2 writes over HTTP', { TAPESTRY_MCP_WRITES: 'phase-2' }, null, /TAPESTRY_MCP_WRITES=phase-2 is refused over HTTP/],
     ['a zero write rate limit', { TAPESTRY_MCP_WRITE_RATE_LIMIT: '0' }, null, /TAPESTRY_MCP_WRITE_RATE_LIMIT must be a whole number of at least 1/],
     ['a public URL with no redirect allowlist', { TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.com' }, null, /requires TAPESTRY_MCP_ALLOWED_REDIRECT_URIS/],
@@ -5538,6 +5539,315 @@ test('HW7: human-facing HTML screens avoid jargon words (nostr, key, sign, grant
   } finally {
     await off.close();
     await on.close();
+  }
+});
+
+// ── Web pairing for hosted brains (Story mcp-server #9; Proposed ADR 0009) ──────────────────────────────────────
+
+function parseWebPairStartPage(html) {
+  const m = String(html || '').match(/<script type="application\/json" id="pair-start-data">([\s\S]*?)<\/script>/);
+  if (!m) return null;
+  return JSON.parse(m[1]);
+}
+
+async function openWebPairStart(origin, { headers = {} } = {}) {
+  const res = await fetch(`${origin}/oauth/pair/start`, { headers });
+  const html = await res.text();
+  const cookie = (res.headers.get('set-cookie') || '').split(';')[0];
+  return { status: res.status, html, headers: res.headers, cookie, data: parseWebPairStartPage(html) };
+}
+
+async function submitWebPairStart(origin, page, key = OWNER, opts = {}) {
+  const bodyObj = { ...(page.data && page.data.body ? page.data.body : {}), ...(opts.label ? { label: opts.label } : {}) };
+  const rawBody = JSON.stringify(bodyObj);
+  const auth = opts.auth !== undefined
+    ? opts.auth
+    : nostrAuth(signApproval(key, { url: page.data.url, body: rawBody, content: page.data.content }));
+  const res = await fetch(`${origin}/oauth/pair/start`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': opts.contentType || 'application/json',
+      Origin: opts.origin !== undefined ? opts.origin : origin,
+      ...(opts.cookie !== null ? { Cookie: opts.cookie !== undefined ? opts.cookie : page.cookie } : {}),
+      ...(auth ? { Authorization: auth } : {}),
+    },
+    body: rawBody,
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* not json */ }
+  return { status: res.status, json, text, headers: res.headers };
+}
+
+test('WP1: TAPESTRY_MCP_WEB_PAIRING defaults to off: /oauth/pair/start returns 404, unpaired page keeps terminal prompt, and CLI pairing works', async () => {
+  const mcp = await startMcpHttp(baseEnv());
+  try {
+    const g = await fetch(`${mcp.origin}/oauth/pair/start`);
+    assert(g.status === 404, `GET /oauth/pair/start must return 404 when off; got ${g.status}`);
+    const p = await fetch(`${mcp.origin}/oauth/pair/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: mcp.origin },
+      body: '{}',
+    });
+    assert(p.status === 404, `POST /oauth/pair/start must return 404 when off; got ${p.status}`);
+
+    const reg = await registerClient(mcp.origin, { client_name: 'Default Unpaired Client' });
+    const unpaired = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }));
+    assert(unpaired.status === 403 && unpaired.html.includes('tapestry-mcp pair') && !unpaired.html.includes('/oauth/pair/start'),
+      `unpaired page when off must show tapestry-mcp pair and not /oauth/pair/start; got status=${unpaired.status}`);
+
+    const pair = await pairBrowser(mcp);
+    assert(pair.cookie && pair.browserId, 'terminal tapestry-mcp pair must continue working when web pairing is off');
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('WP2: TAPESTRY_MCP_WEB_PAIRING=on links unpaired page to /oauth/pair/start without terminal prompt and uses plain language throughout', async () => {
+  const FORBIDDEN = /\b(nostr|keys?|sign\w*|grants?|scopes?|concepts?)\b/gi;
+  const visibleText = (html) => String(html || '')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+  const checkPlain = (label, text) => {
+    const hits = String(text || '').match(FORBIDDEN) || [];
+    assert(hits.length === 0, `${label} must not contain jargon words; found ${show(hits)} in: ${text}`);
+  };
+
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WEB_PAIRING: 'on' }));
+  try {
+    const reg = await registerClient(mcp.origin, { client_name: 'Hosted Brain Client' });
+    const unpaired = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }));
+    assert(unpaired.status === 403, `unpaired authorize must return 403; got ${unpaired.status}`);
+    assert(unpaired.html.includes('/oauth/pair/start'), 'unpaired page must link to /oauth/pair/start when web pairing is on');
+    assert(!/tapestry-mcp pair|\bterminal\b/i.test(visibleText(unpaired.html)),
+      `unpaired page with web pairing on must not send the person to a terminal; got: ${visibleText(unpaired.html)}`);
+    checkPlain('unpaired page (web pairing on)', visibleText(unpaired.html));
+
+    const prefetch = await openWebPairStart(mcp.origin, { headers: { 'Sec-Purpose': 'prefetch' } });
+    assert(prefetch.status === 400, `prefetch to /oauth/pair/start must be refused 400; got ${prefetch.status}`);
+
+    const startPage = await openWebPairStart(mcp.origin);
+    assert(startPage.status === 200 && startPage.data && startPage.data.url === `${mcp.origin}/oauth/pair/start`,
+      `GET /oauth/pair/start must render challenge page; got status=${startPage.status}`);
+    assert(startPage.headers.get('x-frame-options') === 'DENY'
+      && /frame-ancestors 'none'/.test(startPage.headers.get('content-security-policy') || '')
+      && /no-store/.test(startPage.headers.get('cache-control') || ''),
+      'web pairing start page must enforce DENY framing and no-store');
+    assert(/SameSite=Strict/i.test(startPage.headers.get('set-cookie') || ''), 'web pairing start must set a SameSite=Strict CSRF cookie');
+    checkPlain('web pairing start page HTML', visibleText(startPage.html));
+    checkPlain('web pairing start prompt text', startPage.data.content);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('WP3: owner pairs a browser from /oauth/pair/start with zero terminal commands and authorizes MCP reads; CLI pairing still works alongside', async () => {
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WEB_PAIRING: 'on' }));
+  try {
+    // 1. Complete browser pairing purely over HTTP (no tapestry-mcp pair CLI call).
+    const startPage = await openWebPairStart(mcp.origin);
+    assert(startPage.status === 200 && startPage.data, 'expected web pair start page');
+    const issued = await submitWebPairStart(mcp.origin, startPage, OWNER, { label: 'Hosted Browser' });
+    assert(issued.status === 200 && issued.json && issued.json.url && issued.json.code && issued.json.id,
+      `POST /oauth/pair/start must return one-time link and separate code; got ${show(issued)}`);
+    assert(issued.json.url.startsWith(`${mcp.origin}/oauth/pair?token=`), `unexpected link URL: ${issued.json.url}`);
+    assert(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(issued.json.code), `unexpected 8-char code format: ${issued.json.code}`);
+    assert(!issued.json.url.includes(issued.json.code.replace('-', '')), 'pairing code must never appear inside the URL');
+
+    // Replaying the same start challenge must fail (single use).
+    const replayStart = await submitWebPairStart(mcp.origin, startPage, OWNER, { label: 'Replay' });
+    assert(replayStart.status === 400, `replaying /oauth/pair/start challenge must fail 400; got ${replayStart.status}`);
+
+    // 2. Redeem the issued link + code on /oauth/pair.
+    const pairPage = await openPairPage(issued.json.url);
+    assert(pairPage.status === 200 && pairPage.data, `GET issued pairing link failed: ${pairPage.status}`);
+    const paired = await submitPair(mcp.origin, pairPage, OWNER, { code: issued.json.code });
+    assert(paired.status === 200 && paired.json && paired.json.paired === true && paired.cookie,
+      `POST /oauth/pair with web-issued link and code must succeed; got ${show(paired)}`);
+
+    // 3. Use that paired browser cookie to complete full OAuth authorize + /mcp read.
+    const reg = await registerClient(mcp.origin, { client_name: 'Web Paired Assistant' });
+    const flow = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: reg.data.client_id,
+      pairCookie: paired.cookie,
+    });
+    const tools = await mcpRpc(mcp, flow.tokens.access_token, 'tools/list', {}, 1);
+    assert(tools.status === 200 && tools.rpc && tools.rpc.result && Array.isArray(tools.rpc.result.tools) && tools.rpc.result.tools.length > 0,
+      `web-paired browser grant must complete /mcp tools/list; got ${show(tools)}`);
+
+    // 4. Terminal `tapestry-mcp pair` still works alongside web pairing.
+    const cliPair = await pairBrowser(mcp, { label: 'Terminal Browser' });
+    assert(cliPair.cookie && cliPair.browserId !== paired.json.browser_id,
+      'terminal pairing must continue working when TAPESTRY_MCP_WEB_PAIRING=on');
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('WP4: stranger cannot issue a link or pair with a wrong code, used link, expired link, or stranger approval', async () => {
+  const mcp = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_WEB_PAIRING: 'on',
+    TAPESTRY_MCP_PAIR_LINK_TTL_SEC: '1',
+  }));
+  try {
+    // 1. Stranger approval on POST /oauth/pair/start is refused 403 and issues no link.
+    const strangerStart = await openWebPairStart(mcp.origin);
+    const strangerPost = await submitWebPairStart(mcp.origin, strangerStart, STRANGER);
+    assert(strangerPost.status === 403 && (!strangerPost.json || !strangerPost.json.url),
+      `stranger approval on /oauth/pair/start must fail 403 without issuing a link; got ${show(strangerPost)}`);
+
+    // Cross-origin or missing CSRF on POST /oauth/pair/start is refused 403.
+    const badOriginStart = await openWebPairStart(mcp.origin);
+    const badOriginRes = await submitWebPairStart(mcp.origin, badOriginStart, OWNER, { origin: 'https://evil.example' });
+    assert(badOriginRes.status === 403, `cross-origin POST /oauth/pair/start must fail 403; got ${badOriginRes.status}`);
+    const noCsrfRes = await submitWebPairStart(mcp.origin, badOriginStart, OWNER, { cookie: null });
+    assert(noCsrfRes.status === 403, `missing CSRF cookie on POST /oauth/pair/start must fail 403; got ${noCsrfRes.status}`);
+
+    // 2. Owner issues a link (short 1s TTL for expiry test below) — test expired link first.
+    const expStart = await openWebPairStart(mcp.origin);
+    const expIssued = await submitWebPairStart(mcp.origin, expStart, OWNER);
+    assert(expIssued.status === 200 && expIssued.json.url, 'owner start must issue link for expiry test');
+    await sleep(1150);
+    const expOpen = await openPairPage(expIssued.json.url);
+    assert(expOpen.status === 400 && /expired/i.test(expOpen.html),
+      `expired web-issued link must fail 400; got status=${expOpen.status}`);
+  } finally {
+    await mcp.close();
+  }
+
+  // 3. Longer TTL server for stranger approval, wrong code, and used link checks.
+  const mcpLong = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WEB_PAIRING: 'on' }));
+  try {
+    const startPage = await openWebPairStart(mcpLong.origin);
+    const issued = await submitWebPairStart(mcpLong.origin, startPage, OWNER);
+    assert(issued.status === 200 && issued.json.url && issued.json.code, 'owner start must issue link');
+
+    // Stranger with leaked link + real code cannot pair (403) and does NOT consume the link.
+    const page1 = await openPairPage(issued.json.url);
+    const strangerRedeem = await submitPair(mcpLong.origin, page1, STRANGER, { code: issued.json.code });
+    assert(strangerRedeem.status === 403 && !strangerRedeem.cookie,
+      `stranger approval on /oauth/pair must fail 403; got ${show(strangerRedeem)}`);
+
+    // Wrong code (even with owner approval) cannot pair (400) and does NOT consume the link.
+    const page2 = await openPairPage(issued.json.url);
+    const wrongCode = issued.json.code === 'AAAA-AAAA' ? 'BBBB-BBBB' : 'AAAA-AAAA';
+    const wrongRedeem = await submitPair(mcpLong.origin, page2, OWNER, { code: wrongCode });
+    assert(wrongRedeem.status === 400 && !wrongRedeem.cookie,
+      `wrong pairing code must fail 400; got ${show(wrongRedeem)}`);
+
+    // Real owner with real code still succeeds, then reusing the spent link fails 400.
+    const goodRedeem = await submitPair(mcpLong.origin, page2, OWNER, { code: issued.json.code });
+    assert(goodRedeem.status === 200 && goodRedeem.json.paired === true && goodRedeem.cookie,
+      `valid owner + code must still succeed after stranger/wrong-code attempts; got ${show(goodRedeem)}`);
+    const reusedOpen = await openPairPage(issued.json.url);
+    assert(reusedOpen.status === 400 && /already been used/i.test(reusedOpen.html),
+      `used web-issued pairing link must fail 400; got status=${reusedOpen.status}`);
+  } finally {
+    await mcpLong.close();
+  }
+});
+
+test('WP5: two-account regression test: unpaired stranger is refused, and an auth code approved in owner browser is strictly bound to client, redirect, PKCE, and single use', async () => {
+  // Server-side automated regression half of the two-account test (the live claude.ai session-state rejection
+  // across two Claude accounts is documented as manual Step 19 of the phase-1 real-run runbook).
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WEB_PAIRING: 'on' }));
+  try {
+    // Owner pairs browser via web pairing.
+    const startPage = await openWebPairStart(mcp.origin);
+    const issued = await submitWebPairStart(mcp.origin, startPage, OWNER);
+    const pairPage = await openPairPage(issued.json.url);
+    const paired = await submitPair(mcp.origin, pairPage, OWNER, { code: issued.json.code });
+    assert(paired.status === 200 && paired.cookie, 'owner browser pairing failed');
+
+    const redirectA = 'http://127.0.0.1:43210/callback';
+    const redirectB = 'http://127.0.0.1:43211/callback';
+    const clientA = await registerClient(mcp.origin, { client_name: 'Assistant A', redirect_uris: [redirectA] });
+    const clientB = await registerClient(mcp.origin, { client_name: 'Assistant B', redirect_uris: [redirectB] });
+
+    const strangerVerifier = 'stranger_pkce_verifier_0123456789_abcdefghijk';
+    const strangerState = 'stranger_session_state_token';
+    const authLink = authorizeUrl(mcp.origin, {
+      clientId: clientA.data.client_id,
+      redirectUri: redirectA,
+      verifier: strangerVerifier,
+      state: strangerState,
+    });
+
+    // 1. Stranger opening the authorize URL in an unpaired browser is refused 403 with no code leaked.
+    const unpaired = await openConsent(authLink);
+    assert(unpaired.status === 403 && !/code=/.test(unpaired.html) && !unpaired.headers.get('location'),
+      `unpaired stranger must be refused 403 with no code; got status=${unpaired.status}`);
+
+    // 2. If that URL is opened and approved in the owner's paired browser, the server returns a code bound to
+    //    clientA, redirectA, strangerState, and PKCE challenge — staying inside the owner's browser redirect.
+    const consentPage = await openConsent(authLink, { pairCookie: paired.cookie });
+    assert(consentPage.status === 200 && consentPage.data, 'expected consent page in owner paired browser');
+    const approved = await approveConsent(mcp.origin, consentPage, OWNER, { pairCookie: paired.cookie });
+    assert(approved.status === 200 && approved.json && approved.json.redirect_to, `approval failed: ${show(approved)}`);
+    const cb = new URL(approved.json.redirect_to);
+    const code = cb.searchParams.get('code');
+    assert(code && cb.searchParams.get('state') === strangerState && cb.searchParams.get('iss') === mcp.origin,
+      `callback redirect must carry code, exact state, and iss for assistant session verification; got ${approved.json.redirect_to}`);
+
+    // 3. Another client cannot redeem the code; wrong redirect cannot redeem; wrong PKCE verifier cannot redeem.
+    const wrongClient = await tokenPost(mcp.origin, {
+      grant_type: 'authorization_code',
+      code,
+      client_id: clientB.data.client_id,
+      redirect_uri: redirectA,
+      code_verifier: strangerVerifier,
+      resource: mcp.mcpUrl,
+    });
+    assert(wrongClient.status === 400, `different client must not redeem auth code; got ${show(wrongClient)}`);
+
+    // Re-issue a fresh code to test wrong PKCE verifier and replay revocation independently.
+    const consent2 = await openConsent(authLink, { pairCookie: paired.cookie });
+    const approved2 = await approveConsent(mcp.origin, consent2, OWNER, { pairCookie: paired.cookie });
+    const code2 = new URL(approved2.json.redirect_to).searchParams.get('code');
+    const wrongVerifier = await tokenPost(mcp.origin, {
+      grant_type: 'authorization_code',
+      code: code2,
+      client_id: clientA.data.client_id,
+      redirect_uri: redirectA,
+      code_verifier: 'wrong_verifier_0123456789_abcdefghijklmnopqrst',
+      resource: mcp.mcpUrl,
+    });
+    assert(wrongVerifier.status === 400, `wrong PKCE verifier must be refused; got ${show(wrongVerifier)}`);
+
+    // 4. Legitimate single exchange works, and any second exchange (replay) fails 400 AND revokes the grant immediately.
+    const consent3 = await openConsent(authLink, { pairCookie: paired.cookie });
+    const approved3 = await approveConsent(mcp.origin, consent3, OWNER, { pairCookie: paired.cookie });
+    const code3 = new URL(approved3.json.redirect_to).searchParams.get('code');
+    const firstExchange = await tokenPost(mcp.origin, {
+      grant_type: 'authorization_code',
+      code: code3,
+      client_id: clientA.data.client_id,
+      redirect_uri: redirectA,
+      code_verifier: strangerVerifier,
+      resource: mcp.mcpUrl,
+    });
+    assert(firstExchange.status === 200 && firstExchange.json.access_token, `first exchange failed: ${show(firstExchange)}`);
+    const beforeReplay = await mcpRpc(mcp, firstExchange.json.access_token, 'tools/list', {}, 1);
+    assert(beforeReplay.status === 200, 'token must work before code replay');
+
+    const replayExchange = await tokenPost(mcp.origin, {
+      grant_type: 'authorization_code',
+      code: code3,
+      client_id: clientA.data.client_id,
+      redirect_uri: redirectA,
+      code_verifier: strangerVerifier,
+      resource: mcp.mcpUrl,
+    });
+    assert(replayExchange.status === 400 && replayExchange.json && replayExchange.json.error === 'invalid_grant',
+      `code replay must fail 400 invalid_grant; got ${show(replayExchange)}`);
+    const afterReplay = await mcpRpc(mcp, firstExchange.json.access_token, 'tools/list', {}, 2);
+    assert(afterReplay.status === 401, `code replay must revoke the grant immediately; got ${afterReplay.status}`);
+  } finally {
+    await mcp.close();
   }
 });
 

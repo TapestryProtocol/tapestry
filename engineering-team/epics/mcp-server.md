@@ -40,6 +40,9 @@ owner's key, and without maintaining a second hand-written catalog of operations
    without `tolerate`, `graph add-relationship`, `graph create-concept`), off by default, with separate unchecked
    approval on a plain-language screen, per-grant tool filtering, write audit log (`tapestry-mcp writes list`), and
    per-grant write rate limits (Proposed ADR `mcp-server/0007`).
+8. `stories/mcp-server/9-mcp-server-web-pairing.md` — opt-in web pairing for hosted brains (`TAPESTRY_MCP_WEB_PAIRING=on`,
+   off by default) mounting `/oauth/pair/start` via `createStorePairingIssuer` without terminal access (Proposed ADR
+   `mcp-server/0009`).
 
 ## Key facts / guardrails
 

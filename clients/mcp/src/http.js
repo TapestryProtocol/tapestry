@@ -232,7 +232,9 @@ export async function startHttpServer({
     instanceOrigin: client.origin,
     allowedPubkeys,
     browserTtlSec: httpCfg.pairBrowserTtlSec,
+    pairLinkTtlSec: httpCfg.pairLinkTtlSec,
     challengeTtlMs: httpCfg.challengeTtlSec * 1000,
+    webPairing: httpCfg.webPairing,
   });
   const tokens = createTokenService({
     store,
@@ -255,6 +257,7 @@ export async function startHttpServer({
     limiter: createRateLimiter(httpCfg.rateLimits || undefined),
     toolCount,
     writesPhase: config.policy.writes,
+    webPairing: httpCfg.webPairing,
     getPeerKey: (request, opts) => extractPeerKey(request, peerStorage.getStore(), httpCfg.clientIpProxy || httpCfg.clientIpHeader, opts),
   });
 

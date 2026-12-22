@@ -127,6 +127,8 @@ node clients/mcp/bin/tapestry-mcp.js pair revoke <browser-id>                 # 
 
 Open the printed one-time link in the owner's browser, enter the pairing code printed beside it (never in the URL), press **Pair this browser**, and sign once with your NIP-07 extension. Treat the whole command output as sensitive — never paste, screenshot, or share both the URL and the pairing code together. `GET` never pairs and never spends the link. A running server honours newly issued links and browser revocations immediately, with no restart, and revoking a browser also revokes every grant and unexchanged code it approved. On plain-HTTP loopback (`http://127.0.0.1:<port>`), cookies are host-scoped rather than port-scoped (RFC 6265 §8.5), so other services on `127.0.0.1` receive `tapestry_mcp_pair` (approval still requires an owner NIP-07 signature); `https://` deployments use `__Host-` with `Secure` and are not affected.
 
+For hosted deployments without terminal access, set `TAPESTRY_MCP_WEB_PAIRING=on` (default `off`, Proposed ADR [`mcp-server/0009`](../../engineering-team/decisions/mcp-server/0009-web-pairing-for-hosted-brains.md)). When enabled, `/oauth/pair/start` lets an allowed owner create a one-time pairing link and 8-character code from a plain-language page without shell access, and the unpaired page links there instead of asking for `tapestry-mcp pair`. Terminal `tapestry-mcp pair` continues working alongside it. When `off`, `/oauth/pair/start` returns `404`.
+
 ### Grants
 
 Each approval is a grant. List them, and revoke one, with the same `TAPESTRY_HOME` (or `TAPESTRY_MCP_OAUTH_STORE`) the server uses:

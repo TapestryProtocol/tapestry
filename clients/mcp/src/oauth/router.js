@@ -94,6 +94,7 @@ export function createOAuthRouter({
   limiter,
   toolCount,
   writesPhase = 'off',
+  webPairing = false,
   getPeerKey = () => 'default',
 }) {
   const expectedResource = normalizeResourceUri(canonicalResource);
@@ -196,6 +197,70 @@ export function createOAuthRouter({
     if (request.method === 'GET') return handlePairGet(request);
     if (request.method === 'POST') return handlePairPost(request);
     return oauthError(405, 'invalid_request', 'GET or POST required for /oauth/pair.');
+  }
+
+  async function handlePairStartGet(request) {
+    if (isPrefetchRequest(request)) {
+      return errorPage(400, 'Pairing page not opened', 'Open this pairing page directly in your browser (prefetch requests are ignored).');
+    }
+    const peerKey = getPeerKey(request);
+    const tooMany = limitedPage('pair', `peer:${peerKey}`, { lane: 'caller' }, 'Too many pairing requests reached this server; wait a minute and try again.');
+    if (tooMany) return tooMany;
+    const result = await pairing.openWebPairStartPage({ peerKey });
+    if (!result.ok) {
+      return errorPage(result.status || 400, result.title || 'Pairing refused', result.message);
+    }
+    const nonce = crypto.randomBytes(16).toString('base64');
+    const html = pairing.renderWebPairStartPage(result.entry, nonce);
+    return new Response(html, {
+      status: 200,
+      headers: {
+        ...pageHeaders(nonce),
+        'Set-Cookie': result.setCsrfCookie,
+      },
+    });
+  }
+
+  async function handlePairStartPost(request) {
+    const peerKey = getPeerKey(request);
+    const peer = `peer:${peerKey}`;
+    const tooMany = limited('pair', peer, { lane: 'caller' });
+    if (tooMany) return tooMany;
+    if (!hasMediaType(request, 'application/json')) {
+      return oauthError(400, 'invalid_request', 'Expected application/json from the pairing page.');
+    }
+    const rawBody = await readBody(request);
+    if (rawBody === null) {
+      return oauthError(413, 'invalid_request', 'Pairing request body is too large.');
+    }
+    let body;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return oauthError(400, 'invalid_request', 'Could not parse pairing submission.');
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return oauthError(400, 'invalid_request', 'Could not parse pairing submission.');
+    }
+    const result = await pairing.completeWebPairStart(request, rawBody, body);
+    if (!result.ok) {
+      return oauthError(result.status || 400, result.error || 'invalid_request', result.description);
+    }
+    return jsonResponse(200, {
+      id: result.issued.id,
+      url: result.issued.url,
+      code: result.issued.code,
+      label: result.issued.label || null,
+      expires_at: new Date(result.issued.expiresAt).toISOString(),
+    }, {
+      'Referrer-Policy': 'no-referrer',
+    });
+  }
+
+  async function handlePairStart(request) {
+    if (request.method === 'GET') return handlePairStartGet(request);
+    if (request.method === 'POST') return handlePairStartPost(request);
+    return oauthError(405, 'invalid_request', 'GET or POST required for /oauth/pair/start.');
   }
 
   async function handleRegister(request) {
@@ -332,7 +397,9 @@ export function createOAuthRouter({
       return oauthError(
         403,
         'access_denied',
-        'This browser is not paired with this server. Run `tapestry-mcp pair` on the machine running the server and open the one-time link in this browser.',
+        webPairing
+          ? 'This browser is not paired with this server. Open /oauth/pair/start in this browser to pair it first.'
+          : 'This browser is not paired with this server. Run `tapestry-mcp pair` on the machine running the server and open the one-time link in this browser.',
       );
     }
 
@@ -549,6 +616,7 @@ export function createOAuthRouter({
   async function handleOAuthRequest(request) {
     const { pathname } = new URL(request.url);
     if (pathname === '/oauth/pair') return handlePair(request);
+    if (webPairing && pathname === '/oauth/pair/start') return handlePairStart(request);
     if (pathname === '/oauth/register') return handleRegister(request);
     if (pathname === '/oauth/authorize') {
       if (request.method === 'GET') return handleAuthorizeGet(request);
