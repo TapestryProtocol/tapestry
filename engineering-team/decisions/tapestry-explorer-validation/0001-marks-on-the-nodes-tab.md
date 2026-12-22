@@ -374,7 +374,7 @@ No plan scans `TapestryNode` or the words.
 
 This replaces two sentences of ADR `tapestry-explorer-read/0007` Decision 1: that the cache is keyed by the JSON text of the schema `readSchema` gives, for `checkOf`, and that it holds at most 32. That ADR's Amendment 4 says so.
 
-**Left as it is: the older-schema test** (ADR `tapestry-explorer-read/0008` Decision 3). For each word that fails the concept word's JSON Schema on its word types, it reads firmware's own `word` schema from its file again. That was 75 checks on the owner's instance, about 9 ms for all of them on this Mac. Its compile is remembered, as today.
+**Left as it is: the older-schema test** (ADR `tapestry-explorer-read/0008` Decision 3). For each word that fails the concept word's JSON Schema on its word types, it reads firmware's own `word` schema from its file again. On the owner's instance it ran for none of the 6,713 checks of 2026-12-19: 93 words fail the concept word's JSON Schema there, none on its word types. On this Mac, 75 such words take about 9 ms. Its compile is remembered, as today. *(Corrected at review round 1, 2026-12-21: this said it ran for 75 checks on the owner's instance. Those 75 fail other concepts' JSON Schemas on their word types, validation tool's and graph's, and the test runs for the concept word's alone.)*
 
 ### Decision 10: the measure, before Review and after the merge
 

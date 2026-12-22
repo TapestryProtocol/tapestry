@@ -6,7 +6,7 @@
 
 The change is in one module, `_check.js`, that five reads share. The tests join the two suites that already hold its rules, so no suite is registered:
 - `test/operations/graph/check-nodes.test.js` (CN12 to CN14, new): what "Check every word" sends, whole.
-- `test/operations/graph/check-elements.test.js` (CE14, changed; CE16 to CE19, new): the check itself, one JSON Schema at a time.
+- `test/operations/graph/check-elements.test.js` (CE14, changed; CE16 to CE21, new): the check itself, one JSON Schema at a time.
 
 Every test is stack-free. No test times anything: the reads and compiles are counted, and the times are measured apart (criterion 4).
 
@@ -17,12 +17,14 @@ Every test is stack-free. No test times anything: the reads and compiles are cou
 | 1. Each JSON Schema is worked out once | CN12 | 101 JSON Schemas in use, every word, 100 a call. Round 1 reads and compiles each once. Round 2 reads and compiles none. Round 3, after a change, works out only what changed. | fails |
 | 1 | CE14 (changed) | One text, checked twice or under two nodes, is read once and compiled once. | fails |
 | 1 | CE18 | A JSON Schema that doesn't compile is read once and compiled once, too. | fails |
+| 1, the work a later check is spared | CE20 (review round 1) | Once a json tag has been met, a check by it parses no JSON and writes none. | passes |
 | 2. The marks do not change | CN13 | Every word has its hand answer, in round 1 and again in round 2, for all five kinds: passes, fails, no Tapestry JSON, Tapestry JSON that can't be read, JSON Schema that can't be used. Round 2's entries are round 1's, field for field. | passes |
 | 2 | CE17 | A problem names the JSON Schema node and concept it was read for, and never another's. | passes |
 | 2, on the word page | `check-node.test.js` CK1 to CK22, unchanged | The word page's checks, by hand. | passes |
 | 2, in the Elements table and on the Nodes tab | CE12 and CN4, unchanged | Both give the word page's checks. | passes |
 | 3. A changed JSON Schema counts at once | CN14 | After a json tag, a store entry a json tag names, and a word's Tapestry JSON change, the next round's marks follow each. Every other entry is as it was. | passes |
 | 3 | CE19 | An LMDB reference follows the store at every check, the tag the same. | passes |
+| 3 | CE21 (review round 1) | A long json tag changed in one letter, its length the same, at its start, its middle or its end, is checked as it is. | passes |
 | 3, its limit | CE14 (changed), CE16 | 256 are held, by the text and by the schema's own JSON, and the least recently used goes. | fails |
 | 3, nothing kept about a word or in the store | CN14 (the changed word) and CN8, unchanged | A changed word gives a new mark. The store and the graph are the same after every call. | passes |
 | 4. It meets the bound on the owner's instance | no test | Read by hand (below). | open |
@@ -50,7 +52,7 @@ None. The tests reach the check through what exists: `checkOf`, `validatorFor`, 
 
 ## Changed and added files
 
-- `test/operations/graph/check-elements.test.js`: CE14's limit is 256, not 32 (ADR `tapestry-explorer-read/0007` Amendment 4), and it counts reads beside compiles. CE16 to CE19 are new.
+- `test/operations/graph/check-elements.test.js`: CE14's limit is 256, not 32 (ADR `tapestry-explorer-read/0007` Amendment 4), and it counts reads beside compiles. CE16 to CE19 are new, and CE20 and CE21 came at review round 1's fixes.
 - `test/operations/graph/check-nodes.test.js`: CN12 to CN14 are new. CN1 to CN11 are as they were.
 - `test/helpers/nodeMarksSeeds.js`: `addKinds`, `addReferredKind` and `kindSchema`, for a seed with more JSON Schemas than the owner's. The seeds the other suites use are as they were.
 
@@ -109,3 +111,14 @@ operations: graph check-elements: 16 passed, 3 failed, 0 skipped
 | `validatorFor`'s limit left at 32 | CE16, CN12 |
 | A mark remembered | CE14, CE19, CN12, CN14 |
 | A check that changes the remembered schema | CE6, CE7, CE10, CE12, CN2, CN4, CN6, CN12, CN13, CN14 |
+
+**Review round 1's fixes, 2026-12-21.** The review found two wrong builds that passed every test, and one word with no hand answer. CE20 and CE21 are new, CN13 now has an answer for all 186 words and fails if one is missing, and the two suites run again on throwaway copies:
+
+| Build | Fails |
+|---|---|
+| The code as committed (`972be5be0`) | none: 21 and 14 pass |
+| The schema remembered, but `validatorFor` called for every check | CE20 |
+| Remembered by the text's first 200 characters and its length | CE21 |
+| By its last 200 and its length | CE21 |
+| By its first 2,000, its last 2,000 and its length | CE21 |
+| The code before the story (`37a9cbfce`) | CE14, CE16, CE18, CE20, CN12 |

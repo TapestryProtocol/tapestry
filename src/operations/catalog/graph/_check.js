@@ -22,15 +22,16 @@
  *                        seconds; else null
  *   FINDING, CHECK       the answer schemas of a finding and of a check
  *
- * Each JSON Schema is read once and compiled once (story tapestry-explorer-validation #2; ADR
- * tapestry-explorer-validation/0001 Amendment 3, Decision 9). checkOf finds the schema and its validator by the json
- * tag's text, as the graph holds it, with no parse of it; validatorFor finds a validator by the schema's own JSON. Each
- * holds at most CACHE_SIZE and drops the one least recently used. What is kept is about a JSON Schema's exact text, and
- * nothing about any word, so no mark is kept (D57) and a changed schema is a new key. Two kinds of json tag are never
- * kept by their text: an LMDB reference, since what the store holds under its key can change while the tag does not, and
- * a text that can't be read as a schema, since its problem names the node it was read for. A kept schema serves every
- * later check, so nothing may change it. validatorOf reads ajv's errors straight after the call, with no await between,
- * so one validator serves every call.
+ * A JSON Schema is read once and compiled once while it is kept, apart from the reads named below (story
+ * tapestry-explorer-validation #2; ADR tapestry-explorer-validation/0001 Amendment 3, Decision 9). checkOf finds the
+ * schema and its validator by the json tag's text, as the graph holds it, with no parse of it; validatorFor finds a
+ * validator by the schema's own JSON. Each holds at most CACHE_SIZE and drops the one least recently used. What is kept
+ * is about a JSON Schema's exact text, and nothing about any word, so no mark is kept (D57) and a changed schema is a
+ * new key. Two kinds of json tag are never kept by their text, and are read for each check: an LMDB reference, since
+ * what the store holds under its key can change while the tag does not, and a text that can't be read as a schema, since
+ * its problem names the node it was read for. isOlderWordSchema reads firmware's own word schema from its file each time
+ * it needs it. A kept schema serves every later check, so nothing may change it. validatorOf reads ajv's errors straight
+ * after the call, with no await between, so one validator serves every call.
  *
  * Like the other _*.js modules, it opens nothing when it loads, and its name starts with `_`, so the loader skips it.
  */

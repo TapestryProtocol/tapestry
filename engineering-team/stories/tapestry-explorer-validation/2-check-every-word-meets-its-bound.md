@@ -84,13 +84,15 @@ The records and scripts are in the main checkout's `tmp/explorer-nodes-validatio
 | Later checks | 1,837 to 1,917 ms, 319 compiles, 9,646 reads | 574 to 627 ms, none, 2,933 reads |
 
 - **Every answer is the same:** in each row pair, all four checks of both builds give one hash.
-- **What still reads and compiles when every word fails** is the older-schema test, which the ADR leaves as it is: one read of firmware's `word` schema for each failing word (2,933), and its one compile. On the owner's instance 93 words of 2,933 failed word's JSON Schema on 2026-12-19, and it runs only for those that fail on their word types.
+- **What still reads and compiles when every word fails** is the older-schema test, which the ADR leaves as it is: one read of firmware's `word` schema for each failing word (2,933), and its one compile. On the owner's instance 93 words of 2,933 failed word's JSON Schema on 2026-12-19. It runs only for those that fail on their word types, and none of the 93 did.
 - **The suites, 2026-12-21,** each through the safe wrapper with an empty HOME: the four tests that failed pass, and so do all 14 of `check-nodes`' and all 19 of `check-elements`'. 354 suites ran: every one under `test/operations/`, and every other that names what changed. 353 pass. The other, `cli-files-agent-through-cli`, failed its CF18 (a file that grows while it is sent) with ten suites running at once, and passes alone on this code and on the code before it. The full `npm test` runs in CI, never on this Mac.
 - **Criterion 4 is open.** These are the server's JavaScript alone, not the time on the owner's instance.
 
 ## Deviations
 
 - **The measure is a new script, `measure.js`, not `bench5.js` with its changes taken out,** as Decision 10 names it. `bench5.js` changes `_check.js`'s text as it loads, to count compiles, and those lines are gone. `measure.js` has the same rows, words and stand-in schemas, counts reads and compiles from outside, and hashes every full check, not the first alone.
+
+- **Criterion 1's "once" has three exceptions,** each in the ADR's Decision 9 or its "Left as it is". Two are read again for each check: a json tag that is an LMDB reference, and one that can't be read as a JSON Schema. The third is firmware's own `word` schema, read again for each word that fails the concept word's JSON Schema on its word types. A schema that compiles is compiled once in the first and the third too.
 
 ## Linked artifacts
 
