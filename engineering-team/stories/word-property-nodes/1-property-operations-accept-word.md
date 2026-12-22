@@ -82,6 +82,6 @@ Each handle takes the instance's assistant key, resolved at runtime.
 None for the code. Story 2 has one for the owner, in the epic.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/word-property-nodes/0001-word-keeps-graph-context-and-writes-refresh-the-lmdb.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
