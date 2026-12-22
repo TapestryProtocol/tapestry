@@ -72,6 +72,26 @@ The answers were identical in all three. The owner's words are nearer the first 
 
 The records and scripts are in the main checkout's `tmp/explorer-nodes-validation/speed/`.
 
+## Implementation evidence
+
+**The measure before Review (ADR `tapestry-explorer-validation/0001` Decision 10), 2026-12-21, on this Mac, no stack touched.** `check-nodes`' JavaScript for all 3,036 words, 100 a call, four full checks, on staging's code (`9aff4d8b6`) and on this branch's, side by side. The word-to-concept lists are the owner's; the rows and the JSON Schemas are stand-ins, word's at its real size. Reads and compiles are counted from outside the code. The script is the main checkout's `tmp/explorer-nodes-validation/speed/measure.js`.
+
+| | Staging's code | This story's |
+|---|---|---|
+| Every word passes word's JSON Schema: first check | 1,450 ms, 323 compiles, 6,713 reads | 305 ms, 67 compiles, 67 reads |
+| Later checks | 1,251 to 1,283 ms, 299 compiles, 6,713 reads | 82 to 97 ms, none, none |
+| Every word fails it: first check | 2,124 ms, 343 compiles, 9,646 reads | 930 ms, 68 compiles, 3,000 reads |
+| Later checks | 1,837 to 1,917 ms, 319 compiles, 9,646 reads | 574 to 627 ms, none, 2,933 reads |
+
+- **Every answer is the same:** in each row pair, all four checks of both builds give one hash.
+- **What still reads and compiles when every word fails** is the older-schema test, which the ADR leaves as it is: one read of firmware's `word` schema for each failing word (2,933), and its one compile. On the owner's instance 93 words of 2,933 failed word's JSON Schema on 2026-12-19, and it runs only for those that fail on their word types.
+- **The suites, 2026-12-21,** each through the safe wrapper with an empty HOME: the four tests that failed pass, and so do all 14 of `check-nodes`' and all 19 of `check-elements`'. 354 suites ran: every one under `test/operations/`, and every other that names what changed. 353 pass. The other, `cli-files-agent-through-cli`, failed its CF18 (a file that grows while it is sent) with ten suites running at once, and passes alone on this code and on the code before it. The full `npm test` runs in CI, never on this Mac.
+- **Criterion 4 is open.** These are the server's JavaScript alone, not the time on the owner's instance.
+
+## Deviations
+
+- **The measure is a new script, `measure.js`, not `bench5.js` with its changes taken out,** as Decision 10 names it. `bench5.js` changes `_check.js`'s text as it loads, to count compiles, and those lines are gone. `measure.js` has the same rows, words and stand-in schemas, counts reads and compiles from outside, and hashes every full check, not the first alone.
+
 ## Linked artifacts
 
 - ADR: [0001-marks-on-the-nodes-tab.md](../../decisions/tapestry-explorer-validation/0001-marks-on-the-nodes-tab.md), Amendment 3 (Decisions 9 and 10), with ADR `tapestry-explorer-read/0007` Amendment 4

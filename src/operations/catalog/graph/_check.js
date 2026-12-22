@@ -13,7 +13,7 @@
  *                          3. the store's entry isn't an object, or the store can't decode it: unchecked, cause
  *                             unreadable-json;
  *                          4. otherwise passes, or fails with a finding for each of ajv's errors.
- *   validatorFor(schema) the compiled validator for a schema, from the cache below: { check } or { problem }. graph
+ *   validatorFor(schema) the compiled validator for a schema, kept as below: { check } or { problem }. graph
  *                        check-reduction-readiness shares it, so its compile and its checks use one entry (story
  *                        node-reduction #1; ADR node-reduction/0001 Decision 4)
  *   findingOf(err, problem, schema, json)  one of ajv's errors, with detail, as a finding: its problem's words beside
@@ -22,15 +22,20 @@
  *                        seconds; else null
  *   FINDING, CHECK       the answer schemas of a finding and of a check
  *
- * One compile per JSON Schema: checkOf takes the compiled validator (_schemas.js's validatorOf with detail) from a cache
- * keyed by the JSON text of the schema readSchema gives. It holds at most CACHE_SIZE texts and drops the one least
- * recently used. It keeps what the compile gave for a schema's exact text, and nothing about any node, so no mark is
- * kept (D57) and a changed schema is a new key. validatorOf reads ajv's errors straight after the call, with no await
- * between, so one validator serves every call.
+ * Each JSON Schema is read once and compiled once (story tapestry-explorer-validation #2; ADR
+ * tapestry-explorer-validation/0001 Amendment 3, Decision 9). checkOf finds the schema and its validator by the json
+ * tag's text, as the graph holds it, with no parse of it; validatorFor finds a validator by the schema's own JSON. Each
+ * holds at most CACHE_SIZE and drops the one least recently used. What is kept is about a JSON Schema's exact text, and
+ * nothing about any word, so no mark is kept (D57) and a changed schema is a new key. Two kinds of json tag are never
+ * kept by their text: an LMDB reference, since what the store holds under its key can change while the tag does not, and
+ * a text that can't be read as a schema, since its problem names the node it was read for. A kept schema serves every
+ * later check, so nothing may change it. validatorOf reads ajv's errors straight after the call, with no await between,
+ * so one validator serves every call.
  *
  * Like the other _*.js modules, it opens nothing when it loads, and its name starts with `_`, so the loader skips it.
  */
 
+const { LMDB_PREFIX } = require('./_fields');
 const { readSchema, validatorOf } = require('./_schemas');
 const { carriedWordSchema } = require('../../../api/firmware/carried');
 
@@ -82,22 +87,38 @@ function findingOf(err, problem, schema, json) {
   return f;
 }
 
-/** How many schema texts the compile cache keeps (Decision 1). */
-const CACHE_SIZE = 32;
-const compiled = new Map();
-/** validatorOf(schema, { detail: true }), once for each JSON text: a hit moves to the end, and past CACHE_SIZE the first goes. */
+/** How many JSON Schemas each of the two maps below keeps (ADR tapestry-explorer-validation/0001 Decision 9). */
+const CACHE_SIZE = 256;
+/** What `map` keeps under `key`, moved to its end as the most recently used; undefined when it keeps nothing. */
+function recall(map, key) {
+  const kept = map.get(key);
+  if (kept !== undefined) { map.delete(key); map.set(key, kept); }
+  return kept;
+}
+/** Keep `made` under `key`; past CACHE_SIZE the least recently used, the first, goes. → made */
+function keep(map, key, made) {
+  map.set(key, made);
+  if (map.size > CACHE_SIZE) map.delete(map.keys().next().value);
+  return made;
+}
+
+/** validatorOf(schema, { detail: true }), once for each schema's JSON. */
+const validators = new Map();
 function validatorFor(schema) {
   const text = JSON.stringify(schema);
-  if (compiled.has(text)) {
-    const v = compiled.get(text);
-    compiled.delete(text);
-    compiled.set(text, v);
-    return v;
-  }
-  const v = validatorOf(schema, { detail: true });
-  compiled.set(text, v);
-  if (compiled.size > CACHE_SIZE) compiled.delete(compiled.keys().next().value);
-  return v;
+  return recall(validators, text) || keep(validators, text, validatorOf(schema, { detail: true }));
+}
+
+/** A json tag's schema and its validator, once for each text: { schema, v }, or readSchema's { problem }, never kept. */
+const byText = new Map();
+function schemaFor(json, label) {
+  const keeps = typeof json === 'string' && !json.startsWith(LMDB_PREFIX);
+  const kept = keeps ? recall(byText, json) : undefined;
+  if (kept) return kept;
+  const { schema, problem } = readSchema(json, label);
+  if (problem) return { problem };
+  const made = { schema, v: validatorFor(schema) };
+  return keeps ? keep(byText, json, made) : made;
 }
 
 /**
@@ -124,9 +145,8 @@ function checkOf(s, concept, stored, opts = {}) {
   const base = { schema: { tapestryKey: s.tapestryKey, name: s.name }, concept: { tapestryKey: concept.tapestryKey, name: concept.name, key: concept.key }, olderWordSchema: false };
   const label = `${concept.name ? `"${concept.name}"` : concept.tapestryKey}'s JSON schema node (${s.tapestryKey})`;
   const unusable = (problem) => ({ ...base, outcome: 'unchecked', cause: 'schema', problem, findings: [] });
-  const read = readSchema(s.json, label);
-  if (read.problem) return unusable(read.problem);
-  const v = validatorFor(read.schema);
+  const { schema, v, problem } = schemaFor(s.json, label);
+  if (problem) return unusable(problem);
   if (v.problem) return unusable(`${label}: ${v.problem}`);
   if (stored.missing) {
     if (opts.noDocument) return { ...base, outcome: 'unchecked', cause: 'no-document', problem: null, findings: [] };
@@ -135,7 +155,7 @@ function checkOf(s, concept, stored, opts = {}) {
   if (!stored.json) return { ...base, outcome: 'unchecked', cause: 'unreadable-json', problem: null, findings: [] };
   const r = v.check(stored.json);
   if (r.fits) return { ...base, outcome: 'passes', cause: null, problem: null, findings: [] };
-  const findings = r.errors.map((e, i) => findingOf(e, r.problems[i], read.schema, stored.json));
+  const findings = r.errors.map((e, i) => findingOf(e, r.problems[i], schema, stored.json));
   return { ...base, outcome: 'fails', cause: null, problem: null, olderWordSchema: isOlderWordSchema(concept, findings, stored.json, opts), findings };
 }
 
