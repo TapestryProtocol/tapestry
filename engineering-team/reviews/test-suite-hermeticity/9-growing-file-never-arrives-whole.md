@@ -191,3 +191,124 @@ Checked and not a finding: the files.js comments name no operation, so CF17 pass
 ## On PASS (same commit)
 - [x] Story `**Status:**` flipped to `Done` in place.
 - [x] Completion detection performed; the result is in the chat, not this file.
+
+## Round 2
+
+**Date:** 2026-12-22
+**Diff:** `git diff c7fbb8aa5 03458dfa1`, after the round-1 review. Four commits:
+- `745358c3c`, tests: CF18 checks that the fault server logged its upload before it waits for the server's report (Non-blocking 2);
+- `1cc2a8111`: the nits, OPERATIONS.md §15's list of re-run runs, the CF6 ledger row (Non-blocking 1), and the story's "Review round 1's findings";
+- `e7b38a417`: the set-aside parallel branch's findings, namely CF18's three later CI failures, two more second attempts in §15 and a CF16 ledger row; the CF6 row is renamed for L15;
+- `03458dfa1`: the failure times in the ledger table, from the job logs, and round 2's gate in the story.
+
+Under `clients/`, only one comment line changes (`files.js:18`). The working tree was clean at `03458dfa1`.
+
+**Story status.** Round 1 set the story to Done. With this round's verdict it goes back to `**Status:** In Progress` in this commit, until a round passes.
+
+## Round 2: quality gates (run by reviewer, not trusted)
+
+Same safe wrapper and the same Linux container as round 1. My new scratch files are `tmp/review9/throwing-preload.js` and `tmp/review9/cf-suite-before-round2.js`, in the worktree.
+
+- [x] **The scoped gate on the tip:** the same 51 suites as round 1, which are also the coordinator's round-2 list.
+
+  `npm run gate:status -- --run 20261222T043120Z-61859-26fc` (record path omitted):
+  `20261222T043120Z-61859-26fc [ste9-review-r2] started 2026-12-22T04:31:20.382Z on 03458dfa — PASS, exit 0, 595 passed, 0 failed, 41 skipped, 51/51 suites`
+  - **`safebin:`** appears 0 times.
+  - **The suites this round touches:**
+    - `operations/cli-files-agent-through-cli` 19 of 19 (CF6 passed this time);
+    - `harness-lint` 85 of 85, which checks the new rows' ids;
+    - `ledger-row-ids` 6 of 6, `rollup-scanners` 33 of 33, `session-start` 32 of 32;
+    - `live-link-checks` 26 of 26 and `ci-test-job` 15 of 15, which read §15;
+    - `harness-stats` 12 of 12, `external-cli` 69 of 69, `mcp-server` 55 of 55.
+- [x] **The new CF18 check, made to fire.** In the Linux container I mounted, over `test/helpers/cliFileBodyChange.js`, a preload that throws when it loads, so CF18's CLI child dies at `--require`:
+  - **the round-2 suite:** CF18 fails at the new check with "the CLI sent the upload of the file that grows; exit 1" and Node's load error. The suite ends in 22 s with 18 of 19.
+  - **the suite as it was at round 1** (`c7fbb8aa5`'s copy, mounted over the suite): it passed CF1 to CF17, then waited on CF18 until I killed it at 77 s.
+
+  That is the coordinator's missing-preload check, reproduced another way, on Linux.
+- [x] **The file suite on Linux at the tip:** 19 of 19, twice.
+- [x] **The coordinator's records reproduce.**
+  - The three gate records read back as the story and the coordinator say, and their logs have no `safebin:`:
+    - `20261222T042151Z-32995-8b23`: FAIL on `1cc2a811`, failed `harness-lint` and `harness-stats`;
+    - `20261222T042536Z-15776-0281` on `e7b38a41`: exit 0, 595 passed, 0 failed, 41 skipped, 51 of 51 suites;
+    - `20261222T042752Z-38550-abcd` on `03458dfa`: exit 0, 168 passed, 5 of 5 suites.
+  - `round2/mutant-bad-preload.log`: CF18 fails at the new check, with `MODULE_NOT_FOUND`, and CF6 is its other failure. `round2/after-tests-{1,2,3}.log` give 19, 18 (CF6) and 19.
+  - `round2/cf6-mac-compare.out`: 60 of 300 refusals lost on the old CLI, 77 of 300 on the fixed one. `round2/cli-old/` is the current `clients/cli/` with the base commit's `files.js` (same SHA-256); nothing else in it differs.
+  - The parallel session's `tmp/cf18/phase3/theirs-{1,2}.log` give 23 of 23 each.
+- [x] **The CI facts, checked against GitHub** (`gh api repos/TapestryProtocol/tapestry/…`).
+  - **The failure table.** Each of its four jobs is `stack-free-part (5)`, failed, in the run and attempt the table names. Each job log's CF18 line is at the time the table gives: 22:37, 02:44, 02:53 and 03:00 UTC.
+  - **The three second attempts §15 adds** were started as §15 says:
+    - 50914815344 by `nousclawds4` at 02:51:22 UTC, which failed;
+    - 50956702079 by `wds4` at 03:02:26, which passed;
+    - 50958823094 by `vcavallo` at 03:14:31, which passed. Its first attempt failed one case of `mcp-server-http` and nothing else (job 157316026749).
+  - **But the workflow's history has three more failed runs that were run again** (Blocking 1).
+- [x] **The copies.** The main checkout's `tmp/review9/` matches the worktree's as it was before this round. Its `tmp/cf18-probe/` matches too, apart from:
+  - the wrapper, which is repointed on purpose and refuses to run without its stubs;
+  - two records-gate files made after the copy, which no record cites.
+- [x] **`git diff --check c7fbb8aa5 03458dfa1`:** clean.
+- [x] **`bash scripts/harness-lint.sh`** on this commit's tree, run before the commit was made: `harness-lint: clean (0 violations)`.
+- [ ] **AC5** still waits on the pull request's own CI run.
+
+## Round 2: each round-1 finding
+
+| Round 1 | What answers it | Checked by |
+|---|---|---|
+| Non-blocking 1: CF6's race | Ledger row `2026-12-22-cf6-refusal-lost-to-reset`, open, with its fix left for a story of its own | Its figures, against my Linux probe and the coordinator's Mac log. Its "32 of 300" is the parallel session's, credited to it, with no saved output; that session's review says so |
+| Non-blocking 2: CF18's unbounded wait | After `cli()` returns, CF18 checks the fault server's log for this case's upload (`test/operations/cli-files-agent-through-cli.test.js:1352–1353`, `:1361`) | The throwing-preload runs above: it now fails in 22 s, where before it waited until killed |
+| Non-blocking 3: the copies | Copied | `diff -rq` |
+| Non-blocking 4: §15's list of re-run runs | Rewritten with three more runs | GitHub's run history: still incomplete (Blocking 1) |
+| Nit 1: the cause stated too generally | §15, the ledger row's title and cause, the story's Background, the epic | Reading each against round 1's read-stream check. The ledger row's added sentence, that a file which grew earlier is caught by the read crossing the checked size, unsent, is what that check showed |
+| Nit 2: `files.js:18` | "exactly as many bytes as it held when checked" | The diff |
+
+**The new check, read.**
+- It counts the matching requests in the log before and after `cli()`, so each of CF18's two cases needs a request of its own.
+- The fault server logs a request when its headers are parsed. The CLI sends its headers with its first chunk, long before it exits, so a CLI that sent the upload is logged by the time `cli()` returns.
+- The CLI's exit closes that request, so `ended` then settles.
+- It adds no wait and no clock.
+
+**The parallel branch's findings are taken in.** That branch's review (`48bf701a6`) asked, in its Blocking 1, for the four-failure table, and its Harness friction asked for the later second attempts. Its Outcome says the owner chose this branch. All of that is here. Its Non-blocking 1 concerns a helper this branch doesn't have, and its Non-blocking 2 concerns a count this branch's code already gets right (round 1, AC3).
+
+## Round 2: findings
+
+### Blocking
+
+1. **`OPERATIONS.md:1200` says "Six failed runs were run again"; nine were.**
+   - **The evidence.** The test workflow's history holds 765 runs (`gh api repos/TapestryProtocol/tapestry/actions/workflows/test.yml/runs`, every run whose `run_attempt` is above 1). It has three more failed runs run again, none named in §15. Each first attempt failed in `stack-free-part (1)`, and `aburra16` started each second attempt:
+     - **run 48679453366,** PR #334 (`A10.66-firmware-set-links`), 2026-12-11. It failed `no-password-on-a-shell-command-line`, two AC-2 cases. Its second attempt, at 00:43 UTC, was cancelled.
+     - **run 49133281188,** PR #451 (`A11.19-search-and-results`), 2026-12-13. It failed NP11b. Its second attempt, at 16:27 UTC, passed.
+     - **run 50557429264,** PR #510 (`feat/mcp-server-writes`), 2026-12-20. It failed NP11b. Its second attempt, at 00:28 UTC, passed.
+   - **Why it blocks:**
+     - The line is new in this round, and it answers round 1's Non-blocking 4.
+     - It states a total and who started each second attempt. One API call disproves both.
+     - It is the record of how often §15's rule was broken. The two NP11b runs show NP11b failing on CI, and turned green by a second attempt, a week before the 2026-12-21 failure that §15's NP11b bullet names. That is what §15's no-retry policy exists to stop.
+   - **Asked change:**
+     - name all nine runs, with the three above and their account, and correct the count and the sentence about who started them; or say plainly which period the list covers;
+     - bring the story's Deviations line (`9-growing-file-never-arrives-whole.md:81`) into line with it.
+
+     Optional: add the two earlier NP11b failures to that flake's ledger row, `2026-12-21-np11b-profile-dropped-under-load`.
+
+### Non-blocking
+
+1. **The `mcp-server-http` failure that §15 now names has no ledger row.**
+   - Run 50958823094's first attempt failed one case, "L2: every POST body is capped: 16 KiB on the OAuth routes, 1 MiB on /mcp (H2)" (job 157316026749). Its second attempt passed at the same commit.
+   - §15 says every flake found gets a ledger row. No row or OPEN.md line names this one. It isn't this story's flake.
+   - **Asked:** a row for it, or the owner's word that it needs none.
+2. **The CF16 row's ranges** (`ledger/2026-12-22-cf16-download-memory-near-cap.md:13–15`) are slightly off.
+   - **"Story #9's runs: 119 to 148 MiB."** The cited logs give 118.6 to 143.5 MiB of peak RSS, or 119.0 to 143.7 of max RSS. No story #9 log reaches 148; the highest, 146.6, is in `phase3/before-1.log` and `before-3.log`, which the row doesn't cite.
+   - **The CI and Linux ranges** ("110 to 116", "105 to 107") are max RSS, rounded. Their peak RSS is 108.9 to 114.3 and 104.7 to 105.3, while the list's heading says peak RSS.
+   - The row's conclusion doesn't change. Optional: correct the numbers or the label.
+3. **The CF6 row's wording** (`ledger/2026-12-22-cf6-refusal-lost-to-reset.md`):
+   - **"About the same rate before and after #9"** (`:15`). On Linux the losses halved, 47 to 22 of 300, and on the Mac they rose, 60 to 77. The numbers are given, and "not caused by #9" holds, because neither change is consistent. Optional: say that instead.
+   - **CF10's modes, "not measured"** (`:21`). CF10 sends `wrong-ct-415` and `proxy-413-html` a 5-byte file. With #9's CLI the whole request goes out in one write, after the CLI's last read, and before #9 the 5 bytes went out with the headers. Either way the server can't answer before the CLI's last write, so these modes likely can't hit the race. Optional: say so, so the next story doesn't chase them.
+4. **My two files from this round aren't in the main checkout's copy yet:** `tmp/review9/throwing-preload.js` and `cf-suite-before-round2.js`. Copy them with the rest when the worktree goes.
+
+### Harness friction
+1. **Two sessions wrote story `test-suite-hermeticity` #9 for the same red check at once.** Each wrote its own ledger row and the same fix, and only the second branch's review caught it. That is the second such collision in a day, after CI17g. I found no ledger row on duplicate work on a shared red check; `2026-09-22-parallel-books-no-shared-line-recheck` is the nearest, and it is about two books' designs. It warrants a `meta` row.
+
+## Round 2: verdict
+
+- **Round 1's findings are answered,** and the new CF18 check does what it says. It turns a hang into a failure within seconds, without a clock.
+- **The code is unchanged** apart from a comment, and the gate is clean on the tip.
+- **One records line blocks.** §15's count of failed runs run again misses three, two of them NP11b failures turned green by a second attempt. It is a short fix, and nothing else needs to change for this story.
+- **The story goes back to In Progress** until a round passes.
+
+**CHANGES_REQUESTED**
