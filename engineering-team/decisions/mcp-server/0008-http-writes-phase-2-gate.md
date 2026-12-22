@@ -1,0 +1,77 @@
+# ADR 0008: Phase 2 writes gate over HTTP in the MCP server
+
+**Status:** Proposed. Merging the pull request that holds this record does not accept it; the maintainers accept it in a change of its own.
+**Date:** 2026-12-22
+**Story:** `engineering-team/stories/mcp-server/8-mcp-server-http-writes-phase-2-gate.md`
+
+## Context
+
+Proposed ADR `mcp-server/0007` enabled opt-in additive phase-1 writes over HTTP (`graph create-element` without `tolerate`, `graph add-relationship`, `graph create-concept`), leaving phase-2 writes (`graph update-node`, `graph add-to-concept`, `graph add-property`, `graph update-property`) refused at startup.
+
+Unlike phase 1, phase-2 writes change existing nodes, concept memberships, and concept schemas. Enabling phase 2 over HTTP requires:
+
+1. A separate off-by-default server setting (`TAPESTRY_MCP_HTTP_PHASE_2=on`) so turning on phase 1 never turns on phase 2.
+2. Separate plain-language user approval (`mcp:write:phase-2`) warning that the assistant may change existing notes, with no silent upgrade for reading or phase-1 grants.
+3. Automated gate tests verifying all five phase-2 gate criteria:
+   - Gate 1: every phase-2 write keeps the earlier value (`was`) and each of the four writes can be restored from its change record.
+   - Gate 2: every write names assistant, approval, and time in the owner-readable audit log (`changeId` linked to `graph history`).
+   - Gate 3: phase 2 is approved separately from phase 1 on a plain-language screen saying it may change notes, and a phase-1 grant never gains phase 2 without a new approval.
+   - Gate 4: revoking stops phase-2 writes at once, with a per-grant write rate limit.
+   - Gate 5: a misbehaving assistant cannot exceed phase 2, tested with firmware safety ON and OFF across every input of all four operations.
+
+**Orientation.** No concept definitions change; the Concept Graph API was not consulted.
+
+## Options considered
+
+### 1. Server activation switch for HTTP phase 2
+
+- **Option 1A (chosen):** Require BOTH `TAPESTRY_MCP_WRITES=phase-2` AND a dedicated off-by-default switch `TAPESTRY_MCP_HTTP_PHASE_2=on` (default `off`/unset) to start HTTP mode with phase 2. Setting `TAPESTRY_MCP_WRITES=phase-2` alone over HTTP continues to stop the server at startup (exit 2), and setting `TAPESTRY_MCP_HTTP_PHASE_2=on` with `TAPESTRY_MCP_WRITES` set to `off` or `phase-1` stops at startup rather than silently enabling writes.
+- **Option 1B:** Allow `TAPESTRY_MCP_WRITES=phase-2` alone over HTTP. Rejected because phase 2 needs an explicit second gate distinct from `phase-1`, and existing startup checks pin that `TAPESTRY_MCP_WRITES=phase-2` alone stays refused over HTTP.
+
+### 2. Per-grant phase-2 approval and scope hierarchy
+
+- **Option 2A (chosen):** Advertise `mcp:write:phase-2` in PRM and AS metadata only when HTTP phase 2 is enabled. On the consent screen, present reading as base access, an unchecked phase-1 checkbox (`#allow-writes`), and a separate unchecked phase-2 checkbox (`#allow-phase-2`) in plain language warning that it may change existing notes. Bind `approved_writes` (`'off'`, `'phase-1'`, or `'phase-2'`) and exact plain-language `contentByMode[mode]` inside the signed NIP-98 approval. Enforce `serverPolicy ∩ grantWrites ∩ tokenScopes` on `initialize`, `tools/list`, and `tools/call`:
+  - `off` grant -> reads only;
+  - `phase-1` grant -> reads + 3 phase-1 writes (never phase-2 writes, cannot widen on refresh);
+  - `phase-2` grant -> reads + 3 phase-1 writes + 4 phase-2 writes (may narrow to `phase-1` or read-only on refresh).
+
+### 3. Input restrictions and Gate 1 / Gate 5 boundaries
+
+- **Input restrictions (`HTTP_DISALLOWED_INPUTS`):**
+  - Keep `tolerate` refused on `graph create-element` (inherited from phase 1).
+  - Refuse `acceptBreaking` on `graph update-node` (`code: 'input-not-allowed'`, omitted from `inputSchema`) so a remote assistant can never force load-bearing firmware breakage even if the instance's firmware safety switch is temporarily off.
+- **Gate 1 restore paths from `was` records:**
+  - `graph update-node` (`node-renamed`, `field-changed` with `was`/`now`): restored directly from `was` via `graph update-node`.
+  - `graph update-property` (`property-changed` with `was: { schema, required }`): restored directly from `was` via `graph update-property`.
+  - `graph add-to-concept` (`membership-added` naming `concept`, `word-types-changed` with `was`/`now`): restored from the recorded `concept` and `node` via the instance's `graph remove-from-concept` (an admin/owner CLI operation; never offered over MCP because deletes/removals are permanently excluded).
+  - `graph add-property` (`schema-changed` with complete prior JSON Schema in `was`): restored from `schema-changed.was` via the instance's `graph set-schema` (an admin/owner CLI operation; never offered over MCP).
+  - No single-change undo operation exists in the instance catalog yet; `lifecycle restore` restores a whole backup. Automated Gate 1 demonstrates restoring all four writes from their recorded change entries.
+- **Gate 5 firmware boundaries (OPEN for owner ruling):**
+  - With firmware safety ON (default): `graph add-property` and `graph update-property` on firmware concepts are refused (`firmware-concept`), and renaming or editing firmware's own sections on firmware elements is refused (`firmware-node`). However, `graph add-to-concept` succeeds on firmware elements and firmware concept headers with `kept: 'beside'` (writing an owner section in `tapestryOwnSections` and adding a `HAS_ELEMENT` link from the target concept's superset), and `graph update-node` can then edit that owner section beside the firmware node.
+  - With firmware safety OFF (`PUT /api/firmware-safety` `{ on: false }`): because `_firmwareSafety.js` opens firmware locks instance-wide for all admins and `tapestry-mcp` runs as an admin key, `graph add-property`, `graph update-property`, and non-load-bearing `graph update-node` succeed against firmware concepts and elements over MCP (while load-bearing relationship-type edits remain refused `load-bearing` because MCP blocks `acceptBreaking`).
+  - Gate 5 stays **open** until the owner decides both questions below.
+
+## Decision
+
+We adopt **Options 1A, 2A, and 3**:
+
+1. **`clients/mcp/src/phases.js`, `config.js`:** Add `HTTP_WRITE_PHASES['phase-2']` (HTTP phase 1 + `graph update-node`, `graph add-to-concept`, `graph add-property`, `graph update-property`), `HTTP_PHASE_2_DISALLOWED_INPUTS` (`graph create-element`: `['tolerate']`, `graph update-node`: `['acceptBreaking']`), and `resolveHttpPhase2Flag(env.TAPESTRY_MCP_HTTP_PHASE_2)` (default `off`).
+2. **`clients/mcp/src/oauth/metadata.js`, `consent.js`, `router.js`, `tokens.js`, `server.js`, `http.js`, `grants.js`:** Support `mcp:write:phase-2` and `'phase-2'` approvals cleanly alongside `'off'` and `'phase-1'`, with separate unchecked consent checkboxes in plain words and strict per-grant enforcement + write audit + per-grant write rate limits.
+3. **`test/mcp-server-http.test.js`:** Add `P2_OFF` and named automated tests `GATE1` through `GATE5`.
+
+## Decisions for the owner
+
+1. **Gate 5 open question A (firmware safety ON):** Does allowing a remote phase-2 assistant to attach an owner section (`tapestryOwnSections` + `HAS_ELEMENT`) beside a firmware node or firmware concept header via `graph add-to-concept` and edit that section via `graph update-node` count as touching the core, or is it allowed by design?
+2. **Gate 5 open question B (firmware safety OFF):** When the owner temporarily turns firmware safety off on the instance, should HTTP MCP phase 2 remain locked against firmware targets (requiring instance-side per-caller safety or MCP-side checks), or is instance-wide safety sufficient alongside MCP blocking `acceptBreaking`?
+3. **Gate 5 open question C (`tolerate` on phase-2 writes):** Should `tolerate` on `graph update-node` and `graph add-to-concept` also be refused over HTTP (as it is on `graph create-element`), or left open?
+4. **Activation rule:** Keep `TAPESTRY_MCP_HTTP_PHASE_2=off` by default on `staging` until the phase-1 real run is clean, Gate 5's open questions are settled, and backups exist before phase 2 touches a real person's notes.
+
+## Consequences
+
+- **What this enables:** Phase 2 over HTTP is implemented behind an explicit off-by-default setting and covered by named automated gate tests (`GATE1`–`GATE5`) plus `P2_OFF`.
+- **What this constrains:** Default HTTP deployments remain read-only (`off`), phase-1 deployments never expose phase-2 tools, and `TAPESTRY_MCP_WRITES=phase-2` without `TAPESTRY_MCP_HTTP_PHASE_2=on` still stops at startup.
+- **New debt and stopgaps:**
+  - **Stopgap — two-switch activation (`TAPESTRY_MCP_WRITES=phase-2` + `TAPESTRY_MCP_HTTP_PHASE_2=on`):** Keeps phase 2 explicitly gated until the owner accepts this ADR and closes Gate 5; can be collapsed once phase 2 graduates.
+  - **Stopgap — owner CLI restore for `add-to-concept` and `add-property`:** Until the instance adds a dedicated single-change undo operation, restoring those two writes uses `graph remove-from-concept` and `graph set-schema` driven from the `GraphChange` `was` record.
+  - **Stopgap — client-side `acceptBreaking` refusal:** Replaced if the instance distinguishes owner vs remote-assistant write permissions directly.
+- **Firmware reinstall required?** No.
