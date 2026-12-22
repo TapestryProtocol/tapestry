@@ -205,3 +205,35 @@ None.
 **PASS**
 
 Not covered: the full `npm test`, which CI runs, and anything on either instance, which is story 2.
+
+---
+
+## Round 3
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-22
+**Scope:** `git diff 1d1b96aa0..01590fa64`: round 2's four small points, which the owner asked to have fixed before the pull request
+
+### Round 2's four findings
+
+| Finding | Result | Proof |
+|---|---|---|
+| 1, the BIBLE's sentence and the comment | **Fixed** | Both now name `remove-property` as the exception, with `set-schema` as its retry. Round 2 saw both on the real Neo4j |
+| 2, no test for an old and a new property joining together | **Fixed** | PR13's new case. With the wrong rule from round 2 put in, it fails and the other 37 pass |
+| 3, the ADR's known limits | **Fixed** | The two neighbouring sets are named. `graph link-set`, tried both ways, refuses each with `properties-set`. The null slug is now said of the *property* concept's superset too, and `set-schema` with the same JSON Schema puts all of them right |
+| 4, the test helper's cap | **Fixed** | It asks for up to 10,000 entries, as the other suites do |
+
+### Quality gates (run by the reviewer)
+
+- [ ] `npm test`: **not run**, by rule, as in earlier rounds. So there is no gate:status line to quote. CI runs it on the pull request.
+- [x] `property-refresh-after-write` 38 passed, `word-property-operations` 25 passed, 0 failed.
+- [x] The four `import/file-rebuild` suites, which use the same helper, pass.
+- [x] The 47 suites that read the BIBLE pass, but for `router-stream-limit-on-connect`, which fails the same 3 tests on staging alone.
+- [x] `scripts/harness-lint.sh` is clean.
+- [x] Under `src/` this round changes one comment and no code, so round 2's run on a real Neo4j still stands.
+
+### Findings
+None.
+
+### Verdict
+**PASS**
