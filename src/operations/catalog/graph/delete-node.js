@@ -15,6 +15,10 @@
  * dryRun (story tapestry-explorer-change #1, ADR tapestry-explorer-change/0001): the same steps with no lock and no
  * delete, answering would-delete with what the delete would take, or blocked, with the reason, where it would refuse
  * holds-elements. Every other refusal is the same with it as without.
+ *
+ * A load-bearing delete (story firmware-safety-switch #4, ADR firmware-safety-switch/0004 § 1a): its refusal names its
+ * case, `loadBearing: 'relationship-type'`, and accepted with acceptBreaking, its would-delete and deleted answers say
+ * so.
  */
 
 const { refusal } = require('../../refusal');
@@ -166,6 +170,7 @@ module.exports = {
         deletion: DELETION,
         reasons: { type: 'array', items: REASON, description: 'What is in its way, for a dry run that answers blocked; else empty' },
         firmware: Removal.FIRMWARE,
+        loadBearing: FS.LOAD_BEARING_ANSWER,
         note: { type: 'string', description: 'In words: what went, and what stays' },
         change: CHANGE_ENTRY,
       },
@@ -209,9 +214,10 @@ module.exports = {
     if (file && FS.firmwareLocked()) {
       throw FS.lockRefusal(FIRMWARE_NODE.code, `${labelOf(facts)} is one of firmware's own elements, which the installed-firmware list (${file}) names: a firmware reinstall would make it again, so it changes in firmware's definition, through lifecycle seed-firmware, never here. Nothing changed.`, { input: 'node' });
     }
-    if (file && inputs.acceptBreaking !== true) {
-      const type = await FS.kernelType(read, key, headers.map((h) => h.uuid));
-      if (type) throw FS.loadBearing(`${labelOf(facts)} is one of the relationship types firmware's code names, ${type.slug}: without it, the graph no longer declares that type until the next firmware install puts it back.`);
+    const type = file ? await FS.kernelType(read, key, headers.map((h) => h.uuid)) : null;
+    const loadBearing = type ? FS.CASES.relationshipType : null;
+    if (type && inputs.acceptBreaking !== true) {
+      throw FS.loadBearing(`${labelOf(facts)} is one of the relationship types firmware's code names, ${type.slug}: without it, the graph no longer declares that type until the next firmware install puts it back.`, { loadBearing });
     }
     if (!conceptKeys.length) {
       throw refusal(NOT_AN_ELEMENT.code, `${labelOf(facts)} is an element of no concept: no concept's class thread reaches it, as for a tag, so it is no element to delete here (design D9). Nothing changed. raw delete-node (to come) is the owner's way to remove any node.`, { input: 'node' });
@@ -246,7 +252,7 @@ module.exports = {
     );
     if (seen.size > CAP) throw tooMany(seen.size);
     const answered = removed.map(({ inside, ...r }) => r);
-    if (dryRun) return wouldDelete(facts, n, conceptsWere, answered, tags.length, !!file);
+    if (dryRun) return wouldDelete(facts, n, conceptsWere, answered, tags.length, !!file, loadBearing);
 
     // 8. The delete (Decision 10): each of its own tags, then it. The counts must be what was read.
     let nodesDeleted = 0;
@@ -273,7 +279,7 @@ module.exports = {
     // Firmware's own, let through by firmware safety off (ADR firmware-safety-switch/0002 § 5).
     if (file) notes.push(FS.FIRMWARE_NOTE);
     return {
-      data: { outcome: 'deleted', node: answerNode(facts), concepts: conceptsWere, relationships: answered, tags: tags.length, letterRemains, cacheRemains, deletion: null, reasons: [], firmware: !!file, note: notes.join(' ') },
+      data: { outcome: 'deleted', node: answerNode(facts), concepts: conceptsWere, relationships: answered, tags: tags.length, letterRemains, cacheRemains, deletion: null, reasons: [], firmware: !!file, ...(loadBearing ? { loadBearing } : {}), note: notes.join(' ') },
       changes,
     };
   },
@@ -346,9 +352,10 @@ function blockedOf(facts, node, conceptKeys, byKey, below, firmware) {
 /**
  * A dry run's answer where the delete would go: step 9's sentences, in "would" form (ADR tapestry-explorer-change/0001
  * Decision 4), FIRMWARE_NOTE aside, which a real delete alone says. `firmware` says the node is one of firmware's own
- * (ADR firmware-safety-switch/0003 § 6).
+ * (ADR firmware-safety-switch/0003 § 6); `loadBearing` is the case acceptBreaking accepted, or null (ADR
+ * firmware-safety-switch/0004 § 1a).
  */
-function wouldDelete(facts, node, concepts, relationships, tags, firmware) {
+function wouldDelete(facts, node, concepts, relationships, tags, firmware, loadBearing) {
   const { letterRemains, cacheRemains } = remainsOf(facts, node);
   const key = facts.key;
   const notes = [`Nothing changed: a dry run. The same call without dryRun deletes ${labelOf(facts)}, with ${count(relationships.length)} relationship${relationships.length === 1 ? '' : 's'} and ${count(tags)} tag${tags === 1 ? '' : 's'}.`];
@@ -357,7 +364,7 @@ function wouldDelete(facts, node, concepts, relationships, tags, firmware) {
   if (cacheRemains) notes.push(`The store would keep the cached copy of its JSON under its tapestryKey, which its JSON page and GET /api/tapestry-key/${key} may still show until cache rebuild (to come) drops it.`);
   notes.push(`Its change entry would keep the whole node, which graph history would find by ${key}.`);
   return {
-    data: { outcome: 'would-delete', node: answerNode(facts), concepts, relationships, tags, letterRemains, cacheRemains, deletion: null, reasons: [], firmware, note: notes.join(' ') },
+    data: { outcome: 'would-delete', node: answerNode(facts), concepts, relationships, tags, letterRemains, cacheRemains, deletion: null, reasons: [], firmware, ...(loadBearing ? { loadBearing } : {}), note: notes.join(' ') },
     changes: [],
   };
 }

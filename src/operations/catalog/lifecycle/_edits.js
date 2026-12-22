@@ -22,13 +22,13 @@
  * Amendment 2). Every change kind the graph catalog records is classed in
  * test/operations/lifecycle/firmware-edits.test.js's KINDS.
  *
- *   readFirmwareEdits(read, { first })  read is (cypher, params) → rows. Reads the state and plan seed-firmware would
- *                                       read, then the change entries that name a kept node or relationship's end.
- *                                       No assistant key, firmware that can't be read, no installed-firmware graph or
- *                                       a held address answers no edits. A read that fails rejects. Writes nothing and
- *                                       takes no lock.
- *   editsOf(plan, state, entries, { first })  the counting rules, pure: entries are rows { id, at, byRole, byPubkey,
- *                                       operation, changes } with changes as the entry's JSON text.
+ *   readFirmwareEdits(read, { first, every, detail })  read is (cypher, params) → rows. Reads the state and plan
+ *                                       seed-firmware would read, then the change entries that name a kept node or
+ *                                       relationship's end. No assistant key, firmware that can't be read, no
+ *                                       installed-firmware graph or a held address answers no edits. A read that fails
+ *                                       rejects. Writes nothing and takes no lock.
+ *   editsOf(plan, state, entries, { first, every, detail })  the counting rules, pure: entries are rows { id, at,
+ *                                       byRole, byPubkey, operation, changes } with changes as the entry's JSON text.
  *   → { count, nodes, relationships, first, more }: first holds up to `first` items (20 when not given), nodes by
  *     address, then relationships by type, from and to:
  *       { kind: 'node', address, tapestryKey, name, differs: <plan's parts>, last }
@@ -36,6 +36,15 @@
  *         differs: 'missing' | 'properties', last }
  *     last is the latest entry that counted the item: { at, by: { role, pubkey }, operation, entry }, pubkey null for
  *     the instance's own writes, as the change history gives it.
+ *
+ * What lifecycle firmware-edits asks for besides (story firmware-safety-switch #4, ADR firmware-safety-switch/0004
+ * § 3a and Implementation notes "Server"; Amendment 1 item 1). The reinstall route asks for neither, so its answer stays
+ * as story 1 set it:
+ *   every: true    every item, first aside.
+ *   detail: true   each relationship end gains its name, from the state; `from` gains its concept, { tapestryKey, name }
+ *                  of the concept whose class thread holds it as one of its sets or as its superset, by the plan's
+ *                  roles (a firmware set is one of its own concept's sets, never the concept set's, whose superset
+ *                  holds it as an element), or null; and the answer gains wouldAdd, how many nodes the plan adds.
  *
  * Its name starts with `_`, so the loader skips it. It requires nothing when it loads.
  */
@@ -57,7 +66,9 @@ const ENTRIES = `MATCH (c:GraphChange)
 WHERE c.operation STARTS WITH 'graph ' AND size([k IN coalesce(c.keys, []) WHERE k IN $keys]) > 0
 RETURN c.tapestryKey AS id, c.at AS at, c.byRole AS byRole, c.byPubkey AS byPubkey, c.operation AS operation, c.changes AS changes`;
 
-const none = () => ({ count: 0, nodes: 0, relationships: 0, first: [], more: 0 });
+const none = (detail) => ({ count: 0, nodes: 0, relationships: 0, first: [], more: 0, ...(detail ? { wouldAdd: 0 } : {}) });
+// The roles of a node a concept's class thread holds as one of its sets or as its superset (Amendment 1 item 1).
+const SET_ROLES = new Set(['set', 'superset']);
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const isText = (x) => typeof x === 'string' && x !== '';
 const relKey = (type, from, to) => `${type}\u0000${from}\u0000${to}`;
@@ -95,6 +106,30 @@ function candidatesOf(plan, state) {
   return { nodes, rels, trees };
 }
 
+/**
+ * detail's ends: from → { address, tapestryKey, name, concept }, to → { address, tapestryKey, name }. A name is the
+ * node's in the state; a concept is its header's tapestryKey and name, from the plan's node at the end's address, a set
+ * or superset of that concept, or null.
+ */
+function endsOf(plan, state) {
+  const byAddress = new Map();
+  const headers = new Map(); // concept slug → its header's plan node
+  for (const n of plan.nodes || []) {
+    if (isText(n.address)) byAddress.set(n.address, n);
+    if (n.role === 'conceptHeader' && isText(n.concept)) headers.set(n.concept, n);
+  }
+  const nameAt = (address) => { const at = nodeAt(state, address); return at && at.name !== undefined ? at.name : null; };
+  const conceptOf = (address) => {
+    const n = byAddress.get(address);
+    const h = n && SET_ROLES.has(n.role) ? headers.get(n.concept) : null;
+    return h && isText(h.tapestryKey) ? { tapestryKey: h.tapestryKey, name: nameAt(h.address) } : null;
+  };
+  return {
+    from: (end) => ({ ...end, name: nameAt(end.address), concept: conceptOf(end.address) }),
+    to: (end) => ({ ...end, name: nameAt(end.address) }),
+  };
+}
+
 /** An entry's changes, or null when they can't be read. */
 function changesOf(e) {
   if (Array.isArray(e.changes)) return e.changes;
@@ -111,7 +146,7 @@ function lastOf(e) {
   return { at: e.at, by: { role, pubkey: role === 'local' ? null : (e.byPubkey || null) }, operation: e.operation, entry: e.id };
 }
 
-function editsOf(plan, state, entries, { first = FIRST } = {}) {
+function editsOf(plan, state, entries, { first = FIRST, every = false, detail = false } = {}) {
   const { nodes, rels, trees } = candidatesOf(plan || {}, state || {});
   const latest = new Map(); // node key, or relationship key → the latest entry that counted it
   const count = (k, e) => {
@@ -148,43 +183,46 @@ function editsOf(plan, state, entries, { first = FIRST } = {}) {
   }
   nodeItems.sort((a, b) => byText(a.address, b.address));
   const relItems = [];
+  const ends = detail === true ? endsOf(plan || {}, state || {}) : null;
   for (const [k, x] of rels) {
     const e = latest.get(`r\u0000${k}`);
     if (!e) continue;
-    relItems.push({ kind: 'relationship', type: x.r.type, from: x.from, to: x.to, differs: x.r.missing ? 'missing' : 'properties', last: lastOf(e) });
+    relItems.push({ kind: 'relationship', type: x.r.type, from: ends ? ends.from(x.from) : x.from, to: ends ? ends.to(x.to) : x.to, differs: x.r.missing ? 'missing' : 'properties', last: lastOf(e) });
   }
   relItems.sort((a, b) => byText(a.type, b.type) || byText(a.from.address, b.from.address) || byText(a.to.address, b.to.address));
 
   const all = [...nodeItems, ...relItems];
-  const shown = all.slice(0, Number.isInteger(first) && first >= 0 ? first : FIRST);
-  return { count: all.length, nodes: nodeItems.length, relationships: relItems.length, first: shown, more: all.length - shown.length };
+  const shown = every === true ? all : all.slice(0, Number.isInteger(first) && first >= 0 ? first : FIRST);
+  const answer = { count: all.length, nodes: nodeItems.length, relationships: relItems.length, first: shown, more: all.length - shown.length };
+  // wouldAdd: the nodes a seed-firmware run would put back (ADR firmware-safety-switch/0004 § 4a).
+  return detail === true ? { ...answer, wouldAdd: ((plan && plan.nodes) || []).filter((n) => n && n.outcome === 'added').length } : answer;
 }
 
-async function readFirmwareEdits(read, { first = FIRST } = {}) {
+async function readFirmwareEdits(read, { first = FIRST, every = false, detail = false } = {}) {
   const ask = typeof read === 'function' ? read : (cypher, params) => require('../../graph').read(cypher, params);
   const ta = require('../graph/_concepts').assistant();
-  if (!ta) return none();
+  if (!ta) return none(detail);
   const { buildTarget } = require('../../../firmware/target');
   const target = buildTarget({ dir: require('../../../api/normalize/firmware').firmwareDir(), ta });
-  if (target.problems.length) return none();
+  if (target.problems.length) return none(detail);
   const S = require('./_seed');
   const state = await S.readState(ask, target);
   // No installed-firmware graph: nothing was recorded to keep an edit against, and the reinstall runs as it did.
-  if (state.held || !state.last) return none();
+  if (state.held || !state.last) return none(detail);
   let plan;
   try {
     plan = S.plan(target, state);
   } catch (err) {
-    if (err && err.code === S.ADDRESS_HELD.code) return none();
+    if (err && err.code === S.ADDRESS_HELD.code) return none(detail);
     throw err;
   }
   const { nodes, rels, trees } = candidatesOf(plan, state);
   // A property write's entry names the header, not the tree graph it rewrote: ask for the header too.
   const keys = new Set([...nodes.keys(), ...trees.keys()]);
   for (const x of rels.values()) { keys.add(x.from.tapestryKey); keys.add(x.to.tapestryKey); }
-  if (!keys.size) return none();
+  if (!keys.size) return detail === true ? editsOf(plan, state, [], { detail }) : none();
   const entries = await ask(ENTRIES, { keys: [...keys].sort() });
-  return editsOf(plan, state, entries, { first });
+  return editsOf(plan, state, entries, { first, every, detail });
 }
 
 module.exports = { readFirmwareEdits, editsOf };
