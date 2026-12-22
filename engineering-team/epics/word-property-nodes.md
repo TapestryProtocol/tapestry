@@ -1,7 +1,7 @@
 # Epic: Give *word* its property nodes
 
 **Created:** 2026-12-22
-**Status:** Active
+**Status:** Done
 **Book:** `engineering-team/audits/word-property-nodes/book.md` (acceptance frame)
 **Source:** the owner, 2026-12-22: "Let's start a child session so we can fix word, first in david.tapestry.ninja, then in staging." Then, of three ways to do it, the small code change: "Plan the code change."
 **Related:** `node-reduction-verdict`. Its tab found the fault, and its story 2 (creating Atoms) needs these property nodes first.
@@ -15,8 +15,9 @@ The JSON Schema of the concept *word* judges every word. On david.tapestry.ninja
 
 `stories/word-property-nodes/`, numbered within this epic from 1.
 
-1. **The property operations accept *word*, and the Tapestry LMDB keeps up.** Code. Approved 2026-12-22.
-2. **Fix *word* on david.tapestry.ninja, then on staging.** No code. Planned once story 1 is on staging. One question for the owner: does the staging write also drop the old list that limits `wordTypes`? Because of that list, "Rover" fails *word*'s JSON Schema there for "goldenRetriever".
+1. **The property operations accept *word*, and the Tapestry LMDB keeps up.** Code. Done, on staging 2026-12-22 (TapestryProtocol/tapestry#594).
+2. **Fix *word* on david.tapestry.ninja.** No code. Done 2026-12-22.
+3. **Fix *word* on staging.** No code. Done 2026-12-22. The write also took out the old list that limited `wordTypes`: "Drop the list".
 
 ## ADRs
 

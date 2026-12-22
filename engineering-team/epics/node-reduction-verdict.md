@@ -31,7 +31,7 @@ A word is reduced when all three hold:
 `stories/node-reduction-verdict/`, numbered within this epic from 1.
 
 1. **Can this word be reduced?** Approved 2026-12-21, as the check only.
-2. **Create a word's Atoms, value nodes and edges.** Next, at the owner's word (2026-12-21), and not planned yet. It strips nothing. It needs first: property nodes for *word*, a concept for Atoms, and a rule for a value node's key (the handoff's Q7).
+2. **Create a word's Atoms, value nodes and edges.** Next, at the owner's word (2026-12-21), and not planned yet. It strips nothing. It needs first: property nodes for *word* (on david.tapestry.ninja and staging since 2026-12-22, book `word-property-nodes`), a concept for Atoms, and a rule for a value node's key (the handoff's Q7).
 
 ## ADRs
 
