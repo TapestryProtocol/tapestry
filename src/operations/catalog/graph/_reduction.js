@@ -1,7 +1,7 @@
 'use strict';
 /**
  * What graph check-reduction-readiness judges about a word's own data and about property trees (story
- * node-reduction-verdict #1; ADR node-reduction-verdict/0001 Decisions 2 to 5, Amendment 1).
+ * node-reduction-verdict #1; ADR node-reduction-verdict/0001 Decisions 2 to 5, Amendments 1 and 2).
  *
  * The graph gives nodes, labels and edges; every value comes from Tapestry JSON, a property node's own field name and
  * type included. _properties.js reads the same trees for the property writes, from json tags and with whole
@@ -13,24 +13,30 @@
  *                              _word.js's storedJsonOf, kept for the call
  *     primariesOf(concept)     its primary properties, by tapestryKey: { id, tapestryKey, joined }, joined the keys of
  *                              the nodes it is a property of
- *     fieldsUnder(ids)         the fields under those nodes: { fields, others, unreadable }. fields is a Map from a
- *                              field's name to { type, fields, others }; others are the further nodes that name a field
- *                              already taken, { name, type }; unreadable is how many property nodes can't say which
- *                              field they stand for
+ *     fieldsUnder(ids)         the fields under those nodes: { fields, others, unreadable, tooLarge }. fields is a Map
+ *                              from a field's name to { type, fields, others }, empty below a list; others are the
+ *                              further nodes that name a field already taken, { name, type }; unreadable is how many
+ *                              property nodes can't say which field they stand for. tooLarge is true when they stand in
+ *                              over MAX_PROPERTIES places, and the rest then says nothing
  *   treeRow(joined)            "It has a property tree", from the primary properties joined to one JSON Schema node
  *   matchRow({ blockedBy, jsonSchema, key, tree })  "Its property tree and it match", for the concept's key; tree()
  *                              is fieldsUnder's answer, asked only when the row runs
  *   dataRows(json, treeOf)     "Every field has a property node", "No field is a list" and "No value is too long to be
  *                              a key", for a word's Tapestry JSON (null when there is none to read). treeOf(section)
- *                              is fieldsUnder's answer for the concept with that key, or null when no concept has it
+ *                              is fieldsUnder's answer for the concepts with that key, or null when none of them has a
+ *                              primary property
+ *   strayPart(labels)          the part of a concept a node is by its labels alone, or null: for a node no concept holds
  *   rollUp(rows)               the answer at the top, from every row counted
+ *
+ * A value, a section and a list of what they lack can be of any size, so they are gone through in loops, one item added
+ * at a time: neither calls itself for a level nor passes a list as arguments (Amendment 2, point 6).
  *
  * Like the other _*.js modules, it opens nothing when it loads, and its name starts with `_`, so the loader skips it.
  */
 
 const { rel } = require('./_concepts');
 const { propertiesWalk } = require('./_conceptParts');
-const { MAX_DEPTH } = require('./_properties');
+const { MAX_DEPTH, MAX_PROPERTIES } = require('./_properties');
 
 /** The most bytes a value node's key can hold, the store's limit for a key (the story's figure). */
 const MAX_KEY_BYTES = 1978;
@@ -43,6 +49,8 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const text = (x) => (typeof x === 'string' && x !== '' ? x : null);
 const keyed = (k) => typeof k === 'string' && k !== '' && k !== '{}';
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+/** Whether a type names a list, alone or among others. */
+const isList = (type) => [].concat(type).includes('array');
 
 // ── the property tree ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -67,6 +75,9 @@ function fieldOf(stored) {
   return { name, type: type === undefined ? null : type };
 }
 
+/** What is under a field that has nothing under it. */
+const NOTHING = Object.freeze({ fields: new Map(), others: Object.freeze([]) });
+
 function forestOf(rows, storedOf) {
   const nodes = new Map();
   const under = new Map();
@@ -86,21 +97,26 @@ function forestOf(rows, storedOf) {
 
   function fieldsUnder(ids) {
     const unreadable = new Set();
+    let places = 0;
     const at = (parents, path, level) => {
       const fields = new Map();
       const others = [];
       if (level <= MAX_DEPTH) {
         const held = new Set(parents.flatMap((id) => [...(under.get(id) || [])]));
         for (const n of inOrder([...held].filter((id) => !path.includes(id)).map((id) => nodes.get(id)))) {
+          places += 1;
+          if (places > MAX_PROPERTIES) break;
           const field = fieldOf(storedOf(n.tapestryKey));
           if (!field) unreadable.add(n.id);
           else if (fields.has(field.name)) others.push(field);
-          else fields.set(field.name, { type: field.type, ...at([n.id], [...path, n.id], level + 1) });
+          // What is under a list stands for its items' fields (Amendment 2, point 3).
+          else fields.set(field.name, { type: field.type, ...(isList(field.type) ? NOTHING : at([n.id], [...path, n.id], level + 1)) });
         }
       }
       return { fields, others };
     };
-    return { ...at(ids, ids, 1), unreadable: unreadable.size };
+    const tree = at(ids, ids, 1);
+    return places > MAX_PROPERTIES ? { ...NOTHING, unreadable: 0, tooLarge: true } : { ...tree, unreadable: unreadable.size, tooLarge: false };
   }
 
   return { primariesOf: (concept) => inOrder([...(primaries.get(concept) || new Map()).values()]), fieldsUnder };
@@ -117,24 +133,32 @@ function treeRow(joined) {
 /** A type as the set it names, so `['string', 'null']` and `['null', 'string']` are one. */
 const typeSet = (type) => JSON.stringify([...new Set(type === null ? [] : [].concat(type))].sort());
 
-/** Each field the section and the tree don't share, or give another type, with every field inside it at its own place. */
-function differencesOf(section, tree, at) {
-  const properties = isObject(section) && isObject(section.properties) ? section.properties : {};
+/**
+ * Each field the section and the tree don't share, or give another type, with every field inside it at its own place.
+ * Below a field that either side calls a list, nothing is compared (Amendment 2, point 3).
+ */
+function differencesOf(section, tree, key) {
   const out = [];
-  for (const [name, def] of Object.entries(properties)) {
-    const path = `${at}.${name}`;
-    const schemaType = isObject(def) && def.type !== undefined ? def.type : null;
-    const node = tree.fields.get(name);
-    if (!node) out.push({ path, only: 'schema', schemaType, treeType: null });
-    else if (typeSet(schemaType) !== typeSet(node.type)) out.push({ path, only: null, schemaType, treeType: node.type });
-    out.push(...differencesOf(def, node || { fields: new Map(), others: [] }, path));
+  const todo = [{ def: section, node: tree, at: key }];
+  while (todo.length) {
+    const { def, node, at } = todo.pop();
+    const properties = isObject(def) && isObject(def.properties) ? def.properties : {};
+    for (const [name, inner] of Object.entries(properties)) {
+      const path = `${at}.${name}`;
+      const schemaType = isObject(inner) && inner.type !== undefined ? inner.type : null;
+      const held = node.fields.get(name);
+      if (!held) out.push({ path, only: 'schema', schemaType, treeType: null });
+      else if (typeSet(schemaType) !== typeSet(held.type)) out.push({ path, only: null, schemaType, treeType: held.type });
+      if (!isList(schemaType) && !(held && isList(held.type))) todo.push({ def: inner, node: held || NOTHING, at: path });
+    }
+    for (const [name, held] of node.fields) {
+      if (has(properties, name)) continue;
+      const path = `${at}.${name}`;
+      out.push({ path, only: 'tree', schemaType: null, treeType: held.type });
+      todo.push({ def: null, node: held, at: path });
+    }
+    for (const other of node.others) out.push({ path: `${at}.${other.name}`, only: 'tree', schemaType: null, treeType: other.type });
   }
-  for (const [name, node] of tree.fields) {
-    if (has(properties, name)) continue;
-    const path = `${at}.${name}`;
-    out.push({ path, only: 'tree', schemaType: null, treeType: node.type }, ...differencesOf(null, node, path));
-  }
-  for (const other of tree.others) out.push({ path: `${at}.${other.name}`, only: 'tree', schemaType: null, treeType: other.type });
   return out;
 }
 
@@ -144,13 +168,21 @@ function matchRow({ blockedBy, jsonSchema, key, tree }) {
   const sections = isObject(jsonSchema.properties) ? jsonSchema.properties : {};
   const section = key && has(sections, key) ? sections[key] : null;
   if (!isObject(section)) return row('fails', 'no-section');
-  const { unreadable, ...fields } = tree();
-  if (unreadable) return row('unchecked', 'unreadable', { unreadable });
-  const differences = differencesOf(section, fields, key).sort((a, b) => byCode(a.path, b.path));
+  const its = tree();
+  if (its.tooLarge) return row('unchecked', 'too-large');
+  if (its.unreadable) return row('unchecked', 'unreadable', { unreadable: its.unreadable });
+  const differences = differencesOf(section, its, key).sort((a, b) => byCode(a.path, b.path));
   return differences.length ? row('fails', 'differs', { differences }) : row('passes', null);
 }
 
 // ── the word's own data ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The labels of a concept's parts and the part each says, the first a node has counting (Amendment 2, point 1). */
+const PART_LABELS = Object.freeze([['Superset', 'superset'], ['Set', 'set'], ['Property', 'property'], ['JSONSchema', 'jsonSchema']]);
+function strayPart(labels) {
+  const found = PART_LABELS.find(([label]) => Array.isArray(labels) && labels.includes(label));
+  return found ? found[1] : null;
+}
 
 const without = (o, names) => Object.fromEntries(Object.entries(o).filter(([k]) => !names.includes(k)));
 
@@ -164,32 +196,47 @@ function dataRows(json, treeOf) {
 
   const lists = [];
   const long = [];
-  const valueAt = (value, path) => {
+  const values = Object.entries(data).map(([section, value]) => ({ value, path: section }));
+  while (values.length) {
+    const { value, path } = values.pop();
     if (Array.isArray(value)) lists.push(path);
-    else if (isObject(value)) for (const [k, v] of Object.entries(value)) valueAt(v, `${path}.${k}`);
+    else if (isObject(value)) for (const [k, v] of Object.entries(value)) values.push({ value: v, path: `${path}.${k}` });
     else if (typeof value === 'string' && Buffer.byteLength(value, 'utf8') > MAX_KEY_BYTES) long.push(path);
-  };
+  }
 
   /** The fields of `value` that no node stands for, each once: what an unplaced object holds isn't named. */
-  const unplaced = (value, fields, path) => (!isObject(value) ? [] : Object.entries(value).flatMap(([k, v]) => {
-    const node = fields.get(k);
-    return node ? unplaced(v, node.fields, `${path}.${k}`) : [`${path}.${k}`];
-  }));
+  const unplaced = (section, value, tree) => {
+    const out = [];
+    const todo = [{ value, fields: tree.fields, at: section }];
+    while (todo.length) {
+      const { value: held, fields, at } = todo.pop();
+      if (!isObject(held)) continue;
+      for (const [k, v] of Object.entries(held)) {
+        const node = fields.get(k);
+        if (node) todo.push({ value: v, fields: node.fields, at: `${at}.${k}` });
+        else out.push(`${at}.${k}`);
+      }
+    }
+    return out;
+  };
   const missing = [];
   let unreadable = 0;
+  let tooLarge = false;
   for (const [section, value] of Object.entries(data)) {
-    valueAt(value, section);
     const tree = treeOf(section);
-    const fields = tree ? unplaced(value, tree.fields, section) : [section];
-    // One of the nodes that can't be read may stand for the field, so this section can't tell (Amendment 1, point 3).
-    if (tree && tree.unreadable && fields.length) unreadable += tree.unreadable;
-    else missing.push(...fields);
+    const fields = tree ? unplaced(section, value, tree) : [section];
+    if (!fields.length) continue;
+    // One of the nodes that can't be read, or that the walk stopped before, may stand for the field, so this section
+    // can't tell (Amendment 1, point 3; Amendment 2, point 4).
+    if (tree && tree.tooLarge) tooLarge = true;
+    else if (tree && tree.unreadable) unreadable += tree.unreadable;
+    else for (const f of fields) missing.push(f);
   }
 
   const naming = (fields, cause) => (fields.length ? { outcome: 'fails', cause, fields: fields.sort(byCode) } : { outcome: 'passes', cause: null, fields: [] });
   return {
-    propertyNodes: !missing.length && unreadable
-      ? { outcome: 'unchecked', cause: 'unreadable', fields: [], unreadable }
+    propertyNodes: !missing.length && (unreadable || tooLarge)
+      ? { outcome: 'unchecked', cause: unreadable ? 'unreadable' : 'too-large', fields: [], unreadable }
       : { ...naming(missing, 'no-node'), unreadable: 0 },
     noLists: naming(lists, 'lists'),
     keyLengths: naming(long, 'too-long'),
@@ -207,4 +254,4 @@ function rollUp(rows) {
   };
 }
 
-module.exports = { treeRows, forestOf, treeRow, matchRow, dataRows, rollUp };
+module.exports = { treeRows, forestOf, treeRow, matchRow, strayPart, dataRows, rollUp };

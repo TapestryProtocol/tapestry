@@ -2,7 +2,7 @@
 /**
  * Advanced, "Node reduction": a word's readiness checklist as marks and words (story node-reduction #1; ADR
  * node-reduction/0001 Decisions 5 to 8), and whether the word can be reduced (story node-reduction-verdict #1; ADR
- * node-reduction-verdict/0001 Decisions 6 and 7, Amendment 1). graph check-reduction-readiness answers the checklist;
+ * node-reduction-verdict/0001 Decisions 6 and 7, Amendments 1 and 2). graph check-reduction-readiness answers the checklist;
  * this module turns its answer into what each row draws.
  *
  *   rowsOf(answer, WORDS)  { verdict, word, data, schemas }: verdict, the answer at the top, { mark, line }; word, the
@@ -57,8 +57,12 @@ function verdictLine({ outcome, notPassing: n, total: m }, WORDS) {
   return n === 1 ? lineOf(WORDS.X283[2], { m }) : lineOf(WORDS.X283[1], { n, m });
 }
 
-/** X286: which part of which concept the word is. */
+/** The words of a part that no concept holds (Amendment 2, point 1). */
+const STRAY_WORDS = { ...ROLE_WORDS, set: 'set', property: 'property' };
+
+/** X286: which part of which concept the word is, or what it is when no concept holds it. */
 function partLine({ as, concept }, WORDS) {
+  if (!concept) return lineOf(WORDS.X286[3], { role: STRAY_WORDS[as] });
   const fills = { concept: concept.name === null ? WORDS.X84 : concept.name };
   if (as === 'set') return lineOf(WORDS.X286[1], fills);
   if (as === 'property') return lineOf(WORDS.X286[2], fills);
@@ -74,6 +78,7 @@ function dataRows(data, WORDS) {
     let line = null;
     if (r.cause === 'blocked') line = blocked(WORDS.X270, WORDS);
     else if (r.cause === 'unreadable') line = howMany(WORDS.X294, r.unreadable);
+    else if (r.cause === 'too-large') line = lineOf(WORDS.X294[2]);
     else if (r.outcome !== 'passes') line = howMany(words, r.fields.length);
     return { id, mark: r.outcome, label: L[i], line, details: r.fields.map((text) => [{ text, mono: true }]) };
   };
@@ -128,6 +133,7 @@ function entryRows(e, WORDS) {
   let matchLine = null;
   if (match.cause === 'blocked') matchLine = blocked(BLOCKED_BY[match.blockedBy], WORDS);
   else if (match.cause === 'unreadable') matchLine = howMany(WORDS.X294, match.unreadable);
+  else if (match.cause === 'too-large') matchLine = lineOf(WORDS.X294[2]);
   else if (match.cause === 'no-section') matchLine = lineOf(WORDS.X292[2]);
   else if (match.cause === 'differs') matchLine = howMany(WORDS.X292, match.differences.length);
   return [

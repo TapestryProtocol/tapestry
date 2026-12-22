@@ -36,7 +36,7 @@ const { wordOf, placeOf, nameOrder, schemaOrder, storedJsonOf, isRelationshipRec
 const { readSchema } = require('./_schemas');
 // The check behind the word page's marks, its compile cache and its answer schema (Decision 4).
 const { checkOf, validatorFor, CHECK } = require('./_check');
-const { treeRows, forestOf, treeRow, matchRow, dataRows, rollUp } = require('./_reduction');
+const { treeRows, forestOf, treeRow, matchRow, strayPart, dataRows, rollUp } = require('./_reduction');
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 /** The schema text of a JSON Schema node's Tapestry JSON (Decision 3), or null when it holds no jsonSchema object. */
@@ -59,7 +59,7 @@ const FIELDS_ROW = (description, cause, says, more = {}) => ({
   description,
   properties: {
     outcome: OUTCOME,
-    cause: causeOf([cause, ...(more.unreadable ? ['unreadable'] : []), 'blocked'], `${says}; blocked: the word's Tapestry JSON is missing or unreadable; null when it passes`),
+    cause: causeOf([cause, ...(more.unreadable ? ['unreadable', 'too-large'] : []), 'blocked'], `${says}; blocked: the word's Tapestry JSON is missing or unreadable; null when it passes`),
     fields: { type: 'array', items: { type: 'string' }, description: "Each field it fails on, by its path from the section's key, joined with dots, in path order; else empty" },
     ...more,
   },
@@ -74,8 +74,8 @@ module.exports = {
   description: [
     "Check whether a word (`node`, its tapestryKey) is ready for node reduction. `reducible`, { outcome, notPassing, total }, is the answer: it fails when any row below fails, else could not be checked when any could not be, and else passes. `total` counts every row but `data.nostrFacts`, and `notPassing` those that don't pass. `schemas` holds an entry for each JSON Schema node `graph list-validation-nodes` lists for the word, in its order, as { tapestryKey, name, concept: { tapestryKey, name, key } }. Every row that uses a JSON Schema reads it from that JSON Schema node's Tapestry JSON in the Tapestry LMDB, its `jsonSchema` member, and from nowhere else: never from its json tag, which `graph check-node` reads.",
     "Each entry has six rows, each { outcome, cause }. `tapestryJson` passes when the Tapestry LMDB holds the JSON Schema node's Tapestry JSON, and fails with cause `missing` or `unreadable`. `usable` passes when its `jsonSchema` member is an object that compiles as a JSON Schema, and fails with cause `no-section` when there is no such object, or `no-compile` with the compile's `problem`. `ownSchemas` checks the JSON Schema node's own Tapestry JSON against each of its own JSON Schema nodes, one level deep, each read from its own Tapestry JSON: it passes when every check passes, fails with cause `checks` when any fails, and could not be checked with cause `checks` when any could not be, or `no-schemas` when it has none; it counts `failing`, `unchecked` and `total`, and gives its `checks`. `nodeFits` checks the word's Tapestry JSON against this JSON Schema and gives its `check`. A row an earlier row stops could not be checked, with cause `blocked`: `usable` and `ownSchemas` when `tapestryJson` fails, and `nodeFits` when `tapestryJson` or `usable` fails or the word's Tapestry JSON is missing or unreadable, with `blockedBy` naming the first of `tapestryJson`, `usable` and `word` that holds. A row that passes has cause null.",
-    "The last two rows are about the property tree of the entry's concept, where each property node's field name and type come from its own Tapestry JSON. `propertyTree` passes when one primary property of the concept is joined to this JSON Schema node through IS_A_PROPERTY_OF, and fails with cause `none` or `several`; `primaryProperties` lists those joined. `propertyTreeMatch` compares the fields under that primary property with the concept's own section of the JSON Schema. It fails with cause `no-section` when there is no such section, or `differs`, with `differences` listing each field only one of them has (`only`: `schema` or `tree`) or that has another type (`only` null), as { path, only, schemaType, treeType }. A list's item fields aren't compared. It could not be checked with cause `unreadable` when `unreadable` of the tree's property nodes have no readable Tapestry JSON, or `blocked`, with `blockedBy` the first of `tapestryJson`, `usable` and `propertyTree` that doesn't pass.",
-    "`data` holds five rows about the word's own data: its Tapestry JSON without `graphContext`, `cameFrom` and `installed`, and without `word.wordTypes` and `word.coreMemberOf`. `structure` fails with cause `part` when the word is part of a concept's own structure, `as` saying which part and `concept` whose. `propertyNodes` fails with cause `no-node`, naming in `fields` each field with no property node at its place, or could not be checked with cause `unreadable`. `noLists` fails with cause `lists`, naming each field that is a list. `keyLengths` fails with cause `too-long`, naming each text over 1,978 bytes. Those three could not be checked, with cause `blocked`, when the word's Tapestry JSON is missing or unreadable. `nostrFacts` is not worked out yet, so it always could not be checked.",
+    "The last two rows are about the property tree of the entry's concept, where each property node's field name and type come from its own Tapestry JSON. `propertyTree` passes when one primary property of the concept is joined to this JSON Schema node through IS_A_PROPERTY_OF, and fails with cause `none` or `several`; `primaryProperties` lists those joined. `propertyTreeMatch` compares the fields under that primary property with the concept's own section of the JSON Schema. It fails with cause `no-section` when there is no such section, or `differs`, with `differences` listing each field only one of them has (`only`: `schema` or `tree`) or that has another type (`only` null), as { path, only, schemaType, treeType }. Nothing below a field that either of them calls a list is compared. It could not be checked with cause `unreadable` when `unreadable` of the tree's property nodes don't say which field they stand for, `too-large` when the tree has over 1,000 fields, or `blocked`, with `blockedBy` the first of `tapestryJson`, `usable` and `propertyTree` that doesn't pass.",
+    "`data` holds five rows about the word's own data: its Tapestry JSON without `graphContext`, `cameFrom` and `installed`, and without `word.wordTypes` and `word.coreMemberOf`. `structure` fails with cause `part` when the word is part of a concept's own structure, `as` saying which part and `concept` whose; `concept` is null for a node labelled Superset, Set, Property or JSONSchema that no concept holds as one. `propertyNodes` fails with cause `no-node`, naming in `fields` each field with no property node at its place, and a section whole when no concept with its key has a primary property, or could not be checked with cause `unreadable` or `too-large`. `noLists` fails with cause `lists`, naming each field that is a list. `keyLengths` fails with cause `too-long`, naming each text over 1,978 bytes. Those three could not be checked, with cause `blocked`, when the word's Tapestry JSON is missing or unreadable. `nostrFacts` is not worked out yet, so it always could not be checked.",
     "`word`, the first row, { outcome, cause, failing, unchecked, total }, fails with cause `no-json` when the Tapestry LMDB holds no Tapestry JSON for the word, or could not be checked with cause `no-document` when the word is a relationship record that holds no JSON document, as `graph check-node` reads one. It could not be checked with cause `unreadable-json` when what the store holds can't be read, or `no-schemas` when `schemas` is empty. Otherwise it fails with cause `schemas` when any `nodeFits` fails, could not be checked with cause `schemas` when any could not be, and else passes. `failing` and `unchecked` count the outcomes of `nodeFits`, and `total` the entries. `json` is `held`, `missing` (no entry, or one with no data) or `unreadable`. Every outcome is `passes`, `fails` or `unchecked`, and each check is as `graph check-node` gives one.",
     "Read from a point of view, the owner's by default or `pov=everyone`: the point of view decides nothing here, and the answer says which it read from. No paging. Changes nothing, the store included.",
   ].join('\n\n'),
@@ -126,12 +126,12 @@ module.exports = {
               properties: {
                 outcome: OUTCOME,
                 cause: causeOf(['part'], "part: it is part of a concept's own structure; null when it passes"),
-                as: { type: 'string', nullable: true, description: 'Where it stands in `concept`, as graph describe-node says it; null when no concept places it' },
-                concept: { type: 'object', nullable: true, required: ['tapestryKey', 'name'], properties: REF, description: 'The concept it stands in; null when there is none' },
+                as: { type: 'string', nullable: true, description: 'Where it stands in `concept`, as graph describe-node says it; the part its labels name when no concept holds it as one; else null' },
+                concept: { type: 'object', nullable: true, required: ['tapestryKey', 'name'], properties: REF, description: 'The concept it stands in; null when there is none, and for a part that no concept holds' },
               },
             },
-            propertyNodes: FIELDS_ROW('Every field has a property node at its place', 'no-node', 'no-node: a field has none; unreadable: a field has none, and a property node that can\'t be read may stand for it', {
-              unreadable: COUNT('With cause unreadable, how many property nodes have no readable Tapestry JSON; else 0'),
+            propertyNodes: FIELDS_ROW('Every field has a property node at its place', 'no-node', 'no-node: a field has none; unreadable: a field has none, and a property node that doesn\'t say its field may stand for it; too-large: a field has none in a property tree with over 1,000 fields', {
+              unreadable: COUNT('With cause unreadable, how many property nodes don\'t say which field they stand for; else 0'),
             }),
             noLists: FIELDS_ROW('No field is a list', 'lists', 'lists: a field is one'),
             keyLengths: FIELDS_ROW('No value is too long to be a key', 'too-long', 'too-long: a text is over 1,978 bytes in UTF-8'),
@@ -213,9 +213,9 @@ module.exports = {
                 description: "Row 6: the property tree and the JSON Schema's section for the concept hold the same fields, of the same types",
                 properties: {
                   outcome: OUTCOME,
-                  cause: causeOf(['no-section', 'differs', 'blocked', 'unreadable'], "no-section: the JSON Schema has no section under the concept's key; differs: from its differences; blocked: an earlier row stops it; unreadable: a property node can't say which field it stands for; null when it passes"),
+                  cause: causeOf(['no-section', 'differs', 'blocked', 'unreadable', 'too-large'], "no-section: the JSON Schema has no section under the concept's key; differs: from its differences; blocked: an earlier row stops it; unreadable: a property node doesn't say which field it stands for; too-large: the property tree has over 1,000 fields; null when it passes"),
                   blockedBy: { type: 'string', nullable: true, enum: ['tapestryJson', 'usable', 'propertyTree', null], description: "The first of rows 1, 2 and 5 that doesn't pass; null when it runs" },
-                  unreadable: COUNT('With cause unreadable, how many of its property nodes have no readable Tapestry JSON; else 0'),
+                  unreadable: COUNT('With cause unreadable, how many of its property nodes don\'t say which field they stand for; else 0'),
                   differences: {
                     type: 'array',
                     description: 'Each field that differs, in path order; empty unless cause is differs',
@@ -280,7 +280,7 @@ module.exports = {
     };
 
     const treeNodes = [];
-    for (const c of concepts.keys()) treeNodes.push(...await treeRows(read, c));
+    for (const c of concepts.keys()) for (const r of await treeRows(read, c)) treeNodes.push(r);
     const forest = forestOf(treeNodes, storedOf);
 
     const schemas = [];
@@ -352,14 +352,17 @@ module.exports = {
     const wordRow = { outcome: first[0], cause: first[1], failing, unchecked, total };
 
     const place = await placeOf(read, key, { node: word.node, concepts: word.concepts, graph: placed });
-    const part = !!place && place.as !== 'element';
+    const whole = !!place && place.as !== 'element';
+    // A part no concept holds: placeOf says element or nothing of it, and its labels say what it is (ADR
+    // node-reduction-verdict/0001 Amendment 2, point 1).
+    const stray = whole ? null : strayPart(word.node.labels);
     const structure = {
-      outcome: part ? 'fails' : 'passes', cause: part ? 'part' : null,
-      as: place ? place.as : null, concept: place ? { tapestryKey: place.concept.tapestryKey, name: place.concept.name } : null,
+      outcome: whole || stray ? 'fails' : 'passes', cause: whole || stray ? 'part' : null,
+      as: stray || (place ? place.as : null), concept: place && !stray ? { tapestryKey: place.concept.tapestryKey, name: place.concept.name } : null,
     };
     const own = dataRows(mine.json, (section) => {
-      const its = word.concepts.filter((c) => c.key === section);
-      return its.length ? forest.fieldsUnder(its.flatMap((c) => forest.primariesOf(c.tapestryKey).map((p) => p.id))) : null;
+      const primaries = word.concepts.filter((c) => c.key === section).flatMap((c) => forest.primariesOf(c.tapestryKey).map((p) => p.id));
+      return primaries.length ? forest.fieldsUnder(primaries) : null;
     });
     const counts = [wordRow, structure, ...Object.values(own),
       ...schemas.flatMap((e) => [e.tapestryJson, e.usable, e.ownSchemas, e.nodeFits, e.propertyTree, e.propertyTreeMatch])];
