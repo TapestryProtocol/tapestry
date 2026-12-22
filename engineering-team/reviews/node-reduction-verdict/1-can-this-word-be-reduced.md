@@ -354,3 +354,74 @@ The amendment is still proposed. Its new words wait for the owner at the next ga
 ### Verdict (round 3)
 
 **PASS**
+
+## Round 4
+
+**Reviewer:** Claude (acting as Reviewer; wrote neither the code nor rounds 1 to 3)
+**Date:** 2026-12-21
+**Scope:** `git diff 024cc323f..HEAD`: ADR Amendment 2 ratified and corrected, and the words guide's intro (`90169bfb5`), a failing test (`5b57e3c7c`), the code, test plan and story (`a0c2c2756`). Only round 3's four findings, and what their fixes changed.
+
+### In short
+
+All four findings are fixed. Nothing blocks, and there is no new finding. One thing about the owner's approval is for the main session to confirm, under "Could not verify".
+
+### Quality gates (run by the reviewer)
+
+- [ ] `npm test`: **not run**, by rule, as in earlier rounds. So there is no gate:status line to quote.
+- [x] These 11 suites, each alone, through the safe wrapper: **182 passed, 0 failed.**
+
+  | Suite | Result |
+  |---|---|
+  | `test/operations/graph/check-reduction-readiness-verdict.test.js` | 24 passed, 0 failed |
+  | `test/operations/graph/check-reduction-readiness.test.js` | 18 passed, 0 failed |
+  | `test/operations/graph/check-node.test.js` | 22 passed, 0 failed |
+  | `test/operations/graph/list-validation-nodes.test.js` | 16 passed, 0 failed |
+  | `test/operations/catalog-counts.test.js` | 15 passed, 0 failed |
+  | `test/operations/help-matches-answers.test.js` | 24 passed, 0 failed |
+  | `test/tapestry-explorer-reduction-lib.test.js` | 16 passed, 0 failed |
+  | `test/tapestry-explorer-node-reduction.test.js` | 19 passed, 0 failed |
+  | `test/tapestry-explorer-advanced.test.js` | 11 passed, 0 failed |
+  | `test/tapestry-explorer-advanced-lib.test.js` | 9 passed, 0 failed |
+  | `test/tapestry-explorer-lib.test.js` | 8 passed, 0 failed |
+
+- **Wider scoped run** (main session, over `a0c2c2756`, through the same wrapper): 718 suites, 716 passed. The two that fail are the ones from the earlier rounds, which fail the same way on `origin/staging`'s code on this Mac. `test/operations.test.js` ran apart with only its own tests: 51 passed
+- [x] **The red run is true.** A scratch copy of `5b57e3c7c` gave 21 passed and 3 failed (RV21, RV22, RV24). RV24 failed because `chick` counted 2 where there is 1. RV21 and RV22 failed only on the new shape of their direct calls.
+- [ ] Playwright and the UI build: not run, by rule. This round changes no file under `ui/`.
+
+### Round 3's four findings
+
+| Finding | Result | Proof |
+|---|---|---|
+| 1, a node counted twice | **Fixed** | I ran the real operation on made-up words. One unreadable node in two trees now reads 1. So does one under a primary property that serves two concepts. A word with two sections, with one such node in both trees and another in one, reads 2. Round 3's comparison had 60 wrong counts in 100,000 cases. With two new seeds it now has none in 40,000 |
+| 2, no test with only one bad tree | **Fixed** | RV24 has both kinds, before and after a readable tree. The six breaks round 3 named now all fail it. The real operation answers the same in both orders |
+| 3, what `too-large` means | **Fixed** | The declared answer and ADR point 4 now say a field *may* have its node in the large tree. A word whose field is in the other, small tree passes. One whose field is in neither reads `too-large` |
+| 4, the size at which the read fails | **Fixed** | The shared check answered at 120,000 fields and failed at 125,000, on this Mac. The whole read answered at 110,000 and gave an error at 130,000 |
+
+### What else I checked
+
+- **The Set breaks no caller.** Only `check-reduction-readiness.js:329` and `:366` call `fieldsUnder`, and only `matchRow` and `dataRows` read its `unreadable`. Both answer with its size. In 30,783 mixes of up to three sections and two trees, the count was always a whole number, and every answer was what points 2 and 4 say.
+- **RV24 holds its rules.** I broke the changed code 25 ways of my own, and the suite caught 23. No break of a rule RV24 names got past it. One of the other two changes no answer (next point). The other gives cause `unreadable` for a single tree that is too large and also has an unreadable node. The code is right there, and RV24 doesn't claim that case.
+- **"69 of 70" is true.** I reran the main session's 70 breaks. The suite caught 69, and the unbroken copy passed each time. The one it missed forgets that an earlier section's tree was too large. It changed none of the 30,783 answers, and the test plan's reason is right.
+- **"About 38,600 different cases" fits.** My 40,000 cases, from two seeds, held 38,658 different ones, counted by seed. The outcome, the cause, the fields and the count matched every time.
+- **The words agree.** X294's three sentences are the same in the ADR, the words guide and `src/lib/explorerWords.js:439`.
+- **Amendment 2's history is right:** round 3 changed points 2, 4 and 6, as it says.
+- No secrets, debug code or new tooling. No concept definition changes.
+
+### New findings
+
+None, blocking or not.
+
+### Could not verify
+
+- **The owner's answers.** I haven't seen the messages, only the main session's account of them. Neither answer, as ADR line 187 quotes it, mentions point 3 as round 2 corrected it (a field that may be an object or a list is compared as an object). The main session should confirm that the owner had that in front of them, or tell them before the merge.
+- That david.tapestry.ninja's 92 JSON Schemas still read as before, and that no node there is affected.
+- The page in a browser.
+- The size in finding 4 on a server. The ADR now says it was measured on one Mac.
+
+**Checked by the main session:** the message the owner answered with "Fix all four" said that round 2 had caught a wrong "can be reduced" inside a field that may be an object or a list, and that it was fixed. It didn't spell out the rule, so the main session says it to them with this verdict. On david.tapestry.ninja, read-only and with the final code, the 92 JSON Schemas still read 45 match, 44 differ and 3 have no section.
+
+The story already reads Done, and I left it so.
+
+### Verdict (round 4)
+
+**PASS**
