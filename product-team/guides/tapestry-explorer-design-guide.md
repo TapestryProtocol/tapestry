@@ -3873,9 +3873,16 @@ For Architecture, not for the page: whether the concept is this instance's own, 
 
 **Status:** design addition, approved by the owner 2026-12-20 with decisions 50 to 58 as recommended. Story 3 of the epic `firmware-safety-switch`, "The switch and firmware's controls in the Explorer" (`engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md`, Loom A12.15.c), approved by the owner with its questions 1 to 3 as recommended. It also words story 4, "The load-bearing confirm and "Restore firmware's version" in the Explorer" (Loom A12.15.d), as the Loom spec asks. Story 4's story and ADR come later, and they may ask for a change through a later addition. The switch's approved design is `docs/superpowers/specs/2026-12-19-firmware-safety-switch-design.md`, and its decision 7 holds throughout: no banner, and no line anywhere but the switch says that safety is off. The new words are CH320 to CH353 in the words file, section 4.9, with CH354 to CH359 set aside for story 4. Decisions 50 to 58 below list this addition's calls.
 
+**Story 4's addition** (2026-12-21, approved by the owner the same day with decisions 72 to 76 as recommended). Story 4's story (`engineering-team/stories/firmware-safety-switch/4-load-bearing-confirm-and-restore.md`, approved 2026-12-21) and its ADR (`engineering-team/decisions/firmware-safety-switch/0004-load-bearing-confirm-and-restore.md`, accepted 2026-12-21) asked for three things:
+- a card for one save that changes more than one of a relationship type's slug, alias and category;
+- a way back for a membership firmware made, which the ADR settled (its § 5c): a moved membership is moved back, and a taken-out one comes back with the node's restore;
+- the restore's lines for what else it brings back.
+
+This addition words them with CH354 to CH358, and CH359 stays set aside. Decisions 72 to 76 below list its calls. It changes none of the words of decisions 50 to 58.
+
 It reuses the pieces above as they stand: who sees a change control, the change controls in their places, the edit form, saving, the toast, the refusal, and the confirm card, with its blocked panel. It reuses the account menu as the product draws it.
 
-Screen: [FirmwareSafety](./tapestry-explorer-wireframes-phase2/FirmwareSafety.dc.html), in the folder and not yet on the canvas. The strip at its top switches between twelve states, and between Light, Dark and 760 px. The strip is not part of the page. The concept relationship type and the concepts set and word come with the firmware. The element "is a superset of", the sets "core relationship types" and "class relationship types", and the change to the description of "is a superset of" are samples.
+Screen: [FirmwareSafety](./tapestry-explorer-wireframes-phase2/FirmwareSafety.dc.html), in the folder and not yet on the canvas. The strip at its top switches between fifteen states, and between Light, Dark and 760 px. States 13 to 15 are story 4's addition. The strip is not part of the page. The concept relationship type and the concepts set and word come with the firmware. The element "is a superset of", the sets "core relationship types" and "class relationship types", and the change to the description of "is a superset of" are samples.
 
 #### The switch in the account menu
 
@@ -3951,7 +3958,7 @@ Seven sentences say today that only reinstalling firmware, or a change to the fi
 - **For the owner**, the text control "Open firmware safety" (CH330) follows the sentence, on its line where it fits and under it at its left edge where it does not. Pressing it opens the account menu, with the switch in view and focus on it. Turning safety off then asks as above. Reason: the owner learns, where the lock stands, how to open it, and the switch keeps its one place.
 - **For an admin**, CH331 follows the sentence as plain text.
 - **Places that say nothing today stay silent** (story 3, question 3): a firmware concept's title row, and the rows of firmware's own sets and elements where no delete control shows.
-- **An item changed while safety was off** reads as the graph holds it once safety is on, with the lock line where its place has one. With story 4, the owner also sees "Restore firmware's version…".
+- **An item changed while safety was off** reads as the graph holds it once safety is on, with the lock line where its place has one. With story 4, the owner also sees "Restore firmware's version…" (CH348), and under a moved membership's line "Move it back" (CH356).
 - **CH252 stays** while safety is on. A section the instance keeps beside one of firmware's elements still changes with safety on, and CH252 says so.
 
 #### A lock that refuses
@@ -3975,21 +3982,50 @@ With safety off, the operations refuse a write that firmware's own code depends 
   - the fields set;
   - the general-purpose relays set.
 - **An edit.** One of firmware's relationship types may have its slug, alias or category changed in its edit form. When the save would make that change, a card stands at the top of the form, in the confirm card's look, in place of a failure panel. It holds CH345's title and its sentence for that field, then "Change the {field} anyway" (CH346) and "Keep editing" (CH347). "Keep editing" closes the card and keeps what was typed. Focus moves to the card's title.
-- **For Architecture:** the list of what a load-bearing delete takes needs a dry run that passes the acceptance, since the dry run without it is refused.
+- **An edit of more than one of them** (story 4's addition, decision 72). One save may change two or three of a relationship type's slug, alias and category. One card stands, in the same place and look.
+  - **Its title** is CH354's first string, which names every field the save changes, in the order slug, alias, category ("the slug and alias", "the slug, alias and category").
+  - **Its sentences** follow: CH345's sentence for each of those fields, in that order, each its own paragraph in `body-small`, 12 px apart, with the old and new values in mono.
+  - **Its buttons:** the filled button reads CH354's second string, "Change the {fields} anyway", and "Keep editing" (CH347) follows it.
+  - **The rest** is as for one field. The filled button saves everything the form holds, the fields that were not load-bearing with them. "Keep editing" keeps what was typed in every field.
+- **Settled by ADR 0004** (its § 1a): the delete's dry run passes the acceptance, and its answer names which of the four cases the delete is. A dry run writes nothing, so passing the acceptance there commits the reader to nothing. Each press still sends one dry run.
 
 #### Story 4: "Restore firmware's version" (Loom A12.15.d)
 
 - **Who and where.** For the owner only, with safety on or off. It stands on one of firmware's own nodes that this graph changed, as the reinstall stop of story 1 counts a change. "Restore firmware's version…" (CH348) stands at the right end of the node's title row, before "Delete {name}…" (decision 58).
-- **The confirm.** The control opens the confirm card in place under the title row. It holds the title CH349, which takes focus, CH350, the filled button "Restore {name}" (CH351) and "Keep this version" (CH352). Esc keeps. No red.
+- **The confirm.** The control opens the confirm card in place under the title row. It holds the title CH349, which takes focus, CH350, the filled button "Restore {name}" (CH351) and "Keep this version" (CH352). Esc keeps. No red. The restore's card and the delete's card never stand together: opening one closes the other.
+- **What else comes back** (story 4's addition). Under CH350, in `body-small`, 12 px apart, up to two more lines say what the same run also brings back:
+  - **CH357**, when a membership firmware makes was taken out on this graph: it names the sets the node goes back into (decision 74).
+  - **CH358**, when the run would also add firmware nodes that were deleted on this graph: it gives their count (decision 75). A restore is a firmware run, and any firmware run puts deleted items back, as decision 6 of the switch's design says the next install does.
+
+  With neither, the card is as above.
+- **Also shown for a taken-out membership** (decision 74). The control also stands when the node itself matches the firmware, but a membership firmware makes into it was taken out. The take-out's line is gone from "Concepts {name} is an element of", so the title row is the one place left to offer it. CH350 and CH357 then say what comes back.
+- **While the page reads, and when it cannot** (decision 76). The page asks the graph whether the node was changed after its own read. Until the answer is back, CH348 does not show. The control shows when the answer is back, at the right end of the row before "Delete {name}…", so "Delete {name}…" does not move. When that read fails, nothing shows: no control, no skeleton and no panel. Story 1's reinstall stop still lists every change.
 - **Restored.** "Restore {name}" reads "Restoring {name}…" and disables the card until the answer. Then the card closes, the page reads the node again, and the toast reads CH353 with "Close" (CH64) alone. The control is gone, since the node now matches the firmware, so focus goes to the page's title.
 - **Refused.** A failure panel stands in the card's place, titled with CH43. It reads CH52 with "Try again" (X33) when the Explorer could not reach the graph, and CH54 with CH53 for any other refusal.
-- **A membership firmware made** has no restore in this addition. Story 4's ADR chooses between restoring one relationship and restoring everything firmware keeps behind one confirm. A later addition words the one it chooses.
+- **A membership firmware made** goes back the way it left (ADR 0004 § 5c): a moved one is moved back, as below, and a taken-out one comes back with the node's restore, as above.
+
+#### Story 4: a membership's way back (Loom A12.15.d)
+
+A move takes a word out of the set firmware puts it in and puts it in another set of the same concept. Firmware's link is then missing, and the word's new link is this graph's own. A restore would bring firmware's link back and leave this graph's own, so the word would sit in both sets. The way back is the move's inverse, through the move's own card (decision 73).
+
+- **Who and where.** For the owner only, with safety on or off. The move takes out this graph's own link, which no lock holds. It stands in the card "Concepts {name} is an element of", under the line of the concept whose set firmware puts the word in (X135), when the word still sits directly in one of that concept's sets or its superset.
+- **The line.** CH355 says where firmware puts the word, and that it was moved from there. It is in `body-small`, in the place and look of CH241: 4 px under the line's text, at most the prose width. When CH241 stands under the same line, CH355 comes first, since it is about the line's set. The text control "Move it back" (CH356) follows it, on its line where it fits and under it at its left edge where it does not, as "Open firmware safety" follows a lock sentence. Its accessible name names the word and the set.
+- **The press** opens the move card of "Moving an element", under the same line, for the set the word sits in now: the title CH128 (naming that set), with firmware's set already chosen. CH129's button then reads that set's name, CH130 says the move, and the filled button reads CH131, then "Cancel" (CH27). The reader can still choose another set there. Focus moves as the move card's does.
+- **Moved back.** As after any move: the card closes, the card "Concepts {name} is an element of" reads the graph again, and the toast reads CH132 with "See the change" and "Close". The page asks again whether the node was changed, so CH355 and CH356 go.
+- **Refused.** As any move: the card becomes the failure panel titled CH134, with the sentence for its code.
+- **More than one set to leave.** When the word sits directly in two or more of that concept's sets, or a set and the superset, CH355 still shows, but CH356 does not. Each of those sets' own "Move {name} to another set" (CH11) offers firmware's set in its chooser.
+- **While the page reads, and when it cannot:** as for the restore (decision 76). Nothing shows until the answer is back, and nothing shows when it fails.
 
 #### Keyboard, focus, narrow width, Light and Dark
 
 - **The switch.** Space and Enter press it. In the menu's tab order it comes after the "Searching as" choices and before the personal links. With the confirm open, the order runs: the title (focused, not a tab stop), "Turn safety off", "Keep safety on", then on through the menu.
 - **Esc** closes the confirm first, then the menu, as Esc closes one floating thing at a time.
 - **Under 1024 px** the menu starts with the instance's web address and the link to the terms panel (B23). The group "Firmware safety" still follows "Searching as". The confirm takes the menu's width. On a page, "Open firmware safety" falls under its sentence at the left, as a row's control falls under its text.
+- **Story 4's controls.** "Restore firmware's version…" comes before "Delete {name}…" in the tab order, as it stands before it on the row.
+  - In the restore's card the order runs: the title (focused, not a tab stop), "Restore {name}", "Keep this version".
+  - In the load-bearing edit card: the title (focused, not a tab stop), the filled button (CH346, or CH354's second string), "Keep editing", then the form.
+  - "Move it back" comes after its line and before the next concept's line.
+  - Esc in either card keeps, as it does in the confirm card.
 - **Light and Dark** draw the same states in the same words, with no new color and no new token. Nothing is red but a failure panel.
 
 #### What the Explorer needs to know
@@ -4004,6 +4040,11 @@ For story 4, also:
 - whether a node of firmware's has been changed on this graph;
 - which of the four load-bearing cases a refusal is;
 - the field, the old value and the new value of a load-bearing edit.
+
+For story 4's addition, also (ADR 0004 says how):
+- every field a load-bearing edit changes, not only the first;
+- for each membership firmware makes into the node that is missing, whether the word still sits in that concept, where it sits now, and the name of firmware's set;
+- how many firmware nodes the restore's run would add.
 
 Story 3's "For the Architect" questions stand.
 
@@ -4351,3 +4392,11 @@ The addition was put to the owner before Architecture. The owner already decided
 69. **The drag line says what a drop will do, and the drop target has a dashed edge.** Recommended: {alt} cannot be seen, so the line says whether a drop adds or moves, and says when a move cannot be made. A dashed edge marks the target without reading as focus (a solid outline) or selection (the tint).
 70. **A set tag is a 28 px box with 44 px targets, its name in body text, its controls in the accent.** Recommended: it holds two controls, so it takes the accent and the 44 px rule, and it keeps the square tag's box so the row stays light. A set's name is a word, not a stored label, so it is not set in mono. The alternative is a choice button per set, 44 px high and outlined, which turns a row of seven sets into a wall of buttons.
 71. **"New set" opens its form at the tree card's foot, inside the selected set.** Recommended: the reader makes a set where they are looking, and the form's chooser starts at the selected set when one of this concept's sets is selected alone. The new set is selected once it is made, so its list shows at once. The form is the one of "Sets (A12.11)", unchanged.
+
+**The design addition of 2026-12-21 for story 4 of the firmware safety switch** (Loom A12.15.d), after ADR firmware-safety-switch/0004. **Decided by the owner, 2026-12-21:** decisions 72 to 76 as recommended ("Approve as drafted"). Decision 74 widens story 4's AC-7 by one case, which the test plan takes.
+
+72. **One card names every load-bearing field of a save, with one button.** Recommended: CH354 names the fields in the order slug, alias, category, CH345's sentence for each follows, and "Change the {fields} anyway" saves them all at once. The save is one write, so one confirm answers it. The alternative is a card for each field, one after another. That is up to three presses for one save, and a "Keep editing" after the first would leave the reader unsure what was saved.
+73. **"Move it back" opens the move's own card with firmware's set chosen.** Recommended: the line CH355 says where firmware puts the word, and "Move it back" (CH356) opens the card of "Moving an element". CH130 says the move before it is sent, and the toast is a move's toast (CH132), with "See the change". A move back is a move, and it reads like one. The alternative is a move sent from the line at once, with its own toast. That is one press fewer, but a second look for the same write, with no line before it.
+74. **A taken-out membership comes back with the node's restore, and the restore's card names the sets.** Recommended: CH357 under CH350. The restore also shows when only such a membership is missing and the node itself matches the firmware: the take-out's line has gone from the card "Concepts {name} is an element of", so the title row is the one place left. This widens story 4's AC-7 by that one case. The alternative is a control of its own for the membership. The word's page has no line for a concept the word is no longer in, so it would need a new place on the page.
+75. **The restore's card counts the deleted items its run puts back, and does not list them.** Recommended: CH358 gives the count, and says the next firmware install would put them back too (decision 6 of the switch's design). They are other nodes than the one on the page, so naming them all could make a long card for what any install does. The alternative is to list them, as the delete's card lists what goes. That needs the read to name them, and a long list would push the card's buttons down.
+76. **Story 4's controls do not show while the page reads whether the node was changed, nor when that read fails.** Recommended: no skeleton and no failure panel for "Restore firmware's version…" or "Move it back". The read is the page's own question, not the reader's, and story 1's reinstall stop still lists every change. The control appears at the row's right end, before "Delete {name}…", so nothing on the row moves. The alternative is a skeleton bar in the title row, and a failure strip when the read fails. That would show a failure for something the reader never asked for.
