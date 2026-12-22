@@ -140,7 +140,7 @@ For the Tester:
 
 ## Amendment 1 — what the review found
 
-**Status:** Ratified by the owner on 2026-12-22: "Fix them", to fixing both faults, this amendment and the small wording points.
+**Status:** Ratified by the owner on 2026-12-22: "Fix them", to fixing both faults, this amendment and the small wording points. Point 6 was lengthened the same day, after the second review: "Fix the four small points first".
 
 The review found that Decision 5's list is too short in two cases. In both, the answer said nothing was behind when something was. *word*'s own fix has neither.
 
@@ -156,5 +156,6 @@ What an entry in the Tapestry LMDB says about links settles the list. A node's e
 5. **`graph-context-kept` gives *word*'s `$schema` when that is what differs,** since `graph describe-concept`'s `schema.document` leaves `$schema` out.
 6. **More known limits,** beside those under Consequences:
    - Some other set that held a property taken out, or a node in the Properties Set that isn't one of the concept's properties, keeps its entry as it was.
+   - So does a set put between the *property* concept's superset and the Properties Set (its `elements.indirect`), and one put below the Properties Set (its `parentSets.indirect`). `graph link-set` refuses to make either, so only an older route or an import could have.
    - Two writes at the same moment can leave the older JSON in one entry, as `update-node`'s refresh already could. Writes on two concepts now share one node, the *property* concept's superset. The next write that refreshes it puts it right.
-   - On a new concept's first property write, the new nodes' entries give the Properties Set with a null slug, since the sets come last and it has no entry yet.
+   - On a new concept's first property write, the entries of its property nodes and of the *property* concept's superset give the Properties Set with a null slug, since that set comes last and has no entry yet. `set-schema` with the concept's JSON Schema puts them right.

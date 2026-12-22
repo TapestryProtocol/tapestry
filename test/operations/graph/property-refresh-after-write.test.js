@@ -533,6 +533,7 @@ const ORDER = {
   'set-schema, only the link missing': [{ link: true }, (x) => ['set-schema', { concept: x.G.conceptHeader, schema: x.doc }], []],
   'set-schema, only the label missing': [{ label: true }, (x) => ['set-schema', { concept: x.G.conceptHeader, schema: x.doc }], []],
   'set-schema, one property not yet its element': [{ one: true }, (x) => ['set-schema', { concept: x.G.conceptHeader, schema: x.doc }], []],
+  'add-property, beside one property not yet its element': [{ one: true }, (x) => ['add-property', { concept: x.G.conceptHeader, name: 'hat', type: 'string' }], ['jsonSchema', 'propertyTreeGraph']],
 };
 for (const [what, [lacks, call, core]] of Object.entries(ORDER)) {
   test(`PR13 [AC4, Amendment 1.1] ${what}: putting the Properties Set in order leaves every entry in line`, async () => {
@@ -544,7 +545,8 @@ for (const [what, [lacks, call, core]] of Object.entries(ORDER)) {
     const state = r.state();
     const store = r.store();
     const ps = d.propertiesSet;
-    const joined = lacks.all ? everyNode(x, state).length : lacks.one ? 1 : 0;
+    const made = everyNode(x, state).length - everyNode(x, W.stateOf(x.where)).length;
+    const joined = lacks.all ? everyNode(x, state).length : (lacks.one ? 1 : 0) + made;
     assert(ps && ps.labelled === !!lacks.label && ps.linked === !!lacks.link && ps.elementsAdded === joined, `PR13 ${what}: the path under test ran: the write put the set in order; got ${show(ps)}`);
     const nodes = everyNode(x, state);
     const problems = [...nodes, x.N.jsonSchema, x.N.propertyTreeGraph, x.S0, x.N.properties].map((key) => behindIn(state, store, key)).filter(Boolean);

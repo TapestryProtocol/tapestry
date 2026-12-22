@@ -1076,7 +1076,8 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
    * superset, or a property already there made its element) takes in property's superset and every property node, since
    * their entries name the sets they are in or above. The two sets go last, since a set's entry names its elements from
    * their own entries. When the write changed none of these, it is the whole list, so a repeat retries a refresh that
-   * failed.
+   * failed. remove-property made again answers already-gone before it gets here, so after a removal the retry is
+   * set-schema with the concept's JSON Schema.
    */
   function toRefresh() {
     const written = new Set([...newRecs, ...rewritten, ...coreWrites.map((c) => c.node)]);
