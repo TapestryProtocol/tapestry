@@ -4,7 +4,7 @@
  *   Story: engineering-team/stories/mcp-server/3-mcp-server-http-oauth.md
  *   ADR:   engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md
  *   Plan:  engineering-team/stories/mcp-server/3-mcp-server-http-oauth.test-plan.md
- * L5 and L6 are story mcp-server #6's (engineering-team/stories/mcp-server/6-oversized-body-413-arrives.md;
+ * L5 to L7 are story mcp-server #6's (engineering-team/stories/mcp-server/6-oversized-body-413-arrives.md;
  * plan 6-oversized-body-413-arrives.test-plan.md beside it).
  *
  * Stack-free contract suite. Starts throwaway test/helpers/externalCliServer.js children and drives
@@ -21,7 +21,7 @@
  *   C1–C4  consent page contents and headers, same-origin approval, approval vs instance sign-in,
  *          pending caps and expiry                                                                  [AC4, AC5; ADR 0003 D4, D6, D7]
  *   L1–L4  rate limits, body caps, registration bounds, grant cap                                   [AC5; ADR 0003 D3, D5, D7]
- *   L5–L6  a body over the cap gets its 413 every time: read and thrown away first, for at most 10 s [mcp-server #6 AC1–AC3]
+ *   L5–L7  a body over the cap gets its 413 every time: read and thrown away first, up to 10 s or 8 MiB [mcp-server #6 AC1–AC3]
  *   W1–W3  redirect allowlist at start-up, registration, metadata documents and authorize           [AC3; ADR 0003 D3]
  *   G1     grants list and revoke against a running server                                         [AC5; ADR 0003 D5]
  *   S1     FileOAuthStore passes the store contract (test/helpers/oauthStoreContract.js)            [AC5; ADR 0003 D4]
@@ -2325,6 +2325,74 @@ test('L6: drainOversizedBody reads and throws away a body declared over the cap 
       assert(out.status === 200, `${label} must reach the adapter and get its 200; got ${show(out.status)}`);
       assert(e && e.calls === 1 && e.sync === true && e.flowing === null,
         `${label} must go to the adapter at once, its body not yet read; got ${show(e)}`);
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('L7: drainOversizedBody throws away at most 8 MiB of a body declared over the cap: a body of exactly 8 MiB is read whole, and past 8 MiB the adapter answers at once and the connection closes, long before the time bound (mcp-server #6 AC2, as amended at review round 1, finding 4)', async () => {
+  const limits = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/limits.js')).href);
+  const { toNodeHandler } = await import(pathToFileURL(path.join(MCP_DIR, 'node_modules/@modelcontextprotocol/node/dist/index.mjs')).href);
+  const MiB = 1024 * 1024;
+  assert(limits.OVERSIZED_BODY_DRAIN_BYTES === 8 * MiB,
+    `the byte ceiling is 8 MiB, as the instance's own drain (src/operations/http.js); got ${show(limits.OVERSIZED_BODY_DRAIN_BYTES)}`);
+
+  const BOUND = 60000; // the time bound, far off, so only the byte ceiling can end a drain within this test
+  const adapter = toNodeHandler({ fetch: async () => new Response('ok') }, { maxRequestBodySize: limits.MAX_MCP_BODY_BYTES });
+  const seen = [];
+  const server = http.createServer((req, res) => {
+    const entry = { at: Date.now(), calls: 0, complete: null, bytesRead: null, calledAfter: null };
+    seen.push(entry);
+    limits.drainOversizedBody(req, () => {
+      entry.calls += 1;
+      entry.complete = req.complete;
+      entry.bytesRead = req.socket.bytesRead;
+      entry.calledAfter = Date.now() - entry.at;
+      void adapter(req, res);
+    }, { ms: BOUND });
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+
+  try {
+    // Exactly 8 MiB, sent whole: under the ceiling, so it is read to its end before the adapter refuses it.
+    {
+      const before = seen.length;
+      const out = await postOutcome(`http://127.0.0.1:${port}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'x'.repeat(8 * MiB) });
+      const e = seen[before];
+      assert(out.status === 413, `an 8 MiB body must get 413; got ${show(out.status)}`);
+      assert(e && e.calls === 1 && e.complete === true, `an 8 MiB body must reach the adapter once, read whole; got ${show(e)}`);
+    }
+
+    // 20 MiB declared and sent as fast as the socket takes it. With no ceiling the drain would read all of it; with
+    // the ceiling the adapter gets the request once just past 8 MiB, and the connection closes.
+    {
+      const before = seen.length;
+      const socket = net.connect(port, '127.0.0.1');
+      socket.on('error', () => { /* the reset once the server stops reading is expected here */ });
+      socket.resume(); // read whatever comes back, so a graceful close is seen too
+      let open = true;
+      const closed = new Promise((resolve) => socket.on('close', () => { open = false; resolve(Date.now()); }));
+      socket.write(`POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nContent-Type: application/json\r\nContent-Length: ${20 * MiB}\r\n\r\n`);
+      const chunk = Buffer.alloc(64 * 1024, 120);
+      let sent = 0;
+      const pump = () => {
+        while (open && sent < 20 * MiB) {
+          sent += chunk.length;
+          if (!socket.write(chunk)) { socket.once('drain', pump); return; }
+        }
+      };
+      pump();
+      const result = await Promise.race([closed, sleep(10000).then(() => null)]);
+      socket.destroy();
+      const e = seen[before];
+      assert(result !== null, `a sender past the ceiling must have its connection closed; still open after 10 s, ${sent} bytes sent, ${show(e)}`);
+      assert(e && e.calls === 1 && e.complete === false && e.calledAfter < 10000,
+        `past 8 MiB the adapter must get the request once, before its body has all arrived and long before the ${BOUND} ms bound; got ${show(e)}`);
+      assert(e.bytesRead > 8 * MiB && e.bytesRead <= 9 * MiB,
+        `the server must stop reading just past 8 MiB; it had read ${e.bytesRead} bytes when it handed the request on`);
     }
   } finally {
     server.closeAllConnections();

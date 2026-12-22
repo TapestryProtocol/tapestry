@@ -36,6 +36,7 @@ As someone whose MCP client sends a request body over the server's cap, I want t
   - **when** its body hasn't all arrived 10 s after the request did, because the client stalls or is still sending,
   - **then** the server answers 413 and closes the connection anyway, as it does today. Declaring a large body can't hold a connection open past 10 s.
   - **And** when the client goes away before then, nothing more is done for that request.
+  - **And it reads at most 8 MiB of such a body.** Past 8 MiB the server stops reading, answers 413 and closes the connection at once, as at the time bound. A body of exactly 8 MiB is still read whole. This is the ceiling the instance's own operations server uses for the same job (`src/operations/http.js`, story `graph-operations-first-slice` #131). *(Added at review round 1, finding 4, at the owner's choice on 2026-12-22.)*
 - [x] **AC3 — Nothing else changes.**
   - The caps stay 16 KiB on the OAuth routes and 1 MiB everywhere else. L2's checks on the three OAuth routes still pass.
   - The 413 is the adapter's own answer, with its body and headers unchanged.
@@ -51,7 +52,7 @@ None. This is the MCP client's HTTP transport, in `clients/mcp/`. No concept-gra
 **Read the rest of an over-cap body, and throw it away, before the adapter answers.** Once the body has all arrived, the adapter's 413 and its close leave nothing still in flight, so there is nothing to reset. This is what RFC 9112 §9.6 asks of a server that closes a connection after its answer.
 
 - **Where.** In `clients/mcp/src/http.js`, in front of `toNodeHandler`, for any request whose declared `Content-Length` is over `MAX_MCP_BODY_BYTES`, on any method but GET and HEAD. That is exactly the test the adapter uses to refuse a body unread.
-- **Bounded.** The read stops after 10 s, and then the adapter answers as it does today. Node's own limit on a whole request is 300 s. 10 s carries a 2 MB body over a link of about 1.6 Mbit/s.
+- **Bounded.** The read stops after 10 s, and then the adapter answers as it does today. Node's own limit on a whole request is 300 s. 10 s carries a 2 MB body over a link of about 1.6 Mbit/s. It also stops once more than 8 MiB has been thrown away, the instance's own ceiling (AC2, added at review round 1).
 - **Tried.** It made 60 of 60 posts against the suite's server get 413, in an uncommitted trial that was then reverted.
 
 **Why Architecture is skipped.** The cause is pinned, and this is the standard fix for it: a few lines, using only Node's public stream API, with the adapter, its answer and the caps left as they are. The other two shapes are worse:

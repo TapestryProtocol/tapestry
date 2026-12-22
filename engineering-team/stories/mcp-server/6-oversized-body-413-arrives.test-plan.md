@@ -9,9 +9,10 @@
 The tests need one thing that doesn't exist yet. `clients/mcp/src/oauth/limits.js`, which holds the body caps, exports:
 
 - **`OVERSIZED_BODY_DRAIN_MS`**, the bound: `10000`.
-- **`drainOversizedBody(req, next, { maxBytes = MAX_MCP_BODY_BYTES, ms = OVERSIZED_BODY_DRAIN_MS } = {})`**, which calls `next()` exactly once, or never:
+- **`OVERSIZED_BODY_DRAIN_BYTES`**, the ceiling: `8 * 1024 * 1024`. *(Added at review round 1, finding 4.)*
+- **`drainOversizedBody(req, next, { maxBytes = MAX_MCP_BODY_BYTES, ms = OVERSIZED_BODY_DRAIN_MS, drainBytes = OVERSIZED_BODY_DRAIN_BYTES } = {})`**, which calls `next()` exactly once, or never:
   - **At once, before it returns, with the body untouched**, when the request's method is GET or HEAD, or its declared `Content-Length` is missing or at most `maxBytes`.
-  - **Otherwise it reads the body and throws it away.** It calls `next()` when the body has all arrived, or when `ms` has passed, whichever comes first.
+  - **Otherwise it reads the body and throws it away.** It calls `next()` when the body has all arrived, when `ms` has passed, or as soon as more than `drainBytes` has been thrown away, whichever comes first.
   - **Never**, when the request closes first.
 
 `clients/mcp/src/http.js` calls it for every request, in front of `toNodeHandler`, with `next` handing the request to the adapter inside `peerStorage.run`.
@@ -25,6 +26,7 @@ Both tests are in `test/mcp-server-http.test.js`, after L2.
 | AC1 — the 413 arrives, every time | **L5:** 40 two-MB posts in a row to `/mcp` on the spawned `tapestry-mcp --http`, each 413, then one 2 MB post to `/oauth/token`, 413. A failure names each outcome, a reset as its cause code (`EPIPE`, `ECONNRESET`). | integration (child process, loopback) |
 | AC1 — the adapter gets an over-cap body only once all of it has arrived | **L6**, first block: bodies of the cap + 1 byte and twice the cap, sent whole. Each gets 413, and reaches `next` once, not before `drainOversizedBody` returned, with `req.complete` true. After the bound has passed, still once. | unit (in-process `http` server, the real `toNodeHandler`) |
 | AC2 — the wait is bounded | **L6**, second block: a raw socket declares 5 MiB, sends 64 KiB, then nothing. With `ms: 300`, the adapter gets the request once, no sooner than 280 ms after it arrived, with `req.complete` false. Its 413 comes back and the connection closes within 5.3 s. | unit |
+| AC2 — the byte ceiling *(added at review round 1, finding 4)* | **L7:** an in-process server with the time bound set far off (`ms: 60000`). A body of exactly 8 MiB, sent whole, gets 413 and reaches `next` once with `req.complete` true. A raw socket then declares 20 MiB and sends as fast as the socket takes it: `next` runs once, within 10 s, with `req.complete` false and the socket's `bytesRead` over 8 MiB and at most 9 MiB, and the connection closes. `OVERSIZED_BODY_DRAIN_BYTES` is 8 MiB. | unit |
 | AC2 — a client that goes away | **L6**, third block: the same raw request, then the client destroys its socket once the request has reached the server. 400 ms past the bound, `next` has not been called. | unit |
 | AC3 — the caps and the 413 unchanged | **L6** checks `MAX_MCP_BODY_BYTES` is still 1 MiB and `OVERSIZED_BODY_DRAIN_MS` is 10 000. **L5** checks the 413 is the adapter's own: `Connection: close`, JSON-RPC 2.0, error `-32000` with "Payload Too Large", `id` null. **L2** is unchanged, and still checks the three OAuth routes at 20 KB. | integration, unit |
 | AC3 — at or under the cap, GET, HEAD and no declared length go straight through | **L6**, last block: a POST declared at exactly the cap, a small POST, a chunked POST, and a GET and a HEAD each declaring a 2 MiB body. Each gets the adapter's 200, and reached `next` before `drainOversizedBody` returned, with `req.readableFlowing` still null (no one has read the body). | unit |
@@ -44,6 +46,7 @@ Each was tried on 2026-12-22 against a scratch `drainOversizedBody` wired into `
 | Scratch build | Result |
 |---|---|
 | Correct | L2, L5 and L6 pass. |
+| With the ceiling: only the constant, no ceiling *(review round 1, finding 4)* | L7 fails: the drain read all 20 MiB and handed the request on with `req.complete` true. |
 | Helper exported, `http.js` not wired | L5 fails: 6 of 40 resets. |
 | No bound | L6 fails: the stalled request is still open after 5.3 s. |
 | `next` also called when the client goes away | L6 fails: the abandoned request reached the adapter. |
@@ -83,3 +86,12 @@ mcp-server-http: 61 passed, 2 failed, 0 skipped
 - **L5 fails for the bug:** 2 of 40 posts were reset. Across the runs here, 2 to 6 of 40 were.
 - **L6 fails because the seam isn't there yet.** It stops at its first check, the bound's constant.
 - **Every other test passes,** L2 included.
+
+**L7, added at review round 1 (finding 4),** failed on 2026-12-22 at `b2b4e273e` plus its own test change, through the wrapper, in a copy of the suite cut to L5, L6 and L7:
+
+```
+  FAIL - L7: drainOversizedBody throws away at most 8 MiB of a body declared over the cap: …
+    Error: the byte ceiling is 8 MiB, as the instance's own drain (src/operations/http.js); got undefined
+```
+
+It fails because the ceiling isn't there yet. L5 and L6 passed.
