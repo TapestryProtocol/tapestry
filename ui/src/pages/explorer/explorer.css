@@ -4224,6 +4224,25 @@
   padding-inline: 0;
 }
 
+/* firmware-safety-switch #4: the load-bearing cards (ADR firmware-safety-switch/0004) */
+/* The delete card's block under its title (guide, "Story 4: the load-bearing confirm"): CH342 then CH343, in body-small,
+   12 px apart, before the list. Tokens only, no new token; nothing red. */
+.explorer .explorer-load-bearing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+/* The edit card at the form's top, in the panel's place (FirmwareSafety.dc.html, state 13): the confirm card's look
+   inset in the form, as a panel stands there: the card ground, a 1 px edge, --radius-lg, 16 px padding, 12 px between
+   its items. */
+.explorer .explorer-load-bearing-edit {
+  margin: 0 var(--space-4) var(--space-4);
+  padding: var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+}
+
 /* The picture "Concept headers only" (tapestry-explorer-concept-headers-only #1; ADR 0001 Decision 5; design guide
    "Concept headers only" and "Count on a card"): the choice links of a graph's two pictures, the cards with their counts
    and own-line buttons, the three kinds of line told apart by dash, the band, the line targets and Fit all. Tokens only,
@@ -4403,4 +4422,20 @@
 .explorer .explorer-headers-fit-name {
   fill: var(--text-body);
   font-weight: var(--font-weight-semibold);
+}
+
+/* firmware-safety-switch #4: the restore and the move back (ADR firmware-safety-switch/0004) */
+/* "Restore firmware's version…" stands at the right end of a word's title row, before "Delete {name}…": the two stand
+   together in .explorer-title-controls, as a concept's two title controls do, so under 1024 px they share one row under
+   the title at its left edge and wrap (review round 1, finding 18). The restore's card takes the confirm card's
+   classes. CH355 stands under its concept's line, 4 px under the line's text and no wider than prose, as CH241 does,
+   and "Move it back" follows on its line, its words in line with the sentence's. Tokens only, no new colour, no
+   motion. */
+.explorer .explorer-move-back {
+  flex: 1 1 100%;
+  max-width: var(--container-prose);
+  margin: var(--space-1) 0 0;
+}
+.explorer .explorer-move-back > .explorer-text-control {
+  padding-inline: 0;
 }

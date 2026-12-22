@@ -62,7 +62,8 @@
  *        and CH114; firmware-link CH333 (CH120's place since firmware-safety-switch #3), followed by CH330 for the owner
  *        and CH331 for an admin, and peer-link CH121, after which that line has no CH113; held CH47; a 500 CH52 with Try
  *        again; another code CH54; a 401 to the gate; a later success takes the panel away
- *   ST11 CH111 sends one dry run { set, dryRun: true } and opens the confirm in the row under it: an h3 CH55, focused;
+ *   ST11 CH111 sends one dry run { set, dryRun: true } (story firmware-safety-switch #4 re-aims it: { set, dryRun: true,
+ *        acceptBreaking: true }) and opens the confirm in the row under it: an h3 CH55, focused;
  *        CH111 open; CH56, the parent link and CH142; past 10 rows CH57; CH58; CH59 and CH60; CH60 and Esc close it
  *        and focus returns to CH111
  *   ST12 blocked: the panel titled CH50 with its sentence, one line per code in order, counts added up (CH122 to
@@ -98,7 +99,7 @@
  *   SS3  CH111 on one of firmware's own sets, whose dry run answers would-delete with firmware true: CH341's first form
  *        after the list and before CH58; with firmware false, no CH341
  *   SS4  a dry run refused load-bearing: "{name} is not deleted" (CH50) over CH54, load-bearing under CH53, nothing
- *        deleted
+ *        deleted (re-aimed by story 4, below: that panel goes)
  *
  * EXPECTED NOW (pre-implementation): ST10 (its firmware-link part), SS1 and SS2 fail at the missing
  * FirmwareSafetyContext.jsx, which a case that passes a safety value loads; SS3 fails at the missing CH341. SS4 passes
@@ -166,6 +167,35 @@
  * EXPECTED NOW (review round 12, before its fix): SS17 fails: the waiting press leaves the toast until its dry run goes,
  * then takes away the one shown while it waited. SS18 fails: herding dogs' dry run goes from dog's Overview, and
  * starting it takes the toast there away.
+ *
+ * Story firmware-safety-switch #4, the load-bearing confirm
+ * (engineering-team/stories/firmware-safety-switch/4-load-bearing-confirm-and-restore.md; ADR firmware-safety-switch/0004
+ * § 1a; plan 4-load-bearing-confirm-and-restore.test-plan.md, "Existing suites: new cases and re-aims"). The row's dry
+ * run now sends acceptBreaking: true, and the delete sends it only after a dry run that named loadBearing.
+ * firmwareSetAnswer(G, lb) answers firmware breeds' dry run and delete as delete-set gives them with safety off once the
+ * call accepts: firmware true, and loadBearing when lb names a case, whatever the call sends; the cases pin what the
+ * page sends. acceptingOnly(G, lb) answers as the operation does for a load-bearing set: refused load-bearing unless the
+ * call sends acceptBreaking: true. A body is compared with its keys sorted (canon). Re-aimed:
+ *   ST11 its body check: one POST of delete-set { set, dryRun: true, acceptBreaking: true }
+ *   SS4  story 3's load-bearing panel goes: a load-bearing set's press, answered as acceptingOnly answers, reaches the
+ *        confirm card, with no "{name} is not deleted" panel, no CH54 and no load-bearing code
+ * It adds:
+ *   SSL1 the row's dry run is { set, dryRun: true, acceptBreaking: true }; loadBearing fields-set: under the h3 CH55 the
+ *        block (.explorer-load-bearing), CH342's first form then CH343's third sentence, each a p; the list, CH341 and
+ *        CH58; the one filled button CH344, then CH60; no red
+ *   SSL2 loadBearing relays-set: CH343's fourth sentence
+ *   SSL3 CH344 sends { set, acceptBreaking: true }; deleted closes the card with CH126
+ *   SSL4 another of firmware's sets (firmware true, no loadBearing): no block, CH59, and the delete is { set } with no
+ *        acceptBreaking key
+ *   SSL5 (review round 1, finding 4) a dry run naming a loadBearing case the card has no words for, answered as
+ *        acceptingOnly answers: no block, CH59, and the delete is { set } with no acceptBreaking, so it meets the
+ *        refusal: CH54 under CH50
+ *
+ * EXPECTED NOW (story 4, pre-implementation): ST11 and SSL1 fail on the dry run's body, which lacks acceptBreaking
+ * (SSL1 at the missing block too); SS4 at the refusal panel, which still stands since the dry run does not accept;
+ * SSL2 at the missing block; SSL3 at the missing CH344. SSL4 passes now: it pins today's behaviour.
+ * EXPECTED NOW (review round 1, before its fixes): SSL5 fails at the delete's body, which carries acceptBreaking for
+ * any loadBearing string.
  */
 
 const fs = require('fs');
@@ -198,6 +228,9 @@ function test(name, fn) { tests.push({ name, fn }); }
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const show = (v) => JSON.stringify(v);
 const firstLine = (s) => String(s).split(NL)[0];
+/** A body as JSON with its keys sorted (story firmware-safety-switch #4), so a check of what a page sends pins its keys
+ *  and values, not the order the page builds it in. */
+const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((y) => [y, x[y]])) : x));
 
 // The operation's own words: no page may show them (design guide, "A refusal").
 const SECRET = 'IS_A_SUPERSET_OF per design D9: run graph unlink-set with the change log';
@@ -244,6 +277,10 @@ function W() {
   wCache.CH160 = one('CH160');
   for (const id of ['CH330', 'CH331', 'CH333', 'CH340']) wCache[id] = one(id);
   wCache.CH341 = words('CH341');
+  // firmware-safety-switch #4: the load-bearing block and its button.
+  wCache.CH342 = words('CH342');
+  wCache.CH343 = words('CH343');
+  wCache.CH344 = one('CH344');
   return wCache;
 }
 const fill = (template, values) => Object.entries(values).reduce((t, [slot, v]) => t.split(`{${slot}}`).join(String(v)), template);
@@ -1606,7 +1643,8 @@ test('ST11: CH111 sends the dry run and opens the confirm under the row: an h3 C
   await withPage({ at: SETS }, async (p) => {
     await openDelete(p, 'herding dogs', 'ST11');
     const dry = kinds(p, 'dry');
-    if (dry.length !== 1 || show(dry[0].body) !== show({ set: 'tk-herding', dryRun: true })) wrong.push(`one POST of delete-set { set, dryRun: true }; got ${show(dry.map((c) => c.body))}`);
+    // Re-aimed by story firmware-safety-switch #4 (ADR 0004 § 1a): the row's dry run accepts.
+    if (dry.length !== 1 || canon(dry[0].body) !== canon({ set: 'tk-herding', dryRun: true, acceptBreaking: true })) wrong.push(`one POST of delete-set { set, dryRun: true, acceptBreaking: true } (story firmware-safety-switch #4); got ${show(dry.map((c) => c.body))}`);
     const control = deleteOf(p.env.tree, 'herding dogs');
     if (!control || String(control.props['aria-expanded']) !== 'true') wrong.push('CH111 reads as open');
     const card = confirmCard(p.env.tree);
@@ -1919,24 +1957,38 @@ test('SS3: CH111 on one of firmware\'s own sets whose dry run answers would-dele
   assert(wrong.length === 0, `SS3 (${SAFETY_ADR} § 6; AC-7): ${wrong.join('; ')}`);
 });
 
-test('SS4: a set\'s dry run refused load-bearing: "{name} is not deleted" over CH54, with load-bearing under CH53, and nothing is deleted', async () => {
+/**
+ * Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004 § 1a): firmware breeds' dry run and delete as delete-set
+ * answers them with safety off once the call accepts: firmware true, and loadBearing when `lb` names a case, whatever
+ * the call sends. A case gives it for both kinds: answers: { dry: a, delete: a }.
+ */
+const firmwareSetAnswer = (G, lb) => (call) => {
+  const a = (call.kind === 'dry' ? dryAnswer : deleteAnswer)(G, call.body || {});
+  return a.__status === 200 ? { ...a, body: { ...a.body, data: { ...a.body.data, firmware: true, ...(lb ? { loadBearing: lb } : {}) } } } : a;
+};
+/** A load-bearing set as the operation answers it (ADR firmware-safety-switch/0002 § 3 and 0004 § 1a): refused load-bearing
+ *  unless the call sends acceptBreaking: true; accepted, firmwareSetAnswer's answer. */
+const acceptingOnly = (G, lb) => (call) => (call.body && call.body.acceptBreaking === true
+  ? firmwareSetAnswer(G, lb)(call)
+  : refused(409, 'load-bearing', { input: 'acceptBreaking', loadBearing: lb }));
+
+// Re-aimed by story firmware-safety-switch #4 (plan, "SS4, re-aimed: story 3's load-bearing panel goes"): the row's dry run
+// now accepts, so a load-bearing set reaches the confirm card. Story 3's form of this case pinned the refusal panel, CH54
+// with the code load-bearing under CH53, that a dry run refused load-bearing showed.
+test('SS4: a load-bearing set\'s press reaches the confirm card, not story 3\'s refusal: no "{name} is not deleted", no CH54, no load-bearing code', async () => {
   const wrong = [];
   const name = 'firmware breeds';
-  await withPage({ at: SETS, graph: safetyOffGraph(), answers: { dry: LOAD_BEARING } }, async (p) => {
+  const G = safetyOffGraph();
+  await withPage({ at: SETS, graph: G, safety: unlocked('owner'), answers: { dry: acceptingOnly(G, 'fields-set') } }, async (p) => {
     await openDelete(p, name, 'SS4');
+    if (kinds(p, 'dry').length !== 1) wrong.push(`guard: the press sends one dry run; got ${kinds(p, 'dry').length}`);
     const panel = panelOf(p.env.tree);
-    if (!panel || panel.title !== fill(W().CH50[0], { name }) || !panel.words.includes(W().CH54)) { wrong.push(`"${fill(W().CH50[0], { name })}" (CH50) over "${W().CH54}" (CH54); got ${show(panel && panel.words)}`); return; }
-    const more = buttonNamed(panel.alert, W().CH53[0]);
-    if (!more) wrong.push(`"${W().CH53[0]}" (CH53)`);
-    else {
-      await press(p, more, 'CH53');
-      const after = panelOf(p.env.tree);
-      if (!after || !monoTexts(after.alert).includes('load-bearing')) wrong.push(`CH53 opens the code load-bearing alone, in mono; got ${show(after && monoTexts(after.alert))}`);
-    }
-    if (buttonsIn(p.env.tree).some((b) => flat(vtext(b)) === fill(W().CH59, { name }))) wrong.push('no delete button');
+    if (panel) wrong.push(`no refusal panel: story 3's "${fill(W().CH50[0], { name })}" (CH50) over CH54, with load-bearing under CH53, goes, since the press's dry run accepts (ADR firmware-safety-switch/0004 § 1a); got ${show(panel.words)}`);
+    const card = confirmCard(p.env.tree);
+    if (!card || !titleIn(card, fill(W().CH55, { name }))) wrong.push(`the confirm card asks, titled "${fill(W().CH55, { name })}" (CH55); got ${show(card && flat(vtext(card)))}`);
     if (kinds(p, 'delete').length) wrong.push('nothing is deleted');
   });
-  assert(wrong.length === 0, `SS4 (${SAFETY_ADR} § 4; guide, "A load-bearing write, until story 4"; AC-8): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `SS4 (re-aimed by story firmware-safety-switch #4; ADR firmware-safety-switch/0004 § 1a): ${wrong.join('; ')}`);
 });
 
 test('SS5: a set\'s dry run refused firmware-node reads, under CH50, CH339\'s first form then CH330, with CH340 and a recheck only for a dry run sent while the page read safety off', async () => {
@@ -2424,6 +2476,141 @@ test('SS18: a CH111 waiting for another row\'s dry run sends nothing once the re
     });
   } catch (err) { wrong.push(firstLine(err.message)); }
   assert(wrong.length === 0, `SS18 (review round 12, finding 37): ${wrong.join('; ')}`);
+});
+
+// ── SSL1 to SSL4: the load-bearing confirm (story firmware-safety-switch #4; ADR firmware-safety-switch/0004 § 1a) ──────
+
+const LB_ADR = 'ADR firmware-safety-switch/0004';
+const blockOf = (scope) => (scope ? visibleAll(scope, (x) => hasClass(x, 'explorer-load-bearing'))[0] || null : null);
+/**
+ * What is wrong with a set's load-bearing confirm card, or null (guide, "Story 4: the load-bearing confirm"): the h3 CH55;
+ * then the block (.explorer-load-bearing), each of its lines a p, reading `lines` in order; then the list, led by CH56;
+ * CH341's first form and CH58; the card's one filled button reading CH344, with no CH59, then CH60; no red, no alert.
+ */
+function setLoadBearingWrong(p, card, name, lines) {
+  if (!card) return `the confirm card opens; the tab reads ${show(flat(vtext(p.env.tree)).slice(0, 300))}`;
+  const out = [];
+  const title = titleIn(card, fill(W().CH55, { name }));
+  if (!title) out.push(`the title "${fill(W().CH55, { name })}" (CH55)`);
+  const block = blockOf(card);
+  if (!block) return [...out, `the load-bearing block (.explorer-load-bearing) under the title, reading ${show(lines)}; the card reads ${show(flat(vtext(card)))}`].join('; ');
+  const ps = visibleAll(block, (x) => x.type === 'p').map((x) => flat(vtext(x)));
+  if (show(ps) !== show(lines)) out.push(`the block's lines, each a p, in order: ${show(lines)}; got ${show(ps)}`);
+  if (title && !(order(card, title) < order(card, block))) out.push('the block stands under the title');
+  const lead = textNode(card, fill(W().CH56, { name }));
+  const list = visibleAll(card, (x) => x.type === 'ul')[0] || null;
+  if (!lead || !list) out.push(`the list follows the block, led by "${fill(W().CH56, { name })}" (CH56)`);
+  else if (!(order(card, block) < order(card, lead) && order(card, lead) < order(card, list))) out.push('the block stands before CH56 and the list');
+  const ch341 = textNode(card, fill(W().CH341[0], { name }));
+  const ch58 = textNode(card, W().CH58);
+  if (!ch341) out.push(`"${fill(W().CH341[0], { name })}" (CH341) after the list`);
+  else if (list && !(order(card, list) < order(card, ch341))) out.push('CH341 stands after the list');
+  if (!ch58) out.push(`"${W().CH58}" (CH58)`);
+  else if (ch341 && !(order(card, ch341) < order(card, ch58))) out.push('CH58 follows CH341');
+  const anyway = fill(W().CH344, { name });
+  const f = filled(card);
+  if (f.length !== 1 || nameOf(f[0]) !== anyway) out.push(`the card's one filled button reads "${anyway}" (CH344); got ${show(f.map(nameOf))}`);
+  if (buttonNamed(card, fill(W().CH59, { name }))) out.push(`no "${fill(W().CH59, { name })}" (CH59): CH344 stands in its place`);
+  const keep = buttonNamed(card, fill(W().CH60, { name }));
+  if (!keep) out.push(`"${fill(W().CH60, { name })}" (CH60)`);
+  else if (f[0] && !(order(card, f[0]) < order(card, keep))) out.push('CH60 follows CH344');
+  if (all(card, (x) => !!x && typeof x === 'object' && !!x.props && (hasClass(x, 'explorer-failure') || /destructive|danger/.test(String(x.props.className || '')))).length || alertOf(p.env.tree)) out.push('no red and no alert');
+  return out.length ? out.join('; ') : null;
+}
+
+test('SSL1: the row\'s dry run sends { set, dryRun: true, acceptBreaking: true }; loadBearing fields-set gives the block, CH342 then CH343\'s third sentence, and the filled "Delete firmware breeds anyway"', async () => {
+  const wrong = [];
+  const name = 'firmware breeds';
+  const G = safetyOffGraph();
+  const a = firmwareSetAnswer(G, 'fields-set');
+  await withPage({ at: SETS, graph: G, safety: unlocked('owner'), answers: { dry: a, delete: a } }, async (p) => {
+    await openDelete(p, name, 'SSL1');
+    const d = kinds(p, 'dry');
+    const want = { set: 'tk-fw', dryRun: true, acceptBreaking: true };
+    if (d.length !== 1) wrong.push(`guard: the press sends one dry run; got ${d.length}`);
+    else if (canon(d[0].body) !== canon(want)) wrong.push(`the row's dry run sends ${show(want)}; got ${show(d[0].body)}`);
+    const w = setLoadBearingWrong(p, confirmCard(p.env.tree), name, [plain(fill(W().CH342[0], { name })), plain(fill(W().CH343[2], { name }))]);
+    if (w) wrong.push(w);
+    if (kinds(p, 'delete').length) wrong.push('nothing is deleted before CH344');
+  });
+  assert(wrong.length === 0, `SSL1 (story AC-1 and AC-12; ${LB_ADR} § 1a; guide, "Story 4: the load-bearing confirm"): ${wrong.join('; ')}`);
+});
+
+test('SSL2: loadBearing relays-set gives CH342 then CH343\'s fourth sentence, and the filled "Delete firmware breeds anyway"', async () => {
+  const wrong = [];
+  const name = 'firmware breeds';
+  const G = safetyOffGraph();
+  const a = firmwareSetAnswer(G, 'relays-set');
+  await withPage({ at: SETS, graph: G, safety: unlocked('admin'), role: 'admin', answers: { dry: a, delete: a } }, async (p) => {
+    await openDelete(p, name, 'SSL2');
+    const w = setLoadBearingWrong(p, confirmCard(p.env.tree), name, [plain(fill(W().CH342[0], { name })), plain(fill(W().CH343[3], { name }))]);
+    if (w) wrong.push(w);
+    if (kinds(p, 'delete').length) wrong.push('nothing is deleted before CH344');
+  });
+  assert(wrong.length === 0, `SSL2 (story AC-1; ${LB_ADR} § 1a): ${wrong.join('; ')}`);
+});
+
+test('SSL3: "Delete firmware breeds anyway" sends { set, acceptBreaking: true }; deleted closes the card with CH126', async () => {
+  const wrong = [];
+  const name = 'firmware breeds';
+  const G = safetyOffGraph();
+  const a = firmwareSetAnswer(G, 'fields-set');
+  await withPage({ at: SETS, graph: G, safety: unlocked('owner'), answers: { dry: a, delete: a } }, async (p) => {
+    await openDelete(p, name, 'SSL3');
+    const card = confirmCard(p.env.tree);
+    const anyway = fill(W().CH344, { name });
+    const b = card && buttonNamed(card, anyway);
+    if (!b) { wrong.push(`the confirm card holds "${anyway}" (CH344); its buttons: ${show(card ? buttonsIn(card).map(nameOf) : null)}`); return; }
+    await press(p, b, `"${anyway}"`);
+    const posts = kinds(p, 'delete');
+    if (posts.length !== 1 || canon(posts[0].body) !== canon({ set: 'tk-fw', acceptBreaking: true })) wrong.push(`CH344 sends one delete of { set, acceptBreaking: true }, since its dry run named loadBearing; got ${show(posts.map((c) => c.body))}`);
+    if (confirmCard(p.env.tree)) wrong.push('deleted: the card closes');
+    const want = plain(fill(W().CH126, { name }));
+    if (toastWords(p.env.tree) !== want) wrong.push(`deleted: the toast reads "${want}" (CH126), as any set's delete; got ${show(toastWords(p.env.tree))}`);
+  });
+  assert(wrong.length === 0, `SSL3 (story AC-2; ${LB_ADR} § 1a): ${wrong.join('; ')}`);
+});
+
+test('SSL4: another of firmware\'s sets, with no loadBearing: no block and "Delete firmware breeds"; the delete is { set } with no acceptBreaking', async () => {
+  const wrong = [];
+  const name = 'firmware breeds';
+  const G = safetyOffGraph();
+  const a = firmwareSetAnswer(G, null);
+  await withPage({ at: SETS, graph: G, safety: unlocked('owner'), answers: { dry: a, delete: a } }, async (p) => {
+    await openDelete(p, name, 'SSL4');
+    const card = confirmCard(p.env.tree);
+    if (!card || !textNode(card, fill(W().CH341[0], { name }))) { wrong.push(`guard: the confirm card lists the delete, with CH341 (firmware true); got ${show(card && flat(vtext(card)))}`); return; }
+    if (blockOf(card)) wrong.push('no load-bearing block (.explorer-load-bearing)');
+    if (flat(vtext(card)).includes(plain(fill(W().CH342[0], { name })))) wrong.push('no CH342');
+    if (buttonNamed(card, fill(W().CH344, { name }))) wrong.push(`no "${fill(W().CH344, { name })}" (CH344)`);
+    const f = filled(card);
+    if (f.length !== 1 || nameOf(f[0]) !== fill(W().CH59, { name })) { wrong.push(`the filled button reads "${fill(W().CH59, { name })}" (CH59); got ${show(f.map(nameOf))}`); return; }
+    await press(p, f[0], 'CH59');
+    const posts = kinds(p, 'delete');
+    if (posts.length !== 1 || canon(posts[0].body) !== canon({ set: 'tk-fw' }) || Object.prototype.hasOwnProperty.call(posts[0].body || {}, 'acceptBreaking')) wrong.push(`CH59 sends { set } with no acceptBreaking key: its dry run named no loadBearing; got ${show(posts.map((c) => c.body))}`);
+  });
+  assert(wrong.length === 0, `SSL4 (story AC-5; ${LB_ADR} § 1a): ${wrong.join('; ')}`);
+});
+
+test('SSL5: a dry run naming a loadBearing case the card has no words for: no block and "Delete firmware breeds"; the delete is { set } with no acceptBreaking, and meets the refusal: CH54 under CH50', async () => {
+  const wrong = [];
+  const name = 'firmware breeds';
+  const G = safetyOffGraph();
+  const a = acceptingOnly(G, 'something-new');
+  await withPage({ at: SETS, graph: G, safety: unlocked('owner'), answers: { dry: a, delete: a } }, async (p) => {
+    await openDelete(p, name, 'SSL5');
+    const card = confirmCard(p.env.tree);
+    if (!card || !textNode(card, fill(W().CH341[0], { name }))) { wrong.push(`guard: the confirm card lists the delete, with CH341 (firmware true); got ${show(card && flat(vtext(card)))}`); return; }
+    if (blockOf(card)) wrong.push('no load-bearing block: the card has no words for the case');
+    const f = filled(card);
+    if (f.length !== 1 || nameOf(f[0]) !== fill(W().CH59, { name })) { wrong.push(`the filled button reads "${fill(W().CH59, { name })}" (CH59); got ${show(f.map(nameOf))}`); return; }
+    await press(p, f[0], 'CH59');
+    const posts = kinds(p, 'delete');
+    if (posts.length !== 1 || canon(posts[0].body) !== canon({ set: 'tk-fw' }) || Object.prototype.hasOwnProperty.call(posts[0].body || {}, 'acceptBreaking')) wrong.push(`CH59 sends { set } with no acceptBreaking key: the Explorer accepts only a case its card words; got ${show(posts.map((c) => c.body))}`);
+    const panel = panelOf(p.env.tree);
+    if (!panel || panel.title !== fill(W().CH50[0], { name }) || !panel.words.includes(W().CH54)) wrong.push(`the refusal stands in the card's place: CH54 under "${fill(W().CH50[0], { name })}" (CH50); got ${show(panel && panel.words)}`);
+  });
+  assert(wrong.length === 0, `SSL5 (${LB_ADR} § 1a; review round 1, finding 4): ${wrong.join('; ')}`);
 });
 
 async function run() {
