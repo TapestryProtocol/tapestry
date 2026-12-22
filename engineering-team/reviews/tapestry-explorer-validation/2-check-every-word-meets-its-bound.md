@@ -79,3 +79,36 @@ The diff does what the story and Decision 9 ask, with the marks unchanged. Findi
 
 - [x] Story `**Status:**` flipped to `Done` in place. Criterion 4 stays open until it is read on the owner's instance.
 - [x] Completion detection performed. The story opened no book.
+
+## Round 2
+
+**Date:** 2026-12-21
+**Diff:** `git diff 94463ea21..19ef61ace`: the fixes to round 1's findings 1 to 5, in two commits (`5d44045c5`, `19ef61ace`).
+
+The second reader checked the fixes as fresh claims, and the Reviewer confirmed the blocking one.
+
+### Round 1's findings
+
+1. **The false figure: fixed.** The older-schema test ran for none of the 6,713 checks. The 75 are validation tool's 67 and graph's 8. A rerun of `older.js` gives 9.3 and 9.6 ms for 75 such words.
+2. **The stringify gap: closed** by CE20, which fails on that wrong build.
+3. **The shortened key: closed** by CE21, which fails on three of them: the text's first 200 characters, its last 200, and its first and last 2,000, each with the length.
+4. **The wide wording: fixed** in the story's Deviations and the code comment. Under `src/`, only the comment changed.
+5. **The missing hand answer: fixed.** All 186 words have one, `plain`'s worked out from the seed, and CN13 fails if one is missing.
+6. **Merge order: unchanged.** TapestryProtocol/tapestry#572 goes first.
+
+### Blocking
+
+1. **`test/operations/graph/check-elements.test.js:840`:** CE21 would fail in CI. It writes its four long tags into the `node -e` script, one argument of about 141,000 bytes. Linux refuses a single argument of 131,072 bytes or more, and CI runs on Linux. This Mac has no such limit, so the test passes here. Asked change: hand the tags over in a file.
+
+### Non-blocking
+
+1. **The same file, CE20's title** says every later check does no JSON work. It tries only checks that pass, and a finding on an enum of numbers does write JSON. Fix: say "that passes".
+2. **The story's Deviations** leave out what happens past 256 JSON Schemas. Fix: say it.
+3. **Two wrong builds still pass:** one that copies the kept schema for every check, and one that writes it out only when a check fails. Decision 10's measure catches the first. No change asked.
+
+### Gates
+
+- 30 suites, every one that names a changed file, pass at `19ef61ace`. `mcp-server` needed its packages linked, since this worktree has none.
+- `harness-lint: clean (0 violations)`. The merge with staging (`47d5e4a44`) has no conflict, and no file changed on both sides.
+
+**CHANGES_REQUESTED** (round 2)
