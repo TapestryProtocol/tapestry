@@ -31,7 +31,8 @@ import { useTrailLinks } from './useTrail';
  *
  * A change starting closes any open chooser (src/lib/explorerFloating.js: one floating thing at a time). The form of a
  * new set is the change while its call goes (`formSending`), and `madeSet` reads back after it. A set made while another
- * change is out reads the three again and is selected, without taking that change over (ADR Amendment 2).
+ * change is out, or a take-out's card waits, reads the three again and is selected, without taking that change over
+ * (ADR Amendment 2).
  *
  * `focusTarget({ elementKey, control, setKey })` says, from the latest reads, what still shows: control, name or
  * title. `refFor(id)` gives a control's ref by its id (controlId), `titleRef` the list's title and `panelTitleRef` the
@@ -232,10 +233,11 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
     }
   }, []);
   const madeSet = async (go) => {
-    // Another change is out (the form's call went before it, as when the tree folded the form away). It stays that
-    // change: the three are read again, so the index and the places hold the new set, then it is selected.
+    // Another change is out, or a take-out's card waits for "Take" (the form's call went before it, as when the tree
+    // folded the form away). It stays that change: the three are read again, so the index and the places hold the new
+    // set, then it is selected.
     const c = changeRef.current;
-    if (busyRef.current && !(c && c.kind === 'new-set')) {
+    if (c && c.kind !== 'new-set') {
       await Promise.resolve(now.current.refreshAll(['sets', 'elements', 'links'])).catch(() => {});
       go();
       return;

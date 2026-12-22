@@ -423,3 +423,23 @@ The browser check ran on a fresh scratch stack with the fixture concept, using t
 - **Round 1's Blocking 1, again, since `madeSet` changed.** While an add to Dogs read back, "Make the set" kept `aria-disabled="true"` and sent nothing. Once the add was in, one press sent create-set once, the new set was selected alone, and focus was on "New set".
 
 Non-blocking 3's path (the set made while another change is out) and non-blocking 4's focus rule were not rechecked in the browser. Chromium focuses a button on a click, so Safari's case can't be shown there. WC16 and WC17 pin them. The console errors are `/api/user-prefs` answering 401, since a loopback call has no session, and the refused take-out's 409.
+
+### After review round 3's fixes (2026-12-21)
+
+Staging (47d5e4a44, the firmware-safety epic's story 4) was merged into the branch before round 3 (cfe773679). These results are on the merged tree.
+- **Blocking 1:** Amendment 2's focus bullet now says the code's rule.
+- **Non-blocking 1:** `madeSet` keeps a change, or a take-out's card waiting for "Take", that is not its own (`c && c.kind !== 'new-set'`). Amendment 2's fifth bullet says so.
+- **Non-blocking 2:** the ADR's count, its intro and its file lists are corrected.
+- **Non-blocking 3:** the harness's dead `closest` answer is gone.
+
+Round 3's 120 suites ran through the safe gate wrapper with no `ui/node_modules` linked. All passed: 2,084 cases passed, none failed, and 21 were skipped. `test/operations.test.js`'s own cases passed 51 of 51, and the registry check passed 6, with 1 skipped. Each part:
+- the page suite 22 of 22;
+- the lib suite 19 of 19;
+- A12.16.a's dry-run suite 12 of 12;
+- the firmware-safety story's suites.
+
+WC16's new card page failed first for its reason (commit 882fd9c81): the card went at once, and focus fell to the page's body. WC16's toast check and WC17's held read pin what the code already did, and passed before the fix.
+
+The UI builds with vite. Its CSS balances (4,358 `{` and `}`) and holds 145 `:is(`, as the merged tree did before the fix.
+
+The fix wasn't rechecked in the browser. Its path needs the form folded away while create-set is held, and WC16 pins it. Round 3 asks round 4 to rerun the browser check on the merged build.

@@ -278,9 +278,9 @@ Test Design found that CH444, CH445 and CH447 need a concept's name that no refu
 - `explorerChange.answerOf` already keeps `other` for any code, so the Explorer side reads it with no change to `explorerChange.js`. `refusalPanel` fills CH444's and CH445's `{other}`, and CH447's `{concept}`, from `outcome.other.name`.
 - A third departure from the story's "four operations that already exist": two operation files gain one refusal field each. Neither is in A12.15.d's plan.
 
-### Amendment 2 — What review round 1's fixes changed (the layout chosen by David at review round 2; its first five changes ratified by David, 2026-12-21, as relayed by the session coordinating the epic; the sixth, on focus, not yet ratified)
+### Amendment 2 — What the review rounds' fixes changed (the layout chosen by David at review round 2; its first five changes ratified by David, 2026-12-21, as relayed by the session coordinating the epic; the sixth, on focus, and the waiting card in the fifth, not yet ratified)
 
-Review round 1's fixes changed six things this ADR had not decided. Review round 2 asked that they be recorded here (`engineering-team/reviews/concept-sets-workspace/4-sets-workspace-changes.md`, round 2, Blocking 1). For the layout, David chose to keep the growing card over the form scrolling in the tree's box.
+Review round 1's fixes changed six things this ADR had not decided. Review round 2 asked that they be recorded here (`engineering-team/reviews/concept-sets-workspace/4-sets-workspace-changes.md`, round 2, Blocking 1). Round 2's and round 3's fixes then settled the last two: `madeSet`'s reads and its waiting card, and the focus rule. For the layout, David chose to keep the growing card over the form scrolling in the tree's box.
 
 - **The form of a new set grows the tree card (Decision 9; ADR 0003 Decision 10).**
   - While the form is open, the tree card takes `.explorer-set-forming`, with `height: auto` and `overflow: visible` at every width. The form and its "Put it directly in" chooser then show whole, and the page scrolls to them.
@@ -290,11 +290,11 @@ Review round 1's fixes changed six things this ADR had not decided. Review round
 - **`gone` empties once the reads are in (Decisions 7 and 8).** Decision 8's call becomes `refreshAll(['sets', 'elements', 'links']).finally(() => gone.clear())`, so a control a refusal hid stays hidden until the reads say whether its lock still holds. Decision 7's "when the safety switch moves" reads "once the reads that follow the switch are in".
 - **A change starting closes any open chooser (Decision 4).** As a change or the form's call starts, the controller announces itself on `src/lib/explorerFloating.js`, so a chooser open on another row closes. That module already keeps one floating thing open at a time.
 - **"Make the set" is held while another change goes (Decision 4, Departure 2).**
-  - `ChangeForm.jsx`, which eleven forms share, gains `held` (default false). The filled button takes `aria-disabled="true"` and keeps its label and its focus, and neither it nor the form's submit does anything. Cancel and the inputs stay open.
+  - `ChangeForm.jsx`, which ten forms share, gains `held` (default false). The filled button takes `aria-disabled="true"` and keeps its label and its focus, and neither it nor the form's submit does anything. Cancel and the inputs stay open.
   - Only the workspace's NewSetForm passes it, while a change other than its own call goes.
   - `ChangeForm.jsx` joins the files this story changes. It is not in A12.15.d's plan.
-- **A set made while another change is out (Decision 9).** This happens when the form was folded away while its call went and another change started. The new set does not take over that change. The workspace reads sets, elements and links again, then selects the new set alone.
-- **Focus when a panel or card goes with its row (Decisions 7 and 9).** If focus was inside what stands under the row when the read that drops the row was drawn, focus moves to the list's title (`tabIndex -1`). Otherwise it stays where it is, as after a click that takes no focus.
+- **A set made while another change is out (Decision 9).** This happens when the form was folded away while its call went and another change started, or a take-out's card came to wait for "Take". The new set does not take over that change or that card. The workspace reads sets, elements and links again, then selects the new set alone. A card whose row the new selection drops then goes with it, as the next bullet says.
+- **Focus when a panel or card goes with its row (Decisions 7 and 9).** Focus is read as each render is drawn. A panel or card may go as its element leaves the result. If focus was on an element when that render was drawn, and on none once it is committed, focus moves to the list's title (`tabIndex -1`). That element may be in the panel or the card, or it may be one of the row's own controls, its name or a tag's ×. Focus on the page's body, as after a click that takes no focus (Safari's), stays there, and so does focus on an element that stays.
 
 ### States the story leaves open, decided here
 
@@ -313,7 +313,7 @@ Review round 1's fixes changed six things this ADR had not decided. Review round
 - **Firmware reinstall required?** No. No concept definition changes.
 - **Files, and the safety switch's story 4 (A12.15.d).**
   - New: `useWorkspaceChange.js`, `useTagHint.js`, `TakeOutCard.jsx`, and two choosers, `AddToSetChooser.jsx` and `MoveOutChooser.jsx`.
-  - Changed, untouched by A12.15.d's plan: `SetsWorkspace.jsx`, `SetsList.jsx`, `SetTag.jsx`, `useWorkspaceReads.js`, `NewSetForm.jsx`, `src/lib/explorerSetsWorkspace.js`, `explorer.css` (in story 3's block), `src/operations/catalog/graph/remove-from-concept.js`, and, by Amendment 1, `src/operations/catalog/graph/move-element.js` and `src/operations/catalog/graph/_sets.js`.
+  - Changed, untouched by A12.15.d's plan: `SetsWorkspace.jsx`, `SetsList.jsx`, `SetTag.jsx`, `useWorkspaceReads.js`, `NewSetForm.jsx`, `src/lib/explorerSetsWorkspace.js`, `explorer.css` (in story 3's block), `src/operations/catalog/graph/remove-from-concept.js`, and, by Amendment 2, `ChangeForm.jsx`, and, by Amendment 1, `src/operations/catalog/graph/move-element.js` and `src/operations/catalog/graph/_sets.js`.
   - Changed, also in A12.15.d's plan, to be coordinated before Implementation touches them:
     - `src/lib/explorerWords.js`: a block of CH420–CH452 after CH419. A12.15.d adds CH354–CH359 after CH353, about 55 lines above, so no conflict is expected.
     - `docs/GRAPH_OPERATIONS_CATALOG.md`: `remove-from-concept`'s row only. A12.15.d and #565 change other rows.
@@ -358,7 +358,8 @@ Review round 1's fixes changed six things this ADR had not decided. Review round
   - `SetTag.jsx`: `hint`, `describedBy` and `off` (`aria-disabled` on the × while a change goes).
   - `TakeOutCard.jsx`, `AddToSetChooser.jsx` and `MoveOutChooser.jsx`, on `ChooserFrame` and `ChooserCard`, as Decisions 5 and 6 say.
   - `useTagHint.js`, as Decision 8 says.
-  - `NewSetForm.jsx`: `start` and `onDone(set)` (Decision 9), with defaults that keep the Table's form as it is.
+  - `NewSetForm.jsx`: `start` and `onDone(set)` (Decision 9), with defaults that keep the Table's form as it is. `onSending(on)` tells the workspace while the form's call goes (Decision 4). By Amendment 2, it takes `held`, which it passes to ChangeForm, and it calls `onSending(false)` as it unmounts.
+  - `ChangeForm.jsx` (Amendment 2): `held`, default false.
   - `explorer.css`: rules for the row's controls, the line, the card and the panel under a row, the lock line, CH452's line and the tree's foot, in story 3's block (after its last rule, before the next section's comment). Tokens only, no new color.
 - Build the UI with `vite build` and check it with `vite preview`.
 - Test-file changes belong to Phase 3: the new suites, their entries in `test/registry.js` after story 3's (`:630-631`), the scratch-stack browser checks, and the operation's cases for `sections`. Phase 4 doesn't touch `test/`.
