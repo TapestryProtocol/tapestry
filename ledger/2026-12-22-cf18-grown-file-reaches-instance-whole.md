@@ -13,11 +13,11 @@
 | When CF18 failed (UTC) | Run | Job |
 |---|---|---|
 | 2026-12-21 22:37 | 50914815344, PR #564, attempt 1 | 157168475434 |
-| 2026-12-22 02:37 | 50955628198, PR #572 | 157305489162 |
-| 2026-12-22 02:44 | 50956702079, PR #571, attempt 1 | 157309058241 |
-| 2026-12-22 02:51 | 50914815344, PR #564, attempt 2 | 157312565413 |
+| 2026-12-22 02:44 | 50955628198, PR #572 | 157305489162 |
+| 2026-12-22 02:53 | 50956702079, PR #571, attempt 1 | 157309058241 |
+| 2026-12-22 03:00 | 50914815344, PR #564, attempt 2 | 157312565413 |
 
-PR #571's run passed on a second attempt, started from the owner's account, so a search of failed runs alone misses that failure. The logs of the middle two are in `tmp/cf18-probe/round2/ci/`.
+The times are the CF18 lines in each job's log. PR #571's run passed on a second attempt, started from the owner's account, so a search of failed runs alone misses that failure. The logs of the middle two are in `tmp/cf18-probe/round2/ci/`.
 
 **The cause: the CLI's growth check can come too late, whatever the test does.** `clients/cli/src/files.js` `sendFile` sends a regular file with `Content-Length` set to its size when it was checked. A counter between the file and the request fails the upload once it reads more bytes than that. When a read ends exactly at the checked size, the counter reads past it only after it has handed every checked byte to the request. That happens every time for a size that is a multiple of the CLI's 64 KiB reads, as CF18's 8 MiB is. For other sizes it happens only when the file grows just after the read that reaches the checked size: a file that grew earlier is caught by the read that crosses that size, and that read's bytes are never sent. By then the instance holds a whole body, as `Content-Length` counts it, and may act on it and answer before the CLI's next read returns. That gives two outcomes, and both are wrong:
 - **The instance's answer arrives first.** The CLI stops counting, prints the answer and exits 0. That is the CI failure.
