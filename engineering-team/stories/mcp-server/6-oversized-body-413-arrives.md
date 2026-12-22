@@ -104,3 +104,15 @@ The owner chose to fix all four non-blocking findings before the PR.
 - **Finding 4, the byte ceiling.** AC2 gained a ceiling of 8 MiB, at the owner's choice. The failing test came first (`42ca15756`): **L7** failed on the missing `OVERSIZED_BODY_DRAIN_BYTES`, and with only that constant added it failed again because the drain read all 20 MiB. The fix (`edd3ea395`) counts what the drain throws away, and hands the request on once more than 8 MiB has gone.
 - **Findings 1 to 3** (`0d640fe88`): the ledger row's wording on what a reset does, and on how often CI loses the 413. OPERATIONS §15's list of runs run again on request now has four, run 50914815344's attempt 2 included.
 - **The scoped gate** on `0d640fe88`: record `20261222T035730Z-15515-9bc7 [s6-round2]`, **PASS, 429 passed, 0 failed, 42 skipped across 13 suites**, with 0 `safebin:` lines. The suites are round 1's 11 (with `live-link-checks`) and the two that scan every test file, `gate-result-record` and `stack-free-npm-test`. `mcp-server-http` read 64 passed, 0 failed. Log: `tmp/mcp-l2/scoped-gate-round2.log`.
+
+### Review round 2 fixes (2026-12-22)
+
+The owner chose to fix the blocking finding and all five non-blocking ones before the PR.
+
+- **The failing checks came first** (`18a91f5f9`). L6 and L7 failed because the drain didn't pause: `req.readableFlowing` was true when the adapter got the request.
+- **The fix** (`ad04997c5`): at either limit the drain pauses the request before handing it on, as the instance's drain does (R2-N2). A paused stream never emits `end`, so the request can't be handed on twice (R2-N1).
+- **R2-B1:** L6's GET and HEAD ignore errors on their own socket. Looped 120 times as committed, there were 0 uncaught errors, against 12 `EPIPE` in the control without the listener (`tmp/mcp-l2/l6-get-head-loop.log`).
+- **R2-N3:** L7's bound at hand-on is 8 MiB + 128 KiB. A ceiling 512 KiB high now fails.
+- **R2-N4 and R2-N5** (`be01b2f81`, with the coverage map in `18a91f5f9`): the test plan names L5 to L7 and L7's time, and lists round 2's builds. The ledger row says "head".
+- **The whole suite, six times in a row** on `be01b2f81`: 64 passed, 0 failed each time, with no unhandled error and 0 `safebin:` lines (`tmp/mcp-l2/round2-suite-summary.txt`).
+- **The scoped gate** on `be01b2f81`: record `20261222T043840Z-31009-6572 [s6-round3-impl]`, **PASS, 429 passed, 0 failed, 42 skipped across 13 suites**, with 0 `safebin:` lines. The suites are the same 13 as round 1's fixes.
