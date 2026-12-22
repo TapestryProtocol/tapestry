@@ -162,3 +162,134 @@ None.
 ## On PASS (same commit)
 - [x] Story `**Status:**` flipped to `Done` in place, by the session that committed this review, in the same commit.
 - [x] Completion detection: done by the committing session, and reported in the chat, not here.
+
+---
+
+## Round 2
+
+**Date:** 2026-12-22
+**Diff:** `git diff b2b4e273e..HEAD` (HEAD `a6645de3e`), four commits on top of round 1's review:
+- the failing L7, with AC2's new bullet and the test plan's amended seam, coverage row and mutation row, `42ca15756`;
+- the byte ceiling, `edd3ea395`;
+- findings 1 to 3, `0d640fe88`;
+- the story's evidence, `a6645de3e`.
+
+The whole change is still `git diff 3a0772b46..HEAD`. The test came first: `edd3ea395` touches no test, and `git diff --stat 42ca15756..HEAD -- test/` is empty.
+
+My scripts and logs are in the session scratchpad's `review2/` folder. Every run went through the safe wrapper, and each log has 0 `safebin:` lines. Where a mutant edited `clients/mcp/src/oauth/limits.js` in the worktree, an exit trap restored it with `git checkout --` straight after. At the end `git diff --quiet HEAD -- clients/mcp/src/oauth/limits.js` held, and `git status --short` showed only `clients/mcp/node_modules`.
+
+### Round 1's findings, checked
+
+| Round 1 | The line that now addresses it | Holds |
+|---|---|---|
+| **1,** the reset always throws the 413 away | Ledger row `:14`: "A reset can make the client's stack throw away what it has received but not yet read (RFC 9112 §9.6 …). Node's fetch gives up on a write that hits the reset (`EPIPE`) whether or not the 413 has arrived. It keeps the answer on `ECONNRESET` only if it had already read the 413's status line." | **Yes, but one word is wrong.** This is my round-1 wording, so I checked it again in Node 22.23.1's bundled undici, read from the binary's built-ins. On `ECONNRESET`, its socket `error` handler finishes the response if `parser.statusCode` is set and the answer isn't keep-alive. On any other code, `EPIPE` included, it stores the error, and its `close` handler fails the running request with it. But `statusCode` is set in `onHeadersComplete`, once the whole head has arrived, not just the status line (R2-N5). |
+| **2,** "CI's runners lose it more often" | Ledger row `:16`: "How often CI loses it isn't known. By review round 1's count, L2 failed in 1 of the 26 CI runs since it reached `staging`, against 9 posts in 60 here." | **Yes.** The figures are those in round 1's root-cause table. |
+| **3,** §15 says three reruns | OPERATIONS.md `:1200` now says "Four failed runs …", and `:1203` adds run 50914815344 | **Yes.** From `gh api`: attempt 1 (22:29Z on 2026-12-21) failed parts 3 and 5. Attempt 2 was started by `nousclawds4` at 02:51:22Z on 2026-12-22 and reran only those two parts. Part 3 passed, with L2 `ok` and `mcp-server-http: 61 passed`. Part 5 failed on CF18, as it had in attempt 1. GitHub names only the shared account, so "the side session fixing L2 did not start it" can't be checked there; it repeats the ledger row's account. |
+| **4,** no byte ceiling | AC2's new bullet (story `:39`); `OVERSIZED_BODY_DRAIN_BYTES` and the count (`limits.js:56–104`); the seam, coverage row and mutation row (test plan `:12–15`, `:29`, `:49`); L7 (`test/mcp-server-http.test.js:2335–2401`) | **Yes, but L7 misses two cases (R2-N1, R2-N3).** The constant is 8 MiB, the same as `REFUSED_BODY_DRAIN_BYTES` (`src/operations/http.js:27`). Story #131 exists: `stories/graph-operations-first-slice/131-instance-drains-refused-upload-body.md`. The README, the §15 entry and the epic now say "10 s or 8 MiB", which matches the code. |
+
+### Finding 4 in detail
+
+**What L7 catches.** I ran five mutants of `limits.js` against the committed suite (`review2/mutants.sh`):
+
+| Mutant | Result |
+|---|---|
+| M1: the ceiling one byte low (`drained >= drainBytes`) | L7 fails on its first block. The 8 MiB body reached the adapter with `complete` false and `bytesRead` 8,388,839 (63 passed, 1 failed). |
+| M2: no ceiling (the check removed, the constant kept), the case in the test plan's row `:49` | L7 fails: `complete` true, `bytesRead` 20,971,623, so all 20 MiB were read (63 passed, 1 failed). The row holds. |
+| M3: the ceiling 512 KiB high | **Passes,** 64 of 64 (R2-N3). |
+| M4: the `settled` guard removed | **Passes,** 64 of 64, twice. Its first run crashed instead, on R2-B1, which doesn't involve the guard. |
+| M5: the ceiling calls `next` on every chunk past it | The suite process dies when the adapter's second call throws `ERR_HTTP_HEADERS_SENT` and nothing catches it. The gate would count that as a FAIL, but no assertion catches it. |
+
+So L7 catches a wrong constant, a ceiling that is low by any amount, one that is never enforced, and one that hands the request on with every chunk. It misses a ceiling up to about 0.9 MiB too high, and a missing guard.
+
+**The guard now matters on a path no test takes.** `review2/probe-ceiling.mjs` sends a body of 8 MiB + 64 KiB, whole, on a raw socket, 20 times:
+- **The committed helper:** the request reaches the adapter once every time. Then `end` fires. The 413 arrived all 20 times, with no client error.
+- **The same code without `if (settled) return;`:** the adapter ran twice in 19 of 20, once at the ceiling and again at `end`. The second call threw `ERR_HTTP_HEADERS_SENT`.
+- **In the real server,** that call is `void nodeHandler(req, res)` (`clients/mcp/src/http.js:165`), so the rejection would go unhandled. By default Node 22 ends the process on that, and nothing under `clients/mcp/src` or `bin` installs a handler. I worked this out from the code; I didn't run it against the spawned server.
+- **L7's 20 MiB request never reaches `end`,** so L7 can't see this (R2-N1).
+
+**What happens past the ceiling.** The same probe sent 20 requests declaring 20 MiB, each written as fast as the socket took it, on loopback:
+- **The committed helper:**
+  - It handed each request on with 8.007 to 8.063 MiB read: 8 MiB plus at most one 64 KiB read.
+  - The socket closed 0 to 5 ms later. Until then the stream kept flowing, and the server read another 0 to 1,856 KiB (median about 0.7 MiB), up to 9.85 MiB in all.
+  - The 413 reached the client in 4 of 20. Every one of the 20 connections ended in a reset at the client (12 `EPIPE`, 8 `ECONNRESET`), those 4 after the 413 had arrived. AC2 accepts that ("as at the time bound").
+- **A copy that pauses first at the ceiling,** as the instance does: at most 64 KiB more was read, the close came as soon, and the 413 arrived just as often (4 of 20).
+
+**How it compares with the instance's drain** (`src/operations/http.js:78–159`, story `graph-operations-first-slice` #131):
+
+| | The instance: `answerJson` and `drainRequestBody` | MCP: `drainOversizedBody` |
+|---|---|---|
+| Order | Writes its answer first, with `Connection: close`, holds back `res.end()`, then drains | Drains first. Then the adapter answers, and Node ends the socket once the 413 is flushed. The story's § Fix shape says why: the adapter's answer has `Connection: close`, and Node closes on it. |
+| Bounds | 8 MiB, 2 s, with the timer `unref`'d | 8 MiB, 10 s, with the timer not `unref`'d, so `close()` can wait on it (round 1 noted this) |
+| At a bound | `req.pause()` (`:103`, `:114`), then destroys the socket and the answer at once (`:152–154`) | Removes its own `data` listener, and nothing else. The stream keeps flowing (`limits.js:97` says so) until Node destroys the socket, just after the 413 has gone. |
+| Bytes read past a bound | At most what is already in flight | Whatever arrives before the close: up to 1.8 MiB on loopback |
+| Listens for | `req` data, end, close and error; socket end, close and error | `req` data, end and close. Round 1 checked that `close` covers an abort, and that with no `error` listener `IncomingMessage` emits none. |
+
+Only the third and fourth rows bear on the amended AC (R2-N2).
+
+**AC1 to AC3, as amended, still hold.**
+- **AC1:** a 2 MB body is under the ceiling, so it is still drained whole. L5 passes.
+- **AC2:** the time bound and the client-goes-away paths are unchanged, and L6 passes.
+- **AC3:** the pass-through path attaches nothing before `next()`, so L6's check that `readableFlowing` is still null holds.
+- **`req.resume()` is gone.** `req.on('data', …)` starts the flow in the same way.
+
+### Quality gates
+- [x] **The scoped gate on HEAD,** with the same 13 suites as the implementer's round-2 gate: round 1's 11, plus `gate-result-record` and `stack-free-npm-test`, which scan every test file.
+  `20261222T040430Z-27179-9385 [s6-review-r2] started 2026-12-22T04:04:30.365Z on a6645de3+dirty — PASS, exit 0, 429 passed, 0 failed, 42 skipped, 13/13 suites`
+  `safebin:` 0. `mcp-server-http` read 64 of 64. `+dirty` is the `clients/mcp/node_modules` link.
+- [x] **The implementer's record** matches the story's `:105`: `20261222T035730Z-15515-9bc7 [s6-round2]`, PASS, 429 passed, 0 failed, 42 skipped, 13 suites. Its `git.commit` is `0d640fe88` with one dirty path. HEAD differs from that commit only in the story's evidence.
+- [x] **The suite alone, four more times on HEAD,** with a preload that names any socket emitting `error` with no listener (`review2/reruns.sh`). Three runs passed 64 of 64, and **one crashed** (R2-B1).
+- [x] **Records:** the worktree's `tmp/mcp-l2/` holds every log the story cites, `scoped-gate-round2.log` included. Its README lists round 1's scripts but not the gate logs or the efficiency-core runs. Git ignores the folder, so this is outside the diff.
+- [x] _`npm run test:playwright`: not applicable, since nothing changes in the browser or UI._
+- [ ] _Lint, typecheck and build: not configured._
+
+### Findings (round 2)
+
+#### Blocking
+
+1. **R2-B1 — L6's last block can kill the suite process.** `test/mcp-server-http.test.js:2310–2319` sends the GET and the HEAD, each declaring a 2 MiB body, with `http.request` on Node's global agent. On Node 22 that agent keeps connections open for reuse (`http.globalAgent.keepAlive` is `true`). Then `:2330` closes the server at once.
+   - **It happened twice here.** In 2 of the 11 suite runs that got past L6, the process died as L7 began, with "Unhandled 'error' event … write EPIPE". I leave out M5, which died of its own double call.
+     - One run was on the committed code (`review2/rerun-committed-1.log`).
+     - The other was M4's first run, with the same stack. M4's edit touches neither L6 nor anything L7 does.
+   - **The preload named the socket.** It is a client socket whose request is the finished `GET /mcp`. Its listeners are `close`, `end`, `free`, `timeout` and `agentRemove`, with no `error`.
+   - **Node flags this gap in its own source.** In Node 22.23.1, `_http_client`'s `responseKeepAlive` says "Between here and emitFreeNT the socket has no 'error' handler". The agent's `free` handler says an `error` already scheduled "has no handler and could cause unhandled exception".
+   - **It happens without L7 and without the ceiling.** `review2/probe-l6get.mjs` runs L6's last block alone against the committed helper. It left an unlistened `EPIPE` in 3 of 60 loops, and in 1 of 40 with L7's steps run straight after.
+   - **It comes from round 1's code.** The GET and HEAD go straight to the adapter, so the block is round 1's code (`06cda3399`). Neither round 1's runs nor the implementer's happened to hit it.
+   - **CI hasn't seen it yet.** L6 has never run on CI, because no pull request is open. A crash there would be a red gate that OPERATIONS §15 forbids running again: the very cost this story exists to remove.
+   - **Two variants I tried in a scratchpad copy of the block, not in the repo:**
+     - `agent: false` doesn't fix it. It sends `Connection: close`, so the server closes the connection after answering the GET without reading its body, and the GET itself was reset (`write ECONNRESET`) on the first loop.
+     - An `error` listener on each request's socket (`r.on('socket', …)`) left nothing unlistened in 120 loops, and every answer was still 200.
+   - **Asked change:** make L6's GET and HEAD unable to leave an unhandled socket `error` in the test process. Show it with a loop of the block that comes out clean over a hundred or so runs, and record that in the test plan.
+
+#### Non-blocking
+
+1. **R2-N1 — No test covers the one path where the new code needs the `settled` guard, and the test plan says the guard doesn't matter.** Test plan `:55`: "A build with no guard against a second call … behaves correctly."
+   - That stopped being true with the ceiling. A body just over 8 MiB, sent whole, is handed on at the ceiling and then again at `end`.
+   - Without the guard, the adapter ran twice in 19 of 20 (above). In the real server the second call would be an unhandled rejection.
+   - M4 passes the suite.
+   - Optional: an L7 block with such a body, checking for one call after `end`, and a corrected `:55`.
+2. **R2-N2 — AC2's new bullet promises more than the code does.** Story `:39`: "it reads at most 8 MiB … Past 8 MiB the server stops reading".
+   - The helper stops *counting*. The stream keeps flowing until Node closes the socket after the 413. On loopback that read up to 1.8 MiB more, 9.85 MiB in all.
+   - L7's message at `test/mcp-server-http.test.js:2395`, "the server must stop reading just past 8 MiB", checks `bytesRead` when the request is handed on, not at the close.
+   - The instance pauses (`src/operations/http.js:103`, `:114`).
+   - Nothing is amplified: the extra lasts only the few milliseconds before the close, and the sender pays for every byte.
+   - Optional: say "stops counting, and throws away whatever still arrives until the connection closes". Or pause at the ceiling to match the instance: a copy that paused read at most 64 KiB more, and delivered the 413 just as often.
+3. **R2-N3 — L7's upper bound leaves about 0.9 MiB of slack.**
+   - `test/mcp-server-http.test.js:2394` accepts `bytesRead` up to 9 MiB when the request is handed on. Across my 20 requests it was at most 8.063 MiB: 8 MiB, one 64 KiB read and the head.
+   - So M3, a ceiling of 8.5 MiB, passes. A ceiling set low is caught exactly (M1).
+   - Optional: a bound of 8 MiB + 128 KiB.
+4. **R2-N4 — The test plan still says two tests.** `:22` says "Both tests are in …", but there are now three: L5, L6 and L7. `:62` gives how long L5 and L6 take, but not L7. Optional: update both.
+5. **R2-N5 — "status line" should be "head".** Ledger row `:14`. Undici keeps the answer on `ECONNRESET` once `parser.statusCode` is set, and that happens in `onHeadersComplete`, after the headers as well. The wording is mine, from round 1. The 413's head nearly always arrives in one piece, so the claim holds in practice. Optional: "only if it had already read the 413's head".
+
+#### Harness friction
+1. None.
+
+### Verdict (round 2)
+**CHANGES_REQUESTED**
+
+All four round-1 findings are fixed, and their new claims check out, apart from one word in finding 1's sentence (R2-N5). The byte ceiling works as built. L7 catches a ceiling that is set low, one that is missing, and one that hands the request on with every chunk, and the scoped gate passes.
+
+But L6's last block, which round 1 passed, can crash the suite process with an unhandled `EPIPE` on a keep-alive socket. It happened in 2 of 11 suite runs here, and in 3 of 60 loops of the block alone. On CI that would be a new flake, in a story written to remove one (R2-B1).
+
+The non-blocking findings are one untested path through the guard, a test-plan sentence that is now wrong, and some wording.
+
+**The story's status.** Round 1 set the story to `Done`. This commit writes only this review file, so the story still says `Done`. With a blocking finding open, round 1's `## On PASS` ticks no longer hold for the story as it stands, and setting it back is for the main session.
