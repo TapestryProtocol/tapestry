@@ -95,3 +95,7 @@ tapestry-explorer-reduction-lib: 12 passed, 4 failed
 ```
 
 RV18, RV19 and RV20 passed at once: the code already did as they say. Breaking those three rules shows that they now hold it (below).
+
+**Green on 2026-12-21, with the fixes:** 22 of 22 and 16 of 16. RV21's last case was changed after the red run. It used forty levels, which without the limit would hang the suite. It now uses sixteen and counts the places the walk looks at, so it fails instead.
+
+**The fixed code was broken 48 ways, one rule at a time,** and the new suite caught each: round 1's 22 ways, fitted to the new code, and 26 for the rules above. An unbroken copy passed. On david.tapestry.ninja's real graph, read-only, the 92 JSON Schemas read as before the fixes: 45 match, 44 differ and 3 have no section.

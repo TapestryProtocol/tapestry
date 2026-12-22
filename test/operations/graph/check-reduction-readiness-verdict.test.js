@@ -635,10 +635,10 @@ test('RV20 [Decision 4]: a Property whose tapestryKey is {} has no key, so it st
 /** _reduction.js, the rules with no graph and no store: a tree of `rows`, whose nodes' Tapestry JSON names the field their key does. */
 const rules = () => require(RULES);
 const row = (id, up, extra = {}) => ({ id, tapestryKey: id, property: true, primary: false, up, upKey: null, concept: 'c', ...extra });
-const treeOver = (rows) => rules().forestOf(rows, (k) => ({ json: { word: { name: k }, property: { key: k, type: 'object' } } })).fieldsUnder(['pp']);
+const treeOver = (rows, asked = []) => rules().forestOf(rows, (k) => { asked.push(k); return { json: { word: { name: k }, property: { key: k, type: 'object' } } }; }).fieldsUnder(['pp']);
 const matchOf = (tree, properties = {}) => rules().matchRow({ blockedBy: null, jsonSchema: { properties: { c: { type: 'object', properties } } }, key: 'c', tree: () => tree });
 
-test('RV21 [Decision 4; Amendment 2, point 4]: tower\'s 21 property nodes stand in 2,046 places, since each sits under both of the level above, so its match could not be checked, cause too-large; brick, with a field to look for, reads the same on its own row, and mortar, with none, passes; a tree of 1,000 places is judged and one of 1,001 is not; forty such levels answer at once', () => {
+test('RV21 [Decision 4; Amendment 2, point 4]: tower\'s 21 property nodes stand in 2,046 places, since each sits under both of the level above, so its match could not be checked, cause too-large; brick, with a field to look for, reads the same on its own row, and mortar, with none, passes; a tree of 1,000 places is judged and one of 1,001 is not; and the walk itself stops there', () => {
   rowIs(entryOf(ok('brick'), 'tower-schema').propertyTreeMatch, { outcome: 'unchecked', cause: 'too-large', blockedBy: null, unreadable: 0, differences: [] }, `tower: propertyTreeMatch (${ADR} Amendment 2, point 4)`);
   rowIs(ok('brick').data.propertyNodes, { outcome: 'unchecked', cause: 'too-large', fields: [], unreadable: 0 }, 'brick: data.propertyNodes');
   rowIs(ok('mortar').data.propertyNodes, { outcome: 'passes', cause: null }, 'mortar: data.propertyNodes');
@@ -649,10 +649,12 @@ test('RV21 [Decision 4; Amendment 2, point 4]: tower\'s 21 property nodes stand 
   const both = (tree) => rules().dataRows({ c: { missing: 1 }, d: { missing: 1 } }, (section) => (section === 'c' ? tree : { fields: new Map(), others: [], unreadable: 1 })).propertyNodes;
   rowIs(both(flat(1001)), { outcome: 'unchecked', cause: 'unreadable', unreadable: 1 }, 'a section that is too large and one with an unreadable node: unreadable names the row');
   rowIs(rules().dataRows({ c: { missing: 1 }, e: 1 }, (section) => (section === 'c' ? flat(1001) : null)).propertyNodes, { outcome: 'fails', cause: 'no-node', fields: ['e'] }, 'a field that surely has no node beats a tree that is too large');
-  // Last, since without the limit it never ends: it runs only once the limit is known to hold.
+  // Sixteen levels of two are 131,070 places: the walk itself stops at the limit, so it doesn't go through them all.
   const levels = [];
-  for (let i = 0; i < 40; i++) for (const side of ['a', 'b']) for (const up of i ? [`a${i - 1}`, `b${i - 1}`] : ['pp']) levels.push(row(`${side}${i}`, up));
-  rowIs(matchOf(treeOver(levels)), { outcome: 'unchecked', cause: 'too-large' }, 'forty levels of two');
+  for (let i = 0; i < 16; i++) for (const side of ['a', 'b']) for (const up of i ? [`a${i - 1}`, `b${i - 1}`] : ['pp']) levels.push(row(`${side}${i}`, up));
+  const asked = [];
+  rowIs(matchOf(treeOver(levels, asked)), { outcome: 'unchecked', cause: 'too-large' }, 'sixteen levels of two');
+  assert(asked.length === 1000, `the walk looks at 1,000 places and stops; it looked at ${asked.length}`);
 });
 
 test('RV22 [Decisions 3 and 4; Amendment 2, point 6]: size alone never makes the rules throw: a word with 200,000 fields, lists and long texts; a value nested 6,000 deep; a JSON Schema\'s section with 250,000 fields; one nested 3,000 deep', () => {
