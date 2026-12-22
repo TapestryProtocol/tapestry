@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { typesNote } from '@tapestry/explorerWord';
 import {
-  MOVE_FIXED, RESERVED_KEYS, addToast, canChange, fillRuns, lineStates, moveControls, moveOutcome, moveSentence, placeShown,
-  takeOutRefusal, takeOutToast,
+  MOVE_FIXED, RESERVED_KEYS, addToast, canChange, fillRuns, lineStates, moveBackLine, moveBacks, moveControls, moveOutcome,
+  moveSentence, placeShown, takeOutRefusal, takeOutToast,
 } from '@tapestry/explorerChange';
 import { LOCK_CODES } from '@tapestry/explorerSafety';
 import { Card } from './ds/Card';
@@ -66,6 +66,14 @@ import { useTrailLinks } from './useTrail';
  * of each line, after the set's CH11): the line's text block holds the sentence (explorer-concept-sentence) and then
  * its CH11 controls (explorer-concept-controls); CH6, or the last concept's CH241, follows the block; a move's card or
  * panel falls under the line. While any of the card's changes goes, every control of the card is aria-disabled.
+ *
+ * A membership's way back (story firmware-safety-switch #4; ADR firmware-safety-switch/0004 § 5c and Amendment 1; design
+ * guide, "Story 4: a membership's way back", decisions 73 and 76): for the owner, `firmwareEdits` is the page's
+ * lifecycle firmware-edits answer. For each moved membership explorerChange.moveBacks finds, CH355 stands under its
+ * concept's line, before CH241 when that shows and after CH6 otherwise. "Move it back" (CH356) follows it when the line
+ * holds the word in one set and list-element-moves offers the move from there to firmware's set; it opens that set's
+ * move card with firmware's set chosen, and the move goes as any move. Moved, `refreshEdits` reads the edits again.
+ * Nothing shows while the edits read goes, or when it fails.
  */
 
 
@@ -79,6 +87,7 @@ const NO_REFUSED = new Set();
 const named = (name) => (typeof name === 'string' && name !== '' ? name : WORDS.X84);
 const typeText = (t) => (typeof t === 'string' ? t : JSON.stringify(t));
 const pairOf = (concept, from) => `${concept}:${from}`;
+const backKeyOf = (concept, to) => `back:${concept}:${to}`;
 
 /** A line's words: X135 with the concept in bold and the sets as links, or L19 where the read gives no sets. */
 function LineText({ c }) {
@@ -106,7 +115,7 @@ function LineText({ c }) {
   });
 }
 
-function Rows({ data, rows, states = null, control = null, moves = null, panel = null }) {
+function Rows({ data, rows, states = null, control = null, moves = null, back = null, panel = null }) {
   const types = Array.isArray(data.wordTypes) ? data.wordTypes : [];
   const note = typesNote(data.wordTypes, data.concepts.map((c) => c.key));
   return (
@@ -114,15 +123,19 @@ function Rows({ data, rows, states = null, control = null, moves = null, panel =
       <ul className="explorer-card-list">
         {rows.map((c, i) => {
           const m = moves ? moves(c) : null;
-          if (!control && !m) return <li key={c.tapestryKey} className="body-small"><LineText c={c} /></li>;
-          const cls = [control ? 'explorer-place-line' : null, control && states && states[i] === 'last' ? 'explorer-place-line-last' : null, m ? 'explorer-concept-line' : null, 'body-small'];
+          const b = back ? back(c) : null;
+          if (!control && !m && !b) return <li key={c.tapestryKey} className="body-small"><LineText c={c} /></li>;
+          const last = !!control && !!states && states[i] === 'last';
+          const cls = [control ? 'explorer-place-line' : null, last ? 'explorer-place-line-last' : null, m || b ? 'explorer-concept-line' : null, 'body-small'];
           return (
             <li key={c.tapestryKey} className={cls.filter(Boolean).join(' ')}>
               <div className="explorer-place-text">
                 <p className={m ? 'explorer-concept-sentence' : undefined}><LineText c={c} /></p>
                 {m ? m.controls : null}
               </div>
+              {last ? b : null}
               {control ? control(c, i) : null}
+              {last ? null : b}
               {m ? m.card : null}
             </li>
           );
@@ -140,7 +153,7 @@ function Rows({ data, rows, states = null, control = null, moves = null, panel =
   );
 }
 
-export default function WordConcepts({ nodeKey, name, author = null, order, onReadStatus, role = null, place = null, node = null, placing = null, refreshPage = null, deleteWord = null }) {
+export default function WordConcepts({ nodeKey, name, author = null, order, onReadStatus, role = null, place = null, node = null, placing = null, refreshPage = null, deleteWord = null, firmwareEdits = null, refreshEdits = null }) {
   const read = useReadOne(CONCEPTS, { node: nodeKey, pov: 'everyone' }, (data) => (Array.isArray(data.concepts) ? data : null), onReadStatus);
   const data = read.state === IN ? read.value : null;
   const title = fill(WORDS.X134, { name: named(name) });
@@ -322,6 +335,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
       setMovePanel(null);
       read.refresh();
       moves.refresh();
+      if (refreshEdits) refreshEdits();
       setFocusTo('head');
       toast.show(said);
       return;
@@ -339,7 +353,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
       lock: a.lock || null,
     });
     setFocusTo('panel');
-  }, [onReadStatus, word, link, toast, read, moves, author]);
+  }, [onReadStatus, word, link, toast, read, moves, author, refreshEdits]);
 
   // A press is held from the send until its answer is settled, the lookup a held refusal may need included: while
   // `out` is held every control and the card's buttons are aria-disabled, and a press does nothing.
@@ -362,8 +376,20 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
     if (out.current || busy) return;
     const pair = pairOf(c.tapestryKey, m.from.tapestryKey);
     setMovePanel(null);
-    if (moveOpen && moveOpen.pair === pair) { setMoveOpen(null); setFocusTo(pair); return; }
+    if (moveOpen && moveOpen.pair === pair && !moveOpen.back) { setMoveOpen(null); setFocusTo(pair); return; }
     setMoveOpen({ pair, concept: c.tapestryKey });
+    setFocusTo('chooser');
+  };
+
+  // "Move it back" (CH356) opens the move card of the set the word sits in now, with firmware's set chosen; pressed
+  // again, it closes it. `back` names the control, where focus goes back.
+  const backToggle = (c, m, b) => {
+    if (out.current || busy) return;
+    const pair = pairOf(c.tapestryKey, m.from.tapestryKey);
+    const back = backKeyOf(c.tapestryKey, b.to.tapestryKey);
+    setMovePanel(null);
+    if (moveOpen && moveOpen.back === back) { setMoveOpen(null); setFocusTo(back); return; }
+    setMoveOpen({ pair, concept: c.tapestryKey, back, to: b.to.tapestryKey });
     setFocusTo('chooser');
   };
 
@@ -389,14 +415,15 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
     const fromName = named(m.from.name);
     return (
       <MoveElement
-        key={moveOpen.pair}
+        key={moveOpen.back || moveOpen.pair}
         name={word}
         set={fromName}
         to={m.to}
+        initial={moveOpen.back ? m.to.find((t) => t.tapestryKey === moveOpen.to) || null : null}
         conceptName={named(c.name)}
         off={busy}
         chooserRef={chooserRef}
-        onCancel={() => { setMoveOpen(null); setFocusTo(moveOpen.pair); }}
+        onCancel={() => { setMoveOpen(null); setFocusTo(moveOpen.back || moveOpen.pair); }}
         onMove={(t) => go({
           pair: moveOpen.pair,
           concept: c.tapestryKey,
@@ -417,7 +444,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
       <span className="explorer-concept-controls">
         {mine.map((m) => {
           const pair = pairOf(c.tapestryKey, m.from.tapestryKey);
-          const isOpen = !!moveOpen && moveOpen.pair === pair;
+          const isOpen = !!moveOpen && moveOpen.pair === pair && !moveOpen.back;
           return (
             <button
               key={m.from.tapestryKey}
@@ -436,6 +463,43 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
       </span>
     ) : null;
     return { controls: buttons, card: moveCard(c, mine) };
+  } : null;
+
+  // The way back of each moved membership (ADR firmware-safety-switch/0004 § 5c), for the owner once the edits read is in:
+  // CH355, and CH356 where the line holds the word in one set and list-element-moves offers the move to firmware's set.
+  const backs = canChange('owner-only', role) && data && firmwareEdits ? moveBacks(firmwareEdits, nodeKey, data.concepts) : [];
+  const offered = (c, b) => (controls && b.from ? (controls[c.tapestryKey] || []).find((m) => m.from.tapestryKey === b.from.tapestryKey
+    && Array.isArray(m.to) && m.to.some((t) => t.tapestryKey === b.to.tapestryKey)) || null : null);
+  const backFor = backs.length ? (c) => {
+    const mine = backs.filter((b) => b.concept === c.tapestryKey);
+    if (!mine.length) return null;
+    return mine.map((b) => {
+      const line = moveBackLine(b, word, WORDS);
+      const m = line.control ? offered(c, b) : null;
+      const key = backKeyOf(c.tapestryKey, b.to.tapestryKey);
+      const isOpen = !!moveOpen && moveOpen.back === key;
+      return (
+        <p key={key} className="body-small explorer-move-back">
+          <Runs of={line.sentence} />
+          {m ? (
+            <>
+              {' '}
+              <button
+                type="button"
+                ref={(el) => { if (el) controlEls.current.set(key, el); else controlEls.current.delete(key); }}
+                className={isOpen ? 'explorer-text-control body-small explorer-control-open' : 'explorer-text-control body-small'}
+                aria-expanded={isOpen}
+                aria-label={line.label}
+                aria-disabled={busy || undefined}
+                onClick={() => backToggle(c, m, b)}
+              >
+                {line.control}
+              </button>
+            </>
+          ) : null}
+        </p>
+      );
+    });
   } : null;
 
   let panelNode = null;
@@ -465,7 +529,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
   }
 
   let body;
-  if (data) body = <Rows data={data} rows={rows} states={states} control={shown ? control : null} moves={moveFor} panel={panelNode} />;
+  if (data) body = <Rows data={data} rows={rows} states={states} control={shown ? control : null} moves={moveFor} back={backFor} panel={panelNode} />;
   else if (read.state === FAILED) body = <FailurePanel title={fill(WORDS.X43, { name: FILLS.wordConcepts })} onTryAgain={read.retry} />;
   else body = <Bars />;
   const heading = <h2 className="h4" tabIndex={-1} ref={titleRef}>{title}</h2>;

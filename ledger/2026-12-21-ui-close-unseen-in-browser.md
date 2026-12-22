@@ -25,3 +25,5 @@ The owner picks. (a) and (b) touch harness-definition paths, so either owes a CH
 **Ports to Direction mode:** partly. A Direction frame can already demand rendered evidence. Fix (a) would make it the default in both flows.
 
 **Pointer:** `engineering-team/audits/node-reduction-checklist/audit.md` § 7 F7; `engineering-team/audits/tapestry-explorer-nodes-validation/audit.md` § 7 F6.
+
+**Recurred 2026-12-22 (book `firmware-safety-switch`, audit § 4 row 12 and § 7 F4), with a reason a look on `staging` can't fix.** Story firmware-safety-switch #4's review left AC-12's Light, Dark, narrow and focus-outline checks "for the staging smoke test". The smoke test ran in Chrome as `staging`'s owner, but the new cards and the restore show only with safety off or with a firmware edit present, and neither was made on `staging` without the owner's word. So the book closed with them unseen. Story 3's looks (AC-13) were checked in a browser harness built in a scratch copy, which is the way that worked here.

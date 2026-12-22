@@ -44,10 +44,10 @@
  *        that isn't 'yes' gives CH338 under the name; fields 'firmware-node' gives CH337
  *   FB5  moveSentence for firmware-membership gives CH334; takeOutRefusal for it gives CH336; PLACE_WORDS holds CH336 as
  *        the words file does, and no CH242
- *   FB6  deleteShown: a load-bearing refusal is true; firmware-node, not-own-node and a refusal with no code are false;
- *        would-delete and blocked stay true
- *   FW1  WORDS holds CH320 to CH341 equal to the words file, several strings as a list in order, and none of CH342 to
- *        CH353 (story 4's)
+ *   FB6  deleteShown: a load-bearing refusal is false (re-aimed by story 4, below); firmware-node, not-own-node and a
+ *        refusal with no code are false; would-delete and blocked stay true
+ *   FW1  WORDS holds CH320 to CH358 equal to the words file, several strings as a list in order (re-aimed by story 4,
+ *        below)
  *   FW2  the words file marks CH71, CH120, CH135, CH162, CH242, CH251 and CH253 retired; WORDS holds none; no file
  *        under ui/src/pages/explorer/ or src/lib/explorer*.js names any outside a comment
  *   FW3  CH321 to CH329 are named only in explorerSafety.js, explorerWords.js and FirmwareSafetyGroup.jsx; CH330, CH331
@@ -76,6 +76,16 @@
  *   - FW2 FAILS: the seven rows are not yet marked retired. WORDS still holds them, and explorer files name them.
  *   - FW3 PASSES now, vacuously: no source file names CH321 to CH331 or CH340 yet. Its probe checks that the scanner
  *     would catch a breach.
+ *
+ * Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004 § 1a and Implementation notes; its plan,
+ * engineering-team/stories/firmware-safety-switch/4-load-bearing-confirm-and-restore.test-plan.md, "Existing suites")
+ * re-aims two cases:
+ *   - FB6: a load-bearing refusal now gives false. The check sends acceptBreaking, so a load-bearing delete arrives as
+ *     a would-delete carrying loadBearing, and story 3's branch goes. Its pair is RL13 in
+ *     test/tapestry-explorer-firmware-restore-lib.test.js.
+ *   - FW1: WORDS holds CH320 to CH358. Its half "none of CH342 to CH353" goes, since story 4 takes those words.
+ * EXPECTED NOW (story 4, pre-implementation): FB6 FAILS, since deleteShown gives true for a load-bearing refusal; its
+ * other halves pass. FW1 FAILS, since WORDS has none of CH342 to CH358. Every other case here passes.
  */
 
 const fs = require('fs');
@@ -190,7 +200,8 @@ const asHeld = (id) => { const w = words(id); return w.length === 1 ? w[0] : w; 
 const fill = (t, v) => Object.entries(v).reduce((s, [k, x]) => s.split(`{${k}}`).join(String(x)), t);
 
 const NEW_IDS = ids(320, 341);
-const STORY4_IDS = ids(342, 353);
+// Story 4 (ADR firmware-safety-switch/0004): FW1 holds WORDS to CH320 to CH358.
+const FW1_IDS = ids(320, 358);
 const RETIRED = ['CH71', 'CH120', 'CH135', 'CH162', 'CH242', 'CH251', 'CH253'];
 
 /** The words module's WORDS with CH320 to CH341 laid over it from the words file, for the rule cases. */
@@ -777,10 +788,10 @@ test('FB5: moveSentence for firmware-membership gives CH334; takeOutRefusal for 
   assert(wrong.length === 0, `FB5 (${ADR} § 5's table and § 7; story AC-9): ${wrong.join('; ')}`);
 });
 
-test('FB6: deleteShown is true for a load-bearing refusal, false for firmware-node, not-own-node and a refusal with no code, and still true for would-delete and blocked', () => {
+test('FB6: deleteShown is false for a load-bearing refusal (story 4: the check accepts), false for firmware-node, not-own-node and a refusal with no code, and still true for would-delete and blocked', () => {
   const deleteShown = change('FB6', 'deleteShown');
   const cases = [
-    [{ kind: 'refused', code: 'load-bearing' }, true, 'a load-bearing refusal (AC-8)'],
+    [{ kind: 'refused', code: 'load-bearing' }, false, 'a load-bearing refusal (story 4 re-aims story 3\'s AC-8: the check sends acceptBreaking, so a load-bearing delete arrives as a would-delete)'],
     [{ kind: 'refused', code: 'firmware-node' }, false, 'firmware-node'],
     [{ kind: 'refused', code: 'not-own-node' }, false, 'not-own-node'],
     [{ kind: 'refused' }, false, 'a refusal with no code'],
@@ -789,25 +800,22 @@ test('FB6: deleteShown is true for a load-bearing refusal, false for firmware-no
     [{ kind: 'done', data: { outcome: 'blocked' } }, true, 'blocked'],
   ];
   const wrong = cases.map(([a, want, what]) => { const got = deleteShown(a); return got === want ? null : `${what}: ${want}; got ${show(got)}`; }).filter(Boolean);
-  assert(wrong.length === 0, `FB6 (${ADR} § 4, "CH14 for a load-bearing element"; story AC-8): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `FB6 (ADR firmware-safety-switch/0004 § 1a, "deleteShown's load-bearing branch goes", re-aiming ${ADR} § 4; RL13 is its pair): ${wrong.join('; ')}`);
 });
 
 // ── FW1 to FW3: the words ──────────────────────────────────────────────────────────────────────────────────────────
 
-test('FW1: WORDS holds CH320 to CH341, each equal to the words file\'s row (several strings as a list, in order), and none of CH342 to CH353', () => {
+test('FW1: WORDS holds CH320 to CH358, each equal to the words file\'s row (several strings as a list, in order)', () => {
   const { WORDS } = wordsModule();
   const wrong = [];
-  const missing = NEW_IDS.filter((id) => !(id in WORDS));
+  const missing = FW1_IDS.filter((id) => !(id in WORDS));
   if (missing.length) wrong.push(`WORDS has no ${missing.join(', ')}`);
-  for (const id of NEW_IDS) {
+  for (const id of FW1_IDS) {
     if (!(id in WORDS)) continue;
     const want = asHeld(id);
     if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)} (words file line ${row(id).line})`);
   }
-  for (const id of STORY4_IDS) row(id);
-  const early = STORY4_IDS.filter((id) => id in WORDS);
-  if (early.length) wrong.push(`WORDS holds ${early.join(', ')}, story 4's words, which stay out until story 4`);
-  assert(wrong.length === 0, `FW1 (${ADR} § 7; story AC-13): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `FW1 (${ADR} § 7, and ADR firmware-safety-switch/0004's words CH342 to CH358; story AC-13): ${wrong.join('; ')}`);
 });
 
 test('FW2: the words file marks CH71, CH120, CH135, CH162, CH242, CH251 and CH253 retired; WORDS holds none of them; no explorer file names one outside a comment', () => {

@@ -754,7 +754,7 @@ const WORDS = {
   // the words file holds them (section 4.9). CH320 [head, On, Off]; CH321 [on, off]; CH325 [the button, while sent];
   // CH328 [title, unreached, settings, other]; CH329 [title, sentence]; CH339 [a node, a concept]; CH341 [a node or a
   // set, a concept]. CH332 to CH338 stand in the places of CH71, CH120, CH135, CH162, CH242, CH251 and CH253, which
-  // retired 2026-12-20. Story 4's words, CH342 to CH353, stay out until story 4.
+  // retired 2026-12-20.
   CH320: ["Firmware safety","On","Off"],
   CH321: ["While safety is on, nobody can change firmware's own concepts, sets and elements.","Anyone who can write to this graph can change firmware's own concepts, sets and elements, agents included."],
   CH322: "Only the owner of this graph can change firmware safety.",
@@ -777,6 +777,28 @@ const WORDS = {
   CH339: ["{name} comes with the firmware, so {name} changes only while firmware safety is off.","The concept **{concept}** comes with the firmware, so **{concept}** changes only while firmware safety is off."],
   CH340: "Firmware safety came on after this page opened.",
   CH341: ["{name} comes with the firmware, so the next firmware install puts {name} back.","The concept **{concept}** comes with the firmware, so the next firmware install puts **{concept}** back."],
+  // Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004, Implementation notes, Explorer): the load-bearing
+  // confirm, the load-bearing edit card, the restore and the move back, as the words file holds them (section 4.9, with
+  // story 4's addition of 2026-12-21). CH342 [a node or a set, a concept]; CH343 [concept, relationship-type, fields-set,
+  // relays-set]; CH345 [title, slug, alias, category]; CH351 [the button, while sent]; CH353 [toast, Close's name]; CH354
+  // [title, button]; CH356 [control, accessible name]; CH357 [one set, more]; CH358 [one, more].
+  CH342: ["Firmware's own code needs {name}.","Firmware's own code needs the concept **{concept}**."],
+  CH343: ["Until the next firmware install puts **{concept}** back, the graph refuses every change that needs the concept **{concept}**, here and from agents.","Until the next firmware install puts {name} back, the graph does not declare the relationship type {name}, and firmware's code reads {name} from its own list instead.","Every field mark in the graph goes with {name}, until the next firmware install puts {name} back.","Feeds and notes stop using this instance's own relays until the next firmware install puts {name} back."],
+  CH344: "Delete {name} anyway",
+  CH345: ["Firmware's own code reads the {field} of {name}","Firmware's code finds the relationship type {name} by its slug, {old}. With the slug {new}, the code cannot read {name}, and it reads {name} from its own list instead.","Statements name the relationship type {name} by its alias, {old}. With the alias {new}, those statements no longer match the graph.","The category of {name} decides which relationships the graph's rules allow, and what import and export carry. Changing it from {old} to {new} changes both."],
+  CH346: "Change the {field} anyway",
+  CH347: "Keep editing",
+  CH348: "Restore firmware's version…",
+  CH349: "Restore firmware's version of {name}?",
+  CH350: "The firmware's version of {name} replaces every change made to {name} on this graph.",
+  CH351: ["Restore {name}","Restoring {name}…"],
+  CH352: "Keep this version",
+  CH353: ["**Restored.** {name} is the firmware's version again.","Close the notice that {name} was restored"],
+  CH354: ["Firmware's own code reads the {fields} of {name}","Change the {fields} anyway"],
+  CH355: "Firmware puts {name} directly in {set}. It was moved from there on this graph.",
+  CH356: ["Move it back","Move {name} back to {set}"],
+  CH357: ["{name} also goes back into {set}, where firmware puts it.","{name} also goes back into {count} sets firmware puts it in: {sets}."],
+  CH358: ["Restoring also puts back 1 firmware item that was deleted on this graph, as the next firmware install would.","Restoring also puts back {count} firmware items that were deleted on this graph, as the next firmware install would."],
   // Story tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): the
   // picture "Concept headers only": its choice links, foot, counts, band, states and previews, the sentences of its three
   // kinds of line, and the accessible names of its pieces.
