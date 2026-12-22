@@ -480,6 +480,19 @@ test('FV43 a weft that comes to name a node only a later version beneath has say
   assert(version === 2 && text.includes('t 200000 100030 200003\n') && text.includes('\non meaning 2\n') && !text.includes('on meaning 1'), text.slice(0, 200));
 });
 
+test('FV44 the status every page reads says which firmware runs, and the pages ask nothing more for it', async () => {
+  const { handleStatus } = require('../../src/api/status/queries/system');
+  const said = async (value) => {
+    const was = process.env.TAPESTRY_FIRMWARE;
+    if (value) process.env.TAPESTRY_FIRMWARE = value; else delete process.env.TAPESTRY_FIRMWARE;
+    try { return (await new Promise((resolve) => { handleStatus({}, { json: resolve }); })).firmware; }
+    finally { if (was === undefined) delete process.env.TAPESTRY_FIRMWARE; else process.env.TAPESTRY_FIRMWARE = was; }
+  };
+  assert(await said('v2') === 'v2' && await said(null) === 'v1', 'v2 on v2, v1 otherwise');
+  const ui = (p) => require('fs').readFileSync(require('path').join(__dirname, '../../ui/src', p), 'utf8');
+  assert(/setFirmware\(d\.firmware\)/.test(ui('context/ConfigContext.jsx')) && /return useConfig\(\)\.firmware === 'v2';/.test(ui('pages/explorer/useSetup.js')), 'useOnV2 reads the shared configuration');
+});
+
 // ── local, the weft of what is made here (ADR fibercode-v2/0003) ──
 const NUMBER = /^(?:[a-z][a-z0-9-]*#)?[1-9][0-9]*$/;
 const odd = (state) => state.nodes.filter((n) => !NUMBER.test(String(n.props.tapestryKey))).map((n) => [n.labels, n.props.tapestryKey]);

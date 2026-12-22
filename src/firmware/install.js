@@ -1553,4 +1553,5 @@ if (require.main === module) {
   });
 }
 
-module.exports = { NOT_ON_V2, install, pass1_bootstrap, pass2_enrich, pass_communityReferences, handleFirmwareInstall };
+module.exports = { install, pass1_bootstrap, pass2_enrich, pass_communityReferences, handleFirmwareInstall };
+module.exports.NOT_ON_V2 = NOT_ON_V2;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import useChange from './useChange';
+import { useConfig } from '../../context/ConfigContext';
 
 /**
  * The first install's state and its one action, for the Set up page (lifecycle setup-status and install-setup).
@@ -39,18 +40,9 @@ export function needsSetup(data) {
   return data.graph === 'ready' && data.foundation.configured && !data.foundation.installed;
 }
 
-let firmware = null; // the one read of a page's life, shared; a failed one is asked again by the next to need it
-
-/** Whether the instance runs firmware v2; false until it is known. */
+/** Whether the instance runs firmware v2; false until it is known. The app's shared configuration says it, so no page asks again. */
 export function useOnV2() {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    let live = true;
-    firmware = firmware || readSetup().then(({ data }) => { if (!data) firmware = null; return !!(data && data.on); });
-    firmware.then((yes) => { if (live) setOn(yes); });
-    return () => { live = false; };
-  }, []);
-  return on;
+  return useConfig().firmware === 'v2';
 }
 
 export default function useSetup() {
