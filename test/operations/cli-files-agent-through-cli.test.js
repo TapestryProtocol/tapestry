@@ -12,7 +12,9 @@
  *   2. A raw Node http.createServer for transport-level faults that Express handlers don't produce: connections that
  *      drop halfway (Content-Length and chunked downloads, mid-upload drops), wrong Content-Type on HTTP 200, proxy
  *      HTML 413, direct 403 refusals, stalled uploads, 302 redirects to a trap server, and an upload that answers once
- *      it holds the whole declared body and reports how each such upload ended (CF18).
+ *      it holds the whole declared body and reports how each such upload ended (CF18). Its modes that refuse an
+ *      upload before reading it (403, 415, proxy 413, 302) refuse as an instance does: the answer, with its length,
+ *      then the rest of the body read within the instance's bounds, then the close (CF20).
  *
  *   CF1   upload from a file (tar body and JSON file with query inputs + --note-file)
  *   CF2   upload from standard input (--file-body -), and refusal on a terminal
@@ -62,6 +64,7 @@ const SERVER = path.join(ROOT, 'test/helpers/externalCliServer.js');
 const REFUSAL = path.join(ROOT, 'src/operations/refusal.js');
 const READY = 'externalCliServer-ready ';
 const CHANGE = path.join(ROOT, 'test/helpers/cliFileBodyChange.js');
+const HTTP_OPS = path.join(ROOT, 'src/operations/http.js');
 const NT = require(require.resolve('nostr-tools', { paths: [ROOT] }));
 
 const TWO_HUNDRED_MB = 200 * 1024 * 1024;
@@ -425,6 +428,36 @@ function control(inst, method, p) {
   });
 }
 
+/**
+ * Refuse an upload as an instance does (answerJson in src/operations/http.js, ADR graph-operations-first-slice/0131):
+ * the whole answer first, saying its length, with `Connection: close`; then the rest of the body read and thrown away
+ * within the instance's own bounds (its drainRequestBody: 8 MiB, 2 s); then a clean close, or the socket destroyed if
+ * a bound was passed. Closing with the body unread makes the kernel reset the connection, and the reset can throw the
+ * answer away before the sender reads it, as CF6's 403 once was (story test-suite-hermeticity #10). A proxy such as
+ * nginx also says its 413's length and reads on before it closes. CF20 checks each mode that uses it.
+ */
+function refuseUpload(req, res, status, headers, text) {
+  const { drainRequestBody } = require(HTTP_OPS);
+  const payload = Buffer.from(text, 'utf8');
+  req.on('error', () => {});
+  res.writeHead(status, { ...headers, 'Content-Length': String(payload.length), Connection: 'close' });
+  const drainThenClose = async () => {
+    const outcome = await drainRequestBody(req);
+    if (outcome.exceeded) {
+      if (req.socket && !req.socket.destroyed) req.socket.destroy();
+      if (!res.destroyed) res.destroy();
+    } else if (!res.writableEnded && !res.destroyed) {
+      res.end();
+    }
+  };
+  if (payload.length === 0) {
+    res.flushHeaders();
+    drainThenClose();
+    return;
+  }
+  res.write(payload, (err) => { if (!err) drainThenClose(); });
+}
+
 /** Raw HTTP fault-injection server with minimal valid sign-in and custom faulty file routes. */
 async function startFaultServer(trapUrl) {
   let trapHits = 0;
@@ -535,10 +568,10 @@ async function startFaultServer(trapUrl) {
     }
 
     if (req.method === 'POST' && u.pathname === '/api/tapestry/fault/ul') {
+      // The modes that answer before reading the body refuse as an instance does: refuseUpload, above.
+      const JSON_TYPE = { 'Content-Type': 'application/json' };
       if (mode === 'redirect') {
-        req.resume();
-        res.writeHead(302, { Location: `${actualTrapUrl}/escaped-upload`, Connection: 'close' });
-        res.end();
+        refuseUpload(req, res, 302, { Location: `${actualTrapUrl}/escaped-upload` }, '');
         return;
       }
       if (mode === 'drop-mid') {
@@ -550,21 +583,15 @@ async function startFaultServer(trapUrl) {
         return;
       }
       if (mode === 'wrong-ct-415') {
-        req.resume();
-        res.setHeader('Connection', 'close');
-        sendJson(415, { success: false, error: 'Wrong content type.', code: 'wrong-content-type' });
+        refuseUpload(req, res, 415, JSON_TYPE, JSON.stringify({ success: false, error: 'Wrong content type.', code: 'wrong-content-type' }));
         return;
       }
       if (mode === 'proxy-413-html') {
-        req.resume();
-        res.writeHead(413, { 'Content-Type': 'text/html', Connection: 'close' });
-        res.end('<html><body>413 Request Entity Too Large</body></html>');
+        refuseUpload(req, res, 413, { 'Content-Type': 'text/html' }, '<html><body>413 Request Entity Too Large</body></html>');
         return;
       }
       if (mode === 'forbidden-403') {
-        req.resume();
-        res.setHeader('Connection', 'close');
-        sendJson(403, { success: false, error: 'Only the owner can do this.', code: 'not-allowed' });
+        refuseUpload(req, res, 403, JSON_TYPE, JSON.stringify({ success: false, error: 'Only the owner can do this.', code: 'not-allowed' }));
         return;
       }
       if (mode === 'stall-response') {

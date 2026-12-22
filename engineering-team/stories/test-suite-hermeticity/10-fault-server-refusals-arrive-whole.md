@@ -1,6 +1,6 @@
 # Story 10: The file suite's fault server reads a refused upload before it closes, so CF6's 403 always arrives
 
-**Status:** Approved
+**Status:** In Progress
 **Created:** 2026-12-22
 **Type:** Bug
 
@@ -81,3 +81,61 @@ None in the concept graph. This is the test fixture standing in for an instance 
 - ADR: none (Architecture skipped as obvious; the drain is ADR `graph-operations-first-slice/0131`'s)
 - Test plan: `engineering-team/stories/test-suite-hermeticity/10-fault-server-refusals-arrive-whole.test-plan.md` (Test Design)
 - Review: `engineering-team/reviews/test-suite-hermeticity/10-fault-server-refusals-arrive-whole.md` (Review)
+
+## Deviations
+
+- **The 413 and 302 answers now say their length.** Test Design found that they were sent with no Content-Length, so their end was the connection's close (test plan, "An answer must say its length"). AC1 needs a sender to hold the whole answer while the server still reads, so each refusal now carries a Content-Length, as the instance's do. No case's assertion changed.
+- **The suite exports `startFaultServer`,** beside `run`, so the probe can run the suite's own fault server (test plan, Test infrastructure). Requiring the suite runs nothing.
+- **The ledger row is closed in the implementation commit,** before the pull request exists. Its **Done** line gets the pull request's number when it opens, as stories #8 and #9 did.
+- **This worktree had no `node_modules`.** Runs used story #9's worktree's install through a symlink, `node_modules` → `../suspicious-golick-8830ed/node_modules`, never committed. Its lock file is the same as this branch's: `git diff origin/staging fix/cf18-growth-before-answer -- package-lock.json package.json` is empty. The symlink is removed once the work is done.
+
+## Evidence
+
+### Implementation (2026-12-22)
+
+The fix is one function in the suite's fault server, `refuseUpload` (`test/operations/cli-files-agent-through-cli.test.js`), which the four early-answer upload modes call. It answers as `answerJson` in `src/operations/http.js` does:
+- the whole answer, saying its length, with `Connection: close`;
+- then the rest of the body read with the instance's own `drainRequestBody`, so with its bounds;
+- then `res.end()`, or the socket destroyed if a bound was passed.
+
+An empty answer, the 302's, flushes its head before the drain. Nothing in `clients/` or `src/` changed, and no test changed after the failing tests' commit `a8349dfc7`.
+
+Runs on this Mac went through the safe wrapper (`tmp/cf6/safe/safe-run22.sh`, and `safe-run.sh`, the same with the Node binary as `NODE_BIN`):
+- `curl` and `docker` stubbed first on `PATH`;
+- a dead-conf `BRAINSTORM_CONF_PATH` and dead endpoints;
+- `TAPESTRY_CONTAINER` unset.
+
+Linux runs were in a `node:22` container (Node 22.24.0, kernel 6.8), with no network, run as uid 501, with the worktree mounted read-only and story #9's `node_modules` mounted read-only where the symlink points. None ran the full `npm test`. Logs and scripts are in the worktree's `tmp/cf6/`, which git ignores, and are copied to the main checkout's `tmp/cf6/`.
+
+- **AC1, AC2: the file suite.**
+  - On the fix it passed 20 of 20 in three runs on this Mac, on Node 22.23.1 (`phase4/after-{1,2,3}.log`), and in one run in the container (`phase4/linux-suite.log`). Every stub count is 0.
+  - Before the fix CF20 failed in each of three runs (the test plan's Before).
+- **AC3: the probe** (`tmp/cf6/cf6probe.js`, `HANDLER=suite`), CF6's upload with the real CLI, 100 runs a block:
+
+  | Where | Blocks | 403 kept | Control, the old handler (`HANDLER=copy`) |
+  |---|---|---|---|
+  | This Mac, Node 22.23.1 | 3 | 300 of 300 | 0 of 100 lost earlier the same day (`before-copy-probe.out`) |
+  | This Mac, Node 24.18.0 | 3 | 300 of 300 | 14 of 100 lost, run between the blocks and the container (`phase4/probe-mac-control-copy.out`) |
+  | This Mac, Node 26.13.1 | 3 | 300 of 300 | 2 of 100 lost earlier the same day (`before-copy-probe-node26.out`) |
+  | Linux `node:22`, Node 22.24.0 | 3 | 300 of 300 | 4 of 100 lost, in the same container run (`phase4/probe-linux.out`) |
+
+  The Mac blocks are in `phase4/probe-mac.out`.
+- **AC4: nothing else changes.**
+  - CF6, CF10 and CF12 assert what they did, and pass.
+  - The suite took 19.2 to 19.3 s in the three runs on the fix, against 15.4 to 19.9 s before. CF20 itself adds about 2.5 s, most of it the time bound's wait.
+  - **The CLI exits as soon as it has the answer.** A probe block of 100 CLI runs took 13 to 20 s, about 0.15 s a run. A CLI that waited out the 2 s bound would take over 200 s a block.
+  - `refused-upload-drain` is in the scoped gate below.
+- **The scoped gate** ran through the checkout's own engine (the main checkout's `tmp/ste4/gate-entries.js`), on the failing tests' commit merged with `origin/staging` (`cf0ccfd76`), with the implementation's diff on top. Its suites (`phase4/gate-suites.txt`):
+  - the changed suite, `operations/cli-files-agent-through-cli`, and the instance's drain suite, `operations/refused-upload-drain`;
+  - the suites that read OPERATIONS.md's §15: `ci-test-job`, `gate-side-by-side`, `live-link-checks`, `llms-txt`, `information-for-agents`, `router-stream-limit-on-connect`, `container-apt-refresh` and `operations/graph/concept-integration`;
+  - the suites that read the records: `harness-lint`, `session-start`, `ledger-row-ids`, `rollup-scanners` and `harness-stats`.
+
+  Its record is `20261222T055411Z-91354-b5a4 [ste10-impl]`: 386 passed, 3 failed, 45 skipped, 15 suites, and `safebin:` 0 (`phase4/scoped-gate.log`).
+  - **The 3 failures are P1 to P3 of `router-stream-limit-on-connect`,** which run the strfry router patch with GNU `sed -i`. This Mac's BSD sed refuses it: "invalid command code f". That is open ledger row `2026-10-09-router-patch-sed-macos`, and this story doesn't touch the script.
+  - The suite's OPERATIONS.md cases (O, B) passed. The whole suite passed 26 of 26 in the Linux container (`phase4/linux-router-stream-limit.log`).
+  - Every other suite passed.
+- **AC6, the records:**
+  - ledger row `2026-12-22-cf6-refusal-lost-to-reset` is DONE, with the fix and what was found while fixing it;
+  - OPERATIONS.md §15's list of flakes found names CF6, its row and its fix;
+  - the suite's header says its fault server refuses an upload as an instance does, and lists CF20.
+- **AC5** waits on the pull request's own CI run.
