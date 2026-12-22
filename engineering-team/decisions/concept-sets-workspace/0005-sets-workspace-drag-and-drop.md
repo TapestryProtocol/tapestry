@@ -1,6 +1,6 @@
 # ADR 0005: The sets workspace's drag and drop: the browser's own drag, its rules in one pure place, and each drop sent as story 4's change
 
-**Status:** Accepted (by David, 2026-12-22, with its two departures)
+**Status:** Accepted (by David, 2026-12-22, with its two departures; Amendment 1 the same day)
 **Date:** 2026-12-22
 **Story:** `engineering-team/stories/concept-sets-workspace/5-sets-workspace-drag-and-drop.md`
 **Amends:** `engineering-team/decisions/concept-sets-workspace/0004-sets-workspace-changes.md`
@@ -176,7 +176,7 @@ A new hook, `useSetDrag.js`, in `SetsWorkspace`, holds the element dragged and t
 1. **The name drags the row too.** The design and AC1 say a row is dragged "by any part that is not a control", and the name is a link. A drag that starts on a link drags the link's address: the line would not show, nothing would be muted and the drop would do nothing. The name is the likeliest thing to grab, so this ADR makes it drag the row. What is lost is dragging the link itself out of this list, to the tab bar for example. A click and a ⌘- or Ctrl-click still open it.
 2. **The read goes only for a drag that could move.** AC6 says the graph is asked once for each drag. Decision 6 leaves the read out where its answer would decide nothing. Nothing on the page differs.
 
-### Amendment 1 — What review round 1's fixes settled (2026-12-22; for David to ratify at the gate that ends the fixes)
+### Amendment 1 — What review round 1's fixes settled (ratified by David, 2026-12-22)
 
 Review round 1 found three cases this ADR had not decided (`engineering-team/reviews/concept-sets-workspace/5-sets-workspace-drag-and-drop.md`, Blocking 1 and Non-blocking 2, 3 and 6). Round 2 corrected the first two entries below.
 

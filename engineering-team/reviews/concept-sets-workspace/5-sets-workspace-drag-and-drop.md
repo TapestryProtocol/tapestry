@@ -204,6 +204,6 @@ A Reviewer subagent that had not written the fixes read them without my notes. I
 
 Every acceptance criterion is met, and AC3's and AC6's exceptions from round 1 are closed. The three findings are in a comment and in the ADR's text. I suggest correcting them before the build PR, since David is asked to ratify that text.
 
-**After the verdict (2026-12-22).** David asked for the three findings to be fixed before the build PR. They are, in comments and in Amendment 1's text alone, so there is no round 3. Finding 2 was itself too narrow: the block also changes height when a reread shows that the element has left the selected set or joined it (the longest line goes from 92 to 121 characters). The text now says so. The 60 suites that render the page pass.
+**After the verdict (2026-12-22).** David asked for the three findings to be fixed before the build PR. They are, in comments and in Amendment 1's text alone, so there is no round 3. Finding 2 was itself too narrow: the block also changes height when a reread shows that the element has left the selected set or joined it (the longest line goes from 92 to 121 characters). The text now says so. The 60 suites that render the page pass. David then ratified Amendment 1.
 
 **Completion detection:** the book `concept-sets-workspace` is not complete. This story has still to merge, and Loom A12.16.g is not settled.
