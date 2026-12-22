@@ -38,6 +38,14 @@
  *   countHintParts, listLineParts, emptyLineParts  the same words as parts, [{ text, bold }], for the page to draw:
  *                        the words' own marks are bold, and a name that holds "**" stays as written
  *
+ * Story concept-sets-workspace #4 (ADR concept-sets-workspace/0004, Decisions 1 and 5 to 9): the changes by chooser
+ * and menu. setOwner, addChoices, rowControls and tagControls say which control shows (Decision 1); tagHintParts and
+ * lockLine the hint and the lock line (Decision 8); moveChoices and takeOutPlan the move card's rows and whether the ×
+ * asks first (Decision 5); takeOutRows and valuesLine the card (Decision 6); changeToast the toasts (Decision 6);
+ * refusalPanel the panels (Decision 7, Amendment 1); noAddLine CH452; changingLine CH422 (Decision 4); focusAfter where
+ * focus goes (Decision 9). Their arguments and results are pinned in
+ * test/tapestry-explorer-sets-workspace-changes-lib.test.js's header.
+ *
  * Pure CJS that touches no DOM. Imported by the browser through the `@tapestry/explorerSetsWorkspace` alias in
  * ui/vite.config.js.
  */
@@ -46,6 +54,7 @@
 
 const { byName } = require('./explorerConcept');
 const { WORDS, fill, parts } = require('./explorerWords');
+const { lockFollow } = require('./explorerSafety');
 
 const keyOf = (r) => (r && typeof r === 'object' ? r.tapestryKey : null);
 const nameOf = (r) => (r && typeof r.name === 'string' ? r.name : null);
@@ -328,7 +337,345 @@ function emptyLineParts(selection, names, conceptName, total) {
   return { title, sentence: parts(template, values) };
 }
 
+// ── Changes by chooser and menu (story concept-sets-workspace #4; ADR concept-sets-workspace/0004) ──────────────────
+
+const own = (o, k) => o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
+const mono = (f) => `\`${f}\``;
+/** "a", "a and b", "a, b and c": the words' lists joined by "and". */
+const joinAnd = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);
+const BARE_FIELDS = ['name', 'slug'];
+/** The name the index holds for a set's key, else null. */
+const setName = (index, key) => nameOf(index && index.byKey ? index.byKey.get(key) : null);
+/** Decision 7: a membership's key in the workspace's `gone` map, for its take-out or its move. */
+const goneKey = (element, setKey, what) => `${keyOf(element)}:${setKey}:${what}`;
+const isWriter = (ctx) => !!(ctx && ctx.writes && ctx.places && ctx.addRefused !== 'reserved-key');
+
+/**
+ * Decision 1: whose set `key` is. { mine: true } for the superset and the concept's own sets; { other } for a set at or
+ * below another concept's superset, the nearest found up its holders (by name at each step, cycle-safe); {} otherwise,
+ * and while list-set-links is still reading (no places).
+ */
+function setOwner(index, places, key) {
+  if (!places || !index || !key) return {};
+  if (key === keyOf(index.superset)) return { mine: true };
+  if (places[key] && places[key].mine) return { mine: true };
+  const byKey = index.byKey || new Map();
+  const others = index.others || new Map();
+  const seen = new Set();
+  let level = [key];
+  while (level.length) {
+    const found = byName(level.filter((k) => others.has(k)).map((k) => ({ tapestryKey: k, name: setName(index, k) })));
+    if (found.length) {
+      const o = others.get(found[0].tapestryKey);
+      return { other: { tapestryKey: o.tapestryKey, name: o.name } };
+    }
+    for (const k of level) seen.add(k);
+    const next = [];
+    for (const k of level) {
+      const row = byKey.get(k);
+      for (const h of row && Array.isArray(row.inside) ? row.inside : []) {
+        const hk = keyOf(h);
+        if (hk && byKey.has(hk) && !seen.has(hk) && !next.includes(hk)) next.push(hk);
+      }
+    }
+    level = next;
+  }
+  return {};
+}
+
+/** Whether `key` is one of the concept's own sets (not the superset): what a take-out or a move works on. */
+const ownSet = (ctx, key) => !!(ctx.places && ctx.places[key] && ctx.places[key].mine);
+
+/** Decision 1: the concept's own sets that don't hold the element directly, A to Z. Never the superset or another concept's. */
+function addChoices(element, index, places) {
+  if (!places || !index) return [];
+  const direct = directKeys(element);
+  const rows = [];
+  for (const [k, p] of Object.entries(places)) {
+    if (!p || !p.mine || direct.includes(k) || !index.byKey.has(k)) continue;
+    rows.push({ tapestryKey: k, name: setName(index, k) });
+  }
+  return byName(rows).map((r) => ({ tapestryKey: r.tapestryKey, name: r.name }));
+}
+
+// CH450's forms, by reason (Decision 8).
+const TAKE_HINT = { 'firmware-membership': 0, 'author-claim': 1, 'last-concept': 2 };
+const MOVE_HINT = { 'firmware-membership': 0, 'author-claim': 1, 'properties-set': 3 };
+const OTHER_HINT = 4;
+const ANY_TAKE_HINT = 5;
+const ANY_MOVE_HINT = 6;
+
+/** The selection holds `key` alone. */
+const selectedAlone = (selection, key) => !!(selection && selection.kind === 'sets' && selection.keys.length === 1 && selection.keys[0] === key);
+
+/** Decisions 1, 7 and 8: what a tag shows, and the CH450 templates of its hint with their values. */
+function tagFacts(element, set, ctx) {
+  const key = keyOf(set);
+  if (!isWriter(ctx) || !key) return { takeOut: false, hints: [], values: null };
+  const values = { name: nameOf(element), set: nameOf(set) || setName(ctx.index, key) };
+  const owner = setOwner(ctx.index, ctx.places, key);
+  if (owner.other) return { takeOut: false, hints: [WORDS.CH450[OTHER_HINT]], values: { ...values, other: owner.other.name } };
+  if (!ownSet(ctx, key)) return { takeOut: false, hints: [], values };
+  const gone = ctx.gone || new Map();
+  const takeCode = set.removeRefused || gone.get(goneKey(element, key, 'take-out')) || null;
+  const moveCode = set.moveRefused || gone.get(goneKey(element, key, 'move')) || null;
+  const hints = [];
+  const take = takeCode ? (own(TAKE_HINT, takeCode) ? TAKE_HINT[takeCode] : ANY_TAKE_HINT) : null;
+  if (take !== null) hints.push(WORDS.CH450[take]);
+  if (moveCode && selectedAlone(ctx.selection, key) && moveCode !== takeCode) {
+    const move = own(MOVE_HINT, moveCode) ? MOVE_HINT[moveCode] : ANY_MOVE_HINT;
+    if (move !== take) hints.push(WORDS.CH450[move]);
+  }
+  return { takeOut: !takeCode, hints, values };
+}
+
+/**
+ * Decisions 1 and 8: a tag's × and its hint. takeOut on the concept's own sets, for a writer, with no take-out lock and
+ * no take-out gone; hint CH450's sentences, joined by a space, the words' bold marks as written, or null.
+ */
+function tagControls(element, set, ctx) {
+  const f = tagFacts(element, set, ctx);
+  return { takeOut: f.takeOut, hint: f.hints.length ? f.hints.map((t) => fill(t, f.values)).join(' ') : null };
+}
+
+/** Decision 8: the same hint as parts, [{ text, bold }], for the page to draw; [] with no hint. */
+function tagHintParts(element, set, ctx) {
+  const f = tagFacts(element, set, ctx);
+  const out = [];
+  f.hints.forEach((t, i) => {
+    if (i) out.push({ text: ' ', bold: false });
+    out.push(...parts(t, f.values));
+  });
+  return out;
+}
+
+/**
+ * Decision 1: a row's add and move. add while the reader writes, addRefused is null and an own set lacks the element.
+ * move from the one selected own set that holds the element directly, or from the superset for its row and the no-set
+ * row, while that membership has no move lock and no move gone.
+ */
+function rowControls(element, selection, ctx) {
+  if (!isWriter(ctx)) return { add: false, move: null };
+  const add = ctx.addRefused === null && addChoices(element, ctx.index, ctx.places).length > 0;
+  const sk = keyOf(ctx.index && ctx.index.superset);
+  let from = null;
+  let label = null;
+  if (selection && selection.kind === 'sets' && selection.keys.length === 1 && ownSet(ctx, selection.keys[0])) {
+    from = selection.keys[0];
+  } else if (selection && (selection.kind === 'superset' || selection.kind === 'none') && sk) {
+    from = sk;
+    label = WORDS.CH421[1];
+  }
+  const m = from ? (element && Array.isArray(element.sets) ? element.sets : []).find((s) => keyOf(s) === from) : null;
+  const gone = ctx.gone || new Map();
+  if (!m || m.moveRefused || gone.has(goneKey(element, from, 'move'))) return { add, move: null };
+  return { add, move: { from, label: label || fill(WORDS.CH421[0], { set: nameOf(m) || setName(ctx.index, from) }) } };
+}
+
+/**
+ * Decision 5: the move card's rows from list-element-moves' answer, for this concept's entry for `from`: the superset
+ * first, then A to Z, less `from`. refused: the node's refusal, the entry's, or not-in-from when the answer has no entry
+ * for `from` (another change came first).
+ */
+function moveChoices(data, conceptKey, from) {
+  if (!data || typeof data !== 'object') return { refused: 'not-in-from', rows: [] };
+  if (data.refused) return { refused: data.refused, rows: [] };
+  const entry = (Array.isArray(data.concepts) ? data.concepts : []).find((c) => c && c.concept === conceptKey);
+  const move = entry && Array.isArray(entry.moves) ? entry.moves.find((m) => m && m.from === from) : null;
+  if (!move) return { refused: 'not-in-from', rows: [] };
+  if (move.refused) return { refused: move.refused, rows: [] };
+  const to = (Array.isArray(move.to) ? move.to : []).filter((t) => keyOf(t) && t.tapestryKey !== from)
+    .map((t) => ({ tapestryKey: t.tapestryKey, name: nameOf(t), superset: t.superset === true }));
+  return { refused: null, rows: [...to.filter((t) => t.superset), ...byName(to.filter((t) => !t.superset))] };
+}
+
+/**
+ * Decision 5: what the × does after its dry run. send: one link, from the tag's set, and no concept left; confirm: the
+ * card; already: already-removed. The plan keeps the dry run's links, left and sections, and the tag's set and concept.
+ */
+function takeOutPlan(data, { set, concept } = {}) {
+  const d = data && typeof data === 'object' ? data : {};
+  const links = Array.isArray(d.links) ? d.links : [];
+  const left = Array.isArray(d.left) ? d.left : [];
+  const sections = Array.isArray(d.sections) ? d.sections : [];
+  const base = { set, concept, links, left, sections };
+  if (d.outcome === 'already-removed') return { step: 'already', ...base };
+  const send = links.length === 1 && links[0].from === set && !left.length;
+  return { step: send ? 'send' : 'confirm', ...base };
+}
+
+/** The other sets a take-out's links come from, by name, A to Z; `isTag` tells the tag's own set. */
+function otherSetNames(links, index, isTag) {
+  const keys = [];
+  for (const l of links) if (l && typeof l.from === 'string' && !isTag(l.from) && !keys.includes(l.from)) keys.push(l.from);
+  return byName(keys.map((k) => ({ tapestryKey: k, name: setName(index, k) }))).map((r) => r.name || r.tapestryKey);
+}
+
+const CARD_ROWS = 10;
+
+/** Decision 6: the card's list, CH427's rows: the other sets it leaves, A to Z, then the concept; past 10, CH57. */
+function takeOutRows(plan, index, conceptName) {
+  const rows = [
+    ...otherSetNames(plan.links || [], index, (k) => k === plan.set),
+    ...(plan.left || []).map(() => fill(WORDS.CH427[2], { concept: conceptName })),
+  ];
+  if (rows.length <= CARD_ROWS) return rows;
+  return [...rows.slice(0, CARD_ROWS), fill(WORDS.CH57, { n: rows.length - CARD_ROWS })];
+}
+
+/** The fields of this concept's section besides its name and slug, in mono; [] for none. */
+function valueFields(sections, conceptKey) {
+  const sec = (Array.isArray(sections) ? sections : []).find((s) => s && s.concept === conceptKey);
+  return sec && Array.isArray(sec.fields) ? sec.fields.filter((f) => !BARE_FIELDS.includes(f)).map(mono) : [];
+}
+
+/** Decision 6: CH428 for this concept's section, its one-field form for one field, or null. */
+function valuesLine(plan, name, conceptName) {
+  const fields = valueFields(plan && plan.sections, plan && plan.concept);
+  if (!fields.length) return null;
+  if (fields.length === 1) return fill(WORDS.CH428[1], { name, concept: conceptName, field: fields[0] });
+  return fill(WORDS.CH428[0], { name, concept: conceptName, fields: joinAnd(fields) });
+}
+
+// CH434's note: past three other sets, the first three and "{n} more sets".
+const MORE_SETS = '{n} more sets';
+const TOAST_SETS = 3;
+
+/**
+ * Decision 6: a change's toast. → { template, name, values, see, closeLabel }; the toast reads fill(template, { name,
+ * ...values }). see: "See the change" follows; closeLabel: CH240 for an answer that changed nothing, else null.
+ */
+function changeToast(kind, outcome, ctx) {
+  const data = (outcome && outcome.data) || {};
+  const name = ctx.name;
+  const same = (template, values) => ({ template, name, values, see: false, closeLabel: fill(WORDS.CH240, { name }) });
+  const made = (template, values) => ({ template, name, values, see: true, closeLabel: null });
+  if (kind === 'add') return data.outcome === 'already-element' ? same(WORDS.CH433, { set: ctx.set }) : made(WORDS.CH431, { set: ctx.set });
+  if (kind === 'move') return data.outcome === 'already-moved' ? same(WORDS.CH133, { to: ctx.to }) : made(WORDS.CH132, { set: ctx.set, to: ctx.to });
+  if (data.outcome === 'already-removed') return same(WORDS.CH435, { set: ctx.set });
+  const tagKey = ctx.setKey || data.set || null;
+  const isTag = (k) => (tagKey ? k === tagKey : setName(ctx.index, k) === ctx.set);
+  const others = otherSetNames(Array.isArray(data.links) ? data.links : [], ctx.index, isTag);
+  const values = { set: ctx.set };
+  const templates = [];
+  if (!others.length) templates.push(WORDS.CH434[0]);
+  else {
+    const shown = others.length > TOAST_SETS ? [...others.slice(0, TOAST_SETS), fill(MORE_SETS, { n: others.length - TOAST_SETS })] : others;
+    templates.push(WORDS.CH434[1]);
+    values.sets = joinAnd(shown);
+  }
+  if (Array.isArray(data.left) && data.left.length) {
+    templates.push(WORDS.CH434[2]);
+    values.concept = ctx.conceptName;
+    const fields = valueFields(data.sections, ctx.conceptKey);
+    if (fields.length === 1) { templates.push(WORDS.CH238[1]); values.field = fields[0]; }
+    if (fields.length > 1) { templates.push(WORDS.CH238[0]); values.fields = joinAnd(fields); }
+  }
+  return made(templates.join(' '), values);
+}
+
+/** An author's key as CH439 names it: its first 8 characters and "…". */
+const authorCut = (a) => (typeof a === 'string' && a ? `${a.slice(0, 8)}…` : null);
+
+/**
+ * Decision 7 and Amendment 1: a refused change's panel, by the guide's table "Refused". → { title, sentence, ways,
+ * hideControl, reread, lock }. ways [{ label, way }]: way open (the element's page), other (that concept's Sets tab,
+ * with `concept`), add-to (CH446's add), retry or details. lock { cameOn } for firmware's lock, cameOn CH340 when the
+ * change went while the page read safety off, else null.
+ */
+function refusalPanel(kind, outcome, ctx) {
+  const name = ctx.name;
+  const nv = { name, set: ctx.set };
+  const title = kind === 'take-out' ? fill(WORDS.CH436[0], nv) : kind === 'add' ? fill(WORDS.CH436[1], nv) : fill(WORDS.CH134, nv);
+  const panel = (sentence, ways = [], more = {}) => ({ title, sentence, ways, hideControl: false, reread: false, lock: null, ...more });
+  const open = { label: fill(WORDS.CH36, { name }), way: 'open' };
+  const other = () => (outcome.other && typeof outcome.other.name === 'string' ? outcome.other : null);
+  const odd = () => panel(WORDS.CH54, [{ label: WORDS.CH53[0], way: 'details' }]);
+  const o = outcome || {};
+  if (o.kind === 'held') return panel(fill(WORDS.CH47[0], { concept: ctx.conceptName }));
+  if (o.kind === 'unreached') return panel(WORDS.CH52[0], [{ label: WORDS.X33, way: 'retry' }]);
+  if (o.kind === 'fields') {
+    const n = Array.isArray(o.problems) ? o.problems.length : 0;
+    const sentence = n === 1 ? fill(WORDS.CH448[1], { ...nv, concept: ctx.conceptName }) : fill(WORDS.CH448[0], { ...nv, concept: ctx.conceptName, n });
+    return panel(sentence, [open]);
+  }
+  if (o.kind !== 'refused') return odd();
+  switch (o.code) {
+    case 'last-concept': return panel(fill(WORDS.CH437, nv), [open]);
+    case 'other-concept': {
+      const c = other();
+      const via = o.via && typeof o.via.name === 'string' ? o.via.name : null;
+      if (!c || !via) return odd();
+      return panel(fill(WORDS.CH438, { ...nv, other: c.name, start: via }), [{ label: fill(WORDS.CH406[1], { other: c.name }), way: 'other', concept: c }]);
+    }
+    case 'author-claim': return panel(fill(WORDS.CH439, { ...nv, author: authorCut(o.author) || authorCut(ctx.author) || '' }), [], { hideControl: true });
+    case 'firmware-membership': {
+      // The safety module owns the lock line's words; its follow-on's first part is the sentence for a change sent while
+      // the page read safety off.
+      const cameOn = o.lock && o.lock.sentOff ? lockFollow({ sentOff: true }, WORDS)[0].text : null;
+      return panel(fill(kind === 'move' ? WORDS.CH441 : WORDS.CH440, nv), [], { hideControl: true, lock: { cameOn } });
+    }
+    case 'not-in-from': return panel(fill(WORDS.CH442, nv), [], { reread: true });
+    case 'same-set': return panel(fill(WORDS.CH443, nv));
+    case 'leaves-concept':
+    case 'joins-concept': {
+      const c = other();
+      if (!c || !ctx.to) return odd();
+      const t = o.code === 'leaves-concept' ? WORDS.CH444 : WORDS.CH445;
+      return panel(fill(t, { ...nv, to: ctx.to, other: c.name }), [{ label: fill(WORDS.CH446, { name, to: ctx.to }), way: 'add-to' }]);
+    }
+    case 'properties-set': {
+      const c = other();
+      const set = o.input === 'to' ? ctx.to : ctx.set;
+      if (!c || !set) return odd();
+      return panel(fill(WORDS.CH447, { set, concept: c.name }));
+    }
+    case 'no-schema': return panel(fill(WORDS.CH449, { name, concept: ctx.conceptName }));
+    default: return odd();
+  }
+}
+
+/**
+ * Decision 8: the lock line's facts over the whole result. firmware: the tags of the concept's own sets whose
+ * removeRefused is firmware's; anyLocked: a tag shows no × and says why. Nothing under reserved-key (CH452 says why).
+ */
+function lockLine(result, ctx) {
+  if (!isWriter(ctx)) return { firmware: 0, anyLocked: false };
+  let firmware = 0;
+  let anyLocked = false;
+  for (const el of Array.isArray(result) ? result : []) {
+    for (const s of el && Array.isArray(el.sets) ? el.sets : []) {
+      const k = keyOf(s);
+      if (!k || k === keyOf(ctx.index && ctx.index.superset)) continue;
+      if (ownSet(ctx, k) && s.removeRefused === 'firmware-membership') firmware += 1;
+      if (!anyLocked) { const t = tagControls(el, s, ctx); if (!t.takeOut && t.hint) anyLocked = true; }
+    }
+  }
+  return { firmware, anyLocked };
+}
+
+const NO_ADD = { 'reserved-key': 0, 'made-elsewhere': 1, 'no-superset': 2 };
+
+/** Decision 1: CH452 by the reason every add is refused, or null. */
+function noAddLine(addRefused, conceptName) {
+  return own(NO_ADD, addRefused) ? fill(WORDS.CH452[NO_ADD[addRefused]], { concept: conceptName }) : null;
+}
+
+/** Decision 4: CH422, the line under the row while its change goes. */
+function changingLine(kind, { name, set, to } = {}) {
+  if (kind === 'add') return fill(WORDS.CH422[0], { name, set });
+  if (kind === 'move') return fill(WORDS.CH422[1], { name, to });
+  return fill(WORDS.CH422[2], { name, set });
+}
+
+/** Decision 9: where focus goes after a change: the control, else the row's name, else the list's title. */
+function focusAfter({ control, row } = {}) {
+  return control ? 'control' : row ? 'name' : 'title';
+}
+
 module.exports = {
   indexSets, outlineRows, outlineSize, tally, settleSelection, selectAlone, toggleSet, matching, modKey,
   alsoInsideLine, countHint, countHintParts, listTitle, listLine, listLineParts, emptyLine, emptyLineParts,
+  setOwner, tagControls, tagHintParts, rowControls, addChoices, moveChoices, takeOutPlan, takeOutRows, valuesLine,
+  changeToast, refusalPanel, lockLine, noAddLine, changingLine, focusAfter, goneKey,
 };

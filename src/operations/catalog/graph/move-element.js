@@ -57,8 +57,8 @@ const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A
 const NOT_A_SET = Object.freeze({ code: 'not-a-set', status: 409, when: "A from or to that is neither a set nor a superset: an element, a concept header (the refusal names its superset, the key to pass), a node with no address, such as one of the trust pipeline's card sets, or any other node; the refusal names which" });
 const DIFFERENT_CONCEPTS = Object.freeze({ code: 'different-concepts', status: 409, when: "Sets no concept but word has both of in its class thread (word's and graphContext's never count): a move between them would change the node's concepts; the refusal names each set's concepts, and says how to go on: graph add-to-concept with the other concept, then graph remove-from-concept" });
 const NOT_IN_FROM = Object.freeze({ code: 'not-in-from', status: 409, when: "A node from doesn't hold directly, when to doesn't either: the refusal names the sets of the concept that hold it directly, or, when none does, says it isn't an element of the concept and names graph add-to-concept; also a node another write took out of from while the call ran" });
-const LEAVES_CONCEPT = Object.freeze({ code: 'leaves-concept', status: 409, when: "A move that would take the node out of a concept: from is in that concept's class thread, to isn't, and nothing else of it reaches the node; the refusal names the concept, and says how to go on: graph add-to-concept into to, then graph remove-from-concept of that concept" });
-const JOINS_CONCEPT = Object.freeze({ code: 'joins-concept', status: 409, when: "A move that would put the node into a concept it isn't in: to is in that concept's class thread too; the refusal names the concept, and says how to go on: graph add-to-concept with that concept, set to and its section, then this call again" });
+const LEAVES_CONCEPT = Object.freeze({ code: 'leaves-concept', status: 409, when: "A move that would take the node out of a concept: from is in that concept's class thread, to isn't, and nothing else of it reaches the node; the refusal names the concept, in its message and as `other` ({ tapestryKey, name }; the first by name, then by tapestryKey, when there are several; ADR concept-sets-workspace/0004 Amendment 1), and says how to go on: graph add-to-concept into to, then graph remove-from-concept of that concept" });
+const JOINS_CONCEPT = Object.freeze({ code: 'joins-concept', status: 409, when: "A move that would put the node into a concept it isn't in: to is in that concept's class thread too; the refusal names the concept, in its message and as `other` ({ tapestryKey, name }; the first by name, then by tapestryKey, when there are several; ADR concept-sets-workspace/0004 Amendment 1), and says how to go on: graph add-to-concept with that concept, set to and its section, then this call again" });
 
 /** "<name>" (<address>, tapestryKey <key>), for a node, a set or a concept header in messages (Decision 2). */
 function named(x) {
@@ -303,9 +303,21 @@ module.exports = {
     const claim = M.authorClaim({ facts, tags, ways, left });
     if (claim) throw refusal(M.AUTHOR_CLAIM.code, say.authorClaim(facts, claim, fromNode), { input: 'node' });
 
-    // 10. The node's concepts stay the same (Decision 7).
-    if (left.length) throw refusal(LEAVES_CONCEPT.code, say.leavesConcept(facts, { fromNode, toNode, concept, left: left.map((c) => header(c.concept)) }), { input: 'from' });
-    if (joined.length) throw refusal(JOINS_CONCEPT.code, say.joinsConcept(facts, { fromNode, toNode, joined: joined.map(header) }), { input: 'to' });
+    // 10. The node's concepts stay the same (Decision 7). Each refusal names its concept as `other`, the first by name,
+    // then by tapestryKey, so the Explorer's panel can name it (ADR concept-sets-workspace/0004 Amendment 1).
+    const otherOf = (hs) => {
+      const ref = (h) => ({ tapestryKey: h.key, name: typeof h.name === 'string' ? h.name : null });
+      const by = (a, b) => (a.name === b.name ? (a.tapestryKey < b.tapestryKey ? -1 : a.tapestryKey > b.tapestryKey ? 1 : 0) : a.name === null ? 1 : b.name === null ? -1 : a.name < b.name ? -1 : 1);
+      return hs.map(ref).sort(by)[0];
+    };
+    if (left.length) {
+      const hs = left.map((c) => header(c.concept));
+      throw refusal(LEAVES_CONCEPT.code, say.leavesConcept(facts, { fromNode, toNode, concept, left: hs }), { input: 'from', other: otherOf(hs) });
+    }
+    if (joined.length) {
+      const hs = joined.map(header);
+      throw refusal(JOINS_CONCEPT.code, say.joinsConcept(facts, { fromNode, toNode, joined: hs }), { input: 'to', other: otherOf(hs) });
+    }
 
     // What the note says about a superset's link (Decision 12), read before the writes: from's own concept, when from
     // is a superset; the sets of to's concept that still hold the node, when to is a superset.
