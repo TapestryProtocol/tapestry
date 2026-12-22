@@ -6,7 +6,8 @@
  *
  *   readState(read, target)                 what the graph holds for the target; read is (cypher, params) → rows,
  *                                           and nothing else is asked
- *   plan(target, state, { take, takeAll })  → { nodes, relationships, notInSource, writes, listing }: a pure function.
+ *   plan(target, state, { take, takeRelationships, takeAll })  → { nodes, relationships, notInSource, writes,
+ *                                           listing }: a pure function.
  *                                           nodes holds an entry { address, outcome, noRecord?, parts?, fromSource?,
  *                                           target, tapestryKey } for each node of the target (Decision 7);
  *                                           relationships Decision 11's lists, added, removed, changed and kept, and
@@ -14,7 +15,12 @@
  *                                           target answers refuses not-firmware, and a node at the installed-firmware
  *                                           graph's address without seed-firmware's mark refuses address-held
  *                                           (Amendment 3, item 3), as does seed-firmware's own there whose JSON can't
- *                                           be read, in words that say so (review round 2, nit 1)
+ *                                           be read, in words that say so (review round 2, nit 1). takeRelationships
+ *                                           names kept relationships to bring in line, each { type, from, to } with
+ *                                           its ends a firmware node's tapestryKey or address: one missing is added,
+ *                                           one whose properties differ changed; a ref that names no relationship the
+ *                                           firmware makes refuses not-firmware, input takeRelationships (story
+ *                                           firmware-safety-switch #4, ADR firmware-safety-switch/0004 § 5c)
  *   apply(tx, target, state, plan, { caller, at })  the plan's writes in one transaction, in today's order: nodes,
  *                                           records, b claims, relationships, the installed-firmware graph, one change
  *                                           entry (Decision 10) → { change, written, letterOutOfDate, addresses }
@@ -45,7 +51,7 @@ const OPERATION = 'lifecycle seed-firmware';
 const SET_ASIDE = Object.freeze(['graphContext', 'cameFrom', 'installed']);
 const RULES_SHOWN = 20;
 const TYPE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const NOT_FIRMWARE = Object.freeze({ code: 'not-firmware', status: 400, when: 'A take ref that names no node of the firmware: neither the address of one of its nodes nor the tapestryKey of the node at one; the refusal names each such ref' });
+const NOT_FIRMWARE = Object.freeze({ code: 'not-firmware', status: 400, when: 'A take ref that names no node of the firmware: neither the address of one of its nodes nor the tapestryKey of the node at one; or a takeRelationships ref that names no relationship the firmware makes, by its type and its two ends, each a firmware node by its address or tapestryKey; the refusal names each such ref, and its input' });
 const ADDRESS_HELD = Object.freeze({ code: 'address-held', status: 409, when: "A node at the installed-firmware graph's address, 39999:<assistant>:installed-firmware, that isn't seed-firmware's record: it lacks seed-firmware's mark, its own installed record and an installedFirmware section; or seed-firmware's own, its record there, whose JSON can't be read (an LMDB reference with no entry). The refusal names it and says which, and nothing is written" });
 
 const sha256 = (x) => crypto.createHash('sha256').update(x).digest('hex');
@@ -312,7 +318,7 @@ function tagsFor(t, g) {
 const sameProps = (a, b) => stable(isObject(a) ? a : {}) === stable(isObject(b) ? b : {});
 
 /** Each node's and relationship's outcome; see the file's header. Pure. */
-function plan(target, state, { take, takeAll = false } = {}) {
+function plan(target, state, { take, takeRelationships, takeAll = false } = {}) {
   // A node at the installed-firmware graph's address without seed-firmware's mark is someone's own: it is never read
   // as the last install's lists, nor rewritten (Amendment 3, item 3).
   if (state.held && state.held.unreadable) {
@@ -338,6 +344,16 @@ function plan(target, state, { take, takeAll = false } = {}) {
     throw refusal(NOT_FIRMWARE.code, `${unknown.length === 1 ? 'This ref names' : 'These refs name'} no node of the firmware the instance carries: ${unknown.map((x) => JSON.stringify(x)).join(', ')}. A take ref is a firmware node's address or the tapestryKey of the node at one. Nothing changed.`, { input: 'take' });
   }
   const taken = new Set(refs.map((ref) => answers.get(ref)));
+  // takeRelationships: each { type, from, to }, its ends resolved as take's refs are, naming a relationship the target
+  // makes; any other refuses not-firmware, and nothing is written (ADR firmware-safety-switch/0004 § 5c).
+  const relRefs = Array.isArray(takeRelationships) ? takeRelationships : [];
+  const makes = new Set(target.relationships.map((r) => relKey(r.type, r.from, r.to)));
+  const refKey = (x) => (isObject(x) && answers.has(x.from) && answers.has(x.to) ? relKey(x.type, answers.get(x.from), answers.get(x.to)) : null);
+  const unmade = relRefs.filter((x) => !makes.has(refKey(x)));
+  if (unmade.length) {
+    throw refusal(NOT_FIRMWARE.code, `${unmade.length === 1 ? 'This ref names' : 'These refs name'} no relationship the firmware the instance carries makes: ${unmade.map((x) => JSON.stringify(x)).join(', ')}. A takeRelationships ref is { type, from, to }: the relationship's type, and its two ends, each a firmware node's address or the tapestryKey of the node at one. Nothing changed.`, { input: 'takeRelationships' });
+  }
+  const takenRels = new Set(relRefs.map(refKey));
 
   const nodes = [];
   const addressOf = new Map(); // target address → the address it has in the graph
@@ -383,7 +399,7 @@ function plan(target, state, { take, takeAll = false } = {}) {
   const claims = [];
   for (const r of target.relationships) {
     if (blocked.has(r.from) || blocked.has(r.to)) continue;
-    (isClaim(r) ? claims : want).push({ type: r.type, from: at(r.from), to: at(r.to), properties: isObject(r.properties) ? r.properties : {} });
+    (isClaim(r) ? claims : want).push({ type: r.type, from: at(r.from), to: at(r.to), properties: isObject(r.properties) ? r.properties : {}, taken: takenRels.has(relKey(r.type, r.from, r.to)) });
   }
   // The last install's relationships: those it made, brought in line or adopted, and apart from them those it kept,
   // which no install takes out (Amendment 3, item 4).
@@ -417,11 +433,11 @@ function plan(target, state, { take, takeAll = false } = {}) {
     if (g) {
       if (sameProps(g.properties, r.properties)) out.push({ ...entry, outcome: 'unchanged' });
       else if (listed && sameProps(g.properties, last.get(k))) out.push({ ...entry, outcome: 'changed' });
-      else if (all) out.push({ ...entry, outcome: 'changed', ...record });
+      else if (all || r.taken) out.push({ ...entry, outcome: 'changed', ...record });
       else out.push({ ...entry, outcome: 'kept', was: g.properties, ...record });
     } else if (made.has(r.from) || made.has(r.to) || (last && !listed && !keptBefore.has(k))) {
       out.push({ ...entry, outcome: 'added' });
-    } else if (all) {
+    } else if (all || r.taken) {
       out.push({ ...entry, outcome: 'added', ...record });
     } else {
       // Missing between two nodes that were there: removed since it was installed, kept before, or, on first contact

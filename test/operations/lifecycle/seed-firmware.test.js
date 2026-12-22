@@ -18,7 +18,7 @@
  * TAKE, after UPDATE: take by key, by address, takeAll, and again; FIRST, today's install's graph met for the first
  * time, again, then takeAll; and one run each for busy, graph-unavailable, no-assistant and firmware-unreadable.
  *
- *   SF1  the declaration: a write for the owner only (story graph-operations-first-slice #124), with run; version, take (≤500) and takeAll; its refusals,
+ *   SF1  the declaration: a write for the owner only (story graph-operations-first-slice #124), with run; version, take (≤500), takeAll and takeRelationships (≤500, story firmware-safety-switch #4); its refusals,
  *        address-held among them (Amendment 3)
  *   SF2  listed for agents with every refusal; /docs has POST /api/tapestry/lifecycle/seed-firmware
  *   SF3  AC1 nodes: each at today's address, once, with today's tags (a set), role labels, JSON, name and slug, and
@@ -229,13 +229,13 @@ const seedEntries = (s) => F.entries(s).filter((e) => e.operation === 'lifecycle
 const firmwareNodes = (s, o) => [...o.letters.keys()].map((a) => F.nodesAt(s, a));
 
 // ── the declaration and its listing ──
-test('SF1 [Decision 1, Amendment 3 item 3]: the declaration: a write for the owner only, with run; version, take (up to 500) and takeAll, each optional; its seven refusals, address-held among them', () => {
+test('SF1 [Decision 1, Amendment 3 item 3]: the declaration: a write for the owner only, with run; version, take (up to 500), takeAll and takeRelationships (up to 500; story firmware-safety-switch #4, ADR firmware-safety-switch/0004 § 5c), each optional; its seven refusals, address-held among them', () => {
   F.needDecl();
   const d = require(F.DECL);
   assert(d.group === 'lifecycle' && d.name === 'seed-firmware' && d.kind === 'write' && d.access === 'owner-only', `lifecycle seed-firmware, a write for the owner only; got ${show({ group: d.group, name: d.name, kind: d.kind, access: d.access })}`);
   assert(typeof d.run === 'function' && d.apply === undefined && d.guards === undefined, 'it has run, as lifecycle\'s writes do; no apply, no guards (the bootstrap path)');
   const ins = d.inputs || {};
-  assert(show(Object.keys(ins).sort()) === show(['take', 'takeAll', 'version']), `inputs version, take and takeAll; got ${show(Object.keys(ins))}`);
+  assert(show(Object.keys(ins).sort()) === show(['take', 'takeAll', 'takeRelationships', 'version']), `inputs version, take, takeAll and takeRelationships (story firmware-safety-switch #4); got ${show(Object.keys(ins))}`);
   assert(Object.values(ins).every((x) => !x.required), 'each is optional');
   assert(ins.version.schema.type === 'string' && ins.take.schema.type === 'array' && ins.take.schema.maxItems === 500 && ins.takeAll.schema.type === 'boolean', `their types: a string, a list of 500 at most, a boolean; got ${show(ins)}`);
   const own = Object.fromEntries((d.refusals || []).map((x) => [x.code, x.status]));

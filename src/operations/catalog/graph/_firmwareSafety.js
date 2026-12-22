@@ -17,10 +17,17 @@
  *   LOAD_BEARING, ACCEPT_BREAKING            the refusal's declaration; the input that accepts it
  *   kernelConcept(address)                   whether the address is one of the concepts firmware's code looks up by name
  *   kernelType(read, key, conceptUuids)      a relationship type's element the code looks up by its slug: its section
- *   typeBreaks(section, fields)              which of slug, alias and category a fields change would change, or null
- *   loadBearingSet(address)                  what stops working when one of the two sets the code finds by address goes
+ *   typeBreaks(section, fields)              every one of slug, alias and category a fields change would change, in that
+ *                                            order, each with its words; or null
+ *   loadBearingSet(address)                  { case, words }: what stops working when one of the two sets the code
+ *                                            finds by address goes; or null
+ *   loadBearing(message, facts)              the load-bearing refusal, facts its case and, for update-node, its fields
  *
  * Nothing here answers that safety is off (decision 7): a load-bearing refusal says what relies on the item.
+ *
+ * Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004 §§ 1a and 2a, Implementation notes "Server"): the
+ * refusal names its case, `loadBearing` (CASES), and update-node's names every field the save changes, `fields`; a
+ * delete accepted with acceptBreaking says its case in its answer.
  */
 
 const { refusal } = require('../../refusal');
@@ -35,6 +42,14 @@ const LOAD_BEARING = Object.freeze({
   code: 'load-bearing',
   status: 409,
   when: "While firmware safety is off: a change firmware's own code relies on by name, so it would stop working. That is deleting one of the concepts firmware's code looks up by name, or changing its slug; deleting one of the relationship types the code names, or changing its slug, alias or category; and deleting the set of neo4j properties that are also fields, or the set of general-purpose relays. The refusal names what would stop working; acceptBreaking: true makes the change anyway",
+});
+/** The cases a load-bearing change names (ADR firmware-safety-switch/0004, Implementation notes "Server"). */
+const CASES = Object.freeze({ kernelConcept: 'concept', conceptSlug: 'concept-slug', relationshipType: 'relationship-type', fieldsSet: 'fields-set', relaysSet: 'relays-set' });
+/** A delete's answer accepted with acceptBreaking: its case, which the three deletes' result schemas declare. */
+const LOAD_BEARING_ANSWER = Object.freeze({
+  type: 'string',
+  enum: [CASES.kernelConcept, CASES.relationshipType, CASES.fieldsSet, CASES.relaysSet],
+  description: "Only when the delete is load-bearing and acceptBreaking accepted it, on would-delete and deleted: what firmware's code relies on, concept (one of the concepts it looks up by name), relationship-type (one of the relationship types it names), fields-set (the set of neo4j properties that are also fields) or relays-set (the set of general-purpose relays). Left out otherwise",
 });
 const ACCEPT_BREAKING = Object.freeze({
   schema: { type: 'boolean' },
@@ -92,41 +107,45 @@ const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.strin
 
 /**
  * What the code relies on in a relationship type's section, by field, in words (ADR § 3's table, update-node's row).
- * `fields` is [[field, value]] → the first of slug, alias and category the change would change, with its words; or
- * null.
+ * `fields` is [[field, value]] → every one of slug, alias and category the change would change, in that order, each
+ * { field, words }; or null when it changes none (ADR firmware-safety-switch/0004 § 2a).
  */
 const TYPE_WORDS = Object.freeze({
-  slug: 'its slug is how the code reads it: with another, the element becomes unreadable, and the code falls back to its own table for the type',
+  slug: 'the code reads it by its slug; with another, the element becomes unreadable, and the code falls back to its own table for the type',
   alias: "about 90 statements in the code name the type by its alias, so they would disagree with the graph's",
   category: 'its category decides which relationships the rules allow, and what import and export carry',
 });
 function typeBreaks(section, fields) {
   if (!isObject(section)) return null;
+  const breaks = [];
   for (const name of ['slug', 'alias', 'category']) {
     const given = (fields || []).find(([f]) => f === name);
-    if (given && !same(given[1], section[name])) return { field: name, words: TYPE_WORDS[name] };
+    if (given && !same(given[1], section[name])) breaks.push({ field: name, words: TYPE_WORDS[name] });
   }
-  return null;
+  return breaks.length ? breaks : null;
 }
 
 /**
- * The two firmware sets the code finds by a fixed address (ADR § 3, Sub-choice 2): `address` → what stops working
- * when it goes, in words; or null for any other set.
+ * The two firmware sets the code finds by a fixed address (ADR § 3, Sub-choice 2): `address` → { case, words }, its
+ * case and what stops working when it goes, in words; or null for any other set.
  */
 function loadBearingSet(address) {
   const ta = assistant();
   if (!ta || typeof address !== 'string') return null;
-  if (address === `39999:${ta}:${require('./_fields').FIRST_SET_SLUG}`) return 'every field mark disappears, and graph mark-field refuses not-installed until the next firmware install puts it back';
-  if (address === `39999:${ta}:${require('../../../api/_shared/relaySource').RELAY_SET_SLUG}`) return "feeds and notes stop using this instance's own relays, and fall back to fixed ones, until the next firmware install puts it back";
+  if (address === `39999:${ta}:${require('./_fields').FIRST_SET_SLUG}`) return { case: CASES.fieldsSet, words: 'every field mark disappears, and graph mark-field refuses not-installed until the next firmware install puts it back' };
+  if (address === `39999:${ta}:${require('../../../api/_shared/relaySource').RELAY_SET_SLUG}`) return { case: CASES.relaysSet, words: "feeds and notes stop using this instance's own relays, and fall back to fixed ones, until the next firmware install puts it back" };
   return null;
 }
 
-/** The load-bearing refusal: what relies on the item, then the way on. */
-function loadBearing(message) {
-  return refusal(LOAD_BEARING.code, `${message} Nothing changed. The same call with acceptBreaking: true makes the change anyway.`, { input: 'acceptBreaking' });
+/**
+ * The load-bearing refusal: what relies on the item, then the way on. `facts` is { loadBearing: <case> }, and for
+ * update-node also { fields }: the refusal's answer carries them beside input (ADR firmware-safety-switch/0004).
+ */
+function loadBearing(message, facts) {
+  return refusal(LOAD_BEARING.code, `${message} Nothing changed. The same call with acceptBreaking: true makes the change anyway.`, { ...(facts || {}), input: 'acceptBreaking' });
 }
 
 module.exports = {
-  SAFETY_LINE, FIRMWARE_NOTE, LOCK_WHEN, LOAD_BEARING, ACCEPT_BREAKING,
+  SAFETY_LINE, FIRMWARE_NOTE, LOCK_WHEN, LOAD_BEARING, ACCEPT_BREAKING, CASES, LOAD_BEARING_ANSWER,
   firmwareLocked, lockRefusal, kernelConcept, kernelType, kernelSection, typeBreaks, loadBearingSet, loadBearing,
 };

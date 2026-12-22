@@ -36,6 +36,9 @@
  *   - 'conceptRow'    GET  list-concepts?concept   one concept's row (the chooser's concept name)
  *   - 'dry'           POST delete-node, dryRun     refused, so story 7's control stays away
  *   - 'update'        POST update-node             updated or unchanged as the fake applies it, or any answer a test gives
+ *   - 'edits'         GET  /api/tapestry/lifecycle/firmware-edits?node=…   nothing listed ({ count: 0, … }); the read
+ *                                                  story firmware-safety-switch #4's word page sends for the owner on a
+ *                                                  word of its own; no case asserts on it, it keeps the page served
  *
  * The words, every one read at run time from product-team/guides/tapestry-explorer-design-words.md:
  *   Rover   (tk-rover)  the instance's own, an element of dog, as EditWord.dc.html draws him: slug rover, name Rover, a
@@ -128,6 +131,38 @@
  *
  * EXPECTED NOW (review round 1, before its fix): ES4 fails at CH252, still under the title once safety goes off, since
  * the edit keeps the answer it opened with.
+ *
+ * Story firmware-safety-switch #4, the load-bearing edit card
+ * (engineering-team/stories/firmware-safety-switch/4-load-bearing-confirm-and-restore.md; ADR firmware-safety-switch/0004
+ * § 2a; plan 4-load-bearing-confirm-and-restore.test-plan.md, "Existing suites: new cases and re-aims"). The fake gains
+ * the concept relationship type (tk-reltype, section key relationshipType: slug, name, description, alias, category)
+ * and one of firmware's relationship types, "is a superset of" (tk-superset-of; slug is-a-superset-of, which follows
+ * its name; alias IS_A_SUPERSET_OF), locked as Fido is and unlocked by offGraph(). A case gives update-node's
+ * load-bearing refusal as lbRefusal(fields): 409, input acceptBreaking, loadBearing relationship-type, and `fields`. The
+ * fake also serves GET /api/tapestry/lifecycle/firmware-edits ('edits', nothing listed), the read story 4's word page
+ * sends for the owner (ADR 0004 Amendment 1, item 2), so this suite's pages stay served once it does. A body is
+ * compared with its keys sorted (canon). Each case runs on "is a superset of" with safety off. It adds:
+ *   EWL1 a save changing the alias, refused load-bearing with fields ['alias']: no toast and no failure panel; the card
+ *        (.explorer-load-bearing-edit, no role="alert") in the form, before its fields; its title CH345 with alias,
+ *        tabIndex -1 and focused; CH345's alias sentence with the old and new alias in mono; the filled CH346, then
+ *        CH347; no red; the form keeps what was typed
+ *   EWL2 CH346 sends the last body with acceptBreaking: true, its other fields with it; updated shows CH33's toast
+ *   EWL3 CH347 sends nothing and closes the card; what was typed stays; focus goes to the alias input; the next Save
+ *        sends again without acceptBreaking. Esc on the card does the same (review round 1, finding 11)
+ *   EWL4 a rename with a new alias, refused for ['slug', 'alias']: CH354's title with "slug and alias", CH345's slug
+ *        sentence then its alias sentence, CH354's button, then CH347
+ *   EWL5 after CH346: a lock refusal (firmware-node) shows story 3's lock panel under CH43; a 500 the usual panel with
+ *        CH52; name-in-use CH49; and no card shows again
+ *   EWL6 a refusal other than load-bearing shows the usual panel; a description change saves with no card and no
+ *        acceptBreaking
+ *   EWL7 (review round 1, finding 1) typing a new alias with the card up closes the card and sends nothing; the next
+ *        Save sends what the form holds, the new alias with the description, with no acceptBreaking; refused again,
+ *        the card asks again, naming the new alias, and its CH346 sends that body with acceptBreaking: true
+ *
+ * EXPECTED NOW (story 4, pre-implementation): EWL1 to EWL5 fail at the card, since the refusal shows today's panel
+ * (CH43 over CH54). EWL6 passes now, as a guard.
+ * EXPECTED NOW (review round 1, before its fixes): EWL7 fails at "typing ... closes the card", since typing leaves the
+ * card up. EWL3's Esc half passes now: it pins the card's existing Esc (finding 11).
  */
 
 const fs = require('fs');
@@ -159,6 +194,9 @@ function test(name, fn) { tests.push({ name, fn }); }
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const show = (v) => JSON.stringify(v);
 const firstLine = (s) => String(s).split(NL)[0];
+/** A body as JSON with its keys sorted (story firmware-safety-switch #4), so a check of what a page sends pins its keys
+ *  and values, not the order the page builds it in. */
+const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((y) => [y, x[y]])) : x));
 
 // The operation's own words: no page may show them (design guide, "A refusal").
 const SECRET = 'Rover per design D4: run graph update-node with tolerate';
@@ -201,6 +239,8 @@ function W() {
     CH250: one('CH250'), CH337: one('CH337'), CH252: one('CH252'), CH338: one('CH338'), CH254: one('CH254'),
     CH330: one('CH330'), CH331: one('CH331'), CH339: words('CH339'), CH340: one('CH340'),
     CH255: one('CH255'), CH256: one('CH256'), CH257: one('CH257'), CH258: words('CH258'),
+    // firmware-safety-switch #4: the load-bearing edit card.
+    CH345: words('CH345'), CH346: one('CH346'), CH347: one('CH347'), CH354: words('CH354'),
     X33: words('X33'), X83: one('X83'), X118: words('X118'), X129: one('X129'), X145: one('X145'), X177: words('X177'),
     L1: one('L1'),
   };
@@ -245,7 +285,20 @@ const PET = concept('tk-pet', 'pet', 'pet', 'pets', ['slug', 'name', 'nickname']
   properties: { pet: { type: 'object', required: ['name', 'slug'], properties: { slug: { type: 'string' }, name: { type: 'string' }, nickname: { type: 'string' } } } },
 });
 PET.properties = [prop('name', 'string', { required: true }), prop('slug', 'string', { required: true }), prop('nickname', 'string')];
-const CONCEPT_BY_KEY = new Map([[DOG.tapestryKey, DOG], [PET.tapestryKey, PET]]);
+// Story firmware-safety-switch #4: the concept relationship type, whose elements' slug, alias and category firmware's
+// code reads (ADR firmware-safety-switch/0004 § 2a), and one of firmware's relationship types, its slug following its name.
+const REL_TYPE = concept('tk-reltype', 'relationship type', 'relationshipType', 'relationship types', ['slug', 'name', 'description', 'alias', 'category'], {
+  type: 'object', required: ['relationshipType'],
+  properties: {
+    relationshipType: {
+      type: 'object', required: ['name', 'slug'],
+      properties: { slug: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' }, alias: { type: 'string' }, category: { type: 'string' } },
+    },
+  },
+});
+REL_TYPE.properties = [prop('name', 'string', { required: true }), prop('slug', 'string', { required: true }), prop('description', 'string'), prop('alias', 'string'), prop('category', 'string')];
+const SUPERSET_OF = { name: 'is a superset of', slug: 'is-a-superset-of', description: 'Links a superset to a set it holds.', alias: 'IS_A_SUPERSET_OF', category: 'setHierarchy' };
+const CONCEPT_BY_KEY = new Map([[DOG.tapestryKey, DOG], [PET.tapestryKey, PET], [REL_TYPE.tapestryKey, REL_TYPE]]);
 // breed's elements carry keys in a tapestryKey's form, so a value tapestry:<key> reads as a link (src/lib/explorerLinks.js).
 const GOLDEN = '0f6b1c2d-0000-4000-8000-00000000a001';
 const BEAGLE = '1a2b3c4d-0000-4000-8000-00000000a002';
@@ -277,6 +330,8 @@ function makeGraph() {
   add('tk-pal', 'Pal', { author: OTHER, own: false, whose: 'person', keptIn: 'beside', codes: { rename: 'person-node' }, sections: { dog: { name: 'Pal', slug: 'pal', weight: 70 } } });
   add('tk-spot', 'Spot', { codes: { fields: 'no-section' }, sections: {} });
   add('tk-max', 'Max', { concepts: [DOG, PET], sections: { dog: { name: 'Max', slug: 'max', weight: 25 }, pet: { name: 'Max', slug: 'max', nickname: 'Maxie' } } });
+  // firmware-safety-switch #4: one of firmware's relationship types, locked as Fido is; offGraph() unlocks it.
+  add('tk-superset-of', SUPERSET_OF.name, { author: FIRMWARE, whose: 'firmware', keptIn: 'beside', concepts: [REL_TYPE], codes: { fields: 'firmware-node', rename: 'firmware-node' }, sections: { relationshipType: SUPERSET_OF } });
   return { words: words2, refresh: {}, changes: 0, updates: [] };
 }
 /**
@@ -284,7 +339,7 @@ function makeGraph() {
  * rename and fields follow the switch; whose stays a fact). Fido's and Bella's codes go, so both answer fields yes and
  * rename yes, still whose 'firmware'. lockedCodes puts makeGraph's back, as the server answers once safety is on again.
  */
-const FIRMWARE_WORDS = ['tk-fido', 'tk-bella'];
+const FIRMWARE_WORDS = ['tk-fido', 'tk-bella', 'tk-superset-of'];
 function unlockedCodes(G) { for (const k of FIRMWARE_WORDS) G.words.get(k).codes = {}; return G; }
 function lockedCodes(G) { const L = makeGraph(); for (const k of FIRMWARE_WORDS) G.words.get(k).codes = { ...L.words.get(k).codes }; return G; }
 const offGraph = () => unlockedCodes(makeGraph());
@@ -433,8 +488,13 @@ function defaultAnswer(G, call) {
   }
   if (call.kind === 'dry') return refused(409, 'firmware-node', { input: 'node' });
   if (call.kind === 'update') return update(G, call);
+  // Story firmware-safety-switch #4 (ADR 0004 Amendment 1, item 2): lifecycle firmware-edits, which a word's page sends
+  // for the owner on a word of its own. This fake's graph holds no firmware edit: nothing listed.
+  if (call.kind === 'edits') return ok({ count: 0, nodes: 0, relationships: 0, first: [], more: 0, wouldAdd: 0 });
   return R500;
 }
+
+const EDITS_PATH = '/api/tapestry/lifecycle/firmware-edits';
 
 function kindOf(op, q, method, body) {
   if (method === 'POST') return { 'update-node': 'update', 'delete-node': body && body.dryRun === true ? 'dry' : null }[op] || null;
@@ -475,7 +535,7 @@ function makeFetch(G, answers) {
     const type = typeof headers.get === 'function' ? headers.get('Content-Type') : (headers['Content-Type'] || headers['content-type']);
     let body = null;
     if (init && typeof init.body === 'string') { try { body = JSON.parse(init.body); } catch { body = init.body; } }
-    const kind = op && kindOf(op, u.searchParams, method, body);
+    const kind = u.pathname === EDITS_PATH && method === 'GET' ? 'edits' : op && kindOf(op, u.searchParams, method, body);
     if (!kind) { unknown.push(`${method} ${raw}`); throw new TypeError(`the test's fetch serves no address ${method} ${raw}`); }
     const call = { url: raw, op, kind, query: u.searchParams, method, type: type || null, body, index: calls.length };
     calls.push(call);
@@ -1871,6 +1931,273 @@ test('EP18: explorer.css\'s edit block is built to EditWord.dc.html\'s CSS, toke
   if (!/\bagain\b/.test(src('readAll.js'))) wrong.push('useReadOne takes again');
   if (!/export\s+(function|const)\s+Value\b|export\s*\{[^}]*\bValue\b/.test(src('WordFields.jsx'))) wrong.push('WordFields.jsx exports Value');
   assert(wrong.length === 0, `EP18 (${ADR} Decision 9; EditWord.dc.html's CSS): ${wrong.join('; ')}`);
+});
+
+// ── EWL1 to EWL6: the load-bearing edit card (story firmware-safety-switch #4; ADR firmware-safety-switch/0004 § 2a) ────
+
+const LB_ADR = 'ADR firmware-safety-switch/0004';
+const RT = SUPERSET_OF.name;
+const RT_AT = nodePath('tk-superset-of');
+const OLD_ALIAS = SUPERSET_OF.alias;
+const NEW_ALIAS = 'IS_SUPERSET_OF';
+const TYPED_DESC = 'Typed with the alias.';
+/** update-node's load-bearing refusal, as story 4's server gives it (plan, "The refusal"). */
+const lbRefusal = (fields) => refused(409, 'load-bearing', { input: 'acceptBreaking', loadBearing: 'relationship-type', fields });
+/** The load-bearing edit card: its root carries explorer-load-bearing-edit (plan, "The pages"). */
+const lbCard = (tree) => visibleAll(tree, (x) => hasClass(x, 'explorer-load-bearing-edit'))[0] || null;
+const ord = (tree, x) => all(tree, () => true).indexOf(x);
+/** The deepest visible element whose words are `s`. */
+function deepest(scope, s) {
+  const hits = visibleAll(scope, (x) => flat(vtext(x)) === s);
+  return hits.find((x) => !hits.some((y) => y !== x && contains(x, y))) || null;
+}
+const isFilled = (b) => !!b && b.props['data-ds'] === 'Button' && b.props['data-variant'] === 'primary';
+const redIn = (scope) => all(scope, (x) => !!x && typeof x === 'object' && !!x.props && (hasClass(x, 'explorer-failure') || /destructive|danger/.test(String(x.props.className || '')))).length > 0;
+const alertsIn = (scope) => all(scope, (x) => !!x && typeof x === 'object' && !!x.props && x.props.role === 'alert').length;
+/** Open "is a superset of"'s edit, type each { field: value } in order, and save. */
+async function saveTyped(p, typed, what) {
+  await openEdit(p, RT, what);
+  for (const [field, value] of Object.entries(typed)) {
+    const form = editForm(p.env.tree);
+    const c = controlFor(form, field);
+    assert(c, `${what}: guard: the form has an input for ${field}; its rows: ${show(formRows(form).map((r) => r.field))}`);
+    await type(p, c, value, field);
+  }
+  await save(p, RT, what);
+  return p.env.tree;
+}
+const ON_RT = (answers) => ({ at: RT_AT, graph: offGraph(), safety: UNLOCKED, answers });
+const formWords = (p) => show(editForm(p.env.tree) && flat(vtext(editForm(p.env.tree))).slice(0, 400));
+
+test('EWL1: a save of the alias refused load-bearing: no toast and no panel; the card in the form, CH345\'s title focused, its alias sentence with the old and new alias in mono, the filled CH346 then CH347; no red; what was typed stays', async () => {
+  const w = W();
+  await withPage(ON_RT({ update: [lbRefusal(['alias']), null] }), async (p) => {
+    const wrong = [];
+    await saveTyped(p, { description: TYPED_DESC, alias: NEW_ALIAS }, 'EWL1');
+    const form = editForm(p.env.tree);
+    assert(form, `EWL1: guard: the form stays open after the refusal; the card reads ${show(fieldsCard(p.env.tree) && flat(vtext(fieldsCard(p.env.tree))).slice(0, 300))}`);
+    if (updates(p).length !== 1) wrong.push(`guard: the save went once; got ${updates(p).length}`);
+    if (toastOf(p.env.tree)) wrong.push('no toast');
+    if (alertsIn(form)) wrong.push(`no failure panel and no role="alert" in the form; got ${show(flat(vtext(alertOf(form))))}`);
+    const card = lbCard(p.env.tree);
+    if (!card) wrong.push(`the load-bearing card (.explorer-load-bearing-edit) stands at the form's top, in the panel's place; the form reads ${formWords(p)}`);
+    else {
+      if (!contains(form, card)) wrong.push('the card stands inside the edit form');
+      const table = visibleAll(form, (x) => x.type === 'table')[0];
+      if (table && !(ord(form, card) < ord(form, table))) wrong.push('the card stands at the form\'s top, before its fields');
+      if (card.props.role === 'alert' || alertsIn(card)) wrong.push('the card has no role="alert"');
+      const titleText = fill(w.CH345[0], { field: 'alias', name: RT });
+      const title = deepest(card, titleText);
+      if (!title) wrong.push(`its title "${titleText}" (CH345); the card reads ${show(flat(vtext(card)))}`);
+      else {
+        if (title.props.tabIndex !== -1) wrong.push(`the title takes focus (tabIndex -1); got ${show(title.props.tabIndex)}`);
+        const f = lastFocus(p);
+        if (!f || flat(vtext(f)) !== titleText) wrong.push(`focus moves to the card's title; got ${show(f && [f.type, flat(vtext(f))])}`);
+      }
+      const sentence = plain(fill(w.CH345[2], { name: RT, old: OLD_ALIAS, new: NEW_ALIAS }));
+      if (!deepest(card, sentence)) wrong.push(`CH345's sentence for the alias: ${show(sentence)}; the card reads ${show(flat(vtext(card)))}`);
+      const mono = monoTexts(card);
+      if (!mono.includes(OLD_ALIAS) || !mono.includes(NEW_ALIAS)) wrong.push(`the alias the graph holds and the one typed stand in mono; got ${show(mono)}`);
+      const go = buttonNamed(card, fill(w.CH346, { field: 'alias' }));
+      const keep = buttonNamed(card, w.CH347);
+      if (!isFilled(go)) wrong.push(`"${fill(w.CH346, { field: 'alias' })}" (CH346), the design system's filled button`);
+      if (!keep) wrong.push(`"${w.CH347}" (CH347)`);
+      else if (go && !(ord(card, go) < ord(card, keep))) wrong.push('CH347 follows CH346');
+      if (redIn(card)) wrong.push('no red: no failure or destructive class in the card');
+    }
+    const after = editForm(p.env.tree);
+    if (inputValue(controlFor(after, 'alias')) !== NEW_ALIAS || inputValue(controlFor(after, 'description')) !== TYPED_DESC) wrong.push(`the form keeps what was typed; alias ${show(inputValue(controlFor(after, 'alias')))}, description ${show(inputValue(controlFor(after, 'description')))}`);
+    if (secretShown(p.env.tree)) wrong.push('none of the operation\'s words');
+    assert(wrong.length === 0, `EWL1 (story AC-3 and AC-12; ${LB_ADR} § 2a; guide, "Story 4: the load-bearing confirm", an edit): ${wrong.join('; ')}`);
+  });
+});
+
+test('EWL2: "Change the alias anyway" sends the last body again with acceptBreaking: true, its other fields with it; updated shows CH33\'s toast', async () => {
+  const w = W();
+  await withPage(ON_RT({ update: [lbRefusal(['alias']), null] }), async (p) => {
+    const wrong = [];
+    await saveTyped(p, { description: TYPED_DESC, alias: NEW_ALIAS }, 'EWL2');
+    const card = lbCard(p.env.tree);
+    const go = card && buttonNamed(card, fill(w.CH346, { field: 'alias' }));
+    assert(go, `EWL2 (story AC-4): the card holds "${fill(w.CH346, { field: 'alias' })}" (CH346); the form reads ${formWords(p)}`);
+    await press(p, go, `"${fill(w.CH346, { field: 'alias' })}"`);
+    const u = updates(p);
+    if (u.length !== 2) wrong.push(`one save more; got ${u.length} in all`);
+    else {
+      if (canon(u[1].body) !== canon({ ...u[0].body, acceptBreaking: true })) wrong.push(`it sends the last body with acceptBreaking: true: ${show({ ...u[0].body, acceptBreaking: true })}; got ${show(u[1].body)}`);
+      const fields = (u[1].body && u[1].body.fields) || {};
+      if (fields.alias !== NEW_ALIAS || fields.description !== TYPED_DESC) wrong.push(`everything the form holds goes with it, the description included; got ${show(fields)}`);
+    }
+    const t = toastOf(p.env.tree);
+    if (!t || !plain(flat(vtext(t))).includes(plain(fill(w.CH33, { name: RT })))) wrong.push(`updated: the toast reads "${plain(fill(w.CH33, { name: RT }))}" (CH33), as any save's; got ${show(t && flat(vtext(t)))}`);
+    if (editForm(p.env.tree)) wrong.push('updated: the form closes');
+    if (lbCard(p.env.tree)) wrong.push('updated: no card stands');
+    assert(wrong.length === 0, `EWL2 (story AC-4; ${LB_ADR} § 2a: "Change … anyway" re-sends the last body with acceptBreaking, as "Save anyway" re-sends with tolerate): ${wrong.join('; ')}`);
+  });
+});
+
+test('EWL3: "Keep editing" and Esc each send nothing and close the card; what was typed stays, focus goes to the alias input, and the next Save sends again without acceptBreaking', async () => {
+  const w = W();
+  const wrong = [];
+  // Esc on the card keeps, as "Keep editing" does (guide, "Esc in either card keeps"; review round 1, finding 11).
+  const ways = {
+    'Keep editing': async (p, card) => {
+      const keep = buttonNamed(card, w.CH347);
+      assert(keep, `the card holds "${w.CH347}" (CH347); the form reads ${formWords(p)}`);
+      await press(p, keep, `"${w.CH347}"`);
+    },
+    Esc: async (p, card) => {
+      const title = deepest(card, fill(w.CH345[0], { field: 'alias', name: RT }));
+      assert(title, `the card's title "${fill(w.CH345[0], { field: 'alias', name: RT })}" (CH345); the card reads ${show(flat(vtext(card)))}`);
+      await key(p, title, 'Escape', 'the card\'s title');
+    },
+  };
+  for (const [how, act] of Object.entries(ways)) {
+    try {
+      await withPage(ON_RT({ update: [lbRefusal(['alias']), null] }), async (p) => {
+        await saveTyped(p, { description: TYPED_DESC, alias: NEW_ALIAS }, `EWL3 ${how}`);
+        const card = lbCard(p.env.tree);
+        assert(card, `the load-bearing card stands after the refusal; the form reads ${formWords(p)}`);
+        const sent = p.f.calls.filter((c) => c.method !== 'GET').length;
+        await act(p, card);
+        if (p.f.calls.filter((c) => c.method !== 'GET').length !== sent) wrong.push(`${how} sends nothing`);
+        if (lbCard(p.env.tree)) wrong.push(`${how} closes the card`);
+        const form = editForm(p.env.tree);
+        if (!form) { wrong.push(`${how}: the form stays open`); return; }
+        const alias = controlFor(form, 'alias');
+        if (inputValue(alias) !== NEW_ALIAS || inputValue(controlFor(form, 'description')) !== TYPED_DESC) wrong.push(`${how}: what was typed stays; alias ${show(inputValue(alias))}`);
+        const f = lastFocus(p);
+        if (!f || !alias || f.type !== alias.type || f.props.id !== alias.props.id) wrong.push(`${how}: focus goes to the alias input, the first field the refusal names; got ${show(f && [f.type, f.props.id, flat(vtext(f))])}`);
+        await save(p, RT, `EWL3 ${how}`);
+        const u = updates(p);
+        if (u.length !== 2) wrong.push(`${how}: the next Save sends again; got ${u.length} saves in all`);
+        else if (Object.prototype.hasOwnProperty.call(u[1].body || {}, 'acceptBreaking')) wrong.push(`${how}: the next Save sends no acceptBreaking; got ${show(u[1].body)}`);
+      });
+    } catch (err) { wrong.push(`${how}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `EWL3 (story AC-4 and AC-12; ${LB_ADR} § 2a; guide, "Esc in either card keeps"): ${wrong.join('; ')}`);
+});
+
+test('EWL4: a rename with a new alias, refused for slug and alias: CH354\'s title with "slug and alias", CH345\'s slug sentence then its alias sentence, CH354\'s button, then CH347', async () => {
+  const w = W();
+  const NEW_NAME = 'is superset of';
+  // The slug the form shows for the new name: the section's slug follows the name (EP9's rule; explorerChange.editSlug).
+  const NEW_SLUG = 'is-superset-of';
+  await withPage(ON_RT({ update: [lbRefusal(['slug', 'alias']), null] }), async (p) => {
+    const wrong = [];
+    await saveTyped(p, { name: NEW_NAME, alias: NEW_ALIAS }, 'EWL4');
+    const card = lbCard(p.env.tree);
+    if (!card) { wrong.push(`the load-bearing card (.explorer-load-bearing-edit) stands at the form's top; the form reads ${formWords(p)}`); assert(false, `EWL4 (story AC-3; guide decision 72): ${wrong.join('; ')}`); }
+    const fields = 'slug and alias';
+    const titleText = fill(w.CH354[0], { fields, name: RT });
+    const title = deepest(card, titleText);
+    if (!title) wrong.push(`its title "${titleText}" (CH354); the card reads ${show(flat(vtext(card)))}`);
+    const slugLine = deepest(card, plain(fill(w.CH345[1], { name: RT, old: SUPERSET_OF.slug, new: NEW_SLUG })));
+    const aliasLine = deepest(card, plain(fill(w.CH345[2], { name: RT, old: OLD_ALIAS, new: NEW_ALIAS })));
+    if (!slugLine) wrong.push(`CH345's slug sentence, with ${SUPERSET_OF.slug} and ${NEW_SLUG}: ${show(plain(fill(w.CH345[1], { name: RT, old: SUPERSET_OF.slug, new: NEW_SLUG })))}`);
+    if (!aliasLine) wrong.push(`CH345's alias sentence: ${show(plain(fill(w.CH345[2], { name: RT, old: OLD_ALIAS, new: NEW_ALIAS })))}`);
+    if (slugLine && aliasLine && !(ord(card, slugLine) < ord(card, aliasLine))) wrong.push('the slug\'s sentence comes first, in the order slug, alias, category');
+    if (title && slugLine && !(ord(card, title) < ord(card, slugLine))) wrong.push('the sentences stand under the title');
+    const go = buttonNamed(card, fill(w.CH354[1], { fields }));
+    const keep = buttonNamed(card, w.CH347);
+    if (!isFilled(go)) wrong.push(`"${fill(w.CH354[1], { fields })}" (CH354), the filled button`);
+    if (buttonNamed(card, fill(w.CH346, { field: 'slug' })) || buttonNamed(card, fill(w.CH346, { field: 'alias' }))) wrong.push('no CH346: one card, one button for both fields');
+    if (!keep) wrong.push(`"${w.CH347}" (CH347)`);
+    else if (go && !(ord(card, go) < ord(card, keep))) wrong.push('CH347 follows the filled button');
+    assert(wrong.length === 0, `EWL4 (story AC-3; ${LB_ADR} § 2a; guide decision 72): ${wrong.join('; ')}`);
+  });
+});
+
+test('EWL5: after "Change the alias anyway", a lock refusal shows story 3\'s lock panel, a 500 the usual panel with CH52, name-in-use CH49; no card shows again', async () => {
+  const w = W();
+  const wrong = [];
+  const variants = [
+    ['refused firmware-node', refused(409, 'firmware-node', { input: 'node' }), (panel) => {
+      if (panel.title !== w.CH43) return `under "${w.CH43}" (CH43); got ${show(panel.title)}`;
+      return lockLineWrong(panel.alert, fill(w.CH339[0], { name: RT }), { ch340: true });
+    }],
+    ['a 500', R500, (panel) => (panel.title === w.CH43 && panel.words.includes(w.CH52) ? null : `"${w.CH43}" (CH43) over "${w.CH52}" (CH52); got ${show(panel.words)}`)],
+    ['name-in-use', refused(409, 'name-in-use', { input: 'name', concepts: ['tk-reltype'] }), (panel) => {
+      const title = fill(w.CH49[0], { name: RT });
+      const sentence = plain(fill(w.CH49[1], { concept: REL_TYPE.name, 'new name': RT }));
+      return panel.title === title && panel.words.includes(sentence) ? null : `"${title}" over "${sentence}" (CH49); got ${show(panel)}`;
+    }],
+  ];
+  for (const [what, answer, check] of variants) {
+    try {
+      await withPage(ON_RT({ update: [lbRefusal(['alias']), answer] }), async (p) => {
+        await saveTyped(p, { alias: NEW_ALIAS }, `EWL5 ${what}`);
+        const card = lbCard(p.env.tree);
+        const go = card && buttonNamed(card, fill(w.CH346, { field: 'alias' }));
+        if (!go) { wrong.push(`${what}: the card holds "${fill(w.CH346, { field: 'alias' })}" (CH346); the form reads ${formWords(p)}`); return; }
+        await press(p, go, `"${fill(w.CH346, { field: 'alias' })}"`);
+        if (updates(p).length !== 2) wrong.push(`${what}: guard: CH346 sent the save again; got ${updates(p).length} saves`);
+        const panel = panelOf(editForm(p.env.tree));
+        if (!panel) { wrong.push(`${what}: the panel that refusal shows today stands in the form; the form reads ${formWords(p)}`); return; }
+        const c = check(panel);
+        if (c) wrong.push(`${what}: ${c}`);
+        if (lbCard(p.env.tree)) wrong.push(`${what}: no load-bearing card shows again`);
+      });
+    } catch (err) { wrong.push(`${what}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `EWL5 (story AC-6; ${LB_ADR} § 2a; ${ADR_SAFETY} § 5): ${wrong.join('; ')}`);
+});
+
+test('EWL6: a refusal other than load-bearing shows the usual panel, and a description change saves with no card and no acceptBreaking', async () => {
+  const w = W();
+  const wrong = [];
+  await withPage(ON_RT({ update: refused(409, 'made-elsewhere', { input: 'node' }) }), async (p) => {
+    await saveTyped(p, { alias: NEW_ALIAS }, 'EWL6');
+    if (updates(p).length !== 1) wrong.push(`made-elsewhere: guard: the save went once; got ${updates(p).length}`);
+    const panel = panelOf(editForm(p.env.tree));
+    if (!panel || panel.title !== w.CH43 || !panel.words.includes(w.CH54)) wrong.push(`made-elsewhere: "${w.CH43}" (CH43) over "${w.CH54}" (CH54), as today; got ${show(panel && panel.words)}`);
+    if (lbCard(p.env.tree)) wrong.push('made-elsewhere: no load-bearing card');
+  });
+  await withPage(ON_RT({}), async (p) => {
+    await saveTyped(p, { description: TYPED_DESC }, 'EWL6');
+    const u = updates(p);
+    if (u.length !== 1) wrong.push(`a description change: guard: the save went once; got ${u.length}`);
+    else if (Object.prototype.hasOwnProperty.call(u[0].body || {}, 'acceptBreaking')) wrong.push(`a description change sends no acceptBreaking; got ${show(u[0].body)}`);
+    const t = toastOf(p.env.tree);
+    if (!t || !plain(flat(vtext(t))).includes(plain(fill(w.CH33, { name: RT })))) wrong.push(`a description change saves: CH33's toast; got ${show(t && flat(vtext(t)))}`);
+    if (lbCard(p.env.tree)) wrong.push('a description change: no load-bearing card');
+  });
+  assert(wrong.length === 0, `EWL6 (story AC-5; a guard): ${wrong.join('; ')}`);
+});
+
+test('EWL7: typing a new alias with the card up closes the card and sends nothing; the next Save sends what the form holds with no acceptBreaking, and the card that asks again names the new alias', async () => {
+  const w = W();
+  const NEWER = 'IS_A_PARENT_OF';
+  await withPage(ON_RT({ update: [lbRefusal(['alias']), lbRefusal(['alias']), null] }), async (p) => {
+    const wrong = [];
+    await saveTyped(p, { description: TYPED_DESC, alias: NEW_ALIAS }, 'EWL7');
+    assert(lbCard(p.env.tree), `EWL7: guard: the load-bearing card stands after the refusal; the form reads ${formWords(p)}`);
+    const sent = p.f.calls.filter((c) => c.method !== 'GET').length;
+    await type(p, controlFor(editForm(p.env.tree), 'alias'), NEWER, 'alias');
+    if (lbCard(p.env.tree)) wrong.push(`typing a new alias with the card up closes the card, so the next Save sends what the form holds and asks again; the card still reads ${show(flat(vtext(lbCard(p.env.tree))))}`);
+    if (p.f.calls.filter((c) => c.method !== 'GET').length !== sent) wrong.push('typing sends nothing');
+    const form = editForm(p.env.tree);
+    if (!form) { wrong.push('the form stays open'); assert(false, `EWL7: ${wrong.join('; ')}`); }
+    if (inputValue(controlFor(form, 'alias')) !== NEWER || inputValue(controlFor(form, 'description')) !== TYPED_DESC) wrong.push(`the form holds what was typed; alias ${show(inputValue(controlFor(form, 'alias')))}, description ${show(inputValue(controlFor(form, 'description')))}`);
+    await save(p, RT, 'EWL7');
+    const u = updates(p);
+    if (u.length !== 2) wrong.push(`the next Save sends; got ${u.length} saves in all`);
+    else {
+      const fields = (u[1].body && u[1].body.fields) || {};
+      if (fields.alias !== NEWER || fields.description !== TYPED_DESC) wrong.push(`the next Save sends what the form holds, the alias ${NEWER} with the description; got ${show(fields)}`);
+      if (Object.prototype.hasOwnProperty.call(u[1].body || {}, 'acceptBreaking')) wrong.push(`the next Save sends no acceptBreaking: no card has named ${NEWER} yet; got ${show(u[1].body)}`);
+    }
+    const card = lbCard(p.env.tree);
+    const sentence = plain(fill(w.CH345[2], { name: RT, old: OLD_ALIAS, new: NEWER }));
+    const go = card && buttonNamed(card, fill(w.CH346, { field: 'alias' }));
+    if (!card || !deepest(card, sentence) || !go) wrong.push(`refused again, the card asks again: CH345's alias sentence naming ${NEWER}, ${show(sentence)}, and "${fill(w.CH346, { field: 'alias' })}"; the form reads ${formWords(p)}`);
+    else {
+      await press(p, go, `"${fill(w.CH346, { field: 'alias' })}"`);
+      const u2 = updates(p);
+      if (u2.length !== 3 || canon(u2[2].body) !== canon({ ...u2[1].body, acceptBreaking: true })) wrong.push(`CH346 sends that body with acceptBreaking: true; got ${show(u2.slice(1).map((c) => c.body))}`);
+    }
+    assert(wrong.length === 0, `EWL7 (story AC-4; guide decision 72: the filled button saves everything the form holds; review round 1, finding 1): ${wrong.join('; ')}`);
+  });
 });
 
 // ── runner ──
