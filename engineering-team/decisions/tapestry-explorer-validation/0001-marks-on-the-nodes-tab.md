@@ -336,6 +336,68 @@ No plan scans `TapestryNode` or the words.
 - **The cause is list-words' pages:** 100 of them, one after another, each walking the whole class thread again and counting the total again (about 115 ms a page against 23 at 3,036). Paging through every word therefore grows with the square of the words, while check-nodes' requests stay flat (a median of 46 to 79 ms).
 - **If the words grow past several thousand**, the levers are list-words counting the total on its first page only, or a walk that reaches the cursor's key without the whole thread. Neither is needed at the owner's 3,036.
 
+## Amendment 3 (2026-12-21, story 2, ratified by the owner at its gate): each JSON Schema read and compiled once
+
+**Story:** `engineering-team/stories/tapestry-explorer-validation/2-check-every-word-meets-its-bound.md`
+
+**Why.** Decision 8 bounds every mark of the owner's words to 4 s. On david.tapestry.ninja, 3,040 words took 9.5 s and 9.1 s. Most of that is JavaScript in `_check.js`, on the server's one thread, so requests wait for each other (the story's Planning evidence):
+- **The compile cache is too small.** It holds 32 schemas (ADR `tapestry-explorer-read/0007` Decision 1), and the owner's words use 67. A full check compiles about 300 times, today and on every later check. Amendment 2's seed held 21 concepts, so it could not show this.
+- **The cache's key costs more than most checks.** `checkOf` runs `readSchema` on the json tag for every check, a `JSON.parse` of the whole text, and `validatorFor` then runs `JSON.stringify` on the result to find its entry. The concept word's text is 34 KB, and nearly every word is checked against it.
+
+### Options considered
+
+**Option A: remember each schema by its json tag's text, in `_check.js`.** A lookup by the text as Neo4j gave it finds the parsed schema and its validator, with no parse and no stringify. One module changes, and all five reads that call `checkOf` gain.
+- *For:* each schema is read once and compiled once, across requests. A changed tag is a new text, so nothing needs to be told that a schema changed.
+- *Against:* the server also keeps the text and the parsed schema. A tag that is an LMDB reference needs an exception (below).
+
+**Option B: prepare the schemas once a request, in `check-nodes`.** The read prepares its JSON Schema nodes before it checks a word, and hands `checkOf` the prepared ones.
+- *For:* no new thing is kept between requests.
+- *Against:* every request still parses its schemas again, 903 times a full check of the owner's words instead of 67. `checkOf` takes a new kind of argument, and `check-elements`, `check-node` and the others each change or stay slow. The cache still has to grow.
+
+**Option C: only raise the cache's limit.** One number.
+- *Against:* the parse and the stringify stay. In the trial it left 700 ms of JavaScript in a later full check, against 70 ms with Option A.
+
+**Option D: check the words off the main thread,** in worker threads.
+- *Against:* it moves the waste and does not remove it, and it adds a way for the server to run code that nothing else here uses.
+
+### Decision 9: Option A
+
+`src/operations/catalog/graph/_check.js` keeps, for each json tag's text, what `readSchema` and `validatorFor` gave for it: `{ schema, v }`. `checkOf` takes both from there.
+
+- **The key is the tag's text, exactly as the graph holds it.** A changed JSON Schema is a new text, so the next check reads and compiles the new one, with nothing to clear. Two JSON Schema nodes with one text share an entry.
+- **An LMDB reference is never remembered by its text.** A json tag may read `lmdb:<key>`, and what the store holds under that key can change while the tag does not. Such a tag is read again for each check, as today, and its validator still comes from `validatorFor`, by the schema's own JSON.
+- **A text that can't be read as a schema is never remembered.** Its problem names the JSON Schema node and the concept it was read for, so it is worked out for each check, as today. A schema that reads but doesn't compile is remembered with its problem, which names neither.
+- **The limit is 256,** for this map and for `validatorFor`'s, each dropping the one least recently used. The owner's words use 67 today, of 98 concepts. Measured on this Mac, a usual schema holds 14 to 19 KB (its text, its parsed form and its compiled code), so 256 of them hold about 5 MB. One the size of the concept word's holds 263 KB.
+- **`validatorFor` stays exported and keyed by the schema's own JSON,** since `check-reduction-readiness` calls it with a schema (ADR `node-reduction/0001` Decision 4). `readSchema`, `validatorOf`, every operation's inputs, its answer and its statements to Neo4j stay as they are.
+- **Nothing about a word is kept (D57).** The entry holds a JSON Schema and its compiled code. Each check still reads the word's Tapestry JSON from the store and runs the validator on it.
+- **The remembered schema is shared by later checks,** so nothing may change it. `findingOf` and the older-schema test only read it.
+
+This replaces two sentences of ADR `tapestry-explorer-read/0007` Decision 1: that the cache is keyed by the JSON text of the schema `readSchema` gives, for `checkOf`, and that it holds at most 32. That ADR's Amendment 4 says so.
+
+**Left as it is: the older-schema test** (ADR `tapestry-explorer-read/0008` Decision 3). For each word that fails the concept word's JSON Schema on its word types, it reads firmware's own `word` schema from its file again. That was 75 checks on the owner's instance, about 9 ms for all of them on this Mac. Its compile is remembered, as today.
+
+### Decision 10: the measure, before Review and after the merge
+
+- **Before Review,** the Implementer runs the story's stack-free measure on the finished code (`tmp/explorer-nodes-validation/speed/bench5.js`, with its in-memory changes removed): the owner's real word-to-concept lists, 3,036 words, 100 at a time. It must show 67 compiles on the first full check, none on the next, and the same hash over every answer as staging's code gives. The times are recorded. No test pins a time.
+- **After the merge,** once david.tapestry.ninja has taken the code in its nightly update, "Check every word" is pressed twice there, signed in, on the owner's yes. Each press is held to Decision 8's 4 s.
+- **If a press misses,** the figures go to the owner. The next lever is Amendment 2's: `list-words` counting its total on its first page only. It changes what that read answers, so it is a story of its own.
+
+### Consequences
+
+- **What the trial gave,** with this shape held in memory and the owner's word-to-concept lists: a later full check's JavaScript fell from about 1,240 ms to 65 ms on this Mac, and the first from 1,389 ms to 278 ms, with every answer the same.
+- **What it is expected to give on the owner's instance:** 3 to 4 s, an estimate and not a measure. The six statements and `list-words`' 16 pages, about 2.2 s one after another there, are not touched.
+- **The Elements table, the word page, "Stored JSON" and the readiness checklist** gain too, since they call the same `checkOf`.
+- **Past 256 JSON Schemas in one full check,** the recompiling comes back, slowly and with the same answers. The remedy is the limit.
+- **The server's memory grows by a few MB** once every schema has been checked, and is given back at a restart.
+- **Firmware reinstall required?** No. No concept, no page and no stored value changes.
+
+### Implementation notes
+
+- `src/operations/catalog/graph/_check.js`: a second map beside `compiled`, and a function that `checkOf` calls in place of its `readSchema` and `validatorFor` lines; `CACHE_SIZE` 256; the header comment's cache paragraph rewritten. The test for a reference is `_fields.js`'s `LMDB_PREFIX`, which `readSchema` itself reads by and which loads no store. `_fields.js` does not export it today, so it gains that one export.
+- No other source file changes, apart from that export.
+- The concept named here, `39998:<SBA>:json-schema`, was read from firmware's files and not from a live graph: the local stack is the agent-memory instance, which this story does not call. Nothing in the change reads the handle.
+- **For the Tester:** `test/operations/graph/check-elements.test.js`'s CE14 pins the limit of 32 and moves to 256. New checks count `readSchema` and `validatorOf` from before `_check.js` loads, as CE14 does: more than 67 schemas over two full checks; a changed tag; an LMDB reference whose entry changes; a text that can't be read, under two nodes, each problem naming its own. All of it is stack-free, and none of it times anything.
+
 ## Out of scope
 
 - Any write, publish or relay read (D3). Building a word's Tapestry JSON.
