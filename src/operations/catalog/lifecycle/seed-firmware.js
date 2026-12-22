@@ -104,7 +104,7 @@ module.exports = {
         },
       },
       required: false,
-      description: `Up to ${MAX_TAKE} kept relationships to bring in line anyway, each { type, from, to }: one missing is made again, one whose properties differ is brought in line. A ref that names no relationship the firmware makes is refused not-firmware, and nothing is written`,
+      description: `Up to ${MAX_TAKE} kept relationships to bring in line anyway, each { type, from, to }: one missing is made again, one whose properties differ is brought in line. A ref that names no relationship the firmware makes is refused not-firmware, and nothing is written. A claim a b tag makes can't be named, since the node it points to isn't firmware's: it comes back with its node's tags`,
     },
     takeAll: { schema: { type: 'boolean' }, required: false, description: 'Bring every kept node and relationship in line' },
   },

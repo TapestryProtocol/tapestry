@@ -111,7 +111,7 @@ const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.strin
  * { field, words }; or null when it changes none (ADR firmware-safety-switch/0004 § 2a).
  */
 const TYPE_WORDS = Object.freeze({
-  slug: 'its slug is how the code reads it: with another, the element becomes unreadable, and the code falls back to its own table for the type',
+  slug: 'the code reads it by its slug; with another, the element becomes unreadable, and the code falls back to its own table for the type',
   alias: "about 90 statements in the code name the type by its alias, so they would disagree with the graph's",
   category: 'its category decides which relationships the rules allow, and what import and export carry',
 });

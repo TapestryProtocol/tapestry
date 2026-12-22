@@ -67,7 +67,7 @@ module.exports = {
     "Lists each of firmware's own nodes and relationships that was changed here, which the next firmware install would undo unless it is kept: a node or relationship that lifecycle seed-firmware's plan keeps, and that a graph operation's change entry names. A difference no change entry names, such as one an older install left, isn't listed. It reads the graph and writes nothing. Only the owner can call it.",
     "With `node`, a node's tapestryKey or address, it lists that node's own item, if it is listed, then every relationship into it, and `more` is 0; a node firmware doesn't name lists nothing. Without `node`, it lists the whole graph's: the first `first` items (20 when left out), nodes by address, then relationships by type and ends.",
     "A node item is { kind, address, tapestryKey, name, differs, last }, its differs the parts that differ: name, json, or tags:<type>. A relationship item is { kind, type, from, to, differs, last }, its differs missing (taken out) or properties. Its from and to each give the node's address, tapestryKey and name, and from also its concept, { tapestryKey, name } of the concept whose class thread holds it as one of its sets or as its superset, or null. Its last is the latest change entry that named it, { at, by, operation, entry }.",
-    "`wouldAdd` is how many of firmware's nodes the same plan would add: the ones deleted here, which any seed-firmware run puts back. It is the same with `node` or without. lifecycle seed-firmware takes a node back with `take`, and a relationship with `takeRelationships`.",
+    "`wouldAdd` is how many of firmware's nodes the same plan would add: the firmware nodes the graph lacks, such as ones deleted here, which any seed-firmware run puts back. It is the same with `node` or without. lifecycle seed-firmware takes a node back with `take`, and a relationship with `takeRelationships`.",
   ].join('\n\n'),
   inputs: {
     node: { schema: { type: 'string', minLength: 1, maxLength: 200 }, required: false, description: "A node's tapestryKey or address: list only its own item and the relationships into it, every one. Left out, the whole graph's" },
@@ -84,7 +84,7 @@ module.exports = {
         relationships: count('How many of them are relationships'),
         first: { type: 'array', items: ITEM, description: 'The items listed: nodes by address, then relationships by type, from and to' },
         more: count('How many more there are than first lists; 0 with node'),
-        wouldAdd: count("How many of firmware's nodes a seed-firmware run would add, the ones deleted here; the same with node or without"),
+        wouldAdd: count("How many of firmware's nodes a seed-firmware run would add: the firmware nodes the graph lacks, such as ones deleted here; the same with node or without"),
       },
     },
   },
