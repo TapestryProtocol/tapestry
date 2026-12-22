@@ -2,15 +2,16 @@
 # with nothing in Neo4j. It shares no container, port, network or volume with any other stand-up: everything is named
 # tapestry-setup, and its ports are bound to this machine only. How to run, wipe and test it: docs/first-install/README.md.
 #
-# `files` stands in for wherever the .warp and .weft files will be hosted. It serves the git-ignored folder .setup-files,
-# which scripts/setup-files.sh fills. To use hosted files instead, set the three TAPESTRY_SETUP_ variables in .env.setup.
+# `files` stands in for wherever the .warp and .weft files will be hosted. It serves the folder tmp-setup-files, which goes
+# once they are. To use hosted files, set the three TAPESTRY_SETUP_ variables in .env.setup.
 name: tapestry-setup
 
 services:
   app:
     container_name: tapestry-setup
-    image: tapestry-fiber-app
-    pull_policy: never
+    image: tapestry-setup-app
+    build:
+      context: .
     depends_on:
       redis:
         condition: service_healthy
@@ -35,9 +36,6 @@ services:
       - BRAINSTORM_NEO4J_CACHE_MB=512
       - BRAINSTORM_NEO4J_TX_MAX_MB=512
     volumes:
-      - .:/usr/local/lib/node_modules/brainstorm
-      - node-modules:/usr/local/lib/node_modules/brainstorm/node_modules
-      - ui-node-modules:/usr/local/lib/node_modules/brainstorm/ui/node_modules
       - neo4j:/var/lib/neo4j/data
       - strfry:/var/lib/strfry
       - data:/var/lib/brainstorm
@@ -48,7 +46,7 @@ services:
     container_name: tapestry-setup-files
     image: nginx:1.27-alpine
     volumes:
-      - ./.setup-files:/usr/share/nginx/html:ro
+      - ./tmp-setup-files:/usr/share/nginx/html:ro
     restart: "no"
 
   redis:
@@ -74,7 +72,3 @@ volumes:
     name: tapestry-setup-logs
   redis:
     name: tapestry-setup-redis
-  node-modules:
-    name: tapestry-setup-node-modules
-  ui-node-modules:
-    name: tapestry-setup-ui-node-modules

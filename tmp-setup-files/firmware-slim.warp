@@ -1,0 +1,124 @@
+fibercode 1
+n 99000 {"layer":"K1","name":"concept","plural":"concepts","slug":"concept-header","sym":"κ"}
+n 99001 {"layer":"K1","name":"relationship type","plural":"relationship types","slug":"relationship-type","sym":"ρ"}
+n 99002 {"layer":"K1","name":"superset","plural":"supersets","slug":"superset","sym":"σ"}
+n 99003 {"layer":"K1","name":"intension","plural":"intensions","slug":"validation-tool","sym":"ν"}
+n 99004 {"alias":"HAS_ELEMENT","layer":"K1","name":"has element","sym":"ε","verb":"has element"}
+n 99005 {"alias":"IS_THE_CONCEPT_FOR","layer":"K1","name":"initiation","sym":"ι","verb":"initiates"}
+n 99006 {"alias":"IS_THE_JSON_SCHEMA_FOR","layer":"K1","name":"validates","sym":"β","verb":"validates"}
+n 99007 {"alias":"IS_A_SUPERSET_OF","layer":"K1","name":"propagation","sym":"π","verb":"propagates to"}
+n 99008 {"layer":"K1","name":"superset of concepts","sym":"Sκ"}
+n 99009 {"layer":"K1","name":"superset of relationship types","sym":"Sρ"}
+n 99010 {"layer":"K1","name":"superset of supersets","sym":"Sσ"}
+n 99011 {"layer":"K1","name":"superset of intensions","sym":"Sν"}
+n 99012 {"layer":"K1","name":"intension of concept","sym":"Iκ"}
+n 99013 {"layer":"K1","name":"intension of relationship type","sym":"Iρ"}
+n 99014 {"layer":"K1","name":"intension of superset","sym":"Iσ"}
+n 99015 {"layer":"K1","name":"intension of intension","sym":"Iν"}
+n 99016 {"layer":"F0","name":"set","plural":"sets","sym":"τ"}
+n 99017 {"layer":"F0","name":"superset of sets","sym":"Sτ"}
+n 99018 {"layer":"F0","name":"intension of set","sym":"Iτ"}
+n 99019 {"layer":"F1a","name":"word","plural":"words","sym":"ω"}
+n 99020 {"layer":"F1a","name":"superset of words","sym":"Sω"}
+n 99021 {"layer":"F1a","name":"intension of word","sym":"Iω"}
+n 99022 {"layer":"F1b","name":"property","plural":"properties"}
+n 99023 {"layer":"F1b","name":"superset of properties","sym":"S·property"}
+n 99024 {"layer":"F1b","name":"intension of property","sym":"I·property"}
+n 99028 {"layer":"F1b","name":"json schema","plural":"json schemas"}
+n 99029 {"layer":"F1b","name":"superset of json schemas","sym":"S·json schema"}
+n 99030 {"layer":"F1b","name":"intension of json schema","sym":"I·json schema"}
+n 99032 {"alias":"ENUMERATES","layer":"F1b","name":"property enumeration","sym":"ENUMERATES","verb":"enumerates"}
+n 99091 {"layer":"F1e","name":"graph rule","plural":"graph rules"}
+n 99092 {"layer":"F1e","name":"superset of graph rules","sym":"S·graph rule"}
+n 99093 {"layer":"F1e","name":"intension of graph rule","sym":"I·graph rule"}
+n 99094 {"layer":"F1e","name":"R0"}
+n 99095 {"layer":"F1e","name":"R1"}
+n 99096 {"layer":"F1e","name":"R2"}
+n 99097 {"layer":"F1e","name":"R3"}
+n 99098 {"layer":"F1e","name":"R4"}
+n 99099 {"layer":"F1e","name":"R5"}
+n 99100 {"layer":"F1e","name":"R6"}
+n 99101 {"layer":"F1e","name":"R7"}
+n 99102 {"layer":"F1e","name":"R8"}
+n 99103 {"layer":"F1e","name":"R9"}
+n 99104 {"layer":"F1e","name":"R10"}
+n 99105 {"layer":"F1e","name":"R11"}
+t 99000 99005 99008
+t 99001 99005 99009
+t 99002 99005 99010
+t 99003 99005 99011
+t 99008 99004 99000
+t 99008 99004 99001
+t 99008 99004 99002
+t 99008 99004 99003
+t 99008 99004 99016
+t 99008 99004 99019
+t 99008 99004 99022
+t 99008 99004 99028
+t 99008 99004 99091
+t 99009 99004 99004
+t 99009 99004 99005
+t 99009 99004 99006
+t 99009 99004 99007
+t 99009 99004 99032
+t 99010 99004 99008
+t 99010 99004 99009
+t 99010 99004 99010
+t 99010 99004 99011
+t 99010 99004 99017
+t 99010 99004 99020
+t 99010 99004 99023
+t 99010 99004 99029
+t 99010 99004 99092
+t 99011 99004 99012
+t 99011 99004 99013
+t 99011 99004 99014
+t 99011 99004 99015
+t 99011 99004 99018
+t 99011 99004 99021
+t 99011 99004 99024
+t 99011 99004 99030
+t 99011 99004 99093
+t 99011 99007 99029
+t 99012 99006 99000
+t 99013 99006 99001
+t 99014 99006 99002
+t 99015 99006 99003
+t 99016 99005 99017
+t 99017 99007 99010
+t 99018 99006 99016
+t 99019 99005 99020
+t 99020 99007 99008
+t 99020 99007 99009
+t 99020 99007 99011
+t 99020 99007 99017
+t 99020 99007 99023
+t 99020 99007 99092
+t 99021 99006 99019
+t 99022 99005 99023
+t 99024 99006 99022
+t 99028 99005 99029
+t 99029 99004 99012
+t 99029 99004 99013
+t 99029 99004 99014
+t 99029 99004 99015
+t 99029 99004 99018
+t 99029 99004 99021
+t 99029 99004 99024
+t 99029 99004 99030
+t 99029 99004 99093
+t 99030 99006 99028
+t 99091 99005 99092
+t 99092 99004 99094
+t 99092 99004 99095
+t 99092 99004 99096
+t 99092 99004 99097
+t 99092 99004 99098
+t 99092 99004 99099
+t 99092 99004 99100
+t 99092 99004 99101
+t 99092 99004 99102
+t 99092 99004 99103
+t 99092 99004 99104
+t 99092 99004 99105
+t 99093 99006 99091

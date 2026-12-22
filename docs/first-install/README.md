@@ -31,21 +31,27 @@ TAPESTRY_SETUP_PACKS=dogs=https://host/dogs.weft
 
 ## Trying it
 
-`docker-compose.setup.yml` is a stand-up of its own, `tapestry-setup`, that shares nothing with others. It uses the image `tapestry-fiber-app` (build it with `docker-compose.fiber.yml`), and serves `.setup-files` in place of a host. `.env.setup` holds `OWNER_PUBKEY`, who may install, and `NEO4J_PASSWORD`.
+It needs Docker, and a browser with a nostr sign-in extension. `docker-compose.setup.yml` is a stand-up of its own, `tapestry-setup`, that shares nothing with another Tapestry on the machine. Start it with your own public key, as the owner, who alone may install:
 
 ```
-scripts/setup-files.sh ../fibercode
-docker compose -f docker-compose.setup.yml --env-file .env.setup up -d
-docker exec tapestry-setup bash -c 'cd /usr/local/lib/node_modules/brainstorm && npm ci && cd ui && npm ci && npm run build'
+scripts/setup-start.sh npub1…
 ```
 
-Then open http://127.0.0.1:17779/explorer and sign in as the owner. Neo4j takes about a minute to start; the page waits for it.
+The first build compiles strfry and downloads Neo4j, so it takes a while. When the script says "Ready", open http://127.0.0.1:17779/explorer, sign in, and press each step's Install.
 
-Start over, from an empty graph:
+Start over, from an empty graph, as often as you like:
 
 ```
 scripts/setup-start-over.sh
 ```
+
+After a `git pull`, run `scripts/setup-start.sh` again, with no key: it builds the new code and keeps the graph. To remove all of it:
+
+```
+docker compose -f docker-compose.setup.yml --env-file .env.setup down -v
+```
+
+The files come from `tmp-setup-files/` for now, copies of fibercode's. That folder goes once they are hosted. `.env.setup`, which git ignores, holds the owner's public key and a made-up database password.
 
 From a shell, the same steps:
 
