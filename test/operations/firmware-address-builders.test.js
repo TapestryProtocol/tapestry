@@ -76,6 +76,8 @@ const OTHERS = Object.freeze([
   'src/lib/conceptHeaderCopy.js',
   'src/lib/duty-menu/index.js',
   'src/lib/self-map/index.js',
+  // Compares against z tags already on nodes (and supplies restore-brain read headers); builds no address it writes.
+  'src/lib/system-stamps.js',
   'src/operations/catalog/graph/_adopt.js',
   'src/operations/catalog/graph/_concepts.js',
   'src/operations/catalog/graph/_removal.js',

@@ -24,8 +24,11 @@
 
 const { refusal } = require('../../refusal');
 const { KEY_PATTERN } = require('./_nodes');
+const { systemStampFor, nameStampSpan } = require('../../../lib/system-stamps');
 
 const KEY = new RegExp(KEY_PATTERN);
+/** A query word of ASCII digits only (ADR 0008, Amendment 3): skipped on system-concept timestamp paths and spans. */
+const BARE_NUMBER = /^\d+$/;
 
 /** How many nodes a search reads at most (Decision 5), how long q may be, a passage's length, and its lead. */
 const BOUND = 5000;
@@ -105,13 +108,8 @@ function jsonOf(raw) {
   }
 }
 
-/**
- * A node's texts (Decision 3), from a row with its name, its description tag's value and its json tag's value: its
- * name; its description; and the strings in its JSON: each field's value of each section, each string in a list, and
- * each string one level down in an object. The word section is left out but for its description: its slug, name, title
- * and wordTypes repeat on every core node. JSON keys are never texts.
- */
-function textsOf(row) {
+/** Extract a node's texts alongside its parsed JSON so callers parse each row's JSON once. */
+function textsWithJson(row) {
   const out = [];
   const put = (field, text) => { if (typeof text === 'string' && text.trim()) out.push({ field, text }); };
   put('name', row && row.name);
@@ -129,7 +127,17 @@ function textsOf(row) {
       }
     }
   }
-  return out;
+  return { texts: out, json };
+}
+
+/**
+ * A node's texts (Decision 3), from a row with its name, its description tag's value and its json tag's value: its
+ * name; its description; and the strings in its JSON: each field's value of each section, each string in a list, and
+ * each string one level down in an object. The word section is left out but for its description: its slug, name, title
+ * and wordTypes repeat on every core node. JSON keys are never texts.
+ */
+function textsOf(row) {
+  return textsWithJson(row).texts;
 }
 
 /** Whether index i of text is the second half of a surrogate pair, where a cut would break a character. */
@@ -174,38 +182,91 @@ const mayHold = (text, owners) => {
 };
 
 /**
- * The words a row holds, for the order and the counts (Decision 3), read only as far as needed: its texts in order,
- * stopping once it holds every word. → { held, every }: the words held, and whether they are all of them. A row that
- * holds none is no match: the index found it only by a JSON key, or the word section's boilerplate.
+ * Skip mode for one text entry (ADR 0008, Amendment 3):
+ *   - 'all': the field is an exact listed system-stamp path on a node carrying this instance's system concept z tag.
+ *   - { start, end }: exact writer-stamped character range inside name/<section>.name/<section>.slug on a dated-name
+ *     system concept.
+ *   - null: nothing skipped.
  */
-function holds(row, list, forms) {
+function stampSkipFor(json, field, text, zTags, ta) {
+  if (!ta || !Array.isArray(zTags) || !zTags.length) return null;
+  if (systemStampFor(field, zTags, ta)) return 'all';
+  return nameStampSpan(json, field, text, zTags, ta);
+}
+
+const isSkippedSegment = (s, skipMode) => {
+  if (!skipMode) return false;
+  if (skipMode === 'all') return true;
+  return s.at >= skipMode.start && s.at < skipMode.end;
+};
+
+/**
+ * Query words owned by segment `seg` (ADR 0008, Amendment 3): when `skipBareNumber` is true, bare-number words do not
+ * match. Non-bare-number words are unchanged.
+ */
+function matchedWords(owners, seg, skipBareNumber) {
+  const list = owners.get(seg);
+  if (!list) return null;
+  if (!skipBareNumber) return list;
+  const kept = list.filter((w) => !BARE_NUMBER.test(w));
+  return kept.length ? kept : null;
+}
+
+/**
+ * The words a row holds, for the order and the counts (Decision 3, Amendment 3), read only as far as needed: its texts
+ * in order, stopping once it holds every word. → { held, every }: the words held, and whether they are all of them. A
+ * row that holds none is no match: the index found it only by a JSON key, the word section's boilerplate, or a bare
+ * number in a system-concept timestamp path or dated system name/slug.
+ */
+function holds(row, list, forms, opts = {}) {
+  const ta = opts && typeof opts.ta === 'string' ? opts.ta : null;
+  const zTags = row && Array.isArray(row.zTags) ? row.zTags : null;
   const owners = ownersOf(list, forms);
+  const allNumbers = list.every((w) => BARE_NUMBER.test(w));
+  const { texts, json } = textsWithJson(row);
   const held = new Set();
-  for (const t of textsOf(row)) {
+  for (const t of texts) {
+    const skipMode = stampSkipFor(json, t.field, t.text, zTags, ta);
+    if (skipMode === 'all' && allNumbers) continue;
     if (!mayHold(t.text, owners)) continue;
-    for (const s of segments(t.text)) for (const w of owners.get(s.w) || []) held.add(w);
+    for (const s of segments(t.text)) {
+      const hit = matchedWords(owners, s.w, isSkippedSegment(s, skipMode));
+      if (hit) for (const w of hit) held.add(w);
+    }
     if (held.size === list.length) break;
   }
   return { held, every: held.size === list.length };
 }
 
 /**
- * The check (Decision 3), whole, for a match on the page: a row is a match when one of its texts holds a word, or one
- * of its forms. → { words, field, passage } or null: the words it holds, in q's order; the field of the text holding
+ * The check (Decision 3, Amendment 3), whole, for a match on the page: a row is a match when one of its texts holds a
+ * word, or one of its forms (excluding bare-number matches on system-concept timestamp paths and dated system
+ * names/slugs). → { words, field, passage } or null: the words it holds, in q's order; the field of the text holding
  * the most of them, the first on a tie; its passage.
  */
-function check(row, list, forms) {
+function check(row, list, forms, opts = {}) {
+  const ta = opts && typeof opts.ta === 'string' ? opts.ta : null;
+  const zTags = row && Array.isArray(row.zTags) ? row.zTags : null;
   const owners = ownersOf(list, forms);
+  const allNumbers = list.every((w) => BARE_NUMBER.test(w));
+  const { texts, json } = textsWithJson(row);
   const held = new Set();
   let best = null;
-  for (const t of textsOf(row)) {
+  for (const t of texts) {
+    const skipMode = stampSkipFor(json, t.field, t.text, zTags, ta);
+    if (skipMode === 'all' && allNumbers) continue;
     if (!mayHold(t.text, owners)) continue;
-    const hits = segments(t.text).filter((s) => owners.has(s.w));
-    if (!hits.length) continue;
+    let firstAt = -1;
     const here = new Set();
-    for (const h of hits) for (const w of owners.get(h.w)) here.add(w);
+    for (const s of segments(t.text)) {
+      const hit = matchedWords(owners, s.w, isSkippedSegment(s, skipMode));
+      if (!hit) continue;
+      if (firstAt === -1) firstAt = s.at;
+      for (const w of hit) here.add(w);
+    }
+    if (!here.size) continue;
     for (const w of here) held.add(w);
-    if (!best || here.size > best.distinct) best = { field: t.field, text: t.text, at: hits[0].at, distinct: here.size };
+    if (!best || here.size > best.distinct) best = { field: t.field, text: t.text, at: firstAt, distinct: here.size };
   }
   if (!best) return null;
   return { words: list.filter((w) => held.has(w)), field: best.field, passage: passageOf(best.text, best.at) };

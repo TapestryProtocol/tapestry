@@ -29,10 +29,11 @@ const { getConfigFromFile } = require('../../utils/config');
 const { answerFailure, logFailure } = require('../../lib/answer-failure');
 const routeFirmware = require('../../lib/routeFirmware');
 const installedFirmware = require('../../lib/installedFirmware');
+const { SYSTEM_STAMPS } = require('../../lib/system-stamps');
 
 const REGISTRY_SLUG = 'shared-concept';
-const LEDGER_SLUG = 'adoption-disposition';
-const DICTIONARY_SNAPSHOT_SLUG = 'trusted-dictionary-snapshot';
+const LEDGER_SLUG = SYSTEM_STAMPS.ADOPTION_DISPOSITION_DECIDED_ON.conceptSlug;
+const DICTIONARY_SNAPSHOT_SLUG = SYSTEM_STAMPS.TRUSTED_DICTIONARY_SNAPSHOT_COMPUTED_AT.conceptSlug;
 
 const keepTags = (ev, names) => (ev.tags || []).filter((t) => t && names.includes(t[0]));
 
@@ -285,18 +286,19 @@ async function handleTrustedDictionary(req, res) {
     const out = await assembleTrustedDictionary({ wotPov, userPubkey });
 
     // The dated ledger of published snapshots (slim strip; newest first).
+    const snapStamp = SYSTEM_STAMPS.TRUSTED_DICTIONARY_SNAPSHOT_COMPUTED_AT;
     const snapshots = (await strfryScanStream(
       { kinds: [39999], '#z': [`39998:${out.taPubkey}:${DICTIONARY_SNAPSHOT_SLUG}`] },
       (ev) => {
         const jsonTag = (ev.tags || []).find((t) => t[0] === 'json');
         let sec = null;
         if (jsonTag && typeof jsonTag[1] === 'string') {
-          try { sec = JSON.parse(jsonTag[1]).trustedDictionarySnapshot || null; } catch { sec = null; }
+          try { sec = JSON.parse(jsonTag[1])[snapStamp.section] || null; } catch { sec = null; }
         }
         return {
           id: ev.id,
           created_at: ev.created_at,
-          computedAt: sec ? sec.computedAt || null : null,
+          computedAt: sec ? sec[snapStamp.field] || null : null,
           memberCount: sec && Number.isFinite(sec.memberCount) ? sec.memberCount : null,
           pov: sec && sec.pov ? sec.pov.branch || null : null,
         };
