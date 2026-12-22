@@ -41,7 +41,7 @@ const BAD_RECORD = R('bad-record', 400, 'The file contradicts itself or the form
 const TOO_BIG = R('too-big', 413, `The file holds more than ${MAX_NODES} nodes`);
 const NO_ASSISTANT_KEY = R('no-assistant-key', 409, 'This instance has no assistant pubkey to put in the placeholder\'s place');
 const ALREADY_HERE = R('already-here', 409, 'A node arrived at an address of the file after the import read the graph and before it wrote, so the keys the file\'s links were given are stale; the refusal names each, up to fifty, with its key and name. Import the file again');
-const HELD_BY_ANOTHER_TAPESTRY = R('held-by-another-tapestry', 409, 'An own node of the file would change an existing own node held by a different tapestry or belonging to no tapestry (other than a bare placeholder with no content or a seeded firmware address), remove or alter a relationship touching it, add a relationship whose two ends both already exist outside this tapestry, or create, fill or re-key an own concept whose key an existing own concept outside this tapestry already holds at another address; the refusal lists every clash with address, key, name, conceptKey (for concepts), reason ("address" or "concept-key"), incomingAddress (for concept-key clashes), existingTapestry (or null when the node belongs to no tapestry) and incomingTapestry. Unchanged nodes never clash. Nothing is imported');
+const HELD_BY_ANOTHER_TAPESTRY = R('held-by-another-tapestry', 409, 'An own node of the file would change an existing own node held by a different tapestry or belonging to no tapestry (other than a bare placeholder with no content), remove or alter a relationship touching it, add a relationship whose two ends both already exist outside this tapestry, or create, fill or re-key an own concept whose key an existing own concept outside this tapestry already holds at another address; the refusal lists every clash with address, key, name, conceptKey (for concepts), reason ("address" or "concept-key"), incomingAddress (for concept-key clashes), existingTapestry (or null when the node belongs to no tapestry) and incomingTapestry. Unchanged nodes never clash. Nothing is imported');
 
 module.exports = {
   group: 'import',
@@ -51,7 +51,7 @@ module.exports = {
   summary: 'Import a tapestry file (what export file writes) into this instance, under its own key',
   description: [
     'The body is a tapestry file, format tapestry-graph-file version 1 (docs/TAPESTRY_GRAPH_FILE.md), sent as application/octet-stream. Its nodes and relationships are made here, all or nothing, in one transaction: the assistant-pubkey placeholder in the file becomes this instance\'s assistant pubkey, each element\'s, set\'s and property\'s address is recomputed over its parent\'s address here (dParent), and each tapestry: link the file wrote as a key placeholder for one of its addresses names the new node\'s key. A link the file left out is restored where this instance holds its other end.',
-    'A newer version of a tapestry already here updates it: each of this instance\'s own nodes at an address of the file keeps its key and takes the file\'s labels, kept properties and tags (and receives created_at when a bare placeholder is filled), and between two of the file\'s nodes here, one of them this instance\'s own, the relationships become the file\'s. A node the tapestry here brings that the file no longer holds is kept, and reported no-longer-in-file. An own node whose content would not change is never a clash, so a layered tapestry carrying its base unchanged imports cleanly in either order. When an own node of the file would change an existing own node belonging to a different tapestry or belonging to no tapestry (other than a bare placeholder with no content or a seeded firmware address), remove or alter a relationship touching it, add a relationship between two existing nodes outside this tapestry, or create, fill or re-key an own concept whose key an existing own concept outside this tapestry already holds at another address, the whole file is refused (held-by-another-tapestry), every clash is listed (with reason, incomingAddress when reason is concept-key, existingTapestry or null, and incomingTapestry), and nothing is written; dryRun gives the same refusal. Another author\'s node already here is the same signed node, so the import links to it, never changes it, and reports it (already-here-reused). The imported nodes have no letter: nothing is signed or sent to any relay. With dryRun, it answers what it would do — what it would make, change and leave unchanged, and the relationships it would add and remove — and changes nothing.',
+    'A newer version of a tapestry already here updates it: each of this instance\'s own nodes at an address of the file keeps its key and takes the file\'s labels, kept properties and tags (and receives created_at when a bare placeholder is filled), and between two of the file\'s nodes here, one of them this instance\'s own, the relationships become the file\'s. A node the tapestry here brings that the file no longer holds is kept, and reported no-longer-in-file. An own node whose content would not change is never a clash, so a layered tapestry carrying its base unchanged imports cleanly in either order. A tapestry carried in graph.imports is not counted as the arriving file\'s own, and seeded firmware nodes are not exempt from clash checks. When an own node of the file would change an existing own node belonging to a different tapestry or belonging to no tapestry (other than a bare placeholder with no content), remove or alter a relationship touching it, add a relationship between two existing nodes outside this tapestry, or create, fill or re-key an own concept whose key an existing own concept outside this tapestry already holds at another address, the whole file is refused (held-by-another-tapestry), every clash is listed (with reason, incomingAddress when reason is concept-key, existingTapestry or null, and incomingTapestry), and nothing is written; dryRun gives the same refusal. Another author\'s node already here is the same signed node, so the import links to it, never changes it, and reports it (already-here-reused). The imported nodes have no letter: nothing is signed or sent to any relay. With dryRun, it answers what it would do — what it would make, change and leave unchanged, and the relationships it would add and remove — and changes nothing.',
     'From a shell inside the instance: `tapestry import file --dryRun < tapestry.json` previews, and `tapestry import file < tapestry.json` imports.',
   ].join('\n\n'),
   inputs: {
@@ -113,8 +113,8 @@ module.exports = {
     // 7. What is here already: the nodes at the file's addresses, the own ones' records, the relationships among them,
     //    the left-out links here already, and the plan of what would change. An own node that would not change is never
     //    a clash; one that would change an own node belonging to another tapestry or to no tapestry (other than a bare
-    //    placeholder or seeded firmware), or a concept whose key is already held outside this tapestry at another
-    //    address, refuses the file (held-by-another-tapestry). Each node held here keeps its key.
+    //    placeholder), or a concept whose key is already held outside this tapestry at another address, refuses the
+    //    file (held-by-another-tapestry). Each node held here keeps its key.
     const lookups = addressesToRead(doc);
     const readG = (q, params) => graph.read(q, params);
     const existing = await heldAt(readG, lookups);
@@ -289,12 +289,13 @@ async function look(read, doc, existing, ta) {
 }
 
 /**
- * The scope export file would take of a tapestry rooted at `rootKey` on this instance: what its graph lists and
- * imports, their concepts' nodes and property trees → { all, facts, addresses }.
+ * A tapestry's own scope rooted at `rootKey` on this instance: what its graph lists directly (`graph.nodes`), its own
+ * concept graphs, their concepts' nodes and property trees, excluding any separate tapestry carried in `graph.imports`
+ * (ADR firmware-from-file/0002 Amendment 2) → { all, facts, addresses }.
  */
 async function tapestryScope(read, rootKey, own) {
   const Sc = require('../export/_scope');
-  const found = await Sc.scopeOf(read, { form: 'graph', key: rootKey, own });
+  const found = await Sc.scopeOf(read, { form: 'graph', key: rootKey, own, excludeImportedTapestries: true });
   const trees = await Sc.propertyTreesOf(read, found.keys);
   const treeFacts = await Sc.factsOf(read, trees);
   const all = [...new Set([...found.keys, ...trees.filter((k) => Sc.isOwn(treeFacts.get(k), own))])];
@@ -409,48 +410,6 @@ async function ownConceptHeaders(read, ta) {
 }
 
 /**
- * The addresses installed by `lifecycle seed-firmware` on this instance, read from the marked installed-firmware graph
- * (`39999:<ta>:installed-firmware`, using the same mark check as lifecycle/_seed.js's installedGraphOf and
- * lib/installedFirmware.js's listOf: its `installed` property parses as a JSON object and its `json` tag — resolved
- * through LMDB when offloaded — parses as a JSON object carrying `installedFirmware`). Empty Set when none exists.
- */
-async function seededFirmwareAddresses(read, ta) {
-  const { installedGraphAddress } = require('../lifecycle/_seed');
-  const igAddress = installedGraphAddress(ta);
-  const rows = await read(
-    `MATCH (n:NostrEvent|TapestryNode {uuid: $uuid})
-     OPTIONAL MATCH (n)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
-     RETURN n.installed AS installed, t.value AS json
-     LIMIT 1`,
-    { uuid: igAddress },
-  );
-  if (!rows.length) return new Set();
-  const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-  const parseObj = (x) => { if (isObj(x)) return x; if (typeof x !== 'string') return null; try { const v = JSON.parse(x); return isObj(v) ? v : null; } catch { return null; } };
-  if (!parseObj(rows[0].installed)) return new Set();
-  let j = null;
-  const rawJson = rows[0].json;
-  if (typeof rawJson === 'string' && rawJson.startsWith('lmdb:')) {
-    try {
-      const resolved = require('../../../lib/tapestry-resolve').resolveValue(rawJson);
-      j = isObj(resolved) ? resolved : parseObj(resolved);
-    } catch { j = null; }
-  } else {
-    j = parseObj(rawJson);
-  }
-  if (!j || !isObj(j.installedFirmware)) return new Set();
-  const refs = new Set(Array.isArray(j.installedFirmware.references) ? j.installedFirmware.references : []);
-  const g = isObj(j.graph) ? j.graph : null;
-  const out = new Set([igAddress]);
-  if (g && Array.isArray(g.nodes)) {
-    for (const x of g.nodes) {
-      if (isObj(x) && typeof x.slug === 'string' && !refs.has(x.slug)) out.add(x.slug);
-    }
-  }
-  return out;
-}
-
-/**
  * Check whether any own node of `doc` clashes with a node belonging to another tapestry or to no tapestry already in
  * the graph (ADR firmware-from-file/0002 Amendment 2). Only nodes that would actually change (or concepts introducing
  * a duplicate concept key at another address) can clash. Returns `{ selfScopeResult, clashes }`.
@@ -513,7 +472,6 @@ async function checkClashes(read, doc, existing, prePlan, ta) {
   });
   if (!needsAddressCheck && !needsKeyCheck) return { selfScopeResult, clashes: [] };
 
-  const seededFirmware = needsAddressCheck ? await seededFirmwareAddresses(read, ta) : new Set();
   const allTapestries = await existingTapestries(read, ta, own);
   const otherTapestries = allTapestries.filter((t) => t.address !== doc.root && !selfScope.has(t.address));
 
@@ -522,7 +480,7 @@ async function checkClashes(read, doc, existing, prePlan, ta) {
     scopeByTapestry.set(t.address, (await tapestryScope(read, t.key, own)).addresses);
   }
   const clashes = F.findClashes(doc, {
-    ta, existing, wouldChange, selfScope, seededFirmware, otherTapestries, scopeByTapestry, existingConcepts,
+    ta, existing, wouldChange, selfScope, otherTapestries, scopeByTapestry, existingConcepts,
   });
   return { selfScopeResult, clashes };
 }

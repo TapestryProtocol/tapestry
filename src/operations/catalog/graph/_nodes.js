@@ -112,7 +112,7 @@ function factsOf(key, n) {
   const name = text(n.tapestryValue) || text(n.name);
   const author = text(n.pubkey);
   const person = labels.includes('NostrUser');
-  const placeholder = labels.includes('NostrEvent') && (n.created_at === undefined || n.created_at === null);
+  const placeholder = require('../export/_scope').isBarePlaceholder(n);
   const own = !person && !placeholder && R.nodeOf({ tapestryKey: key, name, address: uuid, author }, R.ownKeys()).own;
   return { key, uuid, name, author, hasLetter: n.id !== undefined && n.id !== null && !placeholder, labels, person, placeholder, own, record: recordCarried(n) };
 }

@@ -431,11 +431,11 @@ function shouldCheckConceptKey(n, existing, conceptByAddr, ck) {
 /**
  * Every own node of `doc` that clashes with a node belonging to another tapestry or to no tapestry already in the graph:
  *   1. An own node of `doc` whose address is held in the graph, would actually change (`wouldChange.has(n.address)`),
- *      is not in `selfScope` (the incoming root's own scope here, when the root is already here), and is not a bare
- *      placeholder (`held.placeholder`):
+ *      is not in `selfScope` (the incoming root's own scope here, when the root is already here, excluding any separate
+ *      tapestry carried in `graph.imports`), and is not a bare placeholder (`held.placeholder`):
  *        - if one or more other own tapestries hold it, each top-level holder is listed (`existingTapestry`);
- *        - if no tapestry holds it and it is not listed in `seededFirmware` (marked `installed-firmware` list), it is
- *          protected as a standalone own node (`existingTapestry: null`, "belongs to no tapestry").
+ *        - if no tapestry holds it (including hand-made nodes and seeded firmware nodes), it is protected as a
+ *          standalone own node (`existingTapestry: null`, "belongs to no tapestry").
  *      A node that would not change is never an address clash (so a layered tapestry carrying its base unchanged passes).
  *   2. An own ConceptHeader of `doc` whose concept key matches an existing own live ConceptHeader at a different
  *      address not in `selfScope` (treatise 8.51, rule concept-slug-unique), whether that existing concept belongs to
@@ -447,7 +447,6 @@ function findClashes(doc, {
   existing,
   wouldChange = new Set(),
   selfScope = new Set(),
-  seededFirmware = new Set(),
   otherTapestries = [],
   scopeByTapestry = new Map(),
   existingConcepts = [],
@@ -497,7 +496,7 @@ function findClashes(doc, {
             incomingTapestry,
           });
         }
-      } else if (!seededFirmware.has(n.address)) {
+      } else {
         push({
           address: n.address,
           key: held.key || null,

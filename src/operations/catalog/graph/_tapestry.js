@@ -17,7 +17,7 @@ const { refusal } = require('../../refusal');
 const { types, pageOf, conceptsOf, asCount } = require('./_walk');
 const { rel } = require('./_concepts');
 const { setsWalk, propertiesWalk, coreRoles, nameOrder } = require('./_conceptParts');
-const { jsonOf, listed } = require('../export/_scope');
+const { jsonOf, listed, isBarePlaceholder } = require('../export/_scope');
 
 const CHUNK = 200;
 const GRAPH_ROLES = Object.freeze(['conceptGraph', 'coreNodesGraph', 'propertyTreeGraph']);
@@ -34,9 +34,7 @@ const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
 const text = (x) => (typeof x === 'string' && x !== '' ? x : null);
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const isKeyed = (k) => typeof k === 'string' && k !== '' && k !== '{}';
-const isPlaceholderRow = (r) => Array.isArray(r.labels)
-  && r.labels.includes('NostrEvent')
-  && (r.created_at === null || r.created_at === undefined);
+const isPlaceholderRow = (r) => isBarePlaceholder(r);
 
 const DESCRIPTIONS = `MATCH (n:TapestryNode)-[:HAS_TAG]->(t:NostrEventTag)
      WHERE n.tapestryKey IN $keys AND t.type = 'description'
@@ -48,7 +46,8 @@ const RESOLVE_BY_UUID = `UNWIND $uuids AS u
        AND n.tapestryKey IS NOT NULL AND n.tapestryKey <> '{}'
      ${R.trust('n', ['u'])}
      WHERE counts
-     RETURN u AS uuid, n.tapestryKey AS tapestryKey, labels(n) AS labels, n.created_at AS created_at`;
+     RETURN u AS uuid, n.tapestryKey AS tapestryKey, labels(n) AS labels, n.created_at AS created_at,
+            n.name AS name, n.tapestryValue AS tapestryValue, n.content AS content`;
 
 const NAMED_GRAPHS = `MATCH (n:TapestryNode)
      WHERE n.uuid IN $uuids AND NOT n:NostrEventTag AND NOT n:GraphChange

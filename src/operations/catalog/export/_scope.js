@@ -80,7 +80,7 @@ const CONTENT_LABELS = Object.freeze(['ListHeader', 'ListItem', 'ConceptHeader',
  */
 function isBarePlaceholder(r) {
   if (!r) return false;
-  const labels = Array.isArray(r.labels) ? r.labels : [];
+  const labels = Array.isArray(r.labels) ? r.labels : (Array.isArray(r._labels) ? r._labels : []);
   if (!labels.includes('NostrEvent')) return false;
   const createdAt = r.created_at !== undefined ? num(r.created_at) : num(r.createdAt);
   if (createdAt !== null) return false;
@@ -239,7 +239,43 @@ async function conceptOf(read, graphKey) {
   return [...headers, ...core.map((r) => r.key).filter((k) => typeof k === 'string'), ...supersets, ...sets, ...elements];
 }
 
-async function scopeOf(read, { form, key, own }) {
+/** Keys among `keys` that are Tapestry nodes (not concept graphs): tapestry+graph JSON, tapestry z-tag, or tapestry class thread. */
+async function tapestryKeysAmong(read, keys) {
+  const unique = [...new Set(keys.filter((k) => typeof k === 'string' && k))];
+  const out = new Set();
+  if (!unique.length) return out;
+  const jsons = await jsonOf(read, unique);
+  for (const [k, j] of jsons) {
+    if (isObject(j) && ((isObject(j.tapestry) && isObject(j.graph)) || (isObject(j.graph) && j.graph.graphType === 'tapestry'))) {
+      out.add(k);
+    }
+  }
+  const rest = unique.filter((k) => !out.has(k));
+  if (!rest.length) return out;
+  const header = require('../../../lib/installedFirmware').conceptAddress('tapestry');
+  if (!header) return out;
+  const R = rel();
+  for (const part of chunks(rest, BATCH)) {
+    for (const r of await read(
+      `UNWIND $keys AS k
+       MATCH (n:TapestryNode {tapestryKey: k})-[:HAS_TAG]->(z:NostrEventTag {type: 'z', value: $header})
+       RETURN DISTINCT k AS key`,
+      { keys: part, header },
+    )) if (typeof r.key === 'string') out.add(r.key);
+  }
+  const still = rest.filter((k) => !out.has(k));
+  for (const part of chunks(still, BATCH)) {
+    for (const r of await read(
+      `UNWIND $keys AS k
+       MATCH (h:TapestryNode {uuid: $header})-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..${CLASS_LEVELS}]->(s)-[:${R.TERM}]->(n:TapestryNode {tapestryKey: k})
+       RETURN DISTINCT k AS key`,
+      { keys: part, header },
+    )) if (typeof r.key === 'string') out.add(r.key);
+  }
+  return out;
+}
+
+async function scopeOf(read, { form, key, own, excludeImportedTapestries = false }) {
   if (form === 'everything') {
     const rows = await read(
       `MATCH (n:TapestryNode)
@@ -270,10 +306,14 @@ async function scopeOf(read, { form, key, own }) {
       const nodes = listed(graph.nodes);
       const imports = listed(graph.imports);
       const named = await nodesNamed(read, [...nodes, ...imports]);
+      const importedTapestries = excludeImportedTapestries
+        ? await tapestryKeysAmong(read, imports.map((u) => named.get(u)).filter(Boolean))
+        : new Set();
       for (const [where, list] of [['graph.nodes', nodes], ['graph.imports', imports]]) {
         for (const uuid of list) {
           const k = named.get(uuid);
           if (k) {
+            if (where === 'graph.imports' && importedTapestries.has(k)) continue;
             keys.add(k);
             if (where === 'graph.imports' && !followed.has(k)) {
               if (depth + 1 <= MAX_DEPTH) queue.push({ key: k, depth: depth + 1 });

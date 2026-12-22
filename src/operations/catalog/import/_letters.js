@@ -412,7 +412,7 @@ async function nodesAt(tx, { uuids = [], ids = [] }) {
 }
 
 const labelsIn = (x) => (Array.isArray(x.n._labels) ? x.n._labels : []);
-const isPlaceholder = (x) => labelsIn(x).includes('NostrEvent') && (x.n.created_at === undefined || x.n.created_at === null);
+const isPlaceholder = (x) => require('../export/_scope').isBarePlaceholder(x && x.n);
 const holdsEvent = (x) => isText(x.n.id) && x.n.created_at !== undefined && x.n.created_at !== null;
 const same = (a, b) => ((a === undefined || a === null) && (b === undefined || b === null)) || a === b;
 function isOwn(x) {
