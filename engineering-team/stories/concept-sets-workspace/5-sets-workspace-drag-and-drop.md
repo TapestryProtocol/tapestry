@@ -1,6 +1,6 @@
 # Story 5: The sets workspace's drag and drop
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-22
 **Type:** Feature
 

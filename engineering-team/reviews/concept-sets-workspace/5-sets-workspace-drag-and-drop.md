@@ -12,7 +12,7 @@ The story and ADR reached staging before this, in #593.
 
 **Story:** `engineering-team/stories/concept-sets-workspace/5-sets-workspace-drag-and-drop.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0005-sets-workspace-drag-and-drop.md` · **Test plan:** `engineering-team/stories/concept-sets-workspace/5-sets-workspace-drag-and-drop.test-plan.md`
 
-**Verdict:** CHANGES_REQUESTED (round 1, 2026-12-22): one blocking finding, six non-blocking, and two design questions for David.
+**Verdict:** PASS (round 2, 2026-12-22), with three non-blocking findings, all in wording. Round 1 gave one blocking and six non-blocking findings, and two design questions for David. See "Round 2 (2026-12-22)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -136,3 +136,72 @@ A Reviewer subagent that had not written the code read the same diff, with the p
 ## Verdict
 
 **CHANGES_REQUESTED** (round 1). Blocking 1 goes back to the Implementer, with its tests first. Non-blocking 1 to 6 are small and sit in the same files, so I suggest fixing them in the same pass.
+
+## Round 2 (2026-12-22)
+
+**Diff:** `git diff ecddcfebf..b0468152d`, one commit on `A12.16.f-drag-and-drop`, 10 files, +254 −38. Staging has gained nothing since the branch took it in.
+
+### Gates (round 2)
+
+All on b0468152d, by the same means as round 1. The full `npm test` was not run, for the reason given there.
+
+- [x] **143 of 143 suites exit 0.** The drag lib suite gives 16 passed and the drag suite 21.
+- [x] The operations suite: 51 passed, 0 failed. The registry check: 6 passed, 0 failed.
+- [x] The UI builds, with 4,376 braces each way and 145 `:is(`.
+- [x] `bash scripts/harness-lint.sh`: clean (0 violations).
+- [x] **Round 1's 35 deliberate breaks, on the fixed code:** 34 caught, the one round 1 missed among them. The last edits a line the fixes rewrote, so it could not be applied. The same break on the new line is one of the Implementer's fourteen, all caught.
+
+### Browser check (round 2)
+
+On the scratch stack with the new build, in headless Chromium. Every name was taken out of the graph's answers in the browser: each set, element and concept, the open concept too. No change reached the graph.
+
+| Probe | Result |
+|---|---|
+| Both choosers opened, a move picked, a take-out with its dry run, "New set" | The page stands, and no text reads "null" or "undefined". |
+| A drag with Indoor selected, with the superset's row, with two sets selected, and with firmware's locks | Each line reads in full. The first sends a move and the next two an add. The locked one sends nothing. |
+
+The Implementer's before-and-after checks of round 1's faults are in the test plan. I looked at the npub's line in the new build: it wraps inside its box.
+
+### Independent check (round 2)
+
+A Reviewer subagent that had not written the fixes read them without my notes. It gave PASS and the three findings below. Its own runs agree with mine: 102 suites, 17 breaks, all caught, and a page rendered with nothing named under five lock states. I checked each of its findings in the code, and ran 2 and 3.
+
+### Round 1's findings
+
+| Finding | State |
+|---|---|
+| Blocking 1, a set with no name | Fixed at its cause, `inWords` (`src/lib/explorerSetsWorkspace.js:402`), and held by DL13 and WD19 |
+| Non-blocking 1, a long name | Fixed, WD17 |
+| Non-blocking 2, the block grows | Recorded in Amendment 1, with the faults in findings 1 and 2 below |
+| Non-blocking 3, a lock that lifts | Fixed, WD16 |
+| Non-blocking 4, three breaks not caught | Fixed: WD3, WD8 and WD16 |
+| Non-blocking 5, an event's target | Fixed, WD20 |
+| Non-blocking 6, a tag's hint | Fixed, DL13 and WD19 |
+| For David, 1 and 2 | In `ledger/2026-12-22-sets-drag-design-points.md`, with a third point |
+
+### Findings (round 2)
+
+**Blocking:** none.
+
+**Non-blocking:**
+1. **`ui/src/pages/explorer/SetDropTree.jsx:24-25`**: the header still says "the rows never move under the pointer". Amendment 1 and `dragLines`' comment now say they can.
+2. **ADR 0005, Amendment 1, second bullet**, which David is to ratify, is wrong in two places:
+   - It says the block may only grow. When a lock lifts, its reason leaves the hidden lines and the block shrinks. For firmware's lock the longest line goes from 151 to 92 characters.
+   - It says a late lock needs the graph to change. Firmware's lock follows the safety switch, so turning safety on elsewhere is enough.
+3. **ADR 0005, Amendment 1, first bullet**: it says the toasts read X84 for a set with no name. One doesn't. When a take-out leaves a second set that has no name, CH434 and the card print that set's key (`src/lib/explorerSetsWorkspace.js:551`). That is story 4's, already on staging, and rare. Suggestion: narrow the sentence and leave the code.
+
+**Harness friction:** none.
+
+### Still open
+
+- Safari's edge scrolling has no result by hand. It worked in round 1's simulation.
+- B7, the look on staging, is for after the merge.
+- Amendment 1 waits for David's word.
+
+### Verdict (round 2)
+
+**PASS**
+
+Every acceptance criterion is met, and AC3's and AC6's exceptions from round 1 are closed. The three findings are in a comment and in the ADR's text. I suggest correcting them before the build PR, since David is asked to ratify that text.
+
+**Completion detection:** the book `concept-sets-workspace` is not complete. This story has still to merge, and Loom A12.16.g is not settled.
