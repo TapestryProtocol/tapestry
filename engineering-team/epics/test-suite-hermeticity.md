@@ -71,6 +71,13 @@ trustworthy, and it is the one that had degraded furthest.
    profile whose run had exited 0 (2026-12-21). Every CLI write of `config.json` now takes a lock
    (ADR `test-suite-hermeticity/0006`). Ledger row `2026-12-21-np11b-profile-dropped-under-load`. A
    Bug. Also numbered past #2.
+9. **growing-file-never-arrives-whole** — the file suite's CF18 found the external CLI checking for a
+   growing file too late: when a read ended exactly at the size it checked, as it always does for a
+   multiple of 64 KiB such as CF18's 8 MiB, it read past that size only after it had sent every
+   checked byte. So the instance held the whole old-size body, and on CI it sometimes answered before the CLI
+   noticed, and the CLI printed success (2026-12-21). The CLI now holds back the last checked bytes
+   until it reads the file's end. Ledger row `2026-12-22-cf18-grown-file-reaches-instance-whole`. A
+   Bug: Architecture skipped as obvious. Also numbered past #2.
 
 ## Out of scope (whole epic, unless a later story says otherwise)
 

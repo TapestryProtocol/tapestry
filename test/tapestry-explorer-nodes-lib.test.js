@@ -208,7 +208,7 @@ function expectedNodeWords() {
   };
 }
 // The number of strings each list holds in the words file, as the plan names them.
-const SIZES = { X168: 4, X169: 6, X172: 3, L17: 2, W7: 5, B27: 12 };
+const SIZES = { X168: 4, X169: 6, X172: 4, L17: 2, W7: 5, B27: 12 };
 // The plan's MONTHS: the twelve three-letter month names of the words file's date rule (section 2.8).
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

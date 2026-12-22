@@ -182,7 +182,38 @@ const WORDS = {
   X169: ["word", "tag node", "change entry", "person node", "placeholder", "outside every concept"],
   X170: "{label} · {meaning} · {count}",
   X171: "{a} to {b} of {n} · nodes with {label} or {label}",
-  X172: ["Concepts", "Nodes", "Picture"],
+  X172: ["Concepts", "Nodes", "Picture", "Health Audit"],
+  // The Health Audit tab, a placeholder until the audit is designed: the one line on each sub-tab's card, and the
+  // sub-tabs themselves, in HEALTH_AUDIT_PARTS's order.
+  HA1: "The health audit of this graph is not built yet. This tab holds its place.",
+  HA2: ["Overview", "Node Status", "JSON Schemas and Property Trees", "Node Reduction"],
+  // The Health Audit's Overview, until the checks are built: what it will show. HA3 opens the checks (HA4), the fourth of
+  // which holds one bullet of its own (HA5); HA6 opens the stats (HA7).
+  HA3: "This panel will show an overview of the following checks for the tapestry being displayed:",
+  HA4: [
+    "no orphaned nodes: whether there are any orphaned nodes in this tapestry.",
+    "validation: whether there are any nodes that do not validate. This will be broken down into validation category, with JSON Schema being the only category so far. (The JSON Schema being validated will be the JSON Schema in the Tapestry LMDB, so this will also check whether the Tapestry LMDB even exists.)",
+    "uniqueness: whether every node has a tapestryKey, and whether each tapestryKey is unique. Also, a breakdown of the number of tapestryKeys in each category. (These categories have not yet been described formally, but there will be at least two: “arbitrary-valued”, which will be integers or strings and have no meaning outside the context of the local brain, and “social-valued” which could best be described as similar to the tokens of an LLM.)",
+    "JSON Schemas & Property Trees:",
+    "reduction: whether there are any nodes that are not in their reduced state.",
+  ],
+  HA5: "Whether every JSON Schema node has an associated property tree, and whether the JSON Schema and its property tree match",
+  HA6: "This tab, or perhaps a companion tab, will show a summary of stats of the tapestry databases:",
+  HA7: [
+    "number of neo4j nodes",
+    "number of neo4j edges",
+    "size of the neo4j database (in MB or GB)",
+    "number of nodes with and without a Tapestry LMDB file",
+    "size of the Tapestry LMDB database (in MB or GB)",
+    "number of events in the local strfry",
+    "size of the local strfry",
+  ],
+  // The Health Audit's Node Status, until it is built: what it will show, under HA1.
+  HA8: "This panel will show the status of each node in the tapestry being displayed: whether it is orphaned, whether it validates, whether it has a tapestryKey and whether that key is unique, and whether it is in its reduced state.",
+  // The Health Audit's Node Reduction, until it is built: what it will show, under HA1.
+  HA9: "This panel will show whether there are any nodes in the tapestry being displayed that are not in their reduced state, and which nodes those are.",
+  // The Health Audit's JSON Schemas and Property Trees, until it is built: what it will show, under HA1.
+  HA10: "This panel will show, for each JSON Schema node in the tapestry being displayed, whether it has an associated property tree, and whether the JSON Schema and its property tree match.",
   // ADR tapestry-explorer-nodes/0001 Amendment 3 (PRD D60): a graph too large to list at once. X244 stands in the
   // table's place with no label pressed, X245 with labels pressed; X246 under the label buttons on such a graph.
   X244: ["Too many nodes to list at once.", "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that."],
@@ -420,10 +451,23 @@ const WORDS = {
   X276: ['The Tapestry LMDB holds no Tapestry JSON for this JSON Schema.', "The Tapestry LMDB holds something for this JSON Schema that can't be read as JSON."],
   X277: ['Its Tapestry JSON has no jsonSchema section.', "Its jsonSchema section can't be used as a JSON Schema: {problem}"],
   X278: 'Could not be checked until “{row}” passes.',
-  X279: 'Not checked yet. This check is still to be worked out.',
   X280: 'Check again',
   X281: 'No JSON Schema has a validation thread to it.',
   X282: "This node's Tapestry JSON doesn't fit it.",
+  // Story node-reduction-verdict #1 (ADR node-reduction-verdict/0001 Decision 7): the answer at the top, the group
+  // "This node's data" and the two property tree rows, whose placeholder sentence, X279, is retired.
+  X283: ['This node can be reduced.', "This node can't be reduced yet. {n} of {m} checks don't pass.", "This node can't be reduced yet. 1 of {m} checks doesn't pass."],
+  X284: "This node's data",
+  X285: ["It isn't part of a concept's own structure", 'Every field has a property node', 'No field is a list', 'No value is too long to be a key', 'Its nostr facts have a place'],
+  X286: ['It is the {role} of {concept}.', 'It is a set of {concept}.', 'It is a property of {concept}.', "It is a {role} that isn't joined to any concept."],
+  X287: ['{n} fields have no property node.', '1 field has no property node.'],
+  X288: ['{n} fields are lists.', '1 field is a list.'],
+  X289: ['{n} values are over 1,978 bytes.', '1 value is over 1,978 bytes.'],
+  X290: 'Not checked yet, and not counted above.',
+  X291: ['No primary property is joined to it.', 'More than one primary property is joined to it.'],
+  X292: ['{n} fields differ.', '1 field differs.', 'It has no section for its own concept.'],
+  X293: ['{field}: only in the JSON Schema', '{field}: only in the property tree', '{field}: {type} in the JSON Schema, {type} in the property tree', 'no type', '{type} or {type}'],
+  X294: ["{n} of its property nodes don't say which field they stand for.", "1 of its property nodes doesn't say which field it stands for.", 'Its property tree is too large to check.'],
   // Story tapestry-explorer-finish #3 (ADR tapestry-explorer-finish/0002): P15 graph failure page and three-state words.
   X30: 'The Explorer could not read the graph.',
   X31: 'Neo4j did not answer.',

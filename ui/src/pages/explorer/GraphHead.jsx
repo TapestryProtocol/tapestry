@@ -41,7 +41,7 @@ function ClampedDescription({ text }) {
 }
 
 /**
- * Page head for Concepts, Nodes, and Picture tabs (`K1` on whole graph, `K2` + tapestry title + 6-line clamped
+ * Page head for Concepts, Nodes, Picture and Health Audit tabs (`K1` on whole graph, `K2` + tapestry title + 6-line clamped
  * description inside a tapestry; P4, B32).
  */
 export default function GraphHead() {

@@ -795,6 +795,38 @@
   cursor: default;
 }
 
+/* The Health Audit's sub-tabs (HA2), a placeholder: the same tabs, in a row at the top of its card, inset as the
+   card's head is, so they read as part of the Health Audit tab and not as a second row of the graph's tabs. */
+.explorer .explorer-health-audit-tabs {
+  padding: var(--space-2) var(--space-4) 0;
+}
+/* What a sub-tab will show (HA3 to HA10): on the Overview two bulleted lists, the second list's opening line set apart
+   from the first list. Inset as the card's head is, and no wider than reading text (V2). */
+.explorer .explorer-health-audit-plan {
+  box-sizing: content-box;
+  max-width: var(--container-prose);
+  padding: 0 var(--space-4) var(--space-4);
+  color: var(--text-body);
+}
+.explorer .explorer-health-audit-plan p {
+  margin: 0 0 var(--space-2);
+}
+.explorer .explorer-health-audit-plan ul + p {
+  margin-top: var(--space-4);
+}
+.explorer .explorer-health-audit-plan ul {
+  list-style: disc;
+  margin: 0;
+  padding-left: var(--space-5);
+}
+.explorer .explorer-health-audit-plan ul ul {
+  list-style: circle;
+  margin-top: var(--space-1);
+}
+.explorer .explorer-health-audit-plan li + li {
+  margin-top: var(--space-1);
+}
+
 /* "Overview": its cards one under another. A mounted card has --space-6 of padding and holds its title in h4, then
    its lines (Mounted card); the first card holds the rows "Names" and "Description", then the three counts. The
    description shows six lines, then "Show all". The page's reading state draws the same card. */
@@ -2526,6 +2558,17 @@
 .explorer .explorer-reduction {
   overflow-wrap: anywhere;
 }
+/* Story node-reduction-verdict #1: the answer, its mark over the largest text of the card (ADR node-reduction-verdict/0001
+   Decision 6). */
+.explorer .explorer-reduction-verdict {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.explorer .explorer-reduction-verdict > p {
+  margin: 0;
+}
 .explorer .explorer-reduction-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -2567,6 +2610,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.explorer .explorer-reduction-fields {
+  gap: var(--space-1);
 }
 .explorer .explorer-reduction-own {
   display: flex;
