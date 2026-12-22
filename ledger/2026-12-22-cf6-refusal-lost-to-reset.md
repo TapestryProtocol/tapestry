@@ -1,6 +1,6 @@
 # CF6's direct 403 upload sometimes loses its refusal: the suite's fault server closes the connection without reading the body, as the instance stopped doing in story 131
 
-**Id:** 2026-12-22-cf6-direct-403-upload-loses-its-refusal
+**Id:** 2026-12-22-cf6-refusal-lost-to-reset
 **Type:** bug
 **Opened:** 2026-12-22 (found by the review of story `test-suite-hermeticity` #9)
 **Status:** OPEN
@@ -16,8 +16,8 @@
 - Linux, 300 runs: 47 lost with the CLI before #9, 22 with #9's.
 - This Mac, 300 runs (`tmp/cf18-probe/round2/cf6-mac-compare.out`): 60 lost before #9, 77 with #9's.
 
-A file that is a multiple of 64 KiB (131,072 bytes) lost none in 100 runs on Linux, either way.
+A file that is a multiple of 64 KiB (131,072 bytes) lost none in 100 runs on Linux, either way. A parallel session found the same race while fixing CF18 (ledger row `2026-12-22-cf18-grown-file-reaches-instance-whole`): 32 of 300 refusals lost on this Mac, sending to a copy of the handler two at a time (the main checkout's `tmp/cf18/refuse.js`).
 
-**Fix direction (not done).** Have the fault server's `forbidden-403` mode drain the body before it answers, as the instance's drain helper does (story 131). Do it as its own story in `test-suite-hermeticity`, with a check that repeats the upload enough times to show the refusal is never lost. If CF6 fails a CI run before then, that run gets no second attempt (OPERATIONS.md §15).
+**Fix direction (not done).** Have the fault server's `forbidden-403` mode drain the body before it answers, as the instance's drain helper does (story 131). CF10's `wrong-ct-415` and `proxy-413-html` modes close the same way and weren't measured; the same fix fits them. Do it as its own story in `test-suite-hermeticity`, with a check that repeats the upload enough times to show the refusal is never lost. If CF6 fails a CI run before then, that run gets no second attempt (OPERATIONS.md §15).
 
 **Pointer:** `engineering-team/reviews/test-suite-hermeticity/9-growing-file-never-arrives-whole.md` (Non-blocking 1). The probe and its logs are in the main checkout's `tmp/review9/` and `tmp/cf18-probe/round2/`, copied from story #9's worktree.
