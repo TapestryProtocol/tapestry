@@ -23,6 +23,7 @@
  *   await readText(text)            a weft's text file, its descriptions and schemas: { name, nodes: Map number → contents,
  *                                   triples: [[[a, b, c], contents]] }, or FibercodeError
  *   await checkText(weftText, text) why `text` isn't the text file the weft names, in words; [] when it is
+ *   writeText(name, entries)        a text file of the weft `name`, from a Map of a node's number to what it says of it
  *   splitBody(text)                 a .weft with its text file after it, as load-weft's body: { text, textFile or null }
  *   isDraft(read)                   whether a weft, read, is meaning, nostr or app from before json, wot and neo4j were split off
  *   await load()                    the files the app carries, each checked against its recorded sha256:
@@ -92,6 +93,9 @@ function write(nodes, triples, weft = null) {
   const marks = ((weft && weft.retired) || []).map((x) => `r ${[x].flat().join(' ')}`);
   return `${[...lines, ...said, ...marks].join('\n')}\n`;
 }
+
+/** A weft's text file, from a Map of a node's number to its entry: tools/fibercode.py's write_text, for nodes alone. */
+const writeText = (name, entries) => `${['fibercode-text 1', `of ${name}`, ...[...entries.keys()].sort((a, b) => a - b).map((n) => `n ${n} ${canon(entries.get(n))}`)].join('\n')}\n`;
 
 function retiredOf({ weft }) {
   const marks = (weft && weft.retired) || [];
@@ -176,4 +180,4 @@ async function load() {
   return { warp, wefts, ...(await weave(warp.text, wefts.map((w) => w.text))) };
 }
 
-module.exports = { DIR, WARP, WEFTS, WEFT_FIRST, SPLIT_OFF, read, readText, checkText, splitBody, write, sha256, weave, retiredOf, absent, compat, isDraft, load, isFibercodeError };
+module.exports = { DIR, WARP, WEFTS, WEFT_FIRST, SPLIT_OFF, read, readText, checkText, splitBody, write, writeText, sha256, weave, retiredOf, absent, compat, isDraft, load, isFibercodeError };

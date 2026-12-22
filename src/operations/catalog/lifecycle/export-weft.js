@@ -43,7 +43,7 @@ module.exports = {
     "Writes one weft back as a canonical .weft file, in `text`, under the name in `file`. It holds the weft's own nodes with their labels, the links the weft was loaded with, and each link made here since that runs between its nodes, the warp's and those of the wefts beneath it. With no `weft` it writes the warp as a .warp file.",
     "A weft unchanged since it was loaded is the same file, byte for byte (`changed` false). One changed here is written with the next version number (`changed` true), as long as the change only adds or relabels. When a node or a link was taken out it is refused not-append-only: a weft's versions never remove anything.",
     'A weft that names a text file comes with it in `textFile`, as it was loaded: a description changed here is not in it.',
-    'Nodes made in the app are in the weft local, so `leftOut` counts the links to them, and to wefts this one does not sit on. With weft local it shows that file as lifecycle export-local would write it, and keeps no version of it; `sharesBlock` and `leftNodes` then say what it could not hold, and are empty for any other. It changes nothing.',
+    'Nodes made in the app are in the weft local, so `leftOut` counts the links to them, and to wefts this one does not sit on. With weft local it shows that file as lifecycle export-local would write it, and keeps no version of it; `sharesBlock`, `leftNodes` and `valuesLeft` then say what it could not hold, and are empty, or not given, for any other. It changes nothing.',
   ].join('\n\n'),
   inputs: {
     weft: { schema: { type: 'string', pattern: '^[a-z][a-z0-9-]{0,62}$' }, required: false, description: "The weft's name, as lifecycle list-wefts gives it. Leave it out for the warp" },

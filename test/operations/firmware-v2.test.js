@@ -60,6 +60,9 @@
  *   FV51 a newer version brings fields to a concept in use: older things stay, and are listed where they don't fit
  *   FV52 a text file gives a thing its fields' values: they are kept as the app keeps its own, and a newer version's are
  *        taken where nobody changed them; one that points at no node beneath, or on a concept, refuses the file
+ *   FV53 a field retired for one other: a person's values move to it, once, listed first; where both have one, both stay
+ *   FV54 a weft that puts another's node in its concept gives it that concept's section, and leaves a person's alone
+ *   FV55 what the things made here say goes in the text file of local and of a tapestry, and comes back where it is loaded
  *   FV21 only the owner loads; an admin sees the list; on firmware v1 both say so
  */
 
@@ -703,6 +706,100 @@ test("FV52 a text file gives a thing its fields' values", () => {
   F.data(b, 'mine');
   const after = jsonOf(b.state(), 'dogs#500008').dog;
   assert(F.data(b, 'two').changesKept === 1 && after.age === 9 && after.breed === 'tapestry:dogs#500015' && F.data(b, 'wire').tight, show([F.data(b, 'two').changesKept, after]));
+});
+
+// The tail is retired for a brush, as a weft's text file says it.
+const BRUSH = grow(FIELDS.replace('weft dogs 1', 'weft dogs 2'), ['500014 {"name":"brush"}'], ['99023 99004 500014', '500014 100003 500002'], ['500013']);
+const goneFor = (...by) => [500013, { retired: { replacedBy: by.map((node) => ({ node })), why: 'A brush says more.' } }];
+
+test("FV53 a person's values move from a retired field to the one that replaces it, listed first", () => {
+  const { state } = seeded();
+  const rex = [500008, { fields: { tail: 'short' } }];
+  const one = v2(state, [load('dogs', dogs(FIELDS, SAYS[0], rex, SAYS[1], SAYS[2])), make('e', 'E', { ...REX, tail: ['long', { curl: 2 }] }), make('both', 'Both', { ...REX, tail: 'old', brush: 'new' }), make('none', 'None', REX),
+    at('beside', 'POST', 'graph/add-to-concept', { node: 'wot#900000', concept: 'dogs#500000', fields: REX })]);
+  F.data(one, 'dogs'); F.data(one, 'none'); F.data(one, 'beside');
+  const held = one.state(); // and one whose section is kept beside it, as another author's is
+  byKey(held, 'wot#900000').props.tapestryOwnSections = JSON.stringify({ dog: { name: 'follows', ...REX, tail: 'mine' } });
+  const [e, both] = ['e', 'both'].map((id) => F.data(one, id).element.tapestryKey);
+  const says = (tail, ...more) => dogs(BRUSH, SAYS[0], [500008, { fields: { tail: 'short' } }], SAYS[1], SAYS[2], ...tail, ...more);
+  const no = v2(held, [load('form', says([[500013, { retired: { replacedBy: [500014] } }]])), load('lost', says([goneFor(500099)])), load('live', dogs(BRUSH, ...SAYS, [500014, { retired: { why: 'No.' } }]))]);
+  for (const id of ['form', 'lost', 'live']) F.refused(no, id, 400, 'wrong-text');
+
+  const a = v2(held, [load('seen', says([goneFor(500014)]), '?dryRun=true'), load('two', says([goneFor(500014)])), wire, out('back', 'dogs')]);
+  const seen = F.data(a, 'seen');
+  const two = F.data(a, 'two');
+  assert(show(seen.moves) === show(two.moves) && show(seen.movesKept) === show(two.movesKept), show([seen.moves, two.moves]));
+  assert(show(two.moves.map((m) => [m.tapestryKey, m.from, m.to, m.value])) === show([[e, 'tail', 'brush', ['long', { curl: 2 }]], ['wot#900000', 'tail', 'brush', 'mine']]) && two.moves[0].name === 'E' && two.moves[0].concept === 'dogs#500000', show(two.moves));
+  assert(two.movesKept.length === 1 && two.movesKept[0].tapestryKey === both, show(two.movesKept));
+  const of = (st, key) => jsonOf(st, key).dog;
+  const after = a.state();
+  assert(show(of(after, e).brush) === show(['long', { curl: 2 }]) && of(after, e).tail === undefined && of(after, e).breed === REX.breed, show(of(after, e)));
+  assert(of(after, both).tail === 'old' && of(after, both).brush === 'new', show(of(after, both)));
+  assert(of(after, 'dogs#500008').tail === 'short' && of(after, 'dogs#500008').brush === undefined, "the file's own value is the file's to change");
+  const own = JSON.parse(byKey(after, 'wot#900000').props.tapestryOwnSections).dog;
+  assert(own.brush === 'mine' && own.tail === undefined, show(own));
+  const told = two.change.changes.filter((c) => c.change === 'field-changed');
+  assert(show(told.slice(0, 2).map((c) => [c.node, c.field, c.was, c.now])) === show([[e, 'tail', ['long', { curl: 2 }], null], [e, 'brush', null, ['long', { curl: 2 }]]]) && told.length === 4 && told[2].property === 'tapestryOwnSections', show(told));
+  assert(F.data(a, 'wire').tight && F.data(a, 'back').changed === false, 'tight, and both files back');
+
+  // Once: a value given the old field since stays, and a version that skips one follows on.
+  const three = (from) => dogs(grow(BRUSH.replace('weft dogs 2', 'weft dogs 3'), ['500015 {"name":"plume"}'], ['99023 99004 500015', '500015 100003 500002'], ['500013', '500014']), SAYS[0], rex, SAYS[1], SAYS[2], goneFor(500014), [500014, { retired: { replacedBy: from.map((node) => ({ node })) } }]);
+  const b = v2(after, [at('again', 'POST', 'graph/update-node', { node: e, concept: 'dogs#500000', fields: { tail: 'back' }, tolerate: true }), load('three', three([500015]))]);
+  F.data(b, 'again'); F.data(b, 'three');
+  assert(of(b.state(), e).tail === 'back' && show(of(b.state(), e).plume) === show(['long', { curl: 2 }]), show(of(b.state(), e)));
+  const c = v2(held, [load('three', three([500015]))]);
+  assert(F.data(c, 'three').moves.every((m) => m.to === 'plume') && F.data(c, 'three').moves.length === 3, show(F.data(c, 'three').moves));
+  const d = v2(held, [load('none', says([goneFor()]))]);
+  assert(F.data(d, 'none').moves.length === 0 && show(of(d.state(), e).tail) === show(['long', { curl: 2 }]), 'with no replacement nothing moves');
+});
+
+test("FV54 a weft that puts another's node in its concept gives it that concept's section", () => {
+  const { state } = seeded();
+  const cats = `fibercode 1\nweft cats 1\nwarp ${WARP.sha256}\non dogs 1\non meaning 1\nn 1100000 {"name":"Tom"}\nt 500001 99004 100021\nt 500001 99004 1100000\n`;
+  const a = v2(state, [load('dogs', FIELDS), at('mine', 'POST', 'graph/update-node', { node: 'meaning#100021', description: 'Mine.' }), load('cats', cats), wire]);
+  F.data(a, 'dogs'); F.data(a, 'cats');
+  const json = jsonOf(a.state(), 'meaning#100021');
+  assert(json.dog && json.dog.name === 'tapestry' && json.word.wordTypes.includes('dog') && json.graphType && json.conceptHeader.oKeys.singular === 'tapestry', show(json));
+  assert(F.data(a, 'wire').tight, 'tight');
+});
+
+test("FV55 what the things made here say is in the text file of local and of a tapestry", async () => {
+  const { state } = seeded();
+  const base = v2(state, [load('dogs', dogs(FIELDS, ...SAYS)), make('e', 'E', { ...REX, age: 3, tail: 'long', description: 'My dog.' }), make('f', 'F', { ...REX, tail: 1.5 })]);
+  F.data(base, 'dogs');
+  const [e, f] = ['e', 'f'].map((id) => F.data(base, id).element.tapestryKey);
+  const s = v2(base.state(), [at('friend', 'POST', 'graph/update-node', { node: e, concept: 'dogs#500000', fields: { likes: [`tapestry:${f}`, 'tapestry:dogs#500008', 'tapestry:wot#900000', 'tapestry:99004'] } }), local('one'), local('again'), out('seen', 'local')]);
+  F.data(s, 'friend');
+  const one = F.data(s, 'one');
+  const said = (await fibercode.readText(one.textFile.text)).nodes;
+  const n = (k) => Number(k.slice(6));
+  assert(show(said.get(n(e))) === show({ description: 'My dog.', fields: { age: 3, breed: { node: 500009 }, likes: [{ node: n(f) }, { node: 500008 }, { node: 900000 }, { node: 99004 }], tail: 'long' } }), show(said.get(n(e))));
+  assert(show(one.valuesLeft.map((v) => [v.key, v.field])) === show([[f, 'tail']]) && said.get(n(f)).fields.breed.node === 500009, show(one.valuesLeft));
+  assert(/^on wot 1$/m.test(one.text) && one.textFile.file === 'local-1.text' && (await fibercode.checkText(one.text, one.textFile.text)).length === 0, one.text.slice(0, 500));
+  assert(F.data(s, 'again').changed === false && F.data(s, 'again').textFile.text === one.textFile.text && F.data(s, 'seen').textFile.text === one.textFile.text, 'the same again');
+
+  const fresh = v2(state, [load('dogs', dogs(FIELDS, ...SAYS)), load('local', one.text + one.textFile.text), out('back', 'local'), wire]);
+  F.data(fresh, 'dogs'); F.data(fresh, 'local');
+  assert(show(Object.entries(jsonOf(fresh.state(), e).dog).sort()) === show(Object.entries(jsonOf(s.state(), e).dog).sort()), show([jsonOf(fresh.state(), e).dog, jsonOf(s.state(), e).dog]));
+  assert(F.data(fresh, 'back').changed === false && F.data(fresh, 'back').textFile.text === one.textFile.text && F.data(fresh, 'wire').tight, 'byte for byte, and tight');
+
+  // Another value is another version, and a value that points at what is gone is left out.
+  const next = v2(s.state(), [at('age', 'POST', 'graph/update-node', { node: e, concept: 'dogs#500000', fields: { age: 4 } }), local('two')]);
+  F.data(next, 'age');
+  assert(F.data(next, 'two').version === 2 && F.data(next, 'two').changed === true, show(F.data(next, 'two').version));
+
+  const lampy = v2(s.state(), [at('lamp', 'POST', 'graph/create-concept', { name: 'lamp' }), tapestry('t', 'Desk')]);
+  const { conceptHeader } = F.data(lampy, 'lamp').concept;
+  const t = F.data(lampy, 't').element.tapestryKey;
+  const made = v2(listing(lampy.state(), t, [conceptHeader]), [at('arco', 'POST', 'graph/create-element', { concept: conceptHeader, name: 'Arco', fields: { colour: 'red', near: `tapestry:${e}` } })]);
+  const arco = F.data(made, 'arco').element.tapestryKey;
+  const x = v2(made.state(), [exportOne('one', t), exportOne('again', t)]);
+  const desk = F.data(x, 'one');
+  assert(show((await fibercode.readText(desk.textFile.text)).nodes.get(n(arco))) === show({ fields: { colour: 'red' } }) && show(desk.valuesLeft.map((v) => [v.key, v.field])) === show([[arco, 'near']]), show([desk.textFile, desk.valuesLeft]));
+  assert(F.data(x, 'again').changed === false && F.data(x, 'again').textFile.text === desk.textFile.text, 'the same again');
+  const y = v2(state, [load('desk', desk.text + desk.textFile.text), wire]);
+  F.data(y, 'desk');
+  assert(jsonOf(y.state(), arco.replace('local#', 'desk#')).lamp.colour === 'red' && F.data(y, 'wire').tight, 'and it loads elsewhere');
 });
 
 const out = (id, weft, caller) => at(id, 'GET', `lifecycle/export-weft${weft ? `?weft=${weft}` : ''}`, null, caller);

@@ -25,7 +25,7 @@ module.exports = {
   description: [
     "Writes the concepts a tapestry lists, with their core nodes, sets, properties and elements, as a canonical .weft file in `text`, named by the tapestry's slug. Each node keeps its number in the weft local, so local#10000000 here is weft-test#10000000 in a graph that loads weft-test.weft. The tapestry's own node is not in the file: the weft is the tapestry. One that lists no concept is a file with no node.",
     "It is kept as a version: the first is 1, and each later one that differs is the next. Asked again with nothing changed, it answers the version it kept, byte for byte, and records nothing. When a node or a link of the last version was taken out since, or a concept was taken off the tapestry's list, it is refused not-append-only: a weft's versions never remove anything.",
-    "What the file can't hold is told, never dropped in silence. `outside` names what was made here and its nodes link to, and the tapestry doesn't hold; those links are not in the file. `elsewhere` names the concepts it lists that are in another weft the file doesn't sit on, and `missing` what it lists that the graph doesn't hold. `leftOut`, `leftNodes` and `sharesBlock` are as for lifecycle export-local.",
+    "What the file can't hold is told, never dropped in silence. `outside` names what was made here and its nodes link to, and the tapestry doesn't hold; those links are not in the file. `elsewhere` names the concepts it lists that are in another weft the file doesn't sit on, and `missing` what it lists that the graph doesn't hold. `leftOut`, `leftNodes`, `sharesBlock`, `valuesLeft` and the text file in `textFile` are as for lifecycle export-local.",
   ].join('\n\n'),
   inputs: { tapestry: keyInput("The tapestry's tapestryKey, as lifecycle list-wefts gives it under `tapestries`") },
   result: {
@@ -57,7 +57,7 @@ module.exports = {
         if (!(await W.warpOf(read))) throw refusal(NO_WARP.code, 'The graph holds no firmware v2. lifecycle seed-warp writes it into an empty graph.');
         const now = await T.tapestryNow(read, await W.loadedWefts(read), inputs.tapestry);
         const change = now.changed
-          ? await W.recordTapestry(tx, { tapestry: inputs.tapestry, name: now.weft.name, version: now.weft.version, sha256: sha256(now.text), text: now.text, nodes: now.nodes.size, was: now.was }, { at: new Date().toISOString(), caller: context && context.caller, operation: 'lifecycle export-tapestry' })
+          ? await W.recordTapestry(tx, { tapestry: inputs.tapestry, name: now.weft.name, version: now.weft.version, sha256: sha256(now.text), text: now.text, textFile: now.textFile, nodes: now.nodes.size, was: now.was }, { at: new Date().toISOString(), caller: context && context.caller, operation: 'lifecycle export-tapestry' })
           : null;
         return { ...answerOf(now), outside: now.outside, elsewhere: now.elsewhere, missing: now.missing, change };
       });

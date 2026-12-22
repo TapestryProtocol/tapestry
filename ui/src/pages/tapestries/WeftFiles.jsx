@@ -87,6 +87,13 @@ function Preview({ of }) {
       {of.relabelled ? <p>It gives {count(of.relabelled, 'node')} you have a new name or other label.</p> : null}
       {of.changesKept ? <p>You changed the name or description of {count(of.changesKept, 'node')} that this version changes too. Yours {of.changesKept === 1 ? 'stays' : 'stay'}.</p> : null}
       {of.retired && of.retired.length ? <p>It retires {some(of.retired.map((n) => n.name || n.tapestryKey))}. {of.retired.length === 1 ? 'It stays' : 'They stay'} in your graph with everything that uses {of.retired.length === 1 ? 'it' : 'them'}, and won&apos;t be offered as a field for new things.</p> : null}
+      {of.moves && of.moves.length ? (
+        <>
+          <p>{count(of.moves.length, 'value')} you gave a retired field would move to the field that replaces it:</p>
+          <ul className="tsm-moves">{of.moves.map((m) => <li key={`${m.tapestryKey} ${m.concept} ${m.from}`}>{m.name || m.tapestryKey}: <strong>{typeof m.value === 'string' ? m.value : JSON.stringify(m.value)}</strong>, from {m.from} to {m.to}</li>)}</ul>
+        </>
+      ) : null}
+      {of.movesKept && of.movesKept.length ? <p>{some(of.movesKept.map((m) => `${m.name || m.tapestryKey} (${m.from} and ${m.to})`))} already {of.movesKept.length === 1 ? 'has' : 'have'} a value in the new field too. Both stay as they are.</p> : null}
       {of.linksRetired ? <p>It takes out {count(of.linksRetired, 'link')} of its own that no longer {of.linksRetired === 1 ? 'holds' : 'hold'}.</p> : null}
       {of.linksKept ? <p>It also retires {count(of.linksKept, 'link')} that {of.linksKept === 1 ? 'was' : 'were'} made or changed here. {of.linksKept === 1 ? 'It stays' : 'They stay'}.</p> : null}
       {of.skipped ? <p>It leaves out {count(of.skipped, 'new link')} to things you deleted here.</p> : null}
@@ -182,6 +189,8 @@ function told(d) {
       d.outside && !d.nodes ? 'The tapestry holds nothing made here, so the file has no nodes.' : '',
       d.outside && d.outside.length ? `Its nodes link to ${some(d.outside.map((n) => n.name))}, made here too but not in this tapestry, so the file doesn't have those links.` : '',
       d.elsewhere && d.elsewhere.length ? `Not in the file, since another weft has it: ${some(d.elsewhere.map((c) => `${c.name} (${c.weft})`))}.` : '',
+      d.valuesLeft && d.valuesLeft.length ? `${count(d.valuesLeft.length, 'value')} left out: ${some(d.valuesLeft.map((v) => `${v.field} of ${v.name}, since ${v.why}`))}.` : '',
+      d.textFile ? `What its things say is in ${d.textFile.file}. Choose both files together to load it.` : '',
       d.missing && d.missing.length ? `It lists what the graph doesn't hold: ${some(d.missing)}.` : '',
     ].filter(Boolean).map((s) => ` ${s}`).join('');
     return `${d.changed ? `Exported ${d.file}, and kept as version ${d.version}.` : `Exported ${d.file}: nothing was made or changed since, so it is the same file.`}${links}${more}`;

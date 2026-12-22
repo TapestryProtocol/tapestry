@@ -15,6 +15,7 @@
  *                               thing's key to its fields' values, from a text file. Each goes into the section of every
  *                               concept it is in whose schema has the field, and with none, where its description goes;
  *                               homeless is true for a node that has values and isn't a thing in a concept
+ *   conceptsIn(woven)           which concepts each node is in, by key
  *   nameOf(contents)            what the app calls a node: its name, or its sym where the file gives it no name, as fibercode's
  *                               ops weft does for the blanks of an operation; null with neither
  *   CONTENTS                    the node properties that hold a node's contents, word for word
@@ -219,4 +220,7 @@ function buildTarget({ woven, ta, held = new Map(), only = null, described = new
   return { nodes: out, links: triples.map(({ a, b, c, weft }) => ({ from: a, by: b, type: alias(b), to: c, weft })) };
 }
 
-module.exports = { CONTENTS, NUMBERS: N, nameOf, buildTarget };
+/** Map(a node's key → the Set of the concepts it is in), for woven. */
+const conceptsIn = ({ nodes, triples }) => shape(new Map(nodes.map((n) => [n.key, n.contents])), triples).conceptsOf;
+
+module.exports = { CONTENTS, NUMBERS: N, nameOf, conceptsIn, buildTarget };

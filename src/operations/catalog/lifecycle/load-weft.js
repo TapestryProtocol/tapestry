@@ -14,6 +14,13 @@ const { refusal } = require('../../refusal');
 const NOT_V2 = Object.freeze({ code: 'not-v2', status: 409, when: 'The instance is not set to run firmware v2 (TAPESTRY_FIRMWARE=v2)' });
 const count = (n, one) => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`;
 const LANES = 8; // nodes whose cache is built at once: one at a time, Stem's 1,425 took most of a minute
+const MOVE = {
+  type: 'object',
+  properties: {
+    tapestryKey: { type: 'string', description: "The thing's tapestryKey" }, name: { type: 'string', nullable: true, description: 'Its name' }, concept: { type: 'string', description: "The concept's tapestryKey" },
+    from: { type: 'string', description: 'The retired field; one inside another as outer.inner' }, to: { type: 'string', description: 'The field that replaces it' }, value: { description: 'The value' },
+  },
+};
 const int = (description) => ({ type: 'integer', description });
 
 module.exports = {
@@ -25,8 +32,9 @@ module.exports = {
   description: [
     "The body is a .weft file (fibercode), sent as application/octet-stream. Its nodes and links are written in one transaction, beside the warp and the wefts already loaded: a node's tapestryKey is the weft's name and its number (dogs#100000), and a link's type is the alias of the triple's middle node. Nothing is signed or sent to any relay.",
     "It is refused when it isn't canonical fibercode, is woven onto another warp, sits on a weft that isn't loaded or is older than it needs, shares numbers with a weft beneath it, or names something nothing defines. A newer version of a loaded weft updates it in place, and must keep every node and triple: what is new is added, a name or description it changes is changed here unless someone edited it here, and what was deleted here isn't put back.",
-    "A weft that names a text file, its descriptions and schemas, is sent with it: the .weft and then the .text, one after the other in the body. The text file is checked against the hash the weft names and kept with it, and each description is written onto its node. Its schemas are kept, and not used yet.",
+    "A weft that names a text file, its descriptions and schemas, is sent with it: the .weft and then the .text, one after the other in the body. The text file is checked against the hash the weft names and kept with it, and each description is written onto its node. Each field's schema and what each concept requires become the concept's JSON schema, and a thing's own fields go onto it; what was here before and doesn't fit stays, and graph list-misfits names it.",
     "What a newer version marks retired is never deleted from under you. A retired node stays, with everything that links to it, and is marked `retired`, so it is no longer offered as a field for new things. A link it retires is taken out, unless someone here made or changed it. In a graph that never held the weft, its retired nodes aren't written.",
+    "Where its text file says which one field takes a retired field's place, the values you gave the old field move to the new one, once, as they are. `moves` lists each of them, in the preview too. A thing that has a value in the new field already keeps both (`movesKept`).",
     'With dryRun it answers what the load would add and, in `brokenEnds`, each new broken end the firmware\'s rules R1 to R11 would find over the whole graph, and changes nothing. A load that would add a broken end is refused broken-end, unless acceptBroken is true, when it is kept and shows under rules check-wire.',
     'From a shell inside the instance: `tapestry lifecycle load-weft --dryRun < dogs.weft` previews, and `tapestry lifecycle load-weft < dogs.weft` loads. With a text file: `cat dogs.weft dogs.text | tapestry lifecycle load-weft`.',
   ].join('\n\n'),
@@ -39,7 +47,7 @@ module.exports = {
     description: 'What was loaded, or would be',
     schema: {
       type: 'object',
-      required: ['dryRun', 'weft', 'was', 'nodes', 'triples', 'relabelled', 'described', 'changesKept', 'already', 'skipped', 'retired', 'linksRetired', 'linksKept', 'tight', 'brokenEnds', 'existing', 'graph', 'note'],
+      required: ['dryRun', 'weft', 'was', 'nodes', 'triples', 'relabelled', 'described', 'changesKept', 'moves', 'movesKept', 'already', 'skipped', 'retired', 'linksRetired', 'linksKept', 'tight', 'brokenEnds', 'existing', 'graph', 'note'],
       properties: {
         dryRun: { type: 'boolean', description: 'Whether this is a preview' },
         weft: {
@@ -55,6 +63,8 @@ module.exports = {
         relabelled: int('Nodes here already that take a new name or other label from this version'),
         described: int('Nodes that get a description from its text file, new ones and ones here already'),
         changesKept: int('Nodes that keep a name or description someone changed here, where this version has another'),
+        moves: { type: 'array', description: 'Each value given here to a field this version retires, which moves to the field that replaces it', items: MOVE },
+        movesKept: { type: 'array', description: 'Each such value that stays, because the thing has one in the new field too', items: MOVE },
         already: int('Links of the weft the graph holds already, left as they are'),
         skipped: int('Links of a newer version left out, because what they link to was deleted here'),
         retired: { type: 'array', description: 'Each node here that this version newly retires: it stays, marked', items: { type: 'object', properties: { tapestryKey: { type: 'string' }, name: { type: 'string', nullable: true } } } },
@@ -79,6 +89,7 @@ module.exports = {
     const graph = require('../../graph');
     const CW = require('../../checkwire');
     await F.ensure((cypher, params) => graph.read(cypher, params));
+    const shown = (list) => list.map(({ beside, ...m }) => m);
     const answer = (p, more) => {
       const tight = !p.foreseen.brokenEnds.length;
       const { name, version, beneath } = p.weft;
@@ -86,11 +97,11 @@ module.exports = {
       return {
         weft: { name, version, sha256: p.sha256, beneath: beneath.map(([n, least]) => ({ name: n, least })) },
         was: p.was ? p.was.version : null,
-        nodes: p.target.nodes.length, triples: p.target.links.length, relabelled: p.relabelled, described: p.described, changesKept: p.changesKept, already: p.already,
+        nodes: p.target.nodes.length, triples: p.target.links.length, relabelled: p.relabelled, described: p.described, changesKept: p.changesKept, moves: shown(p.moves), movesKept: shown(p.movesKept), already: p.already,
         skipped: p.skipped, retired: p.retired, linksRetired: p.links.out.length, linksKept: p.links.kept,
         tight, brokenEnds: p.foreseen.brokenEnds, existing: p.foreseen.existing, graph: { nodes: p.foreseen.nodes, triples: p.foreseen.triples },
         ...more,
-        note: `${name} ${version} ${more.dryRun ? 'would add' : 'added'} ${count(p.target.nodes.length, 'node')} and ${count(p.target.links.length, 'link')}, with ${ends}.${p.retired.length ? ` It retires ${count(p.retired.length, 'node')}, which ${p.retired.length === 1 ? 'stays' : 'stay'} here, marked.` : ''}`,
+        note: `${name} ${version} ${more.dryRun ? 'would add' : 'added'} ${count(p.target.nodes.length, 'node')} and ${count(p.target.links.length, 'link')}, with ${ends}.${p.retired.length ? ` It retires ${count(p.retired.length, 'node')}, which ${p.retired.length === 1 ? 'stays' : 'stay'} here, marked.` : ''}${p.moves.length ? ` ${count(p.moves.length, 'value')} of a retired field ${more.dryRun ? 'would move' : 'moved'} to the field that replaces it.` : ''}`,
       };
     };
     if (inputs.dryRun === true) return answer(await X.planLoad((cypher, params) => graph.read(cypher, params), text), { dryRun: true, change: null });
@@ -115,9 +126,14 @@ module.exports = {
         const { name, version } = p.weft;
         const sums = (await W.records(read)).filter((r) => r.name === name).map((r) => r.sha256);
         await W.refresh(tx, p.changes);
+        if (p.moves.length) await require('../graph/_fields').mapNodes(tx, [...new Set(p.moves.map((m) => m.tapestryKey))]); // the copies of a marked field
         await W.retire(tx, { marks: p.marks, links: p.links.out, sums });
         const more = [
           ...(p.changes.length ? [{ change: 'nodes-renewed', nodes: p.changes.map((c) => c.key), count: p.changes.length }] : []),
+          ...p.moves.flatMap((m) => {
+            const of = { change: 'field-changed', node: m.tapestryKey, concept: m.concept, ...(m.beside ? { property: 'tapestryOwnSections' } : {}) };
+            return [{ ...of, field: m.from, was: m.value, now: null }, { ...of, field: m.to, was: null, now: m.value }];
+          }),
           ...(p.retired.length ? [{ change: 'nodes-retired', nodes: p.retired.map((n) => n.tapestryKey), count: p.retired.length }] : []),
           ...p.links.out.map(({ from, type, to }) => ({ change: 'relationship-removed', type, from, to })),
         ];

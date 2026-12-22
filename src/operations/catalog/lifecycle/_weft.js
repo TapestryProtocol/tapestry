@@ -5,7 +5,7 @@
  *
  *   textOf(body)           the uploaded file's text, refused when it isn't UTF-8
  *   planLoad(read, body)   everything judged and nothing written, read through `read`: { weft, sha256, was, target, sums,
- *                          textFile, described, changes, changesKept, relabelled, already, skipped, retired, marks, links, watch, foreseen, text }. The weft is read strictly,
+ *                          textFile, described, changes, moves, movesKept, changesKept, relabelled, already, skipped, retired, marks, links, watch, foreseen, text }. The weft is read strictly,
  *                          then woven by fibercode's own weaver with the warp and every weft the graph has loaded, then set against the graph as it is
  *                          now. target holds only what isn't there yet. Each refusal below is thrown from here
  *   REFUSALS               those refusals, for the declaration
@@ -18,6 +18,9 @@
  *
  * The text file may give a thing its fields' values too, under the key fields (ADR fibercode-v2/0009). A value that points
  * at a node is {"node": <number>} there, and tapestry:<key> on the thing.
+ *
+ * It may say why a node was retired and what replaces it, under the key retired. Where a field has one replacement, a
+ * person's value under it moves there, listed in moves, and stays where the new field has one (_replaced.js).
  *
  * A newer version of a weft already loaded adds its new nodes and links to the ones here. A label or a description it
  * changes is changed here too, unless someone edited it here (_renew.js): that stays, and changesKept counts it. And what was deleted here since isn't put back: a new link to it is left out
@@ -127,19 +130,24 @@ async function readWeft(text, warp, loaded, made) {
   return { file, was };
 }
 
-/** Its text file, judged against it: { described: Map(key → description), schemas: Map(key → schema), values: Map(key → fields) }. */
+/**
+ * Its text file, judged against it: { described: Map(key → description), schemas: Map(key → schema), values: Map(key →
+ * fields), replaced: Map(a retired node's key → the numbers of what replaces it) }.
+ */
 async function saidBy(name, text, textFile, file) {
   const fibercode = require('../../../firmware/v2/fibercode');
   if (!textFile) {
     if (file.weft.text) throw no(NO_TEXT, `${name} ${file.weft.version} comes with a text file, which holds its descriptions. Send both: the .weft, then the .text.`);
-    return { described: new Map(), schemas: new Map(), values: new Map() };
+    return { described: new Map(), schemas: new Map(), values: new Map(), replaced: new Map() };
   }
   const why = await orRefuse(() => fibercode.checkText(text, textFile), WRONG_TEXT, "Its text file isn't canonical");
   if (why.length) throw no(WRONG_TEXT, `The text file doesn't belong to this ${name}: ${why.join('; ')}.`);
   const out = new Map();
   const schemas = new Map();
   const values = new Map();
-  for (const [n, { description, schema, fields }] of (await fibercode.readText(textFile)).nodes) {
+  const replaced = new Map();
+  const gone = fibercode.retiredOf(file).nodes;
+  for (const [n, { description, schema, fields, retired }] of (await fibercode.readText(textFile)).nodes) {
     if (schema !== undefined) {
       if (schema === null || typeof schema !== 'object' || Array.isArray(schema)) throw no(WRONG_TEXT, `Its text file gives node ${n} a schema that isn't an object.`);
       schemas.set(`${name}#${n}`, schema);
@@ -150,11 +158,17 @@ async function saidBy(name, text, textFile, file) {
       if (said.length) throw no(WRONG_TEXT, `Its text file gives node ${n} ${said.join(' and ')} among its fields. A name and a slug are the node's own, in the .weft, and a description has its own key.`);
       values.set(`${name}#${n}`, fields);
     }
+    if (retired !== undefined) {
+      const by = retired !== null && typeof retired === 'object' && !Array.isArray(retired) ? retired.replacedBy || [] : null;
+      if (!Array.isArray(by) || !by.every((x) => x && typeof x === 'object' && Object.keys(x).join() === 'node' && Number.isSafeInteger(x.node))) throw no(WRONG_TEXT, `Its text file says of node ${n} that it is retired, and not in the form {"why":"…","replacedBy":[{"node":<number>}]}.`);
+      if (!gone.has(n)) throw no(WRONG_TEXT, `Its text file says node ${n} is retired, and the .weft has no r line for it.`);
+      replaced.set(`${name}#${n}`, by.map((x) => x.node));
+    }
     if (description === undefined) continue;
     if (typeof description !== 'string' || !description.trim() || description.length > MAX_DESCRIPTION) throw no(WRONG_TEXT, `Its text file gives node ${n} a description that isn't words, up to ${MAX_DESCRIPTION} characters.`);
     out.set(`${name}#${n}`, description.trim());
   }
-  return { described: out, schemas, values };
+  return { described: out, schemas, values, replaced };
 }
 
 /** The key of a number a weft's file uses: the warp's, its own, or that of the one weft beneath it that has it; else null. */
@@ -267,7 +281,7 @@ async function planLoad(read, body) {
   const loaded = new Map((await W.loadedWefts(read)).map((w) => [w.name, w]));
   const { file, was } = await readWeft(text, warp, loaded, [...(await W.tapestryWefts(read)).values()]);
   const { name } = file.weft;
-  const { described, schemas, values } = await saidBy(name, text, textFile, file);
+  const { described, schemas, values, replaced } = await saidBy(name, text, textFile, file);
 
   // What it adds to the whole concept graph: the weave with it, less the weave as it is.
   const now = [...loaded.values()].map((w) => w.text);
@@ -287,6 +301,11 @@ async function planLoad(read, body) {
   const retiredIn = (f) => [...fibercode.retiredOf(f).nodes].map((n) => [`${f.weft.name}#${n}`, `${f.weft.name} ${f.weft.version}`]);
   const marks = new Map([...files.values()].flatMap(retiredIn));
   const older = was ? await fibercode.read(was.text) : null;
+  const byKeys = (list, its) => new Map([...list].map(([k, by]) => [k, by.map((n) => keyIn(files, its, n))]));
+  const inPlaceOf = byKeys(replaced, file);
+  const exists = new Set([...woven.nodes.map((n) => n.key), ...marks.keys()]);
+  const lost = [...inPlaceOf].filter(([, by]) => !by.every((k) => exists.has(k))).map(([k]) => k);
+  if (lost.length) throw no(WRONG_TEXT, `Its text file replaces ${some(lost)} by a node that is in neither ${name} nor what it sits on.`);
   const once = new Set([...marks.keys(), ...(older ? retiredIn(older).map(([key]) => key) : [])]);
   const back = [...added].filter((k) => once.has(k));
   for (const { key } of back.length ? await read(HELD, { keys: back }) : []) added.delete(key);
@@ -318,16 +337,18 @@ async function planLoad(read, body) {
   if (nameless.length) throw no(BAD_WEFT, `${name} draws links of the type ${some(nameless.map((k) => `${k} (${nameOf(contents.get(k))})`))}, which has no alias, so the link has no name in the graph.`);
 
   const address = new Map((await read(ADDRESSES, { headers: `39998:${ta}:`, items: `39999:${ta}:` })).map((r) => [r.key, r.uuid]));
-  const { buildTarget, NUMBERS } = require('../../../firmware/v2/target');
+  const { buildTarget, conceptsIn, NUMBERS } = require('../../../firmware/v2/target');
   // A concept's slug and key are those it was first loaded with, whatever it is named since.
   const named = new Map();
   for (const r of await W.records(read)) for (const [n, c] of (await fibercode.read(r.text)).nodes) if (!named.has(`${r.name}#${n}`)) named.set(`${r.name}#${n}`, c);
   // A weft may add a field to a concept of another, so each concept's schema is put together from every file's.
   const texts = [];
+  let replacedBefore = new Map();
   for (const w of loaded.values()) {
     if (!w.textFile) continue;
     const its = w.name === name ? older : files.get(w.name);
     const says = await saidBy(w.name, w.text, w.textFile, its);
+    if (w.name === name) replacedBefore = byKeys(says.replaced, its);
     texts.push([w.name, { ...says, values: valuesOf(says, { files, file: its }) }]);
   }
   const join = (list) => ({ described: new Map(list.flatMap(([, x]) => [...x.described])), schemas: new Map(list.flatMap(([, x]) => [...x.schemas])), values: new Map(list.flatMap(([, x]) => [...x.values])) });
@@ -340,6 +361,12 @@ async function planLoad(read, body) {
   // What it says of this weft's nodes here already, against what the version before said.
   let renewed = { changes: [], kept: 0 };
   const kept = new Set([...(was ? woven.nodes.filter((n) => n.weft === name).map((n) => n.key) : []), ...triples.filter((t) => t.b === NUMBERS.MEMBER).map((t) => t.c)].filter((k) => had.has(k)));
+  // And of any other's node it puts in one more concept, which asks each of its elements for a section.
+  const [wasIn, nowIn] = [conceptsIn(before), conceptsIn(woven)];
+  for (const [k, concepts] of nowIn) {
+    const those = wasIn.get(k);
+    if (those && !kept.has(k) && concepts.size > those.size && [...those].every((c) => concepts.has(c))) kept.add(k);
+  }
   if (kept.size) {
     const alike = woven.nodes.map((n) => {
       const { alias } = had.get(n.key) || {};
@@ -350,6 +377,12 @@ async function planLoad(read, body) {
     judgeValues(after);
     renewed = await require('./_renew').changesOf(read, { before: build(before, kept, wasSaid), after });
   }
+
+  // A person's values under a field it retires, where another takes its place.
+  const R = require('./_replaced');
+  const pairs = older ? R.replacements({ now: inPlaceOf, before: replacedBefore, marks, file, older, keyOf: (n) => keyIn(files, file, n) }) : [];
+  const filed = (key, field) => [wasSaid, nowSaid].map((s) => s.values.get(key)).filter((v) => v && Object.hasOwn(v, field)).map((v) => v[field]);
+  const { moves, stay, changes } = pairs.length ? await R.movesOf(read, { pairs, changes: renewed.changes, filed }) : { moves: [], stay: [], changes: renewed.changes };
 
   // The check wire's verdict on the whole graph with it, before anything is written.
   const watch = await CW.begin(read, { as: 'enforce' });
@@ -362,7 +395,7 @@ async function planLoad(read, body) {
   const retired = mine.length ? await read(RETIRING, { keys: mine }) : [];
   const sha256 = fibercode.sha256(text);
   return {
-    weft: file.weft, sha256, was, text, textFile, skipped, changes: renewed.changes, changesKept: renewed.kept,
+    weft: file.weft, sha256, was, text, textFile, skipped, changes, moves, movesKept: stay, changesKept: renewed.kept,
     relabelled: renewed.changes.filter((c) => c.named).length,
     described: target.nodes.filter((n) => n.says).length + renewed.changes.filter((c) => c.described).length, retired, marks, links, watch, foreseen,
     already: triples.length - fresh.length,
@@ -371,4 +404,4 @@ async function planLoad(read, body) {
   };
 }
 
-module.exports = { MAX_NODES, MAX_BYTES, REFUSALS, textOf, planLoad };
+module.exports = { MAX_NODES, MAX_BYTES, MAX_DESCRIPTION, REFUSALS, textOf, planLoad };

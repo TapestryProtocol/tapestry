@@ -21,5 +21,5 @@ A node line of a weft holds labels, and its text file held a description and a s
 ## Consequences
 
 - A loader without this ignores the key.
-- An export gives the text file back as it was loaded. The exports of `local` and of a tapestry still hold no values.
+- An export gives the text file back as it was loaded. The exports of `local` and of a tapestry write values since ADR 0010.
 - **Firmware reinstall required?** No.

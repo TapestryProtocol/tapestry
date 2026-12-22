@@ -21,7 +21,7 @@
  *                                     version, sha256, text, textFile, at }]
  *   recordTapestry(tx, t, entry)     the change entry of a tapestry's export, which keeps its file: t as recordWeft's, and
  *                                     tapestry, its node's key. No weft is loaded by it: its nodes are local's
- *   tapestryWefts(read)               Map(a tapestry's key → its last export: { tapestry, name, version, sha256, text, at })
+ *   tapestryWefts(read)               Map(a tapestry's key → its last export: { tapestry, name, version, sha256, text, textFile, at })
  *   warpOf(read)                      the sha256 of the warp the graph was seeded from, or null
  *   countByWeft(read, { retired })    Map(weft's name, or null for the warp → how many of its nodes the graph holds), with
  *                                     retired only those marked so
@@ -126,7 +126,7 @@ function partsOf(key) {
 }
 
 const recordWeft = (tx, w, entry) => keepFile(tx, w, entry, "c.weftName = $name, c.weftVersion = $version, c.weftSha256 = $sha256, c.weftText = $text, c.weftTextFile = $textFile");
-const recordTapestry = (tx, w, entry) => keepFile(tx, { ...w, change: 'weft-exported' }, entry, "c.sliceOf = $tapestry, c.sliceName = $name, c.sliceVersion = $version, c.sliceSha256 = $sha256, c.sliceText = $text");
+const recordTapestry = (tx, w, entry) => keepFile(tx, { ...w, change: 'weft-exported' }, entry, "c.sliceOf = $tapestry, c.sliceName = $name, c.sliceVersion = $version, c.sliceSha256 = $sha256, c.sliceText = $text, c.sliceTextFile = $textFile");
 
 async function keepFile(tx, { name, version, sha256, text, textFile = null, nodes, was = null, tapestry = null, change: what = 'weft-loaded', more = [] }, { at, caller, operation }, set) {
   const change = await require('../../changes').recordChange(tx, {
@@ -135,7 +135,7 @@ async function keepFile(tx, { name, version, sha256, text, textFile = null, node
   const { rows } = await tx.run(
     `MATCH (c:GraphChange {tapestryKey: $id})
      SET ${set}
-     RETURN count(c) AS n`, { id: change.id, ...(tapestry ? { tapestry } : { textFile }), name, version: String(version), sha256, text },
+     RETURN count(c) AS n`, { id: change.id, ...(tapestry ? { tapestry } : {}), textFile, name, version: String(version), sha256, text },
   );
   if (!rows.length || Number(rows[0].n) !== 1) throw new Error(`the record of ${name} was not kept`);
   return change;
@@ -154,7 +154,7 @@ async function loadedWefts(read) {
 }
 
 async function tapestryWefts(read) {
-  const rows = await read('MATCH (c:GraphChange) WHERE c.sliceOf IS NOT NULL RETURN c.sliceOf AS tapestry, c.sliceName AS name, c.sliceVersion AS version, c.sliceSha256 AS sha256, c.sliceText AS text, c.at AS at', {});
+  const rows = await read('MATCH (c:GraphChange) WHERE c.sliceOf IS NOT NULL RETURN c.sliceOf AS tapestry, c.sliceName AS name, c.sliceVersion AS version, c.sliceSha256 AS sha256, c.sliceText AS text, c.sliceTextFile AS textFile, c.at AS at', {});
   const latest = new Map();
   for (const r of rows.map((x) => ({ ...x, version: Number(x.version) }))) if (!latest.has(r.tapestry) || latest.get(r.tapestry).version < r.version) latest.set(r.tapestry, r);
   return latest;

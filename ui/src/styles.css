@@ -7389,6 +7389,11 @@ code { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 0.85em; }
   color: var(--bsp-ink-2, var(--text-secondary, #94a3b8));
 }
 .tsm-status.tsm-error { color: var(--bsp-danger, #fca5a5); }
+.tsm-moves {
+  max-height: 16rem;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
 .tsm-results {
   margin-top: 0.5rem;
 }
