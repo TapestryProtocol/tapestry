@@ -26,6 +26,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createTapestryMcpFactory } from './server.js';
+import { createHttpFirmwareGuard } from './firmware-guard.js';
 import { loadHttpConfig, resolveStorePath } from './http-config.js';
 import { FileOAuthStore, assertOAuthStore } from './oauth/store.js';
 import { FileWriteAuditLog, assertWriteAuditLog, writeAuditFileFor } from './oauth/write-audit.js';
@@ -208,6 +209,7 @@ export async function startHttpServer({
     requireAuth: true,
     writeAudit,
     writeLimiter,
+    firmwareGuard: createHttpFirmwareGuard({ client }),
     onWarning,
     onError,
   });

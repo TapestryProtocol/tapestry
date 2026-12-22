@@ -60,8 +60,8 @@ export const HTTP_DISALLOWED_INPUTS = Object.freeze({
 /** Per-operation inputs refused over HTTP in phase-2 (ADR mcp-server/0008). */
 export const HTTP_PHASE_2_DISALLOWED_INPUTS = Object.freeze({
   ...HTTP_DISALLOWED_INPUTS,
-  'graph update-node': Object.freeze(['acceptBreaking', 'ruling']),
-  'graph add-to-concept': Object.freeze(['ruling']),
+  'graph update-node': Object.freeze(['acceptBreaking', 'tolerate', 'ruling']),
+  'graph add-to-concept': Object.freeze(['tolerate', 'ruling']),
   'graph add-property': Object.freeze(['ruling']),
   'graph update-property': Object.freeze(['ruling']),
 });
