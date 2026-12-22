@@ -1,6 +1,6 @@
 # ADR 0001: The property operations take *word* with its `graphContext` beside it, and refresh the Tapestry LMDB after they write
 
-**Status:** Accepted (owner, 2026-12-22)
+**Status:** Accepted (owner, 2026-12-22), with Amendment 1
 **Date:** 2026-12-22
 **Story:** `engineering-team/stories/word-property-nodes/1-property-operations-accept-word.md`
 **Amends:**
@@ -137,3 +137,24 @@ For the Tester:
 - *graph* and *dog*, whose second section is `word`.
 - What *word*'s JSON Schema says about `graphContext`.
 - Refreshing after the other writes that leave the Tapestry LMDB behind, such as `move-element` and `remove-from-concept`.
+
+## Amendment 1 — what the review found
+
+**Status:** Ratified by the owner on 2026-12-22: "Fix them", to fixing both faults, this amendment and the small wording points.
+
+The review found that Decision 5's list is too short in two cases. In both, the answer said nothing was behind when something was. *word*'s own fix has neither.
+
+What an entry in the Tapestry LMDB says about links settles the list. A node's entry names the sets that hold it. A set's entry also names what it holds, the sets above it and the sets below it.
+
+1. **When the write puts the Properties Set in order,** it also refreshes the *property* concept's superset and every property node of the concept, the primary property included.
+   - "In order" means it labels the set `Set`, links it under the *property* concept's superset, or makes a property that was already there an element of it. A new property joining a set already in order isn't this.
+   - A concept made before story `graph-operations-first-slice` #127 is in this state until its first property write. On david.tapestry.ninja 45 of the 92 concepts have property nodes and such a set. Staging has none (read-only, 2026-12-22).
+   - The order stays as in Decision 5.
+2. **When the write changed none of the list,** the *property* concept's superset is refreshed with the concept's own nodes. So a repeat also retries a refresh of it that failed. `remove-property` made again answers `already-gone` and refreshes nothing, so after it the retry is `set-schema` with the concept's JSON Schema.
+3. **`cacheOutOfDate` speaks for the nodes the call refreshes,** and its description says so. A node an earlier call left behind is named again only by a call that refreshes it.
+4. **The story's second deviation is part of the decision:** the Properties Set is refreshed when it is only labelled or linked, and when a property taken out was in a Properties Set another author wrote.
+5. **`graph-context-kept` gives *word*'s `$schema` when that is what differs,** since `graph describe-concept`'s `schema.document` leaves `$schema` out.
+6. **More known limits,** beside those under Consequences:
+   - Some other set that held a property taken out, or a node in the Properties Set that isn't one of the concept's properties, keeps its entry as it was.
+   - Two writes at the same moment can leave the older JSON in one entry, as `update-node`'s refresh already could. Writes on two concepts now share one node, the *property* concept's superset. The next write that refreshes it puts it right.
+   - On a new concept's first property write, the new nodes' entries give the Properties Set with a null slug, since the sets come last and it has no entry yet.
