@@ -50,6 +50,8 @@ export const PAIR_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const PAIR_CODE_LENGTH = 8;
 export const MAX_PAIR_CODE_ATTEMPTS = 5;
 export const PAIR_CODE_ATTEMPT_WINDOW_MS = 60 * 1000;
+export const DEFAULT_MAX_WEB_PAIR_STARTS = 32;
+export const DEFAULT_MAX_WEB_PAIR_STARTS_PER_CALLER = 4;
 const MAX_PAIR_CODE_ATTEMPT_BUCKETS = 1024;
 export const PAIRING_ISSUER_METHODS = Object.freeze([
   'issuePairingLink',
@@ -650,6 +652,8 @@ export function createPairingService({
   pairLinkTtlSec = DEFAULT_PAIR_LINK_TTL_SEC,
   challengeTtlMs = 5 * 60 * 1000,
   webPairing = false,
+  maxWebPairStarts = DEFAULT_MAX_WEB_PAIR_STARTS,
+  maxWebPairStartsPerCaller = DEFAULT_MAX_WEB_PAIR_STARTS_PER_CALLER,
 }) {
   const pairUrl = `${issuer}/oauth/pair`;
   const pairStartUrl = `${issuer}/oauth/pair/start`;
@@ -660,6 +664,15 @@ export function createPairingService({
   const cookieName = pairCookieName(secureCookie);
   const codeAttempts = new Map();
   const requestCodeAttempts = new Map();
+  // Isolated bounded table for /oauth/pair/start pending challenges so start-page traffic never shares
+  // slots with terminal `tapestry-mcp pair` links in `store._pendingPair`.
+  const pendingWebPairStarts = new Map();
+
+  function prunePendingWebPairStarts(now) {
+    for (const [id, rec] of pendingWebPairStarts) {
+      if (!rec || isExpired(rec.expiresAt, now)) pendingWebPairStarts.delete(id);
+    }
+  }
 
   function pruneCodeAttempts(now) {
     const cutoff = now - PAIR_CODE_ATTEMPT_WINDOW_MS;
@@ -720,7 +733,9 @@ export function createPairingService({
         ok: false,
         status: 400,
         title: 'Invalid pairing link',
-        message: 'Missing pairing token. Run `tapestry-mcp pair` on the machine running the server to create a one-time link.',
+        message: webPairing
+          ? 'Missing pairing token. Open /oauth/pair/start in your browser to create a new one-time pairing link.'
+          : 'Missing pairing token. Run `tapestry-mcp pair` on the machine running the server to create a one-time link.',
       };
     }
     const trimmed = token.trim();
@@ -732,7 +747,9 @@ export function createPairingService({
         ok: false,
         status: 400,
         title: 'Pairing link refused',
-        message: 'This pairing link is invalid, expired, or has already been used. Run `tapestry-mcp pair` on the machine running the server for a new link.',
+        message: webPairing
+          ? 'This pairing link is invalid, expired, or has already been used. Open /oauth/pair/start in your browser to create a new one-time pairing link.'
+          : 'This pairing link is invalid, expired, or has already been used. Run `tapestry-mcp pair` on the machine running the server for a new link.',
       };
     }
     if (rec.used === true) {
@@ -740,7 +757,9 @@ export function createPairingService({
         ok: false,
         status: 400,
         title: 'Pairing link already used',
-        message: 'This pairing link has already been used. If you did not pair a browser with it, run `tapestry-mcp pair list` on the server host and revoke any browser you do not recognize.',
+        message: webPairing
+          ? 'This pairing link has already been used. Open /oauth/pair/start to create a new link, or open /oauth/owner to review your paired browsers and remove any browser you do not recognize.'
+          : 'This pairing link has already been used. If you did not pair a browser with it, run `tapestry-mcp pair list` on the server host and revoke any browser you do not recognize.',
       };
     }
     const now = Date.now();
@@ -749,7 +768,9 @@ export function createPairingService({
         ok: false,
         status: 400,
         title: 'Pairing link expired',
-        message: 'This pairing link has expired. Run `tapestry-mcp pair` on the machine running the server for a new link.',
+        message: webPairing
+          ? 'This pairing link has expired. Open /oauth/pair/start in your browser to create a new one-time pairing link.'
+          : 'This pairing link has expired. Run `tapestry-mcp pair` on the machine running the server for a new link.',
       };
     }
     if (typeof rec.codeHash !== 'string' || !/^[0-9a-f]{64}$/.test(rec.codeHash)) {
@@ -757,7 +778,9 @@ export function createPairingService({
         ok: false,
         status: 400,
         title: 'Pairing link refused',
-        message: 'This pairing link is missing its pairing code hash. Run `tapestry-mcp pair` on the machine running the server for a new link.',
+        message: webPairing
+          ? 'This pairing link is incomplete. Open /oauth/pair/start in your browser to create a new one-time pairing link.'
+          : 'This pairing link is missing its pairing code hash. Run `tapestry-mcp pair` on the machine running the server for a new link.',
       };
     }
 
@@ -855,6 +878,27 @@ export function createPairingService({
       return { ok: false, status: 404, title: 'Not found', message: 'Web pairing is not enabled on this server.' };
     }
     const now = Date.now();
+    prunePendingWebPairStarts(now);
+    const caller = typeof peerKey === 'string' && peerKey ? peerKey : 'default';
+
+    // Cap one caller's share by evicting only that caller's oldest start challenge.
+    const sameCaller = [];
+    for (const [id, rec] of pendingWebPairStarts) {
+      if (rec.peerKey === caller) sameCaller.push(id);
+    }
+    while (sameCaller.length >= maxWebPairStartsPerCaller) {
+      const oldest = sameCaller.shift();
+      if (oldest !== undefined) pendingWebPairStarts.delete(oldest);
+    }
+    if (pendingWebPairStarts.size >= maxWebPairStarts) {
+      return {
+        ok: false,
+        status: 503,
+        title: 'Too many pairing requests waiting',
+        message: 'Too many pairing requests are waiting on this server; try again in a few minutes.',
+      };
+    }
+
     const requestId = randomHex(24);
     const challenge = randomHex(32);
     const csrf = randomHex(24);
@@ -863,26 +907,14 @@ export function createPairingService({
       type: 'web-start',
       requestId,
       tokenId: null,
-      peerKey: typeof peerKey === 'string' && peerKey ? peerKey : 'default',
+      peerKey: caller,
       challenge,
       csrf,
       content: describeWebPairStart({ issuer, instanceOrigin, challenge }),
       createdAt: now,
       expiresAt,
     };
-    try {
-      await store.savePendingPair(requestId, entry);
-    } catch (err) {
-      if (err && err.name === 'StoreFullError') {
-        return {
-          ok: false,
-          status: 503,
-          title: 'Too many pairing requests waiting',
-          message: 'Too many pairing requests are waiting on this server; try again in a few minutes.',
-        };
-      }
-      throw err;
-    }
+    pendingWebPairStarts.set(requestId, entry);
     const maxAgeSec = Math.max(1, Math.ceil((expiresAt - now) / 1000));
     return {
       ok: true,
@@ -903,9 +935,12 @@ export function createPairingService({
     if (!origin || origin !== issuer) {
       return refuseJson('Pairing must be started from this server\'s own pairing page.', 403, 'access_denied');
     }
+    const now = Date.now();
+    prunePendingWebPairStarts(now);
     const requestId = body && typeof body.request_id === 'string' ? body.request_id : '';
-    const entry = requestId ? await store.getPendingPair(requestId) : null;
-    if (!entry || entry.type !== 'web-start') {
+    const entry = requestId ? pendingWebPairStarts.get(requestId) : null;
+    if (!entry || entry.type !== 'web-start' || isExpired(entry.expiresAt, now)) {
+      if (requestId) pendingWebPairStarts.delete(requestId);
       return refuseJson('Pairing start request is unknown, expired, or has already been used.');
     }
     const cookie = parseCookieHeader(request.headers.get('cookie')).get(pairCsrfCookieName(requestId, secureCookie));
@@ -918,11 +953,12 @@ export function createPairingService({
       requireTokenId: false,
     });
     if (!verified.ok) {
-      await store.takePendingPair(requestId);
+      pendingWebPairStarts.delete(requestId);
       return verified;
     }
-    const taken = await store.takePendingPair(requestId);
-    if (!taken || taken.type !== 'web-start') {
+    const taken = pendingWebPairStarts.get(requestId);
+    pendingWebPairStarts.delete(requestId);
+    if (!taken || taken.type !== 'web-start' || isExpired(taken.expiresAt, now)) {
       return refuseJson('Pairing start request is unknown, expired, or has already been used.');
     }
     const label = typeof body.label === 'string' ? body.label : null;
@@ -1010,7 +1046,11 @@ export function createPairingService({
 
     const consumed = await store.consumePairingToken(taken.tokenHash);
     if (!consumed || consumed.reused || isExpired(consumed.record.expiresAt, now)) {
-      return refuseJson('This pairing link is invalid, expired, or has already been used. Run `tapestry-mcp pair` on the server host for a new link.');
+      return refuseJson(
+        webPairing
+          ? 'This pairing link is invalid, expired, or has already been used. Open /oauth/pair/start in your browser to create a new one-time pairing link.'
+          : 'This pairing link is invalid, expired, or has already been used. Run `tapestry-mcp pair` on the server host for a new link.',
+      );
     }
 
     const secret = randomToken(32);
@@ -1030,7 +1070,9 @@ export function createPairingService({
     } catch (err) {
       if (err && err.name === 'StoreFullError') {
         return refuseJson(
-          'This server holds as many paired browsers as it allows; revoke one with `tapestry-mcp pair revoke <id>` on the server host.',
+          webPairing
+            ? 'This server holds as many paired browsers as it allows. Open /oauth/owner to remove a paired browser you no longer use, then try again.'
+            : 'This server holds as many paired browsers as it allows; revoke one with `tapestry-mcp pair revoke <id>` on the server host.',
           503,
           'temporarily_unavailable',
         );

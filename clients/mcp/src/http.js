@@ -42,6 +42,9 @@ import { handleMetadataRequest, protectedResourceMetadataUrl } from './oauth/met
 import { createClientRegistry } from './oauth/clients.js';
 import { createConsentManager } from './oauth/consent.js';
 import { createPairingService } from './oauth/pairing.js';
+import { createLiveOwnerView } from './oauth/owner-view.js';
+import { createNostrOwnerAuth } from './oauth/owner-auth.js';
+import { createOwnerPageService } from './oauth/owner-page.js';
 import { createTokenService } from './oauth/tokens.js';
 import { createOAuthRouter } from './oauth/router.js';
 
@@ -278,6 +281,15 @@ export async function startHttpServer({
     challengeTtlMs: httpCfg.challengeTtlSec * 1000,
     webPairing: httpCfg.webPairing,
   });
+  const ownerPage = httpCfg.ownerPage
+    ? createOwnerPageService({
+        ownerView: createLiveOwnerView({ store, writeAudit }),
+        ownerAuth: createNostrOwnerAuth({ allowedPubkeys }),
+        issuer: publicOrigin,
+        instanceOrigin: client.origin,
+        challengeTtlMs: httpCfg.challengeTtlSec * 1000,
+      })
+    : null;
   const tokens = createTokenService({
     store,
     issuer: publicOrigin,
@@ -295,6 +307,7 @@ export async function startHttpServer({
     clients,
     consent,
     pairing,
+    ownerPage,
     tokens,
     limiter: createRateLimiter(httpCfg.rateLimits || undefined),
     toolCount,

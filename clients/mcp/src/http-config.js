@@ -242,6 +242,13 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
     'TAPESTRY_MCP_WRITE_RATE_LIMIT',
     DEFAULT_WRITE_RATE_LIMIT,
   );
+  const webPairing = parseOnOff(env.TAPESTRY_MCP_WEB_PAIRING, 'TAPESTRY_MCP_WEB_PAIRING', false);
+  const ownerPage = parseOnOff(env.TAPESTRY_MCP_OWNER_PAGE, 'TAPESTRY_MCP_OWNER_PAGE', false);
+  if (webPairing && !ownerPage) {
+    throw new Error(
+      'TAPESTRY_MCP_WEB_PAIRING=on requires TAPESTRY_MCP_OWNER_PAGE=on so the owner can view and remove paired browsers without a terminal.',
+    );
+  }
 
   return Object.freeze({
     host,
@@ -260,7 +267,8 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
     challengeTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_CHALLENGE_TTL_SEC, 'TAPESTRY_MCP_CHALLENGE_TTL_SEC', 300),
     pairLinkTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_PAIR_LINK_TTL_SEC, 'TAPESTRY_MCP_PAIR_LINK_TTL_SEC', DEFAULT_PAIR_LINK_TTL_SEC, { max: MAX_PAIR_LINK_TTL_SEC }),
     pairBrowserTtlSec: parsePositiveSeconds(env.TAPESTRY_MCP_PAIR_BROWSER_TTL_SEC, 'TAPESTRY_MCP_PAIR_BROWSER_TTL_SEC', DEFAULT_PAIR_BROWSER_TTL_SEC),
-    webPairing: parseOnOff(env.TAPESTRY_MCP_WEB_PAIRING, 'TAPESTRY_MCP_WEB_PAIRING', false),
+    webPairing,
+    ownerPage,
     allowLoopbackClientMetadata: parseBool(env.TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA, false),
     allowedRedirects,
     rateLimits: parseRateLimits(env.TAPESTRY_MCP_RATE_LIMITS),

@@ -10,7 +10,9 @@ run time. It defines no operations of its own.
   [`mcp-server/0003`](../../engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md),
   [`mcp-server/0006`](../../engineering-team/decisions/mcp-server/0006-browser-pairing-for-http-oauth-consent.md),
   [`mcp-server/0007`](../../engineering-team/decisions/mcp-server/0007-http-writes-phase-1.md),
-  [`mcp-server/0008`](../../engineering-team/decisions/mcp-server/0008-http-writes-phase-2-gate.md)
+  [`mcp-server/0008`](../../engineering-team/decisions/mcp-server/0008-http-writes-phase-2-gate.md),
+  [`mcp-server/0009`](../../engineering-team/decisions/mcp-server/0009-web-pairing-for-hosted-brains.md),
+  [`mcp-server/0010`](../../engineering-team/decisions/mcp-server/0010-owner-management-page.md)
   and [`graph-operations-foundation/0006`](../../engineering-team/decisions/graph-operations-foundation/0006-external-cli-made-from-the-operations-list.md).
 - **Stories:** [`mcp-server` #1](../../engineering-team/stories/mcp-server/1-mcp-server-reads.md),
   [#2](../../engineering-team/stories/mcp-server/2-mcp-server-writes.md),
@@ -84,7 +86,9 @@ agent key the instance's owner has made an admin.
 | `TAPESTRY_MCP_ALLOWED_PUBKEYS` | Comma-separated hex pubkeys or `npub` values allowed to approve NIP-07 consent in HTTP mode; defaults to the instance owner when signed in as owner, required when signed in as admin |
 | `TAPESTRY_MCP_OAUTH_STORE` | Path to the `0600` hash-only OAuth state file (default `<TAPESTRY_HOME>/mcp-oauth.json`) |
 | `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS` | Comma-separated exact redirect URIs clients may use; required in HTTP mode on a public URL that is not loopback. `http://127.0.0.1:*/path` admits that loopback path on any port |
-| `TAPESTRY_MCP_RATE_LIMITS` | Per-caller requests per minute per OAuth route (default `pair=20,register=10,authorize=60,consent=30,token=60,revoke=60`); verified owner credentials use isolated buckets |
+| `TAPESTRY_MCP_RATE_LIMITS` | Per-caller requests per minute per OAuth route (default `pair=20,pair_start=20,owner=30,register=10,authorize=60,consent=30,token=60,revoke=60`); verified owner credentials use isolated buckets |
+| `TAPESTRY_MCP_OWNER_PAGE` | Opt-in web page (`/oauth/owner`) for viewing paired browsers, assistant approvals, and the write record and ending access without a terminal: `off` (default, or unset) or `on` (Proposed ADR `mcp-server/0010`) |
+| `TAPESTRY_MCP_WEB_PAIRING` | Opt-in web pairing start route (`/oauth/pair/start`): `off` (default, or unset) or `on` (requires `TAPESTRY_MCP_OWNER_PAGE=on`; Proposed ADR `mcp-server/0009`). Keep this setting off on a hosted brain until starting a pairing has a proof tied to the real site |
 | `TAPESTRY_MCP_TRUSTED_PROXY` | Optional comma-separated IPv4/IPv6 addresses or CIDRs (min `/8` IPv4, `/24` IPv6; combined cap four `/8` or four `/24` blocks; no empty entries) of a trusted reverse proxy or tunnel whose `TAPESTRY_MCP_CLIENT_IP_HEADER` is read; unset by default, requires `TAPESTRY_MCP_CLIENT_IP_HEADER` |
 | `TAPESTRY_MCP_CLIENT_IP_HEADER` | Optional proxy-set client IP header (`CF-Connecting-IP`, `True-Client-IP`, `Fly-Client-IP`, `Fastly-Client-IP`, `X-Real-IP`, or `X-Forwarded-For`); unset by default, refused on loopback-only servers. `X-Forwarded-For` (and any non-loopback bind) requires `TAPESTRY_MCP_TRUSTED_PROXY`, and the header is ignored on any connection whose socket address is not in `TAPESTRY_MCP_TRUSTED_PROXY` |
 | `TAPESTRY_MCP_MAX_GRANT_AGE_SEC` | Absolute maximum lifetime of a grant across refresh rotations in seconds (default `7776000`, 90 days) |
@@ -130,7 +134,7 @@ node clients/mcp/bin/tapestry-mcp.js pair revoke <browser-id>                 # 
 
 Open the printed one-time link in the owner's browser, enter the pairing code printed beside it (never in the URL), press **Pair this browser**, and sign once with your NIP-07 extension. Treat the whole command output as sensitive — never paste, screenshot, or share both the URL and the pairing code together. `GET` never pairs and never spends the link. A running server honours newly issued links and browser revocations immediately, with no restart, and revoking a browser also revokes every grant and unexchanged code it approved. On plain-HTTP loopback (`http://127.0.0.1:<port>`), cookies are host-scoped rather than port-scoped (RFC 6265 §8.5), so other services on `127.0.0.1` receive `tapestry_mcp_pair` (approval still requires an owner NIP-07 signature); `https://` deployments use `__Host-` with `Secure` and are not affected.
 
-For hosted deployments without terminal access, set `TAPESTRY_MCP_WEB_PAIRING=on` (default `off`, Proposed ADR [`mcp-server/0009`](../../engineering-team/decisions/mcp-server/0009-web-pairing-for-hosted-brains.md)). When enabled, `/oauth/pair/start` lets an allowed owner create a one-time pairing link and 8-character code from a plain-language page without shell access, and the unpaired page links there instead of asking for `tapestry-mcp pair`. Terminal `tapestry-mcp pair` continues working alongside it. When `off`, `/oauth/pair/start` returns `404`.
+For hosted deployments without terminal access, `TAPESTRY_MCP_OWNER_PAGE=on` (default `off`, Proposed ADR [`mcp-server/0010`](../../engineering-team/decisions/mcp-server/0010-owner-management-page.md)) adds `/oauth/owner` so an owner (even from an unpaired browser) can view paired browsers, active approvals, and recent write activity and end access immediately. `TAPESTRY_MCP_WEB_PAIRING=on` (default `off`, requires `TAPESTRY_MCP_OWNER_PAGE=on`, Proposed ADR [`mcp-server/0009`](../../engineering-team/decisions/mcp-server/0009-web-pairing-for-hosted-brains.md)) adds `/oauth/pair/start` so an owner can create a one-time pairing link and 8-character code without shell access while keeping terminal `tapestry-mcp pair` working alongside it; when `off`, `/oauth/pair/start` returns `404`.
 
 ### Grants
 
