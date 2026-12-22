@@ -22,10 +22,12 @@
  *   no node and for the drifted node; the read as an admin, with no sign-in, and as the instance itself; has tag's
  *   description changed by update-node, then the read for it by tapestryKey and by address, and for the graph; an
  *   element made by create-element in nostr relay, and the read for it by its address; authors moved by move-element from
- *   "relationship types for nostr" to "relationship types for core nodes", the read for it, authors moved back with safety
- *   on, the read again; purplepag.es added to dog (its own membership) and taken out of nostr relay by remove-from-concept,
- *   the read for it; two nostr kinds deleted, the read for the graph and for has tag; the reinstall route's dry run;
- *   seed-firmware { take: [has tag] } with safety on; the read for has tag; the reinstall route's dry run again.
+ *   "relationship types for nostr" to "relationship types for core nodes", the read for it and for the set it left,
+ *   authors moved back with safety on, the read again; purplepag.es added to dog (its own membership) and taken out of
+ *   nostr relay by remove-from-concept, the read for it; two nostr kinds deleted, the read for the graph and for has tag;
+ *   the reinstall route's dry run; seed-firmware { take: [has tag] } with safety on; the read for has tag; the reinstall
+ *   route's dry run again; 21 other nostr kinds' descriptions changed by update-node, then the read for the graph and for
+ *   the one whose address sorts last.
  *
  *   FR1   the catalog holds lifecycle firmware-edits: a read, owner-only, GET /api/tapestry/lifecycle/firmware-edits;
  *         inputs node (a string) and first (an integer, 0 to 500), neither required; its result schema declares count,
@@ -49,6 +51,12 @@
  *   FR10  after FR2's change, seed-firmware { take: [has tag] } with safety on answers 200; the read lists nothing for
  *         has tag; its description is firmware's again; the reinstall route's dry run, which listed it before, no
  *         longer does
+ *
+ * Review round 1 adds FR11 and FR12:
+ *   FR11  with 21 listed edits, the read with node for the one whose address sorts after the 20th lists its item: with
+ *         node, the read takes every item, not the graph's first 20 (finding 6)
+ *   FR12  after FR4's move, the read for firmware's set, the moved membership's from, lists nothing: with node, only
+ *         the relationships into the node (finding 7)
  *
  * Adaptation from the plan, FR5: the plan expects the read to list the element's own node item too ("its JSON
  * changed"). It doesn't: remove-from-concept keeps one of firmware's elements beside (_memberships.js keptIn answers
@@ -105,7 +113,11 @@ const ADDR = {
   KIND_A: `39999:${TA}:30000-follow-sets-98e776ca`,
   KIND_B: `39999:${TA}:30002-relay-sets-98e776ca`,
   DRIFT: `39999:${TA}:30009-badge-definition-98e776ca`,
+  KIND: `39998:${TA}:nostr-kind`,
 };
+/** FR11: how many nostr kinds it changes, one more than the graph's read lists when first is left out. */
+const EDITED = 21;
+const KIND_DESCRIPTION = 'A nostr kind, as the owner described it.';
 const MADE_NAME = 'relay.example.test';
 /** Where create-element puts MADE_NAME in nostr relay: its first free address (_elements.js freeAddress). */
 const MADE_ADDRESS = `39999:${TA}:${F.dtag.childDTag(MADE_NAME, ADDR.RELAY)}`;
@@ -131,7 +143,14 @@ function graph() {
   const names = Object.fromEntries(Object.entries(ADDR).map(([name, uuid]) => [name, nodeAt(st, uuid).props.name]));
   const description = (jsonOf(st, nodeAt(st, ADDR.HAS_TAG)).relationshipType || {}).description;
   assert(typeof description === 'string' && description !== NEW_DESCRIPTION, `SEEDED's has tag has firmware's description; got ${show(description)}`);
-  memo = { state: st, k, names, description };
+  // FR11's nostr kinds: nostr kind's elements, whose addresses end as its others' do, but the three the other cases use;
+  // the first EDITED by address, so the last sorts after the other EDITED - 1.
+  const suffix = ADDR.KIND_A.slice(ADDR.KIND_A.lastIndexOf('-'));
+  const kinds = st.nodes.filter((n) => n.props && typeof n.props.uuid === 'string' && n.props.uuid.startsWith(`39999:${TA}:`) && n.props.uuid.endsWith(suffix) && !isTag(n) && !n.labels.includes('GraphChange'))
+    .map((n) => n.props.uuid).filter((u) => ![ADDR.KIND_A, ADDR.KIND_B, ADDR.DRIFT].includes(u)).sort().slice(0, EDITED)
+    .map((address) => ({ address, key: nodeAt(st, address).props.tapestryKey }));
+  assert(kinds.length === EDITED, `SEEDED holds ${EDITED} nostr kinds besides the three the other cases use; got ${kinds.length}`);
+  memo = { state: st, k, names, description, kinds };
   return memo;
 }
 
@@ -164,7 +183,7 @@ const reinstallDry = (id) => ({ id, method: 'POST', url: '/api/firmware/install'
 let runMemo = null;
 function theRun() {
   if (runMemo) return runMemo;
-  const { state, k } = graph();
+  const { state, k, kinds } = graph();
   runMemo = F.runSeed({
     state,
     firmwareDir: F.sharedFirmware(),
@@ -187,6 +206,7 @@ function theRun() {
       read('fr3-own', { node: MADE_ADDRESS }),
       write('fr4-move', 'move-element', { node: k.AUTHORS, from: k.NOSTR_SET, to: k.CORE_SET }, 'off'),
       read('fr4-node', { node: k.AUTHORS }),
+      read('fr12-set', { node: k.NOSTR_SET }),
       write('fr9-back', 'move-element', { node: k.AUTHORS, from: k.CORE_SET, to: k.NOSTR_SET }, 'on'),
       read('fr9-node', { node: k.AUTHORS }),
       write('fr5-add', 'add-to-concept', { node: k.PURPLE, concept: k.DOG, tolerate: true }, 'off'),
@@ -200,6 +220,9 @@ function theRun() {
       { id: 'fr10-take', method: 'POST', url: F.ROUTE, caller: 'owner', body: { take: [k.HAS_TAG] }, headers: { 'X-Test-Firmware-Safety': 'on' } },
       read('fr10-node', { node: k.HAS_TAG }),
       reinstallDry('fr10-dry-after'),
+      ...kinds.map((x, i) => write(`fr11-desc-${i}`, 'update-node', { node: x.key, concept: k.KIND, fields: { description: KIND_DESCRIPTION } }, 'off')),
+      read('fr11-all'),
+      read('fr11-node', { node: kinds[kinds.length - 1].key }),
     ],
   });
   return runMemo;
@@ -412,6 +435,37 @@ test('FR10 [story 4 AC-9; ADR 0004 § 4a]: after FR2\'s change, seed-firmware { 
   const listed = (id) => (((a.req(id).body || {}).edits || {}).first || []).some((x) => x && x.tapestryKey === k.HAS_TAG);
   if (!listed('fr10-dry-before')) problems.push(`setup: before the take, the reinstall route's dry run lists has tag; got ${said(a.req('fr10-dry-before'))}`);
   if (a.req('fr10-dry-after').status !== 200 || listed('fr10-dry-after')) problems.push(`after the take, the reinstall route's dry run answers 200 and no longer lists has tag; got ${said(a.req('fr10-dry-after'))}`);
+  assert(problems.length === 0, problems.join(NL));
+});
+
+/* ───────────────────────── FR11 — with node, every item ───────────────────────── */
+
+test('FR11 [ADR 0004 Implementation notes "Server" (with node, every item); review round 1, finding 6]: with 21 listed edits, the read with node for the one whose address sorts after the 20th lists its item, which the graph\'s read, 20 at a time, leaves out', () => {
+  const a = theRun();
+  const { kinds } = graph();
+  kinds.forEach((x, i) => wrote(a, `fr11-desc-${i}`, `update-node of ${x.address}'s description`));
+  const last = kinds[kinds.length - 1];
+  const all = readData(a, 'fr11-all', `the read for the graph, ${EDITED} nostr kinds changed`);
+  const listed = all.first || [];
+  assert(all.count >= EDITED && listed.length === 20 && all.more >= 1 && !listed.some((x) => x && x.tapestryKey === last.key), `setup: the graph's read lists 20 of ${EDITED} or more, and ${last.address}, sorting after the 20th, isn't among them; got ${show({ count: all.count, more: all.more, listed: listed.map((x) => x && (x.address || x.type)) }).slice(0, 600)}`);
+  const d = readData(a, 'fr11-node', `the read for ${last.address}`);
+  const item = (d.first || [])[0] || {};
+  const got = { count: d.count, nodes: d.nodes, relationships: d.relationships, more: d.more, kind: item.kind, address: item.address, tapestryKey: item.tapestryKey };
+  const want = { count: 1, nodes: 1, relationships: 0, more: 0, kind: 'node', address: last.address, tapestryKey: last.key };
+  assert(same(got, want), `with node, the read takes every item, not the graph's first 20, so it lists ${last.address}'s own item: ${show(want)}; got ${show(d).slice(0, 600)}`);
+});
+
+/* ───────────────────────── FR12 — only the relationships into the node ───────────────────────── */
+
+test('FR12 [ADR 0004 § 3a "the relationships into it"; review round 1, finding 7]: after FR4\'s move, the read for firmware\'s set, the moved membership\'s from, lists nothing: with node, only the relationships into the node', () => {
+  const a = theRun();
+  const { k } = graph();
+  wrote(a, 'fr4-move', 'move-element of authors to "relationship types for core nodes"');
+  const moved = readData(a, 'fr4-node', 'the read for authors, moved');
+  const from = (((moved.first || [])[0] || {}).from || {}).tapestryKey;
+  assert(moved.relationships === 1 && from === k.NOSTR_SET, `setup: the read for authors lists the moved membership, from "relationship types for nostr" (FR4); got ${show(moved).slice(0, 500)}`);
+  const d = readData(a, 'fr12-set', 'the read for "relationship types for nostr", the set authors left');
+  const problems = nothingListed(d, '"relationship types for nostr", the moved membership\'s from: the membership runs out of it, not into it');
   assert(problems.length === 0, problems.join(NL));
 });
 

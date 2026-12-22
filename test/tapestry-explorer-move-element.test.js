@@ -115,12 +115,15 @@
  *   MB5  no CH355 for an admin (no edits read), nor for the owner when the edits read answers nothing or fails
  *   MB6  the default context (safety on): CH355 and CH356 still show for the owner
  *   MB7  a take-out (a missing membership from a set of breed, which is none of Rover's lines) shows nothing in this card
+ *   MB8  (review round 1, finding 11) list-element-moves does not offer firmware's set from the set Rover sits in (it
+ *        offers only another set, or refuses the move): CH355 still stands, and no "Move it back" (CH356)
  *
  * EXPECTED NOW (Test Design, story 4): no Explorer file reads lifecycle firmware-edits, and WordConcepts takes no
  * firmwareEdits. MB1 to MB4 and MB6 fail at the missing CH355 ("relationship type's line holds ... (CH355)"), each
  * stopping there so later cases still run, and each message counts the edits reads sent: 0. MB5 and
  * MB7 pass now: they ask that nothing show, each paired with a guard that relationship type's line is drawn. Every case
  * above (MV1 to MV12, MS1, MS2) passes as before: the edits read answers empty for them, and today's page sends none.
+ * EXPECTED NOW (review round 1): MB8 passes: it pins the existing check that list-element-moves offers firmware's set.
  */
 
 const fs = require('fs');
@@ -1675,6 +1678,39 @@ test('MB7: a take-out, a missing membership from a set of a concept that is none
     if (flat(vtext(conceptsCard(p.env.tree))).includes('working breeds')) wrong.push('the card names no set of breed');
     assert(wrong.length === 0, `MB7 (story AC-11; ${RESTORE_ADR} § 5c): ${wrong.join('; ')}`);
   });
+});
+
+test('MB8: when list-element-moves does not offer firmware\'s set from the set Rover sits in, CH355 still stands and no "Move it back" shows', async () => {
+  const wrong = [];
+  // The read as the fake gives it, with core relationship types' move changed: `change` takes that move and gives it back.
+  // `served` counts the reads this answered, so a case whose fake threw (and whose read the page took as failed) fails.
+  let served = 0;
+  const movesWith = (G, change) => (call) => {
+    if (call.query.get('node') !== 'tk-rover') return null;
+    const data = movesAnswer(G);
+    const changed = { ...data, concepts: data.concepts.map((c) => ({ ...c, moves: c.moves.map((m) => (m.from === 'tk-core-rt' ? change(m) : m)) })) };
+    served += 1;
+    return ok(changed);
+  };
+  const CLAIMANT = '9a'.repeat(32);
+  const variants = [
+    ['offering only symmetric relationship types', (m) => ({ ...m, to: m.to.filter((t) => t.tapestryKey !== 'tk-class-rt') })],
+    ['refusing the move (author-claim)', (m) => ({ ...m, refused: 'author-claim', author: CLAIMANT, to: [] })],
+  ];
+  for (const [what, change] of variants) {
+    try {
+      const G = movedGraph();
+      served = 0;
+      await withPage({ graph: G, safety: unlocked('owner'), answers: { moves: movesWith(G, change) } }, async (p) => {
+        await wayBackShows(p, `MB8 ${what}`);
+        assert(served > 0 && reads(p, 'moves').length === served, `guard: list-element-moves was answered by the case's fake; served ${served} of ${reads(p, 'moves').length}`);
+        const line = lineOf(p.env.tree, REL);
+        if (backControl(line) || buttonsIn(line).some((b) => flat(vtext(b)) === W().CH356[0])) wrong.push(`${what}: no "${W().CH356[0]}" (CH356): the move it would open is not on offer`);
+        if (moveCalls(p).length) wrong.push(`${what}: nothing is moved`);
+      });
+    } catch (err) { wrong.push(`${what}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `MB8 (story AC-11; ${RESTORE_ADR} § 5c: the move back shows only where list-element-moves offers the move to firmware's set; review round 1, finding 11): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

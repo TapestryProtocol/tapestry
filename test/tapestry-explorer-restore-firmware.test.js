@@ -40,6 +40,9 @@
  *        { node } alone, sent once the page read has answered and not while it is out
  *   RF2  an answer listing Fido's node item: CH348 in the title row, a button type="button" with aria-expanded false,
  *        before "Delete Fido…" (Fido's check answering would-delete, safety off); none while the read is out
+ *   RF2b (review round 1, finding 18) "Delete Fido…" stands in the title row's controls group (explorer-title-controls),
+ *        the row's last child, before the edits read answers and after: CH348 joins that group, so the delete control
+ *        never changes parent (a move would remount it and drop focus held on it); the group wraps under 1024 px
  *   RF3a no control, and no panel or skeleton (decision 76), when the answer lists nothing (Rover; Fido) and when the
  *        read throws or answers 500; the read is sent in each
  *   RF3b no control and no read for an admin, on a word with own false, and on a page outside every concept
@@ -59,6 +62,13 @@
  *   RF10 opening the restore card closes the delete card, and opening the delete card closes the restore card
  *   RF11 with the default context (safety on, Fido's check refused firmware-node), the control shows for the owner
  *   RF12 no node item, only a taken-out membership (decision 74): the control shows, and the card holds CH350 and CH357
+ *   RF10b (review round 1, finding 2) while the delete is sending, pressing CH348 does nothing: no restore card opens,
+ *        the delete card stays, nothing more is sent, and CH348 reads closed; once the delete has answered, the press
+ *        opens the restore card and closes the delete card, as RF10
+ *   RF13 (review round 1, finding 5) a restore answered 200 after the reader left the page: CH353's toast shows where the
+ *        reader is, with no focus move and no read of Fido's page or edits, as a delete's toast (DN15)
+ *   RF14 (review round 1, finding 11) a restore refused after its card closed (the delete card opened while it went):
+ *        no failure panel; the delete card stands as it was; the next CH348 opens the card at its confirm
  *
  * EXPECTED NOW (Test Design, before Implementation): no Explorer file reads lifecycle firmware-edits or sends
  * seed-firmware, and WORDS lacks CH342 to CH358. RF1, RF2 and RF3a fail at the edits read, which the page never sends
@@ -66,6 +76,9 @@
  * ("the title row holds "Restore firmware's version…" (CH348)"), each case stopping there so later cases still run.
  * RF3b passes now: it asks that nothing be sent and nothing shown for an admin, a word with own false and a page
  * outside every concept, each paired with a guard that the page drew its head.
+ * EXPECTED NOW (review round 1, before its fixes): RF10b fails at "the restore card does not open", since the press
+ * opens it beside the sending delete card; RF13 fails at the toast, which a restore answered after the page has gone
+ * never shows. RF14 passes now: it pins that no panel shows (finding 11).
  */
 
 const fs = require('fs');
@@ -1042,6 +1055,43 @@ test('RF2: an answer listing Fido\'s node item shows "Restore firmware\'s versio
   });
 });
 
+/** The element under `root` whose children hold `target`. */
+function parentOf(root, target) {
+  for (const c of (root && root.children) || []) {
+    if (c === target) return root;
+    if (c && typeof c === 'object') { const f = parentOf(c, target); if (f) return f; }
+  }
+  return null;
+}
+
+test('RF2b: "Delete Fido…" stands in the title row\'s controls group, its last child, before the edits read answers and after, and the restore control joins that group', async () => {
+  const G = fidoChanged();
+  const h = hold();
+  await withPage({ at: FIDO, graph: G, safety: unlocked('owner'), answers: { dry: fidoWouldDelete(G), edits: h } }, async (p) => {
+    const wrong = [];
+    assert(await until(p, () => !!controlOf(p.env.tree, 'Fido')), `RF2b: guard: Fido's check answers would-delete (safety off), so "${fill(W().CH14, { name: 'Fido' })}" shows; the title row reads ${titleRowWords(p.env.tree)}`);
+    const groupOf = (x) => { const g = parentOf(titleRow(p.env.tree), x); return g && hasClass(g, 'explorer-title-controls') ? g : null; };
+    const lastKid = () => { const kids = (titleRow(p.env.tree).children || []).filter((x) => x && typeof x === 'object'); return kids[kids.length - 1] || null; };
+    const before = groupOf(controlOf(p.env.tree, 'Fido'));
+    if (!before) wrong.push(`while the edits read is out, "${fill(W().CH14, { name: 'Fido' })}" stands in the title row's controls group (explorer-title-controls)`);
+    else if (lastKid() !== before) wrong.push('while the edits read is out, the group is the title row\'s last child');
+    h.release(null);
+    await until(p, () => !!restoreControl(p.env.tree), 6);
+    const c = restoreControl(p.env.tree);
+    const del = controlOf(p.env.tree, 'Fido');
+    if (!c || !del) wrong.push(`guard: the answer lists Fido's node item, so "${W().CH348}" and "${fill(W().CH14, { name: 'Fido' })}" both stand; the title row reads ${titleRowWords(p.env.tree)}`);
+    else {
+      const g = groupOf(del);
+      if (!g) wrong.push(`after the answer, "${fill(W().CH14, { name: 'Fido' })}" still stands in the controls group, so it never changes parent`);
+      else {
+        if (groupOf(c) !== g) wrong.push(`"${W().CH348}" stands in the same group`);
+        if (lastKid() !== g) wrong.push('the group is still the title row\'s last child');
+      }
+    }
+    assert(wrong.length === 0, `RF2b (review round 1, finding 18; guide, 'Story 4: "Restore firmware's version"'; FirmwareSafety.dc.html's .fs-ctls): ${wrong.join('; ')}`);
+  });
+});
+
 /** What is wrong when no control should stand: a control, a panel, a skeleton in the title row, or a move to the gate. */
 function quietWrong(p, what) {
   const out = [];
@@ -1352,6 +1402,93 @@ test('RF12: no node item, only a taken-out membership (decision 74): the control
     const want = { take: ['tk-fido'], takeRelationships: [{ type: 'HAS_ELEMENT', from: WORKING_BREEDS.tapestryKey, to: 'tk-fido' }] };
     if (s.length !== 1 || !sameBody(s[0].body, want)) wrong.push(`the restore sends ${show(want)}: take is always the node (Amendment 1 item 3); got ${show(s.map((x) => x.body))}`);
     assert(wrong.length === 0, `RF12 (story AC-7 as decision 74 widens it; ${ADR} Amendment 1 item 3): ${wrong.join('; ')}`);
+  });
+});
+
+// ── RF10b, RF13 and RF14: review round 1 (findings 2, 5 and 11) ──────────────────────────────────────────────────
+
+test('RF10b: while the delete is sending, "Restore firmware\'s version…" does nothing: no restore card, the delete card stays, nothing is sent; once the delete has answered, the press opens the restore card as RF10', async () => {
+  const G = fidoChanged();
+  const h = hold();
+  await withPage({ at: FIDO, graph: G, safety: unlocked('owner'), answers: { dry: fidoWouldDelete(G), delete: h } }, async (p) => {
+    const wrong = [];
+    assert(await until(p, () => !!controlOf(p.env.tree, 'Fido')), `RF10b: guard: Fido's check answers would-delete (safety off), so "${fill(W().CH14, { name: 'Fido' })}" shows`);
+    await restoreShows(p, 'RF10b');
+    await openCard(p, 'Fido', 'RF10b');
+    assert(deleteTitle(p.env.tree, 'Fido'), `RF10b: guard: "${fill(W().CH14, { name: 'Fido' })}" opens the delete card, titled "${fill(W().CH55, { name: 'Fido' })}" (CH55)`);
+    await confirm(p, 'Fido', 'RF10b');
+    assert(deletes(p).length === 1, `RF10b: guard: "${fill(W().CH59, { name: 'Fido' })}" sends the delete, held out; got ${deletes(p).length}`);
+    const sent = posts(p).length;
+    await press(p, restoreControl(p.env.tree), `"${W().CH348}"`);
+    if (restoreTitle(p.env.tree, 'Fido')) wrong.push('while the delete is sending, the restore card does not open: the two cards never stand together');
+    if (!deleteTitle(p.env.tree, 'Fido')) wrong.push('the delete card stays while its delete is out');
+    if (posts(p).length !== sent) wrong.push(`the press sends nothing; got ${show(posts(p).slice(sent).map((c) => c.kind))}`);
+    const c = restoreControl(p.env.tree);
+    if (!c || String(c.props['aria-expanded']) !== 'false') wrong.push(`"${W().CH348}" still reads as closed; got ${show(c && c.props['aria-expanded'])}`);
+    h.release(R500);
+    await calm(p);
+    assert(panelOf(p.env.tree), `RF10b: guard: the delete's 500 stands as a panel in the delete card's place; the page reads ${show(flat(vtext(p.env.tree)).slice(0, 300))}`);
+    await press(p, restoreControl(p.env.tree), `"${W().CH348}"`);
+    if (!restoreTitle(p.env.tree, 'Fido')) wrong.push('once the delete has answered, the press opens the restore card');
+    if (deleteTitle(p.env.tree, 'Fido') || panelOf(p.env.tree)) wrong.push('once the delete has answered, opening the restore card closes the delete card and its panel');
+    if (seeds(p).length) wrong.push('nothing is restored');
+    assert(wrong.length === 0, `RF10b (story AC-8; guide, "The restore's card and the delete's card never stand together"; review round 1, finding 2): ${wrong.join('; ')}`);
+  });
+});
+
+test('RF13: a restore answered after the reader left the page still shows CH353\'s toast where the reader is, with no focus move and no read of the page or the edits', async () => {
+  const h = hold();
+  await withPage({ at: FIDO, graph: fidoChanged(), answers: { seed: h } }, async (p) => {
+    const wrong = [];
+    await openRestore(p, 'RF13');
+    await sendRestore(p, 'RF13');
+    assert(seeds(p).length === 1, `RF13: guard: one restore, held out; got ${seeds(p).length}`);
+    p.router.go(nodePath('tk-rex'));
+    await calm(p);
+    const at = p.router.here();
+    const fidoReads = () => p.f.calls.filter((c) => (c.kind === 'word' || c.kind === 'edits') && c.query.get('node') === 'tk-fido').length;
+    const reads0 = fidoReads();
+    const focused0 = p.focused.length;
+    h.release(null);
+    await calm(p);
+    await calm(p);
+    if (p.router.here() !== at) wrong.push(`the Explorer stays where the reader went (${at}); it is at ${p.router.here()}`);
+    const t = restoredToast(p.env.tree);
+    const words = plain(fill(W().CH353[0], { name: 'Fido' }));
+    if (!t || flat(vtext(visibleAll(t, (x) => x.type === 'p')[0])) !== words) wrong.push(`the toast reads "${words}" (CH353) where the reader is, as a delete's does; got ${show(t && flat(vtext(t)))}`);
+    else {
+      const bs = buttonsIn(t);
+      if (bs.length !== 1 || bs[0].props['aria-label'] !== fill(W().CH353[1], { name: 'Fido' })) wrong.push(`"${W().CH64[0]}" alone, named "${fill(W().CH353[1], { name: 'Fido' })}"; got ${show(bs.map((b) => [flat(vtext(b)), b.props['aria-label']]))}`);
+    }
+    if (p.focused.length !== focused0) wrong.push(`no focus move; got ${show(p.focused.slice(focused0).map((x) => [x.type, flat(vtext(x))]))}`);
+    if (fidoReads() !== reads0) wrong.push(`no read of Fido's page or edits; got ${fidoReads() - reads0} more`);
+    assert(wrong.length === 0, `RF13 (story AC-9; tapestry-explorer-change ADR 0007 Decision 6, as a delete's toast; review round 1, finding 5): ${wrong.join('; ')}`);
+  });
+});
+
+test('RF14: a restore refused after its card closed (the delete card opened while it went) shows no panel; the delete card stands as it was; the next press opens the card at its confirm', async () => {
+  const G = fidoChanged();
+  const h = hold();
+  await withPage({ at: FIDO, graph: G, safety: unlocked('owner'), answers: { dry: fidoWouldDelete(G), seed: h } }, async (p) => {
+    const wrong = [];
+    assert(await until(p, () => !!controlOf(p.env.tree, 'Fido')), `RF14: guard: Fido's check answers would-delete (safety off), so "${fill(W().CH14, { name: 'Fido' })}" shows`);
+    await openRestore(p, 'RF14');
+    await sendRestore(p, 'RF14');
+    await press(p, controlOf(p.env.tree, 'Fido'), `"${fill(W().CH14, { name: 'Fido' })}"`);
+    assert(deleteTitle(p.env.tree, 'Fido') && !restoreTitle(p.env.tree, 'Fido'), 'RF14: guard: opening the delete card closes the restore card while the restore is out');
+    const focused0 = p.focused.length;
+    h.release(R500);
+    await calm(p);
+    if (panelOf(p.env.tree)) wrong.push(`a refusal answered after its card closed shows no panel; got ${show(panelOf(p.env.tree).words)}`);
+    if (!deleteTitle(p.env.tree, 'Fido')) wrong.push('the delete card stands as it was');
+    if (restoreTitle(p.env.tree, 'Fido')) wrong.push('the restore card does not open again');
+    if (p.focused.length !== focused0) wrong.push(`no focus move; got ${show(p.focused.slice(focused0).map((x) => [x.type, flat(vtext(x))]))}`);
+    await press(p, restoreControl(p.env.tree), `"${W().CH348}"`);
+    const go = restoreButton(p.env.tree, 'Fido', 0);
+    if (!go || isOff(go)) wrong.push(`the next press opens the card at its confirm: "${fill(W().CH351[0], { name: 'Fido' })}", enabled`);
+    if (panelOf(p.env.tree)) wrong.push('and with no panel');
+    if (seeds(p).length !== 1) wrong.push(`one restore in all; got ${seeds(p).length}`);
+    assert(wrong.length === 0, `RF14 (story AC-10; guide, 'Story 4: "Restore firmware's version"', Refused; review round 1, finding 11): ${wrong.join('; ')}`);
   });
 });
 

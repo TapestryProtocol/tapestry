@@ -31,14 +31,18 @@
  *        list, unreached, and null; the same context with a field gives the card (the path runs)
  *   RL6  firmwareEdits sorts what is into the node: its node item to `node`; a missing membership whose from.concept is
  *        among conceptKeys to `moves`; one whose concept is not, or is null, to `relationships`; differs 'properties'
- *        to `relationships`; items into another node, and out of this one, left out; null edits gives the empty view
+ *        to `relationships`; items into another node, and out of this one, left out; null edits gives the empty view.
+ *        A missing set link (IS_A_SUPERSET_OF) whose from.concept is among conceptKeys goes to `relationships`: a move
+ *        is a missing HAS_ELEMENT only (review round 1, finding 3)
  *   RL7  restoreShown: true for the owner with a node item, and with only a take-out (decision 74); false for an
  *        admin, for null and other roles, for a view holding only moves, for the empty view and for null
  *   RL8  restoreInputs: { take: [key] } with no takeRelationships key when there are none; with some, each as { type,
  *        from: from.tapestryKey, to: to.tapestryKey }, and never a move; take is [key] even with no node item
  *   RL9  restoreCard: title CH349 and sentence CH350 with {name}; no lines with no relationships and wouldAdd 0;
  *        CH357[0] for one set; CH357[1] with {count} 3 and {sets} "a, b and c"; CH358[0] for 1, CH358[1] for 4; both
- *        lines, CH357 first; a move beside a take-out is not counted; confirm CH351's two strings, keep CH352
+ *        lines, CH357 first; a move beside a take-out is not counted; confirm CH351's two strings, keep CH352. A
+ *        relationship whose properties differ is still there, so CH357 names only the missing ones: none for a changed
+ *        link alone, and only the take-out beside one (review round 1, finding 11)
  *   RL10 restoreOutcome over useChange's answers (explorerChange.answerOf's reading): done to restored; 409 busy and
  *        not-firmware to refused with the code; a network failure and a 500 to unreached; 401 and 403 to gate with the
  *        status
@@ -61,7 +65,8 @@
  *   - RL3's last check is the plan's "the answer is useChange's: { kind: 'refused', code: 'load-bearing', fields, … }".
  *     useChange resolves to answerOf's reading, and answerOf today keeps no `fields`, so the check holds answerOf to it.
  *   - RL4 holds `fields` to the same fields as the answer's, in any order; RL3 holds it to the answer's list.
- *   - RL9's take-outs are all `differs: 'missing'`. Whether a 'properties' relationship counts in CH357 is left open.
+ *   - RL9's take-outs are `differs: 'missing'`. A 'properties' relationship is not counted in CH357 (review round 1,
+ *     finding 11, settling what this reading left open).
  *   - RL11 reads moveBacks' `concept` as the concept's tapestryKey, or an object carrying it: the plan names the key
  *     and not its form. `to` and `from` are held to { tapestryKey, name }; an extra key passes.
  *   - RL10 takes kind and its one named fact (code, status); an extra key passes.
@@ -69,6 +74,9 @@
  *     them. The plan's "named only in" is read as: CH348 and CH353 may also be named under ui/src/pages/explorer/.
  *     Its half "explorerChange.js names each id its helpers give" is this suite's reading of "named in", so the rule is
  *     not vacuous.
+ *
+ * EXPECTED NOW (review round 1, before its fixes): RL6 fails at its set-link row, which firmwareEdits sorts to
+ * `moves`. RL9's two rows pass now: they pin restoreCard's existing filter (finding 11).
  *
  * EXPECTED NOW (pre-implementation):
  *   - RL1 to RL12 FAIL: explorerChange.js exports none of the nine names. Each case loads its function on its own, so
@@ -267,6 +275,11 @@ const PROPS = relItem({ from: 'tk-s-best-dogs', fromName: 'best dogs', concept: 
 // Items for other nodes: into Rex, and out of Fido into Rex.
 const INTO_REX = relItem({ from: 'tk-s-good-dogs', fromName: 'good dogs', concept: C_DOG, to: 'tk-rex', toName: 'Rex' });
 const OUT_OF_FIDO = relItem({ from: FIDO, fromName: 'Fido', concept: null, to: 'tk-rex', toName: 'Rex', type: 'IS_A_FRIEND_OF' });
+// Review round 1, finding 3: firmware puts the set "good dogs" under dog's superset (IS_A_SUPERSET_OF); that link is
+// missing here. Its from end is a set of dog, so the server gives it from.concept dog, but move-element moves elements
+// between sets, not sets: it is the restore's, never a move.
+const S_GOOD = 'tk-s-good-dogs';
+const SET_LINK = relItem({ from: 'tk-s-dogs-superset', fromName: 'dogs', concept: C_DOG, to: S_GOOD, toName: 'good dogs', type: 'IS_A_SUPERSET_OF' });
 
 /** lifecycle firmware-edits' data, as the plan shapes it. */
 const editsData = (first, wouldAdd = 0) => ({
@@ -435,6 +448,7 @@ test('RL6: firmwareEdits sorts what is into the node: its item to node, a missin
   check('null edits', [null, FIDO, [C_DOG.tapestryKey]], EMPTY_VIEW);
   check('undefined edits', [undefined, FIDO, [C_DOG.tapestryKey]], EMPTY_VIEW);
   check('edits with no first', [{ count: 0, nodes: 0, relationships: 0, more: 0, wouldAdd: 0 }, FIDO, [C_DOG.tapestryKey]], EMPTY_VIEW);
+  check('a missing set link (IS_A_SUPERSET_OF) from a set of dog, into a set whose page is in dog: the restore\'s, not a move (review round 1, finding 3)', [editsData([SET_LINK]), S_GOOD, [C_DOG.tapestryKey]], { node: null, relationships: [SET_LINK], moves: [] });
   assert(wrong.length === 0, `RL6 (${ADR} § 5c and Amendment 1, item 1; ${PLAN}, firmwareEdits; story AC-7, AC-11): ${wrong.join('; ')}`);
 });
 
@@ -505,6 +519,9 @@ test('RL9: restoreCard: CH349 and CH350 with {name}; CH357 for the sets a take-o
   check('wouldAdd 1', view({ node: N_FIDO }), 1, [runsOf(ONE_ITEM, {})]);
   check('wouldAdd 4', view({ node: N_FIDO }), 4, [runsOf(ITEMS, { count: 4 })]);
   check('one take-out and wouldAdd 2: CH357, then CH358', view({ node: N_FIDO, relationships: [TAKEOUT] }), 2, [runsOf(ONE_SET, { name, set: 'house pets' }), runsOf(ITEMS, { count: 2 })]);
+  // Review round 1, finding 11: a link whose properties differ is still there, so CH357 names only the missing ones.
+  check('a changed link alone: no CH357', view({ node: N_FIDO, relationships: [PROPS] }), 0, []);
+  check('a take-out and a changed link: CH357 names only the take-out', view({ node: N_FIDO, relationships: [TAKEOUT, PROPS] }), 0, [runsOf(ONE_SET, { name, set: 'house pets' })]);
   assert(wrong.length === 0, `RL9 (${ADR} §§ 4a and 5c, and the design addition's CH357 and CH358; ${PLAN}, restoreCard; story AC-8): ${wrong.join('; ')}`);
 });
 

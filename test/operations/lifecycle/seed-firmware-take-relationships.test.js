@@ -23,7 +23,7 @@
  *        instance's own made by create-element in profile relays, last; list-node-concepts for A, B and C, and the
  *        new read (lifecycle firmware-edits) for B and C.
  *   REFUSED, over TAKE's graph as it ends (A's membership still missing): the operations list, then seed-firmware with
- *        refs that name no relationship the firmware makes. Nothing else.
+ *        refs that name no relationship the firmware makes, and with refs naming one of its b claims (TR6). Nothing else.
  *
  *   TR1  seed-firmware's input schema declares takeRelationships: an array of at most 500 objects, each with type, from
  *        and to
@@ -38,6 +38,15 @@
  *        graph and its change entries as they were, A's membership still missing
  *   TR5  a guard: without takeRelationships and takeAll, A's missing membership stays missing after a run with
  *        take: [A]: A isn't in nostr relay, and seed-firmware's answer reports the membership kept
+ *
+ * Review round 1 (finding 10) adds TR6:
+ *   TR6  a ref naming one of firmware's b claims, nostr relay's REFERENCES to the header its b tag names, is refused
+ *        not-firmware, input takeRelationships, that header given by its address or by its tapestryKey: it isn't a
+ *        firmware node, so a claim can't be named (it comes back with its node's tags); the claim stays as it was
+ * Adaptation from the finding, TR6: the finding asks that TR6 pin a claim ref accepted, doing nothing. None can be:
+ * each end of a ref must be a firmware node (ADR 0004 § 5c, Implementation notes "seed-firmware"), and a claim's far
+ * end is another assistant's header (the target makes no claim to the instance's own), so _seed.js's plan refuses the
+ * ref before it looks for the relationship. TR6 pins that refusal.
  *
  * Adaptation from the plan, TR4: the plan says 409 not-firmware. seed-firmware already declares not-firmware at 400
  * (src/operations/catalog/lifecycle/_seed.js NOT_FIRMWARE, for take), and a code has one declaration in an operation's
@@ -87,6 +96,7 @@ const ADDR = {
   SET_C: `39999:${TA}:the-set-of-paid-nostr-relays`,
 };
 const C_NAME = 'nostr.wine, renamed by the owner';
+const isClaimLink = (r) => r.type === 'REFERENCES' && r.props && r.props.source === 'b-tag';
 const OWN_NAME = 'relay.own.test';
 
 let memo = null;
@@ -100,7 +110,12 @@ function graph() {
     k[name] = n.props.tapestryKey;
   }
   for (const x of ['A', 'B', 'C']) assert(linked(st, k[`SET_${x}`], 'HAS_ELEMENT', k[x]), `SEEDED: firmware's ${ADDR[`SET_${x}`]} holds ${ADDR[x]}`);
-  memo = { state: st, k };
+  // TR6: nostr relay's b claim, the REFERENCES its b tag makes to another assistant's header for nostr relay.
+  const relay = nodeAt(st, ADDR.RELAY);
+  const claim = st.rels.find((r) => r.from === relay.eid && isClaimLink(r));
+  const far = claim && st.nodes.find((n) => n.eid === claim.to);
+  assert(far && typeof far.props.uuid === 'string' && typeof far.props.tapestryKey === 'string', `SEEDED: nostr relay's header has its b claim, a REFERENCES with source b-tag, to a node with an address and a tapestryKey; got ${show(far && far.props)}`);
+  memo = { state: st, k, claimTo: { address: far.props.uuid, key: far.props.tapestryKey } };
   return memo;
 }
 
@@ -148,7 +163,7 @@ function takeRun() {
 let refusedMemo = null;
 function refusedRun() {
   if (refusedMemo) return refusedMemo;
-  const { k } = graph();
+  const { k, claimTo } = graph();
   const t = takeRun();
   const own = ((t.req('own').body || {}).data || {}).element || {};
   const before = t.state();
@@ -167,6 +182,8 @@ function refusedRun() {
         seed('tr4-direction', { takeRelationships: [{ type: 'HAS_ELEMENT', from: k.A, to: k.SET_A }] }),
         seed('tr4-end', { takeRelationships: [{ type: 'HAS_ELEMENT', from: k.SET_A, to: ownKey }] }),
         seed('tr4-mixed', { take: [k.A], takeRelationships: [membership('A', k), { type: 'HAS_ELEMENT', from: k.SET_B, to: k.A }] }),
+        seed('tr6-claim', { takeRelationships: [{ type: 'REFERENCES', from: k.RELAY, to: claimTo.address }] }),
+        seed('tr6-claim-key', { takeRelationships: [{ type: 'REFERENCES', from: k.RELAY, to: claimTo.key }] }),
       ],
     }),
   };
@@ -302,6 +319,24 @@ test('TR5 [guard; ADR 0004 Context "A kept relationship stays out unless takeAll
   if (linked(a.state(), k.SET_A, 'HAS_ELEMENT', k.A)) problems.push('the HAS_ELEMENT from profile relays to A stays missing');
   const kept = ((d.relationships || {}).kept || []).some((r) => r.type === 'HAS_ELEMENT' && r.from === ADDR.SET_A && r.to === ADDR.A && r.missing === true);
   if (!kept) problems.push(`seed-firmware's answer reports A's membership kept, missing; got ${show((d.relationships || {}).kept).slice(0, 500)}`);
+  assert(problems.length === 0, problems.join(NL));
+});
+
+test('TR6 [ADR 0004 § 5c, Implementation notes "seed-firmware" (each end a firmware node); review round 1, finding 10]: a ref naming one of firmware\'s b claims is refused not-firmware, input takeRelationships, the header it points to given by address or by tapestryKey; the claim stays as it was', () => {
+  const { a, before } = refusedRun();
+  const { k, claimTo } = graph();
+  const ops = ((a.req('list').body || {}).data || {}).operations || [];
+  const decl = ((ops.find((x) => x.group === 'lifecycle' && x.name === 'seed-firmware') || {}).refusals || []).find((r) => r.code === 'not-firmware');
+  const status = decl ? decl.status : 400;
+  const problems = [];
+  for (const [id, what] of [['tr6-claim', `by its address, ${claimTo.address}`], ['tr6-claim-key', 'by its tapestryKey']]) {
+    const r = a.req(id);
+    const b = r.body || {};
+    if (!(r.status === status && b.code === 'not-firmware' && b.input === 'takeRelationships')) problems.push(`nostr relay's b claim, the header it points to ${what}: that header isn't a firmware node, so the ref is refused ${status} not-firmware, input takeRelationships; got ${r.status} ${said(r)}`);
+  }
+  const claims = (st) => { const h = nodeAt(st, ADDR.RELAY); return h ? st.rels.filter((r) => r.from === h.eid && isClaimLink(r)).length : 0; };
+  const after = a.state();
+  if (!(claims(before) === 1 && claims(after) === 1 && linked(after, k.RELAY, 'REFERENCES', claimTo.key))) problems.push(`the claim stays as it was, one REFERENCES from nostr relay's header with source b-tag; got ${claims(before)} before and ${claims(after)} after`);
   assert(problems.length === 0, problems.join(NL));
 });
 

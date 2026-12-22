@@ -309,3 +309,30 @@ Rover is the instance's word (`own: true`). Fido is firmware's (`own: true`, lis
 - **EWL1 to EWL5:** fail, since the refusal shows today's panel. **EWL6 passes now.**
 - **MB1 to MB4, MB6:** fail, with no line. **MB5 and MB7 pass now.**
 - **RF1 to RF12:** fail, with no read sent and no control. RF3b (no control and no read for an admin, a word not its own, or a page outside every concept) passes now.
+
+## Review round 1 additions (2026-12-22, "Fix findings first")
+
+Each finding the review asked a test for. Cases marked *fails now* failed on the round-1 code for the reason given; cases marked *pins* passed on it, and a scratch copy's bite (the named guard taken out, the suite run, the file restored and compared identical) made each fail.
+
+| Case | Suite | Finding | Before the fixes |
+|---|---|---|---|
+| EWL7 | `tapestry-explorer-edit-word` | 1: typing a new alias with the load-bearing card up closes it and sends nothing; the next Save sends what the form holds with no `acceptBreaking`, and the card that asks again names the new alias | fails now: the card stays |
+| RF10b | `tapestry-explorer-restore-firmware` | 2: while the delete is sending, CH348 does nothing; once the delete has answered, it opens the restore card | fails now: both cards stand |
+| RF2b | `tapestry-explorer-restore-firmware` | 18: "Delete Fido…" stands in the title row's controls group (`explorer-title-controls`), the row's last child, before the edits read answers and after, and CH348 joins that group, so the delete control never changes parent | fails now: no group |
+| RL6, one row | `tapestry-explorer-firmware-restore-lib` | 3: a missing `IS_A_SUPERSET_OF` whose `from.concept` is among the page's concepts goes to `relationships`, not `moves` | fails now: read as a move |
+| DNL7 | `tapestry-explorer-delete-node` | 4: a would-delete naming a case the card has no words for shows no block and CH59; the delete is `{ node }` with no `acceptBreaking`, and meets the refusal (CH54 with its code) | fails now: it accepts |
+| SSL5 | `tapestry-explorer-sets-change` | 4: the same for a set's delete in the Sets table | fails now: it accepts |
+| RF13 | `tapestry-explorer-restore-firmware` | 5: a restore answered 200 after the reader left the page shows CH353's toast where the reader is, with no focus move and no read | fails now: no toast |
+| EWL3, an Esc variant | `tapestry-explorer-edit-word` | 11: Esc on the edit card sends nothing and puts focus on the alias input | pins: the card's `onKeyDown` |
+| RL9, two rows | `tapestry-explorer-firmware-restore-lib` | 11: a relationship whose properties differ is not named by CH357; only a missing one is | pins: the `differs === 'missing'` filter in `restoreCard` |
+| RF14 | `tapestry-explorer-restore-firmware` | 11: a restore refused after its card closed (the delete card opened while it went) shows no panel | pins what the reader sees: the `openNow` guard with press's two resets (the guard alone is masked by them) |
+| MB8 | `tapestry-explorer-move-element` | 11: no CH356 when `list-element-moves` doesn't offer firmware's set, or refuses the move | pins: the `m.to` check in `offered`, and `moveControls` |
+| FR11 | `firmware-edits-read` | 6: with 21 listed edits the graph's read lists 20; the read with `node` for the 21st lists its item | pins: `every: true` |
+| FR12 | `firmware-edits-read` | 7: after FR4's move, the read for firmware's set lists nothing | pins: the into filter |
+| FE22 | `firmware-edits` | 8: `from.concept` is the concept's header from a set or the superset, and null from the header or an element | pins: the role check in `_edits.js` |
+| RE5 | `firmware-install-stops-for-edits` | 9: the reinstall's stop answers edits with exactly `{ count, first, more, nodes, relationships }`, and each end exactly `{ address, tapestryKey }` | pins: the route's read with no options |
+| TR6 | `seed-firmware-take-relationships` | 10: a ref naming a `b` claim is refused `not-firmware` (input `takeRelationships`), by address or by key, and the claim stays | pins: `refKey` needs both ends firmware's |
+
+**Re-aimed:** DN1 accepts "Delete Rover…" as the last of the title row's controls group, itself the row's last child, as well as the row's last child (finding 18).
+
+**TR6 reverses what finding 10 assumed.** The review read `_seed.js:350` as accepting a claim ref as a no-op. It can't: `refKey` (`_seed.js:351`) resolves a ref only when both ends are firmware nodes, and a claim's far end is always another assistant's header. The edits read keeps claims apart from the relationships it lists (`_seed.js:261-266`), so the Explorer never sends one. TR6 pins the refusal, and the story's deviation is corrected to match.

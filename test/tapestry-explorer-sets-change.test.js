@@ -187,10 +187,15 @@
  *   SSL3 CH344 sends { set, acceptBreaking: true }; deleted closes the card with CH126
  *   SSL4 another of firmware's sets (firmware true, no loadBearing): no block, CH59, and the delete is { set } with no
  *        acceptBreaking key
+ *   SSL5 (review round 1, finding 4) a dry run naming a loadBearing case the card has no words for, answered as
+ *        acceptingOnly answers: no block, CH59, and the delete is { set } with no acceptBreaking, so it meets the
+ *        refusal: CH54 under CH50
  *
  * EXPECTED NOW (story 4, pre-implementation): ST11 and SSL1 fail on the dry run's body, which lacks acceptBreaking
  * (SSL1 at the missing block too); SS4 at the refusal panel, which still stands since the dry run does not accept;
  * SSL2 at the missing block; SSL3 at the missing CH344. SSL4 passes now: it pins today's behaviour.
+ * EXPECTED NOW (review round 1, before its fixes): SSL5 fails at the delete's body, which carries acceptBreaking for
+ * any loadBearing string.
  */
 
 const fs = require('fs');
@@ -2584,6 +2589,27 @@ test('SSL4: another of firmware\'s sets, with no loadBearing: no block and "Dele
     if (posts.length !== 1 || canon(posts[0].body) !== canon({ set: 'tk-fw' }) || Object.prototype.hasOwnProperty.call(posts[0].body || {}, 'acceptBreaking')) wrong.push(`CH59 sends { set } with no acceptBreaking key: its dry run named no loadBearing; got ${show(posts.map((c) => c.body))}`);
   });
   assert(wrong.length === 0, `SSL4 (story AC-5; ${LB_ADR} § 1a): ${wrong.join('; ')}`);
+});
+
+test('SSL5: a dry run naming a loadBearing case the card has no words for: no block and "Delete firmware breeds"; the delete is { set } with no acceptBreaking, and meets the refusal: CH54 under CH50', async () => {
+  const wrong = [];
+  const name = 'firmware breeds';
+  const G = safetyOffGraph();
+  const a = acceptingOnly(G, 'something-new');
+  await withPage({ at: SETS, graph: G, safety: unlocked('owner'), answers: { dry: a, delete: a } }, async (p) => {
+    await openDelete(p, name, 'SSL5');
+    const card = confirmCard(p.env.tree);
+    if (!card || !textNode(card, fill(W().CH341[0], { name }))) { wrong.push(`guard: the confirm card lists the delete, with CH341 (firmware true); got ${show(card && flat(vtext(card)))}`); return; }
+    if (blockOf(card)) wrong.push('no load-bearing block: the card has no words for the case');
+    const f = filled(card);
+    if (f.length !== 1 || nameOf(f[0]) !== fill(W().CH59, { name })) { wrong.push(`the filled button reads "${fill(W().CH59, { name })}" (CH59); got ${show(f.map(nameOf))}`); return; }
+    await press(p, f[0], 'CH59');
+    const posts = kinds(p, 'delete');
+    if (posts.length !== 1 || canon(posts[0].body) !== canon({ set: 'tk-fw' }) || Object.prototype.hasOwnProperty.call(posts[0].body || {}, 'acceptBreaking')) wrong.push(`CH59 sends { set } with no acceptBreaking key: the Explorer accepts only a case its card words; got ${show(posts.map((c) => c.body))}`);
+    const panel = panelOf(p.env.tree);
+    if (!panel || panel.title !== fill(W().CH50[0], { name }) || !panel.words.includes(W().CH54)) wrong.push(`the refusal stands in the card's place: CH54 under "${fill(W().CH50[0], { name })}" (CH50); got ${show(panel && panel.words)}`);
+  });
+  assert(wrong.length === 0, `SSL5 (${LB_ADR} § 1a; review round 1, finding 4): ${wrong.join('; ')}`);
 });
 
 async function run() {

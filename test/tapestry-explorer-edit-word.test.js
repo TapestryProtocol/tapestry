@@ -148,16 +148,21 @@
  *        CH347; no red; the form keeps what was typed
  *   EWL2 CH346 sends the last body with acceptBreaking: true, its other fields with it; updated shows CH33's toast
  *   EWL3 CH347 sends nothing and closes the card; what was typed stays; focus goes to the alias input; the next Save
- *        sends again without acceptBreaking
+ *        sends again without acceptBreaking. Esc on the card does the same (review round 1, finding 11)
  *   EWL4 a rename with a new alias, refused for ['slug', 'alias']: CH354's title with "slug and alias", CH345's slug
  *        sentence then its alias sentence, CH354's button, then CH347
  *   EWL5 after CH346: a lock refusal (firmware-node) shows story 3's lock panel under CH43; a 500 the usual panel with
  *        CH52; name-in-use CH49; and no card shows again
  *   EWL6 a refusal other than load-bearing shows the usual panel; a description change saves with no card and no
  *        acceptBreaking
+ *   EWL7 (review round 1, finding 1) typing a new alias with the card up closes the card and sends nothing; the next
+ *        Save sends what the form holds, the new alias with the description, with no acceptBreaking; refused again,
+ *        the card asks again, naming the new alias, and its CH346 sends that body with acceptBreaking: true
  *
  * EXPECTED NOW (story 4, pre-implementation): EWL1 to EWL5 fail at the card, since the refusal shows today's panel
  * (CH43 over CH54). EWL6 passes now, as a guard.
+ * EXPECTED NOW (review round 1, before its fixes): EWL7 fails at "typing ... closes the card", since typing leaves the
+ * card up. EWL3's Esc half passes now: it pins the card's existing Esc (finding 11).
  */
 
 const fs = require('fs');
@@ -2031,30 +2036,46 @@ test('EWL2: "Change the alias anyway" sends the last body again with acceptBreak
   });
 });
 
-test('EWL3: "Keep editing" sends nothing and closes the card; what was typed stays, focus goes to the alias input, and the next Save sends again without acceptBreaking', async () => {
+test('EWL3: "Keep editing" and Esc each send nothing and close the card; what was typed stays, focus goes to the alias input, and the next Save sends again without acceptBreaking', async () => {
   const w = W();
-  await withPage(ON_RT({ update: [lbRefusal(['alias']), null] }), async (p) => {
-    const wrong = [];
-    await saveTyped(p, { description: TYPED_DESC, alias: NEW_ALIAS }, 'EWL3');
-    const card = lbCard(p.env.tree);
-    const keep = card && buttonNamed(card, w.CH347);
-    assert(keep, `EWL3 (story AC-4): the card holds "${w.CH347}" (CH347); the form reads ${formWords(p)}`);
-    const sent = p.f.calls.filter((c) => c.method !== 'GET').length;
-    await press(p, keep, `"${w.CH347}"`);
-    if (p.f.calls.filter((c) => c.method !== 'GET').length !== sent) wrong.push('CH347 sends nothing');
-    if (lbCard(p.env.tree)) wrong.push('CH347 closes the card');
-    const form = editForm(p.env.tree);
-    if (!form) { wrong.push('the form stays open'); assert(false, `EWL3: ${wrong.join('; ')}`); }
-    const alias = controlFor(form, 'alias');
-    if (inputValue(alias) !== NEW_ALIAS || inputValue(controlFor(form, 'description')) !== TYPED_DESC) wrong.push(`what was typed stays; alias ${show(inputValue(alias))}`);
-    const f = lastFocus(p);
-    if (!f || !alias || f.type !== alias.type || f.props.id !== alias.props.id) wrong.push(`focus goes to the alias input, the first field the refusal names; got ${show(f && [f.type, f.props.id, flat(vtext(f))])}`);
-    await save(p, RT, 'EWL3');
-    const u = updates(p);
-    if (u.length !== 2) wrong.push(`the next Save sends again; got ${u.length} saves in all`);
-    else if (Object.prototype.hasOwnProperty.call(u[1].body || {}, 'acceptBreaking')) wrong.push(`the next Save sends no acceptBreaking; got ${show(u[1].body)}`);
-    assert(wrong.length === 0, `EWL3 (story AC-4 and AC-12; ${LB_ADR} § 2a): ${wrong.join('; ')}`);
-  });
+  const wrong = [];
+  // Esc on the card keeps, as "Keep editing" does (guide, "Esc in either card keeps"; review round 1, finding 11).
+  const ways = {
+    'Keep editing': async (p, card) => {
+      const keep = buttonNamed(card, w.CH347);
+      assert(keep, `the card holds "${w.CH347}" (CH347); the form reads ${formWords(p)}`);
+      await press(p, keep, `"${w.CH347}"`);
+    },
+    Esc: async (p, card) => {
+      const title = deepest(card, fill(w.CH345[0], { field: 'alias', name: RT }));
+      assert(title, `the card's title "${fill(w.CH345[0], { field: 'alias', name: RT })}" (CH345); the card reads ${show(flat(vtext(card)))}`);
+      await key(p, title, 'Escape', 'the card\'s title');
+    },
+  };
+  for (const [how, act] of Object.entries(ways)) {
+    try {
+      await withPage(ON_RT({ update: [lbRefusal(['alias']), null] }), async (p) => {
+        await saveTyped(p, { description: TYPED_DESC, alias: NEW_ALIAS }, `EWL3 ${how}`);
+        const card = lbCard(p.env.tree);
+        assert(card, `the load-bearing card stands after the refusal; the form reads ${formWords(p)}`);
+        const sent = p.f.calls.filter((c) => c.method !== 'GET').length;
+        await act(p, card);
+        if (p.f.calls.filter((c) => c.method !== 'GET').length !== sent) wrong.push(`${how} sends nothing`);
+        if (lbCard(p.env.tree)) wrong.push(`${how} closes the card`);
+        const form = editForm(p.env.tree);
+        if (!form) { wrong.push(`${how}: the form stays open`); return; }
+        const alias = controlFor(form, 'alias');
+        if (inputValue(alias) !== NEW_ALIAS || inputValue(controlFor(form, 'description')) !== TYPED_DESC) wrong.push(`${how}: what was typed stays; alias ${show(inputValue(alias))}`);
+        const f = lastFocus(p);
+        if (!f || !alias || f.type !== alias.type || f.props.id !== alias.props.id) wrong.push(`${how}: focus goes to the alias input, the first field the refusal names; got ${show(f && [f.type, f.props.id, flat(vtext(f))])}`);
+        await save(p, RT, `EWL3 ${how}`);
+        const u = updates(p);
+        if (u.length !== 2) wrong.push(`${how}: the next Save sends again; got ${u.length} saves in all`);
+        else if (Object.prototype.hasOwnProperty.call(u[1].body || {}, 'acceptBreaking')) wrong.push(`${how}: the next Save sends no acceptBreaking; got ${show(u[1].body)}`);
+      });
+    } catch (err) { wrong.push(`${how}: ${firstLine(err.message)}`); }
+  }
+  assert(wrong.length === 0, `EWL3 (story AC-4 and AC-12; ${LB_ADR} § 2a; guide, "Esc in either card keeps"): ${wrong.join('; ')}`);
 });
 
 test('EWL4: a rename with a new alias, refused for slug and alias: CH354\'s title with "slug and alias", CH345\'s slug sentence then its alias sentence, CH354\'s button, then CH347', async () => {
@@ -2142,6 +2163,41 @@ test('EWL6: a refusal other than load-bearing shows the usual panel, and a descr
     if (lbCard(p.env.tree)) wrong.push('a description change: no load-bearing card');
   });
   assert(wrong.length === 0, `EWL6 (story AC-5; a guard): ${wrong.join('; ')}`);
+});
+
+test('EWL7: typing a new alias with the card up closes the card and sends nothing; the next Save sends what the form holds with no acceptBreaking, and the card that asks again names the new alias', async () => {
+  const w = W();
+  const NEWER = 'IS_A_PARENT_OF';
+  await withPage(ON_RT({ update: [lbRefusal(['alias']), lbRefusal(['alias']), null] }), async (p) => {
+    const wrong = [];
+    await saveTyped(p, { description: TYPED_DESC, alias: NEW_ALIAS }, 'EWL7');
+    assert(lbCard(p.env.tree), `EWL7: guard: the load-bearing card stands after the refusal; the form reads ${formWords(p)}`);
+    const sent = p.f.calls.filter((c) => c.method !== 'GET').length;
+    await type(p, controlFor(editForm(p.env.tree), 'alias'), NEWER, 'alias');
+    if (lbCard(p.env.tree)) wrong.push(`typing a new alias with the card up closes the card, so the next Save sends what the form holds and asks again; the card still reads ${show(flat(vtext(lbCard(p.env.tree))))}`);
+    if (p.f.calls.filter((c) => c.method !== 'GET').length !== sent) wrong.push('typing sends nothing');
+    const form = editForm(p.env.tree);
+    if (!form) { wrong.push('the form stays open'); assert(false, `EWL7: ${wrong.join('; ')}`); }
+    if (inputValue(controlFor(form, 'alias')) !== NEWER || inputValue(controlFor(form, 'description')) !== TYPED_DESC) wrong.push(`the form holds what was typed; alias ${show(inputValue(controlFor(form, 'alias')))}, description ${show(inputValue(controlFor(form, 'description')))}`);
+    await save(p, RT, 'EWL7');
+    const u = updates(p);
+    if (u.length !== 2) wrong.push(`the next Save sends; got ${u.length} saves in all`);
+    else {
+      const fields = (u[1].body && u[1].body.fields) || {};
+      if (fields.alias !== NEWER || fields.description !== TYPED_DESC) wrong.push(`the next Save sends what the form holds, the alias ${NEWER} with the description; got ${show(fields)}`);
+      if (Object.prototype.hasOwnProperty.call(u[1].body || {}, 'acceptBreaking')) wrong.push(`the next Save sends no acceptBreaking: no card has named ${NEWER} yet; got ${show(u[1].body)}`);
+    }
+    const card = lbCard(p.env.tree);
+    const sentence = plain(fill(w.CH345[2], { name: RT, old: OLD_ALIAS, new: NEWER }));
+    const go = card && buttonNamed(card, fill(w.CH346, { field: 'alias' }));
+    if (!card || !deepest(card, sentence) || !go) wrong.push(`refused again, the card asks again: CH345's alias sentence naming ${NEWER}, ${show(sentence)}, and "${fill(w.CH346, { field: 'alias' })}"; the form reads ${formWords(p)}`);
+    else {
+      await press(p, go, `"${fill(w.CH346, { field: 'alias' })}"`);
+      const u2 = updates(p);
+      if (u2.length !== 3 || canon(u2[2].body) !== canon({ ...u2[1].body, acceptBreaking: true })) wrong.push(`CH346 sends that body with acceptBreaking: true; got ${show(u2.slice(1).map((c) => c.body))}`);
+    }
+    assert(wrong.length === 0, `EWL7 (story AC-4; guide decision 72: the filled button saves everything the form holds; review round 1, finding 1): ${wrong.join('; ')}`);
+  });
 });
 
 // ── runner ──

@@ -36,7 +36,8 @@
  *
  *   DN1  the owner and an admin see "Delete Rover…" at the title row's end once the page's dry run answers would-delete,
  *        and not while it is out; one dry run, a POST of { node, dryRun: true } as JSON (story firmware-safety-switch #4
- *        re-aims the body: { node, dryRun: true, acceptBreaking: true })
+ *        re-aims the body: { node, dryRun: true, acceptBreaking: true }; review round 1, finding 18: the end of the row's
+ *        controls group, the row's last child, counts as its end)
  *   DN2  no control and no dry run for a reader who may not write, another author's word, a set, or Advanced; no
  *        control when the dry run is refused, fails, or answers already-gone
  *   DN3  the confirm card: a fresh dry run; the control open (aria-expanded, body color and semibold); CH55 focused;
@@ -176,11 +177,16 @@
  *   DNL5 Keep and Esc on DNL2's card close it, send nothing and delete nothing
  *   DNL6 after DNL2's CH344, a lock refusal (firmware-node, sent with safety read off) shows story 3's lock panel under
  *        CH50; a 500 shows CH52 with "Try again", which resends { node, acceptBreaking: true }
+ *   DNL7 (review round 1, finding 4) a would-delete naming a loadBearing case the card has no words for: no block,
+ *        CH59, and the delete is { node } with no acceptBreaking, so it meets the operation's refusal: CH54 under CH50,
+ *        with CH53 opening the code load-bearing. The Explorer accepts only a breaking change its card words
  *
  * EXPECTED NOW (story 4, pre-implementation): DN1, DS3 and DNL1 fail on the dry run's body, which lacks acceptBreaking;
  * DS1 fails at "Delete Fido…", which deleteShown still shows for a load-bearing refusal; DNL2 fails at the missing
  * block; DNL3 and DNL6 at the missing CH344. DNL4 and DNL5 pass now: they pin today's behaviour (no block, CH59, a
  * delete of { node } alone; Keep and Esc).
+ * EXPECTED NOW (review round 1, before its fixes): DNL7 fails at the delete's body, which carries acceptBreaking for
+ * any loadBearing string.
  */
 
 const fs = require('fs');
@@ -1002,7 +1008,11 @@ test('DN1: the owner and an admin see "Delete Rover…" at the title row\'s end 
       if (!c) wrong.push(`the title row holds "${fill(W().CH14, { name: 'Rover' })}" (CH14); it reads ${show(titleRow(p.env.tree) && flat(vtext(titleRow(p.env.tree))))}`);
       else {
         const kids = (titleRow(p.env.tree).children || []).filter((x) => x && typeof x === 'object');
-        if (kids[kids.length - 1] !== c) wrong.push('the control is the title row\'s last child, at its right end');
+        // At its right end: the row's last child, or the last of the row's controls group, itself the row's last child
+        // (review round 1, finding 18: the word's title controls stand in one group, as a concept's do).
+        const last = kids[kids.length - 1];
+        const group = last && last !== c && hasClass(last, 'explorer-title-controls') ? (last.children || []).filter((x) => x && typeof x === 'object') : null;
+        if (last !== c && !(group && group[group.length - 1] === c)) wrong.push('the control is at the title row\'s right end: its last child, or the last of its controls group (explorer-title-controls)');
         if (!hasClass(c, 'explorer-text-control')) wrong.push('the control is a text control (explorer-text-control)');
         if (String(c.props['aria-expanded']) !== 'false') wrong.push(`the control reads as closed (aria-expanded false); got ${show(c.props['aria-expanded'])}`);
       }
@@ -2182,6 +2192,38 @@ test('DNL6: after "Delete Fido anyway", a lock refusal shows story 3\'s lock pan
     } catch (err) { wrong.push(`${what}: ${firstLine(err.message)}`); }
   }
   assert(wrong.length === 0, `DNL6 (story AC-6; ${LB_ADR} § 1a; ${SAFETY_ADR} § 5): ${wrong.join('; ')}`);
+});
+
+test('DNL7: a would-delete naming a loadBearing case the card has no words for: no block and "Delete Fido"; the delete is { node } with no acceptBreaking, and meets the refusal: CH54 under CH50, with CH53 opening load-bearing', async () => {
+  const name = 'Fido';
+  // The operation as it answers a load-bearing node: refused load-bearing unless the call sends acceptBreaking: true.
+  const refusing = (call) => (call.body && call.body.acceptBreaking === true ? null : refused(409, 'load-bearing', { input: 'acceptBreaking', loadBearing: 'something-new' }));
+  await withPage({ at: nodePath('tk-fido'), graph: openFido('something-new'), safety: unlocked('owner'), answers: { delete: refusing } }, async (p) => {
+    const wrong = [];
+    const card = await openCard(p, name, 'DNL7');
+    assert(card && textNode(card, fill(W().CH341[0], { name })), `DNL7: guard: the confirm card lists Fido's delete, with CH341 (firmware true); the card reads ${show(card && flat(vtext(card)))}`);
+    if (blockOf(card)) wrong.push('no load-bearing block: the card has no words for the case');
+    if (buttonNamed(card, fill(W().CH344, { name }))) wrong.push(`no "${fill(W().CH344, { name })}" (CH344)`);
+    const del = buttonNamed(card, fill(W().CH59, { name }));
+    if (!del) { wrong.push(`"${fill(W().CH59, { name })}" (CH59) on the filled button`); assert(false, `DNL7: ${wrong.join('; ')}`); }
+    await press(p, del, `"${fill(W().CH59, { name })}"`);
+    const d = deletes(p);
+    if (d.length !== 1) wrong.push(`one delete; got ${d.length}`);
+    else if (canon(d[0].body) !== canon({ node: 'tk-fido' }) || Object.prototype.hasOwnProperty.call(d[0].body || {}, 'acceptBreaking')) wrong.push(`the delete is { node } with no acceptBreaking key: the Explorer accepts only a case its card words (${LB_ADR} § 1a); got ${show(d[0].body)}`);
+    const panel = panelOf(p.env.tree);
+    if (!panel || panel.title !== fill(W().CH50[0], { name }) || !panel.words.includes(W().CH54)) wrong.push(`the refusal stands in the card's place: CH54 under "${fill(W().CH50[0], { name })}" (CH50); got ${show(panel && panel.words)}`);
+    else {
+      const more = buttonNamed(panel.alert, W().CH53[0]);
+      if (!more) wrong.push(`"${W().CH53[0]}" (CH53)`);
+      else {
+        await press(p, more, `"${W().CH53[0]}"`);
+        const after = panelOf(p.env.tree);
+        if (!after || !monoTexts(after.alert).includes('load-bearing')) wrong.push(`CH53 opens the code load-bearing in mono; got ${show(after && monoTexts(after.alert))}`);
+      }
+    }
+    if (p.f.calls.some((c) => c.kind === 'delete' && c.body && c.body.acceptBreaking === true)) wrong.push('nothing is deleted: no delete accepts');
+    assert(wrong.length === 0, `DNL7 (${LB_ADR} § 1a; guide decision 7, a refusal with no words of its own; review round 1, finding 4): ${wrong.join('; ')}`);
+  });
 });
 
 // ── runner ──
