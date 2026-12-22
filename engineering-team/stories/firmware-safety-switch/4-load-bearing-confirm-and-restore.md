@@ -133,7 +133,7 @@ The story, then the ADR (which picks the membership's way back), then a small de
 
 **Ratified at the test gate** (ADR 0004 Amendment 1, "Approve the tests"): a membership names its concept; a word's page asks for any word of its own; what the restore sends; a take-out leaves a firmware element's stored JSON as it is.
 
-**For the owner to ratify at the next gate** (choices made in Implementation where the ADR, the plan and the tests left room):
+**Ratified at the review gate** (David, 2026-12-22: "Proceed", after review round 2's PASS; choices made in Implementation and in round 1's fixes where the ADR, the plan and the tests left room):
 
 *The server*
 - **`from.concept` comes from seed-firmware's plan**, not from a graph query: a set or superset maps to its own concept's header, never `set`, and any other node to `null`. This keeps the reinstall's read at the one query story 1 pins (FE19).
