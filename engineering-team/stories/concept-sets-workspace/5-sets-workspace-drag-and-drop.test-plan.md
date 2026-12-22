@@ -16,8 +16,8 @@ Every expected string is read at run time from `product-team/guides/tapestry-exp
 ## Coverage map
 
 Two suites are new, and three are amended:
-- `test/tapestry-explorer-sets-workspace-drag-lib.test.js` (new): DL0 to DL12, DW1 and DM1. The pure rules, the words and the exports.
-- `test/tapestry-explorer-sets-workspace-drag.test.js` (new): WD0 to WD18, the page in Node.
+- `test/tapestry-explorer-sets-workspace-drag-lib.test.js` (new): DL0 to DL13, DW1 and DM1. The pure rules, the words and the exports.
+- `test/tapestry-explorer-sets-workspace-drag.test.js` (new): WD0 to WD20, the page in Node.
 - `test/tapestry-explorer-sets-workspace.test.js` (story 3, amended): WP5.
 - `test/tapestry-explorer-sets-workspace-changes-lib.test.js` and `test/tapestry-explorer-sets-workspace-changes.test.js` (story 4, amended): CW1, and what they share with the new suites.
 
@@ -25,14 +25,14 @@ Two suites are new, and three are amended:
 |---|---|---|---|
 | AC1 A row can be dragged only where a drop could work | WD1, WD2, WD17; DL1, DL9, DL11 | page, lib | page / unit |
 | AC2 A drop adds | WD3; DL3, DL5 | page, lib | page / unit |
-| AC3 A drop with {alt} held moves | WD4, WD13; DL2, DL3, DL5, DL10 | page, lib | page / unit |
+| AC3 A drop with {alt} held moves | WD4, WD13, WD19; DL2, DL3, DL5, DL10, DL13 | page, lib | page / unit |
 | AC4 With nothing to move it out of, it adds and says so | WD5; DL2, DL5, DL12 | page, lib | page / unit |
 | AC5 Sets that would not take the drop say so, and don't | WD7, WD8, WD17; DL3 to DL6 | page, lib | page / unit |
-| AC6 The drag line says what a drop will do | WD6, WD9, WD10, WD17; DL4, DL7, DL8 | page, lib | page / unit |
+| AC6 The drag line says what a drop will do | WD6, WD9, WD10, WD17, WD19; DL4, DL7, DL8, DL13 | page, lib | page / unit |
 | AC7 A drop saves the way a chooser's change does | WD3, WD4, WD11 | page | page |
 | AC8 Nothing depends on dragging, every width, approved words | WD12; DL9, DW1; story 4's page suite, unchanged | page, lib | page / unit |
 | ADR Decision 2 (what the browser is told, the deferral) | WD13, WD15; DL10 | page, lib | page / unit |
-| ADR Decision 4 (one listener set, no needless render, Safari's edge scrolling) | WD14, WD16, WD18; DL11 | page, lib | page / unit |
+| ADR Decision 4 (one listener set, no needless render, Safari's edge scrolling) | WD14, WD16, WD18, WD20; DL11 | page, lib | page / unit |
 | ADR Decision 6 (one read a drag, late answers, a row that leaves) | WD6, WD16; DL4 | page, lib | page / unit |
 
 ### `test/tapestry-explorer-sets-workspace-drag-lib.test.js`
@@ -159,6 +159,36 @@ David's hand check, each drop read back from the requests it sent:
 **For Review:**
 - **A move that turned into an add looked like a bug.** David's first four ⌥ drags in Chrome only added, because no single set holding Ada was selected. That is AC4, and by the design both the drag line and the toast say so. It still read as a fault.
 - **One deliberate break isn't caught.** The build was broken in 35 ways and the suites caught 34. The other removes `SetDropTree.jsx`'s check that a drag is an element's row, while one is still held.
+
+### After review round 1's fixes (2026-12-22)
+
+The tests came first. DL13, WD19 and WD20 are new, and WD3, WD8, WD16 and WD17 hold more:
+
+| Finding | Test | Before the fixes |
+|---|---|---|
+| Blocking 1, a set with no name | DL13, WD19 | `explorerWords.fill: no value for {set}` |
+| Non-blocking 1, a long name | WD17 | no `overflow-wrap` on the line |
+| Non-blocking 2, the block grows | none: the ADR's Amendment 1 and `dragLines`' comment now say so | |
+| Non-blocking 3, a lock that lifts | WD16 | the line stays on "Checking where Luna can move…" |
+| Non-blocking 4, three breaks no test caught | WD3 (the tree filtered), WD8 (a file whose app allows a copy), WD16 (the next drag) | passes, and catches its break |
+| Non-blocking 5, an event's target | WD20 | `e.target.closest is not a function` |
+| Non-blocking 6, a tag's hint | DL13, WD19 | as Blocking 1 |
+
+WD8's file had passed for the wrong reason. The stand-in's file allowed "all", which the page's own check for a copy turns away, so the check of the drag's type was never reached.
+
+- **The suites:** drag-lib 16 passed, drag 21 passed. All 143 suites that render the page or touch what changed exit 0, one of them run alone. The operations suite gives 51 passed, and the registry's 6.
+- **Fourteen deliberate breaks,** each fix undone and the three gaps above among them: all caught.
+- **In a browser,** on the scratch stack, with headless Chromium on the new build. Answers were altered in the browser, and no change reached the graph:
+
+| Probe | Before | After |
+|---|---|---|
+| The superset has no name, Bo dragged | 18 rows, then none | 18 rows throughout, and an {alt} drop sends the move |
+| Indoor has no name and is selected | the page is down | 18 rows, and an {alt} drop sends the move |
+| An element named by an npub | the line 498 px wide in a box of 326 px | 302 px, on four lines |
+| `dragover` with a text node as its target | throws | taken, as on the element |
+| `dragover` with the document as its target | throws | not taken |
+
+B2 was run again and passes. David's hand check was on the build before these fixes. They don't touch how the key is read or what a drop on a named set sends.
 
 ## Verification
 

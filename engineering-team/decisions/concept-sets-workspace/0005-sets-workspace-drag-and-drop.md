@@ -176,6 +176,14 @@ A new hook, `useSetDrag.js`, in `SetsWorkspace`, holds the element dragged and t
 1. **The name drags the row too.** The design and AC1 say a row is dragged "by any part that is not a control", and the name is a link. A drag that starts on a link drags the link's address: the line would not show, nothing would be muted and the drop would do nothing. The name is the likeliest thing to grab, so this ADR makes it drag the row. What is lost is dragging the link itself out of this list, to the tab bar for example. A click and a ⌘- or Ctrl-click still open it.
 2. **The read goes only for a drag that could move.** AC6 says the graph is asked once for each drag. Decision 6 leaves the read out where its answer would decide nothing. Nothing on the page differs.
 
+### Amendment 1 — What review round 1's fixes settled (2026-12-22; for David to ratify at the gate that ends the fixes)
+
+Review round 1 found three cases this ADR had not decided (`engineering-team/reviews/concept-sets-workspace/5-sets-workspace-drag-and-drop.md`, Blocking 1 and Non-blocking 2, 3 and 6).
+
+- **A set, an element or another concept with no name reads "no name of its own" (X84)** in the drag line, a chooser's label and a tag's hint (Decision 3), as it does in the tree, the list and the toasts. `explorerWords.fill` throws on a null, which brought the page down. The tag's hint is ADR 0004 Decision 8's, and it had the same fault.
+- **The line's block may grow once, when a lock comes during the drag** (Decision 4). `dragLines` holds every line the drag can show from what is known at its start. A lock that only the read or a reread brings adds its reason, a longer sentence, and the rows then move down. Keeping room for it in every drag would cost about 40 px each time, for a case that needs the graph to change after the list was read.
+- **A lock that lifts during the drag** (Decision 6). A drag that starts locked asks nothing. When a reread then shows that the element can move, where it can move counts as a failed read: nothing is muted for it, the line says a move may be refused, and the drop moves. Decision 6's "once, as the drag starts" stands.
+
 ### States the story leaves open, decided here
 
 - **A drag of an element that could only move** (the concept refuses every add): without {alt} every row is muted. The line keeps its first and sixth forms, and CH452 over the cards says why adds are refused.

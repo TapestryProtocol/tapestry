@@ -398,6 +398,8 @@ const joinAnd = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1
 const BARE_FIELDS = ['name', 'slug'];
 /** The name the index holds for a set's key, else null. */
 const setName = (index, key) => nameOf(index && index.byKey ? index.byKey.get(key) : null);
+/** A name as a sentence says it: X84 for none, since explorerWords.fill throws on a null. */
+const inWords = (name) => name || WORDS.X84;
 /** Decision 7: a membership's key in the workspace's `gone` map, for its take-out or its move. */
 const goneKey = (element, setKey, what) => `${keyOf(element)}:${setKey}:${what}`;
 const isWriter = (ctx) => !!(ctx && ctx.writes && ctx.places && ctx.addRefused !== 'reserved-key');
@@ -464,9 +466,9 @@ const selectedAlone = (selection, key) => !!(selection && selection.kind === 'se
 function tagFacts(element, set, ctx) {
   const key = keyOf(set);
   if (!isWriter(ctx) || !key) return { takeOut: false, hints: [], values: null };
-  const values = { name: nameOf(element), set: nameOf(set) || setName(ctx.index, key) };
+  const values = { name: inWords(nameOf(element)), set: inWords(nameOf(set) || setName(ctx.index, key)) };
   const owner = setOwner(ctx.index, ctx.places, key);
-  if (owner.other) return { takeOut: false, hints: [WORDS.CH450[OTHER_HINT]], values: { ...values, other: owner.other.name } };
+  if (owner.other) return { takeOut: false, hints: [WORDS.CH450[OTHER_HINT]], values: { ...values, other: inWords(owner.other.name) } };
   if (!ownSet(ctx, key)) return { takeOut: false, hints: [], values };
   const gone = ctx.gone || new Map();
   const takeCode = set.removeRefused || gone.get(goneKey(element, key, 'take-out')) || null;
@@ -503,8 +505,9 @@ function tagHintParts(element, set, ctx) {
 
 /**
  * The membership a move would take the element out of: the one selected set, or the superset for its row and the no-set
- * row, when that set holds the element directly; else null. → { key, name, superset, mine, code }: mine for the superset
- * and the concept's own sets; code, what refuses a move out of it (its moveRefused, or a code in `gone`), or null.
+ * row, when that set holds the element directly; else null. → { key, name, superset, mine, code }: name as a sentence
+ * says it; mine for the superset and the concept's own sets; code, what refuses a move out of it (its moveRefused, or a
+ * code in `gone`), or null.
  */
 function moveSource(element, selection, ctx) {
   const superset = keyOf(ctx.index && ctx.index.superset);
@@ -516,7 +519,7 @@ function moveSource(element, selection, ctx) {
   const gone = ctx.gone || new Map();
   return {
     key,
-    name: nameOf(m) || setName(ctx.index, key),
+    name: inWords(nameOf(m) || setName(ctx.index, key)),
     superset: key === superset,
     mine: key === superset || ownSet(ctx, key),
     code: m.moveRefused || gone.get(goneKey(element, key, 'move')) || null,
@@ -774,7 +777,7 @@ function canDrag(element, selection, ctx) {
  *   superset  the superset's key; alt, {alt}'s word
  */
 function dragFacts(element, selection, ctx, read) {
-  const name = nameOf(element) || WORDS.X84;
+  const name = inWords(nameOf(element));
   const superset = keyOf(ctx.index && ctx.index.superset);
   const from = moveSource(element, selection, ctx);
   const facts = {
@@ -802,7 +805,7 @@ function dragFacts(element, selection, ctx, read) {
   if (!from.mine || code) {
     const { other } = from.mine ? {} : setOwner(ctx.index, ctx.places, from.key);
     const hint = other ? OTHER_HINT : own(MOVE_HINT, code) ? MOVE_HINT[code] : ANY_MOVE_HINT;
-    return { ...facts, mode: 'locked', reason: parts(WORDS.CH450[hint], { name, set: from.name, other: other ? other.name : null }) };
+    return { ...facts, mode: 'locked', reason: parts(WORDS.CH450[hint], { name, set: from.name, other: other ? inWords(other.name) : null }) };
   }
   const targets = [superset, ...Object.keys(ctx.places || {}).filter((k) => ownSet(ctx, k))];
   return { ...facts, mode: 'move', moves: new Set(targets.filter((k) => k !== from.key && (!listed || listed.has(k)))), read: state };
@@ -855,7 +858,8 @@ function dragLine(facts, alt, overSuperset) {
 
 /**
  * Decision 4: every line this drag can show, so the line's block can be as high as the tallest from the start. A drag
- * that could move has all of its lines before, during and after the read, so none leaves as the read comes in.
+ * that could move has all of its lines before, during and after the read, so none leaves as the read comes in. A lock that
+ * comes during the drag, from the read or a reread, brings its reason then and the block may grow (Amendment 1).
  */
 function dragLines(facts) {
   const adds = dragWords(facts, DROP_ADDS, MUTED_TAKE_NONE);

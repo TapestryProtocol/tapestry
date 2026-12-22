@@ -19,13 +19,16 @@
  *   start(find, opts)        a press on find()'s element and the move that starts a drag; null when nothing there drags.
  *                            opts: alt and meta (keys held as it begins), holdTimers (timers set during dragstart wait
  *                            for d.runTimers()), selection (what is dragged is the text selected there)
- *   foreign(types)           a drag the page did not start: a link, a file, or a row of another window
+ *   foreign(types, effect)   a drag the page did not start: a link, a file, or a row of another window. effect is its
+ *                            effectAllowed, "all" when not given; what another app offers may be a copy alone
  *   pressDown(find)          a press alone
  * A drag d has:
  *   source, row              the box dragged, and its element's key when it is an element's row
  *   types, effectAllowed     as dragstart left them
- *   over(find, keys)         the pointer over find()'s element (null: the page's ground), keys { alt, meta, y }: keys
- *                            stay as they are until changed. Gives true when a drop there would arrive
+ *   over(find, keys)         the pointer over find()'s element (null: the page's ground), keys { alt, meta, y, on }: keys
+ *                            stay as they are until changed. Gives true when a drop there would arrive. on: 'text' has
+ *                            the events name a text node in that element as their target, and 'document' the document,
+ *                            which the DOM allows (Firefox did the first for dragenter until version 92)
  *   drop(keys)               a drop where the pointer is, then dragend
  *   forceDrop(keys)          the same with `drop` sent whether or not the page took the drag
  *   esc()                    the drag ends with no drop
@@ -184,26 +187,33 @@ function dragsOf(p, h) {
 
   function drag(source, keys) {
     const node = source ? nodeOf(source) : null;
-    const d = { source, row: source && isRow(source) ? keyOfRow(source) : null, node, alt: !!keys.alt, meta: !!keys.meta, began: !!keys.alt, types: [], effectAllowed: 'uninitialized', data: {}, at: null, y: 170, taken: false, heard: [], ended: false };
+    const d = { source, row: source && isRow(source) ? keyOfRow(source) : null, node, alt: !!keys.alt, meta: !!keys.meta, on: null, began: !!keys.alt, types: [], effectAllowed: 'uninitialized', data: {}, at: null, y: 170, taken: false, heard: [], ended: false };
     const allowed = () => {
       const base = EFFECTS[d.effectAllowed] || [];
       if (!mac) return base;
       return base.filter((x) => (d.alt ? x === 'copy' : true) && (d.meta ? x === 'move' : true));
     };
     const keysNow = () => ({ altKey: safari ? d.began : d.alt, metaKey: d.meta, clientY: d.y });
+    // Neither a text node nor the document has closest().
+    const targetNow = () => {
+      if (d.on === 'document') return { target: { nodeType: 9, nodeName: '#document', parentElement: null, parentNode: null } };
+      if (d.on !== 'text') return {};
+      const up = d.at ? nodeOf(d.at()) : ground;
+      return { target: { nodeType: 3, nodeName: '#text', parentElement: up, parentNode: up } };
+    };
     const transfer = (readable) => ({
       types: d.types.slice(), files: [], items: [], effectAllowed: mac ? effectName(allowed()) : d.effectAllowed, dropEffect: 'none',
       getData: (t) => (readable ? d.data[String(t).toLowerCase()] || '' : ''), setData() {}, clearData() {}, setDragImage() {},
     });
-    const take = (k) => { for (const n of ['alt', 'meta', 'y']) if (k && k[n] !== undefined) d[n] = k[n]; };
+    const take = (k) => { for (const n of ['alt', 'meta', 'y', 'on']) if (k && k[n] !== undefined) d[n] = k[n]; };
     d.over = async (find, k) => {
       d.at = find || null;
       take(k);
       const el = d.at ? d.at() : null;
       if (d.at && !el) throw new Error('the test\'s drag: the element to drag over is not on the page');
       const view = transfer(false);
-      send('dragenter', el, { ...keysNow(), dataTransfer: transfer(false) });
-      const e = send('dragover', el, { ...keysNow(), dataTransfer: view });
+      send('dragenter', el, { ...keysNow(), ...targetNow(), dataTransfer: transfer(false) });
+      const e = send('dragover', el, { ...keysNow(), ...targetNow(), dataTransfer: view });
       d.heard.push('dragover');
       d.dropEffect = view.dropEffect;
       d.taken = e.defaultPrevented && allowed().includes(view.dropEffect);
@@ -212,7 +222,7 @@ function dragsOf(p, h) {
     };
     const finish = async (force, k) => {
       await d.over(d.at, k);
-      if (d.taken || force) { d.heard.push('drop'); send('drop', d.at ? d.at() : null, { ...keysNow(), dataTransfer: transfer(true) }); }
+      if (d.taken || force) { d.heard.push('drop'); send('drop', d.at ? d.at() : null, { ...keysNow(), ...targetNow(), dataTransfer: transfer(true) }); }
       d.end();
       await calm(p);
     };
@@ -255,7 +265,7 @@ function dragsOf(p, h) {
     if (holdTimers) await p.env.settle(); else await calm(p);
     return d;
   }
-  const foreign = (types) => { const d = drag(null, {}); d.types = types; d.effectAllowed = 'all'; return d; };
+  const foreign = (types, effect = 'all') => { const d = drag(null, {}); d.types = types; d.effectAllowed = effect; return d; };
   return { nodeOf, start, foreign, pressDown };
 }
 

@@ -29,9 +29,15 @@ import { DRAG_TYPE } from './useSetDrag';
 const REST = { alt: false, place: null, copy: false };
 const APPLE = /^Apple/;
 
+/** The nearest box of `selector` around an event's target, which may be a text node or the document: neither has closest. */
+function boxAt(e, selector) {
+  const el = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+  return el ? el.closest(selector) : null;
+}
+
 /** Safari only: a step for the outline's scroll box, with the pointer over it, and for the window. */
 function scrollNearEdge(e) {
-  const box = e.target.closest('.explorer-set-tree .explorer-set-scroll');
+  const box = boxAt(e, '.explorer-set-tree .explorer-set-scroll');
   if (box) {
     const { top, bottom } = box.getBoundingClientRect();
     box.scrollTop += edgeStep(e.clientY, top, bottom);
@@ -53,7 +59,7 @@ export default function SetDropTree({ facts, onDrop, onEnd, ...outline }) {
     const { vendor } = navigator;
     /** What an event of this drag says: the key, the row under the pointer, whether a copy is allowed, and the drop. */
     const read = (e) => {
-      const el = e.target.closest('[data-set-place]');
+      const el = boxAt(e, '[data-set-place]');
       const row = el ? now.current.rows.find((r) => r.place === el.getAttribute('data-set-place')) || null : null;
       const alt = altHeld(e, vendor);
       const copy = /copy/i.test(e.dataTransfer.effectAllowed);

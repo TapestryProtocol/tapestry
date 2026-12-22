@@ -36,6 +36,8 @@
  *              missed; reads that come back meanwhile are followed
  *   WD17       the styles: the grab cursor, the muted text, the edge, the line, the hidden lines
  *   WD18       a drag resting on one row renders nothing again
+ *   WD19       a set with no name: the page stands, and the line and the hint read X84 (review round 1)
+ *   WD20       a drag event whose target is a text node or the document (review round 1)
  *
  * EXPECTED at Test Design: WD0 passes. Every other case fails at its first drag, because no row can be dragged ("nothing
  * there drags"), but WD2, which fails at CH401's third form.
@@ -49,7 +51,7 @@ const {
   ADD, CSS, E, NL, PETS, S, SETS, W, accName, anyAlert, ariaOff, assert, calm, cards, caseOf, changeWorld, chooserIn, chooseRow, classesOf,
   contains, cssRules, declsOf, elRow, fill, flat, focusName, hold, isField, isFocusable, isNode, listCard, listRows, named, needWorkspace,
   ok, openRow, order, outline, panelWith, plain, posts, press, pxOfToken, R403, R500, reads4, refusedWith, rowBox, setsHref, show,
-  splitTop, strays4, strings, toastTexts, toastWith, treeCard, underRow, visibleAll, vtext, withPage, worded, workReads,
+  splitTop, strays4, strings, toastTexts, toastWith, treeCard, type, underRow, visibleAll, vtext, withPage, worded, workReads,
 } = H;
 const ADR = 'ADR concept-sets-workspace/0005';
 const TYPE = 'application/x-tapestry-element';
@@ -338,6 +340,16 @@ test('WD3 (AC2; ADR Decision 5): a drop on a set adds the element to it and keep
       if (sent.length !== 1 || !bodyIs(sent[0], ADDS('Luna', 'Dogs'))) wrong.push(`a drop on Dogs at its place ${nth + 1} adds to Dogs; got ${show(sent.map((c) => c.body))}`);
     });
   }
+  await dragPage({}, 'WD3 (the tree filtered)', async (p, D) => {
+    await type(p, visibleAll(treeCard(p), isField)[0], 'kitt', 'the tree\'s filter box');
+    if (!treeRows(p).some((r) => r.name === 'Kittens')) wrong.push(`(sanity) the filter shows Kittens, whose holders are closed without it; the tree reads ${show(treeRows(p).map((r) => r.name))}`);
+    const d = await dragRow(p, D, 'Luna', 'WD3 (the tree filtered)');
+    if (!await d.over(on(p, 'Kittens'))) wrong.push('a set that only the filter shows takes the drop');
+    if (!show(targetsNow(p)).includes('Kittens@')) wrong.push(`and shows the edge; the edge is on ${show(targetsNow(p))}`);
+    await d.drop();
+    const sent = posts(p);
+    if (sent.length !== 1 || !bodyIs(sent[0], ADDS('Luna', 'Kittens'))) wrong.push(`and the drop adds to it; got ${show(sent.map((c) => c.body))}`);
+  });
   await dragPage({ answers: { add: ok({ outcome: 'already-element', node: E('Luna'), concept: PETS(), set: S('Birds'), concepts: [], change: null }) } }, 'WD3 (already there)', async (p, D) => {
     const d = await dragRow(p, D, 'Luna', 'WD3');
     await d.over(on(p, 'Birds'));
@@ -567,11 +579,14 @@ test('WD8 (AC5; ADR Decisions 2 and 4): a drop on a row that takes none, or outs
       await f.forceDrop();
       quiet(p, `${what} dropped on Birds`);
     }
-    await dragRow(p, D, 'Milo', 'WD8 (a file, with a row held)');
-    const f = D.foreign(['Files']);
-    if (await f.over(on(p, 'Birds'))) wrong.push('a file is not taken while the page still holds a row, whose dragend it missed');
-    await f.forceDrop();
-    quiet(p, 'a file dropped while the page still holds a row');
+    for (const effect of ['all', 'copy', 'copyMove']) {
+      await dragRow(p, D, 'Milo', 'WD8 (a file, with a row held)');
+      const f = D.foreign(['Files'], effect);
+      if (await f.over(on(p, 'Birds'))) wrong.push(`a file (${effect}) is not taken while the page still holds a row, whose dragend it missed`);
+      if (targetsNow(p).length) wrong.push(`a file (${effect}) shows no edge there`);
+      await f.forceDrop();
+      quiet(p, `a file (${effect}) dropped while the page still holds a row`);
+    }
   });
   assert(!wrong.length, `WD8 (${ADR} Decisions 2 and 4): ${wrong.slice(0, 8).join('; ')}${wrong.length > 8 ? `; and ${wrong.length - 8} more` : ''}`);
 }));
@@ -910,6 +925,26 @@ test('WD16 (ADR Decisions 4 and 6): reads that come back during a drag are follo
     if (line(p) !== addLine('Milo')) wrong.push(`and the next drag is its own: "${addLine('Milo')}"; got "${line(p)}"`);
     await e.esc();
   });
+  await dragPage({ select: ['Cats'] }, 'WD16 (the next drag)', async (p, D) => {
+    const d = await dragRow(p, D, 'Luna', 'WD16');
+    await d.over(on(p, 'Birds'), { alt: true });
+    if (!targetsNow(p).length) wrong.push('(sanity) Birds shows the edge');
+    await d.esc();
+    const e = await dragRow(p, D, 'Milo', 'WD16 (the next drag)');
+    if (line(p) !== addLine('Milo') || targetsNow(p).length) wrong.push(`the next drag starts with neither the last one's ⌥ nor its row: "${addLine('Milo')}" and no edge; got "${line(p)}", ${show(targetsNow(p))}`);
+    await e.esc();
+  });
+  const lifted = changeWorld((x) => x.locks.set(`${E('Luna')}:${S('Cats')}`, ['firmware-membership', 'firmware-membership']));
+  await dragPage({ select: ['Cats'], world: lifted }, 'WD16 (a lock lifts)', async (p, D) => {
+    const d = await dragRow(p, D, 'Luna', 'WD16');
+    await d.over(on(p, 'Birds'), { alt: true });
+    if (line(p) !== lockedLine(0, { name: 'Luna', set: 'Cats' })) wrong.push(`(sanity) the drag starts locked; the line reads "${line(p)}"`);
+    await again(p, lifted, () => lifted.locks.clear());
+    if (line(p) !== failedLine('Luna')) wrong.push(`the lock lifts, and nothing has asked where Luna can move: "${failedLine('Luna')}"; got "${line(p)}"`);
+    await d.drop();
+    const sent = posts(p);
+    if (sent.length !== 1 || !bodyIs(sent[0], MOVES('Luna', 'Cats', 'Birds'))) wrong.push(`and the drop moves; got ${show(sent.map((c) => c.body))}`);
+  });
   assert(!wrong.length, `WD16 (${ADR} Decisions 4 and 6): ${wrong.join('; ')}`);
 }));
 
@@ -957,6 +992,7 @@ test('WD17 (AC1, AC5, AC6; ADR Decisions 1 and 4): the styles, read against the 
     const hidden = all(treeCard(p), (x) => isNode(x) && x.props['aria-hidden'] && flat(H.text(x)) !== '' && flat(H.text(x)).includes(notMovedLine('Luna')));
     if (!hidden.length) wrong.push('(sanity) the lines this drag could show stand hidden');
     else if (!hidden.some((x) => valueOf(p, x, 'visibility') === 'hidden')) wrong.push('they take their room unseen (visibility: hidden)');
+    for (const [x, what] of [[region, 'the line'], [hidden[0], 'a hidden line']]) if (x && valueOf(p, x, 'overflow-wrap') !== 'anywhere') wrong.push(`${what} breaks a long name, such as an npub, rather than run past the card (overflow-wrap: anywhere); got ${show(valueOf(p, x, 'overflow-wrap'))}`);
     await d.esc();
   });
   assert(!wrong.length, `WD17 (${ADR} Decisions 1 and 4): ${wrong.join('; ')}`);
@@ -979,6 +1015,56 @@ test('WD18 (ADR Decision 4): a browser sends dragover many times a second: while
     await d.esc();
   });
   assert(!wrong.length, `WD18 (${ADR} Decision 4): ${wrong.join('; ')}`);
+}));
+
+// ── WD19 ────────────────────────────────────────────────────────────────────────────────────────
+
+test('WD19 (AC3, AC6; review round 1, Blocking 1): the set an element would leave may have no name: the superset\'s, or the selected set\'s own; the page stands, the line reads X84 for it, and the drop moves', caseOf('WD19', async () => {
+  const wrong = [];
+  const unnamed = W().X84[0];
+  for (const [set, el, select] of [['Pets', 'Goldie', null], ['Cats', 'Luna', ['Cats']]]) {
+    const what = set === 'Pets' ? 'the superset has no name' : 'the selected set has none';
+    await dragPage({ select, world: changeWorld((x) => { x.sets.get(S(set)).name = null; }) }, `WD19 (${what})`, async (p, D) => {
+      const d = await dragRow(p, D, el, `WD19 (${what})`);
+      if (line(p) !== addLine(el)) wrong.push(`${what}, as the drag starts: "${addLine(el)}"; got "${line(p)}"`);
+      await d.over(on(p, 'Birds'), { alt: true });
+      if (line(p) !== moveLine(el, unnamed)) wrong.push(`${what}, ⌥ held: "${moveLine(el, unnamed)}"; got "${line(p)}"`);
+      await d.drop();
+      const sent = posts(p);
+      if (sent.length !== 1 || !bodyIs(sent[0], MOVES(el, set, 'Birds'))) wrong.push(`${what}: the drop sends ${show(MOVES(el, set, 'Birds'))}; got ${show(sent.map((c) => c.body))}`);
+    });
+  }
+  const hinted = changeWorld((x) => { x.sets.get(S('Cats')).name = null; x.locks.set(`${E('Luna')}:${S('Cats')}`, ['firmware-membership', 'firmware-membership']); });
+  await dragPage({ world: hinted }, 'WD19 (a locked tag with no name)', async (p) => {
+    const hint = plain(fill(W().CH450[0], { name: 'Luna', set: unnamed }));
+    if (!strings(p.env.tree).some((s) => flat(s).includes(hint))) wrong.push(`a locked tag whose set has no name is on the page with its hint, "${hint}"`);
+  });
+  assert(!wrong.length, `WD19 (${ADR} Amendment 1): ${wrong.join('; ')}`);
+}));
+
+// ── WD20 ────────────────────────────────────────────────────────────────────────────────────────
+
+test('WD20 (review round 1, Non-blocking 5): a drag event may name a text node or the document as its target: the row around the text takes the drop, the document takes none, and nothing throws', caseOf('WD20', async () => {
+  const wrong = [];
+  for (const vendor of [undefined, APPLE]) {
+    const who = vendor ? 'Safari' : 'Chrome';
+    await dragPage({ select: ['Cats'], ...(vendor ? { vendor } : {}) }, `WD20 (${who})`, async (p, D) => {
+      const d = await dragRow(p, D, 'Luna', 'WD20');
+      if (await d.over(null, { on: 'document' })) wrong.push(`${who}: the document takes no drop`);
+      if (!await d.over(on(p, 'Birds'), { on: 'text' })) wrong.push(`${who}: Birds takes the drop when the event names the text in its row`);
+      if (!targetsNow(p).length) wrong.push(`${who}: and Birds shows the edge`);
+      await d.drop();
+      const sent = posts(p);
+      if (sent.length !== 1 || !bodyIs(sent[0], ADDS('Luna', 'Birds'))) wrong.push(`${who}: the drop there adds; got ${show(sent.map((c) => c.body))}`);
+    });
+  }
+  await dragPage({ select: ['Cats'] }, 'WD20 (a drop on the document)', async (p, D) => {
+    const d = await dragRow(p, D, 'Luna', 'WD20');
+    await d.over(null, { on: 'document' });
+    await d.forceDrop();
+    if (posts(p).length || line(p) !== '') wrong.push(`a drop the browser gives the document sends nothing and ends the drag; got ${show(posts(p).map((c) => c.body))}, "${line(p)}"`);
+  });
+  assert(!wrong.length, `WD20 (${ADR} Decision 4): ${wrong.join('; ')}`);
 }));
 
 async function run() {

@@ -44,6 +44,7 @@
  *   DL10 altHeld: Safari by effectAllowed, everywhere else by altKey
  *   DL11 edgeStep and altWord
  *   DL12 changeToast: CH432 for an add that was asked as a move
+ *   DL13 a set, an element or another concept with no name reads X84, and nothing throws (review round 1)
  *   DW1  WORDS holds CH432 and CH453 as the words file has them, and CH401's three forms
  *   DM1  the module exports the functions, names this ADR and the WebKit bug, and requires nothing of the UI
  *
@@ -435,6 +436,59 @@ test('DL12 [AC4; ADR Decision 5]: an add that was asked as a move toasts CH432 w
     if (got.said !== want || got.runs !== want || got.see !== see) wrong.push(`${outcome}${asked ? ', asked as a move' : ''}: "${want}" (${id}), ${see ? 'with' : 'without'} "See the change"; got ${show(got)}`);
   }
   assert(!wrong.length, `DL12 (${ADR} Decision 5): ${wrong.join('; ')}`);
+});
+
+// ── DL13 ────────────────────────────────────────────────────────────────────────────────────────
+
+test('DL13 [AC3, AC6; review round 1, Blocking 1 and Non-blocking 6]: a set, an element or another concept with no name reads X84 wherever the drag, a chooser\'s label or a tag\'s hint names it, and nothing throws', () => {
+  const M = lib();
+  const unnamed = require(WORDS_JS).WORDS.X84;
+  const wrong = [];
+  const { rows, links, places } = world();
+  const bare = rows.map((r) => ({ ...r, name: null, inside: r.inside.map((h) => ({ ...h, name: null })) }));
+  const index = M.indexSets(bare, links.map((l) => ({ ...l, supersetOf: l.supersetOf.map((c) => ({ ...c, name: null })) })), K.pets);
+  const row = (name, lock, own) => ({ ...el(name, Object.fromEntries(ELEMENTS.find(([n]) => n === name)[1].map((s) => [s, [lock, lock]]))), name: own ? name : null });
+  const noNames = (e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, name: null })) });
+  const ctx = (selection) => ctxOf({ index, places, selection });
+  const said = (what, make) => { try { return make(); } catch (err) { wrong.push(`${what}: threw "${err.message}"`); return null; } };
+  const want = (got, text, what) => { if (got !== null && got !== text) wrong.push(`${what}: "${text}"; got "${got}"`); };
+  const v = (name, set) => ({ name, set, alt: '⌥' });
+
+  const golf = noNames(row('Golf', null, true));
+  want(said('a drag out of a superset with no name', () => lineText(M.dragLine(M.dragFacts(golf, SUPERSET, ctx(SUPERSET), IN(movesData('Pets'))), true, false))), `${L453(1, v('Golf', unnamed))} ${L453(6, v('Golf', unnamed))}`, 'a drag out of a superset with no name, {alt} held');
+  const echo = noNames(row('Echo', null, true));
+  want(said('a selected set with no name: its move\'s label', () => M.rowControls(echo, SETS('Cats'), ctx(SETS('Cats'))).move.label), fill(w('CH421', 0), { set: unnamed }), 'a selected set with no name: its move\'s label');
+  want(said('a drag out of a selected set with no name', () => lineText(M.dragLine(M.dragFacts(echo, SETS('Cats'), ctx(SETS('Cats')), IN(movesData('Cats'))), true, false))), `${L453(1, v('Echo', unnamed))} ${L453(6, v('Echo', unnamed))}`, 'a drag out of a selected set with no name, {alt} held');
+  const hotel = noNames(row('Hotel', null, true));
+  const others = { name: 'Hotel', set: unnamed, other: unnamed };
+  want(said('a set of a concept with no name: the locked line', () => lineText(M.dragLine(M.dragFacts(hotel, SETS('Foxes'), ctx(SETS('Foxes')), null), true, false))), `${plain(fill(w('CH450', 4), others))} ${L453(6, others)}`, 'a set of a concept with no name: the locked line');
+  want(said('its tag\'s hint', () => lineText(M.tagHintParts(hotel, hotel.sets[0], ctx(SUPERSET)))), plain(fill(w('CH450', 4), others)), 'its tag\'s hint');
+  const lockedEcho = noNames(row('Echo', 'firmware-membership', false));
+  want(said('a locked tag of a set with no name, on an element with none', () => lineText(M.tagHintParts(lockedEcho, lockedEcho.sets[0], ctx(SUPERSET)))), plain(fill(w('CH450', 0), { name: unnamed, set: unnamed })), 'a locked tag of a set with no name, on an element with none');
+
+  // Every element, selection, lock and read, with nothing named.
+  const selections = [SUPERSET, NONE, ...[...OWN, 'Foxes', 'Wild'].map((n) => SETS(n)), SETS('Cats', 'Dogs')];
+  for (const [name] of ELEMENTS) {
+    for (const selection of selections) {
+      for (const lock of [null, 'firmware-membership', 'author-claim', 'some-new-code']) {
+        const e = noNames(row(name, lock, false));
+        const c = ctx(selection);
+        const what = `${name}, ${show(selection.keys.map(nameOfKey))} selected, lock ${lock}`;
+        said(what, () => {
+          M.rowControls(e, selection, c);
+          M.lockLine([e], c);
+          for (const s of e.sets) { M.tagControls(e, s, c); M.tagHintParts(e, s, c); }
+          for (const read of [null, READING, FAILED, ...selection.keys.map((k) => IN(movesData(nameOfKey(k)))), ...selection.keys.map((k) => IN(movesData(nameOfKey(k), { refused: 'author-claim' })))]) {
+            const f = M.dragFacts(e, selection, c, read);
+            for (const parts of [...M.dragLines(f), ...[[false, false], [false, true], [true, false], [true, true]].map(([a, o]) => M.dragLine(f, a, o))]) {
+              if (/null|undefined|\{/.test(lineText(parts))) throw new Error(`a line reads "${lineText(parts)}"`);
+            }
+          }
+        });
+      }
+    }
+  }
+  assert(!wrong.length, `DL13 (${ADR} Decision 3, Amendment 1): ${wrong.slice(0, 8).join('; ')}${wrong.length > 8 ? `; and ${wrong.length - 8} more` : ''}`);
 });
 
 // ── DW1, DM1 ────────────────────────────────────────────────────────────────────────────────────

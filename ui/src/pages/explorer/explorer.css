@@ -3984,6 +3984,7 @@
 .explorer .explorer-set-drag > p {
   grid-area: 1 / 1;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 .explorer .explorer-set-drag-on {
   margin: 0 var(--space-4) var(--space-2);
