@@ -5,7 +5,6 @@
  *
  * Run: node test/operations/lifecycle/setup-files.test.js
  */
-process.env.TAPESTRY_FIRMWARE = 'v2';
 const assert = require('assert');
 const http = require('http');
 const S = require('../../../src/operations/catalog/lifecycle/_setup');
@@ -48,18 +47,36 @@ test('SF5: a foundation of several files says which of the carried wefts it leav
   assert.deepStrictEqual(S.leftOut(of('everything')), []);
 });
 
-(async () => {
-  const warn = console.warn; const error = console.error;
-  console.warn = () => {}; console.error = () => {};
+const VARS = ['TAPESTRY_FIRMWARE', 'TAPESTRY_SETUP_WARP', 'TAPESTRY_SETUP_WEFTS'];
+
+async function run() {
+  const saved = VARS.map((k) => [k, process.env[k]]);
+  const { warn, error } = console;
+  process.env.TAPESTRY_FIRMWARE = 'v2';
   const server = http.createServer((req, res) => { if (req.url === '/other.warp') return res.end('another file\n'); res.statusCode = 404; return res.end(); });
   await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
   base = `http://127.0.0.1:${server.address().port}`;
-  let failed = 0;
-  for (const [name, fn] of tests) {
-    try { await fn(); console.log(`  ok    ${name}`); } catch (err) { failed += 1; console.log(`  FAIL  ${name}\n        ${err.message}`); }
+  const failures = [];
+  try {
+    for (const [name, fn] of tests) {
+      console.warn = () => {}; console.error = () => {};
+      let failed = null;
+      try { await fn(); } catch (err) { failed = err; } finally { Object.assign(console, { warn, error }); }
+      console.log(failed ? `  FAIL  ${name}\n        ${failed.message}` : `  PASS  ${name}`);
+      if (failed) failures.push({ name, message: failed.message });
+    }
+  } finally {
+    for (const [k, v] of saved) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    server.closeAllConnections();
+    await new Promise((done) => { server.close(done); });
   }
-  console.warn = warn; console.error = error;
-  server.close();
-  console.log(`\n${tests.length - failed} passed, ${failed} failed`);
-  process.exit(failed ? 1 : 0);
-})();
+  const pass = tests.length - failures.length;
+  console.log(`\noperations: the first install's files: ${pass} passed, ${failures.length} failed, 0 skipped`);
+  return { pass, fail: failures.length, failures, skipped: 0 };
+}
+
+module.exports = { run };
+
+if (require.main === module) {
+  run().then((r) => process.exit(r.fail ? 1 : 0));
+}
