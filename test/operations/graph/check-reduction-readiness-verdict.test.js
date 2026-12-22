@@ -7,7 +7,7 @@
  *   Story: engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.md
  *   ADR:   engineering-team/decisions/node-reduction-verdict/0001-can-this-word-be-reduced.md (Decisions 1 to 5,
  *          Amendments 1 and 2)
- *   Plan:  engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.test-plan.md (RV1-RV22)
+ *   Plan:  engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.test-plan.md (RV1-RV23)
  *
  * Stack-free: the graph is test/helpers/graphFake.js's, the store an LMDB in a temporary folder. The seed is this
  * suite's own (seedVerdict below). Every json tag and every property node's Neo4j name in it is stale on purpose, so a
@@ -41,12 +41,19 @@
  *   RV17 [AC4]       propertyTreeMatch: nothing below a list is compared, whichever side calls it one, and a node there
  *                    that can't be read stops nothing
  *   RV18 [Decision 4] the walk's 32 levels: a field at the 32nd has its node, one at the 33rd has none, on both rows
- *   RV19 [AC2.2]     two concepts with one key: a field may have its node in either's tree
+ *   RV19 [AC2.2]     two concepts with one key: a field may have its node in either's tree, at every level
  *   RV20 [Decision 4] a Property whose tapestryKey is {} is no field
  *   RV21 [Decision 4] a tree of over 1,000 places: both rows could not be checked, cause too-large; 1,000 is judged
  *   RV22 [Decision 3, 4] hundreds of thousands of fields, or thousands of levels, get an answer (the rules alone)
  *
- * EXPECTED NOW for round 1's tests (before its fixes): RV15, RV16, RV17, RV21 and RV22 FAIL. RV18, RV19 and RV20 PASS:
+ * Review round 2 (Amendment 2, points 2 and 3 as corrected):
+ *   RV23 [AC2.2, AC4] a field that may be an object or a list is no list: the nodes under it stand for the object's
+ *                    fields, so they are compared and found
+ *
+ * EXPECTED NOW for round 2's tests (before its fixes): RV19 and RV23 FAIL. So do RV21 and RV22, whose direct calls give
+ * dataRows a list of trees, one for each concept with the section's key.
+ *
+ * EXPECTED before round 1's fixes, for its tests: RV15, RV16, RV17, RV21 and RV22 FAIL. RV18, RV19 and RV20 PASS:
  * the code already does as they say, and no test held it to that.
  *
  * EXPECTED NOW (pre-implementation): RV1 to RV14 FAIL. The answer has no `reducible`, `data`, `propertyTree` or
@@ -141,6 +148,10 @@ const DEEP = 33;
  *            JSON Schema alone; perch, a list in the property tree alone; wings, a list or nothing (henny)
  *   well     a chain of 33 fields, each inside the one before (bucket)
  *   ox, ox-2 two concepts with the key ox: horn's node is in one tree and tail's in the other (bull)
+ *   yak, yak-2 two concepts with the key yak, whose trees both hold horn, with left under one and right under the other
+ *            (calf)
+ *   urn, jar a field that may be an object or a list. urn's tree and JSON Schema differ inside it (vase); jar's match,
+ *            and pot holds an object there
  *   hive     a Property whose tapestryKey is {} (bee)
  *   tower    ten levels of two nodes, each under both of the level above: 21 nodes, 2,046 places (brick, mortar)
  */
@@ -325,6 +336,20 @@ function seedVerdict() {
   const ox2 = under(concept('ox-2', { oKey: 'ox', schema: holding(obj({ tail: STR }), 'ox') }));
   field(primary(ox2, [ox2.js]), 'ox-2.tail', 'tail', 'string');
 
+  const yakOf = (id, side) => {
+    const c = under(concept(id, { oKey: 'yak', schema: holding(obj({ horn: obj({ [side]: STR }) }), 'yak') }));
+    field(field(primary(c, [c.js]), `${id}.horn`, 'horn', 'object'), `${id}.horn.${side}`, side, 'string');
+    return c;
+  };
+  const yak = yakOf('yak', 'left');
+  const yak2 = yakOf('yak-2', 'right');
+
+  const EITHER = ['object', 'array'];
+  const urn = under(concept('urn', { schema: holding(obj({ extra: { type: EITHER, properties: { a: STR, b: STR }, items: STR } }), 'urn') }));
+  field(field(primary(urn, [urn.js]), 'urn.extra', 'extra', EITHER), 'urn.extra.a', 'a', 'number');
+  const jar = under(concept('jar', { schema: holding(obj({ extra: { type: EITHER, properties: { a: STR }, items: STR } }), 'jar') }));
+  field(field(primary(jar, [jar.js]), 'jar.extra', 'extra', EITHER), 'jar.extra.a', 'a', 'string');
+
   const hive = under(concept('hive', { schema: holding(obj(), 'hive') }));
   field(primary(hive, [hive.js]), 'hive.comb', 'comb', 'string', { key: '{}' });
 
@@ -335,7 +360,7 @@ function seedVerdict() {
     for (const other of floor.slice(1)) for (const n of next) link(n, 'IS_A_PROPERTY_OF', other);
     floor = next;
   }
-  for (const c of [hen, well, ox, ox2, hive, tower]) link(jsonSchema.sup, 'HAS_ELEMENT', c.js);
+  for (const c of [hen, well, ox, ox2, yak, yak2, urn, jar, hive, tower]) link(jsonSchema.sup, 'HAS_ELEMENT', c.js);
 
   // ── the words ──
   const w = (id, extra = {}) => ({ slug: id, name: id, ...extra });
@@ -386,6 +411,9 @@ function seedVerdict() {
   for (let i = DEEP; i >= 1; i--) bucket = { [`l${i}`]: bucket };
   put('bucket', [well], { word: w('bucket'), well: bucket });
   put('bull', [ox, ox2], { word: w('bull'), ox: { horn: 'h', tail: 't', hoof: 'f' } });
+  put('calf', [yak, yak2], { word: w('calf'), yak: { horn: { left: 'l', right: 'r', tip: 't' } } });
+  put('vase', [urn], { word: w('vase'), urn: {} });
+  put('pot', [jar], { word: w('pot'), jar: { extra: { a: 'x' } } });
   put('bee', [hive], { word: w('bee'), hive: { comb: 'c' } });
   put('brick', [tower], { word: w('brick'), tower: { a1: {} } });
   put('mortar', [tower], { word: w('mortar'), tower: {} });
@@ -395,7 +423,7 @@ function seedVerdict() {
 }
 
 const WORDS = ['rex', 'fido', 'bare', 'garbled', 'crate', 'fern', 'twin', 'colt', 'zoo', 'band', 'haze', 'clear-day', 'murk', 'hammer', 'loner',
-  ...STRAYS.map(([id]) => id), ...DEN.map(([id]) => id), 'henny', 'bucket', 'bull', 'bee', 'brick', 'mortar'];
+  ...STRAYS.map(([id]) => id), ...DEN.map(([id]) => id), 'henny', 'bucket', 'bull', 'calf', 'vase', 'pot', 'bee', 'brick', 'mortar'];
 /** A concept's ten parts, by the seed's ids, each with the word placeOf gives it. */
 const PARTS = [
   ['dog', 'conceptHeader'], ['dog-superset', 'superset'], ['dogs-by-breed', 'set'], ['dog-schema', 'jsonSchema'], ['dog-pp', 'primaryProperty'],
@@ -404,7 +432,7 @@ const PARTS = [
 /** The JSON Schema nodes of each word's entries, by the seed's ids, word's aside. */
 const ENTRIES = {
   rex: ['dog-schema'], crate: ['box-schema'], fern: ['plant-schema'], twin: ['pair-schema'], colt: ['horse-schema-a', 'horse-schema-b'], band: ['ring-schema'], haze: ['fog-schema'],
-  henny: ['hen-schema'], bucket: ['well-schema'], bull: ['ox-2-schema', 'ox-schema'], bee: ['hive-schema'], brick: ['tower-schema'], 'den-text': [],
+  henny: ['hen-schema'], bucket: ['well-schema'], bull: ['ox-2-schema', 'ox-schema'], calf: ['yak-2-schema', 'yak-schema'], vase: ['urn-schema'], pot: ['jar-schema'], bee: ['hive-schema'], brick: ['tower-schema'], 'den-text': [],
   zoo: ['bird-schema', 'cat-schema', 'cloud-schema', 'fish-schema', 'lone-schema', 'mist-schema', 'torn-schema', 'wrong-schema'], hammer: [],
 };
 
@@ -615,15 +643,28 @@ test('RV17 [AC4; Amendment 2, point 3]: propertyTreeMatch compares nothing below
   ] }, `hen: propertyTreeMatch (${ADR} Amendment 2, point 3; story AC4, "The fields inside a list's items are not compared")`);
 });
 
+test('RV23 [AC2, row 2, AC4; Amendment 2, point 3]: a field whose type names an object and a list is no list, since the nodes under it stand for the object\'s fields: urn\'s extra differs in both fields inside it, so a plain urn can\'t be reduced; jar\'s match, and the field of pot\'s object has its property node, so pot can be', () => {
+  rowIs(entryOf(ok('vase'), 'urn-schema').propertyTreeMatch, { outcome: 'fails', cause: 'differs', differences: [
+    diff('urn.extra.a', null, 'string', 'number'),
+    diff('urn.extra.b', 'schema', 'string', null),
+  ] }, `urn: propertyTreeMatch (${ADR} Amendment 2, point 3)`);
+  verdictIs(ok('vase'), ['fails', 1, 17], 'vase');
+  rowIs(entryOf(ok('pot'), 'jar-schema').propertyTreeMatch, { outcome: 'passes', cause: null, differences: [] }, 'jar: propertyTreeMatch');
+  rowIs(ok('pot').data.propertyNodes, { outcome: 'passes', cause: null, fields: [] }, 'pot: data.propertyNodes');
+  verdictIs(ok('pot'), ['passes', 0, 17], 'pot');
+});
+
 test('RV18 [Decision 4]: the walk down a property tree goes 32 levels: of well\'s 33 fields, each inside the one before, the 33rd has no property node, on both rows, and the 32 above it have theirs', () => {
   const last = ['well', ...Array.from({ length: DEEP }, (_, i) => `l${i + 1}`)].join('.');
   rowIs(ok('bucket').data.propertyNodes, { outcome: 'fails', cause: 'no-node', fields: [last] }, `bucket: data.propertyNodes (${ADR} Decision 4, "Loops")`);
   rowIs(entryOf(ok('bucket'), 'well-schema').propertyTreeMatch, { outcome: 'fails', cause: 'differs', differences: [diff(last, 'schema', 'object', null)] }, 'well: propertyTreeMatch');
 });
 
-test('RV19 [AC2, row 2; Amendment 2, point 2]: when two of a word\'s concepts have one key, a field may have its node in either one\'s property tree: of bull\'s three, horn is in ox\'s, tail in ox 2\'s, and hoof in neither; each JSON Schema is still matched with its own concept\'s tree', () => {
+test('RV19 [AC2, row 2; Amendment 2, point 2]: when two of a word\'s concepts have one key, a field may have its node in either one\'s property tree: of bull\'s three, horn is in ox\'s, tail in ox 2\'s, and hoof in neither; so too inside an object both trees hold: of calf\'s horn, left is in one, right in the other, and tip in neither; each JSON Schema is still matched with its own concept\'s tree', () => {
   const d = ok('bull');
   rowIs(d.data.propertyNodes, { outcome: 'fails', cause: 'no-node', fields: ['ox.hoof'] }, `bull: data.propertyNodes (${ADR} Amendment 2, point 2)`);
+  rowIs(ok('calf').data.propertyNodes, { outcome: 'fails', cause: 'no-node', fields: ['yak.horn.tip'] }, `calf: data.propertyNodes, inside an object of both trees (${ADR} Amendment 2, point 2)`);
+  for (const id of ['yak-schema', 'yak-2-schema']) rowIs(entryOf(ok('calf'), id).propertyTreeMatch, { outcome: 'passes', cause: null, differences: [] }, `${id}: propertyTreeMatch`);
   for (const id of ['ox-schema', 'ox-2-schema']) rowIs(entryOf(d, id).propertyTreeMatch, { outcome: 'passes', cause: null, differences: [] }, `${id}: propertyTreeMatch`);
 });
 
@@ -646,9 +687,9 @@ test('RV21 [Decision 4; Amendment 2, point 4]: tower\'s 21 property nodes stand 
   const judged = matchOf(flat(1000));
   assert(judged.cause === 'differs' && judged.differences.length === 1000, `1,000 fields are judged; got ${show({ ...judged, differences: judged.differences.length })}`);
   rowIs(matchOf(flat(1001)), { outcome: 'unchecked', cause: 'too-large', differences: [] }, '1,001 fields');
-  const both = (tree) => rules().dataRows({ c: { missing: 1 }, d: { missing: 1 } }, (section) => (section === 'c' ? tree : { fields: new Map(), others: [], unreadable: 1 })).propertyNodes;
+  const both = (tree) => rules().dataRows({ c: { missing: 1 }, d: { missing: 1 } }, (section) => [section === 'c' ? tree : { fields: new Map(), others: [], unreadable: 1 }]).propertyNodes;
   rowIs(both(flat(1001)), { outcome: 'unchecked', cause: 'unreadable', unreadable: 1 }, 'a section that is too large and one with an unreadable node: unreadable names the row');
-  rowIs(rules().dataRows({ c: { missing: 1 }, e: 1 }, (section) => (section === 'c' ? flat(1001) : null)).propertyNodes, { outcome: 'fails', cause: 'no-node', fields: ['e'] }, 'a field that surely has no node beats a tree that is too large');
+  rowIs(rules().dataRows({ c: { missing: 1 }, e: 1 }, (section) => (section === 'c' ? [flat(1001)] : [])).propertyNodes, { outcome: 'fails', cause: 'no-node', fields: ['e'] }, 'a field that surely has no node beats a tree that is too large');
   // Sixteen levels of two are 131,070 places: the walk itself stops at the limit, so it doesn't go through them all.
   const levels = [];
   for (let i = 0; i < 16; i++) for (const side of ['a', 'b']) for (const up of i ? [`a${i - 1}`, `b${i - 1}`] : ['pp']) levels.push(row(`${side}${i}`, up));
@@ -662,11 +703,11 @@ test('RV22 [Decisions 3 and 4; Amendment 2, point 6]: size alone never makes the
   const wide = (n, value) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`f${i}`, value]));
   const says = (label, fn) => { let r; try { r = fn(); } catch (e) { r = `it throws ${e.name}: ${e.message}`; } assert(r === true, `${label} (${ADR} Amendment 2, point 6); got ${show(r)}`); };
   const n = 200000;
-  says('a word with 200,000 fields names each', () => { const got = rules().dataRows({ c: wide(n, 'x') }, () => none).propertyNodes.fields.length; return got === n || got; });
-  says('200,000 lists are named', () => { const got = rules().dataRows({ c: wide(n, []) }, () => none).noLists.fields.length; return got === n || got; });
-  says('200,000 long texts are named', () => { const got = rules().dataRows({ c: wide(n, 'x'.repeat(LIMIT + 1)) }, () => none).keyLengths.fields.length; return got === n || got; });
-  says('a list at the end of 6,000 levels is named', () => { let v = ['x']; for (let i = 0; i < 6000; i++) v = { a: v }; const got = rules().dataRows({ c: v }, () => none).noLists; return (got.fields.length === 1 && got.fields[0].length === 1 + 2 * 6000) || got.fields.length; });
-  says('6,000 levels whose nodes are there are followed down', () => { let v = {}; const loop = { type: 'object', fields: new Map(), others: [] }; loop.fields.set('a', loop); for (let i = 0; i < 6000; i++) v = { a: v }; const got = rules().dataRows({ c: v }, () => ({ ...loop, unreadable: 0 })).propertyNodes; return got.outcome === 'passes' || got; });
+  says('a word with 200,000 fields names each', () => { const got = rules().dataRows({ c: wide(n, 'x') }, () => [none]).propertyNodes.fields.length; return got === n || got; });
+  says('200,000 lists are named', () => { const got = rules().dataRows({ c: wide(n, []) }, () => [none]).noLists.fields.length; return got === n || got; });
+  says('200,000 long texts are named', () => { const got = rules().dataRows({ c: wide(n, 'x'.repeat(LIMIT + 1)) }, () => [none]).keyLengths.fields.length; return got === n || got; });
+  says('a list at the end of 6,000 levels is named', () => { let v = ['x']; for (let i = 0; i < 6000; i++) v = { a: v }; const got = rules().dataRows({ c: v }, () => [none]).noLists; return (got.fields.length === 1 && got.fields[0].length === 1 + 2 * 6000) || got.fields.length; });
+  says('6,000 levels whose nodes are there are followed down', () => { let v = {}; const loop = { type: 'object', fields: new Map(), others: [] }; loop.fields.set('a', loop); for (let i = 0; i < 6000; i++) v = { a: v }; const got = rules().dataRows({ c: v }, () => [{ ...loop, unreadable: 0 }]).propertyNodes; return got.outcome === 'passes' || got; });
   says('a section with 250,000 fields differs in each', () => { const got = matchOf(none, wide(250000, { type: 'string' })).differences.length; return got === 250000 || got; });
   says('a section nested 3,000 deep differs at each level', () => { let def = {}; for (let i = 0; i < 3000; i++) def = { type: 'object', properties: { a: def } }; const got = matchOf(none, { a: def }).differences.length; return got === 3001 || got; });
 });
