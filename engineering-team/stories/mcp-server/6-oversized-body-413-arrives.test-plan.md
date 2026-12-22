@@ -57,12 +57,13 @@ Each was tried on 2026-12-22 against a scratch `drainOversizedBody` wired into `
 
 | Build | Result |
 |---|---|
-| No pause at either limit (round 1's helper) | L6 and L7 fail: `req.readableFlowing` was true when the adapter got the request. With those two checks taken out, L7 still fails on the bytes read at the close: 8.9 to 10.2 MiB in 3 of 3 runs (`mutants-r2-noflag.log`). |
+| No pause at either limit (round 1's helper) | L6 and L7 fail: `req.readableFlowing` was true when the adapter got the request. With those two checks taken out, L7 still fails on the bytes read at the close: 8.6 to 9.7 MiB in 3 of 3 runs (`mutants-r2-noflag.log`). *(Corrected at review round 3, R3-N1: this row first quoted all six runs in that log, in decimal MB.)* |
 | Ceiling 512 KiB high | L7 fails: 8,945,663 bytes read when the request was handed on. |
 | Ceiling one byte low (`>=`) | L7 fails: the 8 MiB body reached the adapter before it had all arrived. |
 | No guard and no pause | L6 and L7 fail on the pause. With the pause and close checks taken out, the body of 8 MiB + 64 KiB reached the adapter twice, and its second answer crashed the test process with `ERR_HTTP_HEADERS_SENT` (`mutant-noguard-nopause-justover.log`). |
 | No guard, with the pause | Passes. A paused stream never emits `end`, so nothing can hand the request on twice; the guard is the second line. |
-| Pause, then resume straight after handing on | Passes, 3 of 3. The connection closes so soon after the 413 that little more is read. Not caught. |
+| Pause, then resume one `setImmediate` after handing on | Passes, 3 of 3. The connection closes so soon after the 413 that little more is read. Not caught. |
+| Pause, then resume straight after handing on, in the same tick | L7 fails: 9,649,707 bytes read at the close. Tried by review round 3, not by `mutants-r2.js`. *(Row added at review round 3, R3-N2: the row above first said this build passes.)* |
 
 **R2-B1, the GET and HEAD's socket.** `tmp/mcp-l2/l6-get-head-loop.mjs` loops L6's last block as committed, 120 times, against the committed helper (`l6-get-head-loop.log`). With the socket's error listener: 0 uncaught errors, and 129 resets that the listener caught. Without it, the control: 12 uncaught `EPIPE`, each of which would have ended the suite. All 240 answers were 200 both ways.
 
