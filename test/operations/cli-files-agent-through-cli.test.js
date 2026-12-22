@@ -1349,11 +1349,16 @@ test('CF18: a file that grows while it is sent fails exit 3 naming the change, a
   for (const c of cases) {
     const f = path.join(tmp('cf18-'), `${c.name}.tar`);
     fs.writeFileSync(f, Buffer.alloc(EIGHT_MIB, 0x47));
+    const isThisUpload = (q) => q.method === 'POST' && q.path === '/api/tapestry/fault/ul' && /[?&]mode=answer-when-whole(&|$)/.test(q.url);
+    const before = FAULT.requests().filter(isThisUpload).length;
     const ended = FAULT.uploadEnded();
     const r = await cli(['--file-body', f, 'fault', 'ul', '--mode', 'answer-when-whole'], {
       agent: fa,
       env: { NODE_OPTIONS: `--require "${CHANGE}"`, CLI_CHANGE_FILE: f, CLI_CHANGE_BYTES: String(c.by) },
     });
+    // The server reports once the upload's request closes, which the CLI's exit ensures. A CLI that never sent it
+    // (its preload failed to load, or sign-in broke) fails here, rather than leaving that report to wait forever.
+    assert(FAULT.requests().filter(isThisUpload).length > before, `the CLI sent the upload of the file that ${c.name}; ${said(r)}`);
     const got = await ended;
     const marker = `${f}.changed`;
     const change = fs.existsSync(marker) ? json(fs.readFileSync(marker, 'utf8')) : null;
