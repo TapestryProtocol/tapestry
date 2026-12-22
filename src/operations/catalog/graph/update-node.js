@@ -444,7 +444,17 @@ module.exports = {
     // instead, and any finding tolerate never lets through (no-schema) is thrown; without it, a refusal whose every
     // finding tolerate would save ends with the way on to it (ADR dlist-watchlist/0002 Decisions 5 and 6).
     const changedKeys = new Set([...renamedSections, ...(fieldChanges.length ? [targetKey] : [])]);
-    const items = judged.filter((c) => changedKeys.has(byKey.get(c).oKey)).map((c) => ({ concept: c, json, record: facts.record }));
+    // A section that holds a name and a slug alone, of a concept no z tag names, is one create-element filled in. When
+    // it lacked something before a rename, the rename isn't what is wrong with it (ADR fibercode-v2/0012 Decision 3).
+    const bare = async (c) => {
+      const { oKey: k, uuid } = byKey.get(c);
+      if (tags.some((t) => t.type === 'z' && t.value === uuid)) return false;
+      if ((k === targetKey && fieldChanges.length) || !isObject(oldJson[k]) || Object.keys(oldJson[k]).some((f) => f !== 'name' && f !== 'slug')) return false;
+      return (await Sch.fits(read, c, oldJson, { record: facts.record })).fits === false;
+    };
+    const toJudge = [];
+    for (const c of judged) if (changedKeys.has(byKey.get(c).oKey) && !(await bare(c))) toJudge.push(c);
+    const items = toJudge.map((c) => ({ concept: c, json, record: facts.record }));
     let tolerated = [];
     if (items.length) {
       if (inputs.tolerate === true) {

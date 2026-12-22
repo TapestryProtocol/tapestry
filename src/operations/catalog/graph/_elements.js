@@ -410,7 +410,9 @@ function elementJson({ header, name, slug, fields, others }) {
   const rest = [...new Set(others.filter((k) => typeof k === 'string' && k && k !== key && k !== 'word'))].sort();
   const word = { slug: `${header.slug}--${slug}`, name: `${singular}: ${name}`, title: `${title}: ${name}`, wordTypes: ['word', key, ...rest] };
   const section = Object.fromEntries([['name', name], ['slug', slug], ...fields]);
-  return Object.fromEntries([['word', word], [key, section]]);
+  // Each other concept's section holds the name and slug alone (ADR fibercode-v2/0012), as a thing a weft brings has it.
+  const joined = rest.filter((k) => !RESERVED_KEYS.includes(k)).map((k) => [k, { name, slug }]);
+  return Object.fromEntries([['word', word], [key, section], ...joined]);
 }
 
 /** The tags of the letter the write would sign, in its order (Decision 9): d, name, z, n for a set, json. No stamps. */

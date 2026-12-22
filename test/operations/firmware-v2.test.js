@@ -63,6 +63,7 @@
  *   FV53 a field retired for one other: a person's values move to it, once, listed first; where both have one, both stay
  *   FV54 a weft that puts another's node in its concept gives it that concept's section, and leaves a person's alone
  *   FV55 what the things made here say goes in the text file of local and of a tapestry, and comes back where it is loaded
+ *   FV56 a thing made here has its name and slug for each concept above its own, and can be renamed while one lacks more
  *   FV21 only the owner loads; an admin sees the list; on firmware v1 both say so
  */
 
@@ -800,6 +801,24 @@ test("FV55 what the things made here say is in the text file of local and of a t
   const y = v2(state, [load('desk', desk.text + desk.textFile.text), wire]);
   F.data(y, 'desk');
   assert(jsonOf(y.state(), arco.replace('local#', 'desk#')).lamp.colour === 'red' && F.data(y, 'wire').tight, 'and it loads elsewhere');
+});
+
+test('FV56 a thing made here has its name and slug for each concept above its own', () => {
+  const a = v2(seeded().state, [load('dogs', dogs(FIELDS, ...SAYS)), at('pup', 'POST', 'graph/create-concept', { name: 'pup' })]);
+  F.data(a, 'dogs');
+  const { conceptHeader, nodes } = F.data(a, 'pup').concept;
+  const b = v2(a.state(), [at('under', 'POST', 'graph/link-set', { parent: 'dogs#500001', set: nodes.superset }), at('make', 'POST', 'graph/create-element', { concept: conceptHeader, name: 'Bo' })]);
+  F.data(b, 'under');
+  const { element, concepts } = F.data(b, 'make');
+  const json = jsonOf(b.state(), element.tapestryKey);
+  assert(show(json.dog) === show({ name: 'Bo', slug: 'bo' }) && show(json.pup) === show({ name: 'Bo', slug: 'bo' }), show(json));
+  const { fits, problems } = concepts.find((x) => x.key === 'dog');
+  assert(fits === false && problems.length === 1 && /dog\.breed/.test(problems[0].message), show(concepts));
+  // What it lacks is left for later, and a rename doesn't wait for it; its breed goes in like any other's.
+  const c = v2(b.state(), [at('name', 'POST', 'graph/update-node', { node: element.tapestryKey, name: 'Bob' }), at('kind', 'POST', 'graph/update-node', { node: element.tapestryKey, concept: 'dogs#500000', fields: REX }), at('fit', 'GET', 'graph/list-misfits?concept=dogs%23500000'), wire]);
+  F.data(c, 'name'); F.data(c, 'kind');
+  assert(show(jsonOf(c.state(), element.tapestryKey).dog) === show({ name: 'Bob', slug: 'bob', ...REX }), show(jsonOf(c.state(), element.tapestryKey)));
+  assert(!F.data(c, 'fit').elements.some((e) => e.tapestryKey === element.tapestryKey) && F.data(c, 'wire').tight, 'it fits, and the graph is tight');
 });
 
 const out = (id, weft, caller) => at(id, 'GET', `lifecycle/export-weft${weft ? `?weft=${weft}` : ''}`, null, caller);
