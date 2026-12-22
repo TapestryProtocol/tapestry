@@ -858,8 +858,8 @@ function dragLine(facts, alt, overSuperset) {
 
 /**
  * Decision 4: every line this drag can show, so the line's block can be as high as the tallest from the start. A drag
- * that could move has all of its lines before, during and after the read, so none leaves as the read comes in. A lock that
- * comes during the drag, from the read or a reread, brings its reason then and the block may grow (Amendment 1).
+ * that could move has all of its lines before, during and after the read, so none leaves as the read comes in. When
+ * facts.mode changes during the drag, the lines change with it, and the block may grow or shrink (Amendment 1).
  */
 function dragLines(facts) {
   const adds = dragWords(facts, DROP_ADDS, MUTED_TAKE_NONE);

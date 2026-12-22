@@ -168,7 +168,7 @@ The tests came first. DL13, WD19 and WD20 are new, and WD3, WD8, WD16 and WD17 h
 |---|---|---|
 | Blocking 1, a set with no name | DL13, WD19 | `explorerWords.fill: no value for {set}` |
 | Non-blocking 1, a long name | WD17 | no `overflow-wrap` on the line |
-| Non-blocking 2, the block grows | none: the ADR's Amendment 1 and `dragLines`' comment now say so | |
+| Non-blocking 2, the block grows | none: the ADR's Amendment 1 and the comments in the code now say so | |
 | Non-blocking 3, a lock that lifts | WD16 | the line stays on "Checking where Luna can move…" |
 | Non-blocking 4, three breaks no test caught | WD3 (the tree filtered), WD8 (a file whose app allows a copy), WD16 (the next drag) | passes, and catches its break |
 | Non-blocking 5, an event's target | WD20 | `e.target.closest is not a function` |

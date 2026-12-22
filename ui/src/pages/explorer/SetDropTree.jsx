@@ -22,8 +22,8 @@ import { DRAG_TYPE } from './useSetDrag';
  *
  * The line's region is on the page, empty, before any drag, so a screen reader hears its first words. Every line the drag
  * could show stands hidden in the same grid cell, so the block has the tallest one's height from the start and the rows
- * never move under the pointer. Safari has its scrolling near an edge turned off for drags, so there this does it, for
- * the outline's scroll box and the window.
+ * don't move under the pointer, unless what a move can do changes during the drag (Amendment 1). Safari has its scrolling
+ * near an edge turned off for drags, so there this does it, for the outline's scroll box and the window.
  */
 
 const REST = { alt: false, place: null, copy: false };
