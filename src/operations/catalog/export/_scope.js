@@ -264,13 +264,16 @@ async function tapestryKeysAmong(read, keys) {
     )) if (typeof r.key === 'string') out.add(r.key);
   }
   const still = rest.filter((k) => !out.has(k));
-  for (const part of chunks(still, BATCH)) {
-    for (const r of await read(
-      `UNWIND $keys AS k
-       MATCH (h:TapestryNode {uuid: $header})-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..${CLASS_LEVELS}]->(s)-[:${R.TERM}]->(n:TapestryNode {tapestryKey: k})
-       RETURN DISTINCT k AS key`,
-      { keys: part, header },
-    )) if (typeof r.key === 'string') out.add(r.key);
+  if (still.length) {
+    const headerRows = await read('MATCH (h:TapestryNode {uuid: $header}) RETURN h.tapestryKey AS key LIMIT 1', { header });
+    const headerKey = headerRows.length && typeof headerRows[0].key === 'string' ? headerRows[0].key : null;
+    if (headerKey) {
+      const W = require('../graph/_walk');
+      const byNode = await W.conceptsOf(read, still, W.types());
+      for (const [k, concepts] of byNode) {
+        if (concepts.some((c) => c && c.tapestryKey === headerKey)) out.add(k);
+      }
+    }
   }
   return out;
 }
