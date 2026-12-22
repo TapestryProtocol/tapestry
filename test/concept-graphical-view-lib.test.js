@@ -416,6 +416,21 @@ test('CGV-L22 (AC-9): the fields it supplies past the page read still count in "
   assert(more && more.links === 242, show(more));
 });
 
+test('CGV-L24 (AC-3): a primary property that hangs under another property draws no resting line through one of the first level', () => {
+  const L = lib();
+  const r = relays();
+  r.properties = [
+    { ...ref(300, 'a'), primary: true, parents: [ref(3, 's')], valuesFrom: [] },
+    { ...ref(301, 'b'), primary: false, parents: [ref(3, 's')], valuesFrom: [] },
+    { ...ref(302, 'c'), primary: true, parents: [ref(3, 's')], valuesFrom: [] },
+    { ...ref(4, 'primary'), primary: true, parents: [ref(301, 'b')], valuesFrom: [] },
+  ];
+  const g = L.buildConceptGraph(r);
+  const layout = L.layoutConceptGraph(g);
+  assert(layout.places.get(key(4)).y === 0, 'it is level with the header');
+  assert(through(L, g, layout).length === 0 && !layout.routes.has(`IS_THE_PRIMARY_PROPERTY_FOR ${key(4)} ${key(1)}`), show(through(L, g, layout)));
+});
+
 async function run() {
   let passed = 0;
   let failed = 0;

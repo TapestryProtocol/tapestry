@@ -17,7 +17,7 @@ wants it to replace "Pictures" later.
 
 ## Stories
 
-1. `stories/concept-graphical-view/1-graphical-view-tab.md`: the tab "Graphical View" on a concept's page. *(Approved)*
+1. `stories/concept-graphical-view/1-graphical-view-tab.md`: the tab "Graphical View" on a concept's page. *(Done)*
 
 ## Key facts / guardrails
 

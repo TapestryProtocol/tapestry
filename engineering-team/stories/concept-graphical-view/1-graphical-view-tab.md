@@ -1,6 +1,7 @@
 # Story 1: The tab "Graphical View" on a concept's page
 
-**Status:** Approved (David, 2026-12-21: "I approve all 3.", of the story, the ADR and the test plan)
+**Status:** Done
+**Approved:** David, 2026-12-21: "I approve all 3." (the story, the ADR and the test plan)
 **Created:** 2026-12-22
 **Type:** Feature
 
@@ -27,26 +28,26 @@ changes, so that I can find my bearings at once and see its sets, its elements a
 
 ## Acceptance criteria
 
-- [ ] AC-1: A concept's page has an eighth tab, "Graphical View", after "Pictures". Its address,
+- [x] AC-1: A concept's page has an eighth tab, "Graphical View", after "Pictures". Its address,
       `/explorer/concept/{key}/graphical`, opens it directly and keeps the trail. The other seven tabs, "Pictures"
       included, do not change.
-- [ ] AC-2: The concept header is the largest node. Its superset is straight below it. Its JSON Schema node, the validation
+- [x] AC-2: The concept header is the largest node. Its superset is straight below it. Its JSON Schema node, the validation
       node, is straight to its left. These three places are the same for every concept. A concept with no JSON Schema node
       keeps the place, drawn empty and named "not set".
-- [ ] AC-3: Sets (IS_A_SUPERSET_OF) and elements (HAS_ELEMENT) extend down from the superset, each element under a set that
+- [x] AC-3: Sets (IS_A_SUPERSET_OF) and elements (HAS_ELEMENT) extend down from the superset, each element under a set that
       holds it. The property tree (IS_A_PROPERTY_OF) extends left from the JSON Schema node. No two nodes overlap.
-- [ ] AC-4: Every node is drawn once. An element in several sets stands under the first, with a line from each of the
+- [x] AC-4: Every node is drawn once. An element in several sets stands under the first, with a line from each of the
       others.
-- [ ] AC-5: Property nodes are rectangles. A superset is round and slightly larger than a set, which is round too. Both are
+- [x] AC-5: Property nodes are rectangles. A superset is round and slightly larger than a set, which is round too. Both are
       almost white, the superset closer to white. Each kind has its own color or shape, and a key names each kind drawn.
-- [ ] AC-6: Every node can be dragged, and its lines follow. "Put back" returns every node to its place.
-- [ ] AC-7: Pressing a node opens the Explorer's preview panel on it, with "Open", and lights its lines. Pressing a line
+- [x] AC-6: Every node can be dragged, and its lines follow. "Put back" returns every node to its place.
+- [x] AC-7: Pressing a node opens the Explorer's preview panel on it, with "Open", and lights its lines. Pressing a line
       opens the preview of that relationship. The nodes are buttons that Tab reaches, each named by its name and its role.
-- [ ] AC-8: A concept that fits opens whole. A larger one opens at a readable size on the header, the superset and the JSON
+- [x] AC-8: A concept that fits opens whole. A larger one opens at a readable size on the header, the superset and the JSON
       Schema node. "Zoom in", "Zoom out" and "Fit all" work, and so does dragging the ground.
-- [ ] AC-9: A concept with very many elements stays usable: each set draws up to 48 elements and the view up to 400, and
+- [x] AC-9: A concept with very many elements stays usable: each set draws up to 48 elements and the view up to 400, and
       each set that holds more says how many more, linking to the Sets tab on that set.
-- [ ] AC-10: While the concept reads, the card says so. A failed read of the core nodes, the sets or the properties shows
+- [x] AC-10: While the concept reads, the card says so. A failed read of the core nodes, the sets or the properties shows
       the failure with "Try again". A failed read of the elements leaves the rest drawn and says so, with "Try again".
 
 ## Concepts touched
@@ -73,4 +74,4 @@ Read only. Each handle takes the instance's assistant key, resolved at runtime.
 ## Linked artifacts
 - ADR: `engineering-team/decisions/concept-graphical-view/0001-a-concept-drawn-whole.md`
 - Test plan: `engineering-team/stories/concept-graphical-view/1-graphical-view-tab.test-plan.md`
-- Review: (Phase 5)
+- Review: `engineering-team/reviews/concept-graphical-view/1-graphical-view-tab.md`

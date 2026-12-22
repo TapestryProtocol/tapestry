@@ -11,8 +11,8 @@
  *   buildConceptGraph({ conceptKey, conceptName, coreNodes, sets, links, elements, properties, supplies, suppliesTotal })
  *       → { nodes, edges, totals, conceptKey, kids, left, right }
  *       The rows are list-core-nodes', list-sets', list-set-links', list-elements' with sets, list-properties', and the
- *       outgoing ENUMERATES of the superset from list-node-relationships. elements and supplies are null while unread. suppliesTotal is how many
- *       of those ENUMERATES there are, when supplies holds only the first page.
+ *       outgoing ENUMERATES of the superset from list-node-relationships. elements and supplies are null while
+ *       unread. suppliesTotal is how many of those ENUMERATES there are, when supplies holds only the first page.
  *       A node is { key, kind, name, side, row }, once for each key: the frame's role wins, then the property tree's,
  *       then a set's, then an element's. kind is one of KINDS, or empty (the place of a JSON Schema node the concept
  *       lacks) or more ({ holder, elements, sets }: what a group leaves out). side is frame, down, left or right.
@@ -483,7 +483,7 @@ function layoutConceptGraph(graph) {
     else if (e.type === 'IS_THE_CONCEPT_FOR') routes.set(e.id, [[0, half(e.from).h], [0, b.y - 38], [b.x, b.y - 38], [b.x, b.y - half(e.to).h]]);
     else if (e.type === 'IS_THE_JSON_SCHEMA_FOR' && a.y === b.y) routes.set(e.id, [[a.x + half(e.from).w, 0], [-half(e.to).w, 0]]);
     else if (e.type === 'IS_THE_JSON_SCHEMA_FOR') routes.set(e.id, [[a.x + half(e.from).w, a.y], [-160, a.y], [-160, 14], [-half(e.to).w, 14]]);
-    else if (e.type === 'IS_THE_PRIMARY_PROPERTY_FOR' && a.y === 0) routes.set(e.id, [[a.x, -half(e.from).h], [a.x, PRIMARY_LINE_Y], [-60, PRIMARY_LINE_Y], [-60, -14], [-half(e.to).w, -14]]);
+    else if (e.type === 'IS_THE_PRIMARY_PROPERTY_FOR' && a.y === 0 && (graph.left.get(graph.root) || []).includes(e.from)) routes.set(e.id, [[a.x, -half(e.from).h], [a.x, PRIMARY_LINE_Y], [-60, PRIMARY_LINE_Y], [-60, -14], [-half(e.to).w, -14]]);
     else if (e.type === 'IS_THE_PRIMARY_PROPERTY_FOR') {
       // Beside its JSON Schema node or not, the line goes over that node, from the strip between the two.
       const over = graph.schemas.find((k) => (graph.left.get(k) || []).includes(e.from));

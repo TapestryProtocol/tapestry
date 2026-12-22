@@ -14,7 +14,7 @@ Both are registered in `test/registry.js` and need no stack.
 |---|---|
 | AC-1 | CGV-L1 (the address) |
 | AC-2 | CGV-L2 (the three places, for any concept), CGV-L7 (no JSON Schema node), CGV-L19 (two JSON Schema nodes) |
-| AC-3 | CGV-L3 (sides, no overlap), CGV-L4 (types and directions), CGV-L10, CGV-L12 (no line through a node it does not join), CGV-L20 (a set that also supplies the concept's own field), CGV-L21 (two supersets), CGV-L23 (many properties at the first level) |
+| AC-3 | CGV-L3 (sides, no overlap), CGV-L4 (types and directions), CGV-L10, CGV-L12 (no line through a node it does not join), CGV-L20 (a set that also supplies the concept's own field), CGV-L21 (two supersets), CGV-L23 (many properties at the first level), CGV-L24 (a primary property under another property) |
 | AC-4 | CGV-L5 (drawn once), CGV-L6 (a node with two roles, a loop of sets) |
 | AC-5 | CGV-L14 |
 | AC-6 | CGV-L11 (a line follows its nodes) |
@@ -24,7 +24,7 @@ Both are registered in `test/registry.js` and need no stack.
 
 2. `test/concept-graphical-view.test.js`, the components rendered in Node: CGV-U1 (AC-1), U2, U7 and U8 (AC-10), U3 and U4
    (AC-5, AC-7), U5 (AC-6), U6 (AC-9), U9 (AC-2, AC-5), U10 (AC-8),
-   U11 (AC-6, AC-7, a drag the browser cancels). U11 and CGV-L19 to L23 were added after review round 1.
+   U11 (AC-6, AC-7, a drag the browser cancels). U11 and CGV-L19 to L24 were added after the reviews.
 
 3. Suites that pin the tabs now expect eight: `tapestry-explorer-concept-lib` (CA1), `tapestry-explorer-concept` (CG1) and
    `tapestry-explorer-concept-pictures-lib` (CP-L1). `tapestry-explorer-concept-pictures` stays as it is: Pictures does not
