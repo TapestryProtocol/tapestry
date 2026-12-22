@@ -145,7 +145,7 @@ On a scratch stack, against a real graph. The scripted checks ran on the build o
 | B4, firmware's locks | Pass, with "nostr relay". With {alt} held every set but the selected one is muted, and the line gives CH450's reason. |
 | B5, Light and Dark | Pass for the line, the muted rows and the edge. |
 | B6, the widths | Pass at 1440, 1023 and 760 px: no sideways scroll, before or during a drag. |
-| B7, on staging | Not yet: it is for after the merge. |
+| B7, on staging | Pass, after #597 merged. Two drags started and cancelled by script, on json data type, with no change made. The record is at the end of the story's review. |
 
 David's hand check, each drop read back from the requests it sent:
 
