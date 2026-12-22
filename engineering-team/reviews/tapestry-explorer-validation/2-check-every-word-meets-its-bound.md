@@ -112,3 +112,26 @@ The second reader checked the fixes as fresh claims, and the Reviewer confirmed 
 - `harness-lint: clean (0 violations)`. The merge with staging (`47d5e4a44`) has no conflict, and no file changed on both sides.
 
 **CHANGES_REQUESTED** (round 2)
+
+## Round 3
+
+**Date:** 2026-12-21
+**Diff:** `git diff 3f9208225..bb52622eb`: the fixes to round 2's findings.
+
+The Reviewer checked this round alone, with the second reader's script that stands in for Linux's limit.
+
+- **The blocking finding: fixed.** CE21's child reads its tags from a file, and no script the suite starts is over 3,000 bytes. With Linux's limit stood in for, `check-elements` passes 21 and `check-nodes` 14. No real Linux run was made: CI's is the first.
+- **It can't come back unseen.** `checkChild` fails on a script of 131,072 bytes or more. With the tags put back on the command line, CE21 fails on this Mac and says why.
+- **CE20 and CE21 still catch what they are for.** The four wrong builds and the code before the story were run again, and each fails the tests the plan lists.
+- **Non-blocking 1 and 2: fixed.** CE20's title says "that passes", and the story says what happens past 256 JSON Schemas.
+
+### Gates
+
+- 674 suites at `bb52622eb`, each run by itself through the safe wrapper. 670 pass. `mcp-server` (55) and `mcp-server-http` (61) pass once their packages are linked, since this worktree has none.
+- The other two fail here for reasons outside this story: `router-stream-limit-on-connect` (P1 to P3) and `safe-to-merge-check` (B1 to B3, B5, B6, B8 to B10). The same tests fail in the same way on staging's own code (`47d5e4a44`) on this Mac. The branch changes nothing either one reads.
+- The full `npm test` runs in CI, on the pull request.
+- `harness-lint: clean (0 violations)`.
+
+Criterion 4, the time on the owner's instance, is still open.
+
+**PASS** (round 3)

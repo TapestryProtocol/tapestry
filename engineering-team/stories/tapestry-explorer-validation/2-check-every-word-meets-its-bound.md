@@ -98,4 +98,4 @@ The records and scripts are in the main checkout's `tmp/explorer-nodes-validatio
 
 - ADR: [0001-marks-on-the-nodes-tab.md](../../decisions/tapestry-explorer-validation/0001-marks-on-the-nodes-tab.md), Amendment 3 (Decisions 9 and 10), with ADR `tapestry-explorer-read/0007` Amendment 4
 - Test plan: [2-check-every-word-meets-its-bound.test-plan.md](2-check-every-word-meets-its-bound.test-plan.md)
-- Review: [2-check-every-word-meets-its-bound.md](../../reviews/tapestry-explorer-validation/2-check-every-word-meets-its-bound.md) (round 1, PASS, 2026-12-21; criterion 4 is read after the merge)
+- Review: [2-check-every-word-meets-its-bound.md](../../reviews/tapestry-explorer-validation/2-check-every-word-meets-its-bound.md) (round 3, PASS, 2026-12-21; criterion 4 is read after the merge)
