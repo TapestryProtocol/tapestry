@@ -278,7 +278,7 @@ Test Design found that CH444, CH445 and CH447 need a concept's name that no refu
 - `explorerChange.answerOf` already keeps `other` for any code, so the Explorer side reads it with no change to `explorerChange.js`. `refusalPanel` fills CH444's and CH445's `{other}`, and CH447's `{concept}`, from `outcome.other.name`.
 - A third departure from the story's "four operations that already exist": two operation files gain one refusal field each. Neither is in A12.15.d's plan.
 
-### Amendment 2 — What the review rounds' fixes changed (the layout chosen by David at review round 2; its first five changes ratified by David, 2026-12-21, as relayed by the session coordinating the epic; the sixth, on focus, and the waiting card in the fifth, not yet ratified)
+### Amendment 2 — What the review rounds' fixes changed (the layout chosen by David at review round 2; its first five changes ratified by David, 2026-12-21, as relayed by the session coordinating the epic; the waiting card in the fifth from review round 3's fixes, which David chose; the sixth, on focus, ratified by David at review round 4's gate, 2026-12-22, with "for example")
 
 Review round 1's fixes changed six things this ADR had not decided. Review round 2 asked that they be recorded here (`engineering-team/reviews/concept-sets-workspace/4-sets-workspace-changes.md`, round 2, Blocking 1). Round 2's and round 3's fixes then settled the last two: `madeSet`'s reads and its waiting card, and the focus rule. For the layout, David chose to keep the growing card over the form scrolling in the tree's box.
 
@@ -294,7 +294,7 @@ Review round 1's fixes changed six things this ADR had not decided. Review round
   - Only the workspace's NewSetForm passes it, while a change other than its own call goes.
   - `ChangeForm.jsx` joins the files this story changes. It is not in A12.15.d's plan.
 - **A set made while another change is out (Decision 9).** This happens when the form was folded away while its call went and another change started, or a take-out's card came to wait for "Take". The new set does not take over that change or that card. The workspace reads sets, elements and links again, then selects the new set alone. A card whose row the new selection drops then goes with it, as the next bullet says.
-- **Focus when a panel or card goes with its row (Decisions 7 and 9).** Focus is read as each render is drawn. A panel or card may go as its element leaves the result. If focus was on an element when that render was drawn, and on none once it is committed, focus moves to the list's title (`tabIndex -1`). That element may be in the panel or the card, or it may be one of the row's own controls, its name or a tag's ×. Focus on the page's body, as after a click that takes no focus (Safari's), stays there, and so does focus on an element that stays.
+- **Focus when a panel or card goes with its row (Decisions 7 and 9).** Focus is read as each render is drawn. A panel or card may go as its element leaves the result. If focus was on an element when that render was drawn, and on none once it is committed, focus moves to the list's title (`tabIndex -1`). That element may be anywhere, for example in the panel or the card, or one of the row's own controls, its name or a tag's ×. Focus on the page's body, as after a click that takes no focus (Safari's), stays there, and so does focus on an element that stays.
 
 ### States the story leaves open, decided here
 
