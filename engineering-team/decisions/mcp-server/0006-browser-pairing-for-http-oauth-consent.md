@@ -180,3 +180,9 @@ Three interop and deployment faults surfaced against real remote MCP clients beh
 - Operators behind proxies that overwrite `X-Forwarded-For` can isolate unauthenticated callers by IP without accepting forged headers from non-proxy connections or from other headers passed through unchanged.
 - **Stopgaps:** none added; rate limiting remains in-process per Decision 4.
 - **Firmware reinstall required?** No.
+
+## Amendment 2 (2026-12-22, Proposed — Opt-in HTTP phase-1 writes and per-grant write rate limits)
+
+**Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept it in a change of its own.
+
+Updates Out of scope and Decision 4: `TAPESTRY_MCP_WRITES=phase-1` is now opt-in over HTTP under Proposed ADR `mcp-server/0007` (still `off` by default; `phase-2` still refused at startup), and remote writes on `/mcp` carry a per-grant rate limit (`TAPESTRY_MCP_WRITE_RATE_LIMIT`, default `30`/min/grant) isolated in the owner lane.

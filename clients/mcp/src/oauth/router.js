@@ -18,8 +18,9 @@ import { isValidPkceChallenge, normalizeResourceUri } from './crypto.js';
 import { renderConsentPage, renderErrorPage, formatCsrfCookie } from './consent.js';
 import { isPrefetchRequest } from './pairing.js';
 import { MAX_OAUTH_BODY_BYTES } from './limits.js';
+import { WRITE_PHASE_1_SCOPE } from './metadata.js';
 
-const SUPPORTED_SCOPES = new Set(['mcp', 'offline_access']);
+const BASE_SUPPORTED_SCOPES = ['mcp', 'offline_access'];
 
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store',
@@ -92,10 +93,13 @@ export function createOAuthRouter({
   tokens,
   limiter,
   toolCount,
+  writesPhase = 'off',
   getPeerKey = () => 'default',
 }) {
   const expectedResource = normalizeResourceUri(canonicalResource);
   const secureCookie = issuer.startsWith('https://');
+  const supportedScopes = new Set(BASE_SUPPORTED_SCOPES);
+  if (writesPhase === 'phase-1') supportedScopes.add(WRITE_PHASE_1_SCOPE);
 
   function limited(route, key, opts) {
     const r = limiter ? limiter.take(route, key, opts) : { ok: true };
@@ -221,12 +225,12 @@ export function createOAuthRouter({
 
   async function handleAuthorizeGet(request) {
     if (isPrefetchRequest(request)) {
-      return errorPage(400, 'Sign-in page not opened', 'Open this sign-in link directly in your browser (prefetch requests are ignored).');
+      return errorPage(400, 'Approval page not opened', 'Open this connection link directly in your browser (prefetch requests are ignored).');
     }
     const auth = await pairing.authenticateBrowser(request);
     const tooMany = auth.paired
-      ? limitedPage('authorize', `paired:${auth.browser.id}`, { lane: 'owner' }, 'Too many sign-in requests reached this server; wait a minute and try again.')
-      : limitedPage('authorize', `peer:${getPeerKey(request)}`, { lane: 'caller' }, 'Too many sign-in requests reached this server; wait a minute and try again.');
+      ? limitedPage('authorize', `paired:${auth.browser.id}`, { lane: 'owner' }, 'Too many connection requests reached this server; wait a minute and try again.')
+      : limitedPage('authorize', `peer:${getPeerKey(request)}`, { lane: 'caller' }, 'Too many connection requests reached this server; wait a minute and try again.');
     if (tooMany) return tooMany;
 
     if (!auth.paired) {
@@ -243,10 +247,10 @@ export function createOAuthRouter({
     // Paired owner authorize uses reserved owner-lane CIMD fetch slots.
     const resolved = await clients.resolveClient(clientId, { ownerLane: true });
     if (!resolved.ok) {
-      return errorPage(resolved.status || 400, 'This client cannot sign in', resolved.description);
+      return errorPage(resolved.status || 400, 'This assistant cannot connect', resolved.description);
     }
     if (!clients.hasExactRedirectUri(resolved.client, redirectUri)) {
-      return errorPage(400, 'This client cannot sign in', 'redirect_uri is missing or does not exactly match any registered redirect URI.');
+      return errorPage(400, 'This assistant cannot connect', 'redirect_uri is missing or does not exactly match any registered redirect URI.');
     }
     if (p.get('response_type') !== 'code') {
       return errorPage(400, 'Unsupported request', 'Only response_type=code is supported.');
@@ -266,16 +270,19 @@ export function createOAuthRouter({
     }
     const rawScope = (p.get('scope') || '').trim();
     const requestedScopes = rawScope ? [...new Set(rawScope.split(/\s+/).filter(Boolean))] : ['mcp'];
-    if (!requestedScopes.every((s) => SUPPORTED_SCOPES.has(s))) {
-      return errorPage(400, 'Unsupported request', 'Requested scope is not supported.');
+    if (!requestedScopes.every((s) => supportedScopes.has(s))) {
+      return errorPage(400, 'Unsupported request', 'The requested level of access is not supported.');
     }
     if (!requestedScopes.includes('mcp')) requestedScopes.unshift('mcp');
 
-    let count;
+    let counts;
     try {
-      count = await toolCount();
+      const rawCount = await toolCount();
+      counts = typeof rawCount === 'object' && rawCount !== null
+        ? { readCount: Number(rawCount.readCount || 0), writeCount: Number(rawCount.writeCount || 0) }
+        : { readCount: Number(rawCount || 0), writeCount: 0 };
     } catch {
-      return errorPage(503, 'The graph is not answering', 'The Tapestry instance did not list its tools; try again shortly.');
+      return errorPage(503, 'The notes server is not answering', 'The Tapestry instance did not list its tools; try again shortly.');
     }
 
     let entry;
@@ -290,7 +297,9 @@ export function createOAuthRouter({
         scope: requestedScopes.join(' '),
         resource: boundResource,
         codeChallenge,
-        toolCount: count,
+        toolCount: counts.readCount,
+        writeToolCount: counts.writeCount,
+        offeredWrites: writesPhase === 'phase-1' ? 'phase-1' : 'off',
         instanceOrigin,
       });
     } catch (err) {
@@ -358,12 +367,17 @@ export function createOAuthRouter({
     const verified = consent.verifyApproval(entry, rawBody, body, request.headers.get('authorization'));
     if (!verified.ok) return oauthError(verified.status, verified.error, verified.description);
 
+    const approvedWrites = verified.approvedWrites === 'phase-1' && writesPhase === 'phase-1' ? 'phase-1' : 'off';
+    const finalScopes = entry.scope.split(' ').filter((s) => s && s !== WRITE_PHASE_1_SCOPE);
+    if (approvedWrites === 'phase-1') finalScopes.push(WRITE_PHASE_1_SCOPE);
+
     const code = await tokens.issueAuthorizationCode({
       clientId: entry.clientId,
       clientName: entry.clientName,
       redirectUri: entry.redirectUri,
       codeChallenge: entry.codeChallenge,
-      scope: entry.scope,
+      scope: finalScopes.join(' '),
+      writes: approvedWrites,
       resource: entry.resource,
       pubkey: verified.pubkey,
       pairingId: entry.pairingId,

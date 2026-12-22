@@ -6,6 +6,7 @@
  * Defaults to stdio (only MCP JSON-RPC frames on stdout; diagnostics on stderr).
  * With `--http` or `TAPESTRY_MCP_TRANSPORT=http`, starts the Streamable HTTP + OAuth 2.1 server.
  * `tapestry-mcp grants list | revoke <id>` lists and revokes OAuth grants without starting a server.
+ * `tapestry-mcp writes list [--json] [--grant <id>] [--limit <n>]` lists the remote write audit log.
  * `tapestry-mcp pair [list | revoke <id>]` issues one-time browser pairing links and manages paired browsers.
  */
 
@@ -18,6 +19,15 @@ async function main() {
     const { runGrantsCommand } = await import('../src/grants.js');
     try {
       process.exit(runGrantsCommand(argv.slice(1)));
+    } catch (err) {
+      process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`);
+      process.exit(2);
+    }
+  }
+  if (argv[0] === 'writes') {
+    const { runWritesCommand } = await import('../src/writes.js');
+    try {
+      process.exit(runWritesCommand(argv.slice(1)));
     } catch (err) {
       process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`);
       process.exit(2);

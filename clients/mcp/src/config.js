@@ -6,7 +6,8 @@
  *   - `TAPESTRY_MCP_WRITES` (`off` | `phase-1` | `phase-2`)
  *   - `TAPESTRY_MCP_DEFAULTS` (`on` | `off`)
  *   - `TAPESTRY_MCP_TRANSPORT` (`stdio` | `http`) or `--http` / `--stdio`
- * Over HTTP, writes stay off: any other `TAPESTRY_MCP_WRITES` stops the server (an open owner decision, ADR 0003).
+ * Over HTTP, writes stay off by default; `phase-1` is opt-in (requiring explicit per-grant approval on the consent
+ * screen, ADR 0007), while `phase-2` stops the server at startup (an open owner decision, ADR 0003).
  * It returns the transport, the write policy (with the read defaults) and the writes note. The HTTP transport's own
  * settings (`--host`, `--port`, `--public-url` and the `TAPESTRY_MCP_*` HTTP variables) are read by `http-config.js`,
  * so the HTTP transport can be replaced without touching this module; this one only passes the HTTP flags on as
@@ -51,14 +52,8 @@ export function loadConfig(env = process.env, argv = []) {
     throw new Error(`Invalid TAPESTRY_MCP_TRANSPORT='${rawTransport}'. Valid values: stdio, http.`);
   }
 
-  const { phase, allowedWrites } = resolveWritePhase(env.TAPESTRY_MCP_WRITES);
+  const { phase, allowedWrites, disallowedInputs } = resolveWritePhase(env.TAPESTRY_MCP_WRITES, { transport: rawTransport });
   const defaults = resolveMcpDefaults(env.TAPESTRY_MCP_DEFAULTS);
-  if (rawTransport === 'http' && phase !== 'off') {
-    throw new Error(
-      `TAPESTRY_MCP_WRITES=${phase} is refused over HTTP: whether a remote client may write is an open decision for the `
-      + 'owner (ADR mcp-server/0003, "Decisions for the owner"). Unset TAPESTRY_MCP_WRITES or set it to off.',
-    );
-  }
   const configuredTools = [...allowedWrites].map((full) => {
     const [group, name] = full.split(' ');
     return toolNameFor(group, name);
@@ -75,6 +70,7 @@ export function loadConfig(env = process.env, argv = []) {
     policy: Object.freeze({
       writes: phase,
       allowedWrites,
+      disallowedInputs,
       defaults,
     }),
     writesNote: formatWritesNote(phase, configuredTools),

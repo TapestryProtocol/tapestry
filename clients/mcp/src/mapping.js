@@ -111,11 +111,33 @@ export function mcpDefaultForInput(op, inputName, defaults = MCP_DEFAULTS) {
   return spec ? spec.value : undefined;
 }
 
-/** Single JSON Schema object describing the declaration's inputs (ADR 0001 Decision 7, Amendment). */
-export function toInputSchema(op, defaults = MCP_DEFAULTS) {
+/** Return the Set of input names refused by `policy.disallowedInputs` for `op` (or null when none). */
+export function disallowedInputsFor(op, policy = {}) {
+  if (!op || !policy || !policy.disallowedInputs) return null;
+  const list = policy.disallowedInputs[`${op.group} ${op.name}`];
+  if (!list || list.length === 0) return null;
+  return list instanceof Set ? list : new Set(list);
+}
+
+/** Return any disallowed input names present in `args` (with a value other than `undefined`). */
+export function findDisallowedInputs(args, op, policy = {}) {
+  const disallowed = disallowedInputsFor(op, policy);
+  if (!disallowed || !args || typeof args !== 'object' || Array.isArray(args)) return [];
+  const found = [];
+  for (const name of disallowed) {
+    if (Object.prototype.hasOwnProperty.call(args, name) && args[name] !== undefined) {
+      found.push(name);
+    }
+  }
+  return found.sort();
+}
+
+/** Single JSON Schema object describing the declaration's inputs (ADR 0001 Decision 7, Amendment; ADR 0007). */
+export function toInputSchema(op, defaults = MCP_DEFAULTS, disallowed = null) {
   const properties = {};
   const required = [];
   for (const [inputName, def] of Object.entries(op.inputs || {})) {
+    if (disallowed && disallowed.has(inputName)) continue;
     const schema = def && def.schema && typeof def.schema === 'object' ? { ...def.schema } : {};
     if (def && typeof def.description === 'string' && def.description && !schema.description) {
       schema.description = def.description;
@@ -173,7 +195,7 @@ export function mapOperationsToTools(operations, policy = {}) {
     tools.push({
       name,
       description: toToolDescription(op),
-      inputSchema: toInputSchema(op, defaults),
+      inputSchema: toInputSchema(op, defaults, disallowedInputsFor(op, policy)),
       annotations: toAnnotations(op),
     });
   }

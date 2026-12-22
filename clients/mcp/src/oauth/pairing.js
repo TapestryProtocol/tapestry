@@ -181,12 +181,12 @@ function buildPairUrl(origin, token) {
   return u.toString();
 }
 
-/** Words signed by the owner's NIP-07 extension to complete browser pairing. */
+/** Words confirmed by the owner's extension to complete browser pairing. */
 export function describePairing({ issuer, instanceOrigin, label, challenge }) {
   const safeLabel = sanitizeLabel(label);
   const labelPart = safeLabel ? ` ("${safeLabel}")` : '';
-  const graphPart = instanceOrigin ? ` for graph ${instanceOrigin}` : '';
-  return `Pair this browser${labelPart} to approve sign-ins on the Tapestry MCP server at ${issuer}${graphPart}. `
+  const graphPart = instanceOrigin ? ` for notes at ${instanceOrigin}` : '';
+  return `Pair this browser${labelPart} to approve assistant connections on the Tapestry bridge at ${issuer}${graphPart}. `
     + `Sign this only on ${issuer}. Pairing request ${String(challenge).slice(0, 8)}.`;
 }
 
@@ -287,7 +287,7 @@ export function isPrefetchRequest(request) {
  */
 export function renderPairChallengePage({ entry, issuer, instanceOrigin, nonce }) {
   const labelRow = entry.label ? `<dt>Label</dt><dd><strong>${escapeHtml(entry.label)}</strong></dd>` : '';
-  const graphRow = instanceOrigin ? `<dt>Graph</dt><dd><code>${escapeHtml(instanceOrigin)}</code></dd>` : '';
+  const graphRow = instanceOrigin ? `<dt>Notes at</dt><dd><code>${escapeHtml(instanceOrigin)}</code></dd>` : '';
   const data = {
     url: `${issuer}/oauth/pair`,
     content: entry.content,
@@ -324,9 +324,9 @@ export function renderPairChallengePage({ entry, issuer, instanceOrigin, nonce }
 <body>
   <div class="card" id="pair-card">
     <h1 id="pair-heading">Pair this browser</h1>
-    <p>Only pair a browser you control. Pairing lets this browser open sign-in prompts for this MCP server until you revoke it or it expires.</p>
+    <p>Only pair a browser you control. Pairing lets this browser open approval prompts for this bridge until you revoke it or it expires.</p>
     <dl>
-      <dt>MCP server</dt><dd><code>${escapeHtml(issuer)}</code></dd>
+      <dt>Bridge</dt><dd><code>${escapeHtml(issuer)}</code></dd>
       ${graphRow}
       ${labelRow}
     </dl>
@@ -334,7 +334,7 @@ export function renderPairChallengePage({ entry, issuer, instanceOrigin, nonce }
       <label for="pair-code">Pairing code (printed beside the link by <code>tapestry-mcp pair</code>)</label>
       <input type="text" id="pair-code" name="pairing_code" autocomplete="one-time-code" spellcheck="false" placeholder="XXXX-XXXX" />
     </div>
-    <p>Your Nostr extension will ask you to sign these words:</p>
+    <p>Your browser extension will ask you to confirm these words:</p>
     <p><code id="pair-text">${escapeHtml(entry.content)}</code></p>
     <div class="actions">
       <button type="button" id="pair-btn">Pair this browser</button>
@@ -368,7 +368,7 @@ export function renderPairChallengePage({ entry, issuer, instanceOrigin, nonce }
           return;
         }
         if (!window.nostr || typeof window.nostr.signEvent !== 'function') {
-          statusEl.textContent = 'No Nostr browser extension found (NIP-07).';
+          statusEl.textContent = 'No browser approval extension found.';
           return;
         }
         btn.disabled = true;
@@ -395,14 +395,14 @@ export function renderPairChallengePage({ entry, issuer, instanceOrigin, nonce }
           if (res.ok && out.paired) {
             headingEl.textContent = 'This browser is paired';
             statusEl.className = 'ok';
-            statusEl.textContent = 'Paired (' + out.browser_id + '). You can close this tab and start sign-in from your MCP client.';
+            statusEl.textContent = 'Paired (' + out.browser_id + '). You can close this tab and connect from your assistant.';
             return;
           }
           btn.disabled = false;
           statusEl.textContent = out.error_description || out.error || ('Pairing failed (' + res.status + ')');
         } catch (err) {
           btn.disabled = false;
-          statusEl.textContent = (err && err.message) ? err.message : 'Signing cancelled or failed.';
+          statusEl.textContent = (err && err.message) ? err.message : 'Approval was cancelled or failed.';
         }
       });
     })();
@@ -430,10 +430,10 @@ export function renderUnpairedPage({ issuer }) {
 <body>
   <div class="card">
     <h1>This browser is not paired</h1>
-    <p>Only a browser paired by the server owner may approve sign-ins for <code>${escapeHtml(issuer)}</code>.</p>
-    <p>On the machine running the MCP server, run:</p>
+    <p>Only a browser paired by the owner may approve connections for <code>${escapeHtml(issuer)}</code>.</p>
+    <p>On the machine running the bridge, run:</p>
     <pre><code>tapestry-mcp pair</code></pre>
-    <p>Open the one-time link it prints in this browser, enter the pairing code printed beside it, press <strong>Pair this browser</strong> and sign with your Nostr extension, then start sign-in again.</p>
+    <p>Open the one-time link it prints in this browser, enter the pairing code printed beside it, press <strong>Pair this browser</strong> and confirm with your browser extension, then connect again.</p>
   </div>
 </body>
 </html>

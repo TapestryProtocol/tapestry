@@ -8,11 +8,13 @@ run time. It defines no operations of its own.
 - **Design:** ADRs [`mcp-server/0001`](../../engineering-team/decisions/mcp-server/0001-mcp-server-made-from-the-operations-list.md),
   [`mcp-server/0002`](../../engineering-team/decisions/mcp-server/0002-gated-write-phases.md),
   [`mcp-server/0003`](../../engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md),
-  [`mcp-server/0006`](../../engineering-team/decisions/mcp-server/0006-browser-pairing-for-http-oauth-consent.md)
+  [`mcp-server/0006`](../../engineering-team/decisions/mcp-server/0006-browser-pairing-for-http-oauth-consent.md),
+  [`mcp-server/0007`](../../engineering-team/decisions/mcp-server/0007-http-writes-phase-1.md)
   and [`graph-operations-foundation/0006`](../../engineering-team/decisions/graph-operations-foundation/0006-external-cli-made-from-the-operations-list.md).
 - **Stories:** [`mcp-server` #1](../../engineering-team/stories/mcp-server/1-mcp-server-reads.md),
   [#2](../../engineering-team/stories/mcp-server/2-mcp-server-writes.md),
-  [#3](../../engineering-team/stories/mcp-server/3-mcp-server-http-oauth.md).
+  [#3](../../engineering-team/stories/mcp-server/3-mcp-server-http-oauth.md),
+  [#7](../../engineering-team/stories/mcp-server/7-mcp-server-http-writes-phase-1.md).
 - **Design handoff:** D14 in [`docs/GRAPH_OPERATIONS_DESIGN_HANDOFF.md`](../../docs/GRAPH_OPERATIONS_DESIGN_HANDOFF.md).
 
 ## Install from a checkout
@@ -68,7 +70,9 @@ agent key the instance's owner has made an admin.
 | `TAPESTRY_SECRET_KEY` | Agent secret key in the environment (`nsec` or hex) |
 | `TAPESTRY_SIGNER` + `TAPESTRY_PUBKEY` | External signer command receiving the unsigned sign-in event on stdin, plus its public key |
 | `TAPESTRY_TIMEOUT` | Request timeout in seconds (default `300`) |
-| `TAPESTRY_MCP_WRITES` | Write phase: `off` (default, reads only), `phase-1`, or `phase-2`. Any other value exits at startup. Over HTTP only `off` starts |
+| `TAPESTRY_MCP_WRITES` | Write phase: `off` (default, reads only), `phase-1`, or `phase-2`. Any other value exits at startup. Over HTTP, `off` is the default, `phase-1` is opt-in (requiring explicit per-grant approval on the consent screen), and `phase-2` exits at startup |
+| `TAPESTRY_MCP_WRITE_RATE_LIMIT` | Per-grant writes per minute in HTTP mode (default `30`, whole number ≥ 1) |
+| `TAPESTRY_MCP_WRITE_AUDIT_LOG` | Path to the `0600` append-only HTTP write audit JSONL file (default `<TAPESTRY_MCP_OAUTH_STORE>.writes.jsonl`) |
 | `TAPESTRY_MCP_DEFAULTS` | Generic MCP read defaults (`view=lean` and page `limit=25`): `on` (default, or unset) or `off` to keep each instance's declared defaults. Any other value exits at startup |
 | `TAPESTRY_MCP_TRANSPORT` | Transport: `stdio` (default) or `http` (or pass `--http`) |
 | `TAPESTRY_MCP_HOST` | HTTP listen host (default `127.0.0.1`) |
@@ -104,7 +108,7 @@ The two redirect URIs in the example are the OAuth callbacks Claude's connectors
 **Tunnels:** A tunnel that rewrites `Host` to loopback (such as `cloudflared` `httpHostHeader` or `ngrok --host-header=rewrite`) is unsupported and refused (`403`): a loopback-only server refuses proxy/tunnel forwarding headers and non-loopback `Origin`/`Referer`. Behind a tunnel, pass the public `Host` through, bind `--host 127.0.0.1`, and set `TAPESTRY_MCP_PUBLIC_URL` and `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS`. Set `TAPESTRY_MCP_TRUSTED_PROXY` (for example `127.0.0.1,::1` for a local tunnel) and `TAPESTRY_MCP_CLIENT_IP_HEADER` to the exact header your proxy or tunnel overwrites (for example `CF-Connecting-IP` behind Cloudflare Tunnel, or `X-Forwarded-For` behind a proxy that replaces `X-Forwarded-For`). The server reads that header only on connections from a named trusted proxy, ignores all other forwarded headers, and never trusts any header by default; `X-Forwarded-For` without `TAPESTRY_MCP_TRUSTED_PROXY` and `Forwarded` are refused at startup. Without proxy IP configuration behind a tunnel, all unauthenticated `/oauth/register` callers share the proxy's loopback socket bucket (so a flood can delay new dynamic registrations while it runs; existing grants, `/mcp`, refresh, live pairing links, paired approvals, and CIMD sign-ins stay unaffected).
 
 - **MCP endpoint:** `/mcp` (Streamable HTTP). Requests without a valid Bearer token receive `401` with `WWW-Authenticate: Bearer … resource_metadata="…"`. A browser request from another origin is refused with `403`.
-- **Reads only:** with `--http`, any `TAPESTRY_MCP_WRITES` other than `off` stops the server at start-up. Every remote client acts as the server's one instance key; ADR `mcp-server/0004` proposes an instance-side read-only role.
+- **Writes over HTTP (`TAPESTRY_MCP_WRITES=phase-1`):** Off by default (`off`). When opted in to `phase-1` over HTTP (Proposed ADR `mcp-server/0007`), the server advertises `mcp:write:phase-1` and shows a separate, unchecked-by-default opt-in on the consent screen. Only grants explicitly approved for adding may call `graph_create_element` (with `tolerate` refused), `graph_add_relationship`, and `graph_create_concept`; reading grants and pre-existing grants stay strictly read-only, refresh never widens a grant, excess writes are rate-limited per grant (`TAPESTRY_MCP_WRITE_RATE_LIMIT`, default `30`/min), and every write is recorded in `<store>.writes.jsonl` with its grant, assistant, timestamp, and instance `changeId`. `TAPESTRY_MCP_WRITES=phase-2` stops the server at start-up. Every remote client acts as the server's one instance key; ADR `mcp-server/0004` proposes an instance-side read-only role.
 - **Discovery:** `/.well-known/oauth-protected-resource/mcp` (RFC 9728) and `/.well-known/oauth-authorization-server` (RFC 8414), advertising `S256` PKCE, Client ID Metadata Documents, dynamic registration (`/oauth/register`), RFC 7009 token revocation (`/oauth/revoke`), RFC 9207 `iss`, and `offline_access` for rotating refresh tokens.
 - **Redirects:** a client may only use a redirect URI in `TAPESTRY_MCP_ALLOWED_REDIRECT_URIS`. Errors at `/oauth/authorize` are shown as a page and never redirected.
 - **Browser pairing & consent:** Only a browser paired by the server owner via a one-time link plus a separate pairing code (`tapestry-mcp pair`) and signed once with an allowed owner NIP-07 key may view or submit `/oauth/authorize` (ADR `mcp-server/0006`). Browser pairing is what closes the server-side approval relay for any caller without a paired browser: signature binding and the redirect allowlist alone do not prevent a caller from fetching `/oauth/authorize` server-side and receiving the code in the response. Opening a pairing link (`GET /oauth/pair`) never pairs and never spends the link; only typing the printed pairing code (which never appears in the URL) and pressing **Pair this browser** to sign with the owner's Nostr extension (`POST /oauth/pair`) completes pairing. Because `tapestry-mcp pair` prints the code on the line below the link, **never paste, screenshot, or share the whole `tapestry-mcp pair` output**. A wrong pairing code fails without spending the link, with a per-caller attempt limit that a link holder without the owner's key cannot advance. On `https://`, the pairing cookie (`SameSite=Lax`) and both per-request CSRF cookies (`SameSite=Strict`) use the `__Host-` prefix with `Path=/`, `HttpOnly`, and `Secure`. `GET /oauth/authorize` refuses prefetch requests (`400`), shows what is granted (the graph, read only, and how many tools), marks the client's name as not verified, shows the whole redirect URI, and warns to approve only a sign-in you started yourself just now, with a `1.5 s` visible/focused delay before the approve button becomes active. **Never configure your NIP-07 extension to auto-approve kind `27235` events for this server's origin.** Only keys listed in `TAPESTRY_MCP_ALLOWED_PUBKEYS` (or the instance owner when running with the owner key) are admitted. Note: a stranger-started sign-in finished in the owner's paired browser has not yet been tested against `claude.ai` (see ADR `mcp-server/0006` "Open risks and untested areas").
@@ -132,17 +136,26 @@ node clients/mcp/bin/tapestry-mcp.js grants list          # add --json for JSON
 node clients/mcp/bin/tapestry-mcp.js grants revoke <grant-id>
 ```
 
-A running server honours a revocation before its next request, with no restart: that grant's access and refresh tokens stop working.
+A running server honours a revocation before its next request, with no restart: that grant's access and refresh tokens stop working for both reads and writes.
+
+### Write audit log
+
+Every remote HTTP write is recorded in `<store>.writes.jsonl` (`0600`, or `TAPESTRY_MCP_WRITE_AUDIT_LOG`) with its grant id, client id and name, timestamp, operation, outcome, and the instance's `changeId` (linking to `graph history`). Inspect it without starting a server:
+
+```sh
+node clients/mcp/bin/tapestry-mcp.js writes list [--json] [--grant <grant-id>] [--limit <n>]
+```
 
 ## Write phases (`TAPESTRY_MCP_WRITES`)
 
-Writes are off by default. Set `TAPESTRY_MCP_WRITES` to enable a named phase (ADR [`mcp-server/0002`](../../engineering-team/decisions/mcp-server/0002-gated-write-phases.md)):
+Writes are off by default. Set `TAPESTRY_MCP_WRITES` to enable a named phase (ADRs [`mcp-server/0002`](../../engineering-team/decisions/mcp-server/0002-gated-write-phases.md) and [`mcp-server/0007`](../../engineering-team/decisions/mcp-server/0007-http-writes-phase-1.md)):
 
 | Value | Offered write operations |
 |---|---|
 | `off` (default, or unset) | None (reads only) |
-| `phase-1` | `graph create-element`, `graph add-relationship` |
-| `phase-2` | Phase 1 plus `graph update-node`, `graph add-to-concept`, `graph add-property`, `graph update-property` |
+| `phase-1` (stdio) | `graph create-element`, `graph add-relationship` |
+| `phase-1` (HTTP) | `graph create-element` (without `tolerate`), `graph add-relationship`, `graph create-concept` (requires separate per-grant approval) |
+| `phase-2` (stdio only) | Stdio phase 1 plus `graph update-node`, `graph add-to-concept`, `graph add-property`, `graph update-property` (refused over HTTP) |
 
 If an enabled write is absent from the instance's operations list, it is omitted and logged once to stderr. Any call to a tool not offered under the active phase is refused as an MCP error before reaching the instance.
 
