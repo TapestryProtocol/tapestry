@@ -11,7 +11,7 @@
 
 **Story:** `engineering-team/stories/concept-sets-workspace/4-sets-workspace-changes.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0004-sets-workspace-changes.md` (with Amendment 1) · **Test plan:** `engineering-team/stories/concept-sets-workspace/4-sets-workspace-changes.test-plan.md` (with Amendment 2)
 
-**Verdict:** CHANGES_REQUESTED (round 3, 2026-12-21): one blocking finding, on the ADR's text only, and four non-blocking. Round 1 gave four blocking and thirteen non-blocking findings, round 2 one blocking and six non-blocking. See "Round 3 (2026-12-21)" at the end.
+**Verdict:** PASS (round 4, 2026-12-21), with three non-blocking findings recorded as ledger rows. Round 1 gave four blocking and thirteen non-blocking findings, round 2 one blocking and six non-blocking, round 3 one blocking and four non-blocking. See "Round 4 (2026-12-21)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -470,3 +470,101 @@ Round 2's findings are fixed in the code, and all tests pass on the tree merged 
 The merge's checks hold: the words, the catalog and its counts, SKILL.md, the registry, the result schema and the CSS.
 
 One blocking finding remains, and it's in the ADR's text only: Amendment 2's focus bullet must say what the code does, and then go to David to ratify. Non-blocking 1–4 are optional.
+
+## Round 4 (2026-12-21)
+
+**Diff:** `git diff 6b2c1f1df..4840e7b7d`, two commits on `A12.16.e-chooser-and-menu`, 4 files, +97 −22:
+- 882fd9c81: the tests for round 3's asks, and the test plan's section for them;
+- 4840e7b7d: the fixes. One line of `useWorkspaceChange.js` and its comments change, plus ADR 0004's Amendment 2 and file lists, and the test plan's after-fixes results.
+
+Since then, bd54dd61c merges staging (f05099cfe). Its three new commits are records only (the firmware-safety book's close, a review and ledger rows), so no code changed.
+
+David chose "Fix all findings". He agreed to the focus rule in plain words, relayed by the session coordinating the epic, and ratifies its exact text at this gate. He also asked, through that session, that new non-blocking findings this round go to the ledger, with no further fix round.
+
+### Gates (round 4)
+
+- **120 of 120 suites passed: 2,084 checks, none failed, 21 skipped.** That's round 3's list, at HEAD bd54dd61c, through the safe wrapper, with no `ui/node_modules` linked. I ran it after the implementer's own run on 4840e7b7d, which gave the same counts.
+- **`test/operations.test.js`'s own cases:** 51 passed. **`test/stack-free-npm-test.test.js`:** 6 passed, 1 skipped (G2).
+- The page suite passed 22 of 22, and the lib suite 19 of 19.
+- **The UI builds** at HEAD with the same hashed assets as the implementer's build. Its CSS balances (4,358 `{` and `}`) and holds 145 `:is(`.
+- `bash scripts/harness-lint.sh`: clean.
+
+### Browser check (round 4)
+
+I booted a fresh scratch stack with the same setup, fixture and proxy, on the merged build, and took it down afterwards. The slot was free. No page error. The console's only errors are `/api/user-prefs` answering 401 (a loopback call has no session) and the 409 of the last-concept refusal the checks ask for.
+
+| Check | Result |
+|---|---|
+| B1, "Make the set" during an add | The browser held each elements read 4 s, and the row read "Adding Bo to Dogs…". Meanwhile "Make the set Racing four" kept `aria-disabled="true"` with no `disabled`, and only `add-to-concept` went. Once the add was in, one press sent `create-set` once. The new set was selected alone, the form closed, and focus was on "New set" |
+| B3's form, at 1440×800, 1440×1000 and 760×1000 | The tree card takes `.explorer-set-forming` and is 863, 863 and 843 px high. The outline keeps a box of 270, 270 and 250 px (at most 352). The form's four parts and the parent chooser's five rows all stand whole. Nothing scrolls sideways |
+| Row buttons at 1023 and 760 px | Each row's "Add to a set…" (134 px) and "Move out of Indoor…" (184 px) share one top. Nothing scrolls sideways |
+| B4 at 1440, 1023 and 760 px | The add chooser is 400, 480 and 480 px wide, the take-out card 822, 448 and 448, and the last-concept panel 822, 448 and 448. Under 1024 px every row's controls fall under its tags. Nothing scrolls sideways |
+| The panel's title, at 1440 and 760 px | "Coco is still an element of Outdoor", drawn from runs. Focus is on it |
+
+Every number matches round 2's, before the merge. Staging's CSS, including the new `explorer-graphical.css`, changes nothing in the workspace. A look at 1440 px shows the Sets tab whole beside the new Graphical View tab.
+
+Round 3's waiting-card fix wasn't checked live: its path needs the form folded away while create-set is held. WC16 pins it.
+
+### Independent check (round 4)
+
+A read-only subagent that hadn't written the code audited the round's diff. It got the paths and round 3's report, and none of my findings. It ran nothing. It found nothing blocking.
+- **The guard.** It confirmed `madeSet`'s new guard (`useWorkspaceChange.js:240`) by tracing every path that writes the change. Each one that ends a change clears it:
+  - `finish` (`:94`), which covers `settle`, `keep` and `madeSet`;
+  - `refuse` (`:108-109`);
+  - `keepIn` (`:215`);
+  - `formSending(false)` (`:229-233`).
+
+  So the only new behavior is the one asked for: a card waiting for "Take" counts as a change that's out.
+- **WC16 and WC17.** It traced WC16's card page and WC17's held read against the old code and the new. Both test what their messages say.
+- **The ADR's text.** It checked the ADR's statements against `git log -S`: the count of ten, the file lists and which round added what.
+
+Its three points are the findings below, and I checked each against the source. Its point that the harness docs still name `p.closestFor` (`test/…changes.test.js:1178`, `:1200`) isn't a finding. That optional hook is the harness's own, from before round 2; round 3 only dropped this suite's setting of it.
+
+### Round 3's findings
+
+| Finding | Round 4 | Evidence |
+|---|---|---|
+| B1 Amendment 2's focus bullet narrower than the code | fixed | The bullet now gives the code's rule: focus on an element when a render is drawn, and on none once it's committed (ADR `:297`; `useWorkspaceChange.js:74-75`, `:215`). Its sentence of examples still reads as a closed list: non-blocking 2 |
+| N1 a set made while a take-out card waits replaces the card | fixed | The guard is now `c && c.kind !== 'new-set'` (`useWorkspaceChange.js:240`). WC16's card page failed first, then passed. Amendment 2's fifth bullet names the card |
+| N2 the ADR's count, file lists and intro | fixed | Ten forms (`:293`). `ChangeForm.jsx` is in the Consequences list (`:316`) and the Implementation notes (`:362`). The intro gives each round its part (`:283`). The unmount call: non-blocking 3 |
+| N3 the dead `closestFor` | fixed | The suite no longer sets it. The test plan's round 2 paragraph is in the present tense: non-blocking 3 |
+| N4 WC16 doesn't pin that the add keeps its change | not fixed | The new checks can't fail: non-blocking 1 |
+| WC17's first page | fixed | The refusal's read is held, and the panel's title holds focus before the row goes |
+
+### Findings (round 4)
+
+#### Blocking
+
+None.
+
+#### Non-blocking (recorded as ledger rows, as David asked)
+
+1. **WC16's new checks that the add keeps its change can't fail** (`test/tapestry-explorer-sets-workspace-changes.test.js`, WC16's third page).
+   - `settle` shows the toast from its own copy of the change (`useWorkspaceChange.js:114-134`).
+   - `madeSet`'s refresh replaces the add's held read, so the add ends within the same wait as the set.
+   - The code is right; only the pin is weak. `ledger/2026-12-21-sets-wc16-add-keeps-change-unpinned.md`.
+2. **Amendment 2's focus bullet: its sentence of examples reads as a complete list** ("in the panel or the card, or … one of the row's own controls, its name or a tag's ×"). The code counts any focused element the commit takes away. "That element may be anywhere, for example …" would say it.
+   - David ratifies the bullet's text at this gate, so he can take that wording now.
+   - `ledger/2026-12-21-sets-adr-0004-amendment-2-wording.md` holds it either way.
+3. **Two small text points**, in the same ledger row:
+   - The ADR's NewSetForm note (`:361`) credits Amendment 2 with the unmount call, which no bullet of Amendment 2 states.
+   - The test plan's round 2 harness paragraph is in the present tense.
+
+#### Harness friction
+
+1. None new. Round 3's point stands: `document.activeElement` follows the harness's node identity by child index.
+
+### Verdict (round 4)
+
+**PASS**
+
+Round 3's blocking finding is fixed. Amendment 2's focus bullet gives the code's rule, and David ratifies its exact text here. Round 3's non-blocking findings 1 to 3 are fixed.
+
+On the tree merged with staging:
+- the 120 suites pass;
+- the second lander's checks hold (round 3);
+- the browser shows B1, B3's form, the row buttons, B4's widths and the panel's title as before the merge.
+
+The three new non-blocking findings are in two ledger rows. Story 4's status is now Done.
+
+The book isn't complete. Story f (the drag) is still to come, so the frame's "by drag" and "all seven stories" lines can't hold yet. So there's no offer to close it.

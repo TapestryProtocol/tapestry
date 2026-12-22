@@ -1,6 +1,6 @@
 # Story 4: The sets workspace's changes: add, move, take out and a new set, by chooser
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-21
 **Type:** Feature
 
