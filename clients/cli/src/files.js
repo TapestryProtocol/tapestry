@@ -15,7 +15,7 @@
  *     temp file beside the target, verifies exact byte count against declared `Content-Length` and stream completeness, and only then places into the target (never overwriting unless
  *     `overwrite` is true, and never leaving a partial file or leftover temp file on failure, or when SIGINT or SIGTERM
  *     stops the process mid-download).
- *   - An upload from a regular file sends exactly the bytes it held when checked, its `Content-Length`. The last chunk of
+ *   - An upload from a regular file sends exactly as many bytes as it held when checked, its `Content-Length`. The last chunk of
  *     them waits until the file's read finds its end there, so the instance holds a whole body only once the CLI knows
  *     the file still ends where it was checked. A file that grows before then fails (exit 3) with that chunk unsent,
  *     and one that shrinks fails at its end; either way the instance never holds the whole body (story
