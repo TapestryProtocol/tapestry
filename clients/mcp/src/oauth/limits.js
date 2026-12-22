@@ -21,7 +21,7 @@
 import crypto from 'node:crypto';
 import net from 'node:net';
 
-export const LIMITED_ROUTES = Object.freeze(['pair', 'register', 'authorize', 'consent', 'token', 'revoke']);
+export const LIMITED_ROUTES = Object.freeze(['pair', 'pair_start', 'owner', 'register', 'authorize', 'consent', 'token', 'revoke']);
 
 /**
  * Single-value headers overwritten by a local tunnel/proxy on loopback (accepted with implicit loopback proxy trust
@@ -46,6 +46,8 @@ export const ALLOWED_CLIENT_IP_HEADERS = Object.freeze([
 
 export const DEFAULT_RATE_LIMITS = Object.freeze({
   pair: 20,
+  pair_start: 20,
+  owner: 30,
   register: 10,
   authorize: 60,
   consent: 30,

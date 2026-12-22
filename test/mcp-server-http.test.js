@@ -1926,6 +1926,9 @@ test('A4: every HTTP start-up setting the server cannot use stops it before it l
     ['a port in hex', { TAPESTRY_MCP_PORT: '0x50' }, null, /TAPESTRY_MCP_PORT must be an integer between 0 and 65535/],
     ['a boolean that is neither', { TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA: 'maybe' }, null, /Invalid boolean value 'maybe'/],
     ['invalid web pairing setting', { TAPESTRY_MCP_WEB_PAIRING: 'maybe' }, null, /TAPESTRY_MCP_WEB_PAIRING/],
+    ['invalid owner page setting', { TAPESTRY_MCP_OWNER_PAGE: 'maybe' }, null, /TAPESTRY_MCP_OWNER_PAGE/],
+    ['web pairing on without owner page', { TAPESTRY_MCP_WEB_PAIRING: 'on' }, null, /TAPESTRY_MCP_OWNER_PAGE/],
+    ['web pairing on with owner page explicitly off', { TAPESTRY_MCP_WEB_PAIRING: 'on', TAPESTRY_MCP_OWNER_PAGE: 'off' }, null, /TAPESTRY_MCP_OWNER_PAGE/],
     ['phase-2 writes over HTTP', { TAPESTRY_MCP_WRITES: 'phase-2' }, null, /TAPESTRY_MCP_WRITES=phase-2 is refused over HTTP/],
     ['invalid HTTP phase-2 switch', { TAPESTRY_MCP_HTTP_PHASE_2: 'yes' }, null, /TAPESTRY_MCP_HTTP_PHASE_2/],
     ['HTTP phase-2 switch without phase-2 writes', { TAPESTRY_MCP_WRITES: 'phase-1', TAPESTRY_MCP_HTTP_PHASE_2: 'on' }, null, /TAPESTRY_MCP_HTTP_PHASE_2=on requires TAPESTRY_MCP_WRITES=phase-2/],
@@ -5503,7 +5506,7 @@ test('HW7: every human-facing approval and pairing screen and error message (HTM
 
   const off = await startMcpHttp(baseEnv());
   const on = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WRITES: 'phase-1', TAPESTRY_MCP_MAX_PENDING: '2' }));
-  const webOn = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WEB_PAIRING: 'on' }));
+  const webOn = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WEB_PAIRING: 'on', TAPESTRY_MCP_OWNER_PAGE: 'on' }));
   try {
     // Unpaired browser screen
     const regOff = await registerClient(off.origin, { client_name: 'Plain Reader' });
@@ -6293,11 +6296,20 @@ function parseWebPairStartPage(html) {
   return JSON.parse(m[1]);
 }
 
-async function openWebPairStart(origin, { headers = {} } = {}) {
+async function openWebPairStart(origin, { headers = {}, rawPort = null, hostHeader = null } = {}) {
+  if (rawPort) {
+    const res = await rawHttpRequest(`http://127.0.0.1:${rawPort}`, '/oauth/pair/start', {
+      method: 'GET',
+      headers: { ...(hostHeader ? { Host: hostHeader } : {}), ...headers },
+    });
+    const rawSc = Array.isArray(res.headers['set-cookie']) ? res.headers['set-cookie'][0] : (res.headers['set-cookie'] || '');
+    return { status: res.status, html: res.body, headers: res.headers, setCookie: rawSc, cookie: rawSc.split(';')[0], data: parseWebPairStartPage(res.body) };
+  }
   const res = await fetch(`${origin}/oauth/pair/start`, { headers });
   const html = await res.text();
-  const cookie = (res.headers.get('set-cookie') || '').split(';')[0];
-  return { status: res.status, html, headers: res.headers, cookie, data: parseWebPairStartPage(html) };
+  const rawSc = res.headers.get('set-cookie') || '';
+  const cookie = rawSc.split(';')[0];
+  return { status: res.status, html, headers: res.headers, setCookie: rawSc, cookie, data: parseWebPairStartPage(html) };
 }
 
 async function submitWebPairStart(origin, page, key = OWNER, opts = {}) {
@@ -6306,14 +6318,125 @@ async function submitWebPairStart(origin, page, key = OWNER, opts = {}) {
   const auth = opts.auth !== undefined
     ? opts.auth
     : nostrAuth(signApproval(key, { url: page.data.url, body: rawBody, content: page.data.content }));
+  const headers = {
+    'Content-Type': opts.contentType || 'application/json',
+    ...(opts.hostHeader ? { Host: opts.hostHeader } : {}),
+    ...(opts.origin === null ? {} : { Origin: opts.origin !== undefined ? opts.origin : origin }),
+    ...(opts.cookie !== null ? { Cookie: opts.cookie !== undefined ? opts.cookie : page.cookie } : {}),
+    ...(auth ? { Authorization: auth } : {}),
+    ...(opts.extraHeaders || {}),
+  };
+  if (opts.rawPort) {
+    const res = await rawHttpRequest(`http://127.0.0.1:${opts.rawPort}`, '/oauth/pair/start', {
+      method: 'POST',
+      headers,
+      body: rawBody,
+    });
+    let json = null;
+    try { json = JSON.parse(res.body); } catch { /* not json */ }
+    return { status: res.status, json, text: res.body, headers: res.headers };
+  }
   const res = await fetch(`${origin}/oauth/pair/start`, {
     method: 'POST',
-    headers: {
-      'Content-Type': opts.contentType || 'application/json',
-      Origin: opts.origin !== undefined ? opts.origin : origin,
-      ...(opts.cookie !== null ? { Cookie: opts.cookie !== undefined ? opts.cookie : page.cookie } : {}),
-      ...(auth ? { Authorization: auth } : {}),
-    },
+    headers,
+    body: rawBody,
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* not json */ }
+  return { status: res.status, json, text, headers: res.headers };
+}
+
+function parseOwnerPage(html) {
+  const m = String(html || '').match(/<script type="application\/json" id="owner-data">([\s\S]*?)<\/script>/);
+  if (!m) return null;
+  return JSON.parse(m[1]);
+}
+
+async function openOwnerPage(origin, { headers = {}, rawPort = null, hostHeader = null } = {}) {
+  if (rawPort) {
+    const res = await rawHttpRequest(`http://127.0.0.1:${rawPort}`, '/oauth/owner', {
+      method: 'GET',
+      headers: { ...(hostHeader ? { Host: hostHeader } : {}), ...headers },
+    });
+    const rawSc = Array.isArray(res.headers['set-cookie']) ? res.headers['set-cookie'][0] : (res.headers['set-cookie'] || '');
+    return { status: res.status, html: res.body, headers: res.headers, setCookie: rawSc, cookie: rawSc.split(';')[0], data: parseOwnerPage(res.body) };
+  }
+  const res = await fetch(`${origin}/oauth/owner`, { headers });
+  const html = await res.text();
+  const rawSc = res.headers.get('set-cookie') || '';
+  return { status: res.status, html, headers: res.headers, setCookie: rawSc, cookie: rawSc.split(';')[0], data: parseOwnerPage(html) };
+}
+
+async function submitOwnerView(origin, page, key = OWNER, opts = {}) {
+  const rawBody = JSON.stringify(opts.bodyOverride || (page.data && page.data.body ? page.data.body : {}));
+  const auth = opts.auth !== undefined
+    ? opts.auth
+    : nostrAuth(signApproval(key, { url: page.data.url, body: rawBody, content: page.data.content }));
+  const headers = {
+    'Content-Type': opts.contentType || 'application/json',
+    ...(opts.hostHeader ? { Host: opts.hostHeader } : {}),
+    ...(opts.origin === null ? {} : { Origin: opts.origin !== undefined ? opts.origin : origin }),
+    ...(opts.cookie !== null ? { Cookie: opts.cookie !== undefined ? opts.cookie : page.cookie } : {}),
+    ...(auth ? { Authorization: auth } : {}),
+    ...(opts.extraHeaders || {}),
+  };
+  if (opts.rawPort) {
+    const res = await rawHttpRequest(`http://127.0.0.1:${opts.rawPort}`, '/oauth/owner/view', {
+      method: 'POST',
+      headers,
+      body: rawBody,
+    });
+    const rawSc = Array.isArray(res.headers['set-cookie']) ? res.headers['set-cookie'][0] : (res.headers['set-cookie'] || '');
+    let json = null;
+    try { json = JSON.parse(res.body); } catch { /* not json */ }
+    return { status: res.status, json, text: res.body, headers: res.headers, setCookie: rawSc, cookie: rawSc.split(';')[0] };
+  }
+  const res = await fetch(`${origin}/oauth/owner/view`, {
+    method: 'POST',
+    headers,
+    body: rawBody,
+  });
+  const text = await res.text();
+  const rawSc = res.headers.get('set-cookie') || '';
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* not json */ }
+  return { status: res.status, json, text, headers: res.headers, setCookie: rawSc, cookie: rawSc.split(';')[0] };
+}
+
+async function submitOwnerAction(origin, action, viewCookie, key = OWNER, opts = {}) {
+  const bodyObj = opts.bodyOverride || {
+    request_id: action.request_id,
+    challenge: action.challenge,
+    csrf: action.csrf,
+    target_id: opts.targetId !== undefined ? opts.targetId : action.target_id,
+  };
+  const rawBody = JSON.stringify(bodyObj);
+  const auth = opts.auth !== undefined
+    ? opts.auth
+    : nostrAuth(signApproval(key, { url: action.url, body: rawBody, content: opts.content !== undefined ? opts.content : action.content }));
+  const pathname = new URL(action.url).pathname;
+  const headers = {
+    'Content-Type': opts.contentType || 'application/json',
+    ...(opts.hostHeader ? { Host: opts.hostHeader } : {}),
+    ...(opts.origin === null ? {} : { Origin: opts.origin !== undefined ? opts.origin : origin }),
+    ...(opts.cookie !== null ? { Cookie: opts.cookie !== undefined ? opts.cookie : viewCookie } : {}),
+    ...(auth ? { Authorization: auth } : {}),
+    ...(opts.extraHeaders || {}),
+  };
+  if (opts.rawPort) {
+    const res = await rawHttpRequest(`http://127.0.0.1:${opts.rawPort}`, pathname, {
+      method: 'POST',
+      headers,
+      body: rawBody,
+    });
+    let json = null;
+    try { json = JSON.parse(res.body); } catch { /* not json */ }
+    return { status: res.status, json, text: res.body, headers: res.headers };
+  }
+  const res = await fetch(action.url, {
+    method: 'POST',
+    headers,
     body: rawBody,
   });
   const text = await res.text();
@@ -6346,8 +6469,9 @@ test('WP1: TAPESTRY_MCP_WEB_PAIRING defaults to off: /oauth/pair/start returns 4
   }
 });
 
-test('WP2: TAPESTRY_MCP_WEB_PAIRING=on links unpaired page to /oauth/pair/start without terminal prompt and uses plain language throughout', async () => {
-  const FORBIDDEN = /\b(nostr|keys?|sign\w*|grants?|scopes?|concepts?)\b/gi;
+test('WP2: TAPESTRY_MCP_WEB_PAIRING=on scans every pairing and owner page and error message for plain language and zero terminal prompts', async () => {
+  const FORBIDDEN = /\b(nostr|keys?|sign\w*|grants?|scopes?|concepts?|nip-?98|pubkeys?)\b/gi;
+  const TERMINAL_WORDS = /tapestry-mcp|\bterminal\b|server host|machine running/i;
   const visibleText = (html) => String(html || '')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -6355,23 +6479,40 @@ test('WP2: TAPESTRY_MCP_WEB_PAIRING=on links unpaired page to /oauth/pair/start 
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
     .replace(/\s+/g, ' ')
     .trim();
-  const checkPlain = (label, text) => {
-    const hits = String(text || '').match(FORBIDDEN) || [];
-    assert(hits.length === 0, `${label} must not contain jargon words; found ${show(hits)} in: ${text}`);
+  const checkPlain = (label, text, { noTerminal = true } = {}) => {
+    const s = String(text || '');
+    const hits = s.match(FORBIDDEN) || [];
+    assert(hits.length === 0, `${label} must not contain jargon words; found ${show(hits)} in: ${s}`);
+    if (noTerminal) {
+      assert(!TERMINAL_WORDS.test(s), `${label} must not mention a terminal or command when web pairing is on; got: ${s}`);
+    }
   };
 
-  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WEB_PAIRING: 'on' }));
+  const mcp = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_WEB_PAIRING: 'on',
+    TAPESTRY_MCP_OWNER_PAGE: 'on',
+    TAPESTRY_MCP_MAX_PAIRED_BROWSERS: '1',
+    TAPESTRY_MCP_PAIR_LINK_TTL_SEC: '1',
+  }));
   try {
     const reg = await registerClient(mcp.origin, { client_name: 'Hosted Brain Client' });
     const unpaired = await openConsent(authorizeUrl(mcp.origin, { clientId: reg.data.client_id }));
     assert(unpaired.status === 403, `unpaired authorize must return 403; got ${unpaired.status}`);
     assert(unpaired.html.includes('/oauth/pair/start'), 'unpaired page must link to /oauth/pair/start when web pairing is on');
-    assert(!/tapestry-mcp pair|\bterminal\b/i.test(visibleText(unpaired.html)),
-      `unpaired page with web pairing on must not send the person to a terminal; got: ${visibleText(unpaired.html)}`);
     checkPlain('unpaired page (web pairing on)', visibleText(unpaired.html));
+
+    const unpairedPost = await fetch(`${mcp.origin}/oauth/authorize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: mcp.origin },
+      body: '{}',
+    });
+    const unpairedPostJson = await unpairedPost.json();
+    assert(unpairedPost.status === 403, `unpaired POST authorize expected 403; got ${unpairedPost.status}`);
+    checkPlain('unpaired POST JSON error', unpairedPostJson.error_description);
 
     const prefetch = await openWebPairStart(mcp.origin, { headers: { 'Sec-Purpose': 'prefetch' } });
     assert(prefetch.status === 400, `prefetch to /oauth/pair/start must be refused 400; got ${prefetch.status}`);
+    checkPlain('prefetch /oauth/pair/start error page', visibleText(prefetch.html));
 
     const startPage = await openWebPairStart(mcp.origin);
     assert(startPage.status === 200 && startPage.data && startPage.data.url === `${mcp.origin}/oauth/pair/start`,
@@ -6383,13 +6524,65 @@ test('WP2: TAPESTRY_MCP_WEB_PAIRING=on links unpaired page to /oauth/pair/start 
     assert(/SameSite=Strict/i.test(startPage.headers.get('set-cookie') || ''), 'web pairing start must set a SameSite=Strict CSRF cookie');
     checkPlain('web pairing start page HTML', visibleText(startPage.html));
     checkPlain('web pairing start prompt text', startPage.data.content);
+
+    // Start page JSON errors (stranger, missing auth, bad origin)
+    const startStranger = await submitWebPairStart(mcp.origin, startPage, STRANGER);
+    assert(startStranger.status === 403, `stranger start expected 403; got ${startStranger.status}`);
+    checkPlain('start page stranger error', startStranger.json.error_description);
+
+    // Pair error pages (missing token, invalid token, expired link)
+    const missingTok = await openPairPage(`${mcp.origin}/oauth/pair`);
+    assert(missingTok.status === 400, `missing token expected 400; got ${missingTok.status}`);
+    checkPlain('missing token error page', visibleText(missingTok.html));
+    const badTok = await openPairPage(`${mcp.origin}/oauth/pair?token=not-a-real-token`);
+    assert(badTok.status === 400, `invalid token expected 400; got ${badTok.status}`);
+    checkPlain('invalid token error page', visibleText(badTok.html));
+
+    const startExp = await openWebPairStart(mcp.origin);
+    const issuedExp = await submitWebPairStart(mcp.origin, startExp, OWNER);
+    assert(issuedExp.status === 200, 'issued link for expiry scan');
+    await sleep(1150);
+    const expPage = await openPairPage(issuedExp.json.url);
+    assert(expPage.status === 400, `expired link expected 400; got ${expPage.status}`);
+    checkPlain('expired link error page', visibleText(expPage.html));
+
+    // Redeem page HTML + prompt text, wrong code error, used link page, owner page HTML + prompt + stranger error
+    const startOk = await openWebPairStart(mcp.origin);
+    const issuedOk = await submitWebPairStart(mcp.origin, startOk, OWNER);
+    assert(issuedOk.status === 200, 'issued link for redeem scan');
+    const pairPage = await openPairPage(issuedOk.json.url);
+    assert(pairPage.status === 200 && pairPage.data, 'open pair page');
+    checkPlain('pair redeem page HTML', visibleText(pairPage.html));
+    checkPlain('pair redeem prompt text', pairPage.data.content);
+    const wrongCode = await submitPair(mcp.origin, pairPage, OWNER, { code: issuedOk.json.code === 'AAAA-AAAA' ? 'BBBB-BBBB' : 'AAAA-AAAA' });
+    assert(wrongCode.status === 400, 'wrong code expected 400');
+    checkPlain('pair wrong code JSON error', wrongCode.json.error_description);
+    const paired = await submitPair(mcp.origin, pairPage, OWNER, { code: issuedOk.json.code });
+    assert(paired.status === 200, 'pair succeed');
+    const usedPage = await openPairPage(issuedOk.json.url);
+    assert(usedPage.status === 400, 'used link expected 400');
+    checkPlain('used link error page', visibleText(usedPage.html));
+
+    // Owner page HTML + prompt text + stranger error + item removal prompts
+    const ownerPg = await openOwnerPage(mcp.origin);
+    assert(ownerPg.status === 200 && ownerPg.data, `GET /oauth/owner expected 200; got ${ownerPg.status}`);
+    checkPlain('owner page HTML', visibleText(ownerPg.html));
+    checkPlain('owner view prompt text', ownerPg.data.content);
+    const ownerStranger = await submitOwnerView(mcp.origin, ownerPg, STRANGER);
+    assert(ownerStranger.status === 403, `owner page stranger expected 403; got ${ownerStranger.status}`);
+    checkPlain('owner page stranger JSON error', ownerStranger.json.error_description);
+    const ownerPg2 = await openOwnerPage(mcp.origin);
+    const ownerViewRes = await submitOwnerView(mcp.origin, ownerPg2, OWNER);
+    assert(ownerViewRes.status === 200 && ownerViewRes.json && ownerViewRes.json.browsers.length === 1,
+      `owner view expected 1 browser; got ${show(ownerViewRes)}`);
+    checkPlain('owner browser removal prompt', ownerViewRes.json.browsers[0].remove_action.content);
   } finally {
     await mcp.close();
   }
 });
 
 test('WP3: owner pairs a browser from /oauth/pair/start with zero terminal commands and authorizes MCP reads; CLI pairing still works alongside', async () => {
-  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WEB_PAIRING: 'on' }));
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WEB_PAIRING: 'on', TAPESTRY_MCP_OWNER_PAGE: 'on' }));
   try {
     // 1. Complete browser pairing purely over HTTP (no tapestry-mcp pair CLI call).
     const startPage = await openWebPairStart(mcp.origin);
@@ -6434,6 +6627,7 @@ test('WP3: owner pairs a browser from /oauth/pair/start with zero terminal comma
 test('WP4: stranger cannot issue a link or pair with a wrong code, used link, expired link, or stranger approval', async () => {
   const mcp = await startMcpHttp(baseEnv({
     TAPESTRY_MCP_WEB_PAIRING: 'on',
+    TAPESTRY_MCP_OWNER_PAGE: 'on',
     TAPESTRY_MCP_PAIR_LINK_TTL_SEC: '1',
   }));
   try {
@@ -6463,7 +6657,7 @@ test('WP4: stranger cannot issue a link or pair with a wrong code, used link, ex
   }
 
   // 3. Longer TTL server for stranger approval, wrong code, and used link checks.
-  const mcpLong = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WEB_PAIRING: 'on' }));
+  const mcpLong = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WEB_PAIRING: 'on', TAPESTRY_MCP_OWNER_PAGE: 'on' }));
   try {
     const startPage = await openWebPairStart(mcpLong.origin);
     const issued = await submitWebPairStart(mcpLong.origin, startPage, OWNER);
@@ -6495,9 +6689,7 @@ test('WP4: stranger cannot issue a link or pair with a wrong code, used link, ex
 });
 
 test('WP5: two-account regression test: unpaired stranger is refused, and an auth code approved in owner browser is strictly bound to client, redirect, PKCE, and single use', async () => {
-  // Server-side automated regression half of the two-account test (the live claude.ai session-state rejection
-  // across two Claude accounts is documented as manual Step 19 of the phase-1 real-run runbook).
-  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WEB_PAIRING: 'on' }));
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_WEB_PAIRING: 'on', TAPESTRY_MCP_OWNER_PAGE: 'on' }));
   try {
     // Owner pairs browser via web pairing.
     const startPage = await openWebPairStart(mcp.origin);
@@ -6546,6 +6738,21 @@ test('WP5: two-account regression test: unpaired stranger is refused, and an aut
       resource: mcp.mcpUrl,
     });
     assert(wrongClient.status === 400, `different client must not redeem auth code; got ${show(wrongClient)}`);
+
+    // Re-issue a fresh code to test mismatched redirect_uri independently.
+    const consentRedirect = await openConsent(authLink, { pairCookie: paired.cookie });
+    const approvedRedirect = await approveConsent(mcp.origin, consentRedirect, OWNER, { pairCookie: paired.cookie });
+    const codeRedirect = new URL(approvedRedirect.json.redirect_to).searchParams.get('code');
+    const wrongRedirect = await tokenPost(mcp.origin, {
+      grant_type: 'authorization_code',
+      code: codeRedirect,
+      client_id: clientA.data.client_id,
+      redirect_uri: redirectB,
+      code_verifier: strangerVerifier,
+      resource: mcp.mcpUrl,
+    });
+    assert(wrongRedirect.status === 400 && wrongRedirect.json && wrongRedirect.json.error === 'invalid_grant',
+      `mismatched redirect_uri must fail 400 invalid_grant; got ${show(wrongRedirect)}`);
 
     // Re-issue a fresh code to test wrong PKCE verifier and replay revocation independently.
     const consent2 = await openConsent(authLink, { pairCookie: paired.cookie });
@@ -7240,6 +7447,544 @@ test('X1_9: shared owner-view interface serves both CLI commands and in-process 
   ]) {
     const txt = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert(/TAPESTRY_MCP_HTTP_PHASE_2=on/.test(txt), `${rel} must mention TAPESTRY_MCP_HTTP_PHASE_2=on`);
+  }
+});
+
+// ── Owner management page, start-page isolation, HTTPS origin checks, and web-pairing messages ─────────────────────
+
+test('OP1: owner page defaults off (404); when on, an unpaired owner lists paired browsers, approvals, and write record (including unknown) and removes/ends them immediately', async () => {
+  // 1. Default off: every owner page route returns 404.
+  const offSrv = await startMcpHttp(baseEnv());
+  try {
+    for (const [method, pathname] of [
+      ['GET', '/oauth/owner'],
+      ['POST', '/oauth/owner/view'],
+      ['POST', '/oauth/owner/revoke-browser'],
+      ['POST', '/oauth/owner/revoke-grant'],
+    ]) {
+      const r = await fetch(`${offSrv.origin}${pathname}`, {
+        method,
+        headers: method === 'POST' ? { 'Content-Type': 'application/json', Origin: offSrv.origin } : {},
+        ...(method === 'POST' ? { body: '{}' } : {}),
+      });
+      assert(r.status === 404, `${method} ${pathname} must return 404 when TAPESTRY_MCP_OWNER_PAGE is off; got ${r.status}`);
+    }
+  } finally {
+    await offSrv.close();
+  }
+
+  // 2. Controllable mock instance so we record both a normal write and a dropped-connection unknown write.
+  let writeMode = 'normal';
+  const openSockets = new Set();
+  const mockInst = http.createServer((req, res) => {
+    openSockets.add(req.socket);
+    req.socket.once('close', () => openSockets.delete(req.socket));
+    let raw = '';
+    req.on('data', (c) => { raw += c; });
+    req.on('end', () => {
+      if (req.url === '/api/auth/verify-user') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=own-pending; Path=/' });
+        res.end(JSON.stringify({ authorized: true, challenge: 'own-ch' }));
+        return;
+      }
+      if (req.url === '/api/auth/login-user') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=own-sid; Path=/' });
+        res.end(JSON.stringify({ success: true }));
+        return;
+      }
+      if (req.url === '/api/tapestry/operations') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          success: true,
+          data: {
+            caller: { role: 'admin', pubkey: ADMIN.pubkey },
+            operations: [
+              {
+                group: 'graph', name: 'read-thing', kind: 'read', access: 'owner-and-admins',
+                method: 'GET', route: '/api/tapestry/graph/read-thing', summary: 'Read', description: 'Read', inputs: {},
+              },
+              {
+                group: 'graph', name: 'create-element', kind: 'write', access: 'owner-and-admins',
+                method: 'POST', route: '/api/tapestry/graph/create-element', summary: 'Create', description: 'Create',
+                inputs: { name: { schema: { type: 'string' }, required: true } },
+              },
+            ],
+          },
+        }));
+        return;
+      }
+      if (req.url === '/api/tapestry/graph/create-element') {
+        if (writeMode === 'cut') { req.socket.destroy(); return; }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          success: true,
+          data: { outcome: 'created', change: { id: 'chg-own-1', at: '2026-12-22T12:00:00.000Z' } },
+        }));
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'not_found' }));
+    });
+  });
+  await new Promise((r) => mockInst.listen(0, '127.0.0.1', r));
+  const instUrl = `http://127.0.0.1:${mockInst.address().port}`;
+  const mcp = await startMcpHttp({
+    TAPESTRY_INSTANCE: instUrl,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+    TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+    TAPESTRY_MCP_WRITES: 'phase-1',
+    TAPESTRY_MCP_OWNER_PAGE: 'on',
+  });
+  try {
+    // Pair two browsers and create approvals on both.
+    const browserA = await pairBrowser(mcp, { label: 'Lost Laptop' });
+    const browserB = await pairBrowser(mcp, { label: 'Home Desktop' });
+    const regA = await registerClient(mcp.origin, { client_name: 'Writer Alpha' });
+    const regB = await registerClient(mcp.origin, { client_name: 'Reader Beta' });
+    const regB2 = await registerClient(mcp.origin, { client_name: 'Writer Gamma' });
+    const grantA = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: regA.data.client_id, scope: 'mcp mcp:write:phase-1 offline_access', pairCookie: browserA.cookie, approvedWrites: 'phase-1',
+    });
+    const grantB = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: regB.data.client_id, scope: 'mcp offline_access', pairCookie: browserB.cookie,
+    });
+    const grantB2 = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: regB2.data.client_id, scope: 'mcp mcp:write:phase-1 offline_access', pairCookie: browserB.cookie, approvedWrites: 'phase-1',
+    });
+
+    // Perform 1 normal write and 1 cut-connection write (outcome: unknown).
+    writeMode = 'normal';
+    const w1 = parseToolResult((await mcpRpc(mcp, grantA.tokens.access_token, 'tools/call', { name: 'graph_create_element', arguments: { name: 'Normal' } }, 1)).rpc);
+    assert(!w1.isError, `normal write failed: ${show(w1)}`);
+    writeMode = 'cut';
+    const w2 = parseToolResult((await mcpRpc(mcp, grantA.tokens.access_token, 'tools/call', { name: 'graph_create_element', arguments: { name: 'Dropped' } }, 2)).rpc);
+    assert(w2.isError && w2.json && w2.json.code === 'outcome-unknown', `expected outcome-unknown; got ${show(w2)}`);
+
+    // Open GET /oauth/owner from an UNPAIRED browser (zero pairing cookie!).
+    const page = await openOwnerPage(mcp.origin);
+    assert(page.status === 200 && page.data && page.data.url === `${mcp.origin}/oauth/owner/view`,
+      `GET /oauth/owner expected 200 with owner-data; got ${page.status}`);
+    assert(page.headers.get('x-frame-options') === 'DENY'
+      && /frame-ancestors 'none'/.test(page.headers.get('content-security-policy') || '')
+      && /no-store/.test(page.headers.get('cache-control') || ''),
+      'owner page must enforce DENY framing and no-store');
+    assert(/SameSite=Strict/i.test(page.setCookie), 'owner page must set SameSite=Strict CSRF cookie');
+    // Unauthenticated GET must leak ZERO private data and offer ZERO pairing/approval creation!
+    assert(!page.html.includes(browserA.browserId) && !page.html.includes(browserB.browserId)
+      && !page.html.includes('Writer Alpha') && !page.html.includes('chg-own-1'),
+      'GET /oauth/owner must not reveal any browsers, approvals, or writes before owner confirmation');
+    assert(!page.html.includes('/oauth/pair/start') && !page.html.includes('/oauth/authorize'),
+      'owner page must never link to or start pairing or create approvals');
+
+    // Submit POST /oauth/owner/view as OWNER with NO pairing cookie.
+    const view = await submitOwnerView(mcp.origin, page, OWNER);
+    assert(view.status === 200 && view.json && view.cookie, `POST /oauth/owner/view failed: ${show(view)}`);
+    assert(Array.isArray(view.json.browsers) && view.json.browsers.length === 2,
+      `expected 2 paired browsers; got ${show(view.json.browsers)}`);
+    const rowA = view.json.browsers.find((b) => b.id === browserA.browserId);
+    const rowB = view.json.browsers.find((b) => b.id === browserB.browserId);
+    assert(rowA && rowB && rowA.state === 'active' && rowB.state === 'active', `expected active rows for both browsers; got ${show(view.json.browsers)}`);
+    assert(/^\d{4}-\d{2}-\d{2}T/.test(rowA.created_at) && /^\d{4}-\d{2}-\d{2}T/.test(rowA.last_used_at),
+      `paired browser row must include paired and last_used ISO timestamps; got ${show(rowA)}`);
+    assert(rowA.remove_action && rowA.remove_action.target_id === browserA.browserId, 'browserA must carry item-bound remove_action');
+
+    assert(Array.isArray(view.json.approvals) && view.json.approvals.length === 3,
+      `expected 3 approvals; got ${show(view.json.approvals)}`);
+    const appB2 = view.json.approvals.find((a) => a.client_id === regB2.data.client_id);
+    assert(appB2 && appB2.state === 'active' && appB2.end_action && appB2.end_action.target_id === appB2.id,
+      `approval B2 must carry item-bound end_action; got ${show(appB2)}`);
+
+    // Write record must include both normal and unknown outcome entries!
+    assert(view.json.writes && Array.isArray(view.json.writes.entries) && view.json.writes.entries.length === 2,
+      `expected 2 write entries; got ${show(view.json.writes)}`);
+    assert(view.json.writes.entries.some((w) => w.outcome === 'created' && w.changeId === 'chg-own-1')
+      && view.json.writes.entries.some((w) => w.outcome === 'unknown'),
+      `write record must show both created and unknown entries; got ${show(view.json.writes.entries)}`);
+
+    // End approval B2 directly from the unpaired browser -> immediate 401 on B2, B and browserB still work!
+    const endB2 = await submitOwnerAction(mcp.origin, appB2.end_action, view.cookie, OWNER);
+    assert(endB2.status === 200 && endB2.json && endB2.json.ended === true, `end approval failed: ${show(endB2)}`);
+    assert((await mcpRpc(mcp, grantB2.tokens.access_token, 'tools/list', {}, 10)).status === 401,
+      'ended approval must immediately return 401 on /mcp');
+    assert((await mcpRpc(mcp, grantB.tokens.access_token, 'tools/list', {}, 11)).status === 200,
+      'other approval on browserB must still work');
+
+    // Remove browserA from the unpaired browser -> immediate 403 on browserA authorize, 401 on grantA /mcp, while browserB + grantB still work!
+    const remA = await submitOwnerAction(mcp.origin, rowA.remove_action, view.cookie, OWNER);
+    assert(remA.status === 200 && remA.json && remA.json.removed === true, `remove browserA failed: ${show(remA)}`);
+    const authA = await openConsent(authorizeUrl(mcp.origin, { clientId: regA.data.client_id }), { pairCookie: browserA.cookie });
+    assert(authA.status === 403, `removed browserA next authorize must return 403; got ${authA.status}`);
+    assert((await mcpRpc(mcp, grantA.tokens.access_token, 'tools/list', {}, 12)).status === 401,
+      'grant approved by removed browserA must immediately return 401 on /mcp');
+    const authB = await openConsent(authorizeUrl(mcp.origin, { clientId: regB.data.client_id }), { pairCookie: browserB.cookie });
+    assert(authB.status === 200, `surviving browserB authorize must still succeed 200; got ${authB.status}`);
+    assert((await mcpRpc(mcp, grantB.tokens.access_token, 'tools/list', {}, 13)).status === 200,
+      'grant approved by surviving browserB must still succeed 200 on /mcp');
+  } finally {
+    await mcp.close();
+    for (const s of openSockets) try { s.destroy(); } catch { /* ignore */ }
+    await new Promise((r) => mockInst.close(r));
+  }
+});
+
+test('OP2: owner page refuses strangers with nothing shown or removed, binds each removal approval to one item, and refuses replay', async () => {
+  const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_OWNER_PAGE: 'on' }));
+  try {
+    const browserA = await pairBrowser(mcp, { label: 'Alpha' });
+    const browserB = await pairBrowser(mcp, { label: 'Beta' });
+    const regA = await registerClient(mcp.origin, { client_name: 'Client A' });
+    const regB = await registerClient(mcp.origin, { client_name: 'Client B' });
+    const grantA = await directAuthorizeAndExchange(mcp.origin, { clientId: regA.data.client_id, pairCookie: browserA.cookie });
+    const grantB = await directAuthorizeAndExchange(mcp.origin, { clientId: regB.data.client_id, pairCookie: browserB.cookie });
+
+    // 1. Stranger on POST /oauth/owner/view -> 403, sees nothing, challenge consumed.
+    const pg1 = await openOwnerPage(mcp.origin);
+    const strView = await submitOwnerView(mcp.origin, pg1, STRANGER);
+    assert(strView.status === 403 && strView.json && !strView.json.browsers && !strView.json.approvals && !strView.json.writes,
+      `stranger view must return 403 with nothing shown; got ${show(strView)}`);
+    assert(/not the owner/i.test(strView.json.error_description || ''), `stranger message expected plain refusal; got ${show(strView.json)}`);
+
+    // 2. Owner views -> replay of same view challenge fails 400.
+    const pg2 = await openOwnerPage(mcp.origin);
+    const view1 = await submitOwnerView(mcp.origin, pg2, OWNER);
+    assert(view1.status === 200, `owner view1 failed: ${show(view1)}`);
+    const viewReplay = await submitOwnerView(mcp.origin, pg2, OWNER);
+    assert(viewReplay.status === 400, `replaying view challenge must fail 400; got ${viewReplay.status}`);
+
+    const rowA = view1.json.browsers.find((b) => b.id === browserA.browserId);
+    const rowB = view1.json.browsers.find((b) => b.id === browserB.browserId);
+    const appA = view1.json.approvals.find((a) => a.client_id === regA.data.client_id);
+    const appB = view1.json.approvals.find((a) => a.client_id === regB.data.client_id);
+
+    // 3. Stranger submitting a real remove-browser action -> 403, browserA NOT removed!
+    const strRem = await submitOwnerAction(mcp.origin, rowA.remove_action, view1.cookie, STRANGER);
+    assert(strRem.status === 403, `stranger remove-browser must fail 403; got ${show(strRem)}`);
+    assert((await mcpRpc(mcp, grantA.tokens.access_token, 'tools/list', {}, 1)).status === 200,
+      'stranger remove-browser must not remove browserA or its grant');
+
+    // 4. Cross-item substitution: approval minted for browserB sent with target_id=browserA -> 400, neither removed!
+    const crossBrowser = await submitOwnerAction(mcp.origin, rowB.remove_action, view1.cookie, OWNER, { targetId: browserA.browserId });
+    assert(crossBrowser.status === 400, `cross-browser target substitution must fail 400; got ${show(crossBrowser)}`);
+    assert((await openConsent(authorizeUrl(mcp.origin, { clientId: regA.data.client_id }), { pairCookie: browserA.cookie })).status === 200
+      && (await openConsent(authorizeUrl(mcp.origin, { clientId: regB.data.client_id }), { pairCookie: browserB.cookie })).status === 200,
+      'cross-browser substitution must leave both browsers active');
+
+    // 5. Cross-item substitution for approval: approval minted for appA sent with target_id=appB -> 400, neither ended!
+    const crossGrant = await submitOwnerAction(mcp.origin, appA.end_action, view1.cookie, OWNER, { targetId: appB.id });
+    assert(crossGrant.status === 400, `cross-approval target substitution must fail 400; got ${show(crossGrant)}`);
+    assert((await mcpRpc(mcp, grantA.tokens.access_token, 'tools/list', {}, 2)).status === 200
+      && (await mcpRpc(mcp, grantB.tokens.access_token, 'tools/list', {}, 3)).status === 200,
+      'cross-approval substitution must leave both approvals active');
+
+    // 6. Single-use replay: fresh view, remove browserA once (200), send exact same signed request twice -> 400!
+    const pg3 = await openOwnerPage(mcp.origin);
+    const view2 = await submitOwnerView(mcp.origin, pg3, OWNER);
+    const freshRowA = view2.json.browsers.find((b) => b.id === browserA.browserId);
+    const freshAppB = view2.json.approvals.find((a) => a.client_id === regB.data.client_id);
+
+    const remOnce = await submitOwnerAction(mcp.origin, freshRowA.remove_action, view2.cookie, OWNER);
+    assert(remOnce.status === 200, `first remove-browser failed: ${show(remOnce)}`);
+    const remTwice = await submitOwnerAction(mcp.origin, freshRowA.remove_action, view2.cookie, OWNER);
+    assert(remTwice.status === 400, `replaying remove-browser approval must fail 400; got ${show(remTwice)}`);
+
+    const endOnce = await submitOwnerAction(mcp.origin, freshAppB.end_action, view2.cookie, OWNER);
+    assert(endOnce.status === 200, `first end-approval failed: ${show(endOnce)}`);
+    const endTwice = await submitOwnerAction(mcp.origin, freshAppB.end_action, view2.cookie, OWNER);
+    assert(endTwice.status === 400, `replaying end-approval must fail 400; got ${show(endTwice)}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('WP6: start-page flooding by one caller or many callers never blocks a second caller or a terminal tapestry-mcp pair link', async () => {
+  const pubOrigin = 'https://flood.example.test';
+  const pubCb = 'https://claude.ai/api/mcp/auth_callback';
+  const srv = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
+    TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
+    TAPESTRY_MCP_WEB_PAIRING: 'on',
+    TAPESTRY_MCP_OWNER_PAGE: 'on',
+    TAPESTRY_MCP_TRUSTED_PROXY: '127.0.0.1,::1',
+    TAPESTRY_MCP_CLIENT_IP_HEADER: 'X-Forwarded-For',
+    TAPESTRY_MCP_RATE_LIMITS: 'pair_start=100,pair=10',
+    TAPESTRY_MCP_MAX_PENDING: '4',
+  }));
+  // Separate loopback server with low pair_start rate limit to verify rate-limit bucket isolation from terminal pair links.
+  const rlSrv = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_WEB_PAIRING: 'on',
+    TAPESTRY_MCP_OWNER_PAGE: 'on',
+    TAPESTRY_MCP_RATE_LIMITS: 'pair_start=2,pair=5',
+  }));
+  try {
+    const port = listeningPortOf(srv.proc);
+    // 1. One caller loads /oauth/pair/start 40 times (past its per-caller share of 4 and global start cap of 32).
+    let firstPage = null;
+    for (let i = 0; i < 40; i += 1) {
+      const p = await openWebPairStart(pubOrigin, {
+        rawPort: port, hostHeader: 'flood.example.test', headers: { 'X-Forwarded-For': '198.51.100.1' },
+      });
+      assert(p.status === 200, `caller 1 start load #${i + 1} expected 200 (evicting own oldest); got ${p.status}`);
+      if (i === 0) firstPage = p;
+    }
+    // Caller 1's earliest entry was evicted (proving caller 1 holds at most its small share).
+    const staleSubmit = await submitWebPairStart(pubOrigin, firstPage, OWNER, {
+      rawPort: port, hostHeader: 'flood.example.test', extraHeaders: { 'X-Forwarded-For': '198.51.100.1' },
+    });
+    assert(staleSubmit.status === 400, `caller 1 evicted earliest start challenge must fail 400; got ${staleSubmit.status}`);
+
+    // A second caller can STILL open /oauth/pair/start and issue a pairing link!
+    const caller2Page = await openWebPairStart(pubOrigin, {
+      rawPort: port, hostHeader: 'flood.example.test', headers: { 'X-Forwarded-For': '198.51.100.2' },
+    });
+    assert(caller2Page.status === 200 && caller2Page.data, `caller 2 must still open /oauth/pair/start; got ${caller2Page.status}`);
+    const caller2Issued = await submitWebPairStart(pubOrigin, caller2Page, OWNER, {
+      rawPort: port, hostHeader: 'flood.example.test', extraHeaders: { 'X-Forwarded-For': '198.51.100.2' },
+    });
+    assert(caller2Issued.status === 200 && caller2Issued.json && caller2Issued.json.url,
+      `caller 2 start submit must succeed 200; got ${show(caller2Issued)}`);
+
+    // Terminal tapestry-mcp pair link STILL works after caller 1 flood.
+    const termPair1 = await pairBrowser(srv, { hostHeader: 'flood.example.test', rawPort: port, label: 'Terminal After Single' });
+    assert(termPair1.cookie && termPair1.browserId, 'terminal pairing link must still work after single-caller start flood');
+
+    // 2. Many distinct callers fill ALL start-page places until /oauth/pair/start answers 503.
+    let saw503 = false;
+    for (let c = 1; c <= 12 && !saw503; c += 1) {
+      for (let j = 0; j < 4; j += 1) {
+        const r = await openWebPairStart(pubOrigin, {
+          rawPort: port, hostHeader: 'flood.example.test', headers: { 'X-Forwarded-For': `203.0.113.${c}` },
+        });
+        if (r.status === 503) { saw503 = true; break; }
+        assert(r.status === 200, `distinct caller ${c} load #${j + 1} expected 200 or 503; got ${r.status}`);
+      }
+    }
+    assert(saw503, 'expected many distinct callers to fill the bounded start-page table and trigger 503');
+
+    // Even with the start-page table 100% full, a terminal tapestry-mcp pair link STILL works completely!
+    const termPair2 = await pairBrowser(srv, { hostHeader: 'flood.example.test', rawPort: port, label: 'Terminal While Start Full' });
+    assert(termPair2.cookie && termPair2.browserId, 'terminal pairing link must still work when start-page table is completely full');
+
+    // 3. Exhausting /oauth/pair/start rate limit never uses up the terminal /oauth/pair allowance!
+    assert((await openWebPairStart(rlSrv.origin)).status === 200, 'rl pair_start #1');
+    assert((await openWebPairStart(rlSrv.origin)).status === 200, 'rl pair_start #2');
+    assert((await openWebPairStart(rlSrv.origin)).status === 429, 'rl pair_start #3 must be 429');
+    const termPair3 = await pairBrowser(rlSrv, { label: 'Terminal While Start Rate Limited' });
+    assert(termPair3.cookie && termPair3.browserId, 'terminal pairing link must still work when /oauth/pair/start is rate-limited');
+  } finally {
+    await srv.close();
+    await rlSrv.close();
+  }
+});
+
+test('WP7: public https server enforces exact Origin on POST /oauth/pair/start and every mutating owner route (foreign, null, missing, http -> 403; exact https -> 200)', async () => {
+  const pubOrigin = 'https://origincheck.example.test';
+  const pubHost = 'origincheck.example.test';
+  const pubCb = 'https://claude.ai/api/mcp/auth_callback';
+  const srv = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
+    TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
+    TAPESTRY_MCP_WEB_PAIRING: 'on',
+    TAPESTRY_MCP_OWNER_PAGE: 'on',
+    TAPESTRY_MCP_RATE_LIMITS: 'pair_start=100,owner=100,pair=50',
+  }));
+  try {
+    const port = listeningPortOf(srv.proc);
+    const badOrigins = [
+      ['foreign https origin', 'https://evil.example'],
+      ['null origin', 'null'],
+      ['missing origin', null],
+      ['http downgrade origin', 'http://origincheck.example.test'],
+    ];
+
+    // 1. POST /oauth/pair/start on public https://
+    const startPage = await openWebPairStart(pubOrigin, { rawPort: port, hostHeader: pubHost });
+    assert(startPage.status === 200 && /^__Host-tapestry_mcp_pair_csrf_/.test(startPage.setCookie) && /;\s*Secure\b/i.test(startPage.setCookie),
+      `https start page must set __Host- Secure CSRF cookie; got ${startPage.setCookie}`);
+    for (const [label, badOrigin] of badOrigins) {
+      const r = await submitWebPairStart(pubOrigin, startPage, OWNER, { rawPort: port, hostHeader: pubHost, origin: badOrigin });
+      assert(r.status === 403, `POST /oauth/pair/start with ${label} must fail 403; got ${show(r)}`);
+    }
+    const okStart = await submitWebPairStart(pubOrigin, startPage, OWNER, { rawPort: port, hostHeader: pubHost, origin: pubOrigin });
+    assert(okStart.status === 200 && okStart.json && okStart.json.url, `POST /oauth/pair/start with exact https Origin must succeed 200; got ${show(okStart)}`);
+
+    // Seed a paired browser and a grant on the https server so we can test revoke-browser and revoke-grant.
+    const pubPair = await pairBrowser(srv, { hostHeader: pubHost, rawPort: port, label: 'HTTPS Browser' });
+    const reg = await rawHttpRequest(`http://127.0.0.1:${port}`, '/oauth/register', {
+      method: 'POST',
+      headers: { Host: pubHost, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_name: 'HTTPS Bot', redirect_uris: [pubCb] }),
+    });
+    assert(reg.status === 201, `register failed: ${reg.status}`);
+    const cid = JSON.parse(reg.body).client_id;
+    const verifier = 'https_origin_test_pkce_verifier_0123456789_abcdef';
+    const au = authorizeUrl(pubOrigin, { clientId: cid, redirectUri: pubCb, verifier });
+    const cGet = await rawHttpRequest(`http://127.0.0.1:${port}`, `${au.pathname}${au.search}`, {
+      method: 'GET', headers: { Host: pubHost, Cookie: pubPair.cookie },
+    });
+    assert(cGet.status === 200, `https consent GET failed: ${cGet.status}`);
+    const cSc = (Array.isArray(cGet.headers['set-cookie']) ? cGet.headers['set-cookie'][0] : cGet.headers['set-cookie']).split(';')[0];
+    const cPg = parseConsentPage(cGet.body);
+    const cBody = JSON.stringify(cPg.data.body);
+    const cPost = await rawHttpRequest(`http://127.0.0.1:${port}`, '/oauth/authorize', {
+      method: 'POST',
+      headers: {
+        Host: pubHost, Origin: pubOrigin, 'Content-Type': 'application/json',
+        Cookie: mergeCookies(pubPair.cookie, cSc),
+        Authorization: nostrAuth(signApproval(OWNER, { url: cPg.data.url, body: cBody, content: cPg.data.content })),
+      },
+      body: cBody,
+    });
+    assert(cPost.status === 200, `https consent POST failed: ${cPost.status}`);
+    const code = new URL(JSON.parse(cPost.body).redirect_to).searchParams.get('code');
+    const tok = await rawHttpRequest(`http://127.0.0.1:${port}`, '/oauth/token', {
+      method: 'POST',
+      headers: { Host: pubHost, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code', code, client_id: cid, redirect_uri: pubCb, code_verifier: verifier, resource: `${pubOrigin}/mcp`,
+      }).toString(),
+    });
+    assert(tok.status === 200, `https token exchange failed: ${tok.status}`);
+
+    // 2. POST /oauth/owner/view on public https://
+    const ownPage = await openOwnerPage(pubOrigin, { rawPort: port, hostHeader: pubHost });
+    assert(ownPage.status === 200 && /^__Host-tapestry_mcp_owner_csrf_/.test(ownPage.setCookie) && /;\s*Secure\b/i.test(ownPage.setCookie) && /;\s*Path=\/(;|$)/.test(ownPage.setCookie),
+      `https owner page must set __Host- Secure Path=/ CSRF cookie; got ${ownPage.setCookie}`);
+    for (const [label, badOrigin] of badOrigins) {
+      const r = await submitOwnerView(pubOrigin, ownPage, OWNER, { rawPort: port, hostHeader: pubHost, origin: badOrigin });
+      assert(r.status === 403, `POST /oauth/owner/view with ${label} must fail 403; got ${show(r)}`);
+    }
+    const okView = await submitOwnerView(pubOrigin, ownPage, OWNER, { rawPort: port, hostHeader: pubHost, origin: pubOrigin });
+    assert(okView.status === 200 && /^__Host-tapestry_mcp_owner_csrf_/.test(okView.setCookie) && /;\s*Secure\b/i.test(okView.setCookie),
+      `POST /oauth/owner/view with exact https Origin must succeed 200 with __Host- action CSRF cookie; got ${show(okView)}`);
+
+    // 3. POST /oauth/owner/revoke-grant on public https://
+    const appRow = okView.json.approvals.find((a) => a.client_id === cid);
+    assert(appRow && appRow.end_action, 'expected active approval on https server');
+    for (const [label, badOrigin] of badOrigins) {
+      const r = await submitOwnerAction(pubOrigin, appRow.end_action, okView.cookie, OWNER, { rawPort: port, hostHeader: pubHost, origin: badOrigin });
+      assert(r.status === 403, `POST /oauth/owner/revoke-grant with ${label} must fail 403; got ${show(r)}`);
+    }
+    const okEndGrant = await submitOwnerAction(pubOrigin, appRow.end_action, okView.cookie, OWNER, { rawPort: port, hostHeader: pubHost, origin: pubOrigin });
+    assert(okEndGrant.status === 200 && okEndGrant.json && okEndGrant.json.ended === true,
+      `POST /oauth/owner/revoke-grant with exact https Origin must succeed 200; got ${show(okEndGrant)}`);
+
+    // 4. POST /oauth/owner/revoke-browser on public https://
+    const bRow = okView.json.browsers.find((b) => b.id === pubPair.browserId);
+    assert(bRow && bRow.remove_action, 'expected active browser on https server');
+    for (const [label, badOrigin] of badOrigins) {
+      const r = await submitOwnerAction(pubOrigin, bRow.remove_action, okView.cookie, OWNER, { rawPort: port, hostHeader: pubHost, origin: badOrigin });
+      assert(r.status === 403, `POST /oauth/owner/revoke-browser with ${label} must fail 403; got ${show(r)}`);
+    }
+    const okRemBrowser = await submitOwnerAction(pubOrigin, bRow.remove_action, okView.cookie, OWNER, { rawPort: port, hostHeader: pubHost, origin: pubOrigin });
+    assert(okRemBrowser.status === 200 && okRemBrowser.json && okRemBrowser.json.removed === true,
+      `POST /oauth/owner/revoke-browser with exact https Origin must succeed 200; got ${show(okRemBrowser)}`);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('WP8: pairing error messages name no terminal when TAPESTRY_MCP_WEB_PAIRING=on (and point to web routes), while staying unchanged when off', async () => {
+  const TERMINAL_RE = /tapestry-mcp|\bterminal\b|server host|machine running/i;
+  const visibleText = (html) => String(html || '').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+  // 1. Web pairing ON (cap=1, TTL=1s for expiry + full-list tests)
+  const webOn = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_WEB_PAIRING: 'on',
+    TAPESTRY_MCP_OWNER_PAGE: 'on',
+    TAPESTRY_MCP_MAX_PAIRED_BROWSERS: '1',
+    TAPESTRY_MCP_PAIR_LINK_TTL_SEC: '1',
+  }));
+  // 2. Web pairing OFF (cap=1, TTL=1s)
+  const webOff = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_MAX_PAIRED_BROWSERS: '1',
+    TAPESTRY_MCP_PAIR_LINK_TTL_SEC: '1',
+  }));
+  try {
+    // Web pairing ON: missing, invalid, expired, used, second-use on POST, full list of browsers
+    const missOn = await openPairPage(`${webOn.origin}/oauth/pair`);
+    assert(missOn.status === 400 && !TERMINAL_RE.test(visibleText(missOn.html)) && visibleText(missOn.html).includes('/oauth/pair/start'),
+      `webOn missing link must name no terminal and point to /oauth/pair/start; got: ${visibleText(missOn.html)}`);
+
+    const invOn = await openPairPage(`${webOn.origin}/oauth/pair?token=invalid_token_xyz`);
+    assert(invOn.status === 400 && !TERMINAL_RE.test(visibleText(invOn.html)) && visibleText(invOn.html).includes('/oauth/pair/start'),
+      `webOn invalid link must name no terminal and point to /oauth/pair/start; got: ${visibleText(invOn.html)}`);
+
+    const expStart = await openWebPairStart(webOn.origin);
+    const expIss = await submitWebPairStart(webOn.origin, expStart, OWNER);
+    await sleep(1150);
+    const expOn = await openPairPage(expIss.json.url);
+    assert(expOn.status === 400 && !TERMINAL_RE.test(visibleText(expOn.html)) && visibleText(expOn.html).includes('/oauth/pair/start'),
+      `webOn expired link must name no terminal and point to /oauth/pair/start; got: ${visibleText(expOn.html)}`);
+
+    // Longer TTL server for used, second-use on POST, and full-list tests.
+    const webOnLong = await startMcpHttp(baseEnv({
+      TAPESTRY_MCP_WEB_PAIRING: 'on',
+      TAPESTRY_MCP_OWNER_PAGE: 'on',
+      TAPESTRY_MCP_MAX_PAIRED_BROWSERS: '1',
+    }));
+    try {
+      const s1 = await openWebPairStart(webOnLong.origin);
+      const iss1 = await submitWebPairStart(webOnLong.origin, s1, OWNER);
+      // Open two tabs on the same link BEFORE redeeming in tab 1 -> tab 2 triggers completePairing second-use!
+      const tab1 = await openPairPage(iss1.json.url);
+      const tab2 = await openPairPage(iss1.json.url);
+      const p1 = await submitPair(webOnLong.origin, tab1, OWNER, { code: iss1.json.code });
+      assert(p1.status === 200, `tab1 pair failed: ${show(p1)}`);
+      const usedOn = await openPairPage(iss1.json.url);
+      assert(usedOn.status === 400 && !TERMINAL_RE.test(visibleText(usedOn.html)) && /\/oauth\/(pair\/start|owner)/.test(visibleText(usedOn.html)),
+        `webOn used link must name no terminal and point to web routes; got: ${visibleText(usedOn.html)}`);
+      const secondUseOn = await submitPair(webOnLong.origin, tab2, OWNER, { code: iss1.json.code });
+      assert(secondUseOn.status === 400 && !TERMINAL_RE.test(secondUseOn.json.error_description) && secondUseOn.json.error_description.includes('/oauth/pair/start'),
+        `webOn second use of link must name no terminal and point to /oauth/pair/start; got: ${show(secondUseOn)}`);
+
+      // Full list of paired browsers (max=1, 1 already paired above) -> 503 naming no terminal and pointing to /oauth/owner!
+      const s2 = await openWebPairStart(webOnLong.origin);
+      const iss2 = await submitWebPairStart(webOnLong.origin, s2, OWNER);
+      const fullPg = await openPairPage(iss2.json.url);
+      const fullRes = await submitPair(webOnLong.origin, fullPg, OWNER, { code: iss2.json.code });
+      assert(fullRes.status === 503 && !TERMINAL_RE.test(fullRes.json.error_description) && fullRes.json.error_description.includes('/oauth/owner'),
+        `webOn full browsers list must fail 503 with no terminal and point to /oauth/owner; got: ${show(fullRes)}`);
+    } finally {
+      await webOnLong.close();
+    }
+
+    // Web pairing OFF: messages stay unchanged (keep tapestry-mcp pair).
+    const missOff = await openPairPage(`${webOff.origin}/oauth/pair`);
+    assert(missOff.status === 400 && visibleText(missOff.html).includes('tapestry-mcp pair'),
+      `webOff missing link must stay unchanged; got: ${visibleText(missOff.html)}`);
+    const invOff = await openPairPage(`${webOff.origin}/oauth/pair?token=invalid_token_xyz`);
+    assert(invOff.status === 400 && visibleText(invOff.html).includes('tapestry-mcp pair'),
+      `webOff invalid link must stay unchanged; got: ${visibleText(invOff.html)}`);
+    const offCliEnv = { ...(webOff.home ? { TAPESTRY_HOME: webOff.home } : {}), ...(webOff.storePath ? { TAPESTRY_MCP_OAUTH_STORE: webOff.storePath } : {}) };
+    const cliExp = await runPair(['--json', '--ttl', '1'], offCliEnv);
+    assert(cliExp.code === 0, `webOff runPair exp failed: ${show(cliExp)}`);
+    const expInfoOff = JSON.parse(cliExp.out);
+    await sleep(1150);
+    const expOff = await openPairPage(expInfoOff.url);
+    assert(expOff.status === 400 && visibleText(expOff.html).includes('tapestry-mcp pair'),
+      `webOff expired link must stay unchanged; got: ${visibleText(expOff.html)}`);
+    const cliOk = await runPair(['--json', '--ttl', '300'], offCliEnv);
+    assert(cliOk.code === 0, `webOff runPair ok failed: ${show(cliOk)}`);
+    const okInfoOff = JSON.parse(cliOk.out);
+    const offTab1 = await openPairPage(okInfoOff.url);
+    const offTab2 = await openPairPage(okInfoOff.url);
+    assert((await submitPair(webOff.origin, offTab1, OWNER, { code: okInfoOff.code })).status === 200, 'webOff tab1 pair');
+    const usedOff = await openPairPage(okInfoOff.url);
+    assert(usedOff.status === 400 && visibleText(usedOff.html).includes('tapestry-mcp pair list'),
+      `webOff used link must stay unchanged; got: ${visibleText(usedOff.html)}`);
+    const secondOff = await submitPair(webOff.origin, offTab2, OWNER, { code: okInfoOff.code });
+    assert(secondOff.status === 400 && secondOff.json.error_description.includes('tapestry-mcp pair'),
+      `webOff second use must stay unchanged; got: ${show(secondOff)}`);
+    const cliFull = await runPair(['--json', '--ttl', '300'], offCliEnv);
+    assert(cliFull.code === 0, `webOff runPair full failed: ${show(cliFull)}`);
+    const fullInfoOff = JSON.parse(cliFull.out);
+    const fullOffRes = await submitPair(webOff.origin, await openPairPage(fullInfoOff.url), OWNER, { code: fullInfoOff.code });
+    assert(fullOffRes.status === 503 && fullOffRes.json.error_description.includes('tapestry-mcp pair revoke'),
+      `webOff full browsers must stay unchanged; got: ${show(fullOffRes)}`);
+  } finally {
+    await webOn.close();
+    await webOff.close();
   }
 });
 
