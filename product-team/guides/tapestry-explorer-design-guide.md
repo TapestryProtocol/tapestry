@@ -771,7 +771,7 @@ A screen on the canvas is a still. It cannot show these things, so this guide gi
 - **Source:** hand-built from tokens. The design system's Tabs draws buttons, and its unselected labels measure 4.40:1 on a Light card.
 - **Screen:** [R3-Dog](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Dog)
 - **Visual:** A navigation landmark that holds one row of links. Each tab is 44 px high with `--space-4` at each side and the radius `--radius-lg`, in `body-small`. The current tab is `--text-body` and semibold, on `--surface-card` with a 1 px `--border-hairline` edge. Every other tab is `--text-link` with no ground. "Advanced" is the last link of the same row, and an empty spacer pushes it to the end of the row. At 1440 px the row is one line. At 760 px the seven tabs of a concept wrap to two lines, 8 px apart.
-- **Behavior:** A tab is a link, because it opens a page with an address of its own (B24). A tab changes no step of the trail (B13). The current tab tells assistive technology that it is the current page. The landmark's accessible name is "Tabs of {name}" (L4), as in "Tabs of dog". "Advanced" opens Advanced (B21). The tabs of each page are the strings X126, X172, X177, X178 and X198.
+- **Behavior:** A tab is a link, because it opens a page with an address of its own (B24). A tab changes no step of the trail (B13). The current tab tells assistive technology that it is the current page. The landmark's accessible name is "Tabs of {name}" (L4), as in "Tabs of dog". "Advanced" opens Advanced (B21). The tabs of each page are the strings X126, X172, X177, X178 and X198. The Health Audit tab, a placeholder, holds a second row inside its card: its sub-tabs, HA2.
 - **Empty / loading / error:** None.
 
 #### Notice line
@@ -1772,7 +1772,7 @@ The Explorer opens here.
 Top to bottom:
 
 1. the kind line K1, "Graph · everything this instance holds", and the title "Whole graph". The page has no sentence under the title and no switch;
-2. the tabs "Concepts", "Nodes", "Picture" (X172);
+2. the tabs "Concepts", "Nodes", "Picture", "Health Audit" (X172);
 3. one card: the caption CP1, "A concept is a category of words. Its elements are the words that belong to it."; the filter choices; the filter box; the total line; the Concepts table; the pager.
 
 **B5 · Concepts table.**
@@ -1889,7 +1889,7 @@ Top to bottom:
 
 1. the kind line K2, "Graph · a tapestry, a group of concepts woven together", and the tapestry's name as title;
 2. the tapestry's description;
-3. the tabs "Concepts", "Nodes", "Picture" (X172);
+3. the tabs "Concepts", "Nodes", "Picture", "Health Audit" (X172);
 4. the body of the tab, as P1 to P3, with the differences below.
 
 **B32 · A tapestry's page.**
