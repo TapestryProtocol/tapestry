@@ -1,6 +1,6 @@
 # Story 9: A file that grows while the CLI sends it never reaches the instance whole
 
-**Status:** Approved
+**Status:** In Progress
 **Created:** 2026-12-22
 **Type:** Bug
 
@@ -73,3 +73,42 @@ None in the concept graph. This is the external CLI, `clients/cli/`, sending a f
 - Ledger row: `2026-12-22-cf18-grown-file-reaches-instance-whole`
 - Test plan: `engineering-team/stories/test-suite-hermeticity/9-growing-file-never-arrives-whole.test-plan.md` (Test Design)
 - Review: `engineering-team/reviews/test-suite-hermeticity/9-growing-file-never-arrives-whole.md` (Review)
+
+## Deviations
+
+- **`bytesSent` became `bytesRead` and a function of it.** The counter counts what it read (`bytesRead`) for its checks. `bytesSent()` is that count minus the held chunk, and it is what the messages and the 413 report name. Before this story the two were the same number.
+- **The ledger row is closed in the implementation commit,** before the pull request exists. Its **Done** line gets the pull request's number when it opens, as story #8's did.
+- **§15's list of failed runs run again is left as it was.** The second attempt of run 50914815344 (02:51 UTC on 2026-12-22, from the agents' account) belongs there. This session didn't start it and doesn't know who asked for it, so the ledger row records it and the owner decides how §15 names it.
+
+## Evidence
+
+### Implementation (2026-12-22)
+
+The fix changes `clients/cli/src/files.js` alone in code, and nothing in `test/` after the failing tests' commit `41ce68f08`. Runs on this Mac went through the safe wrapper (`tmp/cf18-probe/safe/safe-run22.sh`):
+- `curl` and `docker` stubbed first on `PATH`;
+- a dead-conf `BRAINSTORM_CONF_PATH` and dead endpoints;
+- `TAPESTRY_CONTAINER` unset;
+- Node 22.23.1, as on CI.
+
+Linux runs were in a `node:22` container (Node 22.24.0, kernel 6.8), with the worktree mounted read-only and no network. None ran the full `npm test`. Logs and scripts are in the worktree's `tmp/cf18-probe/`, which git ignores, and are copied to the main checkout's `tmp/cf18-probe/`.
+
+- **AC1, AC2, AC4: the file suite.** On the fix it passed 19 of 19 in each of three runs on this Mac and three in the container (`phase4/after-{1,2,3}.log`, `phase4/linux-after-{1,2,3}.log`). Before the fix CF18 failed in each of three runs on each machine (the test plan's Before). Every stub count is 0.
+- **AC4 on a contended machine.** The CF18 probes ran on the worktree's fixed CLI (`tmp/cf18-probe/realcli2.js`), in a container held to 2 CPUs with four busy loops beside them (`phase4/contended.sh`, `phase4/contended.out`), 30 runs per trigger:
+  - growth when the first chunk arrives, CF18's old trigger;
+  - growth right after the CLI's first read;
+  - a cut to 4 MiB right after the first read.
+
+  Exit 3 and no whole body in all 90 runs. Before the fix, the first two gave the instance the whole body in 30 of 30 each (ledger row). The script's own exit was 2, from its last line (`kill` with no job ids, after the runs).
+- **AC3 and the scoped gate.** The gate ran through the checkout's own engine (the main checkout's `tmp/ste4/gate-entries.js`), on the failing tests' commit with the implementation's diff on top. Its 50 suites (`phase4/gate-suites.txt`):
+  - every suite that runs the CLI against a server of its own: the 35 `*-agent-through-cli` suites, `cli-config-lock`, `refused-upload-drain`, `external-cli`, and `mcp-server`, which loads the CLI's modules;
+  - `help-matches-answers`, for the CLI's messages;
+  - `ci-test-job`, `gate-side-by-side`, `llms-txt`, `information-for-agents`, `live-link-checks` and `graph/concept-integration`, which read OPERATIONS.md;
+  - `harness-lint`, `session-start`, `ledger-row-ids` and `rollup-scanners`, which read the records.
+
+  Its record, `20261222T034009Z-19615-8908 [ste9-impl]`: 583 passed, 0 failed, 41 skipped, 50 suites, and `safebin:` 0 (`phase4/scoped-gate.log`). `mcp-server` ran on this worktree's own install of `clients/mcp` (`npm ci` from its lock file). This story's Deviations and Evidence were written while the gate ran.
+- **AC6, the records:**
+  - ledger row `2026-12-22-cf18-grown-file-reaches-instance-whole` is DONE, with the cause and the fix;
+  - OPERATIONS.md §15's list of flakes found names CF18, its row and its fix;
+  - story 130's test plan says what CF18 does now, in its suite description and its edge-case line;
+  - `files.js`'s header lists the guarantee, and the counter's comments say why the last chunk waits.
+- **AC5** waits on the pull request's own CI run.

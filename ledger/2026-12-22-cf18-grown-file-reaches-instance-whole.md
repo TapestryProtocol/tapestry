@@ -3,8 +3,8 @@
 **Id:** 2026-12-22-cf18-grown-file-reaches-instance-whole
 **Type:** bug
 **Opened:** 2026-12-22 (PR #564's CI run 50914815344, both attempts; the side session fixing it, story test-suite-hermeticity #9)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-22. Fixed at its root in story `test-suite-hermeticity` #9: `clients/cli/src/files.js` holds back the last checked bytes until the file's read finds its end, so a file that grows or shrinks part-way never reaches the instance whole, and the CLI exits 3. CF18 changes the file right after the CLI's first read (`test/helpers/cliFileBodyChange.js`) and checks the instance never held the whole body. Pull request to follow.
 
 **What was seen.** `test/operations/cli-files-agent-through-cli.test.js` CF18 failed `stack-free-part (5)` of CI run 50914815344 at 22:37 UTC on 2026-12-21 (attempt 1, job 157168475434): "a growing file fails exit 3; exit 0; stdout {"success": true, "data": {"bytes": 8388608}}; stderr """. It was PR #564's run, an ADR pull request that changes no CLI code. Its other 18 cases passed. A second attempt of the run, started at 02:51 UTC from the agents' account, failed CF18 the same way (job 157312565413). CF18 writes an 8 MiB file. The fault server appends 1 MiB to the file when the upload's first chunk arrives, and the case expects exit 3 and "changed size while uploading". CF18 came with story `graph-operations-first-slice` #130, promoted in #560. This session ran nothing again.
 
