@@ -29,7 +29,13 @@ import { createTapestryMcpFactory } from './server.js';
 import { loadHttpConfig, resolveStorePath } from './http-config.js';
 import { FileOAuthStore, assertOAuthStore } from './oauth/store.js';
 import { FileWriteAuditLog, assertWriteAuditLog, writeAuditFileFor } from './oauth/write-audit.js';
-import { createRateLimiter, drainOversizedBody, extractPeerKey, MAX_MCP_BODY_BYTES } from './oauth/limits.js';
+import {
+  createRateLimiter,
+  createSlidingWindowLimiter,
+  drainOversizedBody,
+  extractPeerKey,
+  MAX_MCP_BODY_BYTES,
+} from './oauth/limits.js';
 import { mapOperationsToTools } from './mapping.js';
 import { httpAllowedWritesForPhase } from './phases.js';
 import { handleMetadataRequest, protectedResourceMetadataUrl } from './oauth/metadata.js';
@@ -104,17 +110,39 @@ function formatHostForUrl(host) {
 }
 
 /**
- * Resolve allowed consent pubkeys (ADR mcp-server/0003 Decision 3):
- * - Use TAPESTRY_MCP_ALLOWED_PUBKEYS when configured.
- * - Otherwise fetch GET /api/tapestry/operations and admit caller.pubkey ONLY when caller.role === 'owner'.
- * - Fail fast when running with an admin key and no TAPESTRY_MCP_ALLOWED_PUBKEYS.
+ * Resolve allowed consent pubkeys (ADR mcp-server/0003 Decision 3) and verify that when HTTP writing is enabled,
+ * the instance names this server's caller as an admin held by the owner's protected-concept guard
+ * (`src/operations/protected.js`: `owner`, `local`, unknown roles, or an unreachable instance are refused).
+ * With writing off, startup behaves as before.
  */
-async function resolveAllowedPubkeys(client, configuredPubkeys) {
+async function resolveStartupAccess(client, configuredPubkeys, writesPhase) {
+  let opsData = null;
+  const needOps = writesPhase !== 'off' || !(configuredPubkeys && configuredPubkeys.size > 0);
+  if (needOps) {
+    try {
+      opsData = await client.fetchOperations();
+    } catch (err) {
+      if (writesPhase !== 'off') {
+        throw new Error(
+          `HTTP writing (${writesPhase}) requires verifying the instance caller role at startup, but ${client.origin} did not answer: ${(err && err.message) || err}`,
+        );
+      }
+      throw err;
+    }
+  }
+  const caller = opsData && opsData.caller ? opsData.caller : null;
+  if (writesPhase !== 'off') {
+    const role = caller && typeof caller.role === 'string' && caller.role ? caller.role : 'unknown';
+    if (role !== 'admin') {
+      throw new Error(
+        `HTTP writing (${writesPhase}) requires an admin agent key so the owner's protected concepts remain enforced; `
+        + `this instance identified the caller as '${role}'. Configure an admin key (and TAPESTRY_MCP_ALLOWED_PUBKEYS) before enabling HTTP writes.`,
+      );
+    }
+  }
   if (configuredPubkeys && configuredPubkeys.size > 0) {
     return configuredPubkeys;
   }
-  const data = await client.fetchOperations();
-  const caller = data && data.caller ? data.caller : null;
   if (caller && caller.role === 'owner' && typeof caller.pubkey === 'string' && /^[0-9a-f]{64}$/i.test(caller.pubkey)) {
     return new Set([caller.pubkey.toLowerCase()]);
   }
@@ -134,14 +162,14 @@ export async function startHttpServer({
   onWarning = (msg) => process.stderr.write(`${msg}\n`),
   onError = (err) => process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`),
 }) {
-  const allowedPubkeys = await resolveAllowedPubkeys(client, httpCfg.allowedPubkeys);
+  const allowedPubkeys = await resolveStartupAccess(client, httpCfg.allowedPubkeys, config.policy.writes);
 
   // The same path `tapestry-mcp grants` reads (http-config.js resolveStorePath).
   const storePath = httpCfg.storePath || resolveStorePath(config.env);
   const store = assertOAuthStore(customStore || new FileOAuthStore(storePath, httpCfg.storeLimits || {}));
   const auditPath = httpCfg.writeAuditLogPath || writeAuditFileFor(storePath);
   const writeAudit = assertWriteAuditLog(customWriteAudit || new FileWriteAuditLog(auditPath));
-  const writeLimiter = createRateLimiter({ write: httpCfg.writeRateLimit });
+  const writeLimiter = createSlidingWindowLimiter({ write: httpCfg.writeRateLimit });
 
   // The consent page states how many tools the approval reaches; the count is the instance's own list, re-read at
   // most every 30 seconds. Splits reading tools from optional phase-1 write tools.
@@ -174,6 +202,7 @@ export async function startHttpServer({
     client,
     config,
     getAuth: () => authStorage.getStore() || null,
+    requireAuth: true,
     writeAudit,
     writeLimiter,
     onWarning,

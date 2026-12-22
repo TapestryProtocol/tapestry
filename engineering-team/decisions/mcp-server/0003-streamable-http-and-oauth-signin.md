@@ -333,7 +333,7 @@ internet. The code ships the safe default named in each.
 
 **Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept it in a change of its own.
 
-Updates Decision 1 (writes over HTTP), "Decisions for the owner" item 5, and Consequences: over HTTP, writes remain `off` by default, while `TAPESTRY_MCP_WRITES=phase-1` is now opt-in under Proposed ADR `mcp-server/0007` (separate unchecked consent opt-in, per-grant tool filtering, `tolerate` refusal, append-only write audit log linking to instance `changeId`, per-grant write rate limit, and plain-language screens). `TAPESTRY_MCP_WRITES=phase-2` remains refused at startup over HTTP.
+Updates Decision 1 (writes over HTTP), "Decisions for the owner" item 5, and Consequences: over HTTP, writes remain `off` by default, while `TAPESTRY_MCP_WRITES=phase-1` is now opt-in under Proposed ADR `mcp-server/0007` (separate unchecked consent opt-in, per-grant tool filtering, `tolerate` and `ruling` refusal, write-ahead audit log linking to instance `changeId`, per-grant sliding-window write rate limit, and plain-language screens). `TAPESTRY_MCP_WRITES=phase-2` is refused at startup over HTTP unless `TAPESTRY_MCP_HTTP_PHASE_2=on` (Proposed ADR `mcp-server/0008`).
   - **Stopgap — CLI side files with POSIX locks (`.revoked.json`, `.pair-tokens.json`):** `grants revoke` and `pair`
     write locked sibling files that the running server syncs fail-closed when they change. A shared store replaces them
     with direct transactional writes.

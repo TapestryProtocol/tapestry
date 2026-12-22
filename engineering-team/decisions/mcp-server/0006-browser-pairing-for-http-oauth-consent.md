@@ -185,4 +185,16 @@ Three interop and deployment faults surfaced against real remote MCP clients beh
 
 **Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept it in a change of its own.
 
-Updates Out of scope and Decision 4: `TAPESTRY_MCP_WRITES=phase-1` is now opt-in over HTTP under Proposed ADR `mcp-server/0007` (still `off` by default; `phase-2` still refused at startup), and remote writes on `/mcp` carry a per-grant rate limit (`TAPESTRY_MCP_WRITE_RATE_LIMIT`, default `30`/min/grant) isolated in the owner lane.
+Updates Out of scope and Decision 4: `TAPESTRY_MCP_WRITES=phase-1` is now opt-in over HTTP under Proposed ADR `mcp-server/0007` (still `off` by default; `phase-2` is refused at startup over HTTP unless `TAPESTRY_MCP_HTTP_PHASE_2=on`), and remote writes on `/mcp` carry a per-grant sliding-window rate limit (`TAPESTRY_MCP_WRITE_RATE_LIMIT`, default `30` writes in any 60-second window).
+
+## Amendment 3 (2026-12-22, Proposed — Proxy CIDR bounds and right-to-left forwarded address parsing)
+
+**Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept it in a change of its own.
+
+Refines Amendment 1 (`TAPESTRY_MCP_TRUSTED_PROXY` and `extractPeerKey` in `clients/mcp/src/oauth/limits.js`):
+
+1. **Non-empty proxy list:** `TAPESTRY_MCP_TRUSTED_PROXY` must name at least one IP address or CIDR with no empty comma-separated entries; values consisting only of commas or blank entries stop the server at startup.
+2. **Widest allowed ranges (alone and combined):**
+   - **IPv4:** widest single CIDR is `/8` (`MIN_TRUSTED_PROXY_IPV4_PREFIX = 8`), and the combined unique address union across all IPv4 entries is capped at `2^26` addresses (four `/8` blocks). This covers private/loopback networks (`10.0.0.0/8`, `127.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) and published edge-proxy ranges while rejecting broad public internet ranges such as `/1`–`/7` or combined pairs like `0.0.0.0/1,128.0.0.0/1`.
+   - **IPv6:** widest single CIDR is `/24` (`MIN_TRUSTED_PROXY_IPV6_PREFIX = 24`), and the combined unique address union across all IPv6 entries is capped at `2^106` addresses (four `/24` blocks). This covers published proxy/CDN IPv6 prefixes (such as `/29` and `/32`) while rejecting global allocations such as `::/1,8000::/1` or `2000::/3`.
+3. **Right-to-left `X-Forwarded-For` scan:** `extractPeerKey` parses bare IPv4, `IPv4:port`, bare IPv6, `[IPv6]`, and `[IPv6]:port` (strict port `1..65535`). Scanning from the right, it stops immediately at the first unreadable entry (such as `unknown`, malformed text, invalid port, or an empty comma-separated entry) and falls back to the connecting proxy's socket `remoteAddress`, never reading entries further left.

@@ -20,18 +20,9 @@ import {
 } from './mapping.js';
 import { buildInstructions, formatWritesNote, loadSkillMarkdown, readSkillSections } from './instructions.js';
 import { httpAllowedWritesForPhase, httpDisallowedInputsForPhase } from './phases.js';
+import { extractWriteChange } from './oauth/write-audit.js';
 
 const PKG = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-
-function extractWriteChange(response) {
-  const json = response && response.json && typeof response.json === 'object' ? response.json : null;
-  const payload = json && json.data && typeof json.data === 'object' ? json.data : json;
-  const outcome = payload && typeof payload.outcome === 'string' ? payload.outcome : null;
-  const change = payload && payload.change && typeof payload.change === 'object' ? payload.change : null;
-  const changeId = change && typeof change.id === 'string' && change.id ? change.id : null;
-  const changeAt = change && typeof change.at === 'string' && change.at ? change.at : null;
-  return { outcome, changeId, changeAt };
-}
 
 function phaseRank(p) {
   if (p === 'phase-2') return 2;
@@ -39,8 +30,19 @@ function phaseRank(p) {
   return 0;
 }
 
-function policyForCaller(basePolicy, authInfo) {
-  if (!authInfo) return basePolicy;
+function policyForCaller(basePolicy, authInfo, { requireAuth = false } = {}) {
+  if (!authInfo) {
+    if (requireAuth) {
+      return {
+        writes: 'off',
+        allowedWrites: new Set(),
+        disallowedInputs: {},
+        defaults: basePolicy.defaults,
+        denyAll: true,
+      };
+    }
+    return basePolicy;
+  }
   const scopes = Array.isArray(authInfo.scopes) ? authInfo.scopes : [];
   const scopeRank = scopes.includes('mcp:write:phase-2') ? 2 : (scopes.includes('mcp:write:phase-1') ? 1 : 0);
   const grantRank = phaseRank(authInfo.extra && authInfo.extra.writes);
@@ -73,6 +75,7 @@ export function createTapestryMcpFactory({
   config,
   skillMarkdown = loadSkillMarkdown(),
   getAuth = null,
+  requireAuth = false,
   writeAudit = null,
   writeLimiter = null,
   onWarning = (msg) => process.stderr.write(`${msg}\n`),
@@ -110,15 +113,15 @@ export function createTapestryMcpFactory({
     }
 
     const initialAuth = resolveAuth(null);
-    const initialPolicy = policyForCaller(basePolicy, initialAuth);
-    const initialMapped = sharedRaw ? mapOperationsToTools(sharedRaw.operations, initialPolicy) : null;
-    const offeredNames = initialMapped ? new Set(initialMapped.byName.keys()) : null;
+    const initialPolicy = policyForCaller(basePolicy, initialAuth, { requireAuth });
+    const initialMapped = sharedRaw && !initialPolicy.denyAll ? mapOperationsToTools(sharedRaw.operations, initialPolicy) : null;
+    const offeredNames = initialPolicy.denyAll ? new Set() : (initialMapped ? new Set(initialMapped.byName.keys()) : null);
     const offeredWrites = initialMapped
       ? [...initialMapped.byName.entries()].filter(([, op]) => op.kind === 'write').map(([name]) => name).sort()
       : null;
     const writesNote = initialMapped
       ? formatWritesNote(initialPolicy.writes, offeredWrites, { perGrant: Boolean(initialAuth) })
-      : (initialAuth && initialPolicy.writes === 'off'
+      : (initialPolicy.denyAll || (initialAuth && initialPolicy.writes === 'off')
         ? formatWritesNote('off', [], { perGrant: true })
         : config.writesNote);
     const instructions = buildInstructions({
@@ -136,7 +139,8 @@ export function createTapestryMcpFactory({
     );
 
     server.setRequestHandler('tools/list', async (_request, extra) => {
-      const callerPolicy = policyForCaller(basePolicy, resolveAuth(extra));
+      const callerPolicy = policyForCaller(basePolicy, resolveAuth(extra), { requireAuth });
+      if (callerPolicy.denyAll) return { tools: [] };
       if (sharedRaw && sharedRaw.fresh) {
         sharedRaw.fresh = false;
         return { tools: mapOperationsToTools(sharedRaw.operations, callerPolicy).tools };
@@ -150,7 +154,10 @@ export function createTapestryMcpFactory({
       const name = request && request.params ? request.params.name : '';
       const args = request && request.params ? request.params.arguments : {};
       const auth = resolveAuth(extra);
-      const callerPolicy = policyForCaller(basePolicy, auth);
+      const callerPolicy = policyForCaller(basePolicy, auth, { requireAuth });
+      if (callerPolicy.denyAll) {
+        return formatToolError('tool-not-offered', `Tool '${name}' is not offered by this server.`);
+      }
 
       if (!sharedRaw) {
         try {
@@ -185,9 +192,22 @@ export function createTapestryMcpFactory({
         }
       }
 
+      const baseAuditFields = isRemoteWrite ? {
+        grantId: (auth.extra && auth.extra.grantId) || null,
+        clientId: auth.clientId || null,
+        clientName: (auth.extra && auth.extra.clientName) || null,
+        pubkey: (auth.extra && auth.extra.pubkey) || null,
+        operation: `${op.group} ${op.name}`,
+        tool: name,
+      } : null;
+
+      let writeId = null;
       if (isRemoteWrite && writeAudit) {
         try {
           writeAudit.preflight();
+          if (typeof writeAudit.begin === 'function') {
+            writeId = writeAudit.begin({ at: new Date().toISOString(), ...baseAuditFields });
+          }
         } catch (err) {
           return formatToolError(
             'audit-unavailable',
@@ -200,7 +220,34 @@ export function createTapestryMcpFactory({
       try {
         response = await client.callOperation(op, toOperationInputs(args, op, callerPolicy.defaults));
       } catch (err) {
-        return formatToolError('call-failed', err && err.message ? err.message : String(err));
+        const errMsg = err && err.message ? err.message : String(err);
+        if (op.kind === 'write') {
+          if (isRemoteWrite && writeAudit) {
+            const unknownEntry = {
+              ...(writeId ? { writeId } : {}),
+              at: new Date().toISOString(),
+              ...baseAuditFields,
+              outcome: 'unknown',
+              changeId: null,
+              changeAt: null,
+              status: null,
+              ok: false,
+              errorCode: 'outcome-unknown',
+            };
+            try {
+              writeAudit.record(unknownEntry);
+            } catch (recErr) {
+              onError(new Error(
+                `write audit record could not be saved after unknown write outcome (${recErr && recErr.message ? recErr.message : recErr}); fallback record: ${JSON.stringify(unknownEntry)}`,
+              ));
+            }
+          }
+          return formatToolError(
+            'outcome-unknown',
+            `Write '${op.group} ${op.name}' was sent, but no answer arrived (${errMsg}). The outcome is unknown: the brain may already have saved this change. Check graph history before trying again.`,
+          );
+        }
+        return formatToolError('call-failed', errMsg);
       }
 
       const formatted = formatOperationResult(op, response);
@@ -210,13 +257,9 @@ export function createTapestryMcpFactory({
           ? response.json.code
           : null;
         const entry = {
+          ...(writeId ? { writeId } : {}),
           at: new Date().toISOString(),
-          grantId: (auth.extra && auth.extra.grantId) || null,
-          clientId: auth.clientId || null,
-          clientName: (auth.extra && auth.extra.clientName) || null,
-          pubkey: (auth.extra && auth.extra.pubkey) || null,
-          operation: `${op.group} ${op.name}`,
-          tool: name,
+          ...baseAuditFields,
           outcome,
           changeId,
           changeAt,

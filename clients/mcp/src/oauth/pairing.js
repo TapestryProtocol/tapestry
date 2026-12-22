@@ -187,7 +187,7 @@ export function describePairing({ issuer, instanceOrigin, label, challenge }) {
   const labelPart = safeLabel ? ` ("${safeLabel}")` : '';
   const graphPart = instanceOrigin ? ` for notes at ${instanceOrigin}` : '';
   return `Pair this browser${labelPart} to approve assistant connections on the Tapestry bridge at ${issuer}${graphPart}. `
-    + `Sign this only on ${issuer}. Pairing request ${String(challenge).slice(0, 8)}.`;
+    + `Confirm this only on ${issuer}. Pairing request ${String(challenge).slice(0, 8)}.`;
 }
 
 /** Plain-language words confirmed by the owner's extension to create a one-time pairing link from `/oauth/pair/start`. */
@@ -803,7 +803,7 @@ export function createPairingService({
 
   function verifyPairingSignature(entry, rawBody, body, authorizationHeader, { expectedUrl = pairUrl, requireTokenId = true } = {}) {
     const event = decodeNostrAuthorization(authorizationHeader);
-    if (!event) return refuseJson('A NIP-98 signed pairing event (Authorization: Nostr …) is required.');
+    if (!event) return refuseJson('A confirmation from your browser extension is required.');
     if (event.kind !== CONSENT_EVENT_KIND) return refuseJson(`The pairing event must be kind ${CONSENT_EVENT_KIND}.`);
 
     const tags = Array.isArray(event.tags) ? event.tags.filter((t) => Array.isArray(t)) : [];
@@ -826,7 +826,7 @@ export function createPairingService({
     }
     if (typeof event.id !== 'string' || !/^[0-9a-f]{64}$/.test(event.id)
       || typeof event.pubkey !== 'string' || !/^[0-9a-f]{64}$/.test(event.pubkey)) {
-      return refuseJson('The pairing event id or pubkey is malformed.');
+      return refuseJson('The confirmation details from your browser extension are malformed.');
     }
     let sigOk = false;
     try {
@@ -834,14 +834,14 @@ export function createPairingService({
     } catch {
       sigOk = false;
     }
-    if (!sigOk) return refuseJson('The pairing event signature is invalid.');
+    if (!sigOk) return refuseJson('The confirmation from your browser extension could not be verified.');
 
     const same = (a, b) => typeof a === 'string' && typeof b === 'string' && timingSafeEqualStr(a, b);
     if (!same(body.challenge, entry.challenge) || (requireTokenId && body.token_id !== entry.tokenId)) {
       return refuseJson('The posted request does not match this pairing challenge.');
     }
     if (!isConsentPubkeyAllowed(event.pubkey, allowedPubkeys)) {
-      return refuseJson('This Nostr key is not allowed to pair browsers with this server.', 403, 'access_denied');
+      return refuseJson('This account is not the owner of this brain.', 403, 'access_denied');
     }
     return { ok: true, pubkey: event.pubkey.toLowerCase() };
   }
