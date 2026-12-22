@@ -311,7 +311,7 @@ function readOf(st) {
   const q = String(st.query || '');
   if (/^MATCH \(s:TapestryNode \{uuid: \$uuid\}\) WHERE s:Set/.test(q)) return 'first set';
   if (/^MATCH \(h:TapestryNode \{tapestryKey: \$key\}\) WHERE h:ConceptHeader OR h:ListHeader OPTIONAL MATCH \(h\)-\[:HAS_TAG\]/.test(q)) return 'concept';
-  if (/^MATCH \(h:TapestryNode \{tapestryKey: \$key\}\) WHERE h:ConceptHeader OR h:ListHeader MATCH \(h\)<-\[:\w+\]-/.test(q)) return 'property node';
+  if (/^MATCH \(h:TapestryNode \{tapestryKey: \$key\}\) WHERE h:ConceptHeader OR h:ListHeader MATCH \(h\)<-\[:[\w|]+\]-/.test(q)) return 'property node';
   if (/^MATCH \(s:TapestryNode \{uuid: \$set\}\)-\[:\w+\]->\(p:Property\)/.test(q)) return 'marks';
   if (/^MATCH \(h:TapestryNode \{tapestryKey: \$key\}\) WHERE h:ConceptHeader OR h:ListHeader MATCH \(h\)-\[:\w+\]->\(:Superset\)/.test(q)) return 'elements';
   return `other: ${q.slice(0, 80)}`;

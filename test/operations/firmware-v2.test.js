@@ -64,6 +64,7 @@
  *   FV54 a weft that puts another's node in its concept gives it that concept's section, and leaves a person's alone
  *   FV55 what the things made here say goes in the text file of local and of a tapestry, and comes back where it is loaded
  *   FV56 a thing made here has its name and slug for each concept above its own, and can be renamed while one lacks more
+ *   FV57 a newer version's field of the same name as one made here leaves that one, and its values, as they are
  *   FV21 only the owner loads; an admin sees the list; on firmware v1 both say so
  */
 
@@ -474,11 +475,11 @@ test('FV42 a newer version retires in place, and leaves what a person made, rena
     at('rename', 'POST', 'graph/update-node', { node: 'dogs#100008', name: 'Rexie' }), at('gone', 'POST', 'graph/delete-node', { node: 'dogs#100009' }),
     at('made', 'POST', 'graph/create-element', { concept: 'dogs#100003', name: 'poodle' }),
     at('type', 'POST', 'graph/create-element', { concept: '99001', name: 'is like', fields: { alias: 'IS_LIKE' } }),
-    at('like', 'POST', 'graph/add-relationship', { from: 'local#700000', to: 'dogs#100010', type: 'IS_LIKE' }), load('two', RETIRED), wire,
+    at('like', 'POST', 'graph/add-relationship', { from: 'local#10000000', to: 'dogs#100010', type: 'IS_LIKE' }), load('two', RETIRED), wire,
   ]);
   for (const id of ['rename', 'gone', 'made', 'type', 'like', 'two']) F.data(mine, id);
   const after = mine.state();
-  assert(byKey(after, 'dogs#100008').props.name === 'Rexie' && !byKey(after, 'dogs#100009') && byKey(after, 'local#700000').props.name === 'poodle', 'the rename, the delete and the poodle');
+  assert(byKey(after, 'dogs#100008').props.name === 'Rexie' && !byKey(after, 'dogs#100009') && byKey(after, 'local#10000000').props.name === 'poodle', 'the rename, the delete and the poodle');
   assert(after.rels.some((r) => r.type === 'IS_LIKE' && r.to === byKey(after, 'dogs#100010').eid), "the person's own link to the retired node");
   assert(F.data(mine, 'wire').tight === true, show(F.data(mine, 'wire').brokenEnds));
 });
@@ -585,7 +586,7 @@ test("FV48 a newer version's names and descriptions are taken where nobody edite
   assert(header.props.name === 'hound' && header.props.tapestryValue === 'hound' && header.props.plural === 'hounds' && tagOf(state, 'dogs#100000', 'names') === 'hound' && tagOf(state, 'dogs#100000', 'description') === 'A pet that barks. Really.', show(header.props));
   assert(header.props.uuid === byKey(kennel().state, 'dogs#100000').props.uuid && jsonOf(state, 'dogs#100000').conceptHeader.oKeys.singular === 'dog' && jsonOf(state, 'dogs#100000').conceptHeader.oNames.singular === 'hound', 'the same address and key');
   assert(jsonOf(state, 'dogs#100008').dog.name === 'Rexie' && jsonOf(state, 'dogs#100008').dog.description === 'An Irish setter.' && tagOf(state, 'dogs#100008', 'name') === 'Rexie', show(jsonOf(state, 'dogs#100008')));
-  assert(jsonOf(state, 'local#700000').dog.description === 'Mine.' && jsonOf(state, 'local#700001').dog.name === 'Laika', 'what was made here fits the concept still');
+  assert(jsonOf(state, 'local#10000000').dog.description === 'Mine.' && jsonOf(state, 'local#10000001').dog.name === 'Laika', 'what was made here fits the concept still');
   assert(F.data(plain, 'back').text === two && F.data(plain, 'back').changed === false && F.data(plain, 'back').textFile.text === next && F.data(plain, 'wire').tight, F.data(plain, 'back').text);
 
   // From one with a text, where a person changed three things.
@@ -675,9 +676,9 @@ test('FV51 a newer version brings fields to a concept in use: what is there stay
   ]);
   for (const id of ['one', 'old', 'coat', 'two']) F.data(a, id);
   assert(F.data(a, 'dog').properties.map((p) => [p.name, p.required, p.retired].join(':')).sort().join() === 'age:false:dogs 2,breed:true:,coat:false:,tail:false:,weight:false:', shown(F.data(a, 'dog')));
-  assert(F.data(a, 'two').changesKept === 0 && jsonOf(a.state(), 'local#700000').dog.breed === 'beagle', 'what was made is as it was');
+  assert(F.data(a, 'two').changesKept === 0 && jsonOf(a.state(), 'local#10000000').dog.breed === 'beagle', 'what was made is as it was');
   F.refused(a, 'bare', 400, 'invalid-fields');
-  assert(F.data(a, 'misfits').elements.some((e) => e.tapestryKey === 'local#700000'), show(F.data(a, 'misfits')));
+  assert(F.data(a, 'misfits').elements.some((e) => e.tapestryKey === 'local#10000000'), show(F.data(a, 'misfits')));
   assert(F.data(a, 'wire').tight && F.data(a, 'back').changed === false, 'tight');
 });
 
@@ -752,6 +753,22 @@ test("FV53 a person's values move from a retired field to the one that replaces 
   assert(F.data(c, 'three').moves.every((m) => m.to === 'plume') && F.data(c, 'three').moves.length === 3, show(F.data(c, 'three').moves));
   const d = v2(held, [load('none', says([goneFor()]))]);
   assert(F.data(d, 'none').moves.length === 0 && show(of(d.state(), e).tail) === show(['long', { curl: 2 }]), 'with no replacement nothing moves');
+});
+
+test('FV57 a newer version that brings a field of the same name as one made here leaves that one as it is', () => {
+  const next = grow(FIELDS.replace('weft dogs 1', 'weft dogs 2'), ['500014 {"name":"weight"}'], ['99023 99004 500014', '500014 100003 500002']);
+  const says = [...SAYS, [500014, { description: 'In kilos.', schema: { pattern: '^[0-9]+$', type: 'string' } }]];
+  const a = v2(seeded().state, [
+    load('one', dogs(FIELDS, ...SAYS)), at('mine', 'POST', 'graph/add-property', { concept: 'dogs#500000', name: 'weight', type: 'string', description: 'A guess.' }),
+    make('old', 'Old', { ...REX, weight: 'heavy' }), load('two', dogs(next, ...says)), dog('dog'), make('more', 'More', { ...REX, weight: 'light' }),
+    at('misfits', 'GET', 'graph/list-misfits?concept=dogs%23500000'), wire, out('back', 'dogs'),
+  ]);
+  for (const id of ['one', 'mine', 'old', 'more']) F.data(a, id);
+  assert(F.data(a, 'two').changesKept === 1, show(F.data(a, 'two')));
+  const held = Object.values(jsonOf(a.state(), 'dogs#500002')).map((s) => s.properties && s.properties.dog).find(Boolean) || jsonOf(a.state(), 'dogs#500002').properties.dog;
+  assert(held.properties.weight.description === 'A guess.' && held.properties.weight.pattern === undefined, show(held));
+  assert(!F.data(a, 'misfits').elements.some((e) => e.name === 'Old' || e.name === 'More'), show(F.data(a, 'misfits')));
+  assert(F.data(a, 'wire').tight && F.data(a, 'back').changed === false, 'tight, and both files back');
 });
 
 test("FV54 a weft that puts another's node in its concept gives it that concept's section", () => {

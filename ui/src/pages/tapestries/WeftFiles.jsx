@@ -85,7 +85,7 @@ function Preview({ of }) {
       {of.existing ? <p>The graph has {count(of.existing, 'broken end')} already.</p> : null}
       {of.described ? <p>{count(of.described, 'node')} would get {of.described === 1 ? 'its' : 'their'} description from its text file.</p> : null}
       {of.relabelled ? <p>It gives {count(of.relabelled, 'node')} you have a new name or other label.</p> : null}
-      {of.changesKept ? <p>You changed the name or description of {count(of.changesKept, 'node')} that this version changes too. Yours {of.changesKept === 1 ? 'stays' : 'stay'}.</p> : null}
+      {of.changesKept ? <p>You changed the name, description or fields of {count(of.changesKept, 'node')} that this version changes too. Yours {of.changesKept === 1 ? 'stays' : 'stay'}.</p> : null}
       {of.retired && of.retired.length ? <p>It retires {some(of.retired.map((n) => n.name || n.tapestryKey))}. {of.retired.length === 1 ? 'It stays' : 'They stay'} in your graph with everything that uses {of.retired.length === 1 ? 'it' : 'them'}, and won&apos;t be offered as a field for new things.</p> : null}
       {of.moves && of.moves.length ? (
         <>

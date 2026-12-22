@@ -62,7 +62,7 @@ module.exports = {
         triples: int('Links added'),
         relabelled: int('Nodes here already that take a new name or other label from this version'),
         described: int('Nodes that get a description from its text file, new ones and ones here already'),
-        changesKept: int('Nodes that keep a name or description someone changed here, where this version has another'),
+        changesKept: int('Nodes that keep a name, description or field someone changed or made here, where this version has another'),
         moves: { type: 'array', description: 'Each value given here to a field this version retires, which moves to the field that replaces it', items: MOVE },
         movesKept: { type: 'array', description: 'Each such value that stays, because the thing has one in the new field too', items: MOVE },
         already: int('Links of the weft the graph holds already, left as they are'),

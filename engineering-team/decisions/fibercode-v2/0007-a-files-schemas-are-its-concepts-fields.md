@@ -18,7 +18,7 @@ Moving the fields under a primary property made here would change links the file
 4. **An `ENUMERATES` from a concept's superset to a field limits the field's values to that concept's elements**, as one that `graph enumerate` made does. The text file says nothing more of it.
 5. **A field with no schema, or one its weft retired, isn't in the concept's schema.** It is listed, a form doesn't offer it, a link into it limits nothing, no write takes it out, and a call to change it is refused (`not-in-schema`).
 6. **`name`, `slug` and `description` stay in the concept's schema with no node**, since every element has them.
-7. **A newer version's schemas** are taken value by value, as its descriptions are (ADR 0006, Decision 5), so a field added here, or one changed here, stays.
+7. **A newer version's schemas** are taken value by value, as its descriptions are (ADR 0006, Decision 5), so a field added here, or one changed here, stays. Where a newer version brings a field of the same name as one made here, the one made here stays as it is, and the load counts its concept among those that keep a person's change (`changesKept`). Both nodes are listed, and the file's isn't in the schema.
 
 ## Consequences
 

@@ -10,7 +10,7 @@
  *
  * Three texts are compared, value by value: what the old version wrote, what the new one would write, and what the graph
  * holds. Where the graph still holds the old version's value nobody edited it, and it takes the new one. Anything else is
- * a person's, and stays. A link type's alias is never changed, since the links of that type are named by it.
+ * a person's, and stays: a field they made is kept whole where the new version brings one of the same name. A link type's alias is never changed, since the links of that type are named by it.
  */
 
 const { CONTENTS, nameOf } = require('../../../firmware/v2/target');
@@ -21,12 +21,13 @@ const own = (o, k) => (isObject(o) && Object.hasOwn(o, k) ? o[k] : undefined);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** `now` with each value the versions differ in, where it still is the old one's. note.kept is set when one isn't. */
-function merge(old, next, now, note) {
+function merge(old, next, now, note, fields = false, at = null) {
   if (same(old, next)) return now;
+  if (fields && old === undefined && now !== undefined) { if (!same(now, next)) note.kept = true; return now; }
   if (isObject(now) && (isObject(old) || isObject(next)) && (old === undefined || isObject(old)) && (next === undefined || isObject(next))) {
     const out = { ...now };
     for (const k of new Set([...Object.keys(old || {}), ...Object.keys(next || {})])) {
-      const v = merge(own(old, k), own(next, k), own(now, k), note);
+      const v = merge(own(old, k), own(next, k), own(now, k), note, at === 'properties', k);
       if (v === undefined) delete out[k]; else Object.defineProperty(out, k, { value: v, enumerable: true, configurable: true, writable: true });
     }
     return next === undefined && !Object.keys(out).length ? undefined : out;
