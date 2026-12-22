@@ -75,3 +75,9 @@ Why they fail:
 - **PR:** no property operation refreshes anything, no answer has `cacheNotRebuilt`, and neither the declarations nor the docs mention it.
 
 **The tests can be met.** The throwaway version, kept outside the repository, passes all 53. It was then broken 13 ways, one rule at a time, such as dropping `graphContext`, letting any concept have it, or forgetting one set. At least one test failed each time.
+
+**Green on 2026-12-22, with the implementation.** The two new suites pass 24 of 24 and 29 of 29, with no test changed. So do the 283 other operations suites, and 50 of the 51 top-level suites that name the operations catalog, the BIBLE or the operations' docs. The one that fails, `router-stream-limit-on-connect`, fails the same three tests on this Mac without this change. The full `npm test` waits for CI.
+
+**The finished code was broken 16 ways, one rule at a time,** and the new suites caught each.
+
+**On the two instances' own data, read-only.** The finished code's `load` and `commit` ran as a dry run on *word*, through each instance's public read routes, and gave the ADR's numbers again: the six properties added, `definitions` filled in, `graphContext` and what judges it unchanged. Of 2,935 words judged on david.tapestry.ninja and 521 on staging, none stops fitting. `describe-concept` couldn't be tried this way, because the public route refuses one of its queries.

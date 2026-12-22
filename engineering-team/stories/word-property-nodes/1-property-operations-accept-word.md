@@ -85,3 +85,11 @@ None for the code. Story 2 has one for the owner, in the epic.
 - ADR: `engineering-team/decisions/word-property-nodes/0001-word-keeps-graph-context-and-writes-refresh-the-lmdb.md`
 - Test plan: `engineering-team/stories/word-property-nodes/1-property-operations-accept-word.test-plan.md`
 - Review: (filled in after Review phase)
+
+## Deviations
+
+Implementation, 2026-12-22. Judgment calls the ADR leaves open.
+
+- **`set-schema` waits for the concept whenever the given JSON Schema has both `word` and `graphContext`,** and not only when that is its one fault, as ADR Decision 3 has it. For *word*, the refusal then names the real fault, such as a field with no type. Otherwise it would say `graphContext` doesn't belong, which is wrong for *word*. Any other concept still gets today's refusal, word for word.
+- **The Properties Set is refreshed in two more cases than ADR Decision 5 names.** One is when a write only puts it under the *property* concept's superset, because its entry lists the sets above it. The other is when a property taken out was in a Properties Set another author wrote: the node of the set isn't touched, but it holds one element fewer.
+- **A dry run answers `cacheOutOfDate: false`.** It used to say whether a node it would change had an entry. It writes nothing, so nothing is behind.
