@@ -189,7 +189,7 @@ export function isClientMetadataUrl(clientId) {
   return true;
 }
 
-function validateClientDocument(doc, expectedClientId, allowedRedirects) {
+export function validateClientDocument(doc, expectedClientId, allowedRedirects) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
     return { ok: false, error: 'invalid_client_metadata', description: 'Client metadata must be a JSON object.' };
   }
@@ -214,9 +214,13 @@ function validateClientDocument(doc, expectedClientId, allowedRedirects) {
   if (authMethod !== 'none') {
     return { ok: false, error: 'invalid_client_metadata', description: 'Only public clients (token_endpoint_auth_method: "none") are supported.' };
   }
-  const grantTypes = doc.grant_types === undefined ? ['authorization_code', 'refresh_token'] : doc.grant_types;
-  if (!Array.isArray(grantTypes) || grantTypes.length === 0 || !grantTypes.every((g) => ALLOWED_GRANTS.has(g))) {
-    return { ok: false, error: 'invalid_client_metadata', description: 'Unsupported grant_types.' };
+  const rawGrantTypes = doc.grant_types === undefined ? ['authorization_code', 'refresh_token'] : doc.grant_types;
+  if (!Array.isArray(rawGrantTypes) || rawGrantTypes.length === 0 || !rawGrantTypes.every((g) => typeof g === 'string' && g.trim().length > 0)) {
+    return { ok: false, error: 'invalid_client_metadata', description: 'grant_types must be a non-empty array of strings.' };
+  }
+  const grantTypes = [...new Set(rawGrantTypes.filter((g) => ALLOWED_GRANTS.has(g)))];
+  if (!grantTypes.includes('authorization_code')) {
+    return { ok: false, error: 'invalid_client_metadata', description: 'grant_types must include "authorization_code".' };
   }
   const responseTypes = doc.response_types === undefined ? ['code'] : doc.response_types;
   if (!Array.isArray(responseTypes) || responseTypes.length === 0 || !responseTypes.every((r) => r === 'code')) {

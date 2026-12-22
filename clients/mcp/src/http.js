@@ -186,11 +186,11 @@ export async function startHttpServer({
 
   const publicHostname = new URL(publicOrigin).hostname;
   const publicIsLoopback = isLoopbackBindHost(publicHostname);
-  if (isLoopbackBindHost(httpCfg.host) && !publicIsLoopback && !httpCfg.clientIpHeader) {
+  if (isLoopbackBindHost(httpCfg.host) && !publicIsLoopback && !httpCfg.clientIpProxy) {
     onWarning(
       `tapestry-mcp: serving public URL ${publicOrigin} on loopback without TAPESTRY_MCP_CLIENT_IP_HEADER; `
       + 'unauthenticated /oauth/register callers behind a proxy share one rate-limit bucket. '
-      + 'Set TAPESTRY_MCP_CLIENT_IP_HEADER (for example CF-Connecting-IP behind Cloudflare Tunnel) to isolate callers by proxy-overwritten IP.',
+      + 'Set TAPESTRY_MCP_TRUSTED_PROXY and TAPESTRY_MCP_CLIENT_IP_HEADER (for example 127.0.0.1,::1 with X-Forwarded-For or CF-Connecting-IP) to isolate callers by proxy-set IP.',
     );
   }
   const allowedHostnames = isLoopbackBindHost(httpCfg.host) && publicIsLoopback
@@ -237,7 +237,7 @@ export async function startHttpServer({
     tokens,
     limiter: createRateLimiter(httpCfg.rateLimits || undefined),
     toolCount,
-    getPeerKey: (request, opts) => extractPeerKey(request, peerStorage.getStore(), httpCfg.clientIpHeader, opts),
+    getPeerKey: (request, opts) => extractPeerKey(request, peerStorage.getStore(), httpCfg.clientIpProxy || httpCfg.clientIpHeader, opts),
   });
 
   // Audience verification is enforced inside tokens.verifyAccessToken (verifyTokenAudience).

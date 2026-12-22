@@ -291,12 +291,47 @@ export function createTokenService({
     return store.findLiveAuthCodeClientId(sha256Hex(code));
   }
 
+  async function findGrantForToken(token, tokenTypeHint = null) {
+    if (typeof token !== 'string' || !token) return null;
+    const hash = sha256Hex(token);
+    const checkAccess = async () => {
+      const rec = await store.getAccessToken(hash);
+      if (!rec) return null;
+      return store.getGrant(rec.grantId);
+    };
+    const checkRefresh = async () => {
+      const grants = await store.listGrants();
+      return grants.find((g) => g.refreshHash === hash
+        || (Array.isArray(g.prevRefreshHashes) && g.prevRefreshHashes.includes(hash))) || null;
+    };
+    if (tokenTypeHint === 'refresh_token') {
+      return (await checkRefresh()) || (await checkAccess());
+    }
+    return (await checkAccess()) || (await checkRefresh());
+  }
+
+  /**
+   * RFC 7009 token revocation: accepts an access token or refresh token (honouring `tokenTypeHint` first, then falling
+   * back to the other type) and ends the whole grant. If `clientId` is given and does not match the grant's client,
+   * leaves the grant untouched. Callers always answer 200 regardless of outcome.
+   */
+  async function revokeToken({ token, tokenTypeHint = null, clientId = null } = {}) {
+    const grant = await findGrantForToken(token, tokenTypeHint);
+    if (!grant) return { revoked: false, grantId: null };
+    if (clientId && grant.clientId !== clientId) return { revoked: false, grantId: null };
+    if (grant.revoked) return { revoked: false, grantId: grant.id };
+    await store.revokeGrant(grant.id);
+    return { revoked: true, grantId: grant.id };
+  }
+
   return {
     issueAuthorizationCode,
     exchangeAuthorizationCode,
     exchangeRefreshToken,
     verifyAccessToken,
     findLiveRefreshGrantId,
+    findGrantForToken,
+    revokeToken,
     peekAuthCode,
     findLiveAuthCodeClientId,
   };
