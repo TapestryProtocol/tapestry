@@ -4,6 +4,8 @@
  *   Story: engineering-team/stories/mcp-server/3-mcp-server-http-oauth.md
  *   ADR:   engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md
  *   Plan:  engineering-team/stories/mcp-server/3-mcp-server-http-oauth.test-plan.md
+ * L5 and L6 are story mcp-server #6's (engineering-team/stories/mcp-server/6-oversized-body-413-arrives.md;
+ * plan 6-oversized-body-413-arrives.test-plan.md beside it).
  *
  * Stack-free contract suite. Starts throwaway test/helpers/externalCliServer.js children and drives
  * clients/mcp/bin/tapestry-mcp.js --http as child processes over loopback HTTP using @modelcontextprotocol/client
@@ -19,6 +21,7 @@
  *   C1–C4  consent page contents and headers, same-origin approval, approval vs instance sign-in,
  *          pending caps and expiry                                                                  [AC4, AC5; ADR 0003 D4, D6, D7]
  *   L1–L4  rate limits, body caps, registration bounds, grant cap                                   [AC5; ADR 0003 D3, D5, D7]
+ *   L5–L6  a body over the cap gets its 413 every time: read and thrown away first, for at most 10 s [mcp-server #6 AC1–AC3]
  *   W1–W3  redirect allowlist at start-up, registration, metadata documents and authorize           [AC3; ADR 0003 D3]
  *   G1     grants list and revoke against a running server                                         [AC5; ADR 0003 D5]
  *   S1     FileOAuthStore passes the store contract (test/helpers/oauthStoreContract.js)            [AC5; ADR 0003 D4]
@@ -38,6 +41,7 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const https = require('https');
+const net = require('net');
 const crypto = require('crypto');
 const { spawn, execFileSync } = require('child_process');
 const { pathToFileURL } = require('url');
@@ -2162,6 +2166,169 @@ test('L2: every POST body is capped: 16 KiB on the OAuth routes, 1 MiB on /mcp (
     assert(mcpBig.status === 413, `a 2 MB /mcp post must get 413; got ${mcpBig.status}`);
   } finally {
     await mcp.close();
+  }
+});
+
+/** One fetch, as "413" or the error's own words and cause code: a reset must show as itself, not as a bare TypeError. */
+async function postOutcome(url, init) {
+  try {
+    const res = await fetch(url, init);
+    const text = await res.text();
+    return { status: res.status, connection: res.headers.get('connection'), text };
+  } catch (err) {
+    return { status: `${err.message}: ${(err.cause && (err.cause.code || err.cause.message)) || 'no cause'}` };
+  }
+}
+
+function tallyOf(outcomes) {
+  const tally = {};
+  for (const o of outcomes) tally[o.status] = (tally[o.status] || 0) + 1;
+  return tally;
+}
+
+test('L5: a body over the cap gets its 413 every time, never a reset: 40 two-MB posts to /mcp in a row, then one to /oauth/token, and the 413 is the adapter\'s own (mcp-server #6 AC1, AC3)', async () => {
+  const mcp = await startMcpHttp(baseEnv());
+  try {
+    const big = 'x'.repeat(2 * 1024 * 1024);
+    const posts = [];
+    for (let i = 0; i < 40; i += 1) {
+      posts.push(await postOutcome(mcp.mcpUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: big }));
+    }
+    assert(posts.every((p) => p.status === 413),
+      `every 2 MB post to /mcp must get 413, none a reset ("fetch failed"); got ${show(tallyOf(posts))}`);
+    // AC3: the answer is the adapter's own 413, body and headers unchanged.
+    const body = JSON.parse(posts[0].text);
+    assert(posts[0].connection === 'close' && body.jsonrpc === '2.0' && body.id === null
+      && body.error && body.error.code === -32000 && /^Payload Too Large/.test(body.error.message),
+      `the 413 must be the adapter's own answer (Connection: close, JSON-RPC error -32000, "Payload Too Large"); got ${show(posts[0])}`);
+    // The over-cap body is refused before any route, so an OAuth route gets the same.
+    const tok = await postOutcome(`${mcp.origin}/oauth/token`, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `grant_type=authorization_code&code=${big}`,
+    });
+    assert(tok.status === 413, `a 2 MB post to /oauth/token must get 413, not a reset; got ${show(tok.status)}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('L6: drainOversizedBody reads and throws away a body declared over the cap before the adapter answers, for at most its bound; at or under the cap, and on GET, HEAD or a body with no declared length, the adapter has the request at once and untouched (mcp-server #6 AC1–AC3)', async () => {
+  const limits = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/limits.js')).href);
+  const { toNodeHandler } = await import(pathToFileURL(path.join(MCP_DIR, 'node_modules/@modelcontextprotocol/node/dist/index.mjs')).href);
+  const CAP = limits.MAX_MCP_BODY_BYTES;
+  assert(CAP === 1024 * 1024, `the /mcp cap stays 1 MiB; got ${CAP}`);
+  assert(limits.OVERSIZED_BODY_DRAIN_MS === 10000, `the bound story 6 approved is 10 s; got ${show(limits.OVERSIZED_BODY_DRAIN_MS)}`);
+  assert(typeof limits.drainOversizedBody === 'function', 'src/oauth/limits.js must export drainOversizedBody(req, next, { maxBytes, ms })');
+
+  const BOUND = 300;
+  const adapter = toNodeHandler({ fetch: async () => new Response('ok') }, { maxRequestBodySize: CAP });
+  const seen = []; // one entry per request reaching the listener
+  const server = http.createServer((req, res) => {
+    const entry = { at: Date.now(), calls: 0, sync: null, flowing: undefined, complete: null, calledAfter: null };
+    seen.push(entry);
+    let inside = true;
+    limits.drainOversizedBody(req, () => {
+      entry.calls += 1;
+      entry.sync = inside;
+      entry.flowing = req.readableFlowing;
+      entry.complete = req.complete;
+      entry.calledAfter = Date.now() - entry.at;
+      void adapter(req, res);
+    }, { ms: BOUND });
+    inside = false;
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}`;
+
+  /** A raw request: write its head and the first part of its body, then do nothing more. */
+  function rawRequest(declaredLength, firstPart) {
+    const socket = net.connect(port, '127.0.0.1');
+    socket.on('error', () => { /* a reset after the answer is the client's own business here */ });
+    let data = '';
+    const closed = new Promise((resolve) => socket.on('close', () => resolve({ data, at: Date.now() })));
+    socket.on('data', (chunk) => { data += chunk.toString('latin1'); });
+    socket.write(`POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nContent-Type: application/json\r\nContent-Length: ${declaredLength}\r\n\r\n`);
+    socket.write(firstPart);
+    return { socket, closed };
+  }
+  async function waitForSeen(n) {
+    for (let i = 0; i < 200 && seen.length < n; i += 1) await sleep(10);
+    assert(seen.length >= n, `request ${n} never reached the server`);
+  }
+
+  try {
+    // AC1: a body declared over the cap, sent whole. The adapter gets it only once all of it has arrived.
+    const whole = [];
+    for (const size of [CAP + 1, 2 * CAP]) {
+      const before = seen.length;
+      const out = await postOutcome(`${base}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'x'.repeat(size) });
+      const e = seen[before];
+      assert(out.status === 413, `a ${size}-byte body must get 413; got ${show(out.status)}`);
+      assert(e && e.calls === 1 && e.sync === false && e.complete === true,
+        `a ${size}-byte body must reach the adapter once, after the whole body has arrived; got ${show(e)}`);
+      whole.push(e);
+    }
+    await sleep(BOUND + 100); // a bound left running would hand the same request to the adapter a second time
+    assert(whole.every((e) => e.calls === 1), `a body that arrived whole must reach the adapter once, also after the bound; got ${show(whole)}`);
+
+    // AC2: declared over the cap, then the client stalls. The adapter answers 413 once the bound has passed, and the
+    // connection closes; it never waits longer than that.
+    {
+      const before = seen.length;
+      const started = Date.now();
+      const { socket, closed } = rawRequest(5 * CAP, Buffer.alloc(64 * 1024, 120));
+      const timeout = sleep(BOUND + 5000).then(() => null);
+      const result = await Promise.race([closed, timeout]);
+      socket.destroy();
+      const e = seen[before];
+      assert(result !== null, `a stalled over-cap request must be answered and closed within its bound; still open after ${BOUND + 5000} ms`);
+      assert(/^HTTP\/1\.1 413 /.test(result.data), `a stalled over-cap request must get the adapter's 413; got ${show(result.data.slice(0, 80))}`);
+      assert(e && e.calls === 1 && e.complete === false && e.calledAfter >= BOUND - 20,
+        `the adapter must get a stalled request once, when the bound passes and not before; got ${show(e)} (bound ${BOUND} ms)`);
+      assert(result.at - started < BOUND + 5000, 'the connection must close once the 413 is sent');
+    }
+
+    // AC2: the client goes away before the bound. Nothing more is done for that request.
+    {
+      const before = seen.length;
+      const { socket } = rawRequest(5 * CAP, Buffer.alloc(64 * 1024, 120));
+      await waitForSeen(before + 1);
+      socket.destroy();
+      await sleep(BOUND + 400);
+      const e = seen[before];
+      assert(e && e.calls === 0, `a request whose client went away must never reach the adapter; got ${show(e)}`);
+    }
+
+    // AC3: at or under the cap, and every GET, HEAD or body with no declared length, goes to the adapter at once,
+    // with its body not yet read.
+    const atOnce = [
+      ['POST declared at the cap', () => postOutcome(`${base}/mcp`, { method: 'POST', body: 'x'.repeat(CAP) })],
+      ['POST declared under the cap', () => postOutcome(`${base}/mcp`, { method: 'POST', body: '{}' })],
+      ['POST with no declared length (chunked)', () => postOutcome(`${base}/mcp`, {
+        method: 'POST', body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{}')); c.close(); } }), duplex: 'half',
+      })],
+      ['GET declaring a body over the cap', () => new Promise((resolve, reject) => {
+        const r = http.request(`${base}/mcp`, { method: 'GET', headers: { 'Content-Length': String(2 * CAP) } }, (res) => { res.resume(); res.on('end', () => resolve({ status: res.statusCode })); });
+        r.on('error', reject);
+        r.end('x'.repeat(2 * CAP));
+      })],
+      ['HEAD declaring a body over the cap', () => new Promise((resolve, reject) => {
+        const r = http.request(`${base}/mcp`, { method: 'HEAD', headers: { 'Content-Length': String(2 * CAP) } }, (res) => { res.resume(); res.on('end', () => resolve({ status: res.statusCode })); });
+        r.on('error', reject);
+        r.end('x'.repeat(2 * CAP));
+      })],
+    ];
+    for (const [label, send] of atOnce) {
+      const before = seen.length;
+      const out = await send();
+      const e = seen[before];
+      assert(out.status === 200, `${label} must reach the adapter and get its 200; got ${show(out.status)}`);
+      assert(e && e.calls === 1 && e.sync === true && e.flowing === null,
+        `${label} must go to the adapter at once, its body not yet read; got ${show(e)}`);
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(() => resolve()));
   }
 });
 

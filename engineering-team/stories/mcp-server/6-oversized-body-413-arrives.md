@@ -74,5 +74,5 @@ None. This is the MCP client's HTTP transport, in `clients/mcp/`. No concept-gra
 
 - ADR: none. Architecture skipped as obvious; ADR `mcp-server/0003` Decision 7's caps are unchanged.
 - Ledger: `2026-12-22-mcp-http-oversized-body-reset` (this bug), `2026-12-22-mcp-http-chunked-oversized-body-reset` (the case left out).
-- Test plan: (filled in after Test Design)
+- Test plan: `engineering-team/stories/mcp-server/6-oversized-body-413-arrives.test-plan.md`
 - Review: (filled in after Review)
