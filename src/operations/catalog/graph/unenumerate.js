@@ -38,7 +38,7 @@ module.exports = {
   description: [
     "Takes out every ENUMERATES into the property whose tapestryKey is `property`, one of the fields of one of this instance's own concepts, whichever operation or route made it: `graph enumerate`, today's `POST /api/normalize/enumerate` (a route only the owner can call), or a link from a set. Nothing else changes: the property stays where it is, no element changes, and its values are judged by its schema alone again. Nothing is signed or sent anywhere.",
     "`source` is the concept the property was linked to, when its link ran from one concept's superset; `removed` counts the links taken out, and the change entry names each one's start. `letters` names the instance's own letters that still claim a link it took out: the relationship events today's route signs, which nothing makes a link from again. `export retract` (to come) takes one back.",
-    "As every property write, it first brings the concept's property nodes in line with its schema when they aren't (`caughtUp`), and reports on the concept's elements as the rule `element-fits-schema` judges them (`elements`). Safe to repeat: a property with no link changes nothing, records nothing and answers `not-enumerated`. Only this instance's own concepts change, firmware's aside, and a concept whose property tree isn't a tree is refused (`tangled-tree`), its link left as it is.",
+    "As every property write, it first brings the concept's property nodes in line with its schema when they aren't (`caughtUp`), and reports on the concept's elements as the rule `element-fits-schema` judges them (`elements`). Safe to repeat: a property with no link changes nothing, records nothing and answers `not-enumerated`. Only this instance's own concepts change, firmware's aside, and a concept whose property tree isn't a tree is refused (`tangled-tree`), its link left as it is. After the commit, the JSON the Tapestry LMDB holds for each node the write changed is built again from the graph; `cacheNotRebuilt` names each one still behind, and why.",
   ].join('\n\n'),
   inputs: {
     property: N.keyInput("The tapestryKey of the property: one of a concept's fields, not its primary property"),
@@ -47,7 +47,7 @@ module.exports = {
     description: "Whether a link was taken out; the property; the source it had; how many links went; the letters that still claim one; what catching up changed first; what the write filled in (`filledIn`); the property writes' report; whether a letter or the cache no longer match; and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
-      required: ['outcome', 'property', 'source', 'removed', 'letters', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'change'],
+      required: ['outcome', 'property', 'source', 'removed', 'letters', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'cacheNotRebuilt', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['unenumerated', 'not-enumerated'], description: 'unenumerated, or not-enumerated when no ENUMERATES ran into the property' },
         property: P.PROPERTY,
@@ -59,6 +59,7 @@ module.exports = {
         elements: P.ELEMENTS,
         letterOutOfDate: P.LETTER,
         cacheOutOfDate: P.CACHE,
+        cacheNotRebuilt: P.CACHE_NOT_REBUILT,
         change: CHANGE_ENTRY,
       },
     },
@@ -67,6 +68,12 @@ module.exports = {
   // As the property writes declare it, so that no-schema and invalid-fields stay listed (ADR 0019 Implementation notes).
   guards: [{ rule: 'element-fits-schema', items: () => [] }],
   repeatKey: ['property'],
+
+  // After the commit: the Tapestry LMDB brought in line for each node the write changed (ADR word-property-nodes/0001
+  // Decision 5; _refresh.js).
+  async afterCommit(data) {
+    return require('./_refresh').refreshedList(data);
+  },
 
   async apply(inputs, ctx) {
     const { tx } = ctx;
@@ -124,6 +131,7 @@ module.exports = {
         elements: done.elements,
         letterOutOfDate: done.letterOutOfDate,
         cacheOutOfDate: done.cacheOutOfDate,
+        cacheNotRebuilt: done.cacheNotRebuilt,
       },
       changes,
     };
