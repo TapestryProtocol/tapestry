@@ -70,7 +70,8 @@ export const OVERSIZED_BODY_DRAIN_BYTES = 8 * 1024 * 1024;
  *   - at once, with the body untouched, for GET and HEAD (whose bodies the adapter never reads) and for a body
  *     declared at or under `maxBytes` or not declared at all (a chunked body over the cap isn't caught here);
  *   - otherwise once the body has all arrived, once `ms` has passed, or as soon as more than `drainBytes` has been
- *     thrown away, whichever comes first;
+ *     thrown away, whichever comes first. At either limit the request is paused first, so nothing more is read
+ *     (as the instance's own drain does) and the body never ends to hand it on a second time;
  *   - never, when the request closes first: its client has gone.
  */
 export function drainOversizedBody(req, next, {
@@ -88,19 +89,20 @@ export function drainOversizedBody(req, next, {
   let drained = 0;
   const onData = (chunk) => {
     drained += chunk.length;
-    if (drained > drainBytes) settle(true);
+    if (drained > drainBytes) settle(true, true);
   };
-  const settle = (handOn) => {
+  const settle = (handOn, atLimit) => {
     if (settled) return;
     settled = true;
     clearTimeout(timer);
-    req.off('data', onData); // the stream stays flowing: whatever still arrives is thrown away, uncounted
+    req.off('data', onData);
+    if (atLimit) req.pause();
     if (handOn) next();
   };
-  const timer = setTimeout(() => settle(true), ms);
+  const timer = setTimeout(() => settle(true, true), ms);
   req.on('data', onData);
-  req.once('end', () => settle(true));
-  req.once('close', () => settle(false));
+  req.once('end', () => settle(true, false));
+  req.once('close', () => settle(false, false));
 }
 
 const DEFAULT_MAX_CALLER_BUCKETS = 1024;
