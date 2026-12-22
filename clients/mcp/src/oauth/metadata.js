@@ -1,6 +1,6 @@
 /**
  * RFC 9728 Protected Resource Metadata and RFC 8414 Authorization Server Metadata handlers
- * (MCP Authorization Specification 2026-07-28; ADR mcp-server/0003 Decision 2; ADR mcp-server/0007).
+ * (MCP Authorization Specification 2026-07-28; ADR mcp-server/0003 Decision 2; ADRs 0007, 0008).
  */
 
 import { getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/server';
@@ -13,11 +13,13 @@ const CORS_HEADERS = {
 };
 
 export const WRITE_PHASE_1_SCOPE = 'mcp:write:phase-1';
+export const WRITE_PHASE_2_SCOPE = 'mcp:write:phase-2';
 
 export function buildProtectedResourceMetadata(publicOrigin, { writesPhase = 'off' } = {}) {
   const resource = `${publicOrigin}/mcp`;
   const scopes = ['mcp'];
-  if (writesPhase === 'phase-1') scopes.push(WRITE_PHASE_1_SCOPE);
+  if (writesPhase === 'phase-1' || writesPhase === 'phase-2') scopes.push(WRITE_PHASE_1_SCOPE);
+  if (writesPhase === 'phase-2') scopes.push(WRITE_PHASE_2_SCOPE);
   return {
     resource,
     authorization_servers: [publicOrigin],
@@ -30,7 +32,8 @@ export function buildProtectedResourceMetadata(publicOrigin, { writesPhase = 'of
 
 export function buildAuthorizationServerMetadata(publicOrigin, { writesPhase = 'off' } = {}) {
   const scopes = ['mcp', 'offline_access'];
-  if (writesPhase === 'phase-1') scopes.push(WRITE_PHASE_1_SCOPE);
+  if (writesPhase === 'phase-1' || writesPhase === 'phase-2') scopes.push(WRITE_PHASE_1_SCOPE);
+  if (writesPhase === 'phase-2') scopes.push(WRITE_PHASE_2_SCOPE);
   return {
     issuer: publicOrigin,
     authorization_endpoint: `${publicOrigin}/oauth/authorize`,

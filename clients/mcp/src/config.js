@@ -14,7 +14,7 @@
  * `httpArgs`.
  */
 
-import { resolveWritePhase } from './phases.js';
+import { resolveWritePhase, resolveHttpPhase2Flag } from './phases.js';
 import { MCP_DEFAULTS, toolNameFor } from './mapping.js';
 import { formatWritesNote } from './instructions.js';
 
@@ -52,7 +52,11 @@ export function loadConfig(env = process.env, argv = []) {
     throw new Error(`Invalid TAPESTRY_MCP_TRANSPORT='${rawTransport}'. Valid values: stdio, http.`);
   }
 
-  const { phase, allowedWrites, disallowedInputs } = resolveWritePhase(env.TAPESTRY_MCP_WRITES, { transport: rawTransport });
+  const allowHttpPhase2 = rawTransport === 'http' ? resolveHttpPhase2Flag(env.TAPESTRY_MCP_HTTP_PHASE_2) : false;
+  const { phase, allowedWrites, disallowedInputs } = resolveWritePhase(env.TAPESTRY_MCP_WRITES, {
+    transport: rawTransport,
+    allowHttpPhase2,
+  });
   const defaults = resolveMcpDefaults(env.TAPESTRY_MCP_DEFAULTS);
   const configuredTools = [...allowedWrites].map((full) => {
     const [group, name] = full.split(' ');
