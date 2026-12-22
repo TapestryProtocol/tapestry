@@ -1,0 +1,48 @@
+# Epic: Node reduction, can this word be reduced?
+
+**Created:** 2026-12-21
+**Status:** Active
+**Book:** `engineering-team/audits/node-reduction-verdict/book.md` (acceptance frame)
+**Follows:** epic `node-reduction` (Done, retired with its book). That epic built the tab's readiness checklist, step 1.
+**Source:** the owner's conversation of 2026-12-21, starting from step 1's `prd-seed.md` and his Keynote deck "Tapestry LMDB Protocol".
+**Guides:** `product-team/guides/tapestry-explorer-design-guide.md`, its words file `tapestry-explorer-design-words.md`, and `tapestry-explorer-style-guide.md`, as for every Explorer story.
+**Tasks:** none on Loom. The owner decides whether to file one.
+
+## What this is
+
+The "Node reduction" tab on a word's Advanced will, when finished, say whether a word is reduced and reduce it if not. The owner builds it one step at a time. This epic is step 2: it works out the two property tree checks step 1 left as placeholders, and says whether the word can be reduced and, if not, why.
+
+## What "reduced" means
+
+Settled by the owner, 2026-12-21. `docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md` §4 (R1 to R5) holds the design.
+
+A word is reduced when all three hold:
+
+- The word and its Atoms are bare in Neo4j: a tapestryKey, the shared label `TapestryNode`, and no `json` tag.
+- Every Atom reaches its property node, and a value node directly or through its own Atoms.
+- The JSON rebuilt from the Atoms fits each of the word's JSON Schemas.
+
+**The Tapestry LMDB is no part of it.** In his words: "Whether the Tapestry LMDB entry exists (and validates) or not is not relevant to the definition of reduced."
+
+**Nothing is stripped yet** (owner, 2026-12-21): "let's focus on creating the requisite nodes and edges; let's not strip away the unnecessary neo4j properties. We might want to do that later, but let's not do that yet." So the first writing step creates a word's Atoms, its value nodes and the edges between them, and leaves the word as it was. In the deck's terms that word is *Pre-reduced*, not *Reduced*.
+
+## Stories
+
+`stories/node-reduction-verdict/`, numbered within this epic from 1.
+
+1. **Can this word be reduced?** Approved 2026-12-21, as the check only.
+2. **Create a word's Atoms, value nodes and edges.** Next, at the owner's word (2026-12-21), and not planned yet. It strips nothing. It needs first: property nodes for *word*, a concept for Atoms, and a rule for a value node's key (the handoff's Q7).
+
+## ADRs
+
+`decisions/node-reduction-verdict/`, created per story at Architecture.
+
+## Key facts / guardrails
+
+- **The tab only reads.** Creating a word's Atoms and value nodes will be the first write, in a later step, and the owner decides when.
+- **Verdicts are worked out on each visit and kept nowhere** (the Explorer's D57; CLAUDE.md, principle 3).
+- **A reduction must not lose the self** (CLAUDE.md, principle 4; BIBLE §30). A word's nostr facts, such as its author and date, are ignored for now at the owner's word (2026-12-21), and the tab says so. A word with no signed letter has them nowhere but its own properties, so where they go is settled before anything is stripped.
+- **The relationship types are the owner's:** `IS_ATOMIZED_INTO`, `IS_AN_ATOM_OF` and `HAS_TAPESTRY_VALUE`. They were declared on david.tapestry.ninja on 2026-12-21, and on no other instance. Nothing uses them yet.
+- **When a word's JSON and its Atom disagree, the Atom wins** (owner, 2026-12-21), as the short answer. The general question of which copy wins is open, and his for another time (the handoff's Q9).
+- **There is no concept for Atoms yet.** One is needed before the first Atom is made, so for story 2, not story 1.
+- **The instance's assistant key is resolved at runtime and never hardcoded** (house rule).
