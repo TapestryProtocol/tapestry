@@ -34,13 +34,17 @@
  *   moveChoices(data, conceptKey, from) → { refused, rows }: data list-element-moves' answer; rows [{ tapestryKey, name,
  *     superset }], the superset first, then A to Z, less `from`; refused the code that refuses the move, else null
  *   takeOutPlan(data, { set, concept }) → { step: 'send' | 'confirm' | 'already', ... }: data the dry run's answer
- *   takeOutRows(plan, index, conceptName) → [string]: the card's list, filled, at most 11 rows
- *   valuesLine(plan, name, conceptName) → CH428 filled, its fields in backticks (mono), or null
- *   changeToast(kind, outcome, ctx) → { template, name, values, see, closeLabel }: kind add, move or take-out; outcome
- *     answerOf's { kind: 'done', data }; ctx { name, set, to, conceptName, conceptKey, index }. The toast reads
- *     fill(template, { name, ...values }); `see` says whether "See the change" follows; closeLabel CH240 filled for the
- *     answers that changed nothing
- *   refusalPanel(kind, outcome, ctx) → { title, sentence, ways, hideControl, reread, lock }: outcome answerOf's (with
+ *   runsOf(template, values) → [{ text, bold, mono }]: the template's ** and backticks read as marks, each value put in
+ *     as written (a string), or as the runs it is (an array of runs), bold or mono where its slot is (review round 1 of
+ *     story 4, non-blocking 7)
+ *   takeOutRows(plan, index, conceptName) → [runs]: the card's list, each row runs, at most 11 rows
+ *   valuesLine(plan, name, conceptName) → CH428 as runs, each field mono, or null
+ *   changeToast(kind, outcome, ctx) → { template, name, values, runs, see, closeLabel }: kind add, move or take-out;
+ *     outcome answerOf's { kind: 'done', data }; ctx { name, set, to, conceptName, conceptKey, index }. The toast reads
+ *     fill(template, { name, ...values }), and `runs` is that toast as runs, every name as written; `see` says whether
+ *     "See the change" follows; closeLabel CH240 filled for the answers that changed nothing
+ *   refusalPanel(kind, outcome, ctx) → { title, sentence, runs, ways, hideControl, reread, lock }: runs the sentence as
+ *     runs, every name as written; outcome answerOf's (with
  *     useChange's lock); ctx { name, set, to, conceptName, author }; ways [{ label, ... }] with label filled; CH447's
  *     {set} the set the refusal's input names (to: the chosen set; else the set it leaves); lock null,
  *     or { cameOn } for firmware-membership, cameOn CH340 when the change was sent while the page read safety off
@@ -72,6 +76,8 @@
  *   CL14 noAddLine, changingLine and focusAfter
  *   CW1  WORDS holds CH420 to CH452 but CH432 as the words file has them; CH432 and CH453 are story f's
  *   CM1  the module exports Decision 1's to 9's functions, names this ADR, and requires nothing of the UI
+ *   CL15 (review round 1, non-blocking 7) runsOf; the card's rows, its values line, the toast and the panel as runs,
+ *        every name as written though it holds "**" or a backtick
  *
  * EXPECTED at Test Design: CL1 to CL14 fail at the first missing function (setOwner, addChoices, …); CW1 at the
  * missing CH420; CM1 at the missing exports and the ADR's name.
@@ -135,6 +141,13 @@ function words(id, column = 'Exact text') {
 const w = (id, i = 0) => words(id)[i];
 const mono = (f) => `\`${f}\``;
 const joinAnd = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);
+/** Runs written back with their marks, as the words file writes them: a bold run in **, a mono run in backticks; null
+ *  for null. A string stays itself, so a case reads a function that still answers a string. */
+const marked = (runs) => {
+  if (runs === null || runs === undefined || typeof runs === 'string') return runs === undefined ? null : runs;
+  if (!Array.isArray(runs)) return `(not runs: ${JSON.stringify(runs)})`;
+  return runs.map((r) => { const t = r.mono ? `\`${r.text}\`` : r.text; return r.bold ? `**${t}**` : t; }).join('');
+};
 
 // ── the fixture (story 3's lib fixture) ──────────────────────────────────────────────────────────────────────────
 
@@ -400,13 +413,13 @@ test('CL9 [AC4; ADR Decision 6]: takeOutRows lists the other sets the element le
   const wrong = [];
   const { index } = world();
   const p1 = takeOutPlan(dryData({ links: [link('Cats'), link('Kittens'), link('Dogs')], left: LEFT }), { set: K.Cats, concept: K.pets });
-  const r1 = takeOutRows(p1, index, 'pets');
+  const r1 = (takeOutRows(p1, index, 'pets') || []).map(marked);
   const want1 = ['Dogs', 'Kittens', conceptRow];
   if (show(r1) !== show(want1)) wrong.push(`links from Cats, Kittens and Dogs, leaving pets: ${show(want1)}; got ${show(r1)}`);
   const many = Array.from({ length: 12 }, (_, i) => `Set ${String(i + 1).padStart(2, '0')}`);
   const big = world(many.map((n) => [n, ['Pets']]));
   const p2 = takeOutPlan(dryData({ links: [link('Cats'), ...many.map((n) => link(n))], left: LEFT }), { set: K.Cats, concept: K.pets });
-  const r2 = takeOutRows(p2, big.index, 'pets');
+  const r2 = (takeOutRows(p2, big.index, 'pets') || []).map(marked);
   const want2 = [...many.slice(0, 10), fill(w('CH57'), { n: 3 })];
   if (show(r2) !== show(want2)) wrong.push(`12 other sets and pets, 13 rows: the first 10, then "${fill(w('CH57'), { n: 3 })}"; got ${show(r2)}`);
   assert(!wrong.length, `CL9 (${ADR} Decision 6): ${wrong.join('; ')}`);
@@ -418,7 +431,7 @@ test('CL10 [AC4; ADR Decisions 2 and 6]: valuesLine names the fields of this con
   const plan = (sections, left = LEFT) => takeOutPlan(dryData({ left, sections }), { set: K.Cats, concept: K.pets });
   const sec = (fields, concept = K.pets, key = 'pets') => ({ concept, key, fields });
   const wrong = [];
-  const want = (p, v, what) => { const got = valuesLine(p, 'Echo', 'pets'); if (got !== v) wrong.push(`${what}: ${show(v)}; got ${show(got)}`); };
+  const want = (p, v, what) => { const got = marked(valuesLine(p, 'Echo', 'pets')); if (got !== v) wrong.push(`${what}: ${show(v)}; got ${show(got)}`); };
   want(plan([sec(['name', 'slug', 'breed', 'size'])]), fill(w('CH428', 0), { name: 'Echo', concept: 'pets', fields: `${mono('breed')} and ${mono('size')}` }), 'breed and size');
   want(plan([sec(['name', 'breed', 'slug', 'size', 'colour'])]), fill(w('CH428', 0), { name: 'Echo', concept: 'pets', fields: `${mono('breed')}, ${mono('size')} and ${mono('colour')}` }), 'three fields, in the section\'s order');
   want(plan([sec(['name', 'slug', 'breed'])]), fill(w('CH428', 1), { name: 'Echo', concept: 'pets', field: mono('breed') }), 'breed alone');
@@ -587,6 +600,40 @@ test('CM1 [ADR Implementation notes]: explorerSetsWorkspace.js exports Decisions
   if (bad.length) wrong.push(`requires only modules beside it in src/lib; got ${show(bad)}`);
   if (/\bfrom\s+['"]react|\bdocument\.|\bwindow\./.test(src)) wrong.push('touches no React, document or window');
   assert(!wrong.length, `CM1 (${ADR}): ${wrong.join('; ')}`);
+});
+
+// ── CL15 (review round 1's non-blocking 7) ──────────────────────────────────────────────────────────────────────
+
+test('CL15 [review round 1, non-blocking 7; story 3\'s CL6]: runsOf reads a template\'s marks and puts each value in as written; the card\'s rows, its values line, the toast and the panel come as runs, a name that holds "**" or a backtick standing as written', () => {
+  const runsOf = fn('runsOf', 'CL15', 'Decision 6');
+  const takeOutPlan = fn('takeOutPlan', 'CL15', 'Decision 5');
+  const takeOutRows = fn('takeOutRows', 'CL15', 'Decision 6');
+  const valuesLine = fn('valuesLine', 'CL15', 'Decision 6');
+  const changeToast = fn('changeToast', 'CL15', 'Decision 6');
+  const refusalPanel = fn('refusalPanel', 'CL15', 'Decision 7');
+  const ODD = 'Ti**ny `cat`';
+  const run = (text, bold = false, mono = false) => ({ text, bold, mono });
+  const wrong = [];
+  const same = (got, want, what) => { if (show(got) !== show(want)) wrong.push(`${what}: ${show(want)}; got ${show(got)}`); };
+  same(runsOf('**Saved.** {name} is in `{set}`.', { name: ODD, set: 'Cats' }), [run('Saved.', true), run(` ${ODD} is in `), run('Cats', false, true), run('.')], 'runsOf: the template\'s marks read, the name as written');
+  same(runsOf('in **{concept}** and {fields}.', { concept: ODD, fields: [run('a', false, true), run(' and '), run('b', false, true)] }),
+    [run('in '), run(ODD, true), run(' and '), run('a', false, true), run(' and '), run('b', false, true), run('.')], 'runsOf: a value in a bold slot bold and as written; a value given as runs put in as those runs');
+  const { index } = world([[ODD, ['Cats']]]);
+  const plan = takeOutPlan(dryData({ links: [link('Cats'), link(ODD)], left: LEFT, sections: [{ concept: K.pets, key: 'pets', fields: ['name', 'slug', 'br**eed'] }] }), { set: K.Cats, concept: K.pets });
+  same(takeOutRows(plan, index, 'pets'), [[run(ODD)], [run('the concept '), run('pets', true)]], 'takeOutRows: a set\'s name as written, the concept\'s row with its bold');
+  same(valuesLine(plan, ODD, 'pets'), runsOf(w('CH428', 1), { name: ODD, concept: 'pets', field: [run('br**eed', false, true)] }), 'valuesLine: the name as written and the field mono as written');
+  const t = changeToast('take-out', { kind: 'done', data: { outcome: 'removed', links: [link('Cats'), link(ODD)], left: [], sections: [] } }, { name: ODD, set: 'Cats', conceptName: 'pets', conceptKey: K.pets, index, setKey: K.Cats });
+  same(t && t.runs, runsOf(w('CH434', 1), { name: ODD, set: 'Cats', sets: ODD }), 'changeToast: runs, every name as written');
+  const leftT = changeToast('take-out', { kind: 'done', data: { outcome: 'removed', links: [link('Cats')], left: LEFT, sections: [{ concept: K.pets, key: 'pets', fields: ['name', 'slug', 'breed', 'size'] }] } }, { name: ODD, set: 'Cats', conceptName: 'pets', conceptKey: K.pets, index, setKey: K.Cats });
+  const fieldsRuns = [run('breed', false, true), run(' and '), run('size', false, true)];
+  same(leftT && leftT.runs, runsOf(`${w('CH434', 0)} ${w('CH434', 2)} ${w('CH238', 0)}`, { name: ODD, set: 'Cats', concept: 'pets', fields: fieldsRuns }), 'changeToast: the concept left too, its fields mono and the separators plain');
+  const p = refusalPanel('add', { kind: 'refused', code: 'no-schema' }, { name: ODD, set: 'Cats', conceptName: 'pets' });
+  same(p && p.runs, runsOf(w('CH449'), { name: ODD, concept: 'pets' }), 'refusalPanel: the sentence as runs, the name as written');
+  const q = refusalPanel('move', { kind: 'refused', code: 'author-claim' }, { name: ODD, set: 'Cats', conceptName: 'pets', author: AUTHOR });
+  same(q && q.runs, runsOf(w('CH439'), { name: ODD, set: 'Cats', author: `${AUTHOR.slice(0, 8)}…` }), 'refusalPanel: CH439 as runs');
+  const u = refusalPanel('move', { kind: 'unreached' }, { name: ODD, set: 'Cats', conceptName: 'pets' });
+  same(u && u.runs, runsOf(w('CH52'), {}), 'refusalPanel: a sentence with no slot as runs');
+  assert(!wrong.length, `CL15 (${ADR} Decisions 6 and 7): ${wrong.join('; ')}`);
 });
 
 async function run() {

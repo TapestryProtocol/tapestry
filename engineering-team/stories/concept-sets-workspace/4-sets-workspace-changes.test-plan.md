@@ -201,6 +201,44 @@ Implementation found five defects in the tests. Each is a test change, so they a
 - **WC11 orders the lock line in the tree it reads.** It kept `p.env.tree` from before it pointed at tags and focused them. Each of those draws a new tree, so the order check looked in the old tree for the new tree's nodes and found none. It now reads `p.env.tree` at that check.
 - **Story 3's WP7 knows the move control by its name.** The suite's list of change-control names held CH418, CH420 and CH421, but not CH127. The guide gives the move control CH127 as its accessible name, and the suite's words reader did not read CH127 either. So with the superset selected, WP7's tab order read the "Move into a set…" control as an unknown control. Both lists now take in CH127. This plan said story 3's amended checks pass after this story's code; that could not be run until the code existed.
 
+### Review round 1's asks (2026-12-21, David chose "Fix findings first")
+
+Review round 1 (`engineering-team/reviews/concept-sets-workspace/4-sets-workspace-changes.md`) found four blocking and thirteen non-blocking findings. They are fixed as follows:
+- the four blocking ones and non-blocking 1 to 10;
+- non-blocking 12, the test gaps, as cases that pin what the code does;
+- non-blocking 11 stays a question for the Architect, and non-blocking 13 an observation.
+
+Each fix gets a failing case first, in a `test:` commit of its own. Five changes to the page suite's harness and cases come with it:
+- **Object refs.** The harness now sets an object ref as React does: as its element mounts, or when it is given another ref object, and it empties the ref as its element leaves. Before, it set every ref at every commit, which hid non-blocking 4.
+- **Commit watchers.** `p.commitWatchers` hear each commit's tree.
+- **Form titles.** `cards()` no longer takes a heading inside a form for a card's: the form of a new set has a title of its own.
+- **WC9's move author-claim.** It now answers as move-element does, `{ input: 'node' }`, with no author (Blocking 2's ask to the Tester).
+- **CL9 and CL10.** Both read the card's rows and its values line through `marked()`, runs written back with their marks, so their expected strings stand.
+
+| Finding | Case | What it pins |
+|---|---|---|
+| Blocking 1: "Make the set" sends during another change | WC16 | while an add reads back, "Make the set" has `aria-disabled="true"` and a press sends nothing; once it is in, the press sends create-set once |
+| Blocking 2: CH439 with no author after a move | WC9 | the move's author-claim answers `{ input: 'node' }`, and the panel names the element's own author from list-elements |
+| Blocking 3: the form cut off by the tree card | WC18 | while the form is open the card takes a class of its own; a rule at every width gives it `height: auto` and `overflow: visible`, and the outline's scroll box a max-height of at least 200 px; then the browser check at 1440×800, 1440×1000 and 760 px |
+| Blocking 4: the lock line before the bar | WC19 | with Cats and Dogs selected, "Open firmware safety" comes after the bar's "Clear" and before the first row |
+| Non-blocking 1: focus to the body after not-in-from | WC17 | the read the refusal starts drops Coco's row and its panel, and focus moves to the list's title |
+| Non-blocking 2: focus to the body after a new set | WC16 | once the set is made and the form closes, focus is on "New set" |
+| Non-blocking 3: the fold during create-set | WC16 | under 1024 px, folding the tree while create-set goes, then a refusal, leaves Milo's "Add to a set…" taking presses |
+| Non-blocking 4: a second panel on a row | WC17 | an add's panel on Coco's row, then a move the check refuses: focus moves to the new panel's title, CH134 |
+| Non-blocking 5: CH422 mounts with its words | WC20 | the commit before CH422 shows holds its `role="status"` region, empty, at the same place |
+| Non-blocking 6: `gone` empties before the reads | WC21 | after the switch moves, the × a firmware refusal hid stays hidden while the elements read is out, and shows once it is in |
+| Non-blocking 7: names through `markRuns` | WC22, CL15 | the following hold "Ti\*\*ny \`cat\`" or "Kit\*\*ten" as written: the add chooser's caption (CH423), the panel (CH449), the card's list and the toast (CH434). `runsOf`; `takeOutRows` and `valuesLine` as runs; `changeToast` and `refusalPanel` give `runs` |
+| Non-blocking 8: the ledger row for the hint's two copies | none | a `ledger/` row, as ADR Consequences says |
+| Non-blocking 9: an open chooser outlives a change starting | WC20 | Coco's add chooser open, then Rex's ×: the chooser closes |
+| Non-blocking 10: a row's two buttons stack under 1024 px | WC18 | a rule gives `.explorer-chooser-wrap` in `.explorer-set-list-controls` `width: auto` over the Explorer's 100% under 1024 px |
+| Non-blocking 12: test gaps | WC20 | passes as the code stands: CH422 and every change control's `aria-disabled` last through the read-back; a confirm card goes, sending nothing, when another row's add starts |
+
+Non-blocking 7's fix also reaches two places the finding didn't name:
+- **The panel's sentence.** It reads a filled name through `boldWords`.
+- **The add and move choosers' captions.** Both do the same.
+
+The CH452 line (`noAddLine`) keeps its string. Only the concept's name goes in it, and story 3 draws that name the same way.
+
 ## Edge cases
 
 - [x] A loop and a set outside every walk (CL1); a set below another concept's superset (CL1, CL2, WC1, WC8).

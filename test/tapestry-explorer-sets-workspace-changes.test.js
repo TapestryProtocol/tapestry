@@ -61,6 +61,20 @@
  *   WC14 (AC8) 44 px; a rule under 1024 px; 480 px for the chooser, the card and the panel; every string a word or data
  *   WC15       the fixture and the words this suite reads
  *
+ * Review round 1's asks (2026-12-21; the harness now sets an object ref as React does, on mount or when the ref given
+ * changes, and empties it as its element leaves; p.commitWatchers hear every commit's tree; a form's title titles no
+ * card; WC9's move author-claim answers as move-element does, with no author):
+ *   WC16       "Make the set" held while another change reads back; focus on "New set" once made; a form folded away
+ *              while its call goes holds nothing
+ *   WC17       focus on the list's title when a panel goes with its element; a second panel on a row takes focus
+ *   WC18       the tree card grows to hold the form (a class, height auto, overflow visible, a scroll box with a
+ *              max-height); a row's choosers keep their width under 1024 px
+ *   WC19       the lock line after the bar of selected sets
+ *   WC20       CH422's region a render before its words; CH422 and aria-disabled through the read-back; an open
+ *              chooser closes when a change starts; a waiting card goes when another change starts
+ *   WC21       a control a refusal hid stays hidden until the reads after the switch are in
+ *   WC22       a name with "**" or a backtick as written in the add's caption, the panel, the card and the toast
+ *
  * EXPECTED at Test Design: WC15 passes (it checks the test itself). Every other case fails at its first look for a
  * control of this story: no × on any tag, no "Add to a set…", no move, no "New set" in the tree card, no CH452 line.
  */
@@ -901,12 +915,13 @@ const isFocusable = (x) => {
   return ti !== undefined && ti >= 0;
 };
 
-/** The headings a reader can reach, none inside an alert or a status region. */
+/** The headings a reader can reach, none inside an alert, a status region or a form (the form of a new set has a title
+ *  of its own, which titles no card: review round 1 of story 4). */
 function headingsIn(tree) {
   const out = [];
   (function go(x, inRegion) {
     if (!isNode(x) || isHidden(x)) return;
-    const r = inRegion || x.props.role === 'alert' || x.props.role === 'status';
+    const r = inRegion || x.props.role === 'alert' || x.props.role === 'status' || x.type === 'form';
     if (!r && x.type !== '#root' && isHeading(x)) out.push(x);
     for (const c of x.children || []) go(c, r);
   })(tree, false);
@@ -1158,6 +1173,7 @@ function attachRefs(p, tree) {
       live.add(id);
       p.refElements.set(id, x);
       let node = p.refLive.has(id) ? p.refNodes.get(id) : null;
+      const fresh = !node;
       if (!node) {
         const boxOf = () => (p.boxFor && p.boxFor(p.refElements.get(id))) || null;
         node = {
@@ -1175,10 +1191,24 @@ function attachRefs(p, tree) {
       }
       node.value = x.props.value === undefined ? '' : String(x.props.value);
       if (typeof x.props.ref === 'function') x.props.ref(node);
-      else if (typeof x.props.ref === 'object') x.props.ref.current = node;
+      else if (typeof x.props.ref === 'object') {
+        // As React: an object ref is set as its element mounts, or when the element is given another ref object, and
+        // is left alone between (review round 1 of story 4, non-blocking 4: code that empties it keeps it empty).
+        const was = p.refObjects.get(id);
+        if (was && was !== x.props.ref && was.current === node) was.current = null;
+        if (fresh || was !== x.props.ref) x.props.ref.current = node;
+        p.refObjects.set(id, x.props.ref);
+      }
     }
     (x.children || []).forEach((c, i) => go(c, `${at}/${i}`));
   })(tree, 'r');
+  // As React: an element that left the tree empties its object ref, while the ref still holds its node.
+  for (const id of p.refLive) {
+    if (live.has(id)) continue;
+    const r = p.refObjects.get(id);
+    if (r && r.current === p.refNodes.get(id)) r.current = null;
+    p.refObjects.delete(id);
+  }
   p.refLive = live;
 }
 /** Call the live ResizeObservers that watch a target, as a browser does when its box changes size. */
@@ -1264,6 +1294,8 @@ function placedAt(p, el) {
  */
 async function open(o = {}) {
   const p = { status: [], router: makeRouter(o.at), handlerErrors: [], focused: [], keyListeners: [], domListeners: [], resizeObservers: [], holdFrames: false, frameQueue: [], preview: null, refNodes: new Map(), refElements: new Map(), refLive: new Set(), setProps: new Map(), boxFor: null };
+  p.refObjects = new Map();
+  p.commitWatchers = [];
   p.world = o.world || petsWorld();
   p.f = makeFetch(p.world, o.answers || {}, o.caps || {});
   const { win, doc } = fakeWindow(p, { narrow: !!o.narrow, platform: o.platform || 'mac' });
@@ -1275,7 +1307,7 @@ async function open(o = {}) {
     const ref = { router: p.router, unmatched: [], virt: { last: null, renders: 0, window: o.virtuosoWindow === undefined ? Infinity : o.virtuosoWindow } };
     p.ref = ref;
     p.virt = ref.virt;
-    p.env = jsxEnv({ stubs: (h) => stubMap(h, ref), onCommit: (tree) => attachRefs(p, tree) });
+    p.env = jsxEnv({ stubs: (h) => stubMap(h, ref), onCommit: (tree) => { attachRefs(p, tree); for (const fn of p.commitWatchers) fn(tree); } });
     ref.React = p.env.React;
     let mod;
     try { mod = p.env.load(ROUTES); } catch (err) { throw new Error(`explorerRoutes.jsx did not load in the render harness: ${firstLine(err.message)}`); }
@@ -2129,7 +2161,7 @@ const panelCases = () => {
     { what: 'take-out firmware-membership, an admin', role: 'admin', act: 'x', el: 'Milo', set: 'Cats', answers: { 'take-out': refusedWith(422, 'firmware-membership') }, ...tx('Milo', 'Cats'), sentence: fill(w.CH440[0], { name: 'Milo', set: 'Cats' }), ways: [], also: [w.CH331[0]], hides: true },
     { what: 'take-out firmware-membership, sent with safety read off', safety: { locked: false, on: false }, act: 'x', el: 'Milo', set: 'Cats', answers: { 'take-out': refusedWith(422, 'firmware-membership') }, ...tx('Milo', 'Cats'), sentence: fill(w.CH440[0], { name: 'Milo', set: 'Cats' }), ways: [w.CH330[0]], also: [w.CH340[0]], hides: true },
     { what: 'take-out, another code', act: 'x', el: 'Milo', set: 'Cats', answers: { 'take-out': refusedWith(422, 'odd-code') }, ...tx('Milo', 'Cats'), sentence: w.CH54[0], ways: [w.CH53[0]] },
-    { what: 'move author-claim', act: 'move', el: 'Coco', set: 'Indoor', to: 'Shared', answers: { move: refusedWith(422, 'author-claim', { author: AUTHOR }) }, ...mv('Coco', 'Indoor'), sentence: fill(w.CH439[0], { name: 'Coco', set: 'Indoor', author: cut(AUTHOR) }), ways: [], hides: true },
+    { what: 'move author-claim (the operation\'s own shape: no author; the element\'s own author names the letter)', act: 'move', el: 'Coco', set: 'Indoor', to: 'Shared', answers: { move: refusedWith(422, 'author-claim', { input: 'node' }) }, ...mv('Coco', 'Indoor'), sentence: fill(w.CH439[0], { name: 'Coco', set: 'Indoor', author: cut(AUTHOR) }), ways: [], hides: true },
     { what: 'move firmware-membership', act: 'move', el: 'Coco', set: 'Indoor', to: 'Shared', answers: { move: refusedWith(422, 'firmware-membership') }, ...mv('Coco', 'Indoor'), sentence: fill(w.CH441[0], { name: 'Coco', set: 'Indoor' }), ways: [w.CH330[0]], hides: true },
     { what: 'move not-in-from', act: 'move', el: 'Coco', set: 'Indoor', to: 'Shared', answers: { move: refusedWith(422, 'not-in-from', { input: 'from' }) }, ...mv('Coco', 'Indoor'), sentence: fill(w.CH442[0], { name: 'Coco', set: 'Indoor' }), ways: [], rereads: true },
     { what: 'move same-set', act: 'move', el: 'Coco', set: 'Indoor', to: 'Shared', answers: { move: refusedWith(422, 'same-set') }, ...mv('Coco', 'Indoor'), sentence: fill(w.CH443[0], { name: 'Coco', set: 'Indoor' }), ways: [] },
@@ -2421,6 +2453,263 @@ test('WC15 (ADR Decision 1): the words file holds every id this suite reads, and
   await withPage({ world: changeWorld(), at: SETS(PETS()) }, async (p) => {
     sane(p, 'pets');
   });
+}));
+
+// ── Review round 1's asks (2026-12-21, David chose "Fix findings first") ───────────────────────────────────────────
+
+/** The Name box of the form of a new set. */
+const nameBoxIn = (p) => visibleAll(p.env.tree, (x) => x.type === 'input' && labelOf(p.env.tree, x) && labelOf(p.env.tree, x).startsWith(W().X127[0]))[0] || null;
+/** The elements read's answers: after arm(), the next read waits on the hold arm() gives; every other answers from the fake. */
+function elementsGate() {
+  let next = null;
+  return {
+    answer: () => { if (!next) return null; const h = next; next = null; return h; },
+    arm: () => { next = hold(); return next; },
+  };
+}
+/** The design system's Card that holds the tree card's heading "Sets". */
+const treeCardBox = (p) => (pathTo(p.env.tree, cards(p.env.tree).treeHeading) || []).find((x) => x.props['data-ds'] === 'Card') || null;
+const narrowMedia4 = (m) => !!m && /max-width:\s*(\d+)px/.test(m) && Number(/max-width:\s*(\d+)px/.exec(m)[1]) <= 1023;
+
+test('WC16 (review round 1: Blocking 1, non-blocking 2 and 3; ADR Decisions 4 and 9, Departure 2): "Make the set" takes aria-disabled and sends nothing while another change reads back, and takes presses again once it is in; once made, focus is on "New set"; the form folded away while its call goes leaves no change held', caseOf('WC16', async () => {
+  const w = W();
+  const wrong = [];
+  const gate = elementsGate();
+  await withPage({ world: changeWorld(), answers: { elements: gate.answer }, at: setsHref(PETS(), { select: [S('Cats')] }) }, async (p) => {
+    needWorkspace(p, 'pets', 'WC16');
+    await press(p, worded(p, w.CH10[0], treeCard(p)), '"New set"');
+    await type(p, nameBoxIn(p), 'Tabby', 'the Name box');
+    const back = gate.arm();
+    await press(p, named(p, ADD('Milo'), rowBox(p, 'Milo')), 'Milo\'s "Add to a set…"');
+    await chooseRow(p, chooserIn(p, listCard(p)), 'Outdoor', 'WC16');
+    if (posts(p, 'add').length !== 1) wrong.push(`(sanity) Milo's add goes; got ${show(posts(p).map((c) => c.kind))}`);
+    const label = fill(w.CH105[0], { name: 'Tabby' });
+    const make = worded(p, label);
+    if (!make) wrong.push(`the form still shows "${label}" while the add reads back`);
+    else {
+      if (!ariaOff(make)) wrong.push(`while the add reads back, "${label}" takes aria-disabled="true", as every other change control does; got ${show(make.props['aria-disabled'])}`);
+      await press(p, make, `"${label}" while the add reads back`);
+      if (posts(p, 'create').length) wrong.push(`a press on "${label}" while the add reads back sends nothing; create-set went with ${show(posts(p, 'create').map((c) => c.body))}`);
+    }
+    back.release(null);
+    await calm(p);
+    const again = worded(p, label);
+    if (!again || ariaOff(again)) wrong.push(`once the add is read back, "${label}" takes presses again; got ${show(again && again.props['aria-disabled'])}`);
+    if (again) await press(p, again, `"${label}"`);
+    if (posts(p, 'create').length !== 1) wrong.push(`then "${label}" sends create-set once; it went ${posts(p, 'create').length} times`);
+    if (focusName(p) !== w.CH10[0]) wrong.push(`once the set is made and the form has closed, focus is on "${w.CH10[0]}", as the Sets table does (non-blocking 2); focus is on ${show(focusName(p))}`);
+  });
+  const made = hold();
+  await withPage({ world: changeWorld(), answers: { create: made }, at: setsHref(PETS(), { select: [S('Cats')] }), narrow: true }, async (p) => {
+    needWorkspace(p, 'pets', 'WC16 (under 1024 px)');
+    await press(p, worded(p, w.CH10[0], treeCard(p)), '"New set"');
+    await type(p, nameBoxIn(p), 'Tabby', 'the Name box');
+    await press(p, worded(p, fill(w.CH105[0], { name: 'Tabby' })), '"Make the set Tabby"');
+    if (posts(p, 'create').length !== 1) wrong.push(`(sanity) create-set goes; got ${posts(p, 'create').length}`);
+    if (!ariaOff(named(p, ADD('Milo'), rowBox(p, 'Milo')))) wrong.push('(sanity) while the form\'s call goes, Milo\'s "Add to a set…" takes aria-disabled');
+    await press(p, worded(p, w.CH411[0], treeCard(p)), `"${w.CH411[0]}"`);
+    if (textHas(p.env.tree, fill(w.CH103[0], { concept: 'pets' }))) wrong.push('(sanity) folding the tree takes the form away');
+    made.release(refusedWith(422, 'odd-code'));
+    await calm(p);
+    const add = named(p, ADD('Milo'), rowBox(p, 'Milo'));
+    if (!add || ariaOff(add)) wrong.push(`the form folded away while its call went, then refused, leaves no change held: Milo's "${w.CH420[0]}" takes presses again (non-blocking 3); got ${show(add && add.props['aria-disabled'])}`);
+  });
+  assert(!wrong.length, `WC16 (${ADR} Decisions 4 and 9): ${wrong.join('; ')}`);
+}));
+
+test('WC17 (review round 1: non-blocking 1 and 4; ADR Decision 7): a panel that goes as its element leaves the result leaves focus on the list\'s title; a refusal on a row that already has a panel moves focus to the new panel\'s title', caseOf('WC17', async () => {
+  const w = W();
+  const wrong = [];
+  const world = changeWorld();
+  // not-in-from, and the graph no longer holds Coco in Indoor, so the read the refusal starts drops Coco's row.
+  const leave = () => {
+    const e = world.elements.get(E('Coco'));
+    e.sets = e.sets.filter((s) => s !== S('Indoor'));
+    world.views.clear();
+    return refusedWith(422, 'not-in-from', { input: 'from' });
+  };
+  await withPage({ world, answers: { move: leave }, at: setsHref(PETS(), { select: [S('Indoor')] }) }, async (p) => {
+    needWorkspace(p, 'pets', 'WC17 (not-in-from)');
+    await startChange(p, { act: 'move', el: 'Coco', set: 'Indoor', to: 'Shared' }, 'WC17 (not-in-from)');
+    if (posts(p, 'move').length !== 1) wrong.push(`(sanity) the move goes; got ${show(posts(p).map((c) => c.kind))}`);
+    if (elRow(p, 'Coco')) wrong.push('(sanity) the read after not-in-from no longer holds Coco in Indoor');
+    if (panelWith(p, plain(fill(w.CH442[0], { name: 'Coco', set: 'Indoor' })))) wrong.push('(sanity) the panel goes with its element (Decision 7)');
+    const title = cards(p.env.tree).listTitle;
+    if (focusName(p) !== title) wrong.push(`the panel held focus as it went, so focus moves to the list's title "${title}" (non-blocking 1); focus is on ${show(focusName(p))}`);
+  });
+  const refusedRow = ok({ node: E('Coco'), refused: null, concepts: [{ concept: PETS(), superset: S('Pets'), moves: [{ from: S('Indoor'), refused: 'author-claim', author: AUTHOR, to: [] }] }] });
+  await withPage({ world: changeWorld(), answers: { add: refusedWith(422, 'no-schema'), moves: refusedRow }, at: setsHref(PETS(), { select: [S('Indoor')] }) }, async (p) => {
+    needWorkspace(p, 'pets', 'WC17 (a second panel)');
+    await press(p, named(p, ADD('Coco'), rowBox(p, 'Coco')), 'Coco\'s "Add to a set…"');
+    const ch = chooserIn(p, listCard(p));
+    const to = ch && ch.names[0];
+    await chooseRow(p, ch, to, 'WC17 (a second panel)');
+    const first = plain(fill(w.CH436[1], { name: 'Coco', set: to }));
+    if (focusName(p) !== first) wrong.push(`(sanity) the add's refusal puts focus on its panel's title "${first}"; focus is on ${show(focusName(p))}`);
+    await press(p, named(p, MOVE('Coco', 'Indoor'), rowBox(p, 'Coco')), 'Coco\'s "Move out of Indoor…"');
+    const sentence = plain(fill(w.CH439[0], { name: 'Coco', set: 'Indoor', author: `${AUTHOR.slice(0, 8)}…` }));
+    if (!panelWith(p, sentence)) wrong.push(`(sanity) the check's refused row replaces the panel with "${sentence}"; the alerts read ${show(anyAlert(p))}`);
+    const title = plain(fill(w.CH134[0], { name: 'Coco', set: 'Indoor' }));
+    if (focusName(p) !== title) wrong.push(`with a panel already under Coco's row, the move's refusal moves focus to its own title "${title}" (non-blocking 4); focus is on ${show(focusName(p))}`);
+  });
+  assert(!wrong.length, `WC17 (${ADR} Decision 7): ${wrong.join('; ')}`);
+}));
+
+test('WC18 (review round 1: Blocking 3, non-blocking 10; ADR Decision 10, AC5, AC8): while the form of a new set is open the tree card grows to hold it at every width and shows what stands past it, its outline keeping a scroll box of its own; under 1024 px a row\'s two choosers keep their own width', caseOf('WC18', async () => {
+  const w = W();
+  const wrong = [];
+  const css = cssRules(fs.readFileSync(CSS, 'utf8'));
+  const has = (sel, cls) => new RegExp(`\\.${escRe(cls)}(?![\\w-])`).test(sel);
+  await withPage({ world: changeWorld(), at: setsHref(PETS(), { select: [S('Indoor')] }) }, async (p) => {
+    needWorkspace(p, 'pets', 'WC18');
+    const before = classesOf(treeCardBox(p));
+    await press(p, worded(p, w.CH10[0], treeCard(p)), '"New set"');
+    const added = classesOf(treeCardBox(p)).filter((c) => !before.includes(c));
+    if (!added.length) wrong.push(`while the form is open the tree card takes a class of its own; its classes stay ${show(before)}`);
+    else {
+      const own = css.filter((r) => !r.media && added.some((cl) => styles(r, cl)));
+      const says = (prop, okv) => own.some((r) => declsOf(r.body).some(([k, v]) => k === prop && okv(v)));
+      if (!says('height', (v) => v === 'auto')) wrong.push(`a rule at every width gives the card, by ${show(added)}, height: auto, so the form's "Make the set" is not cut off at 1440×800 (Blocking 3)`);
+      if (!says('overflow', (v) => v === 'visible')) wrong.push(`a rule at every width gives the card, by ${show(added)}, overflow: visible, so "Put it directly in"'s rows show past the card at 1440×1000 (Blocking 3)`);
+      const scroll = css.some((r) => !r.media && splitTop(r.sel).some((s) => /\.explorer-set-scroll(?![\w-])/.test(subjectOf(s)) && added.some((cl) => has(s, cl)))
+        && declsOf(r.body).some(([k, v]) => k === 'max-height' && pxOfToken(v) >= 200));
+      if (!scroll) wrong.push(`a rule gives the outline's scroll box, under ${show(added)}, a max-height of at least 200 px, so the outline keeps its rows and scrolls while the form stands under it (Blocking 3)`);
+    }
+    const add = named(p, ADD('Coco'), rowBox(p, 'Coco'));
+    const up = add ? (pathTo(p.env.tree, add) || []) : [];
+    if (!up.some((x) => classesOf(x).includes('explorer-set-list-controls')) || !up.some((x) => classesOf(x).includes('explorer-chooser-wrap'))) wrong.push('(sanity) a row\'s chooser stands in .explorer-chooser-wrap inside .explorer-set-list-controls');
+  });
+  const wide = css.some((r) => narrowMedia4(r.media) && styles(r, 'explorer-chooser-wrap') && declsOf(r.body).some(([k, v]) => k === 'width' && v === '100%'));
+  if (!wide) wrong.push('(sanity) under 1024 px the Explorer gives .explorer-chooser-wrap width: 100% (the rule a row\'s choosers must not take)');
+  const rowRule = css.some((r) => (!r.media || narrowMedia4(r.media)) && splitTop(r.sel).some((s) => /\.explorer-chooser-wrap(?![\w-])/.test(subjectOf(s)) && /\.explorer-set-list-controls(?![\w-])/.test(s))
+    && declsOf(r.body).some(([k, v]) => k === 'width' && v === 'auto'));
+  if (!rowRule) wrong.push('under 1024 px a rule gives a row\'s choosers (.explorer-chooser-wrap in .explorer-set-list-controls) width: auto over the Explorer\'s 100%, so the row\'s two buttons stand on one line as the drawing has them (non-blocking 10)');
+  assert(!wrong.length, `WC18 (${ADR} Decision 10): ${wrong.join('; ')}`);
+}));
+
+test('WC19 (review round 1: Blocking 4; the guide\'s list card, items 2 and 3; AC8): with two sets selected the lock line stands after the bar of selected sets and over the rows, so the bar\'s tags and "Clear" come before "Open firmware safety"', caseOf('WC19', async () => {
+  const w = W();
+  const wrong = [];
+  const world = changeWorld((x) => { x.locks.set(`${E('Milo')}:${S('Cats')}`, ['firmware-membership', 'firmware-membership']); });
+  await withPage({ world, at: setsHref(PETS(), { select: [S('Cats'), S('Dogs')] }) }, async (p) => {
+    needWorkspace(p, 'pets', 'WC19');
+    const lc = listCard(p);
+    const t = p.env.tree;
+    const clear = visibleAll(lc, (x) => isButton(x) && accName(t, x) === w.CH414[3])[0] || null;
+    const open = worded(p, w.CH330[0], lc);
+    const firstRow = listRows(t)[0];
+    if (!clear) wrong.push(`(sanity) the bar of selected sets shows "${w.CH414[2]}", named "${w.CH414[3]}"`);
+    if (!open) wrong.push(`(sanity) the lock line offers "${w.CH330[0]}"; the list reads ${show(flat(vtext(lc)).slice(0, 240))}`);
+    if (clear && open && !(order(t, open) > order(t, clear))) wrong.push(`the lock line stands after the bar: "${w.CH414[2]}" comes before "${w.CH330[0]}" in the page and in the tab order`);
+    if (open && firstRow && !(order(t, open) < order(t, firstRow.link))) wrong.push('the lock line stands over the rows');
+  });
+  assert(!wrong.length, `WC19 (the guide's list card): ${wrong.join('; ')}`);
+}));
+
+test('WC20 (review round 1: non-blocking 5 and 9, test gaps; ADR Decisions 4 to 6, Departure 3): CH422\'s status region stands a render before its words; CH422 and every change control\'s aria-disabled last through the read-back; a chooser open on another row closes when a change starts; a confirm card goes when another change starts', caseOf('WC20', async () => {
+  const w = W();
+  const wrong = [];
+  const sent = hold();
+  const gate = elementsGate();
+  await withPage({ world: changeWorld(), answers: { add: sent, elements: gate.answer }, at: SETS(PETS()) }, async (p) => {
+    needWorkspace(p, 'pets', 'WC20');
+    const going = fill(w.CH422[0], { name: 'Milo', set: 'Outdoor' });
+    const trees = [];
+    p.commitWatchers.push((tree) => trees.push(tree));
+    await press(p, named(p, ADD('Milo'), rowBox(p, 'Milo')), 'Milo\'s "Add to a set…"');
+    await chooseRow(p, chooserIn(p, listCard(p)), 'Outdoor', 'WC20');
+    p.commitWatchers.length = 0;
+    const regionWith = (tree) => visibleAll(tree, (x) => x.props.role === 'status' && flat(vtext(x)) === going)[0] || null;
+    const i = trees.findIndex((tr) => regionWith(tr));
+    if (i < 0) wrong.push(`"${going}" (CH422) stands in a status region while the add goes`);
+    else {
+      const prev = i > 0 ? atPlace(trees[i - 1], placeOf(trees[i], regionWith(trees[i]))) : null;
+      const was = prev ? { type: prev.type, role: prev.props.role, text: flat(vtext(prev)) } : null;
+      if (!prev || prev.props.role !== 'status' || flat(vtext(prev)) !== '') wrong.push(`CH422's status region stands empty a render before its words, so a screen reader hears them, as story 3's status lines (non-blocking 5); a render before, its place held ${show(was)}`);
+    }
+    const back = gate.arm();
+    sent.release(null);
+    await calm(p);
+    if (posts(p, 'add').length !== 1) wrong.push(`(sanity) the add goes once; got ${posts(p, 'add').length}`);
+    if (!textHas(listCard(p), going)) wrong.push(`"${going}" (CH422) stands while the add's read-back is out (Departure 3)`);
+    const offs = [named(p, ADD('Coco'), rowBox(p, 'Coco')), named(p, XN('Coco', 'Indoor'), rowBox(p, 'Coco')), worded(p, w.CH10[0], treeCard(p))];
+    if (!offs.every(ariaOff)) wrong.push(`while the read-back is out every change control keeps aria-disabled="true" (Departure 3); got ${show(offs.map((x) => (x ? x.props['aria-disabled'] : 'missing')))}`);
+    back.release(null);
+    await calm(p);
+    if (textHas(listCard(p), going)) wrong.push('(sanity) CH422 goes once the read-back is in');
+  });
+  await withPage({ world: changeWorld(), answers: { 'take-out': hold() }, at: SETS(PETS()) }, async (p) => {
+    needWorkspace(p, 'pets', 'WC20 (an open chooser)');
+    await press(p, named(p, ADD('Coco'), rowBox(p, 'Coco')), 'Coco\'s "Add to a set…"');
+    if (!chooserIn(p, listCard(p))) wrong.push('(sanity) Coco\'s add chooser opens');
+    await press(p, named(p, XN('Rex', 'Indoor'), rowBox(p, 'Rex')), 'Rex\'s × on Indoor');
+    if (posts(p, 'take-out').length !== 1) wrong.push(`(sanity) Rex's dry run goes; got ${posts(p, 'take-out').length}`);
+    if (chooserIn(p, listCard(p))) wrong.push('a chooser open on another row closes when a change starts: one floating thing at a time, and its rows would take presses that do nothing (non-blocking 9)');
+  });
+  await withPage({ world: changeWorld(), at: SETS(PETS()) }, async (p) => {
+    needWorkspace(p, 'pets', 'WC20 (a waiting card)');
+    await press(p, named(p, XN('Rex', 'Indoor'), rowBox(p, 'Rex')), 'Rex\'s × on Indoor');
+    const cardTitle = plain(fill(w.CH426[0], { name: 'Rex', set: 'Indoor' }));
+    if (!textHas(listCard(p), cardTitle)) wrong.push(`(sanity) Rex's take-out asks first: "${cardTitle}"`);
+    await press(p, named(p, ADD('Milo'), rowBox(p, 'Milo')), 'Milo\'s "Add to a set…"');
+    await chooseRow(p, chooserIn(p, listCard(p)), 'Outdoor', 'WC20 (a waiting card)');
+    if (posts(p, 'add').length !== 1) wrong.push('with the card waiting, another row\'s add goes: a card waiting for its reader is no change in flight (Decision 4)');
+    if (textHas(listCard(p), cardTitle)) wrong.push('the card goes when another change starts: one change at a time (pinned as it stands)');
+    if (posts(p, 'take-out').some((c) => c.body && !c.body.dryRun)) wrong.push('the card sends nothing as it goes');
+  });
+  assert(!wrong.length, `WC20 (${ADR} Decisions 4 to 6): ${wrong.join('; ')}`);
+}));
+
+test('WC21 (review round 1: non-blocking 6; ADR Decisions 7 and 8): when the safety switch moves, a control a refusal hid stays hidden until the workspace\'s reads come back', caseOf('WC21', async () => {
+  const w = W();
+  const wrong = [];
+  const gate = elementsGate();
+  await withPage({ world: changeWorld(), answers: { 'take-out': [refusedWith(422, 'firmware-membership'), null], elements: gate.answer }, at: SETS(PETS()), safety: { locked: false, on: false } }, async (p) => {
+    needWorkspace(p, 'pets', 'WC21');
+    await press(p, named(p, XN('Milo', 'Cats'), rowBox(p, 'Milo')), 'Milo\'s × on Cats');
+    if (!panelWith(p, plain(fill(w.CH440[0], { name: 'Milo', set: 'Cats' })))) wrong.push('(sanity) the dry run is refused firmware-membership');
+    if (named(p, XN('Milo', 'Cats'), rowBox(p, 'Milo'))) wrong.push('(sanity) the refusal hides that ×');
+    const back = gate.arm();
+    await p.setSafety({ version: 1 });
+    if (named(p, XN('Milo', 'Cats'), rowBox(p, 'Milo'))) wrong.push('while the reads the switch started are out, the × the refusal hid stays hidden: the page does not yet know whether firmware still holds that membership (non-blocking 6)');
+    back.release(null);
+    await calm(p);
+    if (!named(p, XN('Milo', 'Cats'), rowBox(p, 'Milo'))) wrong.push('once the reads are back with no lock, the × comes back');
+  });
+  assert(!wrong.length, `WC21 (${ADR} Decisions 7 and 8): ${wrong.join('; ')}`);
+}));
+
+test('WC22 (review round 1: non-blocking 7; story 3\'s WP9): a name that holds "**" or a backtick stands as written in the add chooser\'s caption, a refusal\'s panel, the card\'s list and the toast', caseOf('WC22', async () => {
+  const w = W();
+  const wrong = [];
+  const ODD = 'Ti**ny `cat`';
+  const KIT = 'Kit**ten';
+  const world = changeWorld((x) => {
+    const kit = addSet(x, 'pets:Kit**ten', KIT, [S('Cats')]);
+    addElement(x, 'pets:Ti**ny', ODD, [S('Cats'), kit, S('Outdoor')]);
+  });
+  // A template's own marks go; the value goes in as written.
+  const as = (template, values) => Object.entries(values).reduce((t, [k, v]) => t.split(`{${k}}`).join(v), plain(template));
+  await withPage({ world, answers: { add: refusedWith(422, 'no-schema') }, at: setsHref(PETS(), { select: [S('Cats')] }) }, async (p) => {
+    needWorkspace(p, 'pets', 'WC22');
+    if (!rowBox(p, ODD)) { wrong.push(`(sanity) the list has a row named ${ODD}; it lists ${show(listRows(p.env.tree).map((r) => r.name))}`); return; }
+    await press(p, named(p, ADD(ODD), rowBox(p, ODD)), `${ODD}'s "Add to a set…"`);
+    const ch = chooserIn(p, listCard(p));
+    const cap = as(w.CH423[0], { concept: 'pets', name: ODD });
+    if (!ch || !ch.text.includes(cap)) wrong.push(`the add chooser's caption reads "${cap}" (CH423), the name as written; it reads ${show(ch && ch.text)}`);
+    if (ch) await chooseRow(p, ch, ch.names[0], 'WC22');
+    const sentence = as(w.CH449[0], { name: ODD, concept: 'pets' });
+    if (!alertWith(p.env.tree, sentence).alert) wrong.push(`the panel reads "${sentence}" (CH449), the name as written; the alerts read ${show(anyAlert(p))}`);
+    await press(p, named(p, XN(ODD, 'Cats'), rowBox(p, ODD)), `${ODD}'s × on Cats`);
+    const cardTitle = fill(w.CH426[0], { name: ODD, set: 'Cats' });
+    if (!textHas(listCard(p), cardTitle)) wrong.push(`(sanity) the take-out out of Cats asks first: "${cardTitle}"; the list reads ${show(flat(vtext(listCard(p))).slice(0, 240))}`);
+    const items = visibleAll(listCard(p), (x) => x.type === 'li').map((x) => flat(vtext(x)));
+    if (!items.includes(KIT)) wrong.push(`the card lists the set ${KIT} as written; its items read ${show(items)}`);
+    await press(p, worded(p, fill(w.CH430[0], { name: ODD, set: 'Cats' }), listCard(p)), '"Take"');
+    const saved = as(w.CH434[1], { name: ODD, set: 'Cats', sets: KIT });
+    if (!toastTexts(p).includes(saved)) wrong.push(`the toast reads "${saved}" (CH434), each name as written; the toasts read ${show(toastTexts(p))}`);
+  });
+  assert(!wrong.length, `WC22 (${ADR} Decision 6; story 3's WP9): ${wrong.join('; ')}`);
 }));
 
 async function run() {
