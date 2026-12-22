@@ -1,7 +1,7 @@
 # Epic: Give *word* its property nodes
 
 **Created:** 2026-12-22
-**Status:** Active
+**Status:** Done
 **Book:** `engineering-team/audits/word-property-nodes/book.md` (acceptance frame)
 **Source:** the owner, 2026-12-22: "Let's start a child session so we can fix word, first in david.tapestry.ninja, then in staging." Then, of three ways to do it, the small code change: "Plan the code change."
 **Related:** `node-reduction-verdict`. Its tab found the fault, and its story 2 (creating Atoms) needs these property nodes first.

@@ -1,9 +1,9 @@
 # Book of Work: Give *word* its property nodes
 
 **Slug:** word-property-nodes
-**Status:** Open
+**Status:** Closed
 **Opened:** 2026-12-22
-**Closed:** —
+**Closed:** 2026-12-22
 **Gating:** Human-gated. The owner answers every gate.
 
 ## Intent anchor
@@ -32,7 +32,7 @@
 
 ## Provenance
 - **Mode:** Acceptance-frame
-- **Confidence at close:** —
+- **Confidence at close:** high
 
 ## Close artifacts *(filled by `/close-book`)*
 - Build audit: `engineering-team/audits/word-property-nodes/audit.md`
