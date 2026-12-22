@@ -31,6 +31,7 @@ import { FileOAuthStore, assertOAuthStore } from './oauth/store.js';
 import { FileWriteAuditLog, assertWriteAuditLog, writeAuditFileFor } from './oauth/write-audit.js';
 import { createRateLimiter, drainOversizedBody, extractPeerKey, MAX_MCP_BODY_BYTES } from './oauth/limits.js';
 import { mapOperationsToTools } from './mapping.js';
+import { httpAllowedWritesForPhase } from './phases.js';
 import { handleMetadataRequest, protectedResourceMetadataUrl } from './oauth/metadata.js';
 import { createClientRegistry } from './oauth/clients.js';
 import { createConsentManager } from './oauth/consent.js';
@@ -150,8 +151,20 @@ export async function startHttpServer({
     const data = await client.fetchOperations();
     const readOnlyPolicy = { writes: 'off', allowedWrites: new Set(), disallowedInputs: {}, defaults: config.policy.defaults };
     const readCount = mapOperationsToTools(data.operations, readOnlyPolicy).tools.length;
+    const p1Allowed = config.policy.writes === 'phase-1' || config.policy.writes === 'phase-2'
+      ? new Set([...httpAllowedWritesForPhase('phase-1')].filter((op) => config.policy.allowedWrites.has(op)))
+      : new Set();
+    const p1Total = mapOperationsToTools(data.operations, { writes: 'phase-1', allowedWrites: p1Allowed, disallowedInputs: {}, defaults: config.policy.defaults }).tools.length;
     const totalCount = mapOperationsToTools(data.operations, config.policy).tools.length;
-    const counts = { readCount, writeCount: Math.max(0, totalCount - readCount), totalCount };
+    const phase1WriteCount = Math.max(0, p1Total - readCount);
+    const phase2WriteCount = Math.max(0, totalCount - p1Total);
+    const counts = {
+      readCount,
+      writeCount: phase1WriteCount,
+      phase1WriteCount,
+      phase2WriteCount,
+      totalCount,
+    };
     toolCountCache = { counts, at: Date.now() };
     return counts;
   };

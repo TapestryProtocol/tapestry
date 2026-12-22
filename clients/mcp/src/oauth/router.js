@@ -18,7 +18,7 @@ import { isValidPkceChallenge, normalizeResourceUri } from './crypto.js';
 import { renderConsentPage, renderErrorPage, formatCsrfCookie } from './consent.js';
 import { isPrefetchRequest } from './pairing.js';
 import { MAX_OAUTH_BODY_BYTES } from './limits.js';
-import { WRITE_PHASE_1_SCOPE } from './metadata.js';
+import { WRITE_PHASE_1_SCOPE, WRITE_PHASE_2_SCOPE } from './metadata.js';
 
 const BASE_SUPPORTED_SCOPES = ['mcp', 'offline_access'];
 
@@ -100,7 +100,8 @@ export function createOAuthRouter({
   const expectedResource = normalizeResourceUri(canonicalResource);
   const secureCookie = issuer.startsWith('https://');
   const supportedScopes = new Set(BASE_SUPPORTED_SCOPES);
-  if (writesPhase === 'phase-1') supportedScopes.add(WRITE_PHASE_1_SCOPE);
+  if (writesPhase === 'phase-1' || writesPhase === 'phase-2') supportedScopes.add(WRITE_PHASE_1_SCOPE);
+  if (writesPhase === 'phase-2') supportedScopes.add(WRITE_PHASE_2_SCOPE);
 
   function limited(route, key, opts) {
     const r = limiter ? limiter.take(route, key, opts) : { ok: true };
@@ -344,12 +345,17 @@ export function createOAuthRouter({
     try {
       const rawCount = await toolCount();
       counts = typeof rawCount === 'object' && rawCount !== null
-        ? { readCount: Number(rawCount.readCount || 0), writeCount: Number(rawCount.writeCount || 0) }
-        : { readCount: Number(rawCount || 0), writeCount: 0 };
+        ? {
+            readCount: Number(rawCount.readCount || 0),
+            writeCount: Number(rawCount.phase1WriteCount !== undefined ? rawCount.phase1WriteCount : (rawCount.writeCount || 0)),
+            phase2WriteCount: Number(rawCount.phase2WriteCount || 0),
+          }
+        : { readCount: Number(rawCount || 0), writeCount: 0, phase2WriteCount: 0 };
     } catch {
       return errorPage(503, 'The notes server is not answering', 'The Tapestry instance did not list its tools; try again shortly.');
     }
 
+    const offeredWrites = writesPhase === 'phase-2' ? 'phase-2' : (writesPhase === 'phase-1' ? 'phase-1' : 'off');
     let entry;
     try {
       entry = await consent.createPendingRequest({
@@ -364,7 +370,8 @@ export function createOAuthRouter({
         codeChallenge,
         toolCount: counts.readCount,
         writeToolCount: counts.writeCount,
-        offeredWrites: writesPhase === 'phase-1' ? 'phase-1' : 'off',
+        phase2WriteToolCount: counts.phase2WriteCount,
+        offeredWrites,
         instanceOrigin,
       });
     } catch (err) {
@@ -434,9 +441,15 @@ export function createOAuthRouter({
     const verified = consent.verifyApproval(entry, rawBody, body, request.headers.get('authorization'));
     if (!verified.ok) return oauthError(verified.status, verified.error, verified.description);
 
-    const approvedWrites = verified.approvedWrites === 'phase-1' && writesPhase === 'phase-1' ? 'phase-1' : 'off';
-    const finalScopes = entry.scope.split(' ').filter((s) => s && s !== WRITE_PHASE_1_SCOPE);
-    if (approvedWrites === 'phase-1') finalScopes.push(WRITE_PHASE_1_SCOPE);
+    let approvedWrites = 'off';
+    if (verified.approvedWrites === 'phase-2' && writesPhase === 'phase-2') {
+      approvedWrites = 'phase-2';
+    } else if (verified.approvedWrites === 'phase-1' && (writesPhase === 'phase-1' || writesPhase === 'phase-2')) {
+      approvedWrites = 'phase-1';
+    }
+    const finalScopes = entry.scope.split(' ').filter((s) => s && s !== WRITE_PHASE_1_SCOPE && s !== WRITE_PHASE_2_SCOPE);
+    if (approvedWrites === 'phase-1' || approvedWrites === 'phase-2') finalScopes.push(WRITE_PHASE_1_SCOPE);
+    if (approvedWrites === 'phase-2') finalScopes.push(WRITE_PHASE_2_SCOPE);
 
     const code = await tokens.issueAuthorizationCode({
       clientId: entry.clientId,

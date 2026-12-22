@@ -9,12 +9,14 @@ run time. It defines no operations of its own.
   [`mcp-server/0002`](../../engineering-team/decisions/mcp-server/0002-gated-write-phases.md),
   [`mcp-server/0003`](../../engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md),
   [`mcp-server/0006`](../../engineering-team/decisions/mcp-server/0006-browser-pairing-for-http-oauth-consent.md),
-  [`mcp-server/0007`](../../engineering-team/decisions/mcp-server/0007-http-writes-phase-1.md)
+  [`mcp-server/0007`](../../engineering-team/decisions/mcp-server/0007-http-writes-phase-1.md),
+  [`mcp-server/0008`](../../engineering-team/decisions/mcp-server/0008-http-writes-phase-2-gate.md)
   and [`graph-operations-foundation/0006`](../../engineering-team/decisions/graph-operations-foundation/0006-external-cli-made-from-the-operations-list.md).
 - **Stories:** [`mcp-server` #1](../../engineering-team/stories/mcp-server/1-mcp-server-reads.md),
   [#2](../../engineering-team/stories/mcp-server/2-mcp-server-writes.md),
   [#3](../../engineering-team/stories/mcp-server/3-mcp-server-http-oauth.md),
-  [#7](../../engineering-team/stories/mcp-server/7-mcp-server-http-writes-phase-1.md).
+  [#7](../../engineering-team/stories/mcp-server/7-mcp-server-http-writes-phase-1.md),
+  [#8](../../engineering-team/stories/mcp-server/8-mcp-server-http-writes-phase-2-gate.md).
 - **Design handoff:** D14 in [`docs/GRAPH_OPERATIONS_DESIGN_HANDOFF.md`](../../docs/GRAPH_OPERATIONS_DESIGN_HANDOFF.md).
 
 ## Install from a checkout
@@ -70,7 +72,8 @@ agent key the instance's owner has made an admin.
 | `TAPESTRY_SECRET_KEY` | Agent secret key in the environment (`nsec` or hex) |
 | `TAPESTRY_SIGNER` + `TAPESTRY_PUBKEY` | External signer command receiving the unsigned sign-in event on stdin, plus its public key |
 | `TAPESTRY_TIMEOUT` | Request timeout in seconds (default `300`) |
-| `TAPESTRY_MCP_WRITES` | Write phase: `off` (default, reads only), `phase-1`, or `phase-2`. Any other value exits at startup. Over HTTP, `off` is the default, `phase-1` is opt-in (requiring explicit per-grant approval on the consent screen), and `phase-2` exits at startup |
+| `TAPESTRY_MCP_WRITES` | Write phase: `off` (default, reads only), `phase-1`, or `phase-2`. Any other value exits at startup. Over HTTP, `off` is the default, `phase-1` is opt-in (requiring explicit per-grant approval on the consent screen), and `phase-2` requires `TAPESTRY_MCP_HTTP_PHASE_2=on` as well (exits at startup otherwise) |
+| `TAPESTRY_MCP_HTTP_PHASE_2` | Dedicated off-by-default gate for HTTP `phase-2` writes: `off` (default, or unset) or `on` (requires `TAPESTRY_MCP_WRITES=phase-2`; Proposed ADR `mcp-server/0008`) |
 | `TAPESTRY_MCP_WRITE_RATE_LIMIT` | Per-grant writes per minute in HTTP mode (default `30`, whole number ≥ 1) |
 | `TAPESTRY_MCP_WRITE_AUDIT_LOG` | Path to the `0600` append-only HTTP write audit JSONL file (default `<TAPESTRY_MCP_OAUTH_STORE>.writes.jsonl`) |
 | `TAPESTRY_MCP_DEFAULTS` | Generic MCP read defaults (`view=lean` and page `limit=25`): `on` (default, or unset) or `off` to keep each instance's declared defaults. Any other value exits at startup |
@@ -157,7 +160,8 @@ Writes are off by default. Set `TAPESTRY_MCP_WRITES` to enable a named phase (AD
 | `off` (default, or unset) | None (reads only) |
 | `phase-1` (stdio) | `graph create-element`, `graph add-relationship` |
 | `phase-1` (HTTP) | `graph create-element` (without `tolerate`), `graph add-relationship`, `graph create-concept` (requires separate per-grant approval) |
-| `phase-2` (stdio only) | Stdio phase 1 plus `graph update-node`, `graph add-to-concept`, `graph add-property`, `graph update-property` (refused over HTTP) |
+| `phase-2` (stdio) | Stdio phase 1 plus `graph update-node`, `graph add-to-concept`, `graph add-property`, `graph update-property` |
+| `phase-2` (HTTP, requires `TAPESTRY_MCP_HTTP_PHASE_2=on`) | HTTP phase 1 plus `graph update-node` (without `acceptBreaking`), `graph add-to-concept`, `graph add-property`, `graph update-property` (requires separate per-grant approval) |
 
 If an enabled write is absent from the instance's operations list, it is omitted and logged once to stderr. Any call to a tool not offered under the active phase is refused as an MCP error before reaching the instance.
 

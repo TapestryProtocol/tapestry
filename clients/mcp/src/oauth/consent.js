@@ -1,12 +1,12 @@
 /**
- * The consent page and its signature (ADR mcp-server/0003 Decisions 3 and 4; ADR mcp-server/0007).
+ * The consent page and its signature (ADR mcp-server/0003 Decisions 3 and 4; ADRs 0007, 0008).
  *
  * Approval is an HTTP request signed the NIP-98 way: the page posts the authorization request's fields as a JSON body
  * and sends, in `Authorization: Nostr <base64>`, a kind 27235 event whose tags bind it to this server's authorize URL
  * (`u`), to POST (`method`) and to the SHA-256 of that exact body (`payload`). The body carries the request id, a
  * fresh single-use challenge, the client id, the redirect URI, the scope, the resource and (when writing is offered)
- * the explicit `approved_writes` choice (`off` or `phase-1`). The event's content says in plain words what is allowed,
- * so the extension's own prompt shows it, and the server checks it against the exact text for that choice.
+ * the explicit `approved_writes` choice (`off`, `phase-1`, or `phase-2`). The event's content says in plain words what
+ * is allowed, so the extension's own prompt shows it, and the server checks it against the exact text for that choice.
  *
  * Human-facing page text avoids protocol jargon ("nostr", "key", "sign", "grant", "scope", "concept") wherever a
  * plain word exists (ADR mcp-server/0007).
@@ -87,6 +87,7 @@ export function describeGrant({
   issuer,
   toolCount,
   writeToolCount = 0,
+  phase2WriteToolCount = 0,
   challenge,
   writes = 'off',
 }) {
@@ -94,6 +95,14 @@ export function describeGrant({
   const who = cimdHost
     ? `"${safeName}" (name not verified; client document at ${cimdHost})`
     : `"${safeName}" (name not verified)`;
+  if (writes === 'phase-2') {
+    const total = Number(toolCount || 0) + Number(writeToolCount || 0) + Number(phase2WriteToolCount || 0);
+    const tools = `${total} tool${total === 1 ? '' : 's'}`;
+    return `Send access to ${describeRedirect(redirectUri).uri}. `
+      + `Allow ${who} to read your Tapestry notes, add new items, links, and categories, `
+      + `and change existing notes, categories, and their fields at ${instanceOrigin}, through ${tools}`
+      + ` of the assistant bridge at ${issuer}. Request ${String(challenge).slice(0, 8)}.`;
+  }
   if (writes === 'phase-1') {
     const total = Number(toolCount || 0) + Number(writeToolCount || 0);
     const tools = `${total} tool${total === 1 ? '' : 's'}`;
@@ -113,9 +122,11 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
   const loopbackNotice = redirect.loopback
     ? '<p class="warn">This assistant sends you back to an address on this computer. Approve only if you started the assistant here yourself.</p>'
     : '';
-  const offersPhase1 = entry.offeredWrites === 'phase-1';
+  const offersPhase1 = entry.offeredWrites === 'phase-1' || entry.offeredWrites === 'phase-2';
+  const offersPhase2 = entry.offeredWrites === 'phase-2';
   const readCount = Number(entry.toolCount || 0);
   const writeCount = Number(entry.writeToolCount || 0);
+  const phase2WriteCount = Number(entry.phase2WriteToolCount || 0);
   const contentByMode = entry.contentByMode || { off: entry.content };
 
   const baseBody = {
@@ -152,6 +163,15 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
     </div>`
     : '';
 
+  const phase2OptInHtml = offersPhase2
+    ? `<div class="optin optin-change">
+      <label class="optin-label" for="allow-phase-2">
+        <input type="checkbox" id="allow-phase-2" name="allow_phase_2" />
+        <span><strong>Also allow changing existing notes and their fields</strong> (${escapeHtml(phase2WriteCount)} extra tool${phase2WriteCount === 1 ? '' : 's'}). This may change your existing notes and categories. Leave unchecked to keep existing notes untouched.</span>
+      </label>
+    </div>`
+    : '';
+
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -168,6 +188,7 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
     .unverified { color: #b45309; font-weight: 600; }
     .warn { background: #fef3c7; border: 1px solid #f59e0b; padding: 0.75rem; border-radius: 6px; font-size: 0.9rem; }
     .optin { background: #f4f4f5; border: 1px solid #a1a1aa; padding: 0.85rem; border-radius: 6px; margin-top: 1rem; font-size: 0.92rem; }
+    .optin-change { background: #fff7ed; border-color: #fb923c; }
     .optin-label { display: flex; gap: 0.6rem; align-items: flex-start; cursor: pointer; }
     .optin-label input { margin-top: 0.25rem; }
     .err { color: #b91c1c; font-weight: 600; min-height: 1.25rem; margin-top: 0.75rem; }
@@ -193,6 +214,7 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
       <dt>Bridge</dt><dd><code>${escapeHtml(issuer)}</code></dd>
     </dl>
     ${writeOptInHtml}
+    ${phase2OptInHtml}
     ${loopbackNotice}
     <p>Your browser extension will ask you to confirm these words:</p>
     <p><code id="grant-text">${escapeHtml(contentByMode.off)}</code></p>
@@ -209,12 +231,15 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
       const statusEl = document.getElementById('status');
       const approveBtn = document.getElementById('approve-btn');
       const allowWritesEl = document.getElementById('allow-writes');
+      const allowPhase2El = document.getElementById('allow-phase-2');
       const grantTextEl = document.getElementById('grant-text');
       const delayMs = ${APPROVE_BUTTON_DELAY_MS};
       let armTimer = null;
 
       function currentMode() {
-        return allowWritesEl && allowWritesEl.checked ? 'phase-1' : 'off';
+        if (allowPhase2El && allowPhase2El.checked) return 'phase-2';
+        if (allowWritesEl && allowWritesEl.checked) return 'phase-1';
+        return 'off';
       }
 
       function currentContent() {
@@ -250,6 +275,13 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
 
       if (allowWritesEl) {
         allowWritesEl.addEventListener('change', () => {
+          if (!allowWritesEl.checked && allowPhase2El) allowPhase2El.checked = false;
+          grantTextEl.textContent = currentContent();
+        });
+      }
+      if (allowPhase2El) {
+        allowPhase2El.addEventListener('change', () => {
+          if (allowPhase2El.checked && allowWritesEl) allowWritesEl.checked = true;
           grantTextEl.textContent = currentContent();
         });
       }
@@ -357,19 +389,28 @@ export function createConsentManager({ store, allowedPubkeys, issuer, challengeT
     const requestId = randomHex(24);
     const challenge = randomHex(32);
     const csrf = randomHex(24);
-    const offeredWrites = params.offeredWrites === 'phase-1' ? 'phase-1' : 'off';
+    const offeredWrites = params.offeredWrites === 'phase-2'
+      ? 'phase-2'
+      : (params.offeredWrites === 'phase-1' ? 'phase-1' : 'off');
     const writeToolCount = Number(params.writeToolCount || 0);
-    const contentOff = describeGrant({ ...params, writeToolCount: 0, issuer, challenge, writes: 'off' });
-    const contentByMode = offeredWrites === 'phase-1'
-      ? {
-          off: contentOff,
-          'phase-1': describeGrant({ ...params, writeToolCount, issuer, challenge, writes: 'phase-1' }),
-        }
-      : { off: contentOff };
+    const phase2WriteToolCount = Number(params.phase2WriteToolCount || 0);
+    const contentOff = describeGrant({ ...params, writeToolCount: 0, phase2WriteToolCount: 0, issuer, challenge, writes: 'off' });
+    const contentByMode = { off: contentOff };
+    if (offeredWrites === 'phase-1' || offeredWrites === 'phase-2') {
+      contentByMode['phase-1'] = describeGrant({
+        ...params, writeToolCount, phase2WriteToolCount: 0, issuer, challenge, writes: 'phase-1',
+      });
+    }
+    if (offeredWrites === 'phase-2') {
+      contentByMode['phase-2'] = describeGrant({
+        ...params, writeToolCount, phase2WriteToolCount, issuer, challenge, writes: 'phase-2',
+      });
+    }
     const entry = {
       ...params,
       offeredWrites,
       writeToolCount,
+      phase2WriteToolCount,
       requestId,
       challenge,
       csrf,
@@ -434,11 +475,14 @@ export function createConsentManager({ store, allowedPubkeys, issuer, challengeT
     }
 
     const rawApprovedWrites = body.approved_writes === undefined ? 'off' : body.approved_writes;
-    if (rawApprovedWrites !== 'off' && rawApprovedWrites !== 'phase-1') {
-      return refuse('approved_writes must be "off" or "phase-1".');
+    if (rawApprovedWrites !== 'off' && rawApprovedWrites !== 'phase-1' && rawApprovedWrites !== 'phase-2') {
+      return refuse('approved_writes must be "off", "phase-1", or "phase-2".');
     }
-    if (rawApprovedWrites === 'phase-1' && entry.offeredWrites !== 'phase-1') {
+    if (rawApprovedWrites === 'phase-1' && entry.offeredWrites !== 'phase-1' && entry.offeredWrites !== 'phase-2') {
       return refuse('Writing was not offered on this approval page.');
+    }
+    if (rawApprovedWrites === 'phase-2' && entry.offeredWrites !== 'phase-2') {
+      return refuse('Phase 2 writing was not offered on this approval page.');
     }
     const expectedContent = (entry.contentByMode && entry.contentByMode[rawApprovedWrites]) || entry.content;
     if (event.content !== expectedContent) {
