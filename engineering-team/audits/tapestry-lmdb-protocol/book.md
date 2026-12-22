@@ -29,7 +29,7 @@ The bullets restate P-168's story list in drafting, not in the owner's words. Th
 - [ ] **Rebuilds leave only copies alone.** The derive step and the cache operations (Loom A10.36) write and drop rebuildable copies, and never a value that exists nowhere else.
 - [ ] **A concept whose elements aren't Words,** starting with images.
 
-Outside the frame: the research half (the doc's §4, R1 to R6: atoms, value nodes, the reduced state and the `.tsy` file), which is held; where Tapestry Improvement Proposals live (the doc's question 14; Loom A7.1 and A7.2); and shipping to production, which waits for the owner's word.
+Outside the frame: the research half (the doc's §4, R1 to R6: atoms, value nodes, the reduced state and the `.tsy` file), which the owner takes up separately, in the Explorer's "Node reduction" tab (book `node-reduction-verdict`, 2026-12-21); where Tapestry Improvement Proposals live (the doc's question 14; Loom A7.1 and A7.2); and shipping to production, which waits for the owner's word.
 
 ## Epics in this book
 
