@@ -106,9 +106,9 @@ None. The owner answered the draft's three at this gate, 2026-12-21:
 Implementation, 2026-12-21. Judgment calls the ADR and its Amendment 1 leave open.
 
 - **The answer is drawn in the type class `h2` (32 px), its mark above it.** The Explorer keeps six type classes, and the card's headings already use `h4` (20 px), so `h2` is the only one that makes the answer the largest text on the card.
-- **Two concepts with one key share their trees** (ADR Amendment 2, point 2, now says so). If a word belongs to two concepts whose keys are the same, "Every field has a property node" looks for a field under both. On the owner's instance six keys are each held by two concept headers, and no word belongs to both.
+- **Two concepts with one key share their trees** (ADR Amendment 2, point 2, now says so). If a word belongs to two concepts whose keys are the same, "Every field has a property node" looks for a field under both, at every level. On the owner's instance six keys are each held by two concept headers, and no word belongs to both.
 - **The tab treats an answer without `reducible` or `data` as a failed read.** It then shows "Try again", as it does for an answer without `word` or `schemas`.
-- **Review round 1's fixes** follow ADR Amendment 2. Its new words are X286's fourth string and X294.
+- **The review's fixes** (rounds 1 and 2) follow ADR Amendment 2. Its new words are X286's fourth string and X294.
 - **A row's fold is one function in `NodeReductionTab.jsx`.** Rows 3 and 4 fold what they did in step 1, and the rows that name fields fold a list.
 
 ## Linked artifacts

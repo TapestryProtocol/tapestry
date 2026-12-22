@@ -99,3 +99,16 @@ RV18, RV19 and RV20 passed at once: the code already did as they say. Breaking t
 **Green on 2026-12-21, with the fixes:** 22 of 22 and 16 of 16. RV21's last case was changed after the red run. It used forty levels, which without the limit would hang the suite. It now uses sixteen and counts the places the walk looks at, so it fails instead.
 
 **The fixed code was broken 48 ways, one rule at a time,** and the new suite caught each: round 1's 22 ways, fitted to the new code, and 26 for the rules above. An unbroken copy passed. On david.tapestry.ninja's real graph, read-only, the 92 JSON Schemas read as before the fixes: 45 match, 44 differ and 3 have no section.
+
+## Review round 2 (ADR Amendment 2, points 2 and 3 as corrected)
+
+Round 2 found that the rule for lists went too far, and that two concepts with one key shared only the top level of their trees. Two tests hold what it found:
+
+| Finding | Tests |
+|---|---|
+| A field that may be an object or a list was treated as a list | RV23 (new) |
+| A field inside an object that two trees hold was looked for in one of them | RV19 (extended) |
+
+**Red on 2026-12-21, before the fixes:** 19 passed, 4 failed: RV19, RV21, RV22 and RV23. RV21 and RV22 failed only because their direct calls now give `dataRows` a list of trees.
+
+**Green on 2026-12-21, with the fixes:** 23 of 23. Broken 56 ways, one rule at a time, the suite caught each, and an unbroken copy passed. On about 90,000 different random cases, the rules agree with the code from before round 1's fixes wherever no field is a list, and with a plain version written from the ADR where some are. david.tapestry.ninja's 92 JSON Schemas read as before.
