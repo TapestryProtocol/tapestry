@@ -290,3 +290,28 @@ Each was checked against the code, the ADR and the design.
 ## Verdict
 
 **PASS.** Every blocking and should-fix finding is fixed and tested first. The test gaps are pinned. The questions are on the ledger. Finding 13, the read's time on a deployed instance, is carried to the staging smoke test, where this review gets that figure.
+
+## Staging smoke test (2026-12-22, after TapestryProtocol/tapestry#573)
+
+The build PR merged into staging as 47d5e4a44 at 03:30:09Z with every check green (run 50961992030, CF18 included), after staging's safe-to-merge check said safe. Staging hadn't moved since #564 (9aff4d8b6), so no second-lander checks applied. Deploy run 50963635101 succeeded in 1 min 39 s.
+
+- **Tier 1:** stable after 3 polls; Neo4j ready after 4.
+- **Tier 2:** every page and public API answered 200, apart from `get-user-data` on a large follow graph (504), SMOKE_TEST.md's known gotcha. Search returned hits.
+- **Tier 3:**
+  - `/docs` lists `GET /api/tapestry/lifecycle/firmware-edits`, which it didn't before the deploy, and documents `takeRelationships`. Signed out, the read answers 401 ("Sign in as the owner to do this.").
+  - The bundle changed (`index-CnpSBm6J.js` → `index-vNDoXo5r.js`) and holds the new read, `takeRelationships`, `acceptBreaking` and the new classes.
+- **Finding 13, the read's time, as staging's owner in Chrome, three calls each:**
+  - the whole graph: 470, 521 and 468 ms;
+  - one of the owner's own words ("bengal cat"): 450, 435 and 441 ms;
+  - one of firmware's nodes ("word"): 500, 522 and 429 ms.
+  - The first call after the deploy took 1,492 ms.
+  - On the pages, the read sent with a word's page took 1,028 ms and 623 ms.
+  - Staging has no firmware edits (`count 0`, `wouldAdd 0`), so these figures leave out the change-entry scan, which runs only when something is kept (385 ms on david.tapestry.ninja, the ADR's measure).
+  - **Finding 13 is resolved for staging.** An instance with many edits would add that scan.
+- **Tier 4, as the owner:**
+  - A concept page's title row is unchanged.
+  - The owner's own word "superset for the concept of bengal cats" and firmware's "superset for the concept of words" each send the edits read once. Neither shows a restore control, since nothing is edited, and there's no panel.
+  - On "Tapestry for Cat", "Delete Tapestry for Cat…" stands alone in the title row's controls group, the row's last child, at its right end, as before.
+  - No console errors after a reload. The narrow layout wasn't checked in the browser.
+- **Tier 5:** `/api/firmware-safety` reads `{"on":true,"source":"default"}`, so safety stayed on. `lifecycle status` and `describe-node` answer 200.
+- **Not checked live:** the load-bearing cards and the restore itself. Each needs safety off, or a firmware edit made on staging, and neither was done without the owner's word.
