@@ -112,3 +112,16 @@ Round 2 found that the rule for lists went too far, and that two concepts with o
 **Red on 2026-12-21, before the fixes:** 19 passed, 4 failed: RV19, RV21, RV22 and RV23. RV21 and RV22 failed only because their direct calls now give `dataRows` a list of trees.
 
 **Green on 2026-12-21, with the fixes:** 23 of 23. Broken 56 ways, one rule at a time, the suite caught each, and an unbroken copy passed. On about 90,000 different random cases, the rules agree with the code from before round 1's fixes wherever no field is a list, and with a plain version written from the ADR where some are. david.tapestry.ninja's 92 JSON Schemas read as before.
+
+## Review round 3 (ADR Amendment 2, points 2 and 4)
+
+Round 3 passed, with four small points. One test, RV24 (new), holds the two that are about the code and its tests:
+
+| Finding | Test |
+|---|---|
+| A property node that can't be read, held by two trees, counted twice | RV24: `chick` through the operation, and the rules alone |
+| No test had two trees of which only one can't be checked | RV24: a tree that can't be read and one that is too large, each before and after a readable one |
+
+**Red on 2026-12-21, before the fix:** 21 passed, 3 failed: RV21, RV22 and RV24. RV21 and RV22 failed only because a tree now gives the ids of its nodes that can't be read, where it gave their number.
+
+**Green on 2026-12-21, with the fix:** 24 of 24. Of 70 ways to break the rules, one at a time, the suite caught 69. The other changes no answer: it forgets that an earlier section's tree was too large, and any later section that gets that far decides the row by itself. An unbroken copy passed. On about 38,600 different random cases with up to three trees and shared nodes, the outcome, the cause, the fields and the count all matched a plain version. david.tapestry.ninja's 92 JSON Schemas read as before.

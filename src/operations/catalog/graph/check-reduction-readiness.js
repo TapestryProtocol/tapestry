@@ -130,7 +130,7 @@ module.exports = {
                 concept: { type: 'object', nullable: true, required: ['tapestryKey', 'name'], properties: REF, description: 'The concept it stands in; null when there is none, and for a part that no concept holds' },
               },
             },
-            propertyNodes: FIELDS_ROW('Every field has a property node at its place', 'no-node', 'no-node: a field has none; unreadable: a field has none, and a property node that doesn\'t say its field may stand for it; too-large: the word has a field in a property tree with over 1,000 fields, which isn\'t searched', {
+            propertyNodes: FIELDS_ROW('Every field has a property node at its place', 'no-node', 'no-node: a field has none; unreadable: a field has none, and a property node that doesn\'t say its field may stand for it; too-large: a field may have its node in a property tree with over 1,000 fields, which isn\'t searched', {
               unreadable: COUNT('With cause unreadable, how many property nodes don\'t say which field they stand for; else 0'),
             }),
             noLists: FIELDS_ROW('No field is a list', 'lists', 'lists: a field is one'),

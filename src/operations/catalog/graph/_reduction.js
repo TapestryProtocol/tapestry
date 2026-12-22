@@ -15,9 +15,9 @@
  *                              the nodes it is a property of
  *     fieldsUnder(ids)         the fields under those nodes: { fields, others, unreadable, tooLarge }. fields is a Map
  *                              from a field's name to { type, fields, others }, empty below a list; others are the
- *                              further nodes that name a field already taken, { name, type }; unreadable is how many
- *                              property nodes can't say which field they stand for. tooLarge is true when they stand in
- *                              over MAX_PROPERTIES places, and the rest then says nothing
+ *                              further nodes that name a field already taken, { name, type }; unreadable is a Set of
+ *                              the ids of the property nodes that can't say which field they stand for. tooLarge is
+ *                              true when they stand in over MAX_PROPERTIES places, and the rest then says nothing
  *   treeRow(joined)            "It has a property tree", from the primary properties joined to one JSON Schema node
  *   matchRow({ blockedBy, jsonSchema, key, tree })  "Its property tree and it match", for the concept's key; tree()
  *                              is fieldsUnder's answer, asked only when the row runs
@@ -118,7 +118,7 @@ function forestOf(rows, storedOf) {
       return { fields, others };
     };
     const tree = at(ids, ids, 1);
-    return places > MAX_PROPERTIES ? { ...NOTHING, unreadable: 0, tooLarge: true } : { ...tree, unreadable: unreadable.size, tooLarge: false };
+    return places > MAX_PROPERTIES ? { ...NOTHING, unreadable: new Set(), tooLarge: true } : { ...tree, unreadable, tooLarge: false };
   }
 
   return { primariesOf: (concept) => inOrder([...(primaries.get(concept) || new Map()).values()]), fieldsUnder };
@@ -172,7 +172,7 @@ function matchRow({ blockedBy, jsonSchema, key, tree }) {
   if (!isObject(section)) return row('fails', 'no-section');
   const its = tree();
   if (its.tooLarge) return row('unchecked', 'too-large');
-  if (its.unreadable) return row('unchecked', 'unreadable', { unreadable: its.unreadable });
+  if (its.unreadable.size) return row('unchecked', 'unreadable', { unreadable: its.unreadable.size });
   const differences = differencesOf(section, its, key).sort((a, b) => byCode(a.path, b.path));
   return differences.length ? row('fails', 'differs', { differences }) : row('passes', null);
 }
@@ -222,25 +222,25 @@ function dataRows(json, treesOf) {
     return out;
   };
   const missing = [];
-  let unreadable = 0;
+  const unreadable = new Set();
   let tooLarge = false;
   for (const [section, value] of Object.entries(data)) {
     const trees = treesOf(section);
     const fields = trees.length ? unplaced(section, value, trees) : [section];
     if (!fields.length) continue;
-    const unread = trees.reduce((n, t) => n + t.unreadable, 0);
+    const unread = trees.flatMap((t) => [...t.unreadable]);
     const large = trees.some((t) => t.tooLarge);
     // One of the nodes that can't be read, or that the walk stopped before, may stand for the field, so this section
-    // can't tell (Amendment 1, point 3; Amendment 2, point 4).
-    unreadable += unread;
+    // can't tell (Amendment 1, point 3; Amendment 2, point 4). A node that several trees hold counts once.
+    for (const id of unread) unreadable.add(id);
     tooLarge = tooLarge || large;
-    if (!unread && !large) for (const f of fields) missing.push(f);
+    if (!unread.length && !large) for (const f of fields) missing.push(f);
   }
 
   const naming = (fields, cause) => (fields.length ? { outcome: 'fails', cause, fields: fields.sort(byCode) } : { outcome: 'passes', cause: null, fields: [] });
   return {
-    propertyNodes: !missing.length && (unreadable || tooLarge)
-      ? { outcome: 'unchecked', cause: unreadable ? 'unreadable' : 'too-large', fields: [], unreadable }
+    propertyNodes: !missing.length && (unreadable.size || tooLarge)
+      ? { outcome: 'unchecked', cause: unreadable.size ? 'unreadable' : 'too-large', fields: [], unreadable: unreadable.size }
       : { ...naming(missing, 'no-node'), unreadable: 0 },
     noLists: naming(lists, 'lists'),
     keyLengths: naming(long, 'too-long'),
