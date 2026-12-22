@@ -42,7 +42,8 @@ import { useTrailLinks } from './useTrail';
  * words from the refusal's `fields`, the values the form opened with and those the save sent. No role alert and no red.
  * Its title takes focus. "Change the {field} anyway" (CH346, or CH354's second string) sends the last body again with
  * acceptBreaking: true; "Keep editing" (CH347) and Esc close it, keep what was typed, and put focus on the input of the
- * first field the refusal names (Name for the slug, which follows it).
+ * first field the refusal names (Name for the slug, which follows it). Any change to the form closes it too, so the
+ * card never stands over a body the form no longer holds (review round 1, finding 1).
  */
 
 const DESCRIBE = '/api/tapestry/graph/describe-concept';
@@ -206,7 +207,11 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
     setFocusOn({ field: refs.current[field] ? field : firstField });
   };
   const retry = () => { if (last.current) send(last.current); };
+  // Any change to the form closes the load-bearing card, so the next Save sends what the form holds and asks again
+  // (story AC-4; guide decision 72; review round 1, finding 1). Focus stays where the reader typed.
+  const closeLoadBearing = () => { if (lb) setAnswerShown(null); };
   const setValue = (field, v, label) => {
+    closeLoadBearing();
     setEdits((e) => ({ ...e, [field]: v }));
     if (label !== undefined) setChosen((c) => ({ ...c, [field]: label }));
   };
@@ -290,7 +295,7 @@ export default function EditWordFields({ nodeKey, seen, name: pageName, answer, 
             value={name}
             disabled={sending}
             autoComplete="off"
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => { closeLoadBearing(); setName(e.target.value); }}
             ref={(n) => { refs.current.name = n; }}
             {...(lined ? { 'aria-invalid': 'true', 'aria-describedby': linesId } : {})}
           />

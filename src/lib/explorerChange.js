@@ -2006,15 +2006,16 @@ function loadBearingEdit(answer, ctx, WORDS) {
 
 /**
  * lifecycle firmware-edits' answer, for one word's page (ADR § 5c; Amendment 1, item 1): its node item, and the
- * relationship items into it, sorted. A missing membership whose set belongs to a concept the word is still in
- * (`from.concept` among conceptKeys) is a move, undone by moving back; any other missing one, and one whose properties
- * differ, is a relationship the restore takes. Items into another node, or out of this one, are left out.
+ * relationship items into it, sorted. A missing membership (HAS_ELEMENT) whose set belongs to a concept the word is
+ * still in (`from.concept` among conceptKeys) is a move, undone by moving back; any other missing one, a set link
+ * among them, which move-element cannot make (review round 1, finding 3), and one whose properties differ, is a
+ * relationship the restore takes. Items into another node, or out of this one, are left out.
  */
 function firmwareEdits(edits, nodeKey, conceptKeys) {
   const items = isObject(edits) && Array.isArray(edits.first) ? edits.first.filter(isObject) : [];
   const keys = new Set(Array.isArray(conceptKeys) ? conceptKeys : []);
   const into = items.filter((x) => x.kind === 'relationship' && isObject(x.from) && isObject(x.to) && x.to.tapestryKey === nodeKey);
-  const moved = (r) => r.differs === 'missing' && isObject(r.from.concept) && keys.has(r.from.concept.tapestryKey);
+  const moved = (r) => r.type === 'HAS_ELEMENT' && r.differs === 'missing' && isObject(r.from.concept) && keys.has(r.from.concept.tapestryKey);
   return {
     node: items.find((x) => x.kind === 'node' && x.tapestryKey === nodeKey) || null,
     relationships: into.filter((r) => !moved(r) && (r.differs === 'missing' || r.differs === 'properties')),

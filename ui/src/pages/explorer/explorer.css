@@ -4111,17 +4111,12 @@
 }
 
 /* firmware-safety-switch #4: the restore and the move back (ADR firmware-safety-switch/0004) */
-/* "Restore firmware's version…" stands at the right end of a word's title row, before "Delete {name}…", which then
-   follows it 8 px on, as a concept's two title controls do; under 1024 px each stands under the title at its left edge.
-   The restore's card takes the confirm card's classes. CH355 stands under its concept's line, 4 px under the line's
-   text and no wider than prose, as CH241 does, and "Move it back" follows on its line, its words in line with the
-   sentence's. Tokens only, no new colour, no motion. */
-.explorer .explorer-title-row > .explorer-restore-control {
-  margin-inline-start: auto;
-}
-.explorer .explorer-title-row > .explorer-restore-control + .explorer-delete-control {
-  margin-inline-start: calc(-1 * var(--space-2));
-}
+/* "Restore firmware's version…" stands at the right end of a word's title row, before "Delete {name}…": the two stand
+   together in .explorer-title-controls, as a concept's two title controls do, so under 1024 px they share one row under
+   the title at its left edge and wrap (review round 1, finding 18). The restore's card takes the confirm card's
+   classes. CH355 stands under its concept's line, 4 px under the line's text and no wider than prose, as CH241 does,
+   and "Move it back" follows on its line, its words in line with the sentence's. Tokens only, no new colour, no
+   motion. */
 .explorer .explorer-move-back {
   flex: 1 1 100%;
   max-width: var(--container-prose);
@@ -4129,9 +4124,4 @@
 }
 .explorer .explorer-move-back > .explorer-text-control {
   padding-inline: 0;
-}
-@media (max-width: 1023px) {
-  .explorer .explorer-title-row > .explorer-restore-control {
-    margin-inline-start: calc(-1 * var(--space-2));
-  }
 }

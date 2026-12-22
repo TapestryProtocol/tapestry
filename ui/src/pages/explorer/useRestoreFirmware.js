@@ -12,12 +12,14 @@ import useChange from './useChange';
  * the restore's. The control shows for the owner when restoreShown says so, with safety on or off.
  *
  * Pressing the control opens the confirm card under the title row (restoreCard's words), and closes the delete card
- * (`closeDelete`); `close` is for the delete control, so the two never stand together. "Restore {name}" sends
+ * (`closeDelete`); `close` is for the delete control, so the two never stand together. While the delete is out its
+ * card cannot close: closeDelete answers false and the press does nothing. "Restore {name}" sends
  * lifecycle seed-firmware with restoreInputs through useChange. Restored: the card closes, the toast reads CH353 with
  * "Close" alone, the page reads the word again (`refreshWord`, and with it the edits read), and focus goes to the page's
  * title, `pageTitleRef`, which takes it (titleTakesFocus). Refused or not reached: ChangeFailure stands in the card's
  * place, titled CH43 (restoreOutcome: CH52 with "Try again", which sends the same body, or CH54 with the code). A 401
- * or a 403 goes to the gate. Esc and "Keep this version" close the card and put focus back on the control.
+ * or a 403 goes to the gate. Esc and "Keep this version" close the card and put focus back on the control. Restored
+ * once the page has gone, the toast still shows where the reader is, without the read and the focus move.
  *
  * It returns what the head draws: { shown, open, press, keep, close, confirm, retry, phase, failure, card, titleRef,
  * controlRef, placeRef, titleTakesFocus }. phase is confirm, sending or failed.
@@ -74,7 +76,8 @@ export default function useRestoreFirmware({ nodeKey, data, role, name, edits, o
   }, [close]);
   const press = () => {
     if (open) { keep(); return; }
-    if (closeDelete) closeDelete();
+    // A delete card that cannot close (its delete is out) keeps the restore's closed.
+    if (closeDelete && closeDelete() === false) return;
     openNow.current = true;
     setOpen(true);
     setFailure(null);
@@ -88,9 +91,15 @@ export default function useRestoreFirmware({ nodeKey, data, role, name, edits, o
     setFailure(null);
     toPhase('sending');
     const a = await sendSeed(body);
-    if (a === null || !mounted.current) return;
-    toPhase('confirm');
+    if (a === null) return;
     const o = restoreOutcome(a);
+    // Once the page has gone, a restore's toast still shows where the reader is, with no focus move and no read, as a
+    // delete's does (useConfirmDelete); any other answer is dropped (review round 1, finding 5).
+    if (!mounted.current) {
+      if (o.kind === 'restored') show({ template: WORDS.CH353[0], name, closeLabel: fill(WORDS.CH353[1], { name }) });
+      return;
+    }
+    toPhase('confirm');
     if (o.kind === 'gate') { onReadStatus(o.status); return; }
     if (o.kind === 'restored') {
       openNow.current = false;

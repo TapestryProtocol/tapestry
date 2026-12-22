@@ -138,11 +138,12 @@ The story, then the ADR (which picks the membership's way back), then a small de
 *The server*
 - **`from.concept` comes from seed-firmware's plan**, not from a graph query: a set or superset maps to its own concept's header, never `set`, and any other node to `null`. This keeps the reinstall's read at the one query story 1 pins (FE19).
 - **With `node`, the read lists every matching item.** `more` is 0 and `first` is ignored.
-- **A `takeRelationships` ref naming a relationship firmware makes through a claim** (a `b` tag) is accepted and changes nothing; only the others are brought back in line.
+- **A `takeRelationships` ref naming a relationship firmware makes through a claim** (a `b` tag) is refused `not-firmware`, as any ref is whose ends aren't both firmware's: a claim's far end is another assistant's header. The claim comes back with its node's tags, through `take`. The edits read keeps claims apart from the relationships it lists, so the Explorer never sends one. (Corrected in review round 1: this line said such a ref was accepted; TR6 pins the refusal.)
 - **Three files outside the ADR's list changed:** `refusal.js`, which passes `loadBearing` and `fields` through to the answer; `_removal.js`, which puts `loadBearing` on would-delete and deleted; and `openapi.js`, which documents both in /docs. The agents' docs name `lifecycle firmware-edits` and leave the load-bearing facts to /docs and the catalog doc.
 
 *The load-bearing cards*
-- **The delete accepts for any `loadBearing`** the dry run names; the block shows only for the four cases the words cover.
+- **The delete accepts only for a `loadBearing` the card words** (changed in review round 1, finding 4): a case the words don't cover shows no block and CH59, and the delete meets the refusal (CH54 with its code).
+- **Typing in the form closes the load-bearing card** (review round 1, finding 1), so the next Save sends what the form holds and asks again. "Save anyway"'s problem lines (story 20) are left as they were: they stay while the reader edits, and "Save anyway" resends the last body. That older behaviour has its own ledger row, `2026-12-22-save-anyway-sends-the-older-body`.
 - **The edit card carries the confirm card's class but isn't the `Card` component**, whose inline radius and shadow CSS can't change; its own rules draw the wireframe's inset box (state 13).
 - **The edit card's old values** are the section as the form opened; its new ones are the body last sent, and a slug's new value is the one the form derives from the sent name.
 - **Esc in the edit card** acts as "Keep editing", as the design guide's keyboard section has it.
@@ -153,8 +154,10 @@ The story, then the ADR (which picks the membership's way back), then a small de
 - **WordConcepts takes a second prop, `refreshEdits`**, beside `firmwareEdits`: a move doesn't read the page again, so it reads the edits again itself. MoveElement takes one new prop, `initial`, the set chosen as the card opens; WordOverview passes the two props through.
 - **The edits read follows every page read that answers**, so a save, a restore, an add, a take-out and a switch change each send it once.
 - **CH355 stands before CH241** on the last concept's line; on any other line it stands after "Remove {name} from {concept}", which stays at the line's right end.
-- **The restore card opened over the delete card** closes it through its own Keep, so focus passes "Delete {name}…" and lands on the restore card's title in the same render.
+- **The restore card opened over the delete card** closes it through its own Keep, so focus passes "Delete {name}…" and lands on the restore card's title in the same render. While the delete is sending, its card can't close, so the press does nothing (review round 1, finding 2).
+- **A word's title controls stand in one group** (`explorer-title-controls`, as a concept's do) whenever either shows (review round 1, finding 18), so under 1024 px they share a row under the title, and neither changes parent, which would drop focus held on it, when the other comes or goes. The row-child rules for a lone "Delete {name}…" (`explorer.css`, the two `.explorer-title-row > .explorer-delete-control` rules) now match nothing on a word's page; a CSS case pins the first, so both stay.
 - **A delete opened while a restore is out** closes the restore card. A failure then shows no panel; a success still shows its toast and reads the page again.
+- **A restore answered after the reader left the page** shows CH353's toast where the reader is, with no focus move and no read, as a delete's does (review round 1, finding 5).
 - **A 401 or 403 on the edits read** goes to no gate, as decision 76 has it.
 
 ## Linked artifacts

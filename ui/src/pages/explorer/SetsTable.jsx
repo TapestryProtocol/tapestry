@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords } from '@tapestry/explorerConcept';
-import { canChange, setBlockedLines, setChoices, setDeleteRows, setOutcome, setPlaces, strayRows } from '@tapestry/explorerChange';
+import { canChange, loadBearingBlock, setBlockedLines, setChoices, setDeleteRows, setOutcome, setPlaces, strayRows } from '@tapestry/explorerChange';
 import { LOCK_CODES } from '@tapestry/explorerSafety';
 import { Card } from './ds/Card';
 import ConfirmDelete, { DeleteControl } from './ConfirmDelete';
@@ -126,8 +126,9 @@ export default function SetsTable() {
   const [held, setHeld] = useState(null);
   const run = useRef(0);
   const last = useRef(null);
-  // Whether the dry run the card lists named loadBearing: the delete then accepts (story firmware-safety-switch #4; ADR
-  // firmware-safety-switch/0004 § 1a). Every dry run accepts, since it writes nothing.
+  // Whether the dry run the card lists named a loadBearing case the card words: the delete then accepts (story
+  // firmware-safety-switch #4; ADR firmware-safety-switch/0004 § 1a). A case with no words meets the refusal, CH54
+  // with its code (review round 1, finding 4). Every dry run accepts, since it writes nothing.
   const breaking = useRef(false);
   const dryOut = useRef(null);
   const mounted = useRef(true);
@@ -152,7 +153,7 @@ export default function SetsTable() {
     if (o.kind === 'gate') { onReadStatus(o.status); return; }
     if (o.kind === 'deleted' || o.kind === 'gone') { deleted(row, o); return; }
     if (o.kind === 'confirm') {
-      breaking.current = !!o.data && typeof o.data.loadBearing === 'string' && o.data.loadBearing !== '';
+      breaking.current = !!o.data && loadBearingBlock(o.data.loadBearing, {}, WORDS) !== null;
       setOutcomeState(o);
       setPhase('confirm');
       return;

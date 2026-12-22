@@ -100,8 +100,15 @@ function Head({ data, fail, seen, onChooseSeen, del = null, restore = null }) {
         <div className="explorer-title-row">
           <h1 className="h2" ref={del ? del.pageTitleRef : undefined} tabIndex={(del && del.titleTakesFocus) || (restore && restore.titleTakesFocus) ? -1 : undefined}>{named(data.node && data.node.name)}</h1>
           {concepts.length > 1 && <SeenFromSwitch concepts={concepts} seen={seen} onChoose={onChooseSeen} />}
-          {restore && restore.shown ? <RestoreControl open={restore.open} onPress={restore.press} controlRef={restore.controlRef} /> : null}
-          {del && del.shown ? <DeleteControl name={name} open={del.open} onPress={del.press} controlRef={del.controlRef} /> : null}
+          {(restore && restore.shown) || (del && del.shown) ? (
+            // The restore and "Delete {name}…" stand together, as a concept's title controls do, so under 1024 px they
+            // share one row under the title and wrap (FirmwareSafety.dc.html's .fs-ctls; review round 1, finding 18).
+            // The group stands whenever either does, so neither control changes parent when the other comes or goes.
+            <div className="explorer-title-controls">
+              {restore && restore.shown ? <RestoreControl open={restore.open} onPress={restore.press} controlRef={restore.controlRef} /> : null}
+              {del && del.shown ? <DeleteControl name={name} open={del.open} onPress={del.press} controlRef={del.controlRef} /> : null}
+            </div>
+          ) : null}
         </div>
         <p className="body-small explorer-sentence">{sentenceValue}</p>
         {concepts.length === 1 && (
@@ -151,13 +158,20 @@ function Head({ data, fail, seen, onChooseSeen, del = null, restore = null }) {
 
 // A word's head changes (story firmware-safety-switch #4): the delete (useDeleteWord), the edits read and the restore. The
 // restore card closes the delete card as it opens, and the delete control (in the title row, or the last concept's in
-// the card "Concepts {name} is an element of") closes the restore card, so the two never stand together.
+// the card "Concepts {name} is an element of") closes the restore card, so the two never stand together. While the
+// delete is out its card cannot close, so closeDelete answers false and the restore's press does nothing (review round
+// 1, finding 2).
 function useWordHead({ nodeKey, data, role, name, onReadStatus, refreshWord }) {
   const del = useDeleteWord({ nodeKey, data, role, name, onReadStatus });
   const edits = useFirmwareEdits({ nodeKey, data, role });
   const restore = useRestoreFirmware({
     nodeKey, data, role, name, edits: edits.answer, onReadStatus, refreshWord, pageTitleRef: del.pageTitleRef,
-    closeDelete: () => { if (del.open) del.keep(); },
+    closeDelete: () => {
+      if (!del.open) return true;
+      if (del.phase === 'sending') return false;
+      del.keep();
+      return true;
+    },
   });
   const pressDelete = (from) => { restore.close(); del.press(from); };
   return { del: { ...del, press: pressDelete }, restore, edits };
