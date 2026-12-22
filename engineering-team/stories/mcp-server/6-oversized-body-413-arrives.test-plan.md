@@ -53,7 +53,20 @@ Each was tried on 2026-12-22 against a scratch `drainOversizedBody` wired into `
 | `next` also called when the client goes away | L6 fails: the abandoned request reached the adapter. |
 | Every POST drained, under the cap too | L6 fails: the POST at the cap didn't go straight through. |
 
-A build with no guard against a second call is caught only when nothing else clears its timer. The helper's own close handling does that once the answer has gone, so that build behaves correctly.
+**Round 2's builds** (review round 2, R2-N1 to R2-N3), tried on 2026-12-22 by `tmp/mcp-l2/mutants-r2.js` against the committed helper, each restored after its run, in a copy of the suite cut to L6 and L7 (`tmp/mcp-l2/mutants-r2.log`):
+
+| Build | Result |
+|---|---|
+| No pause at either limit (round 1's helper) | L6 and L7 fail: `req.readableFlowing` was true when the adapter got the request. With those two checks taken out, L7 still fails on the bytes read at the close: 8.9 to 10.2 MiB in 3 of 3 runs (`mutants-r2-noflag.log`). |
+| Ceiling 512 KiB high | L7 fails: 8,945,663 bytes read when the request was handed on. |
+| Ceiling one byte low (`>=`) | L7 fails: the 8 MiB body reached the adapter before it had all arrived. |
+| No guard and no pause | L6 and L7 fail on the pause. With the pause and close checks taken out, the body of 8 MiB + 64 KiB reached the adapter twice, and its second answer crashed the test process with `ERR_HTTP_HEADERS_SENT` (`mutant-noguard-nopause-justover.log`). |
+| No guard, with the pause | Passes. A paused stream never emits `end`, so nothing can hand the request on twice; the guard is the second line. |
+| Pause, then resume straight after handing on | Passes, 3 of 3. The connection closes so soon after the 413 that little more is read. Not caught. |
+
+**R2-B1, the GET and HEAD's socket.** `tmp/mcp-l2/l6-get-head-loop.mjs` loops L6's last block as committed, 120 times, against the committed helper (`l6-get-head-loop.log`). With the socket's error listener: 0 uncaught errors, and 129 resets that the listener caught. Without it, the control: 12 uncaught `EPIPE`, each of which would have ended the suite. All 240 answers were 200 both ways.
+
+The guard against a second call matters again once the pause is gone. Round 1's note here said a build without it behaves correctly, but that stopped being true with the ceiling (R2-N1): the row above shows such a build.
 
 ## Test infrastructure
 
