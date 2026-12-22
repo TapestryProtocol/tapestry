@@ -47,8 +47,8 @@ drive. `vis-network` is in `ui/package.json` for the older pages, and the Explor
 4. **Other concepts** stand on the right: above, the supersets and sets of other concepts that hold this superset; beside
    the superset, the fields of other concepts it supplies values for (ENUMERATES). A superset that supplies values for this
    concept's own field stands left of that field.
-5. **Limits.** 48 elements a set, 400 in all, 150 sets, 8 on each side of the right. Each group that is cut has a link with
-   the number left out.
+5. **Limits.** 48 elements a set, 400 in all, 150 sets, 8 on each side of the right. When 400 is too few, the sets
+   share them out evenly. Each group that is cut has a link with the number left out.
 6. **`ConceptGraphical.jsx`** holds the reads, the selection, the dragged places and the zoom; `ConceptGraphCanvas.jsx`
    draws; `explorer-graphical.css` holds the node colors as custom properties on the view, in Light and Dark. The
    reads for sets, elements and links are `useWorkspaceReads`, as they are.

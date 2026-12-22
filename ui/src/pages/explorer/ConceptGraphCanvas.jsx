@@ -1,6 +1,6 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fitView, labelOf, linePoints, openingView, sizeOf } from '@tapestry/explorerConceptGraph';
+import { fitView, groundOf, labelOf, linePoints, openingView, seenWidth, sizeOf } from '@tapestry/explorerConceptGraph';
 
 /**
  * The drawing of a concept's tab "Graphical View" (story concept-graphical-view #1; ADR concept-graphical-view/0001
@@ -17,13 +17,18 @@ import { fitView, labelOf, linePoints, openingView, sizeOf } from '@tapestry/exp
  *   onControls  takes { zoom(by), fit() }, what the page's controls call, and null when the drawing goes
  */
 
-const ROOM = 240;        // px of the layout round the drawing, to drag a node into
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 2;
 const DRAG_FROM = 4;     // px the pointer moves before a press is a drag
 const HEAD = 7;
 
 const pathOf = (points) => points.map((p, i) => `${i ? 'L' : 'M'} ${Math.round(p[0] * 10) / 10} ${Math.round(p[1] * 10) / 10}`).join(' ');
+
+/** A name that may break after a dot, a slash or an underscore, so that a long address breaks between its parts. */
+function breaking(name) {
+  const parts = String(name).replace(/([./_])(?=[^\s./_])/g, '$1\n').split('\n');
+  return parts.length === 1 ? name : parts.map((part, i) => <Fragment key={i}>{i ? <wbr /> : null}{part}</Fragment>);
+}
 
 /** The line's head: a triangle at its end, along its last stretch. */
 function headOf(points) {
@@ -54,7 +59,7 @@ const Node = memo(function Node({ node, x, y, label, name, pressed, near, drag, 
   const top = l.above ? y - h / 2 - l.gap - l.h : y - h / 2;
   const style = { left: `${x - wide / 2}px`, top: `${top}px`, width: `${wide}px`, gap: `${l.gap}px` };
   const shape = <span className="explorer-whole-shape" data-shape-of={node.kind} style={{ width: `${w}px`, height: `${h}px` }} />;
-  const words = <span className="explorer-whole-name" style={{ height: `${l.h}px` }}><span>{label}</span></span>;
+  const words = <span className="explorer-whole-name" style={{ height: `${l.h}px` }}><span>{breaking(label)}</span></span>;
   if (node.kind === 'empty') return <div className="explorer-whole-place" data-kind="empty" style={style}>{shape}{words}</div>;
   return (
     <button
@@ -86,7 +91,15 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
   useLayoutEffect(() => {
     const el = boxRef.current;
     if (!el) return undefined;
-    const measure = () => setBox((b) => (b && b.w === el.clientWidth && b.h === el.clientHeight ? b : { w: el.clientWidth || 1, h: el.clientHeight || 1 }));
+    // w is the width on screen, which a narrow window cuts short; full is the box's own.
+    const measure = () => {
+      const page = document.documentElement;
+      const full = el.clientWidth || 1;
+      const left = el.getBoundingClientRect().left + (window.scrollX || 0);
+      const w = page ? seenWidth({ width: full, left, window: page.clientWidth }) : full;
+      const h = el.clientHeight || 1;
+      setBox((b) => (b && b.w === w && b.h === h && b.full === full ? b : { w, h, full }));
+    };
     measure();
     if (typeof ResizeObserver === 'undefined') return undefined;
     const seen = new ResizeObserver(measure);
@@ -96,13 +109,8 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
 
   const view = useMemo(() => mine || (box ? openingView(layout, box) : null), [mine, layout, box]);
 
-  // The host holds the drawing with room round it, and is never smaller than the box.
   const zoom = view ? view.zoom : 1;
-  const b = layout.bounds;
-  const width = Math.max(b.w + ROOM * 2, box ? box.w / zoom : 0);
-  const height = Math.max(b.h + ROOM * 2, box ? box.h / zoom : 0);
-  const x0 = b.x - (width - b.w) / 2;
-  const y0 = b.y - (height - b.h) / 2;
+  const { x: x0, y: y0, w: width, h: height } = groundOf(layout, box || { w: 1, h: 1 }, zoom);
 
   // A new view sets the scroll. When only the host changed size, as when the preview panel opens, the same point stays.
   const drawn = useRef(null);

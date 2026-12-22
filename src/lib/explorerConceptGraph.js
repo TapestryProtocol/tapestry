@@ -25,6 +25,8 @@
  *       them, else a line between where they stand now
  *   openingView(layout, box) → { zoom, x, y, whole }, fitView(layout, box) → { zoom, x, y }: a scale, and the point of
  *       the layout at the box's top left corner
+ *   seenWidth({ width, left, window }) → how much of a box's width is on screen
+ *   groundOf(layout, box, zoom) → { x, y, w, h }: the ground the drawing stands and scrolls on
  *   sizeOf(kind), shapeOf(kind), shapeBox(node, place), labelOf(kind), nodeBox(node, place), kindsDrawn(graph)
  *   GRAPHICAL_WORDS the view's own strings, until the words file has them (ledger row
  *       2026-12-22-graphical-view-words-await-design)
@@ -65,11 +67,11 @@ const MAX_SIDE = 8;
 const LOOK = {
   header: { shape: 'square', w: 52, h: 52, label: { w: 220, h: 40, above: true, gap: 16 } },
   superset: { shape: 'round', w: 36, h: 36, label: { w: 150, h: 32, gap: 4 } },
-  schema: { shape: 'diamond', w: 34, h: 34, label: { w: 150, h: 32, gap: 4 } },
+  schema: { shape: 'diamond', w: 34, h: 34, label: { w: 176, h: 32, gap: 4 } },
   empty: { shape: 'diamond', w: 34, h: 34, label: { w: 150, h: 32, gap: 4 } },
   primary: { shape: 'rectangle', w: 48, h: 24, label: { w: 160, h: 32, gap: 4 } },
   property: { shape: 'rectangle', w: 36, h: 18, label: { w: 160, h: 16, gap: 4 } },
-  set: { shape: 'round', w: 24, h: 24, label: { w: 120, h: 32, gap: 4 } },
+  set: { shape: 'round', w: 24, h: 24, label: { w: 150, h: 32, gap: 4 } },
   element: { shape: 'round', w: 16, h: 16, label: { w: 120, h: 32, gap: 4 } },
   concept: { shape: 'square', w: 24, h: 24, label: { w: 120, h: 32, gap: 4 } },
   more: { shape: 'words', w: 120, h: 44, label: null },
@@ -82,6 +84,14 @@ const isKey = (k) => typeof k === 'string' && k !== '' && k !== '{}';
 const list = (x) => (Array.isArray(x) ? x : []);
 const nameOf = (x) => (x && typeof x.name === 'string' && x.name.trim() !== '' ? x.name : null);
 const HEADER_ADDRESS = /^39998:/; // a concept header's event kind (AGENTS.md §5)
+
+/** How many elements each group draws so that the view stops at MAX_ELEMENTS: each up to `each`, and `over` groups one more. */
+function shareOf(sizes) {
+  const drawn = (cap) => sizes.reduce((n, size) => n + Math.min(size, cap), 0);
+  let each = MAX_IN_SET;
+  while (each > 0 && drawn(each) > MAX_ELEMENTS) each -= 1;
+  return { each, over: MAX_ELEMENTS - drawn(each) };
+}
 
 function buildConceptGraph({ conceptKey, conceptName = null, coreNodes, sets, links, elements, properties, supplies }) {
   const nodes = new Map();
@@ -205,9 +215,13 @@ function buildConceptGraph({ conceptKey, conceptName = null, coreNodes, sets, li
   }
   let drawnElements = [...seen].filter((k) => nodes.has(k)).length;
   let grid = 0;
+  const { each, over } = shareOf(order.map((at) => (homes.get(at) || []).length));
+  let spare = over;
   for (const at of order) {
     const all = homes.get(at) || [];
-    const shown = all.slice(0, Math.min(MAX_IN_SET, MAX_ELEMENTS - grid));
+    const extra = all.length > each && spare > 0 && each < MAX_IN_SET ? 1 : 0;
+    spare -= extra;
+    const shown = all.slice(0, each + extra);
     grid += shown.length;
     for (const { row, holders, home } of shown) {
       add(row.tapestryKey, HEADER_ADDRESS.test(String(row.address || '')) ? 'concept' : 'element', nameOf(row), 'down', row);
@@ -508,6 +522,7 @@ function linePoints(edge, layout, places) {
 // ── the view ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const PAD = 20;
+const GROUND = 240; // px of the layout round the drawing
 const FRAME = { x: -345, w: 465, y: -90 }; // the header, the superset and the JSON Schema node with their names
 const READABLE = 0.65;
 const WHOLE = 0.75;
@@ -516,6 +531,28 @@ function fitView(layout, box) {
   const b = layout.bounds;
   const zoom = Math.min(1, Math.max(1, box.w - PAD * 2) / b.w, Math.max(1, box.h - PAD * 2) / b.h);
   return { zoom, x: b.x + b.w / 2 - box.w / zoom / 2, y: b.y + b.h / 2 - box.h / zoom / 2 };
+}
+
+/** How much of a box's width is on screen, from its left edge, when the page is wider than its window. The box's own
+ *  margin is kept at the right too. A box that is out of sight is taken whole. */
+function seenWidth({ width, left, window: across }) {
+  const seen = across - left * 2;
+  return seen > 0 && left + width > across ? Math.min(width, seen) : width;
+}
+
+/** The ground a drawing stands on at a scale: the drawing with GROUND px round it to drag a node into, and enough for the
+ *  box to scroll to where fitView and openingView start. `full` is the box's own width, `w` the part on screen. */
+function groundOf(layout, box, zoom) {
+  const b = layout.bounds;
+  const across = box.w / zoom;
+  const down = box.h / zoom;
+  const span = (low, size, starts, whole) => {
+    const from = Math.min(low - GROUND, ...starts);
+    return [from, Math.max(low + size + GROUND, ...starts.map((s) => s + whole)) - from];
+  };
+  const [x, w] = span(b.x, b.w, [b.x + b.w / 2 - across / 2, FRAME.x + FRAME.w / 2 - across / 2], (box.full || box.w) / zoom);
+  const [y, h] = span(b.y, b.h, [b.y + b.h / 2 - down / 2, FRAME.y - PAD], down);
+  return { x, y, w, h };
 }
 
 function openingView(layout, box) {
@@ -531,6 +568,6 @@ function kindsDrawn(graph) {
 }
 
 module.exports = {
-  GRAPHICAL_WORDS, buildConceptGraph, layoutConceptGraph, linePoints, openingView, fitView,
+  GRAPHICAL_WORDS, buildConceptGraph, layoutConceptGraph, linePoints, openingView, fitView, seenWidth, groundOf,
   sizeOf, shapeOf, labelOf, shapeBox, nodeBox, kindsDrawn,
 };

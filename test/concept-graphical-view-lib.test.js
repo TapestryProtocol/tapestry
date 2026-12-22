@@ -279,6 +279,39 @@ test('CGV-L15 (AC-10): before the elements are read the rest is drawn, and the f
   assert(L.layoutConceptGraph(g).places.get(key(2)).y === 150, 'the frame stands');
 });
 
+test('CGV-L16 (AC-9): a view that stops at 400 shares them out: no set is left empty while another draws 48', () => {
+  const L = lib();
+  const r = relays();
+  r.sets = [r.sets[0], ...Array.from({ length: 30 }, (_, i) => ({ ...ref(300 + i, `set ${i}`), superset: false, inside: [ref(2, 's')], elements: 80 }))];
+  r.elements = Array.from({ length: 2400 }, (_, i) => ({ ...ref(5000 + i, `thing ${i}`), sets: [ref(300 + (i % 30), 's')] }));
+  const g = L.buildConceptGraph(r);
+  const drawn = r.sets.slice(1).map((s) => g.edges.filter((e) => e.type === 'HAS_ELEMENT' && e.from === s.tapestryKey).length);
+  assert(Math.min(...drawn) >= 13 && Math.max(...drawn) <= 14, `each of 30 sets draws 13 or 14; got ${show(drawn)}`);
+  assert(g.totals.drawnElements <= 400 && g.totals.drawnElements >= 390, show(g.totals));
+});
+
+test('CGV-L17 (AC-8): in a window narrower than the page, the view is worked out for the part of the box on screen', () => {
+  const L = lib();
+  assert(L.seenWidth({ width: 710, left: 25, window: 390 }) === 340, `25 px kept at the right too; got ${L.seenWidth({ width: 710, left: 25, window: 390 })}`);
+  assert(L.seenWidth({ width: 1230, left: 105, window: 1440 }) === 1230, 'a box that fits is seen whole');
+  assert(L.seenWidth({ width: 710, left: 380, window: 390 }) === 710, 'a box out of sight is taken whole');
+});
+
+test('CGV-L18 (AC-8): the drawing has room to scroll to where "Fit all" and the opening view stand, also when the box is cut short by the window', () => {
+  const L = lib();
+  const a = L.layoutConceptGraph(L.buildConceptGraph(relays()));
+  for (const box of [{ w: 1200, h: 640, full: 1200 }, { w: 340, h: 640, full: 710 }]) {
+    for (const v of [L.fitView(a, box), L.openingView(a, box)]) {
+      const g = L.groundOf(a, box, v.zoom);
+      const x = (v.x - g.x) * v.zoom;
+      const y = (v.y - g.y) * v.zoom;
+      assert(x >= -0.5 && x <= g.w * v.zoom - box.full + 0.5, `across in ${show(box)}: ${x} of ${g.w * v.zoom - box.full}`);
+      assert(y >= -0.5 && y <= g.h * v.zoom - box.h + 0.5, `down in ${show(box)}: ${y} of ${g.h * v.zoom - box.h}`);
+      assert(g.x <= a.bounds.x && g.x + g.w >= a.bounds.x + a.bounds.w, 'it holds the drawing');
+    }
+  }
+});
+
 async function run() {
   let passed = 0;
   let failed = 0;
