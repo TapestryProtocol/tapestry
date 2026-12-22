@@ -37,12 +37,16 @@
  *   RX11 [verdict AC1] the answer: X283 by outcome and count, with its mark, from the answer's `reducible`
  *   RX12 [verdict AC2] the five data rows in order, labelled X285, each with an id; no line on a pass; X286 to X289 with
  *        their counts, "1" in its own words; X290 always, for the nostr facts
- *   RX13 [verdict AC2] a data row the first row stops reads X278 naming it; X294 for property nodes that can't be read
+ *   RX13 [verdict AC2] a data row the first row stops reads X278 naming it; X294 for property nodes that can't say their
+ *                    field, and for a property tree too large to check
  *   RX14 [verdict AC3] row 5: none and several (X291)
  *   RX15 [verdict AC4] row 6: X292 by cause and count; blocked, X278 naming row 1, 2 or 5; X294
  *   RX16 [verdict AC4, AC5] what "Show details" lists: a data row's fields; row 6's differences in X293; nothing else
  *
- * EXPECTED NOW for story node-reduction-verdict #1 (pre-implementation): RX1, RX2 and RX11 to RX16 FAIL, since the
+ * EXPECTED NOW for its review round 1 (Amendment 2, before its fixes): RX1, RX12, RX13 and RX15 FAIL, since the words
+ * file and the guide hold the older X286 and X294, and rowsOf can't draw a part with no concept.
+ *
+ * EXPECTED before story node-reduction-verdict #1 (pre-implementation): RX1, RX2 and RX11 to RX16 FAIL, since the
  * words file and the guide hold no X283 to X294 and still hold X279, and rowsOf gives no `verdict` or `data` and still
  * draws rows 5 and 6 as placeholders. RX3 to RX10 pass: step 1's rows keep their words and results (AC5).
  *
@@ -82,13 +86,13 @@ const T = {
   X281: 'No JSON Schema has a validation thread to it.',
   X282: "This node's Tapestry JSON doesn't fit it.",
 };
-/** ADR node-reduction-verdict/0001 Decision 7's table and Amendment 1, as the owner approved them. */
+/** ADR node-reduction-verdict/0001 Decision 7's table, with Amendment 1's strings and Amendment 2's (X286's fourth, and X294). */
 const VERDICT_ADR = 'ADR node-reduction-verdict/0001';
 Object.assign(T, {
   X283: ['This node can be reduced.', "This node can't be reduced yet. {n} of {m} checks don't pass.", "This node can't be reduced yet. 1 of {m} checks doesn't pass."],
   X284: "This node's data",
   X285: ["It isn't part of a concept's own structure", 'Every field has a property node', 'No field is a list', 'No value is too long to be a key', 'Its nostr facts have a place'],
-  X286: ['It is the {role} of {concept}.', 'It is a set of {concept}.', 'It is a property of {concept}.'],
+  X286: ['It is the {role} of {concept}.', 'It is a set of {concept}.', 'It is a property of {concept}.', "It is a {role} that isn't joined to any concept."],
   X287: ['{n} fields have no property node.', '1 field has no property node.'],
   X288: ['{n} fields are lists.', '1 field is a list.'],
   X289: ['{n} values are over 1,978 bytes.', '1 value is over 1,978 bytes.'],
@@ -96,7 +100,7 @@ Object.assign(T, {
   X291: ['No primary property is joined to it.', 'More than one primary property is joined to it.'],
   X292: ['{n} fields differ.', '1 field differs.', 'It has no section for its own concept.'],
   X293: ['{field}: only in the JSON Schema', '{field}: only in the property tree', '{field}: {type} in the JSON Schema, {type} in the property tree', 'no type', '{type} or {type}'],
-  X294: ['{n} of its property nodes have no readable Tapestry JSON.', '1 of its property nodes has no readable Tapestry JSON.'],
+  X294: ["{n} of its property nodes don't say which field they stand for.", "1 of its property nodes doesn't say which field it stands for.", 'Its property tree is too large to check.'],
 });
 const NEW_IDS = Object.keys(T);
 
@@ -184,6 +188,7 @@ const R6 = {
   differs: (...differences) => ({ outcome: 'fails', cause: 'differs', blockedBy: null, unreadable: 0, differences }),
   noSection: { outcome: 'fails', cause: 'no-section', blockedBy: null, unreadable: 0, differences: [] },
   unreadable: (n) => ({ outcome: 'unchecked', cause: 'unreadable', blockedBy: null, unreadable: n, differences: [] }),
+  tooLarge: { outcome: 'unchecked', cause: 'too-large', blockedBy: null, unreadable: 0, differences: [] },
   blocked: (by) => ({ outcome: 'unchecked', cause: 'blocked', blockedBy: by, unreadable: 0, differences: [] }),
 };
 const diff = (p, only, schemaType, treeType) => ({ path: p, only, schemaType, treeType });
@@ -401,7 +406,7 @@ test('RX11 [verdict AC1]: rowsOf\'s verdict is the answer at the top, read from 
   }
 });
 
-test('RX12 [verdict AC2]: rowsOf\'s data is five rows in order, labelled X285, each with an id of its own; a pass has no line; structure reads X286, with the part\'s word (B31) and its concept, "a set of" and "a property of" in their own words; the next three read X287, X288 and X289 with how many, and one in its own words; the nostr facts row always reads X290, could not be checked', () => {
+test('RX12 [verdict AC2]: rowsOf\'s data is five rows in order, labelled X285, each with an id of its own; a pass has no line; structure reads X286, with the part\'s word (B31) and its concept, "a set of" and "a property of" in their own words, and a part no concept holds with X286\'s fourth string and its kind; the next three read X287, X288 and X289 with how many, and one in its own words; the nostr facts row always reads X290, could not be checked', () => {
   const pass = dataRows('RX12', {});
   assert(show(pass.map((r) => r.label)) === show(T.X285), `RX12: five rows in AC2's order, labelled X285; got ${show(pass.map((r) => r.label))}`);
   const ids = pass.map((r) => r.id);
@@ -417,6 +422,9 @@ test('RX12 [verdict AC2]: rowsOf\'s data is five rows in order, labelled X285, e
   for (const [as, line] of Object.entries(lines)) {
     rowIs(`RX12 (structure, ${as})`, dataRows('RX12', { structure: { outcome: 'fails', cause: 'part', as, concept } })[0], { mark: 'fails', label: T.X285[0], line });
   }
+  for (const [as, role] of [['superset', 'superset'], ['set', 'set'], ['property', 'property'], ['jsonSchema', 'JSON Schema']]) {
+    rowIs(`RX12 (structure, a ${role} no concept holds)`, dataRows('RX12', { structure: { outcome: 'fails', cause: 'part', as, concept: null } })[0], { mark: 'fails', label: T.X285[0], line: fill(T.X286[3], { role }) });
+  }
   for (const [i, member, cause, tmpl] of [[1, 'propertyNodes', 'no-node', T.X287], [2, 'noLists', 'lists', T.X288], [3, 'keyLengths', 'too-long', T.X289]]) {
     const extra = member === 'propertyNodes' ? { unreadable: 0 } : {};
     rowIs(`RX12 (${member}, three)`, dataRows('RX12', { [member]: FAIL(cause, ['dog.a', 'dog.b', 'dog.c.d'], extra) })[i], { mark: 'fails', label: T.X285[i], line: fill(tmpl[0], { n: 3 }) });
@@ -424,7 +432,7 @@ test('RX12 [verdict AC2]: rowsOf\'s data is five rows in order, labelled X285, e
   }
 });
 
-test('RX13 [verdict AC2]: a data row the first row stops could not be checked, with X278 naming the first row (X270); property nodes whose Tapestry JSON can\'t be read give X294, with how many, and one in its own words', () => {
+test('RX13 [verdict AC2]: a data row the first row stops could not be checked, with X278 naming the first row (X270); property nodes that can\'t say which field they stand for give X294, with how many, and one in its own words; a property tree too large to check gives its third string', () => {
   const line = fill(T.X278, { row: T.X270 });
   const rows = dataRows('RX13', { propertyNodes: { ...STOPPED, unreadable: 0 }, noLists: STOPPED, keyLengths: STOPPED });
   for (const i of [1, 2, 3]) rowIs(`RX13 (row ${i + 1} blocked)`, rows[i], { mark: 'unchecked', label: T.X285[i], line });
@@ -432,6 +440,7 @@ test('RX13 [verdict AC2]: a data row the first row stops could not be checked, w
     const row = dataRows('RX13', { propertyNodes: { outcome: 'unchecked', cause: 'unreadable', fields: [], unreadable: n } })[1];
     rowIs(`RX13 (unreadable, ${n})`, row, { mark: 'unchecked', label: T.X285[1], line: want });
   }
+  rowIs('RX13 (too large)', dataRows('RX13', { propertyNodes: { outcome: 'unchecked', cause: 'too-large', fields: [], unreadable: 0 } })[1], { mark: 'unchecked', label: T.X285[1], line: T.X294[2] });
 });
 
 test('RX14 [verdict AC3]: row 5, "It has a property tree": passes with no line; none and several fail with X291\'s first and second strings', () => {
@@ -453,6 +462,7 @@ test('RX15 [verdict AC4]: row 6, "Its property tree and it match": passes with n
     [R6.blocked('propertyTree'), 'unchecked', fill(T.X278, { row: T.X275[4] })],
     [R6.unreadable(3), 'unchecked', fill(T.X294[0], { n: 3 })],
     [R6.unreadable(1), 'unchecked', T.X294[1]],
+    [R6.tooLarge, 'unchecked', T.X294[2]],
   ];
   for (const [match, mark, line] of cases) rowIs(`RX15 (row 6, ${match.cause || 'passes'}${match.blockedBy ? ` by ${match.blockedBy}` : ''})`, rowsOfEntry('RX15', entry(1, { match }))[5], { mark, label: T.X275[5], line });
 });

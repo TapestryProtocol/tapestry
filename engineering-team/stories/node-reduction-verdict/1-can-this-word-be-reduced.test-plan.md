@@ -68,3 +68,30 @@ tapestry-explorer-advanced: 11 passed, 0 failed
 **The hand answers can be met.** A throwaway build outside the repository, kept out of this branch, passes all four suites. Breaking it 22 ways, one rule at a time, made at least one test fail each time: characters for bytes, lists walked, the install record kept, `json` tags read, an unjoined primary property counted, and so on.
 
 **Green on 2026-12-21, with the implementation.** The new suite passes 14 of 14, step 1's 18 of 18, the Explorer's two 16 of 16 and 19 of 19, and `tapestry-explorer-advanced` 11 of 11. So do all 202 suites that name a file this change touches or a module it uses, each through the safe wrapper. `safe-to-merge-check` ran with the real `curl`, which it needs for its own server on 127.0.0.1. The full `npm test` wasn't run here; CI runs it on the pull request. The finished code was then broken 22 ways, one rule at a time, and the new suite caught each; an unbroken copy passed.
+
+## Review round 1
+
+Added on 2026-12-21, after round 1 asked for changes. The rules are ADR Amendment 2's.
+
+| Finding | Tests |
+|---|---|
+| A stray set, superset, property or JSON Schema passes row 1 | RV15; RX12 |
+| A section whose concept has no property tree passes row 2 | RV16 |
+| Fields inside a list are compared | RV17 |
+| The walk can use up the server's memory | RV21; RX13, RX15 |
+| Very large data makes the read throw | RV22 |
+| X294 can be untrue | RX1, RX13, RX15 |
+| Rules no test held | RV18 (32 levels), RV19 (two concepts with one key), RV20 (a tapestryKey of `{}`) |
+
+RV21's last cases and RV22 call `_reduction.js` directly, because a graph that large would make the suite slow. The two remaining findings are records, not rules: ADR Decision 5's count of statements, and the ledger row for `definition`.
+
+Red before the fixes, over commit `57e0cff19`:
+
+```
+check-reduction-readiness-verdict: 17 passed, 5 failed
+  red: RV15 RV16 RV17 RV21 RV22
+tapestry-explorer-reduction-lib: 12 passed, 4 failed
+  red: RX1 RX12 RX13 RX15
+```
+
+RV18, RV19 and RV20 passed at once: the code already did as they say. Breaking those three rules shows that they now hold it (below).
