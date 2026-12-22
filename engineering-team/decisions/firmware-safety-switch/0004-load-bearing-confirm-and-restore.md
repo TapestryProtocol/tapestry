@@ -1,6 +1,6 @@
 # ADR 0004: The load-bearing confirm and "Restore firmware's version" in the Explorer
 
-**Status:** Accepted (by the owner, 2026-12-21, with 5c as the membership's way back)
+**Status:** Accepted (by the owner, 2026-12-21, with 5c as the membership's way back); Amendment 1 ratified at the test gate (David, 2026-12-21: "Approve the tests")
 **Date:** 2026-12-21
 **Story:** `engineering-team/stories/firmware-safety-switch/4-load-bearing-confirm-and-restore.md`
 
@@ -202,3 +202,15 @@ Five choices. Each lists the chosen way first.
 - Restoring for an admin, and any mark on a changed node other than the restore control.
 - The older pages, and the reinstall route's answer, which stays as story 1 set it.
 - A concept slug change in the Explorer, which its rename never sends.
+
+## Amendment 1 (Test Design, 2026-12-21; ratified by the owner at the test gate, "Approve the tests")
+
+**Status:** ratified (David, 2026-12-21: "Approve the tests").
+
+The test plan (`engineering-team/stories/firmware-safety-switch/4-load-bearing-confirm-and-restore.test-plan.md`) needs three facts this ADR left unsaid, and one correction to its context:
+
+1. **A relationship item's `from` carries its concept.** In `lifecycle firmware-edits`' answer, a relationship item's `from` end carries `concept: { tapestryKey, name }`: the concept whose class thread holds `from` as one of its sets (or as its superset), or `null`. It is never the concept `set`, whose superset holds every set as an element: a set in firmware's graph is both one of its concept's sets and an element of `set`, and the concept meant is the first. The Explorer tells a moved membership (5c, moved back) from a taken-out one (5c, restored with the node) by whether the word is still in that concept, and only the server knows which concept a set belongs to.
+2. **A word's page asks for any word of its own, not only firmware's.** The page sends the read for the owner on any word whose head reads `node.own === true`. The head can't tell firmware's nodes from the instance's own. An instance's own word answers with nothing listed, so it shows no control, and the cost stays the owner's alone. A page outside every concept (`describe-non-word`) sends no read and shows no control: the restore stands on a word's page only.
+3. **What the restore sends.** `take` is always `[<the node's tapestryKey>]`, even when only a taken-out membership is listed (design decision 74, which shows the control then). Taking a firmware node that is unchanged changes nothing. `takeRelationships` is sent only when there is a relationship to take.
+
+4. **A take-out leaves the node as it is.** § Context, "How a membership leaves firmware's set", says remove-from-concept takes the concept's section out of the element's JSON, so that "both the membership and the node are then edits". That is wrong for firmware's elements. `keptIn` (`_memberships.js:255-258`) keeps a firmware element's sections beside it, in `tapestryOwnSections`, so remove-from-concept takes out only a section kept beside the node and never changes its stored JSON. A take-out is listed as the membership alone, with no node item. Design decision 74 is therefore the usual way a take-out shows the restore, not a corner case. The restore still sends `take: [<node>]` (item 3), which changes nothing on an unchanged node, and the membership comes back through `takeRelationships`.

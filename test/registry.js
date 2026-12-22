@@ -810,6 +810,14 @@ const suites = [
   // Stack-free.
   { file: 'tapestry-explorer-firmware-safety-lib.test.js' },
   { file: 'tapestry-explorer-firmware-safety-menu.test.js' },
+  // firmware-safety-switch #4 (ADR firmware-safety-switch/0004): the load-bearing confirm and "Restore firmware's version".
+  // The new explorerChange helpers and the words CH342 to CH358 are in tapestry-explorer-firmware-restore-lib.test.js (RL,
+  // RW); the restore on a word's page, rendered in Node, is in tapestry-explorer-restore-firmware.test.js (RF). The load-
+  // bearing cards are new cases of the delete, concept, sets and edit page suites above, the move back of
+  // tapestry-explorer-move-element.test.js; the server's side is L12 of test/operations/graph/firmware-safety-locks.test.js
+  // and two suites under test/operations/lifecycle/. Stack-free.
+  { file: 'tapestry-explorer-firmware-restore-lib.test.js' },
+  { file: 'tapestry-explorer-restore-firmware.test.js' },
   // tapestry-explorer-read #10: a pressed choice's count bar shows while its count reads. Stack-free: the stylesheets
   // parsed and their colours resolved in Light and in Dark.
   { file: 'tapestry-explorer-pressed-choice-bar.test.js' },

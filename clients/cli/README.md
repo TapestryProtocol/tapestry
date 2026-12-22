@@ -42,7 +42,7 @@ The key can also come from `--key-file <path>` or `TAPESTRY_KEY_FILE`, from `TAP
 
 - **Exit codes,** as with the internal command: 0 answered, 1 refused, 2 usage, 3 failed.
 - **A concept the owner protects.** A write refused `protected-concept` would have changed a concept the owner protects. Stop, ask the owner for a ruling that names the concepts in the refusal's `concepts`, then run the same command again with `--ruling <key>`. `import nostr` and `export nostr` hold only the items that would change one: each answers outcome `protected`, with its `concepts`, and the rest of the call goes on. The skill (`skill/SKILL.md`) says more.
-- **An operation that is the owner's only.** `lifecycle restore`, `migrate`, `seed-firmware`, `upload-backup` and `download-backup`, and `import file`, are the owner's alone: an admin's list leaves them out, and a call is refused 403, `Only the owner can do this.`, with nothing run. Stop, tell the owner what you meant to run and why, and leave it to them.
+- **An operation that is the owner's only.** `lifecycle restore`, `migrate`, `seed-firmware`, `upload-backup`, `download-backup` and `firmware-edits`, and `import file`, are the owner's alone: an admin's list leaves them out, and a call is refused 403, `Only the owner can do this.`, with nothing run. Stop, tell the owner what you meant to run and why, and leave it to them.
 - **Output:** stdout holds only the instance's JSON answer, with `--all-pages` one document that holds each page's `data`, or, for an operation that answers with a file without `--output`, the file's raw bytes.
 
 ## Sending and receiving files

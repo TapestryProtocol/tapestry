@@ -17,6 +17,10 @@
  * the property writes take (ADR graph-operations-first-slice/0018 Decision 11 and Amendment 4, item 1; story #43). So it
  * goes one at a time with create-concept and other updates, and with every write that takes the concept's header: the
  * property writes, mark-field, create-element, update-node and delete-node.
+ *
+ * A new slug for one of the concepts firmware's code looks up by name, with firmware safety off, is refused
+ * load-bearing, naming its case, `loadBearing: 'concept-slug'` (story firmware-safety-switch #4, ADR
+ * firmware-safety-switch/0004, Implementation notes "Server").
  */
 
 const { CHANGE_ENTRY } = require('../../changes');
@@ -90,7 +94,7 @@ module.exports = {
     if (firmware && FS.firmwareLocked()) throw FS.lockRefusal(K.FIRMWARE_CONCEPT.code, `${h.names.singular} (${h.uuid}) is a firmware concept, which a firmware reinstall rebuilds from its definition. Nothing changed.`, { input: 'concept' });
     const newSlug = typeof inputs.slug === 'string' ? inputs.slug : h.slug;
     if (firmware && newSlug !== h.slug && inputs.acceptBreaking !== true && FS.kernelConcept(h.uuid)) {
-      throw FS.loadBearing(`${h.names.singular} (${h.uuid}) is one of the concepts firmware's code looks up by name, and refs, agents and the firmware-slug rule name it by its slug, ${h.slug}: with another, they would name no concept, and no other concept could take ${h.slug} either.`);
+      throw FS.loadBearing(`${h.names.singular} (${h.uuid}) is one of the concepts firmware's code looks up by name, and refs, agents and the firmware-slug rule name it by its slug, ${h.slug}: with another, they would name no concept, and no other concept could take ${h.slug} either.`, { loadBearing: FS.CASES.conceptSlug });
     }
     // A firmware concept's slug, by the firmware's own list, with no read; only when the slug would change, so a
     // concept that already holds one keeps it (ADR 0103 Decision 6).
