@@ -92,7 +92,7 @@ The records and scripts are in the main checkout's `tmp/explorer-nodes-validatio
 
 - **The measure is a new script, `measure.js`, not `bench5.js` with its changes taken out,** as Decision 10 names it. `bench5.js` changes `_check.js`'s text as it loads, to count compiles, and those lines are gone. `measure.js` has the same rows, words and stand-in schemas, counts reads and compiles from outside, and hashes every full check, not the first alone.
 
-- **Criterion 1's "once" has three exceptions,** each in the ADR's Decision 9 or its "Left as it is". Two are read again for each check: a json tag that is an LMDB reference, and one that can't be read as a JSON Schema. The third is firmware's own `word` schema, read again for each word that fails the concept word's JSON Schema on its word types. A schema that compiles is compiled once in the first and the third too.
+- **Criterion 1's "once" has three exceptions,** each in the ADR's Decision 9 or its "Left as it is". Two are read again for each check: a json tag that is an LMDB reference, and one that can't be read as a JSON Schema. The third is firmware's own `word` schema, read again for each word that fails the concept word's JSON Schema on its word types. A schema that compiles is compiled once in the first and the third too. And past 256 JSON Schemas in use, the one least recently used is worked out again when it is next met.
 
 ## Linked artifacts
 

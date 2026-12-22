@@ -17,7 +17,7 @@ Every test is stack-free. No test times anything: the reads and compiles are cou
 | 1. Each JSON Schema is worked out once | CN12 | 101 JSON Schemas in use, every word, 100 a call. Round 1 reads and compiles each once. Round 2 reads and compiles none. Round 3, after a change, works out only what changed. | fails |
 | 1 | CE14 (changed) | One text, checked twice or under two nodes, is read once and compiled once. | fails |
 | 1 | CE18 | A JSON Schema that doesn't compile is read once and compiled once, too. | fails |
-| 1, the work a later check is spared | CE20 (review round 1) | Once a json tag has been met, a check by it parses no JSON and writes none. | passes |
+| 1, the work a later check is spared | CE20 (review round 1) | Once a json tag has been met, a check by it that passes parses no JSON and writes none. | passes |
 | 2. The marks do not change | CN13 | Every word has its hand answer, in round 1 and again in round 2, for all five kinds: passes, fails, no Tapestry JSON, Tapestry JSON that can't be read, JSON Schema that can't be used. Round 2's entries are round 1's, field for field. | passes |
 | 2 | CE17 | A problem names the JSON Schema node and concept it was read for, and never another's. | passes |
 | 2, on the word page | `check-node.test.js` CK1 to CK22, unchanged | The word page's checks, by hand. | passes |
@@ -122,3 +122,5 @@ operations: graph check-elements: 16 passed, 3 failed, 0 skipped
 | By its last 200 and its length | CE21 |
 | By its first 2,000, its last 2,000 and its length | CE21 |
 | The code before the story (`37a9cbfce`) | CE14, CE16, CE18, CE20, CN12 |
+
+**Review round 2's fix, 2026-12-21.** CE21 passed its four long tags as one command argument, which Linux refuses at 131,072 bytes and this Mac does not. The child now reads them from a file, and `checkChild` fails, on any machine, on a script that long. Both suites pass with Linux's limit stood in for, and each build above still fails the same tests.

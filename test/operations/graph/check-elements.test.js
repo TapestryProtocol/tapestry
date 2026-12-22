@@ -64,7 +64,7 @@
  *   CE18 a schema that reads and doesn't compile is read once and compiled once, however many checks meet it
  *   CE19 a json tag that is an LMDB reference is read from the store for each check: its entry missing, put, changed and
  *        put back, each check follows; one schema compiles once
- *   CE20 (review round 1, Non-blocking 2) a check by a json tag already met parses no JSON and writes none
+ *   CE20 (review round 1, Non-blocking 2) a check by a json tag already met, that passes, parses no JSON and writes none
  *   CE21 (review round 1, Non-blocking 3) a long json tag changed in one letter, its length the same, at its start, its
  *        middle and its end: each check is by the tag as it is
  *
@@ -722,10 +722,14 @@ test('CE15: _word.js\'s schemaNodesOf(read, headerKeys) in a child over the seed
   assert(Array.isArray(r.both) && same(byKey(r.both), byKey([...pair, ...box])), `pair and box asked together, pair twice, give each pair of JSON Schema node and concept once (${D1}: "each pair once"); got ${show(r.both).slice(0, 800)}`);
 });
 
-/** `body`, an async function's body over C (_check.js), n (reads and compiles so far), node(), CONCEPTS and out, run in a child. → out. */
-function checkChild(label, body) {
+/** `body`, an async function's body over C (_check.js), n (reads and compiles so far), node(), CONCEPTS, out and `given`, which the child reads from a file, run in a child. → out. */
+function checkChild(label, body, given = null) {
   needCheck();
-  const child = spawnSync(process.execPath, ['-e', `
+  const dir = tmp(`${NAME}-${label}-`);
+  const file = path.join(dir, 'given.json');
+  fs.writeFileSync(file, JSON.stringify(given));
+  const script = `
+    const given = JSON.parse(require('fs').readFileSync(${JSON.stringify(file)}, 'utf8'));
     const S = require(${JSON.stringify(SCHEMAS_FILE)});
     const n = { reads: 0, compiles: 0 };
     const { readSchema, validatorOf } = S;
@@ -743,9 +747,11 @@ function checkChild(label, body) {
       out.steps.push({ label, i, reads: n.reads - was.reads, compiles: n.compiles - was.compiles, check });
     };
     (async () => { ${body} })().catch((e) => { out.error = String(e && e.stack || e); }).finally(() => process.stdout.write('RESULT:' + JSON.stringify(out)));
-  `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp(`${NAME}-${label}-`)), timeout: 60000 });
+  `;
+  assert(Buffer.byteLength(script) < 131072, `guard: ${label}'s script is one argument, and Linux refuses one of 131,072 bytes or more, as this Mac does not; got ${Buffer.byteLength(script)}: hand long texts over in \`given\``);
+  const child = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir), timeout: 60000 });
   const out = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
-  assert(out && !out.error, `${label}: _check.js runs in a child; ${out ? out.error : (child.stderr || '').slice(-600)}`);
+  assert(out && !out.error, `${label}: _check.js runs in a child; ${out ? out.error : (child.stderr || String(child.error || '')).slice(-600)}`);
   return out;
 }
 const TWO_CONCEPTS = [
@@ -808,7 +814,7 @@ test('CE19: a json tag that is an LMDB reference follows the store at every chec
   assert(same(got, want), `a reference is read again for each check, since what the store holds under its key can change while the tag does not, and its validator comes from validatorFor by the schema's own JSON (criterion 3; ${D9}: "An LMDB reference is never remembered by its text"); got ${show(got)}, want ${show(want)}`);
 });
 
-test('CE20: once a json tag has been met, a check by it parses no JSON and writes none, on the same JSON Schema node or another: what is found by the tag\'s text is the schema with its validator, ready', () => {
+test('CE20: once a json tag has been met, a check by it that passes parses no JSON and writes none, on the same JSON Schema node or another: what is found by the tag\'s text is the schema with its validator, ready', () => {
   const out = checkChild('no-json-work', `
     const { parse, stringify } = JSON;
     const work = { parse: 0, stringify: 0 };
@@ -825,7 +831,7 @@ test('CE20: once a json tag has been met, a check by it parses no JSON and write
   assert(out.steps.every((x) => x.check.outcome === 'passes'), `guard: each check ran and passes; got ${show(out.steps.map((x) => x.check.outcome))}`);
   const [first, ...later] = out.work;
   assert(first[1] >= 1 && first[2] >= 1, `guard: the counters see the first check's parse and stringify; got ${show(first)}`);
-  assert(later.length === 2 && later.every(([, p, w]) => p === 0 && w === 0), `a later check parses no JSON and writes none (criterion 1; ${D9}: the lookup by the text "finds the parsed schema and its validator, with no parse and no stringify"); got [check, parses, stringifies] ${show(later)}`);
+  assert(later.length === 2 && later.every(([, p, w]) => p === 0 && w === 0), `a later check that passes parses no JSON and writes none (criterion 1; ${D9}: the lookup by the text "finds the parsed schema and its validator, with no parse and no stringify"); got [check, parses, stringifies] ${show(later)}`);
 });
 
 test('CE21: a long json tag changed in one letter, its length the same, at its start, its middle or its end: every check is by the tag as it is, and the first tag, met again, gives its first answer', () => {
@@ -837,10 +843,7 @@ test('CE21: a long json tag changed in one letter, its length the same, at its s
   assert(new Set(all).size === 4 && new Set(all.map((t) => t.length)).size === 1 && tags.first.length > 25000, `guard: four different tags of one length, each about as long as word's; got ${show(all.map((t) => t.length))}`);
   const spots = ['start', 'middle', 'end'].map((k) => [...tags.first].findIndex((c, i) => tags[k][i] !== c) / tags.first.length);
   assert(spots[0] < 0.05 && spots[1] > 0.4 && spots[1] < 0.6 && spots[2] > 0.95, `guard: the changed letter is at the start, the middle and the end; got ${show(spots)}`);
-  const out = checkChild('one-letter', `
-    const tags = ${JSON.stringify(tags)};
-    for (const label of ['first', 'start', 'middle', 'end', 'first']) step(label, tags[label], 0);
-  `);
+  const out = checkChild('one-letter', "for (const label of ['first', 'start', 'middle', 'end', 'first']) step(label, given[label], 0);", tags);
   const got = out.steps.map((x) => [x.label, x.check.outcome, x.check.findings.map((f) => `${f.schemaPath} ${f.params.missingProperty}`).join()]);
   const want = [['first', 'passes', ''], ['start', 'fails', '#/allOf/0/required b'], ['middle', 'fails', '#/allOf/2/required b'], ['end', 'fails', '#/allOf/4/required b'], ['first', 'passes', '']];
   assert(same(got, want), `the key is the tag's text exactly as the graph holds it (criterion 3; ${D9}); got ${show(got)}, want ${show(want)}`);
