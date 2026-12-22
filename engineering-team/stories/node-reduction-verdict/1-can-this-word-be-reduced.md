@@ -101,6 +101,15 @@ None. The owner answered the draft's three at this gate, 2026-12-21:
 2. **Must every row pass, step 1's included?** Yes. So a word needs a valid Tapestry LMDB entry before it can be reduced, though not in order to count as reduced.
 3. **What becomes of a word's nostr facts?** A placeholder row for now, not counted: "For now, let's ignore data that lives as properties in a word, other than the tapestryKey property." Where they go is settled before anything is stripped.
 
+## Deviations
+
+Implementation, 2026-12-21. Judgment calls the ADR and its Amendment 1 leave open.
+
+- **The answer is drawn in the type class `h2` (32 px), its mark above it.** The Explorer keeps six type classes, and the card's headings already use `h4` (20 px), so `h2` is the only one that makes the answer the largest text on the card.
+- **Two concepts with one key share their trees.** If a word belongs to two concepts whose keys are the same, "Every field has a property node" looks for a field under both. On the owner's instance six keys are each held by two concept headers, and no word belongs to both.
+- **The tab treats an answer without `reducible` or `data` as a failed read.** It then shows "Try again", as it does for an answer without `word` or `schemas`.
+- **A row's fold is one function in `NodeReductionTab.jsx`.** Rows 3 and 4 fold what they did in step 1, and the rows that name fields fold a list.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction-verdict/0001-can-this-word-be-reduced.md`
 - Test plan: `engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.test-plan.md`

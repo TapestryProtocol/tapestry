@@ -30,8 +30,8 @@ Three existing tests change what they expect: CR12 pinned that the answer has no
 - [x] A loop in a property tree; a node under it that is no `Property`, or has no tapestryKey.
 - [x] No Tapestry JSON, or an unreadable one, for the word, a JSON Schema node and a property node.
 - [ ] **Not covered: a null value.** Two real words hold one. The checks pass it, and story 2 settles what its value node is (ADR, Consequences).
-- [ ] **By eye, at implementation:** the answer is the largest text on the card, and the card reads well on a narrow screen, light and dark.
-- [ ] **On a real graph, before the review:** the fake graph runs the same statements, but only a real Neo4j shows their cost. Run the property tree statement read-only on david.tapestry.ninja, and compare the match row with the ADR's figures (45 pass, 47 fail).
+- [x] **By eye, at implementation (2026-12-21).** The built page over real answers from david.tapestry.ninja: the answer is 32 px and nothing else on the card is over 20 px; it reads well in light and dark, and holds at 760 px, the narrowest window the Explorer supports.
+- [x] **On a real graph, before the review (2026-12-21).** The new code ran on the owner's Mac, its reads answered by david.tapestry.ninja, read-only. Over the 92 JSON Schemas, "It has a property tree" passes 92 times, and "Its property tree and it match" passes 45 times and fails 47 (44 differ, 3 have no section), as the ADR found. The property tree statement took 38 to 187 ms from the Mac, where an empty query takes 39 to 133. Seven words were read whole, in 17 to 22 statements each.
 
 ## Test infrastructure
 
@@ -66,3 +66,5 @@ tapestry-explorer-advanced: 11 passed, 0 failed
 ```
 
 **The hand answers can be met.** A throwaway build outside the repository, kept out of this branch, passes all four suites. Breaking it 22 ways, one rule at a time, made at least one test fail each time: characters for bytes, lists walked, the install record kept, `json` tags read, an unjoined primary property counted, and so on.
+
+**Green on 2026-12-21, with the implementation.** The new suite passes 14 of 14, step 1's 18 of 18, the Explorer's two 16 of 16 and 19 of 19, and `tapestry-explorer-advanced` 11 of 11. So do all 202 suites that name a file this change touches or a module it uses, each through the safe wrapper. `safe-to-merge-check` ran with the real `curl`, which it needs for its own server on 127.0.0.1. The full `npm test` wasn't run here; CI runs it on the pull request. The finished code was then broken 22 ways, one rule at a time, and the new suite caught each; an unbroken copy passed.
