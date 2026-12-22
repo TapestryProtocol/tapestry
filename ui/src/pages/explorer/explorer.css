@@ -3963,6 +3963,50 @@
   max-height: 352px;
 }
 
+/* ── The sets workspace's drag and drop (concept-sets-workspace #5; ADR concept-sets-workspace/0005; design guide, "Drag
+   and drop (story f)"). Tokens only, no new token, no motion. ── */
+
+/* A row that can be dragged, by its name too. `draggable` reads "false" on it after a press on one of its controls, so
+   the rule asks only that it is there. A chooser open in the row is no place to grab. */
+.explorer .explorer-set-list-row[draggable],
+.explorer .explorer-set-list-row[draggable] .explorer-set-list-name {
+  cursor: grab;
+}
+.explorer .explorer-set-list-row .explorer-chooser {
+  cursor: auto;
+}
+/* The drag line, between the tree card's head and the filter box. With no drag it is an empty status region with no
+   height. During one, the hidden lines share its grid cell, so it keeps the tallest one's height. */
+.explorer .explorer-set-drag {
+  display: grid;
+  flex: none;
+}
+.explorer .explorer-set-drag > p {
+  grid-area: 1 / 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-set-drag-on {
+  margin: 0 var(--space-4) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--surface-muted);
+  color: var(--text-body);
+}
+.explorer .explorer-set-drag-room {
+  visibility: hidden;
+}
+/* A row that takes no drop, and the row under the pointer when it takes it: an edge inside its box, dashed, so it reads
+   as neither focus nor selection. */
+.explorer .explorer-set-row-muted .explorer-set-row-name,
+.explorer .explorer-set-row-muted .explorer-set-count {
+  color: var(--text-muted);
+}
+.explorer .explorer-set-row-target {
+  outline: var(--line-2) dashed var(--text-link);
+  outline-offset: calc(-1 * var(--line-2));
+}
+
 /* Under 1024 px a row's controls fall under its tags, at its left edge, with "Preview" at the end of that line. The
    card, the panel and the choosers take the list's width up to 480 px; a chooser may hang below the list card. */
 @media (max-width: 1023px) {

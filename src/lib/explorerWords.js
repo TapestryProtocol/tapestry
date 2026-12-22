@@ -885,7 +885,7 @@ const WORDS = {
   CH418: ["×","Take {name} out of {set}"],
   CH419: "Select {set}",
   // concept-sets-workspace #4 (ADR concept-sets-workspace/0004, Implementation notes): changes by chooser and menu in the
-  // sets workspace, CH420 to CH452. CH432 and CH453 are story f's (drag and drop).
+  // sets workspace, CH420 to CH452. #5 (ADR concept-sets-workspace/0005): CH432 and CH453, its drag and drop.
   CH420: ["Add to a set…","Add {name} to a set"],
   CH421: ["Move out of {set}…","Move into a set…"],
   CH422: ["Adding {name} to {set}…","Moving {name} to {to}…","Taking {name} out of {set}…"],
@@ -898,6 +898,7 @@ const WORDS = {
   CH429: "Nothing else changes.",
   CH430: ["Take {name} out of {set}","Taking {name} out of {set}…","Keep {name} in {set}"],
   CH431: "**Saved.** {name} is now an element of {set}.",
+  CH432: "**Saved.** {name} is now an element of {set}. It was added, not moved: a move needs one selected set that {name} is directly in.",
   CH433: "Nothing changed. {name} is already an element of {set}.",
   CH434: ["**Saved.** {name} is no longer an element of {set}.","**Saved.** {name} is no longer an element of {set} or of {sets}.","{name} is no longer an element of **{concept}** either."],
   CH435: "Nothing changed. {name} was already not an element of {set}.",
@@ -918,6 +919,7 @@ const WORDS = {
   CH450: ["Firmware puts {name} in {set}, so {name} leaves or moves out of {set} only while firmware safety is off.","Another author's letter puts {name} in {set}, so the next read of that letter would put {name} back.","Taking {name} out of {set} would leave {name} in no concept, so {name} stays in {set}.","{set} holds the properties of a concept, so {name} does not move out of {set}.","{set} is a set of the concept **{other}**. Change what {set} holds on the Sets tab of **{other}**.","The graph refuses every take-out of {name} from {set}.","The graph refuses every move of {name} out of {set}."],
   CH451: ["{n} tags in this list name a set that firmware put the element in. Those tags have no ×: firmware's own memberships change only while firmware safety is off.","A tag with no × says why when you point at it or move focus to it."],
   CH452: ["The graph keeps the elements of **{concept}** itself, so this workspace only reads.","Other changes of the graph make the elements of **{concept}**, so no element is added here.","The concept **{concept}** has no superset, so no element can be added to it."],
+  CH453: ["Drop on a set to add {name} to it.","Drop on a set to move {name} out of {set}.","Drop on a set to add {name} to it. A move needs one selected set that {name} is directly in.","A drop on the superset changes nothing. Hold {alt} as you drop to move {name} up to it.","The Explorer could not check where {name} can move, so a move may be refused.","Sets in muted text take no drop.","{set} itself and the sets in muted text take no drop."],
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

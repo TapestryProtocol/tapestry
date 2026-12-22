@@ -1,6 +1,6 @@
 # Story 5: The sets workspace's drag and drop
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-22
 **Type:** Feature
 
@@ -121,5 +121,5 @@ Left to the Architect, not product questions:
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/concept-sets-workspace/0005-sets-workspace-drag-and-drop.md`
-- Test plan: (filled in after Test Design phase)
-- Review: (filled in after Review phase)
+- Test plan: `engineering-team/stories/concept-sets-workspace/5-sets-workspace-drag-and-drop.test-plan.md`
+- Review: `engineering-team/reviews/concept-sets-workspace/5-sets-workspace-drag-and-drop.md`

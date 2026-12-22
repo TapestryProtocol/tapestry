@@ -158,7 +158,7 @@ let wCache = null;
 function W() {
   if (wCache) return wCache;
   const w = {};
-  for (let n = 400; n <= 452; n++) w[`CH${n}`] = words(`CH${n}`);
+  for (let n = 400; n <= 453; n++) w[`CH${n}`] = words(`CH${n}`);
   for (const id of ['CH10', 'CH16', 'CH30', 'CH34', 'CH36', 'CH47', 'CH52', 'CH53', 'CH54', 'CH57', 'CH64', 'CH103', 'CH104', 'CH105', 'CH106', 'CH107', 'CH108', 'CH109', 'CH127', 'CH132', 'CH133', 'CH134', 'CH238', 'CH240', 'CH330', 'CH331', 'CH340', 'X127', 'X33', 'X40', 'X43', 'X69', 'X79', 'X80', 'X84', 'X85', 'X107', 'X108', 'X121', 'X177', 'X183']) w[id] = words(id);
   w.CP4 = words('CP4', 'Caption');
   w.W6 = words('W6', 'Words');
@@ -732,7 +732,7 @@ function install(vals) {
   return () => { for (const [k, d] of Object.entries(saved)) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } };
 }
 const STYLE = () => ({ setProperty() {}, removeProperty() {}, getPropertyValue: () => '' });
-function fakeWindow(p, { narrow, platform }) {
+function fakeWindow(p, { narrow, platform, vendor }) {
   const listeners = p.keyListeners;
   // Key listeners as before; every other listener (scroll, resize) in p.domListeners, which removeEventListener empties,
   // so fire(p, where, type) reaches only the live ones.
@@ -748,7 +748,7 @@ function fakeWindow(p, { narrow, platform }) {
   };
   const mac = platform !== 'windows';
   const nav = {
-    platform: mac ? 'MacIntel' : 'Win32',
+    platform: mac ? 'MacIntel' : 'Win32', vendor: vendor || 'Google Inc.',
     userAgent: mac ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
     userAgentData: { platform: mac ? 'macOS' : 'Windows', mobile: false, brands: [] },
     language: 'en-US', languages: ['en-US'], maxTouchPoints: 0,
@@ -1306,7 +1306,7 @@ function placedAt(p, el) {
  * Mount the Explorer's routes at o.at as the owner. o.world is the graph (pets by default); o.answers replaces a read's
  * answers by kind (an answer, a queue, a function of the call, hold(), or null for the fake's); o.caps caps a page's
  * size by kind; o.narrow makes '(max-width: 1023px)' match; o.platform 'windows' makes navigator a Windows one;
- * o.virtuosoWindow is how many items the Virtuoso stub draws.
+ * o.virtuosoWindow is how many items the Virtuoso stub draws; o.vendor is navigator.vendor, Google's unless given.
  */
 async function open(o = {}) {
   const p = { status: [], router: makeRouter(o.at), handlerErrors: [], focused: [], keyListeners: [], domListeners: [], resizeObservers: [], holdFrames: false, frameQueue: [], preview: null, refNodes: new Map(), refElements: new Map(), refLive: new Set(), setProps: new Map(), boxFor: null };
@@ -1314,7 +1314,7 @@ async function open(o = {}) {
   p.commitWatchers = [];
   p.world = o.world || petsWorld();
   p.f = makeFetch(p.world, o.answers || {}, o.caps || {});
-  const { win, doc } = fakeWindow(p, { narrow: !!o.narrow, platform: o.platform || 'mac' });
+  const { win, doc } = fakeWindow(p, { narrow: !!o.narrow, platform: o.platform || 'mac', vendor: o.vendor });
   p.doc = doc;
   p.restore = install({
     window: win, document: doc, fetch: p.f.fetch, navigator: win.navigator, matchMedia: win.matchMedia,
@@ -2841,6 +2841,17 @@ async function run() {
   return { pass, fail, skipped: 0, failures };
 }
 
-module.exports = { run };
+// The harness is shared with test/tapestry-explorer-sets-workspace-drag.test.js (concept-sets-workspace #5).
+module.exports = {
+  run,
+  helpers: {
+    ADD, AUTHOR, CSS, E, MOVE, NL, OWN, PETS, S, SETS, W, XN,
+    accName, all, anyAlert, ariaOff, assert, atPlace, byName, calm, cards, caseOf, changeWorld, chooserIn, chooseRow, classesOf, contains,
+    cssRules, declsOf, elRow, fill, flat, focusName, focusOn, hold, isButton, isField, isFocusable, isLink, isNode, listCard, listRows,
+    named, needWorkspace, ok, openRow, oracle, order, outline, ownOf, panelWith, pathTo, placeOf, plain, posts, press, pxOfToken, R403,
+    R500, reads4, refOf, refusedWith, rowBox, sane, setsHref, show, splitTop, strays4, strings, styles, subjectOf, text, textHas,
+    toastTexts, toastWith, treeCard, type, underRow, viewOf, visibleAll, vtext, withPage, worded, workReads,
+  },
+};
 
 if (require.main === module) run().then((r) => process.exit(r.fail ? 1 : 0));

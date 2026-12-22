@@ -1,20 +1,21 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
-import { WORDS, FILLS, parts, within } from '@tapestry/explorerWords';
+import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { setsPath, setsSelectionOf } from '@tapestry/explorerAddress';
 import { canChange, setChoices, setPlaces } from '@tapestry/explorerChange';
 import {
-  focusAfter, indexSets, matching, modKey, noAddLine, outlineRows, outlineSize, rowControls, selectAlone, settleSelection,
-  tagControls, tally as tallyOf, toggleSet,
+  altWord, focusAfter, indexSets, matching, modKey, noAddLine, outlineRows, outlineSize, rowControls, selectAlone,
+  settleSelection, tagControls, tally as tallyOf, toggleSet,
 } from '@tapestry/explorerSetsWorkspace';
 import { boldWords } from './ChangeFailure';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import NewSetForm from './NewSetForm';
 import Parts from './Parts';
-import SetOutline from './SetOutline';
+import SetDropTree from './SetDropTree';
 import SetsList from './SetsList';
 import Skeleton from './Skeleton';
+import useSetDrag from './useSetDrag';
 import useWorkspaceChange from './useWorkspaceChange';
 import useWorkspaceReads from './useWorkspaceReads';
 import { useTrailLinks } from './useTrail';
@@ -45,6 +46,10 @@ import { usePanels } from './PanelsContext';
  * is on "New set". While another change goes, the form's "Make the set" is aria-disabled and does nothing. While the
  * form is open the tree card (.explorer-set-forming) grows to hold it and its chooser, and the outline scrolls in a box
  * of its own (review round 1 of the story, Blocking 1 and 3, non-blocking 2).
+ *
+ * Story concept-sets-workspace #5 (ADR concept-sets-workspace/0005): an element's row can be dragged onto a set
+ * (useSetDrag, SetDropTree) while the tree shows and no change goes. A drop is one of story 4's changes: an add, or a move
+ * when {alt} is held. The tree card's caption says so (CH401's third form) to a reader who can add.
  */
 
 const NARROW = '(max-width: 1023px)';
@@ -131,7 +136,9 @@ export default function SetsWorkspace() {
   const result = tally ? matching(elements.rows, selection, tally) : [];
   const target = useRef(() => 'title');
   const change = useWorkspaceChange({ conceptKey: concept.key, conceptName: name, index, refreshAll, onReadStatus, focusTarget: (f) => target.current(f) });
-  const ctx = { writes, places, index, gone: change.gone, selection, addRefused: elements.addRefused, conceptName: name };
+  const ctx = {
+    writes, places, index, gone: change.gone, selection, addRefused: elements.addRefused, conceptName: name, conceptKey: concept.key, alt: altWord(platformOf()),
+  };
   // Where focus goes after a change (Decision 9), from what this render draws.
   target.current = ({ elementKey, control, setKey }) => {
     const el = result.find((e) => e.tapestryKey === elementKey);
@@ -139,7 +146,7 @@ export default function SetsWorkspace() {
     let shows = false;
     if (control === 'add') shows = rowControls(el, selection, ctx).add;
     else if (control === 'move') { const m = rowControls(el, selection, ctx).move; shows = !!m && m.from === setKey; }
-    else { const s = (el.sets || []).find((x) => x.tapestryKey === setKey); shows = !!s && tagControls(el, s, ctx).takeOut; }
+    else if (control === 'x') { const s = (el.sets || []).find((x) => x.tapestryKey === setKey); shows = !!s && tagControls(el, s, ctx).takeOut; }
     return focusAfter({ control: shows, row: true });
   };
   // A panel, or a card waiting on the reader, goes once its element leaves the result.
@@ -148,6 +155,14 @@ export default function SetsWorkspace() {
     const keys = new Set(resultKeys ? resultKeys.split(' ') : []);
     change.keepIn((k) => keys.has(k));
   }, [resultKeys]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The drag (ADR 0005), and the change a drop sends: a move leaves the set the drag's facts name.
+  const drag = useSetDrag({ rows: elements.rows, selection, ctx, off: change.busy || foldedNow, onReadStatus });
+  const onDrop = (kind, row) => {
+    const set = { tapestryKey: row.key, name: row.name };
+    if (kind === 'move') change.move(drag.element, drag.facts.from.key, set, { control: 'drop' });
+    else change.add(drag.element, set, { control: 'drop', asked: kind === 'add-not-moved' ? 'move' : null });
+  };
 
   const noAdd = writes && places ? noAddLine(elements.addRefused, name) : null;
   const [formOpen, setFormOpen] = useState(false);
@@ -229,7 +244,10 @@ export default function SetsWorkspace() {
     treeBody = <p className="body-small explorer-set-pad explorer-set-outline-note"><Parts of={parts(WORDS.CH409, { concept: name })} /></p>;
   } else {
     treeBody = (
-      <SetOutline
+      <SetDropTree
+        facts={drag.facts}
+        onDrop={onDrop}
+        onEnd={drag.end}
         index={index}
         open={openPlaces}
         onToggleOpen={onToggleOpen}
@@ -260,7 +278,12 @@ export default function SetsWorkspace() {
             </button>
           ) : null}
         </div>
-        {foldedNow ? null : <p className="caption explorer-set-tree-caption"><Parts of={parts(WORDS.CH401[1], { concept: name, key: modKey(platformOf()) })} /></p>}
+        {foldedNow ? null : (
+          <p className="caption explorer-set-tree-caption">
+            <Parts of={parts(WORDS.CH401[1], { concept: name, key: modKey(platformOf()) })} />
+            {writes && places && elements.addRefused === null ? <span> {fill(WORDS.CH401[2], { alt: ctx.alt })}</span> : null}
+          </p>
+        )}
       </div>
       {foldedNow ? null : treeBody}
       {!foldedNow && ready && canMake ? (
@@ -320,6 +343,7 @@ export default function SetsWorkspace() {
             selectedPreviewKey={selectedPreviewKey}
             ctx={writes && places ? ctx : null}
             change={change}
+            dragProps={drag.dragProps}
             onReadStatus={onReadStatus}
           />
         ) : null}

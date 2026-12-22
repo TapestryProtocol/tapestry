@@ -637,6 +637,13 @@ const suites = [
   // their concept (Amendment 1) are in test/operations/graph/ (RS, MN), run by operations.test.js. Stack-free.
   { file: 'tapestry-explorer-sets-workspace-changes-lib.test.js' },
   { file: 'tapestry-explorer-sets-workspace-changes.test.js' },
+  // concept-sets-workspace #5 (ADR concept-sets-workspace/0005): drag and drop in that workspace. Its pure rules (which
+  // row drags, what a drop on each set does, the muted sets, every form of the drag line, {alt} by browser, the words
+  // CH432 and CH453) are in tapestry-explorer-sets-workspace-drag-lib.test.js (DL, DW, DM); the page, rendered in Node on
+  // story 4's harness and dragged with test/helpers/explorerDrag.js's stand-in for a browser's drag, is in
+  // tapestry-explorer-sets-workspace-drag.test.js (WD). Stack-free.
+  { file: 'tapestry-explorer-sets-workspace-drag-lib.test.js' },
+  { file: 'tapestry-explorer-sets-workspace-drag.test.js' },
   // tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015): make a concept. The form's own rules in
   // src/lib/explorerChange.js (conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine, the
   // refused answer's input and holder) and the words CH2 and CH144 to CH158; then "New concept" on the whole graph's
