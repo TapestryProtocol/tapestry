@@ -83,5 +83,5 @@ None for the code. Story 2 has one for the owner, in the epic.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/word-property-nodes/0001-word-keeps-graph-context-and-writes-refresh-the-lmdb.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/word-property-nodes/1-property-operations-accept-word.test-plan.md`
 - Review: (filled in after Review phase)
