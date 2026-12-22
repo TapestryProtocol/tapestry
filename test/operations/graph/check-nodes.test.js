@@ -717,12 +717,15 @@ function kindEntry(seed, id, end, lacks) {
     }],
   };
 }
-/** The hand answers of the seed: story 5's and story 7's words, mutt with its entry spoiled, and each kind's two words. */
+/** The hand answers of the seed, one for every word: story 5's and story 7's, mutt with its entry spoiled, plain, and each kind's two words. */
 function handAnswers({ seed, kinds, referred }) {
   const want = new Map();
   for (const [id, e] of Object.entries({ ...seed.expected.checks, ...seed.expected.marks })) want.set(seed.keys[id], e);
   const mutt = seed.expected.checks.mutt;
   want.set(seed.keys.mutt, { ...mutt, json: 'unreadable', checks: mutt.checks.map((c) => ({ ...c, outcome: 'unchecked', cause: 'unreadable-json', findings: [] })) });
+  // Story 5 gives plain no answer of check-node: an element of box, whose one JSON Schema node checks it, and of crate, which has none; no build date, no store entry.
+  const ref = (id) => ({ tapestryKey: seed.keys[id], name: seed.names[id] });
+  want.set(seed.keys.plain, { built: false, builtAt: null, json: 'missing', checks: [{ schema: ref('box-schema'), concept: { ...ref('box'), key: 'box' }, outcome: 'fails', cause: 'no-json', problem: null, olderWordSchema: false, findings: [] }] });
   for (const id of [...kinds, referred.id]) {
     want.set(seed.keys[`${id}-fits`], kindEntry(seed, id, 'fits', null));
     want.set(seed.keys[`${id}-lacks`], kindEntry(seed, id, 'lacks', 'title'));
@@ -764,6 +767,9 @@ test('CN13: the marks do not change: every word of the seed has its hand answer 
   const judged = new Set();
   for (const [i, round] of r.rounds.slice(0, 2).entries()) {
     const wrong = [];
+    const words = round.entries.filter((e) => e.word === true).map((e) => e.node);
+    const unanswered = words.filter((key) => !want.has(key)).map((key) => idOf.get(key));
+    assert(words.length >= 2 * KINDS_ADDED + 20 && unanswered.length === 0, `guard: every word of the seed has a hand answer; ${words.length} words, without one: ${show(unanswered)}`);
     for (const [key, e] of entriesOf(round)) {
       if (!want.has(key)) continue;
       const got = plainEntry(e);
@@ -774,7 +780,6 @@ test('CN13: the marks do not change: every word of the seed has its hand answer 
     assert(wrong.length === 0, `round ${i + 1}: every word's answer is its hand answer (criterion 2; ${A3} Decision 9: "its answer … stay as they are"); wrong: ${wrong.length}, first ${show(wrong[0]).slice(0, 900)}`);
   }
   assert(['passes', 'fails', 'no-json', 'unreadable-json', 'schema'].every((x) => judged.has(x)), `guard: the answers judged hold each of the five kinds of check; got ${show([...judged])}`);
-  assert([...entriesOf(r.rounds[0]).keys()].filter((k) => want.has(k)).length >= 2 * KINDS_ADDED + 20, 'guard: the hand answers cover the kinds\' words and twenty of the marks seed\'s');
   const differs = r.rounds[0].entries.filter((e, i) => !same(e, r.rounds[1].entries[i])).map((e) => idOf.get(e.node));
   assert(r.rounds[0].entries.length === r.rounds[1].entries.length && differs.length === 0, `the second round's entries are the first's, field for field and in the same order: a remembered JSON Schema gives the same check, and no check changes it; differing: ${show(differs)}`);
 });

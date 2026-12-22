@@ -64,6 +64,9 @@
  *   CE18 a schema that reads and doesn't compile is read once and compiled once, however many checks meet it
  *   CE19 a json tag that is an LMDB reference is read from the store for each check: its entry missing, put, changed and
  *        put back, each check follows; one schema compiles once
+ *   CE20 (review round 1, Non-blocking 2) a check by a json tag already met parses no JSON and writes none
+ *   CE21 (review round 1, Non-blocking 3) a long json tag changed in one letter, its length the same, at its start, its
+ *        middle and its end: each check is by the tag as it is
  *
  * EXPECTED at Test Design (before the build): every test failed. CE1 to CE12 failed at their first step, which checks that
  * src/operations/catalog/graph/check-elements.js exists (ADR tapestry-explorer-read/0007 Decision 2), before any request
@@ -76,6 +79,8 @@
  *
  * EXPECTED at story tapestry-explorer-validation #2's Test Design: CE14, CE16 and CE18 fail: the caches hold 32, and
  * checkOf reads a json tag's text for every check. CE17 and CE19 pass: they hold what remembering by the text must keep.
+ * CE20 and CE21 came at review round 1's fixes and pass on the build as it stands; CE20 fails on the code before the
+ * story, and each fails on a wrong build that passed every other test (the plan's Verification, "Review round 1").
  */
 
 const fs = require('fs');
@@ -801,6 +806,44 @@ test('CE19: a json tag that is an LMDB reference follows the store at every chec
   const got = out.steps.map((x) => [x.label, x.check.outcome, x.check.cause, x.check.findings.map((f) => f.params.missingProperty).join(), x.compiles]);
   const want = [['missing', 'unchecked', 'schema', '', 0], ['put', 'fails', null, 'b', 1], ['put, again', 'fails', null, 'b', 0], ['changed', 'passes', null, '', 1], ['put back', 'fails', null, 'b', 0]];
   assert(same(got, want), `a reference is read again for each check, since what the store holds under its key can change while the tag does not, and its validator comes from validatorFor by the schema's own JSON (criterion 3; ${D9}: "An LMDB reference is never remembered by its text"); got ${show(got)}, want ${show(want)}`);
+});
+
+test('CE20: once a json tag has been met, a check by it parses no JSON and writes none, on the same JSON Schema node or another: what is found by the tag\'s text is the schema with its validator, ready', () => {
+  const out = checkChild('no-json-work', `
+    const { parse, stringify } = JSON;
+    const work = { parse: 0, stringify: 0 };
+    const counted = (label, json, i) => {
+      const was = { ...work };
+      JSON.parse = (...a) => { work.parse += 1; return parse.apply(JSON, a); };
+      JSON.stringify = (...a) => { work.stringify += 1; return stringify.apply(JSON, a); };
+      try { step(label, json, i); } finally { JSON.parse = parse; JSON.stringify = stringify; }
+      out.work = [...(out.work || []), [label, work.parse - was.parse, work.stringify - was.stringify]];
+    };
+    const tag = stringify({ jsonSchema: { type: 'object', required: ['a'] } });
+    counted('first', tag, 0); counted('again', tag, 0); counted('another node', tag, 1);
+  `);
+  assert(out.steps.every((x) => x.check.outcome === 'passes'), `guard: each check ran and passes; got ${show(out.steps.map((x) => x.check.outcome))}`);
+  const [first, ...later] = out.work;
+  assert(first[1] >= 1 && first[2] >= 1, `guard: the counters see the first check's parse and stringify; got ${show(first)}`);
+  assert(later.length === 2 && later.every(([, p, w]) => p === 0 && w === 0), `a later check parses no JSON and writes none (criterion 1; ${D9}: the lookup by the text "finds the parsed schema and its validator, with no parse and no stringify"); got [check, parses, stringifies] ${show(later)}`);
+});
+
+test('CE21: a long json tag changed in one letter, its length the same, at its start, its middle or its end: every check is by the tag as it is, and the first tag, met again, gives its first answer', () => {
+  const pad = (from) => Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`field${from + i}`, { type: 'string', description: 'What this field holds, said in a sentence of a usual length.' }]));
+  /** One long tag that asks for three fields, one named near its start, one at its middle and one at its end. */
+  const tagOf = (start, middle, end) => JSON.stringify({ jsonSchema: { allOf: [{ required: [start] }, { properties: pad(0) }, { required: [middle] }, { properties: pad(200) }, { required: [end] }] } });
+  const tags = { first: tagOf('a', 'a', 'a'), start: tagOf('b', 'a', 'a'), middle: tagOf('a', 'b', 'a'), end: tagOf('a', 'a', 'b') };
+  const all = Object.values(tags);
+  assert(new Set(all).size === 4 && new Set(all.map((t) => t.length)).size === 1 && tags.first.length > 25000, `guard: four different tags of one length, each about as long as word's; got ${show(all.map((t) => t.length))}`);
+  const spots = ['start', 'middle', 'end'].map((k) => [...tags.first].findIndex((c, i) => tags[k][i] !== c) / tags.first.length);
+  assert(spots[0] < 0.05 && spots[1] > 0.4 && spots[1] < 0.6 && spots[2] > 0.95, `guard: the changed letter is at the start, the middle and the end; got ${show(spots)}`);
+  const out = checkChild('one-letter', `
+    const tags = ${JSON.stringify(tags)};
+    for (const label of ['first', 'start', 'middle', 'end', 'first']) step(label, tags[label], 0);
+  `);
+  const got = out.steps.map((x) => [x.label, x.check.outcome, x.check.findings.map((f) => `${f.schemaPath} ${f.params.missingProperty}`).join()]);
+  const want = [['first', 'passes', ''], ['start', 'fails', '#/allOf/0/required b'], ['middle', 'fails', '#/allOf/2/required b'], ['end', 'fails', '#/allOf/4/required b'], ['first', 'passes', '']];
+  assert(same(got, want), `the key is the tag's text exactly as the graph holds it (criterion 3; ${D9}); got ${show(got)}, want ${show(want)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
