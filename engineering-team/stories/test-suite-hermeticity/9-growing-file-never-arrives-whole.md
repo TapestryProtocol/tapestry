@@ -1,6 +1,6 @@
 # Story 9: A file that grows while the CLI sends it never reaches the instance whole
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-22
 **Type:** Bug
 

@@ -312,3 +312,72 @@ Same safe wrapper and the same Linux container as round 1. My new scratch files 
 - **The story goes back to In Progress** until a round passes.
 
 **CHANGES_REQUESTED**
+
+## Round 3
+
+**Date:** 2026-12-22
+**Diff:** `git diff 61187279f 5b454025b`, after the round-2 review. Two commits:
+- `8a0f1a1c8`: §15 names all nine failed runs run again (Blocking 1); §15 points `mcp-server-http`'s L2 at story `mcp-server` #6; the CF16 and CF6 rows' wording; a new meta row, `2026-12-22-red-check-fixed-twice-in-parallel`, for round 2's Harness friction; the story's Deviations line;
+- `5b454025b`: the story's "Review round 2's findings".
+
+No code or test changed: `git diff 61187279f 5b454025b -- clients test` is empty.
+
+## Round 3: quality gates (run by reviewer, not trusted)
+
+Same safe wrapper as before.
+- [x] **The scoped gate on the tip,** the same 51 suites as rounds 1 and 2.
+
+  `npm run gate:status -- --run 20261222T044539Z-62335-9710` (record path omitted):
+  `20261222T044539Z-62335-9710 [ste9-review-r3] started 2026-12-22T04:45:39.470Z on 5b454025 — FAIL, exit 1, 594 passed, 1 failed, 41 skipped, 51/51 suites; failed: operations/cli-files-agent-through-cli`
+  - **The one failure is CF6,** the open race in ledger row `2026-12-22-cf6-refusal-lost-to-reset`: "direct 403 upload; exit 3 … (EPIPE, after 131,109 bytes)". CF18 passed in the same run.
+  - **Nothing it could judge has changed.** No code or test has changed since round 2's gate (`20261222T043120Z-61859-26fc` on `03458dfa`: 595 passed, 0 failed), and round 2 measured this race on both machines both before and after this story's code.
+  - **The other 50 suites pass,** among them every suite that reads what this round changed:
+    - `harness-lint` 85 of 85, which reads the new meta row's id and fields;
+    - `ledger-row-ids` 6 of 6, `rollup-scanners` 33 of 33, `session-start` 32 of 32;
+    - `live-link-checks` 26 of 26, `ci-test-job` 15 of 15, `gate-side-by-side` 29 of 29, `llms-txt` 12 of 12, `information-for-agents` 32 of 32 and `operations/graph/concept-integration` 32 of 32, which read OPERATIONS.md;
+    - `harness-stats` 12 of 12.
+  - **`safebin:`** appears 0 times.
+- [x] **The coordinator's record reads back as stated.** `20261222T044231Z-31794-bc12 [ste9-r2fix]` on `8a0f1a1c`: exit 0, 282 passed, 0 failed, 41 skipped, 10 of 10 suites. Its log has no `safebin:`.
+- [x] **The copies.** The main checkout's `tmp/review9/` matches the worktree's, including round 2's two files.
+- [x] **`git diff --check 61187279f 5b454025b`:** clean.
+- [x] **`bash scripts/harness-lint.sh`** on this commit's tree, run before the commit was made: `harness-lint: clean (0 violations)`.
+- [ ] **AC5** still waits on the pull request's own CI run.
+
+## Round 3: each round-2 finding
+
+| Round 2 | What answers it | Checked by |
+|---|---|---|
+| Blocking 1: §15's count | "Nine failed runs were run again … by GitHub's history of the test workflow on 2026-12-22" (`OPERATIONS.md:1200`), with three new bullets and the accounts: `nousclawds4` four, `aburra16` three, `wds4` one, `vcavallo` one | The workflow's run history, queried again for this round: nine runs with a second attempt, the same nine, each started by the account §15 gives. The three new bullets match round 2's job logs: #334 failed two `no-password-on-a-shell-command-line` cases and its second attempt was cancelled; #451 and #510 failed NP11b and their second attempts passed |
+| Non-blocking 1: `mcp-server-http`'s L2 | §15 says L2 is being fixed in story `mcp-server` #6 (`:1207`) | `origin/fix/mcp-http-oversized-body-drain` carries `engineering-team/stories/mcp-server/6-oversized-body-413-arrives.md` and ledger row `2026-12-22-mcp-http-oversized-body-reset`, which is about this L2 case ("every POST body is capped …") |
+| Non-blocking 2: the CF16 row's ranges | Every range is now `maxRSS`, under a heading that says so | Recomputed from the cited logs: the parallel session's Mac runs 120.5 to 179.6, story #9's Mac runs 119.0 to 143.7, Linux 105.1 to 106.7, CI 109.5 to 115.5 MiB |
+| Non-blocking 3: the CF6 row's wording | "The rate moved in opposite directions on the two machines … so #9 neither causes nor cures it"; CF10's 5-byte file "likely can't meet the race" | Reading it against round 2's figures |
+| Non-blocking 4: the copies | Copied | `diff -rq` |
+| Harness friction | Meta row `2026-12-22-red-check-fixed-twice-in-parallel`, open | Its two related rows exist. Its CI17g account holds: the dropped branch's tip, `28ff91747` (in the main checkout's `tmp/pruned-branches-2026-12-21.txt`), holds a story #7, an ADR 0005 and a review, and #545 merged. Its CF18 account matches the parallel review's Blocking 2 |
+
+## Round 3: findings
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+None.
+
+### Nits
+
+1. **The meta row tells CF18's collision from one side** (`ledger/2026-12-22-red-check-fixed-twice-in-parallel.md:11`). It says the first session's checks found nothing because the second branch was never pushed. But neither branch was pushed, and the case on record is the other way round: the second session checked open pull requests, remote branches and the ledger at each gate, and missed this unpushed branch. Optional: "Neither branch was pushed, so neither session's checks of open pull requests, remote branches and staging's ledger could find the other."
+2. **§15 now names a story that isn't on staging yet** (`OPERATIONS.md:1207`). `mcp-server` #6 is on a pushed branch with no pull request. If this pull request merges first, the pointer leads nowhere on staging until #6 merges. No change asked. Keep it in mind if #6 is dropped.
+
+### Harness friction
+1. None new.
+
+## Round 3: verdict
+
+- **Round 2's blocking finding is answered.** §15 names all nine failed runs run again, with the right accounts, as of the date it gives. The new NP11b sentence is true.
+- **Every non-blocking item is answered** in the records. The meta row stands up against the repository and the pruned-branch record.
+- **The gate's one failure is CF6's recorded race,** on a tree whose code and tests haven't changed since round 2's clean gate. CF18 passed.
+- **Two nits are optional.** The story goes back to Done.
+- **AC5,** the pull request's own CI run, is still the last check. Under §15 a CF6 failure there gets no second attempt; it goes to the owner with its row.
+
+**PASS**
