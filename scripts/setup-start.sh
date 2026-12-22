@@ -14,8 +14,15 @@ case "$owner" in
 esac
 [ -n "$owner" ] || [ -f "$env" ] || { echo "The first time, say who the owner is: scripts/setup-start.sh npub1…" >&2; exit 1; }
 
-echo "Building. The first time takes a while; later ones are quick."
-docker build -q -t "$image" . >/dev/null
+# strfry's compiler takes up to about 2 GB a job, and other containers may be running: one job for each 4 GB Docker has.
+read -r cpus memory <<< "$(docker info --format '{{.NCPU}} {{.MemTotal}}')"
+jobs=$((memory / 4000000000))
+[ "$jobs" -le "$cpus" ] || jobs="$cpus"
+[ "$jobs" -ge 1 ] || jobs=1
+jobs="${BUILD_JOBS:-$jobs}"
+echo "Building, $jobs compile job(s) at once (BUILD_JOBS=n sets another number)."
+echo "The first time can take half an hour or more, mostly on strfry's compile. Later ones are quick."
+docker build --build-arg BUILD_JOBS="$jobs" -t "$image" . || { echo "The build stopped. If a download failed, run the same command again: it goes on from the last finished step." >&2; exit 1; }
 
 if [ -n "$owner" ]; then
   if [[ "$owner" == npub1* ]]; then

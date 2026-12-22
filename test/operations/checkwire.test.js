@@ -11,13 +11,15 @@
  *   CW2  every #const of rules.dl is bound, and nothing else is
  *   CW3  bind: each name gets this instance's key; a name with no node, and one whose address two nodes share, is missing
  *   CW4  diff: what is new, and what was there
- *   CW5  mode: the environment, then the conf, then report on firmware v1 and enforce on v2; a word it doesn't know is the default
+ *   CW5  mode: the environment, then the conf, then off on firmware v1 and enforce on v2; a word it doesn't know is the default
  *   CW6  a write that makes a concept with no superset is refused broken-end, naming R5 and R7, and nothing is written
  *   CW7  an element of an odd kind under a concept is allowed, over the broken ends firmware came with
  *   CW8  create-concept, then create-element in it, pass; the route refuses an element of firmware's dog 409, with brokenEnds;
  *        with CHECK_WIRE not set it keeps it
  *   CW9  a batch is judged as a whole: one bad step refuses it, and no step's node is kept
  *   CW10 report keeps the write and logs the new broken end; off reads nothing; a missing binding skips the check, logged
+ *   CW11 in report the check stands outside the write: it reads before the transaction and after its commit, and one that
+ *        fails is logged and the write is kept; in enforce it reads inside, and one that fails fails the write
  */
 
 const crypto = require('crypto');
@@ -88,18 +90,18 @@ async function logged(fn) {
   try { return { value: await fn(), lines: lines.filter((l) => l.startsWith('[check wire]')) }; } finally { Object.assign(console, saved); }
 }
 
-test('CW5 mode: the environment, then the conf, then report on v1 and enforce on v2', async () => {
+test('CW5 mode: the environment, then the conf, then off on v1 and enforce on v2', async () => {
   const conf = path.join(S.tmp('checkwire-conf-'), 'brainstorm.conf');
   const at = (text, env, firmware) => { fs.writeFileSync(conf, text); return withEnv({ BRAINSTORM_CONF_PATH: conf, CHECK_WIRE: env, TAPESTRY_FIRMWARE: firmware }, () => logged(() => CW.mode())); };
-  assert((await at('', undefined)).value === 'report', 'report by default');
+  assert((await at('', undefined)).value === 'off', 'off by default on v1');
   assert((await at('', undefined, 'v2')).value === 'enforce', 'enforce by default on v2');
   assert((await at('', 'report', 'v2')).value === 'report', 'v2 can be told to report');
   assert((await at('', 'on', 'v2')).value === 'enforce', "a word it doesn't know is enforce on v2");
   assert((await at('export CHECK_WIRE="enforce"\n', undefined)).value === 'enforce', 'the conf says enforce');
-  assert((await at('# export CHECK_WIRE=off\n', undefined)).value === 'report', 'a comment says nothing');
+  assert((await at('# export CHECK_WIRE=report\n', undefined)).value === 'off', 'a comment says nothing');
   assert((await at('CHECK_WIRE=report\n', 'off')).value === 'off', 'the environment comes first');
   const odd = await at('', 'on');
-  assert(odd.value === 'report' && odd.lines.length === 1, `a word it doesn't know is report, and logged; got ${show(odd)}`);
+  assert(odd.value === 'off' && odd.lines.length === 1, `a word it doesn't know is off, and logged; got ${show(odd)}`);
 });
 
 /** One check over a copy of the installed graph, changed by `change(state)` between begin and finish. */
@@ -192,6 +194,43 @@ test('CW10 report keeps and logs; off reads nothing; a missing binding skips the
   nodeAt(state, `39998:${TA}:word`).props.uuid = 'elsewhere';
   const r = await withEnv({ TA_PUBKEY: TA, CHECK_WIRE: 'enforce' }, () => logged(() => CW.begin(async (q, p) => F.cy(state, q, p || {}))));
   assert(r.value === null && r.lines.length === 1 && r.lines[0].includes('word'), show(r));
+});
+
+test('CW11 in report no failure of the check fails the write; in enforce one does', async () => {
+  const graph = require('../../src/operations/graph');
+  const { applyWrite } = require('../../src/operations/write');
+  const R = require('../../src/lib/installedFirmware');
+  const op = { group: 'graph', name: 'test', declaration: { apply: async () => ({ data: { done: true }, changes: [] }) } };
+  const saved = { read: graph.read, writeTransaction: graph.writeTransaction };
+  const state = copy(F.seededState());
+  /** One write whose check's nth read fails, outside the transaction or in it → what happened, in order. */
+  const write = (mode, failAt) => withEnv({ TA_PUBKEY: TA, CHECK_WIRE: mode }, async () => {
+    const seen = [];
+    const reader = (where) => async (cypher, params) => {
+      if (seen[seen.length - 1] !== where) seen.push(where);
+      if (--failAt === 0) throw new Error('out of memory');
+      return F.cy(state, cypher, params || {});
+    };
+    R.invalidate();
+    await R.ensure(async (q, p) => F.cy(state, q, p || {}));
+    graph.read = reader('outside');
+    graph.writeTransaction = async (work) => { seen.push('open'); const d = await work({ read: reader('inside'), run: async () => ({ rows: [] }) }); seen.push('commit'); return d; };
+    const r = await logged(async () => { try { return await applyWrite(op, {}, { caller: { role: 'local' } }); } catch (e) { return e; } });
+    return { ...r, seen };
+  });
+  try {
+    const well = await write('report', -1);
+    assert(well.value.done === true && show(well.seen) === show(['outside', 'open', 'commit', 'outside']), show(well));
+    const reads = 2; // the nodes and the links, before the write; the third is the first after it
+    for (const n of [1, reads + 1]) {
+      const r = await write('report', n);
+      assert(r.value.done === true && r.seen.includes('commit') && r.lines.some((l) => /the check failed.*out of memory/.test(l)), `read ${n}: ${show(r)}`);
+    }
+    const strict = await write('enforce', 1);
+    assert(strict.value instanceof Error && !strict.seen.includes('commit') && !strict.seen.includes('outside'), show(strict.seen));
+    const off = await write('off', 1);
+    assert(off.value.done === true && show(off.seen) === show(['open', 'commit']), show(off.seen));
+  } finally { Object.assign(graph, saved); R.invalidate(); }
 });
 
 module.exports = { run };

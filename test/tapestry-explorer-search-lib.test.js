@@ -53,6 +53,11 @@ test('SE-LIB-1: explorerSearch.js is zero-require CJS and parseKeyInput accepts 
   assert(mod.parseKeyInput(`  tapestry:${uuid} `) === uuid.toLowerCase(), 'tapestry:<uuid> -> lower');
   assert(mod.parseKeyInput(`TAPESTRY: ${uuid}`) === null, 'space after colon rejected');
   assert(mod.parseKeyInput('physics') === null, 'plain word returns null');
+  for (const text of ['2026', '99004', 'nostr#200000']) assert(mod.parseKeyInput(text) === null, `${text} is text to search for on firmware v1`);
+  const v2 = (text) => mod.parseKeyInput(text, { v2: true });
+  for (const key of ['99004', 'nostr#200000', 'local#700001']) assert(v2(key) === key && v2(`tapestry:${key}`) === key, `${key} is a key on v2`);
+  for (const text of ['2026', '100004', 'nostr#', 'nostr#0']) assert(v2(text) === null, `${text} is text on v2 too`);
+  assert(v2(uuid) === uuid.toLowerCase(), 'an older key still reads on v2');
   assert(mod.MIN_CHARS === 2 && mod.PANEL_LIMIT === 8 && mod.PAGE_SIZE === 25, 'constants match design');
 });
 

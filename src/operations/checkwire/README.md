@@ -1,6 +1,6 @@
 # The check wire
 
-The firmware rules R1 to R11, judged over the graph at the end of every write through `src/operations/write.js`. On firmware v2 a write that adds a broken end is refused `broken-end` (409) and rolled back (`enforce`). On firmware v1 it is logged and the write is kept (`report`). Broken ends that were already there are logged and allowed. A batch is judged as a whole. Design: `engineering-team/decisions/check-wire/0001-check-wire-on-the-write-path.md`, and for v2 `engineering-team/decisions/fibercode-v2/0001-the-app-on-firmware-v2.md`. `GET /api/tapestry/rules/check-wire` judges the whole graph on demand, for the Explorer's Findings page.
+The firmware rules R1 to R11, judged over the graph at the end of every write through `src/operations/write.js`. On firmware v2 a write that adds a broken end is refused `broken-end` (409) and rolled back (`enforce`). On firmware v1 nothing is checked unless `CHECK_WIRE` asks for it. Broken ends that were already there are logged and allowed. A batch is judged as a whole. Design: `engineering-team/decisions/check-wire/0001-check-wire-on-the-write-path.md`, and for v2 `engineering-team/decisions/fibercode-v2/0001-the-app-on-firmware-v2.md`. `GET /api/tapestry/rules/check-wire` judges the whole graph on demand, for the Explorer's Findings page.
 
 ## Files
 
@@ -10,9 +10,9 @@ The evaluator and the rules are vendored from fibercode, with their commit and s
 
 `CHECK_WIRE`, in the environment or `brainstorm.conf`, read at each write:
 
-- `report` (the default on firmware v1): a new broken end is logged and the write is kept.
+- `report`: a new broken end is logged and the write is kept. The graph is read outside the write's transaction, before it and after its commit, so a check that fails is logged too and the write stands. Another write between the two reads can be named in this one's log line.
 - `enforce` (the default on firmware v2, `TAPESTRY_FIRMWARE=v2`): it refuses the write, and a write that takes away a node the rules name.
-- `off`: nothing is read or judged.
+- `off` (the default on firmware v1): nothing is read or judged. A v1 graph can hold millions of nodes, and `report` reads all of it twice for each write.
 
 Any other word is logged and read as the default.
 

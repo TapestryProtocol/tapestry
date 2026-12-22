@@ -77,7 +77,7 @@ const inside = (p) => JSON.parse(cp.execFileSync('docker', ['exec', 'tapestry-se
     await shot('3-firmware-installed.png');
 
     await button('Install Foundation').click();
-    await page.waitForTimeout(12000);
+    await page.waitForTimeout(700);
     await shot('4-foundation-running.png');
     const at = Number(await bar('Foundation').getAttribute('aria-valuenow'));
     await page.reload();
@@ -105,7 +105,7 @@ const inside = (p) => JSON.parse(cp.execFileSync('docker', ['exec', 'tapestry-se
     check('after that /explorer opens the Concepts table', true);
 
     const wire = inside('/api/tapestry/rules/check-wire');
-    check(`the whole graph is tight: ${wire.nodes} nodes, ${wire.triples} links`, wire.tight && wire.nodes === 1602 && wire.triples === 3041, JSON.stringify(wire).slice(0, 300));
+    check(`the whole graph is tight: ${wire.nodes} nodes, ${wire.triples} links`, wire.tight && wire.nodes === 177 && wire.triples === 347, JSON.stringify(wire).slice(0, 300));
     check('no answer held an address', leaks.length === 0, leaks.join(' '));
     check('no page threw', wrong.length === 0, wrong.join('; '));
   } catch (e) { check('the run', false, e.stack); await shot('error.png').catch(() => {}); } finally {

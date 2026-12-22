@@ -15,6 +15,24 @@ const NOT_LOADED = R('not-loaded', 404, 'No weft of that name is loaded; the ref
 const NOT_APPEND_ONLY = R('not-append-only', 409, 'A node or a link of the weft was taken out of the graph since it was loaded, so it can\'t be written as a newer version. The refusal says what is gone');
 const WARP_CHANGED = R('warp-changed', 409, 'The warp in the graph is not the one it was seeded from, so it can\'t be written as that warp');
 
+/** The least version of each weft beneath, raised to the loaded one where a link made here names a node of it. */
+async function leastNow(old, now, loaded) {
+  const fibercode = require('../../../firmware/v2/fibercode');
+  const files = new Map();
+  for (const w of loaded) files.set(w.name, await fibercode.read(w.text));
+  const under = new Set();
+  const reach = (weft) => { for (const [b] of weft.beneath) if (files.has(b) && !under.has(b)) { under.add(b); reach(files.get(b).weft); } };
+  reach(old.weft);
+  const said = new Set(old.triples.map(String));
+  const numbers = new Set(now.triples.filter((t) => !said.has(String(t))).flat().filter((n) => n >= fibercode.WEFT_FIRST && !now.nodes.has(n)));
+  const least = new Map(old.weft.beneath);
+  for (const b of under) {
+    const { nodes, weft } = files.get(b);
+    if ([...numbers].some((n) => nodes.has(n))) least.set(b, Math.max(weft.version, least.get(b) || 0));
+  }
+  return least;
+}
+
 module.exports = {
   group: 'lifecycle',
   name: 'export-weft',
@@ -59,7 +77,9 @@ module.exports = {
     const old = await fibercode.read(was.text);
     const same = fibercode.write(now.nodes, now.triples, old.weft);
     if (same === was.text) return answer(same, old.weft, false, `${name}-${was.version}.weft`);
-    const weft = { ...old.weft, version: was.version + 1 };
+    // A link made here may name a node only a later version of a weft beneath has: each such weft is needed as it is loaded.
+    const least = await leastNow(old, now, loaded);
+    const weft = { ...old.weft, version: was.version + 1, beneath: [...least].sort(([a], [b]) => (a < b ? -1 : 1)) };
     const text = fibercode.write(now.nodes, now.triples, weft);
     const why = fibercode.compat(old, await fibercode.read(text)); // and fibercode's own reader takes the file
     if (why.length) throw refusal(NOT_APPEND_ONLY.code, `${name} was changed here in a way no newer version of it may say: compared with ${name} ${was.version}, ${why.join('; ')}. Wefts only grow. Put back what was taken out, or make a weft with a new name.`);

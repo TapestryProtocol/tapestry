@@ -8,6 +8,7 @@
  *                          error, code, startedAt, finishedAt }, or null. A restart forgets it: what is installed is read
  *                          from the graph
  *   install({ step, pack, caller })  runs one step to its end → { step, pack, installed: [weft names], nodes, triples }
+ *   installWefts(files, caller, load)  its wefts: every file downloaded and judged, then each given to load
  *   missing(list, loaded)  the entries of a list whose weft isn't in the graph
  *   leftOut(list)          the wefts the app carries that a foundation of several files names no file for, which the
  *                          server's log tells: it is installed all the same, since a graph may do without some. None
@@ -20,9 +21,10 @@
  *                          entry when they are one file, several when they are several
  *   TAPESTRY_SETUP_PACKS   the optional knowledge packs, written the same way
  *
- * No address is ever in an answer or an error: a failed download says which file by its name, and the address goes to
- * the server's log alone. The warp must be the one this app is built for (firmware/v2/fibercode.js holds its sha256). A
- * weft isn't pinned, so a hosted one can be replaced; load-weft judges it as it judges any other. Every file of a step
+ * No address is ever in an answer, an error or the server's log, since one may be unlisted: a failed download says which
+ * file by its name. The warp must be the one this app is built for (firmware/v2/fibercode.js holds its sha256). So
+ * must a weft the app carries, in the version it carries: a hosted one is changed by giving it a higher version. Any other
+ * weft is judged by load-weft alone. Every file of a step
  * is downloaded and read before the first is loaded, and a step that failed halfway goes on from what is missing.
  */
 
@@ -77,6 +79,7 @@ const PART = { check: [0, 0.02], write: [0.02, 0.1], cache: [0.1, 1] };
 
 /** Move the bar, which never goes back. */
 function tell(phase, percent) {
+  if (!job) return;
   job.phase = phase;
   job.percent = Math.max(job.percent, Math.min(99, Math.floor(percent)));
 }
@@ -84,7 +87,7 @@ function tell(phase, percent) {
 /** One file's text. onPart(0 to 1) follows its bytes when the host says how many there are. */
 async function download({ name, url }, onPart) {
   const failed = (why, log) => {
-    console.error(`[setup] downloading ${name} from ${url} failed: ${log || why}`);
+    console.error(`[setup] downloading ${name} failed: ${String(log || why).split(url).join('its address').split(new URL(url).host).join('its host')}`);
     return refusal(DOWNLOAD_FAILED.code, `The ${name} file couldn't be downloaded: ${why}. Nothing was installed from it.`);
   };
   let res;
@@ -135,9 +138,13 @@ async function installWarp(url, caller) {
   return { installed: [], nodes: target.nodes.length, triples: target.links.length };
 }
 
-async function installWefts(files, caller) {
+/** One file into the graph: lifecycle load-weft, as the caller. */
+const loadOne = (text, { caller, onStep }) => require('./load-weft').run({}, { caller, body: [Buffer.from(text)], onStep });
+
+async function installWefts(files, caller, load = loadOne) {
   const fibercode = require('../../../firmware/v2/fibercode');
   const texts = await downloadAll(files);
+  const { wefts: carried } = await fibercode.load();
   const sizes = [];
   for (const [i, text] of texts.entries()) {
     let read;
@@ -147,6 +154,11 @@ async function installWefts(files, caller) {
     }
     if (!read.weft || read.weft.name !== files[i].name) throw refusal(WRONG_FILE.code, `The file for ${files[i].name} holds ${read.weft ? `the weft ${read.weft.name}` : 'a .warp'}. Nothing was installed.`);
     if (fibercode.isDraft(read)) throw refusal(WRONG_FILE.code, `The ${files[i].name} file is an old draft, from before json, wot and neo4j were split off it. Nothing was installed.`);
+    const ours = carried.find((w) => w.weft.name === read.weft.name);
+    if (ours && read.weft.version <= ours.weft.version && fibercode.sha256(text) !== ours.sha256) {
+      console.error(`[setup] ${files[i].name} ${read.weft.version} has sha256 ${fibercode.sha256(text)}, and this app carries ${ours.weft.version} as ${ours.sha256}`);
+      throw refusal(WRONG_FILE.code, `The ${files[i].name} file says it is version ${read.weft.version}, and isn't the ${files[i].name} ${ours.weft.version} this app is built for. A changed one takes a higher version. Nothing was installed.`);
+    }
     sizes.push(read.nodes.size + 20); // a small weft's check and write take a while too
   }
   const whole = sizes.reduce((sum, n) => sum + n, 0);
@@ -154,7 +166,7 @@ async function installWefts(files, caller) {
   let from = DOWNLOADED;
   for (const [i, text] of texts.entries()) {
     const to = from + ((100 - DOWNLOADED) * sizes[i]) / whole;
-    const got = await require('./load-weft').run({}, { caller, body: [Buffer.from(text)], onStep: stepOf(from, to) });
+    const got = await load(text, { caller, onStep: stepOf(from, to) });
     out.installed.push(got.weft.name);
     out.nodes += got.nodes;
     out.triples += got.triples;
@@ -204,4 +216,4 @@ async function install({ step, pack = null, caller }) {
   }
 }
 
-module.exports = { REFUSALS, sources, missing, leftOut, current, install };
+module.exports = { REFUSALS, sources, missing, leftOut, current, install, installWefts };

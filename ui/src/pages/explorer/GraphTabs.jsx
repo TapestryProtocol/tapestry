@@ -2,10 +2,11 @@ import { NavLink } from 'react-router-dom';
 import { FINDINGS, WEFTS, WORDS, fill } from '@tapestry/explorerWords';
 import { FINDINGS_PATH, WEFTS_PATH, conceptsPath, nodesPath, picturePath } from '@tapestry/explorerAddress';
 import { useGraph } from './GraphContext';
+import { useOnV2 } from './useSetup';
 
 /**
  * Concepts, Nodes, Picture — shared between the whole graph (`K1`) and a tapestry (`K2`, P4: no Relationships tab).
- * The whole graph has two more: Findings, since the firmware's rules judge the graph whole (ADR fibercode-v2/0001), and
+ * On firmware v2 the whole graph has two more: Findings, since the firmware's rules judge the graph whole (ADR fibercode-v2/0001), and
  * Wefts, the .weft files it is loaded from (ADR fibercode-v2/0002).
  * Uses conceptsPath / nodesPath / picturePath so clicking any tab preserves `?graph={tapestryKey}`.
  */
@@ -15,6 +16,7 @@ const tabClass = ({ isActive }) => (isActive ? 'explorer-tab explorer-tab-curren
 
 export default function GraphTabs() {
   const { graphKey, tapestryName, tapestryData } = useGraph();
+  const v2 = useOnV2();
   if (graphKey && tapestryData.status === 'not-found') return null;
   const labelName = graphKey ? (tapestryName || graphKey.slice(0, 8)) : WORDS.K1.title;
 
@@ -30,8 +32,8 @@ export default function GraphTabs() {
           {WORDS.X172[i]}
         </NavLink>
       ))}
-      {graphKey ? null : <NavLink to={FINDINGS_PATH} end className={tabClass}>{FINDINGS.tab}</NavLink>}
-      {graphKey ? null : <NavLink to={WEFTS_PATH} end className={tabClass}>{WEFTS.tab}</NavLink>}
+      {graphKey || !v2 ? null : <NavLink to={FINDINGS_PATH} end className={tabClass}>{FINDINGS.tab}</NavLink>}
+      {graphKey || !v2 ? null : <NavLink to={WEFTS_PATH} end className={tabClass}>{WEFTS.tab}</NavLink>}
     </nav>
   );
 }

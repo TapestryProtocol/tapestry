@@ -12,7 +12,10 @@
  *                                  there that wasn't before; in report, logs it. → { added, existing } or null
  *   mode()                         'off' | 'report' | 'enforce': CHECK_WIRE in the environment, else in brainstorm.conf,
  *                                  else defaultMode(). Anything else is logged and read as that
- *   defaultMode()                  enforce on firmware v2, report on v1
+ *   defaultMode()                  enforce on firmware v2, off on v1, whose graphs can hold millions of nodes and every write
+ *                                  would read them all twice
+ *   quietly(work)                  what work answers, or null when it fails, which is logged: in report the check is never
+ *                                  why a write fails
  *   survey(read)                   the whole graph's broken ends now, for rules check-wire
  *   requireTight(read)             refuses broken-end when the graph has any (lifecycle seed-warp)
  *   plan(firmware), bind(rows, plan), snapshot(read, plan), diff(before, after), judge(snap)   its parts, for the suites
@@ -29,8 +32,8 @@ const { refusal } = require('../refusal');
 
 const RULES_FILE = path.join(require('../../firmware/v2/fibercode').DIR, 'checkwire/rules.dl');
 const MODES = Object.freeze(['off', 'report', 'enforce']);
-/** Report until the app runs firmware v2, then enforce (ADR check-wire/0001 Decision 6; ADR fibercode-v2/0001). */
-const defaultMode = () => (require('../../lib/installedFirmware').isV2() ? 'enforce' : 'report');
+/** Enforced on firmware v2; off on v1 unless asked for (ADR check-wire/0001 Amendment 1; ADR fibercode-v2/0001). */
+const defaultMode = () => (require('../../lib/installedFirmware').isV2() ? 'enforce' : 'off');
 const NAMED_IN_MESSAGE = 10;
 
 /** The refusal, as the built-in refusals list it (declaration.js). */
@@ -240,6 +243,13 @@ async function begin(read, { as = null } = {}) {
   return { mode: now, planned, before };
 }
 
+async function quietly(work) {
+  try { return await work(); } catch (e) {
+    console.warn(`[check wire] the check failed, and the write goes on without it: ${(e && e.message) || e}`);
+    return null;
+  }
+}
+
 async function finish(watch, read, operation) {
   if (!watch) return null;
   const after = await snapshot(read, watch.planned);
@@ -299,4 +309,4 @@ async function requireTight(read) {
   if (s.brokenEnds.length) throw refused(s.brokenEnds);
 }
 
-module.exports = { BROKEN_END, CONCEPTS, TYPES, SAYS, RULES_FILE, survey, requireTight, mode, plan, bind, snapshot, judge, diff, begin, foresee, finish, refused };
+module.exports = { BROKEN_END, CONCEPTS, TYPES, SAYS, RULES_FILE, survey, requireTight, mode, plan, bind, snapshot, judge, diff, begin, foresee, finish, quietly, refused };

@@ -12,7 +12,9 @@ const S = require('../../../src/operations/catalog/lifecycle/_setup');
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 const refused = async (inputs) => { try { await S.install(inputs); } catch (err) { return err; } return assert.fail('it was not refused'); };
+const fibercode = require('../../../src/firmware/v2/fibercode');
 let base;
+let served = '';
 
 test('SF1: a list keeps its order, and leaves out an entry that is not name=address', () => {
   process.env.TAPESTRY_SETUP_WEFTS = ' b=https://x.test/b.weft?v=1 , a=http://x.test/a.weft,nope,c=ftp://x.test/c,=https://x.test/d,';
@@ -31,13 +33,16 @@ test('SF3: a file that is not the firmware this app is built for is refused as w
   assert.strictEqual(job.running, false);
   assert.strictEqual(job.code, 'wrong-file');
 });
-test('SF4: a missing file and a silent host are refused as download-failed, and neither names the address', async () => {
+test('SF4: a missing file and a silent host are refused as download-failed, and neither names the address, nor does the log', async () => {
+  const logged = [];
+  console.error = (...a) => logged.push(a.join(' '));
   for (const url of [`${base}/missing`, 'http://127.0.0.1:1/gone.warp']) {
     process.env.TAPESTRY_SETUP_WARP = url;
     const err = await refused({ step: 'firmware' });
     assert.strictEqual(err.code, 'download-failed');
-    assert.ok(!/127\.0\.0\.1|https?:/.test(err.message + S.current().error), err.message);
+    assert.ok(!/127\.0\.0\.1|https?:|gone\.warp/.test(err.message + S.current().error + logged.join()), err.message + logged.join());
   }
+  assert.strictEqual(logged.length, 2);
 });
 
 test('SF5: a foundation of several files says which of the carried wefts it leaves out; one file is taken as all', () => {
@@ -47,13 +52,30 @@ test('SF5: a foundation of several files says which of the carried wefts it leav
   assert.deepStrictEqual(S.leftOut(of('everything')), []);
 });
 
+test('SF6: a carried weft that was changed and kept its version is refused as wrong-file; a higher version is let through', async () => {
+  const [meaning] = (await fibercode.load()).wefts;
+  const changed = meaning.text.replace('"property membership"', '"property belonging"');
+  const step = async (text) => {
+    served = text;
+    let loaded = null;
+    try { await S.installWefts([{ name: 'meaning', url: `${base}/meaning.weft` }], null, async (t) => { loaded = t; return { weft: { name: 'meaning' }, nodes: 0, triples: 0 }; }); } catch (err) { return { err, loaded }; }
+    return { loaded };
+  };
+  const same = await step(changed);
+  assert.strictEqual(same.err && same.err.code, 'wrong-file');
+  assert.strictEqual(same.loaded, null);
+  assert.strictEqual((await step(meaning.text)).loaded, meaning.text);
+  const two = changed.replace('weft meaning 1', 'weft meaning 2');
+  assert.strictEqual((await step(two)).loaded, two);
+});
+
 const VARS = ['TAPESTRY_FIRMWARE', 'TAPESTRY_SETUP_WARP', 'TAPESTRY_SETUP_WEFTS'];
 
 async function run() {
   const saved = VARS.map((k) => [k, process.env[k]]);
   const { warn, error } = console;
   process.env.TAPESTRY_FIRMWARE = 'v2';
-  const server = http.createServer((req, res) => { if (req.url === '/other.warp') return res.end('another file\n'); res.statusCode = 404; return res.end(); });
+  const server = http.createServer((req, res) => { if (req.url === '/other.warp') return res.end('another file\n'); if (req.url === '/meaning.weft') return res.end(served); res.statusCode = 404; return res.end(); });
   await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
   base = `http://127.0.0.1:${server.address().port}`;
   const failures = [];

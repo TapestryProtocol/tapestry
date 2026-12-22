@@ -5,7 +5,7 @@ A new instance starts with nothing in Neo4j. While it is blank, `/explorer` open
 | Step | What it writes | Nodes now |
 |---|---|---|
 | Firmware | The `.warp`: the kernel and the rules | 44 |
-| Foundation | The bottom wefts, in order: meaning, json, nostr, wot, neo4j, app, Stem | 1,547 |
+| Foundation | The bottom wefts, in order: meaning, json, nostr, wot, neo4j, app | 122 |
 | Knowledge packs | Optional wefts, one button each; Dogs is the only one so far | 11 |
 
 "Open the Explorer" shows once the foundation is in. The names and all other words of the page are in `SETUP` in `src/lib/explorerWords.js`; a pack with no entry there shows its weft's name.
@@ -14,11 +14,11 @@ One button for all of it, or running it by itself on a first start, isn't built.
 
 ## Where the files come from
 
-Three environment variables, read by the server. No answer or error holds an address; a failed download logs it on the server only.
+Three environment variables, read by the server. No answer, error or log line holds an address, since one may be unlisted: a failed download names the file and the host's answer.
 
 ```
 TAPESTRY_SETUP_WARP=https://host/firmware-slim.warp
-TAPESTRY_SETUP_WEFTS=meaning=https://host/meaning.weft,json=https://host/json.weft,nostr=https://host/nostr.weft,wot=https://host/wot.weft,neo4j=https://host/neo4j.weft,app=https://host/app.weft,stem=https://host/stem.weft
+TAPESTRY_SETUP_WEFTS=meaning=https://host/meaning.weft,json=https://host/json.weft,nostr=https://host/nostr.weft,wot=https://host/wot.weft,neo4j=https://host/neo4j.weft,app=https://host/app.weft
 TAPESTRY_SETUP_PACKS=dogs=https://host/dogs.weft
 ```
 
@@ -26,7 +26,7 @@ TAPESTRY_SETUP_PACKS=dogs=https://host/dogs.weft
 - `TAPESTRY_SETUP_WEFTS` is in the order to load, each after those it sits on. The foundation is one button however many files it is: for one combined file, give one entry.
 - A foundation of several files that leaves out one of the six wefts the app carries is installed all the same, and the server's log names what is missing: a graph may do without some.
 - meaning, nostr and app from before json, wot and neo4j were split off them also say version 1. They are refused, by the numbers that moved. So are json, wot and neo4j in a graph that holds such a draft: start over there.
-- Wefts can be replaced on the host at any time. The warp can't: the app is built for one warp, by its sha256 in `src/firmware/v2/fibercode.js`, and refuses another.
+- A weft on the host is replaced by a higher version of it. One the app carries that was changed and kept its version is refused, by its sha256. The warp can't be replaced: the app is built for one warp, by its sha256 in `src/firmware/v2/fibercode.js`, and refuses another.
 - A weft that is loaded isn't loaded again, also when its hosted file is newer. To take new files, start over from an empty graph, or load the new version on the Wefts tab.
 
 ## Trying it
@@ -37,7 +37,7 @@ It needs Docker, and a browser with a nostr sign-in extension. `docker-compose.s
 scripts/setup-start.sh npub1…
 ```
 
-The first build compiles strfry and downloads Neo4j, so it takes a while. When the script says "Ready", open http://127.0.0.1:17779/explorer, sign in, and press each step's Install.
+The first build compiles strfry and downloads Neo4j, so it can take half an hour or more, and prints its steps. It runs one compile job for each 4 GB of memory Docker has, since each can take 2 GB; `BUILD_JOBS=n` in front of the command sets another number. When the script says "Ready", open http://127.0.0.1:17779/explorer, sign in, and press each step's Install.
 
 Start over, from an empty graph, as often as you like:
 
@@ -49,6 +49,12 @@ After a `git pull`, run `scripts/setup-start.sh` again, with no key: it builds t
 
 ```
 docker compose -f docker-compose.setup.yml --env-file .env.setup down -v
+```
+
+To add a weft that isn't in this repo, name its address in `.env.setup`, which git ignores, after the ones it sits on, and run `scripts/setup-start.sh` again. The line takes the default's place, so it names the others too:
+
+```
+TAPESTRY_SETUP_WEFTS=meaning=http://files/meaning.weft,json=http://files/json.weft,nostr=http://files/nostr.weft,wot=http://files/wot.weft,neo4j=http://files/neo4j.weft,app=http://files/app.weft,<name>=<its address>
 ```
 
 The files come from `tmp-setup-files/` for now, copies of fibercode's. That folder goes once they are hosted. `.env.setup`, which git ignores, holds the owner's public key and a made-up database password.

@@ -12,8 +12,6 @@ for name in $names; do
   [ -f "$from/wefts/$name.weft" ] || { echo "$from has no wefts/$name.weft: is it older than the split into six wefts (fibercode pull request 5)?" >&2; exit 1; }
 done
 for name in $names; do cp "$from/wefts/$name.weft" "$to/$name.weft"; done
-stem="$(ls "$from"/wefts/stem/stem-*.weft | sort -V | tail -1)"
-cp "$stem" "$to/stem.weft"
 chmod a+rX "$to" "$to"/*
-echo "Filled $to (Stem from $(basename "$stem"))"
+echo "Filled $to"
 for f in "$from"/wefts/*.weft; do [ -f "$to/$(basename "$f")" ] || echo "Not copied: $(basename "$f")"; done

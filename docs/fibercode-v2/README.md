@@ -145,7 +145,7 @@ node test/fiber/explorer-wefts.ui.e2e.js
 ## Settings
 
 - `TAPESTRY_FIRMWARE=v2`: the app reads its firmware from the seeded files' nodes. Without it, everything is as on v1.
-- `CHECK_WIRE`: `enforce`, `report` or `off`. Not set, it is `enforce` on v2 and `report` on v1.
+- `CHECK_WIRE`: `enforce`, `report` or `off`. Not set, it is `enforce` on v2 and `off` on v1. In `report` it never fails a write.
 - `FIBER_DEMO=on`, which only `docker-compose.fiber.yml` sets: the owner's Findings page gets the panel "Try a bad write". DEMO.md says what it does, and gives the same as curl commands.
 
 ## What doesn't work on v2 yet
@@ -166,4 +166,4 @@ node test/fiber/explorer-wefts.ui.e2e.js
 
 ## Screens
 
-`screens/`: the concepts table, Findings with nothing broken, a refused delete, and Findings with two broken ends. `5` to `8` are the demo's: the panel, a refused try, Findings after the break, and after the repair. `9` to `13` are the wefts': Stem's preview, a weft with broken ends, the Tapestries page with Stem loaded, a refusal, and Findings with the loaded wefts. `14` is `local` on the Tapestries page. `15` to `17` are the Explorer's Wefts tab, in Light and in Dark, and its Load .weft preview. `18` is the Tapestries page with the button on weft-test's row.
+`screens/`: the concepts table, Findings with nothing broken, a refused delete, and Findings with two broken ends. `5` to `8` are the demo's: the panel, a refused try, Findings after the break, and after the repair. `10` is a weft with broken ends, and `12` a refusal.

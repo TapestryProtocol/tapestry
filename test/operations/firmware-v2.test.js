@@ -129,6 +129,23 @@ test('FV5 a graph that holds anything, and an instance on v1, are refused, and n
   assert(v1.state().nodes.length === 0, 'nothing is written');
 });
 
+test("FV42 firmware v1's installer writes nothing on v2, by the operation and by the older route", async () => {
+  const a = v2(seeded().state, [at('seed', 'POST', 'lifecycle/seed-firmware', {})]);
+  F.refused(a, 'seed', 409, 'not-v1');
+  assert(a.state().nodes.length === seeded().state.nodes.length, 'nothing is written');
+  const saved = process.env.TAPESTRY_FIRMWARE;
+  process.env.TAPESTRY_FIRMWARE = 'v2';
+  try {
+    const answer = {};
+    const res = { status(code) { answer.status = code; return this; }, json(body) { answer.body = body; return this; } };
+    await require('../../src/api/firmware/installRoute').firmwareInstallRoute({ body: {} }, res);
+    assert(answer.status === 409 && answer.body.code === 'not-v1', show(answer));
+    let threw = null;
+    try { await require('../../src/firmware/install').install({ dryRun: true }); } catch (e) { threw = e; }
+    assert(threw && /runs firmware v2/.test(threw.message), 'the script refuses too');
+  } finally { if (saved === undefined) delete process.env.TAPESTRY_FIRMWARE; else process.env.TAPESTRY_FIRMWARE = saved; }
+});
+
 test('FV6 only the owner may seed', () => {
   const a = v2(null, [seedWarp('admin', 'admin'), seedWarp('stranger', 'stranger')]);
   for (const id of ['admin', 'stranger']) assert(a.req(id).status === 403, `${id}: ${show(a.req(id))}`);
@@ -448,6 +465,19 @@ test('FV22 export-weft: the same file back, a changed weft as its next version, 
   const cut = v2(state, [at('gone', 'POST', 'graph/delete-node', { node: 'dogs#100007' }), out('dogs', 'dogs')]);
   F.data(cut, 'gone');
   assert(/removes 1 node \(100007\)/.test(F.refused(cut, 'dogs', 409, 'not-append-only').error), 'the deleted node is named');
+});
+
+test('FV43 a weft that comes to name a node only a later version beneath has says it needs that version', () => {
+  const MEANING2 = CARRIED[0].text.replace('weft meaning 1', 'weft meaning 2')
+    .replace(/(n 100029 .*\n)/, '$1n 100030 {"alias":"VOUCHES_FOR","layer":"F1i","name":"vouching","sym":"VOUCHES_FOR","verb":"vouches for"}\n')
+    .replace(/(t 99009 99004 100029\n)/, '$1t 99009 99004 100030\n');
+  const a = v2(seeded().state, [load('two', MEANING2), out('before', 'nostr'),
+    at('link', 'POST', 'graph/add-relationship', { from: 'nostr#200000', to: 'nostr#200003', type: 'VOUCHES_FOR' }), out('nostr', 'nostr')]);
+  F.data(a, 'two');
+  assert(F.data(a, 'before').changed === false, 'a newer version beneath alone changes nothing');
+  F.data(a, 'link');
+  const { text, version } = F.data(a, 'nostr');
+  assert(version === 2 && text.includes('t 200000 100030 200003\n') && text.includes('\non meaning 2\n') && !text.includes('on meaning 1'), text.slice(0, 200));
 });
 
 // ── local, the weft of what is made here (ADR fibercode-v2/0003) ──

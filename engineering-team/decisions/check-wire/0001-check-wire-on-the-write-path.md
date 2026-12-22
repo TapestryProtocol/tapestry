@@ -47,3 +47,10 @@ We chose **Option A**, the owner's choice of 2026-12-18.
 ## Out of scope
 
 Writes outside `write.js`, and two writes at once that break a rule only together.
+
+## Amendment 1 (2026-12-22): off by default on firmware v1, and report never fails a write
+
+From Avi's review of PR 570. It changes Decisions 4 and 6, and awaits Vinney's yes, who chose `report` on 2026-12-18.
+
+- **Off on v1.** `CHECK_WIRE` not set is `off` on firmware v1 and `enforce` on v2. Each write read every TapestryNode and every link between two of them twice. The timings here stop at about 2,500 nodes, and a v1 instance can hold millions.
+- **Report stands outside.** In `report` both snapshots are read outside the write's transaction, the second after its commit, and an error in either is logged. Before, a timeout or an out-of-memory in those reads rolled the write back. The cost: another write between the two reads can be named in this one's log line.

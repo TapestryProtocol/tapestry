@@ -5,6 +5,9 @@
  *
  * An instance that installs firmware on boot (TAPESTRY_FIRMWARE_ON_BOOT=true) also has to have finished: headers are
  * written first, so they are there partway through an install. tools/firmware-on-boot.sh writes the marker when it ends.
+ *
+ * On firmware v2 the owner installs the firmware from the app, so the instance is ready for its owner once Neo4j answers:
+ * waiting for firmware first would wait forever.
  */
 const fs = require('fs');
 const { dataPath } = require('../../lib/instance-paths');
@@ -14,6 +17,7 @@ const MARKER = process.env.FIRMWARE_ON_BOOT_MARKER || dataPath('firmware-on-boot
 function createReadyHandler(readInstallState, {
   onBoot = process.env.TAPESTRY_FIRMWARE_ON_BOOT === 'true',
   readMarker = () => fs.readFileSync(MARKER, 'utf8'),
+  onV2 = () => require('../../lib/installedFirmware').isV2(),
 } = {}) {
   return async function handleReady(req, res) {
     let state;
@@ -22,6 +26,7 @@ function createReadyHandler(readInstallState, {
     } catch {
       return res.status(503).json({ ready: false, unmet: 'neo4j' });
     }
+    if (onV2()) return res.json({ ready: true });
     if (state.installedCount !== state.totalCount) {
       return res.status(503).json({ ready: false, unmet: 'firmware' });
     }

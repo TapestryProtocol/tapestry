@@ -6,6 +6,7 @@ import useChange from './useChange';
  *
  *   readSetup()        one read → { data } or { error, status }
  *   needsSetup(data)   whether the reader belongs on the Set up page: nothing, or only part of the bottom, is installed
+ *   useOnV2()          whether the instance runs firmware v2, for what only it has
  *   useSetup()         { data, error, status, busy, refused, refresh, install }
  *                        busy      the step this page sent, { step, pack }, until its answer is in and read
  *                        refused   the last one sent, { step, pack }, when it never ran, or null. A step that ran and
@@ -36,6 +37,20 @@ export function needsSetup(data) {
   if (!data || !data.on) return false;
   if (data.graph === 'blank' || data.graph === 'starting') return true;
   return data.graph === 'ready' && data.foundation.configured && !data.foundation.installed;
+}
+
+let firmware = null; // the one read of a page's life, shared; a failed one is asked again by the next to need it
+
+/** Whether the instance runs firmware v2; false until it is known. */
+export function useOnV2() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    firmware = firmware || readSetup().then(({ data }) => { if (!data) firmware = null; return !!(data && data.on); });
+    firmware.then((yes) => { if (live) setOn(yes); });
+    return () => { live = false; };
+  }, []);
+  return on;
 }
 
 export default function useSetup() {

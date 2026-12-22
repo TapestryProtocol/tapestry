@@ -346,6 +346,16 @@ test('A6: without firmware on boot, nothing looks for the marker, so other insta
   assert(res.statusCode === 200, JSON.stringify(res));
 });
 
+test('A7: on firmware v2 a blank instance is ready once Neo4j answers, since its owner installs the firmware', async () => {
+  const { createReadyHandler } = require('../src/api/firmware/ready');
+  const res = fakeRes();
+  await createReadyHandler(async () => ({ installedCount: 0, totalCount: 3 }), { onV2: () => true, onBoot: true })({}, res);
+  assert(res.statusCode === 200 && res.body.ready === true, JSON.stringify(res));
+  const down = fakeRes();
+  await createReadyHandler(async () => { throw new Error('down'); }, { onV2: () => true })({}, down);
+  assert(down.statusCode === 503 && down.body.unmet === 'neo4j', JSON.stringify(down));
+});
+
 test('A4: the route is registered and open to anyone', () => {
   const { resolveRouteAccess, ROUTE_ACCESS } = require('../src/middleware/routeAccess');
   assert(resolveRouteAccess('GET', '/api/ready') === 'public', 'must resolve to public');
