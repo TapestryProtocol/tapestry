@@ -20,6 +20,7 @@ Every suite here is stack-free. None runs a seed-firmware against the agent-memo
 - `test/tapestry-explorer-move-element.test.js`: "Move it back".
 - `test/tapestry-explorer-firmware-safety-lib.test.js`: FB6 and FW1.
 - `test/tapestry-explorer-wiring.test.js`: S4 allows the two lifecycle addresses.
+- `test/operations/lifecycle/seed-firmware.test.js`: **SF1, re-aimed** (found in Implementation): seed-firmware's inputs are version, take, takeAll and takeRelationships.
 - **Every page suite whose fake opens one of the owner's own words** gains an `edits` kind answering the edits read empty: `{ count: 0, nodes: 0, relationships: 0, first: [], more: 0, wouldAdd: 0 }`. Each fake rejects an address it doesn't serve, so once a word's page sends the read (Amendment 1, item 2), these suites would fail on it. No case asserts on that answer. The restore agent found the gap (delete-node, edit-word, place-node and relationships-change open the owner's words by default), and every suite that renders a word's page as the owner takes it.
 
 ## ADR 0004 Amendment 1 (ratified at the test gate, 2026-12-21: "Approve the tests")
