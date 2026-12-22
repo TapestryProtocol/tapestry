@@ -1,12 +1,19 @@
 /**
  * `tapestry-mcp writes list [--json] [--grant <id>] [--limit <n>]` (ADR mcp-server/0007).
  *
- * Reads the HTTP write audit log without starting a server or talking to the instance, so the owner can see
- * which approval (grant), which assistant, and when each remote write was made, along with the instance `changeId`.
+ * Reads the HTTP write audit log through the shared `owner-view` interface without starting a server or talking
+ * to the instance, so the owner can see which approval (grant), which assistant, and when each remote write was
+ * made, along with its outcome (`unknown` if no answer arrived) and the instance `changeId`.
+ *
+ * Exit codes:
+ * - `0`: log read cleanly
+ * - `1`: readable entries were shown, but one or more damaged lines were skipped (named on stderr)
+ * - `2`: usage error or unreadable file
  */
 
 import { resolveWriteAuditPath } from './http-config.js';
-import { readWriteAuditEntries } from './oauth/write-audit.js';
+import { sanitizeClientNameForDisplay } from './oauth/consent.js';
+import { assertOwnerView, createFileOwnerView } from './oauth/owner-view.js';
 
 const USAGE = 'Usage: tapestry-mcp writes list [--json] [--grant <grant-id>] [--limit <n>]';
 
@@ -42,20 +49,27 @@ export function runWritesCommand(args, { env = process.env, out = (s) => process
   }
 
   const auditPath = resolveWriteAuditPath(env);
-  const entries = readWriteAuditEntries(auditPath, { grantId, limit });
+  const view = assertOwnerView(createFileOwnerView({ auditPath }));
+  const { entries, malformed } = view.listWrites({ grantId, limit });
+  if (malformed.length > 0) {
+    const nums = malformed.map((m) => m.line).join(', ');
+    err(`tapestry-mcp: warning: skipped ${malformed.length} damaged write audit ${malformed.length === 1 ? 'line' : 'lines'} in ${auditPath} (line ${nums}).\n`);
+  }
   if (json) {
-    out(`${JSON.stringify({ auditLog: auditPath, writes: entries }, null, 2)}\n`);
-    return 0;
+    out(`${JSON.stringify({ auditLog: auditPath, writes: entries, ...(malformed.length > 0 ? { malformed } : {}) }, null, 2)}\n`);
+    return malformed.length > 0 ? 1 : 0;
   }
   if (entries.length === 0) {
-    out(`No writes recorded in ${auditPath}.\n`);
-    return 0;
+    if (malformed.length === 0) out(`No writes recorded in ${auditPath}.\n`);
+    return malformed.length > 0 ? 1 : 0;
   }
   for (const w of entries) {
-    const who = w.clientName ? `${w.clientName} (${w.clientId || '-'})` : (w.clientId || '-');
-    const change = w.changeId ? `change ${w.changeId}` : 'no change';
+    const cleanName = w.clientName ? sanitizeClientNameForDisplay(w.clientName) : null;
+    const cleanClientId = w.clientId ? sanitizeClientNameForDisplay(w.clientId) : '-';
+    const who = cleanName ? `${cleanName} (${cleanClientId})` : cleanClientId;
+    const change = w.changeId ? `change ${sanitizeClientNameForDisplay(w.changeId)}` : 'no change';
     const outcome = w.outcome || (w.ok ? 'ok' : (w.errorCode || 'error'));
     out(`${w.at || '-'}  ${w.grantId || '-'}  ${who}  ${w.operation || w.tool || '-'}  ${outcome}  ${change}\n`);
   }
-  return 0;
+  return malformed.length > 0 ? 1 : 0;
 }

@@ -376,7 +376,7 @@ export function createOAuthRouter({
       });
     } catch (err) {
       if (err && err.name === 'StoreFullError') {
-        return errorPage(503, 'Too many sign-ins waiting', 'Too many sign-ins are waiting on this server; try again in a few minutes.');
+        return errorPage(503, 'Too many connection requests waiting', 'Too many connection requests are waiting on this server; try again in a few minutes.');
       }
       throw err;
     }
