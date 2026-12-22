@@ -43,7 +43,9 @@
  * lockLine the hint and the lock line (Decision 8); moveChoices and takeOutPlan the move card's rows and whether the ×
  * asks first (Decision 5); takeOutRows and valuesLine the card (Decision 6); changeToast the toasts (Decision 6);
  * refusalPanel the panels (Decision 7, Amendment 1); noAddLine CH452; changingLine CH422 (Decision 4); focusAfter where
- * focus goes (Decision 9). Their arguments and results are pinned in
+ * focus goes (Decision 9). runsOf fills a template as runs { text, bold, mono } with every value as written, so the card,
+ * the toast, the panel and the choosers' captions show a name that holds "**" or a backtick as it is (review round 1,
+ * non-blocking 7). Their arguments and results are pinned in
  * test/tapestry-explorer-sets-workspace-changes-lib.test.js's header.
  *
  * Pure CJS that touches no DOM. Imported by the browser through the `@tapestry/explorerSetsWorkspace` alias in
@@ -341,6 +343,44 @@ function emptyLineParts(selection, names, conceptName, total) {
 
 const own = (o, k) => o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
 const mono = (f) => `\`${f}\``;
+
+/**
+ * A template filled as runs [{ text, bold, mono }]: its ** and backticks read as marks, then each {slot} filled. A
+ * string value goes in as written, bold or mono where its slot is; an array value is runs already and goes in as those
+ * runs, each also bold or mono where its slot is. A run joins the one before it when both look the same.
+ */
+function runsOf(template, values = {}) {
+  const runs = [];
+  const push = (text, bold, mon) => {
+    if (text === '') return;
+    const last = runs[runs.length - 1];
+    if (last && last.bold === bold && last.mono === mon) last.text += text;
+    else runs.push({ text, bold, mono: mon });
+  };
+  String(template).split('**').forEach((boldPart, bi) => {
+    const bold = bi % 2 === 1;
+    boldPart.split('`').forEach((codePart, ci) => {
+      const code = ci % 2 === 1;
+      codePart.split(/(\{[^{}]+\})/).forEach((piece) => {
+        const m = /^\{([^{}]+)\}$/.exec(piece);
+        if (!m || !own(values, m[1])) { push(piece, bold, code); return; }
+        const v = values[m[1]];
+        if (Array.isArray(v)) v.forEach((r) => push(String(r.text), bold || !!r.bold, code || !!r.mono));
+        else push(String(v), bold, code);
+      });
+    });
+  });
+  return runs;
+}
+/** Fields as runs, each mono, joined as joinAnd joins them: "a", "a and b", "a, b and c". */
+function fieldRuns(fields) {
+  const out = [];
+  fields.forEach((f, i) => {
+    if (i) out.push({ text: i === fields.length - 1 ? ' and ' : ', ', bold: false, mono: false });
+    out.push({ text: f, bold: false, mono: true });
+  });
+  return out;
+}
 /** "a", "a and b", "a, b and c": the words' lists joined by "and". */
 const joinAnd = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);
 const BARE_FIELDS = ['name', 'slug'];
@@ -513,28 +553,28 @@ function otherSetNames(links, index, isTag) {
 
 const CARD_ROWS = 10;
 
-/** Decision 6: the card's list, CH427's rows: the other sets it leaves, A to Z, then the concept; past 10, CH57. */
+/** Decision 6: the card's list, CH427's rows as runs: the other sets it leaves, A to Z, then the concept; past 10, CH57. */
 function takeOutRows(plan, index, conceptName) {
   const rows = [
-    ...otherSetNames(plan.links || [], index, (k) => k === plan.set),
-    ...(plan.left || []).map(() => fill(WORDS.CH427[2], { concept: conceptName })),
+    ...otherSetNames(plan.links || [], index, (k) => k === plan.set).map((n) => runsOf('{name}', { name: n })),
+    ...(plan.left || []).map(() => runsOf(WORDS.CH427[2], { concept: conceptName })),
   ];
   if (rows.length <= CARD_ROWS) return rows;
-  return [...rows.slice(0, CARD_ROWS), fill(WORDS.CH57, { n: rows.length - CARD_ROWS })];
+  return [...rows.slice(0, CARD_ROWS), runsOf(WORDS.CH57, { n: rows.length - CARD_ROWS })];
 }
 
-/** The fields of this concept's section besides its name and slug, in mono; [] for none. */
+/** The fields of this concept's section besides its name and slug, as written; [] for none. */
 function valueFields(sections, conceptKey) {
   const sec = (Array.isArray(sections) ? sections : []).find((s) => s && s.concept === conceptKey);
-  return sec && Array.isArray(sec.fields) ? sec.fields.filter((f) => !BARE_FIELDS.includes(f)).map(mono) : [];
+  return sec && Array.isArray(sec.fields) ? sec.fields.filter((f) => !BARE_FIELDS.includes(f)).map(String) : [];
 }
 
-/** Decision 6: CH428 for this concept's section, its one-field form for one field, or null. */
+/** Decision 6: CH428 as runs for this concept's section, its one-field form for one field, or null; each field mono. */
 function valuesLine(plan, name, conceptName) {
   const fields = valueFields(plan && plan.sections, plan && plan.concept);
   if (!fields.length) return null;
-  if (fields.length === 1) return fill(WORDS.CH428[1], { name, concept: conceptName, field: fields[0] });
-  return fill(WORDS.CH428[0], { name, concept: conceptName, fields: joinAnd(fields) });
+  if (fields.length === 1) return runsOf(WORDS.CH428[1], { name, concept: conceptName, field: fieldRuns(fields) });
+  return runsOf(WORDS.CH428[0], { name, concept: conceptName, fields: fieldRuns(fields) });
 }
 
 // CH434's note: past three other sets, the first three and "{n} more sets".
@@ -542,14 +582,22 @@ const MORE_SETS = '{n} more sets';
 const TOAST_SETS = 3;
 
 /**
- * Decision 6: a change's toast. → { template, name, values, see, closeLabel }; the toast reads fill(template, { name,
- * ...values }). see: "See the change" follows; closeLabel: CH240 for an answer that changed nothing, else null.
+ * Decision 6: a change's toast. → { template, name, values, runs, see, closeLabel }; the toast reads fill(template,
+ * { name, ...values }), and runs are those words with every name as written. see: "See the change" follows;
+ * closeLabel: CH240 for an answer that changed nothing, else null.
  */
 function changeToast(kind, outcome, ctx) {
   const data = (outcome && outcome.data) || {};
   const name = ctx.name;
-  const same = (template, values) => ({ template, name, values, see: false, closeLabel: fill(WORDS.CH240, { name }) });
-  const made = (template, values) => ({ template, name, values, see: true, closeLabel: null });
+  // The fields go in the string as mono marks, and in the runs as runs of their own.
+  const said = (template, values, extra) => {
+    const runValues = { ...values, name };
+    const text = { ...values };
+    for (const k of ['field', 'fields']) if (Array.isArray(values[k])) { runValues[k] = fieldRuns(values[k]); text[k] = joinAnd(values[k].map(mono)); }
+    return { template, name, values: text, runs: runsOf(template, runValues), ...extra };
+  };
+  const same = (template, values) => said(template, values, { see: false, closeLabel: fill(WORDS.CH240, { name }) });
+  const made = (template, values) => said(template, values, { see: true, closeLabel: null });
   if (kind === 'add') return data.outcome === 'already-element' ? same(WORDS.CH433, { set: ctx.set }) : made(WORDS.CH431, { set: ctx.set });
   if (kind === 'move') return data.outcome === 'already-moved' ? same(WORDS.CH133, { to: ctx.to }) : made(WORDS.CH132, { set: ctx.set, to: ctx.to });
   if (data.outcome === 'already-removed') return same(WORDS.CH435, { set: ctx.set });
@@ -568,8 +616,8 @@ function changeToast(kind, outcome, ctx) {
     templates.push(WORDS.CH434[2]);
     values.concept = ctx.conceptName;
     const fields = valueFields(data.sections, ctx.conceptKey);
-    if (fields.length === 1) { templates.push(WORDS.CH238[1]); values.field = fields[0]; }
-    if (fields.length > 1) { templates.push(WORDS.CH238[0]); values.fields = joinAnd(fields); }
+    if (fields.length === 1) { templates.push(WORDS.CH238[1]); values.field = fields; }
+    if (fields.length > 1) { templates.push(WORDS.CH238[0]); values.fields = fields; }
   }
   return made(templates.join(' '), values);
 }
@@ -587,50 +635,51 @@ function refusalPanel(kind, outcome, ctx) {
   const name = ctx.name;
   const nv = { name, set: ctx.set };
   const title = kind === 'take-out' ? fill(WORDS.CH436[0], nv) : kind === 'add' ? fill(WORDS.CH436[1], nv) : fill(WORDS.CH134, nv);
-  const panel = (sentence, ways = [], more = {}) => ({ title, sentence, ways, hideControl: false, reread: false, lock: null, ...more });
+  // A sentence is its template and values, so the panel has it as a string and as runs with every name as written.
+  const panel = ([template, values = {}], ways = [], more = {}) => ({ title, sentence: fill(template, values), runs: runsOf(template, values), ways, hideControl: false, reread: false, lock: null, ...more });
   const open = { label: fill(WORDS.CH36, { name }), way: 'open' };
   const other = () => (outcome.other && typeof outcome.other.name === 'string' ? outcome.other : null);
-  const odd = () => panel(WORDS.CH54, [{ label: WORDS.CH53[0], way: 'details' }]);
+  const odd = () => panel([WORDS.CH54], [{ label: WORDS.CH53[0], way: 'details' }]);
   const o = outcome || {};
-  if (o.kind === 'held') return panel(fill(WORDS.CH47[0], { concept: ctx.conceptName }));
-  if (o.kind === 'unreached') return panel(WORDS.CH52[0], [{ label: WORDS.X33, way: 'retry' }]);
+  if (o.kind === 'held') return panel([WORDS.CH47[0], { concept: ctx.conceptName }]);
+  if (o.kind === 'unreached') return panel([WORDS.CH52[0]], [{ label: WORDS.X33, way: 'retry' }]);
   if (o.kind === 'fields') {
     const n = Array.isArray(o.problems) ? o.problems.length : 0;
-    const sentence = n === 1 ? fill(WORDS.CH448[1], { ...nv, concept: ctx.conceptName }) : fill(WORDS.CH448[0], { ...nv, concept: ctx.conceptName, n });
+    const sentence = n === 1 ? [WORDS.CH448[1], { ...nv, concept: ctx.conceptName }] : [WORDS.CH448[0], { ...nv, concept: ctx.conceptName, n }];
     return panel(sentence, [open]);
   }
   if (o.kind !== 'refused') return odd();
   switch (o.code) {
-    case 'last-concept': return panel(fill(WORDS.CH437, nv), [open]);
+    case 'last-concept': return panel([WORDS.CH437, nv], [open]);
     case 'other-concept': {
       const c = other();
       const via = o.via && typeof o.via.name === 'string' ? o.via.name : null;
       if (!c || !via) return odd();
-      return panel(fill(WORDS.CH438, { ...nv, other: c.name, start: via }), [{ label: fill(WORDS.CH406[1], { other: c.name }), way: 'other', concept: c }]);
+      return panel([WORDS.CH438, { ...nv, other: c.name, start: via }], [{ label: fill(WORDS.CH406[1], { other: c.name }), way: 'other', concept: c }]);
     }
-    case 'author-claim': return panel(fill(WORDS.CH439, { ...nv, author: authorCut(o.author) || authorCut(ctx.author) || '' }), [], { hideControl: true });
+    case 'author-claim': return panel([WORDS.CH439, { ...nv, author: authorCut(o.author) || authorCut(ctx.author) || '' }], [], { hideControl: true });
     case 'firmware-membership': {
       // The safety module owns the lock line's words; its follow-on's first part is the sentence for a change sent while
       // the page read safety off.
       const cameOn = o.lock && o.lock.sentOff ? lockFollow({ sentOff: true }, WORDS)[0].text : null;
-      return panel(fill(kind === 'move' ? WORDS.CH441 : WORDS.CH440, nv), [], { hideControl: true, lock: { cameOn } });
+      return panel([kind === 'move' ? WORDS.CH441 : WORDS.CH440, nv], [], { hideControl: true, lock: { cameOn } });
     }
-    case 'not-in-from': return panel(fill(WORDS.CH442, nv), [], { reread: true });
-    case 'same-set': return panel(fill(WORDS.CH443, nv));
+    case 'not-in-from': return panel([WORDS.CH442, nv], [], { reread: true });
+    case 'same-set': return panel([WORDS.CH443, nv]);
     case 'leaves-concept':
     case 'joins-concept': {
       const c = other();
       if (!c || !ctx.to) return odd();
       const t = o.code === 'leaves-concept' ? WORDS.CH444 : WORDS.CH445;
-      return panel(fill(t, { ...nv, to: ctx.to, other: c.name }), [{ label: fill(WORDS.CH446, { name, to: ctx.to }), way: 'add-to' }]);
+      return panel([t, { ...nv, to: ctx.to, other: c.name }], [{ label: fill(WORDS.CH446, { name, to: ctx.to }), way: 'add-to' }]);
     }
     case 'properties-set': {
       const c = other();
       const set = o.input === 'to' ? ctx.to : ctx.set;
       if (!c || !set) return odd();
-      return panel(fill(WORDS.CH447, { set, concept: c.name }));
+      return panel([WORDS.CH447, { set, concept: c.name }]);
     }
-    case 'no-schema': return panel(fill(WORDS.CH449, { name, concept: ctx.conceptName }));
+    case 'no-schema': return panel([WORDS.CH449, { name, concept: ctx.conceptName }]);
     default: return odd();
   }
 }
@@ -676,6 +725,6 @@ function focusAfter({ control, row } = {}) {
 module.exports = {
   indexSets, outlineRows, outlineSize, tally, settleSelection, selectAlone, toggleSet, matching, modKey,
   alsoInsideLine, countHint, countHintParts, listTitle, listLine, listLineParts, emptyLine, emptyLineParts,
-  setOwner, tagControls, tagHintParts, rowControls, addChoices, moveChoices, takeOutPlan, takeOutRows, valuesLine,
+  setOwner, tagControls, tagHintParts, rowControls, addChoices, moveChoices, takeOutPlan, takeOutRows, valuesLine, runsOf,
   changeToast, refusalPanel, lockLine, noAddLine, changingLine, focusAfter, goneKey,
 };

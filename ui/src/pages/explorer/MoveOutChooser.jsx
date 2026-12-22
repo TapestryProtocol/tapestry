@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { WORDS, fill } from '@tapestry/explorerWords';
-import { moveChoices } from '@tapestry/explorerSetsWorkspace';
+import { moveChoices, runsOf } from '@tapestry/explorerSetsWorkspace';
 import { ChooserCard, ChooserFrame } from './Chooser';
-import { boldWords } from './ChangeFailure';
 import { FAILED, IN, READING, readPageResult } from './readAll';
+import { Runs } from './Runs';
 
 /**
  * "Move out of {set}…" on an element's row of the sets workspace, or "Move into a set…" from the superset (story
@@ -55,7 +55,7 @@ function MoveCard({ node, from, fromName, name, conceptKey, conceptName, onChoos
       rows={choices ? choices.rows : []}
       rowName={nameOf}
       rowNote={(r) => (r.superset ? <span className="caption">{WORDS.X183[1]}</span> : null)}
-      caption={boldWords(fill(WORDS.CH424[1], { name, concept: conceptName, set: fromName }))}
+      caption={<Runs of={runsOf(WORDS.CH424[1], { name, concept: conceptName, set: fromName })} />}
       nothingCaption={(words) => fill(WORDS.CH425, { words })}
       readingCaption={fill(WORDS.CH424[0], { name })}
       failedTitle={fill(WORDS.CH424[2], { name })}

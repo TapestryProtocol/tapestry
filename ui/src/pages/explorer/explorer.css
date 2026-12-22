@@ -3905,6 +3905,17 @@
   padding-bottom: var(--space-4);
   border-top: var(--line-1) solid var(--border-hairline);
 }
+/* While the form of a new set is open the tree card grows to hold it, at every width, and shows the parent chooser
+   past its foot; the page scrolls to them. The outline keeps a scroll box of its own, 352 px at most, as under 1024 px
+   (review round 1 of story 4, Blocking 3). */
+.explorer .explorer-set-card.explorer-set-forming {
+  height: auto;
+  overflow: visible;
+}
+.explorer .explorer-set-forming .explorer-set-scroll {
+  flex: none;
+  max-height: 352px;
+}
 
 /* Under 1024 px a row's controls fall under its tags, at its left edge, with "Preview" at the end of that line. The
    card, the panel and the choosers take the list's width up to 480 px; a chooser may hang below the list card. */
@@ -3916,6 +3927,10 @@
   }
   .explorer .explorer-set-list-controls {
     flex: 1 1 auto;
+  }
+  /* A row's two choosers keep their own width, on one line, over the change forms' full-width chooser above. */
+  .explorer .explorer-set-list-controls .explorer-chooser-wrap {
+    width: auto;
   }
   .explorer .explorer-set-list-controls .explorer-chooser {
     left: var(--space-2);

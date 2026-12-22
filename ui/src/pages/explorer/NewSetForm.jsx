@@ -25,13 +25,15 @@ import { useTrailLinks } from './useTrail';
  * The sets workspace's form (story concept-sets-workspace #4; ADR concept-sets-workspace/0004 Decision 9) gives `start`,
  * the parent the chooser opens on (the superset when unset), and reads onDone's argument, the set made or found as
  * { tapestryKey, name }; `onSending(on)` hears when the form's call goes and comes back, since that call is the
- * workspace's one change. Unset, the Table's form is as it was.
+ * workspace's one change, and hears false as the form goes, so a form folded away while its call goes holds nothing;
+ * `held` holds "Make the set" aria-disabled while another change goes (ChangeForm's held). Unset, the Table's form is
+ * as it was.
  */
 
 const CREATE = '/api/tapestry/graph/create-set';
 const clean = (s) => String(s || '').trim().replace(/\s+/g, ' ');
 
-export default function NewSetForm({ concept, conceptName, choices, superset, start = null, onDone, onCancel, onReadStatus, onSending = null }) {
+export default function NewSetForm({ concept, conceptName, choices, superset, start = null, onDone, onCancel, onReadStatus, onSending = null, held = false }) {
   const create = useChange(CREATE);
   const toast = useToast();
   const { link } = useTrailLinks();
@@ -50,6 +52,7 @@ export default function NewSetForm({ concept, conceptName, choices, superset, st
   const descLineId = useId();
   const busy = create.sending;
   useEffect(() => { if (onSending) onSending(busy); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (onSending) onSending(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!focusTo) return;
@@ -100,6 +103,7 @@ export default function NewSetForm({ concept, conceptName, choices, superset, st
       submitLabel={fill(WORDS.CH105, { name: shownName })}
       busyLabel={fill(WORDS.CH32[1], { name: shownName })}
       busy={busy}
+      held={held}
       onSubmit={submit}
       onCancel={onCancel}
     >

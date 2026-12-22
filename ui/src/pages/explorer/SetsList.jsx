@@ -9,13 +9,14 @@ import {
   takeOutRows, valuesLine,
 } from '@tapestry/explorerSetsWorkspace';
 import AddToSetChooser from './AddToSetChooser';
-import ChangeFailure, { TechnicalDetails, boldWords } from './ChangeFailure';
+import ChangeFailure, { TechnicalDetails } from './ChangeFailure';
 import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
 import LockLine from './LockLine';
 import MoveOutChooser from './MoveOutChooser';
 import Parts from './Parts';
+import { Runs } from './Runs';
 import SetTag from './SetTag';
 import Skeleton from './Skeleton';
 import TakeOutCard from './TakeOutCard';
@@ -41,16 +42,23 @@ import { controlId } from './useWorkspaceChange';
  *
  * Story concept-sets-workspace #4 (ADR concept-sets-workspace/0004 Decisions 1 and 4 to 9): given `ctx` (what the reader
  * may change: explorerSetsWorkspace's { writes, places, index, gone, selection, addRefused, conceptName }) and `change`
- * (useWorkspaceChange), the list offers the changes. Under CH413, the lock line CH451 (explorerSetsWorkspace.lockLine,
- * over the whole result): its first sentence in a LockLine while firmware's tags have no ×, then its second while any
+ * (useWorkspaceChange), the list offers the changes. Under CH413 and the bar of selected sets, the lock line CH451
+ * (explorerSetsWorkspace.lockLine, over the whole result): its first sentence in a LockLine while firmware's tags have no ×, then its second while any
  * tag has none. Each tag of the concept's own sets has its × (CH418), and a tag whose × or move is taken away has its
  * hint (CH450, useTagHint). Before "Preview": "Add to a set…" and "Move out of {set}…" (AddToSetChooser,
- * MoveOutChooser). Under the row: CH422 while its change goes, in a polite live region; the take-out's card
- * (TakeOutCard); or a refusal's panel (ChangeFailure). While a change goes every change control is aria-disabled. The
+ * MoveOutChooser). Under the row: CH422 while its change goes, in a polite live region that stands a render before its
+ * words; the take-out's card (TakeOutCard); or a refusal's panel (ChangeFailure), its sentence as runs. While a change goes every change control is aria-disabled. The
  * title takes focus (tabIndex -1) when a change's row leaves the result.
  */
 
 const LONG = 200;
+
+/** A polite status line that stands empty for one render, then reads `words`, so a screen reader hears them. */
+function ChangingLine({ words }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { setOn(true); }, []);
+  return <p role="status" aria-live="polite" className="body-small explorer-set-list-changing">{on ? words : null}</p>;
+}
 
 export default function SetsList({
   selection, names, conceptName, conceptKey, elements, tally, supersetKey, onSelectAlone, onToggleSet, onClear, link,
@@ -115,11 +123,7 @@ export default function SetsList({
       );
     }
     if (mine && change.busy) {
-      return (
-        <p role="status" aria-live="polite" className="body-small explorer-set-list-changing">
-          {changingLine(now.kind, { name: now.element.name, set: now.set ? now.set.name : null, to: now.to ? now.to.name : null })}
-        </p>
-      );
+      return <ChangingLine words={changingLine(now.kind, { name: now.element.name, set: now.set ? now.set.name : null, to: now.to ? now.to.name : null })} />;
     }
     const panel = change && change.panel && change.panel.element.tapestryKey === e.tapestryKey ? change.panel : null;
     if (!panel) return null;
@@ -127,7 +131,7 @@ export default function SetsList({
       <ChangeFailure
         answer={panel.answer}
         title={panel.title}
-        sentence={panel.lock ? <LockLine sentence={panel.sentence} sentOff={!!panel.lock.cameOn} /> : boldWords(panel.sentence)}
+        sentence={panel.lock ? <LockLine sentence={panel.runs} sentOff={!!panel.lock.cameOn} /> : <Runs of={panel.runs} />}
         titleRef={change.panelTitleRef}
         ways={ways(panel, e, name)}
       />
@@ -265,13 +269,6 @@ export default function SetsList({
           {line.sentence ? ' ' : null}
           {line.sentence ? <Parts of={line.sentence} /> : null}
         </p>
-        {lock.firmware || lock.anyLocked ? (
-          <p className="body-small explorer-set-lock-line">
-            {lock.firmware ? <LockLine sentence={fill(WORDS.CH451[0], { n: lock.firmware.toLocaleString('en-US') })} /> : null}
-            {lock.firmware && lock.anyLocked ? ' ' : null}
-            {lock.anyLocked ? <span>{WORDS.CH451[1]}</span> : null}
-          </p>
-        ) : null}
         {several ? (
           <div className="explorer-set-bar">
             <span className="body-small">{WORDS.CH414[0]}</span>
@@ -286,6 +283,13 @@ export default function SetsList({
             ))}
             <button type="button" className="explorer-text-control body-small" aria-label={WORDS.CH414[3]} onClick={onClear}>{WORDS.CH414[2]}</button>
           </div>
+        ) : null}
+        {lock.firmware || lock.anyLocked ? (
+          <p className="body-small explorer-set-lock-line">
+            {lock.firmware ? <LockLine sentence={fill(WORDS.CH451[0], { n: lock.firmware.toLocaleString('en-US') })} /> : null}
+            {lock.firmware && lock.anyLocked ? ' ' : null}
+            {lock.anyLocked ? <span>{WORDS.CH451[1]}</span> : null}
+          </p>
         ) : null}
         {!firstRead && elements.state === 'failed' && elements.rows.length ? (
           <FailurePanel strip title={parts(WORDS.CH417, { concept: conceptName, m: elements.rows.length.toLocaleString('en-US') })} onTryAgain={elements.retry} />

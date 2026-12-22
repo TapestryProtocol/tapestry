@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { WORDS, fill } from '@tapestry/explorerWords';
+import { WORDS } from '@tapestry/explorerWords';
 import { changeToast, goneKey, refusalPanel, takeOutPlan } from '@tapestry/explorerSetsWorkspace';
 import { LOCK_CODES } from '@tapestry/explorerSafety';
+import { announceFloatingOpen } from '@tapestry/explorerFloating';
 import { useFirmwareSafety, useSafetyFollow } from './FirmwareSafetyContext';
-import { markRuns } from './TakeOutCard';
 import { useToast } from './ToastContext';
 import useChange from './useChange';
 import { useTrailLinks } from './useTrail';
@@ -24,8 +24,13 @@ import { useTrailLinks } from './useTrail';
  * and focus moves: to the control that started it while it still shows, else the row's name, else the list's title
  * (Decision 9). A refusal shows its panel (explorerSetsWorkspace.refusalPanel) under the element's row, its title
  * focused; a refusal that hides its control puts the membership in `gone` (a Map of goneKey to the refusal's code). The
- * panel goes when the next change starts or its element leaves the result (`keepIn`). No call sends tolerate or
- * ruling. When the safety switch moves, `gone` empties and the three reads come back.
+ * panel goes when the next change starts or its element leaves the result (`keepIn`); a panel or card that goes as its
+ * element leaves takes focus with it to the list's title, unless focus had moved elsewhere. No call sends tolerate or
+ * ruling. When the safety switch moves, the three reads come back, then `gone` empties.
+ *
+ * A change starting closes any open chooser (src/lib/explorerFloating.js: one floating thing at a time). The form of a
+ * new set is the change while its call goes (`formSending`), and `madeSet` reads back after it, unless another change
+ * is out (review round 1 of the story, Blocking 1 and non-blocking 9).
  *
  * `focusTarget({ elementKey, control, setKey })` says, from the latest reads, what still shows: control, name or
  * title. `refFor(id)` gives a control's ref by its id (controlId), `titleRef` the list's title and `panelTitleRef` the
@@ -39,7 +44,15 @@ const BUSY = ['dry', 'sending', 'reading'];
 
 /** A control's id for focus: the element's add or move, a tag's ×, or the row's name. */
 export const controlId = (elementKey, control, setKey) => (control === 'x' ? `${elementKey}|x|${setKey}` : `${elementKey}|${control}`);
-const elementOf = (e) => ({ tapestryKey: e.tapestryKey, name: e.name || WORDS.X84 });
+// The element's author names the letter of an author claim (CH439), which move-element's refusal does not carry.
+const elementOf = (e) => ({ tapestryKey: e.tapestryKey, name: e.name || WORDS.X84, author: typeof e.author === 'string' ? e.author : null });
+/** Focus is on the page's body, or under a row (a panel or a card), so a panel or card that goes takes it along. */
+const focusUnderRow = () => {
+  const d = typeof document !== 'undefined' ? document : null;
+  const a = d ? d.activeElement : null;
+  if (!a || a === d.body) return true;
+  return typeof a.closest === 'function' && !!a.closest('.explorer-set-list-under');
+};
 
 export default function useWorkspaceChange({ conceptKey, conceptName, index, refreshAll, onReadStatus, focusTarget }) {
   const adder = useChange(ADD);
@@ -53,7 +66,10 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
   const [panel, setPanel] = useState(null);
   const [gone, setGone] = useState(() => new Map());
   const [focus, setFocus] = useState(null);
+  const [toTitle, setToTitle] = useState(0);
   const changeRef = useRef(null);
+  const panelNow = useRef(null);
+  panelNow.current = panel;
   const busyRef = useRef(false);
   const again = useRef(null);
   const titleRef = useRef(null);
@@ -67,7 +83,7 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
   const put = (c) => { changeRef.current = c; setChange(c); };
   const begin = (c) => {
     busyRef.current = true;
-    panelTitleRef.current = null;
+    announceFloatingOpen('sets-workspace-change');
     setPanel(null);
     put(c);
   };
@@ -79,13 +95,12 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
 
   const refuse = (c, answer) => {
     const p = refusalPanel(c.kind, answer, {
-      name: c.element.name, set: c.set ? c.set.name : null, to: c.to ? c.to.name : null, conceptName: now.current.conceptName,
+      name: c.element.name, set: c.set ? c.set.name : null, to: c.to ? c.to.name : null, conceptName: now.current.conceptName, author: c.element.author,
     });
     if (p.hideControl && c.set) {
       const key = goneKey(c.element, c.set.tapestryKey, c.kind === 'move' ? 'move' : 'take-out');
       setGone((g) => new Map(g).set(key, answer.code));
     }
-    panelTitleRef.current = null;
     busyRef.current = false;
     put(null);
     setPanel({ ...p, kind: c.kind, element: c.element, set: c.set, to: c.to, answer });
@@ -108,7 +123,7 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
       template: said.template,
       name: said.name,
       values: said.values,
-      runs: markRuns(fill(said.template, { ...said.values, name: said.name })),
+      runs: said.runs,
       change: said.see && id ? lk({ node: id }, { name: WORDS.CH34 }) : null,
       closeLabel: said.closeLabel,
     });
@@ -188,9 +203,13 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
   // The panel, and a card waiting on the reader, go once their element leaves the result (Decision 7). `has(key)` says
   // whether an element is in the result now.
   const keepIn = useCallback((has) => {
-    setPanel((p) => (p && !has(p.element.tapestryKey) ? null : p));
+    const p = panelNow.current;
     const c = changeRef.current;
-    if (c && c.phase === 'confirm' && !has(c.element.tapestryKey)) { busyRef.current = false; changeRef.current = null; setChange(null); }
+    const panelGoes = !!(p && !has(p.element.tapestryKey));
+    const cardGoes = !!(c && c.phase === 'confirm' && !has(c.element.tapestryKey));
+    if (panelGoes) setPanel(null);
+    if (cardGoes) { busyRef.current = false; changeRef.current = null; setChange(null); }
+    if ((panelGoes || cardGoes) && focusUnderRow()) setToTitle((n) => n + 1);
   }, []);
 
   // The form of a new set is the workspace's change while its call goes, and while the reads come back after it.
@@ -199,6 +218,7 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
     if (on) {
       if (busyRef.current) return;
       busyRef.current = true;
+      announceFloatingOpen('sets-workspace-change');
       setPanel(null);
       changeRef.current = { kind: 'new-set', phase: 'sending' };
       setChange(changeRef.current);
@@ -209,6 +229,10 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
     }
   }, []);
   const madeSet = async (go) => {
+    // Another change is out (the form's call went before it, as when the tree folded the form away): it reads back
+    // itself, so the new set is only selected.
+    const c = changeRef.current;
+    if (busyRef.current && !(c && c.kind === 'new-set')) { go(); return; }
     busyRef.current = true;
     put({ kind: 'new-set', phase: 'reading' });
     await now.current.refreshAll(['sets', 'elements', 'links']);
@@ -216,9 +240,9 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
     go();
   };
 
+  // A control a refusal hid stays hidden until the reads say whether its lock still holds.
   useSafetyFollow(() => {
-    setGone(new Map());
-    now.current.refreshAll(['sets', 'elements', 'links']);
+    Promise.resolve(now.current.refreshAll(['sets', 'elements', 'links'])).finally(() => setGone(new Map()));
   });
 
   // A refusal's panel takes focus on its title once it stands, one render later: a chooser that closed on the same
@@ -229,6 +253,10 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
   useEffect(() => {
     if (panelFocus && panelTitleRef.current && typeof panelTitleRef.current.focus === 'function') panelTitleRef.current.focus();
   }, [panelFocus]);
+  // A panel or card that went as its element left the result: the list's title.
+  useEffect(() => {
+    if (toTitle && titleRef.current && typeof titleRef.current.focus === 'function') titleRef.current.focus();
+  }, [toTitle]);
   // After a change, once the read-back is drawn: the control, else the row's name, else the list's title.
   useEffect(() => {
     if (!focus) return;

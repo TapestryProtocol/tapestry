@@ -12,17 +12,8 @@ import { Runs } from './Runs';
  * second form while the take-out goes, and the text control "Keep {name} in {set}". "Keep" or Esc closes the card and
  * sends nothing. `off` holds both buttons aria-disabled while the take-out goes. No red.
  *
- * markRuns reads a filled string's marks: **bold** and `mono`, as runs for Runs (a field's name stands in mono).
+ * `rows` and `values` come as runs (explorerSetsWorkspace.runsOf), every name in them as written and each field mono.
  */
-
-export function markRuns(s) {
-  const out = [];
-  String(s).split('`').forEach((piece, i) => {
-    if (i % 2 === 1) { if (piece) out.push({ text: piece, bold: false, mono: true }); return; }
-    piece.split('**').forEach((text, j) => { if (text) out.push({ text, bold: j % 2 === 1, mono: false }); });
-  });
-  return out;
-}
 
 export default function TakeOutCard({ name, set, rows, values, going, off, onTake, onKeep }) {
   const titleId = useId();
@@ -43,11 +34,11 @@ export default function TakeOutCard({ name, set, rows, values, going, off, onTak
         <>
           <p className="body-small">{fill(WORDS.CH427[0], v)}</p>
           <ul className="explorer-confirm-list explorer-set-takeout-list body-small">
-            {rows.map((r, i) => <li key={i}><Runs of={markRuns(r)} /></li>)}
+            {rows.map((r, i) => <li key={i}><Runs of={r} /></li>)}
           </ul>
         </>
       ) : null}
-      {values ? <p className="body-small"><Runs of={markRuns(values)} /></p> : null}
+      {values ? <p className="body-small"><Runs of={values} /></p> : null}
       <p className="body-small">{WORDS.CH429}</p>
       <div className="explorer-confirm-actions explorer-set-takeout-actions">
         <Button variant="primary" type="button" aria-disabled={off || undefined} onClick={() => { if (!off) onTake(); }}>

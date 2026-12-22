@@ -41,7 +41,10 @@ import { usePanels } from './PanelsContext';
  * the one change (useWorkspaceChange) and hands the controls to the list. When every add is refused, CH452 by its
  * reason stands under the view switch, over both cards. "New set" (CH10) stands at the tree card's foot and opens
  * NewSetForm there, on the selected set when one of the concept's own sets is selected alone, else on the superset;
- * once a set is made the three reads come back and the new set is selected alone, its holders' rows opened.
+ * once a set is made the three reads come back and the new set is selected alone, its holders' rows opened, and focus
+ * is on "New set". While another change goes, the form's "Make the set" is aria-disabled and does nothing. While the
+ * form is open the tree card (.explorer-set-forming) grows to hold it and its chooser, and the outline scrolls in a box
+ * of its own (review round 1 of the story, Blocking 1 and 3, non-blocking 2).
  */
 
 const NARROW = '(max-width: 1023px)';
@@ -200,6 +203,7 @@ export default function SetsWorkspace() {
   const made = (set) => {
     setFormOpen(false);
     change.madeSet(() => {
+      setFocusNew(true);
       if (!set || !set.tapestryKey) return;
       setReveal(set.tapestryKey);
       navigate(setsPath(concept.key, { select: [set.tapestryKey] }, search));
@@ -246,7 +250,7 @@ export default function SetsWorkspace() {
   }
 
   const treeCard = (
-    <Card className="explorer-set-card explorer-set-tree">
+    <Card className={!foldedNow && ready && canMake && formOpen ? 'explorer-set-card explorer-set-tree explorer-set-forming' : 'explorer-set-card explorer-set-tree'}>
       <div className="explorer-set-pad explorer-set-card-top">
         <div className="explorer-set-card-head">
           <h2 className="h4">{WORDS.CH401[0]}</h2>
@@ -272,6 +276,7 @@ export default function SetsWorkspace() {
               onCancel={closeForm}
               onReadStatus={onReadStatus}
               onSending={change.formSending}
+              held={change.busy && !(change.change && change.change.kind === 'new-set')}
             />
           ) : (
             <button

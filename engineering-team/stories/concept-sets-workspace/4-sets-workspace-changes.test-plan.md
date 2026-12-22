@@ -375,3 +375,14 @@ All passed: the page suite 15 of 15, the lib suite 17 of 17, RS 6 of 6, MN 5 of 
 Two runs found faults in the code, not the tests, and the code was fixed:
 - FW3 (firmware safety): `explorerSetsWorkspace.js` named CH340, which the safety module owns. The panel now takes that sentence from `explorerSafety.js`'s `lockFollow`.
 - WC9: focus stayed on a chooser's button after a refusal, since the chooser returns focus in an effect of its own. The panel's title now takes focus one render later.
+
+### After review round 1's fixes (2026-12-21)
+
+On the fixes, round 1's 107 suites ran through the safe gate wrapper with no `ui/node_modules` linked. All passed: 1,775 cases passed, none failed, and 22 were skipped. That includes the page suite 22 of 22, the lib suite 18 of 18, story 3's suite 17 of 17, and the registry check 6 with 1 skipped. The UI builds with vite; its CSS balances and holds 145 `:is(`, as before.
+
+The browser check ran on a fresh scratch stack with the fixture concept, using the built UI:
+- **Blocking 1.** "Make the set" was checked while an add to Dogs read back, with the elements read held 4 s in the browser. CH422 showed, and the button kept its label with `aria-disabled="true"`. A forced mouse press and Enter in the name box sent nothing, and only the add went. Once the add was in, one press sent create-set once. The new set was then selected alone, and focus was on "New set" (non-blocking 2).
+- **Blocking 3.** At 1440×800, 1440×1000 and 760×1000 the tree card takes `.explorer-set-forming` while the form is open. Each input and button of the form, and each of the parent chooser's five rows, stands whole and takes a press at its place. The outline keeps a scroll box of 270 px (250 px at 760). Nothing scrolls sideways.
+- **Non-blocking 10.** At 1023 and 760 px, each row's "Add to a set…" (134 px) and "Move out of Indoor…" (184 px) stand on one line. Nothing scrolls sideways.
+
+Blocking 2, Blocking 4 and the other non-blocking fixes were not rechecked in the browser. Their cases pin them: WC9, WC17, WC19 to WC22, and CL15. The page's only console error is `/api/user-prefs` answering 401, since a loopback call has no session.
