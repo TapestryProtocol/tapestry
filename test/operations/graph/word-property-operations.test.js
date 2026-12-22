@@ -25,6 +25,7 @@
  *   WP7  set-schema refuses a JSON Schema that leaves out or changes anything outside word: graph-context-kept, 409, each
  *        part named and no other; nothing written
  *   WP8  what isn't a change is taken: other key order, the four fill-ins left out; and word's own section changed
+ *   WP8b when $schema is what differs, the refusal gives word's own (Amendment 1.5, which the review brought)
  *   WP9  a current JSON Schema with no graphContext has nothing to lose: the given one is taken. One that can't be read is
  *        answered as any other concept's is (today the write is refused invalid-fields, its node having lost its word)
  *   WP10 firmware safety on, or never set: all six operations refuse word (firmware-concept), whatever schema is given;
@@ -308,6 +309,26 @@ test('WP8 [AC3, Decision 4]: other key order, or a fill-in left out, is no chang
   const d = t.section.r.data('set');
   assert(d.outcome === 'set' && show(fieldsOf(d.added)) === show(['mood']) && show(fieldsOf(d.removed)) === show(['title']), `WP8 section: word's own fields change: mood in, title out; got ${show({ outcome: d.outcome, added: fieldsOf(d.added), removed: fieldsOf(d.removed) })}`);
   outsideKept(t.section.state, t.k, t.f.own, 'WP8 section', { filled: ['definitions'] });
+});
+
+test('WP8b [AC3, Amendment 1.5]: when $schema is what differs, the refusal gives word\'s own, and giving that is taken', async () => {
+  const f = W.fresh();
+  const k = f.keys;
+  const OLD = 'http://json-schema.org/draft-07/schema#';
+  const where = W.start({ label: 'word-dialect-', edit: (state) => {
+    const node = W.nodeByKey(state, k.wordSchema);
+    const tag = state.rels.filter((r) => r.type === 'HAS_TAG' && r.from === node.eid).map((r) => state.nodes.find((n) => n.eid === r.to)).find((t) => t.props.type === 'json');
+    const json = JSON.parse(tag.props.value);
+    json.jsonSchema = { ...json.jsonSchema, $schema: OLD };
+    tag.props.value = JSON.stringify(json);
+  } });
+  const { $schema, ...bare } = docIn(W.stateOf(where), k.wordSchema);
+  assert($schema === OLD, `WP8b's setup: word's JSON Schema has the older $schema; got ${show($schema)}`);
+  const given = (schema) => W.run(where, [post('set', 'set-schema', { concept: k.word, schema })]);
+  const no = given(bare).refused('set', 409, 'graph-context-kept');
+  const text = show(no && no.body ? no.body : no);
+  assert(text.includes('$schema') && text.includes(OLD), `WP8b (${ADR} Amendment 1.5): it names $schema and gives word's own, which describe-concept leaves out; got ${text.slice(0, 700)}`);
+  assert(given({ $schema: OLD, ...bare }).data('set').outcome === 'set', 'WP8b: with that $schema it is taken');
 });
 
 test('WP9 [Decision 4]: a current JSON Schema with no graphContext has nothing to lose, so the given one is taken', async () => {

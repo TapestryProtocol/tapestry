@@ -81,3 +81,19 @@ Why they fail:
 **The finished code was broken 16 ways, one rule at a time,** and the new suites caught each.
 
 **On the two instances' own data, read-only.** The finished code's `load` and `commit` ran as a dry run on *word*, through each instance's public read routes, and gave the ADR's numbers again: the six properties added, `definitions` filled in, `graphContext` and what judges it unchanged. Of 2,935 words judged on david.tapestry.ninja and 521 on staging, none stops fitting. `describe-concept` couldn't be tried this way, because the public route refuses one of its queries.
+
+## Round 2, after the review (2026-12-22)
+
+For ADR 0001's Amendment 1. The tests go in the same two suites.
+
+| Test | What it holds |
+|---|---|
+| PR13, six cases | A write that puts a Properties Set in order leaves every entry in line, and refreshes exactly the nodes the amendment lists. `set-schema`, `update-property` and `add-property` start from a set with no label, no link and no elements, as 45 concepts on david.tapestry.ninja have it. Then `set-schema` alone, with one of the three missing |
+| PR14 | A failed refresh of the *property* concept's superset is named, by its name. The same call again names it while it goes on failing, and then puts it right. After a removal, `set-schema` does |
+| PR15 | A property taken out of a Properties Set another author wrote |
+| PR1 (`enumerate`, `unenumerate`), PR2 | Changed: the list for a write that changes nothing now has the superset |
+| PR9 | Changed: `cacheOutOfDate`'s description speaks for the nodes the call refreshes |
+| PR11, PR12 | Stricter: an entry is also compared with the graph on the sets that hold the node and, for a set, on the sets above and below it |
+| WP8b | `graph-context-kept` gives *word*'s `$schema` when that is what differs |
+
+**Red on 2026-12-22, before the fix.** `property-refresh-after-write`: 22 passed, 15 failed. `word-property-operations`: 24 passed, 1 failed. Each fails at what the amendment changes: a stale entry, a node missing from the list, or a description. PR15 passes: the code already did it, and no test held it.

@@ -6,7 +6,7 @@
  *   Story: engineering-team/stories/word-property-nodes/1-property-operations-accept-word.md (AC4; AC5's "a refused call
  *          changes neither the graph nor the Tapestry LMDB")
  *   ADR:   engineering-team/decisions/word-property-nodes/0001-word-keeps-graph-context-and-writes-refresh-the-lmdb.md
- *          (Decision 5)
+ *          (Decision 5, and Amendment 1, which the review brought)
  *   Plan:  engineering-team/stories/word-property-nodes/1-property-operations-accept-word.test-plan.md
  * The concept word itself is word-property-operations.test.js's.
  *
@@ -18,7 +18,8 @@
  * says it ("every node that write made or changed"), plus the two sets whose elements changed.
  *   PR1  each of the six, on tea house: exactly those nodes, once each, after the commit, in the ADR's order
  *   PR2  a write that changes nothing refreshes the concept's primary property, property nodes, JSON Schema node,
- *        property tree graph and Properties Set, so a repeat retries a refresh that failed; the graph is as it was
+ *        property tree graph, property's superset and Properties Set, so a repeat retries a refresh that failed; the
+ *        graph is as it was
  *   PR3  kept and failed: the write stands, cacheOutOfDate is true, and cacheNotRebuilt names those nodes and no other
  *   PR4  every refresh throws, or the derive step can't be loaded: the write stands and every node is named, with why
  *   PR5  the work after the commit never finishes: the answer still names every node that may be behind
@@ -33,6 +34,14 @@
  *        its JSON Schema node, its property tree graph and both sets
  *   PR12 an entry the derive step didn't write is left byte for byte, and named kept; a store that can't be written leaves
  *        the write standing, and its node named failed; the same call again puts that right
+ *   PR13 a write that puts the Properties Set in order (its label, its link under property's superset, or a property that
+ *        was already there made its element) refreshes property's superset and every property node too (Amendment 1.1)
+ *   PR14 a refresh of property's superset that failed is named, and the same call again puts it right; after a removal,
+ *        set-schema with the concept's JSON Schema does (Amendment 1.2)
+ *   PR15 a property taken out of a Properties Set another author wrote: that set's entry is refreshed (Amendment 1.4)
+ *
+ * EXPECTED at round 2's Test Design: PR1 enumerate and unenumerate, PR2, PR13 and PR14 fail, since the lists of
+ * Decision 5 lack those nodes, and PR9, at cacheOutOfDate's description. PR15 passes: it holds what no test held.
  *
  * EXPECTED at Test Design: all fail but PR7, a guard. PR1, PR2, PR6, PR8 and PR11 fail because no property operation
  * refreshes anything yet; PR3 to PR5 and PR12 at an answer with no cacheNotRebuilt; PR9 at the declaration; PR10 at the
@@ -180,12 +189,12 @@ for (const [id, what] of Object.entries(EXPECTED)) {
 
 /** The concept's whole list, for a write that changed none of its nodes. */
 function wholeList(state, T, core) {
-  return new Set([core.primary, ...P.treeOf(state, T).map((p) => p.key), core.schema, core.tree, core.propertiesSet]);
+  return new Set([core.primary, ...P.treeOf(state, T).map((p) => p.key), core.schema, core.tree, core.propertySuperset, core.propertiesSet]);
 }
 function refreshedWhole(id, r, after, T, core, d) {
   const want = wholeList(after, T, core);
   const asked = r.calls.map((c) => c.key);
-  assert(show([...asked].sort()) === show([...want].sort()), `${id} (${ADR} Decision 5, "When the write changed none of these"): it refreshes the concept's own nodes, once each: ${show([...want].map((key) => nameIn(after, key)))}; got ${show(asked.map((key) => nameIn(after, key)))}`);
+  assert(show([...asked].sort()) === show([...want].sort()), `${id} (${ADR} Decision 5, "When the write changed none of these", and Amendment 1.2): it refreshes the concept's own nodes and property's superset, once each: ${show([...want].map((key) => nameIn(after, key)))}; got ${show(asked.map((key) => nameIn(after, key)))}`);
   assert(inOrder(asked, after, T, core).ok, `${id}: in the same order; got ${show(asked.map((key) => nameIn(after, key)))}`);
   assert(d.cacheOutOfDate === false && show(d.cacheNotRebuilt) === show([]), `${id}: nothing is behind; got ${show({ c: d.cacheOutOfDate, n: d.cacheNotRebuilt })}`);
 }
@@ -371,6 +380,7 @@ test('PR9 [Decision 5]: the six declare what they answer, and each answer above 
     assert(c && c.type === 'array' && schema.required.includes('cacheNotRebuilt'), `PR9 ${name}: it declares cacheNotRebuilt, a list it always answers; got ${show(c)}`);
     assert(show(Object.keys(c.items.properties).sort()) === show(['key', 'name', 'outcome', 'why']) && show([...c.items.properties.outcome.enum].sort()) === show(['failed', 'kept']), `PR9 ${name}: each { key, name, outcome, why }, kept or failed, as import file's; got ${show(c.items)}`);
     assert(!/cache rebuild/.test(schema.properties.cacheOutOfDate.description), `PR9 ${name}: cacheOutOfDate no longer promises a cache rebuild to come; got ${show(schema.properties.cacheOutOfDate.description)}`);
+    assert(/\bthis call refreshes\b/.test(schema.properties.cacheOutOfDate.description), `PR9 ${name} (${ADR} Amendment 1.3): cacheOutOfDate speaks for the nodes this call refreshes, not for every entry; got ${show(schema.properties.cacheOutOfDate.description)}`);
     const ajv = new Ajv({ allErrors: true, strict: false });
     const valid = ajv.compile(schema);
     const mine = ANSWERS.filter(([op]) => op === name);
@@ -413,7 +423,14 @@ const real = once(async () => {
   return { f, G, coat, where, out };
 });
 
-/** Where a node's stored entry differs from the graph's json tag and, for a set, from its HAS_ELEMENT links: words, or null. */
+/** The links an entry's graphContext lists, and where the graph has them. */
+const LINKS = [
+  ['elementOf', 'HAS_ELEMENT', 'to', 'fromNode'],
+  ['elements', 'HAS_ELEMENT', 'from', 'toNode'],
+  ['parentSets', 'IS_A_SUPERSET_OF', 'to', 'fromNode'],
+  ['childSets', 'IS_A_SUPERSET_OF', 'from', 'toNode'],
+];
+/** Where a node's stored entry differs from the graph: its json tag, the sets that hold it and, for a set, its elements and the sets above and below it. Words, or null. */
 function behindIn(state, store, key) {
   const name = W.nameOf(state, key);
   const entry = store[key];
@@ -423,9 +440,12 @@ function behindIn(state, store, key) {
   const plain = (section, x) => (section === 'word' && x && Array.isArray(x.wordTypes) ? { ...x, wordTypes: [...x.wordTypes].sort() } : x);
   const differs = Object.keys(json).filter((section) => section !== 'graphContext' && !W.same(plain(section, entry.data[section]), plain(section, json[section])));
   if (differs.length) return `${name}'s entry differs from its json tag in ${differs.join(', ')}: ${show(entry.data[differs[0]]).slice(0, 200)} where the graph has ${show(json[differs[0]]).slice(0, 200)}`;
-  const elements = W.relsOf(state, { type: 'HAS_ELEMENT', from: key }).map((r) => r.toNode.props.tapestryKey).sort();
-  const listed = (((entry.data.graphContext || {}).elements || {}).direct || []).map((x) => x.tapestryKey).sort();
-  if (elements.length && show(elements) !== show(listed)) return `${name}'s entry lists ${listed.length} elements where the graph has ${elements.length}`;
+  const isSet = W.nodeByKey(state, key).labels.some((l) => l === 'Set' || l === 'Superset');
+  for (const [list, type, end, other] of isSet ? LINKS : LINKS.slice(0, 1)) {
+    const inGraph = W.relsOf(state, { type, [end]: key }).map((r) => r[other].props.tapestryKey).sort();
+    const listed = (((entry.data.graphContext || {})[list] || {}).direct || []).map((x) => x.tapestryKey).sort();
+    if (show(inGraph) !== show(listed)) return `${name}'s entry lists ${listed.length} in ${list} where the graph has ${inGraph.length}`;
+  }
   return null;
 }
 for (const op of SIX_OPS) {
@@ -465,6 +485,116 @@ test('PR12 [AC4]: the real guard leaves an entry that may hold what the graph do
   const e = again.data('again');
   assert(e.outcome === 'already-exists' && show(e.cacheNotRebuilt.map((x) => [x.key, x.outcome])) === show([[G.nodes.jsonSchema, 'kept']]), `PR12: the same call again leaves only the kept one behind; got ${show(e.cacheNotRebuilt)}`);
   assert(behindIn(again.state(), again.store(), G.nodes.primaryProperty) === null, 'PR12: and the primary property\'s entry is in line');
+});
+
+/* ───────────────────────── a Properties Set put in order, and property's superset (Amendment 1) ───────────────────────── */
+
+/** gadget with coat, its entries in line, and the keys of its nodes. */
+const settled = once(async () => {
+  const f = W.fresh();
+  const where = W.start({ label: 'property-refresh-settled-' });
+  const G = W.run(where, [post('gadget', 'create-concept', { name: 'gadget' })]).data('gadget').concept;
+  W.run(where, [post('coat', 'add-property', { concept: G.conceptHeader, name: 'coat', type: 'string' })]).data('coat');
+  const again = W.run(where, [post('all', 'set-schema', { concept: G.conceptHeader, schema: W.jsonOf(W.stateOf(where), G.nodes.jsonSchema).jsonSchema })]);
+  again.data('all');
+  const N = G.nodes;
+  const S0 = f.keys.propertySuperset;
+  const props = (state) => W.childrenOf(state, N.primaryProperty);
+  const doc = W.jsonOf(again.state(), N.jsonSchema).jsonSchema;
+  return { f, G, N, S0, where, props, doc, coat: props(again.state()).coat };
+});
+/** `settled` with its Properties Set as a concept made before story graph-operations-first-slice #127 has it, in the parts named; the entries agree. */
+function outOfOrder({ where, N, S0, props }, { label = false, link = false, elements = [] }) {
+  const w = W.start({
+    from: where,
+    label: 'property-refresh-order-',
+    edit: (state) => {
+      const ps = W.nodeByKey(state, N.properties);
+      if (label) ps.labels = ps.labels.filter((l) => l !== 'Set');
+      const gone = new Set(elements.map((key) => W.nodeByKey(state, key).eid));
+      const sup = W.nodeByKey(state, S0).eid;
+      state.rels = state.rels.filter((r) => !(link && r.type === 'IS_A_SUPERSET_OF' && r.from === sup && r.to === ps.eid) && !(r.type === 'HAS_ELEMENT' && r.from === ps.eid && gone.has(r.to)));
+    },
+  });
+  const store = W.dumpStore(w.dir);
+  const without = (key, list, out) => { const data = P.copy(store[key].data); data.graphContext[list].direct = data.graphContext[list].direct.filter((x) => !out.includes(x.tapestryKey)); return [key, data, { rebuiltFrom: store[key].rebuiltFrom }]; };
+  const entries = elements.map((key) => without(key, 'elementOf', [N.properties]));
+  if (link) entries.push(without(S0, 'childSets', [N.properties]));
+  if (elements.length) entries.push(without(N.properties, 'elements', elements));
+  if (entries.length) W.seedStore(w.dir, entries);
+  return w;
+}
+const everyNode = (x, state) => [x.N.primaryProperty, ...Object.values(x.props(state))];
+
+const ORDER = {
+  'set-schema, the same JSON Schema': [{ label: true, link: true, all: true }, (x) => ['set-schema', { concept: x.G.conceptHeader, schema: x.doc }], []],
+  'update-property': [{ label: true, link: true, all: true }, (x) => ['update-property', { property: x.coat, description: 'What it wears.' }], ['jsonSchema']],
+  'add-property': [{ label: true, link: true, all: true }, (x) => ['add-property', { concept: x.G.conceptHeader, name: 'hat', type: 'string' }], ['jsonSchema', 'propertyTreeGraph']],
+  'set-schema, only the link missing': [{ link: true }, (x) => ['set-schema', { concept: x.G.conceptHeader, schema: x.doc }], []],
+  'set-schema, only the label missing': [{ label: true }, (x) => ['set-schema', { concept: x.G.conceptHeader, schema: x.doc }], []],
+  'set-schema, one property not yet its element': [{ one: true }, (x) => ['set-schema', { concept: x.G.conceptHeader, schema: x.doc }], []],
+};
+for (const [what, [lacks, call, core]] of Object.entries(ORDER)) {
+  test(`PR13 [AC4, Amendment 1.1] ${what}: putting the Properties Set in order leaves every entry in line`, async () => {
+    const x = await settled();
+    const w = outOfOrder(x, { ...lacks, elements: lacks.all ? everyNode(x, W.stateOf(x.where)) : lacks.one ? [x.coat] : [] });
+    const [op, body] = call(x);
+    const r = W.run(w, [post('go', op, body)]);
+    const d = r.data('go');
+    const state = r.state();
+    const store = r.store();
+    const ps = d.propertiesSet;
+    const joined = lacks.all ? everyNode(x, state).length : lacks.one ? 1 : 0;
+    assert(ps && ps.labelled === !!lacks.label && ps.linked === !!lacks.link && ps.elementsAdded === joined, `PR13 ${what}: the path under test ran: the write put the set in order; got ${show(ps)}`);
+    const nodes = everyNode(x, state);
+    const problems = [...nodes, x.N.jsonSchema, x.N.propertyTreeGraph, x.S0, x.N.properties].map((key) => behindIn(state, store, key)).filter(Boolean);
+    assert(problems.length === 0, `PR13 ${what} (${ADR} Amendment 1.1): ${problems.join('; ')}; the answer said ${show({ c: d.cacheOutOfDate, n: d.cacheNotRebuilt })}`);
+    const want = [...nodes, ...core.map((k) => x.N[k]), x.S0, x.N.properties];
+    const names = (keys) => show(keys.map((key) => W.nameOf(state, key)));
+    assert(names([...r.puts].sort()) === names([...want].sort()), `PR13 ${what}: once each, and no other node: ${names(want)}; got ${names(r.puts)}`);
+    assert(r.puts[0] === x.N.primaryProperty && names(r.puts.slice(nodes.length)) === names(want.slice(nodes.length)), `PR13 ${what}: the property nodes first, the primary property before them; then ${names(want.slice(nodes.length))}; got ${names(r.puts)}`);
+    assert(d.cacheOutOfDate === false && show(d.cacheNotRebuilt) === show([]), `PR13 ${what}: nothing is behind; got ${show({ c: d.cacheOutOfDate, n: d.cacheNotRebuilt })}`);
+  });
+}
+
+test('PR14 [AC4, Amendment 1.2]: a refresh of property\'s superset that failed is named, and a repeat puts it right', async () => {
+  const x = await settled();
+  const w = W.start({ from: x.where, label: 'property-refresh-superset-' });
+  const NAME = 'superset for the concept of properties';
+  const failing = { driverOverGraph: { failPutFor: [x.S0] } };
+  const isNamed = (id, d) => assert(show(d.cacheNotRebuilt.map((n) => [n.key, n.name, n.outcome])) === show([[x.S0, NAME, 'failed']]) && d.cacheOutOfDate === true, `PR14 ${id}: the answer names property's superset, by its name, and no other; got ${show(d.cacheNotRebuilt)}`);
+  const inLine = (id, r, d) => {
+    assert(show(d.cacheNotRebuilt) === show([]) && d.cacheOutOfDate === false, `PR14 ${id}: the answer says nothing is behind; got ${show(d.cacheNotRebuilt)}`);
+    const problem = behindIn(r.state(), r.store(), x.S0);
+    assert(problem === null, `PR14 ${id} (${ADR} Amendment 1.2): and it is so; got ${problem}`);
+  };
+  const body = { concept: x.G.conceptHeader, name: 'hat', type: 'string' };
+  const first = W.run(w, [post('hat', 'add-property', body)], failing);
+  isNamed('add-property', first.data('hat'));
+  assert(behindIn(first.state(), first.store(), x.S0) !== null, "PR14's setup: the superset's entry is behind");
+  const still = W.run(w, [post('still', 'add-property', body)], failing);
+  isNamed('add-property again, failing again', still.data('still'));
+  const again = W.run(w, [post('again', 'add-property', body)]);
+  assert(again.data('again').outcome === 'already-exists', 'PR14: the path under test ran: a repeat');
+  inLine('add-property again', again, again.data('again'));
+
+  const hat = x.props(again.state()).hat;
+  const gone = W.run(w, [post('gone', 'remove-property', { property: hat })], failing);
+  isNamed('remove-property', gone.data('gone'));
+  const doc = W.jsonOf(gone.state(), x.N.jsonSchema).jsonSchema;
+  const set = W.run(w, [post('set', 'set-schema', { concept: x.G.conceptHeader, schema: doc })]);
+  assert(set.data('set').outcome === 'unchanged', `PR14: the path under test ran: the same JSON Schema; got ${set.data('set').outcome}`);
+  inLine('set-schema after a removal', set, set.data('set'));
+});
+
+test('PR15 [AC4, Amendment 1.4]: a property taken out of a Properties Set another author wrote leaves that set\'s entry in line', async () => {
+  const x = await settled();
+  const w = W.start({ from: x.where, label: 'property-refresh-other-', edit: (state) => { W.nodeByKey(state, x.N.properties).props.pubkey = 'e'.repeat(64); } });
+  const r = W.run(w, [post('gone', 'remove-property', { property: x.coat })]);
+  const d = r.data('gone');
+  assert(d.outcome === 'removed' && d.propertiesSet === null, `PR15: the path under test ran: the write left another author's set as it is; got ${show({ o: d.outcome, ps: d.propertiesSet })}`);
+  const problems = [x.S0, x.N.properties].map((key) => behindIn(r.state(), r.store(), key)).filter(Boolean);
+  assert(problems.length === 0, `PR15 (${ADR} Amendment 1.4): ${problems.join('; ')}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
