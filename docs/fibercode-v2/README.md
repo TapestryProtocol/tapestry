@@ -65,7 +65,7 @@ A weft can name a text file, which holds its descriptions and schemas. Load the 
 cat dogs.weft dogs.text | docker exec -i tapestry-fiber tapestry lifecycle load-weft --dryRun
 ```
 
-Each description goes onto its node. The schemas and the descriptions of links are kept with the weft, and nothing reads them yet. An export gives the text file back as it was loaded.
+Each description goes onto its node. Each field's schema, and what each concept requires, become the concept's fields and its JSON schema: a new thing must fit it, and what was there before stays and is listed where it doesn't (ADR 0007). The descriptions of links are kept with the weft, and nothing reads them yet. An export gives the text file back as it was loaded.
 
 A file holds at most 5,000 nodes and 16 MiB. Links to a node of `local` are in `local`'s file, not in the other weft's.
 
@@ -168,9 +168,9 @@ node test/fiber/explorer-wefts.ui.e2e.js
 - The trust pipeline's shell scripts and APOC files (follows, mutes, reports, score cards) still give the people and cards they make random UUIDs. They don't run on this stand-up, and must not run on any v2 graph until they give numbered keys (`person#1`, `card#1`) as the app's own writes do.
 - The Findings page's words stand in `src/lib/explorerWords.js` as `FINDINGS`; the design words file has no row for them yet.
 - A loaded weft can't be unloaded.
-- The warp's and the wefts' concepts have a header, a superset and a JSON schema, and not the five other core nodes the app gives a concept. Their Properties tab is empty. Concepts made in the app have all eight. The app refuses to add a property to one, since it has no primary property.
+- The warp's and the wefts' concepts have a header, a superset and a JSON schema, and not the five other core nodes the app gives a concept. Concepts made in the app have all eight. A field whose file gives it no schema is listed, and limits nothing.
 - The addresses, labels and JSON bodies of firmware's nodes are made by `src/firmware/v2/target.js`; the files hold none.
-- `ENUMERATES` links in the files say which concept, not which field, so they don't limit a field's values.
+- The Explorer's form has no chooser of several, so a list whose values come from a concept isn't offered there. `graph create-element` takes one.
 - `graph adopt` draws `SOURCED_FROM` links, a type v2 doesn't declare. Declare it as a relationship type first.
 - `FOLLOWS`, `MUTES` and `REPORTS` links aren't judged, though the weft declares them: there can be millions.
 

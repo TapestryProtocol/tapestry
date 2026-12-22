@@ -289,12 +289,14 @@ const PROPERTY_DEPTH = 32; // src/operations/catalog/graph/_properties.js's MAX_
 /** The Property nodes that reach each concept header's primary property, within PROPERTY_DEPTH steps → [tapestryKey]. */
 async function propertyTreesOf(read, keys) {
   const R = rel();
+  const { topOf, isTop } = require('../graph/_tops');
   const out = new Set();
   for (const part of chunks(keys, BATCH)) {
     const rows = await read(
       `UNWIND $keys AS k
        MATCH (h:TapestryNode {tapestryKey: k}) WHERE h:ConceptHeader
-       MATCH (pp:TapestryNode)-[:${R.PRIMARY}]->(h)
+       MATCH ${topOf(R)}
+       WHERE ${isTop(R)}
        MATCH (p:Property)-[:${R.MEMBER}*1..${PROPERTY_DEPTH}]->(pp)
        RETURN DISTINCT p.tapestryKey AS key`,
       { keys: part },

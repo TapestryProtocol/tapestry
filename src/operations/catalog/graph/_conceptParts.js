@@ -48,6 +48,7 @@ const { types, asCount } = require('./_walk');
 const { rel, firmwareUuid, ROLES } = require('./_concepts');
 const { refusal } = require('../../refusal');
 const R = require('../../reads');
+const { topOf, isTop } = require('./_tops');
 
 // graph list-elements' two refusals of a concept, which graph list-concepts and graph list-sets give in its words.
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A concept that names no node of the graph (a change entry is not one)' });
@@ -87,7 +88,9 @@ function propertiesWalk(rels, end = 'p:Property') {
   if (!WALK_ENDS.has(end)) throw new Error(`propertiesWalk: the end must be p:Property or p; got ${JSON.stringify(end)}`);
   return `MATCH (h:TapestryNode {tapestryKey: $key})
      WHERE h:ConceptHeader OR h:ListHeader
-     MATCH (h)<-[:${rels.PRIMARY}]-(:Property)<-[:${rels.MEMBER}*0..]-(${end})`;
+     MATCH ${topOf(rels, 'h', 'top')}
+     WHERE ${isTop(rels, 'h', 'top')}
+     MATCH (top)<-[:${rels.MEMBER}*0..]-(${end})`;
 }
 
 /** Each keyed node at the end of `walk`, ending at `v`, once: how many there are. */

@@ -18,6 +18,7 @@ const { rel } = require('./_concepts');
 // The walk up from a node, its refusal of a node no node has, the order of the schemas, the fields a JSON Schema names,
 // and the store's entry (ADR 0006 Decisions 1 to 3; ADR connections/0004 Decision 1).
 const { wordOf, schemaOrder, fieldsNamed, storedJsonOf, sectionsOf, UNKNOWN_NODE } = require('./_word');
+const { topOf, isTop, typed } = require('./_tops');
 
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -40,8 +41,10 @@ async function enumeratedOf(read, concepts) {
   const rows = await read(
     `MATCH (h:TapestryNode)
      WHERE h.tapestryKey IN $keys AND (h:ConceptHeader OR h:ListHeader)
-     MATCH (h)<-[:${T.PRIMARY}]-(pp:Property)<-[:${T.MEMBER}]-(p:Property)<-[:${T.ENUM}]-(sup:Superset)<-[:${T.INIT}]-(src)
-     WHERE (src:ConceptHeader OR src:ListHeader) AND src.tapestryKey IS NOT NULL AND src.tapestryKey <> '{}'
+     MATCH ${topOf(T)}
+     WHERE ${isTop(T)}
+     MATCH (pp)<-[:${T.MEMBER}]-(p:Property)<-[:${T.ENUM}]-(sup:Superset)<-[:${T.INIT}]-(src)
+     WHERE ${typed()} AND (src:ConceptHeader OR src:ListHeader) AND src.tapestryKey IS NOT NULL AND src.tapestryKey <> '{}'
      RETURN DISTINCT h.tapestryKey AS concept, p.name AS field,
             src.tapestryKey AS sourceKey, coalesce(src.tapestryValue, src.name) AS sourceName`,
     { keys },

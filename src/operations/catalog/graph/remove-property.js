@@ -90,7 +90,7 @@ module.exports = {
       },
     },
   },
-  refusals: [P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.BAD_SCHEMA, P.NO_FREE_ADDRESS],
+  refusals: [P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_IN_SCHEMA, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.BAD_SCHEMA, P.NO_FREE_ADDRESS],
   guards: [{ rule: 'element-fits-schema', items: () => [] }],
   repeatKey: ['property'],
 
@@ -108,6 +108,8 @@ module.exports = {
 
     // 4 to 6. After the lock, a property another write took out is gone: already-gone (Decision 11).
     const st = await P.load(read, concept, { inst, missing: () => unknownProperty(key, 'its concept went while it was read') });
+    const aside = P.asideRefusal(st.t0, key);
+    if (aside) throw aside;
     const rec0 = P.findRec(st.t0, key);
     if (!rec0 || rec0.ref === st.t0.root) return repeatOf(read, key);
     const rec1 = P.findRec(st.t1, key);

@@ -35,6 +35,7 @@ const X = require('./_elements');
 const N = require('./_nodes');
 const E = require('./_enumerations');
 const FS = require('./_firmwareSafety');
+const { topOf, isTop } = require('./_tops');
 
 const CAP = 10000;
 const MAX_NAMED = 20;
@@ -497,8 +498,9 @@ async function fieldValues(read, keys) {
   const links = await read(
     `MATCH (h:TapestryNode)-[:${T.INIT}]->(s:Superset)-[:${T.ENUM}]->(p:Property)
      WHERE h.tapestryKey IN $sources AND NOT p.tapestryKey IN $keys
-     MATCH (p)-[:${T.MEMBER}*1..33]->(pp:Property)-[:${T.PRIMARY}]->(c)
-     WHERE c:ConceptHeader OR c:ListHeader
+     MATCH (p)-[:${T.MEMBER}*1..33]->(pp)
+     MATCH ${topOf(T, 'c')}
+     WHERE (c:ConceptHeader OR c:ListHeader) AND ${isTop(T, 'c')}
      RETURN DISTINCT s.tapestryKey AS superset, c.tapestryKey AS concept`,
     { sources, keys },
   );

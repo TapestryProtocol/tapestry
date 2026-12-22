@@ -23,6 +23,7 @@ const { viewType, typeOfRec } = require('./_properties');
 const { schemaOf } = require('./_schemas');
 // The walk counts.properties counts, and graph list-elements' two refusals of a concept (ADR 0004 Decision 1).
 const { propertiesWalk, conceptNode, UNKNOWN_NODE, NOT_A_CONCEPT } = require('./_conceptParts');
+const { SAID } = require('./_tops');
 
 const READ = 'graph list-properties';
 const KEY = new RegExp(KEY_PATTERN);
@@ -91,7 +92,7 @@ const walkOf = (rels) => `${propertiesWalk(rels, 'p')}
      WITH DISTINCT h, p
      OPTIONAL MATCH (p)-[:${rels.MEMBER}]->(up)
      RETURN elementId(p) AS id, p.tapestryKey AS tapestryKey, p.name AS field, p:Property AS property,
-            EXISTS { MATCH (p)-[:${rels.PRIMARY}]->(h) } AS primary, elementId(up) AS up`;
+            EXISTS { MATCH (p)-[:${rels.PRIMARY}]->(h) } AS primary, EXISTS { MATCH (p)-[:${rels.SCHEMA}]->(h) } AS schema, elementId(up) AS up`;
 
 /** A node an answer names, { tapestryKey, name }: a key of {} or none, and a name of '' or none, read as null. */
 const refOf = (key, name) => ({ tapestryKey: keyed(key) ? key : null, name: text(name) });
@@ -115,7 +116,9 @@ function blocksOf(json) {
 }
 
 /** Whether a parent's JSON requires the field: its piece's required list, else its property block's required list. */
-function parentRequires(json, field) {
+function parentRequires(json, field, oKey) {
+  const top = isObject(json) && isObject(json.jsonSchema) && isObject(json.jsonSchema.properties) ? json.jsonSchema.properties[oKey] : null;
+  if (isObject(top)) return Array.isArray(top.required) && top.required.includes(field);
   const { prop, piece } = blocksOf(json);
   if (piece && Array.isArray(piece.required) && piece.required.includes(field)) return true;
   return !!(prop && Array.isArray(prop.required) && prop.required.includes(field));
@@ -133,9 +136,10 @@ function fieldsWithNoNode(schema, oKey, walk) {
   const nodes = new Map();
   for (const r of walk) {
     if (r.id === null || r.id === undefined) continue;
-    if (!nodes.has(r.id)) nodes.set(r.id, { field: typeof r.field === 'string' ? r.field : null, stands: keyed(r.tapestryKey) && r.property === true, primary: r.primary === true, ups: new Set() });
+    if (!nodes.has(r.id)) nodes.set(r.id, { field: typeof r.field === 'string' ? r.field : null, stands: keyed(r.tapestryKey) && r.property === true, primary: r.primary === true || r.schema === true, ups: new Set() });
     if (r.up !== null && r.up !== undefined) nodes.get(r.id).ups.add(r.up);
   }
+  const underSchema = walk.some((r) => r.schema === true); // its own fields have no node there (_tops.js)
   const kids = new Map();
   for (const [id, n] of nodes) {
     for (const up of n.ups) {
@@ -151,7 +155,7 @@ function fieldsWithNoNode(schema, oKey, walk) {
       const next = new Set();
       for (const id of at) for (const k of kids.get(id) || []) if (nodes.get(k).field === field) next.add(k);
       const here = [...path, field];
-      if (![...next].some((k) => nodes.get(k).stands)) out.push(here.join('.'));
+      if (![...next].some((k) => nodes.get(k).stands) && !(underSchema && !path.length && SAID.includes(field))) out.push(here.join('.'));
       visit(child, here, next);
     }
   };
@@ -201,7 +205,7 @@ module.exports = {
   access: 'owner-and-admins',
   summary: "A concept's property nodes, each with its type, whether it is required, its parents and where its values come from",
   description: [
-    "The property nodes of a concept (`concept`, its header's tapestryKey): its primary property, then every node labelled Property that reaches it through IS_A_PROPERTY_OF, to any depth, once, with a tapestryKey other than the placeholder {}. The rows are the properties graph list-concepts counts in `counts.properties`. A property is structure: it counts whoever wrote it.",
+    "The property nodes of a concept (`concept`, its header's tapestryKey): its primary property, then every node labelled Property that reaches it through IS_A_PROPERTY_OF, to any depth, once, with a tapestryKey other than the placeholder {}. A file's concept with no primary property has those that reach its JSON Schema node. The rows are the properties graph list-concepts counts in `counts.properties`. A property is structure: it counts whoever wrote it.",
     "`properties` holds the page, each as { tapestryKey, name, address, author, own, primary, parents, type, required, description, valuesFrom }. `primary` is true for a node that points to this header through IS_THE_PRIMARY_PROPERTY_FOR. `parents` lists each node it points to directly through IS_A_PROPERTY_OF, as { tapestryKey, name }, by name from A to Z without case, then as written, then by tapestryKey. `type` is the stored JSON type, or null. `required` is true or false, and null for a primary property whose concept's JSON Schema can't be read. `description` is a string or null. `valuesFrom` lists each node that points to it through ENUMERATES, as { start, concept }, `concept` null for a start no concept header points to.",
     "`schemaFields` is { read, withNoNode } on every page. `read` says whether the concept's JSON Schema could be read. `withNoNode` lists the fields of the concept's own section (its schema's properties under the concept's key) that no property node stands for, to any depth, as paths joined with dots, in the order the schema holds them. A list's item fields stay out.",
     "Read from a point of view, the owner's by default or `pov=everyone`. The point of view decides nothing here, and the answer says which it read from.",
@@ -287,7 +291,7 @@ module.exports = {
       const primary = r.primary === true;
       let required;
       if (primary) required = schema.schema ? Array.isArray(schema.schema.required) && schema.schema.required.includes(oKey) : null;
-      else required = ups.some((up) => parentRequires(up.json, field)) || (!!prop && prop.required === true);
+      else required = ups.some((up) => parentRequires(up.json, field, oKey)) || (!!prop && prop.required === true);
       const descTag = own.find((t) => t.type === 'description');
       const description = (piece && text(piece.description)) || (prop && text(prop.description)) || (descTag && text(descTag.value)) || null;
       const valuesFrom = [...sources.get(r.tapestryKey).values()]

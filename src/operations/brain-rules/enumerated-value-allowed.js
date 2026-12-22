@@ -40,6 +40,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const concepts = () => require('../catalog/graph/_concepts');
 const enumerations = () => require('../catalog/graph/_enumerations');
+const tops = () => require('../catalog/graph/_tops');
 const fieldsOfJson = () => require('../catalog/graph/_fields');
 const reads = () => require('../reads');
 const MAX_DEPTH = () => require('../catalog/graph/_properties').MAX_DEPTH;
@@ -53,8 +54,8 @@ const MAX_DEPTH = () => require('../catalog/graph/_properties').MAX_DEPTH;
  * through a node that isn't a property is listed too, with no field: its elements are listed, and none is judged.
  */
 const ENUMERATED = (T) => `MATCH (:Superset)-[r:${T.ENUM}]->(x)
-  OPTIONAL MATCH (x)-[:${T.MEMBER}*1..${MAX_DEPTH() + 1}]->(pp:Property)-[:${T.PRIMARY}]->(h:TapestryNode)
-  WHERE x:Property AND (h:ConceptHeader OR h:ListHeader)
+  OPTIONAL MATCH (x)-[:${T.MEMBER}*1..${MAX_DEPTH() + 1}]->(pp)-[:${T.PRIMARY}|${T.SCHEMA}]->(h:TapestryNode)
+  WHERE x:Property AND (h:ConceptHeader OR h:ListHeader) AND ${tops().isTop(T)} AND ${tops().typed('pp', 'x')}
   OPTIONAL MATCH (x)-[:${T.SCHEMA}]->(hs:TapestryNode)
   WHERE x:JSONSchema AND (hs:ConceptHeader OR hs:ListHeader)
   RETURN DISTINCT h.tapestryKey AS concept, hs.tapestryKey AS schemaConcept, r.destinationPath AS destination`;

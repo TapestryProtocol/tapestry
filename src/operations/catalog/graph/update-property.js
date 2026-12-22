@@ -65,7 +65,7 @@ module.exports = {
       },
     },
   },
-  refusals: [P.NOTHING_TO_CHANGE, P.BAD_TYPE, P.BAD_DESCRIPTION, P.BAD_SCHEMA, P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, P.HAS_PROPERTIES, E.ENUMERATED_FIELD, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.NO_FREE_ADDRESS],
+  refusals: [P.NOTHING_TO_CHANGE, P.BAD_TYPE, P.BAD_DESCRIPTION, P.BAD_SCHEMA, P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_IN_SCHEMA, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, P.HAS_PROPERTIES, E.ENUMERATED_FIELD, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.NO_FREE_ADDRESS],
   guards: [{ rule: 'element-fits-schema', items: () => [] }],
   repeatKey: ['property', 'type', 'required', 'description', 'schema'],
 
@@ -89,6 +89,8 @@ module.exports = {
     // 4 to 6. The concept, its tree, and its tree caught up to its schema; the property must be in it then.
     const st = await P.load(read, concept, { inst, missing: () => unknownProperty(key) });
     const t1 = st.t1;
+    const aside = P.asideRefusal(st.t0, key);
+    if (aside) throw aside;
     const rec = P.findRec(t1, key);
     if (!rec || rec.ref === t1.root) throw unknownProperty(key);
 

@@ -20,6 +20,7 @@ const { KEY_PATTERN } = require('./_nodes');
 const { UNKNOWN_TAPESTRY, readTapestryMembers } = require('./_tapestry');
 const { supersetsStatement, keptHeaders } = require('./_conceptHeaders');
 const { TYPES, ROUTE_CAP, STEP_BUDGET, LISTED_STEP_COST, integrationLines } = require('./_integration');
+const { topOf, isTop } = require('./_tops');
 
 /** The most relationships one answer's routes list, under the read's budget (ADR Amendment 1). */
 const MOST_LISTED = (STEP_BUDGET / LISTED_STEP_COST).toLocaleString('en-US');
@@ -64,8 +65,9 @@ const aboveHoldersStatement = (T) => `MATCH (h:ConceptHeader|ListHeader)
      ${intoAbove(T)}`;
 
 /** 5. ENUMERATES from a superset in scope into a kept property of a property tree in view, at any depth. */
-const propertyEnumsStatement = (T) => `MATCH (s:Superset)-[:${T.ENUM}]->(p:Property)-[:${T.MEMBER}*0..]->(pp:Property)-[:${T.PRIMARY}]->(h:ConceptHeader|ListHeader)
-     WHERE s.tapestryKey IN $supersets
+const propertyEnumsStatement = (T) => `MATCH (s:Superset)-[:${T.ENUM}]->(p:Property)-[:${T.MEMBER}*0..]->(pp)
+     MATCH ${topOf(T, 'h:ConceptHeader|ListHeader')}
+     WHERE s.tapestryKey IN $supersets AND ${isTop(T)}
        AND h.tapestryKey IN $headers
        AND p:TapestryNode AND p.tapestryKey IS NOT NULL AND p.tapestryKey <> '' AND p.tapestryKey <> '{}'
      WITH DISTINCT s, p, h.tapestryKey AS targetConcept

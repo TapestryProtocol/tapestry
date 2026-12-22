@@ -15,7 +15,7 @@
 
 const { CONTENTS, nameOf } = require('../../../firmware/v2/target');
 
-const TAGS = ['name', 'names', 'description'];
+const TAGS = ['name', 'names', 'description', 'type'];
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const own = (o, k) => (isObject(o) && Object.hasOwn(o, k) ? o[k] : undefined);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

@@ -101,6 +101,8 @@ module.exports = {
     }
     const path = P.pathOf(t1, parent);
     const existing = P.childrenOf(t1, parent.ref).find((c) => c.field === field);
+    const aside = existing ? null : st.t0.aside.find((x) => x.rec.parent === parent.ref && x.rec.field === field && typeof x.rec.node.retired !== 'string');
+    if (aside) throw refusal(P.NAME_IN_USE.code, `${P.conceptLabel(st.header)} already has a property ${field} (${aside.rec.key}), which the file it came from gives no schema for. Choose another name. Nothing changed.`, { input: 'name' });
     let outcome = 'added';
     let target = st.section1;
     if (existing) {

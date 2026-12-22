@@ -72,7 +72,7 @@ module.exports = {
       },
     },
   },
-  refusals: [P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.BAD_SCHEMA, P.NO_FREE_ADDRESS, P.UNKNOWN_CONCEPT, E.NOT_ENUMERABLE, E.REFUSES_REFERENCES, E.ENUMERATED_ELSEWHERE, E.RESERVED_SOURCE, E.NO_SUPERSET],
+  refusals: [P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_IN_SCHEMA, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.BAD_SCHEMA, P.NO_FREE_ADDRESS, P.UNKNOWN_CONCEPT, E.NOT_ENUMERABLE, E.REFUSES_REFERENCES, E.ENUMERATED_ELSEWHERE, E.RESERVED_SOURCE, E.NO_SUPERSET],
   // As the property writes declare it, so that no-schema and invalid-fields stay listed: commit runs the rule over
   // what it writes (ADR 0018 Decision 10; ADR 0019 Implementation notes).
   guards: [{ rule: 'element-fits-schema', items: () => [] }],
@@ -93,6 +93,8 @@ module.exports = {
     const st = await P.load(read, concept, { inst, missing: () => E.say.unknownProperty(key) });
 
     // 5 and 6. The property as the caught-up tree holds it: it can hold a reference, and its piece accepts one (Decision 4).
+    const aside = P.asideRefusal(st.t0, key);
+    if (aside) throw aside;
     const rec = P.findRec(st.t1, key);
     if (!rec || rec.ref === st.t1.root) throw E.say.unknownProperty(key);
     const place = P.placeOf(st.oKey, P.pathOf(st.t1, rec));

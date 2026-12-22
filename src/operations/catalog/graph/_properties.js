@@ -28,6 +28,12 @@
  *   pieceOf, viewOf, definitionOf, sectionOf, documentOf, withFillIns   Decisions 1 to 3, in memory
  *   planFor(tree, section)             the added, changed and removed of Decisions 6 and 7.4, by path, in memory
  *   schemaProblem(doc, oKey)           Decisions 3 and 4 on a document: null, or { code, message }
+ *   topsOf(read, concept)              the tops of a concept's tree (_tops.js), and whether each is its JSON schema node
+ *
+ * A file's concept with no primary property has its JSON schema node for the tree's top (ADR fibercode-v2/0007). That node holds
+ * no piece of its own: the section's is read from the document it holds. The section's name, slug and description have
+ * no node there, so each is a rec marked `said`, never written. A node the document has no field for, because its weft
+ * retired it or gives it no schema, is in tree.aside and not in recs: no write takes it out, or changes it.
  *   the refusals' declarations, and PROPERTY, CAUGHT_UP and ELEMENTS
  *
  * Like the other _*.js modules, it opens nothing when it loads: firmware, the store and ajv are required when first
@@ -44,6 +50,7 @@ const N = require('./_nodes');
 const E = require('./_eventless');
 const EL = require('./_elements');
 const FS = require('./_firmwareSafety');
+const { topOf, isTop, SAID } = require('./_tops');
 
 /** JSON Schema's seven types: the type of every property these writes keep (Decision 4). */
 const TYPES = Object.freeze(['string', 'number', 'integer', 'boolean', 'object', 'array', 'null']);
@@ -81,7 +88,7 @@ const NOT_INSTALLED = R('not-installed', 409, "The instance has no assistant key
 const UNKNOWN_CONCEPT = K.UNKNOWN_CONCEPT;
 const FIRMWARE_CONCEPT = K.FIRMWARE_CONCEPT;
 const NOT_OWN_CONCEPT = R('not-own-concept', 409, "A concept that isn't this instance's own: its header's author isn't the instance's assistant (another author's, or the owner's own key's), so its properties are its author's claim (design D4)");
-const NO_PRIMARY_PROPERTY = R('no-primary-property', 409, "A concept with no primary property, or more than one: its fields' property nodes hang under it (BIBLE §9)");
+const NO_PRIMARY_PROPERTY = R('no-primary-property', 409, "A concept with no primary property, or more than one: its fields' property nodes hang under it (BIBLE §9). A concept from a file needs none: they hang under its JSON schema node");
 const NOT_WRAPPED_NOW = R('not-wrapped', 409, "A concept whose JSON schema isn't wrapped: its only top-level property isn't the concept's key, holding an object, or its top level isn't an object. These writes keep only a wrapped schema; graph set-schema, given one, replaces it");
 const NOT_WRAPPED_GIVEN = R('not-wrapped', 400, "A schema that isn't wrapped: its top level must be an object (or untyped) whose only property is the concept's key, holding an object (type object), where the concept's elements keep their fields; the refusal names the keys it found");
 const UNREADABLE_SCHEMA = R('unreadable-schema', 409, "A concept whose JSON schema can't be caught up to: it can't be read, isn't an object, doesn't compile, has a field with no type, a key no field can have, a description create-concept's description check refuses, or properties under a field that isn't an object, or has more than 32 levels or 1,000 properties under the concept's key. graph set-schema replaces it");
@@ -92,6 +99,7 @@ const BAD_TYPE = R('bad-type', 400, "A type that isn't one of JSON Schema's seve
 const BAD_DESCRIPTION = R('bad-description', 400, "A description with a control character other than a line break or a tab, as the description input, inside schema, or on a field of a schema: it becomes the property node's description tag");
 const BAD_PARENT = R('bad-parent', 409, "A parent that isn't one of the same concept's object properties: another concept's, a property that holds a plain value or a list (a list's item fields stay in its own definition), or the concept's primary property, which isn't a field: leave parent out for a top-level property");
 const BAD_SCHEMA = R('bad-schema', 400, "A piece or a schema that isn't a JSON object or its text, a piece that names the property's own sub-properties (properties, or a required list: those are properties of their own) or says something other than an input beside it, or a schema that wouldn't compile, read as the readers read one");
+const NOT_IN_SCHEMA = R('not-in-schema', 409, "A property node its concept's JSON schema has no field for: the weft it came from retired it, or gives it no schema");
 const NAME_IN_USE = R('name-in-use', 409, 'A name another property already has at that place, holding something other than the call asks for; the refusal names what differs');
 const HAS_PROPERTIES = R('has-properties', 409, 'A type other than object for a property that has properties under it: take those out first (graph remove-property), or set the whole schema (graph set-schema)');
 const MARKED_FIELD = R('marked-field', 409, "A write that would take out a marked field, or a property it is under, or change the type of value it holds (its type, or its list's item type): its elements carry it on their nodes. graph unmark-field takes the mark and its copies off first");
@@ -402,7 +410,7 @@ function kidsOf(tree) {
     const at = (r) => (pos.has(r.field) ? pos.get(r.field) : Infinity);
     list.sort((a, b) => at(a) - at(b) || String(a.field).localeCompare(String(b.field)) || String(a.ref).localeCompare(String(b.ref)));
   }
-  Object.defineProperty(tree, 'kids', { value: m, enumerable: false });
+  Object.defineProperty(tree, 'kids', { value: m, enumerable: false, configurable: true });
   return m;
 }
 const childrenOf = (tree, ref) => kidsOf(tree).get(ref) || [];
@@ -474,7 +482,7 @@ function planFor(tree, section) {
     const used = new Set();
     for (const [field, childDef] of target) {
       const at = [...path, field];
-      const match = old.find((c) => c.field === field && !used.has(c.ref));
+      const match = old.find((c) => c.field === field && !used.has(c.ref) && !(c.said && isObject(childDef.properties)));
       const piece = pieceOf(childDef);
       const now = { schema: piece, required: req.includes(field) };
       if (match) {
@@ -498,9 +506,14 @@ function planFor(tree, section) {
 }
 
 // ── the reads ──
-const PRIMARY_PROPERTIES = (PRIMARY) => `MATCH (h:TapestryNode {tapestryKey: $key})
-  MATCH (h)<-[:${PRIMARY}]-(pp:Property)
-  RETURN DISTINCT pp.tapestryKey AS key`;
+const TOPS = (T) => `MATCH (h:TapestryNode {tapestryKey: $key})
+  MATCH ${topOf(T)}
+  WHERE ${isTop(T)}
+  RETURN DISTINCT pp.tapestryKey AS key, pp:JSONSchema AS schema`;
+async function topsOf(read, key) {
+  const rows = (await read(TOPS(K.rel()), { key })).filter((r) => typeof r.key === 'string');
+  return [...new Map(rows.map((r) => [r.key, { key: r.key, schema: r.schema === true }])).values()].sort((a, b) => (a.key < b.key ? -1 : 1));
+}
 /** P1: the tree, from the primary property: every property node within 33 levels (one more than these writes keep). */
 const TREE_KEYS = (MEMBER) => `MATCH (pp:TapestryNode {tapestryKey: $pp})
   MATCH (p:Property)-[:${MEMBER}*1..${MAX_DEPTH + 1}]->(pp)
@@ -518,9 +531,10 @@ const TAGS = `MATCH (n:TapestryNode)
  * `seek` it starts from the one tapestryKey index, on TapestryNode, and keeps a Property; without, from any Property node
  * keyed `key`, by a scan of the Property label (ADR tapestry-explorer-connections/0001 Amendment 1).
  */
-const CONCEPT_OF = (MEMBER, PRIMARY, seek) => `${seek ? 'MATCH (p:TapestryNode {tapestryKey: $key}) WHERE p:Property' : 'MATCH (p:Property {tapestryKey: $key})'}
-  MATCH (p)-[:${MEMBER}*1..${MAX_DEPTH + 1}]->(pp:Property)-[:${PRIMARY}]->(h)
-  WHERE h:ConceptHeader OR h:ListHeader
+const CONCEPT_OF = (T, seek) => `${seek ? 'MATCH (p:TapestryNode {tapestryKey: $key}) WHERE p:Property' : 'MATCH (p:Property {tapestryKey: $key})'}
+  MATCH (p)-[:${T.MEMBER}*1..${MAX_DEPTH + 1}]->(pp)
+  MATCH ${topOf(T)}
+  WHERE (h:ConceptHeader OR h:ListHeader) AND ${isTop(T)}
   RETURN DISTINCT h.tapestryKey AS concept`;
 const HELD = 'MATCH (n:NostrEvent|TapestryNode) WHERE n.uuid IN $uuids RETURN n.uuid AS uuid';
 const NAMES = `MATCH (n:TapestryNode)
@@ -580,8 +594,11 @@ function recOf(key, got, field) {
   };
 }
 
-/** The concept's tree, read (P1) → { root, recs, seq, tangled: [{ rec, why }] }. */
-async function treeOf(read, { pp, oKey }) {
+/**
+ * The concept's tree, read (P1) → { root, recs, seq, tangled: [{ rec, why }], aside: [{ rec, path }] }. `section`, given
+ * when its top `pp` is its JSON schema node, is the concept's section in that node's document, or null.
+ */
+async function treeOf(read, { pp, oKey, section }) {
   const { MEMBER } = K.rel();
   const keys = (await read(TREE_KEYS(MEMBER), { pp })).map((r) => r.key).filter((k) => typeof k === 'string' && k !== pp);
   const got = await nodesOf(read, [pp, ...keys]);
@@ -600,7 +617,7 @@ async function treeOf(read, { pp, oKey }) {
     if (rec.ups.length !== 1 || !recs.has(rec.ups[0])) tangled.push({ rec, why: `it hangs under ${rec.ups.length} nodes, where a property hangs under one` });
     else rec.parent = rec.ups[0];
   }
-  const tree = { root: pp, recs, seq: 0, tangled };
+  const tree = { root: pp, recs, seq: 0, tangled, aside: [] };
   if (!tangled.length) {
     for (const rec of recs.values()) {
       if (rec.ref === pp) continue;
@@ -608,7 +625,34 @@ async function treeOf(read, { pp, oKey }) {
       if (depth > MAX_DEPTH) { tangled.push({ rec, why: `it is ${depth} levels below the primary property, more than the ${MAX_DEPTH} these writes keep` }); break; }
     }
   }
+  if (section !== undefined && !tangled.length) underSchema(tree, isObject(section) ? section : null);
   return tree;
+}
+
+/** A tree whose top is the JSON schema node, set against that node's own document (ADR fibercode-v2/0007). */
+function underSchema(tree, section) {
+  const root = tree.recs.get(tree.root);
+  Object.assign(root, { schemaNode: true, piece: section && pieceOf(section), order: section && isObject(section.properties) ? Object.keys(section.properties) : [] });
+  const all = below(tree).map((rec) => ({ rec, path: pathOf(tree, rec) }));
+  tree.aside = all.filter(({ rec, path }) => (rec.piece === null || typeof rec.node.retired === 'string') && defAt(section, path) === null);
+  // What hangs under one set aside goes with it.
+  const gone = new Set(tree.aside.map((x) => x.rec.ref));
+  for (const x of all) if (gone.has(x.rec.parent) && !gone.has(x.rec.ref)) { gone.add(x.rec.ref); tree.aside.push(x); }
+  for (const ref of gone) tree.recs.delete(ref);
+  for (const field of section ? SAID.filter((f) => has(section.properties, f)) : []) {
+    if (childrenOf(tree, tree.root).some((c) => c.field === field && !gone.has(c.ref))) continue;
+    const def = section.properties[field];
+    const ref = `said:${field}`;
+    tree.recs.set(ref, { ref, key: null, uuid: null, field, parent: tree.root, piece: pieceOf(def), order: [], existing: true, node: {}, tags: [], json: null, facts: {}, hasLetter: false, own: true, cached: false, ups: [tree.root], said: true });
+  }
+  delete tree.kids;
+}
+/** Why a property set aside can't be changed, as a refusal; null when `key` names none. */
+function asideRefusal(tree, key) {
+  const found = tree.aside.find((x) => x.rec.key === key);
+  if (!found) return null;
+  const why = typeof found.rec.node.retired === 'string' ? `${found.rec.node.retired} retired it. It stays for what uses it, and` : 'the file it came from gives no schema for it, so';
+  return refusal(NOT_IN_SCHEMA.code, `${labelOfRec(found.rec)} isn't in its concept's JSON schema: ${why} there is nothing here to change. Nothing changed.`, { input: 'property' });
 }
 
 /** "<name>" (<address>), or the key alone, for messages. */
@@ -648,8 +692,7 @@ async function conceptOfProperty(read, key) {
  * Property node (list-validation-nodes' place; ADR tapestry-explorer-connections/0001 Amendment 1).
  */
 async function conceptsOfProperty(read, key, { seek = false } = {}) {
-  const { MEMBER, PRIMARY } = K.rel();
-  const rows = (await read(CONCEPT_OF(MEMBER, PRIMARY, seek), { key })).map((r) => r.concept).filter((c) => typeof c === 'string');
+  const rows = (await read(CONCEPT_OF(K.rel(), seek), { key })).map((r) => r.concept).filter((c) => typeof c === 'string');
   return [...new Set(rows)].sort();
 }
 
@@ -680,14 +723,15 @@ async function load(read, concept, { inst, setSchema = false, missing = null } =
     const why = schemaKeys.length ? `more than one JSON schema node (${schemaKeys.join(', ')}), and which one counts isn't guessed (BIBLE §10, rule 11)` : 'no JSON schema node';
     throw refusal('no-schema', `${conceptLabel(h)} has ${why}, so there is no schema for its properties to say. Nothing changed.`, { input: 'concept' });
   }
-  const { PRIMARY } = K.rel();
-  const pps = (await read(PRIMARY_PROPERTIES(PRIMARY), { key: concept })).map((r) => r.key).filter((k) => typeof k === 'string');
+  const tops = await topsOf(read, concept);
+  const pps = tops.map((t) => t.key);
   if (pps.length !== 1) {
     throw refusal(NO_PRIMARY_PROPERTY.code, `${conceptLabel(h)} has ${pps.length ? `${pps.length} primary properties (${pps.sort().join(', ')})` : 'no primary property'}, where its fields' property nodes hang under one (BIBLE §9). Nothing changed.`, { input: 'concept' });
   }
 
   // The tree (step 5).
-  const t0 = await treeOf(read, { pp: pps[0], oKey });
+  const inSchema = s.schema && isObject(s.schema.properties) && isObject(s.schema.properties[oKey]) ? s.schema.properties[oKey] : null;
+  const t0 = await treeOf(read, { pp: pps[0], oKey, ...(tops[0].schema ? { section: inSchema } : {}) });
   if (t0.tangled.length) {
     const { rec, why } = t0.tangled[0];
     throw refusal(TANGLED_TREE.code, `${conceptLabel(h)}'s property tree isn't a tree: ${labelOfRec(rec)} ${why}. Nothing changed.`, { input: 'concept' });
@@ -779,8 +823,9 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
   const docChanged = !same(st.doc0, newDoc);
 
   // What the write takes out, makes and rewrites.
-  const removedRecs = [...t0.recs.values()].filter((r) => r.ref !== t0.root && !t2.recs.has(r.ref));
-  const kept = [t2.recs.get(t2.root), ...below(t2)];
+  // The JSON schema node as the top, and the fields said there alone, are written with the document, not as properties.
+  const removedRecs = [...t0.recs.values()].filter((r) => r.ref !== t0.root && !r.said && !t2.recs.has(r.ref));
+  const kept = [t2.recs.get(t2.root), ...below(t2)].filter((r) => !r.said && !r.schemaNode);
   const newRecs = kept.filter((r) => !r.existing);
   const want = new Map(kept.map((r) => [r.ref, jsonFor(t2, r)]));
   const rewritten = kept.filter((r) => r.existing && (!same(r.json, want.get(r.ref)) || (r.ref !== t2.root && tagsDiffer(r, want.get(r.ref)))));
@@ -816,7 +861,7 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
   }
 
   // Addresses for the nodes it makes, parents first: BIBLE §9's d-tag, then the first free nonce (Decision 5).
-  const ids = new Map([...t0.recs.values(), ...kept].filter((r) => r.existing).map((r) => [r.ref, { key: r.key, uuid: r.uuid }]));
+  const ids = new Map([...t0.recs.values(), t2.recs.get(t2.root), ...kept].filter((r) => r.existing).map((r) => [r.ref, { key: r.key, uuid: r.uuid }]));
   const freed = new Set(removedRecs.map((r) => r.uuid).filter(Boolean));
   const taken = new Set();
   let pending = [...newRecs];
@@ -1162,12 +1207,12 @@ module.exports = {
   TYPES, DRAFT, MAX_DEPTH, MAX_PROPERTIES, MAX_NONCE, MAX_LISTED, LIMIT, MAX_JSON,
   NOT_INSTALLED, UNKNOWN_CONCEPT, FIRMWARE_CONCEPT, NOT_OWN_CONCEPT, NO_PRIMARY_PROPERTY, NOT_WRAPPED_NOW, NOT_WRAPPED_GIVEN,
   UNREADABLE_SCHEMA, TANGLED_TREE, NOT_OWN_NODE, BAD_NAME, BAD_TYPE, BAD_DESCRIPTION, BAD_PARENT, BAD_SCHEMA, NAME_IN_USE,
-  HAS_PROPERTIES, MARKED_FIELD, SCHEMA_TOO_LARGE, NO_FREE_ADDRESS, NOTHING_TO_CHANGE, UNKNOWN_PROPERTY,
+  HAS_PROPERTIES, MARKED_FIELD, SCHEMA_TOO_LARGE, NO_FREE_ADDRESS, NOTHING_TO_CHANGE, UNKNOWN_PROPERTY, NOT_IN_SCHEMA,
   PIECE_INPUT, PROPERTY, PROPERTIES, CAUGHT_UP, ELEMENTS, FILLED_IN, LETTER, CACHE, PROPERTIES_SET,
   isObject, has, copy, same, typesOf, show, cleanKey, cleanDescription, typeProblem, keyProblem, parseObject, pieceInput,
   pieceOf, viewType, viewOf, documentOf, withFillIns, schemaProblem, placeOf,
   childrenOf, below, pathOf, definitionOf, sectionOf, requiredIn, findRec, defAt, planFor, differences,
   requireInstalled, conceptOfProperty, conceptsOfProperty, load, commit, labelOfRec, conceptLabel,
   // graph describe-concept reads a concept's tree as the writes do, and writes nothing (ADR graph-operations-first-slice/0065).
-  PRIMARY_PROPERTIES, treeOf, typeOfRec,
+  topsOf, treeOf, typeOfRec, asideRefusal,
 };

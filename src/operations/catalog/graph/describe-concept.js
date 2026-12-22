@@ -52,7 +52,7 @@ const PROBLEMS = Object.freeze({
   'not-wrapped': "a schema whose top level isn't the concept's key alone, so its fields can't be told from its sections",
   'unreadable-schema': "a wrapped schema the property writes can't read (a field with no type or one that isn't a definition, a key no field can have, a description they refuse, properties under a field that isn't an object, more than 1,000 properties or 32 levels, or one that doesn't compile): the property writes refuse the concept (unreadable-schema) and graph set-schema replaces the schema; treeInLine is null",
   'no-superset': 'no superset, or more than one: superset, sets and under are read from the first',
-  'no-primary-property': 'no primary property, or more than one: properties is null',
+  'no-primary-property': 'no primary property, on a concept made here, or more than one: properties is null',
   'tangled-tree': `a property node under more than one parent, or more than 32 levels down: it and what hangs under it are left out of properties; the first ${MAX_TANGLED} are named, one report each, and one more report counts the rest`,
   'tree-behind-schema': "the property tree and the schema differ (treeInLine false): for the instance's own concept, not firmware's, the next property write brings the tree in line",
   'missing-core-node': 'one of the eight core nodes is missing: concept.nodes holds null for it',
@@ -375,16 +375,18 @@ async function propertiesPart(read, key, label, oKey, schema, marked, report, D,
   const K = require('./_concepts');
   const P = require('./_properties');
   const EN = require('./_enumerations');
-  const { PRIMARY } = K.rel();
-  const pps = [...new Set((await read(P.PRIMARY_PROPERTIES(PRIMARY), { key })).map((r) => r.key).filter((k) => typeof k === 'string'))].sort(byKey);
+  const tops = await P.topsOf(read, key);
+  const pps = tops.map((t) => t.key);
   if (pps.length !== 1) {
     report('no-primary-property', `${label} has ${pps.length ? `${pps.length} primary properties (${pps.join(', ')})` : 'no primary property'}, where its fields' property nodes hang under one: properties is null.`);
     return { properties: null, inLine: null, tree: null };
   }
-  const tree = await P.treeOf(read, { pp: pps[0], oKey: oKey || '' });
+  const tree = await P.treeOf(read, { pp: pps[0], oKey: oKey || '', ...(tops[0].schema ? { section: schema.section } : {}) });
   for (const { rec, why } of tree.tangled.slice(0, D.MAX_TANGLED)) report('tangled-tree', `${label}'s property tree isn't a tree: ${P.labelOfRec(rec)}: ${why}. It is left out of properties, with what hangs under it.`);
   if (tree.tangled.length > D.MAX_TANGLED) report('tangled-tree', `${label}'s property tree has ${count(tree.tangled.length - D.MAX_TANGLED)} more tangled properties than the ${D.MAX_TANGLED} named, each left out of properties with what hangs under it.`);
-  const recs = P.below(tree);
+  // A field said in the schema alone has no node to list; a node set aside from the schema is listed after the rest.
+  const recs = [...P.below(tree).filter((r) => !r.said), ...tree.aside.map((x) => x.rec)];
+  const pathOf = new Map(tree.aside.map((x) => [x.rec.ref, x.path]));
   if (recs.length > D.MAX_PROPERTIES) report('properties-cut', `${label} has ${count(recs.length)} properties, more than the ${count(D.MAX_PROPERTIES)} a describe answers: the first ${count(D.MAX_PROPERTIES)}, in path order, are listed.`);
   const marks = new Map(marked.map((m) => [m.node, m.property]));
   const enums = new Map();
@@ -402,7 +404,7 @@ async function propertiesPart(read, key, label, oKey, schema, marked, report, D,
     return {
       property: rec.key,
       name: rec.field,
-      path: P.pathOf(tree, rec),
+      path: pathOf.get(rec.ref) || P.pathOf(tree, rec),
       type: typeof t === 'string' ? t : null,
       required: P.requiredIn(tree, rec),
       description,

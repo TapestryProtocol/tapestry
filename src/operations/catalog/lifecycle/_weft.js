@@ -12,7 +12,9 @@
  *
  * A weft that names a text file, its descriptions and schemas, is loaded with it: the body is the .weft and then the text
  * file. That is checked against the hash the weft names, kept with the weft, and each node's description written where
- * the app keeps one. A schema is kept in the file alone for now.
+ * the app keeps one. Each field's schema, and each concept's list of what it requires, is put together into the concept's
+ * one JSON schema (ADR fibercode-v2/0007). A thing here already that doesn't fit it stays as it is, and the load goes
+ * through: graph list-misfits names it. A field that isn't given a schema is left out of the concept's.
  *
  * A newer version of a weft already loaded adds its new nodes and links to the ones here. A label or a description it
  * changes is changed here too, unless someone edited it here (_renew.js): that stays, and changesKept counts it. And what was deleted here since isn't put back: a new link to it is left out
@@ -122,22 +124,38 @@ async function readWeft(text, warp, loaded, made) {
   return { file, was };
 }
 
-/** Its text file, judged against it: Map(key → description). */
-async function describedBy(name, text, textFile, file) {
+/** Its text file, judged against it: { described: Map(key → description), schemas: Map(key → schema) }. */
+async function saidBy(name, text, textFile, file) {
   const fibercode = require('../../../firmware/v2/fibercode');
   if (!textFile) {
     if (file.weft.text) throw no(NO_TEXT, `${name} ${file.weft.version} comes with a text file, which holds its descriptions. Send both: the .weft, then the .text.`);
-    return new Map();
+    return { described: new Map(), schemas: new Map() };
   }
   const why = await orRefuse(() => fibercode.checkText(text, textFile), WRONG_TEXT, "Its text file isn't canonical");
   if (why.length) throw no(WRONG_TEXT, `The text file doesn't belong to this ${name}: ${why.join('; ')}.`);
   const out = new Map();
-  for (const [n, { description }] of (await fibercode.readText(textFile)).nodes) {
+  const schemas = new Map();
+  for (const [n, { description, schema }] of (await fibercode.readText(textFile)).nodes) {
+    if (schema !== undefined) {
+      if (schema === null || typeof schema !== 'object' || Array.isArray(schema)) throw no(WRONG_TEXT, `Its text file gives node ${n} a schema that isn't an object.`);
+      schemas.set(`${name}#${n}`, schema);
+    }
     if (description === undefined) continue;
     if (typeof description !== 'string' || !description.trim() || description.length > MAX_DESCRIPTION) throw no(WRONG_TEXT, `Its text file gives node ${n} a description that isn't words, up to ${MAX_DESCRIPTION} characters.`);
     out.set(`${name}#${n}`, description.trim());
   }
-  return out;
+  return { described: out, schemas };
+}
+
+/** Each JSON schema the text files give something, judged as graph set-schema judges one. */
+function judgeSchemas(nodes) {
+  const { schemaProblem } = require('../graph/_properties');
+  for (const n of nodes.filter((x) => x.fromText)) {
+    const doc = n.json.jsonSchema;
+    const [key] = Object.keys(doc.properties);
+    const why = schemaProblem(doc, key);
+    if (why) throw no(WRONG_TEXT, `The schemas of its text file don't make one the app can use for ${key} (${n.key}): ${why.message}.`);
+  }
 }
 
 const LINKS = `UNWIND $links AS l
@@ -202,7 +220,7 @@ async function planLoad(read, body) {
   const loaded = new Map((await W.loadedWefts(read)).map((w) => [w.name, w]));
   const { file, was } = await readWeft(text, warp, loaded, [...(await W.tapestryWefts(read)).values()]);
   const { name } = file.weft;
-  const described = await describedBy(name, text, textFile, file);
+  const { described, schemas } = await saidBy(name, text, textFile, file);
 
   // What it adds to the whole concept graph: the weave with it, less the weave as it is.
   const now = [...loaded.values()].map((w) => w.text);
@@ -253,22 +271,30 @@ async function planLoad(read, body) {
   if (nameless.length) throw no(BAD_WEFT, `${name} draws links of the type ${some(nameless.map((k) => `${k} (${nameOf(contents.get(k))})`))}, which has no alias, so the link has no name in the graph.`);
 
   const address = new Map((await read(ADDRESSES, { headers: `39998:${ta}:`, items: `39999:${ta}:` })).map((r) => [r.key, r.uuid]));
-  const { buildTarget } = require('../../../firmware/v2/target');
+  const { buildTarget, NUMBERS } = require('../../../firmware/v2/target');
   // A concept's slug and key are those it was first loaded with, whatever it is named since.
   const named = new Map();
   for (const r of await W.records(read)) for (const [n, c] of (await fibercode.read(r.text)).nodes) if (!named.has(`${r.name}#${n}`)) named.set(`${r.name}#${n}`, c);
-  const build = (of, only, says) => buildTarget({ woven: { nodes: of.nodes, triples: of.triples }, ta, held: address, only, described: says, named }).nodes;
-  const target = { nodes: build(woven, added, described) };
+  // A weft may add a field to a concept of another, so each concept's schema is put together from every file's.
+  const texts = [];
+  for (const w of loaded.values()) if (w.textFile) texts.push([w.name, await saidBy(w.name, w.text, w.textFile, w.name === name ? older : files.get(w.name))]);
+  const join = (list) => ({ described: new Map(list.flatMap(([, x]) => [...x.described])), schemas: new Map(list.flatMap(([, x]) => [...x.schemas])) });
+  const wasSaid = join(texts);
+  const nowSaid = join([...texts.filter(([w]) => w !== name), [name, { described, schemas }]]);
+  const build = (of, only, says) => buildTarget({ woven: { nodes: of.nodes, triples: of.triples }, ta, held: address, only, ...says, named }).nodes;
+  const target = { nodes: build(woven, added, nowSaid) };
+  judgeSchemas(target.nodes);
   // What it says of this weft's nodes here already, against what the version before said.
   let renewed = { changes: [], kept: 0 };
-  if (was) {
-    const kept = new Set(woven.nodes.filter((n) => n.weft === name && had.has(n.key)).map((n) => n.key));
+  const kept = new Set([...(was ? woven.nodes.filter((n) => n.weft === name).map((n) => n.key) : []), ...triples.filter((t) => t.b === NUMBERS.MEMBER).map((t) => t.c)].filter((k) => had.has(k)));
+  if (kept.size) {
     const alike = woven.nodes.map((n) => {
       const { alias } = had.get(n.key) || {};
       return kept.has(n.key) && alias !== undefined ? { ...n, contents: { ...n.contents, alias } } : n;
     });
-    const words = was.textFile ? await describedBy(name, was.text, was.textFile, older) : new Map();
-    renewed = await require('./_renew').changesOf(read, { before: build(before, kept, words), after: build({ ...woven, nodes: alike }, kept, described) });
+    const after = build({ ...woven, nodes: alike }, kept, nowSaid);
+    judgeSchemas(after);
+    renewed = await require('./_renew').changesOf(read, { before: build(before, kept, wasSaid), after });
   }
 
   // The check wire's verdict on the whole graph with it, before anything is written.

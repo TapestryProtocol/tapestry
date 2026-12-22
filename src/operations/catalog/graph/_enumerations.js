@@ -65,6 +65,7 @@ const S = require('./_sets');
 const X = require('./_schemas');
 const EL = require('./_elements');
 const P = require('./_properties');
+const { topOf, isTop, typed } = require('./_tops');
 
 /** A value: tapestry: and a tapestryKey as the graph mints one, lowercase, in the UUID's 8-4-4-4-12 form (Decision 6). */
 const REF = /^tapestry:((?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[1-9][0-9]{0,15}(?![0-9A-Za-z-])))$/;
@@ -181,10 +182,12 @@ const LINKS_INTO = (ENUM, INIT) => `MATCH (p:TapestryNode {tapestryKey: $key})<-
  * enumeratedFieldsOf puts the chains back together. A parent that isn't a property node, such as a JSON schema node,
  * ends no chain, and an ENUMERATES that ends at a JSON schema node, as firmware install writes its own, is no property's.
  */
-const FIELDS = (T) => `MATCH (h:TapestryNode {tapestryKey: $concept})<-[:${T.PRIMARY}]-(pp:Property)
+const FIELDS = (T) => `MATCH (h:TapestryNode {tapestryKey: $concept})
+  MATCH ${topOf(T)}
+  WHERE ${isTop(T)}
   MATCH (sup:Superset)-[:${T.ENUM}]->(p:Property)-[:${T.MEMBER}*1..${P.MAX_DEPTH + 1}]->(pp)
   MATCH (p)-[:${T.MEMBER}*0..${P.MAX_DEPTH}]->(a:Property)-[:${T.MEMBER}]->(up)
-  WHERE a <> pp
+  WHERE a <> pp AND ${typed()}
   OPTIONAL MATCH (sup)<-[:${T.INIT}]-(src)
   WHERE src:ConceptHeader OR src:ListHeader
   RETURN DISTINCT p.tapestryKey AS property, sup.tapestryKey AS superset, src.tapestryKey AS source, pp.tapestryKey AS root,

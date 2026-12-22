@@ -105,6 +105,7 @@ const sameSet = (a, b) => !!a && !!b && a.size === b.size && [...a].every((x) =>
 async function nodesOf(read, keys) {
   const K = require('./catalog/graph/_concepts');
   const P = require('./catalog/graph/_properties');
+  const { topOf, isTop } = require('./catalog/graph/_tops');
   const R = K.rel();
   const nodes = new Map();
   const elements = new Map();
@@ -129,8 +130,8 @@ async function nodesOf(read, keys) {
   );
   for (const r of thread) { addTo(nodes, r.concept, r.node); addTo(elements, r.concept, r.element); }
   const tree = await read(
-    `MATCH (h:TapestryNode)<-[:${R.PRIMARY}]-(pp:TapestryNode)
-     WHERE h.tapestryKey IN $keys
+    `MATCH ${topOf(R, 'h:TapestryNode')}
+     WHERE h.tapestryKey IN $keys AND ${isTop(R)}
      MATCH (p:TapestryNode)-[:${R.MEMBER}*0..${P.MAX_DEPTH + 1}]->(pp)
      RETURN DISTINCT h.tapestryKey AS concept, p.tapestryKey AS node`,
     { keys },
