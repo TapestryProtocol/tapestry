@@ -161,3 +161,97 @@ The main session wrote the code, so it did not judge it. It checked the findings
 **CHANGES_REQUESTED**
 
 Blocking 1, 2 and 3. Each needs a code change and a test. An ADR amendment should cover all three, and the owner approves its new words. The story stays Approved.
+
+## Round 2
+
+**Reviewer:** Claude (acting as Reviewer; wrote neither the code nor round 1)
+**Date:** 2026-12-21
+**Scope:** `git diff 57e0cff19..3659b0043`: ADR Amendment 2 and a ledger row (`9e7c33924`), failing tests (`ebbdcb9e9`), a change to RV21 (`0a77ad3e1`), the code and documents (`3659b0043`)
+
+### In short
+
+Eight of the nine findings are fixed. The third is fixed for plain lists, but its fix breaks a field that may be **an object or a list**. For such a field the tab can again say "This node can be reduced." when the property tree and the JSON Schema differ. The code before the fix got this right.
+
+Part of the cause is round 1's own wording, "don't compare below a field that either side calls a list". It didn't think of a type that names both.
+
+### Quality gates (run by the reviewer)
+
+- [ ] `npm test`: **not run**, by rule, as in round 1. So there is no gate:status line to quote.
+- [x] These 11 suites, each alone, through the safe wrapper: **181 passed, 0 failed.**
+
+  | Suite | Result |
+  |---|---|
+  | `test/operations/graph/check-reduction-readiness-verdict.test.js` | 22 passed, 0 failed |
+  | `test/operations/graph/check-reduction-readiness.test.js` | 18 passed, 0 failed |
+  | `test/tapestry-explorer-reduction-lib.test.js` | 16 passed, 0 failed |
+  | `test/tapestry-explorer-node-reduction.test.js` | 19 passed, 0 failed |
+  | `test/tapestry-explorer-advanced.test.js` | 11 passed, 0 failed |
+  | `test/tapestry-explorer-wiring.test.js` | 11 passed, 0 failed |
+  | `test/tapestry-explorer-appearance-a11y.test.js` | 7 passed, 0 failed |
+  | `test/operations/catalog-counts.test.js` | 15 passed, 0 failed |
+  | `test/operations/help-matches-answers.test.js` | 24 passed, 0 failed |
+  | `test/operations/graph/check-node.test.js` | 22 passed, 0 failed |
+  | `test/operations/graph/list-validation-nodes.test.js` | 16 passed, 0 failed |
+
+- **Wider scoped run** (main session, over `3659b0043`, through the same wrapper): 718 suites, 716 passed. The two that fail are round 1's two, which fail the same way on `origin/staging`'s code on this Mac. `test/operations.test.js` runs the others again, so it ran apart with only its own tests: 51 passed
+- [x] **The red run is true.** On a scratch copy of `ebbdcb9e9` the first suite gave 17 passed and 5 failed (RV15, RV16, RV17, RV21, RV22), and the third gave 12 passed and 4 failed (RX1, RX12, RX13, RX15), as the test plan says.
+- [ ] `npm run test:playwright` and the UI build: not run, by rule. This round changes no file under `ui/`.
+
+### Round 1's nine findings
+
+I checked each with words and trees of my own, on the real operation or on the rules alone.
+
+| Finding | Result | Proof |
+|---|---|---|
+| Blocking 1, stray parts | **Fixed** | A set, a superset, a property and a JSON Schema that no concept holds each fail, with the approved sentence. So do a node with two of the labels, one in no concept, and a set under a concept with no key. When a concept does hold the node, its real place is named ("It is a set of cow.") |
+| Blocking 2, a section with no property tree | **Fixed** | The section is named whole. It works beside a second concept that has a tree, and when only one of two concepts with the same key has one |
+| Blocking 3, fields inside a list | **Fixed for lists, broken for "object or list"** | See Blocking 1 below |
+| Non-blocking 1, memory | **Fixed** | Round 1's 22 levels and its nine nodes under each other now take 2 ms or less, in a process of under 70 MB. The walk looks at 1,000 places and stops |
+| Non-blocking 2, very large data | **Fixed in the rules** | A word with 300,000 fields gets an answer from the whole operation. A JSON Schema with 200,000 still doesn't, for another reason: see Non-blocking 2 below |
+| Non-blocking 3, an untrue sentence | **Fixed** | X294 now says the nodes "don't say which field they stand for", which is true of all three cases. The guide, the words file and the code agree |
+| Non-blocking 4, test gaps | **Fixed** | Each of round 1's four ways to break the code now fails a test (RV18, RV19, RV20) |
+| Non-blocking 5, the count of statements | **Fixed** | I counted them with a stand-in for the graph: four at most for a superset, a set or a property. Five only for a node that is also labelled a property beside a set or a superset |
+| Non-blocking 6, the ledger row | **Fixed** | The row is there, its id matches its file name, and what it says of the derive step matches `src/lib/derivers/word.js:84-89` |
+
+### What else I checked
+
+- **The change from recursion to loops gives the same answers.** I compared the old and the new rules on 60,000 random trees, JSON Schemas and words with no lists: no difference. On 60,000 more with lists, the new rules matched a separate version I wrote from the ADR every time. Neither run held a type that names both an object and a list.
+- **The shared empty constant is safe.** Its Map could be changed, but no code writes to it.
+- **The 1,000 limit** counts places correctly at 1,000 and 1,001, stops the walk itself, and never uses a partial result, on both rows.
+- **The tests are strong.** I broke a scratch copy in 32 ways, one new rule at a time, and the tests caught 31. The one they missed is Blocking 1's.
+- No secrets, keys, debug code or new tooling. No concept definition changes.
+
+### New findings
+
+#### Blocking
+
+1. **`src/operations/catalog/graph/_reduction.js:53` (used at `:113` and `:152`) — a field that may be an object or a list is treated as a list only.**
+   - **The rule:** the story leaves out "the fields inside a list's items" (story line 69). A field's own `properties` aren't its items.
+   - **Why it's wrong:** Amendment 2, point 3 (ADR line 193) says the nodes under such a field "stand for its items' fields". They don't. `graph set-schema` and `graph add-property` put a node under a field only when its type names `object` (`_properties.js:364`, `add-property.js:98`). The older `generate-property-tree` makes nodes for a list's items only when the type is exactly `array` (`src/api/normalize/index.js:3815`). So under `["object", "array"]` the nodes always stand for the object's fields.
+   - **Proof 1, a wrong "can be reduced".** The JSON Schema gives `urn.extra` the type `["object", "array"]`, with `a` a string and `b` a string. The property tree has `a` as a number and no `b`. For a plain urn the tab says "This node can be reduced." Before the fixes it said "This node can't be reduced yet. 1 of 17 checks doesn't pass.", with both fields listed.
+   - **Proof 2, a wrong "can't".** `jar.extra` has the same type, with `a` in both the JSON Schema and the tree. A word with `jar: { extra: { a: "x" } }` now reads "1 field has no property node.", naming `jar.extra.a`, which has one. Before the fixes every check passed. The check that `set-schema` runs first (`schemaProblem`) accepts this JSON Schema.
+   - **How likely:** no field on the owner's instance allows several types today (ADR Amendment 1, point 5). I block because the fixes introduced it, and because it can give the wrong answer this story exists to prevent.
+   - **Tests:** RV17 (`check-reduction-readiness-verdict.test.js:611`) has a list "or nothing", but no "object or list".
+   - **Asked change:** treat a field as a list only when its type names `array` and not `object`. Correct point 3 and its reason. Say the same in the operation's description (`check-reduction-readiness.js:77`) and in the catalog's row. Add a test for each proof. I tried that one-line change in a scratch copy: all 22 tests still passed, and both proofs read right.
+
+#### Non-blocking
+
+1. **`_reduction.js:111` and ADR line 192 — "a field may have its node in any of their trees" isn't true one level down.** Two concepts share the key `ox`. Each has an object `horn`, one with `left` in it and the other with `right`. A word in both, with both fields, reads "1 field has no property node.", naming `ox.horn.left`, which has one. Only the first `horn` node is looked inside. The code did this before the fixes too, but the amendment now states it as a rule, and so does the story's Deviation (line 109). It isn't blocking because it errs on the safe side, and no word on the owner's instance belongs to two such concepts. Asked: look in every such concept's tree, or change both sentences to say what the code does, before the owner ratifies the amendment.
+2. **ADR line 205 — "a JSON Schema with hundreds of thousands of fields gets an answer, not an error" isn't true of the whole read.** With 200,000 fields the operation answers 500, "Maximum call stack size exceeded". With 120,000 it answers. The error comes from the shared JSON Schema check of step 1 (`_check.js:136`), not from this story's rules, which do hold. Asked: limit the sentence to the rules, or to a word.
+3. **`check-reduction-readiness.js:133` and ADR line 196 — what `too-large` means on "Every field has a property node".** The declared answer says "a field has none in a property tree with over 1,000 fields". But a word whose only field does have its node reads `too-large` too, since nothing found in such a tree is used. For the same reason the row isn't treated as one with an unreadable node, where that word passes. RV21's own word `brick` shows it. The outcome, could not be checked, is right. Asked: say that the word has a field in a property tree of over 1,000 fields, which isn't searched.
+
+### Could not verify
+
+- What the main session read from the owner's instance: the 45, 44 and 3 JSON Schemas, that no node there is affected, and that `definition` is the only property node with that gap.
+- The test plan's "broken 48 ways". My own 32 are above.
+- The page in a browser.
+
+**Checked by the main session,** which wrote the fixes:
+
+- With the fixed code, read-only, david.tapestry.ninja's 92 JSON Schemas still read 45 match, 44 differ and 3 have no section. Of its 470 property nodes, `definition` is the only one whose Tapestry JSON gives no type.
+- The 48 breaks ran with an unbroken copy beside them, which passed.
+- The built page was looked at with made-up answers for X286's fourth string and all three of X294's kinds. Each reads well and fits.
+
+### Verdict (round 2)
+
+**CHANGES_REQUESTED**
