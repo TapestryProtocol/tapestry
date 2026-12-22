@@ -1,6 +1,6 @@
 # ADR 0001: The readiness read also says whether a word can be reduced
 
-**Status:** Accepted (by the owner, 2026-12-21, with its new wording); Amendment 1 ratified (by the owner, 2026-12-21, at the Test Design gate); Amendment 2 proposed (2026-12-21, after review round 1; corrected after round 2)
+**Status:** Accepted (by the owner, 2026-12-21, with its new wording); Amendment 1 ratified (by the owner, 2026-12-21, at the Test Design gate); Amendment 2 ratified (by the owner, 2026-12-21, during the review, with its new wording)
 **Date:** 2026-12-21
 **Story:** `engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.md`
 **Builds on:** ADR `node-reduction/0001` (step 1's checklist). Its Decision 5 left the two property tree rows as words only, "so when they are designed, the answer grows a member". This is that growth, and it replaces Decision 5.
@@ -184,24 +184,24 @@ Ids run from X283, the first free one on every branch. The Implementer checks ag
 
 ## Amendment 2 — what the review found
 
-**Status:** Proposed, 2026-12-21. The owner said "Fix all nine" that day, with point 1's sentence in front of them. The other new words, in point 5, wait for them at the next gate.
+**Status:** Ratified by the owner on 2026-12-21, in two answers. "Fix all nine" came with point 1's sentence in front of them. "Fix all four" answered "Shall I fix these four, using the three sentences above?", which were X294's in point 5.
 
-Round 1 found three rules that give a wrong answer, and six smaller points. Round 2 found that point 3 went too far, and corrected points 2, 4 and 6. No node on david.tapestry.ninja is affected today (read-only, 2026-12-21).
+Round 1 found three rules that give a wrong answer, and six smaller points. Round 2 found that point 3 went too far, and corrected points 2, 4 and 6. Round 3 passed, with small corrections to the same three. No node on david.tapestry.ninja is affected today (read-only, 2026-12-21).
 
 1. **A stray part of a structure fails `structure` too.** Decision 3 asked only `placeOf`, which says `element` or nothing for a set that no concept holds. A node labelled `Superset`, `Set`, `Property` or `JSONSchema` now fails, cause `part`, whatever `placeOf` says. When no concept holds it, `as` is `superset`, `set`, `property` or `jsonSchema`, by the first of those labels it has, and `concept` is null.
-2. **A section with no property tree is named whole.** When no concept with the section's key has a primary property, the section has no property node at all. So `propertyNodes` names `dog`, whether it holds fields, a text, null or nothing. When several of the word's concepts have that key, a field may have its node in any of their trees, inside an object too.
+2. **A section with no property tree is named whole.** When no concept with the section's key has a primary property, the section has no property node at all. So `propertyNodes` names `dog`, whether it holds fields, a text, null or nothing. When several of the word's concepts have that key, a field may have its node in any of their trees, inside an object too. A property node that can't be read counts once for the word, however many of those trees hold it.
 3. **Nothing is compared below a list.** A field is a list when its type names `array` and doesn't name `object`. This holds when either side calls it one, and the two types are still compared. The walk down the property tree also stops at such a node, since the nodes under it stand for its items' fields. So one that can't be read there changes nothing. A field that may be an object or a list is compared as an object: the property writes put nodes under a field only when its type names `object`, for the object's own fields.
 4. **The walk stops at 1,000 fields,** the limit the property writes keep (`MAX_PROPERTIES`). A node counts once for each place it stands in. Nodes with several parents could otherwise double the work at each level and use up the server's memory. Past the limit:
    - "Its property tree and it match" could not be checked, cause `too-large`.
-   - "Every field has a property node" could not be checked, cause `too-large`, when the word has any field in that tree, since a tree that large isn't searched. A field that surely has no node still fails the row. When another tree holds an unreadable node too, the cause is `unreadable`.
+   - "Every field has a property node" could not be checked, cause `too-large`, when a field may have its node in that tree, since a tree that large isn't searched. A field found in another concept's tree has its node, and one that surely has none still fails the row. When another tree holds an unreadable node too, the cause is `unreadable`.
 5. **Words.** No new ids.
 
    | Id | Text | |
    |---|---|---|
    | X286, a fourth string | "It is a {role} that isn't joined to any concept." {role}: "superset", "set", "property" or "JSON Schema" | approved with "Fix all nine" |
-   | X294, reworded | "{n} of its property nodes don't say which field they stand for." · "1 of its property nodes doesn't say which field it stands for." | *new*. The old words were untrue of a node whose Tapestry JSON reads well and names no field |
-   | X294, a third string | "Its property tree is too large to check." | *new*, for point 4 |
+   | X294, reworded | "{n} of its property nodes don't say which field they stand for." · "1 of its property nodes doesn't say which field it stands for." | approved with "Fix all four". The old words were untrue of a node whose Tapestry JSON reads well and names no field |
+   | X294, a third string | "Its property tree is too large to check." | approved with "Fix all four", for point 4 |
 
-6. **Any number of fields.** The rules add what they find one item at a time, and go down a value in a loop. A word with hundreds of thousands of fields gets an answer, not an error. So does a JSON Schema's section from these rules. The whole read still fails for a JSON Schema of about 200,000 fields, in step 1's check of a node against it, which the word page shares.
+6. **Any number of fields.** The rules add what they find one item at a time, and go down a value in a loop. A word with hundreds of thousands of fields gets an answer, not an error. So does a JSON Schema's section from these rules. The whole read still fails for a JSON Schema of over about 120,000 fields (measured on one Mac), in step 1's check of a node against it, which the word page shares.
 7. **Decision 5's count of statements was low.** `placeOf` costs at most five more, not three: up to three to find the part, and two for the placement when it hasn't been read yet. A superset, a set or a property takes four at most. Only a node labelled both a set and a property can take five.
 8. **The follow-up on `definition`** is in the ledger: OPEN.md row `2026-12-22-definition-property-node-lacks-word`.
