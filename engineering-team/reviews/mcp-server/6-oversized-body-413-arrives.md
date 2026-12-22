@@ -293,3 +293,127 @@ But L6's last block, which round 1 passed, can crash the suite process with an u
 The non-blocking findings are one untested path through the guard, a test-plan sentence that is now wrong, and some wording.
 
 **The story's status.** Round 1 set the story to `Done`. This commit writes only this review file, so the story still says `Done`. With a blocking finding open, the ticks in round 1's on-pass checklist no longer hold for the story as it stands, and setting it back is for the main session.
+
+---
+
+## Round 3
+
+**Date:** 2026-12-22
+**Diff:** `git diff 31f2332ca..HEAD` (HEAD `d21d45617`), four commits on top of round 2's review:
+- the failing checks, with AC2's new bullet, the test plan's seam, coverage rows and builds, and one phrase of this file, `18a91f5f9`;
+- the pause, `ad04997c5`;
+- R2-N4 and R2-N5 in the test plan and the ledger row, `be01b2f81`;
+- the story's evidence, `d21d45617`.
+
+The whole change is still `git diff 3a0772b46..HEAD`. The test came first: `18a91f5f9` touches nothing under `clients/`, `ad04997c5` touches only `clients/mcp/src/oauth/limits.js`, and nothing under `test/` or `clients/` changes after it.
+
+**The edit to this file.** `18a91f5f9` changes one line, in round 2's closing paragraph (`:295`). "round 1's `## On PASS` ticks" became "the ticks in round 1's on-pass checklist". `git diff 31f2332ca..HEAD` on this file shows that line and nothing else. I ran `scripts/lib/review-verdict.awk` on both versions: the old wording read as PASS, the new as CR.
+
+My scripts and logs are in the session scratchpad's `review3/` folder. Every run of a suite, a probe or the gate went through the safe wrapper, and each log has 0 `safebin:` lines. One `node -e` ran outside the wrapper: it parsed the implementer's gate record, a JSON file, and did nothing else.
+
+Some builds edited `clients/mcp/src/oauth/limits.js` in the worktree. After each one, the script copied HEAD's file back from a scratch copy (`review3/limits.head.js`), with `git checkout --` in an exit trap as a backstop. At the end `git diff --quiet HEAD -- clients/mcp/src/oauth/limits.js` held. Before I wrote this section, `git status --short` showed only `clients/mcp/node_modules`.
+
+### Round 2's findings, checked
+
+| Round 2 | The line that now addresses it | Holds |
+|---|---|---|
+| **R2-B1,** L6's GET and HEAD can leave an unhandled socket `error` | `test/mcp-server-http.test.js:2316`, `:2324`: `r.on('socket', (s) => s.on('error', () => {}))` on each; test plan `:33`, `:67` | **Yes.** My loop is round 2's own probe with the committed line added (`review3/probe-l6get-committed.mjs`). Without the line, it left 12 unlistened `EPIPE` in 200 loops of the block, so the race still happens here. With it, there were 0 in 200, and 0 in 100 with L7's steps straight after. Then the suite alone ran five times with round 2's preload, which names any socket `error` that has no listener: 64 of 64 each time, 0 unlistened, 0 unhandled. The listener costs the block nothing. Node's client keeps its own socket `error` handler while a request is on the socket, so an error before the answer still rejects. The no-op covers only the keep-alive gap round 2 found. The implementer's loop agrees (`tmp/mcp-l2/l6-get-head-loop.log`: 0 against 12, in 120 loops). |
+| **R2-N1,** no test of the path where the guard matters; test plan `:55` wrong | L7's last block (`:2416–2426`): 8 MiB + 64 KiB sent whole, then one call 300 ms after its connection closed; AC2's new bullet (story `:40`); test plan `:30`, `:63–65`, `:69` | **Yes.** The fix took the pause route, so the body no longer ends after hand-on, and the guard is now a second line. In my probe (`review3/probe-r3.mjs`, 20 each), a just-over body reached the adapter once with the committed helper, and once with a copy that has no guard. `end` never fired. With the pause and close checks taken out, the new block fails on a build with neither guard nor pause, by crashing the process (`tmp/mcp-l2/mutant-noguard-nopause-justover.log`); with them in, those checks catch that build first. The guard still has no test of its own, and the test plan says so (`:64`). Round 1's wrong sentence is gone, and `:69` replaces it. "A paused stream never emits `end`" (test plan `:64`, story `:113`, `limits.js:74`) holds for this helper as wired; see "The pause itself". |
+| **R2-N2,** AC2 promises "stops reading", but the code read on until the close | `limits.js:99`, `if (atLimit) req.pause();` before `next()`, at the ceiling (`:92`) and at the time bound (`:102`); AC2's new bullet (story `:40`); `flowing === false` checks in L6 (`:2288`) and L7 (`:2410`); bytes at the close at most 8 MiB + 256 KiB (`:2412`) | **Yes.** This is what the instance's drain does (`src/operations/http.js:103`, `:114`). In 20 floods of 20 MiB (probe), the request was handed on at 8.007 to 8.062 MiB read. The socket closed at 8.070 to 8.125 MiB, one 64 KiB read later. Round 2 saw up to 1.8 MiB more with the stream left flowing. The 413 arrived in 4 of 20, as with round 2's paused copy. |
+| **R2-N3,** L7's upper bound was 9 MiB | `:2408`: 8 MiB + 128 KiB at hand-on | **Yes.** A ceiling 512 KiB too high now fails (`tmp/mcp-l2/mutants-r2.log`: 8,945,663 bytes at hand-on). A socket read here is at most 64 KiB, so the bound leaves one read of margin over the worst case. |
+| **R2-N4,** "both tests", and no time given for L7 | Test plan `:23`, "The three tests, L5, L6 and L7"; `:76`, L7 "under 2 s" | **Yes.** I didn't time L7 on its own: the suite's runner prints no per-test times. |
+| **R2-N5,** "status line" should be "head" | Ledger row `:14`: "only if it had already read the 413's head" | **Yes.** |
+
+### The pause itself
+
+- **Against the instance's drain.** Both pause the request at either bound before going on, so nothing more is consumed. The two differ in what they leave attached:
+  - the instance removes all of its listeners, and listens on the socket as well;
+  - the MCP helper removes only its `data` listener, and leaves its two `once` listeners for `end` and `close`, which do nothing once settled.
+
+  The other differences round 2 tabled are unchanged and aren't part of the ACs: answer first or drain first, and whether the timer is `unref`'d.
+- **The adapter doesn't touch the body.** In `@modelcontextprotocol/node` 2.1.3, `toWebRequest` throws `RequestBodyTooLargeError` at `index.mjs:415`, before its read loop. The 413 path writes the answer and ends it, and never reads, resumes or destroys `req`. Its only listener is `res.on('close')`. Node's own `resOnFinish` dumps only a request nobody has read, and this one has been read, so nothing resumes it.
+- **What a paused request leaves behind.** `review3/probe-r3.mjs` ran 20 requests on the defaults for each of three cases: at the ceiling (a 20 MiB flood), at the time bound (`ms: 300`, a stall after 64 KiB), and a body of 8 MiB + 64 KiB sent whole. In every one:
+  - the request reached `next` once, with `readableFlowing` false;
+  - it never emitted `end`;
+  - it never emitted `close` and was never destroyed. The server takes a request off its list of open ones when the response finishes, so the server's abort on socket close doesn't reach it;
+  - after the socket closed, the only listeners left on it were the helper's `end` and `close`, Node's own `clearIncoming` on `end`, and the probe's own. None was on `data`;
+  - `server.close()`, with no `closeAllConnections()`, returned in 0 to 1 ms;
+  - no error went unhandled.
+- **The request is still collected.** `review3/probe-gc.mjs` ran under `--expose-gc`, wired as `http.js` wires the helper, through an `AsyncLocalStorage` run. It sent 10 requests at the ceiling, 10 at the time bound and 10 whole, then forced GC. All 30 request objects were finalized, and no connection was left open.
+- **"A paused stream never emits `end`."** That isn't true of every stream (`review3/probe-end-after-pause.mjs`):
+  - **Case 1, a plain `Readable`:** if its last chunk and EOF are both buffered when it is read, it emits `end` even after a pause in that chunk's `data` event.
+  - **Case 3, an HTTP request** (the whole body in one write): the request was neither `complete` nor `ended` at its `data` event. Its EOF came later and found the stream paused, so `end` never fired.
+
+  On the defaults the ceiling can only be crossed more than 8 MiB in, long after the first read, so the crossing chunk never arrives buffered with EOF. The claim holds where it's used, and the guard stays as the second line. No finding.
+- **"Nothing more is read"** (`limits.js:73`, test plan `:16`) is true to within one socket read. After the pause, Node fills the request's buffer before it stops the socket: one 64 KiB read in every flood above. L7's bound at the close allows for that.
+- **Margins of the new checks.** None of them adds a timing race:
+  - `flowing === false` doesn't depend on timing at all.
+  - At hand-on the overshoot is under one 64 KiB read, against a bound of two.
+  - At the close the most seen in 20 floods was 8 MiB + 127.5 KiB, against 8 MiB + 256 KiB.
+  - The just-over block waits for the server's close, then 300 ms.
+
+### What the checks catch
+
+The implementer's builds (`tmp/mcp-l2/mutants-r2.js`) ran at 23:35. They used a working-tree `limits.js` byte-identical to `ad04997c5`'s (`cmp` against the session's `limits.good.js`), in a cut-down copy of the suite that wasn't kept. Mine ran against the whole committed suite (`review3/runs.sh`, `review3/prefix.sh`), once each:
+
+| Build | Result |
+|---|---|
+| Round 2's helper (`limits.js` at `31f2332ca`) | L6 and L7 fail, "got flowing true" (62 passed, 2 failed). These are the same two failures as in the test plan's verification (`:113–122`). |
+| No pause at the time bound only | L6 fails on `flowing` (63 passed, 1 failed). |
+| No pause at the ceiling only | L7 fails on `flowing` (63 passed, 1 failed). |
+| Pause, then `req.resume()` straight after `next()` returns | **L7 fails:** 9,649,707 bytes read at the close (63 passed, 1 failed). See R3-N2. |
+| Pause, then `req.resume()` in a `setImmediate`, the implementer's build | Passes, 64 of 64, as the test plan's `:65` says. |
+
+So each limit's pause has a check of its own, and the bytes at the close catch a pause undone at once. They don't catch a pause undone one turn later, and the test plan says so.
+
+### Quality gates
+
+- [x] **The scoped gate on HEAD,** with the same 13 suites as the implementer's round-3 gate: round 1's 11, plus `gate-result-record` and `stack-free-npm-test`.
+  `20261222T044906Z-94752-d76a [s6-review-r3] started 2026-12-22T04:49:06.465Z on d21d4561+dirty — PASS, exit 0, 429 passed, 0 failed, 42 skipped, 13/13 suites`
+  - `safebin:` 0, and `mcp-server-http` read 64 of 64.
+  - `+dirty` is one path, the `clients/mcp/node_modules` link.
+  - The 42 skips are `llms-txt`'s 16, `information-for-agents`' 25 and `stack-free-npm-test`'s 1.
+- [x] **The implementer's record** matches the story's `:118`: `20261222T043840Z-31009-6572 [s6-round3-impl] … on be01b2f8+dirty — PASS, exit 0, 429 passed, 0 failed, 42 skipped, 13/13 suites`, with one dirty path. HEAD differs from `be01b2f81` only in the story's evidence: `d21d45617` touches only the story.
+- [x] **The suite alone, five times on HEAD,** with round 2's preload: 64 of 64 each time, exit 0, with 0 unlistened socket errors and nothing unhandled (`review3/suite-{1..5}.log`). Round 2 saw a crash in 1 of 4 such runs on the code before the fix.
+- [x] **Records:** `tmp/mcp-l2/` holds every file the story and test plan cite for round 3:
+  - `mutants-r2.js` and its three logs;
+  - `mutant-noguard-nopause-justover.log`;
+  - `l6-get-head-loop.mjs` and its `.log`;
+  - the six suite logs, with `round2-suite-summary.txt`;
+  - `scoped-gate-round3-impl.log`.
+
+  The cut-down copy of the suite that the builds ran in isn't there. Git ignores the folder, so this is outside the diff.
+- [x] _`npm run test:playwright`: not applicable, since nothing changes in the browser or UI._
+- [ ] _Lint, typecheck and build: not configured._
+
+### Findings (round 3)
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **R3-N1 — The test plan's range for the no-pause build is in the wrong unit, and takes in another build's runs.** Test plan `:60`: "8.9 to 10.2 MiB in 3 of 3 runs (`mutants-r2-noflag.log`)".
+   - The no-pause build's three runs read 9,412,087, 10,217,583 and 9,002,435 bytes at the close. That is 8.6 to 9.7 MiB, or 9.0 to 10.2 MB.
+   - "8.9 to 10.2" is the range of all six runs in that log, in decimal MB. Three of them are the no-guard-no-pause build's (8,879,711 to 10,217,583 bytes in all).
+   - Every one is over L7's bound of 8,650,752 bytes (8 MiB + 256 KiB), so the row's conclusion holds.
+   - Optional: "8.6 to 9.7 MiB".
+2. **R3-N2 — "Resume straight after handing on" names a build the checks do catch.** Test plan `:65`: "Pause, then resume straight after handing on | Passes, 3 of 3 … Not caught."
+   - The build that was tried (`tmp/mcp-l2/mutants-r2.js`, `pause-then-resume`) resumes in a `setImmediate`, a turn after handing on. I ran it again, and it passes, as the row says.
+   - A resume straight after `next()` returns fails L7, with 9,649,707 bytes read at the close.
+   - Optional: "Pause, then resume a turn later (`setImmediate`)", and a note that a resume straight after is caught.
+
+#### Harness friction
+
+1. None.
+
+### Verdict (round 3)
+
+**PASS**
+
+R2-B1 is fixed. With the listener, L6's GET and HEAD left no unhandled socket error in 300 loops here, against 12 in 200 without it. The suite passed five times in a row with nothing unhandled, and the scoped gate passes.
+
+The pause matches the instance's drain. A paused request reaches the adapter once, and is never ended or destroyed. Nothing holds it, though: the server closes at once, and the request is collected. Each of round 2's five non-blocking findings is addressed, and each fix checks out. What's left is two slips in the test plan's table of builds, one of numbers and one of wording.
+
+The story's status: it says `In Progress`. With this verdict it goes back to `Done`. That is for the session that commits this review, in the same commit; this round writes only this file. Completion detection is for that session too, in the chat.

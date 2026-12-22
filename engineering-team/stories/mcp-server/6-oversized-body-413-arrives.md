@@ -1,6 +1,6 @@
 # Story 6: A body over the cap always gets its 413, never a reset
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-22
 **Type:** Bug
 **Strictness:** Standard. Architecture skipped as obvious; see § Fix shape.
