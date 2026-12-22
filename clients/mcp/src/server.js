@@ -21,6 +21,7 @@ import {
 import { buildInstructions, formatWritesNote, loadSkillMarkdown, readSkillSections } from './instructions.js';
 import { httpAllowedWritesForPhase, httpDisallowedInputsForPhase } from './phases.js';
 import { extractWriteChange } from './oauth/write-audit.js';
+import { assertFirmwareGuard } from './firmware-guard.js';
 
 const PKG = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
@@ -78,9 +79,11 @@ export function createTapestryMcpFactory({
   requireAuth = false,
   writeAudit = null,
   writeLimiter = null,
+  firmwareGuard = null,
   onWarning = (msg) => process.stderr.write(`${msg}\n`),
   onError = (err) => process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`),
 }) {
+  if (firmwareGuard) assertFirmwareGuard(firmwareGuard);
   readSkillSections(skillMarkdown); // a skill without the sections the instructions need stops the server at start
   const basePolicy = config.policy;
   const warnedMissing = new Set();
@@ -201,6 +204,37 @@ export function createTapestryMcpFactory({
         tool: name,
       } : null;
 
+      const opInputs = toOperationInputs(args, op, callerPolicy.defaults);
+
+      if (isRemoteWrite && firmwareGuard) {
+        const guard = await firmwareGuard.checkWrite({ op, inputs: opInputs, operations: sharedRaw.operations });
+        if (!guard || guard.allow !== true) {
+          const code = (guard && guard.code) || 'firmware-locked';
+          const message = (guard && guard.message) || 'Firmware is locked over HTTP. Nothing changed.';
+          if (writeAudit) {
+            const refusedEntry = {
+              at: new Date().toISOString(),
+              ...baseAuditFields,
+              outcome: 'refused',
+              changeId: null,
+              changeAt: null,
+              status: 403,
+              ok: false,
+              errorCode: code,
+            };
+            try {
+              writeAudit.preflight();
+              writeAudit.record(refusedEntry);
+            } catch (err) {
+              onError(new Error(
+                `write audit record could not be saved for firmware-locked refusal (${err && err.message ? err.message : err}); fallback record: ${JSON.stringify(refusedEntry)}`,
+              ));
+            }
+          }
+          return formatToolError(code, message);
+        }
+      }
+
       let writeId = null;
       if (isRemoteWrite && writeAudit) {
         try {
@@ -218,7 +252,7 @@ export function createTapestryMcpFactory({
 
       let response;
       try {
-        response = await client.callOperation(op, toOperationInputs(args, op, callerPolicy.defaults));
+        response = await client.callOperation(op, opInputs);
       } catch (err) {
         const errMsg = err && err.message ? err.message : String(err);
         if (op.kind === 'write') {
