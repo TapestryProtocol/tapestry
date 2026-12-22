@@ -122,4 +122,4 @@ Left to the Architect, not product questions:
 
 - ADR: `engineering-team/decisions/concept-sets-workspace/0005-sets-workspace-drag-and-drop.md`
 - Test plan: `engineering-team/stories/concept-sets-workspace/5-sets-workspace-drag-and-drop.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/concept-sets-workspace/5-sets-workspace-drag-and-drop.md`
