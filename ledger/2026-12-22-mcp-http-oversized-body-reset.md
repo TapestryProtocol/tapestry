@@ -3,8 +3,8 @@
 **Id:** 2026-12-22-mcp-http-oversized-body-reset
 **Type:** bug
 **Opened:** 2026-12-22 (PR #564's CI run 50914815344; the side session fixing it, story `mcp-server` #6)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-22. Fixed at its root in story `mcp-server` #6: `drainOversizedBody` (`clients/mcp/src/oauth/limits.js`) reads and throws away a body declared over the cap before the adapter refuses it, for at most 10 s or 8 MiB, pausing the request at either limit, so the 413 is no longer lost to a reset. L5 posts 40 over-cap bodies in a row and checks each gets the adapter's own 413; L6 and L7 check the drain and its limits. Pull request #581.
 
 **What was seen.** `test/mcp-server-http.test.js` L2 ("every POST body is capped: 16 KiB on the OAuth routes, 1 MiB on /mcp (H2)") failed `stack-free-part (3)` of run 50914815344, attempt 1 (job 157168475014), at 22:36:27Z on 2026-12-21. The suite read 60 passed and 1 failed. The failing line was 2161, the 2 MB post to `/mcp`: `TypeError: fetch failed`, thrown by Node's own fetch. The three 20 KB posts to the OAuth routes before it had passed. PR #564 is a docs-only ADR pull request that touches no MCP code, and the suite passes when run once here. Per OPERATIONS.md §15 the run was not run again from this session. Parts 3 and 5 were run again as attempt 2 at 02:51Z on 2026-12-22, from the agents' account, `nousclawds4`, by the session that had started #564's, at the owner's word to it (OPERATIONS.md §15's list of runs run again). In attempt 2 L2 passed and part 3 was green (`mcp-server-http` 61 passed), while part 5 failed again, on `cli-files-agent-through-cli` CF18, a separate flake.
 
