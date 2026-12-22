@@ -1,30 +1,41 @@
 'use strict';
 /**
- * import file — refuses a clash between two tapestries. Run by test/operations.test.js.
+ * import file — refuses a clash with another tapestry or a hand-made own node. Run by test/operations.test.js.
  *   Story: engineering-team/stories/firmware-from-file/5-import-refuses-tapestry-clash.md
  *   ADR:   engineering-team/decisions/firmware-from-file/0002-import-a-tapestry-file.md (Amendment 2)
  *   Plan:  engineering-team/stories/firmware-from-file/5-import-refuses-tapestry-clash.test-plan.md
  *
- * Stack-free: generic made-up tapestries built on world B (test/helpers/fileImportFixtures.js; firmware under KEYS_B).
+ * Stack-free: generic made-up tapestries built on world B (test/helpers/fileImportFixtures.js; firmware under KEYS_B)
+ * plus a seeded-firmware case on seedFirmwareFixtures.seededState() (under S.TA).
  *
- *   FC1  declaration & listing: import file declares held-by-another-tapestry at 409, and GET /api/tapestry/operations
- *        lists it
- *   FC2  one clashing concept between two tapestries: refused 409 held-by-another-tapestry; every clashing own node
- *        listed with key, name, existing tapestry and arriving tapestry; node, relationship and change-entry counts
- *        equal before and after, and nothing written
- *   FC3  three clashing concepts between two tapestries: all three concept headers and their clashing core nodes
- *        listed; nothing written
- *   FC4  dry run of both clashes: exact same 409 held-by-another-tapestry answer, nothing written
- *   FC5  fifty-plus clashing nodes (56 nodes across 7 concepts): every single clash listed in both body.clashes and
- *        body.error with no truncation; nothing written
- *   FC6  concept-key clash at a different address (nonce address carrying the same concept key): refused 409
- *        held-by-another-tapestry, naming the existing concept header, its key, name and both tapestries; nothing written
- *   FC7  same tapestry with nested sub-tapestry: re-import and upgrade succeed with zero false clashes; an unrelated
- *        second tapestry installs cleanly beside it; a clashing third tapestry is refused and attributes the clash to
- *        the enclosing tapestry
- *   FC8  another author's node at the same address in two different tapestries: reused and never changed, not refused
- *   FC9  records: docs/TAPESTRY_GRAPH_FILE.md, docs/GRAPH_OPERATIONS_CATALOG.md and ADR firmware-from-file/0002
- *        Amendment 2 document held-by-another-tapestry and how tapestry ownership is decided
+ *   FC1   declaration & listing: import file declares held-by-another-tapestry at 409, and GET /api/tapestry/operations
+ *         lists it
+ *   FC2   one clashing concept between two tapestries whose content differs: refused 409 held-by-another-tapestry;
+ *         every changing own node listed with key, name, reason, existing tapestry and arriving tapestry; nothing written
+ *   FC3   three clashing concepts between two tapestries whose content differs: all three concept headers listed;
+ *         nothing written
+ *   FC4   dry run of clashes: exact same 409 held-by-another-tapestry answer, nothing written
+ *   FC5   fifty-plus changing clashes (56 nodes across 7 concepts): every single clash listed in both body.clashes and
+ *         body.error with no truncation; nothing written
+ *   FC6   concept-key clash at a different address (nonce address carrying the same concept key): refused 409
+ *         held-by-another-tapestry with reason 'concept-key' and incomingAddress, dry run and real identical
+ *   FC7   same tapestry with nested sub-tapestry: re-import and upgrade succeed with zero false clashes; an unrelated
+ *         second tapestry installs cleanly beside it; a clashing third tapestry is refused and attributes the clash to
+ *         the enclosing tapestry
+ *   FC8   another author's node at the same address in two different tapestries: reused and never changed, not refused
+ *   FC9   records: docs/TAPESTRY_GRAPH_FILE.md, docs/GRAPH_OPERATIONS_CATALOG.md and ADR firmware-from-file/0002
+ *         Amendment 2 document held-by-another-tapestry, full clash shape (reason, incomingAddress, existingTapestry),
+ *         unchanged-node pass-through, hand-made concept protection, exemptions, and remaining boundaries
+ *   FC10  unchanged nodes never clash (layered tapestries and shared identical concepts, all four install-order rows
+ *         pass 200 with 0 changed in dry run and real; a layered file that alters its base is refused 409)
+ *   FC11  hand-made concepts belonging to no tapestry are protected (changed header or core node refused 409 naming
+ *         "belongs to no tapestry" and existingTapestry: null; identical content passes 200; same concept key at a
+ *         different address refused 409; dry run and real agree)
+ *   FC12  bare placeholder filled in (NostrEvent with no created_at) and firmware arriving over a seeded instance
+ *         (marked installed-firmware list) both pass 200 in dry run and real, while a hand-made concept on that same
+ *         seeded instance is still refused 409
+ *   FC13  second clash check inside the write transaction (after tapestryLock): both a concept-key clash arriving
+ *         mid-transaction and an initially unchanged node modified mid-transaction are refused 409 and rolled back
  */
 
 const fs = require('fs');
@@ -34,11 +45,13 @@ const X = require('../../helpers/exportFixtures');
 const F = require('../../helpers/importFixtures');
 const D = require('../../helpers/fileExportFixtures');
 const I = require('../../helpers/fileImportFixtures');
+const SF = require('../../helpers/seedFirmwareFixtures');
 const CG = require('../../helpers/cypherGraphFake');
+const E = require('../../helpers/cypherEngine');
 
 const { ROOT, assert } = S;
 const show = (x) => String(S.show(x));
-const { test, run } = S.makeSuite('operations: import file — refuses a clash between two tapestries');
+const { test, run } = S.makeSuite('operations: import file — refuses a clash with another tapestry or hand-made node');
 const { post, P, B } = I;
 
 const CODE = 'held-by-another-tapestry';
@@ -67,10 +80,10 @@ function countsOf(state) {
 
 /**
  * Build a clean tapestry file exported by the real export file operation on a fresh instance of world A's firmware.
- * concepts: [{ name, plural, description? }], optional extraNodes, subTapestries: [{ d, name, concepts: [slug] }],
- * withCat: include alice's cat header in graph.nodes.
+ * concepts: [{ name, plural, description? }], subTapestries: [{ d, name, concepts: [slug] }],
+ * withCat: include alice's cat header in graph.nodes, mutateAllNodes: tag every concept node so all 56+ differ.
  */
-async function buildTapestryFile({ dTag, name, concepts, withCat = false, subTapestries = [] }) {
+async function buildTapestryFile({ dTag, name, concepts, withCat = false, subTapestries = [], mutateAllNodes = null }) {
   const state = F.emptyGraph();
   const fw = X.firmware(state, { key: X.KEYS.ta });
   const ownEvents = [...fw.letters];
@@ -104,7 +117,18 @@ async function buildTapestryFile({ dTag, name, concepts, withCat = false, subTap
     return n.props.uuid;
   };
 
-  // Optional nested sub-tapestries (modeled on a pack carrying internal sub-listings).
+  if (mutateAllNodes) {
+    for (const c of built.values()) {
+      for (const k of Object.values(c.nodes)) {
+        E.run(
+          s,
+          "MATCH (n:TapestryNode {tapestryKey: $k}) CREATE (n)-[:HAS_TAG]->(t:NostrEventTag {uuid: $u, type: 'note', value: $v}) SET t.tapestryKey = randomUUID() RETURN t.uuid AS u",
+          { k, u: `${dTag}-note-${k}`, v: mutateAllNodes },
+        );
+      }
+    }
+  }
+
   const subAddrs = [];
   for (const sub of subTapestries) {
     const subNodes = sub.concepts.map((cn) => {
@@ -160,6 +184,174 @@ async function buildTapestryFile({ dTag, name, concepts, withCat = false, subTap
   return { text: f.text, doc: f.doc, bytes: Buffer.from(f.text, 'utf8'), catAddr };
 }
 
+/**
+ * Build a base tapestry (Alpha) and a layered tapestry (Layer) that imports Alpha through graph.imports on the same
+ * instance, plus a third tapestry (SameConcept) that lists the exact same unmodified concept without importing Alpha,
+ * and a modified copy of Layer that alters Alpha's concept description.
+ */
+async function buildLayeredTapestries() {
+  const state = F.emptyGraph();
+  const fw = X.firmware(state, { key: X.KEYS.ta });
+  const ownEvents = [...fw.letters];
+  const dir = S.tmp('clash-build-layered-');
+  const file = path.join(dir, 'graph.json');
+  CG.writeState(file, state);
+
+  const a = X.runOps(file, [
+    X.op('c0', 'create-concept', { name: 'base-item', plural: 'base-items', description: 'Shared base concept.' }),
+    X.op('c1', 'create-concept', { name: 'layer-item', plural: 'layer-items', description: 'Layered extension concept.' }),
+    X.op('c2', 'create-concept', { name: 'peer-item', plural: 'peer-items', description: 'Peer concept.' }),
+  ]);
+  const baseC = X.setupData(a, 'c0', 'create-concept base-item').concept;
+  const layerC = X.setupData(a, 'c1', 'create-concept layer-item').concept;
+  const peerC = X.setupData(a, 'c2', 'create-concept peer-item').concept;
+  const s = CG.readState(file);
+  const uuidOf = (k) => X.nodeByKey(s, k).props.uuid;
+
+  const makeTap = (dTag, title, nodes, imports) => {
+    const json = {
+      word: { slug: dTag, name: title, wordTypes: ['word'] },
+      tapestry: { slug: dTag, title, description: `${title}.` },
+      graph: { graphType: 'tapestry', nodes, relationshipTypes: [], relationships: [], imports },
+    };
+    const letter = F.letter(X.KEYS.ta, {
+      kind: 39999,
+      at: 1690002100,
+      tags: [['d', dTag], ['name', title], ['z', fw.header('tapestry')], ['json', JSON.stringify(json)]],
+    });
+    F.today(s, letter);
+    F.wire(s, fw.superset('tapestry'), 'HAS_ELEMENT', X.addressOf(letter));
+    ownEvents.push(letter);
+    return { addr: X.addressOf(letter), key: F.nodesAt(s, X.addressOf(letter))[0].props.tapestryKey };
+  };
+
+  const alphaTap = makeTap(
+    'tapestry-layer-alpha',
+    'Layer Alpha',
+    [{ slug: 'base-item', uuid: uuidOf(baseC.conceptHeader), name: 'base-item' }],
+    [{ slug: 'concept-graph-for-base-item', uuid: uuidOf(baseC.nodes.conceptGraph) }],
+  );
+  const layerTap = makeTap(
+    'tapestry-layer-ext',
+    'Layer Extension',
+    [{ slug: 'layer-item', uuid: uuidOf(layerC.conceptHeader), name: 'layer-item' }],
+    [
+      { slug: 'tapestry-layer-alpha', uuid: alphaTap.addr },
+      { slug: 'concept-graph-for-layer-item', uuid: uuidOf(layerC.nodes.conceptGraph) },
+    ],
+  );
+  const sameConceptTap = makeTap(
+    'tapestry-same-concept',
+    'Same Concept Peer',
+    [
+      { slug: 'base-item', uuid: uuidOf(baseC.conceptHeader), name: 'base-item' },
+      { slug: 'peer-item', uuid: uuidOf(peerC.conceptHeader), name: 'peer-item' },
+    ],
+    [
+      { slug: 'concept-graph-for-base-item', uuid: uuidOf(baseC.nodes.conceptGraph) },
+      { slug: 'concept-graph-for-peer-item', uuid: uuidOf(peerC.nodes.conceptGraph) },
+    ],
+  );
+
+  const r = D.runFile({
+    state: s,
+    ownEvents,
+    lmdb: null,
+    label: 'clash-export-layered',
+    requests: [
+      D.get('alpha', 'owner', alphaTap.key),
+      D.get('layer', 'owner', layerTap.key),
+      D.get('same', 'owner', sameConceptTap.key),
+    ],
+  });
+  const alpha = D.fileOf(r, 'alpha');
+  const layer = D.fileOf(r, 'layer');
+  const same = D.fileOf(r, 'same');
+
+  // Create a copy of Layer that alters Alpha's base-item header description.
+  const alteredDoc = I.copy(layer.doc);
+  const baseHeader = alteredDoc.nodes.find((n) => n.address === `39998:${P}:base-item`);
+  baseHeader.tags = baseHeader.tags.map((t) => (t[0] === 'description' ? ['description', 'Tampered base description.'] : t));
+  const jTag = baseHeader.tags.find((t) => t[0] === 'json');
+  if (jTag) {
+    const parsed = JSON.parse(jTag[1]);
+    if (parsed.conceptHeader) parsed.conceptHeader.description = 'Tampered base description.';
+    jTag[1] = JSON.stringify(parsed);
+  }
+  const layerAltered = { doc: alteredDoc, bytes: I.bytesOf(alteredDoc) };
+
+  return {
+    alpha: { text: alpha.text, doc: alpha.doc, bytes: Buffer.from(alpha.text, 'utf8') },
+    layer: { text: layer.text, doc: layer.doc, bytes: Buffer.from(layer.text, 'utf8') },
+    same: { text: same.text, doc: same.doc, bytes: Buffer.from(same.text, 'utf8') },
+    layerAltered,
+  };
+}
+
+/** Build a small firmware tapestry file exported from a seeded instance with one modified firmware description. */
+function buildFirmwareFileOverSeed(seededBase) {
+  const s = I.copy(seededBase);
+  const wordAddr = `39998:${S.TA}:word`;
+  const wordCGAddr = `39999:${S.TA}:word-concept-graph`;
+  const tapHeader = `39998:${S.TA}:tapestry`;
+  const tapSup = `39999:${S.TA}:tapestry-superset`;
+  // Modify word's description slightly so importing over a seeded instance actually changes a seeded firmware node.
+  E.run(
+    s,
+    "MATCH (n:TapestryNode {uuid: $u})-[:HAS_TAG]->(t:NostrEventTag {type: 'description'}) SET t.value = 'Word concept (firmware update from file).' RETURN t.uuid AS u",
+    { u: wordAddr },
+  );
+  const tapJson = {
+    word: { slug: 'tapestry-firmware-update', name: 'Firmware Update', wordTypes: ['word'] },
+    tapestry: { slug: 'tapestry-firmware-update', title: 'Firmware Update', description: 'Firmware from file.' },
+    graph: {
+      graphType: 'tapestry',
+      nodes: [{ slug: 'word', uuid: wordAddr, name: 'word' }],
+      relationshipTypes: [],
+      relationships: [],
+      imports: [{ slug: 'word-concept-graph', uuid: wordCGAddr }],
+    },
+  };
+  const dTag = 'tapestry-firmware-update';
+  const tapAddr = `39999:${S.TA}:${dTag}`;
+  E.run(
+    s,
+    'CREATE (n:ListItem:TapestryNode {uuid: $u, kind: 39999, pubkey: $ta, name: $name, tapestryValue: $name, created_at: 1700000100}) SET n.tapestryKey = randomUUID() RETURN n.tapestryKey AS k',
+    { u: tapAddr, ta: S.TA, name: 'Firmware Update' },
+  );
+  const tapNode = I.nodeAt(s, tapAddr);
+  for (const [idx, [type, value]] of [['d', dTag], ['name', 'Firmware Update'], ['z', tapHeader], ['json', JSON.stringify(tapJson)]].entries()) {
+    E.run(
+      s,
+      'MATCH (n:TapestryNode {tapestryKey: $k}) CREATE (n)-[:HAS_TAG]->(t:NostrEventTag {uuid: $tu, type: $type, value: $val}) SET t.tapestryKey = randomUUID() RETURN t.uuid AS u',
+      { k: tapNode.props.tapestryKey, tu: `fw-tap-tag-${idx}`, type, val: value },
+    );
+  }
+  F.wire(s, tapSup, 'HAS_ELEMENT', tapAddr);
+  const r = D.runFile({
+    state: s,
+    ownEvents: [],
+    lmdb: null,
+    label: 'clash-export-fw-update',
+    requests: [D.get('ex', 'owner', tapNode.props.tapestryKey)],
+  });
+  const f = D.fileOf(r, 'ex');
+  return { text: f.text, doc: f.doc, bytes: Buffer.from(f.text, 'utf8') };
+}
+
+/** Run import/file on a seeded state (assistant = S.TA). */
+function runOnSeeded({ state, label, requests }) {
+  const dir = S.tmp(`${label}-`);
+  const file = path.join(dir, 'graph.json');
+  CG.writeState(file, I.copy(state));
+  const r = S.runHarness({
+    timeoutMs: 60000,
+    scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests }],
+  }, { dir, timeout: 60000 });
+  const a = S.answered(r);
+  return { req: (id) => a.req(id), state: () => CG.readState(file), file };
+}
+
 let MAIN = null;
 function main() {
   if (MAIN) return MAIN;
@@ -168,7 +360,6 @@ function main() {
     const b = I.worldB();
     const common = { ownEvents: b.ownEvents };
 
-    // Build all test tapestries up front.
     const [
       packOne,
       packTwoOneClash,
@@ -182,6 +373,7 @@ function main() {
       packIntruder,
       packCatOne,
       packCatTwo,
+      layered,
     ] = await Promise.all([
       buildTapestryFile({ dTag: 'tapestry-alpha-1', name: 'Alpha Pack', concepts: [{ name: 'quantity', plural: 'quantities', description: 'First pack quantity.' }, { name: 'unit', plural: 'units' }] }),
       buildTapestryFile({ dTag: 'tapestry-beta-1', name: 'Beta Pack', concepts: [{ name: 'quantity', plural: 'quantities', description: 'Second pack quantity.' }, { name: 'bolt', plural: 'bolts' }] }),
@@ -200,6 +392,7 @@ function main() {
       buildTapestryFile({
         dTag: 'tapestry-many-b',
         name: 'Many Pack B',
+        mutateAllNodes: 'changed-in-many-b',
         concepts: [
           { name: 'item one', plural: 'item ones', description: 'B1' }, { name: 'item two', plural: 'item twos', description: 'B2' },
           { name: 'item three', plural: 'item threes', description: 'B3' }, { name: 'item four', plural: 'item fours', description: 'B4' },
@@ -223,9 +416,10 @@ function main() {
       buildTapestryFile({ dTag: 'tapestry-intruder-1', name: 'Intruder Pack', concepts: [{ name: 'measure', plural: 'measures', description: 'Intruder measure.' }] }),
       buildTapestryFile({ dTag: 'tapestry-cat-one', name: 'Cat Pack One', concepts: [{ name: 'collar', plural: 'collars' }], withCat: true }),
       buildTapestryFile({ dTag: 'tapestry-cat-two', name: 'Cat Pack Two', concepts: [{ name: 'leash', plural: 'leashes' }], withCat: true }),
+      buildLayeredTapestries(),
     ]);
 
-    // Build a concept-key clash at a different address (nonce ~1 carrying concept key 'quantity').
+    // Concept-key clash at a different address (nonce ~1 carrying concept key 'quantity').
     const nonceDoc = I.copy(packTwoOneClash.doc);
     nonceDoc.root = `39999:${P}:tapestry-nonce-1`;
     const oldRoot = `39999:${P}:tapestry-beta-1`;
@@ -259,7 +453,7 @@ function main() {
     }
     const nonceBytes = I.bytesOf(nonceRewritten);
 
-    // FC1 + FC2 + FC4 + FC6: import Alpha Pack, then try Beta Pack (dry & real) and Nonce Pack (dry & real).
+    // FC1 + FC2 + FC4 + FC6
     const firstOne = I.runB({ ...common, state: I.copy(b.state), label: 'clash-one-init', requests: [post('init', 'owner', packOne.bytes), { id: 'ops', method: 'GET', url: '/api/tapestry/operations', caller: 'owner' }] });
     const stateOne = firstOne.state();
     const clashOneDry = I.runB({ ...common, state: I.copy(stateOne), label: 'clash-one-dry', requests: [post('dry', 'owner', packTwoOneClash.bytes, { dryRun: true })] });
@@ -267,18 +461,18 @@ function main() {
     const clashNonceDry = I.runB({ ...common, state: I.copy(stateOne), label: 'clash-nonce-dry', requests: [post('dry', 'owner', nonceBytes, { dryRun: true })] });
     const clashNonce = I.runB({ ...common, state: I.copy(stateOne), label: 'clash-nonce', requests: [post('imp', 'owner', nonceBytes)] });
 
-    // FC3 + FC4: Trio Pack A, then Trio Pack B (dry & real).
+    // FC3 + FC4
     const firstTrio = I.runB({ ...common, state: I.copy(b.state), label: 'clash-trio-init', requests: [post('init', 'owner', packThreeFirst.bytes)] });
     const stateTrio = firstTrio.state();
     const clashTrioDry = I.runB({ ...common, state: I.copy(stateTrio), label: 'clash-trio-dry', requests: [post('dry', 'owner', packThreeSecond.bytes, { dryRun: true })] });
     const clashTrio = I.runB({ ...common, state: I.copy(stateTrio), label: 'clash-trio', requests: [post('imp', 'owner', packThreeSecond.bytes)] });
 
-    // FC5: Many Pack A (7 concepts = 56 clashing concept core nodes), then Many Pack B.
+    // FC5: 56 changing clashes across 7 concepts
     const firstMany = I.runB({ ...common, state: I.copy(b.state), label: 'clash-many-init', requests: [post('init', 'owner', packManyFirst.bytes)] });
     const stateMany = firstMany.state();
     const clashMany = I.runB({ ...common, state: I.copy(stateMany), label: 'clash-many', requests: [post('imp', 'owner', packManySecond.bytes)] });
 
-    // FC7: Outer Release v1 (with Inner Sub), re-import v1, upgrade to v2, install unrelated Garden Pack, refuse Intruder Pack.
+    // FC7: Nested sub-tapestry
     const nested = I.runB({
       ...common,
       state: I.copy(b.state),
@@ -293,7 +487,7 @@ function main() {
     const stateNested = nested.state();
     const intruder = I.runB({ ...common, state: I.copy(stateNested), label: 'clash-intruder', requests: [post('intruder', 'owner', packIntruder.bytes)] });
 
-    // FC8: Other author's node (alice's cat) shared across two distinct tapestries.
+    // FC8: Other author's node
     const withCat = I.worldB({ withCat: true });
     const catBefore = I.copy(I.nodeAt(withCat.state, packCatOne.catAddr));
     const catRun = I.runB({
@@ -303,12 +497,98 @@ function main() {
       requests: [post('one', 'owner', packCatOne.bytes), post('two', 'owner', packCatTwo.bytes)],
     });
 
+    // FC10: K1 four rows + modified base refusal
+    const layerAlphaInit = I.runB({ ...common, state: I.copy(b.state), label: 'clash-k1-alpha', requests: [post('alpha', 'owner', layered.alpha.bytes)] });
+    const stateLayerAlpha = layerAlphaInit.state();
+    const k1Row1 = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-r1', requests: [post('dry', 'owner', layered.layer.bytes, { dryRun: true }), post('imp', 'owner', layered.layer.bytes)] });
+    const k1Row2 = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-r2', requests: [post('dry', 'owner', layered.same.bytes, { dryRun: true }), post('imp', 'owner', layered.same.bytes)] });
+    const k1Row3 = I.runB({ ...common, state: I.copy(b.state), label: 'clash-k1-r3', requests: [post('layer', 'owner', layered.layer.bytes), post('alpha-dry', 'owner', layered.alpha.bytes, { dryRun: true }), post('alpha', 'owner', layered.alpha.bytes)] });
+    const k1Row4 = I.runB({ ...common, state: I.copy(k1Row3.state()), label: 'clash-k1-r4', requests: [post('re-dry', 'owner', layered.layer.bytes, { dryRun: true }), post('re', 'owner', layered.layer.bytes)] });
+    const k1ModifiedDry = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-mod-dry', requests: [post('dry', 'owner', layered.layerAltered.bytes, { dryRun: true })] });
+    const k1Modified = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-mod', requests: [post('imp', 'owner', layered.layerAltered.bytes)] });
+
+    // FC11: Hand-made concept belonging to no tapestry (created via real graph create-concept on world B)
+    const handSetup = I.runB({
+      ...common,
+      state: I.copy(b.state),
+      label: 'clash-hand-init',
+      requests: [
+        X.op('mk', 'create-concept', { name: 'quantity', plural: 'quantities', description: 'First pack quantity.' }),
+      ],
+    });
+    const stateHand = handSetup.state();
+    // Changing hand-made concept (Beta Pack has 'Second pack quantity.') -> refused 409, dry & real
+    const handChangedDry = I.runB({ ...common, state: I.copy(stateHand), label: 'clash-hand-chg-dry', requests: [post('dry', 'owner', packTwoOneClash.bytes, { dryRun: true })] });
+    const handChanged = I.runB({ ...common, state: I.copy(stateHand), label: 'clash-hand-chg', requests: [post('imp', 'owner', packTwoOneClash.bytes)] });
+    // Unchanged hand-made concept (Alpha Pack has identical 'First pack quantity.') -> passes 200, dry & real
+    const handSame = I.runB({ ...common, state: I.copy(stateHand), label: 'clash-hand-same', requests: [post('dry', 'owner', packOne.bytes, { dryRun: true }), post('imp', 'owner', packOne.bytes)] });
+    // Hand-made concept key at another address (Nonce Pack brings quantity~1) -> refused 409, dry & real
+    const handKeyDry = I.runB({ ...common, state: I.copy(stateHand), label: 'clash-hand-key-dry', requests: [post('dry', 'owner', nonceBytes, { dryRun: true })] });
+    const handKey = I.runB({ ...common, state: I.copy(stateHand), label: 'clash-hand-key', requests: [post('imp', 'owner', nonceBytes)] });
+
+    // FC12: Bare placeholder filled in + firmware arriving over a seeded instance + hand-made concept on seeded instance
+    const phState = I.copy(b.state);
+    E.run(phState, 'CREATE (n:NostrEvent:TapestryNode {uuid: $u, kind: 39998, pubkey: $pk}) SET n.tapestryKey = randomUUID() RETURN n.uuid AS u', { u: `39998:${B}:quantity`, pk: B });
+    const phRun = I.runB({ ...common, state: I.copy(phState), label: 'clash-ph', requests: [post('dry', 'owner', packOne.bytes, { dryRun: true }), post('imp', 'owner', packOne.bytes)] });
+
+    const seededBase = SF.seededState();
+    const fwFile = buildFirmwareFileOverSeed(seededBase);
+    const fwOverSeed = runOnSeeded({
+      state: seededBase,
+      label: 'clash-fw-over-seed',
+      requests: [post('dry', 'owner', fwFile.bytes, { dryRun: true }), post('imp', 'owner', fwFile.bytes)],
+    });
+    // Also create a hand-made concept on the seeded instance and prove a file trying to change it is still refused 409
+    const seededWithHand = runOnSeeded({
+      state: seededBase,
+      label: 'clash-seed-hand-mk',
+      requests: [X.op('mk', 'create-concept', { name: 'quantity', plural: 'quantities', description: 'Hand-made on seeded instance.' })],
+    });
+    const stateSeededHand = seededWithHand.state();
+    const seededHandRefused = runOnSeeded({
+      state: stateSeededHand,
+      label: 'clash-seed-hand-ref',
+      requests: [post('dry', 'owner', packTwoOneClash.bytes, { dryRun: true }), post('imp', 'owner', packTwoOneClash.bytes)],
+    });
+
+    // FC13: Second clash check inside the write transaction (meanwhile after tapestryLock, without triggering already-here)
+    // Case A: Nonce Pack arrives with quantity~1; no quantity exists at step 7; meanwhile inserts 39998:B:quantity after lock.
+    const txKeyState = I.copy(b.state);
+    txKeyState.failures = {
+      meanwhile: [{
+        match: `39998:${B}:concept-header`,
+        query: 'tapestryLock',
+        add: [{
+          labels: ['ListHeader', 'ConceptHeader'],
+          props: { uuid: `39998:${B}:quantity`, kind: 39998, pubkey: B, name: 'quantity', tapestryValue: 'quantity', created_at: 1700000000 },
+        }],
+      }],
+    };
+    const txKeyRace = I.runB({ ...common, state: I.copy(txKeyState), label: 'clash-tx-key', requests: [post('imp', 'owner', nonceBytes)] });
+
+    // Case B: Layer Alpha is already installed; Layer Extension arrives carrying Alpha unchanged (passes step 7);
+    // meanwhile mutates Alpha's base-item name right after tapestryLock so txCheck catches the address clash inside tx.
+    const txAddrState = I.copy(stateLayerAlpha);
+    const baseKey = I.keyAt(txAddrState, `39998:${B}:base-item`);
+    txAddrState.failures = {
+      meanwhile: [{
+        match: `39998:${B}:concept-header`,
+        query: 'tapestryLock',
+        set: [{ key: baseKey, props: { name: 'mutated-meanwhile', tapestryValue: 'mutated-meanwhile' } }],
+      }],
+    };
+    const txAddrRace = I.runB({ ...common, state: I.copy(txAddrState), label: 'clash-tx-addr', requests: [post('imp', 'owner', layered.layer.bytes)] });
+
     return {
       firstOne, stateOne, clashOneDry, clashOne, clashNonceDry, clashNonce,
       firstTrio, stateTrio, clashTrioDry, clashTrio,
       firstMany, stateMany, clashMany,
       nested, stateNested, intruder,
       packCatOne, catBefore, catRun,
+      stateLayerAlpha, k1Row1, k1Row2, k1Row3, k1Row4, k1ModifiedDry, k1Modified,
+      stateHand, handChangedDry, handChanged, handSame, handKeyDry, handKey,
+      phState, phRun, fwOverSeed, stateSeededHand, seededHandRefused,
+      txKeyState, txKeyRace, txAddrState, txAddrRace,
     };
   })();
   return MAIN;
@@ -323,12 +603,12 @@ test('FC1: import file declares held-by-another-tapestry at 409 and GET /api/tap
   assert(op && (op.refusals || []).some((r) => r.code === CODE && r.status === 409), `operations list includes ${CODE} at 409; got ${show(op && op.refusals)}`);
 });
 
-test('FC2: two tapestries sharing one concept: refused 409 held-by-another-tapestry, every clash listed, nothing written', async () => {
+test('FC2: two tapestries sharing one concept with differing content: refused 409 held-by-another-tapestry, changing clash listed, nothing written', async () => {
   const { firstOne, stateOne, clashOne } = await main();
   answered(firstOne, 'init');
   const body = refused(clashOne, 'imp', 409, CODE);
   assert(String(body.error).endsWith(NOTHING), `refusal ends with "${NOTHING}"; got ${show(body.error)}`);
-  assert(Array.isArray(body.clashes) && body.clashes.length >= 8, `clashes lists all clashing own nodes (header + core nodes); got ${show(body.clashes)}`);
+  assert(Array.isArray(body.clashes) && body.clashes.length >= 1, `clashes lists changing own nodes; got ${show(body.clashes)}`);
 
   const qAddr = `39998:${B}:quantity`;
   const qKey = I.keyAt(stateOne, qAddr);
@@ -338,7 +618,7 @@ test('FC2: two tapestries sharing one concept: refused 409 held-by-another-tapes
 
   const qClash = body.clashes.find((c) => c.address === qAddr);
   assert(qClash, `clashes includes quantity header ${qAddr}; got ${show(body.clashes.map((c) => c.address))}`);
-  assert(qClash.key === qKey && qClash.name === 'quantity' && qClash.conceptKey === 'quantity', `quantity clash has key, name and conceptKey; got ${show(qClash)}`);
+  assert(qClash.key === qKey && qClash.name === 'quantity' && qClash.conceptKey === 'quantity' && qClash.reason === 'address', `quantity clash has key, name, conceptKey and reason; got ${show(qClash)}`);
   assert(qClash.existingTapestry && qClash.existingTapestry.address === alphaAddr && qClash.existingTapestry.key === alphaKey && qClash.existingTapestry.name === 'Alpha Pack', `existingTapestry names Alpha Pack; got ${show(qClash.existingTapestry)}`);
   assert(qClash.incomingTapestry && qClash.incomingTapestry.address === betaAddr && qClash.incomingTapestry.name === 'Beta Pack', `incomingTapestry names Beta Pack; got ${show(qClash.incomingTapestry)}`);
 
@@ -355,11 +635,11 @@ test('FC2: two tapestries sharing one concept: refused 409 held-by-another-tapes
   assert(!I.nodeAt(after, `39998:${B}:bolt`), 'non-clashing concept bolt was not written');
 });
 
-test('FC3: two tapestries sharing three concepts: all three listed, nothing written', async () => {
+test('FC3: two tapestries sharing three concepts with differing content: all three listed, nothing written', async () => {
   const { firstTrio, stateTrio, clashTrio } = await main();
   answered(firstTrio, 'init');
   const body = refused(clashTrio, 'imp', 409, CODE);
-  assert(Array.isArray(body.clashes) && body.clashes.length >= 24, `clashes lists all nodes across 3 concepts; got ${body.clashes && body.clashes.length}`);
+  assert(Array.isArray(body.clashes) && body.clashes.length >= 3, `clashes lists all changing concept headers; got ${body.clashes && body.clashes.length}`);
   for (const slug of ['amber', 'beryl', 'coral']) {
     const addr = `39998:${B}:${slug}`;
     const key = I.keyAt(stateTrio, addr);
@@ -388,11 +668,11 @@ test('FC4: --dryRun returns the exact same held-by-another-tapestry refusal and 
   }
 });
 
-test('FC5: fifty-plus clashes (56 nodes across 7 concepts): all listed with no truncation, nothing written', async () => {
+test('FC5: fifty-plus changing clashes (56 nodes across 7 concepts): all listed with no truncation, nothing written', async () => {
   const { firstMany, stateMany, clashMany } = await main();
   answered(firstMany, 'init');
   const body = refused(clashMany, 'imp', 409, CODE);
-  assert(Array.isArray(body.clashes) && body.clashes.length >= 56, `all 56+ clashes listed (no cap at 50); got ${body.clashes && body.clashes.length}`);
+  assert(Array.isArray(body.clashes) && body.clashes.length >= 56, `all 56+ changing clashes listed (no cap at 50); got ${body.clashes && body.clashes.length}`);
   assert(!/and \d+ more/.test(String(body.error)), `error text does not truncate clashes; got ${String(body.error).slice(-200)}`);
   for (const c of body.clashes) {
     assert(String(body.error).includes(c.key), `every single clash key (${c.key}) appears in error text`);
@@ -443,13 +723,136 @@ test('FC8: another author\'s node at the same address in two different tapestrie
   assert(I.nodeAt(after, `39998:${B}:collar`) && I.nodeAt(after, `39998:${B}:leash`), 'both tapestries\' own concepts installed');
 });
 
-test('FC9: docs, catalog and ADR 0002 Amendment 2 document held-by-another-tapestry and tapestry ownership', () => {
+test('FC9: docs, catalog and ADR 0002 Amendment 2 document full clash shape, unchanged-node pass-through, hand-made protection, exemptions, and remaining boundaries', () => {
   const guide = fs.readFileSync(path.join(ROOT, 'docs/TAPESTRY_GRAPH_FILE.md'), 'utf8');
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const adr = fs.readFileSync(path.join(ROOT, 'engineering-team/decisions/firmware-from-file/0002-import-a-tapestry-file.md'), 'utf8');
-  assert(guide.includes(CODE), `docs/TAPESTRY_GRAPH_FILE.md names ${CODE}`);
-  assert(catalog.includes(CODE), `docs/GRAPH_OPERATIONS_CATALOG.md names ${CODE}`);
-  assert(/## Amendment 2\b/.test(adr) && adr.includes(CODE) && /Proposed/i.test(adr.split(/## Amendment 2\b/)[1]), 'ADR 0002 has Proposed Amendment 2 naming held-by-another-tapestry');
+  const amend2 = adr.split(/## Amendment 2\b/)[1] || '';
+  assert(guide.includes(CODE) && guide.includes('reason') && guide.includes('incomingAddress'), 'docs/TAPESTRY_GRAPH_FILE.md documents held-by-another-tapestry with reason and incomingAddress');
+  assert(catalog.includes(CODE) && catalog.includes('reason') && catalog.includes('incomingAddress'), 'docs/GRAPH_OPERATIONS_CATALOG.md documents held-by-another-tapestry with reason and incomingAddress');
+  assert(/Proposed/i.test(amend2) && amend2.includes(CODE) && amend2.includes('incomingAddress'), 'ADR 0002 Amendment 2 is Proposed and documents full clash shape');
+  assert(/same root address/i.test(amend2) && /no-longer-in-file|earlier upgrade/i.test(amend2) && /already shared/i.test(amend2), 'ADR 0002 Amendment 2 documents all three remaining boundaries');
+  assert(/NostrEvent/i.test(amend2) && /created_at/i.test(amend2) && /installed-firmware/i.test(amend2), 'ADR 0002 Amendment 2 explains exact placeholder and seeded-firmware recognition');
+});
+
+test('FC10: unchanged nodes never clash (layered tapestries and identical concepts pass 200 in either order, dry run and real; altered base is refused 409)', async () => {
+  const { stateLayerAlpha, k1Row1, k1Row2, k1Row3, k1Row4, k1ModifiedDry, k1Modified } = await main();
+
+  // Row 1: Alpha is here; Layer arrives carrying Alpha whole with identical content -> 200, 9 new, 0 changed, 9 unchanged
+  const r1Dry = answered(k1Row1, 'dry');
+  const r1Real = answered(k1Row1, 'imp');
+  assert(r1Dry.counts.nodes === 9 && r1Dry.counts.changed === 0 && r1Dry.counts.unchanged === 9, `row 1 dryRun: expected 9 new, 0 changed, 9 unchanged; got ${show(r1Dry.counts)}`);
+  assert(r1Real.counts.nodes === 9 && r1Real.counts.changed === 0 && r1Real.counts.unchanged === 9, `row 1 real: expected 9 new, 0 changed, 9 unchanged; got ${show(r1Real.counts)}`);
+
+  // Row 2: Alpha is here; another tapestry arrives listing the identical concept -> 200, 0 changed, 8 unchanged
+  const r2Dry = answered(k1Row2, 'dry');
+  const r2Real = answered(k1Row2, 'imp');
+  assert(r2Dry.counts.changed === 0 && r2Dry.counts.unchanged === 8 && r2Dry.counts.nodes === 9, `row 2 dryRun: expected 9 new, 0 changed, 8 unchanged; got ${show(r2Dry.counts)}`);
+  assert(r2Real.counts.changed === 0 && r2Real.counts.unchanged === 8 && r2Real.counts.nodes === 9, `row 2 real: expected 9 new, 0 changed, 8 unchanged; got ${show(r2Real.counts)}`);
+
+  // Row 3: Layer first, then Alpha -> 200, 0 new, 0 changed, 9 unchanged
+  answered(k1Row3, 'layer');
+  const r3Dry = answered(k1Row3, 'alpha-dry');
+  const r3Real = answered(k1Row3, 'alpha');
+  assert(r3Dry.counts.nodes === 0 && r3Dry.counts.changed === 0 && r3Dry.counts.unchanged === 9, `row 3 dryRun: got ${show(r3Dry.counts)}`);
+  assert(r3Real.counts.nodes === 0 && r3Real.counts.changed === 0 && r3Real.counts.unchanged === 9, `row 3 real: got ${show(r3Real.counts)}`);
+
+  // Row 4: Layer re-imported -> 200, 0 new, 0 changed, 18 unchanged
+  const r4Dry = answered(k1Row4, 're-dry');
+  const r4Real = answered(k1Row4, 're');
+  assert(r4Dry.counts.nodes === 0 && r4Dry.counts.changed === 0 && r4Dry.counts.unchanged === 18, `row 4 dryRun: got ${show(r4Dry.counts)}`);
+  assert(r4Real.counts.nodes === 0 && r4Real.counts.changed === 0 && r4Real.counts.unchanged === 18, `row 4 real: got ${show(r4Real.counts)}`);
+
+  // Altered base: Layer carries Alpha with modified base-item -> refused 409 in both dry run and real, nothing written
+  const modDry = refused(k1ModifiedDry, 'dry', 409, CODE);
+  const modReal = refused(k1Modified, 'imp', 409, CODE);
+  assert(show(modDry) === show(modReal), 'modified base dryRun and real refusal are identical');
+  const hit = modReal.clashes.find((c) => c.address === `39998:${B}:base-item`);
+  assert(hit && hit.reason === 'address' && hit.existingTapestry && hit.existingTapestry.name === 'Layer Alpha' && hit.incomingTapestry.name === 'Layer Extension',
+    `modified base clash names base-item held by Layer Alpha; got ${show(modReal.clashes)}`);
+  assert(F.sameGraph(stateLayerAlpha, k1Modified.state()), 'modified base refusal wrote nothing');
+});
+
+test('FC11: hand-made concept belonging to no tapestry is protected when changed or key-clashed, and passes when unchanged (dry run and real agree)', async () => {
+  const { stateHand, handChangedDry, handChanged, handSame, handKeyDry, handKey } = await main();
+  const qAddr = `39998:${B}:quantity`;
+  const qKey = I.keyAt(stateHand, qAddr);
+
+  // Changed hand-made concept -> refused 409 with existingTapestry: null and "belongs to no tapestry"
+  const chgDry = refused(handChangedDry, 'dry', 409, CODE);
+  const chgReal = refused(handChanged, 'imp', 409, CODE);
+  assert(show(chgDry) === show(chgReal), 'hand-made change: dryRun and real refusal are identical');
+  const hit = chgReal.clashes.find((c) => c.address === qAddr);
+  assert(hit && hit.key === qKey && hit.reason === 'address' && hit.existingTapestry === null && hit.incomingTapestry.name === 'Beta Pack',
+    `hand-made clash carries key, reason address, existingTapestry null; got ${show(chgReal.clashes)}`);
+  assert(String(chgReal.error).includes('belongs to no tapestry') && String(chgReal.error).includes(qKey), `error says belongs to no tapestry and names key; got ${show(chgReal.error)}`);
+  assert(F.sameGraph(stateHand, handChanged.state()), 'hand-made change refusal wrote nothing');
+
+  // Unchanged hand-made concept -> passes 200 with 0 changed in dry run and real
+  const sameDry = answered(handSame, 'dry');
+  const sameReal = answered(handSame, 'imp');
+  assert(sameDry.counts.changed === 0 && sameDry.counts.unchanged === 8, `unchanged hand-made dryRun: expected 0 changed, 8 unchanged; got ${show(sameDry.counts)}`);
+  assert(sameReal.counts.changed === 0 && sameReal.counts.unchanged === 8, `unchanged hand-made real: expected 0 changed, 8 unchanged; got ${show(sameReal.counts)}`);
+
+  // Same concept key at another address against hand-made concept -> refused 409 in dry run and real
+  const keyDry = refused(handKeyDry, 'dry', 409, CODE);
+  const keyReal = refused(handKey, 'imp', 409, CODE);
+  assert(show(keyDry) === show(keyReal), 'hand-made concept-key: dryRun and real refusal are identical');
+  const kHit = keyReal.clashes.find((c) => c.reason === 'concept-key' && c.conceptKey === 'quantity');
+  assert(kHit && kHit.address === qAddr && kHit.key === qKey && kHit.incomingAddress === `39998:${B}:quantity~1` && kHit.existingTapestry === null,
+    `hand-made concept-key clash names existing header, incomingAddress, existingTapestry null; got ${show(keyReal.clashes)}`);
+  assert(String(keyReal.error).includes('belongs to no tapestry'), `concept-key error says belongs to no tapestry; got ${show(keyReal.error)}`);
+  assert(F.sameGraph(stateHand, handKey.state()), 'hand-made concept-key refusal wrote nothing');
+});
+
+test('FC12: bare placeholder filled in and firmware arriving over a seeded instance both pass 200, while a hand-made concept on that seeded instance is still refused 409', async () => {
+  const { phState, phRun, fwOverSeed, stateSeededHand, seededHandRefused } = await main();
+
+  // Bare placeholder at 39998:B:quantity (NostrEvent, created_at null) is filled in and keeps its key
+  const phKey = I.keyAt(phState, `39998:${B}:quantity`);
+  const phDry = answered(phRun, 'dry');
+  const phReal = answered(phRun, 'imp');
+  assert(phDry.counts.changed === 1 && phReal.counts.changed === 1, `placeholder filled in dry and real; got dry=${show(phDry.counts)}, real=${show(phReal.counts)}`);
+  assert(I.keyAt(phRun.state(), `39998:${B}:quantity`) === phKey, 'placeholder kept its tapestryKey');
+
+  // Firmware file arriving over seeded instance (with marked installed-firmware list) updates word cleanly in dry and real
+  const fwDry = answered(fwOverSeed, 'dry');
+  const fwReal = answered(fwOverSeed, 'imp');
+  assert(fwDry.counts.changed >= 1 && fwReal.counts.changed >= 1, `firmware over seeded instance updates word in dry and real; got dry=${show(fwDry.counts)}, real=${show(fwReal.counts)}`);
+  assert(fwReal.changed.some((c) => c.address === `39998:${S.TA}:word`), `changed list includes firmware word header; got ${show(fwReal.changed)}`);
+
+  // Hand-made concept on that same seeded instance (NOT in installed-firmware) is still protected and refused 409
+  const shDry = refused(seededHandRefused, 'dry', 409, CODE);
+  const shReal = refused(seededHandRefused, 'imp', 409, CODE);
+  assert(show(shDry) === show(shReal), 'seeded hand-made refusal: dryRun and real identical');
+  const shHit = shReal.clashes.find((c) => c.address === `39998:${S.TA}:quantity`);
+  assert(shHit && shHit.existingTapestry === null && String(shReal.error).includes('belongs to no tapestry'), `hand-made concept on seeded instance refused; got ${show(shReal.clashes)}`);
+  assert(F.sameGraph(stateSeededHand, seededHandRefused.state()), 'seeded hand-made refusal wrote nothing');
+});
+
+test('FC13: second clash check inside the write transaction catches mid-transaction clashes and rolls back', async () => {
+  const { txKeyState, txKeyRace, txAddrState, txAddrRace } = await main();
+
+  // Case A: concept-key clash arriving after tapestryLock (not in lookups, so already-here does not fire)
+  const keyAfter = txKeyRace.state();
+  assert((keyAfter.log || []).some((x) => x.call === 'meanwhile'), 'setup: meanwhile fired after tapestryLock (key race)');
+  const keyBody = refused(txKeyRace, 'imp', 409, CODE);
+  const kHit = keyBody.clashes.find((c) => c.reason === 'concept-key' && c.conceptKey === 'quantity');
+  assert(kHit && kHit.address === `39998:${B}:quantity` && kHit.incomingAddress === `39998:${B}:quantity~1` && kHit.existingTapestry === null,
+    `in-transaction concept-key clash caught; got ${show(keyBody.clashes)}`);
+  assert(!I.nodeAt(keyAfter, `39998:${B}:quantity~1`) && !I.nodeAt(keyAfter, `39998:${B}:bolt`), 'rolled back: nothing of Nonce Pack written');
+  assert(I.importEntries(keyAfter).length === 0, 'rolled back: no import file change entry');
+  assert(F.live(keyAfter).length === F.live(txKeyState).length + 1, 'only the meanwhile node was added');
+
+  // Case B: existing unchanged Alpha node modified after tapestryLock -> txCheck catches address clash inside tx
+  const addrAfter = txAddrRace.state();
+  assert((addrAfter.log || []).some((x) => x.call === 'meanwhile'), 'setup: meanwhile fired after tapestryLock (address race)');
+  const addrBody = refused(txAddrRace, 'imp', 409, CODE);
+  const aHit = addrBody.clashes.find((c) => c.address === `39998:${B}:base-item`);
+  assert(aHit && aHit.reason === 'address' && aHit.existingTapestry && aHit.existingTapestry.name === 'Layer Alpha',
+    `in-transaction address clash caught; got ${show(addrBody.clashes)}`);
+  assert(!I.nodeAt(addrAfter, `39998:${B}:layer-item`), 'rolled back: Layer Extension nodes not written');
+  assert(I.importEntries(addrAfter).length === I.importEntries(txAddrState).length, 'rolled back: no new import change entry');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

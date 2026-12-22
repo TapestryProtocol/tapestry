@@ -77,9 +77,9 @@ function tapestryRefOf(t) {
 /** One import file clash entry, of its shape, or null (ADR firmware-from-file/0002 Amendment 2). */
 function clashOf(c) {
   if (!c || typeof c !== 'object' || Array.isArray(c) || typeof c.address !== 'string') return null;
-  const existingTapestry = tapestryRefOf(c.existingTapestry);
+  const existingTapestry = c.existingTapestry === null ? null : tapestryRefOf(c.existingTapestry);
   const incomingTapestry = tapestryRefOf(c.incomingTapestry);
-  if (!existingTapestry || !incomingTapestry) return null;
+  if ((c.existingTapestry !== null && !existingTapestry) || !incomingTapestry) return null;
   const out = {
     address: c.address,
     key: typeof c.key === 'string' ? c.key : null,

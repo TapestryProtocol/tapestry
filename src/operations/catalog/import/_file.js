@@ -416,14 +416,29 @@ function topLevelHolders(holders, scopeByTapestry) {
 }
 
 /**
- * Every own node of `doc` that clashes with a node belonging to another tapestry already in the graph:
- *   1. An own node of `doc` whose address is held in the graph, not already in `selfScope` (the incoming root's own
- *      scope here, when the root is already here), and in the scope of at least one other own tapestry.
- *   2. An own ConceptHeader of `doc` whose concept key matches an existing own ConceptHeader at a different address
- *      that is not in `selfScope` and belongs to another own tapestry (treatise 8.51, rule concept-slug-unique).
+ * Every own node of `doc` that clashes with a node belonging to another tapestry or to no tapestry already in the graph:
+ *   1. An own node of `doc` whose address is held in the graph, would actually change (`wouldChange.has(n.address)`),
+ *      is not in `selfScope` (the incoming root's own scope here, when the root is already here), and is not a bare
+ *      placeholder (`held.placeholder`):
+ *        - if one or more other own tapestries hold it, each top-level holder is listed (`existingTapestry`);
+ *        - if no tapestry holds it and it is not listed in `seededFirmware` (marked `installed-firmware` list), it is
+ *          protected as a standalone own node (`existingTapestry: null`, "belongs to no tapestry").
+ *      A node that would not change is never an address clash (so a layered tapestry carrying its base unchanged passes).
+ *   2. An own ConceptHeader of `doc` whose concept key matches an existing own live ConceptHeader at a different
+ *      address not in `selfScope` (treatise 8.51, rule concept-slug-unique), whether that existing concept belongs to
+ *      another own tapestry (`existingTapestry`) or to no tapestry (`existingTapestry: null`).
  * Returns clashes sorted deterministically by address, reason, existingTapestry.address, incomingAddress.
  */
-function findClashes(doc, { ta, existing, selfScope = new Set(), otherTapestries = [], scopeByTapestry = new Map(), existingConcepts = [] }) {
+function findClashes(doc, {
+  ta,
+  existing,
+  wouldChange = new Set(),
+  selfScope = new Set(),
+  seededFirmware = new Set(),
+  otherTapestries = [],
+  scopeByTapestry = new Map(),
+  existingConcepts = [],
+}) {
   const rootNode = doc.nodes.find((n) => n.address === doc.root);
   const incomingTapestry = { address: doc.root, name: rootNode ? nameOf(rootNode) : null };
   const holdersOf = (address) => topLevelHolders(
@@ -443,7 +458,8 @@ function findClashes(doc, { ta, existing, selfScope = new Set(), otherTapestries
   const clashes = [];
   const seen = new Set();
   const push = (c) => {
-    const id = `${c.address}\u0000${c.reason}\u0000${c.existingTapestry.address}\u0000${c.incomingAddress || ''}`;
+    const holderAddr = c.existingTapestry ? c.existingTapestry.address : '';
+    const id = `${c.address}\u0000${c.reason}\u0000${holderAddr}\u0000${c.incomingAddress || ''}`;
     if (seen.has(id)) return;
     seen.add(id);
     clashes.push(c);
@@ -452,11 +468,11 @@ function findClashes(doc, { ta, existing, selfScope = new Set(), otherTapestries
   for (const n of doc.nodes) {
     if (authorOf(n.address) !== ta) continue;
     const held = existing.get(n.address);
-    if (held && !selfScope.has(n.address)) {
+    if (held && wouldChange.has(n.address) && !selfScope.has(n.address) && !held.placeholder) {
       const holders = holdersOf(n.address);
+      const ec = conceptByAddr.get(n.address);
+      const ck = (ec && ec.oKey) || conceptKeyOfNode(n);
       if (holders.length) {
-        const ec = conceptByAddr.get(n.address);
-        const ck = (ec && ec.oKey) || conceptKeyOfNode(n);
         for (const t of holders) {
           push({
             address: n.address,
@@ -468,6 +484,16 @@ function findClashes(doc, { ta, existing, selfScope = new Set(), otherTapestries
             incomingTapestry,
           });
         }
+      } else if (!seededFirmware.has(n.address)) {
+        push({
+          address: n.address,
+          key: held.key || null,
+          name: held.name || nameOf(n) || null,
+          ...(ck ? { conceptKey: ck } : {}),
+          reason: 'address',
+          existingTapestry: null,
+          incomingTapestry,
+        });
       }
     }
     if (isConceptHeader(n)) {
@@ -476,7 +502,20 @@ function findClashes(doc, { ta, existing, selfScope = new Set(), otherTapestries
       for (const ec of conceptsByKey.get(ck) || []) {
         if (!ec.uuid || ec.uuid === n.address || selfScope.has(ec.uuid)) continue;
         const holders = holdersOf(ec.uuid);
-        for (const t of holders) {
+        if (holders.length) {
+          for (const t of holders) {
+            push({
+              address: ec.uuid,
+              incomingAddress: n.address,
+              key: ec.key || null,
+              name: (ec.names && ec.names.singular) || ec.name || nameOf(n) || null,
+              conceptKey: ck,
+              reason: 'concept-key',
+              existingTapestry: { address: t.address, key: t.key, name: t.name },
+              incomingTapestry,
+            });
+          }
+        } else {
           push({
             address: ec.uuid,
             incomingAddress: n.address,
@@ -484,7 +523,7 @@ function findClashes(doc, { ta, existing, selfScope = new Set(), otherTapestries
             name: (ec.names && ec.names.singular) || ec.name || nameOf(n) || null,
             conceptKey: ck,
             reason: 'concept-key',
-            existingTapestry: { address: t.address, key: t.key, name: t.name },
+            existingTapestry: null,
             incomingTapestry,
           });
         }
@@ -495,26 +534,35 @@ function findClashes(doc, { ta, existing, selfScope = new Set(), otherTapestries
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   clashes.sort((a, b) => cmp(a.address, b.address)
     || cmp(a.reason, b.reason)
-    || cmp(a.existingTapestry.address, b.existingTapestry.address)
+    || cmp(a.existingTapestry ? a.existingTapestry.address : '', b.existingTapestry ? b.existingTapestry.address : '')
     || cmp(a.incomingAddress || '', b.incomingAddress || ''));
   return clashes;
 }
 
-/** The refusal held-by-another-tapestry: every single clash listed (never truncated), naming key, name and both tapestries. */
+/** The refusal held-by-another-tapestry: every single clash listed (never truncated), naming key, name and holder. */
 function heldByAnotherTapestry(clashes) {
   const tapLabel = (t) => (t && t.name ? `"${t.name}" (${t.address})` : (t && t.address) || 'unknown tapestry');
   const format = (c) => {
     const parts = [`key ${c.key || 'unknown'}`];
     if (c.name) parts.push(`"${c.name}"`);
     if (c.conceptKey) parts.push(`concept key ${c.conceptKey}`);
+    const holder = c.existingTapestry ? `held by ${tapLabel(c.existingTapestry)}` : 'belongs to no tapestry';
     const where = c.reason === 'concept-key'
-      ? `held by ${tapLabel(c.existingTapestry)}; arriving at ${c.incomingAddress} in ${tapLabel(c.incomingTapestry)}`
-      : `held by ${tapLabel(c.existingTapestry)}; arriving in ${tapLabel(c.incomingTapestry)}`;
+      ? `${holder}; arriving at ${c.incomingAddress} in ${tapLabel(c.incomingTapestry)}`
+      : `${holder}; arriving in ${tapLabel(c.incomingTapestry)}`;
     return `${c.address} (${parts.join(', ')}, ${where})`;
   };
-  const head = clashes.length === 1
-    ? 'An own node of this file clashes with another tapestry already here'
-    : `${clashes.length} own nodes of this file clash with another tapestry already here`;
+  const allStandalone = clashes.every((c) => !c.existingTapestry);
+  const allOtherTap = clashes.every((c) => !!c.existingTapestry);
+  const head = allOtherTap
+    ? (clashes.length === 1
+      ? 'An own node of this file clashes with another tapestry already here'
+      : `${clashes.length} own nodes of this file clash with another tapestry already here`)
+    : allStandalone
+      ? (clashes.length === 1
+        ? 'An own node of this file clashes with an existing own node here (belongs to no tapestry)'
+        : `${clashes.length} own nodes of this file clash with existing own nodes here (belonging to no tapestry)`)
+      : `${clashes.length} own nodes of this file clash with existing own nodes already here`;
   return refusal('held-by-another-tapestry', `${head}: ${clashes.map(format).join('; ')}. ${NOTHING}`, { clashes });
 }
 
