@@ -124,7 +124,7 @@ The cases:
 - **WC5, the move.**
   - CH424 while the check is out, and one `list-element-moves { node }` read.
   - The rows: the superset first, with X183, then A to Z, less `from`. CH424's caption.
-  - The call `{ node, from, to }` exactly, CH422, then CH132 with "See the change".
+  - The call `{ node, from, to }` exactly, and no other call: a move is never a take-out and an add (the ADR's design guard, from the session coordinating A12.15.d). Then CH422, and CH132 with "See the change".
   - A failed check: CH424's third form with "Try again", which reads again.
   - CH133 with "Close" alone. A move lock shows no move.
 - **WC6, the × with no card.** The dry run `{ node, concept, set, dryRun: true }` while CH422 stands. Then the same inputs with no `dryRun`, and no card. CH434. Milo keeps Dogs.

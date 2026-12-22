@@ -295,12 +295,20 @@ Test Design found that CH444, CH445 and CH447 need a concept's name that no refu
 - **Firmware reinstall required?** No. No concept definition changes.
 - **Files, and the safety switch's story 4 (A12.15.d).**
   - New: `useWorkspaceChange.js`, `useTagHint.js`, `TakeOutCard.jsx`, and two choosers, `AddToSetChooser.jsx` and `MoveOutChooser.jsx`.
-  - Changed, untouched by A12.15.d's plan: `SetsWorkspace.jsx`, `SetsList.jsx`, `SetTag.jsx`, `useWorkspaceReads.js`, `NewSetForm.jsx`, `src/lib/explorerSetsWorkspace.js`, `explorer.css` (in story 3's block), `src/operations/catalog/graph/remove-from-concept.js`, `clients/cli/skill/SKILL.md`, and, by Amendment 1, `src/operations/catalog/graph/move-element.js` and `src/operations/catalog/graph/_sets.js`.
+  - Changed, untouched by A12.15.d's plan: `SetsWorkspace.jsx`, `SetsList.jsx`, `SetTag.jsx`, `useWorkspaceReads.js`, `NewSetForm.jsx`, `src/lib/explorerSetsWorkspace.js`, `explorer.css` (in story 3's block), `src/operations/catalog/graph/remove-from-concept.js`, and, by Amendment 1, `src/operations/catalog/graph/move-element.js` and `src/operations/catalog/graph/_sets.js`.
   - Changed, also in A12.15.d's plan, to be coordinated before Implementation touches them:
     - `src/lib/explorerWords.js`: a block of CH420–CH452 after CH419. A12.15.d adds CH354–CH359 after CH353, about 55 lines above, so no conflict is expected.
     - `docs/GRAPH_OPERATIONS_CATALOG.md`: `remove-from-concept`'s row only. A12.15.d and #565 change other rows.
+    - `clients/cli/skill/SKILL.md`: this story's line on `remove-from-concept` (about line 267). A12.15.d adds its new read to the agents' docs, which may be this file, near line 210.
   - Not touched: `SetsTable.jsx`, `SetWhere.jsx`, `useConfirmDelete.js`, `explorerChange.js`, `ui/vite.config.js`, `SetOutline.jsx`, `SetChooser.jsx`, `Chooser.jsx`.
-- **Conditions from the session coordinating A12.15.d.** It was asked on 2026-12-21 about the two shared files above, and the order the branches land in. Its answer is recorded here before Implementation touches either file.
+- **Conditions from the session coordinating A12.15.d** (asked and answered on 2026-12-21, after it read both ADR drafts in their worktrees). Neither story uses the other's code, so no merge order is needed.
+  - **Order.** Whichever lands second merges staging in before its PR. This story doesn't wait for A12.15.d, and will probably land first.
+  - **Checks for whichever lands second:**
+    1. `src/lib/explorerWords.js` holds both blocks, CH354–CH359 and CH420–CH452. No CH id is defined twice there or in the words file.
+    2. `docs/GRAPH_OPERATIONS_CATALOG.md` keeps both stories' rows. A12.15.d adds an operation (`lifecycle firmware-edits`), so run `catalog-counts` after the merge: two stories' count edits can merge silently into a wrong total.
+    3. `clients/cli/skill/SKILL.md`: both stories' edits survive the merge.
+    4. `remove-from-concept`'s result schema has `sections` in `required`. After the merge, run A12.16.a's dry-run suite, the operations docs and schema suites, and A12.15.d's suites beside this story's.
+  - **A design guard.** A move in the workspace is one `move-element { node, from, to }` call, never a take-out and an add. That includes story f's ⌥-drop. A12.15.d's firmware-edits read recognizes a moved firmware membership only through `move-element`. That is how its "Move it back to {set}" appears for a move made here; a take-out and an add would show as a taken-out membership instead. Decision 5 already sends `move-element`; WC5 pins it.
 
 ## Implementation notes
 

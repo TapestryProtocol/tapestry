@@ -1924,6 +1924,8 @@ test('WC5 (AC3; ADR Decision 5): the move\'s chooser checks first (CH424), then 
     await chooseRow(p, ch, 'Shared', 'WC5');
     const sent = posts(p, 'move');
     if (sent.length !== 1 || show(sent[0].body) !== show({ node: E('Coco'), from: S('Indoor'), to: S('Shared') })) wrong.push(`one POST of move-element { node, from, to }; got ${show(sent.map((c) => c.body))}`);
+    // ADR Consequences, the design guard: a move is one move-element call, never a take-out and an add.
+    if (posts(p).length !== 1) wrong.push(`the move is that one call, never a take-out and an add; got ${show(posts(p).map((c) => c.op))}`);
     const going = fill(w.CH422[1], { name: 'Coco', to: 'Shared' });
     if (!textHas(listCard(p), going)) wrong.push(`"${going}" (CH422) stands while the move goes`);
     h.release(null);
