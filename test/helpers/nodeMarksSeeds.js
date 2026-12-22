@@ -27,6 +27,15 @@
  *   addPeerWord(seed)         adds 'peer-word', "peer word", by PEERS.nouser, an author with no NostrUser node, whom the
  *                             owner's point of view leaves out, as it leaves out the seed's "their note". → its key.
  *   addBulkWords(seed, n)     adds n words, "bulk word 1" to "bulk word <n>", to dog's superset. → their keys.
+ *   addKinds(seed, n)         story 2: adds n concepts to a marks seed (marksAsWords()), "kind 1" to "kind <n>", each outside
+ *                             word's class thread with a JSON Schema of its own, which requires the title of its section
+ *                             (kind1.title), and with two words, each with a build date and a store entry:
+ *                             'kind-<i>-fits', whose section has a title, and 'kind-<i>-lacks', whose section has a note
+ *                             and no title. → their ids.
+ *   addReferredKind(seed)     story 2: adds one more such concept, "referred", whose JSON Schema node's json tag is an
+ *                             LMDB reference (lmdb:<key>) to a store entry, with 'referred-fits' and 'referred-lacks'.
+ *                             → { id, reference }, the store's key.
+ *   kindSchema(section, field)   the json tag's object of such a concept: its section requires `field`.
  *   withoutElements(seed)     takes out every HAS_ELEMENT, so no concept's class thread reaches any node: no word.
  *   keyedRows(state)          the keys of every node the reads list as a row: labelled TapestryNode, its tapestryKey
  *                             text other than '' and '{}'.
@@ -36,6 +45,7 @@
  */
 
 const S = require('./graphOpsSuite');
+const { BUILT_AT } = require('./wordGraph');
 const { seedMarks } = require('./marksGraph');
 const { keyOf } = require('./nodesTableGraph');
 const { PEERS } = require('./elementsGraph');
@@ -105,6 +115,53 @@ function addBulkWords(seed, n) {
   return Array.from({ length: n }, (_, i) => addWord(seed, `bulk-word-${i + 1}`, { name: `bulk word ${i + 1}` }));
 }
 
+/** A kind's JSON Schema node's JSON: `section` is required, and in it `field`. */
+const kindSchema = (section, field) => ({
+  word: { slug: `json-schema-for-the-concept-of-${section}s`, name: `JSON schema for the concept of ${section}s`, wordTypes: ['word', 'jsonSchema'] },
+  jsonSchema: { type: 'object', required: [section], properties: { [section]: { type: 'object', required: [field], properties: { title: { type: 'string' }, note: { type: 'string' } } } } },
+});
+
+/** One concept of addKinds and addReferredKind: its header, superset and JSON Schema node, `tagValue` its json tag, and its two words. */
+function addKind(seed, id, section, tagValue) {
+  const s = seed.state;
+  const add = (nodeId, labels, props) => {
+    const key = fixedKey(nodeId);
+    const n = { eid: s.nextEid++, labels: [...labels, 'TapestryNode'], props: { ...props, tapestryKey: key } };
+    s.nodes.push(n);
+    if (labels[0] !== 'NostrEventTag') { seed.keys[nodeId] = key; seed.names[nodeId] = props.name; seed.addresses[nodeId] = props.uuid; }
+    return n;
+  };
+  const event = (nodeId, kind, labels, name, more = {}) => add(nodeId, ['NostrEvent', ...labels], { kind, uuid: `${kind}:${S.TA}:validation-${nodeId}`, name, pubkey: S.TA, created_at: CREATED, ...more });
+  const tag = (n, nodeId, props) => link(s, n, 'HAS_TAG', add(nodeId, ['NostrEventTag'], props));
+  const h = event(id, 39998, ['ListHeader', 'ConceptHeader'], section);
+  tag(h, `${id}-names`, { type: 'names', value: section, value1: `${section}s` });
+  tag(h, `${id}-json`, { type: 'json', value: JSON.stringify({ conceptHeader: { oNames: { singular: section, plural: `${section}s` }, oKeys: { singular: section, plural: `${section}s` } } }) });
+  const sup = event(`${id}-superset`, 39999, ['ListItem', 'Superset'], `superset for the concept of ${section}s`);
+  link(s, h, 'IS_THE_CONCEPT_FOR', sup);
+  const js = event(`${id}-schema`, 39999, ['ListItem', 'JSONSchema'], `JSON schema for the concept of ${section}s`);
+  link(s, js, 'IS_THE_JSON_SCHEMA_FOR', h);
+  tag(js, `${id}-schema-json`, { type: 'json', value: tagValue });
+  for (const [end, held] of [['fits', { title: 'a title' }], ['lacks', { note: 'no title' }]]) {
+    const wordId = `${id}-${end}`;
+    link(s, sup, 'HAS_ELEMENT', event(wordId, 39999, ['ListItem'], `${section} ${end}`, { tapestryJsonUpdatedAt: BUILT_AT }));
+    const data = { word: { slug: wordId, name: `${section} ${end}` }, [section]: held };
+    seed.tapestryJson[wordId] = data;
+    seed.entries.push([seed.keys[wordId], data]);
+  }
+  return id;
+}
+
+function addKinds(seed, n) {
+  return Array.from({ length: n }, (_, i) => addKind(seed, `kind-${i + 1}`, `kind${i + 1}`, JSON.stringify(kindSchema(`kind${i + 1}`, 'title'))));
+}
+
+function addReferredKind(seed) {
+  const reference = fixedKey('referred schema entry');
+  addKind(seed, 'referred', 'referred', `lmdb:${reference}`);
+  seed.entries.push([reference, kindSchema('referred', 'title')]);
+  return { id: 'referred', reference };
+}
+
 function withoutElements(seed) {
   seed.state.rels = seed.state.rels.filter((r) => r.type !== 'HAS_ELEMENT');
   return seed;
@@ -121,4 +178,4 @@ function elementTargets(state) {
   return state.nodes.filter((n) => held.has(n.eid) && keyed(n) && !n.labels.includes('GraphChange')).map((n) => n.props.tapestryKey);
 }
 
-module.exports = { CREATED, marksAsWords, addWord, ORDER_WORDS, addOrderWords, addPeerWord, addBulkWords, withoutElements, keyedRows, elementTargets };
+module.exports = { CREATED, marksAsWords, addWord, ORDER_WORDS, addOrderWords, addPeerWord, addBulkWords, addKinds, addReferredKind, kindSchema, withoutElements, keyedRows, elementTargets };
