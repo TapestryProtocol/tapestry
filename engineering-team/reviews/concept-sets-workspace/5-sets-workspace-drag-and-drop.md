@@ -12,7 +12,7 @@ The story and ADR reached staging before this, in #593.
 
 **Story:** `engineering-team/stories/concept-sets-workspace/5-sets-workspace-drag-and-drop.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0005-sets-workspace-drag-and-drop.md` · **Test plan:** `engineering-team/stories/concept-sets-workspace/5-sets-workspace-drag-and-drop.test-plan.md`
 
-**Verdict:** PASS (round 2, 2026-12-22), with three non-blocking findings, all in wording. Round 1 gave one blocking and six non-blocking findings, and two design questions for David. See "Round 2 (2026-12-22)" at the end.
+**Verdict:** PASS (round 2, 2026-12-22), with three non-blocking findings, all in wording. Round 1 gave one blocking and six non-blocking findings, and two design questions for David. See "Round 2 (2026-12-22)" near the end. The story was merged in #597 and looked at on staging: see "After the review: the merge, and the story on staging (2026-12-22)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -207,3 +207,37 @@ Every acceptance criterion is met, and AC3's and AC6's exceptions from round 1 a
 **After the verdict (2026-12-22).** David asked for the three findings to be fixed before the build PR. They are, in comments and in Amendment 1's text alone, so there is no round 3. Finding 2 was itself too narrow: the block also changes height when a reread shows that the element has left the selected set or joined it (the longest line goes from 92 to 121 characters). The text now says so. The 60 suites that render the page pass. David then ratified Amendment 1.
 
 **Completion detection:** the book `concept-sets-workspace` is not complete. This story has still to merge, and Loom A12.16.g is not settled.
+
+## After the review: the merge, and the story on staging (2026-12-22)
+
+### The merge
+
+- **#597 merged at bd22f4128 as e5c400ff3** (21:57:59 UTC), at David's word. CI run 51178068808 passed every check on its first run, and staging's deploy-safety check said safe on its first try.
+- **Staging had gained only #595,** which adds records and touches none of this story's files, so it was not merged in first.
+- **The `deploy-staging.yml` run 51180443414** succeeded in 2 min 19 s. Staging answered one request with a 502 just after it, then six in a row with a 200.
+- **It serves `index-ThaYFg3V.js` and `index-Do47Hhax.css`,** the names the local build of b0468152d gave. Only comments and documents changed between that build and the merge.
+
+### On staging (test plan B7)
+
+B7 is a look only, since staging's graph is shared. It was made in Chrome, signed in with an account that may change the graph. **Firmware safety was off there, at David's choice,** so firmware's own memberships could have been changed. Nothing was dropped, and no change control was pressed. During the drags the tab was set to refuse any request but a read. Every request it sent was a GET, and each answered 200.
+
+The two drags were made by script: a dragstart, a dragover on each row with and without {alt}, then a dragend. All were on json data type (8 elements).
+
+| Drag | What showed |
+|---|---|
+| "array", with the superset selected | Six rows can be dragged: the elements outside "numeric json data types". That set takes an add, and a move with {alt} held, and shows the dashed edge. "No set but the superset" is muted. The superset takes neither. |
+| "integer", with "numeric json data types" selected | Without {alt} every row is muted, and over the superset the line says "A drop on the superset changes nothing. Hold ⌥ as you drop to move integer up to it." With {alt} held the superset takes the move. |
+
+- **Each drag sent one request,** the `list-element-moves` read. When it ended, the line emptied. For "array" the rows were read back too: none muted, no edge, and each in its first place.
+- **The hint under "Sets"** gives CH401's words on dragging.
+- **"Move out of numeric json data types…" shows** on integer and number. It didn't on story 4's look, when safety was on. Their tags still have no ×: a take-out would leave them in no concept.
+- **The rows went down 104 px as the "array" drag began,** since this superset's long name makes the line long. That is the first point in `ledger/2026-12-22-sets-drag-design-points.md`, and more than the 64 px measured on the scratch stack.
+
+**Not checked on staging:**
+- any drop, which the scratch stack covers;
+- a drag by hand;
+- any other concept, a lock's reason in the line, the widths, Light, and Safari.
+
+Safari's edge scrolling still has no result by hand anywhere.
+
+**Completion detection:** the book `concept-sets-workspace` is still not complete. All five of its story files are Done and merged into staging. What is left is Loom A12.16.g, which was folded into story 4 and is David's to retire.
