@@ -1,0 +1,253 @@
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { fitView, labelOf, linePoints, openingView, sizeOf } from '@tapestry/explorerConceptGraph';
+
+/**
+ * The drawing of a concept's tab "Graphical View" (story concept-graphical-view #1; ADR concept-graphical-view/0001
+ * Decisions 3 and 6): a scroll box with the lines in one SVG, then the nodes as buttons over it, a name under each shape.
+ *
+ * It owns the scale, the scroll and the drags in progress; the page owns where each node stands (`places`) and what is
+ * selected. A node drags by its shape or its name with a mouse, and by its shape with a finger, so that a finger on a name
+ * still scrolls the box. The ground drags with a mouse and scrolls with a finger. The wheel zooms once focus sits in the
+ * box, as in the Explorer's other pictures.
+ *
+ * It opens as openingView says, and again when the layout changes, until the reader moves the view.
+ *
+ *   view   { zoom, x, y }: x and y are the point of the layout at the box's top left corner
+ *   onControls  takes { zoom(by), fit() }, what the page's controls call, and null when the drawing goes
+ */
+
+const ROOM = 240;        // px of the layout round the drawing, to drag a node into
+const MIN_ZOOM = 0.2;
+const MAX_ZOOM = 2;
+const DRAG_FROM = 4;     // px the pointer moves before a press is a drag
+const HEAD = 7;
+
+const pathOf = (points) => points.map((p, i) => `${i ? 'L' : 'M'} ${Math.round(p[0] * 10) / 10} ${Math.round(p[1] * 10) / 10}`).join(' ');
+
+/** The line's head: a triangle at its end, along its last stretch. */
+function headOf(points) {
+  const [x2, y2] = points[points.length - 1];
+  const [x1, y1] = points[points.length - 2];
+  const far = Math.hypot(x2 - x1, y2 - y1) || 1;
+  const [ux, uy] = [(x2 - x1) / far, (y2 - y1) / far];
+  const [bx, by] = [x2 - ux * HEAD, y2 - uy * HEAD];
+  const half = HEAD / 2;
+  return pathOf([[x2, y2], [bx - uy * half, by + ux * half], [bx + uy * half, by - ux * half]]).concat(' Z');
+}
+
+const Line = memo(function Line({ id, type, d, head, crossing, lit, dim, onSelect }) {
+  const cls = ['explorer-whole-line', crossing && 'is-crossing', lit && 'is-lit', dim && 'is-dim'].filter(Boolean).join(' ');
+  return (
+    <g className={cls} data-type={type}>
+      <path className="explorer-whole-stroke" d={d} />
+      <path className="explorer-whole-head" d={head} />
+      <path className="explorer-whole-hit" d={d} onClick={() => onSelect(id)}><title>{type}</title></path>
+    </g>
+  );
+});
+
+const Node = memo(function Node({ node, x, y, label, name, pressed, near, drag, onSelect }) {
+  const { w, h } = sizeOf(node.kind);
+  const l = labelOf(node.kind);
+  const wide = Math.max(w, l.w);
+  const top = l.above ? y - h / 2 - l.gap - l.h : y - h / 2;
+  const style = { left: `${x - wide / 2}px`, top: `${top}px`, width: `${wide}px`, gap: `${l.gap}px` };
+  const shape = <span className="explorer-whole-shape" data-shape-of={node.kind} style={{ width: `${w}px`, height: `${h}px` }} />;
+  const words = <span className="explorer-whole-name" style={{ height: `${l.h}px` }}><span>{label}</span></span>;
+  if (node.kind === 'empty') return <div className="explorer-whole-place" data-kind="empty" style={style}>{shape}{words}</div>;
+  return (
+    <button
+      type="button"
+      className={near ? 'explorer-whole-node is-near' : 'explorer-whole-node'}
+      data-kind={node.kind}
+      data-other={node.other ? 'true' : undefined}
+      style={style}
+      title={label}
+      aria-label={name}
+      aria-pressed={pressed}
+      onClick={() => onSelect(node.key)}
+      onPointerDown={(e) => drag.down(e, node.key)}
+      onPointerMove={drag.move}
+      onPointerUp={drag.up}
+      onPointerCancel={drag.up}
+    >
+      {shape}{words}
+    </button>
+  );
+});
+
+export default function ConceptGraphCanvas({ regionLabel, graph, layout, places, words, selected, lit, onControls, onSelectNode, onSelectLine, onMove }) {
+  const boxRef = useRef(null);
+  const [box, setBox] = useState(null);
+  const [mine, setMine] = useState(null); // the view once the reader has moved it; until then the view is the opening one
+  const at = useRef(null);                // where the view stands now, scrolling included: { zoom, x, y }
+
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el) return undefined;
+    const measure = () => setBox((b) => (b && b.w === el.clientWidth && b.h === el.clientHeight ? b : { w: el.clientWidth || 1, h: el.clientHeight || 1 }));
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+
+  const view = useMemo(() => mine || (box ? openingView(layout, box) : null), [mine, layout, box]);
+
+  // The host holds the drawing with room round it, and is never smaller than the box.
+  const zoom = view ? view.zoom : 1;
+  const b = layout.bounds;
+  const width = Math.max(b.w + ROOM * 2, box ? box.w / zoom : 0);
+  const height = Math.max(b.h + ROOM * 2, box ? box.h / zoom : 0);
+  const x0 = b.x - (width - b.w) / 2;
+  const y0 = b.y - (height - b.h) / 2;
+
+  // A new view sets the scroll. When only the host changed size, as when the preview panel opens, the same point stays.
+  const drawn = useRef(null);
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el || !view) return;
+    if (drawn.current !== view) { drawn.current = view; at.current = { zoom: view.zoom, x: view.x, y: view.y }; }
+    el.scrollLeft = (at.current.x - x0) * view.zoom;
+    el.scrollTop = (at.current.y - y0) * view.zoom;
+  }, [view, x0, y0]);
+
+  const zoomTo = useCallback((next, px, py) => {
+    const v = at.current;
+    if (!v) return;
+    const z = Math.min(MAX_ZOOM, Math.max(Math.min(MIN_ZOOM, v.zoom), next));
+    setMine({ zoom: z, x: v.x + px / v.zoom - px / z, y: v.y + py / v.zoom - py / z });
+  }, []);
+
+  // What the page's controls call.
+  useEffect(() => {
+    onControls({
+      zoom: (by) => box && at.current && zoomTo(at.current.zoom * by, box.w / 2, box.h / 2),
+      fit: () => box && setMine(fitView(layout, box)),
+    });
+    return () => onControls(null);
+  }, [onControls, box, layout, zoomTo]);
+
+  // The browser takes a wheel listener added by React as passive, so this one is added by hand.
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return undefined;
+    const onWheel = (e) => {
+      if (!document.activeElement || !el.contains(document.activeElement) || !at.current) return;
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      zoomTo(at.current.zoom * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.004), e.clientX - r.left, e.clientY - r.top);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoomTo]);
+
+  const onScroll = () => {
+    const el = boxRef.current;
+    if (!el || !at.current) return;
+    const x = el.scrollLeft / at.current.zoom + x0;
+    const y = el.scrollTop / at.current.zoom + y0;
+    if (Math.abs(x - at.current.x) * at.current.zoom < 1.5 && Math.abs(y - at.current.y) * at.current.zoom < 1.5) return;
+    at.current = { ...at.current, x, y };
+    if (!mine) setMine(at.current);
+  };
+
+  // Dragging the ground.
+  const pan = useRef(null);
+  const onGroundDown = (e) => {
+    if (e.button || e.pointerType === 'touch' || (e.target.closest && e.target.closest('button, a, .explorer-whole-hit'))) return;
+    const el = boxRef.current;
+    pan.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop };
+    el.setPointerCapture(e.pointerId);
+  };
+  const onGroundMove = (e) => {
+    if (!pan.current) return;
+    boxRef.current.scrollLeft = pan.current.left - (e.clientX - pan.current.x);
+    boxRef.current.scrollTop = pan.current.top - (e.clientY - pan.current.y);
+  };
+  const onGroundUp = () => { pan.current = null; };
+
+  // Dragging a node. A press that moved is a drag, and the click that ends it selects nothing.
+  const grip = useRef(null);
+  const dragged = useRef(false);
+  const live = useRef(null);
+  useLayoutEffect(() => { live.current = { places, layout, x0, y0, width, height, onMove }; });
+  const drag = useMemo(() => ({
+    down: (e, key) => {
+      dragged.current = false;
+      if (e.button) return;
+      const p = live.current.places.get(key);
+      grip.current = { key, id: e.pointerId, x: e.clientX, y: e.clientY, from: p };
+      if (e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    move: (e) => {
+      const g = grip.current;
+      if (!g || g.id !== e.pointerId) return;
+      const dx = e.clientX - g.x;
+      const dy = e.clientY - g.y;
+      if (!dragged.current && Math.hypot(dx, dy) < DRAG_FROM) return;
+      dragged.current = true;
+      const { zoom: z } = at.current;
+      const h = live.current;
+      const inside = (v, low, size) => Math.min(low + size - 30, Math.max(low + 30, v));
+      h.onMove(g.key, { x: inside(g.from.x + dx / z, h.x0, h.width), y: inside(g.from.y + dy / z, h.y0, h.height) });
+    },
+    up: () => { grip.current = null; },
+  }), []);
+  const select = useCallback((key) => {
+    if (dragged.current) { dragged.current = false; return; }
+    onSelectNode(key);
+  }, [onSelectNode]);
+
+  const anyLit = lit.size > 0;
+  const lines = graph.edges.filter((e) => places.has(e.from) && places.has(e.to));
+  const near = new Set(lines.filter((e) => lit.has(e.id)).flatMap((e) => [e.from, e.to]));
+  const frameLabels = lines.filter((e) => e.tree === 'frame' && layout.routes.has(e.id)).map((e) => {
+    const pts = linePoints(e, layout, places);
+    if (pts !== layout.routes.get(e.id)) return null;
+    if (e.type === 'IS_THE_CONCEPT_FOR') return { id: e.id, type: e.type, left: pts[0][0] + 8, top: (pts[0][1] + pts[1][1]) / 2 - 10 };
+    const [a, c] = pts.length > 2 ? [pts[1], pts[2]] : pts;
+    return { id: e.id, type: e.type, left: (a[0] + c[0]) / 2, top: a[1] - 20, middle: true };
+  }).filter(Boolean);
+
+  return (
+    <section
+      ref={boxRef}
+      aria-label={regionLabel}
+      tabIndex={0}
+      className="explorer-whole-box"
+      onScroll={onScroll}
+      onPointerDown={onGroundDown}
+      onPointerMove={onGroundMove}
+      onPointerUp={onGroundUp}
+      onPointerCancel={onGroundUp}
+    >
+      <div className="explorer-whole-sizer" style={{ width: `${width * zoom}px`, height: `${height * zoom}px` }}>
+        <div className="explorer-whole-host" data-zoom={zoom} style={{ width: `${width}px`, height: `${height}px`, transform: `scale(${zoom})` }}>
+          <div className="explorer-whole-origin" style={{ left: `${-x0}px`, top: `${-y0}px` }}>
+            <svg aria-hidden="true" className="explorer-whole-lines" width="1" height="1">
+              {[...lines.filter((e) => !lit.has(e.id)), ...lines.filter((e) => lit.has(e.id))].map((e) => {
+                const pts = linePoints(e, layout, places);
+                return <Line key={e.id} id={e.id} type={e.type} d={pathOf(pts)} head={headOf(pts)} crossing={e.crossing} lit={lit.has(e.id)} dim={anyLit && !lit.has(e.id)} onSelect={onSelectLine} />;
+              })}
+            </svg>
+            {frameLabels.map((f) => (
+              <span key={f.id} aria-hidden="true" className={f.middle ? 'explorer-whole-type is-middle' : 'explorer-whole-type'} style={{ left: `${f.left}px`, top: `${f.top}px` }}>{f.type}</span>
+            ))}
+            {layout.nodes.map((n) => {
+              const p = places.get(n.key);
+              if (n.kind === 'more') {
+                const m = words.more(n);
+                const { w, h } = sizeOf('more');
+                return <Link key={n.key} to={m.to} draggable={false} className="explorer-whole-more caption" aria-label={m.name} style={{ left: `${p.x - w / 2}px`, top: `${p.y - h / 2}px`, width: `${w}px`, height: `${h}px` }}>{m.text}</Link>;
+              }
+              return <Node key={n.key} node={n} x={p.x} y={p.y} label={words.label(n)} name={words.name(n)} pressed={selected === n.key} near={near.has(n.key)} drag={drag} onSelect={select} />;
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
