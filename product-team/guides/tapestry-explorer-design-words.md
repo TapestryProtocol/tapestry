@@ -35,6 +35,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
 | X | every other string | X1 to X268, X270 to X282 | 5 |
+| HA | the words of the Health Audit tab, a placeholder | HA1 to HA10 | 5.16 |
 | CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH358 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d; CH354 to CH358 from story 4's addition of 2026-12-21), with CH359 set aside for them; CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps. CH311 to CH319 and CH360 to CH399 stay free | 4.9 |
 | L | thirty more strings, numbered on their own: sixteen accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L30 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
@@ -317,7 +318,7 @@ A concept's name in a kind line is semibold and keeps the short form "of **dog**
 
 | Id | Page or node | Kind line | Title | Sentence under the title |
 |---|---|---|---|---|
-| K1 | the whole graph: Concepts, Nodes, Picture | "Graph · everything this instance holds" | "Whole graph" | none. The table's caption follows (CP1 or CP2) |
+| K1 | the whole graph: Concepts, Nodes, Picture, Health Audit | "Graph · everything this instance holds" | "Whole graph" | none. The table's caption follows (CP1 or CP2) |
 | K2 | a tapestry as the graph in view | "Graph · a tapestry, a group of concepts woven together" | the tapestry's name | its description (B32) |
 | K3 | a concept | "Concept · a category of words" | the concept's name | none |
 | K4 | a concept header with no superset in this graph | "Concept · a concept header with no superset in this graph" | the header's name | X100 |
@@ -1121,7 +1122,7 @@ The rows keep the order of the screens, in twenty-two groups. Nine X ids stand o
 | 5.13 Field values and links by key | X142 to X145, X241 |
 | 5.14 Set, property, JSON Schema and graph nodes | X146 to X158 |
 | 5.15 A relationship's page, and nodes that are not words | X159 to X167 |
-| 5.16 Nodes table and a tapestry's page | X168 to X170, L22, X171, X172, X244 to X246, X173 to X176 |
+| 5.16 Nodes table and a tapestry's page | X168 to X170, L22, X171, X172, HA1 to HA10, X244 to X246, X173 to X176 |
 | 5.17 A concept's tabs and the pictures | X177 to X186, L9, X187 to X190 |
 | 5.18 Panels | X191 to X195 |
 | 5.19 Advanced | X196 to X203, L23, X204 to X207, L18, X208 to X210, L15, X211 |
@@ -1435,7 +1436,17 @@ See [R3-Nodes](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Nod
 | X170 | Nodes, a label button: the stored label in mono, its plain meaning, its count | "{label} · {meaning} · {count}" | {meaning}: one of the twelve plain meanings (B27). Section 6.1 lists the twelve |
 | L22 | a tapestry's Nodes table, a label button with no count | "{label} · {meaning}" | {label} in mono; {meaning} as X170. The first version shows no count. The screens could not draw one, because no saved read gives the count for each label inside a tapestry |
 | X171 | Nodes, total line with labels pressed | "{a} to {b} of {n} · nodes with {label} or {label}" | as in "1 to 25 of 25,431 · nodes with NostrEventTag or GraphChange" |
-| X172 | tabs of the whole graph and of a tapestry | "Concepts" · "Nodes" · "Picture" | none |
+| X172 | tabs of the whole graph and of a tapestry | "Concepts" · "Nodes" · "Picture" · "Health Audit" | none |
+| HA1 | the Health Audit tab, a placeholder: the line under each sub-tab's card title (HA2) | "The health audit of this graph is not built yet. This tab holds its place." | none |
+| HA2 | the Health Audit tab's sub-tabs, at the top of its card, each a placeholder; their row is named "Tabs of Health Audit" (L4) | "Overview" · "Node Status" · "JSON Schemas and Property Trees" · "Node Reduction" | none |
+| HA3 | Health Audit, Overview: the line that opens the list of checks, under HA1 | "This panel will show an overview of the following checks for the tapestry being displayed:" | none |
+| HA4 | Health Audit, Overview: the checks, one bullet each, in order | "no orphaned nodes: whether there are any orphaned nodes in this tapestry." · "validation: whether there are any nodes that do not validate. This will be broken down into validation category, with JSON Schema being the only category so far. (The JSON Schema being validated will be the JSON Schema in the Tapestry LMDB, so this will also check whether the Tapestry LMDB even exists.)" · "uniqueness: whether every node has a tapestryKey, and whether each tapestryKey is unique. Also, a breakdown of the number of tapestryKeys in each category. (These categories have not yet been described formally, but there will be at least two: “arbitrary-valued”, which will be integers or strings and have no meaning outside the context of the local brain, and “social-valued” which could best be described as similar to the tokens of an LLM.)" · "JSON Schemas & Property Trees:" · "reduction: whether there are any nodes that are not in their reduced state." | none |
+| HA5 | Health Audit, Overview: the one bullet nested under the fourth check of HA4 | "Whether every JSON Schema node has an associated property tree, and whether the JSON Schema and its property tree match" | none |
+| HA6 | Health Audit, Overview: the line that opens the list of stats, after the checks | "This tab, or perhaps a companion tab, will show a summary of stats of the tapestry databases:" | none |
+| HA7 | Health Audit, Overview: the stats, one bullet each, in order | "number of neo4j nodes" · "number of neo4j edges" · "size of the neo4j database (in MB or GB)" · "number of nodes with and without a Tapestry LMDB file" · "size of the Tapestry LMDB database (in MB or GB)" · "number of events in the local strfry" · "size of the local strfry" | none |
+| HA8 | Health Audit, Node Status: what it will show, under HA1 | "This panel will show the status of each node in the tapestry being displayed: whether it is orphaned, whether it validates, whether it has a tapestryKey and whether that key is unique, and whether it is in its reduced state." | none |
+| HA9 | Health Audit, Node Reduction: what it will show, under HA1 | "This panel will show whether there are any nodes in the tapestry being displayed that are not in their reduced state, and which nodes those are." | none |
+| HA10 | Health Audit, JSON Schemas and Property Trees: what it will show, under HA1 | "This panel will show, for each JSON Schema node in the tapestry being displayed, whether it has an associated property tree, and whether the JSON Schema and its property tree match." | none |
 | X244 | Nodes, in the place of the table when the graph holds more than 50,000 nodes and no label is pressed: the title, then the body (PRD D60) | "Too many nodes to list at once." · "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that." | {n}: the count of TapestryNode, every node; {bound}: 50,000 |
 | X245 | Nodes, in the place of the table when the labels pressed hold more than 50,000 nodes together: the title, then the body (PRD D60) | "Too many nodes to list at once." · "The labels pressed hold up to {n} nodes. The table lists up to {bound} at a time, so press fewer labels, or labels that hold fewer nodes." | {n}: the sum of their counts, so a node with two of them counts twice; {bound} as X244 |
 | X246 | Nodes, a caption under the label buttons when the graph holds more than 50,000 nodes (PRD D60) | "On a graph this large, each count is every node that carries the label, so a count can include nodes the table does not list." | none |
@@ -1443,6 +1454,8 @@ See [R3-Nodes](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Nod
 | X174 | hint on "In by" | "A tapestry holds the nodes its own list names, the nodes each concept's graphs list, and each concept's class thread to any depth." | none |
 | X175 | a row the tapestry lists and the graph does not hold | "Not in this graph · {slug}" | {slug}: as the list stores it |
 | X176 | total line of a list with such rows | "{n} listed, {m} in this graph" | as in "8 listed, 7 in this graph" (sample) |
+
+- HA2 to HA10 are a placeholder's words, and "Health Audit" in X172 is its name. The owner chose the names and wrote HA3 to HA7. Their capitals ("Health Audit", "Node Status", "neo4j") break rule 2.7 and stay as the owner gave them, until the tab is designed.
 
 ### 5.17 A concept's tabs and the pictures
 
