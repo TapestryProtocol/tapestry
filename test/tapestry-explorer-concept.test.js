@@ -165,6 +165,10 @@ const NL = String.fromCharCode(10);
 const AUTHOR = '3c'.repeat(32);
 const CONCEPTS = '/explorer/concepts';
 const conceptPath = (key, tab) => `/explorer/concept/${key}${tab && tab !== 'overview' ? `/${tab}` : ''}`;
+// The Sets table's own address: the bare Sets path opens the Tree view (ADR concept-sets-workspace/0003 Decisions 1 and 2).
+// CG2's tab addresses, CG11's 401 from the sets read, CG13, CG14 and CG16 mount it. The Sets tab's link stays the bare
+// path (CG1), so a press on it opens Tree, whose reads the fake server answers too (list-set-links among them).
+const setsTable = (key) => `${conceptPath(key, 'sets')}?view=table`;
 
 const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
@@ -617,6 +621,14 @@ function defaultAnswer(G, call, caps) {
       const pg = page(list, q, caps.sets);
       return ok({ concept: c.key, pov: POV, total: list.length, sets: pg.rows, cursor: pg.cursor });
     }
+    // The Tree view's third read (ADR concept-sets-workspace/0003 Decision 2): the concept's sets, each with no
+    // concept it is the superset of, so the tree marks none as another concept's.
+    case 'set-links': {
+      if (!c) return refused(404, 'unknown-node', 'No node.', 'concept');
+      const list = c.sets.slice().sort(byKey).map((x) => ({ ...x, supersetOf: [] }));
+      const pg = page(list, q, caps.sets);
+      return ok({ concept: c.key, total: list.length, sets: pg.rows, cursor: pg.cursor });
+    }
     case 'tapestries': {
       const lists = q.get('lists');
       const list = G.taps.filter((t) => !lists || t.lists.includes(lists)).sort(byKey).map(({ lists: _l, ...rest }) => rest);
@@ -668,7 +680,7 @@ function kindOf(op, q) {
   return {
     'list-elements': 'elements', 'list-sets': 'sets', 'list-tapestries': 'tapestries', resolve: 'resolve',
     'list-properties': 'properties', 'list-core-nodes': 'core', 'list-concept-relationships': 'relationships',
-    'check-elements': 'marks',
+    'check-elements': 'marks', 'list-set-links': 'set-links',
   }[op] || null;
 }
 
@@ -1346,7 +1358,7 @@ test('CG2: a tab press adds a history entry and Back returns to the tab before; 
   const firstHeading = { elements: w.X102[1], sets: w.X121[1], properties: w.X116[0], core: w.X122[0], relationships: w.X112[0] };
   const tabWords = { elements: w.X177[1], sets: w.X177[2], properties: w.X177[3], core: w.X177[4], relationships: w.X177[5] };
   for (const tab of ['elements', 'sets', 'properties', 'core', 'relationships']) {
-    await withPage({ at: conceptPath(nip, tab) }, async (p) => {
+    await withPage({ at: tab === 'sets' ? setsTable(nip) : conceptPath(nip, tab) }, async (p) => {
       if (NEW_TABS[tab]) stays(p, conceptPath(nip, tab), 'CG2');
       const x = tabsNav(p.env.tree);
       const cur = x ? linksIn(x).filter((a) => a.props['aria-current'] === 'page').map((a) => flat(vtext(a))) : null;
@@ -1697,13 +1709,17 @@ test('CG11: each read sends the query its ADR fixes, with pov=everyone, by GET, 
       relationships: { concept: dog, pov: 'everyone', limit: '200' },
       // Story 7: the marks of the Elements table, one nodes value for each element (ADR 0007 Decision 3).
       marks: { concept: dog, nodes: key('rover'), pov: 'everyone' },
+      // The Sets tab opens the Tree view, which reads list-set-links (ADR concept-sets-workspace/0003 Decision 2).
+      'set-links': { concept: dog, limit: '200' },
     };
-    const wrong = Object.entries(want).filter(([k, q]) => reads(p, k).length !== 1 || !sameQuery(reads(p, k)[0], q)).map(([k, q]) => `${k}: want ${show(q)}, got ${show(reads(p, k).map(queryOf))}`);
+    // Each read runs once, but list-elements: the Tree view reads it again, with the Elements table's query.
+    const times = { elements: 2 };
+    const wrong = Object.entries(want).filter(([k, q]) => reads(p, k).length !== (times[k] || 1) || !reads(p, k).every((r) => sameQuery(r, q))).map(([k, q]) => `${k}: want ${show(q)}, got ${show(reads(p, k).map(queryOf))}`);
     const notGet = p.f.calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.url}`);
     assert(wrong.length === 0 && notGet.length === 0, `CG11: ${[...wrong, ...notGet.map((x) => `not a GET: ${x}`)].join('; ')} (${ADR} Decision 6; ${ADR4} Decision 5; ${ADR7} Decision 3 and the plan's "The requests" for marks; D3)`);
   });
   for (const [kind, at, answer, status] of [['page', 'overview', R401, 401], ['counts', 'overview', R403, 403], ['tapestries', 'overview', R401, 401], ['elements', 'elements', R403, 403], ['sets', 'sets', R401, 401], ['properties', 'properties', R403, 403], ['core', 'core', R401, 401], ['relationships', 'relationships', R403, 403]]) {
-    await withPage({ at: conceptPath(dog, at), answers: { [kind]: answer } }, async (p) => {
+    await withPage({ at: at === 'sets' ? setsTable(dog) : conceptPath(dog, at), answers: { [kind]: answer } }, async (p) => {
       if (NEW_TABS[at]) stays(p, conceptPath(dog, at), `CG11 (${kind})`);
       assert(p.status.includes(status), `CG11: a ${status} from the ${kind} read goes to the gate: onReadStatus(${status}) (${NEW_TABS[at] ? `${ADR4} Decision 5` : `${ADR} Decision 6`}: "A 401 or 403 ... goes to the gate"); got ${show(p.status)}`);
     });
@@ -1793,7 +1809,7 @@ test('CG12: Elements lists each element under X102\'s first two headings, "Direc
 
 test('CG13: Sets reads the caption CP4 and X121\'s headings; the superset\'s row alone carries "superset" (X183) under its name; "Sits inside" reads X148 with no holder and X82 past two; both sort; X79\'s box over 10 rows; paging; every page of the read; the caption X85 while it reads; X43 with Try again', async () => {
   const w = W();
-  await withPage({ at: conceptPath(key('custom-nip'), 'sets') }, async (p) => {
+  await withPage({ at: setsTable(key('custom-nip')) }, async (p) => {
     const tree = p.env.tree;
     const cp4 = fill(w.CP4, { concept: 'custom nip' });
     const at = visibleAll(tree, (x) => flat(vtext(x)) === plain(cp4));
@@ -1813,11 +1829,11 @@ test('CG13: Sets reads the caption CP4 and X121\'s headings; the superset\'s row
     });
     assert(hasText(tree, setsTotal(3)) && !inputLabelled(tree, w.X79[3]) && setLinksOk, `CG13: "${setsTotal(3)}", no filter box over three rows, set and holder names link to node pages`);
   });
-  await withPage({ at: conceptPath(key('dog'), 'sets') }, async (p) => {
+  await withPage({ at: setsTable(key('dog')) }, async (p) => {
     const rows = bodyRows(p.env.tree).map((r) => [r.nameStrings, flat(vtext(r.cells[1])), flat(vtext(r.cells[2]))]);
     assert(show(rows) === show([[[sup('dogs'), w.X183[1]], w.X148, '1']]) && hasText(p.env.tree, w.W6[0]), `CG13: dog reads one row, "${w.X148}" (X148) and 1, and "${w.W6[0]}"; got ${show(rows)}`);
   });
-  await withPage({ at: conceptPath(key('nested'), 'sets') }, async (p) => {
+  await withPage({ at: setsTable(key('nested')) }, async (p) => {
     const top = () => bodyRows(p.env.tree).find((r) => r.name === sup('nesteds'));
     const inside = C(p, 'nested').sets[0].inside;
     assert(squash(vtext(top().cells[1])) === squash(moreWords(inside)) && buttonNamed(top().cells[1], fill(w.X82, { n: 1 })), `CG13: "Sits inside" reads "${moreWords(inside)}" with a text button; got ${show(flat(vtext(top().cells[1])))}`);
@@ -1827,20 +1843,20 @@ test('CG13: Sets reads the caption CP4 and X121\'s headings; the superset\'s row
     const got = bodyRows(p.env.tree).map((r) => [r.name, Number(flat(vtext(r.cells[2])))]);
     assert(show(got.map((x) => x[0])) === show(['a set', 'B set', sup('nesteds'), 'c set', 'd set']), `CG13: "${w.X121[2]}" sorts low to high by number, ties in name order; got ${show(got)}`);
   });
-  await withPage({ at: conceptPath(key('physics'), 'sets'), caps: { sets: 10 } }, async (p) => {
+  await withPage({ at: setsTable(key('physics')), caps: { sets: 10 } }, async (p) => {
     const rs = reads(p, 'sets');
     assert(rs.length === 4 && rs.every((c) => sameQuery(c, { concept: key('physics'), pov: 'everyone', limit: '200' })), `CG13: the sets read follows every page; got ${show(rs.map((c) => c.url))}`);
     assert(hasText(p.env.tree, pageLine(1, 25, 32)) && inputLabelled(p.env.tree, w.X79[3]), `CG13: "${pageLine(1, 25, 32)}" and the box "${w.X79[3]}" (X79) over 32 rows`);
   });
   const held = hold();
-  await withPage({ at: conceptPath(key('dog'), 'sets'), answers: { sets: held } }, async (p) => {
+  await withPage({ at: setsTable(key('dog')), answers: { sets: held } }, async (p) => {
     const caption = fill(fill(w.X85[3], { name: w.setsOf }), { concept: 'dog' });
     const at = visibleAll(p.env.tree, (x) => flat(vtext(x)) === plain(caption));
     assert(at.length && show(bolds(at[at.length - 1])) === show(['dog']) && hiddenBars(p.env.tree).length >= 1, `CG13: while it reads, "${plain(caption)}" (X85) over skeleton rows, dog in bold`);
     held.release(null);
     await calm(p);
   });
-  await withPage({ at: conceptPath(key('dog'), 'sets'), answers: { sets: [R500, null] } }, async (p) => {
+  await withPage({ at: setsTable(key('dog')), answers: { sets: [R500, null] } }, async (p) => {
     const sentence = plain(fill(fill(w.X43, { name: w.setsOf }), { concept: 'dog' }));
     const f = failure(p.env.tree, sentence);
     assert(f.alert && f.retry, `CG13: a failed read shows "${sentence}" with "${w.X33}"`);
@@ -1868,10 +1884,10 @@ test('CG14: each table writes its view into its own address with replace, by sto
     assert(show(bodyRows(p.env.tree).map((r) => r.name)) === show(shown), `CG14: ${address} opens on the same rows; got ${show(bodyRows(p.env.tree).map((r) => r.name))}`);
   });
   const sets = conceptPath(key('physics'), 'sets');
-  await withPage({ at: sets }, async (p) => {
+  await withPage({ at: setsTable(key('physics')) }, async (p) => {
     await press(p, buttonNamed(p.env.tree, w.X71[1]), `"${w.X71[1]}"`);
     const last = p.router.writes[p.router.writes.length - 1];
-    assert(last && last.pathname === sets && new URLSearchParams(last.search).get('page') === '2' && last.options && last.options.replace === true, `CG14: Next writes page=2 into the Sets address with replace; got ${show(p.router.writes)}`);
+    assert(last && last.pathname === sets && new URLSearchParams(last.search).get('page') === '2' && new URLSearchParams(last.search).get('view') === 'table' && last.options && last.options.replace === true, `CG14: Next writes page=2 into the Sets address with replace; got ${show(p.router.writes)}`);
     shown = bodyRows(p.env.tree).map((r) => r.name);
     address = p.router.here();
   });
@@ -1922,7 +1938,7 @@ test('CG16: a table cell that holds a button carries the class explorer-cell-con
   const w = W();
   const lead = w.X82.split('{n}')[0];
   for (const tab of ['elements', 'sets']) {
-    await withPage({ at: conceptPath(key('nested'), tab) }, async (p) => {
+    await withPage({ at: tab === 'sets' ? setsTable(key('nested')) : conceptPath(key('nested'), tab) }, async (p) => {
       const check = (when) => {
         const rows = bodyRows(p.env.tree);
         const wrong = [];

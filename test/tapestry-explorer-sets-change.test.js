@@ -220,7 +220,8 @@ const PEER = '9a410c3d'.padEnd(64, '7');
 const CONCEPTS = '/explorer/concepts';
 const conceptPath = (k, tab) => `/explorer/concept/${k}${tab && tab !== 'overview' ? `/${tab}` : ''}`;
 const nodePath = (k) => `/explorer/node/${k}`;
-const SETS = conceptPath('tk-dog', 'sets');
+// The Sets table's own address: the bare Sets path opens the Tree view (ADR concept-sets-workspace/0003 Decisions 1 and 2).
+const SETS = `${conceptPath('tk-dog', 'sets')}?view=table`;
 
 const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
