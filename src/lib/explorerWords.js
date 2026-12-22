@@ -182,7 +182,38 @@ const WORDS = {
   X169: ["word", "tag node", "change entry", "person node", "placeholder", "outside every concept"],
   X170: "{label} · {meaning} · {count}",
   X171: "{a} to {b} of {n} · nodes with {label} or {label}",
-  X172: ["Concepts", "Nodes", "Picture"],
+  X172: ["Concepts", "Nodes", "Picture", "Health Audit"],
+  // The Health Audit tab, a placeholder until the audit is designed: the one line on each sub-tab's card, and the
+  // sub-tabs themselves, in HEALTH_AUDIT_PARTS's order.
+  HA1: "The health audit of this graph is not built yet. This tab holds its place.",
+  HA2: ["Overview", "Node Status", "JSON Schemas and Property Trees", "Node Reduction"],
+  // The Health Audit's Overview, until the checks are built: what it will show. HA3 opens the checks (HA4), the fourth of
+  // which holds one bullet of its own (HA5); HA6 opens the stats (HA7).
+  HA3: "This panel will show an overview of the following checks for the tapestry being displayed:",
+  HA4: [
+    "no orphaned nodes: whether there are any orphaned nodes in this tapestry.",
+    "validation: whether there are any nodes that do not validate. This will be broken down into validation category, with JSON Schema being the only category so far. (The JSON Schema being validated will be the JSON Schema in the Tapestry LMDB, so this will also check whether the Tapestry LMDB even exists.)",
+    "uniqueness: whether every node has a tapestryKey, and whether each tapestryKey is unique. Also, a breakdown of the number of tapestryKeys in each category. (These categories have not yet been described formally, but there will be at least two: “arbitrary-valued”, which will be integers or strings and have no meaning outside the context of the local brain, and “social-valued” which could best be described as similar to the tokens of an LLM.)",
+    "JSON Schemas & Property Trees:",
+    "reduction: whether there are any nodes that are not in their reduced state.",
+  ],
+  HA5: "Whether every JSON Schema node has an associated property tree, and whether the JSON Schema and its property tree match",
+  HA6: "This tab, or perhaps a companion tab, will show a summary of stats of the tapestry databases:",
+  HA7: [
+    "number of neo4j nodes",
+    "number of neo4j edges",
+    "size of the neo4j database (in MB or GB)",
+    "number of nodes with and without a Tapestry LMDB file",
+    "size of the Tapestry LMDB database (in MB or GB)",
+    "number of events in the local strfry",
+    "size of the local strfry",
+  ],
+  // The Health Audit's Node Status, until it is built: what it will show, under HA1.
+  HA8: "This panel will show the status of each node in the tapestry being displayed: whether it is orphaned, whether it validates, whether it has a tapestryKey and whether that key is unique, and whether it is in its reduced state.",
+  // The Health Audit's Node Reduction, until it is built: what it will show, under HA1.
+  HA9: "This panel will show whether there are any nodes in the tapestry being displayed that are not in their reduced state, and which nodes those are.",
+  // The Health Audit's JSON Schemas and Property Trees, until it is built: what it will show, under HA1.
+  HA10: "This panel will show, for each JSON Schema node in the tapestry being displayed, whether it has an associated property tree, and whether the JSON Schema and its property tree match.",
   // ADR tapestry-explorer-nodes/0001 Amendment 3 (PRD D60): a graph too large to list at once. X244 stands in the
   // table's place with no label pressed, X245 with labels pressed; X246 under the label buttons on such a graph.
   X244: ["Too many nodes to list at once.", "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that."],
