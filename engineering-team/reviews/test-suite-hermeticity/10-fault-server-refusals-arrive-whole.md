@@ -263,3 +263,25 @@ None.
 - AC5 is still the pull request's own CI run, with no second attempt under §15.
 
 **PASS**
+
+## Round 2 fix check
+
+**Date:** 2026-12-22
+**Diff:** `git diff 967329dc7 d56180115`: one commit, `d56180115`, after the round-2 review commit.
+- `test/operations/cli-files-agent-through-cli.test.js:1588`: the time-bound note's condition now begins `!up.st.guard &&`.
+- The story's "Review round 1" bullet (`:143`) gains one sentence about the change.
+
+Nothing else changed. The change is inside the message template, so the assertion's condition (`:1586`) is untouched.
+
+- [x] **Round 2's Nit 1: fixed.** I reran my own mutants on HEAD, built from scratchpad copies with CF20 only, through the safe wrapper. The worktree didn't change.
+  - **Stuck,** where the server stops reading and never closes: cut off after 1.0 to 1.6 MiB, 7,997 to 8,000 ms after the answer. Each message says "(by the suite's guard)" with no time-bound note. Before the fix, this same mutant printed the note, because it stayed under 8 MiB.
+  - **Slow reader,** with reads paused 100 ms apart: cut off after 2.3 to 3.1 MiB, 2,000 to 2,002 ms after the answer, and still gets ", so here the time bound came first".
+- [x] **The Implementer's evidence:** `round2/nit-mutant-slow-reader.log` keeps the note. `round2/nit-mutant-stuck.log` drops it, but that mutant wrote 11.7 to 12.6 MB, over 8 MiB, so it wouldn't have shown the note before the fix either, as the coordinator noted. My stuck mutant, which stayed under 8 MiB, is the one that tells the fix apart from the old code.
+- [x] **The file suite at HEAD** (Mac, Node 22.23.1): 20 of 20, 16.6 s, `safebin:` 0. `round2/after-3.log` also gives 20 of 20.
+- [x] **The story's new sentence** says what the commit does and cites the right logs.
+- [x] **`bash scripts/harness-lint.sh`** with this section in place: clean (0 violations).
+- [ ] **AC5, CI,** still waits on the pull request's own run.
+
+No new findings. The round-2 verdict stands.
+
+**PASS**
