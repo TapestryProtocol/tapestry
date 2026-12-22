@@ -1,0 +1,32 @@
+# Book of Work: Give *word* its property nodes
+
+**Slug:** word-property-nodes
+**Status:** Open
+**Opened:** 2026-12-22
+**Closed:** —
+**Gating:** Human-gated. The owner answers every gate.
+
+## Intent anchor
+
+- **Acceptance frame (no PRD).** The owner's ask, 2026-12-22: "Let's start a child session so we can fix word, first in david.tapestry.ninja, then in staging." Of the ways put to him he chose the small code change. Completion is *judged* against the bullets below.
+
+### Acceptance frame
+
+*(Confirmed by the owner at story 1's Planning gate, 2026-12-22: "Approved.")*
+
+- [ ] On david.tapestry.ninja, then on staging, "It fits its own JSON Schemas" and "Its property tree and it match" both pass for *word*'s JSON Schema.
+- [ ] A plain word whose own concept is in order is no longer held back by *word*: "wot.grapevine.network" on staging, and "Holland Lop, from 81b2ba84" on david.tapestry.ninja, read "This node can be reduced."
+- [ ] *word*'s JSON Schema still has `graphContext`.
+- [ ] No word that validated before stops validating, counted before and after each write.
+- [ ] Each write had a backup first and the owner's yes for that instance, and is recorded in this book with its change entries.
+
+## Epics in this book
+- `word-property-nodes` — the property operations learn to write *word*, then *word* is fixed on each instance.
+
+## Provenance
+- **Mode:** Acceptance-frame
+- **Confidence at close:** —
+
+## Close artifacts *(filled by `/close-book`)*
+- Build audit: `engineering-team/audits/word-property-nodes/audit.md`
+- Product feedback: `engineering-team/audits/word-property-nodes/prd-seed.md`
