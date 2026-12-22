@@ -3550,6 +3550,288 @@
   text-align: right;
 }
 
+/* The Sets tab's Tree view, the sets workspace (story concept-sets-workspace #3; ADR concept-sets-workspace/0003
+   Decision 10; design guide, "A concept's sets workspace (A12.16)"). The switch "Show the sets as" (CH400) takes the
+   choice button's look; the tree card and the list card stand side by side from 1024 px and one above the other under
+   it. Every target is 44 px high (--control-h). Colours come from tokens only, so Light and Dark take the same rules. */
+.explorer .explorer-sets-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.explorer .explorer-sets-switch-label {
+  color: var(--text-muted);
+}
+.explorer .explorer-sets-workspace {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+/* Each card fills the window's height under the tabs, at least 480 px (ADR Decision 10): --sets-top is the
+   workspace's top from the page's top, which SetsWorkspace measures on mount and on resize, and --space-6 is the page
+   body's foot padding (.explorer-body), so the page itself does not scroll. The card's head stays and its scroll box,
+   which holds only the outline or the rows, scrolls. */
+.explorer .explorer-set-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: max(480px, calc(100vh - var(--sets-top, 0px) - var(--space-6)));
+  overflow: hidden;
+}
+.explorer .explorer-set-pad {
+  padding-left: var(--space-4);
+  padding-right: var(--space-4);
+}
+.explorer .explorer-set-card-top {
+  flex: none;
+  padding-top: var(--space-4);
+}
+/* The scroll box leaves --space-1 at its top for a focus ring, which stands 4 px off its control, and scrolls a
+   focused control in with the same room. */
+.explorer .explorer-set-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-4);
+  scroll-padding-block: var(--space-1);
+}
+.explorer .explorer-set-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.explorer .explorer-set-card-head h2,
+.explorer .explorer-set-list-title {
+  margin: 0;
+}
+.explorer .explorer-set-tree-caption,
+.explorer .explorer-set-list-line {
+  margin: var(--space-1) 0 var(--space-3);
+  color: var(--text-muted);
+}
+.explorer .explorer-set-outline-filter,
+.explorer .explorer-set-list-filter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+.explorer .explorer-set-outline,
+.explorer .explorer-set-list-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* A row of the outline: the indent, 24 px a level, inside the card's padding; the triangle or its space; the column of
+   the set button with "Open {other}" under it; the count; "∩" or its empty space. Each part stands at the top of the
+   row, beside the set button, when "Open {other}" makes the row taller. */
+.explorer .explorer-set-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding: 0 var(--space-4) 0 calc(var(--space-4) + var(--set-level, 0) * var(--space-6));
+  border-top: var(--line-1) solid transparent;
+  border-bottom: var(--line-1) solid transparent;
+}
+.explorer .explorer-set-row-selected {
+  background: var(--tone-brand-bg);
+  border-top-color: var(--tone-brand-border);
+  border-bottom-color: var(--tone-brand-border);
+}
+.explorer .explorer-set-row-selected .explorer-set-row-name {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-set-triangle {
+  min-height: var(--control-h);
+}
+.explorer .explorer-set-name-col {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.explorer .explorer-set-button {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: var(--space-1) 0;
+  border: none;
+  background: none;
+  color: var(--text-body);
+  text-align: left;
+  cursor: pointer;
+}
+.explorer .explorer-set-row-name {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-set-caption {
+  color: var(--text-muted);
+}
+.explorer .explorer-set-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  color: var(--text-link);
+}
+.explorer .explorer-set-count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: var(--space-6);
+  min-height: var(--control-h);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-body);
+}
+.explorer .explorer-set-count-bar {
+  display: inline-block;
+  width: var(--space-6);
+}
+.explorer .explorer-set-also {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: var(--line-1) solid var(--text-link);
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--text-link);
+  cursor: pointer;
+}
+.explorer .explorer-set-also[aria-pressed="true"] {
+  border-color: var(--text-muted);
+  background: var(--surface-muted);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-set-also-space {
+  flex: none;
+  width: var(--control-h);
+}
+/* The count's hint is the guide's hint ("Term button and hint"): a floating card 320 px wide, --space-4 of padding, the
+   stacking order 60, the card ground with a hairline edge and --shadow-lg, body-small text. It opens clear of every box
+   that clips: fixed in the window's frame, where SetOutline places it (top and left) under or over the column that
+   holds its set's button and "Open {other}". */
+.explorer .explorer-set-hint {
+  position: fixed;
+  z-index: var(--z-hint);
+  width: var(--panel-w);
+  max-width: calc(100vw - var(--space-8));
+  padding: var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  color: var(--text-body);
+  box-shadow: var(--shadow-lg);
+}
+:root[data-appearance="dark"] .explorer .explorer-set-hint {
+  border-color: var(--text-muted);
+}
+.explorer .explorer-set-outline-note {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+}
+.explorer .explorer-set-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-2);
+  margin-bottom: var(--space-3);
+}
+/* The set tag: a box 28 px high with a hairline edge and --radius-sm. Each control's target is 44 px high, reaching 8 px
+   above and below the box, so tags that wrap stand --space-4 apart; the × stands after a hairline line. */
+.explorer .explorer-set-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+}
+.explorer .explorer-set-tag-name,
+.explorer .explorer-set-tag-x {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  margin: calc((28px - var(--control-h)) / 2) 0;
+  border: none;
+  background: none;
+  color: var(--text-link);
+  cursor: pointer;
+}
+.explorer .explorer-set-tag-name {
+  padding: 0 var(--space-2);
+}
+.explorer .explorer-set-tag-x {
+  min-width: var(--control-h);
+  padding: 0;
+}
+.explorer .explorer-set-tag-x-mark {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  height: calc(28px - 2 * var(--line-1));
+  border-left: var(--line-1) solid var(--border-hairline);
+}
+/* An element's row: at least 48 px, a table cell's padding beside controls (--space-0-5 and --space-2), a hairline
+   above it. The name takes --space-2 at its sides, so its words start 16 px in, as a table's and "Preview"'s do. */
+.explorer .explorer-set-list-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-3);
+  min-height: var(--row-h);
+  padding: var(--space-0-5) var(--space-2);
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-set-list-name {
+  padding: 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-set-list-tags {
+  display: inline-flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-2);
+}
+.explorer .explorer-set-list-empty p {
+  margin: 0 0 var(--space-2);
+}
+
+/* Under 1024 px the two cards stand one above the other and grow with the page: the outline scrolls inside its card
+   past 352 px, and the long list scrolls with the window. */
+@media (max-width: 1023px) {
+  .explorer .explorer-sets-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .explorer .explorer-set-card {
+    height: auto;
+  }
+  .explorer .explorer-set-tree .explorer-set-scroll {
+    max-height: 352px;
+  }
+  .explorer .explorer-set-list .explorer-set-scroll {
+    overflow-y: visible;
+  }
+}
+
 /* Under 1024 px a row's controls fall under the row's text, at its left edge, as a relationship's do: each row lays its
    cells out on a grid whose first line is the row's text and "Preview", and the controls cell takes a line of its own
    across the row. The heading row keeps the same columns, without the controls column's empty heading. */
@@ -3814,6 +4096,100 @@
   .explorer .explorer-edit-pair .explorer-chooser-button {
     width: 100%;
   }
+}
+
+/* ── Firmware safety: the group in the account menu, and the lock line (firmware-safety-switch #3; ADR
+   firmware-safety-switch/0003 §§ 2 and 6; design guide, "Firmware safety, and firmware's own items"). Tokens only, no
+   new token, no motion; nothing red but a failure panel. ── */
+
+/* The group, top to bottom: the head (the "Searching as" label's look), the switch or what stands in its place, the
+   confirm or a failure panel, then CH321 and CH322. It sits in the menu's own section, under its hairline. */
+.explorer .explorer-safety {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+.explorer .explorer-safety p {
+  margin: 0;
+}
+/* While the Explorer reads the switch: one bar of 120 by 16 px in its place. */
+.explorer .explorer-safety-bar {
+  width: 120px;
+}
+/* The switch: one 44 px row of two halves in the look of the "Searching as" pair, the half in force pressed. */
+.explorer .explorer-safety-switch {
+  display: flex;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: none;
+  font: var(--text-body-small);
+  cursor: pointer;
+}
+.explorer .explorer-safety-switch > span {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-h);
+  border: var(--line-1) solid var(--text-link);
+  color: var(--text-link);
+}
+.explorer .explorer-safety-switch > span:first-child {
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+}
+.explorer .explorer-safety-switch > span:last-child {
+  margin-left: calc(-1 * var(--line-1));
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+}
+/* "Turning safety on…" stands alone across the row. */
+.explorer .explorer-safety-switch > span:only-child {
+  margin-left: 0;
+  border-radius: var(--radius-lg);
+}
+.explorer .explorer-safety-switch > span.is-active {
+  border-color: var(--text-muted);
+  background: var(--surface-muted);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+/* An admin's switch, and the owner's while a change is out: the muted look of a control a reader cannot use now. */
+.explorer .explorer-safety-switch:disabled,
+.explorer .explorer-safety-switch[aria-disabled="true"] {
+  cursor: default;
+}
+.explorer .explorer-safety-switch:disabled > span,
+.explorer .explorer-safety-switch[aria-disabled="true"] > span {
+  border-color: var(--text-muted);
+  color: var(--text-muted);
+}
+/* The confirm under the switch: the confirm card's look at the menu's width, 16 px padding, 12 px between items. */
+.explorer .explorer-safety-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+}
+.explorer .explorer-safety-confirm-title {
+  font-weight: var(--font-weight-semibold);
+}
+/* CH329 and CH328: the failure panel in its strip form, at the menu's width. */
+.explorer .explorer-safety-panel {
+  max-width: none;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+}
+
+/* The lock line: a lock sentence, then CH340, then CH330 or CH331, inline inside a panel's sentence or a caption. CH330
+   follows on the sentence's line where it fits and falls under it at its left edge where it doesn't. */
+.explorer .explorer-lock-line > .explorer-text-control {
+  padding-inline: 0;
 }
 
 /* The picture "Concept headers only" (tapestry-explorer-concept-headers-only #1; ADR 0001 Decision 5; design guide

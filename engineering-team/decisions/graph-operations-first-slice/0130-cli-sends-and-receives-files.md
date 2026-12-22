@@ -74,3 +74,12 @@
 - **Stopgaps:** one. A refusal the instance sends while a file body is still arriving is lost whenever its close reaches the CLI first (about one upload in four or five on loopback). The CLI then fails with exit 3 and says that the instance closed the connection while the file was being sent, that it probably refused the file, and which `--help` lists its refusals; test CF11 accepts either outcome. What replaces it: the instance reads and discards the rest of a refused body, up to a bound, before closing (Go's `net/http` drains up to 256 KiB), so the refusal is read before the close. That change is in `src/operations/http.js` and is outside this story.
 - **The silence timeout after the upload.** Once the last byte is sent, the timer waits for the answer, so `TAPESTRY_TIMEOUT` also counts the time the instance spends checking a large upload before it answers. The README says to raise it for large backups. A separate limit for the wait after the body would replace that advice, if large uploads show it is needed.
 - **Firmware reinstall required?** No: no concept, rule or server file changes.
+
+## Amendment 1 (2026-12-21) — The instance drains refused upload bodies (ADR 0131)
+
+ADR `graph-operations-first-slice/0131` (Story 131) replaces the mid-upload refusal stopgap recorded in Context 4, Options considered (HTTP transport), Decision 4, and Consequences above:
+
+- `src/operations/http.js` now writes the JSON refusal with `Connection: close` and drains up to **8 MiB** (`REFUSED_BODY_DRAIN_BYTES`) and **2 seconds** (`REFUSED_BODY_DRAIN_MS`) of any unread request body before closing cleanly, destroying the socket immediately past either bound.
+- Mid-upload refusals within that bound (including 422 `not-a-backup`) arrive reliably and exit 1 with the instance's JSON refusal; `CF11` in `test/operations/cli-files-agent-through-cli.test.js` now requires exit 1 with the refusal JSON for its 4 MiB upload.
+- `clients/cli/src/files.js` keeps its closed-while-sending message (exit 3, covered by `CF9`) for transfers cut off past the instance's 8 MiB / 2-second bound or dropped mid-transfer by a proxy or network fault.
+- **Stopgaps:** none (the mid-upload refusal stopgap is retired; losing a refusal past the bound is a stated limit).

@@ -24,11 +24,19 @@ import AppearanceControl from './AppearanceControl';
  * On every page the button carries aria-expanded, and Esc closes the open menu. Esc puts
  * focus back on the button when focus was inside the menu or on nothing (ADR
  * tapestry-explorer-read/0001 Amendment 2).
+ *
+ * Three more let a host page add a group of its own. Each defaults to today's menu
+ * (ADR firmware-safety-switch/0003 § 2):
+ *   extraSection    a node drawn in a section of its own, directly after the section
+ *                   holding "Searching as" and searchingAsNote;
+ *   openSignal      a number: when it changes after mount, the menu opens (closeSignal's mirror);
+ *   Esc             an Esc whose event a handler inside the menu called preventDefault() on is
+ *                   left to that handler, so a host's group closes its own part first.
  */
 export default function BrainstormUserMenu({
   user, login, logout,
   showAlerts = true, buttonLabel, searchingAsNote, currentKey, headNote, showIcons = true,
-  onMenuOpen, closeSignal = 0,
+  onMenuOpen, closeSignal = 0, extraSection = null, openSignal = 0,
 }) {
   const [open, setOpen] = useState(false);
   // The POV selection is the single shared PovContext value — not local state
@@ -41,6 +49,7 @@ export default function BrainstormUserMenu({
   const menuRef = useRef(null);
   const buttonRef = useRef(null);
   const closeSignalRef = useRef(closeSignal);
+  const openSignalRef = useRef(openSignal);
 
   useEffect(() => {
     if (closeSignal !== closeSignalRef.current) {
@@ -48,6 +57,13 @@ export default function BrainstormUserMenu({
       setOpen(false);
     }
   }, [closeSignal]);
+
+  useEffect(() => {
+    if (openSignal !== openSignalRef.current) {
+      openSignalRef.current = openSignal;
+      setOpen(true);
+    }
+  }, [openSignal]);
 
   useEffect(() => {
     if (open && typeof onMenuOpen === 'function') onMenuOpen();
@@ -66,7 +82,8 @@ export default function BrainstormUserMenu({
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {
-      if (e.key !== 'Escape') return;
+      // A host's group that handled this Esc itself (closing its own confirm) called preventDefault().
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
       // Focus moves back to the account button only from inside the menu or from nowhere. A reader who tabbed past the
       // menu keeps their place, and an Esc meant for another dialog keeps its focus.
       const el = document.activeElement;
@@ -239,6 +256,8 @@ export default function BrainstormUserMenu({
             </div>
             {searchingAsNote && <div className="bs-usermenu-pov-note">{searchingAsNote}</div>}
           </div>
+
+          {extraSection && <div className="bs-usermenu-section">{extraSection}</div>}
 
           <div className="bs-usermenu-section bs-usermenu-links">
             {myLinks.map(link => (

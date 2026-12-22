@@ -33,7 +33,7 @@
  *        stray; each with CH200's or CH201's accessible name, a text control, one copy, in the values cell
  *        (explorer-cell-control, .explorer-property-stack, .explorer-property-text first)
  *   VP2  no values control for any other reader, on firmware's concept, on another author's, while the facts read is
- *        out, or after it failed
+ *        out, or after it failed; firmware's concept reads CH335 (CH162's place since firmware-safety-switch #3)
  *   VP3  "Choose a concept" opens the chooser card in a row of its own under coat's (state 15): an h4 CH202, the
  *        filter box focused, the read list-concepts?pov=everyone&limit=200 made on opening and not before, the rows whose
  *        asSource is null in the read's order, each its name and key cut to 8 in mono, CH203 under them; the control
@@ -66,6 +66,18 @@
  * concept" on coat, or "Stop taking values from dog breed" on breed); VP13 at the CH168 radios breed's card still
  * shows; VP14 at the missing control; VP15 at the missing file, prop and CSS rules (the floating chooser's rules and
  * the drawing's cited lines all hold).
+ *
+ * Story firmware-safety-switch #3, the switch and firmware's controls in the Explorer
+ * (engineering-team/stories/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md; ADR
+ * firmware-safety-switch/0003; plan 3-explorer-switch-and-firmware-controls.test-plan.md, "Existing suites: new cases
+ * and re-aims"), retires CH162 and re-aims VP2: on firmware's concept, with no safety value (the default, locked), the
+ * card reads CH335 in CH162's place. Only the sentence: the plan asks the line that follows it in
+ * tapestry-explorer-properties PP2. open() takes o.safety, as the other page suites do: the stand-in for ExplorerPage
+ * then wraps its outlet in FirmwareSafetyContext.Provider with the value { ...DEFAULT_SAFETY, ...o.safety }, loading
+ * FirmwareSafetyContext.jsx only then. No case here passes one yet.
+ *
+ * EXPECTED NOW (pre-implementation): VP2 fails at firmware's concept, which reads CH162 where CH335 stands. Every other
+ * case passes.
  */
 
 const fs = require('fs');
@@ -80,6 +92,9 @@ const CSS = path.join(EXPLORER, 'explorer.css');
 const WORDS_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-words.md');
 const DRAWING = path.join(ROOT, 'product-team/guides/tapestry-explorer-wireframes-phase2/Properties.dc.html');
 const ADR = 'ADR tapestry-explorer-change/0016';
+// Story firmware-safety-switch #3: the safety context, loaded only by a case that passes a safety value.
+const SAFETY_CONTEXT = path.join(EXPLORER, 'FirmwareSafetyContext.jsx');
+const SAFETY_ADR = 'ADR firmware-safety-switch/0003';
 const STORY18 = 'ADR tapestry-explorer-change/0018';
 const HOST = 'home.tapestry.example';
 const GRAPH_API = '/api/tapestry/graph/';
@@ -144,7 +159,8 @@ function W() {
     CH43: one('CH43'), CH47: one('CH47'), CH50: words('CH50'), CH51: one('CH51'), CH52: one('CH52'), CH53: words('CH53'),
     CH54: one('CH54'), CH55: one('CH55'), CH56: one('CH56'), CH57: one('CH57'), CH58: one('CH58'), CH59: one('CH59'),
     CH60: one('CH60'), CH64: words('CH64'), CH109: one('CH109'),
-    CH195: words('CH195'), CH161: words('CH161'), CH162: one('CH162'), CH163: one('CH163'), CH164: words('CH164'),
+    // CH162 retires with firmware-safety-switch #3 (ADR firmware-safety-switch/0003 § 7): CH335 stands in its place.
+    CH195: words('CH195'), CH161: words('CH161'), CH335: one('CH335'), CH163: one('CH163'), CH164: words('CH164'),
     CH165: one('CH165'), CH166: one('CH166'), CH167: one('CH167'), CH168: one('CH168'), CH169: one('CH169'),
     CH170: one('CH170'), CH171: words('CH171'), CH172: words('CH172'), CH173: one('CH173'), CH174: one('CH174'),
     CH175: one('CH175'), CH176: one('CH176'), CH177: one('CH177'), CH178: words('CH178'), CH179: one('CH179'),
@@ -868,8 +884,15 @@ async function open(o = {}) {
     const h = p.env.h;
     const { Outlet } = ref.routerModule;
     const context = { onReadStatus: (s) => { p.status.push(s); }, role: o.role === undefined ? 'owner' : o.role };
+    // firmware-safety-switch #3: o.safety wraps the outlet in ExplorerPage's safety context; with none, nothing loads.
+    const safety = o.safety === undefined ? null : loadSafety(p.env);
     // The stand-in for ExplorerPage: the gate is story tapestry-explorer-read #1's; this passes the role and holds the toast.
-    function ExplorerShell() { return h(ToastProvider, null, h(Outlet, { context })); }
+    function ExplorerShell() {
+      if (!safety) return h(ToastProvider, null, h(Outlet, { context }));
+      const [value, setValue] = ref.React.useState(() => ({ ...safety.DEFAULT_SAFETY, ...o.safety }));
+      p.setSafety = (next) => setValue({ ...safety.DEFAULT_SAFETY, ...next });
+      return h(ToastProvider, null, h(safety.Context.Provider, { value }, h(Outlet, { context })));
+    }
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
     await calm(p);
@@ -878,6 +901,17 @@ async function open(o = {}) {
     p.restore();
     throw err;
   }
+}
+/** FirmwareSafetyContext.jsx's context and default, for a case that passes a safety value (plan, "Names this plan fixes"). */
+function loadSafety(env) {
+  assert(fs.existsSync(SAFETY_CONTEXT), `ui/src/pages/explorer/FirmwareSafetyContext.jsx does not exist yet, so the stand-in for ExplorerPage cannot hold a safety value (${SAFETY_ADR} § 1)`);
+  let mod;
+  try { mod = env.load(SAFETY_CONTEXT); } catch (err) { throw new Error(`ui/src/pages/explorer/FirmwareSafetyContext.jsx did not load in the render harness, so the stand-in for ExplorerPage cannot hold a safety value (${SAFETY_ADR} § 1): ${firstLine(err.message)}`); }
+  const Context = mod && mod.FirmwareSafetyContext;
+  const DEFAULT_SAFETY = mod && mod.DEFAULT_SAFETY;
+  assert(Context && Context.Provider, `FirmwareSafetyContext.jsx exports FirmwareSafetyContext, the React context pages read (${SAFETY_ADR} § 1); got ${show(mod && Object.keys(mod))}`);
+  assert(DEFAULT_SAFETY && typeof DEFAULT_SAFETY === 'object', `FirmwareSafetyContext.jsx exports DEFAULT_SAFETY, the value with no provider (${SAFETY_ADR} § 1); got ${show(mod && Object.keys(mod))}`);
+  return { Context, DEFAULT_SAFETY };
 }
 async function calm(p) {
   await p.env.settle();
@@ -1236,6 +1270,10 @@ test('VP2: no values control for any other reader, on firmware\'s concept, on an
     await withPage({ at: conceptPath(k, 'properties') }, async (p) => {
       assert(propRows(p.env.tree).length, `VP2 (${k}): the table shows its rows`);
       if (none(p).length) wrong.push(`${k === 'tk-rel' ? 'firmware\'s concept' : 'another author\'s concept'}: none; got ${show(none(p).map(nameOf))}`);
+      // Firmware's concept, with safety on (the default value, locked), says why in CH335, in CH162's place
+      // (firmware-safety-switch #3, AC-9; ADR firmware-safety-switch/0003 § 3).
+      const ch335 = said(W().CH335, { concept: 'relationship type' });
+      if (k === 'tk-rel' && !flat(vtext(tableCard(p.env.tree) || p.env.tree)).includes(ch335)) wrong.push(`firmware's concept: CH335 under the caption, in CH162's place (${SAFETY_ADR} § 3): ${show(ch335)}; got the lines ${show(notesOf(p.env.tree))}`);
     });
   }
   const h = hold();
@@ -1247,7 +1285,7 @@ test('VP2: no values control for any other reader, on firmware\'s concept, on an
   await withPage({ answers: { facts: R500 } }, async (p) => {
     if (none(p).length) wrong.push('after describe-concept failed: none');
   });
-  assert(wrong.length === 0, `VP2 (story AC1; ADR 0016 Decision 6): ${wrong.join('; ')}`);
+  assert(wrong.length === 0, `VP2 (story AC1; ADR 0016 Decision 6; CH335: story firmware-safety-switch #3 AC-9): ${wrong.join('; ')}`);
 });
 
 // ── VP3 to VP5: the chooser card (criterion 2; Decision 7) ───────────────────────────────────────────────────────

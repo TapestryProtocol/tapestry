@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { WORDS, fill } from '@tapestry/explorerWords';
 import { descriptionOffer, formFields, notRequired } from '@tapestry/explorerChange';
+import { useFirmwareSafety } from './FirmwareSafetyContext';
 import { readAnswer } from './readAll';
 import { useToast } from './ToastContext';
 import useChange from './useChange';
@@ -18,6 +19,9 @@ import { useTrailLinks } from './useTrail';
  * (CH66 with "See the change", or CH68; "Close" named CH67), and raises `settled`, with `outcome` set. Refused, it holds
  * `failure` for the panel (CH69), and `gone` after a refusal by a rule, so the control goes for the form's life; it
  * raises `settled` too, with `outcome` null. A 401 or a 403 goes to onReadStatus.
+ *
+ * The concept's firmware fact counts only while the safety context reads `locked` (story firmware-safety-switch #3; ADR
+ * firmware-safety-switch/0003 § 3), so with safety off a concept that comes with the firmware gets the offer.
  *
  * → { data, model, author, going, gone, failure, fresh, settled, outcome, press, tryAgain, clearFailure }: `data` is
  * `fresh` or the answer given, which the form draws from.
@@ -39,6 +43,7 @@ export default function useDescriptionOffer({ concept, data, sectionKey, onReadS
   const [settled, setSettled] = useState(0);
   const [outcome, setOutcome] = useState(null);
   const change = useChange(UPDATE);
+  const { locked } = useFirmwareSafety();
   const toast = useToast();
   const { link } = useTrailLinks();
   const live = useRef(true);
@@ -65,7 +70,7 @@ export default function useDescriptionOffer({ concept, data, sectionKey, onReadS
     })();
   }, [needs, header]);
 
-  const model = current ? descriptionOffer({ entries, properties: current.properties, firmware: !!current.firmware, author, gone }) : null;
+  const model = current ? descriptionOffer({ entries, properties: current.properties, firmware: !!current.firmware, author, gone, locked }) : null;
   const property = model && model.show === 'offer' ? model.property : null;
   const conceptName = (concept && concept.name) || WORDS.X84;
 

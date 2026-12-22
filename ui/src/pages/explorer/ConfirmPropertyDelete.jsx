@@ -16,11 +16,16 @@ import useChange from './useChange';
  * While the delete goes, the button reads CH184 and both are disabled. Esc in the card keeps, as "Keep" does. removed or
  * already-gone, from the dry run or the delete, goes to onDone(outcome, data). A refusal stands in the card's place
  * under CH50's title (explorerChange.propertyFailure), where focus goes; Esc there keeps too.
+ *
+ * onPhase(phase, lock) tells PropertiesTable the card's phase as it changes: 'reading', 'confirm', 'deleting' or
+ * 'failed', with `lock` true for a firmware lock's refusal (story firmware-safety-switch #3, review round 2, finding 17;
+ * ADR firmware-safety-switch/0003 Amendment 2, items 1 and 2). It is told with the state it follows, not after a render,
+ * so the table never draws a render that pairs a control just gone with the card's old phase.
  */
 
 const REMOVE = '/api/tapestry/graph/remove-property';
 
-export default function ConfirmPropertyDelete({ property, propertyKey, concept, onDone, onKeep, onReadStatus, onReread }) {
+export default function ConfirmPropertyDelete({ property, propertyKey, concept, onDone, onKeep, onReadStatus, onReread, onPhase }) {
   const dry = useChange(REMOVE);
   const del = useChange(REMOVE);
   const [data, setData] = useState(null);
@@ -31,18 +36,22 @@ export default function ConfirmPropertyDelete({ property, propertyKey, concept, 
   const placeRef = useRef(null);
   const sending = del.sending;
   const titleId = useId();
+  const tell = (phase, lock = false) => { if (onPhase) onPhase(phase, lock); };
 
-  function answer(a) {
+  // `back` is the phase the card goes back to when the answer is a gate: still reading for the dry run, the confirm for
+  // the delete.
+  function answer(a, back = 'reading') {
     if (!a) return;
     if (a.kind === 'done') {
       const outcome = a.data && a.data.outcome;
-      if (outcome === 'would-remove') { setData(a.data); return; }
+      if (outcome === 'would-remove') { setData(a.data); tell('confirm'); return; }
       onDone(outcome === 'already-gone' ? 'already-gone' : 'removed', a.data);
       return;
     }
-    if (a.kind === 'gate') { onReadStatus(a.status); return; }
+    if (a.kind === 'gate') { tell(back); onReadStatus(a.status); return; }
     const f = propertyFailure(a, 'delete', { property, concept: concept.name }, WORDS);
     setFailure({ ...f, answer: a });
+    tell('failed', !!a.lock);
     if (f.reread) onReread();
   }
 
@@ -50,7 +59,7 @@ export default function ConfirmPropertyDelete({ property, propertyKey, concept, 
   useEffect(() => {
     let live = true;
     if (!asked.current) {
-      last.current = { change: dry, inputs: { property: propertyKey, dryRun: true } };
+      last.current = { deleting: false, inputs: { property: propertyKey, dryRun: true } };
       asked.current = dry.send(last.current.inputs);
     }
     asked.current.then((a) => { if (live) answer(a); });
@@ -59,10 +68,13 @@ export default function ConfirmPropertyDelete({ property, propertyKey, concept, 
   useEffect(() => { if (titleRef.current) titleRef.current.focus(); }, []);
   useEffect(() => { if (failure && placeRef.current) placeRef.current.focus(); }, [failure]);
 
-  async function send(change, inputs) {
-    last.current = { change, inputs };
+  // `deleting` says which call goes: the delete, or the dry run. A retry repeats it with this render's call, since
+  // useChange gives a new object each render (review round 5, finding 24).
+  async function send(deleting, inputs) {
+    last.current = { deleting, inputs };
     setFailure(null);
-    answer(await change.send(inputs));
+    tell(deleting ? 'deleting' : 'reading');
+    answer(await (deleting ? del : dry).send(inputs), deleting ? 'confirm' : 'reading');
   }
 
   const onKeyDown = (e) => {
@@ -79,7 +91,7 @@ export default function ConfirmPropertyDelete({ property, propertyKey, concept, 
           concept={concept.name}
           title={failure.title}
           sentence={failure.sentence ? boldWords(failure.sentence) : null}
-          onTryAgain={() => { if (last.current) send(last.current.change, last.current.inputs); }}
+          onTryAgain={() => { if (last.current) send(last.current.deleting, last.current.inputs); }}
         />
       </section>
     );
@@ -105,7 +117,7 @@ export default function ConfirmPropertyDelete({ property, propertyKey, concept, 
         <p className="body-small">{boldWords(line)}</p>
         <p className="body-small">{WORDS.CH58}</p>
         <div className="explorer-confirm-actions">
-          <Button type="button" disabled={sending} onClick={() => { send(del, { property: propertyKey }); }}>
+          <Button type="button" disabled={sending} onClick={() => { send(true, { property: propertyKey }); }}>
             {sending ? fill(WORDS.CH184, { property }) : fill(WORDS.CH59, { name: property })}
           </Button>
           <button type="button" className="explorer-text-control body-small" disabled={sending} onClick={onKeep}>{fill(WORDS.CH60, { name: property })}</button>

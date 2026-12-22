@@ -3,10 +3,12 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords } from '@tapestry/explorerConcept';
 import { canChange, setBlockedLines, setChoices, setDeleteRows, setOutcome, setPlaces, strayRows } from '@tapestry/explorerChange';
+import { LOCK_CODES } from '@tapestry/explorerSafety';
 import { Card } from './ds/Card';
 import ConfirmDelete, { DeleteControl } from './ConfirmDelete';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
+import { useSafetyFollow } from './FirmwareSafetyContext';
 import MoreList from './MoreList';
 import NewSetForm from './NewSetForm';
 import Parts from './Parts';
@@ -37,6 +39,12 @@ import useTableView from './useTableView';
  * its own under the row; the second sends delete-set's dry run and opens the confirm (ConfirmDelete) there. One row card
  * stands at a time. A set an unlink left in no set keeps its row (explorerChange.strayRows) until it is deleted or put in
  * a set again. Each change reads the tab again, keeping what is open; a delete moves focus to the head row.
+ *
+ * A change of firmware safety (story firmware-safety-switch #3; ADR firmware-safety-switch/0003 § 4) reads
+ * list-set-links again and forgets the set links a firmware lock refused (`refusedLinks`), so their take-outs come back
+ * when the new read allows them; a peer's refusal stays for the visit. A delete card whose control goes closes, unless
+ * its delete is out, it shows a lock refusal, or it shows the panel a delete's answer brought once the control had gone
+ * (Amendment 2). A card is kept for one send (item 5).
  */
 
 const LIST = '/api/tapestry/graph/list-sets';
@@ -78,6 +86,7 @@ export default function SetsTable() {
   // ── what is open, and where focus goes next ──
   const [formOpen, setFormOpen] = useState(false);
   const [open, setOpen] = useState(CLOSED);
+  // Each set's refused links this visit, { parent, code } by the set's key.
   const [refusedLinks, setRefusedLinks] = useState({});
   const head = useRef(null);
   const newControl = useRef(null);
@@ -103,9 +112,14 @@ export default function SetsTable() {
     }
   });
   const refresh = useCallback(() => { read.refresh(); setLinks.refresh(); }, [read.refresh, setLinks.refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  useSafetyFollow(() => {
+    setLinks.refresh();
+    setRefusedLinks((m) => Object.fromEntries(Object.entries(m).map(([k, list]) => [k, list.filter((r) => !LOCK_CODES.includes(r.code))])));
+  });
 
   // ── delete: the dry run, the confirm and the delete (Decision 9) ──
-  const dry = useChange(DELETE);
+  // A CH111 press clears the toast itself (runDry), so its dry run, which may go later, leaves the toast as it is.
+  const dry = useChange(DELETE, { keepToast: true });
   const del = useChange(DELETE);
   const [phase, setPhase] = useState('reading');
   const [outcome, setOutcomeState] = useState(null);
@@ -113,6 +127,11 @@ export default function SetsTable() {
   const run = useRef(0);
   const last = useRef(null);
   const dryOut = useRef(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const known = useMemo(() => [{ tapestryKey: concept.key, name }], [concept.key, name]);
   const closeCard = () => { run.current += 1; setOpen(CLOSED); setOutcomeState(null); setPhase('reading'); };
   const deleted = (row, o) => {
@@ -138,16 +157,28 @@ export default function SetsTable() {
     setPhase('failed');
     setFocus('place');
   };
+  // The key of the card kept past its control, else null (ADR firmware-safety-switch/0003 Amendment 2). A card is kept
+  // for one send (item 5): a new card, or a new send from it, starts unkept, unless the send goes while the control is
+  // gone, when it is kept for that send (review round 5, findings 22 and 23).
+  const kept = useRef(null);
+  const sendFor = (row) => {
+    const place = placeOf(row);
+    kept.current = place && place.remove ? null : row.tapestryKey;
+  };
   // useChange answers null to a send made while its call is out, so a dry run waits for the one already out (another
-  // row's, whose answer is then dropped) before it sends its own, as useDeleteWord's dryOut does.
+  // row's, whose answer is then dropped) before it sends its own, as useConfirmDelete's does. It sends nothing once the
+  // tab has gone, and the press takes the toast away as it is pressed, so one shown while it waited stays (story
+  // firmware-safety-switch #3, review round 12, findings 35 and 37).
   const runDry = async (row) => {
     run.current += 1;
     const mine = run.current;
+    sendFor(row);
     last.current = 'dry';
+    toast.clear();
     setPhase('reading');
     setOutcomeState(null);
     while (dryOut.current) await dryOut.current; // eslint-disable-line no-await-in-loop
-    if (mine !== run.current) return;
+    if (mine !== run.current || !mounted.current) return;
     const out = dry.send({ set: row.tapestryKey, dryRun: true });
     dryOut.current = out;
     out.then(() => { if (dryOut.current === out) dryOut.current = null; });
@@ -157,6 +188,7 @@ export default function SetsTable() {
     if (del.sending) return;
     run.current += 1;
     const mine = run.current;
+    sendFor(row);
     last.current = 'delete';
     setPhase('sending');
     settle(row, await del.send({ set: row.tapestryKey }), mine);
@@ -164,7 +196,9 @@ export default function SetsTable() {
   const keep = (row) => {
     if (phase === 'sending') return;
     closeCard();
-    setFocus(`delete:${row.tapestryKey}`);
+    // A card kept past its control (below) puts focus on the head row when the control is not drawn.
+    const place = placeOf(row);
+    setFocus(place && place.remove ? `delete:${row.tapestryKey}` : 'head');
   };
   const startDelete = (row) => {
     if (open.kind === 'delete' && open.key === row.tapestryKey) { keep(row); return; }
@@ -172,6 +206,23 @@ export default function SetsTable() {
     setFocus('title');
     runDry(row);
   };
+  // When its control goes (ADR firmware-safety-switch/0003 Amendment 2), a delete card whose delete is out stays, and
+  // the answer decides; one that shows a lock refusal stays; a card kept so stays until it closes. Any other closes, so
+  // the control coming back opens no card.
+  const removable = open.kind === 'delete' && !!(places && places[open.key] && places[open.key].remove);
+  const keeps = phase === 'sending' || (phase === 'failed' && !!outcome && !!outcome.lock);
+  useEffect(() => {
+    if (open.kind !== 'delete') { kept.current = null; return; }
+    if (removable) {
+      // The control is back: a delete still out is no longer held, so an answer met while the control is drawn follows
+      // item 3. A panel a held delete's answer brought stays kept until Esc (item 2; review round 4, nit 20).
+      if (phase === 'sending' && kept.current === open.key) kept.current = null;
+      return;
+    }
+    if (kept.current === open.key) return;
+    if (keeps) kept.current = open.key;
+    else closeCard();
+  }, [open.kind, open.key, removable]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleWhere = (row) => {
     if (open.kind === 'where' && open.key === row.tapestryKey) {
       closeCard();
@@ -185,7 +236,7 @@ export default function SetsTable() {
     const facts = (drawn.links || []).find((l) => l.tapestryKey === row.tapestryKey) || null;
     setStrays((s) => [...s.filter((x) => x.row.tapestryKey !== row.tapestryKey), { row, link: facts, parent }]);
   };
-  const refusedLink = (row, parent) => setRefusedLinks((m) => ({ ...m, [row.tapestryKey]: [...(m[row.tapestryKey] || []), parent] }));
+  const refusedLink = (row, parent, code) => setRefusedLinks((m) => ({ ...m, [row.tapestryKey]: [...(m[row.tapestryKey] || []), { parent, code }] }));
 
   // ── the new set's form (Decision 5) ──
   const closeForm = () => { setFormOpen(false); setFocus('new'); };
@@ -287,7 +338,7 @@ export default function SetsTable() {
           row={row}
           name={shown}
           outOf={place.outOf}
-          refused={refusedLinks[row.tapestryKey] || []}
+          refused={(refusedLinks[row.tapestryKey] || []).map((r) => r.parent)}
           choices={choices}
           childCount={drawn.rows.filter((r) => Array.isArray(r.inside) && r.inside.some((h) => h.tapestryKey === row.tapestryKey)).length}
           concept={concept}
@@ -296,13 +347,13 @@ export default function SetsTable() {
           deleteShown={place.remove}
           onChanged={refresh}
           onLeft={(parent) => leftNoSet(row, parent)}
-          onRefusedLink={(parent) => refusedLink(row, parent)}
+          onRefusedLink={(parent, code) => refusedLink(row, parent, code)}
           onDelete={() => startDelete(row)}
           onReadStatus={onReadStatus}
         />
       );
     }
-    if (open.kind === 'delete' && place.remove) {
+    if (open.kind === 'delete' && (place.remove || keeps || kept.current === open.key)) {
       return (
         <tr key={`delete-${row.tapestryKey}`} className="explorer-set-confirm-row">
           <td colSpan={colSpan}>
