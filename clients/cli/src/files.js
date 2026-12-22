@@ -15,6 +15,11 @@
  *     temp file beside the target, verifies exact byte count against declared `Content-Length` and stream completeness, and only then places into the target (never overwriting unless
  *     `overwrite` is true, and never leaving a partial file or leftover temp file on failure, or when SIGINT or SIGTERM
  *     stops the process mid-download).
+ *   - An upload from a regular file sends exactly as many bytes as it held when checked, its `Content-Length`. The last chunk of
+ *     them waits until the file's read finds its end there, so the instance holds a whole body only once the CLI knows
+ *     the file still ends where it was checked. A file that grows before then fails (exit 3) with that chunk unsent,
+ *     and one that shrinks fails at its end; either way the instance never holds the whole body (story
+ *     test-suite-hermeticity #9).
  *   - An upload's write-side EPIPE/ECONNRESET waits for 'response' or 'close', so a refusal already parsed is kept. The
  *     instance drains up to 8 MiB and 2 seconds of a refused body before closing (ADR 0131) so refusals within that
  *     bound arrive cleanly; when a transfer is cut off past that bound or dropped mid-upload before the refusal is
@@ -241,7 +246,10 @@ function sendFile(origin, method, route, { open, contentType, contentLength = nu
     let reqErr = null;
     let source = null;
     let counter = null;
-    let bytesSent = 0;
+    let bytesRead = 0;
+    // The chunk that completes a regular file's checked size, held until the file's read finds its end there.
+    let held = null;
+    const bytesSent = () => bytesRead - (held ? held.length : 0);
 
     const stopUpload = () => {
       if (source && !source.destroyed) { try { source.destroy(); } catch { /* best effort */ } }
@@ -277,7 +285,7 @@ function sendFile(origin, method, route, { open, contentType, contentLength = nu
         rejectOnce(new Failed(`Couldn't reach ${origin}: ${code}.`));
       } else if (reqErr && CLOSED_WHILE_SENDING_CODES.has(reqErr.code)) {
         const next = checks ? `Run \`${checks}\` for the checks it makes, or send it again.` : 'Send it again.';
-        rejectOnce(new Failed(`${what} on ${origin}: the instance closed the connection while the file was being sent (${code}, after ${commas(bytesSent)} bytes), so it probably refused the file; its answer, if it gave one, was lost. ${next}`));
+        rejectOnce(new Failed(`${what} on ${origin}: the instance closed the connection while the file was being sent (${code}, after ${commas(bytesSent())} bytes), so it probably refused the file; its answer, if it gave one, was lost. ${next}`));
       } else {
         rejectOnce(new Failed(`${what} on ${origin} failed before the instance answered: ${code}.`));
       }
@@ -310,7 +318,7 @@ function sendFile(origin, method, route, { open, contentType, contentLength = nu
           return;
         }
         const text = await readResponseText(res, origin, what, MAX_JSON_RESPONSE_BYTES, timer);
-        const reportedBytes = typeof contentLength === 'number' ? contentLength : bytesSent;
+        const reportedBytes = typeof contentLength === 'number' ? contentLength : bytesSent();
         resolveOnce(parseJsonBody(origin, what, res.statusCode, text, cookiesOf(res), reportedBytes));
       } catch (e) {
         rejectOnce(e);
@@ -331,25 +339,35 @@ function sendFile(origin, method, route, { open, contentType, contentLength = nu
         if (gotResponse || settled || timedOut) { cb(); return; }
         const chunk = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
         if (!chunk.length) { cb(); return; }
-        bytesSent += chunk.length;
-        if (typeof contentLength === 'number' && bytesSent > contentLength) {
+        bytesRead += chunk.length;
+        if (typeof contentLength === 'number' && bytesRead > contentLength) {
           cb(new Failed(`${label} changed size while uploading (read more than the ${commas(contentLength)} bytes it held when checked).`));
           return;
         }
-        if (typeof maxBytes === 'number' && bytesSent > maxBytes) {
+        if (typeof maxBytes === 'number' && bytesRead > maxBytes) {
           cb(new Usage(`${label} holds more than ${commas(maxBytes)} bytes, the most this operation takes.`));
           return;
         }
         timer.bump();
+        // Sending this chunk would give the instance a whole body. Hold it until the read finds the file's end here:
+        // a file that grew meanwhile fails above with it unsent (story test-suite-hermeticity #9).
+        if (typeof contentLength === 'number' && bytesRead === contentLength) {
+          held = chunk;
+          cb();
+          return;
+        }
         cb(null, chunk);
       },
       flush(cb) {
-        if (!gotResponse && !settled && !timedOut && typeof contentLength === 'number' && bytesSent !== contentLength) {
-          cb(new Failed(`${label} changed size while uploading (sent ${commas(bytesSent)} of ${commas(contentLength)} bytes).`));
+        if (!gotResponse && !settled && !timedOut && typeof contentLength === 'number' && bytesRead !== contentLength) {
+          cb(new Failed(`${label} changed size while uploading (sent ${commas(bytesSent())} of ${commas(contentLength)} bytes).`));
           return;
         }
         timer.bump();
-        cb();
+        // The file ends where it was checked: send its last chunk.
+        const last = held;
+        held = null;
+        cb(null, last);
       },
     });
 
