@@ -278,7 +278,7 @@ Test Design found that CH444, CH445 and CH447 need a concept's name that no refu
 - `explorerChange.answerOf` already keeps `other` for any code, so the Explorer side reads it with no change to `explorerChange.js`. `refusalPanel` fills CH444's and CH445's `{other}`, and CH447's `{concept}`, from `outcome.other.name`.
 - A third departure from the story's "four operations that already exist": two operation files gain one refusal field each. Neither is in A12.15.d's plan.
 
-### Amendment 2 — What review round 1's fixes changed (the layout chosen by David at review round 2, 2026-12-21; the rest for him to ratify at the next gate)
+### Amendment 2 — What review round 1's fixes changed (the layout chosen by David at review round 2; its first five changes ratified by David, 2026-12-21, as relayed by the session coordinating the epic; the sixth, on focus, not yet ratified)
 
 Review round 1's fixes changed six things this ADR had not decided. Review round 2 asked that they be recorded here (`engineering-team/reviews/concept-sets-workspace/4-sets-workspace-changes.md`, round 2, Blocking 1). For the layout, David chose to keep the growing card over the form scrolling in the tree's box.
 
