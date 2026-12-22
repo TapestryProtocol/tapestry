@@ -5,15 +5,25 @@
  * warp's sha256 and the wefts beneath it in the header. Fibercode's own reader and weaver do the reading and the weaving
  * (./fibercode/js/, vendored); they are ES modules, so what uses them here is async.
  *
- *   await read(text)                { weft: null or { name, version, warp, beneath: [[name, least version]] },
- *                                   nodes: Map number → contents, triples: [[a, b, c]] }, or FibercodeError
+ *   await read(text)                { weft: null or { name, version, warp, beneath: [[name, least version]], retired: [a node's
+ *                                   number, or a triple], text: its text file's sha256 or null }, nodes: Map number →
+ *                                   contents, triples: [[a, b, c]] }, or FibercodeError. What is retired is in nodes and
+ *                                   triples too: a version keeps every line of the one before
  *   write(nodes, triples, weft)     the file's text
  *   sha256(text)                    its hash, in lower-case hex
  *   await weave(warpText, weftTexts)  the whole concept graph: { nodes: [{ key, contents, weft }], triples: [{ a, b, c, weft }] },
  *                                   weft the name of the file that says it, or null for the warp. A warp node's key is its
- *                                   number as text, "99004"; a weft node's is its weft's name and its number, "nostr#200000"
+ *                                   number as text, "99004"; a weft node's is its weft's name and its number, "nostr#200000".
+ *                                   What a weft marks retired is left out, but for a retired node another weft still names
+ *   retiredOf(read)                 what a weft, read, marks retired: { nodes: Set of numbers, triples: Set of "a b c" }
+ *   absent(read, has)               the lines a version keeps for what a graph no longer holds: its retired nodes that
+ *                                   has(number) denies, the triples that name them, and its retired triples → { nodes, triples }
  *   compat(old, next)               why `next`, read, isn't an append-only successor of `old`, in words; [] when it is.
  *                                   tools/fibercode.py's compat
+ *   await readText(text)            a weft's text file, its descriptions and schemas: { name, nodes: Map number → contents,
+ *                                   triples: [[[a, b, c], contents]] }, or FibercodeError
+ *   await checkText(weftText, text) why `text` isn't the text file the weft names, in words; [] when it is
+ *   splitBody(text)                 a .weft with its text file after it, as load-weft's body: { text, textFile or null }
  *   isDraft(read)                   whether a weft, read, is meaning, nostr or app from before json, wot and neo4j were split off
  *   await load()                    the files the app carries, each checked against its recorded sha256:
  *                                   { warp: { text, sha256, … }, wefts: [the same], … what weave gives }
@@ -56,6 +66,14 @@ const sha256 = (text) => crypto.createHash('sha256').update(text, 'utf8').digest
 async function read(text) {
   return (await reader()).readAny(text);
 }
+const readText = async (text) => (await reader()).readText(text);
+const checkText = async (weftText, text) => (await reader()).checkText(weftText, text);
+
+/** No line of a weft begins as a text file's first does, and no line break is inside one, so the header parts the two. */
+function splitBody(body) {
+  const at = body.indexOf('\nfibercode-text ');
+  return at < 0 ? { text: body, textFile: null } : { text: body.slice(0, at + 1), textFile: body.slice(at + 1) };
+}
 
 /** RFC 8785 for what a node may hold: sorted keys, no white space, no number but an integer. */
 function canon(v) {
@@ -68,10 +86,22 @@ const byNumber = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 /** Fibercode's JavaScript has no writer yet, so this is the app's: tools/fibercode.py's write. */
 function write(nodes, triples, weft = null) {
   const lines = [HEADER];
-  if (weft) lines.push(`weft ${weft.name} ${weft.version}`, `warp ${weft.warp}`, ...weft.beneath.map(([name, least]) => `on ${name} ${least}`));
+  if (weft) lines.push(`weft ${weft.name} ${weft.version}`, `warp ${weft.warp}`, ...weft.beneath.map(([name, least]) => `on ${name} ${least}`), ...(weft.text ? [`text ${weft.text}`] : []));
   for (const n of [...nodes.keys()].sort((a, b) => a - b)) lines.push(`n ${n} ${canon(nodes.get(n))}`);
   const said = new Set([...triples].sort(byNumber).map((t) => `t ${t.join(' ')}`));
-  return `${[...lines, ...said].join('\n')}\n`;
+  const marks = ((weft && weft.retired) || []).map((x) => `r ${[x].flat().join(' ')}`);
+  return `${[...lines, ...said, ...marks].join('\n')}\n`;
+}
+
+function retiredOf({ weft }) {
+  const marks = (weft && weft.retired) || [];
+  return { nodes: new Set(marks.filter((x) => !Array.isArray(x))), triples: new Set(marks.filter(Array.isArray).map((t) => t.join(' '))) };
+}
+
+function absent(file, has) {
+  const out = retiredOf(file);
+  const nodes = new Map([...out.nodes].filter((n) => !has(n)).map((n) => [n, file.nodes.get(n)]));
+  return { nodes, triples: file.triples.filter((t) => out.triples.has(t.join(' ')) || t.some((n) => nodes.has(n))) };
 }
 
 async function weave(warpText, weftTexts) {
@@ -89,9 +119,12 @@ async function weave(warpText, weftTexts) {
   };
   const triples = [];
   const said = new Set();
-  const add = (list, keyOf, weft) => {
+  const there = new Set(nodes.map((n) => n.key));
+  const add = (list, keyOf, weft, retired = new Set()) => {
     for (const t of list) {
+      if (retired.has(t.join(' '))) continue;
       const [a, b, c] = t.map(keyOf);
+      if (![a, b, c].every((k) => there.has(k))) continue; // it names a retired node that was left out
       const text = `${a} ${b} ${c}`;
       if (!said.has(text)) triples.push({ a, b, c, weft });
       said.add(text);
@@ -100,7 +133,7 @@ async function weave(warpText, weftTexts) {
   add((await read(warpText)).triples, String, null);
   for (const [name, f] of files) {
     const keys = keysFor(name);
-    add(f.triples, (n) => (n < WEFT_FIRST ? String(n) : keys.get(n)), name);
+    add(f.triples, (n) => (n < WEFT_FIRST ? String(n) : keys.get(n)), name, retiredOf(f).triples);
   }
   if (triples.length !== whole.triples.length) throw new Error(`the weave holds ${whole.triples.length} triples, and its files ${triples.length}`);
   return { nodes, triples };
@@ -143,4 +176,4 @@ async function load() {
   return { warp, wefts, ...(await weave(warp.text, wefts.map((w) => w.text))) };
 }
 
-module.exports = { DIR, WARP, WEFTS, WEFT_FIRST, SPLIT_OFF, read, write, sha256, weave, compat, isDraft, load, isFibercodeError };
+module.exports = { DIR, WARP, WEFTS, WEFT_FIRST, SPLIT_OFF, read, readText, checkText, splitBody, write, sha256, weave, retiredOf, absent, compat, isDraft, load, isFibercodeError };

@@ -242,7 +242,7 @@ function formFields(properties, schema, sectionKey) {
   const out = [];
   for (const prop of Array.isArray(properties) ? properties : []) {
     if (!prop || typeof prop.name !== 'string' || !Array.isArray(prop.path) || prop.path.length !== 1) continue;
-    if (FROM_NAME.includes(prop.name)) continue;
+    if (FROM_NAME.includes(prop.name) || prop.retired) continue; // retired: kept for what has it, not offered anew
     const fieldSchema = isObject(fieldSchemas[prop.name]) ? fieldSchemas[prop.name] : {};
     const input = inputOf(prop, fieldSchema);
     if (!input) continue;

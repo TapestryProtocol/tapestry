@@ -3,13 +3,14 @@
  * The first install, step by step: what lifecycle setup-status and install-setup share.
  *
  *   sources()              where the files are, from the environment: { warp: url or null, wefts: [{ name, url }], packs:
- *                          [the same] }. A list's entries are in the order they are loaded
+ *                          [the same], texts: [the same] }. A list's entries are in the order they are loaded
  *   current()              the install running in this process, or the last one: { step, pack, phase, percent, running,
  *                          error, code, startedAt, finishedAt }, or null. A restart forgets it: what is installed is read
  *                          from the graph
  *   install({ step, pack, caller })  runs one step to its end → { step, pack, installed: [weft names], nodes, triples }
- *   installWefts(files, caller, load)  its wefts: every file downloaded and judged, then each given to load
+ *   installWefts(files, texts, caller, load)  its wefts: every file and its text file downloaded and judged, then each given to load
  *   missing(list, loaded)  the entries of a list whose weft isn't in the graph
+ *   textUrl(file, texts)   the address of a weft's text file
  *   leftOut(list)          the wefts the app carries that a foundation of several files names no file for, which the
  *                          server's log tells: it is installed all the same, since a graph may do without some. None
  *                          for a list that names none of them, which is taken as one combined file
@@ -20,6 +21,11 @@
  *   TAPESTRY_SETUP_WEFTS   the bottom layers, as name=address, separated by commas, each after those it sits on. One
  *                          entry when they are one file, several when they are several
  *   TAPESTRY_SETUP_PACKS   the optional knowledge packs, written the same way
+ *   TAPESTRY_SETUP_TEXTS   where the text file of a weft is, its descriptions and schemas, written the same way. Only for one
+ *                          that isn't beside its weft: by itself, https://host/dogs.weft?x has it at https://host/dogs.text?x
+ *
+ * A weft names its text file by hash in its header, so whether there is one to fetch is read from the weft. The two are
+ * loaded together, and load-weft refuses a text file that isn't the one named.
  *
  * No address is ever in an answer, an error or the server's log, since one may be unlisted: a failed download says which
  * file by its name. The warp must be the one this app is built for (firmware/v2/fibercode.js holds its sha256). So
@@ -59,10 +65,18 @@ function listOf(variable) {
 
 function sources() {
   const warp = String(process.env.TAPESTRY_SETUP_WARP || '').trim();
-  return { warp: /^https?:\/\//.test(warp) ? warp : null, wefts: listOf('TAPESTRY_SETUP_WEFTS'), packs: listOf('TAPESTRY_SETUP_PACKS') };
+  return { warp: /^https?:\/\//.test(warp) ? warp : null, wefts: listOf('TAPESTRY_SETUP_WEFTS'), packs: listOf('TAPESTRY_SETUP_PACKS'), texts: listOf('TAPESTRY_SETUP_TEXTS') };
 }
 
 const missing = (list, loaded) => list.filter((f) => !loaded.some((w) => w.name === f.name));
+
+function textUrl({ name, url }, texts) {
+  const told = texts.find((t) => t.name === name);
+  if (told) return told.url;
+  const at = new URL(url);
+  at.pathname = `${at.pathname.replace(/\.weft$/, '')}.text`;
+  return at.href;
+}
 
 function leftOut(list) {
   const names = require('../../../firmware/v2/fibercode').WEFTS.map((w) => require('path').basename(w.file, '.weft'));
@@ -138,15 +152,16 @@ async function installWarp(url, caller) {
   return { installed: [], nodes: target.nodes.length, triples: target.links.length };
 }
 
-/** One file into the graph: lifecycle load-weft, as the caller. */
-const loadOne = (text, { caller, onStep }) => require('./load-weft').run({}, { caller, body: [Buffer.from(text)], onStep });
+/** One file into the graph, its text file after it: lifecycle load-weft, as the caller. */
+const loadOne = (body, { caller, onStep }) => require('./load-weft').run({}, { caller, body: [Buffer.from(body)], onStep });
 
-async function installWefts(files, caller, load = loadOne) {
+async function installWefts(files, texts, caller, load = loadOne) {
   const fibercode = require('../../../firmware/v2/fibercode');
-  const texts = await downloadAll(files);
+  const wefts = await downloadAll(files);
   const { wefts: carried } = await fibercode.load();
   const sizes = [];
-  for (const [i, text] of texts.entries()) {
+  const bodies = [];
+  for (const [i, text] of wefts.entries()) {
     let read;
     try { read = await fibercode.read(text); } catch (err) {
       if (!(await fibercode.isFibercodeError(err))) throw err;
@@ -159,14 +174,17 @@ async function installWefts(files, caller, load = loadOne) {
       console.error(`[setup] ${files[i].name} ${read.weft.version} has sha256 ${fibercode.sha256(text)}, and this app carries ${ours.weft.version} as ${ours.sha256}`);
       throw refusal(WRONG_FILE.code, `The ${files[i].name} file says it is version ${read.weft.version}, and isn't the ${files[i].name} ${ours.weft.version} this app is built for. A changed one takes a higher version. Nothing was installed.`);
     }
+    const told = read.weft.text ? await download({ name: `${files[i].name} text`, url: textUrl(files[i], texts) }, () => {}) : '';
+    if (told && fibercode.sha256(told) !== read.weft.text) throw refusal(WRONG_FILE.code, `The text file for ${files[i].name} isn't the one its weft names: it was changed, or is another version's. Nothing was installed.`);
+    bodies.push(text + told);
     sizes.push(read.nodes.size + 20); // a small weft's check and write take a while too
   }
   const whole = sizes.reduce((sum, n) => sum + n, 0);
   const out = { installed: [], nodes: 0, triples: 0 };
   let from = DOWNLOADED;
-  for (const [i, text] of texts.entries()) {
+  for (const [i, body] of bodies.entries()) {
     const to = from + ((100 - DOWNLOADED) * sizes[i]) / whole;
-    const got = await load(text, { caller, onStep: stepOf(from, to) });
+    const got = await load(body, { caller, onStep: stepOf(from, to) });
     out.installed.push(got.weft.name);
     out.nodes += got.nodes;
     out.triples += got.triples;
@@ -191,11 +209,11 @@ async function start({ step, pack, caller }) {
   const lacking = leftOut(from.wefts);
   if (step === 'foundation' && lacking.length) console.warn(`[setup] TAPESTRY_SETUP_WEFTS names no ${lacking.join(', ')}: the foundation is installed without ${lacking.length === 1 ? 'it' : 'them'}`);
   const base = missing(from.wefts, loaded);
-  if (step === 'foundation') return installWefts(base, caller);
+  if (step === 'foundation') return installWefts(base, from.texts, caller);
   if (base.length) throw refusal(OUT_OF_ORDER.code, 'Install the foundation first. Nothing was installed.');
   const wanted = from.packs.find((p) => p.name === pack);
   if (!wanted) throw refusal(UNKNOWN_PACK.code, `This instance has no knowledge pack named ${pack || 'nothing'}. Nothing was installed.`);
-  return installWefts(missing([wanted], loaded), caller);
+  return installWefts(missing([wanted], loaded), from.texts, caller);
 }
 
 async function install({ step, pack = null, caller }) {
@@ -216,4 +234,4 @@ async function install({ step, pack = null, caller }) {
   }
 }
 
-module.exports = { REFUSALS, sources, missing, leftOut, current, install, installWefts };
+module.exports = { REFUSALS, sources, textUrl, missing, leftOut, current, install, installWefts };

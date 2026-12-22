@@ -5,19 +5,26 @@
  *
  *   write(tx, target, { sums, at })   every node with its tags, then every link; throws when a count is off. sums is a Map
  *                                     from a weft's name, or null for the warp, to its file's sha256
+ *   retire(tx, { marks, links, sums })  what the loaded wefts no longer hold: marks, a Map from the key of each node a loaded weft
+ *                                     marks retired to that weft and its version ("dogs 2"), is what `retired` comes to
+ *                                     hold on the nodes there, unless an older version retired one, and on no other; links, [{ from, type, to }] by key, are taken out
+ *                                     where a file with one of sums wrote them; throws when a count is off
+ *   refresh(tx, changes)              what a newer version says of nodes here already (_renew.js's changes), written
  *   readFiles(read)                   the files, the warp first: [{ weft, nodes: Map number → contents, triples, marks }],
  *                                     weft null or its header, marks the sum of the version loaded last, or the warp's
  *                                     nodes' sums; null with no warp there
  *   recordWeft(tx, weft, entry)       the change entry of a weft's load, which keeps the file: { name, version, sha256, text,
- *                                     nodes, was, change }, was the version before it or null, change 'weft-loaded' unless given; entry { at,
+ *                                     textFile (its text file, or null), nodes, was, change, more }, was the version before it or null, change 'weft-loaded' unless given,
+ *                                     more the changes beside it, such as what was retired; entry { at,
  *                                     caller, operation }. export-local keeps each version of local the same way
  *   loadedWefts(read)                 each weft loaded, at its latest version, in the order first loaded: [{ name,
- *                                     version, sha256, text, at }]
+ *                                     version, sha256, text, textFile, at }]
  *   recordTapestry(tx, t, entry)     the change entry of a tapestry's export, which keeps its file: t as recordWeft's, and
  *                                     tapestry, its node's key. No weft is loaded by it: its nodes are local's
  *   tapestryWefts(read)               Map(a tapestry's key → its last export: { tapestry, name, version, sha256, text, at })
  *   warpOf(read)                      the sha256 of the warp the graph was seeded from, or null
- *   countByWeft(read)                 Map(weft's name, or null for the warp → how many of its nodes the graph holds)
+ *   countByWeft(read, { retired })    Map(weft's name, or null for the warp → how many of its nodes the graph holds), with
+ *                                     retired only those marked so
  *   fileNow(read, name, loaded)       one file as the graph holds it now, the warp's for a null name: { nodes, triples,
  *                                     leftOut }, with the links made here since it was loaded (lifecycle export-weft)
  *   linksOf(read, name, loaded)       that file's links, each as its three keys, or local's: { links, leftOut, nameless }
@@ -26,9 +33,11 @@
  *
  * Each node and link written from a file is marked with the file's sha256: `warp` for the warp's, and `weft` for a weft's.
  * A node the file gives no name has no `name` property, so the file comes back as it was; its tapestryValue is what the
- * app calls it (nameOf). The `warp` mark is how the app tells firmware from the instance's own (src/lib/installedFirmware.js), and both are how
+ * app calls it (nameOf). A node a later version of its weft retires stays, with everything that links to it, and says so in
+ * `retired`; an export puts back the lines a version keeps for what the graph doesn't hold (fibercode.js's absent).
+ * The `warp` mark is how the app tells firmware from the instance's own (src/lib/installedFirmware.js), and both are how
  * export-warp finds what came from a file. A later version of a weft marks only what it added. The files themselves are
- * on the change entries of their loads, as weftName, weftVersion, weftSha256 and weftText: a new weft is woven with them.
+ * on the change entries of their loads, as weftName, weftVersion, weftSha256, weftText and weftTextFile: a new weft is woven with them.
  */
 
 const { CONTENTS, nameOf } = require('../../../firmware/v2/target');
@@ -87,23 +96,46 @@ async function write(tx, target, { sums, at }) {
   }
 }
 
+async function retire(tx, { marks, links = [], sums = [] }) {
+  await tx.run('MATCH (n:TapestryNode) WHERE n.retired IS NOT NULL AND NOT n.tapestryKey IN $keys REMOVE n.retired', { keys: [...marks.keys()] });
+  await tx.run('UNWIND $marks AS m MATCH (n:TapestryNode {tapestryKey: m.key}) SET n.retired = coalesce(n.retired, m.by)', { marks: [...marks].map(([key, by]) => ({ key, by })) });
+  for (const l of links) {
+    const { rows } = await tx.run(
+      `MATCH (a:TapestryNode {tapestryKey: $from})-[r:${plain(l.type)}]->(b:TapestryNode {tapestryKey: $to})
+       WHERE r.weft IN $sums
+       DELETE r RETURN count(r) AS n`, { from: l.from, to: l.to, sums },
+    );
+    if (!rows.length || Number(rows[0].n) < 1) throw new Error(`the retired link ${l.from} ${l.type} ${l.to} was not there to take out`);
+  }
+}
+
+async function refresh(tx, changes) {
+  const rows = changes.flatMap((c) => c.set);
+  const written = await require('../graph/_fields').writeCopies(tx, rows);
+  if (written !== rows.length) throw new Error(`the new version changed ${written} of ${rows.length} nodes and tags`);
+  const E = require('../graph/_eventless');
+  for (const c of changes) if (c.add.length) await E.addTags(tx, c.key, E.tagRows(c.uuid, c.add, c.tags));
+  const gone = changes.flatMap((c) => c.remove);
+  if (gone.length) await tx.run('MATCH (t:NostrEventTag:TapestryNode) WHERE t.tapestryKey IN $gone DETACH DELETE t', { gone });
+}
+
 /** "99004" → [null, 99004]; "nostr#200000" → ['nostr', 200000]. */
 function partsOf(key) {
   const at = key.lastIndexOf('#');
   return at < 0 ? [null, Number(key)] : [key.slice(0, at), Number(key.slice(at + 1))];
 }
 
-const recordWeft = (tx, w, entry) => keepFile(tx, w, entry, "c.weftName = $name, c.weftVersion = $version, c.weftSha256 = $sha256, c.weftText = $text");
+const recordWeft = (tx, w, entry) => keepFile(tx, w, entry, "c.weftName = $name, c.weftVersion = $version, c.weftSha256 = $sha256, c.weftText = $text, c.weftTextFile = $textFile");
 const recordTapestry = (tx, w, entry) => keepFile(tx, { ...w, change: 'weft-exported' }, entry, "c.sliceOf = $tapestry, c.sliceName = $name, c.sliceVersion = $version, c.sliceSha256 = $sha256, c.sliceText = $text");
 
-async function keepFile(tx, { name, version, sha256, text, nodes, was = null, tapestry = null, change: what = 'weft-loaded' }, { at, caller, operation }, set) {
+async function keepFile(tx, { name, version, sha256, text, textFile = null, nodes, was = null, tapestry = null, change: what = 'weft-loaded', more = [] }, { at, caller, operation }, set) {
   const change = await require('../../changes').recordChange(tx, {
-    at, caller, operation, changes: [{ change: what, field: 'weft', ...(was ? { was: `${name} ${was}` } : {}), now: `${name} ${version}`, ...(nodes ? { count: nodes } : {}) }],
+    at, caller, operation, changes: [{ change: what, field: 'weft', ...(was ? { was: `${name} ${was}` } : {}), now: `${name} ${version}`, ...(nodes ? { count: nodes } : {}) }, ...more],
   });
   const { rows } = await tx.run(
     `MATCH (c:GraphChange {tapestryKey: $id})
      SET ${set}
-     RETURN count(c) AS n`, { id: change.id, ...(tapestry ? { tapestry } : {}), name, version: String(version), sha256, text },
+     RETURN count(c) AS n`, { id: change.id, ...(tapestry ? { tapestry } : { textFile }), name, version: String(version), sha256, text },
   );
   if (!rows.length || Number(rows[0].n) !== 1) throw new Error(`the record of ${name} was not kept`);
   return change;
@@ -111,7 +143,7 @@ async function keepFile(tx, { name, version, sha256, text, nodes, was = null, ta
 
 /** Every version loaded, oldest first. */
 async function records(read) {
-  const rows = await read('MATCH (c:GraphChange) WHERE c.weftName IS NOT NULL RETURN c.weftName AS name, c.weftVersion AS version, c.weftSha256 AS sha256, c.weftText AS text, c.at AS at', {});
+  const rows = await read('MATCH (c:GraphChange) WHERE c.weftName IS NOT NULL RETURN c.weftName AS name, c.weftVersion AS version, c.weftSha256 AS sha256, c.weftText AS text, c.weftTextFile AS textFile, c.at AS at', {});
   return rows.map((r) => ({ ...r, version: Number(r.version) })).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.version - b.version));
 }
 
@@ -133,9 +165,9 @@ async function warpOf(read) {
   return row ? row.warp : null;
 }
 
-async function countByWeft(read) {
+async function countByWeft(read, { retired = false } = {}) {
   const out = new Map();
-  for (const { key } of await read('MATCH (n:TapestryNode) WHERE n.warp IS NOT NULL OR n.weft IS NOT NULL RETURN n.tapestryKey AS key', {})) {
+  for (const { key } of await read(`MATCH (n:TapestryNode) WHERE (n.warp IS NOT NULL OR n.weft IS NOT NULL)${retired ? ' AND n.retired IS NOT NULL' : ''} RETURN n.tapestryKey AS key`, {})) {
     const [name] = partsOf(key);
     out.set(name, (out.get(name) || 0) + 1);
   }
@@ -170,12 +202,15 @@ async function readFiles(read) {
     // A type no seeded node declares any more is 0, so the file no longer has its hash.
     if (name !== undefined) fileOf(name).triples.push([partsOf(l.a)[1], numberOf.get(l.type) || 0, partsOf(l.b)[1]]);
   }
-  const { read: readFile } = require('../../../firmware/v2/fibercode');
+  const { read: readFile, absent } = require('../../../firmware/v2/fibercode');
   const out = [];
   for (const f of files.values()) {
     if (f.weft === null) { out.push({ ...f, marks: [...f.marks] }); continue; }
     const { text, sha256 } = latest.get(f.weft) || {};
-    if (text) out.push({ ...f, weft: (await readFile(text)).weft, marks: [sha256] });
+    if (!text) continue;
+    const file = await readFile(text);
+    const kept = absent(file, (n) => f.nodes.has(n));
+    out.push({ ...f, nodes: new Map([...f.nodes, ...kept.nodes]), triples: [...f.triples, ...kept.triples], weft: file.weft, marks: [sha256] });
   }
   return out;
 }
@@ -243,7 +278,16 @@ async function fileNow(read, name, loaded) {
     if (owner === name) nodes.set(number, Object.fromEntries(CONTENTS.filter((k) => p[k] !== undefined && p[k] !== null).map((k) => [k, p[k]])));
   }
   const { links, leftOut, nameless } = await linksOf(read, name, loaded);
-  return { nodes, triples: links.map((l) => l.map((k) => partsOf(k)[1])), leftOut: leftOut + nameless };
+  const triples = links.map((l) => l.map((k) => partsOf(k)[1]));
+  const was = name && loaded.find((w) => w.name === name);
+  if (was) {
+    const { read: readFile, absent } = require('../../../firmware/v2/fibercode');
+    const kept = absent(await readFile(was.text), (n) => nodes.has(n));
+    for (const [n, c] of kept.nodes) nodes.set(n, c);
+    const said = new Set(triples.map(String));
+    triples.push(...kept.triples.filter((t) => !said.has(String(t))));
+  }
+  return { nodes, triples, leftOut: leftOut + nameless };
 }
 
-module.exports = { held, partsOf, linksOf, fileNow, write, recordWeft, recordTapestry, tapestryWefts, loadedWefts, warpOf, countByWeft, readFiles };
+module.exports = { held, partsOf, linksOf, fileNow, write, retire, records, recordWeft, recordTapestry, refresh, tapestryWefts, loadedWefts, warpOf, countByWeft, readFiles };

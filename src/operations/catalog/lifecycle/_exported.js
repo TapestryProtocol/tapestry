@@ -5,7 +5,7 @@ const result = {
   description: 'The file',
   schema: {
     type: 'object',
-    required: ['weft', 'version', 'loadedVersion', 'changed', 'file', 'sha256', 'nodes', 'triples', 'leftOut', 'leftNodes', 'sharesBlock', 'text'],
+    required: ['weft', 'version', 'loadedVersion', 'changed', 'file', 'sha256', 'nodes', 'triples', 'leftOut', 'leftNodes', 'sharesBlock', 'text', 'textFile'],
     properties: {
       weft: { type: 'string', nullable: true, description: "The weft's name; null for the warp" },
       version: { type: 'integer', nullable: true, description: 'The version the file says; null for the warp' },
@@ -19,6 +19,7 @@ const result = {
       leftNodes: { type: 'array', description: 'For local, the nodes whose only concepts are in a weft it could not sit on', items: { type: 'object', properties: { key: { type: 'string', description: "The node's tapestryKey" }, name: { type: 'string', description: 'Its name' } } } },
       sharesBlock: { type: 'array', description: 'For local, each weft it could not sit on, because another beneath it numbers its nodes in the same block', items: { type: 'object', properties: { weft: { type: 'string', description: 'The weft left out' }, with: { type: 'string', description: 'The one with the same block' } } } },
       text: { type: 'string', description: 'The file' },
+      textFile: { type: 'object', nullable: true, description: "The text file the weft names, as it was loaded: its descriptions and schemas. null for a file that names none", properties: { file: { type: 'string', description: 'A name for it' }, text: { type: 'string', description: 'The text file' } } },
     },
   },
 };
@@ -27,7 +28,7 @@ const result = {
 const answerOf = (now) => ({
   weft: now.weft.name, version: now.weft.version, loadedVersion: now.was, changed: now.changed, file: `${now.weft.name}-${now.weft.version}.weft`,
   sha256: require('../../../firmware/v2/fibercode').sha256(now.text), nodes: now.nodes.size, triples: now.triples.length,
-  leftOut: now.leftOut, leftNodes: now.leftNodes, sharesBlock: now.sharesBlock, text: now.text,
+  leftOut: now.leftOut, leftNodes: now.leftNodes, sharesBlock: now.sharesBlock, text: now.text, textFile: null,
 });
 
 module.exports = { result, answerOf };

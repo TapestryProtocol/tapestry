@@ -24,9 +24,11 @@ module.exports = {
   summary: 'Load a .weft file into a graph that runs firmware v2, or preview it',
   description: [
     "The body is a .weft file (fibercode), sent as application/octet-stream. Its nodes and links are written in one transaction, beside the warp and the wefts already loaded: a node's tapestryKey is the weft's name and its number (dogs#100000), and a link's type is the alias of the triple's middle node. Nothing is signed or sent to any relay.",
-    "It is refused when it isn't canonical fibercode, is woven onto another warp, sits on a weft that isn't loaded or is older than it needs, shares numbers with a weft beneath it, or names something nothing defines. A newer version of a loaded weft must keep every node and triple; only what is new is added, labels it changes stay as the graph has them, and what was deleted here isn't put back.",
+    "It is refused when it isn't canonical fibercode, is woven onto another warp, sits on a weft that isn't loaded or is older than it needs, shares numbers with a weft beneath it, or names something nothing defines. A newer version of a loaded weft updates it in place, and must keep every node and triple: what is new is added, a name or description it changes is changed here unless someone edited it here, and what was deleted here isn't put back.",
+    "A weft that names a text file, its descriptions and schemas, is sent with it: the .weft and then the .text, one after the other in the body. The text file is checked against the hash the weft names and kept with it, and each description is written onto its node. Its schemas are kept, and not used yet.",
+    "What a newer version marks retired is never deleted from under you. A retired node stays, with everything that links to it, and is marked `retired`, so it is no longer offered as a field for new things. A link it retires is taken out, unless someone here made or changed it. In a graph that never held the weft, its retired nodes aren't written.",
     'With dryRun it answers what the load would add and, in `brokenEnds`, each new broken end the firmware\'s rules R1 to R11 would find over the whole graph, and changes nothing. A load that would add a broken end is refused broken-end, unless acceptBroken is true, when it is kept and shows under rules check-wire.',
-    'From a shell inside the instance: `tapestry lifecycle load-weft --dryRun < dogs.weft` previews, and `tapestry lifecycle load-weft < dogs.weft` loads.',
+    'From a shell inside the instance: `tapestry lifecycle load-weft --dryRun < dogs.weft` previews, and `tapestry lifecycle load-weft < dogs.weft` loads. With a text file: `cat dogs.weft dogs.text | tapestry lifecycle load-weft`.',
   ].join('\n\n'),
   inputs: {
     dryRun: { schema: { type: 'boolean' }, required: false, description: 'Answer what the load would do, with the check wire\'s verdict, and change nothing' },
@@ -37,7 +39,7 @@ module.exports = {
     description: 'What was loaded, or would be',
     schema: {
       type: 'object',
-      required: ['dryRun', 'weft', 'was', 'nodes', 'triples', 'relabelled', 'already', 'tight', 'brokenEnds', 'existing', 'graph', 'note'],
+      required: ['dryRun', 'weft', 'was', 'nodes', 'triples', 'relabelled', 'described', 'changesKept', 'already', 'skipped', 'retired', 'linksRetired', 'linksKept', 'tight', 'brokenEnds', 'existing', 'graph', 'note'],
       properties: {
         dryRun: { type: 'boolean', description: 'Whether this is a preview' },
         weft: {
@@ -50,8 +52,14 @@ module.exports = {
         was: { type: 'integer', nullable: true, description: 'The version loaded before this one; null for a weft not loaded before' },
         nodes: int('Nodes added'),
         triples: int('Links added'),
-        relabelled: int('Nodes whose labels this version changes, left as the graph has them'),
+        relabelled: int('Nodes here already that take a new name or other label from this version'),
+        described: int('Nodes that get a description from its text file, new ones and ones here already'),
+        changesKept: int('Nodes that keep a name or description someone changed here, where this version has another'),
         already: int('Links of the weft the graph holds already, left as they are'),
+        skipped: int('Links of a newer version left out, because what they link to was deleted here'),
+        retired: { type: 'array', description: 'Each node here that this version newly retires: it stays, marked', items: { type: 'object', properties: { tapestryKey: { type: 'string' }, name: { type: 'string', nullable: true } } } },
+        linksRetired: int('Links this version retires that are taken out'),
+        linksKept: int('Links this version retires that stay, because someone here made or changed them'),
         tight: { type: 'boolean', description: 'Whether the weft adds no broken end' },
         brokenEnds: { type: 'array', description: 'Each broken end it adds, as rules check-wire gives one', items: { type: 'object' } },
         existing: int('How many broken ends the graph had before it'),
@@ -78,10 +86,11 @@ module.exports = {
       return {
         weft: { name, version, sha256: p.sha256, beneath: beneath.map(([n, least]) => ({ name: n, least })) },
         was: p.was ? p.was.version : null,
-        nodes: p.target.nodes.length, triples: p.target.links.length, relabelled: p.relabelled, already: p.already,
+        nodes: p.target.nodes.length, triples: p.target.links.length, relabelled: p.relabelled, described: p.described, changesKept: p.changesKept, already: p.already,
+        skipped: p.skipped, retired: p.retired, linksRetired: p.links.out.length, linksKept: p.links.kept,
         tight, brokenEnds: p.foreseen.brokenEnds, existing: p.foreseen.existing, graph: { nodes: p.foreseen.nodes, triples: p.foreseen.triples },
         ...more,
-        note: `${name} ${version} ${more.dryRun ? 'would add' : 'added'} ${count(p.target.nodes.length, 'node')} and ${count(p.target.links.length, 'link')}, with ${ends}.`,
+        note: `${name} ${version} ${more.dryRun ? 'would add' : 'added'} ${count(p.target.nodes.length, 'node')} and ${count(p.target.links.length, 'link')}, with ${ends}.${p.retired.length ? ` It retires ${count(p.retired.length, 'node')}, which ${p.retired.length === 1 ? 'stays' : 'stay'} here, marked.` : ''}`,
       };
     };
     if (inputs.dryRun === true) return answer(await X.planLoad((cypher, params) => graph.read(cypher, params), text), { dryRun: true, change: null });
@@ -104,7 +113,15 @@ module.exports = {
         if (p.foreseen.brokenEnds.length && !accepted) throw CW.refused(p.foreseen.brokenEnds);
         await W.write(tx, p.target, { sums: p.sums, at });
         const { name, version } = p.weft;
-        const change = await W.recordWeft(tx, { name, version, sha256: p.sha256, text, nodes: p.target.nodes.length, was: p.was && p.was.version }, { at, caller: context && context.caller, operation: 'lifecycle load-weft' });
+        const sums = (await W.records(read)).filter((r) => r.name === name).map((r) => r.sha256);
+        await W.refresh(tx, p.changes);
+        await W.retire(tx, { marks: p.marks, links: p.links.out, sums });
+        const more = [
+          ...(p.changes.length ? [{ change: 'nodes-renewed', nodes: p.changes.map((c) => c.key), count: p.changes.length }] : []),
+          ...(p.retired.length ? [{ change: 'nodes-retired', nodes: p.retired.map((n) => n.tapestryKey), count: p.retired.length }] : []),
+          ...p.links.out.map(({ from, type, to }) => ({ change: 'relationship-removed', type, from, to })),
+        ];
+        const change = await W.recordWeft(tx, { name, version, sha256: p.sha256, text: p.text, textFile: p.textFile, nodes: p.target.nodes.length, was: p.was && p.was.version, more }, { at, caller: context && context.caller, operation: 'lifecycle load-weft' });
         if (name === L.LOCAL) await L.pass(tx, Math.max(...p.target.nodes.map((n) => W.partsOf(n.key)[1])), read);
         await L.place(tx, await W.loadedWefts(read), read);
         await CW.finish({ ...p.watch, mode: accepted ? 'report' : 'enforce' }, read, 'lifecycle load-weft');
@@ -116,8 +133,8 @@ module.exports = {
     }
     onStep('write', 1, 1);
     const { p, change } = loaded;
-    const fresh = p.target.nodes.map((n) => n.key);
-    const touched = [...new Set(p.target.links.flatMap((l) => [l.from, l.to]))];
+    const fresh = [...p.target.nodes, ...p.changes].map((n) => n.key);
+    const touched = [...new Set([...p.target.links, ...p.links.out].flatMap((l) => [l.from, l.to]))];
     const { refreshCache } = require('./_seed');
     const lane = (keys, i) => keys.filter((_, at) => at % LANES === i);
     const others = touched.filter((key) => !fresh.includes(key));

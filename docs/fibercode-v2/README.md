@@ -57,6 +57,16 @@ docker exec tapestry-fiber tapestry lifecycle export-local
 docker exec tapestry-fiber tapestry lifecycle export-tapestry --tapestry 'local#700017'
 ```
 
+A newer version of a loaded weft updates it in place: load it the same way, and look at its preview first. What you made, renamed or deleted stays as you left it, and a name or description you didn't touch takes the new version's (ADR 0006). A node the version retires stays too, marked, with everything that uses it (ADR 0005).
+
+A weft can name a text file, which holds its descriptions and schemas. Load the two together: choose both files on the Wefts tab, or
+
+```
+cat dogs.weft dogs.text | docker exec -i tapestry-fiber tapestry lifecycle load-weft --dryRun
+```
+
+Each description goes onto its node. The schemas and the descriptions of links are kept with the weft, and nothing reads them yet. An export gives the text file back as it was loaded.
+
 A file holds at most 5,000 nodes and 16 MiB. Links to a node of `local` are in `local`'s file, not in the other weft's.
 
 A tapestry's file offered back to the graph that made it is refused as already present, since its nodes are here in `local`. A version of it changed elsewhere is refused too: it would make a second copy.
@@ -65,7 +75,7 @@ Two tapestries that hold the same concept each have it in their file. Loaded tog
 
 What `local.weft` and a tapestry's file can't hold:
 
-- A field other than a name, plural, slug or a link type's alias, so no description, JSON schema or other JSON. Fibercode has no place for them.
+- A field other than a name, plural, slug or a link type's alias, so no description, JSON schema or other JSON. Fibercode keeps those in a text file, which these exports don't write yet.
 - Links to a weft that shares its block with another beneath it. Dogs numbers its nodes in meaning's block, so no file can sit on both. The export leaves those links out and says how many, and leaves out a node whose only concept is in such a weft.
 - Once a version is exported, a node or link of it deleted here makes the next export refuse, since a weft's versions only grow.
 

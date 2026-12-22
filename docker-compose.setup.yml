@@ -31,6 +31,7 @@ services:
       - TAPESTRY_SETUP_WARP=${TAPESTRY_SETUP_WARP:-http://files/firmware-slim.warp}
       - TAPESTRY_SETUP_WEFTS=${TAPESTRY_SETUP_WEFTS:-meaning=http://files/meaning.weft,json=http://files/json.weft,nostr=http://files/nostr.weft,wot=http://files/wot.weft,neo4j=http://files/neo4j.weft,app=http://files/app.weft}
       - TAPESTRY_SETUP_PACKS=${TAPESTRY_SETUP_PACKS:-dogs=http://files/dogs.weft}
+      - TAPESTRY_SETUP_TEXTS=${TAPESTRY_SETUP_TEXTS:-}
       - BRAINSTORM_PUBLISH_LOCAL_ONLY=true
       - BRAINSTORM_NEO4J_HEAP_MB=1024
       - BRAINSTORM_NEO4J_CACHE_MB=512

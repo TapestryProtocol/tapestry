@@ -26,7 +26,7 @@
  *        link type in use
  *   FV16 load-weft's dry run answers what Dogs adds, tight, and writes nothing; the load writes it, list-wefts shows it, and
  *        export-warp gives the file back; a second load is refused
- *   FV17 a newer version adds only what is new, keeps a label edited here, and is refused when it takes something out
+ *   FV17 a newer version adds what is new, renames what nobody edited here, and is refused when it takes something out
  *   FV18 a weft is refused on another warp, without a weft beneath it or with one too old, on shared numbers, for a number
  *        nobody defines, for a link type's name in use, for a node deleted here, and when it isn't fibercode
  *   FV19 a weft with a node in no concept shows R1 in the preview, is refused broken-end, and is kept when accepted
@@ -45,6 +45,16 @@
  *   FV41 a node with a sym and no name is called by its sym, and its file comes back with no name; one with neither is refused
  *   FV40 meaning, nostr or app from before json, wot and neo4j were split off them is refused, and so is one of those three
  *        where such a draft is loaded
+ *   FV42 a newer version that retires: the retired node stays with its links, marked; the retired link goes; what was made,
+ *        renamed or deleted here is left as it is; the file comes back byte for byte
+ *   FV43 where the weft was never loaded a retired node isn't written, until another weft that names it is
+ *   FV44 a mark taken off again: the node that stayed is used again, not written twice
+ *   FV45 a retired link someone here added to stays, a new link to a node deleted here is left out, and a version whose
+ *        retiring would break a rule is refused with nothing written
+ *   FV46 a form offers no retired field, and one in use as before
+ *   FV47 a weft with a text file: refused without it or with another, its descriptions written where the app keeps them, and
+ *        both files back byte for byte
+ *   FV48 a newer version's names and descriptions are taken where nobody edited them, and a person's own stay
  *   FV21 only the owner loads; an admin sees the list; on firmware v1 both say so
  */
 
@@ -330,7 +340,7 @@ test('FV17 a newer version adds only what is new, and may take nothing out', () 
   const two = F.data(a, 'two');
   assert(two.was === 1 && two.nodes === 1 && two.triples === 1 && two.relabelled === 1 && two.tight === true, show(two));
   const state = a.state();
-  assert(byKey(state, 'dogs#100011').props.name === 'Lassie' && byKey(state, 'dogs#100008').props.name === 'Rex' && !byKey(state, 'dogs#100009'), 'Lassie is new, Rex keeps the name, and the beagle stays deleted');
+  assert(byKey(state, 'dogs#100011').props.name === 'Lassie' && byKey(state, 'dogs#100008').props.name === 'Rexie' && !byKey(state, 'dogs#100009'), 'Lassie is new, Rex has the new name, and the beagle stays deleted');
   const dogs = F.data(a, 'list').wefts[6];
   assert(dogs.version === 2 && dogs.nodes === 12 && dogs.inGraph === 11, show(dogs));
   assert(F.data(a, 'wire').tight === true, 'tight');
@@ -428,6 +438,158 @@ test('FV21 only the owner loads, an admin sees the list, and v1 takes none', () 
   const v1 = v2(null, [load('v1', DOGS), wefts('list')], '');
   F.refused(v1, 'v1', 409, 'not-v2');
   assert(F.data(v1, 'list').on === false, 'off on v1');
+});
+
+// ── a newer version that retires (fibercode SPEC.md, Retiring; ADR fibercode-v2/0005) ──
+// Version 2: Lassie is new, chihuahua is retired, and Fido leaves the small dogs for dogs in general.
+const RETIRED = DOGS2.replace('"Rexie"', '"Rex"').replace('t 100001 99004 100008\n', 't 100001 99004 100007\nt 100001 99004 100008\n') + 'r 100010\nr 100006 99004 100007\n';
+const has = (state, from, to) => state.rels.some((r) => r.type === 'HAS_ELEMENT' && r.from === byKey(state, from).eid && r.to === byKey(state, to).eid);
+
+test('FV42 a newer version retires in place, and leaves what a person made, renamed or deleted', () => {
+  const plain = v2(kennel().state, [load('preview', RETIRED, '?dryRun=true'), load('two', RETIRED), out('dogs', 'dogs'), at('warp', 'GET', 'lifecycle/export-warp'), wefts('list'), wire, load('again', RETIRED)]);
+  const seen = F.data(plain, 'preview');
+  assert(seen.tight && seen.nodes === 1 && seen.triples === 2 && seen.linksRetired === 1 && seen.linksKept === 0 && show(seen.retired) === show([{ tapestryKey: 'dogs#100010', name: 'chihuahua' }]), show(seen));
+  assert(F.data(plain, 'wire').tight && F.data(plain, 'wire').nodes === seen.graph.nodes && F.data(plain, 'wire').triples === seen.graph.triples, 'the preview foresaw the graph');
+  const state = plain.state();
+  assert(byKey(state, 'dogs#100010').props.retired === 'dogs 2' && has(state, 'dogs#100004', 'dogs#100010'), 'chihuahua stays a breed, marked');
+  assert(!has(state, 'dogs#100006', 'dogs#100007') && has(state, 'dogs#100001', 'dogs#100007'), 'Fido left the small dogs');
+  assert(state.nodes.filter((n) => n.props.retired).length === 1, 'no other node is marked');
+  assert(F.data(plain, 'two').change.changes.some((c) => c.change === 'relationship-removed' && c.from === 'dogs#100006' && c.to === 'dogs#100007') && F.data(plain, 'two').change.changes.some((c) => c.change === 'nodes-retired'), 'the history says so');
+  assert(F.data(plain, 'dogs').text === RETIRED && F.data(plain, 'dogs').changed === false, F.data(plain, 'dogs').text);
+  assert(F.data(plain, 'warp').files[7].text === RETIRED, 'export-warp too');
+  const listed = F.data(plain, 'list').wefts[6];
+  assert(listed.version === 2 && listed.nodes === 12 && listed.inGraph === 12 && listed.retired === 1, show(listed));
+  F.refused(plain, 'again', 409, 'already-loaded');
+
+  const mine = v2(kennel().state, [
+    at('rename', 'POST', 'graph/update-node', { node: 'dogs#100008', name: 'Rexie' }), at('gone', 'POST', 'graph/delete-node', { node: 'dogs#100009' }),
+    at('made', 'POST', 'graph/create-element', { concept: 'dogs#100003', name: 'poodle' }),
+    at('type', 'POST', 'graph/create-element', { concept: '99001', name: 'is like', fields: { alias: 'IS_LIKE' } }),
+    at('like', 'POST', 'graph/add-relationship', { from: 'local#700000', to: 'dogs#100010', type: 'IS_LIKE' }), load('two', RETIRED), wire,
+  ]);
+  for (const id of ['rename', 'gone', 'made', 'type', 'like', 'two']) F.data(mine, id);
+  const after = mine.state();
+  assert(byKey(after, 'dogs#100008').props.name === 'Rexie' && !byKey(after, 'dogs#100009') && byKey(after, 'local#700000').props.name === 'poodle', 'the rename, the delete and the poodle');
+  assert(after.rels.some((r) => r.type === 'IS_LIKE' && r.to === byKey(after, 'dogs#100010').eid), "the person's own link to the retired node");
+  assert(F.data(mine, 'wire').tight === true, show(F.data(mine, 'wire').brokenEnds));
+});
+
+// A weft whose own dog is like the retired chihuahua.
+const pups = () => `fibercode 1\nweft pups 1\nwarp ${WARP.sha256}\non dogs 1\nn 1100000 {"name":"Pip"}\nn 1100001 {"alias":"IS_LIKE","name":"is like"}\nt 99009 99004 1100001\nt 100001 99004 1100000\nt 1100000 1100001 100010\n`;
+
+test("FV43 a retired node isn't written where the weft is new, until another weft names it", () => {
+  const a = v2(seeded().state, [load('two', RETIRED), out('dogs', 'dogs'), wefts('list'), wire]);
+  assert(F.data(a, 'two').nodes === 11 && !byKey(a.state(), 'dogs#100010') && F.data(a, 'wire').tight, show(F.data(a, 'two')));
+  assert(F.data(a, 'dogs').text === RETIRED && F.data(a, 'dogs').changed === false, 'the whole file comes back all the same');
+  assert(F.data(a, 'list').wefts[6].nodes === 11 && F.data(a, 'list').wefts[6].inGraph === 11 && F.data(a, 'list').wefts[6].retired === 0, show(F.data(a, 'list').wefts[6]));
+  const b = v2(a.state(), [load('pups', pups()), out('dogs', 'dogs'), out('file', 'pups'), wire]);
+  assert(F.data(b, 'pups').nodes === 3 && F.data(b, 'wire').tight, show(F.data(b, 'pups')));
+  const back = byKey(b.state(), 'dogs#100010');
+  assert(back.props.retired === 'dogs 2' && back.props.weft === fibercode.sha256(RETIRED) && has(b.state(), 'dogs#100004', 'dogs#100010'), show(back.props));
+  assert(F.data(b, 'dogs').text === RETIRED && F.data(b, 'file').text === pups(), 'both files, byte for byte');
+});
+
+test('FV44 a mark taken off again: the node that stayed is used, not written twice', () => {
+  const three = RETIRED.replace('weft dogs 2', 'weft dogs 3').replace(/r .*\n/g, '');
+  const a = v2(kennel().state, [load('two', RETIRED), load('three', three), out('dogs', 'dogs'), wire]);
+  F.data(a, 'two');
+  assert(F.data(a, 'three').nodes === 0 && F.data(a, 'three').triples === 1, show(F.data(a, 'three')));
+  const state = a.state();
+  assert(state.nodes.filter((n) => n.props.tapestryKey === 'dogs#100010').length === 1 && byKey(state, 'dogs#100010').props.retired === undefined && has(state, 'dogs#100006', 'dogs#100007'), 'one chihuahua, unmarked, and Fido is small again');
+  assert(F.data(a, 'dogs').text === three && F.data(a, 'wire').tight, 'the file, tight');
+});
+
+test("FV45 a person's own link stays, a deleted node isn't linked to, and a version that would break a rule is refused", () => {
+  const held = copy(kennel().state);
+  held.rels.find((r) => r.type === 'HAS_ELEMENT' && r.from === byKey(held, 'dogs#100006').eid).props.note = 'he is tiny';
+  const a = v2(held, [load('two', RETIRED), wire]);
+  assert(F.data(a, 'two').linksRetired === 0 && F.data(a, 'two').linksKept === 1 && has(a.state(), 'dogs#100006', 'dogs#100007') && F.data(a, 'wire').tight, show(F.data(a, 'two')));
+
+  const more = RETIRED.replace('t 100001 99007 100006\n', 't 100001 99004 100009\nt 100001 99007 100006\n').replace('t 100001 99004 100009\n', '').replace('t 100001 99004 100008\n', 't 100001 99004 100008\nt 100001 99004 100009\n');
+  const b = v2(kennel().state, [at('gone', 'POST', 'graph/delete-node', { node: 'dogs#100009' }), load('two', more), wire]);
+  F.data(b, 'gone');
+  assert(F.data(b, 'two').skipped === 1 && !byKey(b.state(), 'dogs#100009') && F.data(b, 'wire').tight, show(F.data(b, 'two')));
+
+  const wrong = `${DOGS.replace('weft dogs 1', 'weft dogs 2')}r 99008 99004 100003\n`;
+  const c = v2(kennel().state, [load('wrong', wrong)]);
+  assert(F.refused(c, 'wrong', 409, 'broken-end').brokenEnds.length > 0 && size(c.state()) === size(kennel().state), 'refused, nothing written');
+});
+
+test('FV46 a form offers no retired field', () => {
+  const { formFields } = require('../../src/lib/explorerChange');
+  const field = (name, retired) => ({ name, path: [name], type: 'string', retired });
+  assert(formFields([field('tail', 'dogs 2'), field('coat', null), { name: 'when', path: ['when'], type: 'string' }], null, 'dog').map((f) => f.field).join() === 'coat,when', 'tail is left out');
+});
+
+// ── a weft with a text file: its descriptions and schemas (fibercode SPEC.md, Text; ADR fibercode-v2/0006) ──
+const textOf = (...entries) => `fibercode-text 1\nof dogs\n${entries.map(([n, c]) => `n ${n} ${JSON.stringify(c)}\n`).join('')}`;
+const TOLD = [[100000, { description: 'A pet that barks.' }], [100001, { description: 'Every dog there is.' }], [100002, { description: 'What a dog must have.', schema: { required: ['name'], type: 'object' } }], [100006, { description: 'Dogs under ten kilos.' }], [100008, { description: 'A red setter.' }]];
+const naming = (weft, text) => weft.replace(/(\nwarp .*\n(?:on .*\n)*)/, `$1text ${fibercode.sha256(text)}\n`);
+const tagOf = (state, key, type) => {
+  const n = byKey(state, key);
+  const t = state.rels.filter((r) => r.type === 'HAS_TAG' && r.from === n.eid).map((r) => state.nodes.find((x) => x.eid === r.to)).filter((x) => x.props.type === type);
+  return t.length === 1 ? t[0].props.value : t.length ? t.map((x) => x.props.value) : null;
+};
+const jsonOf = (state, key) => JSON.parse(tagOf(state, key, 'json'));
+
+test('FV47 a weft with a text file is loaded with it, and gives both back', () => {
+  const text = textOf(...TOLD);
+  const weft = naming(DOGS, text);
+  const { state } = seeded();
+  const bad = v2(state, [
+    load('alone', weft), load('other', weft + textOf(...TOLD.slice(1))), load('unasked', DOGS + text), load('odd', weft + text.replace('n 100000 ', 'n 0100000 ')),
+    load('empty', naming(DOGS, textOf([100000, { description: ' ' }])) + textOf([100000, { description: ' ' }])),
+  ]);
+  assert(/Send both/.test(F.refused(bad, 'alone', 400, 'text-missing').error), 'the weft alone');
+  for (const id of ['other', 'unasked', 'odd', 'empty']) F.refused(bad, id, 400, 'wrong-text');
+  assert(size(bad.state()) === size(state), 'nothing is written');
+
+  const a = v2(state, [load('preview', weft + text, '?dryRun=true'), load('dogs', weft + text), out('back', 'dogs'), out('nostr', 'nostr'), wefts('list'), wire, at('dog', 'GET', 'graph/describe-concept?concept=dogs%23100000')]);
+  assert(F.data(a, 'preview').described === 5 && F.data(a, 'dogs').described === 5 && F.data(a, 'dogs').nodes === 11, show(F.data(a, 'dogs')));
+  const got = a.state();
+  assert(tagOf(got, 'dogs#100000', 'description') === 'A pet that barks.' && jsonOf(got, 'dogs#100000').conceptHeader.description === 'A pet that barks.', 'a concept');
+  assert(tagOf(got, 'dogs#100001', 'description') === 'Every dog there is.' && jsonOf(got, 'dogs#100001').superset.description === 'Every dog there is.', 'a superset');
+  assert(tagOf(got, 'dogs#100002', 'description') === 'What a dog must have.' && jsonOf(got, 'dogs#100002').jsonSchema.description === 'What a dog must have.', 'a schema');
+  assert(tagOf(got, 'dogs#100006', 'description') === 'Dogs under ten kilos.', 'a set');
+  assert(jsonOf(got, 'dogs#100008').dog.description === 'A red setter.', show(jsonOf(got, 'dogs#100008')));
+  assert(F.data(a, 'dog').concept.description === 'A pet that barks.', show(F.data(a, 'dog').concept));
+  const back = F.data(a, 'back');
+  assert(back.text === weft && back.changed === false && back.textFile.text === text && back.textFile.file === 'dogs-1.text' && F.data(a, 'nostr').textFile === null, show(back));
+  assert(F.data(a, 'list').wefts[6].hasText === true && F.data(a, 'list').wefts[5].hasText === false && F.data(a, 'wire').tight, 'listed, tight');
+});
+
+test("FV48 a newer version's names and descriptions are taken where nobody edited them", () => {
+  const text = textOf(...TOLD);
+  const next = textOf(...TOLD.slice(0, 4).map(([n, c]) => [n, { ...c, description: `${c.description} Really.` }]), [100008, { description: 'An Irish setter.' }], [100009, { description: 'A beagle.' }]);
+  const renamed = DOGS.replace('weft dogs 1', 'weft dogs 2').replace('"Rex"', '"Rexie"').replace('{"name":"dog","plural":"dogs"}', '{"name":"hound","plural":"hounds"}');
+  const two = naming(renamed, next);
+  assert(two !== DOGS && two.includes('hound'), 'version 2 renames the concept');
+  // From a version with no text at all.
+  const plain = v2(kennel().state, [
+    at('mine', 'POST', 'graph/create-element', { concept: 'dogs#100000', name: 'Lassie', fields: { description: 'Mine.' } }),
+    load('two', two + next), out('back', 'dogs'), wire, at('more', 'POST', 'graph/create-element', { concept: 'dogs#100000', name: 'Laika' }),
+  ]);
+  for (const id of ['mine', 'two', 'more']) F.data(plain, id);
+  assert(F.data(plain, 'two').relabelled === 2 && F.data(plain, 'two').described === 6 && F.data(plain, 'two').changesKept === 0 && F.data(plain, 'two').nodes === 0, show(F.data(plain, 'two')));
+  const state = plain.state();
+  const header = byKey(state, 'dogs#100000');
+  assert(header.props.name === 'hound' && header.props.tapestryValue === 'hound' && header.props.plural === 'hounds' && tagOf(state, 'dogs#100000', 'names') === 'hound' && tagOf(state, 'dogs#100000', 'description') === 'A pet that barks. Really.', show(header.props));
+  assert(header.props.uuid === byKey(kennel().state, 'dogs#100000').props.uuid && jsonOf(state, 'dogs#100000').conceptHeader.oKeys.singular === 'dog' && jsonOf(state, 'dogs#100000').conceptHeader.oNames.singular === 'hound', 'the same address and key');
+  assert(jsonOf(state, 'dogs#100008').dog.name === 'Rexie' && jsonOf(state, 'dogs#100008').dog.description === 'An Irish setter.' && tagOf(state, 'dogs#100008', 'name') === 'Rexie', show(jsonOf(state, 'dogs#100008')));
+  assert(jsonOf(state, 'local#700000').dog.description === 'Mine.' && jsonOf(state, 'local#700001').dog.name === 'Laika', 'what was made here fits the concept still');
+  assert(F.data(plain, 'back').text === two && F.data(plain, 'back').changed === false && F.data(plain, 'back').textFile.text === next && F.data(plain, 'wire').tight, F.data(plain, 'back').text);
+
+  // From one with a text, where a person changed three things.
+  const one = naming(DOGS, text);
+  const mine = v2(seeded().state, [
+    load('one', one + text), at('name', 'POST', 'graph/update-node', { node: 'dogs#100008', name: 'Sir Rex' }),
+    at('words', 'POST', 'graph/update-concept', { concept: 'dogs#100000', description: 'My best friend.' }), load('two', two + next), wire,
+  ]);
+  for (const id of ['one', 'name', 'words', 'two']) F.data(mine, id);
+  const after = mine.state();
+  assert(F.data(mine, 'two').changesKept === 2 && F.data(mine, 'wire').tight, show(F.data(mine, 'two')));
+  assert(byKey(after, 'dogs#100008').props.name === 'Sir Rex' && jsonOf(after, 'dogs#100008').dog.name === 'Sir Rex' && jsonOf(after, 'dogs#100008').dog.description === 'An Irish setter.', show(jsonOf(after, 'dogs#100008')));
+  assert(tagOf(after, 'dogs#100000', 'description') === 'My best friend.' && jsonOf(after, 'dogs#100000').conceptHeader.description === 'My best friend.' && byKey(after, 'dogs#100000').props.name === 'hound', 'their words, the new name');
 });
 
 const out = (id, weft, caller) => at(id, 'GET', `lifecycle/export-weft${weft ? `?weft=${weft}` : ''}`, null, caller);

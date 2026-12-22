@@ -11,7 +11,8 @@ import { brokenEndsOf } from '@tapestry/explorerChange';
  *
  * The page holds the list through useWefts, so it can put <LoadWeft> among its own buttons. Choosing a file sends it as a
  * preview: what it would add, and what the check wire finds over the whole graph with it. Nothing is written until the
- * owner presses Load. A refusal shows the operation's own sentence, which says which weft, version or line is wrong.
+ * owner presses Load. A weft with a text file, its descriptions, is chosen together with it, and sent as the two one after
+ * the other. A refusal shows the operation's own sentence, which says which weft, version or line is wrong.
  */
 
 const API = '/api/tapestry/lifecycle';
@@ -19,6 +20,7 @@ const NO_ANSWER = "The server didn't answer, or its answer couldn't be read. Loo
 const SHOWN_ENDS = 50;
 const SHOWN_NAMES = 5;
 const INDENT = { paddingLeft: '1.5rem' };
+const some = (list) => `${list.slice(0, SHOWN_NAMES).join(', ')}${list.length > SHOWN_NAMES ? ` and ${list.length - SHOWN_NAMES} more` : ''}`;
 const APART = { marginTop: '2rem' };
 const num = (n) => Number(n).toLocaleString('en-US');
 const count = (n, one) => `${num(n)} ${one}${n === 1 ? '' : 's'}`;
@@ -81,7 +83,13 @@ function Preview({ of }) {
         ? <p className="tsm-status" role="status">✅ Tight: the whole graph with it has no new broken end.</p>
         : <><p className="tsm-status tsm-error" role="alert">⚠️ Not tight: it would add {count(of.brokenEnds.length, 'broken end')}.</p><BrokenEnds ends={brokenEndsOf(of.brokenEnds)} /></>}
       {of.existing ? <p>The graph has {count(of.existing, 'broken end')} already.</p> : null}
-      {of.relabelled ? <p>This version changes the labels of {count(of.relabelled, 'node')} you have. They stay as they are.</p> : null}
+      {of.described ? <p>{count(of.described, 'node')} would get {of.described === 1 ? 'its' : 'their'} description from its text file.</p> : null}
+      {of.relabelled ? <p>It gives {count(of.relabelled, 'node')} you have a new name or other label.</p> : null}
+      {of.changesKept ? <p>You changed the name or description of {count(of.changesKept, 'node')} that this version changes too. Yours {of.changesKept === 1 ? 'stays' : 'stay'}.</p> : null}
+      {of.retired && of.retired.length ? <p>It retires {some(of.retired.map((n) => n.name || n.tapestryKey))}. {of.retired.length === 1 ? 'It stays' : 'They stay'} in your graph with everything that uses {of.retired.length === 1 ? 'it' : 'them'}, and won&apos;t be offered as a field for new things.</p> : null}
+      {of.linksRetired ? <p>It takes out {count(of.linksRetired, 'link')} of its own that no longer {of.linksRetired === 1 ? 'holds' : 'hold'}.</p> : null}
+      {of.linksKept ? <p>It also retires {count(of.linksKept, 'link')} that {of.linksKept === 1 ? 'was' : 'were'} made or changed here. {of.linksKept === 1 ? 'It stays' : 'They stay'}.</p> : null}
+      {of.skipped ? <p>It leaves out {count(of.skipped, 'new link')} to things you deleted here.</p> : null}
     </>
   );
 }
@@ -94,9 +102,14 @@ export function LoadWeft({ wefts, onLoaded }) {
 
   const send = (file, query) => ask(`load-weft?${new URLSearchParams(query)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
   const choose = async (e) => {
-    const [file] = e.target.files || [];
+    const chosen = [...(e.target.files || [])];
     e.target.value = ''; // so the same file, edited, can be chosen again
-    if (!file) return;
+    if (!chosen.length) return;
+    // The .weft first, then its .text: that is the order load-weft reads them in.
+    const weft = chosen.find((f) => f.name.endsWith('.weft'));
+    const text = chosen.find((f) => f.name.endsWith('.text'));
+    if (!weft || chosen.length > (text ? 2 : 1)) { setState({ file: { name: chosen.map((f) => f.name).join(', ') }, error: 'Choose one .weft file, with its .text file if it has one.' }); return; }
+    const file = new File(text ? [weft, text] : [weft], chosen.length > 1 ? `${weft.name} and ${text.name}` : weft.name);
     setState({ file, busy: 'Checking it against the whole graph…' });
     const got = await send(file, { dryRun: true });
     setState({ file, ...(got.data ? { preview: got.data } : got) });
@@ -116,8 +129,8 @@ export function LoadWeft({ wefts, onLoaded }) {
 
   return (
     <>
-      <button type="button" className="btn btn-secondary" onClick={() => input.current.click()} disabled={!!busy} title="Choose a .weft file and see what it would add before anything is saved">{title}</button>
-      <input ref={input} type="file" accept=".weft" aria-label="Choose a .weft file" style={{ display: 'none' }} onChange={choose} />
+      <button type="button" className="btn btn-secondary" onClick={() => input.current.click()} disabled={!!busy} title="Choose a .weft file, with its .text file if it has one, and see what it would add before anything is saved">{title}</button>
+      <input ref={input} type="file" multiple accept=".weft,.text" aria-label="Choose a .weft file" style={{ display: 'none' }} onChange={choose} />
       {state && (
         <div className="tsm-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
           <div className="tsm-dialog" role="dialog" aria-label={title} onMouseDown={(e) => e.stopPropagation()}>
@@ -165,7 +178,6 @@ function told(d) {
     const shares = d.sharesBlock.map((s) => `${s.weft} numbers its nodes in the same block as ${s.with}, and one file can't sit on both.`).join(' ');
     const nodes = d.leftNodes.length ? ` Left out with it: ${d.leftNodes.map((n) => n.name).join(', ')}.` : '';
     const links = d.leftOut ? ` ${count(d.leftOut, 'link')} left out.${shares ? ` ${shares}` : ''}${nodes}` : '';
-    const some = (list) => `${list.slice(0, SHOWN_NAMES).join(', ')}${list.length > SHOWN_NAMES ? ` and ${list.length - SHOWN_NAMES} more` : ''}`;
     const more = [
       d.outside && !d.nodes ? 'The tapestry holds nothing made here, so the file has no nodes.' : '',
       d.outside && d.outside.length ? `Its nodes link to ${some(d.outside.map((n) => n.name))}, made here too but not in this tapestry, so the file doesn't have those links.` : '',
@@ -192,7 +204,7 @@ function Group({ title, note, rows, button }) {
               <tr key={w.key || w.name}>
                 <td>{w.title && w.title !== w.name ? `${w.title} (${w.name})` : w.name}</td>
                 <td>{w.version || 'not exported yet'}</td>
-                <td>{w.key ? (w.version ? num(w.nodes) : '') : w.inGraph === w.nodes ? num(w.nodes) : `${num(w.inGraph)} of ${num(w.nodes)}`}</td>
+                <td>{w.key ? (w.version ? num(w.nodes) : '') : w.inGraph === w.nodes ? num(w.nodes) : `${num(w.inGraph)} of ${num(w.nodes)}`}{w.retired ? `, ${num(w.retired)} retired` : ''}</td>
                 <td>{w.version ? sitsOn(w.beneath) : ''}</td>
                 {button && <td>{button(w.name, 'Export .weft', w.key)}</td>}
               </tr>
@@ -220,6 +232,7 @@ export function useWeftExport(wefts, onExported) {
         : ask(`export-weft${name ? `?${new URLSearchParams({ weft: name })}` : ''}`));
     if (!data) { setOutcome({ error, name: name || 'The warp' }); return; }
     save(data.file, data.text);
+    if (data.textFile) save(data.textFile.file, data.textFile.text);
     setOutcome({ said: told(data) });
     if (tapestry || name === 'local') onExported();
   };

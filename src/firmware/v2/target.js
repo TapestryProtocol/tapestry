@@ -3,10 +3,13 @@
  * What lifecycle seed-warp and load-weft write for a warp and its wefts woven together (./fibercode.js): each of their
  * nodes as a node of the app's, and each triple as a link.
  *
- *   buildTarget({ woven, ta, held, only })  { nodes: [{ key, weft, uuid, kind, labels, contents, tags }],
+ *   buildTarget({ woven, ta, held, only, described, named })  { nodes: [{ key, weft, uuid, kind, labels, contents, tags }],
  *                               links: [{ from, by, type, to, weft }] }, from, by and to being keys, weft the file's name or null
  *                               held is a Map from the key of each node the graph holds already to its address, and only
  *                               the Set of keys to answer nodes for; links are answered for every triple
+ *                               described is a Map from a node's key to its description, from its weft's text file; named, a
+ *                               Map from a key to the contents a concept had when it was first loaded, whose slug and key
+ *                               it keeps, since its elements' sections are filed under them
  *   nameOf(contents)            what the app calls a node: its name, or its sym where the file gives it no name, as fibercode's
  *                               ops weft does for the blanks of an operation; null with neither
  *   CONTENTS                    the node properties that hold a node's contents, word for word
@@ -68,7 +71,7 @@ function namesOf(c) {
   return names;
 }
 
-function buildTarget({ woven, ta, held = new Map(), only = null }) {
+function buildTarget({ woven, ta, held = new Map(), only = null, described = new Map(), named = new Map() }) {
   const K = require('../../operations/catalog/graph/_concepts');
   const { KERNEL } = require('../../lib/installedFirmware');
   const nodes = new Map(woven.nodes.map((n) => [n.key, n.contents]));
@@ -95,8 +98,12 @@ function buildTarget({ woven, ta, held = new Map(), only = null }) {
   const dOf = (address) => address.split(':').slice(2).join(':');
   for (const n of S.supersets.keys()) {
     const names = namesOf(of(n));
+    if (named.has(n)) {
+      const { oSlugs, oKeys } = namesOf(named.get(n));
+      Object.assign(names, { oSlugs, oKeys });
+    }
     // requires: [] leaves an element free of fields the files don't ask for (value checks come later, with SHACL).
-    const build = (d) => K.conceptNodes({ names, d, ta, zOf, aliases, oTags: true, requires: [] });
+    const build = (d) => K.conceptNodes({ names, d, ta, zOf, aliases, oTags: true, requires: [], description: described.get(n) || null });
     const slug = names.oSlugs.singular;
     let built = build(held.has(n) ? dOf(held.get(n)) : slug);
     const parts = () => [built.nodes.conceptHeader, built.nodes.superset, built.nodes.jsonSchema].map((x) => x.uuid);
@@ -130,6 +137,18 @@ function buildTarget({ woven, ta, held = new Map(), only = null }) {
       const numbered = /^R(\d+)$/.exec(nameOf(c));
       json.graphRule = { name: numbered ? nameOf(c).toLowerCase() : dtag.slug(nameOf(c)), ...(numbered ? { number: Number(numbered[1]) } : {}), status: 'enforced' };
     }
+    // A description goes where the app's own writes put one, so its forms and lists read and change it.
+    const says = described.get(n);
+    const tells = !!says && (!!base ? !S.supersets.has(n) : S.sets.has(n) || reached.includes(N.PROPERTY)); // as a tag too
+    if (says && base && !S.supersets.has(n)) {
+      for (const section of ['superset', 'jsonSchema'].filter((k) => json[k])) json[section].description = says;
+      if (json.word.description) json.word.description = says;
+    } else if (says && !base) {
+      const own = [...S.directly.get(n)].filter((x) => x !== N.WORD);
+      const sections = (own.length ? own : reached).map((x) => concepts.get(x).key);
+      if (reached.includes(N.PROPERTY)) sections.push('property');
+      for (const section of sections.length ? sections : ['word']) json[section].description = says;
+    }
     const labels = base ? [...base.labels] : ['ListItem'];
     if (!base && S.sets.has(n)) labels.push('Set');
     if (!base && reached.includes(N.PROPERTY)) labels.push('Property');
@@ -137,14 +156,14 @@ function buildTarget({ woven, ta, held = new Map(), only = null }) {
     let uuid;
     if (base) {
       ({ uuid } = base);
-      tags = base.tags.map((t) => (t[0] === 'json' ? ['json', JSON.stringify(json)] : t[0] === 'name' ? ['name', nameOf(c)] : t));
+      tags = base.tags.map((t) => (t[0] === 'json' ? ['json', JSON.stringify(json)] : t[0] === 'name' ? ['name', nameOf(c)] : t[0] === 'description' && tells ? ['description', says] : t));
     } else {
       const d = `${dtag.slug(c.alias ? c.alias.replace(/_/g, ' ') : nameOf(c))}-${n.replace('#', '-')}`; // the key: two nodes can share a name
       uuid = `39999:${ta}:${d}`;
       const direct = [...S.directly.get(n)].filter((x) => x !== N.WORD);
-      tags = [['d', d], ['name', nameOf(c)], ...(direct.length ? direct : reached).map((x) => ['z', concepts.get(x).header]), ['json', JSON.stringify(json)]];
+      tags = [['d', d], ['name', nameOf(c)], ...(direct.length ? direct : reached).map((x) => ['z', concepts.get(x).header]), ...(tells ? [['description', says]] : []), ['json', JSON.stringify(json)]];
     }
-    out.push({ key: n, weft: weftOf.get(n), uuid, kind: base ? base.kind : 39999, labels, contents: c, tags });
+    out.push({ key: n, weft: weftOf.get(n), uuid, kind: base ? base.kind : 39999, labels, contents: c, tags, json, says });
   }
   const seen = new Set();
   const twice = out.filter((x) => seen.size === seen.add(x.uuid).size);

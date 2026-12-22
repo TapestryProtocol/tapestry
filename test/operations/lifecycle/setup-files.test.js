@@ -58,7 +58,7 @@ test('SF6: a carried weft that was changed and kept its version is refused as wr
   const step = async (text) => {
     served = text;
     let loaded = null;
-    try { await S.installWefts([{ name: 'meaning', url: `${base}/meaning.weft` }], null, async (t) => { loaded = t; return { weft: { name: 'meaning' }, nodes: 0, triples: 0 }; }); } catch (err) { return { err, loaded }; }
+    try { await S.installWefts([{ name: 'meaning', url: `${base}/meaning.weft` }], [], null, async (t) => { loaded = t; return { weft: { name: 'meaning' }, nodes: 0, triples: 0 }; }); } catch (err) { return { err, loaded }; }
     return { loaded };
   };
   const same = await step(changed);
@@ -69,7 +69,13 @@ test('SF6: a carried weft that was changed and kept its version is refused as wr
   assert.strictEqual((await step(two)).loaded, two);
 });
 
-const VARS = ['TAPESTRY_FIRMWARE', 'TAPESTRY_SETUP_WARP', 'TAPESTRY_SETUP_WEFTS'];
+test('SF7: a text file is beside its weft, unless TAPESTRY_SETUP_TEXTS says where', () => {
+  assert.strictEqual(S.textUrl({ name: 'a', url: 'https://x.test/w/a.weft?v=1' }, []), 'https://x.test/w/a.text?v=1');
+  process.env.TAPESTRY_SETUP_TEXTS = 'a=https://y.test/told';
+  assert.strictEqual(S.textUrl({ name: 'a', url: 'https://x.test/a.weft' }, S.sources().texts), 'https://y.test/told');
+});
+
+const VARS = ['TAPESTRY_FIRMWARE', 'TAPESTRY_SETUP_WARP', 'TAPESTRY_SETUP_WEFTS', 'TAPESTRY_SETUP_TEXTS'];
 
 async function run() {
   const saved = VARS.map((k) => [k, process.env[k]]);
