@@ -1529,7 +1529,7 @@ const commas = (x) => Number(x).toLocaleString('en-US');
 
 test('CF20: each fault-server upload mode that answers early reads the whole body, within the instance\'s bounds, before it closes', async () => {
   await ready();
-  const { REFUSED_BODY_DRAIN_BYTES: BOUND_BYTES, REFUSED_BODY_DRAIN_MS: BOUND_MS } = require(path.join(ROOT, 'src/operations/http.js'));
+  const { REFUSED_BODY_DRAIN_BYTES: BOUND_BYTES, REFUSED_BODY_DRAIN_MS: BOUND_MS } = require(HTTP_OPS);
   const PAUSE_MS = 250;
   const FIRST = 16 * 1024;
   const problems = [];
@@ -1555,7 +1555,9 @@ test('CF20: each fault-server upload mode that answers early reads the whole bod
     await up.send(CF6_FILE_BYTES - FIRST);
     await up.closed;
     if (up.st.guard || !up.st.ended || up.st.error) {
-      problems.push(`${mode}: once the whole body was sent, the connection didn't end cleanly (${show(up.st)})`);
+      // How long after the answer it closed tells a slow sender (the rest arrived after the time bound) from a server
+      // that never ends cleanly; the time bound is the instance's, so the rest must arrive within it.
+      problems.push(`${mode}: once the whole body was sent, the connection didn't end cleanly, ${up.st.closedAt - a.at} ms after its answer (the instance's time bound is ${commas(BOUND_MS)} ms) (${show(up.st)})`);
     }
   }));
 
@@ -1571,7 +1573,9 @@ test('CF20: each fault-server upload mode that answers early reads the whole bod
     }
   }));
 
-  // AC2, bytes: a sender that never stops writing is cut off just past the instance's byte bound.
+  // AC2, bytes: a sender that never stops writing is cut off just past the instance's byte bound. If a runner is so
+  // slow that the time bound comes first, fewer than 8 MiB go out; the message's time since the answer then shows
+  // that, rather than read as a missing byte bound (a failed CI run gets no second attempt, OPERATIONS.md §15).
   for (const { mode } of EARLY_ANSWER_MODES) {
     const cap = 64 * 1024 * 1024;
     const up = rawUpload(mode, 1024 * 1024 * 1024);
@@ -1580,7 +1584,8 @@ test('CF20: each fault-server upload mode that answers early reads the whole bod
     await up.pump(cap);
     await up.closed;
     if (up.st.guard || up.st.written < BOUND_BYTES || up.st.written >= BOUND_BYTES + 24 * 1024 * 1024) {
-      problems.push(`${mode} (endless sender): cut off after ${commas(up.st.written)} bytes written${up.st.guard ? ' (by the suite\'s guard)' : ''}; the instance reads ${commas(BOUND_BYTES)} and stops`);
+      const ms = up.st.closedAt - a.at;
+      problems.push(`${mode} (endless sender): cut off after ${commas(up.st.written)} bytes written, ${commas(ms)} ms after its answer${up.st.guard ? ' (by the suite\'s guard)' : ''}; the instance reads ${commas(BOUND_BYTES)} bytes and stops, or stops at ${commas(BOUND_MS)} ms${ms >= BOUND_MS - 500 && up.st.written < BOUND_BYTES ? ', so here the time bound came first' : ''}`);
     }
   }
 
