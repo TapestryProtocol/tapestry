@@ -226,3 +226,67 @@ Each was checked against the code, the ADR and the design.
 ## Verdict
 
 **CHANGES_REQUESTED.** One blocking finding: AC-4's "everything the form holds" isn't met once the reader types after the load-bearing card shows (finding 1). Findings 2 to 5 are behaviour the design or the ADR implies and should be fixed with it; 6 to 11 are test gaps; 12 and 17 are questions for the owner or the product team; 13 waits for staging; 14 to 18 are nits.
+
+---
+
+# Round 2
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-22
+**Diff:** `git diff f3afb05dc..HEAD`, 27 files, the owner's "Fix findings first":
+- 55e6faf76: BIBLE says seed-firmware is the owner's alone (finding 15), its own doc commit. Checked by the 31 suites that read the BIBLE: `Overall: PASS — 1147 passed, 0 failed, 29 skipped across 31 suites` (`tmp/gate-runs/20261222T020034Z-8909-c181.json`).
+- f3be63b2e: the ledger rows `2026-12-22-restore-leaves-rename-beside` (finding 12, a decision owed by the owner) and `2026-12-22-move-back-label-not-in-name` (finding 17, for the product team).
+- 0b67b9053: the tests, before the fixes.
+- 7de661002: the fixes for findings 1 to 5 and 18, the story's deviations corrected and extended, and the ledger row `2026-12-22-save-anyway-sends-the-older-body`.
+- 7e7c7fb49: the wording nits, findings 10, 14 and 16, in their own commit.
+
+## Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, in the worktree**, on HEAD's code. The story's 153 top-level suites, with mcp-server and mcp-server-http added back (`clients/mcp`'s install linked from a worktree whose lock is the same, then removed), plus `operations.test.js=operations`:
+
+  > `Overall: PASS — 7525 passed, 0 failed, 96 skipped across 436 suites · record tmp/gate-runs/20261222T023443Z-64160-0f37.json`
+
+  The story's deviations and the Save-anyway ledger row were written while it ran; no suite reads either, and harness-lint is clean.
+- [x] **The tests failed first.** On the round-1 code, with only 0b67b9053's tests in the worktree: EWL7, RF2b, RF10b, RF13, the RL6 row, DNL7 and SSL5 failed, each for the reason the plan gives; EWL3, RL9, MB8, RF14, DN1 (re-aimed), FR11, FR12, FE22, RE5 and TR6 passed. Each pin's bite was shown in a scratch copy (the test plan's "Review round 1 additions").
+- [x] **UI build**, from a copy of the worktree: `✓ built in 16.04s`; `.explorer .explorer-title-controls` and its narrow rule are top level. Braces in `explorer.css` balance, 766 each.
+
+## Each round-1 finding
+
+| # | Resolution | Where | Checked by |
+|---|---|---|---|
+| 1 | **Fixed.** Any change to the form (a field, or the name) closes the load-bearing card; focus stays where the reader typed | `EditWordFields.jsx:210-216`, `:298` | EWL7 |
+| 2 | **Fixed.** `closeDelete` answers false while the delete is sending, and the restore's press then does nothing | `WordPage.jsx` (`closeDelete`), `useRestoreFirmware.js:79-80` | RF10b |
+| 3 | **Fixed.** A move is a missing `HAS_ELEMENT` only | `explorerChange.js:2018` | the RL6 row |
+| 4 | **Fixed.** The delete accepts only when `loadBearingBlock` gives a block, which depends on the case alone (`explorerChange.js:1968-1969`), so every worded case still accepts | `useConfirmDelete.js:136`, `SetsTable.jsx:156` | DNL7, SSL5; DNL3, DNL6, SSL1 still pass |
+| 5 | **Fixed.** A `restored` answer after the page has gone shows CH353's toast, with no focus move and no read; any other late answer is dropped | `useRestoreFirmware.js:94-101` | RF13 |
+| 6–9 | **Pinned.** | firmware-edits-read, firmware-edits, firmware-install-stops-for-edits | FR11, FR12, FE22, RE5 |
+| 10 | **The finding's premise was wrong; resolved the other way.** A claim ref is refused, not accepted: `refKey` (`_seed.js:351`) needs both ends to be firmware nodes, and a claim's far end never is. The edits read keeps claims apart (`_seed.js:261-266`), so the Explorer never sends one. TR6 pins the refusal; the input's description says a claim can't be named and comes back with its node's tags; the story's deviation, which said "accepted", is corrected. Round 1's audit of that deviation ("true") was wrong too | `seed-firmware.js:107` | TR6 |
+| 11 | **Pinned.** RF14 pins what the reader sees (the `openNow` guard is masked by press's resets when taken out alone); MB8's second variant pins `moveControls`, which leaves a refused move out before `offered` sees it | edit-word, firmware-restore-lib, restore-firmware, move-element | EWL3, RL9, RF14, MB8 |
+| 12 | **Ledger row**, for the owner | `ledger/2026-12-22-restore-leaves-rename-beside.md` | — |
+| 13 | **Open, carried to the staging smoke test.** The read's time on a deployed instance can't be measured before this code runs there | — | — |
+| 14 | **Fixed.** "the code reads it by its slug; with another, …" | `_firmwareSafety.js:114` | L12b |
+| 15 | **Fixed.** "The owner only" in the API row and in §7 | `BIBLE.md:451`, `:565` | the 31 BIBLE suites |
+| 16 | **Fixed.** "the firmware nodes the graph lacks, such as ones deleted here" | `firmware-edits.js:70,87`, catalog `:269`, `BIBLE.md:463` | help-matches-answers, openapi suites |
+| 17 | **Ledger row**, for the product team | `ledger/2026-12-22-move-back-label-not-in-name.md` | — |
+| 18 | **Fixed, differently from round 1's ask.** The fix agent first wrapped the two controls only while the restore showed, so "Delete {name}…" changed parent, and remounted, when the edits read answered after the page: focus held on it would drop. Now the group stands whenever either control shows, as a concept's does (`ConceptHead.jsx:91-92`), with the same margins as the lone control's rules, so a lone "Delete {name}…" draws as before | `WordPage.jsx:103-111`; `explorer.css` | RF2b (the delete control's group the same before and after); DN1 re-aimed |
+
+## New in this round
+
+- **Deviations added to the story, for the owner to ratify at this gate:**
+  - typing closes the load-bearing card (finding 1);
+  - "Save anyway" left as story 20 made it, with its own ledger row;
+  - the restore's press does nothing while a delete is sending (finding 2);
+  - a word's title controls stand in one group (finding 18);
+  - a late restore still shows its toast (finding 5);
+  - the delete accepts only a worded case (finding 4, replacing round 1's "any");
+  - the claim ref corrected (finding 10).
+- **Found in passing: "Save anyway" has finding 1's shape** (`EditWordFields.jsx:202`, story tapestry-explorer-change #20): it resends the last body after the reader has typed again. CH44 keeps its lines up while the reader edits, so story 4's fix doesn't carry over as is. Ledger row `2026-12-22-save-anyway-sends-the-older-body`; not this story's.
+- **Nit, left with a reason:** the two `.explorer-title-row > .explorer-delete-control` rules (`explorer.css:3029`, `:3072`) now match nothing on a word's page, since the group always wraps. A CSS case in delete-node pins the first, and they cost nothing, so they stay; recorded in the story's deviations.
+
+## Harness friction
+- **A remount can't be tested in the Explorer suites' harness**, since every commit gives the tree new nodes. RF2b pins the structure that prevents it, not the focus itself.
+- **A zsh glob in a gate command** (`--include=*.test.js`, unquoted) expanded to nothing and ran zero suites, reading `Overall: PASS — 0 passed`. Quoted, it ran the 31. A gate whose suite count is 0 should be read as no gate.
+
+## Verdict
+
+**PASS.** Every blocking and should-fix finding is fixed and tested first. The test gaps are pinned. The questions are on the ledger. Finding 13, the read's time on a deployed instance, is carried to the staging smoke test, where this review gets that figure.

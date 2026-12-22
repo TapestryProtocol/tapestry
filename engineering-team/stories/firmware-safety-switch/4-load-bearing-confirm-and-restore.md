@@ -1,6 +1,6 @@
 # Story 4: The load-bearing confirm and "Restore firmware's version" in the Explorer
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-21
 **Type:** Feature
 
