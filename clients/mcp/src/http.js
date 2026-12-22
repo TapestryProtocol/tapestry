@@ -12,8 +12,8 @@
  * Imports nothing from other transports. Client Bearer tokens are verified only at /mcp and are never
  * forwarded to the Tapestry instance (no token passthrough). A request to /mcp that carries an Origin other than this
  * server's own is refused (MCP transport rule against DNS rebinding and cross-site calls); clients that send no Origin
- * (servers, CLIs) are unaffected. Every POST body is capped, and the unauthenticated OAuth routes are rate limited
- * (oauth/limits.js).
+ * (servers, CLIs) are unaffected. Every POST body is capped, a body declared over the cap is read and thrown away
+ * before it is refused (Story mcp-server #6), and the unauthenticated OAuth routes are rate limited (oauth/limits.js).
  */
 
 import http from 'node:http';
@@ -28,7 +28,7 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createTapestryMcpFactory } from './server.js';
 import { loadHttpConfig, resolveStorePath } from './http-config.js';
 import { FileOAuthStore, assertOAuthStore } from './oauth/store.js';
-import { createRateLimiter, extractPeerKey, MAX_MCP_BODY_BYTES } from './oauth/limits.js';
+import { createRateLimiter, drainOversizedBody, extractPeerKey, MAX_MCP_BODY_BYTES } from './oauth/limits.js';
 import { mapOperationsToTools } from './mapping.js';
 import { handleMetadataRequest, protectedResourceMetadataUrl } from './oauth/metadata.js';
 import { createClientRegistry } from './oauth/clients.js';
@@ -159,8 +159,11 @@ export async function startHttpServer({
 
   const server = http.createServer((req, res) => {
     const remoteAddress = (req.socket && req.socket.remoteAddress) || 'unknown';
-    peerStorage.run(remoteAddress, () => {
-      void nodeHandler(req, res);
+    // A body declared over the cap is read and thrown away first, so the adapter's 413 isn't lost to a reset.
+    drainOversizedBody(req, () => {
+      peerStorage.run(remoteAddress, () => {
+        void nodeHandler(req, res);
+      });
     });
   });
 
