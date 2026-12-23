@@ -1,6 +1,6 @@
 # ADR 0001: One read checks a concept, and the tab draws its answer
 
-**Status:** Accepted (by the owner, 2026-12-23: "Approve as written", with its new wording); Amendment 1 proposed, awaiting the owner at the Test Design gate
+**Status:** Accepted (by the owner, 2026-12-23: "Approve as written", with its new wording); Amendment 1 ratified (by the owner, 2026-12-23, with the test plan: "Approve and build")
 **Date:** 2026-12-23
 **Story:** `engineering-team/stories/concept-health-audit/1-core-nodes-orphans-and-property-tree.md`
 **Builds on:** ADR `node-reduction-verdict/0001` (the property tree rules, `_reduction.js`), ADR `tapestry-explorer-read/0004` (core nodes, sets and properties).
@@ -145,7 +145,7 @@ The tree's other reasons are X276, X277 and X291 to X294, as on the Node reducti
 - Validation, Uniqueness and Reduction; the whole graph's page; the mockup's sub-tabs and picture.
 - Any repair, and moving other reads off `json` tags.
 
-## Amendment 1 (proposed 2026-12-23, with the test plan)
+## Amendment 1 (ratified by the owner, 2026-12-23, with the test plan)
 
 Small points the tests had to settle. Only point 4 adds words.
 

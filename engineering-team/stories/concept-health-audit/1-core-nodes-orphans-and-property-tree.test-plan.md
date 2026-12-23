@@ -3,6 +3,7 @@
 **Story:** `engineering-team/stories/concept-health-audit/1-core-nodes-orphans-and-property-tree.md`
 **ADR:** `engineering-team/decisions/concept-health-audit/0001-one-read-checks-a-concept.md` (Amendment 1 holds the small points these tests settle)
 **Date:** 2026-12-23
+**Approved:** by the owner, 2026-12-23, with HA24: "Approve and build"
 
 ## Coverage map
 
@@ -73,7 +74,7 @@ concept-graphical-view-lib: 24 passed, 0 failed
 concept-graphical-view: 11 passed, 0 failed
 ```
 
-**How they were run.** In a cloud session without the project's packages. `lmdb` was a stand-in that keeps a JSON file, `ajv` 8.18 and `express` 5 came from the machine's own tools, and the rest were inert objects. Under them `check-reduction-readiness-verdict` passes 25 of 25 and `list-core-nodes` 13 of 13, so the harness can be trusted for these suites. The full `npm test` was not run. **The Implementer runs all ten suites again with the real packages first.**
+**How they were run.** In a cloud session without the project's packages. `lmdb` was a stand-in that keeps a JSON file, `ajv` 8.18 and `express` 5 came from the machine's own tools, and the rest were inert objects. Under them `check-reduction-readiness-verdict` passes 25 of 25 and `list-core-nodes` 13 of 13, so the harness can be trusted for these suites. The full `npm test` was not run. **The Implementer runs all ten suites again with the real packages first.** Done on 2026-12-23, after `npm ci` in the root and in `ui/`: the same tests fail for the same reasons, and none had to change.
 
 **The hand answers can be met.** A throwaway build outside the repository, kept out of this branch, passes all ten suites. It was then broken 42 ways, one rule at a time. Forty were caught at once. One was not (a node in **word** and elsewhere counted as in **word** alone), so HC7's seed gained that case, and it is caught now. The last changes no answer: a JSON Schema that can't be used already stops the match row.
 
