@@ -342,4 +342,4 @@ None was blocking.
 
 **PASS**
 
-Nothing blocking is left, and each acceptance criterion holds. One sentence waits for the owner's word: X303, "It has no data of its own." The first write on david.tapestry.ninja, the acceptance criterion's own proof on a real word, comes after staging and needs the owner's yes.
+Nothing blocking is left, and each acceptance criterion holds. One sentence was new to the owner: X303, "It has no data of its own.", approved on 2026-12-23 with shipping to staging. The first write on david.tapestry.ninja, the acceptance criterion's own proof on a real word, comes after staging and needs the owner's yes.

@@ -1,6 +1,6 @@
 # ADR 0002: One operation creates a word's Atoms, and the readiness read compares them with the word
 
-**Status:** Accepted (by the owner, 2026-12-22, with its new wording); Amendments 1 and 2 accepted (by the owner, 2026-12-22, during the review, but for the words of X303)
+**Status:** Accepted (by the owner, 2026-12-22, with its new wording); Amendments 1 and 2 accepted (by the owner, 2026-12-22, during the review; the words of X303 on 2026-12-23)
 **Date:** 2026-12-22
 **Story:** `engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.md`
 **Builds on:** ADR `node-reduction-verdict/0001` (whether a word can be reduced), and `docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md` § 4, R1 to R5 (what an Atom and a value node are).
@@ -253,7 +253,7 @@ Ids run on from the last used on every branch, 2026-12-22. The Implementer check
 
 ## Amendment 2 — what the second review found
 
-**Status:** Accepted by the owner on 2026-12-22. "Fix all thirteen" answered a message that gave the three blocking findings in plain words and pointed to the review for the ten others. The words of X303 are new since then, and wait for the owner.
+**Status:** Accepted by the owner on 2026-12-22. "Fix all thirteen" answered a message that gave the three blocking findings in plain words and pointed to the review for the ten others. The words of X303 are new since then; the owner approved them on 2026-12-23, with shipping to staging.
 
 1. **An Atom with no value holds nothing.** Its field differs whatever the word has there, a null included. Only a field that is an object goes without a value node.
 2. **The two concepts must stand alone.** `create-concept` puts every new concept under *word*, so two made with it would make each Atom and value node a word. `create-atoms` therefore asks that no set hold the superset of either. If one does, it is `not-ready`, and `missing` says "a superset of the concept atom that sits under no other set". While such a concept is empty, `delete-concept` takes it out, and importing the concept's file puts it back standing alone. `create-concept` stays as it is.
