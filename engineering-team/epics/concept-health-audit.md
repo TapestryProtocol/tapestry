@@ -1,7 +1,7 @@
 # Epic: concept-health-audit
 
 **Created:** 2026-12-23
-**Status:** Active *(story 1 is a draft that awaits the owner)*
+**Status:** Active *(the owner approved story 1 on 2026-12-23)*
 **Book:** `engineering-team/audits/concept-health-audit/book.md` (acceptance frame)
 **Source:** the owner's conversation of 2026-12-22 and the mockup he settled there (story 1's Background).
 **Guides:** the Explorer's design guide, words file and style guide.
@@ -16,7 +16,7 @@ A fault in one concept holds back every word it judges, and today a reader finds
 
 ## Stories
 
-1. `stories/concept-health-audit/1-core-nodes-orphans-and-property-tree.md`: the tab, with Core nodes, Orphans, and JSON Schema and property tree. *(Draft)*
+1. `stories/concept-health-audit/1-core-nodes-orphans-and-property-tree.md`: the tab, with Core nodes, Orphans, and JSON Schema and property tree. *(Approved)*
 
 **Later, not planned:** Validation of the concept's elements; Uniqueness; Reduction, once words have Atoms; the picture with faults marked.
 

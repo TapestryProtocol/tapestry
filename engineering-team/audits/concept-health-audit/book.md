@@ -12,7 +12,7 @@
 
 ### Acceptance frame
 
-*(A draft. It awaits the owner's confirmation at story 1's Planning gate.)*
+*(It restates story 1, which the owner approved on 2026-12-23. The frame itself was not put to him word for word.)*
 
 - [ ] A concept's page has a "Health Audit" tab that audits that very concept.
 - [ ] Its top says whether the checks that are built pass, and says that more are still to come.

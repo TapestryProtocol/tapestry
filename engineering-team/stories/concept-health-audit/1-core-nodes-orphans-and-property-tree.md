@@ -1,6 +1,7 @@
 # Story 1: A concept's Health Audit tab, with its first three checks
 
-**Status:** Draft
+**Status:** Approved
+**Approved:** David, 2026-12-23: "Approve the story"
 **Created:** 2026-12-23
 **Type:** Feature
 
@@ -9,7 +10,7 @@
 **Loom:** none. E8.1, "Check the graph against its rules" (proposed, no owner), overlaps with the whole graph's page, not with this tab.
 **Mockup:** [Concept Health Audit mockup](https://claude.ai/artifact/M1CFL6nGxSAMTpwEaLMPtQ) (private to the owner)
 
-A string marked *(new words)* binds once the owner approves it at this gate.
+A string marked *(new words)* binds: the owner approved it with the story.
 
 ## Background
 
@@ -70,7 +71,7 @@ Read only. Each handle takes the instance's assistant key, resolved at runtime.
 ## Out of scope
 
 - **Validation, Uniqueness and Reduction.** Each is a later story. Reduction waits until words have Atoms.
-- **The mockup's sub-tabs and its picture with faults marked** (open question 1).
+- **The mockup's sub-tabs and its picture with faults marked** (question 1 below).
 - **Fix buttons,** and any new way to mend a fault.
 - **The whole graph's Health Audit tab,** and one row for each concept there.
 - **A concept header with no superset.** Its page keeps its two tabs, and already says how many core nodes it has.
@@ -79,13 +80,13 @@ Read only. Each handle takes the instance's assistant key, resolved at runtime.
 
 ## Open questions
 
-Each has a pick. Approving the story takes the picks, unless the owner says otherwise.
+None. Each had a pick, and the owner's approval of 2026-12-23 took all three. The question he answered also named AC4's third point, a node in **word** alone.
 
 1. **One page, or the mockup's four sub-tabs and its picture?** *Pick: one page.* The sub-tabs "Node Status" and "Node Reduction" would be mostly empty until the later checks are built. The picture can come as a story of its own.
 2. **Do the mockup and his answers count as the design step?** The ledger row says the audit "starts with the product team's flow and not with code". *Pick: yes, for this tab alone.* His answers settle what it checks, for whom and how it looks. The new words and the tab's look still go into the Explorer's words file and design guide, as a product team change, before the tab merges. The row stays open for the whole graph's audit: its database stats, its sub-tabs' names and the PRD's list of tabs.
 3. **What should a fault with no repair in the Explorer say?** No page there makes a missing core node, or puts a core node, Set or property into the concept for its kind; `graph add-to-concept` refuses to. So choice 5 can't be met for Core nodes and Orphans yet. *Pick: AC6's sentence and a link to where the fault shows.*
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/concept-health-audit/0001-one-read-checks-a-concept.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
