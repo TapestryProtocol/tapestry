@@ -12692,6 +12692,127 @@ test('HW18: remaining MCP errors scrub internal addresses, writes before operati
   }
 });
 
+test('HW19: undeclared read errors over HTTP (500 JSON, 502 JSON/HTML, 404 undeclared, wrong-status declared code, 200 success:false) return one plain sentence and log details to server stderr, while declared refusals pass unchanged', async () => {
+  let mode = 'declared-404';
+  const readOp = {
+    group: 'graph',
+    name: 'probe-read',
+    kind: 'read',
+    access: 'owner-and-admins',
+    method: 'GET',
+    route: '/api/tapestry/graph/probe-read',
+    summary: 'Probe read',
+    description: 'Probe read',
+    inputs: {},
+    refusals: [
+      { code: 'not-found', status: 404, when: 'Missing item' },
+      { code: 'failed', status: 500, when: '500 failed still counts as undeclared' },
+    ],
+  };
+  const mockSrv = http.createServer((req, res) => {
+    req.resume();
+    const u = new URL(req.url, 'http://127.0.0.1');
+    if (u.pathname === '/api/auth/verify-user') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw19-p; Path=/' });
+      res.end(JSON.stringify({ authorized: true, challenge: 'hw19-ch' }));
+      return;
+    }
+    if (u.pathname === '/api/auth/login-user') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw19-s; Path=/' });
+      res.end(JSON.stringify({ success: true }));
+      return;
+    }
+    if (u.pathname === '/api/tapestry/operations') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, data: { caller: { role: 'admin', pubkey: ADMIN.pubkey }, operations: [readOp] } }));
+      return;
+    }
+    if (u.pathname === '/api/tapestry/graph/probe-read') {
+      if (mode === '500-json') {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, code: 'failed', error: 'connect ECONNREFUSED 127.0.0.1:7687 HTTP_500_SECRET' }));
+        return;
+      }
+      if (mode === '502-json') {
+        res.writeHead(502, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'upstream 10.9.8.7:7778 HTTP_502_JSON_SECRET' }));
+        return;
+      }
+      if (mode === '502-html') {
+        res.writeHead(502, { 'Content-Type': 'text/html' });
+        res.end('<html><body>502 Bad Gateway 10.9.8.7:7778 HTTP_502_HTML_SECRET</body></html>');
+        return;
+      }
+      if (mode === '404-undeclared') {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, code: 'other-404', error: 'HTTP_404_UNDECLARED_SECRET' }));
+        return;
+      }
+      if (mode === '400-wrong-status') {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, code: 'not-found', error: 'HTTP_WRONG_STATUS_SECRET' }));
+        return;
+      }
+      if (mode === '200-false') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, code: 'odd-200', error: 'HTTP_200_FALSE_SECRET' }));
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, code: 'not-found', error: 'Declared missing over HTTP.' }));
+      return;
+    }
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: false, code: 'not-found' }));
+  });
+  await new Promise((r) => mockSrv.listen(0, '127.0.0.1', r));
+  const instOrigin = `http://127.0.0.1:${mockSrv.address().port}`;
+  const storePath = path.join(tmp('tapestry-mcp-hw19-store-'), 'mcp-oauth.json');
+  let mcp = null;
+  try {
+    mcp = await startMcpHttp({
+      TAPESTRY_INSTANCE: instOrigin,
+      TAPESTRY_HOME: newHome(),
+      TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+      TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+      TAPESTRY_MCP_OAUTH_STORE: storePath,
+    });
+    const pair = await pairBrowser(mcp);
+    const reg = await registerClient(mcp.origin, { client_name: 'Read Scrub Bot' });
+    const g = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: reg.data.client_id, scope: 'mcp', pairCookie: pair.cookie,
+    });
+    let id = 1;
+    for (const [mName, secret] of [
+      ['500-json', 'HTTP_500_SECRET'],
+      ['502-json', 'HTTP_502_JSON_SECRET'],
+      ['502-html', 'HTTP_502_HTML_SECRET'],
+      ['404-undeclared', 'HTTP_404_UNDECLARED_SECRET'],
+      ['400-wrong-status', 'HTTP_WRONG_STATUS_SECRET'],
+      ['200-false', 'HTTP_200_FALSE_SECRET'],
+    ]) {
+      mode = mName;
+      const rpc = await mcpRpc(mcp, g.tokens.access_token, 'tools/call', { name: 'graph_probe_read', arguments: {} }, id++);
+      const parsed = parseToolResult(rpc.rpc);
+      assert(parsed.isError === true, `HTTP ${mName}: must be error; got ${show(parsed)}`);
+      assert(!parsed.text.includes(secret) && !parsed.text.includes('127.0.0.1:7687') && !parsed.text.includes('10.9.8.7:7778'),
+        `HTTP ${mName}: answer must not expose body; got ${show(parsed.text)}`);
+      assert(parsed.json && parsed.json.success === false && typeof parsed.json.error === 'string' && parsed.json.error.length > 0,
+        `HTTP ${mName}: expected plain error sentence; got ${show(parsed.json)}`);
+      assert(mcp.stderr().includes(secret), `HTTP ${mName}: server stderr must log detail ${secret}; got ${show(mcp.stderr())}`);
+    }
+    mode = 'declared-404';
+    const declRpc = await mcpRpc(mcp, g.tokens.access_token, 'tools/call', { name: 'graph_probe_read', arguments: {} }, id++);
+    const decl = parseToolResult(declRpc.rpc);
+    assert(decl.isError === true && decl.json && decl.json.code === 'not-found' && decl.json.error === 'Declared missing over HTTP.',
+      `HTTP declared 404 refusal must pass unchanged; got ${show(decl)}`);
+  } finally {
+    if (mcp) await mcp.close();
+    if (typeof mockSrv.closeAllConnections === 'function') mockSrv.closeAllConnections();
+    await new Promise((r) => mockSrv.close(r));
+  }
+});
+
 // ── Runner ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function teardown() {

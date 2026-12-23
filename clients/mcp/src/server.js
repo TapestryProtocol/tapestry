@@ -17,6 +17,7 @@ import {
   findDisallowedInputs,
   findInvalidInputTypes,
   toOperationInputs,
+  isDeclaredRefusal,
   formatOperationResult,
   formatToolError,
 } from './mapping.js';
@@ -29,12 +30,6 @@ function isClearWriteSuccess(status, json) {
   return status >= 200 && status < 300
     && json !== null && typeof json === 'object' && !Array.isArray(json)
     && json.success === true;
-}
-
-function isDeclaredRefusal(op, status, json) {
-  const code = json && typeof json === 'object' && typeof json.code === 'string' && json.code ? json.code : null;
-  if (!code || !Array.isArray(op && op.refusals)) return false;
-  return op.refusals.some((r) => r && r.status === status && r.code === code);
 }
 
 const PKG = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -524,7 +519,7 @@ export function createTapestryMcpFactory({
         );
       }
 
-      const formatted = formatOperationResult(op, response);
+      const formatted = formatOperationResult(op, response, { onError });
       if (isRemoteWrite && writeAudit) {
         const { outcome: rawOutcome, changeId, changeAt } = extractWriteChange(response);
         const errorCode = formatted.isError
