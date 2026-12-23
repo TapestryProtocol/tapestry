@@ -4,12 +4,12 @@
 **Date:** 2026-12-23
 **Diff:** `git diff origin/staging...HEAD` (staging `92cce0f8b`, merged in; tests `aaa021d99`; fixes after round 1 `81f7c775f`, `1e06e614c`)
 **Story:** `engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.md`
-**ADR:** `engineering-team/decisions/node-reduction-verdict/0003-one-read-places-a-words-atoms.md`, with Amendment 1, which waits for the owner
+**ADR:** `engineering-team/decisions/node-reduction-verdict/0003-one-read-places-a-words-atoms.md`, with Amendment 1 (ratified)
 **Test plan:** `engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.test-plan.md`
 
 ## In short
 
-The read places every Atom where `create-atoms` puts it, and the picture matches the sketches the owner approved. Round 1 found a line that could run through another field's node, and three sentences that could be false on unusual words. All nine findings are fixed. Two of the fixes need a new sentence each, and one approved test expects one of them, so the owner decides on Amendment 1.
+The read places every Atom where `create-atoms` puts it, and the picture matches the sketches the owner approved. Round 1 found a line that could run through another field's node, and three sentences that could be false on unusual words. All nine findings are fixed. Two of the fixes need a new sentence each, and one approved test expects one of them, which the owner approved with Amendment 1.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -78,6 +78,6 @@ On Neo4j 5.26.10, the Dockerfile's version, with stand-in data shaped like Holla
 1. none
 
 ## Verdict
-**CHANGES_REQUESTED**
+**PASS**
 
-One thing is left, and it is the owner's: ratify Amendment 1, with its two new sentences and the approved test that expects one of them. No code is asked for. With their yes this becomes PASS and the story Done.
+The one point left was the owner's: David ratified Amendment 1 on 2026-12-23 ("Approve and open the PR").

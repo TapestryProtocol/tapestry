@@ -1,6 +1,6 @@
 # ADR 0003: One read places a word's Atoms, and the concept's picture draws them
 
-**Status:** Accepted (by the owner, 2026-12-23: "Approve the design", with its new wording); Amendment 1 waits for the owner
+**Status:** Accepted (by the owner, 2026-12-23: "Approve the design", with its new wording); Amendment 1 ratified (by the owner, 2026-12-23: "Approve and open the PR")
 **Date:** 2026-12-23
 **Story:** `engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.md`
 **Builds on:** ADR `node-reduction-verdict/0002` (what an Atom is, and how one is placed), ADR `concept-graphical-view/0001` (the concept drawn whole).
@@ -153,7 +153,7 @@ In use: the tab "Graphical View" and its help, key, "Put back" and zoom words; "
 - Drawing several concepts at once.
 - Moving any other read.
 
-## Amendment 1 (waits for the owner, from the review of 2026-12-23)
+## Amendment 1 (ratified by the owner, 2026-12-23, from the review)
 
 **Some lines over the picture could be false.** The members of `describe-atoms`' answer stay as they are.
 

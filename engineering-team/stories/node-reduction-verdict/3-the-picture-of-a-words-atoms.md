@@ -1,6 +1,6 @@
 # Story 3: The picture of a word's Atoms, seen from one concept
 
-**Status:** Approved
+**Status:** Done
 **Approved:** David, 2026-12-23: "Approve the story"
 **Created:** 2026-12-23
 **Type:** Feature
