@@ -2,18 +2,18 @@
  * HTTP owner management page for viewing and ending access without a terminal (Proposed ADR mcp-server/0010).
  *
  * Off by default (`TAPESTRY_MCP_OWNER_PAGE=off`). When enabled, mounts strictly read-and-end routes:
- *   - `GET  /oauth/owner`                 unpaired-safe shell page with a single-use view challenge (zero private data)
+ *   - `GET  /oauth/owner`                 stateless, unpaired-safe shell page with a signed single-use view token (zero private data, zero server-side state)
  *   - `POST /oauth/owner/view`            verifies owner confirmation and returns paired browsers, approvals, and write log
  *   - `POST /oauth/owner/revoke-browser`  verifies item-bound single-use owner confirmation and revokes one paired browser
  *   - `POST /oauth/owner/revoke-grant`    verifies item-bound single-use owner confirmation and ends one assistant approval
  *
  * Never starts a pairing, never creates an approval, and never widens one. Consumes the shared `ownerView` contract
- * (`owner-view.js`) and the isolated `ownerAuth` seam (`owner-auth.js`).
+ * (`owner-view.js`) and both halves of the isolated `ownerAuth` seam (`owner-auth.js`).
  */
 
-import { randomHex, timingSafeEqualStr } from './crypto.js';
+import crypto from 'node:crypto';
+import { randomHex, sha256Hex, timingSafeEqualStr } from './crypto.js';
 import {
-  CONSENT_EVENT_KIND,
   escapeHtml,
   sanitizeClientNameForConsent,
   sanitizeClientNameForDisplay,
@@ -21,11 +21,22 @@ import {
 import { parseCookieHeader } from './pairing.js';
 import { assertOwnerView } from './owner-view.js';
 import { assertOwnerAuth } from './owner-auth.js';
+import {
+  formatBrowserTypePlain,
+  formatErrorCodePlain,
+  formatOperationPlain,
+  formatStatePlain,
+  formatTimestampPlain,
+  formatWriteLevelPlain,
+  formatWriteOutcomePlain,
+  shortApprovalId,
+} from './plain-words.js';
 
 export const OWNER_CSRF_COOKIE_PREFIX = 'tapestry_mcp_owner_csrf_';
-export const DEFAULT_MAX_OWNER_VIEW_PENDING = 32;
-export const DEFAULT_MAX_OWNER_VIEW_PER_CALLER = 4;
+export const DEFAULT_MAX_OWNER_SPENT_VIEWS = 4096;
 export const DEFAULT_MAX_OWNER_ACTIONS_PENDING = 256;
+
+const WRITES_UNAVAILABLE_MESSAGE = 'The write activity record could not be read right now. Paired browsers and assistant access are still shown above and can still be ended.';
 
 function isExpired(ts, now = Date.now()) {
   return typeof ts !== 'number' || !Number.isFinite(ts) || now >= ts;
@@ -40,6 +51,34 @@ function sanitizeLabel(label) {
   const cleaned = label.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069\u200b-\u200f\u061c\ufeff"]/g, ' ')
     .replace(/\s+/g, ' ').trim().slice(0, 60);
   return cleaned || null;
+}
+
+function signViewToken(secret, payloadObj) {
+  const encoded = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
+  const mac = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  return `${encoded}.${mac}`;
+}
+
+function verifyViewToken(secret, token) {
+  if (typeof token !== 'string' || token.length > 1024) return null;
+  const dot = token.indexOf('.');
+  if (dot <= 0 || dot !== token.lastIndexOf('.')) return null;
+  const encoded = token.slice(0, dot);
+  const mac = token.slice(dot + 1);
+  if (!encoded || !mac) return null;
+  const expected = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  if (!timingSafeEqualStr(mac, expected)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    if (typeof parsed.id !== 'string' || typeof parsed.ch !== 'string'
+      || typeof parsed.csrfHash !== 'string' || typeof parsed.exp !== 'number') {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 export function ownerCsrfCookieName(id, secure = false) {
@@ -60,20 +99,20 @@ export function describeOwnerView({ issuer, instanceOrigin, challenge }) {
 export function describeRemoveBrowser({ issuer, label, browserId, challenge }) {
   const safeLabel = sanitizeLabel(label);
   const labelPart = safeLabel ? ` "${safeLabel}"` : '';
-  return `Remove paired browser${labelPart} (${browserId}) on ${issuer}. `
+  return `Remove paired browser${labelPart} (${browserId}) and end all assistant access it approved on ${issuer}. `
     + `Confirm this only on ${issuer}. Request ${String(challenge).slice(0, 8)}.`;
 }
 
 export function describeEndApproval({ issuer, clientName, approvalId, challenge }) {
   const safeName = sanitizeClientNameForConsent(clientName || 'Assistant');
-  const shortId = String(approvalId || '').replace(/^grant_/, '').slice(0, 12) || 'item';
+  const shortId = shortApprovalId(approvalId);
   return `End assistant access for "${safeName}" (access ${shortId}) on ${issuer}. `
     + `Confirm this only on ${issuer}. Request ${String(challenge).slice(0, 8)}.`;
 }
 
 const refuseJson = (description, status = 400, error = 'invalid_request') => ({ ok: false, status, error, description });
 
-export function renderOwnerPage({ entry, issuer, instanceOrigin, nonce }) {
+export function renderOwnerPage({ entry, issuer, instanceOrigin, nonce, browserConfirmScript }) {
   const graphRow = instanceOrigin ? `<dt>Notes at</dt><dd><code>${escapeHtml(instanceOrigin)}</code></dd>` : '';
   const data = {
     url: `${issuer}/oauth/owner/view`,
@@ -82,6 +121,7 @@ export function renderOwnerPage({ entry, issuer, instanceOrigin, nonce }) {
       request_id: entry.requestId,
       csrf: entry.csrf,
       challenge: entry.challenge,
+      view_token: entry.viewToken,
     },
   };
   return `<!doctype html>
@@ -128,6 +168,7 @@ export function renderOwnerPage({ entry, issuer, instanceOrigin, nonce }) {
   <div id="owner-panel" hidden>
     <div class="card">
       <h2>Paired browsers</h2>
+      <p class="meta">Removing a paired browser also ends all assistant access that it approved.</p>
       <div id="browsers-list"></div>
     </div>
     <div class="card">
@@ -151,40 +192,26 @@ export function renderOwnerPage({ entry, issuer, instanceOrigin, nonce }) {
       const approvalsEl = document.getElementById('approvals-list');
       const writesEl = document.getElementById('writes-list');
       const writesWarnEl = document.getElementById('writes-warn');
-
-      async function sha256Hex(text) {
-        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-        return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
-      }
-
-      async function postConfirmed(url, bodyObj, content) {
-        if (!window.nostr || typeof window.nostr.signEvent !== 'function') {
-          throw new Error('No browser approval extension found.');
-        }
-        const body = JSON.stringify(bodyObj);
-        const event = await window.nostr.signEvent({
-          kind: ${CONSENT_EVENT_KIND},
-          created_at: Math.floor(Date.now() / 1000),
-          tags: [['u', url], ['method', 'POST'], ['payload', await sha256Hex(body)]],
-          content,
-        });
-        const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(event))));
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'Authorization': 'Nostr ' + b64,
-          },
-          body,
-          credentials: 'same-origin',
-        });
-        const out = await res.json().catch(() => ({}));
-        return { res, out };
-      }
-
+${browserConfirmScript}
       function clearEl(el) {
         while (el.firstChild) el.removeChild(el.firstChild);
+      }
+
+      function renderStatus(el, text) {
+        clearEl(el);
+        const parts = String(text || '').split(/(\\/oauth\\/owner)(?![A-Za-z0-9\\/_-])/);
+        for (let i = 0; i < parts.length; i += 1) {
+          const part = parts[i];
+          if (!part) continue;
+          if (part === '/oauth/owner') {
+            const a = document.createElement('a');
+            a.setAttribute('href', part);
+            a.textContent = part;
+            el.appendChild(a);
+          } else {
+            el.appendChild(document.createTextNode(part));
+          }
+        }
       }
 
       function addEmpty(el, text) {
@@ -205,10 +232,13 @@ export function renderOwnerPage({ entry, issuer, instanceOrigin, nonce }) {
             row.className = 'row';
             const info = document.createElement('div');
             const title = document.createElement('div');
-            title.textContent = (b.label ? b.label + ' ' : '') + '(' + b.id + ') — ' + b.state;
+            const namePart = b.label_display || b.user_agent_display || 'Unnamed browser';
+            title.textContent = namePart + ' (' + b.id + ') — ' + (b.state_display || b.state);
             const meta = document.createElement('div');
             meta.className = 'meta';
-            meta.textContent = 'Paired: ' + b.created_at + ' · Last used: ' + b.last_used_at + ' · Ends: ' + b.expires_at;
+            meta.textContent = 'Paired: ' + (b.created_at_display || 'not recorded')
+              + ' · Last used: ' + (b.last_used_at_display || 'not recorded')
+              + ' · Ends: ' + (b.expires_at_display || 'not recorded');
             info.appendChild(title);
             info.appendChild(meta);
             row.appendChild(info);
@@ -223,7 +253,7 @@ export function renderOwnerPage({ entry, issuer, instanceOrigin, nonce }) {
                 statusEl.textContent = '';
                 try {
                   const act = b.remove_action;
-                  const { res, out } = await postConfirmed(act.url, {
+                  const { res, out } = await confirmOwnerAction(act.url, {
                     request_id: act.request_id,
                     challenge: act.challenge,
                     csrf: act.csrf,
@@ -231,15 +261,15 @@ export function renderOwnerPage({ entry, issuer, instanceOrigin, nonce }) {
                   }, act.content);
                   if (res.ok && out.removed) {
                     statusEl.className = 'ok';
-                    statusEl.textContent = 'Browser removed. Reload this page to refresh.';
+                    statusEl.textContent = 'Browser removed and its assistant access ended. Reload this page to refresh.';
                     btn.textContent = 'Removed';
                     return;
                   }
                   btn.disabled = false;
-                  statusEl.textContent = out.error_description || out.error || ('Could not remove browser (' + res.status + ')');
+                  renderStatus(statusEl, out.error_description || out.error || ('Could not remove browser (' + res.status + ')'));
                 } catch (err) {
                   btn.disabled = false;
-                  statusEl.textContent = (err && err.message) ? err.message : 'Approval was cancelled or failed.';
+                  renderStatus(statusEl, (err && err.message) ? err.message : 'Approval was cancelled or failed.');
                 }
               });
               row.appendChild(btn);
@@ -258,10 +288,14 @@ export function renderOwnerPage({ entry, issuer, instanceOrigin, nonce }) {
             row.className = 'row';
             const info = document.createElement('div');
             const title = document.createElement('div');
-            title.textContent = (a.client_name_display || 'Assistant') + ' — ' + a.state + ' (writes: ' + a.writes + ')';
+            const idPart = a.short_id ? (' (access ' + a.short_id + ')') : '';
+            title.textContent = (a.client_name_display || 'Assistant') + idPart + ' — ' + (a.state_display || a.state)
+              + ' (' + (a.writes_display || 'read only') + ')';
             const meta = document.createElement('div');
             meta.className = 'meta';
-            meta.textContent = 'Created: ' + a.created_at + ' · Last used: ' + a.last_used_at + ' · Ends: ' + a.expires_at;
+            meta.textContent = 'Created: ' + (a.created_at_display || 'not recorded')
+              + ' · Last used: ' + (a.last_used_at_display || 'not recorded')
+              + ' · Ends: ' + (a.expires_at_display || 'not recorded');
             info.appendChild(title);
             info.appendChild(meta);
             row.appendChild(info);
@@ -276,7 +310,7 @@ export function renderOwnerPage({ entry, issuer, instanceOrigin, nonce }) {
                 statusEl.textContent = '';
                 try {
                   const act = a.end_action;
-                  const { res, out } = await postConfirmed(act.url, {
+                  const { res, out } = await confirmOwnerAction(act.url, {
                     request_id: act.request_id,
                     challenge: act.challenge,
                     csrf: act.csrf,
@@ -289,10 +323,10 @@ export function renderOwnerPage({ entry, issuer, instanceOrigin, nonce }) {
                     return;
                   }
                   btn.disabled = false;
-                  statusEl.textContent = out.error_description || out.error || ('Could not end access (' + res.status + ')');
+                  renderStatus(statusEl, out.error_description || out.error || ('Could not end access (' + res.status + ')'));
                 } catch (err) {
                   btn.disabled = false;
-                  statusEl.textContent = (err && err.message) ? err.message : 'Approval was cancelled or failed.';
+                  renderStatus(statusEl, (err && err.message) ? err.message : 'Approval was cancelled or failed.');
                 }
               });
               row.appendChild(btn);
@@ -303,29 +337,37 @@ export function renderOwnerPage({ entry, issuer, instanceOrigin, nonce }) {
 
         clearEl(writesEl);
         const writes = payload.writes || { entries: [], malformed: [] };
-        if (Array.isArray(writes.malformed) && writes.malformed.length > 0) {
+        if (writes.unreadable) {
+          writesWarnEl.hidden = false;
+          writesWarnEl.textContent = writes.unavailableMessage || 'The write activity record could not be read right now.';
+        } else if (Array.isArray(writes.malformed) && writes.malformed.length > 0) {
           writesWarnEl.hidden = false;
           writesWarnEl.textContent = 'Warning: skipped ' + writes.malformed.length + ' unreadable record line(s).';
         } else {
           writesWarnEl.hidden = true;
+          writesWarnEl.textContent = '';
         }
         const entries = Array.isArray(writes.entries) ? writes.entries : [];
         if (entries.length === 0) {
-          addEmpty(writesEl, 'No write activity recorded.');
+          if (!writes.unreadable) addEmpty(writesEl, 'No write activity recorded.');
         } else {
           for (const w of entries) {
             const row = document.createElement('div');
             row.className = 'row';
             const info = document.createElement('div');
             const title = document.createElement('div');
-            title.textContent = (w.at || '-') + ' · ' + (w.clientNameDisplay || 'Assistant') + ' · ' + (w.operation || '-') + ' · ';
+            title.textContent = (w.at_display || 'not recorded') + ' · ' + (w.clientNameDisplay || 'Assistant')
+              + ' · ' + (w.operation_display || 'Change') + ' · ';
             const badge = document.createElement('span');
-            badge.textContent = w.outcome || 'unknown';
-            if (w.outcome === 'unknown') badge.className = 'badge-unknown';
+            badge.textContent = w.outcome_display || 'outcome unknown';
+            if (w.outcome_unknown) badge.className = 'badge-unknown';
             title.appendChild(badge);
             const meta = document.createElement('div');
             meta.className = 'meta';
-            meta.textContent = w.changeId ? ('Change: ' + w.changeId) : (w.errorCode ? ('Code: ' + w.errorCode) : '');
+            const detailParts = [];
+            if (w.outcome_note) detailParts.push(w.outcome_note);
+            if (w.error_display) detailParts.push('Reason: ' + w.error_display);
+            meta.textContent = detailParts.join(' · ');
             info.appendChild(title);
             if (meta.textContent) info.appendChild(meta);
             row.appendChild(info);
@@ -340,7 +382,7 @@ export function renderOwnerPage({ entry, issuer, instanceOrigin, nonce }) {
         statusEl.textContent = '';
         viewBtn.disabled = true;
         try {
-          const { res, out } = await postConfirmed(data.url, data.body, data.content);
+          const { res, out } = await confirmOwnerAction(data.url, data.body, data.content);
           if (res.ok) {
             statusEl.className = 'ok';
             statusEl.textContent = 'Showing current access and recent write activity.';
@@ -348,10 +390,10 @@ export function renderOwnerPage({ entry, issuer, instanceOrigin, nonce }) {
             return;
           }
           viewBtn.disabled = false;
-          statusEl.textContent = out.error_description || out.error || ('Could not load access details (' + res.status + ')');
+          renderStatus(statusEl, out.error_description || out.error || ('Could not load access details (' + res.status + ')'));
         } catch (err) {
           viewBtn.disabled = false;
-          statusEl.textContent = (err && err.message) ? err.message : 'Approval was cancelled or failed.';
+          renderStatus(statusEl, (err && err.message) ? err.message : 'Approval was cancelled or failed.');
         }
       });
     })();
@@ -367,8 +409,7 @@ export function createOwnerPageService({
   issuer,
   instanceOrigin = null,
   challengeTtlMs = 5 * 60 * 1000,
-  maxPendingViews = DEFAULT_MAX_OWNER_VIEW_PENDING,
-  maxPendingViewsPerCaller = DEFAULT_MAX_OWNER_VIEW_PER_CALLER,
+  maxSpentViews = DEFAULT_MAX_OWNER_SPENT_VIEWS,
   maxPendingActions = DEFAULT_MAX_OWNER_ACTIONS_PENDING,
 }) {
   assertOwnerView(ownerView);
@@ -378,8 +419,11 @@ export function createOwnerPageService({
   const revokeBrowserUrl = `${issuer}/oauth/owner/revoke-browser`;
   const revokeGrantUrl = `${issuer}/oauth/owner/revoke-grant`;
   const secureCookie = issuer.startsWith('https://');
+  const viewTokenSecret = crypto.randomBytes(32);
 
-  const pendingViews = new Map();
+  // Bounded replay tracking for verified views only; GET /oauth/owner allocates zero server-side state.
+  const spentViews = new Map();
+  const inFlightViews = new Set();
   const pendingActions = new Map();
 
   function pruneMap(map, now) {
@@ -388,50 +432,48 @@ export function createOwnerPageService({
     }
   }
 
-  function openOwnerPage({ peerKey = 'default' } = {}) {
+  function pruneSpentViews(now) {
+    for (const [id, expiresAt] of spentViews) {
+      if (isExpired(expiresAt, now)) spentViews.delete(id);
+    }
+  }
+
+  /** Stateless GET /oauth/owner: mints a signed short-lived view token with zero server-side storage. */
+  function openOwnerPage() {
     const now = Date.now();
-    pruneMap(pendingViews, now);
-    const caller = typeof peerKey === 'string' && peerKey ? peerKey : 'default';
-
-    // Cap per-caller share by evicting only this caller's oldest waiting view challenge.
-    const sameCaller = [];
-    for (const [id, e] of pendingViews) {
-      if (e.peerKey === caller) sameCaller.push(id);
-    }
-    while (sameCaller.length >= maxPendingViewsPerCaller) {
-      const oldest = sameCaller.shift();
-      if (oldest !== undefined) pendingViews.delete(oldest);
-    }
-    if (pendingViews.size >= maxPendingViews) {
-      return {
-        ok: false,
-        status: 503,
-        title: 'Too many requests waiting',
-        message: 'Too many management page requests are waiting on this server; try again in a few minutes.',
-      };
-    }
-
     const requestId = `ownv_${randomHex(16)}`;
     const challenge = randomHex(32);
     const csrf = randomHex(24);
     const expiresAt = now + challengeTtlMs;
+    const viewToken = signViewToken(viewTokenSecret, {
+      id: requestId,
+      ch: challenge,
+      csrfHash: sha256Hex(csrf),
+      exp: expiresAt,
+    });
     const entry = {
       type: 'view',
       requestId,
-      peerKey: caller,
       challenge,
       csrf,
+      viewToken,
       content: describeOwnerView({ issuer, instanceOrigin, challenge }),
       createdAt: now,
       expiresAt,
     };
-    pendingViews.set(requestId, entry);
     const maxAgeSec = Math.max(1, Math.ceil((expiresAt - now) / 1000));
     return {
       ok: true,
       entry,
       setCsrfCookie: formatOwnerCsrfCookie(requestId, csrf, { maxAgeSec, secure: secureCookie, path: '/oauth/owner' }),
     };
+  }
+
+  function peekLiveActionSessionId(requestId) {
+    if (typeof requestId !== 'string' || !requestId) return null;
+    const entry = pendingActions.get(requestId);
+    if (!entry || isExpired(entry.expiresAt, Date.now())) return null;
+    return entry.csrfId || null;
   }
 
   function mintAction(type, targetId, content, { csrfId, csrf, url, now, expiresAt }) {
@@ -473,34 +515,76 @@ export function createOwnerPageService({
       return refuseJson('This request must be submitted from this server\'s own management page.', 403, 'access_denied');
     }
     const now = Date.now();
-    pruneMap(pendingViews, now);
+    pruneSpentViews(now);
+    const token = verifyViewToken(viewTokenSecret, body && body.view_token);
     const requestId = body && typeof body.request_id === 'string' ? body.request_id : '';
-    const entry = requestId ? pendingViews.get(requestId) : null;
-    if (!entry || entry.type !== 'view' || isExpired(entry.expiresAt, now)) {
-      if (requestId) pendingViews.delete(requestId);
-      return refuseJson('This request is unknown, expired, or has already been used.');
+    if (!token || !requestId || !timingSafeEqualStr(requestId, token.id) || isExpired(token.exp, now)) {
+      return refuseJson('This request is unknown, expired, or has already been used. Reload this page to try again.');
     }
-    const cookie = parseCookieHeader(request.headers.get('cookie')).get(ownerCsrfCookieName(requestId, secureCookie));
-    if (typeof body.csrf !== 'string' || !timingSafeEqualStr(body.csrf, entry.csrf)
-      || typeof cookie !== 'string' || !timingSafeEqualStr(cookie, entry.csrf)) {
+    if (spentViews.has(token.id) || inFlightViews.has(token.id)) {
+      return refuseJson('This request is unknown, expired, or has already been used. Reload this page to try again.');
+    }
+    const cookie = parseCookieHeader(request.headers.get('cookie')).get(ownerCsrfCookieName(token.id, secureCookie));
+    if (typeof body.csrf !== 'string' || typeof cookie !== 'string'
+      || !timingSafeEqualStr(body.csrf, cookie)
+      || !timingSafeEqualStr(sha256Hex(cookie), token.csrfHash)) {
       return refuseJson('This request must be submitted from this server\'s own management page.', 403, 'access_denied');
     }
-    const verified = ownerAuth.verifyOwnerAction({
-      authorizationHeader: request.headers.get('authorization'),
-      expectedUrl: viewUrl,
-      rawBody,
-      body,
-      expectedContent: entry.content,
-      expectedChallenge: entry.challenge,
-    });
-    pendingViews.delete(requestId);
-    if (!verified.ok) return verified;
+    if (spentViews.size >= maxSpentViews) {
+      return refuseJson(
+        'Too many confirmed views are waiting to expire on this server; wait a few minutes and try again.',
+        503,
+        'temporarily_unavailable',
+      );
+    }
 
-    const [rawBrowsers, rawGrants, rawWrites] = await Promise.all([
+    const expectedContent = describeOwnerView({ issuer, instanceOrigin, challenge: token.ch });
+    inFlightViews.add(token.id);
+    let verified;
+    try {
+      verified = await ownerAuth.verifyOwnerAction({
+        authorizationHeader: request.headers.get('authorization'),
+        expectedUrl: viewUrl,
+        rawBody,
+        body,
+        expectedContent,
+        expectedChallenge: token.ch,
+      });
+      if (!verified || verified.ok !== true) {
+        return verified && typeof verified === 'object'
+          ? verified
+          : refuseJson('The confirmation could not be verified.', 400, 'invalid_request');
+      }
+      if (spentViews.has(token.id)) {
+        return refuseJson('This request is unknown, expired, or has already been used. Reload this page to try again.');
+      }
+      if (spentViews.size >= maxSpentViews) {
+        pruneSpentViews(Date.now());
+        if (spentViews.size >= maxSpentViews) {
+          return refuseJson(
+            'Too many confirmed views are waiting to expire on this server; wait a few minutes and try again.',
+            503,
+            'temporarily_unavailable',
+          );
+        }
+      }
+      spentViews.set(token.id, token.exp);
+    } finally {
+      inFlightViews.delete(token.id);
+    }
+
+    const [rawBrowsers, rawGrants] = await Promise.all([
       ownerView.listPairedBrowsers(),
       ownerView.listGrants(),
-      ownerView.listWrites({ limit: 100 }),
     ]);
+
+    let rawWrites = null;
+    let writesUnreadable = false;
+    try {
+      rawWrites = await ownerView.listWrites({ limit: 100 });
+    } catch {
+      writesUnreadable = true;
+    }
 
     const actionSessionId = `act_${randomHex(12)}`;
     const actionCsrf = randomHex(24);
@@ -508,14 +592,22 @@ export function createOwnerPageService({
     const actionMaxAgeSec = Math.max(1, Math.ceil((actionExpiresAt - now) / 1000));
 
     const browsers = rawBrowsers.map((b) => {
+      const labelDisplay = b.label ? sanitizeClientNameForDisplay(b.label) : null;
+      const userAgentDisplay = formatBrowserTypePlain(b.user_agent);
       const row = {
         id: b.id,
         state: b.state,
+        state_display: formatStatePlain(b.state),
         label: b.label || null,
+        label_display: labelDisplay,
         user_agent: b.user_agent || null,
+        user_agent_display: userAgentDisplay,
         created_at: b.created_at,
+        created_at_display: formatTimestampPlain(b.created_at),
         last_used_at: b.last_used_at,
+        last_used_at_display: formatTimestampPlain(b.last_used_at),
         expires_at: b.expires_at,
+        expires_at_display: formatTimestampPlain(b.expires_at),
       };
       if (b.state === 'active') {
         row.remove_action = mintAction(
@@ -530,17 +622,25 @@ export function createOwnerPageService({
 
     const approvals = rawGrants.map((g) => {
       const displayName = sanitizeClientNameForDisplay(g.client_name || g.client_id || 'Assistant');
+      const shortId = shortApprovalId(g.id);
+      const writesLevel = g.writes || 'off';
       const row = {
         id: g.id,
+        short_id: shortId,
         state: g.state,
+        state_display: formatStatePlain(g.state),
         client_id: g.client_id,
         client_name: g.client_name || null,
         client_name_display: displayName,
         pairing_id: g.pairing_id || null,
-        writes: g.writes || 'off',
+        writes: writesLevel,
+        writes_display: formatWriteLevelPlain(writesLevel),
         created_at: g.created_at,
+        created_at_display: formatTimestampPlain(g.created_at),
         last_used_at: g.last_used_at,
+        last_used_at_display: formatTimestampPlain(g.last_used_at),
         expires_at: g.expires_at,
+        expires_at_display: formatTimestampPlain(g.expires_at),
         max_expires_at: g.max_expires_at,
       };
       if (g.state === 'active') {
@@ -554,22 +654,39 @@ export function createOwnerPageService({
       return row;
     });
 
-    const writes = {
-      entries: (rawWrites.entries || []).map((w) => ({
-        at: w.at || null,
-        clientId: w.clientId || null,
-        clientName: w.clientName || null,
-        clientNameDisplay: sanitizeClientNameForDisplay(w.clientName || w.clientId || 'Assistant'),
-        operation: w.operation || null,
-        tool: w.tool || null,
-        outcome: w.outcome || 'unknown',
-        changeId: w.changeId || null,
-        changeAt: w.changeAt || null,
-        ok: Boolean(w.ok),
-        errorCode: w.errorCode || null,
-      })),
-      malformed: (rawWrites.malformed || []).map((m) => ({ line: m.line })),
-    };
+    const writes = writesUnreadable
+      ? {
+          entries: [],
+          malformed: [],
+          unreadable: true,
+          unavailableMessage: WRITES_UNAVAILABLE_MESSAGE,
+        }
+      : {
+          entries: ((rawWrites && rawWrites.entries) || []).map((w) => {
+            const plainOutcome = formatWriteOutcomePlain(w);
+            return {
+              at: w.at || null,
+              at_display: formatTimestampPlain(w.at),
+              clientId: w.clientId || null,
+              clientName: w.clientName || null,
+              clientNameDisplay: sanitizeClientNameForDisplay(w.clientName || w.clientId || 'Assistant'),
+              operation: w.operation || null,
+              operation_display: formatOperationPlain(w.operation),
+              tool: w.tool || null,
+              outcome: w.outcome || 'unknown',
+              outcome_display: plainOutcome.label,
+              outcome_note: plainOutcome.changeNote,
+              outcome_unknown: plainOutcome.isUnknown,
+              changeId: w.changeId || null,
+              changeAt: w.changeAt || null,
+              ok: Boolean(w.ok),
+              errorCode: w.errorCode || null,
+              error_display: w.errorCode ? formatErrorCodePlain(w.errorCode) : null,
+            };
+          }),
+          malformed: ((rawWrites && rawWrites.malformed) || []).map((m) => ({ line: m.line })),
+          unreadable: false,
+        };
 
     return {
       ok: true,
@@ -593,7 +710,7 @@ export function createOwnerPageService({
     const entry = requestId ? pendingActions.get(requestId) : null;
     if (!entry || entry.type !== expectedType || isExpired(entry.expiresAt, now)) {
       if (requestId && entry && isExpired(entry.expiresAt, now)) pendingActions.delete(requestId);
-      return refuseJson('This removal request is unknown, expired, or has already been used.');
+      return refuseJson('This removal request is unknown, expired, or has already been used. Reload this page to refresh your lists and try again.');
     }
     const cookie = parseCookieHeader(request.headers.get('cookie')).get(ownerCsrfCookieName(entry.csrfId, secureCookie));
     if (typeof body.csrf !== 'string' || !timingSafeEqualStr(body.csrf, entry.csrf)
@@ -601,7 +718,9 @@ export function createOwnerPageService({
       return refuseJson('This request must be submitted from this server\'s own management page.', 403, 'access_denied');
     }
 
-    const verified = ownerAuth.verifyOwnerAction({
+    // Remove the single-use action before awaiting verification so concurrent replays are refused immediately.
+    pendingActions.delete(requestId);
+    const verified = await ownerAuth.verifyOwnerAction({
       authorizationHeader: request.headers.get('authorization'),
       expectedUrl,
       rawBody,
@@ -610,9 +729,11 @@ export function createOwnerPageService({
       expectedChallenge: entry.challenge,
       expectedTargetId: entry.targetId,
     });
-    // Consume the single-use action whether verification passes or fails.
-    pendingActions.delete(requestId);
-    if (!verified.ok) return verified;
+    if (!verified || verified.ok !== true) {
+      return verified && typeof verified === 'object'
+        ? verified
+        : refuseJson('The confirmation could not be verified.', 400, 'invalid_request');
+    }
 
     if (expectedType === 'revoke-browser') {
       const res = await ownerView.revokePairedBrowser(entry.targetId);
@@ -626,7 +747,14 @@ export function createOwnerPageService({
 
   return {
     openOwnerPage,
-    renderOwnerPage: (entry, nonce) => renderOwnerPage({ entry, issuer, instanceOrigin, nonce }),
+    peekLiveActionSessionId,
+    renderOwnerPage: (entry, nonce) => renderOwnerPage({
+      entry,
+      issuer,
+      instanceOrigin,
+      nonce,
+      browserConfirmScript: ownerAuth.browserConfirmScript(),
+    }),
     completeOwnerView,
     completeRemoveBrowser: (request, rawBody, body) => completeOwnerAction('revoke-browser', revokeBrowserUrl, request, rawBody, body),
     completeEndApproval: (request, rawBody, body) => completeOwnerAction('revoke-grant', revokeGrantUrl, request, rawBody, body),

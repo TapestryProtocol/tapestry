@@ -282,6 +282,7 @@ export async function startHttpServer({
     pairLinkTtlSec: httpCfg.pairLinkTtlSec,
     challengeTtlMs: httpCfg.challengeTtlSec * 1000,
     webPairing: httpCfg.webPairing,
+    ownerPage: httpCfg.ownerPage,
   });
   const ownerPage = httpCfg.ownerPage
     ? createOwnerPageService({
