@@ -32,6 +32,17 @@ const RESERVED_SECTION_KEYS = new Set(['word', 'graphContext']);
 const FIRMWARE_SET_LINK_TAGS = Object.freeze(['nodeFrom', 'nodeTo', 'relationshipType']);
 const INSTALLED_FIRMWARE_ADDRESS_RE = /^39999:[0-9a-f]{64}:installed-firmware$/i;
 
+/** Key and address inputs that each known HTTP write accepts; every provided value must be plain text. */
+const KEY_INPUTS_BY_WRITE = Object.freeze({
+  'graph create-concept': Object.freeze([]),
+  'graph create-element': Object.freeze(['concept', 'set']),
+  'graph add-relationship': Object.freeze(['from', 'to']),
+  'graph update-node': Object.freeze(['node', 'concept']),
+  'graph add-to-concept': Object.freeze(['node', 'concept', 'set']),
+  'graph add-property': Object.freeze(['concept', 'parent']),
+  'graph update-property': Object.freeze(['property']),
+});
+
 /** Throw unless `guard` implements every method of the firmware-guard contract. */
 export function assertFirmwareGuard(guard) {
   const missing = FIRMWARE_GUARD_METHODS.filter((m) => !guard || typeof guard[m] !== 'function');
@@ -52,7 +63,7 @@ function hasFirmwareSetLinkTags(tags) {
   return FIRMWARE_SET_LINK_TAGS.every((type) => tags.some((t) => t && t.type === type));
 }
 
-/** Recognise the installed-firmware record strictly by its reserved address, never by its `firmware` flag. */
+/** Match the installed-firmware record by its reserved address. */
 function isInstalledFirmwareListNode(node) {
   return isObject(node) && typeof node.address === 'string' && INSTALLED_FIRMWARE_ADDRESS_RE.test(node.address);
 }
@@ -162,6 +173,24 @@ export function createHttpFirmwareGuard({ client }) {
         ),
       };
     }
+    if (!Array.isArray(res.data.partOf)) {
+      return {
+        ok: false,
+        refusal: deny(
+          'firmware-check-unavailable',
+          'Cannot check firmware lock: node read did not return partOf. Nothing changed.',
+        ),
+      };
+    }
+    if (!isObject(res.data.fields)) {
+      return {
+        ok: false,
+        refusal: deny(
+          'firmware-check-unavailable',
+          'Cannot check firmware lock: node read did not return fields. Nothing changed.',
+        ),
+      };
+    }
     return res;
   }
 
@@ -175,6 +204,15 @@ export function createHttpFirmwareGuard({ client }) {
         refusal: deny(
           'firmware-check-unavailable',
           'Cannot check firmware lock: concept read did not return a clear firmware flag. Nothing changed.',
+        ),
+      };
+    }
+    if (!isObject(res.data.concept) || typeof res.data.concept.key !== 'string' || !res.data.concept.key) {
+      return {
+        ok: false,
+        refusal: deny(
+          'firmware-check-unavailable',
+          'Cannot check firmware lock: concept read did not return a clear concept key. Nothing changed.',
         ),
       };
     }
@@ -424,11 +462,17 @@ export function createHttpFirmwareGuard({ client }) {
     // letter already holds.
     const cRes = await inspectConcept(operations, inputs.concept);
     if (!cRes.ok) return cRes.declaredNotFound ? allow() : cRes.refusal;
-    const oKey = cRes.data.concept && typeof cRes.data.concept.key === 'string' ? cRes.data.concept.key : null;
-    const conceptHeaderKey = cRes.data.concept && typeof cRes.data.concept.conceptHeader === 'string'
+    const oKey = cRes.data.concept.key;
+    const conceptHeaderKey = typeof cRes.data.concept.conceptHeader === 'string'
       ? cRes.data.concept.conceptHeader
       : null;
-    const letter = isObject(nodeData.fields) && isObject(nodeData.fields.letter) ? nodeData.fields.letter : {};
+    if (!isObject(nodeData.fields) || !isObject(nodeData.fields.letter)) {
+      return deny(
+        'firmware-check-unavailable',
+        'Cannot check firmware lock: firmware node read did not return readable fields. Nothing changed.',
+      );
+    }
+    const letter = nodeData.fields.letter;
     if (oKey && hasOwn(letter, oKey)) {
       const alreadyInConcept = Boolean(
         conceptHeaderKey
@@ -491,6 +535,20 @@ export function createHttpFirmwareGuard({ client }) {
     'graph update-property': checkUpdateProperty,
   };
 
+  function checkKeyInputTypes(full, inputs) {
+    if (inputs !== undefined && !isObject(inputs)) {
+      return deny('invalid-input-type', `Inputs for '${full}' must be an object. Nothing changed.`);
+    }
+    if (!inputs) return null;
+    const keyFields = KEY_INPUTS_BY_WRITE[full] || [];
+    for (const field of keyFields) {
+      if (Object.prototype.hasOwnProperty.call(inputs, field) && inputs[field] !== undefined && typeof inputs[field] !== 'string') {
+        return deny('invalid-input-type', `Input '${field}' on '${full}' must be plain text. Nothing changed.`);
+      }
+    }
+    return null;
+  }
+
   return {
     async checkWrite({ op, inputs, operations }) {
       const full = op ? `${op.group} ${op.name}` : '';
@@ -501,6 +559,8 @@ export function createHttpFirmwareGuard({ client }) {
           `Write '${full || 'unknown'}' has no firmware-lock rule in the HTTP server. Nothing changed.`,
         );
       }
+      const keyTypeRefusal = checkKeyInputTypes(full, inputs);
+      if (keyTypeRefusal) return keyTypeRefusal;
       const verdict = await handler(inputs, operations);
       if (!verdict || verdict.allow !== true) return verdict;
       return checkNoFirmwareInstall();

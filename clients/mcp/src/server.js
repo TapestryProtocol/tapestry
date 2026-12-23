@@ -14,6 +14,7 @@ import { Server } from '@modelcontextprotocol/server';
 import {
   mapOperationsToTools,
   findDisallowedInputs,
+  findInvalidInputTypes,
   toOperationInputs,
   formatOperationResult,
   formatToolError,
@@ -34,8 +35,30 @@ function isDeclaredRefusal(op, status, json) {
 const PKG = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 /** Maximum rate-limited refusal lines appended to the write audit log per approval per 60-second window (ADR 0007). */
 export const MAX_RATE_LIMITED_AUDIT_PER_WINDOW = 1;
+/** Maximum pre-rate-limit refused-input lines (`input-not-allowed` / `invalid-input-type`) per approval per 60-second window (ADR 0007). */
+export const MAX_REFUSED_INPUT_AUDIT_PER_WINDOW = 10;
 const RATE_LIMITED_AUDIT_WINDOW_MS = 60_000;
-const MAX_RATE_LIMITED_AUDIT_GRANTS = 500;
+/** Maximum distinct approvals tracked in each local-refusal audit window before oldest eviction (ADR 0007). */
+export const MAX_RATE_LIMITED_AUDIT_GRANTS = 500;
+
+function createBoundedAuditGate(maxPerWindow, windowMs, maxGrants) {
+  const windows = new Map();
+  return (grantKey, now) => {
+    const cutoff = now - windowMs;
+    const prev = (windows.get(grantKey) || []).filter((t) => t > cutoff);
+    if (prev.length >= maxPerWindow) {
+      windows.set(grantKey, prev);
+      return false;
+    }
+    prev.push(now);
+    if (!windows.has(grantKey) && windows.size >= maxGrants) {
+      const oldestKey = windows.keys().next().value;
+      if (oldestKey !== undefined) windows.delete(oldestKey);
+    }
+    windows.set(grantKey, prev);
+    return true;
+  };
+}
 
 function phaseRank(p) {
   if (p === 'phase-2') return 2;
@@ -101,24 +124,17 @@ export function createTapestryMcpFactory({
   readSkillSections(skillMarkdown); // a skill without the sections the instructions need stops the server at start
   const basePolicy = config.policy;
   const warnedMissing = new Set();
-  const rateLimitAuditWindows = new Map(); // grantKey -> timestamps within current 60s window
+  const shouldAuditRateLimit = createBoundedAuditGate(
+    MAX_RATE_LIMITED_AUDIT_PER_WINDOW,
+    RATE_LIMITED_AUDIT_WINDOW_MS,
+    MAX_RATE_LIMITED_AUDIT_GRANTS,
+  );
+  const shouldAuditRefusedInput = createBoundedAuditGate(
+    MAX_REFUSED_INPUT_AUDIT_PER_WINDOW,
+    RATE_LIMITED_AUDIT_WINDOW_MS,
+    MAX_RATE_LIMITED_AUDIT_GRANTS,
+  );
   let sharedRaw = null; // { operations, fresh }
-
-  const shouldAuditRateLimit = (grantKey, now) => {
-    const cutoff = now - RATE_LIMITED_AUDIT_WINDOW_MS;
-    const prev = (rateLimitAuditWindows.get(grantKey) || []).filter((t) => t > cutoff);
-    if (prev.length >= MAX_RATE_LIMITED_AUDIT_PER_WINDOW) {
-      rateLimitAuditWindows.set(grantKey, prev);
-      return false;
-    }
-    prev.push(now);
-    if (!rateLimitAuditWindows.has(grantKey) && rateLimitAuditWindows.size >= MAX_RATE_LIMITED_AUDIT_GRANTS) {
-      const oldestKey = rateLimitAuditWindows.keys().next().value;
-      if (oldestKey !== undefined) rateLimitAuditWindows.delete(oldestKey);
-    }
-    rateLimitAuditWindows.set(grantKey, prev);
-    return true;
-  };
 
   const refresh = async () => {
     const data = await client.fetchOperations();
@@ -238,17 +254,36 @@ export function createTapestryMcpFactory({
         }
       };
 
+      const grantKey = isRemoteWrite
+        ? `grant:${(auth.extra && auth.extra.grantId) || auth.clientId || 'unknown'}`
+        : null;
+
       const disallowed = findDisallowedInputs(args, op, callerPolicy);
       if (disallowed.length > 0) {
-        recordLocalRefusal('input-not-allowed', 400);
+        if (!grantKey || shouldAuditRefusedInput(grantKey, Date.now())) {
+          recordLocalRefusal('input-not-allowed', 400);
+        }
         return formatToolError(
           'input-not-allowed',
           `Input '${disallowed[0]}' on '${name}' is not allowed in this write phase.`,
         );
       }
 
+      if (isRemoteWrite) {
+        const invalidTypes = findInvalidInputTypes(args, op);
+        if (invalidTypes.length > 0) {
+          const bad = invalidTypes[0];
+          if (shouldAuditRefusedInput(grantKey, Date.now())) {
+            recordLocalRefusal('invalid-input-type', 400);
+          }
+          return formatToolError(
+            'invalid-input-type',
+            `Input '${bad.name}' on '${name}' must be ${bad.expected}, not ${bad.actual}. Nothing changed.`,
+          );
+        }
+      }
+
       if (isRemoteWrite && writeLimiter) {
-        const grantKey = `grant:${(auth.extra && auth.extra.grantId) || auth.clientId || 'unknown'}`;
         const lim = writeLimiter.take('write', grantKey, { lane: 'owner' });
         if (!lim.ok) {
           if (shouldAuditRateLimit(grantKey, Date.now())) {
@@ -283,7 +318,8 @@ export function createTapestryMcpFactory({
         if (!guard || guard.allow !== true) {
           const code = (guard && guard.code) || 'firmware-locked';
           const message = (guard && guard.message) || 'Firmware is locked over HTTP. Nothing changed.';
-          recordLocalRefusal(code, code === 'firmware-locked' ? 403 : 503);
+          const guardStatus = code === 'firmware-locked' ? 403 : (code === 'invalid-input-type' ? 400 : 503);
+          recordLocalRefusal(code, guardStatus);
           return formatToolError(code, message);
         }
       }
