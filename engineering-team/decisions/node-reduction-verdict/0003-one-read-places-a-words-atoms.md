@@ -163,6 +163,6 @@ In use: the tab "Graphical View" and its help, key, "Put back" and zoom words; "
 4. **With its Tapestry JSON missing or unreadable** a place says `no-atom`, not `not-filled`.
 5. **A property node under two nodes for one field** has one row, and its Atom counts once. **What is inside a list** no longer makes a tree `too-large`, as in the checks of "Node reduction".
 6. **The Atoms stand under the whole property tree,** and a line over an object finds itself a free height. Before, a line could run through the property or the Atom of another field.
-7. **Tests:** WA-L16's "one says no field" now expects AT13, which changes a test the owner approved. WA-L18 to WA-L21 and DA20 to DA23 are new.
+7. **Tests:** WA-L16's "one says no field" now expects AT13, which changes a test the owner approved. WA-L18 to WA-L22 and DA20 to DA23 are new.
 
 **Measured** on 2026-12-23, on Neo4j 5.26.10, the version the Dockerfile installs, in a cloud session and with stand-in data: Holland Lop's shape, nine Atoms in two concepts, takes 21 to 25 statements and about 90 ms each time after the first, with 178 nodes and with 50,178.

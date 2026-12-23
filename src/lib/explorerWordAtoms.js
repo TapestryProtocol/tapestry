@@ -76,7 +76,8 @@ function buildWordAtoms({ word, concept, answer, coreNodes, properties }) {
   const above = new Map(properties.map((p) => [p.tapestryKey, p.parents.map((x) => x.tapestryKey)]));
   const upOf = (p) => {
     const at = rows.filter((r) => r.path === p.up);
-    return at.find((r) => (above.get(p.property) || []).includes(r.property)) || at[0];
+    const over = at.filter((r) => (above.get(p.property) || []).includes(r.property));
+    return over.find((r) => r.atom || r.proposed) || over[0] || at[0];
   };
   const depthOf = (p) => { let n = 1; for (let r = p; r && r.up !== null && n < rows.length; n++) r = upOf(r); return n; };
   for (const p of rows) {

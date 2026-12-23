@@ -4,7 +4,7 @@
  *
  * Story: engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.md
  * ADR:   engineering-team/decisions/node-reduction-verdict/0003-one-read-places-a-words-atoms.md (Decisions 4 to 6)
- * Plan:  engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.test-plan.md (WA-L1 to WA-L21)
+ * Plan:  engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.test-plan.md (WA-L1 to WA-L22)
  *
  * Stack-free. Drives src/lib/explorerWordAtoms.js over src/lib/explorerConceptGraph.js, with test/helpers/wordAtomsFixtures.js's
  * answers. A node is found by what it is (its kind and its path, value or key), never by the key the module gives it.
@@ -406,6 +406,19 @@ test('WA-L21 (AC4; found in review): a field whose name has a dot in it keeps it
   const up = (p) => d.graph.edges.filter((e) => e.type === 'IS_ATOMIZED_INTO' && e.to === p.atom).map((e) => e.from);
   assert(same(up(places[2]), [places[1].atom]), 'print hangs from the paw inside size');
   assert(same(up(places[3]), [d.word.key]), 'and size.paw from the word');
+});
+
+test('WA-L22 (AC4; found in review): with a second property node for an object, and a field\'s node under both, the field\'s Atom hangs from the object\'s Atom, whichever node comes first', () => {
+  const reads = F.nested();
+  const its = reads.answer.concepts[0];
+  const size = its.places.find((p) => p.path === 'breed.size');
+  its.places.unshift({ ...size, property: key(77), atom: null, why: 'no-atom' });
+  const parent = { tapestryKey: key(77), name: 'size' };
+  reads.properties.push({ ...reads.properties.find((p) => p.tapestryKey === size.property), tapestryKey: key(77) });
+  reads.properties.find((p) => p.tapestryKey === F.PROP('breed.size.length')).parents.unshift(parent);
+  const d = drawn(reads);
+  assert(d.graph.edges.some((e) => e.type === 'IS_ATOMIZED_INTO' && e.from === size.atom && e.to === F.ATOM('breed.size.length')), show(d.graph.edges.filter((e) => e.to === F.ATOM('breed.size.length'))));
+  assert(!overlaps(d).length && !through(d).length, `and nothing overlaps; got ${show([overlaps(d), through(d)])}`);
 });
 
 async function run() {
