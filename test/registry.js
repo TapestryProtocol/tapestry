@@ -808,6 +808,10 @@ const suites = [
   // tapestry-explorer-search-tapestries #2 (ADR tapestry-explorer-search-tapestries/0004): the graph picker.
   { file: 'tapestry-explorer-graph-picker-lib.test.js' },
   { file: 'tapestry-explorer-graph-picker.test.js' },
+  // explorer-trust-lens #1 (ADR explorer-trust-lens/0001): the trust lens on the graph picture. Its pure module, and the
+  // lens through GraphPicture, rendered in Node.
+  { file: 'explorer-trust-lens-lib.test.js' },
+  { file: 'explorer-trust-lens.test.js' },
   // tapestry-explorer-search-tapestries #4 (ADR tapestry-explorer-search-tapestries/0005): a tapestry as the graph in view.
   { file: 'tapestry-explorer-tapestry-lib.test.js' },
   { file: 'tapestry-explorer-tapestry.test.js' },

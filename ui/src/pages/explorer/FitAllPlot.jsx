@@ -6,7 +6,8 @@ import { useRef } from 'react';
  *
  * Draws one SVG plot with L11 accessible name, 56 x 16 px header marks, 56 x 12 px superset marks 8 px below (absent
  * on lone headers), three token-based looks (default, matched, selected), and a 24 px name band under the selected
- * concept's mark.
+ * concept's mark. `trust`, when the trust lens is on, maps each concept's key to its band (ADR explorer-trust-lens/0001);
+ * a mark in the default look then takes that band's edge and ground.
  */
 export default function FitAllPlot({
   regionLabel,
@@ -14,6 +15,7 @@ export default function FitAllPlot({
   fit,
   zoom,
   onZoomStep,
+  trust = null,
 }) {
   const scrollBoxRef = useRef(null);
   const dragRef = useRef(null);
@@ -95,8 +97,13 @@ export default function FitAllPlot({
           >
             {fit.marks.map((mark) => {
               const cls = `explorer-picture-fit-rect explorer-picture-fit-${mark.look}`;
+              const band = trust ? trust[mark.conceptKey] : undefined;
               return (
-                <g key={mark.conceptKey}>
+                <g
+                  key={mark.conceptKey}
+                  className={band ? `explorer-trust-${band}` : undefined}
+                  data-trust={band}
+                >
                   <rect
                     x={mark.header.x}
                     y={mark.header.y}
