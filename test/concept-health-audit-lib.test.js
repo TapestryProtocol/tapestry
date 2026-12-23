@@ -225,6 +225,14 @@ test('HL9 [AC5, AC6]: fields that differ are counted and listed in the Node redu
   entryIs('another author\'s', only(row(answer({ byAssistant: false, tree: differs(D.slice(1, 2)) }), 'propertyTree')), { lines: [X.X292[1], T.HA21], links: [TO.properties], details: [said[1]] });
 });
 
+test('HL13 [AC6; Amendment 2]: fields that differ in a concept whose properties can\'t be changed read "The Explorer can\'t fix this yet.", whoever made it', () => {
+  const D = [{ path: 'dog.coat', only: 'schema', schemaType: 'string', treeType: null }];
+  const tree = (changeRefused) => ({ ...bad('fails', [schema({ propertyTreeMatch: { ...MATCH, outcome: 'fails', cause: 'differs', differences: D } })]), changeRefused });
+  const said = ['dog.coat: only in the JSON Schema'];
+  entryIs('refused', only(row(answer({ tree: tree('not-wrapped') }), 'propertyTree')), { lines: [X.X292[1], T.HA21], links: [TO.properties], details: said });
+  entryIs('taken', only(row(answer({ tree: tree(null) }), 'propertyTree')), { lines: [X.X292[1], T.HA22], links: [TO.properties], details: said });
+});
+
 test('HL10 [AC5]: a json tag node that holds a different JSON Schema is said, with a link to its Stored JSON, and the row keeps its mark; one that holds the same, none or one that doesn\'t read says nothing', () => {
   const r = row(answer({ schemas: [schema({ jsonTag: 'differs' })] }), 'propertyTree');
   assert(r.mark === 'passes', `the result doesn't change; got ${r.mark}`);

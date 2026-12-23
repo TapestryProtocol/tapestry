@@ -1666,7 +1666,7 @@ The ninth tab of a concept, after "Graphical View". It says whether the concept 
 | HA19 | "JSON Schema and property tree": it passes · the concept has no JSON Schema node | "They have the same fields, with the same types." · "This concept has no JSON Schema node." | none. Its other reasons are X276, X277 and X291 to X294 |
 | HA20 | under a JSON Schema's result, when the graph's JSON Schema is another one | "The json tag node holds a different JSON Schema. This check goes by the Tapestry LMDB." | none. It changes no result |
 | HA21 | under a fault that no page of the Explorer can mend | "The Explorer can't fix this yet." | none |
-| HA22 | in place of HA21, under fields that differ, in a concept that this instance's assistant made | "The next change to a property there brings the two in line." | none. "There" is the Properties tab, which HA23's second link opens |
+| HA22 | in place of HA21, under fields that differ, in a concept that this instance's assistant made and whose properties can be changed | "The next change to a property there brings the two in line." | none. "There" is the Properties tab, which HA23's second link opens |
 | HA23 | the links under a fault, to where it is mended or, where it can't be, to where it shows | "Open Core nodes" · "Open Properties" · "Open Stored JSON" | none |
 | HA24 | "Orphans", after HA17, when more nodes are in no concept than the list holds | "The list shows the first {m}." | {m}: how many the list holds, 200 |
 

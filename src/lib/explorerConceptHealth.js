@@ -1,7 +1,7 @@
 'use strict';
 /**
  * A concept's tab "Health Audit" as marks, words and links (story concept-health-audit #1; ADR concept-health-audit/0001
- * Decisions 4 to 6, Amendment 1). graph check-concept answers the checks; this module turns its answer into what the tab
+ * Decisions 4 to 6, Amendments 1 and 2). graph check-concept answers the checks; this module turns its answer into what the tab
  * draws.
  *
  *   healthOf(answer, WORDS)  { verdict, more, rows }: verdict, the answer at the top, { mark, line }; more, the line under
@@ -63,7 +63,7 @@ function orphansEntry({ outcome, judged, count: n, nodes, wordAlone }, WORDS) {
 }
 
 /** One JSON Schema's faults, each with its reason and its link, or that it matches; then what its json tag node holds. */
-function schemaEntry(e, byAssistant, named, WORDS) {
+function schemaEntry(e, mends, named, WORDS) {
   const core = { words: WORDS.HA23[0], tab: 'core' };
   const properties = { words: WORDS.HA23[1], tab: 'properties' };
   const stored = { words: WORDS.HA23[2], stored: e.tapestryKey };
@@ -78,8 +78,8 @@ function schemaEntry(e, byAssistant, named, WORDS) {
     own(match) && [why.propertyTreeMatch, match.cause === 'no-section' ? stored : properties],
   ].filter(Boolean);
   const lines = faults.length ? faults.map(([line]) => line) : [lineOf(WORDS.HA19[0])];
-  // The first change to a property mends fields that differ, in a concept this instance's assistant made.
-  if (faults.length) lines.push(lineOf(match.cause === 'differs' && byAssistant ? WORDS.HA22 : WORDS.HA21));
+  // The first change to a property mends fields that differ, where the property operations take one (Amendment 2).
+  if (faults.length) lines.push(lineOf(match.cause === 'differs' && mends ? WORDS.HA22 : WORDS.HA21));
   const links = faults.map(([, link]) => link);
   if (e.jsonTag === 'differs') { lines.push(lineOf(WORDS.HA20)); links.push(stored); }
   return entry(lines, {
@@ -89,9 +89,9 @@ function schemaEntry(e, byAssistant, named, WORDS) {
   });
 }
 
-function treeEntries({ schemas }, byAssistant, WORDS) {
+function treeEntries({ schemas, changeRefused }, byAssistant, WORDS) {
   if (!schemas.length) return [entry([lineOf(WORDS.HA19[1]), lineOf(WORDS.HA21)], { links: [{ words: WORDS.HA23[0], tab: 'core' }] })];
-  return schemas.map((e) => schemaEntry(e, byAssistant, schemas.length > 1, WORDS));
+  return schemas.map((e) => schemaEntry(e, byAssistant && !changeRefused, schemas.length > 1, WORDS));
 }
 
 function healthOf(answer, WORDS) {

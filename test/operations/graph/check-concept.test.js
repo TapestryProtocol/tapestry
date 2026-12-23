@@ -77,7 +77,7 @@ const KEYS = {
   coreNodes: ['cause', 'missing', 'outcome'],
   orphans: ['cause', 'count', 'judged', 'nodes', 'outcome', 'wordAlone'],
   node: ['address', 'as', 'author', 'name', 'own', 'tapestryKey'],
-  propertyTree: ['cause', 'outcome', 'schemas'],
+  propertyTree: ['cause', 'changeRefused', 'outcome', 'schemas'],
   schema: ['jsonTag', 'name', 'propertyTree', 'propertyTreeMatch', 'tapestryJson', 'tapestryKey', 'usable'],
 };
 const ALL_ROLES = ['conceptHeader', 'superset', 'jsonSchema', 'primaryProperty', 'properties', 'propertyTreeGraph', 'conceptGraph', 'coreNodesGraph'];
@@ -115,6 +115,8 @@ const holding = (section, key) => ({ word: { slug: `json-schema-${key}`, name: `
  *   torn      no Tapestry JSON for its JSON Schema node; wrong's doesn't compile; lone's has no jsonSchema
  *   fog       a property node that names no field (haze)
  *   mixed     two JSON Schema nodes: A has no Tapestry JSON and B's differs (mix)
+ *   loose     as plant, its JSON Schema with a second top-level property; vague's differs in a field with no type; knot's
+ *             has a property under two others
  *   tag-*     a json tag that says the same in another order and with $schema; through an LMDB reference; none; no
  *             jsonSchema in it; one that doesn't parse
  */
@@ -314,6 +316,20 @@ function seedHealth() {
   primary(mixed, [mixedA, mixedB]);
   element('mix', mixed);
 
+  const differing = (id, doc) => {
+    const c = shell(id);
+    c.js = schemaNode(c, `${id}-schema`, doc, JSON.stringify(doc));
+    c.pp = primary(c, [c.js]);
+    return field(c.pp, `${id}.name`, 'name', 'string');
+  };
+  const loose = holding(obj({ name: STR, age: NUM }), 'loose');
+  loose.jsonSchema.properties.word = obj({ slug: STR });
+  differing('loose', loose);
+  differing('vague', holding(obj({ name: { enum: ['a', 'b'] } }), 'vague'));
+  const knot = differing('knot', holding(obj({ name: STR, age: NUM }), 'knot'));
+  const under = field(knot, 'knot.name.deep', 'deep', 'string');
+  link(under, 'IS_A_PROPERTY_OF', s.nodes.find((n) => n.props.tapestryKey === keys['knot-pp']));
+
   const tagged = (id, rawOf) => {
     const c = shell(id);
     c.js = schemaNode(c, `${id}-schema`, holding(obj({ name: STR }), id), rawOf(id));
@@ -331,7 +347,7 @@ function seedHealth() {
   return { state: s, keys, names, entries, file(dir) { const f = path.join(dir, 'graph.json'); writeState(f, s); return f; } };
 }
 
-const CONCEPTS = ['dog', 'lamb', 'bare', 'half', 'cat', 'deep', 'fox', 'swarm', 'twin', 'twin-2', 'nameless', 'plant', 'cloud', 'cow', 'bird', 'horse', 'torn', 'wrong', 'lone', 'fog', 'mixed',
+const CONCEPTS = ['dog', 'lamb', 'bare', 'half', 'cat', 'deep', 'fox', 'swarm', 'twin', 'twin-2', 'nameless', 'plant', 'cloud', 'cow', 'bird', 'horse', 'torn', 'wrong', 'lone', 'fog', 'mixed', 'loose', 'vague', 'knot',
   'tag-same', 'tag-ref', 'tag-none', 'tag-empty', 'tag-broken'];
 /** A word of each concept that has one, whose Node reduction gives the rows this read must give too. */
 const WORDS = { dog: 'rex', cat: 'tom', plant: 'fern', cloud: 'puff', cow: 'daisy', bird: 'wren', horse: 'colt', torn: 'scrap', wrong: 'slip', lone: 'hermit', fog: 'haze', mixed: 'mix' };
@@ -538,6 +554,13 @@ test('HC12 [AC5]: jsonTag says whether the json tag node holds the same JSON Sch
     assert(e.jsonTag === want, `${id}: jsonTag is ${show(want)} (${ADR} Decision 3); got ${show(e.jsonTag)}`);
     if (want !== null) rowIs(ok(id).propertyTree, PASSES, `${id}: propertyTree passes whatever the json tag holds`);
   }
+});
+
+test('HC15 [AC6; Amendment 2]: changeRefused says why no change to a property would be taken where fields differ in a concept of this instance: two JSON Schema nodes (mixed), a second top-level property (loose), a field with no type (vague), a property under two others (knot); null where one would mend them (plant), and where nothing differs', () => {
+  for (const [id, want] of [['plant', null], ['mixed', 'no-schema'], ['loose', 'not-wrapped'], ['vague', 'unreadable-schema'], ['knot', 'tangled-tree'], ['dog', null], ['cloud', null], ['bare', null], ['twin-2', null]]) {
+    assert(ok(id).propertyTree.changeRefused === want, `${id}: changeRefused is ${show(want)} (${ADR} Amendment 2); got ${show(ok(id).propertyTree.changeRefused)}`);
+  }
+  for (const [id, schema] of [['mixed', 'mixed-schema-b'], ['loose', 'loose-schema'], ['vague', 'vague-schema'], ['knot', 'knot-schema']]) assert(schemaOf(id, schema).propertyTreeMatch.cause === 'differs', `guard: ${id}'s fields differ; got ${show(schemaOf(id, schema).propertyTreeMatch)}`);
 });
 
 test('HC13: no concept is refused missing-input; an unknown key unknown-node; a superset and an element not-a-concept; a name invalid-input, since a concept is named by its tapestryKey; an unknown point of view unknown-pov; a visitor gets 401 and a stranger 403; an admin reads what the owner reads; the point of view changes nothing but pov', () => {

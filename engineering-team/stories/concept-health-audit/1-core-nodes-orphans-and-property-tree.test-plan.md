@@ -79,3 +79,9 @@ concept-graphical-view: 11 passed, 0 failed
 **The hand answers can be met.** A throwaway build outside the repository, kept out of this branch, passes all ten suites. It was then broken 42 ways, one rule at a time. Forty were caught at once. One was not (a node in **word** and elsewhere counted as in **word** alone), so HC7's seed gained that case, and it is caught now. The last changes no answer: a JSON Schema that can't be used already stops the match row.
 
 **What else the build turned red.** Of the 107 Explorer suites, `tapestry-explorer-lib` W2, until the words file has its rows (ADR Amendment 1, point 6). `tapestry-explorer-appearance-a11y` fails here with or without the build, for want of `nostr-tools`.
+
+## Added in the review (proposed 2026-12-23, ADR Amendment 2)
+
+- **HC14** lists `changeRefused` among `propertyTree`'s members. This is the one change to an approved test.
+- **HC15** (new): each reason no property change would be taken, on four concepts, and null elsewhere.
+- **HL13** (new): the tab reads HA21 there, and HA22 where a change would be taken.

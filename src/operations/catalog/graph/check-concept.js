@@ -132,10 +132,11 @@ module.exports = {
           },
         },
         propertyTree: {
-          type: 'object', required: ['outcome', 'cause', 'schemas'], description: 'Each of its JSON Schemas has a property tree that matches it',
+          type: 'object', required: ['outcome', 'cause', 'changeRefused', 'schemas'], description: 'Each of its JSON Schemas has a property tree that matches it',
           properties: {
             outcome: OUTCOME,
             cause: causeOf(['no-schema-node', 'schemas'], 'no-schema-node: it has no JSON Schema node; schemas: from the rows of its schemas; null when it passes'),
+            changeRefused: { type: 'string', nullable: true, enum: ['no-schema', 'no-primary-property', 'unreadable-schema', 'not-wrapped', 'tangled-tree', null], description: "When fields differ in a concept this instance's assistant made, why no change to its properties would be taken, as graph update-property refuses one, firmware's lock aside; null when one would mend them, or there is nothing to mend that way" },
             schemas: { type: 'array', items: SCHEMA, description: 'One for each JSON Schema node, by name, then tapestryKey' },
           },
         },

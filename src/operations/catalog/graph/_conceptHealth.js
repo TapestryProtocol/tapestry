@@ -8,6 +8,7 @@
  *
  * The roles, the walks and the test of what a concept reaches are the Explorer's own (_conceptParts.js, _walk.js), and
  * the property tree's rows are the Node reduction tab's (_reduction.js), so this read can't disagree with those pages.
+ * Whether a change to a property could mend fields that differ is the property operations' own test (_properties.js).
  *
  * Like the other _*.js modules, it opens nothing when it loads, and its name starts with `_`, so the loader skips it.
  */
@@ -17,7 +18,8 @@ const { types, conceptsOf } = require('./_walk');
 const { rel, assistant, firmwareUuid, headersByKey } = require('./_concepts');
 const { setsWalk, propertiesWalk, coreRoles, nameOrder } = require('./_conceptParts');
 const { schemaNodesOf, storedJsonOf } = require('./_word');
-const { readSchema } = require('./_schemas');
+const { readSchema, schemaOf, isWordHeader } = require('./_schemas');
+const { schemaProblem, treeOf } = require('./_properties');
 const { readJson } = require('./_fields');
 const { validatorFor } = require('./_check');
 const { treeRows, forestOf, treeRow, matchRow, rollUp } = require('./_reduction');
@@ -108,7 +110,24 @@ function jsonTagOf(raw, schema) {
   return canonical(json.jsonSchema) === canonical(schema) ? 'same' : 'differs';
 }
 
-async function propertyTreeOf(read, concept) {
+/**
+ * Why the property operations would refuse any change to this concept's properties, whatever it is, or null (Amendment 2).
+ * It is their own test of the concept, _properties.js's `load`, less the two parts the reader can change or see already:
+ * whose concept it is, and firmware's lock. Like them it goes by the json tag node. `primaries` are the concept's own.
+ */
+async function changeRefused(read, { key, oKey, uuid }, nodes, primaries) {
+  if (nodes.length !== 1 || !(await schemaOf(read, key)).node) return 'no-schema';
+  if (primaries.length !== 1) return 'no-primary-property';
+  const { json } = readJson(nodes[0].json);
+  const doc = isObject(json) ? (isObject(json.jsonSchema) ? json.jsonSchema : json) : null;
+  if (!oKey || !doc) return 'unreadable-schema';
+  if ((await treeOf(read, { pp: primaries[0].tapestryKey, oKey })).tangled.length) return 'tangled-tree';
+  const problem = schemaProblem(doc, oKey, { word: isWordHeader(uuid) });
+  if (!problem) return null;
+  return problem.code === 'not-wrapped' ? 'not-wrapped' : 'unreadable-schema';
+}
+
+async function propertyTreeOf(read, concept, header) {
   const { tapestryKey: key } = concept;
   const held = new Map();
   const storedOf = (k) => { if (!held.has(k)) held.set(k, storedJsonOf(k)); return held.get(k); };
@@ -132,11 +151,12 @@ async function propertyTreeOf(read, concept) {
     return { tapestryKey: s.tapestryKey, name: s.name, tapestryJson, usable, propertyTree, propertyTreeMatch, jsonTag };
   });
 
-  if (!schemas.length) return { outcome: 'unchecked', cause: 'no-schema-node', schemas };
+  if (!schemas.length) return { outcome: 'unchecked', cause: 'no-schema-node', changeRefused: null, schemas };
   // A match that an earlier row stops could not be checked, so these two rows speak for all four.
   const outcomes = schemas.flatMap((e) => [e.propertyTree.outcome, e.propertyTreeMatch.outcome]);
   const outcome = outcomes.includes('fails') ? 'fails' : outcomes.includes('unchecked') ? 'unchecked' : 'passes';
-  return { outcome, cause: outcome === 'passes' ? null : 'schemas', schemas };
+  const mendable = concept.byAssistant && schemas.some((e) => e.propertyTreeMatch.cause === 'differs');
+  return { outcome, cause: outcome === 'passes' ? null : 'schemas', changeRefused: mendable ? await changeRefused(read, header, nodes, forest.primariesOf(key)) : null, schemas };
 }
 
 // ── the concept ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -149,7 +169,7 @@ async function healthOf(read, key, own) {
 
   const coreNodes = { ...(core.missing.length ? { outcome: 'fails', cause: 'missing' } : PASSES), missing: core.missing };
   const orphans = await orphansOf(read, key, core, own);
-  const propertyTree = await propertyTreeOf(read, concept);
+  const propertyTree = await propertyTreeOf(read, concept, header);
   return { concept, answer: rollUp([coreNodes, orphans, propertyTree]), coreNodes, orphans, propertyTree };
 }
 
