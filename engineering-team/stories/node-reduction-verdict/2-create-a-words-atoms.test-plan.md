@@ -32,6 +32,11 @@ Server tests are in `test/operations/graph/`, Explorer tests in `test/` as `tape
 
 **Existing tests that change what they expect**, each because the ADR changes the rule it pinned: the readiness answer and its totals (CR12, CR13, RV1 to RV3, RV14, RV23, RX12, RX13, RX16, RP17 to RP19), the reserved types and what writes them (R2, LT3, CB23), the number of writes (PC18), the reasons of `delete-node`'s dry run (DR10), the kinds of node (NL1, NL9, ONL2, WRL3), what the word page reads (WL22, VN6, VN7), the catalog's names (CC7), the addresses the Explorer may call (S4), and the page cursors (LR12, W18). Those two refused a key that isn't a UUID; they now refuse one that is empty or isn't text (ADR Decision 7). `test/helpers/graphFake.js` learns to read the three relationship types. Eight more Explorer suites only gain a member in a stand-in answer.
 
+**Two older tests, found during Implementation** and changed at the owner's word on 2026-12-22 ("Change both tests"). Both need git history or the finished code, so the trial build couldn't show them.
+
+- `firmware-from-list` WT1 guards `src/operations/rules/word-types-hold-concept-keys.js` (ADR graph-operations-first-slice/0110, ruling 4). It now also allows the two lines ADR 0002 Decision 6 changes, word for word, and still refuses any other.
+- `firmware-edits` FE17 and FE18 class every change kind. `atom-created` and `value-node-created` count as a change to the node they name. `value-node-shared` counts for nothing: a firmware install compares neither the label nor the membership the node gains.
+
 ## Names this plan fixes
 
 The ADR leaves these open; the tests settle them.
@@ -62,7 +67,7 @@ The ADR leaves these open; the tests settle them.
 - [x] A page of a list that ends at a value node, for every list that can.
 - [ ] **Not covered: `atoms-would-differ`.** The operation rebuilds the JSON before it keeps anything. No word can reach that refusal unless the code has a fault, so no test can ask for it. The throwaway build below shows that it works.
 - [ ] **Not covered: two small points of the card.** A second press while a cancelled dry run is still out, and "Check again" while the Atoms are being made. The ADR says nothing of either.
-- [ ] **Not covered here: a real Neo4j.** The fake graph runs the operation's own statements, but it isn't Neo4j. Implementation tries the write on a scratch stack, as the ADR says.
+- [x] **Not covered here: a real Neo4j.** The fake graph runs the operation's own statements, but it isn't Neo4j. Implementation tried the write on a scratch stack, as the ADR says (the story's "Tried on a real Neo4j").
 - [ ] **By eye, at implementation:** the section, the card and the toast in light and dark, and at 760 px.
 
 ## Test infrastructure

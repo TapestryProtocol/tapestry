@@ -346,6 +346,11 @@ const KINDS = {
   'concept-deleted': ['deletion', { node: 'kgone', nodes: [K], count: 1 }],
   'misfit-tolerated': ['nothing', { node: K, concept: 'kz', rule: 'element-fits-schema', problems: [] }],
   'item-adopted': ['nothing', { item: 'x', author: 'y', concept: K, path: 'item', tolerated: [], element: K, externalSource: null, reused: false }],
+  // graph create-atoms (ADR node-reduction-verdict/0002 Decision 1). A value node that was there gains a label and a
+  // membership, neither of which seed-firmware compares.
+  'atom-created': ['node', { node: K, field: 'dog.name', from: 'kz2' }],
+  'value-node-created': ['node', { node: K }],
+  'value-node-shared': ['nothing', { node: K }],
 };
 
 /** The change kinds src/operations/catalog/graph/ records: change: '<kind>', and _properties.js's entry('<kind>', …). */
