@@ -54,4 +54,5 @@ author has no score, filled by the same `OPTIONAL MATCH (u:NostrUser {pubkey: â€
 - The owner read is `useReadOne(lensOn ? PICTURE_API : null, { pov: 'owner' }, â€¦)`, so it is made only while on.
 
 ## Out of scope
-Points of view other than the owner's; the preview panel and "Fit all"; the picture "Concept headers only".
+Points of view other than the owner's; the preview panel; the picture "Concept headers only". "Fit all" takes the
+same `trust` map as the reading-size picture (AC-9).
