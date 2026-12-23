@@ -269,10 +269,14 @@ export function createOAuthRouter({
     if (isPrefetchRequest(request)) {
       return errorPage(400, 'Page not opened', 'Open this page directly in your browser (prefetch requests are ignored).');
     }
+    const auth = await pairing.authenticateBrowser(request);
     const peerKey = getPeerKey(request);
-    const tooMany = limitedPage('owner', `peer:${peerKey}`, { lane: 'caller' }, 'Too many requests reached this page; wait a minute and try again.');
+    const ownerTooManyMsg = 'Too many requests reached this page; wait a minute and try again.';
+    const tooMany = auth.paired
+      ? limitedPage('owner', `owner-get:paired:${auth.browser.id}`, { lane: 'owner' }, ownerTooManyMsg)
+      : limitedPage('owner', `owner-get:peer:${peerKey}`, { lane: 'caller' }, ownerTooManyMsg);
     if (tooMany) return tooMany;
-    const result = ownerPage.openOwnerPage({ peerKey });
+    const result = ownerPage.openOwnerPage();
     if (!result.ok) {
       return errorPage(result.status || 400, result.title || 'Request refused', result.message);
     }
@@ -287,63 +291,79 @@ export function createOAuthRouter({
     });
   }
 
-  async function handleOwnerJsonPost(request, handler) {
+  async function parseOwnerJsonPost(request, { limitBeforeParse }) {
     if (request.method !== 'POST') {
-      return oauthError(405, 'invalid_request', 'POST required for this management route.');
+      return { ok: false, response: oauthError(405, 'invalid_request', 'POST required for this management route.') };
     }
-    const peerKey = getPeerKey(request);
-    const tooMany = limited('owner', `peer:${peerKey}`, { lane: 'caller' });
-    if (tooMany) return tooMany;
+    if (limitBeforeParse) {
+      const tooMany = await limitBeforeParse();
+      if (tooMany) return { ok: false, response: tooMany };
+    }
     if (!hasMediaType(request, 'application/json')) {
-      return oauthError(400, 'invalid_request', 'Expected application/json from the management page.');
+      return { ok: false, response: oauthError(400, 'invalid_request', 'Expected application/json from the management page.') };
     }
     const rawBody = await readBody(request);
     if (rawBody === null) {
-      return oauthError(413, 'invalid_request', 'Request body is too large.');
+      return { ok: false, response: oauthError(413, 'invalid_request', 'Request body is too large.') };
     }
     let body;
     try {
       body = JSON.parse(rawBody);
     } catch {
-      return oauthError(400, 'invalid_request', 'Could not parse request submission.');
+      return { ok: false, response: oauthError(400, 'invalid_request', 'Could not parse request submission.') };
     }
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return oauthError(400, 'invalid_request', 'Could not parse request submission.');
+      return { ok: false, response: oauthError(400, 'invalid_request', 'Could not parse request submission.') };
     }
-    return handler(request, rawBody, body);
+    return { ok: true, rawBody, body };
   }
 
   async function handleOwnerView(request) {
-    return handleOwnerJsonPost(request, async (req, rawBody, body) => {
-      const result = await ownerPage.completeOwnerView(req, rawBody, body);
-      if (!result.ok) {
-        return oauthError(result.status || 400, result.error || 'invalid_request', result.description);
-      }
-      return jsonResponse(200, result.data, {
-        'Set-Cookie': result.setCsrfCookie,
-        'Referrer-Policy': 'no-referrer',
-      });
+    const peerKey = getPeerKey(request);
+    const parsed = await parseOwnerJsonPost(request, {
+      limitBeforeParse: async () => {
+        const auth = await pairing.authenticateBrowser(request);
+        return auth.paired
+          ? limited('owner', `owner-view:paired:${auth.browser.id}`, { lane: 'owner' })
+          : limited('owner', `owner-view:peer:${peerKey}`, { lane: 'caller' });
+      },
     });
+    if (!parsed.ok) return parsed.response;
+    const result = await ownerPage.completeOwnerView(request, parsed.rawBody, parsed.body);
+    if (!result.ok) {
+      return oauthError(result.status || 400, result.error || 'invalid_request', result.description);
+    }
+    return jsonResponse(200, result.data, {
+      'Set-Cookie': result.setCsrfCookie,
+      'Referrer-Policy': 'no-referrer',
+    });
+  }
+
+  async function handleOwnerActionRoute(request, completeFn) {
+    const peerKey = getPeerKey(request);
+    const parsed = await parseOwnerJsonPost(request, { limitBeforeParse: null });
+    if (!parsed.ok) {
+      const tooMany = limited('owner', `owner-action:peer:${peerKey}`, { lane: 'caller' });
+      return tooMany || parsed.response;
+    }
+    const liveSession = ownerPage.peekLiveActionSessionId(parsed.body.request_id);
+    const tooMany = liveSession
+      ? limited('owner', `owner-action:${liveSession}`, { lane: 'owner' })
+      : limited('owner', `owner-action:peer:${peerKey}`, { lane: 'caller' });
+    if (tooMany) return tooMany;
+    const result = await completeFn(request, parsed.rawBody, parsed.body);
+    if (!result.ok) {
+      return oauthError(result.status || 400, result.error || 'invalid_request', result.description);
+    }
+    return jsonResponse(200, result.body, { 'Referrer-Policy': 'no-referrer' });
   }
 
   async function handleOwnerRevokeBrowser(request) {
-    return handleOwnerJsonPost(request, async (req, rawBody, body) => {
-      const result = await ownerPage.completeRemoveBrowser(req, rawBody, body);
-      if (!result.ok) {
-        return oauthError(result.status || 400, result.error || 'invalid_request', result.description);
-      }
-      return jsonResponse(200, result.body, { 'Referrer-Policy': 'no-referrer' });
-    });
+    return handleOwnerActionRoute(request, ownerPage.completeRemoveBrowser);
   }
 
   async function handleOwnerRevokeGrant(request) {
-    return handleOwnerJsonPost(request, async (req, rawBody, body) => {
-      const result = await ownerPage.completeEndApproval(req, rawBody, body);
-      if (!result.ok) {
-        return oauthError(result.status || 400, result.error || 'invalid_request', result.description);
-      }
-      return jsonResponse(200, result.body, { 'Referrer-Policy': 'no-referrer' });
-    });
+    return handleOwnerActionRoute(request, ownerPage.completeEndApproval);
   }
 
   async function handleRegister(request) {

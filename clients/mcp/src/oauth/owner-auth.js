@@ -1,10 +1,12 @@
 /**
  * Isolated owner-action verification seam for the HTTP owner management page (Proposed ADR mcp-server/0010).
  *
+ * Holds BOTH halves of the owner check so a replacement proof can swap in alone without changing `owner-page.js`:
+ *   - `browserConfirmScript()`  returns the browser-side JS defining `async function confirmOwnerAction(url, bodyObj, content)`
+ *   - `verifyOwnerAction(...)`  verifies the submitted confirmation (may be sync or async; awaited by `owner-page.js`)
+ *
  * Named stopgap: verifies a NIP-98 (`kind: 27235`) confirmation from an allowed owner account in the browser
- * extension, using the same approval check that sign-in uses today. Keeping this check in its own small module
- * allows replacing it alone with an origin-bound proof once decided, without touching the owner page routes,
- * view contract, or revocation logic.
+ * extension, using the same approval check that sign-in uses today. Replaced alone once an origin-bound proof is decided.
  */
 
 import { createRequire } from 'node:module';
@@ -19,7 +21,7 @@ import {
 const cliRequire = createRequire(new URL('../../../cli/package.json', import.meta.url));
 const { verifyEvent } = cliRequire('nostr-tools/pure');
 
-export const OWNER_AUTH_METHODS = Object.freeze(['verifyOwnerAction']);
+export const OWNER_AUTH_METHODS = Object.freeze(['verifyOwnerAction', 'browserConfirmScript']);
 
 /** Throw unless `auth` implements every method of the owner-action verifier seam. */
 export function assertOwnerAuth(auth) {
@@ -30,6 +32,42 @@ export function assertOwnerAuth(auth) {
 
 const refuse = (description, status = 400, error = 'invalid_request') => ({ ok: false, status, error, description });
 
+/** Browser-side NIP-98 confirmation helper injected into the owner page by this verifier. */
+function nostrBrowserConfirmScript() {
+  return `
+      async function sha256Hex(text) {
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      async function confirmOwnerAction(url, bodyObj, content) {
+        if (!window.nostr || typeof window.nostr.signEvent !== 'function') {
+          throw new Error('No browser approval extension found.');
+        }
+        const body = JSON.stringify(bodyObj);
+        const event = await window.nostr.signEvent({
+          kind: ${CONSENT_EVENT_KIND},
+          created_at: Math.floor(Date.now() / 1000),
+          tags: [['u', url], ['method', 'POST'], ['payload', await sha256Hex(body)]],
+          content,
+        });
+        const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(event))));
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'Authorization': 'Nostr ' + b64,
+          },
+          body,
+          credentials: 'same-origin',
+        });
+        const out = await res.json().catch(() => ({}));
+        return { res, out };
+      }
+`;
+}
+
 /**
  * NIP-98 stopgap implementation of the owner-action verifier seam.
  * Verifies URL, method, SHA-256 body hash, exact plain-language words, 60-second time window, signature,
@@ -37,6 +75,7 @@ const refuse = (description, status = 400, error = 'invalid_request') => ({ ok: 
  */
 export function createNostrOwnerAuth({ allowedPubkeys }) {
   return {
+    browserConfirmScript: nostrBrowserConfirmScript,
     verifyOwnerAction({
       authorizationHeader,
       expectedUrl,

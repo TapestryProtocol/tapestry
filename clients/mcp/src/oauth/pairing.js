@@ -294,7 +294,7 @@ export function isPrefetchRequest(request) {
  * Never embeds the raw link secret; clicking "Pair this browser" signs the one-time challenge with NIP-07 and POSTs
  * to `/oauth/pair`.
  */
-export function renderPairChallengePage({ entry, issuer, instanceOrigin, nonce, webPairing = false }) {
+export function renderPairChallengePage({ entry, issuer, instanceOrigin, nonce, webPairing = false, ownerPage = false }) {
   const labelRow = entry.label ? `<dt>Label</dt><dd><strong>${escapeHtml(entry.label)}</strong></dd>` : '';
   const graphRow = instanceOrigin ? `<dt>Notes at</dt><dd><code>${escapeHtml(instanceOrigin)}</code></dd>` : '';
   const codeLabel = webPairing
@@ -307,6 +307,7 @@ export function renderPairChallengePage({ entry, issuer, instanceOrigin, nonce, 
     url: `${issuer}/oauth/pair`,
     content: entry.content,
     missingCodeMsg,
+    ...(ownerPage ? { ownerPageUrl: '/oauth/owner' } : {}),
     body: {
       request_id: entry.requestId,
       csrf: entry.csrf,
@@ -374,6 +375,25 @@ export function renderPairChallengePage({ entry, issuer, instanceOrigin, nonce, 
         return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
       }
 
+      function renderStatus(el, text) {
+        while (el.firstChild) el.removeChild(el.firstChild);
+        ${webPairing || ownerPage
+          ? `const parts = String(text || '').split(/(${[webPairing ? '\\/oauth\\/pair\\/start' : null, ownerPage ? '\\/oauth\\/owner' : null].filter(Boolean).join('|')})(?![A-Za-z0-9\\/_-])/);
+        for (let i = 0; i < parts.length; i += 1) {
+          const part = parts[i];
+          if (!part) continue;
+          if (${[webPairing ? "part === '/oauth/pair/start'" : null, ownerPage ? "part === '/oauth/owner'" : null].filter(Boolean).join(' || ')}) {
+            const a = document.createElement('a');
+            a.setAttribute('href', part);
+            a.textContent = part;
+            el.appendChild(a);
+          } else {
+            el.appendChild(document.createTextNode(part));
+          }
+        }`
+          : "el.textContent = String(text || '');"}
+      }
+
       btn.addEventListener('click', async () => {
         statusEl.className = 'err';
         statusEl.textContent = '';
@@ -411,14 +431,22 @@ export function renderPairChallengePage({ entry, issuer, instanceOrigin, nonce, 
           if (res.ok && out.paired) {
             headingEl.textContent = 'This browser is paired';
             statusEl.className = 'ok';
-            statusEl.textContent = 'Paired (' + out.browser_id + '). You can close this tab and connect from your assistant.';
+            while (statusEl.firstChild) statusEl.removeChild(statusEl.firstChild);
+            statusEl.appendChild(document.createTextNode('Paired (' + out.browser_id + '). You can close this tab and connect from your assistant.'));
+            if (data.ownerPageUrl) {
+              statusEl.appendChild(document.createTextNode(' '));
+              const link = document.createElement('a');
+              link.setAttribute('href', data.ownerPageUrl);
+              link.textContent = 'Manage paired browsers and access';
+              statusEl.appendChild(link);
+            }
             return;
           }
           btn.disabled = false;
-          statusEl.textContent = out.error_description || out.error || ('Pairing failed (' + res.status + ')');
+          renderStatus(statusEl, out.error_description || out.error || ('Pairing failed (' + res.status + ')'));
         } catch (err) {
           btn.disabled = false;
-          statusEl.textContent = (err && err.message) ? err.message : 'Approval was cancelled or failed.';
+          renderStatus(statusEl, (err && err.message) ? err.message : 'Approval was cancelled or failed.');
         }
       });
     })();
@@ -532,6 +560,23 @@ export function renderWebPairStartPage({ entry, issuer, instanceOrigin, nonce })
         return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
       }
 
+      function renderStatus(el, text) {
+        while (el.firstChild) el.removeChild(el.firstChild);
+        const parts = String(text || '').split(/(\\/oauth\\/(?:pair\\/start|owner))(?![A-Za-z0-9\\/_-])/);
+        for (let i = 0; i < parts.length; i += 1) {
+          const part = parts[i];
+          if (!part) continue;
+          if (part === '/oauth/pair/start' || part === '/oauth/owner') {
+            const a = document.createElement('a');
+            a.setAttribute('href', part);
+            a.textContent = part;
+            el.appendChild(a);
+          } else {
+            el.appendChild(document.createTextNode(part));
+          }
+        }
+      }
+
       btn.addEventListener('click', async () => {
         statusEl.className = 'err';
         statusEl.textContent = '';
@@ -571,10 +616,10 @@ export function renderWebPairStartPage({ entry, issuer, instanceOrigin, nonce })
             return;
           }
           btn.disabled = false;
-          statusEl.textContent = out.error_description || out.error || ('Could not create pairing link (' + res.status + ')');
+          renderStatus(statusEl, out.error_description || out.error || ('Could not create pairing link (' + res.status + ')'));
         } catch (err) {
           btn.disabled = false;
-          statusEl.textContent = (err && err.message) ? err.message : 'Approval was cancelled or failed.';
+          renderStatus(statusEl, (err && err.message) ? err.message : 'Approval was cancelled or failed.');
         }
       });
     })();
@@ -584,7 +629,10 @@ export function renderWebPairStartPage({ entry, issuer, instanceOrigin, nonce })
 `;
 }
 
-export function renderUnpairedPage({ issuer, webPairing = false }) {
+export function renderUnpairedPage({ issuer, webPairing = false, ownerPage = false }) {
+  const manageLinkHtml = ownerPage
+    ? '\n    <p><a href="/oauth/owner">Manage paired browsers and access</a></p>'
+    : '';
   if (webPairing) {
     return `<!doctype html>
 <html lang="en">
@@ -608,7 +656,7 @@ export function renderUnpairedPage({ issuer, webPairing = false }) {
     <div class="actions">
       <a class="btn" href="/oauth/pair/start">Pair this browser</a>
     </div>
-    <p>Follow the two quick confirmations on the next page using your browser extension, then connect from your assistant again.</p>
+    <p>Follow the two quick confirmations on the next page using your browser extension, then connect from your assistant again.</p>${manageLinkHtml}
   </div>
 </body>
 </html>
@@ -634,7 +682,7 @@ export function renderUnpairedPage({ issuer, webPairing = false }) {
     <p>Only a browser paired by the owner may approve connections for <code>${escapeHtml(issuer)}</code>.</p>
     <p>On the machine running the bridge, run:</p>
     <pre><code>tapestry-mcp pair</code></pre>
-    <p>Open the one-time link it prints in this browser, enter the pairing code printed beside it, press <strong>Pair this browser</strong> and confirm with your browser extension, then connect again.</p>
+    <p>Open the one-time link it prints in this browser, enter the pairing code printed beside it, press <strong>Pair this browser</strong> and confirm with your browser extension, then connect again.</p>${manageLinkHtml}
   </div>
 </body>
 </html>
@@ -652,6 +700,7 @@ export function createPairingService({
   pairLinkTtlSec = DEFAULT_PAIR_LINK_TTL_SEC,
   challengeTtlMs = 5 * 60 * 1000,
   webPairing = false,
+  ownerPage = false,
   maxWebPairStarts = DEFAULT_MAX_WEB_PAIR_STARTS,
   maxWebPairStartsPerCaller = DEFAULT_MAX_WEB_PAIR_STARTS_PER_CALLER,
 }) {
@@ -827,7 +876,7 @@ export function createPairingService({
   function verifyPairingSignature(entry, rawBody, body, authorizationHeader, { expectedUrl = pairUrl, requireTokenId = true } = {}) {
     const event = decodeNostrAuthorization(authorizationHeader);
     if (!event) return refuseJson('A confirmation from your browser extension is required.');
-    if (event.kind !== CONSENT_EVENT_KIND) return refuseJson(`The pairing event must be kind ${CONSENT_EVENT_KIND}.`);
+    if (event.kind !== CONSENT_EVENT_KIND) return refuseJson('The confirmation format from your browser extension is not supported.');
 
     const tags = Array.isArray(event.tags) ? event.tags.filter((t) => Array.isArray(t)) : [];
     const only = (name) => {
@@ -941,7 +990,7 @@ export function createPairingService({
     const entry = requestId ? pendingWebPairStarts.get(requestId) : null;
     if (!entry || entry.type !== 'web-start' || isExpired(entry.expiresAt, now)) {
       if (requestId) pendingWebPairStarts.delete(requestId);
-      return refuseJson('Pairing start request is unknown, expired, or has already been used.');
+      return refuseJson('This pairing request is unknown, expired, or has already been used. Reload this page to start a new pairing link.');
     }
     const cookie = parseCookieHeader(request.headers.get('cookie')).get(pairCsrfCookieName(requestId, secureCookie));
     if (typeof body.csrf !== 'string' || !timingSafeEqualStr(body.csrf, entry.csrf)
@@ -959,7 +1008,7 @@ export function createPairingService({
     const taken = pendingWebPairStarts.get(requestId);
     pendingWebPairStarts.delete(requestId);
     if (!taken || taken.type !== 'web-start' || isExpired(taken.expiresAt, now)) {
-      return refuseJson('Pairing start request is unknown, expired, or has already been used.');
+      return refuseJson('This pairing request is unknown, expired, or has already been used. Reload this page to start a new pairing link.');
     }
     const label = typeof body.label === 'string' ? body.label : null;
     try {
@@ -990,7 +1039,11 @@ export function createPairingService({
     const requestId = body && typeof body.request_id === 'string' ? body.request_id : '';
     const entry = requestId ? await store.getPendingPair(requestId) : null;
     if (!entry || entry.type === 'web-start') {
-      return refuseJson('Pairing request is unknown, expired, or has already been used.');
+      return refuseJson(
+        webPairing
+          ? 'This pairing request is unknown, expired, or has already been used. Open /oauth/pair/start to create a new pairing link.'
+          : 'Pairing request is unknown, expired, or has already been used.',
+      );
     }
     const cookie = parseCookieHeader(request.headers.get('cookie')).get(pairCsrfCookieName(requestId, secureCookie));
     if (typeof body.csrf !== 'string' || !timingSafeEqualStr(body.csrf, entry.csrf)
@@ -1035,13 +1088,21 @@ export function createPairingService({
       } else {
         requestCodeAttempts.set(requestId, { count: reqCount, expiresAt: entry.expiresAt });
       }
-      return refuseJson('The pairing code is missing or incorrect.');
+      return refuseJson(
+        webPairing
+          ? 'The pairing code is missing or incorrect. Check the code shown beside the link and try again, or open /oauth/pair/start for a new link.'
+          : 'The pairing code is missing or incorrect.',
+      );
     }
 
     const taken = await store.takePendingPair(requestId);
     requestCodeAttempts.delete(requestId);
     if (!taken) {
-      return refuseJson('Pairing request is unknown, expired, or has already been used.');
+      return refuseJson(
+        webPairing
+          ? 'This pairing request is unknown, expired, or has already been used. Open /oauth/pair/start to create a new pairing link.'
+          : 'Pairing request is unknown, expired, or has already been used.',
+      );
     }
 
     const consumed = await store.consumePairingToken(taken.tokenHash);
@@ -1127,8 +1188,8 @@ export function createPairingService({
     touchBrowser,
     peekLiveTokenId,
     peekLivePendingPairTokenId,
-    renderPairChallengePage: (entry, nonce) => renderPairChallengePage({ entry, issuer, instanceOrigin, nonce, webPairing }),
+    renderPairChallengePage: (entry, nonce) => renderPairChallengePage({ entry, issuer, instanceOrigin, nonce, webPairing, ownerPage }),
     renderWebPairStartPage: (entry, nonce) => renderWebPairStartPage({ entry, issuer, instanceOrigin, nonce }),
-    renderUnpairedPage: () => renderUnpairedPage({ issuer, webPairing }),
+    renderUnpairedPage: () => renderUnpairedPage({ issuer, webPairing, ownerPage }),
   };
 }
