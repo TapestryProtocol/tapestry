@@ -1,11 +1,12 @@
 import { NavLink } from 'react-router-dom';
-import { FINDINGS, WEFTS, WORDS, fill } from '@tapestry/explorerWords';
-import { FINDINGS_PATH, WEFTS_PATH, conceptsPath, nodesPath, picturePath, healthAuditPath } from '@tapestry/explorerAddress';
+import { FINDINGS, RECENT, WEFTS, WORDS, fill } from '@tapestry/explorerWords';
+import { FINDINGS_PATH, RECENT_PATH, WEFTS_PATH, conceptsPath, nodesPath, picturePath, healthAuditPath } from '@tapestry/explorerAddress';
 import { useGraph } from './GraphContext';
 import { useOnV2 } from './useSetup';
 
 /**
  * Concepts, Nodes, Picture, Health Audit — shared between the whole graph (`K1`) and a tapestry (`K2`, P4: no Relationships tab).
+ * The whole graph has Recent before them: the change entries it is made of tell no tapestry apart.
  * On firmware v2 the whole graph has two more: Findings, since the firmware's rules judge the graph whole (ADR fibercode-v2/0001), and
  * Wefts, the .weft files it is loaded from (ADR fibercode-v2/0002).
  * Uses conceptsPath / nodesPath / picturePath / healthAuditPath so clicking any tab preserves `?graph={tapestryKey}`.
@@ -23,6 +24,7 @@ export default function GraphTabs() {
 
   return (
     <nav className="explorer-tabs" aria-label={fill(WORDS.L4, { name: labelName })}>
+      {graphKey ? null : <NavLink to={RECENT_PATH} end className={tabClass}>{RECENT.tab}</NavLink>}
       {TAB_PATHS.map((buildPath, i) => (
         <NavLink
           key={i}

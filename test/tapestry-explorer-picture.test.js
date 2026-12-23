@@ -643,7 +643,7 @@ test('PP1: "Tabs of Whole graph" (L4) renders "Concepts", "Nodes", "Picture", "H
     const nav = graphTabs(tree);
     const navName = fill(w.L4, { name: w.K1title });
     assert(nav && nav.props['aria-label'] === navName, `nav carries aria-label "${navName}"`);
-    const wantPic = [[w.X172[0], CONCEPTS, null], [w.X172[1], NODES, null], [w.X172[2], PICTURE, 'page'], [w.X172[3], HEALTH_AUDIT, null]];
+    const wantPic = [['Recent', '/explorer/recent', null], [w.X172[0], CONCEPTS, null], [w.X172[1], NODES, null], [w.X172[2], PICTURE, 'page'], [w.X172[3], HEALTH_AUDIT, null]];
     assert(show(tabState(nav)) === show(wantPic), `Picture tab is aria-current="page"; got ${show(tabState(nav))}`);
     assert(hasText(tree, w.X172[2]) && hasText(tree, w.X185), `Picture card shows title "${w.X172[2]}" and X185 "${w.X185}"`);
 
@@ -657,12 +657,12 @@ test('PP1: "Tabs of Whole graph" (L4) renders "Concepts", "Nodes", "Picture", "H
     assert(p.router.location().pathname === CONCEPTS && p.router.navs.slice(before).some((n) => n.to === CONCEPTS && !n.replace),
       'pressing Concepts pushes browser history');
     const navOnConcepts = graphTabs(p.env.tree);
-    assert(show(tabState(navOnConcepts)) === show([[w.X172[0], CONCEPTS, 'page'], [w.X172[1], NODES, null], [w.X172[2], PICTURE, null], [w.X172[3], HEALTH_AUDIT, null]]),
+    assert(show(tabState(navOnConcepts)) === show([['Recent', '/explorer/recent', null], [w.X172[0], CONCEPTS, 'page'], [w.X172[1], NODES, null], [w.X172[2], PICTURE, null], [w.X172[3], HEALTH_AUDIT, null]]),
       'Concepts page draws all four tabs with Concepts current');
 
     await press(p, linkNamed(navOnConcepts, w.X172[1]), 'Nodes tab');
     const navOnNodes = graphTabs(p.env.tree);
-    assert(p.router.location().pathname === NODES && show(tabState(navOnNodes)) === show([[w.X172[0], CONCEPTS, null], [w.X172[1], NODES, 'page'], [w.X172[2], PICTURE, null], [w.X172[3], HEALTH_AUDIT, null]]),
+    assert(p.router.location().pathname === NODES && show(tabState(navOnNodes)) === show([['Recent', '/explorer/recent', null], [w.X172[0], CONCEPTS, null], [w.X172[1], NODES, 'page'], [w.X172[2], PICTURE, null], [w.X172[3], HEALTH_AUDIT, null]]),
       'Nodes page draws all four tabs with Nodes current');
 
     await press(p, linkNamed(navOnNodes, w.X172[2]), 'Picture tab');
@@ -678,7 +678,7 @@ test('PP1a: the "Health Audit" tab (X172) opens /explorer/health-audit on "Overv
   const w = W();
   const subName = fill(w.L4, { name: w.X172[3] });
   const subTabs = (tree) => visibleAll(tree, isNav).find((x) => x.props['aria-label'] === subName) || null;
-  const graphWant = (current) => [[w.X172[0], CONCEPTS, null], [w.X172[1], NODES, null], [w.X172[2], PICTURE, null], [w.X172[3], HEALTH_AUDIT, current]];
+  const graphWant = (current) => [['Recent', '/explorer/recent', null], [w.X172[0], CONCEPTS, null], [w.X172[1], NODES, null], [w.X172[2], PICTURE, null], [w.X172[3], HEALTH_AUDIT, current]];
   const subWant = (at) => [[w.HA2[0], HEALTH_AUDIT], [w.HA2[1], NODE_STATUS], [w.HA2[2], JSON_SCHEMAS], [w.HA2[3], NODE_REDUCTION]].map(([t, to]) => [t, to, to === at ? 'page' : null]);
   await withPicture({}, 'PP1a', async (p) => {
     const healthRoute = p.routes.find((r) => r.path === 'health-audit');

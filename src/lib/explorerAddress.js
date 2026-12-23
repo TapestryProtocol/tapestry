@@ -4,6 +4,8 @@
  * Nodes table's, a concept's page with each of its tabs, and a word's page. Every link the Explorer draws takes its
  * address from here, so a later grammar changes this module and the route table alone.
  *
+ *   RECENT_PATH          the Recent page, of the whole graph alone, where the Explorer opens: /explorer/recent
+ *   recentPath(change)   the same, with change, a change entry's id, the activity that holds it
  *   CONCEPTS_PATH        the Concepts table: /explorer/concepts
  *   NODES_PATH           the Nodes table: /explorer/nodes
  *   PICTURE_PATH         the Picture tab: /explorer/picture
@@ -49,7 +51,7 @@
  *   TABLE_STEPS          the table steps' words, B24's
  *   readRoute(text)      the steps, or null for no route: an absent or empty text, or one with a part of none of the forms
  *   writeRoute(steps)    the steps joined by "."
- *   pageOf(pathname, search)  the page an address names: { kind, key, tab, from, route }, kind concepts, nodes,
+ *   pageOf(pathname, search)  the page an address names: { kind, key, tab, from, route }, kind recent, concepts, nodes,
  *                        picture, health-audit, concept, node or null; tab a concept page's (overview when the path
  *                        names none); from a word page's; part a Health Audit page's (overview when the path names
  *                        none); route read by readRoute. The graph's four tabs carry no route (picture:
@@ -91,6 +93,8 @@
 
 'use strict';
 
+const RECENT_PATH = '/explorer/recent';
+const recentPath = (change = null) => (change ? `${RECENT_PATH}?change=${encodeURIComponent(change)}` : RECENT_PATH);
 const CONCEPTS_PATH = '/explorer/concepts';
 const CONCEPT_PATH = '/explorer/concept';
 const TABS = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures', 'graphical'];
@@ -280,6 +284,7 @@ function pageOf(pathname, search) {
   const params = new URLSearchParams(search || '');
   const page = { kind: null, key: null, tab: null, from: null, route: null, graph: graphOf(search) };
   if (segs[0] !== 'explorer') return page;
+  if (segs.length === 2 && segs[1] === 'recent') return { ...page, kind: 'recent' };
   if (segs.length === 2 && segs[1] === 'concepts') return { ...page, kind: 'concepts' };
   if (segs.length === 2 && segs[1] === 'nodes') return { ...page, kind: 'nodes' };
   if (segs.length === 2 && segs[1] === 'picture') return { ...page, kind: 'picture', picture: pictureChoiceOf(search) };
@@ -388,4 +393,4 @@ function nodeAddressOf(pathname) {
   return { form: 'none', held };
 }
 
-module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, SETS_VIEWS, setsViewOf, setsSelectionOf, setsPath, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, PICTURE_CHOICES, pictureChoiceOf, FINDINGS_PATH, WEFTS_PATH, SETUP_PATH, HEALTH_AUDIT_PATH, HEALTH_AUDIT_PARTS, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, healthAuditPath, TABLE_STEPS, readRoute, writeRoute, pageOf };
+module.exports = { nodeAddressOf, RECENT_PATH, recentPath, CONCEPTS_PATH, TABS, SETS_VIEWS, setsViewOf, setsSelectionOf, setsPath, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, PICTURE_CHOICES, pictureChoiceOf, FINDINGS_PATH, WEFTS_PATH, SETUP_PATH, HEALTH_AUDIT_PATH, HEALTH_AUDIT_PARTS, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, healthAuditPath, TABLE_STEPS, readRoute, writeRoute, pageOf };

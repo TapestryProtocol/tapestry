@@ -167,6 +167,8 @@ const ADDRESSES = [
   '/api/tapestry/rules/check-wire',
   // Its wefts (ADR fibercode-v2/0002).
   '/api/tapestry/lifecycle/list-wefts',
+  // The Recent page: the change entries, and the names of the relationship types in them.
+  '/api/tapestry/graph/history', '/api/tapestry/graph/list-relationship-types', '/api/tapestry/graph/describe-node',
   // The Set up page of a first install, which /explorer opens while the graph is blank: its state, and each step.
   '/api/tapestry/lifecycle/setup-status', '/api/tapestry/lifecycle/install-setup',
   // Its demo panel, on a demo stand-up alone (docs/fibercode-v2/DEMO.md): whether it shows, and the raw Cypher it sends.

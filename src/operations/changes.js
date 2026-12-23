@@ -264,18 +264,20 @@ function decodeCursor(cursor) {
 /**
  * A page of history, newest first: by `at`, then the later tapestryKey first.
  * @param {Function} read  graph.read
- * @param {{ node?: string, by?: string, since?: string, limit: number, cursor?: string }} filters
+ * @param {{ entry?: string, node?: string, by?: string, since?: string, before?: string, limit: number, cursor?: string }} filters
  * @returns {Promise<{ entries: object[], cursor: string|null }>}
  */
-async function readHistory(read, { node = null, by = null, since = null, limit = 50, cursor = null } = {}) {
+async function readHistory(read, { entry = null, node = null, by = null, since = null, before = null, limit = 50, cursor = null } = {}) {
   if (!Number.isInteger(limit) || limit < 1) throw new Error(`graph history's limit must be a whole number from 1; got ${JSON.stringify(limit)}`);
   const [cursorAt, cursorKey] = cursor ? decodeCursor(cursor) : [null, null];
   const params = {
+    entry: entry || null,
     node: node || null,
     byPubkey: by && by !== 'local' ? by : null,
     local: by === 'local',
     // `…:00Z` sorts after `…:00.000Z` as text, so a time is compared in the form `at` is stored in.
     since: since ? new Date(since).toISOString() : null,
+    before: before ? new Date(before).toISOString() : null,
     cursorAt,
     cursorKey,
   };
@@ -283,10 +285,12 @@ async function readHistory(read, { node = null, by = null, since = null, limit =
   const rows = await read(
     `MATCH (c:GraphChange)
      WHERE c.at IS NOT NULL
+       AND ($entry IS NULL OR c.tapestryKey = $entry)
        AND ($node IS NULL OR $node IN c.keys)
        AND ($byPubkey IS NULL OR c.byPubkey = $byPubkey)
        AND ($local = false OR c.byRole = 'local')
        AND ($since IS NULL OR c.at >= $since)
+       AND ($before IS NULL OR c.at < $before)
        AND ($cursorAt IS NULL OR c.at < $cursorAt OR (c.at = $cursorAt AND c.tapestryKey < $cursorKey))
      RETURN c.tapestryKey AS id, c.at AS at, c.byRole AS byRole, c.byPubkey AS byPubkey, c.operation AS operation, c.changes AS changes,
             c.batchId AS batchId, c.batchIndex AS batchIndex, c.ruling AS ruling

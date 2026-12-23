@@ -97,6 +97,9 @@ const conceptNamesCore = fileURLToPath(new URL('../src/lib/conceptNames.js', imp
 // The sets workspace's rules: the tree, the counts, the selection and its words (ADR concept-sets-workspace/0003
 // Decision 5). It requires explorerConcept and explorerWords, which the build already reads. Same CJS treatment.
 const explorerSetsWorkspaceCore = fileURLToPath(new URL('../src/lib/explorerSetsWorkspace.js', import.meta.url))
+// The Recent page: change entries as activities, their words, and their picture. Same CJS treatment.
+const explorerRecentCore = fileURLToPath(new URL('../src/lib/explorerRecent.js', import.meta.url))
+const explorerRecentPictureCore = fileURLToPath(new URL('../src/lib/explorerRecentPicture.js', import.meta.url))
 
 export default defineConfig({
   plugins: [react()],
@@ -114,6 +117,8 @@ export default defineConfig({
       '@tapestry/explorerGate': explorerGateCore,
       '@tapestry/explorerConcepts': explorerConceptsCore,
       '@tapestry/explorerWords': explorerWordsCore,
+      '@tapestry/explorerRecent': explorerRecentCore,
+      '@tapestry/explorerRecentPicture': explorerRecentPictureCore,
       '@tapestry/explorerDemo': explorerDemoCore,
       '@tapestry/explorerTable': explorerTableCore,
       '@tapestry/explorerAddress': explorerAddressCore,
@@ -148,7 +153,7 @@ export default defineConfig({
     outDir: '../dist',
     emptyOutDir: true,
     commonjsOptions: {
-      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerDemo\.js/, /src\/lib\/tapestry-key-cypher\.js/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerNodeMarks\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerHeadersPicture\.js/, /src\/lib\/explorerConceptGraph\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /src\/lib\/explorerLinks\.js/, /src\/lib\/explorerNonWord\.js/, /src\/lib\/explorerPart\.js/, /src\/lib\/explorerPanels\.js/, /src\/lib\/explorerAdvanced\.js/, /src\/lib\/explorerSearch\.js/, /src\/lib\/explorerGraphPicker\.js/, /src\/lib\/explorerTapestry\.js/, /src\/lib\/explorerFailure\.js/, /src\/lib\/explorerFloating\.js/, /src\/lib\/explorerChange\.js/, /src\/lib\/explorerSafety\.js/, /src\/lib\/conceptNames\.js/, /src\/lib\/slug\.js/, /src\/lib\/explorerSetsWorkspace\.js/, /node_modules/, /src\/lib\/explorerReduction\.js/],
+      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerDemo\.js/, /src\/lib\/tapestry-key-cypher\.js/, /src\/lib\/explorerTable/, /src\/lib\/explorerAddress/, /src\/lib\/explorerConcept\.js/, /src\/lib\/explorerWord\.js/, /src\/lib\/explorerNodes\.js/, /src\/lib\/explorerNodeMarks\.js/, /src\/lib\/explorerTrail\.js/, /src\/lib\/explorerPicture\.js/, /src\/lib\/explorerHeadersPicture\.js/, /src\/lib\/explorerConceptGraph\.js/, /src\/lib\/explorerWordRelationships\.js/, /src\/lib\/explorerRelationship\.js/, /src\/lib\/explorerLinks\.js/, /src\/lib\/explorerNonWord\.js/, /src\/lib\/explorerPart\.js/, /src\/lib\/explorerPanels\.js/, /src\/lib\/explorerAdvanced\.js/, /src\/lib\/explorerSearch\.js/, /src\/lib\/explorerGraphPicker\.js/, /src\/lib\/explorerTapestry\.js/, /src\/lib\/explorerFailure\.js/, /src\/lib\/explorerFloating\.js/, /src\/lib\/explorerChange\.js/, /src\/lib\/explorerSafety\.js/, /src\/lib\/conceptNames\.js/, /src\/lib\/slug\.js/, /src\/lib\/explorerSetsWorkspace\.js/, /node_modules/, /src\/lib\/explorerReduction\.js/, /src\/lib\/explorerRecent\.js/, /src\/lib\/explorerRecentPicture\.js/],
     },
   },
   server: {

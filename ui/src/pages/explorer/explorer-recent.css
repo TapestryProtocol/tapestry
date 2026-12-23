@@ -1,0 +1,314 @@
+/* The Recent page: one activity's picture beside its summary, its new connections, and the list of activities. Every color
+   and size is a token; nothing moves. This page also stands in a phone's width, where the rest of the Explorer keeps its
+   least width: the columns stack and the picture scrolls in its own box. */
+.explorer:has(.explorer-recent) {
+  min-width: 0;
+}
+.explorer .explorer-recent,
+.explorer .explorer-recent-section,
+.explorer .explorer-recent-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.explorer .explorer-recent {
+  gap: var(--space-6);
+}
+.explorer .explorer-recent :is(h1, h2, p, ul, dl, dd) {
+  margin: 0;
+}
+.explorer .explorer-recent ul {
+  padding: 0;
+  list-style: none;
+}
+.explorer .explorer-recent-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+/* Focused from the list: it stands clear of the top bar, with the line above it. */
+.explorer .explorer-recent-head h1 {
+  scroll-margin-top: calc(var(--top-bar-h) + var(--space-12));
+}
+.explorer .explorer-recent-head h1:focus {
+  outline: none;
+}
+.explorer .explorer-recent-quiet {
+  color: var(--text-muted);
+}
+.explorer .explorer-recent-strong {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-recent-notice {
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-muted);
+  overflow-wrap: anywhere;
+}
+
+.explorer .explorer-recent-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--panel-w);
+  gap: var(--space-4);
+  align-items: start;
+}
+@media (max-width: 1023px) {
+  .explorer .explorer-recent-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The picture. */
+.explorer .explorer-recent-picture {
+  min-width: 0;
+  overflow: hidden;
+}
+.explorer .explorer-recent-box {
+  max-height: var(--picture-max-h);
+  overflow: auto;
+}
+.explorer .explorer-recent-sizer {
+  margin: 0 auto;
+  overflow: hidden;
+}
+.explorer .explorer-recent-canvas {
+  position: relative;
+  transform-origin: top left;
+}
+.explorer .explorer-recent-canvas svg {
+  position: absolute;
+  inset: 0;
+}
+.explorer .explorer-recent-line {
+  fill: none;
+  stroke: var(--text-link);
+  stroke-width: var(--line-2);
+}
+.explorer .explorer-recent-line.is-member {
+  stroke: var(--text-muted);
+  stroke-width: var(--line-2);
+  stroke-dasharray: 0 6;
+  stroke-linecap: round;
+}
+.explorer .explorer-recent-line.is-gone {
+  stroke: var(--status-busy);
+  stroke-dasharray: 6 5;
+  stroke-linecap: butt;
+}
+.explorer .explorer-recent-arrow {
+  fill: var(--text-link);
+}
+.explorer .explorer-recent-arrow.is-gone {
+  fill: var(--status-busy);
+}
+/* A line's words, on a patch of the card that breaks the line. */
+.explorer .explorer-recent-label {
+  position: absolute;
+  overflow: hidden;
+  background: var(--surface-card);
+  color: var(--text-body);
+  font: var(--text-caption);
+  line-height: 18px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.explorer .explorer-recent-label.is-gone {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+.explorer .explorer-recent-node {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-3);
+  border: var(--line-1) solid var(--text-muted);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  color: var(--text-body);
+  cursor: pointer;
+}
+.explorer .explorer-recent-node span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.explorer .explorer-recent-node.is-concept {
+  border-radius: var(--radius-full);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-recent-node.is-new,
+.explorer .explorer-recent-node.is-changed {
+  border-color: var(--text-link);
+  background: color-mix(in srgb, var(--text-link) 12%, var(--surface-card));
+}
+.explorer .explorer-recent-node.is-new.is-concept {
+  border-color: transparent;
+  background: rgb(var(--brand-primary));
+  color: hsl(var(--primary-foreground));
+}
+.explorer .explorer-recent-node.is-deleted {
+  border: var(--line-1) dashed var(--status-busy);
+  text-decoration: line-through;
+}
+.explorer .explorer-recent-node[aria-pressed="true"] {
+  outline: var(--line-2) solid var(--text-link);
+  outline-offset: var(--line-2);
+}
+.explorer .explorer-recent-line.is-dim,
+.explorer .explorer-recent-node.is-dim {
+  opacity: 0.22;
+}
+.explorer .explorer-recent-under {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-recent-picked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-recent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.explorer .explorer-recent-none {
+  padding: var(--space-6);
+}
+.explorer .explorer-recent-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.explorer .explorer-recent-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-recent-key {
+  width: var(--space-6);
+  height: 0;
+  border-top: var(--line-2) solid var(--text-link);
+}
+.explorer .explorer-recent-key.is-member {
+  border-top: var(--line-2) dotted var(--text-muted);
+}
+.explorer .explorer-recent-key.is-gone {
+  border-top: var(--line-2) dashed var(--status-busy);
+}
+.explorer .explorer-recent-key:is(.is-newConcept, .is-changed, .is-there) {
+  height: var(--shape-md);
+  border: var(--line-1) solid var(--text-link);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--text-link) 12%, var(--surface-card));
+}
+.explorer .explorer-recent-key.is-newConcept {
+  border-radius: var(--radius-full);
+  background: rgb(var(--brand-primary));
+}
+.explorer .explorer-recent-key.is-there {
+  border-color: var(--text-muted);
+  background: var(--surface-card);
+}
+
+/* The summary. */
+.explorer .explorer-recent-summary {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-recent-summary li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-recent-summary li:last-child {
+  padding-bottom: 0;
+}
+.explorer .explorer-recent-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+.explorer .explorer-recent-edit :is(dt, .caption) {
+  color: var(--text-muted);
+}
+
+/* The chains and the list. */
+.explorer .explorer-recent-chains,
+.explorer .explorer-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-recent-chains li,
+.explorer .explorer-recent-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.explorer .explorer-recent-link-node {
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+}
+.explorer .explorer-recent-list a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  min-height: var(--control-h);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  color: var(--text-body);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-recent-list a:hover {
+  border-color: var(--text-link);
+}
+.explorer .explorer-recent-list a[aria-current] {
+  border-color: var(--text-link);
+  background: color-mix(in srgb, var(--text-link) 8%, var(--surface-card));
+}
+.explorer .explorer-recent-section > button {
+  align-self: flex-start;
+}
+
+/* A phone: the frame around this page gives up its side room, and its search box its least width. */
+@media (max-width: 640px) {
+  .explorer:has(.explorer-recent) :is(.explorer-top-bar-inner, .explorer-context-row, .explorer-body) {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+  .explorer:has(.explorer-recent) :is(.explorer-search-wrap, .explorer-search-field) {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .explorer:has(.explorer-recent) .explorer-search-input {
+    width: 100%;
+    min-width: 0;
+  }
+  .explorer .explorer-recent-under {
+    padding: var(--space-4);
+  }
+}
