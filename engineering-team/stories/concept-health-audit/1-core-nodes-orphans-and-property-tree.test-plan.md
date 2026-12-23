@@ -80,7 +80,7 @@ concept-graphical-view: 11 passed, 0 failed
 
 **What else the build turned red.** Of the 107 Explorer suites, `tapestry-explorer-lib` W2, until the words file has its rows (ADR Amendment 1, point 6). `tapestry-explorer-appearance-a11y` fails here with or without the build, for want of `nostr-tools`.
 
-## Added in the review (proposed 2026-12-23, ADR Amendment 2)
+## Added in the review (approved by the owner, 2026-12-23, with ADR Amendment 2)
 
 - **HC14** lists `changeRefused` among `propertyTree`'s members. This is the one change to an approved test.
 - **HC15** (new): each reason no property change would be taken, on four concepts, and null elsewhere.

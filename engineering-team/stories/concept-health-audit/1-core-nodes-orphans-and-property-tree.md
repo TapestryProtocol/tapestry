@@ -1,6 +1,6 @@
 # Story 1: A concept's Health Audit tab, with its first three checks
 
-**Status:** Approved
+**Status:** Done
 **Approved:** David, 2026-12-23: "Approve the story"
 **Created:** 2026-12-23
 **Type:** Feature

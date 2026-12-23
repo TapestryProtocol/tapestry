@@ -1,6 +1,6 @@
 # ADR 0001: One read checks a concept, and the tab draws its answer
 
-**Status:** Accepted (by the owner, 2026-12-23: "Approve as written", with its new wording); Amendment 1 ratified (by the owner, 2026-12-23, with the test plan: "Approve and build"); Amendment 2 proposed, awaiting the owner
+**Status:** Accepted (by the owner, 2026-12-23: "Approve as written", with its new wording); Amendment 1 ratified (by the owner, 2026-12-23, with the test plan: "Approve and build"); Amendment 2 ratified (by the owner, 2026-12-23: "Yes, keep the fix and open the PR.")
 **Date:** 2026-12-23
 **Story:** `engineering-team/stories/concept-health-audit/1-core-nodes-orphans-and-property-tree.md`
 **Builds on:** ADR `node-reduction-verdict/0001` (the property tree rules, `_reduction.js`), ADR `tapestry-explorer-read/0004` (core nodes, sets and properties).
@@ -159,7 +159,7 @@ Small points the tests had to settle. Only point 4 adds words.
 
 **The Atoms work reached staging on 2026-12-23** (`632cd9f1e`), and this branch holds it. "Work beside this" is settled: `_readiness.js` keeps its lines for the `usable` row inside one long function, so Decision 3's second copy of them stands, held by HC11.
 
-## Amendment 2 (proposed 2026-12-23, from the review)
+## Amendment 2 (ratified by the owner, 2026-12-23, from the review)
 
 **HA22 promised a repair that the Explorer refuses.** Decision 5's third row gives "The next change to a property there brings the two in line." for every concept of this instance's assistant whose fields differ. The property operations refuse every change to some of those: with two JSON Schema nodes, a second primary property, a JSON Schema with a second top-level property (firmware's own **dog**), one with a field that has no type, or a property under two others. AC6 asks for "The Explorer can't fix this yet." there.
 

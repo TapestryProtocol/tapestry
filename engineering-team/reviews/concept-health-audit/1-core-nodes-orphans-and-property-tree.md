@@ -4,12 +4,12 @@
 **Date:** 2026-12-23
 **Diff:** `git diff origin/staging...HEAD` (merge base `b5cc96706`; tests `31006089d`, implementation `46d4d001b`, fixes after round 1)
 **Story:** `engineering-team/stories/concept-health-audit/1-core-nodes-orphans-and-property-tree.md`
-**ADR:** `engineering-team/decisions/concept-health-audit/0001-one-read-checks-a-concept.md`, with Amendment 1 (ratified) and Amendment 2 (proposed)
+**ADR:** `engineering-team/decisions/concept-health-audit/0001-one-read-checks-a-concept.md`, with Amendments 1 and 2 (ratified)
 **Test plan:** `engineering-team/stories/concept-health-audit/1-core-nodes-orphans-and-property-tree.test-plan.md`
 
 ## In short
 
-The read's logic is sound: no realistic graph was found where a concept wrongly passes. Round 1 found one false sentence on screen, and that no measurement was recorded. Both are done in round 2. The fix adds a member to the answer, so it changes one approved test, and **it waits for the owner's word on Amendment 2**.
+The read's logic is sound: no realistic graph was found where a concept wrongly passes. Round 1 found one false sentence on screen, and that no measurement was recorded. Both are done in round 2. The fix adds a member to the answer, so it changes one approved test, which the owner approved with Amendment 2.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -63,6 +63,6 @@ The read's logic is sound: no realistic graph was found where a concept wrongly 
 1. none
 
 ## Verdict
-**CHANGES_REQUESTED**
+**PASS**
 
-One thing is left, and it is the owner's: ratify Amendment 2, which changes a test he approved. No code is asked for. With his yes this becomes PASS and the story Done. Without it, the branch goes back to the commit before `35546dfba`, and Blocking 1 is his to accept as a known limit.
+The one point left was the owner's: he ratified Amendment 2 on 2026-12-23 ("Yes, keep the fix and open the PR.").
