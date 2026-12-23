@@ -1,6 +1,6 @@
 # ADR 0001: One read checks a concept, and the tab draws its answer
 
-**Status:** Proposed
+**Status:** Accepted (by the owner, 2026-12-23: "Approve as written", with its new wording); Amendment 1 proposed, awaiting the owner at the Test Design gate
 **Date:** 2026-12-23
 **Story:** `engineering-team/stories/concept-health-audit/1-core-nodes-orphans-and-property-tree.md`
 **Builds on:** ADR `node-reduction-verdict/0001` (the property tree rules, `_reduction.js`), ADR `tapestry-explorer-read/0004` (core nodes, sets and properties).
@@ -144,3 +144,17 @@ The tree's other reasons are X276, X277 and X291 to X294, as on the Node reducti
 
 - Validation, Uniqueness and Reduction; the whole graph's page; the mockup's sub-tabs and picture.
 - Any repair, and moving other reads off `json` tags.
+
+## Amendment 1 (proposed 2026-12-23, with the test plan)
+
+Small points the tests had to settle. Only point 4 adds words.
+
+1. **The answer also holds `pov`,** as every graph read's answer does.
+2. **`jsonTag`** is `none` when there is no json tag node, or when its JSON has no `jsonSchema`. A value that points into the Tapestry LMDB is read there first.
+3. **Two JSON Schema nodes:** each has its own result, under its name, which links to its page. A lone one is not named.
+4. **More than 200 orphans:** the row counts every one and lists 200, so under the count it says how many the list shows. **HA24** *(new)*: "The list shows the first {m}."
+5. **What folds:** the orphans and the fields that differ, under "Show details". The roles with no node stand open, since there are seven at most.
+6. **The words file** needs its rows for HA11 to HA24 as soon as `explorerWords.js` holds them, since `tapestry-explorer-lib` W2 compares the two. So they go in with the code, as the product team's own commit, in the words approved here.
+7. **Two more suites change:** `concept-graphical-view` CGV-U1 pins the last tab, and `tapestry-explorer-wiring` S4 lists each read the Explorer sends.
+
+**The Atoms work reached staging on 2026-12-23** (`632cd9f1e`), and this branch holds it. "Work beside this" is settled: `_readiness.js` keeps its lines for the `usable` row inside one long function, so Decision 3's second copy of them stands, held by HC11.
