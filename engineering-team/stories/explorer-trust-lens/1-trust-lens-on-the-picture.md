@@ -31,6 +31,8 @@ the rest without leaving the picture.
 - [ ] AC-6: The band is part of each card's accessible name and its look; the card's other looks (selected, muted) are kept.
 - [ ] AC-7: A failed owner read leaves the picture as it was and says the lens could not read trust.
 - [ ] AC-8: The tapestry picture gets the same lens, judged by the same owner read.
+- [ ] AC-9: "Fit all" keeps the shading: each concept's mark in the default look takes its band; matched and selected
+      marks keep their own looks.
 
 ## Concepts touched
 None (read only).
@@ -38,8 +40,8 @@ None (read only).
 ## Out of scope
 - Graded shading by influence value, and a per-author "not scored"; both need the picture read to return each author's
   influence (ADR 0001, proposal).
-- The preview panel and "Fit all" showing the band; the picture "Concept headers only" (story
-  tapestry-explorer-concept-headers-only #1, in review) can take the lens once it merges.
+- The preview panel showing the band; the picture "Concept headers only" (story
+  tapestry-explorer-concept-headers-only #1, now merged) can take the lens in a later story.
 - Points of view other than the owner's.
 
 ## Open questions
