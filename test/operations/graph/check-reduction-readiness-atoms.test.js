@@ -36,6 +36,8 @@
  * Review round 1 (Amendment 1):
  *   RA18 to RA20  two concepts with one key; fields that share a property node; an Atom under a text's
  *   RA21 [AC6]  concepts the word isn't in don't say where its Atoms stand
+ *   RA22 to RA27  review round 2: a value gone and a null; other concepts' trees; several places for one Atom; many ways up;
+ *                 a word with no data of its own
  *
  * EXPECTED before the story is built: every test FAILS, since the answer has neither member, but RA16's, which fails on
  * its guard for the same reason.
@@ -60,6 +62,22 @@ const cut = (seed, from, type) => { seed.state.rels = seed.state.rels.filter((r)
 const remove = (seed, eid) => { seed.state.nodes = seed.state.nodes.filter((n) => n.eid !== eid); seed.state.rels = seed.state.rels.filter((r) => r.from !== eid && r.to !== eid); };
 const lopIs = (fn) => (seed) => { seed.atomize('lop'); seed.storeSet('lop', (j) => { fn(j.rabbitBreed, j, seed); return j; }); };
 const graphIs = (fn) => (seed) => { seed.atomize('lop'); fn(seed); };
+/** `rungs` pairs of property nodes that no concept holds, one above the other, with the node `id` under the lowest. */
+const ladder = (seed, id, rungs) => {
+  let below = id;
+  for (let i = 0; i < rungs; i++) {
+    seed.property(`top${i}`, 'x', 'object', []);
+    for (const side of ['a', 'b']) { seed.property(`rung${i}${side}`, 'x', 'object', [`top${i}`]); seed.link(below, 'IS_A_PROPERTY_OF', `rung${i}${side}`); }
+    below = `top${i}`;
+  }
+};
+/** Gives a node a tapestryKey that sorts before any other's (0), or after (f), and its entry in the store with it. */
+const firstKey = (seed, id, d) => {
+  const key = `${d.repeat(8)}-0000-4000-8000-000000000000`;
+  for (const e of seed.entries) if (e[0] === seed.keys[id]) e[0] = key;
+  seed.keys[id] = key;
+  seed.nodes[id].props.tapestryKey = key;
+};
 /** breed's JSON Schema, in the store, changed. */
 const schemaIs = (fn, more = {}) => (seed) => { seed.atomize('lop', more.row); seed.storeSet('breed-schema', (j) => { fn(j.jsonSchema, j); return j; }); };
 
@@ -134,6 +152,46 @@ const CASES = {
     seed.nodes['twofold:pet.name'].props.tapestryKey = `${d}0000000-0000-4000-8000-000000000000`;
   }])),
   sunk: graphIs((seed) => { seed.property('rabbitBreed.ears.kind', 'kind', 'object', ['rabbitBreed.ears']); seed.moveProperty('rabbitBreed.origin', 'rabbitBreed.ears.kind'); }),
+  // Review round 2. The value's node goes, and the word's field is a null, as its JSON Schema allows.
+  emptied: (seed) => { seed.atomize('g-text'); remove(seed, seed.state.nodes.find((n) => n.props.tapestryKey === 'five').eid); seed.storeSet('g-text', (j) => { j.gauge.v = null; return j; }); },
+  // Origin's node also sits under pairs of property nodes no concept holds: two ways up at each. Breed's own is read first, or last.
+  ...Object.fromEntries([['ladder', '0'], ['ladderToo', 'f']].map(([name, d]) => [name, (seed) => { ladder(seed, 'rabbitBreed.origin', 10); firstKey(seed, 'primary:rabbitBreed', d); seed.atomize('lop'); }])),
+  // Breed's node for name stands for pet's name too, and twofold has no name in pet.
+  oneOfItsOwn: (seed) => { seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet'); seed.atomize('twofold'); },
+  // Then pet has a name too, with a node of its own that can stand nowhere else, and the same text.
+  choice: (seed) => { seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet'); seed.edit('twofold', (j) => { j.pet.name = 'twofold'; }); seed.atomize('twofold'); },
+  // Each of the two nodes can stand in both places, and only the values tell. Either Atom is read first.
+  ...Object.fromEntries([['either', '0'], ['eitherToo', 'f']].map(([name, d]) => [name, (seed) => {
+    seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet');
+    seed.link('pet.name', 'IS_A_PROPERTY_OF', 'primary:rabbitBreed');
+    seed.edit('twofold', (j) => { j.pet.name = 'Thumper'; });
+    seed.atomize('twofold');
+    firstKey(seed, 'twofold:pet.name', d);
+  }])),
+  // Origin's node belongs to gauge now, a concept lop isn't in.
+  elsewhere: graphIs((seed) => seed.moveProperty('rabbitBreed.origin', 'primary:gauge')),
+  // Origin's node is under pairs of nodes alone, with more ways up than any read could follow.
+  endless: graphIs((seed) => { cut(seed, eidOf(seed, 'rabbitBreed.origin'), 'IS_A_PROPERTY_OF'); ladder(seed, 'rabbitBreed.origin', 40); }),
+  deepest: (seed) => {
+    const at = Array.from({ length: 24 }, (_, i) => `d${i}`);
+    at.forEach((name, i) => seed.property(['rabbitBreed', ...at.slice(0, i + 1)].join('.'), name, i === 23 ? 'string' : 'object', [i ? ['rabbitBreed', ...at.slice(0, i)].join('.') : 'primary:rabbitBreed']));
+    seed.edit('lop', (j) => { j.rabbitBreed.d0 = at.slice(1).reduceRight((inner, name) => ({ [name]: inner }), 'deep'); });
+    seed.atomize('lop');
+  },
+  // One property node, x, stands at 256 places of breed's tree, within what the check takes; lop has it at one, which is read first, or last.
+  ...Object.fromEntries([['wide', '0'], ['wideToo', 'f']].map(([name, d]) => [name, (seed) => {
+    let level = ['rabbitBreed'];
+    for (let i = 0; i < 8; i++) {
+      const next = [];
+      for (const up of level) for (const side of ['l', 'r']) { const id = `${up}.${side}`; seed.property(id, side, 'object', [i ? up : 'primary:rabbitBreed']); next.push(id); }
+      level = next;
+    }
+    seed.property(`${level[0]}.x`, 'x', 'string', level);
+    firstKey(seed, level[0], d);
+    seed.edit('lop', (j) => { j.rabbitBreed.l = Array.from({ length: 7 }).reduce((inner) => ({ l: inner }), { x: 'far down' }); });
+    seed.atomize('lop');
+  }])),
+  noData: (seed) => seed.storeSet('g-text', (j) => ({ graphContext: j.graphContext })),
   circle: graphIs((seed) => seed.link('lop:rabbitBreed.size.paw', TYPES.INTO, 'lop:rabbitBreed.size')),
   noJson: (seed) => { seed.atomize('lop'); seed.entries.splice(seed.entries.findIndex(([k]) => k === seed.keys.lop), 1); },
   both: (seed) => seed.storeSet('lop', (j) => { Object.assign(j.rabbitBreed, { ears: 5, origin: '', note: seed.keys.lop, name: ['a', 5, ''] }); return j; }),
@@ -146,6 +204,9 @@ READS.crossed = ['twofold'];
 READS.crossedToo = ['twofold'];
 READS.oneOfTwo = ['twofold'];
 READS.noneAndShared = ['twofold'];
+for (const name of ['oneOfItsOwn', 'choice', 'either', 'eitherToo']) READS[name] = ['twofold'];
+READS.emptied = ['g-text'];
+READS.noData = ['g-text'];
 READS.none = ['lop', 'burrow', 'loose', 'section-text', ...A.GAUGES.map(([id]) => id)];
 
 let ALL = null;
@@ -305,6 +366,38 @@ test('RA21 [AC6; Amendment 1, point 1]: a word\'s own concepts say where its Ato
     assert(propertyNodes.outcome === 'passes', `guard: no two of its fields share a property node; got ${show(propertyNodes)}`);
     matchIs(`${s}/twofold`, { outcome: 'passes', cause: null });
   }
+});
+
+// ── review round 2 ──
+
+test('RA22 [AC6; Amendment 2, point 1]: when a value\'s node is gone and the word\'s field is a null, they still differ: the Atom holds nothing, and no JSON rebuilt from it has the null', () => {
+  matchIs('emptied/g-text', { differences: [only('gauge.v', null)] });
+});
+
+test('RA23 [AC8; Amendment 2, point 4]: other trees over a property node don\'t hide where the word\'s own concept puts it: with ten pairs of nodes over origin\'s, or 256 places in breed\'s own tree for one node, the word can be reduced and its Atoms match, whichever way is read first', () => {
+  for (const s of ['ladder', 'ladderToo', 'wide', 'wideToo']) {
+    assert(ok(`${s}/lop`).data.propertyNodes.outcome === 'passes', `guard: ${s}: every field has a property node; got ${show(ok(`${s}/lop`).data.propertyNodes)}`);
+    matchIs(`${s}/lop`, PASSES);
+  }
+});
+
+test('RA24 [AC6; Amendment 2, point 4]: an Atom that can stand in several places goes where the word has a field; where another Atom can stand there alone, it leaves that place; and where only the values tell, it goes to its own value, whichever Atom is read first', () => {
+  for (const s of ['oneOfItsOwn', 'choice', 'either', 'eitherToo']) matchIs(`${s}/twofold`, PASSES);
+});
+
+test('RA25 [AC6]: a property node that belongs to another concept now, one lop isn\'t in: its Atom says a field there, which is only in its Atoms', () => {
+  matchIs('elsewhere/lop', { differences: [only('gauge.origin', 'atoms'), only('rabbitBreed.origin', 'word')] });
+});
+
+test('RA26 [AC6]: the read ends however many ways lead up from a property node, and it goes as deep as a property tree may: a field 25 levels down matches', () => {
+  matchIs('endless/lop', { unplaced: 1, differences: [only('rabbitBreed.origin', 'word')] });
+  matchIs('deepest/lop', PASSES);
+});
+
+test('RA27 [AC8; Amendment 2, point 5]: a word whose Tapestry JSON holds only what the graph rebuilds has no data to make Atoms of: "Every value can be a value node" fails, cause no-data, with no field to name, so it can\'t be reduced', () => {
+  const t = textValues('noData/g-text');
+  assert(same(t, { outcome: 'fails', causes: [{ cause: 'no-data', fields: [] }] }), `fails, no-data; got ${show(t)}`);
+  assert(ok('noData/g-text').reducible.outcome === 'fails', `so it can't be reduced; got ${show(ok('noData/g-text').reducible)}`);
 });
 
 // ── the sixth row about its data ──

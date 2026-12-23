@@ -108,6 +108,26 @@ The other text changes (the catalog's delete rows, a comment that cited the wron
 - `list-elements.test.js` LE27 allows `kind` beside `sets`.
 - `check-reduction-readiness-verdict.test.js` RV22 follows a property tree 6,000 levels down. Its fixture was one node under itself, which is now a shared property node, so it is 6,000 nodes.
 
+## Review round 2
+
+Each finding of the second review got its test before its fix (ADR Amendment 2):
+
+| Finding | Tests |
+|---|---|
+| Blocking 1, a false "matches" | RA22, CA24 |
+| Blocking 2, the two concepts under another set | CA25 |
+| Blocking 3, "New set" while a read is out or failed | AW20 (the fact), ST1c (the tab) |
+| 1, other trees over a property node | RA23, CA26 |
+| 2, rules no test noticed | RA24 (own fields first, and re-matching), RA25 (another concept's places), RA26 (the limits), CA27 (causes that weren't checked), RP32 (focus once) |
+| 3, a word with no data | RA27, CA27, RX19 |
+| 4, several places for one Atom | RA24 |
+| 5, values in two more lists | AW21 |
+| 6, "New element" | AW20, NE1b |
+| 7, "Check again" with the card open | RP33 |
+| 8, `graph adopt` | none: a sentence in the ADR |
+| 9, texts that lag | AW22, RX1, RX2 |
+| 10, a set linked before the story | AK15 |
+
 ## Test infrastructure
 
 - Node's built-in runner; no new tooling. The four new suites are found by `test/helpers/discoverSuites.js`, so they need no line in `test/registry.js`. A read that never ends, such as a walk around a circle of Atoms, is stopped after a minute, so its suite fails instead of hanging.
@@ -179,6 +199,19 @@ one red test each: place-node-lib PC3, place-node PL3b, sets-workspace WP19, set
 ```
 
 RA18 passes already: the check said yes to that word, and CA21 shows the write refusing it.
+
+Red again on 2026-12-22 over commit `8fe64968b`, for review round 2:
+
+```
+create-atoms                       23 passed, 4 failed   red: CA24 CA25 CA26 CA27
+check-reduction-readiness-atoms    24 passed, 4 failed   red: RA22 RA23 RA24 RA27
+atoms-are-no-words                 20 passed, 3 failed   red: AW20 AW21 AW22
+atoms-kept-together                14 passed, 1 failed   red: AK15
+tapestry-explorer-reduction-lib    17 passed, 3 failed   red: RX1 RX2 RX19
+one red test each: sets-change ST1c, new-element NE1b, node-reduction RP33
+```
+
+RA25, RA26 and RP32 pass already: they hold rules that were there and that no test noticed.
 
 Green on 2026-12-22 over commit `1fee1b2e1`, staging merged in: 403 suites, each alone through the safe wrapper, 6,234 tests passed. They are every suite the change affects, those that read a changed file among them. Two needed more than one run. `loops-sweep` failed on SW24, which found that `list-set-links` now walks up the class thread: it is registered there now, with a case of its own, SW46. `mcp-server` needed its client's packages, which this worktree hasn't installed. `relationship-primitives` skips its live probe, which the wrapper refuses.
 

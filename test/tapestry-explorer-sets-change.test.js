@@ -411,7 +411,7 @@ function defaultAnswer(G, call) {
   const q = call.query;
   if (call.kind === 'page') {
     return q.get('concept') === 'tk-dog'
-      ? ok({ pov: POV, kept: 1, leftOut: 0, counted: false, concepts: [{ tapestryKey: 'tk-dog', name: 'dog', address: `39998:${AUTHOR}:dog`, author: AUTHOR, own: true, description: null, names: { singular: 'dog', plural: 'dogs' }, hasSuperset: true }], cursor: null })
+      ? ok({ pov: POV, kept: 1, leftOut: 0, counted: false, concepts: [{ tapestryKey: 'tk-dog', name: 'dog', address: `39998:${AUTHOR}:dog`, author: AUTHOR, own: true, description: null, names: { singular: 'dog', plural: 'dogs' }, hasSuperset: true, ...(G.atomsOnly ? { atomsOnly: true } : {}) }], cursor: null })
       : refused(404, 'unknown-node');
   }
   if (call.kind === 'sets' || call.kind === 'links') {
@@ -1205,6 +1205,21 @@ test('ST1b [node-reduction-verdict #2, AC3]: where no set goes under the concept
       assert(has(fill(W().CH114, { name: 'show dogs' })) === (linkRefused === null), `ST1b (${linkRefused}): CH114 ${linkRefused ? 'doesn\'t show' : 'shows'}; got ${show(buttonsIn(whereCard(p.env.tree)).map(nameOf))}`);
     });
   }
+});
+
+test('ST1c [node-reduction-verdict #2, AC3]: on atom and tapestry value, which the page\'s own read tells apart (atomsOnly), CH10 never shows: not while the links read is out, nor when it fails, nor once it is in', async () => {
+  const wrong = [];
+  const world = () => { const G = makeGraph(); G.atomsOnly = true; G.linkRefused = 'made-elsewhere'; return G; };
+  const h = hold();
+  await withPage({ at: SETS, graph: world(), answers: { links: h } }, async (p) => {
+    if (!rowNamed(p.env.tree, 'working dogs')) wrong.push('guard: the table shows');
+    if (newSetControl(p.env.tree)) wrong.push('no CH10 while the links read is out');
+    h.release(null);
+    await calm(p);
+    if (newSetControl(p.env.tree)) wrong.push('no CH10 once it is in');
+  });
+  for (const fail of [R500, THROW]) await withPage({ at: SETS, graph: world(), answers: { links: fail } }, async (p) => { if (!rowNamed(p.env.tree, 'working dogs') || newSetControl(p.env.tree)) wrong.push(`the table, and no CH10, after ${show(fail.__throw || fail.__status)}`); });
+  assert(wrong.length === 0, `ST1c (ADR node-reduction-verdict/0002 Amendment 2, point 3): ${wrong.join('; ')}`);
 });
 
 test('ST2: no control and no links read for a reader who may not write; no row control while the links read is out or failed, CH10 all the same', async () => {

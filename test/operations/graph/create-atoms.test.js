@@ -45,6 +45,8 @@
  *   CA21 [AC1, AC8]   review round 1: a word of two concepts with one key, each naming a part of one object, gets its Atoms;
  *                     one whose two fields share a property node is refused, not-reducible, saying so
  *   CA22 [AC3, AC11]  a concept that lost its superset while the call waited for its lock: not-ready, and nothing is made
+ *   CA24 to CA27  review round 2: a value gone and a null; a concept that sits under another; what the check passes is made;
+ *                 a word with no data, and one with no JSON Schema
  *   CA19 [AC1]        the command gives the route's answer; no key is written into the code; the catalog's §2 and the CLI
  *                     skill have it
  *
@@ -81,6 +83,12 @@ const LACKS = Object.freeze({
   [TYPES.INTO]: [new RegExp(TYPES.INTO)], [TYPES.OF]: [new RegExp(TYPES.OF)], [TYPES.VALUE]: [new RegExp(TYPES.VALUE)],
 });
 const LACK_SETS = Object.freeze([...Object.keys(LACKS).map((x) => [x]), ['atom', 'tapestry-value', TYPES.INTO, TYPES.OF, TYPES.VALUE]]);
+
+/** What stands under what in an instance where a concept of the two isn't alone: [the set above, the superset below]. */
+const STANDS_UNDER = Object.freeze({
+  atomUnder: [['word-superset', 'atom-superset']], valueUnder: [['word-kinds', 'tapestry-value-superset']], bothUnder: [['word-superset', 'atom-superset'], ['word-superset', 'tapestry-value-superset']],
+  oneUnderOther: [['tapestry-value-superset', 'atom-superset']],
+});
 
 /** Each scene: the seed's options, a change to the seed before it is written, and its requests. */
 const SCENES = {
@@ -132,6 +140,31 @@ const SCENES = {
     before: (seed) => { seed.moveProperty('pet.name', 'primary:gauge'); seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet'); seed.edit('twofold', (j) => { j.pet.name = 'Thumper'; }); },
     requests: (k) => [readiness('twofold-read', k.twofold), make('twofold', k.twofold)],
   },
+  // Review round 2.
+  emptied: {
+    before: (seed) => {
+      seed.atomize('g-text');
+      const five = seed.state.nodes.find((n) => n.props.tapestryKey === 'five');
+      seed.state.nodes = seed.state.nodes.filter((n) => n !== five);
+      seed.state.rels = seed.state.rels.filter((r) => r.from !== five.eid && r.to !== five.eid);
+      seed.storeSet('g-text', (j) => { j.gauge.v = null; return j; });
+    },
+    requests: (k) => [make('again', k['g-text'])],
+  },
+  ...Object.fromEntries(Object.entries(STANDS_UNDER).map(([name, links]) => [name, { before: (seed) => { for (const [parent, id] of links) seed.link(parent, 'IS_A_SUPERSET_OF', id); }, requests: (k) => [make('make', k.lop), make('dry', k.lop, { dryRun: true })] }])),
+  ladder: {
+    before: (seed) => {
+      let below = 'rabbitBreed.origin';
+      for (let i = 0; i < 10; i++) {
+        seed.property(`top${i}`, 'x', 'object', []);
+        for (const side of ['a', 'b']) { seed.property(`rung${i}${side}`, 'x', 'object', [`top${i}`]); seed.link(below, 'IS_A_PROPERTY_OF', `rung${i}${side}`); }
+        below = `top${i}`;
+      }
+    },
+    requests: (k) => [readiness('read', k.lop), make('make', k.lop)],
+  },
+  noData: { before: (seed) => seed.storeSet('g-text', (j) => ({ graphContext: j.graphContext })), requests: (k) => [make('make', k['g-text']), make('dry', k['g-text'], { dryRun: true })] },
+  noSchemas: { before: (seed) => { seed.entries.push([seed.keys['type-CITES'], { word: { slug: 'cites', name: 'cites' }, relationshipType: { alias: 'CITES' } }]); }, requests: (k) => [make('make', k['type-CITES'])] },
   refused: { requests: (k) => [...REFUSED.flatMap((id) => [readiness(`${id}-read`, k[id]), make(id, k[id])]), make('unknown', '99999999-9999-4999-8999-999999999999')] },
   ...Object.fromEntries(LACK_SETS.map((missing, i) => [`lacks${i}`, { options: { missing }, requests: (k) => [make('make', k.lop), make('dry', k.lop, { dryRun: true })] }])),
 };
@@ -434,6 +467,39 @@ test('CA23 [AC8]: refusing loose, which has no Tapestry JSON, the first problem 
   const { problems } = refused('refused/loose', 409, 'not-reducible');
   const p = problems.find((x) => x.path === 'word');
   assert(p && /Tapestry JSON/.test(p.message) && !/fit/.test(p.message), `it says loose has no Tapestry JSON; got ${show(p)}`);
+});
+
+test('CA24 [AC6, AC7; Amendment 2, point 1]: when the value\'s node is gone and the word\'s field is a null, asking again says they differ, in that field', () => {
+  const { match } = did('emptied/again', 'already-atomized');
+  assert(match.outcome === 'fails' && same(match.differences, [{ path: 'gauge.v', only: null }]), `gauge.v differs; got ${show(match)}`);
+  unchanged('emptied');
+});
+
+test('CA25 [AC10, AC11; Amendment 2, point 2]: an instance where atom or tapestry value sits under another set, as graph create-concept leaves them, isn\'t ready, since their elements would be words: not-ready, `missing` naming each superset that must sit under no other set, by the call and by its dry run', () => {
+  for (const [name, links] of Object.entries(STANDS_UNDER)) {
+    const its = links.map(([, id]) => (id === 'atom-superset' ? /\bconcept atom\b/ : /\bconcept tapestry value\b/));
+    for (const at of [`${name}/make`, `${name}/dry`]) {
+      const { missing } = refused(at, 409, 'not-ready');
+      assert(missing.length === its.length && its.every((re, i) => re.test(missing[i]) && /under no other set/.test(missing[i])), `${at}: want one for each of ${show(its.map(String))}, saying it must sit under no other set; got ${show(missing)}`);
+    }
+    unchanged(name);
+  }
+});
+
+test('CA26 [AC1, AC8; Amendment 2, point 4]: with ten pairs of property nodes that no concept holds over origin\'s, lop can be reduced, and its Atoms are made', () => {
+  assert(answer('ladder/read').body.data.reducible.outcome === 'passes', 'guard: the check passes');
+  assert(did('ladder/make', 'created').match.outcome === 'passes', 'and they match');
+  atomsAre('ladder', 'lop');
+});
+
+test('CA27 [AC8; Amendment 2, point 5]: a word with no data of its own is refused, not-reducible, saying so, and a dry run too. A word whose concept has no JSON Schema is told that, and not that something couldn\'t be checked', () => {
+  for (const at of ['noData/make', 'noData/dry']) {
+    const { problems } = refused(at, 409, 'not-reducible');
+    assert(same(problems.map((p) => p.path), ['data.textValues']) && /no data of its own/.test(problems[0].message), `${at}: one problem, that it has no data of its own; got ${show(problems)}`);
+  }
+  unchanged('noData');
+  const p = refused('noSchemas/make', 409, 'not-reducible').problems.find((x) => x.path === 'word');
+  assert(p && /no JSON Schema/.test(p.message) && !/could not check/.test(p.message), `it says the word has no JSON Schema; got ${show(p)}`);
 });
 
 test('CA19 [AC1]: the command graph create-atoms answers what the route does; the code holds no 64-character hex; the catalog\'s §2 has its row, "At a glance" counts it among the graph writes, and the CLI skill names it', async () => {

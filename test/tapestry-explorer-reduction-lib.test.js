@@ -130,6 +130,8 @@ Object.assign(T, {
   X301: 'Advanced. This is the node as the graph stores it.',
   X302: '{n} fields share a property node.',
 });
+/** Its Amendment 2, point 10. */
+Object.assign(T, { X303: 'It has no data of its own.' });
 const NEW_IDS = Object.keys(T);
 
 let rowsCache = null;
@@ -254,7 +256,7 @@ function rowIs(where, row, { mark, label, line }) {
 
 // ── RX1-RX2: the words ────────────────────────────────────────────────────────────────────────────────────────────
 
-test('RX1: WORDS and the design words guide hold X270 to X278 and X280 to X302 exactly as the ADRs\' tables give them: a single string as a string, and X271, X272, X275 to X277, X283, X285 to X289, X291 to X296 and X298 to X300 as lists', () => {
+test('RX1: WORDS and the design words guide hold X270 to X278 and X280 to X303 exactly as the ADRs\' tables give them: a single string as a string, and X271, X272, X275 to X277, X283, X285 to X289, X291 to X296 and X298 to X300 as lists', () => {
   const wrong = [];
   for (const id of NEW_IDS) {
     const want = Array.isArray(T[id]) ? T[id] : [T[id]];
@@ -267,7 +269,7 @@ test('RX1: WORDS and the design words guide hold X270 to X278 and X280 to X302 e
   assert(wrong.length === 0, `RX1: ${wrong.join('; ')} (${ADR} and ${VERDICT_ADR} Decision 7, ${ATOMS_ADR} Decision 9, section 5.22 of the guide)`);
 });
 
-test('RX2: X269, the placeholder tab\'s sentence, and X279, the placeholder rows\', are retired from WORDS and from the guide; the guide has "### 5.22 Node reduction" and the section list\'s line "5.22 Node reduction | X270 to X278, X280 to X302", and 5.19\'s line no longer names X269; X198 keeps "Node reduction" as its third tab and X104 still gives "Checking…"', () => {
+test('RX2: X269, the placeholder tab\'s sentence, and X279, the placeholder rows\', are retired from WORDS and from the guide; the guide has "### 5.22 Node reduction" and the section list\'s line "5.22 Node reduction | X270 to X278, X280 to X303", and 5.19\'s line no longer names X269; X198 keeps "Node reduction" as its third tab and X104 still gives "Checking…"', () => {
   const W = words('RX2');
   const wrong = [];
   for (const id of ['X269', 'X279']) {
@@ -279,9 +281,9 @@ test('RX2: X269, the placeholder tab\'s sentence, and X279, the placeholder rows
   if (!lines.some((l) => /^### 5\.22 Node reduction\s*$/.test(l))) wrong.push('the guide has no heading "### 5.22 Node reduction"');
   const groupLine = lines.find((l) => /^\|\s*5\.22 Node reduction\s*\|/.test(l));
   if (!groupLine) wrong.push('the guide\'s section list has no line for 5.22 Node reduction');
-  else if (groupLine.split('|')[2].trim() !== 'X270 to X278, X280 to X302') wrong.push(`5.22's line gives ${show(groupLine.split('|')[2].trim())}, want "X270 to X278, X280 to X302"`);
+  else if (groupLine.split('|')[2].trim() !== 'X270 to X278, X280 to X303') wrong.push(`5.22's line gives ${show(groupLine.split('|')[2].trim())}, want "X270 to X278, X280 to X303"`);
   const familyLine = lines.find((l) => /^\|\s*X\s*\|/.test(l)) || '';
-  if (!familyLine.includes('X270 to X278, X280 to X302')) wrong.push(`the family list's line for X names "X270 to X278, X280 to X302"; got ${show(familyLine)}`);
+  if (!familyLine.includes('X270 to X278, X280 to X303')) wrong.push(`the family list's line for X names "X270 to X278, X280 to X303"; got ${show(familyLine)}`);
   const advancedLine = lines.find((l) => /^\|\s*5\.19 Advanced\s*\|/.test(l)) || '';
   if (/X269/.test(advancedLine)) wrong.push(`5.19's line still names X269: ${show(advancedLine)}`);
   const heading = lines.findIndex((l) => /^### 5\.22 Node reduction\s*$/.test(l));
@@ -537,6 +539,12 @@ test('RX17 [Atoms AC8]: the fifth data row, "Every value can be a value node": p
 });
 
 // ── review round 1 (ADR node-reduction-verdict/0002 Amendment 1) ──
+
+test('RX19 [Atoms AC8]: "Every value can be a value node" fails with X303, and no field under "Show details", for a node with no data of its own', () => {
+  const row = dataRows('RX19', { textValues: { outcome: 'fails', causes: [{ cause: 'no-data', fields: [] }] } })[4];
+  rowIs('RX19', row, { mark: 'fails', label: T.X285[4], line: T.X303 });
+  assert(show(row.details) === '[]', `RX19: no details; got ${show(row.details)}`);
+});
 
 test('RX18 [Atoms AC8]: "Every field has a property node" fails with X302 when fields share one: how many, and each under "Show details" in mono', () => {
   const fields = ['pet.name', 'rabbitBreed.name'];

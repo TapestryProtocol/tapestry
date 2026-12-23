@@ -127,7 +127,10 @@ const ran = () => {
           requests: (k) => [
             ...['asc', 'desc'].map((dir) => get(`named ${dir}`, 'list-nodes', { ...E, labels: 'TapestryValue', limit: '200', dir })), get('filtered', 'list-nodes', { ...E, filter: 'WIDE / fl', limit: '200' }),
             get('elements', 'list-elements', { ...E, concept: k['tapestry-value'], limit: '200' }), get('atoms', 'list-elements', { ...E, concept: k.atom, limit: '200' }), get('pets', 'list-elements', { ...E, concept: k.pet }),
-            get('tapestry', 'describe-tapestry', { ...E, tapestry: k.valued }), get('concepts', 'list-node-concepts', { ...E, node: k.burrow }), get('record', 'find-relationship-record', { ...E, type: 'CITES', from: k.burrow, to: k.keeper }),
+            get('tapestry', 'describe-tapestry', { ...E, tapestry: k.valued }), get('concepts', 'list-node-concepts', { ...E, node: k.burrow }),
+            get('identity', 'list-concepts', { ...E, limit: '200', identity: 'true' }), get('listed', 'list-concepts', { ...E, limit: '200' }), get('one', 'list-concepts', { ...E, concept: k.atom, identity: 'true' }),
+            ...['tapestry-value', 'atom', 'pet'].map((c) => get(`thread ${c}`, 'list-concept-relationships', { ...E, concept: k[c], limit: '200' })), get('held', 'list-node-relationships', { ...E, node: k['tapestry-value-superset'], limit: '200' }),
+            get('record', 'find-relationship-record', { ...E, type: 'CITES', from: k.burrow, to: k.keeper }),
           ],
         },
         pages: { before: withAtoms, requests: (k) => Object.entries(PAGED).flatMap(([op, q]) => [get(`${op} whole`, op, { ...E, ...q(k), limit: '200' }), ...SIZES[op].map((n) => get(`${op} ${n}`, op, { ...E, ...q(k), limit: String(n) }))]) },
@@ -349,6 +352,36 @@ test('AW19 [AC10]: where an operation lists the kinds a node can have, atom and 
   }
   const row = require('fs').readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => /^\|[^|]*list-node-relationships/.test(l));
   assert(row && row.includes('`atom`') && row.includes('`tapestry-value`') && !/sixteen/.test(row), `the catalog's row for list-node-relationships names both; got ${show(row).slice(0, 500)}`);
+});
+
+test('AW20 [AC3; Amendment 2, point 3]: with identity, graph list-concepts says of atom and tapestry value alone that graph create-atoms makes their elements, as atomsOnly: true for each of the two, false for every other, and in no answer without identity', async () => {
+  const { concepts } = await data('values/identity');
+  assert(same(concepts.filter((c) => c.atomsOnly !== false).map((c) => [c.name, c.atomsOnly]), [['atom', true], ['tapestry value', true]]), `the two alone; got ${show(concepts.map((c) => [c.name, c.atomsOnly]))}`);
+  assert((await data('values/one')).concepts[0].atomsOnly === true, 'and of atom asked for alone');
+  assert((await data('values/listed')).concepts.every((c) => !('atomsOnly' in c)), 'without identity no row has it');
+});
+
+test('AW21 [AC10; Amendment 2, point 6]: graph list-concept-relationships gives an end that is a value or an Atom, and no word, its kind, one whose value looks like a tapestryKey too; burrow, a word, and pet\'s ends have none. Graph list-node-relationships gives a value node with no name its value as workedOutName, and sorts by it without case', async () => {
+  const k = await keysOf('values');
+  const ends = async (c) => new Map((await data(`values/thread ${c}`)).relationships.flatMap((r) => [r.from, r.to]).map((e) => [e.tapestryKey, 'kind' in e ? e.kind : null]));
+  const values = await ends('tapestry-value');
+  for (const [key, want] of [[LIKE_A_KEY, 'tapestry-value'], ['Lop', 'tapestry-value'], [k.loose, 'tapestry-value'], [k.burrow, null], [k['tapestry-value-superset'], null]]) assert(values.get(key) === want, `${key}: ${show(want)}; got ${show(values.get(key))}`);
+  const atoms = [...(await ends('atom')).entries()].filter(([key]) => ![k.atom, k['atom-superset']].includes(key));
+  assert(atoms.length > 5 && atoms.every(([, kind]) => kind === 'atom'), `atom's elements: atom; got ${show(atoms.slice(0, 3))}`);
+  assert([...(await ends('pet')).values()].every((kind) => kind === null), 'pet\'s ends: none');
+  const rows = (await data('values/held')).out.relationships.map((r) => r.node).filter((n) => n.kind === 'tapestry-value' && n.name === null);
+  assert(rows.length > 5 && rows.every((n) => n.workedOutName === n.tapestryKey), `each its own workedOutName; got ${show(rows.map((n) => [n.tapestryKey, n.workedOutName]))}`);
+  const got = rows.map((n) => n.tapestryKey);
+  assert(same(got, [...got].sort(byName)), `in the order of their values; got ${show(got)}`);
+});
+
+test('AW22 [AC10; Amendment 2, from review round 2]: graph describe-non-word and graph lookup-name name both kinds where they say which kinds they give, and so do their rows in the catalog', () => {
+  const rows = require('fs').readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n');
+  for (const name of ['describe-non-word', 'lookup-name']) {
+    const { description } = require(path.join(ROOT, `src/operations/catalog/graph/${name}.js`));
+    const row = rows.find((l) => l.startsWith(`| \`${name}\``));
+    for (const [where, said] of [['its description', String(description)], ['its row in the catalog', String(row)]]) assert(/\batom\b/.test(said) && said.includes('tapestry-value'), `${name}: ${where} names both; got ${show(said).slice(0, 300)}`);
+  }
 });
 
 test('AW14 [AC10]: the cursor of graph export takes the key of a value node as its last, and still refuses a position with a key that isn\'t text', () => {

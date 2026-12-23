@@ -1281,6 +1281,30 @@ test('RP31 [Atoms review round 1]: once Rover\'s Atoms are made, or found there 
   await withPage({ at: AT, answers: { [READ]: ok(A_WITH) } }, async (p) => { assert(p.focused.length === 0, `RP31: no focus moves as the tab opens; got ${show(p.focused.map((x) => flat(text(x))))}`); });
 });
 
+test('RP32 [Atoms review round 2]: after the Atoms are made, focus goes to their heading that once: "Check again" reads again and moves none', async () => {
+  await onCard({ answers: { [READ]: [ok(A_PASS), ok(A_WITH), ok(A_WITH)], [CREATE]: [null, null] } }, 'RP32', async (p) => {
+    await press(p, buttonsNamed(p.env.tree, T.CH364)[0], `"${T.CH364}"`);
+    assert(p.focused.length > 0, 'RP32: guard: focus went to the heading');
+    p.focused.length = 0;
+    await press(p, buttonsNamed(p.env.tree, T.X280)[0], `"${T.X280}"`);
+    assert(reads(p).length === 3 && p.focused.length === 0, `RP32: a third read, and no focus moves; got ${reads(p).length} reads and ${show(p.focused.map((x) => flat(text(x))))}`);
+  });
+});
+
+test('RP33 [Atoms review round 2]: "Check again" with the card open closes the card and leaves focus where it was pressed, not on "Create its Atoms…", which the new answer may take away; "Cancel" still gives it back to that button', async () => {
+  await onCard({ answers: { [READ]: [ok(A_PASS), ok(A_WITH)] } }, 'RP33', async (p) => {
+    p.focused.length = 0;
+    await press(p, buttonsNamed(p.env.tree, T.X280)[0], `"${T.X280}"`);
+    assert(!body(p).includes(CARD()) && reads(p).length === 2, 'RP33: guard: the card is closed, and the tab read again');
+    assert(p.focused.length === 0, `RP33: no focus moves (${ATOMS_ADR} Amendment 2, point 9); got ${show(p.focused.map((x) => flat(text(x))))}`);
+  });
+  await onCard({}, 'RP33', async (p) => {
+    p.focused.length = 0;
+    await press(p, buttonsNamed(p.env.tree, W().CH27)[0], `"${W().CH27}"`);
+    assert(show(p.focused.map((x) => flat(text(x)))) === show([T.CH360]), `RP33: Cancel gives focus back to "${T.CH360}"; got ${show(p.focused.map((x) => flat(text(x))))}`);
+  });
+});
+
 test('RP13: ui/src/pages/explorer/NodeReductionTab.jsx exists, and AdvancedPage.jsx renders it for "reduction" in place of the placeholder, which no longer reads X269', () => {
   const tab = path.join(EXPLORER, 'NodeReductionTab.jsx');
   assert(fs.existsSync(tab), `RP13: ui/src/pages/explorer/NodeReductionTab.jsx does not exist yet (${ADR} Decision 6)`);

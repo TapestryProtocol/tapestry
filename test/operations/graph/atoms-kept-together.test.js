@@ -105,6 +105,13 @@ const SCENES = {
       ...['atom', 'tapestry-value', 'pet'].map((c) => get(`links ${c}`, 'list-set-links', { concept: k[c] })),
     ],
   },
+  // Before the story, or by an import, a set can stand under tapestry value and pet at once.
+  oldLink: {
+    before: (seed) => { seed.link('pet-superset', 'IS_A_SUPERSET_OF', 'spare-superset'); seed.link('tapestry-value-superset', 'IS_A_SUPERSET_OF', 'spare-superset'); },
+    requests: (k) => [
+      post('create-element', 'create-element', { concept: k.pet, set: k['spare-superset'], name: 'Rex', fields: { owner: 'Ann' } }), post('add-to-concept', 'add-to-concept', { node: k.lop, concept: k.pet, set: k['spare-superset'], fields: { owner: 'Ann' } }),
+    ],
+  },
   plainSets: { requests: (k) => [post('pet under spare', 'link-set', { set: k['pet-superset'], parent: k['spare-superset'] })] },
   ends: {
     before: (seed) => { withAtoms(seed); seed.link(NAME, 'CITES', 'keeper'); },
@@ -335,6 +342,18 @@ test('AK14 [AC3; Amendment 1, point 5]: graph add-relationship, alone and in a b
   assert(req('ends/out').status === 200 && req('ends/out').body.data.outcome === 'removed', `the one that was there goes; got ${show(req('ends/out').body).slice(0, 300)}`);
   const cites = (s) => s.rels.filter((r) => r.type === 'CITES').length;
   assert(cites(scenes.ends.before) === 1 && cites(scenes.ends.after) === 0, 'and none was added');
+});
+
+test('AK15 [AC3; Amendment 2, point 7]: a set that an older link put under tapestry value takes no node: graph create-element and graph add-to-concept refuse it as set, made-elsewhere, naming the concept, graph create-atoms, and graph unlink-set, which takes the link out', async () => {
+  const { req, scenes } = await ran();
+  for (const op of ['create-element', 'add-to-concept']) {
+    const body = refusedWith(req(`oldLink/${op}`), 'made-elsewhere', op);
+    assert(body.input === 'set' && ['tapestry value', 'graph create-atoms', 'graph unlink-set'].every((x) => body.error.includes(x)), `${op}: the input set, with tapestry value and both operations named; got ${show([body.input, body.error])}`);
+  }
+  const { keys } = scenes.oldLink.seed;
+  const { nodes, rels } = scenes.oldLink.after;
+  const spare = nodes.find((n) => n.props.tapestryKey === keys['spare-superset']).eid;
+  assert(!rels.some((r) => r.type === 'HAS_ELEMENT' && r.from === spare), 'the set took none');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
