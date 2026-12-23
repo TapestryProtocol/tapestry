@@ -73,7 +73,7 @@
  *                          { form: 'open', key }   the routes take it as they are (Amendment 3): one segment
  *                                                  holding no tapestryKey, alone or before a word's tab in either
  *                                                  case; or the key in small letters under /explorer/node written
- *                                                  so, alone or before /relationships written so
+ *                                                  so, alone or before /relationships or /graphical written so
  *                          { form: 'more', key, tab }  that key written so, then other path holding no other key:
  *                                                  the Explorer moves to the word's address, on tab when the path is
  *                                                  that tab in other letters, the query kept (Amendment 3, round 4)
@@ -92,7 +92,7 @@ const CONCEPTS_PATH = '/explorer/concepts';
 const CONCEPT_PATH = '/explorer/concept';
 const TABS = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures', 'graphical', 'health-audit'];
 const NODE_PATH = '/explorer/node';
-const NODE_TABS = ['overview', 'relationships'];
+const NODE_TABS = ['overview', 'relationships', 'graphical'];
 const ADVANCED_TABS = ['properties', 'stored', 'reduction'];
 const CONCEPT_PICTURES = ['main', 'property-tree', 'set-tree'];
 
@@ -299,13 +299,13 @@ function pageOf(pathname, search) {
     return out;
   }
   if (segs[1] === 'node' && segs.length >= 3 && segs.length <= 4) {
-    if (segs.length === 4 && segs[3] !== 'relationships') return page;
+    if (segs.length === 4 && !NODE_TAB_SEGMENTS.includes(segs[3])) return page;
     const from = params.get('from');
     return {
       ...page,
       kind: 'node',
       key: segs[2],
-      tab: segs.length === 4 ? 'relationships' : null,
+      tab: segs.length === 4 ? segs[3] : null,
       from: typeof from === 'string' && from !== '' ? from : null,
       route,
       advanced: advancedOf(search),
@@ -325,7 +325,7 @@ function pageOf(pathname, search) {
 }
 
 const HEX_RUN = /[0-9A-Fa-f-]+/g;
-// A word's tabs as path segments: "Overview" is the word's own address, so only "relationships" follows a key.
+// A word's tabs as path segments: "Overview" is the word's own address, so "relationships" and "graphical" follow a key.
 const NODE_TAB_SEGMENTS = NODE_TABS.filter((t) => t !== 'overview');
 const tabOfSegment = (segment) => NODE_TAB_SEGMENTS.find((t) => t === String(segment).toLowerCase()) || null;
 const ESCAPES = /(?:%[0-9A-Fa-f]{2})+/g;

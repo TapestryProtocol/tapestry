@@ -501,6 +501,19 @@ const WORDS = {
   X301: 'Advanced. This is the node as the graph stores it.',
   X302: '{n} fields share a property node.',
   X303: 'It has no data of its own.',
+  // Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decision 6): a word's tab "Graphical View". AT7 is
+  // [not-filled, rebuilt, list, no-value, no-atom, no-property], the reasons graph describe-atoms gives as `why`.
+  AT1: ['{n} of its {m} Atoms belong to **{concept}**.', '1 of its {m} Atoms belongs to **{concept}**.', 'None of its {m} Atoms belong to **{concept}**.'],
+  AT2: ['The others belong to **{concepts}**.', 'The other belongs to **{concepts}**.', 'They belong to **{concepts}**.'],
+  AT3: ['All {m} of its Atoms belong to **{concept}**.', 'Its one Atom belongs to **{concept}**.'],
+  AT4: 'It has no Atoms yet. The dashed ones are proposed.',
+  AT5: ["It can't be reduced yet. The dashed Atoms are the ones it could have.", "It can't be reduced yet, and none of its fields here could have an Atom."],
+  AT6: 'Its Atoms no longer match its data.',
+  AT7: ['not filled', 'from the graph', 'a list', "can't be a value node", 'no Atom', 'no property node'],
+  AT8: 'differs',
+  AT9: "The concept **{concept}** has no property tree, so it holds none of this word's Atoms.",
+  AT10: ['proposed Atom', 'proposed value'],
+  AT11: ['Field', 'Value'],
   // Story tapestry-explorer-finish #3 (ADR tapestry-explorer-finish/0002): P15 graph failure page and three-state words.
   X30: 'The Explorer could not read the graph.',
   X31: 'Neo4j did not answer.',

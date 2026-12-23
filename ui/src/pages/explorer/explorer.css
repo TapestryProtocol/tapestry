@@ -1879,6 +1879,11 @@
   -webkit-line-clamp: 6;
   overflow: hidden;
 }
+/* A field's path and a whole value, never cut (ADR node-reduction-verdict/0003 Decision 5). */
+.explorer .explorer-preview-whole {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .explorer .explorer-preview-mark {
   display: flex;
   flex-direction: column;

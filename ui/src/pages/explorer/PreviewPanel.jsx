@@ -100,6 +100,8 @@ function RouteRows({ rows, onFollow }) {
 // An Atom and a tapestry value have no field of their own to show: their sentence says what each is (NW9, NW10).
 const BARE_KINDS = ['atom', 'tapestry-value'];
 
+const ATOM_KINDS = ['word-atom', 'word-value'];
+
 const HEADERS_KINDS = ['headers-concept', 'headers-line', 'headers-count', 'headers-self-instance'];
 
 /**
@@ -109,6 +111,10 @@ const HEADERS_KINDS = ['headers-concept', 'headers-line', 'headers-count', 'head
  * picture's own answer and so stands whatever the concept's read does (B34); and a line, a count and X258, each with
  * "Close" and no "Open" and no kind caption, as they are worked out and never stored. Its X184 opens `own-properties`
  * with each property a link.
+ *
+ * A word's tab "Graphical View" adds two kinds (ADR node-reduction-verdict/0003 Decision 5): `word-atom` and
+ * `word-value`, an Atom or a value of the picture, made or proposed. Each brings its kind line, its field and its whole
+ * value, so nothing is read, and `opens`, whether the graph has a page for it.
  *
  * An Atom, and a tapestry value whose key is a UUID, show their kind line and their sentence (story node-reduction-verdict
  * #2; ADR node-reduction-verdict/0002 Decision 9).
@@ -128,7 +134,7 @@ export default function PreviewPanel({ onReadStatus }) {
     const load = async () => {
       // Pre-populated picture joins, own properties, or complete concept/set/property rows load cleanly,
       // while word/non-word/relationship/picture-concept enrich via existing catalog GET endpoints.
-      if (sk === 'dashed-join' || sk === 'own-properties' || sk === 'headers-line' || sk === 'headers-count' || sk === 'headers-self-instance') {
+      if (sk === 'dashed-join' || sk === 'own-properties' || sk === 'headers-line' || sk === 'headers-count' || sk === 'headers-self-instance' || ATOM_KINDS.includes(sk)) {
         if (live) setState({ status: IN, data: preview, check: null });
         return;
       }
@@ -272,7 +278,7 @@ export default function PreviewPanel({ onReadStatus }) {
     openTarget = link({ concept: preview.key }, { name, route: preview.route === false ? false : undefined });
   } else if (summaryKind === 'relationship' && preview.relationship) {
     openTarget = link({ relationship: preview.relationship }, {});
-  } else if (summaryKind !== 'dashed-join' && summaryKind !== 'own-properties' && !HEADERS_KINDS.includes(summaryKind) && preview.key) {
+  } else if (summaryKind !== 'dashed-join' && summaryKind !== 'own-properties' && !HEADERS_KINDS.includes(summaryKind) && !(ATOM_KINDS.includes(summaryKind) && !preview.opens) && preview.key) {
     openTarget = link({ node: preview.key, from: preview.fromConceptKey || undefined }, { name, route: preview.route === false ? false : undefined });
   }
 
@@ -445,6 +451,13 @@ export default function PreviewPanel({ onReadStatus }) {
             <div className="explorer-preview-fields">
               {nonWordMeta({ kind: summaryKind }, WORDS).sentenceIds.map((id) => <p key={id} className="body-small">{WORDS[id]}</p>)}
             </div>
+          )}
+
+          {ATOM_KINDS.includes(summaryKind) && (
+            <dl className="explorer-preview-dl">
+              {preview.field && <PreviewField label={WORDS.AT11[0]} value={<span className="mono explorer-preview-whole">{preview.field}</span>} />}
+              {preview.value !== null && <PreviewField label={WORDS.AT11[1]} value={<span className="explorer-preview-whole">{preview.value}</span>} />}
+            </dl>
           )}
 
           {summaryKind === 'dashed-join' && (
