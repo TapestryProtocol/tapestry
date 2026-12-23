@@ -323,6 +323,16 @@ test('WA-L17 (AC8): with no property tree, no JSON Schema node or no fields the 
   assert(overlaps(d).length === 0, 'and nothing overlaps');
 });
 
+test('WA-L18 (AC4; found while building): an Atom inside an object whose own Atom belongs to another concept has no line from the word, since the graph holds none; its other two lines stand, and it keeps its place', () => {
+  const answer = F.nested().answer;
+  Object.assign(answer.concepts[0].places.find((p) => p.path === 'breed.size'), { atom: null, object: true, why: 'no-atom' });
+  const d = drawn({ ...F.nested(), answer });
+  const length = d.atom('breed.size.length');
+  assert(length && !d.graph.edges.some((e) => e.type === 'IS_ATOMIZED_INTO' && e.to === length.key), `no line into it; got ${show(d.graph.edges.filter((e) => e.to === length.key))}`);
+  assert(d.graph.edges.filter((e) => e.from === length.key).length === 2 && d.place('breed.size'), 'its property and its value, and size is an empty place');
+  assert(edges(d, 'IS_ATOMIZED_INTO').filter((e) => e.from === d.word.key).map((e) => d.graph.nodes.find((n) => n.key === e.to).path).sort().join() === 'breed.ears,breed.name', 'the word has its own two');
+});
+
 async function run() {
   let passed = 0;
   let failed = 0;

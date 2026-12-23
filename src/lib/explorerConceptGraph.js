@@ -594,12 +594,15 @@ function seenWidth({ width, left, window: across }) {
   return seen > 0 && left + width > across ? Math.min(width, seen) : width;
 }
 
-/** Where the view on a layout's focus starts at a scale: its right end near the box's, or its middle when all of it fits. */
-function focusAt({ focus }, box, zoom) {
+/** Where the view on a layout's focus starts at a scale: all of it in the middle when it fits, else its right end near the
+ *  box's. Up and down it stays within the drawing, so no room is left empty while part of the drawing is cut. */
+function focusAt({ focus, bounds }, box, zoom) {
   const across = box.w / zoom;
-  const wide = focus.x2 - focus.far + PAD * 4;
-  const x = wide <= across ? (focus.far + focus.x2) / 2 - across / 2 : focus.x2 + Math.min(PAD * 4, Math.max(0, (across - (focus.x2 - focus.x1)) / 2)) - across;
-  return { x, y: focus.y - box.h / zoom / 2 };
+  const down = box.h / zoom;
+  const beside = Math.max(0, Math.min(PAD * 4, (across - (focus.x2 - focus.x1)) / 2)); // room for the names round the right end
+  const end = focus.x2 + beside;
+  const [low, high] = [bounds.y - PAD, bounds.y + bounds.h + PAD - down];
+  return { x: end - focus.far <= across ? (focus.far + end - across) / 2 : end - across, y: Math.max(low, Math.min(high, focus.y - down / 2)) };
 }
 
 /** The ground a drawing stands on at a scale: the drawing with GROUND px round it to drag a node into, and enough for the

@@ -82,7 +82,9 @@ function buildWordAtoms({ word, concept, answer, coreNodes, properties }) {
   }
   const valueAt = new Map();
   for (const p of rows.filter((r) => r.atom || r.proposed)) {
-    join(INTO, atomAt.get(p.up) || wordKey, p.key, p.proposed);
+    // An object's Atom can belong to another concept with the same key. The graph holds no line from the word then.
+    const up = p.up === null ? wordKey : atomAt.get(p.up);
+    if (up !== undefined) join(INTO, up, p.key, p.proposed);
     if (drawnAs.has(p.property)) join(OF, p.key, p.property, p.proposed);
     if (p.value === null) continue;
     const there = drawnAs.get(p.value);
