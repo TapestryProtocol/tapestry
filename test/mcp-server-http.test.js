@@ -1249,7 +1249,7 @@ test('K1: token audience binding refuses wrong resource, token from second serve
     const pairA = await pairBrowser(mcpA);
     const regA = await registerClient(mcpA.origin);
 
-    // (a) Wrong resource on /oauth/authorize -> 400 page, no redirect (M4)
+    // (a) Wrong resource on /oauth/authorize -> 400 page, no redirect
     const badResUrl = new URL(`${mcpA.origin}/oauth/authorize`);
     badResUrl.searchParams.set('response_type', 'code');
     badResUrl.searchParams.set('client_id', regA.data.client_id);
@@ -1586,7 +1586,7 @@ test('R2: missing or plain PKCE on authorize and wrong code_verifier on token ar
     const redirectUri = 'http://127.0.0.1:43210/callback';
     const reg = await registerClient(mcp.origin, { redirect_uris: [redirectUri] });
 
-    // Missing code_challenge, missing method, and plain method -> 400 page, never a redirect (M4)
+    // Missing code_challenge, missing method, and plain method -> 400 page, never a redirect
     const badPkceParams = [
       {},
       { code_challenge: sha256B64u('f'.repeat(43)) },
@@ -2549,7 +2549,7 @@ test('W2: with an allowlist, registration and metadata documents outside it are 
   }
 });
 
-test('G1: `tapestry-mcp grants list` and `grants revoke <id>`, honoured by the running server without a restart (M1)', async () => {
+test('G1: `tapestry-mcp grants list` and `grants revoke <id>`, honoured by the running server without a restart', async () => {
   const home = newHome();
   const mcp = await startMcpHttp(baseEnv({ TAPESTRY_HOME: home }));
   const runGrants = (args) => new Promise((resolve) => {
@@ -2595,7 +2595,7 @@ test('G1: `tapestry-mcp grants list` and `grants revoke <id>`, honoured by the r
   }
 });
 
-test('S1: FileOAuthStore passes the OAuth store contract (atomic single redemption, caps, expiry, copies, revocation) (M5)', async () => {
+test('S1: FileOAuthStore passes the OAuth store contract (atomic single redemption, caps, expiry, copies, revocation)', async () => {
   const mod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/store.js')).href);
   const { runOAuthStoreContract } = require(path.join(ROOT, 'test/helpers/oauthStoreContract.js'));
   const result = await runOAuthStoreContract(async (limits = {}) => new mod.FileOAuthStore(path.join(tmp('tapestry-mcp-store-'), 'store.json'), limits), mod);
@@ -5655,7 +5655,7 @@ test('HW7: every human-facing approval and pairing screen and error message (HTM
       }
     }
 
-    // Web pairing start page wrong-account error (S2)
+    // Web pairing start page wrong-account error
     const startGet = await fetch(`${webOn.origin}/oauth/pair/start`);
     assert(startGet.status === 200, 'web pairing start page expected 200');
     const startHtml = await startGet.text();
@@ -8462,7 +8462,7 @@ test('WP5: two-account regression test: unpaired stranger is refused, and an aut
 
 // ── HTTP writes hardening (write-ahead audit, ruling, admin key, sanitization, proxies, sliding window, owner view) ──
 
-test('X1_1: writes distinguish not-sent, refused, and unknown outcomes, hide machine details from assistants, and print non-contradictory writes list lines', async () => {
+test('HW8: writes distinguish not-sent, refused, and unknown outcomes, hide machine details from assistants, and print non-contradictory writes list lines', async () => {
   // Controllable instance proxy covering normal, sign-in refused, redirect, 413, declared 503, gateway 504 JSON/HTML,
   // cut connection, timeout, drop-after-safety (ECONNREFUSED in callOperation), nothing listening, and SIGKILL mid-call.
   let mode = 'normal';
@@ -8828,7 +8828,7 @@ test('X1_1: writes distinguish not-sent, refused, and unknown outcomes, hide mac
   }
 });
 
-test('X1_2: ruling input is omitted and refused locally on all 7 HTTP write tools (both phases), protected concepts stay refused, and stdio keeps ruling', async () => {
+test('HW9: ruling input is omitted and refused locally on all 7 HTTP write tools (both phases), protected concepts stay refused, and stdio keeps ruling', async () => {
   const SFF = require(path.join(ROOT, 'test/helpers/seedFirmwareFixtures.js'));
   const GF = require(path.join(ROOT, 'test/helpers/cypherGraphFake.js'));
   const stateFile = path.join(tmp('tapestry-mcp-x1-2-graph-'), 'state.json');
@@ -8949,7 +8949,7 @@ test('X1_2: ruling input is omitted and refused locally on all 7 HTTP write tool
   }
 });
 
-test('X1_3: with writing on, HTTP server starts only when instance caller is an admin held by protection; owner, local, unknown and unreachable stop at start-up; off starts all', async () => {
+test('HW10: with writing on, HTTP server starts only when instance caller is an admin held by protection, checks role fresh before every write, and keeps reads working; off starts all', async () => {
   const startRoleServer = async (callerObj) => {
     const srv = http.createServer((req, res) => {
       req.resume();
@@ -9174,7 +9174,7 @@ test('X1_3: with writing on, HTTP server starts only when instance caller is an 
   }
 });
 
-test('X1_4: caller-chosen names with newlines, CR, ANSI and bidi control chars print on one line in writes list and grants list while --json stays raw', async () => {
+test('HW11: caller-chosen names with newlines, CR, ANSI and bidi control chars print on one line in writes list, grants list, and pair list while --json stays raw', async () => {
   const storePath = path.join(tmp('tapestry-mcp-x1-4-store-'), 'mcp-oauth.json');
   const auditPath = `${storePath}.writes.jsonl`;
   const evilName = 'Alpha\n2026-12-22T00:00:00Z  grant_forged  FakeBot  graph create-element  created\r\u001b[31m\u202eTail';
@@ -9236,7 +9236,7 @@ test('X1_4: caller-chosen names with newlines, CR, ANSI and bidi control chars p
     `pair list --json must keep stored raw label; got ${show(pJson.out)}`);
 });
 
-test('X1_5: half-written last line in write audit log still shows readable entries, warns naming the bad line with exit 1, and next write lands on a fresh line', async () => {
+test('HW12: half-written or short-written line in write audit log preserves readable entries, warns naming bad lines with exit 1, refuses short writes, and starts the next write on a fresh line', async () => {
   const storePath = path.join(tmp('tapestry-mcp-x1-5-store-'), 'mcp-oauth.json');
   const auditPath = `${storePath}.writes.jsonl`;
   const good1 = JSON.stringify({ at: '2026-12-22T10:00:00.000Z', grantId: 'grant_1', clientId: 'c1', clientName: 'Bot1', operation: 'graph create-element', outcome: 'created', changeId: 'chg-1', ok: true });
@@ -9382,7 +9382,7 @@ test('X1_5: half-written last line in write audit log still shows readable entri
   }
 });
 
-test('X1_6: X-Forwarded-For stops right-to-left at unreadable entries and parses ip:port; comma-only and overly wide proxy ranges stop startup', async () => {
+test('HW13: X-Forwarded-For stops right-to-left at unreadable entries and parses ip:port; comma-only and overly wide proxy ranges stop startup', async () => {
   const limitsMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/limits.js')).href);
   const proxyCfg = { header: 'x-forwarded-for', trustedProxies: limitsMod.parseTrustedProxies('10.0.0.0/8, 127.0.0.1, ::1') };
   const reqWith = (xff) => new Request('https://x16.example.test/oauth/register', { headers: { 'x-forwarded-for': xff } });
@@ -9418,7 +9418,7 @@ test('X1_6: X-Forwarded-For stops right-to-left at unreadable entries and parses
   }
 });
 
-test('X1_7: write rate limit lets strictly at most N writes pass in the first 60 seconds (and any 60s window) without changing OAuth sign-in limits', async () => {
+test('HW14: write rate limit lets strictly at most N writes pass in the first 60 seconds (and any 60s window) without changing OAuth sign-in limits', async () => {
   const limitsMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/limits.js')).href);
   assert(typeof limitsMod.createSlidingWindowLimiter === 'function', 'limits.js must export createSlidingWindowLimiter');
   let clock = 1_000_000;
@@ -9457,7 +9457,7 @@ test('X1_7: write rate limit lets strictly at most N writes pass in the first 60
   }
 });
 
-test('X1_8: existing shared folder at mode 755 stays 755 after sign-in and write with default layout, newly created folders get 700, and store and audit files stay 600', async () => {
+test('HW15: existing shared folder at mode 755 stays 755 after sign-in and write with default layout, newly created folders get 700, and store and audit files stay 600', async () => {
   if (process.platform === 'win32') return;
   const sharedDir = tmp('tapestry-mcp-x1-8-shared-');
   fs.chmodSync(sharedDir, 0o755);
@@ -9513,7 +9513,7 @@ test('X1_8: existing shared folder at mode 755 stays 755 after sign-in and write
   assert((fs.statSync(freshAuditPath).mode & 0o777) === 0o600, 'fresh audit file must be 0600');
 });
 
-test('X1_9: shared owner-view interface serves both CLI commands and in-process callers, and docs agree on phase 2', async () => {
+test('HW16: shared owner-view interface serves both CLI commands and in-process callers, write audit log requires begin, and docs agree on phase 2', async () => {
   const ownerViewMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/owner-view.js')).href);
   const storeMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/store.js')).href);
   const writeAuditMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/write-audit.js')).href);
@@ -9558,7 +9558,7 @@ test('X1_9: shared owner-view interface serves both CLI commands and in-process 
     await mcp.close();
   }
 
-  // Finding 18: policyForCaller with requireAuth: true fails closed (no writes) when authInfo is missing.
+  // policyForCaller with requireAuth: true fails closed (no writes) when authInfo is missing.
   const cfg = loadConfig({ TAPESTRY_MCP_TRANSPORT: 'http', TAPESTRY_MCP_WRITES: 'phase-1' });
   const noAuthFactory = serverMod.createTapestryMcpFactory({
     client: {
@@ -9921,8 +9921,8 @@ test('OP2: owner page refuses strangers with nothing shown or removed, binds eac
   }
 });
 
-test('WP6: start-page flooding by one caller or many callers never blocks a second caller or a terminal tapestry-mcp pair link', async () => {
-  const pubOrigin = 'https://flood.example.test';
+test('WP6: many start-page requests by one caller or many callers never block a second caller or a terminal tapestry-mcp pair link', async () => {
+  const pubOrigin = 'https://many-requests.example.test';
   const pubCb = 'https://claude.ai/api/mcp/auth_callback';
   const srv = await startMcpHttp(baseEnv({
     TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
@@ -9946,38 +9946,38 @@ test('WP6: start-page flooding by one caller or many callers never blocks a seco
     let firstPage = null;
     for (let i = 0; i < 40; i += 1) {
       const p = await openWebPairStart(pubOrigin, {
-        rawPort: port, hostHeader: 'flood.example.test', headers: { 'X-Forwarded-For': '198.51.100.1' },
+        rawPort: port, hostHeader: 'many-requests.example.test', headers: { 'X-Forwarded-For': '198.51.100.1' },
       });
       assert(p.status === 200, `caller 1 start load #${i + 1} expected 200 (evicting own oldest); got ${p.status}`);
       if (i === 0) firstPage = p;
     }
     // Caller 1's earliest entry was evicted (proving caller 1 holds at most its small share).
     const staleSubmit = await submitWebPairStart(pubOrigin, firstPage, OWNER, {
-      rawPort: port, hostHeader: 'flood.example.test', extraHeaders: { 'X-Forwarded-For': '198.51.100.1' },
+      rawPort: port, hostHeader: 'many-requests.example.test', extraHeaders: { 'X-Forwarded-For': '198.51.100.1' },
     });
     assert(staleSubmit.status === 400, `caller 1 evicted earliest start challenge must fail 400; got ${staleSubmit.status}`);
 
     // A second caller can STILL open /oauth/pair/start and issue a pairing link!
     const caller2Page = await openWebPairStart(pubOrigin, {
-      rawPort: port, hostHeader: 'flood.example.test', headers: { 'X-Forwarded-For': '198.51.100.2' },
+      rawPort: port, hostHeader: 'many-requests.example.test', headers: { 'X-Forwarded-For': '198.51.100.2' },
     });
     assert(caller2Page.status === 200 && caller2Page.data, `caller 2 must still open /oauth/pair/start; got ${caller2Page.status}`);
     const caller2Issued = await submitWebPairStart(pubOrigin, caller2Page, OWNER, {
-      rawPort: port, hostHeader: 'flood.example.test', extraHeaders: { 'X-Forwarded-For': '198.51.100.2' },
+      rawPort: port, hostHeader: 'many-requests.example.test', extraHeaders: { 'X-Forwarded-For': '198.51.100.2' },
     });
     assert(caller2Issued.status === 200 && caller2Issued.json && caller2Issued.json.url,
       `caller 2 start submit must succeed 200; got ${show(caller2Issued)}`);
 
-    // Terminal tapestry-mcp pair link STILL works after caller 1 flood.
-    const termPair1 = await pairBrowser(srv, { hostHeader: 'flood.example.test', rawPort: port, label: 'Terminal After Single' });
-    assert(termPair1.cookie && termPair1.browserId, 'terminal pairing link must still work after single-caller start flood');
+    // Terminal tapestry-mcp pair link STILL works after many requests from caller 1.
+    const termPair1 = await pairBrowser(srv, { hostHeader: 'many-requests.example.test', rawPort: port, label: 'Terminal After Single' });
+    assert(termPair1.cookie && termPair1.browserId, 'terminal pairing link must still work after many start requests from one caller');
 
     // 2. Many distinct callers fill ALL start-page places until /oauth/pair/start answers 503.
     let saw503 = false;
     for (let c = 1; c <= 12 && !saw503; c += 1) {
       for (let j = 0; j < 4; j += 1) {
         const r = await openWebPairStart(pubOrigin, {
-          rawPort: port, hostHeader: 'flood.example.test', headers: { 'X-Forwarded-For': `203.0.113.${c}` },
+          rawPort: port, hostHeader: 'many-requests.example.test', headers: { 'X-Forwarded-For': `203.0.113.${c}` },
         });
         if (r.status === 503) { saw503 = true; break; }
         assert(r.status === 200, `distinct caller ${c} load #${j + 1} expected 200 or 503; got ${r.status}`);
@@ -9986,7 +9986,7 @@ test('WP6: start-page flooding by one caller or many callers never blocks a seco
     assert(saw503, 'expected many distinct callers to fill the bounded start-page table and trigger 503');
 
     // Even with the start-page table 100% full, a terminal tapestry-mcp pair link STILL works completely!
-    const termPair2 = await pairBrowser(srv, { hostHeader: 'flood.example.test', rawPort: port, label: 'Terminal While Start Full' });
+    const termPair2 = await pairBrowser(srv, { hostHeader: 'many-requests.example.test', rawPort: port, label: 'Terminal While Start Full' });
     assert(termPair2.cookie && termPair2.browserId, 'terminal pairing link must still work when start-page table is completely full');
 
     // 3. Exhausting /oauth/pair/start rate limit never uses up the terminal /oauth/pair allowance!

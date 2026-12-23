@@ -18,7 +18,7 @@
 | `OP3` | Owner page enforces every `owner-auth.js` verification check (signature, URL, method, body hash, words shown on page, 60-second window, challenge, event kind) across view, remove-browser, and end-access with exact refusal reasons, plus CSRF cookie checks on view and removal, separation between browser removal and access removal, and stateless `view_token` integrity. |
 | `OP4` | Other callers loading `/oauth/owner` (with a proxy named and without a proxy named) cannot keep the owner off the page or disrupt terminal pairing links, while spent-view and pending-action memory bounds and concurrent single-use replay protection hold. |
 | `OP5` | Unreadable write activity record still lets the owner view paired browsers and approvals and end access (showing a plain notice with no path or system error); unnamed browsers display cleaned browser types and approval rows show the same short access id used in confirmation prompts; an asynchronous stand-in owner verifier with its own browser script works in both halves without modifying `owner-page.js`. |
-| `WP6`–`WP8` | Start-page load and rate-limit isolation from terminal pairing, public `https://` `Origin` checks on all four mutating routes, web-pairing next-step messages and clickable links (with terminal messages unchanged when `off`), and `/oauth/owner` discoverability links when `ownerPage=on` (omitted when `off`). |
+| `WP6`–`WP8` | Start-page isolation under many requests and rate-limit isolation from terminal pairing, public `https://` `Origin` checks on all four mutating routes, web-pairing next-step messages and clickable links (with terminal messages unchanged when `off`), and `/oauth/owner` discoverability links when `ownerPage=on` (omitted when `off`). |
 
 ## Verification command
 

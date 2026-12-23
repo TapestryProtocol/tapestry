@@ -380,8 +380,7 @@ const LOOPBACK_PROXIES = parseTrustedProxies('127.0.0.1,::1');
  * - When `clientIpConfig` is `{ header, trustedProxies }`, reads `header` ONLY if `remoteAddress` matches
  *   `trustedProxies`, scanning comma-separated entries right-to-left:
  *   - Parses bare IPv4/IPv6 and `ip:port` / `[ipv6]:port` forms.
- *   - Stops immediately at the first unreadable entry (never skipping past it to caller-supplied values on the left)
- *     and falls back to the proxy's socket `remoteAddress`.
+ *   - Stops at the first unreadable entry and falls back to the proxy's socket `remoteAddress`.
  *   - Returns the rightmost valid IP outside `trustedProxies`, or `remoteAddress` if every entry was a trusted proxy.
  * - Legacy string form (`extractPeerKey(req, remote, 'cf-connecting-ip')`) trusts only `SINGLE_VALUE_CLIENT_IP_HEADERS`
  *   on loopback socket addresses.
@@ -581,8 +580,7 @@ export function createRateLimiter(
 
 /**
  * Exact sliding-window rate limiter used for per-grant remote HTTP writes (ADR mcp-server/0007).
- * Guarantees that strictly at most `limit` writes pass in ANY rolling 60-second window (including the first 60
- * seconds), matching "at most N writes per minute" without a 2x token-bucket initial burst.
+ * Allows at most `limit` writes in any rolling 60-second window, including the first 60 seconds.
  * Implements the same `take(route, key, opts) => { ok, retryAfterSec }` interface as `createRateLimiter`.
  */
 export function createSlidingWindowLimiter(
