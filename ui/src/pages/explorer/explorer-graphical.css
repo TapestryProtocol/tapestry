@@ -13,6 +13,10 @@
   --whole-property: #7c4dff;
   --whole-element: #d27f0c;
   --whole-values: #d1366d;
+  --whole-atom: #0d7f8c;
+  --whole-atom-proposed: #e0f4f6;
+  --whole-value-ground: #fff5d6;
+  --whole-value-edge: #8c6d1a;
 }
 :root[data-appearance="dark"] .explorer .explorer-whole {
   --whole-header: #6f8cff;
@@ -23,6 +27,9 @@
   --whole-property: #a58bff;
   --whole-element: #eda43c;
   --whole-values: #f0729d;
+  --whole-atom: #35b3c1;
+  --whole-atom-proposed: #12363b;
+  --whole-value-edge: #cda94a;
 }
 
 .explorer .explorer-whole-bar {
@@ -44,6 +51,12 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-4) var(--space-4);
+}
+
+/* What a word's picture says over it. */
+.explorer .explorer-whole-lines-said {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
 }
 
 .explorer .explorer-whole-box {
@@ -89,11 +102,27 @@
 .explorer .explorer-whole [data-type="IS_A_SUPERSET_OF"] { --line: var(--whole-superset-edge); }
 .explorer .explorer-whole [data-type="HAS_ELEMENT"] { --line: var(--whole-element); }
 .explorer .explorer-whole [data-type="ENUMERATES"] { --line: var(--whole-values); }
+.explorer .explorer-whole [data-type="IS_ATOMIZED_INTO"],
+.explorer .explorer-whole [data-type="IS_AN_ATOM_OF"] { --line: var(--whole-atom); }
+.explorer .explorer-whole [data-type="HAS_TAPESTRY_VALUE"] { --line: var(--whole-value-edge); }
 .explorer .explorer-whole-stroke {
   fill: none;
   stroke: var(--line);
   stroke-width: 1.5px;
   stroke-linejoin: round;
+}
+/* An Atom's line to its property is dotted, and every line of a proposed Atom dashed. */
+.explorer .explorer-whole [data-type="IS_AN_ATOM_OF"] .explorer-whole-stroke {
+  stroke-dasharray: 1.5 3.5;
+  stroke-linecap: round;
+}
+.explorer .explorer-whole .is-proposed .explorer-whole-stroke {
+  stroke-dasharray: 6 4;
+  stroke-linecap: butt;
+}
+.explorer .explorer-whole .is-proposed[data-type="IS_AN_ATOM_OF"] .explorer-whole-stroke {
+  stroke-dasharray: 1.5 3.5;
+  stroke-linecap: round;
 }
 .explorer .explorer-whole-head {
   fill: var(--line);
@@ -185,6 +214,23 @@
 .explorer .explorer-whole-node[data-kind="property"] .explorer-whole-name > span {
   -webkit-line-clamp: 1;
 }
+/* An Atom's field stands on one line, and under it what is to say of it: "differs", or why there is none. */
+.explorer .explorer-whole-node[data-kind="atom"] .explorer-whole-name,
+.explorer .explorer-whole-place[data-kind="place"] .explorer-whole-name {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+}
+.explorer .explorer-whole-node[data-kind="atom"] .explorer-whole-name > span,
+.explorer .explorer-whole-place[data-kind="place"] .explorer-whole-name > span {
+  -webkit-line-clamp: 1;
+  align-self: center;
+}
+.explorer .explorer-whole-name > .explorer-whole-under {
+  font-size: 11px;
+  line-height: 12px;
+  color: var(--text-muted);
+}
 .explorer .explorer-whole-node[data-kind="header"] .explorer-whole-name {
   font-size: 16px;
   line-height: 20px;
@@ -239,6 +285,30 @@
 }
 .explorer .explorer-whole-shape[data-shape-of="empty"]::before {
   border: 2px dashed var(--text-muted);
+  background: none;
+}
+
+.explorer .explorer-whole-shape[data-shape-of="atom"] {
+  border-radius: 8px;
+  background: var(--whole-atom);
+}
+.explorer .explorer-whole-shape[data-shape-of="value"] {
+  border: 2px solid var(--whole-value-edge);
+  border-radius: 50%;
+  background: var(--whole-value-ground);
+}
+.explorer .explorer-whole-shape[data-shape-of="place"] {
+  border: var(--line-1) dotted var(--text-muted);
+  border-radius: 8px;
+}
+.explorer .explorer-whole [data-proposed="true"] .explorer-whole-shape {
+  border-style: dashed;
+}
+.explorer .explorer-whole [data-proposed="true"] .explorer-whole-shape[data-shape-of="atom"] {
+  border: 2px dashed var(--whole-atom);
+  background: var(--whole-atom-proposed);
+}
+.explorer .explorer-whole [data-proposed="true"] .explorer-whole-shape[data-shape-of="value"] {
   background: none;
 }
 
@@ -311,6 +381,8 @@
 .explorer .explorer-whole-sample [data-shape-of="schema"] { width: 24px; height: 24px; }
 .explorer .explorer-whole-sample [data-shape-of="primary"] { width: 30px; height: 16px; }
 .explorer .explorer-whole-sample [data-shape-of="property"] { width: 24px; height: 13px; }
+.explorer .explorer-whole-sample [data-shape-of="atom"],
+.explorer .explorer-whole-sample [data-shape-of="place"] { width: 28px; height: 13px; }
 
 @media (max-width: 759px) {
   .explorer .explorer-whole-box {

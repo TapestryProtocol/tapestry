@@ -989,6 +989,36 @@ test('WRP10: source files exist, use readAll/useTrailLinks, keep WP18 address ru
   assert(!/\b(transition|animation)\s*:(?!\s*none\b)/.test(css), 'zero transitions or animations in explorer.css (B35)');
 });
 
+/** Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decision 5): the third tab, on a word of two concepts. */
+test('WRP11 [node-reduction-verdict #3, AC1, AC2]: a word has a third tab, "Graphical View", after Relationships, at an address of its own that keeps ?from= and ?route=. It draws the concept in "Seen from", which stays on the tab when another is chosen there', async () => {
+  const F = require('./helpers/wordAtomsFixtures');
+  const w = W();
+  const both = [F.SOURCE, F.WORD];
+  const answers = {
+    'list-validation-nodes': () => ok({ node: nodeObj(F.LOP.key, F.LOP.name), pov: POV, concepts: both.map((c) => cpt(c.key, c.name, null)), validationNodes: [], place: { as: 'element', concept: { tapestryKey: F.SOURCE.key, name: F.SOURCE.name } } }),
+    'describe-atoms': () => ok(F.holland()),
+    'list-core-nodes': (c) => ok({ coreNodes: F.core(both.find((x) => x.key === c.query.get('concept'))), missing: [], cursor: null }),
+    'list-properties': (c) => ok({ properties: F.tree(both.find((x) => x.key === c.query.get('concept'))), schemaFields: { read: true, withNoNode: [] }, cursor: null }),
+  };
+  const at = `/explorer/node/${F.LOP.key}`;
+  const query = `?from=${F.SOURCE.key}&route=concepts`;
+  await withPage({ at: `${at}/relationships${query}`, answers, withTrail: true }, async (p) => {
+    const row = () => all(tabsNav(p.env.tree).find((n) => n.props['aria-label'] === fill(w.L4, { name: F.LOP.name })), (x) => isNode(x) && x.type === 'a');
+    assert(show(row().map((a) => flat(text(a)))) === show([w.X126[0], w.X126[1], 'Graphical View', w.X126[2]]), `the tab row; got ${show(row().map((a) => flat(text(a))))}`);
+    assert(readsOf(p, 'describe-atoms').length === 0, 'the other tabs read nothing of it');
+    await press(p, row()[2], 'Graphical View');
+    const here = () => { const l = p.router.location(); const q = new URLSearchParams(l.search); return [l.pathname, q.get('from'), q.get('route')]; };
+    assert(show(here()) === show([`${at}/graphical`, F.SOURCE.key, 'concepts']), `its address; got ${show(here())}`);
+    assert(row()[2].props['aria-current'] === 'page' && !row()[0].props['aria-current'] && !row()[1].props['aria-current'], 'the tab is the one in view');
+    assert(readsOf(p, 'describe-atoms').length === 1 && flat(text(p.env.tree)).includes('6 of its 9 Atoms belong to external source.'), `the picture of external source; got ${flat(text(p.env.tree)).slice(0, 400)}`);
+    const button = (words) => all(p.env.tree, (x) => isNode(x) && x.type === 'button' && flat(text(x)) === words)[0];
+    await press(p, button(F.SOURCE.name), 'Seen from');
+    await press(p, button(F.WORD.name), 'word');
+    assert(show(here()) === show([`${at}/graphical`, F.WORD.key, 'concepts']), `on the tab still, seen from word; got ${show(here())}`);
+    assert(flat(text(p.env.tree)).includes('3 of its 9 Atoms belong to word.') && readsOf(p, 'describe-atoms').length === 1, 'and draws that one, with no new read of the Atoms');
+  });
+});
+
 async function run() {
   let pass = 0;
   let fail = 0;

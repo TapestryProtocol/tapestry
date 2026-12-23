@@ -108,6 +108,10 @@
  * pass.
  * Story node-reduction #1 (ADR node-reduction/0001 Decision 6) adds check-reduction-readiness, the read the Advanced tab
  * "Node reduction" sends, to S4's addresses. Added at implementation, when the test plan was found to have missed it.
+ * Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decisions 4 and 5) adds explorerWordAtoms to S2's
+ * aliases and describe-atoms, the read a word's tab "Graphical View" sends, to S4's addresses. EXPECTED NOW (story 3,
+ * pre-implementation): S2 fails on the missing alias '@tapestry/explorerWordAtoms' and its CommonJS include, and S4's
+ * address test fails and names /api/tapestry/graph/describe-atoms, which no Explorer file names yet; the rest pass.
  * Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004 §§ 3a and 4a, and Implementation notes, "A word's
  * page"; its plan, engineering-team/stories/firmware-safety-switch/4-load-bearing-confirm-and-restore.test-plan.md,
  * "Existing suites") re-aims S4's address test: ADDRESSES gains GET /api/tapestry/lifecycle/firmware-edits, the read a
@@ -150,7 +154,7 @@ const PURE_MODULES = ['explorerGate', 'explorerConcepts', 'explorerWords'];
 // and tapestry-explorer-nodes #4 explorerAdvanced (ADR tapestry-explorer-nodes/0004 Decision 7),
 // and tapestry-explorer-validation #1 explorerNodeMarks (ADR tapestry-explorer-validation/0001 Amendment 1, point 1).
 // and tapestry-explorer-concept-headers-only #1 explorerHeadersPicture (ADR tapestry-explorer-concept-headers-only/0001 Decision 4).
-const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerTrail', 'explorerPicture', 'explorerWordRelationships', 'explorerRelationship', 'explorerLinks', 'explorerNonWord', 'explorerPart', 'explorerPanels', 'explorerAdvanced', 'explorerSearch', 'explorerGraphPicker', 'explorerTapestry', 'explorerFailure', 'explorerFloating', 'explorerHeadersPicture', 'explorerNodeMarks'];
+const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable', 'explorerAddress', 'explorerConcept', 'explorerNodes', 'explorerTrail', 'explorerPicture', 'explorerWordRelationships', 'explorerRelationship', 'explorerLinks', 'explorerNonWord', 'explorerPart', 'explorerPanels', 'explorerAdvanced', 'explorerSearch', 'explorerGraphPicker', 'explorerTapestry', 'explorerFailure', 'explorerFloating', 'explorerHeadersPicture', 'explorerNodeMarks', 'explorerWordAtoms'];
 const EXPLORER_PATH_VALUE = '/explorer/concepts';
 // Story tapestry-explorer-read #3 reads four more (ADR tapestry-explorer-read/0003 Decisions 6 and 7). Story #4 reads
 // three more, one for each new table (ADR tapestry-explorer-read/0004 Decision 5).
@@ -179,6 +183,8 @@ const ADDRESSES = [
   '/api/tapestry/graph/list-node-links',
   // Story tapestry-explorer-nodes #2 (ADR tapestry-explorer-nodes/0002): a node that is not a word.
   '/api/tapestry/graph/describe-non-word', '/api/tapestry/graph/lookup-nodes', '/api/tapestry/graph/list-relationships',
+  // Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decision 5): a word's tab "Graphical View".
+  '/api/tapestry/graph/describe-atoms',
   // Story tapestry-explorer-connections #6 (ADR tapestry-explorer-connections/0007): concept parts.
   '/api/tapestry/graph/describe-part',
   // Story tapestry-explorer-nodes #4 (ADR tapestry-explorer-nodes/0004 Decision 2): Advanced, "Neo4j properties".

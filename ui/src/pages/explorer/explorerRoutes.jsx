@@ -13,6 +13,7 @@ import ConceptGraphical from './ConceptGraphical';
 import ConceptHealthAudit from './ConceptHealthAudit';
 import WordPage from './WordPage';
 import WordOverview from './WordOverview';
+import WordGraphical from './WordGraphical';
 import WordRelationships from './WordRelationships';
 import NodesPage from './NodesPage';
 import PicturePage from './PicturePage';
@@ -91,6 +92,7 @@ const explorerRoutes = [
     children: [
       { index: true, element: <WordOverview /> },
       { path: 'relationships', element: <WordRelationships /> },
+      { path: 'graphical', element: <WordGraphical /> },
       // Any other path: WordPage's guard reads it first and, before the page reads, moves it or shows the not-found card
       // (ADR tapestry-explorer-connections/0005 Decision 2 and Amendment 3), so nothing this story opens reaches here.
       { path: '*', element: <ToWordOverview /> },

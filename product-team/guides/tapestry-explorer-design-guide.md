@@ -2004,7 +2004,7 @@ Head, top to bottom:
 1. the kind line, the title and the sentence. The kind line is K5, "Word · an element of **{concept}**", for a word of one concept; K6, "Word · an element of {n} concepts", for a word of several. A word is an element of at least one concept (PRD D53), so K7 is retired;
 2. when the word fails the concept it is seen from: the Fails mark, its first reason and the reason's line, under the title and above everything else;
 3. the switch "Seen from: {concept}" (X124), a labeled menu button, or the line X125 for a word with one concept. "Seen from" carries a hint (B11);
-4. the tabs "Overview" and "Relationships", and the quiet link "Advanced" as the last link of the same row (X126).
+4. the tabs "Overview", "Relationships" and "Graphical View", and the quiet link "Advanced" as the last link of the same row (X126).
 
 Overview, top to bottom:
 
@@ -2019,6 +2019,15 @@ Overview, top to bottom:
 5. the card "Concepts {name} is an element of" (X134). One row for each concept the graph joins the word to (X135): "An element of the concept **{concept}**. Directly in: {sets}.", with every set of that concept that holds the word itself, each a link. A concept's row names only its own sets. Where no read gives a concept's sets, its row reads "An element of the concept **{concept}**." (L19), with no "Directly in". Then the label "Word types, from this word's own JSON" (X136) with the word types as stored. Then the note X137 when the word types name more than the graph does, as on Rover: "Its word types also name word and goldenRetriever. The graph joins this word to none of them."
 
 While the mark for the concept seen from has not arrived, the tier line reads TL6 and the fields card shows name and description over skeleton rows. If the check does not run, the page stays on name and description, and the tier line reads TL7. The card "Validation nodes" then holds the failure "The Explorer could not work out the marks." (X36) with "Try again".
+
+**A word's Graphical View** (2026-12-23; story `node-reduction-verdict` #3, words 5.24). The third tab. The owner placed it on 2026-12-23: on a word seen from one concept, so that the picture is never of two atomizations at once.
+
+- The frame is the concept's own "Graphical View": the header, its superset, its JSON Schema node and its property tree stand where they do there. Below the superset stand only the sets on the way to the word, and then the word.
+- The Atoms run left from the word, each straight below its property, so the two trees match row for row. A value is a node of its own at their left, and two Atoms with one value share it.
+- An Atom is a teal pill and a value a small cream circle. An Atom's line to its property is dotted. A proposed Atom, its value and its lines are dashed. A property with no Atom keeps a dotted, empty pill with the reason under its name (AT7).
+- One line of text over the picture says how many of the word's Atoms are drawn and who has the rest, that they are proposed, or that they no longer match (AT1 to AT6, AT9). It links to "Node reduction" when that tab says more.
+- Pressing an Atom or a value opens the preview panel with its field and its whole value. The tab has no control that changes the graph.
+- A node that is no word doesn't have the tab.
 
 **B12 · Field values and links by key.**
 
