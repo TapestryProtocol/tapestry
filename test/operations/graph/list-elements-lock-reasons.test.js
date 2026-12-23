@@ -78,8 +78,8 @@ const SET_KEYS = ['moveRefused', 'name', 'removeRefused', 'tapestryKey'];
 const PLAIN_KEYS = ['concept', 'cursor', 'direct', 'elements', 'kept', 'leftOut', 'pov', 'set'];
 
 // ADR Decision 1 (and Amendment 1, item 2), in each operation's order.
-const REMOVE_CODES = ['tag-node', 'made-elsewhere', 'reserved-key', 'not-a-set', 'last-concept', 'firmware-membership', 'author-claim'];
-const MOVE_CODES = ['tag-node', 'made-elsewhere', 'not-a-set', 'properties-set', 'firmware-membership', 'author-claim'];
+const REMOVE_CODES = ['tag-node', 'made-elsewhere', 'reserved-key', 'not-a-set', 'last-concept', 'firmware-membership', 'firmware-record', 'author-claim'];
+const MOVE_CODES = ['tag-node', 'made-elsewhere', 'not-a-set', 'properties-set', 'firmware-membership', 'firmware-record', 'author-claim'];
 const ADD_CODES = ['reserved-key', 'no-superset', 'made-elsewhere'];
 
 const same = (a, b) => show(a) === show(b);
@@ -643,6 +643,48 @@ test('LR9: one place for the checks: _locks.js holds them, list-elements reads t
   assert(/require\('\.\/_locks'\)/.test(moves) && /claimRefusal\(/.test(moves), `list-element-moves.js takes its firmware and author check from _locks.js's claimRefusal (${ADR} Decision 7)`);
   assert(!/M\.firmwareMembership\(|M\.authorClaim\(/.test(moves), 'list-element-moves.js no longer calls firmwareMembership or authorClaim itself');
   for (const f of ['remove-from-concept.js', 'move-element.js', 'add-to-concept.js']) assert(src(f).includes('_locks.js'), `${f} points at _locks.js beside the checks list-elements follows (${ADR} Decision 7)`);
+});
+
+/* ───────────────────────── LR10 ───────────────────────── */
+
+test('LR10: the installed-firmware record reports firmware-membership with safety on and firmware-record with safety off, matching dry-run remove-from-concept, move-element and list-element-moves', async () => {
+  const G = require(path.join(ROOT, 'test/helpers/graphFake.js'));
+  const IF = require(path.join(ROOT, 'test/helpers/installedFirmwareGraph.js'));
+  const { file, k } = await fresh();
+  const st0 = S.readState(file);
+  IF.addDefaultList(G, file, { ta: S.TA, given: MG.firmwareListOf(st0) });
+  const st = S.readState(file);
+  const rec = st.nodes.find((n) => n.props && n.props.uuid === `39999:${S.TA}:installed-firmware` && !n.labels.includes('NostrEventTag'));
+  assert(rec && rec.props.tapestryKey, 'setup: graph holds the installed-firmware record');
+  const recKey = rec.props.tapestryKey;
+  const beagleSup = C.node(st, k.beagleSuperset);
+  const petSup = C.node(st, k.petSuperset);
+  st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: beagleSup.eid, to: rec.eid, props: {} });
+  st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: petSup.eid, to: rec.eid, props: {} });
+  G.writeState(file, st);
+
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  const decl = require(DECL);
+  const valid = new Ajv({ allErrors: true, strict: false }).compile(decl.result.schema);
+
+  for (const [mode, want] of [['on', 'firmware-membership'], ['off', 'firmware-record']]) {
+    const a = runOn(file, [
+      le('list', { concept: k.beagle, pov: 'everyone', limit: 200, sets: true }),
+      rm('rm', recKey, k.beagle, k.beagleSuperset),
+      mv('mv', recKey, k.beagleSuperset, k.showBeagles),
+      lem('lem', recKey),
+    ], { mode });
+    const d = ok(a, 'list');
+    assert(valid(d), `LR10 (${mode}): list-elements answer validates against result.schema; got ${show(valid.errors).slice(0, 400)}`);
+    const el = d.elements.find((e) => e.tapestryKey === recKey);
+    const s = el && (el.sets || []).find((x) => x.tapestryKey === k.beagleSuperset);
+    assert(s && s.removeRefused === want && s.moveRefused === want,
+      `LR10 (${mode}): want removeRefused=${want}, moveRefused=${want}; got ${show(s)}`);
+    assert(codeOf(a.req('rm')) === want, `LR10 (${mode}): dry-run remove-from-concept answers ${want}; got ${said(a.req('rm'))}`);
+    assert(codeOf(a.req('mv')) === want, `LR10 (${mode}): move-element answers ${want}; got ${said(a.req('mv'))}`);
+    assert(lemSays(a.req('lem'), k.beagle, k.beagleSuperset) === want,
+      `LR10 (${mode}): list-element-moves answers ${want}; got ${show(lemSays(a.req('lem'), k.beagle, k.beagleSuperset))}`);
+  }
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

@@ -391,6 +391,43 @@ test('LM7: every answer validates against the declared result; its help names no
   assert(!/\b(A\d+\.\d+|story|ADR|tapestry-explorer-change)\b/i.test(help), `the help a caller reads names no story, Loom task or ADR (the brief: no task ids in texts an operation gives callers); got ${show(help.match(/\b(A\d+\.\d+|story|ADR|tapestry-explorer-change)\b/i))}`);
 });
 
+test('LM8: the installed-firmware record reports firmware-membership with safety on and firmware-record with safety off, matching move-element and validating against the result schema', async () => {
+  const G = require(path.join(ROOT, 'test/helpers/graphFake.js'));
+  const IF = require(path.join(ROOT, 'test/helpers/installedFirmwareGraph.js'));
+  const { file, k } = await fresh();
+  const st0 = S.readState(file);
+  IF.addDefaultList(G, file, { ta: S.TA, given: MG.firmwareListOf(st0) });
+  const st = S.readState(file);
+  const rec = st.nodes.find((n) => n.props && n.props.uuid === `39999:${S.TA}:installed-firmware` && !n.labels.includes('NostrEventTag'));
+  assert(rec && rec.props.tapestryKey, 'setup: graph holds the installed-firmware record');
+  const recKey = rec.props.tapestryKey;
+  st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: C.node(st, k.beagleSuperset).eid, to: rec.eid, props: {} });
+  G.writeState(file, st);
+
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  const valid = new Ajv({ allErrors: true, strict: false }).compile(require(DECL).result.schema);
+
+  for (const [mode, want] of [['on', 'firmware-membership'], ['off', 'firmware-record']]) {
+    const dir = path.dirname(file);
+    const settings = path.join(dir, `settings-lm8-${mode}.json`);
+    fs.writeFileSync(settings, JSON.stringify({ adminPubkeys: [S.ADMIN], firmwareSafety: { on: mode === 'on' } }, null, 2) + '\n');
+    const a = runOn(file, [{
+      requests: [
+        get('lem', recKey),
+        mv('mv', recKey, k.beagleSuperset, k.showBeagles),
+      ],
+    }], { env: (d) => ({ ...S.childEnv(d), TAPESTRY_SETTINGS_PATH: settings }) });
+    const d = ok(a, 'lem');
+    assert(valid(d), `LM8 (${mode}): answer validates against result schema; got ${show(valid.errors).slice(0, 400)}`);
+    const row = rowOf(d, k.beagle, k.beagleSuperset);
+    assert(row && row.refused === want && row.author === null && same(row.to, []),
+      `LM8 (${mode}): want row refused=${want}, to=[]; got ${show(row)}`);
+    const m = a.req('mv');
+    assert(m.status === 409 && m.body && m.body.code === want,
+      `LM8 (${mode}): move-element answers 409 ${want}; got ${m.status} ${show(m.body).slice(0, 300)}`);
+  }
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
 module.exports = { run };

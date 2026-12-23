@@ -45,7 +45,7 @@ const setsOf = (T) => `${setsWalk(T)}
      RETURN s.tapestryKey AS tapestryKey, coalesce(s.tapestryValue, s.name) AS name`;
 
 const NODE_REFUSALS = ['not-installed', 'tag-node', 'made-elsewhere'];
-const FROM_REFUSALS = ['not-a-set', 'properties-set', 'firmware-membership', 'author-claim'];
+const FROM_REFUSALS = ['not-a-set', 'properties-set', 'firmware-membership', 'firmware-record', 'author-claim'];
 
 const TO_ROW = {
   type: 'object',
@@ -61,7 +61,7 @@ const MOVE_ROW = {
   required: ['from', 'refused', 'author', 'to'],
   properties: {
     from: { type: 'string', description: 'The tapestryKey of a set or superset of the concept that holds the node directly' },
-    refused: { type: 'string', nullable: true, enum: [...FROM_REFUSALS, null], description: 'What graph move-element refuses a move out of it with, to any set of the concept it would otherwise take: not-a-set, properties-set, firmware-membership or author-claim; null when it takes one' },
+    refused: { type: 'string', nullable: true, enum: [...FROM_REFUSALS, null], description: 'What graph move-element refuses a move out of it with, to any set of the concept it would otherwise take: not-a-set, properties-set, firmware-membership, firmware-record or author-claim; null when it takes one' },
     author: { type: 'string', nullable: true, description: "The node's author, whose letter claims the link, when refused is author-claim; null otherwise" },
     to: { type: 'array', items: TO_ROW, description: 'Each set of the concept that graph move-element moves the node into from here: the superset first, then by name; empty when refused' },
   },

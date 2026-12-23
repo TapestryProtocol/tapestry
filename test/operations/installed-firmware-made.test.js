@@ -204,6 +204,35 @@ test('FK1 [AC1]: graphFake.js and cypherEngine.js answer F4 alike over FW, FW-NO
   }
 });
 
+test('IM9: isInstalledRecord identifies the installed-firmware record by address in listed, unlisted and unread, and answers false in none or with no assistant key, without asking the list', async () => {
+  const { state, at } = await H.fw();
+  const listed = ask(state, [
+    ['isInstalledRecord', LIST],
+    ['isInstalledRecord', at.ROVER],
+    ['isInstalledRecord', at.H_DOG],
+    ['isInstalledRecord', ''],
+    ['isInstalledRecord', null],
+  ]);
+  expect(listed.answers, [true, false, false, false, false], 'listed: true only for listAddress(), though the list itself does not name listAddress()');
+
+  const { state: bare } = await H.fwNoList();
+  const small = H.withList(bare, { nodes: [at.H_DOG] });
+  const smallListed = ask(small, [['isInstalledRecord', LIST], ['isInstalledRecord', at.H_DOG], ['isFirmwareNode', LIST]]);
+  expect(smallListed.answers, [true, false, false], 'listed with a single-header list: isInstalledRecord is true for LIST, while isFirmwareNode stays false');
+
+  const unlisted = ask(bare, [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecord', at.ROVER]]);
+  expect(unlisted.answers, ['unlisted', true, false], 'unlisted: true for listAddress(), false for other addresses');
+
+  const unread = ask(H.empty(), [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecord', at.ROVER]], { load: false });
+  expect(unread.answers, ['unread', true, false], 'unread: true for listAddress(), false for other addresses');
+
+  const none = ask(H.empty(), [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecord', at.ROVER]]);
+  expect(none.answers, ['none', false, false], 'none: false even for listAddress()');
+
+  const noKey = ask(state, [['firmwareState'], ['isInstalledRecord', LIST], ['isInstalledRecord', null]], { env: { TA_PUBKEY: null } });
+  expect(noKey.answers, ['none', false, false], 'no assistant key: false');
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
 module.exports = { run };

@@ -57,6 +57,9 @@ function conceptRemoveRefusal({ oKey, uuid, nodeIsHeader }) {
  * M.firmwareMembership reads nothing (its answer comes from the installed-firmware list), so this takes no reader.
  */
 async function claimRefusal({ facts, tags, ways, left, locked }) {
+  if (facts && FS.installedRecordCode(facts.uuid, null)) {
+    return { code: locked ? M.FIRMWARE_MEMBERSHIP.code : FS.FIRMWARE_RECORD.code, author: null };
+  }
   if (locked && await M.firmwareMembership(null, { facts, ways, left })) return { code: M.FIRMWARE_MEMBERSHIP.code, author: null };
   const claim = M.authorClaim({ facts, tags, ways, left });
   return claim ? { code: M.AUTHOR_CLAIM.code, author: text(claim.author) } : null;

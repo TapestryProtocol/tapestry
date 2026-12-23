@@ -42,7 +42,7 @@ const own = (o, k) => isObject(o) && Object.prototype.hasOwnProperty.call(o, k);
 const NOT_INSTALLED = Object.freeze({ code: 'not-installed', status: 409, when: "The instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own" });
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A node that names no node of the graph (a change entry is not one)' });
 
-const ANSWER = ['yes', 'made-elsewhere', 'firmware-node', 'not-own-node', 'person-node', 'placeholder-node', 'not-an-element', 'reserved-key', 'not-its-concept', 'unreadable-json', 'no-section'];
+const ANSWER = ['yes', 'made-elsewhere', 'firmware-node', 'firmware-record', 'not-own-node', 'person-node', 'placeholder-node', 'not-an-element', 'reserved-key', 'not-its-concept', 'unreadable-json', 'no-section'];
 
 /** Whose a node is, as update-node's theirs() sorts it: person, placeholder, firmware, then another author. */
 function whoseOf(facts, beside) {
@@ -62,7 +62,7 @@ module.exports = {
   access: 'owner-and-admins',
   summary: "Whether graph update-node would change one concept's section of a node, and its name, and the section as it stands",
   description: [
-    "Answers, before any change is sent, what `graph update-node` would do with a change to the fields of the section of `concept` in the node `node`, and with a new name: `fields` and `rename` are each `yes`, or the code update-node would refuse with. It runs update-node's own checks in update-node's order: `made-elsewhere`, a new name on a node kept beside (its kind's code), one of firmware's set links (`firmware-node`), `not-an-element`, `reserved-key`, `not-its-concept`, `unreadable-json`, a section only the author's letter or firmware's file holds (its kind's code: `not-own-node`, `firmware-node`, `person-node`, `placeholder-node`), and `no-section`. What a name or a value decides (`bad-name`, `name-in-use`, `invalid-fields`, `value-not-allowed`, `no-schema`) is left to the save, and so is `protected-concept`.",
+    "Answers, before any change is sent, what `graph update-node` would do with a change to the fields of the section of `concept` in the node `node`, and with a new name: `fields` and `rename` are each `yes`, or the code update-node would refuse with. It runs update-node's own checks in update-node's order: the installed-firmware record (`firmware-node` with firmware safety on, `firmware-record` with it off), `made-elsewhere`, a new name on a node kept beside (its kind's code), one of firmware's set links (`firmware-node`), `not-an-element`, `reserved-key`, `not-its-concept`, `unreadable-json`, a section only the author's letter or firmware's file holds (its kind's code: `not-own-node`, `firmware-node`, `person-node`, `placeholder-node`), and `no-section`. What a name or a value decides (`bad-name`, `name-in-use`, `invalid-fields`, `value-not-allowed`, `no-schema`) is left to the save, and so is `protected-concept`.",
     "`section` is the section as update-node merges into it: the json tag's for one of this instance's own nodes, or this instance's own section kept beside any other node; null when `fields` is not `yes`. It is the graph's copy, never the stored Tapestry JSON. `firmwareEnumerated` names its fields whose values firmware's form of an ENUMERATES link makes another concept's elements. `keptIn` says where the node's sections are kept, and `whose` whose the node is. Writes nothing.",
   ].join('\n\n'),
   inputs: {
@@ -143,6 +143,8 @@ module.exports = {
       firmwareEnumerated: fields === 'yes' ? firmwareEnumerated : [],
     });
 
+    const recordCode = FS.installedRecordCode(facts.uuid, 'firmware-node');
+    if (recordCode) return answer(recordCode, recordCode);
     const elsewhere = X.changedElsewhere({ conceptUuids: headers.map((x) => x.uuid), labels: facts.labels, uuid: facts.uuid });
     if (elsewhere) return answer('made-elsewhere', 'made-elsewhere');
     // A new name on a node kept beside is refused by its kind before anything else is read.
