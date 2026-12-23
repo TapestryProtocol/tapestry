@@ -1661,9 +1661,14 @@ function shortKey(pubkey) {
  * CH252 stands only while firmware safety is on (ADR firmware-safety-switch/0003 § 3, decision 55). CH337 and CH338
  * follow describe-section's `fields` and `rename`, which follow the switch already.
  */
+const INSTALLED_RECORD_WHY = 'This node is the record of the firmware installed here. It changes only when firmware is installed.';
+
 function sectionEdit(answer, WORDS, locked = true) {
   const none = { control: false, why: null };
   if (!isObject(answer)) return none;
+  if (answer.installedRecord === true || answer.fields === 'firmware-record') {
+    return { control: false, why: [{ text: INSTALLED_RECORD_WHY, bold: false, mono: false }] };
+  }
   const node = isObject(answer.node) ? answer.node : {};
   const name = node.name || (isObject(answer.section) && typeof answer.section.name === 'string' ? answer.section.name : '');
   const key = shortKey(node.author);

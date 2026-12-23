@@ -73,7 +73,7 @@ module.exports = {
     description: 'The node, the concept, where its sections are kept, whose it is, what update-node would do with a change to its fields and with a new name, and the section',
     schema: {
       type: 'object',
-      required: ['node', 'concept', 'keptIn', 'whose', 'fields', 'rename', 'section', 'firmwareEnumerated'],
+      required: ['node', 'concept', 'keptIn', 'whose', 'installedRecord', 'fields', 'rename', 'section', 'firmwareEnumerated'],
       properties: {
         node: {
           type: 'object',
@@ -97,6 +97,7 @@ module.exports = {
         },
         keptIn: { type: 'string', nullable: true, enum: ['json-tag', 'beside', null], description: "Where the node's sections are kept: in its json tag (one of this instance's own), or beside it (any other node)" },
         whose: { type: 'string', enum: ['own', 'author', 'firmware', 'person', 'placeholder'], description: "Whose the node is" },
+        installedRecord: { type: 'boolean', description: 'Whether the node is the installed-firmware record' },
         fields: { type: 'string', enum: ANSWER, description: "yes, or the code update-node would refuse a change to the section's fields with" },
         rename: { type: 'string', enum: ANSWER, description: 'yes, or the code update-node would refuse a new name with' },
         section: { type: 'object', nullable: true, additionalProperties: true, description: 'The section as update-node merges into it, or null when fields is not yes' },
@@ -137,6 +138,7 @@ module.exports = {
       concept: { tapestryKey: inputs.concept, name: (h && h.name) || c.name || null, key: oKey || null },
       keptIn: kept,
       whose,
+      installedRecord: K.isInstalledRecord(facts.uuid),
       fields,
       rename,
       section: fields === 'yes' ? section : null,
