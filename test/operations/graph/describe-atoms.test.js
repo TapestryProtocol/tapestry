@@ -29,6 +29,8 @@
  *   DA16  [AC8]  a concept with no property tree, or one too large, says so
  *   DA17  [AC8]  it is a read: no transaction, the graph and the store as before; who may call it; unknown-node
  *   DA19  [AC6]  two property nodes for one field, and one that doesn't say its field
+ *   DA20 to DA23   found in review: data that can't be read, a property under two nodes for one field, a dot in a name,
+ *                  and a long list
  *   DA18  the command, the catalog's row and count, the CLI skill, and the two older answers unchanged
  *
  * EXPECTED before the story is built: every test FAILS, since the operation doesn't exist.
@@ -145,6 +147,16 @@ const SCENES = {
       let level = ['primary:rabbitBreed'];
       for (let i = 0; i < 11; i++) { for (const side of 'lr') seed.property(`deep${i}${side}`, `d${i}${side}`, 'object', level); level = [`deep${i}l`, `deep${i}r`]; }
     },
+    requests: reads('lop'),
+  },
+  unread: { before: (seed) => { seed.entries.splice(seed.entries.findIndex(([k]) => k === seed.keys.lop), 1); }, requests: reads('lop') },
+  // A second node for size, with length's node under both.
+  shared: { before: (seed) => { seed.property('size-too', 'size', 'object', ['primary:rabbitBreed']); seed.link('rabbitBreed.size.length', 'IS_A_PROPERTY_OF', 'size-too'); }, requests: (k) => [describe('plan', k.lop), make('make', k.lop), describe('made', k.lop)] },
+  // A field named as the one inside another is written.
+  dotted: { before: (seed) => seed.edit('lop', (j) => { j.rabbitBreed['size.length'] = 'a text'; }), requests: reads('lop') },
+  // The checks don't go into a list, so what is inside one can't make the tree too large.
+  longList: {
+    before: (seed) => { seed.property('rabbitBreed.tags', 'tags', 'array', ['primary:rabbitBreed']); for (let i = 0; i < 1001; i++) seed.property(`tag${i}`, `t${i}`, 'string', ['rabbitBreed.tags']); },
     requests: reads('lop'),
   },
   callers: { requests: (k) => [describe('owner', k.lop), describe('admin', k.lop, 'admin'), describe('visitor', k.lop, 'visitor'), describe('stranger', k.lop, 'stranger'), describe('unknown', '99999999-9999-4999-8999-999999999999'), get('readiness', 'check-reduction-readiness', k.lop)] },
@@ -372,6 +384,32 @@ test('DA16 [AC8]: a concept with no primary property has the tree none and no At
   const large = seen('tooLarge/lop', 'breed');
   assert(large.tree === 'too-large' && large.places.length === 0 && large.atoms === 0, `breed: too-large; got ${show([large.tree, large.places.length])}`);
   assert(seen('tooLarge/lop', 'word').tree === 'whole' && placed('tooLarge/lop', 'word', true).length === 2, 'and word is drawn');
+});
+
+test('DA20 [AC6; found in review]: with the word\'s Tapestry JSON missing and no Atoms, no place says not-filled, since the word\'s own data couldn\'t be read: each says no-atom, but for the fields the graph rebuilds', () => {
+  const d = ok('unread/lop');
+  assert(d.state === 'proposed' && d.reducible !== 'passes', show([d.state, d.reducible]));
+  const why = [...new Set(d.concepts.flatMap((c) => c.places).map((p) => p.why))];
+  assert(same(why, ['no-atom']), `got ${show(why)}`);
+});
+
+test('DA21 [AC4; found in review]: an Atom has one row and counts once, also when its property node stands under two nodes for the object it is in', () => {
+  const rows = (at) => seen(at, 'breed').places.filter((p) => p.path === 'rabbitBreed.size.length' && (p.atom || p.proposed));
+  assert(rows('shared/plan').length === 1, `proposed once; got ${show(rows('shared/plan'))}`);
+  assert(rows('shared/made').length === 1, `made once; got ${show(rows('shared/made'))}`);
+  const d = ok('shared/made');
+  assert(d.count === d.concepts.reduce((n, c) => n + c.atoms, 0) && d.unplaced === 0, `and the counts add up; got ${show([d.count, d.concepts.map((c) => c.atoms)])}`);
+});
+
+test('DA22 [AC6; found in review]: a field with a dot in its name and no property node is named, also when the same text is the path of a field inside another', () => {
+  const rows = seen('dotted/lop', 'breed').places.filter((p) => p.path === 'rabbitBreed.size.length');
+  assert(same(rows.map((p) => [p.up, p.why]), [['rabbitBreed.size', null], [null, 'no-property']]), `got ${show(rows)}`);
+});
+
+test('DA23 [AC8; found in review]: property nodes inside a list don\'t make a tree too large: over 1,000 of them are left out, and the rest is whole', () => {
+  const c = seen('longList/lop', 'breed');
+  assert(c.tree === 'whole' && c.places.filter((p) => p.proposed).length === 8, `whole, with its eight; got ${show([c.tree, c.places.length])}`);
+  assert(whyOf('longList/lop', 'breed', 'rabbitBreed.tags') === 'not-filled' && c.places.length < 1000, `and the list has its place; got ${c.places.length}`);
 });
 
 test('DA17 [AC8]: it is a read: it opens no transaction, and leaves the graph and the store as they were. The owner and an admin may call it, a visitor and a stranger may not, and a key no node has is unknown-node. A node in no concept answers with no concepts', () => {

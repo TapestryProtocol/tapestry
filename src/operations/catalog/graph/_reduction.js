@@ -21,8 +21,8 @@
  *                              true when they stand in over MAX_PROPERTIES places, and the rest then says nothing
  *     nodesUnder(ids)          every property node under those nodes, one row for each place, a node before those in it:
  *                              { rows, tooLarge }. A row is { tapestryKey, names }, names the fields from the top down to
- *                              it, null when it or one above it can't say its field. Unlike fieldsUnder it goes into lists
- *                              and into the further nodes of a field taken already
+ *                              it, null when it or one above it can't say its field. Unlike fieldsUnder it goes into lists,
+ *                              unless that takes it over MAX_PROPERTIES, and into the further nodes of a field taken already
  *   treeRow(joined)            "It has a property tree", from the primary properties joined to one JSON Schema node
  *   matchRow({ blockedBy, jsonSchema, key, tree })  "Its property tree and it match", for the concept's key; tree()
  *                              is fieldsUnder's answer, asked only when the row runs
@@ -132,7 +132,7 @@ function forestOf(rows, storedOf) {
     return places > MAX_PROPERTIES ? { ...NOTHING, unreadable: new Set(), tooLarge: true } : { ...tree, unreadable, tooLarge: false };
   }
 
-  function nodesUnder(ids) {
+  function nodesUnder(ids, intoLists = true) {
     const rows = [];
     const todo = [{ parents: ids, path: ids, names: [] }];
     while (todo.length) {
@@ -141,11 +141,12 @@ function forestOf(rows, storedOf) {
       const held = new Set(parents.flatMap((id) => [...(under.get(id) || [])]));
       const inside = [];
       for (const n of inOrder([...held].filter((id) => !path.includes(id)).map((id) => nodes.get(id)))) {
-        if (rows.length >= MAX_PROPERTIES) return { rows: [], tooLarge: true };
+        // fieldsUnder stops at a list, so what is in one can't make a tree too large.
+        if (rows.length >= MAX_PROPERTIES) return intoLists ? nodesUnder(ids, false) : { rows: [], tooLarge: true };
         const field = fieldOf(storedOf(n.tapestryKey));
         const its = names && field ? [...names, field.name] : null;
         rows.push({ tapestryKey: n.tapestryKey, names: its });
-        inside.push({ parents: [n.id], path: [...path, n.id], names: its });
+        if (intoLists || !field || !isList(field.type)) inside.push({ parents: [n.id], path: [...path, n.id], names: its });
       }
       todo.push(...inside.reverse());
     }

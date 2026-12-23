@@ -514,6 +514,8 @@ const WORDS = {
   AT9: "The concept **{concept}** has no property tree, so it holds none of this word's Atoms.",
   AT10: ['proposed Atom', 'proposed value'],
   AT11: ['Field', 'Value'],
+  AT12: 'It has no Atoms yet, and none are proposed here.',
+  AT13: ['{n} of its Atoms belong to none of its concepts.', '1 of its Atoms belongs to none of its concepts.'],
   // Story tapestry-explorer-finish #3 (ADR tapestry-explorer-finish/0002): P15 graph failure page and three-state words.
   X30: 'The Explorer could not read the graph.',
   X31: 'Neo4j did not answer.',

@@ -35,7 +35,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
 | X | every other string | X1 to X268, X270 to X278, X280 to X303 | 5 |
-| AT | the words of a word's tab "Graphical View", which draws its Atoms | AT1 to AT11 | 5.24 |
+| AT | the words of a word's tab "Graphical View", which draws its Atoms | AT1 to AT13 | 5.24 |
 | HA | the words of the two Health Audit tabs: the whole graph's, a placeholder (HA1 to HA10), and a concept's (HA11 to HA24) | HA1 to HA24 | 5.16, 5.23 |
 | CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH358 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d; CH354 to CH358 from story 4's addition of 2026-12-21), with CH359 set aside for them; CH360 to CH369 for making a word's Atoms (story 2 of the epic `node-reduction-verdict`); CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps. CH311 to CH319 and CH370 to CH399 stay free | 4.9 |
 | L | thirty more strings, numbered on their own: sixteen accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L30 | 4.8 and 5 |
@@ -1151,7 +1151,7 @@ The rows keep the order of the screens, in twenty-two groups. Nine X ids stand o
 | 5.21 The picture "Concept headers only" | X248 to X268 |
 | 5.22 Node reduction | X270 to X278, X280 to X303 |
 | 5.23 A concept's Health Audit | HA11 to HA24 |
-| 5.24 A word's Graphical View | AT1 to AT11 |
+| 5.24 A word's Graphical View | AT1 to AT13 |
 
 ### 5.1 Frame
 
@@ -1683,16 +1683,18 @@ The third tab of a word, after "Relationships". It draws the word's Atoms beside
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
 | AT1 | over the picture, for a word with Atoms and several concepts: several belong to the one seen · one does · none does | "{n} of its {m} Atoms belong to **{concept}**." · "1 of its {m} Atoms belongs to **{concept}**." · "None of its {m} Atoms belong to **{concept}**." | {n}: the Atoms whose property node is in that concept's property tree. {m}: all of the word's. {concept}: the concept in "Seen from" |
-| AT2 | after AT1, whose the rest are: several · one · all of them | "The others belong to **{concepts}**." · "The other belongs to **{concepts}**." · "They belong to **{concepts}**." | {concepts}: the other concepts that have some, with commas |
+| AT2 | after AT1, whose the rest are: several · one · all of them | "The others belong to **{concepts}**." · "The other belongs to **{concepts}**." · "They belong to **{concepts}**." | {concepts}: the other concepts that have some, with commas. Left out when AT13 shows |
 | AT3 | in place of AT1 and AT2, when one concept has them all and is the one seen; and for a word's one Atom, whichever concept has it | "All {m} of its Atoms belong to **{concept}**." · "Its one Atom belongs to **{concept}**." | {m}: as in AT1. {concept}: the concept that has them |
-| AT4 | over the picture, with no Atoms, when the word can be reduced | "It has no Atoms yet. The dashed ones are proposed." | none |
+| AT4 | over the picture, with no Atoms, when the word can be reduced and some are drawn | "It has no Atoms yet. The dashed ones are proposed." | none |
 | AT5 | in place of AT4, when it can't be reduced: some are drawn · none is | "It can't be reduced yet. The dashed Atoms are the ones it could have." · "It can't be reduced yet, and none of its fields here could have an Atom." | none. The link "Node reduction" (X198) follows |
-| AT6 | over the picture, when its Atoms differ from its data | "Its Atoms no longer match its data." | none. X300 follows when some don't say their field, and then the link "Node reduction" |
+| AT6 | over the picture, when its Atoms differ from its data | "Its Atoms no longer match its data." | none. AT13 follows when it holds, and then the link "Node reduction" |
 | AT7 | under the name of an empty place, why it has no Atom: the word has no such field · the graph rebuilds it · it is a list, or in one · its value can't be one · anything else · the field has no property node | "not filled" · "from the graph" · "a list" · "can't be a value node" · "no Atom" · "no property node" | none. "no Atom" also names an empty place in the key |
 | AT8 | under the name of an Atom that doesn't hold what the word does | "differs" | none |
 | AT9 | over the picture, last, when the concept has no primary property | "The concept **{concept}** has no property tree, so it holds none of this word's Atoms." | {concept}: as in AT1 |
 | AT10 | in the key, and the preview panel's kind line | "proposed Atom" · "proposed value" | none. Once they are made: "Atom" and "tapestry value" (X169) |
 | AT11 | the preview panel of an Atom or a value | "Field" · "Value" | none. An object's Atom has no value, and a value no field |
+| AT12 | in place of AT4 or AT5, with no Atoms and none drawn, when a field may still get one: another concept with the same key has it, the word fills none of this concept's fields, or its Tapestry JSON can't be read | "It has no Atoms yet, and none are proposed here." | none. The link "Node reduction" follows when the word can't be reduced |
+| AT13 | after AT6, when some of its Atoms are in no property tree of its concepts: several · one | "{n} of its Atoms belong to none of its concepts." · "1 of its Atoms belongs to none of its concepts." | {n}: how many |
 
 - The tab, its help, its key's title and "Put back" are those of a concept's "Graphical View".
 - With a property tree of over 1,000 places, X294's last string stands over the picture, alone.

@@ -7,7 +7,7 @@
 
 ## Coverage map
 
-52 new tests. The server's are DA, the drawing's WA-L, the tab's WA-U.
+52 new tests, as approved, and eight added since ("Added while building and reviewing"). The server's are DA, the drawing's WA-L, the tab's WA-U.
 
 | Criterion | Tests | File | Level |
 |---|---|---|---|
@@ -31,6 +31,16 @@
 | Docs and wiring | DA18, CC7; S2, S4 | `describe-atoms`, `catalog-counts`, `tapestry-explorer-wiring` | source |
 
 **Four existing tests change what they expect**, each because the ADR changes what it pinned: WRL1 (a word's tabs), S2 (the modules the browser may import), S4 (the reads the Explorer sends) and CC7 (the catalog's rows).
+
+## Added while building and reviewing
+
+Each was seen failing before its fix.
+
+- **WA-L18:** an Atom in an object whose own Atom is another concept's has no line from the word.
+- **WA-L19:** every arrangement of up to six fields in objects, for lines through nodes and lines on top of each other.
+- **WA-L20:** no line over the picture says more than the read does (AT12, AT13). **WA-L21 and DA22:** a dot in a field's name.
+- **DA20:** the word's Tapestry JSON missing. **DA21:** one property node under two nodes for one field. **DA23:** a list with over 1,000 properties in it.
+- **WA-L16, approved, changes one expectation:** an Atom in none of the word's concepts is said with AT13, not X300 (ADR Amendment 1, which waits for the owner). **WA-L2** gains AT12 and AT13.
 
 ## The word they draw
 
@@ -61,8 +71,8 @@ The ADR leaves these open; the tests settle them.
 - [x] Sets in a circle; nine sets that hold the word; a concept header that is an element of itself.
 - [x] After the Atoms are made: a value edited, a field added, a field gone, an object turned into a text, a property node cut or moved, the word's Tapestry JSON gone.
 - [x] An instance with none of the concepts and types Atoms need.
-- [ ] **Not covered here: a real Neo4j,** and how long the read takes there. Implementation tries it on a scratch stack, as the ADR says.
-- [ ] **By eye, at implementation:** Light and Dark, 760 px and 390 px, and that "Put back" is off again after another concept is chosen, which the page helper can't show.
+- [x] **Not covered here: a real Neo4j,** and how long the read takes there. Tried on a scratch Neo4j 5.26.10; the ADR's Amendment 1 has the figures.
+- [x] **By eye, at implementation,** in a browser on the built app: Light and Dark, 1,280 px, 760 px and 390 px, and that "Put back" is off again after another concept is chosen, which the page helper can't show.
 - [ ] **On the owner's instance,** after a push: Holland Lop itself.
 
 ## Existing gaps this leaves

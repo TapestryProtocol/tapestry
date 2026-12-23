@@ -43,21 +43,21 @@ As the owner or an admin looking at a word through one of its concepts, I want t
 
 ## Acceptance criteria
 
-- [ ] **AC1. The tab.** A word's page has a third tab, "Graphical View", after "Relationships", with an address of its own that keeps `?from=`. The other tabs do not change. A node that is no word, such as an Atom, does not get it.
+- [x] **AC1. The tab.** A word's page has a third tab, "Graphical View", after "Relationships", with an address of its own that keeps `?from=`. The other tabs do not change. A node that is no word, such as an Atom, does not get it.
 
-- [ ] **AC2. One concept at a time.** The picture is of the concept named in "Seen from", and choosing another there draws that one's. An Atom is drawn only for the concept whose property tree holds its property node. When Atoms of the word are left out for this, a line over the picture says how many and which concepts hold them: "{n} of its {m} Atoms belong to **{concept}**. The others belong to **{concepts}**." *(new words)*
+- [x] **AC2. One concept at a time.** The picture is of the concept named in "Seen from", and choosing another there draws that one's. An Atom is drawn only for the concept whose property tree holds its property node. When Atoms of the word are left out for this, a line over the picture says how many and which concepts hold them: "{n} of its {m} Atoms belong to **{concept}**. The others belong to **{concepts}**." *(new words)*
 
-- [ ] **AC3. The frame.** The concept header, its superset, its JSON Schema node and its property tree stand as in that concept's Graphical View. Below the superset stand only the sets on the way down to the word, each once, and then the word. No sibling of the word is drawn.
+- [x] **AC3. The frame.** The concept header, its superset, its JSON Schema node and its property tree stand as in that concept's Graphical View. Below the superset stand only the sets on the way down to the word, each once, and then the word. No sibling of the word is drawn.
 
-- [ ] **AC4. The Atoms.** They run left from the word, each in the same place as its property in the tree above. An Atom of an object has its own Atoms further left. Each Atom has a line to its property node, `IS_AN_ATOM_OF`, and one to its value, `HAS_TAPESTRY_VALUE`, which is a node of its own with the start of its text. Two Atoms with one value share its node.
+- [x] **AC4. The Atoms.** They run left from the word, each in the same place as its property in the tree above. An Atom of an object has its own Atoms further left. Each Atom has a line to its property node, `IS_AN_ATOM_OF`, and one to its value, `HAS_TAPESTRY_VALUE`, which is a node of its own with the start of its text. Two Atoms with one value share its node.
 
-- [ ] **AC5. Proposed Atoms.** For a word with no Atoms, each field that could have one shows a dashed Atom and a dashed value: the ones "Create its Atoms" would make, when the word can be reduced. A line says "It has no Atoms yet. The dashed ones are proposed." *(new words)* When the word can't be reduced it says "It can't be reduced yet. The dashed Atoms are the ones it could have." *(new words)*, with a link to "Node reduction", which says why.
+- [x] **AC5. Proposed Atoms.** For a word with no Atoms, each field that could have one shows a dashed Atom and a dashed value: the ones "Create its Atoms" would make, when the word can be reduced. A line says "It has no Atoms yet. The dashed ones are proposed." *(new words)* When the word can't be reduced it says "It can't be reduced yet. The dashed Atoms are the ones it could have." *(new words)*, with a link to "Node reduction", which says why.
 
-- [ ] **AC6. No Atom.** A property of this concept with no Atom keeps an empty place that says why: "not filled", "from the graph", "a list", "can't be a value node" or "no Atom" *(new words)*. A field of the word with no property node stands below the others and says "no property node" *(new words)*.
+- [x] **AC6. No Atom.** A property of this concept with no Atom keeps an empty place that says why: "not filled", "from the graph", "a list", "can't be a value node" or "no Atom" *(new words)*. A field of the word with no property node stands below the others and says "no property node" *(new words)*.
 
-- [ ] **AC7. When they differ.** When the word was edited after its Atoms were made, the picture draws the Atoms as they are, never proposed ones beside them. An Atom whose value is not the word's says "differs" *(new words)*, a field added since says "no Atom", and a line says "Its Atoms no longer match its data." *(new words)*, with the link to "Node reduction".
+- [x] **AC7. When they differ.** When the word was edited after its Atoms were made, the picture draws the Atoms as they are, never proposed ones beside them. An Atom whose value is not the word's says "differs" *(new words)*, a field added since says "no Atom", and a line says "Its Atoms no longer match its data." *(new words)*, with the link to "Node reduction".
 
-- [ ] **AC8. Using it.** Nodes drag, "Put back" returns them, and zoom, "Fit all" and the key work as on a concept's Graphical View. Pressing an Atom lights it and its property node together, and the preview panel shows its field and its whole value. On a phone it opens at a readable size on the word and its Atoms. While it reads, and when a read fails, it says so, and a failed read offers "Try again". A concept with no property tree says "The concept **{concept}** has no property tree, so it holds none of this word's Atoms." *(new words)* Nothing in the tab changes the graph.
+- [x] **AC8. Using it.** Nodes drag, "Put back" returns them, and zoom, "Fit all" and the key work as on a concept's Graphical View. Pressing an Atom lights it and its property node together, and the preview panel shows its field and its whole value. On a phone it opens at a readable size on the word and its Atoms. While it reads, and when a read fails, it says so, and a failed read offers "Try again". A concept with no property tree says "The concept **{concept}** has no property tree, so it holds none of this word's Atoms." *(new words)* Nothing in the tab changes the graph.
 
 ## Concepts touched
 
@@ -87,4 +87,4 @@ None. Each had a pick, and the owner's approval of 2026-12-23 took all three. Th
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction-verdict/0003-one-read-places-a-words-atoms.md`
 - Test plan: `engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/node-reduction-verdict/3-the-picture-of-a-words-atoms.md`

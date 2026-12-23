@@ -1,6 +1,6 @@
 # ADR 0003: One read places a word's Atoms, and the concept's picture draws them
 
-**Status:** Accepted (by the owner, 2026-12-23: "Approve the design", with its new wording)
+**Status:** Accepted (by the owner, 2026-12-23: "Approve the design", with its new wording); Amendment 1 waits for the owner
 **Date:** 2026-12-23
 **Story:** `engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.md`
 **Builds on:** ADR `node-reduction-verdict/0002` (what an Atom is, and how one is placed), ADR `concept-graphical-view/0001` (the concept drawn whole).
@@ -152,3 +152,17 @@ In use: the tab "Graphical View" and its help, key, "Put back" and zoom words; "
 - Story 4's names and page, creating Atoms from this tab, and what an Atom for a list looks like.
 - Drawing several concepts at once.
 - Moving any other read.
+
+## Amendment 1 (waits for the owner, from the review of 2026-12-23)
+
+**Some lines over the picture could be false.** The members of `describe-atoms`' answer stay as they are.
+
+1. **AT12, new:** "It has no Atoms yet, and none are proposed here." AT4 said "The dashed ones are proposed." with nothing dashed, for a word whose Atoms all go to another concept with the same key. AT5's second string said none of its fields could have an Atom when its Tapestry JSON couldn't be read, so nobody had looked.
+2. **AT13, new, in place of X300 here:** "{n} of its Atoms belong to none of its concepts." · "1 of its Atoms belongs to none of its concepts." `unplaced` counts every Atom in no concept of the word's. X300 says such an Atom doesn't say its field, and after a word leaves a concept it does. "Node reduction" keeps X300.
+3. **AT2** is left out when AT13 shows, since "the others" don't all have a concept then.
+4. **With its Tapestry JSON missing or unreadable** a place says `no-atom`, not `not-filled`.
+5. **A property node under two nodes for one field** has one row, and its Atom counts once. **What is inside a list** no longer makes a tree `too-large`, as in the checks of "Node reduction".
+6. **The Atoms stand under the whole property tree,** and a line over an object finds itself a free height. Before, a line could run through the property or the Atom of another field.
+7. **Tests:** WA-L16's "one says no field" now expects AT13, which changes a test the owner approved. WA-L18 to WA-L21 and DA20 to DA23 are new.
+
+**Measured** on 2026-12-23, on Neo4j 5.26.10, the version the Dockerfile installs, in a cloud session and with stand-in data: Holland Lop's shape, nine Atoms in two concepts, takes 21 to 25 statements and about 90 ms each time after the first, with 178 nodes and with 50,178.

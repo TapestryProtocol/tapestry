@@ -26,14 +26,15 @@
 
 'use strict';
 
-const { buildConceptGraph, layoutConceptGraph, nodeBox, sizeOf } = require('./explorerConceptGraph');
+const { buildConceptGraph, layoutConceptGraph, nodeBox, shapeBox, sizeOf } = require('./explorerConceptGraph');
 
 const INTO = 'IS_ATOMIZED_INTO';
 const OF = 'IS_AN_ATOM_OF';
 const VALUE = 'HAS_TAPESTRY_VALUE';
 
 const conceptOf = (answer, key) => answer.concepts.find((c) => c.tapestryKey === key) || { tapestryKey: key, name: null, tree: 'none', atoms: 0, sets: [], places: [] };
-const namesOf = (path) => path.split('.');
+/** The field's own name: what its path has after its object's, or after its section's key. A name can have dots in it. */
+const nameOf = (p) => p.path.slice((p.up === null ? p.path.indexOf('.') : p.up.length) + 1);
 
 // ── what it holds ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -71,20 +72,25 @@ function buildWordAtoms({ word, concept, answer, coreNodes, properties }) {
   const join = (type, from, to, proposed, crossing = false) => graph.edges.push({ id: `${type} ${from} ${to}`, type, from, to, tree: 'atoms', crossing, proposed });
 
   const rows = its.places.map((p, i) => ({ ...p, key: p.atom || (p.proposed ? `atom ${i}` : `place ${i}`) }));
-  const atomAt = new Map();
+  // The row of the object each is in. Names with dots can give two rows one path: the property tree tells them apart.
+  const above = new Map(properties.map((p) => [p.tapestryKey, p.parents.map((x) => x.tapestryKey)]));
+  const upOf = (p) => {
+    const at = rows.filter((r) => r.path === p.up);
+    return at.find((r) => (above.get(p.property) || []).includes(r.property)) || at[0];
+  };
+  const depthOf = (p) => { let n = 1; for (let r = p; r && r.up !== null && n < rows.length; n++) r = upOf(r); return n; };
   for (const p of rows) {
-    const name = p.path === null ? names.get(p.property) || null : namesOf(p.path).pop();
-    const shared = { key: p.key, name, path: p.path, property: p.property };
+    const name = p.path === null ? names.get(p.property) || null : nameOf(p);
+    const shared = { key: p.key, name, path: p.path, property: p.property, depth: depthOf(p) };
     if (!p.atom && !p.proposed) { add({ ...shared, kind: 'place', why: p.why }); continue; }
     add({ ...shared, kind: 'atom', value: p.value, proposed: p.proposed, differs: p.differs });
-    atomAt.set(p.path, p.key);
     if (p.atom) drawnAs.set(p.atom, p.atom);
   }
   const valueAt = new Map();
   for (const p of rows.filter((r) => r.atom || r.proposed)) {
     // An object's Atom can belong to another concept with the same key. The graph holds no line from the word then.
-    const up = p.up === null ? wordKey : atomAt.get(p.up);
-    if (up !== undefined) join(INTO, up, p.key, p.proposed);
+    const up = p.up === null ? { key: wordKey, atom: true } : upOf(p);
+    if (up && (up.atom || up.proposed)) join(INTO, up.key, p.key, p.proposed);
     if (drawnAs.has(p.property)) join(OF, p.key, p.property, p.proposed);
     if (p.value === null) continue;
     const there = drawnAs.get(p.value);
@@ -111,7 +117,8 @@ const CLEAR = 24;            // between what stands above and what the Atoms' tr
 const PRIMARY_X = -440;      // where the primary property stands, for a concept that has none
 const WORD_Y = 246;          // the lowest the word stands when there is no set to stand under
 const STRIP = 6;             // between two lines that go up side by side
-const LANE = 12;             // over an object's Atom or property, between it and the name above
+const ABOVE = 4;             // over an object's Atom or property, between it and the name above
+const BESIDE = 82;           // from the middle of a column to between it and the next: past its names, short of its lines' turn
 
 const top = (b) => b.y;
 const bottom = (b) => b.y + b.h;
@@ -138,18 +145,21 @@ function layoutWordAtoms(graph) {
     if (places.has(n.property) && !taken.has(n.property)) { taken.add(n.property); under.push(n); } else last.push(n);
   }
 
-  // How far below its property each stands: under the sets, and under whatever of the property tree is in its column.
+  // How far below its property each stands: under the sets, and under all of the property tree, so a line that runs left
+  // from one tree meets no node of the other.
   const down = fixed.filter((n) => n.side === 'down');
   const floor = Math.max(WORD_Y - CLEAR, ...down.map((n) => bottom(boxAt(n))));
   let drop = floor + CLEAR - from.y;
   // The word's own line goes left, and the first Atoms' line turns there: both stay under the frame.
   for (const n of fixed.filter((x) => x.side !== 'left' || x.kind !== 'property')) drop = Math.max(drop, bottom(boxAt(n)) + CLEAR - from.y);
   const rows = under.map((n) => { const p = places.get(n.property); return { n, p, box: nodeBox(n, p) }; });
-  for (const { box, p } of rows) {
+  if (rows.length) {
+    const first = Math.min(...rows.map((r) => top(r.box)));
+    const right = Math.max(...rows.map((r) => r.p.x)) + STEP;
     for (const f of fixed) {
       const b = boxAt(f);
       // A set in the Atoms' columns has lines round it, so the Atoms stand under all of the sets.
-      if (f.side === 'down' ? b.x < p.x + STEP : b.x < box.x + box.w && b.x + b.w > box.x) drop = Math.max(drop, (f.side === 'down' ? floor : bottom(b)) + CLEAR - top(box));
+      if (f.side === 'down') { if (b.x < right) drop = Math.max(drop, floor + CLEAR - first); } else if (b.x < right - STEP / 2) drop = Math.max(drop, bottom(b) + CLEAR - first);
     }
   }
   // Where the property tree's lines turn, the Atoms' turn too, further down: past the end of the ones above.
@@ -168,7 +178,7 @@ function layoutWordAtoms(graph) {
   places.set(word.key, { x: 0, y: from.y + drop });
   const at = places.get(word.key);
   let low = Math.max(at.y, ...rows.map(({ n }) => places.get(n.key).y));
-  for (const n of last) { low += ROW; places.set(n.key, { x: from.x - STEP * Math.max(1, (n.path ? namesOf(n.path).length : 2) - 1), y: low }); }
+  for (const n of last) { low += ROW; places.set(n.key, { x: from.x - STEP * n.depth, y: low }); }
 
   // The word's line comes down where the concept's own picture has it, then runs across under the sets.
   const held = graph.edges.find((e) => e.type === 'HAS_ELEMENT' && e.to === word.key && !e.crossing);
@@ -190,17 +200,35 @@ function layoutWordAtoms(graph) {
   // Up to the properties, each line in its own strip left of both trees: the top row's nearest them.
   const tree = [...its, ...graph.nodes.filter((n) => n.kind === 'property' || n.kind === 'primary')].filter((n) => places.has(n.key));
   let left = Math.min(from.x, ...tree.map((n) => boxAt(n).x)) - STRIP;
+  // An object has its own fields at its left, so its line leaves and arrives over it, and runs left where there is room:
+  // clear of every node and its line, of the names too when it can be, and of the other lines like it.
+  const lanes = [];
+  const laneOver = (key) => {
+    const at = places.get(key);
+    const from = at.y - half(key).h - ABOVE;
+    const near = tree.filter((n) => Math.abs(places.get(n.key).y - at.y) < 2 * ROW);
+    const free = (y, box) => !lanes.some((l) => Math.abs(l - y) < 2) && !near.some((n) => { const b = box(n); return y > b.y - 2 && y < b.y + b.h + 2; });
+    const named = (n) => (places.get(n.key).x < at.x ? boxAt(n) : shapeBox(n, places.get(n.key)));
+    const tries = Array.from({ length: 2 * ROW }, (_, i) => from + (i % 2 ? (i + 1) / 2 : -i / 2));
+    const y = [...tries.filter((t) => free(t, named)), ...tries.filter((t) => free(t, (n) => shapeBox(n, places.get(n.key)))), from][0];
+    lanes.push(y);
+    const x = at.x - 10;
+    const edge = at.y - half(key).h;
+    if (y < edge && y > edge - 3 * ABOVE) return [[x, edge], [x, y]];
+    // Out of the way of its own column first, then up or down to its lane between the two columns.
+    const step = tries.find((t) => t < edge && !lanes.some((l) => Math.abs(l - t) < 1));
+    lanes.push(step);
+    const beside = at.x - BESIDE - 2 * (lanes.length % 3);
+    return [[x, edge], [x, step], [beside, step], [beside, y]];
+  };
   for (const n of atoms) {
     const e = lines.find((x) => x.type === OF && x.from === n.key);
     if (!e) continue;
     const [a, p] = [places.get(n.key), places.get(e.to)];
     left -= STRIP;
-    // An object has its own fields at its left, so its line leaves and arrives over it.
-    const depth = (n.path ? namesOf(n.path).length : 0) % 3;
-    const out = parents.has(n.key) ? [[a.x - 10, a.y - half(n.key).h], [a.x - 10, a.y - LANE + depth], [left, a.y - LANE + depth]] : [[a.x - half(n.key).w, a.y - 4], [left, a.y - 4]];
-    const over = p.y - half(e.to).h - LANE / 2 + depth;
-    const into = (graph.left.get(e.to) || []).length ? [[left, over], [p.x - 10, over], [p.x - 10, p.y - half(e.to).h]] : [[left, p.y], [p.x - half(e.to).w, p.y]];
-    routes.set(e.id, straight([...out, ...into]));
+    const out = parents.has(n.key) ? laneOver(n.key) : [[a.x - half(n.key).w, a.y - 4]];
+    const into = (graph.left.get(e.to) || []).length ? laneOver(e.to).reverse() : [[p.x - half(e.to).w, p.y]];
+    routes.set(e.id, straight([...out, [left, out[out.length - 1][1]], [left, into[0][1]], ...into]));
   }
 
   // The values, level with the first Atom that has each. A further Atom's line goes up in a strip of its own.
@@ -257,24 +285,27 @@ function atomLines(answer, conceptKey, WORDS) {
   if (its.tree === 'too-large') { say(WORDS.X294[2], {}, true); return out; }
 
   if (answer.state === 'proposed') {
-    if (answer.reducible === 'passes') say(WORDS.AT4);
-    else say(WORDS.AT5[its.places.some((p) => p.proposed) ? 0 : 1], {}, true);
+    const fits = answer.reducible === 'passes';
+    if (its.places.some((p) => p.proposed)) say(fits ? WORDS.AT4 : WORDS.AT5[0], {}, !fits);
+    // `no-atom` doesn't say that a field couldn't have one: its Atom goes to another concept, or its data can't be read.
+    else if (fits || its.places.some((p) => p.why === 'no-atom')) say(WORDS.AT12, {}, !fits);
+    else say(WORDS.AT5[1], {}, true);
   } else {
     const m = answer.count;
     const n = its.atoms;
     const others = answer.concepts.filter((c) => c.tapestryKey !== conceptKey && c.atoms > 0);
-    const rest = m - n - answer.unplaced;
+    const rest = m - n;
     if (answer.concepts.length > 1) {
       if (n === m) say(WORDS.AT3[m === 1 ? 1 : 0], { m, concept });
       // The word's one Atom, seen from a concept that doesn't have it: say whose it is.
       else if (m === 1 && others.length === 1) say(WORDS.AT3[1], { concept: named(others[0]) });
-      else {
+      else if (m > 1) {
         say(WORDS.AT1[n === 0 ? 2 : n === 1 ? 1 : 0], { n, m, concept });
-        if (others.length && rest > 0) say(WORDS.AT2[n === 0 ? 2 : rest === 1 ? 1 : 0], { concepts: others.map(named).join(', ') });
+        if (others.length && rest > 0 && !answer.unplaced) say(WORDS.AT2[n === 0 ? 2 : rest === 1 ? 1 : 0], { concepts: others.map(named).join(', ') });
       }
     }
     if (answer.matches === 'fails') say(WORDS.AT6, {}, true);
-    if (answer.unplaced) say(WORDS.X300[answer.unplaced === 1 ? 1 : 0], { n: answer.unplaced }, true);
+    if (answer.unplaced) say(WORDS.AT13[answer.unplaced === 1 ? 1 : 0], { n: answer.unplaced }, true);
   }
   if (its.tree === 'none') say(WORDS.AT9, { concept });
   return out;

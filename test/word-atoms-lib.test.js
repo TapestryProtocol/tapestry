@@ -4,7 +4,7 @@
  *
  * Story: engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.md
  * ADR:   engineering-team/decisions/node-reduction-verdict/0003-one-read-places-a-words-atoms.md (Decisions 4 to 6)
- * Plan:  engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.test-plan.md (WA-L1 to WA-L17)
+ * Plan:  engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.test-plan.md (WA-L1 to WA-L21)
  *
  * Stack-free. Drives src/lib/explorerWordAtoms.js over src/lib/explorerConceptGraph.js, with test/helpers/wordAtomsFixtures.js's
  * answers. A node is found by what it is (its kind and its path, value or key), never by the key the module gives it.
@@ -114,6 +114,9 @@ test('WA-L2 (all): the words are the ones the owner approved with the story and 
     AT9: "The concept **{concept}** has no property tree, so it holds none of this word's Atoms.",
     AT10: ['proposed Atom', 'proposed value'],
     AT11: ['Field', 'Value'],
+    // Amendment 1, from the review.
+    AT12: 'It has no Atoms yet, and none are proposed here.',
+    AT13: ['{n} of its Atoms belong to none of its concepts.', '1 of its Atoms belongs to none of its concepts.'],
   };
   for (const [id, text] of Object.entries(want)) assert(same(WORDS[id], text), `WORDS.${id}: want ${show(text)}; got ${show(WORDS[id])} (${ADR} Decision 6)`);
 });
@@ -303,7 +306,7 @@ test('WA-L16 (AC2, AC5, AC7): the lines over the picture say how many Atoms are 
   is('and none here could have one', said(bare, F.SOURCE), [["It can't be reduced yet, and none of its fields here could have an Atom.", true]]);
   is('they differ', said({ ...h, matches: 'fails' }, F.SOURCE).slice(2), [['Its Atoms no longer match its data.', true]]);
   const lost = said({ ...counts(5, 3, 9), unplaced: 1, matches: 'fails' }, F.SOURCE);
-  is('one says no field', lost.slice(-1), [["1 of its Atoms doesn't say which field it holds.", true]]);
+  is('one belongs nowhere', lost, [['5 of its 9 Atoms belong to external source.', false], ['Its Atoms no longer match its data.', true], ['1 of its Atoms belongs to none of its concepts.', true]]);
   const one = { ...F.nested().answer, matches: 'passes' };
   is('one concept, all there', said(one, { key: key(30) }), []);
   const none = F.holland();
@@ -331,6 +334,78 @@ test('WA-L18 (AC4; found while building): an Atom inside an object whose own Ato
   assert(length && !d.graph.edges.some((e) => e.type === 'IS_ATOMIZED_INTO' && e.to === length.key), `no line into it; got ${show(d.graph.edges.filter((e) => e.to === length.key))}`);
   assert(d.graph.edges.filter((e) => e.from === length.key).length === 2 && d.place('breed.size'), 'its property and its value, and size is an empty place');
   assert(edges(d, 'IS_ATOMIZED_INTO').filter((e) => e.from === d.word.key).map((e) => d.graph.nodes.find((n) => n.key === e.to).path).sort().join() === 'breed.ears,breed.name', 'the word has its own two');
+});
+
+/** Every arrangement of `n` fields in objects, as paths: each field may hold the ones after it. */
+function shapes(n) {
+  if (n === 0) return [[]];
+  const out = [];
+  for (let inside = 0; inside < n; inside++) for (const a of shapes(inside)) for (const b of shapes(n - 1 - inside)) out.push([{ of: a }, ...b]);
+  return out;
+}
+function shaped(forest) {
+  const rows = [];
+  const walk = (list, up) => list.forEach((f, i) => { const p = `${up}.${'abcdefg'[i]}`; rows.push([p, f.of.length > 0]); walk(f.of, p); });
+  walk(forest, 'wide');
+  const base = wide(0);
+  const places = rows.map(([p, object]) => ({ path: p, property: F.PROP(p), up: p.split('.').length > 2 ? p.slice(0, p.lastIndexOf('.')) : null, object, atom: F.ATOM(p), proposed: false, value: object ? null : `value of ${p}`, differs: false, why: null }));
+  Object.assign(base.answer.concepts[0], { places, atoms: places.length });
+  base.properties.push(...places.map((p) => ({ tapestryKey: p.property, name: leaf(p.path), primary: false, parents: [{ tapestryKey: p.up ? F.PROP(p.up) : key(53), name: 'p' }], valuesFrom: [] })));
+  return { rows, reads: base };
+}
+
+test('WA-L19 (AC4; found in review): of every arrangement of up to six fields in objects, no node overlaps, no line runs through a node it doesn\'t join, and no line to a property or a value runs on top of another', () => {
+  for (let n = 1; n <= 6; n++) {
+    for (const forest of shapes(n)) {
+      const { rows, reads } = shaped(forest);
+      const d = drawn(reads);
+      const what = rows.map(([p]) => p.slice(5)).join(' ');
+      assert(!overlaps(d).length && !through(d).length, `${what}: ${show([overlaps(d), through(d)].map((x) => x.slice(0, 3)))}`);
+      const runs = d.graph.edges.filter((e) => ['IS_AN_ATOM_OF', 'HAS_TAPESTRY_VALUE'].includes(e.type)).flatMap((e) => {
+        const pts = C.linePoints(e, d.layout, d.layout.places);
+        return pts.slice(1).map((p, i) => ({ e, a: pts[i], b: p }));
+      });
+      runs.forEach((r, i) => runs.slice(i + 1).forEach((s) => {
+        for (const [flat, along] of [[0, 1], [1, 0]]) {
+          const level = r.a[flat] === r.b[flat] && s.a[flat] === s.b[flat] && Math.abs(r.a[flat] - s.a[flat]) < 1;
+          const shared = Math.min(Math.max(r.a[along], r.b[along]), Math.max(s.a[along], s.b[along])) - Math.max(Math.min(r.a[along], r.b[along]), Math.min(s.a[along], s.b[along]));
+          assert(r.e === s.e || !level || shared <= 1, `${what}: ${r.e.id} and ${s.e.id} run together for ${shared}`);
+        }
+      }));
+    }
+  }
+});
+
+test('WA-L20 (AC2, AC5, AC7; found in review): no line over the picture says more than the read does. With nothing dashed here it says nothing is proposed here; it doesn\'t say no field could have an Atom when that wasn\'t worked out; and "the others" are said only when every one of them has a concept', () => {
+  const L = lib();
+  const said = (answer, concept) => L.atomLines(answer, concept.key, WORDS).map((l) => [fill(l.text, l.values || {}).replace(/\*\*/g, ''), l.reduction === true]);
+  const is = (what, got, want) => assert(same(got, want), `${what}: want ${show(want)}; got ${show(got)}`);
+  const none = (why, reducible) => { const a = { ...F.proposed(F.holland()), reducible }; a.concepts[0].places = a.concepts[0].places.map((p) => ({ ...p, proposed: false, value: null, why })); return a; };
+  const NONE = 'It has no Atoms yet, and none are proposed here.';
+  is('it can be reduced, and another concept has them all', said(none('no-atom', 'passes'), F.SOURCE), [[NONE, false]]);
+  is('it can be reduced, and has none of these fields', said(none('not-filled', 'passes'), F.SOURCE), [[NONE, false]]);
+  is('its own data can\'t be read', said(none('no-atom', 'fails'), F.SOURCE), [[NONE, true]]);
+  const counts = (n, w, count, unplaced) => { const a = F.holland(); Object.assign(a, { count, unplaced, matches: 'fails' }); a.concepts[0].atoms = n; a.concepts[1].atoms = w; return a; };
+  const STALE = ['Its Atoms no longer match its data.', true];
+  is('none here, two nowhere', said(counts(0, 3, 5, 2), F.SOURCE), [['None of its 5 Atoms belong to external source.', false], STALE, ['2 of its Atoms belong to none of its concepts.', true]]);
+  is('its one Atom, nowhere', said(counts(0, 0, 1, 1), F.SOURCE), [STALE, ['1 of its Atoms belongs to none of its concepts.', true]]);
+});
+
+test('WA-L21 (AC4; found in review): a field whose name has a dot in it keeps its whole name, and isn\'t taken for a field inside another', () => {
+  const at = (p, up, more) => ({ path: p, property: F.PROP(`${up} ${p}`), up, object: false, atom: F.ATOM(`${up} ${p}`), proposed: false, value: null, differs: false, why: null, ...more });
+  const places = [
+    at('wide.size', null, { object: true }), at('wide.size.paw', 'wide.size', { object: true }), at('wide.size.paw.print', 'wide.size.paw', { value: 'flat' }),
+    at('wide.size.paw', null, { value: 'a text' }),
+  ];
+  const base = wide(0);
+  Object.assign(base.answer.concepts[0], { places, atoms: 4 });
+  const parents = [key(53), places[0].property, places[1].property, key(53)];
+  base.properties.push(...places.map((p, i) => ({ tapestryKey: p.property, name: 'n', primary: false, parents: [{ tapestryKey: parents[i], name: 'p' }], valuesFrom: [] })));
+  const d = drawn(base);
+  assert(same(d.of('atom').map((n) => n.name), ['size', 'paw', 'print', 'size.paw']), `their names; got ${show(d.of('atom').map((n) => n.name))}`);
+  const up = (p) => d.graph.edges.filter((e) => e.type === 'IS_ATOMIZED_INTO' && e.to === p.atom).map((e) => e.from);
+  assert(same(up(places[2]), [places[1].atom]), 'print hangs from the paw inside size');
+  assert(same(up(places[3]), [d.word.key]), 'and size.paw from the word');
 });
 
 async function run() {

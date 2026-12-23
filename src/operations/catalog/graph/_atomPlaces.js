@@ -28,6 +28,7 @@ const dotted = (at) => (at ? at.join('.') : null);
 
 /** What the word's own data holds at `at`: { value }, or { why } when it holds nothing there or a list on the way. */
 function heldAt(own, at) {
+  if (!own) return { why: 'no-atom' }; // its Tapestry JSON is missing or can't be read, so nothing says what it holds
   let value = own;
   for (const k of at) {
     if (Array.isArray(value)) return { why: 'list' };
@@ -64,16 +65,18 @@ function placesFor(plan, match) {
     return { ...row, object, proposed: true, value: mine.value };
   };
 
-  /** The fields in `section` with no property node. What is inside one of them isn't named. */
-  const without = (section, paths) => asked
-    .filter((r) => r.at[0] === section && r.property === null && !paths.has(dotted(r.at)) && (!r.up || askedAt.get(idOf(r.up)).property !== null))
+  /** The fields in `section` with no property node, those at none of the places in `there`. What is inside one of them isn't named. */
+  const without = (section, there) => asked
+    .filter((r) => r.at[0] === section && r.property === null && !there.has(idOf(r.at)) && (!r.up || askedAt.get(idOf(r.up)).property !== null))
     .map((r) => ({ path: dotted(r.at), property: null, up: dotted(r.up), object: isObject(heldAt(ownData, r.at).value), atom: null, proposed: false, value: null, differs: false, why: 'no-property' }));
 
   const concepts = trees.map((c) => {
     const { rows, tooLarge } = under(c.primaries);
     const tree = !c.primaries.length ? 'none' : tooLarge ? 'too-large' : 'whole';
-    const places = rows.map((n) => rowOf(n.tapestryKey, c.key && n.names ? [c.key, ...n.names] : null));
-    if (!tooLarge && c.key) places.push(...without(c.key, new Set(places.map((p) => p.path))));
+    // A property node under two nodes for one field stands at one place of the word's data, so it has one row.
+    const stands = [...new Map(rows.map((n) => ({ key: n.tapestryKey, at: c.key && n.names ? [c.key, ...n.names] : null })).map((n) => [idOf([n.key, n.at]), n])).values()];
+    const places = stands.map((n) => rowOf(n.key, n.at));
+    if (!tooLarge && c.key) places.push(...without(c.key, new Set(stands.map((n) => idOf(n.at)))));
     return { tapestryKey: c.tapestryKey, name: c.name, tree, atoms: places.filter((p) => p.atom).length, places };
   });
   // A tree that isn't followed has no places. The Atoms of its section say their field all the same, so they are its own.
