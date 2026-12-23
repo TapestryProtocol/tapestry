@@ -71,12 +71,10 @@ function rel() {
 }
 const coreTypes = (R) => [R.SCHEMA, R.PRIMARY, R.PROPERTIES, R.TREE, R.CORE, R.GRAPH].join('|');
 
-const CONTENT_LABELS = Object.freeze(['ListHeader', 'ListItem', 'ConceptHeader', 'Superset', 'JSONSchema', 'Property', 'Set']);
-
 /**
- * Whether a node row is a bare placeholder: a NostrEvent with no created_at and no real content (none of the
- * Tapestry content labels, no name/tapestryValue, no content, and no tags). A node filled by import file before
- * created_at was set carries real labels/name/tags and therefore counts as a live node, not bare.
+ * Whether a node row is a bare placeholder: a NostrEvent with no created_at, no name/tapestryValue, no content,
+ * and no tags. A label alone does not make an undated NostrEvent a live node; a node filled with a name, text,
+ * or tags counts as live even without created_at.
  */
 function isBarePlaceholder(r) {
   if (!r) return false;
@@ -84,11 +82,13 @@ function isBarePlaceholder(r) {
   if (!labels.includes('NostrEvent')) return false;
   const createdAt = r.created_at !== undefined ? num(r.created_at) : num(r.createdAt);
   if (createdAt !== null) return false;
-  if (labels.some((l) => CONTENT_LABELS.includes(l))) return false;
   if (text(r.name) || text(r.tapestryValue) || text(r.content)) return false;
   if (Number(r.tagCount || 0) > 0) return false;
   return true;
 }
+
+/** Cypher predicate matching isBarePlaceholder(r) for node variable `v`. */
+const barePlaceholderCypher = (v = 'n') => `('NostrEvent' IN labels(${v}) AND ${v}.created_at IS NULL AND NOT coalesce(${v}.name > '', false) AND NOT coalesce(${v}.tapestryValue > '', false) AND NOT coalesce(${v}.content > '', false) AND NOT EXISTS { MATCH (${v})-[:HAS_TAG]->(:NostrEventTag) })`;
 
 // ── a node's facts ──
 const FACTS = `UNWIND $keys AS k
@@ -518,8 +518,8 @@ function namesOf(tags) {
 }
 
 module.exports = {
-  READ, START, NAMING_TAGS, CONTENT_LABELS,
-  isBarePlaceholder, isGraphElement, scopeOf, propertyTreesOf, entriesOf, factsOf, factsOfRow, canBeLetter, isOwn, storedJson, nodesNamed,
+  READ, START, NAMING_TAGS,
+  isBarePlaceholder, barePlaceholderCypher, isGraphElement, scopeOf, propertyTreesOf, entriesOf, factsOf, factsOfRow, canBeLetter, isOwn, storedJson, nodesNamed,
   // graph list-tapestries reads a tapestry's list as export reads it (ADR tapestry-explorer-read/0003 Decision 4).
   jsonOf, listed,
   fingerprint, encodeCursor, decodeCursor, isAfter, positionOf, sendOrder, namesOf, rel,

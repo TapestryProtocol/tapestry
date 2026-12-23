@@ -13,6 +13,7 @@ const { refusal } = require('../../refusal');
 const X = require('./_search');
 const { types, conceptsOf, asCount } = require('./_walk');
 const { KEY_PATTERN } = require('./_nodes');
+const { isBarePlaceholder } = require('../export/_scope');
 const { UNKNOWN_TAPESTRY, readTapestryScope } = require('./_tapestry');
 const { placementGraph, conceptOrder, nameOrder } = require('./_conceptParts');
 const { INDEX_NAME, indexState } = require('../../../lib/graph-search-index');
@@ -42,9 +43,16 @@ function queryTerms(q) {
 }
 
 function isPlaceholderRow(row) {
+  if (isBarePlaceholder({
+    labels: row.labels,
+    created_at: row.createdAt,
+    name: row.rawName !== undefined ? row.rawName : row.name,
+    tapestryValue: row.tapestryValue,
+    content: row.content,
+    tagCount: row.tagCount,
+  })) return true;
   if (row.createdAt !== null && row.createdAt !== undefined) return false;
   const labels = Array.isArray(row.labels) ? row.labels : [];
-  if (labels.includes('NostrEvent')) return true;
   const addr = row.address;
   return typeof addr === 'string' && addr !== '' && labels.length === 1;
 }
@@ -159,9 +167,14 @@ function nodesStatement() {
      WITH n, sum(score) AS score
      ${R.trust('n', ['score'])}
      WITH n, score, counts ORDER BY score DESC, n.tapestryKey LIMIT ${X.BOUND + 1}
+     WITH n, score, counts, COUNT { MATCH (n)-[:HAS_TAG]->(:NostrEventTag) } AS tagCount
      OPTIONAL MATCH (n)-[:HAS_TAG]->(j:NostrEventTag {type: 'json'})
      OPTIONAL MATCH (n)-[:HAS_TAG]->(d:NostrEventTag {type: 'description'})
      RETURN ${R.nodeColumns('n')},
+            n.name AS rawName,
+            n.tapestryValue AS tapestryValue,
+            n.content AS content,
+            tagCount,
             n:ConceptHeader OR n:ListHeader AS isHeader,
             n.created_at AS createdAt,
             labels(n) AS labels,

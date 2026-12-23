@@ -104,7 +104,7 @@ const text = (x) => (typeof x === 'string' && x.length > 0 ? x : null);
  *   installed), which a write's schema check sets aside, as the derive's does (_schemas.js's recordCarried; ADR
  *   graph-operations-first-slice/0037 Amendment 3 item 6; review round 2, R2-N1). Empty for a node without it.
  */
-function factsOf(key, n) {
+function factsOf(key, n, opts = null) {
   const R = require('../../reads');
   const { recordCarried } = require('./_schemas');
   const labels = Array.isArray(n && n._labels) ? [...n._labels] : [];
@@ -112,9 +112,20 @@ function factsOf(key, n) {
   const name = text(n.tapestryValue) || text(n.name);
   const author = text(n.pubkey);
   const person = labels.includes('NostrUser');
-  const placeholder = require('../export/_scope').isBarePlaceholder(n);
+  const tagCount = typeof opts === 'number' ? opts
+    : (opts && typeof opts === 'object' && opts.tagCount !== undefined ? opts.tagCount : n.tagCount);
+  const placeholder = require('../export/_scope').isBarePlaceholder(tagCount === undefined ? n : { ...n, tagCount });
   const own = !person && !placeholder && R.nodeOf({ tapestryKey: key, name, address: uuid, author }, R.ownKeys()).own;
   return { key, uuid, name, author, hasLetter: n.id !== undefined && n.id !== null && !placeholder, labels, person, placeholder, own, record: recordCarried(n) };
+}
+
+/** Count of NostrEventTag nodes attached to the node keyed `key` via HAS_TAG. */
+async function tagCountOf(read, key) {
+  const rows = await read(
+    'MATCH (n:TapestryNode {tapestryKey: $key})-[:HAS_TAG]->(t:NostrEventTag) WHERE NOT n:GraphChange RETURN count(t) AS n',
+    { key },
+  );
+  return rows.length ? Number(rows[0].n || 0) : 0;
 }
 
 /**
@@ -125,7 +136,9 @@ async function whoseNode(read, key) {
   if (typeof key !== 'string' || !key) return null;
   const rows = await read('MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange RETURN n', { key });
   const n = rows.length && rows[0].n && typeof rows[0].n === 'object' ? rows[0].n : null;
-  return n ? factsOf(key, n) : null;
+  if (!n) return null;
+  const tagCount = require('../export/_scope').isBarePlaceholder(n) ? await tagCountOf(read, key) : undefined;
+  return factsOf(key, n, tagCount);
 }
 
 /** "<name>" (<address>), or the key alone, for messages. */
@@ -240,6 +253,6 @@ async function removalOf(read, key, change) {
 
 module.exports = {
   KEY_PATTERN, TYPE_PATTERN, keyInput, typeInput, UNKNOWN_NODE, NOT_OWN_NODE, PERSON_NODE, PLACEHOLDER_NODE, RELATIONSHIP,
-  requireNodes, linkFound, requireLink, factsOf, whoseNode, whoseOf, refuseUnlessOwn, requireOwn, labelOf,
+  requireNodes, linkFound, requireLink, factsOf, tagCountOf, whoseNode, whoseOf, refuseUnlessOwn, requireOwn, labelOf,
   U0, relationshipsOf, wholeNodeOf, storedOf, removalOf,
 };

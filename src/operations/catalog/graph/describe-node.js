@@ -372,7 +372,8 @@ async function describeLean(read, key, pov, D) {
 
   const [row] = await read(DN0, { key });
   if (!row || !isObject(row.n)) throw nodeGone(key);
-  const facts = N.factsOf(key, row.n);
+  const tagCount = require('../export/_scope').isBarePlaceholder(row.n) ? await N.tagCountOf(read, key) : undefined;
+  const facts = N.factsOf(key, row.n, tagCount);
   const label = N.labelOf(facts);
   const tag = facts.labels.includes('NostrEventTag');
   const kind = RS.kindOf({ isHeader: row.isHeader === true, isSuperset: row.isSuperset === true, isSet: row.isSet === true, address: facts.uuid });
@@ -424,7 +425,8 @@ async function describe(read, key, pov, D) {
 
   const [row] = await read(DN0, { key });
   if (!row || !isObject(row.n)) throw nodeGone(key);
-  const facts = N.factsOf(key, row.n);
+  const tagCount = require('../export/_scope').isBarePlaceholder(row.n) ? await N.tagCountOf(read, key) : undefined;
+  const facts = N.factsOf(key, row.n, tagCount);
   const label = N.labelOf(facts);
   const tag = facts.labels.includes('NostrEventTag');
   const kind = RS.kindOf({ isHeader: row.isHeader === true, isSuperset: row.isSuperset === true, isSet: row.isSet === true, address: facts.uuid });

@@ -47,7 +47,8 @@ const RESOLVE_BY_UUID = `UNWIND $uuids AS u
      ${R.trust('n', ['u'])}
      WHERE counts
      RETURN u AS uuid, n.tapestryKey AS tapestryKey, labels(n) AS labels, n.created_at AS created_at,
-            n.name AS name, n.tapestryValue AS tapestryValue, n.content AS content`;
+            n.name AS name, n.tapestryValue AS tapestryValue, n.content AS content,
+            COUNT { MATCH (n)-[:HAS_TAG]->(:NostrEventTag) } AS tagCount`;
 
 const NAMED_GRAPHS = `MATCH (n:TapestryNode)
      WHERE n.uuid IN $uuids AND NOT n:NostrEventTag AND NOT n:GraphChange
