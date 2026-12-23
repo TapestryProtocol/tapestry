@@ -1,6 +1,6 @@
 # ADR 0001: The trust lens reads the owner's picture; graded trust waits for a server field
 
-**Status:** Proposed
+**Status:** Accepted (the owner, 2026-12-23, with Amendment 1: "Approve and open the PR")
 **Date:** 2026-12-20
 **Story:** `engineering-team/stories/explorer-trust-lens/1-trust-lens-on-the-picture.md`
 

@@ -6,9 +6,9 @@ records and this role, and not the Implementer's view.
 **Diff:** round 1, `git diff 92cce0f8b f412022e6` (PR 617, merged into staging as f412022e6), read as it stands on staging
 3ce8a8ff6 (after PR 619). Rounds 2 and 3, the fix branch `review/explorer-trust-lens` on 3ce8a8ff6: tests `9714430ea`,
 `d8df29197`, `fae35fbc2`; fixes `f8c0180dd`, `025abc81c`, `f30f8b34d`; and the rewritten records.
-**Story:** `engineering-team/stories/explorer-trust-lens/1-trust-lens-on-the-picture.md` (Draft)
-**ADR:** `engineering-team/decisions/explorer-trust-lens/0001-the-trust-lens-reads-the-owners-picture.md` (Proposed, with Amendment 1)
-**Test plan:** `engineering-team/stories/explorer-trust-lens/1-trust-lens-on-the-picture.test-plan.md` (not approved)
+**Story:** `engineering-team/stories/explorer-trust-lens/1-trust-lens-on-the-picture.md` (Done, approved 2026-12-23)
+**ADR:** `engineering-team/decisions/explorer-trust-lens/0001-the-trust-lens-reads-the-owners-picture.md` (Accepted, with Amendment 1)
+**Test plan:** `engineering-team/stories/explorer-trust-lens/1-trust-lens-on-the-picture.test-plan.md` (approved 2026-12-23)
 
 ## In short
 
@@ -54,8 +54,8 @@ local branch, not pushed.
   after round 3.
 
 ## Verdict
-**PASS** (round 3). Not changed here: the story's status, which stays Draft until the owner approves it, the ADR and the
-test plan. Not verified by any round: a running instance with its own data and real trust scores (including one where
+**PASS** (round 3). The owner then approved the story, the ADR with Amendment 1 and the test plan on 2026-12-23
+("Approve and open the PR"), and the story was marked Done in that commit. Not verified by any round: a running instance with its own data and real trust scores (including one where
 GrapeRank only partly ran, or with no owner key set), and a local `npm test` run (this checkout lacks one package; CI's
 runs on PR 617 and PR 619 passed).
 

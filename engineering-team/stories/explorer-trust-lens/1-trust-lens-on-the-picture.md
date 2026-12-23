@@ -1,7 +1,7 @@
 # Story 1: trust-lens-on-the-picture
 
-**Status:** Draft *(awaiting the owner's approval; the code is on staging since 2026-12-23, merged on the owner's "Merge
-it as it is", and the review's fixes are on a local branch)*
+**Status:** Done *(approved by the owner on 2026-12-23 with "Approve and open the PR", after the review's PASS in round 3;
+the code went to staging that day in PR 617, and the review's fixes go in their own pull request)*
 **Created:** 2026-12-20
 **Updated:** 2026-12-23, after the review: written to match what was built and fixed
 **Type:** Feature

@@ -3,7 +3,8 @@
 **Story:** `engineering-team/stories/explorer-trust-lens/1-trust-lens-on-the-picture.md`
 **ADR:** `engineering-team/decisions/explorer-trust-lens/0001-the-trust-lens-reads-the-owners-picture.md` (with Amendment 1)
 **Date:** 2026-12-23, updated after the review the same day
-**Approved:** not yet. Written after the build, for the owner's approval.
+**Approved:** by the owner, 2026-12-23, with "Approve and open the PR", the changes to LR5 and LR6 included. Written
+after the build.
 
 ## Coverage map
 

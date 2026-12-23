@@ -15,7 +15,7 @@
 
 ### Acceptance frame
 
-*(It restates story 1, which is still a draft awaiting the owner. The frame itself was not put to him word for word.)*
+*(It restates story 1, which the owner approved on 2026-12-23. The frame itself was not put to him word for word.)*
 
 - [ ] The picture can be shaded by whether the owner's web of trust trusts each concept's author.
 - [ ] Until the instance has any trust scores, other authors show as not scored yet, never as not trusted.
@@ -25,13 +25,14 @@
 ## Epics in this book
 - `explorer-trust-lens`: story 1.
 
-## Gates still open
+## Gates
 
-- Story 1: Draft, rewritten after the review to match what was built; awaiting the owner's approval.
-- ADR 0001 with Amendment 1: Proposed, awaiting the owner.
-- Test plan: updated after the review, awaiting the owner.
-- Review: round 1 CHANGES_REQUESTED (2026-12-23); the fixes are on a local branch, not pushed.
+- Story 1: approved by the owner 2026-12-23 ("Approve and open the PR"), Done.
+- ADR 0001 with Amendment 1: Accepted, the same answer.
+- Test plan: approved, the same answer.
+- Review: three rounds, PASS in round 3 (2026-12-23).
 - Settled: "Only concepts by trusted authors" stays as built, off by default (the owner, 2026-12-23).
+- Still open: merging the review's fixes into staging (the owner's separate yes), the owner's try-out, and production.
 
 ## Provenance
 - **Mode:** Acceptance-frame

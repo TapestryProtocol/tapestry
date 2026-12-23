@@ -1,7 +1,7 @@
 # Epic: explorer-trust-lens
 
 **Created:** 2026-12-20
-**Status:** Draft *(awaiting the owner's approval; the owner asked on 2026-12-20 for a trust lens inside `/explorer`'s graph picture)*
+**Status:** Approved *(the owner asked on 2026-12-20 for a trust lens inside `/explorer`'s graph picture, and approved story 1 on 2026-12-23)*
 
 ## Goal
 
@@ -18,7 +18,7 @@ just doesn't say.
 ## Stories
 
 1. `stories/explorer-trust-lens/1-trust-lens-on-the-picture.md` — shade the picture's cards by the owner's trust
-   verdict, with an opt-in "only trusted" view. *(Draft)*
+   verdict, with an opt-in "only trusted" view. *(Done)*
 
 ## Key facts / guardrails
 
