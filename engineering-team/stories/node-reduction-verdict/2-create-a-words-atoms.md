@@ -1,6 +1,6 @@
 # Story 2: Create a word's Atoms
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-22
 **Type:** Feature
 

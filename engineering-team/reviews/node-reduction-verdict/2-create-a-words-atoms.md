@@ -257,7 +257,7 @@ Three blocking findings, each needing a test that fails first. Blocking 2 needs 
 
 #### Blocking
 
-1. **`ui/src/pages/explorer/NodeReductionTab.jsx:276`: "Check again" scrolls the answer off the screen.** The fix gives the focus back to the button, and the browser scrolls to it. In Chromium at 1280×760 the verdict ends 169 px above the window for a short checklist and 1,231 px for a long one. Before the fix it stood in view. It happens on every press where the button is below the fold. **Asked change:** give the focus without scrolling.
+1. **`ui/src/pages/explorer/NodeReductionTab.jsx:276`: "Check again" scrolls the answer off the screen.** The fix gives the focus back to the button, and the browser scrolls to it. In Chromium at 1280×760 the verdict's top is 169 px above the window for a short checklist and 1,231 px for a long one. Before the fix it stood in view. It happens on every press where the button is below the fold. **Asked change:** give the focus without scrolling.
 2. **`src/operations/catalog/graph/_atoms.js:112`** (`placesOf`): **the check can still pass a word that `create-atoms` refuses, and a dry run can say yes and the next call no.** The walk down also goes under lists and under a second node of the same name, which the check skips, and those can use up its steps. The order depends on the Atoms' random keys: eight dry runs of one word gave six yeses and two noes. It takes nine or more nested pairs of property nodes under a list, so no word known is touched. But Amendment 2 point 4 says neither can happen. **Asked change:** follow the places the word has first, all of them.
 
 #### Non-blocking
@@ -276,9 +276,9 @@ Findings 3 and 4 need a property node with two parents, which firmware's rule `p
 ### What else was checked and found right
 
 - **Without such trees,** each of 71,959 words the check passed was made and matched. 1,000 flat fields take 15 ms and three statements.
-- **`atomsOnly`** is true for the two concepts alone, and adds no query. **On an instance without the two concepts,** 134 answers are as they were, but for that one new member.
+- **`atomsOnly`** is true for the two concepts alone, and adds no query. **On an instance with the two concepts and on one without,** 67 answers each are as they were, but for that one new member.
 - **No ordinary set is refused** by `create-element` or `add-to-concept`. `move-element` refuses too.
-- **The two relationship lists** page to the same rows as a whole read. Their two added queries take the page's keys alone.
+- **The two relationship lists** page to the same rows as a whole read. The two queries added to `list-concept-relationships` take the page's keys alone; `list-node-relationships` gained a line in one it had.
 - **The tests hold:** of 21 rules broken on purpose by the two reviewers, 18 were noticed. One of the others changes nothing, one is finding 9, and one is the order of what an object's Atoms say, which goes with finding 4.
 
 ### Could not verify
@@ -291,3 +291,55 @@ Findings 3 and 4 need a property node with two parents, which firmware's rule `p
 **CHANGES_REQUESTED**
 
 Two blocking findings. Both are in fixes the owner already asked for ("Fix all thirteen"), so they go back to be finished, with a test that fails first for each.
+
+## Round 3, checked again (2026-12-23)
+
+**Diff:** `065c2fba5..d4f71817c`, the fixes to round 3's findings, and `3635fb9e8`, which finishes the eight small points below. The same two reviewers went over the first, each with its own checks. The lead made and checked the second.
+
+### Quality gates (run by the reviewer)
+
+- [ ] `npm test`: **not run**, by rule. CI runs it on the pull request.
+- [x] **Scoped run:** the 65 suites these fixes touch, 1,554 tests, passed after the last change to the code. The one suite whose scenes changed after that ran again, and passed.
+- [x] `harness-lint` clean; UI built.
+- [x] **In Chromium:** "Check again" leaves the verdict in view and keeps the focus, by keyboard and by mouse, at six window sizes. The old code, built the same way, scrolls it away.
+- [ ] **A real Neo4j:** not run again. No query changed since the check in round 3; what changed is worked out from the answers.
+- [ ] Playwright: not run, by rule.
+
+### Round 3's findings
+
+| Finding | Now |
+|---|---|
+| Blocking 1, "Check again" scrolls the answer away | Fixed |
+| Blocking 2, the check passes what the write refuses; answers that hang on a key | Fixed: 187,010 words the check passed were each made and matched, and none of 561,030 reads after changes hung on a key |
+| 3, two fields named for one edit | Fixed |
+| 4, two objects read the wrong way round | Fixed, and since for objects that are half edited too |
+| 5, a word with only its word types | Fixed |
+| 6, places worked out twice | Fixed: the worst case went from 3.2 s to 1.6 s |
+| 7, a catalog row | Fixed |
+| 8, whose link to take out | Fixed, since the advice was still wrong for a set nested in one that stands nowhere else |
+| 9, the line that forgets a press | Fixed: RP33 notices |
+| 10, a form's focus | Left as it is, by reading only; a follow-up |
+
+### What the reviewers asked for, all done
+
+None was blocking.
+
+1. **The readiness suite could fail whole beside other suites,** as in CI: its scenes' 3,682 entries were written one at a time. They are written at once now.
+2. **Two objects, half of each edited,** could be read the wrong way round. An object's Atom goes where most of it holds.
+3. **An Atom that hangs from two others** is read by its key. No operation makes one. The ADR says so.
+4. **No test held that an empty `word` is a field.** RA27 does.
+5. **The advice on `unlink-set`** (finding 8). AK15 now follows it, and the set takes a node.
+6. **Finding 5's fix also lets a word pass** whose `word` section holds only word types, beside other data. That is right, and now the ADR says it and RA27 holds it.
+7. **Six sentences** in the ADR, the story, the test plan and this review said more than was so. They are corrected, three of them above.
+8. **Two scenes shared a key** in the tests' store. No answer changed; they have their own now.
+
+### What is left, and known
+
+- After property nodes have moved, so that some Atoms fit nowhere, the read can name a field or two more than it must, about once in 2,900 changed words. It never says "matches" wrongly.
+- Query plans and timings on a graph of millions of nodes, screen readers, and browsers other than Chromium weren't tried.
+
+### Verdict (round 3, checked again)
+
+**PASS**
+
+Nothing blocking is left, and each acceptance criterion holds. One sentence waits for the owner's word: X303, "It has no data of its own." The first write on david.tapestry.ninja, the acceptance criterion's own proof on a real word, comes after staging and needs the owner's yes.
