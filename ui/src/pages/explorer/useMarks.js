@@ -20,7 +20,8 @@ import { FAILED, IN, readAnswer } from './readAll';
  * goes to the gate through onReadStatus, and no request follows. A new concept or leaving the page drops every answer
  * still on its way.
  *
- * useMarks(conceptKey, keys, onReadStatus): `keys` are every row's tapestryKey in name order, none until the rows show.
+ * useMarks(conceptKey, keys, onReadStatus): `keys` are the tapestryKeys to ask for, in name order, none until the rows
+ * show: every row's but a value node's, or the concept's own when every row is a value node.
  * Returns { state, marks, arrived, total, retry, onShown }:
  *   state    CHECKING, IN (every key answered), FAILED or NONE (the concept has no JSON Schema); IN and FAILED are
  *            readAll.js's
