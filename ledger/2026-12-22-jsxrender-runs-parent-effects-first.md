@@ -13,3 +13,5 @@ The sets workspace's change story met this in Implementation. A move chooser tha
 Fix shape: run each render's effects children first (collect them per instance and flush in post-order), as React's commit does, then check the Explorer's page suites still pass. Until then, a focus or order bug that only one of the two orders shows needs a browser run to settle.
 
 **Pointer:** `engineering-team/reviews/concept-sets-workspace/4-sets-workspace-changes.md` (Harness friction 1); `engineering-team/stories/concept-sets-workspace/4-sets-workspace-changes.test-plan.md` (Amendment 2, "After implementation")
+
+**Another way the renderer differs from a browser, noted at the book's close (audit `concept-sets-workspace` § 7 F4).** It finds the node that holds focus by its child indexes, and drops empty children. So a sibling that comes or goes before that node shifts its place, and the harness then counts focus as lost where a browser would keep it. No case hits this today (story 3, review round 8; story 4, review rounds 3 and 4, § Harness friction).
