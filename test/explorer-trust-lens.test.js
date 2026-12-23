@@ -15,6 +15,7 @@
  *   LR6  failed owner read: the picture stays, the lens says it could not read trust (AC-7)
  *   LR7  the tapestry picture (externalRead, scope tapestry) gets the same lens (AC-8)
  *   LR8  turning the lens off restores the picture and hides only-trusted
+ *   LR9  Fit all keeps the shading on each concept's mark
  */
 
 const path = require('path');
@@ -167,6 +168,18 @@ test('LR8: turning the lens off restores every card and clears only-trusted', as
   assert(cards(env.tree).length === 7 && cards(env.tree).every((c) => c.props['data-trust'] === undefined), 'all seven cards back, no trust look');
   await click(env, toggle());
   assert(cards(env.tree).length === 7, 'only-trusted does not come back by itself when the lens turns on again');
+});
+
+test('LR9: Fit all keeps the shading: each concept\'s mark carries its band while the lens is on', async () => {
+  const { env } = await mountPicture();
+  await click(env, btn(env.tree, new RegExp(TRUST_WORDS.toggle)));
+  await click(env, btn(env.tree, /^Fit all$/));
+  const marks = all(env.tree, (n) => n.type === 'g' && n.props['data-trust'] !== undefined);
+  const bands = marks.map((m) => m.props['data-trust']).sort();
+  assert(show(bands) === show(['noAuthor', 'own', 'trusted', 'untrusted']), `marks ${show(bands)}`);
+  assert(marks.every((m) => String(m.props.className).includes(`explorer-trust-${m.props['data-trust']}`)), 'each mark takes its band class');
+  await click(env, btn(env.tree, new RegExp(TRUST_WORDS.toggle)));
+  assert(all(env.tree, (n) => n.type === 'g' && n.props['data-trust'] !== undefined).length === 0, 'no band on marks once the lens is off');
 });
 
 async function run() {
