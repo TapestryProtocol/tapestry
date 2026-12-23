@@ -20,8 +20,16 @@ import {
 } from './mapping.js';
 import { buildInstructions, formatWritesNote, loadSkillMarkdown, readSkillSections } from './instructions.js';
 import { httpAllowedWritesForPhase, httpDisallowedInputsForPhase } from './phases.js';
-import { extractWriteChange } from './oauth/write-audit.js';
+import { assertWriteAuditLog, extractWriteChange } from './oauth/write-audit.js';
 import { assertFirmwareGuard } from './firmware-guard.js';
+
+const GATEWAY_STATUSES = new Set([502, 503, 504]);
+
+function isDeclaredRefusal(op, status, json) {
+  const code = json && typeof json.code === 'string' && json.code ? json.code : null;
+  if (!code || !Array.isArray(op && op.refusals)) return false;
+  return op.refusals.some((r) => r && r.status === status && r.code === code);
+}
 
 const PKG = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 /** Maximum rate-limited refusal lines appended to the write audit log per approval per 60-second window (ADR 0007). */
@@ -84,9 +92,11 @@ export function createTapestryMcpFactory({
   writeAudit = null,
   writeLimiter = null,
   firmwareGuard = null,
+  verifyWriteCallerRole = null,
   onWarning = (msg) => process.stderr.write(`${msg}\n`),
   onError = (err) => process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`),
 }) {
+  if (writeAudit) assertWriteAuditLog(writeAudit);
   if (firmwareGuard) assertFirmwareGuard(firmwareGuard);
   readSkillSections(skillMarkdown); // a skill without the sections the instructions need stops the server at start
   const basePolicy = config.policy;
@@ -206,12 +216,12 @@ export function createTapestryMcpFactory({
         tool: name,
       } : null;
 
-      const recordLocalRefusal = (code, status) => {
+      const recordLocalRefusal = (code, status, outcome = 'refused') => {
         if (!isRemoteWrite || !writeAudit) return;
         const refusedEntry = {
           at: new Date().toISOString(),
           ...baseAuditFields,
-          outcome: 'refused',
+          outcome,
           changeId: null,
           changeAt: null,
           status,
@@ -223,7 +233,7 @@ export function createTapestryMcpFactory({
           writeAudit.record(refusedEntry);
         } catch (err) {
           onError(new Error(
-            `write audit record could not be saved for ${code} refusal (${err && err.message ? err.message : err}); fallback record: ${JSON.stringify(refusedEntry)}`,
+            `write audit record could not be saved for ${code} (${err && err.message ? err.message : err}); fallback record: ${JSON.stringify(refusedEntry)}`,
           ));
         }
       };
@@ -253,6 +263,21 @@ export function createTapestryMcpFactory({
 
       const opInputs = toOperationInputs(args, op, callerPolicy.defaults);
 
+      if (isRemoteWrite && typeof verifyWriteCallerRole === 'function') {
+        const roleCheck = await verifyWriteCallerRole();
+        if (!roleCheck || roleCheck.ok !== true) {
+          const code = (roleCheck && roleCheck.code) || 'caller-role-unavailable';
+          const outcome = (roleCheck && roleCheck.outcome) || 'refused';
+          const status = roleCheck && typeof roleCheck.status === 'number' ? roleCheck.status : (outcome === 'not-sent' ? null : 503);
+          const message = (roleCheck && roleCheck.message) || 'This write was refused because the server could not verify its account role. Nothing changed.';
+          if (roleCheck && roleCheck.detail) {
+            onError(new Error(`write '${op.group} ${op.name}' ${code}: ${roleCheck.detail}`));
+          }
+          recordLocalRefusal(code, status, outcome);
+          return formatToolError(code, message);
+        }
+      }
+
       if (isRemoteWrite && firmwareGuard) {
         const guard = await firmwareGuard.checkWrite({ op, inputs: opInputs, operations: sharedRaw.operations });
         if (!guard || guard.allow !== true) {
@@ -267,13 +292,12 @@ export function createTapestryMcpFactory({
       if (isRemoteWrite && writeAudit) {
         try {
           writeAudit.preflight();
-          if (typeof writeAudit.begin === 'function') {
-            writeId = writeAudit.begin({ at: new Date().toISOString(), ...baseAuditFields });
-          }
+          writeId = writeAudit.begin({ at: new Date().toISOString(), ...baseAuditFields });
         } catch (err) {
+          onError(new Error(`write audit log unavailable before '${op.group} ${op.name}': ${err && err.message ? err.message : err}`));
           return formatToolError(
             'audit-unavailable',
-            `Write audit log is not writable (${err && err.message ? err.message : err}); write refused before calling the instance.`,
+            'The server could not record this write in its activity log, so the write was refused and nothing changed.',
           );
         }
       }
@@ -284,40 +308,115 @@ export function createTapestryMcpFactory({
       } catch (err) {
         const errMsg = err && err.message ? err.message : String(err);
         if (op.kind === 'write') {
-          if (isRemoteWrite && writeAudit) {
-            const unknownEntry = {
+          const t = err && typeof err === 'object' && err.transport && typeof err.transport === 'object' ? err.transport : null;
+          const recordWriteError = (entry) => {
+            if (!isRemoteWrite || !writeAudit) return;
+            try {
+              writeAudit.record(entry);
+            } catch (recErr) {
+              onError(new Error(
+                `write audit record could not be saved after ${entry.outcome} write (${recErr && recErr.message ? recErr.message : recErr}); fallback record: ${JSON.stringify(entry)}`,
+              ));
+            }
+          };
+
+          if (t && (t.phase === 'sign-in' || t.requestSent === false)) {
+            onError(new Error(`write '${op.group} ${op.name}' not sent: ${errMsg}`));
+            recordWriteError({
               ...(writeId ? { writeId } : {}),
               at: new Date().toISOString(),
               ...baseAuditFields,
-              outcome: 'unknown',
+              outcome: 'not-sent',
               changeId: null,
               changeAt: null,
-              status: null,
+              status: typeof t.httpStatus === 'number' ? t.httpStatus : null,
               ok: false,
-              errorCode: 'outcome-unknown',
-            };
-            try {
-              writeAudit.record(unknownEntry);
-            } catch (recErr) {
-              onError(new Error(
-                `write audit record could not be saved after unknown write outcome (${recErr && recErr.message ? recErr.message : recErr}); fallback record: ${JSON.stringify(unknownEntry)}`,
-              ));
-            }
+              errorCode: 'not-sent',
+            });
+            return formatToolError(
+              'not-sent',
+              `Write '${op.group} ${op.name}' was not sent because the server could not reach or sign in to the brain. Nothing changed.`,
+            );
           }
+
+          if (t && t.refused === true) {
+            const code = t.kind === 'redirect' ? 'http-redirect' : (t.httpStatus ? `http-${t.httpStatus}` : 'write-refused');
+            onError(new Error(`write '${op.group} ${op.name}' refused (${code}): ${errMsg}`));
+            recordWriteError({
+              ...(writeId ? { writeId } : {}),
+              at: new Date().toISOString(),
+              ...baseAuditFields,
+              outcome: 'refused',
+              changeId: null,
+              changeAt: null,
+              status: typeof t.httpStatus === 'number' ? t.httpStatus : null,
+              ok: false,
+              errorCode: code,
+            });
+            const msg = t.kind === 'redirect'
+              ? `Write '${op.group} ${op.name}' was refused because the brain answered with a redirect. Nothing changed.`
+              : `Write '${op.group} ${op.name}' was refused (HTTP ${t.httpStatus || 'error'}). Nothing changed.`;
+            return formatToolError(code, msg);
+          }
+
+          onError(new Error(`write '${op.group} ${op.name}' outcome unknown: ${errMsg}`));
+          recordWriteError({
+            ...(writeId ? { writeId } : {}),
+            at: new Date().toISOString(),
+            ...baseAuditFields,
+            outcome: 'unknown',
+            changeId: null,
+            changeAt: null,
+            status: t && typeof t.httpStatus === 'number' ? t.httpStatus : null,
+            ok: false,
+            errorCode: 'outcome-unknown',
+          });
           return formatToolError(
             'outcome-unknown',
-            `Write '${op.group} ${op.name}' was sent, but no answer arrived (${errMsg}). The outcome is unknown: the brain may already have saved this change. Check graph history before trying again.`,
+            `Write '${op.group} ${op.name}' may have reached the brain, but no clear answer arrived. The outcome is unknown: the brain may already have saved this change. Check graph history before trying again.`,
           );
         }
         return formatToolError('call-failed', errMsg);
       }
 
+      if (op.kind === 'write' && GATEWAY_STATUSES.has(response.status) && !isDeclaredRefusal(op, response.status, response.json)) {
+        const snippet = response && response.json ? JSON.stringify(response.json).slice(0, 200) : '';
+        onError(new Error(`write '${op.group} ${op.name}' received gateway HTTP ${response.status} from ${client.origin}: ${snippet}`));
+        if (isRemoteWrite && writeAudit) {
+          const gwEntry = {
+            ...(writeId ? { writeId } : {}),
+            at: new Date().toISOString(),
+            ...baseAuditFields,
+            outcome: 'unknown',
+            changeId: null,
+            changeAt: null,
+            status: response.status,
+            ok: false,
+            errorCode: 'outcome-unknown',
+          };
+          try {
+            writeAudit.record(gwEntry);
+          } catch (recErr) {
+            onError(new Error(
+              `write audit record could not be saved after gateway response (${recErr && recErr.message ? recErr.message : recErr}); fallback record: ${JSON.stringify(gwEntry)}`,
+            ));
+          }
+        }
+        return formatToolError(
+          'outcome-unknown',
+          `Write '${op.group} ${op.name}' may have reached the brain, but a gateway answered instead (HTTP ${response.status}). The outcome is unknown: the brain may already have saved this change. Check graph history before trying again.`,
+        );
+      }
+
       const formatted = formatOperationResult(op, response);
       if (isRemoteWrite && writeAudit) {
-        const { outcome, changeId, changeAt } = extractWriteChange(response);
-        const errorCode = formatted.isError && response && response.json && typeof response.json.code === 'string'
-          ? response.json.code
+        const { outcome: rawOutcome, changeId, changeAt } = extractWriteChange(response);
+        const errorCode = formatted.isError
+          ? (response && response.json && typeof response.json.code === 'string' && response.json.code
+            ? response.json.code
+            : `http-${response.status}`)
           : null;
+        const outcome = rawOutcome || (formatted.isError ? 'refused' : null);
         const entry = {
           ...(writeId ? { writeId } : {}),
           at: new Date().toISOString(),

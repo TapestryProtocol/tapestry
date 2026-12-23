@@ -27,6 +27,7 @@ import {
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createTapestryMcpFactory } from './server.js';
 import { createHttpFirmwareGuard } from './firmware-guard.js';
+import { verifyAdminWriteRole } from './caller-role.js';
 import { loadHttpConfig, resolveStorePath } from './http-config.js';
 import { FileOAuthStore, assertOAuthStore } from './oauth/store.js';
 import { FileWriteAuditLog, assertWriteAuditLog, writeAuditFileFor } from './oauth/write-audit.js';
@@ -121,29 +122,24 @@ function formatHostForUrl(host) {
  */
 async function resolveStartupAccess(client, configuredPubkeys, writesPhase) {
   let opsData = null;
-  const needOps = writesPhase !== 'off' || !(configuredPubkeys && configuredPubkeys.size > 0);
-  if (needOps) {
-    try {
-      opsData = await client.fetchOperations();
-    } catch (err) {
-      if (writesPhase !== 'off') {
+  if (writesPhase !== 'off') {
+    const check = await verifyAdminWriteRole(client);
+    if (!check.ok) {
+      if (check.code === 'caller-role-not-allowed') {
         throw new Error(
-          `HTTP writing (${writesPhase}) requires verifying the instance caller role at startup, but ${client.origin} did not answer: ${(err && err.message) || err}`,
+          `HTTP writing (${writesPhase}) requires an admin agent key so the owner's protected concepts remain enforced; `
+          + `this instance identified the caller as '${check.role}'. Configure an admin key (and TAPESTRY_MCP_ALLOWED_PUBKEYS) before enabling HTTP writes.`,
         );
       }
-      throw err;
-    }
-  }
-  const caller = opsData && opsData.caller ? opsData.caller : null;
-  if (writesPhase !== 'off') {
-    const role = caller && typeof caller.role === 'string' && caller.role ? caller.role : 'unknown';
-    if (role !== 'admin') {
       throw new Error(
-        `HTTP writing (${writesPhase}) requires an admin agent key so the owner's protected concepts remain enforced; `
-        + `this instance identified the caller as '${role}'. Configure an admin key (and TAPESTRY_MCP_ALLOWED_PUBKEYS) before enabling HTTP writes.`,
+        `HTTP writing (${writesPhase}) requires verifying the instance caller role at startup, but ${client.origin} did not answer: ${check.detail}`,
       );
     }
+    opsData = check.opsData;
+  } else if (!(configuredPubkeys && configuredPubkeys.size > 0)) {
+    opsData = await client.fetchOperations();
   }
+  const caller = opsData && opsData.caller ? opsData.caller : null;
   if (configuredPubkeys && configuredPubkeys.size > 0) {
     return configuredPubkeys;
   }
@@ -210,6 +206,7 @@ export async function startHttpServer({
     writeAudit,
     writeLimiter,
     firmwareGuard: createHttpFirmwareGuard({ client }),
+    verifyWriteCallerRole: () => verifyAdminWriteRole(client),
     onWarning,
     onError,
   });

@@ -14,6 +14,9 @@
  *   T1 the patterns catch each shape of id, in a string and a template, and leave a comment, a version and a word alone
  *   T2 no .js file under src/operations/ or clients/cli/src/ holds an id outside a comment, but those listed below
  *   T3 every file listed below still exists, and a FEEDS_FIRMWARE file holds no id but the ones it keeps
+ *   T4 the MCP public-text patterns catch private labels in titles, comments, and records while allowing public test-plan labels
+ *   T5 no file under clients/mcp/src/, test/mcp-server*.test.js, or MCP stories/decisions holds a private label (including comments)
+ *   T6 every MCP exception file still exists and still matches its exact excepted count
  */
 
 const fs = require('fs');
@@ -30,6 +33,64 @@ const PATTERNS = [/\b[A-Z]\d{1,2}\.\d+(\.[a-z])?\b/g, /\bP-\d+\b/g];
 // and changing it would change firmware. Each names the ids it keeps; it stays here until firmware changes with it.
 const FEEDS_FIRMWARE = {
 };
+
+const MCP_CODE_ROOTS = ['clients/mcp/src'];
+const MCP_TEST_FILES = ['test/mcp-server.test.js', 'test/mcp-server-http.test.js'];
+const MCP_DOC_ROOTS = ['engineering-team/stories/mcp-server', 'engineering-team/decisions/mcp-server'];
+const MCP_PRIVATE_LABEL_PATTERNS = [
+  ...PATTERNS,
+  /\b[XY]\d+_\d+\b/g,
+  /\bFinding\s+\d+\b/gi,
+  /\bRequirement\s+\d+\b/gi,
+  /\([SMXY]\d+\)/g,
+];
+
+// Fair public uses in MCP docs and older tests that match a pattern above, each with its exact count and reason.
+const MCP_PUBLIC_EXCEPTIONS = {
+  'engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md': [
+    { id: '(S1)', count: 1, reason: 'Names public test S1 defined in engineering-team/stories/mcp-server/3-mcp-server-http-oauth.test-plan.md.' },
+  ],
+  'engineering-team/stories/mcp-server/6-oversized-body-413-arrives.md': [
+    { id: 'finding 4', count: 1, reason: 'Refers to public review engineering-team/reviews/mcp-server/6-oversized-body-413-arrives.md (round 1).' },
+    { id: 'Finding 4', count: 1, reason: 'Refers to public review engineering-team/reviews/mcp-server/6-oversized-body-413-arrives.md (round 1).' },
+  ],
+  'engineering-team/stories/mcp-server/6-oversized-body-413-arrives.test-plan.md': [
+    { id: 'finding 4', count: 4, reason: 'Refers to public review engineering-team/reviews/mcp-server/6-oversized-body-413-arrives.md (round 1).' },
+  ],
+  'test/mcp-server-http.test.js': [
+    { id: 'finding 4', count: 2, reason: 'Existing titles of L7 (public review 6-oversized-body-413-arrives.md) and O1 (Story 3).' },
+    { id: 'finding 6', count: 1, reason: 'Existing title of C2 (Story 3).' },
+  ],
+};
+
+function filesUnderWithExt(rel, ext) {
+  const dir = path.join(ROOT, rel);
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const r = path.posix.join(rel, e.name);
+    if (e.isDirectory()) return filesUnderWithExt(r, ext);
+    return e.isFile() && e.name.endsWith(ext) ? [r] : [];
+  });
+}
+
+function mcpPublicFiles() {
+  return [
+    ...MCP_CODE_ROOTS.flatMap((r) => filesUnderWithExt(r, '.js')),
+    ...MCP_TEST_FILES,
+    ...MCP_DOC_ROOTS.flatMap((r) => filesUnderWithExt(r, '.md')),
+  ];
+}
+
+/** Each private label in full MCP text (including comments): { line, id, text }. */
+function mcpLabelsIn(src) {
+  const found = [];
+  src.split('\n').forEach((text, i) => {
+    for (const p of MCP_PRIVATE_LABEL_PATTERNS) {
+      for (const m of text.matchAll(p)) found.push({ line: i + 1, id: m[0], text: text.trim() });
+    }
+  });
+  return found;
+}
 
 function jsFilesUnder(rel) {
   const dir = path.join(ROOT, rel);
@@ -90,6 +151,61 @@ test('T3 every file listed still exists, and a FEEDS_FIRMWARE file holds no id b
   for (const [rel, keeps] of Object.entries(FEEDS_FIRMWARE)) {
     const ids = new Set(idsIn(fs.readFileSync(path.join(ROOT, rel), 'utf8')).map((f) => f.id));
     for (const id of keeps) if (!ids.has(id)) stale.push(`${rel} keeps ${id}, which it no longer holds`);
+  }
+  assert(!stale.length, stale.join('; '));
+});
+
+test('T4 the MCP public-text patterns catch private labels in titles, comments, and records while allowing public test-plan labels', () => {
+  const caught = mcpLabelsIn([
+    "test('X1_1: sample title (M1)', () => {});",
+    '// Finding 18: comment with (S2) and (M4) and (M5)',
+    '/* Requirement 11 and Y2_3 in block comment */',
+    'Record line naming A10.34 and P-210.',
+  ].join('\n')).map((f) => f.id);
+  for (const id of ['X1_1', '(M1)', 'Finding 18', '(S2)', '(M4)', '(M5)', 'Requirement 11', 'Y2_3', 'A10.34', 'P-210']) {
+    assert(caught.includes(id), `missed ${id}; caught ${caught.join(', ')}`);
+  }
+  const allowed = mcpLabelsIn([
+    "test('HW7: plain wording and GATE5 and WP6 and OP3 and FG4 and P2_OFF', () => {});",
+    '// Public plans define HW8, HW16, D1, F1, K6, R7, A4, C4, L7, W3, G1, S1, T3, O1, M3, U1, P6, E10, SF3',
+    'PKCE S256, RFC 7591, ADR mcp-server/0007, version 2.1.3.',
+  ].join('\n'));
+  assert(!allowed.length, `caught public label: ${allowed.map((f) => `${f.line}: ${f.id}`).join('; ')}`);
+});
+
+test('T5 no file under clients/mcp/src/, test/mcp-server*.test.js, or MCP stories/decisions holds a private label (including comments)', () => {
+  const files = mcpPublicFiles();
+  assert(files.length >= 25, `expected at least 25 MCP public files; found ${files.length}`);
+  const problems = [];
+  for (const rel of files) {
+    const hits = mcpLabelsIn(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+    const budget = new Map((MCP_PUBLIC_EXCEPTIONS[rel] || []).map((e) => [e.id, e.count]));
+    for (const f of hits) {
+      const rem = budget.get(f.id) || 0;
+      if (rem > 0) {
+        budget.set(f.id, rem - 1);
+      } else {
+        problems.push(`${rel}:${f.line}: ${f.id}: ${f.text.slice(0, 120)}`);
+      }
+    }
+  }
+  assert(!problems.length, `${problems.length} private label(s) in MCP public files:\n        ${problems.join('\n        ')}`);
+});
+
+test('T6 every MCP exception file still exists and still matches its exact excepted count', () => {
+  const listed = Object.keys(MCP_PUBLIC_EXCEPTIONS);
+  const missing = listed.filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
+  assert(!missing.length, `listed but gone, take them off the list: ${missing.join(', ')}`);
+  const stale = [];
+  for (const [rel, entries] of Object.entries(MCP_PUBLIC_EXCEPTIONS)) {
+    const counts = new Map();
+    for (const f of mcpLabelsIn(fs.readFileSync(path.join(ROOT, rel), 'utf8'))) {
+      counts.set(f.id, (counts.get(f.id) || 0) + 1);
+    }
+    for (const e of entries) {
+      const got = counts.get(e.id) || 0;
+      if (got !== e.count) stale.push(`${rel} expects ${e.count} of ${e.id} (${e.reason}), found ${got}`);
+    }
   }
   assert(!stale.length, stale.join('; '));
 });

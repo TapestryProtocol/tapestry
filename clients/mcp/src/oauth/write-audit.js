@@ -3,10 +3,9 @@
  *
  * Because every remote call runs as the server's one instance key, the Tapestry instance's `GraphChange` history
  * alone cannot distinguish which OAuth approval (grant) or assistant made a write. This module keeps a narrow
- * replaceable interface (`WriteAuditLog`: `preflight`, `record`, `list`, plus optional write-ahead `begin` and
- * detailed `listDetailed`) and its single-host JSONL file implementation (`FileWriteAuditLog`), linking each MCP
- * write to the instance's `changeId` so the owner can trace from approval + assistant + time straight to
- * `graph history`.
+ * replaceable interface (`WriteAuditLog`: `preflight`, `begin`, `record`, `list`, plus optional `listDetailed`)
+ * and its single-host JSONL file implementation (`FileWriteAuditLog`), linking each MCP write to the instance's
+ * `changeId` so the owner can trace from approval + assistant + time straight to `graph history`.
  *
  * Write-ahead recording: `begin()` appends a pending `outcome: 'unknown'` entry carrying a unique `writeId`
  * BEFORE a write leaves for the instance, and `record()` appends the completion entry carrying the same `writeId`
@@ -20,8 +19,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { ensurePrivateDir } from './fs-private.js';
 
-export const WRITE_AUDIT_METHODS = Object.freeze(['preflight', 'record', 'list']);
+export const WRITE_AUDIT_METHODS = Object.freeze(['preflight', 'begin', 'record', 'list']);
 
 export function assertWriteAuditLog(log) {
   const missing = WRITE_AUDIT_METHODS.filter((m) => !log || typeof log[m] !== 'function');
@@ -35,63 +35,49 @@ export function writeAuditFileFor(storePath) {
 }
 
 /**
- * Create any missing parent directories with mode `0700`, never modifying permissions on directories that
- * already existed.
- */
-function ensurePrivateDir(dir) {
-  const target = path.resolve(dir);
-  const missing = [];
-  let cur = target;
-  while (!fs.existsSync(cur)) {
-    missing.push(cur);
-    const parent = path.dirname(cur);
-    if (parent === cur) break;
-    cur = parent;
-  }
-  for (let i = missing.length - 1; i >= 0; i -= 1) {
-    try {
-      fs.mkdirSync(missing[i], { mode: 0o700 });
-      if (process.platform !== 'win32') {
-        try { fs.chmodSync(missing[i], 0o700); } catch { /* not ours to change */ }
-      }
-    } catch (err) {
-      if (!err || err.code !== 'EEXIST') throw err;
-    }
-  }
-}
-
-/**
  * Append one JSON line to `filePath` with mode `0600`. If the file is non-empty and its last byte is not a
  * newline (for example after an interrupted write), prepend a newline so the new record never joins onto a
- * half-written line.
+ * half-written line. Verifies every byte of the line was written and forces the file descriptor to disk via
+ * `fsyncSync` before returning so a partial write or power loss cannot let a write leave unrecorded.
  */
-function appendJsonLine(filePath, recordObj) {
-  ensurePrivateDir(path.dirname(filePath));
+function appendJsonLine(filePath, recordObj, fsOps = fs) {
+  ensurePrivateDir(path.dirname(filePath), fsOps);
   const payload = `${JSON.stringify(recordObj)}\n`;
   let needsLeadingNewline = false;
   try {
-    const st = fs.statSync(filePath);
+    const st = fsOps.statSync(filePath);
     if (st.size > 0) {
-      const rfd = fs.openSync(filePath, 'r');
+      const rfd = fsOps.openSync(filePath, 'r');
       try {
         const last = Buffer.alloc(1);
-        const read = fs.readSync(rfd, last, 0, 1, st.size - 1);
+        const read = fsOps.readSync(rfd, last, 0, 1, st.size - 1);
         if (read === 1 && last[0] !== 0x0a) needsLeadingNewline = true;
       } finally {
-        fs.closeSync(rfd);
+        fsOps.closeSync(rfd);
       }
     }
   } catch (err) {
     if (!err || err.code !== 'ENOENT') throw err;
   }
-  const fd = fs.openSync(filePath, 'a', 0o600);
+  const buf = Buffer.from(needsLeadingNewline ? `\n${payload}` : payload, 'utf8');
+  const fd = fsOps.openSync(filePath, 'a', 0o600);
   try {
-    fs.writeSync(fd, needsLeadingNewline ? `\n${payload}` : payload);
+    let offset = 0;
+    while (offset < buf.length) {
+      const written = fsOps.writeSync(fd, buf, offset, buf.length - offset);
+      if (!Number.isInteger(written) || written <= 0) {
+        throw new Error(`Short write to audit log (${offset} of ${buf.length} bytes written).`);
+      }
+      offset += written;
+    }
+    if (typeof fsOps.fsyncSync === 'function') {
+      fsOps.fsyncSync(fd);
+    }
     if (process.platform !== 'win32') {
-      try { fs.fchmodSync(fd, 0o600); } catch { /* ignore */ }
+      try { fsOps.fchmodSync(fd, 0o600); } catch { /* ignore */ }
     }
   } finally {
-    fs.closeSync(fd);
+    fsOps.closeSync(fd);
   }
 }
 
@@ -171,20 +157,21 @@ export function readWriteAuditEntries(filePath, opts = {}) {
 
 /** Single-host append-only `0600` JSONL implementation of `WriteAuditLog`. */
 export class FileWriteAuditLog {
-  constructor(filePath) {
+  constructor(filePath, { fsOps = fs } = {}) {
     this.filePath = path.resolve(filePath);
+    this.fsOps = fsOps;
   }
 
   /** Verify the audit file can be opened for append before any write reaches the instance. */
   preflight() {
-    ensurePrivateDir(path.dirname(this.filePath));
-    const fd = fs.openSync(this.filePath, 'a', 0o600);
+    ensurePrivateDir(path.dirname(this.filePath), this.fsOps);
+    const fd = this.fsOps.openSync(this.filePath, 'a', 0o600);
     try {
       if (process.platform !== 'win32') {
-        try { fs.fchmodSync(fd, 0o600); } catch { /* ignore if unsupported */ }
+        try { this.fsOps.fchmodSync(fd, 0o600); } catch { /* ignore if unsupported */ }
       }
     } finally {
-      fs.closeSync(fd);
+      this.fsOps.closeSync(fd);
     }
   }
 
@@ -209,7 +196,7 @@ export class FileWriteAuditLog {
       changeAt: null,
       status: null,
       ok: false,
-    });
+    }, this.fsOps);
     return writeId;
   }
 
@@ -229,7 +216,7 @@ export class FileWriteAuditLog {
       status: typeof entry.status === 'number' ? entry.status : null,
       ok: Boolean(entry.ok),
       ...(entry.errorCode ? { errorCode: entry.errorCode } : {}),
-    });
+    }, this.fsOps);
   }
 
   list(opts = {}) {

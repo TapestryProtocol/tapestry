@@ -341,6 +341,13 @@ Updates Decision 1 (writes over HTTP), "Decisions for the owner" item 5, and Con
     replicas (see ADR `mcp-server/0006`).
 - **Firmware reinstall required?** No: no concept definitions change.
 
+## Amendment 2 (2026-12-23, Proposed — Per-write caller role check and shared folder permissions)
+
+**Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept it in a change of its own.
+
+1. **Per-write caller role check (`clients/mcp/src/caller-role.js`, `http.js`, `server.js`):** When HTTP writing is enabled, the server checks its Tapestry key's role via `verifyAdminWriteRole` both at startup and fresh before every remote HTTP write with no cache. Only an `admin` key held by protected-concept checks may write; if the key's role changes to `owner`, plain member, `local`, unknown, or cannot be read, the write is refused (`caller-role-not-allowed` or `caller-role-unavailable`) and recorded in the write audit log without reaching the write route, while the server stays running and continues serving reads.
+2. **Directory mode preservation (`clients/mcp/src/oauth/fs-private.js`, `oauth/store.js`, `oauth/write-audit.js`):** Updates Decision 6 for `FileOAuthStore` so both `FileOAuthStore` and `FileWriteAuditLog` share one `ensurePrivateDir` helper that sets mode `0700` only on directories it creates itself, leaving pre-existing shared folders' permissions unchanged while keeping store and audit files mode `0600`.
+
 ## Implementation notes
 
 - **Dependency added (`clients/mcp/package.json`):** `"@modelcontextprotocol/node": "2.1.3"` (exact pin, lockfile updated).

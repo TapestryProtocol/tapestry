@@ -14,6 +14,7 @@
 import { resolveWriteAuditPath } from './http-config.js';
 import { sanitizeClientNameForDisplay } from './oauth/consent.js';
 import { assertOwnerView, createFileOwnerView } from './oauth/owner-view.js';
+import { formatWriteOutcomePlain } from './oauth/plain-words.js';
 
 const USAGE = 'Usage: tapestry-mcp writes list [--json] [--grant <grant-id>] [--limit <n>]';
 
@@ -67,11 +68,10 @@ export function runWritesCommand(args, { env = process.env, out = (s) => process
     const cleanName = w.clientName ? sanitizeClientNameForDisplay(w.clientName) : null;
     const cleanClientId = w.clientId ? sanitizeClientNameForDisplay(w.clientId) : '-';
     const who = cleanName ? `${cleanName} (${cleanClientId})` : cleanClientId;
-    const change = w.changeId ? `change ${sanitizeClientNameForDisplay(w.changeId)}` : 'no change';
-    const outcome = w.outcome === 'refused' && w.errorCode
-      ? `refused (${sanitizeClientNameForDisplay(w.errorCode)})`
-      : (w.outcome || (w.ok ? 'ok' : (w.errorCode || 'error')));
-    out(`${w.at || '-'}  ${w.grantId || '-'}  ${who}  ${w.operation || w.tool || '-'}  ${outcome}  ${change}\n`);
+    const { label, changeNote } = formatWriteOutcomePlain(w);
+    const showCode = w.errorCode && (w.outcome === 'refused' || (!w.ok && !w.outcome));
+    const outcome = showCode ? `${label} (${sanitizeClientNameForDisplay(w.errorCode)})` : label;
+    out(`${w.at || '-'}  ${w.grantId || '-'}  ${who}  ${w.operation || w.tool || '-'}  ${outcome}  ${changeNote}\n`);
   }
   return malformed.length > 0 ? 1 : 0;
 }
