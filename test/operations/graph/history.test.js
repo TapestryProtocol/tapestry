@@ -10,11 +10,12 @@
  * harness run and sent in the next, over the same graph.
  *
  *   H1 the entries come newest first, 50 to a page by default, and the cursor pages through all of them exactly once
- *   H2 the filters by node, by who made them (a pubkey, or local) and since a time each keep only theirs, and combine;
+ *   H2 the filters by entry, by node, by who made them (a pubkey, or local), since a time and before one each keep only theirs, and combine;
  *      a time given without milliseconds keeps the entry made at that very instant
  *   H3 a limit from 1 to 200 caps the page; 0 or 201 is refused invalid-input
  *   H4 a cursor that isn't one of history's is refused invalid-cursor
- *   H5 a node that isn't a tapestryKey, a by that isn't a pubkey or local, or a since that isn't a time, is refused
+ *   H5 a node that isn't a tapestryKey, a by that isn't a pubkey or local, a since or a before that isn't a time, or an entry that
+ *      isn't an id, is refused
  *   H6 an entry add-relationship records is read back first, with what it answered
  *   H7 a visitor gets 401 and a stranger 403; the command answers the same entries as the route
  *   H8 history writes nothing
@@ -81,6 +82,9 @@ function first() {
     get('h2-admin', 'owner', { by: ADMIN, limit: 200 }),
     get('h2-local', 'owner', { by: 'local', limit: 200 }),
     get('h2-since', 'owner', { since: '2026-11-01T00:30:00Z', limit: 200 }),
+    get('h2-before', 'owner', { before: '2026-11-01T00:30:00Z', limit: 200 }),
+    get('h2-entry', 'owner', { entry: SEED.expected[7].id }),
+    get('h2-no-entry', 'owner', { entry: crypto.randomUUID() }),
     get('h2-all3', 'owner', { node: k.A, by: OWNER, since: '2026-11-01T00:30:00.000Z', limit: 200 }),
     get('h3-three', 'admin', { limit: 3 }),
     get('h3-zero', 'owner', { limit: 0 }),
@@ -88,6 +92,8 @@ function first() {
     get('h4-garbage', 'owner', { cursor: 'garbage!!' }),
     get('h4-shape', 'owner', { cursor: Buffer.from(JSON.stringify(['x'])).toString('base64url') }),
     get('h5-node', 'owner', { node: 'not-a-key' }),
+    get('h5-entry', 'owner', { entry: 'xyz' }),
+    get('h5-before', 'owner', { before: 'yesterday' }),
     get('h5-by', 'owner', { by: 'xyz' }),
     get('h5-since', 'owner', { since: 'yesterday' }),
     get('h7-visitor', 'visitor'),
@@ -132,6 +138,11 @@ test('H2: the filters keep only theirs and combine; a time without milliseconds 
   const since = ok(a, 'h2-since');
   assert(show(ids(since.entries)) === show(want((e) => e.at >= '2026-11-01T00:30:00.000Z')), `since: the entries at or after 00:30, the one at 00:30:00.000 included; got ${since.entries.length}`);
   assert(since.entries.some((e) => e.at === '2026-11-01T00:30:00.000Z'), 'the entry made at 00:30:00.000 is kept when since says 00:30:00Z');
+  const before = ok(a, 'h2-before');
+  assert(show(ids(before.entries)) === show(want((e) => e.at < '2026-11-01T00:30:00.000Z')), `before: the entries earlier than 00:30, the one at that instant left out; got ${before.entries.length}`);
+  const one = ok(a, 'h2-entry');
+  assert(show(ids(one.entries)) === show([expected[7].id]) && one.cursor === null, `entry: that one alone; got ${show(ids(one.entries))}`);
+  assert(ok(a, 'h2-no-entry').entries.length === 0, 'an entry this graph lacks answers an empty list');
   const all3 = ok(a, 'h2-all3');
   assert(show(ids(all3.entries)) === show(want((e) => e.keys.includes(k.A) && e.by.role === 'owner' && e.at >= '2026-11-01T00:30:00.000Z')), `the three filters together; got ${all3.entries.length}`);
 });
@@ -159,7 +170,7 @@ test('H4: a cursor that isn\'t one of history\'s is refused invalid-cursor', () 
 test('H5: a node that isn\'t a tapestryKey, a by that isn\'t a pubkey or local, or a since that isn\'t a time, is refused', () => {
   needDecl();
   const a = first();
-  for (const [id, input] of [['h5-node', 'node'], ['h5-by', 'by'], ['h5-since', 'since']]) {
+  for (const [id, input] of [['h5-node', 'node'], ['h5-by', 'by'], ['h5-since', 'since'], ['h5-before', 'before'], ['h5-entry', 'entry']]) {
     const x = a.req(id);
     assert(x.status === 400 && x.body.code === 'invalid-input' && x.body.input === input, `${id}: 400 invalid-input naming ${input}; got ${x.status} ${show(x.body)}`);
   }
