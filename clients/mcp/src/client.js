@@ -52,13 +52,19 @@ export function createTapestryClient({ env = process.env, io = { err: (s) => pro
       return data;
     },
     /** Call one listed operation via the CLI library; returns `{ status, json }`. */
-    async callOperation(op, inputs) {
+    async callOperation(op, inputs, { timeout } = {}) {
       const ctx = freshCtx();
+      if (typeof timeout === 'number' && Number.isFinite(timeout) && timeout > 0) {
+        ctx.http = { ...ctx.http, timeout: Math.min(ctx.http.timeout, timeout) };
+      }
       return cliOps.callOperation(ctx, op, inputs);
     },
     /** Read `GET /api/deploy-safety/status` via the CLI transport; returns `{ status, json }`. */
-    async fetchDeploySafety() {
+    async fetchDeploySafety({ timeout } = {}) {
       const ctx = freshCtx();
+      if (typeof timeout === 'number' && Number.isFinite(timeout) && timeout > 0) {
+        ctx.http = { ...ctx.http, timeout: Math.min(ctx.http.timeout, timeout) };
+      }
       return cliInstance.send(ctx.origin, 'GET', '/api/deploy-safety/status', { ...ctx.http });
     },
   };

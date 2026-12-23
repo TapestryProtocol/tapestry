@@ -16,6 +16,8 @@
  */
 
 export const FIRMWARE_GUARD_METHODS = Object.freeze(['checkWrite']);
+/** Upper bound (ms) for each firmware-guard read so a hanging instance refuses promptly instead of waiting 300s. */
+export const FIRMWARE_CHECK_TIMEOUT_MS = 15_000;
 
 /** Every HTTP write operation the guard knows, with the reason for its rule. Unknown writes are refused. */
 export const KNOWN_HTTP_WRITES = Object.freeze({
@@ -139,7 +141,7 @@ export function createHttpFirmwareGuard({ client }) {
     }
     let response;
     try {
-      response = await client.callOperation(op, inputs);
+      response = await client.callOperation(op, inputs, { timeout: FIRMWARE_CHECK_TIMEOUT_MS });
     } catch (err) {
       return {
         ok: false,
@@ -514,7 +516,7 @@ export function createHttpFirmwareGuard({ client }) {
     }
     let response;
     try {
-      response = await client.fetchDeploySafety();
+      response = await client.fetchDeploySafety({ timeout: FIRMWARE_CHECK_TIMEOUT_MS });
     } catch (err) {
       return transportFailureRefusal(
         err,

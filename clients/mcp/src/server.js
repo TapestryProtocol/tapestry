@@ -123,8 +123,16 @@ export function createTapestryMcpFactory({
   if (firmwareGuard) assertFirmwareGuard(firmwareGuard);
   readSkillSections(skillMarkdown); // a skill without the sections the instructions need stops the server at start
   const basePolicy = config.policy;
-  if (requireAuth && basePolicy.writes !== 'off' && typeof verifyWriteCallerRole !== 'function') {
-    throw new Error('HTTP write mode requires a verifyWriteCallerRole callback.');
+  if (requireAuth && basePolicy.writes !== 'off') {
+    if (typeof verifyWriteCallerRole !== 'function') {
+      throw new Error('HTTP write mode requires a verifyWriteCallerRole callback.');
+    }
+    if (!firmwareGuard) {
+      throw new Error('HTTP write mode requires a firmwareGuard.');
+    }
+    if (!writeAudit) {
+      throw new Error('HTTP write mode requires a writeAudit log.');
+    }
   }
   const warnedMissing = new Set();
   const shouldAuditRateLimit = createBoundedAuditGate(
@@ -235,28 +243,31 @@ export function createTapestryMcpFactory({
               }) || null
             : null;
           if (matchedWriteOp && writeAudit) {
-            const unavailEntry = {
-              at: new Date().toISOString(),
-              grantId: (auth.extra && auth.extra.grantId) || null,
-              clientId: auth.clientId || null,
-              clientName: (auth.extra && auth.extra.clientName) || null,
-              pubkey: (auth.extra && auth.extra.pubkey) || null,
-              operation: matchedWriteOp,
-              tool: name,
-              outcome: 'not-sent',
-              changeId: null,
-              changeAt: null,
-              status: null,
-              ok: false,
-              errorCode: 'instance-unavailable',
-            };
-            try {
-              writeAudit.preflight();
-              writeAudit.record(unavailEntry);
-            } catch (recErr) {
-              onError(new Error(
-                `write audit record could not be saved for instance-unavailable (${recErr && recErr.message ? recErr.message : recErr}); fallback record: ${JSON.stringify(unavailEntry)}`,
-              ));
+            const unavailGrantKey = `grant:${(auth.extra && auth.extra.grantId) || auth.clientId || 'unknown'}`;
+            if (shouldAuditRefusedInput(unavailGrantKey, Date.now())) {
+              const unavailEntry = {
+                at: new Date().toISOString(),
+                grantId: (auth.extra && auth.extra.grantId) || null,
+                clientId: auth.clientId || null,
+                clientName: (auth.extra && auth.extra.clientName) || null,
+                pubkey: (auth.extra && auth.extra.pubkey) || null,
+                operation: matchedWriteOp,
+                tool: name,
+                outcome: 'not-sent',
+                changeId: null,
+                changeAt: null,
+                status: null,
+                ok: false,
+                errorCode: 'instance-unavailable',
+              };
+              try {
+                writeAudit.preflight();
+                writeAudit.record(unavailEntry);
+              } catch (recErr) {
+                onError(new Error(
+                  `write audit record could not be saved for instance-unavailable (${recErr && recErr.message ? recErr.message : recErr}); fallback record: ${JSON.stringify(unavailEntry)}`,
+                ));
+              }
             }
           }
           return formatToolError(
@@ -350,7 +361,18 @@ export function createTapestryMcpFactory({
       const opInputs = toOperationInputs(args, op, callerPolicy.defaults);
 
       if (isRemoteWrite && firmwareGuard) {
-        const guard = await firmwareGuard.checkWrite({ op, inputs: opInputs, operations: sharedRaw.operations });
+        let guard;
+        try {
+          guard = await firmwareGuard.checkWrite({ op, inputs: opInputs, operations: sharedRaw.operations });
+        } catch (err) {
+          const errMsg = err && err.message ? err.message : String(err);
+          onError(new Error(`write '${op.group} ${op.name}' firmware-check-unavailable: ${errMsg}`));
+          recordLocalRefusal('firmware-check-unavailable', 503, 'refused');
+          return formatToolError(
+            'firmware-check-unavailable',
+            'Cannot check firmware lock because the check failed unexpectedly. Nothing changed.',
+          );
+        }
         if (!guard || guard.allow !== true) {
           const code = (guard && guard.code) || 'firmware-locked';
           const outcome = (guard && guard.outcome) || 'refused';
