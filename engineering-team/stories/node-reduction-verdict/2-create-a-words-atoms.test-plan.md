@@ -163,6 +163,7 @@ One bug, found on david.tapestry.ninja on 2026-12-23: with value nodes alone, a 
 | While that request is out, neither "Checking…" nor "Checked 0 of 1" | MK23 |
 | A concept of value nodes with a JSON Schema keeps CP3, and each row reads "No mark" | MK23 |
 | The request fails: the rows stay, the strip reads X37, and "Try again" asks once more | MK23 |
+| A mark choice in the address doesn't hold the rows back, and settles away once answered; a 401 or a 403 goes to the gate | MK23, added at the review |
 | No value node's key is ever sent | MK22, which asked before that nothing is sent |
 
 Red on 2026-12-23 over `918b0814b`: `tapestry-explorer-marks` 22 passed, 1 failed (MK23, at the request the page didn't send). Green with the fix: 23 passed.

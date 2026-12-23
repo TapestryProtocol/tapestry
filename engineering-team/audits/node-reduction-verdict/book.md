@@ -18,7 +18,7 @@
 - [ ] The tab says whether the word can be reduced, in words, at the top.
 - [ ] When it can't, the tab shows each reason, and names the fields behind it.
 - [ ] That check changes nothing (story 1).
-- [ ] A word that can be reduced gets its Atoms, value nodes and edges, and nothing is stripped from it (story 2, still to be planned).
+- [ ] A word that can be reduced gets its Atoms, value nodes and edges, and nothing is stripped from it (story 2).
 
 ## Epics in this book
 - `node-reduction-verdict` — the property tree rows and whether a word can be reduced, then creating its Atoms, value nodes and edges.

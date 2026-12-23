@@ -21,7 +21,7 @@ import { FAILED, IN, readAnswer } from './readAll';
  * still on its way.
  *
  * useMarks(conceptKey, keys, onReadStatus): `keys` are the tapestryKeys to ask for, in name order, none until the rows
- * show: every row's but a value node's, or the concept's own when every row is a value node.
+ * show: every row's but a value node's. When every row is a value node, the Elements tab gives the concept's own.
  * Returns { state, marks, arrived, total, retry, onShown }:
  *   state    CHECKING, IN (every key answered), FAILED or NONE (the concept has no JSON Schema); IN and FAILED are
  *            readAll.js's

@@ -127,6 +127,8 @@ Seen on david.tapestry.ninja on 2026-12-23, once *tapestry value* had its first 
 
 - **The cause:** the page learns whether a concept has a JSON Schema from the answer to `graph check-elements`. That takes UUIDs alone, so a value node's key is never sent, and with nothing else to ask for no request went out.
 - **The fix:** with value nodes alone, the page asks for the concept's own key. The operation takes it, checks nothing, and answers with the concept's JSON Schemas. With none, the tab reads like *atom*'s: "The concept **tapestry value** has no JSON Schema, so nothing checks its elements from here.", with no marks column. No words are new. A concept of value nodes that had a JSON Schema would keep the sentence it has today.
+- **What stays:** the old sentence stands until the answer comes, and while a failed check waits for "Try again", as on every concept's Elements tab (ADR `tapestry-explorer-read/0007`, Decision 4). It also stands over *atom* or *tapestry value* with no elements.
+- **Seen in a browser** on 2026-12-23, from a local build whose reads david.tapestry.ninja answered: *tapestry value*, at full width and at 760 px; *atom*; *external source*, whose 30 words keep their marks; and a check made to fail, then "Try again".
 - **Its test:** MK23 in `test/tapestry-explorer-marks.test.js`. MK22 now asks that no value node's key is sent, rather than that nothing is.
 
 ## Linked artifacts

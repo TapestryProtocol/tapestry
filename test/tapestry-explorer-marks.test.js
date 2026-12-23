@@ -333,7 +333,7 @@ function makeGraph() {
 
   // tapestry value and only values: value nodes among their elements (story node-reduction-verdict #2, MK22). A value
   // node has no name and no address, and its key is the value itself.
-  const value = (c, k) => c.elements.push({ tapestryKey: k, name: null, address: null, author: null, own: true, sets: [c.superset], value: true });
+  const value = (c, k) => c.elements.push({ tapestryKey: k, name: null, address: null, author: null, own: true, kind: 'tapestry-value', sets: [c.superset], value: true });
   const values = concept('tapestry-value', 'tapestry value', 'tapestryValue', 'tapestry values', []);
   ['4 lb', 'Holland Lop'].forEach((k) => value(values, k));
   element(values, 'burrow', 'burrow', PASSES);
@@ -1946,6 +1946,21 @@ test('MK23 [node-reduction-verdict #2, AC10]: a concept with value nodes alone s
     assert(show(asks(p)) === show([own('only-values'), own('only-values')]), `MK23 (failed): "Try again" asks for the concept's own key once more; got ${show(asks(p))}`);
     x110(p, 'only-values', 'only value', 'asked again');
   });
+
+  // A mark choice in the address: no mark will come, so the rows don't wait for one.
+  const late = [];
+  await withPage({ at: elementsAt(key('only-values'), 'choice=fails&sort=marks'), answers: { marks: holdEach(late) } }, async (p) => {
+    assert(late.length === 1 && show(names(p)) === show(['4 lb', 'Holland Lop']), `MK23 (choice=fails, on its way): both rows show while the request is out; got ${show(names(p))}, ${late.length} request(s)`);
+    await releaseAll(p, late);
+    x110(p, 'only-values', 'only value', 'choice=fails, answered');
+    assert(!searchHere(p).has('choice') && !searchHere(p).has('sort'), `MK23 (choice=fails, answered): the address settles away from the mark choice and the marks sort; at ${p.router.here()}`);
+  });
+
+  for (const [answer, status] of [[R401, 401], [R403, 403]]) {
+    await withPage({ at: elementsAt(key('only-values')), answers: { marks: answer } }, async (p) => {
+      assert(p.status.includes(status) && reads(p, 'marks').length === 1, `MK23 (${status}): the refusal goes to the gate, as every read's does, and nothing is asked again; got ${show(p.status)}, ${reads(p, 'marks').length} request(s)`);
+    });
+  }
 });
 
 
