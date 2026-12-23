@@ -78,4 +78,6 @@ On Neo4j 5.26.10, the Dockerfile's version, with stand-in data shaped like Holla
 1. none
 
 ## Verdict
-**PASS**, once the owner has decided on Amendment 1.
+**CHANGES_REQUESTED**
+
+One thing is left, and it is the owner's: ratify Amendment 1, with its two new sentences and the approved test that expects one of them. No code is asked for. With their yes this becomes PASS and the story Done.
