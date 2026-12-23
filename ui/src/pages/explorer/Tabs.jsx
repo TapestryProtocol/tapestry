@@ -10,12 +10,13 @@ import { useTrailLinks } from './useTrail';
  * entry to the browser's history. They stand in a nav named by L4 with the page's title. The tab in view carries
  * aria-current="page"; "Overview" matches its own address alone. Each tab keeps the trail's route (rule g; ADR
  * tapestry-explorer-connections/0001 Decision 6). "Graphical View" stands after X177's seven, with its own word until the
- * words file has it (ADR concept-graphical-view/0001 Decision 1).
+ * words file has it (ADR concept-graphical-view/0001 Decision 1), and "Health Audit" (HA11) comes last (ADR
+ * concept-health-audit/0001 Decision 4).
  */
 export default function Tabs({ conceptKey, title, noSuperset = false }) {
   const { tab: tabAddress } = useTrailLinks();
   const items = noSuperset ? ['overview', 'relationships'] : TABS;
-  const labels = noSuperset ? WORDS.X178 : [...WORDS.X177, GRAPHICAL_WORDS.tab];
+  const labels = noSuperset ? WORDS.X178 : [...WORDS.X177, GRAPHICAL_WORDS.tab, WORDS.HA11];
   return (
     <nav className="explorer-tabs" aria-label={fill(WORDS.L4, { name: title })}>
       {items.map((tab, i) => (
