@@ -119,4 +119,4 @@ On 2026-12-22, on a scratch instance of this branch, since taken down:
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md`
 - Test plan: `engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/node-reduction-verdict/2-create-a-words-atoms.md`
