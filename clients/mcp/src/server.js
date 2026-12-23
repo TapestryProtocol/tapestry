@@ -24,6 +24,10 @@ import { extractWriteChange } from './oauth/write-audit.js';
 import { assertFirmwareGuard } from './firmware-guard.js';
 
 const PKG = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+/** Maximum rate-limited refusal lines appended to the write audit log per approval per 60-second window (ADR 0007). */
+export const MAX_RATE_LIMITED_AUDIT_PER_WINDOW = 1;
+const RATE_LIMITED_AUDIT_WINDOW_MS = 60_000;
+const MAX_RATE_LIMITED_AUDIT_GRANTS = 500;
 
 function phaseRank(p) {
   if (p === 'phase-2') return 2;
@@ -87,7 +91,24 @@ export function createTapestryMcpFactory({
   readSkillSections(skillMarkdown); // a skill without the sections the instructions need stops the server at start
   const basePolicy = config.policy;
   const warnedMissing = new Set();
+  const rateLimitAuditWindows = new Map(); // grantKey -> timestamps within current 60s window
   let sharedRaw = null; // { operations, fresh }
+
+  const shouldAuditRateLimit = (grantKey, now) => {
+    const cutoff = now - RATE_LIMITED_AUDIT_WINDOW_MS;
+    const prev = (rateLimitAuditWindows.get(grantKey) || []).filter((t) => t > cutoff);
+    if (prev.length >= MAX_RATE_LIMITED_AUDIT_PER_WINDOW) {
+      rateLimitAuditWindows.set(grantKey, prev);
+      return false;
+    }
+    prev.push(now);
+    if (!rateLimitAuditWindows.has(grantKey) && rateLimitAuditWindows.size >= MAX_RATE_LIMITED_AUDIT_GRANTS) {
+      const oldestKey = rateLimitAuditWindows.keys().next().value;
+      if (oldestKey !== undefined) rateLimitAuditWindows.delete(oldestKey);
+    }
+    rateLimitAuditWindows.set(grantKey, prev);
+    return true;
+  };
 
   const refresh = async () => {
     const data = await client.fetchOperations();
@@ -175,26 +196,7 @@ export function createTapestryMcpFactory({
         return formatToolError('tool-not-offered', `Tool '${name}' is not offered by this server.`);
       }
 
-      const disallowed = findDisallowedInputs(args, op, callerPolicy);
-      if (disallowed.length > 0) {
-        return formatToolError(
-          'input-not-allowed',
-          `Input '${disallowed[0]}' on '${name}' is not allowed in this write phase.`,
-        );
-      }
-
       const isRemoteWrite = op.kind === 'write' && Boolean(auth);
-      if (isRemoteWrite && writeLimiter) {
-        const grantKey = `grant:${(auth.extra && auth.extra.grantId) || auth.clientId || 'unknown'}`;
-        const lim = writeLimiter.take('write', grantKey, { lane: 'owner' });
-        if (!lim.ok) {
-          return formatToolError(
-            'rate-limited',
-            `Write rate limit exceeded for this approval; try again in ${lim.retryAfterSec}s.`,
-          );
-        }
-      }
-
       const baseAuditFields = isRemoteWrite ? {
         grantId: (auth.extra && auth.extra.grantId) || null,
         clientId: auth.clientId || null,
@@ -204,6 +206,51 @@ export function createTapestryMcpFactory({
         tool: name,
       } : null;
 
+      const recordLocalRefusal = (code, status) => {
+        if (!isRemoteWrite || !writeAudit) return;
+        const refusedEntry = {
+          at: new Date().toISOString(),
+          ...baseAuditFields,
+          outcome: 'refused',
+          changeId: null,
+          changeAt: null,
+          status,
+          ok: false,
+          errorCode: code,
+        };
+        try {
+          writeAudit.preflight();
+          writeAudit.record(refusedEntry);
+        } catch (err) {
+          onError(new Error(
+            `write audit record could not be saved for ${code} refusal (${err && err.message ? err.message : err}); fallback record: ${JSON.stringify(refusedEntry)}`,
+          ));
+        }
+      };
+
+      const disallowed = findDisallowedInputs(args, op, callerPolicy);
+      if (disallowed.length > 0) {
+        recordLocalRefusal('input-not-allowed', 400);
+        return formatToolError(
+          'input-not-allowed',
+          `Input '${disallowed[0]}' on '${name}' is not allowed in this write phase.`,
+        );
+      }
+
+      if (isRemoteWrite && writeLimiter) {
+        const grantKey = `grant:${(auth.extra && auth.extra.grantId) || auth.clientId || 'unknown'}`;
+        const lim = writeLimiter.take('write', grantKey, { lane: 'owner' });
+        if (!lim.ok) {
+          if (shouldAuditRateLimit(grantKey, Date.now())) {
+            recordLocalRefusal('rate-limited', 429);
+          }
+          return formatToolError(
+            'rate-limited',
+            `Write rate limit exceeded for this approval; try again in ${lim.retryAfterSec}s.`,
+          );
+        }
+      }
+
       const opInputs = toOperationInputs(args, op, callerPolicy.defaults);
 
       if (isRemoteWrite && firmwareGuard) {
@@ -211,26 +258,7 @@ export function createTapestryMcpFactory({
         if (!guard || guard.allow !== true) {
           const code = (guard && guard.code) || 'firmware-locked';
           const message = (guard && guard.message) || 'Firmware is locked over HTTP. Nothing changed.';
-          if (writeAudit) {
-            const refusedEntry = {
-              at: new Date().toISOString(),
-              ...baseAuditFields,
-              outcome: 'refused',
-              changeId: null,
-              changeAt: null,
-              status: 403,
-              ok: false,
-              errorCode: code,
-            };
-            try {
-              writeAudit.preflight();
-              writeAudit.record(refusedEntry);
-            } catch (err) {
-              onError(new Error(
-                `write audit record could not be saved for firmware-locked refusal (${err && err.message ? err.message : err}); fallback record: ${JSON.stringify(refusedEntry)}`,
-              ));
-            }
-          }
+          recordLocalRefusal(code, code === 'firmware-locked' ? 403 : 503);
           return formatToolError(code, message);
         }
       }

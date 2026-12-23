@@ -644,6 +644,10 @@ const suites = [
   // tapestry-explorer-sets-workspace-drag.test.js (WD). Stack-free.
   { file: 'tapestry-explorer-sets-workspace-drag-lib.test.js' },
   { file: 'tapestry-explorer-sets-workspace-drag.test.js' },
+  // concept-sets-workspace #6 (a bug, no ADR): a set tag holds a long set name. The height a tag's box takes for one line
+  // and more, its width, the ×'s line and the box at a row's right end, reckoned from explorer.css on story 4's harness
+  // (WN). Stack-free.
+  { file: 'tapestry-explorer-sets-workspace-long-names.test.js' },
   // tapestry-explorer-change #15 (ADR tapestry-explorer-change/0015): make a concept. The form's own rules in
   // src/lib/explorerChange.js (conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine, the
   // refused answer's input and holder) and the words CH2 and CH144 to CH158; then "New concept" on the whole graph's

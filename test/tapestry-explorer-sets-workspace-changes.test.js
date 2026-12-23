@@ -2841,7 +2841,8 @@ async function run() {
   return { pass, fail, skipped: 0, failures };
 }
 
-// The harness is shared with test/tapestry-explorer-sets-workspace-drag.test.js (concept-sets-workspace #5).
+// The harness is shared with test/tapestry-explorer-sets-workspace-drag.test.js (concept-sets-workspace #5) and
+// test/tapestry-explorer-sets-workspace-long-names.test.js (concept-sets-workspace #6).
 module.exports = {
   run,
   helpers: {

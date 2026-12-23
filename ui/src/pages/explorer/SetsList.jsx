@@ -53,6 +53,9 @@ import { controlId } from './useWorkspaceChange';
  *
  * Story concept-sets-workspace #5 (ADR concept-sets-workspace/0005 Decision 1): `dragProps(element)` (useSetDrag) makes a
  * row draggable, by its name too: the name's link doesn't drag itself.
+ *
+ * Story concept-sets-workspace #6: a row's change controls and "Preview" stand in one box at its right end, so they go to
+ * the next line together where its tags leave them no room.
  */
 
 const LONG = 200;
@@ -176,47 +179,49 @@ export default function SetsList({
             })}
           </span>
           {rc.add || rc.move ? <span className="explorer-set-list-break" aria-hidden="true" /> : null}
-          {rc.add || rc.move ? (
-            <span className="explorer-set-list-controls">
-              {rc.add ? (
-                <AddToSetChooser
-                  name={name}
-                  choices={addChoices(e, ctx.index, ctx.places)}
-                  conceptName={conceptName}
-                  off={off}
-                  onChoose={(set) => { change.add(e, set); }}
-                  buttonRef={ref('add')}
-                />
-              ) : null}
-              {rc.move ? (
-                <MoveOutChooser
-                  node={e.tapestryKey}
-                  name={name}
-                  from={rc.move.from}
-                  fromName={fromName}
-                  label={rc.move.label}
-                  conceptKey={conceptKey}
-                  conceptName={conceptName}
-                  off={off}
-                  onChoose={(to) => { change.move(e, rc.move.from, to); }}
-                  onRefused={(code, author) => change.moveRefused(e, rc.move.from, code, author)}
-                  onReadStatus={onReadStatus}
-                  buttonRef={ref('move')}
-                />
-              ) : null}
-            </span>
-          ) : null}
-          {opensNothing(e) ? null : (
-            <button
-              type="button"
-              className="explorer-text-control body-small explorer-set-list-preview"
-              aria-pressed={previewed}
-              aria-label={fill(WORDS.AN1, { name })}
-              onClick={() => openPreview({ kind: 'word', key: e.tapestryKey, name, fromConceptKey: conceptKey, fromConceptName: conceptName, row: e })}
-            >
-              {WORDS.X69}
-            </button>
-          )}
+          <span className="explorer-set-list-end">
+            {rc.add || rc.move ? (
+              <span className="explorer-set-list-controls">
+                {rc.add ? (
+                  <AddToSetChooser
+                    name={name}
+                    choices={addChoices(e, ctx.index, ctx.places)}
+                    conceptName={conceptName}
+                    off={off}
+                    onChoose={(set) => { change.add(e, set); }}
+                    buttonRef={ref('add')}
+                  />
+                ) : null}
+                {rc.move ? (
+                  <MoveOutChooser
+                    node={e.tapestryKey}
+                    name={name}
+                    from={rc.move.from}
+                    fromName={fromName}
+                    label={rc.move.label}
+                    conceptKey={conceptKey}
+                    conceptName={conceptName}
+                    off={off}
+                    onChoose={(to) => { change.move(e, rc.move.from, to); }}
+                    onRefused={(code, author) => change.moveRefused(e, rc.move.from, code, author)}
+                    onReadStatus={onReadStatus}
+                    buttonRef={ref('move')}
+                  />
+                ) : null}
+              </span>
+            ) : null}
+            {opensNothing(e) ? null : (
+              <button
+                type="button"
+                className="explorer-text-control body-small explorer-set-list-preview"
+                aria-pressed={previewed}
+                aria-label={fill(WORDS.AN1, { name })}
+                onClick={() => openPreview({ kind: 'word', key: e.tapestryKey, name, fromConceptKey: conceptKey, fromConceptName: conceptName, row: e })}
+              >
+                {WORDS.X69}
+              </button>
+            )}
+          </span>
         </div>
         {below ? <div className="explorer-set-list-under">{below}</div> : null}
       </>

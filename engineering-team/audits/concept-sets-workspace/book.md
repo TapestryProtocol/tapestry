@@ -22,7 +22,7 @@
 - [ ] All seven stories (Loom A12.16.a to A12.16.g) are Done and merged into staging.
 
 ## Epics in this book
-- `concept-sets-workspace`: engineering stories 1 to 6 (Loom A12.16.a, b, d, e, f and g), and Loom A12.16.c through the product team.
+- `concept-sets-workspace`: engineering stories 1 to 5 (Loom A12.16.a, b, d, e and f) and 6 (a bug found at the close, with no Loom task), and Loom A12.16.c through the product team. Loom A12.16.g is folded into story 4.
 
 ## Provenance
 - **Mode:** Acceptance-frame
