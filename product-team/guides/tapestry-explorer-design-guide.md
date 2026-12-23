@@ -1971,6 +1971,13 @@ From Phase 2 the Sets tab opens on the sets workspace, "Tree", and the Sets tabl
 
 The Pictures tab follows B22.
 
+**A concept's Health Audit** (2026-12-23; story `concept-health-audit` #1, words 5.23). The ninth tab, after "Graphical View". The owner settled its design on a mockup on 2026-12-22, for this tab alone: the whole graph's Health Audit is still to be designed.
+
+- One card, in the look of "Node reduction". The answer comes first with its mark, the card's largest text (HA12), then how many checks aren't built (HA13).
+- Six rows follow (HA14): "Core nodes", "Orphans", "JSON Schema and property tree", then "Validation", "Uniqueness" and "Reduction", which read "Not built yet" (HA15), carry no mark and don't count in the answer.
+- A row that doesn't pass says what is wrong and links to where it is mended. When no page can mend it, the link goes to where it shows, and the row says so (HA21). Long lists fold under "Show details".
+- The tab has no button that changes the graph. "Check again" runs every check again. While the checks run, no answer and no mark shows. Nothing is kept.
+
 **B33 · A concept with no JSON Schema, and a word that lacks a section.**
 
 - No real concept lacks a JSON Schema. Every screen of this state is a sample.
