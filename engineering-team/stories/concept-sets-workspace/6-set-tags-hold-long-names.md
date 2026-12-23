@@ -59,4 +59,4 @@ Decided by David at this story's gate on 2026-12-22, as drafted:
 
 - ADR: none (skipped, see Path)
 - Test plan: `engineering-team/stories/concept-sets-workspace/6-set-tags-hold-long-names.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/concept-sets-workspace/6-set-tags-hold-long-names.md`
