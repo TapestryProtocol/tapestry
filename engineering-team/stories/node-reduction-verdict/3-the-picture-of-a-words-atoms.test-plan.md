@@ -7,7 +7,7 @@
 
 ## Coverage map
 
-52 new tests, as approved, and nine added since ("Added while building and reviewing"). The server's are DA, the drawing's WA-L, the tab's WA-U.
+52 new tests, as approved, and ten added since ("Added while building and reviewing"). The server's are DA, the drawing's WA-L, the tab's WA-U.
 
 | Criterion | Tests | File | Level |
 |---|---|---|---|
@@ -40,6 +40,7 @@ Each was seen failing before its fix.
 - **WA-L19:** every arrangement of up to six fields in objects, for lines through nodes and lines on top of each other.
 - **WA-L20:** no line over the picture says more than the read does (AT12, AT13). **WA-L21 and DA22:** a dot in a field's name.
 - **DA20:** the word's Tapestry JSON missing. **DA21 and WA-L22:** one property node under two nodes for one field. **DA23:** a list with over 1,000 properties in it.
+- **SW47 of `loops-sweep`:** the new read over sets in a circle. That suite's SW24 asks for it, and the plan had left it out.
 - **WA-L16, approved, changes one expectation:** an Atom in none of the word's concepts is said with AT13, not X300 (ADR Amendment 1, which waits for the owner). **WA-L2** gains AT12 and AT13.
 
 ## The word they draw
