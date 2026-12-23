@@ -127,11 +127,11 @@ test('CGV-U1 (AC-1): the tab stands eighth, after "Pictures", under its own addr
     const routes = p.env.load(path.join(EXPLORER, 'explorerRoutes.jsx')).default;
     const kids = routes.find((r) => r.path === 'concept/:key').children;
     const at = kids.findIndex((r) => r.path === 'graphical');
-    assert(at > 0 && kids[at - 1].path === 'pictures' && kids[at + 1].path === '*', show(kids.map((r) => r.path)));
+    assert(at > 0 && kids[at - 1].path === 'pictures', show(kids.map((r) => r.path)));
     const Tabs = p.env.load(path.join(EXPLORER, 'Tabs.jsx')).default;
     await p.env.mount(p.env.h(Tabs, { conceptKey: DOG, title: 'dog' }));
     const tabs = all(p.env.tree, (n) => n.type === 'a');
-    assert(show(tabs.map((n) => text(n).trim())) === show([...WORDS.X177, 'Graphical View']), show(tabs.map((n) => text(n))));
+    assert(show(tabs.slice(0, 8).map((n) => text(n).trim())) === show([...WORDS.X177, 'Graphical View']), show(tabs.map((n) => text(n))));
     assert(tabs[7].props.href === `/explorer/concept/${DOG}/graphical`, tabs[7].props.href);
     await p.env.mount(p.env.h(Tabs, { conceptKey: DOG, title: 'dog', noSuperset: true }));
     assert(all(p.env.tree, (n) => n.type === 'a').length === 2, 'two tabs with no superset');

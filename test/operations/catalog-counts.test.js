@@ -71,6 +71,12 @@
  * raised by one are the Implementer's to write; no count is pinned here (CC4).
  * EXPECTED NOW for that story: CC7 fails, since the catalog's §2 has no row for create-atoms; every other test passes.
  * Once the declaration exists and before the row does, CC2 fails too, naming graph create-atoms.
+ *
+ * Story concept-health-audit #1 (ADR concept-health-audit/0001 Implementation notes; plan
+ * engineering-team/stories/concept-health-audit/1-core-nodes-orphans-and-property-tree.test-plan.md) adds one graph read,
+ * which HC14 guards with countedProblems: GUARDED gains check-concept. The catalog's §1 row, its name in "At a glance"
+ * and the counts raised by one are the Implementer's to write; no count is pinned here (CC4).
+ * EXPECTED NOW for that story: CC7 fails, since the catalog's §1 has no row for check-concept; every other test passes.
  */
 
 const fs = require('fs');
@@ -109,6 +115,8 @@ const GUARDED = [
   ['CR15', 'Graph reads', ['check-reduction-readiness']],
   // Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 1): create-atoms' suite, CA19.
   ['CA19', 'Graph writes', ['create-atoms']],
+  // Story concept-health-audit #1 (ADR concept-health-audit/0001 Implementation notes): check-concept's suite, HC14.
+  ['HC14', 'Graph reads', ['check-concept']],
 ];
 
 // ── changed copies of the catalog's text; each throws when its anchor is gone, so a reworded catalog fails loudly ──

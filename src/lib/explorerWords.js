@@ -214,6 +214,22 @@ const WORDS = {
   HA9: "This panel will show whether there are any nodes in the tapestry being displayed that are not in their reduced state, and which nodes those are.",
   // The Health Audit's JSON Schemas and Property Trees, until it is built: what it will show, under HA1.
   HA10: "This panel will show, for each JSON Schema node in the tapestry being displayed, whether it has an associated property tree, and whether the JSON Schema and its property tree match.",
+  // A concept's tab "Health Audit" (story concept-health-audit #1; ADR concept-health-audit/0001 Decision 6 and Amendment
+  // 1). The tree's other reasons are X276, X277 and X291 to X294, and "Check again" is X280.
+  HA11: 'Health Audit',
+  HA12: ['All {m} checks pass.', "{n} of {m} checks don't pass.", "1 of {m} checks doesn't pass."],
+  HA13: "{k} more checks aren't built yet.",
+  HA14: ['Core nodes', 'Orphans', 'JSON Schema and property tree', 'Validation', 'Uniqueness', 'Reduction'],
+  HA15: 'Not built yet',
+  HA16: ['All 8 core nodes are here.', '{n} of its 8 core nodes are here.', '{role}: no node with a tapestryKey holds this role'],
+  HA17: ['Each of its {m} core nodes, sets and properties is an element of some concept.', '{n} of its {m} core nodes, sets and properties are elements of no concept.', '1 of its {m} core nodes, sets and properties is an element of no concept.'],
+  HA18: ['{n} are elements of the concept **word** alone. The graph rules report them.', '1 is an element of the concept **word** alone. The graph rules report it.'],
+  HA19: ['They have the same fields, with the same types.', 'This concept has no JSON Schema node.'],
+  HA20: 'The json tag node holds a different JSON Schema. This check goes by the Tapestry LMDB.',
+  HA21: "The Explorer can't fix this yet.",
+  HA22: 'The next change to a property there brings the two in line.',
+  HA23: ['Open Core nodes', 'Open Properties', 'Open Stored JSON'],
+  HA24: 'The list shows the first {m}.',
   // ADR tapestry-explorer-nodes/0001 Amendment 3 (PRD D60): a graph too large to list at once. X244 stands in the
   // table's place with no label pressed, X245 with labels pressed; X246 under the label buttons on such a graph.
   X244: ["Too many nodes to list at once.", "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that."],
