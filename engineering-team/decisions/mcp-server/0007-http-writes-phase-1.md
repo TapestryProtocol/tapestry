@@ -48,23 +48,27 @@ Phase 2 writes (operations that modify existing nodes or properties) remain refu
 
 We adopt **Options 1A, 2A, 3A, and 4A**:
 
-1. **Off by default (`clients/mcp/src/phases.js`, `config.js`).** Unset or `TAPESTRY_MCP_WRITES=off` behaves identically to Story 3: zero write tools, no `mcp:write:phase-1` scope advertised, no write opt-in on the consent screen. `TAPESTRY_MCP_WRITES=phase-2` remains refused at startup over HTTP.
-2. **HTTP phase-1 roster and `tolerate` limit (`phases.js`, `mapping.js`, `server.js`).**
+1. **Off by default (`clients/mcp/src/phases.js`, `config.js`).** Unset or `TAPESTRY_MCP_WRITES=off` behaves identically to Story 3: zero write tools, no `mcp:write:phase-1` scope advertised, no write opt-in on the consent screen. `TAPESTRY_MCP_WRITES=phase-2` is refused at startup over HTTP unless `TAPESTRY_MCP_HTTP_PHASE_2=on` (Proposed ADR `mcp-server/0008`).
+2. **HTTP phase-1 roster, `tolerate` and `ruling` limits, and startup admin check (`phases.js`, `mapping.js`, `server.js`, `http.js`).**
    - `TAPESTRY_MCP_WRITES=phase-1` over HTTP enables `graph create-element`, `graph add-relationship`, and `graph create-concept`.
-   - `HTTP_DISALLOWED_INPUTS` omits `tolerate` from `graph_create_element`'s `inputSchema` over HTTP and refuses any call supplying `tolerate` (`code: 'input-not-allowed'`) before reaching the instance. This is a named limit that can be opened later if remote misfit-tolerant writes are wanted.
+   - `HTTP_DISALLOWED_INPUTS` omits `tolerate` on `graph create-element` and `ruling` on all HTTP write tools from `inputSchema` and refuses calls supplying them (`code: 'input-not-allowed'`) before reaching the instance. Both are named limits that can be opened later; stdio remains unchanged.
+   - Whenever HTTP writing is enabled (`phase-1` or `phase-2`), `http.js` checks `GET /api/tapestry/operations` at startup and refuses to start unless the instance identifies the server's caller as `admin` (held by `src/operations/protected.js`). Owner, local, unknown roles, and an unreachable instance stop startup with a plain message. With writing `off`, startup is unchanged.
+   - In HTTP mode (`requireAuth: true`), `server.js`'s `policyForCaller` fails closed (zero tools offered) if caller auth info is absent.
 3. **Separate approval and per-grant enforcement (`oauth/metadata.js`, `consent.js`, `router.js`, `tokens.js`, `server.js`, `http.js`, `grants.js`).**
    - Consent page presents reading first and a separate unchecked-by-default checkbox for adding new notes, links, and categories.
    - `verifyApproval` checks `approved_writes` against `entry.offeredWrites` and requires the NIP-98 signature's `content` to match `contentByMode[approvedWrites]` verbatim.
    - Grants record `writes` (`'off'` or `'phase-1'`). Pre-existing grants from older stores (missing `writes`) evaluate strictly to `'off'`. Refreshing a reading grant can never widen to `mcp:write:phase-1` (`invalid_scope`); refreshing a writing grant may narrow to read-only (`scope=mcp`).
    - `server.js` computes the caller's effective policy from `authInfo` (passed via `AsyncLocalStorage` and `extra.authInfo`) for `initialize` instructions, `tools/list`, and `tools/call`. A reading grant sees zero write tools and any call to a write tool is refused (`tool-not-offered`) without reaching the instance.
    - Revoking a grant (`tapestry-mcp grants revoke <id>` or `POST /oauth/revoke`) stops writes at the next request.
-4. **Write audit log (`oauth/write-audit.js`, `writes.js`, `bin/tapestry-mcp.js`, `http-config.js`).**
-   - Every remote write preflights the audit log (`audit-unavailable` if unwritable) and records `{ at, grantId, clientId, clientName, pubkey, operation, tool, outcome, changeId, changeAt, status, ok }` after the instance responds, with `stderr` structured fallback if post-commit disk append fails.
-   - `tapestry-mcp writes list [--json] [--grant <id>] [--limit <n>]` displays the log without starting a server; `tapestry-mcp grants list` displays each grant's `writes` level.
-5. **Per-grant write rate limit (`http-config.js`, `oauth/limits.js`, `server.js`, `http.js`).**
-   - `TAPESTRY_MCP_WRITE_RATE_LIMIT` defaults to `30` writes/min/grant and refuses excess writes (`rate-limited`) locally without hitting the instance.
+4. **Write-ahead audit log and shared owner view (`oauth/write-audit.js`, `oauth/owner-view.js`, `writes.js`, `grants.js`, `pair.js`, `http-config.js`).**
+   - Every remote write preflights the audit log (`audit-unavailable` if unwritable) and appends a write-ahead pending entry (`writeId`, `outcome: 'unknown'`) BEFORE sending the call to the instance. When the answer arrives, a completion entry carrying the same `writeId` is appended; if the connection drops or times out, a completion entry with `outcome: 'unknown'` is appended and the assistant receives `outcome-unknown` (telling it the outcome is unknown rather than failed); if the server stops before the answer arrives, the write-ahead entry already remains on disk.
+   - Reading (`readWriteAuditLog`) folds lines sharing a `writeId` into one logical entry so every sent write appears once, skips damaged lines while reporting their 1-based line numbers (leaving exit code `1` on `writes list` vs `0` clean and `2` unreadable/usage), and starts new appends on a fresh line whenever the existing file does not end with a newline.
+   - `FileWriteAuditLog` sets mode `0700` only on directories it creates itself, leaving pre-existing shared folders' permissions unchanged while keeping the audit file mode `0600`.
+   - `writes list`, `grants list`, and `pair list` read through the shared `owner-view` interface (`createFileOwnerView` / `createLiveOwnerView`) and sanitize caller-chosen names for human display with the approval page's `sanitizeClientNameForDisplay` (keeping stored values and `--json` raw).
+5. **Per-grant sliding-window write rate limit (`http-config.js`, `oauth/limits.js`, `server.js`, `http.js`).**
+   - `TAPESTRY_MCP_WRITE_RATE_LIMIT` defaults to `30` writes per grant in any 60-second sliding window (`createSlidingWindowLimiter`), ensuring strictly at most the configured count passes in any 60 seconds (including the first 60 seconds) rather than a 2× initial burst, and refusing excess writes (`rate-limited`) locally without hitting the instance. OAuth sign-in route token buckets remain unchanged.
 6. **Plain-language human screens (`oauth/consent.js`, `oauth/pairing.js`, `oauth/router.js`).**
-   - Human-facing screens (approval page, pairing page, unpaired page, error pages) replace protocol terms (`nostr`, `key`, `sign`, `grant`, `scope`, `concept`) with plain words ("browser extension", "confirm", "assistant", "notes", "categories"). The browser extension's own confirmation dialog is outside the server's control.
+   - Every human-facing approval and pairing screen and error message (HTML and JSON) uses plain words without `nostr`, `key`, `sign`, `grant`, `scope`, `concept`, `NIP-98`, or `pubkey`, including `"Confirm this only on <origin>."` and `"This account is not the owner of this brain."`. The browser extension's own confirmation dialog is outside the server's control.
 
 ## Decisions for the owner
 
