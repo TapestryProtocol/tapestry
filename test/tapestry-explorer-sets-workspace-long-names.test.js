@@ -18,7 +18,8 @@
  *              a box worked out by hand
  *   WN1  (AC1, AC3, AC6) the box is 28 px high for one line and grows with each line after it; the name's lines stand
  *              inside it; its target is at least 44 px high and reaches at most 8 px past the box, and the lines of
- *              tags stand far enough apart that no two targets meet
+ *              tags stand far enough apart that no two targets meet; one line is 28 px high at any font size of the
+ *              browser
  *   WN2  (AC1) nothing cuts a name or holds it to one line
  *   WN3  (AC2, AC5) a tag is as wide as its name, up to the width of its row or the bar; the tags' box is no wider
  *              than its row and is never squeezed below its widest tag; a name with no space in it can break
@@ -32,8 +33,8 @@
  *              the right at both; a name with no space in it breaks inside the button, or the button leaves its row
  *
  * EXPECTED at Test Design: WN0 and WN2 pass (nothing cuts a name today: it spills). WN1, WN3, WN4, WN5 and WN6 fail.
- * WN7, and more in WN1, WN3 and WN5, came with review round 1, and more in WN5 and WN7 with round 2. WN7 failed on the
- * fix as it stood at each.
+ * WN7, and more in WN1, WN3 and WN5, came with review round 1, more in WN5 and WN7 with round 2, and the browser's font
+ * size in WN1 with round 3. WN7 failed on the fix as it stood at the first two, and WN1 at the third.
  */
 
 const fs = require('fs');
@@ -49,6 +50,7 @@ const LONG = 'physics glossary entries about closed timelike curves and the EKT 
 const LINE = 20; // body-small's line, checked in WN0
 const WIDTHS = [['at 1024 px and over', false], ['under 1024 px', true]];
 const LINES = [1, 2, 3, 6];
+const FONTS = [12, 16, 24]; // the browser's font size, which a rem follows and a px doesn't: small, as set by default, large
 
 const tests = [];
 const test = (name, fn) => { tests.push({ name, fn }); };
@@ -70,11 +72,12 @@ function token(name) {
   }
   return toks[name];
 }
+let rem = 16;
 /** A length in px: a number of px or rem, a token of one, or a calc() of those; NaN for anything else. */
 function px(value) {
   let v = String(value === undefined || value === null ? '' : value).trim();
   for (let i = 0; i < 6 && v.includes('var('); i++) v = v.replace(/var\((--[\w-]+)(?:\s*,\s*([^()]+))?\)/g, (m, n, d) => `(${token(n) || d || 'none'})`);
-  v = v.replace(/calc\(/g, '(').replace(/(\d*\.?\d+)rem/g, (m, n) => String(Number(n) * 16)).replace(/(\d*\.?\d+)px/g, '$1');
+  v = v.replace(/calc\(/g, '(').replace(/(\d*\.?\d+)rem/g, (m, n) => String(Number(n) * rem)).replace(/(\d*\.?\d+)px/g, '$1');
   return v && /^[\d.\s()+\-*/]+$/.test(v) ? Number(Function(`return (${v});`)()) : NaN;
 }
 /** A selector's compounds, each with the sign that follows it: ' ', '>', '+' or '~', and '' after the last. */
@@ -289,6 +292,12 @@ test('WN1 (AC1, AC3, AC6): a tag\'s box is 28 px high for one line and grows wit
       if (r.target < 44) wrong.push(`${what}: the name's target is at least 44 px high; got ${r.target}`);
       if (r.target - r.box > 16) wrong.push(`${what}: with ${n} line(s) the target reaches at most 8 px past the box at each side; it is ${r.target} px on a box of ${r.box}`);
       last = r.box;
+    }
+    for (const size of FONTS) {
+      rem = size;
+      let box;
+      try { box = reckon(l, 1).box; } finally { rem = 16; }
+      if (box !== 28) wrong.push(`${what}: one line's box is 28 px high with the browser's font size at ${size} px too, since the line itself stays ${LINE} px; got ${box}`);
     }
     const one = reckon(l, 1);
     const apart = px(lookOf(p.env.tree, holderOf(p, t), what.includes('under'))['row-gap']);

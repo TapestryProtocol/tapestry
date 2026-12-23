@@ -3825,10 +3825,11 @@
   color: var(--text-link);
   cursor: pointer;
 }
-/* The padding above and below, 12 px with 8 of them past the box, keeps every line of a name that wraps inside it. */
+/* The padding above and below, 12 px with 8 of them past the box, keeps every line of a name that wraps inside it. It is
+   what a 44 px target leaves round one 20 px line, in px as both are, so one line is 28 px at any font size. */
 .explorer .explorer-set-tag-name {
   min-width: 0;
-  padding: var(--space-3) var(--space-2);
+  padding: calc((var(--control-h) - 20px) / 2) var(--space-2);
   overflow-wrap: anywhere;
   text-align: left;
 }

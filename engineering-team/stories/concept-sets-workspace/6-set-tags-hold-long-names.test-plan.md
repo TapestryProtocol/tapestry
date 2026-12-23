@@ -34,6 +34,7 @@ WN0 checks the harness itself, on a box worked out by hand.
 - [x] A set with a long name selected, so its button "Move out of {set}…" fills the row (WN7, browser).
 - [x] A set whose name has no place to break, such as an `naddr1…`, with that set selected: it breaks inside "Move out of {set}…", so the button stays in its row (WN7, browser).
 - [x] Two rows, one under the other: a target of the one can overlap one of the other's, as on staging, in fewer places. The row's height is the design's, so this story leaves it.
+- [x] A larger or smaller font size set in the browser: one line stays 28 px high (WN1, browser).
 - [x] A locked tag with a hint: nothing may cut the tag, or it would cut the hint too (WN2, browser).
 
 ## Test infrastructure
@@ -107,8 +108,19 @@ Run on 2026-12-22, with the round's findings fixed:
 - **New in the tests:** WN7 also asks that a name with no space breaks inside "Move out of {set}…", that the button has no fixed size, and that "Preview" ends its line at the right. WN5 refuses a basis of 100% at 1024 px and over.
 - **WN7 failed first,** on round 1's fix: `"Move out of {set}…" breaks a name with no space in it, or it is wider than its row and leaves it at the left (overflow-wrap: anywhere); got null`. It passes with the change.
 - **Wrong versions:** 43 tried, and 40 are caught. The other three are those named above.
-- **A sweep of names, 280 pages:** 20 kinds of set name, each selected alone and beside a second set, at up to seven widths from 375 to 1920 px, with change controls and without. The kinds: one letter; short; 38, 65, 76, 80 and 200 characters with spaces; hyphens, dots, low lines and no-break spaces; 60, 80, 100 and 400 characters with no place to break; 120 capital W's; a long word among short ones; Chinese, Arabic and emoji. It looks for a control or a tag cut at either edge, text out of its button, a line of buttons out of place, and the faults of the 32 pages. The fix has none, and no row is worse than on staging's build. On round 1's fix, three of the kinds give 75 places worse than staging, so the sweep does see round 2's fault.
+- **A sweep of names, 280 pages:** 20 kinds of set name, each selected alone and beside a second set, at up to seven widths from 375 to 1920 px, with change controls and without. The kinds: one letter; short; 42, 65, 77, 80 and 200 characters with spaces; hyphens, dots, low lines and no-break spaces; 60, 80, 100 and 400 characters with no place to break; 120 capital W's; a long word among short ones; Chinese, Arabic and emoji. It looks for a control or a tag cut at either edge, text out of its button, a line of buttons out of place, and the faults of the 32 pages. The fix has none, and no row is worse than on staging's build. On round 1's fix, three of the kinds give 75 places worse than staging, so the sweep does see round 2's fault.
 - **The build:** the CSS has 4,379 braces each way and 145 `:is(`.
 - **Not this story's:** the list's title and the line under it don't break a name with no space, so the page scrolls sideways on 47 of the 280 pages, the same as on staging. Ledger row `2026-12-22-sets-title-unbroken-name` holds it.
+
+### After review round 3
+
+Run on 2026-12-22, with the round's findings fixed:
+
+- **New in the tests:** WN1 asks for 28 px with the browser's font size at 12, 16 and 24 px.
+- **WN1 failed first,** on round 2's fix: `one line's box is 28 px high with the browser's font size at 24 px too, since the line itself stays 20 px; got 40`. The name's padding followed the font size, and nothing else in the tag's height does. It passes with the padding in px.
+- **Font sizes in Chromium,** at 1440 and 760 px: one line is 28 px at 12, 16, 20 and 24 px. Round 2's fix gives 34 px at 20 and 40 px at 24. At 12 px the lines of tags stand 12 px apart, not 16, so their targets overlap, as on staging.
+- **Wrong versions:** 44 tried, and 41 are caught.
+- **The 280 pages and the 32 pages again,** on the new build: no fault, and no row worse than on staging's.
+- **The build:** the CSS has 4,379 braces each way.
 
 The look after the merge stays to do, on the real build, and one look in Safari.
