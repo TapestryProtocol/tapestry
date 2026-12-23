@@ -160,7 +160,7 @@ const CASES = {
   // Review round 2. The value's node goes, and the word's field is a null, as its JSON Schema allows.
   emptied: (seed) => { seed.atomize('g-text'); remove(seed, seed.state.nodes.find((n) => n.props.tapestryKey === 'five').eid); seed.storeSet('g-text', (j) => { j.gauge.v = null; return j; }); },
   // Origin's node also sits under pairs of property nodes no concept holds: two ways up at each. Breed's own is read first, or last.
-  ...Object.fromEntries([['ladder', '0'], ['ladderToo', 'f']].map(([name, d]) => [name, (seed) => { ladder(seed, 'rabbitBreed.origin', 10); firstKey(seed, 'primary:rabbitBreed', d); seed.atomize('lop'); }])),
+  ...Object.fromEntries([['ladder', '0'], ['ladderToo', 'f']].map(([name, d]) => [name, (seed) => { ladder(seed, 'rabbitBreed.origin', 10); firstKey(seed, 'primary:rabbitBreed', d, 7); seed.atomize('lop'); }])),
   // Breed's node for name stands for pet's name too, and twofold has no name in pet.
   oneOfItsOwn: (seed) => { seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet'); seed.atomize('twofold'); },
   // Then pet has a name too, with a node of its own that can stand nowhere else, and the same text. The text settles which
@@ -196,14 +196,15 @@ const CASES = {
     seed.storeSet('twofold', (j) => { j.rabbitBreed.name = 'new'; j.pet.name = 'newer'; return j; });
     seed.storeSet('breed-schema', (j) => { j.jsonSchema.properties.rabbitBreed.properties.name.enum = ['Thumper', 'new']; return j; });
   }])),
-  // The same two nodes, and one of the two names edited after, on either side: the other still holds its own.
-  ...Object.fromEntries([['editBreed', 'rabbitBreed'], ['editPet', 'pet']].map(([name, section]) => [name, (seed) => {
+  // The same two nodes, and one of the two names edited after, on either side: the other still holds its own. The names settle
+  // which of the two Atoms is placed first, so there are several.
+  ...Object.fromEntries([['editBreed', 'rabbitBreed'], ['editPet', 'pet']].flatMap(([name, section]) => LENGTHS.map((_, i) => [`${name}${i}`, (seed) => {
     seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet');
     seed.link('pet.name', 'IS_A_PROPERTY_OF', 'primary:rabbitBreed');
-    seed.edit('twofold', (j) => { j.pet.name = 'Thumper'; });
+    seed.edit('twofold', (j) => { j.rabbitBreed.name = `Bun ${i}`; j.pet.name = `Thumper ${i}`; });
     seed.atomize('twofold');
     seed.storeSet('twofold', (j) => { j[section].name = 'edited'; return j; });
-  }])),
+  }]))),
   // Size is an object in breed and in pet, and either node can stand in both: what is inside tells. The lengths settle which
   // of the two Atoms is placed first, so there are several.
   ...Object.fromEntries(LENGTHS.map(([a, b], i) => [`objects${i}`, (seed) => {
@@ -212,6 +213,16 @@ const CASES = {
     seed.link('rabbitBreed.size', 'IS_A_PROPERTY_OF', 'primary:pet');
     seed.edit('twofold', (j) => { j.rabbitBreed.size = { length: a }; j.pet.size = { length: b }; });
     seed.atomize('twofold');
+  }])),
+  // Two fields in each, and one of the two is edited in both: no Atom holds all of either size, but each more of its own.
+  ...Object.fromEntries(LENGTHS.map(([a, b], i) => [`halves${i}`, (seed) => {
+    seed.property('pet.size', 'size', 'object', ['primary:pet', 'primary:rabbitBreed']);
+    seed.property('pet.size.length', 'length', 'string', ['pet.size']);
+    seed.property('pet.size.weight', 'weight', 'string', ['pet.size']);
+    seed.link('rabbitBreed.size', 'IS_A_PROPERTY_OF', 'primary:pet');
+    seed.edit('twofold', (j) => { j.rabbitBreed.size = { length: a, weight: '4 lb' }; j.pet.size = { length: b, weight: '2 lb' }; });
+    seed.atomize('twofold');
+    seed.storeSet('twofold', (j) => { j.rabbitBreed.size.weight = 'heavier'; j.pet.size.weight = 'lighter'; return j; });
   }])),
   // Then both lengths are edited, so no value tells which is which. Breed's JSON Schema allows one of the old lengths alone.
   ...Object.fromEntries([['objectsEdited', '0'], ['objectsEditedToo', 'f']].map(([name, d]) => [name, (seed) => {
@@ -275,6 +286,9 @@ const CASES = {
   }])),
   noData: (seed) => seed.storeSet('g-text', (j) => ({ graphContext: j.graphContext })),
   noDataButWord: (seed) => seed.storeSet('g-text', (j) => ({ graphContext: j.graphContext, word: { wordTypes: ['word', 'gauge'], coreMemberOf: [] } })),
+  // A `word` that holds only word types beside a section with data: no field of its own. One that is an empty object is a field.
+  onlyTypes: (seed) => { seed.edit('lop', (j) => { delete j.word; }); seed.atomize('lop'); seed.storeSet('lop', (j) => ({ ...j, word: { wordTypes: ['word', 'rabbitBreed'], coreMemberOf: [] } })); },
+  emptyWord: (seed) => seed.storeSet('g-text', (j) => ({ ...j, word: {} })),
   circle: graphIs((seed) => seed.link('lop:rabbitBreed.size.paw', TYPES.INTO, 'lop:rabbitBreed.size')),
   noJson: (seed) => { seed.atomize('lop'); seed.entries.splice(seed.entries.findIndex(([k]) => k === seed.keys.lop), 1); },
   both: (seed) => seed.storeSet('lop', (j) => { Object.assign(j.rabbitBreed, { ears: 5, origin: '', note: seed.keys.lop, name: ['a', 5, ''] }); return j; }),
@@ -287,10 +301,11 @@ READS.crossed = ['twofold'];
 READS.crossedToo = ['twofold'];
 READS.oneOfTwo = ['twofold'];
 READS.noneAndShared = ['twofold'];
-for (const name of ['oneOfItsOwn', 'either', 'eitherToo', 'edited', 'editedToo', 'editBreed', 'editPet', 'objectsEdited', 'objectsEditedToo', ...TEXTS.flatMap((_, i) => [`choice${i}`, `mixed${i}`]), ...LENGTHS.map((_, i) => `objects${i}`)]) READS[name] = ['twofold'];
+for (const name of ['oneOfItsOwn', 'either', 'eitherToo', 'edited', 'editedToo', 'objectsEdited', 'objectsEditedToo', ...TEXTS.flatMap((_, i) => [`choice${i}`, `mixed${i}`]), ...LENGTHS.flatMap((_, i) => [`objects${i}`, `halves${i}`, `editBreed${i}`, `editPet${i}`])]) READS[name] = ['twofold'];
 READS.emptied = ['g-text'];
 READS.noData = ['g-text'];
 READS.noDataButWord = ['g-text'];
+READS.emptyWord = ['g-text'];
 READS.none = ['lop', 'burrow', 'loose', 'section-text', ...A.GAUGES.map(([id]) => id)];
 
 let ALL = null;
@@ -465,12 +480,15 @@ test('RA23 [AC8; Amendment 2, point 4]: other trees over a property node don\'t 
   }
 });
 
-test('RA24 [AC6; Amendment 2, point 4]: an Atom that can stand in several places goes where the word has a field; where another Atom can stand there alone, it leaves that place; and where only the values tell, it goes to its own value, an object\'s Atom to an object that holds what is in it. A field that was edited is the only one that differs. Where nothing tells, the answer is the same whichever Atom is read first', () => {
+test('RA24 [AC6; Amendment 2, point 4]: an Atom that can stand in several places goes where the word has a field; where another Atom can stand there alone, it leaves that place; and where only the values tell, it goes to its own value, an object\'s Atom to the object that holds most of what is in it, so a field that was edited is the only one that differs. Where nothing tells, the answer is the same whichever Atom is read first', () => {
   for (const s of ['oneOfItsOwn', ...TEXTS.map((_, i) => `choice${i}`), 'either', 'eitherToo']) matchIs(`${s}/twofold`, PASSES);
   TEXTS.forEach((_, i) => matchIs(`mixed${i}/twofold`, { differences: [only('pet.size', null)] }));
   LENGTHS.forEach((_, i) => matchIs(`objects${i}/twofold`, PASSES));
-  matchIs('editBreed/twofold', { differences: [only('rabbitBreed.name', null)] });
-  matchIs('editPet/twofold', { differences: [only('pet.name', null)] });
+  LENGTHS.forEach((_, i) => matchIs(`halves${i}/twofold`, { differences: [only('pet.size.weight', null), only('rabbitBreed.size.weight', null)] }));
+  LENGTHS.forEach((_, i) => {
+    matchIs(`editBreed${i}/twofold`, { differences: [only('rabbitBreed.name', null)] });
+    matchIs(`editPet${i}/twofold`, { differences: [only('pet.name', null)] });
+  });
   matchIs('edited/twofold', { differences: [only('pet.name', null), only('rabbitBreed.name', null)] });
   for (const pair of [['edited', 'editedToo'], ['objectsEdited', 'objectsEditedToo']]) {
     const [a, b] = pair.map((s) => { const { match, fits } = atoms(`${s}/twofold`); return { match, fits: fits.outcome, checks: fits.checks.map((c) => [c.concept.name, c.outcome, c.cause]) }; });
@@ -488,12 +506,15 @@ test('RA26 [AC6]: the read ends however many ways lead up from a property node, 
   for (const s of ['around', 'aroundToo']) matchIs(`${s}/lop`, PASSES);
 });
 
-test('RA27 [AC8; Amendment 2, point 5]: a word whose Tapestry JSON holds only what the graph rebuilds, its word types among it, has no data to make Atoms of: "Every value can be a value node" fails, cause no-data, with no field to name, so it can\'t be reduced', () => {
+test('RA27 [AC8; Amendment 2, point 5]: a word whose Tapestry JSON holds only what the graph rebuilds, its word types among it, has no data to make Atoms of: "Every value can be a value node" fails, cause no-data, with no field to name, so it can\'t be reduced. Beside other data, a word section with only word types is no field, and the word can be reduced; an empty one is a field, not-text', () => {
   for (const at of ['noData/g-text', 'noDataButWord/g-text']) {
     const t = textValues(at);
     assert(same(t, { outcome: 'fails', causes: [{ cause: 'no-data', fields: [] }] }), `${at}: fails, no-data; got ${show(t)}`);
     assert(ok(at).reducible.outcome === 'fails', `${at}: so it can't be reduced; got ${show(ok(at).reducible)}`);
   }
+  assert(textValues('onlyTypes/lop').outcome === 'passes' && ok('onlyTypes/lop').reducible.outcome === 'passes', `onlyTypes: it can be reduced; got ${show(ok('onlyTypes/lop').reducible)}`);
+  matchIs('onlyTypes/lop', PASSES);
+  assert(same(textValues('emptyWord/g-text'), { outcome: 'fails', causes: [{ cause: 'not-text', fields: ['word'] }] }), `emptyWord: fails, not-text, word; got ${show(textValues('emptyWord/g-text'))}`);
 });
 
 // ── the sixth row about its data ──

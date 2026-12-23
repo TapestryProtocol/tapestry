@@ -113,10 +113,14 @@ const SCENES = {
       post('create-element, no set', 'create-element', { concept: k.spare, name: 'Rex' }), post('add-to-concept, no set', 'add-to-concept', { node: k.lop, concept: k.spare }),
     ],
   },
-  // A set in one that such a link put there: the other set's link is the one to take out.
+  // A set of pet's in a plain one that such a link put there, which stands nowhere else: that one's own link can't be taken
+  // out while it holds a set, so the way to cut is the one between the two.
   nested: {
-    before: (seed) => { for (const [a, b] of [['pet-superset', 'word-kinds'], ['tapestry-value-superset', 'spare-superset'], ['spare-superset', 'word-kinds']]) seed.link(a, 'IS_A_SUPERSET_OF', b); },
-    requests: (k) => [post('create-element', 'create-element', { concept: k.pet, set: k['word-kinds'], name: 'Rex', fields: { owner: 'Ann' } })],
+    before: (seed) => { seed.set('shelf', ['tapestry-value-superset']); seed.set('box', ['pet-superset', 'shelf']); },
+    requests: (k) => {
+      const rex = { concept: k.pet, set: k.box, name: 'Rex', fields: { owner: 'Ann' } };
+      return [post('create-element', 'create-element', rex), post('the outer link', 'unlink-set', { set: k.shelf, parent: k['tapestry-value-superset'] }), post('the inner link', 'unlink-set', { set: k.box, parent: k.shelf }), post('then', 'create-element', rex)];
+    },
   },
   plainSets: { requests: (k) => [post('pet under spare', 'link-set', { set: k['pet-superset'], parent: k['spare-superset'] })] },
   ends: {
@@ -350,14 +354,16 @@ test('AK14 [AC3; Amendment 1, point 5]: graph add-relationship, alone and in a b
   assert(cites(scenes.ends.before) === 1 && cites(scenes.ends.after) === 0, 'and none was added');
 });
 
-test('AK15 [AC3; Amendment 2, point 7]: a set that an older link put under tapestry value takes no node: graph create-element and graph add-to-concept refuse it as set, or as concept when it is that concept\'s own superset and no set is given: made-elsewhere, naming tapestry value, graph create-atoms, and graph unlink-set, which takes the link out: the one of the set directly under it', async () => {
+test('AK15 [AC3; Amendment 2, point 7]: a set that an older link put under tapestry value takes no node: graph create-element and graph add-to-concept refuse it as set, or as concept when it is that concept\'s own superset and no set is given: made-elsewhere, naming tapestry value, graph create-atoms, and graph unlink-set, which cuts the way from that concept down to it, and then it takes nodes', async () => {
   const { req, scenes } = await ran();
   for (const [op, input] of [['create-element', 'set'], ['add-to-concept', 'set'], ['create-element, no set', 'concept'], ['add-to-concept, no set', 'concept']]) {
     const body = refusedWith(req(`oldLink/${op}`), 'made-elsewhere', op);
     assert(body.input === input && ['tapestry value', 'graph create-atoms', 'graph unlink-set'].every((x) => body.error.includes(x)), `${op}: the input ${input}, with tapestry value and both operations named; got ${show([body.input, body.error])}`);
   }
   const nested = refusedWith(req('nested/create-element'), 'made-elsewhere', 'a nested set');
-  assert(nested.input === 'set' && /the set directly under that concept/.test(nested.error), `it says whose link to take out; got ${show(nested.error)}`);
+  assert(nested.input === 'set' && /graph unlink-set until no links lead from that concept down to it/.test(nested.error), `it says what to take out, however the set is nested; got ${show(nested.error)}`);
+  assert(req('nested/the outer link').body.code === 'not-empty', `guard: the outer set's own link can't go; got ${show(req('nested/the outer link').body).slice(0, 300)}`);
+  for (const id of ['the inner link', 'then']) assert(req(`nested/${id}`).status === 200, `${id}: the set takes nodes once no way leads to it; got ${show(req(`nested/${id}`).body).slice(0, 300)}`);
   const { keys } = scenes.oldLink.seed;
   const { nodes, rels } = scenes.oldLink.after;
   const spare = nodes.find((n) => n.props.tapestryKey === keys['spare-superset']).eid;

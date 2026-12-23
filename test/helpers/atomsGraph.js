@@ -17,6 +17,7 @@
  *   fieldsOf(seed, id)  the word's fields in path order: { path, parent, property, value }: parent the path above it or
  *                       null for the word, property the property node's id, value null for an object
  *     tapestry(id, ids) adds a tapestry that lists those nodes
+ *     set(id, parents)  adds a plain set under each of `parents`
  *     property(id, field, type, parents)  adds a property node for `field` under each of `parents`
  *     moveProperty(id, parent)            takes a property node from where it is, and puts it under `parent`
  *     edit(id, fn)      changes a word's Tapestry JSON in the store and its `data` alike
@@ -215,6 +216,8 @@ function seedAtoms({ missing = [], protect = [] } = {}) {
       const t = listItem(id, id);
       json(t, { word: { slug: id, name: id }, graph: { nodes: ids.map((x) => ({ uuid: nodes[x].props.uuid, slug: x })), relationships: [] } });
     },
+    /** Adds a plain set, which holds nothing, under each of `parents`. */
+    set(id, parents) { listItem(id, id, ['Set']); for (const p of parents) seed.link(p, 'IS_A_SUPERSET_OF', id); },
     property(id, field, type, parents) {
       listItem(id, `stale name of ${field}`, ['Property']);
       store(id, { word: { slug: id, name: `property ${field}` }, property: { key: field, type } });
@@ -332,16 +335,17 @@ async function inPool(jobs) {
 
 /**
  * Stores entries [[key, data]] under <dir>/lmdb. They go by a file: Linux gives one argument of a command 128 KB, and what the
- * scenes of a suite hold together is more.
+ * scenes of a suite hold together is more. Every write starts before the first is waited for: waited for one by one, each is a
+ * write to the disk of its own, and thousands of them take over a minute beside other suites.
  */
 function storeAll(dir, entries) {
   const file = path.join(dir, 'entries.json');
   fs.writeFileSync(file, JSON.stringify(entries));
   const script = `const store = require(process.argv[1]);
-    (async () => { for (const [k, v] of JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8'))) await store.put(k, v); store.close(); process.stdout.write('STORED'); })()
+    (async () => { await Promise.all(JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8')).map(([k, v]) => store.put(k, v))); store.close(); process.stdout.write('STORED'); })()
       .catch((e) => { process.stderr.write(String(e && e.stack || e)); process.exit(1); });`;
   const r = spawnSync(process.execPath, ['-e', script, path.join(ROOT, 'src/lib/tapestry-store.js'), file], { cwd: ROOT, encoding: 'utf8', env: childEnv(dir), timeout: 60000 });
-  if (!String(r.stdout).includes('STORED')) throw new Error(`the LMDB entries weren't stored: ${(r.stderr || '').slice(-400)}`);
+  if (!String(r.stdout).includes('STORED')) throw new Error(`the LMDB entries weren't stored: ${r.error || r.signal || ''} ${(r.stderr || '').slice(-400)}`);
 }
 
 async function runScenes(list) {

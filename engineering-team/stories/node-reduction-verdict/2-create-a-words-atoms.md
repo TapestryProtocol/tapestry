@@ -100,7 +100,7 @@ Small judgment calls made in Implementation, inside the ADR:
 - **The brain rules' R2 names the three types.** `src/operations/brain-rules/r2.js`, which the ADR doesn't list, holds the relationship types the software writes and firmware v1.0.0 doesn't declare, each with what writes it. The three types of Atoms are among them now.
 - **After the first review,** Amendment 1 of the ADR settles sixteen changes. The test plan's "Review round 1" says which test covers each.
 - **After the second review,** Amendment 2 settles thirteen more. The test plan's "Review round 2" says which test covers each.
-- **After the third review,** which found some of those thirteen not wholly fixed, they were finished under the same yes. Points 4 to 7 and 9 of Amendment 2 say it as it is now, and the test plan's "Review round 3" which test covers each.
+- **After the third review,** which found some of those thirteen not wholly fixed, they were finished under the same yes. Points 4, 5, 7 and 9 of Amendment 2 say it as it is now, and the test plan's "Review round 3" which test covers each.
 
 ### Two older tests stood in the way
 

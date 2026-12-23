@@ -138,18 +138,20 @@ Each finding of the third review got its test before its fix:
 |---|---|
 | Blocking 1, "Check again" scrolls the answer away | RP33 (the focus is given without scrolling) |
 | Blocking 2, places used up by other trees, and answers that hang on a key | RA23 (nine pairs under a list, met first and last), CA26 (sixteen dry runs of one word) |
-| 3, two fields named when one was edited | RA24 (each of the two edited) |
+| 3, two fields named when one was edited | RA24 (each of the two edited, with four pairs of names) |
 | 4, two objects read the wrong way round | RA24 (four pairs of values, and both edited, in either order of keys) |
-| 5, a word with only its word types | RA27 |
+| 5, a word with only its word types | RA27 (alone, and beside other data; an empty `word` stays a field) |
 | 6, places worked out twice; 7, a catalog row; 10, a form's focus | none: no answer changes; a sentence; left as it is |
-| 8, whose link to take out | AK15 (a nested set) |
+| 8, whose link to take out | AK15 (a nested set, freed by the advice) |
 | 9, the line that forgets a press | RP33 (Atoms made after a press) |
 
 The fix for finding 2 first brought a fault of its own, which a random checker found: where property nodes go round in a circle, a node met on two ways was followed on one of them alone. RA26 has that case now, in either order of keys.
 
-Then each new rule was broken once in a copy. The tests notice every one that can change an answer for a field the word has. Three go unnoticed. Two only keep the walk short. The third is the order of the walk among over 1,000 places where the word has no field, which the random checkers cover.
+The same two reviewers then went over the fixes, and asked for eight small things. Four brought new cases, red first where the code had to change: RA24 (two objects, half of each edited) and AK15 (above). RA27's two hold rules no test noticed.
 
-The scenes' entries reach the store by a file now. As one argument of a command, the readiness suite's were 940 KB, and Linux takes 128 KB, so the suite would have failed in CI.
+Then each new rule was broken once in a copy. Three go unnoticed. Two only keep the walk short. The third is the order of the walk among over 1,000 places where the word has no field, which the random checkers cover.
+
+The scenes' entries reach the store by a file now. As one argument of a command, the readiness suite's were 940 KB, and Linux takes 128 KB, so the suite would have failed in CI. They are also written all at once: waited for one by one, they took over a minute beside other suites, and the suite failed whole.
 
 ## Test infrastructure
 
@@ -251,7 +253,7 @@ tapestry-explorer-node-reduction   32 passed, 1 failed   red: RP33
 
 RA26's new case fails over the first form of the fix, not over that commit.
 
-Green on 2026-12-23 with round 3's fixes: the 65 suites they touch, 1,554 tests, the MCP server's among them. Three random checkers found no word the check passes that `create-atoms` would refuse, no answer that hung on a key, no false "matches", no Atom at a wrong place, and no state that could match and was said to differ, in about 390,000 words, each read again after changes to the graph. In Chromium, "Check again" leaves the answer in view and keeps the focus. Before the fix it was 169 px above the window, and 1,231 px for a long checklist.
+Green on 2026-12-23 with round 3's fixes: the 65 suites they touch, 1,554 tests, the MCP server's among them. Three random checkers found no word the check passes that `create-atoms` would refuse, no answer that hung on a key, no false "matches", no Atom at a wrong place, and no state that could match and was said to differ, in about 390,000 words, read again after changes to the graph. After the last fixes they ran again on new seeds, with the reviewer's two, and found the same. One counts how often the read names more fields than it must: about once in 2,900 changed words, before those fixes and after. In Chromium, "Check again" leaves the answer in view and keeps the focus. Before the fix its top was 169 px above the window, and 1,231 px for a long checklist.
 
 A throwaway random check ran the check, the plan and the read-back over a million small graphs of two to four concepts, some with one key, and words of one to three of them. In about 620,000 the check found a property node for every field, and in each of those the Atoms said the word's own data. With either rule of Amendment 1, points 1 and 2, switched off, it found words that don't match.
 

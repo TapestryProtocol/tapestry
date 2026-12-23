@@ -96,8 +96,8 @@ const ABOVE = (T) => `UNWIND $keys AS k
  * the keys of the word's own, give it, when they give any; else those of whichever concept.
  *
  * The word's own are found from each primary property down, through the nodes above `keys` alone. The places in `has`, which
- * the word's data has, come first and are all followed: there are no more of them than fields, whatever else hangs in the
- * trees, so each place the check found is found here (Amendment 2, point 4). Of the rest, which only say what field an Atom
+ * the word's data has, come first and are all followed: there are no more places than fields, whatever else hangs in the
+ * trees, so each one the check found is found here (Amendment 2, point 4). Of the rest, which only say what field an Atom
  * left over names, it follows MAX_PROPERTIES, no deeper than MAX_DEPTH, which ends a walk around a circle too. Any other
  * concept's are found from the node up: where nodes sit under several others, the ways up multiply, so it follows
  * MAX_PROPERTIES steps from one node and no more. Every walk goes in the order of the property nodes' keys, never of `keys`,
@@ -156,8 +156,8 @@ async function placesOf(read, keys, storedOf, concepts, has) {
 }
 
 /**
- * A place for each of several Atoms under one node, no two at the same: `cans` lists where each may stand, and `first`
- * the ones among them it goes to when it can. As many as can be get one, so an Atom that has a choice leaves a place to
+ * A place for each of several Atoms under one node, no two at the same: `cans` lists where each may stand, the best first,
+ * and `first` the ones among them it goes to when it can. As many as can be get one, so an Atom that has a choice leaves a place to
  * one that has none. It takes a place nobody holds before it moves another.
  */
 function settle(cans, first = []) {
@@ -183,9 +183,9 @@ function settle(cans, first = []) {
 /**
  * What a word's Atoms say. An Atom's place is directly inside what it hangs from: a section, for the word, or the place of
  * the Atom above it (Amendment 1, point 1). Its property node must stand for a field there. Where a node stands for
- * fields of several sections, the places the word's own data has go first, and of those the ones whose field holds what
- * the Atom does: its text or, for an object, what each Atom in it does. What the Atoms say settles the order they are placed
- * in, never their keys, which are random (Amendment 2, point 4).
+ * fields of several sections, the places the word's own data has go first, and of those the ones whose field holds
+ * what the Atom does: its text or, for an object, what the Atoms in it do, all of them, else as many as can be. What the
+ * Atoms say settles the order they are placed in, never their keys, which are random (Amendment 2, point 4).
  */
 async function readAtoms(read, atoms, storedOf, own, concepts) {
   const has = new Map((own ? fieldsOf(own) : []).map((f) => [idOf(f.at), f]));
@@ -193,20 +193,25 @@ async function readAtoms(read, atoms, storedOf, own, concepts) {
   const under = new Map();
   for (const a of atoms) under.set(a.up, [...(under.get(a.up) || []), a]);
   // One text for what an Atom and those under it say: atomsOf lists an Atom before those under it, so this goes backwards.
+  // With it, how many Atoms that hold no other it comes to, itself when it holds none.
   const says = new Map();
+  const ends = new Map();
   for (const a of [...atoms].reverse()) {
-    const inside = (under.get(a.key) || []).map((b) => says.get(b.key)).sort(byCode);
+    const its = under.get(a.key) || [];
+    const inside = its.map((b) => says.get(b.key)).sort(byCode);
+    ends.set(a.key, its.reduce((n, b) => n + ends.get(b.key), 0) || 1);
     says.set(a.key, createHash('sha256').update(JSON.stringify([a.properties.flatMap(place).map(idOf).sort(byCode), a.values, inside])).digest('hex'));
   }
   const isIn = (at, up) => (up ? idOf(at.slice(0, -1)) === idOf(up) : at.length === 2);
+  // How many of those the word's data agrees with, were the Atom to stand at `at`.
   const told = new Map();
-  const holds = (a, at) => {
+  const agree = (a, at) => {
     const id = idOf([a.key, ...at]);
     const f = has.get(idOf(at));
     if (!told.has(id)) {
-      told.set(id, !!f && (f.object
-        ? under.has(a.key) && under.get(a.key).every((b) => b.properties.flatMap(place).some((p) => isIn(p, at) && holds(b, p)))
-        : a.values.length > 0 && a.values[0] === f.value));
+      const most = (b) => b.properties.flatMap(place).filter((p) => isIn(p, at)).reduce((n, p) => Math.max(n, agree(b, p)), 0);
+      if (!f || !f.object) told.set(id, f && a.values.length > 0 && a.values[0] === f.value ? 1 : 0);
+      else told.set(id, (under.get(a.key) || []).reduce((n, b) => n + most(b), 0));
     }
     return told.get(id);
   };
@@ -216,8 +221,8 @@ async function readAtoms(read, atoms, storedOf, own, concepts) {
     const { key, up } = todo.pop();
     const mine = [...(under.get(key) || [])].sort((a, b) => byCode(says.get(a.key), says.get(b.key)));
     const cans = mine.map((a) => a.properties.flatMap(place).filter((at) => isIn(at, up && up.at)));
-    const known = cans.map((c) => c.filter((at) => has.has(idOf(at))));
-    const its = settle(known, known.map((c, i) => c.filter((at) => holds(mine[i], at))));
+    const known = cans.map((c, i) => c.filter((at) => has.has(idOf(at))).sort((x, y) => agree(mine[i], y) - agree(mine[i], x)));
+    const its = settle(known, known.map((c, i) => c.filter((at) => agree(mine[i], at) === ends.get(mine[i].key))));
     // An Atom left over says a field the word doesn't have, when it says one.
     const taken = new Set(its.filter(Boolean).map(idOf));
     const rest = settle(cans.map((c, i) => (its[i] ? [] : c.filter((at) => !taken.has(idOf(at))))));
