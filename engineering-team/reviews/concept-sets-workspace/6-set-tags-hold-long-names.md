@@ -10,7 +10,7 @@
 
 **Story:** `engineering-team/stories/concept-sets-workspace/6-set-tags-hold-long-names.md` · **ADR:** none (a bug, Architecture skipped) · **Test plan:** `engineering-team/stories/concept-sets-workspace/6-set-tags-hold-long-names.test-plan.md`
 
-**Verdict:** CHANGES_REQUESTED (round 1). One blocking finding, three non-blocking and five nits.
+**Verdict:** CHANGES_REQUESTED (round 2). Round 1's findings are fixed, but for a wrong number in one nit. Round 2 has one blocking finding and three non-blocking. See "Round 2 (2026-12-22)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -66,7 +66,7 @@ A Reviewer subagent that hadn't written the code read the same diff, with the pa
    | "Move out of {set}…", on the line below | 8 px | 149 px |
    | "Preview", on the line below that | 780 px | 8 px |
 
-   At 1024 px it is the same. The independent check puts the change at 1440 px between 78 and 80 characters; from 68, "Preview" already takes a line of its own. Staging does no better, and nothing is hidden or cut. But the criterion has no exception, and the test plan doesn't name one.
+   At 1024 px both start 8 px from the left edge too. The independent check puts the change at 1440 px between 78 and 80 characters; from 68, "Preview" already takes a line of its own. Staging does no better, and nothing is hidden or cut. But the criterion has no exception, and the test plan doesn't name one.
 
    Cause: `.explorer-set-list-controls` wraps its buttons and doesn't say where a short line stands, so it starts at the left.
 
@@ -94,6 +94,51 @@ A Reviewer subagent that hadn't written the code read the same diff, with the pa
 ### Harness friction
 
 1. None.
+
+## Verdict (round 1)
+
+**CHANGES_REQUESTED**
+
+## Round 2 (2026-12-22)
+
+On b418c568e, which fixes round 1's findings. Staging hasn't moved.
+
+**Gates.** 144 of 144 suites exit 0. The recorded gate: `Overall: PASS — 131 passed, 0 failed, 1 skipped across 8 suites · record tmp/gate-runs/20261223T013417Z-72096-71c6.json`. `harness-lint: clean (0 violations)`. The build's CSS has 4,378 braces each way and 145 `:is(`.
+
+**Round 1's findings.**
+
+| Finding | Now |
+|---|---|
+| Blocking 1, the buttons at the left edge | Fixed. No fault on my 30 pages, where the fix as it stood has 44. The independent check ran its own script on 216 pages and found none. |
+| Non-blocking 1, the tests' gaps | Fixed. All five wrong changes are caught. |
+| Non-blocking 2 and 3, the ledger | Fixed. |
+| The five nits | Fixed, but the plan's figures for the second are wrong (Non-blocking 3 below). |
+
+**Independent check.** The same subagent read the correction and reported every finding below. I checked the blocking one and the first two others by running them. The third is its own correction of its own figure.
+
+### Blocking
+
+1. **`ui/src/pages/explorer/explorer.css:3876` and `:3921`: with a set selected whose name can't break, the row's buttons run off its left edge, where nothing scrolls to them.** "Move out of {set}…" can't wrap a long name with no space or hyphen in it, such as an `naddr1…`, so it is wider than the row. The row's end stands at the right, so what doesn't fit goes out at the left. Measured with a name of 100 characters:
+
+   | Window | Staging | This branch |
+   |---|---|---|
+   | 760 px | "Add to a set…" is whole; 73% of "Move out of…" shows, from its start | **"Add to a set…" is out of sight**; 73% of "Move out of…" shows, without its start |
+   | 1024 px | "Move out of…" starts in view; 61% shows, and the list scrolls to the rest | its first 378 px are cut |
+   | 1440 px | the same, 87% shows | its first 122 px are cut |
+
+   At 1024 px a name of 70 characters is enough. It was so in round 1's build too, and round 1 missed it: its name with no space had hyphens, where a browser can break it. AC4 isn't met there, and a control that staging shows is gone.
+
+   Asked change: let the buttons break such a name, `overflow-wrap: anywhere` on `.explorer-set-list-controls .explorer-chooser-wrap`. Tried as a style at 760, 1024 and 1440 px with names of 70 and 100 characters: both buttons show whole, in their places, and no line of buttons is out of place. Add a test for it, and such a name to the browser check.
+
+### Non-blocking
+
+1. **`test/tapestry-explorer-sets-workspace-long-names.test.js`, WN7: nothing checks where "Preview" stands when it has a line of its own.** Without `justify-content: flex-end` on the row's end, "Preview" goes to the left, and the tests pass.
+2. **The same file, WN5: a basis of 100% on the row's end passes at 1024 px and over.** Then the buttons take a line of their own even beside short tags. Only the narrow layout needs that allowance, and the plan says WN5 refuses a basis.
+3. **Test plan, "Two rows, one under the other": the figures 193 and 24 count some tags twice.** The independent check gives 142 on staging and 22 on the fix, and says staging's overlaps reach farther than 11 px. Suggested: leave the figures out.
+
+### Seen on the way, not this story's
+
+- The list card's title, and the line under it, don't break such a name either, so the page scrolls sideways at 760 px, as it does on staging. Suggested: a ledger row.
 
 ## Verdict
 
