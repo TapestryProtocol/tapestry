@@ -32,7 +32,8 @@ A word is reduced when all three hold:
 
 1. **Can this word be reduced?** Approved 2026-12-21, as the check only.
 2. **Create a word's Atoms, value nodes and edges.** Planned with the owner on 2026-12-22. It strips nothing, and takes no Atoms out again. What it needed first is there: property nodes for *word* (on david.tapestry.ninja and staging, book `word-property-nodes`), concepts for Atoms and for Tapestry Values (on david.tapestry.ninja), and a rule for a value node's key (the value itself).
-3. **The picture of the Atoms** on the tab. After story 2 (owner, 2026-12-22), and not planned yet.
+3. **The picture of a word's Atoms,** on the word's page and seen from one concept (owner, 2026-12-23), not on the tab "Node reduction". Planned on 2026-12-23.
+4. **Names for Atoms in the Explorer's lists, and a page for a value node.** Proposed with story 3, and not planned yet.
 
 ## ADRs
 
