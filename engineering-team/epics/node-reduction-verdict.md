@@ -40,10 +40,10 @@ A word is reduced when all three hold:
 
 ## Key facts / guardrails
 
-- **The tab only reads.** Creating a word's Atoms and value nodes will be the first write, in a later step, and the owner decides when.
+- **The tab reads, and since story 2 it can create a word's Atoms.** Each write on an instance needs the owner's yes. Holland Lop on david.tapestry.ninja was the first, on 2026-12-23.
 - **Verdicts are worked out on each visit and kept nowhere** (the Explorer's D57; CLAUDE.md, principle 3).
 - **A reduction must not lose the self** (CLAUDE.md, principle 4; BIBLE §30). A word's nostr facts, such as its author and date, are ignored for now at the owner's word (2026-12-21), and the tab says so. A word with no signed letter has them nowhere but its own properties, so where they go is settled before anything is stripped.
-- **The relationship types are the owner's:** `IS_ATOMIZED_INTO`, `IS_AN_ATOM_OF` and `HAS_TAPESTRY_VALUE`. They were declared on david.tapestry.ninja on 2026-12-21, and on no other instance. Nothing uses them yet.
+- **The relationship types are the owner's:** `IS_ATOMIZED_INTO`, `IS_AN_ATOM_OF` and `HAS_TAPESTRY_VALUE`. They were declared on david.tapestry.ninja on 2026-12-21, and on no other instance. Holland Lop's Atoms use them since 2026-12-23.
 - **When a word's JSON and its Atom disagree, the Atom wins** (owner, 2026-12-21), as the short answer. The general question of which copy wins is open, and his for another time (the handoff's Q9).
 - **The concepts *atom* and *tapestry value*** are on david.tapestry.ninja since 2026-12-22, and on no other instance. Neither is under *word*, and each has a placeholder validation node instead of a JSON Schema. The owner imported them from files, since no operation an admin may call makes a concept without a JSON Schema.
 - **The instance's assistant key is resolved at runtime and never hardcoded** (house rule).

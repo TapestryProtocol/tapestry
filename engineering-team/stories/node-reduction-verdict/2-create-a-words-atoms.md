@@ -94,7 +94,7 @@ Small judgment calls made in Implementation, inside the ADR:
 
 - **The rulebook says it in its opening part, not in the entries.** The ADR lists `docs/GRAPH_RULES.md` for the three rules. Each entry's words are written into `firmware/active/concepts/graph-rule/elements/`, and a test fails unless they are, and this story changes nothing in `firmware/`. So entries 2, 8 and 12 are as they were, and a paragraph above entry 1 says what changed. It names rule 1 too, whose "random v4 UUID" isn't so for a value node's key.
 - **The walks between a property node and its concepts stop after 1,000 steps,** the limit the check's walk down has already. Where property nodes sit under several others the ways multiply, and a public read runs this. The limit doesn't hold for the places where the word has a field: since the third review those are all followed, and first, so each node the check finds is found here.
-- **A concept that holds only value nodes keeps its marks column,** each cell reading "No mark". Nothing asks for a check there, so the page never learns that the concept has no JSON Schema.
+- **A concept that holds only value nodes kept its marks column** when the story shipped, each cell reading "No mark". Nothing asked for a check there, so the page never learned that the concept has no JSON Schema. Fixed since: see "After staging".
 - **After a refusal, "Create its Atoms…" shows again** under the panel, so the reader can ask once more without leaving the tab.
 - **Pointing an Atom to a node that was there isn't a firmware edit.** `src/operations/catalog/lifecycle/_edits.js`, which the ADR doesn't list, now counts the change `value-node-shared` for nothing. The node gains a label and a membership, neither of which a firmware install compares. Counted, it could stop an install over a node nobody edited.
 - **The brain rules' R2 names the three types.** `src/operations/brain-rules/r2.js`, which the ADR doesn't list, holds the relationship types the software writes and firmware v1.0.0 doesn't declare, each with what writes it. The three types of Atoms are among them now.
@@ -121,7 +121,43 @@ On 2026-12-22, on a scratch instance of this branch, since taken down:
 - **After staging was merged in** (`d8410b4d1`; one conflict, in `SetsList.jsx`): the UI built, 390 suites passed one by one, the check on a fresh scratch instance passed again, and the Sets tab was looked at for an ordinary concept and for *tapestry value*. The full `npm test` wasn't run, since this Mac's local instance holds live agent memory; CI runs it on the pull request.
 - **With the second review's fixes,** on 2026-12-23, on a fresh scratch instance: the first two checks passed again. A null where a value's node is gone differs. With *atom* or *tapestry value* under *word*, nothing is made, and the answer says why. A set linked under *tapestry value* before takes no node until `unlink-set` frees it. With ten pairs of property nodes over one, a word got its Atoms in 141 ms. In a browser, *tapestry value* offered neither "New set" nor "New element", with its links read held back too, and "Check again" kept the focus. That last look found the focus lost, since fixed.
 
+### After staging: the page of *tapestry value*
+
+Seen on david.tapestry.ninja on 2026-12-23, once *tapestry value* had its first nine elements. Its Elements tab read "The words that belong to the concept **tapestry value**, each with the result of its check.", though a value node is no word. The Deviation above had recorded the marks column that stayed, and missed what the sentence over it says.
+
+- **The cause:** the page learns whether a concept has a JSON Schema from the answer to `graph check-elements`. That takes UUIDs alone, so a value node's key is never sent, and with nothing else to ask for no request went out.
+- **The fix:** with value nodes alone, the page asks for the concept's own key. The operation takes it, checks nothing, and answers with the concept's JSON Schemas. With none, the tab reads like *atom*'s: "The concept **tapestry value** has no JSON Schema, so nothing checks its elements from here.", with no marks column. No words are new. A concept of value nodes that had a JSON Schema would keep the sentence it has today.
+- **Its test:** MK23 in `test/tapestry-explorer-marks.test.js`. MK22 now asks that no value node's key is sent, rather than that nothing is.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md`, with Amendments 1 and 2
 - Test plan: `engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.test-plan.md`
 - Review: `engineering-team/reviews/node-reduction-verdict/2-create-a-words-atoms.md`
+- Review of the fix after staging: `engineering-team/reviews/node-reduction-verdict/tapestry-value-page-caption.md`
+
+## Evidence
+
+**On staging (2026-12-23, UTC).** At the owner's "Yes.", which also approved the sentence X303, the story merged into staging at 13:08:36 UTC as `632cd9f1e` (TapestryProtocol/tapestry#611).
+- **Before the merge:** CI passed on `a7e22d29d`, the six `stack-free-part` jobs and `stack-free` (run 51336581110). Staging's safe-to-merge check answered safe.
+- **The deploy:** run 51340007586 succeeded in 2 minutes 27 seconds.
+- **The smoke test:** passed.
+  - Every page and public API answered 200, apart from `get-user-data`'s expected 504.
+  - The served API docs list 93 operations, where there were 92. `graph/create-atoms` is the new one, and none is gone. A signed-out call to it is refused with 401.
+  - Staging serves `index-T5Qcc5DG.js` (before: `index-D5kYNtXT.js`).
+- **In a Chrome session signed in on staging:** the tab draws for "Rover" and for "wot.grapevine.network" (`1d9b5b14-b5ad-4326-b29f-91deac223f41`), which can be reduced. Its dry run is refused, naming the two concepts and three relationship types staging doesn't have (AC11). "Check again" keeps the answer in view. The console showed no errors.
+
+**On david.tapestry.ninja (2026-12-23, UTC).** The hosted instances took staging's code at the owner's "Update now" (run 51344110610, at `aef784ae4`). At "Backup, then create.", Holland Lop (`0d14d876-e8de-4215-97c1-95eac123e459`) got its Atoms.
+- **The backup:** `20261223T134845Z-58892fbf`, with 29,916 nodes and 28,877 relationships, and no warnings. The graph was offline for 62 seconds.
+- **The write,** at 13:50:24 UTC, as an admin: change `a12cbd5a-ce03-4567-a184-a14bfd2eb363`. It made 9 Atoms and 9 value nodes, with 27 relationships of the three types, and shared none (AC1).
+- **The word is unchanged (AC4).** Its labels, its properties, every other relationship and its stored Tapestry JSON read the same before and after. The graph gained 19 nodes, the 18 and the change entry, and 45 relationships.
+- **The labels (AC3).** The 9 nodes labelled `TapestryValue` are the 9 that `HAS_TAPESTRY_VALUE` points to. None of the new relationships has a property.
+- **The Atoms hold the same data (AC5).** The JSON rebuilt from them matches the word's own, and fits both its JSON Schemas.
+- **Again changes nothing (AC7).** A second run answered `already-atomized`, with no change entry.
+- **It can't be deleted (AC9).** A dry run of the delete answered `blocked`, with `has-atoms`. Only the dry run was tried.
+- **The rules.** `rules check-brain` names none of the new nodes or relationship types. Its rule R7 names *atom* and *tapestry value* themselves as `not-validated`, since the owner gave them no JSON Schema.
+- **In Chrome:** the tab reads "Its Atoms · 9", with both checks passing. The Elements tab of *atom* lists nine rows that read "no name of its own". That of *tapestry value* lists the nine values, under the sentence "After staging" is about. The console showed no errors.
+- **The owner looked,** the same day: "Holland Lop's atoms look right. But we can wait to advance it to production."
+
+**Not seen on a live instance:** two Atoms sharing one value node (AC2), and a word edited after its Atoms were made (AC6). Holland Lop's nine values all differ, and it hasn't been edited since. The suites and the scratch instance cover both.
+
+**Not on production,** at the owner's word. No other word has Atoms.
