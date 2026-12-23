@@ -361,14 +361,16 @@ test('AW20 [AC3; Amendment 2, point 3]: with identity, graph list-concepts says 
   assert((await data('values/listed')).concepts.every((c) => !('atomsOnly' in c)), 'without identity no row has it');
 });
 
-test('AW21 [AC10; Amendment 2, point 6]: graph list-concept-relationships gives an end that is a value or an Atom, and no word, its kind, one whose value looks like a tapestryKey too; burrow, a word, and pet\'s ends have none. Graph list-node-relationships gives a value node with no name its value as workedOutName, and sorts by it without case', async () => {
+test('AW21 [AC10; Amendment 2, point 6]: graph list-concept-relationships gives an end that is a value or an Atom, and no word, its kind, one whose value looks like a tapestryKey too; burrow, a word, and pet\'s sets and elements have none. Graph list-node-relationships gives a value node with no name its value as workedOutName, and sorts by it without case', async () => {
   const k = await keysOf('values');
   const ends = async (c) => new Map((await data(`values/thread ${c}`)).relationships.flatMap((r) => [r.from, r.to]).map((e) => [e.tapestryKey, 'kind' in e ? e.kind : null]));
   const values = await ends('tapestry-value');
   for (const [key, want] of [[LIKE_A_KEY, 'tapestry-value'], ['Lop', 'tapestry-value'], [k.loose, 'tapestry-value'], [k.burrow, null], [k['tapestry-value-superset'], null]]) assert(values.get(key) === want, `${key}: ${show(want)}; got ${show(values.get(key))}`);
   const atoms = [...(await ends('atom')).entries()].filter(([key]) => ![k.atom, k['atom-superset']].includes(key));
   assert(atoms.length > 5 && atoms.every(([, kind]) => kind === 'atom'), `atom's elements: atom; got ${show(atoms.slice(0, 3))}`);
-  assert([...(await ends('pet')).values()].every((kind) => kind === null), 'pet\'s ends: none');
+  // Pet's own header is a value here, which no concept but tapestry value holds.
+  const pets = [...(await ends('pet'))].filter(([key]) => key !== k.pet);
+  assert(pets.length > 3 && pets.every(([, kind]) => kind === null), `pet's other ends: none; got ${show(pets)}`);
   const rows = (await data('values/held')).out.relationships.map((r) => r.node).filter((n) => n.kind === 'tapestry-value' && n.name === null);
   assert(rows.length > 5 && rows.every((n) => n.workedOutName === n.tapestryKey), `each its own workedOutName; got ${show(rows.map((n) => [n.tapestryKey, n.workedOutName]))}`);
   const got = rows.map((n) => n.tapestryKey);

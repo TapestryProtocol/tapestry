@@ -71,6 +71,7 @@ function workedOf(params) {
        WHEN isTag AND owner IS NOT NULL THEN CASE WHEN n.type = 'json' THEN ${json} WHEN ${isText('n.type')} THEN ${tag} END
        WHEN isPerson AND valueType(n.pubkey) STARTS WITH 'STRING' THEN CASE WHEN size(n.pubkey) >= 8 THEN ${person} END
        WHEN isPlaceholder AND named IS NOT NULL THEN ${placeholder}
+       WHEN NOT isTag AND NOT isPerson AND NOT isPlaceholder AND n:TapestryValue THEN n.tapestryKey
      END`;
 }
 
@@ -252,7 +253,7 @@ module.exports = {
   summary: "A node's incoming and outgoing relationships apart from HAS_TAG and AUTHORS, paged per direction with neighbor classification",
   description: [
     'Reads outgoing and incoming relationships for one node (`node`, its tapestryKey) from a point of view (`pov`), excluding `HAS_TAG` and `AUTHORS` edges from the tables while counting distinct `HAS_TAG` tag nodes (`tagCount`) and incoming `AUTHORS` presence (`hasAuthor`). Self-loops appear once under `out` only.',
-    'Returns combined type totals (`types`) and independently server-paged `out` and `in` buckets ordered deterministically by relationship type, shown name (own name, worked-out `W7` name, unnamed), `tapestryKey`, and `elementId`. Only the neighbors on the returned pages (at most `2 * limit`) are classified, each with `isWord` and its `kind` in the Explorer: for a word, the part of a concept it is, tapestry or word; for any other node placeholder, person-node, `atom`, `tapestry-value`, outside or tag-node.',
+    'Returns combined type totals (`types`) and independently server-paged `out` and `in` buckets ordered deterministically by relationship type, shown name (own name, worked-out `W7` name or, for a value node, its `tapestryKey`, which is the value, unnamed), `tapestryKey`, and `elementId`. Only the neighbors on the returned pages (at most `2 * limit`) are classified, each with `isWord` and its `kind` in the Explorer: for a word, the part of a concept it is, tapestry or word; for any other node placeholder, person-node, `atom`, `tapestry-value`, outside or tag-node.',
   ].join('\n\n'),
   inputs: {
     node: keyInput("The node's tapestryKey: list incoming and outgoing relationships apart from HAS_TAG and AUTHORS"),

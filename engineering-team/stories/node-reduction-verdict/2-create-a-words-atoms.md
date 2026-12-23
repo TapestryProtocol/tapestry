@@ -93,12 +93,13 @@ None. The new words on the tab come to the owner with the ADR.
 Small judgment calls made in Implementation, inside the ADR:
 
 - **The rulebook says it in its opening part, not in the entries.** The ADR lists `docs/GRAPH_RULES.md` for the three rules. Each entry's words are written into `firmware/active/concepts/graph-rule/elements/`, and a test fails unless they are, and this story changes nothing in `firmware/`. So entries 2, 8 and 12 are as they were, and a paragraph above entry 1 says what changed. It names rule 1 too, whose "random v4 UUID" isn't so for a value node's key.
-- **The walk up from a property node stops after 1,000 steps,** the limit the walk down has already. Where property nodes sit under several others the ways up multiply, and a public read runs this.
+- **The walks between a property node and its concepts stop after 1,000 steps,** the limit the check's walk down has already. Where property nodes sit under several others the ways multiply, and a public read runs this. Since the second review, the word's own concepts are walked first, from each primary property down, so a tree the check takes whole is taken whole here.
 - **A concept that holds only value nodes keeps its marks column,** each cell reading "No mark". Nothing asks for a check there, so the page never learns that the concept has no JSON Schema.
 - **After a refusal, "Create its Atoms…" shows again** under the panel, so the reader can ask once more without leaving the tab.
 - **Pointing an Atom to a node that was there isn't a firmware edit.** `src/operations/catalog/lifecycle/_edits.js`, which the ADR doesn't list, now counts the change `value-node-shared` for nothing. The node gains a label and a membership, neither of which a firmware install compares. Counted, it could stop an install over a node nobody edited.
 - **The brain rules' R2 names the three types.** `src/operations/brain-rules/r2.js`, which the ADR doesn't list, holds the relationship types the software writes and firmware v1.0.0 doesn't declare, each with what writes it. The three types of Atoms are among them now.
 - **After the first review,** Amendment 1 of the ADR settles sixteen changes. The test plan's "Review round 1" says which test covers each.
+- **After the second review,** Amendment 2 settles thirteen more. The test plan's "Review round 2" says which test covers each.
 
 ### Two older tests stood in the way
 
@@ -119,6 +120,6 @@ On 2026-12-22, on a scratch instance of this branch, since taken down:
 - **After staging was merged in** (`d8410b4d1`; one conflict, in `SetsList.jsx`): the UI built, 390 suites passed one by one, the check on a fresh scratch instance passed again, and the Sets tab was looked at for an ordinary concept and for *tapestry value*. The full `npm test` wasn't run, since this Mac's local instance holds live agent memory; CI runs it on the pull request.
 
 ## Linked artifacts
-- ADR: `engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md`, with Amendment 1
+- ADR: `engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md`, with Amendments 1 and 2
 - Test plan: `engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.test-plan.md`
 - Review: `engineering-team/reviews/node-reduction-verdict/2-create-a-words-atoms.md`

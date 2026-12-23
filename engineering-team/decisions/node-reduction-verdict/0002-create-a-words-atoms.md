@@ -261,7 +261,7 @@ Ids run on from the last used on every branch, 2026-12-22. The Implementer check
 4. **Where an Atom stands is looked for in the word's own concepts first.** Point 1 of Amendment 1 said so of the places; now it holds of the walk too. The walk goes up only through property nodes that lead to one of those concepts, and it may take as many steps as a tree the check accepts can need. So other concepts' trees can't use up the steps. Where several places are possible, an Atom goes first to one whose field holds its value, and the Atoms are placed in an order that doesn't depend on their random keys.
 5. **A word with no data of its own can't be reduced.** Its Tapestry JSON holds only what the graph rebuilds, so there would be no Atom. "Every value can be a value node" fails, cause `no-data`, with no field to name.
 6. **Two more lists know a value.** `list-concept-relationships` gives an end that is an Atom or a value node, and no word, its `kind`. `list-node-relationships` gives a value node its key as `workedOutName`, and sorts by it.
-7. **A set linked under one of the two before this story takes no nodes.** `create-element` and `add-to-concept` refuse it as `set`, `made-elsewhere`. `unlink-set` takes the link out.
+7. **A set linked under one of the two before this story takes no nodes.** `create-element` and `add-to-concept` refuse it as `set`, `made-elsewhere`. `unlink-set` takes the link out. When the set is the concept's own superset and no set is given, they refuse the `concept` the same way. (Found while the fixes were made.)
 8. **`graph adopt` is one more way** beside `import nostr` in Amendment 1, point 10. It records a letter through the same code.
 9. **Focus.** "Check again" keeps the focus when it closes the card.
 10. **Words.**

@@ -70,12 +70,12 @@ function useReadiness(nodeKey, onReadStatus) {
 }
 
 /**
- * The card "Create its Atoms…" opens: { card, ask, create, close, titleRef, buttonRef, headingRef }. `card` is null while closed, else
+ * The card "Create its Atoms…" opens: { card, ask, create, close, drop, titleRef, buttonRef, headingRef }. `card` is null while closed, else
  * its `phase` with what that phase shows: counting, confirm and sending (the dry run's `counts`), or failed (the
  * `outcome`, the protected `concept`'s name, and `retry`, which sends the call that failed again). `known` are the
  * concepts the tab can name, `again` reads the tab again. useChange sends one call at a time, so a second press while a
  * closed card's dry run is out waits for that same answer. Focus goes to the card's title as it opens and to the panel's
- * as it fails, and back to the button as the card closes. Once the word has Atoms the button is gone, so focus goes to the
+ * as it fails, and back to the button as the card closes, but for `drop`, "Check again"'s, which leaves it where it is. Once the word has Atoms the button is gone, so focus goes to the
  * section's heading as the next answer of the read comes in (`answer`).
  */
 function useCreateAtoms({ nodeKey, name, known, onReadStatus, again, answer: readiness }) {
@@ -104,6 +104,7 @@ function useCreateAtoms({ nodeKey, name, known, onReadStatus, again, answer: rea
   }, [readiness]);
 
   const close = () => { press.current += 1; setCard(null); };
+  const drop = () => { last.current = null; close(); };
   const settle = async (answer, retry) => {
     const outcome = atomsOutcome(answer);
     if (outcome.kind === 'gate') { onReadStatus(outcome.status); return; }
@@ -132,7 +133,7 @@ function useCreateAtoms({ nodeKey, name, known, onReadStatus, again, answer: rea
     setCard({ phase: 'sending', counts });
     settle(await send({ node: nodeKey }), () => create(counts));
   };
-  return { card, ask, create, close, titleRef, buttonRef, headingRef };
+  return { card, ask, create, close, drop, titleRef, buttonRef, headingRef };
 }
 
 /** "Its Atoms": the two results, or X297 with the button, the card or the panel (useCreateAtoms). */
@@ -278,7 +279,7 @@ export default function NodeReductionTab({ nodeKey, title, role = null, onReadSt
           </Card>
         )}
       <div>
-        <Button variant="secondary" disabled={read.state !== IN || sending} onClick={() => { making.close(); read.again(); }}>{WORDS.X280}</Button>
+        <Button variant="secondary" disabled={read.state !== IN || sending} onClick={() => { making.drop(); read.again(); }}>{WORDS.X280}</Button>
       </div>
     </div>
   );

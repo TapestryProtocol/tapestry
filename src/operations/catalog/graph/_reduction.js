@@ -300,7 +300,8 @@ function dataRows(json, treesOf, taken = new Set()) {
       : { ...(missing.length ? naming(missing, 'no-node') : naming(shared, 'shared')), unreadable: 0 },
     noLists: naming(lists, 'lists'),
     keyLengths: naming(long, 'too-long'),
-    textValues: {
+    // With no data of its own there is nothing to make an Atom of (Amendment 2, point 5).
+    textValues: !Object.keys(data).length ? { outcome: 'fails', causes: [{ cause: 'no-data', fields: [] }] } : {
       outcome: notText.length || isTaken.length ? 'fails' : 'passes',
       causes: [['not-text', notText], ['taken-key', isTaken]].filter(([, fields]) => fields.length).map(([cause, fields]) => ({ cause, fields: fields.sort(byCode) })),
     },

@@ -73,9 +73,10 @@ function partLine({ as, concept }, WORDS) {
   return lineOf(WORDS.X286[0], { role: ROLE_WORDS[as], ...fills });
 }
 
-/** The reason of "Every value can be a value node": X278 when blocked, else X295 for each cause, in the answer's order. */
+/** The reason of "Every value can be a value node": X278 when blocked, X303 with no data, else X295 for each cause, in the answer's order. */
 function textValuesLine(causes, WORDS) {
   if (causes.some((c) => c.cause === 'blocked')) return blocked(WORDS.X270, WORDS);
+  if (causes.some((c) => c.cause === 'no-data')) return lineOf(WORDS.X303);
   const said = causes.map((c) => howMany(c.cause === 'taken-key' ? WORDS.X295.slice(2) : WORDS.X295, c.fields.length));
   return said.length ? said.flatMap((line, i) => (i ? [{ text: ' ', mono: false }, ...line] : line)) : null;
 }

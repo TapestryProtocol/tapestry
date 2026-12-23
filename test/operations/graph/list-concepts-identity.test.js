@@ -23,7 +23,7 @@
  *   LI5  without identity, every row has exactly the keys it had, and the same rows come in the same order
  *   LI6  the cursor's scope holds identity: an identity cursor is refused by the plain read and the other way round,
  *        and pages of 3 with identity give the facts the whole read gives; `concept` with identity gives that row's
- *   LI7  the declaration: an `identity` input, boolean, default false; the row schema names the seven facts as optional
+ *   LI7  the declaration: an `identity` input, boolean, default false; the row schema names the eight facts as optional
  *        properties, authorAs one of four; every answer validates; the description says what identity adds
  *   LI8  one source for authorAs: src/operations/reads.js exports authorAs; describe-properties.js no longer holds its
  *        own authorOf and takes it from reads.js, as list-concepts.js does
@@ -49,7 +49,7 @@ const DECL = path.join(ROOT, 'src/operations/catalog/graph/list-concepts.js');
 const READS = path.join(ROOT, 'src/operations/reads.js');
 const DESCRIBE_PROPERTIES = path.join(ROOT, 'src/operations/catalog/graph/describe-properties.js');
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
-const FACTS = ['authorAs', 'firmware', 'nameKeyed', 'key', 'slug', 'keyFollowsName', 'slugFollowsName'];
+const FACTS = ['authorAs', 'firmware', 'nameKeyed', 'key', 'slug', 'keyFollowsName', 'slugFollowsName', 'atomsOnly'];
 // The row's keys today (test/operations/graph/list-concepts-placement.test.js's ROW_KEYS), with story 16's asSource (ADR
 // tapestry-explorer-change/0016 Decision 4), unioned when story 16 merged story 11.
 const ROW_KEYS = ['address', 'asSource', 'author', 'description', 'hasSuperset', 'name', 'names', 'own', 'tapestryKey'];
@@ -175,7 +175,7 @@ test('LI5: without identity, every row has exactly the keys it had, and the read
     for (const r of withIt.concepts) {
       const p = rowOf(plain, r.tapestryKey);
       const back = Object.fromEntries(Object.entries(r).filter(([key]) => !FACTS.includes(key)));
-      if (show(back) !== show(p)) { wrong.push(`${r.name}: with identity, the row holds the plain row and the seven facts alone; got ${show(r).slice(0, 300)}`); break; }
+      if (show(back) !== show(p)) { wrong.push(`${r.name}: with identity, the row holds the plain row and the eight facts alone; got ${show(r).slice(0, 300)}`); break; }
     }
     const f = ok(a, 'identity-false');
     if (show(f) !== show(plain)) wrong.push('identity false answers what the plain read answers');
@@ -219,14 +219,14 @@ function declaration() {
   return JSON.parse(line);
 }
 
-test('LI7: the declaration takes identity, a boolean false by default, names the seven facts as optional row properties, and every answer fits it', async () => {
+test('LI7: the declaration takes identity, a boolean false by default, names the eight facts as optional row properties, and every answer fits it', async () => {
   const d = declaration();
   const wrong = [];
   const input = d.inputs && d.inputs.identity;
   if (!input || !input.schema || input.schema.type !== 'boolean' || input.schema.default !== false) wrong.push(`an input identity, { type: boolean, default: false }; got ${show(input)}`);
   const row = d.result && d.result.schema && d.result.schema.properties.concepts.items;
   for (const f of FACTS) if (!row || !row.properties || !row.properties[f]) wrong.push(`the row schema names ${f}`);
-  if (row && Array.isArray(row.required) && FACTS.some((f) => row.required.includes(f))) wrong.push(`the seven facts are optional: a row without identity has none; required is ${show(row.required)}`);
+  if (row && Array.isArray(row.required) && FACTS.some((f) => row.required.includes(f))) wrong.push(`the eight facts are optional: a row without identity has none; required is ${show(row.required)}`);
   const as = row && row.properties && row.properties.authorAs;
   if (!as || show([...(as.enum || [])].sort()) !== show(['another', 'assistant', 'none', 'owner'])) wrong.push(`authorAs is one of assistant, owner, another and none; got ${show(as)}`);
   if (!/\bidentity\b/.test(String(d.description))) wrong.push('the description says what identity adds to each row');

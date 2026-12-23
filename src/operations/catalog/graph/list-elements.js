@@ -27,8 +27,8 @@ const { KEY_PATTERN } = require('./_nodes');
 // The walk and its two statements, shared with graph list-misfits and graph describe-concept (ADR dlist-watchlist/0003
 // Decision 2; ADR graph-operations-first-slice/0065 Decision 4), and the order of an element's sets, shared with the
 // reads of one word (ADR tapestry-explorer-read/0005 Decision 1).
-const { types, countElements, pageOf, setsByElement, conceptsOf, isReachedWord } = require('./_walk');
-const { openKind } = require('./_nodeRows');
+const { types, countElements, pageOf, setsByElement } = require('./_walk');
+const { kindsOf } = require('./_nodeRows');
 // What always stops a take-out, a move or an add: the operations' own checks, in their order (ADR
 // concept-sets-workspace/0002 Decision 7).
 const L = require('./_locks');
@@ -88,14 +88,6 @@ const ELEMENT = {
     },
   },
 };
-
-/** The Atoms and the value nodes among `keys` that are no word → Map(key → kind) (ADR node-reduction-verdict/0002 Amendment 1, point 7). */
-async function kindsOf(read, keys) {
-  if (!keys.length) return new Map();
-  const rows = await read('MATCH (n:TapestryNode) WHERE n.tapestryKey IN $keys AND (n:Atom OR n:TapestryValue) RETURN n.tapestryKey AS key, labels(n) AS labels', { keys });
-  const reached = await conceptsOf(read, rows.map((r) => r.key));
-  return new Map(rows.filter((r) => !isReachedWord(reached, r.key)).map((r) => [r.key, openKind(false, r.labels)]));
-}
 
 const CONCEPT_OR_SET = Object.freeze({ code: 'concept-or-set', status: 400, when: 'Neither concept nor set, or both: give one' });
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A concept or set that names no node of the graph (a change entry is not one); the refusal names which' });

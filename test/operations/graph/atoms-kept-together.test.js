@@ -110,6 +110,7 @@ const SCENES = {
     before: (seed) => { seed.link('pet-superset', 'IS_A_SUPERSET_OF', 'spare-superset'); seed.link('tapestry-value-superset', 'IS_A_SUPERSET_OF', 'spare-superset'); },
     requests: (k) => [
       post('create-element', 'create-element', { concept: k.pet, set: k['spare-superset'], name: 'Rex', fields: { owner: 'Ann' } }), post('add-to-concept', 'add-to-concept', { node: k.lop, concept: k.pet, set: k['spare-superset'], fields: { owner: 'Ann' } }),
+      post('create-element, no set', 'create-element', { concept: k.spare, name: 'Rex' }), post('add-to-concept, no set', 'add-to-concept', { node: k.lop, concept: k.spare }),
     ],
   },
   plainSets: { requests: (k) => [post('pet under spare', 'link-set', { set: k['pet-superset'], parent: k['spare-superset'] })] },
@@ -344,11 +345,11 @@ test('AK14 [AC3; Amendment 1, point 5]: graph add-relationship, alone and in a b
   assert(cites(scenes.ends.before) === 1 && cites(scenes.ends.after) === 0, 'and none was added');
 });
 
-test('AK15 [AC3; Amendment 2, point 7]: a set that an older link put under tapestry value takes no node: graph create-element and graph add-to-concept refuse it as set, made-elsewhere, naming the concept, graph create-atoms, and graph unlink-set, which takes the link out', async () => {
+test('AK15 [AC3; Amendment 2, point 7]: a set that an older link put under tapestry value takes no node: graph create-element and graph add-to-concept refuse it as set, or as concept when it is that concept\'s own superset and no set is given: made-elsewhere, naming tapestry value, graph create-atoms, and graph unlink-set, which takes the link out', async () => {
   const { req, scenes } = await ran();
-  for (const op of ['create-element', 'add-to-concept']) {
+  for (const [op, input] of [['create-element', 'set'], ['add-to-concept', 'set'], ['create-element, no set', 'concept'], ['add-to-concept, no set', 'concept']]) {
     const body = refusedWith(req(`oldLink/${op}`), 'made-elsewhere', op);
-    assert(body.input === 'set' && ['tapestry value', 'graph create-atoms', 'graph unlink-set'].every((x) => body.error.includes(x)), `${op}: the input set, with tapestry value and both operations named; got ${show([body.input, body.error])}`);
+    assert(body.input === input && ['tapestry value', 'graph create-atoms', 'graph unlink-set'].every((x) => body.error.includes(x)), `${op}: the input ${input}, with tapestry value and both operations named; got ${show([body.input, body.error])}`);
   }
   const { keys } = scenes.oldLink.seed;
   const { nodes, rels } = scenes.oldLink.after;

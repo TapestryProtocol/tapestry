@@ -17,7 +17,7 @@ const A = require('./_atoms');
 const { UNKNOWN_NODE } = require('./_word');
 const { readinessOf } = require('./_readiness');
 
-const NOT_READY = Object.freeze({ code: 'not-ready', status: 409, when: 'The instance lacks something Atoms need: the concept atom or tapestry value, the superset of one, or one of the relationship types IS_ATOMIZED_INTO, IS_AN_ATOM_OF and HAS_TAPESTRY_VALUE; `missing` names each' });
+const NOT_READY = Object.freeze({ code: 'not-ready', status: 409, when: 'The instance lacks something Atoms need: the concept atom or tapestry value, the superset of one, one that sits under no other set, or one of the relationship types IS_ATOMIZED_INTO, IS_AN_ATOM_OF and HAS_TAPESTRY_VALUE; `missing` names each' });
 const NOT_REDUCIBLE = Object.freeze({ code: 'not-reducible', status: 409, when: "The word can't be reduced, by graph check-reduction-readiness's rules; `problems` gives each of its rows that doesn't pass, as { path, message }" });
 const WOULD_DIFFER = Object.freeze({ code: 'atoms-would-differ', status: 409, when: "The JSON rebuilt from the Atoms it made isn't the word's own data: a fault in this operation, so nothing is kept" });
 
@@ -43,6 +43,7 @@ const WORD_ROW = Object.freeze({
   schemas: "the word doesn't fit all its JSON Schemas",
 });
 const NODES_ROW = Object.freeze({ shared: 'two fields or more share a property node' });
+const NO_DATA = 'the word has no data of its own';
 const SCHEMA_ROWS = ['tapestryJson', 'usable', 'ownSchemas', 'nodeFits', 'propertyTree', 'propertyTreeMatch'];
 
 function problemsOf({ word, data, schemas }) {
@@ -55,7 +56,7 @@ function problemsOf({ word, data, schemas }) {
   // Only `schemas` can be a check that didn't run: every other cause says what the word lacks.
   put('word', word, WORD_ROW[word.cause], word.outcome === 'fails' || word.cause !== 'schemas');
   for (const [name, row] of Object.entries(data)) {
-    if (name !== 'nostrFacts') put(`data.${name}`, row, name === 'propertyNodes' ? NODES_ROW[row.cause] || 'a field has no property node' : ROW[name]);
+    if (name !== 'nostrFacts') put(`data.${name}`, row, name === 'propertyNodes' ? NODES_ROW[row.cause] || 'a field has no property node' : (row.causes || []).some((c) => c.cause === 'no-data') ? NO_DATA : ROW[name]);
   }
   for (const s of schemas) for (const name of SCHEMA_ROWS) put(`schemas.${s.tapestryKey}.${name}`, s[name], ROW[name]);
   return out;
@@ -79,7 +80,7 @@ module.exports = {
   description: [
     "Makes the Atoms of the word whose tapestryKey is `node`: one for each field of its own data, an object's fields too. Each hangs from the word, or from the Atom of the object its field is in, through `IS_ATOMIZED_INTO`, and points to the field's property node through `IS_AN_ATOM_OF`. Unless the field is an object, it points to its value node through `HAS_TAPESTRY_VALUE`: a node whose tapestryKey is the value itself, made once, or the node that has that key already, whatever kind it is.",
     "Nothing is taken out of the word: its node, its JSON and its relationships stay as they are, and the word may be another author's. Each Atom becomes an element of the concept atom, and each value node an element of tapestry value, with the label TapestryValue. A word with Atoms can't be deleted yet, and nothing takes them out again.",
-    'It refuses an instance that lacks the two concepts or the three relationship types (`not-ready`, with `missing`), and a word that `graph check-reduction-readiness` says can\'t be reduced (`not-reducible`, with `problems`). Before it keeps anything, it rebuilds the word\'s JSON from the Atoms and compares it with the word\'s own data.',
+    'It refuses an instance that lacks the two concepts or the three relationship types, or where a set holds the superset of either concept, since its elements would then be that set\'s too (`not-ready`, with `missing`), and a word that `graph check-reduction-readiness` says can\'t be reduced (`not-reducible`, with `problems`). Before it keeps anything, it rebuilds the word\'s JSON from the Atoms and compares it with the word\'s own data.',
     'Call it with `dryRun: true` first: it does the same work, keeps none of it, and answers `would-create` with the counts. Safe to repeat: a word that has Atoms answers `already-atomized`, with whether they still match it, changing nothing.',
   ].join('\n\n'),
   inputs: {

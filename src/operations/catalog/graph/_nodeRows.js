@@ -8,6 +8,8 @@
  *                        Decision 1), which check-nodes gives each word too
  *   KIND                 the kind CASE of the first four kinds, as a Cypher fragment over `n`: tag-node, change-entry,
  *                        person-node or placeholder (R1's PLACEHOLDER test), else null
+ *   kindsOf(read, keys)  the Atoms and the value nodes among `keys` that are no word, by key, for the lists of elements and
+ *                        relationships (ADR node-reduction-verdict/0002 Amendment 1, point 7; Amendment 2, point 6)
  *   labelOrder(a, b)     labels A to Z without case, then as written
  *   threadDown()         the class thread from a keyed concept header `h` down to `n`, through the types
  *                        installedFirmware.rel() names, as a MATCH and its WHERE: the pattern _walk.js's conceptsOf
@@ -28,7 +30,7 @@
  */
 
 const R = require('../../reads');
-const { types } = require('./_walk');
+const { types, conceptsOf, isReachedWord } = require('./_walk');
 // B11's order for a word with two concepts or more (ADR tapestry-explorer-read/0005 Decision 1).
 const { placementGraph, conceptOrder } = require('./_conceptParts');
 const { headersByKey, atomConcepts } = require('./_concepts');
@@ -48,6 +50,14 @@ function openKind(isWord, labels) {
   if (isWord) return 'word';
   const its = Array.isArray(labels) ? labels : [];
   return its.includes('Atom') ? 'atom' : its.includes('TapestryValue') ? 'tapestry-value' : 'outside';
+}
+
+/** The Atoms and the value nodes among `keys` that are no word → Map(key → kind) (ADR node-reduction-verdict/0002 Amendment 1, point 7). */
+async function kindsOf(read, keys) {
+  if (!keys.length) return new Map();
+  const rows = await read('MATCH (n:TapestryNode) WHERE n.tapestryKey IN $keys AND (n:Atom OR n:TapestryValue) RETURN n.tapestryKey AS key, labels(n) AS labels', { keys });
+  const reached = await conceptsOf(read, rows.map((r) => r.key));
+  return new Map(rows.filter((r) => !isReachedWord(reached, r.key)).map((r) => [r.key, openKind(false, r.labels)]));
 }
 
 const text = (x) => (typeof x === 'string' && x !== '' ? x : null);
@@ -166,7 +176,7 @@ const ROW = {
 };
 
 module.exports = {
-  KINDS, ROW, KIND, openKind, labelOrder, threadDown, notWord,
+  KINDS, ROW, KIND, openKind, kindsOf, labelOrder, threadDown, notWord,
   tagDescriptions, headerKeysWithout, addHeaderDescriptions, descriptionsOf,
   placementFor, conceptsFor, wordRows,
 };

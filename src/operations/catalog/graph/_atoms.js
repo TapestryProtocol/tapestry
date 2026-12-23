@@ -9,7 +9,7 @@
  *
  *   TYPES                          the three types' names
  *   instanceOf(read)               { missing, atom, value }: what the instance lacks, one text each, and the two concepts
- *                                  as { header, superset }
+ *                                  as { header, superset }, neither superset under another set
  *   atomsOf(read, key)             the Atoms under a word, each once, walked a level at a time
  *   planOf(own, treesOf)           the Atoms a word's own data asks for: [{ at, up, property, value }]
  *   make(tx, key, rows, places)    makes them → { changes, values: { made, shared } }
@@ -23,6 +23,7 @@
  * when it loads.
  */
 
+const { createHash } = require('crypto');
 const { keyNode } = require('../../../lib/tapestry-key-cypher');
 const { fieldOf, putBack } = require('./_reduction');
 const { MAX_DEPTH, MAX_PROPERTIES } = require('./_properties');
@@ -44,8 +45,11 @@ async function instanceOf(read) {
     const rows = uuid ? await read('MATCH (h:TapestryNode {uuid: $uuid}) WHERE h:ConceptHeader OR h:ListHeader RETURN h.tapestryKey AS key LIMIT 1', { uuid }) : [];
     const header = rows.length && typeof rows[0].key === 'string' ? rows[0].key : null;
     const superset = header ? await S.supersetOf(read, header) : null;
+    // Under another set, its elements would be that set's too: words, under word (Amendment 2, point 2).
+    const under = superset ? await read(`MATCH (s:TapestryNode)-[:${S.aliases().PROP}]->(:TapestryNode {tapestryKey: $superset}) RETURN s.tapestryKey AS key LIMIT 1`, { superset }) : [];
     if (!header) missing.push(`the concept ${name}`);
     else if (!superset) missing.push(`the superset of the concept ${name}`);
+    else if (under.length) missing.push(`a superset of the concept ${name} that sits under no other set`);
     out[as] = { header, superset };
   }
   const { declarations, conceptHandle } = require('../../rules/relationship-type-allowed');
@@ -89,9 +93,10 @@ const ABOVE = (T) => `UNWIND $keys AS k
 
 /**
  * Every place a property node stands for, as the names from its section down: [[section, name, …]]. Those that `concepts`,
- * the keys of the word's own, give it, when they give any; else those of whichever concept. Where nodes sit under
- * several others, the ways up multiply, so it follows MAX_PROPERTIES steps from one node and no more, as fieldsUnder does
- * down.
+ * the keys of the word's own, give it, when they give any; else those of whichever concept. The word's own are found from
+ * each primary property down, through the nodes above `keys` alone, so no other concept's tree adds a step, and a tree
+ * fieldsUnder takes whole is taken whole here (Amendment 2, point 4). Any other's are found from the node up: where nodes
+ * sit under several others, the ways up multiply, so it follows MAX_PROPERTIES steps from one node and no more.
  */
 async function placesOf(read, keys, storedOf, concepts) {
   const T = K.rel();
@@ -104,7 +109,25 @@ async function placesOf(read, keys, storedOf, concepts) {
   }
   const headers = [...new Set([...above.values()].flatMap((x) => x.headers))];
   const sectionOf = new Map((headers.length ? await K.headersByKey(read, headers) : []).map((h) => [h.key, h.oKey]));
+  const below = new Map();
+  for (const [key, { ups }] of above) for (const up of ups) below.set(up, (below.get(up) || []).concat(key));
+  const own = new Map();
+  for (const concept of concepts.filter((c) => sectionOf.get(c))) {
+    const todo = [...above.keys()].filter((key) => above.get(key).headers.includes(concept)).map((key) => ({ key, at: [sectionOf.get(concept)], met: [key] }));
+    for (let steps = 0; todo.length && steps <= MAX_PROPERTIES; steps++) {
+      const { key, at, met } = todo.pop();
+      for (const k of met.length > MAX_DEPTH ? [] : below.get(key) || []) {
+        const field = met.includes(k) ? null : fieldOf(storedOf(k));
+        if (!field) continue;
+        const its = [...at, field.name];
+        own.set(k, (own.get(k) || []).concat([its]));
+        todo.push({ key: k, at: its, met: [...met, k] });
+      }
+    }
+  }
+  const inOrder = (places) => places.sort((a, b) => byCode(idOf(a), idOf(b)));
   return (key) => {
+    if (own.has(key)) return inOrder(own.get(key));
     const mine = [];
     const others = [];
     const todo = [{ key, names: [], met: [] }];
@@ -116,25 +139,28 @@ async function placesOf(read, keys, storedOf, concepts) {
       const field = fieldOf(storedOf(at));
       if (field) for (const up of its.ups) todo.push({ key: up, names: [field.name, ...names], met: [...met, at] });
     }
-    return (mine.length ? mine : others).sort((a, b) => byCode(idOf(a), idOf(b)));
+    return inOrder(mine.length ? mine : others);
   };
 }
 
 /**
- * A place for each of several Atoms under one node, no two at the same: `cans` lists where each may stand. As many as can
- * be get one, so an Atom that has a choice leaves a place to one that has none.
+ * A place for each of several Atoms under one node, no two at the same: `cans` lists where each may stand, and `first`
+ * the ones among them it goes to when it can. As many as can be get one, so an Atom that has a choice leaves a place to
+ * one that has none.
  */
-function settle(cans) {
+function settle(cans, first = []) {
   const held = new Map();
-  const give = (i, asked) => cans[i].some((at) => {
+  const placed = new Set();
+  const give = (i, from, asked) => from[i].some((at) => {
     const id = idOf(at);
     if (asked.has(id)) return false;
     asked.add(id);
-    if (held.has(id) && !give(held.get(id).i, asked)) return false;
+    if (held.has(id) && !give(held.get(id).i, from, asked)) return false;
     held.set(id, { i, at });
+    placed.add(i);
     return true;
   });
-  cans.forEach((_, i) => give(i, new Set()));
+  for (const from of [first, cans]) from.forEach((_, i) => { if (!placed.has(i)) give(i, from, new Set()); });
   const out = cans.map(() => null);
   for (const { i, at } of held.values()) out[i] = at;
   return out;
@@ -143,21 +169,34 @@ function settle(cans) {
 /**
  * What a word's Atoms say. An Atom's place is directly inside what it hangs from: a section, for the word, or the place of
  * the Atom above it (Amendment 1, point 1). Its property node must stand for a field there. Where a node stands for
- * fields of several sections, the places the word's own data has go first.
+ * fields of several sections, the places the word's own data has go first, and of those the ones whose field holds what
+ * the Atom does. What the Atoms say settles the order they are placed in, never their keys, which are random (Amendment
+ * 2, point 4).
  */
 async function readAtoms(read, atoms, storedOf, own, concepts) {
   const place = await placesOf(read, atoms.flatMap((a) => a.properties), storedOf, concepts);
-  const has = new Set((own ? fieldsOf(own) : []).map((f) => idOf(f.at)));
+  const has = new Map((own ? fieldsOf(own) : []).map((f) => [idOf(f.at), f]));
   const under = new Map();
   for (const a of atoms) under.set(a.up, [...(under.get(a.up) || []), a]);
+  // One text for what an Atom and those under it say: atomsOf lists an Atom before those under it, so this goes backwards.
+  const says = new Map();
+  for (const a of [...atoms].reverse()) {
+    const inside = (under.get(a.key) || []).map((b) => says.get(b.key)).sort(byCode);
+    says.set(a.key, createHash('sha256').update(JSON.stringify([a.properties.flatMap(place).map(idOf).sort(byCode), a.values, inside])).digest('hex'));
+  }
+  const holds = (a, at) => {
+    const f = has.get(idOf(at));
+    return f.object ? under.has(a.key) : a.values.length > 0 && a.values[0] === f.value;
+  };
   const places = [];
   const todo = [{ key: null, up: null }];
   while (todo.length) {
     const { key, up } = todo.pop();
-    const mine = under.get(key) || [];
+    const mine = [...(under.get(key) || [])].sort((a, b) => byCode(says.get(a.key), says.get(b.key)));
     const isIn = (at) => (up ? idOf(at.slice(0, -1)) === idOf(up.at) : at.length === 2);
     const cans = mine.map((a) => a.properties.flatMap(place).filter(isIn));
-    const its = settle(cans.map((c) => c.filter((at) => has.has(idOf(at)))));
+    const known = cans.map((c) => c.filter((at) => has.has(idOf(at))));
+    const its = settle(known, known.map((c, i) => c.filter((at) => holds(mine[i], at))));
     // An Atom left over says a field the word doesn't have, when it says one.
     const taken = new Set(its.filter(Boolean).map(idOf));
     const rest = settle(cans.map((c, i) => (its[i] ? [] : c.filter((at) => !taken.has(idOf(at))))));
@@ -194,7 +233,8 @@ function matchOf(own, { places, unplaced }) {
   for (const [id, f] of mine) {
     const p = theirs.get(id);
     if (!p) put(f.at, 'word');
-    else if (f.object ? !p.object || p.value !== null : p.object || p.value !== f.value) put(f.at, null);
+    // An Atom with no value holds nothing, a null included (Amendment 2, point 1).
+    else if (f.object ? !p.object || p.value !== null : p.object || p.value === null || p.value !== f.value) put(f.at, null);
   }
   for (const [id, p] of theirs) if (!mine.has(id)) put(p.at, 'atoms');
   differences.sort((a, b) => byCode(a.path, b.path));

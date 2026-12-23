@@ -37,10 +37,10 @@ module.exports = {
   name: 'describe-non-word',
   kind: 'read',
   access: 'owner-and-admins',
-  summary: 'Describe a tag node, change entry, person node, or placeholder, or classify any other node as word or outside',
+  summary: 'Describe a tag node, change entry, person node, or placeholder, or classify any other node as an Atom, a value node, word or outside',
   description: [
     'Reads one TapestryNode by its `tapestryKey` (`node`), including `:GraphChange` change entries.',
-    'Returns its base node fields, its Explorer kind (`tag-node`, `change-entry`, `person-node`, `placeholder`, `word`, or `outside`), its W7 worked-out name when non-word, and kind-specific details (`tag`, `change`, `person`, `placeholder`, or `outside`). Person nodes return only the first 8 characters of `pubkey`; change entries omit `byPubkey`. Read-only.',
+    'Returns its base node fields, its Explorer kind (`tag-node`, `change-entry`, `person-node`, `placeholder`, `atom`, `tapestry-value`, `word`, or `outside`), its W7 worked-out name when non-word, and kind-specific details (`tag`, `change`, `person`, `placeholder`, or `outside`). Person nodes return only the first 8 characters of `pubkey`; change entries omit `byPubkey`. Read-only.',
   ].join('\n\n'),
   inputs: {
     node: keyInput("The node's tapestryKey"),
