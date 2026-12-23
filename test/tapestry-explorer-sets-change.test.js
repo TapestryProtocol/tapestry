@@ -1721,6 +1721,20 @@ test('ST12: a blocked delete lists one line per code, in order, its counts added
   });
 });
 
+// Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decisions 5 and 9): a node with Atoms can't be deleted.
+const CH369 = "{name} has Atoms. A node with Atoms can't be deleted yet.";
+test('ST12b [node-reduction-verdict #2, AC9]: deleting a set that has Atoms is blocked with CH369 under CH50, and no delete button', async () => {
+  const name = 'herding dogs';
+  const reasons = [{ code: 'has-atoms', kind: 'atoms', count: 1, nodes: [{ tapestryKey: 'tk-herding', name }], message: SECRET, clearedByWithLinks: false }];
+  await withPage({ at: SETS, answers: { dry: ok({ set: { tapestryKey: 'tk-herding' }, outcome: 'blocked', reasons }) } }, async (p) => {
+    await openDelete(p, name, 'ST12b');
+    const panel = panelOf(p.env.tree);
+    assert(panel && panel.title === fill(W().CH50[0], { name }) && panel.words.includes(fill(CH369, { name })), `ST12b (ADR node-reduction-verdict/0002 Decisions 5 and 9): "${fill(CH369, { name })}" under "${fill(W().CH50[0], { name })}"; got ${show(panel && panel.words)}`);
+    assert(!buttonsIn(p.env.tree).some((b) => flat(vtext(b)) === fill(W().CH59, { name })) && !secretShown(p.env.tree), 'ST12b: no delete button, and none of the operation\'s words');
+    assert(!panel.words.includes(fill(W().CH50[1], { name })), 'ST12b: not CH50\'s "says how to clear that block", since nothing clears this one yet');
+  });
+});
+
 test('ST13: deleting: { set } alone; deleted with CH126 and focus on the head row; already-gone with CH140; refusals under CH50\'s title', async () => {
   const wrong = [];
   await withPage({ at: SETS }, async (p) => {

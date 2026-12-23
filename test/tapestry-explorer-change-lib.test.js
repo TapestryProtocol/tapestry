@@ -1751,6 +1751,75 @@ test('CL48: deleteOutcome, conceptDeleteOutcome and setOutcome keep a firmware l
   assert(wrong.length === 0, `CL48 (${ADR_FS3} § 5: the confirm card's panel reads useChange's lock): ${wrong.join('; ')}`);
 });
 
+// ── Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decisions 5, 8 and 9) ──
+
+const ADR_ATOMS = 'ADR node-reduction-verdict/0002';
+const ATOMS_WORDS = {
+  CH360: 'Create its Atoms…',
+  CH361: 'Create the Atoms of {name}?',
+  CH362: ['Atoms to make: {n}', 'Value nodes to make: {n}', 'Values that already have a node: {n}'],
+  CH363: "{name} stays as it is. Its Atoms can't be taken out again yet, and a node with Atoms can't be deleted.",
+  CH364: 'Create its Atoms',
+  CH365: '{name} has its Atoms.',
+  CH366: 'The Atoms of {name} are not created',
+  CH367: "This instance isn't ready for Atoms. It is missing: {missing}.",
+  CH368: "{name} can't be reduced now. Check again to see why.",
+  CH369: "{name} has Atoms. A node with Atoms can't be deleted yet.",
+};
+/** A reason has-atoms as the four deletes' dry runs give it (the plan, "Names this plan fixes"). */
+const atomsReason = (...names) => ({ code: 'has-atoms', kind: 'atoms', count: names.length, nodes: names.map((name, i) => ({ tapestryKey: `tk-atoms-${i}`, name })), message: SECRET8, clearedByWithLinks: false });
+
+test('CW13: WORDS and the words file hold CH360 to CH369 exactly as ADR node-reduction-verdict/0002 Decision 9 gives them: a single string as a string, CH362 as a list', () => {
+  const { WORDS } = wordsModule();
+  const wrong = [];
+  for (const [id, want] of Object.entries(ATOMS_WORDS)) {
+    let row;
+    try { row = words(id); } catch (err) { row = null; }
+    if (!same(row, [].concat(want))) wrong.push(`the words file's ${id} is ${show(row)}, want ${show(want)}`);
+    if (!same(WORDS[id], want)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)}`);
+  }
+  assert(wrong.length === 0, `CW13 (${ADR_ATOMS} Decision 9): ${wrong.join('; ')}`);
+});
+
+test('CL49: answerOf keeps a refusal\'s `missing`, a list kept to its texts, as not-ready gives it; a refusal without one has none, and no other kind of answer carries it', () => {
+  const answerOf = fn(lib('CL49'), 'answerOf', 'CL49', ADR_ATOMS);
+  const wrong = [];
+  const missing = ['the concept "atom"', 'the relationship type "has tapestry value"'];
+  const a = answerOf(409, { success: false, error: SECRET8, code: 'not-ready', missing: [missing[0], 3, null, missing[1]] }, null);
+  if (!a || a.kind !== 'refused' || a.code !== 'not-ready' || !same(a.missing, missing)) wrong.push(`not-ready keeps ${show(missing)}; got ${show(a)}`);
+  for (const bad of [undefined, 'x', {}, []]) {
+    const b = answerOf(409, { success: false, error: SECRET8, code: 'not-ready', ...(bad === undefined ? {} : { missing: bad }) }, null);
+    if (!b || b.code !== 'not-ready' || (b.missing !== undefined && !same(b.missing, []))) wrong.push(`missing ${show(bad)}: none kept; got ${show(b)}`);
+  }
+  const done = answerOf(200, { success: true, data: { outcome: 'created' }, missing }, null);
+  if (!done || done.kind !== 'done' || 'missing' in done) wrong.push(`a done answer carries none; got ${show(done)}`);
+  if (show(a).includes(SECRET8)) wrong.push('it carries the operation\'s words');
+  assert(wrong.length === 0, `CL49 (${ADR_ATOMS} Implementation notes, "missing kept from a refusal"): ${wrong.join('; ')}`);
+});
+
+test('CL50: a delete blocked by Atoms reads CH369: setBlockedLines with the set\'s name, ahead of every other line; conceptBlockedRows with the name of the node that has them, no control and no code; propertyFailure with the property the refusal names, else the one asked for', () => {
+  const m = lib('CL50');
+  const { WORDS } = wordsModule();
+  const wrong = [];
+  const said = (name) => fill(ATOMS_WORDS.CH369, { name });
+  const link = { code: 'still-linked', kind: 'links', count: 2, nodes: [], message: SECRET8, clearedByWithLinks: true };
+  const lines = fn(m, 'setBlockedLines', 'CL50', ADR_ATOMS)([link, atomsReason('working dogs')], 'working dogs', WORDS);
+  const wantLines = [said('working dogs'), fill(words('CH125')[1], { name: 'working dogs', count: 2 })];
+  if (!same(lines, wantLines)) wrong.push(`setBlockedLines gives ${show(wantLines)}; got ${show(lines)}`);
+  for (const [names, first] of [[['superset for the concept of cats'], 'superset for the concept of cats'], [['cat', 'whiskers'], 'cat']]) {
+    const [row] = fn(m, 'conceptBlockedRows', 'CL50', ADR_ATOMS)([atomsReason(...names)], 'cat', WORDS);
+    const sentence = row && Object.entries({ first, ...row.values }).reduce((t, [k, v]) => t.split(`{${k}}`).join(v), String(row.template)).split('**').join('');
+    if (sentence !== said(first) || row.control || row.code) wrong.push(`conceptBlockedRows, ${show(names)}: "${said(first)}", with no control and no code; got ${show(row)}`);
+  }
+  const failure = fn(m, 'propertyFailure', 'CL50', ADR_ATOMS);
+  const ctx = { property: 'breed', concept: 'dog' };
+  for (const [node, name] of [[{ tapestryKey: 'tk-colour', name: 'colour', author: null }, 'colour'], [undefined, 'breed']]) {
+    const f = failure({ kind: 'refused', code: 'has-atoms', ...(node ? { node } : {}) }, 'delete', ctx, WORDS);
+    if (f.sentence !== said(name) || f.title !== fill(words('CH50')[0], { name: 'breed' }) || f.tryAgain || f.details) wrong.push(`propertyFailure, ${node ? 'colour inside it' : 'no node named'}: "${said(name)}" under CH50's title; got ${show(f)}`);
+  }
+  assert(wrong.length === 0, `CL50 (${ADR_ATOMS} Decisions 5 and 9, CH369): ${wrong.join('; ')}`);
+});
+
 // ── runner ──
 async function run() {
   let pass = 0;

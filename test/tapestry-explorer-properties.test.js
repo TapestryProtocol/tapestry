@@ -2019,6 +2019,22 @@ test('PP22: the confirm card\'s refusals stand in its place under CH50\'s title:
   });
 });
 
+// Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decisions 5 and 9): a node with Atoms can't be deleted.
+const CH369 = "{name} has Atoms. A node with Atoms can't be deleted yet.";
+test('PP22b [node-reduction-verdict #2, AC9]: deleting a property that has Atoms, or one with such a property inside it, is refused with CH369 naming the one that has them, under CH50\'s title, from the dry run and from the delete', async () => {
+  const no = (key, name) => refused(409, 'has-atoms', { node: { tapestryKey: key, name, author: null } });
+  const title = fill(W().CH50[0], { name: 'owner' });
+  for (const [what, answers, name] of [['the dry run', { dry: no('tk-dog-p-owner-phone', 'phone') }, 'phone'], ['the delete', { remove: no('tk-dog-p-owner', 'owner') }, 'owner']]) {
+    await withPage({ answers }, async (p) => {
+      if (answers.dry) await press(p, shownCopy(p, deleteControls(p.env.tree, 'owner')), `"${deleteName('owner')}"`);
+      else { await openDelete(p, 'owner', 'PP22b'); await confirmDelete(p, 'owner', 'PP22b'); }
+      const pan = panelOf(tableCard(p.env.tree));
+      assert(pan && pan.title === title && pan.words.includes(fill(CH369, { name })), `PP22b (${what}; ADR node-reduction-verdict/0002 Decisions 5 and 9): "${fill(CH369, { name })}" under "${title}"; got ${show(pan)}`);
+      assert(rowNamed(p.env.tree, 'owner'), `PP22b (${what}): owner stays`);
+    });
+  }
+});
+
 test('PP23: one open thing at a time: the add form, a change card and a confirm card close each other, asking nothing', async () => {
   await withPage({}, async (p) => {
     const wrong = [];

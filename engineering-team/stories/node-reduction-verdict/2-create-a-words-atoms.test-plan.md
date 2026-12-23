@@ -1,0 +1,130 @@
+# Test Plan: Story 2 — create-a-words-atoms
+
+**Story:** `engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.md`
+**ADR:** `engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md`
+**Date:** 2026-12-22
+
+## Coverage map
+
+Server tests are in `test/operations/graph/`, Explorer tests in `test/` as `tapestry-explorer-*.test.js`. The four suites marked *new* share one graph, `test/helpers/atomsGraph.js`.
+
+| Criterion | Tests | File | Level |
+|---|---|---|---|
+| AC1, a word gets its Atoms from its tab | CA1, CA2 (which Atoms, and what each points to), CA7 (the answer), CA8 (the change entry), CA9 (all or nothing), CA10, CA11 (who may), CA12 (the dry run), CA18 (the longest value), CA19 (the command, the catalog) | `create-atoms` (new) | the operation, over a fake graph and a real store |
+| | RP20, RP23, RP24, RP25, RP28 | `node-reduction` | rendered page |
+| AC2, one value, one node | CA3, CA4, CA20 (another word's Atoms are made at the same moment) | `create-atoms` | operation |
+| AC3, the labels and the elements | CA5; AK1 to AK6 (no other operation can part them) | `create-atoms`, `atoms-kept-together` (new) | operation |
+| AC4, the word is unchanged | CA6 (its node, tags, relationships and store entry, and everything else in the graph) | `create-atoms` | operation |
+| AC5, the tab says how many, and whether they match and fit | RA1 to RA5, RA16, RA17 | `check-reduction-readiness-atoms` (new) | operation |
+| | RP20, RP21, RP25 | `node-reduction` | page |
+| AC6, the tab says when they differ | RA6 to RA12 (RA9b among them); CA14; AK8, AK11 (what an Atom points to can still be changed or deleted) | the new server suites | operation |
+| | RP22 | `node-reduction` | page |
+| AC7, again changes nothing | CA13, CA14, CA15 (two calls at once) | `create-atoms` | operation |
+| | RP26 | `node-reduction` | page |
+| AC8, refused, with the tab's reasons | CA16 (each refusal compared with the tab's own rows); RA13 to RA15; RV25 | `create-atoms`, `check-reduction-readiness-atoms`, `-verdict` | operation |
+| | RX17; RP27 | `reduction-lib`, `node-reduction` | unit, page |
+| AC9, a word with Atoms can't be deleted | AK7, AK9, AK10 (all four deletes and their dry runs) | `atoms-kept-together` | operation |
+| | CL50; DN14, RD22b, ST12b, PP22b | `change-lib`; `delete-node`, `rename-delete-concept`, `sets-change`, `properties` | unit, page |
+| AC10, an Atom or a value node is no word | AW1 to AW14; VN6, VN7 | `atoms-are-no-words` (new), `list-validation-nodes` | operation |
+| | NL9, NWL3b, ONL2, WL22, WRL3; NP31, WRP4b, CG20b, MK22, WP18, TAP-UI-2b, ONP6b, PP1b, LP-U1b, LP-U5b, LP-U5c, RP29 | the Explorer's suites | unit, page |
+| AC11, an instance that isn't ready | CA17 (each thing missing alone, and all at once); CL49, RP27 | `create-atoms`; `change-lib`, `node-reduction` | operation, unit, page |
+| ADR Decision 9, the words | RX1, RX2, CW13, NL1, NWL3b | the Explorer's unit suites | the words file against the guide |
+
+**Existing tests that change what they expect**, each because the ADR changes the rule it pinned: the readiness answer and its totals (CR12, CR13, RV1 to RV3, RV14, RV23, RX12, RX13, RX16, RP17 to RP19), the reserved types and what writes them (R2, LT3, CB23), the number of writes (PC18), the reasons of `delete-node`'s dry run (DR10), the kinds of node (NL1, NL9, ONL2, WRL3), what the word page reads (WL22, VN6, VN7), the catalog's names (CC7), the addresses the Explorer may call (S4), and the page cursors (LR12, W18). Those two refused a key that isn't a UUID; they now refuse one that is empty or isn't text (ADR Decision 7). `test/helpers/graphFake.js` learns to read the three relationship types. Eight more Explorer suites only gain a member in a stand-in answer.
+
+## Names this plan fixes
+
+The ADR leaves these open; the tests settle them.
+
+- **`create-atoms` answers** `{ outcome, atoms, values: { made, shared }, match, change }`. `outcome` is `created`, `would-create` or `already-atomized`; a value that several Atoms share counts once.
+- **`not-reducible`** gives `problems: [{ path, message }]`, one for each row that doesn't pass: `word`, `data.<row>` or `schemas.<tapestryKey>.<row>`. **`not-ready`** gives `missing`, one text for each thing. Every refusal says "Nothing changed."
+- **The reason a delete is blocked** is `{ code: 'has-atoms', kind: 'atoms', … }`, naming the one node that has the Atoms. `remove-property` names it as `node`.
+- **`list-validation-nodes`** gains `isWord`, which the word page goes by.
+
+## Where these tests go further than the ADR's words
+
+- **A section with nothing in it** (`urn: {}`) counts as an empty object, so such a word can't be reduced yet. An Atom would otherwise have no way to say the section is there.
+- **A value that opens nothing** has no link and no "Preview" anywhere it is listed, and neither does its relationship. That adds four places the ADR's notes don't name: a concept's Relationships tab, the sets workspace, the list at the side and the table on a set's page.
+- **An Atom previewed from the Elements tab** of *atom* says it is an Atom. Those rows give no kind, so the preview goes by `isWord`.
+- **A concept that holds only value nodes** sends no request for marks, so "Checking…" never stays.
+- **A delete blocked by Atoms** leaves out the line that says how to clear a block, since nothing does yet.
+- **"Create its Atoms"** waits for the counts and can't be pressed twice. When the word turns out to have Atoms already, the card closes with no toast, and the tab reads again.
+
+## Edge cases
+
+- [x] Two fields with one value; a value another word's Atoms hold already; a value that is a word's key, and one that is a concept header's.
+- [x] Objects two levels deep; a word of two concepts; two concepts with one key.
+- [x] 1,978 bytes, a number, 0, true, false, null, an empty text, an empty object, the text `{}`, and the keys of the word, its tag and a change entry.
+- [x] After the Atoms are made: a value edited, a field added, a field gone, a text turned into an object and back; a value node, an Atom or a property node gone, moved or renamed; Atoms joined in a circle; the word's Tapestry JSON gone.
+- [x] Another call makes this word's Atoms, or another word's with a value they share, just before this one takes its locks.
+- [x] A property node that stands under two objects, or in two concepts' trees.
+- [x] The last statement fails: not one Atom stays.
+- [x] A page of a list that ends at a value node, for every list that can.
+- [ ] **Not covered: `atoms-would-differ`.** The operation rebuilds the JSON before it keeps anything. No word can reach that refusal unless the code has a fault, so no test can ask for it. The throwaway build below shows that it works.
+- [ ] **Not covered: two small points of the card.** A second press while a cancelled dry run is still out, and "Check again" while the Atoms are being made. The ADR says nothing of either.
+- [ ] **Not covered here: a real Neo4j.** The fake graph runs the operation's own statements, but it isn't Neo4j. Implementation tries the write on a scratch stack, as the ADR says.
+- [ ] **By eye, at implementation:** the section, the card and the toast in light and dark, and at 760 px.
+
+## Test infrastructure
+
+- Node's built-in runner; no new tooling. The four new suites are found by `test/helpers/discoverSuites.js`, so they need no line in `test/registry.js`. A read that never ends, such as a walk around a circle of Atoms, is stopped after a minute, so its suite fails instead of hanging.
+- Stack-free: a fake graph that runs the operations' own Cypher (`test/helpers/cypherGraphFake.js`) and an LMDB in a temporary folder. No instance, no firmware install.
+- The suites check the graph a write leaves, not how the write is written, so the Implementer is free to choose the statements.
+
+## How to run
+
+Never the full `npm test` on the owner's Mac: its local instance is the agent-memory instance. Run the suites one by one, with `curl` and `docker` stubbed and `BRAINSTORM_CONF_PATH` pointing at a dead address:
+
+```
+node test/operations/graph/create-atoms.test.js
+node test/operations/graph/check-reduction-readiness-atoms.test.js
+node test/operations/graph/atoms-kept-together.test.js
+node test/operations/graph/atoms-are-no-words.test.js
+```
+
+and each suite named above.
+
+## Verification
+
+Red on 2026-12-22 over commit `aae573410`, each for an operation, a member, a kind or a word that doesn't exist yet. Every suite ran through the safe wrapper, with no stubbed call:
+
+```
+create-atoms (new): 0 passed, 20 failed
+  red: CA1 to CA20
+check-reduction-readiness-atoms (new): 0 passed, 18 failed
+  red: RA1 to RA17, RA9b
+atoms-kept-together (new): 1 passed, 10 failed
+  red: AK1 to AK7, AK9 to AK11        (AK8 must stay green)
+atoms-are-no-words (new): 0 passed, 14 failed
+  red: AW1 to AW14
+
+check-reduction-readiness-verdict: 19 passed, 6 failed    red: RV1 RV2 RV3 RV14 RV23 RV25
+check-reduction-readiness: 16 passed, 2 failed            red: CR12 CR13
+list-validation-nodes: 14 passed, 2 failed                red: VN6 VN7
+delete-node-dry-run: 12 passed, 1 failed                  red: DR10
+list-relationship-types: 7 passed, 1 failed               red: LT3
+relationship-type-allowed: 13 passed, 1 failed            red: R2
+check-brain: 65 passed, 1 failed                          red: CB23
+protected-concepts: 34 passed, 1 failed                   red: PC18
+catalog-counts: 14 passed, 1 failed                       red: CC7
+list-relationships, walk: 26 and 32 passed, 0 failed
+
+tapestry-explorer-node-reduction: 16 passed, 13 failed    red: RP17 to RP29
+tapestry-explorer-reduction-lib: 11 passed, 6 failed      red: RX1 RX2 RX12 RX13 RX16 RX17
+tapestry-explorer-change-lib: 60 passed, 3 failed         red: CW13 CL49 CL50
+tapestry-explorer-panels: 7 passed, 3 failed              red: LP-U1b LP-U5b LP-U5c
+tapestry-explorer-nodes-lib: 18 passed, 2 failed          red: NL1 NL9
+one red test each: concept CG20b, delete-node DN14, marks MK22, nodes NP31, non-word-lib NWL3b, outside ONP6b,
+  outside-lib ONL2, part PP1b, properties PP22b, rename-delete-concept RD22b, sets-change ST12b, sets-workspace WP18,
+  tapestry TAP-UI-2b, wiring S4, word-lib WL22, word-relationships-lib WRL3, word-relationships WRP4b
+tapestry-explorer-advanced: 11 passed, 0 failed
+```
+
+**The tests can be met.** A throwaway build outside the repository, kept out of this branch, passes all 38 suites above and all of the Explorer's. The other suites of the operations, about 230, ran on it too, and pass but for three that read this repository's history, which the build lacks. Those three were run here, and pass. The build shows what the tests can't: with a fault put into the plan on purpose (a field dropped, a value wrong, the nesting flat), the write and its dry run both answered `atoms-would-differ`, named the field, and kept nothing.
+
+**Breaking the build** one rule at a time showed where the first tests were weak. They were strengthened, and now:
+
+- of 64 faults on the server's side, the tests notice 63. The other one takes out the self-check, which only the trial above can show;
+- of 51 faults in the Explorer, they notice all but the two small points named under "Edge cases".
+
+Not run: the Explorer's own build (`vite` isn't installed here), and a real browser.

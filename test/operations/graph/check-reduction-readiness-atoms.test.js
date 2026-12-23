@@ -1,0 +1,286 @@
+'use strict';
+/**
+ * What graph check-reduction-readiness gains with a word's Atoms: a sixth row about its data, `data.textValues`, and
+ * `atoms`, how many it has and whether the JSON rebuilt from them is the word's own. Run by test/operations.test.js.
+ *
+ *   Story: engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.md (AC5, AC6, AC8)
+ *   ADR:   engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md (Decisions 3 and 4)
+ *   Plan:  engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.test-plan.md (RA1 to RA17)
+ *
+ * Stack-free: every statement on the Cypher engine, over test/helpers/atomsGraph.js's graph, whose Atoms are laid out by
+ * hand (seed.atomize), so this suite doesn't need graph create-atoms. Each case is one graph with one change.
+ *
+ *   RA1  [AC5]  a word with no Atoms: count 0, match and fits null
+ *   RA2  [AC5]  Atoms as they were made: how many, match passes, and fits passes over each of the word's JSON Schemas
+ *   RA3  [AC5]  `atoms` isn't counted in reducible; the answer keeps every member it had
+ *   RA4  [AC5]  fits puts back what the graph rebuilds: a JSON Schema that asks for graphContext and word.wordTypes fits
+ *   RA5  [AC5]  fits fails when the rebuilt JSON doesn't fit though the word does, and could not be checked when a JSON
+ *               Schema can't be used
+ *   RA6  [AC6]  the word edited: another value, a field added, a field gone, each named with where it is
+ *   RA7  [AC6]  a field that was an object is a text now, or the other way round
+ *   RA8  [AC6]  a value node gone, or an Atom gone
+ *   RA9  [AC6]  a property node gone, cut from its tree, or moved: its Atoms don't say their field; nor does an Atom
+ *               with none, which is said to differ though every field matches
+ *   RA10 [AC6]  a property node that stands for another field now: the old field is only in the word, the new only in
+ *               its Atoms
+ *   RA11 [AC6]  Atoms that go round in a circle: the read ends, each Atom counted once
+ *   RA12 [AC6]  a word with Atoms whose Tapestry JSON is gone: match and fits could not be checked
+ *   RA13 [AC8]  textValues, value by value: what can be a value node passes, and each thing that can't is named
+ *   RA14 [AC8]  textValues with both causes, not-text first, each field under its own; lists and what they hold not named
+ *   RA15 [AC8]  textValues is counted: six rows and six for each JSON Schema; with no Tapestry JSON it is blocked
+ *   RA16 [AC5]  it is a read: no transaction, the graph and the store as before
+ *
+ *   RA17 [AC5]  one property node under two objects, and one in two concepts' trees: each Atom is read at the place the
+ *               word has it
+ *
+ * EXPECTED before the story is built: every test FAILS, since the answer has neither member, but RA16's, which fails on
+ * its guard for the same reason.
+ */
+
+const S = require('../../helpers/graphOpsSuite');
+const A = require('../../helpers/atomsGraph');
+
+const { assert, show } = S;
+const { TYPES } = A;
+const suite = S.makeSuite('operations: graph check-reduction-readiness, a word\'s Atoms');
+const { run } = suite;
+const ADR = 'ADR node-reduction-verdict/0002';
+const ROUTE = '/api/tapestry/graph/check-reduction-readiness';
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const only = (p, where) => ({ path: p, only: where });
+
+/** Changes to a seed's graph, by hand: they are what an edit elsewhere leaves. */
+const eidOf = (seed, id) => seed.nodes[id].eid;
+const cut = (seed, from, type) => { seed.state.rels = seed.state.rels.filter((r) => !(r.type === type && r.from === from)); };
+const remove = (seed, eid) => { seed.state.nodes = seed.state.nodes.filter((n) => n.eid !== eid); seed.state.rels = seed.state.rels.filter((r) => r.from !== eid && r.to !== eid); };
+const lopIs = (fn) => (seed) => { seed.atomize('lop'); seed.storeSet('lop', (j) => { fn(j.rabbitBreed, j, seed); return j; }); };
+const graphIs = (fn) => (seed) => { seed.atomize('lop'); fn(seed); };
+/** breed's JSON Schema, in the store, changed. */
+const schemaIs = (fn, more = {}) => (seed) => { seed.atomize('lop', more.row); seed.storeSet('breed-schema', (j) => { fn(j.jsonSchema, j); return j; }); };
+
+const CASES = {
+  none: () => {},
+  whole: (seed) => { for (const id of ['lop', 'dutch', 'twofold', 'g-long']) seed.atomize(id); },
+  putBack: (seed) => {
+    seed.atomize('lop');
+    seed.storeSet('breed-schema', (j) => { j.jsonSchema.required = ['graphContext', 'word', 'cameFrom', 'installed']; return j; });
+    seed.storeSet('word-schema', (j) => { j.jsonSchema.properties.word.required = ['wordTypes', 'coreMemberOf']; return j; });
+  },
+  misfit: schemaIs((js) => { js.properties.rabbitBreed.properties.origin.enum = ['Netherlands']; }, { row: (r) => (r.path === 'rabbitBreed.origin' ? { ...r, value: 'Belgium' } : r) }),
+  unusable: schemaIs((js) => { js.properties.rabbitBreed.type = 'no such type'; }),
+  value: lopIs((b) => { b.origin = 'Belgium'; b.size.paw.print = 'narrow'; }),
+  added: lopIs((b) => { b.note = 'a new one'; }),
+  dropped: lopIs((b) => { delete b.ears; }),
+  flat: lopIs((b) => { b.size = 'big'; }),
+  deep: lopIs((b) => { b.ears = { length: 'long' }; }),
+  noValue: graphIs((seed) => remove(seed, seed.state.nodes.find((n) => n.props.tapestryKey === '13 in').eid)),
+  noAtom: graphIs((seed) => remove(seed, eidOf(seed, 'lop:rabbitBreed.origin'))),
+  noProperty: graphIs((seed) => remove(seed, eidOf(seed, 'rabbitBreed.origin'))),
+  loose: graphIs((seed) => cut(seed, eidOf(seed, 'rabbitBreed.origin'), 'IS_A_PROPERTY_OF')),
+  moved: graphIs((seed) => { cut(seed, eidOf(seed, 'rabbitBreed.size.length'), 'IS_A_PROPERTY_OF'); seed.link('rabbitBreed.size.length', 'IS_A_PROPERTY_OF', 'primary:rabbitBreed'); }),
+  // A second property node for size takes length: its path reads as before, under a node that is not size's Atom's.
+  twin: graphIs((seed) => {
+    const a = seed.atomize('lop', () => null);
+    const p = seed.nodes['rabbitBreed.note'];
+    seed.storeSet('rabbitBreed.note', (j) => { j.property.key = 'size'; return j; });
+    cut(seed, eidOf(seed, 'rabbitBreed.size.length'), 'IS_A_PROPERTY_OF');
+    seed.link('rabbitBreed.size.length', 'IS_A_PROPERTY_OF', 'rabbitBreed.note');
+    assert(a.length === 0 && p, 'guard: note has a property node, and lop no note');
+  }),
+  stray: graphIs((seed) => {
+    const { state } = seed;
+    state.nodes.push({ eid: state.nextEid, labels: ['Atom', 'TapestryNode'], props: { tapestryKey: 'aaaaaaaa-2222-4333-8444-555555555555' } });
+    state.rels.push({ eid: state.nextEid + 1, type: TYPES.INTO, from: eidOf(seed, 'lop'), to: state.nextEid, props: {} });
+    state.nextEid += 2;
+  }),
+  // ears is an object too, whose length has size's length's property node. Its Atom's key puts size's length's first.
+  shared: (seed) => {
+    const ears = { length: 'long' };
+    seed.data.lop.rabbitBreed.ears = ears;
+    seed.storeSet('lop', (j) => { j.rabbitBreed.ears = ears; return j; });
+    seed.link('rabbitBreed.size.length', 'IS_A_PROPERTY_OF', 'rabbitBreed.ears');
+    seed.atomize('lop', (r) => (r.path === 'rabbitBreed.ears.length' ? { ...r, property: 'rabbitBreed.size.length' } : r));
+    seed.nodes['lop:rabbitBreed.size.length'].props.tapestryKey = '00000000-0000-4000-8000-000000000000';
+  },
+  twoTrees: graphIs((seed) => seed.link('rabbitBreed.origin', 'IS_A_PROPERTY_OF', 'primary:pet')),
+  renamed: graphIs((seed) => seed.storeSet('rabbitBreed.origin', (j) => { j.property.key = 'homeland'; return j; })),
+  circle: graphIs((seed) => seed.link('lop:rabbitBreed.size.paw', TYPES.INTO, 'lop:rabbitBreed.size')),
+  noJson: (seed) => { seed.atomize('lop'); seed.entries.splice(seed.entries.findIndex(([k]) => k === seed.keys.lop), 1); },
+  both: (seed) => seed.storeSet('lop', (j) => { Object.assign(j.rabbitBreed, { ears: 5, origin: '', note: seed.keys.lop, name: ['a', 5, ''] }); return j; }),
+};
+const READS = Object.fromEntries(Object.keys(CASES).map((c) => [c, ['lop']]));
+READS.whole = ['lop', 'dutch', 'twofold', 'g-long', 'burrow'];
+READS.none = ['lop', 'burrow', 'loose', 'section-text', ...A.GAUGES.map(([id]) => id)];
+
+let ALL = null;
+let RAN = null;
+/** Every test waits for the cases, which run once. */
+const test = (name, fn) => suite.test(name, async () => {
+  if (!ALL) {
+    ALL = A.runScenes(Object.fromEntries(Object.entries(CASES).map(([name, before]) => [name, {
+      before,
+      requests: (keys) => READS[name].map((id) => ({ id, method: 'GET', url: `${ROUTE}?${new URLSearchParams({ node: keys[id], pov: 'everyone' })}`, caller: 'owner' })),
+    }])));
+  }
+  RAN = await ALL;
+  return fn();
+});
+function ok(at) {
+  const r = RAN.req(at);
+  assert(r.status === 200 && r.body && r.body.data, `guard: ${at} answers 200; got ${r.status} ${show(r.body).slice(0, 500)}`);
+  return r.body.data;
+}
+function atoms(at) {
+  const d = ok(at);
+  assert(d.atoms && 'count' in d.atoms && 'match' in d.atoms && 'fits' in d.atoms, `${at}: the answer has \`atoms\`, { count, match, fits } (${ADR} Decision 4); it has ${show(Object.keys(d))}`);
+  return d.atoms;
+}
+function matchIs(at, want) {
+  const { match } = atoms(at);
+  const full = { outcome: 'fails', cause: 'differs', unplaced: 0, differences: [], ...want };
+  assert(match && same({ outcome: match.outcome, cause: match.cause, unplaced: match.unplaced, differences: match.differences }, full), `${at}: match is ${show(full)}; got ${show(match)}`);
+}
+const PASSES = { outcome: 'passes', cause: null, unplaced: 0, differences: [] };
+function textValues(at) {
+  const t = ok(at).data.textValues;
+  assert(t && Array.isArray(t.causes), `${at}: the answer has data.textValues, { outcome, causes } (${ADR} Decision 4); data has ${show(Object.keys(ok(at).data))}`);
+  return { outcome: t.outcome, causes: t.causes.map((c) => ({ cause: c.cause, fields: c.fields })) };
+}
+
+// ── its Atoms ──
+
+test('RA1 [AC5]: a word with no Atoms, one that can be reduced (lop) and one that can\'t (g-number), has count 0, and match and fits null', () => {
+  for (const id of ['lop', 'g-number']) assert(same(atoms(`none/${id}`), { count: 0, match: null, fits: null }), `${id}: want count 0, match and fits null; got ${show(atoms(`none/${id}`))}`);
+  assert(atoms('whole/burrow').count === 0, 'burrow, a value of dutch\'s Atoms and an element of pet, has no Atoms of its own');
+});
+
+test('RA2 [AC5]: with its Atoms as they were made, the count is the number of its fields, an object counted with those in it; the JSON rebuilt from them matches; and it fits each of the word\'s JSON Schemas, two for lop and three for twofold', () => {
+  const { seed } = RAN.scenes.whole;
+  for (const id of ['lop', 'dutch', 'twofold', 'g-long']) {
+    const x = atoms(`whole/${id}`);
+    assert(x.count === A.fieldsOf(seed, id).length, `${id}: count ${A.fieldsOf(seed, id).length}; got ${x.count}`);
+    matchIs(`whole/${id}`, PASSES);
+    const total = ok(`whole/${id}`).schemas.length;
+    assert(total === (id === 'twofold' ? 3 : 2), `guard: ${id} has its JSON Schemas; got ${total}`);
+    const { checks, ...fits } = x.fits;
+    assert(same(fits, { outcome: 'passes', cause: null, failing: 0, unchecked: 0, total }) && checks.length === total, `${id}: fits passes over ${total}; got ${show(x.fits).slice(0, 400)}`);
+    assert(checks.every((c) => c.outcome === 'passes' && c.schema && c.concept), `${id}: each check names its JSON Schema and concept, as the word page's do; got ${show(checks).slice(0, 400)}`);
+  }
+});
+
+test('RA3 [AC5]: its Atoms don\'t count toward the answer at the top: lop, edited, still can be reduced, 0 of 18, though its Atoms differ. Every member the answer had is still there', () => {
+  assert(atoms('value/lop').match.outcome === 'fails', 'guard: they differ');
+  assert(same(ok('value/lop').reducible, { outcome: 'passes', notPassing: 0, total: 18 }), `reducible is passes, 0 of 18; got ${show(ok('value/lop').reducible)}`);
+  const lacking = ['node', 'pov', 'json', 'reducible', 'word', 'data', 'schemas'].filter((k) => !(k in ok('value/lop')));
+  assert(lacking.length === 0, `the answer lacks ${show(lacking)}`);
+});
+
+test('RA4 [AC5]: when a JSON Schema asks for graphContext, cameFrom, installed, word.wordTypes or word.coreMemberOf, the rebuilt JSON still fits: they are put back from the word\'s Tapestry JSON', () => {
+  assert(ok('putBack/lop').reducible.outcome === 'passes', `guard: lop itself fits; got ${show(ok('putBack/lop').word)}`);
+  const { fits } = atoms('putBack/lop');
+  assert(fits.outcome === 'passes' && fits.failing === 0, `fits passes; got ${show(fits).slice(0, 500)}`);
+  matchIs('putBack/lop', PASSES);
+});
+
+test('RA5 [AC5]: an Atom that holds Belgium where the JSON Schema allows Netherlands only: the word fits it, and the rebuilt JSON doesn\'t, 1 of 2. With a JSON Schema that can\'t be used, 1 of 2 could not be checked', () => {
+  assert(ok('misfit/lop').word.outcome === 'passes', 'guard: lop itself fits');
+  for (const [at, want] of [['misfit/lop', { outcome: 'fails', cause: 'schemas', failing: 1, unchecked: 0, total: 2 }], ['unusable/lop', { outcome: 'unchecked', cause: 'schemas', failing: 0, unchecked: 1, total: 2 }]]) {
+    const { checks, ...fits } = atoms(at).fits;
+    assert(same(fits, want), `${at}: fits is ${show(want)}; got ${show(fits)}`);
+  }
+  const bad = atoms('misfit/lop').fits.checks.filter((c) => c.outcome === 'fails');
+  assert(bad.length === 1 && bad[0].findings.some((f) => f.path === 'rabbitBreed.origin'), `the failing check names rabbitBreed.origin; got ${show(bad).slice(0, 400)}`);
+});
+
+test('RA6 [AC6]: after an edit of the word, each field that differs is named, in path order: one with another value, one in an object two levels down; one the word has now and its Atoms don\'t; one they have and the word doesn\'t', () => {
+  matchIs('value/lop', { differences: [only('rabbitBreed.origin', null), only('rabbitBreed.size.paw.print', null)] });
+  matchIs('added/lop', { differences: [only('rabbitBreed.note', 'word')] });
+  matchIs('dropped/lop', { differences: [only('rabbitBreed.ears', 'atoms')] });
+});
+
+test('RA7 [AC6]: size, an object with four fields in it, is a text now: it is named as different, and the fields it had as only in its Atoms. Ears, a text, is an object now: it is named as different, and the field in it as only in this node', () => {
+  matchIs('flat/lop', { differences: [only('rabbitBreed.size', null), ...['length', 'paw', 'paw.print', 'weight'].map((f) => only(`rabbitBreed.size.${f}`, 'atoms'))] });
+  matchIs('deep/lop', { differences: [only('rabbitBreed.ears', null), only('rabbitBreed.ears.length', 'word')] });
+});
+
+test('RA8 [AC6]: a value node that is gone leaves its Atom with no value, so the field differs; an Atom that is gone leaves its field only in this node', () => {
+  matchIs('noValue/lop', { differences: [only('rabbitBreed.size.length', null)] });
+  matchIs('noAtom/lop', { differences: [only('rabbitBreed.origin', 'word')] });
+  assert(atoms('noAtom/lop').count === 9, `nine Atoms are left; got ${atoms('noAtom/lop').count}`);
+});
+
+test('RA9 [AC6]: an Atom whose property node is deleted, or no longer reaches the primary property, or is no longer under the property node of the Atom above it, doesn\'t say its field: it is counted in unplaced, and its field is only in this node', () => {
+  for (const [name, field] of [['noProperty', 'rabbitBreed.origin'], ['loose', 'rabbitBreed.origin'], ['moved', 'rabbitBreed.size.length']]) {
+    matchIs(`${name}/lop`, { unplaced: 1, differences: [only(field, 'word')] });
+    assert(atoms(`${name}/lop`).count === 10, `${name}: the Atom is still counted; got ${atoms(`${name}/lop`).count}`);
+  }
+});
+
+test('RA9b [AC6]: when size\'s length moves under another property node for size, its path is as before but it is not under size\'s Atom\'s: unplaced. An Atom with no property node is unplaced too, and though every field matches, the word and its Atoms differ', () => {
+  matchIs('twin/lop', { unplaced: 1, differences: [only('rabbitBreed.size.length', 'word')] });
+  matchIs('stray/lop', { unplaced: 1, differences: [] });
+});
+
+test('RA17 [AC5]: a property node that stands under both size and ears, and one in the property trees of both breed and pet: each Atom is read at the place the word has it, and all match', () => {
+  assert(atoms('shared/lop').count === 11, `guard: eleven Atoms, ears an object; got ${atoms('shared/lop').count}`);
+  matchIs('shared/lop', PASSES);
+  matchIs('twoTrees/lop', PASSES);
+});
+
+test('RA10 [AC6]: a property node that says it stands for homeland now, not origin: origin is only in this node and homeland only in its Atoms', () => {
+  matchIs('renamed/lop', { differences: [only('rabbitBreed.homeland', 'atoms'), only('rabbitBreed.origin', 'word')] });
+});
+
+test('RA11 [AC6]: Atoms joined in a circle: the read ends, and counts each once', () => {
+  assert(atoms('circle/lop').count === 10, `ten Atoms; got ${atoms('circle/lop').count}`);
+});
+
+test('RA12 [AC6]: a word with Atoms and no Tapestry JSON: they are counted, and match and fits could not be checked', () => {
+  const x = atoms('noJson/lop');
+  assert(x.count === 10 && [x.match, x.fits].every((r) => r.outcome === 'unchecked' && r.cause === 'blocked'), `count 10, both could not be checked, cause blocked; got ${show(x).slice(0, 400)}`);
+  assert(same(x.match.differences, []), `no field is said to differ; got ${show(x.match.differences)}`);
+});
+
+// ── the sixth row about its data ──
+
+test('RA13 [AC8]: a text passes, one of 1,978 bytes too. A number, 0, true, false, a null, an empty text, an empty object, the text {} and a section that is a text fail, cause not-text. The word\'s own key, its tag\'s and a change entry\'s fail, cause taken-key. Each names its field', () => {
+  const NOT = ['g-number', 'g-zero', 'g-true', 'g-false', 'g-null', 'g-empty', 'g-object', 'g-keyless'];
+  const TAKEN = ['g-own', 'g-tag', 'g-change'];
+  for (const [id] of A.GAUGES) {
+    const cause = NOT.includes(id) ? 'not-text' : TAKEN.includes(id) ? 'taken-key' : null;
+    const want = cause ? { outcome: 'fails', causes: [{ cause, fields: ['gauge.v'] }] } : { outcome: 'passes', causes: [] };
+    assert(same(textValues(`none/${id}`), want), `${id}: want ${show(want)}; got ${show(textValues(`none/${id}`))}`);
+  }
+  assert(same(textValues('none/section-text'), { outcome: 'fails', causes: [{ cause: 'not-text', fields: ['rabbitBreed'] }] }), `a section that is a text is named by its key; got ${show(textValues('none/section-text'))}`);
+});
+
+test('RA14 [AC8]: a word that fails for both reasons gives both, not-text first, each with its fields in path order; a field that is a list, and what the list holds, is noLists\' to name', () => {
+  const want = { outcome: 'fails', causes: [{ cause: 'not-text', fields: ['rabbitBreed.ears', 'rabbitBreed.origin'] }, { cause: 'taken-key', fields: ['rabbitBreed.note'] }] };
+  assert(same(ok('both/lop').data.noLists.fields, ['rabbitBreed.name']), 'guard: name is the list');
+  assert(same(textValues('both/lop'), want), `want ${show(want)}; got ${show(textValues('both/lop'))}`);
+});
+
+test('RA15 [AC8]: the row counts: lop passes 0 of 18, with two JSON Schemas; g-number fails 1 of 18, for this row alone; loose, with no Tapestry JSON, could not be checked for it, cause blocked, and names no field', () => {
+  textValues('none/lop');
+  assert(same(ok('none/lop').reducible, { outcome: 'passes', notPassing: 0, total: 18 }), `lop: passes, 0 of 18; got ${show(ok('none/lop').reducible)}`);
+  assert(same(ok('none/g-number').reducible, { outcome: 'fails', notPassing: 1, total: 18 }), `g-number: fails, 1 of 18; got ${show(ok('none/g-number').reducible)}`);
+  assert(same(textValues('none/loose'), { outcome: 'unchecked', causes: [{ cause: 'blocked', fields: [] }] }), `loose: blocked; got ${show(textValues('none/loose'))}`);
+  const { data, word, reducible } = ok('none/loose');
+  const rows = [word, ...['structure', 'propertyNodes', 'noLists', 'keyLengths', 'textValues'].map((k) => data[k])];
+  assert(reducible.total === 6 && reducible.notPassing === rows.filter((r) => r.outcome !== 'passes').length, `loose: six rows, those that don't pass counted; got ${show(reducible)}`);
+});
+
+test('RA16 [AC5]: it is a read: with Atoms to rebuild it opens no transaction, and the graph and the store are as they were', () => {
+  const { scenes, storeBefore, storeAfter } = RAN;
+  for (const at of ['whole/lop', 'value/lop', 'circle/lop']) assert(atoms(at).count > 0, `guard: ${at} has Atoms to rebuild`);
+  for (const [name, { before, after }] of Object.entries(scenes)) {
+    assert(show([before.nodes, before.rels]) === show([after.nodes, after.rels]), `${name}: the graph is as it was`);
+    assert(after.log.some((x) => x.call === 'read') && !after.log.some((x) => x.call === 'begin'), `${name}: it reads, and opens no transaction`);
+  }
+  assert(same(storeBefore, storeAfter), 'the store is as it was');
+});
+
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+module.exports = { run };

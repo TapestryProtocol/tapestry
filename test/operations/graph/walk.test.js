@@ -566,7 +566,8 @@ test('W18: a cursor this read didn\'t give, for the same start nodes, types, dir
     get('position-past-depth', 'owner', { ...base, cursor: sealed([READ, scope, [6, position[1]]]) }),
     get('position-half', 'owner', { ...base, cursor: sealed([READ, scope, [1.5, position[1]]]) }),
     get('position-text', 'owner', { ...base, cursor: sealed([READ, scope, ['1', position[1]]]) }),
-    get('position-key', 'owner', { ...base, cursor: sealed([READ, scope, [position[0], 'not-a-key']]) }),
+    // A key is any text but an empty one: a value node's is the value itself (ADR node-reduction-verdict/0002 Decision 7).
+    ...[['position-key', 5], ['position-empty-key', '']].map(([id, key]) => get(id, 'owner', { ...base, cursor: sealed([READ, scope, [position[0], key]]) })),
     get('position-short', 'owner', { ...base, cursor: sealed([READ, scope, [position[0]]]) }),
     get('position-long', 'owner', { ...base, cursor: sealed([READ, scope, [...position, 'x']]) }),
     get('tie-order', 'owner', { from: [k.tie1, k.tie2], depth: 2, pov: 'everyone', limit: 2, cursor: tieCursor }),
@@ -574,7 +575,7 @@ test('W18: a cursor this read didn\'t give, for the same start nodes, types, dir
   ]);
   const next = ok(b, 'same');
   assert(show(next.nodes.map(placed)) === show(want(k, BOTH).slice(3, 6)), `the cursor pages its own walk: the next 3; got ${show(describe(k, next.nodes))}`);
-  for (const id of ['other-start', 'other-types', 'other-direction', 'other-depth', 'other-pov', 'garbage', 'list-relationships', 'position-not-a-list', 'position-depth-0', 'position-past-depth', 'position-half', 'position-text', 'position-key', 'position-short', 'position-long']) {
+  for (const id of ['other-start', 'other-types', 'other-direction', 'other-depth', 'other-pov', 'garbage', 'list-relationships', 'position-not-a-list', 'position-depth-0', 'position-past-depth', 'position-half', 'position-text', 'position-key', 'position-empty-key', 'position-short', 'position-long']) {
     refused(b, id, 400, 'invalid-cursor', 'cursor');
   }
   assert(show(ok(b, 'tie-order').nodes) === show(ok(b, 'tie-given').nodes), 'the same start nodes in another order share a walk, and its cursors');

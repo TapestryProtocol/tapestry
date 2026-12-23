@@ -13,7 +13,7 @@
  * suite's own (seedVerdict below). Every json tag and every property node's Neo4j name in it is stale on purpose, so a
  * row that reads a value from the graph instead of from Tapestry JSON gives another answer than the hand answer.
  *
- *   RV1  [AC1, AC5]  rex, whose every row passes: reducible passes, 0 of 17; each new row passes with cause null
+ *   RV1  [AC1, AC5]  rex, whose every row passes: reducible passes, 0 of 18; each new row passes with cause null
  *   RV2  [AC1]       fails, unchecked and passes: hand counts for six words
  *   RV3  [AC1]       for every answer, total and notPassing are the rows', nostrFacts left out of both, and outcome is
  *                    fails before unchecked before passes
@@ -53,6 +53,14 @@
  * Review round 3 (Amendment 2, points 2 and 4):
  *   RV24 [AC2.2]     two trees, or two sections, of which one or both can't be checked, in both orders: a field found in
  *                    the other tree passes, and a property node that can't be read counts once for the word
+ *
+ * Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 4) adds a sixth row about the word's own data,
+ * textValues, so every total is one more. dog's height and weight are texts now, so that every row of rex still passes,
+ * and crate has no section for box, since an empty one fails the new row.
+ *   RV25 [#2, AC8]   textValues: fido's one number; a section that is a text, a number, null or an empty object, named
+ *                    by its key; a section that is a list is noLists'; with no readable Tapestry JSON, blocked
+ *
+ * EXPECTED NOW (before story #2's implementation): RV1, RV2, RV3, RV14, RV23 and RV25 FAIL: the answer has no textValues.
  *
  * EXPECTED NOW for round 3's test (before its fix): RV24 FAILS. So do RV21 and RV22, whose direct calls give the ids of
  * the nodes that can't be read, as a Set, where a tree gave their number.
@@ -96,11 +104,15 @@ const LIMIT = 1978;
 const E_ACUTE = String.fromCodePoint(233); // two bytes in UTF-8
 
 const DATA_ROWS = ['structure', 'propertyNodes', 'noLists', 'keyLengths'];
+/** Story #2's row, which gives its causes as a list: { outcome, causes: [{ cause, fields }] }. It is counted as they are. */
+const TEXTS = 'textValues';
 const SCHEMA_ROWS = ['tapestryJson', 'usable', 'ownSchemas', 'nodeFits', 'propertyTree', 'propertyTreeMatch'];
 const OUTCOMES = ['passes', 'fails', 'unchecked'];
 const KEYS = {
   reducible: ['notPassing', 'outcome', 'total'],
-  data: ['keyLengths', 'noLists', 'nostrFacts', 'propertyNodes', 'structure'],
+  data: ['keyLengths', 'noLists', 'nostrFacts', 'propertyNodes', 'structure', TEXTS],
+  [TEXTS]: ['causes', 'outcome'],
+  cause: ['cause', 'fields'],
   structure: ['as', 'cause', 'concept', 'outcome'],
   propertyNodes: ['cause', 'fields', 'outcome', 'unreadable'],
   noLists: ['cause', 'fields', 'outcome'],
@@ -135,7 +147,7 @@ const DEEP = 33;
  *   dog      its JSON Schema and its property tree match. rex: every row passes. fido: the data rows fail. bare: no
  *            Tapestry JSON. garbled: a string in its place. dog has all ten kinds of part (RV4)
  *   box      a section with no fields and a tree with none. Its JSON Schema node is no element of json schema, so "It
- *            fits its own JSON Schemas" could not be checked for want of any: crate's only row that doesn't pass
+ *            fits its own JSON Schemas" could not be checked for want of any: the only row of crate's that doesn't pass
  *   plant    seven differences (fern)
  *   pair     two property nodes for one field (twin)
  *   horse    two JSON Schema nodes, A and B; its primary property is joined to A alone (colt)
@@ -239,14 +251,14 @@ function seedVerdict() {
 
   // ── dog, and its ten parts ──
   const dogSection = obj({
-    name: STR, breed: STR, size: obj({ height: NUM, weight: NUM }), tags: { type: 'array', items: obj({ label: STR, note: STR }) }, bio: STR, motto: STR, story: STR,
+    name: STR, breed: STR, size: obj({ height: STR, weight: STR }), tags: { type: 'array', items: obj({ label: STR, note: STR }) }, bio: STR, motto: STR, story: STR,
   });
   const dog = under(concept('dog', { schema: holding(dogSection, 'dog') }));
   const dogPp = primary(dog, [dog.js]);
   for (const f of ['name', 'breed', 'bio', 'motto', 'story']) field(dogPp, `dog.${f}`, f, 'string');
   const size = field(dogPp, 'dog.size', 'size', 'object');
-  field(size, 'dog.size.height', 'height', 'number');
-  field(size, 'dog.size.weight', 'weight', 'number');
+  field(size, 'dog.size.height', 'height', 'string');
+  field(size, 'dog.size.weight', 'weight', 'string');
   field(dogPp, 'dog.tags', 'tags', 'array');
   const byBreed = listItem('dogs-by-breed', 'dogs by breed', ['Set']);
   link(dog.sup, 'IS_A_SUPERSET_OF', byBreed);
@@ -388,22 +400,22 @@ function seedVerdict() {
   };
   put('rex', [dog], {
     word: w('rex', { title: 'Rex', wordTypes: ['word', 'dog'], coreMemberOf: [{ slug: 'x'.repeat(LIMIT + 1) }] }),
-    dog: { name: 'Rex', breed: 'collie', size: { height: 50, weight: 20 }, motto: 'm'.repeat(LIMIT) },
+    dog: { name: 'Rex', breed: 'collie', size: { height: '50 cm', weight: '20 kg' }, motto: 'm'.repeat(LIMIT) },
     graphContext: { identifiers: { tapestryKey: 'k' }, parentJsonSchemas: ['one', 'x'.repeat(LIMIT + 1)] },
     cameFrom: { firmware: 'v1.0.0', notes: ['x'.repeat(LIMIT + 1)] },
-    installed: { at: ['a list'] },
+    installed: { at: ['a list'], files: 3, note: '' },
   });
   put('fido', [dog], {
     word: w('fido'),
     dog: {
-      name: 'Fido', nickname: 'Fi', size: { height: 40, depth: { front: 1 } }, tags: [{ label: 'a', note: 'n'.repeat(LIMIT + 1), extras: ['z'] }],
+      name: 'Fido', nickname: 'Fi', size: { height: '40 cm', depth: { front: 1 } }, tags: [{ label: 'a', note: 'n'.repeat(LIMIT + 1), extras: ['z'] }],
       owner: { name: 'Ann', phones: ['1', '2'] }, bio: E_ACUTE.repeat(LIMIT / 2 + 1), motto: 'm'.repeat(LIMIT), story: 's'.repeat(LIMIT + 1),
     },
     gadget: { serials: ['q'] },
   });
   put('bare', [dog]);
   put('garbled', [dog], 'a string, not a Tapestry JSON');
-  put('crate', [box], { word: w('crate'), box: {} });
+  put('crate', [box], { word: w('crate') });
   put('fern', [plant], { word: w('fern'), plant: { leaf: 'green', petal: 'white' } });
   put('twin', [pair], { word: w('twin'), pair: { left: 'l' } });
   put('colt', [horse], { word: w('colt'), horse: { gait: 'trot' } });
@@ -512,32 +524,35 @@ function rowIs(row, want, label) {
   assert(same(got, want), `${label}: want ${show(want)}; got ${show(row)}`);
 }
 const verdictIs = (d, [outcome, notPassing, total], label) => rowIs(d.reducible, { outcome, notPassing, total }, `${label}: reducible (${ADR} Decision 2; story AC1)`);
+/** Story #2's row, whose causes are a list. */
+const textsAre = (d, want, label) => assert(same(d.data[TEXTS], want), `${label}: data.${TEXTS} (ADR node-reduction-verdict/0002 Decision 4): want ${show(want)}; got ${show(d.data[TEXTS])}`);
 const diff = (p, only, schemaType, treeType) => ({ path: p, only, schemaType, treeType });
 
 // ── the tests ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('RV1 [AC1, AC5]: rex, whose every row passes: reducible passes with 0 of 17 not passing (the first row, four data rows, and six for each of its two JSON Schemas); every new row passes with cause null, read from Tapestry JSON though every json tag and property name in the graph is stale', () => {
+test('RV1 [AC1, AC5]: rex, whose every row passes: reducible passes with 0 of 18 not passing (the first row, five data rows, and six for each of its two JSON Schemas); every new row passes with cause null, read from Tapestry JSON though every json tag and property name in the graph is stale', () => {
   const d = ok('rex');
-  verdictIs(d, ['passes', 0, 17], 'rex');
+  verdictIs(d, ['passes', 0, 18], 'rex');
+  textsAre(d, { outcome: 'passes', causes: [] }, 'rex');
   for (const r of DATA_ROWS) rowIs(d.data[r], { outcome: 'passes', cause: null }, `rex: data.${r} (${ADR} Decision 3)`);
   for (const e of d.schemas) for (const r of ['propertyTree', 'propertyTreeMatch']) rowIs(e[r], { outcome: 'passes', cause: null }, `rex, ${e.name}: ${r} (${ADR} Decision 4)`);
 });
 
-test('RV2 [AC1]: the counts by hand: fido fails, 3 of 17; crate could not be checked, 1 of 17, since a row that could not be checked is no pass; garbled could not be checked, 6 of 17, with no row that fails; bare fails, 6 of 17; loner, with no JSON Schema, fails, 2 of 5', () => {
-  for (const [id, want] of [['fido', ['fails', 3, 17]], ['crate', ['unchecked', 1, 17]], ['garbled', ['unchecked', 6, 17]], ['bare', ['fails', 6, 17]], ['loner', ['fails', 2, 5]], ['rex', ['passes', 0, 17]]]) {
+test('RV2 [AC1]: the counts by hand: fido fails, 4 of 18; crate could not be checked, 1 of 18, since a row that could not be checked is no pass; garbled could not be checked, 7 of 18, with no row that fails; bare fails, 7 of 18; loner, with no JSON Schema, fails, 2 of 6', () => {
+  for (const [id, want] of [['fido', ['fails', 4, 18]], ['crate', ['unchecked', 1, 18]], ['garbled', ['unchecked', 7, 18]], ['bare', ['fails', 7, 18]], ['loner', ['fails', 2, 6]], ['rex', ['passes', 0, 18]]]) {
     verdictIs(ok(id), want, id);
   }
 });
 
-test('RV3 [AC1]: in every answer, total is the first row, the four counted data rows and six rows for each JSON Schema; notPassing is how many of those don\'t pass; the nostr facts row is in neither; the outcome is fails when any row fails, else could not be checked when any could not be, else passes', () => {
+test('RV3 [AC1]: in every answer, total is the first row, the five counted data rows and six rows for each JSON Schema; notPassing is how many of those don\'t pass; the nostr facts row is in neither; the outcome is fails when any row fails, else could not be checked when any could not be, else passes', () => {
   const wrong = [];
   const seen = new Set();
   for (const id of [...WORDS, ...PARTS.map(([p]) => `part-${p}`)]) {
     const d = ok(id);
-    const rows = [d.word, ...DATA_ROWS.map((r) => d.data[r]), ...d.schemas.flatMap((e) => SCHEMA_ROWS.map((r) => e[r]))];
+    const rows = [d.word, ...[...DATA_ROWS, TEXTS].map((r) => d.data[r]), ...d.schemas.flatMap((e) => SCHEMA_ROWS.map((r) => e[r]))];
     const outs = rows.map((r) => r && r.outcome);
     if (!outs.every((o) => OUTCOMES.includes(o))) wrong.push(`${id}: every row has an outcome of ${show(OUTCOMES)}; got ${show(outs)}`);
-    const want = { outcome: outs.includes('fails') ? 'fails' : outs.includes('unchecked') ? 'unchecked' : 'passes', notPassing: outs.filter((o) => o !== 'passes').length, total: 5 + 6 * d.schemas.length };
+    const want = { outcome: outs.includes('fails') ? 'fails' : outs.includes('unchecked') ? 'unchecked' : 'passes', notPassing: outs.filter((o) => o !== 'passes').length, total: 6 + 6 * d.schemas.length };
     seen.add(want.outcome);
     if (!same(d.reducible, want)) wrong.push(`${id}: its rows give ${show(want)}; reducible is ${show(d.reducible)}`);
   }
@@ -572,6 +587,14 @@ test('RV7 [AC2, row 4]: keyLengths fails with cause too-long, naming each text o
   assert(Buffer.byteLength(E_ACUTE.repeat(LIMIT / 2 + 1)) === LIMIT + 2, 'guard: dog.bio is 990 characters and 1,980 bytes');
   rowIs(ok('fido').data.keyLengths, { outcome: 'fails', cause: 'too-long', fields: ['dog.bio', 'dog.story'] }, `fido: data.keyLengths (${ADR} Decision 3)`);
   rowIs(ok('rex').data.keyLengths, { outcome: 'passes', cause: null }, 'rex: data.keyLengths: dog.motto is 1,978 bytes, the most that fits');
+});
+
+test('RV25 [#2, AC8]: textValues fails, cause not-text, for fido\'s one number, inside an object that has no property node; for a section that is a text, a number, null or an empty object, named by its key; not for a section or a field that is a list, which noLists names; with no readable Tapestry JSON it could not be checked, cause blocked', () => {
+  const not = (...fields) => ({ outcome: 'fails', causes: [{ cause: 'not-text', fields }] });
+  const passes = { outcome: 'passes', causes: [] };
+  const blocked = { outcome: 'unchecked', causes: [{ cause: 'blocked', fields: [] }] };
+  for (const [id, want] of [['fido', not('dog.size.depth.front')], ['hammer', not('tool.weight')], ['vase', not('urn')], ['den-text', not('den')], ['den-number', not('den')], ['den-null', not('den')], ['den-empty', not('den')],
+    ['den-list', passes], ['den-field', passes], ['crate', passes], ['loner', passes], ['bare', blocked], ['garbled', blocked]]) textsAre(ok(id), want, id);
 });
 
 test('RV8 [AC2]: what the graph can rebuild and the install record are no part of the word\'s data: rex\'s word.wordTypes, word.coreMemberOf, graphContext, cameFrom and installed hold lists, long texts and fields with no property node, and no row names them', () => {
@@ -650,7 +673,7 @@ test('RV15 [AC2, row 1; Amendment 2, point 1]: a superset, set, property or JSON
 
 test('RV16 [AC2, row 2; Amendment 2, point 2]: when a section\'s concept has no primary property, the section has no property node: propertyNodes fails, cause no-node, naming it whole, whether it holds a text, a number, null, a list, no field or one', () => {
   for (const [id] of DEN) rowIs(ok(id).data.propertyNodes, { outcome: 'fails', cause: 'no-node', fields: ['den'], unreadable: 0 }, `${id}: data.propertyNodes (${ADR} Amendment 2, point 2)`);
-  rowIs(ok('crate').data.propertyNodes, { outcome: 'passes', cause: null }, 'crate: box has a primary property, so an empty section passes');
+  rowIs(ok('vase').data.propertyNodes, { outcome: 'passes', cause: null }, 'vase: urn has a primary property, so an empty section passes');
 });
 
 test('RV17 [AC4; Amendment 2, point 3]: propertyTreeMatch compares nothing below a list: hen\'s eggs and wings are lists on both sides, one of them among other types, and the nodes under them are no difference; nest is a list in the JSON Schema alone and perch in the property tree alone, so each differs in type and nothing inside it is named; the node under eggs that can\'t be read stops nothing', () => {
@@ -665,10 +688,10 @@ test('RV23 [AC2, row 2, AC4; Amendment 2, point 3]: a field whose type names an 
     diff('urn.extra.a', null, 'string', 'number'),
     diff('urn.extra.b', 'schema', 'string', null),
   ] }, `urn: propertyTreeMatch (${ADR} Amendment 2, point 3)`);
-  verdictIs(ok('vase'), ['fails', 1, 17], 'vase');
+  verdictIs(ok('vase'), ['fails', 2, 18], 'vase, whose empty section fails textValues too');
   rowIs(entryOf(ok('pot'), 'jar-schema').propertyTreeMatch, { outcome: 'passes', cause: null, differences: [] }, 'jar: propertyTreeMatch');
   rowIs(ok('pot').data.propertyNodes, { outcome: 'passes', cause: null, fields: [] }, 'pot: data.propertyNodes');
-  verdictIs(ok('pot'), ['passes', 0, 17], 'pot');
+  verdictIs(ok('pot'), ['passes', 0, 18], 'pot');
 });
 
 test('RV18 [Decision 4]: the walk down a property tree goes 32 levels: of well\'s 33 fields, each inside the one before, the 33rd has no property node, on both rows, and the 32 above it have theirs', () => {
@@ -763,7 +786,10 @@ test('RV14 [AC6]: the members are Decision 1\'s, a pass has cause null, blockedB
     const d = ok(id);
     shape(`${id}: reducible`, d.reducible, KEYS.reducible);
     shape(`${id}: data`, d.data, KEYS.data);
-    for (const r of DATA_ROWS) shape(`${id}: data.${r}`, d.data[r], KEYS[r]);
+    for (const r of [...DATA_ROWS, TEXTS]) shape(`${id}: data.${r}`, d.data[r], KEYS[r]);
+    const texts = d.data[TEXTS] || {};
+    for (const c of texts.causes || []) shape(`${id}: a cause of data.${TEXTS}`, c, KEYS.cause);
+    if ((texts.outcome === 'passes') !== same(texts.causes, [])) wrong.push(`${id}: data.${TEXTS} has no cause when it passes, and only then; got ${show(texts)}`);
     for (const r of ['propertyNodes', 'noLists', 'keyLengths']) if (d.data[r].outcome !== 'fails' && !same(d.data[r].fields, [])) wrong.push(`${id}: data.${r} names no field unless it fails; got ${show(d.data[r])}`);
     if (d.data.propertyNodes.cause !== 'unreadable' && d.data.propertyNodes.unreadable !== 0) wrong.push(`${id}: data.propertyNodes.unreadable is 0 unless that is its cause; got ${show(d.data.propertyNodes)}`);
     for (const e of d.schemas) {

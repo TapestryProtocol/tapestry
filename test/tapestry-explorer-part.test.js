@@ -418,6 +418,19 @@ test('PP1: set and superset show K9/K10, T6/T5, X146, X147, direct elements tabl
   });
 });
 
+test('PP1b [node-reduction-verdict #2, AC10]: in the elements table on a set\'s page a value node shows its value as its name, in plain text that opens nothing, and its key is never sent to check-elements; Rover stays a link', async () => {
+  const superset = [{ tapestryKey: K.dogSet, name: 'established dog entries' }];
+  const elements = [{ ...nodeObj(K.rover, 'Rover'), sets: superset }, { tapestryKey: 'Holland Lop', name: null, address: null, author: null, own: true, sets: superset }];
+  const answer = () => ok({ concept: null, set: K.dogSet, direct: true, pov: POV, kept: 2, leftOut: 0, elements, cursor: null });
+  await withPage({ at: `/explorer/node/${K.dogSet}`, answers: { 'list-elements': [answer, answer, answer] } }, async (p) => {
+    assert(linksNamed(p.env.tree, 'Rover').length >= 1, 'guard: the table shows, Rover a link');
+    assert(flat(text(p.env.tree)).includes('Holland Lop'), 'PP1b: the value stands as its name (ADR node-reduction-verdict/0002 Decision 8)');
+    assert(!linksNamed(p.env.tree, 'Holland Lop').length, 'PP1b: and is no link');
+    const asked = p.f.calls.filter((c) => c.kind === 'check-elements').flatMap((c) => c.query.getAll('nodes'));
+    assert(asked.includes(K.rover) && !asked.includes('Holland Lop'), `PP1b: check-elements is asked for Rover alone; got ${show(asked)}`);
+  });
+});
+
 test('PP2: property shows K12/K13, X150 rows, Parent property link, ENUMERATES RT1/X151/12 elements/relationship link, and X152', async () => {
   const w = W();
   await withPage({ at: `/explorer/node/${K.reportsTo}` }, async (p) => {
