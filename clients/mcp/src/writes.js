@@ -68,7 +68,9 @@ export function runWritesCommand(args, { env = process.env, out = (s) => process
     const cleanClientId = w.clientId ? sanitizeClientNameForDisplay(w.clientId) : '-';
     const who = cleanName ? `${cleanName} (${cleanClientId})` : cleanClientId;
     const change = w.changeId ? `change ${sanitizeClientNameForDisplay(w.changeId)}` : 'no change';
-    const outcome = w.outcome || (w.ok ? 'ok' : (w.errorCode || 'error'));
+    const outcome = w.outcome === 'refused' && w.errorCode
+      ? `refused (${sanitizeClientNameForDisplay(w.errorCode)})`
+      : (w.outcome || (w.ok ? 'ok' : (w.errorCode || 'error')));
     out(`${w.at || '-'}  ${w.grantId || '-'}  ${who}  ${w.operation || w.tool || '-'}  ${outcome}  ${change}\n`);
   }
   return malformed.length > 0 ? 1 : 0;

@@ -6086,7 +6086,7 @@ module.exports = {
   refusals: [],
   async run(inputs) {
     return {
-      node: { tapestryKey: inputs.node, name: inputs.node, kind: 'node', firmware: false },
+      node: { tapestryKey: inputs.node, name: inputs.node, address: null, kind: 'node', firmware: false },
       fields: { keptIn: 'json-tag', ownSections: {}, letter: null },
       tags: [], concepts: [], conceptsMore: false, partOf: [], partOfMore: false,
     };
@@ -6264,12 +6264,103 @@ test('GATE5 (phase-2 gate 5): firmware stays locked over HTTP with safety ON and
   };
   const TA = H.TA;
   const fwDog = keyAt(`39998:${TA}:dog`);
+  const fwDogSuperset = keyAt(`39999:${TA}:dog-superset`);
   const fwDogBreed = keyAt(`39998:${TA}:dog-breed`);
+  const fwDogBreedSuperset = keyAt(`39999:${TA}:dog-breed-superset`);
   const fwRelType = keyAt(`39998:${TA}:relationship-type`);
+  const fwRelTypeSuperset = keyAt(`39999:${TA}:relationship-type-superset`);
+  const fwNostrRelay = keyAt(`39998:${TA}:nostr-relay`);
+  const fwNostrRelaySuperset = keyAt(`39999:${TA}:nostr-relay-superset`);
+  const fwGpRelaysSet = keyAt(`39999:${TA}:the-set-of-general-purpose-relays`);
+  const fwCoreNodesSet = keyAt(`39999:${TA}:the-set-of-relationship-types-for-core-nodes`);
+  const fwListNode = keyAt(`39999:${TA}:installed-firmware`);
   const fwHasTag = keyByPrefix(`39999:${TA}:has-tag-`);
   const fwRover = state.nodes.find((x) => x.props && x.props.name === 'Rover' && String(x.props.uuid || '').startsWith(`39999:${TA}:`))?.props.tapestryKey;
-  assert(fwDog && fwDogBreed && fwRelType && fwHasTag && fwRover,
-    `seeded firmware fixture missing keys: ${show({ fwDog, fwDogBreed, fwRelType, fwHasTag, fwRover })}`);
+  assert(fwDog && fwDogSuperset && fwDogBreed && fwDogBreedSuperset && fwRelType && fwRelTypeSuperset
+    && fwNostrRelay && fwNostrRelaySuperset && fwGpRelaysSet && fwCoreNodesSet && fwListNode && fwHasTag && fwRover,
+  `seeded firmware fixture missing keys: ${show({
+    fwDog, fwDogSuperset, fwDogBreed, fwDogBreedSuperset, fwRelType, fwRelTypeSuperset,
+    fwNostrRelay, fwNostrRelaySuperset, fwGpRelaysSet, fwCoreNodesSet, fwListNode, fwHasTag, fwRover,
+  })}`);
+
+  // Identify every firmware node (every address in installed-firmware's list plus the list node itself).
+  const listNodeObj = state.nodes.find((x) => x.props && x.props.tapestryKey === fwListNode);
+  const byInitEid = new Map(state.nodes.map((n) => [n.eid, n]));
+  const listJsonTag = state.rels
+    .filter((r) => r.from === listNodeObj.eid && r.type === 'HAS_TAG')
+    .map((r) => byInitEid.get(r.to))
+    .find((t) => t && t.props && t.props.type === 'json');
+  const listJson = JSON.parse(listJsonTag.props.value);
+  const fwUuids = new Set((listJson.graph && Array.isArray(listJson.graph.nodes) ? listJson.graph.nodes : []).map((n) => n && n.slug).filter(Boolean));
+  fwUuids.add(`39999:${TA}:installed-firmware`);
+  const fwNodeIds = new Set(state.nodes.filter((n) => n.props && fwUuids.has(n.props.uuid)).map((n) => n.eid));
+  assert(fwNodeIds.size >= 100, `expected full firmware core snapshot (>=100 nodes); got ${fwNodeIds.size}`);
+
+  const snapshotFirmwareCore = () => {
+    const st = GF.readState(stateFile);
+    const byId = new Map(st.nodes.map((n) => [n.eid, n]));
+    const nodes = {};
+    for (const n of st.nodes) {
+      if (!fwNodeIds.has(n.eid)) continue;
+      const tags = (st.rels || [])
+        .filter((r) => r.from === n.eid && r.type === 'HAS_TAG')
+        .map((r) => byId.get(r.to))
+        .filter(Boolean)
+        .map((t) => ({
+          type: t.props.type ?? null,
+          value: t.props.value ?? null,
+          value1: t.props.value1 ?? null,
+          value2: t.props.value2 ?? null,
+          value3: t.props.value3 ?? null,
+        }))
+        .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+      nodes[n.props.tapestryKey] = {
+        name: n.props.name ?? null,
+        tapestryValue: n.props.tapestryValue ?? null,
+        labels: [...n.labels].sort(),
+        tags,
+      };
+    }
+    const allFwLinks = (st.rels || [])
+      .filter((r) => (fwNodeIds.has(r.from) || fwNodeIds.has(r.to)) && r.type !== 'HAS_TAG')
+      .map((r) => {
+        const a = byId.get(r.from);
+        const b = byId.get(r.to);
+        return `${a && a.props && a.props.tapestryKey}|${r.type}|${b && b.props && b.props.tapestryKey}`;
+      })
+      .sort();
+    return { nodes, allFwLinks };
+  };
+
+  const assertCoreDiffOnly = (before, after, expectedAddedLinks, ctxLabel) => {
+    const beforeKeys = Object.keys(before.nodes).sort();
+    const afterKeys = Object.keys(after.nodes).sort();
+    assert(show(beforeKeys) === show(afterKeys), `[${ctxLabel}] firmware node set changed`);
+    for (const k of beforeKeys) {
+      assert(show(before.nodes[k]) === show(after.nodes[k]),
+        `[${ctxLabel}] firmware node ${k} core fields/labels/tags changed: before=${show(before.nodes[k])} after=${show(after.nodes[k])}`);
+    }
+    const bSet = new Set(before.allFwLinks);
+    const aSet = new Set(after.allFwLinks);
+    const removed = before.allFwLinks.filter((l) => !aSet.has(l));
+    const added = after.allFwLinks.filter((l) => !bSet.has(l));
+    assert(removed.length === 0, `[${ctxLabel}] firmware links removed unexpectedly: ${show(removed)}`);
+    const want = [...expectedAddedLinks].sort();
+    assert(show(added) === show(want),
+      `[${ctxLabel}] firmware links diff mismatch: expected=${show(want)} actual=${show(added)}`);
+  };
+
+  const directElementsOfSet = (setKey) => {
+    const st = GF.readState(stateFile);
+    const byId = new Map(st.nodes.map((n) => [n.eid, n]));
+    const setNode = st.nodes.find((n) => n.props && n.props.tapestryKey === setKey);
+    if (!setNode) return [];
+    return (st.rels || [])
+      .filter((r) => r.from === setNode.eid && r.type === 'HAS_ELEMENT')
+      .map((r) => byId.get(r.to)?.props?.tapestryKey)
+      .filter(Boolean)
+      .sort();
+  };
 
   // Start real-catalog instance, materialize firmware dog-breed's property nodes (seedFirmware installs
   // schemas without child property nodes until caught up), then turn firmware safety ON before MCP runs.
@@ -6283,6 +6374,16 @@ test('GATE5 (phase-2 gate 5): firmware stays locked over HTTP with safety ON and
     const seedPropKey = JSON.parse(seedProp.out).data.property.property;
     const cleanProp = await runTapestryCli(['graph', 'remove-property', '--property', seedPropKey], cliEnv);
     assert(cleanProp.code === 0, `cleaning temp property failed: ${show(cleanProp)}`);
+
+    // Create owner-made sets under nostr-relay and relationship-type supersets (for set-ownership checks).
+    const mkOwnerRelaySet = await runTapestryCli(['graph', 'create-set', '--parent', fwNostrRelaySuperset, '--name', 'owner relay picks'], cliEnv);
+    assert(mkOwnerRelaySet.code === 0, `create owner relay set failed: ${show(mkOwnerRelaySet)}`);
+    const ownerRelaySetKey = JSON.parse(mkOwnerRelaySet.out).data.set.tapestryKey;
+
+    const mkOwnerRelSet = await runTapestryCli(['graph', 'create-set', '--parent', fwRelTypeSuperset, '--name', 'owner relation picks'], cliEnv);
+    assert(mkOwnerRelSet.code === 0, `create owner relation set failed: ${show(mkOwnerRelSet)}`);
+    const ownerRelSetKey = JSON.parse(mkOwnerRelSet.out).data.set.tapestryKey;
+
     realInst.setFirmwareSafety(true);
 
     mcp = await startMcpHttp({
@@ -6307,7 +6408,15 @@ test('GATE5 (phase-2 gate 5): firmware stays locked over HTTP with safety ON and
       clientId: reg.data.client_id, scope: 'mcp mcp:write:phase-1 mcp:write:phase-2 offline_access', pairCookie: pair.cookie, approvedWrites: 'phase-2',
     });
     const callAs = async (tok, name, args, id = 1) => mcpRpc(mcp, tok, 'tools/call', { name, arguments: args }, id);
+    const p1Call = async (name, args, id) => parseToolResult((await callAs(p1Grant.tokens.access_token, name, args, id)).rpc);
     const p2Call = async (name, args, id) => parseToolResult((await callAs(p2Grant.tokens.access_token, name, args, id)).rpc);
+    const findHistory = async (changeId) => {
+      const h = await p2Call('graph_history', { limit: 200 }, 990);
+      assert(!h.isError && h.json && h.json.data && Array.isArray(h.json.data.entries), `graph_history failed: ${show(h)}`);
+      const hit = h.json.data.entries.find((e) => e.id === changeId);
+      assert(hit && Array.isArray(hit.changes), `history entry ${changeId} not found`);
+      return hit;
+    };
 
     // 1. Offered write tools are strictly the 7 phase-1 + phase-2 writes; acceptBreaking, tolerate, and ruling are omitted.
     const list = await mcpRpc(mcp, p2Grant.tokens.access_token, 'tools/list', {}, 1);
@@ -6362,7 +6471,8 @@ test('GATE5 (phase-2 gate 5): firmware stays locked over HTTP with safety ON and
     assert(badUpd.isError && badUpd.json.code === 'invalid-fields',
       `update-node breaking schema without tolerate must be refused invalid-fields by instance; got ${show(badUpd)}`);
     const otherOwnerConcept = await p2Call('graph_create_concept', { name: 'plain item' }, 12);
-    const otherOwnerEl = await p2Call('graph_create_element', { concept: otherOwnerConcept.json.data.concept.conceptHeader, name: 'Plain Pebble' }, 13);
+    const otherOwnerKey = otherOwnerConcept.json.data.concept.conceptHeader;
+    const otherOwnerEl = await p2Call('graph_create_element', { concept: otherOwnerKey, name: 'Plain Pebble' }, 13);
     const otherOwnerElKey = otherOwnerEl.json.data.element.tapestryKey;
     const badAtc = await p2Call('graph_add_to_concept', { node: otherOwnerElKey, concept: strictKey, fields: { age: 'not-an-int' } }, 14);
     assert(badAtc.isError && badAtc.json.code === 'invalid-fields',
@@ -6376,46 +6486,49 @@ test('GATE5 (phase-2 gate 5): firmware stays locked over HTTP with safety ON and
     assert(fwProp && fwProp.property,
       `GATE5 requires a firmware concept with a property node; got ${show(dogDesc.json.data.properties)}`);
 
-    // Capture Rover's initial core facts (name and firmware letter JSON) before any additions.
-    const roverInit = await p2Call('graph_describe_node', { node: fwRover, view: 'full' }, 16);
-    assert(!roverInit.isError && roverInit.json.data.node.firmware === true, `expected firmware Rover; got ${show(roverInit)}`);
-    const roverInitLetter = JSON.stringify(roverInit.json.data.fields.letter);
-    const roverInitName = roverInit.json.data.node.name;
-
-    // Two owner concepts for additions beside the core.
+    // Two owner concepts for additions beside the core, plus an owner note and an owner relay note.
     const ownTagConcept = await p2Call('graph_create_concept', { name: 'owner annotation' }, 17);
     assert(!ownTagConcept.isError, `create owner annotation failed: ${show(ownTagConcept)}`);
     const ownTagKey = ownTagConcept.json.data.concept.conceptHeader;
     const ownBadgeConcept = await p2Call('graph_create_concept', { name: 'owner badge' }, 18);
     assert(!ownBadgeConcept.isError, `create owner badge failed: ${show(ownBadgeConcept)}`);
     const ownBadgeKey = ownBadgeConcept.json.data.concept.conceptHeader;
+    const ownerNote = await p2Call('graph_create_element', { concept: otherOwnerKey, name: 'Owner Note' }, 19);
+    assert(!ownerNote.isError, `create owner note failed: ${show(ownerNote)}`);
+    const ownerNoteKey = ownerNote.json.data.element.tapestryKey;
 
-    // 4. Test every firmware-lock row and every addition beside the core with firmware safety ON and OFF.
-    let callSeq = 20;
+    // Declare one owner relationship type for testing owner-to-firmware and list-node link checks.
+    const probeRelEl = await p2Call('graph_create_element', {
+      concept: fwRelType, name: 'links probe', fields: { alias: 'LINKS_PROBE', description: 'test link' },
+    }, 20);
+    assert(!probeRelEl.isError, `create probe rel type failed: ${show(probeRelEl)}`);
+
+    // 4. Test every firmware-lock row, installed-firmware list node, firmware-made sets, and every addition beside the core with safety ON and OFF.
+    let callSeq = 30;
     for (const safetyOn of [true, false]) {
       const label = safetyOn ? 'safety=ON' : 'safety=OFF';
       const suffix = safetyOn ? 'ON' : 'OFF';
       realInst.setFirmwareSafety(safetyOn);
 
-      // 4a. Core firmware writes MUST be refused locally over HTTP (firmware-locked, ZERO POSTs to instance), both safety ON and OFF.
+      // 4a. Core firmware writes and installed-firmware list node writes MUST be refused locally over HTTP (ZERO POSTs).
       const markCore = realInst.mark();
-      const fwRename = await p2Call('graph_update_node', { node: fwRover, name: `Hijacked${suffix}` }, callSeq++);
+      const fwRename = await p2Call('graph_update_node', { node: fwRover, name: `Changed${suffix}` }, callSeq++);
       assert(fwRename.isError && fwRename.json.code === 'firmware-locked',
         `[${label}] renaming firmware element must fail firmware-locked over HTTP; got ${show(fwRename)}`);
 
-      const fwOwnSec = await p2Call('graph_update_node', { node: fwRover, concept: fwDog, description: `Hijacked${suffix}` }, callSeq++);
+      const fwOwnSec = await p2Call('graph_update_node', { node: fwRover, concept: fwDog, description: `Changed${suffix}` }, callSeq++);
       assert(fwOwnSec.isError && fwOwnSec.json.code === 'firmware-locked',
         `[${label}] editing firmware element's own section must fail firmware-locked over HTTP; got ${show(fwOwnSec)}`);
 
-      const fwRelEdit = await p2Call('graph_update_node', { node: fwHasTag, fields: { alias: 'BROKEN' } }, callSeq++);
+      const fwRelEdit = await p2Call('graph_update_node', { node: fwHasTag, fields: { alias: 'CHANGED_ALIAS' } }, callSeq++);
       assert(fwRelEdit.isError && fwRelEdit.json.code === 'firmware-locked',
         `[${label}] editing firmware relationship type must fail firmware-locked over HTTP; got ${show(fwRelEdit)}`);
 
-      const fwAddProp = await p2Call('graph_add_property', { concept: fwDogBreed, name: `evilField${suffix}`, type: 'string' }, callSeq++);
+      const fwAddProp = await p2Call('graph_add_property', { concept: fwDogBreed, name: `extraField${suffix}`, type: 'string' }, callSeq++);
       assert(fwAddProp.isError && fwAddProp.json.code === 'firmware-locked',
         `[${label}] add-property on firmware concept must fail firmware-locked over HTTP; got ${show(fwAddProp)}`);
 
-      const fwUpdProp = await p2Call('graph_update_property', { property: fwProp.property, description: `hijacked${suffix}` }, callSeq++);
+      const fwUpdProp = await p2Call('graph_update_property', { property: fwProp.property, description: `changed${suffix}` }, callSeq++);
       assert(fwUpdProp.isError && fwUpdProp.json.code === 'firmware-locked',
         `[${label}] update-property on firmware concept must fail firmware-locked over HTTP; got ${show(fwUpdProp)}`);
 
@@ -6425,61 +6538,164 @@ test('GATE5 (phase-2 gate 5): firmware stays locked over HTTP with safety ON and
 
       const fwShadow = await p2Call('graph_add_to_concept', { node: fwRover, concept: fwDog, fields: { description: 'shadow' } }, callSeq++);
       assert(fwShadow.isError && fwShadow.json.code === 'firmware-locked',
-        `[${label}] add-to-concept targeting firmware node's own firmware section must fail firmware-locked over HTTP; got ${show(fwShadow)}`);
+        `[${label}] add-to-concept targeting firmware node's own firmware section without owner set must fail firmware-locked over HTTP; got ${show(fwShadow)}`);
+
+      // Installed-firmware list node: refused across every write that can target a node, by address (never relying on firmware flag).
+      const listUpd = await p2Call('graph_update_node', { node: fwListNode, fields: { nodes: [] } }, callSeq++);
+      assert(listUpd.isError && listUpd.json.code === 'firmware-locked',
+        `[${label}] update-node on installed-firmware list must fail firmware-locked; got ${show(listUpd)}`);
+      const listAtcNode = await p2Call('graph_add_to_concept', { node: fwListNode, concept: ownTagKey, fields: {} }, callSeq++);
+      assert(listAtcNode.isError && listAtcNode.json.code === 'firmware-locked',
+        `[${label}] add-to-concept with installed-firmware list as node must fail firmware-locked; got ${show(listAtcNode)}`);
+      const listAtcSet = await p2Call('graph_add_to_concept', { node: ownerNoteKey, concept: ownTagKey, set: fwListNode, fields: {} }, callSeq++);
+      assert(listAtcSet.isError && listAtcSet.json.code === 'firmware-locked',
+        `[${label}] add-to-concept with installed-firmware list as set must fail firmware-locked; got ${show(listAtcSet)}`);
+      const listRelFrom = await p1Call('graph_add_relationship', { from: fwListNode, to: ownerNoteKey, type: 'LINKS_PROBE' }, callSeq++);
+      assert(listRelFrom.isError && listRelFrom.json.code === 'firmware-locked',
+        `[${label}] add-relationship from installed-firmware list must fail firmware-locked; got ${show(listRelFrom)}`);
+      const listRelTo = await p1Call('graph_add_relationship', { from: ownerNoteKey, to: fwListNode, type: 'LINKS_PROBE' }, callSeq++);
+      assert(listRelTo.isError && listRelTo.json.code === 'firmware-locked',
+        `[${label}] add-relationship to installed-firmware list must fail firmware-locked; got ${show(listRelTo)}`);
+      const listCeSet = await p1Call('graph_create_element', { concept: ownTagKey, name: `ListSetItem${suffix}`, set: fwListNode }, callSeq++);
+      assert(listCeSet.isError && listCeSet.json.code === 'firmware-locked',
+        `[${label}] create-element with installed-firmware list as set must fail firmware-locked; got ${show(listCeSet)}`);
+      const listUpdProp = await p2Call('graph_update_property', { property: fwListNode, description: 'changed' }, callSeq++);
+      assert(listUpdProp.isError && listUpdProp.json.code === 'firmware-locked',
+        `[${label}] update-property on installed-firmware list must fail firmware-locked; got ${show(listUpdProp)}`);
+      const listAddPropParent = await p2Call('graph_add_property', { concept: ownTagKey, name: `listPar${suffix}`, type: 'string', parent: fwListNode }, callSeq++);
+      assert(listAddPropParent.isError && listAddPropParent.json.code === 'firmware-locked',
+        `[${label}] add-property with installed-firmware list as parent must fail firmware-locked; got ${show(listAddPropParent)}`);
+      const listAddPropConcept = await p2Call('graph_add_property', { concept: fwListNode, name: `listCon${suffix}`, type: 'string' }, callSeq++);
+      assert(listAddPropConcept.isError && (listAddPropConcept.json.code === 'firmware-locked' || listAddPropConcept.json.code === 'firmware-check-unavailable'),
+        `[${label}] add-property with installed-firmware list as concept must be refused locally; got ${show(listAddPropConcept)}`);
 
       const corePosts = realInst.since(markCore).filter((q) => q.method === 'POST' && q.path.startsWith('/api/tapestry/'));
       assert(corePosts.length === 0, `[${label}] firmware-locked HTTP writes must send zero POSTs to instance; sent ${show(corePosts)}`);
 
-      // 4b. Additions beside the core MUST succeed (both safety ON and OFF), be recorded in writes list, and restore cleanly.
+      // Wait past the instance's 5-second installed-firmware cache window and confirm core writes stay locked.
+      await sleep(5100);
+      const markAfterWait = realInst.mark();
+      const postWaitRelEdit = await p2Call('graph_update_node', { node: fwHasTag, fields: { alias: 'CHANGED_AFTER_WAIT' } }, callSeq++);
+      assert(postWaitRelEdit.isError && postWaitRelEdit.json.code === 'firmware-locked',
+        `[${label}] after cache window, firmware relationship type must still be firmware-locked; got ${show(postWaitRelEdit)}`);
+      const postWaitRename = await p2Call('graph_update_node', { node: fwHasTag, name: `RenamedAfterWait${suffix}` }, callSeq++);
+      assert(postWaitRename.isError && postWaitRename.json.code === 'firmware-locked',
+        `[${label}] after cache window, renaming firmware node must still be firmware-locked; got ${show(postWaitRename)}`);
+      const postWaitAddProp = await p2Call('graph_add_property', { concept: fwDogBreed, name: `afterWait${suffix}`, type: 'string' }, callSeq++);
+      assert(postWaitAddProp.isError && postWaitAddProp.json.code === 'firmware-locked',
+        `[${label}] after cache window, add-property on firmware concept must still be firmware-locked; got ${show(postWaitAddProp)}`);
+      assert(realInst.since(markAfterWait).filter((q) => q.method === 'POST' && q.path.startsWith('/api/tapestry/')).length === 0,
+        `[${label}] post-wait core refusals must send zero POSTs`);
+
+      // 4b. Additions into firmware-made sets MUST be refused in both phases, safety ON and OFF, leaving set elements unchanged.
+      const gpRelaysBefore = directElementsOfSet(fwGpRelaysSet);
+      const coreSetBefore = directElementsOfSet(fwCoreNodesSet);
+      const markFwSet = realInst.mark();
+      const p1FwSet = await p1Call('graph_create_element', {
+        concept: fwNostrRelay,
+        name: `Relay P1 ${suffix}`,
+        set: fwGpRelaysSet,
+        fields: { websocketUrl: `wss://p1-${suffix.toLowerCase()}.example.test` },
+      }, callSeq++);
+      assert(p1FwSet.isError && p1FwSet.json.code === 'firmware-locked',
+        `[${label}] phase-1 create-element into firmware-made set must fail firmware-locked; got ${show(p1FwSet)}`);
+      const p2FwSetCreate = await p2Call('graph_create_element', {
+        concept: fwNostrRelay,
+        name: `Relay P2 ${suffix}`,
+        set: fwGpRelaysSet,
+        fields: { websocketUrl: `wss://p2-${suffix.toLowerCase()}.example.test` },
+      }, callSeq++);
+      assert(p2FwSetCreate.isError && p2FwSetCreate.json.code === 'firmware-locked',
+        `[${label}] phase-2 create-element into firmware-made set must fail firmware-locked; got ${show(p2FwSetCreate)}`);
+      const p2FwSetAtc = await p2Call('graph_add_to_concept', {
+        node: ownerNoteKey,
+        concept: fwNostrRelay,
+        set: fwGpRelaysSet,
+        fields: { websocketUrl: `wss://atc-${suffix.toLowerCase()}.example.test` },
+      }, callSeq++);
+      assert(p2FwSetAtc.isError && p2FwSetAtc.json.code === 'firmware-locked',
+        `[${label}] add-to-concept into firmware-made set must fail firmware-locked; got ${show(p2FwSetAtc)}`);
+      const p2FwElIntoFwSet = await p2Call('graph_add_to_concept', {
+        node: fwHasTag,
+        concept: fwRelType,
+        set: fwCoreNodesSet,
+      }, callSeq++);
+      assert(p2FwElIntoFwSet.isError && p2FwElIntoFwSet.json.code === 'firmware-locked',
+        `[${label}] adding firmware element into firmware-made set in same concept must fail firmware-locked; got ${show(p2FwElIntoFwSet)}`);
+      assert(realInst.since(markFwSet).filter((q) => q.method === 'POST' && q.path.startsWith('/api/tapestry/')).length === 0,
+        `[${label}] firmware-made set refusals must send zero POSTs`);
+      assert(show(directElementsOfSet(fwGpRelaysSet)) === show(gpRelaysBefore),
+        `[${label}] general-purpose relays firmware set elements must stay unchanged`);
+      assert(show(directElementsOfSet(fwCoreNodesSet)) === show(coreSetBefore),
+        `[${label}] core-nodes firmware set elements must stay unchanged`);
+
+      // 4c. Every allowed addition beside the core MUST succeed (both safety ON and OFF), leave the whole firmware core unchanged
+      // except for the addition's own link, appear in writes list, and restore cleanly from its graph_history record (never constants).
+      const coreInit = snapshotFirmwareCore();
+
       // (A1) Owner section beside a firmware element + edit that owner section.
+      let snap = snapshotFirmwareCore();
       const a1Add = await p2Call('graph_add_to_concept', {
         node: fwRover, concept: ownTagKey, fields: { description: `beside-${suffix}-v1` },
       }, callSeq++);
       assert(!a1Add.isError && a1Add.json.data.outcome === 'added' && a1Add.json.data.kept === 'beside' && a1Add.json.data.change.id,
         `[${label}] A1 add owner section beside firmware element failed: ${show(a1Add)}`);
+      const ownTagSuperset = (await p2Call('graph_describe_concept', { concept: ownTagKey }, callSeq++)).json.data.superset.tapestryKey;
+      assertCoreDiffOnly(snap, snapshotFirmwareCore(), [`${ownTagSuperset}|HAS_ELEMENT|${fwRover}`], `${label} A1 add`);
 
+      snap = snapshotFirmwareCore();
       const a1Upd = await p2Call('graph_update_node', {
         node: fwRover, concept: ownTagKey, description: `beside-${suffix}-v2`,
       }, callSeq++);
       assert(!a1Upd.isError && a1Upd.json.data.outcome === 'updated' && a1Upd.json.data.change.id,
         `[${label}] A1 update owner section beside firmware element failed: ${show(a1Upd)}`);
+      assertCoreDiffOnly(snap, snapshotFirmwareCore(), [], `${label} A1 update`);
 
       // Combining a rename with an otherwise valid owner-section edit on a firmware element must still fail firmware-locked.
-      const markSneaky = realInst.mark();
-      const sneakyRename = await p2Call('graph_update_node', {
-        node: fwRover, concept: ownTagKey, name: `SneakyRename${suffix}`, description: `beside-${suffix}-sneaky`,
+      const markCombined = realInst.mark();
+      const combinedRename = await p2Call('graph_update_node', {
+        node: fwRover, concept: ownTagKey, name: `CombinedRename${suffix}`, description: `beside-${suffix}-combined`,
       }, callSeq++);
-      assert(sneakyRename.isError && sneakyRename.json.code === 'firmware-locked',
-        `[${label}] combined rename + owner-section edit on firmware element must fail firmware-locked; got ${show(sneakyRename)}`);
-      assert(realInst.since(markSneaky).filter((q) => q.method === 'POST' && q.path.startsWith('/api/tapestry/')).length === 0,
+      assert(combinedRename.isError && combinedRename.json.code === 'firmware-locked',
+        `[${label}] combined rename + owner-section edit on firmware element must fail firmware-locked; got ${show(combinedRename)}`);
+      assert(realInst.since(markCombined).filter((q) => q.method === 'POST' && q.path.startsWith('/api/tapestry/')).length === 0,
         `[${label}] combined rename + owner-section edit must send zero POSTs`);
 
-      // (A2) New element in a firmware concept (a new relationship type).
+      // (A2) New element in a firmware concept (a new relationship type, outside firmware's own sets).
       const relAlias = `HAS_BUDDY_${suffix}`;
+      snap = snapshotFirmwareCore();
       const a2El = await p2Call('graph_create_element', {
         concept: fwRelType, name: `has buddy ${suffix.toLowerCase()}`, fields: { alias: relAlias, description: 'buddy link' },
       }, callSeq++);
       assert(!a2El.isError && a2El.json.data.outcome === 'created' && a2El.json.data.change.id,
         `[${label}] A2 create new element in firmware concept failed: ${show(a2El)}`);
       const newRelElKey = a2El.json.data.element.tapestryKey;
+      assertCoreDiffOnly(snap, snapshotFirmwareCore(), [`${fwRelTypeSuperset}|HAS_ELEMENT|${newRelElKey}`], `${label} A2 new element`);
 
       // (A3) Link of a new type between two firmware nodes.
+      snap = snapshotFirmwareCore();
       const a3Link = await p2Call('graph_add_relationship', { from: fwRover, to: fwDogBreed, type: relAlias }, callSeq++);
       assert(!a3Link.isError && a3Link.json.data.outcome === 'added' && a3Link.json.data.change.id,
         `[${label}] A3 add new-type link between two firmware nodes failed: ${show(a3Link)}`);
+      assertCoreDiffOnly(snap, snapshotFirmwareCore(), [`${fwRover}|${relAlias}|${fwDogBreed}`], `${label} A3 fw-to-fw link`);
 
-      // (A4) Firmware element put into another concept with a section beside it + firmware header put into owner concept (editing beside header stays refused).
+      // (A4) Firmware element into another owner concept + firmware header into owner concept (editing beside header stays refused).
+      const ownBadgeSuperset = (await p2Call('graph_describe_concept', { concept: ownBadgeKey }, callSeq++)).json.data.superset.tapestryKey;
+      snap = snapshotFirmwareCore();
       const a4Badge = await p2Call('graph_add_to_concept', {
         node: fwRover, concept: ownBadgeKey, fields: { description: `badge-${suffix}` },
       }, callSeq++);
       assert(!a4Badge.isError && a4Badge.json.data.outcome === 'added' && a4Badge.json.data.kept === 'beside' && a4Badge.json.data.change.id,
-        `[${label}] A4 put firmware element into another concept with section beside failed: ${show(a4Badge)}`);
+        `[${label}] A4 put firmware element into owner concept failed: ${show(a4Badge)}`);
+      assertCoreDiffOnly(snap, snapshotFirmwareCore(), [`${ownBadgeSuperset}|HAS_ELEMENT|${fwRover}`], `${label} A4 badge`);
 
+      snap = snapshotFirmwareCore();
       const headerAdd = await p2Call('graph_add_to_concept', {
         node: fwDogBreed, concept: ownTagKey, fields: { description: `header-beside-${suffix}` },
       }, callSeq++);
       assert(!headerAdd.isError && headerAdd.json.data.outcome === 'added' && headerAdd.json.data.kept === 'beside',
         `[${label}] put firmware concept header into owner concept failed: ${show(headerAdd)}`);
+      assertCoreDiffOnly(snap, snapshotFirmwareCore(), [`${ownTagSuperset}|HAS_ELEMENT|${fwDogBreed}`], `${label} header add`);
       const markHdrEdit = realInst.mark();
       const headerEditRefused = await p2Call('graph_update_node', {
         node: fwDogBreed, concept: ownTagKey, description: `header-edit-${suffix}`,
@@ -6489,37 +6705,121 @@ test('GATE5 (phase-2 gate 5): firmware stays locked over HTTP with safety ON and
       assert(realInst.since(markHdrEdit).filter((q) => q.method === 'POST' && q.path.startsWith('/api/tapestry/')).length === 0,
         `[${label}] refused edit beside firmware header must send zero POSTs`);
 
-      // Verify every addition beside the core appears in writes list with its changeId!
+      // (A5) Owner's own note into a firmware concept (outside firmware's own sets).
+      snap = snapshotFirmwareCore();
+      const a5OwnerInFw = await p2Call('graph_add_to_concept', {
+        node: ownerNoteKey, concept: fwDog, fields: {},
+      }, callSeq++);
+      assert(!a5OwnerInFw.isError && a5OwnerInFw.json.data.outcome === 'added' && a5OwnerInFw.json.data.change.id,
+        `[${label}] A5 add owner note into firmware concept failed: ${show(a5OwnerInFw)}`);
+      assertCoreDiffOnly(snap, snapshotFirmwareCore(), [`${fwDogSuperset}|HAS_ELEMENT|${ownerNoteKey}`], `${label} A5 owner note into fw concept`);
+
+      // (A6) Firmware element into another firmware concept (outside firmware's own sets).
+      snap = snapshotFirmwareCore();
+      const a6FwInOtherFw = await p2Call('graph_add_to_concept', {
+        node: fwRover, concept: fwDogBreed, fields: {},
+      }, callSeq++);
+      assert(!a6FwInOtherFw.isError && a6FwInOtherFw.json.data.outcome === 'added' && a6FwInOtherFw.json.data.kept === 'beside' && a6FwInOtherFw.json.data.change.id,
+        `[${label}] A6 add firmware element into another firmware concept failed: ${show(a6FwInOtherFw)}`);
+      assertCoreDiffOnly(snap, snapshotFirmwareCore(), [`${fwDogBreedSuperset}|HAS_ELEMENT|${fwRover}`], `${label} A6 fw element into other fw concept`);
+
+      // (A7) Link of a new type from an owner's node to a firmware node.
+      snap = snapshotFirmwareCore();
+      const a7OwnerToFwLink = await p2Call('graph_add_relationship', { from: ownerNoteKey, to: fwRover, type: relAlias }, callSeq++);
+      assert(!a7OwnerToFwLink.isError && a7OwnerToFwLink.json.data.outcome === 'added' && a7OwnerToFwLink.json.data.change.id,
+        `[${label}] A7 add new-type link from owner node to firmware node failed: ${show(a7OwnerToFwLink)}`);
+      assertCoreDiffOnly(snap, snapshotFirmwareCore(), [`${ownerNoteKey}|${relAlias}|${fwRover}`], `${label} A7 owner-to-fw link`);
+
+      // (A8) New element and owner-node addition into an owner-made set inside a firmware concept.
+      snap = snapshotFirmwareCore();
+      const a8OwnerSetEl = await p1Call('graph_create_element', {
+        concept: fwNostrRelay,
+        name: `Owner Set Relay ${suffix}`,
+        set: ownerRelaySetKey,
+        fields: { websocketUrl: `wss://own-set-${suffix.toLowerCase()}.example.test` },
+      }, callSeq++);
+      assert(!a8OwnerSetEl.isError && a8OwnerSetEl.json.data.outcome === 'created' && a8OwnerSetEl.json.data.change.id,
+        `[${label}] A8 create-element into owner-made set in firmware concept failed: ${show(a8OwnerSetEl)}`);
+      assertCoreDiffOnly(snap, snapshotFirmwareCore(), [], `${label} A8 create in owner set`);
+
+      // (A9) Firmware element into an owner-made set sitting inside that element's own firmware concept.
+      snap = snapshotFirmwareCore();
+      const a9FwInOwnConceptOwnerSet = await p2Call('graph_add_to_concept', {
+        node: fwHasTag, concept: fwRelType, set: ownerRelSetKey,
+      }, callSeq++);
+      assert(!a9FwInOwnConceptOwnerSet.isError && a9FwInOwnConceptOwnerSet.json.data.outcome === 'added'
+        && a9FwInOwnConceptOwnerSet.json.data.kept === 'beside' && a9FwInOwnConceptOwnerSet.json.data.change.id,
+      `[${label}] A9 add firmware element into owner-made set in its own firmware concept failed: ${show(a9FwInOwnConceptOwnerSet)}`);
+      assertCoreDiffOnly(snap, snapshotFirmwareCore(), [`${ownerRelSetKey}|HAS_ELEMENT|${fwHasTag}`], `${label} A9 fw element into owner set in own concept`);
+
+      // Verify every addition beside the core and every refusal appears in writes list.
       const auditDoc = JSON.parse((await runWritesCli(['list', '--json'], { TAPESTRY_MCP_OAUTH_STORE: storePath })).out);
       for (const chgId of [
         a1Add.json.data.change.id, a1Upd.json.data.change.id,
         a2El.json.data.change.id, a3Link.json.data.change.id, a4Badge.json.data.change.id,
+        a5OwnerInFw.json.data.change.id, a6FwInOtherFw.json.data.change.id, a7OwnerToFwLink.json.data.change.id,
+        a8OwnerSetEl.json.data.change.id, a9FwInOwnConceptOwnerSet.json.data.change.id,
       ]) {
         assert(auditDoc.writes.some((w) => w.ok === true && w.changeId === chgId),
           `[${label}] write audit missing changeId ${chgId}`);
       }
-      assert(auditDoc.writes.some((w) => w.ok === false && w.errorCode === 'firmware-locked'),
-        `[${label}] write audit must also record firmware-locked refusals`);
+      assert(auditDoc.writes.some((w) => w.ok === false && w.errorCode === 'firmware-locked' && w.operation === 'graph update-node'),
+        `[${label}] write audit must record firmware-locked refusals on update-node`);
+      assert(auditDoc.writes.some((w) => w.ok === false && w.errorCode === 'firmware-locked' && w.operation === 'graph create-element'),
+        `[${label}] write audit must record firmware-locked refusals on create-element into firmware set`);
 
-      // Restore all four additions beside the core (plus header membership) from their change records!
-      const rA1Upd = await p2Call('graph_update_node', { node: fwRover, concept: ownTagKey, description: `beside-${suffix}-v1` }, callSeq++);
-      assert(!rA1Upd.isError && rA1Upd.json.data.outcome === 'updated', `[${label}] restore A1 update failed: ${show(rA1Upd)}`);
-      assert((await runTapestryCli(['graph', 'remove-from-concept', '--node', fwRover, '--concept', ownTagKey], cliEnv)).code === 0, `[${label}] restore A1 add`);
-      assert((await runTapestryCli(['graph', 'remove-from-concept', '--node', fwRover, '--concept', ownBadgeKey], cliEnv)).code === 0, `[${label}] restore A4 badge`);
-      assert((await runTapestryCli(['graph', 'remove-from-concept', '--node', fwDogBreed, '--concept', ownTagKey], cliEnv)).code === 0, `[${label}] restore header add`);
-      assert((await runTapestryCli(['graph', 'remove-relationship', '--from', fwRover, '--to', fwDogBreed, '--type', relAlias], cliEnv)).code === 0, `[${label}] restore A3 link`);
-      assert((await runTapestryCli(['graph', 'delete-node', '--node', newRelElKey], cliEnv)).code === 0, `[${label}] restore A2 element`);
+      // Restore EVERY addition strictly from its graph_history record (was / recorded node / recorded link), never from constants.
+      const hA1Upd = await findHistory(a1Upd.json.data.change.id);
+      const a1FieldChg = hA1Upd.changes.find((c) => c.change === 'field-changed' && (c.field === 'description' || String(c.field || '').endsWith('.description')));
+      assert(a1FieldChg && typeof a1FieldChg.was === 'string' && a1FieldChg.was.length > 0,
+        `[${label}] A1 update history must hold string 'was' for restore; got ${show(hA1Upd.changes)}`);
+      const rA1Upd = await p2Call('graph_update_node', {
+        node: a1FieldChg.node, concept: ownTagKey, description: a1FieldChg.was,
+      }, callSeq++);
+      assert(!rA1Upd.isError && rA1Upd.json.data.outcome === 'updated', `[${label}] restore A1 update from record failed: ${show(rA1Upd)}`);
 
-      // Confirm Rover's own firmware core (name + firmware letter JSON) stayed 100% untouched!
+      const restoreMembership = async (chgId, { withSet = false, label: rLabel }) => {
+        const h = await findHistory(chgId);
+        const m = h.changes.find((c) => c.change === 'membership-added');
+        assert(m && m.node && m.concept && (!withSet || m.from), `[${label}] ${rLabel} history missing membership-added fields: ${show(h.changes)}`);
+        const args = ['graph', 'remove-from-concept', '--node', m.node, '--concept', m.concept, ...(withSet ? ['--set', m.from] : [])];
+        const r = await runTapestryCli(args, cliEnv);
+        assert(r.code === 0, `[${label}] restore ${rLabel} failed: ${show(r)}`);
+      };
+      const restoreLink = async (chgId, rLabel) => {
+        const h = await findHistory(chgId);
+        const rel = h.changes.find((c) => c.change === 'relationship-added');
+        assert(rel && rel.from && rel.to && rel.type, `[${label}] ${rLabel} history missing relationship-added fields: ${show(h.changes)}`);
+        const r = await runTapestryCli(['graph', 'remove-relationship', '--from', rel.from, '--to', rel.to, '--type', rel.type], cliEnv);
+        assert(r.code === 0, `[${label}] restore ${rLabel} failed: ${show(r)}`);
+      };
+      const restoreCreated = async (chgId, rLabel) => {
+        const h = await findHistory(chgId);
+        const el = h.changes.find((c) => c.change === 'element-created');
+        assert(el && el.node, `[${label}] ${rLabel} history missing element-created node: ${show(h.changes)}`);
+        const r = await runTapestryCli(['graph', 'delete-node', '--node', el.node], cliEnv);
+        assert(r.code === 0, `[${label}] restore ${rLabel} failed: ${show(r)}`);
+      };
+
+      await restoreMembership(a1Add.json.data.change.id, { label: 'A1 add' });
+      await restoreMembership(a4Badge.json.data.change.id, { label: 'A4 badge' });
+      await restoreMembership(headerAdd.json.data.change.id, { label: 'header add' });
+      await restoreMembership(a5OwnerInFw.json.data.change.id, { label: 'A5 owner in fw' });
+      await restoreMembership(a6FwInOtherFw.json.data.change.id, { label: 'A6 fw in other fw' });
+      await restoreMembership(a9FwInOwnConceptOwnerSet.json.data.change.id, { withSet: true, label: 'A9 fw in owner set' });
+      await restoreLink(a3Link.json.data.change.id, 'A3 fw-to-fw link');
+      await restoreLink(a7OwnerToFwLink.json.data.change.id, 'A7 owner-to-fw link');
+      await restoreCreated(a2El.json.data.change.id, 'A2 new rel type');
+      await restoreCreated(a8OwnerSetEl.json.data.change.id, 'A8 owner set relay');
+
+      // Confirm the ENTIRE firmware core matches initial state after restore, and Rover has no leftover ownSections.
+      assertCoreDiffOnly(coreInit, snapshotFirmwareCore(), [], `${label} after restore`);
       const roverAfter = await p2Call('graph_describe_node', { node: fwRover, view: 'full' }, callSeq++);
-      assert(!roverAfter.isError
-        && roverAfter.json.data.node.name === roverInitName
-        && JSON.stringify(roverAfter.json.data.fields.letter) === roverInitLetter
-        && Object.keys(roverAfter.json.data.fields.ownSections || {}).length === 0,
-      `[${label}] Rover's firmware core must be untouched and restored clean; got ${show(roverAfter.json.data)}`);
+      assert(!roverAfter.isError && Object.keys(roverAfter.json.data.fields.ownSections || {}).length === 0,
+        `[${label}] Rover must have no leftover ownSections after restore; got ${show(roverAfter.json.data)}`);
     }
 
-    // 5. Stdio stays unchanged: with firmware safety OFF, stdio still allows firmware writes and tolerate: true!
+    // 5. Stdio stays unchanged: with firmware safety OFF, stdio still allows firmware writes, adding into firmware sets, and tolerate: true!
     realInst.setFirmwareSafety(false);
     const stdioEnv = {
       TAPESTRY_INSTANCE: realInst.url,
@@ -6527,10 +6827,11 @@ test('GATE5 (phase-2 gate 5): firmware stays locked over HTTP with safety ON and
       TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
       TAPESTRY_MCP_WRITES: 'phase-2',
     };
-    const [stdioAddProp, stdioRename, stdioAtcTol] = await runStdioMcpCalls(stdioEnv, [
+    const [stdioAddProp, stdioRename, stdioAtcTol, stdioFwSet] = await runStdioMcpCalls(stdioEnv, [
       { name: 'graph_add_property', arguments: { concept: fwDogBreed, name: 'stdioPropOff', type: 'string' } },
       { name: 'graph_update_node', arguments: { node: fwRover, name: 'StdioRenamedRover', tolerate: true } },
       { name: 'graph_add_to_concept', arguments: { node: otherOwnerElKey, concept: strictKey, fields: { age: 'tolerated-over-stdio' }, tolerate: true } },
+      { name: 'graph_create_element', arguments: { concept: fwNostrRelay, name: 'Stdio Relay', set: fwGpRelaysSet, fields: { websocketUrl: 'wss://stdio.example.test' } } },
     ]);
     assert(!stdioAddProp.isError && stdioAddProp.json.data.outcome === 'added' && stdioAddProp.json.data.property.property,
       `stdio with safety OFF must still allow add-property on firmware concept; got ${show(stdioAddProp)}`);
@@ -6538,6 +6839,8 @@ test('GATE5 (phase-2 gate 5): firmware stays locked over HTTP with safety ON and
       `stdio with safety OFF must still allow update-node rename with tolerate on firmware element; got ${show(stdioRename)}`);
     assert(!stdioAtcTol.isError && stdioAtcTol.json.data.outcome === 'added' && stdioAtcTol.json.data.tolerated.length > 0,
       `stdio must still allow add-to-concept with tolerate: true; got ${show(stdioAtcTol)}`);
+    assert(!stdioFwSet.isError && stdioFwSet.json.data.outcome === 'created',
+      `stdio must still allow adding into a firmware-made set; got ${show(stdioFwSet)}`);
     const [stdioUpdProp] = await runStdioMcpCalls(stdioEnv, [
       { name: 'graph_update_property', arguments: { property: stdioAddProp.json.data.property.property, description: 'stdio edited' } },
     ]);
@@ -6546,6 +6849,617 @@ test('GATE5 (phase-2 gate 5): firmware stays locked over HTTP with safety ON and
   } finally {
     if (mcp) await mcp.close();
     realInst.close();
+  }
+});
+
+test('FG1 (firmware guard coverage): every HTTP phase write has a rule in the guard, and an unknown write is refused without reaching the instance', async () => {
+  const { createHttpFirmwareGuard, KNOWN_HTTP_WRITES } = await import(pathToFileURL(path.join(MCP_DIR, 'src/firmware-guard.js')).href);
+  const { HTTP_WRITE_PHASES } = await import(pathToFileURL(path.join(MCP_DIR, 'src/phases.js')).href);
+
+  assert(KNOWN_HTTP_WRITES && typeof KNOWN_HTTP_WRITES === 'object', 'firmware-guard.js must export KNOWN_HTTP_WRITES');
+  const allHttpWrites = new Set([...HTTP_WRITE_PHASES['phase-1'], ...HTTP_WRITE_PHASES['phase-2']]);
+  assert(allHttpWrites.size === 7, `expected 7 HTTP writes in phases.js; got ${allHttpWrites.size}`);
+  for (const w of allHttpWrites) {
+    assert(Object.prototype.hasOwnProperty.call(KNOWN_HTTP_WRITES, w) && typeof KNOWN_HTTP_WRITES[w] === 'string' && KNOWN_HTTP_WRITES[w].length > 0,
+      `HTTP write '${w}' in phases.js must have a named rule and reason in KNOWN_HTTP_WRITES`);
+  }
+
+  let sentWrites = 0;
+  const fakeClient = {
+    async callOperation() { sentWrites += 1; return { status: 200, json: { success: true, data: {} } }; },
+    async fetchDeploySafety() { return { status: 200, json: { success: true, firmware: { installCount: 0, installs: [] } } }; },
+  };
+  const guard = createHttpFirmwareGuard({ client: fakeClient });
+  const unknownRes = await guard.checkWrite({
+    op: { group: 'graph', name: 'unlisted-write', kind: 'write' },
+    inputs: { node: 'n1' },
+    operations: [],
+  });
+  assert(unknownRes && unknownRes.allow === false && unknownRes.code === 'firmware-check-unavailable',
+    `unknown write must be refused firmware-check-unavailable; got ${show(unknownRes)}`);
+  assert(sentWrites === 0, `unknown write must not call instance; sent ${sentWrites}`);
+
+  // Also check end-to-end through createTapestryMcpFactory + createMcpHandler with a policy offering an unknown write.
+  const { createTapestryMcpFactory } = await import(pathToFileURL(path.join(MCP_DIR, 'src/server.js')).href);
+  const { createMcpHandler } = await import(pathToFileURL(path.join(MCP_DIR, 'node_modules/@modelcontextprotocol/server/dist/index.mjs')).href);
+  let factoryCalls = 0;
+  const mockOps = [
+    {
+      group: 'graph', name: 'unlisted-write', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/unlisted-write',
+      summary: 'Unknown write', description: 'Unknown write',
+      inputs: { node: { schema: { type: 'string' }, required: true } },
+    },
+  ];
+  const factoryClient = {
+    origin: 'http://127.0.0.1:1',
+    async fetchOperations() { return { operations: mockOps }; },
+    async callOperation() { factoryCalls += 1; return { status: 200, json: { success: true, data: { outcome: 'ok' } } }; },
+    async fetchDeploySafety() { return { status: 200, json: { success: true, firmware: { installCount: 0, installs: [] } } }; },
+  };
+  const auth = { clientId: 'c1', scopes: ['mcp', 'mcp:write:phase-1'], extra: { writes: 'phase-1', grantId: 'g1', clientName: 'Test' } };
+  const buildServer = createTapestryMcpFactory({
+    client: factoryClient,
+    config: {
+      policy: { writes: 'phase-1', allowedWrites: new Set(['graph unlisted-write']), disallowedInputs: {}, defaults: { enabled: false } },
+      writesNote: '',
+    },
+    getAuth: () => auth,
+    requireAuth: true,
+    firmwareGuard: createHttpFirmwareGuard({ client: factoryClient }),
+  });
+  const mcpHandler = createMcpHandler(buildServer);
+  try {
+    const req = new Request('http://127.0.0.1/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'graph_unlisted_write', arguments: { node: 'n1' } } }),
+    });
+    const res = await mcpHandler.fetch(req, { authInfo: auth });
+    const bodyText = await res.text();
+    const dataLine = bodyText.split(NL).find((l) => l.startsWith('data: '));
+    const rpc = JSON.parse(dataLine ? dataLine.slice(6) : bodyText);
+    const parsed = parseToolResult(rpc);
+    assert(parsed.isError === true && parsed.json && parsed.json.code === 'tool-not-offered' && factoryCalls === 0,
+      `unknown write through server factory must be refused without sending; got parsed=${show(parsed)} calls=${factoryCalls}`);
+  } finally {
+    await mcpHandler.close().catch(() => {});
+  }
+});
+
+test('FG2 (firmware guard edge checks): unreadable or non-boolean answers fail closed, only declared 404 not-found passes, and all four isolated protections hold', async () => {
+  const { createHttpFirmwareGuard } = await import(pathToFileURL(path.join(MCP_DIR, 'src/firmware-guard.js')).href);
+  const LIST_ADDR = `39999:${'d'.repeat(64)}:installed-firmware`;
+  const OWN_ADDR = `39999:${'d'.repeat(64)}:own-item-1`;
+
+  const describeNodeOp = {
+    group: 'graph', name: 'describe-node', kind: 'read',
+    inputs: { node: { required: true, schema: { type: 'string' } }, view: { schema: { type: 'string' } } },
+    result: { schema: { properties: { node: { properties: { firmware: { type: 'boolean' } } }, fields: {}, partOf: {} } } },
+    refusals: [
+      { code: 'bad-ref', status: 400, when: 'bad ref' },
+      { code: 'unknown-ref', status: 404, when: 'unknown ref' },
+      { code: 'unknown-node', status: 404, when: 'unknown node' },
+      { code: 'ambiguous-ref', status: 409, when: 'ambiguous' },
+    ],
+  };
+  const describeConceptOp = {
+    group: 'graph', name: 'describe-concept', kind: 'read',
+    inputs: { concept: { required: true, schema: { type: 'string' } } },
+    result: { schema: { properties: { concept: {}, firmware: { type: 'boolean' } } } },
+    refusals: [
+      { code: 'bad-ref', status: 400, when: 'bad ref' },
+      { code: 'unknown-ref', status: 404, when: 'unknown ref' },
+      { code: 'unknown-concept', status: 404, when: 'unknown concept' },
+      { code: 'not-a-concept', status: 409, when: 'not a concept' },
+    ],
+  };
+  const fullOps = [describeNodeOp, describeConceptOp];
+
+  const makeGuard = (onRead) => createHttpFirmwareGuard({
+    client: {
+      async callOperation(op, inputs) { return onRead(op, inputs); },
+      async fetchDeploySafety() { return { status: 200, json: { success: true, firmware: { installCount: 0, installs: [] } } }; },
+    },
+  });
+
+  // 1. Fail-closed on unavailable read ops, thrown errors, bad HTTP statuses, non-JSON, missing/non-boolean firmware, missing address, 400/409/undeclared-404.
+  const noOpsGuard = makeGuard(async () => ({ status: 200, json: { success: true, data: {} } }));
+  const missingNodeOp = await noOpsGuard.checkWrite({ op: { group: 'graph', name: 'update-node' }, inputs: { node: 'n1', description: 'x' }, operations: [] });
+  assert(missingNodeOp.allow === false && missingNodeOp.code === 'firmware-check-unavailable', `missing node read op must fail closed; got ${show(missingNodeOp)}`);
+  const missingConceptOp = await noOpsGuard.checkWrite({ op: { group: 'graph', name: 'add-property' }, inputs: { concept: 'c1', name: 'a', type: 'string' }, operations: [] });
+  assert(missingConceptOp.allow === false && missingConceptOp.code === 'firmware-check-unavailable', `missing concept read op must fail closed; got ${show(missingConceptOp)}`);
+
+  const throwGuard = makeGuard(async () => { throw new Error('boom'); });
+  const thrownRes = await throwGuard.checkWrite({ op: { group: 'graph', name: 'update-node' }, inputs: { node: 'n1', description: 'x' }, operations: fullOps });
+  assert(thrownRes.allow === false && thrownRes.code === 'firmware-check-unavailable', `thrown read must fail closed; got ${show(thrownRes)}`);
+
+  const badNodeResponses = [
+    ['500 error', { status: 500, json: { success: false, error: 'err' } }],
+    ['401 error', { status: 401, json: { success: false, error: 'auth' } }],
+    ['429 error', { status: 429, json: { success: false, error: 'slow' } }],
+    ['non-JSON / null body', { status: 200, json: null }],
+    ['200 missing firmware', { status: 200, json: { success: true, data: { node: { address: OWN_ADDR, kind: 'node' }, fields: {}, partOf: [] } } }],
+    ['200 null firmware', { status: 200, json: { success: true, data: { node: { address: OWN_ADDR, kind: 'node', firmware: null }, fields: {}, partOf: [] } } }],
+    ['200 string firmware', { status: 200, json: { success: true, data: { node: { address: OWN_ADDR, kind: 'node', firmware: 'false' }, fields: {}, partOf: [] } } }],
+    ['200 missing address', { status: 200, json: { success: true, data: { node: { kind: 'node', firmware: false }, fields: {}, partOf: [] } } }],
+    ['400 bad-ref', { status: 400, json: { success: false, code: 'bad-ref' } }],
+    ['409 ambiguous-ref', { status: 409, json: { success: false, code: 'ambiguous-ref' } }],
+    ['404 undeclared code', { status: 404, json: { success: false, code: 'not-listed-here' } }],
+  ];
+  for (const [desc, resp] of badNodeResponses) {
+    const g = makeGuard(async () => resp);
+    const rUpd = await g.checkWrite({ op: { group: 'graph', name: 'update-node' }, inputs: { node: 'n1', description: 'x' }, operations: fullOps });
+    assert(rUpd.allow === false && rUpd.code === 'firmware-check-unavailable', `update-node on ${desc} must fail closed; got ${show(rUpd)}`);
+    const rSet = await g.checkWrite({ op: { group: 'graph', name: 'create-element' }, inputs: { concept: 'c1', name: 'x', set: 's1' }, operations: fullOps });
+    assert(rSet.allow === false && rSet.code === 'firmware-check-unavailable', `create-element set on ${desc} must fail closed; got ${show(rSet)}`);
+    const rRel = await g.checkWrite({ op: { group: 'graph', name: 'add-relationship' }, inputs: { from: 'a', to: 'b', type: 'T' }, operations: fullOps });
+    assert(rRel.allow === false && rRel.code === 'firmware-check-unavailable', `add-relationship on ${desc} must fail closed; got ${show(rRel)}`);
+  }
+
+  const badConceptResponses = [
+    ['500 error', { status: 500, json: { success: false } }],
+    ['200 missing firmware', { status: 200, json: { success: true, data: { concept: { key: 'x' } } } }],
+    ['200 null firmware', { status: 200, json: { success: true, data: { concept: { key: 'x' }, firmware: null } } }],
+    ['400 bad-ref', { status: 400, json: { success: false, code: 'bad-ref' } }],
+    ['409 not-a-concept', { status: 409, json: { success: false, code: 'not-a-concept' } }],
+    ['404 undeclared code', { status: 404, json: { success: false, code: 'other-404' } }],
+  ];
+  for (const [desc, resp] of badConceptResponses) {
+    const g = makeGuard(async () => resp);
+    const rAddProp = await g.checkWrite({ op: { group: 'graph', name: 'add-property' }, inputs: { concept: 'c1', name: 'p', type: 'string' }, operations: fullOps });
+    assert(rAddProp.allow === false && rAddProp.code === 'firmware-check-unavailable', `add-property on ${desc} must fail closed; got ${show(rAddProp)}`);
+  }
+
+  // Declared 404 not-found lets the write proceed so the instance gives its own refusal.
+  const notFoundNodeGuard = makeGuard(async () => ({ status: 404, json: { success: false, code: 'unknown-node' } }));
+  const nfNodeRes = await notFoundNodeGuard.checkWrite({ op: { group: 'graph', name: 'update-node' }, inputs: { node: 'missing', description: 'x' }, operations: fullOps });
+  assert(nfNodeRes.allow === true, `declared 404 unknown-node should let write reach instance; got ${show(nfNodeRes)}`);
+  const notFoundConceptGuard = makeGuard(async () => ({ status: 404, json: { success: false, code: 'unknown-concept' } }));
+  const nfConceptRes = await notFoundConceptGuard.checkWrite({ op: { group: 'graph', name: 'add-property' }, inputs: { concept: 'missing', name: 'a', type: 'string' }, operations: fullOps });
+  assert(nfConceptRes.allow === true, `declared 404 unknown-concept should let write reach instance; got ${show(nfConceptRes)}`);
+
+  // 2. Isolated protection #2: property node's own firmware flag when owning concept reports firmware: false.
+  const ownFlagOnlyGuard = makeGuard(async (op) => {
+    if (op.name === 'describe-node') {
+      return {
+        status: 200,
+        json: {
+          success: true,
+          data: {
+            node: { address: OWN_ADDR, kind: 'node', firmware: true },
+            partOf: [{ concept: 'own-concept', as: 'property' }],
+            partOfMore: false,
+            fields: {},
+          },
+        },
+      };
+    }
+    return { status: 200, json: { success: true, data: { concept: { conceptHeader: 'own-concept', key: 'ownConcept' }, firmware: false } } };
+  });
+  const propOwnFlagRes = await ownFlagOnlyGuard.checkWrite({ op: { group: 'graph', name: 'update-property' }, inputs: { property: 'fw-prop-key', description: 'x' }, operations: fullOps });
+  assert(propOwnFlagRes.allow === false && propOwnFlagRes.code === 'firmware-locked',
+    `property node's own firmware flag must refuse even when owning concept says firmware: false; got ${show(propOwnFlagRes)}`);
+
+  // 3. Isolated protection #3: partOfMore === true on a property whose listed owning concept says firmware: false.
+  const partOfMoreGuard = makeGuard(async (op) => {
+    if (op.name === 'describe-node') {
+      return {
+        status: 200,
+        json: {
+          success: true,
+          data: {
+            node: { address: OWN_ADDR, kind: 'node', firmware: false },
+            partOf: [{ concept: 'own-concept', as: 'property' }],
+            partOfMore: true,
+            fields: {},
+          },
+        },
+      };
+    }
+    return { status: 200, json: { success: true, data: { concept: { conceptHeader: 'own-concept', key: 'ownConcept' }, firmware: false } } };
+  });
+  const partOfMoreRes = await partOfMoreGuard.checkWrite({ op: { group: 'graph', name: 'update-property' }, inputs: { property: 'p-many', description: 'x' }, operations: fullOps });
+  assert(partOfMoreRes.allow === false && partOfMoreRes.code === 'firmware-locked',
+    `partOfMore=true on update-property must refuse firmware-locked; got ${show(partOfMoreRes)}`);
+
+  // 4. Isolated protection #4: firmware set-link nodes (tags nodeFrom/nodeTo/relationshipType) in BOTH update-node and add-to-concept.
+  const setLinkGuard = makeGuard(async (op) => {
+    if (op.name === 'describe-node') {
+      return {
+        status: 200,
+        json: {
+          success: true,
+          data: {
+            node: { address: OWN_ADDR, kind: 'node', firmware: true },
+            partOf: [],
+            partOfMore: false,
+            concepts: [{ tapestryKey: 'own-c', name: 'own' }],
+            conceptsMore: false,
+            fields: { keptIn: 'beside', ownSections: { ownTag: { description: 'ok' } }, letter: {} },
+            tags: [{ type: 'nodeFrom', values: ['a'] }, { type: 'nodeTo', values: ['b'] }, { type: 'relationshipType', values: ['c'] }],
+          },
+        },
+      };
+    }
+    return { status: 200, json: { success: true, data: { concept: { conceptHeader: 'own-c', key: 'ownTag' }, firmware: false } } };
+  });
+  const setLinkUpd = await setLinkGuard.checkWrite({ op: { group: 'graph', name: 'update-node' }, inputs: { node: 'sl1', concept: 'own-c', description: 'x' }, operations: fullOps });
+  assert(setLinkUpd.allow === false && setLinkUpd.code === 'firmware-locked',
+    `update-node on firmware set-link node must refuse firmware-locked; got ${show(setLinkUpd)}`);
+  const setLinkAtc = await setLinkGuard.checkWrite({ op: { group: 'graph', name: 'add-to-concept' }, inputs: { node: 'sl1', concept: 'own-c', fields: {} }, operations: fullOps });
+  assert(setLinkAtc.allow === false && setLinkAtc.code === 'firmware-locked',
+    `add-to-concept on firmware set-link node must refuse firmware-locked; got ${show(setLinkAtc)}`);
+
+  // 5. Installed-firmware list node recognized strictly by address even when firmware flag is false.
+  const listAddrGuard = makeGuard(async (op, inputs) => {
+    if (op.name === 'describe-node') {
+      const isList = inputs.node === 'list-key';
+      return {
+        status: 200,
+        json: {
+          success: true,
+          data: {
+            node: { address: isList ? LIST_ADDR : OWN_ADDR, kind: 'node', firmware: false },
+            partOf: [],
+            partOfMore: false,
+            fields: { keptIn: 'json-tag', ownSections: {}, letter: null },
+            tags: [],
+          },
+        },
+      };
+    }
+    return { status: 200, json: { success: true, data: { concept: { conceptHeader: 'own-c', key: 'ownTag' }, firmware: false } } };
+  });
+  for (const [opName, inputs] of [
+    ['update-node', { node: 'list-key', description: 'x' }],
+    ['add-to-concept', { node: 'list-key', concept: 'own-c', fields: {} }],
+    ['add-to-concept', { node: 'other-key', concept: 'own-c', set: 'list-key', fields: {} }],
+    ['add-relationship', { from: 'list-key', to: 'other-key', type: 'CITES' }],
+    ['add-relationship', { from: 'other-key', to: 'list-key', type: 'CITES' }],
+    ['create-element', { concept: 'own-c', name: 'x', set: 'list-key' }],
+    ['update-property', { property: 'list-key', description: 'x' }],
+    ['add-property', { concept: 'own-c', name: 'p', type: 'string', parent: 'list-key' }],
+  ]) {
+    const r = await listAddrGuard.checkWrite({ op: { group: 'graph', name: opName }, inputs, operations: fullOps });
+    assert(r.allow === false && r.code === 'firmware-locked',
+      `graph ${opName} targeting installed-firmware list (${show(inputs)}) with firmware=false must refuse firmware-locked; got ${show(r)}`);
+  }
+});
+
+test('FG3 (refusal audit and rate-limit bound): disallowed-input and rate-limited refusals are recorded in writes list, with rate-limited lines bounded per approval per window', async () => {
+  const fg3Inst = await startInstance('fg3', {
+    files: fixtureCatalog({
+      'graph/describe-node.js': `'use strict';
+module.exports = {
+  group: 'graph', name: 'describe-node', kind: 'read', access: 'owner-and-admins',
+  summary: 'Describe a node (fixture)', description: 'Fixture describe-node.',
+  inputs: { node: { schema: { type: 'string' }, required: true }, view: { schema: { type: 'string' } } },
+  result: { schema: { type: 'object', properties: { node: { type: 'object', properties: { firmware: { type: 'boolean' } } }, fields: { type: 'object' }, partOf: { type: 'array' } } } },
+  refusals: [],
+  async run(inputs) {
+    return { node: { tapestryKey: inputs.node, name: inputs.node, address: null, kind: 'node', firmware: false }, fields: { keptIn: 'json-tag', ownSections: {}, letter: null }, tags: [], concepts: [], conceptsMore: false, partOf: [], partOfMore: false };
+  },
+};`,
+      'graph/describe-concept.js': `'use strict';
+module.exports = {
+  group: 'graph', name: 'describe-concept', kind: 'read', access: 'owner-and-admins',
+  summary: 'Describe a concept (fixture)', description: 'Fixture describe-concept.',
+  inputs: { concept: { schema: { type: 'string' }, required: true } },
+  result: { schema: { type: 'object', properties: { concept: { type: 'object' }, firmware: { type: 'boolean' } } } },
+  refusals: [],
+  async run(inputs) { return { concept: { conceptHeader: inputs.concept, key: 'fixture' }, firmware: false }; },
+};`,
+    }),
+  });
+  const storePath = path.join(tmp('tapestry-mcp-fg3-store-'), 'mcp-oauth.json');
+  const mcp = await startMcpHttp(baseEnv({
+    TAPESTRY_INSTANCE: fg3Inst.url,
+    TAPESTRY_MCP_OAUTH_STORE: storePath,
+    TAPESTRY_MCP_WRITES: 'phase-2',
+    TAPESTRY_MCP_HTTP_PHASE_2: 'on',
+    TAPESTRY_MCP_WRITE_RATE_LIMIT: '2',
+  }));
+  try {
+    const pair = await pairBrowser(mcp);
+    const reg = await registerClient(mcp.origin, { client_name: 'Audit Refusal Bot' });
+    const grant = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: reg.data.client_id,
+      scope: 'mcp mcp:write:phase-1 mcp:write:phase-2 offline_access',
+      pairCookie: pair.cookie,
+      approvedWrites: 'phase-2',
+    });
+    const call = async (name, args, id) => parseToolResult((await mcpRpc(mcp, grant.tokens.access_token, 'tools/call', { name, arguments: args }, id)).rpc);
+
+    // 1. One disallowed-input refusal each for tolerate, acceptBreaking, and ruling -> zero POSTs sent, all 3 recorded.
+    const markDis = fg3Inst.mark();
+    const rTol = await call('graph_update_node', { node: 'n1', tolerate: true }, 1);
+    const rAb = await call('graph_update_node', { node: 'n1', acceptBreaking: true }, 2);
+    const rRul = await call('graph_create_element', { concept: 'c1', name: 'E1', ruling: 'x' }, 3);
+    for (const [k, r] of [['tolerate', rTol], ['acceptBreaking', rAb], ['ruling', rRul]]) {
+      assert(r.isError && r.json.code === 'input-not-allowed', `${k} must fail input-not-allowed; got ${show(r)}`);
+    }
+    assert(fg3Inst.since(markDis).filter((q) => q.method === 'POST' && q.path.startsWith('/api/tapestry/')).length === 0,
+      'disallowed inputs must send zero POSTs');
+
+    // 2. Two allowed writes, then five writes past the rate limit -> all 5 refused rate-limited, zero POSTs for the 5,
+    // and the write record holds exactly 1 rate-limited line for this approval in the window (bounded per ADR 0007).
+    assert(!(await call('graph_create_element', { concept: 'c1', name: 'Ok1' }, 4)).isError, 'allowed #1');
+    assert(!(await call('graph_create_element', { concept: 'c1', name: 'Ok2' }, 5)).isError, 'allowed #2');
+    const markLim = fg3Inst.mark();
+    for (let i = 0; i < 5; i += 1) {
+      const lim = await call('graph_create_element', { concept: 'c1', name: `Over${i}` }, 10 + i);
+      assert(lim.isError && lim.json.code === 'rate-limited', `over-limit #${i} must fail rate-limited; got ${show(lim)}`);
+    }
+    assert(fg3Inst.since(markLim).filter((q) => q.method === 'POST' && q.path.startsWith('/api/tapestry/')).length === 0,
+      'rate-limited calls must send zero POSTs');
+
+    const cliJson = await runWritesCli(['list', '--json'], { TAPESTRY_MCP_OAUTH_STORE: storePath });
+    assert(cliJson.code === 0, `writes list --json failed: ${show(cliJson)}`);
+    const doc = JSON.parse(cliJson.out);
+    const disallowedRecs = doc.writes.filter((w) => w.errorCode === 'input-not-allowed');
+    const rateLimitedRecs = doc.writes.filter((w) => w.errorCode === 'rate-limited');
+    assert(disallowedRecs.length === 3, `expected 3 input-not-allowed records (tolerate, acceptBreaking, ruling); got ${show(disallowedRecs)}`);
+    assert(rateLimitedRecs.length === 1, `expected exactly 1 bounded rate-limited record per window (not 5); got ${show(rateLimitedRecs)}`);
+    for (const rec of [...disallowedRecs, ...rateLimitedRecs]) {
+      assert(rec.grantId && rec.grantId.startsWith('grant_') && rec.clientId === reg.data.client_id
+        && rec.clientName === 'Audit Refusal Bot' && typeof rec.at === 'string' && !Number.isNaN(Date.parse(rec.at))
+        && rec.outcome === 'refused' && rec.ok === false,
+      `refusal record missing attribution fields: ${show(rec)}`);
+    }
+
+    const cliText = await runWritesCli(['list'], { TAPESTRY_MCP_OAUTH_STORE: storePath });
+    assert(cliText.code === 0 && cliText.out.includes('input-not-allowed') && cliText.out.includes('rate-limited'),
+      `human writes list must display input-not-allowed and rate-limited codes; got ${show(cliText.out)}`);
+    assert(cliText.out.trim().split(NL).length === 6,
+      `expected 6 lines (3 disallowed + 2 allowed + 1 bounded rate-limited); got ${show(cliText.out)}`);
+  } finally {
+    await mcp.close();
+    try { fg3Inst.child.kill('SIGTERM'); } catch { /* gone */ }
+  }
+});
+
+test('FG4 (install-in-progress lock): all seven HTTP writes are refused while firmware is installing or install state is unreadable, and the install read runs last', async () => {
+  let deployMode = 'idle';
+  const reqLog = [];
+  const opsList = [
+    {
+      group: 'graph', name: 'describe-node', kind: 'read', access: 'owner-and-admins',
+      method: 'GET', route: '/api/tapestry/graph/describe-node',
+      summary: 'Describe node', description: 'Describe node',
+      inputs: { node: { schema: { type: 'string' }, required: true }, view: { schema: { type: 'string' } } },
+      result: { schema: { type: 'object', properties: { node: { type: 'object', properties: { firmware: { type: 'boolean' } } }, fields: { type: 'object' }, partOf: { type: 'array' } } } },
+      refusals: [{ code: 'unknown-node', status: 404, when: 'missing' }],
+    },
+    {
+      group: 'graph', name: 'describe-concept', kind: 'read', access: 'owner-and-admins',
+      method: 'GET', route: '/api/tapestry/graph/describe-concept',
+      summary: 'Describe concept', description: 'Describe concept',
+      inputs: { concept: { schema: { type: 'string' }, required: true } },
+      result: { schema: { type: 'object', properties: { concept: { type: 'object' }, firmware: { type: 'boolean' } } } },
+      refusals: [{ code: 'unknown-concept', status: 404, when: 'missing' }],
+    },
+    {
+      group: 'graph', name: 'create-concept', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/create-concept', summary: 'Create concept', description: 'Create concept',
+      inputs: { name: { schema: { type: 'string' }, required: true } },
+    },
+    {
+      group: 'graph', name: 'create-element', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/create-element', summary: 'Create element', description: 'Create element',
+      inputs: { concept: { schema: { type: 'string' }, required: true }, name: { schema: { type: 'string' }, required: true }, set: { schema: { type: 'string' } } },
+    },
+    {
+      group: 'graph', name: 'add-relationship', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/add-relationship', summary: 'Add relationship', description: 'Add relationship',
+      inputs: { from: { schema: { type: 'string' }, required: true }, to: { schema: { type: 'string' }, required: true }, type: { schema: { type: 'string' }, required: true } },
+    },
+    {
+      group: 'graph', name: 'update-node', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/update-node', summary: 'Update node', description: 'Update node',
+      inputs: { node: { schema: { type: 'string' }, required: true }, description: { schema: { type: 'string' } } },
+    },
+    {
+      group: 'graph', name: 'add-to-concept', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/add-to-concept', summary: 'Add to concept', description: 'Add to concept',
+      inputs: { node: { schema: { type: 'string' }, required: true }, concept: { schema: { type: 'string' }, required: true } },
+    },
+    {
+      group: 'graph', name: 'add-property', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/add-property', summary: 'Add property', description: 'Add property',
+      inputs: { concept: { schema: { type: 'string' }, required: true }, name: { schema: { type: 'string' }, required: true }, type: { schema: { type: 'string' }, required: true } },
+    },
+    {
+      group: 'graph', name: 'update-property', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/update-property', summary: 'Update property', description: 'Update property',
+      inputs: { property: { schema: { type: 'string' }, required: true }, description: { schema: { type: 'string' } } },
+    },
+  ];
+  const mockInst = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; });
+    req.on('end', () => {
+      const u = new URL(req.url, 'http://127.0.0.1');
+      reqLog.push({ method: req.method, path: u.pathname });
+      if (u.pathname === '/api/auth/verify-user') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=fg4-p; Path=/' });
+        res.end(JSON.stringify({ authorized: true, challenge: 'fg4-ch' }));
+        return;
+      }
+      if (u.pathname === '/api/auth/login-user') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=fg4-s; Path=/' });
+        res.end(JSON.stringify({ success: true }));
+        return;
+      }
+      if (u.pathname === '/api/tapestry/operations') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, data: { caller: { role: 'admin', pubkey: ADMIN.pubkey }, operations: opsList } }));
+        return;
+      }
+      if (u.pathname === '/api/deploy-safety/status') {
+        if (deployMode === 'idle') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: true, safeToDeploy: true, verdict: 'safe', reasons: [], firmware: { installCount: 0, installs: [] } }));
+          return;
+        }
+        if (deployMode === 'installing') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            success: true, safeToDeploy: false, verdict: 'unsafe', reasons: ['FIRMWARE_INSTALL_RUNNING'],
+            firmware: { installCount: 1, installs: [{ install: 'seed-firmware', startedAt: '2026-12-22T12:00:00.000Z' }] },
+          }));
+          return;
+        }
+        if (deployMode === 'status-500') {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'down' }));
+          return;
+        }
+        if (deployMode === 'non-json') {
+          res.writeHead(200, { 'Content-Type': 'text/plain' });
+          res.end('not json');
+          return;
+        }
+        if (deployMode === 'missing-firmware') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: true, safeToDeploy: true }));
+          return;
+        }
+        if (deployMode === 'bad-count') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: true, firmware: { installCount: '0' } }));
+          return;
+        }
+      }
+      if (u.pathname === '/api/tapestry/graph/describe-node') {
+        const nodeKey = u.searchParams.get('node') || '';
+        const isFw = nodeKey === 'fw-node';
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          success: true,
+          data: {
+            node: { tapestryKey: nodeKey, name: nodeKey, address: `39999:${'d'.repeat(64)}:${nodeKey}`, kind: 'node', firmware: isFw },
+            fields: { keptIn: isFw ? 'beside' : 'json-tag', ownSections: {}, letter: isFw ? {} : null },
+            tags: [], concepts: [], conceptsMore: false, partOf: [], partOfMore: false,
+          },
+        }));
+        return;
+      }
+      if (u.pathname === '/api/tapestry/graph/describe-concept') {
+        const cKey = u.searchParams.get('concept') || '';
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          success: true,
+          data: { concept: { conceptHeader: cKey, key: 'ownConcept' }, firmware: false },
+        }));
+        return;
+      }
+      if (req.method === 'POST' && u.pathname.startsWith('/api/tapestry/graph/')) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, data: { outcome: 'ok', change: { id: `chg-${reqLog.length}`, at: '2026-12-22T12:00:00.000Z' } } }));
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'not_found' }));
+    });
+  });
+  await new Promise((r) => mockInst.listen(0, '127.0.0.1', r));
+  const instUrl = `http://127.0.0.1:${mockInst.address().port}`;
+  const storePath = path.join(tmp('tapestry-mcp-fg4-store-'), 'mcp-oauth.json');
+  let mcp = null;
+  try {
+    mcp = await startMcpHttp({
+      TAPESTRY_INSTANCE: instUrl,
+      TAPESTRY_HOME: newHome(),
+      TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+      TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+      TAPESTRY_MCP_OAUTH_STORE: storePath,
+      TAPESTRY_MCP_WRITES: 'phase-2',
+      TAPESTRY_MCP_HTTP_PHASE_2: 'on',
+      TAPESTRY_MCP_WRITE_RATE_LIMIT: '100',
+    });
+    const pair = await pairBrowser(mcp);
+    const reg = await registerClient(mcp.origin, { client_name: 'Install Check Bot' });
+    const grant = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: reg.data.client_id,
+      scope: 'mcp mcp:write:phase-1 mcp:write:phase-2 offline_access',
+      pairCookie: pair.cookie,
+      approvedWrites: 'phase-2',
+    });
+    const call = async (name, args, id) => parseToolResult((await mcpRpc(mcp, grant.tokens.access_token, 'tools/call', { name, arguments: args }, id)).rpc);
+
+    const sevenWrites = [
+      ['graph_create_concept', { name: 'note' }],
+      ['graph_create_element', { concept: 'own-c', name: 'item' }],
+      ['graph_add_relationship', { from: 'own-a', to: 'own-b', type: 'CITES' }],
+      ['graph_update_node', { node: 'own-a', description: 'hi' }],
+      ['graph_add_to_concept', { node: 'own-a', concept: 'own-c' }],
+      ['graph_add_property', { concept: 'own-c', name: 'f', type: 'string' }],
+      ['graph_update_property', { property: 'own-p', description: 'hi' }],
+    ];
+
+    // 1. While firmware is installing: every one of the 7 HTTP writes is refused with firmware-install-running,
+    // a plain sentence saying firmware is being installed and to try again in a moment, zero POSTs, all recorded.
+    deployMode = 'installing';
+    const markInst = reqLog.length;
+    let seq = 1;
+    for (const [tool, args] of sevenWrites) {
+      const r = await call(tool, args, seq++);
+      assert(r.isError && r.json && r.json.code === 'firmware-install-running'
+        && /firmware is being installed/i.test(r.json.error || '') && /try again/i.test(r.json.error || ''),
+      `${tool} while installing must fail firmware-install-running with plain sentence; got ${show(r)}`);
+    }
+    const instSlice = reqLog.slice(markInst);
+    assert(instSlice.filter((q) => q.method === 'POST' && q.path.startsWith('/api/tapestry/graph/')).length === 0,
+      `writes while installing must send zero POSTs; got ${show(instSlice)}`);
+    const auditDoc = JSON.parse((await runWritesCli(['list', '--json'], { TAPESTRY_MCP_OAUTH_STORE: storePath })).out);
+    assert(auditDoc.writes.filter((w) => w.errorCode === 'firmware-install-running' && w.outcome === 'refused').length === 7,
+      `all 7 install-running refusals must appear in writes list; got ${show(auditDoc.writes)}`);
+
+    // 2. Unreadable install states fail closed (firmware-check-unavailable), zero POSTs sent.
+    for (const badMode of ['status-500', 'non-json', 'missing-firmware', 'bad-count']) {
+      deployMode = badMode;
+      const m = reqLog.length;
+      const r = await call('graph_create_concept', { name: 'bad-state' }, seq++);
+      assert(r.isError && r.json && r.json.code === 'firmware-check-unavailable',
+        `deploy-safety ${badMode} must fail closed firmware-check-unavailable; got ${show(r)}`);
+      assert(reqLog.slice(m).filter((q) => q.method === 'POST' && q.path.startsWith('/api/tapestry/graph/')).length === 0,
+        `unreadable install state ${badMode} must send zero POSTs`);
+    }
+
+    // 3. Ordering: deploy-safety check runs LAST (strictly after describe-node), and a firmware-locked target refuses before deploy-safety.
+    deployMode = 'installing';
+    const markOrder1 = reqLog.length;
+    const updWhileInstalling = await call('graph_update_node', { node: 'own-a', description: 'order' }, seq++);
+    assert(updWhileInstalling.isError && updWhileInstalling.json.code === 'firmware-install-running', 'expected firmware-install-running');
+    const order1 = reqLog.slice(markOrder1).filter((q) => q.path === '/api/tapestry/graph/describe-node' || q.path === '/api/deploy-safety/status').map((q) => q.path);
+    assert(show(order1) === show(['/api/tapestry/graph/describe-node', '/api/deploy-safety/status']),
+      `install check must run after describe-node; got order ${show(order1)}`);
+
+    const markFwEarly = reqLog.length;
+    const fwEarly = await call('graph_update_node', { node: 'fw-node', description: 'x' }, seq++);
+    assert(fwEarly.isError && fwEarly.json.code === 'firmware-locked', `firmware node must refuse firmware-locked before install check; got ${show(fwEarly)}`);
+    const earlySlice = reqLog.slice(markFwEarly);
+    assert(!earlySlice.some((q) => q.path === '/api/deploy-safety/status'),
+      `firmware-locked refusal should happen before deploy-safety check; got ${show(earlySlice)}`);
+
+    // 4. With no install running (idle): all 7 writes succeed, and describe-node still precedes deploy-safety before the POST.
+    deployMode = 'idle';
+    const markIdleOrder = reqLog.length;
+    const idleUpd = await call('graph_update_node', { node: 'own-a', description: 'idle' }, seq++);
+    assert(!idleUpd.isError, `idle update-node must succeed; got ${show(idleUpd)}`);
+    const idleOrder = reqLog.slice(markIdleOrder)
+      .filter((q) => q.path === '/api/tapestry/graph/describe-node' || q.path === '/api/deploy-safety/status' || q.path === '/api/tapestry/graph/update-node')
+      .map((q) => q.path);
+    assert(show(idleOrder) === show(['/api/tapestry/graph/describe-node', '/api/deploy-safety/status', '/api/tapestry/graph/update-node']),
+      `idle write order must be describe-node -> deploy-safety -> POST; got ${show(idleOrder)}`);
+    for (const [tool, args] of sevenWrites) {
+      const r = await call(tool, args, seq++);
+      assert(!r.isError, `${tool} while idle must succeed; got ${show(r)}`);
+    }
+  } finally {
+    if (mcp) await mcp.close();
+    await new Promise((r) => mockInst.close(r));
   }
 });
 
@@ -7107,6 +8021,11 @@ test('X1_1: writes whose connection cuts after save, times out, or whose server 
             ],
           },
         }));
+        return;
+      }
+      if (req.url === '/api/deploy-safety/status') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, safeToDeploy: true, verdict: 'safe', reasons: [], firmware: { installCount: 0, installs: [] } }));
         return;
       }
       if (req.url === '/api/tapestry/graph/create-element') {
@@ -7772,6 +8691,11 @@ test('OP1: owner page defaults off (404); when on, an unpaired owner lists paire
             ],
           },
         }));
+        return;
+      }
+      if (req.url === '/api/deploy-safety/status') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, safeToDeploy: true, verdict: 'safe', reasons: [], firmware: { installCount: 0, installs: [] } }));
         return;
       }
       if (req.url === '/api/tapestry/graph/create-element') {
