@@ -1991,7 +1991,7 @@ const baseEnv = (extra = {}) => ({
   ...extra,
 });
 
-test('C1: the consent page says what is granted (graph, read only, tool count), marks the name unverified, shows the whole redirect, escapes, and forbids framing (M2; ADR 0003 D4)', async () => {
+test('C1: the consent page says what is granted (graph, read only, tool count), marks the name unverified, shows the whole redirect, escapes, and forbids framing (ADR 0003 D4)', async () => {
   const mcp = await startMcpHttp(baseEnv());
   try {
     const pair = await pairBrowser(mcp);
@@ -2037,7 +2037,7 @@ test('C1: the consent page says what is granted (graph, read only, tool count), 
   }
 });
 
-test('C2: the approval POST is same-origin only: Origin, the per-request token in body and cookie, JSON only; deny too (H1, finding 6)', async () => {
+test('C2: the approval POST is same-origin only: Origin, the per-request token in body and cookie, JSON only; deny too', async () => {
   const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_RATE_LIMITS: 'consent=500,authorize=500' }));
   try {
     const pair = await pairBrowser(mcp);
@@ -2072,7 +2072,7 @@ test('C2: the approval POST is same-origin only: Origin, the per-request token i
   }
 });
 
-test('C3: an approval never passes as the instance\'s sign-in, and the instance\'s sign-in event never passes as an approval (H1)', async () => {
+test('C3: an approval never passes as the instance\'s sign-in, and the instance\'s sign-in event never passes as an approval', async () => {
   const mcp = await startMcpHttp(baseEnv());
   try {
     const pair = await pairBrowser(mcp);
@@ -2112,7 +2112,7 @@ test('C3: an approval never passes as the instance\'s sign-in, and the instance\
   }
 });
 
-test('C4: pending authorization requests expire and are capped (H2)', async () => {
+test('C4: pending authorization requests expire and are capped', async () => {
   const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_CHALLENGE_TTL_SEC: '1', TAPESTRY_MCP_MAX_PENDING: '3' }));
   try {
     const pair = await pairBrowser(mcp);
@@ -2135,7 +2135,7 @@ test('C4: pending authorization requests expire and are capped (H2)', async () =
   }
 });
 
-test('L1: register, authorize, consent and token are rate limited without trusting forwarded headers (H2)', async () => {
+test('L1: register, authorize, consent and token are rate limited without trusting forwarded headers', async () => {
   const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_RATE_LIMITS: 'register=3,authorize=3,consent=3,token=3' }));
   const pubOrigin = 'https://l1.example.test';
   const pubCb = 'https://claude.ai/api/mcp/auth_callback';
@@ -2186,7 +2186,7 @@ test('L1: register, authorize, consent and token are rate limited without trusti
   }
 });
 
-test('L2: every POST body is capped: 16 KiB on the OAuth routes, 1 MiB on /mcp (H2)', async () => {
+test('L2: every POST body is capped: 16 KiB on the OAuth routes, 1 MiB on /mcp', async () => {
   const mcp = await startMcpHttp(baseEnv());
   try {
     const big = (n) => 'x'.repeat(n);
@@ -2464,7 +2464,7 @@ test('L7: drainOversizedBody throws away at most 8 MiB of a body declared over t
   }
 });
 
-test('L3: registration is bounded: content type, redirect count, name length, grant and response types, fair unused eviction, and active client cap (H2; RFC 7591)', async () => {
+test('L3: registration is bounded: content type, redirect count, name length, grant and response types, fair unused eviction, and active client cap (RFC 7591)', async () => {
   const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_MAX_CLIENTS: '3', TAPESTRY_MCP_RATE_LIMITS: 'register=50,authorize=50,consent=50,token=50' }));
   try {
     const ct = await fetch(`${mcp.origin}/oauth/register`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ redirect_uris: ['http://127.0.0.1:43210/callback'] }) });
@@ -2499,7 +2499,7 @@ test('L3: registration is bounded: content type, redirect count, name length, gr
   }
 });
 
-test('W1: on a public URL the server will not start without an exact redirect allowlist, and refuses bad entries (ruling 2)', async () => {
+test('W1: on a public URL the server will not start without an exact redirect allowlist, and refuses bad entries', async () => {
   const base = { TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: OWNER_KEY_FILE, TAPESTRY_MCP_PUBLIC_URL: 'https://mcp.example.test' };
   const cases = [
     ['no allowlist', {}, /requires TAPESTRY_MCP_ALLOWED_REDIRECT_URIS/],
@@ -2515,7 +2515,7 @@ test('W1: on a public URL the server will not start without an exact redirect al
   await started.close();
 });
 
-test('W2: with an allowlist, registration and metadata documents outside it are refused; loopback any-port only when listed (ruling 2; RFC 8252)', async () => {
+test('W2: with an allowlist, registration and metadata documents outside it are refused; loopback any-port only when listed (RFC 8252)', async () => {
   const cimd = await startCimdServer(TLS, 'http://127.0.0.1:43212/callback');
   const listed = 'https://claude.ai/api/mcp/auth_callback,http://127.0.0.1:43210/callback';
   const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: listed, TAPESTRY_MCP_ALLOW_LOOPBACK_CLIENT_METADATA: '1', NODE_EXTRA_CA_CERTS: TLS.certPath }));
@@ -2826,7 +2826,7 @@ test('T2: refresh tokens expire, stay with their client and resource, may narrow
   }
 });
 
-test('T3: authorize refuses on a page, never by redirect: response_type, scope, resource; and the allowlist of keys is re-checked on every token (M4, gates R3, R6)', async () => {
+test('T3: authorize refuses on a page, never by redirect: response_type, scope, resource; and the allowlist of keys is re-checked on every token', async () => {
   const mcp = await startMcpHttp(baseEnv());
   try {
     const pair = await pairBrowser(mcp);
@@ -2870,7 +2870,7 @@ test('T3: authorize refuses on a page, never by redirect: response_type, scope, 
   }
 });
 
-test('O1: /mcp refuses a request whose Origin is not this server, and accepts its own or none (MCP transport rule; finding 4)', async () => {
+test('O1: /mcp refuses a request whose Origin is not this server, and accepts its own or none (MCP transport rule)', async () => {
   const mcp = await startMcpHttp(baseEnv());
   try {
     const pair = await pairBrowser(mcp);
@@ -2964,7 +2964,7 @@ test('U1: the token service refuses a token whose grant is gone or revoked, expi
   }
 });
 
-test('L4: grants are capped; past the cap a new sign-in gets 503 naming the revoke command (H2)', async () => {
+test('L4: grants are capped; past the cap a new sign-in gets 503 naming the revoke command', async () => {
   const mcp = await startMcpHttp(baseEnv({ TAPESTRY_MCP_MAX_GRANTS: '1' }));
   try {
     const pair = await pairBrowser(mcp);
@@ -2980,7 +2980,7 @@ test('L4: grants are capped; past the cap a new sign-in gets 503 naming the revo
   }
 });
 
-test('W3: a redirect taken off the allowlist stops working for clients registered before, after a restart on the same store (ruling 2)', async () => {
+test('W3: a redirect taken off the allowlist stops working for clients registered before, after a restart on the same store', async () => {
   const home = newHome();
   const store = path.join(tmp('tapestry-mcp-http-wl-'), 'mcp-oauth.json');
   const first = await startMcpHttp(baseEnv({ TAPESTRY_HOME: home, TAPESTRY_MCP_OAUTH_STORE: store, TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'http://127.0.0.1:43210/callback' }));
@@ -5824,6 +5824,106 @@ test('HW7: every human-facing approval and pairing screen and error message (HTM
       const psPost1Json = await psPost1.json().catch(() => ({}));
       assert(psPost1.status === 429, `pair/start POST after exhausted bucket expected 429; got ${psPost1.status}`);
       checkScreen('pair start POST 429 JSON', psPost1Json.error_description || '');
+
+      // 6. Pending pairing-request cap 503 HTML ("Too many pairing requests are waiting on this server")
+      const pendingLinks = [];
+      for (let i = 0; i < 3; i += 1) {
+        const resCli = await runPair(['--json'], { TAPESTRY_MCP_OAUTH_STORE: on.storePath, TAPESTRY_HOME: on.home });
+        assert(resCli.code === 0, `issue pending-cap link ${i} failed: ${show(resCli)}`);
+        pendingLinks.push(JSON.parse(resCli.out));
+      }
+      assert((await openPairPage(pendingLinks[0].url)).status === 200, 'first pending pair page opens');
+      assert((await openPairPage(pendingLinks[1].url)).status === 200, 'second pending pair page opens');
+      const pairCapRes = await fetch(pendingLinks[2].url);
+      assert(pairCapRes.status === 503, `third pending pair page expected 503; got ${pairCapRes.status}`);
+      const pairCapText = visibleText(await pairCapRes.text());
+      assert(/Too many pairing requests/i.test(pairCapText), `expected pending pair cap message; got ${pairCapText}`);
+      checkScreen('pair pending cap 503 HTML', pairCapText);
+
+      // 7. Wrong pairing-code attempt limit 429 JSON ("Too many incorrect pairing codes")
+      const badCodeLinkCli = await runPair(['--json'], { TAPESTRY_MCP_OAUTH_STORE: off.storePath, TAPESTRY_HOME: off.home });
+      assert(badCodeLinkCli.code === 0, `issue wrong-code link failed: ${show(badCodeLinkCli)}`);
+      const badCodeLink = JSON.parse(badCodeLinkCli.out);
+      let codeLimitJson = null;
+      let codeLimitStatus = 0;
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        const pPage = await openPairPage(badCodeLink.url);
+        assert(pPage.status === 200, `wrong-code attempt ${attempt} page expected 200; got ${pPage.status}`);
+        const bodyStr = JSON.stringify({ ...pPage.data.body, pairing_code: 'ZZZZ-ZZZZ' });
+        const ev = signApproval(OWNER, { url: pPage.data.url, body: bodyStr, content: pPage.data.content });
+        const res = await fetch(`${off.origin}/oauth/pair`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            Origin: off.origin,
+            Cookie: pPage.cookie,
+            Authorization: nostrAuth(ev),
+          },
+          body: bodyStr,
+        });
+        codeLimitStatus = res.status;
+        codeLimitJson = await res.json().catch(() => ({}));
+      }
+      assert(codeLimitStatus === 429 && /Too many incorrect pairing codes/i.test(codeLimitJson.error_description || ''),
+        `sixth wrong pairing code must hit 429 too many incorrect codes; got ${codeLimitStatus} ${show(codeLimitJson)}`);
+      checkScreen('pair wrong code 429 JSON', codeLimitJson.error_description || '');
+
+      // 8. Paired-browser authorize GET 429 HTML (owner lane in router.js)
+      const pairedLimSrv = await startMcpHttp(baseEnv({
+        TAPESTRY_MCP_RATE_LIMITS: 'pair=20,pair_start=20,owner=10,register=10,authorize=1,consent=10,token=10,revoke=10',
+      }));
+      try {
+        const pairedB = await pairBrowser(pairedLimSrv);
+        const pairedReg = await registerClient(pairedLimSrv.origin, { client_name: 'Paired Limit Bot' });
+        const pairedAuthUrl = authorizeUrl(pairedLimSrv.origin, { clientId: pairedReg.data.client_id });
+        const pa1 = await fetch(pairedAuthUrl, { headers: { Cookie: pairedB.cookie } });
+        assert(pa1.status === 200, `first paired authorize GET expected 200; got ${pa1.status}`);
+        const pa2 = await fetch(pairedAuthUrl, { headers: { Cookie: pairedB.cookie } });
+        assert(pa2.status === 429, `second paired authorize GET expected 429; got ${pa2.status}`);
+        checkScreen('paired authorize GET 429 HTML', visibleText(await pa2.text()));
+      } finally {
+        await pairedLimSrv.close();
+      }
+
+      // 9. Consent POST race-consumed pending request (consent.js takePending returns null after getPending succeeded)
+      const { createConsentManager } = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/consent.js')).href);
+      const raceEntry = {
+        requestId: 'req_race_1',
+        pairingId: 'browser_race_1',
+        csrf: 'csrf_race_1',
+        challenge: 'ch_race_1',
+        clientId: 'client_race',
+        redirectUri: 'https://client.example/cb',
+        scope: 'mcp',
+        resource: 'https://mcp.example/mcp',
+        offeredWrites: 'off',
+        content: 'Allow test assistant to read',
+        contentByMode: { off: 'Allow test assistant to read' },
+      };
+      const raceConsent = createConsentManager({
+        store: {
+          async getPending(id) { return id === raceEntry.requestId ? raceEntry : null; },
+          async takePending() { return null; },
+        },
+        allowedPubkeys: new Set([OWNER.pubkey]),
+        issuer: 'https://mcp.example',
+      });
+      const raceReq = new Request('https://mcp.example/oauth/authorize', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://mcp.example',
+          Cookie: `__Host-tapestry_mcp_consent_${raceEntry.requestId.slice(0, 16)}=${raceEntry.csrf}`,
+        },
+      });
+      const raceRes = await raceConsent.takeForDecision(
+        raceReq,
+        { request_id: raceEntry.requestId, csrf: raceEntry.csrf },
+        { id: raceEntry.pairingId },
+      );
+      assert(raceRes.ok === false && raceRes.status === 400 && /unknown, expired or already used/i.test(raceRes.description || ''),
+        `race-consumed consent POST must fail 400; got ${show(raceRes)}`);
+      checkScreen('consent race-consumed JSON error', raceRes.description || '');
     } finally {
       await expSrv.close();
       await limSrv.close();
@@ -7120,6 +7220,7 @@ test('FG1 (firmware guard coverage): every HTTP phase write has a rule in the gu
     getAuth: () => auth,
     requireAuth: true,
     firmwareGuard: createHttpFirmwareGuard({ client: factoryClient }),
+    verifyWriteCallerRole: async () => ({ ok: true, role: 'admin' }),
   });
   const mcpHandler = createMcpHandler(buildServer);
   try {
@@ -7794,6 +7895,7 @@ module.exports = {
       requireAuth: true,
       writeAudit: memAudit,
       writeLimiter: { take: () => ({ ok: false, retryAfterSec: 60 }) },
+      verifyWriteCallerRole: async () => ({ ok: true, role: 'admin' }),
     });
     const capHandler = createMcpHandler(capFactory);
     const callForGrant = async (grantId, args) => {
@@ -8216,6 +8318,7 @@ test('FG5 (HTTP write input type validation): every input of all seven writes re
           return { allow: true };
         },
       },
+      verifyWriteCallerRole: async () => ({ ok: true, role: 'admin' }),
     });
     const untypedHandler = createMcpHandler(untypedFactory);
     const callUntyped = async (args) => {
@@ -8718,7 +8821,13 @@ test('WP2: TAPESTRY_MCP_WEB_PAIRING=on scans every pairing and owner page, promp
             caller: { role: 'admin', pubkey: ADMIN.pubkey },
             operations: [
               { group: 'graph', name: 'read-thing', kind: 'read', access: 'owner-and-admins', method: 'GET', route: '/api/tapestry/graph/read-thing', summary: 'Read', description: 'Read', inputs: {} },
-              { group: 'graph', name: 'create-element', kind: 'write', access: 'owner-and-admins', method: 'POST', route: '/api/tapestry/graph/create-element', summary: 'Create', description: 'Create', inputs: { name: { schema: { type: 'string' }, required: true } } },
+              {
+                group: 'graph', name: 'create-element', kind: 'write', access: 'owner-and-admins',
+                method: 'POST', route: '/api/tapestry/graph/create-element', summary: 'Create', description: 'Create',
+                inputs: { name: { schema: { type: 'string' }, required: true } },
+                refusals: ['unknown-concept', 'reserved-key', 'made-elsewhere', 'no-superset', 'custom-key-code']
+                  .map((code) => ({ status: 400, code, when: code })),
+              },
             ],
           },
         }));
@@ -9023,10 +9132,11 @@ test('WP2: TAPESTRY_MCP_WEB_PAIRING=on scans every pairing and owner page, promp
     const unkFailedPlain = formatWriteOutcomePlain({ ok: false, outcome: 'unexpected-raw-outcome', changeId: null });
     assert(unkFailedPlain.isUnknown === true && unkFailedPlain.changeNote === 'change not known' && !/no change\b/i.test(unkFailedPlain.changeNote),
       `unknown failed outcome must report change not known; got ${show(unkFailedPlain)}`);
-    // Verify stored values stayed raw (phase-1, graph create-element, ISO timestamps)
+    // Verify stored values stayed raw (phase-1, graph create-element, declared refusal code, and unknown for 500)
     assert(ownerViewRes.json.approvals[0].writes === 'phase-1', 'stored approval writes level must stay phase-1');
-    assert(ownerViewRes.json.writes.entries.some((w) => w.operation === 'graph create-element' && w.errorCode === 'http-500'),
-      `stored write audit entries must keep raw operation and errorCode; got ${show(ownerViewRes.json.writes.entries)}`);
+    assert(ownerViewRes.json.writes.entries.some((w) => w.operation === 'graph create-element' && w.errorCode === 'unknown-concept')
+      && ownerViewRes.json.writes.entries.some((w) => w.operation === 'graph create-element' && w.outcome === 'unknown' && w.errorCode === 'outcome-unknown'),
+      `stored write audit entries must keep raw operation, declared refusal code, and unknown for 500; got ${show(ownerViewRes.json.writes.entries)}`);
 
     // Scan "browser not found", "access not found", "Too many confirmed views", and unreadable write record notice!
     const { createOwnerPageService } = await import('../clients/mcp/src/oauth/owner-page.js');
@@ -9340,6 +9450,7 @@ test('HW8: writes distinguish not-sent, refused, and unknown outcomes, hide mach
   const savedOnBrain = [];
   const openSockets = new Set();
   let mockClosed = false;
+  let dropAfterRoleArmed = false;
   const mockInst = http.createServer((req, res) => {
     if (!openSockets.has(req.socket)) {
       openSockets.add(req.socket);
@@ -9354,17 +9465,22 @@ test('HW8: writes distinguish not-sent, refused, and unknown outcomes, hide mach
           res.end(JSON.stringify({ authorized: false, error: 'key not allowed' }));
           return;
         }
-        res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=x1-pending; Path=/' });
-        res.end(JSON.stringify({ authorized: true, challenge: 'x1-ch' }));
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw8-pending; Path=/' });
+        res.end(JSON.stringify({ authorized: true, challenge: 'hw8-ch' }));
         return;
       }
       if (req.url === '/api/auth/login-user') {
-        res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=x1-sid; Path=/' });
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw8-sid; Path=/' });
         res.end(JSON.stringify({ success: true }));
         return;
       }
       if (req.url === '/api/tapestry/operations') {
-        res.writeHead(200, { 'Content-Type': 'application/json' });
+        const closeNow = mode === 'drop-after-safety' && dropAfterRoleArmed && !mockClosed;
+        if (closeNow) {
+          mockClosed = true;
+          mockInst.close();
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json', ...(closeNow ? { Connection: 'close' } : {}) });
         res.end(JSON.stringify({
           success: true,
           data: {
@@ -9388,12 +9504,8 @@ test('HW8: writes distinguish not-sent, refused, and unknown outcomes, hide mach
         return;
       }
       if (req.url === '/api/deploy-safety/status') {
-        if (mode === 'drop-after-safety' && !mockClosed) {
-          mockClosed = true;
-          mockInst.close();
-          res.writeHead(200, { 'Content-Type': 'application/json', Connection: 'close' });
-          res.end(JSON.stringify({ success: true, safeToDeploy: true, verdict: 'safe', reasons: [], firmware: { installCount: 0, installs: [] } }));
-          return;
+        if (mode === 'drop-after-safety') {
+          dropAfterRoleArmed = true;
         }
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: true, safeToDeploy: true, verdict: 'safe', reasons: [], firmware: { installCount: 0, installs: [] } }));
@@ -9455,7 +9567,7 @@ test('HW8: writes distinguish not-sent, refused, and unknown outcomes, hide mach
   });
   await new Promise((r) => mockInst.listen(0, '127.0.0.1', r));
   const instUrl = `http://127.0.0.1:${mockInst.address().port}`;
-  const storePath = path.join(tmp('tapestry-mcp-x1-1-store-'), 'mcp-oauth.json');
+  const storePath = path.join(tmp('tapestry-mcp-hw8-store-'), 'mcp-oauth.json');
   const auditPath = `${storePath}.writes.jsonl`;
 
   let mcp = await startMcpHttp({
@@ -9701,7 +9813,7 @@ test('HW8: writes distinguish not-sent, refused, and unknown outcomes, hide mach
 test('HW9: ruling input is omitted and refused locally on all 7 HTTP write tools (both phases), protected concepts stay refused, and stdio keeps ruling', async () => {
   const SFF = require(path.join(ROOT, 'test/helpers/seedFirmwareFixtures.js'));
   const GF = require(path.join(ROOT, 'test/helpers/cypherGraphFake.js'));
-  const stateFile = path.join(tmp('tapestry-mcp-x1-2-graph-'), 'state.json');
+  const stateFile = path.join(tmp('tapestry-mcp-hw9-graph-'), 'state.json');
   GF.writeState(stateFile, SFF.seededState());
   const realInst = await startRealGraphInstance(OWNER, ADMIN, stateFile);
   const cliOwnerEnv = { TAPESTRY_INSTANCE: realInst.url, TAPESTRY_KEY_FILE: OWNER_KEY_FILE };
@@ -9824,7 +9936,7 @@ test('HW10: with writing on, HTTP server starts only when instance caller is an 
     const srv = http.createServer((req, res) => {
       req.resume();
       if (req.url === '/api/auth/verify-user') {
-        res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=x1-3-pending; Path=/' });
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw10-pending; Path=/' });
         res.end(JSON.stringify({ authorized: true, challenge: 'ch' }));
         return;
       }
@@ -10045,7 +10157,7 @@ test('HW10: with writing on, HTTP server starts only when instance caller is an 
 });
 
 test('HW11: caller-chosen names with newlines, CR, ANSI and bidi control chars print on one line in writes list, grants list, and pair list while --json stays raw', async () => {
-  const storePath = path.join(tmp('tapestry-mcp-x1-4-store-'), 'mcp-oauth.json');
+  const storePath = path.join(tmp('tapestry-mcp-hw11-store-'), 'mcp-oauth.json');
   const auditPath = `${storePath}.writes.jsonl`;
   const evilName = 'Alpha\n2026-12-22T00:00:00Z  grant_forged  FakeBot  graph create-element  created\r\u001b[31m\u202eTail';
   const mcp = await startMcpHttp(baseEnv({
@@ -10107,7 +10219,7 @@ test('HW11: caller-chosen names with newlines, CR, ANSI and bidi control chars p
 });
 
 test('HW12: half-written or short-written line in write audit log preserves readable entries, warns naming bad lines with exit 1, refuses short writes, and starts the next write on a fresh line', async () => {
-  const storePath = path.join(tmp('tapestry-mcp-x1-5-store-'), 'mcp-oauth.json');
+  const storePath = path.join(tmp('tapestry-mcp-hw12-store-'), 'mcp-oauth.json');
   const auditPath = `${storePath}.writes.jsonl`;
   const good1 = JSON.stringify({ at: '2026-12-22T10:00:00.000Z', grantId: 'grant_1', clientId: 'c1', clientName: 'Bot1', operation: 'graph create-element', outcome: 'created', changeId: 'chg-1', ok: true });
   const good2 = JSON.stringify({ at: '2026-12-22T10:01:00.000Z', grantId: 'grant_1', clientId: 'c1', clientName: 'Bot1', operation: 'graph create-element', outcome: 'created', changeId: 'chg-2', ok: true });
@@ -10255,7 +10367,7 @@ test('HW12: half-written or short-written line in write audit log preserves read
 test('HW13: X-Forwarded-For stops right-to-left at unreadable entries and parses ip:port; comma-only and overly wide proxy ranges stop startup', async () => {
   const limitsMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/limits.js')).href);
   const proxyCfg = { header: 'x-forwarded-for', trustedProxies: limitsMod.parseTrustedProxies('10.0.0.0/8, 127.0.0.1, ::1') };
-  const reqWith = (xff) => new Request('https://x16.example.test/oauth/register', { headers: { 'x-forwarded-for': xff } });
+  const reqWith = (xff) => new Request('https://hw13.example.test/oauth/register', { headers: { 'x-forwarded-for': xff } });
 
   // Port forms parsed properly; never yields caller-supplied 9.9.9.9
   assert(limitsMod.extractPeerKey(reqWith('9.9.9.9, 5.5.5.5:443'), '10.0.0.1', proxyCfg) === '5.5.5.5',
@@ -10279,7 +10391,7 @@ test('HW13: X-Forwarded-For stops right-to-left at unreadable entries and parses
 
   for (const badProxy of [',,,', '0.0.0.0/1,128.0.0.0/1', '::/1,8000::/1']) {
     const r = await spawnMcpExpectExit(baseEnv({
-      TAPESTRY_MCP_PUBLIC_URL: 'https://x16.example.test',
+      TAPESTRY_MCP_PUBLIC_URL: 'https://hw13.example.test',
       TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: 'https://claude.ai/api/mcp/auth_callback',
       TAPESTRY_MCP_CLIENT_IP_HEADER: 'X-Forwarded-For',
       TAPESTRY_MCP_TRUSTED_PROXY: badProxy,
@@ -10329,7 +10441,7 @@ test('HW14: write rate limit lets strictly at most N writes pass in the first 60
 
 test('HW15: existing shared folder at mode 755 stays 755 after sign-in and write with default layout, newly created folders get 700, and store and audit files stay 600', async () => {
   if (process.platform === 'win32') return;
-  const sharedDir = tmp('tapestry-mcp-x1-8-shared-');
+  const sharedDir = tmp('tapestry-mcp-hw15-shared-');
   fs.chmodSync(sharedDir, 0o755);
   const sharedStore = path.join(sharedDir, 'mcp-oauth.json');
   const sharedAudit = `${sharedStore}.writes.jsonl`; // default sibling layout (no TAPESTRY_MCP_WRITE_AUDIT_LOG override)
@@ -10390,7 +10502,7 @@ test('HW16: shared owner-view interface serves both CLI commands and in-process 
   const serverMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/server.js')).href);
   const { loadConfig } = await import(pathToFileURL(path.join(MCP_DIR, 'src/config.js')).href);
 
-  const storePath = path.join(tmp('tapestry-mcp-x1-9-store-'), 'mcp-oauth.json');
+  const storePath = path.join(tmp('tapestry-mcp-hw16-store-'), 'mcp-oauth.json');
   const auditPath = `${storePath}.writes.jsonl`;
   const mcp = await startMcpHttp(baseEnv({
     TAPESTRY_MCP_OAUTH_STORE: storePath,
@@ -10441,6 +10553,7 @@ test('HW16: shared owner-view interface serves both CLI commands and in-process 
     config: cfg,
     getAuth: () => null,
     requireAuth: true,
+    verifyWriteCallerRole: async () => ({ ok: true, role: 'admin' }),
     onWarning: () => {},
   });
   const mcpSdkServer = await import(pathToFileURL(path.join(MCP_DIR, 'node_modules/@modelcontextprotocol/server/dist/index.mjs')).href);
@@ -10507,20 +10620,25 @@ test('HW16: shared owner-view interface serves both CLI commands and in-process 
   assert(httpErr && /begin/.test(httpErr.message),
     `startHttpServer with writeAudit missing begin must stop at startup; got ${show(httpErr)}`);
 
-  // All four docs agree on what HTTP phase-2 does (refused unless TAPESTRY_MCP_HTTP_PHASE_2=on, never allowed by default),
+  // All five docs agree on what HTTP phase-2 does: EVERY sentence or table row describing HTTP phase 2 must require
+  // TAPESTRY_MCP_HTTP_PHASE_2=on (off by default / refused without it), with no negation or bypass phrasing anywhere,
   // record 0007's context names the setting too, and README notes stdio writes can also answer outcome-unknown.
   const AGREE_RE = /(?:(?:phase[- ]?2|TAPESTRY_MCP_WRITES=phase-2)[^.\n]*?(?:refused|requires|off by default)[^.\n]*?TAPESTRY_MCP_HTTP_PHASE_2=on|TAPESTRY_MCP_HTTP_PHASE_2=on[^.\n]*?(?:refused|requires|off by default|phase[- ]?2))/i;
-  const CONTRADICT_RE = /(?:(?:phase[- ]?2|TAPESTRY_MCP_WRITES=phase-2)[^.\n]*?(?:enabled by default|allowed by default|on by default|without\s+`?TAPESTRY_MCP_HTTP_PHASE_2)|TAPESTRY_MCP_HTTP_PHASE_2[^.\n]*?(?:enabled by default|on by default))/i;
+  const CONTRADICT_RE = /(?:(?:phase[- ]?2|TAPESTRY_MCP_WRITES=phase-2)[^.\n]*?(?:enabled by default|allowed by default|on by default|works\s+over\s+HTTP\s+right\s+away|right\s+away|automatically|by\s+itself)|(?:enabled|allowed|works|runs|succeeds|accepted)[^.\n]*?without\s+(?:needing\s+)?`?TAPESTRY_MCP_HTTP_PHASE_2|TAPESTRY_MCP_HTTP_PHASE_2(?:=on)?`?\s*(?:is\s+)?(?:not\s+needed|not\s+required|no\s+longer\s+needed|no\s+longer\s+required|unneeded|unnecessary|optional|enabled by default|on by default)|no\s+longer\s+requires\s+`?TAPESTRY_MCP_HTTP_PHASE_2)/i;
   for (const rel of [
     'clients/mcp/README.md',
     'engineering-team/decisions/mcp-server/0003-streamable-http-and-oauth-signin.md',
     'engineering-team/decisions/mcp-server/0006-browser-pairing-for-http-oauth-consent.md',
     'engineering-team/decisions/mcp-server/0007-http-writes-phase-1.md',
+    'engineering-team/decisions/mcp-server/0008-http-writes-phase-2-gate.md',
   ]) {
     const txt = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert(/TAPESTRY_MCP_HTTP_PHASE_2=on/.test(txt), `${rel} must mention TAPESTRY_MCP_HTTP_PHASE_2=on`);
     assert(AGREE_RE.test(txt), `${rel} must state that HTTP phase-2 is refused/requires TAPESTRY_MCP_HTTP_PHASE_2=on`);
-    assert(!CONTRADICT_RE.test(txt), `${rel} must not say HTTP phase-2 is enabled or allowed by default`);
+    // Check every line/sentence individually so a contradiction in any section cannot hide behind another matching line.
+    for (const line of txt.split('\n')) {
+      assert(!CONTRADICT_RE.test(line), `${rel} contradicts the HTTP phase-2 gate on line: ${line.trim()}`);
+    }
     if (rel.endsWith('0007-http-writes-phase-1.md')) {
       const ctx = txt.split('## Options considered')[0];
       assert(/TAPESTRY_MCP_HTTP_PHASE_2=on/.test(ctx) && /refused/i.test(ctx),
@@ -10529,6 +10647,18 @@ test('HW16: shared owner-view interface serves both CLI commands and in-process 
     if (rel === 'clients/mcp/README.md') {
       assert(/stdio[^.\n]*outcome-unknown|outcome-unknown[^.\n]*stdio/i.test(txt),
         'clients/mcp/README.md must state that writes over stdio can also answer outcome-unknown');
+      // Every section in README describing HTTP phase 2 must affirmatively state the TAPESTRY_MCP_HTTP_PHASE_2=on gate.
+      const readmeChecks = [
+        ['TAPESTRY_MCP_WRITES config row', /^\|\s*`TAPESTRY_MCP_WRITES`\s*\|.*$/m, /phase-2.*requires\s+`TAPESTRY_MCP_HTTP_PHASE_2=on`/i],
+        ['TAPESTRY_MCP_HTTP_PHASE_2 config row', /^\|\s*`TAPESTRY_MCP_HTTP_PHASE_2`\s*\|.*$/m, /off-by-default.*`off`.*`on`/i],
+        ['HTTP writes overview bullet', /^- \*\*Writes over HTTP.*$/m, /`TAPESTRY_MCP_WRITES=phase-2`\s+is\s+refused\s+over\s+HTTP\s+unless\s+`TAPESTRY_MCP_HTTP_PHASE_2=on`/i],
+        ['phase-2 (HTTP) write phases row', /^\|\s*`phase-2`\s*\(HTTP.*$/m, /requires\s+`TAPESTRY_MCP_HTTP_PHASE_2=on`/i],
+      ];
+      for (const [sectionName, lineRe, wantRe] of readmeChecks) {
+        const m = txt.match(lineRe);
+        assert(m && wantRe.test(m[0]),
+          `clients/mcp/README.md (${sectionName}) must affirmatively require TAPESTRY_MCP_HTTP_PHASE_2=on; got ${show(m && m[0])}`);
+      }
     }
   }
 });
@@ -11937,6 +12067,628 @@ test('OP5: unreadable write record does not stop the owner page, rows are distin
       `owner page unknown failed entry must show outcome unknown / change not known; got ${show(outView.data.writes.entries[6])}`);
   } finally {
     await mcp.close();
+  }
+});
+
+test('HW17: undeclared write answers (500/502/503/504/520/524/408 JSON, 200 without success: true, undeclared 4xx) are recorded and told as unknown, declared refusals stay refused, and post-send network drops are unknown while pre-send failures are not-sent', async () => {
+  const instanceMod = require(path.join(ROOT, 'clients/cli/src/instance.js'));
+  const serverMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/server.js')).href);
+  const { createMcpHandler } = await import(pathToFileURL(path.join(MCP_DIR, 'node_modules/@modelcontextprotocol/server/dist/index.mjs')).href);
+
+  // Part A: across ALL SEVEN HTTP writes, undeclared JSON responses (500 failed, 500 bare, 502, 503, 504, 520, 524, 408,
+  // undeclared 400, and 200 `{}` without `success: true`) are recorded as unknown and returned as outcome-unknown hiding
+  // internal URL and upstream body; declared refusals (503 instance-busy, 400 invalid-fields) stay refused.
+  let nextResp = { status: 200, body: { success: true, data: { outcome: 'created', change: { id: 'chg-ok', at: '2026-12-23T00:00:00.000Z' } } } };
+  const sevenOps = [
+    {
+      group: 'graph', name: 'create-concept', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/create-concept', summary: 'C', description: 'C',
+      inputs: { name: { schema: { type: 'string' }, required: true } },
+      refusals: [{ status: 400, code: 'invalid-fields', when: 'bad' }, { status: 503, code: 'instance-busy', when: 'busy' }],
+    },
+    {
+      group: 'graph', name: 'create-element', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/create-element', summary: 'C', description: 'C',
+      inputs: { concept: { schema: { type: 'string' }, required: true }, name: { schema: { type: 'string' }, required: true } },
+      refusals: [{ status: 400, code: 'invalid-fields', when: 'bad' }, { status: 503, code: 'instance-busy', when: 'busy' }],
+    },
+    {
+      group: 'graph', name: 'add-relationship', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/add-relationship', summary: 'C', description: 'C',
+      inputs: { from: { schema: { type: 'string' }, required: true }, to: { schema: { type: 'string' }, required: true }, type: { schema: { type: 'string' }, required: true } },
+      refusals: [{ status: 400, code: 'invalid-fields', when: 'bad' }, { status: 503, code: 'instance-busy', when: 'busy' }],
+    },
+    {
+      group: 'graph', name: 'update-node', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/update-node', summary: 'C', description: 'C',
+      inputs: { node: { schema: { type: 'string' }, required: true }, description: { schema: { type: 'string' } } },
+      refusals: [{ status: 400, code: 'invalid-fields', when: 'bad' }, { status: 503, code: 'instance-busy', when: 'busy' }],
+    },
+    {
+      group: 'graph', name: 'add-to-concept', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/add-to-concept', summary: 'C', description: 'C',
+      inputs: { node: { schema: { type: 'string' }, required: true }, concept: { schema: { type: 'string' }, required: true } },
+      refusals: [{ status: 400, code: 'invalid-fields', when: 'bad' }, { status: 503, code: 'instance-busy', when: 'busy' }],
+    },
+    {
+      group: 'graph', name: 'add-property', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/add-property', summary: 'C', description: 'C',
+      inputs: { concept: { schema: { type: 'string' }, required: true }, name: { schema: { type: 'string' }, required: true }, type: { schema: { type: 'string' }, required: true } },
+      refusals: [{ status: 400, code: 'invalid-fields', when: 'bad' }, { status: 503, code: 'instance-busy', when: 'busy' }],
+    },
+    {
+      group: 'graph', name: 'update-property', kind: 'write', access: 'owner-and-admins',
+      method: 'POST', route: '/api/tapestry/graph/update-property', summary: 'C', description: 'C',
+      inputs: { property: { schema: { type: 'string' }, required: true }, description: { schema: { type: 'string' } } },
+      refusals: [{ status: 400, code: 'invalid-fields', when: 'bad' }, { status: 503, code: 'instance-busy', when: 'busy' }],
+    },
+    {
+      group: 'graph', name: 'describe-node', kind: 'read', access: 'owner-and-admins',
+      method: 'GET', route: '/api/tapestry/graph/describe-node', summary: 'R', description: 'R',
+      inputs: { node: { schema: { type: 'string' }, required: true }, view: { schema: { type: 'string' } } },
+      result: { schema: { type: 'object', properties: { node: { type: 'object', properties: { firmware: { type: 'boolean' } } }, fields: { type: 'object' }, partOf: { type: 'array' } } } },
+      refusals: [{ status: 404, code: 'unknown-node', when: 'missing' }],
+    },
+    {
+      group: 'graph', name: 'describe-concept', kind: 'read', access: 'owner-and-admins',
+      method: 'GET', route: '/api/tapestry/graph/describe-concept', summary: 'R', description: 'R',
+      inputs: { concept: { schema: { type: 'string' }, required: true } },
+      result: { schema: { type: 'object', properties: { concept: { type: 'object' }, firmware: { type: 'boolean' } } } },
+      refusals: [{ status: 404, code: 'unknown-concept', when: 'missing' }],
+    },
+  ];
+  const mockSrv = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      const u = new URL(req.url, 'http://127.0.0.1');
+      if (u.pathname === '/api/auth/verify-user') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw17-p; Path=/' });
+        res.end(JSON.stringify({ authorized: true, challenge: 'hw17-ch' }));
+        return;
+      }
+      if (u.pathname === '/api/auth/login-user') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw17-s; Path=/' });
+        res.end(JSON.stringify({ success: true }));
+        return;
+      }
+      if (u.pathname === '/api/tapestry/operations') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, data: { caller: { role: 'admin', pubkey: ADMIN.pubkey }, operations: sevenOps } }));
+        return;
+      }
+      if (u.pathname === '/api/deploy-safety/status') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, safeToDeploy: true, verdict: 'safe', reasons: [], firmware: { installCount: 0, installs: [] } }));
+        return;
+      }
+      if (u.pathname === '/api/tapestry/graph/describe-node') {
+        const k = u.searchParams.get('node') || 'n';
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          success: true,
+          data: {
+            node: { tapestryKey: k, name: k, address: `39999:${'e'.repeat(64)}:${k}`, kind: 'node', firmware: false },
+            fields: { keptIn: 'json-tag', ownSections: {}, letter: null },
+            tags: [], concepts: [], conceptsMore: false, partOf: [], partOfMore: false,
+          },
+        }));
+        return;
+      }
+      if (u.pathname === '/api/tapestry/graph/describe-concept') {
+        const k = u.searchParams.get('concept') || 'c';
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, data: { concept: { conceptHeader: k, key: 'ownConcept' }, firmware: false } }));
+        return;
+      }
+      if (req.method === 'POST' && u.pathname.startsWith('/api/tapestry/graph/')) {
+        res.writeHead(nextResp.status, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(nextResp.body));
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'not_found' }));
+    });
+  });
+  await new Promise((r) => mockSrv.listen(0, '127.0.0.1', r));
+  const instUrl = `http://127.0.0.1:${mockSrv.address().port}`;
+  const storePath = path.join(tmp('tapestry-mcp-hw17-store-'), 'mcp-oauth.json');
+  const auditPath = `${storePath}.writes.jsonl`;
+  const mcp = await startMcpHttp({
+    TAPESTRY_INSTANCE: instUrl,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+    TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+    TAPESTRY_MCP_OAUTH_STORE: storePath,
+    TAPESTRY_MCP_WRITES: 'phase-2',
+    TAPESTRY_MCP_HTTP_PHASE_2: 'on',
+    TAPESTRY_MCP_WRITE_RATE_LIMIT: '100',
+  });
+  try {
+    const pair = await pairBrowser(mcp);
+    const reg = await registerClient(mcp.origin, { client_name: 'Outcome Guard Bot' });
+    const grant = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: reg.data.client_id,
+      scope: 'mcp mcp:write:phase-1 mcp:write:phase-2 offline_access',
+      pairCookie: pair.cookie,
+      approvedWrites: 'phase-2',
+    });
+    const call = async (name, args, id) => parseToolResult((await mcpRpc(mcp, grant.tokens.access_token, 'tools/call', { name, arguments: args }, id)).rpc);
+
+    const sevenCalls = [
+      ['graph_create_concept', { name: 'note' }],
+      ['graph_create_element', { concept: 'own-c', name: 'item' }],
+      ['graph_add_relationship', { from: 'own-a', to: 'own-b', type: 'CITES' }],
+      ['graph_update_node', { node: 'own-a', description: 'hi' }],
+      ['graph_add_to_concept', { node: 'own-a', concept: 'own-c' }],
+      ['graph_add_property', { concept: 'own-c', name: 'f', type: 'string' }],
+      ['graph_update_property', { property: 'own-p', description: 'hi' }],
+    ];
+
+    let seq = 1;
+    // 1. Every one of the seven writes receiving a 500 JSON `{ success: false, code: 'failed', error: ... }`
+    // must be recorded and returned as unknown (never refused, never leaking body or URL).
+    for (const [tool, args] of sevenCalls) {
+      nextResp = { status: 500, body: { success: false, code: 'failed', error: `SECRET_500_BODY_${tool}` } };
+      const r = await call(tool, args, seq++);
+      assert(r.isError && r.json && r.json.code === 'outcome-unknown'
+        && !String(r.json.error || '').includes(`SECRET_500_BODY_${tool}`)
+        && !String(r.json.error || '').includes(instUrl),
+      `${tool} on 500 JSON failed must return outcome-unknown without leaking body/URL; got ${show(r)}`);
+    }
+
+    // 2. Every undeclared server/proxy/ambiguous JSON answer on a write -> unknown.
+    const unknownCases = [
+      ['500 bare JSON', 500, { error: 'SECRET_500_BARE' }],
+      ['502 JSON', 502, { code: 'bad-gateway', error: 'SECRET_502_JSON' }],
+      ['503 undeclared JSON', 503, { code: 'overloaded', error: 'SECRET_503_JSON' }],
+      ['504 JSON', 504, { code: 'gateway-timeout', error: 'SECRET_504_JSON' }],
+      ['520 JSON', 520, { error: 'SECRET_520_JSON' }],
+      ['524 JSON', 524, { error: 'SECRET_524_JSON' }],
+      ['408 JSON', 408, { code: 'request-timeout', error: 'SECRET_408_JSON' }],
+      ['400 undeclared JSON', 400, { code: 'proxy-rejected', error: 'SECRET_400_UNDECLARED' }],
+      ['200 empty object (no success: true)', 200, {}],
+    ];
+    for (const [label, status, body] of unknownCases) {
+      nextResp = { status, body };
+      const r = await call('graph_create_element', { concept: 'own-c', name: label }, seq++);
+      assert(r.isError && r.json && r.json.code === 'outcome-unknown'
+        && !String(r.json.error || '').includes('SECRET_')
+        && !String(r.json.error || '').includes(instUrl),
+      `${label} must return outcome-unknown without leaking body/URL; got ${show(r)}`);
+    }
+
+    // 3. Declared refusals stay refused (no change).
+    nextResp = { status: 503, body: { success: false, code: 'instance-busy', error: 'Try later' } };
+    const dec503 = await call('graph_create_element', { concept: 'own-c', name: 'busy' }, seq++);
+    assert(dec503.isError && dec503.json && dec503.json.code === 'instance-busy',
+      `declared 503 instance-busy must stay refused; got ${show(dec503)}`);
+
+    nextResp = { status: 400, body: { success: false, code: 'invalid-fields', error: 'Bad field' } };
+    const dec400 = await call('graph_create_element', { concept: 'own-c', name: 'bad' }, seq++);
+    assert(dec400.isError && dec400.json && dec400.json.code === 'invalid-fields',
+      `declared 400 invalid-fields must stay refused; got ${show(dec400)}`);
+
+    // Check write audit JSON + human text lines: first 16 are unknown ('change not known', never 'no change'), last 2 are refused ('no change').
+    const logJson = JSON.parse((await runWritesCli(['list', '--json'], { TAPESTRY_MCP_WRITE_AUDIT_LOG: auditPath })).out);
+    assert(logJson.writes.length === 18, `expected 18 audit entries; got ${logJson.writes.length}`);
+    for (let i = 0; i < 16; i += 1) {
+      assert(logJson.writes[i].outcome === 'unknown' && logJson.writes[i].ok === false && logJson.writes[i].errorCode === 'outcome-unknown',
+        `audit entry ${i} must be unknown/outcome-unknown; got ${show(logJson.writes[i])}`);
+    }
+    assert(logJson.writes[16].outcome === 'refused' && logJson.writes[16].errorCode === 'instance-busy', 'entry 16 declared 503 refused');
+    assert(logJson.writes[17].outcome === 'refused' && logJson.writes[17].errorCode === 'invalid-fields', 'entry 17 declared 400 refused');
+
+    const logText = (await runWritesCli(['list'], { TAPESTRY_MCP_WRITE_AUDIT_LOG: auditPath })).out.trim().split('\n').filter(Boolean);
+    assert(logText.length === 18, `expected 18 text lines; got ${logText.length}`);
+    for (let i = 0; i < 16; i += 1) {
+      assert(/\boutcome unknown\b/.test(logText[i]) && /\bchange not known\b/.test(logText[i]) && !/\bno change\b/.test(logText[i]),
+        `writes list line ${i} must say outcome unknown + change not known; got: ${logText[i]}`);
+    }
+    assert(logText[16].includes('refused (instance-busy)') && /\bno change\b/.test(logText[16]), `line 16 declared refusal; got: ${logText[16]}`);
+    assert(logText[17].includes('refused (invalid-fields)') && /\bno change\b/.test(logText[17]), `line 17 declared refusal; got: ${logText[17]}`);
+    assert(mcp.stderr().includes('SECRET_500_BODY_graph_create_element') && mcp.stderr().includes('SECRET_524_JSON'),
+      'server stderr must hold upstream error detail');
+  } finally {
+    await mcp.close();
+    if (typeof mockSrv.closeAllConnections === 'function') mockSrv.closeAllConnections();
+    await new Promise((r) => mockSrv.close(r));
+  }
+
+  // Part B: pre-send vs post-send network failures in clients/cli/src/instance.js and server.js write audit.
+  const origFetch = globalThis.fetch;
+  const makeNetErr = (code, syscall) => {
+    const cause = new Error(`${syscall || 'net'} ${code}`);
+    cause.code = code;
+    if (syscall) cause.syscall = syscall;
+    const err = new TypeError('fetch failed');
+    err.cause = cause;
+    return err;
+  };
+  let sendBehavior = null;
+  let postReachedBrain = 0;
+  globalThis.fetch = async (url, init) => {
+    if (sendBehavior === 'connect-ehostunreach') throw makeNetErr('EHOSTUNREACH', 'connect');
+    if (sendBehavior === 'connect-econnrefused') throw makeNetErr('ECONNREFUSED', 'connect');
+    if (sendBehavior === 'dns-enotfound') throw makeNetErr('ENOTFOUND', 'getaddrinfo');
+    if (sendBehavior === 'read-ehostunreach') {
+      postReachedBrain += 1;
+      throw makeNetErr('EHOSTUNREACH', 'read');
+    }
+    if (sendBehavior === 'write-enetunreach') {
+      postReachedBrain += 1;
+      throw makeNetErr('ENETUNREACH', 'write');
+    }
+    if (sendBehavior === 'bare-ehostunreach') {
+      postReachedBrain += 1;
+      throw makeNetErr('EHOSTUNREACH', null);
+    }
+    if (sendBehavior === 'body-ehostunreach') {
+      postReachedBrain += 1;
+      return {
+        status: 200,
+        headers: { get: () => null, getSetCookie: () => [] },
+        async text() { throw makeNetErr('EHOSTUNREACH', 'connect'); },
+      };
+    }
+    return origFetch(url, init);
+  };
+  try {
+    for (const mode of ['connect-ehostunreach', 'connect-econnrefused', 'dns-enotfound']) {
+      sendBehavior = mode;
+      let caught = null;
+      try {
+        await instanceMod.send('http://127.0.0.1:9', 'POST', '/api/tapestry/graph/create-element', { body: { name: 'a' }, timeout: 5000, version: '0.0.0' });
+      } catch (e) { caught = e; }
+      assert(caught && caught.transport && caught.transport.requestSent === false,
+        `${mode} must classify requestSent=false (not-sent); got ${show(caught && caught.transport)}`);
+    }
+    for (const mode of ['read-ehostunreach', 'write-enetunreach', 'bare-ehostunreach', 'body-ehostunreach']) {
+      sendBehavior = mode;
+      let caught = null;
+      try {
+        await instanceMod.send('http://127.0.0.1:9', 'POST', '/api/tapestry/graph/create-element', { body: { name: 'a' }, timeout: 5000, version: '0.0.0' });
+      } catch (e) { caught = e; }
+      assert(caught && caught.transport && caught.transport.requestSent === true,
+        `${mode} (post-send drop) must classify requestSent=true (unknown); got ${show(caught && caught.transport)}`);
+    }
+
+    // End-to-end through createTapestryMcpFactory + audit log: pre-send -> not-sent; post-send -> unknown!
+    const netAuditEntries = [];
+    const netAudit = {
+      preflight() {},
+      begin(e) { const id = `w-${netAuditEntries.length + 1}`; netAuditEntries.push({ ...e, writeId: id, outcome: 'unknown', ok: null }); return id; },
+      record(e) { netAuditEntries.push(e); },
+      list() { return netAuditEntries; },
+    };
+    const netAuth = { clientId: 'c-net', scopes: ['mcp', 'mcp:write:phase-1'], extra: { writes: 'phase-1', grantId: 'grant_net', clientName: 'NetBot' } };
+    const netFactory = serverMod.createTapestryMcpFactory({
+      client: {
+        origin: 'http://127.0.0.1:9',
+        async fetchOperations() {
+          return {
+            caller: { role: 'admin', pubkey: ADMIN.pubkey },
+            operations: [{
+              group: 'graph', name: 'create-element', kind: 'write', access: 'owner-and-admins',
+              method: 'POST', route: '/api/tapestry/graph/create-element', summary: 'C', description: 'C',
+              inputs: { name: { schema: { type: 'string' }, required: true } }, refusals: [],
+            }],
+          };
+        },
+        async callOperation(op, inputs) {
+          return instanceMod.send('http://127.0.0.1:9', 'POST', op.route, { body: inputs, timeout: 5000, version: '0.0.0' });
+        },
+      },
+      config: {
+        policy: { writes: 'phase-1', allowedWrites: new Set(['graph create-element']), disallowedInputs: {}, defaults: { enabled: false } },
+        writesNote: '',
+      },
+      getAuth: () => netAuth,
+      requireAuth: true,
+      writeAudit: netAudit,
+      verifyWriteCallerRole: async () => ({ ok: true, role: 'admin' }),
+      onWarning: () => {},
+      onError: () => {},
+    });
+    const netHandler = createMcpHandler(netFactory, { onerror: () => {} });
+    const callNet = async (mode, id) => {
+      sendBehavior = mode;
+      const res = await netHandler.fetch(new Request('http://127.0.0.1/mcp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'graph_create_element', arguments: { name: mode } } }),
+      }), { authInfo: netAuth });
+      return parseToolResult(parseSseOrJson(await res.text()));
+    };
+    try {
+      const preRes = await callNet('connect-ehostunreach', 1);
+      assert(preRes.isError && preRes.json && preRes.json.code === 'not-sent' && /nothing changed/i.test(preRes.json.error || ''),
+        `connect-stage EHOSTUNREACH must answer not-sent; got ${show(preRes)}`);
+      const postRes = await callNet('read-ehostunreach', 2);
+      assert(postRes.isError && postRes.json && postRes.json.code === 'outcome-unknown' && /unknown/i.test(postRes.json.error || ''),
+        `read-stage EHOSTUNREACH after write left must answer outcome-unknown; got ${show(postRes)}`);
+      const recorded = netAuditEntries.filter((e) => e.ok === false);
+      assert(recorded.length === 2 && recorded[0].outcome === 'not-sent' && recorded[1].outcome === 'unknown',
+        `audit must record [not-sent, unknown]; got ${show(recorded)}`);
+    } finally {
+      await netHandler.close().catch(() => {});
+    }
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('HW18: remaining MCP errors scrub internal addresses, writes before operations list loads are audited, role check runs last before write, factory requires verifyWriteCallerRole, and plain-member check uses structured refusal', async () => {
+  const serverMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/server.js')).href);
+  const callerRoleMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/caller-role.js')).href);
+  const { createMcpHandler } = await import(pathToFileURL(path.join(MCP_DIR, 'node_modules/@modelcontextprotocol/server/dist/index.mjs')).href);
+
+  // 1. Factory with requireAuth: true and writes !== 'off' must throw if verifyWriteCallerRole is omitted.
+  let missingRoleErr = null;
+  try {
+    serverMod.createTapestryMcpFactory({
+      client: { origin: 'http://127.0.0.1:9', async fetchOperations() { return { operations: [] }; }, async callOperation() { return {}; } },
+      config: { policy: { writes: 'phase-1', allowedWrites: new Set(['graph create-element']), disallowedInputs: {}, defaults: { enabled: false } }, writesNote: '' },
+      requireAuth: true,
+      onWarning: () => {},
+    });
+  } catch (e) { missingRoleErr = e; }
+  assert(missingRoleErr && /verifyWriteCallerRole/i.test(missingRoleErr.message),
+    `createTapestryMcpFactory(requireAuth: true, writes: phase-1) without verifyWriteCallerRole must throw; got ${show(missingRoleErr)}`);
+
+  // 2. verifyAdminWriteRole classifies plain-member 403 via structured fields even if English text changes completely.
+  const memberRes = await callerRoleMod.verifyAdminWriteRole({
+    async fetchOperations() {
+      const e = new Error('Custom localized forbidden text without old phrase');
+      e.exit = 1;
+      e.callerNotAllowed = true;
+      e.httpStatus = 403;
+      throw e;
+    },
+  });
+  assert(memberRes.ok === false && memberRes.code === 'caller-role-not-allowed' && memberRes.status === 403,
+    `structured 403 plain member must return caller-role-not-allowed regardless of error prose; got ${show(memberRes)}`);
+
+  // 3. Scrubbed errors for tools/list, instance-unavailable (with write audit line!), and call-failed on reads.
+  const secretOrigin = 'http://127.0.0.1:41987';
+  let listBroken = true;
+  const errLogs = [];
+  const auditLines = [];
+  const auditStub = {
+    preflight() {},
+    begin(e) { const id = `b-${auditLines.length + 1}`; auditLines.push({ ...e, writeId: id, outcome: 'unknown', ok: null }); return id; },
+    record(e) { auditLines.push(e); },
+    list() { return auditLines; },
+  };
+  const auth = { clientId: 'c-scrub', scopes: ['mcp', 'mcp:write:phase-1'], extra: { writes: 'phase-1', grantId: 'grant_scrub', clientName: 'ScrubBot', pubkey: OWNER.pubkey } };
+  const scrubFactory = serverMod.createTapestryMcpFactory({
+    client: {
+      origin: secretOrigin,
+      async fetchOperations() {
+        if (listBroken) throw new Error(`Couldn't reach ${secretOrigin}: ECONNREFUSED SECRET_OPS_DETAIL`);
+        return {
+          caller: { role: 'admin', pubkey: ADMIN.pubkey },
+          operations: [
+            { group: 'graph', name: 'read-thing', kind: 'read', access: 'owner-and-admins', summary: 'R', description: 'R', inputs: {} },
+            { group: 'graph', name: 'create-element', kind: 'write', access: 'owner-and-admins', summary: 'W', description: 'W', inputs: { name: { schema: { type: 'string' }, required: true } } },
+          ],
+        };
+      },
+      async callOperation() {
+        throw new Error(`Couldn't reach ${secretOrigin}: ECONNRESET SECRET_READ_DETAIL`);
+      },
+    },
+    config: { policy: { writes: 'phase-1', allowedWrites: new Set(['graph create-element']), disallowedInputs: {}, defaults: { enabled: false } }, writesNote: '' },
+    getAuth: () => auth,
+    requireAuth: true,
+    writeAudit: auditStub,
+    verifyWriteCallerRole: async () => ({ ok: true, role: 'admin' }),
+    onWarning: () => {},
+    onError: (e) => errLogs.push(String((e && e.message) || e)),
+  });
+  const scrubHandler = createMcpHandler(scrubFactory, { onerror: () => {} });
+  const rpc = async (method, params, id) => {
+    const r = await scrubHandler.fetch(new Request('http://127.0.0.1/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
+    }), { authInfo: auth });
+    return parseSseOrJson(await r.text());
+  };
+  try {
+    // 3a. tools/list failure hides secretOrigin & SECRET_OPS_DETAIL; logs to onError.
+    const listErr = await rpc('tools/list', {}, 1);
+    const listErrStr = JSON.stringify(listErr);
+    assert(listErr && listErr.error, `tools/list failure must return JSON-RPC error; got ${listErrStr}`);
+    assert(!listErrStr.includes(secretOrigin) && !listErrStr.includes('SECRET_OPS_DETAIL'),
+      `tools/list error must not leak internal origin or detail; got ${listErrStr}`);
+
+    // 3b. Write call while operations list is unloaded: scrubbed instance-unavailable AND recorded in write audit!
+    const unavailWrite = parseToolResult(await rpc('tools/call', { name: 'graph_create_element', arguments: { name: 'NoList' } }, 2));
+    assert(unavailWrite.isError && unavailWrite.json && unavailWrite.json.code === 'instance-unavailable'
+      && !String(unavailWrite.json.error || '').includes(secretOrigin)
+      && !String(unavailWrite.json.error || '').includes('SECRET_OPS_DETAIL'),
+    `instance-unavailable must scrub origin and upstream error; got ${show(unavailWrite)}`);
+    assert(auditLines.length === 1 && auditLines[0].grantId === 'grant_scrub'
+      && auditLines[0].operation === 'graph create-element'
+      && auditLines[0].errorCode === 'instance-unavailable'
+      && auditLines[0].outcome === 'not-sent' && auditLines[0].ok === false,
+    `write arriving before operations list loads must leave an audit line; got ${show(auditLines)}`);
+
+    // 3c. Read call failure (call-failed) hides secretOrigin & SECRET_READ_DETAIL; logs to onError.
+    listBroken = false;
+    const readFail = parseToolResult(await rpc('tools/call', { name: 'graph_read_thing', arguments: {} }, 3));
+    assert(readFail.isError && readFail.json && readFail.json.code === 'call-failed'
+      && !String(readFail.json.error || '').includes(secretOrigin)
+      && !String(readFail.json.error || '').includes('SECRET_READ_DETAIL'),
+    `read call-failed must scrub origin and upstream error; got ${show(readFail)}`);
+    assert(errLogs.some((m) => m.includes('SECRET_OPS_DETAIL')) && errLogs.some((m) => m.includes('SECRET_READ_DETAIL')),
+      `server stderr must hold scrubbed error details; got ${show(errLogs)}`);
+  } finally {
+    await scrubHandler.close().catch(() => {});
+  }
+
+  // 4. Execution order: role check runs STRICTLY LAST right before writeAudit.begin and client.callOperation
+  // (after firmwareGuard and audit preflight; zero checks between role read and send).
+  const events = [];
+  const orderFactory = serverMod.createTapestryMcpFactory({
+    client: {
+      origin: 'http://127.0.0.1:9',
+      async fetchOperations() {
+        return {
+          caller: { role: 'admin', pubkey: ADMIN.pubkey },
+          operations: [{
+            group: 'graph', name: 'update-node', kind: 'write', access: 'owner-and-admins',
+            summary: 'U', description: 'U', inputs: { node: { schema: { type: 'string' }, required: true } },
+          }],
+        };
+      },
+      async callOperation() {
+        events.push('callOperation');
+        return { status: 200, json: { success: true, data: { outcome: 'updated', change: { id: 'chg-ord', at: '2026-12-23T00:00:00.000Z' } } } };
+      },
+    },
+    config: { policy: { writes: 'phase-2', allowedWrites: new Set(['graph update-node']), disallowedInputs: {}, defaults: { enabled: false } }, writesNote: '' },
+    getAuth: () => ({ clientId: 'c-ord', scopes: ['mcp', 'mcp:write:phase-2'], extra: { writes: 'phase-2', grantId: 'grant_ord', clientName: 'OrdBot' } }),
+    requireAuth: true,
+    writeLimiter: { take: () => { events.push('rateLimit'); return { ok: true }; } },
+    firmwareGuard: { async checkWrite() { events.push('firmwareGuard'); return { allow: true }; } },
+    verifyWriteCallerRole: async () => { events.push('roleCheck'); return { ok: true, role: 'admin' }; },
+    writeAudit: {
+      preflight() { events.push('auditPreflight'); },
+      begin() { events.push('auditBegin'); return 'w-ord'; },
+      record() { events.push('auditRecord'); },
+      list() { return []; },
+    },
+    onWarning: () => {},
+    onError: () => {},
+  });
+  const orderHandler = createMcpHandler(orderFactory, { onerror: () => {} });
+  try {
+    const orderAuth = { clientId: 'c-ord', scopes: ['mcp', 'mcp:write:phase-2'], extra: { writes: 'phase-2', grantId: 'grant_ord', clientName: 'OrdBot' } };
+    const r = await orderHandler.fetch(new Request('http://127.0.0.1/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'graph_update_node', arguments: { node: 'n1' } } }),
+    }), { authInfo: orderAuth });
+    const out = parseToolResult(parseSseOrJson(await r.text()));
+    assert(!out.isError, `ordered write must succeed; got ${show(out)}`);
+    assert(show(events) === show(['rateLimit', 'firmwareGuard', 'auditPreflight', 'roleCheck', 'auditBegin', 'callOperation', 'auditRecord']),
+      `roleCheck must run strictly after rateLimit, firmwareGuard, and auditPreflight right before auditBegin and callOperation; got ${show(events)}`);
+  } finally {
+    await orderHandler.close().catch(() => {});
+  }
+
+  // 5. End-to-end HTTP wire order: GET describe-node -> GET deploy-safety/status -> GET operations (role check) -> POST update-node
+  // with ZERO requests between the role check and the POST.
+  const wireLog = [];
+  const wireSrv = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      const u = new URL(req.url, 'http://127.0.0.1');
+      wireLog.push(`${req.method} ${u.pathname}`);
+      if (u.pathname === '/api/auth/verify-user') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw18-p; Path=/' });
+        res.end(JSON.stringify({ authorized: true, challenge: 'hw18-ch' }));
+        return;
+      }
+      if (u.pathname === '/api/auth/login-user') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw18-s; Path=/' });
+        res.end(JSON.stringify({ success: true }));
+        return;
+      }
+      if (u.pathname === '/api/tapestry/operations') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          success: true,
+          data: {
+            caller: { role: 'admin', pubkey: ADMIN.pubkey },
+            operations: [
+              {
+                group: 'graph', name: 'describe-node', kind: 'read', access: 'owner-and-admins',
+                method: 'GET', route: '/api/tapestry/graph/describe-node', summary: 'D', description: 'D',
+                inputs: { node: { schema: { type: 'string' }, required: true }, view: { schema: { type: 'string' } } },
+                result: { schema: { type: 'object', properties: { node: { type: 'object', properties: { firmware: { type: 'boolean' } } }, fields: { type: 'object' }, partOf: { type: 'array' } } } },
+                refusals: [{ status: 404, code: 'unknown-node', when: 'missing' }],
+              },
+              {
+                group: 'graph', name: 'describe-concept', kind: 'read', access: 'owner-and-admins',
+                method: 'GET', route: '/api/tapestry/graph/describe-concept', summary: 'C', description: 'C',
+                inputs: { concept: { schema: { type: 'string' }, required: true } },
+                result: { schema: { type: 'object', properties: { concept: { type: 'object' }, firmware: { type: 'boolean' } } } },
+                refusals: [{ status: 404, code: 'unknown-concept', when: 'missing' }],
+              },
+              {
+                group: 'graph', name: 'update-node', kind: 'write', access: 'owner-and-admins',
+                method: 'POST', route: '/api/tapestry/graph/update-node', summary: 'U', description: 'U',
+                inputs: { node: { schema: { type: 'string' }, required: true }, description: { schema: { type: 'string' } } },
+                refusals: [],
+              },
+            ],
+          },
+        }));
+        return;
+      }
+      if (u.pathname === '/api/deploy-safety/status') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, safeToDeploy: true, verdict: 'safe', reasons: [], firmware: { installCount: 0, installs: [] } }));
+        return;
+      }
+      if (u.pathname === '/api/tapestry/graph/describe-node') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          success: true,
+          data: {
+            node: { tapestryKey: 'own-n', name: 'own-n', address: `39999:${'a'.repeat(64)}:own-n`, kind: 'node', firmware: false },
+            fields: { keptIn: 'json-tag', ownSections: {}, letter: null },
+            tags: [], concepts: [], conceptsMore: false, partOf: [], partOfMore: false,
+          },
+        }));
+        return;
+      }
+      if (u.pathname === '/api/tapestry/graph/update-node') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, data: { outcome: 'updated', change: { id: 'chg-wire-1', at: '2026-12-23T00:00:00.000Z' } } }));
+        return;
+      }
+      res.writeHead(404); res.end();
+    });
+  });
+  await new Promise((r) => wireSrv.listen(0, '127.0.0.1', r));
+  const wireMcp = await startMcpHttp({
+    TAPESTRY_INSTANCE: `http://127.0.0.1:${wireSrv.address().port}`,
+    TAPESTRY_HOME: newHome(),
+    TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+    TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+    TAPESTRY_MCP_OAUTH_STORE: path.join(tmp('tapestry-mcp-hw18-wire-'), 'mcp-oauth.json'),
+    TAPESTRY_MCP_WRITES: 'phase-2',
+    TAPESTRY_MCP_HTTP_PHASE_2: 'on',
+  });
+  try {
+    const pair = await pairBrowser(wireMcp);
+    const reg = await registerClient(wireMcp.origin, { client_name: 'Wire Order Bot' });
+    const g = await directAuthorizeAndExchange(wireMcp.origin, {
+      clientId: reg.data.client_id,
+      scope: 'mcp mcp:write:phase-1 mcp:write:phase-2 offline_access',
+      pairCookie: pair.cookie,
+      approvedWrites: 'phase-2',
+    });
+    await mcpRpc(wireMcp, g.tokens.access_token, 'tools/list', {}, 0);
+    const mark = wireLog.length;
+    const res = parseToolResult((await mcpRpc(wireMcp, g.tokens.access_token, 'tools/call', {
+      name: 'graph_update_node', arguments: { node: 'own-n', description: 'updated' },
+    }, 1)).rpc);
+    assert(!res.isError, `wire order write must succeed; got ${show(res)}`);
+    const seq = wireLog.slice(mark);
+    assert(show(seq) === show([
+      'GET /api/tapestry/graph/describe-node',
+      'GET /api/deploy-safety/status',
+      'GET /api/tapestry/operations',
+      'POST /api/tapestry/graph/update-node',
+    ]), `role check (GET /api/tapestry/operations) must be the final request immediately before POST update-node; got ${show(seq)}`);
+  } finally {
+    await wireMcp.close();
+    if (typeof wireSrv.closeAllConnections === 'function') wireSrv.closeAllConnections();
+    await new Promise((r) => wireSrv.close(r));
   }
 });
 

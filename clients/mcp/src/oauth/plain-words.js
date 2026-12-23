@@ -36,6 +36,7 @@ const ERROR_CODE_LABELS = Object.freeze({
   'not-allowed': 'not allowed',
   'tool-not-offered': 'action not enabled',
   'call-failed': 'could not reach the brain',
+  'instance-unavailable': 'could not reach the brain',
   'bad-description': 'description is not valid',
   'bad-fields': 'note details are not valid',
   'bad-name': 'name is not valid',

@@ -4,7 +4,7 @@
 **ADR:** `engineering-team/decisions/mcp-server/0007-http-writes-phase-1.md`
 **Date:** 2026-12-22
 
-Extends `test/mcp-server-http.test.js` (updating `F3`, `A4`, and `C1` and adding `HW1`–`HW16`) against both the fixture instance and a real-catalog `externalCliServer.js` over `graphFake.js` (`createElementGraph.js`).
+Extends `test/mcp-server-http.test.js` (updating `F3`, `A4`, and `C1` and adding `HW1`–`HW18`) against both the fixture instance and a real-catalog `externalCliServer.js` over `graphFake.js` (`createElementGraph.js`).
 
 ## Coverage map
 
@@ -25,6 +25,8 @@ Extends `test/mcp-server-http.test.js` (updating `F3`, `A4`, and `C1` and adding
 | Hardening | `HW14`: per-grant sliding-window write rate limit allows strictly at most `N` writes in any 60-second window (including the first 60 seconds) without changing OAuth sign-in limits | same | unit + integration |
 | Hardening | `HW15`: existing `0755` folders stay `0755` after sign-in and write with the default sibling layout, newly created folders get `0700`, and store and audit files stay `0600` | same | integration |
 | Hardening | `HW16`: shared `owner-view` interface serves CLI and live callers, `requireAuth` fails closed when auth is absent, `WRITE_AUDIT_METHODS` requires `begin`, and all four phase-2 docs agree | same | integration + unit |
+| Hardening | `HW17`: undeclared server/proxy JSON answers (`500`/`502`/`503`/`504`/`520`/`524`/`408`, `200` without `success: true`, undeclared `4xx`) across all seven HTTP writes are recorded and told as unknown while declared refusals stay refused; pre-send connect/DNS failures give `not-sent` while post-send drops give `unknown` | same | integration + unit |
+| Hardening | `HW18`: `tools/list`, `instance-unavailable`, and read `call-failed` errors scrub internal addresses, writes arriving before the operations list loads are audited, caller role check runs last right before `begin` and send, `createTapestryMcpFactory` requires `verifyWriteCallerRole` when HTTP writes are enabled, and plain-member classification uses structured `403` refusals | same | integration + unit |
 
 ## How to run
 
