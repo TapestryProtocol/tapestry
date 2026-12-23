@@ -38,8 +38,8 @@ Three new suites: the read (HC, `test/operations/graph/check-concept.test.js`), 
 - [x] Two JSON Schema nodes, one that can't be used and one whose fields differ: the fault that is certain wins.
 - [x] A json tag that says the same in another order, points into the Tapestry LMDB, has no `jsonSchema`, or doesn't parse.
 - [x] No bold mark (`**`) reaches the page.
-- [ ] **By eye, at implementation:** the look in light and dark, at 760 px, and where the keyboard focus is after "Check again". No test holds these.
-- [ ] **On a real graph, before the review:** every concept of an instance, read-only, with the time each takes and how many statements it sends, **word** above all.
+- [ ] **By eye, at implementation:** the look in light and dark, at 760 px, and where the keyboard focus is after "Check again". No test holds these. Done on 2026-12-23 without a browser (see the review). A look in a real browser is still to do, on staging.
+- [ ] **On a real graph, before the review:** every concept of an instance, read-only, with the time each takes and how many statements it sends, **word** above all. Done on 2026-12-23 on a scratch Neo4j with firmware 1.0.0 and made-up nodes (ADR Amendment 2). The owner's own graph is still to do, on staging.
 - [ ] **Not covered:** a json tag node held twice. The read takes the first, as the other reads do.
 
 ## Test infrastructure
