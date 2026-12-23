@@ -76,7 +76,7 @@ The first review (`engineering-team/reviews/node-reduction-verdict/2-create-a-wo
 
 | Finding | Tests |
 |---|---|
-| 1, the check said yes to a word the write refused | RA18, RA19, CA21; RX18 (the new sentence) |
+| 1, the check said yes to a word the write refused | RA18, RA19, RA21, CA21; RX18 (the new sentence) |
 | 2, a 500 after a property node moved | RA20 |
 | 3, a delete that ignored an Atom in the concept or the set | AK12 |
 | 4, sets into and out of the two concepts | AK13; WC2b, ST1b (what the Sets tab offers); LK3 |
@@ -95,6 +95,16 @@ The first review (`engineering-team/reviews/node-reduction-verdict/2-create-a-wo
 The other text changes (the catalog's delete rows, a comment that cited the wrong decision) and the ADR's own consequences have no test.
 
 **One test changed what it expects.** RA9b's word `twin` has a second property node for *size* with *length* under it. By the ADR's first rule, *length*'s Atom had no place there. By Amendment 1, point 1, it has one, so the word and its Atoms match.
+
+**RA21 came while the fixes were made.** Two concepts a word isn't in could still swap two of its Atoms, which the review hadn't found. It failed first, then point 1 of the amendment gained its bullet.
+
+**Two of these tests were wrong as first written,** and were put right with the fixes: CA21 counted four Atoms where the word has six (its `word.slug` and `word.name` have one each), and AW19 looked for `list-node-relationships`' kinds by one that operation doesn't have.
+
+**Three older suites follow the new answers.** They pin an answer's exact members or a fixture's shape:
+
+- `list-node-concepts.test.js` (with `test/helpers/wordGraph.js`) expects `counts`.
+- `list-elements.test.js` LE27 allows `kind` beside `sets`.
+- `check-reduction-readiness-verdict.test.js` RV22 follows a property tree 6,000 levels down. Its fixture was one node under itself, which is now a shared property node, so it is 6,000 nodes.
 
 ## Test infrastructure
 

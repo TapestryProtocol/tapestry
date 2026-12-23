@@ -341,7 +341,7 @@ test('AW18 [AC10]: graph find-relationship-record gives no record for a node wit
 
 test('AW19 [AC10]: where an operation lists the kinds a node can have, atom and tapestry-value are among them: the declared answers of list-nodes and list-node-relationships, and what the catalog says of the second', () => {
   const op = (name) => require(path.join(ROOT, `src/operations/catalog/graph/${name}.js`));
-  const enums = (x, out = []) => { if (x && typeof x === 'object') { if (Array.isArray(x.enum) && x.enum.includes('change-entry')) out.push(x.enum); Object.values(x).forEach((v) => enums(v, out)); } return out; };
+  const enums = (x, out = []) => { if (x && typeof x === 'object') { if (Array.isArray(x.enum) && x.enum.includes('person-node')) out.push(x.enum); Object.values(x).forEach((v) => enums(v, out)); } return out; };
   for (const name of ['list-nodes', 'list-node-relationships']) {
     const lists = enums(op(name).result.schema);
     assert(lists.length > 0 && lists.every((l) => l.includes('atom') && l.includes('tapestry-value')), `${name}: its declared kinds have both; got ${show(lists)}`);

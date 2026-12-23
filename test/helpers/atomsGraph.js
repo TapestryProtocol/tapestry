@@ -224,6 +224,13 @@ function seedAtoms({ missing = [], protect = [] } = {}) {
       s.rels = s.rels.filter((r) => !(r.type === 'IS_A_PROPERTY_OF' && r.from === nodes[id].eid));
       seed.link(id, 'IS_A_PROPERTY_OF', parent);
     },
+    /** Gives the concept `id` the key `oKey`, in its header's json tag. */
+    rekey(id, oKey) {
+      const t = s.nodes.find((n) => n.props.type === 'json' && s.rels.some((r) => r.type === 'HAS_TAG' && r.from === nodes[id].eid && r.to === n.eid));
+      const j = JSON.parse(t.props.value);
+      j.conceptHeader.oKeys.singular = oKey;
+      t.props.value = JSON.stringify(j);
+    },
     edit(id, fn) { seed.storeSet(id, (j) => { fn(j); return j; }); fn(data[id]); },
     storeSet(id, fn) { const e = entries.find(([k]) => k === keys[id]); e[1] = fn(JSON.parse(JSON.stringify(e[1]))); },
     valueNode(value) {

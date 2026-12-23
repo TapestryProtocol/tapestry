@@ -415,7 +415,7 @@ test('CA20 [AC2, AC3]: another word\'s call makes the value Lop just before this
 test('CA21 [AC1, AC8]: double, whose two concepts share the key pet and each name one field of the object size, gets its Atoms, and they match; twofold, two of whose fields share a property node, is refused, not-reducible, saying that they share one', () => {
   assert(did('twoKeys/make', 'created').match.outcome === 'passes', 'its Atoms match it');
   const { count, match } = answer('twoKeys/read').body.data.atoms;
-  assert(count === 4 && match.outcome === 'passes', `owner, size and the two fields in it: four Atoms, read back the same; got ${show([count, match])}`);
+  assert(count === 6 && match.outcome === 'passes', `its slug and name, owner, size and the two fields in it: six Atoms, read back the same; got ${show([count, match])}`);
   const { problems } = refused('oneNode/twofold', 409, 'not-reducible');
   const p = problems.find((x) => x.path === 'data.propertyNodes');
   assert(p && /share/.test(p.message) && !/no property node/.test(p.message) && ['pet.name', 'rabbitBreed.name'].every((f) => p.message.includes(f)), `it says which fields share a property node; got ${show(problems)}`);

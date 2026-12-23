@@ -97,6 +97,8 @@ Small judgment calls made in Implementation, inside the ADR:
 - **A concept that holds only value nodes keeps its marks column,** each cell reading "No mark". Nothing asks for a check there, so the page never learns that the concept has no JSON Schema.
 - **After a refusal, "Create its Atoms…" shows again** under the panel, so the reader can ask once more without leaving the tab.
 - **Pointing an Atom to a node that was there isn't a firmware edit.** `src/operations/catalog/lifecycle/_edits.js`, which the ADR doesn't list, now counts the change `value-node-shared` for nothing. The node gains a label and a membership, neither of which a firmware install compares. Counted, it could stop an install over a node nobody edited.
+- **The brain rules' R2 names the three types.** `src/operations/brain-rules/r2.js`, which the ADR doesn't list, holds the relationship types the software writes and firmware v1.0.0 doesn't declare, each with what writes it. The three types of Atoms are among them now.
+- **After the first review,** Amendment 1 of the ADR settles sixteen changes. The test plan's "Review round 1" says which test covers each.
 
 ### Two older tests stood in the way
 

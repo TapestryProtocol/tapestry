@@ -175,7 +175,7 @@ function compare(d, seed, id, want = seed.expected.nodeConceptsAnswer(id)) {
   const idOf = new Map(Object.entries(seed.keys).map(([i, key]) => [key, i]));
   const brief = (cs) => cs.map((c) => `${idOf.get(c.tapestryKey) || c.tapestryKey}[${(c.sets || []).map((s) => idOf.get(s.tapestryKey) || `${s.tapestryKey}:${s.name}`).join(', ')}]`);
   assert(d.node === seed.keys[id], `${id}: node is the key asked (test plan, "graph list-node-concepts"); got ${show(d.node)}`);
-  assert(same(d.concepts, want.concepts), `${id}: its concepts by name, each { tapestryKey, name, key, sets }, the sets that hold it directly, the superset first, then by name (${ADR} Decision 4); got ${show(brief(d.concepts))} ${canon(d.concepts).slice(0, 600)}, want ${show(brief(want.concepts))}`);
+  assert(same(d.concepts, want.concepts), `${id}: its concepts by name, each { tapestryKey, name, key, counts, sets }, the sets that hold it directly, the superset first, then by name (${ADR} Decision 4); got ${show(brief(d.concepts))} ${canon(d.concepts).slice(0, 600)}, want ${show(brief(want.concepts))}`);
   assert(same(d.wordTypes, want.wordTypes), `${id}: wordTypes is ${show(want.wordTypes)} (${ADR} Decision 4: a list as stored, a string as a list of one, else null); got ${show(d.wordTypes)}`);
 }
 
@@ -239,7 +239,7 @@ test('NC5: Squeaky, in toy\'s superset and four of its sets: one concept, the su
   assert(!/function\s+setsByElement\b/.test(src) && /setsByElement/.test(src), `list-elements.js takes setsByElement from _walk.js and defines none of its own (${ADR} Decision 1)`);
 });
 
-test('NC6: the answer is { node, pov, concepts, wordTypes }: node the key asked, pov reads.js\'s, a concept { tapestryKey, name, key, sets } with the header\'s tapestryValue before its name, a set { tapestryKey, name }', () => {
+test('NC6: the answer is { node, pov, concepts, wordTypes }: node the key asked, pov reads.js\'s, a concept { tapestryKey, name, key, counts, sets } with the header\'s tapestryValue before its name, a set { tapestryKey, name }', () => {
   const { a, seed, k } = main();
   for (const id of WORDS) {
     const d = ok(a, id);

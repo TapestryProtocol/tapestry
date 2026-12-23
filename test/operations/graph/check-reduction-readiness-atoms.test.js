@@ -33,6 +33,10 @@
  *   RA17 [AC5]  one property node under two objects, and one in two concepts' trees: each Atom is read at the place the
  *               word has it
  *
+ * Review round 1 (Amendment 1):
+ *   RA18 to RA20  two concepts with one key; fields that share a property node; an Atom under a text's
+ *   RA21 [AC6]  concepts the word isn't in don't say where its Atoms stand
+ *
  * EXPECTED before the story is built: every test FAILS, since the answer has neither member, but RA16's, which fails on
  * its guard for the same reason.
  */
@@ -120,6 +124,15 @@ const CASES = {
   twoLevels: (seed) => { seed.link('rabbitBreed.size.weight', 'IS_A_PROPERTY_OF', 'primary:rabbitBreed'); seed.edit('lop', (j) => { j.rabbitBreed.weight = '9 lb'; }); },
   noneAndShared: (seed) => { seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet'); seed.edit('twofold', (j) => { j.pet.name = 'Thumper'; j.pet.toy = 'ball'; }); },
   // Origin's node moves under an object inside ears, whose Atom holds a text.
+  // Two concepts twofold isn't in, one with each of its keys, use its two names' property nodes the other way round.
+  ...Object.fromEntries([['crossed', '0'], ['crossedToo', 'f']].map(([name, d]) => [name, (seed) => {
+    seed.rekey('gauge', 'rabbitBreed');
+    seed.link('pet.name', 'IS_A_PROPERTY_OF', 'primary:gauge');
+    seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:other-pet');
+    seed.edit('twofold', (j) => { j.pet.name = 'Thumper'; });
+    seed.atomize('twofold');
+    seed.nodes['twofold:pet.name'].props.tapestryKey = `${d}0000000-0000-4000-8000-000000000000`;
+  }])),
   sunk: graphIs((seed) => { seed.property('rabbitBreed.ears.kind', 'kind', 'object', ['rabbitBreed.ears']); seed.moveProperty('rabbitBreed.origin', 'rabbitBreed.ears.kind'); }),
   circle: graphIs((seed) => seed.link('lop:rabbitBreed.size.paw', TYPES.INTO, 'lop:rabbitBreed.size')),
   noJson: (seed) => { seed.atomize('lop'); seed.entries.splice(seed.entries.findIndex(([k]) => k === seed.keys.lop), 1); },
@@ -129,6 +142,8 @@ const READS = Object.fromEntries(Object.keys(CASES).map((c) => [c, ['lop']]));
 READS.whole = ['lop', 'dutch', 'twofold', 'g-long', 'burrow'];
 READS.twoKeys = ['double'];
 READS.oneNode = ['twofold', 'lop'];
+READS.crossed = ['twofold'];
+READS.crossedToo = ['twofold'];
 READS.oneOfTwo = ['twofold'];
 READS.noneAndShared = ['twofold'];
 READS.none = ['lop', 'burrow', 'loose', 'section-text', ...A.GAUGES.map(([id]) => id)];
@@ -282,6 +297,14 @@ test('RA19 [AC8; Amendment 1, point 2]: one property node for two of the word\'s
 
 test('RA20 [AC6; Amendment 1, point 1]: after origin\'s property node moves under an object inside ears, whose Atom holds a text, the read answers: origin\'s Atom doesn\'t say its field, and origin is only in this node', () => {
   matchIs('sunk/lop', { unplaced: 1, differences: [only('rabbitBreed.origin', 'word')] });
+});
+
+test('RA21 [AC6; Amendment 1, point 1]: a word\'s own concepts say where its Atoms stand: where two concepts it isn\'t in use its property nodes the other way round, its Atoms match it, whichever is read first', () => {
+  for (const s of ['crossed', 'crossedToo']) {
+    const { propertyNodes } = ok(`${s}/twofold`).data;
+    assert(propertyNodes.outcome === 'passes', `guard: no two of its fields share a property node; got ${show(propertyNodes)}`);
+    matchIs(`${s}/twofold`, { outcome: 'passes', cause: null });
+  }
 });
 
 // ── the sixth row about its data ──

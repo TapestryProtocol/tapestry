@@ -455,7 +455,7 @@ function seedWord({ owner = S.OWNER, ta = S.TA } = {}) {
   const setRef = (id) => ({ tapestryKey: keys[id] === undefined || keys[id] === '{}' ? null : keys[id], name: nodes[id].props.name });
   expected.nodeConceptsAnswer = (id) => {
     const want = expected.nodeConcepts[id];
-    return { concepts: want.concepts.map(([c, sets]) => ({ ...conceptOf(c), sets: sets.map(setRef) })), wordTypes: want.wordTypes };
+    return { concepts: want.concepts.map(([c, sets]) => ({ ...conceptOf(c), counts: !['word', 'graphContext'].includes(conceptOf(c).key), sets: sets.map(setRef) })), wordTypes: want.wordTypes };
   };
 
   return {
