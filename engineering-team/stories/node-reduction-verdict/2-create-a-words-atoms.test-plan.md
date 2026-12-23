@@ -100,6 +100,8 @@ The other text changes (the catalog's delete rows, a comment that cited the wron
 
 **Two of these tests were wrong as first written,** and were put right with the fixes: CA21 counted four Atoms where the word has six (its `word.slug` and `word.name` have one each), and AW19 looked for `list-node-relationships`' kinds by one that operation doesn't have.
 
+**One gap came from an older suite.** `loops-sweep` SW24 wants every reader of a class thread on its list. SW46 covers the new one, `list-set-links`.
+
 **Three older suites follow the new answers.** They pin an answer's exact members or a fixture's shape:
 
 - `list-node-concepts.test.js` (with `test/helpers/wordGraph.js`) expects `counts`.
@@ -177,6 +179,10 @@ one red test each: place-node-lib PC3, place-node PL3b, sets-workspace WP19, set
 ```
 
 RA18 passes already: the check said yes to that word, and CA21 shows the write refusing it.
+
+Green on 2026-12-22 over commit `1fee1b2e1`, staging merged in: 403 suites, each alone through the safe wrapper, 6,234 tests passed. They are every suite the change affects, those that read a changed file among them. Two needed more than one run. `loops-sweep` failed on SW24, which found that `list-set-links` now walks up the class thread: it is registered there now, with a case of its own, SW46. `mcp-server` needed its client's packages, which this worktree hasn't installed. `relationship-primitives` skips its live probe, which the wrapper refuses.
+
+A throwaway random check ran the check, the plan and the read-back over a million small graphs of two to four concepts, some with one key, and words of one to three of them. In about 620,000 the check found a property node for every field, and in each of those the Atoms said the word's own data. With either rule of Amendment 1, points 1 and 2, switched off, it found words that don't match.
 
 **The tests can be met.** A throwaway build outside the repository, kept out of this branch, passes all 38 suites above and all of the Explorer's. The other suites of the operations, about 230, ran on it too, and pass but for three that read this repository's history, which the build lacks. Those three were run here, and pass. The build shows what the tests can't: with a fault put into the plan on purpose (a field dropped, a value wrong, the nesting flat), the write and its dry run both answered `atoms-would-differ`, named the field, and kept nothing.
 
