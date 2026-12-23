@@ -11,14 +11,17 @@
  * (`owner-view.js`) and both halves of the isolated `ownerAuth` seam (`owner-auth.js`).
  */
 
-import crypto from 'node:crypto';
-import { randomHex, sha256Hex, timingSafeEqualStr } from './crypto.js';
+import { randomHex, timingSafeEqualStr } from './crypto.js';
 import {
   escapeHtml,
   sanitizeClientNameForConsent,
   sanitizeClientNameForDisplay,
 } from './consent.js';
 import { parseCookieHeader } from './pairing.js';
+import {
+  DEFAULT_MAX_SPENT_PAGE_TOKENS,
+  createPageTokenService,
+} from './page-token.js';
 import { assertOwnerView } from './owner-view.js';
 import { assertOwnerAuth } from './owner-auth.js';
 import {
@@ -33,7 +36,7 @@ import {
 } from './plain-words.js';
 
 export const OWNER_CSRF_COOKIE_PREFIX = 'tapestry_mcp_owner_csrf_';
-export const DEFAULT_MAX_OWNER_SPENT_VIEWS = 4096;
+export const DEFAULT_MAX_OWNER_SPENT_VIEWS = DEFAULT_MAX_SPENT_PAGE_TOKENS;
 export const DEFAULT_MAX_OWNER_ACTIONS_PENDING = 256;
 const MAX_SINGLE_VIEW_ACTIONS = 2048;
 
@@ -53,34 +56,6 @@ function sanitizeLabel(label) {
   const cleaned = label.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069\u200b-\u200f\u061c\ufeff"]/g, ' ')
     .replace(/\s+/g, ' ').trim().slice(0, 60);
   return cleaned || null;
-}
-
-function signViewToken(secret, payloadObj) {
-  const encoded = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
-  const mac = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
-  return `${encoded}.${mac}`;
-}
-
-function verifyViewToken(secret, token) {
-  if (typeof token !== 'string' || token.length > 1024) return null;
-  const dot = token.indexOf('.');
-  if (dot <= 0 || dot !== token.lastIndexOf('.')) return null;
-  const encoded = token.slice(0, dot);
-  const mac = token.slice(dot + 1);
-  if (!encoded || !mac) return null;
-  const expected = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
-  if (!timingSafeEqualStr(mac, expected)) return null;
-  try {
-    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    if (typeof parsed.id !== 'string' || typeof parsed.ch !== 'string'
-      || typeof parsed.csrfHash !== 'string' || typeof parsed.exp !== 'number') {
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
 }
 
 export function ownerCsrfCookieName(id, secure = false) {
@@ -421,11 +396,13 @@ export function createOwnerPageService({
   const revokeBrowserUrl = `${issuer}/oauth/owner/revoke-browser`;
   const revokeGrantUrl = `${issuer}/oauth/owner/revoke-grant`;
   const secureCookie = issuer.startsWith('https://');
-  const viewTokenSecret = crypto.randomBytes(32);
 
-  // Bounded replay tracking for verified views only; GET /oauth/owner allocates zero server-side state.
-  const spentViews = new Map();
-  const inFlightViews = new Set();
+  // Shared stateless signed page-token service; GET /oauth/owner allocates zero server-side state.
+  const viewTokens = createPageTokenService({
+    purpose: 'owner-view',
+    ttlMs: challengeTtlMs,
+    maxSpent: maxSpentViews,
+  });
   const pendingActions = new Map();
 
   function pruneMap(map, now) {
@@ -434,40 +411,25 @@ export function createOwnerPageService({
     }
   }
 
-  function pruneSpentViews(now) {
-    for (const [id, expiresAt] of spentViews) {
-      if (isExpired(expiresAt, now)) spentViews.delete(id);
-    }
-  }
-
   /** Stateless GET /oauth/owner: mints a signed short-lived view token with zero server-side storage. */
   function openOwnerPage() {
     const now = Date.now();
-    const requestId = `ownv_${randomHex(16)}`;
-    const challenge = randomHex(32);
-    const csrf = randomHex(24);
-    const expiresAt = now + challengeTtlMs;
-    const viewToken = signViewToken(viewTokenSecret, {
-      id: requestId,
-      ch: challenge,
-      csrfHash: sha256Hex(csrf),
-      exp: expiresAt,
-    });
+    const issued = viewTokens.issue({ idPrefix: 'ownv_', now });
     const entry = {
       type: 'view',
-      requestId,
-      challenge,
-      csrf,
-      viewToken,
-      content: describeOwnerView({ issuer, instanceOrigin, challenge }),
-      createdAt: now,
-      expiresAt,
+      requestId: issued.requestId,
+      challenge: issued.challenge,
+      csrf: issued.csrf,
+      viewToken: issued.token,
+      content: describeOwnerView({ issuer, instanceOrigin, challenge: issued.challenge }),
+      createdAt: issued.createdAt,
+      expiresAt: issued.expiresAt,
     };
-    const maxAgeSec = Math.max(1, Math.ceil((expiresAt - now) / 1000));
+    const maxAgeSec = Math.max(1, Math.ceil((issued.expiresAt - now) / 1000));
     return {
       ok: true,
       entry,
-      setCsrfCookie: formatOwnerCsrfCookie(requestId, csrf, { maxAgeSec, secure: secureCookie, path: '/oauth/owner' }),
+      setCsrfCookie: formatOwnerCsrfCookie(issued.requestId, issued.csrf, { maxAgeSec, secure: secureCookie, path: '/oauth/owner' }),
     };
   }
 
@@ -526,22 +488,16 @@ export function createOwnerPageService({
       return refuseJson(OWNER_ORIGIN_ERROR, 403, 'access_denied');
     }
     const now = Date.now();
-    pruneSpentViews(now);
-    const token = verifyViewToken(viewTokenSecret, body && body.view_token);
     const requestId = body && typeof body.request_id === 'string' ? body.request_id : '';
-    if (!token || !requestId || !timingSafeEqualStr(requestId, token.id) || isExpired(token.exp, now)) {
-      return refuseJson('This request is unknown, expired, or has already been used. Reload this page to try again.');
-    }
-    if (spentViews.has(token.id) || inFlightViews.has(token.id)) {
+    const token = viewTokens.verify(body && body.view_token, requestId, now);
+    if (!token || viewTokens.isUsed(token.id, now)) {
       return refuseJson('This request is unknown, expired, or has already been used. Reload this page to try again.');
     }
     const cookie = parseCookieHeader(request.headers.get('cookie')).get(ownerCsrfCookieName(token.id, secureCookie));
-    if (typeof body.csrf !== 'string' || typeof cookie !== 'string'
-      || !timingSafeEqualStr(body.csrf, cookie)
-      || !timingSafeEqualStr(sha256Hex(cookie), token.csrfHash)) {
+    if (!viewTokens.checkCsrf(token, body && body.csrf, cookie)) {
       return refuseJson(OWNER_ORIGIN_ERROR, 403, 'access_denied');
     }
-    if (spentViews.size >= maxSpentViews) {
+    if (viewTokens.isFull(now)) {
       return refuseJson(
         'Too many confirmed views are waiting to expire on this server; wait a few minutes and try again.',
         503,
@@ -550,7 +506,9 @@ export function createOwnerPageService({
     }
 
     const expectedContent = describeOwnerView({ issuer, instanceOrigin, challenge: token.ch });
-    inFlightViews.add(token.id);
+    if (!viewTokens.beginUse(token.id)) {
+      return refuseJson('This request is unknown, expired, or has already been used. Reload this page to try again.');
+    }
     let verified;
     try {
       verified = await ownerAuth.verifyOwnerAction({
@@ -564,24 +522,21 @@ export function createOwnerPageService({
       if (!verified || verified.ok !== true) {
         return verified && typeof verified === 'object'
           ? verified
-          : refuseJson('The confirmation could not be verified.', 400, 'invalid_request');
+          : refuseJson('The confirmation could not be verified. Reload this page and try again.', 400, 'invalid_request');
       }
-      if (spentViews.has(token.id)) {
+      const committed = viewTokens.commitSpent(token.id, token.exp, Date.now());
+      if (committed === 'used') {
         return refuseJson('This request is unknown, expired, or has already been used. Reload this page to try again.');
       }
-      if (spentViews.size >= maxSpentViews) {
-        pruneSpentViews(Date.now());
-        if (spentViews.size >= maxSpentViews) {
-          return refuseJson(
-            'Too many confirmed views are waiting to expire on this server; wait a few minutes and try again.',
-            503,
-            'temporarily_unavailable',
-          );
-        }
+      if (committed === 'full') {
+        return refuseJson(
+          'Too many confirmed views are waiting to expire on this server; wait a few minutes and try again.',
+          503,
+          'temporarily_unavailable',
+        );
       }
-      spentViews.set(token.id, token.exp);
     } finally {
-      inFlightViews.delete(token.id);
+      viewTokens.releaseUse(token.id);
     }
 
     const [rawBrowsers, rawGrants] = await Promise.all([
@@ -743,16 +698,16 @@ export function createOwnerPageService({
     if (!verified || verified.ok !== true) {
       return verified && typeof verified === 'object'
         ? verified
-        : refuseJson('The confirmation could not be verified.', 400, 'invalid_request');
+        : refuseJson('The confirmation could not be verified. Reload this page and try again.', 400, 'invalid_request');
     }
 
     if (expectedType === 'revoke-browser') {
       const res = await ownerView.revokePairedBrowser(entry.targetId);
-      if (!res || !res.ok) return refuseJson('That paired browser was not found.', 404, 'not_found');
+      if (!res || !res.ok) return refuseJson('That paired browser was not found. Reload this page and try again.', 404, 'not_found');
       return { ok: true, body: { removed: true, id: entry.targetId, state: 'revoked' } };
     }
     const res = await ownerView.revokeGrant(entry.targetId);
-    if (!res || !res.ok) return refuseJson('That access approval was not found.', 404, 'not_found');
+    if (!res || !res.ok) return refuseJson('That access approval was not found. Reload this page and try again.', 404, 'not_found');
     return { ok: true, body: { ended: true, id: entry.targetId, state: 'revoked' } };
   }
 

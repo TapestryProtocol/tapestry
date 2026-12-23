@@ -249,6 +249,12 @@ export function loadHttpConfig(env = process.env, httpArgs = {}) {
       'TAPESTRY_MCP_WEB_PAIRING=on requires TAPESTRY_MCP_OWNER_PAGE=on so the owner can view and remove paired browsers without a terminal.',
     );
   }
+  if (ownerPage && !publicIsLoopback && !clientIpProxy) {
+    throw new Error(
+      `TAPESTRY_MCP_OWNER_PAGE=on on the public URL ${publicUrl} requires a named trusted proxy so unpaired callers do not share one allowance. `
+      + 'Set TAPESTRY_MCP_TRUSTED_PROXY and TAPESTRY_MCP_CLIENT_IP_HEADER before starting.',
+    );
+  }
 
   return Object.freeze({
     host,
