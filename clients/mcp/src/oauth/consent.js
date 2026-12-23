@@ -341,12 +341,16 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
 `;
 }
 
+function linkifySafeInternalRoutes(escapedText) {
+  return escapedText.replace(/(\/oauth\/(?:pair\/start|owner))(?![A-Za-z0-9/_-])/g, '<a href="$1">$1</a>');
+}
+
 export function renderErrorPage(title, message) {
   return `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8" /><title>${escapeHtml(title)}</title>
 <style>body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 3rem auto; padding: 0 1.25rem; }</style></head>
-<body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p></body>
+<body><h1>${escapeHtml(title)}</h1><p>${linkifySafeInternalRoutes(escapeHtml(message))}</p></body>
 </html>
 `;
 }
