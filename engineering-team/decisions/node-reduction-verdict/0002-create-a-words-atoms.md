@@ -1,6 +1,6 @@
 # ADR 0002: One operation creates a word's Atoms, and the readiness read compares them with the word
 
-**Status:** Accepted (by the owner, 2026-12-22, with its new wording); Amendment 1 accepted (by the owner, 2026-12-22, during the review, but for the words of X302)
+**Status:** Accepted (by the owner, 2026-12-22, with its new wording); Amendments 1 and 2 accepted (by the owner, 2026-12-22, during the review, but for the words of X303)
 **Date:** 2026-12-22
 **Story:** `engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.md`
 **Builds on:** ADR `node-reduction-verdict/0001` (whether a word can be reduced), and `docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md` § 4, R1 to R5 (what an Atom and a value node are).
@@ -225,7 +225,7 @@ Ids run on from the last used on every branch, 2026-12-22. The Implementer check
 
 ## Amendment 1 — what the review found
 
-**Status:** Accepted by the owner on 2026-12-22. "Fix them all" answered a message that gave points 1, 2 and 4 in plain words and named the sixteen findings. The words of X302 are new since then, and wait for the owner.
+**Status:** Accepted by the owner on 2026-12-22. "Fix them all" answered a message that gave points 1, 2 and 4 in plain words and named the sixteen findings. X301 and X302 were shown to the owner after the second review, and approved with Amendment 2.
 
 1. **An Atom's place is directly inside what it hangs from.** This replaces Decision 3's second bullet. For an Atom of the word that is a section, and for any other it is the place of the Atom above it. An Atom none of whose property node's places is there doesn't say its field.
    - Which of several property nodes gives an object its name no longer matters. So a word of two concepts with one key gets its Atoms, even when each concept describes a different part of one object.
@@ -250,3 +250,22 @@ Ids run on from the last used on every branch, 2026-12-22. The Implementer check
     - `import file` can restore a word's membership in *tapestry value* without the label or an Atom.
     - `import nostr` puts an element in either concept when a letter's `z` tag names it, since anyone's letter is accepted.
     - The raw routes in `src/api/normalize/` can add a node to either concept, or strip one's memberships.
+
+## Amendment 2 — what the second review found
+
+**Status:** Accepted by the owner on 2026-12-22. "Fix all thirteen" answered a message that gave the three blocking findings in plain words and pointed to the review for the ten others. The words of X303 are new since then, and wait for the owner.
+
+1. **An Atom with no value holds nothing.** Its field differs whatever the word has there, a null included. Only a field that is an object goes without a value node.
+2. **The two concepts must stand alone.** `create-concept` puts every new concept under *word*, so two made with it would make each Atom and value node a word. `create-atoms` therefore asks that no set hold the superset of either. If one does, it is `not-ready`, and `missing` says "a superset of the concept atom that sits under no other set". While such a concept is empty, `delete-concept` takes it out, and importing the concept's file puts it back standing alone. `create-concept` stays as it is.
+3. **The page knows from its first read.** With `identity`, `list-concepts` gives `atomsOnly`, true for *atom* and *tapestry value* alone. The Explorer's concept page passes it to its tabs, so the Sets tab never draws "New set" there, nor the Elements tab "New element", whatever else is still being read or failed. `linkRefused` still says it of a single set.
+4. **Where an Atom stands is looked for in the word's own concepts first.** Point 1 of Amendment 1 said so of the places; now it holds of the walk too. The walk goes up only through property nodes that lead to one of those concepts, and it may take as many steps as a tree the check accepts can need. So other concepts' trees can't use up the steps. Where several places are possible, an Atom goes first to one whose field holds its value, and the Atoms are placed in an order that doesn't depend on their random keys.
+5. **A word with no data of its own can't be reduced.** Its Tapestry JSON holds only what the graph rebuilds, so there would be no Atom. "Every value can be a value node" fails, cause `no-data`, with no field to name.
+6. **Two more lists know a value.** `list-concept-relationships` gives an end that is an Atom or a value node, and no word, its `kind`. `list-node-relationships` gives a value node its key as `workedOutName`, and sorts by it.
+7. **A set linked under one of the two before this story takes no nodes.** `create-element` and `add-to-concept` refuse it as `set`, `made-elsewhere`. `unlink-set` takes the link out.
+8. **`graph adopt` is one more way** beside `import nostr` in Amendment 1, point 10. It records a letter through the same code.
+9. **Focus.** "Check again" keeps the focus when it closes the card.
+10. **Words.**
+
+    | Id | Where | Text |
+    |---|---|---|
+    | X303 | "Every value can be a value node", cause `no-data` | "It has no data of its own." |
