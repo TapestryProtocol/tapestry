@@ -34,15 +34,19 @@ const PATTERNS = [/\b[A-Z]\d{1,2}\.\d+(\.[a-z])?\b/g, /\bP-\d+\b/g];
 const FEEDS_FIRMWARE = {
 };
 
-const MCP_CODE_ROOTS = ['clients/mcp/src'];
-const MCP_TEST_FILES = ['test/mcp-server.test.js', 'test/mcp-server-http.test.js'];
+const MCP_CODE_ROOTS = ['clients/mcp/src', 'clients/mcp/bin'];
+const MCP_TEST_FILES = ['test/mcp-server.test.js', 'test/mcp-server-http.test.js', 'clients/mcp/README.md'];
 const MCP_DOC_ROOTS = ['engineering-team/stories/mcp-server', 'engineering-team/decisions/mcp-server'];
 const MCP_PRIVATE_LABEL_PATTERNS = [
   ...PATTERNS,
-  /\b[XY]\d+_\d+\b/g,
-  /\bFinding\s+\d+\b/gi,
-  /\bRequirement\s+\d+\b/gi,
-  /\([SMXY]\d+\)/g,
+  /\b[XY]\d{1,2}(?:[_-]\d+)?\b/gi,
+  /\bFindings?(?:\s+(?:No\.?\s*|#))?\s*\d+\b/gi,
+  /\bRequirements?(?:\s+(?:No\.?\s*|#))?\s*\d+\b/gi,
+  /\([HSMXY]\d+(?:\s*,\s*[HSMXY]\d+)*\)/g,
+  /\([HSMXY]\d+[;,]/g,
+  /\(ruling\s+\d+(?:\s*[;,][^)]*)?\)/gi,
+  /(?:\/Users\/|\/home\/)[A-Za-z0-9._-]+/g,
+  /\bAntigravity\b/gi,
 ];
 
 // Fair public uses in MCP docs and older tests that match a pattern above, each with its exact count and reason.
@@ -53,13 +57,13 @@ const MCP_PUBLIC_EXCEPTIONS = {
   'engineering-team/stories/mcp-server/6-oversized-body-413-arrives.md': [
     { id: 'finding 4', count: 1, reason: 'Refers to public review engineering-team/reviews/mcp-server/6-oversized-body-413-arrives.md (round 1).' },
     { id: 'Finding 4', count: 1, reason: 'Refers to public review engineering-team/reviews/mcp-server/6-oversized-body-413-arrives.md (round 1).' },
+    { id: 'Findings 1', count: 1, reason: 'Refers to public review engineering-team/reviews/mcp-server/6-oversized-body-413-arrives.md (round 1).' },
   ],
   'engineering-team/stories/mcp-server/6-oversized-body-413-arrives.test-plan.md': [
     { id: 'finding 4', count: 4, reason: 'Refers to public review engineering-team/reviews/mcp-server/6-oversized-body-413-arrives.md (round 1).' },
   ],
   'test/mcp-server-http.test.js': [
-    { id: 'finding 4', count: 2, reason: 'Existing titles of L7 (public review 6-oversized-body-413-arrives.md) and O1 (Story 3).' },
-    { id: 'finding 6', count: 1, reason: 'Existing title of C2 (Story 3).' },
+    { id: 'finding 4', count: 1, reason: 'Existing title of L7 referring to public review engineering-team/reviews/mcp-server/6-oversized-body-413-arrives.md (round 1).' },
   ],
 };
 
@@ -157,18 +161,22 @@ test('T3 every file listed still exists, and a FEEDS_FIRMWARE file holds no id b
 
 test('T4 the MCP public-text patterns catch private labels in titles, comments, and records while allowing public test-plan labels', () => {
   const caught = mcpLabelsIn([
-    "test('X1_1: sample title (M1)', () => {});",
-    '// Finding 18: comment with (S2) and (M4) and (M5)',
-    '/* Requirement 11 and Y2_3 in block comment */',
-    'Record line naming A10.34 and P-210.',
+    "test('X99_9: sample title (M9) and (H9) and (H8; RFC 7591)', () => {});",
+    '// Finding 99, Findings 98, finding #97, Finding No. 96, (S9), (M9, S8), (ruling 9)',
+    '/* Requirement 95, requirements 94, Y98, X97-2, x96_1, /Users/example, /home/example */',
+    'Record line naming A99.99 and P-999.',
   ].join('\n')).map((f) => f.id);
-  for (const id of ['X1_1', '(M1)', 'Finding 18', '(S2)', '(M4)', '(M5)', 'Requirement 11', 'Y2_3', 'A10.34', 'P-210']) {
+  for (const id of [
+    'X99_9', '(M9)', '(H9)', '(H8;', 'Finding 99', 'Findings 98', 'finding #97', 'Finding No. 96',
+    '(S9)', '(M9, S8)', '(ruling 9)', 'Requirement 95', 'requirements 94', 'Y98', 'X97-2', 'x96_1',
+    '/Users/example', '/home/example', 'A99.99', 'P-999',
+  ]) {
     assert(caught.includes(id), `missed ${id}; caught ${caught.join(', ')}`);
   }
   const allowed = mcpLabelsIn([
     "test('HW7: plain wording and GATE5 and WP6 and OP3 and FG4 and P2_OFF', () => {});",
-    '// Public plans define HW8, HW16, D1, F1, K6, R7, A4, C4, L7, W3, G1, S1, T3, O1, M3, U1, P6, E10, SF3',
-    'PKCE S256, RFC 7591, ADR mcp-server/0007, version 2.1.3.',
+    '// Public plans define HW8, HW18, D1, F1, K6, R7, A4, C4, L7, W3, G1, S1, T3, O1, M3, U1, P6, E10, SF3',
+    'PKCE S256, RFC 7591, -x509, ADR mcp-server/0007, version 2.1.3.',
   ].join('\n'));
   assert(!allowed.length, `caught public label: ${allowed.map((f) => `${f.line}: ${f.id}`).join('; ')}`);
 });
