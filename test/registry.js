@@ -860,6 +860,9 @@ const suites = [
   // through test/helpers/accessHarness.js, the general settings routes that never write it, and the docs. The locks,
   // reads, load-bearing few and delete notes are test/operations/graph/firmware-safety-locks.test.js. Stack-free.
   { file: 'firmware-safety-switch.test.js' },
+  // Firmware safety locks and installed-firmware record lock on write routes outside the operations list
+  // (ADR firmware-safety-switch/0005). Stack-free.
+  { file: 'api-routes-firmware-locks.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

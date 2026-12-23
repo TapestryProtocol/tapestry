@@ -8,6 +8,7 @@
  */
 
 const { runCypher } = require('../../lib/neo4j-driver');
+const firmware = require('../../lib/routeFirmware');
 const { regenerateJson } = require('../normalize/helpers');
 // A JSON schema's word types (ADR graph-operations-first-slice/0047 Decision 8).
 const { JSON_SCHEMA_WORD_TYPES } = require('../../lib/jsonSchemaWordTypes');
@@ -33,6 +34,8 @@ async function handleGenerateJsonSchema(req, res) {
     if (rows.length === 0) return res.json({ success: false, error: `Concept "${concept}" not found` });
     const { schemaUuid, schemaName, primaryUuid, primaryName, conceptSlug } = rows[0];
     if (!schemaUuid) return res.json({ success: false, error: `Concept "${concept}" has no JSON Schema node. Run 'tapestry normalize skeleton "${concept}"' first.` });
+    await firmware.load();
+    if (firmware.refuseLockedNode(res, schemaUuid, { name: schemaName })) return;
 
     // Fetch all properties in the tree (at all depths) with their direct parent
     const allProps = await runCypher(`

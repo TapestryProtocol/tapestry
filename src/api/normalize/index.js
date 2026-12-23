@@ -3459,6 +3459,7 @@ async function handleSaveElementJson(req, res) {
     if (rows.length === 0) {
       return res.json({ success: false, error: `Element "${uuid}" not found` });
     }
+    if (firmware.refuseLockedNode(res, uuid, { name: rows[0].name })) return;
 
     await regenerateJson(uuid, json);
 
@@ -4286,6 +4287,7 @@ async function handleSetSlug(req, res) {
     if (!rows.length) return res.json({ success: false, error: `Concept "${concept}" not found` });
 
     const headerUuid = rows[0].uuid;
+    if (firmware.refuseLockedNode(res, headerUuid, { name: rows[0].name })) return;
 
     // Check uniqueness
     const dupes = await runCypher(`
@@ -4725,6 +4727,7 @@ async function handleSetBTag(req, res) {
     const mk = marker || 'pointer';
     if (mk === 'b-tag-deferred')
       return res.status(400).json({ success: false, error: 'b-tag-deferred is a reserved sentinel' });
+    if (firmware.refuseLockedNode(res, uuid)) return;
 
     // Rebuild the event's tag list from the graph, dropping any existing
     // b tag for this target (idempotent set / clean remove).
@@ -4802,6 +4805,7 @@ async function handleSetJsonTag(req, res) {
     const { uuid, json, remove } = req.body || {};
     if (!uuid) return res.status(400).json({ success: false, error: 'Missing uuid' });
     if (!remove && json === undefined) return res.status(400).json({ success: false, error: 'Missing json or remove flag' });
+    if (firmware.refuseLockedNode(res, uuid)) return;
 
     // Get existing tags
     const tagRows = await runCypher(`

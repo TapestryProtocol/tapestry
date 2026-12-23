@@ -24,6 +24,7 @@ Because the installed-firmware list records the nodes that firmware installation
    - `graph add-to-concept` answers `firmware-record` (`409`) with safety on or off.
    - The refusal message is `"This node is the record of the firmware installed here. It changes only when firmware is installed."` It never appends `SAFETY_LINE` and never mentions the safety switch.
    - Each of the five operations calls `refuseInstalledRecord` immediately after reading the node, before any check that follows the safety switch.
+   - Outside the operations list, `POST /api/normalize/save-element-json`, `POST /api/normalize/set-json-tag`, `POST /api/tapestry-key/:key`, `POST /api/normalize/set-b-tag`, `POST /api/normalize/set-slug`, and `POST /api/property/generate-json-schema` read the same lock through `routeNodeLockRefusal` (`src/operations/catalog/graph/_firmwareSafety.js`, called via `src/lib/routeFirmware.js`'s `refuseLockedNode`).
 
 4. **Read predictors and `rules repair` match the write lock.**
    - `graph describe-section` reads `FS.installedRecordCode(facts.uuid, 'firmware-node')` for both `fields` and `rename`.

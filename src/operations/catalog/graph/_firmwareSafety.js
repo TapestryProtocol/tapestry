@@ -99,6 +99,22 @@ function refuseInstalledRecord(address, opts) {
   if (err) throw err;
 }
 
+/**
+ * Refusal object for a write route outside the operations list targeting `address`, or null when allowed:
+ * the installed-firmware record stays locked with safety on (firmware-node) or off (firmware-record), and
+ * any other firmware node follows the owner's firmware safety switch (firmware-node ending with SAFETY_LINE).
+ */
+function routeNodeLockRefusal(address, { name = null } = {}) {
+  if (typeof address !== 'string' || !address) return null;
+  const recordErr = installedRecordRefusal(address, { onCode: 'firmware-node', input: null });
+  if (recordErr) return recordErr;
+  if (firmwareLocked() && reader().isFirmwareNode(address)) {
+    const label = name ? `"${name}" (${address})` : address;
+    return lockRefusal('firmware-node', `${label} is one of firmware's own nodes, so its fields and tags stay as the firmware installed them. Nothing changed.`);
+  }
+  return null;
+}
+
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const reader = () => require('../../../lib/installedFirmware');
 function assistant() {
@@ -180,5 +196,5 @@ function loadBearing(message, facts) {
 
 module.exports = {
   SAFETY_LINE, FIRMWARE_NOTE, LOCK_WHEN, FIRMWARE_RECORD, RECORD_WORDS, LOAD_BEARING, ACCEPT_BREAKING, CASES, LOAD_BEARING_ANSWER,
-  firmwareLocked, lockRefusal, installedRecordCode, installedRecordRefusal, refuseInstalledRecord, kernelConcept, kernelType, kernelSection, typeBreaks, loadBearingSet, loadBearing,
+  firmwareLocked, lockRefusal, installedRecordCode, installedRecordRefusal, refuseInstalledRecord, routeNodeLockRefusal, kernelConcept, kernelType, kernelSection, typeBreaks, loadBearingSet, loadBearing,
 };
