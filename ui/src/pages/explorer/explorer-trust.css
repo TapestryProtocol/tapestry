@@ -52,12 +52,13 @@
  * Bands. Each has an edge colour, an edge pattern and a ground, set on the legend item and on the card alike, so no band
  * depends on colour alone (design guide rule 19): own is solid, trusted double, not trusted dotted, not scored dashed,
  * and no author has no edge. Edges use the tones' text colours, which stand at 3:1 or better against the card in both
- * themes; a concept card also names its band in words.
+ * themes; a concept card also names its band in words. Own and not scored keep the card's own ground, so the card's
+ * small text stays at 4.5:1 or better (review round 2).
  */
-.explorer .explorer-trust-own       { --trust-edge: var(--tone-indigo-text);  --trust-edge-style: solid;  --trust-ground: var(--tone-indigo-bg); }
+.explorer .explorer-trust-own       { --trust-edge: var(--tone-indigo-text);  --trust-edge-style: solid;  --trust-ground: var(--surface-card); }
 .explorer .explorer-trust-trusted   { --trust-edge: var(--tone-emerald-text); --trust-edge-style: double; --trust-ground: var(--tone-emerald-bg); }
 .explorer .explorer-trust-untrusted { --trust-edge: var(--tone-red-text);     --trust-edge-style: dotted; --trust-ground: var(--tone-red-bg); }
-.explorer .explorer-trust-unknown   { --trust-edge: var(--tone-slate-text);   --trust-edge-style: dashed; --trust-ground: var(--surface-muted); }
+.explorer .explorer-trust-unknown   { --trust-edge: var(--tone-slate-text);   --trust-edge-style: dashed; --trust-ground: var(--surface-card); }
 .explorer .explorer-trust-noAuthor  { --trust-edge: var(--border-hairline);   --trust-edge-style: solid;  --trust-ground: var(--surface-card); }
 /* The edge is two lines wide, so double, dotted and dashed read as patterns; no author keeps a hairline. */
 .explorer .explorer-trust-own,

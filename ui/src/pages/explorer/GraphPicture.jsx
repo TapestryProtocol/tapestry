@@ -94,8 +94,8 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = 
   const [selectedLineId, setSelectedLineId] = useState(null);
 
   const picture = read.state === IN && read.value ? read.value : EMPTY_DATA;
-  // The trust lens (ADR explorer-trust-lens/0001): `shown` is the answer, or the answer without the concepts below the
-  // owner's trust cutoff when the reader asks for that. Off, it is the answer itself.
+  // The trust lens (ADR explorer-trust-lens/0001): `shown` is the answer, or the answer without the concepts the
+  // owner's web of trust doesn't trust when the reader asks for that. Off, it is the answer itself.
   const lens = useTrustLens(picture);
   const shown = lens.shown;
   const zoom = ZOOM_STEPS[zoomIndex];

@@ -37,7 +37,13 @@ export default function useTrustLens(picture) {
     reading: on && !ready && !failed,
     failed,
     only: narrowed,
-    toggle: () => { setOn((v) => !v); setOnly(false); setRefused(false); },
+    // Turning on reads trust afresh, so nothing from the last read (or its failure) shows while the new one runs.
+    toggle: () => {
+      if (!on) owner.retry();
+      setOn(!on);
+      setOnly(false);
+      setRefused(false);
+    },
     toggleOnly: () => setOnly((v) => !v),
     verdicts,
     shown,

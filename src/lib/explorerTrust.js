@@ -9,7 +9,8 @@
  * Five bands, judged by each pair's concept header:
  *   own        the instance's own (its assistant's or its owner's), needing no score
  *   trusted    kept from the owner's point of view
- *   untrusted  in everyone's picture, left out of the owner's: below the trust cutoff
+ *   untrusted  in everyone's picture, left out of the owner's: below the trust cutoff, or no score of its own once the
+ *              instance has scores ("Not trusted")
  *   unknown    the owner's read is missing or says no scores exist yet (`pov.scored` not true): never folded into untrusted
  *   noAuthor   the header records no author
  *
@@ -77,7 +78,7 @@ function canShowOnlyTrusted(verdicts) {
 }
 
 /**
- * The picture without the concepts below the cutoff, and without every relationship and join that touches one. Unknown
+ * The picture without the concepts that aren't trusted, and without every relationship and join that touches one. Unknown
  * and authorless concepts stay: what can't be judged is not hidden. An unscored verdict returns the picture as it is.
  */
 function withoutUntrusted(picture, verdicts) {
