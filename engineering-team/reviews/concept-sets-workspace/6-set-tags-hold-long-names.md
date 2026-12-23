@@ -10,7 +10,7 @@
 
 **Story:** `engineering-team/stories/concept-sets-workspace/6-set-tags-hold-long-names.md` · **ADR:** none (a bug, Architecture skipped) · **Test plan:** `engineering-team/stories/concept-sets-workspace/6-set-tags-hold-long-names.test-plan.md`
 
-**Verdict:** CHANGES_REQUESTED (round 2). Round 1's findings are fixed, but for a wrong number in one nit. Round 2 has one blocking finding and three non-blocking. See "Round 2 (2026-12-22)" at the end.
+**Verdict:** PASS (round 3, 2026-12-22). Rounds 1 and 2 each had one blocking finding, and their findings are fixed. Round 3's one non-blocking finding and two nits are fixed too. See "Round 3 (2026-12-22)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -140,6 +140,43 @@ On b418c568e, which fixes round 1's findings. Staging hasn't moved.
 
 - The list card's title, and the line under it, don't break such a name either, so the page scrolls sideways at 760 px, as it does on staging. Suggested: a ledger row.
 
-## Verdict
+## Verdict (round 2)
 
 **CHANGES_REQUESTED**
+
+## Round 3 (2026-12-22)
+
+On 50c33b653, which fixes round 2's findings, and then on 474d457ea, which fixes this round's. Staging hasn't moved, and no open PR changes the same files.
+
+**Gates, on both.** 144 of 144 suites exit 0. The recorded gate on the last commit: `Overall: PASS — 131 passed, 0 failed, 1 skipped across 8 suites · record tmp/gate-runs/20261223T021747Z-17987-ed9a.json`. `harness-lint: clean (0 violations)`. The build's CSS has 4,379 braces each way. CI still has to run the full gate, which can't run on this Mac.
+
+**Round 2's findings.** All four are fixed. With names of 63 to 150 characters and no place to break, the independent check found both buttons whole and in place at 1440, 1024 and 760 px. The tests now catch the two wrong changes named there, and the two wrong figures are gone.
+
+**What was looked for this time.** Two blocking findings had each come one round late, so both of us looked for kinds of case not tried before:
+- **My sweep:** 20 kinds of set name on 280 pages, compared with staging's build. No fault, and no row is worse than on staging. On round 1's fix the same sweep gives 75 places worse than staging.
+- **The independent check:** the preview panel open beside the list; a row during and after a change, with firmware safety on and off; resizing across 1024 px; a list of 363 rows; larger text, wider text spacing and forced colours; and 12 still pages in macOS's own WebKit. It found one fault from this change, the first below.
+
+### Findings, all fixed
+
+1. **Non-blocking. `ui/src/pages/explorer/explorer.css`, `.explorer-set-tag-name`: one line was no longer 28 px high when the browser's font size isn't 16 px (AC6).** The name's padding was in rem, and the rest of the tag's height is in px. I measured 34 px at a font size of 20 and 40 px at 24, where staging has 28 at 20 by the independent check's measure. Nothing overlapped or was cut. Now 28 px at 12, 16, 20 and 24, and WN1 asks for it.
+2. **Nit.** The plan gave two of the sweep's name lengths wrong: 42 and 77 characters, not 38 and 76.
+3. **Nit.** The ledger row on the list's title didn't name two other places that don't break such a name: the refusal's panel and the take-out card.
+
+The independent check suggested the fix for the first and tried it. It hasn't read the commit that carries it. I repeated the sweep, the 32 pages and the tests on that commit.
+
+### Seen on the way, not this story's
+
+- A list of more than 200 rows draws every row once the window narrows below 1024 px, on staging too. Ledger row `2026-12-22-sets-narrowed-list-draws-all`.
+
+### Spec adherence now
+
+AC1 to AC6 are met on the built page in Chromium, each with a test: AC1 WN1 and WN2; AC2 WN3; AC3 WN1 and WN4; AC4 WN5, WN6 and WN7; AC5 WN1 to WN4; AC6 WP11, WN1 and the workspace's other suites.
+
+### Still to do after the merge
+
+- The same look at real names, reading only, on the real build.
+- One look in Safari itself. Firefox hasn't been tried.
+
+## Verdict
+
+**PASS**

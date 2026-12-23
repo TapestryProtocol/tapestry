@@ -1,6 +1,6 @@
 # Story 6: A set tag holds a long set name
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-22
 **Type:** Bug
 

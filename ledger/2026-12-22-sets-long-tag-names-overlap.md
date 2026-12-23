@@ -3,8 +3,8 @@
 **Id:** 2026-12-22-sets-long-tag-names-overlap
 **Type:** bug
 **Opened:** 2026-12-22 (book close `concept-sets-workspace`, the look at word at full size)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-22 (story concept-sets-workspace #6). The look at real names on the built page follows the merge.
 
 **What was seen.** On david.tapestry.ninja, in Chrome with a window 1,444 px wide, signed in as the owner, reading only. That instance served `index-DqE1C7bq.js`, story 4's build. Rows were counted once for each distinct text, and a row counts when the name in at least one of its tags takes two lines or more:
 
