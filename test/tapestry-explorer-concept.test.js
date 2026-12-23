@@ -1293,9 +1293,9 @@ function coreWant(c) {
 
 // ── CG1 and CG2: opening a concept, and its addresses ────────────────────────────────────────────────────────────
 
-test('CG1: /explorer and an unknown path under it open the Concepts table with replace; a Name link and the bold "word" of a "Sits under" cell open that concept on "Overview", whose head reads K3\'s kind line and the name, with no sentence under it (removed at the owner\'s word, 2026-12-20), over X177\'s first six tabs in a nav named L4, the tab in view aria-current="page"', async () => {
+test('CG1: an unknown path under /explorer opens the Concepts table with replace; a Name link and the bold "word" of a "Sits under" cell open that concept on "Overview", whose head reads K3\'s kind line and the name, with no sentence under it (removed at the owner\'s word, 2026-12-20), over X177\'s first six tabs in a nav named L4, the tab in view aria-current="page"', async () => {
   const w = W();
-  for (const at of ['/explorer', '/explorer/nope/deeper']) {
+  for (const at of ['/explorer/nope/deeper']) {
     await withPage({ at }, async (p) => {
       const l = p.router.location();
       assert(l.pathname === CONCEPTS && p.router.navs.length >= 1 && p.router.navs.every((x) => x.replace), `CG1: ${at} opens ${CONCEPTS} with replace (${ADR} Decision 5); got ${show(p.router.navs)}, at ${l.pathname}`);

@@ -1,5 +1,6 @@
 import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { CONCEPTS_PATH, conceptPath, nodePath } from '@tapestry/explorerAddress';
+import RecentPage from './RecentPage';
 import ConceptsPage from './ConceptsPage';
 import ConceptPage from './ConceptPage';
 import ConceptOverview from './ConceptOverview';
@@ -29,7 +30,9 @@ import SearchResultsPage from './SearchResultsPage';
  * one route, { path: '/explorer', element: <ExplorerPage />, children: explorerRoutes }, whose page keeps the gate and
  * the frame and renders the matched child through <Outlet>.
  *
- *   /explorer                          the Concepts table, with replace; the Set up page while the graph is blank
+ *   /explorer                          the Recent page, with replace; the Set up page while the graph is blank
+ *   /explorer/recent                   the Recent page: what changed in the graph, one activity at a time; ?change={change id}
+ *                                      opens the activity that holds that change, and without it the newest
  *   /explorer/concepts                 the Concepts page: K1's head and the Concepts table
  *   /explorer/nodes                    the Nodes page: K1's head and the Nodes table
  *   /explorer/picture                  the Picture page: K1's head and the whole graph's picture
@@ -73,6 +76,7 @@ function ToWordOverview() {
 
 const explorerRoutes = [
   { index: true, element: <ExplorerStart /> },
+  { path: 'recent', element: <RecentPage /> },
   { path: 'concepts', element: <ConceptsPage /> },
   {
     path: 'concept/:key',

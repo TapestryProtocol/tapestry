@@ -773,6 +773,8 @@ const suites = [
   // rendered in Node through test/helpers/jsxRender.js. The read graph picture has its own suite under test/operations/graph/.
   { file: 'tapestry-explorer-picture-lib.test.js' },
   { file: 'tapestry-explorer-picture.test.js' },
+  // The Recent page (/explorer/recent): how change entries are grouped, what is said of them, and their picture.
+  { file: 'tapestry-explorer-recent-lib.test.js' },
   // tapestry-explorer-search-tapestries #6 (ADR tapestry-explorer-search-tapestries/0002): one concept's three pictures.
   { file: 'tapestry-explorer-concept-pictures-lib.test.js' },
   { file: 'tapestry-explorer-concept-pictures.test.js' },

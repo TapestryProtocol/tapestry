@@ -39,7 +39,7 @@
  *   NP1  the head: K1's kind line and "Whole graph", the tabs nav named "Tabs of Whole graph" (L4), "Nodes"
  *        aria-current="page" and "Concepts" not; CP2 over the table; a tab press adds a history entry
  *   NP2  the Concepts page draws the same tabs, "Concepts" aria-current="page", links to both addresses; /explorer
- *        still opens "Concepts"
+ *        opens "Recent"
  *   NP3  the route table holds `nodes`; an address with filter, labels, sort, dir and page opens that view, and the first
  *        request asks for it; an unknown label, sort or page opens as the table opens
  *   NP4  the four headings (X168); Name and Labels have sort buttons with aria-sort, Kind and Concepts neither
@@ -119,6 +119,7 @@ const GRAPH_API = '/api/tapestry/graph/';
 const NL = String.fromCharCode(10);
 const AUTHOR = '3c'.repeat(32);
 const PERSON = 'ab'.repeat(32);
+const RECENT = '/explorer/recent';
 const CONCEPTS = '/explorer/concepts';
 const NODES = '/explorer/nodes';
 const PICTURE = '/explorer/picture';
@@ -937,7 +938,7 @@ test('NP1: the head of "Nodes" reads K1\'s kind line and the title "Whole graph"
     assert(nav, `NP1: the tabs "${w.X172[0]}" and "${w.X172[1]}" (X172) stand in a nav element (${ADR} Decision 7: GraphTabs.jsx)`);
     const name = fill(w.L4, { name: w.K1title });
     assert(nav.props['aria-label'] === name, `NP1: the nav is named "${name}" (L4); got ${show(nav.props['aria-label'])}`);
-    const want = [[w.X172[0], CONCEPTS, null], [w.X172[1], NODES, 'page'], [w.X172[2], PICTURE, null], [w.X172[3], HEALTH_AUDIT, null]];
+    const want = [['Recent', RECENT, null], [w.X172[0], CONCEPTS, null], [w.X172[1], NODES, 'page'], [w.X172[2], PICTURE, null], [w.X172[3], HEALTH_AUDIT, null]];
     assert(show(tabState(nav)) === show(want), `NP1: the tabs read X172, each a link to its address, "${w.X172[1]}" aria-current="page" (${ADR} Decision 7; ADR tapestry-explorer-search-tapestries/0001 Decision 4); want ${show(want)}, got ${show(tabState(nav))}`);
     const at = orderOf(tree);
     const h1 = visibleAll(tree, (x) => x.type === 'h1')[0];
@@ -954,10 +955,10 @@ test('NP1: the head of "Nodes" reads K1\'s kind line and the title "Whole graph"
   });
 });
 
-test('NP2: at /explorer/concepts the Concepts page draws the same tabs under its title, "Concepts" aria-current="page" and "Nodes" not, linking to /explorer/concepts and /explorer/nodes; a press on "Nodes" adds a history entry; /explorer still opens "Concepts"', async () => {
+test('NP2: at /explorer/concepts the Concepts page draws the same tabs under its title, "Concepts" aria-current="page" and "Nodes" not, linking to /explorer/concepts and /explorer/nodes; a press on "Nodes" adds a history entry; /explorer opens "Recent"', async () => {
   const w = W();
   assert(fs.existsSync(path.join(EXPLORER, 'GraphTabs.jsx')), `NP2: ui/src/pages/explorer/GraphTabs.jsx does not exist yet: ConceptsPage.jsx draws it under the title (${ADR} Decision 7: "The whole graph's tabs")`);
-  const want = [[w.X172[0], CONCEPTS, 'page'], [w.X172[1], NODES, null], [w.X172[2], PICTURE, null], [w.X172[3], HEALTH_AUDIT, null]];
+  const want = [['Recent', RECENT, null], [w.X172[0], CONCEPTS, 'page'], [w.X172[1], NODES, null], [w.X172[2], PICTURE, null], [w.X172[3], HEALTH_AUDIT, null]];
   const name = fill(w.L4, { name: w.K1title });
   await withPage({ at: CONCEPTS }, async (p) => {
     const tree = p.env.tree;
@@ -976,9 +977,13 @@ test('NP2: at /explorer/concepts the Concepts page draws the same tabs under its
     await back(p);
     assert(p.router.location().pathname === CONCEPTS, `NP2: Back returns to ${CONCEPTS}; at ${p.router.here()}`);
   });
+  const onRecent = want.map(([name, to]) => [name, to, to === RECENT ? 'page' : null]);
   await withPage({ at: '/explorer' }, async (p) => {
     const nav = graphTabs(p.env.tree);
-    assert(p.router.location().pathname === CONCEPTS && nav && show(tabState(nav)) === show(want), `NP2: /explorer still opens "${w.X172[0]}" (story, "Opening the Explorer still opens Concepts"); at ${p.router.here()}, tabs ${show(nav && tabState(nav))}`);
+    assert(p.router.location().pathname === RECENT && nav && show(tabState(nav)) === show(onRecent), `NP2: /explorer opens the Recent page; at ${p.router.here()}, tabs ${show(nav && tabState(nav))}`);
+    // Its reads are its own suite's (tapestry-explorer-recent-lib): this one serves none of them.
+    assert(p.f.unknown.length > 0 && p.f.unknown.every((u) => /\/graph\/(history|list-relationship-types|list-concepts)\?/.test(u)), `NP2: the Recent page reads the changes; got ${show(p.f.unknown)}`);
+    p.f.unknown.length = 0;
   });
 });
 

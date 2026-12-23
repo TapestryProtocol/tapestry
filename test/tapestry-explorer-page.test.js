@@ -1379,12 +1379,12 @@ test('P12: the owner\'s page opens on the Concepts table at /explorer/concepts; 
     // (the kind word set semibold, design guide: "Kind line ... with the kind word at 600") does not move or hide it.
     const order = visibleStrings(main);
     // Story #2: a heading's term stands beside its sort button, so its place is the first visible string that reads it.
-    // Story tapestry-explorer-nodes #1 and tapestry-explorer-search-tapestries #3: the tabs "Concepts", "Nodes", "Picture" and "Health Audit" (X172) stand between the title and CP1.
+    // Story tapestry-explorer-nodes #1 and tapestry-explorer-search-tapestries #3: the tabs "Recent", "Concepts", "Nodes", "Picture" and "Health Audit" (X172) stand between the title and CP1.
     const [tabConcepts, tabNodes, tabPicture, tabHealthAudit] = w.X172;
-    const pos = [w.K1.kind, w.K1.title, tabConcepts, tabNodes, tabPicture, tabHealthAudit, w.CP1, ...w.X86, ROWS[0].name].map((s) => (w.X86.includes(s) ? order.findIndex((l) => l.text === s) : placeOf(main, order, s).first));
-    assert(pos.every((v, i) => v >= 0 && (i === 0 || v > pos[i - 1])), `P12: the main area reads, in order, ${show([w.K1.kind, w.K1.title, tabConcepts, tabNodes, tabPicture, tabHealthAudit, w.CP1, ...w.X86, 'the rows'])} (story, The Concepts table; P1 and B5; the tabs under the title); positions ${show(pos)} in ${show(t)}`);
+    const pos = [w.K1.kind, w.K1.title, 'Recent', tabConcepts, tabNodes, tabPicture, tabHealthAudit, w.CP1, ...w.X86, ROWS[0].name].map((s) => (w.X86.includes(s) ? order.findIndex((l) => l.text === s) : placeOf(main, order, s).first));
+    assert(pos.every((v, i) => v >= 0 && (i === 0 || v > pos[i - 1])), `P12: the main area reads, in order, ${show([w.K1.kind, w.K1.title, 'Recent', tabConcepts, tabNodes, tabPicture, tabHealthAudit, w.CP1, ...w.X86, 'the rows'])} (story, The Concepts table; P1 and B5; the tabs under the title); positions ${show(pos)} in ${show(t)}`);
     const afterTitle = order[placeOf(main, order, w.K1.title).last + 1];
-    assert(placeOf(main, order, tabConcepts).first === placeOf(main, order, w.K1.title).last + 1, `P12: no sentence stands under "${w.K1.title}" (K1: none): the tabs come next (ADR tapestry-explorer-nodes/0001 Decision 7); after it comes ${show(afterTitle && afterTitle.text)}`);
+    assert(placeOf(main, order, 'Recent').first === placeOf(main, order, w.K1.title).last + 1, `P12: no sentence stands under "${w.K1.title}" (K1: none): the tabs come next (ADR tapestry-explorer-nodes/0001 Decision 7); after it comes ${show(afterTitle && afterTitle.text)}`);
     const afterTabs = order[placeOf(main, order, tabHealthAudit).last + 1];
     assert(placeOf(main, order, w.CP1).first === placeOf(main, order, tabHealthAudit).last + 1, `P12: CP1 comes right after the tabs; after "${tabHealthAudit}" comes ${show(afterTabs && afterTabs.text)}`);
     assert(show(columnHeaders(main)) === show(w.X86), `P12: the table's column headers are ${show(w.X86)} (X86, all five since story #2); got ${show(columnHeaders(main))}`);
@@ -1545,7 +1545,7 @@ test('P16: while the names read is held, a role="status" element holds X85 and n
     // Story tapestry-explorer-change #15: the owner (this page's reader) also has "New concept" (CH2) in the card's head,
     // as a button, never as text in a skeleton row.
     assert(buttonsReading(main, w.CH2).length === 1, `P16: the owner's Concepts card holds one "${w.CH2}" button (CH2) while the names read; main buttons ${show(buttons(main).map((b) => vtext(b).trim()))}`);
-    const allowed = [w.K1.kind, w.K1.title, ...w.X172, w.CP1, w.CH2, w.X85, ...w.X86];
+    const allowed = [w.K1.kind, w.K1.title, 'Recent', ...w.X172, w.CP1, w.CH2, w.X85, ...w.X86];
     const allowedEls = new Set(visibleAll(main, (n) => allowed.includes(vtext(n).trim())));
     const heard = visibleStrings(main).filter((l) => !l.within.some((el) => allowedEls.has(el))).map((l) => l.text);
     assert(heard.length === 0, `P16: the skeleton rows hold no text a screen reader reads: while the names read, the main area reads only the page head, CP1, "New concept" (CH2), X85 and the column headings; it also reads ${show(heard)}`);
