@@ -27,6 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { ensurePrivateDir } from './fs-private.js';
 
 export const STORE_VERSION = 3;
 
@@ -144,13 +145,6 @@ function asMeta(v) {
     pairLinkTtlSec: typeof v.pairLinkTtlSec === 'number' && Number.isFinite(v.pairLinkTtlSec) && v.pairLinkTtlSec > 0
       ? v.pairLinkTtlSec : null,
   };
-}
-
-function ensurePrivateDir(dir) {
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  if (process.platform !== 'win32') {
-    try { fs.chmodSync(dir, 0o700); } catch { /* not ours to change */ }
-  }
 }
 
 export function writeAtomicPrivate(filePath, text) {
