@@ -150,6 +150,9 @@ If an enabled write is absent from the instance's operations list, it is omitted
   `graph list-concepts` becomes `graph_list_concepts`, `graph walk` becomes `graph_walk`).
 - **Answers:** Successful calls return the instance's JSON answer unchanged as compact JSON text. Paged reads return one page and
   its `cursor` without auto-following. Refusals return an MCP tool error (`isError: true`) naming the refusal's `code`.
+- **Link to a change:** A write whose answer names a change entry comes with a second text, `See this change:` and the
+  Explorer's Recent page opened on it (`<TAPESTRY_INSTANCE>/explorer/recent?change=<id>`). Reads, refusals and writes that
+  changed nothing have none. The instructions ask the assistant to show only the last link of a set.
 - **Defaults:** Derived generically from each read operation's declared inputs in `clients/mcp/src/mapping.js` (unless
   disabled with `TAPESTRY_MCP_DEFAULTS=off`): when a read offers `view` with `lean`, `tapestry-mcp` asks for `view: "lean"`
   unless the caller passes `view: "full"`; when a paged read (`cursor` or `offset`) declares an integer `limit` default above

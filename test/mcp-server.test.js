@@ -1741,6 +1741,25 @@ test('U7: formatToolError and all formatOperationResult branches emit compact JS
   }
 });
 
+test('U9: a write that recorded a change comes with the link to it beside its unchanged answer; reads, refusals and writes that changed nothing have none', async () => {
+  const m = await mapping();
+  const write = op({ name: 'create-element', kind: 'write' });
+  const at = 'https://tapestry.example';
+  const answer = (change) => ({ status: 200, json: { success: true, data: { change } } });
+  const texts = (o, r, origin = at) => m.formatOperationResult(o, r, origin).content.map((c) => c.text);
+  const made = answer({ id: 'change#9', at: 'now' });
+  assert(same(texts(write, made), [JSON.stringify(made.json), 'See this change: https://tapestry.example/explorer/recent?change=change%239']), `the link must stand in a second text, its id encoded; got ${show(texts(write, made))}`);
+  for (const [label, got] of [
+    ['a null change', texts(write, answer(null))],
+    ['a read', texts(op({ name: 'x', kind: 'read' }), made)],
+    ['a refusal', texts(write, { status: 409, json: { success: false, code: 'taken', data: { change: { id: 'change#9' } } } })],
+    ['no origin', texts(write, made, null)],
+  ]) assert(got.length === 1, `${label} must have no link; got ${show(got)}`);
+  const I = await import(pathToFileURL(path.join(MCP_DIR, 'src/instructions.js')).href);
+  const says = (offersWrites) => I.buildInstructions({ skillMarkdown: I.loadSkillMarkdown(), offersWrites }).includes(m.CHANGE_LINK_LABEL);
+  assert(says(true) && !says(false), 'the instructions name the link only when a write is offered');
+});
+
 test('U8: MCP input defaults live in one place in mapping.js with zero per-tool special cases', async () => {
   const m = await mapping();
   assert(typeof m.mcpDefaultForInput === 'function' && m.MCP_DEFAULTS && m.MCP_DEFAULTS.enabled === true && m.MCP_DEFAULTS.view === 'lean' && m.MCP_DEFAULTS.pageLimit === 25,

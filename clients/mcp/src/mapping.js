@@ -218,16 +218,29 @@ export function formatToolError(code, error) {
   };
 }
 
+/** What the link beside a write's answer is called; the instructions name it too. */
+export const CHANGE_LINK_LABEL = 'See this change';
+
+/** The Explorer's Recent page opened on the change entry an answer names, or null when it names none. */
+export function changeLink(origin, json) {
+  const change = json && json.data && json.data.change;
+  if (!origin || !change || typeof change.id !== 'string' || !change.id) return null;
+  return `${origin}/explorer/recent?change=${encodeURIComponent(change.id)}`;
+}
+
 /**
  * Format the instance's HTTP `{ status, json }` response as an MCP tool result (ADR 0001 Decision 8).
  * Successful answers come back unchanged as compact JSON text; refusals and failures come back as `isError: true`
  * naming the refusal's code.
+ * A write that recorded a change entry also gets a second text beside the answer: the link that shows it, when `origin`
+ * (the instance's own) is given.
  */
-export function formatOperationResult(op, response) {
+export function formatOperationResult(op, response, origin = null) {
   const { status, json } = response;
   if (status >= 200 && status < 300 && !(json && json.success === false)) {
+    const link = op && op.kind === 'write' ? changeLink(origin, json) : null;
     return {
-      content: [{ type: 'text', text: JSON.stringify(json) }],
+      content: [{ type: 'text', text: JSON.stringify(json) }, ...(link ? [{ type: 'text', text: `${CHANGE_LINK_LABEL}: ${link}` }] : [])],
     };
   }
   if (json && typeof json === 'object' && typeof json.code === 'string' && json.code) {

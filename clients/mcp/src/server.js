@@ -69,6 +69,7 @@ export function createTapestryMcpFactory({ client, config, skillMarkdown = loadS
     const instructions = buildInstructions({
       skillMarkdown,
       offeredToolNames: offeredNames,
+      offersWrites: !!(offeredWrites && offeredWrites.length),
       writesNote,
     });
 
@@ -106,7 +107,7 @@ export function createTapestryMcpFactory({ client, config, skillMarkdown = loadS
       }
       try {
         const response = await client.callOperation(op, toOperationInputs(args, op, policy.defaults));
-        return formatOperationResult(op, response);
+        return formatOperationResult(op, response, client.origin);
       } catch (err) {
         return formatToolError('call-failed', err && err.message ? err.message : String(err));
       }

@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { toolNameFor } from './mapping.js';
+import { CHANGE_LINK_LABEL, toolNameFor } from './mapping.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_SKILL_PATH = path.resolve(HERE, '../../cli/skill/SKILL.md');
@@ -46,6 +46,9 @@ export function readSkillSections(skillMarkdown) {
   return { answering: answering.filter((l) => l.startsWith('- ')), jobs: parseJobsTable(text) };
 }
 
+/** What to do with the links beside the writes' answers; sent only when a write is offered. */
+const CHANGE_LINK_RULE = `- A write's answer can come with "${CHANGE_LINK_LABEL}" and a link to it in the Explorer. After a set of changes, show the person only the last of these links, once, at the end: it opens the whole set made in one go.`;
+
 /** Name each `group operation` the skill shows in backticks as its MCP tool. */
 function asToolNames(line) {
   return line.replace(/`([a-z]+) ([a-z][a-z0-9-]*)`/g, (m, group, name) => `\`${toolNameFor(group, name)}\``);
@@ -81,10 +84,10 @@ export function parseJobsTable(skillMarkdown) {
 /**
  * Build MCP server `instructions` from the CLI skill's jobs table and the set of offered tools.
  *
- * @param {{ skillMarkdown: string, offeredToolNames?: Set<string>|null, writesNote?: string }} opts
+ * @param {{ skillMarkdown: string, offeredToolNames?: Set<string>|null, offersWrites?: boolean, writesNote?: string }} opts
  * @returns {string}
  */
-export function buildInstructions({ skillMarkdown, offeredToolNames = null, writesNote = 'Writes are disabled (reads only).' }) {
+export function buildInstructions({ skillMarkdown, offeredToolNames = null, offersWrites = false, writesNote = 'Writes are disabled (reads only).' }) {
   const { answering, jobs: rows } = readSkillSections(skillMarkdown);
   const tableLines = [];
   for (const { job, ops } of rows) {
@@ -103,6 +106,8 @@ export function buildInstructions({ skillMarkdown, offeredToolNames = null, writ
     '## Answering rules',
     ...answering.map(asToolNames),
   ];
+
+  if (offersWrites) sections.push(CHANGE_LINK_RULE);
 
   if (tableLines.length > 0) {
     sections.push(
