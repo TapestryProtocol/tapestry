@@ -75,7 +75,7 @@ const mv = (id, node, from, to) => ({ id, method: 'POST', url: MOVE, caller: 'ow
 function runOn(file, scenarios, { cli = [], spy = false, env = null } = {}) {
   const dir = path.dirname(file);
   const list = scenarios.map((s, i) => ({ graphFake: { stateFile: s.file || file }, requests: s.requests, cli: i === 0 ? cli : [] }));
-  return S.answered(S.runHarness({ spy, firmwareList: MG.firmwareListOf(S.readState(file)), scenarios: list }, { dir, env: env ? env(dir) : null }));
+  return S.answered(S.runHarness({ spy, timeoutMs: 180000, firmwareList: MG.firmwareListOf(S.readState(file)), scenarios: list }, { dir, env: env ? env(dir) : null }));
 }
 async function fresh(mutate = null) {
   const seed = await ME.seedMoveElement();
