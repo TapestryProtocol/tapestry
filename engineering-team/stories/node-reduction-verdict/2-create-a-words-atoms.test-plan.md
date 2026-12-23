@@ -25,7 +25,7 @@ Server tests are in `test/operations/graph/`, Explorer tests in `test/` as `tape
 | | RX17; RP27 | `reduction-lib`, `node-reduction` | unit, page |
 | AC9, a word with Atoms can't be deleted | AK7, AK9, AK10 (all four deletes and their dry runs) | `atoms-kept-together` | operation |
 | | CL50; DN14, RD22b, ST12b, PP22b | `change-lib`; `delete-node`, `rename-delete-concept`, `sets-change`, `properties` | unit, page |
-| AC10, an Atom or a value node is no word | AW1 to AW14; VN6, VN7 | `atoms-are-no-words` (new), `list-validation-nodes` | operation |
+| AC10, an Atom or a value node is no word | AW1 to AW19; VN6, VN7 | `atoms-are-no-words` (new), `list-validation-nodes` | operation |
 | | NL9, NWL3b, ONL2, WL22, WRL3; NP31, WRP4b, CG20b, MK22, WP18, TAP-UI-2b, ONP6b, PP1b, LP-U1b, LP-U5b, LP-U5c, RP29 | the Explorer's suites | unit, page |
 | AC11, an instance that isn't ready | CA17 (each thing missing alone, and all at once); CL49, RP27 | `create-atoms`; `change-lib`, `node-reduction` | operation, unit, page |
 | ADR Decision 9, the words | RX1, RX2, CW13, NL1, NWL3b | the Explorer's unit suites | the words file against the guide |
@@ -65,10 +65,36 @@ The ADR leaves these open; the tests settle them.
 - [x] A property node that stands under two objects, or in two concepts' trees.
 - [x] The last statement fails: not one Atom stays.
 - [x] A page of a list that ends at a value node, for every list that can.
-- [ ] **Not covered: `atoms-would-differ`.** The operation rebuilds the JSON before it keeps anything. No word can reach that refusal unless the code has a fault, so no test can ask for it. The throwaway build below shows that it works.
+- [ ] **Not covered: `atoms-would-differ`.** The operation rebuilds the JSON before it keeps anything. No word should reach that refusal, so no test asks for it. The first review found words that did: the check and the write placed an Atom by two different rules. CA21, RA18 and RA19 now cover those. The throwaway build below shows that the refusal works.
 - [ ] **Not covered: two small points of the card.** A second press while a cancelled dry run is still out, and "Check again" while the Atoms are being made. The ADR says nothing of either.
 - [x] **Not covered here: a real Neo4j.** The fake graph runs the operation's own statements, but it isn't Neo4j. Implementation tried the write on a scratch stack, as the ADR says (the story's "Tried on a real Neo4j").
 - [x] **By eye, at implementation:** the section, the card and the toast in light and dark, and at 760 px.
+
+## Review round 1
+
+The first review (`engineering-team/reviews/node-reduction-verdict/2-create-a-words-atoms.md`) asked for sixteen changes, and Amendment 1 of the ADR settles what they mean. Each has a test that failed first:
+
+| Finding | Tests |
+|---|---|
+| 1, the check said yes to a word the write refused | RA18, RA19, CA21; RX18 (the new sentence) |
+| 2, a 500 after a property node moved | RA20 |
+| 3, a delete that ignored an Atom in the concept or the set | AK12 |
+| 4, sets into and out of the two concepts | AK13; WC2b, ST1b (what the Sets tab offers); LK3 |
+| 5, filters and sorts that missed a value | AW15, AW15b, WP19 |
+| 6, a take-out offered that is always refused | AW17, NC6; PC3, PL3b |
+| A concept gone while the call waited | CA22 |
+| "doesn't fit" said of a word with no Tapestry JSON | CA23 |
+| "0 of its 0 JSON Schemas" | RX19 |
+| Descriptions that left out the two kinds | AW19 |
+| `add-relationship` with an Atom | AK14 |
+| `find-relationship-record` took a value for a word | AW18 |
+| A value that looks like a tapestryKey | AW16 |
+| Focus after the Atoms are made | RP31 |
+| "The Explorer only reads" on a tab that writes | RX1, RX2, RP30 |
+
+The other text changes (the catalog's delete rows, a comment that cited the wrong decision) and the ADR's own consequences have no test.
+
+**One test changed what it expects.** RA9b's word `twin` has a second property node for *size* with *length* under it. By the ADR's first rule, *length*'s Atom had no place there. By Amendment 1, point 1, it has one, so the word and its Atoms match.
 
 ## Test infrastructure
 
@@ -124,6 +150,23 @@ one red test each: concept CG20b, delete-node DN14, marks MK22, nodes NP31, non-
   tapestry TAP-UI-2b, wiring S4, word-lib WL22, word-relationships-lib WRL3, word-relationships WRP4b
 tapestry-explorer-advanced: 11 passed, 0 failed
 ```
+
+Red again on 2026-12-22 over commit `bfde682ad`, for review round 1:
+
+```
+create-atoms                       20 passed, 3 failed   red: CA21 CA22 CA23
+check-reduction-readiness-atoms    18 passed, 3 failed   red: RA9b RA19 RA20
+atoms-kept-together                11 passed, 3 failed   red: AK12 AK13 AK14
+atoms-are-no-words                 14 passed, 6 failed   red: AW15 AW15b AW16 AW17 AW18 AW19
+list-set-links                     13 passed, 1 failed   red: LK3
+list-node-concepts                 9 passed, 1 failed    red: NC6
+tapestry-explorer-reduction-lib    15 passed, 4 failed   red: RX1 RX2 RX18 RX19
+tapestry-explorer-node-reduction   29 passed, 2 failed   red: RP30 RP31
+one red test each: place-node-lib PC3, place-node PL3b, sets-workspace WP19, sets-workspace-changes WC2b,
+  sets-change ST1b
+```
+
+RA18 passes already: the check said yes to that word, and CA21 shows the write refusing it.
 
 **The tests can be met.** A throwaway build outside the repository, kept out of this branch, passes all 38 suites above and all of the Explorer's. The other suites of the operations, about 230, ran on it too, and pass but for three that read this repository's history, which the build lacks. Those three were run here, and pass. The build shows what the tests can't: with a fault put into the plan on purpose (a field dropped, a value wrong, the nesting flat), the write and its dry run both answered `atoms-would-differ`, named the field, and kept nothing.
 

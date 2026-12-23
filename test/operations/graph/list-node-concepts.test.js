@@ -58,7 +58,8 @@ const STORE = path.join(ROOT, 'src/lib/tapestry-store.js');
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const ADR = 'ADR tapestry-explorer-read/0005';
 const ANSWER_KEYS = ['concepts', 'node', 'pov', 'wordTypes'];
-const CONCEPT_KEYS = ['key', 'name', 'sets', 'tapestryKey'];
+// counts: ADR node-reduction-verdict/0002 Amendment 1, point 8 (atoms-are-no-words.test.js AW17).
+const CONCEPT_KEYS = ['counts', 'key', 'name', 'sets', 'tapestryKey'];
 const INPUTS = ['node', 'pov'];
 const WORDS = ['rover', 'dog-header', 'spot', 'squeaky', 'chicken', 'never-built', 'garbled', 'plain', 'orphan-set', 'tag-node'];
 const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, key) => { o[key] = v[key]; return o; }, {}) : v));

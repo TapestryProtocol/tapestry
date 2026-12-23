@@ -125,6 +125,11 @@ Object.assign(T, {
   X299: ['{field}: only in this node', '{field}: only in its Atoms', '{field}: its Atom holds another value, or none'],
   X300: ["{n} of its Atoms don't say which field they hold.", "1 of its Atoms doesn't say which field it holds."],
 });
+/** ADR node-reduction-verdict/0002 Amendment 1, point 9. */
+Object.assign(T, {
+  X301: 'Advanced. This is the node as the graph stores it.',
+  X302: '{n} fields share a property node.',
+});
 const NEW_IDS = Object.keys(T);
 
 let rowsCache = null;
@@ -249,7 +254,7 @@ function rowIs(where, row, { mark, label, line }) {
 
 // ── RX1-RX2: the words ────────────────────────────────────────────────────────────────────────────────────────────
 
-test('RX1: WORDS and the design words guide hold X270 to X278 and X280 to X300 exactly as the ADRs\' tables give them: a single string as a string, and X271, X272, X275 to X277, X283, X285 to X289, X291 to X296 and X298 to X300 as lists', () => {
+test('RX1: WORDS and the design words guide hold X270 to X278 and X280 to X302 exactly as the ADRs\' tables give them: a single string as a string, and X271, X272, X275 to X277, X283, X285 to X289, X291 to X296 and X298 to X300 as lists', () => {
   const wrong = [];
   for (const id of NEW_IDS) {
     const want = Array.isArray(T[id]) ? T[id] : [T[id]];
@@ -262,7 +267,7 @@ test('RX1: WORDS and the design words guide hold X270 to X278 and X280 to X300 e
   assert(wrong.length === 0, `RX1: ${wrong.join('; ')} (${ADR} and ${VERDICT_ADR} Decision 7, ${ATOMS_ADR} Decision 9, section 5.22 of the guide)`);
 });
 
-test('RX2: X269, the placeholder tab\'s sentence, and X279, the placeholder rows\', are retired from WORDS and from the guide; the guide has "### 5.22 Node reduction" and the section list\'s line "5.22 Node reduction | X270 to X278, X280 to X300", and 5.19\'s line no longer names X269; X198 keeps "Node reduction" as its third tab and X104 still gives "Checking…"', () => {
+test('RX2: X269, the placeholder tab\'s sentence, and X279, the placeholder rows\', are retired from WORDS and from the guide; the guide has "### 5.22 Node reduction" and the section list\'s line "5.22 Node reduction | X270 to X278, X280 to X302", and 5.19\'s line no longer names X269; X198 keeps "Node reduction" as its third tab and X104 still gives "Checking…"', () => {
   const W = words('RX2');
   const wrong = [];
   for (const id of ['X269', 'X279']) {
@@ -274,9 +279,9 @@ test('RX2: X269, the placeholder tab\'s sentence, and X279, the placeholder rows
   if (!lines.some((l) => /^### 5\.22 Node reduction\s*$/.test(l))) wrong.push('the guide has no heading "### 5.22 Node reduction"');
   const groupLine = lines.find((l) => /^\|\s*5\.22 Node reduction\s*\|/.test(l));
   if (!groupLine) wrong.push('the guide\'s section list has no line for 5.22 Node reduction');
-  else if (groupLine.split('|')[2].trim() !== 'X270 to X278, X280 to X300') wrong.push(`5.22's line gives ${show(groupLine.split('|')[2].trim())}, want "X270 to X278, X280 to X300"`);
+  else if (groupLine.split('|')[2].trim() !== 'X270 to X278, X280 to X302') wrong.push(`5.22's line gives ${show(groupLine.split('|')[2].trim())}, want "X270 to X278, X280 to X302"`);
   const familyLine = lines.find((l) => /^\|\s*X\s*\|/.test(l)) || '';
-  if (!familyLine.includes('X270 to X278, X280 to X300')) wrong.push(`the family list's line for X names "X270 to X278, X280 to X300"; got ${show(familyLine)}`);
+  if (!familyLine.includes('X270 to X278, X280 to X302')) wrong.push(`the family list's line for X names "X270 to X278, X280 to X302"; got ${show(familyLine)}`);
   const advancedLine = lines.find((l) => /^\|\s*5\.19 Advanced\s*\|/.test(l)) || '';
   if (/X269/.test(advancedLine)) wrong.push(`5.19's line still names X269: ${show(advancedLine)}`);
   const heading = lines.findIndex((l) => /^### 5\.22 Node reduction\s*$/.test(l));
@@ -529,6 +534,23 @@ test('RX17 [Atoms AC8]: the fifth data row, "Every value can be a value node": p
   const want = [T.X295[1], fill(T.X295[2], { n: 2 })];
   assert(both.mark === 'fails' && said.trim() === want.join(' '), `RX17 (both causes): "${want.join(' ')}" (${ATOMS_ADR} Decision 9, X295); got ${show(said)}`);
   assert(show(detailsOf(both)) === show(['dog.z', 'dog.a', 'dog.b']), `RX17 (both causes): the fields of the first cause, then the second's; got ${show(detailsOf(both))}`);
+});
+
+// ── review round 1 (ADR node-reduction-verdict/0002 Amendment 1) ──
+
+test('RX18 [Atoms AC8]: "Every field has a property node" fails with X302 when fields share one: how many, and each under "Show details" in mono', () => {
+  const fields = ['pet.name', 'rabbitBreed.name'];
+  const row = dataRows('RX18', { propertyNodes: { outcome: 'fails', cause: 'shared', fields, unreadable: 0 } })[1];
+  rowIs('RX18', row, { mark: 'fails', label: T.X285[1], line: fill(T.X302, { n: 2 }) });
+  assert(show(detailsOf(row)) === show(fields) && row.details.every((l) => l.length === 1 && l[0].mono === true), `RX18: its fields, in mono; got ${show(row.details)}`);
+});
+
+test('RX19 [Atoms AC5]: for a word with Atoms and no JSON Schema, "The rebuilt JSON fits each of its JSON Schemas" reads X274, not a count of none', () => {
+  const M = reduction('RX19');
+  const atoms = { count: 3, match: { outcome: 'passes', cause: null, unplaced: 0, differences: [] }, fits: { outcome: 'unchecked', cause: 'no-schemas', failing: 0, unchecked: 0, total: 0, checks: [] } };
+  const out = M.rowsOf({ ...answer([]), atoms }, words('RX19'));
+  const row = out.atoms && out.atoms.rows[1];
+  rowIs('RX19', row, { mark: 'unchecked', label: T.X298[1], line: T.X274 });
 });
 
 // ── RX10: the alias ─────────────────────────────────────────────────────────────────────────────────────────────

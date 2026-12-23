@@ -30,6 +30,11 @@
  *   AK10 [AC9]  their dry runs refuse too, or say so
  *   AK11 [AC6]  an Atom's relationship into a concept's property, into a set, or into a property doesn't hold up its
  *               delete, and the Atom stays
+ *   AK12 [AC3]  review round 1: an Atom that is an element of the concept, or of the set, being deleted holds it up:
+ *               not-empty, by the write and by its dry run
+ *   AK13 [AC3]  link-set and create-set refuse atom and tapestry value at either end, made-elsewhere; a link that is there
+ *               already still answers so; list-set-links says it of each of their sets, and of no other
+ *   AK14 [AC3]  add-relationship refuses an Atom at either end; remove-relationship still takes one out
  *
  * EXPECTED before the story is built: every test FAILS but AK8 and AK11's remove-property, which hold today and must
  * stay so.
@@ -52,6 +57,9 @@ const ALIASES = Object.values(TYPES);
 /** An Atom of lop's, and one of dutch's whose value is the word burrow. */
 const NAME = 'lop:rabbitBreed.name';
 const EARS = 'dutch:rabbitBreed.ears';
+
+/** A set and a parent, one of them in the class thread of atom or tapestry value. */
+const ENDS = [['pet-superset', 'atom-superset'], ['pet-superset', 'tapestry-value-superset'], ['atom-superset', 'pet-superset'], ['tapestry-value-superset', 'pet-superset'], ['atom-superset', 'tapestry-value-superset']];
 
 const withAtoms = (seed) => { seed.atomize('lop'); seed.atomize('dutch'); };
 const SCENES = {
@@ -88,6 +96,19 @@ const SCENES = {
       get('moves of an Atom', 'list-element-moves', { node: k[NAME] }),
       get('moves of burrow', 'list-element-moves', { node: k.burrow }),
     ],
+  },
+  sets: {
+    before: (seed) => { withAtoms(seed); seed.link('atom-superset', 'IS_A_SUPERSET_OF', 'breed-superset'); },
+    requests: (k) => [
+      ...ENDS.map(([set, parent]) => post(`${set} under ${parent}`, 'link-set', { set: k[set], parent: k[parent] })),
+      post('again', 'link-set', { set: k['breed-superset'], parent: k['atom-superset'] }),
+      ...['atom', 'tapestry-value', 'pet'].map((c) => get(`links ${c}`, 'list-set-links', { concept: k[c] })),
+    ],
+  },
+  plainSets: { requests: (k) => [post('pet under spare', 'link-set', { set: k['pet-superset'], parent: k['spare-superset'] })] },
+  ends: {
+    before: (seed) => { withAtoms(seed); seed.link(NAME, 'CITES', 'keeper'); },
+    requests: (k) => [post('from', 'add-relationship', { from: k[NAME], to: k.burrow, type: 'CITES' }), post('to', 'add-relationship', { from: k.burrow, to: k[NAME], type: 'CITES' }), post('in a batch', 'batch', { steps: [{ op: 'add-relationship', inputs: { from: k.burrow, to: k[NAME], type: 'CITES' } }] }), post('out', 'remove-relationship', { from: k[NAME], to: k.keeper, type: 'CITES' })],
   },
   held: { before: withAtoms, requests: (k) => [post('dutch', 'delete-node', { node: k.dutch }), post('dry', 'delete-node', { node: k.dutch, dryRun: true }), post('free', 'delete-node', { node: k.twofold, dryRun: true })] },
   edited: { before: withAtoms, requests: (k) => [post('fields', 'update-node', { node: k.burrow, concept: k.pet, fields: { owner: 'Zed' } })] },
@@ -190,13 +211,14 @@ test('AK8 [AC6]: burrow, which has no Atoms and is one\'s value, can be edited a
 
 const ATOM = '22222222-3333-4444-8555-666666666666';
 /** One run of `requests` over G's graph, with an Atom joined by [from, type, to] for each link: 'atom' stands for it. */
-async function over(label, links, requests) {
+async function over(label, links, requests, more = () => {}) {
   const p = await G.prepared();
   const link = links(p);
   const { file, dir, before } = await G.fresh(label, { mutate: (s) => {
     s.nodes.push({ eid: s.nextEid++, labels: ['Atom', 'TapestryNode'], props: { tapestryKey: ATOM } });
     const at = (key) => G.nodeOf(s, key).eid;
     for (const [from, type, to] of link) s.rels.push({ eid: s.nextEid++, type, from: at(from), to: at(to), props: {} });
+    more(s, p);
   } });
   const a = S.answered(await A.harnessRun({ scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests: requests(p) }] }, dir));
   return { req: (id) => a.req(id), before, after: S.readState(file), picks: p };
@@ -265,6 +287,54 @@ test('AK11 [AC6]: lamp, whose property shade an Atom points to and whose header 
     assert(has(r.before, key) && !has(r.after, key), `${op}: the node is gone`);
     assert(has(r.after, ATOM), `${op}: the Atom stays`);
   }
+});
+
+test('AK12 [AC3; Amendment 1, point 3]: a concept, or a set, that holds an Atom isn\'t deleted: not-empty, by the call and by its dry run, whose reason is its elements, 1 of them; the Atom stays in it', async () => {
+  const cases = {
+    'delete-concept': [(p) => lamp(p).nodes.superset, (p) => ({ concept: lamp(p).conceptHeader })],
+    'delete-set': [(p) => p.set.flower, (p) => ({ set: p.set.flower })],
+  };
+  const ranEach = {};
+  await A.inPool(Object.entries(cases).map(([op, [holder, body]]) => async () => { ranEach[op] = await over(`atoms-in-${op}`, (p) => [[holder(p), 'HAS_ELEMENT', ATOM]], (p) => [post('go', op, body(p)), post('dry', op, { ...body(p), dryRun: true })]); }));
+  for (const [op, r] of Object.entries(ranEach)) {
+    refusedWith(r.req('go'), 'not-empty', op);
+    unchanged(r, op);
+    const d = r.req('dry');
+    const reason = d.status === 200 && d.body.data.outcome === 'blocked' && d.body.data.reasons.find((x) => x.code === 'not-empty');
+    assert(reason && reason.kind === 'elements' && reason.count === 1 && same(reason.nodes.map((x) => x.tapestryKey), [ATOM]), `${op}, a dry run: blocked, its elements, the Atom; got ${d.status} ${show(d.body).slice(0, 400)}`);
+  }
+});
+
+test('AK13 [AC3; Amendment 1, point 4]: no set goes under atom or tapestry value, and neither goes under another: graph link-set refuses each, and graph create-set a set under either, made-elsewhere, naming graph create-atoms. A link that was there answers already-linked. Graph list-set-links says so of each of their sets, as linkRefused, and null of pet\'s', async () => {
+  const { req, scenes } = await ran();
+  assert(req('plainSets/pet under spare').status === 200, `guard: pet's superset goes under spare's; got ${show(req('plainSets/pet under spare').body).slice(0, 300)}`);
+  for (const [set, parent] of ENDS) {
+    const body = refusedWith(req(`sets/${set} under ${parent}`), 'made-elsewhere', `${set} under ${parent}`);
+    assert(body.error.includes('graph create-atoms'), `${set} under ${parent}: it names graph create-atoms; got ${show(body.error)}`);
+  }
+  assert(req('sets/again').status === 200 && req('sets/again').body.data.outcome === 'already-linked', `a link that was there: already-linked; got ${show(req('sets/again').body).slice(0, 300)}`);
+  unchanged(scenes.sets, 'after all six');
+  for (const [c, want] of [['atom', 'made-elsewhere'], ['tapestry-value', 'made-elsewhere'], ['pet', null]]) {
+    const { sets } = req(`sets/links ${c}`).body.data;
+    assert(sets.length > 0 && sets.every((x) => x.linkRefused === want), `${c}: linkRefused is ${show(want)} for each set; got ${show(sets.map((x) => x.linkRefused))}`);
+  }
+  // Create-set needs firmware's set concept, which G's graph has: lamp stands for each of the two there.
+  for (const slug of ['atom', 'tapestry-value']) {
+    const r = await over(`atoms-set-${slug}`, () => [], (p) => [post('go', 'create-set', { parent: lamp(p).nodes.superset, name: 'by hand' })], (s, p) => { G.nodeOf(s, lamp(p).conceptHeader).props.uuid = `39998:${S.TA}:${slug}`; });
+    assert(refusedWith(r.req('go'), 'made-elsewhere', `create-set under ${slug}`).error.includes('graph create-atoms'), `create-set under ${slug}: it names graph create-atoms`);
+    unchanged(r, `create-set under ${slug}`);
+  }
+});
+
+test('AK14 [AC3; Amendment 1, point 5]: graph add-relationship, alone and in a batch, refuses an Atom at either end, of a type an admin declared too: made-elsewhere, naming graph create-atoms. One that an older path left is still taken out', async () => {
+  const { req, scenes } = await ran();
+  for (const id of ['from', 'to', 'in a batch']) {
+    const body = refusedWith(req(`ends/${id}`), 'made-elsewhere', `an Atom, ${id}`);
+    assert(/\bAtom\b/.test(body.error) && body.error.includes('graph create-atoms'), `${id}: it says the node is an Atom and names graph create-atoms; got ${show(body.error)}`);
+  }
+  assert(req('ends/out').status === 200 && req('ends/out').body.data.outcome === 'removed', `the one that was there goes; got ${show(req('ends/out').body).slice(0, 300)}`);
+  const cites = (s) => s.rels.filter((r) => r.type === 'CITES').length;
+  assert(cites(scenes.ends.before) === 1 && cites(scenes.ends.after) === 0, 'and none was added');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

@@ -79,7 +79,7 @@ const CASES = {
   noProperty: graphIs((seed) => remove(seed, eidOf(seed, 'rabbitBreed.origin'))),
   loose: graphIs((seed) => cut(seed, eidOf(seed, 'rabbitBreed.origin'), 'IS_A_PROPERTY_OF')),
   moved: graphIs((seed) => { cut(seed, eidOf(seed, 'rabbitBreed.size.length'), 'IS_A_PROPERTY_OF'); seed.link('rabbitBreed.size.length', 'IS_A_PROPERTY_OF', 'primary:rabbitBreed'); }),
-  // A second property node for size takes length: its path reads as before, under a node that is not size's Atom's.
+  // A second property node for size takes length: its place reads as before, under a node that is not size's Atom's.
   twin: graphIs((seed) => {
     const a = seed.atomize('lop', () => null);
     const p = seed.nodes['rabbitBreed.note'];
@@ -105,12 +105,32 @@ const CASES = {
   },
   twoTrees: graphIs((seed) => seed.link('rabbitBreed.origin', 'IS_A_PROPERTY_OF', 'primary:pet')),
   renamed: graphIs((seed) => seed.storeSet('rabbitBreed.origin', (j) => { j.property.key = 'homeland'; return j; })),
+  // Review round 1. Pet and other pet share the key pet, and each names one field of size.
+  twoKeys: (seed) => {
+    for (const [c, f] of [['pet', 'weight'], ['other-pet', 'length']]) {
+      seed.property(`${c}.size`, 'size', 'object', [`primary:${c}`]);
+      seed.property(`${c}.size.${f}`, f, 'string', [`${c}.size`]);
+      seed.storeSet(`${c}-schema`, (j) => { j.jsonSchema.properties.pet.properties.size = { type: 'object', properties: { [f]: { type: 'string' } } }; return j; });
+    }
+    seed.edit('double', (j) => { j.pet.size = { weight: '4 lb', length: '13 in' }; });
+  },
+  // Breed's node for name stands for pet's name too: alone, and beside pet's own.
+  oneNode: (seed) => { seed.moveProperty('pet.name', 'primary:gauge'); seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet'); seed.edit('twofold', (j) => { j.pet.name = 'Thumper'; }); },
+  oneOfTwo: (seed) => { seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet'); seed.edit('twofold', (j) => { j.pet.name = 'Thumper'; }); },
+  twoLevels: (seed) => { seed.link('rabbitBreed.size.weight', 'IS_A_PROPERTY_OF', 'primary:rabbitBreed'); seed.edit('lop', (j) => { j.rabbitBreed.weight = '9 lb'; }); },
+  noneAndShared: (seed) => { seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet'); seed.edit('twofold', (j) => { j.pet.name = 'Thumper'; j.pet.toy = 'ball'; }); },
+  // Origin's node moves under an object inside ears, whose Atom holds a text.
+  sunk: graphIs((seed) => { seed.property('rabbitBreed.ears.kind', 'kind', 'object', ['rabbitBreed.ears']); seed.moveProperty('rabbitBreed.origin', 'rabbitBreed.ears.kind'); }),
   circle: graphIs((seed) => seed.link('lop:rabbitBreed.size.paw', TYPES.INTO, 'lop:rabbitBreed.size')),
   noJson: (seed) => { seed.atomize('lop'); seed.entries.splice(seed.entries.findIndex(([k]) => k === seed.keys.lop), 1); },
   both: (seed) => seed.storeSet('lop', (j) => { Object.assign(j.rabbitBreed, { ears: 5, origin: '', note: seed.keys.lop, name: ['a', 5, ''] }); return j; }),
 };
 const READS = Object.fromEntries(Object.keys(CASES).map((c) => [c, ['lop']]));
 READS.whole = ['lop', 'dutch', 'twofold', 'g-long', 'burrow'];
+READS.twoKeys = ['double'];
+READS.oneNode = ['twofold', 'lop'];
+READS.oneOfTwo = ['twofold'];
+READS.noneAndShared = ['twofold'];
 READS.none = ['lop', 'burrow', 'loose', 'section-text', ...A.GAUGES.map(([id]) => id)];
 
 let ALL = null;
@@ -210,15 +230,15 @@ test('RA8 [AC6]: a value node that is gone leaves its Atom with no value, so the
   assert(atoms('noAtom/lop').count === 9, `nine Atoms are left; got ${atoms('noAtom/lop').count}`);
 });
 
-test('RA9 [AC6]: an Atom whose property node is deleted, or no longer reaches the primary property, or is no longer under the property node of the Atom above it, doesn\'t say its field: it is counted in unplaced, and its field is only in this node', () => {
+test('RA9 [AC6]: an Atom whose property node is deleted, or no longer reaches the primary property, or has no place inside the object of the Atom above it, doesn\'t say its field: it is counted in unplaced, and its field is only in this node', () => {
   for (const [name, field] of [['noProperty', 'rabbitBreed.origin'], ['loose', 'rabbitBreed.origin'], ['moved', 'rabbitBreed.size.length']]) {
     matchIs(`${name}/lop`, { unplaced: 1, differences: [only(field, 'word')] });
     assert(atoms(`${name}/lop`).count === 10, `${name}: the Atom is still counted; got ${atoms(`${name}/lop`).count}`);
   }
 });
 
-test('RA9b [AC6]: when size\'s length moves under another property node for size, its path is as before but it is not under size\'s Atom\'s: unplaced. An Atom with no property node is unplaced too, and though every field matches, the word and its Atoms differ', () => {
-  matchIs('twin/lop', { unplaced: 1, differences: [only('rabbitBreed.size.length', 'word')] });
+test('RA9b [AC6; Amendment 1, point 1]: when size\'s length moves under another property node for size, its place is still inside size, so it matches. An Atom with no property node is unplaced, and though every field matches, the word and its Atoms differ', () => {
+  matchIs('twin/lop', PASSES);
   matchIs('stray/lop', { unplaced: 1, differences: [] });
 });
 
@@ -240,6 +260,28 @@ test('RA12 [AC6]: a word with Atoms and no Tapestry JSON: they are counted, and 
   const x = atoms('noJson/lop');
   assert(x.count === 10 && [x.match, x.fits].every((r) => r.outcome === 'unchecked' && r.cause === 'blocked'), `count 10, both could not be checked, cause blocked; got ${show(x).slice(0, 400)}`);
   assert(same(x.match.differences, []), `no field is said to differ; got ${show(x.match.differences)}`);
+});
+
+// ── review round 1: the check and the write go by one rule ──
+
+test('RA18 [AC8; Amendment 1, point 1]: double\'s two concepts share the key pet, and each names one field of the object size: it can be reduced', () => {
+  const d = ok('twoKeys/double');
+  assert(d.reducible.outcome === 'passes' && d.data.propertyNodes.outcome === 'passes', `double can be reduced; got ${show([d.reducible, d.data.propertyNodes])}`);
+});
+
+test('RA19 [AC8; Amendment 1, point 2]: one property node for two of the word\'s fields: "Every field has a property node" fails, cause shared, and names both, whether they are in two sections or at two levels, and when one of them has a node of its own beside it. A word with one of the two fields passes. A field with no node comes first', () => {
+  const row = (at) => { const { outcome, cause, fields } = ok(at).data.propertyNodes; return { outcome, cause, fields }; };
+  const shared = (...fields) => ({ outcome: 'fails', cause: 'shared', fields });
+  for (const [at, want] of [
+    ['oneNode/twofold', shared('pet.name', 'rabbitBreed.name')], ['twoLevels/lop', shared('rabbitBreed.size.weight', 'rabbitBreed.weight')],
+    ['oneOfTwo/twofold', shared('pet.name', 'rabbitBreed.name')], ['oneNode/lop', { outcome: 'passes', cause: null, fields: [] }],
+    ['noneAndShared/twofold', { outcome: 'fails', cause: 'no-node', fields: ['pet.toy'] }],
+  ]) assert(same(row(at), want), `${at}: want ${show(want)}; got ${show(row(at))}`);
+  assert(ok('oneNode/twofold').reducible.outcome === 'fails', 'so the word can\'t be reduced');
+});
+
+test('RA20 [AC6; Amendment 1, point 1]: after origin\'s property node moves under an object inside ears, whose Atom holds a text, the read answers: origin\'s Atom doesn\'t say its field, and origin is only in this node', () => {
+  matchIs('sunk/lop', { unplaced: 1, differences: [only('rabbitBreed.origin', 'word')] });
 });
 
 // ── the sixth row about its data ──

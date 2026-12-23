@@ -620,7 +620,12 @@ function fakeWindow(fetch, clipboard, timers) {
   return { doc, win, navigator };
 }
 async function open(o = {}) {
-  const p = { status: [], router: makeRouter(o.at) };
+  const p = { status: [], router: makeRouter(o.at), focused: [] };
+  // Each ref gets a node whose focus() records the element it was given to.
+  const attachRefs = (tree) => all(tree, (x) => isNode(x) && x.props && x.props.ref).forEach((x) => {
+    const node = { focus() { p.focused.push(x); }, contains: () => false };
+    if (typeof x.props.ref === 'function') x.props.ref(node); else x.props.ref.current = node;
+  });
   p.f = makeFetch(o.answers || {});
   p.clipboard = makeClipboard();
   p.timers = makeTimers();
@@ -632,6 +637,7 @@ async function open(o = {}) {
   try {
     const ref = { router: p.router };
     p.env = jsxEnv({
+      onCommit: attachRefs,
       stubs: (h) => {
         const router = routerModule(h, ref);
         return {
@@ -1248,6 +1254,31 @@ test('RP29 [Atoms AC10]: an Atom is not a word: its Advanced shows its Neo4j pro
     assert(kinds.includes('describe-properties') && body(p).includes(w.X199[0]), `RP29: "Neo4j properties" shows (the page ran); sent ${show(kinds)}`);
     assert(!body(p).includes(w.X198[2]) && !kinds.includes(READ) && !firstRow(p.env.tree), `RP29: no "${w.X198[2]}" and no checklist read (${ATOMS_ADR} Decision 8); sent ${show(kinds)}`);
   });
+});
+
+test('RP30 [Atoms review round 1]: Advanced says "Advanced. This is the node as the graph stores it." on Node reduction, which can change the graph, and still adds "The Explorer only reads." on its other tabs', async () => {
+  const only = W().X196;
+  const line = 'Advanced. This is the node as the graph stores it.';
+  assert(only === `${line} The Explorer only reads.`, `guard: X196; got ${show(only)}`);
+  await withPage({ at: AT }, async (p) => {
+    assert(body(p).includes(line) && !body(p).includes('The Explorer only reads'), `RP30: X301 alone (${ATOMS_ADR} Amendment 1, point 9); body ${show(body(p).slice(0, 400))}`);
+  });
+  for (const tab of ['properties', 'stored']) await withPage({ at: advancedAddress(K.rover, { tab }) }, async (p) => { assert(body(p).includes(only), `RP30: X196 on ${tab}`); });
+});
+
+test('RP31 [Atoms review round 1]: once Rover\'s Atoms are made, or found there already, focus goes to the heading "Its Atoms · 9" when the tab has read again, and not to a button that goes; opened with them there, the tab takes no focus', async () => {
+  const already = ok({ outcome: 'already-atomized', atoms: 9, values: { made: 0, shared: 0 }, match: MATCHES, change: null });
+  const heading = fill(T.X296[1], { n: 9 });
+  for (const [label, answers] of [['made', [null, null]], ['there already', [null, already]]]) {
+    await onCard({ answers: { [READ]: [ok(A_PASS), ok(A_WITH)], [CREATE]: answers } }, `RP31 (${label})`, async (p) => {
+      p.focused.length = 0;
+      await press(p, buttonsNamed(p.env.tree, T.CH364)[0], `"${T.CH364}"`);
+      assert(atomsHeading(p.env.tree) === heading, 'guard: the tab has read again');
+      const on = p.focused.map((x) => `${x.type} ${flat(text(x))}`);
+      assert(show(on) === show([`h2 ${heading}`]) && String(p.focused[0].props.tabIndex) === '-1', `RP31 (${label}): focus goes once, to "${heading}", which takes it from code; got ${show(on)}`);
+    });
+  }
+  await withPage({ at: AT, answers: { [READ]: ok(A_WITH) } }, async (p) => { assert(p.focused.length === 0, `RP31: no focus moves as the tab opens; got ${show(p.focused.map((x) => flat(text(x))))}`); });
 });
 
 test('RP13: ui/src/pages/explorer/NodeReductionTab.jsx exists, and AdvancedPage.jsx renders it for "reduction" in place of the placeholder, which no longer reads X269', () => {

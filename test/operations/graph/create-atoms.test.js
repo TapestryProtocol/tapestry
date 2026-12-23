@@ -42,6 +42,9 @@
  *   CA18 [AC1, AC8]   a key no node has is unknown-node; the limit value of 1,978 bytes goes through
  *   CA20 [AC2, AC3]   a value another word's call made just before this one's locks on the two concepts is used as it is,
  *                     and isn't added to tapestry value again
+ *   CA21 [AC1, AC8]   review round 1: a word of two concepts with one key, each naming a part of one object, gets its Atoms;
+ *                     one whose two fields share a property node is refused, not-reducible, saying so
+ *   CA22 [AC3, AC11]  a concept that lost its superset while the call waited for its lock: not-ready, and nothing is made
  *   CA19 [AC1]        the command gives the route's answer; no key is written into the code; the catalog's §2 and the CLI
  *                     skill have it
  *
@@ -111,6 +114,23 @@ const SCENES = {
       seed.state.failures = { meanwhile: [{ match: seed.keys.atom, ...atomOf(one) }, { match: seed.keys['tapestry-value'], ...value }] };
     },
     requests: (k) => [make('make', k.lop)],
+  },
+  // Another transaction takes away what the first look found, as this one waits for tapestry value's header.
+  went: { before: (seed) => { seed.state.failures = { meanwhile: [{ match: seed.keys['tapestry-value'], gone: [seed.keys['tapestry-value-superset']] }] }; }, requests: (k) => [make('make', k.lop)] },
+  twoKeys: {
+    before: (seed) => {
+      for (const [c, f] of [['pet', 'weight'], ['other-pet', 'length']]) {
+        seed.property(`${c}.size`, 'size', 'object', [`primary:${c}`]);
+        seed.property(`${c}.size.${f}`, f, 'string', [`${c}.size`]);
+        seed.storeSet(`${c}-schema`, (j) => { j.jsonSchema.properties.pet.properties.size = { type: 'object', properties: { [f]: { type: 'string' } } }; return j; });
+      }
+      seed.edit('double', (j) => { j.pet.size = { weight: '4 lb', length: '13 in' }; });
+    },
+    requests: (k) => [make('make', k.double), readiness('read', k.double)],
+  },
+  oneNode: {
+    before: (seed) => { seed.moveProperty('pet.name', 'primary:gauge'); seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet'); seed.edit('twofold', (j) => { j.pet.name = 'Thumper'; }); },
+    requests: (k) => [readiness('twofold-read', k.twofold), make('twofold', k.twofold)],
   },
   refused: { requests: (k) => [...REFUSED.flatMap((id) => [readiness(`${id}-read`, k[id]), make(id, k[id])]), make('unknown', '99999999-9999-4999-8999-999999999999')] },
   ...Object.fromEntries(LACK_SETS.map((missing, i) => [`lacks${i}`, { options: { missing }, requests: (k) => [make('make', k.lop), make('dry', k.lop, { dryRun: true })] }])),
@@ -390,6 +410,30 @@ test('CA20 [AC2, AC3]: another word\'s call makes the value Lop just before this
   assert(after.nodes.filter((n) => n.props.tapestryKey === 'Lop').length === 1, 'one node has the key Lop');
   const values = keysWith(after, 'HAS_ELEMENT', seed.keys['tapestry-value-superset']);
   assert(values.filter((k) => k === 'Lop').length === 1, `Lop is an element of tapestry value once; got ${show(values)}`);
+});
+
+test('CA21 [AC1, AC8]: double, whose two concepts share the key pet and each name one field of the object size, gets its Atoms, and they match; twofold, two of whose fields share a property node, is refused, not-reducible, saying that they share one', () => {
+  assert(did('twoKeys/make', 'created').match.outcome === 'passes', 'its Atoms match it');
+  const { count, match } = answer('twoKeys/read').body.data.atoms;
+  assert(count === 4 && match.outcome === 'passes', `owner, size and the two fields in it: four Atoms, read back the same; got ${show([count, match])}`);
+  const { problems } = refused('oneNode/twofold', 409, 'not-reducible');
+  const p = problems.find((x) => x.path === 'data.propertyNodes');
+  assert(p && /share/.test(p.message) && !/no property node/.test(p.message) && ['pet.name', 'rabbitBreed.name'].every((f) => p.message.includes(f)), `it says which fields share a property node; got ${show(problems)}`);
+  unchanged('oneNode');
+});
+
+test('CA22 [AC3, AC11]: tapestry value loses its superset while the call waits for the lock on it: not-ready, naming it, and no Atom and no value node is made', () => {
+  const { after } = scene('went');
+  assert(after.log.some((x) => x.call === 'meanwhile'), 'guard: the superset went first');
+  const { missing } = refused('went/make', 409, 'not-ready');
+  assert(same(missing.map((m) => /tapestry value/i.test(m)), [true]), `it names tapestry value's superset alone; got ${show(missing)}`);
+  assert(labelled(after, 'Atom').length === 0 && labelled(after, 'TapestryValue').length === 0, 'nothing was made');
+});
+
+test('CA23 [AC8]: refusing loose, which has no Tapestry JSON, the first problem says that, and not that it doesn\'t fit its JSON Schemas', () => {
+  const { problems } = refused('refused/loose', 409, 'not-reducible');
+  const p = problems.find((x) => x.path === 'word');
+  assert(p && /Tapestry JSON/.test(p.message) && !/fit/.test(p.message), `it says loose has no Tapestry JSON; got ${show(p)}`);
 });
 
 test('CA19 [AC1]: the command graph create-atoms answers what the route does; the code holds no 64-character hex; the catalog\'s §2 has its row, "At a glance" counts it among the graph writes, and the CLI skill names it', async () => {

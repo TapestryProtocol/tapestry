@@ -28,7 +28,7 @@
  *   LK1  the declaration: a GET read for the owner and admins with the inputs concept, cursor and limit (no pov), its
  *        refusals, /docs; its description names no story, task or ADR
  *   LK2  the rows: for each concept, exactly list-sets' rows, in the same tapestryKey order, with the same total
- *   LK3  a row is { tapestryKey, kind, core, deleteRefused, links, supersetOf }, each link { parent, firmware, peer,
+ *   LK3  a row is { tapestryKey, kind, core, deleteRefused, linkRefused, links, supersetOf }, each link { parent, firmware, peer,
  *        parentRefused }, each supersetOf entry { tapestryKey, name }; the links'
  *        parents are the keys of list-sets' `inside`, each once, in tapestryKey order with a holder that has no key last
  *   LK4  kind and core, by hand: Indoor pets a set, not core; Card set A other; Wolves a superset, core
@@ -83,7 +83,8 @@ const ADR = 'ADR tapestry-explorer-change/0009';
 const PEER = 'ee'.repeat(32);
 const PROP = CT.PROP;
 const CONCEPTS = ['pet', 'mammal', 'fw:nostr-relay', 'collection', 'garden'];
-const ROW_KEYS = ['core', 'deleteRefused', 'kind', 'links', 'supersetOf', 'tapestryKey'];
+// linkRefused: ADR node-reduction-verdict/0002 Amendment 1, point 4 (atoms-kept-together.test.js AK13).
+const ROW_KEYS = ['core', 'deleteRefused', 'kind', 'linkRefused', 'links', 'supersetOf', 'tapestryKey'];
 const ADR3 = 'ADR concept-sets-workspace/0003';
 const LINK_KEYS = ['firmware', 'parent', 'parentRefused', 'peer'];
 const ANSWER_KEYS = ['concept', 'cursor', 'sets', 'total'];
@@ -299,13 +300,14 @@ test('LK2: for each concept, the rows are exactly list-sets\' rows, in the same 
   }
 });
 
-test('LK3: a row is { tapestryKey, kind, core, deleteRefused, links, supersetOf }; each link { parent, firmware, peer }; the links\' parents are list-sets\' inside keys, once each, in tapestryKey order, a holder with no key last', () => {
+test('LK3: a row is { tapestryKey, kind, core, deleteRefused, linkRefused, links, supersetOf }; each link { parent, firmware, peer }; the links\' parents are list-sets\' inside keys, once each, in tapestryKey order, a holder with no key last', () => {
   for (const c of CONCEPTS) {
     const d = ok(c);
     const inside = new Map(main().a.req(`sets-${c}`).body.data.sets.map((r) => [r.tapestryKey, r.inside]));
     for (const r of d.sets) {
       assert(same(Object.keys(r).sort(), ROW_KEYS), `${c}: a row holds ${ROW_KEYS.join(', ')}; got ${show(Object.keys(r))}`);
       assert(['set', 'superset', 'other'].includes(r.kind) && typeof r.core === 'boolean' && (r.deleteRefused === null || typeof r.deleteRefused === 'string'), `${c}: kind, core and deleteRefused are typed; got ${show(r)}`);
+      assert(r.linkRefused === null, `${c}: a set may go under each of these, so linkRefused is null; got ${show(r.linkRefused)}`);
       assert(Array.isArray(r.supersetOf) && r.supersetOf.every((h) => h && same(Object.keys(h).sort(), ['name', 'tapestryKey'])), `${c}: supersetOf is a list of { tapestryKey, name } (${ADR3} Decision 4); got ${show(r.supersetOf)}`);
       for (const l of r.links) {
         assert(same(Object.keys(l).sort(), LINK_KEYS), `${c}: a link holds ${LINK_KEYS.join(', ')}; got ${show(l)}`);

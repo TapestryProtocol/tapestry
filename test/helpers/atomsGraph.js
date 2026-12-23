@@ -17,6 +17,9 @@
  *   fieldsOf(seed, id)  the word's fields in path order: { path, parent, property, value }: parent the path above it or
  *                       null for the word, property the property node's id, value null for an object
  *     tapestry(id, ids) adds a tapestry that lists those nodes
+ *     property(id, field, type, parents)  adds a property node for `field` under each of `parents`
+ *     moveProperty(id, parent)            takes a property node from where it is, and puts it under `parent`
+ *     edit(id, fn)      changes a word's Tapestry JSON in the store and its `data` alike
  *   runScenes(scenes)   Promise of what each scene did. A scene is one graph: { options, before(seed), seed, requests(keys,
  *                       seed) }: options for seedAtoms, before a change to the seed, or a seed already made. The harness holds one graph
  *                       a run, so each scene has a child of its own, POOL at a time, and all read one store. It answers
@@ -212,6 +215,16 @@ function seedAtoms({ missing = [], protect = [] } = {}) {
       const t = listItem(id, id);
       json(t, { word: { slug: id, name: id }, graph: { nodes: ids.map((x) => ({ uuid: nodes[x].props.uuid, slug: x })), relationships: [] } });
     },
+    property(id, field, type, parents) {
+      listItem(id, `stale name of ${field}`, ['Property']);
+      store(id, { word: { slug: id, name: `property ${field}` }, property: { key: field, type } });
+      for (const p of parents) seed.link(id, 'IS_A_PROPERTY_OF', p);
+    },
+    moveProperty(id, parent) {
+      s.rels = s.rels.filter((r) => !(r.type === 'IS_A_PROPERTY_OF' && r.from === nodes[id].eid));
+      seed.link(id, 'IS_A_PROPERTY_OF', parent);
+    },
+    edit(id, fn) { seed.storeSet(id, (j) => { fn(j); return j; }); fn(data[id]); },
     storeSet(id, fn) { const e = entries.find(([k]) => k === keys[id]); e[1] = fn(JSON.parse(JSON.stringify(e[1]))); },
     valueNode(value) {
       const held = s.nodes.find((n) => n.props.tapestryKey === value);

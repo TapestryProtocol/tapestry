@@ -344,7 +344,7 @@ function setRowOf(G, k) {
 function linkRowOf(G, k) {
   const s = G.sets.get(k);
   return {
-    tapestryKey: k, kind: s.kind, core: s.core, deleteRefused: s.refused,
+    tapestryKey: k, kind: s.kind, core: s.core, deleteRefused: s.refused, linkRefused: G.linkRefused || null,
     links: s.parents.filter((p) => G.sets.has(p)).sort(byKey).map((p) => ({ parent: p, firmware: s.firmware.has(p), peer: s.peer.get(p) || null })),
   };
 }
@@ -1188,6 +1188,21 @@ test('ST1: the owner and an admin see CH10 at the head row\'s end, CH110 and CH1
       }
       if (writes(p).length) wrong.push('nothing is sent');
       assert(wrong.length === 0, `ST1 as ${role} (${ADR} Decisions 2 and 3): ${wrong.join('; ')}`);
+    });
+  }
+});
+
+test('ST1b [node-reduction-verdict #2, AC3]: where no set goes under the concept (linkRefused, as for atom and tapestry value) there is no CH10, and a set\'s card "Where {name} sits" has no CH114; its take-out stays', async () => {
+  for (const linkRefused of ['made-elsewhere', null]) {
+    const G = makeGraph();
+    G.linkRefused = linkRefused;
+    await withPage({ at: SETS, graph: G }, async (p) => {
+      assert(rowNamed(p.env.tree, 'show dogs'), 'guard: the table shows');
+      assert(!!newSetControl(p.env.tree) === (linkRefused === null), `ST1b (${linkRefused}): "${W().CH10}" ${linkRefused ? 'doesn\'t show' : 'shows'} (ADR node-reduction-verdict/0002 Amendment 1, point 4)`);
+      await openWhere(p, 'show dogs', 'ST1b');
+      const has = (b) => buttonsIn(whereCard(p.env.tree)).map(nameOf).some((n) => n.startsWith(b));
+      assert(has('Take show dogs out of'), `ST1b (${linkRefused}): its take-out stands`);
+      assert(has(fill(W().CH114, { name: 'show dogs' })) === (linkRefused === null), `ST1b (${linkRefused}): CH114 ${linkRefused ? 'doesn\'t show' : 'shows'}; got ${show(buttonsIn(whereCard(p.env.tree)).map(nameOf))}`);
     });
   }
 });
