@@ -24,9 +24,9 @@ As anyone who reads a concept's sets workspace, I want to read every set name on
 ## Acceptance criteria
 
 - [ ] **AC1. Every name stays in its own box.** Given a set name of any length, at any width of the window, then all of it shows inside its tag's box. No part of it stands over another tag, another row or a control, and none of it is cut.
-- [ ] **AC2. A name keeps to one line while the row has room.** Given tags that don't fit beside the element's name, then they go on the next line under it, each name still on one line. A tag is never squeezed narrower than its name while the row is wide enough for it.
+- [ ] **AC2. A name keeps to one line while the row has room.** Given tags that don't fit beside the element's name, then they go on more lines, under it or, where the widest of them fits there, beside it. Each name stays on one line. A tag is never squeezed narrower than its name while the row is wide enough for it.
 - [ ] **AC3. A name wider than the whole row wraps inside its tag, and the box grows with it.** This is the one case where a tag is taller than 28 px. The × then stands beside the name, with its line as tall as the box.
-- [ ] **AC4. A row's buttons and "Preview" stay together at its right end.** Given a row with no room for them beside its tags, then "Add to a set…", "Move out of {set}…" and "Preview" go to the next line together, still at the right. Under 1024 px the change controls stay at the left edge under the tags, as the design has them.
+- [ ] **AC4. A row's buttons and "Preview" stay together at its right end.** Given a row with no room for them beside its tags, then "Add to a set…", "Move out of {set}…" and "Preview" go to the next line together, still at the right. When a long set name makes "Move out of {set}…" too wide for the three to share a line, they take as many lines as they need, each at the right. Under 1024 px the change controls stay at the left edge under the tags, as the design has them.
 - [ ] **AC5. The bar of selected sets keeps the same rules,** since its tags are the same piece.
 - [ ] **AC6. Nothing else changes.** A tag of one line is still 28 px high, with targets 44 px high. The locks' hints, the ×, the choosers, dragging, the order the Tab key follows, and the Table view work as they do now. No string changes.
 
@@ -46,7 +46,7 @@ None. No concept, operation or stored shape changes, and no firmware reinstall i
 - The tree's own rows, whose names already wrap.
 - The Table view.
 - How long word takes to load.
-- The guide's text. Engineering doesn't write into `product-team/`, so a ledger row carries the new rule to the design side.
+- The guide's text. Engineering doesn't write into `product-team/`, so ledger row `2026-12-22-sets-guide-long-names` carries the new rules to the design side.
 
 ## Open questions
 
@@ -54,6 +54,11 @@ Decided by David at this story's gate on 2026-12-22, as drafted:
 
 1. **A name wider than the whole row: wrap it, or cut it?** Drafted: wrap it, and let the tag grow (AC3). Nothing is hidden, and a touch screen shows it all. The alternative cuts it with "…" and shows the whole name only on pointing or focus. At 1440 px no name on physics glossary entry is that wide, so this shows mostly on a narrow window or a phone.
 2. **Rows get a little taller.** In a trial on physics glossary entry at 1444 px, a typical row went from 77 to 93 px, and the list of 55 rows grew by a fifth. The room is what the names need.
+
+After review round 1, the same day, David asked for all its findings to be fixed. Two of them put words into the criteria:
+
+3. **AC4, a set name so long that the row's three controls can't share a line.** They take as many lines as they need, each at the right.
+4. **AC2, where the tags go.** On more lines, under the element's name or beside it.
 
 ## Linked artifacts
 

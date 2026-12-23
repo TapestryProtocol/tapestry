@@ -3872,7 +3872,7 @@
   max-width: 100%;
 }
 /* The row's end: its change controls, then "Preview". With no room beside the tags it goes to the next line whole, still
-   at the right. It takes no position, so a chooser opens from the row. */
+   at the right, and takes more lines if it must. It takes no position, so a chooser opens from the row. */
 .explorer .explorer-set-list-end {
   display: inline-flex;
   flex-wrap: wrap;
@@ -3917,11 +3917,13 @@
   color: var(--text-muted);
 }
 /* A row's change controls stand after its tags and before "Preview", --space-2 apart, each 44 px high (the chooser
-   button's own rule). The break is drawn only under 1024 px. */
+   button's own rule). "Move out of {set}…" can fill the row, and then each control takes a line, still at the right.
+   The break is drawn only under 1024 px. */
 .explorer .explorer-set-list-controls {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
 }
 .explorer .explorer-set-list-break {
@@ -4043,6 +4045,9 @@
   .explorer .explorer-set-list-break + .explorer-set-list-end,
   .explorer .explorer-set-list-controls {
     flex: 1 1 auto;
+  }
+  .explorer .explorer-set-list-controls {
+    justify-content: flex-start;
   }
   /* A row's two choosers keep their own width, on one line, over the change forms' full-width chooser above. */
   .explorer .explorer-set-list-controls .explorer-chooser-wrap {

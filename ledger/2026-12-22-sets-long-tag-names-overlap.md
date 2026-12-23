@@ -25,10 +25,12 @@ The rule came with story 3 (#563) and is on `main`. Story 5 didn't change it.
 
 **What the design says.** The guide gives the set tag "a box 28 px high" and has no rule for a name longer than one line (`product-team/guides/tapestry-explorer-design-guide.md`, "The set tag"). So the code follows the guide, and the gap is in the design.
 
-**Why no check caught it.** No review round records a set name longer than its tag, on stand-in reads or on the scratch stack, and the looks at staging didn't note one. Row `2026-12-22-long-names-left-out-of-checks`, opened at the book's close, holds the process side.
+**Why no check caught it.** No review round records a set name longer than its tag, on stand-in reads or on the scratch stack, and the looks at staging didn't note one. The book's close opens a row of its own for the process side.
 
 **The fix** is story concept-sets-workspace #6. David chose on 2026-12-22 to fix this before the book closes. A trial style in the browser, on physics glossary entry, left no name out of its box:
 - A tag keeps the width of its name, up to the row's, so the tags go to the next line instead of being squeezed. Its box has 28 px as a least height.
 - That alone sent "Preview" to a line of its own at the left, so the row's buttons and "Preview" wrap together, at the right.
+
+The gap in the guide has its own row, `2026-12-22-sets-guide-long-names`.
 
 **Pointer:** `engineering-team/stories/concept-sets-workspace/6-set-tags-hold-long-names.md`; `ui/src/pages/explorer/SetTag.jsx`

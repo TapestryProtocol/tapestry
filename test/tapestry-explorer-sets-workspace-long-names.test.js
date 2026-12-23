@@ -17,16 +17,21 @@
  *   WN0        the harness: the page shows the long name whole, in a row and in the bar, and the reckoning is right on
  *              a box worked out by hand
  *   WN1  (AC1, AC3, AC6) the box is 28 px high for one line and grows with each line after it; the name's lines stand
- *              inside it; its target is at least 44 px high and reaches at most 8 px past the box
+ *              inside it; its target is at least 44 px high and reaches at most 8 px past the box, and the lines of
+ *              tags stand far enough apart that no two targets meet
  *   WN2  (AC1) nothing cuts a name or holds it to one line
- *   WN3  (AC2, AC5) a tag is as wide as its name, up to the width of its row or the bar, and the tags' box is no wider
- *              than its row; a name with no space in it can break
+ *   WN3  (AC2, AC5) a tag is as wide as its name, up to the width of its row or the bar; the tags' box is no wider
+ *              than its row and is never squeezed below its widest tag; a name with no space in it can break
  *   WN4  (AC3) the ×'s line is as tall as its box, at every number of lines
  *   WN5  (AC4) a row's buttons and "Preview" stand in one box at the right end, which wraps whole; "Preview" stands in
- *              it alone for a reader with no change control; it takes no position, so a chooser still opens from the row
+ *              it alone for a reader with no change control; it is as wide as what it holds, so it isn't squeezed beside
+ *              the tags; it takes no position, so a chooser still opens from the row
  *   WN6  (AC4) under 1024 px that box starts a line of its own at the left edge, "Preview" at the line's right end
+ *   WN7  (AC4) with a set of a long name selected, "Move out of {set}…" can fill the row: the buttons then take a line
+ *              each, at the right end at 1024 px and over and at the left edge under it
  *
  * EXPECTED at Test Design: WN0 and WN2 pass (nothing cuts a name today: it spills). WN1, WN3, WN4, WN5 and WN6 fail.
+ * WN7, and more in WN1, WN3 and WN5, came with review round 1. WN7 failed on the fix as it stood then.
  */
 
 const fs = require('fs');
@@ -133,6 +138,8 @@ function longhands([prop, raw]) {
   if (prop === 'inline-size') return [['width', v]];
   if (prop === 'max-inline-size') return [['max-width', v]];
   if (prop === 'flex-flow') return words(v).map((x) => [/wrap/.test(x) ? 'flex-wrap' : 'flex-direction', x]);
+  if (prop === 'min-inline-size') return [['min-width', v]];
+  if (prop === 'gap') { const s = words(v); return [['row-gap', s[0]], ['column-gap', s[1] || s[0]]]; }
   if (prop === 'overflow') { const s = words(v); return [['overflow-x', s[0]], ['overflow-y', s[1] || s[0]]]; }
   if (prop === 'flex') {
     if (v === 'none') return [['flex-grow', '0'], ['flex-shrink', '0'], ['flex-basis', 'auto']];
@@ -155,6 +162,8 @@ function lookOf(tree, el, narrow) {
   });
   return Object.fromEntries(Object.entries(won).map(([k, x]) => [k, x.v]));
 }
+/** Whether nothing but an element's own content sets this size: no rule, or one that names the content. */
+const byContent = (v) => !v || /^(auto|content|max-content)$/.test(v);
 const at = (look, prop) => { const n = px(look[prop]); return Number.isNaN(n) ? 0 : n; };
 const edges = (look, what) => at(look, `${what}-top`) + at(look, `${what}-bottom`);
 const borderOf = (look) => (look.border && look.border !== 'none' ? px(words(look.border)[0]) : 0);
@@ -226,6 +235,8 @@ const looks = (p, t, narrow) => ({
   tag: lookOf(p.env.tree, t.el, narrow), name: lookOf(p.env.tree, t.nameEl, narrow),
   x: t.xEl ? lookOf(p.env.tree, t.xEl, narrow) : null, mark: t.markEl ? lookOf(p.env.tree, t.markEl, narrow) : null,
 });
+/** What holds a tag: the box of a row's tags, or the bar of selected sets. */
+const holderOf = (p, t) => (pathTo(p.env.tree, t.el) || []).slice(-2, -1)[0];
 /** Open pets with the long set and Indoor selected, and hand each tag at each width to `each`. */
 async function overTags(id, each) {
   const wrong = [];
@@ -263,8 +274,8 @@ test('WN0: the harness shows the long name whole in a row and in the bar, and th
   assert(!wrong.length, `WN0: ${wrong.join('; ')}`);
 }));
 
-test('WN1 (AC1, AC3, AC6): a tag\'s box is 28 px high for one line and grows with each line after it; the name\'s lines stand inside it; its target is at least 44 px high and reaches at most 8 px past the box', caseOf('WN1', async () => {
-  await overTags('WN1', (what, l, wrong) => {
+test('WN1 (AC1, AC3, AC6): a tag\'s box is 28 px high for one line and grows with each line after it; the name\'s lines stand inside it; its target is at least 44 px high and reaches at most 8 px past the box, and no two lines of targets meet', caseOf('WN1', async () => {
+  await overTags('WN1', (what, l, wrong, p, t) => {
     let last = 0;
     for (const n of LINES) {
       const r = reckon(l, n);
@@ -275,6 +286,9 @@ test('WN1 (AC1, AC3, AC6): a tag\'s box is 28 px high for one line and grows wit
       if (r.target - r.box > 16) wrong.push(`${what}: with ${n} line(s) the target reaches at most 8 px past the box at each side; it is ${r.target} px on a box of ${r.box}`);
       last = r.box;
     }
+    const one = reckon(l, 1);
+    const apart = px(lookOf(p.env.tree, holderOf(p, t), what.includes('under'))['row-gap']);
+    if (!(apart >= one.target - one.box)) wrong.push(`${what}: its line of tags stands at least ${one.target - one.box} px from the next, or their targets meet (row-gap); got ${apart}`);
   });
 }));
 
@@ -297,15 +311,26 @@ test('WN2 (AC1): nothing cuts a set\'s name or holds it to one line', caseOf('WN
 
 test('WN3 (AC2, AC5): a tag is as wide as its name and its ×, up to the width of what holds it, so it goes to the next line before its name wraps; a name wider than that wraps, broken in a word if it must', caseOf('WN3', async () => {
   await overTags('WN3', (what, l, wrong, p, t) => {
-    if (l.tag.width !== 'max-content') wrong.push(`${what}: the tag keeps its name's width (width: max-content), or a narrow place beside a long element name squeezes it; got ${show(l.tag.width || null)}`);
+    const holder = holderOf(p, t);
+    const h = lookOf(p.env.tree, holder, what.includes('under'));
+    const inRow = what.startsWith('a row');
+    // Two ways to keep a name on one line. A width of max-content counts toward the least width of the tags' box. A tag
+    // that can't shrink doesn't, so there the tags' box must itself start from the width of what it holds.
+    const byWidth = l.tag.width === 'max-content';
+    const byFlex = l.tag['flex-shrink'] === '0' && byContent(l.tag.width) && byContent(l.tag['flex-basis']) && (!inRow || byContent(h['flex-basis']));
+    if (!byWidth && !byFlex) wrong.push(`${what}: the tag keeps its name's width (width: max-content), or a narrow place beside a long element name squeezes it; got width ${show(l.tag.width || null)} and flex-shrink ${show(l.tag['flex-shrink'] || null)}`);
+    if (l.name['max-width'] && !/^(none|100%)$/.test(l.name['max-width'])) wrong.push(`${what}: the name has no greatest width of its own, or it wraps while its row has room; got ${l.name['max-width']}`);
+    if (l.name.width !== '100%' && !byContent(l.name.width)) wrong.push(`${what}: the name has no fixed width; got ${l.name.width}`);
     if (l.tag['max-width'] !== '100%') wrong.push(`${what}: the tag is no wider than its row (max-width: 100%); got ${show(l.tag['max-width'] || null)}`);
     if (!/^(anywhere|break-word)$/.test(l.name['overflow-wrap'] || '')) wrong.push(`${what}: a name with no space in it breaks (overflow-wrap: anywhere); got ${show(l.name['overflow-wrap'] || null)}`);
     if (l.name['overflow-wrap'] !== 'anywhere' && px(l.name['min-width']) !== 0) wrong.push(`${what}: the name can be narrower than its longest word (min-width: 0)`);
-    const holder = (pathTo(p.env.tree, t.el) || []).slice(-2, -1)[0];
-    const h = lookOf(p.env.tree, holder, what.includes('under'));
     if (!/flex/.test(h.display || '') || h['flex-wrap'] !== 'wrap') wrong.push(`${what}: ${classesOf(holder).join(' ')} wraps its tags`);
     // The tags' box is an item of the row: with no cap, its least width would be its widest name's.
-    if (what.startsWith('a row') && h['max-width'] !== '100%') wrong.push(`${what}: the box of the tags is no wider than the row (max-width: 100%); got ${show(h['max-width'] || null)}`);
+    if (inRow && h['max-width'] !== '100%') wrong.push(`${what}: the box of the tags is no wider than the row (max-width: 100%); got ${show(h['max-width'] || null)}`);
+    // And with a least width, a width or a basis of its own, it stays beside a long element name and squeezes its tags.
+    if (inRow && !byContent(h['min-width'])) wrong.push(`${what}: the box of the tags is never narrower than its widest tag (no min-width); got ${h['min-width']}`);
+    if (inRow && !byContent(h.width)) wrong.push(`${what}: the box of the tags has no width of its own; got ${h.width}`);
+    if (inRow && !byContent(h['flex-basis']) && px(h['flex-basis']) !== 0) wrong.push(`${what}: the box of the tags starts from 0 or from what it holds (flex-basis); got ${h['flex-basis']}`);
   });
 }));
 
@@ -346,6 +371,10 @@ test('WN5 (AC4): a row\'s buttons and "Preview" stand in one box after its tags,
     if (look['margin-left'] !== 'auto') wrong.push(`${who}, ${element}: ${by} stands at the right end, on its tags' line or on one of its own (margin-left: auto); got ${show(look['margin-left'] || null)}`);
     if (!/flex/.test(look.display || '')) wrong.push(`${who}, ${element}: ${by} lays its controls in a line (display: flex); got ${show(look.display || null)}`);
     if (look.position && look.position !== 'static') wrong.push(`${who}, ${element}: ${by} takes no position, or a chooser would open from it and not from the row; got ${look.position}`);
+    for (const [width, narrow] of WIDTHS) for (const k of ['width', 'min-width', 'flex-basis']) {
+      const v = lookOf(t, e.end, narrow)[k];
+      if (!byContent(v) && v !== '100%') wrong.push(`${who}, ${element}, ${width}: ${by} is as wide as what it holds, or it is squeezed beside the tags and its controls split (${k}); got ${v}`);
+    }
     if (lookOf(t, e.row, false)['flex-wrap'] !== 'wrap') wrong.push(`(sanity) ${who}, ${element}: the row wraps`);
     if (e.r.tags.length && !(order(t, e.end) > order(t, e.r.tags[e.r.tags.length - 1]))) wrong.push(`${who}, ${element}: the box stands after the tags`);
     return e;
@@ -394,6 +423,31 @@ test('WN6 (AC4): under 1024 px a row\'s change controls still start a line of th
     if (!grows(group) && /end|center/.test(look(e.end)['justify-content'] || '')) wrong.push('the controls stand at the left, not at the end');
   });
   assert(!wrong.length, `WN6: ${wrong.join('; ')}`);
+}));
+
+test('WN7 (AC4): with a set of a long name selected, a row\'s buttons take as many lines as they need, each at the right end at 1024 px and over, and at the left edge under it', caseOf('WN7', async () => {
+  const wrong = [];
+  for (const [width, narrow] of WIDTHS) {
+    await withPage({ world: longWorld(), narrow, at: setsHref(PETS(), { select: [LONG_KEY()] }) }, async (p) => {
+      needWorkspace(p, 'pets', 'WN7');
+      const t = p.env.tree;
+      const e = endOf(p, 'Rex');
+      const add = named(p, ADD('Rex'), rowBox(p, 'Rex'));
+      const move = named(p, MOVE('Rex', LONG), rowBox(p, 'Rex'));
+      if (!e || !e.end || !add || !move) { wrong.push(`(sanity) ${width}: Rex's row shows "Add to a set…" and "Move out of ${LONG}…", in one box with "Preview"`); return; }
+      if (!flat(vtext(move)).includes(LONG)) wrong.push(`(sanity) ${width}: the button shows the set's name whole; it reads "${flat(vtext(move))}"`);
+      // The innermost box that lays both buttons out: it settles where a line shorter than the row stands.
+      const up = pathTo(t, add) || [];
+      const lays = up.filter((x) => x !== add && contains(x, move) && lookOf(t, x, narrow).display !== 'contents').pop();
+      const look = lookOf(t, lays, narrow);
+      const by = classesOf(lays).join(' ');
+      if (!/flex/.test(look.display || '') || look['flex-wrap'] !== 'wrap') wrong.push(`${width}: ${by} puts a button with no room on a line of its own (flex-wrap: wrap); got ${show(look['flex-wrap'] || null)}`);
+      const stands = look['justify-content'] || 'normal';
+      if (!narrow && !/^(flex-end|end|right)$/.test(stands)) wrong.push(`${width}: each line of ${by} stands at the right end (justify-content: flex-end); got ${stands}`);
+      if (narrow && !/^(normal|flex-start|start|left)$/.test(stands)) wrong.push(`${width}: each line of ${by} starts at the left edge, under the tags; got ${stands}`);
+    });
+  }
+  assert(!wrong.length, `WN7: ${[...new Set(wrong)].join('; ')}`);
 }));
 
 async function run() {
