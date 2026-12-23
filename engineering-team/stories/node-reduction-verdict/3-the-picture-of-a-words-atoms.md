@@ -85,6 +85,6 @@ None. Each had a pick, and the owner's approval of 2026-12-23 took all three. Th
 3. **Do names for Atoms in lists, and a page for a value node, wait for story 4?** *Pick: yes.* The picture can be tried sooner, and it names each Atom by its field.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/node-reduction-verdict/0003-one-read-places-a-words-atoms.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)

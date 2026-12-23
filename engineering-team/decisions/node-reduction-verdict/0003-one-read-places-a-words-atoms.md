@@ -1,6 +1,6 @@
 # ADR 0003: One read places a word's Atoms, and the concept's picture draws them
 
-**Status:** Proposed
+**Status:** Accepted (by the owner, 2026-12-23: "Approve the design", with its new wording)
 **Date:** 2026-12-23
 **Story:** `engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.md`
 **Builds on:** ADR `node-reduction-verdict/0002` (what an Atom is, and how one is placed), ADR `concept-graphical-view/0001` (the concept drawn whole).
