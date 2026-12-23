@@ -8,6 +8,7 @@ import {
   listRowAddress,
   sliceListRows,
 } from '@tapestry/explorerPanels';
+import { opensNothing, valueText } from '@tapestry/explorerNonWord';
 import { Button } from './ds/Button';
 import FailurePanel from './FailurePanel';
 import { Status } from './Reading';
@@ -27,6 +28,8 @@ const LIST_ENDPOINTS = {
 const NODE_RELS_PATH = '/api/tapestry/graph/list-node-relationships';
 const EMPTY_NAMES = {};
 
+// A value node's row shows its value and opens nothing, so its row and a relationship's to it have no target (ADR
+// node-reduction-verdict/0002 Decision 8).
 function normalizeFetchedRow(table, row, conceptKey) {
   if (!row) return null;
   if (table === 'concepts') {
@@ -34,22 +37,22 @@ function normalizeFetchedRow(table, row, conceptKey) {
     return { rowKey: row.tapestryKey, name, lines: [name], target: { concept: row.tapestryKey } };
   }
   if (table === 'relationships') {
-    const fromName = (row.from && row.from.name) || WORDS.X84;
-    const toName = (row.to && row.to.name) || WORDS.X84;
+    const fromName = (row.from && row.from.name) || valueText(row.from) || WORDS.X84;
+    const toName = (row.to && row.to.name) || valueText(row.to) || WORDS.X84;
     return {
       rowKey: `${row.type}:${row.from.tapestryKey}:${row.to.tapestryKey}`,
       name: `${fromName} ${row.type} ${toName}`,
       lines: [fromName, row.type, toName],
       relationship: true,
-      target: { relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey } },
+      target: opensNothing(row.from) || opensNothing(row.to) ? null : { relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey } },
     };
   }
-  const name = row.name || row.workedOutName || WORDS.X84;
+  const name = row.name || row.workedOutName || valueText(row) || WORDS.X84;
   return {
     rowKey: row.tapestryKey,
     name,
     lines: [name],
-    target: { node: row.tapestryKey, from: table === 'elements' ? conceptKey : null },
+    target: opensNothing(row) ? null : { node: row.tapestryKey, from: table === 'elements' ? conceptKey : null },
   };
 }
 
@@ -184,10 +187,10 @@ export default function ListPanel({ onReadStatus, conceptNames = EMPTY_NAMES }) 
             <ul className="explorer-list-rows">
               {sliced.rows.map((row) => {
                 const current = isCurrentListRow(row, page);
-                if (current) {
+                if (current || !row.target) {
                   return (
                     <li key={row.rowKey} className="explorer-list-item">
-                      <div className="explorer-list-row explorer-list-row-current body-small">
+                      <div className={`explorer-list-row${current ? ' explorer-list-row-current' : ''} body-small`}>
                         {row.relationship ? (
                           <span className="explorer-list-rel">
                             <span>{row.lines[0]}</span>
@@ -197,7 +200,7 @@ export default function ListPanel({ onReadStatus, conceptNames = EMPTY_NAMES }) 
                         ) : (
                           <span className="explorer-list-name">{row.name}</span>
                         )}
-                        <span className="explorer-list-here caption">{WORDS.X20}</span>
+                        {current && <span className="explorer-list-here caption">{WORDS.X20}</span>}
                       </div>
                     </li>
                   );

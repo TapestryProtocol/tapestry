@@ -73,6 +73,9 @@ export default function SetsTable() {
   const rows = useMemo(() => byName(drawn.rows), [drawn.rows]);
   const superset = useMemo(() => rows.find((r) => r.superset === true) || null, [rows]);
   const places = useMemo(() => (writes && superset ? setPlaces(drawn.rows, drawn.links, superset.tapestryKey) : null), [writes, superset, drawn]);
+  // The sets of atom and tapestry value take no link, so there is no "New set" and no "Put … in another set" there. The
+  // page's own read says which concepts those are (atomsOnly), so "New set" never shows while the links read is out.
+  const noLink = (key) => !!(drawn.links || []).find((l) => l.tapestryKey === key && l.linkRefused);
   const choices = useMemo(() => setChoices(drawn.rows, places, []), [drawn.rows, places]);
   // A stray the read lists again has gone back in a set, and strayRows draws it from the read; the read before the
   // unlink's re-read still lists it too, so a stray leaves this list only when it is deleted or left again.
@@ -349,6 +352,7 @@ export default function SetsTable() {
           name={shown}
           outOf={place.outOf}
           refused={(refusedLinks[row.tapestryKey] || []).map((r) => r.parent)}
+          canPut={!noLink(row.tapestryKey)}
           choices={choices}
           childCount={drawn.rows.filter((r) => Array.isArray(r.inside) && r.inside.some((h) => h.tapestryKey === row.tapestryKey)).length}
           concept={concept}
@@ -423,7 +427,7 @@ export default function SetsTable() {
       {writes ? (
         <div className="explorer-change-head explorer-sets-change-head" tabIndex={-1} ref={head}>
           {caption}
-          {formOpen ? null : (
+          {formOpen || concept.atomsOnly || (superset && noLink(superset.tapestryKey)) ? null : (
             <button type="button" className="explorer-text-control body-small" aria-expanded={false} ref={newControl} onClick={() => { closeCard(); setFormOpen(true); }}>
               {WORDS.CH10}
             </button>

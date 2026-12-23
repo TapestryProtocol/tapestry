@@ -13,6 +13,8 @@
 
 import { resolveStorePath, parsePublicUrl, parsePositiveSeconds } from './http-config.js';
 import { readStoreSnapshot } from './oauth/store.js';
+import { sanitizeClientNameForDisplay } from './oauth/consent.js';
+import { assertOwnerView, createFileOwnerView } from './oauth/owner-view.js';
 import {
   createFilePairingIssuer,
   assertPairingIssuer,
@@ -50,8 +52,8 @@ export async function runPairCommand(args, {
   if (sub === 'list') {
     const json = rest.includes('--json');
     if (rest.some((a) => a !== '--json')) { err(`${USAGE}\n`); return 2; }
-    const issuer = assertPairingIssuer(createFilePairingIssuer({ storePath }));
-    const rows = await issuer.listPairedBrowsers();
+    const view = assertOwnerView(createFileOwnerView({ storePath }));
+    const rows = view.listPairedBrowsers();
     if (json) {
       out(`${JSON.stringify({ store: storePath, browsers: rows }, null, 2)}\n`);
       return 0;
@@ -62,15 +64,16 @@ export async function runPairCommand(args, {
     }
     for (const r of rows) {
       const keyPart = r.pubkey ? `  key ${r.pubkey.slice(0, 12)}…` : '';
-      out(`${r.id}  ${r.state}  ${r.label || '(no label)'}${keyPart}  created ${r.created_at}  last used ${r.last_used_at}  ends ${r.expires_at}\n`);
+      const displayLabel = r.label ? sanitizeClientNameForDisplay(r.label) : '(no label)';
+      out(`${r.id}  ${r.state}  ${displayLabel}${keyPart}  created ${r.created_at}  last used ${r.last_used_at}  ends ${r.expires_at}\n`);
     }
     return 0;
   }
 
   if (sub === 'revoke') {
     if (rest.length !== 1 || !rest[0]) { err(`${USAGE}\n`); return 2; }
-    const issuer = assertPairingIssuer(createFilePairingIssuer({ storePath }));
-    const result = await issuer.revokePairedBrowser(rest[0]);
+    const view = assertOwnerView(createFileOwnerView({ storePath }));
+    const result = view.revokePairedBrowser(rest[0]);
     if (!result.ok) {
       err(`tapestry-mcp: no paired browser '${rest[0]}' in ${storePath}. List them with: tapestry-mcp pair list\n`);
       return 1;

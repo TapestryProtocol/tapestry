@@ -17,7 +17,7 @@ Unlike phase 1, phase-2 writes change existing nodes, concept memberships, and c
    - Gate 2: every write names assistant, approval, and time in the owner-readable audit log (`changeId` linked to `graph history`).
    - Gate 3: phase 2 is approved separately from phase 1 on a plain-language screen saying it may change notes, and a phase-1 grant never gains phase 2 without a new approval.
    - Gate 4: revoking stops phase-2 writes at once, with a per-grant write rate limit.
-   - Gate 5: a misbehaving assistant cannot exceed phase 2, tested with firmware safety ON and OFF across every input of all four operations.
+   - Gate 5: firmware's own core, firmware-made sets, and the installed-firmware record stay locked over HTTP in both phases regardless of the instance's firmware safety switch, HTTP writes pause while a firmware install is running, additions beside the core stay allowed and restorable from their change records, and `tolerate` is refused on HTTP writes.
 
 **Orientation.** No concept definitions change; the Concept Graph API was not consulted.
 
@@ -35,43 +35,56 @@ Unlike phase 1, phase-2 writes change existing nodes, concept memberships, and c
   - `phase-1` grant -> reads + 3 phase-1 writes (never phase-2 writes, cannot widen on refresh);
   - `phase-2` grant -> reads + 3 phase-1 writes + 4 phase-2 writes (may narrow to `phase-1` or read-only on refresh).
 
-### 3. Input restrictions and Gate 1 / Gate 5 boundaries
+### 3. Input restrictions, Gate 1 restore paths, and Gate 5 firmware boundaries
 
-- **Input restrictions (`HTTP_DISALLOWED_INPUTS`):**
-  - Keep `tolerate` refused on `graph create-element` (inherited from phase 1).
-  - Refuse `acceptBreaking` on `graph update-node` (`code: 'input-not-allowed'`, omitted from `inputSchema`) so a remote assistant can never force load-bearing firmware breakage even if the instance's firmware safety switch is temporarily off.
+- **Definition of "the core":** Firmware's own nodes, their own fields and sections, firmware-made sets, the links firmware made, and the installed-firmware record (`39999:<assistant>:installed-firmware`).
+- **Adding beside the core (allowed):** Over HTTP, an assistant may add beside the core without rewriting anything of firmware's own:
+  - an owner's section kept beside a firmware node (`tapestryOwnSections`) via `graph add-to-concept` and edits to that owner section beside a firmware element via `graph update-node`;
+  - a new element in an owner concept, in an owner-made set, or in a firmware concept outside firmware's own sets via `graph create-element`;
+  - a link of a new declared, non-reserved type between two firmware nodes or between an owner node and a firmware node via `graph add-relationship`;
+  - an owner's own note placed into a firmware concept (outside firmware's own sets), a firmware element or firmware concept header placed into another concept with a section kept beside it, or a firmware element placed into an owner-made set anywhere (including inside that element's own firmware concept) via `graph add-to-concept`.
+  - Who made the set decides: a set firmware made is closed over HTTP, and a set the owner made is open wherever it sits.
+  - Each addition beside the core is recorded in the write audit log with its instance `changeId` and can be restored from its change record. Editing a section beside a firmware concept header remains refused.
+- **Firmware lock over HTTP (`clients/mcp/src/firmware-guard.js` and `clients/mcp/src/mapping.js`):** Over HTTP, in both write phases, the MCP server first checks every provided write input against the JSON type declared in the instance's live operations list (`findInvalidInputTypes`; undeclared input types default to plain text, and any mismatch is refused locally with `invalid-input-type` before the guard runs, within ADR `0007`'s refused-input audit bound). It then keeps firmware's own core, firmware-made sets, and the installed-firmware record locked regardless of the instance's firmware safety switch (the instance switch is for the owner's own direct work). Before forwarding any HTTP write, `createHttpFirmwareGuard` checks an explicit allowlist of the seven HTTP write operations (`KNOWN_HTTP_WRITES`; any write without a rule is refused `firmware-check-unavailable`), independently refuses any non-text key input (`invalid-input-type`), inspects targets through the instance's live read operations (`graph describe-node` with `view: 'full'` and `graph describe-concept`), and then reads `GET /api/deploy-safety/status` as the guard's last read before the final caller-role check and write.
+  - **Failing closed:** Missing read operations, thrown errors, non-JSON answers, HTTP errors (other than 404 codes declared in the read operation's `refusals` list), missing or non-boolean `firmware` fields, missing node `address`, `partOf`, or `fields` (or unreadable `fields.letter` on a firmware node), missing concept `key`, non-text key inputs, and unreadable deploy-safety status all refuse the write locally (`firmware-check-unavailable` or `invalid-input-type`) without sending a write to the instance.
+  - **Refused targets (`firmware-locked`):**
+    - any write targeting the installed-firmware record (identified by its reserved address `39999:<64-hex>:installed-firmware`);
+    - any addition into a set made by firmware (`graph create-element` or `graph add-to-concept` with a `set` whose node reports `firmware: true`);
+    - renaming a firmware node (`graph update-node` with `name`), editing a firmware node's own section, or editing any structural firmware node (concept header, superset, set, property, core node, or firmware set-link node);
+    - adding a property to a firmware concept or under a firmware property (`graph add-property`), or updating a firmware property, a property with truncated owners (`partOfMore`), or a property owned by a firmware concept (`graph update-property`);
+    - targeting a firmware set-link node in `graph add-to-concept`, or adding a section whose key matches a section already held in firmware's own JSON without an owner-made set on an existing membership.
+  - **Install in progress (`firmware-install-running`):** As the guard's last read (before the final caller-role check and write), the guard checks `GET /api/deploy-safety/status`. Whenever `firmware.installCount > 0`, every HTTP write is refused with `code: 'firmware-install-running'` and a plain sentence saying firmware is being installed and to try again in a moment; writes are not queued. An install that starts after the server's last read and before the instance takes the write is the instance's to hold, and this HTTP guard does not cover it.
+  - The stdio server stays unchanged, and the Tapestry instance is not modified.
+- **Input restrictions (`HTTP_PHASE_2_DISALLOWED_INPUTS`):**
+  - Refuse `tolerate` over HTTP on `graph update-node` and `graph add-to-concept`, as well as on `graph create-element` (`code: 'input-not-allowed'`, omitted from `inputSchema`, refused locally before reaching the instance). Without `tolerate`, schema-breaking values are refused by the instance. Named as a limit that can be opened later; stdio remains unchanged.
+  - Refuse `acceptBreaking` on `graph update-node` (`code: 'input-not-allowed'`, omitted from `inputSchema`).
+  - Refuse `ruling` on all seven HTTP write tools (named limit that can be opened later; stdio remains unchanged).
 - **Gate 1 restore paths from `was` records:**
-  - `graph update-node` (`node-renamed`, `field-changed` with `was`/`now`): restored directly from `was` via `graph update-node`.
-  - `graph update-property` (`property-changed` with `was: { schema, required }`): restored directly from `was` via `graph update-property`.
-  - `graph add-to-concept` (`membership-added` naming `concept`, `word-types-changed` with `was`/`now`): restored from the recorded `concept` and `node` via the instance's `graph remove-from-concept` (an admin/owner CLI operation; never offered over MCP because deletes/removals are permanently excluded).
-  - `graph add-property` (`schema-changed` with complete prior JSON Schema in `was`): restored from `schema-changed.was` via the instance's `graph set-schema` (an admin/owner CLI operation; never offered over MCP).
-  - No single-change undo operation exists in the instance catalog yet; `lifecycle restore` restores a whole backup. Automated Gate 1 demonstrates restoring all four writes from their recorded change entries.
-- **Gate 5 firmware boundaries (OPEN for owner ruling):**
-  - With firmware safety ON (default): `graph add-property` and `graph update-property` on firmware concepts are refused (`firmware-concept`), and renaming or editing firmware's own sections on firmware elements is refused (`firmware-node`). However, `graph add-to-concept` succeeds on firmware elements and firmware concept headers with `kept: 'beside'` (writing an owner section in `tapestryOwnSections` and adding a `HAS_ELEMENT` link from the target concept's superset), and `graph update-node` can then edit that owner section beside the firmware node.
-  - With firmware safety OFF (`PUT /api/firmware-safety` `{ on: false }`): because `_firmwareSafety.js` opens firmware locks instance-wide for all admins and `tapestry-mcp` runs as an admin key, `graph add-property`, `graph update-property`, and non-load-bearing `graph update-node` succeed against firmware concepts and elements over MCP (while load-bearing relationship-type edits remain refused `load-bearing` because MCP blocks `acceptBreaking`).
-  - Gate 5 stays **open** until the owner decides both questions below.
+  - `graph update-node` (`node-renamed`, `field-changed` with `was`/`now`): restored directly from `was` via `graph update-node` (restoring changed fields without disturbing later changes to other fields).
+  - `graph update-property` (`property-changed` with `was: { schema, required }`): restored directly from `was` via `graph update-property` (restoring the changed attributes while preserving later changes to other attributes).
+  - `graph add-to-concept` (`membership-added` naming `concept`, `field-changed` on `word.wordTypes` with `was`/`now`): restored from the recorded `concept` and `node` via the instance's `graph remove-from-concept` (an admin/owner CLI operation; never offered over MCP because deletes/removals are permanently excluded), leaving subsequent edits to other concepts intact.
+  - `graph add-property` (`property-added` naming the added property's `tapestryKey` in `node`, plus `schema-changed` with prior JSON Schema in `was`): restored selectively via the instance's `graph remove-property` using the recorded property key (an admin/owner CLI operation; never offered over MCP), which removes only that property and preserves properties added afterwards. (`graph set-schema` with `schema-changed.was` replaces the entire schema and is not used when later properties must be kept.)
+  - No single-change undo operation exists in the instance catalog yet; `lifecycle restore` restores a whole backup. Automated Gate 1 demonstrates making a second change after each of the four writes, restoring the first from its recorded change entry, and verifying the second survives.
 
 ## Decision
 
 We adopt **Options 1A, 2A, and 3**:
 
-1. **`clients/mcp/src/phases.js`, `config.js`:** Add `HTTP_WRITE_PHASES['phase-2']` (HTTP phase 1 + `graph update-node`, `graph add-to-concept`, `graph add-property`, `graph update-property`), `HTTP_PHASE_2_DISALLOWED_INPUTS` (`graph create-element`: `['tolerate']`, `graph update-node`: `['acceptBreaking']`), and `resolveHttpPhase2Flag(env.TAPESTRY_MCP_HTTP_PHASE_2)` (default `off`).
-2. **`clients/mcp/src/oauth/metadata.js`, `consent.js`, `router.js`, `tokens.js`, `server.js`, `http.js`, `grants.js`:** Support `mcp:write:phase-2` and `'phase-2'` approvals cleanly alongside `'off'` and `'phase-1'`, with separate unchecked consent checkboxes in plain words and strict per-grant enforcement + write audit + per-grant write rate limits.
-3. **`test/mcp-server-http.test.js`:** Add `P2_OFF` and named automated tests `GATE1` through `GATE5`.
+1. **`clients/mcp/src/phases.js`, `config.js`:** Keep `HTTP_WRITE_PHASES['phase-2']` (HTTP phase 1 + `graph update-node`, `graph add-to-concept`, `graph add-property`, `graph update-property`), `HTTP_PHASE_2_DISALLOWED_INPUTS` (`tolerate` on `graph create-element`, `graph update-node`, and `graph add-to-concept`; `acceptBreaking` on `graph update-node`; `ruling` on all seven HTTP write tools), and `resolveHttpPhase2Flag(env.TAPESTRY_MCP_HTTP_PHASE_2)` (default `off`).
+2. **`clients/mcp/src/firmware-guard.js`, `server.js`, `http.js`:** Enforce the HTTP-only firmware lock through the isolated `FIRMWARE_GUARD_METHODS` (`checkWrite`) seam backed by live instance read operations, recording `firmware-locked` refusals in the write audit log and sending zero write requests to the instance.
+3. **`clients/mcp/src/oauth/metadata.js`, `consent.js`, `router.js`, `tokens.js`, `grants.js`:** Support `mcp:write:phase-2` and `'phase-2'` approvals cleanly alongside `'off'` and `'phase-1'`, with separate unchecked consent checkboxes in plain words and strict per-grant enforcement + write audit + per-grant write rate limits.
+4. **`test/mcp-server-http.test.js`:** Pin `P2_OFF`, `GATE1` through `GATE5` (verifying firmware lock, installed-firmware record lock, firmware-made set refusal, owner-made set allowance, non-text key input refusals across both phases and safety states, whole-core before/after comparison, restoring from change records, `tolerate` refusal over HTTP, and unchanged stdio behavior), and `FG1` through `FG5` (unknown-write refusal and phase coverage, fail-closed edge checks and isolated protections including guard-only non-text key refusals, refusal audit with bounded pre-rate-limit and rate-limit logging and 500-approval cap, install-in-progress pause across all seven writes and read ordering, and declared input-type validation before the guard runs).
 
 ## Decisions for the owner
 
-1. **Gate 5 open question A (firmware safety ON):** Does allowing a remote phase-2 assistant to attach an owner section (`tapestryOwnSections` + `HAS_ELEMENT`) beside a firmware node or firmware concept header via `graph add-to-concept` and edit that section via `graph update-node` count as touching the core, or is it allowed by design?
-2. **Gate 5 open question B (firmware safety OFF):** When the owner temporarily turns firmware safety off on the instance, should HTTP MCP phase 2 remain locked against firmware targets (requiring instance-side per-caller safety or MCP-side checks), or is instance-wide safety sufficient alongside MCP blocking `acceptBreaking`?
-3. **Gate 5 open question C (`tolerate` on phase-2 writes):** Should `tolerate` on `graph update-node` and `graph add-to-concept` also be refused over HTTP (as it is on `graph create-element`), or left open?
-4. **Activation rule:** Keep `TAPESTRY_MCP_HTTP_PHASE_2=off` by default on `staging` until the phase-1 real run is clean, Gate 5's open questions are settled, and backups exist before phase 2 touches a real person's notes.
+- **Activation rule:** Keep `TAPESTRY_MCP_HTTP_PHASE_2=off` by default on `staging` until the maintainers accept this record and backups exist before phase 2 touches a real person's notes.
 
 ## Consequences
 
-- **What this enables:** Phase 2 over HTTP is implemented behind an explicit off-by-default setting and covered by named automated gate tests (`GATE1`–`GATE5`) plus `P2_OFF`.
+- **What this enables:** Phase 2 over HTTP is implemented behind an explicit off-by-default setting, enforces the HTTP-only firmware lock regardless of instance firmware safety, keeps additions beside the core working and restorable, and refuses `tolerate` on HTTP writes.
 - **What this constrains:** Default HTTP deployments remain read-only (`off`), phase-1 deployments never expose phase-2 tools, and `TAPESTRY_MCP_WRITES=phase-2` without `TAPESTRY_MCP_HTTP_PHASE_2=on` still stops at startup.
 - **New debt and stopgaps:**
-  - **Stopgap — two-switch activation (`TAPESTRY_MCP_WRITES=phase-2` + `TAPESTRY_MCP_HTTP_PHASE_2=on`):** Keeps phase 2 explicitly gated until the owner accepts this ADR and closes Gate 5; can be collapsed once phase 2 graduates.
-  - **Stopgap — owner CLI restore for `add-to-concept` and `add-property`:** Until the instance adds a dedicated single-change undo operation, restoring those two writes uses `graph remove-from-concept` and `graph set-schema` driven from the `GraphChange` `was` record.
-  - **Stopgap — client-side `acceptBreaking` refusal:** Replaced if the instance distinguishes owner vs remote-assistant write permissions directly.
+  - **Stopgap — two-switch activation (`TAPESTRY_MCP_WRITES=phase-2` + `TAPESTRY_MCP_HTTP_PHASE_2=on`):** Keeps phase 2 explicitly gated until accepted; can be collapsed once phase 2 graduates.
+  - **Stopgap — owner CLI restore for `add-to-concept` and `add-property`:** Until the instance adds a dedicated single-change undo operation, restoring those two writes uses `graph remove-from-concept` and `graph remove-property` driven from the `GraphChange` record.
+  - **Stopgap — MCP-side HTTP firmware guard (`firmware-guard.js`) and client-side `acceptBreaking` / `tolerate` / `ruling` refusal:** Isolated in `firmware-guard.js` and `phases.js` so each can be replaced or opened alone if the instance later enforces per-caller firmware and write policies directly.
 - **Firmware reinstall required?** No.

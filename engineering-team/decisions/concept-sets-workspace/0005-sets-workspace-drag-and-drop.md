@@ -1,6 +1,6 @@
 # ADR 0005: The sets workspace's drag and drop: the browser's own drag, its rules in one pure place, and each drop sent as story 4's change
 
-**Status:** Accepted (by David, 2026-12-22, with its two departures)
+**Status:** Accepted (by David, 2026-12-22, with its two departures; Amendment 1 the same day)
 **Date:** 2026-12-22
 **Story:** `engineering-team/stories/concept-sets-workspace/5-sets-workspace-drag-and-drop.md`
 **Amends:** `engineering-team/decisions/concept-sets-workspace/0004-sets-workspace-changes.md`
@@ -175,6 +175,14 @@ A new hook, `useSetDrag.js`, in `SetsWorkspace`, holds the element dragged and t
 
 1. **The name drags the row too.** The design and AC1 say a row is dragged "by any part that is not a control", and the name is a link. A drag that starts on a link drags the link's address: the line would not show, nothing would be muted and the drop would do nothing. The name is the likeliest thing to grab, so this ADR makes it drag the row. What is lost is dragging the link itself out of this list, to the tab bar for example. A click and a ⌘- or Ctrl-click still open it.
 2. **The read goes only for a drag that could move.** AC6 says the graph is asked once for each drag. Decision 6 leaves the read out where its answer would decide nothing. Nothing on the page differs.
+
+### Amendment 1 — What review round 1's fixes settled (ratified by David, 2026-12-22)
+
+Review round 1 found three cases this ADR had not decided (`engineering-team/reviews/concept-sets-workspace/5-sets-workspace-drag-and-drop.md`, Blocking 1 and Non-blocking 2, 3 and 6). Round 2 corrected the first two entries below.
+
+- **A set, an element or another concept with no name reads "no name of its own" (X84)** in the drag line, a chooser's label and a tag's hint (Decision 3), as it does in the tree and the list, and for the set a toast is about. `explorerWords.fill` throws on a null, which brought the page down. The tag's hint is ADR 0004 Decision 8's, and it had the same fault. One place still differs: when a take-out leaves other sets too, its card and its toast (CH434) give the key of any that has no name. That is ADR 0004 Decision 6's, and unchanged.
+- **The line's block may change height when what a move can do changes during the drag** (Decision 4). `dragLines` holds every line the drag can show from what is known then. Three things change that: a lock comes, from the read or a reread; a reread lifts a lock; or a reread shows that the element has left the selected set or joined it. The drag then has other lines, some longer and some shorter, and the rows move down or up with the block. Keeping room for the longest line, a lock's reason, in every drag would cost about 40 px each time. The case is rare: the graph, or firmware's safety switch, has to change after the list was read.
+- **A lock that lifts during the drag** (Decision 6). A drag that starts locked asks nothing. When a reread then shows that the element can move, where it can move counts as a failed read: nothing is muted for it, the line says a move may be refused, and the drop moves. Decision 6's "once, as the drag starts" stands.
 
 ### States the story leaves open, decided here
 

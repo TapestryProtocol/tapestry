@@ -74,7 +74,8 @@
  *   CL13 lockLine: the firmware count over the whole result; anyLocked while a tag says why it has no ×; none under
  *        reserved-key
  *   CL14 noAddLine, changingLine and focusAfter
- *   CW1  WORDS holds CH420 to CH452 but CH432 as the words file has them; CH432 and CH453 are story f's
+ *   CW1  WORDS holds CH420 to CH452 but CH432 as the words file has them (CH432 and CH453 came with story 5, whose
+ *        DW1 in tapestry-explorer-sets-workspace-drag-lib.test.js holds them)
  *   CM1  the module exports Decision 1's to 9's functions, names this ADR, and requires nothing of the UI
  *   CL15 (review round 1, non-blocking 7) runsOf; the card's rows, its values line, the toast and the panel as runs,
  *        every name as written though it holds "**" or a backtick
@@ -575,7 +576,7 @@ test('CL14 [AC1, AC2, AC3, AC4; ADR Decisions 1, 4 and 9]: noAddLine gives CH452
 
 // ── CW1, CM1 ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('CW1 [AC8; ADR Implementation notes]: WORDS holds CH420 to CH452 but CH432, each equal to the words file\'s row, an array where it has several forms; CH432 and CH453 are story f\'s', () => {
+test('CW1 [AC8; ADR Implementation notes]: WORDS holds CH420 to CH452 but CH432, each equal to the words file\'s row, an array where it has several forms', () => {
   delete require.cache[require.resolve(WORDS_JS)];
   const { WORDS } = require(WORDS_JS);
   const wrong = [];
@@ -586,7 +587,6 @@ test('CW1 [AC8; ADR Implementation notes]: WORDS holds CH420 to CH452 but CH432,
     const want = q.length === 1 ? q[0] : q;
     if (show(WORDS[id]) !== show(want)) wrong.push(`${id}: ${WORDS[id] === undefined ? 'missing' : show(WORDS[id])}, want ${show(want)}`);
   }
-  for (const id of ['CH432', 'CH453']) if (WORDS[id] !== undefined) wrong.push(`${id} is story f's, not this story's`);
   assert(!wrong.length, `CW1: src/lib/explorerWords.js (${ADR}): ${wrong.join('; ')}`);
 });
 
@@ -676,6 +676,13 @@ async function run() {
   return { pass, fail, skipped: 0, failures };
 }
 
-module.exports = { run };
+// The fixture and the words reader are shared with test/tapestry-explorer-sets-workspace-drag-lib.test.js
+// (concept-sets-workspace #5).
+module.exports = {
+  run,
+  helpers: {
+    AUTHOR, EK, ELEMENTS, K, NONE, SETS, SUPERSET, ctxOf, el, goneOf, marked, ref, setOf, show, uuid, w, words, wordsRows, world,
+  },
+};
 
 if (require.main === module) run().then((r) => process.exit(r.fail ? 1 : 0));

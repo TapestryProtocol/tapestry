@@ -22,11 +22,12 @@ const R = require('../../reads');
 const { KEY_PATTERN } = require('./_nodes');
 const N = require('./_nodes');
 const S = require('./_sets');
+const X = require('./_elements');
 const D = require('./_removal');
 const { types, asCount } = require('./_walk');
 const { setsWalk, conceptNode, UNKNOWN_NODE, NOT_A_CONCEPT } = require('./_conceptParts');
 const { targetRefusal, wiredAsCore } = require('./_setTarget');
-const { isPropertiesSet } = require('./_concepts');
+const { isPropertiesSet, atomConcepts } = require('./_concepts');
 const FS = require('./_firmwareSafety');
 
 const READ = 'graph list-set-links';
@@ -60,6 +61,12 @@ const holdersOf = (T) => `MATCH (s:TapestryNode)
 const supersetsOf = (T) => `MATCH (h:ConceptHeader|ListHeader)-[:${T.INIT}]->(s:TapestryNode)
      WHERE s.tapestryKey IN $keys
      RETURN DISTINCT s.tapestryKey AS key, h.tapestryKey AS tapestryKey, coalesce(h.tapestryValue, h.name) AS name`;
+
+/** Which nodes of the page keyed in $keys the class thread of a concept at one of $uuids reaches, walking up from each. */
+const underOf = (T) => `UNWIND $keys AS k
+     MATCH (s:TapestryNode {tapestryKey: k})<-[:${T.PROP}*0..]-(:Superset)<-[:${T.INIT}]-(h)
+     WHERE h.uuid IN $uuids AND (h:ConceptHeader OR h:ListHeader)
+     RETURN DISTINCT k AS key`;
 
 /** A to Z by name without case, then as written, then by tapestryKey (explorerConcept.byName's order). */
 const headerOrder = (a, b) => {
@@ -101,13 +108,14 @@ const LINK_ROW = {
 
 const SET_ROW = {
   type: 'object',
-  required: ['tapestryKey', 'kind', 'core', 'deleteRefused', 'links', 'supersetOf'],
+  required: ['tapestryKey', 'kind', 'core', 'deleteRefused', 'linkRefused', 'links', 'supersetOf'],
   description: 'A set of the concept, as graph list-sets lists it, with what the set writes would say of it',
   properties: {
     tapestryKey: { type: 'string', description: "The set's tapestryKey" },
     kind: { type: 'string', enum: ['set', 'superset', 'other'], description: 'set, a node labelled Set with an address; superset, one labelled Superset with an address; other for any other node, which graph link-set and graph unlink-set refuse not-a-set' },
     core: { type: 'boolean', description: "Whether it is wired to a concept header as one of its core nodes, as a concept's superset is" },
     deleteRefused: { type: 'string', nullable: true, enum: ['not-a-set', 'person-node', 'placeholder-node', 'not-own-node', 'firmware-node', 'too-many-relationships', null], description: "What graph delete-set refuses the set with before it looks at what the set holds: its check of its target, then too-many-relationships when the set's own relationships pass the bound one call removes; null for one of this instance's own sets under that bound, whose dry run answers would-delete or blocked unless its tags' relationships take the count past the bound" },
+    linkRefused: { type: 'string', nullable: true, enum: [X.NO_SETS.code, null], description: 'What graph create-set refuses the set with as a parent, and graph link-set as either end: made-elsewhere for a set of the concept atom or tapestry value; null for any other' },
     links: { type: 'array', items: LINK_ROW, description: "One for each node that holds the set directly through the class thread, once, by the holder's tapestryKey, a holder with no key last" },
     supersetOf: {
       type: 'array',
@@ -132,7 +140,7 @@ module.exports = {
   summary: "For each of a concept's sets, what kind of node it is, what graph delete-set refuses it with, which of its links firmware or a peer made, and which concepts it is the superset of",
   description: [
     "The sets of a concept (`concept`, its header's tapestryKey), the rows graph list-sets answers, in the same tapestryKey order, each with what the set writes would say of it before they look at what it holds. A page that changes sets reads it to show a control only where the operation would take it.",
-    "`sets` holds the page, each row as { tapestryKey, kind, core, deleteRefused, links, supersetOf }. `kind` is set, superset or other, as the set writes sort a node. `core` says whether the node is wired to a concept header as a core node. `deleteRefused` is the code graph delete-set refuses the node with after reading it: not-a-set, person-node, placeholder-node, not-own-node or firmware-node, then too-many-relationships when the set's own relationships number more than the 10,000 one call removes. It is null for one of this instance's own sets under that bound, whose dry run answers would-delete or blocked; the dry run can still refuse too-many-relationships when the relationships of the set's tags take the count past the bound, which this read does not weigh.",
+    "`sets` holds the page, each row as { tapestryKey, kind, core, deleteRefused, linkRefused, links, supersetOf }. `linkRefused` is made-elsewhere when the class thread of the concept atom or tapestry value reaches the set, since graph create-set and graph link-set put no set under it and it under no other, and null otherwise. `kind` is set, superset or other, as the set writes sort a node. `core` says whether the node is wired to a concept header as a core node. `deleteRefused` is the code graph delete-set refuses the node with after reading it: not-a-set, person-node, placeholder-node, not-own-node or firmware-node, then too-many-relationships when the set's own relationships number more than the 10,000 one call removes. It is null for one of this instance's own sets under that bound, whose dry run answers would-delete or blocked; the dry run can still refuse too-many-relationships when the relationships of the set's tags take the count past the bound, which this read does not weigh.",
     "`links` has one entry for each node that holds the set directly through the class thread, as list-sets' `inside` lists them, in the holder's tapestryKey order, a holder with no key last as a null parent. `firmware` is true when graph unlink-set would refuse the link firmware-link: firmware made it, or may have when no installed-firmware list says. `peer` is the pubkey of the peer whose letter for the set names the holder, when graph unlink-set would refuse the link peer-link; else null. `parentRefused` is not-a-parent when the holder is neither a superset nor a set, properties-set when it is a concept's Properties Set, as graph unlink-set refuses such a parent before it looks at the link; else null.",
     "`supersetOf` lists the concept headers that point to the node through the class thread's initiation, each as { tapestryKey, name }, A to Z by name: the concept a superset belongs to, so a page can tell another concept's superset from this concept's own sets. It is empty for a node no header points to, and like the rest of the read it takes no point of view.",
     "Up to `limit` sets a page; `total` counts every row across the whole list. Pass the answer's `cursor` to get the next page; it is null on the last. A cursor works only with the `concept` that gave it.",
@@ -197,6 +205,8 @@ module.exports = {
     // unlink-set's firmware lock, and delete-set's through targetRefusal, follow the owner's firmware safety switch
     // (ADR firmware-safety-switch/0002 § 4).
     const firmwareLocked = FS.firmwareLocked();
+    // The sets of atom and tapestry value, which take no link (ADR node-reduction-verdict/0002 Amendment 1, point 4).
+    const noSets = new Set(keys.length ? (await read(underOf(T), { keys, uuids: Object.values(atomConcepts()).filter(Boolean) })).map((r) => r.key) : []);
     const sets = [];
     for (const key of keys) {
       const n = whole.get(key);
@@ -213,7 +223,7 @@ module.exports = {
         const claim = setNode && h.parent ? await S.peerClaim(read, parentNode, setNode) : null;
         links.push({ parent: h.parent, firmware, peer: claim ? claim.author : null, parentRefused: await parentRefusal(read, h.parent) });
       }
-      sets.push({ tapestryKey: key, kind, core, deleteRefused: refused, links, supersetOf: headers.get(key).sort(headerOrder) });
+      sets.push({ tapestryKey: key, kind, core, deleteRefused: refused, linkRefused: noSets.has(key) ? X.NO_SETS.code : null, links, supersetOf: headers.get(key).sort(headerOrder) });
     }
     return {
       concept,

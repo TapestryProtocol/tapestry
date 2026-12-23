@@ -31,6 +31,7 @@ const X = require('./_elements');
 const N = require('./_nodes');
 const Removal = require('./_removal');
 const FS = require('./_firmwareSafety');
+const A = require('./_atoms');
 
 /** The most relationships one call removes, its tags' counted (Decision 8): the field mapping's cap. */
 const CAP = 10000;
@@ -106,8 +107,8 @@ const REASON = Object.freeze({
   type: 'object',
   required: ['code', 'kind', 'count', 'nodes', 'message', 'clearedByWithLinks'],
   properties: {
-    code: { type: 'string', enum: ['holds-elements'], description: 'The refusal the same call without dryRun gives' },
-    kind: { type: 'string', enum: ['elements-through'], description: 'What is in the way: nodes that are elements through this one' },
+    code: { type: 'string', enum: ['holds-elements', 'has-atoms'], description: 'The refusal the same call without dryRun gives' },
+    kind: { type: 'string', enum: ['elements-through', 'atoms'], description: 'What is in the way: nodes that are elements through this one, or its own Atoms' },
     count: { type: 'integer', minimum: 1, description: `How many; ${count(CAP + 1)} stands for more than ${count(CAP)}` },
     nodes: { type: 'array', items: R.NODE, description: `The first ${MAX_NAMED} nodes it is about, by tapestryKey` },
     message: { type: 'string', description: 'In words, with the way on' },
@@ -122,6 +123,7 @@ const answerNode = (f) => ({ tapestryKey: f.key, name: f.name, address: f.uuid, 
 
 /** What made-elsewhere says, for the slug X.changedElsewhere found (Decision 5's table). */
 function sayElsewhere(label, { slug, what }) {
+  if (slug === 'atom') return `${label} is ${what}, made by ${X.CREATE_ATOMS}. Nothing takes the Atoms of a word out again yet. Nothing changed.`;
   if (slug === 'concept-header') return `${label} is a concept header. A concept goes whole, with its core nodes, through graph delete-concept, once it has no elements or sets. Nothing changed.`;
   if (slug === 'json-schema') return `${label} is ${what}, one of its concept's core nodes, which goes with its concept: graph delete-concept deletes a concept with its core nodes, and graph set-schema replaces a schema. Nothing changed.`;
   if (slug === 'property') return `${label} is ${what}, which graph remove-property takes out of its property tree and its concept's schema. Nothing changed.`;
@@ -176,7 +178,7 @@ module.exports = {
       },
     },
   },
-  refusals: [NOT_INSTALLED, UNKNOWN_NODE, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, MADE_ELSEWHERE, FIRMWARE_NODE, FS.LOAD_BEARING, NOT_AN_ELEMENT, HOLDS_ELEMENTS, TOO_MANY],
+  refusals: [NOT_INSTALLED, UNKNOWN_NODE, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, MADE_ELSEWHERE, FIRMWARE_NODE, FS.LOAD_BEARING, NOT_AN_ELEMENT, HOLDS_ELEMENTS, A.HAS_ATOMS, TOO_MANY],
   guards: [],
   repeatKey: ['node'],
 
@@ -225,7 +227,13 @@ module.exports = {
     }
     const { INIT, PROP, TERM } = S.aliases();
     const below = await read(D2, { key, types: [INIT, PROP, TERM] });
-    if (below.length && dryRun) return blockedOf(facts, n, conceptKeys, byKey, below, !!file);
+    // A word with Atoms stays: nothing takes them out again yet (ADR node-reduction-verdict/0002 Decision 5).
+    const [atomized] = await A.atomized(read, [key]);
+    if (dryRun && (atomized || below.length)) {
+      const reasons = [...(atomized ? [atomsReason(facts, atomized)] : []), ...(below.length ? [belowReason(below)] : [])];
+      return blockedOf(facts, n, conceptKeys, byKey, reasons, !!file);
+    }
+    if (atomized) throw refusal(A.HAS_ATOMS.code, `${A.sayAtoms(labelOf(facts))}. Nothing changed.`, { input: 'node' });
     if (below.length) {
       const many = below.length > CAP ? `more than ${count(CAP)} other nodes` : `${count(below.length)} other node${below.length === 1 ? '' : 's'}`;
       const first = firstFive(below);
@@ -322,15 +330,21 @@ const conceptsOf = (conceptKeys, byKey) => conceptKeys.map((c) => { const h = by
 /** The first five nodes below, as the holds-elements refusal and a blocked reason name them. */
 const firstFive = (below) => below.slice(0, 5).map((b) => (b.name ? `"${b.name}" (${b.tapestryKey})` : b.tapestryKey));
 
-/**
- * A dry run's answer where other nodes are elements through the node (ADR tapestry-explorer-change/0001 Decision 3).
- * `firmware` says it is one of firmware's own (ADR firmware-safety-switch/0003 § 6).
- */
-function blockedOf(facts, node, conceptKeys, byKey, below, firmware) {
+/** Why it is blocked: nodes that are elements through it, or its Atoms. */
+function belowReason(below) {
   const ownKeys = R.ownKeys();
   const total = below.length;
   const many = total > CAP ? `More than ${count(CAP)} nodes are` : `${count(total)} node${total === 1 ? ' is' : 's are'}`;
   const message = `${many} elements through it${total > 5 ? ', the first five by tapestryKey' : ''}: ${firstFive(below).join(', ')}. The way on: graph remove-from-concept takes a node out of a concept, and graph remove-relationship takes a class-thread link out`;
+  return { code: HOLDS_ELEMENTS.code, kind: 'elements-through', count: total, nodes: below.slice(0, MAX_NAMED).map((b) => R.nodeOf(b, ownKeys)), message, clearedByWithLinks: false };
+}
+const atomsReason = (facts, row) => ({ code: A.HAS_ATOMS.code, kind: 'atoms', count: 1, nodes: [R.nodeOf(row, R.ownKeys())], message: A.sayAtoms(labelOf(facts)), clearedByWithLinks: false });
+
+/**
+ * A dry run's answer where other nodes are elements through the node (ADR tapestry-explorer-change/0001 Decision 3).
+ * `firmware` says it is one of firmware's own (ADR firmware-safety-switch/0003 § 6).
+ */
+function blockedOf(facts, node, conceptKeys, byKey, reasons, firmware) {
   const { letterRemains, cacheRemains } = remainsOf(facts, node);
   return {
     data: {
@@ -342,7 +356,7 @@ function blockedOf(facts, node, conceptKeys, byKey, below, firmware) {
       letterRemains,
       cacheRemains,
       deletion: null,
-      reasons: [{ code: HOLDS_ELEMENTS.code, kind: 'elements-through', count: total, nodes: below.slice(0, MAX_NAMED).map((b) => R.nodeOf(b, ownKeys)), message, clearedByWithLinks: false }],
+      reasons,
       firmware,
       note: `Nothing changed: a dry run. ${labelOf(facts)} can't be deleted until everything in reasons is out of the way.`,
     },

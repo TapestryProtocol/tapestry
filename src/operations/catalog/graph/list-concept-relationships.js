@@ -19,13 +19,15 @@ const graph = require('../../graph');
 const R = require('../../reads');
 const { KEY_PATTERN } = require('./_nodes');
 const { types } = require('./_walk');
+const { kindsOf } = require('./_nodeRows');
 // The walk of the class thread, the core roles' read, and graph list-elements' two refusals of a concept (ADR 0004 Decision 3).
 const { setsWalk, coreRoles, conceptNode, UNKNOWN_NODE, NOT_A_CONCEPT } = require('./_conceptParts');
 // One list read one way: export's reading of a graph's JSON and its list of addresses.
 const { jsonOf, listed } = require('../export/_scope');
 
 const READ = 'graph list-concept-relationships';
-const KEY = new RegExp(KEY_PATTERN);
+/** A key a page may end at: a node's, or a value node's, which is the value itself (ADR node-reduction-verdict/0002 Decision 7). */
+const isKey = (x) => typeof x === 'string' && x !== '';
 /** The roles whose nodes are the concept's own graphs, in X113's order: the order `listedBy` names them in. */
 const GRAPH_ROLES = Object.freeze(['conceptGraph', 'coreNodesGraph', 'propertyTreeGraph']);
 
@@ -103,7 +105,7 @@ function entriesOf(json) {
 
 /** A cursor's position: the last row's type, its from end's tapestryKey and its to end's. */
 const isPosition = (p) => Array.isArray(p) && p.length === 3 && typeof p[0] === 'string' && p[0] !== ''
-  && typeof p[1] === 'string' && KEY.test(p[1]) && typeof p[2] === 'string' && KEY.test(p[2]);
+  && isKey(p[1]) && isKey(p[2]);
 /** Rows by type, then the from end's tapestryKey, then the to end's, each by code point. */
 const rowOrder = (a, b) => byCode(a.type, b.type) || byCode(a.from.tapestryKey, b.from.tapestryKey) || byCode(a.to.tapestryKey, b.to.tapestryKey);
 
@@ -114,6 +116,7 @@ const END = {
     tapestryKey: { type: 'string', description: "The node's tapestryKey" },
     name: { type: 'string', nullable: true, description: 'Its name; null when it has none' },
     element: { type: 'boolean', description: "Whether the class thread's rows reach it as an element of the concept that the point of view keeps (story tapestry-explorer-read #5)" },
+    kind: { type: 'string', enum: ['atom', 'tapestry-value'], description: 'Only for an end that is no word: atom for an Atom, tapestry-value for a value an Atom points to, whose tapestryKey is the value' },
   },
 };
 
@@ -151,7 +154,7 @@ module.exports = {
   description: [
     "The relationships of a concept (`concept`, its header's tapestryKey). Its own graphs are its property tree graph, concept graph and core nodes graph (every node in those roles), and each further graph a core nodes graph names by address in its graph.nodes or graph.imports whose JSON holds a graph object. No import is followed further. Each entry of a graph's graph.relationships names its ends by uuid, or by a slug the same graph's graph.nodes gives an address, and its type by the installed firmware's name, or as written for a type the firmware doesn't know. An entry is a row only when the graph holds it: a keyed node at each address, neither a tag node nor a change entry, and an edge of that type between them. A graph whose JSON can't be read lists nothing.",
     "The class thread adds a row from the header to each superset it points to through IS_THE_CONCEPT_FOR, from each set the thread reaches to each set it holds directly through IS_A_SUPERSET_OF, and from each such set to each keyed element it holds directly through HAS_ELEMENT that the point of view keeps. Both ends of a row are keyed. A relationship is its type and its two ends' tapestryKeys, so two places that name one, or two edges, make one row.",
-    "`relationships` holds the page, each as { type, from, to, listedBy, classThread }, `from` and `to` each { tapestryKey, name, element }, `element` whether the class thread's rows reach that node as an element the point of view keeps. `listedBy` names each own graph whose list holds the row, as { role, tapestryKey, name }: the concept graph, then the core nodes graph, then the property tree graph, then further graphs by name from A to Z, `role` null for a further graph. `classThread` says whether the class thread runs along it.",
+    "`relationships` holds the page, each as { type, from, to, listedBy, classThread }, `from` and `to` each { tapestryKey, name, element }, `element` whether the class thread's rows reach that node as an element the point of view keeps, with `kind`, atom or tapestry-value, when it is one of those and no word. `listedBy` names each own graph whose list holds the row, as { role, tapestryKey, name }: the concept graph, then the core nodes graph, then the property tree graph, then further graphs by name from A to Z, `role` null for a further graph. `classThread` says whether the class thread runs along it.",
     "Read from a point of view: the owner's by default. An element counts when it has no author, when its author is the instance's assistant or its owner, or when the owner's web of trust scores its author above the verified cutoff (GrapeRank's influence, above VERIFIED_FOLLOWERS_INFLUENCE_CUTOFF). `pov=everyone` counts every author's claims. `leftOut` counts the HAS_ELEMENT rows the point of view leaves out. The rest is structure and counts whoever wrote it.",
     "Up to `limit` rows a page, by type, then the from end's tapestryKey, then the to end's; `total` counts every row. The read builds the whole list on each page. Pass the answer's `cursor` to get the next page; it is null on the last. A cursor works only with the `concept` and the `pov` that gave it.",
   ].join('\n\n'),
@@ -266,6 +269,8 @@ module.exports = {
     }));
     const rest = after ? all.filter((r) => rowOrder(r, { type: after[0], from: { tapestryKey: after[1] }, to: { tapestryKey: after[2] } }) > 0) : all;
     const page = R.pageOf(rest, limit, (last) => R.encodeCursor(READ, scope, [last.type, last.from.tapestryKey, last.to.tapestryKey]));
+    const kinds = await kindsOf(read, [...new Set(page.items.flatMap((r) => [r.from.tapestryKey, r.to.tapestryKey]))]);
+    for (const end of page.items.flatMap((r) => [r.from, r.to])) if (kinds.has(end.tapestryKey)) end.kind = kinds.get(end.tapestryKey);
     return {
       concept,
       pov: { name: pov.name, observer: pov.observer, cutoff: pov.cutoff, scored: pov.scored },

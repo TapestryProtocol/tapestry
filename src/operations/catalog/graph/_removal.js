@@ -34,6 +34,7 @@ const S = require('./_sets');
 const X = require('./_elements');
 const N = require('./_nodes');
 const E = require('./_enumerations');
+const A = require('./_atoms');
 const FS = require('./_firmwareSafety');
 
 const CAP = 10000;
@@ -357,6 +358,7 @@ async function remove(tx, { keys, tags }, seen, label) {
 
 // ── what is in the way (Decisions 5 and 6) ──
 const KINDS = Object.freeze({
+  atoms: { code: 'has-atoms', way: 'none yet: nothing takes the Atoms of a node out again' },
   elements: { code: 'not-empty', way: 'graph remove-from-concept, move-element or delete-node takes an element out', theirs: "another author's element stays while its author's letter claims it: raw delete-node (to come) is the owner's way" },
   sets: { code: 'not-empty', way: 'graph delete-set deletes an empty set, and unlink-set takes one out from under a parent' },
   concepts: { code: 'not-empty', way: "graph unlink-set takes another concept's superset out from under it, and graph delete-concept deletes that concept" },
@@ -369,6 +371,7 @@ const KINDS = Object.freeze({
   links: { code: 'still-linked', way: 'withLinks: true takes them with it, and graph remove-relationship takes one out' },
 });
 const WHAT = Object.freeze({
+  atoms: ['of its nodes has Atoms', 'of its nodes have Atoms'],
   elements: ['element in it', 'elements in it'],
   sets: ['set in it', 'sets in it'],
   concepts: ['concept under it', 'concepts under it'],
@@ -412,12 +415,18 @@ async function reasonsOf(read, { gathered, parts, facts }) {
   const found = Object.fromEntries(ORDER.map((k) => [k, { rows: [], n: 0, types: new Set() }]));
   const put = (kind, row, type = null) => { found[kind].rows.push(row); found[kind].n++; if (type) found[kind].types.add(type); };
 
+  for (const row of await A.atomized(read, gathered.keys)) put('atoms', row);
+
   // The relationships whose other end stays, each once.
   const seen = new Set();
   const outside = [];
   const take = (of, r, tag) => {
     if (seen.has(r.id) || mine.has(r.tapestryKey) || tagKeys.has(r.tapestryKey)) return;
     seen.add(r.id);
+    // `atoms` says when one of these has Atoms, and an Atom elsewhere that points here only loses what it says (ADR
+    // node-reduction-verdict/0002 Decision 5). Any other way to an Atom counts: as an element of a set here, it would go
+    // out of its concept (Amendment 1, point 3).
+    if ((r.labels || []).includes('Atom') && (r.direction === 'in' || r.type === A.TYPES.INTO)) return;
     outside.push({ ...r, of, tag });
   };
   for (const key of gathered.keys) for (const r of gathered.rels.get(key)) take(key, r, false);
@@ -635,7 +644,7 @@ const REASON = Object.freeze({
   type: 'object',
   required: ['code', 'kind', 'count', 'nodes', 'message', 'clearedByWithLinks'],
   properties: {
-    code: { type: 'string', enum: ['not-empty', 'in-use', 'claimed', 'still-linked'], description: 'The refusal it gives' },
+    code: { type: 'string', enum: ['has-atoms', 'not-empty', 'in-use', 'claimed', 'still-linked'], description: 'The refusal it gives' },
     kind: { type: 'string', enum: ORDER, description: 'What is in the way' },
     count: { type: 'integer', minimum: 1, description: 'How many' },
     nodes: { type: 'array', items: R.NODE, description: `The first ${MAX_NAMED} nodes it is about, by tapestryKey` },

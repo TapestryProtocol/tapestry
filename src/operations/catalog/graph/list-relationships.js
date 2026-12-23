@@ -19,11 +19,12 @@
 const graph = require('../../graph');
 const R = require('../../reads');
 const { refusal } = require('../../refusal');
-const { KEY_PATTERN, TYPE_PATTERN, keyInput } = require('./_nodes');
+const { TYPE_PATTERN, keyInput } = require('./_nodes');
 const { countStatement, pageStatement } = require('./_relationships');
 
 const READ = 'graph list-relationships';
-const KEY = new RegExp(KEY_PATTERN);
+/** A key a page may end at: a node's, or a value node's, which is the value itself (ADR node-reduction-verdict/0002 Decision 7). */
+const isKey = (x) => typeof x === 'string' && x !== '';
 const TYPE = new RegExp(TYPE_PATTERN);
 const DIRECTIONS = ['out', 'in', 'both'];
 
@@ -87,7 +88,7 @@ module.exports = {
     const isPosition = (p) => Array.isArray(p) && p.length === 4
       && dirs.includes(p[0])
       && typeof p[1] === 'string' && TYPE.test(p[1]) && (type === null || p[1] === type)
-      && typeof p[2] === 'string' && KEY.test(p[2])
+      && isKey(p[2])
       && typeof p[3] === 'string' && p[3].length > 0;
     const after = inputs.cursor ? R.decodeCursor(READ, scope, inputs.cursor, isPosition) : null;
 

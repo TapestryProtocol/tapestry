@@ -29,9 +29,10 @@
  * string, and for its refuses-references the `keywords` that refuse, a list kept to its strings (ADR
  * tapestry-explorer-change/0016 Decision 5). And, for load-bearing, the case it names, `loadBearing`, a string, and for
  * update-node's the `fields` the save would change, a list kept to its strings (story firmware-safety-switch #4, ADR
- * firmware-safety-switch/0004 §§ 1a and 2a). And, for import file's held-by-another-tapestry, the `clashes` list
- * naming every clashing own node with its key, name, the tapestry already there and the tapestry arriving (ADR
- * firmware-from-file/0002 Amendment 2).
+ * firmware-safety-switch/0004 §§ 1a and 2a). And, for graph create-atoms' not-ready, what the instance lacks, `missing`, a
+ * list kept to its strings (ADR node-reduction-verdict/0002 Decision 1). And, for import file's held-by-another-tapestry,
+ * the `clashes` list naming every clashing own node with its key, name, the tapestry already there and the tapestry
+ * arriving (ADR firmware-from-file/0002 Amendment 2).
  */
 
 const EXTRA_FIELDS = Object.freeze(['rule', 'input', 'holds', 'author', 'loadBearing']);
@@ -108,6 +109,7 @@ class Refusal extends Error {
     if (extra && Array.isArray(extra.concepts)) this.extra.concepts = extra.concepts;
     if (extra && Array.isArray(extra.problems)) this.extra.problems = extra.problems;
     if (extra && Array.isArray(extra.keywords)) this.extra.keywords = extra.keywords.filter((k) => typeof k === 'string');
+    if (extra && Array.isArray(extra.missing)) this.extra.missing = extra.missing.filter((m) => typeof m === 'string');
     if (extra && Array.isArray(extra.fields)) this.extra.fields = extra.fields.filter((f) => typeof f === 'string');
     const step = extra ? stepOf(extra.step) : null;
     if (step) this.extra.step = step;

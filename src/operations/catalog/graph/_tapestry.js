@@ -14,7 +14,7 @@
 
 const R = require('../../reads');
 const { refusal } = require('../../refusal');
-const { types, pageOf, conceptsOf, asCount } = require('./_walk');
+const { types, pageOf, conceptsOf, isReachedWord, asCount } = require('./_walk');
 const { rel } = require('./_concepts');
 const { setsWalk, propertiesWalk, coreRoles, nameOrder } = require('./_conceptParts');
 const { jsonOf, listed, isBarePlaceholder } = require('../export/_scope');
@@ -341,4 +341,5 @@ module.exports = {
   text,
   asCount,
   conceptsOf,
+  isReachedWord,
 };

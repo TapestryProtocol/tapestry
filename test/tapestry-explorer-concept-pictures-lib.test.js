@@ -41,7 +41,7 @@ test('CP-L1: WORDS.X179 matches words file; explorerAddress exports 8-entry TABS
   const A = require(ADDR_JS);
   const wantX179 = wordsFromFile('X179');
   assert(JSON.stringify(WORDS.X179) === JSON.stringify(wantX179), `WORDS.X179=${show(WORDS.X179)}, want ${show(wantX179)}`);
-  assert(JSON.stringify(A.TABS) === JSON.stringify(['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures', 'graphical']), `TABS=${show(A.TABS)}`);
+  assert(JSON.stringify(A.TABS) === JSON.stringify(['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures', 'graphical', 'health-audit']), `TABS=${show(A.TABS)}`);
   assert(JSON.stringify(A.CONCEPT_PICTURES) === JSON.stringify(['main', 'property-tree', 'set-tree']), `CONCEPT_PICTURES=${show(A.CONCEPT_PICTURES)}`);
   assert(A.tabOf('pictures') === 'pictures', 'tabOf("pictures") returns "pictures"');
 

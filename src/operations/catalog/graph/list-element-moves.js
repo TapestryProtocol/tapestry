@@ -132,7 +132,7 @@ module.exports = {
         for (const c of missing) headers.set(c, null);
         for (const h of await K.headersByKey(read, missing)) headers.set(h.key, h);
       }
-      return (c) => { const h = headers.get(c); return !!h && X.RESERVED_KEYS.includes(h.oKey); };
+      return (c) => { const h = headers.get(c); return X.uncounted(h); };
     };
     const tags = await M.tagsOf(read, key);
     const T = types();
@@ -141,7 +141,7 @@ module.exports = {
 
     const concepts = [];
     for (const c of word.concepts) {
-      if (X.RESERVED_KEYS.includes(c.key)) continue;
+      if (X.uncounted({ oKey: c.key, uuid: c.uuid })) continue;
       const superset = await S.supersetOf(read, c.tapestryKey);
       const walked = (await read(setsOf(T), { key: c.tapestryKey })).filter((r) => keyed(r.tapestryKey));
       const moves = [];

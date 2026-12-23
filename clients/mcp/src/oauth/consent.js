@@ -60,11 +60,16 @@ export function describeRedirect(redirectUri) {
 }
 
 export const MAX_CONSENT_CLIENT_NAME_CHARS = 60;
+const ANSI_CSI_RE = /\u001b\[[0-?]*[ -/]*[@-~]/g;
 const CONTROL_AND_BIDI_RE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069\u200b-\u200f\u061c\ufeff]/g;
 
-/** Strip control and bidi characters from a client name before rendering it on the consent page. */
+/** Strip ANSI sequences, control, and bidi characters from a caller-chosen name before printing or displaying it. */
 export function sanitizeClientNameForDisplay(raw) {
-  const cleaned = String(raw ?? '').replace(CONTROL_AND_BIDI_RE, ' ').replace(/\s+/g, ' ').trim();
+  const cleaned = String(raw ?? '')
+    .replace(ANSI_CSI_RE, ' ')
+    .replace(CONTROL_AND_BIDI_RE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   return cleaned || 'MCP Client';
 }
 
@@ -336,12 +341,16 @@ export function renderConsentPage({ entry, issuer, instanceOrigin, nonce }) {
 `;
 }
 
+function linkifySafeInternalRoutes(escapedText) {
+  return escapedText.replace(/(\/oauth\/(?:pair\/start|owner))(?![A-Za-z0-9/_-])/g, '<a href="$1">$1</a>');
+}
+
 export function renderErrorPage(title, message) {
   return `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8" /><title>${escapeHtml(title)}</title>
 <style>body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 3rem auto; padding: 0 1.25rem; }</style></head>
-<body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p></body>
+<body><h1>${escapeHtml(title)}</h1><p>${linkifySafeInternalRoutes(escapeHtml(message))}</p></body>
 </html>
 `;
 }
@@ -458,7 +467,7 @@ export function createConsentManager({ store, allowedPubkeys, issuer, challengeT
    */
   function verifyApproval(entry, rawBody, body, authorizationHeader) {
     const event = decodeNostrAuthorization(authorizationHeader);
-    if (!event) return refuse('A NIP-98 signed approval (Authorization: Nostr …) is required.');
+    if (!event) return refuse('An approval from your browser extension is required.');
     if (event.kind !== CONSENT_EVENT_KIND) return refuse(`The approval event must be kind ${CONSENT_EVENT_KIND}.`);
 
     const tags = Array.isArray(event.tags) ? event.tags.filter((t) => Array.isArray(t)) : [];
@@ -495,7 +504,7 @@ export function createConsentManager({ store, allowedPubkeys, issuer, challengeT
     }
     if (typeof event.id !== 'string' || !/^[0-9a-f]{64}$/.test(event.id)
       || typeof event.pubkey !== 'string' || !/^[0-9a-f]{64}$/.test(event.pubkey)) {
-      return refuse('The approval event id or pubkey is malformed.');
+      return refuse('The approval details from your browser extension are malformed.');
     }
     let sigOk = false;
     try {
@@ -504,7 +513,7 @@ export function createConsentManager({ store, allowedPubkeys, issuer, challengeT
     } catch {
       sigOk = false;
     }
-    if (!sigOk) return refuse('The approval event signature is invalid.');
+    if (!sigOk) return refuse('The approval confirmation from your browser extension could not be verified.');
 
     // The body must be this request's own fields.
     const same = (a, b) => typeof a === 'string' && typeof b === 'string' && timingSafeEqualStr(a, b);
@@ -513,7 +522,7 @@ export function createConsentManager({ store, allowedPubkeys, issuer, challengeT
       return refuse('The posted request does not match this authorization request.');
     }
     if (!isConsentPubkeyAllowed(event.pubkey, allowedPubkeys)) {
-      return refuse('This Nostr key is not allowed to authorize access to this server.', 403, 'access_denied');
+      return refuse('This account is not the owner of this brain.', 403, 'access_denied');
     }
     return { ok: true, pubkey: event.pubkey, approvedWrites: rawApprovedWrites };
   }

@@ -26,16 +26,27 @@ import {
 } from '@modelcontextprotocol/server';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createTapestryMcpFactory } from './server.js';
+import { createHttpFirmwareGuard } from './firmware-guard.js';
+import { verifyAdminWriteRole } from './caller-role.js';
 import { loadHttpConfig, resolveStorePath } from './http-config.js';
 import { FileOAuthStore, assertOAuthStore } from './oauth/store.js';
 import { FileWriteAuditLog, assertWriteAuditLog, writeAuditFileFor } from './oauth/write-audit.js';
-import { createRateLimiter, drainOversizedBody, extractPeerKey, MAX_MCP_BODY_BYTES } from './oauth/limits.js';
+import {
+  createRateLimiter,
+  createSlidingWindowLimiter,
+  drainOversizedBody,
+  extractPeerKey,
+  MAX_MCP_BODY_BYTES,
+} from './oauth/limits.js';
 import { mapOperationsToTools } from './mapping.js';
 import { httpAllowedWritesForPhase } from './phases.js';
 import { handleMetadataRequest, protectedResourceMetadataUrl } from './oauth/metadata.js';
 import { createClientRegistry } from './oauth/clients.js';
 import { createConsentManager } from './oauth/consent.js';
 import { createPairingService } from './oauth/pairing.js';
+import { createLiveOwnerView } from './oauth/owner-view.js';
+import { createNostrOwnerAuth } from './oauth/owner-auth.js';
+import { createOwnerPageService } from './oauth/owner-page.js';
 import { createTokenService } from './oauth/tokens.js';
 import { createOAuthRouter } from './oauth/router.js';
 
@@ -104,17 +115,34 @@ function formatHostForUrl(host) {
 }
 
 /**
- * Resolve allowed consent pubkeys (ADR mcp-server/0003 Decision 3):
- * - Use TAPESTRY_MCP_ALLOWED_PUBKEYS when configured.
- * - Otherwise fetch GET /api/tapestry/operations and admit caller.pubkey ONLY when caller.role === 'owner'.
- * - Fail fast when running with an admin key and no TAPESTRY_MCP_ALLOWED_PUBKEYS.
+ * Resolve allowed consent pubkeys (ADR mcp-server/0003 Decision 3) and verify that when HTTP writing is enabled,
+ * the instance names this server's caller as an admin held by the owner's protected-concept guard
+ * (`src/operations/protected.js`: `owner`, `local`, unknown roles, or an unreachable instance are refused).
+ * With writing off, startup behaves as before.
  */
-async function resolveAllowedPubkeys(client, configuredPubkeys) {
+async function resolveStartupAccess(client, configuredPubkeys, writesPhase) {
+  let opsData = null;
+  if (writesPhase !== 'off') {
+    const check = await verifyAdminWriteRole(client);
+    if (!check.ok) {
+      if (check.code === 'caller-role-not-allowed') {
+        throw new Error(
+          `HTTP writing (${writesPhase}) requires an admin agent key so the owner's protected concepts remain enforced; `
+          + `this instance identified the caller as '${check.role}'. Configure an admin key (and TAPESTRY_MCP_ALLOWED_PUBKEYS) before enabling HTTP writes.`,
+        );
+      }
+      throw new Error(
+        `HTTP writing (${writesPhase}) requires verifying the instance caller role at startup, but ${client.origin} did not answer: ${check.detail}`,
+      );
+    }
+    opsData = check.opsData;
+  } else if (!(configuredPubkeys && configuredPubkeys.size > 0)) {
+    opsData = await client.fetchOperations();
+  }
+  const caller = opsData && opsData.caller ? opsData.caller : null;
   if (configuredPubkeys && configuredPubkeys.size > 0) {
     return configuredPubkeys;
   }
-  const data = await client.fetchOperations();
-  const caller = data && data.caller ? data.caller : null;
   if (caller && caller.role === 'owner' && typeof caller.pubkey === 'string' && /^[0-9a-f]{64}$/i.test(caller.pubkey)) {
     return new Set([caller.pubkey.toLowerCase()]);
   }
@@ -134,14 +162,14 @@ export async function startHttpServer({
   onWarning = (msg) => process.stderr.write(`${msg}\n`),
   onError = (err) => process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`),
 }) {
-  const allowedPubkeys = await resolveAllowedPubkeys(client, httpCfg.allowedPubkeys);
+  const allowedPubkeys = await resolveStartupAccess(client, httpCfg.allowedPubkeys, config.policy.writes);
 
   // The same path `tapestry-mcp grants` reads (http-config.js resolveStorePath).
   const storePath = httpCfg.storePath || resolveStorePath(config.env);
   const store = assertOAuthStore(customStore || new FileOAuthStore(storePath, httpCfg.storeLimits || {}));
   const auditPath = httpCfg.writeAuditLogPath || writeAuditFileFor(storePath);
   const writeAudit = assertWriteAuditLog(customWriteAudit || new FileWriteAuditLog(auditPath));
-  const writeLimiter = createRateLimiter({ write: httpCfg.writeRateLimit });
+  const writeLimiter = createSlidingWindowLimiter({ write: httpCfg.writeRateLimit });
 
   // The consent page states how many tools the approval reaches; the count is the instance's own list, re-read at
   // most every 30 seconds. Splits reading tools from optional phase-1 write tools.
@@ -174,8 +202,11 @@ export async function startHttpServer({
     client,
     config,
     getAuth: () => authStorage.getStore() || null,
+    requireAuth: true,
     writeAudit,
     writeLimiter,
+    firmwareGuard: createHttpFirmwareGuard({ client }),
+    verifyWriteCallerRole: () => verifyAdminWriteRole(client),
     onWarning,
     onError,
   });
@@ -223,6 +254,12 @@ export async function startHttpServer({
       + 'Set TAPESTRY_MCP_TRUSTED_PROXY and TAPESTRY_MCP_CLIENT_IP_HEADER (for example 127.0.0.1,::1 with X-Forwarded-For or CF-Connecting-IP) to isolate callers by proxy-set IP.',
     );
   }
+  if (httpCfg.ownerPage && !httpCfg.clientIpProxy) {
+    onWarning(
+      'tapestry-mcp: TAPESTRY_MCP_OWNER_PAGE=on without a named trusted proxy (TAPESTRY_MCP_TRUSTED_PROXY and TAPESTRY_MCP_CLIENT_IP_HEADER); '
+      + 'unpaired callers share the owner page view allowance. Name a trusted proxy before running the owner page on a hosted brain.',
+    );
+  }
   const allowedHostnames = isLoopbackBindHost(httpCfg.host) && publicIsLoopback
     ? [...new Set([publicHostname, ...localhostAllowedHostnames()])]
     : [publicHostname];
@@ -248,7 +285,17 @@ export async function startHttpServer({
     pairLinkTtlSec: httpCfg.pairLinkTtlSec,
     challengeTtlMs: httpCfg.challengeTtlSec * 1000,
     webPairing: httpCfg.webPairing,
+    ownerPage: httpCfg.ownerPage,
   });
+  const ownerPage = httpCfg.ownerPage
+    ? createOwnerPageService({
+        ownerView: createLiveOwnerView({ store, writeAudit }),
+        ownerAuth: createNostrOwnerAuth({ allowedPubkeys }),
+        issuer: publicOrigin,
+        instanceOrigin: client.origin,
+        challengeTtlMs: httpCfg.challengeTtlSec * 1000,
+      })
+    : null;
   const tokens = createTokenService({
     store,
     issuer: publicOrigin,
@@ -266,6 +313,7 @@ export async function startHttpServer({
     clients,
     consent,
     pairing,
+    ownerPage,
     tokens,
     limiter: createRateLimiter(httpCfg.rateLimits || undefined),
     toolCount,

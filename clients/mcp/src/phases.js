@@ -50,15 +50,20 @@ export const HTTP_WRITE_PHASES = Object.freeze({
   'phase-2': HTTP_PHASE_2,
 });
 
-/** Per-operation inputs refused over HTTP in phase-1 (limit that can be opened later; ADR mcp-server/0007). */
+/** Per-operation inputs refused over HTTP in phase-1 (limits that can be opened later; ADR mcp-server/0007). */
 export const HTTP_DISALLOWED_INPUTS = Object.freeze({
-  'graph create-element': Object.freeze(['tolerate']),
+  'graph create-element': Object.freeze(['tolerate', 'ruling']),
+  'graph add-relationship': Object.freeze(['ruling']),
+  'graph create-concept': Object.freeze(['ruling']),
 });
 
 /** Per-operation inputs refused over HTTP in phase-2 (ADR mcp-server/0008). */
 export const HTTP_PHASE_2_DISALLOWED_INPUTS = Object.freeze({
   ...HTTP_DISALLOWED_INPUTS,
-  'graph update-node': Object.freeze(['acceptBreaking']),
+  'graph update-node': Object.freeze(['acceptBreaking', 'tolerate', 'ruling']),
+  'graph add-to-concept': Object.freeze(['tolerate', 'ruling']),
+  'graph add-property': Object.freeze(['ruling']),
+  'graph update-property': Object.freeze(['ruling']),
 });
 
 export const VALID_WRITE_PHASES = Object.freeze(Object.keys(WRITE_PHASES));

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { conceptsPath } from '@tapestry/explorerAddress';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { byName, cellCheck, markRank, typeCell, requiredWords } from '@tapestry/explorerConcept';
+import { opensNothing, valueText } from '@tapestry/explorerNonWord';
 import { fieldsTotalText, needsPartRead, schemaSummaryText, sliceTwelve } from '@tapestry/explorerPart';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
@@ -26,6 +27,7 @@ const ELEMENTS = '/api/tapestry/graph/list-elements';
 const NOUN = { one: WORDS.W6[2], many: WORDS.X94[2], thing: FILLS.elementThing, things: FILLS.elementThings };
 
 const named = (name) => (typeof name === 'string' && name !== '' ? name : WORDS.X84);
+const nameOf = (row) => row.name || valueText(row);
 const countText = (n) => Number(n || 0).toLocaleString('en-US');
 const plainText = (list) => list.map((p) => p.text).join('');
 
@@ -52,7 +54,9 @@ function SetElementsTable({ setKey, concept, onReadStatus }) {
   const conceptName = named(concept && concept.name);
   const read = useReadAll(ELEMENTS, { set: setKey, direct: 'true', sets: 'true', pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
-  const keys = useMemo(() => rows.map((r) => r.tapestryKey), [rows]);
+  // A value node shows its value, opens nothing and is never checked, as on the Elements tab (ADR
+  // node-reduction-verdict/0002 Decision 8).
+  const keys = useMemo(() => rows.filter((r) => valueText(r) === null).map((r) => r.tapestryKey), [rows]);
   const marks = useMarks(conceptKey, keys, onReadStatus);
   const [view, setView] = useState({ choice: 'all', sort: 'name', dir: 'asc', filter: '', types: [], page: 1 });
 
@@ -71,12 +75,12 @@ function SetElementsTable({ setKey, concept, onReadStatus }) {
     linkProps: s.tapestryKey ? link({ node: s.tapestryKey }, { name: s.name }) : null,
   }));
 
-  const checking = marks.state === CHECKING;
+  const checking = marks.state === CHECKING && keys.length > 0;
   const spec = useMemo(() => ({
-    name: (r) => r.name || null,
+    name: nameOf,
     choice: () => 'all',
     columns: {
-      name: { kind: 'text', value: (r) => r.name || null },
+      name: { kind: 'text', value: nameOf },
       sets: { kind: 'text', value: (r) => setItems(r).map((s) => s.name || WORDS.X84).join(', ') },
       marks: { kind: 'number', value: (r) => (checking ? null : markRank(markOfKey.get(r.tapestryKey))), waiting: checking },
     },
@@ -87,11 +91,11 @@ function SetElementsTable({ setKey, concept, onReadStatus }) {
       key: 'name',
       term: WORDS.X102[0],
       width: '35%',
-      cell: (row) => (
-        <Link {...link({ node: row.tapestryKey, ...(conceptKey ? { from: conceptKey } : {}) }, { name: row.name })} className="explorer-link">
-          {row.name || <span className="caption">{WORDS.X84}</span>}
+      cell: (row) => (opensNothing(row) ? nameOf(row) : (
+        <Link {...link({ node: row.tapestryKey, ...(conceptKey ? { from: conceptKey } : {}) }, { name: nameOf(row) })} className="explorer-link">
+          {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
         </Link>
-      ),
+      )),
     },
     {
       key: 'sets',
@@ -108,7 +112,7 @@ function SetElementsTable({ setKey, concept, onReadStatus }) {
       cell: (row) => (
         <MarkCell
           entry={marks.marks.get(row.tapestryKey) || null}
-          answered={marks.marks.has(row.tapestryKey)}
+          answered={valueText(row) !== null || marks.marks.has(row.tapestryKey)}
           checking={checking}
           conceptKey={conceptKey}
         />
@@ -134,7 +138,7 @@ function SetElementsTable({ setKey, concept, onReadStatus }) {
         filterLabel={WORDS.X79[2]}
         noun={NOUN}
         rowKey={(r) => r.tapestryKey}
-        rowName={(r) => r.name || WORDS.X84}
+        rowName={(r) => nameOf(r) || WORDS.X84}
         describe={() => null}
         address={setKey}
       />

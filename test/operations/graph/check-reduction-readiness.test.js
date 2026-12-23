@@ -103,7 +103,8 @@ const ADR = 'ADR node-reduction/0001';
 const INPUTS = ['node', 'pov'];
 // reducible, data, propertyTree and propertyTreeMatch are story node-reduction-verdict #1's (ADR node-reduction-verdict/0001
 // Decision 1); check-reduction-readiness-verdict.test.js holds what they say.
-const ANSWER_KEYS = ['data', 'json', 'node', 'pov', 'reducible', 'schemas', 'word'];
+// `atoms` is story node-reduction-verdict #2's (ADR node-reduction-verdict/0002 Decision 4).
+const ANSWER_KEYS = ['atoms', 'data', 'json', 'node', 'pov', 'reducible', 'schemas', 'word'];
 const ENTRY_KEYS = ['concept', 'name', 'nodeFits', 'ownSchemas', 'propertyTree', 'propertyTreeMatch', 'tapestryJson', 'tapestryKey', 'usable'];
 const ROW_KEYS = {
   tapestryJson: ['cause', 'outcome'],

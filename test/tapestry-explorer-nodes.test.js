@@ -227,6 +227,7 @@ const byCodePoint = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const byLower = (a, b) => byCodePoint(a.toLowerCase(), b.toLowerCase()) || byCodePoint(a, b);
 
 /** X169's words for a kind, in the order the ADR fixes: word, tag-node, change-entry, person-node, placeholder, outside. */
+// X169's last two, atom and tapestry-value, are story node-reduction-verdict #2's (NP31).
 const KINDS = ['word', 'tag-node', 'change-entry', 'person-node', 'placeholder', 'outside'];
 const kindWords = (kind) => W().X169[KINDS.indexOf(kind)];
 /** The Labels cell's tags: every label but TapestryNode, as answered. */
@@ -1630,6 +1631,21 @@ test('NP30: two pressed labels that hold more than 50,000 together (40,000 and 3
     assert(bodyRows(t).length === 0 && totalLines(t).length === 0, 'NP30: no rows and no total line under X245');
     await press(p, b, 'GraphChange');
     assert(sameQuery(lastRead(p, 'nodes'), { labels: ['NostrEventTag'] }) && bodyRows(p.env.tree).length === PAGE && !textAt(p.env.tree, w.X245[0]), `NP30: releasing GraphChange lists NostrEventTag's 40,000; got ${show(queryList(lastRead(p, 'nodes')))}`);
+  });
+});
+
+test('NP31 [node-reduction-verdict #2, AC10]: an Atom reads "Atom" and links to its page; a value node reads "tapestry value" and shows its value as its name in plain text, with no "no name" words, no link and no "Preview", unless its value is a UUID; neither lists a concept', async () => {
+  const w = W();
+  const UUIDS = ['00000000-0000-4000-8000-000000000790', '00000000-0000-4000-8000-000000000791'];
+  const bare = (tapestryKey, kind, label) => ({ ...nodeRow('x', { kind, labels: [label, 'TapestryNode'].sort() }), tapestryKey, name: null, workedOutName: null, address: null, author: null, concepts: [] });
+  const nodes = [bare(UUIDS[0], 'atom', 'Atom'), bare('Holland Lop', 'tapestry-value', 'TapestryValue'), bare(UUIDS[1], 'tapestry-value', 'TapestryValue')];
+  const answer = ok({ pov: POV, wordKey: WORD_KEY, total: 3, matched: 3, offset: 0, nodes, bound: BOUND, held: ALL(), listed: true });
+  await onNodes({ answers: { nodes: answer } }, 'NP31', async (p) => {
+    const rows = bodyRows(p.env.tree);
+    assert(rows.length === 3, `NP31: guard: three rows; got ${rows.length}`);
+    const read = rows.map((r) => [r.text[1], r.nameStrings, linkPairs(r.cells[0]).map((x) => x[1]), squash(vtext(r.cells[3])), buttonsIn(r.node).filter((b) => flat(vtext(b)) === 'Preview').length]);
+    const want = [['Atom', [w.X84], [nodePath(UUIDS[0])], '', 1], ['tapestry value', ['Holland Lop'], [], '', 0], ['tapestry value', [UUIDS[1]], [nodePath(UUIDS[1])], '', 1]];
+    assert(show(read) === show(want), `NP31 (ADR node-reduction-verdict/0002 Decisions 8 and 9): [kind, name, link, concepts, Previews] read ${show(want)}; got ${show(read)}`);
   });
 });
 

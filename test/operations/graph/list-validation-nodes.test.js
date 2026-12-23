@@ -19,7 +19,7 @@
  *   VN4  two schemas: two rows under the one concept, by name, though the second by name has the lower tapestryKey
  *   VN5  a node pointing to the header through IS_THE_JSON_SCHEMA_FOR with no JSONSchema label is no row, nor a
  *        JSONSchema node keyed {}; a concept with no JSON Schema node is a concept with no row
- *   VN6  the answer is { node, pov, concepts, validationNodes, place }: node R.NODE, a concept { tapestryKey, name }
+ *   VN6  the answer is { node, pov, isWord, concepts, validationNodes, place }: node R.NODE, a concept { tapestryKey, name }
  *        (the header's tapestryValue before its name), a row { tapestryKey, name, concept }, place as VN12 reads it
  *   VN7  refusals (a change entry's key is unknown-node), and every answer validates against the declared result
  *        (VN13 checks describe-node's seed the same way)
@@ -55,6 +55,10 @@
  *        describe-node and _properties.js's conceptOfProperty, which the property writes call, keep the scan
  *        (Amendment 1, item 2)
  *
+ * EXPECTED NOW (story node-reduction-verdict #2, pre-implementation): VN6 and VN7 fail, because neither the answer nor the
+ * declared result has isWord, whether the node is a word (ADR node-reduction-verdict/0002 Decision 6). Every other test
+ * passes.
+ *
  * EXPECTED NOW (story tapestry-explorer-connections #1, pre-implementation): VN6, VN7, VN12 and VN13 fail. VN6 and VN7
  * because the answer has no key place and the declared result no property place; VN12 and VN13 because no answer has
  * place (ADR tapestry-explorer-connections/0001 Decision 3). Every other test passes. VN14 came with Amendment 1, at
@@ -89,7 +93,7 @@ const NODES = path.join(ROOT, 'src/operations/catalog/graph/_nodes.js');
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const ADR = 'ADR tapestry-explorer-read/0005';
 const NODE_KEYS = ['address', 'author', 'name', 'own', 'tapestryKey'];
-const ANSWER_KEYS = ['concepts', 'node', 'place', 'pov', 'relationshipRecord', 'tapestry', 'validationNodes'];
+const ANSWER_KEYS = ['concepts', 'isWord', 'node', 'place', 'pov', 'relationshipRecord', 'tapestry', 'validationNodes'];
 const ADR_PLACE = 'ADR tapestry-explorer-connections/0001';
 const AS = ['conceptHeader', 'coreNodesGraph', 'conceptGraph', 'element', 'jsonSchema', 'primaryProperty', 'properties', 'property', 'propertyTreeGraph', 'set', 'superset'];
 const CONCEPT_KEYS = ['name', 'tapestryKey'];
@@ -261,7 +265,7 @@ test('VN5: plain reads box, then crate: box\'s one row is its JSON Schema node; 
   compare('plain', d, seed, 'plain');
 });
 
-test('VN6: the answer is { node, pov, concepts, validationNodes, place }: node is R.NODE of the node asked, pov reads.js\'s, a concept { tapestryKey, name } with the header\'s tapestryValue before its name, a row { tapestryKey, name, concept }', () => {
+test('VN6: the answer is { node, pov, isWord, concepts, validationNodes, place }: node is R.NODE of the node asked, pov reads.js\'s, a concept { tapestryKey, name } with the header\'s tapestryValue before its name, a row { tapestryKey, name, concept }', () => {
   const { a, seed, k } = main();
   const d = ok(a, 'rover');
   assert(same(Object.keys(d).sort(), ANSWER_KEYS), `the answer is ${show(ANSWER_KEYS)}, in that key set (test plan, "graph list-validation-nodes"); got ${show(Object.keys(d))}`);

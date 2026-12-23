@@ -132,6 +132,99 @@ export function findDisallowedInputs(args, op, policy = {}) {
   return found.sort();
 }
 
+const DEFAULT_UNDECLARED_INPUT_TYPES = Object.freeze(new Set(['string']));
+
+function jsonTypeOf(value) {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  if (typeof value === 'number') return Number.isInteger(value) ? 'integer' : 'number';
+  return typeof value;
+}
+
+/** Collect declared JSON Schema types from a single input schema (including `oneOf`/`anyOf`/`enum`/`const`). */
+function extractDeclaredJsonTypes(schema) {
+  const types = new Set();
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return types;
+  if (typeof schema.type === 'string' && schema.type) {
+    types.add(schema.type);
+  } else if (Array.isArray(schema.type)) {
+    for (const t of schema.type) {
+      if (typeof t === 'string' && t) types.add(t);
+    }
+  }
+  for (const kw of ['oneOf', 'anyOf']) {
+    if (Array.isArray(schema[kw])) {
+      for (const branch of schema[kw]) {
+        for (const t of extractDeclaredJsonTypes(branch)) types.add(t);
+      }
+    }
+  }
+  if (types.size === 0 && Array.isArray(schema.enum) && schema.enum.length > 0) {
+    for (const v of schema.enum) types.add(jsonTypeOf(v));
+  }
+  if (types.size === 0 && Object.prototype.hasOwnProperty.call(schema, 'const')) {
+    types.add(jsonTypeOf(schema.const));
+  }
+  return types;
+}
+
+function matchesDeclaredJsonTypes(value, allowed) {
+  if (value === null) return allowed.has('null');
+  if (Array.isArray(value)) return allowed.has('array');
+  if (typeof value === 'string') return allowed.has('string');
+  if (typeof value === 'boolean') return allowed.has('boolean');
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return false;
+    return allowed.has('number') || (Number.isInteger(value) && allowed.has('integer'));
+  }
+  if (typeof value === 'object') return allowed.has('object');
+  return false;
+}
+
+function formatAllowedTypesPlain(allowed) {
+  const labels = {
+    string: 'plain text',
+    boolean: 'a boolean',
+    integer: 'a whole number',
+    number: 'a number',
+    object: 'an object',
+    array: 'a list',
+    null: 'null',
+  };
+  const parts = [...allowed].sort().map((t) => labels[t] || t);
+  if (parts.length === 0) return 'plain text';
+  if (parts.length === 1) return parts[0];
+  return `${parts.slice(0, -1).join(', ')} or ${parts[parts.length - 1]}`;
+}
+
+/**
+ * Validate provided arguments against each input's declared JSON type from the instance's operations list.
+ * Any input whose schema declares no type defaults to plain text (`string`).
+ * Returns a sorted array of `{ name, expected, actual }` mismatches (empty when all provided inputs match).
+ */
+export function findInvalidInputTypes(args, op) {
+  if (args === undefined || args === null) return [];
+  if (typeof args !== 'object' || Array.isArray(args)) {
+    return [{ name: 'arguments', expected: 'an object', actual: jsonTypeOf(args) }];
+  }
+  const declaredInputs = (op && op.inputs && typeof op.inputs === 'object') ? op.inputs : {};
+  const bad = [];
+  for (const [inputName, def] of Object.entries(declaredInputs)) {
+    if (!Object.prototype.hasOwnProperty.call(args, inputName) || args[inputName] === undefined) continue;
+    const extracted = extractDeclaredJsonTypes(def && def.schema);
+    const allowed = extracted.size > 0 ? extracted : DEFAULT_UNDECLARED_INPUT_TYPES;
+    if (!matchesDeclaredJsonTypes(args[inputName], allowed)) {
+      bad.push({
+        name: inputName,
+        expected: formatAllowedTypesPlain(allowed),
+        actual: jsonTypeOf(args[inputName]),
+      });
+    }
+  }
+  bad.sort((a, b) => a.name.localeCompare(b.name));
+  return bad;
+}
+
 /** Single JSON Schema object describing the declaration's inputs (ADR 0001 Decision 7, Amendment; ADR 0007). */
 export function toInputSchema(op, defaults = MCP_DEFAULTS, disallowed = null) {
   const properties = {};
@@ -241,32 +334,48 @@ export function formatToolError(code, error) {
 }
 
 /**
- * Format the instance's HTTP `{ status, json }` response as an MCP tool result (ADR 0001 Decision 8).
- * Successful answers come back unchanged as compact JSON text; refusals and failures come back as `isError: true`
- * naming the refusal's code.
+ * Whether an HTTP response matches one of the operation's declared refusals by both HTTP status and code.
+ * An HTTP 500 `failed` answer always counts as undeclared, whatever the body or declaration says.
  */
-export function formatOperationResult(op, response) {
+export function isDeclaredRefusal(op, status, json) {
+  const code = json && typeof json === 'object' && typeof json.code === 'string' && json.code ? json.code : null;
+  if (!code || !Array.isArray(op && op.refusals)) return false;
+  if (status === 500 && code === 'failed') return false;
+  return op.refusals.some((r) => r && r.status === status && r.code === code);
+}
+
+/**
+ * Format the instance's HTTP `{ status, json }` response as an MCP tool result (ADR 0001 Decision 8, ADR 0007).
+ * Successful answers and declared refusals (matching both HTTP status and code, excluding 500 `failed`)
+ * come back as compact JSON text; any undeclared error returns one plain sentence and sends details to `onError`.
+ */
+export function formatOperationResult(op, response, { onError } = {}) {
   const { status, json } = response;
-  if (status >= 200 && status < 300 && !(json && json.success === false)) {
+  if (status >= 200 && status < 300 && json && typeof json === 'object' && !Array.isArray(json) && json.success !== false) {
     return {
       content: [{ type: 'text', text: JSON.stringify(json) }],
     };
   }
-  if (json && typeof json === 'object' && typeof json.code === 'string' && json.code) {
+  if (isDeclaredRefusal(op, status, json)) {
     return {
       isError: true,
       content: [{ type: 'text', text: JSON.stringify(json) }],
     };
   }
-  let fallbackCode = 'refused';
-  if (status === 401) fallbackCode = 'sign-in-required';
-  else if (status === 403) fallbackCode = 'not-allowed';
-  else if (status >= 500) fallbackCode = 'failed';
-  const payload = json && typeof json === 'object'
-    ? { ...json, code: fallbackCode, status }
-    : { success: false, code: fallbackCode, status, error: String(json) };
-  return {
-    isError: true,
-    content: [{ type: 'text', text: JSON.stringify(payload) }],
-  };
+  const opLabel = op && op.group && op.name ? `${op.group} ${op.name}` : 'operation';
+  const kindLabel = op && op.kind === 'read' ? 'read' : 'operation';
+  let detail = '';
+  try {
+    detail = typeof json === 'string' ? json.slice(0, 300) : JSON.stringify(json).slice(0, 300);
+  } catch {
+    detail = String(json).slice(0, 300);
+  }
+  if (typeof onError === 'function') {
+    onError(new Error(`${kindLabel} '${opLabel}' received undeclared HTTP ${status}: ${detail}`));
+  }
+  const plainLead = op && op.kind === 'read' ? `Read '${opLabel}'` : `Operation '${opLabel}'`;
+  return formatToolError(
+    'failed',
+    `${plainLead} failed because the brain returned an unexpected answer.`,
+  );
 }

@@ -538,10 +538,10 @@ test('LE27: its paging, point of view and node shape are reads.js\'s, and the ca
   for (const r of [x.invalidCursor, x.unknownPov]) assert(r && x.refusals.some((y) => y.code === r.code && y.status === r.status), `it declares reads.js's ${show(r)}; got ${show(x.refusals)}`);
   // Story tapestry-explorer-read #3 adds sets to an element (ADR tapestry-explorer-read/0003 Decision 2), so an element
   // is reads.js's NODE, its required facts and each of its properties as NODE gives them, and sets beside them
-  // (corrected at Implementation, story #3's Deviations).
+  // (corrected at Implementation, story #3's Deviations). kind came with ADR node-reduction-verdict/0002 Amendment 1, point 7.
   const [item, node] = x.node;
   const nodeFacts = item && node && show(item.required) === show(node.required) && Object.keys(node.properties).every((p) => show(item.properties[p]) === show(node.properties[p]));
-  assert(nodeFacts && Object.keys(item.properties).every((p) => p in node.properties || p === 'sets'), `its elements are reads.js's NODE, with sets beside its facts; got ${show(x.node)}`);
+  assert(nodeFacts && Object.keys(item.properties).every((p) => p in node.properties || p === 'sets' || p === 'kind'), `its elements are reads.js's NODE, with sets and kind beside its facts; got ${show(x.node)}`);
   assert(x.povSchema[1] && show(x.povSchema[0]) === show(x.povSchema[1]), `its pov is reads.js's POV; got ${show(x.povSchema)}`);
   const text = fs.readFileSync(CATALOG, 'utf8');
   const conventions = (text.split(/\n## Conventions\n/)[1] || '').split(/\n## /)[0];

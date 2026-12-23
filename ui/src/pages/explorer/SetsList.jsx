@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Virtuoso } from 'react-virtuoso';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName } from '@tapestry/explorerConcept';
+import { opensNothing, valueText } from '@tapestry/explorerNonWord';
 import { previewRowKey } from '@tapestry/explorerPanels';
 import {
   addChoices, changingLine, emptyLineParts, listLineParts, listTitle, lockLine, matching, rowControls, tagControls, tagHintParts,
@@ -49,6 +50,12 @@ import { controlId } from './useWorkspaceChange';
  * MoveOutChooser). Under the row: CH422 while its change goes, in a polite live region that stands a render before its
  * words; the take-out's card (TakeOutCard); or a refusal's panel (ChangeFailure), its sentence as runs. While a change goes every change control is aria-disabled. The
  * title takes focus (tabIndex -1) when a change's row leaves the result.
+ *
+ * Story concept-sets-workspace #5 (ADR concept-sets-workspace/0005 Decision 1): `dragProps(element)` (useSetDrag) makes a
+ * row draggable, by its name too: the name's link doesn't drag itself.
+ *
+ * Story concept-sets-workspace #6: a row's change controls and "Preview" stand in one box at its right end, so they go to
+ * the next line together where its tags leave them no room.
  */
 
 const LONG = 200;
@@ -62,7 +69,7 @@ function ChangingLine({ words }) {
 
 export default function SetsList({
   selection, names, conceptName, conceptKey, elements, tally, supersetKey, onSelectAlone, onToggleSet, onClear, link,
-  narrow, openPreview, selectedPreviewKey, ctx = null, change = null, onReadStatus,
+  narrow, openPreview, selectedPreviewKey, ctx = null, change = null, onReadStatus, dragProps = () => ({}),
 }) {
   const id = useId();
   const tagHint = useTagHint();
@@ -89,7 +96,7 @@ export default function SetsList({
   const firstFailed = elements.state === 'failed' && !elements.rows.length;
   const boxShows = !firstRead && !firstFailed && result.length > 10;
   const text = boxShows ? filter.toLowerCase() : '';
-  const shown = text ? result.filter((e) => typeof e.name === 'string' && e.name.toLowerCase().includes(text)) : result;
+  const shown = text ? result.filter((e) => (e.name || valueText(e) || '').toLowerCase().includes(text)) : result;
   const line = listLineParts(selection, names, conceptName, result.length);
   const several = selection.kind === 'sets' && selection.keys.length > 1;
   const lock = ctx && tally ? lockLine(result, ctx) : { firmware: 0, anyLocked: false };
@@ -139,7 +146,7 @@ export default function SetsList({
   };
 
   const row = (e) => {
-    const name = e.name || WORDS.X84;
+    const name = e.name || valueText(e) || WORDS.X84;
     const tags = byName((e.sets || []).filter((s) => s.tapestryKey && s.tapestryKey !== supersetKey));
     const previewed = selectedPreviewKey !== null && selectedPreviewKey === previewRowKey({ kind: 'word', key: e.tapestryKey });
     const rc = ctx && change ? rowControls(e, selection, ctx) : { add: false, move: null };
@@ -148,8 +155,10 @@ export default function SetsList({
     const below = ctx && change ? under(e, name) : null;
     return (
       <>
-        <div className="explorer-set-list-row">
-          <Link ref={ref('name')} className="explorer-set-list-name body-small" {...link({ node: e.tapestryKey, from: conceptKey }, { table: 'sets', name })}>{name}</Link>
+        <div className="explorer-set-list-row" {...dragProps(e)}>
+          {opensNothing(e)
+            ? <span ref={ref('name')} tabIndex={-1} className="explorer-set-list-name body-small">{name}</span>
+            : <Link ref={ref('name')} draggable={false} className="explorer-set-list-name body-small" {...link({ node: e.tapestryKey, from: conceptKey }, { table: 'sets', name })}>{name}</Link>}
           <span className="explorer-set-list-tags">
             {tags.map((s) => {
               const set = s.name || WORDS.X84;
@@ -170,45 +179,49 @@ export default function SetsList({
             })}
           </span>
           {rc.add || rc.move ? <span className="explorer-set-list-break" aria-hidden="true" /> : null}
-          {rc.add || rc.move ? (
-            <span className="explorer-set-list-controls">
-              {rc.add ? (
-                <AddToSetChooser
-                  name={name}
-                  choices={addChoices(e, ctx.index, ctx.places)}
-                  conceptName={conceptName}
-                  off={off}
-                  onChoose={(set) => { change.add(e, set); }}
-                  buttonRef={ref('add')}
-                />
-              ) : null}
-              {rc.move ? (
-                <MoveOutChooser
-                  node={e.tapestryKey}
-                  name={name}
-                  from={rc.move.from}
-                  fromName={fromName}
-                  label={rc.move.label}
-                  conceptKey={conceptKey}
-                  conceptName={conceptName}
-                  off={off}
-                  onChoose={(to) => { change.move(e, rc.move.from, to); }}
-                  onRefused={(code, author) => change.moveRefused(e, rc.move.from, code, author)}
-                  onReadStatus={onReadStatus}
-                  buttonRef={ref('move')}
-                />
-              ) : null}
-            </span>
-          ) : null}
-          <button
-            type="button"
-            className="explorer-text-control body-small explorer-set-list-preview"
-            aria-pressed={previewed}
-            aria-label={fill(WORDS.AN1, { name })}
-            onClick={() => openPreview({ kind: 'word', key: e.tapestryKey, name, fromConceptKey: conceptKey, fromConceptName: conceptName, row: e })}
-          >
-            {WORDS.X69}
-          </button>
+          <span className="explorer-set-list-end">
+            {rc.add || rc.move ? (
+              <span className="explorer-set-list-controls">
+                {rc.add ? (
+                  <AddToSetChooser
+                    name={name}
+                    choices={addChoices(e, ctx.index, ctx.places)}
+                    conceptName={conceptName}
+                    off={off}
+                    onChoose={(set) => { change.add(e, set); }}
+                    buttonRef={ref('add')}
+                  />
+                ) : null}
+                {rc.move ? (
+                  <MoveOutChooser
+                    node={e.tapestryKey}
+                    name={name}
+                    from={rc.move.from}
+                    fromName={fromName}
+                    label={rc.move.label}
+                    conceptKey={conceptKey}
+                    conceptName={conceptName}
+                    off={off}
+                    onChoose={(to) => { change.move(e, rc.move.from, to); }}
+                    onRefused={(code, author) => change.moveRefused(e, rc.move.from, code, author)}
+                    onReadStatus={onReadStatus}
+                    buttonRef={ref('move')}
+                  />
+                ) : null}
+              </span>
+            ) : null}
+            {opensNothing(e) ? null : (
+              <button
+                type="button"
+                className="explorer-text-control body-small explorer-set-list-preview"
+                aria-pressed={previewed}
+                aria-label={fill(WORDS.AN1, { name })}
+                onClick={() => openPreview({ kind: 'word', key: e.tapestryKey, name, fromConceptKey: conceptKey, fromConceptName: conceptName, row: e })}
+              >
+                {WORDS.X69}
+              </button>
+            )}
+          </span>
         </div>
         {below ? <div className="explorer-set-list-under">{below}</div> : null}
       </>

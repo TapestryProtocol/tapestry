@@ -15,7 +15,7 @@ Extends `test/mcp-server-http.test.js` with `P2_OFF`, `GATE1`–`GATE5`, and sta
 | AC3 | `GATE2`: checks `<store>.writes.jsonl` and `tapestry-mcp writes list` record grant, assistant, timestamp, and matching `changeId` for all four phase-2 writes | same | integration (real catalog) |
 | AC4 | `GATE3`: checks separate unchecked `#allow-phase-2` opt-in in plain language stating it may change notes (zero jargon words), tampered approval refusal, phase-1 grant isolation on a phase-2 server, refresh non-widening, and phase-2 narrowing | same | integration |
 | AC5 | `GATE4`: checks per-grant write rate limit isolation on phase-2 writes and immediate `401` on CLI `grants revoke` and `POST /oauth/revoke` | same | integration |
-| AC6 | `GATE5`: drives misbehaving assistant across unoffered tools, deletions, made-up tool names, lower/forged tokens, `acceptBreaking` refusal, and firmware targets with firmware safety ON and OFF | same | integration (real catalog + firmware fixtures) |
+| AC6 | `GATE5`, `FG1`–`FG5`: drives misbehaving assistant across unoffered tools, deletions, made-up tool names, lower/forged tokens, `acceptBreaking` and `tolerate` refusal, declared input-type checking before the guard runs, firmware core, installed-firmware record, and firmware-made set locks (including non-text key inputs) with safety ON and OFF, whole-core before/after comparison with restoring from change records, unknown-write and fail-closed guard edge checks, isolated guard protections, refusal audit with bounded pre-rate-limit and rate-limit logging, and install-in-progress write pause across all seven writes and read ordering | same | integration + unit |
 
 ## How to run
 
