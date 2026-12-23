@@ -304,18 +304,36 @@ export function mapOperationsToTools(operations, policy = {}) {
 }
 
 /**
- * Convert MCP tool-call arguments to an operation input map, dropping undefined entries and
- * filling generic MCP defaults (from `mcpDefaultForInput`) for omitted inputs when `op` is given.
+ * Convert MCP tool-call arguments to a null-prototype operation input map, refusing any undeclared
+ * input name when `op` is given, dropping undefined entries, and filling generic MCP defaults
+ * (from `mcpDefaultForInput`) for omitted inputs.
  */
 export function toOperationInputs(args, op = null, defaults = MCP_DEFAULTS) {
-  const out = {};
+  const out = Object.create(null);
+  const declared = op && op.inputs && typeof op.inputs === 'object' ? op.inputs : null;
   if (args && typeof args === 'object' && !Array.isArray(args)) {
-    for (const [k, v] of Object.entries(args)) {
-      if (v !== undefined) out[k] = v;
+    const unknown = [];
+    for (const k of Object.keys(args)) {
+      const v = args[k];
+      if (v === undefined) continue;
+      if (declared && !Object.prototype.hasOwnProperty.call(declared, k)) {
+        unknown.push(k);
+        continue;
+      }
+      out[k] = v;
+    }
+    if (unknown.length > 0) {
+      unknown.sort();
+      const opLabel = op && op.group && op.name ? `${op.group} ${op.name}` : 'operation';
+      const err = new Error(`Input '${unknown[0]}' is not declared on '${opLabel}'.`);
+      err.code = 'unknown-input';
+      err.input = unknown[0];
+      err.inputs = unknown;
+      throw err;
     }
   }
-  if (op && op.inputs && typeof op.inputs === 'object') {
-    for (const inputName of Object.keys(op.inputs)) {
+  if (declared) {
+    for (const inputName of Object.keys(declared)) {
       if (out[inputName] === undefined) {
         const mcpDefault = mcpDefaultForInput(op, inputName, defaults);
         if (mcpDefault !== undefined) out[inputName] = mcpDefault;

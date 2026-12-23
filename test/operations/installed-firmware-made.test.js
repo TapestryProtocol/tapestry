@@ -95,6 +95,32 @@ test('IM1 [AC1; Decision 1]: listed: three statements, the lookups from the list
   expect(q.answers.slice(4, 8), [true, true, [at.S_DOG], [at.S_DOG]], 'a relationship listed as CLASS_THREAD_TERMINATION, asked by its name and its slug');
   expect(q.answers.slice(8, 11), [false, false, true], 'the relationships turned round aren\'t firmware\'s; S_DOG→WORKING is');
   expect(q.answers.slice(11, 17), [true, false, false, false, false, false], 'madeReference: dog\'s superset to cat\'s, a header dog references; not to mouse\'s, whose reference isn\'t a header; not from WORKING or the header; not to cat\'s header-kind or bare address');
+
+  // Listed state: the installed-firmware list is the authority for isFirmwareNode regardless of author,
+  // including community reference addresses named in graph.nodes / installedFirmware.references,
+  // while installed().nodes continues to exclude references.
+  const peerListedNode = `39998:${PEER}:listed-ref`;
+  const peerListedPlain = `39999:${PEER}:listed-plain`;
+  const peerUnlisted = `39998:${PEER}:unlisted-ref`;
+  const taUnlisted = `39999:${TA}:unlisted-own`;
+  const withRefs = H.withList(bare, {
+    nodes: [at.H_DOG, at.S_DOG, at.ROVER, peerListedNode, peerListedPlain],
+    references: [peerListedNode],
+    relationships: [row(at.H_DOG, 'IS_THE_CONCEPT_FOR', at.S_DOG)],
+  });
+  const refAns = ask(withRefs, [
+    ['firmwareState'],
+    ['isFirmwareNode', at.ROVER],
+    ['isFirmwareNode', peerListedNode],
+    ['isFirmwareNode', peerListedPlain],
+    ['isFirmwareNode', taUnlisted],
+    ['isFirmwareNode', peerUnlisted],
+    ['isFirmwareConcept', peerListedNode],
+  ]);
+  expect(refAns.answers, ['listed', true, true, true, false, false, false],
+    'listed isFirmwareNode answers true for listed assistant and listed other-author nodes (including references), false for unlisted of either author, and isFirmwareConcept stays false for another author');
+  assert(!refAns.installed.nodes.includes(peerListedNode),
+    `installed().nodes still excludes references; got ${show(refAns.installed.nodes)}`);
 });
 
 test('IM2 [AC1, AC5; Decisions 1 and 5]: unlisted: F4 fourth; every address under the assistant is firmware\'s; unlisted() and problems() say why', async () => {

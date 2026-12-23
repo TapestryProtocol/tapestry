@@ -40,7 +40,7 @@ function isDeclaredRefusal(op, status, json) {
 const PKG = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 /** Maximum rate-limited refusal lines appended to the write audit log per approval per 60-second window (ADR 0007). */
 export const MAX_RATE_LIMITED_AUDIT_PER_WINDOW = 1;
-/** Maximum pre-rate-limit refused-input lines (`input-not-allowed` / `invalid-input-type`) per approval per 60-second window (ADR 0007). */
+/** Maximum pre-rate-limit refused-input lines (`input-not-allowed`, `invalid-input-type`, `unknown-input`) per approval per 60-second window (ADR 0007). */
 export const MAX_REFUSED_INPUT_AUDIT_PER_WINDOW = 10;
 const RATE_LIMITED_AUDIT_WINDOW_MS = 60_000;
 /** Maximum distinct approvals tracked in each local-refusal audit window before oldest eviction (ADR 0007). */
@@ -347,6 +347,24 @@ export function createTapestryMcpFactory({
         }
       }
 
+      let opInputs;
+      try {
+        opInputs = toOperationInputs(args, op, callerPolicy.defaults);
+      } catch (err) {
+        if (err && err.code === 'unknown-input') {
+          if (isRemoteWrite && (!grantKey || shouldAuditRefusedInput(grantKey, Date.now()))) {
+            recordLocalRefusal('unknown-input', 400);
+          }
+          return formatToolError(
+            'unknown-input',
+            isRemoteWrite
+              ? `Input '${err.input}' on '${name}' is not recognized. Nothing changed.`
+              : `Input '${err.input}' on '${name}' is not recognized.`,
+          );
+        }
+        throw err;
+      }
+
       if (isRemoteWrite && writeLimiter) {
         const lim = writeLimiter.take('write', grantKey, { lane: 'owner' });
         if (!lim.ok) {
@@ -359,8 +377,6 @@ export function createTapestryMcpFactory({
           );
         }
       }
-
-      const opInputs = toOperationInputs(args, op, callerPolicy.defaults);
 
       if (isRemoteWrite && firmwareGuard) {
         const guard = await firmwareGuard.checkWrite({ op, inputs: opInputs, operations: sharedRaw.operations });
@@ -391,7 +407,7 @@ export function createTapestryMcpFactory({
         }
       }
 
-      // Caller role is read as the very last check right before writing the pending audit line and sending the write.
+      // Caller role is read right after the firmware guard and audit preflight, followed by the final install-state read.
       if (isRemoteWrite && typeof verifyWriteCallerRole === 'function') {
         const roleCheck = await verifyWriteCallerRole();
         if (!roleCheck || roleCheck.ok !== true) {
@@ -403,6 +419,24 @@ export function createTapestryMcpFactory({
             onError(new Error(`write '${op.group} ${op.name}' ${code}: ${roleCheck.detail}`));
           }
           recordLocalRefusal(code, status, outcome);
+          return formatToolError(code, message);
+        }
+      }
+
+      // Final install-state read as the last check right before writing the pending audit line and sending the write.
+      if (isRemoteWrite && firmwareGuard) {
+        const installCheck = await firmwareGuard.checkNoFirmwareInstall();
+        if (!installCheck || installCheck.allow !== true) {
+          const code = (installCheck && installCheck.code) || 'firmware-check-unavailable';
+          const outcome = (installCheck && installCheck.outcome) || 'refused';
+          const message = (installCheck && installCheck.message) || 'Cannot check whether a firmware install is running. Nothing changed.';
+          const installStatus = installCheck && typeof installCheck.status === 'number'
+            ? installCheck.status
+            : (outcome === 'not-sent' ? null : 503);
+          if (installCheck && installCheck.detail) {
+            onError(new Error(`write '${op.group} ${op.name}' ${code}: ${installCheck.detail}`));
+          }
+          recordLocalRefusal(code, installStatus, outcome);
           return formatToolError(code, message);
         }
       }

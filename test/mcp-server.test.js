@@ -1809,6 +1809,48 @@ test('U8: MCP input defaults live in one place in mapping.js with zero per-tool 
   }
 });
 
+test('U9: toOperationInputs uses a null-prototype object and refuses undeclared inputs including __proto__, on stdio reads and writes without reaching the instance', async () => {
+  const m = await mapping();
+  const readOp = op({
+    name: 'echo-inputs',
+    kind: 'read',
+    inputs: {
+      text: { schema: { type: 'string' }, required: true },
+      limit: { schema: { type: 'integer', default: 3 } },
+    },
+  });
+  const ok = m.toOperationInputs({ text: 'hello', limit: 5 }, readOp);
+  assert(Object.getPrototypeOf(ok) === null, 'toOperationInputs must return a null-prototype object');
+  assert(ok.text === 'hello' && ok.limit === 5, `declared inputs must arrive; got ${show(ok)}`);
+
+  let bogusErr = null;
+  try { m.toOperationInputs({ text: 'hello', bogusExtra: 1 }, readOp); } catch (e) { bogusErr = e; }
+  assert(bogusErr && bogusErr.code === 'unknown-input' && /bogusExtra/.test(bogusErr.message),
+    `undeclared input must throw unknown-input naming it; got ${show(bogusErr)}`);
+
+  const protoArgs = JSON.parse('{"text":"hello","__proto__":{"polluted":true}}');
+  let protoErr = null;
+  try { m.toOperationInputs(protoArgs, readOp); } catch (e) { protoErr = e; }
+  assert(protoErr && protoErr.code === 'unknown-input' && /__proto__/.test(protoErr.message),
+    `__proto__ input must throw unknown-input naming __proto__, never be dropped; got ${show(protoErr)}`);
+  assert(({}).polluted === undefined, 'Object.prototype must stay untouched');
+
+  // Stdio read with an undeclared input is refused locally with unknown-input and zero requests to the instance.
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    const mark = INST.mark();
+    const res = await mcp.client.callTool({ name: 'graph_echo_inputs', arguments: { text: 'ok', bogusExtra: 'nope' } });
+    assert(res.isError === true, `stdio read with undeclared input must fail; got ${show(res)}`);
+    const body = json(textOf(res));
+    assert(body && body.code === 'unknown-input' && /bogusExtra/.test(body.error || ''),
+      `stdio read must answer unknown-input naming bogusExtra; got ${show(body)}`);
+    const sent = INST.since(mark).filter((r) => r.path === '/api/tapestry/graph/echo-inputs');
+    assert(sent.length === 0, `stdio undeclared input must send zero requests to instance; sent ${sent.length}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
 // ── P: Package, bin, Docker isolation, CI, README, CLI export (AC6, AC7) ────────────────────────────────────────
 
 test('P1: clients/mcp/package.json pins exact SDK v2 versions, ESM, Node >=20, AGPL-3.0, private, with lockfile (AC7)', () => {
