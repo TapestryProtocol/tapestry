@@ -35,7 +35,9 @@ import {
 export const OWNER_CSRF_COOKIE_PREFIX = 'tapestry_mcp_owner_csrf_';
 export const DEFAULT_MAX_OWNER_SPENT_VIEWS = 4096;
 export const DEFAULT_MAX_OWNER_ACTIONS_PENDING = 256;
+const MAX_SINGLE_VIEW_ACTIONS = 2048;
 
+const OWNER_ORIGIN_ERROR = 'This request must be submitted from this server\'s own management page. Open /oauth/owner and try again.';
 const WRITES_UNAVAILABLE_MESSAGE = 'The write activity record could not be read right now. Paired browsers and assistant access are still shown above and can still be ended.';
 
 function isExpired(ts, now = Date.now()) {
@@ -480,6 +482,15 @@ export function createOwnerPageService({
     if (pendingActions.size >= maxPendingActions) {
       pruneMap(pendingActions, now);
       if (pendingActions.size >= maxPendingActions) {
+        // Evict entries from earlier views first so one view's own buttons never push each other out.
+        for (const [k, v] of pendingActions) {
+          if (v && v.csrfId !== csrfId) {
+            pendingActions.delete(k);
+            if (pendingActions.size < maxPendingActions) break;
+          }
+        }
+      }
+      if (pendingActions.size >= MAX_SINGLE_VIEW_ACTIONS) {
         const oldest = pendingActions.keys().next().value;
         if (oldest !== undefined) pendingActions.delete(oldest);
       }
@@ -512,7 +523,7 @@ export function createOwnerPageService({
   async function completeOwnerView(request, rawBody, body) {
     const origin = request.headers.get('origin');
     if (!origin || origin !== issuer) {
-      return refuseJson('This request must be submitted from this server\'s own management page.', 403, 'access_denied');
+      return refuseJson(OWNER_ORIGIN_ERROR, 403, 'access_denied');
     }
     const now = Date.now();
     pruneSpentViews(now);
@@ -528,7 +539,7 @@ export function createOwnerPageService({
     if (typeof body.csrf !== 'string' || typeof cookie !== 'string'
       || !timingSafeEqualStr(body.csrf, cookie)
       || !timingSafeEqualStr(sha256Hex(cookie), token.csrfHash)) {
-      return refuseJson('This request must be submitted from this server\'s own management page.', 403, 'access_denied');
+      return refuseJson(OWNER_ORIGIN_ERROR, 403, 'access_denied');
     }
     if (spentViews.size >= maxSpentViews) {
       return refuseJson(
@@ -702,7 +713,7 @@ export function createOwnerPageService({
   async function completeOwnerAction(expectedType, expectedUrl, request, rawBody, body) {
     const origin = request.headers.get('origin');
     if (!origin || origin !== issuer) {
-      return refuseJson('This request must be submitted from this server\'s own management page.', 403, 'access_denied');
+      return refuseJson(OWNER_ORIGIN_ERROR, 403, 'access_denied');
     }
     const now = Date.now();
     pruneMap(pendingActions, now);
@@ -715,7 +726,7 @@ export function createOwnerPageService({
     const cookie = parseCookieHeader(request.headers.get('cookie')).get(ownerCsrfCookieName(entry.csrfId, secureCookie));
     if (typeof body.csrf !== 'string' || !timingSafeEqualStr(body.csrf, entry.csrf)
       || typeof cookie !== 'string' || !timingSafeEqualStr(cookie, entry.csrf)) {
-      return refuseJson('This request must be submitted from this server\'s own management page.', 403, 'access_denied');
+      return refuseJson(OWNER_ORIGIN_ERROR, 403, 'access_denied');
     }
 
     // Remove the single-use action before awaiting verification so concurrent replays are refused immediately.
