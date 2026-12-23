@@ -1,0 +1,94 @@
+# Story 2: Create a word's Atoms
+
+**Status:** Approved
+**Created:** 2026-12-22
+**Type:** Feature
+
+**Epic:** `node-reduction-verdict` (#2), `engineering-team/epics/node-reduction-verdict.md`
+**Book:** `engineering-team/audits/node-reduction-verdict/book.md` (acceptance frame, last bullet)
+**Loom:** none. The owner decides whether to file one.
+**Builds on:** `node-reduction-verdict` #1, which says whether a word can be reduced.
+
+## Background
+
+Story 1 says whether a word can be reduced. This story is the first step that writes: a word that can be reduced gets its Atoms, its value nodes and the relationships between them. Nothing is stripped from it (owner, 2026-12-21), so it ends this step Pre-reduced, not Reduced.
+
+On david.tapestry.ninja about 38 of 3,041 words can be reduced today. Together they have 339 fields with a value, all of them texts, and 274 different values.
+
+### Settled by the owner, 2026-12-21
+
+- The relationships are `IS_ATOMIZED_INTO` (word to Atom), `IS_AN_ATOM_OF` (Atom to property node) and `HAS_TAPESTRY_VALUE` (Atom to value node). None carries a property.
+- The primary property gets no Atom of its own. The Atoms hang straight from the word.
+- A field that is an object gets an Atom, which is atomized again. Only the Atoms at the ends have value nodes.
+- Labels, `word.wordTypes` and `word.coreMemberOf` get no Atom.
+
+### Settled by the owner, 2026-12-22
+
+- **An Atom is not a word.** The concept for Atoms has no JSON Schema. For now a placeholder validation node stands in its place.
+- **A tapestryKey is always a string:** "for now, it's a string." Whether a key can ever be another data type is left for later.
+- **A value node's key is the value itself,** with no mark. "If you are about to create a node with tapestryKey="foo", and a node like that already exists, then you simply point to that node rather than making a new one." The deck's slides 9 and 10 show it with "Spot". So the node has that key from the start, with no temporary one.
+- **What a Tapestry Value is.** "A neo4j node is a tapestry value node, and should carry the TapestryValue label, if and only if it is the target of a "has tapestry value" relationship." Tapestry Values have a concept of their own.
+- **An edited word.** The "Node reduction" tab says its Atoms differ. They don't follow the edit.
+- **A deleted word.** "We will refuse for now. In the future we will devise a method to reverse the process of reduction, but we don't do that yet." Until then a word with Atoms stays, and the Atoms of an edited word stay out of step with it.
+- **The picture of the Atoms** comes after this story.
+
+### What drafting reads from that
+
+The owner approves these with the story.
+
+- Only a text can be a value for now. A word with a number, a true/false, a null or an empty text among its fields can't be reduced yet. The check doesn't say so today, since none of the 38 words has one, so this story adds it.
+- An optional field the word leaves out gets no Atom: there is no value to point to.
+- A link is a text like any other. `sourceType` holds `tapestry:f7acfc0b-45f0-493f-95dd-646a192926c3`, which is no node's key, so it gets a value node. Its Atom does not point at the node "nostr".
+- A value can be the key of a node that is no value node yet. In a watchlist for dlists, `conceptTapestryKey` holds `5cad8c24-77e3-4f93-bfa9-b501b2ceff64`, the key of the concept "rabbit breed". Its Atom points at that concept, which becomes a Tapestry Value and stays a concept.
+
+### The first word
+
+"Holland Lop, from 81b2ba84" (`0d14d876-e8de-4215-97c1-95eac123e459`) has nine fields: `slug`, `name` and `title` under `word`, and `name`, `slug`, `description`, `sourceType`, `bTag` and `bTagType` under `externalSource`. So it gets nine Atoms, nine value nodes and 27 relationships of the three types. Its `bTagType`, `pointer`, is shared by 25 of the 30 external sources, so the second one done would reuse that value node.
+
+## User-facing description
+
+As the owner or an admin of an instance, when a word's "Node reduction" tab says it can be reduced, I want to create its Atoms from that tab, so that each piece of its data is held in the graph itself, joined to its property and its value.
+
+## Acceptance criteria
+
+- [ ] **AC1. A word gets its Atoms.** Given a word that can be reduced, when the owner or an admin creates its Atoms from its "Node reduction" tab, then each field that has a value has one Atom, joined to the word (or to the Atom of the object it is in), to its property node, and to a value node or its own Atoms. Either all of it is made or none of it. Nobody else is offered this, and the server refuses them.
+- [ ] **AC2. One value, one node.** Given two Atoms with the same text as their value, then both point to the same node, whose tapestryKey is that text. A node that already has that key is pointed to, whatever it is, and nothing about it changes but becoming a Tapestry Value.
+- [ ] **AC3. Each is what its concept says.** Each Atom carries the label `Atom`, as in the owner's deck, and is an element of the concept *atom*. A node carries the `TapestryValue` label, and is an element of the concept *tapestry value*, if and only if a `HAS_TAPESTRY_VALUE` relationship points to it.
+- [ ] **AC4. The word is unchanged.** Its labels, properties, tags, other relationships and its entry in the Tapestry LMDB are the same as before.
+- [ ] **AC5. The Atoms hold the same data.** After the Atoms are made, the tab says how many there are, and whether the JSON rebuilt from them matches the word's own data and, with what the graph rebuilds put back, fits each of its JSON Schemas.
+- [ ] **AC6. The tab says when they differ.** Given a word whose Atoms are made, when the word is edited, or a property node or value one of its Atoms points to is changed or removed, so that the Atoms no longer hold the word's own data, then the tab says so and names each field that differs. The change itself is not held up, and the Atoms stay as they are.
+- [ ] **AC7. Again changes nothing.** Creating the Atoms of a word that has them makes nothing, records nothing, and says so. When they differ from the word, it says that too, and still changes nothing.
+- [ ] **AC8. A word that can't be reduced is refused,** with the reasons its tab gives, and nothing changes. A value that isn't a text is one of those reasons.
+- [ ] **AC9. A word with Atoms can't be deleted.** Every operation that would delete it refuses, saying it has Atoms, and nothing changes.
+- [ ] **AC10. An Atom or a value node is never shown or counted as a word** for being one. A Tapestry Value that is a word already, such as "rabbit breed", stays one.
+- [ ] **AC11. An instance that isn't ready says so.** Where the two concepts or the three relationship types are missing, creating Atoms is refused, naming what is missing, and nothing changes.
+
+## Concepts touched
+
+Handles take the instance's assistant key, resolved at runtime. The keys below are david.tapestry.ninja's, the only instance with the two new concepts and the three types.
+
+- `39998:<SBA>:atom`, `81bf9037-99f2-4dcc-8e02-1e9a1dfcb7af`: each Atom is an element. It isn't under *word*, and has a placeholder validation node (`05b441a1-9e2d-4271-aac4-29e8329b6d17`) instead of a JSON Schema. `create-element` refuses to add an element to such a concept.
+- `39998:<SBA>:tapestry-value`, `7d1bf656-2af5-4078-8fb2-1110b49c01bf`: each value node is an element. It is made the same way, with a placeholder validation node (`e7b737e2-0926-4eac-abc7-25dea26edfe3`).
+- `39998:<SBA>:relationship-type`: declares the three types.
+- `39998:<SBA>:property`: each Atom points to a property node.
+
+## Out of scope
+
+- Taking a word's Atoms out again, or reversing any step of a reduction (owner, 2026-12-22). Until then, undoing a run made by mistake takes restoring a backup.
+- Stripping anything from a word, and anything about its nostr facts. For that step to settle: an Atom whose value is another node's key loses its value if that node is deleted. Nothing is lost while the word keeps its own properties.
+- The picture of the Atoms. It comes next, as its own story.
+- Lists, values too long to be a key, and values that aren't texts.
+- Creating the Atoms of many words at once. One word first, checked with the owner.
+- Putting the two concepts and the three types on any other instance, or in firmware.
+- What the two placeholder validation nodes will check.
+- Which copy of a piece of data wins in general.
+- The other words' obstacles: the concepts whose JSON Schema nodes fail one of their own JSON Schemas.
+
+## Open questions
+
+None. The new words on the tab come to the owner with the ADR.
+
+## Linked artifacts
+- ADR: (filled in after Architecture phase)
+- Test plan: (filled in after Test Design phase)
+- Review: (filled in after Review phase)

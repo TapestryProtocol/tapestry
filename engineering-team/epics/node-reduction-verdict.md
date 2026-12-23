@@ -31,7 +31,8 @@ A word is reduced when all three hold:
 `stories/node-reduction-verdict/`, numbered within this epic from 1.
 
 1. **Can this word be reduced?** Approved 2026-12-21, as the check only.
-2. **Create a word's Atoms, value nodes and edges.** Next, at the owner's word (2026-12-21), and not planned yet. It strips nothing. It needs first: property nodes for *word* (on david.tapestry.ninja and staging since 2026-12-22, book `word-property-nodes`), a concept for Atoms, and a rule for a value node's key (the handoff's Q7).
+2. **Create a word's Atoms, value nodes and edges.** Planned with the owner on 2026-12-22. It strips nothing, and takes no Atoms out again. What it needed first is there: property nodes for *word* (on david.tapestry.ninja and staging, book `word-property-nodes`), concepts for Atoms and for Tapestry Values (on david.tapestry.ninja), and a rule for a value node's key (the value itself).
+3. **The picture of the Atoms** on the tab. After story 2 (owner, 2026-12-22), and not planned yet.
 
 ## ADRs
 
@@ -44,5 +45,5 @@ A word is reduced when all three hold:
 - **A reduction must not lose the self** (CLAUDE.md, principle 4; BIBLE §30). A word's nostr facts, such as its author and date, are ignored for now at the owner's word (2026-12-21), and the tab says so. A word with no signed letter has them nowhere but its own properties, so where they go is settled before anything is stripped.
 - **The relationship types are the owner's:** `IS_ATOMIZED_INTO`, `IS_AN_ATOM_OF` and `HAS_TAPESTRY_VALUE`. They were declared on david.tapestry.ninja on 2026-12-21, and on no other instance. Nothing uses them yet.
 - **When a word's JSON and its Atom disagree, the Atom wins** (owner, 2026-12-21), as the short answer. The general question of which copy wins is open, and his for another time (the handoff's Q9).
-- **There is no concept for Atoms yet.** One is needed before the first Atom is made, so for story 2, not story 1.
+- **The concepts *atom* and *tapestry value*** are on david.tapestry.ninja since 2026-12-22, and on no other instance. Neither is under *word*, and each has a placeholder validation node instead of a JSON Schema. The owner imported them from files, since no operation an admin may call makes a concept without a JSON Schema.
 - **The instance's assistant key is resolved at runtime and never hardcoded** (house rule).
