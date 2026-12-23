@@ -39,7 +39,8 @@
   width: 0.75rem;
   height: 0.75rem;
   border-radius: var(--radius-sm, 3px);
-  border: var(--line-1) solid var(--trust-edge);
+  border: var(--line-1) solid var(--border-hairline);
+  border-left: var(--trust-edge-width) var(--trust-edge-style) var(--trust-edge);
   background: var(--trust-ground);
 }
 .explorer .explorer-trust-count {
@@ -47,23 +48,44 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Bands: one edge colour and one ground each, set on the legend item and on the card alike. */
-.explorer .explorer-trust-own      { --trust-edge: var(--tone-indigo-dot);  --trust-ground: var(--tone-indigo-bg); }
-.explorer .explorer-trust-trusted  { --trust-edge: var(--tone-emerald-dot); --trust-ground: var(--tone-emerald-bg); }
-.explorer .explorer-trust-untrusted { --trust-edge: var(--tone-red-dot);    --trust-ground: var(--tone-red-bg); }
-.explorer .explorer-trust-unknown  { --trust-edge: var(--tone-slate-dot);   --trust-ground: var(--surface-muted); }
-.explorer .explorer-trust-noAuthor { --trust-edge: var(--border-hairline);  --trust-ground: var(--surface-card); }
+/*
+ * Bands. Each has an edge colour, an edge pattern and a ground, set on the legend item and on the card alike, so no band
+ * depends on colour alone (design guide rule 19): own is solid, trusted double, not trusted dotted, not scored dashed,
+ * and no author has no edge. Edges use the tones' text colours, which stand at 3:1 or better against the card in both
+ * themes; a concept card also names its band in words.
+ */
+.explorer .explorer-trust-own       { --trust-edge: var(--tone-indigo-text);  --trust-edge-style: solid;  --trust-ground: var(--tone-indigo-bg); }
+.explorer .explorer-trust-trusted   { --trust-edge: var(--tone-emerald-text); --trust-edge-style: double; --trust-ground: var(--tone-emerald-bg); }
+.explorer .explorer-trust-untrusted { --trust-edge: var(--tone-red-text);     --trust-edge-style: dotted; --trust-ground: var(--tone-red-bg); }
+.explorer .explorer-trust-unknown   { --trust-edge: var(--tone-slate-text);   --trust-edge-style: dashed; --trust-ground: var(--surface-muted); }
+.explorer .explorer-trust-noAuthor  { --trust-edge: var(--border-hairline);   --trust-edge-style: solid;  --trust-ground: var(--surface-card); }
+/* The edge is two lines wide, so double, dotted and dashed read as patterns; no author keeps a hairline. */
+.explorer .explorer-trust-own,
+.explorer .explorer-trust-trusted,
+.explorer .explorer-trust-untrusted,
+.explorer .explorer-trust-unknown   { --trust-edge-width: calc(var(--line-2) * 2); }
+.explorer .explorer-trust-noAuthor  { --trust-edge-width: var(--line-1); }
 
 .explorer .explorer-picture-node[data-trust] {
-  border-left: var(--line-4, 4px) solid var(--trust-edge);
+  border-left: var(--trust-edge-width) var(--trust-edge-style) var(--trust-edge);
   background: var(--trust-ground);
 }
-.explorer .explorer-picture-node[data-trust='unknown'] {
-  border-left-style: dashed;
+.explorer .explorer-trust-tag {
+  color: var(--trust-edge);
+  font-weight: 600;
+}
+.explorer .explorer-trust-noAuthor .explorer-trust-tag {
+  color: var(--text-muted);
 }
 
-/* Fit all: a mark in the default look takes its band; matched and selected marks keep their own looks. */
+/* Fit all: a mark in the default look takes its band's colour and a dash pattern of its own; matched and selected marks
+   keep their own looks. */
 .explorer .explorer-picture-fit-svg g[data-trust] .explorer-picture-fit-default {
   fill: var(--trust-ground);
   stroke: var(--trust-edge);
+  stroke-width: var(--line-2);
 }
+.explorer .explorer-picture-fit-svg g[data-trust='trusted'] .explorer-picture-fit-default { stroke-dasharray: 8 2; }
+.explorer .explorer-picture-fit-svg g[data-trust='untrusted'] .explorer-picture-fit-default { stroke-dasharray: 2 2; }
+.explorer .explorer-picture-fit-svg g[data-trust='unknown'] .explorer-picture-fit-default { stroke-dasharray: 5 3; }
+.explorer .explorer-picture-fit-svg g[data-trust='noAuthor'] .explorer-picture-fit-default { stroke: var(--text-muted); stroke-width: var(--line-1); }

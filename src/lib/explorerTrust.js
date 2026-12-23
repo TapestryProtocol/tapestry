@@ -28,7 +28,7 @@ const TRUST_WORDS = Object.freeze({
   toggle: 'Shade by trust',
   onlyTrusted: 'Only concepts by trusted authors',
   caption: "Shaded by the instance owner's web of trust: whether it trusts the author of each concept.",
-  showing: 'Showing {n} of {total} concepts: those by trusted authors.',
+  showing: 'Showing {n} of {total} concepts: those by trusted authors. Lines to the hidden ones are hidden too.',
   reading: 'Reading trust from the owner\'s point of view…',
   failed: "The Explorer could not read trust from the owner's point of view, so nothing is shaded.",
   notScored: "Trust scores haven't been worked out on this instance yet, so other authors show as not scored, and the picture can't be narrowed to trusted authors.",
@@ -36,7 +36,7 @@ const TRUST_WORDS = Object.freeze({
   band: Object.freeze({
     own: "This instance's own",
     trusted: 'Trusted author',
-    untrusted: 'Below the trust cutoff',
+    untrusted: 'Not trusted',
     unknown: 'Not scored yet',
     noAuthor: 'No author',
   }),
