@@ -29,11 +29,13 @@
  *        no properties-set-aligned change
  *   UP13 beagle, made before this story: the update of color brings its Properties Set fully in line
  *   UP14 the declaration's answer has propertiesSet, an object or null
+ *   UP15 with firmware safety on, updating a firmware concept's property is refused firmware-concept and nothing changes
  */
 
 const path = require('path');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
+const G = require('../../helpers/graphFake');
 const P = require('../../helpers/propertyGraph');
 const PSG = require('../../helpers/propertiesSetGraph');
 
@@ -319,6 +321,31 @@ test('UP14 [127; ADR 0127 Decision 3, 9]: update-property\'s declared answer has
   const decl = require(path.join(ROOT, 'src/operations/catalog/graph/update-property.js'));
   const f = decl.result && decl.result.schema && decl.result.schema.properties && decl.result.schema.properties.propertiesSet;
   assert(f && f.nullable === true && /Properties Set|set of properties/i.test(String(f.description)), `result.schema.properties.propertiesSet, nullable, described; got ${show(f)}`);
+});
+
+test('UP15: with firmware safety on, updating a firmware concept\'s property is refused firmware-concept and nothing changes', async () => {
+  const { ctx, key, afterR } = await main();
+  const fwDir = tmp('update-property-firmware-');
+  const fwFile = path.join(fwDir, 'graph.json');
+  G.writeState(fwFile, afterR);
+  const beforeFw = S.readState(fwFile);
+  const runFw = S.answered(S.runHarness({
+    firmwareList: { nodes: [ctx.made.teaHouse.address] },
+    scenarios: [{
+      graphFake: { stateFile: fwFile },
+      requests: [
+        upd('fw-owner', 'owner', { property: key.opened, description: 'Changed on firmware concept' }),
+        upd('fw-admin', 'admin', { property: key.opened, type: 'number' }),
+        upd('fw-local', 'local', { property: key.opened, required: true }),
+      ],
+    }],
+  }, { dir: fwDir }));
+  for (const id of ['fw-owner', 'fw-admin', 'fw-local']) {
+    const body = refused(runFw, id, 409, 'firmware-concept');
+    assert(body.input === 'concept', `${id} names input concept; got ${show(body)}`);
+  }
+  const afterFw = S.readState(fwFile);
+  assert(P.same(P.graphOf(afterFw), P.graphOf(beforeFw)), 'updating a firmware concept\'s property leaves the graph unchanged');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
