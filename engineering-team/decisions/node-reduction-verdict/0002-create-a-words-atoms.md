@@ -229,6 +229,7 @@ Ids run on from the last used on every branch, 2026-12-22. The Implementer check
 
 1. **An Atom's place is directly inside what it hangs from.** This replaces Decision 3's second bullet. For an Atom of the word that is a section, and for any other it is the place of the Atom above it. An Atom none of whose property node's places is there doesn't say its field.
    - Which of several property nodes gives an object its name no longer matters. So a word of two concepts with one key gets its Atoms, even when each concept describes a different part of one object.
+   - A property node's places are those the word's own concepts give it, and only when they give none, those of another concept. Else two concepts the word isn't in could swap two of its Atoms, and the write would refuse a word the check had passed. (Found while the fixes were made.)
    - A property node that moved under a field no longer puts an object inside a text, so the read answers `differs` where it failed.
 2. **Two fields can't share a property node.** An Atom says its field only through its property node, so two Atoms of one property node couldn't be told apart. "Every field has a property node" then fails, cause `shared`, naming those fields. A field with no node comes first, and so does a tree that can't be checked. With this, "no word should reach" `atoms-would-differ` holds again.
 3. **The delete rule skips less.** Decision 5's last point is about a relationship **from** an Atom. An Atom that is an element of the concept, or of the set, being deleted counts as an element.
