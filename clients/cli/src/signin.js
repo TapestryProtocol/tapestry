@@ -21,22 +21,29 @@ const SIGN_IN_CONTENT = 'Tapestry authentication';
 
 /** Sign in afresh; keep and return the session cookie. ctx = { origin, identity, home, http, io }. */
 async function signIn(ctx) {
-  const { origin, identity, home } = ctx;
-  const v = await send(origin, 'POST', '/api/auth/verify-user', { body: { pubkey: identity.pubkey }, ...ctx.http });
-  if (v.status >= 500) throw new Failed(`${origin} couldn't start a sign-in (HTTP ${v.status}): ${messageOf(v.json)}`, v.json);
-  if (v.status >= 400 || v.json.authorized !== true || typeof v.json.challenge !== 'string') {
-    throw new Refused(`${origin} gave ${identity.npub} no sign-in challenge: ${messageOf(v.json)}`, v.json);
+  try {
+    const { origin, identity, home } = ctx;
+    const v = await send(origin, 'POST', '/api/auth/verify-user', { body: { pubkey: identity.pubkey }, ...ctx.http });
+    if (v.status >= 500) throw new Failed(`${origin} couldn't start a sign-in (HTTP ${v.status}): ${messageOf(v.json)}`, v.json);
+    if (v.status >= 400 || v.json.authorized !== true || typeof v.json.challenge !== 'string') {
+      throw new Refused(`${origin} gave ${identity.npub} no sign-in challenge: ${messageOf(v.json)}`, v.json);
+    }
+    const pending = sessionCookie(v.cookies);
+    if (!pending) throw new Failed(`${origin} sent its sign-in challenge without a session cookie, so the signed answer couldn't be matched to it.`);
+    const template = { kind: SIGN_IN_KIND, created_at: Math.floor(Date.now() / 1000), tags: [['challenge', v.json.challenge]], content: SIGN_IN_CONTENT, pubkey: identity.pubkey };
+    const event = await identity.sign(template);
+    const l = await send(origin, 'POST', '/api/auth/login-user', { body: { event }, cookie: pending.cookie, ...ctx.http });
+    if (l.status >= 500) throw new Failed(`${origin} couldn't finish the sign-in (HTTP ${l.status}): ${messageOf(l.json)}`, l.json);
+    if (l.status >= 400 || l.json.success !== true) throw new Refused(`${origin} refused the signed challenge from ${identity.npub}: ${messageOf(l.json)}`, l.json);
+    const kept = sessionCookie(l.cookies) || pending;
+    sessions.put(home, origin, identity.pubkey, kept);
+    return kept.cookie;
+  } catch (err) {
+    if (err && typeof err === 'object') {
+      err.transport = { ...(err.transport || {}), phase: 'sign-in', requestSent: false };
+    }
+    throw err;
   }
-  const pending = sessionCookie(v.cookies);
-  if (!pending) throw new Failed(`${origin} sent its sign-in challenge without a session cookie, so the signed answer couldn't be matched to it.`);
-  const template = { kind: SIGN_IN_KIND, created_at: Math.floor(Date.now() / 1000), tags: [['challenge', v.json.challenge]], content: SIGN_IN_CONTENT, pubkey: identity.pubkey };
-  const event = await identity.sign(template);
-  const l = await send(origin, 'POST', '/api/auth/login-user', { body: { event }, cookie: pending.cookie, ...ctx.http });
-  if (l.status >= 500) throw new Failed(`${origin} couldn't finish the sign-in (HTTP ${l.status}): ${messageOf(l.json)}`, l.json);
-  if (l.status >= 400 || l.json.success !== true) throw new Refused(`${origin} refused the signed challenge from ${identity.npub}: ${messageOf(l.json)}`, l.json);
-  const kept = sessionCookie(l.cookies) || pending;
-  sessions.put(home, origin, identity.pubkey, kept);
-  return kept.cookie;
 }
 
 /**
