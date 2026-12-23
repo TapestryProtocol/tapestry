@@ -41,7 +41,7 @@ const nodesOf = (walk, v) => `${walk}
 /** The concept's core nodes, sets and property nodes, each once, as the first of those three it is: key → its row, with `as`. */
 async function structureOf(read, key, core) {
   const nodes = new Map();
-  const put = (row, as) => { if (!nodes.has(row.tapestryKey)) nodes.set(row.tapestryKey, { ...row, as }); };
+  const put = (row, as) => { if (!nodes.has(row.tapestryKey)) nodes.set(row.tapestryKey, { ...row, name: typeof row.name === 'string' ? row.name : null, as }); };
   for (const r of core.rows) put(r, r.role);
   for (const r of await read(nodesOf(setsWalk(types()), 's'), { key })) put(r, 'set');
   for (const r of await read(nodesOf(propertiesWalk(rel()), 'p'), { key })) put(r, 'property');
