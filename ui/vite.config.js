@@ -60,9 +60,9 @@ const explorerPictureCore = fileURLToPath(new URL('../src/lib/explorerPicture.js
 const explorerHeadersPictureCore = fileURLToPath(new URL('../src/lib/explorerHeadersPicture.js', import.meta.url))
 // A concept drawn whole: what the tab "Graphical View" draws and where (ADR concept-graphical-view/0001). Same CJS treatment.
 const explorerConceptGraphCore = fileURLToPath(new URL('../src/lib/explorerConceptGraph.js', import.meta.url))
-// A word's Relationships tab rules, URL view state, totals and neighbor kinds (ADR tapestry-explorer-connections/0002).
 // A word's Atoms beside a concept's property tree: what a word's tab "Graphical View" draws and says (ADR node-reduction-verdict/0003). Same CJS treatment.
 const explorerWordAtomsCore = fileURLToPath(new URL('../src/lib/explorerWordAtoms.js', import.meta.url))
+// A word's Relationships tab rules, URL view state, totals and neighbor kinds (ADR tapestry-explorer-connections/0002).
 const explorerWordRelationshipsCore = fileURLToPath(new URL('../src/lib/explorerWordRelationships.js', import.meta.url))
 // A relationship's page rules, sentences and property formatting (ADR tapestry-explorer-connections/0003).
 const explorerRelationshipCore = fileURLToPath(new URL('../src/lib/explorerRelationship.js', import.meta.url))
