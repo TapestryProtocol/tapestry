@@ -134,3 +134,88 @@ Six things need fixing first. Two are in the check and the read-back, for unusua
 **CHANGES_REQUESTED**
 
 Six blocking findings. Blocking 1 and 4 also need an amendment to ADR 0002, and each fix needs a test that fails first.
+
+## Round 2
+
+**Date:** 2026-12-22
+**Diff:** `git diff origin/staging...HEAD` at `3ce0a5c94`. The fixes since round 1 are `bfde682ad` and `97d365b0d` (ADR Amendment 1), `a6c16b184`, `eca4844a7` and `3ce0a5c94` (tests), and `3285ebd35` (code).
+
+### In short
+
+Fifteen of round 1's sixteen findings are fixed. The sixteenth, the sets of the two concepts, is fixed but for one view.
+
+Three things need fixing. One is what is left of that finding. The other two are new: a way for the tab to say "matches" when a value is gone, and a way for Atoms to count as words on an instance whose two concepts were made with `create-concept`. None of the three changes or loses a word's data, and none is the case on david.tapestry.ninja today: both concepts were read there on 2026-12-22, and neither sits under another.
+
+**How it was reviewed.** The session that wrote the fixes also wrote this round. Three new reviewers with no part in the work took the same three parts as before. The three blocking findings were then run again for this review.
+
+### Quality gates (run by the reviewer)
+
+- [ ] `npm test`: **not run**, by rule. CI runs it on the pull request.
+- [x] **Scoped run at `1fee1b2e1`:** 403 suites, each alone through the safe wrapper, 6,234 tests passed. Two suites needed a second run, for the reasons in the test plan. `relationship-primitives` skipped its live probe, which the wrapper refuses.
+- [x] **A fresh throwaway instance** (real Neo4j, real Tapestry LMDB): round 1's 54 checks, and 28 more for the fixes, all pass. The new walk of `list-set-links` answers in 27 ms over about a million crossing paths.
+- [x] **By eye in a browser:** the tab's head line, making the Atoms (focus lands once, on "Its Atoms · 10"), the Sets tab of *tapestry value* and of an ordinary concept, the filters, and the Concepts card of a word that is also a value.
+- [x] `harness-lint` clean; `src/firmware/graph-rules.js --check` current; UI built.
+- [ ] Playwright: not run, by rule.
+
+### Round 1's sixteen findings
+
+| Finding | Now |
+|---|---|
+| Blocking 1, a yes the write refused | Fixed. 246,821 words the check passed all matched, circles and lists among them. One far-fetched case is left (Non-blocking 1) |
+| Blocking 2, a 500 after a property node moved | Fixed: no throw in 987,284 changed states |
+| Blocking 3, a delete that ignored an Atom | Fixed |
+| Blocking 4, sets into and out of the two concepts | Fixed in the operations and the Tree view. **The Table view still offers "New set" at first** (Blocking 3) |
+| Blocking 5, filters and sorts | Fixed. Two lists of relationships are left (Non-blocking 5) |
+| Blocking 6, a take-out always refused | Fixed |
+| Non-blocking 1 to 10 | Fixed. Three texts of the kind in 4 were missed (Non-blocking 9), and what 8 found holds on one more tab (Non-blocking 5) |
+
+### New findings
+
+#### Blocking
+
+1. **`src/operations/catalog/graph/_atoms.js:197`** (`matchOf`): **the read says the Atoms match when a value is gone and the word's field is null.**
+   - **Cause:** `null` stands both for "this Atom has no value node" and for the field's own null, so the two compare as equal. `rebuilt` leaves the field out.
+   - **State:** a field holds the key of another word. The Atoms are made, the field is edited to null (its JSON Schema allows null), and the other word is deleted.
+   - **Result:** after the edit the tab names the field, as it should. After the delete it says "matches". `create-atoms` answers the same. AC6 isn't met.
+   - **Asked change:** a field that is no object, and whose Atom has no value, differs.
+
+2. **`src/operations/catalog/graph/_atoms.js:39`** (`instanceOf`): **on an instance whose two concepts were made with `create-concept`, every Atom and value node is a word.**
+   - **Cause:** `create-concept` puts each new concept's superset under *word*'s, and the two get the very addresses `create-atoms` looks for. The readiness step doesn't ask where they sit.
+   - **Result:** `list-words` went from 31 to 47 after one word's Atoms. `unlink-set` refuses that link (`word-link`), and once there are Atoms, neither the concept nor the Atoms can be deleted. AC10, Decision 6 and Amendment 1 point 4 aren't met.
+   - **Reach:** not david.tapestry.ninja, whose two were imported from files. But the refusal tells an owner of any other instance that "the concept atom" is missing, and this is the ordinary way to add one.
+   - **Asked change:** `create-atoms` refuses while either superset sits under another set, and says so.
+
+3. **`ui/src/pages/explorer/SetsTable.jsx:77`, `:429`**: **the Sets tab's Table view offers "New set" on both concepts until `list-set-links` answers,** and keeps offering it when that read fails. A form opened meanwhile stays open. The operation refuses, so nothing changes. Amendment 1 point 4 says the tab offers no "New set" there. **Asked change:** go by a fact the page has before a tab draws. ST2 wants the control on ordinary concepts while that read is out.
+
+#### Non-blocking
+
+1. **`_atoms.js:111`:** a property node that also sits under eight nested pairs of property nodes outside the word's concepts uses up the 1,000 steps. The check then passes and the write refuses. No operation is known to give a property node a second parent. Ask: follow the word's own concepts first, or say it in the ADR.
+2. **Rules no suite notices when taken out:** `_atoms.js:160` (the word's own fields first), `:133` (the re-matching), `:119` (the fallback to another concept's places), `:111` (the limit); `create-atoms.js:56` (causes that are `unchecked`); `NodeReductionTab.jsx:102` (focus once).
+3. **`create-atoms.js:141`:** a word whose Tapestry JSON holds only `graphContext` passes, and each call answers `created` with 0 Atoms.
+4. **`_atoms.js`:** when two Atoms' property nodes later come to stand in the same two sections, the answer can depend on the Atoms' keys (3 cases in 987,284).
+5. **Values in two lists of relationships:** `list-concept-relationships` gives no `kind`, so a value that looks like a tapestryKey reads as nameless there; `list-node-relationships` sorts values by code point ("Dutch, Lop, dutch"), where point 7 says "wherever a list sorts".
+6. **`ElementsTable.jsx:278`:** "New element" shows on both concepts, and `create-element` always refuses. When empty, the tab asks the reader to press it.
+7. **`NodeReductionTab.jsx:281`:** "Check again" with the card open moves focus to a button that then goes.
+8. **`graph adopt`** is another way into the two concepts, through import's code. Amendment 1 point 10 names only `import nostr`.
+9. **Texts that lag:** `describe-non-word.js:43`, `lookup-name.js:84` and catalog rows `:76` and `:99` leave out the two kinds. In the words guide, row K26 gives X196 for all of Advanced, and 5.22's introduction doesn't say where X301 and X302 come from.
+10. **A set linked under *tapestry value* before this story** still takes nodes through `create-element` and `add-to-concept`. `unlink-set` clears such a link. No instance is known to have one.
+
+### What else was checked and found right
+
+- **Every operation that writes a membership, a set link or a relationship** was tried against the two concepts and an Atom. Each refuses, and changes nothing.
+- **On a graph without the two concepts,** 353 answers of 12 reads are as they were before this story, but for the new members. Every answer fits its declared shape.
+- **The fixes' tests hold.** With a fix undone or weakened, its own test fails, but for the rules in Non-blocking 2.
+- **The words** are the same in the code, the ADR and the guide.
+- **The authors' random check** claims what it covers, but it changes nothing after the Atoms are made, so it says nothing of AC6. Blocking 1 lies there.
+
+### Could not verify
+
+- The write's locks with two calls at once, beyond the throwaway instance's own trial.
+- `create-concept` and then `create-atoms` as one chain. The two halves were run apart, since the stand-in graphs each lack a piece.
+- Screen readers. `map-fields`, `mark-field`, `add-property`, `rules repair` and the tapestry operations against the two concepts.
+
+### Verdict (round 2)
+
+**CHANGES_REQUESTED**
+
+Three blocking findings, each needing a test that fails first. Blocking 2 needs a line in ADR 0002, since it adds a reason `create-atoms` refuses.
