@@ -13,7 +13,7 @@
 
 In the sets workspace, each element's row carries a tag for every set that holds it. A tag's box has one fixed height. When a set's name doesn't fit beside the element's name, it wraps inside that box and runs out of it. Where two such tags stand close, the names print over each other.
 
-It was found on david.tapestry.ninja on 2026-12-22, at the look for the book's close. A name leaves its box on 36 of the 55 rows of physics glossary entry, 205 of 1,082 of memory fact, and 769 of word's 2,740 distinct rows. On 7 of physics glossary entry's rows, names print over each other. Where the reader can change the concept, a × then stands beside a name that can't be read.
+It was found on david.tapestry.ninja on 2026-12-22, at the look for the book's close. A name leaves its box on 36 of the 55 rows of physics glossary entry, 205 of 1,082 of memory fact, and 769 of word's 2,959. On 7, 168 and 711 of those rows, names print over each other. Where the reader can change the concept, a × then stands beside a name that can't be read.
 
 The approved design gives the tag "a box 28 px high" and no rule for a name longer than its space. So this story also settles that rule.
 

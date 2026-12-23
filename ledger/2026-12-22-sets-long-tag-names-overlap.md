@@ -10,11 +10,11 @@
 
 | Concept | Rows drawn | Rows with a wrapped name |
 |---|---|---|
-| word | 2,740 | 769 (2,970 tags, up to 89 px taller than their box) |
+| word | 2,959 | 769 (2,970 tags, up to 89 px taller than their box) |
 | memory fact | 1,082 | 205 |
 | physics glossary entry | 55 | 36 |
 
-A wrapped name runs over its box's edges. Where two such tags stand close in one row, their names print over each other and can't be read: 7 of physics glossary entry's 55 rows (not counted for the other two). On a concept the owner can change, such a name stands beside its ×, so the reader can't tell which set the × takes the element out of. The × still has its accessible name, "Take {name} out of {set}".
+A wrapped name runs over its box's edges. Where two such tags stand close in one row, their names print over each other and can't be read: 711 rows of word, 168 of memory fact and 7 of physics glossary entry. On a concept the owner can change, such a name stands beside its ×, so the reader can't tell which set the × takes the element out of. The × still has its accessible name, "Take {name} out of {set}".
 
 **Why.**
 - `.explorer-set-tag` has a fixed `height: 28px`, and nothing stops the name inside it from wrapping (`ui/src/pages/explorer/explorer.css:3805-3825`).

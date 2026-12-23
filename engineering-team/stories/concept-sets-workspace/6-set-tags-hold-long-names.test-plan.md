@@ -68,3 +68,22 @@ WP11       FAIL  a set tag's box has no fixed height, so a name that wraps stays
 The browser check finds faults on all 32 pages of today's build: 201 names out of their box, and 185 wrapped while their row had room.
 
 **The tests can pass, and they catch wrong fixes.** A throwaway fix in the scratch folder, not to be copied in, passes WN0 to WN6 and the page suites of stories 3, 4 and 5, and its 32 pages show no fault. Of 18 wrong versions of that fix, the tests caught all 18.
+
+## Results
+
+Run on 2026-12-22 on the fix, bcf3dad7d:
+
+- **In Node:** 144 of 144 suites pass: this story's, and the 143 that are safe to run on this machine. It is not the full gate, which CI runs. WN0 to WN6 and WP11 pass.
+- **The build:** the CSS has 4,377 opening and 4,377 closing braces, and 145 `:is(`, as before.
+- **In Chromium:** 32 pages, no fault.
+- **On real names,** on david.tapestry.ninja at 1444 px, reading only. That instance doesn't have the change yet, so its rules were set for the visit in the browser's tab, and each row's end was wrapped there:
+
+| Concept | Rows | Names out of their box, before and after | Names over each other, before and after | "Preview" off the right end, before and after | A typical row, before and after |
+|---|---|---|---|---|---|
+| word | 2,959 | 769, 0 | 711, 0 | 678, 0 | 49, 49 px |
+| memory fact | 1,082 | 205, 0 | 168, 0 | 223, 0 | 157, 113 px |
+| physics glossary entry | 55 | 36, 0 | 7, 0 | 0, 0 | 77, 93 px |
+
+No set name on the three concepts is wider than its row at that width, so no tag there is taller than one line. The first count on word gave 3 rows with "Preview" off the right end: they had scrolled in between the wrapping and the measure. A second pass, with every row wrapped, gave none.
+
+The look after the merge stays to do, on the real build.
