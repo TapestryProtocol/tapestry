@@ -8,7 +8,8 @@ import Parts from './Parts';
  * `onTakeOut`, a × (CH418's visible text) named by `takeOutLabel`. The list's rows draw one for each direct set of an
  * element; the bar of selected sets draws one for each selected set, its × taking the set out of the selection (CH414).
  * The tag is a box 28 px high with a hairline edge; each control's target is 44 px high, reaching 8 px above and below
- * the box, and the × stands after a hairline line (its mark's edge).
+ * the box, and the × stands after a hairline line (its mark's edge). A name wider than its row wraps, and the box grows
+ * with it (story concept-sets-workspace #6).
  *
  * Story concept-sets-workspace #4 (ADR concept-sets-workspace/0004 Decisions 4 and 8): `hint`, given for a tag whose ×
  * or move a lock or a refusal takes away, is useTagHint's binding with `parts`, CH450's sentences. Its sentences stand
