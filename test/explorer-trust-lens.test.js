@@ -22,6 +22,8 @@
  *   LR13 under only-trusted, Fit all's accessible name counts the concepts shown
  *   LR14 a selected concept that only-trusted hides loses its selection and its preview closes
  *   LR15 a shaded card keeps its selected look beside its band
+ *   LR16 turned on again: a fresh owner read, nothing shaded from the last one meanwhile
+ *   LR17 after a failed read, off and on again says reading, not failed
  */
 
 const path = require('path');
@@ -75,7 +77,9 @@ function useFetch(answer) {
 const okBody = (data) => ({ status: 200, body: { success: true, data } });
 
 async function mountPicture({ ownerAnswer = okBody(owner(true)), scope = 'whole', panels = { opened: [], closed: 0 } } = {}) {
-  const calls = useFetch((url) => (url.includes('pov=owner') ? ownerAnswer : { status: 500, body: { success: false, error: 'unexpected' } }));
+  let ownerReads = 0;
+  const answerOwner = () => { ownerReads += 1; return typeof ownerAnswer === 'function' ? ownerAnswer(ownerReads) : ownerAnswer; };
+  const calls = useFetch((url) => (url.includes('pov=owner') ? answerOwner() : { status: 500, body: { success: false, error: 'unexpected' } }));
   const env = jsxEnv({
     stubs: () => ({
       'pages/explorer/PanelsContext': { usePanels: () => ({ openPreview(x) { panels.opened.push(x); }, closePreview() { panels.closed += 1; } }) },
@@ -257,6 +261,30 @@ test('LR15: a shaded card keeps its selected look beside its band (AC-6)', async
   await click(env, all(cardOf(env.tree, 'trusted concept'), (n) => n.type === 'button')[0]);
   const cls = cardOf(env.tree, 'trusted concept').props.className;
   assert(cls.includes('explorer-picture-node-selected') && cls.includes('explorer-trust-trusted'), `class ${cls}`);
+});
+
+test('LR16: turned on again, the lens reads trust afresh and shows nothing from the last read meanwhile (AC-7)', async () => {
+  const { env, calls } = await mountPicture({ ownerAnswer: (n) => (n === 1 ? okBody(owner(true)) : PENDING) });
+  const toggle = () => btn(env.tree, new RegExp(TRUST_WORDS.toggle));
+  await click(env, toggle());
+  assert(cards(env.tree).some((c) => c.props['data-trust'] === 'trusted'), 'the first read shades the cards');
+  await click(env, toggle());
+  await click(env, toggle());
+  assert(calls.filter((c) => c.includes('pov=owner')).length === 2, `a second owner read: ${show(calls)}`);
+  assert(cards(env.tree).every((c) => c.props['data-trust'] === undefined), 'no card is shaded from the last read while the new one runs');
+  const t = text(lensBox(env.tree));
+  assert(t.includes(TRUST_WORDS.reading) && !Object.values(TRUST_WORDS.band).some((w) => t.includes(w)), `reading again: ${t}`);
+});
+
+test('LR17: after a failed read, turning the lens off and on again says it is reading, not that it failed (AC-7)', async () => {
+  const { env } = await mountPicture({ ownerAnswer: (n) => (n === 1 ? { status: 500, body: { success: false, error: 'no' } } : PENDING) });
+  const toggle = () => btn(env.tree, new RegExp(TRUST_WORDS.toggle));
+  await click(env, toggle());
+  assert(text(lensBox(env.tree)).includes(TRUST_WORDS.failed), 'the first read failed');
+  await click(env, toggle());
+  await click(env, toggle());
+  const t = text(lensBox(env.tree));
+  assert(t.includes(TRUST_WORDS.reading) && !t.includes(TRUST_WORDS.failed), `retrying: ${t}`);
 });
 
 async function run() {
