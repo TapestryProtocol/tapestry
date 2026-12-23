@@ -29,7 +29,8 @@ import { useTrailLinks } from './useTrail';
  * mark (Mark.jsx), its label and, unless it passes, its reason in one line. A failing "This node fits it" folds its
  * check's reasons under "Show details", and "It fits its own JSON Schemas" folds each own check that doesn't pass
  * (Amendment 1, point 5). A row that names fields folds them, one to a line. Every fold is closed at first. rowsOf (src/lib/explorerReduction.js) gives the marks and the words.
- * "Check again" stands under the card, disabled while a read runs. Reading, failure, not found and refusal are as on
+ * "Check again" stands under the card, disabled while a read runs. A browser takes focus from a disabled button, so it is
+ * given back once the answer is in, unless it is somewhere else by then. Reading, failure, not found and refusal are as on
  * the other Advanced tabs.
  *
  * "Its Atoms" (story node-reduction-verdict #2; ADR node-reduction-verdict/0002 Decisions 8 and 9) stands under the
@@ -266,6 +267,14 @@ export default function NodeReductionTab({ nodeKey, title, role = null, onReadSt
   const known = read.value ? read.value.schemas.map((s) => s.concept) : [];
   const making = useCreateAtoms({ nodeKey, name: title, known, onReadStatus, again: read.again, answer: read.value });
   const sending = !!making.card && making.card.phase === 'sending';
+  const againRef = useRef(null);
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (read.state !== IN || !pressed.current) return;
+    pressed.current = false;
+    const at = document.activeElement;
+    if (againRef.current && (!at || at === document.body)) againRef.current.focus();
+  }, [read.state]);
   if (read.state === GONE) return <NoNode tapestryKey={nodeKey} heading={false} />;
   if (read.state === FAILED) return <FailurePanel title={fill(WORDS.X43, { name: FILLS.thisNode })} onTryAgain={read.again} />;
   return (
@@ -279,7 +288,7 @@ export default function NodeReductionTab({ nodeKey, title, role = null, onReadSt
           </Card>
         )}
       <div>
-        <Button variant="secondary" disabled={read.state !== IN || sending} onClick={() => { making.drop(); read.again(); }}>{WORDS.X280}</Button>
+        <Button ref={againRef} variant="secondary" disabled={read.state !== IN || sending} onClick={() => { pressed.current = true; making.drop(); read.again(); }}>{WORDS.X280}</Button>
       </div>
     </div>
   );

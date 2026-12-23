@@ -62,18 +62,18 @@ const cut = (seed, from, type) => { seed.state.rels = seed.state.rels.filter((r)
 const remove = (seed, eid) => { seed.state.nodes = seed.state.nodes.filter((n) => n.eid !== eid); seed.state.rels = seed.state.rels.filter((r) => r.from !== eid && r.to !== eid); };
 const lopIs = (fn) => (seed) => { seed.atomize('lop'); seed.storeSet('lop', (j) => { fn(j.rabbitBreed, j, seed); return j; }); };
 const graphIs = (fn) => (seed) => { seed.atomize('lop'); fn(seed); };
-/** `rungs` pairs of property nodes that no concept holds, one above the other, with the node `id` under the lowest. */
-const ladder = (seed, id, rungs) => {
+/** `rungs` pairs of property nodes that no concept holds, one above the other, with the node `id` under the lowest. More `sides` make more of each pair. */
+const ladder = (seed, id, rungs, sides = ['a', 'b']) => {
   let below = id;
   for (let i = 0; i < rungs; i++) {
     seed.property(`top${i}`, 'x', 'object', []);
-    for (const side of ['a', 'b']) { seed.property(`rung${i}${side}`, 'x', 'object', [`top${i}`]); seed.link(below, 'IS_A_PROPERTY_OF', `rung${i}${side}`); }
+    for (const side of sides) { seed.property(`rung${i}${side}`, 'x', 'object', [`top${i}`]); seed.link(below, 'IS_A_PROPERTY_OF', `rung${i}${side}`); }
     below = `top${i}`;
   }
 };
 /** Gives a node a tapestryKey that sorts before any other's (0), or after (f), and its entry in the store with it. */
-const firstKey = (seed, id, d) => {
-  const key = `${d.repeat(8)}-0000-4000-8000-000000000000`;
+const firstKey = (seed, id, d, n = 0) => {
+  const key = `${d.repeat(8)}-000${n}-4000-8000-000000000000`;
   for (const e of seed.entries) if (e[0] === seed.keys[id]) e[0] = key;
   seed.keys[id] = key;
   seed.nodes[id].props.tapestryKey = key;
@@ -81,6 +81,7 @@ const firstKey = (seed, id, d) => {
 /** breed's JSON Schema, in the store, changed. */
 const schemaIs = (fn, more = {}) => (seed) => { seed.atomize('lop', more.row); seed.storeSet('breed-schema', (j) => { fn(j.jsonSchema, j); return j; }); };
 
+const TEXTS = ['twofold', 'Thumper', 'Clover', 'Hazel'];
 const CASES = {
   none: () => {},
   whole: (seed) => { for (const id of ['lop', 'dutch', 'twofold', 'g-long']) seed.atomize(id); },
@@ -158,8 +159,21 @@ const CASES = {
   ...Object.fromEntries([['ladder', '0'], ['ladderToo', 'f']].map(([name, d]) => [name, (seed) => { ladder(seed, 'rabbitBreed.origin', 10); firstKey(seed, 'primary:rabbitBreed', d); seed.atomize('lop'); }])),
   // Breed's node for name stands for pet's name too, and twofold has no name in pet.
   oneOfItsOwn: (seed) => { seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet'); seed.atomize('twofold'); },
-  // Then pet has a name too, with a node of its own that can stand nowhere else, and the same text.
-  choice: (seed) => { seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet'); seed.edit('twofold', (j) => { j.pet.name = 'twofold'; }); seed.atomize('twofold'); },
+  // Then pet has a name too, with a node of its own that can stand nowhere else, and the same text. The text settles which
+  // of the two Atoms is placed first, so there are several.
+  ...Object.fromEntries(TEXTS.map((text, i) => [`choice${i}`, (seed) => {
+    seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet');
+    seed.edit('twofold', (j) => { j.rabbitBreed.name = text; j.pet.name = text; });
+    seed.atomize('twofold');
+  }])),
+  // Size is an object in breed and a text in pet, and either node can stand in both. The text is edited after.
+  ...Object.fromEntries(TEXTS.map((text, i) => [`mixed${i}`, (seed) => {
+    seed.property('pet.size', 'size', 'string', ['primary:pet', 'primary:rabbitBreed']);
+    seed.link('rabbitBreed.size', 'IS_A_PROPERTY_OF', 'primary:pet');
+    seed.edit('twofold', (j) => { j.rabbitBreed.size = { length: '13 in' }; j.pet.size = text; });
+    seed.atomize('twofold');
+    seed.storeSet('twofold', (j) => { j.pet.size = 'edited'; return j; });
+  }])),
   // Each of the two nodes can stand in both places, and only the values tell. Either Atom is read first.
   ...Object.fromEntries([['either', '0'], ['eitherToo', 'f']].map(([name, d]) => [name, (seed) => {
     seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet');
@@ -168,27 +182,41 @@ const CASES = {
     seed.atomize('twofold');
     firstKey(seed, 'twofold:pet.name', d);
   }])),
+  // The same two nodes, and both names edited after, so no value tells. Breed's JSON Schema allows one of the old names alone.
+  ...Object.fromEntries([['edited', '0'], ['editedToo', 'f']].map(([name, d]) => [name, (seed) => {
+    seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet');
+    seed.link('pet.name', 'IS_A_PROPERTY_OF', 'primary:rabbitBreed');
+    seed.edit('twofold', (j) => { j.pet.name = 'Thumper'; });
+    seed.atomize('twofold');
+    firstKey(seed, 'twofold:pet.name', d);
+    seed.storeSet('twofold', (j) => { j.rabbitBreed.name = 'new'; j.pet.name = 'newer'; return j; });
+    seed.storeSet('breed-schema', (j) => { j.jsonSchema.properties.rabbitBreed.properties.name.enum = ['Thumper', 'new']; return j; });
+  }])),
   // Origin's node belongs to gauge now, a concept lop isn't in.
   elsewhere: graphIs((seed) => seed.moveProperty('rabbitBreed.origin', 'primary:gauge')),
-  // Origin's node is under pairs of nodes alone, with more ways up than any read could follow.
-  endless: graphIs((seed) => { cut(seed, eidOf(seed, 'rabbitBreed.origin'), 'IS_A_PROPERTY_OF'); ladder(seed, 'rabbitBreed.origin', 40); }),
+  // Origin's node is under groups of eight nodes alone, with more ways up than any read could follow.
+  endless: graphIs((seed) => { cut(seed, eidOf(seed, 'rabbitBreed.origin'), 'IS_A_PROPERTY_OF'); ladder(seed, 'rabbitBreed.origin', 16, [...'abcdefgh']); }),
   deepest: (seed) => {
     const at = Array.from({ length: 24 }, (_, i) => `d${i}`);
     at.forEach((name, i) => seed.property(['rabbitBreed', ...at.slice(0, i + 1)].join('.'), name, i === 23 ? 'string' : 'object', [i ? ['rabbitBreed', ...at.slice(0, i)].join('.') : 'primary:rabbitBreed']));
     seed.edit('lop', (j) => { j.rabbitBreed.d0 = at.slice(1).reduceRight((inner, name) => ({ [name]: inner }), 'deep'); });
     seed.atomize('lop');
   },
-  // One property node, x, stands at 256 places of breed's tree, within what the check takes; lop has it at one, which is read first, or last.
+  // One property node, x, stands at 128 places of breed's tree, within what the check takes, though the ways up from it are
+  // thousands of steps: twenty nodes one under another, then seven pairs, each under both nodes of the pair above. Lop has
+  // it at one place, which is read first, or last.
   ...Object.fromEntries([['wide', '0'], ['wideToo', 'f']].map(([name, d]) => [name, (seed) => {
-    let level = ['rabbitBreed'];
-    for (let i = 0; i < 8; i++) {
-      const next = [];
-      for (const up of level) for (const side of ['l', 'r']) { const id = `${up}.${side}`; seed.property(id, side, 'object', [i ? up : 'primary:rabbitBreed']); next.push(id); }
-      level = next;
-    }
-    seed.property(`${level[0]}.x`, 'x', 'string', level);
-    firstKey(seed, level[0], d);
-    seed.edit('lop', (j) => { j.rabbitBreed.l = Array.from({ length: 7 }).reduce((inner) => ({ l: inner }), { x: 'far down' }); });
+    const names = [...Array(20).fill('c'), ...Array(7).fill('l')];
+    let level = ['primary:rabbitBreed'];
+    let its = 'rabbitBreed'; // the word's own way down: a property node's id is its field's path
+    names.forEach((name, i) => {
+      its = `${its}.${name}`;
+      seed.property(its, name, 'object', level);
+      if (name === 'l') { seed.property(`r${i}`, 'r', 'object', level); firstKey(seed, its, d, i % 10); }
+      level = name === 'l' ? [its, `r${i}`] : [its];
+    });
+    seed.property(`${its}.x`, 'x', 'string', level);
+    seed.edit('lop', (j) => { j.rabbitBreed.c = names.slice(1).reduceRight((inner, k) => ({ [k]: inner }), { x: 'far down' }); });
     seed.atomize('lop');
   }])),
   noData: (seed) => seed.storeSet('g-text', (j) => ({ graphContext: j.graphContext })),
@@ -204,7 +232,7 @@ READS.crossed = ['twofold'];
 READS.crossedToo = ['twofold'];
 READS.oneOfTwo = ['twofold'];
 READS.noneAndShared = ['twofold'];
-for (const name of ['oneOfItsOwn', 'choice', 'either', 'eitherToo']) READS[name] = ['twofold'];
+for (const name of ['oneOfItsOwn', 'either', 'eitherToo', 'edited', 'editedToo', ...TEXTS.flatMap((_, i) => [`choice${i}`, `mixed${i}`])]) READS[name] = ['twofold'];
 READS.emptied = ['g-text'];
 READS.noData = ['g-text'];
 READS.none = ['lop', 'burrow', 'loose', 'section-text', ...A.GAUGES.map(([id]) => id)];
@@ -374,15 +402,19 @@ test('RA22 [AC6; Amendment 2, point 1]: when a value\'s node is gone and the wor
   matchIs('emptied/g-text', { differences: [only('gauge.v', null)] });
 });
 
-test('RA23 [AC8; Amendment 2, point 4]: other trees over a property node don\'t hide where the word\'s own concept puts it: with ten pairs of nodes over origin\'s, or 256 places in breed\'s own tree for one node, the word can be reduced and its Atoms match, whichever way is read first', () => {
+test('RA23 [AC8; Amendment 2, point 4]: other trees over a property node don\'t hide where the word\'s own concept puts it: with ten pairs of nodes over origin\'s, or 128 places in breed\'s own tree for one node, the word can be reduced and its Atoms match, whichever way is read first', () => {
   for (const s of ['ladder', 'ladderToo', 'wide', 'wideToo']) {
     assert(ok(`${s}/lop`).data.propertyNodes.outcome === 'passes', `guard: ${s}: every field has a property node; got ${show(ok(`${s}/lop`).data.propertyNodes)}`);
     matchIs(`${s}/lop`, PASSES);
   }
 });
 
-test('RA24 [AC6; Amendment 2, point 4]: an Atom that can stand in several places goes where the word has a field; where another Atom can stand there alone, it leaves that place; and where only the values tell, it goes to its own value, whichever Atom is read first', () => {
-  for (const s of ['oneOfItsOwn', 'choice', 'either', 'eitherToo']) matchIs(`${s}/twofold`, PASSES);
+test('RA24 [AC6; Amendment 2, point 4]: an Atom that can stand in several places goes where the word has a field; where another Atom can stand there alone, it leaves that place; and where only the values tell, it goes to its own value, an object\'s Atom to an object. Where nothing tells, the answer is the same whichever Atom is read first', () => {
+  for (const s of ['oneOfItsOwn', ...TEXTS.map((_, i) => `choice${i}`), 'either', 'eitherToo']) matchIs(`${s}/twofold`, PASSES);
+  TEXTS.forEach((_, i) => matchIs(`mixed${i}/twofold`, { differences: [only('pet.size', null)] }));
+  matchIs('edited/twofold', { differences: [only('pet.name', null), only('rabbitBreed.name', null)] });
+  const [a, b] = ['edited', 'editedToo'].map((s) => { const { match, fits } = atoms(`${s}/twofold`); return { match, fits: fits.outcome, checks: fits.checks.map((c) => [c.concept.name, c.outcome, c.cause]) }; });
+  assert(same(a, b), `the same answer, whichever Atom's key sorts first; got ${show(a)} and ${show(b)}`);
 });
 
 test('RA25 [AC6]: a property node that belongs to another concept now, one lop isn\'t in: its Atom says a field there, which is only in its Atoms', () => {

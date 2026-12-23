@@ -128,18 +128,17 @@ async function placesOf(read, keys, storedOf, concepts) {
   const inOrder = (places) => places.sort((a, b) => byCode(idOf(a), idOf(b)));
   return (key) => {
     if (own.has(key)) return inOrder(own.get(key));
-    const mine = [];
-    const others = [];
+    const places = [];
     const todo = [{ key, names: [], met: [] }];
     for (let steps = 0; todo.length && steps < MAX_PROPERTIES; steps++) {
       const { key: at, names, met } = todo.pop();
       const its = above.get(at);
       if (!its || met.includes(at) || met.length > MAX_DEPTH) continue;
-      if (names.length) for (const h of its.headers) if (sectionOf.get(h)) (concepts.includes(h) ? mine : others).push([sectionOf.get(h), ...names]);
+      if (names.length) for (const h of its.headers) if (sectionOf.get(h)) places.push([sectionOf.get(h), ...names]);
       const field = fieldOf(storedOf(at));
       if (field) for (const up of its.ups) todo.push({ key: up, names: [field.name, ...names], met: [...met, at] });
     }
-    return inOrder(mine.length ? mine : others);
+    return inOrder(places);
   };
 }
 

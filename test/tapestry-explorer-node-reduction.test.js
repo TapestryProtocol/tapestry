@@ -1281,23 +1281,31 @@ test('RP31 [Atoms review round 1]: once Rover\'s Atoms are made, or found there 
   await withPage({ at: AT, answers: { [READ]: ok(A_WITH) } }, async (p) => { assert(p.focused.length === 0, `RP31: no focus moves as the tab opens; got ${show(p.focused.map((x) => flat(text(x))))}`); });
 });
 
-test('RP32 [Atoms review round 2]: after the Atoms are made, focus goes to their heading that once: "Check again" reads again and moves none', async () => {
+test('RP32 [Atoms review round 2]: after the Atoms are made, focus goes to their heading that once: "Check again" reads again and keeps it', async () => {
   await onCard({ answers: { [READ]: [ok(A_PASS), ok(A_WITH), ok(A_WITH)], [CREATE]: [null, null] } }, 'RP32', async (p) => {
     await press(p, buttonsNamed(p.env.tree, T.CH364)[0], `"${T.CH364}"`);
     assert(p.focused.length > 0, 'RP32: guard: focus went to the heading');
     p.focused.length = 0;
     await press(p, buttonsNamed(p.env.tree, T.X280)[0], `"${T.X280}"`);
-    assert(reads(p).length === 3 && p.focused.length === 0, `RP32: a third read, and no focus moves; got ${reads(p).length} reads and ${show(p.focused.map((x) => flat(text(x))))}`);
+    assert(reads(p).length === 3 && p.focused.every((x) => flat(text(x)) === T.X280), `RP32: a third read, and focus goes nowhere but "${T.X280}"; got ${reads(p).length} reads and ${show(p.focused.map((x) => flat(text(x))))}`);
   });
 });
 
-test('RP33 [Atoms review round 2]: "Check again" with the card open closes the card and leaves focus where it was pressed, not on "Create its Atoms…", which the new answer may take away; "Cancel" still gives it back to that button', async () => {
-  await onCard({ answers: { [READ]: [ok(A_PASS), ok(A_WITH)] } }, 'RP33', async (p) => {
-    p.focused.length = 0;
-    await press(p, buttonsNamed(p.env.tree, T.X280)[0], `"${T.X280}"`);
-    assert(!body(p).includes(CARD()) && reads(p).length === 2, 'RP33: guard: the card is closed, and the tab read again');
-    assert(p.focused.length === 0, `RP33: no focus moves (${ATOMS_ADR} Amendment 2, point 9); got ${show(p.focused.map((x) => flat(text(x))))}`);
-  });
+test('RP33 [Atoms review round 2]: "Check again" with the card open closes the card and keeps the focus: a browser takes it from a button that is disabled, so it is given back once the answer is in, unless it is somewhere else by then. It never goes to "Create its Atoms…", which the new answer may take away; "Cancel" does give it back to that button', async () => {
+  for (const elsewhere of [false, true]) {
+    const h = hold();
+    await onCard({ answers: { [READ]: [ok(A_PASS), h] } }, 'RP33', async (p) => {
+      p.focused.length = 0;
+      await press(p, buttonsNamed(p.env.tree, T.X280)[0], `"${T.X280}"`);
+      assert(!body(p).includes(CARD()) && reads(p).length === 2 && p.focused.length === 0, 'RP33: guard: the card is closed, the tab reads again, and no focus moves yet');
+      document.activeElement = elsewhere ? { tagName: 'A' } : document.body;
+      h.release(ok(A_WITH));
+      await calm(p);
+      document.activeElement = null;
+      const on = p.focused.map((x) => flat(text(x)));
+      assert(show(on) === show(elsewhere ? [] : [T.X280]), `RP33: ${elsewhere ? 'focus is on a link by then, and stays' : `focus is on "${T.X280}" again`} (${ATOMS_ADR} Amendment 2, point 9); got ${show(on)}`);
+    });
+  }
   await onCard({}, 'RP33', async (p) => {
     p.focused.length = 0;
     await press(p, buttonsNamed(p.env.tree, W().CH27)[0], `"${W().CH27}"`);

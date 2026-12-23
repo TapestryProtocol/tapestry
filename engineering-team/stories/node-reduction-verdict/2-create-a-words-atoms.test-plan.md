@@ -123,10 +123,12 @@ Each finding of the second review got its test before its fix (ADR Amendment 2):
 | 4, several places for one Atom | RA24 |
 | 5, values in two more lists | AW21 |
 | 6, "New element" | AW20, NE1b |
-| 7, "Check again" with the card open | RP33 |
+| 7, "Check again" with the card open | RP32, RP33 |
 | 8, `graph adopt` | none: a sentence in the ADR |
 | 9, texts that lag | AW22, RX1, RX2 |
 | 10, a set linked before the story | AK15 |
+
+Then each new rule was broken once in a copy, to see that a test notices. Four weren't noticed, so RA24 and RA26 got more scenes: which of two Atoms is placed first, one that gives up its place, an object's Atom beside a text's, and a node with more ways up than a read may follow. One branch could never matter, and is gone. The check for a circle among a concept's own property nodes is the only one left that no test notices: without it the answer is the same, and takes longer. RP33 also got stricter: in a browser "Check again" lost the focus, since the button is disabled while the read runs, and the test's page doesn't take it away.
 
 ## Test infrastructure
 
@@ -214,6 +216,8 @@ one red test each: sets-change ST1c, new-element NE1b, node-reduction RP33
 RA25, RA26 and RP32 pass already: they hold rules that were there and that no test noticed.
 
 Green on 2026-12-22 over commit `1fee1b2e1`, staging merged in: 403 suites, each alone through the safe wrapper, 6,234 tests passed. They are every suite the change affects, those that read a changed file among them. Two needed more than one run. `loops-sweep` failed on SW24, which found that `list-set-links` now walks up the class thread: it is registered there now, with a case of its own, SW46. `mcp-server` needed its client's packages, which this worktree hasn't installed. `relationship-primitives` skips its live probe, which the wrapper refuses.
+
+Green on 2026-12-22 and 23, with round 2's fixes: 415 suites, 6,535 tests passed, among them the CLI's and the MCP server's. The 19 suites that touch what changed after that ran again, and passed. Two random checkers read the Atoms of about 490,000 changed words back, and found no false "matches", no Atom at a wrong place, and no answer that hung on a key.
 
 A throwaway random check ran the check, the plan and the read-back over a million small graphs of two to four concepts, some with one key, and words of one to three of them. In about 620,000 the check found a property node for every field, and in each of those the Atoms said the word's own data. With either rule of Amendment 1, points 1 and 2, switched off, it found words that don't match.
 

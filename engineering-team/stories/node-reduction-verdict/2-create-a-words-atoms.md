@@ -118,6 +118,7 @@ On 2026-12-22, on a scratch instance of this branch, since taken down:
 - **Firmware:** `lifecycle seed-firmware` and a full install with `undoFirmwareEdits` both left every Atom, value node and relationship as it was.
 - **By eye:** the section, the card and the toast in light and in dark, at 760 px, and the section and card at 1,280 px in light; a word edited since; an Atom's page; the Elements tabs of both concepts; and a refused delete.
 - **After staging was merged in** (`d8410b4d1`; one conflict, in `SetsList.jsx`): the UI built, 390 suites passed one by one, the check on a fresh scratch instance passed again, and the Sets tab was looked at for an ordinary concept and for *tapestry value*. The full `npm test` wasn't run, since this Mac's local instance holds live agent memory; CI runs it on the pull request.
+- **With the second review's fixes,** on 2026-12-23, on a fresh scratch instance: the first two checks passed again. A null where a value's node is gone differs. With *atom* or *tapestry value* under *word*, nothing is made, and the answer says why. A set linked under *tapestry value* before takes no node until `unlink-set` frees it. With ten pairs of property nodes over one, a word got its Atoms in 141 ms. In a browser, *tapestry value* offered neither "New set" nor "New element", with its links read held back too, and "Check again" kept the focus. That last look found the focus lost, since fixed.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md`, with Amendments 1 and 2
