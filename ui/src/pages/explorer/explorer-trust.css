@@ -7,7 +7,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  margin-bottom: var(--space-3);
+  /* Lines up with the picture card's filter row above it. */
+  padding: 0 var(--space-4) var(--space-4);
 }
 .explorer .explorer-trust-controls {
   display: flex;
@@ -59,4 +60,10 @@
 }
 .explorer .explorer-picture-node[data-trust='unknown'] {
   border-left-style: dashed;
+}
+
+/* Fit all: a mark in the default look takes its band; matched and selected marks keep their own looks. */
+.explorer .explorer-picture-fit-svg g[data-trust] .explorer-picture-fit-default {
+  fill: var(--trust-ground);
+  stroke: var(--trust-edge);
 }

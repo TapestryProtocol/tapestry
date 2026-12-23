@@ -263,6 +263,7 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = 
           fit={fit}
           zoom={zoom}
           onZoomStep={handleZoomStep}
+          trust={lens.on ? lens.verdicts.byKey : null}
         />
       )}
     </PictureCard>
