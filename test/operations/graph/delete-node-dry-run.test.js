@@ -267,8 +267,8 @@ test('DR10: the declaration takes dryRun, names its outcomes and reasons, and dr
   assert(show(schema.properties.outcome.enum) === show(['deleted', 'already-gone', 'would-delete', 'blocked']), `outcome's four (ADR Decision 5); got ${show(schema.properties.outcome.enum)}`);
   assert(schema.required.includes('reasons') && schema.properties.reasons.type === 'array', `reasons, required, an array; got ${show(schema.properties.reasons)}`);
   const reason = schema.properties.reasons.items;
-  assert(show([...reason.required].sort()) === show(['clearedByWithLinks', 'code', 'count', 'kind', 'message', 'nodes']) && show(reason.properties.code.enum) === show(['holds-elements']) && show(reason.properties.kind.enum) === show(['elements-through']),
-    `a reason has delete-set's fields, code holds-elements and kind elements-through (ADR Decision 3); got ${show(reason)}`);
+  assert(show([...reason.required].sort()) === show(['clearedByWithLinks', 'code', 'count', 'kind', 'message', 'nodes']) && show([...reason.properties.code.enum].sort()) === show(['has-atoms', 'holds-elements']) && show([...reason.properties.kind.enum].sort()) === show(['atoms', 'elements-through']),
+    `a reason has delete-set's fields, code holds-elements and kind elements-through (ADR Decision 3), or has-atoms and atoms (ADR node-reduction-verdict/0002 Decision 5); got ${show(reason)}`);
   assert(/dryRun: true/.test(decl.description) && /would-delete/.test(decl.description) && /blocked/.test(decl.description), `the description says to run the dry run first; got ${show(decl.description).slice(0, 300)}`);
   const x = (await dry()).a.req('in-type');
   assert(x.status === 400 && x.body.code === 'invalid-input' && /dryRun/.test(err(x.body)), `dryRun "yes" is refused invalid-input, naming dryRun; got ${x.status} ${show(x.body).slice(0, 300)}`);

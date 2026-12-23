@@ -22,11 +22,12 @@ import { useTrailLinks } from './useTrail';
  *
  *   AdvancedShell   the head, a word's tab row, then "Neo4j properties", "Stored JSON" or "Node reduction"
  *   AdvancedHead    the node's own kind line, its title with "Back to {name}" (X197) beside it, X84 where its page
- *                   shows it, and X196
+ *                   shows it, and X196, or X301 on "Node reduction", which changes the graph
  *   AdvancedTabs    a word's tabs (L4): "Neo4j properties", "Stored JSON" and "Node reduction" as links with aria-current
  *                   on the active tab
  *   NodeReductionTab  "Node reduction", a word's readiness checklist from graph check-reduction-readiness (story
- *                   node-reduction #1; ADR node-reduction/0001 Decision 6), in NodeReductionTab.jsx
+ *                   node-reduction #1; ADR node-reduction/0001 Decision 6), in NodeReductionTab.jsx; `role`, the
+ *                   reader's, says whether it offers to create the word's Atoms (story node-reduction-verdict #2)
  *   NodeProperties  reads graph describe-properties: the field list (tapestryKey, the short address, Labels, "Author
  *                   on record", "Tag nodes · {n}"), then the raw properties and "Neo4j id"
  */
@@ -34,21 +35,21 @@ import { useTrailLinks } from './useTrail';
 const PROPERTIES = '/api/tapestry/graph/describe-properties';
 const GONE = 'gone';
 
-export function AdvancedShell({ nodeKey, kind, title, caption, word, tab, from, onReadStatus }) {
+export function AdvancedShell({ nodeKey, kind, title, caption, word, tab, from, onReadStatus, role = null }) {
   // Only a word has the tab row, so any other node opens "Neo4j properties" whatever the address names.
   const activeTab = word && (tab === 'stored' || tab === 'reduction') ? tab : 'properties';
   return (
     <>
-      <AdvancedHead nodeKey={nodeKey} kind={kind} title={title} caption={caption} from={from} />
+      <AdvancedHead nodeKey={nodeKey} kind={kind} title={title} caption={caption} from={from} tab={activeTab} />
       {word && <AdvancedTabs nodeKey={nodeKey} title={title} active={activeTab} from={from} />}
       {activeTab === 'stored' && <StoredJsonTab nodeKey={nodeKey} title={title} onReadStatus={onReadStatus} />}
-      {activeTab === 'reduction' && <NodeReductionTab nodeKey={nodeKey} title={title} onReadStatus={onReadStatus} />}
+      {activeTab === 'reduction' && <NodeReductionTab nodeKey={nodeKey} title={title} role={role} onReadStatus={onReadStatus} />}
       {activeTab === 'properties' && <NodeProperties nodeKey={nodeKey} onReadStatus={onReadStatus} />}
     </>
   );
 }
 
-export function AdvancedHead({ nodeKey, kind, title, caption, from }) {
+export function AdvancedHead({ nodeKey, kind, title, caption, from, tab = 'properties' }) {
   const { nodeTab } = useTrailLinks();
   return (
     <div className="explorer-head">
@@ -58,7 +59,7 @@ export function AdvancedHead({ nodeKey, kind, title, caption, from }) {
         <Link to={nodeTab('overview', nodeKey, from)} className="explorer-text-control body-small">{fill(WORDS.X197, { name: title })}</Link>
       </div>
       {caption && <p className="caption">{WORDS.X84}</p>}
-      <p className="body-small explorer-sentence">{WORDS.X196}</p>
+      <p className="body-small explorer-sentence">{tab === 'reduction' ? WORDS.X301 : WORDS.X196}</p>
     </div>
   );
 }

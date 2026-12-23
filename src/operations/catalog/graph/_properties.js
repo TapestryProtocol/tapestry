@@ -825,6 +825,14 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
 
   // What the write takes out, makes and rewrites.
   const removedRecs = [...t0.recs.values()].filter((r) => r.ref !== t0.root && !t2.recs.has(r.ref));
+  // has-atoms: a property node with Atoms of its own stays (ADR node-reduction-verdict/0002 Decision 5). _atoms.js reads
+  // this file as it loads, so it is asked for here.
+  const Atoms = require('./_atoms');
+  const [held] = await Atoms.atomized(read, removedRecs.map((r) => r.key).filter(Boolean));
+  if (held) {
+    const rec = removedRecs.find((r) => r.key === held.tapestryKey);
+    throw refusal(Atoms.HAS_ATOMS.code, `${Atoms.sayAtoms(`${labelOfRec(rec)}, a property node of ${conceptLabel(h)},`)}. Nothing changed.`, { node: { tapestryKey: rec.key, name: rec.field, author: rec.facts.author } });
+  }
   const kept = [t2.recs.get(t2.root), ...below(t2)];
   const newRecs = kept.filter((r) => !r.existing);
   const want = new Map(kept.map((r) => [r.ref, jsonFor(t2, r)]));
@@ -992,7 +1000,7 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
   }
   const pairs = await F.conceptsOfNodes(read, [...afterByKey.keys()]);
   const headers = pairs.length ? await K.headersByKey(read, [...new Set(pairs.map((x) => x.concept))]) : [];
-  const reserved = new Set(headers.filter((x) => EL.RESERVED_KEYS.includes(x.oKey)).map((x) => x.key));
+  const reserved = new Set(headers.filter((x) => EL.uncounted(x)).map((x) => x.key));
   const judged = pairs.filter((x) => !reserved.has(x.concept));
   const { findRule } = require('../../rules');
   const rule = findRule('element-fits-schema');

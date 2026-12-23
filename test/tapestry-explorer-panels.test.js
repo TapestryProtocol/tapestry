@@ -246,13 +246,17 @@ function buildFixture() {
   const changeNode = key(61);
   const personNode = key(62);
   const placeholderNode = key(63);
+  const atomNode = key(64);
+  const atoms = key(13);
+  const values = key(14);
+  const burrow = key(22);
   const personPubkey = 'aa'.repeat(32);
 
   const longTagValue = 'v'.repeat(340);
 
   return {
     dog, breed, noSup, rover, spot, dogSchema, dogSup, setWork, propBreed,
-    tagNode, changeNode, personNode, placeholderNode, personPubkey, longTagValue,
+    tagNode, changeNode, personNode, placeholderNode, personPubkey, longTagValue, atomNode, atoms, values, burrow,
     concepts: {
       [dog]: {
         tapestryKey: dog, name: 'dog', names: { singular: 'dog', plural: 'dogs' },
@@ -272,8 +276,20 @@ function buildFixture() {
         counts: { elements: 0, sets: 0, properties: 0, leftOut: 0 },
         placement: { kind: 'no-superset' },
       },
+      // Story node-reduction-verdict #2 (LP-U1b, LP-U5c): atom, whose element is an Atom, and tapestry value, whose
+      // elements are a word and a value node. Neither has a JSON Schema.
+      ...Object.fromEntries([[atoms, 'atom'], [values, 'tapestry value']].map(([k, name]) => [k, {
+        tapestryKey: k, name, names: { singular: name, plural: `${name}s` }, description: '', hasSuperset: true,
+        counts: { elements: k === atoms ? 1 : 2, sets: 1, properties: 0, leftOut: 0 },
+        placement: { kind: 'no-superset' },
+      }])),
     },
     elements: {
+      [atoms]: [{ tapestryKey: atomNode, name: null, address: null, sets: [{ tapestryKey: key(41), name: 'superset for atoms' }] }],
+      [values]: [
+        { tapestryKey: burrow, name: 'burrow', address: null, sets: [{ tapestryKey: key(42), name: 'superset for tapestry values' }] },
+        { tapestryKey: 'Holland Lop', name: null, address: null, sets: [{ tapestryKey: key(42), name: 'superset for tapestry values' }] },
+      ],
       [dog]: [
         { tapestryKey: rover, name: 'Rover', sets: [{ tapestryKey: setWork, name: 'working dogs' }] },
         { tapestryKey: spot, name: 'Spot', sets: [{ tapestryKey: setWork, name: 'working dogs' }] },
@@ -323,6 +339,7 @@ function buildFixture() {
         tapestryKey: personNode, kind: 'person-node', node: { tapestryKey: personNode, name: 'person' },
         person: { pubkey: personPubkey },
       },
+      [atomNode]: { tapestryKey: atomNode, kind: 'atom', node: { tapestryKey: atomNode, name: null }, workedOutName: null },
       [placeholderNode]: {
         tapestryKey: placeholderNode, kind: 'placeholder', node: { tapestryKey: placeholderNode, name: 'placeholder for x' },
         placeholder: { standsFor: 'concept:unknown' },
@@ -333,6 +350,8 @@ function buildFixture() {
       { tapestryKey: changeNode, name: 'create_node · 12 Dec 2026', workedOutName: 'create_node · 12 Dec 2026', kind: 'change-entry', labels: ['Change'], concepts: [] },
       { tapestryKey: personNode, name: null, workedOutName: 'person', kind: 'person-node', labels: ['NostrUser'], concepts: [] },
       { tapestryKey: placeholderNode, name: 'placeholder for x', workedOutName: 'placeholder for x', kind: 'placeholder', labels: ['TapestryNode'], concepts: [] },
+      // Story node-reduction-verdict #2 (LP-U5b).
+      { tapestryKey: atomNode, name: null, workedOutName: null, kind: 'atom', labels: ['Atom', 'TapestryNode'], concepts: [] },
     ],
   };
 }
@@ -390,6 +409,10 @@ async function openApp(initialUrl, { windowWidth = 1280, holdEndpoint = null, fa
     if (u.pathname === '/api/tapestry/graph/list-elements') {
       return jsonResp(200, { success: true, data: { elements: fix.elements[cKey] || [], total: (fix.elements[cKey] || []).length, cursor: null } });
     }
+    if (u.pathname === '/api/tapestry/graph/check-elements' && cKey !== fix.dog) {
+      const keys = u.searchParams.getAll('nodes');
+      return jsonResp(200, { success: true, data: { concept: cKey, schemas: [], elements: keys.map((node) => ({ node, element: true, built: true, json: 'present', checks: [] })) } });
+    }
     if (u.pathname === '/api/tapestry/graph/check-elements') {
       const checks = (fix.elements[cKey] || []).map((e) => fix.checks[e.tapestryKey]);
       return jsonResp(200, { success: true, data: { schemas: [{ tapestryKey: fix.dogSchema, concept: fix.dog, name: 'JSON schema for dogs' }], elements: checks } });
@@ -397,6 +420,9 @@ async function openApp(initialUrl, { windowWidth = 1280, holdEndpoint = null, fa
     if (u.pathname === '/api/tapestry/graph/check-node') {
       const entry = fix.checks[nKey];
       return jsonResp(200, { success: true, data: { built: true, json: 'present', checks: entry ? entry.checks : [] } });
+    }
+    if (u.pathname === '/api/tapestry/graph/list-validation-nodes' && nKey === fix.atomNode) {
+      return jsonResp(200, { success: true, data: { node: { tapestryKey: nKey, name: null }, isWord: false, concepts: [{ tapestryKey: fix.atoms, name: 'atom' }], validationNodes: [], place: null, relationshipRecord: false, tapestry: false } });
     }
     if (u.pathname === '/api/tapestry/graph/list-validation-nodes') {
       return jsonResp(200, {
@@ -536,6 +562,34 @@ test('LP-U1: Opening Rover from Elements (Fails) opens ListPanel with head "dog 
   }
 });
 
+test('LP-U1b [node-reduction-verdict #2, AC10]: in the list at the side a value node shows its value as its name, in plain text that opens nothing, whether the list came from the Elements tab or was read again for a shared address; burrow, a word and a value, is a row of it', async () => {
+  const fix = buildFixture();
+  const judge = (app, how) => {
+    const aside = all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-list-panel'))[0];
+    assert(aside && text(aside).includes('burrow') && text(aside).includes(word('X20', 0)), `guard (${how}): the list shows at the side, burrow the current row`);
+    assert(text(aside).includes('Holland Lop'), `${how}: the value stands as its name (ADR node-reduction-verdict/0002 Decision 8); got ${show(text(aside))}`);
+    assert(!all(aside, (n) => (n.type === 'a' || n.type === 'button') && text(n).includes('Holland Lop')).length, `${how}: and opens nothing, neither a link nor a button`);
+  };
+  const app = await openApp(`/explorer/concept/${fix.values}/elements`);
+  try {
+    const burrow = all(app.env.tree, (n) => n.type === 'a' && text(n).trim() === 'burrow')[0];
+    assert(burrow, 'guard: burrow is a link in the Elements table');
+    await press(app.env, burrow);
+    judge(app, 'from the tab');
+  } finally {
+    app.cleanup();
+  }
+  const shared = await openApp(`/explorer/node/${fix.burrow}?from=${fix.values}&route=concepts.c-${fix.values}.elements`);
+  try {
+    const showBtn = buttons(shared.env.tree).find((b) => text(b).trim() === word('X16', 0));
+    assert(showBtn, 'guard: a shared address offers "Show list"');
+    await press(shared.env, showBtn);
+    judge(shared, 'shared address');
+  } finally {
+    shared.cleanup();
+  }
+});
+
 test('LP-U2: ListPanel filter (X193 + Clear the filter), 25-row paging (X192), Show/Hide list, and shared link behavior', async () => {
   const fix = buildFixture();
   // The Sets table's own address: the bare Sets path opens the Tree view (ADR concept-sets-workspace/0003 Decisions 1 and 2).
@@ -641,6 +695,35 @@ test('LP-U5: Non-word node previews (tag 300-char value, change entry, person 8-
     await press(app.env, prevPerson);
     const personTxt = text(all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-preview-panel'))[0]);
     assert(personTxt.includes('aaaaaaaa…') && personTxt.includes(word('X166', 0)), `person preview cuts pubkey to 8 chars: ${show(personTxt)}`);
+  } finally {
+    app.cleanup();
+  }
+});
+
+test('LP-U5b [node-reduction-verdict #2, AC10]: previewing an Atom reads it as a node that is not a word: K28 over it and NW9 in it, from describe-non-word, and none of a word\'s reads', async () => {
+  const app = await openApp('/explorer/nodes');
+  try {
+    const prevAtom = buttons(app.env.tree).find((b) => b.props['aria-label'] === `Preview ${word('X84', 0)}`);
+    assert(prevAtom, 'the Atom\'s row has a Preview');
+    await press(app.env, prevAtom);
+    const said = text(all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-preview-panel'))[0]);
+    assert(said.includes('Node · an Atom, which is not a word') && said.includes('It is an Atom, which holds one field of a word.'), `K28 and NW9 (ADR node-reduction-verdict/0002 Decision 9); got ${show(said)}`);
+  } finally {
+    app.cleanup();
+  }
+});
+
+test('LP-U5c [node-reduction-verdict #2, AC10]: previewed from the Elements tab of atom, whose rows give no kind, an Atom is still said to be a node that is not a word: K28 and NW9, never the kind line of a word', async () => {
+  const fix = buildFixture();
+  const app = await openApp(`/explorer/concept/${fix.atoms}/elements`);
+  try {
+    const prevAtom = buttons(app.env.tree).find((b) => b.props['aria-label'] === `Preview ${word('X84', 0)}`);
+    assert(prevAtom, 'guard: the Atom\'s row has a Preview');
+    await press(app.env, prevAtom);
+    const panel = all(app.env.tree, (n) => (n.props?.className || '').includes('explorer-preview-panel'))[0];
+    const said = text(panel);
+    assert(said.includes('Node · an Atom, which is not a word') && said.includes('It is an Atom, which holds one field of a word.'), `K28 and NW9 (story AC10: an Atom is never shown as a word); got ${show(said)}`);
+    assert(!all(panel, (n) => typeof n.type === 'string' && text(n).trim() === word('X169', 0)).length, `no kind line reads "${word('X169', 0)}"`);
   } finally {
     app.cleanup();
   }

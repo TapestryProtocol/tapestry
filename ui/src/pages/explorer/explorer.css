@@ -2579,6 +2579,23 @@
   grid-column: 2;
   margin: 0;
 }
+/* Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 8): the card "Create its Atoms…" opens, with
+   the confirm card's list and actions. */
+.explorer .explorer-reduction-create {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: var(--container-prose);
+  padding: var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+}
+.explorer .explorer-reduction-create p {
+  margin: 0;
+}
+.explorer .explorer-reduction-create-title {
+  font-weight: var(--font-weight-semibold);
+}
 .explorer .explorer-reduction-entries {
   gap: 0;
 }

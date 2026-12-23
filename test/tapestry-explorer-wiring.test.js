@@ -243,6 +243,9 @@ const ADDRESSES = [
   // Story node-reduction #1 (ADR node-reduction/0001 Decision 6): Advanced, "Node reduction". NodeReductionTab.jsx reads
   // check-reduction-readiness on opening and on "Check again".
   '/api/tapestry/graph/check-reduction-readiness',
+  // Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 8): the tab's "Create its Atoms…", its dry run and
+  // the change, both through useChange.js (WRITER).
+  '/api/tapestry/graph/create-atoms',
   // Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004 §§ 3a and 4a): a word's page reads
   // lifecycle firmware-edits for the owner (GET, ?node=<key>), and "Restore firmware's version" sends seed-firmware
   // through useChange.js (WRITER), which alone POSTs.

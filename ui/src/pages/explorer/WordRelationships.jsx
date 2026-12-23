@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
-import { isNonWordKind } from '@tapestry/explorerNonWord';
+import { isNonWordKind, opensNothing } from '@tapestry/explorerNonWord';
 import { NonWordRelationships } from './NonWordPage';
 import {
   kindLabel,
@@ -42,11 +42,17 @@ import { useToast } from './ToastContext';
  * muted, and the row's controls are aria-disabled; a refused removal stands at the top of the row's card, titled CH94.
  * "Move" opens the row's move card in a row of its own under it. After a change the tables read again, the toast
  * says what changed, and focus goes to CH8 after an add and to the head row after a remove or a move.
+ *
+ * A value node whose value is no UUID has no page, and nor has a relationship to it (story node-reduction-verdict #2; ADR
+ * node-reduction-verdict/0002 Decision 8): the value and the type stand as plain text, with no "Preview". An Atom's
+ * page has this tab as a node outside every concept does, reading alone.
  */
 
 const LIST = '/api/tapestry/graph/list-node-relationships';
 const REMOVE = '/api/tapestry/graph/remove-relationship';
 const BATCH = '/api/tapestry/graph/batch';
+// The kinds of node that is no word whose tab lists every relationship; the others read one type (relationshipQuery).
+const LISTS_EVERY = ['outside', 'atom', 'tapestry-value'];
 const keyOf = (row) => `${row.type}:${row.from}:${row.to}`;
 const endsText = (e) => `${e.from} ${e.type} ${e.to}`;
 const countText = (n) => Number(n || 0).toLocaleString('en-US');
@@ -82,7 +88,7 @@ function GoToPage({ pages, onPage, disabled }) {
 function OtherNodeCell({ node, link }) {
   const { text, workedOut } = neighborName(node);
   const label = text !== null ? text : <span className="caption">{WORDS.X84}</span>;
-  const content = node && (node.isWord || isNonWordKind(node.kind))
+  const content = node && (node.isWord || isNonWordKind(node.kind)) && !opensNothing(node)
     ? <Link {...link({ node: node.tapestryKey }, { name: text })} className="explorer-link">{label}</Link>
     : label;
   return (
@@ -127,23 +133,26 @@ function DirectionCard({ direction, title, bucket, view, reading, asked, onPage,
                 // A row's key is its relationship and, for a second one of the same type and ends, its count among
                 // them, not its place: a row that goes from above keeps an open move card's state (review 1, NB6).
                 const id = `${row.type}-${row.from}-${row.to}`;
+                const opens = !opensNothing(row.node);
                 const nth = (seen.get(id) || 0) + 1;
                 seen.set(id, nth);
                 return (
                   <Fragment key={`${id}-${nth}`}>
                     <tr className={selected ? 'explorer-row-selected' : undefined}>
-                    <th scope="row" className="body-small"><Link {...link({ relationship: { type: row.type, from: row.from, to: row.to } }, { table: 'relationships' })} className="explorer-link mono">{row.type}</Link></th>
+                    <th scope="row" className="body-small">{opens ? <Link {...link({ relationship: { type: row.type, from: row.from, to: row.to } }, { table: 'relationships' })} className="explorer-link mono">{row.type}</Link> : <span className="mono">{row.type}</span>}</th>
                     <td className="body-small"><OtherNodeCell node={row.node} link={link} /></td>
                     <td className="body-small">{kindLabel(row.node && row.node.kind, WORDS)}</td>
                     <td className="body-small explorer-cell-control explorer-cell-preview">
-                      <button
-                        type="button"
-                        className="explorer-text-control body-small"
-                        aria-label={fill(WORDS.AN1, { name: row.type })}
-                        onClick={() => openPreview({ kind: 'relationship', relationship: { type: row.type, from: row.from, to: row.to }, name: row.type })}
-                      >
-                        {WORDS.X69}
-                      </button>
+                      {opens ? (
+                        <button
+                          type="button"
+                          className="explorer-text-control body-small"
+                          aria-label={fill(WORDS.AN1, { name: row.type })}
+                          onClick={() => openPreview({ kind: 'relationship', relationship: { type: row.type, from: row.from, to: row.to }, name: row.type })}
+                        >
+                          {WORDS.X69}
+                        </button>
+                      ) : null}
                     </td>
                     {change ? <td className="body-small explorer-cell-control explorer-rel-controls">{change.controls(row)}</td> : null}
                   </tr>
@@ -197,7 +206,7 @@ function DirectionCard({ direction, title, bucket, view, reading, asked, onPage,
 
 export default function WordRelationships() {
   const ctx = useOutletContext();
-  if (ctx.nonWord && ctx.nonWord.kind !== 'outside') return <NonWordRelationships />;
+  if (ctx.nonWord && !LISTS_EVERY.includes(ctx.nonWord.kind)) return <NonWordRelationships />;
   return <WordRelationshipsView change={!ctx.nonWord && canChange('owner-and-admins', ctx.role)} />;
 }
 

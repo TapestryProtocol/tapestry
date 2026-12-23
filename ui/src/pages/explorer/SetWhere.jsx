@@ -16,7 +16,8 @@ import { useTrailLinks } from './useTrail';
  * tapestry-explorer-change/0009 Decision 4). Its title, an h3, takes focus when it opens. One line for each set the
  * row's set sits in directly, its name a link, ending with "Take {name} out of {parent}" (CH113) where the facts allow
  * it (`outOf`, less the links the operation has refused as firmware's or a peer's, `refused`); then "Put {name} in
- * another set" (CH114), the set chooser less the set itself and the sets it sits in.
+ * another set" (CH114), the set chooser less the set itself and the sets it sits in, unless the set takes no link
+ * (`canPut`; ADR node-reduction-verdict/0002 Amendment 1, point 4).
  *
  * Each sends at once, asking nothing: CH113 unlink-set { set, parent }, a choice link-set { set, parent }. While one
  * goes every control of the card is aria-disabled, keeping focus, and a press sends nothing. Linked, CH115; taken out,
@@ -35,7 +36,7 @@ const UNLINK = '/api/tapestry/graph/unlink-set';
 const cut8 = (s) => `${String(s || '').slice(0, 8)}…`;
 
 export default function SetWhere({
-  row, name, outOf, refused, choices, childCount, concept, conceptName, colSpan, deleteShown,
+  row, name, outOf, refused, canPut, choices, childCount, concept, conceptName, colSpan, deleteShown,
   onChanged, onLeft, onRefusedLink, onDelete, onReadStatus,
 }) {
   const linkSet = useChange(LINK);
@@ -96,7 +97,7 @@ export default function SetWhere({
   }
   const retry = () => { if (last.current) send(last.current.kind, last.current.parent); };
 
-  const put = (
+  const put = canPut && (
     <SetChooser
       label={fill(WORDS.CH114, { name })}
       choices={choices.filter((c) => c.tapestryKey !== row.tapestryKey && !holders.some((h) => h.tapestryKey === c.tapestryKey))}

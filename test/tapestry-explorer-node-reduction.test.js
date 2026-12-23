@@ -19,6 +19,13 @@
  *          Amendment 1)
  *   Plan:  engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.test-plan.md (RP6, RP7, RP16-RP19)
  *
+ * Story node-reduction-verdict #2 adds a sixth row to that group and the section "Its Atoms", with the button that makes
+ * them, the tab's first change to the graph:
+ *
+ *   Story: engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.md
+ *   ADR:   engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md (Decisions 4, 8 and 9)
+ *   Plan:  engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.test-plan.md (RP17, RP20 to RP29)
+ *
  * Stack-free. The harness (router, window, fetch) is test/tapestry-explorer-advanced.test.js's. Words already in the
  * words file come from product-team/guides/tapestry-explorer-design-words.md; the new ones, X270 to X282, from ADR
  * Decision 7's table, which test/tapestry-explorer-reduction-lib.test.js RX1 holds the guide and the words file to, so
@@ -50,12 +57,29 @@
  *        too, closed at first; open, each own check that doesn't pass, with its link, its concept and its sentence
  *
  *   RP16 [verdict AC1] the answer comes first: its sentence with its mark, above the first row, for each outcome
- *   RP17 [verdict AC2, AC5] under the first row the heading "This node's data" and its five rows, with their marks and
- *        reasons, above the JSON Schemas; with no Tapestry JSON, rows 2 to 4 name the first row
+ *   RP17 [verdict AC2, AC5] under the first row the heading "This node's data" and its six rows, with their marks and
+ *        reasons, above the JSON Schemas; with no Tapestry JSON, rows 2 to 5 name the first row
  *   RP18 [verdict AC2, AC4, AC5] "Show details" on a data row and on row 6, closed at first; open, one line a field
  *   RP19 [verdict AC5] "Check again" brings the new answer, data rows and property tree rows
  *
- * EXPECTED NOW for story node-reduction-verdict #1 (pre-implementation): RP6, RP7 and RP16 to RP19 FAIL, since the tab
+ *   RP20 [Atoms AC1, AC5] a word that can be reduced and has none: "Its Atoms", "It has no Atoms yet." and the button; no
+ *        button for a reader who may not change the graph, no section for a word that can't be reduced and has none
+ *   RP21 [Atoms AC5] a word with Atoms: how many, and the two results, passing, with no button; an answer from before the
+ *        Atoms leaves the section out
+ *   RP22 [Atoms AC6] results that don't pass: how many fields differ, each field in its words, Atoms with no field, and
+ *        how many JSON Schemas the rebuilt JSON fails; the section stays though the word can't be reduced now
+ *   RP23 [Atoms AC1] the button asks first: one dry run, then a card with its counts and what can't be undone; no change
+ *   RP24 [Atoms AC1] "Cancel" closes the card and sends nothing
+ *   RP25 [Atoms AC1, AC5] "Create its Atoms" sends one change, says so in a toast, and the tab reads again
+ *   RP26 [Atoms AC7] Atoms made elsewhere meanwhile: no second change, no toast, and the tab reads again
+ *   RP27 [Atoms AC8, AC11] refused, from the dry run or the change: a panel with why, in the tab's words; no toast
+ *   RP28 [Atoms AC1] no answer: "Try again" sends the same call; a 401 goes to the gate
+ *   RP29 [Atoms AC10] an Atom's Advanced has no "Node reduction" and sends no checklist read
+ *
+ * EXPECTED before story node-reduction-verdict #2 is built: RP17 to RP28 FAIL, since the tab draws five data rows
+ * and no section. RP29 fails since an Atom is a word to the page.
+ *
+ * EXPECTED before story node-reduction-verdict #1 (pre-implementation): RP6, RP7 and RP16 to RP19 FAIL, since the tab
  * draws no answer and no data rows, and still draws rows 5 and 6 as placeholders. The rest pass: step 1's rows keep
  * their words and results (AC5).
  *
@@ -78,6 +102,7 @@ const HOST = 'home.tapestry.example';
 const ORIGIN = `https://${HOST}`;
 const ASSISTANT = 'a7173e2c'.repeat(8);
 const READ = 'check-reduction-readiness';
+const CREATE = 'create-atoms';
 /** The placeholder tab's sentence, X269 until this story retired it (ADR Decision 7). */
 const PLACEHOLDER = 'Node reduction is not built yet. This tab is a placeholder.';
 
@@ -127,13 +152,31 @@ const VERDICT_ADR = 'ADR node-reduction-verdict/0001';
 Object.assign(T, {
   X283: ['This node can be reduced.', "This node can't be reduced yet. {n} of {m} checks don't pass.", "This node can't be reduced yet. 1 of {m} checks doesn't pass."],
   X284: "This node's data",
-  X285: ["It isn't part of a concept's own structure", 'Every field has a property node', 'No field is a list', 'No value is too long to be a key', 'Its nostr facts have a place'],
+  X285: ["It isn't part of a concept's own structure", 'Every field has a property node', 'No field is a list', 'No value is too long to be a key', 'Every value can be a value node', 'Its nostr facts have a place'],
   X287: ['{n} fields have no property node.', '1 field has no property node.'],
   X288: ['{n} fields are lists.', '1 field is a list.'],
   X290: 'Not checked yet, and not counted above.',
   X291: ['No primary property is joined to it.', 'More than one primary property is joined to it.'],
   X292: ['{n} fields differ.', '1 field differs.', 'It has no section for its own concept.'],
   X293: ['{field}: only in the JSON Schema', '{field}: only in the property tree', '{field}: {type} in the JSON Schema, {type} in the property tree'],
+});
+/** ADR node-reduction-verdict/0002 Decision 9's table, as the owner approved it; RX1 holds the guide to X295 to X300, and CW13 of test/tapestry-explorer-change-lib.test.js to CH360 to CH369. */
+const ATOMS_ADR = 'ADR node-reduction-verdict/0002';
+Object.assign(T, {
+  X296: ['Its Atoms', 'Its Atoms · {n}'],
+  X297: 'It has no Atoms yet.',
+  X298: ["The JSON rebuilt from its Atoms matches this node's data", 'The rebuilt JSON fits each of its JSON Schemas'],
+  X299: ['{field}: only in this node', '{field}: only in its Atoms', '{field}: its Atom holds another value, or none'],
+  X300: ["{n} of its Atoms don't say which field they hold.", "1 of its Atoms doesn't say which field it holds."],
+  CH360: 'Create its Atoms…',
+  CH361: 'Create the Atoms of {name}?',
+  CH362: ['Atoms to make: {n}', 'Value nodes to make: {n}', 'Values that already have a node: {n}'],
+  CH363: "{name} stays as it is. Its Atoms can't be taken out again yet, and a node with Atoms can't be deleted.",
+  CH364: 'Create its Atoms',
+  CH365: '{name} has its Atoms.',
+  CH366: 'The Atoms of {name} are not created',
+  CH367: "This instance isn't ready for Atoms. It is missing: {missing}.",
+  CH368: "{name} can't be reduced now. Check again to see why.",
 });
 /** Step 1's placeholder sentence for the two property tree rows, X279 until this story retired it. */
 const NOT_WORKED_OUT = 'Not checked yet. This check is still to be worked out.';
@@ -143,7 +186,7 @@ function W() {
   const one = (id) => words(id)[0];
   wCache = {
     L4: one('L4'), W3: words('W3'), X33: words('X33'), X43: one('X43'), X49: one('X49'), X84: one('X84'), X104: words('X104'),
-    X196: one('X196'), X198: words('X198'), X199: words('X199'),
+    X196: one('X196'), X198: words('X198'), X199: words('X199'), CH27: one('CH27'), CH47: one('CH47'), CH52: one('CH52'), CH53: words('CH53'), CH54: one('CH54'),
   };
   return wCache;
 }
@@ -164,6 +207,8 @@ const K = {
   ownUnchecked: uuid(23),
   strict: uuid(6),
   outside: uuid(501),
+  atom: uuid(502),
+  atomConcept: uuid(503),
   missing: uuid(999),
 };
 const ELEMENT_ID = (n) => `4:48890623-5340-4776-a924-86eff079a7b4:${n}`;
@@ -217,15 +262,16 @@ const DIFFERENCES = [{ path: 'dog.age', only: null, schemaType: 'number', treeTy
 const MATCH_DIFFERS = { outcome: 'fails', cause: 'differs', blockedBy: null, unreadable: 0, differences: DIFFERENCES };
 const NOSTR = { outcome: 'unchecked', cause: 'not-worked-out' };
 const AN_ELEMENT = { outcome: 'passes', cause: null, as: 'element', concept: { tapestryKey: K.dog, name: 'dog' } };
-/** Every data row passes; two of them fail; the first row stops three. */
-const DATA_PASS = { structure: AN_ELEMENT, propertyNodes: { outcome: 'passes', cause: null, fields: [], unreadable: 0 }, noLists: { outcome: 'passes', cause: null, fields: [] }, keyLengths: { outcome: 'passes', cause: null, fields: [] }, nostrFacts: NOSTR };
+/** Every data row passes; two of them fail; the first row stops four. */
+const DATA_PASS = { structure: AN_ELEMENT, propertyNodes: { outcome: 'passes', cause: null, fields: [], unreadable: 0 }, noLists: { outcome: 'passes', cause: null, fields: [] }, keyLengths: { outcome: 'passes', cause: null, fields: [] }, textValues: { outcome: 'passes', causes: [] }, nostrFacts: NOSTR };
 const DATA_FAIL = { ...DATA_PASS, propertyNodes: { outcome: 'fails', cause: 'no-node', fields: ['dog.nickname', 'dog.tags'], unreadable: 0 }, noLists: { outcome: 'fails', cause: 'lists', fields: ['dog.tags'] } };
-const DATA_BLOCKED = { ...DATA_PASS, propertyNodes: { outcome: 'unchecked', cause: 'blocked', fields: [], unreadable: 0 }, noLists: { outcome: 'unchecked', cause: 'blocked', fields: [] }, keyLengths: { outcome: 'unchecked', cause: 'blocked', fields: [] } };
+const DATA_BLOCKED = { ...DATA_PASS, propertyNodes: { outcome: 'unchecked', cause: 'blocked', fields: [], unreadable: 0 }, noLists: { outcome: 'unchecked', cause: 'blocked', fields: [] }, keyLengths: { outcome: 'unchecked', cause: 'blocked', fields: [] }, textValues: { outcome: 'unchecked', causes: [{ cause: 'blocked', fields: [] }] } };
+const NO_ATOMS = { count: 0, match: null, fits: null };
 /** The answer's own roll-up over its rows (ADR node-reduction-verdict/0001 Decision 2), so a hand answer can't disagree with itself. */
 function rolled(answer) {
-  const rows = [answer.word, answer.data.structure, answer.data.propertyNodes, answer.data.noLists, answer.data.keyLengths,
+  const rows = [answer.word, answer.data.structure, answer.data.propertyNodes, answer.data.noLists, answer.data.keyLengths, answer.data.textValues,
     ...answer.schemas.flatMap((e) => [e.tapestryJson, e.usable, e.ownSchemas, e.nodeFits, e.propertyTree, e.propertyTreeMatch])].map((r) => r.outcome);
-  return { ...answer, reducible: { outcome: rows.includes('fails') ? 'fails' : rows.includes('unchecked') ? 'unchecked' : 'passes', notPassing: rows.filter((o) => o !== 'passes').length, total: rows.length } };
+  return { atoms: NO_ATOMS, ...answer, reducible: { outcome: rows.includes('fails') ? 'fails' : rows.includes('unchecked') ? 'unchecked' : 'passes', notPassing: rows.filter((o) => o !== 'passes').length, total: rows.length } };
 }
 
 /** Three entries: dog's every row runs and row 4 fails; animal's row 1 fails; the unnamed word schema's row 2 fails. */
@@ -290,6 +336,16 @@ const A_OWN_UNCHECKED = rolled({
   }],
 });
 
+/** Every row passes, and it has nine Atoms that match: what the tab reads once they are made. */
+const FITS_PASS = { outcome: 'passes', cause: null, failing: 0, unchecked: 0, total: 2, checks: [] };
+const MATCHES = { outcome: 'passes', cause: null, unplaced: 0, differences: [] };
+const A_WITH = { ...A_PASS, atoms: { count: 9, match: MATCHES, fits: FITS_PASS } };
+/** graph create-atoms' answers: a dry run's, and the change's (ADR node-reduction-verdict/0002 Decision 1; the plan, "Names this plan fixes"). */
+const WOULD = { outcome: 'would-create', atoms: 9, values: { made: 6, shared: 2 }, match: MATCHES, change: null };
+const CREATED = { ...WOULD, outcome: 'created', change: { id: uuid(701), at: '2026-12-22T10:00:00.000Z' } };
+/** An Atom as every read gives it: a key and nothing else. */
+const ATOM_NODE = { tapestryKey: K.atom, name: null, address: null, author: null, own: true };
+
 /** reasonsOf's sentences for a check, as the word page words them. */
 function sentencesOf(check) {
   const EW = require(path.join(ROOT, 'src/lib/explorerWord.js'));
@@ -309,6 +365,10 @@ function propertiesOf(key) {
       node: nodeObj(K.outside, 'Stray Item'), labels: ['TapestryNode', 'ListItem'], author: { as: 'assistant', pubkey: ASSISTANT }, tags: { total: 0, items: [] },
       properties: [p('name', 'Stray Item', S), p('tapestryKey', K.outside, S)], neo4jId: ELEMENT_ID(60),
     },
+    [K.atom]: {
+      node: ATOM_NODE, labels: ['TapestryNode', 'Atom'], author: { as: 'none', pubkey: null }, tags: { total: 0, items: [] },
+      properties: [p('tapestryKey', K.atom, S)], neo4jId: ELEMENT_ID(61),
+    },
   };
   return answers[key] ? ok(answers[key]) : R404;
 }
@@ -326,11 +386,11 @@ function makeFetch(overrides = {}) {
         const res = await val;
         if (res !== undefined && res !== null) return res;
       } else if (typeof val === 'function') {
-        const res = val(calls[calls.length - 1].query);
+        const res = val(calls[calls.length - 1].query, calls[calls.length - 1].body);
         if (res !== undefined && res !== null) return res;
       } else if (val !== null) return val;
     }
-    return fn(calls[calls.length - 1].query);
+    return fn(calls[calls.length - 1].query, calls[calls.length - 1].body);
   };
 
   const concept = (key, name) => ({ tapestryKey: key, name });
@@ -344,6 +404,7 @@ function makeFetch(overrides = {}) {
       });
     }
     if (node === K.missing) return R404;
+    if (node === K.atom) return ok({ node: ATOM_NODE, pov: POV, concepts: [concept(K.atomConcept, 'atom')], validationNodes: [], place: { as: 'element', concept: concept(K.atomConcept, 'atom') }, isWord: false });
     return ok({ node: nodeObj(node, node === K.outside ? 'Stray Item' : null), pov: POV, concepts: [], validationNodes: [], place: null });
   }
   function describeNonWord(q) {
@@ -351,6 +412,7 @@ function makeFetch(overrides = {}) {
     const base = (key, kind, workedOutName, extra) => ok({ node: nodeObj(key, kind === 'outside' ? 'Stray Item' : null), kind, workedOutName, pov: POV, ...extra });
     if (node === K.outside) return base(K.outside, 'outside', null, { outside: { isHeader: false, names: null, description: null } });
     if (node === K.rover) return base(node, 'word', null, {});
+    if (node === K.atom) return ok({ node: ATOM_NODE, kind: 'atom', workedOutName: null, pov: POV });
     return R404;
   }
 
@@ -368,13 +430,14 @@ function makeFetch(overrides = {}) {
     'list-node-links': (q) => ok({ node: q.get('node'), pov: POV, targets: [] }),
     resolve: (q) => ok({ candidate: { tapestryKey: q.get('node'), name: 'Rover' } }),
     [READ]: (q) => (q.get('node') === K.rover ? ok(A_MAIN) : R404),
+    [CREATE]: (q, sent) => ok(sent && sent.dryRun === true ? WOULD : CREATED),
   };
 
   async function fetch(url, init = {}) {
     const u = new URL(url, ORIGIN);
     const parts = u.pathname.split('/').filter(Boolean);
     const kind = parts[parts.length - 1];
-    calls.push({ kind, path: u.pathname, method: init.method || 'GET', query: u.searchParams });
+    calls.push({ kind, path: u.pathname, method: init.method || 'GET', query: u.searchParams, body: init.body ? JSON.parse(init.body) : null });
     const raw = await next(kind, handlers[kind] || (() => refused(404, 'unknown')));
     return { status: raw.__status, ok: raw.__status >= 200 && raw.__status < 300, json: async () => JSON.parse(JSON.stringify(raw.body)) };
   }
@@ -557,7 +620,12 @@ function fakeWindow(fetch, clipboard, timers) {
   return { doc, win, navigator };
 }
 async function open(o = {}) {
-  const p = { status: [], router: makeRouter(o.at) };
+  const p = { status: [], router: makeRouter(o.at), focused: [], how: [] };
+  // Each ref gets a node whose focus() records the element it was given to.
+  const attachRefs = (tree) => all(tree, (x) => isNode(x) && x.props && x.props.ref).forEach((x) => {
+    const node = { focus(how) { p.focused.push(x); p.how.push(how || null); }, contains: () => false };
+    if (typeof x.props.ref === 'function') x.props.ref(node); else x.props.ref.current = node;
+  });
   p.f = makeFetch(o.answers || {});
   p.clipboard = makeClipboard();
   p.timers = makeTimers();
@@ -569,6 +637,7 @@ async function open(o = {}) {
   try {
     const ref = { router: p.router };
     p.env = jsxEnv({
+      onCommit: attachRefs,
       stubs: (h) => {
         const router = routerModule(h, ref);
         return {
@@ -585,12 +654,13 @@ async function open(o = {}) {
     const Trail = p.env.load(path.join(EXPLORER, 'Trail.jsx')).default;
     const router = routerModule(p.env.h, ref);
     const { Outlet } = router.module;
-    const context = { onReadStatus: (s) => { p.status.push(s); } };
+    const context = { onReadStatus: (s) => { p.status.push(s); }, role: o.role === undefined ? 'owner' : o.role };
+    const { ToastProvider } = p.env.load(path.join(EXPLORER, 'ToastContext.jsx'));
     function Shell() {
       const t = trailMod.useTrail({ active: true, onReadStatus: context.onReadStatus });
       return p.env.h('div', { className: 'explorer' },
         p.env.h(Trail, { items: t.items, onMore: t.onMore }),
-        p.env.h(trailMod.TrailContext.Provider, { value: t.links }, p.env.h(Outlet, { context })));
+        p.env.h(trailMod.TrailContext.Provider, { value: t.links }, p.env.h(ToastProvider, null, p.env.h(Outlet, { context }))));
     }
     ref.tree = [{ path: '/explorer', element: p.env.h(Shell), children: routes }];
     await p.env.mount(p.env.h(router.RouterRoot));
@@ -645,11 +715,11 @@ function firstRow(tree) {
   return hits[0] || null;
 }
 /**
- * The entries: each ordered list of six rows (ADR Decision 6, "an ordered list of its six rows"), its rows, the
+ * The entries: each ordered list of six rows (ADR Decision 6, "an ordered list of its six rows") but the word's own data rows, its rows, the
  * smallest part that holds it and a link outside it (the entry), and that link, the JSON Schema node's name.
  */
 function entriesOf(tree) {
-  const ols = all(tree, (x) => isNode(x) && x.type === 'ol' && [].concat(x.children || []).filter((c) => isNode(c) && c.type === 'li').length === 6);
+  const ols = all(tree, (x) => isNode(x) && x.type === 'ol' && [].concat(x.children || []).filter((c) => isNode(c) && c.type === 'li').length === 6 && !flat(text(x)).includes(T.X285[0]));
   return ols.map((ol) => {
     const inOl = new Set(all(ol, isNode));
     const outsideLinks = (x) => all(x, (y) => isNode(y) && y.type === 'a' && !inOl.has(y));
@@ -679,10 +749,10 @@ function answerOf(tree, sentence) {
   hits.sort((a, b) => flat(text(a)).length - flat(text(b)).length);
   return hits[0] || null;
 }
-/** The rows of "This node's data": the one list of five rows, in the order drawn. */
+/** The rows of "This node's data": the one list of six rows, in the order drawn. */
 function dataRowsOf(tree) {
   const items = (l) => [].concat(l.children || []).filter((c) => isNode(c) && c.type === 'li');
-  const lists = all(tree, (x) => isNode(x) && (x.type === 'ol' || x.type === 'ul') && items(x).length === 5 && flat(text(x)).includes(T.X285[0]));
+  const lists = all(tree, (x) => isNode(x) && (x.type === 'ol' || x.type === 'ul') && items(x).length === 6 && flat(text(x)).includes(T.X285[0]));
   return lists.length === 1 ? items(lists[0]) : [];
 }
 const foldOf = (row) => buttonsNamed(row, W().X33[1])[0] || null;
@@ -944,22 +1014,22 @@ test('RP16 [verdict AC1]: the answer comes first, its sentence beside its mark a
   }
 });
 
-test('RP17 [verdict AC2, AC5]: under the first row, the heading "This node\'s data" and five rows labelled X285, each with its mark and, unless it passes, its reason, the nostr facts always "Could not be checked" with X290; then the JSON Schemas; with no Tapestry JSON the middle three could not be checked and name the first row', async () => {
+test('RP17 [verdict AC2, AC5]: under the first row, the heading "This node\'s data" and six rows labelled X285, each with its mark and, unless it passes, its reason, the nostr facts always "Could not be checked" with X290; then the JSON Schemas; with no Tapestry JSON the middle four could not be checked and name the first row', async () => {
   await withPage({ at: AT }, async (p) => {
     const t = body(p);
     const h2 = all(p.env.tree, (x) => isNode(x) && x.type === 'h2').map((x) => flat(text(x)));
     assert(h2.includes(T.X284), `RP17: the heading "${T.X284}" as an h2, as the JSON Schemas' is (${VERDICT_ADR} Decision 6); h2s ${show(h2)}`);
     assert(t.indexOf(T.X270) < t.indexOf(T.X284) && t.indexOf(T.X284) < t.indexOf(fill(T.X273, { n: 3 })), 'RP17: it stands under the first row and above the JSON Schemas (story AC2)');
     const rows = dataRowsOf(p.env.tree);
-    assert(rows.length === 5, `RP17: one list of five rows; got ${rows.length}`);
-    const want = [['passes', null], ['fails', fill(T.X287[0], { n: 2 })], ['fails', T.X288[1]], ['passes', null], ['unchecked', T.X290]];
+    assert(rows.length === 6, `RP17: one list of six rows (${ATOMS_ADR} Decision 9); got ${rows.length}`);
+    const want = [['passes', null], ['fails', fill(T.X287[0], { n: 2 })], ['fails', T.X288[1]], ['passes', null], ['passes', null], ['unchecked', T.X290]];
     rows.forEach((row, i) => rowIs(`RP17 (row ${i + 1})`, row, { mark: want[i][0], label: T.X285[i], line: want[i][1] }));
   });
   await withPage({ at: AT, answers: { [READ]: ok(A_NODOC) } }, async (p) => {
     const rows = dataRowsOf(p.env.tree);
-    assert(rows.length === 5, `RP17 (no Tapestry JSON): the five rows still stand; got ${rows.length}`);
+    assert(rows.length === 6, `RP17 (no Tapestry JSON): the six rows still stand; got ${rows.length}`);
     rowIs('RP17 (no Tapestry JSON, row 1)', rows[0], { mark: 'passes', label: T.X285[0], line: null });
-    for (const i of [1, 2, 3]) rowIs(`RP17 (no Tapestry JSON, row ${i + 1})`, rows[i], { mark: 'unchecked', label: T.X285[i], line: fill(T.X278, { row: T.X270 }) });
+    for (const i of [1, 2, 3, 4]) rowIs(`RP17 (no Tapestry JSON, row ${i + 1})`, rows[i], { mark: 'unchecked', label: T.X285[i], line: fill(T.X278, { row: T.X270 }) });
   });
 });
 
@@ -969,7 +1039,7 @@ test('RP18 [verdict AC2, AC4, AC5]: a data row that names fields, and "Its prope
   await withPage({ at: AT }, async (p) => {
     const data = () => dataRowsOf(p.env.tree);
     const row6 = () => entriesOf(p.env.tree)[0].rows[5];
-    assert(data().length === 5, `RP18: the five data rows show; got ${data().length}`);
+    assert(data().length === 6, `RP18: the six data rows show; got ${data().length}`);
     for (const [label, at, want, fields] of [['"Every field has a property node"', () => data()[1], ['dog.nickname', 'dog.tags'], ['dog.nickname', 'dog.tags']], ['"Its property tree and it match"', row6, lines, ['dog.age', 'dog.coat']]]) {
       const fold = foldOf(at());
       assert(fold && fold.props['aria-expanded'] === false, `RP18: ${label} has "${w.X33[1]}" with aria-expanded false (story AC5; ${VERDICT_ADR} Decision 6); got ${show(fold && fold.props)}`);
@@ -980,7 +1050,7 @@ test('RP18 [verdict AC2, AC4, AC5]: a data row that names fields, and "Its prope
       assert(foldOf(open).props['aria-expanded'] === true && show(items) === show(want), `RP18: ${label}: open, one line for each, ${show(want)}; got ${show(items)}`);
       for (const f of fields) assert(all(open, (x) => isNode(x) && hasClass(x, 'mono') && flat(text(x)) === f).length >= 1, `RP18: ${label}: the field ${f} in mono`);
     }
-    for (const [label, row] of [['a data row that passes', data()[0]], ['the nostr facts row', data()[4]], ['row 5, which passes', entriesOf(p.env.tree)[0].rows[4]], ['row 6, blocked', entriesOf(p.env.tree)[1].rows[5]]]) {
+    for (const [label, row] of [['a data row that passes', data()[0]], ['the nostr facts row', data()[5]], ['row 5, which passes', entriesOf(p.env.tree)[0].rows[4]], ['row 6, blocked', entriesOf(p.env.tree)[1].rows[5]]]) {
       assert(!foldOf(row), `RP18: ${label} has no "${w.X33[1]}"`);
     }
   });
@@ -988,12 +1058,274 @@ test('RP18 [verdict AC2, AC4, AC5]: a data row that names fields, and "Its prope
 
 test('RP19 [verdict AC5]: "Check again" runs the new checks too: the answer, the data rows and the property tree rows are the new read\'s, and nothing is written', async () => {
   await withPage({ at: AT, answers: { [READ]: [ok(A_MAIN), ok(A_PASS)] } }, async (p) => {
-    assert(!body(p).includes(T.X283[0]) && dataRowsOf(p.env.tree).length === 5, `RP19: first, the word can't be reduced, and its data rows show; body ${show(body(p).slice(0, 400))}`);
+    assert(!body(p).includes(T.X283[0]) && dataRowsOf(p.env.tree).length === 6, `RP19: first, the word can't be reduced, and its data rows show; body ${show(body(p).slice(0, 400))}`);
     await press(p, buttonsNamed(p.env.tree, T.X280)[0], `"${T.X280}"`);
     assert(body(p).includes(T.X283[0]), `RP19: then "${T.X283[0]}"; body ${show(body(p).slice(0, 400))}`);
-    dataRowsOf(p.env.tree).slice(0, 4).forEach((row, i) => rowIs(`RP19 (data row ${i + 1})`, row, { mark: 'passes', label: T.X285[i], line: null }));
+    dataRowsOf(p.env.tree).slice(0, 5).forEach((row, i) => rowIs(`RP19 (data row ${i + 1})`, row, { mark: 'passes', label: T.X285[i], line: null }));
     entriesOf(p.env.tree)[0].rows.slice(4).forEach((row, i) => rowIs(`RP19 (row ${i + 5})`, row, { mark: 'passes', label: T.X275[i + 4], line: null }));
     assert(reads(p).length === 2 && p.f.calls.every((c) => c.method === 'GET'), 'RP19: one more read, and every request is a GET (story AC6)');
+  });
+});
+
+// ── RP20 to RP29: "Its Atoms" (story node-reduction-verdict #2) ──────────────────────────────────────────────────
+
+const h2s = (tree) => all(tree, (x) => isNode(x) && x.type === 'h2').map((x) => flat(text(x)));
+/** The section's heading as shown, or null with no section. */
+const atomsHeading = (tree) => h2s(tree).find((t) => t === T.X296[0] || t.startsWith(`${T.X296[0]} ·`)) || null;
+const createButton = (tree) => buttonsNamed(tree, T.CH360)[0] || null;
+const posts = (p) => p.f.calls.filter((c) => c.method !== 'GET');
+const sentTo = (p) => posts(p).map((c) => [c.path, c.body]);
+const DRY = [`/api/tapestry/graph/${CREATE}`, { node: K.rover, dryRun: true }];
+const GO = [`/api/tapestry/graph/${CREATE}`, { node: K.rover }];
+const toasts = (tree) => all(tree, (x) => isNode(x) && hasClass(x, 'explorer-toast-text')).map((x) => flat(text(x)));
+const alerts = (tree) => all(tree, (x) => isNode(x) && x.props && x.props.role === 'alert').map((x) => ({ node: x, words: flat(text(x)) }));
+/** The smallest part that holds a result's label and a mark. */
+const result = (p, i) => answerOf(p.env.tree, T.X298[i]);
+const withAtoms = (match, fits, base = A_PASS) => ok({ ...base, atoms: { count: 9, match: { ...MATCHES, ...match }, fits: { ...FITS_PASS, ...fits } } });
+const CARD = () => fill(T.CH361, { name: 'Rover' });
+/** The page with the card open: the word can be reduced, and the button was pressed. */
+async function onCard(o, where, body2) {
+  await withPage({ at: AT, ...o, answers: { [READ]: ok(A_PASS), ...o.answers } }, async (p) => {
+    assert(createButton(p.env.tree), `${where}: a word that can be reduced and has no Atoms shows "${T.CH360}" (${ATOMS_ADR} Decision 8); h2s ${show(h2s(p.env.tree))}`);
+    await press(p, createButton(p.env.tree), `"${T.CH360}"`);
+    await body2(p);
+  });
+}
+
+test('RP20 [Atoms AC1, AC5]: a word that can be reduced and has no Atoms shows the heading "Its Atoms" under the answer, "It has no Atoms yet." and, for the owner and an admin, "Create its Atoms…"; for another reader no button; a word that can\'t be reduced and has none shows no section', async () => {
+  for (const [role, may] of [['owner', true], ['admin', true], ['guest', false]]) {
+    await withPage({ at: AT, role, answers: { [READ]: ok(A_PASS) } }, async (p) => {
+      const t = body(p);
+      assert(atomsHeading(p.env.tree) === T.X296[0], `RP20 (${role}): the heading "${T.X296[0]}" (${ATOMS_ADR} Decisions 8 and 9); h2s ${show(h2s(p.env.tree))}`);
+      assert(t.includes(T.X297) && t.indexOf(T.X283[0]) < t.indexOf(T.X297) && t.indexOf(T.X297) < t.indexOf(T.X270), `RP20 (${role}): "${T.X297}", under the answer`);
+      assert(!!createButton(p.env.tree) === may, `RP20 (${role}): the button "${T.CH360}" ${may ? 'shows' : 'doesn\'t show'}`);
+      assert(posts(p).length === 0, `RP20 (${role}): opening the tab changes nothing`);
+    });
+  }
+  await withPage({ at: AT }, async (p) => {
+    assert(firstRow(p.env.tree) && A_MAIN.reducible.outcome === 'fails', 'RP20: guard: the checklist of a word that can\'t be reduced');
+    assert(atomsHeading(p.env.tree) === null && !createButton(p.env.tree), 'RP20: it has no Atoms, so no section');
+  });
+});
+
+test('RP21 [Atoms AC5]: a word with nine Atoms reads "Its Atoms · 9" and the two results, each "Passes" with no reason; no "It has no Atoms yet." and no button', async () => {
+  await withPage({ at: AT, answers: { [READ]: ok(A_WITH) } }, async (p) => {
+    assert(atomsHeading(p.env.tree) === fill(T.X296[1], { n: 9 }), `RP21: "${fill(T.X296[1], { n: 9 })}" (${ATOMS_ADR} Decision 9); h2s ${show(h2s(p.env.tree))}`);
+    [0, 1].forEach((i) => { assert(result(p, i), `RP21: the result "${T.X298[i]}" with its mark`); rowIs(`RP21 (result ${i + 1})`, result(p, i), { mark: 'passes', label: T.X298[i], line: null }); });
+    assert(!body(p).includes(T.X297) && !createButton(p.env.tree), `RP21: no "${T.X297}" and no "${T.CH360}"`);
+  });
+});
+
+test('RP22 [Atoms AC6]: when the Atoms and the word differ, the first result fails with how many fields, each under "Show details" in its own words with the field in mono, and says how many Atoms don\'t say their field; the second says how many JSON Schemas it fails, or could not be checked; one is worded as one; the section stays on a word that can\'t be reduced any more', async () => {
+  const w = W();
+  const differences = [{ path: 'dog.age', only: 'atoms' }, { path: 'dog.coat', only: 'word' }, { path: 'dog.name', only: null }];
+  const lines = [fill(T.X299[1], { field: 'dog.age' }), fill(T.X299[0], { field: 'dog.coat' }), fill(T.X299[2], { field: 'dog.name' })];
+  const three = withAtoms({ outcome: 'fails', cause: 'differs', unplaced: 2, differences }, { outcome: 'fails', cause: 'schemas', failing: 1, unchecked: 1, total: 2 }, A_MAIN);
+  await withPage({ at: AT, answers: { [READ]: three } }, async (p) => {
+    assert(atomsHeading(p.env.tree) === fill(T.X296[1], { n: 9 }), `RP22: the word can't be reduced now, and its Atoms still show; h2s ${show(h2s(p.env.tree))}`);
+    assert(!createButton(p.env.tree), 'RP22: with no button');
+    assert(body(p).includes(fill(T.X283[1], { n: A_MAIN.reducible.notPassing, m: A_MAIN.reducible.total })), 'RP22: the answer counts the checks alone, not the Atoms\' two results');
+    assert(foldOf(result(p, 0)) && !foldOf(result(p, 1)), 'RP22: the fields fold under the first result, not the second');
+    rowIs('RP22 (matches)', result(p, 0), { mark: 'fails', label: T.X298[0], line: fill(T.X292[0], { n: 3 }) });
+    rowIs('RP22 (fits)', result(p, 1), { mark: 'fails', label: T.X298[1], line: fill(T.X272[0], { n: 1, m: 2 }) });
+    const holder = () => all(p.env.tree, (x) => isNode(x) && flat(text(x)).includes(T.X298[0]) && foldOf(x)).sort((a, b) => flat(text(a)).length - flat(text(b)).length)[0];
+    assert(holder() && foldOf(holder()).props['aria-expanded'] === false && !body(p).includes(lines[0]), `RP22: the fields stand under "${w.X33[1]}", closed at first`);
+    await press(p, foldOf(holder()), `"${w.X33[1]}" of the first result`);
+    const items = all(holder(), (x) => isNode(x) && x.type === 'li').map((x) => flat(text(x)));
+    assert(show(items.filter((l) => l.startsWith('dog.'))) === show(lines), `RP22: open, a line for each, ${show(lines)} (${ATOMS_ADR} Decision 9, X299); got ${show(items)}`);
+    for (const { path: f } of differences) assert(all(holder(), (x) => isNode(x) && hasClass(x, 'mono') && flat(text(x)) === f).length >= 1, `RP22: ${f} in mono`);
+    assert(body(p).includes(fill(T.X300[0], { n: 2 })), `RP22: "${fill(T.X300[0], { n: 2 })}"; body ${show(body(p).slice(-900))}`);
+  });
+  await withPage({ at: AT, answers: { [READ]: withAtoms({ outcome: 'fails', cause: 'differs', unplaced: 1, differences: differences.slice(1, 2) }, { outcome: 'unchecked', cause: 'schemas', unchecked: 1 }) } }, async (p) => {
+    rowIs('RP22 (one field)', result(p, 0), { mark: 'fails', label: T.X298[0], line: T.X292[1] });
+    rowIs('RP22 (one not checked)', result(p, 1), { mark: 'unchecked', label: T.X298[1], line: fill(T.X272[1], { n: 1, m: 2 }) });
+    if (!body(p).includes(T.X300[1])) await press(p, all(p.env.tree, (x) => isNode(x) && flat(text(x)).includes(T.X298[0]) && foldOf(x)).map(foldOf).pop(), 'the fold');
+    assert(body(p).includes(T.X300[1]), `RP22: "${T.X300[1]}"`);
+  });
+  const stopped = { outcome: 'unchecked', cause: 'blocked' };
+  await withPage({ at: AT, answers: { [READ]: withAtoms(stopped, { ...stopped, total: 0 }, A_NODOC) } }, async (p) => {
+    [0, 1].forEach((i) => rowIs(`RP22 (no Tapestry JSON, result ${i + 1})`, result(p, i), { mark: 'unchecked', label: T.X298[i], line: fill(T.X278, { row: T.X270 }) }));
+  });
+});
+
+test('RP23 [Atoms AC1]: "Create its Atoms…" asks first: it sends one dry run, and a card reads "Create the Atoms of Rover?" with the dry run\'s three counts, that Rover stays as it is and what can\'t be undone, "Create its Atoms" and "Cancel"; until the counts are in it can\'t be confirmed; nothing is made', async () => {
+  const w = W();
+  const h = hold();
+  await onCard({ answers: { [CREATE]: [h, null] } }, 'RP23', async (p) => {
+    assert(show(sentTo(p)) === show([DRY]), `RP23: one POST, ${show(DRY)} (${ATOMS_ADR} Decision 8: "The card shows the dry run's counts"); sent ${show(sentTo(p))}`);
+    const early = buttonsNamed(p.env.tree, T.CH364)[0];
+    assert(body(p).includes(CARD()) && (!early || early.props.disabled === true) && !body(p).includes(fill(T.CH362[0], { n: 9 })), `RP23: "${CARD()}" stands at once, with no counts and nothing to confirm yet`);
+    h.release(null);
+    await calm(p);
+    const t = body(p);
+    for (const line of [CARD(), fill(T.CH362[0], { n: 9 }), fill(T.CH362[1], { n: 6 }), fill(T.CH362[2], { n: 2 }), fill(T.CH363, { name: 'Rover' })]) assert(t.includes(line), `RP23: the card reads "${line}" (${ATOMS_ADR} Decision 9); body ${show(t.slice(-900))}`);
+    const [yes, no] = [buttonsNamed(p.env.tree, T.CH364), buttonsNamed(p.env.tree, w.CH27)];
+    assert(yes.length === 1 && !yes[0].props.disabled && no.length === 1, `RP23: "${T.CH364}" and "${w.CH27}"; got ${yes.length} and ${no.length}`);
+    assert(posts(p).length === 1 && toasts(p.env.tree).length === 0 && reads(p).length === 1, 'RP23: nothing is made: one POST, the dry run, no toast, no new read');
+  });
+});
+
+test('RP24 [Atoms AC1]: "Cancel" closes the card: nothing more is sent, and "Create its Atoms…" is there to press again', async () => {
+  const w = W();
+  await onCard({}, 'RP24', async (p) => {
+    await press(p, buttonsNamed(p.env.tree, w.CH27)[0], `"${w.CH27}"`);
+    assert(!body(p).includes(CARD()) && createButton(p.env.tree), 'RP24: the card is gone and the button stands');
+    assert(show(sentTo(p)) === show([DRY]), `RP24: only the dry run was sent; got ${show(sentTo(p))}`);
+  });
+  const h = hold();
+  await onCard({ answers: { [CREATE]: [h, null] } }, 'RP24', async (p) => {
+    await press(p, buttonsNamed(p.env.tree, w.CH27)[0], `"${w.CH27}"`);
+    h.release(null);
+    await calm(p);
+    assert(!body(p).includes(CARD()) && createButton(p.env.tree) && alerts(p.env.tree).length === 0, 'RP24: a dry run that answers after "Cancel" opens nothing');
+  });
+});
+
+test('RP25 [Atoms AC1, AC5]: "Create its Atoms" sends one change, with the node alone, and can\'t be pressed twice; made, a toast reads "Rover has its Atoms.", the card goes, and the tab reads again and shows them', async () => {
+  const h = hold();
+  await onCard({ answers: { [READ]: [ok(A_PASS), ok(A_WITH)], [CREATE]: [null, h, null] } }, 'RP25', async (p) => {
+    await press(p, buttonsNamed(p.env.tree, T.CH364)[0], `"${T.CH364}"`);
+    const during = buttonsNamed(p.env.tree, T.CH364)[0];
+    assert(!during || during.props.disabled === true, `RP25: while it is made, "${T.CH364}" can't be pressed again`);
+    assert(show(sentTo(p)) === show([DRY, GO]), `RP25: the change is ${show(GO)}; sent ${show(sentTo(p))}`);
+    h.release(null);
+    await calm(p);
+    assert(show(toasts(p.env.tree)) === show([fill(T.CH365, { name: 'Rover' })]), `RP25: the toast "${fill(T.CH365, { name: 'Rover' })}" (${ATOMS_ADR} Decision 9, CH365); got ${show(toasts(p.env.tree))}`);
+    assert(reads(p).length === 2 && atomsHeading(p.env.tree) === fill(T.X296[1], { n: 9 }), `RP25: the tab reads again and shows them; ${reads(p).length} reads, h2s ${show(h2s(p.env.tree))}`);
+    assert(!body(p).includes(CARD()) && posts(p).length === 2, 'RP25: the card is gone, and nothing more was sent');
+  });
+});
+
+test('RP26 [Atoms AC7]: when the dry run, or the change, finds that Rover has its Atoms already, the card goes, no toast says they were made, and the tab reads again and shows them', async () => {
+  const already = ok({ outcome: 'already-atomized', atoms: 9, values: { made: 0, shared: 0 }, match: MATCHES, change: null });
+  for (const [label, answers, sent] of [['the dry run', [already], [DRY]], ['the change', [null, already], [DRY, GO]]]) {
+    await onCard({ answers: { [READ]: [ok(A_PASS), ok(A_WITH)], [CREATE]: answers } }, `RP26 (${label})`, async (p) => {
+      if (sent.length === 2) await press(p, buttonsNamed(p.env.tree, T.CH364)[0], `"${T.CH364}"`);
+      assert(show(sentTo(p)) === show(sent), `RP26 (${label}): sent ${show(sentTo(p))}`);
+      assert(!body(p).includes(CARD()) && toasts(p.env.tree).length === 0, `RP26 (${label}): no card and no toast; toasts ${show(toasts(p.env.tree))}`);
+      assert(reads(p).length === 2 && atomsHeading(p.env.tree) === fill(T.X296[1], { n: 9 }), `RP26 (${label}): the tab reads again; ${reads(p).length} reads, h2s ${show(h2s(p.env.tree))}`);
+    });
+  }
+});
+
+test('RP27 [Atoms AC8, AC11]: refused, by the dry run or by the change, a panel reads "The Atoms of Rover are not created" and why: what this instance is missing, that Rover can\'t be reduced now, that a concept is protected, or that it was refused, with the code under the technical details; never the operation\'s words, and no toast', async () => {
+  const w = W();
+  const SECRET = 'per design D9, run graph create-atoms';
+  const no = (status, code, extra = {}) => ({ __status: status, body: { success: false, code, error: SECRET, ...extra } });
+  const missing = ['the concept "tapestry value"', 'the relationship type "has tapestry value"'];
+  const plain = (x) => x.replace(/\*\*/g, '');
+  for (const [label, refusal, says] of [
+    ['not-ready', no(409, 'not-ready', { missing }), (t) => { const [a, z] = T.CH367.split('{missing}'); const at = t.indexOf(a); return at >= 0 && missing.every((m) => t.indexOf(m) > at) && t.indexOf(missing[0]) < t.indexOf(missing[1]) && t.slice(t.indexOf(missing[1]) + missing[1].length).startsWith(z); }],
+    ['not-reducible', no(409, 'not-reducible', { problems: [{ path: 'data.noLists', message: SECRET }] }), (t) => t.includes(fill(T.CH368, { name: 'Rover' }))],
+    ['protected-concept', no(403, 'protected-concept', { concepts: [K.dog] }), (t) => t.includes(plain(fill([].concat(w.CH47)[0], { concept: 'dog' })))],
+    ['another code', no(409, 'atoms-would-differ'), (t) => t.includes(w.CH54) && t.includes(w.CH53[0])],
+  ]) {
+    for (const [when, answers] of [['the dry run', [refusal]], ['the change', [null, refusal]]]) {
+      await onCard({ answers: { [CREATE]: answers } }, `RP27 (${label})`, async (p) => {
+        const at = `RP27 (${label}, ${when})`;
+        if (when === 'the change') await press(p, buttonsNamed(p.env.tree, T.CH364)[0], `"${T.CH364}"`);
+        const a = alerts(p.env.tree);
+        assert(a.length === 1 && a[0].words.includes(fill(T.CH366, { name: 'Rover' })), `${at}: a panel titled "${fill(T.CH366, { name: 'Rover' })}" (${ATOMS_ADR} Decision 9, CH366); got ${show(a.map((x) => x.words))}`);
+        assert(says(a[0].words), `${at}: it says why (CH367, CH368, CH47 or CH54); got ${show(a[0].words)}`);
+        assert(!body(p).includes(SECRET) && toasts(p.env.tree).length === 0 && posts(p).length === answers.length, `${at}: not the operation's words, no toast, nothing sent again`);
+      });
+    }
+  }
+});
+
+test('RP28 [Atoms AC1]: a dry run or a change that gets no answer shows the same title with "Try again", which sends that call again; a 401 goes to the gate', async () => {
+  const w = W();
+  for (const [when, answers, sent] of [['the dry run', [R500, null], [DRY, DRY]], ['the change', [null, R500, null], [DRY, GO, GO]]]) {
+    await onCard({ answers: { [CREATE]: answers } }, 'RP28', async (p) => {
+      if (when === 'the change') await press(p, buttonsNamed(p.env.tree, T.CH364)[0], `"${T.CH364}"`);
+      const [a] = alerts(p.env.tree);
+      assert(a && a.words.includes(fill(T.CH366, { name: 'Rover' })) && a.words.includes(w.CH52), `RP28 (${when}): "${fill(T.CH366, { name: 'Rover' })}" with "${w.CH52}"; got ${show(a && a.words)}`);
+      await press(p, buttonsNamed(a.node, w.X33[0])[0], `"${w.X33[0]}"`);
+      assert(show(sentTo(p)) === show(sent), `RP28 (${when}): "${w.X33[0]}" sends that call again, ${show(sent)}; sent ${show(sentTo(p))}`);
+    });
+  }
+  await onCard({ answers: { [CREATE]: [refused(401, 'sign-in-required', 'sign in')] } }, 'RP28', async (p) => { assert(p.status.includes(401), `RP28: a 401 goes to the gate; got ${show(p.status)}`); });
+});
+
+test('RP29 [Atoms AC10]: an Atom is not a word: its Advanced shows its Neo4j properties with no tab row and no "Node reduction", and sends no checklist read, though the concept atom holds it', async () => {
+  const w = W();
+  await withPage({ at: advancedAddress(K.atom, { tab: 'reduction' }) }, async (p) => {
+    const kinds = p.f.calls.map((c) => c.kind);
+    assert(kinds.includes('describe-properties') && body(p).includes(w.X199[0]), `RP29: "Neo4j properties" shows (the page ran); sent ${show(kinds)}`);
+    assert(!body(p).includes(w.X198[2]) && !kinds.includes(READ) && !firstRow(p.env.tree), `RP29: no "${w.X198[2]}" and no checklist read (${ATOMS_ADR} Decision 8); sent ${show(kinds)}`);
+  });
+});
+
+test('RP30 [Atoms review round 1]: Advanced says "Advanced. This is the node as the graph stores it." on Node reduction, which can change the graph, and still adds "The Explorer only reads." on its other tabs', async () => {
+  const only = W().X196;
+  const line = 'Advanced. This is the node as the graph stores it.';
+  assert(only === `${line} The Explorer only reads.`, `guard: X196; got ${show(only)}`);
+  await withPage({ at: AT }, async (p) => {
+    assert(body(p).includes(line) && !body(p).includes('The Explorer only reads'), `RP30: X301 alone (${ATOMS_ADR} Amendment 1, point 9); body ${show(body(p).slice(0, 400))}`);
+  });
+  for (const tab of ['properties', 'stored']) await withPage({ at: advancedAddress(K.rover, { tab }) }, async (p) => { assert(body(p).includes(only), `RP30: X196 on ${tab}`); });
+});
+
+test('RP31 [Atoms review round 1]: once Rover\'s Atoms are made, or found there already, focus goes to the heading "Its Atoms · 9" when the tab has read again, and not to a button that goes; opened with them there, the tab takes no focus', async () => {
+  const already = ok({ outcome: 'already-atomized', atoms: 9, values: { made: 0, shared: 0 }, match: MATCHES, change: null });
+  const heading = fill(T.X296[1], { n: 9 });
+  for (const [label, answers] of [['made', [null, null]], ['there already', [null, already]]]) {
+    await onCard({ answers: { [READ]: [ok(A_PASS), ok(A_WITH)], [CREATE]: answers } }, `RP31 (${label})`, async (p) => {
+      p.focused.length = 0;
+      await press(p, buttonsNamed(p.env.tree, T.CH364)[0], `"${T.CH364}"`);
+      assert(atomsHeading(p.env.tree) === heading, 'guard: the tab has read again');
+      const on = p.focused.map((x) => `${x.type} ${flat(text(x))}`);
+      assert(show(on) === show([`h2 ${heading}`]) && String(p.focused[0].props.tabIndex) === '-1', `RP31 (${label}): focus goes once, to "${heading}", which takes it from code; got ${show(on)}`);
+    });
+  }
+  await withPage({ at: AT, answers: { [READ]: ok(A_WITH) } }, async (p) => { assert(p.focused.length === 0, `RP31: no focus moves as the tab opens; got ${show(p.focused.map((x) => flat(text(x))))}`); });
+});
+
+test('RP32 [Atoms review round 2]: after the Atoms are made, focus goes to their heading that once: "Check again" reads again and keeps it', async () => {
+  await onCard({ answers: { [READ]: [ok(A_PASS), ok(A_WITH), ok(A_WITH)], [CREATE]: [null, null] } }, 'RP32', async (p) => {
+    await press(p, buttonsNamed(p.env.tree, T.CH364)[0], `"${T.CH364}"`);
+    assert(p.focused.length > 0, 'RP32: guard: focus went to the heading');
+    p.focused.length = 0;
+    await press(p, buttonsNamed(p.env.tree, T.X280)[0], `"${T.X280}"`);
+    assert(reads(p).length === 3 && p.focused.every((x) => flat(text(x)) === T.X280), `RP32: a third read, and focus goes nowhere but "${T.X280}"; got ${reads(p).length} reads and ${show(p.focused.map((x) => flat(text(x))))}`);
+  });
+});
+
+test('RP33 [Atoms review round 2]: "Check again" with the card open closes the card and keeps the focus: a browser takes it from a button that is disabled, so it is given back once the answer is in, unless it is somewhere else by then, and the page doesn\'t scroll to it, so the answer stays in view. It never goes to "Create its Atoms…", which the new answer may take away; "Cancel" does give it back to that button', async () => {
+  for (const elsewhere of [false, true]) {
+    const h = hold();
+    await onCard({ answers: { [READ]: [ok(A_PASS), h] } }, 'RP33', async (p) => {
+      p.focused.length = 0;
+      p.how.length = 0;
+      await press(p, buttonsNamed(p.env.tree, T.X280)[0], `"${T.X280}"`);
+      assert(!body(p).includes(CARD()) && reads(p).length === 2 && p.focused.length === 0, 'RP33: guard: the card is closed, the tab reads again, and no focus moves yet');
+      document.activeElement = elsewhere ? { tagName: 'A' } : document.body;
+      h.release(ok(A_WITH));
+      await calm(p);
+      document.activeElement = null;
+      const on = p.focused.map((x) => flat(text(x)));
+      assert(show(on) === show(elsewhere ? [] : [T.X280]), `RP33: ${elsewhere ? 'focus is on a link by then, and stays' : `focus is on "${T.X280}" again`} (${ATOMS_ADR} Amendment 2, point 9); got ${show(on)}`);
+      assert(p.how.every((h) => h && h.preventScroll === true), `RP33: and it is given without scrolling; got ${show(p.how)}`);
+    });
+  }
+  // A press that is over takes no focus later: the Atoms made after it send it to their heading alone.
+  const [second, last] = [hold(), hold()];
+  await onCard({ answers: { [READ]: [ok(A_PASS), second, last] } }, 'RP33', async (p) => {
+    await press(p, buttonsNamed(p.env.tree, T.X280)[0], `"${T.X280}"`);
+    second.release(ok(A_PASS));
+    await calm(p);
+    await press(p, createButton(p.env.tree), `"${T.CH360}"`);
+    p.focused.length = 0;
+    await press(p, buttonsNamed(p.env.tree, T.CH364)[0], `"${T.CH364}"`);
+    last.release(ok(A_WITH));
+    await calm(p);
+    const on = p.focused.map((x) => flat(text(x)));
+    assert(reads(p).length === 3 && on.length === 1 && on[0] !== T.X280, `RP33: once made, focus goes to the heading alone; got ${reads(p).length} reads and ${show(on)}`);
+  });
+  await onCard({}, 'RP33', async (p) => {
+    p.focused.length = 0;
+    await press(p, buttonsNamed(p.env.tree, W().CH27)[0], `"${W().CH27}"`);
+    assert(show(p.focused.map((x) => flat(text(x)))) === show([T.CH360]), `RP33: Cancel gives focus back to "${T.CH360}"; got ${show(p.focused.map((x) => flat(text(x))))}`);
   });
 });
 
@@ -1009,7 +1341,7 @@ async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}node-reduction #1 and node-reduction-verdict #1: Node reduction UI tests${NL}`);
+  console.log(`${NL}node-reduction #1 and node-reduction-verdict #1 and #2: Node reduction UI tests${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

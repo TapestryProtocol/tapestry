@@ -327,6 +327,20 @@ function makeGraph() {
   const draft = concept('draft', 'draft', 'draft', 'drafts', []);
   for (let i = 1; i <= 350; i++) element(draft, `draft-${pad(i)}`, `draft ${pad(i)}`, PASSES);
 
+  // tapestry value and only values: value nodes among their elements (story node-reduction-verdict #2, MK22). A value
+  // node has no name and no address, and its key is the value itself.
+  const value = (c, k) => c.elements.push({ tapestryKey: k, name: null, address: null, author: null, own: true, sets: [c.superset], value: true });
+  const values = concept('tapestry-value', 'tapestry value', 'tapestryValue', 'tapestry values', []);
+  ['4 lb', 'Holland Lop'].forEach((k) => value(values, k));
+  element(values, 'burrow', 'burrow', PASSES);
+  const only = concept('only-values', 'only value', 'onlyValue', 'only values', []);
+  ['4 lb', 'Holland Lop'].forEach((k) => value(only, k));
+  // atom: an Atom has no name and no address, and a UUID for its key.
+  const atoms = concept('atom', 'atom', 'atom', 'atoms', []);
+  const atom = '7c1e4a52-3b0d-4f6e-9a81-2d5c7e90b134';
+  atoms.elements.push({ tapestryKey: atom, name: null, address: null, author: null, own: true, sets: [atoms.superset] });
+  atoms.entries.set(atom, { node: atom, element: true, built: false, builtAt: null, json: null, checks: [] });
+
   // image: no element (X107).
   concept('image', 'image', 'image', 'images', ['JSON schema for the concept of images']);
 
@@ -353,6 +367,8 @@ function marksAnswer(G, call) {
   const c = G.concepts.get(call.query.get('concept'));
   if (!c) return refused(404, 'unknown-node', 'No node of this graph has that tapestryKey, which concept names.', 'concept');
   const keys = [...new Set(call.query.getAll('nodes'))];
+  // As the operation answers a key that is no tapestryKey of a word, such as a value node's (MK22).
+  if (keys.some((k) => c.elements.some((e) => e.value && e.tapestryKey === k))) return refused(400, 'invalid-input', 'nodes takes tapestryKeys.', 'nodes');
   const none = (k) => ({ node: k, element: false, built: false, builtAt: null, json: null, checks: [] });
   return ok({
     concept: c.key, pov: POV,
@@ -1852,6 +1868,33 @@ test('MK21: "Try again" pressed while two requests are still on their way sends 
 });
 
 // ── runner ──
+// ── MK22: value nodes among the elements (story node-reduction-verdict #2) ───────────────────────────────────────
+
+test('MK22 [node-reduction-verdict #2, AC10]: a value node among the elements shows its value as its name, in plain text that opens nothing: no link and no "Preview"; its key is never sent to check-elements, so the marks of the others still arrive; a concept with value nodes alone sends no such request and is not left "Checking…"', async () => {
+  const w = W();
+  const VERDICT_ADR = 'ADR node-reduction-verdict/0002 Decision 8';
+  const rowsRead = (p) => bodyRows(p.env.tree).map((r) => [r.name, linksIn(r.cells[0]).length > 0, buttonsIn(r.node).some((b) => String(b.props['aria-label'] || '').includes(r.name))]).sort((a, b) => byCodePoint(a[0], b[0]));
+  const plainRows = [['4 lb', false, false], ['Holland Lop', false, false]];
+  await withPage({ at: elementsAt(key('tapestry-value')) }, async (p) => {
+    const asks = reads(p, 'marks').map((c) => c.query.getAll('nodes'));
+    assert(show(asks) === show([[key('burrow')]]), `MK22: one check-elements request, for burrow alone (${VERDICT_ADR}: "asks for marks only for keys that check-elements takes"); got ${show(asks)}`);
+    assert(show(rowsRead(p)) === show([...plainRows, ['burrow', true, true]]), `MK22: [name, a link, a Preview] of each row (${VERDICT_ADR}: "its value stands as plain text and opens nothing"); want ${show([...plainRows, ['burrow', true, true]])}, got ${show(rowsRead(p))}`);
+    assert(hasText(p.env.tree, plain(fill(w.X110, { concept: 'tapestry value' }))) && stripsIn(p.env.tree).length === 0, 'MK22: the answer arrived: X110, since the concept has no JSON Schema, and no failure strip');
+  });
+  await withPage({ at: elementsAt(key('only-values')) }, async (p) => {
+    assert(show(rowsRead(p)) === show(plainRows), `MK22 (only values): the rows show, in plain text; got ${show(rowsRead(p))}`);
+    assert(reads(p, 'marks').length === 0 && stripsIn(p.env.tree).length === 0, `MK22 (only values): no check-elements request and no failure strip; ${reads(p, 'marks').length} request(s)`);
+    assert(!hasText(p.env.tree, fill(w.X104[1], { m: '0', n: '0' })), 'MK22 (only values): no "Checked 0 of 0"');
+    assert(!hasText(p.env.tree, 'Checking…'), 'MK22 (only values): nothing reads "Checking…", since nothing is being checked');
+  });
+  // An Atom has no name either, and its key is no value to show.
+  await withPage({ at: elementsAt(key('atom')) }, async (p) => {
+    const [row] = bodyRows(p.env.tree);
+    assert(row && row.name === w.X84 && linksIn(row.cells[0]).length === 1, `MK22 (atom): an Atom reads "${w.X84}" and is a link to its page; got ${show(row && row.name)}`);
+  });
+});
+
+
 async function run() {
   let pass = 0;
   let fail = 0;

@@ -257,7 +257,7 @@ function viewOf(w, ck) {
       const rest = byName(held.filter((s) => s !== c.superset).map((s) => refOf(w, s))).map((r) => r.tapestryKey);
       const ordered = [...held.filter((s) => s === c.superset), ...rest];
       return {
-        tapestryKey: e.key, name: e.name, address: `39999:${AUTHOR}:${e.key}`, author: AUTHOR, own: true,
+        tapestryKey: e.key, name: e.name, address: e.name === null ? null : `39999:${AUTHOR}:${e.key}`, author: e.name === null ? null : AUTHOR, own: true,
         sets: ordered.map((s) => ({ tapestryKey: s, name: nameIn(w, s), removeRefused: null, moveRefused: null })),
       };
     })
@@ -3372,6 +3372,48 @@ test('WP17 (AC7; review round 7): the focus rule\'s edges: only a set that holds
   });
   assert(wrong.length === 0, `review round 7: ${wrong.join('; ')}`);
 }));
+
+test('WP19 [node-reduction-verdict #2, AC10]: the list sorts a value by its value among the names, and "Filter by name" finds it by part of its value, without case', async () => {
+  const w = W();
+  const world = makeWorld();
+  const superset = addSet(world, 'value:sup', 'superset for the concept of tapestry values');
+  const concept = addConcept(world, 'tapestry value', 'tapestry value', superset);
+  for (const n of ['apple', 'pear']) addElement(world, n, n, [superset]);
+  const values = ['Bacon', 'Holland Lop', 'date', 'egg', 'fig', 'grape', 'leek', 'mint', 'nut', 'zest'];
+  for (const v of values) world.elements.set(v, { key: v, name: null, sets: [superset] });
+  await withPage({ at: setsHref(concept, { select: [superset] }), world }, async (p) => {
+    sane(p, 'tapestry value');
+    const inList = () => {
+      const words = flat(vtext(needWorkspace(p, 'tapestry value', 'WP19').list));
+      const names = ['apple', 'pear', ...values].filter((n) => words.includes(n));
+      return names.sort((a, b) => words.indexOf(a) - words.indexOf(b));
+    };
+    const want = ['apple', 'Bacon', 'date', 'egg', 'fig', 'grape', 'Holland Lop', 'leek', 'mint', 'nut', 'pear', 'zest'];
+    assert(show(inList()) === show(want), `WP19: A to Z by what each shows, ${show(want)} (ADR node-reduction-verdict/0002 Amendment 1, point 7); got ${show(inList())}`);
+    const box = boxLabelled(p.env.tree, needWorkspace(p, 'tapestry value', 'WP19').list, w.X79[2]);
+    assert(box, `WP19: twelve elements, so "${w.X79[2]}" shows`);
+    await type(p, box, 'land l', 'WP19');
+    assert(show(inList()) === show(['Holland Lop']), `WP19: "land l" keeps Holland Lop alone; got ${show(inList())}`);
+  });
+});
+test('WP18 [node-reduction-verdict #2, AC10]: in the sets workspace\'s list a value node shows its value as its name, in plain text that opens nothing: no link and no "Preview"; the other rows keep both', async () => {
+  const w = W();
+  const world = makeWorld();
+  const superset = addSet(world, 'value:sup', 'superset for the concept of tapestry values');
+  const concept = addConcept(world, 'tapestry value', 'tapestry value', superset);
+  addElement(world, 'burrow', 'burrow', [superset]);
+  world.elements.set('Holland Lop', { key: 'Holland Lop', name: null, sets: [superset] });
+  await withPage({ at: setsHref(concept, { select: [superset] }), world }, async (p) => {
+    sane(p, 'tapestry value');
+    const c = needWorkspace(p, 'tapestry value', 'WP18');
+    const rows = listRows(p.env.tree);
+    assert(show(rows.map((r) => r.name)) === show(['burrow']) && rows[0].preview, `WP18: burrow is a link with "Preview", and the only one (ADR node-reduction-verdict/0002 Decision 8); got ${show(rows.map((r) => r.name))}`);
+    assert(flat(vtext(c.list)).includes('Holland Lop'), `WP18: "Holland Lop" stands in the list as its own name; the list reads ${show(flat(vtext(c.list)).slice(0, 300))}`);
+    const previews = visibleAll(c.list, (x) => isButton(x) && flat(vtext(x)) === w.X69[0]);
+    assert(previews.length === 1, `WP18: one "Preview", burrow's; got ${previews.length}`);
+  });
+});
+
 
 async function run() {
   let pass = 0;

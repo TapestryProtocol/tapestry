@@ -208,7 +208,7 @@ function expectedNodeWords() {
   };
 }
 // The number of strings each list holds in the words file, as the plan names them.
-const SIZES = { X168: 4, X169: 6, X172: 4, L17: 2, W7: 5, B27: 12 };
+const SIZES = { X168: 4, X169: 8, X172: 4, L17: 2, W7: 5, B27: 12 };
 // The plan's MONTHS: the twelve three-letter month names of the words file's date rule (section 2.8).
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -514,7 +514,8 @@ test('NL8: pagedOf. It gives null with no answer. Page 1 of 29,320 gives "1 to 2
   assert(wrong.length === 0, `NL8: ${wrong.join('; ')} (${ADR} Decision 7: ExplorerTable's paged, { total, matched, page, pages, start, end, reading, asked: { a, b } }, and "While a read runs"; Amendment 2's filter; ${PLAN}, pagedOf(answer, view, reading, last))`);
 });
 
-const KINDS = ['word', 'tag-node', 'change-entry', 'person-node', 'placeholder', 'outside'];
+// The last two are story node-reduction-verdict #2's (ADR node-reduction-verdict/0002 Decisions 6 and 9).
+const KINDS = ['word', 'tag-node', 'change-entry', 'person-node', 'placeholder', 'outside', 'atom', 'tapestry-value'];
 
 test('NL9: kindWords for each kind, and \'\' for an unknown one', () => {
   const { kindWords } = nodesModule('NL9', 'kindWords()');
@@ -534,7 +535,7 @@ test('NL9: kindWords for each kind, and \'\' for an unknown one', () => {
     const got = kindWords(kind, probe);
     if (got !== `probe ${kind}`) wrong.push(`kindWords(${show(kind)}, a WORDS whose X169 reads "probe ${kind}") is ${show(got)}; the words come from WORDS.X169`);
   });
-  assert(wrong.length === 0, `NL9: ${wrong.join('; ')} (${ADR} Decision 7, "The cells", Kind: X169's string for the row's kind, in the order word, tag-node, change-entry, person-node, placeholder, outside; ${PLAN}, kindWords(kind, WORDS))`);
+  assert(wrong.length === 0, `NL9: ${wrong.join('; ')} (${ADR} Decision 7, "The cells", Kind: X169's string for the row's kind, in the order word, tag-node, change-entry, person-node, placeholder, outside, and ADR node-reduction-verdict/0002 Decision 9's atom and tapestry-value; ${PLAN}, kindWords(kind, WORDS))`);
 });
 
 test('NL10: shownName and nameCaption for: an own name; a worked-out name; neither; and a name of \'\' with a worked-out name', () => {

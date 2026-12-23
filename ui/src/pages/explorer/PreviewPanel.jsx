@@ -4,7 +4,7 @@ import { WORDS, fill, parts } from '@tapestry/explorerWords';
 import { relationshipPath } from '@tapestry/explorerAddress';
 import { sitsUnderText } from '@tapestry/explorerConcepts';
 import { typeCell, requiredWords, valuesFromParts } from '@tapestry/explorerConcept';
-import { cutPubkey, previewTagValue, whoLabel } from '@tapestry/explorerNonWord';
+import { cutPubkey, nonWordMeta, previewTagValue, whoLabel } from '@tapestry/explorerNonWord';
 import { previewSummaryKind } from '@tapestry/explorerPanels';
 import { sentenceFor } from '@tapestry/explorerRelationship';
 import { markOf, reasonsOf, sentenceOf } from '@tapestry/explorerWord';
@@ -56,6 +56,10 @@ function kindCaptionFor(summaryKind, target) {
       return WORDS.K23;
     case 'placeholder':
       return WORDS.K24;
+    case 'atom':
+      return WORDS.K28;
+    case 'tapestry-value':
+      return WORDS.K29;
     case 'dashed-join':
       return WORDS.L9;
     case 'own-properties':
@@ -93,6 +97,9 @@ function RouteRows({ rows, onFollow }) {
   );
 }
 
+// An Atom and a tapestry value have no field of their own to show: their sentence says what each is (NW9, NW10).
+const BARE_KINDS = ['atom', 'tapestry-value'];
+
 const HEADERS_KINDS = ['headers-concept', 'headers-line', 'headers-count', 'headers-self-instance'];
 
 /**
@@ -102,6 +109,9 @@ const HEADERS_KINDS = ['headers-concept', 'headers-line', 'headers-count', 'head
  * picture's own answer and so stands whatever the concept's read does (B34); and a line, a count and X258, each with
  * "Close" and no "Open" and no kind caption, as they are worked out and never stored. Its X184 opens `own-properties`
  * with each property a link.
+ *
+ * An Atom, and a tapestry value whose key is a UUID, show their kind line and their sentence (story node-reduction-verdict
+ * #2; ADR node-reduction-verdict/0002 Decision 9).
  */
 export default function PreviewPanel({ onReadStatus }) {
   const { preview, closePreview, layoutMode } = usePanels();
@@ -123,7 +133,7 @@ export default function PreviewPanel({ onReadStatus }) {
         return;
       }
 
-      if (sk === 'tag-node' || sk === 'change-entry' || sk === 'person-node' || sk === 'placeholder') {
+      if (sk === 'tag-node' || sk === 'change-entry' || sk === 'person-node' || sk === 'placeholder' || BARE_KINDS.includes(sk)) {
         setState({ status: READING, data: preview, check: null });
         const { status, body } = await readAnswer(DESCRIBE_NON_WORD_API, { node: preview.key, pov: 'everyone' });
         if (!live) return;
@@ -171,6 +181,17 @@ export default function PreviewPanel({ onReadStatus }) {
         if (base.description === null) {
           const vn = await readAnswer(VAL_NODES_API, { node: preview.key, pov: 'everyone' });
           if (!live) return;
+          // An element's row gives no kind, and an Atom is an element and no word (ADR node-reduction-verdict/0002
+          // Decision 6): its kind is read as a node that is not a word.
+          if (vn.status === 200 && vn.body && vn.body.data && vn.body.data.isWord === false) {
+            const nw = await readAnswer(DESCRIBE_NON_WORD_API, { node: preview.key, pov: 'everyone' });
+            if (!live) return;
+            if (nw.status === 401 || nw.status === 403) { onReadStatus(nw.status); return; }
+            const kind = nw.status === 200 && nw.body && nw.body.data ? nw.body.data.kind : null;
+            if (!BARE_KINDS.includes(kind)) { setState({ status: FAILED, data: preview, check: null }); return; }
+            setState({ status: IN, data: nw.body.data, check: null, kind });
+            return;
+          }
           if (vn.status === 200 && vn.body && vn.body.data && vn.body.data.word) {
             base.description = vn.body.data.word.description || null;
           }
@@ -242,7 +263,7 @@ export default function PreviewPanel({ onReadStatus }) {
   const retry = useCallback(() => setRun((n) => n + 1), []);
   if (!preview) return null;
 
-  const summaryKind = previewSummaryKind(preview);
+  const summaryKind = state.kind || previewSummaryKind(preview);
   const name = preview.name || (state.data && state.data.name) || WORDS.X84;
   const cls = ['explorer-card', 'explorer-preview-panel', layoutMode.previewFloat && 'explorer-panel-floating'].filter(Boolean).join(' ');
 
@@ -419,6 +440,12 @@ export default function PreviewPanel({ onReadStatus }) {
               </dl>
             );
           })()}
+
+          {BARE_KINDS.includes(summaryKind) && (
+            <div className="explorer-preview-fields">
+              {nonWordMeta({ kind: summaryKind }, WORDS).sentenceIds.map((id) => <p key={id} className="body-small">{WORDS[id]}</p>)}
+            </div>
+          )}
 
           {summaryKind === 'dashed-join' && (
             <ul className="explorer-preview-join-list">

@@ -1057,6 +1057,7 @@ test('WL21: FILLS gains thisWord, the fill of the story\'s "Reading this word…
 test('WL22: wordOutcome(status, body) reads the page read\'s answer as pageOutcome reads the concept page\'s: refused for 401 and 403; not-found only for a 404 unknown-node, or a 400 invalid-input naming the input node; word for a 200 with a concept, not-word for a 200 with none; failed for anything else, a 404 with no code or another code, and a 400 naming another input or with another code among them (review round 1, Non-blocking 1)', () => {
   const M = wordLib('WL22', 'wordOutcome');
   const ok = (concepts) => ({ success: true, data: { node: { tapestryKey: key(900) }, pov: 'everyone', concepts, validationNodes: [] } });
+  const says = (concepts, isWord) => ({ success: true, data: { ...ok(concepts).data, isWord } });
   const cases = [
     [401, null, 'refused'],
     [403, { success: false, code: 'not-allowed' }, 'refused'],
@@ -1074,6 +1075,11 @@ test('WL22: wordOutcome(status, body) reads the page read\'s answer as pageOutco
     [200, ok([{ tapestryKey: C.dog.tapestryKey, name: 'dog' }]), 'word'],
     [200, ok([{ tapestryKey: C.conceptHeader.tapestryKey, name: 'concept header' }, { tapestryKey: C.word.tapestryKey, name: 'word' }]), 'word'],
     [200, ok([]), 'not-word'],
+    // Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 6): the answer's isWord decides, since the
+    // concepts atom and tapestry value make no word; an answer without it reads as before.
+    [200, says([{ tapestryKey: key(901), name: 'atom' }], false), 'not-word'],
+    [200, says([{ tapestryKey: C.dog.tapestryKey, name: 'dog' }, { tapestryKey: key(902), name: 'tapestry value' }], true), 'word'],
+    [200, says([], false), 'not-word'],
     [200, { success: true, data: {} }, 'failed'],
     [200, null, 'failed'],
     [500, null, 'failed'],

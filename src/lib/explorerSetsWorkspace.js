@@ -62,6 +62,7 @@
 'use strict';
 
 const { byName } = require('./explorerConcept');
+const { valueText } = require('./explorerNonWord');
 const { WORDS, fill, parts } = require('./explorerWords');
 const { lockFollow } = require('./explorerSafety');
 
@@ -268,6 +269,9 @@ function toggleSet(selection, key) {
   return { kind: 'sets', keys: [...selection.keys, key] };
 }
 
+/** Elements A to Z by the name the list shows: a value node's is its value. */
+const byShown = (els) => byName(els.map((el) => ({ el, name: el.name || valueText(el), tapestryKey: el.tapestryKey }))).map((r) => r.el);
+
 function matching(elementRows, selection, t) {
   const seen = new Set();
   const rows = (Array.isArray(elementRows) ? elementRows : []).filter((el) => {
@@ -277,9 +281,9 @@ function matching(elementRows, selection, t) {
     return true;
   });
   const kind = selection ? selection.kind : 'superset';
-  if (kind === 'none') return byName(rows.filter((el) => t.isNone(el)));
-  if (kind === 'sets') return byName(rows.filter((el) => { const c = t.closureOf(el); return selection.keys.every((k) => c.has(k)); }));
-  return byName(rows);
+  if (kind === 'none') return byShown(rows.filter((el) => t.isNone(el)));
+  if (kind === 'sets') return byShown(rows.filter((el) => { const c = t.closureOf(el); return selection.keys.every((k) => c.has(k)); }));
+  return byShown(rows);
 }
 
 function modKey(platform) {

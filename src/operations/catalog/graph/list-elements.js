@@ -28,12 +28,14 @@ const { KEY_PATTERN } = require('./_nodes');
 // Decision 2; ADR graph-operations-first-slice/0065 Decision 4), and the order of an element's sets, shared with the
 // reads of one word (ADR tapestry-explorer-read/0005 Decision 1).
 const { types, countElements, pageOf, setsByElement } = require('./_walk');
+const { kindsOf } = require('./_nodeRows');
 // What always stops a take-out, a move or an add: the operations' own checks, in their order (ADR
 // concept-sets-workspace/0002 Decision 7).
 const L = require('./_locks');
 
 const READ = 'graph list-elements';
-const KEY = new RegExp(KEY_PATTERN);
+/** A key a page may end at: a node's, or a value node's, which is the value itself (ADR node-reduction-verdict/0002 Decision 7). */
+const isKey = (x) => typeof x === 'string' && x !== '';
 
 /**
  * The sets statement: for each element keyed in $keys, each node of the listed walk that holds it directly through the
@@ -69,6 +71,7 @@ const ELEMENT = {
   description: 'An element, answered (C3), with the sets that hold it directly when sets was asked',
   properties: {
     ...R.NODE.properties,
+    kind: { type: 'string', enum: ['atom', 'tapestry-value'], description: 'Only for an element that is no word: atom for an Atom, tapestry-value for a value an Atom points to, whose tapestryKey is the value' },
     sets: {
       type: 'array',
       description: 'With sets: each set of the listed walk that holds it directly, once; the listed superset or set first, then by name',
@@ -100,7 +103,7 @@ module.exports = {
   description: [
     "The elements of a concept (`concept`, its header's tapestryKey): every node its class thread reaches, through its sets and the sets below them, each once. Or those of a set (`set`, a set's or a superset's tapestryKey): its own and those of the sets below it. With `direct`, only those directly under the superset or the set. A node that only names the concept in its z tag is listed once it is wired.",
     "Read from a point of view: the owner's by default. An element counts when it has no author, when its author is the instance's assistant or its owner, or when the owner's web of trust scores its author above the verified cutoff (GrapeRank's influence, above VERIFIED_FOLLOWERS_INFLUENCE_CUTOFF). `pov=everyone` counts every author's claims. The answer says how many the point of view kept and left out, across the whole list.",
-    'Each element comes as { tapestryKey, name, address, author, own }, up to `limit` a page in tapestryKey order. Pass the answer\'s `cursor` to get the next page; it is null on the last. A cursor works only with the inputs that gave it.',
+    'Each element comes as { tapestryKey, name, address, author, own }, with `kind`, atom or tapestry-value, when it is one of those and no word, up to `limit` a page in tapestryKey order. Pass the answer\'s `cursor` to get the next page; it is null on the last. A cursor works only with the inputs that gave it.',
     "With `sets`, each element also carries `sets`: each set of the listed walk that holds it directly, once, as { tapestryKey, name, removeRefused, moveRefused }. For a concept, the walk's sets are its superset and every set below it; for a set, the set and every set below it. The listed concept's superset, or the listed set, comes first when it holds the element, then the rest by name from A to Z without case, then as written, then by tapestryKey. A set keyed {} or with no key answers a null tapestryKey. Sets are structure, whoever wrote them; `sets` changes no row, no order, no count and no page.",
     "With `sets`, each set also says what always stops a change to it, as the operation itself would refuse it, first refusal first. `removeRefused` is what `graph remove-from-concept` refuses taking the element out of the listed concept with this set as `set` (for a set's listing, judged for every concept reaching the set: a refusal of the concept itself only when each of them gives it): the element itself (`tag-node`, `made-elsewhere`), the concept (`reserved-key`, or `made-elsewhere` for a concept header taken out of a concept another operation makes), the set (`not-a-set`), the rule that every node keeps a concept (`last-concept`), then whose claim the membership is (`firmware-membership`, `author-claim`). `moveRefused` is what `graph move-element` refuses moving the element with this set as `from`, into any set that keeps its concepts: `tag-node`, `made-elsewhere` (a concept header never moves), `not-a-set`, `properties-set`, then `firmware-membership` or `author-claim` over the set's own links. A move into a set that would take the element out of a concept or into one can be refused for that target's sake, and neither field says so; nor do they say what depends on the call's other inputs or on the rest of the graph (`other-concept`, `different-concepts`, a target's checks, JSON that can't be read). The firmware reason follows the owner's firmware safety switch: with safety off no set says `firmware-membership`, and the next check answers. A concept's listing with `sets` also says `addRefused`: what `graph add-to-concept` refuses every add to the concept with (`reserved-key`, `no-superset`, `made-elsewhere`), or null; a set's listing doesn't. The reasons are facts of structure, the same from every point of view, and a snapshot: a write in between can change them.",
   ].join('\n\n'),
@@ -146,7 +149,7 @@ module.exports = {
     const read = (cypher, params) => graph.read(cypher, params);
     const pov = await R.resolvePov(read, inputs.pov);
     const scope = withSets ? R.scopeOf([concept, set, direct, pov.name, true]) : R.scopeOf([concept, set, direct, pov.name]);
-    const after = inputs.cursor ? R.decodeCursor(READ, scope, inputs.cursor, (p) => typeof p === 'string' && KEY.test(p)) : null;
+    const after = inputs.cursor ? R.decodeCursor(READ, scope, inputs.cursor, isKey) : null;
 
     const key = concept || set;
     const input = concept ? 'concept' : 'set';
@@ -189,6 +192,8 @@ module.exports = {
     const rows = await read(pageOf(T, walk, limit + 1), { ...params, after });
     const page = R.pageOf(rows, limit, (last) => R.encodeCursor(READ, scope, last.tapestryKey));
     const elements = page.items.map((r) => R.nodeOf(r, pov.own));
+    const kinds = await kindsOf(read, elements.map((e) => e.tapestryKey));
+    for (const e of elements) if (kinds.has(e.tapestryKey)) e.kind = kinds.get(e.tapestryKey);
     let addRefused;
     if (withSets && (elements.length || concept)) {
       const held = elements.length ? setsByElement(await read(setsOf(T, !!concept), { key, keys: elements.map((e) => e.tapestryKey) })) : new Map();

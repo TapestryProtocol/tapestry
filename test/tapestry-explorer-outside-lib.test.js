@@ -64,8 +64,8 @@ test('ONL2: explorerNonWord.js includes outside in NON_WORD_KINDS, maps nonWordM
   const { NON_WORD_KINDS, isNonWordKind, nonWordMeta, relationshipQuery } = require(NON_WORD_MOD);
   const { WORDS } = require(WORDS_MOD);
   assert(isNonWordKind('outside'), 'isNonWordKind("outside") must be true');
-  assert(Array.isArray(NON_WORD_KINDS) && NON_WORD_KINDS.includes('outside') && NON_WORD_KINDS.length === 5,
-    `NON_WORD_KINDS must hold the five non-word kinds; got ${show(NON_WORD_KINDS)}`);
+  assert(Array.isArray(NON_WORD_KINDS) && NON_WORD_KINDS.includes('outside') && NON_WORD_KINDS.length === 7,
+    `NON_WORD_KINDS must hold the seven non-word kinds; got ${show(NON_WORD_KINDS)}`);
   const meta = nonWordMeta({ kind: 'outside', node: { name: 'tag' } }, WORDS);
   assert(meta && meta.kindId === 'K27' && show(meta.sentenceIds) === show(['NW8']),
     `nonWordMeta("outside") mismatch: got ${show(meta)}`);

@@ -255,6 +255,7 @@ function viewOf(w, ck) {
     const sup = s.supersetOf.length > 0;
     return {
       tapestryKey: key, kind: sup ? 'superset' : 'set', core: sup, deleteRefused: sup ? 'not-a-set' : null,
+      linkRefused: w.linkRefused || null,
       links: s.parents.slice().sort().map((p) => ({ parent: p, firmware: false, peer: null, parentRefused: null })),
       supersetOf: byName(s.supersetOf.map((x) => ({ ...x }))),
     };
@@ -1833,6 +1834,18 @@ test('WC2 (AC1): when every add is refused, CH452 by its reason stands once unde
 }));
 
 // ── WC3 (AC2) ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('WC2b [node-reduction-verdict #2, AC3]: when no set goes under the concept (list-set-links\' linkRefused, as for atom and tapestry value), the tree card shows no "New set", and CH452 still says why no element is added', caseOf('WC2b', async () => {
+  const w = W();
+  for (const linkRefused of ['made-elsewhere', null]) {
+    const world = changeWorld((x) => { x.addRefused.set(PETS(), 'made-elsewhere'); x.linkRefused = linkRefused; });
+    await withPage({ world, at: SETS(PETS()) }, async (p) => {
+      const c = needWorkspace(p, 'pets', `WC2b (${linkRefused})`);
+      assert(textHas(p.env.tree, plain(fill(w.CH452[1], { concept: 'pets' }))), `WC2b (${linkRefused}): CH452's second line stands`);
+      assert(!!worded(p, w.CH10[0], c.tree) === (linkRefused === null), `WC2b (${linkRefused}): "${w.CH10[0]}" ${linkRefused ? 'doesn\'t show' : 'shows'} (ADR node-reduction-verdict/0002 Amendment 1, point 4)`);
+    });
+  }
+}));
 
 test('WC3 (AC2; ADR Decisions 3 to 6 and 9): "Add to a set…" opens the chooser of the own sets that don\'t hold the element directly, A to Z, captioned CH423, filtered with CH425; Esc returns focus; a choice adds at once with CH422 and every change control aria-disabled, reads back keeping the rows, then toasts CH431 and returns focus', caseOf('WC3', async () => {
   const w = W();

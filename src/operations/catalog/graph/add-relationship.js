@@ -8,7 +8,17 @@
  */
 
 const { CHANGE_ENTRY } = require('../../changes');
+const { refusal } = require('../../refusal');
 const N = require('./_nodes');
+const X = require('./_elements');
+
+const IS_ATOM = Object.freeze({ code: 'made-elsewhere', status: 409, when: "An end that is an Atom: graph create-atoms makes an Atom's relationships, and nothing else adds one; the refusal names the end" });
+/** Refuses an Atom at either end, `wanted` as [input, key] (ADR node-reduction-verdict/0002 Amendment 1, point 5). */
+async function requireNoAtom(tx, wanted) {
+  const atoms = new Set((await tx.read('MATCH (n:Atom:TapestryNode) WHERE n.tapestryKey IN $keys RETURN n.tapestryKey AS key', { keys: wanted.map(([, key]) => key) })).map((r) => r.key));
+  const hit = wanted.find(([, key]) => atoms.has(key));
+  if (hit) throw refusal(IS_ATOM.code, `${hit[1]}, which ${hit[0]} names, is an Atom, which holds one field of a word: ${X.CREATE_ATOMS} alone makes its relationships. Nothing changed.`, { input: hit[0] });
+}
 
 module.exports = {
   group: 'graph',
@@ -38,13 +48,14 @@ module.exports = {
       },
     },
   },
-  refusals: [N.UNKNOWN_NODE],
+  refusals: [N.UNKNOWN_NODE, IS_ATOM],
   guards: [{ rule: 'relationship-type-allowed', items: (inputs) => [{ type: inputs.type, from: inputs.from, to: inputs.to }] }],
   repeatKey: ['from', 'to', 'type'],
 
   async apply(inputs, ctx) {
     const { from, to, type } = inputs;
     await N.requireNodes(ctx.tx, [['from', from], ['to', to]]);
+    await requireNoAtom(ctx.tx, [['from', from], ['to', to]]);
     // `type` matched TYPE_PATTERN and passed the guard, so it is a plain name the graph declares.
     const { counters, rows } = await ctx.tx.run(
       `MATCH (a:TapestryNode {tapestryKey: $from}) WHERE NOT a:GraphChange

@@ -1,6 +1,7 @@
 /**
- * Pure rules and display helpers for a node that is not a word (tag node, change entry, person node, placeholder):
- * tapestry-explorer-nodes #2 (ADR tapestry-explorer-nodes/0002 Decision 4).
+ * Pure rules and display helpers for a node that is not a word (tag node, change entry, person node, placeholder, node
+ * outside every concept, Atom, tapestry value): tapestry-explorer-nodes #2 (ADR tapestry-explorer-nodes/0002 Decision
+ * 4) and node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decisions 6, 8 and 9).
  *
  * Pure CJS, zero requires and zero imports. Imported by the browser through the `@tapestry/explorerNonWord` alias
  * in ui/vite.config.js.
@@ -8,13 +9,15 @@
 
 'use strict';
 
-const NON_WORD_KINDS = ['tag-node', 'change-entry', 'person-node', 'placeholder', 'outside'];
+const NON_WORD_KINDS = ['tag-node', 'change-entry', 'person-node', 'placeholder', 'outside', 'atom', 'tapestry-value'];
+// The nodes whose key is no UUID: value nodes, whose key is the value itself (ADR node-reduction-verdict/0002 Decision 3).
+const UUID_RE = /^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$/i;
 const VALUE_PREVIEW_MAX = 300;
 const KEY_CUT = 8;
 
 const text = (x) => (typeof x === 'string' && x !== '' ? x : null);
 
-/** Whether `kind` is one of the four P10/B20 non-word kinds built in queue story 15. */
+/** Whether `kind` is one of the kinds of a node that is not a word. */
 function isNonWordKind(kind) {
   return typeof kind === 'string' && NON_WORD_KINDS.includes(kind);
 }
@@ -46,7 +49,30 @@ function nonWordMeta(data, WORDS) {
   if (kind === 'outside') {
     return { kindId: 'K27', sentenceIds: ['NW8'], ownerName: fallback };
   }
+  if (kind === 'atom') {
+    return { kindId: 'K28', sentenceIds: ['NW9'], ownerName: fallback };
+  }
+  if (kind === 'tapestry-value') {
+    return { kindId: 'K29', sentenceIds: ['NW10'], ownerName: fallback };
+  }
   return null;
+}
+
+/**
+ * The value of a value node that is no word, which stands as its name, or null for any other node (ADR
+ * node-reduction-verdict/0002 Decision 8). A read that gives the node's kind says which it is. One that gives none
+ * tells by the node: it has no name and no address, and its key is no UUID.
+ */
+function valueText(node) {
+  const key = text(node && node.tapestryKey);
+  if (key === null || text(node.name)) return null;
+  const isValue = text(node.kind) ? node.kind === 'tapestry-value' : !text(node.address) && !UUID_RE.test(key);
+  return isValue ? key : null;
+}
+
+/** Whether nothing opens a node: a value node has a page only when its value happens to be a UUID (Decision 8). */
+function opensNothing(node) {
+  return valueText(node) !== null && !UUID_RE.test(node.tapestryKey);
 }
 
 /**
@@ -132,6 +158,8 @@ module.exports = {
   VALUE_PREVIEW_MAX,
   isNonWordKind,
   nonWordMeta,
+  valueText,
+  opensNothing,
   previewTagValue,
   whoLabel,
   cutPubkey,
