@@ -85,6 +85,7 @@ const LACKS = Object.freeze({
 const LACK_SETS = Object.freeze([...Object.keys(LACKS).map((x) => [x]), ['atom', 'tapestry-value', TYPES.INTO, TYPES.OF, TYPES.VALUE]]);
 
 /** What stands under what in an instance where a concept of the two isn't alone: [the set above, the superset below]. */
+const DRY_RUNS = Array.from({ length: 16 }, (_, i) => `dry${i}`);
 const STANDS_UNDER = Object.freeze({
   atomUnder: [['word-superset', 'atom-superset']], valueUnder: [['word-kinds', 'tapestry-value-superset']], bothUnder: [['word-superset', 'atom-superset'], ['word-superset', 'tapestry-value-superset']],
   oneUnderOther: [['tapestry-value-superset', 'atom-superset']],
@@ -162,6 +163,24 @@ const SCENES = {
       }
     },
     requests: (k) => [readiness('read', k.lop), make('make', k.lop)],
+  },
+  // Ten pairs lead from box's depth up to a list inside size: more ways down than a read's steps, and the Atoms' keys, new at each
+  // call, mustn't settle which are taken.
+  listed: {
+    before: (seed) => {
+      seed.property('rabbitBreed.box', 'box', 'object', ['primary:rabbitBreed']);
+      seed.property('rabbitBreed.box.depth', 'depth', 'string', ['rabbitBreed.box']);
+      seed.property('rabbitBreed.size.tags', 'tags', 'array', ['rabbitBreed.size']);
+      seed.storeSet('breed-schema', (j) => { const p = j.jsonSchema.properties.rabbitBreed.properties; p.box = { type: 'object', properties: { depth: { type: 'string' } } }; p.size.properties.tags = { type: 'array' }; return j; });
+      let below = 'rabbitBreed.box.depth';
+      for (let i = 0; i < 10; i++) {
+        seed.property(`top${i}`, 'x', 'object', i === 9 ? ['rabbitBreed.size.tags'] : []);
+        for (const side of ['a', 'b']) { seed.property(`rung${i}${side}`, `x${side}`, 'object', [`top${i}`]); seed.link(below, 'IS_A_PROPERTY_OF', `rung${i}${side}`); }
+        below = `top${i}`;
+      }
+      seed.edit('lop', (j) => { j.rabbitBreed.box = { depth: '2 ft' }; });
+    },
+    requests: (k) => [readiness('read', k.lop), ...DRY_RUNS.map((id) => make(id, k.lop, { dryRun: true })), make('make', k.lop)],
   },
   noData: { before: (seed) => seed.storeSet('g-text', (j) => ({ graphContext: j.graphContext })), requests: (k) => [make('make', k['g-text']), make('dry', k['g-text'], { dryRun: true })] },
   noSchemas: { before: (seed) => { seed.entries.push([seed.keys['type-CITES'], { word: { slug: 'cites', name: 'cites' }, relationshipType: { alias: 'CITES' } }]); }, requests: (k) => [make('make', k['type-CITES'])] },
@@ -486,10 +505,13 @@ test('CA25 [AC10, AC11; Amendment 2, point 2]: an instance where atom or tapestr
   }
 });
 
-test('CA26 [AC1, AC8; Amendment 2, point 4]: with ten pairs of property nodes that no concept holds over origin\'s, lop can be reduced, and its Atoms are made', () => {
-  assert(answer('ladder/read').body.data.reducible.outcome === 'passes', 'guard: the check passes');
-  assert(did('ladder/make', 'created').match.outcome === 'passes', 'and they match');
-  atomsAre('ladder', 'lop');
+test('CA26 [AC1, AC8; Amendment 2, point 4]: with ten pairs of property nodes that no concept holds over origin\'s, lop can be reduced, and its Atoms are made. So it is with ten that lead up to a list, and each of sixteen dry runs says so', () => {
+  for (const s of ['ladder', 'listed']) assert(answer(`${s}/read`).body.data.reducible.outcome === 'passes', `guard: ${s}: the check passes`);
+  for (const id of DRY_RUNS) did(`listed/${id}`, 'would-create');
+  for (const s of ['ladder', 'listed']) {
+    assert(did(`${s}/make`, 'created').match.outcome === 'passes', `${s}: and they match`);
+    atomsAre(s, 'lop');
+  }
 });
 
 test('CA27 [AC8; Amendment 2, point 5]: a word with no data of its own is refused, not-reducible, saying so, and a dry run too. A word whose concept has no JSON Schema is told that, and not that something couldn\'t be checked', () => {

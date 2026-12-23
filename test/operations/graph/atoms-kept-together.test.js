@@ -113,6 +113,11 @@ const SCENES = {
       post('create-element, no set', 'create-element', { concept: k.spare, name: 'Rex' }), post('add-to-concept, no set', 'add-to-concept', { node: k.lop, concept: k.spare }),
     ],
   },
+  // A set in one that such a link put there: the other set's link is the one to take out.
+  nested: {
+    before: (seed) => { for (const [a, b] of [['pet-superset', 'word-kinds'], ['tapestry-value-superset', 'spare-superset'], ['spare-superset', 'word-kinds']]) seed.link(a, 'IS_A_SUPERSET_OF', b); },
+    requests: (k) => [post('create-element', 'create-element', { concept: k.pet, set: k['word-kinds'], name: 'Rex', fields: { owner: 'Ann' } })],
+  },
   plainSets: { requests: (k) => [post('pet under spare', 'link-set', { set: k['pet-superset'], parent: k['spare-superset'] })] },
   ends: {
     before: (seed) => { withAtoms(seed); seed.link(NAME, 'CITES', 'keeper'); },
@@ -345,12 +350,14 @@ test('AK14 [AC3; Amendment 1, point 5]: graph add-relationship, alone and in a b
   assert(cites(scenes.ends.before) === 1 && cites(scenes.ends.after) === 0, 'and none was added');
 });
 
-test('AK15 [AC3; Amendment 2, point 7]: a set that an older link put under tapestry value takes no node: graph create-element and graph add-to-concept refuse it as set, or as concept when it is that concept\'s own superset and no set is given: made-elsewhere, naming tapestry value, graph create-atoms, and graph unlink-set, which takes the link out', async () => {
+test('AK15 [AC3; Amendment 2, point 7]: a set that an older link put under tapestry value takes no node: graph create-element and graph add-to-concept refuse it as set, or as concept when it is that concept\'s own superset and no set is given: made-elsewhere, naming tapestry value, graph create-atoms, and graph unlink-set, which takes the link out: the one of the set directly under it', async () => {
   const { req, scenes } = await ran();
   for (const [op, input] of [['create-element', 'set'], ['add-to-concept', 'set'], ['create-element, no set', 'concept'], ['add-to-concept, no set', 'concept']]) {
     const body = refusedWith(req(`oldLink/${op}`), 'made-elsewhere', op);
     assert(body.input === input && ['tapestry value', 'graph create-atoms', 'graph unlink-set'].every((x) => body.error.includes(x)), `${op}: the input ${input}, with tapestry value and both operations named; got ${show([body.input, body.error])}`);
   }
+  const nested = refusedWith(req('nested/create-element'), 'made-elsewhere', 'a nested set');
+  assert(nested.input === 'set' && /the set directly under that concept/.test(nested.error), `it says whose link to take out; got ${show(nested.error)}`);
   const { keys } = scenes.oldLink.seed;
   const { nodes, rels } = scenes.oldLink.after;
   const spare = nodes.find((n) => n.props.tapestryKey === keys['spare-superset']).eid;

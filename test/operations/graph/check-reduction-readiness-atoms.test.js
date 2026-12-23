@@ -81,6 +81,7 @@ const firstKey = (seed, id, d, n = 0) => {
 /** breed's JSON Schema, in the store, changed. */
 const schemaIs = (fn, more = {}) => (seed) => { seed.atomize('lop', more.row); seed.storeSet('breed-schema', (j) => { fn(j.jsonSchema, j); return j; }); };
 
+const LENGTHS = [['13 in', '5 in'], ['1', '2'], ['3', '4'], ['5', '6']];
 const TEXTS = ['twofold', 'Thumper', 'Clover', 'Hazel'];
 const CASES = {
   none: () => {},
@@ -192,6 +193,31 @@ const CASES = {
     seed.storeSet('twofold', (j) => { j.rabbitBreed.name = 'new'; j.pet.name = 'newer'; return j; });
     seed.storeSet('breed-schema', (j) => { j.jsonSchema.properties.rabbitBreed.properties.name.enum = ['Thumper', 'new']; return j; });
   }])),
+  // The same two nodes, and one of the two names edited after, on either side: the other still holds its own.
+  ...Object.fromEntries([['editBreed', 'rabbitBreed'], ['editPet', 'pet']].map(([name, section]) => [name, (seed) => {
+    seed.link('rabbitBreed.name', 'IS_A_PROPERTY_OF', 'primary:pet');
+    seed.link('pet.name', 'IS_A_PROPERTY_OF', 'primary:rabbitBreed');
+    seed.edit('twofold', (j) => { j.pet.name = 'Thumper'; });
+    seed.atomize('twofold');
+    seed.storeSet('twofold', (j) => { j[section].name = 'edited'; return j; });
+  }])),
+  // Size is an object in breed and in pet, and either node can stand in both: what is inside tells. The lengths settle which
+  // of the two Atoms is placed first, so there are several.
+  ...Object.fromEntries(LENGTHS.map(([a, b], i) => [`objects${i}`, (seed) => {
+    seed.property('pet.size', 'size', 'object', ['primary:pet', 'primary:rabbitBreed']);
+    seed.property('pet.size.length', 'length', 'string', ['pet.size']);
+    seed.link('rabbitBreed.size', 'IS_A_PROPERTY_OF', 'primary:pet');
+    seed.edit('twofold', (j) => { j.rabbitBreed.size = { length: a }; j.pet.size = { length: b }; });
+    seed.atomize('twofold');
+  }])),
+  // Nine pairs lead from size's length up to a list of breed's, which the check doesn't look under.
+  listed: (seed) => {
+    seed.property('rabbitBreed.tags', 'tags', 'array', ['primary:rabbitBreed']);
+    seed.storeSet('breed-schema', (j) => { j.jsonSchema.properties.rabbitBreed.properties.tags = { type: 'array' }; return j; });
+    ladder(seed, 'rabbitBreed.size.length', 9);
+    seed.link('top8', 'IS_A_PROPERTY_OF', 'rabbitBreed.tags');
+    seed.atomize('lop');
+  },
   // Origin's node belongs to gauge now, a concept lop isn't in.
   elsewhere: graphIs((seed) => seed.moveProperty('rabbitBreed.origin', 'primary:gauge')),
   // Origin's node is under groups of eight nodes alone, with more ways up than any read could follow.
@@ -220,6 +246,7 @@ const CASES = {
     seed.atomize('lop');
   }])),
   noData: (seed) => seed.storeSet('g-text', (j) => ({ graphContext: j.graphContext })),
+  noDataButWord: (seed) => seed.storeSet('g-text', (j) => ({ graphContext: j.graphContext, word: { wordTypes: ['word', 'gauge'], coreMemberOf: [] } })),
   circle: graphIs((seed) => seed.link('lop:rabbitBreed.size.paw', TYPES.INTO, 'lop:rabbitBreed.size')),
   noJson: (seed) => { seed.atomize('lop'); seed.entries.splice(seed.entries.findIndex(([k]) => k === seed.keys.lop), 1); },
   both: (seed) => seed.storeSet('lop', (j) => { Object.assign(j.rabbitBreed, { ears: 5, origin: '', note: seed.keys.lop, name: ['a', 5, ''] }); return j; }),
@@ -232,9 +259,10 @@ READS.crossed = ['twofold'];
 READS.crossedToo = ['twofold'];
 READS.oneOfTwo = ['twofold'];
 READS.noneAndShared = ['twofold'];
-for (const name of ['oneOfItsOwn', 'either', 'eitherToo', 'edited', 'editedToo', ...TEXTS.flatMap((_, i) => [`choice${i}`, `mixed${i}`])]) READS[name] = ['twofold'];
+for (const name of ['oneOfItsOwn', 'either', 'eitherToo', 'edited', 'editedToo', 'editBreed', 'editPet', ...TEXTS.flatMap((_, i) => [`choice${i}`, `mixed${i}`]), ...LENGTHS.map((_, i) => `objects${i}`)]) READS[name] = ['twofold'];
 READS.emptied = ['g-text'];
 READS.noData = ['g-text'];
+READS.noDataButWord = ['g-text'];
 READS.none = ['lop', 'burrow', 'loose', 'section-text', ...A.GAUGES.map(([id]) => id)];
 
 let ALL = null;
@@ -402,16 +430,19 @@ test('RA22 [AC6; Amendment 2, point 1]: when a value\'s node is gone and the wor
   matchIs('emptied/g-text', { differences: [only('gauge.v', null)] });
 });
 
-test('RA23 [AC8; Amendment 2, point 4]: other trees over a property node don\'t hide where the word\'s own concept puts it: with ten pairs of nodes over origin\'s, or 128 places in breed\'s own tree for one node, the word can be reduced and its Atoms match, whichever way is read first', () => {
-  for (const s of ['ladder', 'ladderToo', 'wide', 'wideToo']) {
+test('RA23 [AC8; Amendment 2, point 4]: other trees over a property node don\'t hide where the word\'s own concept puts it: with ten pairs of nodes over origin\'s, or 128 places in breed\'s own tree for one node, or nine pairs up to a list, which the check doesn\'t look under, the word can be reduced and its Atoms match, whichever way is read first', () => {
+  for (const s of ['ladder', 'ladderToo', 'wide', 'wideToo', 'listed']) {
     assert(ok(`${s}/lop`).data.propertyNodes.outcome === 'passes', `guard: ${s}: every field has a property node; got ${show(ok(`${s}/lop`).data.propertyNodes)}`);
     matchIs(`${s}/lop`, PASSES);
   }
 });
 
-test('RA24 [AC6; Amendment 2, point 4]: an Atom that can stand in several places goes where the word has a field; where another Atom can stand there alone, it leaves that place; and where only the values tell, it goes to its own value, an object\'s Atom to an object. Where nothing tells, the answer is the same whichever Atom is read first', () => {
+test('RA24 [AC6; Amendment 2, point 4]: an Atom that can stand in several places goes where the word has a field; where another Atom can stand there alone, it leaves that place; and where only the values tell, it goes to its own value, an object\'s Atom to an object that holds what is in it. A field that was edited is the only one that differs. Where nothing tells, the answer is the same whichever Atom is read first', () => {
   for (const s of ['oneOfItsOwn', ...TEXTS.map((_, i) => `choice${i}`), 'either', 'eitherToo']) matchIs(`${s}/twofold`, PASSES);
   TEXTS.forEach((_, i) => matchIs(`mixed${i}/twofold`, { differences: [only('pet.size', null)] }));
+  LENGTHS.forEach((_, i) => matchIs(`objects${i}/twofold`, PASSES));
+  matchIs('editBreed/twofold', { differences: [only('rabbitBreed.name', null)] });
+  matchIs('editPet/twofold', { differences: [only('pet.name', null)] });
   matchIs('edited/twofold', { differences: [only('pet.name', null), only('rabbitBreed.name', null)] });
   const [a, b] = ['edited', 'editedToo'].map((s) => { const { match, fits } = atoms(`${s}/twofold`); return { match, fits: fits.outcome, checks: fits.checks.map((c) => [c.concept.name, c.outcome, c.cause]) }; });
   assert(same(a, b), `the same answer, whichever Atom's key sorts first; got ${show(a)} and ${show(b)}`);
@@ -426,10 +457,12 @@ test('RA26 [AC6]: the read ends however many ways lead up from a property node, 
   matchIs('deepest/lop', PASSES);
 });
 
-test('RA27 [AC8; Amendment 2, point 5]: a word whose Tapestry JSON holds only what the graph rebuilds has no data to make Atoms of: "Every value can be a value node" fails, cause no-data, with no field to name, so it can\'t be reduced', () => {
-  const t = textValues('noData/g-text');
-  assert(same(t, { outcome: 'fails', causes: [{ cause: 'no-data', fields: [] }] }), `fails, no-data; got ${show(t)}`);
-  assert(ok('noData/g-text').reducible.outcome === 'fails', `so it can't be reduced; got ${show(ok('noData/g-text').reducible)}`);
+test('RA27 [AC8; Amendment 2, point 5]: a word whose Tapestry JSON holds only what the graph rebuilds, its word types among it, has no data to make Atoms of: "Every value can be a value node" fails, cause no-data, with no field to name, so it can\'t be reduced', () => {
+  for (const at of ['noData/g-text', 'noDataButWord/g-text']) {
+    const t = textValues(at);
+    assert(same(t, { outcome: 'fails', causes: [{ cause: 'no-data', fields: [] }] }), `${at}: fails, no-data; got ${show(t)}`);
+    assert(ok(at).reducible.outcome === 'fails', `${at}: so it can't be reduced; got ${show(ok(at).reducible)}`);
+  }
 });
 
 // ── the sixth row about its data ──

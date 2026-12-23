@@ -620,10 +620,10 @@ function fakeWindow(fetch, clipboard, timers) {
   return { doc, win, navigator };
 }
 async function open(o = {}) {
-  const p = { status: [], router: makeRouter(o.at), focused: [] };
+  const p = { status: [], router: makeRouter(o.at), focused: [], how: [] };
   // Each ref gets a node whose focus() records the element it was given to.
   const attachRefs = (tree) => all(tree, (x) => isNode(x) && x.props && x.props.ref).forEach((x) => {
-    const node = { focus() { p.focused.push(x); }, contains: () => false };
+    const node = { focus(how) { p.focused.push(x); p.how.push(how || null); }, contains: () => false };
     if (typeof x.props.ref === 'function') x.props.ref(node); else x.props.ref.current = node;
   });
   p.f = makeFetch(o.answers || {});
@@ -1291,11 +1291,12 @@ test('RP32 [Atoms review round 2]: after the Atoms are made, focus goes to their
   });
 });
 
-test('RP33 [Atoms review round 2]: "Check again" with the card open closes the card and keeps the focus: a browser takes it from a button that is disabled, so it is given back once the answer is in, unless it is somewhere else by then. It never goes to "Create its Atoms…", which the new answer may take away; "Cancel" does give it back to that button', async () => {
+test('RP33 [Atoms review round 2]: "Check again" with the card open closes the card and keeps the focus: a browser takes it from a button that is disabled, so it is given back once the answer is in, unless it is somewhere else by then, and the page doesn\'t scroll to it, so the answer stays in view. It never goes to "Create its Atoms…", which the new answer may take away; "Cancel" does give it back to that button', async () => {
   for (const elsewhere of [false, true]) {
     const h = hold();
     await onCard({ answers: { [READ]: [ok(A_PASS), h] } }, 'RP33', async (p) => {
       p.focused.length = 0;
+      p.how.length = 0;
       await press(p, buttonsNamed(p.env.tree, T.X280)[0], `"${T.X280}"`);
       assert(!body(p).includes(CARD()) && reads(p).length === 2 && p.focused.length === 0, 'RP33: guard: the card is closed, the tab reads again, and no focus moves yet');
       document.activeElement = elsewhere ? { tagName: 'A' } : document.body;
@@ -1304,8 +1305,18 @@ test('RP33 [Atoms review round 2]: "Check again" with the card open closes the c
       document.activeElement = null;
       const on = p.focused.map((x) => flat(text(x)));
       assert(show(on) === show(elsewhere ? [] : [T.X280]), `RP33: ${elsewhere ? 'focus is on a link by then, and stays' : `focus is on "${T.X280}" again`} (${ATOMS_ADR} Amendment 2, point 9); got ${show(on)}`);
+      assert(p.how.every((h) => h && h.preventScroll === true), `RP33: and it is given without scrolling; got ${show(p.how)}`);
     });
   }
+  // A press that is over takes no focus later: the Atoms made after it send it to their heading alone.
+  await onCard({ answers: { [READ]: [ok(A_PASS), ok(A_PASS), ok(A_WITH)] } }, 'RP33', async (p) => {
+    await press(p, buttonsNamed(p.env.tree, T.X280)[0], `"${T.X280}"`);
+    await press(p, createButton(p.env.tree), `"${T.CH360}"`);
+    p.focused.length = 0;
+    await press(p, buttonsNamed(p.env.tree, T.CH364)[0], `"${T.CH364}"`);
+    const on = p.focused.map((x) => flat(text(x)));
+    assert(reads(p).length === 3 && on.length === 1 && on[0] !== T.X280, `RP33: once made, focus goes to the heading alone; got ${reads(p).length} reads and ${show(on)}`);
+  });
   await onCard({}, 'RP33', async (p) => {
     p.focused.length = 0;
     await press(p, buttonsNamed(p.env.tree, W().CH27)[0], `"${W().CH27}"`);
