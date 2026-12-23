@@ -145,3 +145,56 @@ Alongside the open items in ADR `mcp-server/0003`:
 - A hosted brain's admin UI page for displaying pairing links (only the `PairingLinkIssuer` seam is defined here).
 - Multi-replica shared OAuth/rate-limit stores (only the `OAuthStore` and limiter seams are maintained here).
 - Remote write operations over HTTP (still refused at startup) and instance-side read-only roles (ADR `mcp-server/0004`).
+
+## Amendment 1 (2026-12-22, Proposed — Client grant filtering, RFC 7009 token revocation, and trusted proxy IP header)
+
+**Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept it in a change of its own.
+
+### Context
+
+Three interop and deployment faults surfaced against real remote MCP clients behind a reverse proxy/tunnel:
+
+1. **Extra grant types in client metadata documents.** Remote clients may list additional OAuth grant types (such as RFC 8693 token exchange) alongside `authorization_code` and `refresh_token`. Refusing any document containing an unknown grant type blocks valid clients, while storing unsupported grant types would register capabilities the server does not implement.
+2. **No RFC 7009 revocation endpoint.** `/.well-known/oauth-authorization-server` advertised no `revocation_endpoint` and the router exposed no `/oauth/revoke`, leaving clients with nowhere to send disconnect/logout revocations.
+3. **Proxy-overwritten `X-Forwarded-For`.** Some tunnels and reverse proxies overwrite `X-Forwarded-For` with the real caller IP while passing forged `X-Real-IP`, `CF-Connecting-IP`, and `True-Client-IP` headers through unchanged. Refusing `X-Forwarded-For` unconditionally forced every unauthenticated caller behind such a proxy into one shared bucket.
+
+### Decision
+
+1. **Filter `grant_types` to supported values (`clients/mcp/src/oauth/clients.js`).** `validateClientDocument` accepts any non-empty array of strings for `grant_types`, filters it to supported grant types (`authorization_code`, `refresh_token`), and refuses (`400 invalid_client_metadata`) only when `authorization_code` is absent. Both Client ID Metadata Document resolution and RFC 7591 dynamic client registration store and return only the filtered supported `grant_types`.
+2. **RFC 7009 token revocation (`POST /oauth/revoke`, `clients/mcp/src/oauth/metadata.js`, `tokens.js`, `router.js`, `limits.js`).**
+   - `/.well-known/oauth-authorization-server` advertises `revocation_endpoint: "<origin>/oauth/revoke"` and `revocation_endpoint_auth_methods_supported: ["none"]`.
+   - `POST /oauth/revoke` accepts `application/x-www-form-urlencoded` bodies up to 16 KiB with `token` (required), optional `token_type_hint` (`access_token` or `refresh_token`, falling back to the other type if not found per RFC 7009 §2.1), and optional `client_id`.
+   - Submitting a live access or refresh token (with no `client_id` or a matching `client_id`) immediately revokes the whole grant (`store.revokeGrant`), ending all of its access and refresh tokens.
+   - Revoked, unknown, already-revoked, and mismatched-`client_id` tokens all receive the identical `200 OK` empty `Cache-Control: no-store` response so nothing is leaked.
+   - Rate-limited under route `revoke` (`60/min` default) with owner-lane isolation (`grant:<id>`) for live tokens.
+3. **Trusted proxy + header pairing (`TAPESTRY_MCP_TRUSTED_PROXY` and `TAPESTRY_MCP_CLIENT_IP_HEADER`, `clients/mcp/src/http-config.js`, `limits.js`, `http.js`).**
+   - Supersedes Decision 4's unconditional refusal of `X-Forwarded-For`: `TAPESTRY_MCP_CLIENT_IP_HEADER` now accepts `X-Forwarded-For` **only** when `TAPESTRY_MCP_TRUSTED_PROXY` explicitly names the proxy IP address(es) or CIDR(s) (comma-separated IPv4/IPv6; `/0` wildcards are refused).
+   - `extractPeerKey` checks the actual TCP socket `remoteAddress` (unwrapping IPv4-mapped IPv6) against `TAPESTRY_MCP_TRUSTED_PROXY` on every request and ignores the header completely when the connection does not come from a named trusted proxy (or when no proxy is configured).
+   - When trusted, `extractPeerKey` scans comma-separated values right-to-left, skipping trusted proxy addresses and selecting the rightmost valid client IP.
+   - By default neither variable is set and no forwarded header is ever trusted. Setting `TAPESTRY_MCP_TRUSTED_PROXY` without `TAPESTRY_MCP_CLIENT_IP_HEADER`, or setting `TAPESTRY_MCP_CLIENT_IP_HEADER=X-Forwarded-For` without `TAPESTRY_MCP_TRUSTED_PROXY`, stops the server at startup. Existing loopback configurations using one of the five single-value headers (`CF-Connecting-IP`, `True-Client-IP`, `Fly-Client-IP`, `Fastly-Client-IP`, `X-Real-IP`) without `TAPESTRY_MCP_TRUSTED_PROXY` continue to require a loopback bind and trust only loopback (`127.0.0.1,::1`).
+
+### Consequences
+
+- Clients whose metadata documents list extra grant types alongside `authorization_code` complete sign-in cleanly and are registered only with grant types the server supports.
+- Clients that implement RFC 7009 revocation on disconnect can end their own grants immediately; whether a given third-party web client invokes `revocation_endpoint` on disconnect must be verified against that client in a real run (with no tokens logged).
+- Operators behind proxies that overwrite `X-Forwarded-For` can isolate unauthenticated callers by IP without accepting forged headers from non-proxy connections or from other headers passed through unchanged.
+- **Stopgaps:** none added; rate limiting remains in-process per Decision 4.
+- **Firmware reinstall required?** No.
+
+## Amendment 2 (2026-12-22, Proposed — Opt-in HTTP phase-1 writes and per-grant write rate limits)
+
+**Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept it in a change of its own.
+
+Updates Out of scope and Decision 4: `TAPESTRY_MCP_WRITES=phase-1` is now opt-in over HTTP under Proposed ADR `mcp-server/0007` (still `off` by default; `phase-2` is refused at startup over HTTP unless `TAPESTRY_MCP_HTTP_PHASE_2=on`), and remote writes on `/mcp` carry a per-grant sliding-window rate limit (`TAPESTRY_MCP_WRITE_RATE_LIMIT`, default `30` writes in any 60-second window).
+
+## Amendment 3 (2026-12-22, Proposed — Proxy CIDR bounds and right-to-left forwarded address parsing)
+
+**Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept it in a change of its own.
+
+Refines Amendment 1 (`TAPESTRY_MCP_TRUSTED_PROXY` and `extractPeerKey` in `clients/mcp/src/oauth/limits.js`):
+
+1. **Non-empty proxy list:** `TAPESTRY_MCP_TRUSTED_PROXY` must name at least one IP address or CIDR with no empty comma-separated entries; values consisting only of commas or blank entries stop the server at startup.
+2. **Widest allowed ranges (alone and combined):**
+   - **IPv4:** widest single CIDR is `/8` (`MIN_TRUSTED_PROXY_IPV4_PREFIX = 8`), and the combined unique address union across all IPv4 entries is capped at `2^26` addresses (four `/8` blocks). This covers private/loopback networks (`10.0.0.0/8`, `127.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) and published edge-proxy ranges while rejecting broad public internet ranges such as `/1`–`/7` or combined pairs like `0.0.0.0/1,128.0.0.0/1`.
+   - **IPv6:** widest single CIDR is `/24` (`MIN_TRUSTED_PROXY_IPV6_PREFIX = 24`), and the combined unique address union across all IPv6 entries is capped at `2^106` addresses (four `/24` blocks). This covers published proxy/CDN IPv6 prefixes (such as `/29` and `/32`) while rejecting global allocations such as `::/1,8000::/1` or `2000::/3`.
+3. **Right-to-left `X-Forwarded-For` scan:** `extractPeerKey` parses bare IPv4, `IPv4:port`, bare IPv6, `[IPv6]`, and `[IPv6]:port` (strict port `1..65535`). Scanning from the right, it stops immediately at the first unreadable entry (such as `unknown`, malformed text, invalid port, or an empty comma-separated entry) and falls back to the connecting proxy's socket `remoteAddress`, never reading entries further left.

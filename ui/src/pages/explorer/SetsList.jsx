@@ -4,13 +4,24 @@ import { Virtuoso } from 'react-virtuoso';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName } from '@tapestry/explorerConcept';
 import { previewRowKey } from '@tapestry/explorerPanels';
-import { emptyLineParts, listLineParts, listTitle, matching } from '@tapestry/explorerSetsWorkspace';
+import {
+  addChoices, changingLine, emptyLineParts, listLineParts, listTitle, lockLine, matching, rowControls, tagControls, tagHintParts,
+  takeOutRows, valuesLine,
+} from '@tapestry/explorerSetsWorkspace';
+import AddToSetChooser from './AddToSetChooser';
+import ChangeFailure, { TechnicalDetails } from './ChangeFailure';
 import { Button } from './ds/Button';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
+import LockLine from './LockLine';
+import MoveOutChooser from './MoveOutChooser';
 import Parts from './Parts';
+import { Runs } from './Runs';
 import SetTag from './SetTag';
 import Skeleton from './Skeleton';
+import TakeOutCard from './TakeOutCard';
+import useTagHint from './useTagHint';
+import { controlId } from './useWorkspaceChange';
 
 /**
  * The list card of the sets workspace (story concept-sets-workspace #3; ADR concept-sets-workspace/0003 Decisions 6, 7,
@@ -28,15 +39,40 @@ import Skeleton from './Skeleton';
  * While the first page of elements reads: X85 over still bars, then CH416. A failed first page: X43 with "Try again".
  * A later page that failed: CH417 over the rows read so far, with "Try again", which reads them again from the first
  * page while the rows stay. A selection that holds nothing: CH415; a concept with no elements: X107 and X108.
+ *
+ * Story concept-sets-workspace #4 (ADR concept-sets-workspace/0004 Decisions 1 and 4 to 9): given `ctx` (what the reader
+ * may change: explorerSetsWorkspace's { writes, places, index, gone, selection, addRefused, conceptName }) and `change`
+ * (useWorkspaceChange), the list offers the changes. Under CH413 and the bar of selected sets, the lock line CH451
+ * (explorerSetsWorkspace.lockLine, over the whole result): its first sentence in a LockLine while firmware's tags have no ×, then its second while any
+ * tag has none. Each tag of the concept's own sets has its × (CH418), and a tag whose × or move is taken away has its
+ * hint (CH450, useTagHint). Before "Preview": "Add to a set…" and "Move out of {set}…" (AddToSetChooser,
+ * MoveOutChooser). Under the row: CH422 while its change goes, in a polite live region that stands a render before its
+ * words; the take-out's card (TakeOutCard); or a refusal's panel (ChangeFailure), its sentence as runs. While a change goes every change control is aria-disabled. The
+ * title takes focus (tabIndex -1) when a change's row leaves the result.
+ *
+ * Story concept-sets-workspace #5 (ADR concept-sets-workspace/0005 Decision 1): `dragProps(element)` (useSetDrag) makes a
+ * row draggable, by its name too: the name's link doesn't drag itself.
+ *
+ * Story concept-sets-workspace #6: a row's change controls and "Preview" stand in one box at its right end, so they go to
+ * the next line together where its tags leave them no room.
  */
 
 const LONG = 200;
 
+/** A polite status line that stands empty for one render, then reads `words`, so a screen reader hears them. */
+function ChangingLine({ words }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { setOn(true); }, []);
+  return <p role="status" aria-live="polite" className="body-small explorer-set-list-changing">{on ? words : null}</p>;
+}
+
 export default function SetsList({
   selection, names, conceptName, conceptKey, elements, tally, supersetKey, onSelectAlone, onToggleSet, onClear, link,
-  narrow, openPreview, selectedPreviewKey,
+  narrow, openPreview, selectedPreviewKey, ctx = null, change = null, onReadStatus, dragProps = () => ({}),
 }) {
   const id = useId();
+  const tagHint = useTagHint();
+  const off = !!(change && change.busy);
   const selectionKey = selection.kind === 'sets' ? `sets:${selection.keys.join('.')}` : selection.kind;
   const [filter, setFilter] = useState('');
   const [filterFor, setFilterFor] = useState(selectionKey);
@@ -62,27 +98,128 @@ export default function SetsList({
   const shown = text ? result.filter((e) => typeof e.name === 'string' && e.name.toLowerCase().includes(text)) : result;
   const line = listLineParts(selection, names, conceptName, result.length);
   const several = selection.kind === 'sets' && selection.keys.length > 1;
+  const lock = ctx && tally ? lockLine(result, ctx) : { firmware: 0, anyLocked: false };
+  const now = change ? change.change : null;
+
+  // A refusal's ways on (Decision 7): the element's page, the other concept's Sets tab, the add CH446 offers, "Try
+  // again", or the technical details.
+  const ways = (panel, e, name) => panel.ways.map((w, i) => {
+    if (w.way === 'open') return <Link key={i} className="explorer-text-control body-small" {...link({ node: e.tapestryKey, from: conceptKey }, { table: 'sets', name })}>{w.label}</Link>;
+    if (w.way === 'other') return <Link key={i} className="explorer-text-control body-small" {...link({ concept: w.concept.tapestryKey, tab: 'sets' }, { table: 'sets', name: w.concept.name || WORDS.X84 })}>{w.label}</Link>;
+    if (w.way === 'add-to') return <button key={i} type="button" className="explorer-text-control body-small" aria-disabled={off || undefined} onClick={change.addTo}>{w.label}</button>;
+    if (w.way === 'retry') return <Button key={i} variant="secondary" type="button" aria-disabled={off || undefined} onClick={change.tryAgain}>{w.label}</Button>;
+    return <TechnicalDetails key={i} detail={(panel.answer && panel.answer.code) || 'unknown'} />;
+  });
+
+  // What stands under a row: CH422 while its change goes, the take-out's card, or a refusal's panel.
+  const under = (e, name) => {
+    const mine = now && now.element && now.element.tapestryKey === e.tapestryKey;
+    if (mine && now.confirmed) {
+      return (
+        <TakeOutCard
+          name={now.element.name}
+          set={now.set.name}
+          rows={takeOutRows(now.plan, ctx.index, conceptName)}
+          values={valuesLine(now.plan, now.element.name, conceptName)}
+          going={now.phase !== 'confirm'}
+          off={now.phase !== 'confirm'}
+          onTake={change.confirm}
+          onKeep={change.keep}
+        />
+      );
+    }
+    if (mine && change.busy) {
+      return <ChangingLine words={changingLine(now.kind, { name: now.element.name, set: now.set ? now.set.name : null, to: now.to ? now.to.name : null })} />;
+    }
+    const panel = change && change.panel && change.panel.element.tapestryKey === e.tapestryKey ? change.panel : null;
+    if (!panel) return null;
+    return (
+      <ChangeFailure
+        answer={panel.answer}
+        title={panel.titleRuns || panel.title}
+        sentence={panel.lock ? <LockLine sentence={panel.runs} sentOff={!!panel.lock.cameOn} /> : <Runs of={panel.runs} />}
+        titleRef={change.panelTitleRef}
+        ways={ways(panel, e, name)}
+      />
+    );
+  };
 
   const row = (e) => {
     const name = e.name || WORDS.X84;
     const tags = byName((e.sets || []).filter((s) => s.tapestryKey && s.tapestryKey !== supersetKey));
     const previewed = selectedPreviewKey !== null && selectedPreviewKey === previewRowKey({ kind: 'word', key: e.tapestryKey });
+    const rc = ctx && change ? rowControls(e, selection, ctx) : { add: false, move: null };
+    const ref = (control, setKey) => (change ? change.refFor(controlId(e.tapestryKey, control, setKey)) : undefined);
+    const fromName = rc.move ? ((e.sets || []).find((s) => s.tapestryKey === rc.move.from) || {}).name || WORDS.X84 : null;
+    const below = ctx && change ? under(e, name) : null;
     return (
-      <div className="explorer-set-list-row">
-        <Link className="explorer-set-list-name body-small" {...link({ node: e.tapestryKey, from: conceptKey }, { table: 'sets', name })}>{name}</Link>
-        <span className="explorer-set-list-tags">
-          {tags.map((s) => <SetTag key={s.tapestryKey} name={s.name || WORDS.X84} onSelect={() => onSelectAlone(s.tapestryKey)} />)}
-        </span>
-        <button
-          type="button"
-          className="explorer-text-control body-small explorer-set-list-preview"
-          aria-pressed={previewed}
-          aria-label={fill(WORDS.AN1, { name })}
-          onClick={() => openPreview({ kind: 'word', key: e.tapestryKey, name, fromConceptKey: conceptKey, fromConceptName: conceptName, row: e })}
-        >
-          {WORDS.X69}
-        </button>
-      </div>
+      <>
+        <div className="explorer-set-list-row" {...dragProps(e)}>
+          <Link ref={ref('name')} draggable={false} className="explorer-set-list-name body-small" {...link({ node: e.tapestryKey, from: conceptKey }, { table: 'sets', name })}>{name}</Link>
+          <span className="explorer-set-list-tags">
+            {tags.map((s) => {
+              const set = s.name || WORDS.X84;
+              const tc = ctx && change ? tagControls(e, s, ctx) : { takeOut: false, hint: null };
+              const hint = tc.hint ? tagHintParts(e, s, ctx) : [];
+              return (
+                <SetTag
+                  key={s.tapestryKey}
+                  name={set}
+                  onSelect={() => onSelectAlone(s.tapestryKey)}
+                  onTakeOut={tc.takeOut ? () => { change.takeOut(e, { tapestryKey: s.tapestryKey, name: set }); } : null}
+                  takeOutLabel={fill(WORDS.CH418[1], { name, set })}
+                  hint={hint.length ? { parts: hint, ...tagHint.bind(`${e.tapestryKey}|${s.tapestryKey}`) } : null}
+                  off={off}
+                  xRef={ref('x', s.tapestryKey)}
+                />
+              );
+            })}
+          </span>
+          {rc.add || rc.move ? <span className="explorer-set-list-break" aria-hidden="true" /> : null}
+          <span className="explorer-set-list-end">
+            {rc.add || rc.move ? (
+              <span className="explorer-set-list-controls">
+                {rc.add ? (
+                  <AddToSetChooser
+                    name={name}
+                    choices={addChoices(e, ctx.index, ctx.places)}
+                    conceptName={conceptName}
+                    off={off}
+                    onChoose={(set) => { change.add(e, set); }}
+                    buttonRef={ref('add')}
+                  />
+                ) : null}
+                {rc.move ? (
+                  <MoveOutChooser
+                    node={e.tapestryKey}
+                    name={name}
+                    from={rc.move.from}
+                    fromName={fromName}
+                    label={rc.move.label}
+                    conceptKey={conceptKey}
+                    conceptName={conceptName}
+                    off={off}
+                    onChoose={(to) => { change.move(e, rc.move.from, to); }}
+                    onRefused={(code, author) => change.moveRefused(e, rc.move.from, code, author)}
+                    onReadStatus={onReadStatus}
+                    buttonRef={ref('move')}
+                  />
+                ) : null}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              className="explorer-text-control body-small explorer-set-list-preview"
+              aria-pressed={previewed}
+              aria-label={fill(WORDS.AN1, { name })}
+              onClick={() => openPreview({ kind: 'word', key: e.tapestryKey, name, fromConceptKey: conceptKey, fromConceptName: conceptName, row: e })}
+            >
+              {WORDS.X69}
+            </button>
+          </span>
+        </div>
+        {below ? <div className="explorer-set-list-under">{below}</div> : null}
+      </>
     );
   };
 
@@ -132,7 +269,7 @@ export default function SetsList({
   return (
     <Card className="explorer-set-card explorer-set-list">
       <div className="explorer-set-pad explorer-set-card-top">
-        <h2 className="h4 explorer-set-list-title">
+        <h2 ref={change ? change.titleRef : undefined} tabIndex={-1} className="h4 explorer-set-list-title">
           {selection.kind === 'superset' ? <Parts of={parts(WORDS.CH412[0], { concept: conceptName })} /> : listTitle(selection, names, conceptName)}
         </h2>
         <p className="body-small explorer-set-list-line">
@@ -154,6 +291,13 @@ export default function SetsList({
             ))}
             <button type="button" className="explorer-text-control body-small" aria-label={WORDS.CH414[3]} onClick={onClear}>{WORDS.CH414[2]}</button>
           </div>
+        ) : null}
+        {lock.firmware || lock.anyLocked ? (
+          <p className="body-small explorer-set-lock-line">
+            {lock.firmware ? <LockLine sentence={fill(WORDS.CH451[0], { n: lock.firmware.toLocaleString('en-US') })} /> : null}
+            {lock.firmware && lock.anyLocked ? ' ' : null}
+            {lock.anyLocked ? <span>{WORDS.CH451[1]}</span> : null}
+          </p>
         ) : null}
         {!firstRead && elements.state === 'failed' && elements.rows.length ? (
           <FailurePanel strip title={parts(WORDS.CH417, { concept: conceptName, m: elements.rows.length.toLocaleString('en-US') })} onTryAgain={elements.retry} />

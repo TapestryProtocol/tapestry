@@ -5,7 +5,7 @@
 **Story:** `engineering-team/stories/concept-sets-workspace/4-sets-workspace-changes.md`
 **Amends:**
 - `engineering-team/decisions/graph-operations-first-slice/0022-add-to-concept-and-remove-from-concept.md` (the answer of `graph remove-from-concept`) and `engineering-team/decisions/concept-sets-workspace/0001-remove-from-concept-dry-run.md` Decision 4 (its dry run's answer): both answers gain `sections` (Decision 2). No other field, refusal or step changes.
-- `engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md` Decision 3: the reads hook gains a quiet refresh and keeps `addRefused` (Decision 3). Decision 6: the list's rows, the set tag and the tree card gain the change controls (Decisions 4 to 9).
+- `engineering-team/decisions/concept-sets-workspace/0003-sets-workspace-tree-view.md` Decision 3: the reads hook gains a quiet refresh and keeps `addRefused` (Decision 3). Decision 6: the list's rows, the set tag and the tree card gain the change controls (Decisions 4 to 9). Decision 10: while the form of a new set is open, the tree card grows to hold it (Amendment 2).
 
 ## Context
 
@@ -218,8 +218,8 @@ It sends through `useChange`: one for `add-to-concept`, one for `move-element`, 
 | move | `firmware-membership` | CH441 in a `LockLine` | as above | hides that control |
 | move | `not-in-from` | CH442 | none | sets and elements read again |
 | move | `same-set` | CH443 | none | |
-| move | `leaves-concept`, `joins-concept` | CH444, CH445 | "Add {name} to {to}" (CH446): a new add change, as Decision 5's | |
-| move | `properties-set` | CH447 | none | |
+| move | `leaves-concept`, `joins-concept` | CH444, CH445, with `{other}` from the refusal's `other` (Amendment 1) | "Add {name} to {to}" (CH446): a new add change, as Decision 5's | |
+| move | `properties-set` | CH447, with `{concept}` from the refusal's `other` (Amendment 1) | none | |
 | add | `invalid-fields`, `value-not-allowed` | CH448, by the count of problems | "Open {name}" (CH36) | |
 | add | `no-schema` | CH449 | none | |
 | any | `protected-concept` | CH47 | none | |
@@ -268,6 +268,34 @@ It sends through `useChange`: one for `add-to-concept`, one for `move-element`, 
 2. **One change at a time across the workspace** (Decision 4). The design says the changing row's controls ignore presses. This also holds every other row's change controls, and "New set", until the read-back is in, so two read-backs never cross and each toast and focus follows its own change.
 3. **CH422 and `aria-disabled` stand until the read-back is in,** not only until the answer (the words file's CH422 says "until the answer"). Between the answer and the new read, the screen still shows the old state, so a press there would act on what is no longer true.
 
+### Amendment 1 — The move's refusals name their concept (chosen by David at Test Design, 2026-12-21)
+
+Test Design found that CH444, CH445 and CH447 need a concept's name that no refusal sends. `move-element` names the concept a move would leave or join, and `properties-set` the concept whose Properties Set it is, only in the refusal's message, which the Explorer never shows (`answerOf`). In the workspace these refusals come only when the graph changed after it was read, since `list-element-moves` leaves such sets out of `to`, and `list-elements` already gives a Properties Set's memberships `moveRefused: 'properties-set'`. David chose to name the concept in the refusal, over falling back to CH54.
+
+- **`move-element`'s `leaves-concept` and `joins-concept`** gain `other: { tapestryKey, name }`: the concept header the move would take the node out of, or put it into, as `remove-from-concept`'s `other-concept` names its `other`. When several, the first by name, then by tapestryKey. The message is unchanged.
+- **The shared `properties-set` refusal** (`refusePropertiesSet`, `src/operations/catalog/graph/_sets.js`) gains `other: { tapestryKey, name }`: the concept header its `IS_THE_PROPERTIES_SET_FOR` link ends at, read in the same statement as the check. Every operation that throws it names the concept so (`move-element`, `link-set`, `unlink-set`, `create-set`). The message is unchanged.
+- Each refusal's `when` text in its declaration says it names the concept as `other`.
+- `explorerChange.answerOf` already keeps `other` for any code, so the Explorer side reads it with no change to `explorerChange.js`. `refusalPanel` fills CH444's and CH445's `{other}`, and CH447's `{concept}`, from `outcome.other.name`.
+- A third departure from the story's "four operations that already exist": two operation files gain one refusal field each. Neither is in A12.15.d's plan.
+
+### Amendment 2 — What the review rounds' fixes changed (the layout chosen by David at review round 2; its first five changes ratified by David, 2026-12-21, as relayed by the session coordinating the epic; the waiting card in the fifth from review round 3's fixes, which David chose; the sixth, on focus, ratified by David at review round 4's gate, 2026-12-22, with "for example")
+
+Review round 1's fixes changed six things this ADR had not decided. Review round 2 asked that they be recorded here (`engineering-team/reviews/concept-sets-workspace/4-sets-workspace-changes.md`, round 2, Blocking 1). Round 2's and round 3's fixes then settled the last two: `madeSet`'s reads and its waiting card, and the focus rule. For the layout, David chose to keep the growing card over the form scrolling in the tree's box.
+
+- **The form of a new set grows the tree card (Decision 9; ADR 0003 Decision 10).**
+  - While the form is open, the tree card takes `.explorer-set-forming`, with `height: auto` and `overflow: visible` at every width. The form and its "Put it directly in" chooser then show whole, and the page scrolls to them.
+  - The outline keeps a scroll box of its own, 352 px at most, as it has under 1024 px.
+  - When the form closes, the card is back at the window's height. Only while the form is open does this depart from ADR 0003 Decision 10 and the guide's "A concept's sets workspace (A12.16)", which keep each card at the window's height in its own scroll box.
+  - The guide's sentence on the cards (line 4035) needs the same exception from the design side. Engineering does not write into `product-team/`, so a ledger row holds it (`ledger/2026-12-21-sets-guide-forming-card-exception.md`).
+- **`gone` empties once the reads are in (Decisions 7 and 8).** Decision 8's call becomes `refreshAll(['sets', 'elements', 'links']).finally(() => gone.clear())`, so a control a refusal hid stays hidden until the reads say whether its lock still holds. Decision 7's "when the safety switch moves" reads "once the reads that follow the switch are in".
+- **A change starting closes any open chooser (Decision 4).** As a change or the form's call starts, the controller announces itself on `src/lib/explorerFloating.js`, so a chooser open on another row closes. That module already keeps one floating thing open at a time.
+- **"Make the set" is held while another change goes (Decision 4, Departure 2).**
+  - `ChangeForm.jsx`, which ten forms share, gains `held` (default false). The filled button takes `aria-disabled="true"` and keeps its label and its focus, and neither it nor the form's submit does anything. Cancel and the inputs stay open.
+  - Only the workspace's NewSetForm passes it, while a change other than its own call goes.
+  - `ChangeForm.jsx` joins the files this story changes. It is not in A12.15.d's plan.
+- **A set made while another change is out (Decision 9).** This happens when the form was folded away while its call went and another change started, or a take-out's card came to wait for "Take". The new set does not take over that change or that card. The workspace reads sets, elements and links again, then selects the new set alone. A card whose row the new selection drops then goes with it, as the next bullet says.
+- **Focus when a panel or card goes with its row (Decisions 7 and 9).** Focus is read as each render is drawn. A panel or card may go as its element leaves the result. If focus was on an element when that render was drawn, and on none once it is committed, focus moves to the list's title (`tabIndex -1`). That element may be anywhere, for example in the panel or the card, or one of the row's own controls, its name or a tag's ×. Focus on the page's body, as after a click that takes no focus (Safari's), stays there, and so does focus on an element that stays.
+
 ### States the story leaves open, decided here
 
 - **A move whose row `list-element-moves` refuses** (the switch came on since the elements read) opens no choices. The card closes and the move's panel shows for that code, with CH340 where the elements read showed the move open.
@@ -285,15 +313,24 @@ It sends through `useChange`: one for `add-to-concept`, one for `move-element`, 
 - **Firmware reinstall required?** No. No concept definition changes.
 - **Files, and the safety switch's story 4 (A12.15.d).**
   - New: `useWorkspaceChange.js`, `useTagHint.js`, `TakeOutCard.jsx`, and two choosers, `AddToSetChooser.jsx` and `MoveOutChooser.jsx`.
-  - Changed, untouched by A12.15.d's plan: `SetsWorkspace.jsx`, `SetsList.jsx`, `SetTag.jsx`, `useWorkspaceReads.js`, `NewSetForm.jsx`, `src/lib/explorerSetsWorkspace.js`, `explorer.css` (in story 3's block), `src/operations/catalog/graph/remove-from-concept.js` and `clients/cli/skill/SKILL.md`.
+  - Changed, untouched by A12.15.d's plan: `SetsWorkspace.jsx`, `SetsList.jsx`, `SetTag.jsx`, `useWorkspaceReads.js`, `NewSetForm.jsx`, `src/lib/explorerSetsWorkspace.js`, `explorer.css` (in story 3's block), `src/operations/catalog/graph/remove-from-concept.js`, and, by Amendment 2, `ChangeForm.jsx`, and, by Amendment 1, `src/operations/catalog/graph/move-element.js` and `src/operations/catalog/graph/_sets.js`.
   - Changed, also in A12.15.d's plan, to be coordinated before Implementation touches them:
     - `src/lib/explorerWords.js`: a block of CH420–CH452 after CH419. A12.15.d adds CH354–CH359 after CH353, about 55 lines above, so no conflict is expected.
     - `docs/GRAPH_OPERATIONS_CATALOG.md`: `remove-from-concept`'s row only. A12.15.d and #565 change other rows.
+    - `clients/cli/skill/SKILL.md`: this story's line on `remove-from-concept` (about line 267). A12.15.d adds its new read to the agents' docs, which may be this file, near line 210.
   - Not touched: `SetsTable.jsx`, `SetWhere.jsx`, `useConfirmDelete.js`, `explorerChange.js`, `ui/vite.config.js`, `SetOutline.jsx`, `SetChooser.jsx`, `Chooser.jsx`.
-- **Conditions from the session coordinating A12.15.d.** It was asked on 2026-12-21 about the two shared files above, and the order the branches land in. Its answer is recorded here before Implementation touches either file.
+- **Conditions from the session coordinating A12.15.d** (asked and answered on 2026-12-21, after it read both ADR drafts in their worktrees). Neither story uses the other's code, so no merge order is needed.
+  - **Order.** Whichever lands second merges staging in before its PR. This story doesn't wait for A12.15.d, and will probably land first.
+  - **Checks for whichever lands second:**
+    1. `src/lib/explorerWords.js` holds both blocks, CH354–CH359 and CH420–CH452. No CH id is defined twice there or in the words file.
+    2. `docs/GRAPH_OPERATIONS_CATALOG.md` keeps both stories' rows. A12.15.d adds an operation (`lifecycle firmware-edits`), so run `catalog-counts` after the merge: two stories' count edits can merge silently into a wrong total.
+    3. `clients/cli/skill/SKILL.md`: both stories' edits survive the merge.
+    4. `remove-from-concept`'s result schema has `sections` in `required`. After the merge, run A12.16.a's dry-run suite, the operations docs and schema suites, and A12.15.d's suites beside this story's.
+  - **A design guard.** A move in the workspace is one `move-element { node, from, to }` call, never a take-out and an add. That includes story f's ⌥-drop. A12.15.d's firmware-edits read recognizes a moved firmware membership only through `move-element`. That is how its "Move it back to {set}" appears for a move made here; a take-out and an add would show as a taken-out membership instead. Decision 5 already sends `move-element`; WC5 pins it.
 
 ## Implementation notes
 
+- `src/operations/catalog/graph/move-element.js` and `src/operations/catalog/graph/_sets.js`: `other` on `leaves-concept`, `joins-concept` and `properties-set`, and their `when` texts (Amendment 1).
 - `src/operations/catalog/graph/remove-from-concept.js`:
   - `sections` in `data` (Decision 2), with its property in the result schema and `required`;
   - the result description's added clause;
@@ -321,7 +358,8 @@ It sends through `useChange`: one for `add-to-concept`, one for `move-element`, 
   - `SetTag.jsx`: `hint`, `describedBy` and `off` (`aria-disabled` on the × while a change goes).
   - `TakeOutCard.jsx`, `AddToSetChooser.jsx` and `MoveOutChooser.jsx`, on `ChooserFrame` and `ChooserCard`, as Decisions 5 and 6 say.
   - `useTagHint.js`, as Decision 8 says.
-  - `NewSetForm.jsx`: `start` and `onDone(set)` (Decision 9), with defaults that keep the Table's form as it is.
+  - `NewSetForm.jsx`: `start` and `onDone(set)` (Decision 9), with defaults that keep the Table's form as it is. `onSending(on)` tells the workspace while the form's call goes (Decision 4). By Amendment 2, it takes `held`, which it passes to ChangeForm, and it calls `onSending(false)` as it unmounts.
+  - `ChangeForm.jsx` (Amendment 2): `held`, default false.
   - `explorer.css`: rules for the row's controls, the line, the card and the panel under a row, the lock line, CH452's line and the tree's foot, in story 3's block (after its last rule, before the next section's comment). Tokens only, no new color.
 - Build the UI with `vite build` and check it with `vite preview`.
 - Test-file changes belong to Phase 3: the new suites, their entries in `test/registry.js` after story 3's (`:630-631`), the scratch-stack browser checks, and the operation's cases for `sections`. Phase 4 doesn't touch `test/`.

@@ -4,8 +4,9 @@
  *   GET  /oauth/authorize
  *   POST /oauth/authorize
  *   POST /oauth/token
+ *   POST /oauth/revoke
  *
- * Implements MCP Authorization Specification (2026-07-28), RFC 7591, RFC 7636, RFC 8707 and RFC 9207.
+ * Implements MCP Authorization Specification (2026-07-28), RFC 7009, RFC 7591, RFC 7636, RFC 8707 and RFC 9207.
  *
  * Errors at GET /oauth/authorize are shown on a page here and never sent to the redirect URI: any caller can register a
  * client, so a redirect on error would make this server an open redirector (RFC 9700 §4.11.2). The redirect URI only
@@ -17,8 +18,9 @@ import { isValidPkceChallenge, normalizeResourceUri } from './crypto.js';
 import { renderConsentPage, renderErrorPage, formatCsrfCookie } from './consent.js';
 import { isPrefetchRequest } from './pairing.js';
 import { MAX_OAUTH_BODY_BYTES } from './limits.js';
+import { WRITE_PHASE_1_SCOPE, WRITE_PHASE_2_SCOPE } from './metadata.js';
 
-const SUPPORTED_SCOPES = new Set(['mcp', 'offline_access']);
+const BASE_SUPPORTED_SCOPES = ['mcp', 'offline_access'];
 
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store',
@@ -88,13 +90,19 @@ export function createOAuthRouter({
   clients,
   consent,
   pairing,
+  ownerPage = null,
   tokens,
   limiter,
   toolCount,
+  writesPhase = 'off',
+  webPairing = false,
   getPeerKey = () => 'default',
 }) {
   const expectedResource = normalizeResourceUri(canonicalResource);
   const secureCookie = issuer.startsWith('https://');
+  const supportedScopes = new Set(BASE_SUPPORTED_SCOPES);
+  if (writesPhase === 'phase-1' || writesPhase === 'phase-2') supportedScopes.add(WRITE_PHASE_1_SCOPE);
+  if (writesPhase === 'phase-2') supportedScopes.add(WRITE_PHASE_2_SCOPE);
 
   function limited(route, key, opts) {
     const r = limiter ? limiter.take(route, key, opts) : { ok: true };
@@ -193,6 +201,151 @@ export function createOAuthRouter({
     return oauthError(405, 'invalid_request', 'GET or POST required for /oauth/pair.');
   }
 
+  async function handlePairStartGet(request) {
+    if (isPrefetchRequest(request)) {
+      return errorPage(400, 'Pairing page not opened', 'Open this pairing page directly in your browser (prefetch requests are ignored).');
+    }
+    const peerKey = getPeerKey(request);
+    const tooMany = limitedPage('pair_start', `peer:${peerKey}`, { lane: 'caller' }, 'Too many pairing requests reached this server; wait a minute and try again.');
+    if (tooMany) return tooMany;
+    const result = await pairing.openWebPairStartPage({ peerKey });
+    if (!result.ok) {
+      return errorPage(result.status || 400, result.title || 'Pairing refused', result.message);
+    }
+    const nonce = crypto.randomBytes(16).toString('base64');
+    const html = pairing.renderWebPairStartPage(result.entry, nonce);
+    return new Response(html, {
+      status: 200,
+      headers: {
+        ...pageHeaders(nonce),
+        'Set-Cookie': result.setCsrfCookie,
+      },
+    });
+  }
+
+  async function handlePairStartPost(request) {
+    const peerKey = getPeerKey(request);
+    const peer = `peer:${peerKey}`;
+    const tooMany = limited('pair_start', peer, { lane: 'caller' });
+    if (tooMany) return tooMany;
+    if (!hasMediaType(request, 'application/json')) {
+      return oauthError(400, 'invalid_request', 'Expected application/json from the pairing page.');
+    }
+    const rawBody = await readBody(request);
+    if (rawBody === null) {
+      return oauthError(413, 'invalid_request', 'Pairing request body is too large.');
+    }
+    let body;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return oauthError(400, 'invalid_request', 'Could not parse pairing submission.');
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return oauthError(400, 'invalid_request', 'Could not parse pairing submission.');
+    }
+    const result = await pairing.completeWebPairStart(request, rawBody, body);
+    if (!result.ok) {
+      return oauthError(result.status || 400, result.error || 'invalid_request', result.description);
+    }
+    return jsonResponse(200, {
+      id: result.issued.id,
+      url: result.issued.url,
+      code: result.issued.code,
+      label: result.issued.label || null,
+      expires_at: new Date(result.issued.expiresAt).toISOString(),
+    }, {
+      'Referrer-Policy': 'no-referrer',
+    });
+  }
+
+  async function handlePairStart(request) {
+    if (request.method === 'GET') return handlePairStartGet(request);
+    if (request.method === 'POST') return handlePairStartPost(request);
+    return oauthError(405, 'invalid_request', 'GET or POST required for /oauth/pair/start.');
+  }
+
+  async function handleOwnerGet(request) {
+    if (isPrefetchRequest(request)) {
+      return errorPage(400, 'Page not opened', 'Open this page directly in your browser (prefetch requests are ignored).');
+    }
+    const peerKey = getPeerKey(request);
+    const tooMany = limitedPage('owner', `peer:${peerKey}`, { lane: 'caller' }, 'Too many requests reached this page; wait a minute and try again.');
+    if (tooMany) return tooMany;
+    const result = ownerPage.openOwnerPage({ peerKey });
+    if (!result.ok) {
+      return errorPage(result.status || 400, result.title || 'Request refused', result.message);
+    }
+    const nonce = crypto.randomBytes(16).toString('base64');
+    const html = ownerPage.renderOwnerPage(result.entry, nonce);
+    return new Response(html, {
+      status: 200,
+      headers: {
+        ...pageHeaders(nonce),
+        'Set-Cookie': result.setCsrfCookie,
+      },
+    });
+  }
+
+  async function handleOwnerJsonPost(request, handler) {
+    if (request.method !== 'POST') {
+      return oauthError(405, 'invalid_request', 'POST required for this management route.');
+    }
+    const peerKey = getPeerKey(request);
+    const tooMany = limited('owner', `peer:${peerKey}`, { lane: 'caller' });
+    if (tooMany) return tooMany;
+    if (!hasMediaType(request, 'application/json')) {
+      return oauthError(400, 'invalid_request', 'Expected application/json from the management page.');
+    }
+    const rawBody = await readBody(request);
+    if (rawBody === null) {
+      return oauthError(413, 'invalid_request', 'Request body is too large.');
+    }
+    let body;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return oauthError(400, 'invalid_request', 'Could not parse request submission.');
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return oauthError(400, 'invalid_request', 'Could not parse request submission.');
+    }
+    return handler(request, rawBody, body);
+  }
+
+  async function handleOwnerView(request) {
+    return handleOwnerJsonPost(request, async (req, rawBody, body) => {
+      const result = await ownerPage.completeOwnerView(req, rawBody, body);
+      if (!result.ok) {
+        return oauthError(result.status || 400, result.error || 'invalid_request', result.description);
+      }
+      return jsonResponse(200, result.data, {
+        'Set-Cookie': result.setCsrfCookie,
+        'Referrer-Policy': 'no-referrer',
+      });
+    });
+  }
+
+  async function handleOwnerRevokeBrowser(request) {
+    return handleOwnerJsonPost(request, async (req, rawBody, body) => {
+      const result = await ownerPage.completeRemoveBrowser(req, rawBody, body);
+      if (!result.ok) {
+        return oauthError(result.status || 400, result.error || 'invalid_request', result.description);
+      }
+      return jsonResponse(200, result.body, { 'Referrer-Policy': 'no-referrer' });
+    });
+  }
+
+  async function handleOwnerRevokeGrant(request) {
+    return handleOwnerJsonPost(request, async (req, rawBody, body) => {
+      const result = await ownerPage.completeEndApproval(req, rawBody, body);
+      if (!result.ok) {
+        return oauthError(result.status || 400, result.error || 'invalid_request', result.description);
+      }
+      return jsonResponse(200, result.body, { 'Referrer-Policy': 'no-referrer' });
+    });
+  }
+
   async function handleRegister(request) {
     if (request.method !== 'POST') {
       return oauthError(405, 'invalid_request', 'POST required for client registration.');
@@ -220,12 +373,12 @@ export function createOAuthRouter({
 
   async function handleAuthorizeGet(request) {
     if (isPrefetchRequest(request)) {
-      return errorPage(400, 'Sign-in page not opened', 'Open this sign-in link directly in your browser (prefetch requests are ignored).');
+      return errorPage(400, 'Approval page not opened', 'Open this connection link directly in your browser (prefetch requests are ignored).');
     }
     const auth = await pairing.authenticateBrowser(request);
     const tooMany = auth.paired
-      ? limitedPage('authorize', `paired:${auth.browser.id}`, { lane: 'owner' }, 'Too many sign-in requests reached this server; wait a minute and try again.')
-      : limitedPage('authorize', `peer:${getPeerKey(request)}`, { lane: 'caller' }, 'Too many sign-in requests reached this server; wait a minute and try again.');
+      ? limitedPage('authorize', `paired:${auth.browser.id}`, { lane: 'owner' }, 'Too many connection requests reached this server; wait a minute and try again.')
+      : limitedPage('authorize', `peer:${getPeerKey(request)}`, { lane: 'caller' }, 'Too many connection requests reached this server; wait a minute and try again.');
     if (tooMany) return tooMany;
 
     if (!auth.paired) {
@@ -242,10 +395,10 @@ export function createOAuthRouter({
     // Paired owner authorize uses reserved owner-lane CIMD fetch slots.
     const resolved = await clients.resolveClient(clientId, { ownerLane: true });
     if (!resolved.ok) {
-      return errorPage(resolved.status || 400, 'This client cannot sign in', resolved.description);
+      return errorPage(resolved.status || 400, 'This assistant cannot connect', resolved.description);
     }
     if (!clients.hasExactRedirectUri(resolved.client, redirectUri)) {
-      return errorPage(400, 'This client cannot sign in', 'redirect_uri is missing or does not exactly match any registered redirect URI.');
+      return errorPage(400, 'This assistant cannot connect', 'redirect_uri is missing or does not exactly match any registered redirect URI.');
     }
     if (p.get('response_type') !== 'code') {
       return errorPage(400, 'Unsupported request', 'Only response_type=code is supported.');
@@ -265,18 +418,26 @@ export function createOAuthRouter({
     }
     const rawScope = (p.get('scope') || '').trim();
     const requestedScopes = rawScope ? [...new Set(rawScope.split(/\s+/).filter(Boolean))] : ['mcp'];
-    if (!requestedScopes.every((s) => SUPPORTED_SCOPES.has(s))) {
-      return errorPage(400, 'Unsupported request', 'Requested scope is not supported.');
+    if (!requestedScopes.every((s) => supportedScopes.has(s))) {
+      return errorPage(400, 'Unsupported request', 'The requested level of access is not supported.');
     }
     if (!requestedScopes.includes('mcp')) requestedScopes.unshift('mcp');
 
-    let count;
+    let counts;
     try {
-      count = await toolCount();
+      const rawCount = await toolCount();
+      counts = typeof rawCount === 'object' && rawCount !== null
+        ? {
+            readCount: Number(rawCount.readCount || 0),
+            writeCount: Number(rawCount.phase1WriteCount !== undefined ? rawCount.phase1WriteCount : (rawCount.writeCount || 0)),
+            phase2WriteCount: Number(rawCount.phase2WriteCount || 0),
+          }
+        : { readCount: Number(rawCount || 0), writeCount: 0, phase2WriteCount: 0 };
     } catch {
-      return errorPage(503, 'The graph is not answering', 'The Tapestry instance did not list its tools; try again shortly.');
+      return errorPage(503, 'The notes server is not answering', 'The Tapestry instance did not list its tools; try again shortly.');
     }
 
+    const offeredWrites = writesPhase === 'phase-2' ? 'phase-2' : (writesPhase === 'phase-1' ? 'phase-1' : 'off');
     let entry;
     try {
       entry = await consent.createPendingRequest({
@@ -289,12 +450,15 @@ export function createOAuthRouter({
         scope: requestedScopes.join(' '),
         resource: boundResource,
         codeChallenge,
-        toolCount: count,
+        toolCount: counts.readCount,
+        writeToolCount: counts.writeCount,
+        phase2WriteToolCount: counts.phase2WriteCount,
+        offeredWrites,
         instanceOrigin,
       });
     } catch (err) {
       if (err && err.name === 'StoreFullError') {
-        return errorPage(503, 'Too many sign-ins waiting', 'Too many sign-ins are waiting on this server; try again in a few minutes.');
+        return errorPage(503, 'Too many connection requests waiting', 'Too many connection requests are waiting on this server; try again in a few minutes.');
       }
       throw err;
     }
@@ -322,7 +486,9 @@ export function createOAuthRouter({
       return oauthError(
         403,
         'access_denied',
-        'This browser is not paired with this server. Run `tapestry-mcp pair` on the machine running the server and open the one-time link in this browser.',
+        webPairing
+          ? 'This browser is not paired with this server. Open /oauth/pair/start in this browser to pair it first.'
+          : 'This browser is not paired with this server. Run `tapestry-mcp pair` on the machine running the server and open the one-time link in this browser.',
       );
     }
 
@@ -357,12 +523,23 @@ export function createOAuthRouter({
     const verified = consent.verifyApproval(entry, rawBody, body, request.headers.get('authorization'));
     if (!verified.ok) return oauthError(verified.status, verified.error, verified.description);
 
+    let approvedWrites = 'off';
+    if (verified.approvedWrites === 'phase-2' && writesPhase === 'phase-2') {
+      approvedWrites = 'phase-2';
+    } else if (verified.approvedWrites === 'phase-1' && (writesPhase === 'phase-1' || writesPhase === 'phase-2')) {
+      approvedWrites = 'phase-1';
+    }
+    const finalScopes = entry.scope.split(' ').filter((s) => s && s !== WRITE_PHASE_1_SCOPE && s !== WRITE_PHASE_2_SCOPE);
+    if (approvedWrites === 'phase-1' || approvedWrites === 'phase-2') finalScopes.push(WRITE_PHASE_1_SCOPE);
+    if (approvedWrites === 'phase-2') finalScopes.push(WRITE_PHASE_2_SCOPE);
+
     const code = await tokens.issueAuthorizationCode({
       clientId: entry.clientId,
       clientName: entry.clientName,
       redirectUri: entry.redirectUri,
       codeChallenge: entry.codeChallenge,
-      scope: entry.scope,
+      scope: finalScopes.join(' '),
+      writes: approvedWrites,
       resource: entry.resource,
       pubkey: verified.pubkey,
       pairingId: entry.pairingId,
@@ -485,11 +662,65 @@ export function createOAuthRouter({
   }
 
   /**
+   * RFC 7009 token revocation endpoint (`POST /oauth/revoke`).
+   * Revokes the grant matching the submitted access or refresh token (honouring optional `token_type_hint` and
+   * `client_id`). Always responds `200 OK` with an empty `no-store` body whether the token existed or not so unknown
+   * or wrong-client tokens reveal nothing.
+   */
+  async function handleRevoke(request) {
+    if (request.method !== 'POST') {
+      return oauthError(405, 'invalid_request', 'POST required for revocation endpoint.');
+    }
+    const peer = `peer:${getPeerKey(request)}`;
+    if (!hasMediaType(request, 'application/x-www-form-urlencoded')) {
+      const tooMany = limited('revoke', peer, { lane: 'caller' });
+      if (tooMany) return tooMany;
+      return oauthError(400, 'invalid_request', 'Revocation endpoint requires application/x-www-form-urlencoded.');
+    }
+    const text = await readBody(request);
+    if (text === null) {
+      const tooMany = limited('revoke', peer, { lane: 'caller' });
+      if (tooMany) return tooMany;
+      return oauthError(413, 'invalid_request', 'Revocation request body is too large.');
+    }
+    const params = new URLSearchParams(text);
+    const token = params.get('token') || '';
+    const tokenTypeHint = params.get('token_type_hint') || null;
+    const clientId = params.get('client_id') || null;
+
+    const existingGrant = token && typeof tokens.findGrantForToken === 'function'
+      ? await tokens.findGrantForToken(token, tokenTypeHint)
+      : null;
+    const rateLimited = existingGrant && !existingGrant.revoked
+      ? limited('revoke', `grant:${existingGrant.id}`, { lane: 'owner' })
+      : limited('revoke', peer, { lane: 'caller' });
+    if (rateLimited) return rateLimited;
+
+    if (!token) {
+      return oauthError(400, 'invalid_request', 'token is required.');
+    }
+    if (typeof tokens.revokeToken === 'function') {
+      await tokens.revokeToken({ token, tokenTypeHint, clientId });
+    }
+    return new Response(null, { status: 200, headers: NO_STORE_HEADERS });
+  }
+
+  /**
    * Handle /oauth/* routes, or return null when the path is not an OAuth route.
    */
   async function handleOAuthRequest(request) {
     const { pathname } = new URL(request.url);
     if (pathname === '/oauth/pair') return handlePair(request);
+    if (webPairing && pathname === '/oauth/pair/start') return handlePairStart(request);
+    if (ownerPage) {
+      if (pathname === '/oauth/owner') {
+        if (request.method === 'GET') return handleOwnerGet(request);
+        return oauthError(405, 'invalid_request', 'GET required for /oauth/owner.');
+      }
+      if (pathname === '/oauth/owner/view') return handleOwnerView(request);
+      if (pathname === '/oauth/owner/revoke-browser') return handleOwnerRevokeBrowser(request);
+      if (pathname === '/oauth/owner/revoke-grant') return handleOwnerRevokeGrant(request);
+    }
     if (pathname === '/oauth/register') return handleRegister(request);
     if (pathname === '/oauth/authorize') {
       if (request.method === 'GET') return handleAuthorizeGet(request);
@@ -497,6 +728,7 @@ export function createOAuthRouter({
       return oauthError(405, 'invalid_request', 'GET or POST required for /oauth/authorize.');
     }
     if (pathname === '/oauth/token') return handleToken(request);
+    if (pathname === '/oauth/revoke') return handleRevoke(request);
     return null;
   }
 

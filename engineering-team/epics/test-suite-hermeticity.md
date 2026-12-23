@@ -78,6 +78,12 @@ trustworthy, and it is the one that had degraded furthest.
    noticed, and the CLI printed success (2026-12-21). The CLI now holds back the last checked bytes
    until it reads the file's end. Ledger row `2026-12-22-cf18-grown-file-reaches-instance-whole`. A
    Bug: Architecture skipped as obvious. Also numbered past #2.
+10. **fault-server-refusals-arrive-whole** — the file suite's CF6 sometimes loses its 403, and the
+   CLI exits 3 saying the answer was lost. The suite's fault server answers a refused upload and closes
+   at once, while the CLI is still sending, and the kernel's reset can throw the answer away. The
+   instance stopped doing that in story `graph-operations-first-slice` #131: it reads a refused body,
+   within 8 MiB and 2 s, before it closes. The fault server's four early-answer upload modes now do the
+   same. Ledger row `2026-12-22-cf6-refusal-lost-to-reset`. A Bug. Also numbered past #2.
 
 ## Out of scope (whole epic, unless a later story says otherwise)
 

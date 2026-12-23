@@ -21,18 +21,25 @@ import { useTrailLinks } from './useTrail';
  * bad-name and bad-description stand as CH108 and CH109 under their fields, which take focus. Any other refusal shows
  * the panel at the form's top: CH47 for a held change, CH52 with "Try again" (the same inputs again) when the graph was
  * not reached, CH54 with the code otherwise. A 401 or a 403 goes to the gate.
+ *
+ * The sets workspace's form (story concept-sets-workspace #4; ADR concept-sets-workspace/0004 Decision 9) gives `start`,
+ * the parent the chooser opens on (the superset when unset), and reads onDone's argument, the set made or found as
+ * { tapestryKey, name }; `onSending(on)` hears when the form's call goes and comes back, since that call is the
+ * workspace's one change, and hears false as the form goes, so a form folded away while its call goes holds nothing;
+ * `held` holds "Make the set" aria-disabled while another change goes (ChangeForm's held). Unset, the Table's form is
+ * as it was.
  */
 
 const CREATE = '/api/tapestry/graph/create-set';
 const clean = (s) => String(s || '').trim().replace(/\s+/g, ' ');
 
-export default function NewSetForm({ concept, conceptName, choices, superset, onDone, onCancel, onReadStatus }) {
+export default function NewSetForm({ concept, conceptName, choices, superset, start = null, onDone, onCancel, onReadStatus, onSending = null, held = false }) {
   const create = useChange(CREATE);
   const toast = useToast();
   const { link } = useTrailLinks();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [parent, setParent] = useState(superset);
+  const [parent, setParent] = useState(start || superset);
   const [problem, setProblem] = useState(null);
   const [failure, setFailure] = useState(null);
   const [focusTo, setFocusTo] = useState('name');
@@ -44,6 +51,8 @@ export default function NewSetForm({ concept, conceptName, choices, superset, on
   const nameLineId = useId();
   const descLineId = useId();
   const busy = create.sending;
+  useEffect(() => { if (onSending) onSending(busy); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (onSending) onSending(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!focusTo) return;
@@ -69,7 +78,7 @@ export default function NewSetForm({ concept, conceptName, choices, superset, on
         open: o.set.tapestryKey ? link({ node: o.set.tapestryKey }, { name: shown }) : null,
         change: o.kind === 'created' && o.change ? link({ node: o.change.id }, { name: WORDS.CH34 }) : null,
       });
-      onDone();
+      onDone({ tapestryKey: o.set.tapestryKey, name: shown });
       return;
     }
     if (o.kind === 'refused' && o.code === 'bad-name') { setProblem('name'); setFocusTo('name'); return; }
@@ -94,6 +103,7 @@ export default function NewSetForm({ concept, conceptName, choices, superset, on
       submitLabel={fill(WORDS.CH105, { name: shownName })}
       busyLabel={fill(WORDS.CH32[1], { name: shownName })}
       busy={busy}
+      held={held}
       onSubmit={submit}
       onCancel={onCancel}
     >

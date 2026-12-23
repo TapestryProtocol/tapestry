@@ -3801,38 +3801,51 @@
   margin-bottom: var(--space-3);
 }
 /* The set tag: a box 28 px high with a hairline edge and --radius-sm. Each control's target is 44 px high, reaching 8 px
-   above and below the box, so tags that wrap stand --space-4 apart; the × stands after a hairline line. */
+   above and below the box, so tags that wrap stand --space-4 apart; the × stands after a hairline line.
+   A tag is as wide as its name (story concept-sets-workspace #6), so where it doesn't fit it goes to the next line and
+   isn't squeezed. A name wider than its row, or than the bar of selected sets, wraps, and the box grows with it. */
 .explorer .explorer-set-tag {
   display: inline-flex;
   align-items: center;
-  height: 28px;
+  width: max-content;
+  max-width: 100%;
+  min-height: 28px;
   border: var(--line-1) solid var(--border-hairline);
   border-radius: var(--radius-sm);
 }
+/* The margin lets each 44 px target reach 8 px past the box above and below, over its edge. */
 .explorer .explorer-set-tag-name,
 .explorer .explorer-set-tag-x {
   display: inline-flex;
   align-items: center;
   min-height: var(--control-h);
-  margin: calc((28px - var(--control-h)) / 2) 0;
+  margin: calc((28px - var(--control-h)) / 2 - var(--line-1)) 0;
   border: none;
   background: none;
   color: var(--text-link);
   cursor: pointer;
 }
+/* The padding above and below, 12 px with 8 of them past the box, keeps every line of a name that wraps inside it. It is
+   what a 44 px target leaves round one 20 px line, in px as both are, so one line is 28 px at any font size. */
 .explorer .explorer-set-tag-name {
-  padding: 0 var(--space-2);
+  min-width: 0;
+  padding: calc((var(--control-h) - 20px) / 2) var(--space-2);
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 .explorer .explorer-set-tag-x {
+  flex: none;
+  align-self: stretch;
   min-width: var(--control-h);
   padding: 0;
 }
 .explorer .explorer-set-tag-x-mark {
   display: inline-flex;
   flex: 1;
+  align-self: stretch;
   align-items: center;
   justify-content: center;
-  height: calc(28px - 2 * var(--line-1));
+  margin: calc((var(--control-h) - 28px) / 2 + var(--line-1)) 0;
   border-left: var(--line-1) solid var(--border-hairline);
 }
 /* An element's row: at least 48 px, a table cell's padding beside controls (--space-0-5 and --space-2), a hairline
@@ -3850,12 +3863,25 @@
   padding: 0 var(--space-2);
   overflow-wrap: anywhere;
 }
+/* Its least width is its widest tag's, up to the row's: with less room than that beside the name, it goes under it. */
 .explorer .explorer-set-list-tags {
   display: inline-flex;
   flex: 1;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4) var(--space-2);
+  max-width: 100%;
+}
+/* The row's end: its change controls, then "Preview". With no room beside the tags it goes to the next line whole, still
+   at the right, and takes more lines if it must. It takes no position, so a chooser opens from the row. */
+.explorer .explorer-set-list-end {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+  max-width: 100%;
+  margin-left: auto;
 }
 .explorer .explorer-set-list-empty p {
   margin: 0 0 var(--space-2);
@@ -3875,6 +3901,174 @@
   }
   .explorer .explorer-set-list .explorer-set-scroll {
     overflow-y: visible;
+  }
+}
+
+/* ── The sets workspace's changes (concept-sets-workspace #4; ADR concept-sets-workspace/0004 Decisions 4 to 9; design
+   guide, "A concept's sets workspace (A12.16)", "Changes by chooser (story e)"). Tokens only, no new token, no motion;
+   nothing red but a failure panel. ── */
+
+/* CH452, when the concept refuses every add: one line under the view switch, across both cards, in body-small. */
+.explorer .explorer-sets-no-add {
+  margin: 0 0 var(--space-4);
+}
+/* The lock line (CH451) stands under CH413 and the bar of selected sets, before the filter, in CH413's look. */
+.explorer .explorer-set-lock-line {
+  margin: 0 0 var(--space-3);
+  color: var(--text-muted);
+}
+/* A row's change controls stand after its tags and before "Preview", --space-2 apart, each 44 px high (the chooser
+   button's own rule). "Move out of {set}…" can fill the row, and then each control takes a line, still at the right.
+   The break is drawn only under 1024 px. */
+.explorer .explorer-set-list-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.explorer .explorer-set-list-break {
+  display: none;
+}
+/* A chooser opens under its row, at the row's right end, 400 px wide (the chooser's own width): the row holds it, so
+   it is not cut to the button's width, and the list's scroll box scrolls to it. */
+.explorer .explorer-set-list-row {
+  position: relative;
+}
+.explorer .explorer-set-list-controls .explorer-chooser-wrap {
+  position: static;
+}
+/* A set name with no space in it breaks inside the button, or the button would leave the row at the left. */
+.explorer .explorer-set-list-controls .explorer-chooser-button {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-set-list-controls .explorer-chooser {
+  left: auto;
+  right: var(--space-2);
+  max-width: calc(100% - 2 * var(--space-2));
+}
+/* What stands under a row: CH422 while its change goes, the take-out's card, or a refusal's panel, at the list's width
+   less --space-4 at each side. */
+.explorer .explorer-set-list-under {
+  padding: 0 var(--space-4) var(--space-3);
+}
+.explorer .explorer-set-list-changing {
+  margin: 0;
+}
+.explorer .explorer-set-list-under > .explorer-failure {
+  max-width: none;
+}
+/* The take-out's card: "Confirm before a destructive change", a card in place, no red. Its list and its buttons take
+   the confirm card's rules (explorer-confirm-list, explorer-confirm-actions). */
+.explorer .explorer-set-takeout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  color: var(--text-body);
+}
+.explorer .explorer-set-takeout p {
+  margin: 0;
+}
+.explorer .explorer-set-takeout-title {
+  font-weight: var(--font-weight-semibold);
+}
+/* The tree card's foot: "New set", or the form of a new set in its place, under a hairline. */
+.explorer .explorer-set-tree-foot {
+  flex: none;
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-4);
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+/* While the form of a new set is open the tree card grows to hold it, at every width, and shows the parent chooser
+   past its foot; the page scrolls to them. The outline keeps a scroll box of its own, 352 px at most, as under 1024 px
+   (review round 1 of story 4, Blocking 3). */
+.explorer .explorer-set-card.explorer-set-forming {
+  height: auto;
+  overflow: visible;
+}
+.explorer .explorer-set-forming .explorer-set-scroll {
+  flex: none;
+  max-height: 352px;
+}
+
+/* ── The sets workspace's drag and drop (concept-sets-workspace #5; ADR concept-sets-workspace/0005; design guide, "Drag
+   and drop (story f)"). Tokens only, no new token, no motion. ── */
+
+/* A row that can be dragged, by its name too. `draggable` reads "false" on it after a press on one of its controls, so
+   the rule asks only that it is there. A chooser open in the row is no place to grab. */
+.explorer .explorer-set-list-row[draggable],
+.explorer .explorer-set-list-row[draggable] .explorer-set-list-name {
+  cursor: grab;
+}
+.explorer .explorer-set-list-row .explorer-chooser {
+  cursor: auto;
+}
+/* The drag line, between the tree card's head and the filter box. With no drag it is an empty status region with no
+   height. During one, the hidden lines share its grid cell, so it keeps the tallest one's height. */
+.explorer .explorer-set-drag {
+  display: grid;
+  flex: none;
+}
+.explorer .explorer-set-drag > p {
+  grid-area: 1 / 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-set-drag-on {
+  margin: 0 var(--space-4) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--surface-muted);
+  color: var(--text-body);
+}
+.explorer .explorer-set-drag-room {
+  visibility: hidden;
+}
+/* A row that takes no drop, and the row under the pointer when it takes it: an edge inside its box, dashed, so it reads
+   as neither focus nor selection. */
+.explorer .explorer-set-row-muted .explorer-set-row-name,
+.explorer .explorer-set-row-muted .explorer-set-count {
+  color: var(--text-muted);
+}
+.explorer .explorer-set-row-target {
+  outline: var(--line-2) dashed var(--text-link);
+  outline-offset: calc(-1 * var(--line-2));
+}
+
+/* Under 1024 px a row's controls fall under its tags, at its left edge, with "Preview" at the end of that line. The
+   card, the panel and the choosers take the list's width up to 480 px; a chooser may hang below the list card. */
+@media (max-width: 1023px) {
+  .explorer .explorer-set-list-break {
+    display: block;
+    flex-basis: 100%;
+    height: 0;
+  }
+  .explorer .explorer-set-list-break + .explorer-set-list-end,
+  .explorer .explorer-set-list-controls {
+    flex: 1 1 auto;
+  }
+  .explorer .explorer-set-list-controls {
+    justify-content: flex-start;
+  }
+  /* A row's two choosers keep their own width, on one line, over the change forms' full-width chooser above. */
+  .explorer .explorer-set-list-controls .explorer-chooser-wrap {
+    width: auto;
+  }
+  .explorer .explorer-set-list-controls .explorer-chooser {
+    left: var(--space-2);
+    right: auto;
+    width: calc(100% - 2 * var(--space-2));
+    max-width: 480px;
+  }
+  .explorer .explorer-set-list-under {
+    max-width: 480px;
+  }
+  .explorer .explorer-set-list.explorer-set-card {
+    overflow: visible;
   }
 }
 

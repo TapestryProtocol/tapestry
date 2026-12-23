@@ -31,10 +31,14 @@ const LIB = path.join(ROOT, 'src/lib');
 
 const FRAGMENT = Symbol.for('jsxRender.fragment');
 
+// Each file's output, kept while its text stays the same: a suite mounts the same page many times in one process.
+const transpiled = new Map();
 function transpile(file) {
-  const ts = require('typescript');
   const src = fs.readFileSync(file, 'utf8');
-  return ts.transpileModule(src, {
+  const kept = transpiled.get(file);
+  if (kept && kept.src === src) return kept.out;
+  const ts = require('typescript');
+  const out = ts.transpileModule(src, {
     fileName: file,
     compilerOptions: {
       jsx: ts.JsxEmit.React,
@@ -45,6 +49,8 @@ function transpile(file) {
       esModuleInterop: true,
     },
   }).outputText;
+  transpiled.set(file, { src, out });
+  return out;
 }
 
 function resolveFile(abs) {

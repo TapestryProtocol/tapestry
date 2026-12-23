@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const cliMain = require('../../cli/src/main.js');
 const cliIdentity = require('../../cli/src/identity.js');
+const cliInstance = require('../../cli/src/instance.js');
 const cliOps = require('../../cli/src/operations.js');
 const cliErrors = require('../../cli/src/errors.js');
 
@@ -46,6 +47,11 @@ export function createTapestryClient({ env = process.env, io = { err: (s) => pro
     async callOperation(op, inputs) {
       const ctx = freshCtx();
       return cliOps.callOperation(ctx, op, inputs);
+    },
+    /** Read `GET /api/deploy-safety/status` via the CLI transport; returns `{ status, json }`. */
+    async fetchDeploySafety() {
+      const ctx = freshCtx();
+      return cliInstance.send(ctx.origin, 'GET', '/api/deploy-safety/status', { ...ctx.http });
     },
   };
 }

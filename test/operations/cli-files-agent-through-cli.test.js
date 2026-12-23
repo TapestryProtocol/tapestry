@@ -12,7 +12,9 @@
  *   2. A raw Node http.createServer for transport-level faults that Express handlers don't produce: connections that
  *      drop halfway (Content-Length and chunked downloads, mid-upload drops), wrong Content-Type on HTTP 200, proxy
  *      HTML 413, direct 403 refusals, stalled uploads, 302 redirects to a trap server, and an upload that answers once
- *      it holds the whole declared body and reports how each such upload ended (CF18).
+ *      it holds the whole declared body and reports how each such upload ended (CF18). Its modes that refuse an
+ *      upload before reading it (403, 415, proxy 413, 302) refuse as an instance does: the answer, with its length,
+ *      then the rest of the body read within the instance's bounds, then the close (CF20).
  *
  *   CF1   upload from a file (tar body and JSON file with query inputs + --note-file)
  *   CF2   upload from standard input (--file-body -), and refusal on a terminal
@@ -38,11 +40,15 @@
  *         whole. The file is changed by a preload (test/helpers/cliFileBodyChange.js) right after the CLI's first read
  *         of it, so the change always lands part-way through the send (story test-suite-hermeticity #9).
  *   CF19  a download stopped by SIGINT or SIGTERM removes its temporary file
+ *   CF20  the fault server refuses an upload as an instance does (ADR graph-operations-first-slice/0131): each mode
+ *         that answers before it reads the body (403, 415, proxy 413, 302) reads the rest, within the instance's
+ *         bounds, before it closes, so its answer is never lost to a reset (story test-suite-hermeticity #10)
  */
 
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const net = require('net');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { PassThrough, Readable } = require('stream');
@@ -58,6 +64,7 @@ const SERVER = path.join(ROOT, 'test/helpers/externalCliServer.js');
 const REFUSAL = path.join(ROOT, 'src/operations/refusal.js');
 const READY = 'externalCliServer-ready ';
 const CHANGE = path.join(ROOT, 'test/helpers/cliFileBodyChange.js');
+const HTTP_OPS = path.join(ROOT, 'src/operations/http.js');
 const NT = require(require.resolve('nostr-tools', { paths: [ROOT] }));
 
 const TWO_HUNDRED_MB = 200 * 1024 * 1024;
@@ -421,6 +428,36 @@ function control(inst, method, p) {
   });
 }
 
+/**
+ * Refuse an upload as an instance does (answerJson in src/operations/http.js, ADR graph-operations-first-slice/0131):
+ * the whole answer first, saying its length, with `Connection: close`; then the rest of the body read and thrown away
+ * within the instance's own bounds (its drainRequestBody: 8 MiB, 2 s); then a clean close, or the socket destroyed if
+ * a bound was passed. Closing with the body unread makes the kernel reset the connection, and the reset can throw the
+ * answer away before the sender reads it, as CF6's 403 once was (story test-suite-hermeticity #10). A proxy such as
+ * nginx also says its 413's length and reads on before it closes. CF20 checks each mode that uses it.
+ */
+function refuseUpload(req, res, status, headers, text) {
+  const { drainRequestBody } = require(HTTP_OPS);
+  const payload = Buffer.from(text, 'utf8');
+  req.on('error', () => {});
+  res.writeHead(status, { ...headers, 'Content-Length': String(payload.length), Connection: 'close' });
+  const drainThenClose = async () => {
+    const outcome = await drainRequestBody(req);
+    if (outcome.exceeded) {
+      if (req.socket && !req.socket.destroyed) req.socket.destroy();
+      if (!res.destroyed) res.destroy();
+    } else if (!res.writableEnded && !res.destroyed) {
+      res.end();
+    }
+  };
+  if (payload.length === 0) {
+    res.flushHeaders();
+    drainThenClose();
+    return;
+  }
+  res.write(payload, (err) => { if (!err) drainThenClose(); });
+}
+
 /** Raw HTTP fault-injection server with minimal valid sign-in and custom faulty file routes. */
 async function startFaultServer(trapUrl) {
   let trapHits = 0;
@@ -531,10 +568,10 @@ async function startFaultServer(trapUrl) {
     }
 
     if (req.method === 'POST' && u.pathname === '/api/tapestry/fault/ul') {
+      // The modes that answer before reading the body refuse as an instance does: refuseUpload, above.
+      const JSON_TYPE = { 'Content-Type': 'application/json' };
       if (mode === 'redirect') {
-        req.resume();
-        res.writeHead(302, { Location: `${actualTrapUrl}/escaped-upload`, Connection: 'close' });
-        res.end();
+        refuseUpload(req, res, 302, { Location: `${actualTrapUrl}/escaped-upload` }, '');
         return;
       }
       if (mode === 'drop-mid') {
@@ -546,21 +583,15 @@ async function startFaultServer(trapUrl) {
         return;
       }
       if (mode === 'wrong-ct-415') {
-        req.resume();
-        res.setHeader('Connection', 'close');
-        sendJson(415, { success: false, error: 'Wrong content type.', code: 'wrong-content-type' });
+        refuseUpload(req, res, 415, JSON_TYPE, JSON.stringify({ success: false, error: 'Wrong content type.', code: 'wrong-content-type' }));
         return;
       }
       if (mode === 'proxy-413-html') {
-        req.resume();
-        res.writeHead(413, { 'Content-Type': 'text/html', Connection: 'close' });
-        res.end('<html><body>413 Request Entity Too Large</body></html>');
+        refuseUpload(req, res, 413, { 'Content-Type': 'text/html' }, '<html><body>413 Request Entity Too Large</body></html>');
         return;
       }
       if (mode === 'forbidden-403') {
-        req.resume();
-        res.setHeader('Connection', 'close');
-        sendJson(403, { success: false, error: 'Only the owner can do this.', code: 'not-allowed' });
+        refuseUpload(req, res, 403, JSON_TYPE, JSON.stringify({ success: false, error: 'Only the owner can do this.', code: 'not-allowed' }));
         return;
       }
       if (mode === 'stall-response') {
@@ -1395,6 +1426,172 @@ test('CF19: a download stopped by SIGINT or SIGTERM leaves neither the target no
   }
 });
 
+// ── CF20: the fault server refuses an upload as an instance does ─────────────────────────────────────────────────
+//
+// An instance that refuses an upload answers, then reads the rest of the body, up to 8 MiB and 2 s, before it closes
+// (ADR graph-operations-first-slice/0131). Closing with the body unread makes the kernel reset the connection, and the
+// reset can throw the answer away before the sender reads it: CF6's 403 was lost that way (ledger row
+// 2026-12-22-cf6-refusal-lost-to-reset). Each fault-server mode that answers an upload before reading its body must
+// therefore refuse as the instance does, or the cases that use it test the CLI against something no instance does.
+// These checks use a raw socket, so they see what the server does, not what the CLI makes of it.
+
+const EARLY_ANSWER_MODES = [
+  { mode: 'forbidden-403', status: 403, check: (a) => json(a.body) && json(a.body).code === 'not-allowed' },
+  { mode: 'wrong-ct-415', status: 415, check: (a) => json(a.body) && json(a.body).code === 'wrong-content-type' },
+  { mode: 'proxy-413-html', status: 413, check: (a) => /413 Request Entity Too Large/.test(a.body) },
+  { mode: 'redirect', status: 302, check: (a) => String(a.headers.location || '').startsWith(FAULT.trapUrl) },
+];
+const CF6_FILE_BYTES = 128 * 1024 + 37;
+
+/**
+ * A raw upload to one fault-server mode, declaring `declared` bytes. It sends the request head alone, then reads the
+ * answer. `answer` resolves to { status, headers, body, at } once the whole answer (by its Content-Length) is in, to
+ * { ..., noLength: true } as soon as the head of an answer with no Content-Length is in, or to null if the connection
+ * closes first. `state` says whether and when the server ended its side (FIN), the socket
+ * closed, or an error such as ECONNRESET came, and how many body bytes went out. A guard destroys the socket after
+ * `guardMs`, so no check can hang the suite.
+ */
+function rawUpload(mode, declared, { guardMs = 8000 } = {}) {
+  const u = new URL(FAULT.url);
+  const st = { ended: false, endedAt: null, closed: false, closedAt: null, error: null, guard: false, written: 0 };
+  let resolveAnswer;
+  const answer = new Promise((r) => { resolveAnswer = r; });
+  let buf = Buffer.alloc(0);
+  let parsed = null;
+  const sock = net.connect(Number(u.port), u.hostname, () => {
+    sock.write([
+      `POST /api/tapestry/fault/ul?mode=${mode} HTTP/1.1`,
+      `Host: ${u.host}`,
+      'Content-Type: application/x-tar',
+      `Content-Length: ${declared}`,
+      'Cookie: connect.sid=fault-ok',
+      '',
+      '',
+    ].join('\r\n'));
+  });
+  sock.on('data', (d) => {
+    if (parsed && parsed.done) return;
+    buf = Buffer.concat([buf, d]);
+    if (!parsed) {
+      const cut = buf.indexOf('\r\n\r\n');
+      if (cut < 0) return;
+      const lines = buf.subarray(0, cut).toString('latin1').split('\r\n');
+      const headers = {};
+      for (const line of lines.slice(1)) {
+        const i = line.indexOf(':');
+        if (i > 0) headers[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
+      }
+      parsed = { status: Number((lines[0].match(/^HTTP\/1\.[01] (\d{3})/) || [])[1]), headers, start: cut + 4, done: false };
+    }
+    const len = Number(parsed.headers['content-length']);
+    if (parsed.headers['content-length'] === undefined) {
+      // No length: the answer ends only when the connection does, so the sender can't know it has the whole answer
+      // while the server still reads. An instance's refusal always says its length.
+      parsed.done = true;
+      resolveAnswer({ status: parsed.status, headers: parsed.headers, body: buf.subarray(parsed.start).toString('utf8'), noLength: true, at: Date.now() });
+    } else if (Number.isFinite(len) && buf.length - parsed.start >= len) {
+      parsed.done = true;
+      resolveAnswer({ status: parsed.status, headers: parsed.headers, body: buf.subarray(parsed.start, parsed.start + len).toString('utf8'), at: Date.now() });
+    }
+  });
+  sock.on('end', () => { st.ended = true; st.endedAt = Date.now(); });
+  sock.on('error', (e) => { if (!st.error) st.error = e.code || e.message; });
+  const closed = new Promise((resolve) => {
+    sock.on('close', () => { st.closed = true; st.closedAt = Date.now(); resolveAnswer(null); resolve(); });
+  });
+  const guard = setTimeout(() => { st.guard = true; sock.destroy(); }, guardMs);
+  guard.unref();
+  sock.once('close', () => clearTimeout(guard));
+  /** Write n more body bytes; resolves once they are handed to the kernel, or the socket is gone. */
+  const send = (n) => new Promise((resolve) => {
+    if (sock.destroyed || n <= 0) { resolve(); return; }
+    st.written += n;
+    sock.write(Buffer.alloc(n, 0x52), () => resolve());
+  });
+  /** Write without stopping, never reading, until the socket closes or `capBytes` have gone out. */
+  const pump = (capBytes) => new Promise((resolve) => {
+    const chunk = Buffer.alloc(64 * 1024, 0x50);
+    const go = () => {
+      while (!sock.destroyed && st.written < capBytes) {
+        st.written += chunk.length;
+        if (!sock.write(chunk)) { sock.once('drain', go); return; }
+      }
+      resolve();
+    };
+    sock.once('close', resolve);
+    go();
+  });
+  return { sock, st, answer, closed, send, pump };
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const commas = (x) => Number(x).toLocaleString('en-US');
+
+test('CF20: each fault-server upload mode that answers early reads the whole body, within the instance\'s bounds, before it closes', async () => {
+  await ready();
+  const { REFUSED_BODY_DRAIN_BYTES: BOUND_BYTES, REFUSED_BODY_DRAIN_MS: BOUND_MS } = require(HTTP_OPS);
+  const PAUSE_MS = 250;
+  const FIRST = 16 * 1024;
+  const problems = [];
+
+  // AC1: answer, then still open after a pause with the body part-sent; the rest sent, it ends cleanly.
+  await Promise.all(EARLY_ANSWER_MODES.map(async ({ mode, status, check }) => {
+    const up = rawUpload(mode, CF6_FILE_BYTES);
+    const a = await up.answer;
+    if (!a) { problems.push(`${mode}: no whole answer before the connection closed (${show(up.st)})`); return; }
+    if (a.noLength) {
+      problems.push(`${mode}: its ${a.status} answer has no Content-Length, so a sender learns it is whole only when the connection closes; an instance's refusal says its length`);
+    } else if (a.status !== status || !check(a)) {
+      problems.push(`${mode}: answer ${a.status} ${show(a.body.slice(0, 120))}, not the mode's ${status}`);
+    }
+    await up.send(FIRST);
+    await sleep(PAUSE_MS);
+    if (up.st.ended || up.st.closed || up.st.error) {
+      const after = up.st.endedAt || up.st.closedAt;
+      problems.push(`${mode}: the server closed the connection ${after ? `${after - a.at} ms after its ${a.status} answer` : 'after its answer'}, with ${commas(up.st.written)} of ${commas(CF6_FILE_BYTES)} declared bytes sent (${show(up.st)}); an instance reads the rest first`);
+      up.sock.destroy();
+      return;
+    }
+    await up.send(CF6_FILE_BYTES - FIRST);
+    await up.closed;
+    if (up.st.guard || !up.st.ended || up.st.error) {
+      // How long after the answer it closed tells a slow sender (the rest arrived after the time bound) from a server
+      // that never ends cleanly; the time bound is the instance's, so the rest must arrive within it.
+      problems.push(`${mode}: once the whole body was sent, the connection didn't end cleanly, ${up.st.closedAt - a.at} ms after its answer (the instance's time bound is ${commas(BOUND_MS)} ms) (${show(up.st)})`);
+    }
+  }));
+
+  // AC2, time: a sender that sends nothing after the head is cut off at the instance's time bound, not before.
+  await Promise.all(EARLY_ANSWER_MODES.map(async ({ mode }) => {
+    const up = rawUpload(mode, CF6_FILE_BYTES, { guardMs: BOUND_MS + 6000 });
+    const a = await up.answer;
+    if (!a) { problems.push(`${mode} (stalled sender): no whole answer (${show(up.st)})`); return; }
+    await up.closed;
+    const ms = up.st.closedAt - a.at;
+    if (up.st.guard || ms < BOUND_MS - 500 || ms > BOUND_MS + 2500) {
+      problems.push(`${mode} (stalled sender): closed ${ms} ms after its answer${up.st.guard ? ' (by the suite\'s guard)' : ''}; the instance's bound is ${commas(BOUND_MS)} ms`);
+    }
+  }));
+
+  // AC2, bytes: a sender that never stops writing is cut off just past the instance's byte bound. If a runner is so
+  // slow that the time bound comes first, fewer than 8 MiB go out; the message's time since the answer then shows
+  // that, rather than read as a missing byte bound (a failed CI run gets no second attempt, OPERATIONS.md §15).
+  for (const { mode } of EARLY_ANSWER_MODES) {
+    const cap = 64 * 1024 * 1024;
+    const up = rawUpload(mode, 1024 * 1024 * 1024);
+    const a = await up.answer;
+    if (!a) { problems.push(`${mode} (endless sender): no whole answer (${show(up.st)})`); continue; }
+    await up.pump(cap);
+    await up.closed;
+    if (up.st.guard || up.st.written < BOUND_BYTES || up.st.written >= BOUND_BYTES + 24 * 1024 * 1024) {
+      const ms = up.st.closedAt - a.at;
+      problems.push(`${mode} (endless sender): cut off after ${commas(up.st.written)} bytes written, ${commas(ms)} ms after its answer${up.st.guard ? ' (by the suite\'s guard)' : ''}; the instance reads ${commas(BOUND_BYTES)} bytes and stops, or stops at ${commas(BOUND_MS)} ms${!up.st.guard && ms >= BOUND_MS - 500 && up.st.written < BOUND_BYTES ? ', so here the time bound came first' : ''}`);
+    }
+  }
+
+  assert(problems.length === 0, `the fault server must refuse an upload as an instance does:${NL}        ${problems.join(`${NL}        `)}`);
+});
+
 async function runAll() {
   try {
     return await run();
@@ -1406,4 +1603,6 @@ async function runAll() {
 
 if (require.main === module) runAll().then(({ fail }) => process.exit(fail ? 1 : 0));
 
-module.exports = { run: runAll };
+// startFaultServer is exported for the CF6 probe of story test-suite-hermeticity #10, which sends CF6's upload to this
+// fault server many times with the real CLI. Requiring this file runs nothing.
+module.exports = { run: runAll, startFaultServer };

@@ -49,7 +49,7 @@ const NOT_A_CONCEPT = Object.freeze({ code: 'not-a-concept', status: 409, when: 
 /** The reports, each { code, message } in the answer's problems: what is wrong with the concept, which a describe still answers. */
 const PROBLEMS = Object.freeze({
   'no-schema': 'no JSON schema node, more than one, or one whose JSON can\'t be read or isn\'t a schema: schema.problem says which',
-  'not-wrapped': "a schema whose top level isn't the concept's key alone, so its fields can't be told from its sections",
+  'not-wrapped': "a schema whose top level isn't the concept's key alone (word's own may have graphContext beside it), so its fields can't be told from its sections",
   'unreadable-schema': "a wrapped schema the property writes can't read (a field with no type or one that isn't a definition, a key no field can have, a description they refuse, properties under a field that isn't an object, more than 1,000 properties or 32 levels, or one that doesn't compile): the property writes refuse the concept (unreadable-schema) and graph set-schema replaces the schema; treeInLine is null",
   'no-superset': 'no superset, or more than one: superset, sets and under are read from the first',
   'no-primary-property': 'no primary property, or more than one: properties is null',
@@ -297,7 +297,7 @@ async function describe(read, key, pov, D) {
   // A firmware concept's property writes open with the owner's firmware safety switch off (ADR
   // firmware-safety-switch/0002 § 4); its firmware fact below stays as it is.
   const writable = author !== null && pov.own.includes(author) && !(K.isFirmware(h.uuid) && require('./_firmwareSafety').firmwareLocked());
-  const schema = await schemaPart(read, key, label, h.oKey, report, D, writable);
+  const schema = await schemaPart(read, h, label, report, D, writable);
   const tree = await propertiesPart(read, key, label, h.oKey, schema, marks, report, D, writable);
 
   // Its superset, its sets and what it is under.
@@ -338,7 +338,7 @@ async function describe(read, key, pov, D) {
  * definition under the concept's key, for fieldsUsed's declared; comparable, whether planFor may read it, which the
  * property writes let it do only once schemaProblem finds nothing (Decision 5).
  */
-async function schemaPart(read, key, label, oKey, report, D, writable) {
+async function schemaPart(read, { key, uuid, oKey }, label, report, D, writable) {
   const X = require('./_schemas');
   const P = require('./_properties');
   const s = await X.schemaOf(read, key);
@@ -350,7 +350,7 @@ async function schemaPart(read, key, label, oKey, report, D, writable) {
     return { node: s.nodes && s.nodes.length === 1 ? s.nodes[0].tapestryKey : null, document: null, problem, section: null, comparable: false };
   }
   const size = JSON.stringify(s.schema).length;
-  const unread = P.schemaProblem(s.schema, oKey);
+  const unread = P.schemaProblem(s.schema, oKey, { word: X.isWordHeader(uuid) });
   let section = null;
   if (unread && unread.code === 'not-wrapped') report('not-wrapped', `${label}'s JSON schema isn't wrapped: ${unread.message}. Its fields can't be told from its sections.`);
   else {

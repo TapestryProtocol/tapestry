@@ -15,6 +15,10 @@
  * dryRun (story concept-sets-workspace #1, ADR concept-sets-workspace/0001): the same steps, locks and writes included,
  * so every refusal is the take-out's; at step 10 it answers would-remove with dryRun: true, and the write path records
  * no entry and rolls the transaction back (write.js, step 7).
+ *
+ * sections (story concept-sets-workspace #4, ADR concept-sets-workspace/0004 Decision 2): both answers name each section
+ * the take-out takes, or would, with its field names, so the Explorer's confirm card can say which values go before the
+ * take-out; already-removed answers [].
  */
 
 const { refusal } = require('../../refusal');
@@ -64,10 +68,10 @@ module.exports = {
     dryRun: { schema: { type: 'boolean' }, description: 'true: change and record nothing, and answer what the same call would take out (would-remove); a dry run holds the locks the take-out holds until it answers' },
   },
   result: {
-    description: "The node, whether this call took the membership out, or for a dry run would, or the concept didn't reach it; where its sections are kept; the links taken out (`links`); the concepts it left (`left`) and those it is still an element of (`concepts`); the instance's own letters that still state the membership; the node properties taken off (`copies`); whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing). A dry run's answer says each of these as it would be after the same call without dryRun, with `change` null",
+    description: "The node, whether this call took the membership out, or for a dry run would, or the concept didn't reach it; where its sections are kept; the links taken out (`links`); the concepts it left (`left`) and those it is still an element of (`concepts`); the sections taken out, or that would be, by concept, with their field names (`sections`); the instance's own letters that still state the membership; the node properties taken off (`copies`); whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing). A dry run's answer says each of these as it would be after the same call without dryRun, with `change` null",
     schema: {
       type: 'object',
-      required: ['outcome', 'node', 'concept', 'set', 'kept', 'links', 'left', 'concepts', 'letters', 'letterOutOfDate', 'cacheOutOfDate', 'copies', 'change'],
+      required: ['outcome', 'node', 'concept', 'set', 'kept', 'links', 'left', 'concepts', 'sections', 'letters', 'letterOutOfDate', 'cacheOutOfDate', 'copies', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['removed', 'already-removed', 'would-remove'], description: "removed, or already-removed when the concept, or the set, didn't reach the node, or, for a dry run, would-remove" },
         node: M.NODE,
@@ -77,6 +81,19 @@ module.exports = {
         links: { type: 'array', items: N.RELATIONSHIP, description: 'Each relationship taken out, or that would be' },
         left: { ...M.CONCEPT_KEYS, description: 'Each concept the node left, or would leave, by tapestryKey' },
         concepts: { ...M.CONCEPT_KEYS, description: 'Each concept it is still an element of, or would be, by tapestryKey' },
+        sections: {
+          type: 'array',
+          description: "Each section of the node's JSON taken out, or that would be, one per concept it leaves that has one: the concept's tapestryKey, the section's key, and its field names in the section's order. The values stay in the change entry",
+          items: {
+            type: 'object',
+            required: ['concept', 'key', 'fields'],
+            properties: {
+              concept: { type: 'string', description: "The tapestryKey of the concept's header" },
+              key: { type: 'string', description: "The section's key in the node's JSON" },
+              fields: { type: 'array', items: { type: 'string' }, description: "The section's field names, in its order" },
+            },
+          },
+        },
         letters: M.LETTERS,
         letterOutOfDate: { type: 'boolean', description: "Whether this call changed, or would change, one of this instance's own nodes that has a letter, which now differs from it: export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did" },
         cacheOutOfDate: { type: 'boolean', description: 'Whether this call changed, or would change, a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (to come)' },
@@ -118,7 +135,7 @@ module.exports = {
     const headerOf = new Map(headers.map((h) => [h.key, h]));
     const keyed = (c) => ({ concept: c, key: (headerOf.get(c) && headerOf.get(c).oKey) || null });
     const answer = { node: M.nodeOf(facts), concept: concept.key, set, kept };
-    const nothing = (concepts) => ({ data: { outcome: 'already-removed', ...answer, links: [], left: [], concepts: concepts.map(keyed), letters: [], letterOutOfDate: false, cacheOutOfDate: false, copies: [] }, changes: [] });
+    const nothing = (concepts) => ({ data: { outcome: 'already-removed', ...answer, links: [], left: [], concepts: concepts.map(keyed), sections: [], letters: [], letterOutOfDate: false, cacheOutOfDate: false, copies: [] }, changes: [] });
 
     // 4. M1 (Decision 10): every way the concept, or the set, reaches the node. None is a repeat.
     const ways = await M.waysIn(read, { anchor, node: key });
@@ -247,6 +264,8 @@ module.exports = {
       links: removed.map((w) => ({ type: TERM, from: w.from, to: key })),
       left: left.map(({ concept: c, key: k }) => ({ concept: c, key: k })),
       concepts: after.map(keyed),
+      // Decision 2 (ADR concept-sets-workspace/0004): built before the dry run's branch, so the dry run carries it.
+      sections: sections.map((x) => ({ concept: x.concept, key: x.field, fields: isObject(x.was) ? Object.keys(x.was) : [] })),
       letters,
       letterOutOfDate,
       cacheOutOfDate,
