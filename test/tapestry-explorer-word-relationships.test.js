@@ -173,6 +173,12 @@ const KIND_CASES = [
   ['outside', true, 'outside every concept', 'sample outside'],
   ['tag-node', true, 'tag node', 'sample tag neighbor'],
 ];
+/** An Atom, and value nodes: one whose key is the value itself, one whose value happens to be a UUID (story
+ *  node-reduction-verdict #2, ADR node-reduction-verdict/0002 Decisions 6 and 8). */
+const ATOM_KEY = uuid(790);
+const UUID_VALUE = uuid(791);
+const ATOM_RELS = (from) => [['IS_ATOMIZED_INTO', ATOM_KEY, 'atom'], ['HAS_TAPESTRY_VALUE', 'Holland Lop', 'tapestry-value'], ['HAS_TAPESTRY_VALUE', UUID_VALUE, 'tapestry-value']]
+  .map(([type, to, kind]) => ({ type, direction: 'out', from, to, node: { tapestryKey: to, name: null, address: null, author: null, own: true, workedOutName: null, kind, isWord: false } }));
 
 function relItem(type, direction, from, to, neighbor) {
   return { type, direction, from, to, node: neighbor };
@@ -797,6 +803,29 @@ test('WRP4: self-loop once under From only, mono plain-text types, word-only tra
     // Tag count with comma + X140
     assert(bodyText.includes('This word has 1,234 tag nodes. Advanced lists them.') && bodyText.includes(w.X140),
       'X139 comma count and X140 shown');
+  });
+});
+
+test('WRP4b [node-reduction-verdict #2, AC10]: an Atom among the relationships reads "Atom" and links to its page; a value node reads "tapestry value" and stands as its value in plain text, with no "no name" words, unless its value is a UUID; its relationship opens nothing then: no link and no "Preview"', async () => {
+  const w = W();
+  const at = `/explorer/node/${K.selfWord}/relationships`;
+  const rels = ATOM_RELS(K.selfWord);
+  const answer = ok({
+    node: nodeObj(K.selfWord, 'Selfie'), pov: POV, tagCount: 0, hasAuthor: false,
+    types: [{ type: 'HAS_TAPESTRY_VALUE', count: 2, out: 2, in: 0 }, { type: 'IS_ATOMIZED_INTO', count: 1, out: 1, in: 0 }],
+    out: { total: 3, matched: 3, offset: 0, relationships: rels }, in: { total: 0, matched: 0, offset: 0, relationships: [] },
+  });
+  await withPage({ at, answers: { 'list-node-relationships': answer } }, async (p) => {
+    const rows = rowsInCard(cardTitled(p.env.tree, w.X138[0]));
+    assert(rows.length === 3, `WRP4b: guard: three rows; got ${rows.length}`);
+    const cells = (r) => all(r, (x) => isNode(x) && x.type === 'td');
+    const other = (r) => cells(r)[0];
+    const links = (r) => all(other(r), (x) => isNode(x) && x.type === 'a').map((a) => a.props.href.split('?')[0]);
+    const read = rows.map((r) => [flat(text(cells(r)[1])), flat(text(other(r))), links(r)]);
+    const want = [['Atom', w.X84, [`/explorer/node/${ATOM_KEY}`]], ['tapestry value', 'Holland Lop', []], ['tapestry value', UUID_VALUE, [`/explorer/node/${UUID_VALUE}`]]];
+    assert(show(read) === show(want), `WRP4b (ADR node-reduction-verdict/0002 Decisions 8 and 9): [kind, the other node, its link] read ${show(want)}; got ${show(read)}`);
+    const opens = rows.map((r) => [all(all(r, (x) => isNode(x) && x.type === 'th')[0], (x) => isNode(x) && x.type === 'a').length, all(r, (x) => isNode(x) && x.type === 'button').length]);
+    assert(show(opens) === show([[1, 1], [0, 0], [1, 1]]), `WRP4b: [links on the type, Previews] of each row: a relationship to a value whose key is no UUID has no page to open; got ${show(opens)}`);
   });
 });
 

@@ -28,6 +28,7 @@ const K = require('./_concepts');
 const N = require('./_nodes');
 const S = require('./_sets');
 const P = require('./_properties');
+const { HAS_ATOMS } = require('./_atoms');
 const E = require('./_enumerations');
 
 /** The link, made once (Decision 1): between two keyed nodes, a superset and a property, as add-relationship's MERGE. */
@@ -73,7 +74,7 @@ module.exports = {
       },
     },
   },
-  refusals: [P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.BAD_SCHEMA, P.NO_FREE_ADDRESS, P.UNKNOWN_CONCEPT, E.NOT_ENUMERABLE, E.REFUSES_REFERENCES, E.ENUMERATED_ELSEWHERE, E.RESERVED_SOURCE, E.NO_SUPERSET],
+  refusals: [P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, HAS_ATOMS, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.BAD_SCHEMA, P.NO_FREE_ADDRESS, P.UNKNOWN_CONCEPT, E.NOT_ENUMERABLE, E.REFUSES_REFERENCES, E.ENUMERATED_ELSEWHERE, E.RESERVED_SOURCE, E.NO_SUPERSET],
   // As the property writes declare it, so that no-schema and invalid-fields stay listed: commit runs the rule over
   // what it writes (ADR 0018 Decision 10; ADR 0019 Implementation notes).
   guards: [{ rule: 'element-fits-schema', items: () => [] }],

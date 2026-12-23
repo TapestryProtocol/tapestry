@@ -179,7 +179,7 @@ const WORDS = {
   // the five worked-out names, which graph list-nodes fills in its statement (Decision 3). B27 holds the twelve plain
   // meanings of the stored labels, in the order of the words file's section 6.1.
   X168: ["Name", "Kind", "Labels", "Concepts"],
-  X169: ["word", "tag node", "change entry", "person node", "placeholder", "outside every concept"],
+  X169: ["word", "tag node", "change entry", "person node", "placeholder", "outside every concept", "Atom", "tapestry value"],
   X170: "{label} · {meaning} · {count}",
   X171: "{a} to {b} of {n} · nodes with {label} or {label}",
   X172: ["Concepts", "Nodes", "Picture", "Health Audit"],
@@ -306,6 +306,11 @@ const WORDS = {
   K4: 'Concept · a concept header with no superset in this graph',
   K27: 'Node · a node outside every concept, which is not a word',
   NW8: 'This node is not a word. No concept reaches it, so nothing says what its data should be, and nothing checks it.',
+  // Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 9): an Atom, and a tapestry value.
+  K28: 'Node · an Atom, which is not a word',
+  K29: 'Node · a tapestry value, which is not a word',
+  NW9: 'This node is not a word. It is an Atom, which holds one field of a word.',
+  NW10: 'This node is not a word. It is a value that Atoms point to.',
   X101: 'This graph holds 1 of its 8 core nodes.',
   X178: ['Overview', 'Relationships'],
   X179: ['Main', 'Property tree', 'Set tree'],
@@ -458,7 +463,7 @@ const WORDS = {
   // "This node's data" and the two property tree rows, whose placeholder sentence, X279, is retired.
   X283: ['This node can be reduced.', "This node can't be reduced yet. {n} of {m} checks don't pass.", "This node can't be reduced yet. 1 of {m} checks doesn't pass."],
   X284: "This node's data",
-  X285: ["It isn't part of a concept's own structure", 'Every field has a property node', 'No field is a list', 'No value is too long to be a key', 'Its nostr facts have a place'],
+  X285: ["It isn't part of a concept's own structure", 'Every field has a property node', 'No field is a list', 'No value is too long to be a key', 'Every value can be a value node', 'Its nostr facts have a place'],
   X286: ['It is the {role} of {concept}.', 'It is a set of {concept}.', 'It is a property of {concept}.', "It is a {role} that isn't joined to any concept."],
   X287: ['{n} fields have no property node.', '1 field has no property node.'],
   X288: ['{n} fields are lists.', '1 field is a list.'],
@@ -468,6 +473,18 @@ const WORDS = {
   X292: ['{n} fields differ.', '1 field differs.', 'It has no section for its own concept.'],
   X293: ['{field}: only in the JSON Schema', '{field}: only in the property tree', '{field}: {type} in the JSON Schema, {type} in the property tree', 'no type', '{type} or {type}'],
   X294: ["{n} of its property nodes don't say which field they stand for.", "1 of its property nodes doesn't say which field it stands for.", 'Its property tree is too large to check.'],
+  // Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 9): the data row X285 gained, and the section
+  // "Its Atoms". X295 [not a text, one, a key in use, one]; the card, the toast and the refusals are CH360 to CH368.
+  X295: ["{n} values are empty, or aren't texts.", "1 value is empty, or isn't a text.", '{n} values are the key of this node, of one of its tags, or of a change entry.', '1 value is the key of this node, of one of its tags, or of a change entry.'],
+  X296: ['Its Atoms', 'Its Atoms · {n}'],
+  X297: 'It has no Atoms yet.',
+  X298: ["The JSON rebuilt from its Atoms matches this node's data", 'The rebuilt JSON fits each of its JSON Schemas'],
+  X299: ['{field}: only in this node', '{field}: only in its Atoms', '{field}: its Atom holds another value, or none'],
+  X300: ["{n} of its Atoms don't say which field they hold.", "1 of its Atoms doesn't say which field it holds."],
+  // Amendment 1: under the title on "Node reduction", in place of X196; and fields whose Atoms would share a property node.
+  X301: 'Advanced. This is the node as the graph stores it.',
+  X302: '{n} fields share a property node.',
+  X303: 'It has no data of its own.',
   // Story tapestry-explorer-finish #3 (ADR tapestry-explorer-finish/0002): P15 graph failure page and three-state words.
   X30: 'The Explorer could not read the graph.',
   X31: 'Neo4j did not answer.',
@@ -830,6 +847,19 @@ const WORDS = {
   CH356: ["Move it back","Move {name} back to {set}"],
   CH357: ["{name} also goes back into {set}, where firmware puts it.","{name} also goes back into {count} sets firmware puts it in: {sets}."],
   CH358: ["Restoring also puts back 1 firmware item that was deleted on this graph, as the next firmware install would.","Restoring also puts back {count} firmware items that were deleted on this graph, as the next firmware install would."],
+  // Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 9): making a word's Atoms, on its tab "Node
+  // reduction". CH361 to CH364 the card, with CH27; CH365 the toast; CH366 to CH368 a refusal; CH369 a delete that Atoms
+  // stop. CH362 [Atoms, value nodes to make, values that have one].
+  CH360: 'Create its Atoms…',
+  CH361: 'Create the Atoms of {name}?',
+  CH362: ['Atoms to make: {n}', 'Value nodes to make: {n}', 'Values that already have a node: {n}'],
+  CH363: "{name} stays as it is. Its Atoms can't be taken out again yet, and a node with Atoms can't be deleted.",
+  CH364: 'Create its Atoms',
+  CH365: '{name} has its Atoms.',
+  CH366: 'The Atoms of {name} are not created',
+  CH367: "This instance isn't ready for Atoms. It is missing: {missing}.",
+  CH368: "{name} can't be reduced now. Check again to see why.",
+  CH369: "{name} has Atoms. A node with Atoms can't be deleted yet.",
   // Story tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): the
   // picture "Concept headers only": its choice links, foot, counts, band, states and previews, the sentences of its three
   // kinds of line, and the accessible names of its pieces.

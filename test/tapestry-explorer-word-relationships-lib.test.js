@@ -15,7 +15,8 @@
  *         and tabTo handle node tabs preserving from and route
  *   WRL2  explorerWords.js gains CP8, X126, X138, X139, X140, X141, L21 verbatim from the words file and
  *         FILLS.wordRelationships ("this word's relationships")
- *   WRL3  NEIGHBOR_KINDS and kindLabel(kind, WORDS) cover all 16 kinds (12 word roles + 4 non-word kinds) matching Q1
+ *   WRL3  NEIGHBOR_KINDS and kindLabel(kind, WORDS) cover all 18 kinds (12 word roles + 4 non-word kinds, matching Q1,
+ *         and node-reduction-verdict #2's Atom and tapestry value)
  *   WRL4  readRelView, withRelView, toggleRelType, settleRelView and requestOf handle omitted/subset/empty type params,
  *         independent outPage/inPage integers, page resets on type toggle, clamped server offsets, and omitting empty
  *         types from request params
@@ -168,7 +169,7 @@ test('WRL2: explorerWords.js holds CP8, X126, X138, X139, X140, X141, L21 verbat
   assert(!wrong.length, `WRL2: ${wrong.join('; ')} (${ADR} Decision 5)`);
 });
 
-test('WRL3: NEIGHBOR_KINDS and kindLabel cover all 16 neighbor kinds (Q1)', () => {
+test('WRL3: NEIGHBOR_KINDS and kindLabel cover all 18 neighbor kinds (Q1; node-reduction-verdict #2)', () => {
   const L = relLib('WRL3', 'NEIGHBOR_KINDS', 'kindLabel()');
   const { WORDS } = wordsLib('WRL3');
   const expected = {
@@ -183,14 +184,16 @@ test('WRL3: NEIGHBOR_KINDS and kindLabel cover all 16 neighbor kinds (Q1)', () =
     set: 'set',
     property: 'property',
     tapestry: 'tapestry',
+    atom: 'Atom',
+    'tapestry-value': 'tapestry value',
     word: 'word',
     placeholder: 'placeholder',
     'person-node': 'person node',
     outside: 'outside every concept',
     'tag-node': 'tag node',
   };
-  assert(Array.isArray(L.NEIGHBOR_KINDS) && L.NEIGHBOR_KINDS.length === 16,
-    `NEIGHBOR_KINDS lists 16 kinds; got ${show(L.NEIGHBOR_KINDS)}`);
+  assert(Array.isArray(L.NEIGHBOR_KINDS) && L.NEIGHBOR_KINDS.length === 18,
+    `NEIGHBOR_KINDS lists 18 kinds, atom and tapestry-value among them (ADR node-reduction-verdict/0002 Decision 6); got ${show(L.NEIGHBOR_KINDS)}`);
   for (const k of L.NEIGHBOR_KINDS) assert(k in expected, `unexpected kind ${show(k)}`);
   for (const [slug, label] of Object.entries(expected)) {
     assert(L.kindLabel(slug, WORDS) === label, `kindLabel(${show(slug)}) = ${show(L.kindLabel(slug, WORDS))}, want ${show(label)}`);

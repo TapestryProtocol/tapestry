@@ -15,7 +15,8 @@
  * the node (`property: 'tapestryOwnSections'`), which seed-firmware doesn't compare and the older install doesn't touch.
  * A change names a node by `node` or `nodes`, and concept-updated names the header it changes by `concept`. A change
  * that holds `type`, `from` and `to` changes a relationship, and counts only when it is a kept one: the end its `node`
- * or `nodes` names didn't change. misfit-tolerated records a finding and counts for nothing. A property write's commit
+ * or `nodes` names didn't change. misfit-tolerated records a finding and counts for nothing, and so does
+ * value-node-shared, which leaves what seed-firmware compares as it was. A property write's commit
  * rewrites its concept's property tree graph and primary property and no change names them, so its five kinds also
  * count those two of the concept whose header their `concept` names, and the read asks for the entries that name such
  * a header. When two entries that count an item have the same `at`, the one with the greater id is its last (ADR 0001
@@ -51,8 +52,10 @@
 
 const FIRST = 20;
 const DELETIONS = new Set(['node-deleted', 'concept-deleted']);
-// A finding a write let through with tolerate: it writes nothing of its own, and the write's own change is judged.
-const NOTHING = new Set(['misfit-tolerated']);
+// misfit-tolerated: a finding a write let through with tolerate, which writes nothing of its own, and the write's own
+// change is judged. value-node-shared: an Atom was pointed to a node that was there, which gains a label and a
+// membership in tapestry value, neither of which seed-firmware compares (ADR node-reduction-verdict/0002 Decision 2).
+const NOTHING = new Set(['misfit-tolerated', 'value-node-shared']);
 // The one kind that names the node it changes outside node and nodes: graph update-concept's header, as `concept`.
 const HEADER = 'concept-updated';
 // The kinds a property write's commit records (_properties.js), which also rewrites the concept's property tree graph

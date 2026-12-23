@@ -64,6 +64,13 @@
  * EXPECTED NOW for that story: CC7 fails, since the catalog's §1 has no row for check-reduction-readiness; every other
  * test passes. Once the declaration exists and before the row does, CC2 fails too, naming graph
  * check-reduction-readiness.
+ *
+ * Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 1 and Implementation notes; plan
+ * engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.test-plan.md) adds one graph write, which CA19
+ * guards with countedProblems: GUARDED gains create-atoms. The catalog's §2 row, its name in "At a glance" and the counts
+ * raised by one are the Implementer's to write; no count is pinned here (CC4).
+ * EXPECTED NOW for that story: CC7 fails, since the catalog's §2 has no row for create-atoms; every other test passes.
+ * Once the declaration exists and before the row does, CC2 fails too, naming graph create-atoms.
  */
 
 const fs = require('fs');
@@ -100,6 +107,8 @@ const GUARDED = [
   // Story node-reduction #1 (ADR node-reduction/0001 Decision 1 and Implementation notes): check-reduction-readiness'
   // suite, CR15.
   ['CR15', 'Graph reads', ['check-reduction-readiness']],
+  // Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 1): create-atoms' suite, CA19.
+  ['CA19', 'Graph writes', ['create-atoms']],
 ];
 
 // ── changed copies of the catalog's text; each throws when its anchor is gone, so a reworded catalog fails loudly ──

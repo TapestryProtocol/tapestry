@@ -111,6 +111,11 @@
  * class thread with no bound: READERS lists its file with its two paths, and SW45 calls it over the loops, before the
  * writes. EXPECTED NOW for that story: SW24 fails, since concept-integration.js, which READERS lists, does not exist yet;
  * SW45 fails, since its call answers 404 until the read is built. Every other test passes as before.
+ *
+ * Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Amendment 1, point 4) has graph list-set-links walk up
+ * from each set of the page to the concepts atom and tapestry value, for its linkRefused: READERS lists its file with its
+ * one path, and SW46 calls it of cat over the loops, before the writes. Added at that story's fixes, when SW24 found the
+ * walk, which its test plan had left out.
  */
 
 const fs = require('fs');
@@ -252,6 +257,7 @@ const CALLS = () => {
     get('sw44-ring-a', 'list-elements', { set: k['Ring A'], ...ev, sets: true }),
     get('sw44-self', 'list-elements', { set: k.Self, ...ev, sets: true }),
     get('sw45', 'concept-integration', { pov: 'everyone' }),
+    get('sw46', 'list-set-links', { concept: k.cat, limit: 200 }),
     { id: 'sw27', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
     post('sw10', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] }),
     post('sw11', 'add-to-concept', { node: k.Nemo, concept: k.cat, set: k['Ring A'] }),
@@ -579,6 +585,13 @@ test('SW45 [AC12; story tapestry-explorer-concept-headers-only #1, ADR 0001 Deci
       assert(r.length > 0 && once(met), `${l.type} ${nameOf(l.from)} > ${nameOf(l.to)}: each route meets each node once; got ${show(met.map(nameOf))}`);
     }
   }
+});
+
+test('SW46 [AC12; story node-reduction-verdict #2, ADR node-reduction-verdict/0002 Amendment 1, point 4]: graph list-set-links of cat answers inside its time over the six loops: the sets list-sets gives, each once, none refusing a link', () => {
+  const d = ok('sw46');
+  const keys = d.sets.map((x) => x.tapestryKey);
+  assert(once(keys) && same(keys, ok('sw4').sets.map((x) => x.tapestryKey)), `each set of cat once, as list-sets gives them; got ${show(keys.map(nameOf))}`);
+  assert(d.sets.every((x) => x.linkRefused === null), `cat is neither atom nor tapestry value, so none of its sets refuses a link; got ${show(d.sets.filter((x) => x.linkRefused !== null).map((x) => nameOf(x.tapestryKey)))}`);
 });
 
 test('SW5 [AC12]: graph describe-concept: cat counts seven elements and the seven sets directly under its superset; bird and fish answer the same three', () => {
@@ -1029,6 +1042,7 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/list-element-moves.js': { ops: ['graph list-element-moves'], paths: 0 },
   'src/operations/catalog/graph/list-elements.js': { ops: ['graph list-elements'], paths: 2 },
   'src/operations/catalog/graph/list-misfits.js': { ops: ['graph list-misfits'], paths: 1 },
+  'src/operations/catalog/graph/list-set-links.js': { ops: ['graph list-set-links'], paths: 1 },
   'src/operations/catalog/graph/move-element.js': { ops: ['graph move-element'], paths: 0 },
   'src/operations/catalog/graph/picture.js': { ops: ['graph picture'], paths: 1 },
   'src/operations/catalog/graph/search.js': { ops: ['graph search'], paths: 1 },

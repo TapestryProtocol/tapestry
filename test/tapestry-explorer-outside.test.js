@@ -61,6 +61,9 @@ function W() {
   wCache = {
     K4: words('K4')[0],
     K27: words('K27')[0],
+    K28: 'Node · an Atom, which is not a word',
+    NW9: 'This node is not a word. It is an Atom, which holds one field of a word.',
+    X198: words('X198'),
     NW8: words('NW8')[0],
     X8: words('X8')[0],
     X33: words('X33')[0],
@@ -622,6 +625,38 @@ test('ONP6: Nodes table links outside-every-concept rows with no route, yielding
     const tr = trailText(p.env.tree);
     assert(tr.includes(w.X8) && tr.includes(w.X172[1]) && tr.includes('orphan superset'),
       `ONP6: trail shows Whole graph > Nodes > orphan superset; got ${show(tr)}`);
+  });
+});
+
+test('ONP6b [node-reduction-verdict #2, AC10]: an Atom opens as a page of a node that is not a word, though the concept atom holds it: its kind line and sentence, "no name of its own", no checks and no "Node reduction"; its Relationships tab lists what it is tied to, the value as plain text', async () => {
+  const w = W();
+  const atom = uuid(790);
+  const node = { tapestryKey: atom, name: null, address: null, author: null, own: true };
+  const concept = { tapestryKey: uuid(792), name: 'atom' };
+  const near = (type, direction, key, name, kind) => ({ type, direction, from: direction === 'out' ? atom : key, to: direction === 'out' ? key : atom, node: { tapestryKey: key, name, address: null, author: null, own: true, workedOutName: null, kind, isWord: kind === 'word' } });
+  const answers = {
+    'list-validation-nodes': ok({ node, pov: POV, concepts: [concept], validationNodes: [], place: { as: 'element', concept }, relationshipRecord: false, tapestry: false, isWord: false }),
+    'describe-non-word': ok({ node, kind: 'atom', workedOutName: null, pov: POV }),
+    'list-node-relationships': ok({
+      node, pov: POV, tagCount: 0, hasAuthor: false,
+      types: [{ type: 'HAS_TAPESTRY_VALUE', count: 1, out: 1, in: 0 }, { type: 'IS_ATOMIZED_INTO', count: 1, out: 0, in: 1 }],
+      out: { total: 1, matched: 1, offset: 0, relationships: [near('HAS_TAPESTRY_VALUE', 'out', 'Holland Lop', null, 'tapestry-value')] },
+      in: { total: 1, matched: 1, offset: 0, relationships: [near('IS_ATOMIZED_INTO', 'in', K.word, 'Holland Lop, the breed', 'word')] },
+    }),
+  };
+  await withPage({ at: `/explorer/node/${atom}`, answers }, async (p) => {
+    const bodyText = flat(text(p.env.tree));
+    assert(bodyText.includes(w.K28) && bodyText.includes(w.NW9), `ONP6b: "${w.K28}" and "${w.NW9}" (ADR node-reduction-verdict/0002 Decisions 8 and 9); body ${show(bodyText.slice(0, 400))}`);
+    assert(show(h1s(p.env.tree)) === show([w.X84]), `ONP6b: its title is "${w.X84}"; got ${show(h1s(p.env.tree))}`);
+    assert(all(p.env.tree, (x) => isNode(x) && /\bcaption\b/.test(String((x.props || {}).className || '')) && flat(text(x)) === w.X84).length === 0, `ONP6b: "${w.X84}" is the title alone, with no caption under it`);
+    assert(!bodyText.includes(w.X198[2]) && !p.f.calls.some((c) => ['check-node', 'list-node-fields'].includes(c.kind)), 'ONP6b: nothing checks it, and no "Node reduction"');
+  });
+  await withPage({ at: `/explorer/node/${atom}/relationships`, answers }, async (p) => {
+    const bodyText = flat(text(p.env.tree));
+    assert(bodyText.includes('HAS_TAPESTRY_VALUE') && bodyText.includes('IS_ATOMIZED_INTO'), `ONP6b: both its relationships show; body ${show(bodyText.slice(0, 400))}`);
+    assert(bodyText.includes('Holland Lop') && linksNamed(p.env.tree, 'Holland Lop').length === 0, 'ONP6b: the value stands as plain text');
+    const word = linksNamed(p.env.tree, 'Holland Lop, the breed');
+    assert(word.length === 1 && word[0].props.href.startsWith(`/explorer/node/${K.word}`), 'ONP6b: the word it is an Atom of links to its page');
   });
 });
 

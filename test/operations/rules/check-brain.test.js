@@ -54,7 +54,7 @@
  *   CB21 R2 finds a type in use that nothing declares: one finding, with the count of its links and two at most, from
  *        then to, each end by its key, or by its element id when it has none
  *   CB22 R2: what declares a type is an element of a set on ρ's class thread, 12 sets down at most, whose json names it
- *   CB23 R2 lets no type pass for its maker: the software's eleven are findings, each naming what writes it
+ *   CB23 R2 lets no type pass for its maker: the software's fourteen are findings, each naming what writes it
  *   CB24 R2 with ρ's concept missing, or its header without ConceptHeader or TapestryNode: every type in use is a
  *        finding, says why, and gives the firmware's install as the way on
  *   CB25 R2's items come in the order of their subject's text, in one call and page by page, whatever the names hold
@@ -905,18 +905,20 @@ test('CB22: R2: an element of a set on ρ\'s class thread, 12 sets down at most,
   }
 });
 
-test('CB23: R2 lets no type pass for its maker: the software\'s eleven are findings, each naming what writes it', async () => {
-  const ELEVEN = {
+test('CB23: R2 lets no type pass for its maker: the software\'s fourteen are findings, each naming what writes it', async () => {
+  // The last three are graph create-atoms' (ADR node-reduction-verdict/0002 Decision 5).
+  const FOURTEEN = {
     INHERITS_FROM: /import nostr/, FOLLOWS: /trust pipeline/, MUTES: /trust pipeline/, REPORTS: /trust pipeline/, TAGS: /tagging-edges/,
     PROVIDED_THE_TEMPLATE_FOR: /copy-node/, IMPORT: /merge-nodes/, SUPERCEDES: /merge-nodes/, SPECIFIC_INSTANCE: /cards/, WOT_METRICS_CARDS: /cards/, SERVES: /goals/,
+    IS_ATOMIZED_INTO: /create-atoms/, IS_AN_ATOM_OF: /create-atoms/, HAS_TAPESTRY_VALUE: /create-atoms/,
   };
   const t = toy();
-  // constructor and toString are names every object inherits; neither is one of the eleven.
-  for (const type of [...Object.keys(ELEVEN), 'OTHER_ONE', 'constructor', 'toString']) linked(t, type);
-  const d = ok(await call(t.s, { scope: 'graph', rules: 'r2' }), 'the eleven');
+  // constructor and toString are names every object inherits; neither is one of the fourteen.
+  for (const type of [...Object.keys(FOURTEEN), 'OTHER_ONE', 'constructor', 'toString']) linked(t, type);
+  const d = ok(await call(t.s, { scope: 'graph', rules: 'r2' }), 'the fourteen');
   const f = of(d, 'r2');
-  assert(f.length === 14 && f.every((x) => x.code === 'not-declared'), `fourteen not-declared findings; got ${show(f.map((x) => [x.code, x.subject.key]))}`);
-  for (const [type, maker] of Object.entries(ELEVEN)) {
+  assert(f.length === 17 && f.every((x) => x.code === 'not-declared'), `seventeen not-declared findings; got ${show(f.map((x) => [x.code, x.subject.key]))}`);
+  for (const [type, maker] of Object.entries(FOURTEEN)) {
     const m = (f.find((x) => x.subject.key === type) || {}).message || '';
     assert(maker.test(m) && /writes it/.test(m), `${type}: the message names what writes it; got ${show(m)}`);
   }
@@ -924,7 +926,7 @@ test('CB23: R2 lets no type pass for its maker: the software\'s eleven are findi
     const m = f.find((x) => x.subject.key === other).message;
     assert(!/writes it/.test(m), `${other}, of no known maker, names none; got ${show(m)}`);
   }
-  // Declared like any other type, one of the eleven holds.
+  // Declared like any other type, one of the fourteen holds.
   const tags = toy();
   linked(tags, 'TAGS');
   tags.link(tags.superset, 'HAS_ELEMENT', tags.typeNode('TAGS', 'TAGS'));

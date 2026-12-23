@@ -25,6 +25,7 @@ const ERROR_CODE_LABELS = Object.freeze({
   'firmware-install-running': 'paused during an update',
   'firmware-check-unavailable': 'safety check unavailable',
   'input-not-allowed': 'option not allowed here',
+  'invalid-input-type': 'wrong input format',
   'rate-limited': 'write limit reached',
   'outcome-unknown': 'no answer arrived',
   'not-sent': 'could not reach the brain',

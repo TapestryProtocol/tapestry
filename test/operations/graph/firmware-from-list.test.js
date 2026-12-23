@@ -187,6 +187,13 @@ test('WT1 [the owner\'s ruling 4]: the rule word-types-hold-concept-keys prints 
   const minus = diff.filter((l) => l.startsWith('-') && !l.startsWith('---'));
   const plus = diff.filter((l) => l.startsWith('+') && !l.startsWith('+++'));
   if (!minus.length && !plus.length) return;
+  // The owner approved two more lines (ADR node-reduction-verdict/0002 Decision 6): the concepts atom and tapestry value
+  // don't count, as word and graphContext don't.
+  const ATOMS = {
+    minus: ["-    const { RESERVED_KEYS } = require('../catalog/graph/_elements');", "-      .filter((h) => h && typeof h.oKey === 'string' && h.oKey && !RESERVED_KEYS.includes(h.oKey))"],
+    plus: ["+    const { uncounted } = require('../catalog/graph/_elements');", "+      .filter((h) => h && typeof h.oKey === 'string' && h.oKey && !uncounted(h))"],
+  };
+  if (same({ minus, plus }, ATOMS)) return;
   assert(minus.length === 1 && plus.length === 1 && /firmware\.problems/.test(minus[0]) && plus[0] === `+${LINE}`, `only the ruled line changes; got ${show({ minus, plus })}`);
 });
 

@@ -418,7 +418,7 @@ function OneWord({ nodeKey }) {
   } else if (activePage.outcome === 'word' && inAdvanced) {
     const { kind } = wordHeadOf(activePage.data);
     const title = named(activePage.data.node && activePage.data.node.name);
-    body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={false} word tab={advTab} from={keptFrom} onReadStatus={onReadStatus} />;
+    body = <AdvancedShell nodeKey={nodeKey} kind={kind} title={title} caption={false} word tab={advTab} from={keptFrom} role={role} onReadStatus={onReadStatus} />;
   } else if (activePage.outcome === 'word') {
     const Word = activePage.data.validationNodes.length ? CheckedWord : UncheckedWord;
     body = <Word nodeKey={nodeKey} data={activePage.data} seen={seen} keptFrom={keptFrom} onChooseSeen={chooseSeen} onReadStatus={onReadStatus} role={role} placing={placing} refresh={refresh} version={version} refreshWord={refreshWord} />;

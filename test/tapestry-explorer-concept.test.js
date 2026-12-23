@@ -2513,6 +2513,20 @@ test('CG29: with the fake\'s default check-elements answer, a concept with no JS
   });
 });
 
+test('CG20b [node-reduction-verdict #2, AC10]: on a concept\'s Relationships tab a value node\'s end shows its value as its name, in plain text; its relationship opens nothing: no link and no "Preview"; the other end, and every other row, link as before', async () => {
+  const w = W();
+  const end = (k, name, element) => ({ tapestryKey: k, name, address: name === null ? null : `39999:${AUTHOR}:${k}`, author: name === null ? null : AUTHOR, own: true, element });
+  const superset = end(key('dog-superset'), sup('dogs'), false);
+  const row = (to) => ({ type: 'HAS_ELEMENT', from: superset, to, listedBy: [], classThread: true });
+  const relationships = [row(end('Holland Lop', null, true)), row(end(key('rover'), 'Rover', true))];
+  await onTab({ at: `${conceptPath(key('dog'), 'relationships')}?type=HAS_ELEMENT`, answers: { relationships: { __status: 200, body: { success: true, data: { concept: key('dog'), pov: POV, kept: 2, leftOut: 0, relationships, cursor: null } } } } }, 'CG20b', async (p) => {
+    const read = bodyRows(p.env.tree).map((r) => [r.text[2], r.cells.slice(0, 3).map((c) => linksIn(c).length), visibleAll(r.node, (x) => isButton(x) && flat(vtext(x)) === 'Preview').length]);
+    const want = [['Holland Lop', [1, 0, 0], 0], ['Rover', [1, 1, 1], 1]];
+    assert(show(read.sort((a, b) => byCodePoint(a[0], b[0]))) === show(want), `CG20b (ADR node-reduction-verdict/0002 Decision 8): [To, links in From, type and To, Previews] of each row; want ${show(want)}, got ${show(read)}`);
+  });
+});
+
+
 async function run() {
   let pass = 0;
   let fail = 0;

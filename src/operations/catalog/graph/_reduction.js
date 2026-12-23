@@ -14,16 +14,21 @@
  *     primariesOf(concept)     its primary properties, by tapestryKey: { id, tapestryKey, joined }, joined the keys of
  *                              the nodes it is a property of
  *     fieldsUnder(ids)         the fields under those nodes: { fields, others, unreadable, tooLarge }. fields is a Map
- *                              from a field's name to { type, fields, others }, empty below a list; others are the
- *                              further nodes that name a field already taken, { name, type }; unreadable is a Set of
+ *                              from a field's name to { type, tapestryKey, fields, others }, tapestryKey its property
+ *                              node's, and empty below a list; others are the further nodes that name a field already
+ *                              taken, { name, type, tapestryKey }; unreadable is a Set of
  *                              the ids of the property nodes that can't say which field they stand for. tooLarge is
  *                              true when they stand in over MAX_PROPERTIES places, and the rest then says nothing
  *   treeRow(joined)            "It has a property tree", from the primary properties joined to one JSON Schema node
  *   matchRow({ blockedBy, jsonSchema, key, tree })  "Its property tree and it match", for the concept's key; tree()
  *                              is fieldsUnder's answer, asked only when the row runs
- *   dataRows(json, treesOf)    "Every field has a property node", "No field is a list" and "No value is too long to be
- *                              a key", for a word's Tapestry JSON (null when there is none to read). treesOf(section)
- *                              gives fieldsUnder's answer for each concept that has that key and a primary property
+ *   dataRows(json, treesOf, taken)  "Every field has a property node", "No field is a list", "No value is too long to be
+ *                              a key" and "Every value can be a value node", for a word's Tapestry JSON (null when there
+ *                              is none to read). treesOf(section) gives fieldsUnder's answer for each concept that has
+ *                              that key and a primary property; `taken` is a Set of the keys no value may be
+ *   ownDataOf(json)            the word's own data (ADR 0001 Decision 3), and putBack(own, json) the reverse: what that
+ *                              leaves out, put back from the word's Tapestry JSON
+ *   textsOf(own)               every text its own data holds outside a list
  *   strayPart(labels)          the part of a concept a node is by its labels alone, or null: for a node no concept holds
  *   rollUp(rows)               the answer at the top, from every row counted
  *
@@ -110,9 +115,9 @@ function forestOf(rows, storedOf) {
           if (places > MAX_PROPERTIES) break;
           const field = fieldOf(storedOf(n.tapestryKey));
           if (!field) unreadable.add(n.id);
-          else if (fields.has(field.name)) others.push(field);
+          else if (fields.has(field.name)) others.push({ ...field, tapestryKey: n.tapestryKey });
           // What is under a list stands for its items' fields (Amendment 2, point 3).
-          else fields.set(field.name, { type: field.type, ...(isList(field.type) ? NOTHING : at([n.id], [...path, n.id], level + 1)) });
+          else fields.set(field.name, { type: field.type, tapestryKey: n.tapestryKey, ...(isList(field.type) ? NOTHING : at([n.id], [...path, n.id], level + 1)) });
         }
       }
       return { fields, others };
@@ -188,24 +193,72 @@ function strayPart(labels) {
 
 const without = (o, names) => Object.fromEntries(Object.entries(o).filter(([k]) => !names.includes(k)));
 
-function dataRows(json, treesOf) {
+function ownDataOf(json) {
+  const data = without(json, NOT_ITS_DATA);
+  if (isObject(data.word)) {
+    const word = without(data.word, NOT_ITS_WORD_DATA);
+    // A `word` that held nothing else is no data of its own.
+    if (Object.keys(word).length || !Object.keys(data.word).length) data.word = word;
+    else delete data.word;
+  }
+  return data;
+}
+
+function putBack(own, json) {
+  const out = { ...own };
+  for (const k of NOT_ITS_DATA) if (has(json, k)) out[k] = json[k];
+  if (isObject(json.word)) {
+    const kept = Object.fromEntries(Object.entries(json.word).filter(([k]) => NOT_ITS_WORD_DATA.includes(k)));
+    if (Object.keys(kept).length) out.word = { ...(isObject(out.word) ? out.word : {}), ...kept };
+  }
+  return out;
+}
+
+function textsOf(own) {
+  const out = new Set();
+  const todo = Object.values(own);
+  while (todo.length) {
+    const value = todo.pop();
+    if (typeof value === 'string') out.add(value);
+    else if (isObject(value)) for (const v of Object.values(value)) todo.push(v);
+  }
+  return [...out];
+}
+
+function dataRows(json, treesOf, taken = new Set()) {
   if (!json) {
     const blocked = () => ({ outcome: 'unchecked', cause: 'blocked', fields: [] });
-    return { propertyNodes: { ...blocked(), unreadable: 0 }, noLists: blocked(), keyLengths: blocked() };
+    return { propertyNodes: { ...blocked(), unreadable: 0 }, noLists: blocked(), keyLengths: blocked(), textValues: { outcome: 'unchecked', causes: [{ cause: 'blocked', fields: [] }] } };
   }
-  const data = without(json, NOT_ITS_DATA);
-  if (isObject(data.word)) data.word = without(data.word, NOT_ITS_WORD_DATA);
+  const data = ownDataOf(json);
 
   const lists = [];
   const long = [];
-  const values = Object.entries(data).map(([section, value]) => ({ value, path: section }));
+  // A value that can be no value node's key: no text, or an empty one, or {}, which older imports left for "no key yet"
+  // (ADR node-reduction-verdict/0002 Decision 4). A section stands for the primary property, so it is an object.
+  const notText = [];
+  const isTaken = [];
+  const values = Object.entries(data).map(([section, value]) => ({ value, path: section, section: true }));
   while (values.length) {
-    const { value, path } = values.pop();
+    const { value, path, section = false } = values.pop();
+    if (!Array.isArray(value)) {
+      const fits = isObject(value) ? Object.keys(value).length > 0 : !section && typeof value === 'string' && value !== '' && value !== '{}';
+      if (!fits) notText.push(path);
+      else if (taken.has(value)) isTaken.push(path);
+    }
     if (Array.isArray(value)) lists.push(path);
     else if (isObject(value)) for (const [k, v] of Object.entries(value)) values.push({ value: v, path: `${path}.${k}` });
     else if (typeof value === 'string' && Buffer.byteLength(value, 'utf8') > MAX_KEY_BYTES) long.push(path);
   }
 
+  // Each node some field of the word may go by, and those fields: `first` when it is the one its Atom would point to.
+  const nodesOf = new Map();
+  const goesBy = (field, key, first) => {
+    const n = nodesOf.get(key) || { fields: new Set(), first: false };
+    n.fields.add(field);
+    n.first = n.first || first;
+    nodesOf.set(key, n);
+  };
   /** The fields of `value` that no tree has a node for, each once: what an unplaced object holds isn't named. */
   const unplaced = (section, value, trees) => {
     const out = [];
@@ -215,8 +268,12 @@ function dataRows(json, treesOf) {
       if (!isObject(held)) continue;
       for (const [k, v] of Object.entries(held)) {
         const its = nodes.map((n) => n.fields.get(k)).filter(Boolean);
-        if (its.length) todo.push({ value: v, nodes: its, at: `${at}.${k}` });
-        else out.push(`${at}.${k}`);
+        const path = `${at}.${k}`;
+        if (!its.length) { out.push(path); continue; }
+        const field = { path };
+        its.forEach((n, i) => goesBy(field, n.tapestryKey, i === 0));
+        for (const n of nodes) for (const other of n.others) if (other.name === k) goesBy(field, other.tapestryKey, false);
+        todo.push({ value: v, nodes: its, at: path });
       }
     }
     return out;
@@ -237,13 +294,22 @@ function dataRows(json, treesOf) {
     if (!unread.length && !large) for (const f of fields) missing.push(f);
   }
 
+  // Two fields that go by one node: the Atom of one couldn't say which it holds (ADR node-reduction-verdict/0002 Amendment
+  // 1, point 2).
+  const shared = [...new Set([...nodesOf.values()].filter((n) => n.first && n.fields.size > 1).flatMap((n) => [...n.fields]))].map((f) => f.path);
+
   const naming = (fields, cause) => (fields.length ? { outcome: 'fails', cause, fields: fields.sort(byCode) } : { outcome: 'passes', cause: null, fields: [] });
   return {
     propertyNodes: !missing.length && (unreadable.size || tooLarge)
       ? { outcome: 'unchecked', cause: unreadable.size ? 'unreadable' : 'too-large', fields: [], unreadable: unreadable.size }
-      : { ...naming(missing, 'no-node'), unreadable: 0 },
+      : { ...(missing.length ? naming(missing, 'no-node') : naming(shared, 'shared')), unreadable: 0 },
     noLists: naming(lists, 'lists'),
     keyLengths: naming(long, 'too-long'),
+    // With no data of its own there is nothing to make an Atom of (Amendment 2, point 5).
+    textValues: !Object.keys(data).length ? { outcome: 'fails', causes: [{ cause: 'no-data', fields: [] }] } : {
+      outcome: notText.length || isTaken.length ? 'fails' : 'passes',
+      causes: [['not-text', notText], ['taken-key', isTaken]].filter(([, fields]) => fields.length).map(([cause, fields]) => ({ cause, fields: fields.sort(byCode) })),
+    },
   };
 }
 
@@ -258,4 +324,4 @@ function rollUp(rows) {
   };
 }
 
-module.exports = { treeRows, forestOf, treeRow, matchRow, strayPart, dataRows, rollUp };
+module.exports = { fieldOf, ownDataOf, putBack, textsOf, treeRows, forestOf, treeRow, matchRow, strayPart, dataRows, rollUp };

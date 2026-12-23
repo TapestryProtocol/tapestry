@@ -19,6 +19,7 @@ const R = require('../../reads');
 const { KEY_PATTERN } = require('./_nodes');
 const { placementGraph, conceptOrder } = require('./_conceptParts');
 // The walk up from a node, its refusal of a node no node has, and the order by name (ADR 0005 Decision 1).
+const { holdsNoWords } = require('./_concepts');
 const { wordOf, placeOf, nameOrder, isRelationshipRecord, isTapestry, UNKNOWN_NODE } = require('./_word');
 
 const REF = {
@@ -46,10 +47,11 @@ module.exports = {
     description: "The node, the point of view, its concepts in B11's order, each JSON Schema node of those concepts, and where it sits",
     schema: {
       type: 'object',
-      required: ['node', 'pov', 'concepts', 'validationNodes', 'place', 'relationshipRecord', 'tapestry'],
+      required: ['node', 'pov', 'isWord', 'concepts', 'validationNodes', 'place', 'relationshipRecord', 'tapestry'],
       properties: {
         node: R.NODE,
         pov: R.POV,
+        isWord: { type: 'boolean', description: 'Whether the node is a word: some concept other than atom and tapestry value reaches it' },
         concepts: {
           type: 'array',
           description: "Each concept whose class thread reaches the node, in B11's order, most specific first",
@@ -101,6 +103,7 @@ module.exports = {
     return {
       node: R.nodeOf(word.node, pov.own),
       pov: { name: pov.name, observer: pov.observer, cutoff: pov.cutoff, scored: pov.scored },
+      isWord: word.concepts.some((c) => !holdsNoWords(c.uuid)),
       concepts,
       validationNodes: word.schemaNodes
         .map((s) => ({ tapestryKey: s.tapestryKey, name: s.name, concept: s.concept }))

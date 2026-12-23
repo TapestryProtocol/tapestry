@@ -12,7 +12,8 @@ const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const { PLACEHOLDER } = require('../../brain-rules/r1');
 const { KEY_PATTERN, keyInput } = require('./_nodes');
-const { conceptsOf } = require('./_walk');
+const { conceptsOf, isReachedWord } = require('./_walk');
+const { KINDS, openKind } = require('./_nodeRows');
 const { headersByKey } = require('./_concepts');
 const { povSummary, formatUtcDate, workedOutNameFor, text } = require('./_nonWord');
 
@@ -36,10 +37,10 @@ module.exports = {
   name: 'describe-non-word',
   kind: 'read',
   access: 'owner-and-admins',
-  summary: 'Describe a tag node, change entry, person node, or placeholder, or classify any other node as word or outside',
+  summary: 'Describe a tag node, change entry, person node, or placeholder, or classify any other node as an Atom, a value node, word or outside',
   description: [
     'Reads one TapestryNode by its `tapestryKey` (`node`), including `:GraphChange` change entries.',
-    'Returns its base node fields, its Explorer kind (`tag-node`, `change-entry`, `person-node`, `placeholder`, `word`, or `outside`), its W7 worked-out name when non-word, and kind-specific details (`tag`, `change`, `person`, `placeholder`, or `outside`). Person nodes return only the first 8 characters of `pubkey`; change entries omit `byPubkey`. Read-only.',
+    'Returns its base node fields, its Explorer kind (`tag-node`, `change-entry`, `person-node`, `placeholder`, `atom`, `tapestry-value`, `word`, or `outside`), its W7 worked-out name when non-word, and kind-specific details (`tag`, `change`, `person`, `placeholder`, or `outside`). Person nodes return only the first 8 characters of `pubkey`; change entries omit `byPubkey`. Read-only.',
   ].join('\n\n'),
   inputs: {
     node: keyInput("The node's tapestryKey"),
@@ -52,7 +53,7 @@ module.exports = {
       required: ['node', 'kind', 'workedOutName', 'pov'],
       properties: {
         node: R.NODE,
-        kind: { type: 'string', enum: ['tag-node', 'change-entry', 'person-node', 'placeholder', 'word', 'outside'], description: 'The Explorer node kind' },
+        kind: { type: 'string', enum: KINDS, description: 'The Explorer node kind' },
         workedOutName: { type: 'string', nullable: true, description: 'Worked-out display title for unnamed non-word nodes, else null' },
         pov: R.POV,
       },
@@ -75,7 +76,7 @@ module.exports = {
            WHEN (${PLACEHOLDER}) THEN 'placeholder'
            ELSE null
          END AS rawKind
-       RETURN ${R.nodeColumns('n')}, rawKind,
+       RETURN ${R.nodeColumns('n')}, rawKind, labels(n) AS labels,
          (n:ConceptHeader OR n:ListHeader) AS isHeader,
          n.type AS tagType, n.value AS tagValue,
          n.at AS at, n.byRole AS byRole, n.operation AS operation, n.keys AS keys,
@@ -91,7 +92,7 @@ module.exports = {
     let kind = row.rawKind;
     if (!kind) {
       const cmap = await conceptsOf(read, [key]);
-      kind = (cmap.get(key) || []).length > 0 ? 'word' : 'outside';
+      kind = openKind(isReachedWord(cmap, key), row.labels);
     }
 
     const out = {

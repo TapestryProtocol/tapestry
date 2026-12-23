@@ -344,7 +344,7 @@ function setRowOf(G, k) {
 function linkRowOf(G, k) {
   const s = G.sets.get(k);
   return {
-    tapestryKey: k, kind: s.kind, core: s.core, deleteRefused: s.refused,
+    tapestryKey: k, kind: s.kind, core: s.core, deleteRefused: s.refused, linkRefused: G.linkRefused || null,
     links: s.parents.filter((p) => G.sets.has(p)).sort(byKey).map((p) => ({ parent: p, firmware: s.firmware.has(p), peer: s.peer.get(p) || null })),
   };
 }
@@ -411,7 +411,7 @@ function defaultAnswer(G, call) {
   const q = call.query;
   if (call.kind === 'page') {
     return q.get('concept') === 'tk-dog'
-      ? ok({ pov: POV, kept: 1, leftOut: 0, counted: false, concepts: [{ tapestryKey: 'tk-dog', name: 'dog', address: `39998:${AUTHOR}:dog`, author: AUTHOR, own: true, description: null, names: { singular: 'dog', plural: 'dogs' }, hasSuperset: true }], cursor: null })
+      ? ok({ pov: POV, kept: 1, leftOut: 0, counted: false, concepts: [{ tapestryKey: 'tk-dog', name: 'dog', address: `39998:${AUTHOR}:dog`, author: AUTHOR, own: true, description: null, names: { singular: 'dog', plural: 'dogs' }, hasSuperset: true, ...(G.atomsOnly ? { atomsOnly: true } : {}) }], cursor: null })
       : refused(404, 'unknown-node');
   }
   if (call.kind === 'sets' || call.kind === 'links') {
@@ -1192,6 +1192,36 @@ test('ST1: the owner and an admin see CH10 at the head row\'s end, CH110 and CH1
   }
 });
 
+test('ST1b [node-reduction-verdict #2, AC3]: where no set goes under the concept (linkRefused, as for atom and tapestry value) there is no CH10, and a set\'s card "Where {name} sits" has no CH114; its take-out stays', async () => {
+  for (const linkRefused of ['made-elsewhere', null]) {
+    const G = makeGraph();
+    G.linkRefused = linkRefused;
+    await withPage({ at: SETS, graph: G }, async (p) => {
+      assert(rowNamed(p.env.tree, 'show dogs'), 'guard: the table shows');
+      assert(!!newSetControl(p.env.tree) === (linkRefused === null), `ST1b (${linkRefused}): "${W().CH10}" ${linkRefused ? 'doesn\'t show' : 'shows'} (ADR node-reduction-verdict/0002 Amendment 1, point 4)`);
+      await openWhere(p, 'show dogs', 'ST1b');
+      const has = (b) => buttonsIn(whereCard(p.env.tree)).map(nameOf).some((n) => n.startsWith(b));
+      assert(has('Take show dogs out of'), `ST1b (${linkRefused}): its take-out stands`);
+      assert(has(fill(W().CH114, { name: 'show dogs' })) === (linkRefused === null), `ST1b (${linkRefused}): CH114 ${linkRefused ? 'doesn\'t show' : 'shows'}; got ${show(buttonsIn(whereCard(p.env.tree)).map(nameOf))}`);
+    });
+  }
+});
+
+test('ST1c [node-reduction-verdict #2, AC3]: on atom and tapestry value, which the page\'s own read tells apart (atomsOnly), CH10 never shows: not while the links read is out, nor when it fails, nor once it is in', async () => {
+  const wrong = [];
+  const world = () => { const G = makeGraph(); G.atomsOnly = true; G.linkRefused = 'made-elsewhere'; return G; };
+  const h = hold();
+  await withPage({ at: SETS, graph: world(), answers: { links: h } }, async (p) => {
+    if (!rowNamed(p.env.tree, 'working dogs')) wrong.push('guard: the table shows');
+    if (newSetControl(p.env.tree)) wrong.push('no CH10 while the links read is out');
+    h.release(null);
+    await calm(p);
+    if (newSetControl(p.env.tree)) wrong.push('no CH10 once it is in');
+  });
+  for (const fail of [R500, THROW]) await withPage({ at: SETS, graph: world(), answers: { links: fail } }, async (p) => { if (!rowNamed(p.env.tree, 'working dogs') || newSetControl(p.env.tree)) wrong.push(`the table, and no CH10, after ${show(fail.__throw || fail.__status)}`); });
+  assert(wrong.length === 0, `ST1c (ADR node-reduction-verdict/0002 Amendment 2, point 3): ${wrong.join('; ')}`);
+});
+
 test('ST2: no control and no links read for a reader who may not write; no row control while the links read is out or failed, CH10 all the same', async () => {
   const wrong = [];
   for (const role of ['signed-in', null]) {
@@ -1718,6 +1748,20 @@ test('ST12: a blocked delete lists one line per code, in order, its counts added
     const items = panel ? visibleAll(panel.alert, (x) => x.type === 'li').map((li) => flat(vtext(li))) : null;
     const want = [fill(words('CH123')[0], { name }), fill(words('CH125')[0], { name })];
     assert(show(items) === show(want), `ST12 (${ADR} Decision 8): a count of one reads ${show(want)}; got ${show(items)}`);
+  });
+});
+
+// Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decisions 5 and 9): a node with Atoms can't be deleted.
+const CH369 = "{name} has Atoms. A node with Atoms can't be deleted yet.";
+test('ST12b [node-reduction-verdict #2, AC9]: deleting a set that has Atoms is blocked with CH369 under CH50, and no delete button', async () => {
+  const name = 'herding dogs';
+  const reasons = [{ code: 'has-atoms', kind: 'atoms', count: 1, nodes: [{ tapestryKey: 'tk-herding', name }], message: SECRET, clearedByWithLinks: false }];
+  await withPage({ at: SETS, answers: { dry: ok({ set: { tapestryKey: 'tk-herding' }, outcome: 'blocked', reasons }) } }, async (p) => {
+    await openDelete(p, name, 'ST12b');
+    const panel = panelOf(p.env.tree);
+    assert(panel && panel.title === fill(W().CH50[0], { name }) && panel.words.includes(fill(CH369, { name })), `ST12b (ADR node-reduction-verdict/0002 Decisions 5 and 9): "${fill(CH369, { name })}" under "${fill(W().CH50[0], { name })}"; got ${show(panel && panel.words)}`);
+    assert(!buttonsIn(p.env.tree).some((b) => flat(vtext(b)) === fill(W().CH59, { name })) && !secretShown(p.env.tree), 'ST12b: no delete button, and none of the operation\'s words');
+    assert(!panel.words.includes(fill(W().CH50[1], { name })), 'ST12b: not CH50\'s "says how to clear that block", since nothing clears this one yet');
   });
 });
 
