@@ -1,6 +1,7 @@
 # Story 3: The picture of a word's Atoms, seen from one concept
 
-**Status:** Draft
+**Status:** Approved
+**Approved:** David, 2026-12-23: "Approve the story"
 **Created:** 2026-12-23
 **Type:** Feature
 
@@ -77,7 +78,7 @@ Read only. Each handle takes the instance's assistant key, resolved at runtime.
 
 ## Open questions
 
-Each has a pick, which the owner's approval takes unless he says otherwise.
+None. Each had a pick, and the owner's approval of 2026-12-23 took all three. The message he answered named them, and the new words.
 
 1. **Is a value a node of its own, or text under its Atom?** The mockup had text. *Pick: a node.* The graph now holds one for each value, and two Atoms that share a value would show it.
 2. **Does a word that can't be reduced get a picture of proposed Atoms?** *Pick: yes, for each field that could have one.* Otherwise the tab would be empty for nearly every word.
