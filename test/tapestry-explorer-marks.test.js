@@ -91,6 +91,10 @@
  *        after a failure (Non-blocking 2)
  *   MK21 "Try again" with two requests on their way: one new request, no key on its way asked again, at most three on
  *        their way, the open answer lands and counts, every key ends answered (Non-blocking 7)
+ *   MK22 value nodes among the elements: their values as plain text, their keys never asked for (story
+ *        node-reduction-verdict #2)
+ *   MK23 value nodes alone: one request for the concept's own key says whether it has a JSON Schema, so X110 stands
+ *        rather than CP3, which calls them words (node-reduction-verdict #2, "After staging")
  *
  * MK10 goes past the plan's line in two places, each from the ADR: the address settles away from a mark choice and the
  * marks sort for a concept with no JSON Schema (Decision 4), and an answer whose schemas is empty stops the requests
@@ -329,12 +333,15 @@ function makeGraph() {
 
   // tapestry value and only values: value nodes among their elements (story node-reduction-verdict #2, MK22). A value
   // node has no name and no address, and its key is the value itself.
-  const value = (c, k) => c.elements.push({ tapestryKey: k, name: null, address: null, author: null, own: true, sets: [c.superset], value: true });
+  const value = (c, k) => c.elements.push({ tapestryKey: k, name: null, address: null, author: null, own: true, kind: 'tapestry-value', sets: [c.superset], value: true });
   const values = concept('tapestry-value', 'tapestry value', 'tapestryValue', 'tapestry values', []);
   ['4 lb', 'Holland Lop'].forEach((k) => value(values, k));
   element(values, 'burrow', 'burrow', PASSES);
   const only = concept('only-values', 'only value', 'onlyValue', 'only values', []);
   ['4 lb', 'Holland Lop'].forEach((k) => value(only, k));
+  // checked values: value nodes alone, in a concept that has a JSON Schema (MK23).
+  const checked = concept('checked-values', 'checked value', 'checkedValue', 'checked values', ['JSON schema for the concept of checked values']);
+  ['4 lb', 'Holland Lop'].forEach((k) => value(checked, k));
   // atom: an Atom has no name and no address, and a UUID for its key.
   const atoms = concept('atom', 'atom', 'atom', 'atoms', []);
   const atom = '7c1e4a52-3b0d-4f6e-9a81-2d5c7e90b134';
@@ -1870,7 +1877,7 @@ test('MK21: "Try again" pressed while two requests are still on their way sends 
 // ── runner ──
 // ── MK22: value nodes among the elements (story node-reduction-verdict #2) ───────────────────────────────────────
 
-test('MK22 [node-reduction-verdict #2, AC10]: a value node among the elements shows its value as its name, in plain text that opens nothing: no link and no "Preview"; its key is never sent to check-elements, so the marks of the others still arrive; a concept with value nodes alone sends no such request and is not left "Checking…"', async () => {
+test('MK22 [node-reduction-verdict #2, AC10]: a value node among the elements shows its value as its name, in plain text that opens nothing: no link and no "Preview"; its key is never sent to check-elements, so the marks of the others still arrive; a concept with value nodes alone sends none of their keys and is not left "Checking…"', async () => {
   const w = W();
   const VERDICT_ADR = 'ADR node-reduction-verdict/0002 Decision 8';
   const rowsRead = (p) => bodyRows(p.env.tree).map((r) => [r.name, linksIn(r.cells[0]).length > 0, buttonsIn(r.node).some((b) => String(b.props['aria-label'] || '').includes(r.name))]).sort((a, b) => byCodePoint(a[0], b[0]));
@@ -1883,7 +1890,8 @@ test('MK22 [node-reduction-verdict #2, AC10]: a value node among the elements sh
   });
   await withPage({ at: elementsAt(key('only-values')) }, async (p) => {
     assert(show(rowsRead(p)) === show(plainRows), `MK22 (only values): the rows show, in plain text; got ${show(rowsRead(p))}`);
-    assert(reads(p, 'marks').length === 0 && stripsIn(p.env.tree).length === 0, `MK22 (only values): no check-elements request and no failure strip; ${reads(p, 'marks').length} request(s)`);
+    const sent = reads(p, 'marks').flatMap((c) => c.query.getAll('nodes'));
+    assert(!sent.includes('4 lb') && !sent.includes('Holland Lop') && stripsIn(p.env.tree).length === 0, `MK22 (only values): no value node's key is asked for, and no failure strip; asked ${show(sent)}`);
     assert(!hasText(p.env.tree, fill(w.X104[1], { m: '0', n: '0' })), 'MK22 (only values): no "Checked 0 of 0"');
     assert(!hasText(p.env.tree, 'Checking…'), 'MK22 (only values): nothing reads "Checking…", since nothing is being checked');
   });
@@ -1892,6 +1900,67 @@ test('MK22 [node-reduction-verdict #2, AC10]: a value node among the elements sh
     const [row] = bodyRows(p.env.tree);
     assert(row && row.name === w.X84 && linksIn(row.cells[0]).length === 1, `MK22 (atom): an Atom reads "${w.X84}" and is a link to its page; got ${show(row && row.name)}`);
   });
+});
+
+test('MK23 [node-reduction-verdict #2, AC10]: a concept with value nodes alone still learns whether it has a JSON Schema, by one check-elements request for its own key: with none, X110 stands in CP3\'s place, which calls the elements words, over two headings with no choice row; with one, CP3 and the marks column stay; a request that fails shows the strip with X37, and "Try again" asks once more', async () => {
+  const w = W();
+  const STORY = 'story node-reduction-verdict #2, "After staging"';
+  const asks = (p) => reads(p, 'marks').map((c) => [c.query.getAll('concept'), c.query.getAll('nodes'), c.query.getAll('pov')]);
+  const own = (slug) => [[key(slug)], [key(slug)], ['everyone']];
+  const names = (p) => bodyRows(p.env.tree).map((r) => r.name).sort(byCodePoint);
+  const x110 = (p, slug, name, when) => {
+    const cap = captionOf(p.env.tree);
+    assert(cap && flat(vtext(cap)) === plain(fill(w.X110, { concept: name })) && show(bolds(cap)) === show([name]), `MK23 (${when}): "${plain(fill(w.X110, { concept: name }))}" (X110), ${name} in bold, stands in the table card's head, not CP3, which calls value nodes words (${STORY}); got ${cap ? show(flat(vtext(cap))) : 'no explorer-table-head'}`);
+    const terms = headings(p.env.tree).map((x) => x.term);
+    const cells = bodyRows(p.env.tree).map((r) => r.cells.length);
+    assert(show(terms) === show(w.X102.slice(0, 2)) && show(cells) === show([2, 2]) && choiceButtons(p.env.tree).length === 0, `MK23 (${when}): two headings, two cells a row and no choice row, as for any concept with no JSON Schema; got ${show(terms)}, ${show(cells)}, ${choiceButtons(p.env.tree).length} choice(s)`);
+    assert(show(names(p)) === show(['4 lb', 'Holland Lop']) && stripsIn(p.env.tree).length === 0, `MK23 (${when}): both value nodes stay, and no strip; got ${show(names(p))}, ${stripsIn(p.env.tree).length} strip(s)`);
+  };
+
+  await withPage({ at: elementsAt(key('only-values')) }, async (p) => {
+    assert(show(asks(p)) === show([own('only-values')]), `MK23: one check-elements request, for the concept's own key, which check-elements takes and answers with the concept's JSON Schemas (${STORY}); got ${show(asks(p))}`);
+    x110(p, 'only-values', 'only value', 'no JSON Schema');
+  });
+
+  // While the answer is on its way, nothing says a check is running: no value node is ever checked.
+  const held = [];
+  await withPage({ at: elementsAt(key('only-values')), answers: { marks: holdEach(held) } }, async (p) => {
+    assert(held.length === 1 && show(names(p)) === show(['4 lb', 'Holland Lop']), `MK23 (on its way): the rows show and one request is out; got ${show(names(p))}, ${held.length} request(s)`);
+    assert(!hasText(p.env.tree, 'Checking…') && !hasText(p.env.tree, fill(w.X104[1], { m: '0', n: '1' })), 'MK23 (on its way): neither "Checking…" nor "Checked 0 of 1" shows');
+    await releaseAll(p, held);
+    x110(p, 'only-values', 'only value', 'answered');
+  });
+
+  await withPage({ at: elementsAt(key('checked-values')) }, async (p) => {
+    assert(show(asks(p)) === show([own('checked-values')]), `MK23 (a JSON Schema): one request, for the concept's own key; got ${show(asks(p))}`);
+    const cap = captionOf(p.env.tree);
+    assert(cap && flat(vtext(cap)) === plain(fill(w.CP3, { concept: 'checked value' })), `MK23 (a JSON Schema): X110 would be untrue, so CP3 stays; got ${cap ? show(flat(vtext(cap))) : 'no explorer-table-head'}`);
+    const cells = bodyRows(p.env.tree).map((r) => r.cells[2] && flat(vtext(r.cells[2])));
+    assert(show(cells) === show([w.X39, w.X39]), `MK23 (a JSON Schema): each value node reads "${w.X39}" (X39); got ${show(cells)}`);
+  });
+
+  await withPage({ at: elementsAt(key('only-values')), answers: { marks: [R500, null] } }, async (p) => {
+    const [strip] = stripsIn(p.env.tree);
+    assert(strip && flat(vtext(strip)).includes(w.X37) && show(names(p)) === show(['4 lb', 'Holland Lop']), `MK23 (failed): the rows stay under the strip, which reads "${w.X37}" (X37); got ${strip ? show(flat(vtext(strip))) : 'no strip'}, ${show(names(p))}`);
+    await press(p, buttonNamed(strip, w.X33), `"${w.X33}"`);
+    assert(show(asks(p)) === show([own('only-values'), own('only-values')]), `MK23 (failed): "Try again" asks for the concept's own key once more; got ${show(asks(p))}`);
+    x110(p, 'only-values', 'only value', 'asked again');
+  });
+
+  // A mark choice in the address: no mark will come, so the rows don't wait for one.
+  const late = [];
+  await withPage({ at: elementsAt(key('only-values'), 'choice=fails&sort=marks'), answers: { marks: holdEach(late) } }, async (p) => {
+    assert(late.length === 1 && show(names(p)) === show(['4 lb', 'Holland Lop']), `MK23 (choice=fails, on its way): both rows show while the request is out; got ${show(names(p))}, ${late.length} request(s)`);
+    await releaseAll(p, late);
+    x110(p, 'only-values', 'only value', 'choice=fails, answered');
+    assert(!searchHere(p).has('choice') && !searchHere(p).has('sort'), `MK23 (choice=fails, answered): the address settles away from the mark choice and the marks sort; at ${p.router.here()}`);
+  });
+
+  for (const [answer, status] of [[R401, 401], [R403, 403]]) {
+    await withPage({ at: elementsAt(key('only-values')), answers: { marks: answer } }, async (p) => {
+      assert(p.status.includes(status) && reads(p, 'marks').length === 1, `MK23 (${status}): the refusal goes to the gate, as every read's does, and nothing is asked again; got ${show(p.status)}, ${reads(p, 'marks').length} request(s)`);
+    });
+  }
 });
 
 

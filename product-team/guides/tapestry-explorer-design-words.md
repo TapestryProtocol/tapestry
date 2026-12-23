@@ -1803,7 +1803,7 @@ No saved read gives these values as they stand. "Inferred" marks a value that th
 | "Checked 12 of 55" | X104 | 55 is real. The state and the 12 are samples, as the screen R3-ElementsChecking draws them. |
 | "word and goldenRetriever" | X137 | Inferred: Rover's word types, less the concepts whose class thread reaches Rover. |
 | the concept ruling, as one of the three concepts that carry the button X184 | X184 | Inferred: the product team reads the concept that owns the property supersedes off the end of the property's address. |
-| every string of a concept with no JSON Schema | TL4, X110, X123, X133 | No real concept lacks a JSON Schema. |
+| every string of a concept with no JSON Schema | TL4, X110, X123, X133 | No real concept lacked a JSON Schema when these were written. *atom* and *tapestry value* do, on david.tapestry.ninja since 2026-12-22. |
 | the address spelling and its example values | section 6.6 | A design proposal. Engineering sets the final spelling. |
 | "phys" and "random walk" as typed words | section 6.6 | Sample input. |
 | every failure, every reading state and every refusal | sections 5.2 to 5.4, and each reading and failure string | States, shown with sample content where a read is missing. |
