@@ -42,7 +42,7 @@ function nostrBrowserConfirmScript() {
 
       async function confirmOwnerAction(url, bodyObj, content) {
         if (!window.nostr || typeof window.nostr.signEvent !== 'function') {
-          throw new Error('No browser approval extension found.');
+          throw new Error('No browser approval extension found. Install or unlock your browser extension, then try again.');
         }
         const body = JSON.stringify(bodyObj);
         const event = await window.nostr.signEvent({
@@ -87,7 +87,9 @@ export function createNostrOwnerAuth({ allowedPubkeys }) {
     }) {
       const event = decodeNostrAuthorization(authorizationHeader);
       if (!event) return refuse('A confirmation from your browser extension is required.');
-      if (event.kind !== CONSENT_EVENT_KIND) return refuse('The confirmation event format is not supported.');
+      if (event.kind !== CONSENT_EVENT_KIND) {
+        return refuse('The confirmation format from your browser extension is not supported. Update or switch your browser extension, then try again.');
+      }
 
       const tags = Array.isArray(event.tags) ? event.tags.filter((t) => Array.isArray(t)) : [];
       const only = (name) => {
@@ -108,7 +110,7 @@ export function createNostrOwnerAuth({ allowedPubkeys }) {
 
       const nowSec = Math.floor(Date.now() / 1000);
       if (!Number.isInteger(event.created_at) || Math.abs(nowSec - event.created_at) > CONSENT_EVENT_MAX_SKEW_SEC) {
-        return refuse('The confirmation is outside the allowed time window.');
+        return refuse('The confirmation is outside the allowed time window. Reload this page and confirm within one minute.');
       }
       if (typeof event.id !== 'string' || !/^[0-9a-f]{64}$/.test(event.id)
         || typeof event.pubkey !== 'string' || !/^[0-9a-f]{64}$/.test(event.pubkey)) {
@@ -131,7 +133,7 @@ export function createNostrOwnerAuth({ allowedPubkeys }) {
         return refuse('The confirmation does not match the selected item.');
       }
       if (!isConsentPubkeyAllowed(event.pubkey, allowedPubkeys)) {
-        return refuse('This account is not the owner of this brain.', 403, 'access_denied');
+        return refuse('This account is not the owner of this brain. Switch to the owner account in your browser extension and try again.', 403, 'access_denied');
       }
       return { ok: true, pubkey: event.pubkey.toLowerCase() };
     },

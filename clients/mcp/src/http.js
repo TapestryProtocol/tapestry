@@ -254,6 +254,12 @@ export async function startHttpServer({
       + 'Set TAPESTRY_MCP_TRUSTED_PROXY and TAPESTRY_MCP_CLIENT_IP_HEADER (for example 127.0.0.1,::1 with X-Forwarded-For or CF-Connecting-IP) to isolate callers by proxy-set IP.',
     );
   }
+  if (httpCfg.ownerPage && !httpCfg.clientIpProxy) {
+    onWarning(
+      'tapestry-mcp: TAPESTRY_MCP_OWNER_PAGE=on without a named trusted proxy (TAPESTRY_MCP_TRUSTED_PROXY and TAPESTRY_MCP_CLIENT_IP_HEADER); '
+      + 'unpaired callers share the owner page view allowance. Name a trusted proxy before running the owner page on a hosted brain.',
+    );
+  }
   const allowedHostnames = isLoopbackBindHost(httpCfg.host) && publicIsLoopback
     ? [...new Set([publicHostname, ...localhostAllowedHostnames()])]
     : [publicHostname];

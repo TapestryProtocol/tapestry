@@ -36,7 +36,67 @@ const ERROR_CODE_LABELS = Object.freeze({
   'not-allowed': 'not allowed',
   'tool-not-offered': 'action not enabled',
   'call-failed': 'could not reach the brain',
+  'bad-description': 'description is not valid',
+  'bad-fields': 'note details are not valid',
+  'bad-name': 'name is not valid',
+  'bad-parent': 'parent item is not valid',
+  'bad-schema': 'field rules are not valid',
+  'bad-type': 'type is not valid',
+  'concept-needed': 'a category must be chosen',
+  'enumerated-field': 'this field only accepts fixed choices',
+  'firmware-concept': 'built-in category is locked',
+  'firmware-node': 'built-in item is locked',
+  'firmware-unlisted': 'built-in item list could not be checked',
+  'has-atoms': 'cannot change because sub-items exist',
+  'has-properties': 'cannot change because fields exist',
+  'invalid-body': 'request details are not valid',
+  'invalid-fields': 'note details did not match the category rules',
+  'invalid-input': 'one of the inputs is not valid',
+  'key-in-use': 'that name is already used',
+  'load-bearing': 'this item is required by existing notes',
+  'made-elsewhere': 'that item belongs to another source',
+  'marked-field': 'this field is managed separately',
+  'missing-input': 'a required input was missing',
+  'name-in-use': 'that name is already in use',
+  'no-free-address': 'could not pick a free address',
+  'no-primary-property': 'that category has no main field',
+  'no-schema': 'that category has no field rules',
+  'no-section': 'that note has no section for this category',
+  'no-superset': 'that category is missing its main group',
+  'not-a-set': 'the chosen group is not a list',
+  'not-an-element': 'that item does not belong to the category',
+  'not-in-class-thread': 'that group does not belong to the category',
+  'not-installed': 'built-in rules are not installed yet',
+  'not-its-concept': 'that item belongs to another category',
+  'not-own-concept': 'that category belongs to another source',
+  'not-own-node': 'that item belongs to another source',
+  'not-wrapped': 'that item cannot be updated this way',
+  'nothing-to-change': 'nothing needed to change',
+  'person-node': 'person profiles cannot be edited this way',
+  'placeholder-node': 'placeholder items cannot be edited yet',
+  'reserved-key': 'that identifier is reserved',
+  'reserved-type': 'that link type is reserved',
+  'schema-too-large': 'the field rules are too large',
+  'sign-in-required': 'the server needs to reconnect to the brain',
+  'tag-node': 'tag items cannot be edited directly',
+  'tangled-tree': 'field hierarchy has a conflict',
+  'undeclared-type': 'that link type does not exist',
+  'unknown-concept': 'that category was not found',
+  'unknown-input': 'an unrecognized input was sent',
+  'unknown-node': 'that note was not found',
+  'unknown-property': 'that field was not found',
+  'unreadable-json': 'saved note details could not be read',
+  'unreadable-schema': 'category rules could not be read',
+  'value-not-allowed': 'that value is not allowed here',
+  'wrong-content-type': 'unexpected request format',
 });
+
+const UNCHANGED_OUTCOMES = Object.freeze(new Set([
+  'unchanged',
+  'already-exists',
+  'already-there',
+  'already-element',
+]));
 
 const STATE_LABELS = Object.freeze({
   active: 'active',
@@ -91,7 +151,7 @@ export function formatWriteOutcomePlain(entry) {
   if (rawOutcome === 'refused') {
     return { label: 'refused', changeNote: 'no change', isUnknown: false };
   }
-  if (rawOutcome === 'unchanged') {
+  if (UNCHANGED_OUTCOMES.has(rawOutcome)) {
     return { label: 'no change needed', changeNote: 'no change', isUnknown: false };
   }
   if (rawOutcome === 'created' || rawOutcome === 'added') {
@@ -107,9 +167,9 @@ export function formatWriteOutcomePlain(entry) {
     return { label: 'not completed', changeNote: hasChange ? cleanChange : 'change not known', isUnknown: !hasChange };
   }
   return {
-    label: sanitizeClientNameForDisplay(rawOutcome).replace(/[-_]+/g, ' '),
-    changeNote: hasChange ? cleanChange : 'no change',
-    isUnknown: false,
+    label: 'outcome unknown',
+    changeNote: hasChange ? cleanChange : 'change not known',
+    isUnknown: !hasChange,
   };
 }
 
@@ -123,7 +183,7 @@ export function formatErrorCodePlain(code) {
   if (/^http-\d{3}$/i.test(trimmed)) {
     return 'the brain returned an error';
   }
-  return sanitizeClientNameForDisplay(trimmed).replace(/[-_]+/g, ' ').trim() || 'could not complete';
+  return 'the brain refused this change';
 }
 
 /** Format an ISO timestamp or epoch milliseconds into readable UTC text without ISO T/Z formatting. */
