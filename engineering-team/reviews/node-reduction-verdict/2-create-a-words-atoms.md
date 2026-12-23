@@ -219,3 +219,75 @@ Three things need fixing. One is what is left of that finding. The other two are
 **CHANGES_REQUESTED**
 
 Three blocking findings, each needing a test that fails first. Blocking 2 needs a line in ADR 0002, since it adds a reason `create-atoms` refuses.
+
+---
+
+## Round 3 (2026-12-23)
+
+**Diff:** `362ae573d..02b2b0f76`, the fixes to round 2's thirteen findings. Two fresh reviewers read it, one on how Atoms are read and made, one on the other operations, the Explorer and the texts. The lead ran each finding's proof again where one is given below.
+
+### Quality gates (run by the reviewer)
+
+- [ ] `npm test`: **not run**, by rule. CI runs it on the pull request.
+- [x] **Scoped run:** 415 suites, each alone through the safe wrapper, 6,535 tests passed. What changed after that touches 19 suites, which passed again at `02b2b0f76`.
+- [x] **A fresh throwaway instance:** the checks of rounds 1 and 2 passed again, with new ones for these fixes. Taken down since.
+- [x] **By eye in a browser:** *tapestry value* offers neither "New set" nor "New element", with its links read held back too.
+- [x] `harness-lint` clean; UI built.
+- [ ] Playwright: not run, by rule.
+
+### Round 2's thirteen findings
+
+| Finding | Now |
+|---|---|
+| Blocking 1, a false "matches" | Fixed: none in 273,735 reads after changes |
+| Blocking 2, the two concepts under another set | Fixed. It refuses wherever a set holds either, and not where both stand alone, as on david.tapestry.ninja |
+| Blocking 3, "New set" while a read is out or failed | Fixed |
+| 1, other trees over a property node | **Not wholly** (finding 2) |
+| 2, rules no test noticed | Fixed, but for one line (finding 9) |
+| 3, a word with no data | Fixed, but for one kind (finding 5) |
+| 4, several places for one Atom | **Not wholly** (findings 2 to 4) |
+| 5, values in two more lists | Fixed |
+| 6, "New element" | Fixed |
+| 7, "Check again" and the focus | The focus stays, but **the page now scrolls** (finding 1) |
+| 8, `graph adopt` | Fixed |
+| 9, texts that lag | Fixed, but for one row (finding 7) |
+| 10, a set linked before the story | Fixed. The advice is wrong for a nested set (finding 8) |
+
+### New findings
+
+#### Blocking
+
+1. **`ui/src/pages/explorer/NodeReductionTab.jsx:276`: "Check again" scrolls the answer off the screen.** The fix gives the focus back to the button, and the browser scrolls to it. In Chromium at 1280×760 the verdict ends 169 px above the window for a short checklist and 1,231 px for a long one. Before the fix it stood in view. It happens on every press where the button is below the fold. **Asked change:** give the focus without scrolling.
+2. **`src/operations/catalog/graph/_atoms.js:112`** (`placesOf`): **the check can still pass a word that `create-atoms` refuses, and a dry run can say yes and the next call no.** The walk down also goes under lists and under a second node of the same name, which the check skips, and those can use up its steps. The order depends on the Atoms' random keys: eight dry runs of one word gave six yeses and two noes. It takes nine or more nested pairs of property nodes under a list, so no word known is touched. But Amendment 2 point 4 says neither can happen. **Asked change:** follow the places the word has first, all of them.
+
+#### Non-blocking
+
+Findings 3 and 4 need a property node with two parents, which firmware's rule `property-has-one-parent` reports, and which came after the Atoms were made.
+
+3. **`_atoms.js:153`** (`settle`): where two Atoms can each stand in two places and one field is edited, the read can name both fields as different. An Atom takes a place that another holds rightly, with a free one beside it.
+4. **`_atoms.js:188`** (`holds`): an object's Atom counts as fitting any object, so two objects can be read the wrong way round, and the read says they differ when nothing was edited.
+5. **`_reduction.js:304`:** a word that holds only `word.wordTypes` and `word.coreMemberOf` has no data of its own either, but is told that `word` can't be a value node. It is refused, as it should be.
+6. **`_atoms.js:184`, `:196`:** each Atom's places are worked out twice.
+7. **`docs/GRAPH_OPERATIONS_CATALOG.md:91`:** the causes leave out `no-data`.
+8. **`_elements.js:219`:** the refusal says `unlink-set` takes the set out from under the concept. For a set nested in another there, it is the other set's link that has to go.
+9. **`NodeReductionTab.jsx`:** no test notices when the line that forgets a press is taken out.
+10. **`NewConceptForm.jsx:124`** (by reading only): after making a concept that takes *atom*'s or *tapestry value*'s address, the form sends the focus to "New element", which isn't there.
+
+### What else was checked and found right
+
+- **Without such trees,** each of 71,959 words the check passed was made and matched. 1,000 flat fields take 15 ms and three statements.
+- **`atomsOnly`** is true for the two concepts alone, and adds no query. **On an instance without the two concepts,** 134 answers are as they were, but for that one new member.
+- **No ordinary set is refused** by `create-element` or `add-to-concept`. `move-element` refuses too.
+- **The two relationship lists** page to the same rows as a whole read. Their two added queries take the page's keys alone.
+- **The tests hold:** of 21 rules broken on purpose by the two reviewers, 18 were noticed. One of the others changes nothing, one is finding 9, and one is the order of what an object's Atoms say, which goes with finding 4.
+
+### Could not verify
+
+- Query plans and timings on a graph of millions of nodes.
+- Screen readers, and browsers other than Chromium.
+
+### Verdict (round 3)
+
+**CHANGES_REQUESTED**
+
+Two blocking findings. Both are in fixes the owner already asked for ("Fix all thirteen"), so they go back to be finished, with a test that fails first for each.
