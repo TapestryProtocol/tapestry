@@ -4,7 +4,7 @@
 **ADR:** `engineering-team/decisions/mcp-server/0007-http-writes-phase-1.md`
 **Date:** 2026-12-22
 
-Extends `test/mcp-server-http.test.js` (updating `F3`, `A4`, and `C1` and adding `HW1`–`HW7`) against both the fixture instance and a real-catalog `externalCliServer.js` over `graphFake.js` (`createElementGraph.js`).
+Extends `test/mcp-server-http.test.js` (updating `F3`, `A4`, and `C1` and adding `HW1`–`HW16`) against both the fixture instance and a real-catalog `externalCliServer.js` over `graphFake.js` (`createElementGraph.js`).
 
 ## Coverage map
 
@@ -15,7 +15,16 @@ Extends `test/mcp-server-http.test.js` (updating `F3`, `A4`, and `C1` and adding
 | AC3 | `HW1`, `HW3`: unchecked opt-in on `phase-1` server yields a reading grant with zero write tools and local refusal; tampered `approved_writes` fails 400; renewing a reading grant cannot widen (`invalid_scope`); pre-existing grants without `writes` stay read-only; narrowed refresh drops writes | same | integration |
 | AC4 | `HW2`, `HW4`: every remote write leaves a `0600` JSONL audit entry (`grantId`, `clientId`, `clientName`, `at`, `operation`, `changeId`) matching instance `graph_history` and readable via `tapestry-mcp writes list`; unwritable audit path refuses before calling instance (`audit-unavailable`); post-commit record throw logs structured fallback to `onError` and returns committed result | same | integration + unit |
 | AC5 | `HW5`, `HW6`: `TAPESTRY_MCP_WRITE_RATE_LIMIT=2` refuses the 3rd write (`rate-limited`) locally while reads and a second grant succeed; `grants revoke` and `POST /oauth/revoke` each stop writes with `401` at the next request | same | integration |
-| AC6 | `C1`, `HW7`: scans visible HTML and prompt text across consent (read-only & phase-1), pairing, unpaired, and error screens for forbidden jargon words with pinned exceptions explicitly listed | same | integration |
+| AC6 | `C1`, `HW7`: scans visible HTML and prompt text across consent (read-only & phase-1), pairing, unpaired, expired, `429`, and error screens for forbidden jargon words with zero exceptions | same | integration |
+| Hardening | `HW8`: write-ahead audit recording distinguishes `not-sent`, `refused`, and `unknown` (including drops, timeouts, gateway 504 JSON/HTML, and process kill), scrubs machine details from assistant errors, and prints non-contradictory `writes list` lines | same | integration |
+| Hardening | `HW9`: `ruling` input is omitted from `inputSchema` and refused locally on all 7 HTTP write tools in both phases while protected concepts stay refused and stdio keeps `ruling` | same | integration (real catalog) |
+| Hardening | `HW10`: with HTTP writing on, server starts only as `admin` (refusing `owner`, `local`, unknown, missing caller, and unreachable) and re-checks role fresh before every HTTP write while keeping reads working | same | integration |
+| Hardening | `HW11`: caller-chosen names with newlines, CR, ANSI, and bidi control characters print on one sanitized line in `writes list`, `grants list`, and `pair list` while `--json` stays raw | same | integration |
+| Hardening | `HW12`: damaged and half-written audit lines still show readable entries with exit `1`, partial disk writes refuse before calling the instance and force lines with `fsyncSync`, and the next write lands on a fresh line | same | integration + unit |
+| Hardening | `HW13`: `X-Forwarded-For` scans right-to-left stopping at unreadable entries and parses `ip:port`; empty or overly wide proxy ranges stop startup | same | unit + integration |
+| Hardening | `HW14`: per-grant sliding-window write rate limit allows strictly at most `N` writes in any 60-second window (including the first 60 seconds) without changing OAuth sign-in limits | same | unit + integration |
+| Hardening | `HW15`: existing `0755` folders stay `0755` after sign-in and write with the default sibling layout, newly created folders get `0700`, and store and audit files stay `0600` | same | integration |
+| Hardening | `HW16`: shared `owner-view` interface serves CLI and live callers, `requireAuth` fails closed when auth is absent, `WRITE_AUDIT_METHODS` requires `begin`, and all four phase-2 docs agree | same | integration + unit |
 
 ## How to run
 
