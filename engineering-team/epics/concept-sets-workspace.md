@@ -1,7 +1,7 @@
 # Epic: concept-sets-workspace
 
 **Created:** 2026-12-20
-**Status:** Active
+**Status:** Done
 **Loom:** A12.16 (https://loom.brainstorm.world/t/A12.16), from proposal P-225. Spec and breakdown: [`docs/loom/A12.16.md`](../../docs/loom/A12.16.md), merged in TapestryProtocol/tapestry#521.
 
 ## Goal
