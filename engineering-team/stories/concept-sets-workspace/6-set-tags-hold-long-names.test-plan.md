@@ -32,7 +32,8 @@ WN0 checks the harness itself, on a box worked out by hand.
 - [x] An element whose own name is long (browser).
 - [x] A row with no change control. Only the owner and the admins may open the Explorer, so the browser check has `list-set-links` fail, which leaves every row without controls. WN5 has a reader's role.
 - [x] A set with a long name selected, so its button "Move out of {set}…" fills the row (WN7, browser).
-- [x] Two rows, one under the other: targets of the one can overlap the other's by up to 11 px, as on staging, and in fewer places (24 tags in a list of 363 rows, where staging has 193; the independent check's measure in review round 1). The row's height is the design's, so this story leaves it.
+- [x] A set whose name has no place to break, such as an `naddr1…`, with that set selected: it breaks inside "Move out of {set}…", so the button stays in its row (WN7, browser).
+- [x] Two rows, one under the other: a target of the one can overlap one of the other's, as on staging, in fewer places. The row's height is the design's, so this story leaves it.
 - [x] A locked tag with a hint: nothing may cut the tag, or it would cut the hint too (WN2, browser).
 
 ## Test infrastructure
@@ -98,5 +99,16 @@ Run on 2026-12-22, with the round's findings fixed:
 - **The buttons' lines, 30 pages:** no fault. The fix as it stood at the review has 44 faults there, all at 1024 px and over.
 - **The 32 pages:** no fault, on the new build.
 - **The build:** the CSS has 4,378 braces each way and 145 `:is(`.
+
+### After review round 2
+
+Run on 2026-12-22, with the round's findings fixed:
+
+- **New in the tests:** WN7 also asks that a name with no space breaks inside "Move out of {set}…", that the button has no fixed size, and that "Preview" ends its line at the right. WN5 refuses a basis of 100% at 1024 px and over.
+- **WN7 failed first,** on round 1's fix: `"Move out of {set}…" breaks a name with no space in it, or it is wider than its row and leaves it at the left (overflow-wrap: anywhere); got null`. It passes with the change.
+- **Wrong versions:** 43 tried, and 40 are caught. The other three are those named above.
+- **A sweep of names, 280 pages:** 20 kinds of set name, each selected alone and beside a second set, at up to seven widths from 375 to 1920 px, with change controls and without. The kinds: one letter; short; 38, 65, 76, 80 and 200 characters with spaces; hyphens, dots, low lines and no-break spaces; 60, 80, 100 and 400 characters with no place to break; 120 capital W's; a long word among short ones; Chinese, Arabic and emoji. It looks for a control or a tag cut at either edge, text out of its button, a line of buttons out of place, and the faults of the 32 pages. The fix has none, and no row is worse than on staging's build. On round 1's fix, three of the kinds give 75 places worse than staging, so the sweep does see round 2's fault.
+- **The build:** the CSS has 4,379 braces each way and 145 `:is(`.
+- **Not this story's:** the list's title and the line under it don't break a name with no space, so the page scrolls sideways on 47 of the 280 pages, the same as on staging. Ledger row `2026-12-22-sets-title-unbroken-name` holds it.
 
 The look after the merge stays to do, on the real build, and one look in Safari.

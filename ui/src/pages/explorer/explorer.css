@@ -3937,6 +3937,10 @@
 .explorer .explorer-set-list-controls .explorer-chooser-wrap {
   position: static;
 }
+/* A set name with no space in it breaks inside the button, or the button would leave the row at the left. */
+.explorer .explorer-set-list-controls .explorer-chooser-button {
+  overflow-wrap: anywhere;
+}
 .explorer .explorer-set-list-controls .explorer-chooser {
   left: auto;
   right: var(--space-2);
