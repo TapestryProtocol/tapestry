@@ -1879,6 +1879,11 @@
   -webkit-line-clamp: 6;
   overflow: hidden;
 }
+/* A field's path and a whole value, never cut (ADR node-reduction-verdict/0003 Decision 5). */
+.explorer .explorer-preview-whole {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .explorer .explorer-preview-mark {
   display: flex;
   flex-direction: column;
@@ -2636,6 +2641,43 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-1);
+}
+
+/* Story concept-health-audit #1 (ADR concept-health-audit/0001 Decision 4): a concept's tab "Health Audit", on the Node
+   reduction tab's card. */
+.explorer .explorer-health-rows {
+  gap: 0;
+}
+.explorer .explorer-health-rows > li {
+  padding: var(--space-3) 0;
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-health-rows > li:last-child {
+  padding-bottom: 0;
+}
+.explorer .explorer-health-rows h3 {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-health-entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.explorer .explorer-health-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.explorer .explorer-health-entry > p {
+  margin: 0;
+  max-width: var(--container-prose);
+}
+.explorer .explorer-health-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
 }
 
 /* Story tapestry-explorer-finish #3: P15 whole-page graph failure panel and status h1 */

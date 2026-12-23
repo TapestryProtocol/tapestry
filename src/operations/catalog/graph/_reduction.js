@@ -9,7 +9,7 @@
  *
  *   treeRows(read, concept)    the concept's property tree as rows, one for each node under its primary properties and
  *                              each node it sits under, through propertiesWalk's walk; `concept` is the header's key
- *   forestOf(rows, storedOf)   those rows, of every concept asked, as { primariesOf, fieldsUnder }. storedOf(key) is
+ *   forestOf(rows, storedOf)   those rows, of every concept asked, as { primariesOf, fieldsUnder, nodesUnder }. storedOf(key) is
  *                              _word.js's storedJsonOf, kept for the call
  *     primariesOf(concept)     its primary properties, by tapestryKey: { id, tapestryKey, joined }, joined the keys of
  *                              the nodes it is a property of
@@ -19,6 +19,10 @@
  *                              taken, { name, type, tapestryKey }; unreadable is a Set of
  *                              the ids of the property nodes that can't say which field they stand for. tooLarge is
  *                              true when they stand in over MAX_PROPERTIES places, and the rest then says nothing
+ *     nodesUnder(ids)          every property node under those nodes, one row for each place, a node before those in it:
+ *                              { rows, tooLarge }. A row is { tapestryKey, names }, names the fields from the top down to
+ *                              it, null when it or one above it can't say its field. Unlike fieldsUnder it goes into lists,
+ *                              unless that takes it over MAX_PROPERTIES, and into the further nodes of a field taken already
  *   treeRow(joined)            "It has a property tree", from the primary properties joined to one JSON Schema node
  *   matchRow({ blockedBy, jsonSchema, key, tree })  "Its property tree and it match", for the concept's key; tree()
  *                              is fieldsUnder's answer, asked only when the row runs
@@ -28,6 +32,8 @@
  *                              that key and a primary property; `taken` is a Set of the keys no value may be
  *   ownDataOf(json)            the word's own data (ADR 0001 Decision 3), and putBack(own, json) the reverse: what that
  *                              leaves out, put back from the word's Tapestry JSON
+ *   isRebuilt(names)           whether the field at `names`, from its section down, is one of those, or in one
+ *   canBeValue(value, taken)   whether a value node can have `value` as its key
  *   textsOf(own)               every text its own data holds outside a list
  *   strayPart(labels)          the part of a concept a node is by its labels alone, or null: for a node no concept holds
  *   rollUp(rows)               the answer at the top, from every row counted
@@ -126,7 +132,28 @@ function forestOf(rows, storedOf) {
     return places > MAX_PROPERTIES ? { ...NOTHING, unreadable: new Set(), tooLarge: true } : { ...tree, unreadable, tooLarge: false };
   }
 
-  return { primariesOf: (concept) => inOrder([...(primaries.get(concept) || new Map()).values()]), fieldsUnder };
+  function nodesUnder(ids, intoLists = true) {
+    const rows = [];
+    const todo = [{ parents: ids, path: ids, names: [] }];
+    while (todo.length) {
+      const { parents, path, names } = todo.pop();
+      if (path.length - ids.length >= MAX_DEPTH) continue;
+      const held = new Set(parents.flatMap((id) => [...(under.get(id) || [])]));
+      const inside = [];
+      for (const n of inOrder([...held].filter((id) => !path.includes(id)).map((id) => nodes.get(id)))) {
+        // fieldsUnder stops at a list, so what is in one can't make a tree too large.
+        if (rows.length >= MAX_PROPERTIES) return intoLists ? nodesUnder(ids, false) : { rows: [], tooLarge: true };
+        const field = fieldOf(storedOf(n.tapestryKey));
+        const its = names && field ? [...names, field.name] : null;
+        rows.push({ tapestryKey: n.tapestryKey, names: its });
+        if (intoLists || !field || !isList(field.type)) inside.push({ parents: [n.id], path: [...path, n.id], names: its });
+      }
+      todo.push(...inside.reverse());
+    }
+    return { rows, tooLarge: false };
+  }
+
+  return { primariesOf: (concept) => inOrder([...(primaries.get(concept) || new Map()).values()]), fieldsUnder, nodesUnder };
 }
 
 // ── a JSON Schema's two rows ────────────────────────────────────────────────────────────────────────────────────────
@@ -191,6 +218,12 @@ function strayPart(labels) {
   return found ? found[1] : null;
 }
 
+const isRebuilt = (names) => NOT_ITS_DATA.includes(names[0]) || (names[0] === 'word' && NOT_ITS_WORD_DATA.includes(names[1]));
+
+const isText = (value) => typeof value === 'string' && value !== '' && value !== '{}';
+const isLong = (value) => typeof value === 'string' && Buffer.byteLength(value, 'utf8') > MAX_KEY_BYTES;
+const canBeValue = (value, taken) => isText(value) && !isLong(value) && !taken.has(value);
+
 const without = (o, names) => Object.fromEntries(Object.entries(o).filter(([k]) => !names.includes(k)));
 
 function ownDataOf(json) {
@@ -242,13 +275,13 @@ function dataRows(json, treesOf, taken = new Set()) {
   while (values.length) {
     const { value, path, section = false } = values.pop();
     if (!Array.isArray(value)) {
-      const fits = isObject(value) ? Object.keys(value).length > 0 : !section && typeof value === 'string' && value !== '' && value !== '{}';
+      const fits = isObject(value) ? Object.keys(value).length > 0 : !section && isText(value);
       if (!fits) notText.push(path);
       else if (taken.has(value)) isTaken.push(path);
     }
     if (Array.isArray(value)) lists.push(path);
     else if (isObject(value)) for (const [k, v] of Object.entries(value)) values.push({ value: v, path: `${path}.${k}` });
-    else if (typeof value === 'string' && Buffer.byteLength(value, 'utf8') > MAX_KEY_BYTES) long.push(path);
+    else if (isLong(value)) long.push(path);
   }
 
   // Each node some field of the word may go by, and those fields: `first` when it is the one its Atom would point to.
@@ -324,4 +357,4 @@ function rollUp(rows) {
   };
 }
 
-module.exports = { fieldOf, ownDataOf, putBack, textsOf, treeRows, forestOf, treeRow, matchRow, strayPart, dataRows, rollUp };
+module.exports = { fieldOf, ownDataOf, putBack, isRebuilt, canBeValue, textsOf, treeRows, forestOf, treeRow, matchRow, strayPart, dataRows, rollUp };

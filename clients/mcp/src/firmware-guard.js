@@ -16,6 +16,8 @@
  */
 
 export const FIRMWARE_GUARD_METHODS = Object.freeze(['checkWrite']);
+/** Upper bound (ms) for each firmware-guard read so a hanging instance refuses promptly instead of waiting 300s. */
+export const FIRMWARE_CHECK_TIMEOUT_MS = 15_000;
 
 /** Every HTTP write operation the guard knows, with the reason for its rule. Unknown writes are refused. */
 export const KNOWN_HTTP_WRITES = Object.freeze({
@@ -107,11 +109,24 @@ function findConceptInspector(operations) {
 }
 
 const allow = () => ({ allow: true });
-const deny = (code, message) => ({ allow: false, code, message });
+const deny = (code, message, extra = null) => (extra ? { allow: false, code, message, ...extra } : { allow: false, code, message });
 const denyInstalledList = () => deny(
   'firmware-locked',
   'The installed-firmware record is locked over HTTP even when instance firmware safety is off. Nothing changed.',
 );
+
+function transportFailureRefusal(err, fallbackMessage) {
+  const detail = err && err.message ? err.message : String(err);
+  const t = err && typeof err === 'object' && err.transport && typeof err.transport === 'object' ? err.transport : null;
+  if (t && (t.phase === 'sign-in' || t.requestSent === false)) {
+    return deny(
+      'not-sent',
+      'Write was not sent because the server could not reach or sign in to the brain. Nothing changed.',
+      { outcome: 'not-sent', status: typeof t.httpStatus === 'number' ? t.httpStatus : null, detail },
+    );
+  }
+  return deny('firmware-check-unavailable', fallbackMessage, { detail });
+}
 
 export function createHttpFirmwareGuard({ client }) {
   async function invokeInspector(op, roleLabel, inputs) {
@@ -126,13 +141,13 @@ export function createHttpFirmwareGuard({ client }) {
     }
     let response;
     try {
-      response = await client.callOperation(op, inputs);
+      response = await client.callOperation(op, inputs, { timeout: FIRMWARE_CHECK_TIMEOUT_MS });
     } catch (err) {
       return {
         ok: false,
-        refusal: deny(
-          'firmware-check-unavailable',
-          `Cannot check firmware lock because ${roleLabel} read failed (${err && err.message ? err.message : err}). Nothing changed.`,
+        refusal: transportFailureRefusal(
+          err,
+          `Cannot check firmware lock because ${roleLabel} read failed. Nothing changed.`,
         ),
       };
     }
@@ -501,11 +516,11 @@ export function createHttpFirmwareGuard({ client }) {
     }
     let response;
     try {
-      response = await client.fetchDeploySafety();
+      response = await client.fetchDeploySafety({ timeout: FIRMWARE_CHECK_TIMEOUT_MS });
     } catch (err) {
-      return deny(
-        'firmware-check-unavailable',
-        `Cannot check whether a firmware install is running (${err && err.message ? err.message : err}). Nothing changed.`,
+      return transportFailureRefusal(
+        err,
+        'Cannot check whether a firmware install is running. Nothing changed.',
       );
     }
     if (!response || response.status !== 200 || !isObject(response.json) || response.json.success !== true

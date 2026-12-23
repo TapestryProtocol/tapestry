@@ -26,7 +26,7 @@ Server tests are in `test/operations/graph/`, Explorer tests in `test/` as `tape
 | AC9, a word with Atoms can't be deleted | AK7, AK9, AK10 (all four deletes and their dry runs) | `atoms-kept-together` | operation |
 | | CL50; DN14, RD22b, ST12b, PP22b | `change-lib`; `delete-node`, `rename-delete-concept`, `sets-change`, `properties` | unit, page |
 | AC10, an Atom or a value node is no word | AW1 to AW19; VN6, VN7 | `atoms-are-no-words` (new), `list-validation-nodes` | operation |
-| | NL9, NWL3b, ONL2, WL22, WRL3; NP31, WRP4b, CG20b, MK22, WP18, TAP-UI-2b, ONP6b, PP1b, LP-U1b, LP-U5b, LP-U5c, RP29 | the Explorer's suites | unit, page |
+| | NL9, NWL3b, ONL2, WL22, WRL3; NP31, WRP4b, CG20b, MK22, WP18, TAP-UI-2b, ONP6b, PP1b, LP-U1b, LP-U5b, LP-U5c, RP29; MK23 (after staging) | the Explorer's suites | unit, page |
 | AC11, an instance that isn't ready | CA17 (each thing missing alone, and all at once); CL49, RP27 | `create-atoms`; `change-lib`, `node-reduction` | operation, unit, page |
 | ADR Decision 9, the words | RX1, RX2, CW13, NL1, NWL3b | the Explorer's unit suites | the words file against the guide |
 
@@ -51,7 +51,7 @@ The ADR leaves these open; the tests settle them.
 - **A section with nothing in it** (`urn: {}`) counts as an empty object, so such a word can't be reduced yet. An Atom would otherwise have no way to say the section is there.
 - **A value that opens nothing** has no link and no "Preview" anywhere it is listed, and neither does its relationship. That adds four places the ADR's notes don't name: a concept's Relationships tab, the sets workspace, the list at the side and the table on a set's page.
 - **An Atom previewed from the Elements tab** of *atom* says it is an Atom. Those rows give no kind, so the preview goes by `isWord`.
-- **A concept that holds only value nodes** sends no request for marks, so "Checking…" never stays.
+- **A concept that holds only value nodes** sends no value node's key for marks, and "Checking…" never shows. Since the fix after staging it sends the concept's own key, once.
 - **A delete blocked by Atoms** leaves out the line that says how to clear a block, since nothing does yet.
 - **"Create its Atoms"** waits for the counts and can't be pressed twice. When the word turns out to have Atoms already, the card closes with no toast, and the tab reads again.
 
@@ -152,6 +152,21 @@ The same two reviewers then went over the fixes, and asked for eight small thing
 Then each new rule was broken once in a copy. Three go unnoticed. Two only keep the walk short. The third is the order of the walk among over 1,000 places where the word has no field, which the random checkers cover.
 
 The scenes' entries reach the store by a file now. As one argument of a command, the readiness suite's were 940 KB, and Linux takes 128 KB, so the suite would have failed in CI. They are also written all at once: waited for one by one, they took over a minute beside other suites, and the suite failed whole.
+
+## After staging
+
+One bug, found on david.tapestry.ninja on 2026-12-23: with value nodes alone, a concept's Elements tab called them words. The story's "After staging" says why.
+
+| What | Test |
+|---|---|
+| One request, for the concept's own key; with no JSON Schema, X110 with the concept's name in bold, two headings, no choice row, no strip | MK23 (new) |
+| While that request is out, neither "Checking…" nor "Checked 0 of 1" | MK23 |
+| A concept of value nodes with a JSON Schema keeps CP3, and each row reads "No mark" | MK23 |
+| The request fails: the rows stay, the strip reads X37, and "Try again" asks once more | MK23 |
+| A mark choice in the address goes at once, so the rows show, and the marks sort goes once answered; a 401 or a 403 goes to the gate | MK23, added at the review |
+| No value node's key is ever sent | MK22, which asked before that nothing is sent |
+
+Red on 2026-12-23 over `918b0814b`: `tapestry-explorer-marks` 22 passed, 1 failed (MK23, at the request the page didn't send). Green with the fix: 23 passed.
 
 ## Test infrastructure
 

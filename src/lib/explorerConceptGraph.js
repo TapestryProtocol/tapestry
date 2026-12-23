@@ -25,12 +25,16 @@
  *   linePoints(edge, layout, places) → the line's points: the resting ones while both ends stand where the layout put
  *       them, else a line between where they stand now
  *   openingView(layout, box) → { zoom, x, y, whole }, fitView(layout, box) → { zoom, x, y }: a scale, and the point of
- *       the layout at the box's top left corner
+ *       the layout at the box's top left corner. A layout with a `focus` opens on that: { x1, x2, far, y }, what must show
+ *       from x1 to x2, what may as far as far, and the height in the middle (explorerWordAtoms.js)
  *   seenWidth({ width, left, window }) → how much of a box's width is on screen
  *   groundOf(layout, box, zoom) → { x, y, w, h }: the ground the drawing stands and scrolls on
  *   sizeOf(kind), shapeOf(kind), shapeBox(node, place), labelOf(kind), nodeBox(node, place), kindsDrawn(graph)
  *   GRAPHICAL_WORDS the view's own strings, until the words file has them (ledger row
  *       2026-12-22-graphical-view-words-await-design)
+ *
+ * It also has the looks of a word's Atoms, their values and the places with none, which explorerWordAtoms.js adds to a
+ * concept's own nodes (ADR node-reduction-verdict/0003 Decision 4).
  *
  * Pure CJS, no DOM. Imported by the browser through the `@tapestry/explorerConceptGraph` alias in ui/vite.config.js.
  */
@@ -59,7 +63,7 @@ const GRAPHICAL_WORDS = {
   named: '{name}, {role}',
 };
 
-const KINDS = ['header', 'superset', 'schema', 'primary', 'property', 'set', 'element', 'concept'];
+const KINDS = ['header', 'superset', 'schema', 'primary', 'property', 'set', 'element', 'concept', 'atom', 'value', 'place'];
 const MAX_IN_SET = 48;
 const MAX_ELEMENTS = 400;
 const MAX_SETS = 150;
@@ -76,6 +80,9 @@ const LOOK = {
   set: { shape: 'round', w: 24, h: 24, label: { w: 150, h: 32, gap: 4 } },
   element: { shape: 'round', w: 16, h: 16, label: { w: 120, h: 32, gap: 4 } },
   concept: { shape: 'square', w: 24, h: 24, label: { w: 120, h: 32, gap: 4 } },
+  atom: { shape: 'rectangle', w: 36, h: 16, label: { w: 160, h: 28, gap: 2 } },
+  value: { shape: 'round', w: 16, h: 16, label: { w: 160, h: 32, gap: 3 } },
+  place: { shape: 'rectangle', w: 36, h: 16, label: { w: 160, h: 28, gap: 2 } },
   more: { shape: 'words', w: 120, h: 44, label: null },
 };
 const sizeOf = (kind) => ({ w: LOOK[kind].w, h: LOOK[kind].h });
@@ -554,6 +561,10 @@ function linePoints(edge, layout, places) {
     const mid = b.y - BUS;
     return clean([[a.x, a.y + LOOK[ka].h / 2], [a.x, mid], [b.x, mid], [b.x, b.y - LOOK[kb].h / 2]]);
   }
+  if (!edge.crossing && edge.type === 'IS_ATOMIZED_INTO' && a.x - b.x > 70) {
+    const mid = b.x + LEFT_STEP / 2;
+    return clean([[a.x - LOOK[ka].w / 2, a.y], [mid, a.y], [mid, b.y], [b.x + LOOK[kb].w / 2, b.y]]);
+  }
   if (!edge.crossing && edge.tree === 'left' && b.x - a.x > 70) {
     const mid = (a.x + b.x) / 2;
     return clean([[a.x + LOOK[ka].w / 2, a.y], [mid, a.y], [mid, b.y], [b.x - LOOK[kb].w / 2, b.y]]);
@@ -568,6 +579,7 @@ const GROUND = 240; // px of the layout round the drawing
 const FRAME = { x: -345, w: 465, y: -90 }; // the header, the superset and the JSON Schema node with their names
 const READABLE = 0.65;
 const WHOLE = 0.75;
+const SMALLEST = 0.5; // on a narrow screen, so that what a focus holds shows together
 
 function fitView(layout, box) {
   const b = layout.bounds;
@@ -582,6 +594,17 @@ function seenWidth({ width, left, window: across }) {
   return seen > 0 && left + width > across ? Math.min(width, seen) : width;
 }
 
+/** Where the view on a layout's focus starts at a scale: all of it in the middle when it fits, else its right end near the
+ *  box's. Up and down it stays within the drawing, so no room is left empty while part of the drawing is cut. */
+function focusAt({ focus, bounds }, box, zoom) {
+  const across = box.w / zoom;
+  const down = box.h / zoom;
+  const beside = Math.max(0, Math.min(PAD * 4, (across - (focus.x2 - focus.x1)) / 2)); // room for the names round the right end
+  const end = focus.x2 + beside;
+  const [low, high] = [bounds.y - PAD, bounds.y + bounds.h + PAD - down];
+  return { x: end - focus.far <= across ? (focus.far + end - across) / 2 : end - across, y: Math.max(low, Math.min(high, focus.y - down / 2)) };
+}
+
 /** The ground a drawing stands on at a scale: the drawing with GROUND px round it to drag a node into, and enough for the
  *  box to scroll to where fitView and openingView start. `full` is the box's own width, `w` the part on screen. */
 function groundOf(layout, box, zoom) {
@@ -590,16 +613,24 @@ function groundOf(layout, box, zoom) {
   const down = box.h / zoom;
   const span = (low, size, starts, whole) => {
     const from = Math.min(low - GROUND, ...starts);
-    return [from, Math.max(low + size + GROUND, ...starts.map((s) => s + whole)) - from];
+    // Rounded up, or the last fraction of a pixel of the view it starts on is out of reach.
+    return [from, Math.ceil(Math.max(low + size + GROUND, ...starts.map((s) => s + whole)) - from)];
   };
-  const [x, w] = span(b.x, b.w, [b.x + b.w / 2 - across / 2, FRAME.x + FRAME.w / 2 - across / 2], (box.full || box.w) / zoom);
-  const [y, h] = span(b.y, b.h, [b.y + b.h / 2 - down / 2, FRAME.y - PAD], down);
+  const start = layout.focus ? focusAt(layout, box, zoom) : { x: FRAME.x + FRAME.w / 2 - across / 2, y: FRAME.y - PAD };
+  const [x, w] = span(b.x, b.w, [b.x + b.w / 2 - across / 2, start.x], (box.full || box.w) / zoom);
+  const [y, h] = span(b.y, b.h, [b.y + b.h / 2 - down / 2, start.y], down);
   return { x, y, w, h };
 }
 
 function openingView(layout, box) {
   const fit = fitView(layout, box);
   if (fit.zoom >= WHOLE) return { ...fit, whole: true };
+  if (layout.focus) {
+    const { x1, x2, far } = layout.focus;
+    const least = Math.max(SMALLEST, Math.min(READABLE, (box.w - PAD / 2) / (x2 - x1)));
+    const zoom = Math.max(least, Math.min(0.9, box.w / (x2 - far + PAD * 4)));
+    return { zoom, ...focusAt(layout, box, zoom), whole: false };
+  }
   const zoom = Math.max(READABLE, Math.min(0.9, box.w / FRAME.w));
   return { zoom, x: FRAME.x + FRAME.w / 2 - box.w / zoom / 2, y: FRAME.y - PAD, whole: false };
 }

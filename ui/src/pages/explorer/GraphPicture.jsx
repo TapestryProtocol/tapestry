@@ -18,6 +18,8 @@ import PictureCard from './PictureCard';
 import PictureFoot from './PictureFoot';
 import { FAILED, IN, READING, useReadOne } from './readAll';
 import { usePanels } from './PanelsContext';
+import TrustLensBar from './TrustLens';
+import useTrustLens from './useTrustLens';
 
 /**
  * The picture of a graph (story tapestry-explorer-search-tapestries/3; ADR tapestry-explorer-search-tapestries/0001
@@ -92,12 +94,16 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = 
   const [selectedLineId, setSelectedLineId] = useState(null);
 
   const picture = read.state === IN && read.value ? read.value : EMPTY_DATA;
+  // The trust lens (ADR explorer-trust-lens/0001): `shown` is the answer, or the answer without the concepts the
+  // owner's web of trust doesn't trust when the reader asks for that. Off, it is the answer itself.
+  const lens = useTrustLens(picture);
+  const shown = lens.shown;
   const zoom = ZOOM_STEPS[zoomIndex];
 
   const layout = useMemo(() => layoutGraphPicture({
-    pairs: picture.pairs,
-    relationships: picture.relationships,
-    joins: picture.joins,
+    pairs: shown.pairs,
+    relationships: shown.relationships,
+    joins: shown.joins,
     pressedTypes,
     selectedConcept,
     filterText,
@@ -105,7 +111,7 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = 
     scope,
     WORDS,
     fill,
-  }), [picture, pressedTypes, selectedConcept, filterText, cols, scope]);
+  }), [shown, pressedTypes, selectedConcept, filterText, cols, scope]);
 
   const handleSelectConcept = useCallback((conceptKey) => {
     setSelectedConcept((prev) => {
@@ -174,6 +180,22 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = 
     setSelectedOwnConcept(null);
   }, [layout.lines, scope, openPreview, closePreview]);
 
+  // "Only trusted" can hide what is selected: turning it on drops a selection it would hide, and its preview, and any
+  // selected line, since the lines change with it (review of explorer-trust-lens/1).
+  const lensToggleOnly = lens.toggleOnly;
+  const handleToggleOnly = useCallback(() => {
+    if (!lens.only) {
+      const goes = (k) => Boolean(k) && lens.verdicts.byKey[k] === 'untrusted';
+      if (goes(selectedConcept) || goes(selectedOwnConcept) || selectedLineId) {
+        setSelectedConcept(null);
+        setSelectedOwnConcept(null);
+        setSelectedLineId(null);
+        closePreview();
+      }
+    }
+    lensToggleOnly();
+  }, [lens.only, lens.verdicts, lensToggleOnly, selectedConcept, selectedOwnConcept, selectedLineId, closePreview]);
+
   const handleToggleType = useCallback((type) => {
     setPressedTypes((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]));
   }, []);
@@ -188,10 +210,10 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = 
   }, []);
 
   const fit = useMemo(() => layoutFitAll({
-    pairs: picture.pairs,
+    pairs: shown.pairs,
     selectedConcept,
     filterText,
-  }), [picture.pairs, selectedConcept, filterText]);
+  }), [shown.pairs, selectedConcept, filterText]);
 
   let cardState = 'ready';
   if (read.state === READING) cardState = 'reading';
@@ -200,7 +222,7 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = 
 
   const tableName = WORDS.X172[0];
   const regionLabel = fill(WORDS.L8, { name: graphName });
-  const plotLabel = fill(WORDS.L11, { n: picture.pairs.length.toLocaleString('en-US'), name: graphName });
+  const plotLabel = fill(WORDS.L11, { n: shown.pairs.length.toLocaleString('en-US'), name: graphName });
 
   return (
     <PictureCard
@@ -235,6 +257,7 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = 
         />
       )}
     >
+      {cardState === 'ready' && <TrustLensBar lens={{ ...lens, toggleOnly: handleToggleOnly }} />}
       {mode === 'reading' ? (
         <PictureCanvas
           regionLabel={regionLabel}
@@ -247,6 +270,7 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = 
           onSelectOwnConcept={handleSelectOwnConcept}
           onSelectLine={handleSelectLine}
           onZoomStep={handleZoomStep}
+          trust={lens.ready ? lens.verdicts.byKey : null}
         />
       ) : (
         <FitAllPlot
@@ -255,6 +279,7 @@ function GraphPictureInner({ scope, graphName, cols, tablePath, read, choices = 
           fit={fit}
           zoom={zoom}
           onZoomStep={handleZoomStep}
+          trust={lens.ready ? lens.verdicts.byKey : null}
         />
       )}
     </PictureCard>

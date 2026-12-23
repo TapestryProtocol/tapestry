@@ -14,9 +14,8 @@ const files = require('./files');
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 const DEFAULT_TIMEOUT_S = 300;
-const CONNECT_REFUSED_CODES = new Set([
-  'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'EADDRNOTAVAIL',
-]);
+const PRE_SEND_SYSCALLS = new Set(['connect', 'getaddrinfo']);
+const ALWAYS_PRE_SEND_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EADDRNOTAVAIL']);
 
 function extractErrorCode(err) {
   const seen = new Set();
@@ -32,6 +31,26 @@ function extractErrorCode(err) {
     }
   }
   return null;
+}
+
+/**
+ * True only when the failure clearly occurred during TCP connect or DNS name lookup before any request bytes left.
+ * Errors on an already-open socket (e.g. `read`/`write` `EHOSTUNREACH`/`ENETUNREACH` or any error without a connect/DNS
+ * syscall unless its code can only originate before send) return false so callers treat the write outcome as unknown.
+ */
+function isPreSendConnectError(err, seen = new Set()) {
+  if (!err || typeof err !== 'object' || seen.has(err)) return false;
+  seen.add(err);
+  if (Array.isArray(err.errors) && err.errors.length > 0) {
+    return err.errors.every((sub) => isPreSendConnectError(sub, seen));
+  }
+  if (typeof err.syscall === 'string' && err.syscall) {
+    return PRE_SEND_SYSCALLS.has(err.syscall);
+  }
+  if (err.cause && typeof err.cause === 'object') {
+    return isPreSendConnectError(err.cause, seen);
+  }
+  return typeof err.code === 'string' && ALWAYS_PRE_SEND_CODES.has(err.code);
 }
 
 function withTransport(err, transport) {
@@ -96,8 +115,10 @@ async function send(origin, method, route, { cookie, body, timeout, version }) {
   const what = `${method} ${route.split('?')[0]}`;
   let res;
   let text;
+  let responseReceived = false;
   try {
     res = await fetch(`${origin}${route}`, { method, headers, body: payload, redirect: 'manual', signal: AbortSignal.timeout(timeout) });
+    responseReceived = true;
     text = await res.text();
   } catch (e) {
     if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) {
@@ -108,7 +129,7 @@ async function send(origin, method, route, { cookie, body, timeout, version }) {
     }
     const code = extractErrorCode(e);
     const cause = e && e.cause ? (e.cause.code || e.cause.message) : (e && e.message);
-    const requestSent = !(code && CONNECT_REFUSED_CODES.has(code));
+    const requestSent = responseReceived || !isPreSendConnectError(e);
     throw withTransport(
       new Failed(`Couldn't reach ${origin}: ${cause || e}.`),
       { kind: requestSent ? 'network-error' : 'connect-failed', requestSent, ...(code ? { code } : {}) },

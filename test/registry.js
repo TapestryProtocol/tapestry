@@ -789,6 +789,16 @@ const suites = [
   { file: 'tapestry-explorer-concept-pictures.test.js' },
   { file: 'concept-graphical-view-lib.test.js' },
   { file: 'concept-graphical-view.test.js' },
+  // concept-health-audit #1 (ADR concept-health-audit/0001): a concept's tab "Health Audit". Its words and pure module
+  // explorerConceptHealth.js, and ConceptHealthAudit rendered in Node via test/helpers/jsxRender.js. The read graph
+  // check-concept has its own suite under test/operations/graph/. Stack-free.
+  { file: 'concept-health-audit-lib.test.js' },
+  { file: 'concept-health-audit.test.js' },
+  // node-reduction-verdict #3 (ADR node-reduction-verdict/0003): a word's tab "Graphical View". Its pure module
+  // (explorerWordAtoms.js, the words AT1 to AT11 and the address), and the tab rendered in Node. The read graph
+  // describe-atoms has its own suite under test/operations/graph/.
+  { file: 'word-atoms-lib.test.js' },
+  { file: 'word-atoms.test.js' },
   // tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001): the picture "Concept
   // headers only". Its pure module (explorerHeadersPicture.js, the new words and address), and the picture through the
   // whole ExplorerPage, rendered in Node. The read graph concept-integration has its own suite under test/operations/graph/.
@@ -803,6 +813,10 @@ const suites = [
   // tapestry-explorer-search-tapestries #2 (ADR tapestry-explorer-search-tapestries/0004): the graph picker.
   { file: 'tapestry-explorer-graph-picker-lib.test.js' },
   { file: 'tapestry-explorer-graph-picker.test.js' },
+  // explorer-trust-lens #1 (ADR explorer-trust-lens/0001): the trust lens on the graph picture. Its pure module, and the
+  // lens through GraphPicture, rendered in Node.
+  { file: 'explorer-trust-lens-lib.test.js' },
+  { file: 'explorer-trust-lens.test.js' },
   // tapestry-explorer-search-tapestries #4 (ADR tapestry-explorer-search-tapestries/0005): a tapestry as the graph in view.
   { file: 'tapestry-explorer-tapestry-lib.test.js' },
   { file: 'tapestry-explorer-tapestry.test.js' },

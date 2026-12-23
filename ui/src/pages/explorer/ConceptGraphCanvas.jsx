@@ -14,6 +14,10 @@ import { fitView, groundOf, labelOf, linePoints, openingView, seenWidth, sizeOf 
  * It opens as openingView says, and again when the layout or the box changes, until the reader moves the view or selects
  * something.
  *
+ * A word's tab "Graphical View" draws with it too (ADR node-reduction-verdict/0003 Decision 4). A node or a line of a
+ * proposed Atom is dashed, `words.note(node)`, when there is one, gives the line under a name, and an empty place can't be
+ * pressed.
+ *
  *   view   { zoom, x, y }: x and y are the point of the layout at the box's top left corner
  *   onControls  takes { zoom(by), fit() }, what the page's controls call, and null when the drawing goes
  */
@@ -42,8 +46,8 @@ function headOf(points) {
   return pathOf([[x2, y2], [bx - uy * half, by + ux * half], [bx + uy * half, by - ux * half]]).concat(' Z');
 }
 
-const Line = memo(function Line({ id, type, d, head, crossing, lit, dim, onSelect }) {
-  const cls = ['explorer-whole-line', crossing && 'is-crossing', lit && 'is-lit', dim && 'is-dim'].filter(Boolean).join(' ');
+const Line = memo(function Line({ id, type, d, head, crossing, proposed, lit, dim, onSelect }) {
+  const cls = ['explorer-whole-line', crossing && 'is-crossing', proposed && 'is-proposed', lit && 'is-lit', dim && 'is-dim'].filter(Boolean).join(' ');
   return (
     <g className={cls} data-type={type}>
       <path className="explorer-whole-stroke" d={d} />
@@ -53,21 +57,22 @@ const Line = memo(function Line({ id, type, d, head, crossing, lit, dim, onSelec
   );
 });
 
-const Node = memo(function Node({ node, x, y, label, name, pressed, near, drag, onSelect }) {
+const Node = memo(function Node({ node, x, y, label, note, name, pressed, near, drag, onSelect }) {
   const { w, h } = sizeOf(node.kind);
   const l = labelOf(node.kind);
   const wide = Math.max(w, l.w);
   const top = l.above ? y - h / 2 - l.gap - l.h : y - h / 2;
   const style = { left: `${x - wide / 2}px`, top: `${top}px`, width: `${wide}px`, gap: `${l.gap}px` };
   const shape = <span className="explorer-whole-shape" data-shape-of={node.kind} style={{ width: `${w}px`, height: `${h}px` }} />;
-  const words = <span className="explorer-whole-name" style={{ height: `${l.h}px` }}><span>{breaking(label)}</span></span>;
-  if (node.kind === 'empty') return <div className="explorer-whole-place" data-kind="empty" style={style}>{shape}{words}</div>;
+  const words = <span className="explorer-whole-name" style={{ height: `${l.h}px` }}><span>{breaking(label)}</span>{note ? <span className="explorer-whole-under">{' '}{note}</span> : null}</span>;
+  if (node.kind === 'empty' || node.kind === 'place') return <div className="explorer-whole-place" data-kind={node.kind} style={style} title={node.kind === 'place' ? label : undefined}>{shape}{words}</div>;
   return (
     <button
       type="button"
       className={near ? 'explorer-whole-node is-near' : 'explorer-whole-node'}
       data-kind={node.kind}
       data-other={node.other ? 'true' : undefined}
+      data-proposed={node.proposed ? 'true' : undefined}
       style={style}
       title={label}
       aria-label={name}
@@ -256,7 +261,7 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
             <svg aria-hidden="true" className="explorer-whole-lines" width="1" height="1">
               {[...lines.filter((e) => !lit.has(e.id)), ...lines.filter((e) => lit.has(e.id))].map((e) => {
                 const pts = linePoints(e, layout, places);
-                return <Line key={e.id} id={e.id} type={e.type} d={pathOf(pts)} head={headOf(pts)} crossing={e.crossing} lit={lit.has(e.id)} dim={anyLit && !lit.has(e.id)} onSelect={selectLine} />;
+                return <Line key={e.id} id={e.id} type={e.type} d={pathOf(pts)} head={headOf(pts)} crossing={e.crossing} proposed={e.proposed} lit={lit.has(e.id)} dim={anyLit && !lit.has(e.id)} onSelect={selectLine} />;
               })}
             </svg>
             {frameLabels.map((f) => (
@@ -269,7 +274,7 @@ export default function ConceptGraphCanvas({ regionLabel, graph, layout, places,
                 const { w, h } = sizeOf('more');
                 return <Link key={n.key} to={m.to} draggable={false} className="explorer-whole-more caption" aria-label={m.name} style={{ left: `${p.x - w / 2}px`, top: `${p.y - h / 2}px`, width: `${w}px`, height: `${h}px` }}>{m.text}</Link>;
               }
-              return <Node key={n.key} node={n} x={p.x} y={p.y} label={words.label(n)} name={words.name(n)} pressed={selected === n.key} near={near.has(n.key)} drag={drag} onSelect={select} />;
+              return <Node key={n.key} node={n} x={p.x} y={p.y} label={words.label(n)} note={words.note ? words.note(n) : null} name={words.name(n)} pressed={selected === n.key} near={near.has(n.key)} drag={drag} onSelect={select} />;
             })}
           </div>
         </div>

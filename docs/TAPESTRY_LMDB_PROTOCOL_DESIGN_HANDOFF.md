@@ -163,6 +163,7 @@ The first three are the core, to build now. The last is research. The owner agre
 - **That step is built** (2026-12-22, story [`node-reduction-verdict` #2](../engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.md), ADR [`node-reduction-verdict/0002`](../engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md)). The operation is `graph create-atoms`, and a word's "Node reduction" tab calls it, one word at a time.
   - It needs the concepts *atom* and *tapestry value* and the three relationship types (R3). Only david.tapestry.ninja has them, and any other instance refuses, naming what it lacks.
   - The word is left as it is. If it is edited later, its Atoms don't follow: the tab says where they differ (owner, 2026-12-22).
+  - A word's tab "Graphical View" draws them beside the property tree of one concept at a time, and draws the ones a word would get dashed (2026-12-23, story `node-reduction-verdict` #3, ADR `node-reduction-verdict/0003`). The read behind it is `graph describe-atoms`.
   - Nothing takes the Atoms out again, so a word that has them can't be deleted (owner, 2026-12-22: "We will refuse for now. In the future we will devise a method to reverse the process of reduction, but we don't do that yet.").
 - Why (deck, slide 3): "The purpose of placing a node or an entire concept graph into the reduced and normalized state is, for now, for research purposes." The question behind it is the Tapestry Graph Conjecture ([GRAPH_OPERATIONS_DESIGN_HANDOFF.md](GRAPH_OPERATIONS_DESIGN_HANDOFF.md), §9).
 

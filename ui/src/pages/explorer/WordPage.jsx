@@ -214,6 +214,10 @@ function NonWordShell({ nodeKey, data, onReadStatus }) {
   if (data.kind === 'change-entry' && location.pathname === relPath) {
     return <Navigate to={`${nodePath(nodeKey)}${location.search}`} replace />;
   }
+  // A node that is no word has no Atoms to draw (ADR node-reduction-verdict/0003 Decision 5).
+  if (location.pathname === nodePath(nodeKey, null, 'graphical')) {
+    return <Navigate to={`${nodePath(nodeKey)}${location.search}`} replace />;
+  }
   const title = (data.node && typeof data.node.name === 'string' && data.node.name !== '' ? data.node.name : null)
     || (typeof data.workedOutName === 'string' && data.workedOutName !== '' ? data.workedOutName : WORDS.X84);
   return (
@@ -221,7 +225,7 @@ function NonWordShell({ nodeKey, data, onReadStatus }) {
       <NonWordHead data={data} />
       {data.kind === 'change-entry'
         ? <Link to={advanced(nodeKey, null)} className="explorer-tab explorer-advanced-solo body-small">{WORDS.X126[2]}</Link>
-        : <WordTabs nodeKey={nodeKey} title={title} from={null} />}
+        : <WordTabs nodeKey={nodeKey} title={title} from={null} word={false} />}
       <Outlet context={{ nodeKey, nonWord: data, onReadStatus }} />
     </>
   );
