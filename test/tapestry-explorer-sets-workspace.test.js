@@ -101,6 +101,10 @@
  * Its Test Design amended WP5 to allow both. Who can drag, and who sees that form, is its own suite's
  * (test/tapestry-explorer-sets-workspace-drag.test.js, WD1 and WD2).
  *
+ * Story concept-sets-workspace #6 (a bug) lets a set tag grow with a name that wraps. Its Test Design amended WP11: the
+ * tag's box is at least 28 px high, with no fixed height. How it grows is its own suite's
+ * (test/tapestry-explorer-sets-workspace-long-names.test.js, WN).
+ *
  * EXPECTED at Test Design: every case fails at its first look for the workspace. The route `sets` still renders
  * SetsTable, so the bare Sets path shows today's table (CP4) and no switch, no tree card titled "Sets" and no list.
  * Each case first checks that the harness mounted the concept page with the Sets tab current, so a harness fault reads
@@ -2663,12 +2667,14 @@ test('WP11 (AC1, AC7; review round 1): ADR Decision 10\'s layout (360 px and the
         if (s.left !== 'var(--space-2)' || s.right !== 'var(--space-2)') wrong.push(`beside a control, the row's name takes --space-2 at its sides, so its words start 16 px in, as a table's do; got ${show(s)}`);
       }
     }
-    // The set tag: a 28 px box, a hairline edge, --radius-sm; a hairline line before the ×.
+    // The set tag: a box 28 px high for one line (story concept-sets-workspace #6: it grows with a name that wraps, so 28
+    // px is its least height, and it has no fixed one), a hairline edge, --radius-sm; a hairline line before the ×.
     const tagName = lrow && lrow.tags[0];
     const tagBox = tagName && (pathTo(tree(), tagName) || []).slice(-2, -1)[0];
     if (!tagBox || !classesOf(tagBox).length) wrong.push('a set tag is a box with a class, around its name');
     else {
-      if (!ruledFor(tagBox, css, ([prop, v]) => ['height', 'block-size'].includes(prop) && resolves(v, '28px', toks))) wrong.push(`a set tag's box is 28 px high (${classesOf(tagBox).join(' ')})`);
+      if (!ruledFor(tagBox, css, ([prop, v]) => ['min-height', 'min-block-size'].includes(prop) && resolves(v, '28px', toks))) wrong.push(`a set tag's box is at least 28 px high (${classesOf(tagBox).join(' ')})`);
+      if (ruledFor(tagBox, css, ([prop, v]) => ['height', 'block-size', 'max-height'].includes(prop) && !/^(auto|none|(min|max|fit)-content)$/.test(v))) wrong.push(`a set tag's box has no fixed height, so a name that wraps stays inside it (${classesOf(tagBox).join(' ')})`);
       if (!ruledFor(tagBox, css, ([prop, v]) => /^border(-width|-style|-color)?$/.test(prop) && v.includes('var(--border-hairline)'))) wrong.push('a set tag has a 1 px --border-hairline edge');
       if (!ruledFor(tagBox, css, ([prop, v]) => prop === 'border-radius' && v === 'var(--radius-sm)')) wrong.push('a set tag has the radius --radius-sm');
     }

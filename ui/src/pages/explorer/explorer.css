@@ -3801,38 +3801,51 @@
   margin-bottom: var(--space-3);
 }
 /* The set tag: a box 28 px high with a hairline edge and --radius-sm. Each control's target is 44 px high, reaching 8 px
-   above and below the box, so tags that wrap stand --space-4 apart; the × stands after a hairline line. */
+   above and below the box, so tags that wrap stand --space-4 apart; the × stands after a hairline line.
+   A tag is as wide as its name (story concept-sets-workspace #6), so where it doesn't fit it goes to the next line and
+   isn't squeezed. A name wider than its row, or than the bar of selected sets, wraps, and the box grows with it. */
 .explorer .explorer-set-tag {
   display: inline-flex;
   align-items: center;
-  height: 28px;
+  width: max-content;
+  max-width: 100%;
+  min-height: 28px;
   border: var(--line-1) solid var(--border-hairline);
   border-radius: var(--radius-sm);
 }
+/* The margin lets each 44 px target reach 8 px past the box above and below, over its edge. */
 .explorer .explorer-set-tag-name,
 .explorer .explorer-set-tag-x {
   display: inline-flex;
   align-items: center;
   min-height: var(--control-h);
-  margin: calc((28px - var(--control-h)) / 2) 0;
+  margin: calc((28px - var(--control-h)) / 2 - var(--line-1)) 0;
   border: none;
   background: none;
   color: var(--text-link);
   cursor: pointer;
 }
+/* The padding above and below, 12 px with 8 of them past the box, keeps every line of a name that wraps inside it. It is
+   what a 44 px target leaves round one 20 px line, in px as both are, so one line is 28 px at any font size. */
 .explorer .explorer-set-tag-name {
-  padding: 0 var(--space-2);
+  min-width: 0;
+  padding: calc((var(--control-h) - 20px) / 2) var(--space-2);
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 .explorer .explorer-set-tag-x {
+  flex: none;
+  align-self: stretch;
   min-width: var(--control-h);
   padding: 0;
 }
 .explorer .explorer-set-tag-x-mark {
   display: inline-flex;
   flex: 1;
+  align-self: stretch;
   align-items: center;
   justify-content: center;
-  height: calc(28px - 2 * var(--line-1));
+  margin: calc((var(--control-h) - 28px) / 2 + var(--line-1)) 0;
   border-left: var(--line-1) solid var(--border-hairline);
 }
 /* An element's row: at least 48 px, a table cell's padding beside controls (--space-0-5 and --space-2), a hairline
@@ -3850,12 +3863,25 @@
   padding: 0 var(--space-2);
   overflow-wrap: anywhere;
 }
+/* Its least width is its widest tag's, up to the row's: with less room than that beside the name, it goes under it. */
 .explorer .explorer-set-list-tags {
   display: inline-flex;
   flex: 1;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4) var(--space-2);
+  max-width: 100%;
+}
+/* The row's end: its change controls, then "Preview". With no room beside the tags it goes to the next line whole, still
+   at the right, and takes more lines if it must. It takes no position, so a chooser opens from the row. */
+.explorer .explorer-set-list-end {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+  max-width: 100%;
+  margin-left: auto;
 }
 .explorer .explorer-set-list-empty p {
   margin: 0 0 var(--space-2);
@@ -3892,11 +3918,13 @@
   color: var(--text-muted);
 }
 /* A row's change controls stand after its tags and before "Preview", --space-2 apart, each 44 px high (the chooser
-   button's own rule). The break is drawn only under 1024 px. */
+   button's own rule). "Move out of {set}…" can fill the row, and then each control takes a line, still at the right.
+   The break is drawn only under 1024 px. */
 .explorer .explorer-set-list-controls {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
 }
 .explorer .explorer-set-list-break {
@@ -3909,6 +3937,10 @@
 }
 .explorer .explorer-set-list-controls .explorer-chooser-wrap {
   position: static;
+}
+/* A set name with no space in it breaks inside the button, or the button would leave the row at the left. */
+.explorer .explorer-set-list-controls .explorer-chooser-button {
+  overflow-wrap: anywhere;
 }
 .explorer .explorer-set-list-controls .explorer-chooser {
   left: auto;
@@ -4015,8 +4047,12 @@
     flex-basis: 100%;
     height: 0;
   }
+  .explorer .explorer-set-list-break + .explorer-set-list-end,
   .explorer .explorer-set-list-controls {
     flex: 1 1 auto;
+  }
+  .explorer .explorer-set-list-controls {
+    justify-content: flex-start;
   }
   /* A row's two choosers keep their own width, on one line, over the change forms' full-width chooser above. */
   .explorer .explorer-set-list-controls .explorer-chooser-wrap {
