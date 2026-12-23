@@ -89,6 +89,6 @@ Handles take the instance's assistant key, resolved at runtime. The keys below a
 None. The new words on the tab come to the owner with the ADR.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
