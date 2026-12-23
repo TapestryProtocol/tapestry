@@ -37,7 +37,8 @@ import { useTrailLinks } from './useTrail';
  * the owner and an admin, "Create its Atoms…" (CH360). Pressed, it sends graph create-atoms' dry run and a card takes its
  * place: CH361, the dry run's three counts (CH362), CH363, then the filled "Create its Atoms" (CH364), which can't be
  * pressed before the counts are in or while the Atoms are made, and "Cancel" (CH27), as Esc. Created, or there already,
- * the tab reads again; only a creation shows the toast (CH365). A refusal or no answer shows CH366 over ChangeFailure's
+ * the tab reads again, and focus goes to the heading "Its Atoms" once that is in (Amendment 1); only a creation shows the
+ * toast (CH365). A refusal or no answer shows CH366 over ChangeFailure's
  * sentence or atomsRefusal's, with "Create its Atoms…" under it to ask again.
  */
 
@@ -69,14 +70,15 @@ function useReadiness(nodeKey, onReadStatus) {
 }
 
 /**
- * The card "Create its Atoms…" opens: { card, ask, create, close, titleRef, buttonRef }. `card` is null while closed, else
+ * The card "Create its Atoms…" opens: { card, ask, create, close, titleRef, buttonRef, headingRef }. `card` is null while closed, else
  * its `phase` with what that phase shows: counting, confirm and sending (the dry run's `counts`), or failed (the
  * `outcome`, the protected `concept`'s name, and `retry`, which sends the call that failed again). `known` are the
  * concepts the tab can name, `again` reads the tab again. useChange sends one call at a time, so a second press while a
  * closed card's dry run is out waits for that same answer. Focus goes to the card's title as it opens and to the panel's
- * as it fails, and back to the button as the card closes.
+ * as it fails, and back to the button as the card closes. Once the word has Atoms the button is gone, so focus goes to the
+ * section's heading as the next answer of the read comes in (`answer`).
  */
-function useCreateAtoms({ nodeKey, name, known, onReadStatus, again }) {
+function useCreateAtoms({ nodeKey, name, known, onReadStatus, again, answer: readiness }) {
   const { send } = useChange(CREATE);
   const { show } = useToast();
   const [card, setCard] = useState(null);
@@ -85,13 +87,21 @@ function useCreateAtoms({ nodeKey, name, known, onReadStatus, again }) {
   const press = useRef(0);
   const titleRef = useRef(null);
   const buttonRef = useRef(null);
+  const headingRef = useRef(null);
+  const toHeading = useRef(false);
   const phase = card ? card.phase : null;
   const last = useRef(null);
   useEffect(() => {
-    const target = phase === 'counting' || phase === 'failed' ? titleRef.current : phase === null && last.current !== null ? buttonRef.current : null;
+    const closed = phase === null && last.current !== null && !toHeading.current;
+    const target = phase === 'counting' || phase === 'failed' ? titleRef.current : closed ? buttonRef.current : null;
     last.current = phase;
     if (target) target.focus();
   }, [phase]);
+  useEffect(() => {
+    if (!readiness || !toHeading.current) return;
+    toHeading.current = false;
+    if (headingRef.current) headingRef.current.focus();
+  }, [readiness]);
 
   const close = () => { press.current += 1; setCard(null); };
   const settle = async (answer, retry) => {
@@ -100,6 +110,7 @@ function useCreateAtoms({ nodeKey, name, known, onReadStatus, again }) {
     if (outcome.kind === 'confirm') { setCard({ phase: 'confirm', counts: outcome.counts }); return; }
     if (outcome.kind === 'created' || outcome.kind === 'already') {
       if (outcome.kind === 'created') show({ template: WORDS.CH365, name });
+      toHeading.current = true;
       close();
       again();
       return;
@@ -121,13 +132,13 @@ function useCreateAtoms({ nodeKey, name, known, onReadStatus, again }) {
     setCard({ phase: 'sending', counts });
     settle(await send({ node: nodeKey }), () => create(counts));
   };
-  return { card, ask, create, close, titleRef, buttonRef };
+  return { card, ask, create, close, titleRef, buttonRef, headingRef };
 }
 
 /** "Its Atoms": the two results, or X297 with the button, the card or the panel (useCreateAtoms). */
 function Atoms({ atoms, name, may, making }) {
   const titleId = useId();
-  const { card, ask, create, close, titleRef, buttonRef } = making;
+  const { card, ask, create, close, titleRef, buttonRef, headingRef } = making;
   const failed = !!card && card.phase === 'failed';
   const ready = !!card && card.phase === 'confirm';
   const sending = !!card && card.phase === 'sending';
@@ -138,7 +149,7 @@ function Atoms({ atoms, name, may, making }) {
   };
   return (
     <>
-      <h2 className="h4"><Sentence of={atoms.heading} /></h2>
+      <h2 ref={headingRef} tabIndex={-1} className="h4"><Sentence of={atoms.heading} /></h2>
       {atoms.rows.length > 0
         ? <ol className="explorer-reduction-rows">{atoms.rows.map((row) => <Row key={row.id} row={row} />)}</ol>
         : <p className="body-small">{WORDS.X297}</p>}
@@ -252,7 +263,7 @@ function Checklist({ answer, name, may, making }) {
 export default function NodeReductionTab({ nodeKey, title, role = null, onReadStatus }) {
   const read = useReadiness(nodeKey, onReadStatus);
   const known = read.value ? read.value.schemas.map((s) => s.concept) : [];
-  const making = useCreateAtoms({ nodeKey, name: title, known, onReadStatus, again: read.again });
+  const making = useCreateAtoms({ nodeKey, name: title, known, onReadStatus, again: read.again, answer: read.value });
   const sending = !!making.card && making.card.phase === 'sending';
   if (read.state === GONE) return <NoNode tapestryKey={nodeKey} heading={false} />;
   if (read.state === FAILED) return <FailurePanel title={fill(WORDS.X43, { name: FILLS.thisNode })} onTryAgain={read.again} />;

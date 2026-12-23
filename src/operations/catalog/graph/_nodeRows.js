@@ -159,7 +159,7 @@ const ROW = {
     name: { ...R.NODE.properties.name, description: 'Its name: its tapestryValue, else its name property; null when it has neither, and for a person node, whatever it holds' },
     labels: { type: 'array', items: { type: 'string' }, description: 'Every label it carries, TapestryNode included, A to Z without case, then as written' },
     kind: { type: 'string', enum: KINDS, description: 'tag-node, change-entry, person-node, placeholder, word, atom, tapestry-value or outside: the first that fits' },
-    workedOutName: { type: 'string', nullable: true, description: 'The name the Explorer works out for a tag node, a change entry, a person node or a placeholder with no name of its own; null when its parts are missing, and for a word or an outside row' },
+    workedOutName: { type: 'string', nullable: true, description: 'The name the Explorer works out for a tag node, a change entry, a person node or a placeholder with no name of its own, and the key of a value node with none, which is the value; null when its parts are missing, and for any other word, Atom or outside row' },
     concepts: { type: 'array', items: REF, description: "A word's concepts, most specific first, the concept word included; empty for any other row" },
     description: { type: 'string', nullable: true, description: "Its description tag, else a concept header's description; null when it has none" },
   },

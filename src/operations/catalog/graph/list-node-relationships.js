@@ -207,7 +207,7 @@ async function classifyNeighbors(read, rows, T) {
 const KINDS = [
   'concept-header', 'superset', 'json-schema', 'primary-property', 'set-of-properties',
   'property-tree-graph', 'concept-graph', 'core-nodes-graph', 'set', 'property', 'tapestry', 'word',
-  'placeholder', 'person-node', 'outside', 'tag-node',
+  'placeholder', 'person-node', 'atom', 'tapestry-value', 'outside', 'tag-node',
 ];
 
 const NEIGHBOR = {
@@ -252,7 +252,7 @@ module.exports = {
   summary: "A node's incoming and outgoing relationships apart from HAS_TAG and AUTHORS, paged per direction with neighbor classification",
   description: [
     'Reads outgoing and incoming relationships for one node (`node`, its tapestryKey) from a point of view (`pov`), excluding `HAS_TAG` and `AUTHORS` edges from the tables while counting distinct `HAS_TAG` tag nodes (`tagCount`) and incoming `AUTHORS` presence (`hasAuthor`). Self-loops appear once under `out` only.',
-    'Returns combined type totals (`types`) and independently server-paged `out` and `in` buckets ordered deterministically by relationship type, shown name (own name, worked-out `W7` name, unnamed), `tapestryKey`, and `elementId`. Only the neighbors on the returned pages (at most `2 * limit`) are classified into one of sixteen Explorer `kind` values with `isWord`.',
+    'Returns combined type totals (`types`) and independently server-paged `out` and `in` buckets ordered deterministically by relationship type, shown name (own name, worked-out `W7` name, unnamed), `tapestryKey`, and `elementId`. Only the neighbors on the returned pages (at most `2 * limit`) are classified, each with `isWord` and its `kind` in the Explorer: for a word, the part of a concept it is, tapestry or word; for any other node placeholder, person-node, `atom`, `tapestry-value`, outside or tag-node.',
   ].join('\n\n'),
   inputs: {
     node: keyInput("The node's tapestryKey: list incoming and outgoing relationships apart from HAS_TAG and AUTHORS"),

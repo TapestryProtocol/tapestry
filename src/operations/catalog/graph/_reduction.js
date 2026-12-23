@@ -15,8 +15,8 @@
  *                              the nodes it is a property of
  *     fieldsUnder(ids)         the fields under those nodes: { fields, others, unreadable, tooLarge }. fields is a Map
  *                              from a field's name to { type, tapestryKey, fields, others }, tapestryKey its property
- *                              node's, and empty below a list; others are the
- *                              further nodes that name a field already taken, { name, type }; unreadable is a Set of
+ *                              node's, and empty below a list; others are the further nodes that name a field already
+ *                              taken, { name, type, tapestryKey }; unreadable is a Set of
  *                              the ids of the property nodes that can't say which field they stand for. tooLarge is
  *                              true when they stand in over MAX_PROPERTIES places, and the rest then says nothing
  *   treeRow(joined)            "It has a property tree", from the primary properties joined to one JSON Schema node
@@ -115,7 +115,7 @@ function forestOf(rows, storedOf) {
           if (places > MAX_PROPERTIES) break;
           const field = fieldOf(storedOf(n.tapestryKey));
           if (!field) unreadable.add(n.id);
-          else if (fields.has(field.name)) others.push(field);
+          else if (fields.has(field.name)) others.push({ ...field, tapestryKey: n.tapestryKey });
           // What is under a list stands for its items' fields (Amendment 2, point 3).
           else fields.set(field.name, { type: field.type, tapestryKey: n.tapestryKey, ...(isList(field.type) ? NOTHING : at([n.id], [...path, n.id], level + 1)) });
         }
@@ -246,6 +246,14 @@ function dataRows(json, treesOf, taken = new Set()) {
     else if (typeof value === 'string' && Buffer.byteLength(value, 'utf8') > MAX_KEY_BYTES) long.push(path);
   }
 
+  // Each node some field of the word may go by, and those fields: `first` when it is the one its Atom would point to.
+  const nodesOf = new Map();
+  const goesBy = (field, key, first) => {
+    const n = nodesOf.get(key) || { fields: new Set(), first: false };
+    n.fields.add(field);
+    n.first = n.first || first;
+    nodesOf.set(key, n);
+  };
   /** The fields of `value` that no tree has a node for, each once: what an unplaced object holds isn't named. */
   const unplaced = (section, value, trees) => {
     const out = [];
@@ -255,8 +263,12 @@ function dataRows(json, treesOf, taken = new Set()) {
       if (!isObject(held)) continue;
       for (const [k, v] of Object.entries(held)) {
         const its = nodes.map((n) => n.fields.get(k)).filter(Boolean);
-        if (its.length) todo.push({ value: v, nodes: its, at: `${at}.${k}` });
-        else out.push(`${at}.${k}`);
+        const path = `${at}.${k}`;
+        if (!its.length) { out.push(path); continue; }
+        const field = { path };
+        its.forEach((n, i) => goesBy(field, n.tapestryKey, i === 0));
+        for (const n of nodes) for (const other of n.others) if (other.name === k) goesBy(field, other.tapestryKey, false);
+        todo.push({ value: v, nodes: its, at: path });
       }
     }
     return out;
@@ -277,11 +289,15 @@ function dataRows(json, treesOf, taken = new Set()) {
     if (!unread.length && !large) for (const f of fields) missing.push(f);
   }
 
+  // Two fields that go by one node: the Atom of one couldn't say which it holds (ADR node-reduction-verdict/0002 Amendment
+  // 1, point 2).
+  const shared = [...new Set([...nodesOf.values()].filter((n) => n.first && n.fields.size > 1).flatMap((n) => [...n.fields]))].map((f) => f.path);
+
   const naming = (fields, cause) => (fields.length ? { outcome: 'fails', cause, fields: fields.sort(byCode) } : { outcome: 'passes', cause: null, fields: [] });
   return {
     propertyNodes: !missing.length && (unreadable.size || tooLarge)
       ? { outcome: 'unchecked', cause: unreadable.size ? 'unreadable' : 'too-large', fields: [], unreadable: unreadable.size }
-      : { ...naming(missing, 'no-node'), unreadable: 0 },
+      : { ...(missing.length ? naming(missing, 'no-node') : naming(shared, 'shared')), unreadable: 0 },
     noLists: naming(lists, 'lists'),
     keyLengths: naming(long, 'too-long'),
     textValues: {

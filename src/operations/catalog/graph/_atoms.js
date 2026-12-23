@@ -13,7 +13,7 @@
  *   atomsOf(read, key)             the Atoms under a word, each once, walked a level at a time
  *   planOf(own, treesOf)           the Atoms a word's own data asks for: [{ at, up, property, value }]
  *   make(tx, key, rows, places)    makes them → { changes, values: { made, shared } }
- *   readAtoms(read, atoms, storedOf, own)  what they say: { places, unplaced }, each place { at, value }
+ *   readAtoms(read, atoms, storedOf, own, concepts)  what they say: { places, unplaced }, each place { at, value }
  *   matchOf(own, read)             whether that is the word's own data: { outcome, cause, unplaced, differences }
  *   rebuilt(json, read)            the JSON it gives, with what the graph rebuilds put back from the word's own
  *   HAS_ATOMS, atomized(read, keys), sayAtoms(label)  the refusal of the four deletes, which of `keys` have Atoms, and
@@ -88,11 +88,12 @@ const ABOVE = (T) => `UNWIND $keys AS k
      RETURN k AS key, collect(DISTINCT up.tapestryKey) AS ups, collect(DISTINCT h.tapestryKey) AS headers`;
 
 /**
- * Every place a property node stands for, as the names from its section down: [[section, name, …]]. Where nodes sit under
+ * Every place a property node stands for, as the names from its section down: [[section, name, …]]. Those that `concepts`,
+ * the keys of the word's own, give it, when they give any; else those of whichever concept. Where nodes sit under
  * several others, the ways up multiply, so it follows MAX_PROPERTIES steps from one node and no more, as fieldsUnder does
  * down.
  */
-async function placesOf(read, keys, storedOf) {
+async function placesOf(read, keys, storedOf, concepts) {
   const T = K.rel();
   const above = new Map();
   let level = [...new Set(keys)];
@@ -104,50 +105,72 @@ async function placesOf(read, keys, storedOf) {
   const headers = [...new Set([...above.values()].flatMap((x) => x.headers))];
   const sectionOf = new Map((headers.length ? await K.headersByKey(read, headers) : []).map((h) => [h.key, h.oKey]));
   return (key) => {
-    const out = [];
+    const mine = [];
+    const others = [];
     const todo = [{ key, names: [], met: [] }];
     for (let steps = 0; todo.length && steps < MAX_PROPERTIES; steps++) {
       const { key: at, names, met } = todo.pop();
       const its = above.get(at);
       if (!its || met.includes(at) || met.length > MAX_DEPTH) continue;
-      if (names.length) for (const h of its.headers) if (sectionOf.get(h)) out.push([sectionOf.get(h), ...names]);
+      if (names.length) for (const h of its.headers) if (sectionOf.get(h)) (concepts.includes(h) ? mine : others).push([sectionOf.get(h), ...names]);
       const field = fieldOf(storedOf(at));
       if (field) for (const up of its.ups) todo.push({ key: up, names: [field.name, ...names], met: [...met, at] });
     }
-    return { at: out.sort((a, b) => byCode(idOf(a), idOf(b))), ups: (above.get(key) || { ups: [] }).ups };
+    return (mine.length ? mine : others).sort((a, b) => byCode(idOf(a), idOf(b)));
   };
 }
 
 /**
- * What a word's Atoms say. An Atom says its place when its property node reaches a primary property and sits under the
- * property node of the Atom above it. Where that gives several places, as when two concepts have one key, a place the
- * word's own data has goes first.
+ * A place for each of several Atoms under one node, no two at the same: `cans` lists where each may stand. As many as can
+ * be get one, so an Atom that has a choice leaves a place to one that has none.
  */
-async function readAtoms(read, atoms, storedOf, own) {
-  const place = await placesOf(read, atoms.flatMap((a) => a.properties), storedOf);
+function settle(cans) {
+  const held = new Map();
+  const give = (i, asked) => cans[i].some((at) => {
+    const id = idOf(at);
+    if (asked.has(id)) return false;
+    asked.add(id);
+    if (held.has(id) && !give(held.get(id).i, asked)) return false;
+    held.set(id, { i, at });
+    return true;
+  });
+  cans.forEach((_, i) => give(i, new Set()));
+  const out = cans.map(() => null);
+  for (const { i, at } of held.values()) out[i] = at;
+  return out;
+}
+
+/**
+ * What a word's Atoms say. An Atom's place is directly inside what it hangs from: a section, for the word, or the place of
+ * the Atom above it (Amendment 1, point 1). Its property node must stand for a field there. Where a node stands for
+ * fields of several sections, the places the word's own data has go first.
+ */
+async function readAtoms(read, atoms, storedOf, own, concepts) {
+  const place = await placesOf(read, atoms.flatMap((a) => a.properties), storedOf, concepts);
   const has = new Set((own ? fieldsOf(own) : []).map((f) => idOf(f.at)));
-  const placed = new Map();
-  const taken = new Set();
+  const under = new Map();
+  for (const a of atoms) under.set(a.up, [...(under.get(a.up) || []), a]);
   const places = [];
-  let unplaced = 0;
-  for (const a of atoms) {
-    const up = a.up === null ? null : placed.get(a.up);
-    const can = [];
-    for (const p of a.up === null || up ? a.properties : []) {
-      const its = place(p);
-      if (up && !its.ups.includes(up.property)) continue;
-      for (const at of its.at) if (!up || idOf(at.slice(0, -1)) === idOf(up.at)) can.push({ at, property: p });
-    }
-    const free = can.filter((c) => !taken.has(idOf(c.at)));
-    const mine = free.find((c) => has.has(idOf(c.at))) || free[0];
-    if (!mine) { unplaced += 1; continue; }
-    taken.add(idOf(mine.at));
-    const row = { ...mine, value: a.values.length ? a.values[0] : null, object: false };
-    placed.set(a.key, row);
-    if (up) up.object = true;
-    places.push(row);
+  const todo = [{ key: null, up: null }];
+  while (todo.length) {
+    const { key, up } = todo.pop();
+    const mine = under.get(key) || [];
+    const isIn = (at) => (up ? idOf(at.slice(0, -1)) === idOf(up.at) : at.length === 2);
+    const cans = mine.map((a) => a.properties.flatMap(place).filter(isIn));
+    const its = settle(cans.map((c) => c.filter((at) => has.has(idOf(at)))));
+    // An Atom left over says a field the word doesn't have, when it says one.
+    const taken = new Set(its.filter(Boolean).map(idOf));
+    const rest = settle(cans.map((c, i) => (its[i] ? [] : c.filter((at) => !taken.has(idOf(at))))));
+    mine.forEach((a, i) => {
+      const at = its[i] || rest[i];
+      if (!at) return;
+      const row = { at, value: a.values.length ? a.values[0] : null, object: false };
+      if (up) up.object = true;
+      places.push(row);
+      todo.push({ key: a.key, up: row });
+    });
   }
-  return { places: places.map(({ at, value, object }) => ({ at, value, object })), unplaced };
+  return { places, unplaced: atoms.length - places.length };
 }
 
 /** The fields of a word's own data, each at its place: an object, then those in it. A section that holds none is one. */
@@ -188,7 +211,6 @@ function rebuilt(json, { places }) {
       if (!Object.prototype.hasOwnProperty.call(here, k)) Object.defineProperty(here, k, { value: {}, enumerable: true, configurable: true, writable: true });
       here = here[k];
     }
-    if (!isObject(here)) continue;
     Object.defineProperty(here, at[at.length - 1], { value: object ? {} : value, enumerable: true, configurable: true, writable: true });
   }
   return putBack(out, json);
@@ -251,7 +273,10 @@ async function make(tx, key, rows, { atom, value }) {
       const { counters } = await tx.run(MAKE_VALUE, { value: row.value });
       const isNew = counters.nodesCreated === 1;
       values[isNew ? 'made' : 'shared'] += 1;
-      if (!(await M.waysIn(read, { anchor: value.superset, node: row.value })).length) await tx.run(JOIN_VALUE(T), { superset: value.superset, value: row.value });
+      if (!(await M.waysIn(read, { anchor: value.superset, node: row.value })).length) {
+        const joined = await tx.run(JOIN_VALUE(T), { superset: value.superset, value: row.value });
+        if (joined.counters.relationshipsCreated !== 1) throw new Error(`the value of ${row.at.join('.')} wasn't made an element of tapestry value: its superset went missing`);
+      }
       changes.push(isNew ? { change: 'value-node-created', node: row.value } : { change: 'value-node-shared', node: row.value });
     }
     await tx.run(HAS_VALUE, { atom: made, value: row.value });

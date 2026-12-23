@@ -60,8 +60,8 @@ function nonWordMeta(data, WORDS) {
 
 /**
  * The value of a value node that is no word, which stands as its name, or null for any other node (ADR
- * node-reduction-verdict/0002 Decision 8). A read that gives the node's kind says which it is. One that gives none, such
- * as list-elements, tells by the node: it has no name and no address, and its key is no UUID.
+ * node-reduction-verdict/0002 Decision 8). A read that gives the node's kind says which it is. One that gives none
+ * tells by the node: it has no name and no address, and its key is no UUID.
  */
 function valueText(node) {
   const key = text(node && node.tapestryKey);

@@ -54,7 +54,7 @@ const FIRST = 20;
 const DELETIONS = new Set(['node-deleted', 'concept-deleted']);
 // misfit-tolerated: a finding a write let through with tolerate, which writes nothing of its own, and the write's own
 // change is judged. value-node-shared: an Atom was pointed to a node that was there, which gains a label and a
-// membership in tapestry value, neither of which seed-firmware compares (ADR node-reduction-verdict/0002 Decision 3).
+// membership in tapestry value, neither of which seed-firmware compares (ADR node-reduction-verdict/0002 Decision 2).
 const NOTHING = new Set(['misfit-tolerated', 'value-node-shared']);
 // The one kind that names the node it changes outside node and nodes: graph update-concept's header, as `concept`.
 const HEADER = 'concept-updated';

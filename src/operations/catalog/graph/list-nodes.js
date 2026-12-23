@@ -93,7 +93,10 @@ function formOf(i, slots, params) {
 /** A change entry's date as the words file writes one, from its ISO `at` by position: 8 Dec 2026, 20:14 UTC. */
 const DATE = "toString(toInteger(substring(n.at, 8, 2))) + ' ' + $months[substring(n.at, 5, 2)] + ' ' + substring(n.at, 0, 4) + ', ' + substring(n.at, 11, 5) + ' UTC'";
 
-/** The worked-out name of Decision 3's table and Amendment 1, as a CASE over `kind`, `name`, `owner` and `named`. */
+/**
+ * The worked-out name of Decision 3's table and Amendment 1, as a CASE over `kind`, `name`, `owner` and `named`; a value
+ * node's is its key, which is the value (ADR node-reduction-verdict/0002 Amendment 1, point 7).
+ */
 function workedOf(params) {
   const json = formOf(0, { name: 'owner' }, params);
   const tag = formOf(1, { type: 'n.type', name: 'owner' }, params);
@@ -108,6 +111,7 @@ function workedOf(params) {
        WHEN kind = 'person-node' AND valueType(n.pubkey) STARTS WITH 'STRING'
          THEN CASE WHEN size(n.pubkey) >= 8 THEN ${person} END
        WHEN kind = 'placeholder' AND named IS NOT NULL THEN ${placeholder}
+       WHEN kind IS NULL AND n:TapestryValue THEN n.tapestryKey
      END`;
 }
 
@@ -197,8 +201,8 @@ module.exports = {
   summary: 'Every node of the graph, a page at a time, filtered by label and by name, sorted by name or by labels, each with its kind, its labels, its worked-out name and its concepts; one call works through at most 50,000 nodes',
   description: [
     "Every node of the graph: each node labelled TapestryNode whose tapestryKey is text other than '' and the placeholder {}, once, whoever wrote it, whatever its labels. A node with no key can't be opened, so it is no row. With `labels` (up to 20), only the nodes that carry any of them. Read from a point of view: the owner's by default, or `pov=everyone`, which counts every author's nodes. From the owner's, a node counts when it has no author, when its author is the instance's assistant or its owner, or when the owner's web of trust scores its author above the verified cutoff; a person node's author is its own pubkey.",
-    "`nodes` holds the page, each as { tapestryKey, name, address, author, own, labels, kind, workedOutName, concepts, description }. `labels` lists every label it carries, TapestryNode included, A to Z without case, then as written. `kind` is the first that fits: tag-node (labelled NostrEventTag), change-entry (GraphChange), person-node (NostrUser), placeholder (rules check-brain's R1 test: no created_at, and labelled NostrEvent, or holding an address and no label but TapestryNode), word (some concept's class thread reaches it, the concept word's included) or outside (no concept's reaches it). A person node's `name` is null, whatever it holds.",
-    "`workedOutName` is the name the Explorer shows for a node with no name of its own, in the Explorer's words: for a tag node, its type (json for a json tag) and the name of the node that points to it through HAS_TAG; for a change entry, its operation and its date (the day, the month's first three letters, the year, then the hour and minute in UTC); for a person node, the first 8 characters of its pubkey, whatever name it holds; for a placeholder, the name of a node that points to it through REFERENCES. With two such nodes, the name first by code point is taken. It is null when its parts are missing, and for every word and outside row. `concepts` lists a word's concepts as { tapestryKey, name }, most specific first, as graph list-validation-nodes orders them, the concept word included; it is empty for any other row. `wordKey` is the concept word's tapestryKey, null when the graph has none. `description` is the node's description tag, else, for a concept header, its description as graph list-concepts reads it; null when it has none or an empty one.",
+    "`nodes` holds the page, each as { tapestryKey, name, address, author, own, labels, kind, workedOutName, concepts, description }. `labels` lists every label it carries, TapestryNode included, A to Z without case, then as written. `kind` is the first that fits: tag-node (labelled NostrEventTag), change-entry (GraphChange), person-node (NostrUser), placeholder (rules check-brain's R1 test: no created_at, and labelled NostrEvent, or holding an address and no label but TapestryNode), word (some concept's class thread reaches it, the concept word's included), `atom` or `tapestry-value` (no other concept's thread reaches it than those two concepts' own, and graph create-atoms gave it the label Atom or TapestryValue) or outside (none of these). A person node's `name` is null, whatever it holds.",
+    "`workedOutName` is the name the Explorer shows for a node with no name of its own, in the Explorer's words: for a tag node, its type (json for a json tag) and the name of the node that points to it through HAS_TAG; for a change entry, its operation and its date (the day, the month's first three letters, the year, then the hour and minute in UTC); for a person node, the first 8 characters of its pubkey, whatever name it holds; for a placeholder, the name of a node that points to it through REFERENCES; for a node labelled TapestryValue, its tapestryKey, which is the value. With two such nodes, the name first by code point is taken. It is null when its parts are missing, and for every other word, Atom and outside row. `concepts` lists a word's concepts as { tapestryKey, name }, most specific first, as graph list-validation-nodes orders them, the concept word included; it is empty for any other row. `wordKey` is the concept word's tapestryKey, null when the graph has none. `description` is the node's description tag, else, for a concept header, its description as graph list-concepts reads it; null when it has none or an empty one.",
     "A row's shown name is its name, else its workedOutName. `filter` keeps the rows whose shown name holds it, without case; a row with neither name matches only an empty filter. `total` counts the rows that carry an asked label, before the filter; `matched` those the filter keeps. By name (`sort=name`, the default): rows with a name of their own first, then rows with only a worked-out name, then rows with neither, in either direction. Inside a group, by the shown name without case, then as written; a change entry by its operation, then by its time, oldest first; the last tie by tapestryKey. `dir=desc` reverses the order inside each group, not the groups. By labels (`sort=labels`): by the labels other than TapestryNode, joined with a space, without case, then as written; `dir=desc` reverses that, and rows that tie keep the name order, A to Z.",
     "`words=false` leaves out every row of the kind word, from `total`, `matched` and the page alike, before the filter, and changes nothing else: the order, the filter, the labels, the point of view and the bound are as before. `words` is true by default, which lists every row. `graph list-words` lists the words themselves.",
     "Paged by `offset` and `limit`, with no cursor, so any page opens in one call. A node added, removed or renamed between two calls shifts the rows after it, so a row can show on two pages or on none. An offset at or past `matched` answers the last page, and the answer's `offset` says which; with nothing matched it is 0.",
@@ -300,7 +304,7 @@ module.exports = {
         ...R.nodeOf(r, pov.own),
         labels: (Array.isArray(r.labels) ? r.labels : []).filter((l) => typeof l === 'string'),
         kind: known ? r.kind : openKind(isWord, r.labels),
-        workedOutName: known ? text(r.worked) : null,
+        workedOutName: text(r.worked),
         concepts,
         description: described.get(r.tapestryKey) || null,
       };

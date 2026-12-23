@@ -481,6 +481,9 @@ const WORDS = {
   X298: ["The JSON rebuilt from its Atoms matches this node's data", 'The rebuilt JSON fits each of its JSON Schemas'],
   X299: ['{field}: only in this node', '{field}: only in its Atoms', '{field}: its Atom holds another value, or none'],
   X300: ["{n} of its Atoms don't say which field they hold.", "1 of its Atoms doesn't say which field it holds."],
+  // Amendment 1: under the title on "Node reduction", in place of X196; and fields whose Atoms would share a property node.
+  X301: 'Advanced. This is the node as the graph stores it.',
+  X302: '{n} fields share a property node.',
   // Story tapestry-explorer-finish #3 (ADR tapestry-explorer-finish/0002): P15 graph failure page and three-state words.
   X30: 'The Explorer could not read the graph.',
   X31: 'Neo4j did not answer.',

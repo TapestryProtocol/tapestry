@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { WORDS, FILLS, fill, parts } from '@tapestry/explorerWords';
 import { typesNote } from '@tapestry/explorerWord';
 import {
-  MOVE_FIXED, RESERVED_KEYS, addToast, canChange, fillRuns, lineStates, moveBackLine, moveBacks, moveControls, moveOutcome,
+  MOVE_FIXED, addToast, canChange, countsAmong, fillRuns, lineStates, moveBackLine, moveBacks, moveControls, moveOutcome,
   moveSentence, placeShown, takeOutRefusal, takeOutToast,
 } from '@tapestry/explorerChange';
 import { LOCK_CODES } from '@tapestry/explorerSafety';
@@ -543,7 +543,7 @@ export default function WordConcepts({ nodeKey, name, author = null, order, onRe
           name={word}
           node={node}
           lineKeys={data.concepts.map((c) => c.tapestryKey)}
-          current={rows.filter((c) => !RESERVED_KEYS.includes(c.key)).map((c) => named(c.name))}
+          current={rows.filter(countsAmong).map((c) => named(c.name))}
           send={add.send}
           sending={add.sending}
           locked={remove.sending || moveOff}

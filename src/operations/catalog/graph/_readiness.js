@@ -5,7 +5,7 @@
  * check-reduction-readiness answers it, and graph create-atoms runs it in its own transaction, so both go by one set of
  * rules.
  *
- *   readinessOf(read, key) → the read's answer without `node` and `pov`, and `plan`: { ownData, treesOf, storedOf }, what
+ *   readinessOf(read, key) → the read's answer without `node` and `pov`, and `plan`: { ownData, treesOf, storedOf, concepts }, what
  *     _atoms.js's planOf and readAtoms take. It refuses unknown-node.
  *
  * Like the other _*.js modules, it opens nothing when it loads.
@@ -173,7 +173,7 @@ async function readinessOf(read, key) {
     atoms.match = { outcome: 'unchecked', cause: 'blocked', unplaced: 0, differences: [] };
     atoms.fits = { outcome: 'unchecked', cause: 'blocked', failing: 0, unchecked: 0, total: 0, checks: [] };
   } else if (found.length) {
-    const said = await A.readAtoms(read, found, storedOf, ownData);
+    const said = await A.readAtoms(read, found, storedOf, ownData, order);
     atoms.match = A.matchOf(ownData, said);
     const its = { ...mine, json: A.rebuilt(mine.json, said) };
     const checks = nodes.map((s) => ownCheck(s, concepts.get(s.concept), its));
@@ -189,7 +189,7 @@ async function readinessOf(read, key) {
     data: { structure, ...own, nostrFacts: { outcome: 'unchecked', cause: 'not-worked-out' } },
     schemas,
     atoms,
-    plan: { ownData, treesOf, storedOf },
+    plan: { ownData, treesOf, storedOf, concepts: order },
   };
 }
 

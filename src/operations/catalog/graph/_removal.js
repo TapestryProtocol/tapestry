@@ -411,9 +411,10 @@ async function reasonsOf(read, { gathered, parts, facts }) {
   const take = (of, r, tag) => {
     if (seen.has(r.id) || mine.has(r.tapestryKey) || tagKeys.has(r.tapestryKey)) return;
     seen.add(r.id);
-    // An Atom's relationship is no link of its own: `atoms` says when one of these has Atoms, and an Atom elsewhere that
-    // points here only loses what it says (ADR node-reduction-verdict/0002 Decision 5).
-    if ((r.labels || []).includes('Atom')) return;
+    // `atoms` says when one of these has Atoms, and an Atom elsewhere that points here only loses what it says (ADR
+    // node-reduction-verdict/0002 Decision 5). Any other way to an Atom counts: as an element of a set here, it would go
+    // out of its concept (Amendment 1, point 3).
+    if ((r.labels || []).includes('Atom') && (r.direction === 'in' || r.type === A.TYPES.INTO)) return;
     outside.push({ ...r, of, tag });
   };
   for (const key of gathered.keys) for (const r of gathered.rels.get(key)) take(key, r, false);

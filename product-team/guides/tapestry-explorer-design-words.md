@@ -34,7 +34,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | NW | a sentence for a node that is not a word | NW1 to NW10 | 4.6 |
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
-| X | every other string | X1 to X268, X270 to X278, X280 to X300 | 5 |
+| X | every other string | X1 to X268, X270 to X278, X280 to X302 | 5 |
 | HA | the words of the Health Audit tab, a placeholder | HA1 to HA10 | 5.16 |
 | CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH358 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d; CH354 to CH358 from story 4's addition of 2026-12-21), with CH359 set aside for them; CH360 to CH369 for making a word's Atoms (story 2 of the epic `node-reduction-verdict`); CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps. CH311 to CH319 and CH370 to CH399 stay free | 4.9 |
 | L | thirty more strings, numbered on their own: sixteen accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L30 | 4.8 and 5 |
@@ -1148,7 +1148,7 @@ The rows keep the order of the screens, in twenty-two groups. Nine X ids stand o
 | 5.19 Advanced | X196 to X203, L23, X204 to X207, L18, X208 to X210, L15, X211 |
 | 5.20 The sheets and the trail screen | X214, X215, L2, L3, X216 to X240 |
 | 5.21 The picture "Concept headers only" | X248 to X268 |
-| 5.22 Node reduction | X270 to X278, X280 to X300 |
+| 5.22 Node reduction | X270 to X278, X280 to X302 |
 
 ### 5.1 Frame
 
@@ -1517,7 +1517,7 @@ See [R3-AdvancedNeo4j](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboar
 
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
-| X196 | under the title | "Advanced. This is the node as the graph stores it. The Explorer only reads." | none |
+| X196 | under the title, on "Neo4j properties" and "Stored JSON"; X301 on "Node reduction" | "Advanced. This is the node as the graph stores it. The Explorer only reads." | none |
 | X197 | link beside the title | "Back to {name}" | {name}: the node |
 | X198 | tabs | "Neo4j properties" · "Stored JSON" · "Node reduction" | none |
 | X199 | Neo4j properties, labels of the first rows | "tapestryKey" · "Copy key" · "Address of this node" · "Labels" · "Author on record" · "Tag nodes · {n}" | none |
@@ -1641,9 +1641,11 @@ The third tab of a word's Advanced (X198), which says whether the word can be re
 | X295 | the reason of "Every value can be a value node": values that are empty or no texts · one · values that are a key already in use by the word or by history · one. With both, both sentences stand, in this order | "{n} values are empty, or aren't texts." · "1 value is empty, or isn't a text." · "{n} values are the key of this node, of one of its tags, or of a change entry." · "1 value is the key of this node, of one of its tags, or of a change entry." | as in X287 |
 | X296 | heading of the word's Atoms, under the answer (X283): with none · with some | "Its Atoms" · "Its Atoms · {n}" | {n}: how many. The section shows when the word has Atoms or can be reduced |
 | X297 | under X296 with none, over the button CH360 | "It has no Atoms yet." | none |
-| X298 | the two results under X296 with some, each with its mark | "The JSON rebuilt from its Atoms matches this node's data" · "The rebuilt JSON fits each of its JSON Schemas" | none. Their reasons are X292's first two strings and X272's; with no Tapestry JSON to compare, X278 with X270 |
+| X298 | the two results under X296 with some, each with its mark | "The JSON rebuilt from its Atoms matches this node's data" · "The rebuilt JSON fits each of its JSON Schemas" | none. Their reasons are X292's first two strings and X272's, or X274 when the word has no JSON Schema; with no Tapestry JSON to compare, X278 with X270 |
 | X299 | a field under "Show details" of X298's first result: only in the word · only in its Atoms · another value, or none | "{field}: only in this node" · "{field}: only in its Atoms" · "{field}: its Atom holds another value, or none" | {field}: as in X293 |
 | X300 | after the reason of X298's first result, when Atoms don't say their field · one | "{n} of its Atoms don't say which field they hold." · "1 of its Atoms doesn't say which field it holds." | {n}: those Atoms |
+| X301 | under the title on "Node reduction", in place of X196, since this tab makes a word's Atoms | "Advanced. This is the node as the graph stores it." | none |
+| X302 | the reason of "Every field has a property node" when each has one and some share one, so an Atom couldn't say which field it holds | "{n} fields share a property node." | {n}: those fields. Each is listed under "Show details", as X287's are |
 
 ## 6. Words outside the string families
 

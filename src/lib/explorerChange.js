@@ -110,6 +110,7 @@
  * in a concept and taking it out of one:
  *   RESERVED_KEYS                               the concept keys the membership operations refuse, _elements.js's copied
  *   placeShown(role, data, takesMemberships)    whether a word's card shows "Add {name} to a concept" and its take-outs
+ *   countsAmong(row)                            whether a line counts among the word's own concepts
  *   lineStates(rows, refused)                   each line's state: none, last or remove
  *   addChoices(rows, lineKeys)                  the concept chooser's rows: they take elements and are not a line
  *   placeSetChoices(sets)                       the set chooser's rows: the superset first, then by name, then by key
@@ -1328,13 +1329,20 @@ function placeShown(role, data, takesMemberships) {
   return canChange('owner-and-admins', role) && isObject(data) && isObject(data.place) && data.place.as === 'element' && takesMemberships === true;
 }
 
-/** Each line's state: none for a reserved key; last when one line alone is not reserved; none when refused; else remove. */
+/**
+ * Whether a card's line counts among the word's own concepts: list-node-concepts' `counts`, else by the reserved keys (ADR
+ * node-reduction-verdict/0002 Amendment 1, point 8).
+ */
+function countsAmong(row) {
+  return isObject(row) && row.counts !== false && !RESERVED_KEYS.includes(row.key);
+}
+
+/** Each line's state: none for one that doesn't count; last when one line alone counts; none when refused; else remove. */
 function lineStates(rows, refused) {
   const list = Array.isArray(rows) ? rows : [];
-  const reserved = (r) => !isObject(r) || RESERVED_KEYS.includes(r.key);
-  const open = list.filter((r) => !reserved(r)).length;
+  const open = list.filter(countsAmong).length;
   return list.map((r) => {
-    if (reserved(r)) return 'none';
+    if (!countsAmong(r)) return 'none';
     if (open === 1) return 'last';
     if (refused && typeof refused.has === 'function' && refused.has(r.tapestryKey)) return 'none';
     return 'remove';
@@ -2168,7 +2176,7 @@ module.exports = {
   propertyNames, graphChoices, GRAPH_CHOICES, fillRuns,
   setPlaces, setChoices, holdsWords, setBlockedLines, setOutcome, setDeleteRows, strayRows,
   conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine,
-  RESERVED_KEYS, placeShown, lineStates, addChoices, placeSetChoices, addLine, addToast, takeOutFields, takeOutToast, takeOutRefusal, addRefusal,
+  RESERVED_KEYS, placeShown, countsAmong, lineStates, addChoices, placeSetChoices, addLine, addToast, takeOutFields, takeOutToast, takeOutRefusal, addRefusal,
   conceptControls, renameDiff, renameLabel, keyLine, renameBox, renameToast, renameRefusalPlace,
   conceptDeleteOutcome, conceptDeleteRows, conceptBlockedRows,
   shortKey, sectionEdit, editRows, editSlug, editFieldsOf, editInputs,

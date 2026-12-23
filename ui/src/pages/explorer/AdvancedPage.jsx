@@ -22,7 +22,7 @@ import { useTrailLinks } from './useTrail';
  *
  *   AdvancedShell   the head, a word's tab row, then "Neo4j properties", "Stored JSON" or "Node reduction"
  *   AdvancedHead    the node's own kind line, its title with "Back to {name}" (X197) beside it, X84 where its page
- *                   shows it, and X196
+ *                   shows it, and X196, or X301 on "Node reduction", which changes the graph
  *   AdvancedTabs    a word's tabs (L4): "Neo4j properties", "Stored JSON" and "Node reduction" as links with aria-current
  *                   on the active tab
  *   NodeReductionTab  "Node reduction", a word's readiness checklist from graph check-reduction-readiness (story
@@ -40,7 +40,7 @@ export function AdvancedShell({ nodeKey, kind, title, caption, word, tab, from, 
   const activeTab = word && (tab === 'stored' || tab === 'reduction') ? tab : 'properties';
   return (
     <>
-      <AdvancedHead nodeKey={nodeKey} kind={kind} title={title} caption={caption} from={from} />
+      <AdvancedHead nodeKey={nodeKey} kind={kind} title={title} caption={caption} from={from} tab={activeTab} />
       {word && <AdvancedTabs nodeKey={nodeKey} title={title} active={activeTab} from={from} />}
       {activeTab === 'stored' && <StoredJsonTab nodeKey={nodeKey} title={title} onReadStatus={onReadStatus} />}
       {activeTab === 'reduction' && <NodeReductionTab nodeKey={nodeKey} title={title} role={role} onReadStatus={onReadStatus} />}
@@ -49,7 +49,7 @@ export function AdvancedShell({ nodeKey, kind, title, caption, word, tab, from, 
   );
 }
 
-export function AdvancedHead({ nodeKey, kind, title, caption, from }) {
+export function AdvancedHead({ nodeKey, kind, title, caption, from, tab = 'properties' }) {
   const { nodeTab } = useTrailLinks();
   return (
     <div className="explorer-head">
@@ -59,7 +59,7 @@ export function AdvancedHead({ nodeKey, kind, title, caption, from }) {
         <Link to={nodeTab('overview', nodeKey, from)} className="explorer-text-control body-small">{fill(WORDS.X197, { name: title })}</Link>
       </div>
       {caption && <p className="caption">{WORDS.X84}</p>}
-      <p className="body-small explorer-sentence">{WORDS.X196}</p>
+      <p className="body-small explorer-sentence">{tab === 'reduction' ? WORDS.X301 : WORDS.X196}</p>
     </div>
   );
 }

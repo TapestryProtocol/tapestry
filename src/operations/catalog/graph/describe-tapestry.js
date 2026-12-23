@@ -313,7 +313,8 @@ module.exports = {
       const kind = isFact ? r.factKind : openKind(isWord, r.labels);
       const workedOutName = isFact
         ? workedNameOf(kind, base.name, { operation: r.operation, at: r.at, author: base.author, named: r.named })
-        : null;
+        // A value node's key is the value, as in graph list-nodes.
+        : (base.name === null && sortedLabels.includes('TapestryValue') ? base.tapestryKey : null);
       return {
         ...base,
         labels: sortedLabels,

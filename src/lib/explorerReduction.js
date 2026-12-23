@@ -90,6 +90,7 @@ function dataRows(data, WORDS) {
     if (r.cause === 'blocked') line = blocked(WORDS.X270, WORDS);
     else if (r.cause === 'unreadable') line = howMany(WORDS.X294, r.unreadable);
     else if (r.cause === 'too-large') line = lineOf(WORDS.X294[2]);
+    else if (r.cause === 'shared') line = lineOf(WORDS.X302, { n: r.fields.length });
     else if (r.outcome !== 'passes') line = howMany(words, r.fields.length);
     return { id, mark: r.outcome, label: L[i], line, details: r.fields.map((text) => [{ text, mono: true }]) };
   };
@@ -134,7 +135,7 @@ function atomsOf({ atoms, reducible }, WORDS) {
       },
       {
         id: 'atomsFit', mark: fits.outcome, label: WORDS.X298[1], details: [],
-        line: fits.outcome === 'passes' ? null : fits.cause === 'blocked' ? blocked(WORDS.X270, WORDS) : rollUp(fits, WORDS),
+        line: fits.outcome === 'passes' ? null : fits.cause === 'blocked' ? blocked(WORDS.X270, WORDS) : fits.cause === 'no-schemas' ? lineOf(WORDS.X274) : rollUp(fits, WORDS),
       },
     ],
   };

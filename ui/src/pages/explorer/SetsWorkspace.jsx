@@ -209,8 +209,10 @@ export default function SetsWorkspace() {
   }, [reveal, index]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // "New set" (Decision 9): the form opens on the selected set when one of the concept's own sets is selected alone.
-  // It waits for the first page's addRefused, so it never shows on word or graphContext and then goes.
-  const canMake = !!(places && elements.addRefused !== undefined && elements.addRefused !== 'reserved-key');
+  // It waits for the first page's addRefused, so it never shows on word or graphContext and then goes. Nor does it show on
+  // atom or tapestry value, whose superset takes no set (linkRefused).
+  const noSets = !!(links.rows || []).find((l) => l.tapestryKey === supersetKey && l.linkRefused);
+  const canMake = !!(places && !noSets && elements.addRefused !== undefined && elements.addRefused !== 'reserved-key');
   const alone = selection.kind === 'sets' && selection.keys.length === 1 && places && places[selection.keys[0]] && places[selection.keys[0]].mine ? selection.keys[0] : null;
   const supersetChoice = ready ? { tapestryKey: supersetKey, name: index.superset.name || WORDS.X84 } : null;
   const start = alone ? { tapestryKey: alone, name: (index.byKey.get(alone) || {}).name || WORDS.X84 } : supersetChoice;

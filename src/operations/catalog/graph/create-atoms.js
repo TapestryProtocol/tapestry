@@ -24,7 +24,6 @@ const WOULD_DIFFER = Object.freeze({ code: 'atoms-would-differ', status: 409, wh
 /** What a row that doesn't pass says, by its member of the readiness answer. */
 const ROW = Object.freeze({
   structure: "it is part of a concept's structure",
-  propertyNodes: 'a field has no property node',
   noLists: 'a field is a list',
   keyLengths: 'a value is too long to be a key',
   textValues: "a value can't be a value node",
@@ -35,19 +34,40 @@ const ROW = Object.freeze({
   propertyTree: "the JSON Schema has no property tree of its own, or several",
   propertyTreeMatch: "the property tree doesn't match the JSON Schema",
 });
+/** What the word's own row and the property nodes' row say, by cause. */
+const WORD_ROW = Object.freeze({
+  'no-json': 'the Tapestry LMDB holds no Tapestry JSON for the word',
+  'unreadable-json': "the word's Tapestry JSON can't be read",
+  'no-document': 'the word is a relationship record that holds no Tapestry JSON',
+  'no-schemas': 'the word has no JSON Schema to fit',
+  schemas: "the word doesn't fit all its JSON Schemas",
+});
+const NODES_ROW = Object.freeze({ shared: 'two fields or more share a property node' });
 const SCHEMA_ROWS = ['tapestryJson', 'usable', 'ownSchemas', 'nodeFits', 'propertyTree', 'propertyTreeMatch'];
 
 function problemsOf({ word, data, schemas }) {
   const out = [];
-  const put = (path, row, text) => {
+  const put = (path, row, text, known = row.outcome === 'fails') => {
     if (row.outcome === 'passes') return;
     const fields = [...new Set([...(row.fields || []), ...(row.causes || []).flatMap((c) => c.fields)])];
-    out.push({ path, message: `${row.outcome === 'fails' ? text : `could not check whether ${text}`}${fields.length ? `: ${fields.join(', ')}` : ''}` });
+    out.push({ path, message: `${known ? text : `could not check whether ${text}`}${fields.length ? `: ${fields.join(', ')}` : ''}` });
   };
-  put('word', word, "the word doesn't fit all its JSON Schemas");
-  for (const [name, row] of Object.entries(data)) if (name !== 'nostrFacts') put(`data.${name}`, row, ROW[name]);
+  // Only `schemas` can be a check that didn't run: every other cause says what the word lacks.
+  put('word', word, WORD_ROW[word.cause], word.outcome === 'fails' || word.cause !== 'schemas');
+  for (const [name, row] of Object.entries(data)) {
+    if (name !== 'nostrFacts') put(`data.${name}`, row, name === 'propertyNodes' ? NODES_ROW[row.cause] || 'a field has no property node' : ROW[name]);
+  }
   for (const s of schemas) for (const name of SCHEMA_ROWS) put(`schemas.${s.tapestryKey}.${name}`, s[name], ROW[name]);
   return out;
+}
+
+/** What the instance holds for Atoms (_atoms.js's instanceOf), or not-ready, naming what it lacks. */
+async function readyFor(read) {
+  const at = await A.instanceOf(read);
+  if (at.missing.length) {
+    throw refusal(NOT_READY.code, `This instance isn't ready for Atoms. It is missing: ${at.missing.join(', ')}. Nothing changed.`, { missing: at.missing });
+  }
+  return at;
 }
 
 module.exports = {
@@ -98,11 +118,10 @@ module.exports = {
     const key = inputs.node;
     const dryRun = inputs.dryRun === true;
 
-    const at = await A.instanceOf(read);
-    if (at.missing.length) {
-      throw refusal(NOT_READY.code, `This instance isn't ready for Atoms. It is missing: ${at.missing.join(', ')}. Nothing changed.`, { missing: at.missing });
-    }
-    for (const k of [...new Set([key, at.atom.header, at.value.header])].sort()) await S.lockNode(tx, k);
+    const found = await readyFor(read);
+    for (const k of [...new Set([key, found.atom.header, found.value.header])].sort()) await S.lockNode(tx, k);
+    // Again under the locks: what it found may have gone while it waited for them (Amendment 1, point 6).
+    const at = await readyFor(read);
 
     const { plan, ...ready } = await readinessOf(read, key);
     if (ready.atoms.count) {
@@ -115,7 +134,7 @@ module.exports = {
 
     const { changes, values } = await A.make(tx, key, A.planOf(plan.ownData, plan.treesOf), at);
     const made = await A.atomsOf(read, key);
-    const match = A.matchOf(plan.ownData, await A.readAtoms(read, made, plan.storedOf, plan.ownData));
+    const match = A.matchOf(plan.ownData, await A.readAtoms(read, made, plan.storedOf, plan.ownData, plan.concepts));
     if (match.outcome !== 'passes') {
       throw refusal(WOULD_DIFFER.code, `The JSON rebuilt from the Atoms this would make isn't the word's own data${match.differences.length ? `: ${match.differences.map((d) => d.path).join(', ')}` : ''}. Nothing changed.`);
     }

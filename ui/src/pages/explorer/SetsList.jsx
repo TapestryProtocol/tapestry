@@ -96,7 +96,7 @@ export default function SetsList({
   const firstFailed = elements.state === 'failed' && !elements.rows.length;
   const boxShows = !firstRead && !firstFailed && result.length > 10;
   const text = boxShows ? filter.toLowerCase() : '';
-  const shown = text ? result.filter((e) => typeof e.name === 'string' && e.name.toLowerCase().includes(text)) : result;
+  const shown = text ? result.filter((e) => (e.name || valueText(e) || '').toLowerCase().includes(text)) : result;
   const line = listLineParts(selection, names, conceptName, result.length);
   const several = selection.kind === 'sets' && selection.keys.length > 1;
   const lock = ctx && tally ? lockLine(result, ctx) : { firmware: 0, anyLocked: false };
