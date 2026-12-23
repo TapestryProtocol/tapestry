@@ -128,8 +128,16 @@ export function createTapestryMcpFactory({
   if (firmwareGuard) assertFirmwareGuard(firmwareGuard);
   readSkillSections(skillMarkdown); // a skill without the sections the instructions need stops the server at start
   const basePolicy = config.policy;
-  if (requireAuth && basePolicy.writes !== 'off' && typeof verifyWriteCallerRole !== 'function') {
-    throw new Error('HTTP write mode requires a verifyWriteCallerRole callback.');
+  if (requireAuth && basePolicy.writes !== 'off') {
+    if (typeof verifyWriteCallerRole !== 'function') {
+      throw new Error('HTTP write mode requires a verifyWriteCallerRole callback.');
+    }
+    if (!firmwareGuard) {
+      throw new Error('HTTP write mode requires a firmwareGuard.');
+    }
+    if (!writeAudit) {
+      throw new Error('HTTP write mode requires a writeAudit log.');
+    }
   }
   const warnedMissing = new Set();
   const shouldAuditRateLimit = createBoundedAuditGate(

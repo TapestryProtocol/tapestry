@@ -7219,6 +7219,7 @@ test('FG1 (firmware guard coverage): every HTTP phase write has a rule in the gu
     },
     getAuth: () => auth,
     requireAuth: true,
+    writeAudit: { preflight() {}, begin() { return 'w-fg1'; }, record() {}, list() { return { writes: [], damagedLines: [] }; } },
     firmwareGuard: createHttpFirmwareGuard({ client: factoryClient }),
     verifyWriteCallerRole: async () => ({ ok: true, role: 'admin' }),
   });
@@ -7895,6 +7896,7 @@ module.exports = {
       requireAuth: true,
       writeAudit: memAudit,
       writeLimiter: { take: () => ({ ok: false, retryAfterSec: 60 }) },
+      firmwareGuard: { async checkWrite() { return { allow: true }; } },
       verifyWriteCallerRole: async () => ({ ok: true, role: 'admin' }),
     });
     const capHandler = createMcpHandler(capFactory);
@@ -8312,6 +8314,7 @@ test('FG5 (HTTP write input type validation): every input of all seven writes re
       },
       getAuth: () => untypedAuth,
       requireAuth: true,
+      writeAudit: { preflight() {}, begin() { return 'w-untyped'; }, record() {}, list() { return { writes: [], damagedLines: [] }; } },
       firmwareGuard: {
         async checkWrite() {
           guardCalls += 1;
@@ -10553,6 +10556,8 @@ test('HW16: shared owner-view interface serves both CLI commands and in-process 
     config: cfg,
     getAuth: () => null,
     requireAuth: true,
+    writeAudit: { preflight() {}, begin() { return 'w-noauth'; }, record() {}, list() { return { writes: [], damagedLines: [] }; } },
+    firmwareGuard: { async checkWrite() { return { allow: true }; } },
     verifyWriteCallerRole: async () => ({ ok: true, role: 'admin' }),
     onWarning: () => {},
   });
@@ -12385,6 +12390,7 @@ test('HW17: undeclared write answers (500/502/503/504/520/524/408 JSON, 200 with
       getAuth: () => netAuth,
       requireAuth: true,
       writeAudit: netAudit,
+      firmwareGuard: { async checkWrite() { return { allow: true }; } },
       verifyWriteCallerRole: async () => ({ ok: true, role: 'admin' }),
       onWarning: () => {},
       onError: () => {},
@@ -12417,23 +12423,38 @@ test('HW17: undeclared write answers (500/502/503/504/520/524/408 JSON, 200 with
   }
 });
 
-test('HW18: remaining MCP errors scrub internal addresses, writes before operations list loads are audited, role check runs last before write, factory requires verifyWriteCallerRole, and plain-member check uses structured refusal', async () => {
+test('HW18: remaining MCP errors scrub internal addresses, writes before operations list loads are audited, role check runs last before write, factory requires verifyWriteCallerRole, firmwareGuard, and writeAudit, and plain-member check uses structured refusal', async () => {
   const serverMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/server.js')).href);
   const callerRoleMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/caller-role.js')).href);
   const { createMcpHandler } = await import(pathToFileURL(path.join(MCP_DIR, 'node_modules/@modelcontextprotocol/server/dist/index.mjs')).href);
 
-  // 1. Factory with requireAuth: true and writes !== 'off' must throw if verifyWriteCallerRole is omitted.
-  let missingRoleErr = null;
-  try {
-    serverMod.createTapestryMcpFactory({
-      client: { origin: 'http://127.0.0.1:9', async fetchOperations() { return { operations: [] }; }, async callOperation() { return {}; } },
-      config: { policy: { writes: 'phase-1', allowedWrites: new Set(['graph create-element']), disallowedInputs: {}, defaults: { enabled: false } }, writesNote: '' },
-      requireAuth: true,
-      onWarning: () => {},
-    });
-  } catch (e) { missingRoleErr = e; }
-  assert(missingRoleErr && /verifyWriteCallerRole/i.test(missingRoleErr.message),
-    `createTapestryMcpFactory(requireAuth: true, writes: phase-1) without verifyWriteCallerRole must throw; got ${show(missingRoleErr)}`);
+  // 1. Factory with requireAuth: true and writes !== 'off' must throw if verifyWriteCallerRole, firmwareGuard, or writeAudit is omitted; writes: 'off' starts without them.
+  const stubClient = { origin: 'http://127.0.0.1:9', async fetchOperations() { return { operations: [] }; }, async callOperation() { return {}; } };
+  const stubAudit = { preflight() {}, begin() { return 'w-stub'; }, record() {}, list() { return { writes: [], damagedLines: [] }; } };
+  const stubGuard = { async checkWrite() { return { allow: true }; } };
+  const stubRole = async () => ({ ok: true, role: 'admin' });
+  for (const writes of ['phase-1', 'phase-2']) {
+    const writeCfg = { policy: { writes, allowedWrites: new Set(['graph create-element']), disallowedInputs: {}, defaults: { enabled: false } }, writesNote: '' };
+    for (const [missingName, opts] of [
+      ['verifyWriteCallerRole', { firmwareGuard: stubGuard, writeAudit: stubAudit }],
+      ['firmwareGuard', { verifyWriteCallerRole: stubRole, writeAudit: stubAudit }],
+      ['writeAudit', { verifyWriteCallerRole: stubRole, firmwareGuard: stubGuard }],
+    ]) {
+      let err = null;
+      try {
+        serverMod.createTapestryMcpFactory({ client: stubClient, config: writeCfg, requireAuth: true, onWarning: () => {}, ...opts });
+      } catch (e) { err = e; }
+      assert(err && new RegExp(missingName, 'i').test(err.message),
+        `createTapestryMcpFactory(requireAuth: true, writes: ${writes}) without ${missingName} must throw; got ${show(err)}`);
+    }
+  }
+  const readOnlyFactory = serverMod.createTapestryMcpFactory({
+    client: stubClient,
+    config: { policy: { writes: 'off', allowedWrites: new Set(), disallowedInputs: {}, defaults: { enabled: false } }, writesNote: '' },
+    requireAuth: true,
+    onWarning: () => {},
+  });
+  assert(typeof readOnlyFactory === 'function', 'createTapestryMcpFactory(requireAuth: true, writes: off) must start without write guards');
 
   // 2. verifyAdminWriteRole classifies plain-member 403 via structured fields even if English text changes completely.
   const memberRes = await callerRoleMod.verifyAdminWriteRole({
@@ -12481,6 +12502,7 @@ test('HW18: remaining MCP errors scrub internal addresses, writes before operati
     getAuth: () => auth,
     requireAuth: true,
     writeAudit: auditStub,
+    firmwareGuard: stubGuard,
     verifyWriteCallerRole: async () => ({ ok: true, role: 'admin' }),
     onWarning: () => {},
     onError: (e) => errLogs.push(String((e && e.message) || e)),
