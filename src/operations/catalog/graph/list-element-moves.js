@@ -116,9 +116,10 @@ module.exports = {
     const word = await wordOf(read, key, { keys: true });
     const facts = await N.whoseNode(read, key);
     if (!facts) throw refusal(UNKNOWN_NODE.code, `No node of this graph has the tapestryKey ${key}, which node names.`, { input: 'node' });
-    if (facts.labels.includes('NostrEventTag')) return none('tag-node');
+    const isRecord = Boolean(FS.installedRecordCode(facts.uuid, null));
+    if (!isRecord && facts.labels.includes('NostrEventTag')) return none('tag-node');
     const { hit, conceptKeys: before } = await M.lookedAfterElsewhere(read, facts);
-    if (hit) return none('made-elsewhere');
+    if (!isRecord && hit) return none('made-elsewhere');
 
     // What each lookup gives, read once: a node, whether it is a Properties Set, the concepts reaching it, a header.
     const memo = (fn) => { const m = new Map(); return (k) => { if (!m.has(k)) m.set(k, fn(k)); return m.get(k); }; };
@@ -151,6 +152,7 @@ module.exports = {
         const fromNode = await nodeOf(from);
         if (!fromNode) continue;
         const row = (refused, author = null) => moves.push({ from, refused, author, to: [] });
+        if (isRecord) { row(firmwareLocked ? M.FIRMWARE_MEMBERSHIP.code : FS.FIRMWARE_RECORD.code); continue; }
         if (S.kindOf(fromNode) === 'other') { row('not-a-set'); continue; }
         if (await propertiesSet(from)) { row('properties-set'); continue; }
         const ways = (await M.waysIn(read, { anchor: from, node: key })).filter((w) => w.from === from);

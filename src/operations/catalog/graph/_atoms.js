@@ -13,7 +13,8 @@
  *   atomsOf(read, key)             the Atoms under a word, each once, walked a level at a time
  *   planOf(own, treesOf)           the Atoms a word's own data asks for: [{ at, up, property, value }]
  *   make(tx, key, rows, places)    makes them → { changes, values: { made, shared } }
- *   readAtoms(read, atoms, storedOf, own, concepts)  what they say: { places, unplaced }, each place { at, value }
+ *   readAtoms(read, atoms, storedOf, own, concepts)  what they say: { places, unplaced }, each place { at, value, object,
+ *                                  atom, property }: the last two its Atom's key and that of the property node there
  *   matchOf(own, read)             whether that is the word's own data: { outcome, cause, unplaced, differences }
  *   rebuilt(json, read)            the JSON it gives, with what the graph rebuilds put back from the word's own
  *   HAS_ATOMS, atomized(read, keys), sayAtoms(label)  the refusal of the four deletes, which of `keys` have Atoms, and
@@ -229,7 +230,7 @@ async function readAtoms(read, atoms, storedOf, own, concepts) {
     mine.forEach((a, i) => {
       const at = its[i] || rest[i];
       if (!at) return;
-      const row = { at, value: a.values.length ? a.values[0] : null, object: false };
+      const row = { at, value: a.values.length ? a.values[0] : null, object: false, atom: a.key, property: a.properties.find((p) => place(p).some((x) => idOf(x) === idOf(at))) };
       if (up) up.object = true;
       places.push(row);
       todo.push({ key: a.key, up: row });

@@ -1756,6 +1756,33 @@ test('L13c: all five operations declare firmware-record (status 409) in the cata
   check(wrong);
 });
 
+test('L13d: ADR 0005 Decision 3 order: add-to-concept and remove-from-concept answer made-elsewhere before firmware-record when the node is in a made-elsewhere concept, and refuse the record otherwise', async () => {
+  const { state: base } = await seeded();
+  const st = copy(base);
+  const rec = nodeAt(st, `39999:${TA}:installed-firmware`);
+  const propH = nodeAt(st, `39998:${TA}:property`);
+  const propSup = nodeAt(st, `39999:${TA}:property-superset`);
+  const listH = nodeAt(st, `39998:${TA}:list`);
+  assert(rec && propH && propSup && listH, 'setup: seeded graph holds record, property, property superset, and list');
+  // Place the record in `property` so M.theNode's lookedAfterElsewhere hits made-elsewhere before refuseInstalledRecord.
+  st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: propSup.eid, to: rec.eid, props: {} });
+  const before = graphOf(st);
+
+  for (const mode of ['on', 'off']) {
+    const a = runOps(st, [
+      post('add-me', 'add-to-concept', { node: rec.props.tapestryKey, concept: listH.props.tapestryKey, fields: { description: 'x' } }, 'owner'),
+      post('rm-me', 'remove-from-concept', { node: rec.props.tapestryKey, concept: propH.props.tapestryKey, set: propSup.props.tapestryKey, dryRun: true }, 'owner'),
+    ], { mode, label: `firmware-safety-record-order-${mode}-` });
+    const addRes = a.req('add-me');
+    const rmRes = a.req('rm-me');
+    assert(addRes.status === 409 && addRes.body && addRes.body.code === 'made-elsewhere',
+      `L13d (${mode}): add-to-concept answers made-elsewhere first when M.theNode hits; got ${addRes.status} ${show(addRes.body).slice(0, 300)}`);
+    assert(rmRes.status === 409 && rmRes.body && rmRes.body.code === 'made-elsewhere',
+      `L13d (${mode}): remove-from-concept answers made-elsewhere first when M.theNode hits; got ${rmRes.status} ${show(rmRes.body).slice(0, 300)}`);
+    assert(graphOf(a.state()) === before, `L13d (${mode}): refusals change nothing`);
+  }
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
 module.exports = { run };

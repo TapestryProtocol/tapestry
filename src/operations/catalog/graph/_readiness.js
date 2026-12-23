@@ -6,7 +6,10 @@
  * rules.
  *
  *   readinessOf(read, key) → the read's answer without `node` and `pov`, and `plan`: { ownData, treesOf, storedOf, concepts }, what
- *     _atoms.js's planOf and readAtoms take. It refuses unknown-node.
+ *     _atoms.js's planOf and readAtoms take, and what _atomPlaces.js arranges (ADR node-reduction-verdict/0003 Decision 3):
+ *     `trees`, each of those concepts as { tapestryKey, name, key, primaries } with its primary properties' ids; `under`,
+ *     forestOf's nodesUnder; `taken`, the keys no value may be; and `said`, readAtoms' answer, null with no Atoms. It
+ *     refuses unknown-node.
  *
  * Like the other _*.js modules, it opens nothing when it loads.
  */
@@ -156,24 +159,26 @@ async function readinessOf(read, key) {
     outcome: whole || stray ? 'fails' : 'passes', cause: whole || stray ? 'part' : null,
     as: stray || (place ? place.as : null), concept: place && !stray ? { tapestryKey: place.concept.tapestryKey, name: place.concept.name } : null,
   };
+  const primariesOf = (concept) => forest.primariesOf(concept).map((p) => p.id);
   // In the word page's order, so the first of two concepts with one key gives a field its property node.
   const treesOf = (section) => order.map((k) => concepts.get(k)).filter((c) => c.key === section)
-    .map((c) => forest.primariesOf(c.tapestryKey).map((p) => p.id))
+    .map((c) => primariesOf(c.tapestryKey))
     .filter((primaries) => primaries.length)
     .map(forest.fieldsUnder);
   const ownData = mine.json ? ownDataOf(mine.json) : null;
-  const own = dataRows(mine.json, treesOf, ownData ? await takenKeys(read, key, textsOf(ownData)) : new Set());
+  const taken = ownData ? await takenKeys(read, key, textsOf(ownData)) : new Set();
+  const own = dataRows(mine.json, treesOf, taken);
   const counts = [wordRow, structure, ...Object.values(own),
     ...schemas.flatMap((e) => [e.tapestryJson, e.usable, e.ownSchemas, e.nodeFits, e.propertyTree, e.propertyTreeMatch])];
 
   // Its Atoms, and whether they say the word's own data still (ADR node-reduction-verdict/0002 Decisions 3 and 4).
   const found = await A.atomsOf(read, key);
   const atoms = { count: found.length, match: null, fits: null };
+  const said = found.length ? await A.readAtoms(read, found, storedOf, ownData, order) : null;
   if (found.length && !mine.json) {
     atoms.match = { outcome: 'unchecked', cause: 'blocked', unplaced: 0, differences: [] };
     atoms.fits = { outcome: 'unchecked', cause: 'blocked', failing: 0, unchecked: 0, total: 0, checks: [] };
   } else if (found.length) {
-    const said = await A.readAtoms(read, found, storedOf, ownData, order);
     atoms.match = A.matchOf(ownData, said);
     const its = { ...mine, json: A.rebuilt(mine.json, said) };
     const checks = nodes.map((s) => ownCheck(s, concepts.get(s.concept), its));
@@ -189,7 +194,10 @@ async function readinessOf(read, key) {
     data: { structure, ...own, nostrFacts: { outcome: 'unchecked', cause: 'not-worked-out' } },
     schemas,
     atoms,
-    plan: { ownData, treesOf, storedOf, concepts: order },
+    plan: {
+      ownData, treesOf, storedOf, concepts: order, taken, said, under: forest.nodesUnder,
+      trees: order.map((k) => ({ tapestryKey: k, name: concepts.get(k).name, key: concepts.get(k).key, primaries: primariesOf(k) })),
+    },
   };
 }
 

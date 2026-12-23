@@ -53,7 +53,8 @@ import useTableView from './useTableView';
  *
  * A value node among the elements (story node-reduction-verdict #2; ADR node-reduction-verdict/0002 Decision 8) shows its
  * value as its name, with no link and no "Preview" unless its value is a UUID. Nothing checks it: its key is never asked
- * for, its cell reads "No mark" (X39), and with no other element no check runs.
+ * for, and its cell reads "No mark" (X39). With no other element, one request for the concept's own key says whether the
+ * concept has a JSON Schema, so X110 shows as for any concept with none; nothing reads "Checking…" meanwhile.
  */
 
 const LIST = '/api/tapestry/graph/list-elements';
@@ -108,10 +109,11 @@ export default function ElementsTable() {
   const read = useReadAll(LIST, { concept: concept.key, sets: 'true', pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
   const shows = read.state === IN && rows.length > 0;
-  // check-elements takes the keys of words, so a value node's is left out: one would fail its whole request.
+  // check-elements takes the keys of words, so a value node's is left out: one would fail its whole request. With value
+  // nodes alone, the concept's own key is asked for: its answer still says whether the concept has a JSON Schema.
   const keys = useMemo(() => rows.filter((row) => valueText(row) === null).map(keyOf), [rows]);
-  const marks = useMarks(concept.key, keys, onReadStatus);
   const unasked = shows && !keys.length;
+  const marks = useMarks(concept.key, unasked ? [concept.key] : keys, onReadStatus);
   const checking = marks.state === CHECKING && !unasked;
   const failed = marks.state === FAILED;
   const none = marks.state === NONE;

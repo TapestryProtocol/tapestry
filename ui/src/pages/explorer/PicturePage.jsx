@@ -77,6 +77,7 @@ export default function PicturePage() {
         <GraphHead />
         <GraphTabs />
         <GraphPicture
+          key={graphKey}
           scope="tapestry"
           graphName={tapestryName || FILLS.thisTapestry}
           tablePath={conceptsPath(graphKey)}

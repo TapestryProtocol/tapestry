@@ -37,6 +37,11 @@ import {
   escapeHtml,
   isConsentPubkeyAllowed,
 } from './consent.js';
+import {
+  DEFAULT_MAX_SPENT_PAGE_TOKENS,
+  assertPageTokenService,
+  createPageTokenService,
+} from './page-token.js';
 
 const cliRequire = createRequire(new URL('../../../cli/package.json', import.meta.url));
 const { verifyEvent } = cliRequire('nostr-tools/pure');
@@ -50,8 +55,7 @@ export const PAIR_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const PAIR_CODE_LENGTH = 8;
 export const MAX_PAIR_CODE_ATTEMPTS = 5;
 export const PAIR_CODE_ATTEMPT_WINDOW_MS = 60 * 1000;
-export const DEFAULT_MAX_WEB_PAIR_STARTS = 32;
-export const DEFAULT_MAX_WEB_PAIR_STARTS_PER_CALLER = 4;
+export const DEFAULT_MAX_WEB_PAIR_SPENT_STARTS = DEFAULT_MAX_SPENT_PAGE_TOKENS;
 const MAX_PAIR_CODE_ATTEMPT_BUCKETS = 1024;
 export const PAIRING_ISSUER_METHODS = Object.freeze([
   'issuePairingLink',
@@ -404,7 +408,7 @@ export function renderPairChallengePage({ entry, issuer, instanceOrigin, nonce, 
           return;
         }
         if (!window.nostr || typeof window.nostr.signEvent !== 'function') {
-          statusEl.textContent = 'No browser approval extension found.';
+          statusEl.textContent = ${webPairing ? "'No browser approval extension found. Install or unlock your browser extension, then try again.'" : "'No browser approval extension found.'"};
           return;
         }
         btn.disabled = true;
@@ -470,6 +474,7 @@ export function renderWebPairStartPage({ entry, issuer, instanceOrigin, nonce })
       request_id: entry.requestId,
       csrf: entry.csrf,
       challenge: entry.challenge,
+      page_token: entry.pageToken,
     },
   };
   return `<!doctype html>
@@ -581,7 +586,7 @@ export function renderWebPairStartPage({ entry, issuer, instanceOrigin, nonce })
         statusEl.className = 'err';
         statusEl.textContent = '';
         if (!window.nostr || typeof window.nostr.signEvent !== 'function') {
-          statusEl.textContent = 'No browser approval extension found.';
+          statusEl.textContent = 'No browser approval extension found. Install or unlock your browser extension, then try again.';
           return;
         }
         btn.disabled = true;
@@ -701,8 +706,8 @@ export function createPairingService({
   challengeTtlMs = 5 * 60 * 1000,
   webPairing = false,
   ownerPage = false,
-  maxWebPairStarts = DEFAULT_MAX_WEB_PAIR_STARTS,
-  maxWebPairStartsPerCaller = DEFAULT_MAX_WEB_PAIR_STARTS_PER_CALLER,
+  maxSpentStarts = DEFAULT_MAX_WEB_PAIR_SPENT_STARTS,
+  startPageTokens: injectedStartPageTokens = null,
 }) {
   const pairUrl = `${issuer}/oauth/pair`;
   const pairStartUrl = `${issuer}/oauth/pair/start`;
@@ -713,15 +718,15 @@ export function createPairingService({
   const cookieName = pairCookieName(secureCookie);
   const codeAttempts = new Map();
   const requestCodeAttempts = new Map();
-  // Isolated bounded table for /oauth/pair/start pending challenges so start-page traffic never shares
-  // slots with terminal `tapestry-mcp pair` links in `store._pendingPair`.
-  const pendingWebPairStarts = new Map();
-
-  function prunePendingWebPairStarts(now) {
-    for (const [id, rec] of pendingWebPairStarts) {
-      if (!rec || isExpired(rec.expiresAt, now)) pendingWebPairStarts.delete(id);
-    }
-  }
+  // Stateless signed page-token verifier for /oauth/pair/start: GET allocates zero server state; only
+  // confirmed starts enter the bounded spent-token map.
+  const startPageTokens = injectedStartPageTokens
+    ? assertPageTokenService(injectedStartPageTokens)
+    : createPageTokenService({
+        purpose: 'pair-start',
+        ttlMs: challengeTtlMs,
+        maxSpent: maxSpentStarts,
+      });
 
   function pruneCodeAttempts(now) {
     const cutoff = now - PAIR_CODE_ATTEMPT_WINDOW_MS;
@@ -873,32 +878,73 @@ export function createPairingService({
     };
   }
 
-  function verifyPairingSignature(entry, rawBody, body, authorizationHeader, { expectedUrl = pairUrl, requireTokenId = true } = {}) {
+  function verifyPairingSignature(entry, rawBody, body, authorizationHeader, { expectedUrl = pairUrl, requireTokenId = true, onStartPage = false } = {}) {
+    const retryStep = onStartPage ? 'Reload this page and try again.' : 'Open your original pairing link again and try again.';
     const event = decodeNostrAuthorization(authorizationHeader);
-    if (!event) return refuseJson('A confirmation from your browser extension is required.');
-    if (event.kind !== CONSENT_EVENT_KIND) return refuseJson('The confirmation format from your browser extension is not supported.');
+    if (!event) {
+      if (!webPairing) return refuseJson('A confirmation from your browser extension is required.');
+      return refuseJson(onStartPage
+        ? 'A confirmation from your browser extension is required. Reload this page, press the button, and confirm in your extension.'
+        : 'A confirmation from your browser extension is required. Open your original pairing link again, press the button, and confirm in your extension.');
+    }
+    if (event.kind !== CONSENT_EVENT_KIND) {
+      if (!webPairing) return refuseJson('The confirmation format from your browser extension is not supported.');
+      return refuseJson(onStartPage
+        ? 'The confirmation format from your browser extension is not supported. Update or switch your browser extension, reload this page, and try again.'
+        : 'The confirmation format from your browser extension is not supported. Update or switch your browser extension, then open your original pairing link again.');
+    }
 
     const tags = Array.isArray(event.tags) ? event.tags.filter((t) => Array.isArray(t)) : [];
     const only = (name) => {
       const found = tags.filter((t) => t[0] === name);
       return found.length === 1 && typeof found[0][1] === 'string' ? found[0][1] : null;
     };
-    if (tags.some((t) => t[0] === 'challenge')) return refuseJson('The pairing event must not carry a challenge tag.');
-    if (only('u') !== expectedUrl) return refuseJson('The pairing event is for another URL.');
-    if (only('method') !== 'POST') return refuseJson('The pairing event is for another HTTP method.');
+    if (tags.some((t) => t[0] === 'challenge')) {
+      return refuseJson(webPairing
+        ? (onStartPage
+          ? 'The confirmation included unexpected details. Reload this page and confirm again.'
+          : 'The confirmation included unexpected details. Open your original pairing link again and confirm.')
+        : 'The pairing event must not carry a challenge tag.');
+    }
+    if (only('u') !== expectedUrl) {
+      return refuseJson(webPairing
+        ? (onStartPage
+          ? 'The confirmation is for another web address. Open /oauth/pair/start directly and try again.'
+          : 'The confirmation is for another web address. Open your original pairing link directly and try again.')
+        : 'The pairing event is for another URL.');
+    }
+    if (only('method') !== 'POST') {
+      return refuseJson(webPairing
+        ? `The confirmation is for another request type. ${retryStep}`
+        : 'The pairing event is for another HTTP method.');
+    }
     const payload = only('payload');
     if (!payload || !timingSafeEqualStr(payload.toLowerCase(), sha256Hex(rawBody))) {
-      return refuseJson('The pairing event does not match the posted request.');
+      return refuseJson(webPairing
+        ? `The confirmation does not match the submitted request. ${retryStep}`
+        : 'The pairing event does not match the posted request.');
     }
-    if (event.content !== entry.content) return refuseJson('The pairing event does not carry the words shown on the page.');
+    if (event.content !== entry.content) {
+      return refuseJson(webPairing
+        ? (onStartPage
+          ? 'The confirmation does not carry the words shown on the page. Reload this page and confirm the words shown.'
+          : 'The confirmation does not carry the words shown on the page. Open your original pairing link again and confirm the words shown.')
+        : 'The pairing event does not carry the words shown on the page.');
+    }
 
     const nowSec = Math.floor(Date.now() / 1000);
     if (!Number.isInteger(event.created_at) || Math.abs(nowSec - event.created_at) > CONSENT_EVENT_MAX_SKEW_SEC) {
-      return refuseJson('The pairing event is outside the allowed time window.');
+      return refuseJson(webPairing
+        ? (onStartPage
+          ? 'The confirmation took too long or your device clock is off. Reload this page and confirm within one minute.'
+          : 'The confirmation took too long or your device clock is off. Open your original pairing link again and confirm within one minute.')
+        : 'The pairing event is outside the allowed time window.');
     }
     if (typeof event.id !== 'string' || !/^[0-9a-f]{64}$/.test(event.id)
       || typeof event.pubkey !== 'string' || !/^[0-9a-f]{64}$/.test(event.pubkey)) {
-      return refuseJson('The confirmation details from your browser extension are malformed.');
+      return refuseJson(webPairing
+        ? `The confirmation details from your browser extension are malformed. ${retryStep}`
+        : 'The confirmation details from your browser extension are malformed.');
     }
     let sigOk = false;
     try {
@@ -906,75 +952,64 @@ export function createPairingService({
     } catch {
       sigOk = false;
     }
-    if (!sigOk) return refuseJson('The confirmation from your browser extension could not be verified.');
+    if (!sigOk) {
+      return refuseJson(webPairing
+        ? `The confirmation from your browser extension could not be verified. ${retryStep}`
+        : 'The confirmation from your browser extension could not be verified.');
+    }
 
     const same = (a, b) => typeof a === 'string' && typeof b === 'string' && timingSafeEqualStr(a, b);
     if (!same(body.challenge, entry.challenge) || (requireTokenId && body.token_id !== entry.tokenId)) {
-      return refuseJson('The posted request does not match this pairing challenge.');
+      return refuseJson(webPairing
+        ? `The submitted request does not match this pairing page. ${retryStep}`
+        : 'The posted request does not match this pairing challenge.');
     }
     if (!isConsentPubkeyAllowed(event.pubkey, allowedPubkeys)) {
-      return refuseJson('This account is not the owner of this brain.', 403, 'access_denied');
+      return refuseJson(
+        webPairing
+          ? (onStartPage
+            ? 'This account is not the owner of this brain. Switch to the owner account in your browser extension, reload this page, and try again.'
+            : 'This account is not the owner of this brain. Switch to the owner account in your browser extension, then open your original pairing link again.')
+          : 'This account is not the owner of this brain.',
+        403,
+        'access_denied',
+      );
     }
     return { ok: true, pubkey: event.pubkey.toLowerCase() };
   }
 
   /**
-   * Handle `GET /oauth/pair/start`: creates a short-lived pending challenge for the web pairing start page
-   * (`TAPESTRY_MCP_WEB_PAIRING=on`, Proposed ADR 0009).
+   * Handle `GET /oauth/pair/start`: stateless page load issuing a signed short-lived page token
+   * (`TAPESTRY_MCP_WEB_PAIRING=on`, Proposed ADR 0009). Allocates zero server-side state.
    */
-  async function openWebPairStartPage({ peerKey = 'default' } = {}) {
+  async function openWebPairStartPage() {
     if (!webPairing || !webIssuer) {
       return { ok: false, status: 404, title: 'Not found', message: 'Web pairing is not enabled on this server.' };
     }
     const now = Date.now();
-    prunePendingWebPairStarts(now);
-    const caller = typeof peerKey === 'string' && peerKey ? peerKey : 'default';
-
-    // Cap one caller's share by evicting only that caller's oldest start challenge.
-    const sameCaller = [];
-    for (const [id, rec] of pendingWebPairStarts) {
-      if (rec.peerKey === caller) sameCaller.push(id);
-    }
-    while (sameCaller.length >= maxWebPairStartsPerCaller) {
-      const oldest = sameCaller.shift();
-      if (oldest !== undefined) pendingWebPairStarts.delete(oldest);
-    }
-    if (pendingWebPairStarts.size >= maxWebPairStarts) {
-      return {
-        ok: false,
-        status: 503,
-        title: 'Too many pairing requests waiting',
-        message: 'Too many pairing requests are waiting on this server; try again in a few minutes.',
-      };
-    }
-
-    const requestId = randomHex(24);
-    const challenge = randomHex(32);
-    const csrf = randomHex(24);
-    const expiresAt = now + challengeTtlMs;
+    const issued = startPageTokens.issue({ idPrefix: 'ps_', now });
     const entry = {
       type: 'web-start',
-      requestId,
+      requestId: issued.requestId,
       tokenId: null,
-      peerKey: caller,
-      challenge,
-      csrf,
-      content: describeWebPairStart({ issuer, instanceOrigin, challenge }),
-      createdAt: now,
-      expiresAt,
+      challenge: issued.challenge,
+      csrf: issued.csrf,
+      pageToken: issued.token,
+      content: describeWebPairStart({ issuer, instanceOrigin, challenge: issued.challenge }),
+      createdAt: issued.createdAt,
+      expiresAt: issued.expiresAt,
     };
-    pendingWebPairStarts.set(requestId, entry);
-    const maxAgeSec = Math.max(1, Math.ceil((expiresAt - now) / 1000));
+    const maxAgeSec = Math.max(1, Math.ceil((issued.expiresAt - now) / 1000));
     return {
       ok: true,
       entry,
-      setCsrfCookie: formatPairCsrfCookie(requestId, csrf, { maxAgeSec, secure: secureCookie, path: '/oauth/pair/start' }),
+      setCsrfCookie: formatPairCsrfCookie(issued.requestId, issued.csrf, { maxAgeSec, secure: secureCookie, path: '/oauth/pair/start' }),
     };
   }
 
   /**
-   * Handle `POST /oauth/pair/start`: verifies same-origin `Origin`, CSRF cookie + body, and an allowed owner's
-   * NIP-98 signature before issuing a one-time pairing link and 8-character code via `createStorePairingIssuer`.
+   * Handle `POST /oauth/pair/start`: verifies same-origin `Origin`, signed single-use `page_token`, CSRF cookie + body,
+   * and an allowed owner's confirmation before recording the token as spent and issuing a one-time pairing link and code.
    */
   async function completeWebPairStart(request, rawBody, body) {
     if (!webPairing || !webIssuer) {
@@ -982,33 +1017,57 @@ export function createPairingService({
     }
     const origin = request.headers.get('origin');
     if (!origin || origin !== issuer) {
-      return refuseJson('Pairing must be started from this server\'s own pairing page.', 403, 'access_denied');
+      return refuseJson('Pairing must be started from this server\'s own pairing page. Open /oauth/pair/start and try again.', 403, 'access_denied');
     }
     const now = Date.now();
-    prunePendingWebPairStarts(now);
     const requestId = body && typeof body.request_id === 'string' ? body.request_id : '';
-    const entry = requestId ? pendingWebPairStarts.get(requestId) : null;
-    if (!entry || entry.type !== 'web-start' || isExpired(entry.expiresAt, now)) {
-      if (requestId) pendingWebPairStarts.delete(requestId);
+    const token = startPageTokens.verify(body && body.page_token, requestId, now);
+    if (!token || startPageTokens.isUsed(token.id, now)) {
       return refuseJson('This pairing request is unknown, expired, or has already been used. Reload this page to start a new pairing link.');
     }
-    const cookie = parseCookieHeader(request.headers.get('cookie')).get(pairCsrfCookieName(requestId, secureCookie));
-    if (typeof body.csrf !== 'string' || !timingSafeEqualStr(body.csrf, entry.csrf)
-      || typeof cookie !== 'string' || !timingSafeEqualStr(cookie, entry.csrf)) {
-      return refuseJson('Pairing must be started from this server\'s own pairing page.', 403, 'access_denied');
+    const cookie = parseCookieHeader(request.headers.get('cookie')).get(pairCsrfCookieName(token.id, secureCookie));
+    if (!startPageTokens.checkCsrf(token, body && body.csrf, cookie)) {
+      return refuseJson('Pairing must be started from this server\'s own pairing page. Open /oauth/pair/start and try again.', 403, 'access_denied');
     }
-    const verified = verifyPairingSignature(entry, rawBody, body, request.headers.get('authorization'), {
-      expectedUrl: pairStartUrl,
-      requireTokenId: false,
-    });
-    if (!verified.ok) {
-      pendingWebPairStarts.delete(requestId);
-      return verified;
+    if (startPageTokens.isFull(now)) {
+      return refuseJson(
+        'Too many confirmed pairing starts are waiting to expire on this server; wait a few minutes and try again.',
+        503,
+        'temporarily_unavailable',
+      );
     }
-    const taken = pendingWebPairStarts.get(requestId);
-    pendingWebPairStarts.delete(requestId);
-    if (!taken || taken.type !== 'web-start' || isExpired(taken.expiresAt, now)) {
+    if (!startPageTokens.beginUse(token.id)) {
       return refuseJson('This pairing request is unknown, expired, or has already been used. Reload this page to start a new pairing link.');
+    }
+    try {
+      const entry = {
+        type: 'web-start',
+        requestId: token.id,
+        tokenId: null,
+        challenge: token.ch,
+        content: describeWebPairStart({ issuer, instanceOrigin, challenge: token.ch }),
+      };
+      const verified = verifyPairingSignature(entry, rawBody, body, request.headers.get('authorization'), {
+        expectedUrl: pairStartUrl,
+        requireTokenId: false,
+        onStartPage: true,
+      });
+      if (!verified.ok) {
+        return verified;
+      }
+      const committed = startPageTokens.commitSpent(token.id, token.exp, Date.now());
+      if (committed === 'used') {
+        return refuseJson('This pairing request is unknown, expired, or has already been used. Reload this page to start a new pairing link.');
+      }
+      if (committed === 'full') {
+        return refuseJson(
+          'Too many confirmed pairing starts are waiting to expire on this server; wait a few minutes and try again.',
+          503,
+          'temporarily_unavailable',
+        );
+      }
+    } finally {
+      startPageTokens.releaseUse(token.id);
     }
     const label = typeof body.label === 'string' ? body.label : null;
     try {
@@ -1034,7 +1093,13 @@ export function createPairingService({
   async function completePairing(request, rawBody, body, { peerKey = 'default' } = {}) {
     const origin = request.headers.get('origin');
     if (!origin || origin !== issuer) {
-      return refuseJson('Pairing must be submitted from this server\'s own pairing page.', 403, 'access_denied');
+      return refuseJson(
+        webPairing
+          ? 'Pairing must be submitted from this server\'s own pairing page. Open /oauth/pair/start to create a new link and try again.'
+          : 'Pairing must be submitted from this server\'s own pairing page.',
+        403,
+        'access_denied',
+      );
     }
     const requestId = body && typeof body.request_id === 'string' ? body.request_id : '';
     const entry = requestId ? await store.getPendingPair(requestId) : null;
@@ -1048,7 +1113,13 @@ export function createPairingService({
     const cookie = parseCookieHeader(request.headers.get('cookie')).get(pairCsrfCookieName(requestId, secureCookie));
     if (typeof body.csrf !== 'string' || !timingSafeEqualStr(body.csrf, entry.csrf)
       || typeof cookie !== 'string' || !timingSafeEqualStr(cookie, entry.csrf)) {
-      return refuseJson('Pairing must be submitted from this server\'s own pairing page.', 403, 'access_denied');
+      return refuseJson(
+        webPairing
+          ? 'Pairing must be submitted from this server\'s own pairing page. Open /oauth/pair/start to create a new link and try again.'
+          : 'Pairing must be submitted from this server\'s own pairing page.',
+        403,
+        'access_denied',
+      );
     }
 
     // Verify NIP-07 owner signature FIRST so a link holder without the owner key cannot burn the link OR advance

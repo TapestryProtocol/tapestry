@@ -35,7 +35,8 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
 | X | every other string | X1 to X268, X270 to X278, X280 to X303 | 5 |
-| HA | the words of the Health Audit tab, a placeholder | HA1 to HA10 | 5.16 |
+| AT | the words of a word's tab "Graphical View", which draws its Atoms | AT1 to AT13 | 5.24 |
+| HA | the words of the two Health Audit tabs: the whole graph's, a placeholder (HA1 to HA10), and a concept's (HA11 to HA24) | HA1 to HA24 | 5.16, 5.23 |
 | CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH358 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d; CH354 to CH358 from story 4's addition of 2026-12-21), with CH359 set aside for them; CH360 to CH369 for making a word's Atoms (story 2 of the epic `node-reduction-verdict`); CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps. CH311 to CH319 and CH370 to CH399 stay free | 4.9 |
 | L | thirty more strings, numbered on their own: sixteen accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L30 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
@@ -1149,6 +1150,8 @@ The rows keep the order of the screens, in twenty-two groups. Nine X ids stand o
 | 5.20 The sheets and the trail screen | X214, X215, L2, L3, X216 to X240 |
 | 5.21 The picture "Concept headers only" | X248 to X268 |
 | 5.22 Node reduction | X270 to X278, X280 to X303 |
+| 5.23 A concept's Health Audit | HA11 to HA24 |
+| 5.24 A word's Graphical View | AT1 to AT13 |
 
 ### 5.1 Frame
 
@@ -1648,6 +1651,54 @@ The third tab of a word's Advanced (X198), which says whether the word can be re
 | X302 | the reason of "Every field has a property node" when each has one and some share one, so an Atom couldn't say which field it holds | "{n} fields share a property node." | {n}: those fields. Each is listed under "Show details", as X287's are |
 | X303 | the reason of "Every value can be a value node" when the word's Tapestry JSON holds only what the graph rebuilds, so there is nothing to make Atoms of | "It has no data of its own." | none |
 
+### 5.23 A concept's Health Audit
+
+The ninth tab of a concept, after "Graphical View". It says whether the concept is put together properly, what is wrong and where to go. Story concept-health-audit #1; ADR concept-health-audit/0001 Decision 6. The owner approved HA11, HA13 to HA15, HA21 and HA12's first two strings with the story, the rest with the ADR as written, and HA24 with the test plan, all on 2026-12-23.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| HA11 | the tab | "Health Audit" | none |
+| HA12 | the answer, first on the card and its largest text: every check passes · some don't · one doesn't | "All {m} checks pass." · "{n} of {m} checks don't pass." · "1 of {m} checks doesn't pass." | {n}: the checks that fail or could not be checked. {m}: the checks that are built, 3 today. Its mark is "Fails" when one fails, else "Could not be checked" when one could not be |
+| HA13 | under HA12 | "{k} more checks aren't built yet." | {k}: the rows that read HA15 |
+| HA14 | the six rows, in order | "Core nodes" · "Orphans" · "JSON Schema and property tree" · "Validation" · "Uniqueness" · "Reduction" | none |
+| HA15 | the last three rows, which carry no mark | "Not built yet" | none |
+| HA16 | "Core nodes": it passes · it fails · one line for each role with no node | "All 8 core nodes are here." · "{n} of its 8 core nodes are here." · "{role}: no node with a tapestryKey holds this role" | {n}: the roles that have a node. {role}: B31's word for it, such as "concept graph" |
+| HA17 | "Orphans": it passes · it fails · it fails for one node | "Each of its {m} core nodes, sets and properties is an element of some concept." · "{n} of its {m} core nodes, sets and properties are elements of no concept." · "1 of its {m} core nodes, sets and properties is an element of no concept." | {m}: the nodes judged, each once. {n}: those in no concept, listed under "Show details", each a link to its page |
+| HA18 | "Orphans", last, when some nodes are elements of the concept word and no other: several · one | "{n} are elements of the concept **word** alone. The graph rules report them." · "1 is an element of the concept **word** alone. The graph rules report it." | {n}: those nodes. They pass here |
+| HA19 | "JSON Schema and property tree": it passes · the concept has no JSON Schema node | "They have the same fields, with the same types." · "This concept has no JSON Schema node." | none. Its other reasons are X276, X277 and X291 to X294 |
+| HA20 | under a JSON Schema's result, when the graph's JSON Schema is another one | "The json tag node holds a different JSON Schema. This check goes by the Tapestry LMDB." | none. It changes no result |
+| HA21 | under a fault that no page of the Explorer can mend | "The Explorer can't fix this yet." | none |
+| HA22 | in place of HA21, under fields that differ, in a concept that this instance's assistant made and whose properties can be changed | "The next change to a property there brings the two in line." | none. "There" is the Properties tab, which HA23's second link opens |
+| HA23 | the links under a fault, to where it is mended or, where it can't be, to where it shows | "Open Core nodes" · "Open Properties" · "Open Stored JSON" | none |
+| HA24 | "Orphans", after HA17, when more nodes are in no concept than the list holds | "The list shows the first {m}." | {m}: how many the list holds, 200 |
+
+- "Health Audit" keeps the owner's capitals, as in X172.
+- "Checking…" (X104) stands while the checks run, and "Check again" (X280) runs them again.
+- With more than one JSON Schema node, each result stands under that node's name, a link to its page.
+
+### 5.24 A word's Graphical View
+
+The third tab of a word, after "Relationships". It draws the word's Atoms beside the property tree of the concept it is seen from. Story node-reduction-verdict #3; ADR node-reduction-verdict/0003 Decision 6. The owner approved AT4, AT6 to AT9 and the first string of AT1, AT2 and AT5 with the story, and the rest with the ADR, all on 2026-12-23.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| AT1 | over the picture, for a word with Atoms and several concepts: several belong to the one seen · one does · none does | "{n} of its {m} Atoms belong to **{concept}**." · "1 of its {m} Atoms belongs to **{concept}**." · "None of its {m} Atoms belong to **{concept}**." | {n}: the Atoms whose property node is in that concept's property tree. {m}: all of the word's. {concept}: the concept in "Seen from" |
+| AT2 | after AT1, whose the rest are: several · one · all of them | "The others belong to **{concepts}**." · "The other belongs to **{concepts}**." · "They belong to **{concepts}**." | {concepts}: the other concepts that have some, with commas. Left out when AT13 shows |
+| AT3 | in place of AT1 and AT2, when one concept has them all and is the one seen; and for a word's one Atom, whichever concept has it | "All {m} of its Atoms belong to **{concept}**." · "Its one Atom belongs to **{concept}**." | {m}: as in AT1. {concept}: the concept that has them |
+| AT4 | over the picture, with no Atoms, when the word can be reduced and some are drawn | "It has no Atoms yet. The dashed ones are proposed." | none |
+| AT5 | in place of AT4, when it can't be reduced: some are drawn · none is | "It can't be reduced yet. The dashed Atoms are the ones it could have." · "It can't be reduced yet, and none of its fields here could have an Atom." | none. The link "Node reduction" (X198) follows |
+| AT6 | over the picture, when its Atoms differ from its data | "Its Atoms no longer match its data." | none. AT13 follows when it holds, and then the link "Node reduction" |
+| AT7 | under the name of an empty place, why it has no Atom: the word has no such field · the graph rebuilds it · it is a list, or in one · its value can't be one · anything else · the field has no property node | "not filled" · "from the graph" · "a list" · "can't be a value node" · "no Atom" · "no property node" | none. "no Atom" also names an empty place in the key |
+| AT8 | under the name of an Atom that doesn't hold what the word does | "differs" | none |
+| AT9 | over the picture, last, when the concept has no primary property | "The concept **{concept}** has no property tree, so it holds none of this word's Atoms." | {concept}: as in AT1 |
+| AT10 | in the key, and the preview panel's kind line | "proposed Atom" · "proposed value" | none. Once they are made: "Atom" and "tapestry value" (X169) |
+| AT11 | the preview panel of an Atom or a value | "Field" · "Value" | none. An object's Atom has no value, and a value no field |
+| AT12 | in place of AT4 or AT5, with no Atoms and none drawn, when a field may still get one: another concept with the same key has it, the word fills none of this concept's fields, or its Tapestry JSON can't be read | "It has no Atoms yet, and none are proposed here." | none. The link "Node reduction" follows when the word can't be reduced |
+| AT13 | after AT6, when some of its Atoms are in no property tree of its concepts: several · one | "{n} of its Atoms belong to none of its concepts." · "1 of its Atoms belongs to none of its concepts." | {n}: how many |
+
+- The tab, its help, its key's title and "Put back" are those of a concept's "Graphical View".
+- With a property tree of over 1,000 places, X294's last string stands over the picture, alone.
+
 ## 6. Words outside the string families
 
 These words fill a slot of a string, come from the product, or stand with another row. Some of them have a W or B id of their own, and a builder cites them by that id: W1 in 6.5, and B1, B13, B24, B27 and B34 (section 1.1). The rest have no id of their own.
@@ -1777,7 +1828,7 @@ No saved read gives these values as they stand. "Inferred" marks a value that th
 | "Checked 12 of 55" | X104 | 55 is real. The state and the 12 are samples, as the screen R3-ElementsChecking draws them. |
 | "word and goldenRetriever" | X137 | Inferred: Rover's word types, less the concepts whose class thread reaches Rover. |
 | the concept ruling, as one of the three concepts that carry the button X184 | X184 | Inferred: the product team reads the concept that owns the property supersedes off the end of the property's address. |
-| every string of a concept with no JSON Schema | TL4, X110, X123, X133 | No real concept lacks a JSON Schema. |
+| every string of a concept with no JSON Schema | TL4, X110, X123, X133 | No real concept lacked a JSON Schema when these were written. *atom* and *tapestry value* do, on david.tapestry.ninja since 2026-12-22. |
 | the address spelling and its example values | section 6.6 | A design proposal. Engineering sets the final spelling. |
 | "phys" and "random walk" as typed words | section 6.6 | Sample input. |
 | every failure, every reading state and every refusal | sections 5.2 to 5.4, and each reading and failure string | States, shown with sample content where a read is missing. |

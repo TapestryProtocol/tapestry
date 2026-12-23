@@ -603,13 +603,20 @@ test('WR18: rules repair leaves the installed-firmware record untouched and says
     const dir = tmp(`wt-repair-record-${mode}-`);
     const copyFile = path.join(dir, 'graph.json');
     fs.copyFileSync(file, copyFile);
-    const settings = path.join(dir, 'settings.json');
+    const settings = path.join(dir, `wr18-safety-${mode}.json`);
     fs.writeFileSync(settings, JSON.stringify({ adminPubkeys: [S.ADMIN], firmwareSafety: { on: mode === 'on' } }, null, 2) + '\n');
     const env = { ...S.childEnv(dir), TAPESTRY_SETTINGS_PATH: settings };
+    assert(JSON.parse(fs.readFileSync(settings, 'utf8')).firmwareSafety.on === (mode === 'on'),
+      `WR18 (${mode}): settings file must keep firmwareSafety.on=${mode === 'on'} after childEnv`);
     const r = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: copyFile }, requests: [
+      { id: 'probe', method: 'GET', url: `/api/tapestry/graph/describe-section?node=${recKey}&concept=${ctx.k.hound}`, caller: 'owner' },
       get('check', { scope: recKey }),
       post('repair', { rule: RULE, scope: recKey }),
     ], cli: [] }] }, { dir, env }));
+    const probe = r.req('probe');
+    const wantProbe = mode === 'on' ? 'firmware-node' : 'firmware-record';
+    assert(probe.status === 200 && probe.body && probe.body.data && probe.body.data.fields === wantProbe,
+      `WR18 (${mode}): switch probe inside harness must confirm safety ${mode} (describe-section fields=${wantProbe}); got ${probe.status} ${show(probe.body).slice(0, 300)}`);
     const vs = ok(r, 'check').violations;
     const finding = vs.find((v) => v.node && v.node.tapestryKey === recKey && v.key === 'hound');
     assert(finding && finding.fix === null && finding.choice && /record of the firmware installed/i.test(finding.choice.why),

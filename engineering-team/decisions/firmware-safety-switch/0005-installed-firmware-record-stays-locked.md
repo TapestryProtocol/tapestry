@@ -23,12 +23,12 @@ Because the installed-firmware list records the nodes that firmware installation
    - With firmware safety off, those four answer `firmware-record` (`409`).
    - `graph add-to-concept` answers `firmware-record` (`409`) with safety on or off.
    - The refusal message is `"This node is the record of the firmware installed here. It changes only when firmware is installed."` It never appends `SAFETY_LINE` and never mentions the safety switch.
-   - Each of the five operations calls `refuseInstalledRecord` immediately after reading the node, before any check that follows the safety switch.
+   - Each of the five operations calls `refuseInstalledRecord` before any check that follows the safety switch: `graph update-node`, `graph delete-node`, and `graph move-element` run it immediately after reading the node, whereas `graph add-to-concept` and `graph remove-from-concept` run `M.theNode` first (so `made-elsewhere` or `tag-node` on the node can answer before this check; nothing is written either way).
    - Outside the operations list, `POST /api/normalize/save-element-json`, `POST /api/normalize/set-json-tag`, `POST /api/tapestry-key/:key`, `POST /api/normalize/set-b-tag`, `POST /api/normalize/set-slug`, and `POST /api/property/generate-json-schema` read the same lock through `routeNodeLockRefusal` (`src/operations/catalog/graph/_firmwareSafety.js`, called via `src/lib/routeFirmware.js`'s `refuseLockedNode`).
 
 4. **Read predictors and `rules repair` match the write lock.**
    - `graph describe-section` reads `FS.installedRecordCode(facts.uuid, 'firmware-node')` for both `fields` and `rename`.
-   - `src/operations/catalog/graph/_locks.js` (`claimRefusal`, shared by `graph list-elements` and `graph list-element-moves`) returns `firmware-membership` with safety on and `firmware-record` with safety off for the installed-firmware record.
+   - `src/operations/catalog/graph/_locks.js` (shared by `graph list-elements` and `graph list-element-moves`) and `src/operations/catalog/graph/list-element-moves.js` check the installed-firmware record before concept-level refusals (matching `graph remove-from-concept`, where node-level `made-elsewhere` still runs first, and `graph move-element`, where the installed-firmware record check runs first), returning `firmware-membership` with safety on and `firmware-record` with safety off.
    - `src/operations/rules/word-types-hold-concept-keys.js` (`choiceFor`) leaves the installed-firmware record untouched with a choice explaining why, with safety on or off.
 
 ## Modularity and Cost

@@ -188,6 +188,9 @@ async function lockReasons(read, { concept = null, set = null, held = new Map() 
     const hit = X.changedElsewhere({ conceptUuids: before.map((c) => headerOf.get(c)).filter(Boolean).map((h) => h.uuid), labels: facts.labels, uuid: facts.uuid });
     const isHeader = M.isHeaderHit(hit);
     const atNode = nodeRefusals(facts, hit);
+    const recCode = FS.installedRecordCode(facts.uuid, null)
+      ? (locked ? M.FIRMWARE_MEMBERSHIP.code : FS.FIRMWARE_RECORD.code)
+      : null;
 
     for (const s of sets) {
       const setNode = setNodes.get(s.tapestryKey) || null;
@@ -198,20 +201,24 @@ async function lockReasons(read, { concept = null, set = null, held = new Map() 
       const stays = [...after].filter((c) => !reserved(c));
       const left = before.filter((c) => !after.has(c) && !reserved(c)).map((c) => ({ concept: c, key: (headerOf.get(c) && headerOf.get(c).oKey) || null, uuid: (headerOf.get(c) && headerOf.get(c).uuid) || null }));
 
-      // removeRefused: the node, then the concept and the set, which hold only when they hold whichever listed concept a
-      // call names, then the guard and the claims.
+      // removeRefused: the node (tag-node / made-elsewhere from M.theNode), then the installed-firmware record (before
+      // concept refusals, matching remove-from-concept.js), then the concept and the set, then the guard and claims.
       let removeRefused = atNode.remove;
       if (!removeRefused) {
-        const perConcept = listed.map((l) => conceptRemoveRefusal({ oKey: keyOfListed(l), uuid: l.concept.uuid, nodeIsHeader: isHeader })
-          || (s.tapestryKey !== l.superset && S.kindOf(setNode) === 'other' ? X.NOT_A_SET.code : null));
-        const one = perConcept.length && perConcept.every((c) => c && c === perConcept[0]) ? perConcept[0] : null;
-        removeRefused = one || await removeRefusal({ facts, tags, setNode, isSuperset: listed.some((l) => l.superset === s.tapestryKey), ways, stays, left, locked });
+        if (recCode) {
+          removeRefused = recCode;
+        } else {
+          const perConcept = listed.map((l) => conceptRemoveRefusal({ oKey: keyOfListed(l), uuid: l.concept.uuid, nodeIsHeader: isHeader })
+            || (s.tapestryKey !== l.superset && S.kindOf(setNode) === 'other' ? X.NOT_A_SET.code : null));
+          const one = perConcept.length && perConcept.every((c) => c && c === perConcept[0]) ? perConcept[0] : null;
+          removeRefused = one || await removeRefusal({ facts, tags, setNode, isSuperset: listed.some((l) => l.superset === s.tapestryKey), ways, stays, left, locked });
+        }
       }
 
-      // moveRefused: the node, then from, then from's own links with no concept left.
-      // From a set of atom or tapestry value nothing is moved, as move-element's step 6 has it: a listed concept is that set's.
+      // moveRefused: the installed-firmware record first (matching move-element.js), then the node, then from, then
+      // from's own links with no concept left. From a set of atom or tapestry value nothing is moved.
       const aside = listed.some((l) => K.holdsNoWords(l.concept.uuid)) ? M.MADE_ELSEWHERE_REMOVE.code : null;
-      const moveRefused = atNode.move || aside || await moveRefusal({ facts, tags, setNode, propertiesSet: propertiesSets.has(s.tapestryKey), ways: ways.filter((w) => w.from === s.tapestryKey), locked });
+      const moveRefused = recCode || atNode.move || aside || await moveRefusal({ facts, tags, setNode, propertiesSet: propertiesSets.has(s.tapestryKey), ways: ways.filter((w) => w.from === s.tapestryKey), locked });
 
       out.set(s.tapestryKey, { removeRefused, moveRefused });
     }

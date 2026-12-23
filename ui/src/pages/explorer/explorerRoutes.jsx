@@ -10,8 +10,10 @@ import CoreNodesTable from './CoreNodesTable';
 import RelationshipsTable from './RelationshipsTable';
 import ConceptPictures from './ConceptPictures';
 import ConceptGraphical from './ConceptGraphical';
+import ConceptHealthAudit from './ConceptHealthAudit';
 import WordPage from './WordPage';
 import WordOverview from './WordOverview';
+import WordGraphical from './WordGraphical';
 import WordRelationships from './WordRelationships';
 import NodesPage from './NodesPage';
 import PicturePage from './PicturePage';
@@ -36,7 +38,8 @@ import SearchResultsPage from './SearchResultsPage';
  *                                      /relationships open its tables. /sets opens on Tree, the sets workspace;
  *                                      ?view=table opens the Sets table (ADR concept-sets-workspace/0003 Decision 1).
  *                                      /pictures opens its three pictures, and /graphical the concept drawn whole (ADR
- *                                      concept-graphical-view/0001)
+ *                                      concept-graphical-view/0001); /health-audit says whether the concept is put
+ *                                      together properly (ADR concept-health-audit/0001)
  *   /explorer/concept/{key}/...        any other path under a concept: its "Overview", with replace
  *   /explorer/node/{key}               one word's page on "Overview"; ?from={concept key} names the concept it is
  *                                      seen from; /relationships opens its Relationships tab
@@ -79,6 +82,7 @@ const explorerRoutes = [
       { path: 'relationships', element: <RelationshipsTable /> },
       { path: 'pictures', element: <ConceptPictures /> },
       { path: 'graphical', element: <ConceptGraphical /> },
+      { path: 'health-audit', element: <ConceptHealthAudit /> },
       { path: '*', element: <ToOverview /> },
     ],
   },
@@ -88,6 +92,7 @@ const explorerRoutes = [
     children: [
       { index: true, element: <WordOverview /> },
       { path: 'relationships', element: <WordRelationships /> },
+      { path: 'graphical', element: <WordGraphical /> },
       // Any other path: WordPage's guard reads it first and, before the page reads, moves it or shows the not-found card
       // (ADR tapestry-explorer-connections/0005 Decision 2 and Amendment 3), so nothing this story opens reaches here.
       { path: '*', element: <ToWordOverview /> },

@@ -37,20 +37,34 @@ export function createTapestryClient({ env = process.env, io = { err: (s) => pro
       profile: baseCtx.identity.profile,
     },
     /** Fetch `GET /api/tapestry/operations` via the CLI library; throws Refused if neither owner nor admin. */
-    async fetchOperations() {
+    async fetchOperations({ timeout } = {}) {
       const ctx = freshCtx();
+      if (typeof timeout === 'number' && Number.isFinite(timeout) && timeout > 0) {
+        ctx.http = { ...ctx.http, timeout: Math.min(ctx.http.timeout, timeout) };
+      }
       const data = await cliOps.fetchList(ctx);
-      if (data.neither) throw new Refused(cliOps.notOwnerOrAdmin(ctx), data.neither);
+      if (data.neither) {
+        const err = new Refused(cliOps.notOwnerOrAdmin(ctx), data.neither);
+        err.callerNotAllowed = true;
+        err.httpStatus = 403;
+        throw err;
+      }
       return data;
     },
     /** Call one listed operation via the CLI library; returns `{ status, json }`. */
-    async callOperation(op, inputs) {
+    async callOperation(op, inputs, { timeout } = {}) {
       const ctx = freshCtx();
+      if (typeof timeout === 'number' && Number.isFinite(timeout) && timeout > 0) {
+        ctx.http = { ...ctx.http, timeout: Math.min(ctx.http.timeout, timeout) };
+      }
       return cliOps.callOperation(ctx, op, inputs);
     },
     /** Read `GET /api/deploy-safety/status` via the CLI transport; returns `{ status, json }`. */
-    async fetchDeploySafety() {
+    async fetchDeploySafety({ timeout } = {}) {
       const ctx = freshCtx();
+      if (typeof timeout === 'number' && Number.isFinite(timeout) && timeout > 0) {
+        ctx.http = { ...ctx.http, timeout: Math.min(ctx.http.timeout, timeout) };
+      }
       return cliInstance.send(ctx.origin, 'GET', '/api/deploy-safety/status', { ...ctx.http });
     },
   };

@@ -304,16 +304,16 @@ export function createOAuthRouter({
     }
     const rawBody = await readBody(request);
     if (rawBody === null) {
-      return { ok: false, response: oauthError(413, 'invalid_request', 'Request body is too large.') };
+      return { ok: false, response: oauthError(413, 'invalid_request', 'Request body is too large. Reload this page and try again.') };
     }
     let body;
     try {
       body = JSON.parse(rawBody);
     } catch {
-      return { ok: false, response: oauthError(400, 'invalid_request', 'Could not parse request submission.') };
+      return { ok: false, response: oauthError(400, 'invalid_request', 'Could not parse request submission. Reload this page and try again.') };
     }
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return { ok: false, response: oauthError(400, 'invalid_request', 'Could not parse request submission.') };
+      return { ok: false, response: oauthError(400, 'invalid_request', 'Could not parse request submission. Reload this page and try again.') };
     }
     return { ok: true, rawBody, body };
   }
