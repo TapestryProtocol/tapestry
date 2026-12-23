@@ -6,6 +6,9 @@
  * reading fresh from the instance with no cache on every write (Proposed ADRs mcp-server/0003 and mcp-server/0007).
  */
 
+/** Upper bound (ms) for each per-write caller-role check so a slow instance fails promptly instead of waiting 300s. */
+export const ROLE_CHECK_TIMEOUT_MS = 15_000;
+
 /**
  * Read the server key's current role from the Tapestry instance and verify it is `admin` (not `owner` or any other
  * role). Returns `{ ok: true, role: 'admin', opsData }` on success, or a structured refusal/not-sent result whose
@@ -14,7 +17,7 @@
 export async function verifyAdminWriteRole(client) {
   let opsData;
   try {
-    opsData = await client.fetchOperations();
+    opsData = await client.fetchOperations({ timeout: ROLE_CHECK_TIMEOUT_MS });
   } catch (err) {
     const detail = (err && err.message) || String(err);
     const t = err && typeof err === 'object' && err.transport && typeof err.transport === 'object' ? err.transport : null;
@@ -29,8 +32,13 @@ export async function verifyAdminWriteRole(client) {
         detail,
       };
     }
-    const isPlainMember = ((err && err.exit === 1) || (err && err.constructor && err.constructor.name === 'Refused'))
-      && /neither its owner nor an admin/i.test(detail);
+    const isPlainMember = Boolean(
+      err && (
+        err.callerNotAllowed === true
+        || (err.exit === 1 && err.httpStatus === 403)
+        || (err.exit === 1 && err.body && err.body.code === 'not-allowed')
+      ),
+    );
     if (isPlainMember) {
       return {
         ok: false,
