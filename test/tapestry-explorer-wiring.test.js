@@ -118,6 +118,9 @@
  * word's page sends for the owner, and /api/tapestry/lifecycle/seed-firmware, the restore, a POST sent through
  * useChange.js (WRITER) alone, as every change is. EXPECTED NOW (story 4, pre-implementation): S4's address test fails
  * and names those two addresses, which no Explorer file names yet; the other tests pass.
+ * Story concept-health-audit #1 (ADR concept-health-audit/0001 Decision 4) adds check-concept, the read a concept's tab
+ * "Health Audit" sends, to S4's addresses. EXPECTED NOW (pre-implementation): S4's address test fails and names it; the
+ * other tests pass.
  */
 
 const fs = require('fs');
@@ -252,6 +255,9 @@ const ADDRESSES = [
   // Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 8): the tab's "Create its Atoms…", its dry run and
   // the change, both through useChange.js (WRITER).
   '/api/tapestry/graph/create-atoms',
+  // Story concept-health-audit #1 (ADR concept-health-audit/0001 Decision 4): a concept's tab "Health Audit".
+  // ConceptHealthAudit.jsx reads check-concept on opening and on "Check again".
+  '/api/tapestry/graph/check-concept',
   // Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004 §§ 3a and 4a): a word's page reads
   // lifecycle firmware-edits for the owner (GET, ?node=<key>), and "Restore firmware's version" sends seed-firmware
   // through useChange.js (WRITER), which alone POSTs.

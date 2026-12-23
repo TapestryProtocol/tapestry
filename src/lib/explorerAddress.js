@@ -16,7 +16,8 @@
  *   healthAuditPath(graphKey, part)  /explorer/health-audit for overview (or no part), /explorer/health-audit/{part}
  *                        for the rest, ?graph= kept as the graph's other tabs keep it
  *   TABS                 a concept page's tabs, in order: overview, elements, sets, properties, core, relationships, pictures,
- *                        graphical (ADR concept-graphical-view/0001 Decision 1)
+ *                        graphical (ADR concept-graphical-view/0001 Decision 1), health-audit (ADR concept-health-audit/0001
+ *                        Decision 4)
  *   conceptPath(key, tab)  /explorer/concept/{key} for overview (or no tab), /explorer/concept/{key}/{tab} for the rest
  *   tabOf(segment)       the tab an address's last segment names: overview for none, the tab for any other entry of
  *                        TABS, null for anything else
@@ -89,7 +90,7 @@
 
 const CONCEPTS_PATH = '/explorer/concepts';
 const CONCEPT_PATH = '/explorer/concept';
-const TABS = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures', 'graphical'];
+const TABS = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures', 'graphical', 'health-audit'];
 const NODE_PATH = '/explorer/node';
 const NODE_TABS = ['overview', 'relationships'];
 const ADVANCED_TABS = ['properties', 'stored', 'reduction'];

@@ -789,6 +789,11 @@ const suites = [
   { file: 'tapestry-explorer-concept-pictures.test.js' },
   { file: 'concept-graphical-view-lib.test.js' },
   { file: 'concept-graphical-view.test.js' },
+  // concept-health-audit #1 (ADR concept-health-audit/0001): a concept's tab "Health Audit". Its words and pure module
+  // explorerConceptHealth.js, and ConceptHealthAudit rendered in Node via test/helpers/jsxRender.js. The read graph
+  // check-concept has its own suite under test/operations/graph/. Stack-free.
+  { file: 'concept-health-audit-lib.test.js' },
+  { file: 'concept-health-audit.test.js' },
   // node-reduction-verdict #3 (ADR node-reduction-verdict/0003): a word's tab "Graphical View". Its pure module
   // (explorerWordAtoms.js, the words AT1 to AT11 and the address), and the tab rendered in Node. The read graph
   // describe-atoms has its own suite under test/operations/graph/.

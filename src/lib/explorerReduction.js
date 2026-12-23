@@ -17,6 +17,9 @@
  *                          node-reduction-verdict/0002 Decisions 4, 8 and 9), is { heading, rows }: rows its two results,
  *                          each { id, mark, label, line, details }, none for a word with no Atoms, and null for one that
  *                          has none and can't be reduced. The answer at the top doesn't count them
+ *   lineOf(template, fills, mono)  a template's words as such parts
+ *   treeReasons(entry, WORDS)  the reasons of the rows about a JSON Schema and its property tree, for a concept's Health
+ *                          Audit too (explorerConceptHealth.js; ADR concept-health-audit/0001 Decision 6)
  *
  * Pure CJS; WORDS comes in, and explorerConcept.js gives the words of a concept's parts. It changes nothing in the answer. Imported by the browser through the
  * `@tapestry/explorerReduction` alias in ui/vite.config.js.
@@ -160,18 +163,38 @@ function differenceLine(d, WORDS) {
   ];
 }
 
-function entryRows(e, WORDS) {
+/**
+ * The reasons of an entry's four rows about the JSON Schema and its property tree, null for one that passes, and
+ * `differences`, a line for each field that differs. A concept's Health Audit words its faults with them too.
+ */
+function treeReasons({ tapestryJson, usable, propertyTree, propertyTreeMatch: match }, WORDS) {
   const L = WORDS.X275;
-  const row = (i, r, line, extra = {}) => ({ id: ROW_IDS[i], mark: r.outcome, label: L[i], line: r.outcome === 'passes' ? null : line, ...extra });
-  const tj = e.tapestryJson;
-  const usable = e.usable;
-  const own = e.ownSchemas;
-  const fits = e.nodeFits;
-  const BLOCKED_BY = { tapestryJson: L[0], usable: L[1], propertyTree: L[4], word: WORDS.X270 };
   let usableLine = null;
   if (usable.cause === 'blocked') usableLine = blocked(L[0], WORDS);
   else if (usable.cause === 'no-section') usableLine = lineOf(WORDS.X277[0]);
   else if (usable.cause === 'no-compile') usableLine = lineOf(WORDS.X277[1], { problem: usable.problem }, ['problem']);
+  let matchLine = null;
+  if (match.cause === 'blocked') matchLine = blocked({ tapestryJson: L[0], usable: L[1], propertyTree: L[4] }[match.blockedBy], WORDS);
+  else if (match.cause === 'unreadable') matchLine = howMany(WORDS.X294, match.unreadable);
+  else if (match.cause === 'too-large') matchLine = lineOf(WORDS.X294[2]);
+  else if (match.cause === 'no-section') matchLine = lineOf(WORDS.X292[2]);
+  else if (match.cause === 'differs') matchLine = howMany(WORDS.X292, match.differences.length);
+  return {
+    tapestryJson: tapestryJson.outcome === 'passes' ? null : lineOf(WORDS.X276[tapestryJson.cause === 'unreadable' ? 1 : 0]),
+    usable: usableLine,
+    propertyTree: propertyTree.outcome === 'passes' ? null : lineOf(WORDS.X291[propertyTree.cause === 'several' ? 1 : 0]),
+    propertyTreeMatch: matchLine,
+    differences: match.differences.map((d) => differenceLine(d, WORDS)),
+  };
+}
+
+function entryRows(e, WORDS) {
+  const L = WORDS.X275;
+  const row = (i, r, line, extra = {}) => ({ id: ROW_IDS[i], mark: r.outcome, label: L[i], line: r.outcome === 'passes' ? null : line, ...extra });
+  const why = treeReasons(e, WORDS);
+  const own = e.ownSchemas;
+  const fits = e.nodeFits;
+  const BLOCKED_BY = { tapestryJson: L[0], usable: L[1], word: WORDS.X270 };
   let ownLine = null;
   if (own.cause === 'blocked') ownLine = blocked(L[0], WORDS);
   else if (own.cause === 'no-schemas') ownLine = lineOf(WORDS.X281);
@@ -179,21 +202,13 @@ function entryRows(e, WORDS) {
   let fitsLine = null;
   if (fits.cause === 'blocked') fitsLine = blocked(BLOCKED_BY[fits.blockedBy], WORDS);
   else if (fits.outcome === 'fails') fitsLine = lineOf(WORDS.X282);
-  const tree = e.propertyTree;
-  const match = e.propertyTreeMatch;
-  let matchLine = null;
-  if (match.cause === 'blocked') matchLine = blocked(BLOCKED_BY[match.blockedBy], WORDS);
-  else if (match.cause === 'unreadable') matchLine = howMany(WORDS.X294, match.unreadable);
-  else if (match.cause === 'too-large') matchLine = lineOf(WORDS.X294[2]);
-  else if (match.cause === 'no-section') matchLine = lineOf(WORDS.X292[2]);
-  else if (match.cause === 'differs') matchLine = howMany(WORDS.X292, match.differences.length);
   return [
-    row(0, tj, lineOf(WORDS.X276[tj.cause === 'unreadable' ? 1 : 0])),
-    row(1, usable, usableLine),
+    row(0, e.tapestryJson, why.tapestryJson),
+    row(1, e.usable, why.usable),
     row(2, own, ownLine, { checks: own.checks }),
     row(3, fits, fitsLine, { check: fits.check }),
-    row(4, tree, lineOf(WORDS.X291[tree.cause === 'several' ? 1 : 0])),
-    row(5, match, matchLine, { details: match.differences.map((d) => differenceLine(d, WORDS)) }),
+    row(4, e.propertyTree, why.propertyTree),
+    row(5, e.propertyTreeMatch, why.propertyTreeMatch, { details: why.differences }),
   ];
 }
 
@@ -208,4 +223,4 @@ function rowsOf(answer, WORDS) {
   };
 }
 
-module.exports = { rowsOf };
+module.exports = { rowsOf, lineOf, treeReasons };
