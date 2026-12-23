@@ -39,6 +39,7 @@ import {
 } from './consent.js';
 import {
   DEFAULT_MAX_SPENT_PAGE_TOKENS,
+  assertPageTokenService,
   createPageTokenService,
 } from './page-token.js';
 
@@ -706,6 +707,7 @@ export function createPairingService({
   webPairing = false,
   ownerPage = false,
   maxSpentStarts = DEFAULT_MAX_WEB_PAIR_SPENT_STARTS,
+  startPageTokens: injectedStartPageTokens = null,
 }) {
   const pairUrl = `${issuer}/oauth/pair`;
   const pairStartUrl = `${issuer}/oauth/pair/start`;
@@ -718,11 +720,13 @@ export function createPairingService({
   const requestCodeAttempts = new Map();
   // Stateless signed page-token verifier for /oauth/pair/start: GET allocates zero server state; only
   // confirmed starts enter the bounded spent-token map.
-  const startPageTokens = createPageTokenService({
-    purpose: 'pair-start',
-    ttlMs: challengeTtlMs,
-    maxSpent: maxSpentStarts,
-  });
+  const startPageTokens = injectedStartPageTokens
+    ? assertPageTokenService(injectedStartPageTokens)
+    : createPageTokenService({
+        purpose: 'pair-start',
+        ttlMs: challengeTtlMs,
+        maxSpent: maxSpentStarts,
+      });
 
   function pruneCodeAttempts(now) {
     const cutoff = now - PAIR_CODE_ATTEMPT_WINDOW_MS;
