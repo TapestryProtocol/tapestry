@@ -21,6 +21,7 @@
  *   LR12 a refused owner read (401/403) says trust could not be read, not reading for ever
  *   LR13 under only-trusted, Fit all's accessible name counts the concepts shown
  *   LR14 a selected concept that only-trusted hides loses its selection and its preview closes
+ *   LR15 a shaded card keeps its selected look beside its band
  */
 
 const path = require('path');
@@ -248,6 +249,14 @@ test('LR14: a selected concept that only-trusted hides is no longer selected, an
   assert(panels.closed > closedBefore, 'the hidden concept\'s preview closes');
   await click(env, btn(env.tree, new RegExp(TRUST_WORDS.onlyTrusted)));
   assert(below().props['aria-pressed'] === false, 'it comes back unselected');
+});
+
+test('LR15: a shaded card keeps its selected look beside its band (AC-6)', async () => {
+  const { env } = await mountPicture();
+  await click(env, btn(env.tree, new RegExp(TRUST_WORDS.toggle)));
+  await click(env, all(cardOf(env.tree, 'trusted concept'), (n) => n.type === 'button')[0]);
+  const cls = cardOf(env.tree, 'trusted concept').props.className;
+  assert(cls.includes('explorer-picture-node-selected') && cls.includes('explorer-trust-trusted'), `class ${cls}`);
 });
 
 async function run() {
