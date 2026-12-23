@@ -117,6 +117,6 @@ On 2026-12-22, on a scratch instance of this branch, since taken down:
 - **After staging was merged in** (`d8410b4d1`; one conflict, in `SetsList.jsx`): the UI built, 390 suites passed one by one, the check on a fresh scratch instance passed again, and the Sets tab was looked at for an ordinary concept and for *tapestry value*. The full `npm test` wasn't run, since this Mac's local instance holds live agent memory; CI runs it on the pull request.
 
 ## Linked artifacts
-- ADR: `engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md`
+- ADR: `engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md`, with Amendment 1
 - Test plan: `engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.test-plan.md`
 - Review: `engineering-team/reviews/node-reduction-verdict/2-create-a-words-atoms.md`

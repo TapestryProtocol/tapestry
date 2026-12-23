@@ -1,6 +1,6 @@
 # ADR 0002: One operation creates a word's Atoms, and the readiness read compares them with the word
 
-**Status:** Accepted (by the owner, 2026-12-22, with its new wording)
+**Status:** Accepted (by the owner, 2026-12-22, with its new wording); Amendment 1 accepted (by the owner, 2026-12-22, during the review, but for the words of X302)
 **Date:** 2026-12-22
 **Story:** `engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.md`
 **Builds on:** ADR `node-reduction-verdict/0001` (whether a word can be reduced), and `docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md` § 4, R1 to R5 (what an Atom and a value node are).
@@ -222,3 +222,30 @@ Ids run on from the last used on every branch, 2026-12-22. The Implementer check
 - Names for Atoms in the Explorer's lists, a page for a value node, and drawing them. The picture's story takes these up.
 - Letting operations take a node whose key isn't a UUID.
 - Putting the two concepts and the three types in firmware.
+
+## Amendment 1 — what the review found
+
+**Status:** Accepted by the owner on 2026-12-22. "Fix them all" answered a message that gave points 1, 2 and 4 in plain words and named the sixteen findings. The words of X302 are new since then, and wait for the owner.
+
+1. **An Atom's place is directly inside what it hangs from.** This replaces Decision 3's second bullet. For an Atom of the word that is a section, and for any other it is the place of the Atom above it. An Atom none of whose property node's places is there doesn't say its field.
+   - Which of several property nodes gives an object its name no longer matters. So a word of two concepts with one key gets its Atoms, even when each concept describes a different part of one object.
+   - A property node that moved under a field no longer puts an object inside a text, so the read answers `differs` where it failed.
+2. **Two fields can't share a property node.** An Atom says its field only through its property node, so two Atoms of one property node couldn't be told apart. "Every field has a property node" then fails, cause `shared`, naming those fields. A field with no node comes first, and so does a tree that can't be checked. With this, "no word should reach" `atoms-would-differ` holds again.
+3. **The delete rule skips less.** Decision 5's last point is about a relationship **from** an Atom. An Atom that is an element of the concept, or of the set, being deleted counts as an element.
+4. **The two concepts take no sets, and go under no other set.** `link-set` refuses when either end is in the class thread of *atom* or *tapestry value*, and `create-set` when its parent is, both `made-elsewhere`. A repeat still answers as it did. `list-set-links` says so for each set, as `linkRefused`, so the Sets tab offers no "New set" there.
+5. **`add-relationship` refuses an Atom at either end,** `made-elsewhere`: Decision 5's "changed by no other operation" covers its relationships. `remove-relationship` still takes out one that an older path left.
+6. **The instance is read again under the locks.** A concept that went meanwhile is then `not-ready`, not a value node in no concept.
+7. **A value's name is its value wherever a list sorts or filters** (Decision 8). `list-nodes` gives it as `workedOutName`. `list-elements` gives an element that is an Atom or a value node, and no word, its `kind`, so a value that looks like a UUID is told apart too.
+8. **`list-node-concepts` says which concepts count,** as `counts`: false for *word*, *graphContext*, *atom* and *tapestry value*. The Concepts card goes by it, as Decisions 5 and 6 ask.
+9. **Words.**
+
+   | Id | Where | Text |
+   |---|---|---|
+   | X301 | under the title, on "Node reduction" alone, in place of X196 | "Advanced. This is the node as the graph stores it." |
+   | X302 | "Every field has a property node", cause `shared` | "{n} fields share a property node." |
+   | X274 (*in use*) | "The rebuilt JSON fits each of its JSON Schemas", for a word with none | unchanged |
+
+10. **More ways can still break the pairing.** The Consequences named two. These are also known, and stay open until a story closes them:
+    - `import file` can restore a word's membership in *tapestry value* without the label or an Atom.
+    - `import nostr` puts an element in either concept when a letter's `z` tag names it, since anyone's letter is accepted.
+    - The raw routes in `src/api/normalize/` can add a node to either concept, or strip one's memberships.
