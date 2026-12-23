@@ -4894,7 +4894,8 @@ paths:
         The owner, admins and direct-local callers (src/middleware/routeAccess.js, an owner read). While firmware safety
         is on, which is the default, the graph operations keep firmware's own concepts, memberships, set links and nodes
         locked (firmware-concept, firmware-membership, firmware-link, firmware-node). While it is off, everyone who can
-        write may change them, except for a load-bearing few, which need acceptBreaking (load-bearing). Read from
+        write may change them, except for a load-bearing few, which need acceptBreaking (load-bearing), and the
+        installed-firmware record, which stays locked even while firmware safety is off (firmware-record). Read from
         settings.json at every call (ADR firmware-safety-switch/0002 § 1): a settings file that can't be read means on
         (source unreadable); the owner's stored choice is source owner; with none, on (source default). There is no
         environment or brainstorm.conf setting.

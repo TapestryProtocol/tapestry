@@ -628,6 +628,31 @@ test('U5: docs/CONFIGURATION.md has a section on firmware safety after "Publish 
   assert(/firmwareSafety/.test(body) && /\/api\/firmware-safety/.test(body), `the section names the key firmwareSafety and the route /api/firmware-safety; got ${show(body.slice(0, 500))}`);
 });
 
+test('U6: all four safety-off documentation places name the installed-firmware record exception (stays locked)', async () => {
+  const wrong = [];
+  const hasRecordException = (s) => /installed-firmware record|record of the installed firmware/i.test(s) && /stays?\s+locked|remains?\s+locked/i.test(s);
+
+  const catalog = safeRead(CATALOG);
+  const conventions = (catalog.split('\n## Conventions')[1] || '').split('\n## ')[0];
+  const fwBullet = (conventions.split('\n').find((l) => /\*\*Firmware safety\.\*\*/.test(l)) || '');
+  if (!hasRecordException(fwBullet)) wrong.push('docs/GRAPH_OPERATIONS_CATALOG.md Conventions Firmware safety bullet');
+
+  const moveRow = catalogRow(catalog, 'list-element-moves');
+  if (!hasRecordException(moveRow)) wrong.push('docs/GRAPH_OPERATIONS_CATALOG.md list-element-moves row');
+
+  const bibleFw = bibleSection(safeRead(BIBLE), '## 7. Firmware');
+  const bibleSafetyIdx = bibleFw.indexOf('Firmware safety locks');
+  const bibleSafetyText = bibleSafetyIdx >= 0 ? bibleFw.slice(bibleSafetyIdx, bibleSafetyIdx + 2400) : '';
+  if (!hasRecordException(bibleSafetyText)) wrong.push('BIBLE.md §7 Firmware safety section');
+
+  const openapi = safeRead(OPENAPI);
+  const oaIdx = openapi.indexOf('/api/firmware-safety:');
+  const oaBlock = oaIdx >= 0 ? openapi.slice(oaIdx, oaIdx + 1600) : '';
+  if (!hasRecordException(oaBlock)) wrong.push('src/api/openapi.yaml /api/firmware-safety description');
+
+  assert(wrong.length === 0, `Missing installed-firmware record exception sentence in: ${wrong.join('; ')}`);
+});
+
 /* ───────────────────────── runner ───────────────────────── */
 
 async function run() {

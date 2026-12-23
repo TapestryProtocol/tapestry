@@ -426,6 +426,45 @@ test('LM8: the installed-firmware record reports firmware-membership with safety
     assert(m.status === 409 && m.body && m.body.code === want,
       `LM8 (${mode}): move-element answers 409 ${want}; got ${m.status} ${show(m.body).slice(0, 300)}`);
   }
+
+  // Hand-placed in `property` (a made-elsewhere concept): list-element-moves still matches move-element, on and off.
+  const F = require(path.join(ROOT, 'test/helpers/seedFirmwareFixtures.js'));
+  const propSt = F.seededState();
+  const sRec = propSt.nodes.find((n) => n.props && n.props.uuid === `39999:${S.TA}:installed-firmware` && !n.labels.includes('NostrEventTag'));
+  const propH = propSt.nodes.find((n) => n.props && n.props.uuid === `39998:${S.TA}:property` && !n.labels.includes('NostrEventTag'));
+  const propSup = propSt.nodes.find((n) => n.props && n.props.uuid === `39999:${S.TA}:property-superset` && !n.labels.includes('NostrEventTag'));
+  assert(sRec && propH && propSup, 'setup: seeded graph holds record, property and property superset');
+  const propSetKey = '11111111-1111-4111-8111-111111111198';
+  const propSetEid = propSt.nextEid++;
+  propSt.nodes.push({
+    eid: propSetEid,
+    labels: ['TapestryNode', 'Set', 'ListItem'],
+    props: { tapestryKey: propSetKey, name: 'Test Property Subset', tapestryValue: 'Test Property Subset', uuid: `39999:${S.TA}:test-prop-subset-lm8` },
+  });
+  propSt.rels.push({ eid: propSt.nextEid++, type: 'IS_A_SUPERSET_OF', from: propSup.eid, to: propSetEid, props: {} });
+  propSt.rels.push({ eid: propSt.nextEid++, type: 'HAS_ELEMENT', from: propSup.eid, to: sRec.eid, props: {} });
+  const propDir = tmp('lm8-property-');
+  const propFile = path.join(propDir, 'graph.json');
+  G.writeState(propFile, propSt);
+  for (const [mode, want] of [['on', 'firmware-membership'], ['off', 'firmware-record']]) {
+    const settings = path.join(propDir, `settings-lm8-prop-${mode}.json`);
+    fs.writeFileSync(settings, JSON.stringify({ adminPubkeys: [S.ADMIN], firmwareSafety: { on: mode === 'on' } }, null, 2) + '\n');
+    const a = runOn(propFile, [{
+      requests: [
+        get('lem', sRec.props.tapestryKey),
+        mv('mv', sRec.props.tapestryKey, propSup.props.tapestryKey, propSetKey),
+      ],
+    }], { env: (d) => ({ ...S.childEnv(d), TAPESTRY_SETTINGS_PATH: settings }) });
+    const d = ok(a, 'lem');
+    assert(valid(d), `LM8 property (${mode}): answer validates against result schema; got ${show(valid.errors).slice(0, 400)}`);
+    assert(d.refused === null, `LM8 property (${mode}): top-level refused must be null (not made-elsewhere); got ${show(d.refused)}`);
+    const row = rowOf(d, propH.props.tapestryKey, propSup.props.tapestryKey);
+    assert(row && row.refused === want && row.author === null && same(row.to, []),
+      `LM8 property (${mode}): property row refused must equal ${want}; got ${show(row)}`);
+    const m = a.req('mv');
+    assert(m.status === 409 && m.body && m.body.code === want,
+      `LM8 property (${mode}): move-element answers 409 ${want}; got ${m.status} ${show(m.body).slice(0, 300)}`);
+  }
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

@@ -685,6 +685,73 @@ test('LR10: the installed-firmware record reports firmware-membership with safet
     assert(lemSays(a.req('lem'), k.beagle, k.beagleSuperset) === want,
       `LR10 (${mode}): list-element-moves answers ${want}; got ${show(lemSays(a.req('lem'), k.beagle, k.beagleSuperset))}`);
   }
+
+  // Real seeded graph (lifecycle seed-firmware): listing the `word` concept with sets matches remove-from-concept for
+  // the installed-firmware record (safety on and off), and placing the record in `property` matches move-element.
+  const F = require(path.join(ROOT, 'test/helpers/seedFirmwareFixtures.js'));
+  const seededSt = F.seededState();
+  const sRec = seededSt.nodes.find((n) => n.props && n.props.uuid === `39999:${S.TA}:installed-firmware` && !n.labels.includes('NostrEventTag'));
+  const wordH = seededSt.nodes.find((n) => n.props && n.props.uuid === `39998:${S.TA}:word` && !n.labels.includes('NostrEventTag'));
+  const propH = seededSt.nodes.find((n) => n.props && n.props.uuid === `39998:${S.TA}:property` && !n.labels.includes('NostrEventTag'));
+  const propSup = seededSt.nodes.find((n) => n.props && n.props.uuid === `39999:${S.TA}:property-superset` && !n.labels.includes('NostrEventTag'));
+  assert(sRec && wordH && propH && propSup, 'setup: seeded graph holds record, word, property and property superset');
+  const seededWordFile = path.join(tmp('lr10-seeded-word-'), 'graph.json');
+  G.writeState(seededWordFile, seededSt);
+
+  // Hand-placed property case on a copy so the word-only case stays untouched by made-elsewhere.
+  const propSt = JSON.parse(JSON.stringify(seededSt));
+  const pRec = propSt.nodes.find((n) => n.props && n.props.tapestryKey === sRec.props.tapestryKey);
+  const pSup = propSt.nodes.find((n) => n.props && n.props.tapestryKey === propSup.props.tapestryKey);
+  const propSetKey = '11111111-1111-4111-8111-111111111199';
+  const propSetEid = propSt.nextEid++;
+  propSt.nodes.push({
+    eid: propSetEid,
+    labels: ['TapestryNode', 'Set', 'ListItem'],
+    props: { tapestryKey: propSetKey, name: 'Test Property Subset', tapestryValue: 'Test Property Subset', uuid: `39999:${S.TA}:test-prop-subset` },
+  });
+  propSt.rels.push({ eid: propSt.nextEid++, type: 'IS_A_SUPERSET_OF', from: pSup.eid, to: propSetEid, props: {} });
+  propSt.rels.push({ eid: propSt.nextEid++, type: 'HAS_ELEMENT', from: pSup.eid, to: pRec.eid, props: {} });
+  const seededPropFile = path.join(tmp('lr10-seeded-prop-'), 'graph.json');
+  G.writeState(seededPropFile, propSt);
+
+  for (const [mode, want] of [['on', 'firmware-membership'], ['off', 'firmware-record']]) {
+    // 1. Real seeded graph: list-elements on `word` with sets (paginating if needed to reach the record).
+    let recEntry = null;
+    let cursor;
+    for (let page = 0; page < 10 && !recEntry; page += 1) {
+      const qParams = { concept: wordH.props.tapestryKey, pov: 'everyone', limit: 200, sets: true, ...(cursor ? { cursor } : {}) };
+      const a = runOn(seededWordFile, [le('wlist', qParams)], { mode });
+      const d = ok(a, 'wlist');
+      recEntry = d.elements.find((e) => e.tapestryKey === sRec.props.tapestryKey) || null;
+      cursor = d.cursor || null;
+      if (!cursor) break;
+    }
+    assert(recEntry && Array.isArray(recEntry.sets) && recEntry.sets.length > 0,
+      `LR10 seeded word (${mode}): record appears in word listing with sets; got ${show(recEntry)}`);
+    const wordSet = recEntry.sets[0];
+    const rmAns = runOn(seededWordFile, [rm('wrm', sRec.props.tapestryKey, wordH.props.tapestryKey, wordSet.tapestryKey)], { mode });
+    const rmCode = codeOf(rmAns.req('wrm'));
+    assert(rmCode === want, `LR10 seeded word (${mode}): remove-from-concept answers ${want}; got ${said(rmAns.req('wrm'))}`);
+    assert(wordSet.removeRefused === rmCode,
+      `LR10 seeded word (${mode}): list-elements removeRefused (${show(wordSet.removeRefused)}) must match remove-from-concept (${show(rmCode)})`);
+
+    // 2. Hand-placed in `property`: list-elements moveRefused matches move-element (safety on and off).
+    const ap = runOn(seededPropFile, [
+      le('plist', { concept: propH.props.tapestryKey, pov: 'everyone', limit: 200, sets: true }),
+      mv('pmv', sRec.props.tapestryKey, propSup.props.tapestryKey, propSetKey),
+      rm('prm', sRec.props.tapestryKey, propH.props.tapestryKey, propSup.props.tapestryKey),
+    ], { mode });
+    const pd = ok(ap, 'plist');
+    const pEl = pd.elements.find((e) => e.tapestryKey === sRec.props.tapestryKey);
+    const pRow = pEl && (pEl.sets || []).find((x) => x.tapestryKey === propSup.props.tapestryKey);
+    const pmvCode = codeOf(ap.req('pmv'));
+    const prmCode = codeOf(ap.req('prm'));
+    assert(pmvCode === want, `LR10 property (${mode}): move-element answers ${want}; got ${said(ap.req('pmv'))}`);
+    assert(pRow && pRow.moveRefused === pmvCode,
+      `LR10 property (${mode}): list-elements moveRefused (${show(pRow && pRow.moveRefused)}) must match move-element (${show(pmvCode)})`);
+    assert(pRow && pRow.removeRefused === prmCode,
+      `LR10 property (${mode}): list-elements removeRefused (${show(pRow && pRow.removeRefused)}) must match remove-from-concept (${show(prmCode)})`);
+  }
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
