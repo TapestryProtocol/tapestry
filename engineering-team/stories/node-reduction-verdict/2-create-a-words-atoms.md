@@ -113,7 +113,8 @@ On 2026-12-22, on a scratch instance of this branch, since taken down:
 - **At the same moment:** two calls for one word made its Atoms once, and two words with values in common shared their nodes.
 - **Refusals:** an instance without the concepts and types; a word that can't be reduced; deleting a word with Atoms; editing or deleting an Atom; putting a word in *atom*; taking a node out of *tapestry value*; and adding an `IS_ATOMIZED_INTO` by hand. All but the first two were checked to change nothing.
 - **Firmware:** `lifecycle seed-firmware` and a full install with `undoFirmwareEdits` both left every Atom, value node and relationship as it was.
-- **By eye:** the section at 1,280 px in light and at 760 px in dark; the card in both; the toast in dark at 760 px; a word edited since; an Atom's page; the Elements tabs of both concepts; and a refused delete.
+- **By eye:** the section, the card and the toast in light and in dark, at 760 px, and the section and card at 1,280 px in light; a word edited since; an Atom's page; the Elements tabs of both concepts; and a refused delete.
+- **After staging was merged in** (`d8410b4d1`; one conflict, in `SetsList.jsx`): the UI built, 390 suites passed one by one, the check on a fresh scratch instance passed again, and the Sets tab was looked at for an ordinary concept and for *tapestry value*. The full `npm test` wasn't run, since this Mac's local instance holds live agent memory; CI runs it on the pull request.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md`

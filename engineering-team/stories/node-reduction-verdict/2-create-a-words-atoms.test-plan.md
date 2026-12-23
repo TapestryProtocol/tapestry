@@ -68,7 +68,7 @@ The ADR leaves these open; the tests settle them.
 - [ ] **Not covered: `atoms-would-differ`.** The operation rebuilds the JSON before it keeps anything. No word can reach that refusal unless the code has a fault, so no test can ask for it. The throwaway build below shows that it works.
 - [ ] **Not covered: two small points of the card.** A second press while a cancelled dry run is still out, and "Check again" while the Atoms are being made. The ADR says nothing of either.
 - [x] **Not covered here: a real Neo4j.** The fake graph runs the operation's own statements, but it isn't Neo4j. Implementation tried the write on a scratch stack, as the ADR says (the story's "Tried on a real Neo4j").
-- [ ] **By eye, at implementation:** the section, the card and the toast in light and dark, and at 760 px.
+- [x] **By eye, at implementation:** the section, the card and the toast in light and dark, and at 760 px.
 
 ## Test infrastructure
 
