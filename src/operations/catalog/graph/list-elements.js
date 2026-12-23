@@ -33,7 +33,8 @@ const { types, countElements, pageOf, setsByElement } = require('./_walk');
 const L = require('./_locks');
 
 const READ = 'graph list-elements';
-const KEY = new RegExp(KEY_PATTERN);
+/** A key a page may end at: a node's, or a value node's, which is the value itself (ADR node-reduction-verdict/0002 Decision 7). */
+const isKey = (x) => typeof x === 'string' && x !== '';
 
 /**
  * The sets statement: for each element keyed in $keys, each node of the listed walk that holds it directly through the
@@ -146,7 +147,7 @@ module.exports = {
     const read = (cypher, params) => graph.read(cypher, params);
     const pov = await R.resolvePov(read, inputs.pov);
     const scope = withSets ? R.scopeOf([concept, set, direct, pov.name, true]) : R.scopeOf([concept, set, direct, pov.name]);
-    const after = inputs.cursor ? R.decodeCursor(READ, scope, inputs.cursor, (p) => typeof p === 'string' && KEY.test(p)) : null;
+    const after = inputs.cursor ? R.decodeCursor(READ, scope, inputs.cursor, isKey) : null;
 
     const key = concept || set;
     const input = concept ? 'concept' : 'set';

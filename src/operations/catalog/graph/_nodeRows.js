@@ -31,13 +31,24 @@ const R = require('../../reads');
 const { types } = require('./_walk');
 // B11's order for a word with two concepts or more (ADR tapestry-explorer-read/0005 Decision 1).
 const { placementGraph, conceptOrder } = require('./_conceptParts');
-const { headersByKey } = require('./_concepts');
+const { headersByKey, atomConcepts } = require('./_concepts');
 // R1's placeholder test, so the Nodes table and rules check-brain count the same placeholders (ADR
 // tapestry-explorer-nodes/0001 Decision 2).
 const { PLACEHOLDER } = require('../../brain-rules/r1');
 
-const KINDS = ['tag-node', 'change-entry', 'person-node', 'placeholder', 'word', 'outside'];
+const KINDS = ['tag-node', 'change-entry', 'person-node', 'placeholder', 'word', 'atom', 'tapestry-value', 'outside'];
 const HEADER_LABELS = ['ConceptHeader', 'ListHeader'];
+
+/**
+ * The kind of a node of none of the first four kinds, from whether it is a word (_walk.js's isReachedWord) and its labels:
+ * a node that is no word is an atom or a tapestry-value by the label graph create-atoms gives it, else outside every
+ * concept (ADR node-reduction-verdict/0002 Decision 6).
+ */
+function openKind(isWord, labels) {
+  if (isWord) return 'word';
+  const its = Array.isArray(labels) ? labels : [];
+  return its.includes('Atom') ? 'atom' : its.includes('TapestryValue') ? 'tapestry-value' : 'outside';
+}
 
 const text = (x) => (typeof x === 'string' && x !== '' ? x : null);
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -51,9 +62,11 @@ const KIND = `CASE WHEN n:NostrEventTag THEN 'tag-node' WHEN n:GraphChange THEN 
 /** The class thread from a keyed concept header `h` down to `n`, and the header's test: written once. */
 function thread() {
   const T = types();
+  // atom and tapestry value make no node a word (ADR node-reduction-verdict/0002 Decision 6). An address is hex and a slug.
+  const { atom, value } = atomConcepts();
   return {
     pattern: `(h)-[:${T.INIT}]->(:Superset)-[:${T.PROP}*0..]->()-[:${T.TERM}]->(n)`,
-    header: '(h:ConceptHeader OR h:ListHeader) AND h.tapestryKey IS NOT NULL',
+    header: `(h:ConceptHeader OR h:ListHeader) AND h.tapestryKey IS NOT NULL${atom ? ` AND (h.uuid IS NULL OR NOT h.uuid IN ['${atom}', '${value}'])` : ''}`,
   };
 }
 /** Every `n` some concept's class thread reaches, walked down from the headers (a node reached twice comes twice). */
@@ -145,7 +158,7 @@ const ROW = {
     ...R.NODE.properties,
     name: { ...R.NODE.properties.name, description: 'Its name: its tapestryValue, else its name property; null when it has neither, and for a person node, whatever it holds' },
     labels: { type: 'array', items: { type: 'string' }, description: 'Every label it carries, TapestryNode included, A to Z without case, then as written' },
-    kind: { type: 'string', enum: KINDS, description: 'tag-node, change-entry, person-node, placeholder, word or outside: the first that fits' },
+    kind: { type: 'string', enum: KINDS, description: 'tag-node, change-entry, person-node, placeholder, word, atom, tapestry-value or outside: the first that fits' },
     workedOutName: { type: 'string', nullable: true, description: 'The name the Explorer works out for a tag node, a change entry, a person node or a placeholder with no name of its own; null when its parts are missing, and for a word or an outside row' },
     concepts: { type: 'array', items: REF, description: "A word's concepts, most specific first, the concept word included; empty for any other row" },
     description: { type: 'string', nullable: true, description: "Its description tag, else a concept header's description; null when it has none" },
@@ -153,7 +166,7 @@ const ROW = {
 };
 
 module.exports = {
-  KINDS, ROW, KIND, labelOrder, threadDown, notWord,
+  KINDS, ROW, KIND, openKind, labelOrder, threadDown, notWord,
   tagDescriptions, headerKeysWithout, addHeaderDescriptions, descriptionsOf,
   placementFor, conceptsFor, wordRows,
 };

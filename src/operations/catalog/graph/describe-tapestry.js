@@ -24,10 +24,11 @@ const {
   byCode,
   text,
   conceptsOf,
+  isReachedWord,
 } = require('./_tapestry');
 
 const { W7 } = WORDS;
-const KINDS = ['tag-node', 'change-entry', 'person-node', 'placeholder', 'word', 'outside'];
+const { KINDS, openKind } = require('./_nodeRows');
 const FROM_FACTS = KINDS.slice(0, 4);
 const labelOrder = (a, b) => byCode(a.toLowerCase(), b.toLowerCase()) || byCode(a, b);
 
@@ -303,12 +304,13 @@ module.exports = {
       }
       const isFact = FROM_FACTS.includes(r.factKind);
       let rowConcepts = [];
-      if (!isFact) {
+      const isWord = !isFact && isReachedWord(reachedConcepts, r.tapestryKey);
+      if (isWord) {
         const list = reachedConcepts.get(r.tapestryKey) || [];
         const byKey = new Map(list.map((c) => [c.tapestryKey, { tapestryKey: c.tapestryKey, name: c.name }]));
         rowConcepts = list.length > 1 ? conceptOrder([...byKey.keys()], placed).map((k) => byKey.get(k)) : [...byKey.values()];
       }
-      const kind = isFact ? r.factKind : (rowConcepts.length ? 'word' : 'outside');
+      const kind = isFact ? r.factKind : openKind(isWord, r.labels);
       const workedOutName = isFact
         ? workedNameOf(kind, base.name, { operation: r.operation, at: r.at, author: base.author, named: r.named })
         : null;

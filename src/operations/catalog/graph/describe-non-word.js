@@ -12,7 +12,8 @@ const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const { PLACEHOLDER } = require('../../brain-rules/r1');
 const { KEY_PATTERN, keyInput } = require('./_nodes');
-const { conceptsOf } = require('./_walk');
+const { conceptsOf, isReachedWord } = require('./_walk');
+const { KINDS, openKind } = require('./_nodeRows');
 const { headersByKey } = require('./_concepts');
 const { povSummary, formatUtcDate, workedOutNameFor, text } = require('./_nonWord');
 
@@ -52,7 +53,7 @@ module.exports = {
       required: ['node', 'kind', 'workedOutName', 'pov'],
       properties: {
         node: R.NODE,
-        kind: { type: 'string', enum: ['tag-node', 'change-entry', 'person-node', 'placeholder', 'word', 'outside'], description: 'The Explorer node kind' },
+        kind: { type: 'string', enum: KINDS, description: 'The Explorer node kind' },
         workedOutName: { type: 'string', nullable: true, description: 'Worked-out display title for unnamed non-word nodes, else null' },
         pov: R.POV,
       },
@@ -75,7 +76,7 @@ module.exports = {
            WHEN (${PLACEHOLDER}) THEN 'placeholder'
            ELSE null
          END AS rawKind
-       RETURN ${R.nodeColumns('n')}, rawKind,
+       RETURN ${R.nodeColumns('n')}, rawKind, labels(n) AS labels,
          (n:ConceptHeader OR n:ListHeader) AS isHeader,
          n.type AS tagType, n.value AS tagValue,
          n.at AS at, n.byRole AS byRole, n.operation AS operation, n.keys AS keys,
@@ -91,7 +92,7 @@ module.exports = {
     let kind = row.rawKind;
     if (!kind) {
       const cmap = await conceptsOf(read, [key]);
-      kind = (cmap.get(key) || []).length > 0 ? 'word' : 'outside';
+      kind = openKind(isReachedWord(cmap, key), row.labels);
     }
 
     const out = {

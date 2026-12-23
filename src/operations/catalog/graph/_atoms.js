@@ -1,0 +1,302 @@
+'use strict';
+/**
+ * A word's Atoms: what graph create-atoms makes, what the Atoms a word has say, and whether a node has any (story
+ * node-reduction-verdict #2; ADR node-reduction-verdict/0002 Decisions 1 to 5).
+ *
+ * One Atom stands for one field of a word's own data. It hangs from the word, or from the Atom of the object the field
+ * is in, through IS_ATOMIZED_INTO; it points to the field's property node through IS_AN_ATOM_OF; and, unless the field
+ * is an object, to its value node through HAS_TAPESTRY_VALUE, whose tapestryKey is the value itself.
+ *
+ *   TYPES                          the three types' names
+ *   instanceOf(read)               { missing, atom, value }: what the instance lacks, one text each, and the two concepts
+ *                                  as { header, superset }
+ *   atomsOf(read, key)             the Atoms under a word, each once, walked a level at a time
+ *   planOf(own, treesOf)           the Atoms a word's own data asks for: [{ at, up, property, value }]
+ *   make(tx, key, rows, places)    makes them → { changes, values: { made, shared } }
+ *   readAtoms(read, atoms, storedOf, own)  what they say: { places, unplaced }, each place { at, value }
+ *   matchOf(own, read)             whether that is the word's own data: { outcome, cause, unplaced, differences }
+ *   rebuilt(json, read)            the JSON it gives, with what the graph rebuilds put back from the word's own
+ *   HAS_ATOMS, atomized(read, keys), sayAtoms(label)  the refusal of the four deletes, which of `keys` have Atoms, and
+ *                                  its words
+ *
+ * It walks in loops, a level at a time, and stops at a node already met. Like the other _*.js modules, it opens nothing
+ * when it loads.
+ */
+
+const { keyNode } = require('../../../lib/tapestry-key-cypher');
+const { fieldOf, putBack } = require('./_reduction');
+const { MAX_DEPTH, MAX_PROPERTIES } = require('./_properties');
+const R = require('../../reads');
+const K = require('./_concepts');
+const S = require('./_sets');
+
+const TYPES = Object.freeze({ INTO: 'IS_ATOMIZED_INTO', OF: 'IS_AN_ATOM_OF', VALUE: 'HAS_TAPESTRY_VALUE' });
+const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const idOf = (at) => JSON.stringify(at);
+
+// ── the instance (Decision 1, step 1) ──
+async function instanceOf(read) {
+  const missing = [];
+  const out = {};
+  for (const [as, name] of [['atom', 'atom'], ['value', 'tapestry value']]) {
+    const uuid = K.atomConcepts()[as];
+    const rows = uuid ? await read('MATCH (h:TapestryNode {uuid: $uuid}) WHERE h:ConceptHeader OR h:ListHeader RETURN h.tapestryKey AS key LIMIT 1', { uuid }) : [];
+    const header = rows.length && typeof rows[0].key === 'string' ? rows[0].key : null;
+    const superset = header ? await S.supersetOf(read, header) : null;
+    if (!header) missing.push(`the concept ${name}`);
+    else if (!superset) missing.push(`the superset of the concept ${name}`);
+    out[as] = { header, superset };
+  }
+  const { declarations, conceptHandle } = require('../../rules/relationship-type-allowed');
+  const declared = new Set((await declarations(read, conceptHandle())).elements.map((e) => e.alias));
+  for (const type of Object.values(TYPES)) if (!declared.has(type)) missing.push(`the relationship type ${type}`);
+  return { missing, ...out };
+}
+
+// ── the Atoms a word has ──
+const UNDER = `UNWIND $keys AS k
+     MATCH (:TapestryNode {tapestryKey: k})-[:${TYPES.INTO}]->(a:TapestryNode)
+     OPTIONAL MATCH (a)-[:${TYPES.OF}]->(p:TapestryNode)
+     OPTIONAL MATCH (a)-[:${TYPES.VALUE}]->(v:TapestryNode)
+     RETURN k AS up, a.tapestryKey AS key, collect(DISTINCT p.tapestryKey) AS properties, collect(DISTINCT v.tapestryKey) AS values`;
+const texts = (xs) => (Array.isArray(xs) ? xs : []).filter((x) => typeof x === 'string').sort(byCode);
+
+async function atomsOf(read, key) {
+  const met = new Set([key]);
+  const out = [];
+  let level = [key];
+  while (level.length) {
+    const rows = await read(UNDER, { keys: level });
+    level = [];
+    for (const r of rows.sort((a, b) => byCode(String(a.key), String(b.key)))) {
+      if (typeof r.key !== 'string' || met.has(r.key)) continue;
+      met.add(r.key);
+      out.push({ key: r.key, up: r.up === key ? null : r.up, properties: texts(r.properties), values: texts(r.values) });
+      level.push(r.key);
+    }
+  }
+  return out;
+}
+
+// ── what they say (Decision 3) ──
+/** The property nodes `keys`, each with the nodes it is a property of and the header it is the primary property for. */
+const ABOVE = (T) => `UNWIND $keys AS k
+     MATCH (p:Property:TapestryNode {tapestryKey: k})
+     OPTIONAL MATCH (p)-[:${T.MEMBER}]->(up:Property)
+     OPTIONAL MATCH (p)-[:${T.PRIMARY}]->(h) WHERE h:ConceptHeader OR h:ListHeader
+     RETURN k AS key, collect(DISTINCT up.tapestryKey) AS ups, collect(DISTINCT h.tapestryKey) AS headers`;
+
+/**
+ * Every place a property node stands for, as the names from its section down: [[section, name, …]]. Where nodes sit under
+ * several others, the ways up multiply, so it follows MAX_PROPERTIES steps from one node and no more, as fieldsUnder does
+ * down.
+ */
+async function placesOf(read, keys, storedOf) {
+  const T = K.rel();
+  const above = new Map();
+  let level = [...new Set(keys)];
+  for (let i = 0; level.length && i <= MAX_DEPTH; i++) {
+    const rows = await read(ABOVE(T), { keys: level });
+    for (const r of rows) above.set(r.key, { ups: texts(r.ups), headers: texts(r.headers) });
+    level = [...new Set(rows.flatMap((r) => texts(r.ups)))].filter((k) => !above.has(k));
+  }
+  const headers = [...new Set([...above.values()].flatMap((x) => x.headers))];
+  const sectionOf = new Map((headers.length ? await K.headersByKey(read, headers) : []).map((h) => [h.key, h.oKey]));
+  return (key) => {
+    const out = [];
+    const todo = [{ key, names: [], met: [] }];
+    for (let steps = 0; todo.length && steps < MAX_PROPERTIES; steps++) {
+      const { key: at, names, met } = todo.pop();
+      const its = above.get(at);
+      if (!its || met.includes(at) || met.length > MAX_DEPTH) continue;
+      if (names.length) for (const h of its.headers) if (sectionOf.get(h)) out.push([sectionOf.get(h), ...names]);
+      const field = fieldOf(storedOf(at));
+      if (field) for (const up of its.ups) todo.push({ key: up, names: [field.name, ...names], met: [...met, at] });
+    }
+    return { at: out.sort((a, b) => byCode(idOf(a), idOf(b))), ups: (above.get(key) || { ups: [] }).ups };
+  };
+}
+
+/**
+ * What a word's Atoms say. An Atom says its place when its property node reaches a primary property and sits under the
+ * property node of the Atom above it. Where that gives several places, as when two concepts have one key, a place the
+ * word's own data has goes first.
+ */
+async function readAtoms(read, atoms, storedOf, own) {
+  const place = await placesOf(read, atoms.flatMap((a) => a.properties), storedOf);
+  const has = new Set((own ? fieldsOf(own) : []).map((f) => idOf(f.at)));
+  const placed = new Map();
+  const taken = new Set();
+  const places = [];
+  let unplaced = 0;
+  for (const a of atoms) {
+    const up = a.up === null ? null : placed.get(a.up);
+    const can = [];
+    for (const p of a.up === null || up ? a.properties : []) {
+      const its = place(p);
+      if (up && !its.ups.includes(up.property)) continue;
+      for (const at of its.at) if (!up || idOf(at.slice(0, -1)) === idOf(up.at)) can.push({ at, property: p });
+    }
+    const free = can.filter((c) => !taken.has(idOf(c.at)));
+    const mine = free.find((c) => has.has(idOf(c.at))) || free[0];
+    if (!mine) { unplaced += 1; continue; }
+    taken.add(idOf(mine.at));
+    const row = { ...mine, value: a.values.length ? a.values[0] : null, object: false };
+    placed.set(a.key, row);
+    if (up) up.object = true;
+    places.push(row);
+  }
+  return { places: places.map(({ at, value, object }) => ({ at, value, object })), unplaced };
+}
+
+/** The fields of a word's own data, each at its place: an object, then those in it. A section that holds none is one. */
+function fieldsOf(own) {
+  const out = [];
+  const todo = Object.entries(own).map(([section, value]) => ({ at: [section], value }));
+  while (todo.length) {
+    const { at, value } = todo.pop();
+    const inside = isObject(value) ? Object.entries(value) : [];
+    if (at.length > 1 || !inside.length) out.push({ at, value, object: isObject(value) });
+    for (const [k, v] of inside) todo.push({ at: [...at, k], value: v });
+  }
+  return out;
+}
+
+function matchOf(own, { places, unplaced }) {
+  const mine = new Map(fieldsOf(own).map((f) => [idOf(f.at), f]));
+  const theirs = new Map(places.map((p) => [idOf(p.at), p]));
+  const differences = [];
+  const put = (at, only) => differences.push({ path: at.join('.'), only });
+  for (const [id, f] of mine) {
+    const p = theirs.get(id);
+    if (!p) put(f.at, 'word');
+    else if (f.object ? !p.object || p.value !== null : p.object || p.value !== f.value) put(f.at, null);
+  }
+  for (const [id, p] of theirs) if (!mine.has(id)) put(p.at, 'atoms');
+  differences.sort((a, b) => byCode(a.path, b.path));
+  const differs = differences.length > 0 || unplaced > 0;
+  return { outcome: differs ? 'fails' : 'passes', cause: differs ? 'differs' : null, unplaced, differences };
+}
+
+function rebuilt(json, { places }) {
+  const out = {};
+  for (const { at, value, object } of [...places].sort((a, b) => a.at.length - b.at.length)) {
+    if (value === null && !object) continue;
+    let here = out;
+    for (const k of at.slice(0, -1)) {
+      if (!Object.prototype.hasOwnProperty.call(here, k)) Object.defineProperty(here, k, { value: {}, enumerable: true, configurable: true, writable: true });
+      here = here[k];
+    }
+    if (!isObject(here)) continue;
+    Object.defineProperty(here, at[at.length - 1], { value: object ? {} : value, enumerable: true, configurable: true, writable: true });
+  }
+  return putBack(out, json);
+}
+
+// ── making them (Decision 2) ──
+/**
+ * The Atoms a word's own data asks for, an object before those in it: `at` its place, `up` the place of the object it is
+ * in or null, `property` its property node's tapestryKey, and `value` its text, null for an object. `treesOf(section)` is
+ * dataRows', the first concept in the word page's order first.
+ */
+function planOf(own, treesOf) {
+  const rows = [];
+  const todo = Object.entries(own).filter(([, v]) => isObject(v)).map(([section, value]) => ({ at: [section], value, nodes: treesOf(section), up: null }));
+  while (todo.length) {
+    const { at, value, nodes, up } = todo.pop();
+    for (const [k, v] of Object.entries(value)) {
+      const its = nodes.map((n) => n.fields.get(k)).filter(Boolean);
+      const row = { at: [...at, k], up, property: its.length ? its[0].tapestryKey : null, value: isObject(v) ? null : v };
+      rows.push(row);
+      if (isObject(v)) todo.push({ at: row.at, value: v, nodes: its, up: row.at });
+    }
+  }
+  return rows;
+}
+
+const MAKE_ATOM = (T) => `MATCH (up:TapestryNode {tapestryKey: $up}), (p:TapestryNode {tapestryKey: $property}), (s:TapestryNode {tapestryKey: $superset})
+     CREATE (a:Atom)
+     ${keyNode('a')}
+     CREATE (up)-[:${TYPES.INTO}]->(a)
+     CREATE (a)-[:${TYPES.OF}]->(p)
+     CREATE (s)-[:${T.TERM}]->(a)
+     RETURN a.tapestryKey AS key`;
+const MAKE_VALUE = `MERGE (v:TapestryNode {tapestryKey: $value})
+     ${keyNode('v')}
+     SET v:TapestryValue
+     RETURN v.tapestryKey AS key`;
+const JOIN_VALUE = (T) => `MATCH (s:TapestryNode {tapestryKey: $superset}), (v:TapestryNode {tapestryKey: $value})
+     CREATE (s)-[:${T.TERM}]->(v)`;
+const HAS_VALUE = `MATCH (a:TapestryNode {tapestryKey: $atom}), (v:TapestryNode {tapestryKey: $value})
+     CREATE (a)-[:${TYPES.VALUE}]->(v)`;
+
+async function make(tx, key, rows, { atom, value }) {
+  const read = (cypher, params) => tx.read(cypher, params);
+  const M = require('./_memberships');
+  const T = S.aliases();
+  const changes = [];
+  const values = { made: 0, shared: 0 };
+  const keyAt = new Map();
+  const seen = new Set();
+  for (const row of rows) {
+    const { rows: out } = await tx.run(MAKE_ATOM(T), { up: row.up ? keyAt.get(idOf(row.up)) : key, property: row.property, superset: atom.superset });
+    const made = out.length ? out[0].key : null;
+    if (typeof made !== 'string') throw new Error(`the Atom of ${row.at.join('.')} wasn't made: a node it needs went missing`);
+    keyAt.set(idOf(row.at), made);
+    changes.push({ change: 'atom-created', node: made, field: row.at.join('.'), from: key });
+    if (row.value === null) continue;
+    if (!seen.has(row.value)) {
+      seen.add(row.value);
+      const { counters } = await tx.run(MAKE_VALUE, { value: row.value });
+      const isNew = counters.nodesCreated === 1;
+      values[isNew ? 'made' : 'shared'] += 1;
+      if (!(await M.waysIn(read, { anchor: value.superset, node: row.value })).length) await tx.run(JOIN_VALUE(T), { superset: value.superset, value: row.value });
+      changes.push(isNew ? { change: 'value-node-created', node: row.value } : { change: 'value-node-shared', node: row.value });
+    }
+    await tx.run(HAS_VALUE, { atom: made, value: row.value });
+  }
+  return { changes, values };
+}
+
+// ── a node that has Atoms isn't deleted (Decision 5) ──
+const HAS_ATOMS = Object.freeze({ code: 'has-atoms', status: 409, when: "It, or a node that would go with it, has Atoms: a node with Atoms can't be deleted yet, since nothing takes them out again" });
+const sayAtoms = (label) => `${label} has Atoms, and a node with Atoms can't be deleted yet: nothing takes them out again`;
+/** Which of the nodes keyed `keys` have Atoms, by tapestryKey, as rows R.nodeOf reads. */
+async function atomized(read, keys) {
+  if (!keys.length) return [];
+  return read(
+    `MATCH (n:TapestryNode)
+     WHERE n.tapestryKey IN $keys AND EXISTS { MATCH (n)-[:${TYPES.INTO}]->() }
+     RETURN ${R.nodeColumns('n')}
+     ORDER BY tapestryKey`,
+    { keys },
+  );
+}
+
+/** `match`, as graph check-reduction-readiness and graph create-atoms answer it. */
+const MATCH = Object.freeze({
+  type: 'object',
+  nullable: true,
+  required: ['outcome', 'cause', 'unplaced', 'differences'],
+  description: "Whether the JSON rebuilt from its Atoms is the word's own data; null with no Atoms",
+  properties: {
+    outcome: { type: 'string', enum: ['passes', 'fails', 'unchecked'], description: 'passes, fails, or unchecked when it could not be checked' },
+    cause: { type: 'string', nullable: true, enum: ['differs', 'blocked', null], description: "differs: from its differences and unplaced; blocked: the word's Tapestry JSON is missing or unreadable; null when it passes" },
+    unplaced: { type: 'integer', minimum: 0, description: "How many of its Atoms don't say which field they hold" },
+    differences: {
+      type: 'array',
+      description: 'Each field that differs, in path order',
+      items: {
+        type: 'object',
+        required: ['path', 'only'],
+        properties: {
+          path: { type: 'string', description: "The field, from its section's key, joined with dots" },
+          only: { type: 'string', nullable: true, enum: ['word', 'atoms', null], description: 'word: only in the word; atoms: only in its Atoms; null: in both, and its Atom holds another value, or none' },
+        },
+      },
+    },
+  },
+});
+
+module.exports = { MATCH, TYPES, instanceOf, atomsOf, planOf, make, readAtoms, matchOf, rebuilt, HAS_ATOMS, atomized, sayAtoms };

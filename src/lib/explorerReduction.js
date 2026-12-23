@@ -6,13 +6,17 @@
  * this module turns its answer into what each row draws.
  *
  *   rowsOf(answer, WORDS)  { verdict, word, data, schemas }: verdict, the answer at the top, { mark, line }; word, the
- *                          first row, { mark, label, line }; data, the five rows about the word's own data, each
+ *                          first row, { mark, label, line }; data, the six rows about the word's own data, each
  *                          { id, mark, label, line, details }; schemas, one entry for each JSON Schema node in the
  *                          answer's order, { tapestryKey, name, concept, rows }, rows its six rows in AC4's order, each
  *                          { id, mark, label, line }, row 3 with its `checks`, row 4 with its `check` and row 6 with its
  *                          `details`, for their folds. A mark is the row's outcome: passes, fails or unchecked. A line
  *                          is the reason's words as parts { text, mono }, the slot {problem} in mono, or null on a pass.
- *                          `details` holds the lines "Show details" lists, one for each field, the field in mono
+ *                          `details` holds the lines "Show details" lists, one for each field, the field in mono.
+ *                          `atoms`, the section "Its Atoms" (story node-reduction-verdict #2; ADR
+ *                          node-reduction-verdict/0002 Decisions 4, 8 and 9), is { heading, rows }: rows its two results,
+ *                          each { id, mark, label, line, details }, none for a word with no Atoms, and null for one that
+ *                          has none and can't be reduced. The answer at the top doesn't count them
  *
  * Pure CJS; WORDS comes in, and explorerConcept.js gives the words of a concept's parts. It changes nothing in the answer. Imported by the browser through the
  * `@tapestry/explorerReduction` alias in ui/vite.config.js.
@@ -69,10 +73,17 @@ function partLine({ as, concept }, WORDS) {
   return lineOf(WORDS.X286[0], { role: ROLE_WORDS[as], ...fills });
 }
 
-/** The five rows about the word's own data. */
+/** The reason of "Every value can be a value node": X278 when blocked, else X295 for each cause, in the answer's order. */
+function textValuesLine(causes, WORDS) {
+  if (causes.some((c) => c.cause === 'blocked')) return blocked(WORDS.X270, WORDS);
+  const said = causes.map((c) => howMany(c.cause === 'taken-key' ? WORDS.X295.slice(2) : WORDS.X295, c.fields.length));
+  return said.length ? said.flatMap((line, i) => (i ? [{ text: ' ', mono: false }, ...line] : line)) : null;
+}
+
+/** The six rows about the word's own data. */
 function dataRows(data, WORDS) {
   const L = WORDS.X285;
-  const { structure } = data;
+  const { structure, textValues: values } = data;
   const naming = (id, i, words) => {
     const r = data[id];
     let line = null;
@@ -87,8 +98,46 @@ function dataRows(data, WORDS) {
     naming('propertyNodes', 1, WORDS.X287),
     naming('noLists', 2, WORDS.X288),
     naming('keyLengths', 3, WORDS.X289),
-    { id: 'nostrFacts', mark: data.nostrFacts.outcome, label: L[4], line: lineOf(WORDS.X290), details: [] },
+    {
+      id: 'textValues', mark: values.outcome, label: L[4], line: textValuesLine(values.causes, WORDS),
+      details: values.causes.flatMap((c) => c.fields).map((text) => [{ text, mono: true }]),
+    },
+    { id: 'nostrFacts', mark: data.nostrFacts.outcome, label: L[5], line: lineOf(WORDS.X290), details: [] },
   ];
+}
+
+/** X299: one field the word and its Atoms don't share, or whose value differs. */
+const atomLine = (d, WORDS) => lineOf(WORDS.X299[d.only === 'word' ? 0 : d.only === 'atoms' ? 1 : 2], { field: d.path }, ['field']);
+
+/**
+ * The reason of "The JSON rebuilt from its Atoms matches this node's data": X278 when blocked; else X292 for the fields
+ * that differ, then X300 for the Atoms that don't say their field, each when there are any.
+ */
+function atomsMatchLine(match, WORDS) {
+  if (match.cause === 'blocked') return blocked(WORDS.X270, WORDS);
+  const differ = match.differences.length ? howMany(WORDS.X292, match.differences.length) : [];
+  const unplaced = match.unplaced ? howMany(WORDS.X300, match.unplaced) : [];
+  return differ.length && unplaced.length ? [...differ, { text: ' ', mono: false }, ...unplaced] : [...differ, ...unplaced];
+}
+
+/** The section "Its Atoms", or null when it doesn't show (ADR node-reduction-verdict/0002 Decision 8). */
+function atomsOf({ atoms, reducible }, WORDS) {
+  if (!atoms || (!atoms.count && reducible.outcome !== 'passes')) return null;
+  if (!atoms.count) return { heading: lineOf(WORDS.X296[0]), rows: [] };
+  const { match, fits } = atoms;
+  return {
+    heading: lineOf(WORDS.X296[1], { n: atoms.count }),
+    rows: [
+      {
+        id: 'atomsMatch', mark: match.outcome, label: WORDS.X298[0], line: match.outcome === 'passes' ? null : atomsMatchLine(match, WORDS),
+        details: match.differences.map((d) => atomLine(d, WORDS)),
+      },
+      {
+        id: 'atomsFit', mark: fits.outcome, label: WORDS.X298[1], details: [],
+        line: fits.outcome === 'passes' ? null : fits.cause === 'blocked' ? blocked(WORDS.X270, WORDS) : rollUp(fits, WORDS),
+      },
+    ],
+  };
 }
 
 /** A field's type as X293 writes it: its name, several joined with "or", or "no type". */
@@ -152,6 +201,7 @@ function rowsOf(answer, WORDS) {
     verdict: { mark: answer.reducible.outcome, line: verdictLine(answer.reducible, WORDS) },
     data: dataRows(answer.data, WORDS),
     word: { mark: answer.word.outcome, label: WORDS.X270, line: wordLine(answer.word, WORDS) },
+    atoms: atomsOf(answer, WORDS),
     schemas: schemas.map((e) => ({ tapestryKey: e.tapestryKey, name: e.name, concept: e.concept, rows: entryRows(e, WORDS) })),
   };
 }

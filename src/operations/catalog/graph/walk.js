@@ -16,10 +16,10 @@
 const graph = require('../../graph');
 const R = require('../../reads');
 const W = require('../../walk');
-const { KEY_PATTERN } = require('./_nodes');
 
 const READ = 'graph walk';
-const KEY = new RegExp(KEY_PATTERN);
+/** A key a page may end at: a node's, or a value node's, which is the value itself (ADR node-reduction-verdict/0002 Decision 7). */
+const isKey = (x) => typeof x === 'string' && x !== '';
 const DIRECTIONS = ['out', 'in', 'both'];
 /** 10000 → '10,000', with no locale data. */
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -84,7 +84,7 @@ module.exports = {
     // A position is [steps, tapestryKey]: the last node of a page.
     const isPosition = (p) => Array.isArray(p) && p.length === 2
       && Number.isInteger(p[0]) && p[0] >= 1 && p[0] <= depth
-      && typeof p[1] === 'string' && KEY.test(p[1]);
+      && isKey(p[1]);
     const after = inputs.cursor ? R.decodeCursor(READ, scope, inputs.cursor, isPosition) : null;
 
     const walked = await W.walk(read, { from, types, direction, depth, pov });

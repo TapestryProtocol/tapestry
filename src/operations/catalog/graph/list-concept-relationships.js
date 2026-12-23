@@ -25,7 +25,8 @@ const { setsWalk, coreRoles, conceptNode, UNKNOWN_NODE, NOT_A_CONCEPT } = requir
 const { jsonOf, listed } = require('../export/_scope');
 
 const READ = 'graph list-concept-relationships';
-const KEY = new RegExp(KEY_PATTERN);
+/** A key a page may end at: a node's, or a value node's, which is the value itself (ADR node-reduction-verdict/0002 Decision 7). */
+const isKey = (x) => typeof x === 'string' && x !== '';
 /** The roles whose nodes are the concept's own graphs, in X113's order: the order `listedBy` names them in. */
 const GRAPH_ROLES = Object.freeze(['conceptGraph', 'coreNodesGraph', 'propertyTreeGraph']);
 
@@ -103,7 +104,7 @@ function entriesOf(json) {
 
 /** A cursor's position: the last row's type, its from end's tapestryKey and its to end's. */
 const isPosition = (p) => Array.isArray(p) && p.length === 3 && typeof p[0] === 'string' && p[0] !== ''
-  && typeof p[1] === 'string' && KEY.test(p[1]) && typeof p[2] === 'string' && KEY.test(p[2]);
+  && isKey(p[1]) && isKey(p[2]);
 /** Rows by type, then the from end's tapestryKey, then the to end's, each by code point. */
 const rowOrder = (a, b) => byCode(a.type, b.type) || byCode(a.from.tapestryKey, b.from.tapestryKey) || byCode(a.to.tapestryKey, b.to.tapestryKey);
 

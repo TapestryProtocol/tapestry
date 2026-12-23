@@ -24,6 +24,8 @@ const NEIGHBOR_KINDS = Object.freeze([
   'set',
   'property',
   'tapestry',
+  'atom',
+  'tapestry-value',
   'word',
   'placeholder',
   'person-node',
@@ -57,6 +59,8 @@ function kindLabel(kind, WORDS) {
   if (kind === 'person-node') return WORDS.X169[3];
   if (kind === 'placeholder') return WORDS.X169[4];
   if (kind === 'outside') return WORDS.X169[5];
+  if (kind === 'atom') return WORDS.X169[6];
+  if (kind === 'tapestry-value') return WORDS.X169[7];
   if (kind === 'concept-header') return WORDS.X183[0];
   if (kind === 'superset') return WORDS.X183[1];
   if (kind === 'json-schema') return WORDS.X183[2];
@@ -236,12 +240,13 @@ function tagFooterLines(tagCount, hasAuthor, WORDS) {
 }
 
 /**
- * Shown name descriptor for a neighbor node (`{ text, workedOut }`).
+ * Shown name descriptor for a neighbor node (`{ text, workedOut }`). A value node shows its value (ADR
+ * node-reduction-verdict/0002 Decision 8).
  */
 function neighborName(node) {
   if (node && typeof node.name === 'string' && node.name !== '') return { text: node.name, workedOut: false };
   if (node && typeof node.workedOutName === 'string' && node.workedOutName !== '') return { text: node.workedOutName, workedOut: true };
-  return { text: null, workedOut: false };
+  return { text: node && node.kind === 'tapestry-value' ? node.tapestryKey : null, workedOut: false };
 }
 
 module.exports = {

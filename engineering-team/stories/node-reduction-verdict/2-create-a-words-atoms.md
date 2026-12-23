@@ -88,6 +88,33 @@ Handles take the instance's assistant key, resolved at runtime. The keys below a
 
 None. The new words on the tab come to the owner with the ADR.
 
+## Deviations
+
+Small judgment calls made in Implementation, inside the ADR:
+
+- **The rulebook says it in its opening part, not in the entries.** The ADR lists `docs/GRAPH_RULES.md` for the three rules. Each entry's words are written into `firmware/active/concepts/graph-rule/elements/`, and a test fails unless they are, and this story changes nothing in `firmware/`. So entries 2, 8 and 12 are as they were, and a paragraph above entry 1 says what changed. It names rule 1 too, whose "random v4 UUID" isn't so for a value node's key.
+- **The walk up from a property node stops after 1,000 steps,** the limit the walk down has already. Where property nodes sit under several others the ways up multiply, and a public read runs this.
+- **A concept that holds only value nodes keeps its marks column,** each cell reading "No mark". Nothing asks for a check there, so the page never learns that the concept has no JSON Schema.
+- **After a refusal, "Create its Atoms…" shows again** under the panel, so the reader can ask once more without leaving the tab.
+- **Pointing an Atom to a node that was there isn't a firmware edit.** `src/operations/catalog/lifecycle/_edits.js`, which the ADR doesn't list, now counts the change `value-node-shared` for nothing. The node gains a label and a membership, neither of which a firmware install compares. Counted, it could stop an install over a node nobody edited.
+
+### Two older tests stood in the way
+
+Found when the suites ran in the branch, where git history is at hand. Both went back to Test Design, and changed at the owner's word on 2026-12-22 ("Change both tests"):
+
+- `test/operations/graph/firmware-from-list.test.js` WT1 lets `src/operations/rules/word-types-hold-concept-keys.js` change by one line only (ADR graph-operations-first-slice/0110, ruling 4). ADR 0002 Decision 6 changes two others, which it now allows.
+- `test/operations/lifecycle/firmware-edits.test.js` FE17 asks that each change kind be classed in its table, which lacked `atom-created`, `value-node-created` and `value-node-shared`.
+
+### Tried on a real Neo4j and in a browser
+
+On 2026-12-22, on a scratch instance of this branch, since taken down:
+
+- **The write:** a made-up word with an object field got 11 Atoms and 9 value nodes in 143 ms. Its node, relationships, tags and stored Tapestry JSON were the same before and after. A dry run kept nothing, and a second call changed nothing.
+- **At the same moment:** two calls for one word made its Atoms once, and two words with values in common shared their nodes.
+- **Refusals:** an instance without the concepts and types; a word that can't be reduced; deleting a word with Atoms; editing or deleting an Atom; putting a word in *atom*; taking a node out of *tapestry value*; and adding an `IS_ATOMIZED_INTO` by hand. All but the first two were checked to change nothing.
+- **Firmware:** `lifecycle seed-firmware` and a full install with `undoFirmwareEdits` both left every Atom, value node and relationship as it was.
+- **By eye:** the section at 1,280 px in light and at 760 px in dark; the card in both; the toast in dark at 760 px; a word edited since; an Atom's page; the Elements tabs of both concepts; and a refused delete.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md`
 - Test plan: `engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.test-plan.md`

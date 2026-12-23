@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Virtuoso } from 'react-virtuoso';
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName } from '@tapestry/explorerConcept';
+import { opensNothing, valueText } from '@tapestry/explorerNonWord';
 import { previewRowKey } from '@tapestry/explorerPanels';
 import {
   addChoices, changingLine, emptyLineParts, listLineParts, listTitle, lockLine, matching, rowControls, tagControls, tagHintParts,
@@ -142,7 +143,7 @@ export default function SetsList({
   };
 
   const row = (e) => {
-    const name = e.name || WORDS.X84;
+    const name = e.name || valueText(e) || WORDS.X84;
     const tags = byName((e.sets || []).filter((s) => s.tapestryKey && s.tapestryKey !== supersetKey));
     const previewed = selectedPreviewKey !== null && selectedPreviewKey === previewRowKey({ kind: 'word', key: e.tapestryKey });
     const rc = ctx && change ? rowControls(e, selection, ctx) : { add: false, move: null };
@@ -152,7 +153,9 @@ export default function SetsList({
     return (
       <>
         <div className="explorer-set-list-row" {...dragProps(e)}>
-          <Link ref={ref('name')} draggable={false} className="explorer-set-list-name body-small" {...link({ node: e.tapestryKey, from: conceptKey }, { table: 'sets', name })}>{name}</Link>
+          {opensNothing(e)
+            ? <span ref={ref('name')} tabIndex={-1} className="explorer-set-list-name body-small">{name}</span>
+            : <Link ref={ref('name')} draggable={false} className="explorer-set-list-name body-small" {...link({ node: e.tapestryKey, from: conceptKey }, { table: 'sets', name })}>{name}</Link>}
           <span className="explorer-set-list-tags">
             {tags.map((s) => {
               const set = s.name || WORDS.X84;
@@ -203,15 +206,17 @@ export default function SetsList({
               ) : null}
             </span>
           ) : null}
-          <button
-            type="button"
-            className="explorer-text-control body-small explorer-set-list-preview"
-            aria-pressed={previewed}
-            aria-label={fill(WORDS.AN1, { name })}
-            onClick={() => openPreview({ kind: 'word', key: e.tapestryKey, name, fromConceptKey: conceptKey, fromConceptName: conceptName, row: e })}
-          >
-            {WORDS.X69}
-          </button>
+          {opensNothing(e) ? null : (
+            <button
+              type="button"
+              className="explorer-text-control body-small explorer-set-list-preview"
+              aria-pressed={previewed}
+              aria-label={fill(WORDS.AN1, { name })}
+              onClick={() => openPreview({ kind: 'word', key: e.tapestryKey, name, fromConceptKey: conceptKey, fromConceptName: conceptName, row: e })}
+            >
+              {WORDS.X69}
+            </button>
+          )}
         </div>
         {below ? <div className="explorer-set-list-under">{below}</div> : null}
       </>

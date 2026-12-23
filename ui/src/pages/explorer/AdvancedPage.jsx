@@ -26,7 +26,8 @@ import { useTrailLinks } from './useTrail';
  *   AdvancedTabs    a word's tabs (L4): "Neo4j properties", "Stored JSON" and "Node reduction" as links with aria-current
  *                   on the active tab
  *   NodeReductionTab  "Node reduction", a word's readiness checklist from graph check-reduction-readiness (story
- *                   node-reduction #1; ADR node-reduction/0001 Decision 6), in NodeReductionTab.jsx
+ *                   node-reduction #1; ADR node-reduction/0001 Decision 6), in NodeReductionTab.jsx; `role`, the
+ *                   reader's, says whether it offers to create the word's Atoms (story node-reduction-verdict #2)
  *   NodeProperties  reads graph describe-properties: the field list (tapestryKey, the short address, Labels, "Author
  *                   on record", "Tag nodes · {n}"), then the raw properties and "Neo4j id"
  */
@@ -34,7 +35,7 @@ import { useTrailLinks } from './useTrail';
 const PROPERTIES = '/api/tapestry/graph/describe-properties';
 const GONE = 'gone';
 
-export function AdvancedShell({ nodeKey, kind, title, caption, word, tab, from, onReadStatus }) {
+export function AdvancedShell({ nodeKey, kind, title, caption, word, tab, from, onReadStatus, role = null }) {
   // Only a word has the tab row, so any other node opens "Neo4j properties" whatever the address names.
   const activeTab = word && (tab === 'stored' || tab === 'reduction') ? tab : 'properties';
   return (
@@ -42,7 +43,7 @@ export function AdvancedShell({ nodeKey, kind, title, caption, word, tab, from, 
       <AdvancedHead nodeKey={nodeKey} kind={kind} title={title} caption={caption} from={from} />
       {word && <AdvancedTabs nodeKey={nodeKey} title={title} active={activeTab} from={from} />}
       {activeTab === 'stored' && <StoredJsonTab nodeKey={nodeKey} title={title} onReadStatus={onReadStatus} />}
-      {activeTab === 'reduction' && <NodeReductionTab nodeKey={nodeKey} title={title} onReadStatus={onReadStatus} />}
+      {activeTab === 'reduction' && <NodeReductionTab nodeKey={nodeKey} title={title} role={role} onReadStatus={onReadStatus} />}
       {activeTab === 'properties' && <NodeProperties nodeKey={nodeKey} onReadStatus={onReadStatus} />}
     </>
   );

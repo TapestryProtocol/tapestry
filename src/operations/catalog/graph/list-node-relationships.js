@@ -21,7 +21,8 @@ const graph = require('../../graph');
 const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const { KEY_PATTERN, TYPE_PATTERN, keyInput } = require('./_nodes');
-const { asCount, conceptsOf, types } = require('./_walk');
+const { asCount, conceptsOf, isReachedWord, types } = require('./_walk');
+const { openKind } = require('./_nodeRows');
 const { firmwareUuid } = require('./_concepts');
 const { PLACEHOLDER } = require('../../brain-rules/r1');
 const { WORDS } = require('../../../lib/explorerWords');
@@ -145,6 +146,7 @@ function wiringStatement(W) {
 async function classifyNeighbors(read, rows, T) {
   const byKey = new Map();
   const candidates = [];
+  const labelsOf = new Map();
   for (const r of rows) {
     const key = r.tapestryKey;
     if (byKey.has(key)) continue;
@@ -153,14 +155,14 @@ async function classifyNeighbors(read, rows, T) {
     else if (labels.includes('NostrUser')) byKey.set(key, { kind: 'person-node', isWord: false });
     else if (r.isPlaceholder) byKey.set(key, { kind: 'placeholder', isWord: false });
     else candidates.push(key);
+    labelsOf.set(key, labels);
   }
   if (!candidates.length) return byKey;
 
   const reached = await conceptsOf(read, candidates, T);
   const wordKeys = [];
   for (const key of candidates) {
-    const concepts = reached.get(key);
-    if (!concepts || concepts.length === 0) byKey.set(key, { kind: 'outside', isWord: false });
+    if (!isReachedWord(reached, key)) byKey.set(key, { kind: openKind(false, labelsOf.get(key)), isWord: false });
     else wordKeys.push(key);
   }
   if (!wordKeys.length) return byKey;

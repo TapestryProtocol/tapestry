@@ -121,6 +121,7 @@ const say = {
    * (ADR 0049 Decision 7). A concept header never reaches here: theNode takes it (Decision 1).
    */
   madeElsewhere(label, { slug, operation, what }) {
+    if (slug === 'atom') return `${label} is ${what}, made by ${operation}: it is an element of atom alone, and isn't put in another concept or taken out of that one. Nothing changed.`;
     if (slug === 'set') return `${label} is ${what}: where a set is in a class thread, the sets and supersets it is directly under, is graph link-set's and unlink-set's, so it isn't put in a concept or taken out of one here. Nothing changed.`;
     if (slug === 'superset') return `${label} is ${what}, which graph create-concept makes and wires with its concept; graph link-set and unlink-set put it under a parent or take it out from under one. It isn't put in a concept or taken out of one here. Nothing changed.`;
     if (slug === 'graph-rule') return `${label} is ${what}, made from the rulebook, docs/GRAPH_RULES.md, and each rule's code by node src/firmware/graph-rules.js, and installed by firmware: its memberships are firmware's, never changed in the graph. Nothing changed.`;
@@ -133,6 +134,7 @@ const say = {
    * operation's.
    */
   madeElsewhereFromConcept(concept, { slug, operation }) {
+    if (operation === X.CREATE_ATOMS) return `The elements of ${X.conceptLabel(concept)} are made by ${operation} alone: no node is put in it or taken out of it here. Nothing changed.`;
     if (slug === 'concept-header') return `A concept header is an element of ${X.conceptLabel(concept)} for as long as its concept exists: it leaves it only when its concept is deleted (graph delete-concept). Nothing changed.`;
     if (slug === 'graph-rule') return `The elements of ${X.conceptLabel(concept)} are the graph's rules, made from the rulebook and installed by firmware: no concept header is taken out of it here. Nothing changed.`;
     return `The elements of ${X.conceptLabel(concept)} are made by ${operation}, with the wiring each one needs: no concept header is taken out of it here. Nothing changed.`;
@@ -336,7 +338,8 @@ async function theConcept(read, key, { add = false, nodeIsHeader = false } = {})
   const why = X.addRefusalOf({ oKey, uuid: concept.uuid, hasSuperset: !!superset });
   if (why === NO_SUPERSET_ADD.code) throw refusal((add ? NO_SUPERSET_ADD : NO_SUPERSET_REMOVE).code, say.noSuperset(concept, { add }), { input: 'concept' });
   if (why === MADE_ELSEWHERE_ADD.code && add) throw refusal(MADE_ELSEWHERE_ADD.code, X.say.madeElsewhere(concept, X.madeElsewhere(concept.uuid)), { input: 'concept' });
-  if (nodeIsHeader && !add) {
+  // Any node, from atom and tapestry value: a value node stays one while an Atom points to it (ADR node-reduction-verdict/0002 Decision 5).
+  if ((nodeIsHeader || K.holdsNoWords(concept.uuid)) && !add) {
     const elsewhere = X.madeElsewhere(concept.uuid);
     if (elsewhere) throw refusal(MADE_ELSEWHERE_FROM_CONCEPT.code, say.madeElsewhereFromConcept(concept, elsewhere), { input: 'concept' });
   }

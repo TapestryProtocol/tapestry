@@ -17,6 +17,7 @@ const { CHANGE_ENTRY } = require('../../changes');
 const N = require('./_nodes');
 const S = require('./_sets');
 const P = require('./_properties');
+const { HAS_ATOMS } = require('./_atoms');
 const X = require('./_schemas');
 
 /** The refusal each of schemaProblem's codes is, for the schema given (Amendment 1, item 3). */
@@ -64,7 +65,7 @@ module.exports = {
       },
     },
   },
-  refusals: [P.BAD_SCHEMA, P.NOT_WRAPPED_GIVEN, P.GRAPH_CONTEXT_KEPT, P.BAD_TYPE, P.BAD_NAME, P.BAD_DESCRIPTION, P.SCHEMA_TOO_LARGE, P.NOT_INSTALLED, P.UNKNOWN_CONCEPT, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.TANGLED_TREE, P.NOT_OWN_NODE, P.MARKED_FIELD, P.NO_FREE_ADDRESS],
+  refusals: [P.BAD_SCHEMA, P.NOT_WRAPPED_GIVEN, P.GRAPH_CONTEXT_KEPT, P.BAD_TYPE, P.BAD_NAME, P.BAD_DESCRIPTION, P.SCHEMA_TOO_LARGE, P.NOT_INSTALLED, P.UNKNOWN_CONCEPT, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.TANGLED_TREE, P.NOT_OWN_NODE, HAS_ATOMS, P.MARKED_FIELD, P.NO_FREE_ADDRESS],
   guards: [{ rule: 'element-fits-schema', items: () => [] }],
   repeatKey: ['concept', 'schema'],
 

@@ -86,6 +86,11 @@ const RESERVED_KEY = Object.freeze({ code: 'reserved-key', status: 409, when: "A
  * JSON. A concept's section filed under either would replace that block, or be replaced in the cache.
  */
 const RESERVED_KEYS = Object.freeze(['word', 'graphContext']);
+/**
+ * Whether a concept, by its header's key and address, doesn't count among a word's own: word's and graphContext's, which
+ * every element's JSON keeps for itself, and atom and tapestry value, which say nothing of what a node is (ADR node-reduction-verdict/0002 Decision 6).
+ */
+const uncounted = (header) => !!header && (RESERVED_KEYS.includes(header.oKey) || K.holdsNoWords(header.uuid));
 
 /**
  * The concepts whose elements another operation makes, by firmware slug, and the operation each refusal names
@@ -105,6 +110,9 @@ const MADE_ELSEWHERE = Object.freeze({
   property: 'graph add-property',
   'graph-rule': 'the rulebook',
 });
+
+/** What makes a word's Atoms and their value nodes, and is the only operation that changes them (ADR node-reduction-verdict/0002 Decision 5). */
+const CREATE_ATOMS = 'graph create-atoms';
 
 /**
  * The nodes graph update-node leaves to another operation (ADR 0021 Decision 4), in the order the refusal is chosen:
@@ -140,6 +148,8 @@ const CHANGED_BY_LABEL = Object.freeze([
  * with an address, as _sets.js's kindOf reads a set (Amendment 1, item 2).
  */
 function changedElsewhere({ conceptUuids = [], labels = [], uuid = null } = {}) {
+  // An Atom, by its label: no firmware concept holds one (ADR node-reduction-verdict/0002 Decision 5).
+  if (Array.isArray(labels) && labels.includes('Atom')) return { slug: 'atom', operation: CREATE_ATOMS, what: 'an Atom, which holds one field of a word', by: 'label' };
   const { conceptAddress } = require('../../../lib/installedFirmware');
   const have = new Set((Array.isArray(conceptUuids) ? conceptUuids : []).filter((u) => typeof u === 'string' && u));
   for (const [slug, operation, what] of CHANGED_ELSEWHERE) {
@@ -159,6 +169,10 @@ function changedElsewhere({ conceptUuids = [], labels = [], uuid = null } = {}) 
 /** The firmware slug and operation of a concept whose elements another operation makes, by its header's address; or null. */
 function madeElsewhere(uuid) {
   if (typeof uuid !== 'string' || !uuid) return null;
+  // atom and tapestry value, which no firmware holds: graph create-atoms alone gives them elements (ADR node-reduction-verdict/0002 Decision 5).
+  const two = K.atomConcepts();
+  if (uuid === two.atom) return { slug: 'atom', operation: CREATE_ATOMS };
+  if (uuid === two.value) return { slug: 'tapestry-value', operation: CREATE_ATOMS };
   const { conceptAddress } = require('../../../lib/installedFirmware');
   for (const [slug, operation] of Object.entries(MADE_ELSEWHERE)) {
     if (conceptAddress(slug) === uuid) return { slug, operation };
@@ -193,6 +207,7 @@ const say = {
   madeElsewhere(concept, { slug, operation }) {
     const label = conceptLabel(concept);
     if (slug === 'graph-rule') return `The elements of ${label} are the graph's rules, made from the rulebook, docs/GRAPH_RULES.md, and each rule's code by node src/firmware/graph-rules.js, and installed by firmware: a rule is changed in the rulebook, never in the graph. Nothing changed.`;
+    if (operation === CREATE_ATOMS) return `The elements of ${label} are made by ${operation} alone, with the relationships that go with them. Nothing changed.`;
     return `The elements of ${label} are made by ${operation}, with the tags and links each one needs, which an element made here would lack. Nothing changed. Use ${operation}.`;
   },
   reservedKey(concept, key) {
@@ -223,6 +238,7 @@ const say = {
   },
   /** graph update-node's made-elsewhere (ADR 0021 Decision 4): `label` names the node, `hit` is changedElsewhere's. */
   changedElsewhere(label, { slug, operation, what }) {
+    if (slug === 'atom') return `${label} is ${what}. Atoms are made by ${operation}, and no operation changes one. Nothing changed.`;
     if (slug === 'set') return `${label} is ${what}. update-node doesn't change sets yet, since a set's name is checked among its siblings under its parent, not among all sets. Nothing changed.`;
     if (slug === 'graph-rule') return `${label} is ${what}, made from the rulebook, docs/GRAPH_RULES.md, and each rule's code by node src/firmware/graph-rules.js, and installed by firmware: a rule is changed in the rulebook, never in the graph. Nothing changed.`;
     if (slug === 'json-schema') return `${label} is ${what}. A concept's schema changes through its properties, with ${operation} or the other property operations, so that its property tree and its schema stay one. Nothing changed.`;
@@ -561,7 +577,7 @@ const CONCEPTS = Object.freeze({
 });
 
 module.exports = {
-  MAX_JSON, MAX_NONCE, FIELDS_INPUT, MADE_ELSEWHERE, RESERVED_KEYS, ELEMENT, PROBLEM,
+  MAX_JSON, MAX_NONCE, FIELDS_INPUT, MADE_ELSEWHERE, CREATE_ATOMS, RESERVED_KEYS, uncounted, ELEMENT, PROBLEM,
   BAD_NAME, BAD_FIELDS, MADE_ELSEWHERE_REFUSAL, NO_SUPERSET, NOT_INSTALLED, UNKNOWN_SET, NOT_A_SET, NOT_IN_CLASS_THREAD, NO_FREE_ADDRESS, RESERVED_KEY,
   say, conceptLabel, cleanName, parseFields, madeElsewhere, addRefusalOf, conceptsReaching, whereTo, findRepeat, plainAddress, differsOf, freeAddress,
   elementJson, elementTags, describeElement, link,

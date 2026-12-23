@@ -258,7 +258,8 @@ function wordOutcome(status, body) {
   if (status !== 200) return 'failed';
   const concepts = body && body.data ? body.data.concepts : null;
   if (!Array.isArray(concepts)) return 'failed';
-  return concepts.length ? 'word' : 'not-word';
+  // An Atom has concepts and is no word: the answer's isWord says so (ADR node-reduction-verdict/0002 Decision 6).
+  return concepts.length && body.data.isWord !== false ? 'word' : 'not-word';
 }
 
 function tierOf(nodes, seen, check) {

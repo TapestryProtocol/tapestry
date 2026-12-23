@@ -50,12 +50,12 @@
 
 const graph = require('../../graph');
 const R = require('../../reads');
-const { conceptsOf, asCount } = require('./_walk');
+const { conceptsOf, isReachedWord, asCount } = require('./_walk');
 const { firmwareUuid } = require('./_concepts');
 // The kinds, the row's schema, the kind test (R1's PLACEHOLDER among them), the test that a row is no word, the
 // descriptions and B11's order of a row's concepts, shared with graph list-words and graph check-nodes (ADR
 // tapestry-explorer-validation/0001 Decision 5).
-const { KINDS, ROW, KIND, labelOrder, notWord, descriptionsOf, placementFor, conceptsFor } = require('./_nodeRows');
+const { KINDS, ROW, KIND, openKind, labelOrder, notWord, descriptionsOf, placementFor, conceptsFor } = require('./_nodeRows');
 // The worked-out names' words and the month names: one source, the Explorer's words module (Decision 3).
 const { WORDS, MONTHS } = require('../../../lib/explorerWords');
 // The bound and Neo4j's own counts, shared with graph list-labels (Amendment 3).
@@ -294,11 +294,12 @@ module.exports = {
 
     const nodes = items.map((r) => {
       const known = FROM_FACTS.includes(r.kind);
-      const concepts = known ? [] : conceptsOfRow(r.tapestryKey);
+      const isWord = !known && isReachedWord(reached, r.tapestryKey);
+      const concepts = isWord ? conceptsOfRow(r.tapestryKey) : [];
       return {
         ...R.nodeOf(r, pov.own),
         labels: (Array.isArray(r.labels) ? r.labels : []).filter((l) => typeof l === 'string'),
-        kind: known ? r.kind : concepts.length ? 'word' : 'outside',
+        kind: known ? r.kind : openKind(isWord, r.labels),
         workedOutName: known ? text(r.worked) : null,
         concepts,
         description: described.get(r.tapestryKey) || null,

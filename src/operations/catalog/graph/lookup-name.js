@@ -23,7 +23,8 @@ const graph = require('../../graph');
 const R = require('../../reads');
 const RS = require('../../resolve');
 const { PLACEHOLDER } = require('../../brain-rules/r1');
-const { conceptsOf, asCount } = require('./_walk');
+const { conceptsOf, isReachedWord, asCount } = require('./_walk');
+const { openKind } = require('./_nodeRows');
 const { povSummary } = require('./_nonWord');
 const { refusal } = require('../../refusal');
 const N = require('./_nodes');
@@ -48,7 +49,7 @@ const MATCH_SCHEMA = {
   required: [...R.NODE.required, 'kind', 'concepts', 'inConcept'],
   properties: {
     ...R.NODE.properties,
-    kind: { type: 'string', enum: ['word', 'outside', 'placeholder'], description: "Its Explorer kind: placeholder, else word when some concept's class thread reaches it, else outside" },
+    kind: { type: 'string', enum: ['word', 'atom', 'tapestry-value', 'outside', 'placeholder'], description: "Its Explorer kind: placeholder, else word when some concept's class thread reaches it, atom and tapestry value aside, else atom or tapestry-value by its label, else outside" },
     concepts: {
       type: 'array',
       description: 'The concepts whose class threads reach it, by name, then by tapestryKey',
@@ -70,7 +71,7 @@ const HEADERS = `MATCH (n:TapestryNode)
      WITH DISTINCT n
      ${R.trust('n')}
      WHERE counts
-     RETURN ${R.nodeColumns('n')}, CASE WHEN ${PLACEHOLDER} THEN 'placeholder' END AS rawKind`;
+     RETURN ${R.nodeColumns('n')}, CASE WHEN ${PLACEHOLDER} THEN 'placeholder' END AS rawKind, labels(n) AS labels`;
 
 module.exports = {
   group: 'graph',
@@ -142,7 +143,7 @@ module.exports = {
       `${MATCHED} AND ($after IS NULL OR n.tapestryKey > $after)
      ${R.trust('n')}
      WHERE counts
-     RETURN ${R.nodeColumns('n')}, CASE WHEN ${PLACEHOLDER} THEN 'placeholder' END AS rawKind
+     RETURN ${R.nodeColumns('n')}, CASE WHEN ${PLACEHOLDER} THEN 'placeholder' END AS rawKind, labels(n) AS labels
      ORDER BY tapestryKey
      LIMIT ${limit + 1}`,
       { ...params, after },
@@ -160,7 +161,7 @@ module.exports = {
         if (!repeatRow) {
           const [row] = await read(
             `MATCH (n:TapestryNode {tapestryKey: $key})
-     RETURN ${R.nodeColumns('n')}, CASE WHEN ${PLACEHOLDER} THEN 'placeholder' END AS rawKind
+     RETURN ${R.nodeColumns('n')}, CASE WHEN ${PLACEHOLDER} THEN 'placeholder' END AS rawKind, labels(n) AS labels
      LIMIT 1`,
             { key: found.key },
           );
@@ -172,9 +173,11 @@ module.exports = {
     const keys = [...new Set([...page.items.map((r) => r.tapestryKey), ...(repeatRow ? [repeatRow.tapestryKey] : [])])];
     const conceptMap = keys.length ? await conceptsOf(read, keys) : new Map();
     const matchOf = (row) => {
-      const concepts = conceptMap.get(row.tapestryKey) || [];
-      const kind = row.rawKind === 'placeholder' ? 'placeholder' : concepts.length > 0 ? 'word' : 'outside';
-      return { ...R.nodeOf(row, pov.own), kind, concepts, inConcept: concept ? concepts.some((c) => c.tapestryKey === concept.key) : null };
+      const isWord = isReachedWord(conceptMap, row.tapestryKey);
+      const reached = conceptMap.get(row.tapestryKey) || [];
+      const concepts = isWord ? reached : [];
+      const kind = row.rawKind === 'placeholder' ? 'placeholder' : openKind(isWord, row.labels);
+      return { ...R.nodeOf(row, pov.own), kind, concepts, inConcept: concept ? reached.some((c) => c.tapestryKey === concept.key) : null };
     };
 
     const word = K.firmwareUuid('word');
@@ -227,7 +230,7 @@ async function conceptsRun(inputs) {
     if (!repeatRow) {
       const [row] = await read(
         `MATCH (n:TapestryNode {tapestryKey: $key})
-     RETURN ${R.nodeColumns('n')}, CASE WHEN ${PLACEHOLDER} THEN 'placeholder' END AS rawKind
+     RETURN ${R.nodeColumns('n')}, CASE WHEN ${PLACEHOLDER} THEN 'placeholder' END AS rawKind, labels(n) AS labels
      LIMIT 1`,
         { key: found.key },
       );
@@ -239,8 +242,9 @@ async function conceptsRun(inputs) {
   const keys = [...new Set([...page.items.map((r) => r.tapestryKey), ...(repeatRow ? [repeatRow.tapestryKey] : [])])];
   const conceptMap = keys.length ? await conceptsOf(read, keys) : new Map();
   const matchOf = (row) => {
-    const concepts = conceptMap.get(row.tapestryKey) || [];
-    const kind = row.rawKind === 'placeholder' ? 'placeholder' : concepts.length > 0 ? 'word' : 'outside';
+    const isWord = isReachedWord(conceptMap, row.tapestryKey);
+    const concepts = isWord ? conceptMap.get(row.tapestryKey) : [];
+    const kind = row.rawKind === 'placeholder' ? 'placeholder' : openKind(isWord, row.labels);
     const n = namesOf.get(row.tapestryKey) || {};
     const node = R.nodeOf(row, pov.own);
     return { ...node, kind, concepts, inConcept: null, names: { singular: n.singular || '', plural: n.plural || '' }, firmware: K.isFirmware(node.address) === true };

@@ -28,6 +28,12 @@ The format, which `node src/firmware/graph-rules.js` checks:
 
 **In the graph.** Firmware installs each entry as an element of the graph rule concept, `39998:<TA>:graph-rule`, on every instance (story graph-operations-first-slice #41, ADR graph-operations-first-slice/0041). The elements are made from this file and each rule's code by `node src/firmware/graph-rules.js`, which writes them into the firmware, and a test fails until it is run again after an entry or a rule's code changes. So a rule is changed here, never in the graph: an install brings each instance's items in line, and puts back an item's JSON when someone has edited it in the graph.
 
+**Atoms, which the entries don't mention yet.** Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002) gave the graph Atoms and tapestry values, made by `graph create-atoms`, and changed the code of three rules. An entry's words are written into the firmware, which that story leaves alone, so what changed stands here until the entries take it in:
+- Rule 1, tapestry-key-unique: a tapestry value's key is the value itself, not a random UUID. Its code is unchanged: no two nodes share a key.
+- Rule 2, relationship-type-allowed: `IS_ATOMIZED_INTO`, `IS_AN_ATOM_OF` and `HAS_TAPESTRY_VALUE` are reserved too, for `graph create-atoms`.
+- Rule 8, node-has-a-concept: an Atom has a concept, atom, and a tapestry value has tapestry value. Neither counts as a concept of a word's own, so a word isn't taken out of its last other concept because it is also a tapestry value.
+- Rule 12, word-types-hold-concept-keys: the keys of atom and tapestry value are expected in no node's `wordTypes`.
+
 ## 1. `tapestry-key-unique`
 
 - **Says:** each node has a `tapestryKey`, a random v4 UUID set once and never changed, and no two nodes share one. This is the owner's first core rule (design §7) and D6.

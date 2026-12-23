@@ -25,18 +25,18 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | Family | What it holds | Ids | Section |
 |---|---|---|---|
 | T | a term, with its sentence and its example | T1 to T53, T2a to T2d, T-none | 3 |
-| K | a kind line, with the title and the sentence that follow it | K1 to K27 | 4.1 |
+| K | a kind line, with the title and the sentence that follow it | K1 to K29 | 4.1 |
 | RS | a reason sentence for a mark | RS1 to RS11 | 4.2 |
 | RL | a line under a reason | RL1 to RL6 | 4.2 |
 | RA | the wording in Advanced | RA1 to RA15 | 4.3 |
 | TL | a tier line | TL1 to TL9 | 4.4 |
 | RT | a sentence the Explorer builds by rule for a relationship type | RT1 to RT17 | 4.5 |
-| NW | a sentence for a node that is not a word | NW1 to NW8 | 4.6 |
+| NW | a sentence for a node that is not a word | NW1 to NW10 | 4.6 |
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
-| X | every other string | X1 to X268, X270 to X278, X280 to X294 | 5 |
+| X | every other string | X1 to X268, X270 to X278, X280 to X300 | 5 |
 | HA | the words of the Health Audit tab, a placeholder | HA1 to HA10 | 5.16 |
-| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH358 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d; CH354 to CH358 from story 4's addition of 2026-12-21), with CH359 set aside for them; CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps. CH311 to CH319 and CH360 to CH399 stay free | 4.9 |
+| CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH358 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d; CH354 to CH358 from story 4's addition of 2026-12-21), with CH359 set aside for them; CH360 to CH369 for making a word's Atoms (story 2 of the epic `node-reduction-verdict`); CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps. CH311 to CH319 and CH370 to CH399 stay free | 4.9 |
 | L | thirty more strings, numbered on their own: sixteen accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L30 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
 | B | words that a behavior of the design guide holds, with no row in a table of strings. A B id has the number of that behavior | B1, B13, B24, B27, B34 | 6.1, 6.2, 6.3, 6.5, 6.6 |
@@ -118,7 +118,7 @@ Advanced shows three places that can hold a word's JSON: the json tag node, tape
 - No exclamation mark. No em dash and no en dash. A range takes "to".
 - No stacked hedges, no superlatives and no gendered pronoun.
 - A string that holds "is", "are" or "was" followed by "by" needs a second reading. That shape is a sign of the passive voice.
-- The kind lines K21 to K24 keep the clause "which is not a word".
+- The kind lines K21 to K24, K27, K28 and K29 keep the clause "which is not a word".
 
 ### 2.4 Key, field, property, section
 
@@ -345,6 +345,8 @@ A concept's name in a kind line is semibold and keeps the short form "of **dog**
 | K25 | the results page | "Search · {graph}" | X52 | none |
 | K26 | Advanced | the node's own kind line | the node's name | X196 |
 | K27 | a node outside every concept: a header, a set or an item that no concept reaches | "Node · a node outside every concept, which is not a word" | the node's name | NW8 |
+| K28 | an Atom | "Node · an Atom, which is not a word" | "No name of its own" (X84) | NW9 |
+| K29 | a tapestry value that is no word | "Node · a tapestry value, which is not a word" | its value | NW10 |
 
 - {graph} in K25 reads "the whole graph" or "the tapestry {tapestry}" (W5).
 - A refusal, the not-found state and a failure of the whole page have no kind line. Section 5 holds their words.
@@ -513,7 +515,10 @@ Each page of a node that is not a word opens with one block sentence under the t
 | NW6 | a placeholder, the value of "Why it is here" | "This instance's concept header {name} points at a concept header that this graph does not hold." |
 | NW7 | a person node, under "Public key" | "The Explorer does not show people's names yet." |
 | NW8 | a node outside every concept | "This node is not a word. No concept reaches it, so nothing says what its data should be, and nothing checks it." |
+| NW9 | an Atom | "This node is not a word. It is an Atom, which holds one field of a word." |
+| NW10 | a tapestry value that is no word | "This node is not a word. It is a value that Atoms point to." |
 
+- NW9 and NW10, with K28, K29, and X169's "Atom" and "tapestry value", are story node-reduction-verdict #2's (ADR node-reduction-verdict/0002 Decision 9), approved by the owner on 2026-12-22.
 - No block sentence says that the node holds no JSON document. The json tag node of Rover holds Rover's JSON as text.
 - NW6 names no author. An author shows in Advanced only.
 
@@ -1000,6 +1005,21 @@ The seven sentences that say only reinstalling firmware, or a change to the firm
 | CH357 | story 4: in the restore's confirm card, after CH350, when the restore also brings back a membership firmware makes that was taken out on this graph; for one set, then for more | "{name} also goes back into {set}, where firmware puts it." · "{name} also goes back into {count} sets firmware puts it in: {sets}." | {name}: as CH349. {set}: the set's or superset's name. {count}: how many. {sets}: their names, joined with commas and a last "and" |
 | CH358 | story 4: in the restore's confirm card, after CH350 (and CH357 when it shows), when the restore's run would also add firmware nodes that were deleted on this graph; for one, then for more | "Restoring also puts back 1 firmware item that was deleted on this graph, as the next firmware install would." · "Restoring also puts back {count} firmware items that were deleted on this graph, as the next firmware install would." | {count}: how many, 2 or more |
 
+**Making a word's Atoms** (2026-12-22, story 2 of the epic `node-reduction-verdict`; ADR node-reduction-verdict/0002 Decision 9). Approved by the owner with the ADR on 2026-12-22. The button and its card stand in the section "Its Atoms" (X296) of the tab "Node reduction". The card also takes CH27, and its refusals CH47, CH52 with "Try again" (X33), and CH54 with CH53. CH369 stands wherever a delete is stopped, alone or with the other reasons.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| CH360 | button under X297, for the owner and an admin | "Create its Atoms…" | none |
+| CH361 | the card's title | "Create the Atoms of {name}?" | {name}: the word's name |
+| CH362 | the card's three lines, from a dry run | "Atoms to make: {n}" · "Value nodes to make: {n}" · "Values that already have a node: {n}" | {n}: how many |
+| CH363 | the card's last line | "{name} stays as it is. Its Atoms can't be taken out again yet, and a node with Atoms can't be deleted." | {name}: as CH361 |
+| CH364 | the card's filled button, before "Cancel" (CH27) | "Create its Atoms" | none. Disabled until the counts are in, and while the Atoms are made |
+| CH365 | the toast once they are made | "{name} has its Atoms." | {name}: as CH361 |
+| CH366 | the title of a panel in the card's place, when the graph refuses or doesn't answer | "The Atoms of {name} are not created" | {name}: as CH361 |
+| CH367 | under CH366, on an instance that lacks a concept or a relationship type Atoms need | "This instance isn't ready for Atoms. It is missing: {missing}." | {missing}: each thing it lacks, joined with commas |
+| CH368 | under CH366, when the word changed since the checks ran | "{name} can't be reduced now. Check again to see why." | {name}: as CH361 |
+| CH369 | under "{name} is not deleted" (CH50), or as one of the reasons there | "{name} has Atoms. A node with Atoms can't be deleted yet." | {name}: the node that has them: the word or set itself, one of a concept's own nodes, or a property inside the one to delete |
+
 **A concept's sets workspace** (2026-12-20, story c of the epic A12.16, Loom A12.16.c, for its stories d to g, Loom A12.16.d to A12.16.g). Design addition, for the owner's review. The design guide's subsection "A concept's sets workspace (A12.16)" says where each stands. The epic keeps CH400 to CH499: this story takes CH400 to CH453, and CH454 to CH499 stay kept for the epic's later stories. On the screens, dog, its sets, its elements and the concepts service dog and sheepdog are samples. The concept relationship type is real; its sets "core relationship types", "class relationship types" and "my relationship types" and its elements are samples, as on the drawing FirmwareSafety. The concept word is real; the sets the drawing shows under it, and its count of elements read, are samples.
 
 The workspace's lock sentences for firmware (CH440, CH441 and the first form of CH450) are this epic's own. Each holds whether firmware safety is on or off. After one, the owner gets "Open firmware safety" (CH330) and an admin gets CH331, as after the lock sentences of firmware safety.
@@ -1128,7 +1148,7 @@ The rows keep the order of the screens, in twenty-two groups. Nine X ids stand o
 | 5.19 Advanced | X196 to X203, L23, X204 to X207, L18, X208 to X210, L15, X211 |
 | 5.20 The sheets and the trail screen | X214, X215, L2, L3, X216 to X240 |
 | 5.21 The picture "Concept headers only" | X248 to X268 |
-| 5.22 Node reduction | X270 to X278, X280 to X294 |
+| 5.22 Node reduction | X270 to X278, X280 to X300 |
 
 ### 5.1 Frame
 
@@ -1432,7 +1452,7 @@ See [R3-Nodes](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Nod
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
 | X168 | Nodes, column headings | "Name" · "Kind" · "Labels" · "Concepts" | none |
-| X169 | Nodes, values of "Kind" | "word" · "tag node" · "change entry" · "person node" · "placeholder" · "outside every concept" | "outside every concept": a header, a set or an item that no concept reaches (PRD D53) |
+| X169 | Nodes, values of "Kind" | "word" · "tag node" · "change entry" · "person node" · "placeholder" · "outside every concept" · "Atom" · "tapestry value" | "outside every concept": a header, a set or an item that no concept reaches (PRD D53) |
 | X170 | Nodes, a label button: the stored label in mono, its plain meaning, its count | "{label} · {meaning} · {count}" | {meaning}: one of the twelve plain meanings (B27). Section 6.1 lists the twelve |
 | L22 | a tapestry's Nodes table, a label button with no count | "{label} · {meaning}" | {label} in mono; {meaning} as X170. The first version shows no count. The screens could not draw one, because no saved read gives the count for each label inside a tapestry |
 | X171 | Nodes, total line with labels pressed | "{a} to {b} of {n} · nodes with {label} or {label}" | as in "1 to 25 of 25,431 · nodes with NostrEventTag or GraphChange" |
@@ -1590,13 +1610,13 @@ The second picture of a graph's tab "Picture" (design guide B22). See the clicka
 
 ### 5.22 Node reduction
 
-The third tab of a word's Advanced (X198), which says whether the word can be reduced, and shows the checklist behind the answer. Story node-reduction #1; ADR node-reduction/0001 Decision 7. The owner approved the story's words with the story on 2026-12-20, and the ADR's own words with the ADR. X283 to X294 are story node-reduction-verdict #1's (ADR node-reduction-verdict/0001 Decision 7), approved the same way on 2026-12-21; X286's fourth string and X294 as it stands are that ADR's Amendment 2, approved during its review that day. X279 was the property tree rows' sentence until they were checked. It is retired, and its id isn't used again. While the checks run the tab reads X104's "Checking…". It also uses W3's marks, "Show details" (X33), X84 for a JSON Schema node or a concept with no name, B31's words for a concept's parts, X43 with "Try again", and RS1 to RS11 for a check's reasons, as the word page uses them.
+The third tab of a word's Advanced (X198), which says whether the word can be reduced, and shows the checklist behind the answer. Story node-reduction #1; ADR node-reduction/0001 Decision 7. The owner approved the story's words with the story on 2026-12-20, and the ADR's own words with the ADR. X283 to X294 are story node-reduction-verdict #1's (ADR node-reduction-verdict/0001 Decision 7), approved the same way on 2026-12-21; X286's fourth string and X294 as it stands are that ADR's Amendment 2, approved during its review that day. X295 to X300, and X285's "Every value can be a value node", are story node-reduction-verdict #2's (ADR node-reduction-verdict/0002 Decision 9), approved with that ADR on 2026-12-22; its button, card, toast and refusals are CH360 to CH368 (section 4.9). X279 was the property tree rows' sentence until they were checked. It is retired, and its id isn't used again. While the checks run the tab reads X104's "Checking…". It also uses W3's marks, "Show details" (X33), X84 for a JSON Schema node or a concept with no name, B31's words for a concept's parts, X43 with "Try again", and RS1 to RS11 for a check's reasons, as the word page uses them.
 
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
 | X270 | the checklist's first row | "This node's Tapestry JSON is in the Tapestry LMDB and fits each of its JSON Schemas" | none |
 | X271 | the first row's reason, when the Tapestry LMDB holds no Tapestry JSON for the word, or holds one that can't be read | "The Tapestry LMDB holds no Tapestry JSON for this node." · "The Tapestry LMDB holds something for this node that can't be read as JSON." | none. A relationship record that holds no JSON document reads RS9 instead of the first |
-| X272 | a roll-up's reason, on the first row and on "It fits its own JSON Schemas": some fail · some could not be checked, none failing | "It fails {n} of its {m} JSON Schemas." · "{n} of its {m} JSON Schemas could not be checked." | {n}: the ones that fail, or could not be checked. {m}: all of them |
+| X272 | a roll-up's reason, on the first row, on "It fits its own JSON Schemas" and on X298's second result: some fail · some could not be checked, none failing | "It fails {n} of its {m} JSON Schemas." · "{n} of its {m} JSON Schemas could not be checked." | {n}: the ones that fail, or could not be checked. {m}: all of them |
 | X273 | heading of the list of JSON Schema nodes, under the first row | "JSON Schemas with a validation thread to this node · {n}" | {n}: the JSON Schema nodes listed |
 | X274 | the list, and the first row's reason, when no JSON Schema node has a validation thread to the word | "No JSON Schema has a validation thread to this node." | none |
 | X275 | the six rows under each JSON Schema node, in order | "Its Tapestry JSON is in the Tapestry LMDB" · "It is a usable JSON Schema" · "It fits its own JSON Schemas" · "This node fits it" · "It has a property tree" · "Its property tree and it match" | none |
@@ -1608,16 +1628,22 @@ The third tab of a word's Advanced (X198), which says whether the word can be re
 | X282 | the reason of "This node fits it" when it fails | "This node's Tapestry JSON doesn't fit it." | none. Its findings fold under "Show details", in RS2 to RS8 |
 | X283 | the answer, first on the card and its largest text: every check passes · some don't · one doesn't | "This node can be reduced." · "This node can't be reduced yet. {n} of {m} checks don't pass." · "This node can't be reduced yet. 1 of {m} checks doesn't pass." | {n}: the rows that fail or could not be checked. {m}: every row but "Its nostr facts have a place". Its mark is "Fails" when any row fails, else "Could not be checked" when any could not be |
 | X284 | heading of the rows about the word's own data, under the first row | "This node's data" | none |
-| X285 | the five rows under X284, in order | "It isn't part of a concept's own structure" · "Every field has a property node" · "No field is a list" · "No value is too long to be a key" · "Its nostr facts have a place" | none. When the first row stops the middle three, they read X278 |
+| X285 | the six rows under X284, in order | "It isn't part of a concept's own structure" · "Every field has a property node" · "No field is a list" · "No value is too long to be a key" · "Every value can be a value node" · "Its nostr facts have a place" | none. When the first row stops the middle four, they read X278 |
 | X286 | the reason of "It isn't part of a concept's own structure": a core node · a set · a property node · a part that no concept holds | "It is the {role} of {concept}." · "It is a set of {concept}." · "It is a property of {concept}." · "It is a {role} that isn't joined to any concept." | {role}: B31's word for the part, such as "superset"; in the last, "superset", "set", "property" or "JSON Schema". {concept}: the concept's name |
 | X287 | the reason of "Every field has a property node" | "{n} fields have no property node." · "1 field has no property node." | {n}: the fields. Each is listed under "Show details", in mono |
 | X288 | the reason of "No field is a list" | "{n} fields are lists." · "1 field is a list." | as in X287 |
 | X289 | the reason of "No value is too long to be a key" | "{n} values are over 1,978 bytes." · "1 value is over 1,978 bytes." | as in X287 |
 | X290 | the reason of "Its nostr facts have a place", which always reads "Could not be checked" | "Not checked yet, and not counted above." | none |
 | X291 | the reason of "It has a property tree": none · more than one | "No primary property is joined to it." · "More than one primary property is joined to it." | none |
-| X292 | the reason of "Its property tree and it match": fields differ · one differs · the JSON Schema has no section for its concept | "{n} fields differ." · "1 field differs." · "It has no section for its own concept." | {n}: the fields. Each is listed under "Show details", in X293's words |
+| X292 | the reason of "Its property tree and it match", and, its first two, of X298's first result: fields differ · one differs · the JSON Schema has no section for its concept | "{n} fields differ." · "1 field differs." · "It has no section for its own concept." | {n}: the fields. Each is listed under "Show details", in X293's words |
 | X293 | a field under "Show details" of X292: only in the JSON Schema · only in the property tree · of two types; then the words for no type, and for several | "{field}: only in the JSON Schema" · "{field}: only in the property tree" · "{field}: {type} in the JSON Schema, {type} in the property tree" · "no type" · "{type} or {type}" | {field}: its path from the concept's key, in mono, such as dog.breed. {type}: its type on that side |
 | X294 | the reason of "Every field has a property node" and of "Its property tree and it match" when property nodes don't say which field they stand for · one doesn't · the property tree has over 1,000 fields | "{n} of its property nodes don't say which field they stand for." · "1 of its property nodes doesn't say which field it stands for." · "Its property tree is too large to check." | {n}: those property nodes, whose Tapestry JSON is missing, can't be read or names no field |
+| X295 | the reason of "Every value can be a value node": values that are empty or no texts · one · values that are a key already in use by the word or by history · one. With both, both sentences stand, in this order | "{n} values are empty, or aren't texts." · "1 value is empty, or isn't a text." · "{n} values are the key of this node, of one of its tags, or of a change entry." · "1 value is the key of this node, of one of its tags, or of a change entry." | as in X287 |
+| X296 | heading of the word's Atoms, under the answer (X283): with none · with some | "Its Atoms" · "Its Atoms · {n}" | {n}: how many. The section shows when the word has Atoms or can be reduced |
+| X297 | under X296 with none, over the button CH360 | "It has no Atoms yet." | none |
+| X298 | the two results under X296 with some, each with its mark | "The JSON rebuilt from its Atoms matches this node's data" · "The rebuilt JSON fits each of its JSON Schemas" | none. Their reasons are X292's first two strings and X272's; with no Tapestry JSON to compare, X278 with X270 |
+| X299 | a field under "Show details" of X298's first result: only in the word · only in its Atoms · another value, or none | "{field}: only in this node" · "{field}: only in its Atoms" · "{field}: its Atom holds another value, or none" | {field}: as in X293 |
+| X300 | after the reason of X298's first result, when Atoms don't say their field · one | "{n} of its Atoms don't say which field they hold." · "1 of its Atoms doesn't say which field it holds." | {n}: those Atoms |
 
 ## 6. Words outside the string families
 

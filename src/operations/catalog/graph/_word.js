@@ -65,7 +65,7 @@
 const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const { types, setsByElement } = require('./_walk');
-const { rel, headersByKey } = require('./_concepts');
+const { rel, headersByKey, holdsNoWords } = require('./_concepts');
 const { nameOrder, conceptOrder, wiringRoles } = require('./_conceptParts');
 const { tapestryJsonOf } = require('./_schemas');
 
@@ -139,7 +139,8 @@ async function wordOf(read, key, { keys = false, schemas = false, json = false }
   }
   const concepts = conceptKeys
     .map((k) => ({ tapestryKey: k, name: names.get(k), uuid: uuids.get(k) || null, key: oKeys.get(k) || null, sets: sets.get(k) || [] }))
-    .sort(nameOrder);
+    // atom and tapestry value last (ADR node-reduction-verdict/0002 Decision 6).
+    .sort((a, b) => (holdsNoWords(a.uuid) - holdsNoWords(b.uuid)) || nameOrder(a, b));
 
   const schemaNodes = schemas && conceptKeys.length
     ? (await schemaNodesOf(read, conceptKeys)).map((s) => (json ? s : { tapestryKey: s.tapestryKey, name: s.name, concept: s.concept }))

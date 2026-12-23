@@ -28,7 +28,7 @@
 const graph = require('../../graph');
 const R = require('../../reads');
 const { KEY_PATTERN } = require('./_nodes');
-const { conceptsOf } = require('./_walk');
+const { conceptsOf, isReachedWord } = require('./_walk');
 const { headersByKey } = require('./_concepts');
 // The JSON Schema nodes of given concepts, the order by name, the store's entry and what makes a relationship record
 // (ADR tapestry-explorer-read/0005 Decision 1; ADR tapestry-explorer-read/0006 Decision 3).
@@ -110,7 +110,7 @@ module.exports = {
     for (const r of await read(FACTS, { keys })) if (typeof r.tapestryKey === 'string' && !facts.has(r.tapestryKey)) facts.set(r.tapestryKey, r);
     const open = keys.filter((k) => facts.has(k) && !KINDS.includes(facts.get(k).kind));
     const reached = await conceptsOf(read, open);
-    const words = open.filter((k) => (reached.get(k) || []).length > 0);
+    const words = open.filter((k) => isReachedWord(reached, k));
     const wordFacts = words.map((k) => facts.get(k));
 
     // The descriptions: the tags statement 1 read, then the headers' for the header words with none.

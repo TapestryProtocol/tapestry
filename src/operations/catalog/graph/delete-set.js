@@ -19,6 +19,7 @@ const S = require('./_sets');
 const X = require('./_elements');
 const N = require('./_nodes');
 const D = require('./_removal');
+const { HAS_ATOMS } = require('./_atoms');
 const FS = require('./_firmwareSafety');
 // The check of its target, shared with graph list-set-links (ADR tapestry-explorer-change/0009 Decision 1).
 const { targetRefusal, labelOf, NOT_A_SET, FIRMWARE_NODE } = require('./_setTarget');
@@ -76,7 +77,7 @@ module.exports = {
       properties: { ...D.RESULT, loadBearing: FS.LOAD_BEARING_ANSWER, set: SET },
     },
   },
-  refusals: [D.NOT_INSTALLED, UNKNOWN_NODE, NOT_A_SET, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, FIRMWARE_NODE, FS.LOAD_BEARING, D.TOO_MANY, D.NOT_EMPTY, D.IN_USE, D.CLAIMED, D.STILL_LINKED],
+  refusals: [D.NOT_INSTALLED, UNKNOWN_NODE, NOT_A_SET, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, FIRMWARE_NODE, FS.LOAD_BEARING, D.TOO_MANY, HAS_ATOMS, D.NOT_EMPTY, D.IN_USE, D.CLAIMED, D.STILL_LINKED],
   guards: [],
   repeatKey: ['set'],
 

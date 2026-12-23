@@ -11,7 +11,8 @@ const graph = require('../../graph');
 const R = require('../../reads');
 const { PLACEHOLDER } = require('../../brain-rules/r1');
 const { KEY_PATTERN } = require('./_nodes');
-const { conceptsOf } = require('./_walk');
+const { conceptsOf, isReachedWord } = require('./_walk');
+const { openKind } = require('./_nodeRows');
 const { povSummary, workedOutNameFor, text } = require('./_nonWord');
 
 module.exports = {
@@ -91,7 +92,7 @@ module.exports = {
          min(CASE WHEN (h:ConceptHeader OR h:ListHeader) AND valueType(coalesce(h.tapestryValue, h.name)) STARTS WITH 'STRING' AND coalesce(h.tapestryValue, h.name) <> '' THEN coalesce(h.tapestryValue, h.name) END) AS headerName
        ${R.trust('n', ['targetKey', 'rawKind', 'storedName', 'ownerName', 'headerName'])}
        RETURN targetKey, (n IS NOT NULL) AS found, counts, rawKind, storedName,
-         n.type AS tagType, n.pubkey AS pubkey, ownerName, headerName`,
+         n.type AS tagType, n.pubkey AS pubkey, ownerName, headerName, labels(n) AS labels`,
       { keys, ...R.trustParams(pov) },
     );
 
@@ -107,6 +108,7 @@ module.exports = {
       byKey.set(r.targetKey, {
         visible,
         rawKind: r.rawKind,
+        labels: r.labels,
         name: text(r.storedName),
         tagType: text(r.tagType),
         pubkey: r.pubkey,
@@ -127,7 +129,7 @@ module.exports = {
       if (!info || !info.visible) {
         return { tapestryKey: k, exists: false, name: null, workedOutName: null, kind: null };
       }
-      const kind = info.rawKind || ((conceptMap.get(k) || []).length > 0 ? 'word' : 'outside');
+      const kind = info.rawKind || openKind(isReachedWord(conceptMap, k), info.labels);
       const workedOutName = workedOutNameFor({
         kind,
         ownName: info.name,
