@@ -108,6 +108,12 @@ function routeNodeLockRefusal(address, { name = null } = {}) {
   if (typeof address !== 'string' || !address) return null;
   const recordErr = installedRecordRefusal(address, { onCode: 'firmware-node', input: null });
   if (recordErr) return recordErr;
+  try {
+    require('../../index').refuseUnlisted();
+  } catch (err) {
+    if (err && err.code === 'firmware-unlisted') return err;
+    throw err;
+  }
   if (firmwareLocked() && reader().isFirmwareNode(address)) {
     const label = name ? `"${name}" (${address})` : address;
     return lockRefusal('firmware-node', `${label} is one of firmware's own nodes, so its fields and tags stay as the firmware installed them. Nothing changed.`);

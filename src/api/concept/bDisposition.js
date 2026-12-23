@@ -29,6 +29,7 @@ const { getOwnerAssistantPubkey } = require('../../utils/assistantKeys');
 const { isOwner } = require('../../middleware/auth');
 const { loadTAKey, signAndFinalize, publishToStrfry, importEventDirect } = require('../normalize/helpers');
 const { SENTINEL, classifyBValue, stripSentinel } = require('../../lib/bValueForms');
+const firmware = require('../../lib/routeFirmware');
 
 /**
  * Owner-only gate, loopback-operable (the publishEvent.js:37 pattern; ADR
@@ -153,7 +154,8 @@ async function handleBAppend(req, res) {
     if (refuseUnlessOwnerOrLocal(req, res)) return;
     const resolved = await resolveLatestOwnHeader(req, res);
     if (!resolved) return;
-    const { kind, header, selfCoord } = resolved;
+    const { kind, taPubkey, header, selfCoord } = resolved;
+    if (await firmware.refuseInstalledRecordWrite(res, selfCoord, { kind, tags: header.tags }, { pubkey: taPubkey })) return;
 
     const target = (req.body && req.body.target || '').trim();
     if (classifyBValue(target) !== 'a-tag') {
@@ -183,7 +185,8 @@ async function handleBDefer(req, res) {
     if (refuseUnlessOwnerOrLocal(req, res)) return;
     const resolved = await resolveLatestOwnHeader(req, res);
     if (!resolved) return;
-    const { kind, header, selfCoord } = resolved;
+    const { kind, taPubkey, header, selfCoord } = resolved;
+    if (await firmware.refuseInstalledRecordWrite(res, selfCoord, { kind, tags: header.tags }, { pubkey: taPubkey })) return;
 
     const bValues = (header.tags || []).filter((t) => t[0] === 'b').map((t) => t[1]);
     const hasReal = bValues.some((v) => ['a-tag', 'event-id'].includes(classifyBValue(v)));

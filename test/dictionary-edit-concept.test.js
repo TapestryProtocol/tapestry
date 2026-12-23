@@ -241,6 +241,7 @@ async function run(over = {}) {
     verify: over.verify || (() => true),
     graphHas: over.graphHas || (async (uuid) => { calls.graphAsked.push(uuid); return true; }),
     importToGraph: over.importToGraph || (async (ev, uuid) => { calls.imported.push({ id: ev.id, uuid }); }),
+    checkFirmwareLock: over.checkFirmwareLock || (async () => null),
     now: () => NOW,
   };
   const req = {
@@ -391,6 +392,135 @@ test('E15: a header at the address that doesn\'t verify is named as such, never 
   assert(r.status === 409 && r.body.code === 'unverified' && r.calls.signed.length === 0, `${r.status} ${show(r.body)}`);
 });
 
+test('E17: core firmware headers follow the firmware safety switch, ordinary headers stay editable, and the installed-firmware record is always refused before signing or publishing', async () => {
+  const os = require('os');
+  const { spawnSync } = require('child_process');
+  const childCode = `
+    'use strict';
+    const fs = require('fs');
+    const path = require('path');
+    const Module = require('module');
+    const ROOT = process.env.DEC_ROOT;
+    const mode = JSON.parse(process.env.DEC_MODE);
+    const nt = require(path.join(ROOT, 'node_modules/nostr-tools'));
+    const TA_PRIV = '33'.repeat(32);
+    const TA_PUB = nt.getPublicKey(Uint8Array.from(Buffer.from(TA_PRIV, 'hex')));
+    const E = require(path.join(ROOT, 'test/helpers/cypherEngine'));
+    const state = { nodes: [], rels: [] };
+    let seq = 1;
+    const eid = (p) => p + '-' + (seq++);
+    function addNode(labels, props, tags = []) {
+      const id = eid('n');
+      state.nodes.push({ eid: id, labels, props: { tapestryKey: 'k-' + id, ...props } });
+      for (let i = 0; i < tags.length; i++) {
+        const t = tags[i];
+        const tid = eid('t');
+        state.nodes.push({ eid: tid, labels: ['NostrEventTag', 'TapestryNode'], props: { uuid: 'tag-' + tid, type: t[0], value: t[1] || '', value1: t[2] || null, value2: t[3] || null } });
+        state.rels.push({ eid: eid('r'), type: 'HAS_TAG', from: id, to: tid, props: {} });
+      }
+    }
+    const wordAddr = '39998:' + TA_PUB + ':word';
+    const noteAddr = '39998:' + TA_PUB + ':note';
+    const recordAddr = '39999:' + TA_PUB + ':installed-firmware';
+    addNode(['ListItem', 'TapestryNode'], { uuid: recordAddr, kind: 39999, pubkey: TA_PUB, name: 'graph: installed firmware', created_at: 1700000001, installed: JSON.stringify({ version: '1.0.0' }) }, [
+      ['d', 'installed-firmware'],
+      ['json', JSON.stringify({ word: { slug: 'graph--installed-firmware', name: 'graph: installed firmware' }, installedFirmware: { version: '1.0.0', at: '2026-12-23T00:00:00.000Z', references: [] }, graph: { graphType: 'graph', nodes: [{ slug: wordAddr }], relationships: [] } })],
+    ]);
+    addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: wordAddr, kind: 39998, pubkey: TA_PUB, name: 'word', created_at: 1700000002 }, [
+      ['d', 'word'], ['names', 'word', 'words'],
+    ]);
+    addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: noteAddr, kind: 39998, pubkey: TA_PUB, name: 'note', created_at: 1700000003 }, [
+      ['d', 'note'], ['names', 'note', 'notes'],
+    ]);
+    function stub(file, exp) {
+      const m = new Module(file, module); m.filename = file; m.loaded = true; m.exports = exp; require.cache[file] = m;
+    }
+    stub(require.resolve(path.join(ROOT, 'src/lib/neo4j-driver')), {
+      runCypher: async (c, p) => { const r = E.run(state, c, p || {}); return Array.isArray(r) ? r : (r && r.rows) || []; },
+      writeCypher: async () => [],
+      getDriver: () => null, closeDriver: async () => {}, toJS: (x) => x,
+    });
+    stub(require.resolve(path.join(ROOT, 'src/utils/assistantKeys')), {
+      getOwnerAssistantPubkey: () => TA_PUB,
+      getOwnerAssistantKeys: async () => ({ pubkey: TA_PUB, privkey: TA_PRIV }),
+      getAuthoringKeys: async () => ({ pubkey: TA_PUB, privkey: TA_PRIV }),
+    });
+    fs.writeFileSync(process.env.TAPESTRY_SETTINGS_PATH, JSON.stringify({ firmwareSafety: { on: mode.safetyOn } }));
+    const editMod = require(path.join(ROOT, 'src/api/adoption/editConcept'));
+    const routeFw = require(path.join(ROOT, 'src/lib/routeFirmware'));
+    const dTag = mode.target === 'word' ? 'word' : 'note';
+    const coord = '39998:' + TA_PUB + ':' + dTag;
+    const baseEv = {
+      id: '1'.repeat(64), kind: 39998, pubkey: TA_PUB, created_at: 1700000000, content: '', sig: 'e'.repeat(128),
+      tags: [['d', dTag], ['names', dTag, dTag + 's'], ['description', 'Old.']],
+    };
+    let signed = 0, published = 0, imported = 0;
+    const handler = editMod.createEditConceptHandler({
+      requireAuth: () => 'a'.repeat(64),
+      getAssistantKeys: async () => ({ pubkey: TA_PUB, privkey: TA_PRIV }),
+      scanAll: async () => [baseEv],
+      verify: () => true,
+      sign: (tpl, pk) => { signed++; return { ...tpl, pubkey: TA_PUB, id: '2'.repeat(64), sig: 'f'.repeat(128) }; },
+      publishLocal: async () => { published++; },
+      isStored: async () => true,
+      graphHas: async () => true,
+      importToGraph: async () => { imported++; },
+      now: () => 1790000000,
+    });
+    (async () => {
+      if (mode.target === 'record') {
+        const locked = await editMod.defaultDeps().checkFirmwareLock(
+          recordAddr,
+          { kind: 39999, created_at: 1790000000, content: '', tags: [['d', 'installed-firmware']] },
+          { pubkey: TA_PUB, privkey: TA_PRIV },
+        );
+        process.stdout.write('@@OUT@@' + JSON.stringify({ status: locked ? locked.status : 200, body: locked ? locked.body : { success: true }, signed, published, imported }) + '\\n');
+        return;
+      }
+      let status = 200, body = null;
+      const req = { headers: { host: 'here.example' }, body: { coord, basedOn: baseEv.id, singular: dTag, plural: dTag + 's', description: 'Updated.', properties: [] } };
+      const res = { status(c) { status = c; return this; }, json(b) { body = b; return this; } };
+      await handler(req, res);
+      process.stdout.write('@@OUT@@' + JSON.stringify({ status, body, signed, published, imported }) + '\\n');
+    })().catch((e) => { process.stderr.write(e.stack || String(e)); process.exit(1); });
+  `;
+  const runChild = (mode) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dict-edit-fw-'));
+    try {
+      const r = spawnSync(process.execPath, ['-e', childCode], {
+        cwd: ROOT, encoding: 'utf8', timeout: 30000,
+        env: { ...process.env, DEC_ROOT: ROOT, DEC_MODE: JSON.stringify(mode), TAPESTRY_SETTINGS_PATH: path.join(dir, 'settings.json') },
+      });
+      assert(r.status === 0, `child failed (${show(mode)}): ${(r.stderr || r.stdout || '').slice(-600)}`);
+      const line = (r.stdout || '').split('\n').find((l) => l.startsWith('@@OUT@@'));
+      assert(line, `missing @@OUT@@: ${r.stdout}`);
+      return JSON.parse(line.slice(7));
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  };
+
+  // Core header with safety ON -> 409 firmware-node, nothing signed or published
+  const fwOn = runChild({ target: 'word', safetyOn: true });
+  assert(fwOn.status === 409 && fwOn.body && fwOn.body.code === 'firmware-node' && fwOn.signed === 0 && fwOn.published === 0 && fwOn.imported === 0,
+    `core header safety=on must refuse 409 before signing: ${show(fwOn)}`);
+  // Core header with safety OFF -> 200
+  const fwOff = runChild({ target: 'word', safetyOn: false });
+  assert(fwOff.status === 200 && fwOff.body && fwOff.body.success === true && fwOff.signed === 1 && fwOff.published === 1,
+    `core header safety=off must succeed: ${show(fwOff)}`);
+  // Ordinary header -> 200 with safety ON and OFF
+  for (const safetyOn of [true, false]) {
+    const ord = runChild({ target: 'note', safetyOn });
+    assert(ord.status === 200 && ord.body && ord.body.success === true && ord.signed === 1,
+      `ordinary header safety=${safetyOn} must succeed: ${show(ord)}`);
+  }
+  // Installed-firmware record -> 409 refused with safety ON and OFF, nothing signed or published
+  for (const safetyOn of [true, false]) {
+    const rec = runChild({ target: 'record', safetyOn });
+    const wantCode = safetyOn ? 'firmware-node' : 'firmware-record';
+    assert(rec.status === 409 && rec.body && rec.body.code === wantCode && rec.signed === 0 && rec.published === 0 && rec.imported === 0,
+      `record safety=${safetyOn} must refuse 409 ${wantCode} before signing: ${show(rec)}`);
+  }
+});
+
 // ═══ S — structural ═══════════════════════════════════════════════════════════
 
 test('S1: the page and the server compose with the same module (the preview is what is signed)', () => {
@@ -425,9 +555,14 @@ test('S3: saving: the version loaded, the server\'s conflict answer, the Assista
   assert(/const canSave = mine && Boolean\(draft\) && dirty && !busy && !locked && !changed;/.test(s), 'save only a real change, by the right Assistant');
 });
 
-test('S4: a firmware concept warns that a reinstall undoes the edit, from the row\'s own header only', () => {
+test('S4: a firmware concept notice explains firmware safety and reinstalls, and the page surfaces refusal errors', () => {
   const s = flat(code(src(PAGE_JSX)));
-  assert(/\{\(firmware \|\| entry\?\.firmwareHeader\) && \(/.test(s) && /A firmware reinstall rebuilds its header from the built-in definition/.test(s), 'the warning');
+  assert(/\{\(firmware \|\| entry\?\.firmwareHeader\) && \(/.test(s)
+    && /firmware safety/i.test(s)
+    && /A firmware reinstall rebuilds its header from the built-in definition/.test(s),
+    'the firmware safety and reinstall notice');
+  assert(/if \(!resp\.ok \|\| !data\.success\) throw new Error\(data\.error/.test(s) && /\{error && <p className="error"/.test(s),
+    'the page shows the server refusal words');
   assert(/import \{ scan, useFirmware \} from '\.\.\/dictionaries\/sharedHeader';/.test(s)
     && /fetch\(`\/api\/dictionaries\/concepts\/firmware\?coord=\$\{encodeURIComponent\(coord\)\}`\)/.test(flat(code(src(path.join(UI, 'pages/dictionaries/sharedHeader.js'))))),
     'from the address, so a header that isn\'t a Dictionary row is warned of too (review 1, S2)');

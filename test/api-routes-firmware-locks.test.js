@@ -39,8 +39,10 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const ADR_0005 = path.join(ROOT, 'engineering-team/decisions/firmware-safety-switch/0005-installed-firmware-record-stays-locked.md');
+const ELEMENT_DETAIL_JSX = path.join(ROOT, 'ui/src/pages/concepts/ElementDetail.jsx');
 const SAFETY_LINE = "Only the owner can open firmware's own items, by turning firmware safety off.";
 const RECORD_WORDS = 'This node is the record of the firmware installed here. It changes only when firmware is installed.';
+const UNLISTED_SUBSTR = 'tapestry lifecycle migrate --migration installed-firmware-list';
 
 const tests = [];
 function test(name, fn) { tests.push([name, fn]); }
@@ -81,6 +83,10 @@ const E = require(path.join(ROOT, 'test/helpers/cypherEngine'));
 const nt = require(path.join(ROOT, 'node_modules/nostr-tools'));
 const TA_PRIV = '33'.repeat(32);
 const TA_PUB = nt.getPublicKey(Uint8Array.from(Buffer.from(TA_PRIV, 'hex')));
+const OTHER_PRIV = '44'.repeat(32);
+const OTHER_PUB = nt.getPublicKey(Uint8Array.from(Buffer.from(OTHER_PRIV, 'hex')));
+const EXISTING_B_TARGET = '39999:' + TA_PUB + ':existing-b-target';
+const SHARE_TARGET = '39998:' + OTHER_PUB + ':shared-concept';
 
 // Build an in-memory graph holding a seeded firmware list, a firmware concept + element,
 // the installed-firmware record, and an ordinary concept + element.
@@ -129,6 +135,23 @@ const U = {
   notePP: '39999:' + TA_PUB + ':note-primary-property',
   noteProp: '39999:' + TA_PUB + ':note-body-prop',
   ordElem: '39999:' + TA_PUB + ':ord-sample-elem',
+  foreignFwElem: '39999:' + OTHER_PUB + ':fw-sample-elem',
+  foreignRecord: '39999:' + OTHER_PUB + ':installed-firmware',
+  foreignOrdElem: '39999:' + OTHER_PUB + ':ord-foreign-elem',
+  foreignWordHeader: '39998:' + OTHER_PUB + ':word',
+  foreignOrdHeader: '39998:' + OTHER_PUB + ':ord-foreign-concept',
+  foreignFwSchemaHeader: '39998:' + TA_PUB + ':foreign-fw-schema',
+  foreignFwSchema: '39999:' + OTHER_PUB + ':word-schema',
+  foreignRecSchemaHeader: '39998:' + TA_PUB + ':foreign-rec-schema',
+  foreignRecSchema: '39999:' + OTHER_PUB + ':rec-schema-holder',
+  foreignOrdSchemaHeader: '39998:' + TA_PUB + ':foreign-ord-schema',
+  foreignOrdSchema: '39999:' + OTHER_PUB + ':ord-foreign-schema',
+  mixedHeader: '39998:' + TA_PUB + ':mixed-schema-concept',
+  dupConcept1: '39998:' + TA_PUB + ':dup-concept-1',
+  dupConcept2: '39998:' + TA_PUB + ':dup-concept-2',
+  dupFwKeyElem: '39999:' + TA_PUB + ':dup-fw-key-elem',
+  dupOrdKeyElem: '39999:' + TA_PUB + ':dup-ord-key-elem',
+  fwDiffDTag: '39999:' + TA_PUB + ':fw-diff-d-tag',
 };
 
 const origRecordJson = {
@@ -143,6 +166,8 @@ const origRecordJson = {
       { slug: U.wordPP },
       { slug: U.wordProp },
       { slug: U.fwElem },
+      { slug: U.dupFwKeyElem },
+      { slug: U.fwDiffDTag },
     ],
     relationships: [],
   },
@@ -158,6 +183,7 @@ const nRecord = addNode(['ListItem', 'TapestryNode'], {
 }, [
   ['d', 'installed-firmware'],
   ['name', 'graph: installed firmware'],
+  ['b', EXISTING_B_TARGET, 'pointer'],
   ['json', JSON.stringify(origRecordJson)],
 ]);
 
@@ -193,6 +219,7 @@ const nFwElem = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
   ['d', 'fw-sample-elem'],
   ['name', 'Firmware Sample'],
   ['z', U.wordHeader],
+  ['b', EXISTING_B_TARGET, 'pointer'],
   ['json', JSON.stringify(origFwElemJson)],
 ]);
 addRel('HAS_ELEMENT', nWordSup.eid, nFwElem.eid);
@@ -229,9 +256,96 @@ const nOrdElem = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
   ['d', 'ord-sample-elem'],
   ['name', 'Ordinary Sample'],
   ['z', U.noteHeader],
+  ['b', EXISTING_B_TARGET, 'pointer'],
   ['json', JSON.stringify(origOrdElemJson)],
 ]);
 addRel('HAS_ELEMENT', nNoteSup.eid, nOrdElem.eid);
+
+// Foreign-author nodes whose d-tags match firmware nodes, the record, or an ordinary address.
+addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
+  uuid: U.fwDiffDTag, kind: 39999, pubkey: TA_PUB, name: 'FW Different D Tag', created_at: 1700000009,
+}, [['d', 'ordinary-unrelated-d-tag'], ['name', 'FW Different D Tag'], ['json', JSON.stringify(origFwElemJson)]]);
+
+addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
+  uuid: U.foreignFwElem, kind: 39999, pubkey: OTHER_PUB, name: 'Foreign FW Elem', created_at: 1700000010,
+}, [['d', 'fw-sample-elem'], ['name', 'Foreign FW Elem'], ['b', EXISTING_B_TARGET, 'pointer'], ['json', JSON.stringify(origOrdElemJson)]]);
+
+addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
+  uuid: U.foreignRecord, kind: 39999, pubkey: OTHER_PUB, name: 'Foreign Record', created_at: 1700000011,
+}, [['d', 'installed-firmware'], ['name', 'Foreign Record'], ['b', EXISTING_B_TARGET, 'pointer'], ['json', JSON.stringify(origOrdElemJson)]]);
+
+addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
+  uuid: U.foreignOrdElem, kind: 39999, pubkey: OTHER_PUB, name: 'Foreign Ordinary', created_at: 1700000012,
+}, [['d', 'ord-foreign-elem'], ['name', 'Foreign Ordinary'], ['b', EXISTING_B_TARGET, 'pointer'], ['json', JSON.stringify(origOrdElemJson)]]);
+
+addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+  uuid: U.foreignWordHeader, kind: 39998, pubkey: OTHER_PUB, name: 'foreign-word', created_at: 1700000013,
+}, [['d', 'word'], ['names', 'foreign-word', 'foreign-words'], ['slug', 'foreign-word']]);
+
+addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+  uuid: U.foreignOrdHeader, kind: 39998, pubkey: OTHER_PUB, name: 'foreign-ordinary', created_at: 1700000014,
+}, [['d', 'ord-foreign-concept'], ['names', 'foreign-ordinary', 'foreign-ordinaries'], ['slug', 'foreign-ordinary']]);
+
+function addSchemaConcept(headerUuid, name, schemaUuid, schemaDTag) {
+  const h = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+    uuid: headerUuid, kind: 39998, pubkey: TA_PUB, name, created_at: 1700000015,
+  }, [['d', name], ['names', name, name + 's'], ['slug', name]]);
+  const sc = addNode(['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'], {
+    uuid: schemaUuid, kind: 39999, pubkey: OTHER_PUB, name: 'JSON schema for ' + name, created_at: 1700000015,
+  }, [['d', schemaDTag], ['name', 'JSON schema for ' + name], ['json', JSON.stringify(origNoteSchemaJson)]]);
+  const pp = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], {
+    uuid: '39999:' + TA_PUB + ':' + name + '-pp', kind: 39999, pubkey: TA_PUB, name: 'primary property for ' + name, created_at: 1700000015,
+  }, [['d', name + '-pp'], ['name', 'primary property for ' + name]]);
+  const p = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], {
+    uuid: '39999:' + TA_PUB + ':' + name + '-prop', kind: 39999, pubkey: TA_PUB, name: 'body', created_at: 1700000015,
+  }, [['d', name + '-prop'], ['name', 'body'], ['json', JSON.stringify({ property: { type: 'string', description: 'Body' } })]]);
+  addRel('IS_THE_JSON_SCHEMA_FOR', sc.eid, h.eid);
+  addRel('IS_THE_PRIMARY_PROPERTY_FOR', pp.eid, h.eid);
+  addRel('IS_A_PROPERTY_OF', pp.eid, sc.eid);
+  addRel('IS_A_PROPERTY_OF', p.eid, pp.eid);
+}
+addSchemaConcept(U.foreignFwSchemaHeader, 'foreign-fw-schema', U.foreignFwSchema, 'word-schema');
+addSchemaConcept(U.foreignRecSchemaHeader, 'foreign-rec-schema', U.foreignRecSchema, 'installed-firmware');
+addSchemaConcept(U.foreignOrdSchemaHeader, 'foreign-ord-schema', U.foreignOrdSchema, 'ord-foreign-schema');
+
+// Ordinary header pointing to the firmware wordSchema (M13: schema node is firmware's, header isn't).
+const nMixedHeader = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+  uuid: U.mixedHeader, kind: 39998, pubkey: TA_PUB, name: 'mixed-schema-concept', created_at: 1700000016,
+}, [['d', 'mixed-schema-concept'], ['names', 'mixed-schema-concept', 'mixed-schema-concepts'], ['slug', 'mixed-schema-concept']]);
+addRel('IS_THE_JSON_SCHEMA_FOR', nWordSchema.eid, nMixedHeader.eid);
+addRel('IS_THE_PRIMARY_PROPERTY_FOR', nWordPP.eid, nMixedHeader.eid);
+
+// Ambiguous set-slug headers: two ListHeaders sharing the same concept name.
+addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+  uuid: U.dupConcept1, kind: 39998, pubkey: TA_PUB, name: 'dup-concept', created_at: 1700000017,
+}, [['d', 'dup-concept-1'], ['names', 'dup-concept', 'dup-concepts'], ['slug', 'dup-concept-1']]);
+addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+  uuid: U.dupConcept2, kind: 39998, pubkey: TA_PUB, name: 'dup-concept', created_at: 1700000018,
+}, [['d', 'dup-concept-2'], ['names', 'dup-concept', 'dup-concepts'], ['slug', 'dup-concept-2']]);
+
+// Duplicate tapestryKey fixtures for POST /api/tapestry-key/:key.
+const SHARED_KEY_ORD_FIRST = '11111111-1111-4111-8111-111111111101';
+const SHARED_KEY_FW_FIRST = '11111111-1111-4111-8111-111111111102';
+const SHARED_KEY_REC_SECOND = nRecord.key;
+if (spec.dupKeyMode === 'ord-first') {
+  addNode(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: U.dupOrdKeyElem, kind: 39999, pubkey: TA_PUB, name: 'Dup Ord', tapestryKey: SHARED_KEY_ORD_FIRST, created_at: 1700000019 }, [['d', 'dup-ord-key-elem']]);
+  addNode(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: U.dupFwKeyElem, kind: 39999, pubkey: TA_PUB, name: 'Dup FW', tapestryKey: SHARED_KEY_ORD_FIRST, created_at: 1700000019 }, [['d', 'dup-fw-key-elem']]);
+} else if (spec.dupKeyMode === 'fw-first') {
+  addNode(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: U.dupFwKeyElem, kind: 39999, pubkey: TA_PUB, name: 'Dup FW', tapestryKey: SHARED_KEY_FW_FIRST, created_at: 1700000019 }, [['d', 'dup-fw-key-elem']]);
+  addNode(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: U.dupOrdKeyElem, kind: 39999, pubkey: TA_PUB, name: 'Dup Ord', tapestryKey: SHARED_KEY_FW_FIRST, created_at: 1700000019 }, [['d', 'dup-ord-key-elem']]);
+} else if (spec.dupKeyMode === 'ord-before-record') {
+  const dupOrd = { eid: eid('n'), labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { tapestryKey: SHARED_KEY_REC_SECOND, uuid: U.dupOrdKeyElem, kind: 39999, pubkey: TA_PUB, name: 'Dup Ord Before Record', created_at: 1700000019 } };
+  state.nodes.unshift(dupOrd);
+}
+
+if (spec.listMode === 'unlisted') {
+  const tagEids = new Set(state.rels.filter((r) => r.from === nRecord.eid && r.type === 'HAS_TAG').map((r) => r.to));
+  state.rels = state.rels.filter((r) => r.from !== nRecord.eid && r.to !== nRecord.eid && !tagEids.has(r.from) && !tagEids.has(r.to));
+  state.nodes = state.nodes.filter((n) => n.eid !== nRecord.eid && !tagEids.has(n.eid));
+} else if (spec.listMode === 'corrupt-list') {
+  const jRel = state.rels.find((r) => r.from === nRecord.eid && r.type === 'HAS_TAG' && state.nodes.find((t) => t.eid === r.to)?.props.type === 'json');
+  if (jRel) state.nodes.find((t) => t.eid === jRel.to).props.value = '{not valid json';
+}
 
 // In-memory LMDB store seeded with initial entries.
 const lmdb = new Map([
@@ -242,11 +356,33 @@ const lmdb = new Map([
 const writes = [];
 const published = [];
 
-// Intercept strfry import without launching a subprocess.
+// Signed relay events for sharing routes (self-declare, b-append, b-defer).
+const signWith = (priv, tpl) => nt.finalizeEvent({ created_at: 1700000002, content: '', ...tpl }, Uint8Array.from(Buffer.from(priv, 'hex')));
+const relayEvents = [
+  signWith(TA_PRIV, { kind: 39998, tags: [['d', 'word'], ['names', 'word', 'words']] }),
+  signWith(TA_PRIV, { kind: 39998, tags: [['d', 'note'], ['names', 'note', 'notes']] }),
+  signWith(TA_PRIV, { kind: 39999, tags: [['d', 'installed-firmware'], ['name', 'graph: installed firmware']] }),
+  // Sneaky event whose second d-tag matches 'alias-to-record' while its first d-tag is 'installed-firmware'.
+  signWith(TA_PRIV, { kind: 39999, tags: [['d', 'installed-firmware'], ['d', 'alias-to-record'], ['name', 'Sneaky']] }),
+];
+function matchFilter(ev, filter) {
+  if (filter.ids && !filter.ids.includes(ev.id)) return false;
+  if (filter.kinds && !filter.kinds.includes(ev.kind)) return false;
+  if (filter.authors && !filter.authors.includes(ev.pubkey)) return false;
+  if (filter['#d']) {
+    const ds = (ev.tags || []).filter((t) => t[0] === 'd').map((t) => t[1]);
+    if (!filter['#d'].some((d) => ds.includes(d))) return false;
+  }
+  return true;
+}
+
+// Intercept strfry import and strfry scan without launching a subprocess.
 const origExec = childProcess.exec;
+const origSpawn = childProcess.spawn;
 childProcess.exec = function (cmd, opts, cb) {
   const callback = typeof opts === 'function' ? opts : cb;
-  if (String(cmd).trim().startsWith('strfry import')) {
+  const trimmed = String(cmd).trim();
+  if (trimmed.startsWith('strfry import')) {
     const child = new EventEmitter();
     let buf = '';
     child.stdin = {
@@ -254,20 +390,50 @@ childProcess.exec = function (cmd, opts, cb) {
       write(chunk) { buf += String(chunk); },
       end() {
         for (const line of buf.split('\n').filter(Boolean)) {
-          try { published.push(JSON.parse(line)); } catch { published.push(line); }
+          try {
+            const ev = JSON.parse(line);
+            published.push(ev);
+            relayEvents.push(ev);
+          } catch { published.push(line); }
         }
         if (callback) setImmediate(() => callback(null, '', ''));
       },
     };
     return child;
   }
+  if (trimmed.startsWith('strfry scan')) {
+    const m = trimmed.match(/^strfry scan '([\s\S]*)'$/);
+    const filter = m ? JSON.parse(m[1].replace(/'\\''/g, "'")) : {};
+    const matched = relayEvents.filter((ev) => matchFilter(ev, filter)).map((e) => JSON.stringify(e)).join('\n');
+    if (callback) setImmediate(() => callback(null, matched ? matched + '\n' : '', ''));
+    return new EventEmitter();
+  }
   return origExec.call(this, cmd, opts, cb);
+};
+childProcess.spawn = function (cmd, args, opts) {
+  if (cmd === 'strfry' && Array.isArray(args) && args[0] === 'scan') {
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stdout.setEncoding = () => {};
+    child.stderr = new EventEmitter();
+    const filter = JSON.parse(args[1] || '{}');
+    const matched = relayEvents.filter((ev) => matchFilter(ev, filter)).map((e) => JSON.stringify(e)).join('\n');
+    setImmediate(() => {
+      if (matched) child.stdout.emit('data', matched + '\n');
+      child.emit('close', 0);
+    });
+    return child;
+  }
+  return origSpawn.call(this, cmd, args, opts);
 };
 
 // Stub neo4j-driver using cypherEngine plus minimal handling for queries cypherEngine does not support verbatim.
 function runOnState(cypher, params = {}, isWrite = false) {
   if (isWrite) writes.push({ cypher: String(cypher).replace(/\s+/g, ' ').trim(), params });
   const q = String(cypher).replace(/\s+/g, ' ').trim();
+  if (!isWrite && spec.listMode === 'load-fails' && params && (params.uuid === U.record || params.handle === '39998:' + TA_PUB + ':relationship-type' || params.handle === '39998:' + TA_PUB + ':graph-rule')) {
+    throw new Error('Neo4j read failed while reading installed-firmware list (test)');
+  }
   // handleGenerateJsonSchema: variable-length property walk
   if (/IS_A_PROPERTY_OF \*1\.\./.test(q)) {
     const schemaNode = state.nodes.find((n) => n.props.uuid === params.schemaUuid);
@@ -319,21 +485,25 @@ function runOnState(cypher, params = {}, isWrite = false) {
     }
     return [];
   }
-  // handleSetSlug header lookup
+  // handleSetSlug header lookup (honors LIMIT if query specifies one)
   if (/WHERE toLower\(t\.value\) = toLower\(\$name\)/.test(q)) {
     const want = String(params.name || '').toLowerCase();
+    const limMatch = q.match(/\bLIMIT\s+(\d+)\b/i);
+    const lim = limMatch ? Number(limMatch[1]) : Infinity;
+    const found = [];
     for (const n of state.nodes) {
       if (!n.labels.includes('ListHeader')) continue;
       for (const r of state.rels) {
         if (r.from === n.eid && r.type === 'HAS_TAG') {
           const t = state.nodes.find((x) => x.eid === r.to && x.props.type === 'names');
           if (t && String(t.props.value || '').toLowerCase() === want) {
-            return [{ uuid: n.props.uuid, name: t.props.value }];
+            found.push({ uuid: n.props.uuid, name: t.props.value });
+            if (found.length >= lim) return found;
           }
         }
       }
     }
-    return [];
+    return found;
   }
   // importEventDirect: MERGE (e:NostrEvent {uuid: $uuid}) SET ...
   if (/^MERGE \(e:NostrEvent \{uuid: \$uuid\}\)/.test(q)) {
@@ -403,12 +573,17 @@ stubModule(require.resolve(path.join(ROOT, 'src/lib/tapestry-store')), {
 stubModule(require.resolve(path.join(ROOT, 'src/utils/assistantKeys')), {
   getOwnerAssistantKeys: async () => ({ privkey: TA_PRIV, pubkey: TA_PUB }),
   getOwnerAssistantPubkey: () => TA_PUB,
+  getAuthoringKeys: async () => ({ privkey: TA_PRIV, pubkey: TA_PUB }),
 });
 
 stubModule(require.resolve(path.join(ROOT, 'src/middleware/auth')), {
   isOwner: () => true,
   isOwnerSession: () => true,
   requireOwner: (req, res, next) => next(),
+});
+
+stubModule(require.resolve(path.join(ROOT, 'src/api/trustedList')), {
+  requireAuth: () => '1'.repeat(64),
 });
 
 // Capture registered routes on a tiny Express-like router.
@@ -427,7 +602,7 @@ async function dispatch(method, reqPath, { params = {}, body = {} } = {}) {
   const key = method + ' ' + reqPath;
   const fns = routes.get(key);
   if (!fns) throw new Error('Route not registered: ' + key);
-  const req = { method, path: reqPath, params, body, localTrusted: true };
+  const req = { method, path: reqPath, params, body, headers: { host: 'localhost:7778' }, session: { authenticated: true, pubkey: '1'.repeat(64) }, localTrusted: true };
   let statusCode = 200;
   let jsonBody = null;
   const res = {
@@ -483,9 +658,16 @@ function nodeTags(uuid) {
   const { registerNormalizeRoutes } = require(path.join(ROOT, 'src/api/normalize/index'));
   const { registerTapestryKeyRoutes } = require(path.join(ROOT, 'src/api/tapestry-key/index'));
   const { registerPropertyRoutes } = require(path.join(ROOT, 'src/api/property/index'));
+  const { handleConceptSelfDeclare } = require(path.join(ROOT, 'src/api/concept/selfDeclare'));
+  const { handleBAppend, handleBDefer } = require(path.join(ROOT, 'src/api/concept/bDisposition'));
+  const myAssistantDisp = require(path.join(ROOT, 'src/api/list-headers/myAssistantDisposition'));
   await registerNormalizeRoutes(app);
   registerTapestryKeyRoutes(app);
   registerPropertyRoutes(app);
+  app.post('/api/concept/:handle/self-declare', handleConceptSelfDeclare);
+  app.post('/api/concept/:handle/b-append', handleBAppend);
+  app.post('/api/concept/:handle/b-defer', handleBDefer);
+  myAssistantDisp.register(app);
 
   // Resolve symbolic target identifiers into real fixture uuids/keys.
   const MAP = {
@@ -499,6 +681,21 @@ function nodeTags(uuid) {
     noteHeaderUuid: U.noteHeader,
     wordSchemaUuid: U.wordSchema,
     noteSchemaUuid: U.noteSchema,
+    foreignFwElemUuid: U.foreignFwElem,
+    foreignRecordUuid: U.foreignRecord,
+    foreignOrdElemUuid: U.foreignOrdElem,
+    foreignWordHeaderUuid: U.foreignWordHeader,
+    foreignOrdHeaderUuid: U.foreignOrdHeader,
+    foreignFwSchemaUuid: U.foreignFwSchema,
+    foreignRecSchemaUuid: U.foreignRecSchema,
+    foreignOrdSchemaUuid: U.foreignOrdSchema,
+    dupKeyOrdFirst: SHARED_KEY_ORD_FIRST,
+    dupKeyFwFirst: SHARED_KEY_FW_FIRST,
+    dupKeyRecSecond: SHARED_KEY_REC_SECOND,
+    existingBTarget: EXISTING_B_TARGET,
+    shareTarget: SHARE_TARGET,
+    sneakyRecordAlias: '39999:' + TA_PUB + ':alias-to-record',
+    fwDiffDTagUuid: U.fwDiffDTag,
   };
   const subst = (v) => (typeof v === 'string' && MAP[v] ? MAP[v] : v);
   const params = Object.fromEntries(Object.entries(spec.params || {}).map(([k, v]) => [k, subst(v)]));
@@ -835,7 +1032,7 @@ test('RL6: POST /api/property/generate-json-schema locks firmware concept schema
   }
 });
 
-test('RL7: ADR 0005 records that the covered routes outside the operations list read the same lock', () => {
+test('RL7: ADR 0005 records the landing-address check, Dictionary edit/resync switch rule, and sharing exception with record lock', () => {
   const text = fs.readFileSync(ADR_0005, 'utf8');
   for (const route of [
     '/api/normalize/save-element-json',
@@ -844,8 +1041,238 @@ test('RL7: ADR 0005 records that the covered routes outside the operations list 
     '/api/normalize/set-b-tag',
     '/api/normalize/set-slug',
     '/api/property/generate-json-schema',
+    '/api/dictionaries/concepts/edit',
+    '/api/dictionaries/concepts/resync',
   ]) {
     assert(text.includes(route), `ADR 0005 must name ${route}`);
+  }
+  assert(/landing address/i.test(text), 'ADR 0005 must state that the covered routes check the landing address as well as the named node');
+  assert(/dictionaries\/concepts\/edit[\s\S]*firmware safety switch|follow(?:s|ing)? the(?: owner's)? firmware safety switch/i.test(text),
+    'ADR 0005 must state that Dictionary edit and resync follow the firmware safety switch');
+  assert(/self-declare[\s\S]*b-append[\s\S]*b-defer/i.test(text) && /exception/i.test(text) && /pointer/i.test(text),
+    'ADR 0005 must state that sharing routes are an exception because they only add or change a pointer, while refusing the installed-firmware record in both safety states');
+  for (const unmentioned of ['/api/normalize/create-element', '/api/normalize/create-concept', '/api/normalize/save-schema', '/api/strfry/publish', '/api/neo4j/query', '/api/neo4j/event-update', '/api/run-script']) {
+    assert(!text.includes(unmentioned), `ADR 0005 must not name uncovered route ${unmentioned}`);
+  }
+});
+
+test('RL8: landing-address lock refuses writes to another author\'s node that would land on a firmware node or the record, while leaving ordinary other-author writes unchanged', () => {
+  const payload = { word: { slug: 'edited', name: 'Edited', wordTypes: ['word'] } };
+  const target = '39999:' + 'aa'.repeat(32) + ':some-target';
+
+  // 1. save-element-json
+  assertFirmwareRefused(runCase({ route: '/api/normalize/save-element-json', safetyOn: true, body: { uuid: 'foreignFwElemUuid', json: payload }, watchUuid: 'fwElemUuid' }), 'save-element-json foreign->fw safety=on');
+  assertAllowed(runCase({ route: '/api/normalize/save-element-json', safetyOn: false, body: { uuid: 'foreignFwElemUuid', json: payload }, watchUuid: 'fwElemUuid' }), 'save-element-json foreign->fw safety=off');
+  assertRecordRefused(runCase({ route: '/api/normalize/save-element-json', safetyOn: true, body: { uuid: 'foreignRecordUuid', json: payload }, watchUuid: 'recordUuid' }), true, 'save-element-json foreign->record safety=on');
+  assertRecordRefused(runCase({ route: '/api/normalize/save-element-json', safetyOn: false, body: { uuid: 'foreignRecordUuid', json: payload }, watchUuid: 'recordUuid' }), false, 'save-element-json foreign->record safety=off');
+  assertAllowed(runCase({ route: '/api/normalize/save-element-json', safetyOn: true, body: { uuid: 'foreignOrdElemUuid', json: payload } }), 'save-element-json foreign->ordinary safety=on');
+
+  // 2. set-json-tag
+  assertFirmwareRefused(runCase({ route: '/api/normalize/set-json-tag', safetyOn: true, body: { uuid: 'foreignFwElemUuid', json: payload }, watchUuid: 'fwElemUuid' }), 'set-json-tag foreign->fw safety=on');
+  assertAllowed(runCase({ route: '/api/normalize/set-json-tag', safetyOn: false, body: { uuid: 'foreignFwElemUuid', json: payload }, watchUuid: 'fwElemUuid' }), 'set-json-tag foreign->fw safety=off');
+  assertRecordRefused(runCase({ route: '/api/normalize/set-json-tag', safetyOn: true, body: { uuid: 'foreignRecordUuid', json: payload }, watchUuid: 'recordUuid' }), true, 'set-json-tag foreign->record safety=on');
+  assertRecordRefused(runCase({ route: '/api/normalize/set-json-tag', safetyOn: false, body: { uuid: 'foreignRecordUuid', json: payload }, watchUuid: 'recordUuid' }), false, 'set-json-tag foreign->record safety=off');
+  assertAllowed(runCase({ route: '/api/normalize/set-json-tag', safetyOn: true, body: { uuid: 'foreignOrdElemUuid', json: payload } }), 'set-json-tag foreign->ordinary safety=on');
+
+  // 3. set-b-tag
+  assertFirmwareRefused(runCase({ route: '/api/normalize/set-b-tag', safetyOn: true, body: { uuid: 'foreignFwElemUuid', target }, watchUuid: 'fwElemUuid' }), 'set-b-tag foreign->fw safety=on');
+  assertAllowed(runCase({ route: '/api/normalize/set-b-tag', safetyOn: false, body: { uuid: 'foreignFwElemUuid', target }, watchUuid: 'fwElemUuid' }), 'set-b-tag foreign->fw safety=off');
+  assertRecordRefused(runCase({ route: '/api/normalize/set-b-tag', safetyOn: true, body: { uuid: 'foreignRecordUuid', target }, watchUuid: 'recordUuid' }), true, 'set-b-tag foreign->record safety=on');
+  assertRecordRefused(runCase({ route: '/api/normalize/set-b-tag', safetyOn: false, body: { uuid: 'foreignRecordUuid', target }, watchUuid: 'recordUuid' }), false, 'set-b-tag foreign->record safety=off');
+  assertAllowed(runCase({ route: '/api/normalize/set-b-tag', safetyOn: true, body: { uuid: 'foreignOrdElemUuid', target } }), 'set-b-tag foreign->ordinary safety=on');
+
+  // 4. set-slug (signs kind 39998; foreign header with d='word' lands on firmware wordHeader)
+  assertFirmwareRefused(runCase({ route: '/api/normalize/set-slug', safetyOn: true, body: { concept: 'foreign-word', slug: 'foreign-word-v2' }, watchUuid: 'wordHeaderUuid' }), 'set-slug foreign->fw safety=on');
+  assertAllowed(runCase({ route: '/api/normalize/set-slug', safetyOn: false, body: { concept: 'foreign-word', slug: 'foreign-word-v2' }, watchUuid: 'wordHeaderUuid' }), 'set-slug foreign->fw safety=off');
+  assertAllowed(runCase({ route: '/api/normalize/set-slug', safetyOn: true, body: { concept: 'foreign-ordinary', slug: 'foreign-ord-v2' } }), 'set-slug foreign->ordinary safety=on');
+
+  // 5. generate-json-schema (foreign JSONSchema landing on wordSchema or installed-firmware record)
+  assertFirmwareRefused(runCase({ route: '/api/property/generate-json-schema', safetyOn: true, body: { concept: 'foreign-fw-schema' }, watchUuid: 'wordSchemaUuid' }), 'generate-json-schema foreign->fw safety=on');
+  assertAllowed(runCase({ route: '/api/property/generate-json-schema', safetyOn: false, body: { concept: 'foreign-fw-schema' }, watchUuid: 'wordSchemaUuid' }), 'generate-json-schema foreign->fw safety=off');
+  assertRecordRefused(runCase({ route: '/api/property/generate-json-schema', safetyOn: true, body: { concept: 'foreign-rec-schema' }, watchUuid: 'recordUuid' }), true, 'generate-json-schema foreign->record safety=on');
+  assertRecordRefused(runCase({ route: '/api/property/generate-json-schema', safetyOn: false, body: { concept: 'foreign-rec-schema' }, watchUuid: 'recordUuid' }), false, 'generate-json-schema foreign->record safety=off');
+  assertAllowed(runCase({ route: '/api/property/generate-json-schema', safetyOn: true, body: { concept: 'foreign-ord-schema' } }), 'generate-json-schema foreign->ordinary safety=on');
+
+  // Named-node check still required even when the event's landing d-tag is ordinary (catches dropping namedAddress).
+  assertFirmwareRefused(runCase({ route: '/api/normalize/save-element-json', safetyOn: true, body: { uuid: 'fwDiffDTagUuid', json: payload }, watchUuid: 'fwDiffDTagUuid' }), 'save-element-json named fw with ordinary d-tag safety=on');
+});
+
+test('RL9: an instance with firmware and no installed list refuses all six routes with firmware-unlisted naming the migration, and ElementDetail.jsx displays data.error', () => {
+  const payload = { word: { slug: 'edited', name: 'Edited', wordTypes: ['word'] } };
+  const target = '39999:' + 'bb'.repeat(32) + ':t';
+  const cases = [
+    { label: 'save-element-json', route: '/api/normalize/save-element-json', body: { uuid: 'ordElemUuid', json: payload }, watchUuid: 'ordElemUuid' },
+    { label: 'set-json-tag', route: '/api/normalize/set-json-tag', body: { uuid: 'ordElemUuid', json: payload }, watchUuid: 'ordElemUuid' },
+    { label: 'tapestry-key', route: '/api/tapestry-key/:key', params: { key: 'ordElemKey' }, body: { data: payload }, watchKey: 'ordElemKey' },
+    { label: 'set-b-tag', route: '/api/normalize/set-b-tag', body: { uuid: 'ordElemUuid', target }, watchUuid: 'ordElemUuid' },
+    { label: 'set-slug', route: '/api/normalize/set-slug', body: { concept: 'note', slug: 'note-unlisted' }, watchUuid: 'noteHeaderUuid' },
+    { label: 'generate-json-schema', route: '/api/property/generate-json-schema', body: { concept: 'note' }, watchUuid: 'noteSchemaUuid' },
+  ];
+  for (const c of cases) {
+    const r = runCase({ ...c, safetyOn: true, listMode: 'unlisted' });
+    assert(r.status === 409 && r.body && r.body.success === false && r.body.code === 'firmware-unlisted',
+      `RL9 ${c.label}: expected 409 firmware-unlisted; got ${r.status} ${show(r.body)}`);
+    assert(String(r.body.error || '').includes(UNLISTED_SUBSTR),
+      `RL9 ${c.label}: error must name the migration (${UNLISTED_SUBSTR}); got ${show(r.body.error)}`);
+    assert(!/one of firmware's own nodes/i.test(String(r.body.error || '')),
+      `RL9 ${c.label}: error must not claim ordinary node is firmware's own; got ${show(r.body.error)}`);
+    assert(r.writes === 0 && r.published === 0 && show(r.before) === show(r.after),
+      `RL9 ${c.label}: must write nothing on refusal`);
+  }
+  const elemSrc = fs.readFileSync(ELEMENT_DETAIL_JSX, 'utf8');
+  assert(/\/api\/normalize\/save-element-json/.test(elemSrc) && /data\.error/.test(elemSrc) && /setSaveError\(err\.message\)/.test(elemSrc),
+    'ElementDetail.jsx must surface data.error from save-element-json to the user');
+});
+
+test('RL10: multi-match lookups check every tapestryKey match and refuse ambiguous set-slug names', () => {
+  const payload = { word: { slug: 'edited', name: 'Edited', wordTypes: ['word'] } };
+  // Ordinary first, firmware second -> refused!
+  assertFirmwareRefused(runCase({
+    route: '/api/tapestry-key/:key',
+    safetyOn: true,
+    dupKeyMode: 'ord-first',
+    params: { key: 'dupKeyOrdFirst' },
+    body: { data: payload },
+    watchKey: 'dupKeyOrdFirst',
+  }), 'tapestry-key dup (ordinary first, firmware second)');
+  // Firmware first, ordinary second -> refused!
+  assertFirmwareRefused(runCase({
+    route: '/api/tapestry-key/:key',
+    safetyOn: true,
+    dupKeyMode: 'fw-first',
+    params: { key: 'dupKeyFwFirst' },
+    body: { data: payload },
+    watchKey: 'dupKeyFwFirst',
+  }), 'tapestry-key dup (firmware first, ordinary second)');
+  // Ordinary first, installed-firmware record second -> refused with safety ON and OFF!
+  for (const safetyOn of [true, false]) {
+    assertRecordRefused(runCase({
+      route: '/api/tapestry-key/:key',
+      safetyOn,
+      dupKeyMode: 'ord-before-record',
+      params: { key: 'dupKeyRecSecond' },
+      body: { data: payload },
+      watchKey: 'dupKeyRecSecond',
+    }), safetyOn, `tapestry-key dup (ordinary first, record second, safety=${safetyOn})`);
+  }
+  // set-slug with two ListHeaders sharing one name -> refused 409 ambiguous-ref!
+  const ambig = runCase({
+    route: '/api/normalize/set-slug',
+    safetyOn: true,
+    body: { concept: 'dup-concept', slug: 'dup-slug-new' },
+  });
+  assert(ambig.status === 409 && ambig.body && ambig.body.success === false && ambig.body.code === 'ambiguous-ref',
+    `set-slug ambiguous headers: expected 409 ambiguous-ref; got ${ambig.status} ${show(ambig.body)}`);
+  assert(ambig.writes === 0 && ambig.published === 0, 'set-slug ambiguous headers must write nothing');
+});
+
+test('RL11: set-b-tag remove, unreadable installed list across all six routes, and firmware schema on non-firmware header are all caught', () => {
+  // M5: set-b-tag remove: true on firmware node and record
+  assertFirmwareRefused(runCase({
+    route: '/api/normalize/set-b-tag',
+    safetyOn: true,
+    body: { uuid: 'fwElemUuid', target: 'existingBTarget', remove: true },
+    watchUuid: 'fwElemUuid',
+  }), 'set-b-tag remove firmware safety=on');
+  assertAllowed(runCase({
+    route: '/api/normalize/set-b-tag',
+    safetyOn: false,
+    body: { uuid: 'fwElemUuid', target: 'existingBTarget', remove: true },
+    watchUuid: 'fwElemUuid',
+  }), 'set-b-tag remove firmware safety=off');
+  for (const safetyOn of [true, false]) {
+    assertRecordRefused(runCase({
+      route: '/api/normalize/set-b-tag',
+      safetyOn,
+      body: { uuid: 'recordUuid', target: 'existingBTarget', remove: true },
+      watchUuid: 'recordUuid',
+    }), safetyOn, `set-b-tag remove record safety=${safetyOn}`);
+  }
+
+  // M11: unreadable installed-firmware list (both corrupt JSON and failed load) refuses all six routes
+  const payload = { word: { slug: 'edited', name: 'Edited', wordTypes: ['word'] } };
+  const target = '39999:' + 'cc'.repeat(32) + ':t';
+  const six = [
+    { label: 'save-element-json', route: '/api/normalize/save-element-json', body: { uuid: 'ordElemUuid', json: payload }, watchUuid: 'ordElemUuid' },
+    { label: 'set-json-tag', route: '/api/normalize/set-json-tag', body: { uuid: 'ordElemUuid', json: payload }, watchUuid: 'ordElemUuid' },
+    { label: 'tapestry-key', route: '/api/tapestry-key/:key', params: { key: 'ordElemKey' }, body: { data: payload }, watchKey: 'ordElemKey' },
+    { label: 'set-b-tag', route: '/api/normalize/set-b-tag', body: { uuid: 'ordElemUuid', target }, watchUuid: 'ordElemUuid' },
+    { label: 'set-slug', route: '/api/normalize/set-slug', body: { concept: 'note', slug: 'note-unreadable' }, watchUuid: 'noteHeaderUuid' },
+    { label: 'generate-json-schema', route: '/api/property/generate-json-schema', body: { concept: 'note' }, watchUuid: 'noteSchemaUuid' },
+  ];
+  for (const listMode of ['corrupt-list', 'load-fails']) {
+    for (const c of six) {
+      const r = runCase({ ...c, safetyOn: true, listMode });
+      assert(r.status === 409 && r.body && r.body.success === false,
+        `M11 (${listMode}) ${c.label}: expected 409 refusal; got ${r.status} ${show(r.body)}`);
+      assert(r.writes === 0 && r.published === 0 && show(r.before) === show(r.after),
+        `M11 (${listMode}) ${c.label}: must write nothing when installed list cannot be read`);
+    }
+  }
+
+  // M13: generate-json-schema on non-firmware header whose schema node is firmware's
+  assertFirmwareRefused(runCase({
+    route: '/api/property/generate-json-schema',
+    safetyOn: true,
+    body: { concept: 'mixed-schema-concept' },
+    watchUuid: 'wordSchemaUuid',
+  }), 'generate-json-schema non-firmware header with firmware schema safety=on');
+  assertAllowed(runCase({
+    route: '/api/property/generate-json-schema',
+    safetyOn: false,
+    body: { concept: 'mixed-schema-concept' },
+    watchUuid: 'wordSchemaUuid',
+  }), 'generate-json-schema non-firmware header with firmware schema safety=off');
+});
+
+test('RL12: sharing routes allow core headers with safety on and always refuse the installed-firmware record (safety on and off)', () => {
+  const conceptSharing = [
+    { label: 'concept self-declare', route: '/api/concept/:handle/self-declare', body: {} },
+    { label: 'concept b-append', route: '/api/concept/:handle/b-append', body: { target: 'shareTarget' } },
+    { label: 'concept b-defer', route: '/api/concept/:handle/b-defer', body: {} },
+  ];
+  const myAssistantSharing = [
+    { label: 'my-assistant self-declare', route: '/api/list-headers/my-assistant/:handle/self-declare', body: {} },
+    { label: 'my-assistant b-append', route: '/api/list-headers/my-assistant/:handle/b-append', body: { target: 'shareTarget' } },
+    { label: 'my-assistant b-defer', route: '/api/list-headers/my-assistant/:handle/b-defer', body: {} },
+  ];
+
+  // All 6 sharing routes work on a core firmware header even with firmware safety ON.
+  for (const s of [...conceptSharing, ...myAssistantSharing]) {
+    const r = runCase({ route: s.route, safetyOn: true, params: { handle: 'wordHeaderUuid' }, body: s.body });
+    assertAllowed(r, `${s.label} core header safety=on`);
+    assert(r.published === 1, `${s.label} core header safety=on should publish updated header; got published=${r.published}`);
+  }
+
+  // The three /api/concept/:handle/* routes accept kind 39999 and must ALWAYS refuse the installed-firmware record (safety on and off),
+  // both directly and when a scanned event's first d-tag lands on the installed-firmware record.
+  for (const s of conceptSharing) {
+    for (const safetyOn of [true, false]) {
+      assertRecordRefused(runCase({
+        route: s.route,
+        safetyOn,
+        params: { handle: 'recordUuid' },
+        body: s.body,
+        watchUuid: 'recordUuid',
+      }), safetyOn, `${s.label} record direct safety=${safetyOn}`);
+
+      assertRecordRefused(runCase({
+        route: s.route,
+        safetyOn,
+        params: { handle: 'sneakyRecordAlias' },
+        body: s.body,
+        watchUuid: 'recordUuid',
+      }), safetyOn, `${s.label} record landing alias safety=${safetyOn}`);
+    }
+  }
+
+  // The three /api/list-headers/my-assistant/:handle/* routes refuse kind 39999 (cannot target the record) with nothing written.
+  for (const s of myAssistantSharing) {
+    for (const safetyOn of [true, false]) {
+      const r = runCase({ route: s.route, safetyOn, params: { handle: 'recordUuid' }, body: s.body, watchUuid: 'recordUuid' });
+      assert(r.status === 400 && r.body && r.body.success === false && r.writes === 0 && r.published === 0,
+        `${s.label} record safety=${safetyOn}: expected 400 with nothing written; got ${r.status} ${show(r.body)}`);
+    }
   }
 });
 

@@ -25,8 +25,9 @@
  * must not keep the old names); a header with no node gets none. Nothing is broadcast here; the browser
  * sends the new version to the community relay.
  *
- * Firmware headers can be edited (owner, 2026-10-02); the page warns that a firmware reinstall rebuilds
- * them from their built-in definitions (OPEN.md row 8). Every side effect is injected through
+ * Core firmware concept headers follow the owner's firmware safety switch (refused with safety on, editable
+ * with safety off; a firmware reinstall rebuilds them from their built-in definitions), and the
+ * installed-firmware record stays refused in both states. Every side effect is injected through
  * createEditConceptHandler(deps) (test/dictionary-edit-concept.test.js).
  */
 
@@ -61,6 +62,12 @@ function defaultDeps() {
       return Boolean(rows && rows[0] && rows[0].has);
     },
     importToGraph: d.importToGraph,
+    checkFirmwareLock: async (coord, template, keys) => {
+      const firmware = require('../../lib/routeFirmware');
+      await firmware.load();
+      const err = firmware.writeLockRefusal(coord, template, { pubkey: keys && keys.pubkey });
+      return err ? { status: 409, body: { success: false, code: err.code, error: err.message } } : null;
+    },
     now: d.now,
   };
 }
@@ -209,6 +216,9 @@ function createEditConceptHandler(deps = {}) {
 
       const template = composeEdit(latest, fields, d.now());
       if (!changesTags(latest, template)) return res.json({ success: true, unchanged: true, event: latest, coord });
+
+      const locked = await d.checkFirmwareLock(coord, template, keys);
+      if (locked) return res.status(locked.status).json(locked.body);
 
       const out = await signAndFollow(d, keys, template, coord, 'dictionaries/concepts/edit');
       return res.status(out.status).json(out.body);

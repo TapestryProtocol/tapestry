@@ -35,7 +35,14 @@ async function handleGenerateJsonSchema(req, res) {
     const { schemaUuid, schemaName, primaryUuid, primaryName, conceptSlug } = rows[0];
     if (!schemaUuid) return res.json({ success: false, error: `Concept "${concept}" has no JSON Schema node. Run 'tapestry normalize skeleton "${concept}"' first.` });
     await firmware.load();
-    if (firmware.refuseLockedNode(res, schemaUuid, { name: schemaName })) return;
+    const schemaTagRows = await runCypher(`
+      MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)
+      RETURN t.type AS type, t.value AS value
+      ORDER BY t.uuid
+    `, { uuid: schemaUuid });
+    const schemaKind = schemaUuid.startsWith('39998:') ? 39998 : 39999;
+    const schemaTags = schemaTagRows.map((t) => [t.type, t.value]);
+    if (firmware.refuseLockedWrite(res, schemaUuid, { kind: schemaKind, tags: schemaTags }, { name: schemaName })) return;
 
     // Fetch all properties in the tree (at all depths) with their direct parent
     const allProps = await runCypher(`

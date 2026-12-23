@@ -3459,7 +3459,16 @@ async function handleSaveElementJson(req, res) {
     if (rows.length === 0) {
       return res.json({ success: false, error: `Element "${uuid}" not found` });
     }
-    if (firmware.refuseLockedNode(res, uuid, { name: rows[0].name })) return;
+
+    // Check both the named address and the event's landing address before regenerateJson signs or publishes.
+    const saveTagRows = await runCypher(`
+      MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)
+      RETURN t.type AS type, t.value AS value
+      ORDER BY t.uuid
+    `, { uuid });
+    const saveKind = uuid.startsWith('39998:') ? 39998 : 39999;
+    const saveTags = saveTagRows.map((t) => [t.type, t.value]);
+    if (firmware.refuseLockedWrite(res, uuid, { kind: saveKind, tags: saveTags }, { name: rows[0].name })) return;
 
     await regenerateJson(uuid, json);
 
@@ -4277,17 +4286,26 @@ async function handleSetSlug(req, res) {
     if (!concept) return res.status(400).json({ success: false, error: 'Missing concept name' });
     if (!slug) return res.status(400).json({ success: false, error: 'Missing slug value' });
 
-    // Find the concept header
+    // Find all matching concept headers; refuse when ambiguous.
     const rows = await runCypher(`
       MATCH (h:ListHeader)-[:HAS_TAG]->(t:NostrEventTag {type: 'names'})
       WHERE toLower(t.value) = toLower($name)
       RETURN h.uuid AS uuid, t.value AS name
-      LIMIT 1
     `, { name: concept });
-    if (!rows.length) return res.json({ success: false, error: `Concept "${concept}" not found` });
+    const byUuid = new Map();
+    for (const r of rows) {
+      if (r && r.uuid && !byUuid.has(r.uuid)) byUuid.set(r.uuid, r.name);
+    }
+    if (!byUuid.size) return res.json({ success: false, error: `Concept "${concept}" not found` });
+    if (byUuid.size > 1) {
+      return res.status(409).json({
+        success: false,
+        code: 'ambiguous-ref',
+        error: `More than one concept header matches "${concept}" (${byUuid.size} matches), so nothing was changed.`,
+      });
+    }
 
-    const headerUuid = rows[0].uuid;
-    if (firmware.refuseLockedNode(res, headerUuid, { name: rows[0].name })) return;
+    const [[headerUuid, headerName]] = [...byUuid.entries()];
 
     // Check uniqueness
     const dupes = await runCypher(`
@@ -4319,13 +4337,15 @@ async function handleSetSlug(req, res) {
     }
     if (!hasSlug) tags.push(['slug', slug]);
 
+    if (firmware.refuseLockedWrite(res, headerUuid, { kind: 39998, tags }, { name: headerName })) return;
+
     const evt = signAndFinalize({ kind: 39998, tags, content: '' });
     await publishToStrfry(evt);
     await importEventDirect(evt, headerUuid);
 
     return res.json({
       success: true,
-      message: `Slug "${slug}" set for concept "${rows[0].name}"`,
+      message: `Slug "${slug}" set for concept "${headerName}"`,
       uuid: headerUuid,
       slug,
     });
@@ -4727,7 +4747,6 @@ async function handleSetBTag(req, res) {
     const mk = marker || 'pointer';
     if (mk === 'b-tag-deferred')
       return res.status(400).json({ success: false, error: 'b-tag-deferred is a reserved sentinel' });
-    if (firmware.refuseLockedNode(res, uuid)) return;
 
     // Rebuild the event's tag list from the graph, dropping any existing
     // b tag for this target (idempotent set / clean remove).
@@ -4762,6 +4781,7 @@ async function handleSetBTag(req, res) {
     }
 
     const kind = uuid.startsWith('39998:') ? 39998 : 39999;
+    if (firmware.refuseLockedWrite(res, uuid, { kind, tags: newTags })) return;
     const evt = signAndFinalize({ kind, tags: newTags, content: '' });
     await publishToStrfry(evt);
 
@@ -4805,7 +4825,6 @@ async function handleSetJsonTag(req, res) {
     const { uuid, json, remove } = req.body || {};
     if (!uuid) return res.status(400).json({ success: false, error: 'Missing uuid' });
     if (!remove && json === undefined) return res.status(400).json({ success: false, error: 'Missing json or remove flag' });
-    if (firmware.refuseLockedNode(res, uuid)) return;
 
     // Get existing tags
     const tagRows = await runCypher(`
@@ -4837,6 +4856,7 @@ async function handleSetJsonTag(req, res) {
     }
 
     const kind = uuid.startsWith('39998:') ? 39998 : 39999;
+    if (firmware.refuseLockedWrite(res, uuid, { kind, tags: newTags })) return;
     const evt = signAndFinalize({ kind, tags: newTags, content: '' });
     await publishToStrfry(evt);
     await importEventDirect(evt, uuid);
