@@ -1,5 +1,5 @@
+import { useId } from 'react';
 import { BANDS, TRUST_WORDS, canShowOnlyTrusted, fillTrust } from '@tapestry/explorerTrust';
-import { FAILED, READING } from './readAll';
 import './explorer-trust.css';
 
 /**
@@ -14,10 +14,9 @@ import './explorer-trust.css';
 
 /** The lens's controls and legend, drawn above the picture. */
 export default function TrustLensBar({ lens }) {
-  const { on, only, verdicts, owner } = lens;
+  const { on, ready, reading, failed, only, verdicts } = lens;
   const offered = canShowOnlyTrusted(verdicts);
-  const reading = on && owner && owner.state === READING;
-  const failed = on && owner && owner.state === FAILED;
+  const reasonId = useId();
   const shownCount = lens.shown && Array.isArray(lens.shown.pairs) ? lens.shown.pairs.length : 0;
 
   return (
@@ -26,14 +25,15 @@ export default function TrustLensBar({ lens }) {
         <button type="button" className="explorer-choice" aria-pressed={on} onClick={lens.toggle}>
           {TRUST_WORDS.toggle}
         </button>
-        {on && (
+        {ready && (
+          // Unavailable, it stays reachable (aria-disabled, the Explorer's X105 pattern) with its reason tied to it.
           <button
             type="button"
             className="explorer-choice"
             aria-pressed={only}
-            disabled={!offered}
-            title={offered ? undefined : TRUST_WORDS.notScored}
-            onClick={lens.toggleOnly}
+            aria-disabled={offered ? undefined : true}
+            aria-describedby={offered ? undefined : reasonId}
+            onClick={() => { if (offered) lens.toggleOnly(); }}
           >
             {TRUST_WORDS.onlyTrusted}
           </button>
@@ -44,19 +44,21 @@ export default function TrustLensBar({ lens }) {
           <p className="explorer-trust-caption">{TRUST_WORDS.caption}</p>
           {reading && <p role="status" className="explorer-trust-note">{TRUST_WORDS.reading}</p>}
           {failed && <p role="alert" className="explorer-trust-note">{TRUST_WORDS.failed}</p>}
-          {!reading && !failed && !verdicts.scored && verdicts.counts.unknown > 0 && (
-            <p className="explorer-trust-note">{TRUST_WORDS.notScored}</p>
+          {ready && !offered && (
+            <p id={reasonId} className="explorer-trust-note">{TRUST_WORDS.notScored}</p>
           )}
-          <ul className="explorer-trust-bands" aria-label={TRUST_WORDS.legend}>
-            {BANDS.filter((b) => verdicts.counts[b] > 0).map((b) => (
-              <li key={b} className={`explorer-trust-band explorer-trust-${b}`}>
-                <span className="explorer-trust-swatch" aria-hidden="true" />
-                <span>{TRUST_WORDS.band[b]}</span>
-                {' '}
-                <span className="explorer-trust-count">{verdicts.counts[b]}</span>
-              </li>
-            ))}
-          </ul>
+          {ready && (
+            <ul className="explorer-trust-bands" aria-label={TRUST_WORDS.legend}>
+              {BANDS.filter((b) => verdicts.counts[b] > 0).map((b) => (
+                <li key={b} className={`explorer-trust-band explorer-trust-${b}`}>
+                  <span className="explorer-trust-swatch" aria-hidden="true" />
+                  <span>{TRUST_WORDS.band[b]}</span>
+                  {' '}
+                  <span className="explorer-trust-count">{verdicts.counts[b]}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           {only && (
             <p className="explorer-trust-note">{fillTrust(TRUST_WORDS.showing, { n: shownCount, total: verdicts.total })}</p>
           )}

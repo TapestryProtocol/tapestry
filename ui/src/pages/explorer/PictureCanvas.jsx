@@ -131,6 +131,9 @@ export default function PictureCanvas({
           {layout.cards.map((card) => {
             // The trust lens's band for this card's concept, when the lens is on (ADR explorer-trust-lens/0001).
             const band = trust ? trust[card.conceptKey] || null : null;
+            // A superset card shares its concept's look along the class thread, but the verdict is about the concept's
+            // author, so only the concept's own card carries it in words (review of explorer-trust-lens/1).
+            const bandWords = band && card.role !== 'superset' ? cardTrustName(band) : '';
             const cls = [
               'explorer-picture-node body-small',
               card.selected ? 'explorer-picture-node-selected' : '',
@@ -157,9 +160,12 @@ export default function PictureCanvas({
                     onClick={() => onSelectConcept(card.conceptKey)}
                   >
                     {card.shownName}
-                    {band && <span className="explorer-sr-only">{`, ${cardTrustName(band)}`}</span>}
+                    {bandWords && <span className="explorer-sr-only">{`, ${bandWords}`}</span>}
                   </button>
-                  <span className="explorer-picture-node-role caption">{card.roleCaption}</span>
+                  <span className="explorer-picture-node-role caption">
+                    {card.roleCaption}
+                    {bandWords && <span aria-hidden="true">{' · '}<span className="explorer-trust-tag">{bandWords}</span></span>}
+                  </span>
                 </div>
               </div>
             );
