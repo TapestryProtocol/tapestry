@@ -88,5 +88,5 @@ None. Each had a pick, and the owner's approval of 2026-12-23 took all three. Th
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/concept-health-audit/0001-one-read-checks-a-concept.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/concept-health-audit/1-core-nodes-orphans-and-property-tree.test-plan.md`
 - Review: (filled in after Review phase)
