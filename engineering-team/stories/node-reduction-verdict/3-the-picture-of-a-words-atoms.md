@@ -86,5 +86,5 @@ None. Each had a pick, and the owner's approval of 2026-12-23 took all three. Th
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction-verdict/0003-one-read-places-a-words-atoms.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.test-plan.md`
 - Review: (filled in after Review phase)

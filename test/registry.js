@@ -789,6 +789,11 @@ const suites = [
   { file: 'tapestry-explorer-concept-pictures.test.js' },
   { file: 'concept-graphical-view-lib.test.js' },
   { file: 'concept-graphical-view.test.js' },
+  // node-reduction-verdict #3 (ADR node-reduction-verdict/0003): a word's tab "Graphical View". Its pure module
+  // (explorerWordAtoms.js, the words AT1 to AT11 and the address), and the tab rendered in Node. The read graph
+  // describe-atoms has its own suite under test/operations/graph/.
+  { file: 'word-atoms-lib.test.js' },
+  { file: 'word-atoms.test.js' },
   // tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001): the picture "Concept
   // headers only". Its pure module (explorerHeadersPicture.js, the new words and address), and the picture through the
   // whole ExplorerPage, rendered in Node. The read graph concept-integration has its own suite under test/operations/graph/.
