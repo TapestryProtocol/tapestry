@@ -195,7 +195,12 @@ const without = (o, names) => Object.fromEntries(Object.entries(o).filter(([k]) 
 
 function ownDataOf(json) {
   const data = without(json, NOT_ITS_DATA);
-  if (isObject(data.word)) data.word = without(data.word, NOT_ITS_WORD_DATA);
+  if (isObject(data.word)) {
+    const word = without(data.word, NOT_ITS_WORD_DATA);
+    // A `word` that held nothing else is no data of its own.
+    if (Object.keys(word).length || !Object.keys(data.word).length) data.word = word;
+    else delete data.word;
+  }
   return data;
 }
 

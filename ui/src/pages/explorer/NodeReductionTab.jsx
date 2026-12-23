@@ -30,8 +30,8 @@ import { useTrailLinks } from './useTrail';
  * check's reasons under "Show details", and "It fits its own JSON Schemas" folds each own check that doesn't pass
  * (Amendment 1, point 5). A row that names fields folds them, one to a line. Every fold is closed at first. rowsOf (src/lib/explorerReduction.js) gives the marks and the words.
  * "Check again" stands under the card, disabled while a read runs. A browser takes focus from a disabled button, so it is
- * given back once the answer is in, unless it is somewhere else by then. Reading, failure, not found and refusal are as on
- * the other Advanced tabs.
+ * given back once the answer is in, unless it is somewhere else by then, without scrolling away from the answer. Reading,
+ * failure, not found and refusal are as on the other Advanced tabs.
  *
  * "Its Atoms" (story node-reduction-verdict #2; ADR node-reduction-verdict/0002 Decisions 8 and 9) stands under the
  * answer when the word has Atoms or can be reduced. With some, two results in rows of their own; with none, X297 and, for
@@ -273,7 +273,7 @@ export default function NodeReductionTab({ nodeKey, title, role = null, onReadSt
     if (read.state !== IN || !pressed.current) return;
     pressed.current = false;
     const at = document.activeElement;
-    if (againRef.current && (!at || at === document.body)) againRef.current.focus();
+    if (againRef.current && (!at || at === document.body)) againRef.current.focus({ preventScroll: true });
   }, [read.state]);
   if (read.state === GONE) return <NoNode tapestryKey={nodeKey} heading={false} />;
   if (read.state === FAILED) return <FailurePanel title={fill(WORDS.X43, { name: FILLS.thisNode })} onTryAgain={read.again} />;

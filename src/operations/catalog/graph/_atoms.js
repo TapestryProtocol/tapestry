@@ -93,41 +93,49 @@ const ABOVE = (T) => `UNWIND $keys AS k
 
 /**
  * Every place a property node stands for, as the names from its section down: [[section, name, …]]. Those that `concepts`,
- * the keys of the word's own, give it, when they give any; else those of whichever concept. The word's own are found from
- * each primary property down, through the nodes above `keys` alone, so no other concept's tree adds a step, and a tree
- * fieldsUnder takes whole is taken whole here (Amendment 2, point 4). Any other's are found from the node up: where nodes
- * sit under several others, the ways up multiply, so it follows MAX_PROPERTIES steps from one node and no more.
+ * the keys of the word's own, give it, when they give any; else those of whichever concept.
+ *
+ * The word's own are found from each primary property down, through the nodes above `keys` alone. The places in `has`, which
+ * the word's data has, come first and are all followed: there are no more of them than fields, whatever else hangs in the
+ * trees, so each place the check found is found here (Amendment 2, point 4). Of the rest, which only say what field an Atom
+ * left over names, it follows MAX_PROPERTIES, no deeper than MAX_DEPTH, which ends a walk around a circle too. Any other
+ * concept's are found from the node up: where nodes sit under several others, the ways up multiply, so it follows
+ * MAX_PROPERTIES steps from one node and no more. Every walk goes in the order of the property nodes' keys, never of `keys`,
+ * which come as the Atoms do.
  */
-async function placesOf(read, keys, storedOf, concepts) {
+async function placesOf(read, keys, storedOf, concepts, has) {
   const T = K.rel();
   const above = new Map();
   let level = [...new Set(keys)];
   for (let i = 0; level.length && i <= MAX_DEPTH; i++) {
     const rows = await read(ABOVE(T), { keys: level });
-    for (const r of rows) above.set(r.key, { ups: texts(r.ups), headers: texts(r.headers) });
+    for (const r of rows) above.set(r.key, { ups: texts(r.ups).sort(byCode), headers: texts(r.headers) });
     level = [...new Set(rows.flatMap((r) => texts(r.ups)))].filter((k) => !above.has(k));
   }
   const headers = [...new Set([...above.values()].flatMap((x) => x.headers))];
   const sectionOf = new Map((headers.length ? await K.headersByKey(read, headers) : []).map((h) => [h.key, h.oKey]));
+  const nodes = [...above.keys()].sort(byCode);
   const below = new Map();
-  for (const [key, { ups }] of above) for (const up of ups) below.set(up, (below.get(up) || []).concat(key));
+  for (const key of nodes) for (const up of above.get(key).ups) below.set(up, (below.get(up) || []).concat(key));
   const own = new Map();
-  for (const concept of concepts.filter((c) => sectionOf.get(c))) {
-    const todo = [...above.keys()].filter((key) => above.get(key).headers.includes(concept)).map((key) => ({ key, at: [sectionOf.get(concept)], met: [key] }));
-    for (let steps = 0; todo.length && steps <= MAX_PROPERTIES; steps++) {
-      const { key, at, met } = todo.pop();
-      for (const k of met.length > MAX_DEPTH ? [] : below.get(key) || []) {
-        const field = met.includes(k) ? null : fieldOf(storedOf(k));
-        if (!field) continue;
-        const its = [...at, field.name];
-        own.set(k, (own.get(k) || []).concat([its]));
-        todo.push({ key: k, at: its, met: [...met, k] });
-      }
+  const first = concepts.filter((c) => sectionOf.get(c)).flatMap((c) => nodes.filter((key) => above.get(key).headers.includes(c)).map((key) => ({ key, at: [sectionOf.get(c)] })));
+  const rest = [];
+  for (let steps = 0; first.length || (rest.length && steps < MAX_PROPERTIES);) {
+    if (!first.length) steps += 1;
+    const { key, at } = (first.length ? first : rest).pop();
+    for (const k of at.length > MAX_DEPTH ? [] : below.get(key) || []) {
+      const field = fieldOf(storedOf(k));
+      if (!field) continue;
+      const its = [...at, field.name];
+      const id = idOf(its);
+      if (!own.has(k)) own.set(k, new Map());
+      // Another way to the same place: what is below it is found already.
+      if (own.get(k).has(id)) continue;
+      own.get(k).set(id, its);
+      (has.has(id) ? first : rest).push({ key: k, at: its });
     }
   }
-  const inOrder = (places) => places.sort((a, b) => byCode(idOf(a), idOf(b)));
-  return (key) => {
-    if (own.has(key)) return inOrder(own.get(key));
+  const waysUp = (key) => {
     const places = [];
     const todo = [{ key, names: [], met: [] }];
     for (let steps = 0; todo.length && steps < MAX_PROPERTIES; steps++) {
@@ -138,27 +146,34 @@ async function placesOf(read, keys, storedOf, concepts) {
       const field = fieldOf(storedOf(at));
       if (field) for (const up of its.ups) todo.push({ key: up, names: [field.name, ...names], met: [...met, at] });
     }
-    return inOrder(places);
+    return places;
+  };
+  const found = new Map();
+  return (key) => {
+    if (!found.has(key)) found.set(key, (own.has(key) ? [...own.get(key).values()] : waysUp(key)).sort((a, b) => byCode(idOf(a), idOf(b))));
+    return found.get(key);
   };
 }
 
 /**
  * A place for each of several Atoms under one node, no two at the same: `cans` lists where each may stand, and `first`
  * the ones among them it goes to when it can. As many as can be get one, so an Atom that has a choice leaves a place to
- * one that has none.
+ * one that has none. It takes a place nobody holds before it moves another.
  */
 function settle(cans, first = []) {
   const held = new Map();
   const placed = new Set();
-  const give = (i, from, asked) => from[i].some((at) => {
-    const id = idOf(at);
-    if (asked.has(id)) return false;
-    asked.add(id);
-    if (held.has(id) && !give(held.get(id).i, from, asked)) return false;
-    held.set(id, { i, at });
-    placed.add(i);
-    return true;
-  });
+  const take = (i, at) => { held.set(idOf(at), { i, at }); placed.add(i); return true; };
+  const give = (i, from, asked) => {
+    const free = from[i].find((at) => !held.has(idOf(at)));
+    if (free) return take(i, free);
+    return from[i].some((at) => {
+      const id = idOf(at);
+      if (asked.has(id)) return false;
+      asked.add(id);
+      return give(held.get(id).i, from, asked) && take(i, at);
+    });
+  };
   for (const from of [first, cans]) from.forEach((_, i) => { if (!placed.has(i)) give(i, from, new Set()); });
   const out = cans.map(() => null);
   for (const { i, at } of held.values()) out[i] = at;
@@ -169,12 +184,12 @@ function settle(cans, first = []) {
  * What a word's Atoms say. An Atom's place is directly inside what it hangs from: a section, for the word, or the place of
  * the Atom above it (Amendment 1, point 1). Its property node must stand for a field there. Where a node stands for
  * fields of several sections, the places the word's own data has go first, and of those the ones whose field holds what
- * the Atom does. What the Atoms say settles the order they are placed in, never their keys, which are random (Amendment
- * 2, point 4).
+ * the Atom does: its text or, for an object, what each Atom in it does. What the Atoms say settles the order they are placed
+ * in, never their keys, which are random (Amendment 2, point 4).
  */
 async function readAtoms(read, atoms, storedOf, own, concepts) {
-  const place = await placesOf(read, atoms.flatMap((a) => a.properties), storedOf, concepts);
   const has = new Map((own ? fieldsOf(own) : []).map((f) => [idOf(f.at), f]));
+  const place = await placesOf(read, atoms.flatMap((a) => a.properties), storedOf, concepts, has);
   const under = new Map();
   for (const a of atoms) under.set(a.up, [...(under.get(a.up) || []), a]);
   // One text for what an Atom and those under it say: atomsOf lists an Atom before those under it, so this goes backwards.
@@ -183,17 +198,24 @@ async function readAtoms(read, atoms, storedOf, own, concepts) {
     const inside = (under.get(a.key) || []).map((b) => says.get(b.key)).sort(byCode);
     says.set(a.key, createHash('sha256').update(JSON.stringify([a.properties.flatMap(place).map(idOf).sort(byCode), a.values, inside])).digest('hex'));
   }
+  const isIn = (at, up) => (up ? idOf(at.slice(0, -1)) === idOf(up) : at.length === 2);
+  const told = new Map();
   const holds = (a, at) => {
+    const id = idOf([a.key, ...at]);
     const f = has.get(idOf(at));
-    return f.object ? under.has(a.key) : a.values.length > 0 && a.values[0] === f.value;
+    if (!told.has(id)) {
+      told.set(id, !!f && (f.object
+        ? under.has(a.key) && under.get(a.key).every((b) => b.properties.flatMap(place).some((p) => isIn(p, at) && holds(b, p)))
+        : a.values.length > 0 && a.values[0] === f.value));
+    }
+    return told.get(id);
   };
   const places = [];
   const todo = [{ key: null, up: null }];
   while (todo.length) {
     const { key, up } = todo.pop();
     const mine = [...(under.get(key) || [])].sort((a, b) => byCode(says.get(a.key), says.get(b.key)));
-    const isIn = (at) => (up ? idOf(at.slice(0, -1)) === idOf(up.at) : at.length === 2);
-    const cans = mine.map((a) => a.properties.flatMap(place).filter(isIn));
+    const cans = mine.map((a) => a.properties.flatMap(place).filter((at) => isIn(at, up && up.at)));
     const known = cans.map((c) => c.filter((at) => has.has(idOf(at))));
     const its = settle(known, known.map((c, i) => c.filter((at) => holds(mine[i], at))));
     // An Atom left over says a field the word doesn't have, when it says one.

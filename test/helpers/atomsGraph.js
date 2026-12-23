@@ -46,13 +46,13 @@
  * Tapestry JSON.
  */
 
+const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const { Worker } = require('worker_threads');
 const { emptyState, readState, writeState } = require('./graphFake');
 const { ROOT, OWNER, TA, childEnv, answered, tmp } = require('./graphOpsSuite');
-const { seedLmdb } = require('./fieldGraph');
 const { addSeedList } = require('./firmwareListSeed');
 
 const OTHER = '0e'.repeat(32);
@@ -330,6 +330,20 @@ async function inPool(jobs) {
   await Promise.all(Array.from({ length: POOL }, worker));
 }
 
+/**
+ * Stores entries [[key, data]] under <dir>/lmdb. They go by a file: Linux gives one argument of a command 128 KB, and what the
+ * scenes of a suite hold together is more.
+ */
+function storeAll(dir, entries) {
+  const file = path.join(dir, 'entries.json');
+  fs.writeFileSync(file, JSON.stringify(entries));
+  const script = `const store = require(process.argv[1]);
+    (async () => { for (const [k, v] of JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8'))) await store.put(k, v); store.close(); process.stdout.write('STORED'); })()
+      .catch((e) => { process.stderr.write(String(e && e.stack || e)); process.exit(1); });`;
+  const r = spawnSync(process.execPath, ['-e', script, path.join(ROOT, 'src/lib/tapestry-store.js'), file], { cwd: ROOT, encoding: 'utf8', env: childEnv(dir), timeout: 60000 });
+  if (!String(r.stdout).includes('STORED')) throw new Error(`the LMDB entries weren't stored: ${(r.stderr || '').slice(-400)}`);
+}
+
 async function runScenes(list) {
   const shared = tmp('atoms-');
   const scenes = {};
@@ -341,7 +355,7 @@ async function runScenes(list) {
     const env = { ...childEnv(dir), TAPESTRY_LMDB_PATH: path.join(shared, 'lmdb') };
     scenes[name] = { seed, dir, file, env, before: readState(file), requests: scene.requests(seed.keys, seed) };
   }
-  seedLmdb(shared, Object.values(scenes).flatMap((s) => s.seed.entries));
+  storeAll(shared, Object.values(scenes).flatMap((s) => s.seed.entries));
   const storeBefore = storeIn(shared);
   await inPool(Object.values(scenes).map((s) => async () => {
     const r = await harnessRun({ spy: true, scenarios: [{ graphFake: { stateFile: s.file, engine: 'cypher' }, requests: s.requests }] }, s.dir, s.env);

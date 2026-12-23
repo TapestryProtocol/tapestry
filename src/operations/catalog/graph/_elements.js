@@ -216,7 +216,7 @@ const say = {
     return `The elements of ${label} are made by ${operation}, with the tags and links each one needs, which an element made here would lack. Nothing changed. Use ${operation}.`;
   },
   inThread(key, concept) {
-    return `${key} is in the class thread of ${conceptLabel(concept)}, whose elements are made by ${CREATE_ATOMS} alone, so a node put in it would be one of them. Nothing changed. graph unlink-set takes it out from under that concept.`;
+    return `${key} is in the class thread of ${conceptLabel(concept)}, whose elements are made by ${CREATE_ATOMS} alone, so a node put in it would be one of them. Nothing changed. To take it out, use graph unlink-set on the set directly under that concept: this one, or the one it is nested in.`;
   },
   noSets(key, input, concept) {
     return `${key}, which ${input} names, is in the class thread of ${conceptLabel(concept)}, whose elements are made by ${CREATE_ATOMS} alone: no set goes under that concept, and its own sets go under no other. Nothing changed.`;

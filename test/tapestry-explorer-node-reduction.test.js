@@ -1309,11 +1309,16 @@ test('RP33 [Atoms review round 2]: "Check again" with the card open closes the c
     });
   }
   // A press that is over takes no focus later: the Atoms made after it send it to their heading alone.
-  await onCard({ answers: { [READ]: [ok(A_PASS), ok(A_PASS), ok(A_WITH)] } }, 'RP33', async (p) => {
+  const [second, last] = [hold(), hold()];
+  await onCard({ answers: { [READ]: [ok(A_PASS), second, last] } }, 'RP33', async (p) => {
     await press(p, buttonsNamed(p.env.tree, T.X280)[0], `"${T.X280}"`);
+    second.release(ok(A_PASS));
+    await calm(p);
     await press(p, createButton(p.env.tree), `"${T.CH360}"`);
     p.focused.length = 0;
     await press(p, buttonsNamed(p.env.tree, T.CH364)[0], `"${T.CH364}"`);
+    last.release(ok(A_WITH));
+    await calm(p);
     const on = p.focused.map((x) => flat(text(x)));
     assert(reads(p).length === 3 && on.length === 1 && on[0] !== T.X280, `RP33: once made, focus goes to the heading alone; got ${reads(p).length} reads and ${show(on)}`);
   });
