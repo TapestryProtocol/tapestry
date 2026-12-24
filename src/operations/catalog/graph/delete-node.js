@@ -178,7 +178,7 @@ module.exports = {
       },
     },
   },
-  refusals: [NOT_INSTALLED, UNKNOWN_NODE, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, MADE_ELSEWHERE, FIRMWARE_NODE, FS.LOAD_BEARING, NOT_AN_ELEMENT, HOLDS_ELEMENTS, A.HAS_ATOMS, TOO_MANY],
+  refusals: [NOT_INSTALLED, UNKNOWN_NODE, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, MADE_ELSEWHERE, FIRMWARE_NODE, FS.FIRMWARE_RECORD, FS.LOAD_BEARING, NOT_AN_ELEMENT, HOLDS_ELEMENTS, A.HAS_ATOMS, TOO_MANY],
   guards: [],
   repeatKey: ['node'],
 
@@ -203,6 +203,7 @@ module.exports = {
     const n = found.n;
     const tagCount = require('../export/_scope').isBarePlaceholder(n) ? await N.tagCountOf(read, key) : undefined;
     const facts = N.factsOf(key, n, tagCount);
+    FS.refuseInstalledRecord(facts.uuid, { onCode: FIRMWARE_NODE.code, input: 'node' });
     N.refuseUnlessOwn(facts, { input: 'node' });
 
     // 4. Its concepts, and what kind of node it is (Decision 5).

@@ -75,7 +75,7 @@ const mv = (id, node, from, to) => ({ id, method: 'POST', url: MOVE, caller: 'ow
 function runOn(file, scenarios, { cli = [], spy = false, env = null } = {}) {
   const dir = path.dirname(file);
   const list = scenarios.map((s, i) => ({ graphFake: { stateFile: s.file || file }, requests: s.requests, cli: i === 0 ? cli : [] }));
-  return S.answered(S.runHarness({ spy, firmwareList: MG.firmwareListOf(S.readState(file)), scenarios: list }, { dir, env: env ? env(dir) : null }));
+  return S.answered(S.runHarness({ spy, timeoutMs: 180000, firmwareList: MG.firmwareListOf(S.readState(file)), scenarios: list }, { dir, env: env ? env(dir) : null }));
 }
 async function fresh(mutate = null) {
   const seed = await ME.seedMoveElement();
@@ -389,6 +389,102 @@ test('LM7: every answer validates against the declared result; its help names no
   for (const id of [...NODES, 'set', 'tag', 'admin']) assert(valid(ok(a, id)), `${id}'s answer validates against the declared result; got ${show(valid.errors).slice(0, 600)}`);
   const help = JSON.stringify([d.summary, d.description, d.result.description, d.inputs]);
   assert(!/\b(A\d+\.\d+|story|ADR|tapestry-explorer-change)\b/i.test(help), `the help a caller reads names no story, Loom task or ADR (the brief: no task ids in texts an operation gives callers); got ${show(help.match(/\b(A\d+\.\d+|story|ADR|tapestry-explorer-change)\b/i))}`);
+});
+
+test('LM8: the installed-firmware record reports firmware-membership with safety on and firmware-record with safety off, matching move-element and validating against the result schema', async () => {
+  const G = require(path.join(ROOT, 'test/helpers/graphFake.js'));
+  const IF = require(path.join(ROOT, 'test/helpers/installedFirmwareGraph.js'));
+  const { file, k } = await fresh();
+  const st0 = S.readState(file);
+  IF.addDefaultList(G, file, { ta: S.TA, given: MG.firmwareListOf(st0) });
+  const st = S.readState(file);
+  const rec = st.nodes.find((n) => n.props && n.props.uuid === `39999:${S.TA}:installed-firmware` && !n.labels.includes('NostrEventTag'));
+  assert(rec && rec.props.tapestryKey, 'setup: graph holds the installed-firmware record');
+  const recKey = rec.props.tapestryKey;
+  st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: C.node(st, k.beagleSuperset).eid, to: rec.eid, props: {} });
+  G.writeState(file, st);
+
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  const valid = new Ajv({ allErrors: true, strict: false }).compile(require(DECL).result.schema);
+
+  for (const [mode, want] of [['on', 'firmware-membership'], ['off', 'firmware-record']]) {
+    const dir = path.dirname(file);
+    const settings = path.join(dir, `settings-lm8-${mode}.json`);
+    fs.writeFileSync(settings, JSON.stringify({ adminPubkeys: [S.ADMIN], firmwareSafety: { on: mode === 'on' } }, null, 2) + '\n');
+    const a = runOn(file, [{
+      requests: [
+        get('lem', recKey),
+        mv('mv', recKey, k.beagleSuperset, k.showBeagles),
+      ],
+    }], { env: (d) => ({ ...S.childEnv(d), TAPESTRY_SETTINGS_PATH: settings }) });
+    const d = ok(a, 'lem');
+    assert(valid(d), `LM8 (${mode}): answer validates against result schema; got ${show(valid.errors).slice(0, 400)}`);
+    const row = rowOf(d, k.beagle, k.beagleSuperset);
+    assert(row && row.refused === want && row.author === null && same(row.to, []),
+      `LM8 (${mode}): want row refused=${want}, to=[]; got ${show(row)}`);
+    const m = a.req('mv');
+    assert(m.status === 409 && m.body && m.body.code === want,
+      `LM8 (${mode}): move-element answers 409 ${want}; got ${m.status} ${show(m.body).slice(0, 300)}`);
+  }
+
+  // Hand-placed in `property` (a made-elsewhere concept): list-element-moves still matches move-element, on and off.
+  const F = require(path.join(ROOT, 'test/helpers/seedFirmwareFixtures.js'));
+  const propSt = F.seededState();
+  const sRec = propSt.nodes.find((n) => n.props && n.props.uuid === `39999:${S.TA}:installed-firmware` && !n.labels.includes('NostrEventTag'));
+  const propH = propSt.nodes.find((n) => n.props && n.props.uuid === `39998:${S.TA}:property` && !n.labels.includes('NostrEventTag'));
+  const propSup = propSt.nodes.find((n) => n.props && n.props.uuid === `39999:${S.TA}:property-superset` && !n.labels.includes('NostrEventTag'));
+  assert(sRec && propH && propSup, 'setup: seeded graph holds record, property and property superset');
+  const propSetKey = '11111111-1111-4111-8111-111111111198';
+  const propSetEid = propSt.nextEid++;
+  propSt.nodes.push({
+    eid: propSetEid,
+    labels: ['TapestryNode', 'Set', 'ListItem'],
+    props: { tapestryKey: propSetKey, name: 'Test Property Subset', tapestryValue: 'Test Property Subset', uuid: `39999:${S.TA}:test-prop-subset-lm8` },
+  });
+  propSt.rels.push({ eid: propSt.nextEid++, type: 'IS_A_SUPERSET_OF', from: propSup.eid, to: propSetEid, props: {} });
+  propSt.rels.push({ eid: propSt.nextEid++, type: 'HAS_ELEMENT', from: propSup.eid, to: sRec.eid, props: {} });
+  const propDir = tmp('lm8-property-');
+  const propFile = path.join(propDir, 'graph.json');
+  G.writeState(propFile, propSt);
+  for (const [mode, want] of [['on', 'firmware-membership'], ['off', 'firmware-record']]) {
+    const settings = path.join(propDir, `settings-lm8-prop-${mode}.json`);
+    fs.writeFileSync(settings, JSON.stringify({ adminPubkeys: [S.ADMIN], firmwareSafety: { on: mode === 'on' } }, null, 2) + '\n');
+    const a = runOn(propFile, [{
+      requests: [
+        get('lem', sRec.props.tapestryKey),
+        mv('mv', sRec.props.tapestryKey, propSup.props.tapestryKey, propSetKey),
+      ],
+    }], { env: (d) => ({ ...S.childEnv(d), TAPESTRY_SETTINGS_PATH: settings }) });
+    const d = ok(a, 'lem');
+    assert(valid(d), `LM8 property (${mode}): answer validates against result schema; got ${show(valid.errors).slice(0, 400)}`);
+    assert(d.refused === null, `LM8 property (${mode}): top-level refused must be null (not made-elsewhere); got ${show(d.refused)}`);
+    const row = rowOf(d, propH.props.tapestryKey, propSup.props.tapestryKey);
+    assert(row && row.refused === want && row.author === null && same(row.to, []),
+      `LM8 property (${mode}): property row refused must equal ${want}; got ${show(row)}`);
+    const m = a.req('mv');
+    assert(m.status === 409 && m.body && m.body.code === want,
+      `LM8 property (${mode}): move-element answers 409 ${want}; got ${m.status} ${show(m.body).slice(0, 300)}`);
+  }
+});
+
+test('LM9: runHarness keeps its outer timeout above spec.timeoutMs and names timeouts clearly', async () => {
+  const { file, k } = await fresh();
+  // 1. Default outer timeout exceeds timeoutMs: 180000 (no silent 120s kill before inner timer fires).
+  const helperSrc = fs.readFileSync(path.join(ROOT, 'test/helpers/graphOpsSuite.js'), 'utf8');
+  assert(/Math\.max\(120000,\s*innerTimeout\s*\+\s*20000\)/.test(helperSrc),
+    'runHarness must compute outerTimeout > spec.timeoutMs');
+  // 2. When the outer timeout fires before out.json is written, answered() names the timeout instead of saying "wrote no result".
+  let outerMsg = '';
+  try {
+    S.answered(S.runHarness({ timeoutMs: 10000, scenarios: [{ graphFake: { stateFile: file }, requests: [get('lem', k.beagle)] }] }, { timeout: 1 }));
+  } catch (err) {
+    outerMsg = String(err && err.message ? err.message : err);
+  }
+  assert(/timed out/i.test(outerMsg), `outer timeout message must name the timeout; got ${show(outerMsg)}`);
+  // 3. When the inner timeout fires first (outer > inner), harness writes data.error naming the timeout.
+  const rInner = S.answered(S.runHarness({ timeoutMs: 1, scenarios: [{ graphFake: { stateFile: file }, requests: [get('lem', k.beagle)] }] }));
+  assert(rInner.error && /timed out|timeout/i.test(rInner.error),
+    `inner timeout error must name the timeout; got ${show(rInner.error)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

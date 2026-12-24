@@ -1,4 +1,4 @@
-import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { HEALTH_AUDIT_PARTS, healthAuditPath } from '@tapestry/explorerAddress';
 import { isGraphFailure } from '@tapestry/explorerFailure';
 import { WORDS, fill } from '@tapestry/explorerWords';
@@ -7,17 +7,20 @@ import { useGraph } from './GraphContext';
 import GraphFailurePanel from './GraphFailurePanel';
 import GraphHead from './GraphHead';
 import GraphTabs from './GraphTabs';
+import JsonSchemasAudit from './JsonSchemasAudit';
 import NoNode from './NoNode';
 
 /**
  * /explorer/health-audit (with optional `?graph={tapestryKey}`): GraphHead + GraphTabs and a card whose top row holds
  * the Health Audit's sub-tabs, "Overview", "Node Status", "JSON Schemas and Property Trees" and "Node Reduction" (HA2),
- * and under it the sub-tab in view, through <Outlet>. Each sub-tab is a placeholder until the audit itself is designed.
+ * and under it the sub-tab in view, through <Outlet>. For the whole graph, "JSON Schemas and Property Trees" is built
+ * (JsonSchemasAudit.jsx). Each other sub-tab, and every one of a tapestry, is a placeholder until it is designed.
  * The page reads nothing of its own, so a tapestry that is not found, or a graph the Explorer cannot reach, shows what
  * the other graph tabs show.
  */
 export default function HealthAuditPage() {
   const { graphKey, tapestryData, retryTapestry } = useGraph();
+  const context = useOutletContext();
 
   if (graphKey && tapestryData.status === 'not-found') {
     return <NoNode tapestryKey={graphKey} />;
@@ -43,7 +46,7 @@ export default function HealthAuditPage() {
             </NavLink>
           ))}
         </nav>
-        <Outlet />
+        <Outlet context={context} />
       </Card>
     </>
   );
@@ -98,6 +101,13 @@ function HealthAuditOverviewPlan() {
       </ul>
     </div>
   );
+}
+
+/** "JSON Schemas and Property Trees": the audit for the whole graph, and the placeholder with a tapestry in view. */
+export function HealthAuditJsonSchemas() {
+  const { graphKey } = useGraph();
+  const { onReadStatus } = useOutletContext();
+  return graphKey ? <HealthAuditPart part="json-schemas" /> : <JsonSchemasAudit onReadStatus={onReadStatus} />;
 }
 
 /** Any other path under /explorer/health-audit opens "Overview", the query (and so ?graph=) kept, with replace. */

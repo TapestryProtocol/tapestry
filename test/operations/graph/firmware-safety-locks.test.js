@@ -1588,6 +1588,224 @@ test('L12f [story 4 AC-1; ADR 0004 § 1a, Implementation notes]: delete-concept\
   assert(wrong.length === 0, `${ADR4} Implementation notes ("Each operation's result schema documents the field"), plan "Names this plan fixes": ${wrong.join(NL)}`);
 });
 
+/* ───────────────────────── L13 — the installed-firmware record ───────────────────────── */
+
+const RECORD_WORDS = 'This node is the record of the firmware installed here. It changes only when firmware is installed.';
+const RECORD_OPS = ['update-node', 'delete-node', 'add-to-concept', 'remove-from-concept', 'move-element'];
+
+/** FW with the installed-firmware record shaped as lifecycle seed-firmware writes it (eventless ListItem, keyed json tag), placed in dog's superset as well as graph's so all five writes can reach it cleanly. */
+const fwWithRecordInDog = once(async () => {
+  const { state: base, k } = await fw();
+  const st = copy(base);
+  const rec = nodeAt(st, H.LIST);
+  assert(rec, `FW holds the installed-firmware record ${H.LIST}`);
+  rec.labels = rec.labels.filter((l) => l !== 'NostrEvent');
+  const tag = outOf(st, rec, 'HAS_TAG').find((t) => t.props.type === 'json');
+  if (tag) {
+    if (!tag.props.tapestryKey) tag.props.tapestryKey = require('crypto').randomUUID();
+    const j = JSON.parse(tag.props.value);
+    j.dog = { name: 'installed firmware', slug: 'installed-firmware', description: 'record' };
+    tag.props.value = JSON.stringify(j);
+  }
+  const dogSup = nodeByKey(st, k.S_DOG);
+  assert(dogSup, 'FW holds S_DOG');
+  if (!st.rels.some((r) => r.from === dogSup.eid && r.type === 'HAS_ELEMENT' && r.to === rec.eid)) {
+    st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: dogSup.eid, to: rec.eid, props: {} });
+  }
+  const graphSup = nodeAt(st, `39999:${TA}:graph-superset`);
+  if (graphSup && !st.rels.some((r) => r.from === graphSup.eid && r.type === 'HAS_ELEMENT' && r.to === rec.eid)) {
+    st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: graphSup.eid, to: rec.eid, props: {} });
+  }
+  return { state: st, k: { ...k, RECORD: rec.props.tapestryKey } };
+});
+
+function recordRequests(k, caller) {
+  return [
+    [post(`rec-un-name-${caller}`, 'update-node', { node: k.RECORD, name: 'tampered record' }, caller), 'firmware-node'],
+    [post(`rec-un-fields-${caller}`, 'update-node', { node: k.RECORD, concept: k.H_DOG, fields: { description: 'edited' } }, caller), 'firmware-node'],
+    [post(`rec-dn-${caller}`, 'delete-node', { node: k.RECORD }, caller), 'firmware-node'],
+    [post(`rec-dn-dry-${caller}`, 'delete-node', { node: k.RECORD, dryRun: true }, caller), 'firmware-node'],
+    [post(`rec-add-${caller}`, 'add-to-concept', { node: k.RECORD, concept: k.H_TOY, fields: { description: 'added' } }, caller), 'firmware-record'],
+    [post(`rec-rm-${caller}`, 'remove-from-concept', { node: k.RECORD, concept: k.H_DOG }, caller), 'firmware-membership'],
+    [post(`rec-rm-dry-${caller}`, 'remove-from-concept', { node: k.RECORD, concept: k.H_DOG, dryRun: true }, caller), 'firmware-membership'],
+    [post(`rec-mv-${caller}`, 'move-element', { node: k.RECORD, from: k.S_DOG, to: k.WORKING }, caller), 'firmware-membership'],
+  ];
+}
+
+function recordRefusalProblems(a, id, wantCode) {
+  const r = a.req(id);
+  const problems = [];
+  if (!(r.status === 409 && r.body && r.body.code === wantCode)) {
+    return [`${id}: expected 409 ${wantCode}; got ${r.status} ${show(r.body).slice(0, 300)}`];
+  }
+  const msg = String(r.body.error || '');
+  if (msg !== RECORD_WORDS) problems.push(`${id}: expected exact words ${show(RECORD_WORDS)}; got ${show(msg)}`);
+  if (msg.includes(SAFETY_LINE) || /safety|switch/i.test(msg)) problems.push(`${id}: refusal must not end with SAFETY_LINE or mention the switch; got ${show(msg)}`);
+  if (r.body.input !== 'node') problems.push(`${id}: expected input 'node'; got ${show(r.body.input)}`);
+  return problems;
+}
+
+test('L13a: the installed-firmware record is refused by all five writes for owner, admin and local, with safety on and with safety off, with no SAFETY_LINE; nothing changes, and other firmware nodes still follow safety off', async () => {
+  const { state, k } = await fwWithRecordInDog();
+  const problems = [];
+  for (const mode of ['on', 'off']) {
+    const reqs = [];
+    const expected = [];
+    for (const caller of CALLERS) {
+      for (const [req, onCode] of recordRequests(k, caller)) {
+        reqs.push(req);
+        expected.push([req.id, mode === 'on' ? onCode : 'firmware-record']);
+      }
+    }
+    const a = runOps(state, reqs, { mode, label: `firmware-safety-record-${mode}-` });
+    for (const [id, code] of expected) problems.push(...recordRefusalProblems(a, id, code));
+    if (graphOf(a.state()) !== graphOf(state)) problems.push(`mode=${mode}: refusals changed the graph`);
+  }
+  // With safety on, core remains locked after record refusals; with safety off, another firmware node still opens.
+  const verifyOn = runOps(state, [
+    post('rec-first-on', 'update-node', { node: k.RECORD, name: 'tampered' }, 'owner'),
+    post('rover-still-locked', 'update-node', { node: k.ROVER, name: 'Rover edited' }, 'owner'),
+  ], { mode: 'on', label: 'firmware-safety-record-core-on-' });
+  problems.push(...recordRefusalProblems(verifyOn, 'rec-first-on', 'firmware-node'));
+  problems.push(...lockProblems(verifyOn, 'rover-still-locked', 'firmware-node'));
+
+  const verifyOff = runOps(state, [
+    post('rec-first-off', 'update-node', { node: k.RECORD, name: 'tampered' }, 'owner'),
+    post('rover-opens-off', 'update-node', { node: k.ROVER, name: 'Rover edited' }, 'owner'),
+  ], { mode: 'off', label: 'firmware-safety-record-core-off-' });
+  problems.push(...recordRefusalProblems(verifyOff, 'rec-first-off', 'firmware-record'));
+  problems.push(...okProblems(verifyOff, 'rover-opens-off'));
+  check(problems);
+});
+
+test('L13b: with the installed-firmware list unread and safety off, the helper and every write still refuse the installed-firmware record', async () => {
+  const { state, k } = await fwWithRecordInDog();
+  const dir = S.tmp('firmware-safety-record-unread-');
+  const settings = settingsFile('off');
+  const out = H.inChild(async (ctx, args) => {
+    const FS = ctx.req('src/operations/catalog/graph/_firmwareSafety.js');
+    const R = ctx.req('src/lib/installedFirmware.js');
+    R.invalidate();
+    const stateBefore = R.firmwareState();
+    const locked = FS.firmwareLocked();
+    const helperErr = typeof FS.installedRecordRefusal === 'function'
+      ? FS.installedRecordRefusal(args.listAddr, { onCode: 'firmware-node', input: 'node' })
+      : null;
+    const ops = ['update-node', 'delete-node', 'add-to-concept', 'remove-from-concept', 'move-element'];
+    const inputsByOp = {
+      'update-node': { node: args.k.RECORD, name: 'tampered' },
+      'delete-node': { node: args.k.RECORD },
+      'add-to-concept': { node: args.k.RECORD, concept: args.k.H_TOY, fields: { description: 'x' } },
+      'remove-from-concept': { node: args.k.RECORD, concept: args.k.H_DOG },
+      'move-element': { node: args.k.RECORD, from: args.k.S_DOG, to: args.k.WORKING },
+    };
+    const results = {};
+    for (const opName of ops) {
+      R.invalidate();
+      const op = ctx.req(`src/operations/catalog/graph/${opName}.js`);
+      const writes = [];
+      const tx = {
+        read: ctx.read,
+        run: async (cypher, params) => {
+          // lockNode acquires and clears a transient tapestryLock property before reading the node; any other tx.run is a real write.
+          if (params && Array.isArray(params.rows) && params.rows.every((r) => r && r.props && Object.keys(r.props).every((k) => k === 'tapestryLock'))) {
+            return { records: [], counters: {} };
+          }
+          writes.push(String(cypher));
+          throw new Error('unexpected write');
+        },
+      };
+      try {
+        await op.apply(inputsByOp[opName], { tx, caller: { role: 'owner', pubkey: args.owner } });
+        results[opName] = { ok: true, writes: writes.length };
+      } catch (e) {
+        results[opName] = { code: e && e.code, message: e && e.message, input: e && e.extra && e.extra.input, writes: writes.length };
+      }
+    }
+    return {
+      stateBefore,
+      locked,
+      helper: helperErr ? { code: helperErr.code, message: helperErr.message, input: helperErr.extra && helperErr.extra.input } : null,
+      results,
+    };
+  }, { state, env: { TAPESTRY_SETTINGS_PATH: settings }, args: { listAddr: H.LIST, k, owner: S.OWNER } });
+
+  assert(out.stateBefore === 'unread' && out.locked === false, `setup: unread and safety off; got ${show({ stateBefore: out.stateBefore, locked: out.locked })}`);
+  assert(out.helper && out.helper.code === 'firmware-record' && out.helper.message === RECORD_WORDS, `helper refuses firmware-record when unread and safety off; got ${show(out.helper)}`);
+  for (const opName of RECORD_OPS) {
+    const r = out.results[opName];
+    assert(r && r.code === 'firmware-record' && r.message === RECORD_WORDS && r.input === 'node', `${opName} refuses firmware-record when unread and safety off; got ${show(r)}`);
+  }
+  void dir;
+});
+
+test('L13c: all five operations declare firmware-record (status 409) in the catalog, without mentioning the safety switch', async () => {
+  const a = await fwOn.absent();
+  const ops = (a.req('list').body.data || {}).operations || a.req('list').body.data;
+  const wrong = [];
+  for (const name of RECORD_OPS) {
+    const o = ops.find((x) => x.group === 'graph' && x.name === name);
+    if (!o) { wrong.push(`graph ${name} is listed`); continue; }
+    const r = (o.refusals || []).find((x) => x.code === 'firmware-record');
+    if (!(r && r.status === 409 && typeof r.when === 'string' && r.when.length > 0)) {
+      wrong.push(`graph ${name} declares firmware-record (409); got ${show(r)}`);
+    } else if (/safety|switch/i.test(r.when)) {
+      wrong.push(`graph ${name}'s firmware-record declaration must not mention the safety switch; got ${show(r.when)}`);
+    }
+  }
+  check(wrong);
+});
+
+test('L13d: ADR 0005 Decision 3 order: add-to-concept and remove-from-concept answer made-elsewhere before firmware-record when the node is in a made-elsewhere concept, and refuse the record otherwise', async () => {
+  const { state: base } = await seeded();
+  const st = copy(base);
+  const rec = nodeAt(st, `39999:${TA}:installed-firmware`);
+  const propH = nodeAt(st, `39998:${TA}:property`);
+  const propSup = nodeAt(st, `39999:${TA}:property-superset`);
+  const listH = nodeAt(st, `39998:${TA}:list`);
+  assert(rec && propH && propSup && listH, 'setup: seeded graph holds record, property, property superset, and list');
+  // Place the record in `property` so M.theNode's lookedAfterElsewhere hits made-elsewhere before refuseInstalledRecord.
+  st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: propSup.eid, to: rec.eid, props: {} });
+  const before = graphOf(st);
+
+  for (const mode of ['on', 'off']) {
+    const a = runOps(st, [
+      post('add-me', 'add-to-concept', { node: rec.props.tapestryKey, concept: listH.props.tapestryKey, fields: { description: 'x' } }, 'owner'),
+      post('rm-me', 'remove-from-concept', { node: rec.props.tapestryKey, concept: propH.props.tapestryKey, set: propSup.props.tapestryKey, dryRun: true }, 'owner'),
+    ], { mode, label: `firmware-safety-record-order-${mode}-` });
+    const addRes = a.req('add-me');
+    const rmRes = a.req('rm-me');
+    assert(addRes.status === 409 && addRes.body && addRes.body.code === 'made-elsewhere',
+      `L13d (${mode}): add-to-concept answers made-elsewhere first when M.theNode hits; got ${addRes.status} ${show(addRes.body).slice(0, 300)}`);
+    assert(rmRes.status === 409 && rmRes.body && rmRes.body.code === 'made-elsewhere',
+      `L13d (${mode}): remove-from-concept answers made-elsewhere first when M.theNode hits; got ${rmRes.status} ${show(rmRes.body).slice(0, 300)}`);
+    assert(graphOf(a.state()) === before, `L13d (${mode}): refusals change nothing`);
+  }
+});
+
+test('L13e: ADR 0005 Decision 3 order: on the untouched seeded graph, remove-from-concept on the installed-firmware record in graph answers last-concept before firmware-record / firmware-membership', async () => {
+  const { state: base } = await seeded();
+  const st = copy(base);
+  const rec = nodeAt(st, `39999:${TA}:installed-firmware`);
+  const graphH = nodeAt(st, `39998:${TA}:graph`);
+  const graphSup = nodeAt(st, `39999:${TA}:graph-superset`);
+  assert(rec && graphH && graphSup, 'setup: seeded graph holds record, graph, and graph superset');
+  const before = graphOf(st);
+
+  for (const mode of ['on', 'off']) {
+    const a = runOps(st, [
+      post('rm-set', 'remove-from-concept', { node: rec.props.tapestryKey, concept: graphH.props.tapestryKey, set: graphSup.props.tapestryKey, dryRun: true }, 'owner'),
+      post('rm-noset', 'remove-from-concept', { node: rec.props.tapestryKey, concept: graphH.props.tapestryKey, dryRun: true }, 'owner'),
+    ], { mode, label: `firmware-safety-record-graph-order-${mode}-` });
+    for (const id of ['rm-set', 'rm-noset']) {
+      const res = a.req(id);
+      assert(res.status === 409 && res.body && res.body.code === 'last-concept',
+        `L13e (${mode}/${id}): remove-from-concept on record in graph answers last-concept first; got ${res.status} ${show(res.body).slice(0, 300)}`);
+    }
+    assert(graphOf(a.state()) === before, `L13e (${mode}): refusals change nothing`);
+  }
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
 module.exports = { run };
