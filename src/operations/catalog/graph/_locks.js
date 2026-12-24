@@ -20,7 +20,9 @@
  *   moveRefusal({ facts, tags, setNode, propertiesSet, ways, locked })  the set as from, then its own links' claims
  *                                         with no concept left: not-a-set, properties-set, claimRefusal's
  *   lockReasons(read, { concept, set, held })  a page's reasons, from statements whose number doesn't depend on the
- *                                         page → { reasons, addRefused }
+ *                                         page → { reasons, addRefused }; for the installed-firmware record, uses
+ *                                         FS.installedRecordCode(..., { locked }) and lets node-has-a-concept's
+ *                                         last-concept fire first on removeRefused when the guard runs
  *
  * Loading it opens nothing.
  */
@@ -57,9 +59,6 @@ function conceptRemoveRefusal({ oKey, uuid, nodeIsHeader }) {
  * M.firmwareMembership reads nothing (its answer comes from the installed-firmware list), so this takes no reader.
  */
 async function claimRefusal({ facts, tags, ways, left, locked }) {
-  if (facts && FS.installedRecordCode(facts.uuid, null)) {
-    return { code: locked ? M.FIRMWARE_MEMBERSHIP.code : FS.FIRMWARE_RECORD.code, author: null };
-  }
   if (locked && await M.firmwareMembership(null, { facts, ways, left })) return { code: M.FIRMWARE_MEMBERSHIP.code, author: null };
   const claim = M.authorClaim({ facts, tags, ways, left });
   return claim ? { code: M.AUTHOR_CLAIM.code, author: text(claim.author) } : null;
@@ -188,9 +187,7 @@ async function lockReasons(read, { concept = null, set = null, held = new Map() 
     const hit = X.changedElsewhere({ conceptUuids: before.map((c) => headerOf.get(c)).filter(Boolean).map((h) => h.uuid), labels: facts.labels, uuid: facts.uuid });
     const isHeader = M.isHeaderHit(hit);
     const atNode = nodeRefusals(facts, hit);
-    const recCode = FS.installedRecordCode(facts.uuid, null)
-      ? (locked ? M.FIRMWARE_MEMBERSHIP.code : FS.FIRMWARE_RECORD.code)
-      : null;
+    const recCode = FS.installedRecordCode(facts.uuid, M.FIRMWARE_MEMBERSHIP.code, { locked });
 
     for (const s of sets) {
       const setNode = setNodes.get(s.tapestryKey) || null;
@@ -201,15 +198,17 @@ async function lockReasons(read, { concept = null, set = null, held = new Map() 
       const stays = [...after].filter((c) => !reserved(c));
       const left = before.filter((c) => !after.has(c) && !reserved(c)).map((c) => ({ concept: c, key: (headerOf.get(c) && headerOf.get(c).oKey) || null, uuid: (headerOf.get(c) && headerOf.get(c).uuid) || null }));
 
-      // removeRefused: the node (tag-node / made-elsewhere from M.theNode), then the installed-firmware record (before
-      // concept refusals, matching remove-from-concept.js), then the concept and the set, then the guard and claims.
+      // removeRefused: the node (tag-node / made-elsewhere from M.theNode), then node-has-a-concept's last-concept
+      // when that guard runs ahead of apply(), then the installed-firmware record (before concept/set refusals, matching
+      // remove-from-concept.js), then the concept and the set, then the guard and claims.
       let removeRefused = atNode.remove;
       if (!removeRefused) {
+        const perConcept = listed.map((l) => conceptRemoveRefusal({ oKey: keyOfListed(l), uuid: l.concept.uuid, nodeIsHeader: isHeader })
+          || (s.tapestryKey !== l.superset && S.kindOf(setNode) === 'other' ? X.NOT_A_SET.code : null));
         if (recCode) {
-          removeRefused = recCode;
+          const guardRuns = !stays.length && perConcept.length > 0 && perConcept.every((c) => !c);
+          removeRefused = guardRuns ? 'last-concept' : recCode;
         } else {
-          const perConcept = listed.map((l) => conceptRemoveRefusal({ oKey: keyOfListed(l), uuid: l.concept.uuid, nodeIsHeader: isHeader })
-            || (s.tapestryKey !== l.superset && S.kindOf(setNode) === 'other' ? X.NOT_A_SET.code : null));
           const one = perConcept.length && perConcept.every((c) => c && c === perConcept[0]) ? perConcept[0] : null;
           removeRefused = one || await removeRefusal({ facts, tags, setNode, isSuperset: listed.some((l) => l.superset === s.tapestryKey), ways, stays, left, locked });
         }

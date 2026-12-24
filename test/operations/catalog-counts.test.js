@@ -123,6 +123,8 @@ const GUARDED = [
   ['CA19', 'Graph writes', ['create-atoms']],
   // Story concept-health-audit #1 (ADR concept-health-audit/0001 Implementation notes): check-concept's suite, HC14.
   ['HC14', 'Graph reads', ['check-concept']],
+  // Story graph-health-audit #1 (ADR graph-health-audit/0001 Decision 1): check-json-schemas' suite, CJ9.
+  ['CJ9', 'Graph reads', ['check-json-schemas']],
   // Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decision 1): describe-atoms' suite, DA18.
   ['DA18', 'Graph reads', ['describe-atoms']],
 ];

@@ -20,4 +20,6 @@
 - **The words have had no design pass.** HA1 to HA10 stand on no screen of the design canvas, and the Overview's text reads as an outline for whoever builds it. The Explorer opens only to an instance's owner and admins, so they are who sees it until then.
 - **The PRD still lists three tabs.** `product-team/prd/tapestry-explorer.md` names "Concepts", "Nodes" and "Picture" where it describes the graph's page and a tapestry's page. The design guide and the words file name the fourth.
 
+**Progress (2026-12-24):** for the whole graph, "JSON Schemas and Property Trees" is designed and built (story `graph-health-audit` #1, closed on its branch). Still owed: the other three sub-tabs, and all four for one tapestry. `engineering-team/audits/graph-health-audit/prd-seed.md` is where their design can start.
+
 **Pointer:** `ui/src/pages/explorer/HealthAuditPage.jsx`; `src/lib/explorerAddress.js` (`HEALTH_AUDIT_PARTS`); `src/lib/explorerWords.js` (HA1 to HA10); `test/tapestry-explorer-picture.test.js` (PP1a, PP1b); `test/tapestry-explorer-tapestry.test.js` (TAP-UI-5).

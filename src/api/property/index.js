@@ -41,7 +41,7 @@ async function handleGenerateJsonSchema(req, res) {
       RETURN t.type AS type, t.value AS value
       ORDER BY t.uuid
     `, { uuid: schemaUuid });
-    const schemaKind = Number(String(schemaUuid).split(':')[0]) === 39998 ? 39998 : 39999;
+    const schemaKind = String(schemaUuid).startsWith('39998:') ? 39998 : 39999;
     const schemaTags = schemaTagRows.map((t) => [t.type, t.value]);
     if (firmwareLock.refuseLockedWrite(res, schemaUuid, { kind: schemaKind, tags: schemaTags }, { name: schemaName })) return;
 

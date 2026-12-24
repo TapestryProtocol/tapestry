@@ -116,7 +116,10 @@ module.exports = {
     const word = await wordOf(read, key, { keys: true });
     const facts = await N.whoseNode(read, key);
     if (!facts) throw refusal(UNKNOWN_NODE.code, `No node of this graph has the tapestryKey ${key}, which node names.`, { input: 'node' });
-    const isRecord = Boolean(FS.installedRecordCode(facts.uuid, null));
+    // move-element's firmware lock follows the owner's firmware safety switch (ADR firmware-safety-switch/0002 § 4).
+    const firmwareLocked = FS.firmwareLocked();
+    const recCode = FS.installedRecordCode(facts.uuid, M.FIRMWARE_MEMBERSHIP.code, { locked: firmwareLocked });
+    const isRecord = Boolean(recCode);
     if (!isRecord && facts.labels.includes('NostrEventTag')) return none('tag-node');
     const { hit, conceptKeys: before } = await M.lookedAfterElsewhere(read, facts);
     if (!isRecord && hit) return none('made-elsewhere');
@@ -137,8 +140,6 @@ module.exports = {
     };
     const tags = await M.tagsOf(read, key);
     const T = types();
-    // move-element's firmware lock follows the owner's firmware safety switch (ADR firmware-safety-switch/0002 § 4).
-    const firmwareLocked = FS.firmwareLocked();
 
     const concepts = [];
     for (const c of word.concepts) {
@@ -152,7 +153,7 @@ module.exports = {
         const fromNode = await nodeOf(from);
         if (!fromNode) continue;
         const row = (refused, author = null) => moves.push({ from, refused, author, to: [] });
-        if (isRecord) { row(firmwareLocked ? M.FIRMWARE_MEMBERSHIP.code : FS.FIRMWARE_RECORD.code); continue; }
+        if (recCode) { row(recCode); continue; }
         if (S.kindOf(fromNode) === 'other') { row('not-a-set'); continue; }
         if (await propertiesSet(from)) { row('properties-set'); continue; }
         const ways = (await M.waysIn(read, { anchor: from, node: key })).filter((w) => w.from === from);

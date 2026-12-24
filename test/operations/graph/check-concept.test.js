@@ -37,6 +37,12 @@
  *   HC14 [AC7]       it only reads, the store included; its answers validate against the declared result; the command
  *                    prints the route's body; the catalog has its row; no 64-character hex in its files
  *
+ *   HC16 [graph-health-audit #1, AC4] more than one JSON Schema node is a fault, whatever each holds: cause several-schemas
+ *
+ * Story graph-health-audit #1 (ADR graph-health-audit/0001 Decision 3) adds HC16 and the concepts pair and topless to the
+ * seed, and changes HC9's cause for horse and HC10's for mixed to several-schemas. HC9, HC10, HC14 and HC16 FAIL until
+ * _conceptHealth.js gives that cause. The seed is exported for that story's suite, check-json-schemas.test.js.
+ *
  * EXPECTED NOW (pre-implementation): HC1 to HC14 FAIL. There is no operation graph check-concept, so its route answers
  * 404. Each test first runs the guards on the seed that today's reads can answer (list-core-nodes, list-sets,
  * list-properties, check-reduction-readiness), so a red here is the missing operation and not the seed.
@@ -115,6 +121,10 @@ const holding = (section, key) => ({ word: { slug: `json-schema-${key}`, name: `
  *   torn      no Tapestry JSON for its JSON Schema node; wrong's doesn't compile; lone's has no jsonSchema
  *   fog       a property node that names no field (haze)
  *   mixed     two JSON Schema nodes: A has no Tapestry JSON and B's differs (mix)
+ *   pair      two JSON Schema nodes that both match, one primary property joined to both
+ *   topless   a header with no superset, whose JSON Schema matches
+ *   listy     a header labelled ListHeader alone, with a JSON Schema; and two concept headers with no usable key, one
+ *             with no tapestryKey and one keyed {}
  *   loose     as plant, its JSON Schema with a second top-level property; vague's differs in a field with no type; knot's
  *             has a property under two others
  *   tag-*     a json tag that says the same in another order and with $schema; through an LMDB reference; none; no
@@ -316,6 +326,23 @@ function seedHealth() {
   primary(mixed, [mixedA, mixedB]);
   element('mix', mixed);
 
+  const pair = shell('pair');
+  const pairA = schemaNode(pair, 'pair-schema-a', holding(obj({ one: STR }), 'pair'));
+  const pairB = schemaNode(pair, 'pair-schema-b', holding(obj({ one: STR }), 'pair'));
+  field(primary(pair, [pairA, pairB]), 'pair.one', 'one', 'string');
+
+  /** A header alone, with no superset, and its JSON Schema, which matches. */
+  const alone = (id, labels, key = undefined) => {
+    const h = add(id, ['NostrEvent', 'ListHeader', ...labels], { kind: 39998, uuid: `39998:${TA}:${id}`, name: id, pubkey: TA }, key);
+    tag(h, { type: 'json', value: JSON.stringify({ word: { slug: `concept-header-${id}`, name: `concept header ${id}` }, conceptHeader: { oNames: { singular: id, plural: `${id}s` }, oKeys: { singular: id, plural: `${id}s` } } }) });
+    const c = { id, oKey: id, author: TA, h };
+    field(primary(c, [schemaNode(c, `${id}-schema`, holding(obj({ name: STR }), id))]), `${id}.name`, 'name', 'string');
+  };
+  alone('topless', ['ConceptHeader']);
+  alone('listy', []);
+  add('unkeyed', ['NostrEvent', 'ListHeader', 'ConceptHeader'], { kind: 39998, uuid: `39998:${TA}:unkeyed`, name: 'unkeyed', pubkey: TA }, null);
+  add('placeholder', ['NostrEvent', 'ListHeader', 'ConceptHeader'], { kind: 39998, uuid: `39998:${TA}:placeholder`, name: 'placeholder', pubkey: TA }, '{}');
+
   const differing = (id, doc) => {
     const c = shell(id);
     c.js = schemaNode(c, `${id}-schema`, doc, JSON.stringify(doc));
@@ -347,7 +374,7 @@ function seedHealth() {
   return { state: s, keys, names, entries, file(dir) { const f = path.join(dir, 'graph.json'); writeState(f, s); return f; } };
 }
 
-const CONCEPTS = ['dog', 'lamb', 'bare', 'half', 'cat', 'deep', 'fox', 'swarm', 'twin', 'twin-2', 'nameless', 'plant', 'cloud', 'cow', 'bird', 'horse', 'torn', 'wrong', 'lone', 'fog', 'mixed', 'loose', 'vague', 'knot',
+const CONCEPTS = ['dog', 'lamb', 'bare', 'half', 'cat', 'deep', 'fox', 'swarm', 'twin', 'twin-2', 'nameless', 'plant', 'cloud', 'cow', 'bird', 'horse', 'torn', 'wrong', 'lone', 'fog', 'mixed', 'pair', 'loose', 'vague', 'knot',
   'tag-same', 'tag-ref', 'tag-none', 'tag-empty', 'tag-broken'];
 /** A word of each concept that has one, whose Node reduction gives the rows this read must give too. */
 const WORDS = { dog: 'rex', cat: 'tom', plant: 'fern', cloud: 'puff', cow: 'daisy', bird: 'wren', horse: 'colt', torn: 'scrap', wrong: 'slip', lone: 'hermit', fog: 'haze', mixed: 'mix' };
@@ -506,8 +533,9 @@ test(`HC8 [AC4]: swarm's ${MANY} sets that no concept holds are all judged and c
   assert(same(o.nodes.map((n) => n.name), want), `swarm: the first ${LISTED} by name; got ${o.nodes.length}, ${show(o.nodes.slice(0, 3).map((n) => n.name))}`);
 });
 
-test('HC9 [AC5]: propertyTree fails with cause schemas for a JSON Schema whose fields differ from its tree (plant: each difference with both types), that has no section for its concept (cloud), no primary property (cow) or two (bird); horse\'s first JSON Schema passes and its second has no primary property, and one fault is enough', () => {
-  for (const id of ['plant', 'cloud', 'cow', 'bird', 'horse']) rowIs(ok(id).propertyTree, { outcome: 'fails', cause: 'schemas' }, `${id}: propertyTree`);
+test('HC9 [AC5]: propertyTree fails with cause schemas for a JSON Schema whose fields differ from its tree (plant: each difference with both types), that has no section for its concept (cloud), no primary property (cow) or two (bird); horse\'s first JSON Schema passes and its second has no primary property, and horse fails with cause several-schemas', () => {
+  for (const id of ['plant', 'cloud', 'cow', 'bird']) rowIs(ok(id).propertyTree, { outcome: 'fails', cause: 'schemas' }, `${id}: propertyTree`);
+  rowIs(ok('horse').propertyTree, { outcome: 'fails', cause: 'several-schemas' }, 'horse: propertyTree (ADR graph-health-audit/0001 Decision 3)');
   rowIs(schemaOf('plant', 'plant-schema').propertyTreeMatch, { outcome: 'fails', cause: 'differs' }, 'plant: propertyTreeMatch');
   const diffs = schemaOf('plant', 'plant-schema').propertyTreeMatch.differences;
   const want = [{ path: 'plant.height', only: null, schemaType: 'number', treeType: 'string' }, { path: 'plant.petal', only: 'tree', schemaType: null, treeType: 'string' }, { path: 'plant.root', only: 'schema', schemaType: 'string', treeType: null }];
@@ -520,14 +548,14 @@ test('HC9 [AC5]: propertyTree fails with cause schemas for a JSON Schema whose f
   rowIs(schemaOf('horse', 'horse-schema-b').propertyTree, { outcome: 'fails', cause: 'none' }, 'horse, B: propertyTree row');
 });
 
-test('HC10 [AC5]: propertyTree could not be checked for a concept with no JSON Schema node (bare, cause no-schema-node), and with cause schemas when a JSON Schema has no Tapestry JSON (torn), no jsonSchema in it (lone) or one that doesn\'t compile (wrong), or a property node names no field (fog); mixed, with one JSON Schema like torn\'s and one whose fields differ, fails', () => {
+test('HC10 [AC5]: propertyTree could not be checked for a concept with no JSON Schema node (bare, cause no-schema-node), and with cause schemas when a JSON Schema has no Tapestry JSON (torn), no jsonSchema in it (lone) or one that doesn\'t compile (wrong), or a property node names no field (fog); mixed, with one JSON Schema like torn\'s and one whose fields differ, fails for having two', () => {
   rowIs(ok('bare').propertyTree, { outcome: 'unchecked', cause: 'no-schema-node', schemas: [] }, 'bare: propertyTree');
   for (const id of ['torn', 'lone', 'wrong', 'fog']) rowIs(ok(id).propertyTree, { outcome: 'unchecked', cause: 'schemas' }, `${id}: propertyTree (${ADR} Decision 3)`);
   rowIs(schemaOf('torn', 'torn-schema').tapestryJson, { outcome: 'fails', cause: 'missing' }, 'torn: tapestryJson');
   rowIs(schemaOf('lone', 'lone-schema').usable, { outcome: 'fails', cause: 'no-section' }, 'lone: usable');
   rowIs(schemaOf('wrong', 'wrong-schema').usable, { outcome: 'fails', cause: 'no-compile' }, 'wrong: usable');
   rowIs(schemaOf('fog', 'fog-schema').propertyTreeMatch, { outcome: 'unchecked', cause: 'unreadable', unreadable: 1 }, 'fog: propertyTreeMatch');
-  rowIs(ok('mixed').propertyTree, { outcome: 'fails', cause: 'schemas' }, 'mixed: a certain fault wins');
+  rowIs(ok('mixed').propertyTree, { outcome: 'fails', cause: 'several-schemas' }, 'mixed: two JSON Schemas win over what either holds (ADR graph-health-audit/0001 Decision 3)');
 });
 
 test('HC11 [AC5]: for every concept of the seed that has a word, each JSON Schema\'s four rows are the ones graph check-reduction-readiness gives that word, member for member; lamb, which has no element, passes as dog does', () => {
@@ -561,6 +589,15 @@ test('HC15 [AC6; Amendment 2]: changeRefused says why no change to a property wo
     assert(ok(id).propertyTree.changeRefused === want, `${id}: changeRefused is ${show(want)} (${ADR} Amendment 2); got ${show(ok(id).propertyTree.changeRefused)}`);
   }
   for (const [id, schema] of [['mixed', 'mixed-schema-b'], ['loose', 'loose-schema'], ['vague', 'vague-schema'], ['knot', 'knot-schema']]) assert(schemaOf(id, schema).propertyTreeMatch.cause === 'differs', `guard: ${id}'s fields differ; got ${show(schemaOf(id, schema).propertyTreeMatch)}`);
+});
+
+test('HC16 [graph-health-audit #1, AC4]: a concept with two JSON Schema nodes fails propertyTree with cause several-schemas though both match (pair), and its answer counts it; each JSON Schema keeps its own four passing rows; with one, the cause is never several-schemas', () => {
+  rowIs(ok('pair').propertyTree, { outcome: 'fails', cause: 'several-schemas' }, 'pair: propertyTree (ADR graph-health-audit/0001 Decision 3)');
+  const { coreNodes, orphans, answer } = ok('pair');
+  assert(orphans.outcome === 'passes' && coreNodes.outcome === 'fails' && answer.outcome === 'fails' && answer.notPassing === 2, `pair: its answer counts the tree beside its missing core nodes; got ${show(answer)}`);
+  for (const s of ['pair-schema-a', 'pair-schema-b']) for (const r of FOUR) rowIs(schemaOf('pair', s)[r], PASSES, `pair, ${s}: ${r}`);
+  const wrong = CONCEPTS.filter((id) => (ok(id).propertyTree.cause === 'several-schemas') !== (ok(id).propertyTree.schemas.length > 1));
+  assert(wrong.length === 0, `the cause stands for more than one JSON Schema, and only then; not so for ${wrong.join(', ')}`);
 });
 
 test('HC13: no concept is refused missing-input; an unknown key unknown-node; a superset and an element not-a-concept; a name invalid-input, since a concept is named by its tapestryKey; an unknown point of view unknown-pov; a visitor gets 401 and a stranger 403; an admin reads what the owner reads; the point of view changes nothing but pov', () => {
@@ -618,5 +655,5 @@ test('HC14 [AC7]: every answer has Decision 1\'s members and validates against t
   for (const f of [DECL, RULES]) assert(!/[0-9a-f]{64}/i.test(fs.readFileSync(f, 'utf8')), `${path.basename(f)} holds no 64-character hex`);
 });
 
-module.exports = { run };
+module.exports = { run, seedHealth, CONCEPTS };
 if (require.main === module) run().then((r) => process.exit(r.fail ? 1 : 0));

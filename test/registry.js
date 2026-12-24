@@ -794,6 +794,11 @@ const suites = [
   // check-concept has its own suite under test/operations/graph/. Stack-free.
   { file: 'concept-health-audit-lib.test.js' },
   { file: 'concept-health-audit.test.js' },
+  // graph-health-audit #1 (ADR graph-health-audit/0001): the whole graph's sub-tab "JSON Schemas and Property Trees". Its
+  // words, its pure module explorerJsonSchemas.js and what explorerTable.js gains, and JsonSchemasAudit rendered in Node
+  // via test/helpers/jsxRender.js. The read graph check-json-schemas has its own suite under test/operations/graph/.
+  { file: 'graph-health-audit-lib.test.js' },
+  { file: 'graph-health-audit.test.js' },
   // node-reduction-verdict #3 (ADR node-reduction-verdict/0003): a word's tab "Graphical View". Its pure module
   // (explorerWordAtoms.js, the words AT1 to AT11 and the address), and the tab rendered in Node. The read graph
   // describe-atoms has its own suite under test/operations/graph/.
