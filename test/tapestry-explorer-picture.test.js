@@ -226,12 +226,15 @@ const R401 = { __status: 401, body: { success: false, error: 'Sign in first.', c
 const R403 = { __status: 403, body: { success: false, error: 'Only the owner and the admins.', code: 'not-allowed' } };
 
 function kindOf(op) {
-  return { picture: 'picture', 'list-concepts': 'concepts', 'list-nodes': 'nodes', 'list-labels': 'labels' }[op] || null;
+  return { picture: 'picture', 'list-concepts': 'concepts', 'list-nodes': 'nodes', 'list-labels': 'labels', 'check-json-schemas': 'schemas', 'describe-tapestry': 'tapestry', 'list-graphs': 'graphs' }[op] || null;
 }
 function defaultAnswer(call) {
   if (call.kind === 'picture') return ok(fixturePicture());
   if (call.kind === 'concepts') return ok({ pov: POV, kept: 0, leftOut: 0, counted: false, concepts: [], cursor: null });
   if (call.kind === 'nodes') return ok({ pov: POV, wordKey: 'tk-word', total: 0, matched: 0, offset: 0, nodes: [], bound: 50000, held: 0, listed: true });
+  if (call.kind === 'tapestry') return ok({ pov: POV, tapestry: { tapestryKey: call.query.get('tapestry'), name: 'garden', description: '' }, nodes: [], concepts: [] });
+  if (call.kind === 'graphs') return ok({ pov: POV, counts: { tapestry: 0, brain: 0, conceptGraph: 0, other: 0 }, tapestries: [] });
+  if (call.kind === 'schemas') return ok({ pov: POV, total: 0, concepts: [], cursor: null });
   if (call.kind === 'labels') return ok({ pov: POV, labels: [], bound: 50000, stored: false });
   return R500;
 }
@@ -521,7 +524,9 @@ async function open(o = {}) {
     const h = p.env.h;
     const { Outlet } = ref.routerModule;
     const context = { onReadStatus: (s) => { p.status.push(s); } };
-    function ExplorerShell() { return h(Outlet, { context }); }
+    // With `graph`, the tapestry the address names is in view, as in ExplorerPage.
+    const Graph = o.graph ? p.env.load(path.join(EXPLORER, 'GraphContext.jsx')).GraphProvider : null;
+    function ExplorerShell() { return Graph ? h(Graph, { onReadStatus: context.onReadStatus }, h(Outlet, { context })) : h(Outlet, { context }); }
     ref.tree = [{ path: '/explorer', element: h(ExplorerShell), children: routes }];
     await p.env.mount(h(ref.RouterRoot));
     await calm(p);
@@ -674,7 +679,7 @@ test('PP1: "Tabs of Whole graph" (L4) renders "Concepts", "Nodes", "Picture", "H
   });
 });
 
-test('PP1a: the "Health Audit" tab (X172) opens /explorer/health-audit on "Overview" (HA2) with the tab current and K1\'s head; "Node Status", "JSON Schemas and Property Trees" and "Node Reduction" open their own addresses with "Health Audit" still current, each card showing its name and HA1; nothing is read; Back steps through them to /explorer/picture', async () => {
+test('PP1a: the "Health Audit" tab (X172) opens /explorer/health-audit on "Overview" (HA2) with the tab current and K1\'s head; "Node Status", "JSON Schemas and Property Trees" and "Node Reduction" open their own addresses with "Health Audit" still current, each card showing its name, and HA1 but on "JSON Schemas and Property Trees", which is built (graph-health-audit #1) and alone reads, one GET of graph check-json-schemas; Back steps through them to /explorer/picture', async () => {
   const w = W();
   const subName = fill(w.L4, { name: w.X172[3] });
   const subTabs = (tree) => visibleAll(tree, isNav).find((x) => x.props['aria-label'] === subName) || null;
@@ -697,7 +702,7 @@ test('PP1a: the "Health Audit" tab (X172) opens /explorer/health-audit on "Overv
       assert(show(tabState(graphTabs(tree))) === show(graphWant('page')), `at ${at}, Health Audit is the current graph tab; got ${show(tabState(graphTabs(tree)))}`);
       const sub = subTabs(tree);
       assert(sub && show(tabState(sub)) === show(subWant(at)), `at ${at}, the row "${subName}" holds HA2 with ${w.HA2[i]} current; got ${show(sub && tabState(sub))}`);
-      assert(hasText(tree, w.HA2[i]) && hasText(tree, w.HA1), `at ${at}, the card shows "${w.HA2[i]}" and HA1 "${w.HA1}"`);
+      assert(hasText(tree, w.HA2[i]) && hasText(tree, w.HA1) === (i !== 2), `at ${at}, the card shows "${w.HA2[i]}", and HA1 "${w.HA1}" on the three not built alone`);
       assert(hasText(tree, w.K1kind) && show(h1s(tree)) === show([w.K1title]), `at ${at}, K1 kind line and h1 "${w.K1title}" show`);
       const plan = [w.HA3, ...w.HA4, w.HA5, w.HA6, ...w.HA7];
       if (i === 0) {
@@ -711,9 +716,10 @@ test('PP1a: the "Health Audit" tab (X172) opens /explorer/health-audit on "Overv
       }
       assert(hasText(tree, w.HA8) === (i === 1), `HA8 shows on Node Status alone; at ${at} it ${hasText(tree, w.HA8) ? 'shows' : 'does not show'}`);
       assert(hasText(tree, w.HA9) === (i === 3), `HA9 shows on Node Reduction alone; at ${at} it ${hasText(tree, w.HA9) ? 'shows' : 'does not show'}`);
-      assert(hasText(tree, w.HA10) === (i === 2), `HA10 shows on JSON Schemas and Property Trees alone; at ${at} it ${hasText(tree, w.HA10) ? 'shows' : 'does not show'}`);
+      assert(!hasText(tree, w.HA10), `HA10, the placeholder's line, shows on no sub-tab of the whole graph; at ${at} it does`);
     }
-    assert(p.f.calls.length === callsBefore, `the Health Audit reads nothing; got ${show(p.f.calls.slice(callsBefore).map((c) => `${c.method} ${c.url}`))}`);
+    const read = p.f.calls.slice(callsBefore).map((c) => `${c.method} ${c.op}`);
+    assert(show(read) === show(['GET check-json-schemas']), `the Health Audit reads one thing, for JSON Schemas and Property Trees; got ${show(read)}`);
 
     for (const back of [JSON_SCHEMAS, NODE_STATUS, HEALTH_AUDIT, PICTURE]) {
       p.router.back();
@@ -721,6 +727,21 @@ test('PP1a: the "Health Audit" tab (X172) opens /explorer/health-audit on "Overv
       assert(p.router.location().pathname === back, `Back returns to ${back}; at ${p.router.location().pathname}`);
     }
   });
+});
+
+test('PP1c: with a tapestry in view, "JSON Schemas and Property Trees" keeps its placeholder, HA1 and HA10, and reads no JSON Schemas (graph-health-audit #1, out of scope); for the whole graph, a 401 or a 403 of its read goes to the page\'s gate', async () => {
+  const w = W();
+  const graph = '0a1b2c3d-0000-4000-8000-00000000abcd';
+  await withPicture({ at: `${JSON_SCHEMAS}?graph=${graph}`, graph: true }, 'PP1c', async (p) => {
+    assert(p.f.calls.some((c) => c.op === 'describe-tapestry'), 'guard: the tapestry is in view');
+    assert(hasText(p.env.tree, w.HA1) && hasText(p.env.tree, w.HA10), `the placeholder stands; the page reads ${show(text(p.env.tree)).slice(0, 700)}`);
+    assert(!p.f.calls.some((c) => c.op === 'check-json-schemas'), 'and nothing is read for it');
+  });
+  for (const refused of [R401, R403]) {
+    await withPicture({ at: JSON_SCHEMAS, answers: { schemas: refused } }, 'PP1c', async (p) => {
+      assert(show(p.status) === show([refused.__status]), `${refused.__status} goes to the gate; got ${show(p.status)}`);
+    });
+  }
 });
 
 test('PP1b: the Health Audit\'s addresses: healthAuditPath gives /explorer/health-audit for "Overview" and /explorer/health-audit/{part} for the rest, ?graph= kept; pageOf reads each as kind health-audit with its part, and reads an unknown part, or /overview, as no page', () => {

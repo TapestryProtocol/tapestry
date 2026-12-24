@@ -29,5 +29,10 @@ harness-lint L10"). At the book close, `git fetch --unshallow origin` made `bash
 "clean (0 violations)". CI checks out with `fetch-depth: 0`, so it should not see it. The fix shape above would have kept
 a reviewer from misdiagnosing it.
 
+**Occurrence 2026-12-24 (book `graph-health-audit`).** Not L10 but the gate, in a cloud session's shallow clone: the four
+`appearance-setting` suites and `operations/input-from-a-file-agent-through-cli` failed because they read old commits (run
+`20261224T034228Z-21856-c672`). All five passed after `git fetch --unshallow origin`. Unshallowing at session start, the
+second fix shape above, would cover them; the first would not.
+
 **Pointer:** this session's gate run `20261007T141651Z-14068-c873` (`tme1-phase3`): FAIL in `harness-lint` and the new
 suite; after unshallowing, `bash scripts/harness-lint.sh` reports clean.

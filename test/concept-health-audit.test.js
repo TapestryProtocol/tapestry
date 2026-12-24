@@ -68,9 +68,10 @@ const FAULTY = answerOf({
   orphans: { outcome: 'fails', cause: 'no-concept', judged: 52, count: 40, nodes: LOST, wordAlone: 2 },
   propertyTree: { outcome: 'fails', cause: 'schemas', schemas: [
     schema(3, { jsonTag: 'differs', propertyTreeMatch: { ...MATCH, outcome: 'fails', cause: 'differs', differences: [{ path: 'dog.age', only: null, schemaType: 'number', treeType: 'string' }] } }),
-    schema(9),
   ] },
 });
+/** Two JSON Schemas that both match (ADR graph-health-audit/0001 Decision 3). */
+const TWO = answerOf({ ...SOUND, propertyTree: { outcome: 'fails', cause: 'several-schemas', changeRefused: null, schemas: [schema(3), schema(9)] } });
 const UNCHECKED = answerOf({ ...SOUND, propertyTree: { outcome: 'unchecked', cause: 'no-schema-node', schemas: [] } });
 
 function install(vals) {
@@ -127,7 +128,9 @@ const buttonOf = (p, words) => buttons(p).find((n) => text(n).trim() === words);
 const marks = (p) => MARKS.map((w) => page(p).split(w).length - 1);
 /** The smallest element that holds a row's label and, for a row with a mark, that mark: its list item. */
 function rowOf(p, label) {
-  const at = all(p.env.tree, (n) => n.type === 'li' && text(n).includes(label)).filter((n) => ROWS.every((r) => r === label || !text(n).includes(r)));
+  // A row may link to the "Core nodes" tab, whose words are another row's label.
+  const own = (n) => text(n).split('Open Core nodes').join('');
+  const at = all(p.env.tree, (n) => n.type === 'li' && own(n).includes(label)).filter((n) => ROWS.every((r) => r === label || !own(n).includes(r)));
   assert(at.length >= 1, `the row "${label}" is an item of a list; the page reads ${show(page(p)).slice(0, 500)}`);
   return at[0];
 }
@@ -185,7 +188,7 @@ test('HU4 [AC3 to AC6]: each row draws its reasons and its links: the role with 
     const [orphans] = row('Orphans');
     for (const w of ['40 of its 52 core nodes, sets and properties are elements of no concept.', '2 are elements of the concept word alone. The graph rules report them.', NO_FIX]) assert(orphans.includes(w), `Orphans reads ${show(w)}; got ${show(orphans)}`);
     const [tree, treeLinks] = row('JSON Schema and property tree');
-    for (const w of ['1 field differs.', 'The next change to a property there brings the two in line.', 'The json tag node holds a different JSON Schema. This check goes by the Tapestry LMDB.', 'They have the same fields, with the same types.']) assert(tree.includes(w), `the tree reads ${show(w)}; got ${show(tree)}`);
+    for (const w of ['1 field differs.', 'The next change to a property there brings the two in line.', 'The json tag node holds a different JSON Schema. This check goes by the Tapestry LMDB.']) assert(tree.includes(w), `the tree reads ${show(w)}; got ${show(tree)}`);
     assert(!tree.includes(NO_FIX), 'a change to a property mends it');
     assert(!page(p).includes('**'), 'the name in bold is drawn bold, with no mark of it');
     for (const l of [['Open Properties', `/explorer/concept/${DOG}/properties`], ['Open Stored JSON', `/explorer/node/${key(3)}`]]) assert(treeLinks.some((x) => same(x, l)), `${show(l)} in ${show(treeLinks)}`);
@@ -211,9 +214,12 @@ test('HU5 [AC4, AC7]: the forty orphans are folded under "Show details", closed 
   } finally { p.cleanup(); }
 });
 
-test('HU6 [AC5]: of two JSON Schemas, each result stands under its name, a link to its page; a lone one is not named', async () => {
-  const p = await open({ replies: [{ data: FAULTY }] });
+test('HU6 [AC5]: of two JSON Schemas, the tab fails the check, says that a concept should have one, with "Open Core nodes", and each result stands under its name, a link to its page (ADR graph-health-audit/0001 Decision 3); a lone one is not named', async () => {
+  const p = await open({ replies: [{ data: TWO }] });
   try {
+    const tree = text(rowOf(p, 'JSON Schema and property tree')).replace(/\s+/g, ' ');
+    for (const w of [MARKS[1], 'This concept has 2 JSON Schema nodes. A concept should have one.', NO_FIX, 'They have the same fields, with the same types.']) assert(tree.includes(w), `the tree reads ${show(w)}; got ${show(tree)}`);
+    assert(links(rowOf(p, 'JSON Schema and property tree')).some((l) => same(l, ['Open Core nodes', `/explorer/concept/${DOG}/core`])), 'and links to Core nodes');
     const got = links(rowOf(p, 'JSON Schema and property tree')).filter(([w]) => w.startsWith('JSON schema '));
     assert(same(got, [['JSON schema 3', `/explorer/node/${key(3)}`], ['JSON schema 9', `/explorer/node/${key(9)}`]]), show(got));
   } finally { p.cleanup(); }
