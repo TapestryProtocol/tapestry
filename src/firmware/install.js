@@ -14,6 +14,8 @@
  * Usage:
  *   Called via POST /api/firmware/install
  *   Or directly: node src/firmware/install.js [--pass1] [--pass2] [--dry-run]
+ *   (without --dry-run, running directly requires firmware safety turned off; otherwise
+ *   it stops before its first write and points to POST /api/firmware/install or lifecycle seed-firmware)
  *
  * Prerequisites:
  *   - Tapestry server running (for API calls)
@@ -62,17 +64,10 @@ const REL = {
 
 const API_BASE = process.env.TAPESTRY_API_BASE || 'http://localhost:80';
 
-let _internalMode = false;
-let _internalHandlers = null;
 const bridgeStore = new AsyncLocalStorage();
 
-function enableInternalMode(handlers) {
-  _internalMode = true;
-  _internalHandlers = handlers;
-}
-
 function activeBridge() {
-  return bridgeStore.getStore() || (_internalMode ? _internalHandlers : null);
+  return bridgeStore.getStore() || null;
 }
 
 async function apiPost(endpoint, body) {
@@ -1471,6 +1466,9 @@ function createInternalBridge(app) {
         query: Object.fromEntries(url.searchParams),
         params: {},
         body: method === 'POST' ? bodyOrParams : {},
+        // No proxy-forwarding header here: this is an in-process trusted call,
+        // not a proxied request. Its absence makes it honestly direct-local so
+        // the auth middleware stamps req.localTrusted. (ADR security-auth-exposure/0001.)
         headers: { 'content-type': 'application/json' },
         get: (h) => {
           const key = h.toLowerCase();

@@ -2086,11 +2086,11 @@ async function handleSaveSchema(req, res) {
       const ppRows = await runCypher(`
         MATCH (h:NostrEvent|TapestryNode {uuid: $headerUuid})
         OPTIONAL MATCH (pp:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h)
-        RETURN pp.uuid AS ppUuid
-        LIMIT 1
+        RETURN DISTINCT pp.uuid AS ppUuid
       `, { headerUuid });
-      const ppUuid = ppRows[0]?.ppUuid;
-      if (ppUuid) {
+      for (const ppRow of ppRows) {
+        const ppUuid = ppRow?.ppUuid;
+        if (!ppUuid) continue;
         const ppTagRows = await runCypher(`
           MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)
           RETURN t.type AS type, t.value AS value, t.value1 AS value1, t.value2 AS value2

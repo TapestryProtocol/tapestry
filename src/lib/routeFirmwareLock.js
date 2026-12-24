@@ -9,6 +9,7 @@
  *   markInstallRequest(req)                        mark a single in-process install bridge request; returns unmark()
  *   isInstallRequest(req)                          true only when `req` is currently in the in-memory WeakSet
  *   eventLandingAddress(event, pubkey?)            replaceable-event address `kind:pubkey:d-tag` or null
+ *   importEventTarget(event)                       shared target derivation & validation for event import
  *   writeLockRefusal(namedAddress, event, opts)    refusal object or null across named + landing addresses
  *   addressesLockRefusal(addresses, opts)          refusal object or null across a list of target addresses
  *   linkLockRefusal(from, to, relType, opts)       refusal object or null for a link between two addresses
@@ -55,11 +56,75 @@ function eventLandingAddress(event, pubkey = null) {
   const kind = Number(event.kind);
   if (!Number.isInteger(kind)) return null;
   const tags = Array.isArray(event.tags) ? event.tags : [];
-  const dTag = tags.find((t) => Array.isArray(t) && t[0] === 'd' && typeof t[1] === 'string');
-  if (!dTag || !dTag[1]) return null;
+  const dTag = tags.find((t) => Array.isArray(t) && t[0] === 'd');
+  if (!dTag || typeof dTag[1] !== 'string' || !dTag[1]) return null;
   const author = (typeof pubkey === 'string' && pubkey) || (typeof event.pubkey === 'string' && event.pubkey) || firmware.getTAPubkey();
   if (!author) return null;
   return `${kind}:${author}:${dTag[1]}`;
+}
+
+/**
+ * Derive and validate the target node and tag uuids for importing a Nostr event into Neo4j.
+ * Shared by zip import (src/api/io.js) and buildImportCypher / buildPruneCypher / handleEventUpdate
+ * (src/api/neo4j/eventSync.js) so the lock check and the write always agree on the exact target.
+ */
+function importEventTarget(event) {
+  if (!event || typeof event !== 'object' || Array.isArray(event)) {
+    return { valid: false, error: 'Event must be an object' };
+  }
+  if (typeof event.kind !== 'number' || !Number.isInteger(event.kind)) {
+    return { valid: false, error: 'Event kind must be an integer' };
+  }
+  if (typeof event.pubkey !== 'string' || !event.pubkey) {
+    return { valid: false, error: 'Event pubkey must be a non-empty string' };
+  }
+  if (typeof event.id !== 'string' || !event.id) {
+    return { valid: false, error: 'Event id must be a non-empty string' };
+  }
+  if (event.created_at !== undefined && (typeof event.created_at !== 'number' || !Number.isFinite(event.created_at))) {
+    return { valid: false, error: 'Event created_at must be a finite number' };
+  }
+  if (!Array.isArray(event.tags)) {
+    return { valid: false, error: 'Event tags must be an array' };
+  }
+  for (const t of event.tags) {
+    if (!Array.isArray(t) || typeof t[0] !== 'string') {
+      return { valid: false, error: 'Each event tag must be an array with a string name' };
+    }
+    if (t[0] === 'd' && t[1] !== undefined && typeof t[1] !== 'string') {
+      return { valid: false, error: 'Event d tag value must be a string' };
+    }
+  }
+  const isReplaceable = event.kind >= 30000;
+  let dTag = null;
+  let uuid = event.id;
+  let aTag = null;
+  if (isReplaceable) {
+    const dEntry = event.tags.find((t) => t[0] === 'd');
+    if (!dEntry || typeof dEntry[1] !== 'string' || !dEntry[1]) {
+      return { valid: false, error: 'Replaceable event requires a non-empty string d tag' };
+    }
+    dTag = dEntry[1];
+    uuid = `${event.kind}:${event.pubkey}:${dTag}`;
+    aTag = uuid;
+  }
+  const idSuffix = event.id.slice(-8);
+  const tagUuids = [];
+  for (let i = 0; i < event.tags.length; i++) {
+    const t = event.tags[i];
+    if (t[0]) tagUuids.push(`${idSuffix}_${i}_${t[0]}`);
+  }
+  return {
+    valid: true,
+    isReplaceable,
+    kind: event.kind,
+    pubkey: event.pubkey,
+    id: event.id,
+    dTag,
+    uuid,
+    aTag,
+    tagUuids,
+  };
 }
 
 /**
@@ -224,6 +289,7 @@ module.exports = {
   markInstallRequest,
   isInstallRequest,
   eventLandingAddress,
+  importEventTarget,
   addressesLockRefusal,
   writeLockRefusal,
   linkLockRefusal,

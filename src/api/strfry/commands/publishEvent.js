@@ -36,6 +36,76 @@ function isOwner(req) {
   return !!(ownerPubkey && req.session && req.session.authenticated && req.session.pubkey === ownerPubkey);
 }
 
+function scanStrfryByIds(ids) {
+  return new Promise((resolve, reject) => {
+    const safeFilter = JSON.stringify({ ids }).replace(/'/g, "'\\''");
+    exec(`strfry scan '${safeFilter}'`, { maxBuffer: 10 * 1024 * 1024, timeout: 10000 }, (error, stdout) => {
+      if (error) return reject(error);
+      const events = [];
+      for (const line of String(stdout || '').trim().split('\n')) {
+        if (!line) continue;
+        try { events.push(JSON.parse(line)); } catch {}
+      }
+      resolve(events);
+    });
+  });
+}
+
+async function refuseKind5FirmwareDeletion(res, ev, req) {
+  if (!ev || Number(ev.kind) !== 5 || firmwareLock.isInstallRequest(req)) return false;
+  const tags = Array.isArray(ev.tags) ? ev.tags : [];
+  const targetAddresses = [];
+  const targetEventIds = [];
+  for (const t of tags) {
+    if (!Array.isArray(t) || (t[0] !== 'a' && t[0] !== 'e')) continue;
+    if (typeof t[1] !== 'string' || !t[1]) {
+      res.status(400).json({ success: false, error: 'Deletion tag target must be a string' });
+      return true;
+    }
+    if (t[0] === 'a') targetAddresses.push(t[1]);
+    else targetEventIds.push(t[1]);
+  }
+  if (!targetAddresses.length && !targetEventIds.length) return false;
+  await firmware.load();
+  if (targetEventIds.length > 0) {
+    let neo4jOk = false;
+    let strfryOk = false;
+    try {
+      const rows = await require('../../../lib/neo4j-driver').runCypher(
+        'MATCH (n:NostrEvent|TapestryNode) WHERE n.id IN $ids OR n.uuid IN $ids RETURN DISTINCT n.uuid AS uuid',
+        { ids: targetEventIds },
+        { timeout: 15000 },
+      );
+      neo4jOk = true;
+      for (const r of rows || []) {
+        if (r && typeof r.uuid === 'string' && r.uuid) targetAddresses.push(r.uuid);
+      }
+    } catch {
+      // Check strfry below; fail closed only if neither source can answer.
+    }
+    try {
+      const found = await scanStrfryByIds(targetEventIds);
+      strfryOk = true;
+      for (const f of found) {
+        const landing = firmwareLock.eventLandingAddress(f, f.pubkey);
+        if (landing) targetAddresses.push(landing);
+        if (typeof f.id === 'string' && f.id) targetAddresses.push(f.id);
+      }
+    } catch {
+      // Keep Neo4j results when strfry is unavailable.
+    }
+    if (!neo4jOk && !strfryOk) {
+      res.status(409).json({
+        success: false,
+        code: 'firmware-check-unavailable',
+        error: 'Could not verify which events this deletion targets. Nothing was published.',
+      });
+      return true;
+    }
+  }
+  return firmwareLock.refuseLockedAddresses(res, targetAddresses, { req });
+}
+
 async function handlePublishEvent(req, res) {
   try {
     const { event, signAs } = req.body;
@@ -83,6 +153,7 @@ async function handlePublishEvent(req, res) {
         await firmware.load();
         if (firmwareLock.refuseLockedWrite(res, null, template, { req, pubkey: taPubkey })) return;
       }
+      if (await refuseKind5FirmwareDeletion(res, template, req)) return;
 
       signedEvent = nt.finalizeEvent(template, privBytes);
       
@@ -105,11 +176,14 @@ async function handlePublishEvent(req, res) {
         return res.status(400).json({ success: false, error: 'Event signature verification failed' });
       }
       signedEvent = event;
-      if (firmwareLock.eventLandingAddress(signedEvent, signedEvent.pubkey) && !firmwareLock.isInstallRequest(req)) {
+      if (!firmwareLock.isInstallRequest(req)) {
         const taPub = firmware.getTAPubkey();
         if (taPub && signedEvent.pubkey === taPub) {
-          await firmware.load();
-          if (firmwareLock.refuseLockedWrite(res, null, signedEvent, { req, pubkey: taPub })) return;
+          if (firmwareLock.eventLandingAddress(signedEvent, signedEvent.pubkey)) {
+            await firmware.load();
+            if (firmwareLock.refuseLockedWrite(res, null, signedEvent, { req, pubkey: taPub })) return;
+          }
+          if (await refuseKind5FirmwareDeletion(res, signedEvent, req)) return;
         }
       }
     } else {

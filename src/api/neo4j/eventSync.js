@@ -23,6 +23,8 @@ const firmwareLock = require('../../lib/routeFirmwareLock');
 /**
  * Resolve the local Tapestry Assistant pubkey without triggering getConfigFromFile's bash fallback
  * when brainstorm.conf does not declare BRAINSTORM_RELAY_PUBKEY (preserves zero-extra-shell guarantee).
+ * Stopgap: replaced when getConfigFromFile drops its bash fallback so firmware.getTAPubkey() never
+ * spawns a shell. Callers must fail closed when this returns null.
  */
 function readTAPubkeyQuiet() {
   if (process.env.TA_PUBKEY) return firmware.getTAPubkey();
@@ -220,12 +222,14 @@ function tagUuidOf(event, i, tag) {
 }
 
 function buildImportCypher(event) {
+  const target = firmwareLock.importEventTarget(event);
+  if (!target.valid) {
+    throw new Error(target.error);
+  }
   const statements = [];
-  const isReplaceable = event.kind >= 30000;
-  const dTag = event.tags.find(t => t[0] === 'd')?.[1];
-  const uuid = isReplaceable ? `${event.kind}:${event.pubkey}:${dTag}` : event.id;
-  const aTag = isReplaceable ? uuid : null;
-  const extraLabel = kindToLabel(event.kind);
+  const { isReplaceable, uuid, aTag, id, pubkey, kind } = target;
+  const createdAt = event.created_at === undefined ? 0 : Number(event.created_at);
+  const extraLabel = kindToLabel(kind);
 
   // An event-less node at this address takes the event: it gets NostrEvent back, so the MERGE below lands on it.
   if (isReplaceable) {
@@ -236,26 +240,26 @@ function buildImportCypher(event) {
   const parts = [];
   if (isReplaceable) {
     parts.push(`MERGE (e:NostrEvent {uuid: '${esc(uuid)}'})`);
-    parts.push(`SET e.id = '${event.id}', e.pubkey = '${event.pubkey}', e.created_at = ${event.created_at}, e.kind = ${event.kind}, e.aTag = '${esc(aTag)}'`);
+    parts.push(`SET e.id = '${esc(id)}', e.pubkey = '${esc(pubkey)}', e.created_at = ${createdAt}, e.kind = ${kind}, e.aTag = '${esc(aTag)}'`);
   } else {
-    parts.push(`MERGE (e:NostrEvent {id: '${event.id}'})`);
-    parts.push(`SET e.pubkey = '${event.pubkey}', e.created_at = ${event.created_at}, e.kind = ${event.kind}, e.uuid = '${uuid}'`);
+    parts.push(`MERGE (e:NostrEvent {id: '${esc(id)}'})`);
+    parts.push(`SET e.pubkey = '${esc(pubkey)}', e.created_at = ${createdAt}, e.kind = ${kind}, e.uuid = '${esc(uuid)}'`);
   }
   if (extraLabel) parts.push(`SET e:${extraLabel}`);
 
   // Store content for reactions
-  if (event.kind === 7 && event.content !== undefined) {
+  if (kind === 7 && event.content !== undefined) {
     parts.push(`SET e.content = '${esc(event.content)}'`);
   }
 
-  const bestName = event.tags.find(t => t[0] === 'name')?.[1]
-    || event.tags.find(t => t[0] === 'names')?.[1]
-    || event.tags.find(t => t[0] === 'title')?.[1];
+  const bestName = event.tags.find(t => t[0] === 'name' && typeof t[1] === 'string')?.[1]
+    || event.tags.find(t => t[0] === 'names' && typeof t[1] === 'string')?.[1]
+    || event.tags.find(t => t[0] === 'title' && typeof t[1] === 'string')?.[1];
   if (bestName) parts.push(`SET e.name = '${esc(bestName)}'`);
 
   parts.push(keyNode('e'));
   parts.push(`WITH e`);
-  parts.push(`MERGE (u:NostrUser {pubkey: '${event.pubkey}'})`);
+  parts.push(`MERGE (u:NostrUser {pubkey: '${esc(pubkey)}'})`);
   parts.push(keyNode('u'));
   parts.push(`MERGE (u)-[:AUTHORS]->(e)`);
   statements.push(parts.join(' '));
@@ -276,7 +280,7 @@ function buildImportCypher(event) {
       setClause += `, t${i}.value${suffix} = '${esc(tag[j + 1])}'`;
     }
     if (tagParts.length === 0) {
-      tagParts.push(`MATCH (e:NostrEvent {id: '${event.id}'})`);
+      tagParts.push(`MATCH (e:NostrEvent {id: '${esc(id)}'})`);
     }
     tagParts.push(`MERGE (t${i}:NostrEventTag {uuid: '${esc(tagUuid)}'})`);
     tagParts.push(setClause);
@@ -359,9 +363,11 @@ function buildImportCypher(event) {
  * Nothing else on the node is touched, nor any node at the end of a relationship.
  */
 function buildPruneCypher(event, { derivedEdges = false } = {}) {
-  const isReplaceable = event.kind >= 30000;
-  const dTag = event.tags.find(t => t[0] === 'd')?.[1];
-  const uuid = isReplaceable ? `${event.kind}:${event.pubkey}:${dTag}` : event.id;
+  const target = firmwareLock.importEventTarget(event);
+  if (!target.valid) {
+    throw new Error(target.error);
+  }
+  const { uuid } = target;
   const node = `MATCH (n:NostrEvent|TapestryNode {uuid: '${esc(uuid)}'})`;
   const list = (values) => `[${values.map(v => `'${esc(v)}'`).join(', ')}]`;
 
@@ -419,13 +425,35 @@ async function handleEventUpdate(req, res) {
       return res.json({ success: false, error: 'Event not found in strfry' });
     }
 
+    const target = firmwareLock.importEventTarget(strfryEvent);
+    if (!target.valid) {
+      return res.status(400).json({ success: false, error: target.error });
+    }
+
     if (!firmwareLock.isInstallRequest(req)) {
-      const landing = firmwareLock.eventLandingAddress(strfryEvent, strfryEvent.pubkey);
       const taPub = readTAPubkeyQuiet();
-      const underTa = taPub && ((typeof uuid === 'string' && uuid.includes(`:${taPub}:`)) || (landing && landing.includes(`:${taPub}:`)));
-      if (underTa) {
+      if (!taPub) {
+        return res.status(409).json({
+          success: false,
+          code: 'firmware-check-unavailable',
+          error: 'Could not read the Tapestry Assistant pubkey to verify firmware safety. Nothing changed.',
+        });
+      }
+      const landing = firmwareLock.eventLandingAddress(strfryEvent, target.pubkey);
+      const underTa = (typeof uuid === 'string' && uuid.includes(`:${taPub}:`))
+        || (target.uuid && target.uuid.includes(`:${taPub}:`))
+        || (landing && landing.includes(`:${taPub}:`));
+      if (underTa || !target.isReplaceable) {
         await firmware.load();
-        if (firmwareLock.refuseLockedWrite(res, uuid, strfryEvent, { req, pubkey: strfryEvent.pubkey })) return;
+        if (firmwareLock.refuseLockedWrite(res, target.uuid, strfryEvent, { req, pubkey: target.pubkey })) return;
+        if (uuid !== target.uuid && firmwareLock.refuseLockedNode(res, uuid, { req })) return;
+        const matchingRows = await driver().runCypher(
+          'MATCH (n:NostrEvent|TapestryNode) WHERE n.id = $eventId OR n.uuid = $eventId RETURN DISTINCT n.uuid AS uuid',
+          { eventId: target.id },
+          READ_TIMEOUT,
+        );
+        const matchedUuids = (matchingRows || []).map((r) => r.uuid).filter(Boolean);
+        if (matchedUuids.length && firmwareLock.refuseLockedAddresses(res, matchedUuids, { req })) return;
       }
     }
 
