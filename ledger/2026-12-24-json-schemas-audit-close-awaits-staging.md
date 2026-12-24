@@ -16,6 +16,7 @@ After the merge:
 **Progress (2026-12-24):** merged into `staging` as TapestryProtocol/tapestry#631 (`88f3e51ee`), and deployed. The owner opened the tab on both instances, and it works inside each.
 - **Staging:** 3 of 46 JSON Schemas match. 40 have no property nodes and 3 have no fields to look for. The firmware installer (`src/firmware/install.js`) was read, not run: it makes no property node for a JSON Schema's fields, which would explain the 40.
 - **david.tapestry.ninja:** 87 of 92, 2 and 3, as on 2026-12-24 before the merge.
-- **Still owed:** the time a visit takes, which nobody measured, and retiring the epic.
+- **The time a visit takes,** measured 2026-12-24 in a signed-in browser from outside, to the summary line: staging 2.6 s, then 1.6 s on reload (47 JSON Schemas by then, 4 matching); david.tapestry.ninja 4.0 s, then 2.1 s. Neither instance had just restarted, so a first visit after a restart is still not measured.
+- **Still owed:** retiring the epic.
 
 **Pointer:** `engineering-team/audits/graph-health-audit/audit.md` § 5

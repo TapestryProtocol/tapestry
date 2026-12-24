@@ -63,3 +63,5 @@ tapestry-explorer-picture: 9 passed, 2 failed    red: PP1a PP1c
 **They notice faults.** The build was broken 17 ways, one at a time, and 16 were noticed. The other, counting the pages while they are still read, changes nothing on the page, because the row draws the reading state all the same; taking that state away is one of the 16.
 
 **What else the build turned red:** 108 suites were run over it, every Explorer suite among them. One failed, `tapestry-explorer-lib` W2, until the words file has HA37 to HA39: the Implementer's, with the code. The full `npm test` was not run.
+
+**Green, 2026-12-24,** on `86d3cfd5`, the build: `npm test` PASS, 14629 passed, 0 failed, 665 skipped, 809 of 809 suites (gate record `20261224T185603Z-28723-ece6`).
