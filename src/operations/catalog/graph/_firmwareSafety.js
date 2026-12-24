@@ -144,11 +144,45 @@ function routeLinkLockRefusal(fromAddress, toAddress, relType = null) {
   }
   if (firmwareLocked()
     && typeof fromAddress === 'string' && fromAddress
-    && typeof toAddress === 'string' && toAddress
-    && reader().isFirmwareNode(fromAddress)
-    && reader().isFirmwareNode(toAddress)) {
-    const typeText = relType ? ` (${relType})` : '';
-    return lockRefusal('firmware-link', `The link${typeText} between ${fromAddress} and ${toAddress} is between two of firmware's own nodes, so it stays as firmware installed it. Nothing changed.`);
+    && typeof toAddress === 'string' && toAddress) {
+    const madeByFirmware = relType && reader().madeRelationship(relType, fromAddress, toAddress);
+    const bothFirmware = reader().isFirmwareNode(fromAddress) && reader().isFirmwareNode(toAddress);
+    if (madeByFirmware || bothFirmware) {
+      const { TERM } = reader().rel();
+      const isMembership = relType === TERM || relType === 'HAS_ELEMENT';
+      const code = isMembership ? 'firmware-membership' : 'firmware-link';
+      const typeText = relType ? ` (${relType})` : '';
+      return lockRefusal(code, `The link${typeText} between ${fromAddress} and ${toAddress} is firmware's own, so it stays as firmware installed it. Nothing changed.`);
+    }
+  }
+  return null;
+}
+
+/**
+ * Refusal object for adding an item to a set (POST /api/normalize/add-to-set):
+ * checks both the item and the set. The installed-firmware record is always refused on either side
+ * (safety on or off). With safety on, a firmware item is refused `firmware-node` and a firmware-made
+ * set follows the membership lock (`firmware-membership`).
+ */
+function routeMembershipLockRefusal(setAddress, itemAddress) {
+  for (const addr of [itemAddress, setAddress]) {
+    if (typeof addr !== 'string' || !addr) continue;
+    const recordErr = installedRecordRefusal(addr, { onCode: 'firmware-node', input: null });
+    if (recordErr) return recordErr;
+  }
+  try {
+    require('../../index').refuseUnlisted();
+  } catch (err) {
+    if (err && err.code === 'firmware-unlisted') return err;
+    throw err;
+  }
+  if (firmwareLocked()) {
+    if (typeof itemAddress === 'string' && itemAddress && reader().isFirmwareNode(itemAddress)) {
+      return lockRefusal('firmware-node', `${itemAddress} is one of firmware's own nodes, so its memberships and tags stay as firmware installed them. Nothing changed.`);
+    }
+    if (typeof setAddress === 'string' && setAddress && reader().isFirmwareNode(setAddress)) {
+      return lockRefusal('firmware-membership', `${setAddress} is a set firmware installed, so memberships in it stay as firmware installed them. Nothing changed.`);
+    }
   }
   return null;
 }
@@ -234,5 +268,5 @@ function loadBearing(message, facts) {
 
 module.exports = {
   SAFETY_LINE, FIRMWARE_NOTE, LOCK_WHEN, FIRMWARE_RECORD, RECORD_WORDS, LOAD_BEARING, ACCEPT_BREAKING, CASES, LOAD_BEARING_ANSWER,
-  firmwareLocked, lockRefusal, installedRecordCode, installedRecordRefusal, refuseInstalledRecord, routeNodeLockRefusal, routeLinkLockRefusal, kernelConcept, kernelType, kernelSection, typeBreaks, loadBearingSet, loadBearing,
+  firmwareLocked, lockRefusal, installedRecordCode, installedRecordRefusal, refuseInstalledRecord, routeNodeLockRefusal, routeLinkLockRefusal, routeMembershipLockRefusal, kernelConcept, kernelType, kernelSection, typeBreaks, loadBearingSet, loadBearing,
 };
