@@ -1,6 +1,6 @@
 # ADR 0001: The Overview reads what its sub-tab reads, and counts with its module
 
-**Status:** Proposed (2026-12-24)
+**Status:** Accepted (by the owner, 2026-12-24: "Design approved. Proceed.")
 **Date:** 2026-12-24
 **Story:** `engineering-team/stories/graph-health-overview/1-json-schemas-on-the-overview.md`
 

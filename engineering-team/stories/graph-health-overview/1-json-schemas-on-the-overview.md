@@ -37,8 +37,8 @@ As the owner or an admin of an instance, I want the Health Audit's Overview to t
 - [ ] **AC2. The rows not built.** "Orphans", "Validation", "Uniqueness" and "Reduction" say "Not built yet" and carry no mark.
 
 - [ ] **AC3. The result.** The row "JSON Schemas and Property Trees" shows the same sentence as its sub-tab, "{n} of {m} JSON Schemas match their property trees.", and one mark:
-  - "Fails" when any JSON Schema differs or has no section, or any concept has more than one.
-  - "Could not be checked" when none of those holds and some JSON Schema can't be compared.
+  - "Fails" when any result of any JSON Schema fails, or any concept has more than one.
+  - "Could not be checked" when nothing fails and some JSON Schema's property tree is too large or can't be read. *(These two were corrected with the ADR, Decision 2, which the owner approved on 2026-12-24.)*
   - "Passes" when every JSON Schema matches and no concept has more than one.
   - With no JSON Schema in the graph, it says "This graph has no JSON Schemas." *(new words)* and carries no mark.
   - A concept with no JSON Schema changes no mark, and is not mentioned here.
@@ -77,5 +77,5 @@ Each has a pick, which stands unless the owner says otherwise.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-health-overview/0001-the-overview-counts-with-the-sub-tabs-own-module.md`
-- Test plan:
+- Test plan: `engineering-team/stories/graph-health-overview/1-json-schemas-on-the-overview.test-plan.md`
 - Review:
