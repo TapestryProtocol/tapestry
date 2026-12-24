@@ -12,6 +12,7 @@
 const crypto = require('crypto');
 const { runCypher, writeCypher } = require('../../lib/neo4j-driver');
 const firmware = require('../../lib/routeFirmware');
+const firmwareLock = require('../../lib/routeFirmwareLock');
 const store = require('../../lib/tapestry-store');
 const { deriveByKey, deriveAll, registeredLabels } = require('../../lib/tapestry-derive');
 const { registerAll } = require('../../lib/derivers');
@@ -190,10 +191,10 @@ async function handlePut(req, res) {
     const targetRows = await runCypher(`
       MATCH (n { tapestryKey: $key })
       RETURN n.uuid AS uuid, coalesce(n.tapestryValue, n.name) AS name
-      LIMIT 1
     `, { key });
-    const targetUuid = targetRows.length > 0 && targetRows[0].uuid ? targetRows[0].uuid : null;
-    if (targetUuid && firmware.refuseLockedNode(res, targetUuid, { name: targetRows[0].name })) return;
+    for (const row of targetRows) {
+      if (row && row.uuid && firmwareLock.refuseLockedNode(res, row.uuid, { name: row.name })) return;
+    }
 
     // Write to LMDB
     const meta = rebuiltFrom ? { rebuiltFrom } : {};

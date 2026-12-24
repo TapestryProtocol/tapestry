@@ -80,11 +80,6 @@ ORDER BY header, reference`, { addresses: list });
   return out;
 }
 
-function refuseLockedNode(res, address, opts) {
-  const err = require('../operations/catalog/graph/_firmwareSafety').routeNodeLockRefusal(address, opts);
-  if (!err) return false;
-  res.status(409).json({ success: false, code: err.code, error: err.message });
-  return true;
-}
-
-module.exports = { load, loadFirst, relNames, REL, relAlias, conceptUuid, getTAPubkey, JSON_SCHEMA_WORD_TYPES, communityReferences, refuseLockedNode };
+module.exports = {
+  load, loadFirst, relNames, REL, relAlias, conceptUuid, getTAPubkey, JSON_SCHEMA_WORD_TYPES, communityReferences,
+};
