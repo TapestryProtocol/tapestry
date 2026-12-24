@@ -1,6 +1,6 @@
 # ADR 0001: One paged read judges every JSON Schema, by the concept tab's own judgment
 
-**Status:** Proposed
+**Status:** Accepted (by the owner, 2026-12-23: "Design approved. Proceed.", with its new wording)
 **Date:** 2026-12-23
 **Story:** `engineering-team/stories/graph-health-audit/1-json-schemas-and-property-trees.md`
 **Builds on:** ADR `concept-health-audit/0001` (the judgment, `_conceptHealth.js`), ADR `node-reduction-verdict/0001` (the tree rules, `_reduction.js`), ADR `tapestry-explorer-read/0002` (the Explorer's tables).

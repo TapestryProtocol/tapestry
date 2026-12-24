@@ -84,6 +84,6 @@ None. Each had a pick, and the owner's approval of 2026-12-23 took all three.
 3. **Do this conversation and the mockup count as the design step?** The ledger row says the audit starts with the product team's flow. *Pick: yes, for this sub-tab alone, as for the concept's tab.* The new words and the look go into the Explorer's words file and design guide before it merges. The ledger row stays open for the rest.
 
 ## Linked artifacts
-- ADR:
+- ADR: `engineering-team/decisions/graph-health-audit/0001-one-paged-read-judges-every-json-schema.md`
 - Test plan:
 - Review:
