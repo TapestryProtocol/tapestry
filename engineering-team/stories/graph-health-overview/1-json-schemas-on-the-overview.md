@@ -1,6 +1,7 @@
 # Story 1: The whole graph's Overview shows the JSON Schemas result
 
-**Status:** Draft
+**Status:** Approved
+**Approved:** by the owner, 2026-12-24: "Story approved. Proceed."
 **Created:** 2026-12-24
 **Type:** Feature
 
@@ -8,7 +9,7 @@
 **Book:** `engineering-team/audits/graph-health-overview/book.md` (acceptance frame)
 **Loom:** none
 
-A string marked *(new words)* binds once the owner approves it with the story.
+A string marked *(new words)* binds: the owner approved it with the story.
 
 ## Background
 
@@ -75,6 +76,6 @@ Each has a pick, which stands unless the owner says otherwise.
 2. **The Overview takes as long to read as the sub-tab, and reads it all again when the sub-tab opens.** About 2 seconds over 94 concepts, measured from outside the instance. *Pick: accept that, so neither shows an old result.*
 
 ## Linked artifacts
-- ADR:
+- ADR: `engineering-team/decisions/graph-health-overview/0001-the-overview-counts-with-the-sub-tabs-own-module.md`
 - Test plan:
 - Review:
