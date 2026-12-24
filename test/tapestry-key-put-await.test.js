@@ -97,32 +97,29 @@ function loadHandlerWithStubs() {
 const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
 
-test('TI1: handlePut awaits store.put — the Neo4j timestamp write gets the resolved numeric updatedAt (not undefined)', async () => {
+test('TI1: handlePut is closed (410) and performs neither store.put nor writeCypher', async () => {
   const { handlePut, storeCalls, cypherCalls } = loadHandlerWithStubs();
   const res = mkRes();
   await handlePut({ params: { key: 'k1' }, body: { data: { hello: 'world' } } }, res);
 
-  assert(storeCalls.length === 1, `expected store.put to be called once, got ${storeCalls.length}`);
-  const write = cypherCalls.find((c) => c.fn === 'writeCypher');
-  assert(write, 'expected a writeCypher call to set tapestryJsonUpdatedAt');
-  assert(
-    write.params && write.params.ts === FAKE_TS,
-    `tapestryJsonUpdatedAt must be the resolved numeric updatedAt (${FAKE_TS}); got ${write.params && write.params.ts} — store.put was not awaited.`
-  );
+  assert(res.statusCode === 410 && res.body && res.body.success === false,
+    `expected 410 { success: false }, got ${res.statusCode} ${JSON.stringify(res.body)}`);
+  assert(/derive|graph update-node/i.test(String(res.body.error || '')),
+    `expected 410 error to name replacement operation; got ${JSON.stringify(res.body)}`);
+  assert(storeCalls.length === 0, `expected zero store.put calls on closed route, got ${storeCalls.length}`);
+  assert(cypherCalls.length === 0, `expected zero Cypher calls on closed route, got ${cypherCalls.length}`);
 });
 
-test('TI2: handlePut response body carries the resolved envelope, not a pending Promise', async () => {
-  const { handlePut } = loadHandlerWithStubs();
+test('TI2: handlePut answers 410 with a plain error sentence regardless of payload', async () => {
+  const { handlePut, storeCalls, cypherCalls } = loadHandlerWithStubs();
   const res = mkRes();
   await handlePut({ params: { key: 'k2' }, body: { data: { a: 1 } } }, res);
 
-  assert(res.body && res.body.success === true, `expected { success: true }, got ${JSON.stringify(res.body)}`);
-  const env = res.body.data;
-  assert(
-    env && typeof env.updatedAt === 'number',
-    `response data must be the resolved envelope with a numeric updatedAt; got ${JSON.stringify(env)} — an un-awaited Promise serializes to {}.`
-  );
-  assert(env.data && env.data.a === 1, 'the response envelope must carry the written data.');
+  assert(res.statusCode === 410 && res.body && res.body.success === false,
+    `expected 410 { success: false }, got ${res.statusCode} ${JSON.stringify(res.body)}`);
+  assert(typeof res.body.error === 'string' && res.body.error.includes('closed'),
+    `expected error to state the route is closed; got ${JSON.stringify(res.body)}`);
+  assert(storeCalls.length === 0 && cypherCalls.length === 0, 'closed route must write nothing');
 });
 
 test('RI1: no un-awaited store.put(/store.remove( remains in tapestry-key/index.js (sibling-audit sentinel)', () => {

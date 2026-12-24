@@ -545,16 +545,16 @@ Base URL: `http://localhost:8080`
 | POST | `/api/normalize/add-relationship` | Add ONE typed edge `(fromUuid)-[relType]->(toUuid)` between two existing nodes — strfry-free reference-graph edit; owner-gated; relType whitelist `HAS_ELEMENT`/`IS_A_SUPERSET_OF` (either spelling); idempotent (`created`/`already-existed`); graph-changing success carries a firmware-install-overwrite hazard `note` |
 | POST | `/api/normalize/delete-relationship` | Delete that same single typed, directed edge — same gate/whitelist/idempotency (`deleted`/`not-found`), same hazard `note` |
 | GET | `/api/normalize/relationship-primitives` | Read-only, credential-free deployment probe advertising the two primitives (registration evidence, not health) |
-| POST | `/api/normalize/add-subset` | Create an **event-less** Set under an existing Superset or Set — Neo4j only: nothing signed, nothing stored in strfry (node-primitives ADR 0001); owner-gated; body `{parentUuid, name, description?}`; registers the set under the `set` concept; idempotent by name under the parent, lettered sets included (`created`/`already-existed`); 404 missing parent, 400 parent neither Superset nor Set, 409 address already held; `created` carries a durability `note` (only a Neo4j backup preserves the set) |
+| POST | `/api/normalize/add-subset` | Closed (410). Use `graph create-set` instead |
 | GET | `/api/normalize/node-primitives` | Read-only, credential-free deployment probe advertising the node primitives (`add-subset`) |
 | POST | `/api/normalize/add-node-as-element` | Wire an existing node as element of a concept |
-| POST | `/api/normalize/link-concepts` | Create IS_A_SUPERSET_OF between concepts |
-| POST | `/api/normalize/enumerate` | Create ENUMERATES relationship |
-| POST | `/api/normalize/set-slug` | Set/update a node's slug |
+| POST | `/api/normalize/link-concepts` | Closed (410). Use `graph link-set` instead |
+| POST | `/api/normalize/enumerate` | Closed (410). Use `graph enumerate` instead |
+| POST | `/api/normalize/set-slug` | Closed (410). Use `graph update-concept` instead |
 | POST | `/api/normalize/create-set` | Create a Set under a Superset or Set (`{name, description?, parentUuid}`; a legacy `parent` concept name resolves to its Superset). Signs a kind-39999 Set event (`z` → the `set` concept, `s` → the parent) into local strfry, adds `IS_A_SUPERSET_OF` from the parent, and emits a relationship descriptor event. The d-tag is `slug(name)-hash8(parentUuid)` (`childDTag`, `src/lib/dtag.js`), so the name and the parent are part of the set's address: settle both first. Idempotent by address (`alreadyExisted`). It does **not** register the set under the `set` concept; `add-relationship` from that concept's Superset does, and so does the next firmware install (step 1d, from the `z`; §7) |
 | POST | `/api/normalize/add-to-set` | Add an element to a Set **by name** (`{setName, itemName}`): the set, then the item (a header by `names`, else an item by `name`), each resolved case-insensitively with `LIMIT 1`, so a name another node shares — a foreign community-reference header among them (§22) — can resolve to the wrong one. Re-signs an SBA-authored item with an `n` tag naming the set, and emits a relationship descriptor event. Prefer `add-relationship` (`HAS_ELEMENT`, by uuid): exact, idempotent, Neo4j-only |
 | POST | `/api/normalize/fork-node` | Fork another author's node |
-| POST | `/api/normalize/set-json-tag` | Set/update any node's json tag |
+| POST | `/api/normalize/set-json-tag` | Closed (410). Use `graph update-node` instead |
 | POST | `/api/normalize/migrate-primary-property-ztags` | Migrate z-tags to point to primary property concept |
 
 ### Firmware

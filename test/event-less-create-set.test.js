@@ -81,9 +81,8 @@ const ADD_REL_ROUTE = '/api/normalize/add-relationship';
 // module happens to export.
 const EXPECTED_PROBE = { success: true, surface: 'node-primitives', operations: ['add-subset'] };
 
-// nodes.js's whole import surface (ADR Implementation notes), sorted.
-// lib/tapestry-key-cypher builds Cypher text and requires nothing (ADR graph-operations-foundation/0003 Decision 8).
-const EXPECTED_REQUIRES = ['../../lib/dtag', '../../lib/neo4j-driver', '../../lib/routeFirmware', '../../lib/tapestry-key-cypher', '../../middleware/auth', 'crypto'];
+// Closed nodes.js only imports the auth middleware — zero Neo4j, signing, or strfry imports.
+const EXPECTED_REQUIRES = ['../../middleware/auth'];
 const FORBIDDEN = ['child_process', 'nostr-tools', 'assistantKeys', 'publishToStrfry', 'signAndFinalize', 'strfry'];
 
 const NODES_MISSING =
@@ -215,8 +214,6 @@ function loadNodes(state = {}) {
     const mod = require(NODES_MODULE);
     assert(typeof mod.handleAddSubset === 'function',
       'nodes.js must export handleAddSubset (ADR Implementation notes).');
-    assert(typeof mod.buildSubsetTags === 'function',
-      'nodes.js must export the pure buildSubsetTags helper (ADR Implementation notes).');
     return mod;
   } finally {
     delete require.cache[resolved];
@@ -520,97 +517,61 @@ t('U2 (AC-3): an unauthenticated-shaped caller (empty session, not localTrusted)
   assert(cpCalls === 0, `zero child_process calls expected; got ${cpCalls}.`);
 });
 
-t('U3 (AC-3): a trusted local operator (req.localTrusted) passes the gate and reaches the graph checks', async () => {
+t('U3 (AC-3): a trusted local operator (req.localTrusted) gets 410 naming graph create-set with zero Cypher or child_process calls', async () => {
   const mod = loadNodes();
   const { res, cypherCalls, cpCalls } = await invoke(mod, { session: {}, localTrusted: true, body: { ...VALID_BODY } });
-  assert(res.statusCode !== 403 && res.statusCode !== 401,
-    `a localTrusted caller must pass the gate — the container-loopback operator path (ADR decision 3); got ${res.statusCode}.`);
-  assert(cypherCalls >= 1,
-    `past the gate and field checks the primitive must consult the graph; no Cypher ran (answer ${res.statusCode}, ${short(res.body)}).`);
+  assert(res.statusCode === 410,
+    `closed add-subset must answer 410 for localTrusted callers; got ${res.statusCode} ${short(res.body)}.`);
+  assert(res.body && res.body.success === false && /graph create-set/i.test(res.body.error || ''),
+    `410 answer must name graph create-set; got ${short(res.body)}.`);
+  assert(cypherCalls === 0, `closed route must run zero Cypher; ${cypherCalls} call(s) ran.`);
   assert(cpCalls === 0, `zero child_process calls expected; got ${cpCalls}.`);
 });
 
-t('U4 (AC-3): a missing or malformed body field is rejected 400 naming the field, with no Cypher run', async () => {
+t('U4 (AC-3): closed add-subset answers 410 regardless of body fields and runs zero Cypher', async () => {
   const mod = loadNodes();
-  const cases = [
-    [{}, /parentUuid|name/],
-    [{ name: 'x' }, /parentUuid/],
-    [{ parentUuid: 7, name: 'x' }, /parentUuid/],
-    [{ parentUuid: 'p' }, /name/],
-    [{ parentUuid: 'p', name: '   ' }, /name/],
-    [{ parentUuid: 'p', name: 42 }, /name/],
-    [{ parentUuid: 'p', name: 'x', description: 42 }, /description/],
-  ];
-  for (const [body, namePattern] of cases) {
-    const { res, cypherCalls } = await invoke(mod, { session: {}, localTrusted: true, body });
-    assert(res.statusCode === 400,
-      `body ${short(body)} must be rejected 400 — a blank name creates nothing (story criterion 3); got ${res.statusCode}.`);
-    assert(res.body && res.body.success === false && typeof res.body.error === 'string' && namePattern.test(res.body.error),
-      `the 400 error must NAME the bad field (${namePattern}); got ${short(res.body)}.`);
-    assert(cypherCalls === 0, `nothing may be consulted or written on a bad body; ${cypherCalls} Cypher call(s) ran.`);
+  for (const body of [{}, { name: 'x' }, { parentUuid: 'p' }, { ...VALID_BODY }]) {
+    const { res, cypherCalls, cpCalls } = await invoke(mod, { session: {}, localTrusted: true, body });
+    assert(res.statusCode === 410 && res.body && res.body.success === false && /graph create-set/i.test(res.body.error || ''),
+      `body ${short(body)} must answer 410 naming graph create-set; got ${res.statusCode} ${short(res.body)}.`);
+    assert(cypherCalls === 0 && cpCalls === 0, `closed route must touch nothing; cypher=${cypherCalls} cp=${cpCalls}.`);
   }
 });
 
-t('U5 (AC-1): with no TA pubkey available the answer is 500 naming it, and nothing is written', async () => {
+t('U5 (AC-1): closed add-subset answers 410 with no TA pubkey and writes nothing', async () => {
   const mod = loadNodes({ ta: null });
-  const { res, writeCalls, cpCalls } = await invoke(mod, { session: {}, localTrusted: true, body: { ...VALID_BODY } });
-  assert(res.statusCode === 500,
-    `without a TA pubkey the set has no address and no author — expected 500 naming the missing piece (ADR decision 3); got ${res.statusCode}.`);
-  assert(res.body && res.body.success === false && /pubkey|assistant|\bTA\b/i.test(res.body.error || ''),
-    `the 500 must name the missing TA pubkey; got ${short(res.body)}.`);
-  assert(writeCalls === 0, `nothing may be written without a TA pubkey; ${writeCalls} write statement(s) ran.`);
-  assert(cpCalls === 0, `zero child_process calls expected; got ${cpCalls}.`);
+  const { res, cypherCalls, writeCalls, cpCalls } = await invoke(mod, { session: {}, localTrusted: true, body: { ...VALID_BODY } });
+  assert(res.statusCode === 410 && res.body && res.body.success === false && /graph create-set/i.test(res.body.error || ''),
+    `closed add-subset must answer 410 naming graph create-set; got ${res.statusCode} ${short(res.body)}.`);
+  assert(cypherCalls === 0 && writeCalls === 0 && cpCalls === 0, 'closed route must write nothing');
 });
 
-t('U6 (AC-1): with the `set` concept unresolvable the answer is 500 naming it (run firmware install), and nothing is written', async () => {
+t('U6 (AC-1): closed add-subset answers 410 with no set concept and writes nothing', async () => {
   const mod = loadNodes({ setConcept: false });
-  const { res, writeCalls } = await invoke(mod, { session: {}, localTrusted: true, body: { ...VALID_BODY } });
-  assert(res.statusCode === 500,
-    `without the \`set\` concept the new set cannot be registered as a set (story criterion 1) — expected 500; got ${res.statusCode}.`);
-  assert(res.body && /\bset\b/i.test(res.body.error || '') && /firmware|install|concept/i.test(res.body.error || ''),
-    `the 500 must name the \`set\` concept and point at firmware install (ADR decision 3); got ${short(res.body)}.`);
-  assert(writeCalls === 0, `nothing may be written without the \`set\` concept; ${writeCalls} write statement(s) ran.`);
+  const { res, cypherCalls, writeCalls } = await invoke(mod, { session: {}, localTrusted: true, body: { ...VALID_BODY } });
+  assert(res.statusCode === 410 && res.body && res.body.success === false && /graph create-set/i.test(res.body.error || ''),
+    `closed add-subset must answer 410 naming graph create-set; got ${res.statusCode} ${short(res.body)}.`);
+  assert(cypherCalls === 0 && writeCalls === 0, 'closed route must write nothing');
 });
 
-t('U7 (AC-1): when the `set` concept\'s superset is absent from Neo4j (every lookup answers no rows) the answer is 500 naming it, before the parent lookup, and nothing is written', async () => {
+t('U7 (AC-1): closed add-subset does not consult Neo4j and answers 410', async () => {
   const mod = loadNodes();
-  const { res, writeCalls } = await invoke(mod, { session: {}, localTrusted: true, body: { ...VALID_BODY } });
-  assert(res.statusCode === 500,
-    'ADR decision 3 resolves the `set` concept\'s superset BEFORE the parent lookup (decision 4) — with no rows ' +
-    `anywhere the answer must be that 500, not a 404 for the parent; got ${res.statusCode} ${short(res.body)}.`);
-  assert(res.body && /\bset\b/i.test(res.body.error || ''),
-    `the 500 must name the missing \`set\` concept superset; got ${short(res.body)}.`);
-  assert(writeCalls === 0, `nothing may be written when a precondition fails; ${writeCalls} write statement(s) ran.`);
+  const { res, cypherCalls, writeCalls } = await invoke(mod, { session: {}, localTrusted: true, body: { ...VALID_BODY } });
+  assert(res.statusCode === 410 && res.body && res.body.success === false && /graph create-set/i.test(res.body.error || ''),
+    `closed add-subset must answer 410 naming graph create-set; got ${res.statusCode} ${short(res.body)}.`);
+  assert(cypherCalls === 0 && writeCalls === 0, 'closed route must write nothing');
 });
 
-t('U8 (AC-1): buildSubsetTags yields the would-be tags d, name, z, s in create-set\'s order, each with importEventDirect\'s tag-node uuid', () => {
+t('U8 (AC-1): closed nodes.js no longer exports write helpers', () => {
   const mod = loadNodes();
-  const uuid = `39999:${FAKE_TA}:a-subset-1a2b3c4d`;
-  const setConcept = `39998:${FAKE_TA}:set`;
-  const got = mod.buildSubsetTags(uuid, 'A subset', 'u-parent', setConcept);
-  const want = expectedTags(uuid, 'A subset', 'u-parent', setConcept);
-  assert(Array.isArray(got) && got.length === 4,
-    `without a description there are exactly four would-be tags (d, name, z, s — ADR decision 8); got ${short(got)}.`);
-  want.forEach((w, i) => {
-    const g = got[i] || {};
-    assert(g.type === w.type && g.value === w.value,
-      `tag ${i} must be ${w.type}=${short(w.value, 80)} (create-set's order: d, name, z, s); got ${short(g)}.`);
-    assert(g.uuid === w.uuid,
-      `tag ${i}'s uuid must be sha256("<uuid>:<type>,<value>:<index>") — importEventDirect's formula ` +
-      `(index.js:165), so a later letter lands on identical tag nodes; expected ${w.uuid.slice(0, 16)}…, got ${short(g.uuid)}.`);
-  });
+  assert(typeof mod.handleAddSubset === 'function', 'nodes.js must still export handleAddSubset');
+  assert(mod.buildSubsetTags === undefined, 'retired nodes.js should drop buildSubsetTags');
 });
 
-t('U9 (AC-1): a description becomes the fifth would-be tag, after s', () => {
+t('U9 (AC-1): closed add-subset message names graph create-set', () => {
   const mod = loadNodes();
-  const uuid = `39999:${FAKE_TA}:a-subset-1a2b3c4d`;
-  const setConcept = `39998:${FAKE_TA}:set`;
-  const got = mod.buildSubsetTags(uuid, 'A subset', 'u-parent', setConcept, 'why it exists');
-  const want = expectedTags(uuid, 'A subset', 'u-parent', setConcept, 'why it exists');
-  assert(Array.isArray(got) && got.length === 5, `with a description there are five would-be tags; got ${short(got)}.`);
-  const g = got[4] || {};
-  assert(g.type === 'description' && g.value === 'why it exists' && g.uuid === want[4].uuid,
-    `the fifth tag must be description='why it exists' with importEventDirect's uuid for index 4; got ${short(g)}.`);
+  assert(typeof mod.ADD_SUBSET_CLOSED === 'string' && /graph create-set/i.test(mod.ADD_SUBSET_CLOSED),
+    `ADD_SUBSET_CLOSED must name graph create-set; got ${short(mod.ADD_SUBSET_CLOSED)}`);
 });
 
 t('U10 (book frame "shipped"): the probe handler answers 200 with the exact static evidence body, byte-identical on repeat', async () => {

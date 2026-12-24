@@ -250,7 +250,7 @@ Who may call: the owner and admins for `get`; the owner for `check` and `rebuild
 | `check` | Rebuild a node's JSON from the graph and compare it with the cached copy (D10's check) | `scope` → the differences | Partial: `GET /api/tapestry-key/derive-status` counts derived and underived nodes per label; nothing compares a cached copy with a fresh build. |
 | `rebuild` | Rebuild a node, a concept's elements, or everything | `scope` → how many were rebuilt | Exists: `POST /api/tapestry-key/derive/:key` and `POST /api/tapestry-key/derive-all/:label`. |
 
-Today `POST /api/tapestry-key/:key` writes to the cache directly; D10's guard drops it.
+`POST /api/tapestry-key/:key` is closed (410); only the derive step writes to the cache (`graph update-node` updates node JSON, and `POST /api/tapestry-key/derive/:key` or `derive-all/:label` rebuilds the cache). `GET /api/tapestry-key/:key` stays open.
 
 ## 8. Lifecycle
 
@@ -283,15 +283,15 @@ Who may call: `restore`, `migrate` and `seed-firmware` (ADR graph-operations-fir
 | `normalize/reconcile-primary-property` | gone: under D10 the primary property's JSON is computed |
 | `normalize/create-child-goal`, `update-goal-intent`, `create-resource`, `verify-resource`, `create-work-record`, `note-goal-idea`, `make-proposal`, `approve-proposal`, `skip-proposal`, `record-priority-signal`, `restore-brain`, `record-restore-drill` | the app layer: second-brain operations built on top of graph, import and export (note below) |
 | `normalize/adoption-disposition`, `normalize/trusted-dictionary-snapshot` | the app layer: shared concepts |
-| `normalize/save-element-json`, `normalize/set-json-tag` | graph update-node |
+| `normalize/save-element-json`; `normalize/set-json-tag` (closed, 410) | `graph update-node` |
 | `normalize/create-property` | graph add-property |
 | `normalize/add-node-as-element`, `normalize/add-to-set` | graph add-to-concept |
 | `normalize/migrate-primary-property-ztags` | lifecycle migrate, or gone |
-| `normalize/link-concepts` | graph link-set |
-| `normalize/enumerate` | graph enumerate |
+| `normalize/link-concepts` (closed, 410) | `graph link-set` |
+| `normalize/enumerate` (closed, 410) | `graph enumerate` |
 | `normalize/apply-enumerations` | the rule `enumerated-value-allowed` (rule 10): the allowed values are the source concept's elements, checked when an element write stores a value, and nothing copies them into a schema (ADR graph-operations-first-slice/0019) |
-| `normalize/set-slug` | graph update-concept |
-| `normalize/create-set`, `normalize/add-subset` | graph create-set |
+| `normalize/set-slug` (closed, 410) | `graph update-concept` |
+| `normalize/create-set`; `normalize/add-subset` (closed, 410) | `graph create-set` |
 | `normalize/fork-node` | graph copy-node |
 | `normalize/prune-superset-edges` | rules repair |
 | `normalize/wire-implicit-elements` | import nostr writes these edges at import; rules repair for older data |
@@ -301,7 +301,7 @@ Who may call: `restore`, `migrate` and `seed-firmware` (ADR graph-operations-fir
 | `neo4j/event-update`, `concept/:handle/pull-community-class-thread`, the `io` import | import nostr |
 | the `io` export | export file |
 | `firmware/install` | lifecycle seed-firmware |
-| `tapestry-key/*` | cache get and rebuild; lifecycle migrate (`initialize`, `offload`); `POST /:key` gone (D10) |
+| `tapestry-key/*` | cache get and rebuild (`GET /api/tapestry-key/:key` stays); lifecycle migrate (`initialize`, `offload`); `POST /api/tapestry-key/:key` closed (410, D10) |
 | `concept/:handle/self-declare`, `b-append`, `b-defer` | graph declare-shared, wire-to-shared and defer-sharing, which write the same `b` with no event (ADR graph-operations-first-slice/0048); the routes stay behind the concept page's buttons, owner only, signing as they write |
 | `normalize/set-b-tag` | still to place: it also takes a `b` out, and writes an inherit `b` and a note, which no operation does yet (ADR graph-operations-first-slice/0048 Decision 10) |
 

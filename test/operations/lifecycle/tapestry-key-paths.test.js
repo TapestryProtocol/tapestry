@@ -77,7 +77,7 @@ const COPY = /(?:[-_]backup\.sh$|_backup_|-deprecated|maybeWorks)/;
 const BUILT = ['src/api/neo4j/eventSync.js'];
 /** Files that make nodes today (ADR Context 3), so a scanner gone wrong, or a file moved, can't pass unnoticed. */
 const KNOWN = [
-  'src/api/normalize/helpers.js', 'src/api/normalize/index.js', 'src/api/normalize/nodes.js',
+  'src/api/normalize/helpers.js', 'src/api/normalize/index.js',
   'src/pipeline/stream/redis-consumer.js', 'src/pipeline/tagging-edges/graph.js',
   'src/cns/prepareNeo4jForCustomerData.sh', 'src/cns/addSetsOfMetricsCards.sh', 'src/cns/addMetricsCards.sh',
   'src/pipeline/batch/processNostrEvents.sh',
@@ -317,15 +317,11 @@ test('G9: every other MERGE of a NostrEvent by its address adopts an event-less 
   }
 });
 
-test('G10: add-subset makes its set as a TapestryNode at its address, with ListItem and Set, and never names NostrEvent on it (AC6, ADR Decision 9)', () => {
+test('G10: add-subset (src/api/normalize/nodes.js) is closed (410) and writes no nodes', () => {
   const r = 'src/api/normalize/nodes.js';
   const src = read(r);
-  const lits = C.literals(r, src).map((l) => src.slice(l.start, l.end)).filter((t) => /ON\s+CREATE\s+SET/.test(t) && /:\s*ListItem\s*:\s*Set\b/.test(t));
-  assert(lits.length === 1, `add-subset's write is the one literal in nodes.js that sets ListItem:Set ON CREATE; found ${lits.length}`);
-  const t = lits[0];
-  const site = C.nodeSites(t).find((s) => s.labels.includes('TapestryNode'));
-  assert(site && site.variable && /\{\s*uuid\s*:\s*\$\w+\s*\}/.test(site.clause), `it MERGEs (s:TapestryNode {uuid: $uuid}); got ${show(C.nodeSites(t).map((s) => s.clause))}`);
-  assert(!new RegExp(`\\b${site.variable}\\s*:\\s*([A-Za-z_]+\\s*:\\s*)*NostrEvent\\b`).test(t), `it never gives the set NostrEvent; got ${show(t.replace(/\s+/g, ' ').slice(0, 300))}`);
+  assert(!/\b(MERGE|CREATE)\b/.test(src), 'closed nodes.js must not write any Cypher nodes');
+  assert(/res\.status\(\s*410\s*\)/.test(src) && /graph create-set/i.test(src), 'closed nodes.js must return 410 naming graph create-set');
 });
 
 // ── Lookups by address (Decision 9) ──────────────────────────────────────────────────────────────────────────────
