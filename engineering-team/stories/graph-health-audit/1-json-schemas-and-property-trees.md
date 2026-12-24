@@ -85,5 +85,5 @@ None. Each had a pick, and the owner's approval of 2026-12-23 took all three.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-health-audit/0001-one-paged-read-judges-every-json-schema.md`
-- Test plan:
+- Test plan: `engineering-team/stories/graph-health-audit/1-json-schemas-and-property-trees.test-plan.md`
 - Review:

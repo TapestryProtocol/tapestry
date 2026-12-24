@@ -136,11 +136,11 @@ test('CJ1 [AC1]: the concepts are the keyed nodes labelled ConceptHeader, each o
   assert(d.total === LISTED.length && d.cursor === null, `total is ${LISTED.length}, and one page holds them; got ${show([d.total, d.cursor])}`);
 });
 
-test('CJ2 [AC1]: a concept has an entry for each of its JSON Schema nodes, by name: one for torn, whose JSON Schema has nothing in the Tapestry LMDB; two for pair, horse and mixed; and schemas is empty for bare, word and atom, which have none', () => {
+test('CJ2 [AC1]: a concept has an entry for each of its JSON Schema nodes, by name: one for torn, whose JSON Schema has nothing in the Tapestry LMDB; two for pair, horse and mixed; and schemas is empty for bare, deep, word, part and atom, which have none', () => {
   const { k } = main();
-  const want = { torn: ['torn-schema'], pair: ['pair-schema-a', 'pair-schema-b'], horse: ['horse-schema-a', 'horse-schema-b'], mixed: ['mixed-schema-a', 'mixed-schema-b'], topless: ['topless-schema'], bare: [], word: [], atom: [] };
+  const want = { torn: ['torn-schema'], pair: ['pair-schema-a', 'pair-schema-b'], horse: ['horse-schema-a', 'horse-schema-b'], mixed: ['mixed-schema-a', 'mixed-schema-b'], topless: ['topless-schema'], bare: [], deep: [], word: [], part: [], atom: [] };
   for (const [id, schemas] of Object.entries(want)) assert(same(conceptOf(id).schemas.map((e) => e.tapestryKey), schemas.map((s) => k[s])), `${id}: ${show(schemas)}; got ${show(conceptOf(id).schemas.map((e) => e.name))}`);
-  assert(all().concepts.flatMap((c) => c.schemas).length === LISTED.length - 4 + 3, `one for each other concept, and three more; got ${all().concepts.flatMap((c) => c.schemas).length}`);
+  assert(all().concepts.flatMap((c) => c.schemas).length === LISTED.length - 5 + 3, `none for deep either, one for each other concept, and three more; got ${all().concepts.flatMap((c) => c.schemas).length}`);
 });
 
 test('CJ3 [AC1, AC6]: each concept says its name, null with none, its concept key, whether it is firmware\'s, as describe-concept says, and whether it has a superset', () => {
@@ -170,7 +170,7 @@ test('CJ4 [AC3]: for every concept of the seed, its JSON Schemas are the ones gr
     });
   }
   assert(wrong.length === 0, `CJ4: ${wrong.slice(0, 6).join('; ')} (${ADR} Decision 2)`);
-  assert(compared === 4 * (CONCEPTS.length - 1 + 3), `guard: every JSON Schema was compared; got ${compared} rows`);
+  assert(compared === 4 * (CONCEPTS.length - 2 + 3), `guard: every JSON Schema was compared; got ${compared} rows`);
   // By hand, so that the two reads can't be wrong together.
   const match = (id, s) => schemaOf(id, s).propertyTreeMatch;
   const D = (schema, tree, type) => ({ schema, tree, type });

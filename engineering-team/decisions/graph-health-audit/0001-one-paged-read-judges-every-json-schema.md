@@ -1,6 +1,6 @@
 # ADR 0001: One paged read judges every JSON Schema, by the concept tab's own judgment
 
-**Status:** Accepted (by the owner, 2026-12-23: "Design approved. Proceed.", with its new wording)
+**Status:** Accepted (by the owner, 2026-12-23: "Design approved. Proceed.", with its new wording); Amendment 1 proposed (2026-12-24, to be ratified with the test plan)
 **Date:** 2026-12-23
 **Story:** `engineering-team/stories/graph-health-audit/1-json-schemas-and-property-trees.md`
 **Builds on:** ADR `concept-health-audit/0001` (the judgment, `_conceptHealth.js`), ADR `node-reduction-verdict/0001` (the tree rules, `_reduction.js`), ADR `tapestry-explorer-read/0002` (the Explorer's tables).
@@ -137,3 +137,15 @@ The other reasons are the ones the concept's tab gives (X276, X277, X291 to X294
 
 - The other sub-tabs, a tapestry's tab, repairs, and "Check again".
 - Keeping results between visits.
+
+## Amendment 1 (proposed 2026-12-24, to be ratified with the test plan)
+
+Small points the tests had to settle. Points 1 and 2 add words.
+
+1. **HA36, four strings:** "{n} JSON Schemas" · "1 JSON Schema" · "JSON Schemas" · "the JSON Schemas of this graph". The shared total line needs the first three, as in "2 of 64 JSON Schemas". The last fills the shared sentences "Reading …" (X85) and "The Explorer could not read …" (X43).
+2. **HA33 for one:** "1 field has no property node." · "1 property node has no field in the JSON Schema." · "1 field has another type in the property tree."
+3. **The shared table gains a fourth thing, `which`,** a second filter beside the choice, for firmware or not. It stands in the address as the choice does, and the total line counts it as a filter. Like the other three it is off by default.
+4. **Words the app already has are used where the mockup had others.** The filter box is "Filter these concepts by name" (X79; the mockup said "Filter by concept name"). The order of "Property tree" is "Low to high" and "High to low" (X78; the mockup said "Fewest first" and "Most first").
+5. **On the concept's tab,** HA25, HA21 and "Open Core nodes" come first in the check, as one entry about no single JSON Schema. The entry for each JSON Schema follows, as today.
+6. **"Clear the filters"** clears the choice, the name and firmware or not. It keeps the sort and the rows a page.
+7. **A press elsewhere in a row opens nothing.** This changes Decision 5, which had the whole row open the concept. The design guide says of every table: "The name is the link, and the row is no control" (row 28 and B4), and `tapestry-explorer-appearance-a11y` AA6 forbids a press on a table row. The name still opens the concept, so AC6 holds.
