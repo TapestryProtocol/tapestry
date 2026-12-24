@@ -66,8 +66,8 @@ const SCHEMA = {
     },
     fields: {
       type: 'object', nullable: true, required: ['named', 'held'],
-      description: "The fields of the JSON Schema's section for the concept; null when it can't be used, has no such section, or its property tree is too large to count in",
-      properties: { named: HOW_MANY('How many it names, those below a list left out'), held: HOW_MANY('How many of those have a property node') },
+      description: "The fields of the JSON Schema's section for the concept; null when it can't be used or has no such section",
+      properties: { named: HOW_MANY('How many it names, those below a list left out'), held: { ...HOW_MANY('How many of those have a property node; null when the property tree is too large to count in'), nullable: true } },
     },
   },
 };
@@ -86,7 +86,7 @@ module.exports = {
   summary: "Whether each concept's JSON Schemas match their property trees, over the whole graph, a page of concepts at a time",
   description: [
     "Check every JSON Schema of the graph against its property tree. `concepts` lists each concept header labelled ConceptHeader that has a tapestryKey, whoever its author is, by tapestryKey: { tapestryKey, name, key, firmware, hasSuperset, schemas }. `key` is its concept key, `firmware` says whether it is a firmware concept, and `hasSuperset` whether it has a superset.",
-    "`schemas` has an entry for each JSON Schema node of the concept, by name, and is empty for a concept with none. An entry holds the same four rows `graph check-concept` gives, `tapestryJson`, `usable`, `propertyTree` and `propertyTreeMatch`, with `differences` as counts: `schema`, fields only in the JSON Schema; `tree`, fields only in the property tree; and `type`, fields in both with another type. `graph check-concept` names those fields. `fields` says how many fields the JSON Schema's section for the concept names, and how many of them have a property node.",
+    "`schemas` has an entry for each JSON Schema node of the concept, by name, and is empty for a concept with none. An entry holds the same four rows `graph check-concept` gives, `tapestryJson`, `usable`, `propertyTree` and `propertyTreeMatch`, with `differences` as counts: `schema`, fields only in the JSON Schema; `tree`, fields only in the property tree; and `type`, fields in both with another type. `graph check-concept` names those fields. `fields` says how many fields the JSON Schema's section for the concept names, and how many of them have a property node, or null for that when the property tree is too large to count in.",
     "More than one entry is a fault in the concept, whatever its rows say: a concept should have one JSON Schema node. Every value comes from the Tapestry LMDB. The graph's json tag nodes are not looked at.",
     "Read from a point of view, the owner's by default or `pov=everyone`. The point of view decides nothing here, and the answer says which it read from. `total` counts the concepts over every page. Follow `cursor` to the last page. It changes nothing, and keeps no result.",
   ].join('\n\n'),

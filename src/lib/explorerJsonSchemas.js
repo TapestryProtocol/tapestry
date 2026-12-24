@@ -14,7 +14,8 @@
  *     of                      "1 of 2" when the concept has more than one, else null
  *     problem                 whether one of its four results doesn't pass, or its concept has more than one
  *     kind                    its Match, as the choice that keeps it: match, differs, no-section or unchecked
- *     share                   the share of its fields that have a property node, to sort by; null with none to look for
+ *     share                   the share of its fields that have a property node, to sort by; null with none to look for,
+ *                             or with a property tree too large to count in
  *     schema, primary, match  a cell each, { mark, words, line }: line, why, on match alone
  *     tree                    { words }, null when the property tree is too large to count in
  *   TABLE                     the table's spec, as explorerTable.js reads one
@@ -52,10 +53,18 @@ function primaryCell({ propertyTree }, WORDS) {
   return { mark: 'fails', words: WORDS.HA30[propertyTree.cause === 'several' ? 4 : 3], line: null };
 }
 
-function treeWords({ fields, propertyTreeMatch }, WORDS) {
-  if (!fields) return propertyTreeMatch.cause === 'too-large' ? null : WORDS.HA32[3];
+function treeWords({ fields }, WORDS) {
+  if (!fields) return WORDS.HA32[3];
   if (fields.named === 0) return WORDS.HA32[2];
+  if (fields.held === null) return null;
   return fill(WORDS.HA32[fields.named === 1 ? 1 : 0], { h: number(fields.held), f: number(fields.named) });
+}
+
+/** null sorts last: nothing to look for, or a property tree too large to count in. */
+function shareOf(fields) {
+  if (!fields) return null;
+  if (fields.named === 0) return 1;
+  return fields.held === null ? null : fields.held / fields.named;
 }
 
 function kindOf({ outcome, cause }) {
@@ -89,7 +98,7 @@ function rowsOf(concept, WORDS) {
       hasSuperset: concept.hasSuperset,
       problem: several || RESULTS.some((r) => s[r].outcome !== 'passes'),
       kind,
-      share: s.fields ? (s.fields.named ? s.fields.held / s.fields.named : 1) : null,
+      share: shareOf(s.fields),
       schema: schemaCell(s, WORDS),
       primary: primaryCell(s, WORDS),
       tree: { words: treeWords(s, WORDS) },

@@ -25,6 +25,7 @@
  *   JL4  [AC2, AC3] every result as its cells: marks, words and the reason
  *   JL5  [AC2] fields that differ, each kind counted in words, one in its own
  *   JL6  [AC2] the property tree's words
+ *   JL12 [AC2] a property tree too large to count in leaves the cell empty, whatever Match's reason (review finding 1)
  *   JL7  [AC4] more than one JSON Schema: every row a problem, its Match its own
  *   JL8  [AC5] the summary and the choices, with their counts
  *   JL9  [AC6] the table: problems first, then by name; each sort both ways; each choice; firmware or not
@@ -172,6 +173,14 @@ test('JL6 [AC2]: "Property tree" reads "2 of 5 fields", "0 of 1 field", "No fiel
     ['two of five', differs({ schema: 3 }, 5, 2), '2 of 5 fields'], ['none of one', differs({ schema: 1 }, 1, 0), '0 of 1 field'], ['1,200', fields(1200, 1200), '1,200 of 1,200 fields'],
     ['no fields', fields(0, 0), 'No fields, so none needed'], ['no section', noSection, 'No fields to look for'], ['nothing stored', lost('missing'), 'No fields to look for'], ['no primary property', noPrimary, '0 of 3 fields'],
   ]) assert(row1(over).tree.words === want, `${label}: want ${show(want)}; got ${show(row1(over).tree)}`);
+});
+
+test('JL12 [AC2]: with a property tree too large to count in, "Property tree" is empty, whatever Match\'s reason, and sorts last; a JSON Schema with no fields still says so', () => {
+  const large = { propertyTreeMatch: { ...MATCH, outcome: 'unchecked', cause: 'too-large' }, ...fields(3, null) };
+  for (const [label, over, want] of [['too large', large, null], ['too large, with two primary properties', { ...twoPrimaries, ...fields(3, null) }, null], ['too large, with no fields', { ...large, ...fields(0, null) }, 'No fields, so none needed']]) {
+    assert(row1(over).tree.words === want, `${label}: want ${show(want)}; got ${show(row1(over).tree)}`);
+  }
+  assert(row1(large).share === null, `with no share to sort by; got ${show(row1(large).share)}`);
 });
 
 test('JL7 [AC4]: of a concept with two JSON Schemas, both rows are problems, also when both match, and each keeps its own Match', () => {

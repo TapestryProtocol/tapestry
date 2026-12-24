@@ -12,7 +12,7 @@ Three new suites: the read (CJ, `test/operations/graph/check-json-schemas.test.j
 | Criterion | The read | Words, rows and table rules | The drawn tab |
 |---|---|---|---|
 | AC1, the rows | CJ1, CJ2, CJ3 | JL1, JL2, JL3 | JU1, JU2 |
-| AC2, the columns | CJ5 | JL4, JL5, JL6 | JU3 |
+| AC2, the columns | CJ5, CJ10 | JL4, JL5, JL6, JL12 | JU3 |
 | AC3, one result everywhere | CJ4 (against `check-concept`, and by hand) | JL4 | JU3 |
 | AC4, more than one is a fault | HC9, HC10, HC16 (`check-concept`) | JL7, HL2, HL11 | JU4, HU6 |
 | AC5, the summary | | JL1, JL8 | JU2, JU5 |
@@ -48,7 +48,7 @@ Three new suites: the read (CJ, `test/operations/graph/check-json-schemas.test.j
 - [x] A row holds one link, the name, and takes no press itself (ADR Amendment 1, point 7).
 - [x] **By eye, at implementation:** light and dark, 390 and 760 px, and where the keyboard focus is. No test holds these. *Done 2026-12-24 in Chromium on the built app, with a stand-in server. Light at 1360, 760 and 390 px, dark at 1360 px. After "Clear the filters" the focus is on the panel's button. At 390 px the page is 760 px wide and scrolls sideways, as every Explorer page does (design guide, row 87).*
 - [x] **On a real graph, before the review:** read-only, with the time it takes and the results against the 87, 2 and 3 of 2026-12-23. *Done 2026-12-24 on the owner's graph: this branch's operation ran outside the instance, with its queries sent there and the 761 Tapestry JSON documents it needs copied first. 94 concepts, 92 JSON Schemas: 87 match, 2 differ, 3 have no section, the same as before. 2 pages of 50 took 2.9 s over the network, 2.1 s of it in 10 queries; pages of 7 and 200 gave the same rows. Not yet run inside an instance, so opening the Tapestry LMDB there is not in that time.*
-- [ ] **Not covered:** what `fields` holds when the property tree is too large to check (over 1,000 property nodes).
+- [x] What `fields` holds when the property tree is too large to check (over 1,000 property nodes): CJ10 and JL12, added at the review (ADR Amendment 2).
 
 ## Test infrastructure
 

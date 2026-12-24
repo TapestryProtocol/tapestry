@@ -1752,7 +1752,7 @@ Eight screens draw no page type. R3-TrailRules draws the trail rules as strips. 
 
 - **The name is the link.** A click on the rest of a row does nothing. So a reader can select the row's text, and the row's controls do not collide.
 - **Description.** A disclosure triangle at the start of a row shows the description under the name, inside the name cell. The cell shows three lines, then "Show all" (X70). A row with no description has no triangle. A table where no row has a description keeps no space for the triangle.
-- **Preview.** Every row ends with "Preview" (X69). Rows of the results page have none.
+- **Preview.** Every row ends with "Preview" (X69). Rows of the results page have none, nor do those of the whole graph's "JSON Schemas and Property Trees".
 - **Total.** Each table states its total. A count carries its noun: "98 concepts", "1 element". Thousands take a comma: "29,320". A table of one page reads its count with its noun on the total line, as in "11 elements", "3 concepts" or "8 nodes" (X94 and L20).
 - **Paging.** A table of more than 25 rows shows 25 rows to a page, with "Previous" and "Next" (X71) and the total "{a} to {b} of {n}" (X72). A page is 25 rows so that one page fits two screens. A row is 48 px high, because each control in it needs a target 44 px high. A last page of one row reads "Row {n} of {n}" (X75). A table of more than 40 pages adds the labeled box "Go to page" (X76). A page number past the end opens the last page.
 - **Filter box.** It shows when a table holds more than 10 rows. It filters the whole table by name, on every page. It is apart from search, and the label of each control says which: "Filter these concepts by name" (X79) against "Search the whole graph" (X10).

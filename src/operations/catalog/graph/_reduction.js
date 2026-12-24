@@ -29,8 +29,8 @@
  *   matchRow({ blockedBy, jsonSchema, key, tree })  "Its property tree and it match", for the concept's key; tree()
  *                              is fieldsUnder's answer, asked only when the row runs
  *   fieldCounts({ jsonSchema, key, tree })  { named, held }: how many fields matchRow compares in the JSON Schema's
- *                              section, and how many of them have a property node; null with no section, or with a tree
- *                              too large to count in (ADR graph-health-audit/0001 Decision 1)
+ *                              section, and how many of them have a property node; null with no section. held alone is
+ *                              null with a tree too large to count in (ADR graph-health-audit/0001 Decision 1, Amendment 2)
  *   dataRows(json, treesOf, taken)  "Every field has a property node", "No field is a list", "No value is too long to be
  *                              a key" and "Every value can be a value node", for a word's Tapestry JSON (null when there
  *                              is none to read). treesOf(section) gives fieldsUnder's answer for each concept that has
@@ -211,11 +211,11 @@ function sectionOf(jsonSchema, key) {
 
 function fieldCounts({ jsonSchema, key, tree }) {
   const section = sectionOf(jsonSchema, key);
-  const its = section && tree();
-  if (!its || its.tooLarge) return null;
+  if (!section) return null;
+  const its = tree();
   const count = { named: 0, held: 0 };
-  differencesOf(section, its, key, (held) => { count.named += 1; if (held) count.held += 1; });
-  return count;
+  differencesOf(section, its.tooLarge ? NOTHING : its, key, (held) => { count.named += 1; if (held) count.held += 1; });
+  return its.tooLarge ? { ...count, held: null } : count;
 }
 
 function matchRow({ blockedBy, jsonSchema, key, tree }) {

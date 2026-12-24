@@ -1,6 +1,6 @@
 # ADR 0001: One paged read judges every JSON Schema, by the concept tab's own judgment
 
-**Status:** Accepted (by the owner, 2026-12-23: "Design approved. Proceed.", with its new wording); Amendment 1 accepted (by the owner, 2026-12-24, with the test plan: "Approved. Proceed.")
+**Status:** Accepted (by the owner, 2026-12-23: "Design approved. Proceed.", with its new wording); Amendment 1 accepted (by the owner, 2026-12-24, with the test plan: "Approved. Proceed."); Amendment 2 added at the review (2026-12-24)
 **Date:** 2026-12-23
 **Story:** `engineering-team/stories/graph-health-audit/1-json-schemas-and-property-trees.md`
 **Builds on:** ADR `concept-health-audit/0001` (the judgment, `_conceptHealth.js`), ADR `node-reduction-verdict/0001` (the tree rules, `_reduction.js`), ADR `tapestry-explorer-read/0002` (the Explorer's tables).
@@ -149,3 +149,7 @@ Small points the tests had to settle. Points 1 and 2 add words.
 5. **On the concept's tab,** HA25, HA21 and "Open Core nodes" come first in the check, as one entry about no single JSON Schema. The entry for each JSON Schema follows, as today.
 6. **"Clear the filters"** clears the choice, the name and firmware or not. It keeps the sort and the rows a page.
 7. **A press elsewhere in a row opens nothing.** This changes Decision 5, which had the whole row open the concept. The design guide says of every table: "The name is the link, and the row is no control" (row 28 and B4), and `tapestry-explorer-appearance-a11y` AA6 forbids a press on a table row. The name still opens the concept, so AC6 holds.
+
+## Amendment 2 (2026-12-24, from the review; the owner asked for the fix: "Yes, make those fixes and add the note.")
+
+**`fields` tells "too large to count" from "nothing to look for".** This adds to Decision 1. With a property tree of over 1,000 property nodes, `fields` is `{ named, held: null }`, and "Property tree" is empty. It is null only when there is no usable JSON Schema or no section. The first build answered null in both cases, so with two primary properties and such a tree the cell said "No fields to look for", which was untrue.

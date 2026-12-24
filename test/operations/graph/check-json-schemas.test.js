@@ -21,6 +21,7 @@
  *   CJ7        a page sends the same few statements whatever the number of concepts on it
  *   CJ8        refusals; an admin reads what the owner reads; the point of view decides nothing
  *   CJ9  [AC7] it only reads, the store included; the declared result; the command; the catalog; no hex key
+ *   CJ10 [AC2] fields when the property tree is too large to count in: held null (added at the review, finding 1)
  *
  * EXPECTED NOW (pre-implementation): CJ1 to CJ9 FAIL. There is no operation graph check-json-schemas, so its route
  * answers 404. Each test first runs its guards on the seed, which today's reads answer.
@@ -261,6 +262,22 @@ test('CJ9 [AC7]: the answer has Decision 1\'s members, with nothing of the json 
   const problems = C.countedProblems(fs.readFileSync(CATALOG, 'utf8'), 'Graph reads', [NAME]);
   assert(problems.length === 0, `the catalog's §1 has its row and "At a glance" its name; got ${show(problems)}`);
   assert(!/[0-9a-f]{64}/i.test(fs.readFileSync(DECL, 'utf8')), `${path.basename(DECL)} holds no 64-character hex`);
+});
+
+test('CJ10 [AC2]: over 1,000 property nodes, fields still says how many the JSON Schema names, with held null, with one primary property and with two; 1,000 are counted', () => {
+  const { judgeSchemas } = require('../../../src/operations/catalog/graph/_conceptHealth');
+  const { forestOf } = require('../../../src/operations/catalog/graph/_reduction');
+  const jsonSchema = { type: 'object', properties: { dog: { type: 'object', properties: { f0: { type: 'string' }, f1: { type: 'string' } } } } };
+  const storedOf = (key) => ({ json: key === 'schema' ? { jsonSchema } : { property: { key, type: 'string' } } });
+  const judge = (primaries, nodes) => {
+    const node = (key, primary, upKey) => ({ concept: 'dog', id: key, tapestryKey: key, property: true, primary, up: upKey, upKey });
+    const rows = [...Array.from({ length: primaries }, (_, i) => node(`p${i}`, true, 'schema')), ...Array.from({ length: nodes }, (_, i) => node(`f${i}`, false, 'p0'))];
+    return judgeSchemas({ concept: { tapestryKey: 'dog', name: 'dog', key: 'dog' }, nodes: [{ tapestryKey: 'schema', name: 'schema' }], forest: forestOf(rows, storedOf), storedOf })[0];
+  };
+  for (const [primaries, nodes, cause, want] of [[1, 1000, 'differs', { named: 2, held: 2 }], [1, 1001, 'too-large', { named: 2, held: null }], [2, 1001, 'blocked', { named: 2, held: null }]]) {
+    const { propertyTreeMatch, fields } = judge(primaries, nodes);
+    assert(same([propertyTreeMatch.cause, fields], [cause, want]), `${primaries} primary, ${nodes} nodes: want ${show([cause, want])}; got ${show([propertyTreeMatch.cause, fields])}`);
+  }
 });
 
 module.exports = { run };

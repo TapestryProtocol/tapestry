@@ -76,8 +76,9 @@ const explorerAdvancedCore = fileURLToPath(new URL('../src/lib/explorerAdvanced.
 // Advanced, "Node reduction": a word's readiness checklist as marks and words (ADR node-reduction/0001 Decision 6).
 const explorerReductionCore = fileURLToPath(new URL('../src/lib/explorerReduction.js', import.meta.url))
 // A concept's Health Audit: graph check-concept's answer as marks, words and links (ADR concept-health-audit/0001). Same CJS treatment.
-const explorerJsonSchemasCore = fileURLToPath(new URL('../src/lib/explorerJsonSchemas.js', import.meta.url))
 const explorerConceptHealthCore = fileURLToPath(new URL('../src/lib/explorerConceptHealth.js', import.meta.url))
+// The whole graph's JSON Schemas and Property Trees: graph check-json-schemas' answer as rows (ADR graph-health-audit/0001). Same CJS treatment.
+const explorerJsonSchemasCore = fileURLToPath(new URL('../src/lib/explorerJsonSchemas.js', import.meta.url))
 // List panel and preview panel rules (ADR tapestry-explorer-finish/0001).
 const explorerPanelsCore = fileURLToPath(new URL('../src/lib/explorerPanels.js', import.meta.url))
 // Search and the results page helpers (ADR tapestry-explorer-search-tapestries/0003).
