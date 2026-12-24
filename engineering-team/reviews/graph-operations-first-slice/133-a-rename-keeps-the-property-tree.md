@@ -7,7 +7,9 @@
 
 ## Quality gates
 
-PENDING
+- [x] `npm test` on `850d2006`, read with `npm run gate:status`: run `20261224T200747Z-28122-feca`, 808 of 808 suites run, 806 passed. The two that failed, `mcp-server` and `mcp-server-http`, failed because the packages of `clients/mcp` weren't installed on that machine. With them installed and the code unchanged, each was run again alone and passed (56 and 112 tests, none failed or skipped). In the full run 674 tests were skipped, many because they need a live stack.
+- [x] `bash scripts/harness-lint.sh`: clean, 0 violations.
+- [ ] Nothing was run against Neo4j.
 
 ## Findings
 
