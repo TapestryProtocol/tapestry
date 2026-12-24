@@ -61,6 +61,7 @@ The first run showed more places that count a new concept's nodes, or that rely 
 |---|---|---|
 | `test/helpers/propertyGraph.js` | `prepare` takes the property nodes out of the eight concepts it makes with `create-concept` | Its suites (`add-property` AP2, AP11 and AP16, and `set-schema` SS1, failed) say what the first property write does for a concept with no tree. Graphs still hold such concepts, so the suites keep testing them, their own text unchanged. The fixture's graph is the same as before, compared node by node and link by link |
 | `delete-concept` DC18, DC45; `delete-concept-agent-through-cli` XDC1 | 8 nodes becomes 11, and 6 other parts becomes 9 | A deleted concept takes its three property nodes with it |
+| `word-link` WL1 | The answer's keys gain `properties`, `cacheOutOfDate` and `cacheNotRebuilt`; the entry gains three `property-added` | It pins the whole list of keys and the whole entry |
 
 - **NP14** checks that the firmware target has none of these property nodes and no primary property written as a property write leaves it, not that it is byte for byte the same. `conceptNodes` and `src/firmware/` are untouched.
 - **NP17**: `__proto__` is held to `treeInLine` alone (ADR 0132 Amendment 1, item 6).
