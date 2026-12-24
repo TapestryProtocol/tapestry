@@ -172,9 +172,11 @@ function routeLinkLockRefusal(fromAddress, toAddress, relType = null) {
 
 /**
  * Refusal object for adding an item to a set (POST /api/normalize/add-to-set):
- * checks both the item and the set. The installed-firmware record is always refused on either side
- * (safety on or off). With safety on, a firmware item is refused `firmware-node` and a firmware-made
- * set follows the membership lock (`firmware-membership`).
+ * matches graph add-to-concept's firmware rules. The installed-firmware record is always refused
+ * on either side (safety on as firmware-node, safety off as firmware-record), and unlisted or
+ * unread firmware fails closed. Ordinary items may enter firmware-made sets; firmware items are
+ * checked by the caller against graph add-to-concept's made-elsewhere rule and are not re-signed
+ * while firmware safety is on.
  */
 function routeMembershipLockRefusal(setAddress, itemAddress) {
   for (const addr of [itemAddress, setAddress]) {
@@ -187,14 +189,6 @@ function routeMembershipLockRefusal(setAddress, itemAddress) {
   } catch (err) {
     if (err && err.code === 'firmware-unlisted') return err;
     throw err;
-  }
-  if (firmwareLocked()) {
-    if (typeof itemAddress === 'string' && itemAddress && reader().isFirmwareNode(itemAddress)) {
-      return lockRefusal('firmware-node', `${itemAddress} is one of firmware's own nodes, so its memberships and tags stay as firmware installed them. Nothing changed.`);
-    }
-    if (typeof setAddress === 'string' && setAddress && reader().isFirmwareNode(setAddress)) {
-      return lockRefusal('firmware-membership', `${setAddress} is a set firmware installed, so memberships in it stay as firmware installed them. Nothing changed.`);
-    }
   }
   return null;
 }
