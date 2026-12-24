@@ -7,14 +7,15 @@ import { useGraph } from './GraphContext';
 import GraphFailurePanel from './GraphFailurePanel';
 import GraphHead from './GraphHead';
 import GraphTabs from './GraphTabs';
+import HealthAuditOverview from './HealthAuditOverview';
 import JsonSchemasAudit from './JsonSchemasAudit';
 import NoNode from './NoNode';
 
 /**
  * /explorer/health-audit (with optional `?graph={tapestryKey}`): GraphHead + GraphTabs and a card whose top row holds
  * the Health Audit's sub-tabs, "Overview", "Node Status", "JSON Schemas and Property Trees" and "Node Reduction" (HA2),
- * and under it the sub-tab in view, through <Outlet>. For the whole graph, "JSON Schemas and Property Trees" is built
- * (JsonSchemasAudit.jsx). Each other sub-tab, and every one of a tapestry, is a placeholder until it is designed.
+ * and under it the sub-tab in view, through <Outlet>. For the whole graph, "Overview" (HealthAuditOverview.jsx) and
+ * "JSON Schemas and Property Trees" (JsonSchemasAudit.jsx) are built. Each other sub-tab, and every one of a tapestry, is a placeholder until it is designed.
  * The page reads nothing of its own, so a tapestry that is not found, or a graph the Explorer cannot reach, shows what
  * the other graph tabs show.
  */
@@ -56,7 +57,7 @@ export default function HealthAuditPage() {
 const PLAN_LINES = { 'node-status': WORDS.HA8, 'json-schemas': WORDS.HA10, 'node-reduction': WORDS.HA9 };
 
 /**
- * One sub-tab of the Health Audit, a placeholder: its name as the card's title, then HA1. "Overview" then says what it
+ * One sub-tab of the Health Audit, a placeholder: its name as the card's title, then HA1. A tapestry's "Overview" then says what it
  * will show: the checks (HA3, HA4, the fourth holding HA5) and the stats (HA6, HA7). Each other sub-tab says what it
  * will show in one line: "Node Status" HA8, "JSON Schemas and Property Trees" HA10, "Node Reduction" HA9.
  */
@@ -101,6 +102,13 @@ function HealthAuditOverviewPlan() {
       </ul>
     </div>
   );
+}
+
+/** "Overview": the checks and their results for the whole graph, and the placeholder with a tapestry in view. */
+export function HealthAuditOverviewTab() {
+  const { graphKey } = useGraph();
+  const { onReadStatus } = useOutletContext();
+  return graphKey ? <HealthAuditPart part="overview" /> : <HealthAuditOverview onReadStatus={onReadStatus} />;
 }
 
 /** "JSON Schemas and Property Trees": the audit for the whole graph, and the placeholder with a tapestry in view. */

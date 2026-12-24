@@ -244,6 +244,9 @@ const WORDS = {
   HA34: ['Sort and filter', 'Hide sort and filter', '{n} filters on', '1 filter on', 'Which concepts', 'All concepts', 'Firmware concepts', 'Not firmware', 'Sort by', 'Any problem', 'Order', 'Rows', 'Problems first', 'Problems last', 'Clear the filters'],
   HA35: 'No JSON Schema fits these filters.',
   HA36: ['{n} JSON Schemas', '1 JSON Schema', 'JSON Schemas', 'the JSON Schemas of this graph'],
+  HA37: 'This graph has no JSON Schemas.',
+  HA38: 'Open the full table',
+  HA39: 'Database stats',
   // ADR tapestry-explorer-nodes/0001 Amendment 3 (PRD D60): a graph too large to list at once. X244 stands in the
   // table's place with no label pressed, X245 with labels pressed; X246 under the label buttons on such a graph.
   X244: ["Too many nodes to list at once.", "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that."],

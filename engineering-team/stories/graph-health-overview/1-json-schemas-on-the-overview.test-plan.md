@@ -33,8 +33,8 @@ Two new suites: the words, the mark and the rows (OL, `test/graph-health-overvie
 - [x] Two JSON Schemas on one concept that both match.
 - [x] No concepts; concepts with no JSON Schema.
 - [x] A problem that stands only on the second page; the second page fails, or is still out.
-- [ ] **By eye, at implementation:** light and dark; 1360, 760 and 390 px.
-- [ ] **On a real graph, before the review:** the owner's five concepts show as "Differ 2" and "No section 3", read-only.
+- [x] **By eye, at implementation:** light and dark; 1360, 760 and 390 px. *Done 2026-12-24 in Chromium on the built app, with a stand-in server; dark at 1360 px alone. It led to one change: with no mark yet, the row has its name over what it says.*
+- [x] **On a real graph, before the review:** the owner's five concepts show as "Differ 2" and "No section 3", read-only. *Done 2026-12-24: this branch's operation ran outside the instance over the owner's graph, and the built page over its answer. "87 of 92", and each link opened those rows alone.*
 
 ## Test infrastructure
 

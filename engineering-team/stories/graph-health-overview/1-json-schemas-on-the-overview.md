@@ -1,6 +1,6 @@
 # Story 1: The whole graph's Overview shows the JSON Schemas result
 
-**Status:** Approved
+**Status:** In Progress
 **Approved:** by the owner, 2026-12-24: "Story approved. Proceed."
 **Created:** 2026-12-24
 **Type:** Feature

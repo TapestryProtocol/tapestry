@@ -827,6 +827,31 @@
   margin-top: var(--space-1);
 }
 
+/* "Overview" for the whole graph (ADR graph-health-overview/0001 Decision 4): the title, the checks as a concept's own
+   Health Audit tab draws them, then the stats, inset as the card's head is. */
+.explorer .explorer-audit-overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+.explorer .explorer-audit-overview > h2,
+.explorer .explorer-audit-overview > h3 {
+  margin: 0;
+}
+.explorer .explorer-audit-overview > h3 {
+  padding-top: var(--space-3);
+  border-top: var(--line-1) solid var(--border-hairline);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-audit-overview > .explorer-health-audit-plan {
+  padding: 0;
+}
+/* The built check while it has no mark: its name over what it says, where the name stands beside the mark later. */
+.explorer .explorer-audit-row-stacked > * {
+  grid-column: 1 / -1;
+}
+
 /* "JSON Schemas and Property Trees" for the whole graph (ADR graph-health-audit/0001 Decision 5): the sub-tab's name, the
    summary, its largest text, and what stands under it, inset as the card's head is. */
 .explorer .explorer-audit > .explorer-card-lines,

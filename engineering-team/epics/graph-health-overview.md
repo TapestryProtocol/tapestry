@@ -18,7 +18,7 @@ A problem that shows only on a sub-tab is seen only by someone who opens that su
 
 In the owner's order. Stories 2 and 3 are not written yet.
 
-1. `stories/graph-health-overview/1-json-schemas-on-the-overview.md`: the JSON Schemas result on the Overview. *(Approved)*
+1. `stories/graph-health-overview/1-json-schemas-on-the-overview.md`: the JSON Schemas result on the Overview. *(In Progress)*
 2. Node Status. It needs its own design first: a graph can hold nearly 30,000 nodes, so what is checked for all of them, and what on request, is to be settled with the owner.
 3. Node Status's summary on the Overview, with the overall line.
 
