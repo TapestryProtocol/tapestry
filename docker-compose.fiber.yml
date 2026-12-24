@@ -13,6 +13,9 @@ services:
     image: tapestry-fiber-app
     build:
       context: .
+      args:
+        # Compile jobs at once for strfry; each can take 2 GB of memory. BUILD_JOBS=n in front of the command sets another number.
+        - BUILD_JOBS=${BUILD_JOBS:-2}
     depends_on:
       redis:
         condition: service_healthy
