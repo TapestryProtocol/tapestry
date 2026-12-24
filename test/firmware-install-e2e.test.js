@@ -1,0 +1,274 @@
+'use strict';
+/**
+ * End-to-end POST /api/firmware/install over the real install route, real createInternalBridge,
+ * real Express routes, and in-memory cypherEngine with firmware safety ON (ADR firmware-safety-switch/0006).
+ *
+ * Stack-free: zero network, zero live DB, zero live relay, zero real keys. Each case runs in an
+ * isolated child process (test/helpers/firmwareInstallE2eChild.js).
+ *
+ *   FI1  Empty graph (no firmware): safety ON matches safety OFF node-by-node & link-by-link, list written
+ *   FI2  Already-installed graph: safety ON matches safety OFF node-by-node & link-by-link, list written
+ *   FI3  Reinstall with undoFirmwareEdits: safety ON undoes Rover edit, matches installed shape, list written
+ *   FI4  Reinstall with keepFirmwareEdits: safety ON skips older install, keeps Rover edit, matches safety OFF
+ *   FI5  Unlisted graph (firmware present, record removed): safety ON matches installed safety OFF, writes list
+ *
+ * When FIRMWARE_INSTALL_BASELINE_FILE points to a saved baseline capture, every case also compares its snapshot
+ * node-by-node and link-by-link against that baseline.
+ */
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const CHILD = path.join(ROOT, 'test/helpers/firmwareInstallE2eChild.js');
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg || 'assertion failed');
+}
+
+function runInstallCase(spec) {
+  const r = spawnSync(process.execPath, [CHILD], {
+    cwd: ROOT,
+    input: JSON.stringify(spec),
+    encoding: 'utf8',
+    timeout: 240000,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const idx = String(r.stdout || '').indexOf('@@RESULT@@');
+  assert(
+    idx >= 0 && r.status === 0,
+    `install child failed (status=${r.status}, signal=${r.signal}): ${String(r.stderr || '').slice(-800)} ${String(r.stdout || '').slice(-400)}`,
+  );
+  return JSON.parse(r.stdout.slice(idx + 10));
+}
+
+function canonicalizeSnapshot(snap) {
+  // handleCreateSet emits a relationship-descriptor node with a random 4-byte d-tag (crypto.randomBytes(4)).
+  // Map each relationship-descriptor address to its deterministic semantic tuple (nodeFrom, relationshipType, nodeTo)
+  // so two independent installs compare node-for-node and link-for-link while still checking every field and edge.
+  const remap = new Map();
+  for (const n of snap.nodes) {
+    const tags = n.tags || [];
+    const fromT = tags.find((t) => t[0] === 'nodeFrom');
+    const toT = tags.find((t) => t[0] === 'nodeTo');
+    const typeT = tags.find((t) => t[0] === 'relationshipType');
+    if (fromT && toT && typeT) {
+      remap.set(n.id, `rel:${fromT[1]}:${typeT[1]}:${toT[1]}`);
+    }
+  }
+  const mapId = (id) => remap.get(id) || id;
+  const nodes = snap.nodes.map((n) => {
+    const mappedId = mapId(n.id);
+    const props = { ...n.props };
+    if (props.uuid && remap.has(props.uuid)) props.uuid = mappedId;
+    const tags = (n.tags || []).map((t) => {
+      if (t[0] === 'd' && remap.has(n.id)) return ['d', mappedId];
+      if (t[0] === 'json' && n.id.endsWith(':installed-firmware')) {
+        try {
+          const parsed = JSON.parse(t[1]);
+          const mapRel = (r) => ({
+            ...r,
+            nodeFrom: r.nodeFrom ? { ...r.nodeFrom, slug: mapId(r.nodeFrom.slug) } : r.nodeFrom,
+            nodeTo: r.nodeTo ? { ...r.nodeTo, slug: mapId(r.nodeTo.slug) } : r.nodeTo,
+          });
+          if (parsed && parsed.graph && Array.isArray(parsed.graph.nodes)) {
+            parsed.graph.nodes = parsed.graph.nodes
+              .map((entry) => ({
+                ...entry,
+                slug: mapId(entry.slug),
+                ...(entry.uuid ? { uuid: mapId(entry.uuid) } : {}),
+              }))
+              .sort((a, b) => String(a.slug).localeCompare(String(b.slug)));
+          }
+          if (parsed && parsed.graph && Array.isArray(parsed.graph.relationships)) {
+            parsed.graph.relationships = parsed.graph.relationships
+              .map(mapRel)
+              .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+          }
+          if (parsed && parsed.installedFirmware && Array.isArray(parsed.installedFirmware.keptRelationships)) {
+            parsed.installedFirmware.keptRelationships = parsed.installedFirmware.keptRelationships
+              .map(mapRel)
+              .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+          }
+          return ['json', JSON.stringify(parsed)];
+        } catch {}
+      }
+      return t;
+    }).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    return { id: mappedId, labels: n.labels, props, tags };
+  }).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : JSON.stringify(a.labels).localeCompare(JSON.stringify(b.labels))));
+  const rels = snap.rels.map((r) => ({
+    from: mapId(r.from),
+    type: r.type,
+    to: mapId(r.to),
+    props: r.props,
+  })).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  return { nodeCount: nodes.length, relCount: rels.length, nodes, rels };
+}
+
+function diffSnapshots(rawGot, rawWant, label) {
+  const got = canonicalizeSnapshot(rawGot);
+  const want = canonicalizeSnapshot(rawWant);
+  if (got.nodeCount !== want.nodeCount || got.relCount !== want.relCount) {
+    return `${label}: count mismatch got nodes=${got.nodeCount} rels=${got.relCount}, want nodes=${want.nodeCount} rels=${want.relCount}`;
+  }
+  for (let i = 0; i < want.nodes.length; i++) {
+    const a = JSON.stringify(got.nodes[i]);
+    const b = JSON.stringify(want.nodes[i]);
+    if (a !== b) {
+      return `${label}: node[${i}] differs:\n  got:  ${a.slice(0, 400)}\n  want: ${b.slice(0, 400)}`;
+    }
+  }
+  for (let i = 0; i < want.rels.length; i++) {
+    const a = JSON.stringify(got.rels[i]);
+    const b = JSON.stringify(want.rels[i]);
+    if (a !== b) {
+      return `${label}: rel[${i}] differs:\n  got:  ${a.slice(0, 300)}\n  want: ${b.slice(0, 300)}`;
+    }
+  }
+  return null;
+}
+
+function assertCleanInstall(out, label, { expectList = 'written' } = {}) {
+  assert(out.status === 200 && out.body && out.body.success === true, `${label}: expected 200 success; got ${out.status} ${JSON.stringify(out.body).slice(0, 400)}`);
+  assert(out.hasRecord === true, `${label}: installed-firmware record must exist in graph`);
+  assert(out.body.list && out.body.list.state === expectList, `${label}: expected list.state=${expectList}; got ${JSON.stringify(out.body.list)}`);
+  if (out.body.pass1) {
+    assert((out.body.pass1.errors || []).length === 0, `${label}: pass1 had errors: ${JSON.stringify(out.body.pass1.errors).slice(0, 400)}`);
+    const refusedConcepts = Object.entries(out.body.pass1.results || {}).filter(([, v]) => v && v.error);
+    assert(refusedConcepts.length === 0, `${label}: pass1 create-concept refused ${refusedConcepts.length} concept(s): ${JSON.stringify(refusedConcepts.slice(0, 2)).slice(0, 400)}`);
+  }
+  if (out.body.pass2) {
+    assert((out.body.pass2.errors || []).length === 0, `${label}: pass2 had errors: ${JSON.stringify(out.body.pass2.errors).slice(0, 400)}`);
+    assert((out.body.pass2.updated || []).length > 0, `${label}: pass2 updated zero schemas`);
+  }
+}
+
+async function run() {
+  const baselineFile = process.env.FIRMWARE_INSTALL_BASELINE_FILE;
+  const baseline = baselineFile && fs.existsSync(baselineFile) ? JSON.parse(fs.readFileSync(baselineFile, 'utf8')) : null;
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fw-e2e-suite-'));
+  const stateFile = path.join(tmpDir, 'installed-state.json');
+
+  let emptyOff = null;
+  let installedOff = null;
+  const tests = [
+    {
+      name: 'FI1: empty graph — POST /api/firmware/install with safety ON matches safety OFF node-by-node & link-by-link and writes list',
+      fn: () => {
+        emptyOff = runInstallCase({ safetyOn: false, initialMode: 'empty', saveStateFile: stateFile });
+        assertCleanInstall(emptyOff, 'empty(off)');
+        const emptyOn = runInstallCase({ safetyOn: true, initialMode: 'empty' });
+        assertCleanInstall(emptyOn, 'empty(on)');
+        const diff = diffSnapshots(emptyOn.snapshot, emptyOff.snapshot, 'empty(on vs off)');
+        assert(!diff, diff);
+        if (baseline && baseline.empty) {
+          const bDiff = diffSnapshots(emptyOn.snapshot, baseline.empty.snapshot, 'empty(on vs baseline)');
+          assert(!bDiff, bDiff);
+        }
+      },
+    },
+    {
+      name: 'FI2: already-installed graph — reinstall with safety ON matches safety OFF node-by-node & link-by-link and writes list',
+      fn: () => {
+        installedOff = runInstallCase({ safetyOn: false, initialMode: 'installed', loadStateFile: stateFile });
+        assertCleanInstall(installedOff, 'installed(off)');
+        const installedOn = runInstallCase({ safetyOn: true, initialMode: 'installed', loadStateFile: stateFile });
+        assertCleanInstall(installedOn, 'installed(on)');
+        const diff = diffSnapshots(installedOn.snapshot, installedOff.snapshot, 'installed(on vs off)');
+        assert(!diff, diff);
+        if (baseline && baseline.installed) {
+          const bDiff = diffSnapshots(installedOn.snapshot, baseline.installed.snapshot, 'installed(on vs baseline)');
+          assert(!bDiff, bDiff);
+        }
+      },
+    },
+    {
+      name: 'FI3: edited graph with undoFirmwareEdits — reinstall with safety ON restores edited firmware node and writes list',
+      fn: () => {
+        const undoOn = runInstallCase({
+          safetyOn: true,
+          initialMode: 'edited-undo',
+          loadStateFile: stateFile,
+          requestBody: { undoFirmwareEdits: true },
+        });
+        assertCleanInstall(undoOn, 'edited-undo(on)');
+        const rover = undoOn.snapshot.nodes.find((n) => n.id.includes(':rover-'));
+        assert(rover && rover.props.name === 'Rover', `edited-undo must restore Rover name; got ${JSON.stringify(rover && rover.props)}`);
+        assert(
+          undoOn.snapshot.nodeCount === installedOff.snapshot.nodeCount && undoOn.snapshot.relCount === installedOff.snapshot.relCount,
+          `edited-undo counts must match installed(off); got ${undoOn.snapshot.nodeCount}/${undoOn.snapshot.relCount} vs ${installedOff.snapshot.nodeCount}/${installedOff.snapshot.relCount}`,
+        );
+        if (baseline && baseline['edited-undo']) {
+          const bDiff = diffSnapshots(undoOn.snapshot, baseline['edited-undo'].snapshot, 'edited-undo(on vs baseline)');
+          assert(!bDiff, bDiff);
+        }
+      },
+    },
+    {
+      name: 'FI4: edited graph with keepFirmwareEdits — safety ON skips older install, keeps Rover edit, matches safety OFF',
+      fn: () => {
+        const keepOff = runInstallCase({
+          safetyOn: false,
+          initialMode: 'edited-keep',
+          loadStateFile: stateFile,
+          requestBody: { keepFirmwareEdits: true },
+        });
+        const keepOn = runInstallCase({
+          safetyOn: true,
+          initialMode: 'edited-keep',
+          loadStateFile: stateFile,
+          requestBody: { keepFirmwareEdits: true },
+        });
+        assert(keepOn.status === 200 && keepOn.body && keepOn.body.success === true && keepOn.body.skipped === 'firmware-edits',
+          `edited-keep(on): expected 200 skipped=firmware-edits; got ${keepOn.status} ${JSON.stringify(keepOn.body).slice(0, 400)}`);
+        assert(keepOn.hasRecord === true, 'edited-keep(on): record must exist');
+        const rover = keepOn.snapshot.nodes.find((n) => n.id.includes(':rover-'));
+        assert(rover && rover.props.name === 'Rover Local Edit', `edited-keep(on) must keep local edit; got ${JSON.stringify(rover && rover.props)}`);
+        const diff = diffSnapshots(keepOn.snapshot, keepOff.snapshot, 'edited-keep(on vs off)');
+        assert(!diff, diff);
+        if (baseline && baseline['edited-keep']) {
+          const bDiff = diffSnapshots(keepOn.snapshot, baseline['edited-keep'].snapshot, 'edited-keep(on vs baseline)');
+          assert(!bDiff, bDiff);
+        }
+      },
+    },
+    {
+      name: 'FI5: unlisted graph (firmware present, no list) — safety ON matches installed safety OFF and writes list',
+      fn: () => {
+        const unlistedOn = runInstallCase({ safetyOn: true, initialMode: 'unlisted', loadStateFile: stateFile });
+        assertCleanInstall(unlistedOn, 'unlisted(on)');
+        const diff = diffSnapshots(unlistedOn.snapshot, installedOff.snapshot, 'unlisted(on vs installed off)');
+        assert(!diff, diff);
+        if (baseline && baseline.unlisted) {
+          const bDiff = diffSnapshots(unlistedOn.snapshot, baseline.unlisted.snapshot, 'unlisted(on vs baseline)');
+          assert(!bDiff, bDiff);
+        }
+      },
+    },
+  ];
+
+  let pass = 0;
+  let fail = 0;
+  try {
+    for (const t of tests) {
+      try {
+        await t.fn();
+        console.log(`  PASS  ${t.name}`);
+        pass++;
+      } catch (err) {
+        console.log(`  FAIL  ${t.name}\n        ${(err && err.message) || err}`);
+        fail++;
+      }
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+  console.log(`\nfirmware-install-e2e: ${pass} passed, ${fail} failed`);
+  return { pass, fail };
+}
+
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+module.exports = { run };

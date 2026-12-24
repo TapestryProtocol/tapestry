@@ -17,6 +17,8 @@ const { dataPath } = require('../lib/instance-paths');
 const { exec } = require('child_process');
 const archiver = require('archiver');
 const { runCypher } = require('../lib/neo4j-driver');
+const firmware = require('../lib/routeFirmware');
+const firmwareLock = require('../lib/routeFirmwareLock');
 
 /**
  * Scan strfry for events matching a filter.
@@ -452,6 +454,10 @@ async function handleImportExecute(req, res) {
     }
 
     const { buildImportCypher, executeCypher } = require('./neo4j/eventSync');
+    if (!firmwareLock.isInstallRequest(req)) {
+      await firmware.load();
+    }
+    const refused = [];
 
     // ── Prepare items ──
     const toImport = [];
@@ -504,6 +510,12 @@ async function handleImportExecute(req, res) {
     const { holdsLetterOrNewer, TURNED_AWAY } = require('../operations/catalog/export/_own');
     const graph = require('../operations/graph');
     for (const item of pending) {
+      const lockErr = firmwareLock.writeLockRefusal(null, item.event, { req, pubkey: item.event.pubkey });
+      if (lockErr) {
+        results.push({ slug: item.slug, status: 'refused', code: lockErr.code, reason: lockErr.message });
+        refused.push({ phase: 'node', slug: item.slug, code: lockErr.code, reason: lockErr.message });
+        continue;
+      }
       try {
         await writeToStrfry(item.event);
         if (await holdsLetterOrNewer((cypher, params) => graph.read(cypher, params), item.event)) {
@@ -540,6 +552,11 @@ async function handleImportExecute(req, res) {
           if (!concept || !concept.supersetUuid) continue;
 
           try {
+            const linkErr = firmwareLock.linkLockRefusal(concept.supersetUuid, uuid, 'HAS_ELEMENT', { req });
+            if (linkErr) {
+              refused.push({ phase: 'membership', slug: item.slug, from: concept.supersetUuid, to: uuid, type: 'HAS_ELEMENT', code: linkErr.code, reason: linkErr.message });
+              continue;
+            }
             // Add HAS_ELEMENT relationship from superset to this node
             await executeCypher([
               `MATCH (s:NostrEvent|TapestryNode {uuid: '${esc(concept.supersetUuid)}'}), (e:NostrEvent|TapestryNode {uuid: '${esc(uuid)}'}) ` +
@@ -549,10 +566,15 @@ async function handleImportExecute(req, res) {
 
             // Apply node label if nodeLabelRequired is true
             if (concept.nodeLabelRequired && concept.nodeLabel) {
-              await executeCypher([
-                `MATCH (e:NostrEvent|TapestryNode {uuid: '${esc(uuid)}'}) SET e:${concept.nodeLabel}`
-              ]);
-              labelsApplied++;
+              const labelErr = firmwareLock.writeLockRefusal(uuid, null, { req });
+              if (labelErr) {
+                refused.push({ phase: 'label', slug: item.slug, node: uuid, label: concept.nodeLabel, code: labelErr.code, reason: labelErr.message });
+              } else {
+                await executeCypher([
+                  `MATCH (e:NostrEvent|TapestryNode {uuid: '${esc(uuid)}'}) SET e:${concept.nodeLabel}`
+                ]);
+                labelsApplied++;
+              }
             }
           } catch (err) {
             console.warn(`Warning: failed to wire ${item.slug} to concept ${concept.conceptName}:`, err.message);
@@ -604,6 +626,12 @@ async function handleImportExecute(req, res) {
             continue;
           }
 
+          const linkErr = firmwareLock.linkLockRefusal(fromUuid, toUuid, relType, { req });
+          if (linkErr) {
+            refused.push({ phase: 'relationship', slug: item.slug, from: fromUuid, to: toUuid, type: relType, code: linkErr.code, reason: linkErr.message });
+            continue;
+          }
+
           try {
             await executeCypher([
               `MATCH (a:NostrEvent|TapestryNode {uuid: '${esc(fromUuid)}'}), (b:NostrEvent|TapestryNode {uuid: '${esc(toUuid)}'}) ` +
@@ -628,6 +656,8 @@ async function handleImportExecute(req, res) {
       imported,
       skipped,
       failed,
+      refusedCount: refused.length,
+      refused,
       total: results.length,
       conceptsWired,
       labelsApplied,
