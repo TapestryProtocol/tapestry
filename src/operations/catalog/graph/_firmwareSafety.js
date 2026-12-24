@@ -76,11 +76,12 @@ function lockRefusal(code, message, extra) {
 /**
  * The refusal code when `address` is the installed-firmware record, or null for any other address.
  * With safety on and `onCode` given (firmware-node or firmware-membership), answers `onCode`;
- * otherwise answers `firmware-record`.
+ * otherwise answers `firmware-record`. Pass `{ locked }` when the caller already read `firmwareLocked()`.
  */
-function installedRecordCode(address, onCode = null) {
+function installedRecordCode(address, onCode = null, { locked = null } = {}) {
   if (!reader().isInstalledRecord(address)) return null;
-  return onCode && firmwareLocked() ? onCode : FIRMWARE_RECORD.code;
+  const isLocked = locked === null ? firmwareLocked() : Boolean(locked);
+  return onCode && isLocked ? onCode : FIRMWARE_RECORD.code;
 }
 
 /**

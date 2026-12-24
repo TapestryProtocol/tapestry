@@ -29,6 +29,7 @@
  *   HL9  [AC5, AC6] fields that differ: how many, each in the details; HA22 for the assistant's concept, HA21 for another's
  *   HL10 [AC5] jsonTag: HA20 and a link to Stored JSON when it differs, on a pass too; nothing otherwise
  *   HL11 [AC5] two JSON Schemas: an entry for each, named; one: no name
+ *              Since graph-health-audit #1, HA25 stands before them (HL11 and HL2 FAIL until it does)
  *   HL12       the answer is left as it was; the Vite alias
  *
  * EXPECTED NOW (pre-implementation): HL1 to HL12 FAIL. TABS holds eight tabs, WORDS has no HA11 to HA24, there is no
@@ -66,6 +67,8 @@ const T = {
   HA23: ['Open Core nodes', 'Open Properties', 'Open Stored JSON'],
   /** Amendment 1, point 4. */
   HA24: 'The list shows the first {m}.',
+  /** ADR graph-health-audit/0001 Decision 3. */
+  HA25: 'This concept has {n} JSON Schema nodes. A concept should have one.',
 };
 /** The words of the tree's other reasons, as the Node reduction tab has them (X276, X277, X291 to X294). */
 const X = {
@@ -136,7 +139,7 @@ test('HL1 [AC1]: TABS ends with health-audit, ninth, after graphical; conceptPat
   assert(A.pageOf('/explorer/health-audit', '').kind === 'health-audit', "the whole graph's Health Audit keeps its address");
 });
 
-test('HL2: WORDS holds HA11 to HA24 exactly as the ADR gives them, one string as a string and several as a list', () => {
+test('HL2: WORDS holds HA11 to HA25 exactly as the ADR gives them, one string as a string and several as a list', () => {
   const { WORDS } = lib('explorerWords', ['WORDS']);
   const wrong = Object.keys(T).filter((id) => !same(WORDS[id], T[id])).map((id) => `${id}: want ${show(T[id])}; got ${show(WORDS[id])}`);
   assert(wrong.length === 0, wrong.join('; '));
@@ -242,10 +245,18 @@ test('HL10 [AC5]: a json tag node that holds a different JSON Schema is said, wi
   entryIs('no section, and a tag that differs', only(row(answer({ tree: both }), 'propertyTree')), { lines: [X.X292[2], T.HA21, T.HA20], links: [TO.stored()] });
 });
 
-test('HL11 [AC5]: a concept with two JSON Schema nodes gets an entry for each, in the answer\'s order, with the JSON Schema it is about, the one that passes too; with one, the entry names none', () => {
+test('HL11 [AC5]: a concept with two JSON Schema nodes reads "This concept has 2 JSON Schema nodes. A concept should have one." first, that the Explorer can\'t fix it, and a link to Core nodes (ADR graph-health-audit/0001 Decision 3), also when both pass; then an entry for each, in the answer\'s order, with the JSON Schema it is about, the one that passes too; with one, the entry names none and says nothing of how many', () => {
   assert(only(row(answer(), 'propertyTree')).schema === null, 'one JSON Schema is not named');
-  const r = row(answer({ tree: bad('fails', [schema(), schema({ propertyTree: { outcome: 'fails', cause: 'none', primaryProperties: [] }, propertyTreeMatch: blocked('propertyTree') }, 9)]) }), 'propertyTree');
-  assert(r.entries.length === 2, `two entries; got ${r.entries.length}`);
+  const several = (schemas) => ({ outcome: 'fails', cause: 'several-schemas', changeRefused: null, schemas });
+  const first = { lines: [fill(T.HA25, { n: 2 }), T.HA21], links: [TO.core] };
+  const both = row(answer({ tree: several([schema(), schema({}, 9)]) }), 'propertyTree');
+  assert(both.mark === 'fails' && both.entries.length === 3 && both.entries[0].schema === null, `a fail, and three entries, the first about no one JSON Schema; got ${show([both.mark, both.entries.length])}`);
+  entryIs('two that match', both.entries[0], first);
+  entryIs('the first that matches', both.entries[1], { lines: [T.HA19[0]], links: [] });
+  const all3 = row(answer({ tree: several([schema(), schema({ propertyTree: { outcome: 'fails', cause: 'none', primaryProperties: [] }, propertyTreeMatch: blocked('propertyTree') }, 9)]) }), 'propertyTree');
+  assert(all3.entries.length === 3, `three entries; got ${all3.entries.length}`);
+  entryIs('two, one of them faulty', all3.entries[0], first);
+  const r = { entries: all3.entries.slice(1) };
   assert(same(r.entries.map((e) => [e.schema.tapestryKey, e.schema.name]), [[uuid(3), 'JSON schema 3'], [uuid(9), 'JSON schema 9']]), show(r.entries.map((e) => e.schema)));
   entryIs('the first', r.entries[0], { lines: [T.HA19[0]], links: [] });
   entryIs('the second', r.entries[1], { lines: [X.X291[0], T.HA21], links: [TO.core] });

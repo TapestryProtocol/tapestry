@@ -127,12 +127,14 @@ function strayStores(dir) {
  * by default, and records each call in the result's runs.refreshFromGraph. spec.refreshStub 'real' leaves it out.
  */
 const REFRESH_STUB = path.join(ROOT, 'test/helpers/refreshFromGraphStub.js');
-function runHarness(spec, { dir = tmp('graph-ops-'), env = null, timeout = 120000, killSignal = 'SIGTERM' } = {}) {
+function runHarness(spec, { dir = tmp('graph-ops-'), env = null, timeout = null, killSignal = 'SIGTERM' } = {}) {
   const specFile = path.join(dir, 'spec.json');
   const outFile = path.join(dir, 'out.json');
   const preload = spec.refreshStub === 'real' ? spec.preload : [REFRESH_STUB, ...(Array.isArray(spec.preload) ? spec.preload : [])];
-  fs.writeFileSync(specFile, JSON.stringify({ owner: OWNER, admin: ADMIN, stranger: STRANGER, timeoutMs: 100000, ...spec, ...(preload ? { preload } : {}) }));
-  const child = spawnSync(process.execPath, [HARNESS, specFile, outFile], { ...SPAWN, cwd: ROOT, env: env || childEnv(dir), timeout, killSignal });
+  const innerTimeout = Number.isFinite(Number(spec && spec.timeoutMs)) ? Number(spec.timeoutMs) : 100000;
+  const outerTimeout = Number.isFinite(Number(timeout)) ? Number(timeout) : Math.max(120000, innerTimeout + 20000);
+  fs.writeFileSync(specFile, JSON.stringify({ owner: OWNER, admin: ADMIN, stranger: STRANGER, timeoutMs: innerTimeout, ...spec, ...(preload ? { preload } : {}) }));
+  const child = spawnSync(process.execPath, [HARNESS, specFile, outFile], { ...SPAWN, cwd: ROOT, env: env || childEnv(dir), timeout: outerTimeout, killSignal });
   let data = null;
   try { data = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* reported by the caller */ }
   return { child, data, dir };
@@ -143,7 +145,11 @@ function runHarness(spec, { dir = tmp('graph-ops-'), env = null, timeout = 12000
  * if it stopped partway. `req(id)` and `cmd(id)` throw, naming that error, when the one asked for never ran.
  */
 function answered(r) {
-  assert(r.data, `the harness wrote no result: ${(r.child.stderr || '').split(NL).slice(-8).join(' | ')}`);
+  const timedOut = r.child && r.child.error && r.child.error.code === 'ETIMEDOUT';
+  const tail = (r.child && r.child.stderr ? r.child.stderr : '').split(NL).slice(-8).join(' | ');
+  assert(r.data, timedOut
+    ? `the harness timed out (${r.child.error.message || 'ETIMEDOUT'}): ${tail}`
+    : `the harness wrote no result${r.child && r.child.error ? ` (${r.child.error.message || r.child.error.code})` : ''}: ${tail}`);
   const requests = {};
   const cli = {};
   for (const s of r.data.scenarios || []) {

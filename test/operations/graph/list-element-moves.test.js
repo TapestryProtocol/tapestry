@@ -467,6 +467,26 @@ test('LM8: the installed-firmware record reports firmware-membership with safety
   }
 });
 
+test('LM9: runHarness keeps its outer timeout above spec.timeoutMs and names timeouts clearly', async () => {
+  const { file, k } = await fresh();
+  // 1. Default outer timeout exceeds timeoutMs: 180000 (no silent 120s kill before inner timer fires).
+  const helperSrc = fs.readFileSync(path.join(ROOT, 'test/helpers/graphOpsSuite.js'), 'utf8');
+  assert(/Math\.max\(120000,\s*innerTimeout\s*\+\s*20000\)/.test(helperSrc),
+    'runHarness must compute outerTimeout > spec.timeoutMs');
+  // 2. When the outer timeout fires before out.json is written, answered() names the timeout instead of saying "wrote no result".
+  let outerMsg = '';
+  try {
+    S.answered(S.runHarness({ timeoutMs: 10000, scenarios: [{ graphFake: { stateFile: file }, requests: [get('lem', k.beagle)] }] }, { timeout: 1 }));
+  } catch (err) {
+    outerMsg = String(err && err.message ? err.message : err);
+  }
+  assert(/timed out/i.test(outerMsg), `outer timeout message must name the timeout; got ${show(outerMsg)}`);
+  // 3. When the inner timeout fires first (outer > inner), harness writes data.error naming the timeout.
+  const rInner = S.answered(S.runHarness({ timeoutMs: 1, scenarios: [{ graphFake: { stateFile: file }, requests: [get('lem', k.beagle)] }] }));
+  assert(rInner.error && /timed out|timeout/i.test(rInner.error),
+    `inner timeout error must name the timeout; got ${show(rInner.error)}`);
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
 module.exports = { run };
