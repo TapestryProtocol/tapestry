@@ -23,11 +23,16 @@ Because the installed-firmware list records the nodes that firmware installation
    - With firmware safety off, those four answer `firmware-record` (`409`).
    - `graph add-to-concept` answers `firmware-record` (`409`) with safety on or off.
    - The refusal message is `"This node is the record of the firmware installed here. It changes only when firmware is installed."` It never appends `SAFETY_LINE` and never mentions the safety switch.
-   - Each of the five operations calls `refuseInstalledRecord` before any check that follows the safety switch: `graph update-node`, `graph delete-node`, and `graph move-element` run it immediately after reading the node, whereas `graph add-to-concept` and `graph remove-from-concept` run `M.theNode` first (so `made-elsewhere` or `tag-node` on the node can answer before this check; nothing is written either way).
+   - Each of the five operations calls `refuseInstalledRecord` before any check that follows the safety switch. The refusals that can answer before it (all leaving the graph unchanged) are:
+     - `graph update-node`: `nothing-to-change`, `bad-fields`, `not-installed`, and `unknown-node`.
+     - `graph delete-node`: `not-installed` and `unknown-node`.
+     - `graph move-element`: `same-set`, `not-installed`, and `unknown-node`.
+     - `graph add-to-concept`: `not-installed`, `unknown-node`, `tag-node`, and `made-elsewhere` (from `M.theNode`).
+     - `graph remove-from-concept`: the `node-has-a-concept` guard (`last-concept`, which runs before `apply()` unless skipped for a missing node, `tag-node`, `made-elsewhere`, `reserved-key`, `not-a-set`, or no link to remove), then `not-installed`, `unknown-node`, `tag-node`, and `made-elsewhere` (from `M.theNode`).
 
 4. **Read predictors and `rules repair` match the write lock.**
    - `graph describe-section` reads `FS.installedRecordCode(facts.uuid, 'firmware-node')` for both `fields` and `rename`.
-   - `src/operations/catalog/graph/_locks.js` (shared by `graph list-elements` and `graph list-element-moves`) and `src/operations/catalog/graph/list-element-moves.js` check the installed-firmware record before concept-level refusals (matching `graph remove-from-concept`, where node-level `made-elsewhere` still runs first, and `graph move-element`, where the installed-firmware record check runs first), returning `firmware-membership` with safety on and `firmware-record` with safety off.
+   - `src/operations/catalog/graph/_locks.js` (shared by `graph list-elements` and `graph list-element-moves`) and `src/operations/catalog/graph/list-element-moves.js` both select the record's code through `FS.installedRecordCode(facts.uuid, M.FIRMWARE_MEMBERSHIP.code, { locked })`, returning `firmware-membership` with safety on and `firmware-record` with safety off. For `removeRefused`, `lockReasons` checks `tag-node` / `made-elsewhere` from `M.theNode`, then `last-concept` when the `node-has-a-concept` guard runs ahead of `apply()` (for example, on the seeded `graph` concept), and then the installed-firmware record (for example, on `word`, where the guard skips `reserved-key`). For `moveRefused`, the record check runs first (matching `graph move-element`).
    - `src/operations/rules/word-types-hold-concept-keys.js` (`choiceFor`) leaves the installed-firmware record untouched with a choice explaining why, with safety on or off.
 
 ## Modularity and Cost

@@ -12661,6 +12661,7 @@ test('OP6: every pairing and owner-page next step leads to a working page, every
     'enumerated-field': 'this change would leave a field unable to hold what it points to',
     'firmware-concept': 'built-in category is locked',
     'firmware-node': 'built-in item is locked',
+    'firmware-record': 'built-in record is locked',
     'firmware-unlisted': 'built-in item list could not be checked',
     'has-atoms': 'cannot change because sub-items exist',
     'has-properties': 'cannot change because fields exist',
