@@ -20,10 +20,11 @@ The stand-in's `list-sets` now pages as the read does: 50 a page unless `limit` 
 ## Results, 2026-12-24
 - On staging `4d516cb9d` with the tests alone, LP-U8 and LP-U9 fail as the table says, and nothing else does. With the fix, all 13 of the suite pass.
 - 110 suites near the change (the Explorer's, the trust lens's, the Health Audit's, the pictures', `graph list-sets`, the harness lint) give the same result as staging, plus the three new passes. Three of them fail in part on both, because `nostr-tools` and `ajv` were not installed there: `tapestry-explorer-rl2`, `tapestry-explorer-appearance-a11y`, `operations/graph/list-sets`. CI runs them in full.
-- LP-U9 fails if the panel stops after the first page (49 sets, want 259). LP-C1 fails if either old field name returns to the stand-in.
+- LP-U9 fails if the panel stops after the first page: 199 sets, want 259, or 49 without `limit`. LP-C1 fails if either old field name returns to the base fixture's sets; it does not check the rows `extraSets` makes.
+- Rerun on staging `979547a81` with 112 suites: the same three fail in part, for the same reason, and everything else passes.
 
 ## Not covered
-- A 401 or 403, or a failed page, on the panel's own read of the sets. `readAll` handles them for every table.
+- A 401 or 403, or a failed page, on the panel's own read of the sets. `readAll` reports them, and the panel acts on them. The review tried a 500, a 403 and a late answer by hand, and each came out right.
 - A real browser and a running instance.
 
 ## How to run

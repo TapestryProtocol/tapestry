@@ -1,6 +1,6 @@
 # Story 5: A set's preview counts what the set holds
 
-**Status:** In Progress. Story and tests approved by the owner 2026-12-24 ("Yes, both", to a message that asked for this and for opening the pull request, not merging it). The code was written ahead of that approval.
+**Status:** Done, except the look at staging (last criterion). Story and tests approved by the owner 2026-12-24 ("Yes, both", to a message that asked for this and for opening the pull request, not merging it). The code was written ahead of that approval.
 **Created:** 2026-12-23
 **Updated:** 2026-12-24, on staging `979547a81`, where the bug still stands
 **Type:** Bug
@@ -36,7 +36,7 @@ None. The path: under Standard strictness a bug skips Architecture when the fix 
 ## Linked artifacts
 - ADR: none (Architecture skipped, see Open questions)
 - Test plan: `engineering-team/stories/tapestry-explorer-finish/5-a-sets-preview-counts-what-it-holds.test-plan.md`
-- Review: not yet
+- Review: `engineering-team/reviews/tapestry-explorer-finish/5-a-sets-preview-counts-what-it-holds.md`
 
 ## Deviations
 - **One more fault, fixed here.** For the Set tree picture the panel read one page of the sets, 50, and looked for the set in it. On a concept with more, a later set's preview showed the failure panel, and any count would have been short. It now follows the read's cursor to the end.
