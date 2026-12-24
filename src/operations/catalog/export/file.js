@@ -29,12 +29,12 @@ const NOTHING = 'Nothing was exported.';
 /** The nodes a left-out link to is not reported: tags travel in their node, and persons and history aren't content. */
 const NOT_REPORTED = Object.freeze(['NostrEventTag', 'NostrUser', 'GraphChange']);
 
-const NOT_A_TAPESTRY = Object.freeze({ code: 'not-a-tapestry', status: 400, when: "A graph that names a node which isn't a Tapestry: the class thread of this instance's tapestry concept doesn't reach it, and its stored JSON holds no tapestry and graph objects" });
+const NOT_A_TAPESTRY = Object.freeze({ code: 'not-a-tapestry', status: 400, when: "A graph that names a node which isn't a Tapestry: the class thread of this instance's tapestry concept doesn't reach it, it carries no z tag naming it, and its stored JSON holds no tapestry and graph objects" });
 const OFFLOADED_VALUE = Object.freeze({ code: 'offloaded-value', status: 409, when: 'A node in scope keeps a value in the local value store (an lmdb: pointer), which the file can\'t carry; the refusal names each such node' });
 const TOO_BIG = Object.freeze({ code: 'too-big', status: 413, when: `The tapestry brings more than ${MAX_NODES} nodes` });
 const NO_ASSISTANT_KEY = Object.freeze({ code: 'no-assistant-key', status: 409, when: "This instance has no assistant pubkey, so there is no key to replace with the placeholder" });
 
-const REPORTS = Object.freeze(['left-out-link', 'left-out-property', 'left-out-label', 'other-author', 'encoded-key', 'unresolved-key-link', 'no-address', 'not-found', 'graph-not-followed']);
+const REPORTS = Object.freeze(['left-out-link', 'left-out-property', 'left-out-label', 'left-out-installed-firmware', 'other-author', 'encoded-key', 'unresolved-key-link', 'no-address', 'not-found', 'graph-not-followed']);
 const quote = (x) => { const s = JSON.stringify(String(x)); return s.length > 80 ? `${s.slice(0, 77)}…"` : s; };
 const chunks = (list, n) => { const out = []; for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; };
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -100,22 +100,9 @@ async function refOf(read, input, ref) {
   return key;
 }
 
-/** Whether the node is a Tapestry: the tapestry concept's class thread reaches it, or its JSON holds tapestry and graph. */
+/** Whether the node is a Tapestry, via the shared rule in export/_scope.js (without reading LMDB). */
 async function isTapestry(read, key) {
-  const Sc = require('./_scope');
-  const R = Sc.rel();
-  const header = require('../../../lib/installedFirmware').conceptAddress('tapestry');
-  if (header) {
-    const rows = await read(
-      `MATCH (h:TapestryNode {uuid: $header})-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..${CLASS_LEVELS}]->(s)-[:${R.TERM}]->(n:TapestryNode {tapestryKey: $key})
-       RETURN n.tapestryKey AS key LIMIT 1`,
-      { header, key },
-    );
-    if (rows.length) return true;
-  }
-  const rows = await read("MATCH (n:TapestryNode {tapestryKey: $key})-[:HAS_TAG]->(t {type: 'json'}) RETURN t.value AS value LIMIT 1", { key });
-  const json = parsed(rows[0] && rows[0].value);
-  return !!(json && isObject(json.tapestry) && isObject(json.graph));
+  return require('./_scope').isTapestry(read, key, { resolveLmdb: false });
 }
 
 function parsed(text) {
@@ -176,11 +163,23 @@ async function documentOf(read, { D, key, ta }) {
   const facts = await Sc.factsOf(read, all);
   const reports = [];
   const named = (k) => { const f = facts.get(k); return f ? f.name : null; };
+  const recordAddr = require('../../../lib/installedFirmware').listAddress();
   const scoped = all.filter((k) => Sc.canBeLetter(facts.get(k))).sort();
   const keys = [];
   for (const k of scoped) {
-    if (facts.get(k).uuid) keys.push(k);
-    else reports.push({ report: 'no-address', node: k, name: named(k), words: `The node ${named(k) ? `"${named(k)}" (${k})` : k} has no address, so the file, which names each node by its address, leaves it out.` });
+    const addr = facts.get(k).uuid;
+    if (!addr) {
+      reports.push({ report: 'no-address', node: k, name: named(k), words: `The node ${named(k) ? `"${named(k)}" (${k})` : k} has no address, so the file, which names each node by its address, leaves it out.` });
+    } else if (recordAddr && addr === recordAddr) {
+      reports.push({
+        report: 'left-out-installed-firmware',
+        node: addr,
+        name: named(k),
+        words: `This node is this instance's installed-firmware record (${addr}), which belongs only to this instance, so the file leaves it out.`,
+      });
+    } else {
+      keys.push(k);
+    }
   }
   if (keys.length > D.MAX_NODES) {
     throw refusal(TOO_BIG.code, `This tapestry brings ${keys.length} nodes, more than the ${D.MAX_NODES} one file holds. Export a smaller tapestry. ${NOTHING}`, { input: 'graph' });
@@ -233,12 +232,12 @@ async function documentOf(read, { D, key, ta }) {
       const built = F.relRecord({ type: r.type, from: addressOfKey.get(r.key), to: addressOfKey.get(r.other), props: r.props || [] });
       relationships.push(linked(r.key, built.record));
       for (const p of built.tooLarge) reports.push({ report: 'left-out-property', ...about(r.key), property: p, relationship: r.type, other: r.otherUuid || r.other, words: `The property ${p} of this node's ${r.type} link holds a whole number too large for a JSON number to hold exactly, so the file leaves it out.` });
-    } else if (!(r.otherLabels || []).some((l) => NOT_REPORTED.includes(l))) {
+    } else if (!(r.otherLabels || []).some((l) => NOT_REPORTED.includes(l)) && !(recordAddr && r.otherUuid === recordAddr)) {
       reports.push(leftOut(about(r.key), 'out', r));
     }
   }
   for (const r of await readAll(read, IN, keys)) {
-    if (!inFile.has(r.other) && !(r.otherLabels || []).some((l) => NOT_REPORTED.includes(l))) reports.push(leftOut(about(r.key), 'in', r));
+    if (!inFile.has(r.other) && !(r.otherLabels || []).some((l) => NOT_REPORTED.includes(l)) && !(recordAddr && r.otherUuid === recordAddr)) reports.push(leftOut(about(r.key), 'in', r));
   }
 
   // The links whose key names no node of the file, reported and left as they were.

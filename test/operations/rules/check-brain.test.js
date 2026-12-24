@@ -1301,6 +1301,36 @@ test('CB32: R1 counts what it doesn\'t judge, by kind, once a check; tags and ch
   assert(none.length === 0, `a tag and a change entry handed to violations give nothing; got ${show(none)}`);
 });
 
+test('CB32b: R1 judges undated NostrEvent nodes holding a name, content text, or a HAS_TAG tag (both Cypher scan and JS violations)', async () => {
+  const t = kernel();
+  const drop = (n, ...ps) => { for (const p of ps) delete n.props[p]; return n; };
+  const bare = drop(t.add(['NostrEvent', 'TapestryNode'], { uuid: `39998:${TA}:cb32b-bare` }), 'created_at');
+  const withName = drop(t.add(['NostrEvent', 'TapestryNode'], { uuid: `39998:${TA}:cb32b-name`, name: 'Has Name' }), 'created_at');
+  const withContent = drop(t.add(['NostrEvent', 'TapestryNode'], { uuid: `39998:${TA}:cb32b-content`, content: 'Has body text' }), 'created_at');
+  const withTag = drop(t.add(['NostrEvent', 'TapestryNode'], { uuid: `39998:${TA}:cb32b-tag` }), 'created_at');
+  const tagNode = t.add(['NostrEventTag', 'TapestryNode'], { type: 'note', value: 'hi' });
+  t.link(withTag, 'HAS_TAG', tagNode);
+
+  // 1. Whole-graph rules check-brain (Cypher scan + countLeftOut): the 3 live undated nodes are reported no-concept; only `bare` counts as placeholder.
+  const d = ok(await call(t.s, { scope: 'graph', rules: 'r1' }), 'undated live NostrEvent nodes');
+  assert(show(d.notJudged) === show([{ rule: 'r1', why: 'placeholder', count: 1 }]), `only the bare undated node counts as placeholder; got ${show(d.notJudged)}`);
+  const foundKeys = new Set(r1Of(d).filter((v) => v.code === 'no-concept').map((v) => v.subject.key));
+  for (const [label, node] of [['name', withName], ['content', withContent], ['tag', withTag]]) {
+    assert(foundKeys.has(node.props.tapestryKey), `Cypher scan reports undated NostrEvent with ${label} as no-concept; got ${show([...foundKeys])}`);
+  }
+  assert(!foundKeys.has(bare.props.tapestryKey), 'bare undated NostrEvent is not reported no-concept');
+
+  // 2. Direct R1.violations (JS leftOutOf half): agrees on all 4 nodes.
+  const R1 = B().RULES.find((r) => r.name === 'r1').rule;
+  const read = readerOf(t.s);
+  const bareOut = await R1.violations([{ node: bare.props.tapestryKey }], read);
+  assert(show(bareOut.map((x) => [x.unjudged, x.code])) === show([[true, 'placeholder']]), `JS violations leaves bare placeholder unjudged; got ${show(bareOut)}`);
+  for (const [label, node] of [['name', withName], ['content', withContent], ['tag', withTag]]) {
+    const out = await R1.violations([{ node: node.props.tapestryKey }], read);
+    assert(show(out.map((x) => [x.unjudged === true, x.code])) === show([[false, 'no-concept']]), `JS violations reports undated NostrEvent with ${label} as no-concept; got ${show(out)}`);
+  }
+});
+
 test('CB33: R1\'s way on fits the node: a structural node, one of firmware\'s own, another author\'s node, this instance\'s own', async () => {
   const t = kernel();
   const header = loose(t, 'lost header', ['ListHeader', 'ConceptHeader', 'TapestryNode']);

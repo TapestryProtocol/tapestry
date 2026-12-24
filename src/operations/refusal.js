@@ -93,6 +93,8 @@ function clashOf(c) {
   };
   if (typeof c.conceptKey === 'string') out.conceptKey = c.conceptKey;
   if (typeof c.incomingAddress === 'string' && c.incomingAddress !== c.address) out.incomingAddress = c.incomingAddress;
+  if (c.firmware === true) out.firmware = true;
+  if (c.claim === true) out.claim = true;
   return out;
 }
 

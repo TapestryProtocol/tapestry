@@ -26,17 +26,18 @@
  *   FC9   records: docs/TAPESTRY_GRAPH_FILE.md, docs/GRAPH_OPERATIONS_CATALOG.md and ADR firmware-from-file/0002
  *         Amendment 2 document held-by-another-tapestry, full clash shape (reason, incomingAddress, existingTapestry),
  *         unchanged-node pass-through, hand-made concept protection, exemptions, and remaining boundaries
- *   FC10  unchanged nodes never clash (layered tapestries and shared identical concepts, all four install-order rows
- *         pass 200 with 0 changed in dry run and real; a layered file that alters its base — node content, removed
- *         link, changed link, or an added link between two nodes of another tapestry — is refused 409, while a link
- *         from the layer's own node to a base node stays allowed)
+ *   FC10  unchanged layered tapestries pass 200 (rows 1, 3, 4); row 2 (a separate tapestry listing an already-owned
+ *         concept without importing its tapestry) is refused 409 as a claim while the base's next version is taken; a
+ *         layered file that alters its base — node content, removed link, changed link, or an added link between two
+ *         nodes of another tapestry — is refused 409, while a link from the layer's own node to a base node stays allowed
  *   FC11  hand-made concepts belonging to no tapestry are protected (changed header or core node refused 409 naming
  *         "belongs to no tapestry" and existingTapestry: null; identical content passes 200; same concept key at a
  *         different address refused 409; dry run and real agree)
- *   FC12  bare placeholder filled in (NostrEvent with no created_at and no content) passes 200 and then stays
- *         protected against overwriting, key-clashes, and export omission (both for placeholders filled after the fix
- *         and pre-fix filled placeholders with null created_at); firmware arriving over a seeded instance (marked
- *         installed-firmware list) passes 200, while a hand-made concept on that same seeded instance is refused 409
+ *   FC12  bare placeholder filled in (NostrEvent with no created_at, no name, no text and no tags) passes 200 and then
+ *         stays protected against overwriting, key-clashes, and export omission (both for placeholders filled after the
+ *         fix and undated filled placeholders); both an ordinary file and a firmware file trying to change seeded
+ *         firmware are refused 409 ("part of the installed firmware", never "belongs to no tapestry"), and a hand-made
+ *         concept on that same seeded instance is also refused 409
  *   FC13  second clash check inside the write transaction (after tapestryLock): both a concept-key clash arriving
  *         mid-transaction and an initially unchanged node modified mid-transaction are refused 409 and rolled back
  *   FC14  re-importing or upgrading a tapestry when a second concept with the same key already exists at another
@@ -563,7 +564,7 @@ function main() {
     const layerAlphaInit = I.runB({ ...common, state: I.copy(b.state), label: 'clash-k1-alpha', requests: [post('alpha', 'owner', layered.alpha.bytes)] });
     const stateLayerAlpha = layerAlphaInit.state();
     const k1Row1 = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-r1', requests: [post('dry', 'owner', layered.layer.bytes, { dryRun: true }), post('imp', 'owner', layered.layer.bytes)] });
-    const k1Row2 = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-r2', requests: [post('dry', 'owner', layered.same.bytes, { dryRun: true }), post('imp', 'owner', layered.same.bytes)] });
+    const k1Row2 = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-r2', requests: [post('dry', 'owner', layered.same.bytes, { dryRun: true }), post('imp', 'owner', layered.same.bytes), post('base-v2', 'owner', layered.alphaV2.bytes)] });
     const k1Row3 = I.runB({ ...common, state: I.copy(b.state), label: 'clash-k1-r3', requests: [post('layer', 'owner', layered.layer.bytes), post('alpha-dry', 'owner', layered.alpha.bytes, { dryRun: true }), post('alpha', 'owner', layered.alpha.bytes)] });
     const k1Row4 = I.runB({ ...common, state: I.copy(k1Row3.state()), label: 'clash-k1-r4', requests: [post('re-dry', 'owner', layered.layer.bytes, { dryRun: true }), post('re', 'owner', layered.layer.bytes)] });
     const k1ModifiedDry = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-mod-dry', requests: [post('dry', 'owner', layered.layerAltered.bytes, { dryRun: true })] });
@@ -885,18 +886,48 @@ test('FC8: another author\'s node at the same address in two different tapestrie
   assert(I.nodeAt(after, `39998:${B}:collar`) && I.nodeAt(after, `39998:${B}:leash`), 'both tapestries\' own concepts installed');
 });
 
-test('FC9: docs, catalog and ADR 0002 Amendment 2 document full clash shape, unchanged-node pass-through, graph.imports rule, seeded firmware refusal, bare placeholder recognition, and remaining boundaries', () => {
-  const guide = fs.readFileSync(path.join(ROOT, 'docs/TAPESTRY_GRAPH_FILE.md'), 'utf8');
-  const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
-  const adr = fs.readFileSync(path.join(ROOT, 'engineering-team/decisions/firmware-from-file/0002-import-a-tapestry-file.md'), 'utf8');
+test('FC9: docs, catalog, epic, story, test plan, help texts and ADR 0002 Amendment 2 state current rules and reject stale ones', () => {
+  const readDoc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  const guide = readDoc('docs/TAPESTRY_GRAPH_FILE.md');
+  const catalog = readDoc('docs/GRAPH_OPERATIONS_CATALOG.md');
+  const epic = readDoc('engineering-team/epics/firmware-from-file.md');
+  const story = readDoc('engineering-team/stories/firmware-from-file/5-import-refuses-tapestry-clash.md');
+  const plan = readDoc('engineering-team/stories/firmware-from-file/5-import-refuses-tapestry-clash.test-plan.md');
+  const adr = readDoc('engineering-team/decisions/firmware-from-file/0002-import-a-tapestry-file.md');
   const amend2 = adr.split(/## Amendment 2\b/)[1] || '';
+
+  // Positive checks: current rules are documented across all surfaces
   assert(guide.includes(CODE) && guide.includes('reason') && guide.includes('incomingAddress'), 'docs/TAPESTRY_GRAPH_FILE.md documents held-by-another-tapestry with reason and incomingAddress');
+  assert(/not-a-tapestry/.test(guide) && /firmware-record/.test(guide) && /left-out-installed-firmware/.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents not-a-tapestry, firmware-record, and left-out-installed-firmware');
   assert(/lifecycle seed-firmware/i.test(guide) && /signed files/i.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents firmware install via lifecycle seed-firmware and signed files');
-  assert(catalog.includes(CODE) && catalog.includes('reason') && catalog.includes('incomingAddress'), 'docs/GRAPH_OPERATIONS_CATALOG.md documents held-by-another-tapestry with reason and incomingAddress');
+  assert(/tapestries/.test(guide) && /takenOverConcepts/.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents tapestries.{added,updated} and takenOverConcepts');
+  assert(/graph\.imports/.test(guide) && /lists it itself/i.test(guide) && /two concepts under one (?:concept )?key/i.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents graph.imports for inner tapestries, layer instances, and duplicate-key export');
+  assert(catalog.includes(CODE) && catalog.includes('reason') && catalog.includes('incomingAddress'), 'docs/GRAPH_OPERATIONS_CATALOG.md documents held-by-another-tapestry');
+  assert(/not-a-tapestry/.test(catalog) && /firmware-record/.test(catalog) && /left-out-installed-firmware/.test(catalog), 'docs/GRAPH_OPERATIONS_CATALOG.md documents new refusals and export report');
   assert(/Proposed/i.test(amend2) && amend2.includes(CODE) && amend2.includes('incomingAddress'), 'ADR 0002 Amendment 2 is Proposed and documents full clash shape');
-  assert(/same root address/i.test(amend2) && /no-longer-in-file|earlier upgrade/i.test(amend2) && /already shared/i.test(amend2), 'ADR 0002 Amendment 2 documents all remaining boundaries');
-  assert(/NostrEvent/i.test(amend2) && /created_at/i.test(amend2) && /graph\.imports/i.test(amend2) && /signed files/i.test(amend2),
-    'ADR 0002 Amendment 2 explains bare placeholder recognition, graph.imports rule, and signed files for firmware import');
+  assert(/same root/i.test(amend2) && /signed files/i.test(amend2) && /stopgap/i.test(amend2), 'ADR 0002 Amendment 2 names both stopgaps and what replaces them');
+  assert(/neither.*may change/i.test(amend2) || /neither file may change/i.test(amend2), 'ADR 0002 Amendment 2 states the updated shared-by-two rule');
+  assert(/NostrEvent/i.test(amend2) && /created_at/i.test(amend2) && /graph\.imports/i.test(amend2), 'ADR 0002 Amendment 2 explains bare placeholder recognition and graph.imports');
+
+  // Negative checks: old rules MUST NOT remain anywhere in docs, records, story, test plan, or help texts
+  assert(!/or a seeded firmware address/i.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md must not claim a seeded firmware exemption');
+  assert(!/or seeded firmware address/i.test(epic), 'epic must not claim a seeded firmware exemption');
+  assert(!/none of the Tapestry content labels/i.test(amend2), 'ADR 0002 Amendment 2 must not claim the old content-label placeholder rule');
+  assert(!/re-importing either finds that node in its own `selfScope` and can update it/i.test(amend2), 'ADR 0002 Amendment 2 must not claim the old shared-by-two update rule');
+  assert(!/Stopgaps:\*\* none/i.test(amend2), 'ADR 0002 Amendment 2 must name its stopgaps');
+  assert(!/can't remove|cannot remove/i.test(guide + amend2), 'docs and ADR must not say a layer cannot remove its own link to a base node');
+  assert(!/On `origin\/staging`.*answers `200` and silently overwrites/i.test(plan), 'test plan must state what import does today, not what staging did before');
+  assert(!/overwrites them/i.test(story), 'story must state what import does today, not claim it silently overwrites');
+  for (const rel of [
+    'src/operations/catalog/graph/_nodes.js',
+    'src/operations/catalog/graph/describe-node.js',
+    'src/operations/catalog/graph/update-node.js',
+    'src/operations/catalog/graph/list-nodes.js',
+    'src/operations/catalog/rules/check-brain.js',
+  ]) {
+    const src = readDoc(rel);
+    assert(!/a NostrEvent with no created_at(?! and no)/i.test(src), `${rel} help/refusal text must state full bare-placeholder rule (no name, text or tags)`);
+  }
 });
 
 test('FC10: unchanged nodes never clash (layered tapestries and identical concepts pass 200 in either order, dry run and real; altered base — node, removed/changed link, or added link between base nodes — is refused 409)', async () => {
@@ -911,11 +942,15 @@ test('FC10: unchanged nodes never clash (layered tapestries and identical concep
   assert(r1Dry.counts.nodes === 9 && r1Dry.counts.changed === 0 && r1Dry.counts.unchanged === 9, `row 1 dryRun: expected 9 new, 0 changed, 9 unchanged; got ${show(r1Dry.counts)}`);
   assert(r1Real.counts.nodes === 9 && r1Real.counts.changed === 0 && r1Real.counts.unchanged === 9, `row 1 real: expected 9 new, 0 changed, 9 unchanged; got ${show(r1Real.counts)}`);
 
-  // Row 2: Alpha is here; another tapestry arrives listing the identical concept -> 200, 0 changed, 8 unchanged
-  const r2Dry = answered(k1Row2, 'dry');
-  const r2Real = answered(k1Row2, 'imp');
-  assert(r2Dry.counts.changed === 0 && r2Dry.counts.unchanged === 8 && r2Dry.counts.nodes === 9, `row 2 dryRun: expected 9 new, 0 changed, 8 unchanged; got ${show(r2Dry.counts)}`);
-  assert(r2Real.counts.changed === 0 && r2Real.counts.unchanged === 8 && r2Real.counts.nodes === 9, `row 2 real: expected 9 new, 0 changed, 8 unchanged; got ${show(r2Real.counts)}`);
+  // Row 2: Alpha is here; another tapestry arrives claiming the identical concept without importing Alpha -> refused 409 dry & real, nothing written; Alpha V2 still taken!
+  const r2Dry = refused(k1Row2, 'dry', 409, CODE);
+  const r2Real = refused(k1Row2, 'imp', 409, CODE);
+  assert(show(r2Dry) === show(r2Real), 'row 2 claim: dryRun and real refusal match');
+  assert(r2Real.clashes.some((c) => c.address === `39998:${B}:base-item` && c.existingTapestry && c.existingTapestry.name === 'Layer Alpha'),
+    `row 2 claim names Layer Alpha; got ${show(r2Real.clashes)}`);
+  assert(/import.*instead of listing/i.test(String(r2Real.error)), `row 2 claim tells caller to import base tapestry instead; got ${show(r2Real.error)}`);
+  const r2BaseV2 = answered(k1Row2, 'base-v2');
+  assert(r2BaseV2.counts.changed >= 1, `base's next version is still taken after row 2 claim refusal; got ${show(r2BaseV2.counts)}`);
 
   // Row 3: Layer first, then Alpha -> 200, 0 new, 0 changed, 9 unchanged
   answered(k1Row3, 'layer');
@@ -1043,13 +1078,15 @@ test('FC12: bare placeholder filled in stays protected afterwards (both newly fi
   const exportedPre = D.fileOf(phPreFixExport, 'ex');
   assert(exportedPre.doc.nodes.some((n) => n.address === `39998:${P}:quantity`), 'undated filled placeholder is included in export file');
 
-  // An ordinary file attempting to change seeded firmware word is refused 409 (dry & real), writes nothing, and leaves no node held by it.
+  // An ordinary file attempting to change seeded firmware word is refused 409 (dry & real), writes nothing, and says "part of the installed firmware" (never "belongs to no tapestry").
   const ordDry = refused(ordinaryOverSeed, 'ord-dry', 409, CODE);
   const ordReal = refused(ordinaryOverSeed, 'ord-imp', 409, CODE);
   assert(show(ordDry) === show(ordReal), 'ordinary file over seeded firmware: dryRun and real refusal identical');
   const ordHit = ordReal.clashes.find((c) => c.address === `39998:${S.TA}:word`);
   assert(ordHit && ordHit.existingTapestry === null && ordHit.incomingTapestry.name === 'Ordinary Pack',
-    `ordinary file clash names seeded firmware word belonging to no tapestry; got ${show(ordReal.clashes)}`);
+    `ordinary file clash names seeded firmware word; got ${show(ordReal.clashes)}`);
+  assert(/part of the installed firmware/i.test(String(ordReal.error)) && !/belongs to no tapestry/i.test(String(ordReal.error)),
+    `ordinary firmware refusal says part of the installed firmware and not belongs to no tapestry; got ${show(ordReal.error)}`);
   assert(!I.nodeAt(ordinaryOverSeed.state(), `39999:${S.TA}:tapestry-ordinary-fw`), 'ordinary tapestry node was not written');
 
   // Firmware's own file arriving afterwards (and directly over seeded instance) is also refused 409 (dry & real) with nothing written.
@@ -1058,7 +1095,9 @@ test('FC12: bare placeholder filled in stays protected afterwards (both newly fi
   assert(show(fwAfterDry) === show(fwAfterReal), 'firmware file after ordinary refusal: dryRun and real identical');
   const fwAfterHit = fwAfterReal.clashes.find((c) => c.address === `39998:${S.TA}:word`);
   assert(fwAfterHit && fwAfterHit.existingTapestry === null,
-    `seeded firmware word stays held by no tapestry (not Ordinary Pack); got ${show(fwAfterReal.clashes)}`);
+    `seeded firmware word stays installed firmware (not Ordinary Pack); got ${show(fwAfterReal.clashes)}`);
+  assert(/part of the installed firmware/i.test(String(fwAfterReal.error)) && !/belongs to no tapestry/i.test(String(fwAfterReal.error)),
+    `firmware refusal says part of the installed firmware; got ${show(fwAfterReal.error)}`);
   assert(F.sameGraph(seededBase, ordinaryOverSeed.state()), 'neither ordinary nor firmware file altered seeded graph');
 
   const fwDry = refused(fwOverSeed, 'dry', 409, CODE);
@@ -1067,6 +1106,8 @@ test('FC12: bare placeholder filled in stays protected afterwards (both newly fi
   const fwHit = fwReal.clashes.find((c) => c.address === `39998:${S.TA}:word`);
   assert(fwHit && fwHit.existingTapestry === null && fwHit.incomingTapestry.name === 'Firmware Update',
     `firmware file clash names seeded firmware word; got ${show(fwReal.clashes)}`);
+  assert(/part of the installed firmware/i.test(String(fwReal.error)) && !/belongs to no tapestry/i.test(String(fwReal.error)),
+    `firmware direct refusal says part of the installed firmware; got ${show(fwReal.error)}`);
   assert(F.sameGraph(seededBase, fwOverSeed.state()), 'firmware over seeded refusal wrote nothing');
 
   // Hand-made concept on that same seeded instance (NOT in installed-firmware) is still protected and refused 409

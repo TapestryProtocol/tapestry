@@ -566,6 +566,6 @@ function label(e) {
 }
 
 module.exports = {
-  LEFT_OUT, REF, addressParts, classOf, prepare, targetsOf, decide, build, compare, tagKey, defaultOrder,
+  LEFT_OUT, REF, HEADER_POINTERS, addressParts, classOf, prepare, targetsOf, decide, build, compare, tagKey, defaultOrder,
   referenceReports, uncarried, nostrTypes, label,
 };

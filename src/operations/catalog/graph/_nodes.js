@@ -40,8 +40,8 @@
  * they carry (story graph-operations-first-slice #26, AC3; ADR graph-operations-first-slice/0026 Decision 4, which
  * amends ADR 0021 Decision 3):
  *   person       a NostrUser node, which stands for the person whose key it carries, not for anything an author wrote
- *   placeholder  a NostrEvent with no created_at, which the import made for an event the graph doesn't hold: every
- *                import of an event sets its created_at, and no placeholder has one
+ *   placeholder  a bare NostrEvent with no created_at, name, text or tags, which the import made for an event the graph
+ *                doesn't hold: every import of an event sets its created_at, and no bare placeholder has one
  * The import makes both, so an operation leaves them as it made them. Reads still answer `own` by the author alone.
  */
 
@@ -69,7 +69,7 @@ const RELATIONSHIP = Object.freeze({
 
 const NOT_OWN_NODE = Object.freeze({ code: 'not-own-node', status: 409, when: "A node that came from an event another author signed, or that records another author: its author isn't the instance's assistant or its owner, so it is that author's claim, which no operation changes (design D4); graph copy-node (to come) makes a copy of one's own. A person node or a placeholder is refused person-node or placeholder-node instead" });
 const PERSON_NODE = Object.freeze({ code: 'person-node', status: 409, when: "A person node (NostrUser), which stands for the person whose key it carries: the import makes one for each author whose events it reads, and the instance's Web of Trust is computed from them, so an operation leaves it as the import made it; raw delete-node (the owner's, to come) removes any node" });
-const PLACEHOLDER_NODE = Object.freeze({ code: 'placeholder-node', status: 409, when: "A placeholder the import made for an event the graph doesn't hold (a NostrEvent with no created_at): it stands for that event, so an operation leaves it as the import made it; importing the event fills it in, and raw delete-node (the owner's, to come) removes any node" });
+const PLACEHOLDER_NODE = Object.freeze({ code: 'placeholder-node', status: 409, when: "A placeholder the import made for an event the graph doesn't hold (a bare NostrEvent with no created_at, name, text or tags): it stands for that event, so an operation leaves it as the import made it; importing the event fills it in, and raw delete-node (the owner's, to come) removes any node" });
 
 /** Refuse unknown-node, naming the input, unless each of [input, tapestryKey] names a node of the graph. */
 async function requireNodes(tx, wanted) {
@@ -95,7 +95,7 @@ const text = (x) => (typeof x === 'string' && x.length > 0 ? x : null);
 /**
  * The facts of the node keyed `key`, from the node read whole ({ ...properties, _labels }, as U0 answers it, or as a
  * deletion's entry recorded it): → { key, uuid, name, author, hasLetter, labels, person, placeholder, own, record }.
- * - person: it is a NostrUser node; placeholder: it is a NostrEvent with no created_at (ADR 0026 Decision 4).
+ * - person: it is a NostrUser node; placeholder: it is a bare NostrEvent with no created_at, name, text or tags (shared export/_scope.js isBarePlaceholder).
  * - own: the read conventions' own test (reads.js's nodeOf), so a write counts a node as its own when a read does,
  *   and false for a person node or a placeholder, whatever key it carries.
  * - hasLetter: a letter is an event, and a node the import made of one has its id; a placeholder's id names an event

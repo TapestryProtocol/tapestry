@@ -75,7 +75,7 @@ const PROBLEMS = Object.freeze({
   'no-concept': "no concept but word (or graphContext) reaches it: the rule node-has-a-concept names it; a node in a concept's structure is judged the same way",
   'not-counted': "the point of view doesn't count its author; it is described all the same",
   'person-node': "a NostrUser: it stands for a person; its name and its own JSON stay as the import made them, and this instance's sections can be kept beside it",
-  'placeholder-node': "a NostrEvent with no created_at: the import made it for an event this graph doesn't hold; its name and its own JSON stay as the import made them until that event is imported, and this instance's sections can be kept beside it",
+  'placeholder-node': "a bare NostrEvent with no created_at, name, text or tags: the import made it for an event this graph doesn't hold; its name and its own JSON stay as the import made them until that event is imported, and this instance's sections can be kept beside it",
   'tag-node': 'a tag (NostrEventTag), part of a letter: the report names the node it is a tag of',
   'tangled-tree': "a property node in more than one concept's property tree, where a property node is one concept's",
   'no-letter': "the instance's own node with no event yet: provenance.letter is null, and export nostr signs its first",
@@ -206,7 +206,7 @@ module.exports = {
             labelsMore: { type: 'boolean', description: 'Whether it has more labels than are listed' },
             hasLetter: { type: 'boolean', description: 'Whether it holds a signed event: an id, and it is no placeholder' },
             person: { type: 'boolean', description: 'Whether it is a NostrUser, which stands for a person' },
-            placeholder: { type: 'boolean', description: "Whether it is a NostrEvent with no created_at, made for an event this graph doesn't hold" },
+            placeholder: { type: 'boolean', description: "Whether it is a bare NostrEvent with no created_at, name, text or tags, made for an event this graph doesn't hold" },
             firmware: { type: 'boolean', description: "Whether it is one of firmware's own nodes, which a firmware reinstall rebuilds from its definition: a node the installed-firmware list names: a firmware concept's header, a node at an address firmware's install definition lists, or a node firmware installed for a link between its sets" },
             counts: { type: 'boolean', description: 'Whether the point of view counts it: its author is none, the instance\'s own, or scored above the cutoff' },
           },
@@ -458,7 +458,7 @@ async function describe(read, key, pov, D) {
   }
   if (!counts) report('not-counted', `${label}'s author, ${facts.author}, isn't counted from the ${pov.name === 'owner' ? "owner's" : pov.name} point of view: the web of trust scores it at or below the cutoff, or not at all. It is described all the same; reads from this point of view leave it out.`);
   if (facts.person) report('person-node', `${label} is a NostrUser: it stands for a person, as the web of trust reads one. Its name and its own JSON stay as the import made them; this instance's sections can be kept beside it (graph add-to-concept, graph update-node).`);
-  if (facts.placeholder) report('placeholder-node', `${label} is a placeholder: a NostrEvent with no created_at, which the import made for an event this graph doesn't hold. Its name and its own JSON stay as the import made them until that event is imported, which fills it in; this instance's sections can be kept beside it (graph add-to-concept, graph update-node).`);
+  if (facts.placeholder) report('placeholder-node', `${label} is a placeholder: a bare NostrEvent with no created_at, name, text or tags, which the import made for an event this graph doesn't hold. Its name and its own JSON stay as the import made them until that event is imported, which fills it in; this instance's sections can be kept beside it (graph add-to-concept, graph update-node).`);
   if (facts.own && !facts.hasLetter && !facts.person && !facts.placeholder && !tag) report('no-letter', `${label} is the instance's own and holds no event yet: provenance.letter is null. export nostr signs its first letter.`);
 
   return {

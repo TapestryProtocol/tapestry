@@ -134,6 +134,21 @@ function validate(doc) {
     }
     if (n.dParent !== undefined && (typeof n.dParent !== 'string' || !ADDRESS.test(n.dParent))) say(`${who}: its dParent, ${quote(n.dParent)}, isn't an address`);
   });
+  // Two concept headers in the same file with the same concept key contradict concept-slug-unique.
+  const conceptHeadersByKey = new Map();
+  for (const n of doc.nodes) {
+    if (!isObject(n) || typeof n.address !== 'string') continue;
+    const ck = conceptKeyOfNode(n);
+    if (!ck) continue;
+    if (!conceptHeadersByKey.has(ck)) conceptHeadersByKey.set(ck, []);
+    conceptHeadersByKey.get(ck).push(n.address);
+  }
+  for (const [ck, addrs] of conceptHeadersByKey) {
+    const uniqueAddrs = [...new Set(addrs)].sort();
+    if (uniqueAddrs.length > 1) {
+      say(`Two or more concept headers in this file share the concept key ${quote(ck)}: ${uniqueAddrs.join(', ')}`);
+    }
+  }
   // A cycle among the parents.
   const inCycle = new Set();
   for (const start of byAddress.keys()) {
@@ -287,7 +302,7 @@ function differences(n, here) {
  *   dropped        [{ address, key, name }] the nodes the tapestry here brings that the file doesn't hold
  *   fileAddressOf  Map(address here → the node's address as the file writes it)
  */
-function plan(doc, { ta, existing, records = new Map(), rels: relsHere = [], present = new Set(), dropped = [], fileAddressOf = new Map() }) {
+function plan(doc, { ta, existing, records = new Map(), rels: relsHere = [], present = new Set(), dropped = [], fileAddressOf = new Map(), fileOwnNodes = null }) {
   const reused = [];
   const toCreate = [];
   const toChange = [];
@@ -335,13 +350,17 @@ function plan(doc, { ta, existing, records = new Map(), rels: relsHere = [], pre
     else if (r.report === 'left-out-link') {
       const link = { ...at, direction: r.direction === 'in' ? 'in' : 'out', type: r.type, other: r.other, otherName: r.otherName || null };
       const otherHere = typeof r.other === 'string' && ADDRESS.test(r.other) ? existing.get(r.other) : null;
-      const why = typeof r.other !== 'string' || !ADDRESS.test(r.other)
+      let why = typeof r.other !== 'string' || !ADDRESS.test(r.other)
         ? 'its other end is named by a key of the exporting instance, not an address'
         : !otherHere || made.has(r.other) ? 'this instance holds no node at its other end'
           : typeof otherHere.key !== 'string' ? 'the node at its other end here has no tapestryKey (lifecycle migrate gives it one)' : null;
-      const ok = !why && typeof r.type === 'string' && TYPE.test(r.type) && r.type !== 'HAS_TAG';
+      const validType = typeof r.type === 'string' && TYPE.test(r.type) && r.type !== 'HAS_TAG';
       const [from, to] = link.direction === 'in' ? [r.other, r.node] : [r.node, r.other];
-      if (ok && present.has(relId(from, r.type, to))) continue; // here already: nothing to restore
+      if (!why && validType && present.has(relId(from, r.type, to))) continue; // here already: nothing to restore
+      if (!why && fileOwnNodes && !fileOwnNodes.has(r.node) && !fileOwnNodes.has(r.other)) {
+        why = 'both ends belong to something else here';
+      }
+      const ok = !why && validType;
       if (ok) {
         restores.push({ ...link, otherKey: otherHere.key });
         reports.push({ report: 'link-restored', ...link, words: `The link the file left out, ${describe(link)}, is restored: this instance holds its other end.` });
@@ -446,17 +465,14 @@ function findClashes(doc, {
   ta,
   existing,
   wouldChange = new Set(),
-  selfScope = new Set(),
-  otherTapestries = [],
-  scopeByTapestry = new Map(),
+  ownedByRoot = new Set(),
+  firmwareNodes = new Set(),
+  rivalHoldersOf = () => [],
+  claims = [],
   existingConcepts = [],
 }) {
   const rootNode = doc.nodes.find((n) => n.address === doc.root);
   const incomingTapestry = { address: doc.root, name: rootNode ? nameOf(rootNode) : null };
-  const holdersOf = (address) => topLevelHolders(
-    otherTapestries.filter((t) => { const sc = scopeByTapestry.get(t.address); return sc && sc.has(address); }),
-    scopeByTapestry,
-  );
   const conceptByAddr = new Map();
   const conceptsByKey = new Map();
   for (const c of existingConcepts) {
@@ -465,6 +481,11 @@ function findClashes(doc, {
       if (!conceptsByKey.has(c.oKey)) conceptsByKey.set(c.oKey, []);
       conceptsByKey.get(c.oKey).push(c);
     }
+  }
+  const claimByKey = new Map();
+  for (const cl of claims) {
+    const k = `${cl.address}\u0000${cl.holder.address}`;
+    if (!claimByKey.has(k)) claimByKey.set(k, cl);
   }
 
   const clashes = [];
@@ -480,54 +501,55 @@ function findClashes(doc, {
   for (const n of doc.nodes) {
     if (authorOf(n.address) !== ta) continue;
     const held = existing.get(n.address);
-    if (held && wouldChange.has(n.address) && !selfScope.has(n.address) && !held.placeholder) {
-      const holders = holdersOf(n.address);
+    if (held && wouldChange.has(n.address) && !ownedByRoot.has(n.address) && !held.placeholder) {
       const ec = conceptByAddr.get(n.address);
       const ck = (ec && ec.oKey) || conceptKeyOfNode(n);
-      if (holders.length) {
-        for (const t of holders) {
-          push({
-            address: n.address,
-            key: held.key || null,
-            name: held.name || nameOf(n) || null,
-            ...(ck ? { conceptKey: ck } : {}),
-            reason: 'address',
-            existingTapestry: { address: t.address, key: t.key, name: t.name },
-            incomingTapestry,
-          });
-        }
-      } else {
+      if (firmwareNodes.has(n.address)) {
         push({
           address: n.address,
           key: held.key || null,
           name: held.name || nameOf(n) || null,
           ...(ck ? { conceptKey: ck } : {}),
           reason: 'address',
+          firmware: true,
           existingTapestry: null,
           incomingTapestry,
         });
+      } else {
+        const holders = rivalHoldersOf(n.address);
+        if (holders.length) {
+          for (const t of holders) {
+            const cl = claimByKey.get(`${n.address}\u0000${t.address}`);
+            push({
+              address: n.address,
+              key: held.key || null,
+              name: held.name || nameOf(n) || null,
+              ...(ck ? { conceptKey: ck } : {}),
+              reason: 'address',
+              ...(cl ? { claim: true } : {}),
+              existingTapestry: { address: t.address, key: t.key, name: t.name },
+              incomingTapestry,
+            });
+          }
+        } else {
+          push({
+            address: n.address,
+            key: held.key || null,
+            name: held.name || nameOf(n) || null,
+            ...(ck ? { conceptKey: ck } : {}),
+            reason: 'address',
+            existingTapestry: null,
+            incomingTapestry,
+          });
+        }
       }
     }
     if (isConceptHeader(n)) {
       const ck = conceptKeyOfNode(n);
       if (!shouldCheckConceptKey(n, existing, conceptByAddr, ck)) continue;
       for (const ec of conceptsByKey.get(ck) || []) {
-        if (!ec.uuid || ec.uuid === n.address || selfScope.has(ec.uuid)) continue;
-        const holders = holdersOf(ec.uuid);
-        if (holders.length) {
-          for (const t of holders) {
-            push({
-              address: ec.uuid,
-              incomingAddress: n.address,
-              key: ec.key || null,
-              name: (ec.names && ec.names.singular) || ec.name || nameOf(n) || null,
-              conceptKey: ck,
-              reason: 'concept-key',
-              existingTapestry: { address: t.address, key: t.key, name: t.name },
-              incomingTapestry,
-            });
-          }
-        } else {
+        if (!ec.uuid || ec.uuid === n.address || ownedByRoot.has(ec.uuid)) continue;
+        if (firmwareNodes.has(ec.uuid)) {
           push({
             address: ec.uuid,
             incomingAddress: n.address,
@@ -535,12 +557,53 @@ function findClashes(doc, {
             name: (ec.names && ec.names.singular) || ec.name || nameOf(n) || null,
             conceptKey: ck,
             reason: 'concept-key',
+            firmware: true,
             existingTapestry: null,
             incomingTapestry,
           });
+        } else {
+          const holders = rivalHoldersOf(ec.uuid);
+          if (holders.length) {
+            for (const t of holders) {
+              push({
+                address: ec.uuid,
+                incomingAddress: n.address,
+                key: ec.key || null,
+                name: (ec.names && ec.names.singular) || ec.name || nameOf(n) || null,
+                conceptKey: ck,
+                reason: 'concept-key',
+                existingTapestry: { address: t.address, key: t.key, name: t.name },
+                incomingTapestry,
+              });
+            }
+          } else {
+            push({
+              address: ec.uuid,
+              incomingAddress: n.address,
+              key: ec.key || null,
+              name: (ec.names && ec.names.singular) || ec.name || nameOf(n) || null,
+              conceptKey: ck,
+              reason: 'concept-key',
+              existingTapestry: null,
+              incomingTapestry,
+            });
+          }
         }
       }
     }
+  }
+
+  for (const cl of claims) {
+    push({
+      address: cl.address,
+      key: cl.key || null,
+      name: cl.name || null,
+      ...(cl.conceptKey ? { conceptKey: cl.conceptKey } : {}),
+      reason: 'address',
+      claim: true,
+      existingTapestry: { address: cl.holder.address, key: cl.holder.key, name: cl.holder.name },
+      incomingTapestry: cl.tapestry || incomingTapestry,
+    });
   }
 
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -558,23 +621,35 @@ function heldByAnotherTapestry(clashes) {
     const parts = [`key ${c.key || 'unknown'}`];
     if (c.name) parts.push(`"${c.name}"`);
     if (c.conceptKey) parts.push(`concept key ${c.conceptKey}`);
-    const holder = c.existingTapestry ? `held by ${tapLabel(c.existingTapestry)}` : 'belongs to no tapestry';
+    const holder = c.firmware
+      ? 'part of the installed firmware'
+      : c.existingTapestry
+        ? `held by ${tapLabel(c.existingTapestry)}`
+        : 'belongs to no tapestry';
+    const claimAdvice = c.claim && c.existingTapestry
+      ? `; import ${tapLabel(c.existingTapestry)} instead of listing its concept`
+      : '';
     const where = c.reason === 'concept-key'
       ? `${holder}; arriving at ${c.incomingAddress} in ${tapLabel(c.incomingTapestry)}`
-      : `${holder}; arriving in ${tapLabel(c.incomingTapestry)}`;
+      : `${holder}; arriving in ${tapLabel(c.incomingTapestry)}${claimAdvice}`;
     return `${c.address} (${parts.join(', ')}, ${where})`;
   };
-  const allStandalone = clashes.every((c) => !c.existingTapestry);
+  const allFirmware = clashes.every((c) => c.firmware === true);
+  const allStandalone = clashes.every((c) => !c.existingTapestry && !c.firmware);
   const allOtherTap = clashes.every((c) => !!c.existingTapestry);
-  const head = allOtherTap
+  const head = allFirmware
     ? (clashes.length === 1
-      ? 'An own node of this file clashes with another tapestry already here'
-      : `${clashes.length} own nodes of this file clash with another tapestry already here`)
-    : allStandalone
+      ? 'An own node of this file would change a node that is part of the installed firmware'
+      : `${clashes.length} own nodes of this file would change nodes that are part of the installed firmware`)
+    : allOtherTap
       ? (clashes.length === 1
-        ? 'An own node of this file clashes with an existing own node here (belongs to no tapestry)'
-        : `${clashes.length} own nodes of this file clash with existing own nodes here (belonging to no tapestry)`)
-      : `${clashes.length} own nodes of this file clash with existing own nodes already here`;
+        ? 'An own node of this file clashes with another tapestry already here'
+        : `${clashes.length} own nodes of this file clash with another tapestry already here`)
+      : allStandalone
+        ? (clashes.length === 1
+          ? 'An own node of this file clashes with an existing own node here (belongs to no tapestry)'
+          : `${clashes.length} own nodes of this file clash with existing own nodes here (belonging to no tapestry)`)
+        : `${clashes.length} own nodes of this file clash with existing own nodes already here`;
   return refusal('held-by-another-tapestry', `${head}: ${clashes.map(format).join('; ')}. ${NOTHING}`, { clashes });
 }
 
@@ -661,11 +736,13 @@ function rebuildList(p, keyOf, { made = [], changed = [] } = {}) {
 }
 
 /** The answer (Decision 8). A real import's also says whose stored Tapestry JSON it rebuilt (ADR firmware-from-file/0003 Decision 4). */
-function answerOf(doc, p, { dryRun, keyOf, change, landed, cacheOutOfDate, cacheRebuilt, cacheNotRebuilt }) {
+function answerOf(doc, p, { dryRun, keyOf, tapestries, takenOverConcepts, change, landed, cacheOutOfDate, cacheRebuilt, cacheNotRebuilt }) {
   const root = doc.nodes.find((n) => n.address === doc.root);
   const out = {
     dryRun,
     root: { address: doc.root, key: keyOf.get(doc.root) || null, name: root ? nameOf(root) : null },
+    tapestries: tapestries || { added: [], updated: [] },
+    takenOverConcepts: takenOverConcepts || [],
     counts: {
       nodes: p.toCreate.length,
       changed: p.toChange.length,
@@ -690,6 +767,6 @@ function answerOf(doc, p, { dryRun, keyOf, change, landed, cacheOutOfDate, cache
 module.exports = {
   NOTHING, ADDRESS, DERIVED, MAX_PROBLEMS,
   parseFile, validate, badRecord, substitutePubkey, recomputeAddresses, rewriteAddresses, rewriterOf, mintKeys, substituteKeys,
-  plan, recordHere, differences, alreadyHere, conceptKeyOfNode, shouldCheckConceptKey, topLevelHolders, findClashes, heldByAnotherTapestry,
+  plan, recordHere, differences, alreadyHere, nameOf, isConceptHeader, conceptKeyOfNode, shouldCheckConceptKey, topLevelHolders, findClashes, heldByAnotherTapestry,
   tagRows, nodeGroups, updateGroups, relGroups, rebuildList, answerOf, tally, relId, sortKeys: X.sortKeys,
 };

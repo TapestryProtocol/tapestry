@@ -159,10 +159,19 @@ async function readTapestryMembers(read, tapestryKey, pov) {
   const tapRows = await read(
     `MATCH (n:TapestryNode {tapestryKey: $key})
      WHERE NOT n:GraphChange AND NOT n:NostrEventTag
-     RETURN ${R.nodeColumns('n')}, labels(n) AS labels, n.created_at AS created_at`,
+     RETURN ${R.nodeColumns('n')}, labels(n) AS labels, n.created_at AS created_at,
+            n.name AS rawName, n.tapestryValue AS tapestryValue, n.content AS content,
+            COUNT { MATCH (n)-[:HAS_TAG]->(:NostrEventTag) } AS tagCount`,
     { key: tapestryKey },
   );
-  if (!tapRows.length || isPlaceholderRow(tapRows[0])) {
+  if (!tapRows.length || isPlaceholderRow({
+    labels: tapRows[0].labels,
+    created_at: tapRows[0].created_at,
+    name: tapRows[0].rawName,
+    tapestryValue: tapRows[0].tapestryValue,
+    content: tapRows[0].content,
+    tagCount: tapRows[0].tagCount,
+  })) {
     throw refusal(UNKNOWN_TAPESTRY.code, `No node of this graph has the tapestryKey ${tapestryKey}, which tapestry names.`, { input: 'tapestry' });
   }
   const tapRow = tapRows[0];

@@ -351,4 +351,5 @@ module.exports = {
       results: page,
     };
   },
+  _readers: { nodesStatement, isPlaceholderRow },
 };
