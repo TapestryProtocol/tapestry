@@ -28,6 +28,7 @@ const { getOwnerAssistantPubkey } = require('../../utils/assistantKeys');
 const { isOwner } = require('../../middleware/auth');
 const { loadTAKey, signAndFinalize, publishToStrfry, importEventDirect } = require('../normalize/helpers');
 const { stripSentinel } = require('../../lib/bValueForms');
+const { firstD } = require('../list-headers/myAssistantDisposition');
 const firmwareLock = require('../../lib/routeFirmwareLock');
 
 const HANDLE_RE = /^(\d+):([0-9a-f]{64}):(.+)$/;
@@ -77,14 +78,17 @@ async function handleConceptSelfDeclare(req, res) {
       });
     }
 
+    const selfCoord = `${kind}:${taPubkey}:${dTag}`;
+    if (await firmwareLock.refuseSharingWrite(res, selfCoord, null, { pubkey: taPubkey })) return;
+
     const events = await strfryScan({ kinds: [kind], authors: [taPubkey], '#d': [dTag] });
-    const header = events.reduce((a, b) => (!a || b.created_at > a.created_at ? b : a), null);
+    const exact = events.filter((ev) => ev && ev.pubkey === taPubkey && ev.kind === kind && firstD(ev) === dTag);
+    const header = exact.reduce((a, b) => (!a || b.created_at > a.created_at ? b : a), null);
     if (!header) {
       return res.status(404).json({ success: false, error: `No local header event found for ${handle}` });
     }
 
-    const selfCoord = `${kind}:${taPubkey}:${dTag}`;
-    if (await firmwareLock.refuseInstalledRecordWrite(res, selfCoord, { kind, tags: header.tags }, { pubkey: taPubkey })) return;
+    if (await firmwareLock.refuseSharingWrite(res, selfCoord, { kind, tags: header.tags }, { pubkey: taPubkey })) return;
 
     const alreadyDeclared = (header.tags || []).some(
       (t) => t[0] === 'b' && t[1] === selfCoord,

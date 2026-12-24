@@ -9,7 +9,8 @@
  *   writeLockRefusal(namedAddress, event, opts)  refusal object or null across named + landing addresses
  *   refuseLockedNode(res, address, opts)         writes 409 if locked; returns true if refused
  *   refuseLockedWrite(res, namedAddress, ev, o)  writes 409 if named or landing address locked
- *   refuseInstalledRecordWrite(res, named, ev,o) installed-firmware record lock only (sharing exception)
+ *   refuseInstalledRecordWrite(res, named, ev,o) installed-firmware record lock only
+ *   refuseSharingWrite(res, named, ev, o)        record lock always; non-header nodes follow safety switch
  */
 
 const reader = require('./installedFirmware');
@@ -88,10 +89,41 @@ async function refuseInstalledRecordWrite(res, namedAddress, event = null, opts 
   return false;
 }
 
+/**
+ * Sharing-route lock: core concept headers (kind `KERNEL.headerKind`) stay an exception to the
+ * firmware safety switch because sharing only adds or updates a pointer tag. The installed-firmware
+ * record stays refused with safety on or off, and any non-header address (elements, schemas, sets)
+ * follows `routeNodeLockRefusal`. Loads the reader only when an address is the record or non-header.
+ */
+async function refuseSharingWrite(res, namedAddress, event = null, opts = {}) {
+  const { installedRecordRefusal, routeNodeLockRefusal } = require('../operations/catalog/graph/_firmwareSafety');
+  const { pubkey = null, ...rest } = opts || {};
+  const addresses = [];
+  if (typeof namedAddress === 'string' && namedAddress) addresses.push(namedAddress);
+  const landing = event ? eventLandingAddress(event, pubkey) : null;
+  if (landing && !addresses.includes(landing)) addresses.push(landing);
+  const recAddr = reader.listAddress();
+  const headerPrefix = `${reader.KERNEL.headerKind}:`;
+  const needsCheck = addresses.some((addr) => addr === recAddr || !addr.startsWith(headerPrefix));
+  if (!needsCheck) return false;
+  await firmware.load();
+  for (const addr of addresses) {
+    const err = addr === recAddr
+      ? installedRecordRefusal(addr, { onCode: 'firmware-node', input: null })
+      : (!addr.startsWith(headerPrefix) ? routeNodeLockRefusal(addr, rest) : null);
+    if (err) {
+      res.status(409).json({ success: false, code: err.code, error: err.message });
+      return true;
+    }
+  }
+  return false;
+}
+
 module.exports = {
   eventLandingAddress,
   writeLockRefusal,
   refuseLockedNode,
   refuseLockedWrite,
   refuseInstalledRecordWrite,
+  refuseSharingWrite,
 };

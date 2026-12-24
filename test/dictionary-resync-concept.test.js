@@ -301,6 +301,8 @@ test('E12: core firmware headers follow the firmware safety switch, ordinary hea
     const nt = require(path.join(ROOT, 'node_modules/nostr-tools'));
     const TA_PRIV = '33'.repeat(32);
     const TA_PUB = nt.getPublicKey(Uint8Array.from(Buffer.from(TA_PRIV, 'hex')));
+    const OTHER_PRIV = '44'.repeat(32);
+    const OTHER_PUB = nt.getPublicKey(Uint8Array.from(Buffer.from(OTHER_PRIV, 'hex')));
     const SHARER = 'e'.repeat(64);
     const E = require(path.join(ROOT, 'test/helpers/cypherEngine'));
     const state = { nodes: [], rels: [] };
@@ -319,10 +321,12 @@ test('E12: core firmware headers follow the firmware safety switch, ordinary hea
     const wordAddr = '39998:' + TA_PUB + ':word';
     const noteAddr = '39998:' + TA_PUB + ':note';
     const recordAddr = '39999:' + TA_PUB + ':installed-firmware';
-    addNode(['ListItem', 'TapestryNode'], { uuid: recordAddr, kind: 39999, pubkey: TA_PUB, name: 'graph: installed firmware', created_at: 1700000001, installed: JSON.stringify({ version: '1.0.0' }) }, [
-      ['d', 'installed-firmware'],
-      ['json', JSON.stringify({ word: { slug: 'graph--installed-firmware', name: 'graph: installed firmware' }, installedFirmware: { version: '1.0.0', at: '2026-12-23T00:00:00.000Z', references: [] }, graph: { graphType: 'graph', nodes: [{ slug: wordAddr }], relationships: [] } })],
-    ]);
+    if (!mode.unlisted) {
+      addNode(['ListItem', 'TapestryNode'], { uuid: recordAddr, kind: 39999, pubkey: TA_PUB, name: 'graph: installed firmware', created_at: 1700000001, installed: JSON.stringify({ version: '1.0.0' }) }, [
+        ['d', 'installed-firmware'],
+        ['json', JSON.stringify({ word: { slug: 'graph--installed-firmware', name: 'graph: installed firmware' }, installedFirmware: { version: '1.0.0', at: '2026-12-23T00:00:00.000Z', references: [] }, graph: { graphType: 'graph', nodes: [{ slug: wordAddr }], relationships: [] } })],
+      ]);
+    }
     addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: wordAddr, kind: 39998, pubkey: TA_PUB, name: 'word', created_at: 1700000002 }, [
       ['d', 'word'], ['names', 'word', 'words'],
     ]);
@@ -345,11 +349,13 @@ test('E12: core firmware headers follow the firmware safety switch, ordinary hea
     fs.writeFileSync(process.env.TAPESTRY_SETTINGS_PATH, JSON.stringify({ firmwareSafety: { on: mode.safetyOn } }));
     const resyncMod = require(path.join(ROOT, 'src/api/adoption/resyncConcept'));
     const editMod = require(path.join(ROOT, 'src/api/adoption/editConcept'));
+    const callerPub = mode.nonOwner ? OTHER_PUB : TA_PUB;
+    const callerPriv = mode.nonOwner ? OTHER_PRIV : TA_PRIV;
     const dTag = mode.target === 'word' ? 'word' : 'note';
-    const coord = '39998:' + TA_PUB + ':' + dTag;
+    const coord = '39998:' + callerPub + ':' + dTag;
     const sharedAddr = '39998:' + SHARER + ':' + dTag;
     const localEv = {
-      id: '1'.repeat(64), kind: 39998, pubkey: TA_PUB, created_at: 1700000000, content: '', sig: 'e'.repeat(128),
+      id: '1'.repeat(64), kind: 39998, pubkey: callerPub, created_at: 1700000000, content: '', sig: 'e'.repeat(128),
       tags: [['d', dTag], ['names', dTag, dTag + 's'], ['description', 'Old.'], ['b', sharedAddr, 'pointer']],
     };
     const sourceEv = {
@@ -358,12 +364,12 @@ test('E12: core firmware headers follow the firmware safety switch, ordinary hea
     };
     let signed = 0, published = 0, imported = 0;
     const handler = resyncMod.createResyncConceptHandler({
-      requireAuth: () => 'a'.repeat(64),
-      getAssistantKeys: async () => ({ pubkey: TA_PUB, privkey: TA_PRIV }),
+      requireAuth: () => (mode.nonOwner ? 'b'.repeat(64) : 'a'.repeat(64)),
+      getAssistantKeys: async () => ({ pubkey: callerPub, privkey: callerPriv }),
       scanAll: async (filter) => (Array.isArray(filter.ids) ? [sourceEv] : [localEv]),
       readCommunity: async () => ({ status: 'ok', events: [sourceEv] }),
       verify: () => true,
-      sign: (tpl) => { signed++; return { ...tpl, pubkey: TA_PUB, id: '2'.repeat(64), sig: 'f'.repeat(128) }; },
+      sign: (tpl) => { signed++; return { ...tpl, pubkey: callerPub, id: '2'.repeat(64), sig: 'f'.repeat(128) }; },
       publishLocal: async () => { published++; },
       isStored: async () => true,
       graphHas: async () => true,
@@ -417,6 +423,16 @@ test('E12: core firmware headers follow the firmware safety switch, ordinary hea
     const wantCode = safetyOn ? 'firmware-node' : 'firmware-record';
     assert(rec.status === 409 && rec.body && rec.body.code === wantCode && rec.signed === 0 && rec.published === 0 && rec.imported === 0,
       `resync record safety=${safetyOn} must refuse 409 ${wantCode} before signing: ${show(rec)}`);
+  }
+  for (const safetyOn of [true, false]) {
+    const otherUnlisted = runChild({ target: 'note', safetyOn, unlisted: true, nonOwner: true });
+    assert(otherUnlisted.status === 200 && otherUnlisted.body && otherUnlisted.body.success === true && otherUnlisted.signed === 1 && otherUnlisted.published === 1,
+      `unlisted non-owner resync safety=${safetyOn} must succeed: ${show(otherUnlisted)}`);
+    const ownerUnlisted = runChild({ target: 'note', safetyOn, unlisted: true, nonOwner: false });
+    assert(ownerUnlisted.status === 409 && ownerUnlisted.body && ownerUnlisted.body.code === 'firmware-unlisted'
+      && String(ownerUnlisted.body.error || '').includes('tapestry lifecycle migrate --migration installed-firmware-list')
+      && ownerUnlisted.signed === 0 && ownerUnlisted.published === 0 && ownerUnlisted.imported === 0,
+      `unlisted owner resync safety=${safetyOn} must refuse 409 firmware-unlisted: ${show(ownerUnlisted)}`);
   }
 });
 
