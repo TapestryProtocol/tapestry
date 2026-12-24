@@ -23,7 +23,9 @@
 
 const fs = require('fs');
 const path = require('path');
+const { AsyncLocalStorage } = require('async_hooks');
 const firmware = require('../api/normalize/firmware');
+const firmwareLock = require('../lib/routeFirmwareLock');
 // Materialize a fetched foreign event into Neo4j as a node (the real
 // strfry→Neo4j import primitive; Pass-3 derive does NOT do this — see
 // ADR 0005 Rev 2). Precedent: src/api/io.js single-event import. Each import
@@ -62,15 +64,21 @@ const API_BASE = process.env.TAPESTRY_API_BASE || 'http://localhost:80';
 
 let _internalMode = false;
 let _internalHandlers = null;
+const bridgeStore = new AsyncLocalStorage();
 
 function enableInternalMode(handlers) {
   _internalMode = true;
   _internalHandlers = handlers;
 }
 
+function activeBridge() {
+  return bridgeStore.getStore() || (_internalMode ? _internalHandlers : null);
+}
+
 async function apiPost(endpoint, body) {
-  if (_internalMode && _internalHandlers?.post) {
-    return _internalHandlers.post(endpoint, body);
+  const bridge = activeBridge();
+  if (bridge?.post) {
+    return bridge.post(endpoint, body);
   }
   const url = `${API_BASE}${endpoint}`;
   const resp = await fetch(url, {
@@ -86,8 +94,9 @@ async function apiPost(endpoint, body) {
 }
 
 async function apiGet(endpoint, params = {}) {
-  if (_internalMode && _internalHandlers?.get) {
-    return _internalHandlers.get(endpoint, params);
+  const bridge = activeBridge();
+  if (bridge?.get) {
+    return bridge.get(endpoint, params);
   }
   const qs = new URLSearchParams(params).toString();
   const url = qs ? `${API_BASE}${endpoint}?${qs}` : `${API_BASE}${endpoint}`;
@@ -1446,84 +1455,20 @@ async function runInstall(opts = {}) {
  * avoiding self-referencing HTTP calls that deadlock the single-threaded server.
  */
 function createInternalBridge(app) {
-  function callRoute(method, endpoint, bodyOrParams) {
-    return new Promise((resolve, reject) => {
-      // Build a minimal mock req/res
-      const url = new URL(endpoint, 'http://localhost');
-      if (method === 'GET' && bodyOrParams) {
-        for (const [k, v] of Object.entries(bodyOrParams)) {
-          url.searchParams.set(k, v);
-        }
-      }
-
-      const req = {
-        method: method.toUpperCase(),
-        url: url.pathname + url.search,
-        path: url.pathname,
-        query: Object.fromEntries(url.searchParams),
-        params: {},
-        body: method === 'POST' ? bodyOrParams : {},
-        // No proxy-forwarding header here: this is an in-process trusted call,
-        // not a proxied request. Its absence makes it honestly direct-local so
-        // the auth middleware stamps req.localTrusted. (ADR security-auth-exposure/0001.)
-        headers: { 'content-type': 'application/json' },
-        get: (h) => {
-          const key = h.toLowerCase();
-          if (key === 'content-type') return 'application/json';
-          return undefined;
-        },
-        connection: { remoteAddress: '127.0.0.1' },
-        socket: { remoteAddress: '127.0.0.1' },
-        ip: '127.0.0.1',
-        session: {},
-      };
-
-      // Extract route params (e.g., :slug) — simple pattern matching
-      const pathParts = url.pathname.split('/');
-      req.params = {};
-
-      const res = {
-        statusCode: 200,
-        _headers: {},
-        status(code) { this.statusCode = code; return this; },
-        json(data) { resolve(data); },
-        setHeader(k, v) { this._headers[k] = v; },
-        getHeader(k) { return this._headers[k]; },
-      };
-
-      // Use Express's internal routing
-      app.handle(req, res, (err) => {
-        if (err) reject(err);
-        else reject(new Error(`No handler found for ${method} ${endpoint}`));
-      });
-    });
-  }
-
-  return {
-    get: (endpoint, params) => callRoute('GET', endpoint, params),
-    post: (endpoint, body) => callRoute('POST', endpoint, body),
-  };
+  return firmwareLock.createInternalBridge(app);
 }
 
 async function handleFirmwareInstall(req, res) {
   try {
     const { pass1 = true, pass2 = true, dryRun = false } = req.body || {};
 
-    // Enable internal mode to bypass HTTP self-calls
-    if (req.app) {
-      enableInternalMode(createInternalBridge(req.app));
-    }
-
-    const result = await install({ pass1, pass2, dryRun });
-
-    // Reset to HTTP mode
-    _internalMode = false;
-    _internalHandlers = null;
+    // Scope the internal bridge to this install's async context so concurrent installs stay isolated
+    const result = req.app
+      ? await bridgeStore.run(createInternalBridge(req.app), () => install({ pass1, pass2, dryRun }))
+      : await install({ pass1, pass2, dryRun });
 
     res.json({ success: true, ...result });
   } catch (err) {
-    _internalMode = false;
-    _internalHandlers = null;
     console.error('[firmware-install]', err);
     res.status(500).json({ success: false, error: err.message });
   }
@@ -1536,6 +1481,13 @@ if (require.main === module) {
   const dryRun = args.includes('--dry-run');
   const pass1Only = args.includes('--pass1');
   const pass2Only = args.includes('--pass2');
+
+  if (!dryRun && require('../api/firmware-safety').isFirmwareSafetyOn()) {
+    console.error(
+      'Cannot run src/firmware/install.js directly while firmware safety is on: calls from another process cannot carry the server\'s internal install mark. Use POST /api/firmware/install or lifecycle seed-firmware instead, or turn firmware safety off as the owner.',
+    );
+    process.exit(1);
+  }
 
   const opts = {
     dryRun,

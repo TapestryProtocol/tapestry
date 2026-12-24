@@ -14,6 +14,8 @@ const { exec } = require('child_process');
 const { classifyBValue } = require('../../lib/bValueForms');
 const { keyNode } = require('../../lib/tapestry-key-cypher');
 const { answerFailure, fixedFailure } = require('../../lib/answer-failure');
+const firmware = require('../../lib/routeFirmware');
+const firmwareLock = require('../../lib/routeFirmwareLock');
 
 // The driver helper, required when called and never when this file loads (ADR 0010 Decision 9).
 const driver = () => require('../../lib/neo4j-driver');
@@ -386,6 +388,16 @@ async function handleEventUpdate(req, res) {
     const strfryEvent = await findInStrfry(uuid);
     if (!strfryEvent) {
       return res.json({ success: false, error: 'Event not found in strfry' });
+    }
+
+    if (!firmwareLock.isInstallRequest(req)) {
+      const landing = firmwareLock.eventLandingAddress(strfryEvent, strfryEvent.pubkey);
+      const taPub = firmware.getTAPubkey();
+      const underTa = taPub && ((typeof uuid === 'string' && uuid.includes(`:${taPub}:`)) || (landing && landing.includes(`:${taPub}:`)));
+      if (underTa) {
+        await firmware.load();
+        if (firmwareLock.refuseLockedWrite(res, uuid, strfryEvent, { req, pubkey: strfryEvent.pubkey })) return;
+      }
     }
 
     // A letter one of the instance's own nodes already holds, one older than it, or one its sentIds lists as export

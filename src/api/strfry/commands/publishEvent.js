@@ -12,6 +12,8 @@ const { getOwnerPubkey } = require('../../../utils/config');
 const { maybeBrainWriteTapestry } = require('../tapestryBrainWrite');
 const { EDIT_ASSISTANT_PROFILE_PAGE } = require('../../../utils/assistantPages');
 const { answerFailure } = require('../../../lib/answer-failure');
+const firmware = require('../../../lib/routeFirmware');
+const firmwareLock = require('../../../lib/routeFirmwareLock');
 
 const ASSISTANT_PROFILE_REFUSAL =
   `This endpoint does not sign kind 0 profiles. An assistant's profile is published only on ${EDIT_ASSISTANT_PROFILE_PAGE}.`;
@@ -76,6 +78,12 @@ async function handlePublishEvent(req, res) {
         content: event.content || '',
       };
 
+      const taPubkey = nt.getPublicKey(privBytes);
+      if (firmwareLock.eventLandingAddress(template, taPubkey) && !firmwareLock.isInstallRequest(req)) {
+        await firmware.load();
+        if (firmwareLock.refuseLockedWrite(res, null, template, { req, pubkey: taPubkey })) return;
+      }
+
       signedEvent = nt.finalizeEvent(template, privBytes);
       
     } else if (signAs === 'client' || !signAs) {
@@ -97,6 +105,13 @@ async function handlePublishEvent(req, res) {
         return res.status(400).json({ success: false, error: 'Event signature verification failed' });
       }
       signedEvent = event;
+      if (firmwareLock.eventLandingAddress(signedEvent, signedEvent.pubkey) && !firmwareLock.isInstallRequest(req)) {
+        const taPub = firmware.getTAPubkey();
+        if (taPub && signedEvent.pubkey === taPub) {
+          await firmware.load();
+          if (firmwareLock.refuseLockedWrite(res, null, signedEvent, { req, pubkey: taPub })) return;
+        }
+      }
     } else {
       return res.status(400).json({ success: false, error: `Unknown signAs value: ${signAs}` });
     }

@@ -1228,6 +1228,19 @@ async function handleCreateConcept(req, res) {
     // firmware install rebuilds headers from the built-in definition on purpose.
     const privBytes = getPrivkey();
     const pubkey = nt().getPublicKey(privBytes);
+    const headerDTag = req.body.dTag || (req.body.random ? randomDTag() : dtag.headerDTag(trimName, req.body.nonce));
+
+    const plannedAddresses = [
+      `39998:${pubkey}:${headerDTag}`,
+      `39999:${pubkey}:${slug}-superset`,
+      `39999:${pubkey}:${slug}-schema`,
+      `39999:${pubkey}:${slug}-primary-property`,
+      `39999:${pubkey}:${slug}-properties`,
+      `39999:${pubkey}:${slug}-property-tree-graph`,
+      `39999:${pubkey}:${slug}-concept-graph`,
+      `39999:${pubkey}:${slug}-core-nodes-graph`,
+    ];
+    if (firmwareLock.refuseLockedAddresses(res, plannedAddresses, { req, name: trimName, conceptCode: 'firmware-concept' })) return;
 
     if (req.body.overwrite !== true) {
       const dupes = await runCypher(`
@@ -1244,7 +1257,6 @@ async function handleCreateConcept(req, res) {
     }
 
     const allEvents = [];
-    const headerDTag = req.body.dTag || (req.body.random ? randomDTag() : dtag.headerDTag(trimName, req.body.nonce));
 
     // ── 1. Concept Header / ListHeader (kind 39998) ──
     const headerWord = {
@@ -1899,6 +1911,9 @@ async function handleCreateElement(req, res) {
       ['json', typeof finalJson === 'string' ? finalJson : JSON.stringify(finalJson)],
     ];
 
+    const taPubkey = nt().getPublicKey(getPrivkey());
+    if (firmwareLock.refuseLockedWrite(res, null, { kind: 39999, tags }, { req, pubkey: taPubkey, name: trimName })) return;
+
     const evt = signAndFinalize({ kind: 39999, tags, content: '' });
     const elemUuid = `39999:${evt.pubkey}:${dTag}`;
 
@@ -2007,7 +2022,8 @@ async function handleSaveSchema(req, res) {
     if (!schema || typeof schema !== 'object') return res.status(400).json({ success: false, error: 'Missing or invalid schema object' });
 
     // Find the concept's header, its JSON Schema node and the existing json
-    const found = await findSchemaHeader({ concept, tapestryKey, taPubkey: nt().getPublicKey(getPrivkey()) });
+    const taPubkey = nt().getPublicKey(getPrivkey());
+    const found = await findSchemaHeader({ concept, tapestryKey, taPubkey });
     if (found.error) return res.status(found.status).json({ success: false, error: found.error });
 
     const { schemaUuid, headerUuid, slug: conceptSlug, lettered, schemaLettered } = found.header;
@@ -2016,6 +2032,33 @@ async function handleSaveSchema(req, res) {
     }
     if (!schemaUuid) {
       return res.json({ success: false, error: `Concept "${concept}" has no JSON Schema node. Create one first via normalize skeleton.` });
+    }
+
+    if (!firmwareLock.isInstallRequest(req)) {
+      if (firmwareLock.refuseLockedAddresses(res, [headerUuid, schemaUuid], { req, name: concept, conceptCode: 'firmware-concept' })) return;
+      const schemaTagRows = await runCypher(`
+        MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)
+        RETURN t.type AS type, t.value AS value, t.value1 AS value1, t.value2 AS value2
+        ORDER BY t.uuid
+      `, { uuid: schemaUuid });
+      const schemaKind = schemaUuid.startsWith('39998:') ? 39998 : 39999;
+      if (firmwareLock.refuseLockedWrite(res, schemaUuid, { kind: schemaKind, tags: schemaTagRows.map((t) => [t.type, t.value]) }, { req, pubkey: taPubkey, name: concept })) return;
+      const ppRows = await runCypher(`
+        MATCH (h:NostrEvent|TapestryNode {uuid: $headerUuid})
+        OPTIONAL MATCH (pp:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h)
+        RETURN pp.uuid AS ppUuid
+        LIMIT 1
+      `, { headerUuid });
+      const ppUuid = ppRows[0]?.ppUuid;
+      if (ppUuid) {
+        const ppTagRows = await runCypher(`
+          MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)
+          RETURN t.type AS type, t.value AS value, t.value1 AS value1, t.value2 AS value2
+          ORDER BY t.uuid
+        `, { uuid: ppUuid });
+        const ppKind = ppUuid.startsWith('39998:') ? 39998 : 39999;
+        if (firmwareLock.refuseLockedWrite(res, ppUuid, { kind: ppKind, tags: ppTagRows.map((t) => [t.type, t.value]) }, { req, pubkey: taPubkey, name: concept })) return;
+      }
     }
 
     // Ensure minimum schema fields
@@ -3571,6 +3614,9 @@ async function handleCreateProperty(req, res) {
       ['json', JSON.stringify(propertyJson)],
     ];
 
+    const taPubkey = nt().getPublicKey(getPrivkey());
+    if (firmwareLock.refuseLockedWrite(res, null, { kind: 39999, tags }, { req, pubkey: taPubkey, name: trimName })) return;
+
     const evt = signAndFinalize({ kind: 39999, tags, content: '' });
     const propUuid = `39999:${evt.pubkey}:${dTag}`;
 
@@ -3784,7 +3830,10 @@ async function handleGeneratePropertyTree(req, res) {
           ['json', JSON.stringify(propertyJson)],
         ];
 
-        const evt = signAndFinalize({ kind: 39999, tags, content: '' });
+        const taPubkey = nt().getPublicKey(getPrivkey());
+    if (firmwareLock.refuseLockedWrite(res, null, { kind: 39999, tags }, { req, pubkey: taPubkey, name: trimName })) return;
+
+    const evt = signAndFinalize({ kind: 39999, tags, content: '' });
         const propUuid = `39999:${evt.pubkey}:${dTag}`;
 
         await publishToStrfry(evt);
@@ -6329,11 +6378,16 @@ async function handleApplyEnumerations(req, res) {
         const named = typeof targetKey === 'string' && TAPESTRY_KEY.test(targetKey) ? { tapestryKey: targetKey } : {};
         const saveRes = await new Promise((resolve, reject) => {
           const mockReq = { body: { concept: targetConcept, ...named, schema } };
+          const unmark = firmwareLock.isInstallRequest(req) ? firmwareLock.markInstallRequest(mockReq) : null;
+          const finish = (data) => { if (unmark) unmark(); resolve(data); };
           const mockRes = {
-            json: (data) => resolve(data),
-            status: () => ({ json: (data) => resolve(data) }),
+            json: finish,
+            status: () => ({ json: finish }),
           };
-          handleSaveSchema(mockReq, mockRes);
+          Promise.resolve(handleSaveSchema(mockReq, mockRes)).catch((err) => {
+            if (unmark) unmark();
+            reject(err);
+          });
         });
         if (saveRes.success) {
           log.push(`  💾 Schema saved`);
