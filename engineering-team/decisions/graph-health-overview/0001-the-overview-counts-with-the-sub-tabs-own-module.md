@@ -99,4 +99,4 @@ The rows' names are HA14's "Orphans", "Validation", "Uniqueness" and "Reduction"
 
 **What the owner chose,** 2026-12-24: the mark stays as Decision 2 has it. A JSON Schema that is missing or can't be used is a certain fault, and the full table marks it in red. The concept's own tab is to be brought into line later, by the ledger row above.
 
-**A test states it.** CJ11, in `test/operations/graph/check-json-schemas.test.js`, compares the Overview's mark for each concept of its seed with that concept's own result, and names the concepts where they differ.
+**A test states it.** CJ11, in `test/operations/graph/check-json-schemas.test.js`, compares the Overview's mark for each concept that `check-concept`'s suite asks about with that concept's own result, and names the concepts where they differ.

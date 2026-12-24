@@ -12,7 +12,7 @@
 
 ### Acceptance frame
 
-- [ ] The Overview shows the summary of "JSON Schemas and Property Trees", and alerts to its problems.
+- [x] The Overview shows the summary of "JSON Schemas and Property Trees", and alerts to its problems.
 - [ ] The Node Status page is built.
 - [ ] The Overview shows the summary of Node Status.
 
