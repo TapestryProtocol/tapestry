@@ -799,6 +799,94 @@ function jsonFor(tree, rec) {
 }
 
 /**
+ * Gives each rec of `recs`, new nodes of `tree`, an address in `ids` ({ key: null, uuid }), parents first: BIBLE §9's
+ * d-tag, then the first free nonce (Decision 5). `ids` holds each parent that has one already; `freed` are the addresses
+ * the write gives up. Refuses no-free-address. commit's, and planNewTree's.
+ */
+async function giveAddresses(read, { tree, recs, ids, ta, oKey, freed = new Set() }) {
+  const taken = new Set();
+  let pending = [...recs];
+  while (pending.length) {
+    const ready = pending.filter((r) => ids.has(r.parent) && ids.get(r.parent).uuid);
+    if (!ready.length) throw new Error('a new property node\'s parent has no address');
+    const cands = new Map(ready.map((r) => {
+      const parentUuid = ids.get(r.parent).uuid;
+      const list = [];
+      for (let n = 0; n <= MAX_NONCE; n++) list.push(`39999:${ta}:${n === 0 ? dtag.childDTag(r.field, parentUuid) : dtag.childDTag(r.field, parentUuid, n)}`);
+      return [r.ref, list];
+    }));
+    // Each node's plain d-tag first. Its nonces are read when that plain address is held, already taken by this write,
+    // or shared with another new node of this level, as two keys that slug alike share one. So a node is never given a
+    // nonce whose holder wasn't read (review round 1, finding 9; round 2, blocking 1; SS10).
+    const heldOf = async (uuids) => new Set((uuids.length ? await read(HELD, { uuids }) : []).map((x) => x.uuid).filter((u) => typeof u === 'string' && !freed.has(u)));
+    const plainOf = (r) => cands.get(r.ref)[0];
+    const sharing = new Map();
+    for (const r of ready) sharing.set(plainOf(r), (sharing.get(plainOf(r)) || 0) + 1);
+    const held = await heldOf(ready.map(plainOf));
+    const crowded = ready.filter((r) => held.has(plainOf(r)) || taken.has(plainOf(r)) || sharing.get(plainOf(r)) > 1);
+    for (const u of await heldOf(crowded.flatMap((r) => cands.get(r.ref).slice(1)))) held.add(u);
+    for (const r of ready) {
+      const address = cands.get(r.ref).find((u) => !held.has(u) && !taken.has(u));
+      if (!address) throw refusal(NO_FREE_ADDRESS.code, `Every address the property ${placeOf(oKey, pathOf(tree, r))} would take is held: ${cands.get(r.ref)[0]}, and each versioning nonce to ~${MAX_NONCE}. Nothing changed.`);
+      taken.add(address);
+      ids.set(r.ref, { key: null, uuid: address });
+    }
+    pending = pending.filter((r) => !ids.has(r.ref));
+  }
+}
+
+/** Makes one property node with no event (ADR 0016 Decision 1), under its parent, an element of the property concept → its key. */
+async function makeProperty(tx, { rec, json, uuid, parent, inst, createdAt }) {
+  const { MEMBER, TERM } = K.rel();
+  const desc = typeof rec.piece.description === 'string' ? rec.piece.description : null;
+  const tags = [['d', dOf(uuid)], ['name', rec.field], ...(desc ? [['description', desc]] : []), ['type', json.property.type], ['z', inst.propertyUuid], ['json', JSON.stringify(json)]];
+  const key = await E.makeNode(tx, { uuid, kind: 39999, labels: ['ListItem', 'Property'], name: rec.field, tags, pubkey: inst.ta, createdAt });
+  await edge(tx, MEMBER, key, parent);
+  await edge(tx, TERM, inst.superset, key);
+  return key;
+}
+
+/**
+ * The property tree of a concept graph create-concept is about to make, worked out before it writes anything (story
+ * graph-operations-first-slice #132, ADR graph-operations-first-slice/0132 Decisions 1 and 2): `nodes` are conceptNodes'
+ * eight, `oKey` the concept's key, `inst` as requireInstalled answers it. It reads only which addresses are held.
+ * → { nodes: { primaryProperty, propertyTreeGraph }, those two of `nodes` with the JSON a property write leaves them;
+ *     fields: [{ rec, json, uuid, required }], each field's node, to make with makeProperty, in the JSON schema's order }
+ */
+async function planNewTree(read, { nodes, oKey, inst }) {
+  const { MEMBER } = K.rel();
+  const pp = nodes.primaryProperty;
+  const root = { ref: pp.uuid, key: null, uuid: pp.uuid, field: oKey, parent: null, piece: null, order: [], existing: true, tags: [], json: pp.json, hasLetter: false, own: true };
+  const section = nodes.jsonSchema.json.jsonSchema.properties[oKey];
+  const { tree } = planFor({ root: root.ref, recs: new Map([[root.ref, root]]), seq: 0 }, section);
+  const recs = below(tree);
+  const ids = new Map([[root.ref, { key: null, uuid: pp.uuid }]]);
+  await giveAddresses(read, { tree, recs, ids, ta: inst.ta, oKey });
+  const holding = (node, json) => ({ ...node, json, tags: node.tags.map((t) => (t[0] === 'json' ? ['json', JSON.stringify(json)] : t)) });
+  return {
+    nodes: {
+      primaryProperty: holding(pp, jsonFor(tree, tree.recs.get(root.ref))),
+      propertyTreeGraph: holding(nodes.propertyTreeGraph, treeGraphJson({ treeGraph: nodes.propertyTreeGraph, schemaNode: nodes.jsonSchema, propertiesSet: nodes.properties }, tree, ids, MEMBER)),
+    },
+    fields: recs.map((rec) => ({ rec, json: jsonFor(tree, rec), uuid: ids.get(rec.ref).uuid, required: requiredIn(tree, rec) })),
+  };
+}
+
+/** A property planNewTree planned and makeProperty made, keyed `key`: { property, as the answers give one; change, its entry's }. */
+function madeProperty({ rec, uuid, required }, { key, concept }) {
+  const path = [rec.field];
+  return {
+    property: {
+      property: key, concept, field: rec.field, path, parent: null, address: uuid, type: viewType(rec.piece) || null, required,
+      description: typeof rec.piece.description === 'string' ? rec.piece.description : null, schema: copy(rec.piece), hasLetter: false,
+    },
+    change: { change: 'property-added', concept, node: key, field: rec.field, path, now: shapeOf({ schema: rec.piece, required }) },
+  };
+}
+/** Nodes the work after the commit still has to refresh, as an answer's cacheNotRebuilt gives them. */
+const notYetRebuilt = (list) => list.map((n) => ({ key: n.key, name: n.name, outcome: 'failed', why: NOT_YET }));
+
+/**
  * Steps 7 to 12 of a write whose own change makes the concept's section `target`, with the document's frame taken from
  * `frame` (Decision 7). Everything is planned and checked before anything is written, so a refusal changes nothing:
  * the plan, not-own-node, marked-field, then the new document's size and compile. Then it writes, checks what it wrote
@@ -871,38 +959,10 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
   // Addresses for the nodes it makes, parents first: BIBLE §9's d-tag, then the first free nonce (Decision 5).
   const ids = new Map([...t0.recs.values(), ...kept].filter((r) => r.existing).map((r) => [r.ref, { key: r.key, uuid: r.uuid }]));
   const freed = new Set(removedRecs.map((r) => r.uuid).filter(Boolean));
-  const taken = new Set();
-  let pending = [...newRecs];
-  while (pending.length) {
-    const ready = pending.filter((r) => ids.has(r.parent) && ids.get(r.parent).uuid);
-    if (!ready.length) throw new Error('a new property node\'s parent has no address');
-    const cands = new Map(ready.map((r) => {
-      const parentUuid = ids.get(r.parent).uuid;
-      const list = [];
-      for (let n = 0; n <= MAX_NONCE; n++) list.push(`39999:${inst.ta}:${n === 0 ? dtag.childDTag(r.field, parentUuid) : dtag.childDTag(r.field, parentUuid, n)}`);
-      return [r.ref, list];
-    }));
-    // Each node's plain d-tag first. Its nonces are read when that plain address is held, already taken by this write,
-    // or shared with another new node of this level, as two keys that slug alike share one. So a node is never given a
-    // nonce whose holder wasn't read (review round 1, finding 9; round 2, blocking 1; SS10).
-    const heldOf = async (uuids) => new Set((uuids.length ? await read(HELD, { uuids }) : []).map((x) => x.uuid).filter((u) => typeof u === 'string' && !freed.has(u)));
-    const plainOf = (r) => cands.get(r.ref)[0];
-    const sharing = new Map();
-    for (const r of ready) sharing.set(plainOf(r), (sharing.get(plainOf(r)) || 0) + 1);
-    const held = await heldOf(ready.map(plainOf));
-    const crowded = ready.filter((r) => held.has(plainOf(r)) || taken.has(plainOf(r)) || sharing.get(plainOf(r)) > 1);
-    for (const u of await heldOf(crowded.flatMap((r) => cands.get(r.ref).slice(1)))) held.add(u);
-    for (const r of ready) {
-      const address = cands.get(r.ref).find((u) => !held.has(u) && !taken.has(u));
-      if (!address) throw refusal(NO_FREE_ADDRESS.code, `Every address the property ${placeOf(oKey, pathOf(t2, r))} would take is held: ${cands.get(r.ref)[0]}, and each versioning nonce to ~${MAX_NONCE}. Nothing changed.`);
-      taken.add(address);
-      ids.set(r.ref, { key: null, uuid: address });
-    }
-    pending = pending.filter((r) => !ids.has(r.ref));
-  }
+  await giveAddresses(read, { tree: t2, recs: newRecs, ids, ta: inst.ta, oKey, freed });
 
   // ── the writes (step 10), none in a dry run ──
-  const { MEMBER, TERM } = K.rel();
+  const { MEMBER } = K.rel();
   // The nodes taken out, each read whole first, so its change entry keeps it (Decision 12), then deleted, tags first.
   const wholes = new Map();
   if (!dryRun) for (const r of removedRecs) wholes.set(r.ref, await N.wholeNodeOf(read, r.key, { node: r.node, label: labelOfRec(r) }));
@@ -916,13 +976,8 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
   const createdAt = Math.floor(Date.now() / 1000);
   if (!dryRun) for (const r of newRecs) {
     const { uuid } = ids.get(r.ref);
-    const json = want.get(r.ref);
-    const desc = typeof r.piece.description === 'string' ? r.piece.description : null;
-    const tags = [['d', dOf(uuid)], ['name', r.field], ...(desc ? [['description', desc]] : []), ['type', json.property.type], ['z', inst.propertyUuid], ['json', JSON.stringify(json)]];
-    const key = await E.makeNode(tx, { uuid, kind: 39999, labels: ['ListItem', 'Property'], name: r.field, tags, pubkey: inst.ta, createdAt });
+    const key = await makeProperty(tx, { rec: r, json: want.get(r.ref), uuid, parent: ids.get(r.parent).key, inst, createdAt });
     ids.set(r.ref, { key, uuid });
-    await edge(tx, MEMBER, key, ids.get(r.parent).key);
-    await edge(tx, TERM, inst.superset, key);
   }
   // The nodes rewritten: their json tags, and a property's type and description tags, in one statement.
   const rows = [];
@@ -1069,7 +1124,7 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
     return {
       letterOutOfDate: touched.some((r) => r.hasLetter === true),
       cacheOutOfDate: behind.length > 0,
-      cacheNotRebuilt: behind.map((n) => ({ key: n.key, name: n.name, outcome: 'failed', why: NOT_YET })),
+      cacheNotRebuilt: notYetRebuilt(behind),
       caughtUp: { added: caught.added.map((a) => now(a.ref)), changed: caught.changed.map((c) => now(c.ref)), removed: caught.removed.map((r) => thenIn(t0)(r.ref)) },
       own: { added: own.added.map((a) => now(a.ref)), changed: own.changed.map((c) => now(c.ref)), removed: own.removed.map((r) => thenIn(t1)(r.ref)) },
       now,
@@ -1248,6 +1303,8 @@ module.exports = {
   pieceOf, viewType, viewOf, documentOf, withFillIns, outsideChanged, schemaProblem, placeOf,
   childrenOf, below, pathOf, definitionOf, sectionOf, requiredIn, findRec, defAt, planFor, differences,
   requireInstalled, conceptOfProperty, conceptsOfProperty, load, commit, labelOfRec, conceptLabel,
+  // graph create-concept makes a new concept's property tree with these (ADR graph-operations-first-slice/0132).
+  planNewTree, makeProperty, madeProperty, notYetRebuilt,
   // graph describe-concept reads a concept's tree as the writes do, and writes nothing (ADR graph-operations-first-slice/0065).
   PRIMARY_PROPERTIES, treeOf, typeOfRec,
 };

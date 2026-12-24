@@ -827,6 +827,53 @@
   margin-top: var(--space-1);
 }
 
+/* "JSON Schemas and Property Trees" for the whole graph (ADR graph-health-audit/0001 Decision 5): the sub-tab's name, the
+   summary, its largest text, and what stands under it, inset as the card's head is. */
+.explorer .explorer-audit > .explorer-card-lines,
+.explorer .explorer-audit > .explorer-status:not(:empty) {
+  padding: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-audit > .explorer-failure {
+  margin: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-audit-title {
+  margin: 0;
+  padding: var(--space-4) var(--space-4) var(--space-1);
+}
+.explorer .explorer-audit-summary {
+  margin: 0;
+  padding: 0 var(--space-4);
+}
+.explorer .explorer-audit-without {
+  margin: 0;
+  padding: 0 var(--space-4);
+}
+.explorer .explorer-audit .explorer-table .explorer-row-of {
+  white-space: nowrap;
+}
+/* A table's panel for sorting and filtering: its controls in a row that wraps, each with its label over it. */
+.explorer .explorer-table-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  margin: 0 var(--space-4) var(--space-4);
+  padding: var(--space-4);
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+}
+.explorer .explorer-table-panel[hidden] {
+  display: none;
+}
+.explorer .explorer-table-panel .explorer-filter {
+  flex: 1 1 calc(var(--input-w) * 0.7);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+.explorer .explorer-table-panel .explorer-input {
+  width: 100%;
+}
+
 /* "Overview": its cards one under another. A mounted card has --space-6 of padding and holds its title in h4, then
    its lines (Mounted card); the first card holds the rows "Names" and "Description", then the three counts. The
    description shows six lines, then "Show all". The page's reading state draws the same card. */

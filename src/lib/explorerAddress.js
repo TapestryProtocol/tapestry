@@ -13,7 +13,7 @@
  *   pictureChoiceOf(search)  the Picture tab's picture: headers for picture=headers, else supersets
  *   picturePath(graphKey, choice)  the Picture tab's address, with graph when a tapestry is in view and picture=headers
  *                        for "Concept headers only" (ADR tapestry-explorer-concept-headers-only/0001 Decision 5)
- *   HEALTH_AUDIT_PATH    the Health Audit tab, a placeholder for now: /explorer/health-audit
+ *   HEALTH_AUDIT_PATH    the Health Audit tab: /explorer/health-audit
  *   HEALTH_AUDIT_PARTS   its sub-tabs, in order: overview, node-status, json-schemas ("JSON Schemas and Property
  *                        Trees"), node-reduction
  *   healthAuditPath(graphKey, part)  /explorer/health-audit for overview (or no part), /explorer/health-audit/{part}

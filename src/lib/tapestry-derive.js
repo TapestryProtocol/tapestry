@@ -195,7 +195,8 @@ async function deriveAll(label) {
  * Bring one node's stored Tapestry JSON in line with the graph, after a write changed it (story tapestry-explorer-change
  * #20, ADR tapestry-explorer-change/0020 Decision 2). It registers the derivers when none are registered. Its callers,
  * through graph/_refresh.js, are update-node, create-element and add-to-concept; the six property operations (ADR
- * word-property-nodes/0001 Decision 5); and import file for each node it made, changed or reached through a relationship
+ * word-property-nodes/0001 Decision 5); create-concept, for each node it made (ADR
+ * graph-operations-first-slice/0132 Decision 7); and import file for each node it made, changed or reached through a relationship
  * it added, removed or restored (story firmware-from-file #4; ADR firmware-from-file/0003 Decision 2).
  *
  * The guard (principle 4: neo4j is the self, and the LMDB a cache under it that can hold what exists nowhere else;

@@ -266,6 +266,9 @@ const ADDRESSES = [
   // Story concept-health-audit #1 (ADR concept-health-audit/0001 Decision 4): a concept's tab "Health Audit".
   // ConceptHealthAudit.jsx reads check-concept on opening and on "Check again".
   '/api/tapestry/graph/check-concept',
+  // Story graph-health-audit #1 (ADR graph-health-audit/0001 Decision 5): the whole graph's sub-tab "JSON Schemas and
+  // Property Trees". JsonSchemasAudit.jsx reads every page of check-json-schemas on opening.
+  '/api/tapestry/graph/check-json-schemas',
   // Story firmware-safety-switch #4 (ADR firmware-safety-switch/0004 §§ 3a and 4a): a word's page reads
   // lifecycle firmware-edits for the owner (GET, ?node=<key>), and "Restore firmware's version" sends seed-firmware
   // through useChange.js (WRITER), which alone POSTs.

@@ -21,7 +21,7 @@ import FindingsPage from './FindingsPage';
 import WeftsPage from './WeftsPage';
 import SetupPage from './SetupPage';
 import ExplorerStart from './ExplorerStart';
-import HealthAuditPage, { HealthAuditPart, HealthAuditToOverview } from './HealthAuditPage';
+import HealthAuditPage, { HealthAuditJsonSchemas, HealthAuditPart, HealthAuditToOverview } from './HealthAuditPage';
 import RelationshipPage from './RelationshipPage';
 import SearchResultsPage from './SearchResultsPage';
 
@@ -116,7 +116,7 @@ const explorerRoutes = [
     children: [
       { index: true, element: <HealthAuditPart part="overview" /> },
       { path: 'node-status', element: <HealthAuditPart part="node-status" /> },
-      { path: 'json-schemas', element: <HealthAuditPart part="json-schemas" /> },
+      { path: 'json-schemas', element: <HealthAuditJsonSchemas /> },
       { path: 'node-reduction', element: <HealthAuditPart part="node-reduction" /> },
       { path: '*', element: <HealthAuditToOverview /> },
     ],

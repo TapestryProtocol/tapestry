@@ -38,7 +38,7 @@ export const ERROR_CODE_LABELS = Object.freeze({
   'call-failed': 'could not reach the brain',
   'instance-unavailable': 'could not reach the brain',
   'write-refused': 'the request was turned away before it ran',
-  'http-redirect': 'the bridge was redirected and stopped before sending the change',
+  'http-redirect': 'the brain redirected the request, and the bridge did not follow it',
   'bad-description': 'description is not valid',
   'bad-fields': 'note details are not valid',
   'bad-name': 'name is not valid',
