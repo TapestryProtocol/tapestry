@@ -3614,9 +3614,6 @@ async function handleCreateProperty(req, res) {
       ['json', JSON.stringify(propertyJson)],
     ];
 
-    const taPubkey = nt().getPublicKey(getPrivkey());
-    if (firmwareLock.refuseLockedWrite(res, null, { kind: 39999, tags }, { req, pubkey: taPubkey, name: trimName })) return;
-
     const evt = signAndFinalize({ kind: 39999, tags, content: '' });
     const propUuid = `39999:${evt.pubkey}:${dTag}`;
 
@@ -3830,10 +3827,7 @@ async function handleGeneratePropertyTree(req, res) {
           ['json', JSON.stringify(propertyJson)],
         ];
 
-        const taPubkey = nt().getPublicKey(getPrivkey());
-    if (firmwareLock.refuseLockedWrite(res, null, { kind: 39999, tags }, { req, pubkey: taPubkey, name: trimName })) return;
-
-    const evt = signAndFinalize({ kind: 39999, tags, content: '' });
+        const evt = signAndFinalize({ kind: 39999, tags, content: '' });
         const propUuid = `39999:${evt.pubkey}:${dTag}`;
 
         await publishToStrfry(evt);
