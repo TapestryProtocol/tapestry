@@ -44,6 +44,9 @@
  *                                                     name, title and slug, where they held what the old name gave
  *   CONCEPTS                                          the schema of an answer's concepts, each with whether it fits
  *
+ * graph update-concept adds (story graph-operations-first-slice #134; ADR graph-operations-first-slice/0134 Decision 2):
+ *   followConcept(json, { name, held, slugs, now })   an element's JSON once its concept has the names `now`
+ *
  * Like _nodes.js and _sets.js, it opens nothing when it loads: firmware, the assistant's key and the LMDB store are
  * required when first called. It never signs, publishes or reads a key.
  */
@@ -565,6 +568,26 @@ function renamedJson(json, { was, now }) {
   return { json: Object.fromEntries(out), sections };
 }
 
+/**
+ * An element's JSON once its concept has the names `now`, { name, title } → { json, was }, or null when nothing changes
+ * (ADR graph-operations-first-slice/0134 Decision 2). `name` is the element's own; `held` the names the concept has held,
+ * each { name, title }, and `slugs` its slugs. The word block's name and title, which elementJson made as "<concept>:
+ * <element>", are judged each by itself: one that is exactly a held name (or its title), ": " and the element's name takes
+ * the new one, and any other value stays. A word block whose slug starts with another concept's slug and "--" was made
+ * there, and stays. `was` is the held name it said.
+ */
+function followConcept(json, { name, held, slugs, now }) {
+  const word = isObject(json) && isObject(json.word) ? json.word : null;
+  if (!word || typeof name !== 'string' || !name) return null;
+  const maker = typeof word.slug === 'string' && word.slug.includes('--') ? word.slug.split('--')[0] : null;
+  if (maker !== null && !slugs.includes(maker)) return null;
+  const said = (field) => held.find((h) => h[field] !== now[field] && word[field] === `${h[field]}: ${name}`);
+  const changed = { name: said('name'), title: said('title') };
+  if (!changed.name && !changed.title) return null;
+  const block = Object.fromEntries(Object.entries(word).map(([k, v]) => (changed[k] ? [k, `${now[k]}: ${name}`] : [k, v])));
+  return { json: Object.fromEntries(Object.entries(json).map(([k, v]) => (k === 'word' ? [k, block] : [k, v]))), was: (changed.name || changed.title).name };
+}
+
 /** The answer's schemas. */
 const ELEMENT = Object.freeze({
   type: 'object',
@@ -610,7 +633,7 @@ module.exports = {
   BAD_NAME, BAD_FIELDS, MADE_ELSEWHERE_REFUSAL, NO_SETS, requireSetsAllowed, requireOpen, NO_SUPERSET, NOT_INSTALLED, UNKNOWN_SET, NOT_A_SET, NOT_IN_CLASS_THREAD, NO_FREE_ADDRESS, RESERVED_KEY,
   say, conceptLabel, cleanName, parseFields, madeElsewhere, addRefusalOf, conceptsReaching, whereTo, findRepeat, plainAddress, differsOf, freeAddress,
   elementJson, elementTags, describeElement, link,
-  CHANGED_ELSEWHERE, CHANGED_BY_LABEL, CONCEPTS, changedElsewhere, firmwareElementOf, repeatsOf, mergeSection, renamedJson,
+  CHANGED_ELSEWHERE, CHANGED_BY_LABEL, CONCEPTS, changedElsewhere, firmwareElementOf, repeatsOf, mergeSection, renamedJson, followConcept,
   // lifecycle seed-firmware's builder names each element file as install does (ADR graph-operations-first-slice/0037 Decision 4).
   installName,
 };

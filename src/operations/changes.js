@@ -44,6 +44,9 @@ const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-
  * slug, and withLinks: true when its plain links went with it; each of those nodes has a node-deleted change of its own in
  * the same entry, with a relationship between two of them recorded once (story graph-operations-first-slice #17, ADR
  * graph-operations-first-slice/0017 Decision 10).
+ * A rename's elements-renamed adds concept, nodes, the elements whose stored name or title followed it, count, and was and
+ * now, the concept's name they said and say, one change for each name they said (story graph-operations-first-slice #134,
+ * ADR graph-operations-first-slice/0134 Decision 8).
  * A property's add path, the keys from its concept's section down to it, and catchUp, for a change made while the write
  * brought the concept's property nodes in line with its schema first; its was and now are { schema, required }, a
  * removed property's was the node as it was, and a schema's the two documents (story graph-operations-first-slice #18,
