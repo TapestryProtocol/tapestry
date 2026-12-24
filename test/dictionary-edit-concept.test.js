@@ -405,6 +405,8 @@ test('E17: core firmware headers follow the firmware safety switch, ordinary hea
     const nt = require(path.join(ROOT, 'node_modules/nostr-tools'));
     const TA_PRIV = '33'.repeat(32);
     const TA_PUB = nt.getPublicKey(Uint8Array.from(Buffer.from(TA_PRIV, 'hex')));
+    const OTHER_PRIV = '44'.repeat(32);
+    const OTHER_PUB = nt.getPublicKey(Uint8Array.from(Buffer.from(OTHER_PRIV, 'hex')));
     const E = require(path.join(ROOT, 'test/helpers/cypherEngine'));
     const state = { nodes: [], rels: [] };
     let seq = 1;
@@ -422,10 +424,12 @@ test('E17: core firmware headers follow the firmware safety switch, ordinary hea
     const wordAddr = '39998:' + TA_PUB + ':word';
     const noteAddr = '39998:' + TA_PUB + ':note';
     const recordAddr = '39999:' + TA_PUB + ':installed-firmware';
-    addNode(['ListItem', 'TapestryNode'], { uuid: recordAddr, kind: 39999, pubkey: TA_PUB, name: 'graph: installed firmware', created_at: 1700000001, installed: JSON.stringify({ version: '1.0.0' }) }, [
-      ['d', 'installed-firmware'],
-      ['json', JSON.stringify({ word: { slug: 'graph--installed-firmware', name: 'graph: installed firmware' }, installedFirmware: { version: '1.0.0', at: '2026-12-23T00:00:00.000Z', references: [] }, graph: { graphType: 'graph', nodes: [{ slug: wordAddr }], relationships: [] } })],
-    ]);
+    if (!mode.unlisted) {
+      addNode(['ListItem', 'TapestryNode'], { uuid: recordAddr, kind: 39999, pubkey: TA_PUB, name: 'graph: installed firmware', created_at: 1700000001, installed: JSON.stringify({ version: '1.0.0' }) }, [
+        ['d', 'installed-firmware'],
+        ['json', JSON.stringify({ word: { slug: 'graph--installed-firmware', name: 'graph: installed firmware' }, installedFirmware: { version: '1.0.0', at: '2026-12-23T00:00:00.000Z', references: [] }, graph: { graphType: 'graph', nodes: [{ slug: wordAddr }], relationships: [] } })],
+      ]);
+    }
     addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: wordAddr, kind: 39998, pubkey: TA_PUB, name: 'word', created_at: 1700000002 }, [
       ['d', 'word'], ['names', 'word', 'words'],
     ]);
@@ -448,19 +452,21 @@ test('E17: core firmware headers follow the firmware safety switch, ordinary hea
     fs.writeFileSync(process.env.TAPESTRY_SETTINGS_PATH, JSON.stringify({ firmwareSafety: { on: mode.safetyOn } }));
     const editMod = require(path.join(ROOT, 'src/api/adoption/editConcept'));
     const routeFw = require(path.join(ROOT, 'src/lib/routeFirmware'));
+    const callerPub = mode.nonOwner ? OTHER_PUB : TA_PUB;
+    const callerPriv = mode.nonOwner ? OTHER_PRIV : TA_PRIV;
     const dTag = mode.target === 'word' ? 'word' : 'note';
-    const coord = '39998:' + TA_PUB + ':' + dTag;
+    const coord = '39998:' + callerPub + ':' + dTag;
     const baseEv = {
-      id: '1'.repeat(64), kind: 39998, pubkey: TA_PUB, created_at: 1700000000, content: '', sig: 'e'.repeat(128),
+      id: '1'.repeat(64), kind: 39998, pubkey: callerPub, created_at: 1700000000, content: '', sig: 'e'.repeat(128),
       tags: [['d', dTag], ['names', dTag, dTag + 's'], ['description', 'Old.']],
     };
     let signed = 0, published = 0, imported = 0;
     const handler = editMod.createEditConceptHandler({
-      requireAuth: () => 'a'.repeat(64),
-      getAssistantKeys: async () => ({ pubkey: TA_PUB, privkey: TA_PRIV }),
+      requireAuth: () => (mode.nonOwner ? 'b'.repeat(64) : 'a'.repeat(64)),
+      getAssistantKeys: async () => ({ pubkey: callerPub, privkey: callerPriv }),
       scanAll: async () => [baseEv],
       verify: () => true,
-      sign: (tpl, pk) => { signed++; return { ...tpl, pubkey: TA_PUB, id: '2'.repeat(64), sig: 'f'.repeat(128) }; },
+      sign: (tpl, pk) => { signed++; return { ...tpl, pubkey: callerPub, id: '2'.repeat(64), sig: 'f'.repeat(128) }; },
       publishLocal: async () => { published++; },
       isStored: async () => true,
       graphHas: async () => true,
@@ -519,6 +525,18 @@ test('E17: core firmware headers follow the firmware safety switch, ordinary hea
     assert(rec.status === 409 && rec.body && rec.body.code === wantCode && rec.signed === 0 && rec.published === 0 && rec.imported === 0,
       `record safety=${safetyOn} must refuse 409 ${wantCode} before signing: ${show(rec)}`);
   }
+  // Unlisted instance: non-owner Assistant's header stays editable with safety ON and OFF;
+  // owner's Assistant header still gets 409 firmware-unlisted with the migration command.
+  for (const safetyOn of [true, false]) {
+    const otherUnlisted = runChild({ target: 'note', safetyOn, unlisted: true, nonOwner: true });
+    assert(otherUnlisted.status === 200 && otherUnlisted.body && otherUnlisted.body.success === true && otherUnlisted.signed === 1 && otherUnlisted.published === 1,
+      `unlisted non-owner edit safety=${safetyOn} must succeed: ${show(otherUnlisted)}`);
+    const ownerUnlisted = runChild({ target: 'note', safetyOn, unlisted: true, nonOwner: false });
+    assert(ownerUnlisted.status === 409 && ownerUnlisted.body && ownerUnlisted.body.code === 'firmware-unlisted'
+      && String(ownerUnlisted.body.error || '').includes('tapestry lifecycle migrate --migration installed-firmware-list')
+      && ownerUnlisted.signed === 0 && ownerUnlisted.published === 0 && ownerUnlisted.imported === 0,
+      `unlisted owner edit safety=${safetyOn} must refuse 409 firmware-unlisted: ${show(ownerUnlisted)}`);
+  }
 });
 
 // ═══ S — structural ═══════════════════════════════════════════════════════════
@@ -571,6 +589,10 @@ test('S4: a firmware concept notice explains firmware safety and reinstalls, and
     && /\(await firmwareCoords\(\)\)\.has\(coord\)/.test(idx), 'the read, from the installed firmware in the graph');
   assert(/firmwareHeader: firmware\.has\(coord\),/.test(flat(code(src(ADOPTION_INDEX)))),
     'the Dictionary row says whether its own header is a firmware one (a row that only points at one isn\'t rebuilt)');
+  const handoff = src(path.join(ROOT, 'docs/DICTIONARY_PAGE_HANDOFF.md'));
+  assert(/Firmware concepts follow the owner's firmware safety switch/.test(handoff)
+    && !/Firmware concepts can be edited \(owner's decision\)/.test(handoff),
+    'docs/DICTIONARY_PAGE_HANDOFF.md must say firmware concepts follow the firmware safety switch');
 });
 
 test('S4b: firmwareHeader reaches the Dictionary\'s entries (computeConceptDictionary passes it through)', () => {

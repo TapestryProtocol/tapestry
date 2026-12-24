@@ -212,7 +212,7 @@ const WORDS = {
   HA8: "This panel will show the status of each node in the tapestry being displayed: whether it is orphaned, whether it validates, whether it has a tapestryKey and whether that key is unique, and whether it is in its reduced state.",
   // The Health Audit's Node Reduction, until it is built: what it will show, under HA1.
   HA9: "This panel will show whether there are any nodes in the tapestry being displayed that are not in their reduced state, and which nodes those are.",
-  // The Health Audit's JSON Schemas and Property Trees, until it is built: what it will show, under HA1.
+  // The Health Audit's JSON Schemas and Property Trees with a tapestry in view, until it is built: what it will show, under HA1.
   HA10: "This panel will show, for each JSON Schema node in the tapestry being displayed, whether it has an associated property tree, and whether the JSON Schema and its property tree match.",
   // A concept's tab "Health Audit" (story concept-health-audit #1; ADR concept-health-audit/0001 Decision 6 and Amendment
   // 1). The tree's other reasons are X276, X277 and X291 to X294, and "Check again" is X280.
@@ -230,6 +230,20 @@ const WORDS = {
   HA22: 'The next change to a property there brings the two in line.',
   HA23: ['Open Core nodes', 'Open Properties', 'Open Stored JSON'],
   HA24: 'The list shows the first {m}.',
+  // The whole graph's sub-tab "JSON Schemas and Property Trees" (story graph-health-audit #1; ADR graph-health-audit/0001
+  // Decision 6 and Amendment 1). HA25 stands on a concept's own tab too. The other reasons are X276, X277 and X291 to X294.
+  HA25: 'This concept has {n} JSON Schema nodes. A concept should have one.',
+  HA26: '{n} of {m} JSON Schemas match their property trees.',
+  HA27: ['All {n}', 'Match {n}', 'Differ {n}', 'No section {n}', "Can't be compared {n}", 'More than one on a concept {n}'],
+  HA28: ['{n} concepts have no JSON Schema, so they have no row: {names}.', '1 concept has no JSON Schema, so it has no row: {names}.'],
+  HA29: ['Concept', 'JSON Schema', 'Primary property', 'Property tree', 'Match'],
+  HA30: ['Present', 'None', "Can't be used", 'Missing', 'More than one', 'Match', 'Differs', 'No section', "Can't be compared"],
+  HA31: '{i} of {n}',
+  HA32: ['{h} of {f} fields', '{h} of 1 field', 'No fields, so none needed', 'No fields to look for'],
+  HA33: ['{n} fields have no property node.', '1 field has no property node.', '{n} property nodes have no field in the JSON Schema.', '1 property node has no field in the JSON Schema.', '{n} fields have another type in the property tree.', '1 field has another type in the property tree.'],
+  HA34: ['Sort and filter', 'Hide sort and filter', '{n} filters on', '1 filter on', 'Which concepts', 'All concepts', 'Firmware concepts', 'Not firmware', 'Sort by', 'Any problem', 'Order', 'Rows', 'Problems first', 'Problems last', 'Clear the filters'],
+  HA35: 'No JSON Schema fits these filters.',
+  HA36: ['{n} JSON Schemas', '1 JSON Schema', 'JSON Schemas', 'the JSON Schemas of this graph'],
   // ADR tapestry-explorer-nodes/0001 Amendment 3 (PRD D60): a graph too large to list at once. X244 stands in the
   // table's place with no label pressed, X245 with labels pressed; X246 under the label buttons on such a graph.
   X244: ["Too many nodes to list at once.", "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that."],

@@ -1652,8 +1652,12 @@ function shortKey(pubkey) {
   return `${String(pubkey || '').slice(0, 8)}…`;
 }
 
+const INSTALLED_RECORD_WHY = 'This node is the record of the firmware installed here. It changes only when firmware is installed.';
+
 /**
- * Whether a word's page shows "Edit {name}'s fields" (CH3), from graph describe-section's answer (Decision 4). With
+ * Whether a word's page shows "Edit {name}'s fields" (CH3), from graph describe-section's answer (Decision 4). For the
+ * installed-firmware record (`answer.installedRecord === true || answer.fields === 'firmware-record'`), always returns
+ * `{ control: false, why }` with `INSTALLED_RECORD_WHY`, never offering the safety switch. With
  * fields yes: { control: true, form: { renamable, sentence, nameLine } }, the sentence under the title CH21 (another
  * author's) or CH252 (firmware's), the line under a plain name CH22 or CH338, each in runs. Else { control: false, why }:
  * CH250 for a section only the author's letter holds, CH337 for one only firmware's file holds, each in runs; null for
@@ -1661,8 +1665,6 @@ function shortKey(pubkey) {
  * CH252 stands only while firmware safety is on (ADR firmware-safety-switch/0003 § 3, decision 55). CH337 and CH338
  * follow describe-section's `fields` and `rename`, which follow the switch already.
  */
-const INSTALLED_RECORD_WHY = 'This node is the record of the firmware installed here. It changes only when firmware is installed.';
-
 function sectionEdit(answer, WORDS, locked = true) {
   const none = { control: false, why: null };
   if (!isObject(answer)) return none;

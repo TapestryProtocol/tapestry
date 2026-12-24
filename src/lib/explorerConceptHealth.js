@@ -8,7 +8,7 @@
  *                            it, how many checks aren't built; rows, six, each { id, label, mark, entries }, mark its
  *                            check's outcome or null for a check not built. An entry is { schema, lines, details, links }:
  *     schema                 { tapestryKey, name }, the JSON Schema node the entry is about when the concept has more than
- *                            one, else null
+ *                            one, else null. With more than one, an entry that says so stands first, about none of them
  *     lines                  its sentences, in order, each as explorerReduction.js's parts { text, mono }, with bold: true on
  *                            a part in bold
  *     details                what "Show details" lists, each { line, node }: node the tapestryKey it links to, or null
@@ -91,7 +91,10 @@ function schemaEntry(e, mends, named, WORDS) {
 
 function treeEntries({ schemas, changeRefused }, byAssistant, WORDS) {
   if (!schemas.length) return [entry([lineOf(WORDS.HA19[1]), lineOf(WORDS.HA21)], { links: [{ words: WORDS.HA23[0], tab: 'core' }] })];
-  return schemas.map((e) => schemaEntry(e, byAssistant && !changeRefused, schemas.length > 1, WORDS));
+  const several = schemas.length > 1;
+  const each = schemas.map((e) => schemaEntry(e, byAssistant && !changeRefused, several, WORDS));
+  // More than one is a fault, whatever each says (ADR graph-health-audit/0001 Decision 3).
+  return several ? [entry([lineOf(WORDS.HA25, { n: count(schemas.length) }), lineOf(WORDS.HA21)], { links: [{ words: WORDS.HA23[0], tab: 'core' }] }), ...each] : each;
 }
 
 function healthOf(answer, WORDS) {

@@ -76,11 +76,12 @@ function lockRefusal(code, message, extra) {
 /**
  * The refusal code when `address` is the installed-firmware record, or null for any other address.
  * With safety on and `onCode` given (firmware-node or firmware-membership), answers `onCode`;
- * otherwise answers `firmware-record`.
+ * otherwise answers `firmware-record`. Pass `{ locked }` when the caller already read `firmwareLocked()`.
  */
-function installedRecordCode(address, onCode = null) {
+function installedRecordCode(address, onCode = null, { locked = null } = {}) {
   if (!reader().isInstalledRecord(address)) return null;
-  return onCode && firmwareLocked() ? onCode : FIRMWARE_RECORD.code;
+  const isLocked = locked === null ? firmwareLocked() : Boolean(locked);
+  return onCode && isLocked ? onCode : FIRMWARE_RECORD.code;
 }
 
 /**
@@ -99,20 +100,31 @@ function refuseInstalledRecord(address, opts) {
   if (err) throw err;
 }
 
+function underOtherAuthor(address) {
+  const ta = assistant();
+  if (!ta) return false;
+  const m = /^\d+:([0-9a-f]{64}):/.exec(address);
+  return !!(m && m[1] !== ta);
+}
+
 /**
  * Refusal object for a write route outside the operations list targeting `address`, or null when allowed:
  * the installed-firmware record stays locked with safety on (firmware-node) or off (firmware-record), and
  * any other firmware node follows the owner's firmware safety switch (firmware-node ending with SAFETY_LINE).
+ * On an instance with firmware and no installed list, nodes authored by another Assistant cannot be
+ * firmware's and skip the unlisted refusal.
  */
 function routeNodeLockRefusal(address, { name = null, conceptCode = null } = {}) {
   if (typeof address !== 'string' || !address) return null;
   const recordErr = installedRecordRefusal(address, { onCode: 'firmware-node', input: null });
   if (recordErr) return recordErr;
-  try {
-    require('../../index').refuseUnlisted();
-  } catch (err) {
-    if (err && err.code === 'firmware-unlisted') return err;
-    throw err;
+  if (!underOtherAuthor(address)) {
+    try {
+      require('../../index').refuseUnlisted();
+    } catch (err) {
+      if (err && err.code === 'firmware-unlisted') return err;
+      throw err;
+    }
   }
   if (firmwareLocked() && reader().isFirmwareNode(address)) {
     const label = name ? `"${name}" (${address})` : address;
