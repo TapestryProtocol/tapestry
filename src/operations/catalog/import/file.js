@@ -353,24 +353,36 @@ async function tapestryScope(read, rootKey, own, { firmwareNodes = new Set(), fi
     trackDetails: true,
   });
   const facts = new Map(found.facts);
-  // Only ConceptHeaders have property trees; pass only those keys so large scopes don't scan thousands of elements.
-  const headerKeys = found.keys.filter((k) => {
-    const f = facts.get(k);
-    return f && Array.isArray(f.labels) && f.labels.includes('ConceptHeader');
-  });
-  const trees = headerKeys.length ? await Sc.propertyTreesOf(read, headerKeys) : [];
-  const missingTrees = trees.filter((k) => !facts.has(k));
-  if (missingTrees.length) {
-    for (const [k, f] of await Sc.factsOf(read, missingTrees)) facts.set(k, f);
-  }
   const directKeys = new Set(found.directKeys);
   const gatheredKeys = new Set(found.gatheredKeys);
   const allSet = new Set(found.keys);
-  for (const k of trees) {
+  // Only ConceptHeaders have property trees; keep trees of direct headers direct and trees of gathered headers gathered.
+  const directHeaderKeys = found.keys.filter((k) => {
+    const f = facts.get(k);
+    return directKeys.has(k) && f && Array.isArray(f.labels) && f.labels.includes('ConceptHeader');
+  });
+  const gatheredHeaderKeys = found.keys.filter((k) => {
+    const f = facts.get(k);
+    return !directKeys.has(k) && gatheredKeys.has(k) && f && Array.isArray(f.labels) && f.labels.includes('ConceptHeader');
+  });
+  const directTrees = directHeaderKeys.length ? await Sc.propertyTreesOf(read, directHeaderKeys) : [];
+  const gatheredTrees = gatheredHeaderKeys.length ? await Sc.propertyTreesOf(read, gatheredHeaderKeys) : [];
+  const missingTrees = [...new Set([...directTrees, ...gatheredTrees])].filter((k) => !facts.has(k));
+  if (missingTrees.length) {
+    for (const [k, f] of await Sc.factsOf(read, missingTrees)) facts.set(k, f);
+  }
+  for (const k of directTrees) {
     const f = facts.get(k);
     if (Sc.isOwn(f, own) && !(f.uuid && firmwareNodes.has(f.uuid))) {
       allSet.add(k);
       directKeys.add(k);
+    }
+  }
+  for (const k of gatheredTrees) {
+    const f = facts.get(k);
+    if (Sc.isOwn(f, own) && !(f.uuid && firmwareNodes.has(f.uuid))) {
+      allSet.add(k);
+      if (!directKeys.has(k)) gatheredKeys.add(k);
     }
   }
   const all = [...allSet];

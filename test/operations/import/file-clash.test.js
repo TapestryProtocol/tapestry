@@ -610,8 +610,17 @@ function main() {
     // Changing hand-made concept (Beta Pack has 'Second pack quantity.') -> refused 409, dry & real
     const handChangedDry = I.runB({ ...common, state: I.copy(stateHand), label: 'clash-hand-chg-dry', requests: [post('dry', 'owner', packTwoOneClash.bytes, { dryRun: true })] });
     const handChanged = I.runB({ ...common, state: I.copy(stateHand), label: 'clash-hand-chg', requests: [post('imp', 'owner', packTwoOneClash.bytes)] });
-    // Unchanged hand-made concept (Alpha Pack has identical 'First pack quantity.') -> passes 200, dry & real
-    const handSame = I.runB({ ...common, state: I.copy(stateHand), label: 'clash-hand-same', requests: [post('dry', 'owner', packOne.bytes, { dryRun: true }), post('imp', 'owner', packOne.bytes)] });
+    // Unchanged hand-made concept (same assistant key as packOne so derived property slugs in property-tree-graph match) -> passes 200, dry & real
+    const sHandA = F.emptyGraph();
+    const fwA = X.firmware(sHandA, { key: X.KEYS.ta });
+    const commonA = { ownEvents: [...fwA.letters] };
+    const stateHandA = I.runA({
+      ...commonA,
+      state: sHandA,
+      label: 'clash-hand-a-mk',
+      requests: [X.op('mk', 'create-concept', { name: 'quantity', plural: 'quantities', description: 'First pack quantity.' })],
+    }).state();
+    const handSame = I.runA({ ...commonA, state: I.copy(stateHandA), label: 'clash-hand-same', requests: [post('dry', 'owner', packOne.bytes, { dryRun: true }), post('imp', 'owner', packOne.bytes)] });
     // Hand-made concept key at another address (Nonce Pack brings quantity~1) -> refused 409, dry & real
     const handKeyDry = I.runB({ ...common, state: I.copy(stateHand), label: 'clash-hand-key-dry', requests: [post('dry', 'owner', nonceBytes, { dryRun: true })] });
     const handKey = I.runB({ ...common, state: I.copy(stateHand), label: 'clash-hand-key', requests: [post('imp', 'owner', nonceBytes)] });
@@ -936,11 +945,11 @@ test('FC10: unchanged nodes never clash (layered tapestries and identical concep
     k1RemovedLinkDry, k1RemovedLink, k1ChangedLinkDry, k1ChangedLink, k1AddedBaseLinkDry, k1AddedBaseLink, k1OwnToBaseLink,
   } = await main();
 
-  // Row 1: Alpha is here; Layer arrives carrying Alpha whole with identical content -> 200, 9 new, 0 changed, 9 unchanged
+  // Row 1: Alpha is here; Layer arrives carrying Alpha whole with identical content -> 200, 12 new, 0 changed, 12 unchanged
   const r1Dry = answered(k1Row1, 'dry');
   const r1Real = answered(k1Row1, 'imp');
-  assert(r1Dry.counts.nodes === 9 && r1Dry.counts.changed === 0 && r1Dry.counts.unchanged === 9, `row 1 dryRun: expected 9 new, 0 changed, 9 unchanged; got ${show(r1Dry.counts)}`);
-  assert(r1Real.counts.nodes === 9 && r1Real.counts.changed === 0 && r1Real.counts.unchanged === 9, `row 1 real: expected 9 new, 0 changed, 9 unchanged; got ${show(r1Real.counts)}`);
+  assert(r1Dry.counts.nodes === 12 && r1Dry.counts.changed === 0 && r1Dry.counts.unchanged === 12, `row 1 dryRun: expected 12 new, 0 changed, 12 unchanged; got ${show(r1Dry.counts)}`);
+  assert(r1Real.counts.nodes === 12 && r1Real.counts.changed === 0 && r1Real.counts.unchanged === 12, `row 1 real: expected 12 new, 0 changed, 12 unchanged; got ${show(r1Real.counts)}`);
 
   // Row 2: Alpha is here; another tapestry arrives claiming the identical concept without importing Alpha -> refused 409 dry & real, nothing written; Alpha V2 still taken!
   const r2Dry = refused(k1Row2, 'dry', 409, CODE);
@@ -952,18 +961,18 @@ test('FC10: unchanged nodes never clash (layered tapestries and identical concep
   const r2BaseV2 = answered(k1Row2, 'base-v2');
   assert(r2BaseV2.counts.changed >= 1, `base's next version is still taken after row 2 claim refusal; got ${show(r2BaseV2.counts)}`);
 
-  // Row 3: Layer first, then Alpha -> 200, 0 new, 0 changed, 9 unchanged
+  // Row 3: Layer first, then Alpha -> 200, 0 new, 0 changed, 12 unchanged
   answered(k1Row3, 'layer');
   const r3Dry = answered(k1Row3, 'alpha-dry');
   const r3Real = answered(k1Row3, 'alpha');
-  assert(r3Dry.counts.nodes === 0 && r3Dry.counts.changed === 0 && r3Dry.counts.unchanged === 9, `row 3 dryRun: got ${show(r3Dry.counts)}`);
-  assert(r3Real.counts.nodes === 0 && r3Real.counts.changed === 0 && r3Real.counts.unchanged === 9, `row 3 real: got ${show(r3Real.counts)}`);
+  assert(r3Dry.counts.nodes === 0 && r3Dry.counts.changed === 0 && r3Dry.counts.unchanged === 12, `row 3 dryRun: got ${show(r3Dry.counts)}`);
+  assert(r3Real.counts.nodes === 0 && r3Real.counts.changed === 0 && r3Real.counts.unchanged === 12, `row 3 real: got ${show(r3Real.counts)}`);
 
-  // Row 4: Layer re-imported -> 200, 0 new, 0 changed, 18 unchanged
+  // Row 4: Layer re-imported -> 200, 0 new, 0 changed, 24 unchanged
   const r4Dry = answered(k1Row4, 're-dry');
   const r4Real = answered(k1Row4, 're');
-  assert(r4Dry.counts.nodes === 0 && r4Dry.counts.changed === 0 && r4Dry.counts.unchanged === 18, `row 4 dryRun: got ${show(r4Dry.counts)}`);
-  assert(r4Real.counts.nodes === 0 && r4Real.counts.changed === 0 && r4Real.counts.unchanged === 18, `row 4 real: got ${show(r4Real.counts)}`);
+  assert(r4Dry.counts.nodes === 0 && r4Dry.counts.changed === 0 && r4Dry.counts.unchanged === 24, `row 4 dryRun: got ${show(r4Dry.counts)}`);
+  assert(r4Real.counts.nodes === 0 && r4Real.counts.changed === 0 && r4Real.counts.unchanged === 24, `row 4 real: got ${show(r4Real.counts)}`);
 
   // Altered base: Layer carries Alpha with modified base-item -> refused 409 in both dry run and real, nothing written
   const modDry = refused(k1ModifiedDry, 'dry', 409, CODE);
@@ -1023,8 +1032,8 @@ test('FC11: hand-made concept belonging to no tapestry is protected when changed
   // Unchanged hand-made concept -> passes 200 with 0 changed in dry run and real
   const sameDry = answered(handSame, 'dry');
   const sameReal = answered(handSame, 'imp');
-  assert(sameDry.counts.changed === 0 && sameDry.counts.unchanged === 8, `unchanged hand-made dryRun: expected 0 changed, 8 unchanged; got ${show(sameDry.counts)}`);
-  assert(sameReal.counts.changed === 0 && sameReal.counts.unchanged === 8, `unchanged hand-made real: expected 0 changed, 8 unchanged; got ${show(sameReal.counts)}`);
+  assert(sameDry.counts.changed === 0 && sameDry.counts.unchanged === 11, `unchanged hand-made dryRun: expected 0 changed, 11 unchanged; got ${show(sameDry.counts)}`);
+  assert(sameReal.counts.changed === 0 && sameReal.counts.unchanged === 11, `unchanged hand-made real: expected 0 changed, 11 unchanged; got ${show(sameReal.counts)}`);
 
   // Same concept key at another address against hand-made concept -> refused 409 in dry run and real
   const keyDry = refused(handKeyDry, 'dry', 409, CODE);

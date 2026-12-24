@@ -562,13 +562,9 @@ async function simulateAfterScopes(read, {
       if (canBeOwn(a) && !firmwareNodes.has(a)) gathered.add(a);
     }
 
-    // Property trees of every ConceptHeader in direct ∪ gathered.
-    const headerAddrs = [];
-    for (const a of new Set([...direct, ...gathered])) {
-      const m = metaCache.get(a);
-      if (m && m.labels.includes('ConceptHeader')) headerAddrs.push(a);
-    }
-    if (headerAddrs.length) {
+    // Property trees keep the holding strength of their ConceptHeader (direct stays direct, gathered stays gathered).
+    const collectTreeProps = async (headerAddrs) => {
+      if (!headerAddrs.length) return [];
       const primaries = await getNeighbors('in', headerAddrs, [R.PRIMARY]);
       let frontier = primaries;
       const seenProps = new Set(primaries);
@@ -581,14 +577,23 @@ async function simulateAfterScopes(read, {
         }
         frontier = next;
       }
-      if (treeProps.size) {
-        await loadMeta([...treeProps]);
-        for (const p of treeProps) {
-          const m = metaCache.get(p);
-          if (m && m.labels.includes('Property') && canBeOwn(p) && !firmwareNodes.has(p)) direct.add(p);
-        }
-      }
+      if (!treeProps.size) return [];
+      await loadMeta([...treeProps]);
+      return [...treeProps].filter((p) => {
+        const m = metaCache.get(p);
+        return m && m.labels.includes('Property') && canBeOwn(p) && !firmwareNodes.has(p);
+      });
+    };
+    const directHeaderAddrs = [];
+    const gatheredHeaderAddrs = [];
+    for (const a of new Set([...direct, ...gathered])) {
+      const m = metaCache.get(a);
+      if (!m || !m.labels.includes('ConceptHeader')) continue;
+      if (direct.has(a)) directHeaderAddrs.push(a);
+      else gatheredHeaderAddrs.push(a);
     }
+    for (const p of await collectTreeProps(directHeaderAddrs)) direct.add(p);
+    for (const p of await collectTreeProps(gatheredHeaderAddrs)) if (!direct.has(p)) gathered.add(p);
 
     const addresses = new Set();
     const factByAddress = new Map();

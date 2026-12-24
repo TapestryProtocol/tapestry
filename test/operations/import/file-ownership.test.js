@@ -1012,7 +1012,10 @@ test('FO8: a file holding two concept headers with the same concept key is refus
 
 // ── Hand-made concept taken over named in dry-run & real-run answers ──
 test('FO9: hand-made concepts taken over (one and two) are named in dry run and real run; second import names none; changing one is still refused 409', async () => {
-  const { b, common } = await main();
+  // Run on world A so derived property slugs in property-tree-graph match the pack built on world A.
+  const sA = F.emptyGraph();
+  const fwA = X.firmware(sA, { key: X.KEYS.ta });
+  const commonA = { ownEvents: [...fwA.letters] };
   const packTwo = await buildPack({
     dTag: 'tapestry-takeover-two',
     name: 'Takeover Two',
@@ -1028,12 +1031,12 @@ test('FO9: hand-made concepts taken over (one and two) are named in dry run and 
   });
 
   // 1 hand-made concept
-  const sOne = I.runB({
-    ...common, state: I.copy(b.state), label: 'fo9-mk1',
+  const sOne = I.runA({
+    ...commonA, state: I.copy(sA), label: 'fo9-mk1',
     requests: [X.op('c1', 'create-concept', { name: 'pebble', plural: 'pebbles', description: 'A pebble.' })],
   }).state();
-  const rOne = I.runB({
-    ...common, state: I.copy(sOne), label: 'fo9-take1',
+  const rOne = I.runA({
+    ...commonA, state: I.copy(sOne), label: 'fo9-take1',
     requests: [
       post('dry', 'owner', packOne.bytes, { dryRun: true }),
       post('imp', 'owner', packOne.bytes),
@@ -1045,7 +1048,7 @@ test('FO9: hand-made concepts taken over (one and two) are named in dry run and 
     const d = answered(rOne, id);
     assert(Array.isArray(d.takenOverConcepts) && d.takenOverConcepts.length === 1, `${id}: names 1 taken-over concept; got ${show(d.takenOverConcepts)}`);
     const hit = d.takenOverConcepts[0];
-    assert(hit.name === 'pebble' && hit.address === `39998:${B}:pebble`, `${id}: names pebble; got ${show(hit)}`);
+    assert(hit.name === 'pebble' && hit.address === `39998:${I.TA_A}:pebble`, `${id}: names pebble; got ${show(hit)}`);
     assert(/Takeover One/.test(String(hit.words)) && /later version/i.test(String(hit.words)), `${id}: words say tapestry holds it and later version can change it; got ${show(hit.words)}`);
   }
   for (const id of ['again-dry', 'again']) {
@@ -1054,15 +1057,15 @@ test('FO9: hand-made concepts taken over (one and two) are named in dry run and 
   }
 
   // 2 hand-made concepts
-  const sTwo = I.runB({
-    ...common, state: I.copy(b.state), label: 'fo9-mk2',
+  const sTwo = I.runA({
+    ...commonA, state: I.copy(sA), label: 'fo9-mk2',
     requests: [
       X.op('c1', 'create-concept', { name: 'pebble', plural: 'pebbles', description: 'A pebble.' }),
       X.op('c2', 'create-concept', { name: 'twig', plural: 'twigs', description: 'A twig.' }),
     ],
   }).state();
-  const rTwo = I.runB({
-    ...common, state: I.copy(sTwo), label: 'fo9-take2',
+  const rTwo = I.runA({
+    ...commonA, state: I.copy(sTwo), label: 'fo9-take2',
     requests: [post('dry', 'owner', packTwo.bytes, { dryRun: true }), post('imp', 'owner', packTwo.bytes)],
   });
   for (const id of ['dry', 'imp']) {
@@ -1073,8 +1076,8 @@ test('FO9: hand-made concepts taken over (one and two) are named in dry run and 
 
   // First import that would change a hand-made concept is still refused 409 (dry & real)
   const changedPebble = mutateHeaderDesc(packOne.doc, 'pebble', 'Changed pebble description.');
-  const rChgHand = I.runB({
-    ...common, state: I.copy(sOne), label: 'fo9-chg-hand',
+  const rChgHand = I.runA({
+    ...commonA, state: I.copy(sOne), label: 'fo9-chg-hand',
     requests: [post('dry', 'owner', changedPebble.bytes, { dryRun: true }), post('imp', 'owner', changedPebble.bytes)],
   });
   refused(rChgHand, 'dry', 409, CLASH);
