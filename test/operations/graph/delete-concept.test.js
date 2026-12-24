@@ -499,7 +499,8 @@ test('DC17: a tag another node has too stays, its HAS_TAG gone; a tag two of its
 test('DC18: a graph that lists an address which only starts with one of its own doesn\'t stop it', async () => {
   const d = await ok('coin');
   const { p, after } = await main();
-  assert(d.nodes.length === 8 && nodeOf(after, headerOf(p, 'purse')) && nodeOf(after, p.node.mapTapestry), 'coin went; coin purse and the tapestry that lists it stay');
+  // Eight core nodes, and the three property nodes graph create-concept makes (story graph-operations-first-slice #132).
+  assert(d.nodes.length === 11 && nodeOf(after, headerOf(p, 'purse')) && nodeOf(after, p.node.mapTapestry), 'coin went; coin purse and the tapestry that lists it stay');
 });
 
 // ── AC11: callers, the list and the docs ──
@@ -842,7 +843,8 @@ test('DC45: before it deletes it locks the header, then its supersets, then its 
   const locked = writes.filter((x) => x.lock === 'set').flatMap((x) => x.keys);
   const rest = sorted(partsOf((await G.prepared()).state, key).map((x) => x.key).filter((x) => x !== key && !supersets.includes(x)));
   const wanted = [key, ...supersets, ...rest];
-  assert(rest.length === 6 && show(locked) === show(wanted), `the header, then the supersets, then the other parts, each in tapestryKey order (Decision 9, Amendment 2); got ${show(locked)}, wanted ${show(wanted)}`);
+  // Six core nodes, and the three property nodes graph create-concept makes (story graph-operations-first-slice #132).
+  assert(rest.length === 9 && show(locked) === show(wanted), `the header, then the supersets, then the other parts, each in tapestryKey order (Decision 9, Amendment 2); got ${show(locked)}, wanted ${show(wanted)}`);
   assert(show(sorted(writes.filter((x) => x.lock === 'cleared').flatMap((x) => x.keys))) === show(sorted(locked)), 'each lock is cleared again, so it leaves no trace');
   const header = one.statements.findIndex((x) => (x.keys || []).includes(key));
   assert(one.statements.slice(0, header).every((x) => x.kind === 'read'), 'nothing is written before the header\'s lock');
