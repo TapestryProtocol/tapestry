@@ -73,7 +73,7 @@ As the story says. Also: a rename's effect on property nodes and stored JSON.
 
 ## Amendment 1: what the build and its review changed (2026-12-24)
 
-Not yet read by the owner; it goes to them with the build's report.
+Reported to the owner with the build, who answered "Approve and open the PR" (2026-12-24).
 
 1. **Names.** `freeAddresses` is `giveAddresses`, and `newTree` is `planNewTree`. `madeProperty` and `notYetRebuilt` are shared too.
 2. **A first refresh that fails.** Decision 7 refreshes the Properties Set twice. When only the first of the two fails, the primary property's and the three property nodes' entries name the set without its slug, and nothing said so. `afterCommit` now refreshes those four again (NP23).

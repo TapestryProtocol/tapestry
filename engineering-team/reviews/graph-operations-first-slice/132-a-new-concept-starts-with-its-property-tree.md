@@ -2,14 +2,16 @@
 
 **Reviewer:** a Claude agent acting as Reviewer. It wrote none of the diff, and was given the diff and the three documents, not the builder's conclusions.
 **Date:** 2026-12-24
-**Diff:** `git diff 859f33c5..2dd2ea64` on `feat/new-concept-property-tree`: the story, design, test plan and failing tests (`9c1f143d`), the code (`2dd2ea64`). `859f33c5` was staging's tip.
+**Diff:** `git diff 859f33c5..f5933a6e` on `feat/new-concept-property-tree`: the story, design, test plan and failing tests (`f2bc6b74`), the code (`f5933a6e`). `859f33c5` was staging's tip.
 **Written down by:** the builder, from the reviewer's report, with what was done about each finding.
 
 ## Quality gates
 
-- [x] `npm test` on `2b234d5e`, read with `npm run gate:status`: run `20261224T063800Z-8220-bf9a`, PASS, 14571 passed, 0 failed, 665 skipped, 804 of 804 suites. 29 suites skip because they need a live stack. An earlier full run on `fe1c7eb1` failed 3 (`word-link` WL1, `help-matches-answers` HM1, `mcp-server-http` OP5), corrected since and in the plan's Amendment 1.
+- [x] `npm test` on `69bfe400`, read with `npm run gate:status`: run `20261224T063800Z-8220-bf9a`, PASS, 14571 passed, 0 failed, 665 skipped, 804 of 804 suites. 29 suites skip because they need a live stack. An earlier full run on `145491f5` failed 3 (`word-link` WL1, `help-matches-answers` HM1, `mcp-server-http` OP5), corrected since and in the plan's Amendment 1.
 - [x] `bash scripts/harness-lint.sh`: clean, 0 violations.
 - [ ] Nothing was run against Neo4j.
+
+The commits were rewritten once before the push, in the words of the story and the design record alone; the hashes here are the new ones, and every other file is the one the runs tested.
 
 ## Checked and found sound
 

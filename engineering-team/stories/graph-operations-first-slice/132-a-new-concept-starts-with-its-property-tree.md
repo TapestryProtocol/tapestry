@@ -3,7 +3,7 @@
 **Status:** In Progress. Story approved by the owner 2026-12-23, "Design the fix"; design and tests the same day, "Approve and build".
 **Drafted:** 2026-12-23, from the code on staging at 859f33c5.
 **Type:** Feature
-**Loom:** none found. The nearest is A10.20.c, a proposal nobody owns, about keeping Tapestry JSON up to date after element writes.
+**Loom:** no item. The nearest is A10.20.c, a proposal nobody owns, about keeping Tapestry JSON up to date after element writes.
 **Builds on:** `graph-operations-first-slice` #16 (create-concept) and #18 (the property operations), `word-property-nodes` #1 (property writes bring the Tapestry LMDB up to date), `concept-health-audit` #1 (the tab that shows the gap).
 
 ## Background
@@ -23,12 +23,12 @@ As the owner of an instance, I want each concept I make to have its property tre
 
 ## Acceptance criteria
 
-- [ ] **AC1. The tree is there at once.** Given an instance with firmware installed, when a concept is made with `graph create-concept`, or with "New concept" in the Explorer, then `name`, `slug` and `description` each have a property node directly under its primary property, of the type the JSON Schema gives. `name` and `slug` are required and `description` is not, as today. The property nodes are elements of the concept *property*, and are in the concept's Properties Set.
-- [ ] **AC2. The Health Audit check passes with no other step.** Straight after, `graph check-concept` passes "JSON Schema and property tree" for the concept, and `graph describe-concept` answers `treeInLine: true`. The Tapestry LMDB holds the Tapestry JSON of its core nodes and its property nodes.
-- [ ] **AC3. All or nothing.** The concept and its property nodes are written together. If either can't be, neither is made. If only the Tapestry LMDB can't be brought up to date, the concept stands and the answer names the nodes that are behind.
-- [ ] **AC4. The JSON Schema says what it says today.** It has the same fields, types and required list. Giving it to `graph set-schema` answers `unchanged`, with nothing caught up.
-- [ ] **AC5. The change can be traced, and deleting takes everything.** The change entry names the property nodes as well as the eight core nodes. `graph delete-concept` takes the property nodes with the concept.
-- [ ] **AC6. Everything else is as before.** A repeat call still answers `already-exists` and changes nothing, on an older concept with no tree too. Every refusal is the same. A firmware install makes the same nodes as today.
+- [x] **AC1. The tree is there at once.** Given an instance with firmware installed, when a concept is made with `graph create-concept`, or with "New concept" in the Explorer, then `name`, `slug` and `description` each have a property node directly under its primary property, of the type the JSON Schema gives. `name` and `slug` are required and `description` is not, as today. The property nodes are elements of the concept *property*, and are in the concept's Properties Set.
+- [x] **AC2. The Health Audit check passes with no other step.** Straight after, `graph check-concept` passes "JSON Schema and property tree" for the concept, and `graph describe-concept` answers `treeInLine: true`. The Tapestry LMDB holds the Tapestry JSON of its core nodes and its property nodes.
+- [x] **AC3. All or nothing.** The concept and its property nodes are written together. If either can't be, neither is made. If only the Tapestry LMDB can't be brought up to date, the concept stands and the answer names the nodes that are behind.
+- [x] **AC4. The JSON Schema says what it says today.** It has the same fields, types and required list. Giving it to `graph set-schema` answers `unchanged`, with nothing caught up.
+- [x] **AC5. The change can be traced, and deleting takes everything.** The change entry names the property nodes as well as the eight core nodes. `graph delete-concept` takes the property nodes with the concept.
+- [x] **AC6. Everything else is as before.** A repeat call still answers `already-exists` and changes nothing, on an older concept with no tree too. Every refusal is the same. A firmware install makes the same nodes as today.
 
 ## Out of scope
 

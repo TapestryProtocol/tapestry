@@ -3,7 +3,7 @@
 **Story:** `132-a-new-concept-starts-with-its-property-tree.md`
 **ADR:** `0132-create-concept-makes-the-property-tree.md`
 **Date:** 2026-12-23
-**Status:** Approved (the owner, 2026-12-23: "Approve and build"). Amendment 1, below, is not yet read by the owner.
+**Status:** Approved (the owner, 2026-12-23: "Approve and build"). Amendment 1, below: approved by the owner, 2026-12-24, "Approve and open the PR".
 
 One new suite, **NP**: `test/operations/graph/new-concept-property-tree.test.js`. It starts from the graph a firmware 1.0.0 install makes, with a real Tapestry LMDB in a temporary folder and the real refresh (`test/helpers/wordPropertyFixtures.js`). No Neo4j, relay, network or instance.
 
@@ -22,15 +22,15 @@ One new suite, **NP**: `test/operations/graph/new-concept-property-tree.test.js`
 
 ## Edge cases
 
-- [ ] **NP17**: `c++` beside `c`, `web 3`, an accented name and `__proto__` each get a tree in line.
-- [ ] **NP18**: a property address already held takes the next nonce.
-- [ ] **NP19**: an instance whose *property* concept has no JSON Schema can still make a concept.
-- [ ] **NP20**: an element made from its name alone still fits, and one with a description keeps it.
-- [ ] **NP21**: the Explorer's `formFields`, given a new concept's `describe-concept` answer, gives one optional Description text area. This pins the change a person will see.
-- [ ] **NP22**: after a rename, `check-concept` still passes and `describe-concept` says the tree is behind. This pins the known limit until it has its own story.
+- [x] **NP17**: `c++` beside `c`, `web 3`, an accented name and `__proto__` each get a tree in line.
+- [x] **NP18**: a property address already held takes the next nonce.
+- [x] **NP19**: an instance whose *property* concept has no JSON Schema can still make a concept.
+- [x] **NP20**: an element made from its name alone still fits, and one with a description keeps it.
+- [x] **NP21**: the Explorer's `formFields`, given a new concept's `describe-concept` answer, gives one optional Description text area. This pins the change a person will see.
+- [x] **NP22**: after a rename, `check-concept` still passes and `describe-concept` says the tree is behind. This pins the known limit until it has its own story.
 
-- [ ] **NP23** (review): a first store write that fails, and a later one that doesn't, leaves no entry incomplete.
-- [ ] **NP24** (review): `add-property`, `update-property` and `remove-property` on a new concept catch nothing up and leave its tree in line.
+- [x] **NP23** (review): a first store write that fails, and a later one that doesn't, leaves no entry incomplete.
+- [x] **NP24** (review): `add-property`, `update-property` and `remove-property` on a new concept catch nothing up and leave its tree in line.
 
 ## Existing tests that change
 
@@ -47,7 +47,7 @@ These were found by reading. The first full run may show others that count nodes
 
 ## Not covered by these suites
 
-- **A real Neo4j, and the time it takes.** One run on a scratch stack at review: make a concept, open its Health Audit tab, and time the call before and after. It needs the owner's machine, so it is asked for then.
+- **A real Neo4j, and the time it takes.** One run on a scratch stack at review: make a concept, open its Health Audit tab, and time the call before and after. Not done: it needs a machine with Neo4j.
 
 ## How to run
 
