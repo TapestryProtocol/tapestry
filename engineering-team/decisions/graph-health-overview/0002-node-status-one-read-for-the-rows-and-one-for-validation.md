@@ -41,9 +41,9 @@ We chose **Option A**.
 
 ### Decision 1: `graph list-node-status`, one answer for the whole graph
 
-It gives `total`, the counts `words` and `reduced`, `orphans` (`{ total, tags, changes, people, cards, others }`), `keys` (`{ outcome, missing, shared }`), a list `concepts` (`{ tapestryKey, name }`), and `rows`. A row is `{ tapestryKey, name, address, kind, concepts, orphan, key, reduced }`, with `concepts` as places in the list, most specific first, and `key` one of `unique`, `missing` or `shared` with how many nodes hold it.
+It gives `total`, the counts `words` and `reduced`, `orphans` (`{ total, tags, changes, people, cards, others }`), `keys` (`{ outcome, missing, shared, sharers }`: the nodes with no key, the keys on more than one node, and the nodes that have those), a list `concepts` (`{ tapestryKey, name }`), and `rows`. A row is `{ tapestryKey, name, kind, concepts, orphan, key, holders, reduced }`: `name` is its own, else the worked-out name the Nodes tab shows; `concepts` holds places in the list, most specific first; `key` is `unique`, `missing`, `shared` or `unchecked`, and `holders` says how many nodes have a shared key. As with the other checks, `pov` is taken and answered, and decides nothing.
 
-- **Words** are `list-words`' words, by the same walk (`threadDown`, `KIND`).
+- **Words** are `list-words`' words, by the same walk (`threadDown`, `KIND`), and also a node that would be one but has no tapestryKey. Such a node can't be checked.
 - **Reduced** is a word with at least one `IS_ATOMIZED_INTO`.
 - **It answers up to 50,000 rows** (`BOUND`), counted by words and listed orphans (Decision 2), not by the graph's size. Above that it gives the counts with `listed` false, and the page says there are too many to list. This replaces the story's pick for open question 3.
 
@@ -69,14 +69,15 @@ On the owner's instance the 15 are the 12 of the mockup and 3 placeholders.
 
 - **Missing:** no tapestryKey, or one that is empty or the placeholder `{}`.
 - **Shared:** with the constraint in place, only nodes without the label TapestryNode need a look, and Neo4j's stored counts say at once whether there are any. Without the constraint, all keys are compared on a graph of up to 50,000 nodes. On a larger one, Uniqueness says "Could not be checked".
-- Both are counted in full. At most 200 nodes of each get a row, and a line says so when there are more.
+- Both are counted in full. Words and listed orphans have their rows anyway; of the other kinds, at most 200 nodes of each problem get one, and a line says so when there are more.
 
 ### Decision 4: `graph check-validation`, up to 100 words
 
-It takes tapestryKeys and gives each `{ node, outcome, causes, concepts }`: the concepts are those whose JSON Schemas it doesn't fit, or that can't be used. No findings: the word's own page has them.
+It takes tapestryKeys (any text, so that one word with an odd key can't fail its whole request) and gives each `{ node, outcome, causes, concepts }`: the concepts are those whose JSON Schemas it doesn't fit, or that can't be used. No findings: the word's own page has them.
 
 - Each check is `checkOf`, with the JSON Schema's text from the Tapestry LMDB. The step that `_readiness.js` has for this moves to a shared module, `_storedSchema.js`, and both use it.
 - A word fails when any check fails; else it can't be checked when any could not be; else it passes. With no JSON Schema node on any of its concepts, the outcome is null.
+- `causes` is of the outcome given: `no-json` or `does-not-fit` for a failure, else `schema`, `unreadable-json` or `no-document`. With `no-json`, `concepts` is empty.
 - A relationship record that holds no JSON document can't be checked, as on its own page.
 
 ### Decision 5: the page

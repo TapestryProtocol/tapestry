@@ -91,5 +91,5 @@ Each has a pick, which stands unless the owner says otherwise.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-health-overview/0002-node-status-one-read-for-the-rows-and-one-for-validation.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/graph-health-overview/2-node-status.test-plan.md`
 - Review: (filled in after Review phase)
