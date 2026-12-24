@@ -3,7 +3,7 @@
 **Story:** `engineering-team/stories/graph-operations-first-slice/133-a-rename-keeps-the-property-tree.md`
 **ADR:** `engineering-team/decisions/graph-operations-first-slice/0133-a-rename-keeps-the-property-tree.md`
 **Date:** 2026-12-24
-**Status:** Approved (the owner, 2026-12-24: "Build the rename fix").
+**Status:** Approved (the owner, 2026-12-24: "Build the rename fix"). Amendment 1, below: approved by the owner, 2026-12-24, "Approve and open the PR".
 
 One new suite, **RN**: `test/operations/graph/rename-keeps-property-tree.test.js`. It starts from the graph a firmware 1.0.0 install makes, with a real Tapestry LMDB in a temporary folder and the real refresh (`test/helpers/wordPropertyFixtures.js`). No Neo4j, relay, network or instance.
 

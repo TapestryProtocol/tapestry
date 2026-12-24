@@ -62,7 +62,7 @@ As the story says.
 
 ## Amendment 1: what the build and its review changed (2026-12-24)
 
-To be reported to the owner with the build.
+Reported to the owner with the build, and approved by them (2026-12-24: "Approve and open the PR").
 
 1. **A tag with no tapestryKey.** A property node whose `json` or description tag has none can't be written, and failed the whole rename. `renamedTree` now leaves such a node as it is (RN20). `lifecycle migrate` gives the tag its key.
 2. **A protected concept can refuse an admin's rename.** The change entry now names property nodes, and the protection check judges each node an entry names. So when a property node is also an element of a concept the owner protects, an admin's rename is refused `protected-concept`, where it wasn't before: the rename now changes that element. The owner's rename lands (RN22). AC4's "no new refusal" holds for the operation's own refusals, not for this one. The *property* concept itself, when protected, refuses nothing more than before: a rename already changed the primary property, which is its element.
