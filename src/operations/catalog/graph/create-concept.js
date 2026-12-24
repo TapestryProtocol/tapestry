@@ -37,6 +37,12 @@ const CONCEPT = Object.freeze({
   },
 });
 
+/** The nodes still behind, in the property writes' shape, with what a repeat of this call does and doesn't do. */
+const CACHE_NOT_REBUILT = Object.freeze({
+  ...P.CACHE_NOT_REBUILT,
+  description: "Each node made, and the property concept's superset, whose JSON in the Tapestry LMDB could not be brought in line with the graph after the commit; empty when all were, and on already-exists, which refreshes nothing. graph set-schema, given the concept's JSON schema again, tries its primary property, property nodes, JSON schema node, property tree graph and Properties Set again, and the property concept's superset; not the header, superset, concept graph or core nodes graph",
+});
+
 module.exports = {
   group: 'graph',
   name: 'create-concept',
@@ -80,7 +86,7 @@ module.exports = {
         moreSimilar: { type: 'boolean', description: 'Whether there may be close concepts the list doesn\'t hold: true when more than ten matched, and true when the read for shared words met its limit, even with fewer than ten listed, since some headers that hold an asked word\'s letters were never checked. graph search with kind concept finds the rest' },
         note: { type: 'string', description: "On created: where the concept is kept. On already-exists for a firmware concept: that it is firmware's, and what refuses it" },
         cacheOutOfDate: P.CACHE,
-        cacheNotRebuilt: P.CACHE_NOT_REBUILT,
+        cacheNotRebuilt: CACHE_NOT_REBUILT,
         change: CHANGE_ENTRY,
       },
     },
@@ -208,11 +214,19 @@ module.exports = {
   /**
    * The Tapestry LMDB brought in line once the concept is committed (ADR graph-operations-first-slice/0132 Decision 7).
    * The Properties Set goes first too: its entry and its elements' name each other's slugs, so its elements' need it, and
-   * it needs theirs. What its last refresh answers is what counts.
+   * it needs theirs. When that first refresh fails and the later one doesn't, its elements' entries were built without
+   * its slug, so they are built again.
    */
   async afterCommit(data) {
-    const set = data && data.outcome === 'created' && data.cacheNotRebuilt.find((n) => n.key === data.concept.nodes.properties);
-    if (set) await refreshCopies([set]);
-    return refreshedList(data);
+    if (!data || data.outcome !== 'created') return data;
+    const setKey = data.concept.nodes.properties;
+    const elements = new Set([data.concept.nodes.primaryProperty, ...data.properties.map((p) => p.property)]);
+    const all = data.cacheNotRebuilt;
+    const first = await refreshCopies(all.filter((n) => n.key === setKey));
+    const out = await refreshedList(data);
+    if (!first.notRebuilt.length || out.cacheNotRebuilt.some((n) => n.key === setKey)) return out;
+    const again = await refreshCopies(all.filter((n) => elements.has(n.key)));
+    const behind = [...out.cacheNotRebuilt.filter((n) => !elements.has(n.key)), ...again.notRebuilt];
+    return { ...out, cacheOutOfDate: behind.length > 0, cacheNotRebuilt: behind };
   },
 };

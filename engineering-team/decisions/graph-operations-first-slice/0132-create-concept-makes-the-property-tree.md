@@ -70,3 +70,16 @@ Run in memory, on a copy of staging's code, with no graph:
 ## Out of scope
 
 As the story says. Also: a rename's effect on property nodes and stored JSON.
+
+## Amendment 1: what the build and its review changed (2026-12-24)
+
+Not yet read by the owner; it goes to them with the build's report.
+
+1. **Names.** `freeAddresses` is `giveAddresses`, and `newTree` is `planNewTree`. `madeProperty` and `notYetRebuilt` are shared too.
+2. **A first refresh that fails.** Decision 7 refreshes the Properties Set twice. When only the first of the two fails, the primary property's and the three property nodes' entries name the set without its slug, and nothing said so. `afterCommit` now refreshes those four again (NP23).
+3. **What puts a failed refresh right.** Decision 8's `set-schema` retries the primary property, the property nodes, the JSON Schema node, the property tree graph, the Properties Set and *property*'s superset. It does not retry the header, the superset, the concept graph or the core nodes graph. `cacheNotRebuilt`'s description on this operation says so.
+4. **A rename leaves the stored JSON behind, and a derive no longer mends it.** Consequences says `update-concept` leaves the Tapestry LMDB as it was. Before this change a new concept had no entry there, so a derive after a rename built one from the graph. Now it has one, and a derive (the Dashboard's, or a node's own) builds on the `word` it finds stored, so the old names stay. Concepts already derived behave this way today. `update-concept` needs an `afterCommit` of its own; that belongs to the story on renames, and should come next.
+5. **An instance whose *property* concept asks for more.** If its JSON Schema requires a field these nodes don't have, the concept is made all the same (no new refusal), and the next property write on it is refused `invalid-fields`.
+6. **`__proto__`.** A concept with this name has its tree in line in the graph. The Tapestry LMDB's encoder can't hold a key of that name, so `check-concept` can't find its section. That was so before.
+7. **Deleting.** `delete-concept` names the entries it leaves in the Tapestry LMDB, as before; a new concept now leaves eleven.
+8. **Not timed on a real Neo4j.** In one transaction, making a concept went from 41 write statements and 10 reads to 56 and 12, and from no store writes to 13 after the commit (counted over the test graph).

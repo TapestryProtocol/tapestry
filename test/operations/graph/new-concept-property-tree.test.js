@@ -32,6 +32,10 @@
  *   NP20 an element made from its name alone fits, and one with a description keeps it
  *   NP21 the Explorer's formFields gives one optional Description text area for a new concept
  *   NP22 the known limit: after a rename check-concept still passes, and describe-concept says the tree is behind
+ *
+ * From the review:
+ *   NP23 a first store write that fails and a later one that doesn't leave no entry without a slug and unnamed
+ *   NP24 add-property, update-property and remove-property on a new concept catch nothing up and leave it in line
  */
 
 const crypto = require('crypto');
@@ -404,6 +408,42 @@ test('NP22 [the known limit]: after a rename check-concept still passes, and des
   r.data('rename');
   assert(r.data('check').propertyTree.outcome === 'passes', `NP22: the check goes by fields, places and types; got ${show(r.data('check').propertyTree).slice(0, 500)}`);
   assert(r.data('describe').treeInLine === false && r.data('describe').problems.some((p) => p.code === 'tree-behind-schema'), `NP22: the property nodes still say gadget (${ADR}, Consequences); when a story brings them in line on a rename, this test changes with it; got ${show(r.data('describe').problems)}`);
+});
+
+test("NP23 [AC3; review, finding 3]: when only the first store write fails, nothing is left incomplete and reported fine", async () => {
+  const flaky = path.join(tmp('new-concept-tree-flaky-'), 'firstPutFails.js');
+  fs.writeFileSync(flaky, `'use strict';\nconst store = require(${show(path.join(ROOT, 'src/lib/tapestry-store.js'))});\nconst real = store.put;\nlet n = 0;\nstore.put = async function put(...a) { n += 1; if (n === 1) throw new Error('the test failed the first store write'); return real.apply(this, a); };\n`);
+  const where = W.start({ label: 'new-concept-tree-first-put-' });
+  const r = W.run(where, [post('gadget', 'create-concept', { name: 'gadget' })], { preload: [flaky] });
+  const d = r.data('gadget');
+  const [state, store] = [r.state(), r.store()];
+  const all = eleven('NP23', state, d);
+  const own = new Set(all);
+  assert(r.puts.length > 13, `NP23: the path under test ran: the set's elements were refreshed again; got ${r.puts.length} store writes`);
+  assert(d.cacheOutOfDate === false && show(d.cacheNotRebuilt) === show([]), `NP23: nothing is named; got ${show(d.cacheNotRebuilt)}`);
+  const problems = all.map((key) => behindIn(state, store, key)).filter(Boolean);
+  const blank = all.filter((key) => key !== d.concept.nodes.conceptHeader && unnamed(store[key], new Set([d.concept.nodes.properties])).length && own.has(key));
+  assert(problems.length === 0 && blank.length === 0, `NP23: and nothing is behind or names the Properties Set without its slug; got ${show([problems, blank.map((k) => W.nameOf(state, k))])}`);
+});
+
+test('NP24 [AC1, AC4]: a property write on a new concept catches nothing up, and leaves its tree in line', async () => {
+  const { d, state, where } = await main();
+  const keys = three('NP24', state, d);
+  const w = W.start({ from: where, label: 'new-concept-tree-writes-' });
+  const c = d.concept.conceptHeader;
+  const r = W.run(w, [
+    post('add', 'add-property', { concept: c, name: 'weight', type: 'number' }),
+    post('update', 'update-property', { property: keys.name, description: 'What it is called.' }),
+    post('remove', 'remove-property', { property: keys.description }),
+    get('check', 'check-concept', { concept: c }),
+    get('describe', 'describe-concept', { concept: c }),
+  ]);
+  for (const id of ['add', 'update', 'remove']) {
+    const x = r.data(id);
+    assert(show(x.caughtUp) === show({ added: [], changed: [], removed: [] }) && x.cacheOutOfDate === false, `NP24 ${id}: nothing to catch up, and nothing behind; got ${show({ c: x.caughtUp, n: x.cacheNotRebuilt })}`);
+  }
+  assert(show(r.data('describe').properties.map((p) => p.name).sort()) === show(['name', 'slug', 'weight']) && r.data('describe').treeInLine === true, `NP24: name, slug and weight, in line; got ${show(r.data('describe').problems)}`);
+  assert(r.data('check').answer.outcome === 'passes', `NP24: and check-concept passes; got ${show(r.data('check').answer)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

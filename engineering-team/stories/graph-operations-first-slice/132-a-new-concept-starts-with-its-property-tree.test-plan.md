@@ -3,7 +3,7 @@
 **Story:** `132-a-new-concept-starts-with-its-property-tree.md`
 **ADR:** `0132-create-concept-makes-the-property-tree.md`
 **Date:** 2026-12-23
-**Status:** Approved (the owner, 2026-12-23: "Approve and build")
+**Status:** Approved (the owner, 2026-12-23: "Approve and build"). Amendment 1, below, is not yet read by the owner.
 
 One new suite, **NP**: `test/operations/graph/new-concept-property-tree.test.js`. It starts from the graph a firmware 1.0.0 install makes, with a real Tapestry LMDB in a temporary folder and the real refresh (`test/helpers/wordPropertyFixtures.js`). No Neo4j, relay, network or instance.
 
@@ -29,6 +29,9 @@ One new suite, **NP**: `test/operations/graph/new-concept-property-tree.test.js`
 - [ ] **NP21**: the Explorer's `formFields`, given a new concept's `describe-concept` answer, gives one optional Description text area. This pins the change a person will see.
 - [ ] **NP22**: after a rename, `check-concept` still passes and `describe-concept` says the tree is behind. This pins the known limit until it has its own story.
 
+- [ ] **NP23** (review): a first store write that fails, and a later one that doesn't, leaves no entry incomplete.
+- [ ] **NP24** (review): `add-property`, `update-property` and `remove-property` on a new concept catch nothing up and leave its tree in line.
+
 ## Existing tests that change
 
 | Test | Today | After |
@@ -49,3 +52,15 @@ These were found by reading. The first full run may show others that count nodes
 ## How to run
 
 One suite at a time, with `HOME` at an empty folder and `BRAINSTORM_CONF_PATH` at a dead address. Never the full `npm test` on the owner's Mac.
+
+## Amendment 1: further changes to existing tests (2026-12-24)
+
+The first run showed more places that count a new concept's nodes, or that rely on a new concept having no property node.
+
+| Where | Change | Why |
+|---|---|---|
+| `test/helpers/propertyGraph.js` | `prepare` takes the property nodes out of the eight concepts it makes with `create-concept` | Its suites (`add-property` AP2, AP11 and AP16, and `set-schema` SS1, failed) say what the first property write does for a concept with no tree. Graphs still hold such concepts, so the suites keep testing them, their own text unchanged. The fixture's graph is the same as before, compared node by node and link by link |
+| `delete-concept` DC18, DC45; `delete-concept-agent-through-cli` XDC1 | 8 nodes becomes 11, and 6 other parts becomes 9 | A deleted concept takes its three property nodes with it |
+
+- **NP14** checks that the firmware target has none of these property nodes and no primary property written as a property write leaves it, not that it is byte for byte the same. `conceptNodes` and `src/firmware/` are untouched.
+- **NP17**: `__proto__` is held to `treeInLine` alone (ADR 0132 Amendment 1, item 6).
