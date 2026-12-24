@@ -1172,6 +1172,28 @@ test('PL3: the last concept\'s line holds CH241, not CH6, with CH5 then CH14; an
   assert(wrong.length === 0, `PL3 (${ADR} Decisions 1 and 11; design decision 35; story criteria 1 and 7): ${wrong.join('; ')}`);
 });
 
+test('PL3b [node-reduction-verdict #2, AC10]: Rover is a value too: the line of tapestry value, a concept that doesn\'t count, has no control, dog\'s line reads CH241 as Rover\'s last concept, and the add card names dog alone as Rover\'s concept', async () => {
+  const wrong = [];
+  const value = { tapestryKey: 'tk-tapestry-value', name: 'tapestry value', key: 'tapestryValue' };
+  const ref = ({ tapestryKey, name }) => ({ tapestryKey, name });
+  const dog = { tapestryKey: 'tk-dog', name: 'dog', key: 'dog' };
+  const nodeConcepts = () => ok({ node: 'tk-rover', pov: POV, concepts: [{ ...dog, counts: true, sets: [] }, { ...value, counts: false, sets: [] }], wordTypes: null, takesMemberships: true });
+  const word = () => ok({ node: nodeOf('tk-rover', 'Rover'), pov: POV, concepts: [ref(dog), ref(value)], validationNodes: [], place: { as: 'element', concept: ref(dog) } });
+  await withPage({ answers: { word, nodeConcepts } }, async (p) => {
+    const line = lineOf(p.env.tree, 'tapestry value');
+    if (!line) wrong.push('tapestry value has a line');
+    else if (buttonsIn(line).some((b) => /^Remove |^Add /.test(nameOf(b)))) wrong.push(`its line has no control; got ${show(buttonsIn(line).map(nameOf))}`);
+    const say = sayOf(lineOf(p.env.tree, 'dog'));
+    if (!say || !flat(vtext(say)).startsWith(plain(R(W().CH241, { concept: 'dog', kind: 'word' })))) wrong.push(`dog's line reads CH241; got ${show(say && flat(vtext(say)))}`);
+    if (removeOf(p.env.tree, 'dog')) wrong.push('and has no CH6');
+    await openAdd(p, 'PL3b');
+    await choose(p, 'cat', 'PL3b');
+    const add = plain(R(W().CH228, { concept: 'cat', set: 'superset for the concept of cats', current: 'dog' }));
+    if (!hasText(formOf(p.env.tree), add)) wrong.push(`the add card reads ${show(add)}; got ${show(flat(vtext(formOf(p.env.tree))))}`);
+  });
+  assert(wrong.length === 0, `PL3b (ADR node-reduction-verdict/0002 Amendment 1, point 8): ${wrong.join('; ')}`);
+});
+
 // ── PL4 to PL7: the add card ─────────────────────────────────────────────────────────────────────────────────────
 
 test('PL4: the add card opens under the head and above the lines: CH220, CH222 over CH223 with focus, the filled button disabled in CH229\'s second form, Cancel; one list-concepts read', async () => {

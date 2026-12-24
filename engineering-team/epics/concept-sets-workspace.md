@@ -1,7 +1,7 @@
 # Epic: concept-sets-workspace
 
 **Created:** 2026-12-20
-**Status:** Active
+**Status:** Done
 **Loom:** A12.16 (https://loom.brainstorm.world/t/A12.16), from proposal P-225. Spec and breakdown: [`docs/loom/A12.16.md`](../../docs/loom/A12.16.md), merged in TapestryProtocol/tapestry#521.
 
 ## Goal
@@ -21,10 +21,11 @@ An Explorer concept page shows a concept's elements and its sets, but never the 
 3. Loom A12.16.c: the workspace in the Explorer's design guide and words file. This one goes through the product team's Experience Design phase, not this harness.
 4. `stories/concept-sets-workspace/3-sets-workspace-for-looking.md` (Loom A12.16.d): the workspace for looking: the tree, the selection and the list. ADR 0003. A12.15.c lands first; the conditions for merging after it are in ADR 0003's Consequences.
 5. `stories/concept-sets-workspace/4-sets-workspace-changes.md` (Loom A12.16.e): the changes, by chooser: add, move, take out and a new set, with the locks. ADR 0004. Story g's firmware lock folds in here (decided by David at the story's gate, 2026-12-21).
-6. Loom A12.16.f: drag and drop.
-7. Loom A12.16.g: the firmware lock line. Folded into story 4 (A12.16.e); David retires it on Loom once story 4 lands.
+6. `stories/concept-sets-workspace/5-sets-workspace-drag-and-drop.md` (Loom A12.16.f): drag and drop.
+7. Loom A12.16.g: the firmware lock line. Folded into story 4 (A12.16.e). David retired it on Loom on 2026-12-22.
+8. `stories/concept-sets-workspace/6-set-tags-hold-long-names.md` (no Loom task): a bug found at the book's close. A set tag's long name prints over its neighbours.
 
-The engineering stories are numbered 1 to 6 here, in Loom's order, leaving out story c. So stories 2 to 6 here are Loom's b, d, e, f and g.
+The engineering stories are numbered 1 to 6 here. Stories 1 to 5 are Loom's a, b, d, e and f, leaving out stories c and g, and story 6 has no Loom task.
 
 ## Key facts / guardrails
 

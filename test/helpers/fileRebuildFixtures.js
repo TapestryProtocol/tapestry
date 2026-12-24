@@ -212,7 +212,7 @@ function seedStore(dir, entries) {
 /** Every entry of a folder's store → { key: envelope }. */
 function dumpStore(dir) {
   if (!fs.existsSync(path.join(dir, 'lmdb'))) return {};
-  const out = storeScript(dir, "const o = {}; for (const k of store.listKeys()) o[k] = store.get(k); process.stdout.write('RESULT:' + JSON.stringify(o));");
+  const out = storeScript(dir, "const o = {}; for (const k of store.listKeys(10000)) o[k] = store.get(k); process.stdout.write('RESULT:' + JSON.stringify(o));");
   const line = out.split('\n').find((l) => l.startsWith('RESULT:'));
   if (!line) throw setupFail('the store dump printed nothing');
   return JSON.parse(line.slice('RESULT:'.length));

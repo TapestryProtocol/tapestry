@@ -97,6 +97,28 @@ test('NWL3: NON_WORD_KINDS, isNonWordKind, nonWordMeta, and relationshipQuery', 
   assert(relationshipQuery('change-entry') === null);
 });
 
+test('NWL3b [node-reduction-verdict #2, AC10]: K28, K29, NW9 and NW10 stand in the guide and in WORDS; an Atom and a tapestry value are non-word kinds, with their own kind line and sentence', () => {
+  delete require.cache[require.resolve(WORDS_MOD)];
+  const { WORDS } = require(WORDS_MOD);
+  const wrong = [];
+  for (const [id, want] of [
+    ['K28', 'Node · an Atom, which is not a word'], ['K29', 'Node · a tapestry value, which is not a word'],
+    ['NW9', 'This node is not a word. It is an Atom, which holds one field of a word.'], ['NW10', 'This node is not a word. It is a value that Atoms point to.'],
+  ]) {
+    let row;
+    try { [row] = wordsRow(id); } catch (err) { row = null; }
+    if (row !== want) wrong.push(`the guide's ${id} is ${show(row)}, want ${show(want)}`);
+    if (WORDS[id] !== want) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(want)}`);
+  }
+  const { isNonWordKind, nonWordMeta } = loadMod();
+  for (const [kind, kindId, sentenceId] of [['atom', 'K28', 'NW9'], ['tapestry-value', 'K29', 'NW10']]) {
+    if (!isNonWordKind(kind)) wrong.push(`isNonWordKind(${show(kind)}) is true`);
+    const meta = nonWordMeta({ kind }, WORDS);
+    if (!meta || meta.kindId !== kindId || show(meta.sentenceIds) !== show([sentenceId])) wrong.push(`nonWordMeta of ${kind} gives ${kindId} and ${sentenceId}; got ${show(meta)}`);
+  }
+  assert(wrong.length === 0, `NWL3b (ADR node-reduction-verdict/0002 Decisions 8 and 9): ${wrong.join('; ')}`);
+});
+
 test('NWL4: previewTagValue cuts after 300 characters and reports truncated', () => {
   const { previewTagValue } = loadMod();
   const short = previewTagValue('short');

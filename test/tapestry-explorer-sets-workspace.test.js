@@ -55,8 +55,8 @@
  *   WP4 (AC4)  plain press, ⌘- and Ctrl-press, "∩"; the superset's and the no-set rows; the last set out; pressed on
  *              every row of a set; exactly the matching elements; the bar of selected sets with its ×'s and Clear
  *   WP5 (AC5)  the list's title and line (CH412, CH413, W6); its filter box past 10 rows; each row's name link, tags
- *              (CH419) and "Preview"; CH415's three forms, X107 and X108; nothing to drag (story 4's controls aside), and the
- *              tree's caption exactly CH401's second form with ⌘ or Ctrl
+ *              (CH419) and "Preview"; CH415's three forms, X107 and X108; nothing to drag but an element's row, and the
+ *              tree's caption exactly CH401's second form with ⌘ or Ctrl, then at most its third
  *   WP6 (AC6)  the three reads, their queries, each to its last cursor, each started once; no other read; reading
  *              (X85, five skeleton rows, CH416, skeleton counts); a later page failing (X40, CH417, Try again keeping
  *              the rows); the first page failing; the sets failing; list-set-links failing (CH410); 403 to the gate
@@ -96,6 +96,14 @@
  * Story concept-sets-workspace #4 (ADR 0004) adds change controls to this workspace. Its Test Design amended WP5 to
  * leave them out of "nothing to drag", WP7's tab order to leave them out ('change'; story 4's WC13 places them), and
  * the words a string may be to take in CH420 to CH452 and CH330.
+ *
+ * Story concept-sets-workspace #5 (ADR 0005) lets an element's row be dragged and gives the caption CH401's third form.
+ * Its Test Design amended WP5 to allow both. Who can drag, and who sees that form, is its own suite's
+ * (test/tapestry-explorer-sets-workspace-drag.test.js, WD1 and WD2).
+ *
+ * Story concept-sets-workspace #6 (a bug) lets a set tag grow with a name that wraps. Its Test Design amended WP11: the
+ * tag's box is at least 28 px high, with no fixed height. How it grows is its own suite's
+ * (test/tapestry-explorer-sets-workspace-long-names.test.js, WN).
  *
  * EXPECTED at Test Design: every case fails at its first look for the workspace. The route `sets` still renders
  * SetsTable, so the bare Sets path shows today's table (CP4) and no switch, no tree card titled "Sets" and no list.
@@ -249,7 +257,7 @@ function viewOf(w, ck) {
       const rest = byName(held.filter((s) => s !== c.superset).map((s) => refOf(w, s))).map((r) => r.tapestryKey);
       const ordered = [...held.filter((s) => s === c.superset), ...rest];
       return {
-        tapestryKey: e.key, name: e.name, address: `39999:${AUTHOR}:${e.key}`, author: AUTHOR, own: true,
+        tapestryKey: e.key, name: e.name, address: e.name === null ? null : `39999:${AUTHOR}:${e.key}`, author: e.name === null ? null : AUTHOR, own: true,
         sets: ordered.map((s) => ({ tapestryKey: s, name: nameIn(w, s), removeRefused: null, moveRefused: null })),
       };
     })
@@ -1765,27 +1773,21 @@ const CHANGE_NAMES = () => {
   const w = W();
   return [tplRe(w.CH418[1]), tplRe(w.CH420[1]), tplRe(w.CH421[0]), tplRe(w.CH421[1]), tplRe(w.CH127[0])];
 };
-function changeControls(p) {
-  const w = W();
-  const t = p.env.tree;
-  const c = cards(t);
-  const scope = [c.tree, c.list].filter(Boolean);
-  const out = [];
-  const bar = tplRe(w.CH414[1]);
-  for (const s of scope) {
-    for (const b of visibleAll(s, (x) => isButton(x) || isLink(x))) {
-      const name = accName(t, b);
-      const words = flat(vtext(b));
-      if (bar.test(name)) continue;
-      if (CHANGE_NAMES().some((re) => re.test(name)) || [w.CH420[0], w.CH10[0]].includes(words) || tplRe(w.CH421[0]).test(words) || words === w.CH421[1]) out.push(name || words);
-    }
-    for (const x of all(s, (y) => isNode(y) && (y.props.draggable === true || y.props.draggable === 'true' || typeof y.props.onDragStart === 'function'))) out.push(`something to drag (${x.type})`);
-  }
-  for (const r of listRows(t)) for (const b of visibleAll(r.row, isButton)) if (flat(vtext(b)) === w.CH418[0]) out.push(`× on ${r.name}'s row`);
-  return out;
+/** The tree's caption, word for word: CH401's second form filled, alone or followed by its third (concept-sets-workspace
+ *  #5, whose WD2 says who sees it). */
+function captioned(treeCard, second, alt) {
+  const both = `${second} ${plain(fill(W().CH401[2], { alt }))}`;
+  return visibleAll(treeCard, (x) => [second, both].includes(flat(vtext(x)))).length > 0;
+}
+/** What can be dragged in the two cards, but for an element's own row (concept-sets-workspace #5): a set, a tag, a name. */
+function dragsBesideRows(p) {
+  const c = cards(p.env.tree);
+  const can = (x) => x.props.draggable === true || x.props.draggable === 'true' || typeof x.props.onDragStart === 'function';
+  return [c.tree, c.list].filter(Boolean).flatMap((s) => all(s, (x) => isNode(x) && can(x) && !(c.list && contains(c.list, x) && classesOf(x).includes('explorer-set-list-row'))))
+    .map((x) => `${x.type} "${flat(vtext(x)).slice(0, 40)}"`);
 }
 
-test('WP5 (AC5): the list\'s title and line (CH412, CH413); its filter box past 10 rows; each row A to Z with its name link, its direct sets as tags (CH419) that select, and "Preview" (X69); CH415, X107 and X108; nothing to drag, and the tree\'s caption exactly CH401\'s second form', caseOf('WP5', async () => {
+test('WP5 (AC5): the list\'s title and line (CH412, CH413); its filter box past 10 rows; each row A to Z with its name link, its direct sets as tags (CH419) that select, and "Preview" (X69); CH415, X107 and X108; nothing to drag but an element\'s row, and the tree\'s caption exactly CH401\'s second form, then at most its third', caseOf('WP5', async () => {
   const k = P();
   const w = W();
   const world = petsWorld();
@@ -1831,9 +1833,10 @@ test('WP5 (AC5): the list\'s title and line (CH412, CH413); its filter box past 
       const n = p.router.navs.slice(n0);
       if (n.length !== 1 || n[0].replace || !sameAddress(n[0].to, setsHref(k.concept, { select: [k.Outdoor] }))) wrong.push(`pressing a tag's name selects that set alone, with one push; got ${show(n)}`);
     }
-    // Story concept-sets-workspace #4 adds the change controls (its own suite checks them): only dragging stays out.
-    const bad = changeControls(p).filter((s) => s.startsWith('something to drag'));
-    if (bad.length) wrong.push(`nothing to drag; got ${show(bad)}`);
+    // Stories concept-sets-workspace #4 and #5 add the change controls and the drag of a row (their own suites check
+    // them): nothing else here can be dragged.
+    const bad = dragsBesideRows(p);
+    if (bad.length) wrong.push(`nothing to drag but an element's row; got ${show(bad)}`);
   });
 
   await withPage({ at: SETS(k.concept) }, async (p) => {
@@ -1842,11 +1845,9 @@ test('WP5 (AC5): the list\'s title and line (CH412, CH413); its filter box past 
     const count = countWords(o.all);
     if (!c.list || !visibleAll(c.list, (x) => flat(vtext(x)) === count).length) wrong.push(`the superset's line reads "${count}" alone (CH413)`);
     const caption = plain(fill(w.CH401[1], { concept: 'pets', key: w.KEY.mac }));
-    if (!c.tree || !visibleAll(c.tree, (x) => flat(vtext(x)) === caption).length) wrong.push(`on a Mac the tree's caption is exactly "${caption}" (CH401's second form)`);
-    const drag = plain(w.CH401[2]).split('{')[0].trim();
-    if (textHas(t, drag)) wrong.push(`no sentence about dragging ("${drag}", CH401's third form)`);
-    const bad = changeControls(p).filter((s) => s.startsWith('something to drag'));
-    if (bad.length) wrong.push(`nothing to drag on the superset's list; got ${show(bad)}`);
+    if (!c.tree || !captioned(c.tree, caption, '⌥')) wrong.push(`on a Mac the tree's caption is exactly "${caption}" (CH401's second form), then at most its third`);
+    const bad = dragsBesideRows(p);
+    if (bad.length) wrong.push(`nothing to drag but an element's row on the superset's list; got ${show(bad)}`);
     const box = c.list && boxLabelled(t, c.list, w.X79[2]);
     if (!box) wrong.push(`with ${o.all} rows, the box "${w.X79[2]}" (X79) stands over the list`);
     else {
@@ -1861,7 +1862,7 @@ test('WP5 (AC5): the list\'s title and line (CH412, CH413); its filter box past 
   await withPage({ at: SETS(k.concept), platform: 'windows' }, async (p) => {
     const c = needWorkspace(p, 'pets', 'WP5 (Windows)');
     const caption = plain(fill(w.CH401[1], { concept: 'pets', key: w.KEY.other }));
-    if (!visibleAll(c.tree, (x) => flat(vtext(x)) === caption).length) wrong.push(`elsewhere the tree's caption is exactly "${caption}"`);
+    if (!captioned(c.tree, caption, 'Alt')) wrong.push(`elsewhere the tree's caption is exactly "${caption}", then at most CH401's third form`);
   });
 
   for (const [key, label, n, shows] of [[k.ten, 'ten', 10, false], [k.eleven, 'eleven', 11, true]]) {
@@ -2666,12 +2667,14 @@ test('WP11 (AC1, AC7; review round 1): ADR Decision 10\'s layout (360 px and the
         if (s.left !== 'var(--space-2)' || s.right !== 'var(--space-2)') wrong.push(`beside a control, the row's name takes --space-2 at its sides, so its words start 16 px in, as a table's do; got ${show(s)}`);
       }
     }
-    // The set tag: a 28 px box, a hairline edge, --radius-sm; a hairline line before the ×.
+    // The set tag: a box 28 px high for one line (story concept-sets-workspace #6: it grows with a name that wraps, so 28
+    // px is its least height, and it has no fixed one), a hairline edge, --radius-sm; a hairline line before the ×.
     const tagName = lrow && lrow.tags[0];
     const tagBox = tagName && (pathTo(tree(), tagName) || []).slice(-2, -1)[0];
     if (!tagBox || !classesOf(tagBox).length) wrong.push('a set tag is a box with a class, around its name');
     else {
-      if (!ruledFor(tagBox, css, ([prop, v]) => ['height', 'block-size'].includes(prop) && resolves(v, '28px', toks))) wrong.push(`a set tag's box is 28 px high (${classesOf(tagBox).join(' ')})`);
+      if (!ruledFor(tagBox, css, ([prop, v]) => ['min-height', 'min-block-size'].includes(prop) && resolves(v, '28px', toks))) wrong.push(`a set tag's box is at least 28 px high (${classesOf(tagBox).join(' ')})`);
+      if (ruledFor(tagBox, css, ([prop, v]) => ['height', 'block-size', 'max-height'].includes(prop) && !/^(auto|none|(min|max|fit)-content)$/.test(v))) wrong.push(`a set tag's box has no fixed height, so a name that wraps stays inside it (${classesOf(tagBox).join(' ')})`);
       if (!ruledFor(tagBox, css, ([prop, v]) => /^border(-width|-style|-color)?$/.test(prop) && v.includes('var(--border-hairline)'))) wrong.push('a set tag has a 1 px --border-hairline edge');
       if (!ruledFor(tagBox, css, ([prop, v]) => prop === 'border-radius' && v === 'var(--radius-sm)')) wrong.push('a set tag has the radius --radius-sm');
     }
@@ -3369,6 +3372,48 @@ test('WP17 (AC7; review round 7): the focus rule\'s edges: only a set that holds
   });
   assert(wrong.length === 0, `review round 7: ${wrong.join('; ')}`);
 }));
+
+test('WP19 [node-reduction-verdict #2, AC10]: the list sorts a value by its value among the names, and "Filter by name" finds it by part of its value, without case', async () => {
+  const w = W();
+  const world = makeWorld();
+  const superset = addSet(world, 'value:sup', 'superset for the concept of tapestry values');
+  const concept = addConcept(world, 'tapestry value', 'tapestry value', superset);
+  for (const n of ['apple', 'pear']) addElement(world, n, n, [superset]);
+  const values = ['Bacon', 'Holland Lop', 'date', 'egg', 'fig', 'grape', 'leek', 'mint', 'nut', 'zest'];
+  for (const v of values) world.elements.set(v, { key: v, name: null, sets: [superset] });
+  await withPage({ at: setsHref(concept, { select: [superset] }), world }, async (p) => {
+    sane(p, 'tapestry value');
+    const inList = () => {
+      const words = flat(vtext(needWorkspace(p, 'tapestry value', 'WP19').list));
+      const names = ['apple', 'pear', ...values].filter((n) => words.includes(n));
+      return names.sort((a, b) => words.indexOf(a) - words.indexOf(b));
+    };
+    const want = ['apple', 'Bacon', 'date', 'egg', 'fig', 'grape', 'Holland Lop', 'leek', 'mint', 'nut', 'pear', 'zest'];
+    assert(show(inList()) === show(want), `WP19: A to Z by what each shows, ${show(want)} (ADR node-reduction-verdict/0002 Amendment 1, point 7); got ${show(inList())}`);
+    const box = boxLabelled(p.env.tree, needWorkspace(p, 'tapestry value', 'WP19').list, w.X79[2]);
+    assert(box, `WP19: twelve elements, so "${w.X79[2]}" shows`);
+    await type(p, box, 'land l', 'WP19');
+    assert(show(inList()) === show(['Holland Lop']), `WP19: "land l" keeps Holland Lop alone; got ${show(inList())}`);
+  });
+});
+test('WP18 [node-reduction-verdict #2, AC10]: in the sets workspace\'s list a value node shows its value as its name, in plain text that opens nothing: no link and no "Preview"; the other rows keep both', async () => {
+  const w = W();
+  const world = makeWorld();
+  const superset = addSet(world, 'value:sup', 'superset for the concept of tapestry values');
+  const concept = addConcept(world, 'tapestry value', 'tapestry value', superset);
+  addElement(world, 'burrow', 'burrow', [superset]);
+  world.elements.set('Holland Lop', { key: 'Holland Lop', name: null, sets: [superset] });
+  await withPage({ at: setsHref(concept, { select: [superset] }), world }, async (p) => {
+    sane(p, 'tapestry value');
+    const c = needWorkspace(p, 'tapestry value', 'WP18');
+    const rows = listRows(p.env.tree);
+    assert(show(rows.map((r) => r.name)) === show(['burrow']) && rows[0].preview, `WP18: burrow is a link with "Preview", and the only one (ADR node-reduction-verdict/0002 Decision 8); got ${show(rows.map((r) => r.name))}`);
+    assert(flat(vtext(c.list)).includes('Holland Lop'), `WP18: "Holland Lop" stands in the list as its own name; the list reads ${show(flat(vtext(c.list)).slice(0, 300))}`);
+    const previews = visibleAll(c.list, (x) => isButton(x) && flat(vtext(x)) === w.X69[0]);
+    assert(previews.length === 1, `WP18: one "Preview", burrow's; got ${previews.length}`);
+  });
+});
+
 
 async function run() {
   let pass = 0;

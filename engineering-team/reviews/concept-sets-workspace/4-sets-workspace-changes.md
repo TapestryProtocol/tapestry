@@ -11,7 +11,7 @@
 
 **Story:** `engineering-team/stories/concept-sets-workspace/4-sets-workspace-changes.md` · **ADR:** `engineering-team/decisions/concept-sets-workspace/0004-sets-workspace-changes.md` (with Amendment 1) · **Test plan:** `engineering-team/stories/concept-sets-workspace/4-sets-workspace-changes.test-plan.md` (with Amendment 2)
 
-**Verdict:** PASS (round 4, 2026-12-21), with three non-blocking findings recorded as ledger rows. Round 1 gave four blocking and thirteen non-blocking findings, round 2 one blocking and six non-blocking, round 3 one blocking and four non-blocking. See "Round 4 (2026-12-21)" at the end.
+**Verdict:** PASS (round 4, 2026-12-21), with three non-blocking findings recorded as ledger rows. Round 1 gave four blocking and thirteen non-blocking findings, round 2 one blocking and six non-blocking, round 3 one blocking and four non-blocking. See "Round 4 (2026-12-21)" near the end. The story was merged with what staging gained meanwhile, and looked at on staging after #580 merged: see "After the review: the merge, and the story on staging (2026-12-22)" at the end.
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -568,3 +568,47 @@ On the tree merged with staging:
 The three new non-blocking findings are in two ledger rows. Story 4's status is now Done.
 
 The book isn't complete. Story f (the drag) is still to come, so the frame's "by drag" and "all seven stories" lines can't hold yet. So there's no offer to close it.
+
+## After the review: the merge, and the story on staging (2026-12-22)
+
+### The merges of staging before #580 merged
+
+The merge conditions agreed with the firmware safety switch's story 4 were met before round 3 ("The merge", above). Staging then moved three more times while #580 was open, and was merged into `A12.16.e-chooser-and-menu` each time:
+
+| Merge | What it brought | Checks on the merged tree |
+|---|---|---|
+| f1a505a6b | #579, the fix for CF18's flake | Gate: 121 files, 2,103 checks passed, none failed. CI run 50983282829 passed |
+| 250348a60 | #574 (the Health Audit tab), #577, #581, #572 | Built CSS: 4,365 braces each way. Gate: 122 files, 2,125 passed, CF6 failed |
+| f1bb1886b | #582 (node reduction) | Built CSS: 4,368 braces each way. Gate: 124 files, 2,177 passed, CF6 failed. CI run 50992458309 passed |
+
+- **Shared files.** #574 and #582 both edit `explorerWords.js` and `explorer.css`, as this story does. After each merge no word id was defined twice, and the built CSS still held 145 `:is(`, so no rule got nested.
+- **The gate** is the scoped list, run through the safe wrapper. `test/operations.test.js`'s own cases (51) and the registry check (6, with G2 skipped) passed each time.
+- **CF6** is the test fault server's lost 403, in `ledger/2026-12-22-cf6-refusal-lost-to-reset.md`. This branch touches neither the CLI nor that suite, and CF6 passed in CI. #584 has fixed it since.
+- **The first CI run**, 50977273025 on 42281fb10, failed CF18 alone. It tested the base from before #579. It was not run again: the next run was on f1a505a6b, with the fix in.
+
+Staging's deploy-safety check said safe. #580 merged at f1bb1886b as 3a3e6c303 (06:56:22 UTC), and the `deploy-staging.yml` run 50995090072 succeeded in 1 min 55 s.
+
+### On staging (test plan B7)
+
+B7 is a look only, since staging's graph is shared (the story's open question 3). It was made in Chrome, signed in with an account that may change the graph, with firmware safety on. No change control was pressed, and every graph request the pages sent was a GET.
+
+There were two looks. The first followed the deploy. The second, at 14:52 UTC, is the one recorded here: the first started tracking the console too late to show anything, and it read one tag's reason only. Staging was then at 31b2f0e53, which adds only records and a test suite to 3a3e6c303. It served `index-DqE1C7bq.js` and `index-BhJJ8Pnb.css`, the names the local build of f1bb1886b gave.
+
+| Concept | What Tree showed |
+|---|---|
+| json data type (8 elements) | "New set" at the tree's foot. "Add to a set…" on the six elements outside "numeric json data types", and not on integer or number, which are in the concept's only set. Their two tags have no ×, and each says why: "Taking integer out of numeric json data types would leave integer in no concept, so integer stays in numeric json data types." |
+| The same, with that set selected alone | No "Move out of…". Each tag's reason gains the firmware sentence: "Firmware puts integer in numeric json data types, so integer leaves or moves out of numeric json data types only while firmware safety is off." |
+| relationship type (14 elements) | The firmware line over the list: "6 tags in this list name a set that firmware put the element in. Those tags have no ×: firmware's own memberships change only while firmware safety is off.", then "Open firmware safety" |
+| graph (143 elements) | All 142 tags have no ×, because their sets belong to other concepts: "… is a set of the concept concept graph. Change what … holds on the Sets tab of concept graph." With the no-set row selected, its one element, installed firmware, has "Move into a set…" |
+| word (521 elements) | "The graph keeps the elements of word itself, so this workspace only reads." There is no change control, and no tag has a × |
+
+The page logged nothing to the console on any of these loads, and every graph read answered 200.
+
+**No × shows on staging.** I asked `list-elements`, the read the page uses, for all 57 concepts. It gives a reason against taking out every one of the 1,668 memberships it returns. So the × and its card were seen only on the scratch stack, in the browser checks above.
+
+**One load failed first.** Less than a minute after another merge's deploy ended, `list-concepts` answered 500 and the page showed "The Explorer could not read the graph. Neo4j did not answer.", with "Try again". About seven minutes later the same address loaded in full. That's the Explorer's own error state, from before this story. The likely cause is Neo4j still starting; the server's log wasn't read.
+
+**Not checked on staging:**
+- any change, a chooser or a refusal panel, all of which the scratch stack covers;
+- "Move out of {set}…", which none of these pages offered;
+- the widths, Light, the keyboard, and Safari.

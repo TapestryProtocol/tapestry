@@ -28,6 +28,7 @@ const K = require('./_concepts');
 const N = require('./_nodes');
 const S = require('./_sets');
 const P = require('./_properties');
+const { HAS_ATOMS } = require('./_atoms');
 const E = require('./_enumerations');
 
 /** The link, made once (Decision 1): between two keyed nodes, a superset and a property, as add-relationship's MERGE. */
@@ -46,7 +47,7 @@ module.exports = {
     "Links the property whose tapestryKey is `property`, one of the fields of one of this instance's own concepts, to the concept whose header's tapestryKey is `source`: one ENUMERATES from the source's superset to the property node, which carries its type and nothing else. Nothing else changes: the property stays where it is in its concept's property tree, the concept's JSON schema stays as it is, and nothing is signed or sent anywhere. The property's own concept may be its source, as a person's mentor is a person; a firmware concept, or another author's, may be the source too.",
     "From then on, each value of the field is `tapestry:<tapestryKey>`, naming one element of the source, which survives renames: a field of type string holds one, and a list of strings any number. `graph create-element`, `update-node` and `add-to-concept` refuse a value that names a node any other way, or names a node that isn't an element of the source from the owner's point of view (the rule `enumerated-value-allowed`, `value-not-allowed`). The allowed values are the source's elements as they are when a write is checked, so an element added to the source is allowed from then on, and one taken out of it no longer is, with no further call. `allowed` lists them as they are now, the first 50 by tapestryKey, as `graph list-elements` lists the source.",
     "`values` judges the concept's elements as the element writes would, everyone's, from their JSON: those whose values the link doesn't allow are counted and named, and refused nothing; `values.forProperty` counts those of this property alone. A later write to one of them is judged as any write is. It refuses a property that can't hold a reference (`not-enumerable`: a type other than string, or a list whose items aren't strings), one whose own schema would refuse every reference (`refuses-references`: its own enum or const, a pattern or a length a reference can't meet, or any other keyword that leaves no reference or list of references, each named; and a list whose minItems is beyond 10,000, the most it tries), and one already linked to another source (`enumerated-elsewhere`), which `graph unenumerate` takes out first. A source keyed `word` or `graphContext` is refused (`reserved-source`), and one with no superset, or more than one (`no-superset`).",
-    "As every property write, it first brings the concept's property nodes in line with its schema when they aren't (`caughtUp`), and reports on the concept's elements as the rule `element-fits-schema` judges them (`elements`). Safe to repeat: a property already linked from the source's superset, by this operation or by today's `POST /api/normalize/enumerate`, which only the owner can call, changes nothing, records nothing and answers `already-enumerated`. Only this instance's own concepts change, firmware's aside, and a concept whose property tree isn't a tree is refused (`tangled-tree`).",
+    "As every property write, it first brings the concept's property nodes in line with its schema when they aren't (`caughtUp`), and reports on the concept's elements as the rule `element-fits-schema` judges them (`elements`). Safe to repeat: a property already linked from the source's superset, by this operation or by today's `POST /api/normalize/enumerate`, which only the owner can call, changes nothing, records nothing and answers `already-enumerated`. Only this instance's own concepts change, firmware's aside, and a concept whose property tree isn't a tree is refused (`tangled-tree`). After the commit, the JSON the Tapestry LMDB holds for each node the write changed is built again from the graph; `cacheNotRebuilt` names each one still behind, and why.",
   ].join('\n\n'),
   inputs: {
     property: N.keyInput("The tapestryKey of the property: one of a concept's fields, not its primary property, of type string or a list of strings"),
@@ -56,7 +57,7 @@ module.exports = {
     description: "Whether the link was made or was there; the property; the source; the elements a value may name; the report on the property's concept's elements; what catching up changed first; what the write filled in (`filledIn`); the property writes' report; whether a letter or the cache no longer match; and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
-      required: ['outcome', 'property', 'source', 'allowed', 'values', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'change'],
+      required: ['outcome', 'property', 'source', 'allowed', 'values', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'cacheNotRebuilt', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['enumerated', 'already-enumerated'], description: "enumerated, or already-enumerated when an ENUMERATES already ran from the source's superset to the property" },
         property: P.PROPERTY,
@@ -68,15 +69,22 @@ module.exports = {
         elements: P.ELEMENTS,
         letterOutOfDate: P.LETTER,
         cacheOutOfDate: P.CACHE,
+        cacheNotRebuilt: P.CACHE_NOT_REBUILT,
         change: CHANGE_ENTRY,
       },
     },
   },
-  refusals: [P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_IN_SCHEMA, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.BAD_SCHEMA, P.NO_FREE_ADDRESS, P.UNKNOWN_CONCEPT, E.NOT_ENUMERABLE, E.REFUSES_REFERENCES, E.ENUMERATED_ELSEWHERE, E.RESERVED_SOURCE, E.NO_SUPERSET],
+  refusals: [P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_IN_SCHEMA, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, HAS_ATOMS, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.BAD_SCHEMA, P.NO_FREE_ADDRESS, P.UNKNOWN_CONCEPT, E.NOT_ENUMERABLE, E.REFUSES_REFERENCES, E.ENUMERATED_ELSEWHERE, E.RESERVED_SOURCE, E.NO_SUPERSET],
   // As the property writes declare it, so that no-schema and invalid-fields stay listed: commit runs the rule over
   // what it writes (ADR 0018 Decision 10; ADR 0019 Implementation notes).
   guards: [{ rule: 'element-fits-schema', items: () => [] }],
   repeatKey: ['property', 'source'],
+
+  // After the commit: the Tapestry LMDB brought in line for each node the write changed (ADR word-property-nodes/0001
+  // Decision 5; _refresh.js).
+  async afterCommit(data) {
+    return require('./_refresh').refreshedList(data);
+  },
 
   async apply(inputs, ctx) {
     const { tx } = ctx;
@@ -150,6 +158,7 @@ module.exports = {
         elements: done.elements,
         letterOutOfDate: done.letterOutOfDate,
         cacheOutOfDate: done.cacheOutOfDate,
+        cacheNotRebuilt: done.cacheNotRebuilt,
       },
       changes,
     };

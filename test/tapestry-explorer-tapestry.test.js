@@ -342,7 +342,7 @@ function emptyPayload() {
   };
 }
 
-async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, onSearch } = {}) {
+async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, onSearch, physics = physicsPayload() } = {}) {
   const searchCalls = [];
   const fetchFn = async (url) => {
     const s = typeof url === 'string' ? url : (url && url.url) || String(url);
@@ -362,7 +362,7 @@ async function mountExplorer({ start = `/explorer/concepts?graph=${kPhysics}`, o
       });
     }
     if (s.includes('/api/tapestry/graph/describe-tapestry')) {
-      if (s.includes(kPhysics)) return jsonResp(200, { success: true, data: physicsPayload() });
+      if (s.includes(kPhysics)) return jsonResp(200, { success: true, data: physics });
       if (s.includes(kEmpty)) return jsonResp(200, { success: true, data: emptyPayload() });
       if (s.includes(kMissingTap)) return jsonResp(404, { success: false, error: { code: 'unknown-node' } });
       if (s.includes(kErrorTap)) return jsonResp(500, { success: false });
@@ -470,6 +470,23 @@ test('TAP-UI-2: Tapestry Nodes tab shows CP9, L22 label buttons, In by hint, X17
     await go(app, `/explorer/nodes?graph=${kEmpty}`);
     const emptyOut = flat(text(app.env.tree));
     assert(emptyOut.includes('No nodes yet.') && emptyOut.includes('The nodes of the tapestry empty tapestry will show here.'), 'L17 empty state');
+  } finally {
+    app.cleanup();
+  }
+});
+
+test('TAP-UI-2b [node-reduction-verdict #2, AC10]: a tapestry\'s Nodes tab shows an Atom as "Atom", a link to its page, and a value node as "tapestry value", its value in plain text with no link and no "Preview"', async () => {
+  const kAtom = key(790);
+  const bare = (tapestryKey, kind, label) => ({ tapestryKey, name: null, address: null, author: null, own: true, labels: [label, 'TapestryNode'].sort(), kind, workedOutName: null, concepts: [], description: null, inBy: 'class-thread' });
+  const physics = physicsPayload();
+  physics.nodes.push(bare(kAtom, 'atom', 'Atom'), bare('Holland Lop', 'tapestry-value', 'TapestryValue'));
+  const app = await mountExplorer({ start: `/explorer/nodes?graph=${kPhysics}`, physics });
+  try {
+    const rowOf = (words) => all(app.env.tree, (n) => n.type === 'tr' && flat(text(n)).includes(words))[0];
+    const read = (row) => [all(row, (n) => n.type === 'a').map((a) => a.props.href.split('?')[0]), all(row, (n) => n.type === 'button' && flat(text(n)) === 'Preview').length];
+    const [atom, value] = [rowOf('Atom'), rowOf('Holland Lop')];
+    assert(atom && show(read(atom)) === show([[`/explorer/node/${kAtom}`], 1]), `the Atom's row: "Atom", a link to its page and a Preview (ADR node-reduction-verdict/0002 Decisions 8 and 9); got ${show(atom && [flat(text(atom)), read(atom)])}`);
+    assert(value && flat(text(value)).includes('tapestry value') && show(read(value)) === show([[], 0]), `the value's row: its value as its name, "tapestry value", no link, no Preview; got ${show(value && [flat(text(value)), read(value)])}`);
   } finally {
     app.cleanup();
   }

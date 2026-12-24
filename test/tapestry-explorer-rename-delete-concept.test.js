@@ -1652,6 +1652,19 @@ test('RD22: blocked shows CH50\'s panel with one row a reason, the first names l
   });
 });
 
+// Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decisions 5 and 9): a node with Atoms can't be deleted.
+const CH369 = "{name} has Atoms. A node with Atoms can't be deleted yet.";
+test('RD22b [node-reduction-verdict #2, AC9]: deleting a concept one of whose own nodes has Atoms is blocked with CH369 naming that node, under CH50, and no delete button', async () => {
+  const name = 'superset for the concept of cats';
+  await withPage({ answers: { dry: blockedAnswer([reasonOf('has-atoms', 'atoms', 1, [name])]) } }, async (p) => {
+    await openCard(p, 'cat', 'RD22b');
+    const panel = panelOf(p.env.tree);
+    assert(panel && panel.title === fill(words('CH50')[0], { name: 'cat' }) && panel.words.includes(fill(CH369, { name })), `RD22b (ADR node-reduction-verdict/0002 Decisions 5 and 9): "${fill(CH369, { name })}" under "${fill(words('CH50')[0], { name: 'cat' })}"; got ${show(panel && panel.words)}`);
+    assert(!buttonsIn(p.env.tree).some((b) => nameOf(b) === fill(one('CH59'), { name: 'cat' })) && !secretShown(p.env.tree) && !calls(p, 'delete').length, 'RD22b: no delete button, none of the operation\'s words, and nothing deleted');
+    assert(!panel.words.includes(plain(fill(words('CH50')[1], { name: 'cat' }))), 'RD22b: not CH50\'s "says how to clear that block", since nothing clears this one yet');
+  });
+});
+
 // ── RD23 to RD26: the delete's answers ───────────────────────────────────────────────────────────────────────────
 
 const conceptsHead = (tree) => visibleAll(tree, (x) => (hasClass(x, 'explorer-change-head') || hasClass(x, 'explorer-table-head') || /^h[1-6]$/.test(x.type)) && x.props.tabIndex === -1)[0] || null;

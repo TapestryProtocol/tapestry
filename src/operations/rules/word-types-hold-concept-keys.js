@@ -157,7 +157,7 @@ module.exports = {
     const F = require('../catalog/graph/_fields');
     const K = require('../catalog/graph/_concepts');
     const R = require('../reads');
-    const { RESERVED_KEYS } = require('../catalog/graph/_elements');
+    const { uncounted } = require('../catalog/graph/_elements');
 
     // 1. The concepts whose class thread reaches each node.
     const reaching = new Map();
@@ -172,7 +172,7 @@ module.exports = {
     const headers = new Map((await K.headersByKey(read, conceptKeys)).map((h) => [h.key, h]));
     const expectedOf = (key) => (reaching.get(key) || [])
       .map((c) => headers.get(c))
-      .filter((h) => h && typeof h.oKey === 'string' && h.oKey && !RESERVED_KEYS.includes(h.oKey))
+      .filter((h) => h && typeof h.oKey === 'string' && h.oKey && !uncounted(h))
       .sort((a, b) => byKey(a.key, b.key));
     const judged = keys.filter((k) => expectedOf(k).length);
     if (!judged.length) return [];

@@ -181,6 +181,9 @@ async function countElements(read, T, opts, params) {
  * as `WHERE e.tapestryKey IN $keys`, Neo4j 2026.01 planned it from a scan of every Superset, walking every class thread
  * down to every element before it kept the keys asked (ADR tapestry-explorer-read/0007, Amendment 2): the cost of the whole
  * instance's class threads, not of the keys. graph check-elements reads it for up to 100 keys a request.
+ *
+ * atom and tapestry value, which make no node a word, come last in each list. The Map's `aside` is a Set of their
+ * tapestryKeys, for isReachedWord (ADR node-reduction-verdict/0002 Decision 6).
  */
 async function conceptsOf(read, keys, T = types()) {
   const out = new Map();
@@ -190,9 +193,12 @@ async function conceptsOf(read, keys, T = types()) {
      MATCH (e:TapestryNode {tapestryKey: k}) WHERE NOT e:GraphChange
      MATCH (e)<-[:${T.TERM}]-()<-[:${T.PROP}*0..]-(:Superset)<-[:${T.INIT}]-(h)
      WHERE h:ConceptHeader OR h:ListHeader
-     RETURN DISTINCT e.tapestryKey AS key, h.tapestryKey AS concept, coalesce(h.tapestryValue, h.name) AS name`,
+     RETURN DISTINCT e.tapestryKey AS key, h.tapestryKey AS concept, coalesce(h.tapestryValue, h.name) AS name, h.uuid AS uuid`,
     { keys },
   );
+  const { holdsNoWords } = require('./_concepts');
+  const aside = new Set(rows.filter((r) => holdsNoWords(r.uuid)).map((r) => r.concept));
+  out.aside = aside;
   for (const r of rows) {
     if (typeof r.key !== 'string' || typeof r.concept !== 'string') continue;
     if (!out.has(r.key)) out.set(r.key, []);
@@ -200,8 +206,16 @@ async function conceptsOf(read, keys, T = types()) {
     if (!list.some((c) => c.tapestryKey === r.concept)) list.push({ tapestryKey: r.concept, name: typeof r.name === 'string' && r.name ? r.name : null });
   }
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-  for (const list of out.values()) list.sort((a, b) => ((a.name === null) - (b.name === null)) || cmp(a.name || '', b.name || '') || cmp(a.tapestryKey, b.tapestryKey));
+  for (const list of out.values()) list.sort((a, b) => (aside.has(a.tapestryKey) - aside.has(b.tapestryKey)) || ((a.name === null) - (b.name === null)) || cmp(a.name || '', b.name || '') || cmp(a.tapestryKey, b.tapestryKey));
   return out;
 }
 
-module.exports = { types, walkOf, countOf, pageOf, countElements, asCount, conceptsOf, reachedCountOf, reachedPageOf, setsByElement };
+/**
+ * Whether the node keyed `key` in an answer of conceptsOf is a word: a concept other than atom and tapestry value reaches
+ * it (ADR node-reduction-verdict/0002 Decision 6).
+ */
+function isReachedWord(reached, key) {
+  return (reached.get(key) || []).some((c) => !reached.aside.has(c.tapestryKey));
+}
+
+module.exports = { types, isReachedWord, walkOf, countOf, pageOf, countElements, asCount, conceptsOf, reachedCountOf, reachedPageOf, setsByElement };

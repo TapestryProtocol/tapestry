@@ -91,6 +91,8 @@ docker exec tapestry-fiber bash -c 'cd /usr/local/lib/node_modules/brainstorm &&
 docker exec tapestry-fiber tapestry lifecycle seed-warp
 ```
 
+The first build compiles strfry two jobs at a time, since each can take 2 GB of memory. `BUILD_JOBS=n` in front of the first command sets another number.
+
 The seed answers with each file's sha256, 166 nodes, 327 links and `tight: true`. Neo4j takes about a minute to start; until then the seed answers `graph-unavailable`, and you run it again. Once seeded, it refuses to run twice: it writes into an empty graph only. Changes need a sign-in as the owner or an admin.
 
 ## Stop, start, wipe

@@ -13,8 +13,8 @@
  *                        shown and `last` the view it was read for; `view` is the view the address names
  *   labelsTail(labels, WORDS)  the total line's tail with labels pressed, cut from X171's text after "{n}"
  *   kindWords(kind, WORDS)     X169's words for a row's kind
- *   shownName(row)             a row's own name, else its worked-out name, else null
- *   nameCaption(row, WORDS)    X84 for a row with no name of its own, else null
+ *   shownName(row)             a row's own name, else its worked-out name, a value node's its value, else null
+ *   nameCaption(row, WORDS)    X84 for a row with no name of its own that is no value node, else null
  *   labelTags(labels)          a row's labels without TapestryNode, in the order given
  *   conceptsCell(concepts, wordKey)  a word's concepts without the concept word, unless it is the only one (Q3)
  *   settleLabels(view, counts)       the view with each pressed label whose count is 0 dropped
@@ -46,7 +46,7 @@ const LABELS = [
 const SPEC = { choices: ['all', 'passes', 'fails', 'unchecked'], sorts: ['name', 'labels', 'marks'], labels: LABELS.map((l) => l.label) };
 
 // X169's order: the words of each kind stand in the words file in this order.
-const KINDS = ['word', 'tag-node', 'change-entry', 'person-node', 'placeholder', 'outside'];
+const KINDS = ['word', 'tag-node', 'change-entry', 'person-node', 'placeholder', 'outside', 'atom', 'tapestry-value'];
 
 const text = (v) => typeof v === 'string' && v !== '';
 const labelsOf = (view) => (view && Array.isArray(view.labels) ? view.labels : []);
@@ -106,13 +106,16 @@ function kindWords(kind, WORDS) {
   return at < 0 ? '' : WORDS.X169[at];
 }
 
+// A value node has no name: its key, which is the value, stands as one (ADR node-reduction-verdict/0002 Decision 8).
+const isValue = (row) => row.kind === 'tapestry-value';
+
 function shownName(row) {
   if (text(row.name)) return row.name;
-  return text(row.workedOutName) ? row.workedOutName : null;
+  return text(row.workedOutName) ? row.workedOutName : isValue(row) ? row.tapestryKey : null;
 }
 
 function nameCaption(row, WORDS) {
-  return text(row.name) ? null : WORDS.X84;
+  return text(row.name) || isValue(row) ? null : WORDS.X84;
 }
 
 function labelTags(labels) {

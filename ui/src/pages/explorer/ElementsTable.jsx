@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-d
 import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
 import { byName, moreWords, cellCheck, markRank, markCounts, stripLine } from '@tapestry/explorerConcept';
 import { canChange } from '@tapestry/explorerChange';
+import { opensNothing, valueText } from '@tapestry/explorerNonWord';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import FailurePanel from './FailurePanel';
@@ -49,13 +50,18 @@ import useTableView from './useTableView';
  *
  * After a concept is made (tapestry-explorer-change #15; ADR tapestry-explorer-change/0015 Decision 8) the Explorer
  * opens this tab with { focus: 'new-element' }: "New element" takes focus once for that location, for a reader who sees it.
+ *
+ * A value node among the elements (story node-reduction-verdict #2; ADR node-reduction-verdict/0002 Decision 8) shows its
+ * value as its name, with no link and no "Preview" unless its value is a UUID. Nothing checks it: its key is never asked
+ * for, and its cell reads "No mark" (X39). With no other element, one request for the concept's own key says whether the
+ * concept has a JSON Schema, so X110 shows as for any concept with none; nothing reads "Checking…" meanwhile.
  */
 
 const LIST = '/api/tapestry/graph/list-elements';
 const VIEW = { choices: ['all', 'passes', 'fails', 'unchecked'], sorts: ['name', 'sets', 'marks'] };
 const NOUN = { one: WORDS.W6[2], many: WORDS.X94[2], thing: FILLS.elementThing, things: FILLS.elementThings };
 
-const nameOf = (row) => (typeof row.name === 'string' && row.name !== '' ? row.name : null);
+const nameOf = (row) => (typeof row.name === 'string' && row.name !== '' ? row.name : valueText(row));
 const setNames = (row) => (Array.isArray(row.sets) ? row.sets.map((s) => s.name) : []);
 const keyOf = (row) => row.tapestryKey;
 const noDescription = () => null;
@@ -64,7 +70,8 @@ const plainText = (list) => list.map((p) => p.text).join('');
 
 export default function ElementsTable() {
   const { concept, onReadStatus, role } = useOutletContext();
-  const canWrite = canChange('owner-and-admins', role);
+  // Only graph create-atoms makes the elements of atom and tapestry value, so no reader makes one here.
+  const canWrite = canChange('owner-and-admins', role) && !concept.atomsOnly;
   // A retired concept takes nothing new (ADR fibercode-v2/0013).
   const canMake = canWrite && !concept.retired;
   const location = useLocation();
@@ -104,9 +111,12 @@ export default function ElementsTable() {
   const read = useReadAll(LIST, { concept: concept.key, sets: 'true', pov: 'everyone', limit: '200' }, 'elements', onReadStatus);
   const rows = useMemo(() => byName(read.rows), [read.rows]);
   const shows = read.state === IN && rows.length > 0;
-  const keys = useMemo(() => rows.map(keyOf), [rows]);
-  const marks = useMarks(concept.key, keys, onReadStatus);
-  const checking = marks.state === CHECKING;
+  // check-elements takes the keys of words, so a value node's is left out: one would fail its whole request. With value
+  // nodes alone, the concept's own key is asked for: its answer still says whether the concept has a JSON Schema.
+  const keys = useMemo(() => rows.filter((row) => valueText(row) === null).map(keyOf), [rows]);
+  const unasked = shows && !keys.length;
+  const marks = useMarks(concept.key, unasked ? [concept.key] : keys, onReadStatus);
+  const checking = marks.state === CHECKING && !unasked;
   const failed = marks.state === FAILED;
   const none = marks.state === NONE;
   // Each row's mark, from the check its cell shows.
@@ -119,7 +129,7 @@ export default function ElementsTable() {
     return out;
   }, [marks.marks, concept.key]);
   const counts = useMemo(() => markCounts(rows, markOfKey), [rows, markOfKey]);
-  const allIn = marks.state === IN;
+  const allIn = marks.state === IN || unasked;
 
   // After a failure a mark choice settles to "all", and so does one whose count turns out 0 once every mark is in (ADR
   // 0002 Decision 5, ADR 0007 Amendment 3); with no JSON Schema the marks sort settles to the name too.
@@ -136,7 +146,7 @@ export default function ElementsTable() {
   const [onScreen, setOnScreen] = useState([]);
   const { onShown: marksShown } = marks;
   const onShown = useCallback((shown) => {
-    const ks = shown.map(keyOf);
+    const ks = shown.filter((row) => valueText(row) === null).map(keyOf);
     setOnScreen(ks);
     marksShown(ks);
   }, [marksShown]);
@@ -167,7 +177,7 @@ export default function ElementsTable() {
       rows,
       view,
       spec,
-      mapRow: (r) => ({ rowKey: r.tapestryKey, name: nameOf(r) || WORDS.X84, lines: [nameOf(r) || WORDS.X84], target: { node: r.tapestryKey, from: concept.key }, from: concept.key }),
+      mapRow: (r) => ({ rowKey: r.tapestryKey, name: nameOf(r) || WORDS.X84, lines: [nameOf(r) || WORDS.X84], target: opensNothing(r) ? null : { node: r.tapestryKey, from: concept.key }, from: concept.key }),
     }));
     const heading = parts(WORDS.X102[2], { concept: name });
     return [
@@ -175,11 +185,11 @@ export default function ElementsTable() {
         key: 'name',
         term: WORDS.X102[0],
         width: none ? '45%' : '35%',
-        cell: (row) => (
+        cell: (row) => (opensNothing(row) ? nameOf(row) : (
           <Link {...link({ node: row.tapestryKey, from: concept.key }, { table: 'elements', name: nameOf(row) })} onClick={openElementsList} className="explorer-link">
             {nameOf(row) || <span className="caption">{WORDS.X84}</span>}
           </Link>
-        ),
+        )),
       },
       {
         key: 'sets',
@@ -197,7 +207,7 @@ export default function ElementsTable() {
         sortOff: checking,
         describedBy,
         cell: (row) => (
-          <MarkCell entry={marks.marks.get(row.tapestryKey) || null} answered={marks.marks.has(row.tapestryKey)} checking={checking} conceptKey={concept.key} />
+          <MarkCell entry={marks.marks.get(row.tapestryKey) || null} answered={valueText(row) !== null || marks.marks.has(row.tapestryKey)} checking={checking} conceptKey={concept.key} />
         ),
       }]),
     ];
@@ -255,6 +265,7 @@ export default function ElementsTable() {
         address={address}
         selectedKey={selectedPreviewKey}
         previewKey={(row) => `node:${row.tapestryKey}`}
+        canPreview={(row) => !opensNothing(row)}
         onPreview={(row) => openPreview({ kind: 'word', key: row.tapestryKey, name: nameOf(row) || WORDS.X84, fromConceptKey: concept.key, fromConceptName: name, row })}
       />
     );

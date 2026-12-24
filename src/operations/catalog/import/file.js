@@ -159,7 +159,7 @@ module.exports = {
     //    ADR firmware-from-file/0003 Decisions 1, 2 and 4). p is the plan computed inside the transaction, the one
     //    written. Then what landed.
     const list = F.rebuildList(p, keyOf, { made, changed });
-    const { rebuilt, notRebuilt } = await refreshCopies(list);
+    const { rebuilt, notRebuilt } = await require('../graph/_refresh').refreshCopies(list);
     const landed = await landedOf(readG, made, p.reused.map((x) => x.key));
     return F.answerOf(final, p, { dryRun: false, keyOf, change, landed, cacheOutOfDate: notRebuilt.length, cacheRebuilt: rebuilt, cacheNotRebuilt: notRebuilt });
   },
@@ -449,32 +449,6 @@ async function writeRels(tx, groups, verb) {
 }
 
 // ── after the commit ──
-/**
- * Each listed node's stored Tapestry JSON brought in line with the graph by refreshFromGraph, one at a time, in order
- * (ADR firmware-from-file/0003 Decision 2) → { rebuilt: [{ key, name }], notRebuilt: [{ key, name, outcome, why }] }.
- * refreshed goes in rebuilt; kept or failed in notRebuilt; none (no deriver takes the node, so it owes the cache no
- * JSON) in neither. It never throws: the import has committed, so a derive step that won't load, or a refresh that
- * throws after all, is the node's failed outcome, never an error answer for a write that landed.
- */
-async function refreshCopies(list) {
-  const rebuilt = [];
-  const notRebuilt = [];
-  let refreshFromGraph;
-  try {
-    ({ refreshFromGraph } = require('../../../lib/tapestry-derive'));
-  } catch (e) {
-    const why = String((e && e.message) || e);
-    return { rebuilt, notRebuilt: list.map(({ key, name }) => ({ key, name, outcome: 'failed', why })) };
-  }
-  for (const { key, name } of list) {
-    let r;
-    try { r = (await refreshFromGraph(key)) || {}; } catch (e) { r = { outcome: 'failed', why: String((e && e.message) || e) }; }
-    if (r.outcome === 'refreshed') rebuilt.push({ key, name });
-    else if (r.outcome !== 'none') notRebuilt.push({ key, name, outcome: r.outcome === 'kept' ? 'kept' : 'failed', why: r.why || (r.outcome === 'kept' ? null : 'the derive step answered no outcome') });
-  }
-  return { rebuilt, notRebuilt };
-}
-
 /** What landed, read back from the graph: the new nodes by label, and the relationships among them and the reused. */
 async function landedOf(read, made, reused) {
   const F = require('./_file');

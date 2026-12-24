@@ -45,7 +45,7 @@
  */
 
 const { types, asCount } = require('./_walk');
-const { rel, firmwareUuid, ROLES } = require('./_concepts');
+const { rel, firmwareUuid, holdsNoWords, ROLES } = require('./_concepts');
 const { refusal } = require('../../refusal');
 const R = require('../../reads');
 const { topOf, isTop } = require('./_tops');
@@ -147,7 +147,7 @@ async function placementGraph(read) {
   const headers = rows.map((r) => {
     const name = typeof r.name === 'string' && r.name !== '' ? r.name : null;
     if (wordKey === null && word && r.uuid === word) wordKey = r.tapestryKey;
-    return { tapestryKey: r.tapestryKey, name, supersets: (r.supersets || []).filter((x) => x !== null && x !== undefined) };
+    return { tapestryKey: r.tapestryKey, name, aside: holdsNoWords(r.uuid), supersets: (r.supersets || []).filter((x) => x !== null && x !== undefined) };
   });
   return {
     headers,
@@ -290,7 +290,8 @@ function placementOf(key, graph) {
  * the word under which no other concept of the word sits; the heads go by name. Each head gives its chain: the head,
  * then each concept of the word above it, the one with the most concepts of the word above it first, then by name. A
  * concept already placed is not placed again. A concept no chain places, as in a loop where each sits under the other,
- * comes last, the same way: each still unplaced, by name, heads a chain of its own.
+ * comes last, the same way: each still unplaced, by name, heads a chain of its own. After all of them come atom and
+ * tapestry value, which say nothing of what the node is (ADR node-reduction-verdict/0002 Decision 6).
  */
 function conceptOrder(keys, graph) {
   const { byKey, parentsOf } = indexesOf(graph);
@@ -325,7 +326,8 @@ function conceptOrder(keys, graph) {
   const heads = mine.filter((c) => !mine.some((o) => o !== c && above(o).has(c))).sort(byName);
   for (const h of heads) chain(h);
   for (const k of [...mine].sort(byName)) if (!placed.has(k)) chain(k);
-  return out;
+  const aside = (k) => !!byKey.get(k) && byKey.get(k).aside === true;
+  return [...out.filter((k) => !aside(k)), ...out.filter(aside)];
 }
 
 // ── The core nodes: every node in each role (ADR tapestry-explorer-read/0004 Decision 2) ──────────────────────────────

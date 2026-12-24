@@ -433,7 +433,9 @@ const PATH_READ_TYPES = Object.freeze(['HAS_TAG', 'IS_THE_JSON_SCHEMA_FOR', 'IS_
   // ADR graph-operations-first-slice/0016's C9: a concept's core nodes, by the wiring types today's create-concept makes.
   'IS_THE_PROPERTIES_SET_FOR', 'IS_THE_PROPERTY_TREE_GRAPH_FOR', 'IS_THE_CORE_GRAPH_FOR', 'IS_THE_CONCEPT_GRAPH_FOR',
   // ADR graph-operations-first-slice/0019 Decisions 1, 5 and 7: the link from a source's superset to a property.
-  'ENUMERATES']);
+  'ENUMERATES',
+  // ADR node-reduction-verdict/0002 Decisions 2, 3 and 5: a word's Atoms, their property nodes and their value nodes.
+  'IS_ATOMIZED_INTO', 'IS_AN_ATOM_OF', 'HAS_TAPESTRY_VALUE']);
 
 /**
  * ADR graph-operations-first-slice/0013's one-hop reads (story graph-operations-first-slice #13): a statement that opens

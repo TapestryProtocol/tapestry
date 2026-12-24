@@ -47,7 +47,6 @@ const UNREACHED_DEPTH = SET_DEPTHS + 1;
 const BATCH = 500;
 const HEX64 = /^[0-9a-f]{64}$/;
 const TYPE = /^[A-Z][A-Z0-9_]{0,63}$/;
-const KEY = /^(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[1-9][0-9]{0,15}(?![0-9A-Za-z-]))$/;
 /** The tags through which a letter names another, for the order letters go out in (Decision 2). */
 const NAMING_TAGS = Object.freeze(['z', 'n', 's', 'a', 'e', 'nodeFrom', 'nodeTo', 'concept-graph']);
 /** Before every node: the position a cursor starts from. */
@@ -353,7 +352,7 @@ function encodeCursor(scope, position) {
   return Buffer.from(JSON.stringify([READ, scope, position])).toString('base64url');
 }
 const isPosition = (p) => Array.isArray(p) && p.length === 3 && Number.isInteger(p[0]) && p[0] >= -1 && p[0] <= 3
-  && Number.isInteger(p[1]) && p[1] >= -1 && typeof p[2] === 'string' && (p[2] === '' || KEY.test(p[2]));
+  && Number.isInteger(p[1]) && p[1] >= -1 && typeof p[2] === 'string';
 /** The position a cursor this read gave for this scope holds, or null for anything else. */
 function decodeCursor(cursor, scope) {
   let parsed;

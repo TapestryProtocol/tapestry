@@ -80,9 +80,8 @@ function notInstalled(missing) {
   return `This instance has ${missing}, so no set can be made: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again.`;
 }
 
-/** Every concept whose class thread reaches the node keyed `key`, as { concept, address }, by tapestryKey (E2). */
-async function threadsOf(read, key) {
-  const rows = await X.conceptsReaching(read, key);
+/** The answer's threads, { concept, address } by tapestryKey, from _elements.js's conceptsReaching (E2). */
+function threadsOf(rows) {
   return rows.map((r) => ({ concept: r.concept, address: r.uuid })).sort((a, b) => (a.concept < b.concept ? -1 : a.concept > b.concept ? 1 : 0));
 }
 
@@ -170,7 +169,7 @@ module.exports = {
       },
     },
   },
-  refusals: [BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, UNKNOWN_PARENT, S.NOT_A_PARENT, S.PROPERTIES_SET, S.UNREACHED_PARENT, NO_FREE_ADDRESS],
+  refusals: [BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, UNKNOWN_PARENT, S.NOT_A_PARENT, S.PROPERTIES_SET, S.UNREACHED_PARENT, X.NO_SETS, NO_FREE_ADDRESS],
   // The rule's refusals are listed through the guard, but its items are empty: the JSON it judges is built from the
   // graph, inside the write, so apply runs the rule on it (ADR 0027 Decision 1, as ADR 0020 Decision 12 does).
   guards: [{ rule: 'element-fits-schema', items: () => [] }],
@@ -197,7 +196,8 @@ module.exports = {
     // 4. The set concept (Decision 6).
     const setConcept = await setConceptOf(read);
     if (!setConcept.concept || !setConcept.superset) throw refusal(NOT_INSTALLED.code, notInstalled(`no set concept with a superset (${setConcept.uuid || '39998:<assistant>:set'})`));
-    const threads = await threadsOf(read, inputs.parent);
+    const above = await X.conceptsReaching(read, inputs.parent);
+    const threads = threadsOf(above);
 
     // 5. The repeat (Decision 7).
     const plain = `39999:${ta}:${dtag.childDTag(name, parentNode.uuid)}`;
@@ -222,6 +222,8 @@ module.exports = {
     // 5a. R6: the set's link starts at the parent, which must be a set a superset reaches (ADR 0101 Decision 9). After
     // the repeat, so a repeat answers as it did.
     await S.requireReached(read, parentNode, 'parent');
+    // 5b. No set goes under atom or tapestry value (ADR node-reduction-verdict/0002 Amendment 1, point 4).
+    X.requireSetsAllowed({ parent: { key: inputs.parent, concepts: above } });
 
     // 6. The address (Decision 8): the one today's create-set and add-subset give the name and parent, else the first
     // free versioning nonce.

@@ -173,6 +173,12 @@ const KIND_CASES = [
   ['outside', true, 'outside every concept', 'sample outside'],
   ['tag-node', true, 'tag node', 'sample tag neighbor'],
 ];
+/** An Atom, and value nodes: one whose key is the value itself, one whose value happens to be a UUID (story
+ *  node-reduction-verdict #2, ADR node-reduction-verdict/0002 Decisions 6 and 8). */
+const ATOM_KEY = uuid(790);
+const UUID_VALUE = uuid(791);
+const ATOM_RELS = (from) => [['IS_ATOMIZED_INTO', ATOM_KEY, 'atom'], ['HAS_TAPESTRY_VALUE', 'Holland Lop', 'tapestry-value'], ['HAS_TAPESTRY_VALUE', UUID_VALUE, 'tapestry-value']]
+  .map(([type, to, kind]) => ({ type, direction: 'out', from, to, node: { tapestryKey: to, name: null, address: null, author: null, own: true, workedOutName: null, kind, isWord: false } }));
 
 function relItem(type, direction, from, to, neighbor) {
   return { type, direction, from, to, node: neighbor };
@@ -800,6 +806,29 @@ test('WRP4: self-loop once under From only, mono plain-text types, word-only tra
   });
 });
 
+test('WRP4b [node-reduction-verdict #2, AC10]: an Atom among the relationships reads "Atom" and links to its page; a value node reads "tapestry value" and stands as its value in plain text, with no "no name" words, unless its value is a UUID; its relationship opens nothing then: no link and no "Preview"', async () => {
+  const w = W();
+  const at = `/explorer/node/${K.selfWord}/relationships`;
+  const rels = ATOM_RELS(K.selfWord);
+  const answer = ok({
+    node: nodeObj(K.selfWord, 'Selfie'), pov: POV, tagCount: 0, hasAuthor: false,
+    types: [{ type: 'HAS_TAPESTRY_VALUE', count: 2, out: 2, in: 0 }, { type: 'IS_ATOMIZED_INTO', count: 1, out: 1, in: 0 }],
+    out: { total: 3, matched: 3, offset: 0, relationships: rels }, in: { total: 0, matched: 0, offset: 0, relationships: [] },
+  });
+  await withPage({ at, answers: { 'list-node-relationships': answer } }, async (p) => {
+    const rows = rowsInCard(cardTitled(p.env.tree, w.X138[0]));
+    assert(rows.length === 3, `WRP4b: guard: three rows; got ${rows.length}`);
+    const cells = (r) => all(r, (x) => isNode(x) && x.type === 'td');
+    const other = (r) => cells(r)[0];
+    const links = (r) => all(other(r), (x) => isNode(x) && x.type === 'a').map((a) => a.props.href.split('?')[0]);
+    const read = rows.map((r) => [flat(text(cells(r)[1])), flat(text(other(r))), links(r)]);
+    const want = [['Atom', w.X84, [`/explorer/node/${ATOM_KEY}`]], ['tapestry value', 'Holland Lop', []], ['tapestry value', UUID_VALUE, [`/explorer/node/${UUID_VALUE}`]]];
+    assert(show(read) === show(want), `WRP4b (ADR node-reduction-verdict/0002 Decisions 8 and 9): [kind, the other node, its link] read ${show(want)}; got ${show(read)}`);
+    const opens = rows.map((r) => [all(all(r, (x) => isNode(x) && x.type === 'th')[0], (x) => isNode(x) && x.type === 'a').length, all(r, (x) => isNode(x) && x.type === 'button').length]);
+    assert(show(opens) === show([[1, 1], [0, 0], [1, 1]]), `WRP4b: [links on the type, Previews] of each row: a relationship to a value whose key is no UUID has no page to open; got ${show(opens)}`);
+  });
+});
+
 test('WRP5: shared type filter opens all pressed, toggling updates tables/resets pages/writes URL, ?type= unpresses all -> X115 while L21 stays on empty side', async () => {
   const w = W();
   await withPage({ at: `/explorer/node/${K.pagedHub}/relationships?outPage=2` }, async (p) => {
@@ -958,6 +987,36 @@ test('WRP10: source files exist, use readAll/useTrailLinks, keep WP18 address ru
   const rawWeights = [...css.matchAll(/font-weight:\s*([^;]+);/g)].map((m) => flat(m[1])).filter((v) => !/^var\(--font-weight-[a-z]+\)$/.test(v));
   assert(!rawWeights.length, `TR15: every font-weight in explorer.css is a token; got ${show(rawWeights)}`);
   assert(!/\b(transition|animation)\s*:(?!\s*none\b)/.test(css), 'zero transitions or animations in explorer.css (B35)');
+});
+
+/** Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decision 5): the third tab, on a word of two concepts. */
+test('WRP11 [node-reduction-verdict #3, AC1, AC2]: a word has a third tab, "Graphical View", after Relationships, at an address of its own that keeps ?from= and ?route=. It draws the concept in "Seen from", which stays on the tab when another is chosen there', async () => {
+  const F = require('./helpers/wordAtomsFixtures');
+  const w = W();
+  const both = [F.SOURCE, F.WORD];
+  const answers = {
+    'list-validation-nodes': () => ok({ node: nodeObj(F.LOP.key, F.LOP.name), pov: POV, concepts: both.map((c) => cpt(c.key, c.name, null)), validationNodes: [], place: { as: 'element', concept: { tapestryKey: F.SOURCE.key, name: F.SOURCE.name } } }),
+    'describe-atoms': () => ok(F.holland()),
+    'list-core-nodes': (c) => ok({ coreNodes: F.core(both.find((x) => x.key === c.query.get('concept'))), missing: [], cursor: null }),
+    'list-properties': (c) => ok({ properties: F.tree(both.find((x) => x.key === c.query.get('concept'))), schemaFields: { read: true, withNoNode: [] }, cursor: null }),
+  };
+  const at = `/explorer/node/${F.LOP.key}`;
+  const query = `?from=${F.SOURCE.key}&route=concepts`;
+  await withPage({ at: `${at}/relationships${query}`, answers, withTrail: true }, async (p) => {
+    const row = () => all(tabsNav(p.env.tree).find((n) => n.props['aria-label'] === fill(w.L4, { name: F.LOP.name })), (x) => isNode(x) && x.type === 'a');
+    assert(show(row().map((a) => flat(text(a)))) === show([w.X126[0], w.X126[1], 'Graphical View', w.X126[2]]), `the tab row; got ${show(row().map((a) => flat(text(a))))}`);
+    assert(readsOf(p, 'describe-atoms').length === 0, 'the other tabs read nothing of it');
+    await press(p, row()[2], 'Graphical View');
+    const here = () => { const l = p.router.location(); const q = new URLSearchParams(l.search); return [l.pathname, q.get('from'), q.get('route')]; };
+    assert(show(here()) === show([`${at}/graphical`, F.SOURCE.key, 'concepts']), `its address; got ${show(here())}`);
+    assert(row()[2].props['aria-current'] === 'page' && !row()[0].props['aria-current'] && !row()[1].props['aria-current'], 'the tab is the one in view');
+    assert(readsOf(p, 'describe-atoms').length === 1 && flat(text(p.env.tree)).includes('6 of its 9 Atoms belong to external source.'), `the picture of external source; got ${flat(text(p.env.tree)).slice(0, 400)}`);
+    const button = (words) => all(p.env.tree, (x) => isNode(x) && x.type === 'button' && flat(text(x)) === words)[0];
+    await press(p, button(F.SOURCE.name), 'Seen from');
+    await press(p, button(F.WORD.name), 'word');
+    assert(show(here()) === show([`${at}/graphical`, F.WORD.key, 'concepts']), `on the tab still, seen from word; got ${show(here())}`);
+    assert(flat(text(p.env.tree)).includes('3 of its 9 Atoms belong to word.') && readsOf(p, 'describe-atoms').length === 1, 'and draws that one, with no new read of the Atoms');
+  });
 });
 
 async function run() {

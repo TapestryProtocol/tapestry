@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { WORDS, FILLS, parts, within } from '@tapestry/explorerWords';
 import { listedByWords, openingTypes } from '@tapestry/explorerConcept';
+import { opensNothing, valueText } from '@tapestry/explorerNonWord';
 import { settleTypes } from '@tapestry/explorerTable';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
@@ -28,6 +29,9 @@ import { WordRelationshipsView } from './WordRelationships';
  * HAS_ELEMENT; the chosen types live in the address, and once the rows show, a type the table does not hold leaves it.
  * While it reads, X85 over still skeleton rows and no type buttons; a failed read shows X43 with "Try again", which
  * repeats that read alone.
+ *
+ * An end that is a value node shows its value in plain text, and its relationship has no page either, so the row has no
+ * link on its type and no "Preview" (story node-reduction-verdict #2; ADR node-reduction-verdict/0002 Decision 8).
  */
 
 const LIST = '/api/tapestry/graph/list-concept-relationships';
@@ -35,12 +39,14 @@ const typeOf = (row) => row.type;
 const VIEW = { choices: ['all'], sorts: ['from', 'type', 'to', 'listed'], typeOf, opening: openingTypes };
 const NOUN = { one: WORDS.L20[5], many: WORDS.L20[4], thing: FILLS.relationshipThing, things: FILLS.relationshipThings };
 
-const endName = (end) => (end && typeof end.name === 'string' && end.name !== '' ? end.name : null);
+const endName = (end) => (end && typeof end.name === 'string' && end.name !== '' ? end.name : valueText(end));
+const opens = (row) => !opensNothing(row.from) && !opensNothing(row.to);
 // An end the read marks as an element of this concept opens its word page seen from this concept, and the concept
 // header's end opens its word page (ADR tapestry-explorer-read/0005 Decision 6). Every other end stays plain text. Each
 // link goes through the trail (ADR tapestry-explorer-connections/0001 Decision 6).
 function endCell(end, conceptKey, link) {
   const words = endName(end) || <span className="caption">{WORDS.X84}</span>;
+  if (opensNothing(end)) return words;
   if (end && end.element === true) return <Link {...link({ node: end.tapestryKey, from: conceptKey }, { table: 'relationships', name: endName(end) })} className="explorer-link">{words}</Link>;
   if (end && end.tapestryKey) return <Link {...link({ node: end.tapestryKey }, { table: 'relationships', name: endName(end) })} className="explorer-link">{words}</Link>;
   return words;
@@ -102,12 +108,12 @@ function ConceptRelationshipsTable({ concept, onReadStatus }) {
         name: `${endName(r.from) || WORDS.X84} ${r.type} ${endName(r.to) || WORDS.X84}`,
         lines: [endName(r.from) || WORDS.X84, r.type, endName(r.to) || WORDS.X84],
         relationship: true,
-        target: { relationship: { type: r.type, from: r.from.tapestryKey, to: r.to.tapestryKey } },
+        target: opens(r) ? { relationship: { type: r.type, from: r.from.tapestryKey, to: r.to.tapestryKey } } : null,
       }),
     }));
     return [
       { key: 'from', term: WORDS.X112[0], width: '28%', cell: (row) => endCell(row.from, concept.key, link) },
-      { key: 'type', term: WORDS.X112[1], width: '24%', cell: (row) => <Link {...link({ relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey } }, { table: 'relationships' })} onClick={openRelsList} className="explorer-link mono">{row.type}</Link> },
+      { key: 'type', term: WORDS.X112[1], width: '24%', cell: (row) => (opens(row) ? <Link {...link({ relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey } }, { table: 'relationships' })} onClick={openRelsList} className="explorer-link mono">{row.type}</Link> : <span className="mono">{row.type}</span>) },
       { key: 'to', term: WORDS.X112[2], width: '28%', cell: (row) => endCell(row.to, concept.key, link) },
       { key: 'listed', term: WORDS.X112[3], width: '20%', cell: listed },
     ];
@@ -135,6 +141,7 @@ function ConceptRelationshipsTable({ concept, onReadStatus }) {
         describe={noDescription}
         address={address}
         selectedKey={selectedPreviewKey}
+        canPreview={opens}
         previewKey={(row) => `rel:${row.type}:${row.from.tapestryKey}:${row.to.tapestryKey}`}
         onPreview={(row) => openPreview({ kind: 'relationship', relationship: { type: row.type, from: row.from.tapestryKey, to: row.to.tapestryKey }, name: row.type, row })}
       />

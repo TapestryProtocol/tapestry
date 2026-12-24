@@ -11,7 +11,7 @@ const graph = require('../../graph');
 const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const X = require('./_search');
-const { types, conceptsOf, asCount } = require('./_walk');
+const { types, conceptsOf, isReachedWord, asCount } = require('./_walk');
 const { KEY_PATTERN } = require('./_nodes');
 const { UNKNOWN_TAPESTRY, readTapestryScope } = require('./_tapestry');
 const { placementGraph, conceptOrder, nameOrder } = require('./_conceptParts');
@@ -290,7 +290,7 @@ module.exports = {
     // Resolve concepts for non-headers and drop outside-every-concept nodes (D53)
     const nonHeaderKeys = keptNonHeaders.map((m) => m.row.tapestryKey);
     const conceptsByNode = nonHeaderKeys.length ? await conceptsOf(read, nonHeaderKeys, T) : new Map();
-    const keptWords = keptNonHeaders.filter((m) => (conceptsByNode.get(m.row.tapestryKey) || []).length > 0);
+    const keptWords = keptNonHeaders.filter((m) => isReachedWord(conceptsByNode, m.row.tapestryKey));
     const needsPlacement = keptWords.some((m) => (conceptsByNode.get(m.row.tapestryKey) || []).length > 1);
     const pg = needsPlacement ? await placementGraph(read) : null;
 

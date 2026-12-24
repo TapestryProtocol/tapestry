@@ -112,7 +112,7 @@ Derived from the eight PRs' diffs.
 
 - [ ] Check story 4's cards and restore by eye, with AC-12's Light, Dark, narrow and focus-outline looks: on a scratch stack, or on `staging` with safety off at the owner's word (§ 4 #12).
 - [ ] Turn safety off on a deployed instance and run the owner's first use through: move one of relationship type's elements between its sets, then restore it (§ 4 #12; the epic's "Why it matters").
-- [ ] Promote story 4 (#564, #573) to `main`, at the owner's word.
+- [x] Promote story 4 (#564, #573) to `main`, at the owner's word. *Done 2026-12-22 04:34 UTC, in the promotion TapestryProtocol/tapestry#578 (`cdadc9980`). Ticked at the close of `concept-sets-workspace`.*
 - [ ] The load-bearing list and A10.87's list of what the code requires of firmware agree (§ 4 #4; ADRs 0002, 0004).
 - [ ] A10.53 retires the older install with its stop and inputs, and signs what seed-firmware writes (§ 4 #7; ADR 0001).
 - [ ] The two pre-existing gaps: rows `2026-12-20-unlisted-kernel-header-deletable` and `2026-12-20-installed-firmware-graph-unlocked` (§ 4 #5).

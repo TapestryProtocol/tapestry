@@ -110,6 +110,7 @@
  * in a concept and taking it out of one:
  *   RESERVED_KEYS                               the concept keys the membership operations refuse, _elements.js's copied
  *   placeShown(role, data, takesMemberships)    whether a word's card shows "Add {name} to a concept" and its take-outs
+ *   countsAmong(row)                            whether a line counts among the word's own concepts
  *   lineStates(rows, refused)                   each line's state: none, last or remove
  *   addChoices(rows, lineKeys)                  the concept chooser's rows: they take elements and are not a line
  *   placeSetChoices(sets)                       the set chooser's rows: the superset first, then by name, then by key
@@ -322,7 +323,7 @@ const GATE_CODES = ['sign-in-required', 'not-allowed'];
 
 /**
  * { kind: 'done', data } | { kind: 'gate', status } | { kind: 'fields', code, problems } | { kind: 'held' } |
- * { kind: 'unreached' } | { kind: 'refused', code, input?, holder?, node?, concepts? }. No kind carries the operation's error text. A
+ * { kind: 'unreached' } | { kind: 'refused', code, input?, holder?, node?, concepts?, missing? }. No kind carries the operation's error text. A
  * refusal's `input` is passed when it is text, and `holder` ({ tapestryKey, name, key }) when it is an object (ADR
  * tapestry-explorer-change/0015 Decision 4).
  */
@@ -367,6 +368,8 @@ function answerOf(status, body, networkError) {
   // A load-bearing refusal of update-node names every field the save would change (firmware-safety-switch #4, ADR
   // firmware-safety-switch/0004 § 2a): the edit card reads them.
   if (b && Array.isArray(b.fields)) refused.fields = b.fields.filter((f) => typeof f === 'string');
+  // not-ready names what the instance lacks for Atoms, for CH367 (ADR node-reduction-verdict/0002 Decision 9).
+  if (b && Array.isArray(b.missing)) refused.missing = b.missing.filter((m) => typeof m === 'string');
   return refused;
 }
 
@@ -743,17 +746,32 @@ function firstConcept(data) {
 /** A refusal with the `lock` useChange gave its answer, when it gave one (firmware-safety-switch #3, ADR § 5). */
 const withLock = (r, a) => (isObject(a.lock) ? { ...r, lock: a.lock } : r);
 
-/** What a dry run's or a delete's answer means (Decision 5), from answerOf's reading; never the operation's words. */
+/** Whether a blocked reason, or a refusal, says the node has Atoms, which nothing takes out yet (ADR node-reduction-verdict/0002 Decision 5). */
+const HAS_ATOMS = 'has-atoms';
+const saysAtoms = (x) => isObject(x) && x.code === HAS_ATOMS;
+/** Whether a blocked outcome lists Atoms, so its panel can't say how to clear every item (CH50's second string). */
+const atomsBlock = (outcome) => isObject(outcome) && (outcome.atoms === true || (Array.isArray(outcome.reasons) && outcome.reasons.some(saysAtoms)));
+/** A set's or a concept's delete refused has-atoms, as the dry run's `blocked` gives it: the reason alone, with the node named. */
+const refusedForAtoms = (a) => ({ kind: 'blocked', reasons: [{ code: HAS_ATOMS, kind: 'atoms', count: 1, nodes: isObject(a.node) ? [a.node] : [] }] });
+
+/**
+ * What a dry run's or a delete's answer means (Decision 5), from answerOf's reading; never the operation's words.
+ * blocked keeps the holds-elements `reason`, and `atoms` when the node has Atoms, which a delete refused has-atoms reads
+ * as too (ADR node-reduction-verdict/0002 Decisions 5 and 9).
+ */
 function deleteOutcome(answer) {
   const a = isObject(answer) ? answer : { kind: 'unreached' };
   if (a.kind === 'gate') return { kind: 'gate', status: a.status };
   if (a.kind === 'held') return Array.isArray(a.concepts) ? { kind: 'held', concepts: a.concepts } : { kind: 'held' };
   if (a.kind === 'unreached') return { kind: 'unreached' };
+  if (saysAtoms(a)) return { kind: 'blocked', atoms: true };
   if (a.kind !== 'done') return withLock(withEnds({ kind: 'refused', code: typeof a.code === 'string' ? a.code : null }, a), a);
   const d = isObject(a.data) ? a.data : {};
   if (d.outcome === 'would-delete') return { kind: 'confirm', data: d };
   if (d.outcome === 'blocked') {
-    const reason = (Array.isArray(d.reasons) ? d.reasons : []).find((x) => isObject(x) && x.code === 'holds-elements');
+    const reasons = Array.isArray(d.reasons) ? d.reasons : [];
+    const reason = reasons.find((x) => isObject(x) && x.code === 'holds-elements');
+    if (reasons.some(saysAtoms)) return { kind: 'blocked', ...(reason ? { reason } : {}), atoms: true };
     return reason ? { kind: 'blocked', reason } : { kind: 'refused', code: null };
   }
   if (d.outcome === 'deleted') {
@@ -762,6 +780,34 @@ function deleteOutcome(answer) {
   }
   if (d.outcome === 'already-gone') return { kind: 'gone', concept: firstConcept(d) };
   return { kind: 'refused', code: null };
+}
+
+/**
+ * What graph create-atoms' answer, to the dry run or the change, means for the card "Create its Atoms…" opens (story
+ * node-reduction-verdict #2; ADR node-reduction-verdict/0002 Decisions 8 and 9), from answerOf's reading; never the
+ * operation's words. gate, held, unreached and refused are as deleteOutcome's, a refused one with what the instance is
+ * `missing` when it says; confirm carries the dry run's three `counts`, in CH362's order; then created, and already for a
+ * word that has its Atoms.
+ */
+function atomsOutcome(answer) {
+  const a = isObject(answer) ? answer : { kind: 'unreached' };
+  if (a.kind === 'gate' || a.kind === 'held' || a.kind === 'unreached') return a;
+  if (a.kind !== 'done') {
+    const missing = Array.isArray(a.missing) ? a.missing.filter((m) => typeof m === 'string' && m) : [];
+    return withLock({ kind: 'refused', code: typeof a.code === 'string' ? a.code : null, ...(missing.length ? { missing } : {}) }, a);
+  }
+  const d = isObject(a.data) ? a.data : {};
+  if (d.outcome === 'created') return { kind: 'created' };
+  if (d.outcome === 'already-atomized') return { kind: 'already' };
+  if (d.outcome === 'would-create' && isObject(d.values)) return { kind: 'confirm', counts: [d.atoms, d.values.made, d.values.shared] };
+  return { kind: 'refused', code: null };
+}
+
+/** The sentence of a refused atomsOutcome with words of its own: CH367 for what is missing, CH368 for a word that can't be reduced now; null for any other. */
+function atomsRefusal(outcome, name, WORDS) {
+  if (!isObject(outcome) || outcome.kind !== 'refused') return null;
+  if (outcome.code === 'not-ready' && outcome.missing) return fill(WORDS.CH367, { missing: outcome.missing.join(', ') });
+  return outcome.code === 'not-reducible' ? fill(WORDS.CH368, { name }) : null;
 }
 
 // ── relationships (story tapestry-explorer-change #8; ADR tapestry-explorer-change/0008) ──
@@ -983,7 +1029,8 @@ function holdsWords(elements, sets, WORDS) {
   return parts.length ? parts.join(' and ') : null;
 }
 
-const BLOCK_ORDER = ['not-empty', 'in-use', 'claimed', 'still-linked'];
+// has-atoms, which nothing clears yet, comes first (ADR node-reduction-verdict/0002 Decision 9).
+const BLOCK_ORDER = [HAS_ATOMS, 'not-empty', 'in-use', 'claimed', 'still-linked'];
 /** A blocked dry run's lines (Decision 8): one a code, in BLOCK_ORDER, each code's counts added up. */
 function setBlockedLines(reasons, name, WORDS) {
   const list = Array.isArray(reasons) ? reasons.filter(isObject) : [];
@@ -991,7 +1038,8 @@ function setBlockedLines(reasons, name, WORDS) {
   const lines = [];
   for (const code of BLOCK_ORDER) {
     if (!list.some((r) => r.code === code)) continue;
-    if (code === 'not-empty') {
+    if (code === HAS_ATOMS) lines.push(fillIn(WORDS.CH369, { name }));
+    else if (code === 'not-empty') {
       const holds = holdsWords(count((r) => r.code === code && r.kind === 'elements'), count((r) => r.code === code && (r.kind === 'sets' || r.kind === 'concepts')), WORDS);
       if (holds) lines.push(fillIn(WORDS.CH122, { name, count: holds }));
     } else if (code === 'claimed') lines.push(fillIn(WORDS.CH124, { name }));
@@ -1012,6 +1060,7 @@ function setOutcome(answer) {
   if (a.kind === 'gate') return { kind: 'gate', status: a.status };
   if (a.kind === 'held') return Array.isArray(a.concepts) ? { kind: 'held', concepts: a.concepts } : { kind: 'held' };
   if (a.kind === 'fields') return { kind: 'refused', code: a.code };
+  if (saysAtoms(a)) return refusedForAtoms(a);
   if (a.kind === 'refused') {
     const r = { kind: 'refused', code: a.code };
     if (typeof a.input === 'string') r.input = a.input;
@@ -1303,13 +1352,20 @@ function placeShown(role, data, takesMemberships) {
   return canChange('owner-and-admins', role) && isObject(data) && isObject(data.place) && data.place.as === 'element' && takesMemberships === true;
 }
 
-/** Each line's state: none for a reserved key; last when one line alone is not reserved; none when refused; else remove. */
+/**
+ * Whether a card's line counts among the word's own concepts: list-node-concepts' `counts`, else by the reserved keys (ADR
+ * node-reduction-verdict/0002 Amendment 1, point 8).
+ */
+function countsAmong(row) {
+  return isObject(row) && row.counts !== false && !RESERVED_KEYS.includes(row.key);
+}
+
+/** Each line's state: none for one that doesn't count; last when one line alone counts; none when refused; else remove. */
 function lineStates(rows, refused) {
   const list = Array.isArray(rows) ? rows : [];
-  const reserved = (r) => !isObject(r) || RESERVED_KEYS.includes(r.key);
-  const open = list.filter((r) => !reserved(r)).length;
+  const open = list.filter(countsAmong).length;
   return list.map((r) => {
-    if (reserved(r)) return 'none';
+    if (!countsAmong(r)) return 'none';
     if (open === 1) return 'last';
     if (refused && typeof refused.has === 'function' && refused.has(r.tapestryKey)) return 'none';
     return 'remove';
@@ -1530,6 +1586,7 @@ function conceptDeleteOutcome(answer) {
   if (d && d.outcome === 'blocked') {
     return { kind: 'blocked', reasons: (Array.isArray(d.reasons) ? d.reasons : []).filter(isObject).map((r) => ({ code: r.code, kind: r.kind, count: r.count, nodes: Array.isArray(r.nodes) ? r.nodes : [] })) };
   }
+  if (saysAtoms(answer)) return refusedForAtoms(answer);
   if (o.kind === 'deleted') return { kind: 'deleted', letters: Array.isArray(d.letters) && d.letters.length > 0, change: changeOf(d) };
   if (o.kind === 'gone') return { kind: 'gone' };
   return o;
@@ -1582,7 +1639,8 @@ const BLOCKED = {
  * The blocked panel's rows (Decision 9): one a reason, in the dry run's order, as { template, values, first, control }.
  * first is the reason's first node for a count of one, else its first two, each { tapestryKey, name }, for the page to
  * link and join with "and"; control is elements or sets where the Explorer has a tab for the work, else null. claimed
- * reads CH124. A kind the Explorer has no words for still has its row, so the panel lists every reason that blocks the
+ * reads CH124, and atoms CH369 with the first node that has them (ADR node-reduction-verdict/0002 Decision 9). A kind
+ * the Explorer has no words for still has its row, so the panel lists every reason that blocks the
  * delete: CH54, with `code` (the reason's code, else its kind) for "Show the technical details", never its message.
  */
 function conceptBlockedRows(reasons, concept, WORDS) {
@@ -1596,6 +1654,7 @@ function conceptBlockedRows(reasons, concept, WORDS) {
       return { tapestryKey: e.key, name: e.name !== null ? e.name : cut8(e.key) };
     });
     if (r.kind === 'letters') { out.push({ template: WORDS.CH124, values: { name: concept }, first, control: null }); continue; }
+    if (r.kind === 'atoms') { out.push({ template: WORDS.CH369, values: { name: first.length ? first[0].name : concept }, first, control: null }); continue; }
     const k = BLOCKED[r.kind];
     if (!k) {
       const code = typeof r.code === 'string' && r.code !== '' ? r.code : typeof r.kind === 'string' && r.kind !== '' ? r.kind : 'unknown';
@@ -1870,6 +1929,8 @@ function propertyFailure(answer, place, ctx, WORDS) {
   if (a.code === 'has-properties') return { ...out, sentence: fill(WORDS.CH191, { property }) };
   const node = isObject(a.node) ? a.node : null;
   if (a.code === 'marked-field') return { ...out, sentence: fill(WORDS.CH192, { property: node && node.name ? node.name : property, concept }), reread: true };
+  // The property, or one inside it, has Atoms (ADR node-reduction-verdict/0002 Decisions 5 and 9).
+  if (saysAtoms(a) && place === 'delete') return { ...out, sentence: fill(WORDS.CH369, { name: node && node.name ? node.name : property }), reread: true };
   if (a.code === 'not-own-node') {
     if (node && node.name && node.author) return { ...out, sentence: fill(WORDS.CH51, { name: node.name, 'public key': cut8(node.author) }), reread: true };
     return { ...out, sentence: WORDS.CH54, reread: true };
@@ -2136,12 +2197,12 @@ module.exports = {
   propertiesWriter, propertyRows, sourceChoices, typeWords, theirsLine, addInputs, changeInputs, confirmRows, oneForm, propertyFailure, propertyToast, failsAddress,
   canChange, formFields, isChooser, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox,
   descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder,
-  deleteAsks, deleteShown, deleteRows, DELETE_ROWS_SHOWN, blockedFills, deleteOutcome,
+  deleteAsks, deleteShown, deleteRows, DELETE_ROWS_SHOWN, blockedFills, deleteOutcome, atomsBlock, atomsOutcome, atomsRefusal,
   relationshipControls, endName, relationshipEnds, newRelationship, moveSteps, moveChange, relationshipOutcome, lostEnd, heldConcept,
   propertyNames, graphChoices, GRAPH_CHOICES, fillRuns,
   setPlaces, setChoices, holdsWords, setBlockedLines, setOutcome, setDeleteRows, strayRows,
   conceptInputs, conceptLine, conceptBox, conceptToast, conceptRefusalPlace, badNameLine,
-  RESERVED_KEYS, placeShown, lineStates, addChoices, placeSetChoices, addLine, addToast, takeOutFields, takeOutToast, takeOutRefusal, addRefusal,
+  RESERVED_KEYS, placeShown, countsAmong, lineStates, addChoices, placeSetChoices, addLine, addToast, takeOutFields, takeOutToast, takeOutRefusal, addRefusal,
   conceptControls, renameDiff, renameLabel, keyLine, renameBox, renameToast, renameRefusalPlace,
   conceptDeleteOutcome, conceptDeleteRows, conceptBlockedRows,
   shortKey, sectionEdit, editRows, editSlug, editFieldsOf, editInputs,

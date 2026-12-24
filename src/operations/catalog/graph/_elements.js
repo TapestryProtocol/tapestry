@@ -9,6 +9,10 @@
  *   cleanName(raw)                                    the name, cleaned and checked as create-concept checks one (Decision 5)
  *   the refusals the element writes share, with their wording (Decision 18)
  *   MADE_ELSEWHERE, madeElsewhere(uuid)               the concepts whose elements another operation makes (Decision 4)
+ *   NO_SETS, requireSetsAllowed(ends)                 the refusal of a set under atom or tapestry value, or of either
+ *                                                     under another (ADR node-reduction-verdict/0002 Amendment 1)
+ *   requireOpen(where)                                the refusal of a place such a set, linked before, would give an
+ *                                                     element (its Amendment 2, point 7)
  *   addRefusalOf({ oKey, uuid, hasSuperset })         why add-to-concept and create-element refuse a concept as the
  *                                                     concept: reserved-key, no-superset or made-elsewhere, or null
  *                                                     (ADR tapestry-explorer-change/0019 Decision 3)
@@ -71,8 +75,9 @@ const FIELDS_INPUT = {
 // ── the refusals (Decision 18) ──
 const BAD_NAME = Object.freeze({ code: 'bad-name', status: 400, when: 'A name that is empty once trimmed, has no slug, has a control character, a text-direction control or an invisible character that draws nothing where it is, or is longer than 200 characters, as create-concept refuses a name; the refusal names the character when one is the problem' });
 const BAD_FIELDS = Object.freeze({ code: 'bad-fields', status: 400, when: `Fields that aren't a JSON object or its text, that give a name or a slug other than the ones the name gives, or that would make the element's JSON longer than ${count(MAX_JSON)} characters` });
-const MADE_ELSEWHERE_REFUSAL = Object.freeze({ code: 'made-elsewhere', status: 409, when: 'A concept whose elements another operation makes, with wiring an element made here would lack: the concept-header concept and the seven core-node concepts (graph create-concept), set (graph create-set), property (graph add-property) and graph rule (the rulebook, through firmware); the refusal names the operation to use' });
+const MADE_ELSEWHERE_REFUSAL = Object.freeze({ code: 'made-elsewhere', status: 409, when: 'A concept whose elements another operation makes, with wiring an element made here would lack: the concept-header concept and the seven core-node concepts (graph create-concept), set (graph create-set), property (graph add-property) and graph rule (the rulebook, through firmware); the refusal names the operation to use. Also a set, or a superset, in the class thread of the concept atom or tapestry value, whose elements graph create-atoms alone makes; graph unlink-set takes it out' });
 const RETIRED_CONCEPT = Object.freeze({ code: 'retired-concept', status: 409, when: 'A concept that a newer version of its weft retired: it stays with what is in it, and takes nothing new (ADR fibercode-v2/0013)' });
+const NO_SETS = Object.freeze({ code: 'made-elsewhere', status: 409, when: "An end in the class thread of the concept atom or tapestry value, whose elements graph create-atoms alone makes: no set goes under either concept, and neither goes under another set; the refusal names the end and the concept" });
 const NO_SUPERSET = Object.freeze({ code: 'no-superset', status: 409, when: 'A concept with no superset, so no class thread to put the element in (BIBLE §10, rule 1)' });
 const NOT_INSTALLED = Object.freeze({ code: 'not-installed', status: 409, when: 'The instance has no assistant key, the would-be author of every node a write makes' });
 const UNKNOWN_SET = Object.freeze({ code: 'unknown-node', status: 404, when: 'A set that names no node of the graph (a change entry is not one)' });
@@ -87,6 +92,11 @@ const RESERVED_KEY = Object.freeze({ code: 'reserved-key', status: 409, when: "A
  * JSON. A concept's section filed under either would replace that block, or be replaced in the cache.
  */
 const RESERVED_KEYS = Object.freeze(['word', 'graphContext']);
+/**
+ * Whether a concept, by its header's key and address, doesn't count among a word's own: word's and graphContext's, which
+ * every element's JSON keeps for itself, and atom and tapestry value, which say nothing of what a node is (ADR node-reduction-verdict/0002 Decision 6).
+ */
+const uncounted = (header) => !!header && (RESERVED_KEYS.includes(header.oKey) || K.holdsNoWords(header.uuid));
 
 /**
  * The concepts whose elements another operation makes, by firmware slug, and the operation each refusal names
@@ -106,6 +116,9 @@ const MADE_ELSEWHERE = Object.freeze({
   property: 'graph add-property',
   'graph-rule': 'the rulebook',
 });
+
+/** What makes a word's Atoms and their value nodes, and is the only operation that changes them (ADR node-reduction-verdict/0002 Decision 5). */
+const CREATE_ATOMS = 'graph create-atoms';
 
 /**
  * The nodes graph update-node leaves to another operation (ADR 0021 Decision 4), in the order the refusal is chosen:
@@ -141,6 +154,8 @@ const CHANGED_BY_LABEL = Object.freeze([
  * with an address, as _sets.js's kindOf reads a set (Amendment 1, item 2).
  */
 function changedElsewhere({ conceptUuids = [], labels = [], uuid = null } = {}) {
+  // An Atom, by its label: no firmware concept holds one (ADR node-reduction-verdict/0002 Decision 5).
+  if (Array.isArray(labels) && labels.includes('Atom')) return { slug: 'atom', operation: CREATE_ATOMS, what: 'an Atom, which holds one field of a word', by: 'label' };
   const { conceptAddress } = require('../../../lib/installedFirmware');
   const have = new Set((Array.isArray(conceptUuids) ? conceptUuids : []).filter((u) => typeof u === 'string' && u));
   for (const [slug, operation, what] of CHANGED_ELSEWHERE) {
@@ -160,6 +175,10 @@ function changedElsewhere({ conceptUuids = [], labels = [], uuid = null } = {}) 
 /** The firmware slug and operation of a concept whose elements another operation makes, by its header's address; or null. */
 function madeElsewhere(uuid) {
   if (typeof uuid !== 'string' || !uuid) return null;
+  // atom and tapestry value, which no firmware holds: graph create-atoms alone gives them elements (ADR node-reduction-verdict/0002 Decision 5).
+  const two = K.atomConcepts();
+  if (uuid === two.atom) return { slug: 'atom', operation: CREATE_ATOMS };
+  if (uuid === two.value) return { slug: 'tapestry-value', operation: CREATE_ATOMS };
   const { conceptAddress } = require('../../../lib/installedFirmware');
   for (const [slug, operation] of Object.entries(MADE_ELSEWHERE)) {
     if (conceptAddress(slug) === uuid) return { slug, operation };
@@ -195,7 +214,14 @@ const say = {
   madeElsewhere(concept, { slug, operation }) {
     const label = conceptLabel(concept);
     if (slug === 'graph-rule') return `The elements of ${label} are the graph's rules, made from the rulebook, docs/GRAPH_RULES.md, and each rule's code by node src/firmware/graph-rules.js, and installed by firmware: a rule is changed in the rulebook, never in the graph. Nothing changed.`;
+    if (operation === CREATE_ATOMS) return `The elements of ${label} are made by ${operation} alone, with the relationships that go with them. Nothing changed.`;
     return `The elements of ${label} are made by ${operation}, with the tags and links each one needs, which an element made here would lack. Nothing changed. Use ${operation}.`;
+  },
+  inThread(key, concept) {
+    return `${key} is in the class thread of ${conceptLabel(concept)}, whose elements are made by ${CREATE_ATOMS} alone, so a node put in it would be one of them. Nothing changed. To take it out, use graph unlink-set until no links lead from that concept down to it.`;
+  },
+  noSets(key, input, concept) {
+    return `${key}, which ${input} names, is in the class thread of ${conceptLabel(concept)}, whose elements are made by ${CREATE_ATOMS} alone: no set goes under that concept, and its own sets go under no other. Nothing changed.`;
   },
   reservedKey(concept, key) {
     const why = key === 'word'
@@ -228,6 +254,7 @@ const say = {
   },
   /** graph update-node's made-elsewhere (ADR 0021 Decision 4): `label` names the node, `hit` is changedElsewhere's. */
   changedElsewhere(label, { slug, operation, what }) {
+    if (slug === 'atom') return `${label} is ${what}. Atoms are made by ${operation}, and no operation changes one. Nothing changed.`;
     if (slug === 'set') return `${label} is ${what}. update-node doesn't change sets yet, since a set's name is checked among its siblings under its parent, not among all sets. Nothing changed.`;
     if (slug === 'graph-rule') return `${label} is ${what}, made from the rulebook, docs/GRAPH_RULES.md, and each rule's code by node src/firmware/graph-rules.js, and installed by firmware: a rule is changed in the rulebook, never in the graph. Nothing changed.`;
     if (slug === 'json-schema') return `${label} is ${what}. A concept's schema changes through its properties, with ${operation} or the other property operations, so that its property tree and its schema stay one. Nothing changed.`;
@@ -274,6 +301,24 @@ function parseFields(value, { name, slug }) {
     out.push([field, v]);
   }
   return out;
+}
+
+// ── the two concepts that take no sets (ADR node-reduction-verdict/0002 Amendment 1, point 4) ──
+/** made-elsewhere when a concept of `ends`, { input: { key, concepts } }, each conceptsReaching's rows, is atom or tapestry value. */
+function requireSetsAllowed(ends) {
+  for (const [input, { key, concepts }] of Object.entries(ends)) {
+    const hit = concepts.find((c) => K.holdsNoWords(c.uuid));
+    if (hit) throw refusal(NO_SETS.code, say.noSets(key, input, hit), { input });
+  }
+}
+
+/**
+ * made-elsewhere when where an element would go, whereTo's answer, is in the class thread of atom or tapestry value: a
+ * link made before no set could go there, or by an import (Amendment 2, point 7).
+ */
+function requireOpen({ target, setNode, concepts }) {
+  const hit = concepts.find((c) => K.holdsNoWords(c.uuid));
+  if (hit) throw refusal(MADE_ELSEWHERE_REFUSAL.code, say.inThread(target, hit), { input: setNode ? 'set' : 'concept' });
 }
 
 // ── where the element goes (Decision 3) ──
@@ -568,8 +613,8 @@ const CONCEPTS = Object.freeze({
 });
 
 module.exports = {
-  MAX_JSON, MAX_NONCE, FIELDS_INPUT, MADE_ELSEWHERE, RESERVED_KEYS, ELEMENT, PROBLEM,
-  BAD_NAME, BAD_FIELDS, MADE_ELSEWHERE_REFUSAL, RETIRED_CONCEPT, NO_SUPERSET, NOT_INSTALLED, UNKNOWN_SET, NOT_A_SET, NOT_IN_CLASS_THREAD, NO_FREE_ADDRESS, RESERVED_KEY,
+  MAX_JSON, MAX_NONCE, FIELDS_INPUT, MADE_ELSEWHERE, CREATE_ATOMS, RESERVED_KEYS, uncounted, ELEMENT, PROBLEM,
+  BAD_NAME, BAD_FIELDS, MADE_ELSEWHERE_REFUSAL, RETIRED_CONCEPT, NO_SETS, requireSetsAllowed, requireOpen, NO_SUPERSET, NOT_INSTALLED, UNKNOWN_SET, NOT_A_SET, NOT_IN_CLASS_THREAD, NO_FREE_ADDRESS, RESERVED_KEY,
   say, conceptLabel, cleanName, parseFields, madeElsewhere, addRefusalOf, conceptsReaching, whereTo, findRepeat, plainAddress, differsOf, freeAddress,
   elementJson, elementTags, describeElement, link,
   CHANGED_ELSEWHERE, CHANGED_BY_LABEL, CONCEPTS, changedElsewhere, firmwareElementOf, repeatsOf, mergeSection, renamedJson,

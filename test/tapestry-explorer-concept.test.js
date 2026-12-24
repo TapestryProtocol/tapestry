@@ -1323,8 +1323,8 @@ test('CG1: /explorer and an unknown path under it open the Concepts table with r
     assert(navEl, 'CG1: the tabs stand in a nav element (or role="navigation") (ADR Implementation notes: "the tabs as a nav named by L4")');
     assert(navEl.props['aria-label'] === fill(w.L4, { name: 'dog' }), `CG1: the nav is named "${fill(w.L4, { name: 'dog' })}" (L4); got ${show(navEl.props['aria-label'])}`);
     const tabs = linksIn(navEl).map((x) => [flat(vtext(x)), x.props.href, x.props['aria-current'] || null]);
-    const want = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures', 'graphical'].map((tab, i) => [w.X177[i] || 'Graphical View', conceptPath(key('dog'), tab), i === 0 ? 'page' : null]);
-    assert(show(tabs) === show(want), `CG1: the tabs read X177's seven and "Graphical View", each a link to its address, the one in view aria-current="page" (story 4, "Six tabs"; ${ADR4} Decision 4: Tabs.jsx draws one for each entry of TABS); want ${show(want)}, got ${show(tabs)}`);
+    const want = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships', 'pictures', 'graphical', 'health-audit'].map((tab, i) => [[...w.X177, 'Graphical View', 'Health Audit'][i], conceptPath(key('dog'), tab), i === 0 ? 'page' : null]);
+    assert(show(tabs) === show(want), `CG1: the tabs read X177's seven, "Graphical View" and "Health Audit" (story concept-health-audit #1), each a link to its address, the one in view aria-current="page" (story 4, "Six tabs"; ${ADR4} Decision 4: Tabs.jsx draws one for each entry of TABS); want ${show(want)}, got ${show(tabs)}`);
   });
   await withPage({}, async (p) => {
     const row = bodyRows(p.env.tree).find((r) => r.name === 'image');
@@ -2514,6 +2514,20 @@ test('CG29: with the fake\'s default check-elements answer, a concept with no JS
     assert(choices.length === 0 && strips.length === 0, `CG29: no choice row and no strip (criterion 6 of story 7); ${choices.length} choice(s), ${strips.length} alert(s)`);
   });
 });
+
+test('CG20b [node-reduction-verdict #2, AC10]: on a concept\'s Relationships tab a value node\'s end shows its value as its name, in plain text; its relationship opens nothing: no link and no "Preview"; the other end, and every other row, link as before', async () => {
+  const w = W();
+  const end = (k, name, element) => ({ tapestryKey: k, name, address: name === null ? null : `39999:${AUTHOR}:${k}`, author: name === null ? null : AUTHOR, own: true, element });
+  const superset = end(key('dog-superset'), sup('dogs'), false);
+  const row = (to) => ({ type: 'HAS_ELEMENT', from: superset, to, listedBy: [], classThread: true });
+  const relationships = [row(end('Holland Lop', null, true)), row(end(key('rover'), 'Rover', true))];
+  await onTab({ at: `${conceptPath(key('dog'), 'relationships')}?type=HAS_ELEMENT`, answers: { relationships: { __status: 200, body: { success: true, data: { concept: key('dog'), pov: POV, kept: 2, leftOut: 0, relationships, cursor: null } } } } }, 'CG20b', async (p) => {
+    const read = bodyRows(p.env.tree).map((r) => [r.text[2], r.cells.slice(0, 3).map((c) => linksIn(c).length), visibleAll(r.node, (x) => isButton(x) && flat(vtext(x)) === 'Preview').length]);
+    const want = [['Holland Lop', [1, 0, 0], 0], ['Rover', [1, 1, 1], 1]];
+    assert(show(read.sort((a, b) => byCodePoint(a[0], b[0]))) === show(want), `CG20b (ADR node-reduction-verdict/0002 Decision 8): [To, links in From, type and To, Previews] of each row; want ${show(want)}, got ${show(read)}`);
+  });
+});
+
 
 async function run() {
   let pass = 0;

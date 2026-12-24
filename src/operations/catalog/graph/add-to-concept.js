@@ -140,6 +140,7 @@ module.exports = {
     const kept = M.keptIn(facts);
     const { concept, oKey, superset } = await M.theConcept(read, inputs.concept, { add: true });
     const where = await X.whereTo(read, { concept, superset, set: inputs.set });
+    X.requireOpen(where);
     const anchor = where.target;
 
     // 4. The fields (Decision 7).

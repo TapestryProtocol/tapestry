@@ -14,7 +14,7 @@ const installedFirmware = require('../../../lib/installedFirmware');
 const { keyInput, typeInput } = require('./_nodes');
 const { firmwareUuid } = require('./_concepts');
 const { nameOrder, setsWalk } = require('./_conceptParts');
-const { conceptsOf, types } = require('./_walk');
+const { conceptsOf, isReachedWord, types } = require('./_walk');
 const { storedJsonOf } = require('./_word');
 
 const UNKNOWN_NODE = Object.freeze({
@@ -118,10 +118,7 @@ module.exports = {
     const matches = [];
     if (tagged.length) {
       const reached = await conceptsOf(read, tagged.map((r) => r.tapestryKey), T);
-      for (const row of tagged) {
-        const cs = reached.get(row.tapestryKey);
-        if (cs && cs.length > 0) matches.push(row);
-      }
+      matches.push(...tagged.filter((row) => isReachedWord(reached, row.tapestryKey)));
     }
 
     // S3: fallback over relationship-concept elements holding JSON (LMDB or json tag)

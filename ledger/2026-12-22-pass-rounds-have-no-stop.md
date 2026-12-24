@@ -25,3 +25,5 @@
 **Ports to Direction mode:** no. Its stopping rule ends the story at a PASS.
 
 **Pointer:** `engineering-team/reviews/firmware-safety-switch/3-explorer-switch-and-firmware-controls.md`, rounds 3 to 13; `engineering-team/audits/firmware-safety-switch/audit.md` § 7 F1.
+
+**Recurred 2026-12-22 (book `concept-sets-workspace`, audit § 7 F2).** Story concept-sets-workspace #3 first passed at round 4 and ran five more rounds. Rounds 5 and 6 asked for changes, each for a regression the fix round before it made in the count's hint: a flash for one frame, then a hint lost to keyboard focus in Safari. Rounds 7 to 9 passed, with three, one and no findings. As in the first case, the owner chose "Fix findings first" each time. Stories 4, 5 and 6 of the same book stopped at their first PASS, their last findings going to ledger rows or into a wording fix.

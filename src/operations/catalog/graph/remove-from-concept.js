@@ -145,7 +145,7 @@ module.exports = {
     // key isn't reserved are judged (Amendment 1, item 4: word is listed, never a reason to refuse).
     const after = M.keysOf(await F.conceptsOfNodes(read, [key], { without: ways.map((w) => w.rel) }));
     const left = before.filter((c) => !after.includes(c)).map((c) => ({ ...keyed(c), uuid: (headerOf.get(c) && headerOf.get(c).uuid) || null }));
-    const judged = left.filter((c) => !X.RESERVED_KEYS.includes(c.key));
+    const judged = left.filter((c) => !X.uncounted({ oKey: c.key, uuid: c.uuid }));
 
     // 6. Whose claim it is, and the concepts the call didn't name (Decision 10's checks, in order).
     const made = await M.firmwareMembership(read, { facts, ways, left: judged });

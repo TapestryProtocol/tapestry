@@ -83,12 +83,12 @@ const CHANGE = Object.freeze({
   properties: {
     change: { type: 'string', description: "What it did, such as 'relationship-added', 'node-renamed', 'field-changed', 'node-deleted' or 'letter-sent'" },
     type: { type: 'string', description: "A relationship's type" },
-    from: { type: 'string', description: 'The tapestryKey of the node a relationship runs from, of the superset or set an element was made in, or of the parent a set was made under' },
+    from: { type: 'string', description: 'The tapestryKey of the node a relationship runs from, of the superset or set an element was made in, of the parent a set was made under, or of the word an Atom was made for' },
     to: { type: 'string', description: 'The tapestryKey of the node it runs to' },
     node: { type: 'string', description: 'The tapestryKey of a node the change is about' },
     count: { type: 'integer', minimum: 1, description: 'How many, when the change removed more than one thing alike, or touched the nodes it names' },
     concept: { type: 'string', description: "The tapestryKey of the concept header the change is about; for an item adopted, the watched concept it went into" },
-    field: { type: 'string', description: "The field the change is about: the field a mark is for, a concept's name, plural, slug or description, an element's field, or a property's key" },
+    field: { type: 'string', description: "The field the change is about: the field a mark is for, a concept's name, plural, slug or description, an element's field, a property's key, or the path of the field an Atom holds" },
     path: {
       anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'string', enum: ['own-element', 'item'] }],
       description: "For a property, the keys from its concept's section down to it, such as ['address', 'city']; for an item adopted (graph adopt's item-adopted), the path it took, own-element or item",

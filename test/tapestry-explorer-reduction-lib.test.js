@@ -16,11 +16,18 @@
  *          Amendment 1)
  *   Plan:  engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.test-plan.md
  *
+ * Story node-reduction-verdict #2 adds a sixth row about the word's data, "Every value can be a value node", and the words
+ * of the section "Its Atoms", which test/tapestry-explorer-node-reduction.test.js reads on the tab:
+ *
+ *   Story: engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.md
+ *   ADR:   engineering-team/decisions/node-reduction-verdict/0002-create-a-words-atoms.md (Decisions 4 and 9)
+ *   Plan:  engineering-team/stories/node-reduction-verdict/2-create-a-words-atoms.test-plan.md
+ *
  * Stack-free. The words are the ADR's Decision 7 table, which the owner approved with the ADR; RX1 holds the guide and
  * the words file to that table, and the rowsOf tests build what they expect from it, so a rowsOf test fails on
  * rowsOf, not on a missing guide row.
  *
- *   RX1  WORDS and the guide hold X270 to X278 and X280 to X294 exactly as the two ADRs' Decision 7 give them, single
+ *   RX1  WORDS and the guide hold X270 to X278 and X280 to X300 exactly as the ADRs' tables give them, single
  *        strings as strings and groups as lists
  *   RX2  X269 and X279 are retired from WORDS and the guide; the guide has section 5.22 Node reduction with its line in
  *        the section list; X198 keeps its three tabs, and X104 still gives "Checking…"
@@ -35,7 +42,7 @@
  *        none; the answer is left as it was
  *   RX10 ui/vite.config.js aliases @tapestry/explorerReduction and lists it in build.commonjsOptions.include
  *   RX11 [verdict AC1] the answer: X283 by outcome and count, with its mark, from the answer's `reducible`
- *   RX12 [verdict AC2] the five data rows in order, labelled X285, each with an id; no line on a pass; X286 to X289 with
+ *   RX12 [verdict AC2] the six data rows in order, labelled X285, each with an id; no line on a pass; X286 to X289 with
  *        their counts, "1" in its own words; X290 always, for the nostr facts
  *   RX13 [verdict AC2] a data row the first row stops reads X278 naming it; X294 for property nodes that can't say their
  *                    field, and for a property tree too large to check
@@ -43,7 +50,13 @@
  *   RX15 [verdict AC4] row 6: X292 by cause and count; blocked, X278 naming row 1, 2 or 5; X294
  *   RX16 [verdict AC4, AC5] what "Show details" lists: a data row's fields; row 6's differences in X293; nothing else
  *
- * EXPECTED NOW for its review round 1 (Amendment 2, before its fixes): RX1, RX12, RX13 and RX15 FAIL, since the words
+ *   RX17 [Atoms AC8] the fifth data row, textValues: X295 for each cause and count, both when both; X278 when blocked; its
+ *                    fields under "Show details"
+ *
+ * EXPECTED before story node-reduction-verdict #2 is built: RX1, RX2, RX12, RX13, RX16 and RX17 FAIL, since the words
+ * file and the guide lack the sixth label and X295 to X300, and rowsOf draws five data rows.
+ *
+ * EXPECTED at story node-reduction-verdict #1's review round 1 (Amendment 2, before its fixes): RX1, RX12, RX13 and RX15 FAIL, since the words
  * file and the guide hold the older X286 and X294, and rowsOf can't draw a part with no concept.
  *
  * EXPECTED before story node-reduction-verdict #1 (pre-implementation): RX1, RX2 and RX11 to RX16 FAIL, since the
@@ -91,7 +104,7 @@ const VERDICT_ADR = 'ADR node-reduction-verdict/0001';
 Object.assign(T, {
   X283: ['This node can be reduced.', "This node can't be reduced yet. {n} of {m} checks don't pass.", "This node can't be reduced yet. 1 of {m} checks doesn't pass."],
   X284: "This node's data",
-  X285: ["It isn't part of a concept's own structure", 'Every field has a property node', 'No field is a list', 'No value is too long to be a key', 'Its nostr facts have a place'],
+  X285: ["It isn't part of a concept's own structure", 'Every field has a property node', 'No field is a list', 'No value is too long to be a key', 'Every value can be a value node', 'Its nostr facts have a place'],
   X286: ['It is the {role} of {concept}.', 'It is a set of {concept}.', 'It is a property of {concept}.', "It is a {role} that isn't joined to any concept."],
   X287: ['{n} fields have no property node.', '1 field has no property node.'],
   X288: ['{n} fields are lists.', '1 field is a list.'],
@@ -102,6 +115,23 @@ Object.assign(T, {
   X293: ['{field}: only in the JSON Schema', '{field}: only in the property tree', '{field}: {type} in the JSON Schema, {type} in the property tree', 'no type', '{type} or {type}'],
   X294: ["{n} of its property nodes don't say which field they stand for.", "1 of its property nodes doesn't say which field it stands for.", 'Its property tree is too large to check.'],
 });
+/** ADR node-reduction-verdict/0002 Decision 9's table: its X ids. */
+const ATOMS_ADR = 'ADR node-reduction-verdict/0002';
+Object.assign(T, {
+  X295: ["{n} values are empty, or aren't texts.", "1 value is empty, or isn't a text.", '{n} values are the key of this node, of one of its tags, or of a change entry.', '1 value is the key of this node, of one of its tags, or of a change entry.'],
+  X296: ['Its Atoms', 'Its Atoms · {n}'],
+  X297: 'It has no Atoms yet.',
+  X298: ["The JSON rebuilt from its Atoms matches this node's data", 'The rebuilt JSON fits each of its JSON Schemas'],
+  X299: ['{field}: only in this node', '{field}: only in its Atoms', '{field}: its Atom holds another value, or none'],
+  X300: ["{n} of its Atoms don't say which field they hold.", "1 of its Atoms doesn't say which field it holds."],
+});
+/** ADR node-reduction-verdict/0002 Amendment 1, point 9. */
+Object.assign(T, {
+  X301: 'Advanced. This is the node as the graph stores it.',
+  X302: '{n} fields share a property node.',
+});
+/** Its Amendment 2, point 10. */
+Object.assign(T, { X303: 'It has no data of its own.' });
 const NEW_IDS = Object.keys(T);
 
 let rowsCache = null;
@@ -198,6 +228,7 @@ const DATA = {
   propertyNodes: { ...PASS, fields: [], unreadable: 0 },
   noLists: { ...PASS, fields: [] },
   keyLengths: { ...PASS, fields: [] },
+  textValues: { outcome: 'passes', causes: [] },
   nostrFacts: { outcome: 'unchecked', cause: 'not-worked-out' },
 };
 const GOOD = { tj: R1.passes, usable: R2.passes, own: R3.passes, fits: R4.passes, tree: R5.passes, match: R6.passes };
@@ -207,7 +238,8 @@ const entry = (n, rows = {}) => {
 };
 const WORD_PASSES = { outcome: 'passes', cause: null, failing: 0, unchecked: 0, total: 1 };
 const REDUCIBLE = { outcome: 'passes', notPassing: 0, total: 11 };
-const answer = (schemas, word = WORD_PASSES, json = 'held', { reducible = REDUCIBLE, data = DATA } = {}) => ({ node: uuid(1000), pov: POV, json, reducible, word, data, schemas });
+const NO_ATOMS = { count: 0, match: null, fits: null };
+const answer = (schemas, word = WORD_PASSES, json = 'held', { reducible = REDUCIBLE, data = DATA } = {}) => ({ node: uuid(1000), pov: POV, json, reducible, word, data, schemas, atoms: NO_ATOMS });
 
 /** rowsOf of one entry: the entry's rows. */
 function rowsOfEntry(where, e) {
@@ -224,7 +256,7 @@ function rowIs(where, row, { mark, label, line }) {
 
 // ── RX1-RX2: the words ────────────────────────────────────────────────────────────────────────────────────────────
 
-test('RX1: WORDS and the design words guide hold X270 to X278 and X280 to X294 exactly as the two ADRs\' Decision 7 give them: a single string as a string, and X271, X272, X275 to X277, X283, X285 to X289 and X291 to X294 as lists', () => {
+test('RX1: WORDS and the design words guide hold X270 to X278 and X280 to X303 exactly as the ADRs\' tables give them: a single string as a string, and X271, X272, X275 to X277, X283, X285 to X289, X291 to X296 and X298 to X300 as lists', () => {
   const wrong = [];
   for (const id of NEW_IDS) {
     const want = Array.isArray(T[id]) ? T[id] : [T[id]];
@@ -234,10 +266,10 @@ test('RX1: WORDS and the design words guide hold X270 to X278 and X280 to X294 e
   }
   const W = words('RX1');
   for (const id of NEW_IDS) if (show(W[id]) !== show(T[id])) wrong.push(`WORDS.${id} is ${show(W[id])}, want ${show(T[id])}`);
-  assert(wrong.length === 0, `RX1: ${wrong.join('; ')} (${ADR} and ${VERDICT_ADR} Decision 7, section 5.22 of the guide)`);
+  assert(wrong.length === 0, `RX1: ${wrong.join('; ')} (${ADR} and ${VERDICT_ADR} Decision 7, ${ATOMS_ADR} Decision 9, section 5.22 of the guide)`);
 });
 
-test('RX2: X269, the placeholder tab\'s sentence, and X279, the placeholder rows\', are retired from WORDS and from the guide; the guide has "### 5.22 Node reduction" and the section list\'s line "5.22 Node reduction | X270 to X278, X280 to X294", and 5.19\'s line no longer names X269; X198 keeps "Node reduction" as its third tab and X104 still gives "Checking…"', () => {
+test('RX2: X269, the placeholder tab\'s sentence, and X279, the placeholder rows\', are retired from WORDS and from the guide; the guide has "### 5.22 Node reduction" and the section list\'s line "5.22 Node reduction | X270 to X278, X280 to X303", and 5.19\'s line no longer names X269; X198 keeps "Node reduction" as its third tab and X104 still gives "Checking…"', () => {
   const W = words('RX2');
   const wrong = [];
   for (const id of ['X269', 'X279']) {
@@ -249,9 +281,9 @@ test('RX2: X269, the placeholder tab\'s sentence, and X279, the placeholder rows
   if (!lines.some((l) => /^### 5\.22 Node reduction\s*$/.test(l))) wrong.push('the guide has no heading "### 5.22 Node reduction"');
   const groupLine = lines.find((l) => /^\|\s*5\.22 Node reduction\s*\|/.test(l));
   if (!groupLine) wrong.push('the guide\'s section list has no line for 5.22 Node reduction');
-  else if (groupLine.split('|')[2].trim() !== 'X270 to X278, X280 to X294') wrong.push(`5.22's line gives ${show(groupLine.split('|')[2].trim())}, want "X270 to X278, X280 to X294"`);
+  else if (groupLine.split('|')[2].trim() !== 'X270 to X278, X280 to X303') wrong.push(`5.22's line gives ${show(groupLine.split('|')[2].trim())}, want "X270 to X278, X280 to X303"`);
   const familyLine = lines.find((l) => /^\|\s*X\s*\|/.test(l)) || '';
-  if (!familyLine.includes('X270 to X278, X280 to X294')) wrong.push(`the family list's line for X names "X270 to X278, X280 to X294"; got ${show(familyLine)}`);
+  if (!familyLine.includes('X270 to X278, X280 to X303')) wrong.push(`the family list's line for X names "X270 to X278, X280 to X303"; got ${show(familyLine)}`);
   const advancedLine = lines.find((l) => /^\|\s*5\.19 Advanced\s*\|/.test(l)) || '';
   if (/X269/.test(advancedLine)) wrong.push(`5.19's line still names X269: ${show(advancedLine)}`);
   const heading = lines.findIndex((l) => /^### 5\.22 Node reduction\s*$/.test(l));
@@ -382,7 +414,7 @@ test('RX9: one entry for each JSON Schema node, in the answer\'s order, with its
 const only = (rows, what) => rows.find((r) => r && r.label === what);
 /** What a row's "Show details" lists, each line as text: rowsOf gives them as `details` (Amendment 1); none is []. */
 const detailsOf = (row) => ((row && row.details) || []).map(lineText);
-/** rowsOf of an answer whose data rows are `data` over the passing ones: the five rows. */
+/** rowsOf of an answer whose data rows are `data` over the passing ones: the six rows. */
 function dataRows(where, data) {
   const out = reduction(where).rowsOf(answer([entry(1)], WORD_PASSES, 'held', { data: { ...DATA, ...data } }), words(where));
   assert(out && Array.isArray(out.data), `${where}: rowsOf gives data, the rows of "${T.X284}" (${VERDICT_ADR} Decision 6); got ${show(out && Object.keys(out))}`);
@@ -406,13 +438,13 @@ test('RX11 [verdict AC1]: rowsOf\'s verdict is the answer at the top, read from 
   }
 });
 
-test('RX12 [verdict AC2]: rowsOf\'s data is five rows in order, labelled X285, each with an id of its own; a pass has no line; structure reads X286, with the part\'s word (B31) and its concept, "a set of" and "a property of" in their own words, and a part no concept holds with X286\'s fourth string and its kind; the next three read X287, X288 and X289 with how many, and one in its own words; the nostr facts row always reads X290, could not be checked', () => {
+test('RX12 [verdict AC2]: rowsOf\'s data is six rows in order, labelled X285, each with an id of its own; a pass has no line; structure reads X286, with the part\'s word (B31) and its concept, "a set of" and "a property of" in their own words, and a part no concept holds with X286\'s fourth string and its kind; the next three read X287, X288 and X289 with how many, and one in its own words; the nostr facts row always reads X290, could not be checked', () => {
   const pass = dataRows('RX12', {});
-  assert(show(pass.map((r) => r.label)) === show(T.X285), `RX12: five rows in AC2's order, labelled X285; got ${show(pass.map((r) => r.label))}`);
+  assert(show(pass.map((r) => r.label)) === show(T.X285), `RX12: six rows in AC2's order, "Every value can be a value node" the fifth (${ATOMS_ADR} Decision 9), labelled X285; got ${show(pass.map((r) => r.label))}`);
   const ids = pass.map((r) => r.id);
-  assert(ids.every((id) => typeof id === 'string' && id !== '') && new Set(ids).size === 5, `RX12: each row has an id of its own; got ${show(ids)}`);
-  pass.slice(0, 4).forEach((r, i) => rowIs(`RX12 (row ${i + 1} passes)`, r, { mark: 'passes', label: T.X285[i], line: null }));
-  rowIs('RX12 (nostr facts)', pass[4], { mark: 'unchecked', label: T.X285[4], line: T.X290 });
+  assert(ids.every((id) => typeof id === 'string' && id !== '') && new Set(ids).size === 6, `RX12: each row has an id of its own; got ${show(ids)}`);
+  pass.slice(0, 5).forEach((r, i) => rowIs(`RX12 (row ${i + 1} passes)`, r, { mark: 'passes', label: T.X285[i], line: null }));
+  rowIs('RX12 (nostr facts)', pass[5], { mark: 'unchecked', label: T.X285[5], line: T.X290 });
   const concept = { tapestryKey: uuid(9), name: 'dog' };
   const roles = {
     conceptHeader: 'concept header', superset: 'superset', jsonSchema: 'JSON Schema', primaryProperty: 'primary property', properties: 'set of properties',
@@ -434,8 +466,8 @@ test('RX12 [verdict AC2]: rowsOf\'s data is five rows in order, labelled X285, e
 
 test('RX13 [verdict AC2]: a data row the first row stops could not be checked, with X278 naming the first row (X270); property nodes that can\'t say which field they stand for give X294, with how many, and one in its own words; a property tree too large to check gives its third string', () => {
   const line = fill(T.X278, { row: T.X270 });
-  const rows = dataRows('RX13', { propertyNodes: { ...STOPPED, unreadable: 0 }, noLists: STOPPED, keyLengths: STOPPED });
-  for (const i of [1, 2, 3]) rowIs(`RX13 (row ${i + 1} blocked)`, rows[i], { mark: 'unchecked', label: T.X285[i], line });
+  const rows = dataRows('RX13', { propertyNodes: { ...STOPPED, unreadable: 0 }, noLists: STOPPED, keyLengths: STOPPED, textValues: { outcome: 'unchecked', causes: [{ cause: 'blocked', fields: [] }] } });
+  for (const i of [1, 2, 3, 4]) rowIs(`RX13 (row ${i + 1} blocked)`, rows[i], { mark: 'unchecked', label: T.X285[i], line });
   for (const [n, want] of [[2, fill(T.X294[0], { n: 2 })], [1, T.X294[1]]]) {
     const row = dataRows('RX13', { propertyNodes: { outcome: 'unchecked', cause: 'unreadable', fields: [], unreadable: n } })[1];
     rowIs(`RX13 (unreadable, ${n})`, row, { mark: 'unchecked', label: T.X285[1], line: want });
@@ -476,7 +508,7 @@ test('RX16 [verdict AC2, AC4, AC5]: `details` is what "Show details" lists: each
     assert(row && show(detailsOf(row)) === show(fields), `RX16: "${label}" lists its fields, ${show(fields)} (${VERDICT_ADR} Decision 6); got ${show(row && row.details)}`);
     assert(row.details.every((l, i) => mono(l, fields[i])), `RX16: "${label}": each field in mono; got ${show(row.details)}`);
   }
-  assert(detailsOf(rows[0]).length === 0 && detailsOf(rows[4]).length === 0, 'RX16: structure and the nostr facts row list nothing');
+  assert(rows.length === 6 && detailsOf(rows[0]).length === 0 && detailsOf(rows[5]).length === 0, 'RX16: structure and the nostr facts row list nothing');
   const match = R6.differs(diff('dog.a', 'schema', 'string', null), diff('dog.b', 'tree', null, 'object'), diff('dog.c', null, 'number', 'string'), diff('dog.d', null, ['string', 'null'], null));
   const row6 = rowsOfEntry('RX16', entry(1, { match }))[5];
   const both = (field, x, y) => T.X293[2].replace('{field}', field).replace('{type}', x).replace('{type}', y);
@@ -484,6 +516,49 @@ test('RX16 [verdict AC2, AC4, AC5]: `details` is what "Show details" lists: each
   assert(show(detailsOf(row6)) === show(want), `RX16: row 6 lists each difference, ${show(want)} (${VERDICT_ADR} Decision 7, X293); got ${show(detailsOf(row6))}`);
   assert(row6.details.every((l, i) => mono(l, match.differences[i].path)), `RX16: each difference's field in mono; got ${show(row6.details)}`);
   for (const r of rowsOfEntry('RX16', entry(1))) assert(detailsOf(r).length === 0, `RX16: a row that passes lists nothing; "${r.label}" lists ${show(r.details)}`);
+});
+
+test('RX17 [Atoms AC8]: the fifth data row, "Every value can be a value node": passes with no line; not-text gives X295\'s first string with how many, and its second for one; taken-key its third and fourth; with both causes, both sentences, not-text first; "Show details" lists each field in the answer\'s order, in mono', () => {
+  const row = (causes) => dataRows('RX17', { textValues: { outcome: causes.length ? 'fails' : 'passes', causes } })[4];
+  const text = (fields) => ({ cause: 'not-text', fields });
+  const taken = (fields) => ({ cause: 'taken-key', fields });
+  rowIs('RX17 (passes)', row([]), { mark: 'passes', label: T.X285[4], line: null });
+  for (const [causes, line] of [
+    [[text(['dog.a', 'dog.b.c'])], fill(T.X295[0], { n: 2 })], [[text(['dog.a'])], T.X295[1]],
+    [[taken(['dog.a', 'dog.b', 'dog.c'])], fill(T.X295[2], { n: 3 })], [[taken(['dog.a'])], T.X295[3]],
+  ]) {
+    const r = row(causes);
+    rowIs(`RX17 (${causes[0].cause}, ${causes[0].fields.length})`, r, { mark: 'fails', label: T.X285[4], line });
+    assert(show(detailsOf(r)) === show(causes[0].fields) && r.details.every((l) => Array.isArray(l) && l.length === 1 && l[0].mono === true), `RX17: its fields under "Show details", in mono; got ${show(r.details)}`);
+  }
+  const both = row([text(['dog.z']), taken(['dog.a', 'dog.b'])]);
+  const said = String(lineText(both.line)).replace(/\s+/g, ' ');
+  const want = [T.X295[1], fill(T.X295[2], { n: 2 })];
+  assert(both.mark === 'fails' && said.trim() === want.join(' '), `RX17 (both causes): "${want.join(' ')}" (${ATOMS_ADR} Decision 9, X295); got ${show(said)}`);
+  assert(show(detailsOf(both)) === show(['dog.z', 'dog.a', 'dog.b']), `RX17 (both causes): the fields of the first cause, then the second's; got ${show(detailsOf(both))}`);
+});
+
+// ── review round 1 (ADR node-reduction-verdict/0002 Amendment 1) ──
+
+test('RX19 [Atoms AC8]: "Every value can be a value node" fails with X303, and no field under "Show details", for a node with no data of its own', () => {
+  const row = dataRows('RX19', { textValues: { outcome: 'fails', causes: [{ cause: 'no-data', fields: [] }] } })[4];
+  rowIs('RX19', row, { mark: 'fails', label: T.X285[4], line: T.X303 });
+  assert(show(row.details) === '[]', `RX19: no details; got ${show(row.details)}`);
+});
+
+test('RX18 [Atoms AC8]: "Every field has a property node" fails with X302 when fields share one: how many, and each under "Show details" in mono', () => {
+  const fields = ['pet.name', 'rabbitBreed.name'];
+  const row = dataRows('RX18', { propertyNodes: { outcome: 'fails', cause: 'shared', fields, unreadable: 0 } })[1];
+  rowIs('RX18', row, { mark: 'fails', label: T.X285[1], line: fill(T.X302, { n: 2 }) });
+  assert(show(detailsOf(row)) === show(fields) && row.details.every((l) => l.length === 1 && l[0].mono === true), `RX18: its fields, in mono; got ${show(row.details)}`);
+});
+
+test('RX19 [Atoms AC5]: for a word with Atoms and no JSON Schema, "The rebuilt JSON fits each of its JSON Schemas" reads X274, not a count of none', () => {
+  const M = reduction('RX19');
+  const atoms = { count: 3, match: { outcome: 'passes', cause: null, unplaced: 0, differences: [] }, fits: { outcome: 'unchecked', cause: 'no-schemas', failing: 0, unchecked: 0, total: 0, checks: [] } };
+  const out = M.rowsOf({ ...answer([]), atoms }, words('RX19'));
+  const row = out.atoms && out.atoms.rows[1];
+  rowIs('RX19', row, { mark: 'unchecked', label: T.X298[1], line: T.X274 });
 });
 
 // ── RX10: the alias ─────────────────────────────────────────────────────────────────────────────────────────────

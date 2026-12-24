@@ -136,7 +136,7 @@ function OneConcept({ conceptKey }) {
   const context = useMemo(() => ({
     onReadStatus,
     role,
-    concept: row ? { key: conceptKey, name: typeof row.name === 'string' && row.name !== '' ? row.name : null, names: row.names, description: row.description, retired: typeof row.retired === 'string' ? row.retired : null, hasSuperset: activePage.outcome === 'concept' } : null,
+    concept: row ? { key: conceptKey, name: typeof row.name === 'string' && row.name !== '' ? row.name : null, names: row.names, description: row.description, retired: typeof row.retired === 'string' ? row.retired : null, hasSuperset: activePage.outcome === 'concept', atomsOnly: row.atomsOnly === true } : null,
   }), [onReadStatus, role, conceptKey, row, activePage.outcome]);
 
   const reading = activePage.outcome === 'reading' || (activePage.outcome === 'other-kind' && other.state === 'reading');

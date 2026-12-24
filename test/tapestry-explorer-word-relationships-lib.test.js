@@ -15,7 +15,8 @@
  *         and tabTo handle node tabs preserving from and route
  *   WRL2  explorerWords.js gains CP8, X126, X138, X139, X140, X141, L21 verbatim from the words file and
  *         FILLS.wordRelationships ("this word's relationships")
- *   WRL3  NEIGHBOR_KINDS and kindLabel(kind, WORDS) cover all 16 kinds (12 word roles + 4 non-word kinds) matching Q1
+ *   WRL3  NEIGHBOR_KINDS and kindLabel(kind, WORDS) cover all 18 kinds (12 word roles + 4 non-word kinds, matching Q1,
+ *         and node-reduction-verdict #2's Atom and tapestry value)
  *   WRL4  readRelView, withRelView, toggleRelType, settleRelView and requestOf handle omitted/subset/empty type params,
  *         independent outPage/inPage integers, page resets on type toggle, clamped server offsets, and omitting empty
  *         types from request params
@@ -120,7 +121,9 @@ test('WRL1: explorerWordRelationships.js is plain CJS with zero require/import; 
   assert(!wrong.length, `WRL1: explorerWordRelationships.js: ${wrong.join('; ')}`);
 
   const A = addressLib('WRL1', 'NODE_TABS', 'nodePath()', 'pageOf()');
-  assert(same(A.NODE_TABS, ['overview', 'relationships']), `NODE_TABS must be ['overview', 'relationships']; got ${show(A.NODE_TABS)}`);
+  // Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decision 5) adds the tab "Graphical View"; WA-L1 of
+  // test/word-atoms-lib.test.js tests its address.
+  assert(same(A.NODE_TABS, ['overview', 'relationships', 'graphical']), `NODE_TABS must be ['overview', 'relationships', 'graphical']; got ${show(A.NODE_TABS)}`);
   assert(A.nodePath(K.rover) === `/explorer/node/${K.rover}`, '1-arg nodePath unchanged');
   assert(A.nodePath(K.rover, K.dog) === `/explorer/node/${K.rover}?from=${K.dog}`, '2-arg nodePath unchanged');
   assert(A.nodePath(K.rover, K.dog, 'overview') === `/explorer/node/${K.rover}?from=${K.dog}`, 'overview tab omits suffix');
@@ -168,7 +171,7 @@ test('WRL2: explorerWords.js holds CP8, X126, X138, X139, X140, X141, L21 verbat
   assert(!wrong.length, `WRL2: ${wrong.join('; ')} (${ADR} Decision 5)`);
 });
 
-test('WRL3: NEIGHBOR_KINDS and kindLabel cover all 16 neighbor kinds (Q1)', () => {
+test('WRL3: NEIGHBOR_KINDS and kindLabel cover all 18 neighbor kinds (Q1; node-reduction-verdict #2)', () => {
   const L = relLib('WRL3', 'NEIGHBOR_KINDS', 'kindLabel()');
   const { WORDS } = wordsLib('WRL3');
   const expected = {
@@ -183,14 +186,16 @@ test('WRL3: NEIGHBOR_KINDS and kindLabel cover all 16 neighbor kinds (Q1)', () =
     set: 'set',
     property: 'property',
     tapestry: 'tapestry',
+    atom: 'Atom',
+    'tapestry-value': 'tapestry value',
     word: 'word',
     placeholder: 'placeholder',
     'person-node': 'person node',
     outside: 'outside every concept',
     'tag-node': 'tag node',
   };
-  assert(Array.isArray(L.NEIGHBOR_KINDS) && L.NEIGHBOR_KINDS.length === 16,
-    `NEIGHBOR_KINDS lists 16 kinds; got ${show(L.NEIGHBOR_KINDS)}`);
+  assert(Array.isArray(L.NEIGHBOR_KINDS) && L.NEIGHBOR_KINDS.length === 18,
+    `NEIGHBOR_KINDS lists 18 kinds, atom and tapestry-value among them (ADR node-reduction-verdict/0002 Decision 6); got ${show(L.NEIGHBOR_KINDS)}`);
   for (const k of L.NEIGHBOR_KINDS) assert(k in expected, `unexpected kind ${show(k)}`);
   for (const [slug, label] of Object.entries(expected)) {
     assert(L.kindLabel(slug, WORDS) === label, `kindLabel(${show(slug)}) = ${show(L.kindLabel(slug, WORDS))}, want ${show(label)}`);

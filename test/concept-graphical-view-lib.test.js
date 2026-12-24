@@ -66,9 +66,9 @@ function overlaps(list) {
   return out;
 }
 
-test('CGV-L1 (AC-1): the address: TABS ends with graphical after pictures; conceptPath, tabOf and pageOf take it, and TABLE_STEPS does not', () => {
+test('CGV-L1 (AC-1): the address: TABS has graphical, eighth, after pictures; conceptPath, tabOf and pageOf take it, and TABLE_STEPS does not', () => {
   const A = require(path.join(ROOT, 'src/lib/explorerAddress.js'));
-  assert(show(A.TABS.slice(-2)) === show(['pictures', 'graphical']) && A.TABS.length === 8, `TABS=${show(A.TABS)}`);
+  assert(show(A.TABS.slice(6, 8)) === show(['pictures', 'graphical']), `TABS=${show(A.TABS)}`);
   assert(A.conceptPath(key(1), 'graphical') === `/explorer/concept/${key(1)}/graphical`, A.conceptPath(key(1), 'graphical'));
   assert(A.tabOf('graphical') === 'graphical', 'tabOf reads it back');
   const pg = A.pageOf(`/explorer/concept/${key(1)}/graphical`, '?route=concepts');

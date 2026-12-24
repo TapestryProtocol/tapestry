@@ -16,7 +16,8 @@
  * Before the MERGE it reads the concepts whose class threads reach `parent` and those that reach `set`, each by walking
  * up with _elements.js's conceptsReaching; the answer's `concepts` are the first less the second, with a note naming
  * graph list-misfits (story graph-operations-first-slice #76, ADR graph-operations-first-slice/0072 Question 4). It
- * reads no schema and nothing below `set`: link-set refuses nothing for schemas (ADR 0028).
+ * reads no schema and nothing below `set`: link-set refuses nothing for schemas (ADR 0028). From the same two reads it
+ * refuses an end in the class thread of atom or tapestry value, made-elsewhere (ADR node-reduction-verdict/0002 Amendment 1).
  *
  * It locks `parent` before anything in it reads, and refuses a parent no superset reaches, unreached-parent, since by
  * the firmware's R6 a link starts at a set, which a superset reaches (story graph-operations-first-slice #101, ADR
@@ -106,12 +107,11 @@ const CONCEPT = Object.freeze({
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * The concepts whose class threads reach `parent` and don't reach `set`, read before the link is made, each walking up
- * from one end → [{ concept, name }], by name (a header with none last), then by tapestryKey, as conceptsOf sorts them.
+ * The concepts whose class threads reach `parent` and don't reach `set`, from _elements.js's conceptsReaching of each end → [{ concept, name }], by name (a header with none last), then by tapestryKey, as conceptsOf sorts them.
  */
-async function newConcepts(read, { parent, set }) {
-  const had = new Set((await EL.conceptsReaching(read, set)).map((c) => c.concept));
-  return (await EL.conceptsReaching(read, parent))
+function newConcepts({ parent, set }) {
+  const had = new Set(set.map((c) => c.concept));
+  return parent
     .filter((c) => !had.has(c.concept))
     .map((c) => ({ concept: c.concept, name: c.name }))
     .sort((a, b) => ((a.name === null) - (b.name === null)) || cmp(a.name || '', b.name || '') || cmp(a.concept, b.concept));
@@ -180,7 +180,7 @@ module.exports = {
       },
     },
   },
-  refusals: [S.UNKNOWN_SET_OR_PARENT, S.NOT_A_SET, S.NOT_A_PARENT, S.PROPERTIES_SET, S.UNREACHED_PARENT, FIRMWARE_PRUNES],
+  refusals: [S.UNKNOWN_SET_OR_PARENT, S.NOT_A_SET, S.NOT_A_PARENT, S.PROPERTIES_SET, S.UNREACHED_PARENT, EL.NO_SETS, FIRMWARE_PRUNES],
   guards: [],
   repeatKey: ['set', 'parent'],
 
@@ -197,7 +197,10 @@ module.exports = {
     if (await S.isLinked(read, parent, set)) return { data: repeat, changes: [] };
     // R6: a link starts at a set, which a superset reaches (ADR 0101 Decision 9).
     await S.requireReached(read, parentNode, 'parent');
-    const concepts = await newConcepts(read, { parent, set });
+    // Read before the link is made, each walking up from one end.
+    const above = { set: await EL.conceptsReaching(read, set), parent: await EL.conceptsReaching(read, parent) };
+    EL.requireSetsAllowed({ set: { key: set, concepts: above.set }, parent: { key: parent, concepts: above.parent } });
+    const concepts = newConcepts(above);
     // The loop is read before the MERGE, with the other reads of the graph as it was (ADR 0102 Decision 3). The new link
     // runs from `parent` down to `set`, so it adds nothing above `parent`, and a read after the MERGE would answer the same.
     const loop = await loopOf(read, { parent, set, setNode, parentNode });

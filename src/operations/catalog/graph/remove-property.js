@@ -21,6 +21,7 @@ const { CHANGE_ENTRY, ENTRY } = require('../../changes');
 const N = require('./_nodes');
 const S = require('./_sets');
 const P = require('./_properties');
+const { HAS_ATOMS } = require('./_atoms');
 
 const REMOVAL = Object.freeze({
   type: 'object',
@@ -48,6 +49,7 @@ async function repeatOf(read, key) {
       elements: null,
       letterOutOfDate: false,
       cacheOutOfDate: false,
+      cacheNotRebuilt: [],
       propertiesSet: null,
     },
     changes: [],
@@ -65,7 +67,7 @@ module.exports = {
     "Call it with `dryRun: true` first. It changes, locks and records nothing, and answers `would-remove` with what would go (`removed`, the property first, then each under it) and the elements that still hold a value there (`elements.stillHold`), or the refusal the removal would give.",
     "The change entry keeps each property node taken out whole, its labels, properties, tags and relationships, so a mistake can be undone from the entry alone. A marked field, or a property one hangs under, can't be taken out (`marked-field`): graph unmark-field takes the mark off first. The elements' JSON is left as it is: `elements.stillHold` names those whose tapestryJson still holds a value at a removed field's place, for graph update-node to change.",
     "As every property write, it first brings the concept's property nodes in line with its schema when they aren't (`caughtUp`); when that takes the property out itself, as one the schema doesn't list, the answer is removed all the same. The same call again changes nothing and answers `already-gone`, naming the entry that records the removal. Only this instance's own concepts change, firmware's aside; for one with a letter, `letterOutOfDate` says it no longer matches it.",
-    "As every property write, it keeps the concept's Properties Set a set under property's superset whose elements are the concept's properties: a property taken out leaves it with its node, and one made before that is brought in line (`propertiesSet`, null for a concept with none).",
+    "As every property write, it keeps the concept's Properties Set a set under property's superset whose elements are the concept's properties: a property taken out leaves it with its node, and one made before that is brought in line (`propertiesSet`, null for a concept with none). After the commit, the JSON the Tapestry LMDB holds for each node the write changed is built again from the graph; `cacheNotRebuilt` names each one still behind, and why.",
   ].join('\n\n'),
   inputs: {
     property: N.keyInput("The tapestryKey of the property to take out: one of a concept's properties, not its primary property"),
@@ -75,7 +77,7 @@ module.exports = {
     description: 'Whether it was removed or already gone; the properties taken out (`removed`), as they were, the one named first; for a repeat, the entry that records the removal; what catching up changed first; what the write filled in (`filledIn`); the report on the concept\'s elements; whether its letter and its cache no longer match; and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
-      required: ['outcome', 'removed', 'removal', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'propertiesSet', 'change'],
+      required: ['outcome', 'removed', 'removal', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'cacheNotRebuilt', 'propertiesSet', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['removed', 'already-gone', 'would-remove'], description: 'removed; already-gone when an entry records that it was taken out before; or would-remove for a dry run, which changes nothing' },
         removed: P.PROPERTIES('The property taken out, then each under it, as they were; empty for already-gone'),
@@ -85,14 +87,21 @@ module.exports = {
         elements: P.ELEMENTS,
         letterOutOfDate: P.LETTER,
         cacheOutOfDate: P.CACHE,
+        cacheNotRebuilt: P.CACHE_NOT_REBUILT,
         propertiesSet: { ...P.PROPERTIES_SET, description: `${P.PROPERTIES_SET.description}; null for a dry run, which aligns nothing` },
         change: CHANGE_ENTRY,
       },
     },
   },
-  refusals: [P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_IN_SCHEMA, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.BAD_SCHEMA, P.NO_FREE_ADDRESS],
+  refusals: [P.NOT_INSTALLED, P.UNKNOWN_PROPERTY, P.NOT_OWN_CONCEPT, P.FIRMWARE_CONCEPT, P.NO_PRIMARY_PROPERTY, P.NOT_IN_SCHEMA, P.NOT_WRAPPED_NOW, P.UNREADABLE_SCHEMA, P.TANGLED_TREE, P.NOT_OWN_NODE, HAS_ATOMS, P.MARKED_FIELD, P.SCHEMA_TOO_LARGE, P.BAD_SCHEMA, P.NO_FREE_ADDRESS],
   guards: [{ rule: 'element-fits-schema', items: () => [] }],
   repeatKey: ['property'],
+
+  // After the commit: the Tapestry LMDB brought in line for each node the write changed (ADR word-property-nodes/0001
+  // Decision 5; _refresh.js).
+  async afterCommit(data) {
+    return require('./_refresh').refreshedList(data);
+  },
 
   async apply(inputs, ctx) {
     const { tx } = ctx;
@@ -141,6 +150,7 @@ module.exports = {
         elements: done.elements,
         letterOutOfDate: done.letterOutOfDate,
         cacheOutOfDate: done.cacheOutOfDate,
+        cacheNotRebuilt: done.cacheNotRebuilt,
         propertiesSet: done.propertiesSet,
       },
       changes: done.changes,

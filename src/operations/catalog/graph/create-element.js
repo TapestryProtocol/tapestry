@@ -156,6 +156,7 @@ module.exports = {
 
     // 4. Where the element goes, and the concepts that reach it (Decision 3).
     const where = await X.whereTo(read, { concept, superset, set: inputs.set });
+    X.requireOpen(where);
     const otherKeys = where.concepts.map((c) => c.concept).filter((k) => k !== concept.key);
     const headers = new Map([[concept.key, header], ...(await K.headersByKey(read, otherKeys)).map((h) => [h.key, h])]);
 

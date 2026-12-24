@@ -127,12 +127,12 @@ function strayStores(dir) {
  * by default, and records each call in the result's runs.refreshFromGraph. spec.refreshStub 'real' leaves it out.
  */
 const REFRESH_STUB = path.join(ROOT, 'test/helpers/refreshFromGraphStub.js');
-function runHarness(spec, { dir = tmp('graph-ops-'), env = null, timeout = 120000 } = {}) {
+function runHarness(spec, { dir = tmp('graph-ops-'), env = null, timeout = 120000, killSignal = 'SIGTERM' } = {}) {
   const specFile = path.join(dir, 'spec.json');
   const outFile = path.join(dir, 'out.json');
   const preload = spec.refreshStub === 'real' ? spec.preload : [REFRESH_STUB, ...(Array.isArray(spec.preload) ? spec.preload : [])];
   fs.writeFileSync(specFile, JSON.stringify({ owner: OWNER, admin: ADMIN, stranger: STRANGER, timeoutMs: 100000, ...spec, ...(preload ? { preload } : {}) }));
-  const child = spawnSync(process.execPath, [HARNESS, specFile, outFile], { ...SPAWN, cwd: ROOT, env: env || childEnv(dir), timeout });
+  const child = spawnSync(process.execPath, [HARNESS, specFile, outFile], { ...SPAWN, cwd: ROOT, env: env || childEnv(dir), timeout, killSignal });
   let data = null;
   try { data = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* reported by the caller */ }
   return { child, data, dir };

@@ -13,8 +13,8 @@ import { useTrailLinks } from './useTrail';
  * an add, a move or a take-out of one element, or the form of a new set, from the press until the read-back is in.
  *
  * The change is { kind, control, element, set, to, phase }. kind is add, move, take-out or new-set; control the control
- * that started it (add, move or x); element and set { tapestryKey, name }, set being the set it leaves for a move; to
- * the set a move goes to. phase:
+ * that started it (add, move or x, or drop for a drag's); element and set { tapestryKey, name }, set being the set it
+ * leaves for a move; to the set a move goes to. phase:
  *   dry       the take-out's dry run is out
  *   confirm   its card is open (the change waits on the reader, and the other controls stay live)
  *   sending   the change is out
@@ -33,6 +33,10 @@ import { useTrailLinks } from './useTrail';
  * new set is the change while its call goes (`formSending`), and `madeSet` reads back after it. A set made while another
  * change is out, or a take-out's card waits, reads the three again and is selected, without taking that change over
  * (ADR Amendment 2).
+ *
+ * A drop (story concept-sets-workspace #5; ADR concept-sets-workspace/0005 Decision 5) is an `add` or a `move` with
+ * `control: 'drop'`. `asked: 'move'` marks an add whose drop asked for a move with nothing to move out of, for its toast
+ * (CH432). "Try again" sends the same again.
  *
  * `focusTarget({ elementKey, control, setKey })` says, from the latest reads, what still shows: control, name or
  * title. `refFor(id)` gives a control's ref by its id (controlId), `titleRef` the list's title and `panelTitleRef` the
@@ -120,7 +124,7 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
     const { index: ix, conceptName: cn, conceptKey: ck, link: lk, toast: t } = now.current;
     const said = changeToast(c.kind, { data: answer.data }, {
       name: c.element.name, set: c.set ? c.set.name : null, to: c.to ? c.to.name : null,
-      setKey: c.set ? c.set.tapestryKey : null, index: ix, conceptName: cn, conceptKey: ck,
+      setKey: c.set ? c.set.tapestryKey : null, index: ix, conceptName: cn, conceptKey: ck, asked: c.asked,
     });
     const id = answer.data && answer.data.change && typeof answer.data.change.id === 'string' ? answer.data.change.id : null;
     t.show({
@@ -135,19 +139,19 @@ export default function useWorkspaceChange({ conceptKey, conceptName, index, ref
     setFocus({ elementKey: c.element.tapestryKey, control: c.control, setKey: c.set ? c.set.tapestryKey : null });
   };
 
-  const add = async (element, set) => {
+  const add = async (element, set, { control = 'add', asked = null } = {}) => {
     if (busyRef.current) return;
-    const c = { kind: 'add', control: 'add', element: elementOf(element), set: { tapestryKey: set.tapestryKey, name: set.name || WORDS.X84 }, to: null, phase: 'sending' };
+    const c = { kind: 'add', control, asked, element: elementOf(element), set: { tapestryKey: set.tapestryKey, name: set.name || WORDS.X84 }, to: null, phase: 'sending' };
     begin(c);
-    again.current = () => add(element, set);
+    again.current = () => add(element, set, { control, asked });
     settle(c, await adder.send({ node: c.element.tapestryKey, concept: now.current.conceptKey, set: c.set.tapestryKey }));
   };
 
-  const move = async (element, from, to) => {
+  const move = async (element, from, to, { control = 'move' } = {}) => {
     if (busyRef.current) return;
-    const c = { kind: 'move', control: 'move', element: elementOf(element), set: { tapestryKey: from, name: setName(from) }, to: { tapestryKey: to.tapestryKey, name: to.name || WORDS.X84 }, phase: 'sending' };
+    const c = { kind: 'move', control, element: elementOf(element), set: { tapestryKey: from, name: setName(from) }, to: { tapestryKey: to.tapestryKey, name: to.name || WORDS.X84 }, phase: 'sending' };
     begin(c);
-    again.current = () => move(element, from, to);
+    again.current = () => move(element, from, to, { control });
     settle(c, await mover.send({ node: c.element.tapestryKey, from, to: c.to.tapestryKey }));
   };
 

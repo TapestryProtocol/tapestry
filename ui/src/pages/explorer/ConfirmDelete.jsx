@@ -1,4 +1,4 @@
-import { blockedFills, deleteRows, loadBearingBlock } from '@tapestry/explorerChange';
+import { atomsBlock, blockedFills, deleteRows, loadBearingBlock } from '@tapestry/explorerChange';
 import { WORDS, fill, parts } from '@tapestry/explorerWords';
 import ChangeFailure from './ChangeFailure';
 import { Bars } from './Reading';
@@ -39,6 +39,10 @@ import { Card } from './ds/Card';
  * names `loadBearing`, the block (.explorer-load-bearing) stands under the title, before CH56: CH342, then CH343 by case
  * (explorerChange.loadBearingBlock), each a p in body-small, 12 px apart, and the filled button reads CH344 in CH59's
  * place. A concept's block names it in CH342's second form, the concept bold. No red.
+ *
+ * A node with Atoms (story node-reduction-verdict #2; ADR node-reduction-verdict/0002 Decisions 5 and 9): the blocked
+ * panel says so in CH369, a word's here and a set's or a concept's in `blockedLines`. Nothing takes the Atoms out yet, so
+ * a panel that says it (explorerChange.atomsBlock) leaves out CH50's second string, which says each item can be cleared.
  */
 
 const cut8 = (s) => `${String(s || '').slice(0, 8)}…`;
@@ -99,7 +103,7 @@ export default function ConfirmDelete({ name, phase, outcome, heldConcept, title
       <div ref={placeRef} tabIndex={-1} className="explorer-confirm-place" onKeyDown={onKeyDown}>
         <div role="alert" className={own ? 'explorer-failure explorer-change-failure explorer-blocked-panel' : 'explorer-failure explorer-change-failure'}>
           <p className="explorer-failure-title body">{fill(WORDS.CH50[0], { name })}</p>
-          <p className="body-small">{fill(WORDS.CH50[1], { name })}</p>
+          {atomsBlock(outcome) ? null : <p className="body-small">{fill(WORDS.CH50[1], { name })}</p>}
           {own ? blockedLines : (
             <ul className="explorer-confirm-list">
               {blockedLines.map((line, i) => <li key={i} className="body-small">{line}</li>)}
@@ -110,14 +114,15 @@ export default function ConfirmDelete({ name, phase, outcome, heldConcept, title
     );
   }
   if (phase === 'failed' && outcome && outcome.kind === 'blocked') {
-    const fills = blockedFills(outcome.reason);
+    const fills = outcome.reason ? blockedFills(outcome.reason) : null;
     return (
       <div ref={placeRef} tabIndex={-1} className="explorer-confirm-place" onKeyDown={onKeyDown}>
         <div role="alert" className="explorer-failure explorer-change-failure">
           <p className="explorer-failure-title body">{fill(WORDS.CH50[0], { name })}</p>
-          <p className="body-small">{fill(WORDS.CH50[1], { name })}</p>
+          {atomsBlock(outcome) ? null : <p className="body-small">{fill(WORDS.CH50[1], { name })}</p>}
           <ul className="explorer-confirm-list">
-            <li className="body-small">{fills.one ? fill(WORDS.CH137[0], { first: fills.first, name }) : fill(WORDS.CH137[1], { count: fills.count, name, first: fills.first })}</li>
+            {outcome.atoms ? <li className="body-small">{fill(WORDS.CH369, { name })}</li> : null}
+            {fills ? <li className="body-small">{fills.one ? fill(WORDS.CH137[0], { first: fills.first, name }) : fill(WORDS.CH137[1], { count: fills.count, name, first: fills.first })}</li> : null}
           </ul>
         </div>
       </div>

@@ -35,7 +35,6 @@ const { types } = require('./_walk');
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const text = (x) => (typeof x === 'string' && x ? x : null);
-const reservedKey = (oKey) => X.RESERVED_KEYS.includes(oKey);
 
 // ── the checks, each the operations' own (Decisions 2–4) ──
 
@@ -49,7 +48,7 @@ function nodeRefusals(facts, hit) {
 /** remove-from-concept's step 3, the concept, as M.theConcept judges it without add. */
 function conceptRemoveRefusal({ oKey, uuid, nodeIsHeader }) {
   if (X.addRefusalOf({ oKey, uuid, hasSuperset: true }) === X.RESERVED_KEY.code) return X.RESERVED_KEY.code;
-  if (nodeIsHeader && X.madeElsewhere(uuid)) return M.MADE_ELSEWHERE_FROM_CONCEPT.code;
+  if ((nodeIsHeader || K.holdsNoWords(uuid)) && X.madeElsewhere(uuid)) return M.MADE_ELSEWHERE_FROM_CONCEPT.code;
   return null;
 }
 
@@ -139,7 +138,7 @@ async function lockReasons(read, { concept = null, set = null, held = new Map() 
   }
   const conceptKeys = [...new Set([...listed.map((l) => l.concept.key), ...[...linksOf.values()].flat().map((l) => l.concept)])];
   const headerOf = new Map((conceptKeys.length ? await K.headersByKey(read, conceptKeys) : []).map((h) => [h.key, h]));
-  const reserved = (c) => { const h = headerOf.get(c); return !!h && reservedKey(h.oKey); };
+  const reserved = (c) => { const h = headerOf.get(c); return X.uncounted(h); };
   const keyOfListed = (l) => M.keyOf(headerOf.get(l.concept.key), l.concept);
 
   const addRefused = concept
@@ -207,7 +206,9 @@ async function lockReasons(read, { concept = null, set = null, held = new Map() 
       }
 
       // moveRefused: the node, then from, then from's own links with no concept left.
-      const moveRefused = atNode.move || await moveRefusal({ facts, tags, setNode, propertiesSet: propertiesSets.has(s.tapestryKey), ways: ways.filter((w) => w.from === s.tapestryKey), locked });
+      // From a set of atom or tapestry value nothing is moved, as move-element's step 6 has it: a listed concept is that set's.
+      const aside = listed.some((l) => K.holdsNoWords(l.concept.uuid)) ? M.MADE_ELSEWHERE_REMOVE.code : null;
+      const moveRefused = atNode.move || aside || await moveRefusal({ facts, tags, setNode, propertiesSet: propertiesSets.has(s.tapestryKey), ways: ways.filter((w) => w.from === s.tapestryKey), locked });
 
       out.set(s.tapestryKey, { removeRefused, moveRefused });
     }

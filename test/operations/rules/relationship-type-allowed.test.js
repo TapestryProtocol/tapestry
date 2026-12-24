@@ -69,6 +69,10 @@ const MADE_BY = {
   SPECIFIC_INSTANCE: /cards/,
   WOT_METRICS_CARDS: /cards/,
   SERVES: /second brain/,
+  // Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 5): made by graph create-atoms alone.
+  IS_ATOMIZED_INTO: /graph create-atoms/,
+  IS_AN_ATOM_OF: /graph create-atoms/,
+  HAS_TAPESTRY_VALUE: /graph create-atoms/,
 };
 
 /**

@@ -402,7 +402,8 @@ test('LR12: a cursor this read didn\'t give, for this same list, is refused inva
     get('position-not-a-list', 'owner', { node: k.hub, pov: 'everyone', cursor: sealed([READ, scope, k.hub]) }),
     get('position-direction', 'owner', { node: k.hub, pov: 'everyone', cursor: sealed([READ, scope, ['sideways', ...position.slice(1)]]) }),
     get('position-type', 'owner', { node: k.hub, pov: 'everyone', cursor: sealed([READ, scope, [position[0], 'not a type', ...position.slice(2)]]) }),
-    get('position-key', 'owner', { node: k.hub, pov: 'everyone', cursor: sealed([READ, scope, [...position.slice(0, 2), 'not-a-key', ...position.slice(3)]]) }),
+    // A key is any text but an empty one: a value node's is the value itself (ADR node-reduction-verdict/0002 Decision 7).
+    ...[['position-key', 5], ['position-empty-key', '']].map(([id, key]) => get(id, 'owner', { node: k.hub, pov: 'everyone', cursor: sealed([READ, scope, [...position.slice(0, 2), key, ...position.slice(3)]]) })),
     get('position-short', 'owner', { node: k.hub, pov: 'everyone', cursor: sealed([READ, scope, position.slice(0, 3)]) }),
     get('position-in-for-out', 'owner', { node: k.hub, type: 'CITES', direction: 'out', pov: 'everyone', limit: 2, cursor: sealed([READ, typedScope, ['in', ...typedPosition.slice(1)]]) }),
     get('position-type-for-cites', 'owner', { node: k.hub, type: 'CITES', direction: 'out', pov: 'everyone', limit: 2, cursor: sealed([READ, typedScope, [typedPosition[0], 'DEPENDS_ON', ...typedPosition.slice(2)]]) }),
@@ -410,7 +411,7 @@ test('LR12: a cursor this read didn\'t give, for this same list, is refused inva
   ]);
   const next = ok(b, 'same-list');
   assert(show(next.relationships.map(placed)) === show(hubAll(k).slice(3, 6)), `the cursor pages its own list: the next 3; got ${show(describe(k, next.relationships))}`);
-  for (const id of ['other-node', 'other-pov', 'other-type', 'other-direction', 'garbage', 'list-elements', 'position-not-a-list', 'position-direction', 'position-type', 'position-key', 'position-short', 'position-in-for-out', 'position-type-for-cites']) {
+  for (const id of ['other-node', 'other-pov', 'other-type', 'other-direction', 'garbage', 'list-elements', 'position-not-a-list', 'position-direction', 'position-type', 'position-key', 'position-empty-key', 'position-short', 'position-in-for-out', 'position-type-for-cites']) {
     refused(b, id, 400, 'invalid-cursor', 'cursor');
   }
   const typedNext = ok(b, 'typed-next');

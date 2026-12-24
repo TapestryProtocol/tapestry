@@ -119,6 +119,25 @@ function assistant() {
   const { getOwnerAssistantPubkey } = require('../../../utils/assistantKeys');
   return getOwnerAssistantPubkey() || null;
 }
+
+/**
+ * The addresses of the concepts atom and tapestry value on this instance → { atom, value }, each null with no assistant
+ * key (story node-reduction-verdict #2, ADR node-reduction-verdict/0002 Decision 1). No firmware holds them, so
+ * firmwareUuid doesn't know them.
+ */
+function atomConcepts() {
+  const ta = assistant();
+  return { atom: ta ? `39998:${ta}:atom` : null, value: ta ? `39998:${ta}:tapestry-value` : null };
+}
+/**
+ * Whether the concept at `uuid` is one of those two, which say nothing of what a node is: being an element of one makes
+ * no node a word, and it is no concept of a word's own (ADR node-reduction-verdict/0002 Decision 6).
+ */
+function holdsNoWords(uuid) {
+  if (typeof uuid !== 'string' || !uuid) return false;
+  const { atom, value } = atomConcepts();
+  return uuid === atom || uuid === value;
+}
 /**
  * A firmware concept's address on this instance, or null: the reader's conceptAddress, which answers every slug of its
  * kernel table with no read (ADR graph-operations-first-slice/0093 Decision 2). Code names only kernel slugs here.
@@ -1270,7 +1289,7 @@ module.exports = {
   BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_ASSISTANT_KEY, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
   KEY_IN_USE, RENAME_KEY_IN_USE, FIRMWARE_SLUG,
   CONCEPT, SIMILAR, NAMES,
-  rel, assistant, firmwareUuid, isFirmware, wordSuperset, owedWordLink, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, firmwareSetLinkOf, LETTER_TAGS, MAX_RECORD, cleanInputs,
+  rel, assistant, atomConcepts, holdsNoWords, firmwareUuid, isFirmware, wordSuperset, owedWordLink, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, firmwareSetLinkOf, LETTER_TAGS, MAX_RECORD, cleanInputs,
   ROUTE_REQUIRES, NEW_CONCEPT_REQUIRES, conceptNodes, readJson, derivedOf, followsOf, headerOf, ownConcepts, standingAt, repeatOf, keyHolder, holderOf, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, renameRows, diffPaths,
   FIRMWARE_HEADER_LABELS, headersAt,

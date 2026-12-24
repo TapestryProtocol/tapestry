@@ -39,15 +39,17 @@ module.exports = {
     const K = require('../catalog/graph/_concepts');
     const M = require('../catalog/graph/_memberships');
     const N = require('../catalog/graph/_nodes');
-    const { RESERVED_KEYS, conceptLabel, madeElsewhere } = require('../catalog/graph/_elements');
+    const { RESERVED_KEYS, conceptLabel, madeElsewhere, uncounted } = require('../catalog/graph/_elements');
 
-    // The concepts that count, of those keyed: each header's key read once a call.
-    const keys = new Map();
+    // The concepts that count, of those keyed: each header read once a call.
+    const headers = new Map();
     const counted = async (concepts) => {
-      const unread = concepts.filter((c) => !keys.has(c));
-      for (const h of unread.length ? await K.headersByKey(read, unread) : []) keys.set(h.key, h.oKey);
-      return concepts.filter((c) => !RESERVED_KEYS.includes(keys.get(c)));
+      const unread = concepts.filter((c) => !headers.has(c));
+      for (const h of unread.length ? await K.headersByKey(read, unread) : []) headers.set(h.key, h);
+      return concepts.filter((c) => !RESERVED_KEYS.includes(headers.has(c) ? headers.get(c).oKey : null));
     };
+    // atom and tapestry value hold what they hold, so an Atom has its concept; but neither is a word's own, so a take-out
+    // that would leave a word in them alone is refused (ADR node-reduction-verdict/0002 Decision 6).
     const way = 'Add it to another concept first (graph add-to-concept), or delete it (graph delete-node).';
     // A concept header's way on: delete-node refuses a header. A reinstall's pass 1d½ wires a header labelled
     // ConceptHeader into the concept-header concept, but not one that is only a ListHeader, as another author's imported
@@ -77,10 +79,10 @@ module.exports = {
       if (!at) continue;
       // A header taken out of a concept whose elements another operation makes is apply's to refuse, made-elsewhere
       // naming concept, in better words than this rule's way on (ADR 0049 Decision 2; Amendment 1, item 1).
-      if (isHeader && madeElsewhere(at.concept.uuid)) continue;
+      if ((isHeader || K.holdsNoWords(at.concept.uuid)) && madeElsewhere(at.concept.uuid)) continue;
       const ways = await M.waysIn(read, { anchor: at.anchor, node: item.node });
       if (!ways.length) continue;
-      const left = await counted(M.keysOf(await F.conceptsOfNodes(read, [item.node], { without: ways.map((w) => w.rel) })));
+      const left = (await counted(M.keysOf(await F.conceptsOfNodes(read, [item.node], { without: ways.map((w) => w.rel) })))).filter((c) => !uncounted(headers.get(c)));
       if (left.length) continue;
       const from = at.anchor === at.superset ? '' : `, from the set ${item.set} in its class thread,`;
       out.push({

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
-import { isNonWordKind } from '@tapestry/explorerNonWord';
+import { isNonWordKind, opensNothing } from '@tapestry/explorerNonWord';
 import {
   PAGE, FILTER_PAUSE, LABELS, SPEC, requestOf, pagedOf, labelsTail, kindWords, shownName, nameCaption, labelTags,
   conceptsCell, settleLabels, overOf, labelOff,
@@ -390,7 +390,8 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
         key: 'name',
         term: WORDS.X168[0],
         width: '28%',
-        cell: (row) => (row.kind === 'word' || isNonWordKind(row.kind)
+        // A value whose key is no UUID opens nothing, so it stands as plain text (ADR node-reduction-verdict/0002 Decision 8).
+        cell: (row) => ((row.kind === 'word' || isNonWordKind(row.kind)) && !opensNothing(row)
           ? nameWords(row, link({ node: row.tapestryKey }, { route: false, name: row.name || row.workedOutName }))
           : nameWords(row)),
       },
@@ -534,6 +535,7 @@ export default function NodesTable({ onReadStatus, onGraphFailure }) {
           holdChoice={held}
           onShown={onShown}
           selectedKey={selectedPreviewKey}
+          canPreview={(row) => !opensNothing(row)}
           previewKey={(row) => `node:${row.tapestryKey}`}
           onPreview={(row) => openPreview({
             kind: row.kind === 'outside' ? 'word' : row.kind,
