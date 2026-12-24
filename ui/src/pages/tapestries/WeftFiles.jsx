@@ -90,7 +90,7 @@ function Preview({ of }) {
       {of.moves && of.moves.length ? (
         <>
           <p>{count(of.moves.length, 'value')} you gave a retired field would move to the field that replaces it:</p>
-          <ul className="tsm-moves">{of.moves.map((m) => <li key={`${m.tapestryKey} ${m.concept} ${m.from}`}>{m.name || m.tapestryKey}: <strong>{typeof m.value === 'string' ? m.value : JSON.stringify(m.value)}</strong>, from {m.from} to {m.to}</li>)}</ul>
+          <ul style={{ maxHeight: '16rem', overflowY: 'auto', overflowWrap: 'anywhere' }}>{of.moves.map((m) => <li key={`${m.tapestryKey} ${m.concept} ${m.from}`}>{m.name || m.tapestryKey}: <strong>{typeof m.value === 'string' ? m.value : JSON.stringify(m.value)}</strong>, from {m.from} to {m.to}</li>)}</ul>
         </>
       ) : null}
       {of.movesKept && of.movesKept.length ? <p>{some(of.movesKept.map((m) => `${m.name || m.tapestryKey} (${m.from} and ${m.to})`))} already {of.movesKept.length === 1 ? 'has' : 'have'} a value in the new field too. Both stay as they are.</p> : null}
