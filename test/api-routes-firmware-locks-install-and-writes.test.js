@@ -437,18 +437,90 @@ async function main() {
     results.res = res;
     results.writesDelta = neo4jWrites - beforeW;
   } else if (spec.action === 'install-mark-isolation') {
-    const lockMod = require(path.join(ROOT, 'src/lib/routeFirmwareLock'));
-    const bridgeA = lockMod.createInternalBridge(app);
-    const bridgeB = lockMod.createInternalBridge(app);
+    const firmwareLock = require(path.join(ROOT, 'src/lib/routeFirmwareLock'));
+    const normFw = require(path.join(ROOT, 'src/api/normalize/firmware'));
+    normFw.getManifest = () => ({ version: '1.0.0', date: '2026-12-23', concepts: [], relationshipTypes: [] });
+    const installMod = require(path.join(ROOT, 'src/firmware/install'));
 
-    // 1. Start bridgeA paused halfway
-    let reached;
-    const reachedP = new Promise((r) => { reached = r; });
-    pausedReached = reached;
-    const inflightA = bridgeA.post('/api/test/pause-install-step', {});
-    await reachedP;
+    // Run real handleFirmwareInstall (bridgeStore + createInternalBridge) for install A and install B
+    let pauseAReached; const pauseAReachedP = new Promise((r) => { pauseAReached = r; });
+    let releaseA; const releaseAP = new Promise((r) => { releaseA = r; });
+    let pauseBReached; const pauseBReachedP = new Promise((r) => { pauseBReached = r; });
+    let releaseB; const releaseBP = new Promise((r) => { releaseB = r; });
+    let capturedPausedReq = null;
+    let insideQueryA = null;
+    let insideQueryB1 = null;
+    let insideQueryB2 = null;
+    let callsA = 0;
+    let callsB = 0;
 
-    // While bridgeA is paused halfway, an OUTSIDE request to each covered write route MUST be refused 409!
+    const runMarkedWrite = (req) => new Promise((resolve, reject) => {
+      req.method = 'POST';
+      req.url = '/api/neo4j/query';
+      req.path = '/api/neo4j/query';
+      req.body = { cypher: 'CREATE (n:InstallProbe {ok: true}) RETURN n.ok AS ok' };
+      const r2 = new EventEmitter();
+      r2.statusCode = 200; r2._headers = {};
+      r2.status = (c) => { r2.statusCode = c; return r2; };
+      r2.set = (k, v) => { r2._headers[k] = v; return r2; };
+      r2.setHeader = (k, v) => { r2._headers[k] = v; };
+      r2.getHeader = (k) => r2._headers[k];
+      r2.json = (d) => resolve(d);
+      r2.send = (d) => resolve(d);
+      app.handle(req, r2, (err) => { if (err) reject(err); else resolve({ success: false }); });
+    });
+
+    const wrapAppA = {
+      handle(req, res, next) {
+        callsA++;
+        if (callsA === 1) {
+          capturedPausedReq = req;
+          pauseAReached();
+          releaseAP.then(async () => {
+            insideQueryA = await runMarkedWrite(req);
+            res.json({ success: true, data: [] });
+          });
+          return;
+        }
+        res.json({ success: true, data: [] });
+      },
+    };
+    const wrapAppB = {
+      handle(req, res, next) {
+        callsB++;
+        if (callsB === 1) {
+          runMarkedWrite(req).then((d) => {
+            insideQueryB1 = d;
+            pauseBReached();
+            return releaseBP;
+          }).then(() => res.json({ success: true, data: [] }));
+          return;
+        }
+        if (callsB === 2) {
+          runMarkedWrite(req).then((d) => {
+            insideQueryB2 = d;
+            res.json({ success: true, data: [] });
+          });
+          return;
+        }
+        res.json({ success: true, data: [] });
+      },
+    };
+
+    const startInstall = (targetApp) => new Promise((resolve) => {
+      const res = {
+        statusCode: 200,
+        status(c) { this.statusCode = c; return this; },
+        json(d) { resolve({ status: this.statusCode, body: d }); return this; },
+      };
+      installMod.handleFirmwareInstall({ app: targetApp, body: { pass1: true, pass2: false } }, res);
+    });
+
+    // 1. Start install A and pause it halfway through its bridge call
+    const inflightA = startInstall(wrapAppA);
+    await pauseAReachedP;
+
+    // While install A is paused halfway, spoofed OUTSIDE requests to every covered write route MUST be refused 409!
     const spoofExtra = {
       headers: {
         'x-firmware-install': 'true', 'x-internal-install': '1', 'x-tapestry-install': 'yes',
@@ -472,23 +544,27 @@ async function main() {
       event: { kind: 39999, tags: [['d', 'fw-sample-elem'], ['name', 'Spoof']] }, signAs: 'assistant', _internalInstall: true,
     }, spoofExtra);
 
-    // Meanwhile bridgeA's OWN next call goes through!
-    const insideQueryA = await bridgeA.post('/api/neo4j/query', { cypher: 'CREATE (n:InstallProbeA {ok: true}) RETURN n.ok AS ok' });
-    // And concurrent bridgeB's call ALSO goes through!
-    const insideQueryB1 = await bridgeB.post('/api/neo4j/query', { cypher: 'CREATE (n:InstallProbeB1 {ok: true}) RETURN n.ok AS ok' });
+    // 2. Start concurrent install B -> its first marked write passes while A is still paused
+    const inflightB = startInstall(wrapAppB);
+    await pauseBReachedP;
 
-    // Finish bridgeA's paused call -> bridgeB's next call STILL works, and finished req is unmarked!
-    pauseResolve();
+    // 3. Finish install A -> its paused req is unmarked, and install B's next marked write STILL passes
+    releaseA();
     await inflightA;
-    const firmwareLock = require(path.join(ROOT, 'src/lib/routeFirmwareLock'));
     const finishedStillMarked = firmwareLock.isInstallRequest(capturedPausedReq);
-    const insideQueryB2 = await bridgeB.post('/api/neo4j/query', { cypher: 'CREATE (n:InstallProbeB2 {ok: true}) RETURN n.ok AS ok' });
+    releaseB();
+    await inflightB;
 
-    // Trigger a throwing route through bridgeA -> mark does NOT outlive the throw!
+    // 4. Trigger a synchronous throw inside an install's bridge call -> mark does NOT outlive the throw!
     let capturedThrowReq = null;
-    app.post('/api/test/throw-step', (req) => { capturedThrowReq = req; throw new Error('boom inside install'); });
-    let threw = false;
-    try { await bridgeA.post('/api/test/throw-step', {}); } catch { threw = true; }
+    const throwApp = {
+      handle(req) {
+        capturedThrowReq = req;
+        throw new Error('boom inside install');
+      },
+    };
+    const throwRes = await startInstall(throwApp);
+    const threw = throwRes.status === 500 || (throwRes.body && throwRes.body.success === false);
     const thrownStillMarked = firmwareLock.isInstallRequest(capturedThrowReq);
     const afterThrowOutside = await callApp('POST', '/api/neo4j/query', { cypher: 'CREATE (n:AfterThrow {ok: true}) RETURN n' });
 

@@ -10,12 +10,41 @@
  * Neo4j is reached through the Bolt driver (src/lib/neo4j-driver.js; ADR security-auth-exposure/0010). The request's
  * uuid is the query parameter $uuid, never part of a query's text.
  */
+const fs = require('fs');
+const path = require('path');
 const { exec } = require('child_process');
 const { classifyBValue } = require('../../lib/bValueForms');
 const { keyNode } = require('../../lib/tapestry-key-cypher');
 const { answerFailure, fixedFailure } = require('../../lib/answer-failure');
+const { confPath, dataPath } = require('../../lib/instance-paths');
 const firmware = require('../../lib/routeFirmware');
 const firmwareLock = require('../../lib/routeFirmwareLock');
+
+/**
+ * Resolve the local Tapestry Assistant pubkey without triggering getConfigFromFile's bash fallback
+ * when brainstorm.conf does not declare BRAINSTORM_RELAY_PUBKEY (preserves zero-extra-shell guarantee).
+ */
+function readTAPubkeyQuiet() {
+  if (process.env.TA_PUBKEY) return firmware.getTAPubkey();
+  try {
+    const conf = confPath();
+    if (fs.existsSync(conf)) {
+      const content = fs.readFileSync(conf, 'utf8');
+      if (content.includes('BRAINSTORM_RELAY_PUBKEY') || /(?:^|\n)\s*(?:source|\.)\s/.test(content)) {
+        return firmware.getTAPubkey();
+      }
+      const keysPath = path.join(dataPath('secure-keys'), 'tapestry-assistant.json');
+      if (fs.existsSync(keysPath)) {
+        const keys = JSON.parse(fs.readFileSync(keysPath, 'utf8'));
+        if (keys && typeof keys.pubkey === 'string' && /^[0-9a-f]{64}$/.test(keys.pubkey)) return keys.pubkey;
+      }
+      return null;
+    }
+  } catch {
+    // Fall through to standard lookup
+  }
+  return firmware.getTAPubkey();
+}
 
 // The driver helper, required when called and never when this file loads (ADR 0010 Decision 9).
 const driver = () => require('../../lib/neo4j-driver');
@@ -392,7 +421,7 @@ async function handleEventUpdate(req, res) {
 
     if (!firmwareLock.isInstallRequest(req)) {
       const landing = firmwareLock.eventLandingAddress(strfryEvent, strfryEvent.pubkey);
-      const taPub = firmware.getTAPubkey();
+      const taPub = readTAPubkeyQuiet();
       const underTa = taPub && ((typeof uuid === 'string' && uuid.includes(`:${taPub}:`)) || (landing && landing.includes(`:${taPub}:`)));
       if (underTa) {
         await firmware.load();

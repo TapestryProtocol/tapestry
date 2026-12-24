@@ -46,82 +46,6 @@ function isInstallRequest(req) {
 }
 
 /**
- * Create an internal API bridge that calls Express route handlers directly in-process,
- * marking each synthetic request in `INSTALL_REQUESTS` strictly for the duration of that call.
- */
-function createInternalBridge(app) {
-  function callRoute(method, endpoint, bodyOrParams) {
-    return new Promise((resolve, reject) => {
-      const url = new URL(endpoint, 'http://localhost');
-      if (method === 'GET' && bodyOrParams) {
-        for (const [k, v] of Object.entries(bodyOrParams)) {
-          url.searchParams.set(k, v);
-        }
-      }
-
-      const req = {
-        method: method.toUpperCase(),
-        url: url.pathname + url.search,
-        path: url.pathname,
-        query: Object.fromEntries(url.searchParams),
-        params: {},
-        body: method === 'POST' ? bodyOrParams : {},
-        headers: { 'content-type': 'application/json' },
-        get: (h) => {
-          const key = h.toLowerCase();
-          if (key === 'content-type') return 'application/json';
-          return undefined;
-        },
-        connection: { remoteAddress: '127.0.0.1' },
-        socket: { remoteAddress: '127.0.0.1' },
-        ip: '127.0.0.1',
-        session: {},
-      };
-
-      const unmark = markInstallRequest(req);
-      let settled = false;
-      const doneResolve = (data) => {
-        if (settled) return;
-        settled = true;
-        unmark();
-        resolve(data);
-      };
-      const doneReject = (err) => {
-        if (settled) return;
-        settled = true;
-        unmark();
-        reject(err);
-      };
-
-      const res = {
-        statusCode: 200,
-        _headers: {},
-        status(code) { this.statusCode = code; return this; },
-        json(data) { doneResolve(data); return this; },
-        send(data) { doneResolve(data); return this; },
-        set(k, v) { this._headers[k] = v; return this; },
-        setHeader(k, v) { this._headers[k] = v; },
-        getHeader(k) { return this._headers[k]; },
-      };
-
-      try {
-        app.handle(req, res, (err) => {
-          if (err) doneReject(err);
-          else doneReject(new Error(`No handler found for ${method} ${endpoint}`));
-        });
-      } catch (syncErr) {
-        doneReject(syncErr);
-      }
-    });
-  }
-
-  return {
-    get: (endpoint, params) => callRoute('GET', endpoint, params),
-    post: (endpoint, body) => callRoute('POST', endpoint, body),
-  };
-}
-
-/**
  * Work out the replaceable-event address an unsigned or signed event will land on when signed by
  * `pubkey` (default: this instance's Tapestry Assistant): `kind:pubkey:first-d-tag`, or null.
  */
@@ -255,7 +179,6 @@ function refuseNeo4jWrite(req, res) {
 module.exports = {
   markInstallRequest,
   isInstallRequest,
-  createInternalBridge,
   eventLandingAddress,
   addressesLockRefusal,
   writeLockRefusal,
