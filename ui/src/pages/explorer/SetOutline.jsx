@@ -32,7 +32,8 @@ import Parts from './Parts';
  * which holds the outline. The caller holds what is open, the filter text and the selection: `open` (a Set of places),
  * `onToggleOpen(place)`, `filter`, `onFilter(text)`, `showFilter`, `selection`, `onPress(row, event)`,
  * `onToggleSet(key)`, `tally` (null until the counts are in), `countState` (reading, in or failed), `conceptName`,
- * `link` (the trail's), and `linksFailed` with `onLinksRetry` for CH410.
+ * `link` (the trail's), and `linksFailed` with `onLinksRetry` for CH410. Each row names its place (`data-set-place`), and
+ * `rowClass(row, selected)`, when given, adds a class to it: the drag's (SetDropTree, story concept-sets-workspace #5).
  */
 
 const textOf = (ps) => ps.map((p) => p.text).join('');
@@ -58,7 +59,7 @@ function rowShows(anchor, r) {
 
 export default function SetOutline({
   index, open, onToggleOpen, filter, onFilter, showFilter, selection, onPress, onToggleSet, tally, countState,
-  conceptName, link, linksFailed, onLinksRetry,
+  conceptName, link, linksFailed, onLinksRetry, rowClass = null,
 }) {
   const id = useId();
   const [hint, setHint] = useState(null);
@@ -177,7 +178,8 @@ export default function SetOutline({
             return (
               <li
                 key={r.place}
-                className={selected ? 'explorer-set-row explorer-set-row-selected' : 'explorer-set-row'}
+                data-set-place={r.place}
+                className={['explorer-set-row', selected ? 'explorer-set-row-selected' : null, rowClass ? rowClass(r, selected) : null].filter(Boolean).join(' ')}
                 style={{ '--set-level': r.level }}
               >
                 {r.kind === 'set' && r.hasKids && !filter ? (

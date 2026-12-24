@@ -58,7 +58,7 @@ This guide tells a builder how the Explorer looks and how it behaves. The first 
 
 Each principle binds every screen and every piece, and a reviewer can check each one. Each ends with its reason or its source.
 
-1. **The Explorer only reads.** (Phase 2 rewrites this principle: see "Changing the graph: the pieces every change shares".) No control adds, edits, deletes, connects, saves or publishes anything. The theme of the first version is "Read the graph", and every change to the graph belongs to a later phase. Advanced says so under its title (X196). In a later phase the terms panel says so too, in a standing line (X7, PRD D58).
+1. **The Explorer only reads.** (Phase 2 rewrites this principle: see "Changing the graph: the pieces every change shares".) No control adds, edits, deletes, connects, saves or publishes anything. The theme of the first version is "Read the graph", and every change to the graph belongs to a later phase. Advanced says so under its title (X196), but not on "Node reduction", which makes a word's Atoms (X301). In a later phase the terms panel says so too, in a standing line (X7, PRD D58).
 
 2. **The graph decides.** The Explorer reads what a word belongs to from the graph alone. A count equals the number of rows in the table it stands for. The owner's answer on membership was "Follow the graph", and the approved discovery brief sets the rule for counts.
 
@@ -1670,7 +1670,7 @@ Screens: R3-PhysicsOutside draws the line X67. R3-WordLinkValues and R3-PhysicsI
 
 Advanced shows a node as the graph stores it. The quiet link "Advanced" is the only way in. It is the last link of the tab row on a word's page and on the page of a node that is not a word.
 
-The head of Advanced holds the node's own kind line, the node's name, the line X196, "Advanced. This is the node as the graph stores it. The Explorer only reads.", and the link "Back to {name}" (X197). Advanced has no switch and adds no step to the trail. It has two tabs, "Neo4j properties" and "Stored JSON" (X198), and opens on "Neo4j properties". So the tapestryKey is one step from a word's page and the stored JSON two. "Stored JSON" shows for a word only. Advanced with one tab has no tab row.
+The head of Advanced holds the node's own kind line, the node's name, the line X196, "Advanced. This is the node as the graph stores it. The Explorer only reads.", and the link "Back to {name}" (X197). On "Node reduction", a word's third tab, X301 stands in place of X196. Advanced has no switch and adds no step to the trail. It has two tabs, "Neo4j properties" and "Stored JSON" (X198), and opens on "Neo4j properties". So the tapestryKey is one step from a word's page and the stored JSON two. "Stored JSON" shows for a word only. Advanced with one tab has no tab row.
 
 Neo4j properties, top to bottom:
 
@@ -1971,6 +1971,13 @@ From Phase 2 the Sets tab opens on the sets workspace, "Tree", and the Sets tabl
 
 The Pictures tab follows B22.
 
+**A concept's Health Audit** (2026-12-23; story `concept-health-audit` #1, words 5.23). The ninth tab, after "Graphical View". The owner settled its design on a mockup on 2026-12-22, for this tab alone: the whole graph's Health Audit is still to be designed.
+
+- One card, in the look of "Node reduction". The answer comes first with its mark, the card's largest text (HA12), then how many checks aren't built (HA13).
+- Six rows follow (HA14): "Core nodes", "Orphans", "JSON Schema and property tree", then "Validation", "Uniqueness" and "Reduction", which read "Not built yet" (HA15), carry no mark and don't count in the answer.
+- A row that doesn't pass says what is wrong and links to where it is mended. When no page can mend it, the link goes to where it shows, and the row says so (HA21). Long lists fold under "Show details".
+- The tab has no button that changes the graph. "Check again" runs every check again. While the checks run, no answer and no mark shows. Nothing is kept.
+
 **B33 · A concept with no JSON Schema, and a word that lacks a section.**
 
 - No real concept lacks a JSON Schema. Every screen of this state is a sample.
@@ -1997,7 +2004,7 @@ Head, top to bottom:
 1. the kind line, the title and the sentence. The kind line is K5, "Word · an element of **{concept}**", for a word of one concept; K6, "Word · an element of {n} concepts", for a word of several. A word is an element of at least one concept (PRD D53), so K7 is retired;
 2. when the word fails the concept it is seen from: the Fails mark, its first reason and the reason's line, under the title and above everything else;
 3. the switch "Seen from: {concept}" (X124), a labeled menu button, or the line X125 for a word with one concept. "Seen from" carries a hint (B11);
-4. the tabs "Overview" and "Relationships", and the quiet link "Advanced" as the last link of the same row (X126).
+4. the tabs "Overview", "Relationships" and "Graphical View", and the quiet link "Advanced" as the last link of the same row (X126).
 
 Overview, top to bottom:
 
@@ -2012,6 +2019,15 @@ Overview, top to bottom:
 5. the card "Concepts {name} is an element of" (X134). One row for each concept the graph joins the word to (X135): "An element of the concept **{concept}**. Directly in: {sets}.", with every set of that concept that holds the word itself, each a link. A concept's row names only its own sets. Where no read gives a concept's sets, its row reads "An element of the concept **{concept}**." (L19), with no "Directly in". Then the label "Word types, from this word's own JSON" (X136) with the word types as stored. Then the note X137 when the word types name more than the graph does, as on Rover: "Its word types also name word and goldenRetriever. The graph joins this word to none of them."
 
 While the mark for the concept seen from has not arrived, the tier line reads TL6 and the fields card shows name and description over skeleton rows. If the check does not run, the page stays on name and description, and the tier line reads TL7. The card "Validation nodes" then holds the failure "The Explorer could not work out the marks." (X36) with "Try again".
+
+**A word's Graphical View** (2026-12-23; story `node-reduction-verdict` #3, words 5.24). The third tab. The owner placed it on 2026-12-23: on a word seen from one concept, so that the picture is never of two atomizations at once.
+
+- The frame is the concept's own "Graphical View": the header, its superset, its JSON Schema node and its property tree stand where they do there. Below the superset stand only the sets on the way to the word, and then the word.
+- The Atoms run left from the word, each straight below its property, so the two trees match row for row. A value is a node of its own at their left, and two Atoms with one value share it.
+- An Atom is a teal pill and a value a small cream circle. An Atom's line to its property is dotted. A proposed Atom, its value and its lines are dashed. A property with no Atom keeps a dotted, empty pill with the reason under its name (AT7).
+- One line of text over the picture says how many of the word's Atoms are drawn and who has the rest, that they are proposed, or that they no longer match (AT1 to AT6, AT9). It links to "Node reduction" when that tab says more.
+- Pressing an Atom or a value opens the preview panel with its field and its whole value. The tab has no control that changes the graph.
+- A node that is no word doesn't have the tab.
 
 **B12 · Field values and links by key.**
 
@@ -4261,7 +4277,7 @@ Five strings of the first version say that the Explorer only reads. From Phase 2
 | X7 | the terms panel's line that the Explorer only reads | CH61 |
 | X97 | "… The Explorer cannot change this." | CH62 |
 | X108 | elements are added on the Dashboard, outside the Explorer | CH63 |
-| X196 | Advanced only reads | unchanged. Advanced stays read-only in Phase 2. |
+| X196 | Advanced only reads | unchanged in Phase 2. X301 stands in its place on "Node reduction" (ADR node-reduction-verdict/0002). |
 | L16 | concepts are added on the Dashboard, outside the Explorer | CH158, on the whole graph (design addition, 2026-12-15, decision 23) |
 | X134 | "Which concepts it belongs to" | "Concepts {name} is an element of", for every reader, from now on. The built card (`ui/src/pages/explorer/WordConcepts.jsx`) has read so since story 4 of the change epic; task A12.7 adds its controls and changes no words of it. |
 

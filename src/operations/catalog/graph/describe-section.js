@@ -148,11 +148,12 @@ module.exports = {
     // A new name on a node kept beside is refused by its kind before anything else is read.
     let rename = beside && !opened ? KIND_CODE[whose] : null;
     if (!opened && K.firmwareSetLinkOf(facts.uuid)) return answer('firmware-node', rename || 'firmware-node');
-    const judged = conceptKeys.filter((x) => byKey.has(x) && !X.RESERVED_KEYS.includes(byKey.get(x).oKey));
+    const judged = conceptKeys.filter((x) => byKey.has(x) && !X.uncounted(byKey.get(x)));
     if (!judged.length) return answer('not-an-element', rename || 'not-an-element');
 
     // 6. The concept whose section changes.
     if (X.RESERVED_KEYS.includes(oKey)) return answer('reserved-key', rename || 'reserved-key');
+    if (K.holdsNoWords(c.uuid)) return answer('made-elsewhere', rename || 'made-elsewhere');
     if (!judged.includes(inputs.concept)) return answer('not-its-concept', rename || 'not-its-concept');
 
     // 7. Its JSON, read as update-node reads it, and the section.

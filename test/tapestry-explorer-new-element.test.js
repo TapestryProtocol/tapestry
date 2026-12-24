@@ -176,7 +176,7 @@ function makeGraph() {
   concept('tk-image', 'image', 'image', 'images');
   return { concepts, made: 0 };
 }
-const rowOf = (c) => ({ ...nodeOf(c.key, c.name, 39998), description: null, names: c.names, hasSuperset: true });
+const rowOf = (c) => ({ ...nodeOf(c.key, c.name, 39998), description: null, names: c.names, hasSuperset: true, ...(c.atomsOnly ? { atomsOnly: true } : {}) });
 const ok = (data) => ({ __status: 200, body: { success: true, data } });
 const refused = (status, code, extra = {}) => ({ __status: status, body: { success: false, error: SECRET, code, ...extra } });
 const R500 = { __status: 500, body: { success: false, error: `graph create-element failed: ${SECRET}`, code: 'failed' } };
@@ -883,6 +883,19 @@ test('NE1: the owner and an admin see "New element" in the Elements card\'s head
       assert(any.length === 0, `NE1 (${show(role)}): no "${W().CH1}" at all, not even a disabled one (story AC1)`);
     });
   }
+});
+
+test('NE1b [node-reduction-verdict #2, AC3]: on atom and tapestry value, whose elements graph create-atoms alone makes (atomsOnly), the owner sees no "New element", and an empty one doesn\'t say to press it', async () => {
+  const G = makeGraph();
+  G.concepts.get('tk-dog').atomsOnly = true;
+  await withPage({ role: 'owner', graph: G }, async (p) => {
+    assert(tableCard(p.env.tree) && flat(text(tableCard(p.env.tree))).includes('Rover'), 'NE1b: guard: its elements show');
+    assert(!buttonNamed(p.env.tree, W().CH1), `NE1b: no "${W().CH1}" (ADR node-reduction-verdict/0002 Amendment 2, point 3)`);
+  });
+  G.concepts.get('tk-dog').elements.length = 0;
+  await withPage({ role: 'owner', graph: G }, async (p) => {
+    assert(!flat(text(p.env.tree)).includes(W().CH1), `NE1b: with none, nothing says "${W().CH1}"; got ${show(flat(text(tableCard(p.env.tree) || p.env.tree))).slice(0, 300)}`);
+  });
 });
 
 test('NE2: the form reads CH15, Name with CH16, the slug line, one input for each field by what it holds, Make and Cancel, with focus in Name', async () => {

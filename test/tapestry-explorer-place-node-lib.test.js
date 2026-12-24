@@ -169,6 +169,9 @@ test('PC3: lineStates gives none for a reserved key, last for the one line left,
     ['dog and cat, both refused', [dog, cat], ['tk-dog', 'tk-cat'], ['none', 'none']],
     ['dog alone, refused: still the last', [dog], ['tk-dog'], ['last']],
     ['no line', [], [], []],
+    // Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Amendment 1, point 8): the read says which count.
+    ['dog and tapestry value, which doesn\'t count: dog is the last', [{ ...dog, counts: true }, { ...line('tapestry value', 'tapestry value'), counts: false }], [], ['last', 'none']],
+    ['dog, cat and atom, which doesn\'t count', [{ ...dog, counts: true }, { ...cat, counts: true }, { ...line('atom', 'atom'), counts: false }], [], ['remove', 'remove', 'none']],
   ];
   const wrong = [];
   for (const [what, rows, refused, want] of cases) {

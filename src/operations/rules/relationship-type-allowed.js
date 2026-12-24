@@ -34,6 +34,9 @@ const CODE_MADE = Object.freeze({
   SPECIFIC_INSTANCE: "each customer's cards",
   WOT_METRICS_CARDS: "each customer's cards",
   SERVES: "the second brain's goals",
+  IS_ATOMIZED_INTO: "graph create-atoms, from a word's own data",
+  IS_AN_ATOM_OF: "graph create-atoms, from a word's own data",
+  HAS_TAPESTRY_VALUE: "graph create-atoms, from a word's own data",
 });
 
 /** What makes the types firmware declares: by type where the catalog names an operation, else by category. */

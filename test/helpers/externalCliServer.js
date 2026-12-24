@@ -78,6 +78,7 @@ function record(req) {
 }
 
 let forgetAlways = false;
+let deploySafetyState = null;
 const hidden = new Set();
 
 async function main() {
@@ -108,6 +109,21 @@ async function main() {
     app.post('/api/auth/verify-user', handleAuthVerifyUser);
     app.post('/api/auth/login-user', handleAuthLoginUser);
     app.post('/api/auth/logout', handleAuthLogout);
+    app.get('/api/deploy-safety/status', (_req, res) => {
+      if (deploySafetyState && deploySafetyState.raw !== undefined) {
+        return res.status(deploySafetyState.status || 500).type(deploySafetyState.contentType || 'text/plain').send(deploySafetyState.raw);
+      }
+      if (deploySafetyState && deploySafetyState.body !== undefined) {
+        return res.status(deploySafetyState.status || 200).json(deploySafetyState.body);
+      }
+      return res.json({
+        success: true,
+        safeToDeploy: true,
+        verdict: 'safe',
+        reasons: [],
+        firmware: { installCount: 0, installs: [] },
+      });
+    });
     // spec.graphFakeState (story graph-operations-foundation #4, ADR graph-operations-foundation/0004 Decision 9): the
     // graph operations read and write the graph kept in that file, through test/helpers/graphFake.js.
     if (spec.graphFakeState) {
@@ -178,6 +194,15 @@ async function main() {
       const op = url.searchParams.get('op') || '';
       if (url.searchParams.get('on') === '1') hidden.add(op); else hidden.delete(op);
       return done({ hidden: [...hidden] });
+    }
+    if (req.method === 'POST' && url.pathname === '/deploy-safety') {
+      let body = '';
+      req.on('data', (c) => { body += c; });
+      req.on('end', () => {
+        try { deploySafetyState = body ? JSON.parse(body) : null; } catch { deploySafetyState = null; }
+        done({ deploySafetyState });
+      });
+      return;
     }
     res.writeHead(404); return res.end();
   });

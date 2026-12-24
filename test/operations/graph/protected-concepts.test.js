@@ -421,7 +421,7 @@ test('PC18: every write through the path takes ruling and lists protected-concep
       assert(!refusal, `${op.command}: lists no ${CODE}`);
     }
   }
-  assert(writes === 29, `29 writes through the path; got ${writes}`);
+  assert(writes === 30, `30 writes through the path, graph create-atoms the last to come (story node-reduction-verdict #2); got ${writes}`);
   const decl = {
     group: 'graph', name: 'own-ruling', kind: 'write', access: 'owner-and-admins', summary: 'x',
     inputs: { node: { schema: { type: 'string' } }, ruling: { schema: { type: 'string' } } },

@@ -20,6 +20,7 @@ const { KEY_PATTERN } = require('./_nodes');
 // The walk up from a node, its refusal of a node no node has, and the store's entry (ADR 0005 Decision 1).
 const { wordOf, storedJsonOf, UNKNOWN_NODE } = require('./_word');
 const N = require('./_nodes');
+const { uncounted } = require('./_elements');
 const { lookedAfterElsewhere, memberRefusal } = require('./_memberships');
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -52,7 +53,7 @@ module.exports = {
   access: 'owner-and-admins',
   summary: 'The concepts a node belongs to, each with its key and the sets that hold it directly, and its word types',
   description: [
-    "`concepts` lists the concepts of a node (`node`, its tapestryKey): each concept header whose class thread reaches it, by name from A to Z without case, then as written, then by tapestryKey, each as { tapestryKey, name, key, sets }. `key` is the header's key, oKeys.singular, else its singular name's: the key a word type names. `sets` lists each set of the concept's class thread that holds the node directly, as { tapestryKey, name }: the concept's own superset first, then by name, as `graph list-elements` orders an element's sets. A set keyed {} or with no key answers a null tapestryKey.",
+    "`concepts` lists the concepts of a node (`node`, its tapestryKey): each concept header whose class thread reaches it, by name from A to Z without case, then as written, then by tapestryKey, each as { tapestryKey, name, key, counts, sets }. `counts` is false for word, graphContext, atom and tapestry value, which don't count when graph remove-from-concept looks for a node's last concept, and takes no node out of; it is true for any other. `key` is the header's key, oKeys.singular, else its singular name's: the key a word type names. `sets` lists each set of the concept's class thread that holds the node directly, as { tapestryKey, name }: the concept's own superset first, then by name, as `graph list-elements` orders an element's sets. A set keyed {} or with no key answers a null tapestryKey.",
     "`wordTypes` is the word.wordTypes of the Tapestry JSON the Tapestry LMDB holds for the node: a list as stored, a single string as a list of one, else null. Null covers a node with no Tapestry JSON, one whose Tapestry JSON can't be read, and one with no word types.",
     "`takesMemberships` is true when `graph add-to-concept` and `graph remove-from-concept` take the node as their node, a concept header included, and false when they refuse it as their node: a tag (`tag-node`), or a node another operation looks after (`made-elsewhere`: a core node, a JSON schema, a property, a set or a superset, or a graph rule). Always present.",
     "A node no concept reaches answers no concept. Read from a point of view, the owner's by default or `pov=everyone`: concepts and sets are structure, so the point of view decides nothing, and the answer says which it read from. No paging. Changes nothing, the store included.",
@@ -74,10 +75,11 @@ module.exports = {
           description: 'Each concept whose class thread reaches the node, by name, then tapestryKey',
           items: {
             type: 'object',
-            required: ['tapestryKey', 'name', 'key', 'sets'],
+            required: ['tapestryKey', 'name', 'key', 'counts', 'sets'],
             properties: {
               ...REF,
               key: { type: 'string', nullable: true, description: "Its header's key, oKeys.singular, else its singular name's; null when it has none" },
+              counts: { type: 'boolean', description: "Whether it counts among the node's own concepts: false for word, graphContext, atom and tapestry value, which graph remove-from-concept takes no node out of" },
               sets: {
                 type: 'array',
                 description: "Each set of its class thread that holds the node directly: its own superset first, then by name",
@@ -108,7 +110,7 @@ module.exports = {
     return {
       node: key,
       pov: { name: pov.name, observer: pov.observer, cutoff: pov.cutoff, scored: pov.scored },
-      concepts: word.concepts.map((c) => ({ tapestryKey: c.tapestryKey, name: c.name, key: c.key, sets: c.sets })),
+      concepts: word.concepts.map((c) => ({ tapestryKey: c.tapestryKey, name: c.name, key: c.key, counts: !uncounted({ oKey: c.key, uuid: c.uuid }), sets: c.sets })),
       wordTypes: wordTypesOf(storedJsonOf(key)),
       takesMemberships: await takesMemberships(read, key),
     };

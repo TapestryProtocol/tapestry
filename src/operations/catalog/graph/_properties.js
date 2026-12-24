@@ -8,10 +8,10 @@
  * `properties`, which are its children's (Decision 1). Every write rebuilds the concept's section from the tree and
  * rewrites the JSON schema node with it, in the same transaction, so every reader of that node reads the change with no
  * change of its own (Decision 2). The writes keep only a wrapped schema, whose one top-level property is the concept's
- * key, and only typed fields, at most 32 levels and 1,000 properties under the section (Decisions 3 and 4). The first
- * write on a concept whose tree isn't in line with its schema brings it in line first (catching up, Decision 6), and
- * every write reports on the concept's elements, judged as the rule element-fits-schema judges one as it stands, before
- * and after (Decision 9).
+ * key, and only typed fields, at most 32 levels and 1,000 properties under the section (Decisions 3 and 4); the concept
+ * word alone keeps graphContext beside its section (ADR word-property-nodes/0001). The first write on a concept whose
+ * tree isn't in line with its schema brings it in line first (catching up, Decision 6), and every write reports on the
+ * concept's elements, judged as the rule element-fits-schema judges one as it stands, before and after (Decision 9).
  *
  *   requireInstalled(read)             step 2: the assistant and the property concept's superset, or not-installed
  *   conceptOfProperty(read, key)       the header of the concept whose tree holds the property keyed `key`, or null
@@ -23,11 +23,13 @@
  *                                      writes nothing: story tapestry-explorer-change #18, ADR
  *                                      tapestry-explorer-change/0018 Decision 2): the plan, the checks (not-own-node,
  *                                      marks, size and compile), the writes, the check of what was written (refusing
- *                                      only what the write breaks: Amendment 2), the report and the change entry's
- *                                      changes
+ *                                      only what the write breaks: Amendment 2), the report, the change entry's
+ *                                      changes, and the nodes the Tapestry LMDB is behind on until the work after the
+ *                                      commit (ADR word-property-nodes/0001 Decision 5)
  *   pieceOf, viewOf, definitionOf, sectionOf, documentOf, withFillIns   Decisions 1 to 3, in memory
  *   planFor(tree, section)             the added, changed and removed of Decisions 6 and 7.4, by path, in memory
- *   schemaProblem(doc, oKey)           Decisions 3 and 4 on a document: null, or { code, message }
+ *   schemaProblem(doc, oKey, o)        Decisions 3 and 4 on a document: null, or { code, message }; o.word for word's
+ *   outsideChanged(doc0, given, oKey)  what a schema given for word would lose or change outside its section
  *   the refusals' declarations, and PROPERTY, CAUGHT_UP and ELEMENTS
  *
  * Like the other _*.js modules, it opens nothing when it loads: firmware, the store and ajv are required when first
@@ -82,8 +84,9 @@ const UNKNOWN_CONCEPT = K.UNKNOWN_CONCEPT;
 const FIRMWARE_CONCEPT = K.FIRMWARE_CONCEPT;
 const NOT_OWN_CONCEPT = R('not-own-concept', 409, "A concept that isn't this instance's own: its header's author isn't the instance's assistant (another author's, or the owner's own key's), so its properties are its author's claim (design D4)");
 const NO_PRIMARY_PROPERTY = R('no-primary-property', 409, "A concept with no primary property, or more than one: its fields' property nodes hang under it (BIBLE §9)");
-const NOT_WRAPPED_NOW = R('not-wrapped', 409, "A concept whose JSON schema isn't wrapped: its only top-level property isn't the concept's key, holding an object, or its top level isn't an object. These writes keep only a wrapped schema; graph set-schema, given one, replaces it");
-const NOT_WRAPPED_GIVEN = R('not-wrapped', 400, "A schema that isn't wrapped: its top level must be an object (or untyped) whose only property is the concept's key, holding an object (type object), where the concept's elements keep their fields; the refusal names the keys it found");
+const NOT_WRAPPED_NOW = R('not-wrapped', 409, "A concept whose JSON schema isn't wrapped: its only top-level property isn't the concept's key, holding an object, or its top level isn't an object. These writes keep only a wrapped schema; graph set-schema, given one, replaces it. The concept word alone may have graphContext beside its section");
+const NOT_WRAPPED_GIVEN = R('not-wrapped', 400, "A schema that isn't wrapped: its top level must be an object (or untyped) whose only property is the concept's key, holding an object (type object), where the concept's elements keep their fields; the refusal names the keys it found. The concept word alone may have graphContext beside its section");
+const GRAPH_CONTEXT_KEPT = R('graph-context-kept', 409, "A schema for the concept word that would lose or change anything outside its word section: word's JSON schema governs graphContext on purpose, through its graphContext property, its required list, its $defs and its allOf, so all of it but the word section must be as it is now. The refusal names each part that differs");
 const UNREADABLE_SCHEMA = R('unreadable-schema', 409, "A concept whose JSON schema can't be caught up to: it can't be read, isn't an object, doesn't compile, has a field with no type, a key no field can have, a description create-concept's description check refuses, or properties under a field that isn't an object, or has more than 32 levels or 1,000 properties under the concept's key. graph set-schema replaces it");
 const TANGLED_TREE = R('tangled-tree', 409, "A concept whose property tree isn't a tree: a property node with more than one parent, or more than 32 levels below the primary property");
 const NOT_OWN_NODE = R('not-own-node', 409, "A property node this write would change or take out that came from another author's event, or records another author: it is that author's claim, which an operation never changes (design D4)");
@@ -189,7 +192,24 @@ const ELEMENTS = Object.freeze({
 });
 const FILLED_IN = Object.freeze({ type: 'array', items: { type: 'string', enum: ['$schema', 'type', 'required', 'definitions'] }, description: "What the write filled in at the schema's top level, which the json-schema concept requires and it lacked: $schema (draft 2020-12), type object, an empty required list and empty definitions (Decision 3)" });
 const LETTER = Object.freeze({ type: 'boolean', description: 'Whether this call changed or took out a node that has a letter (a schema node, a primary property, a property tree graph or a property node that came from an event), which now differs from it. For one still in the graph, export nostr sends one that matches when the assistant signed it, and answers owner-signed and leaves it as it is when the owner did; for one taken out, export retract (to come) is what takes its letter back' });
-const CACHE = Object.freeze({ type: 'boolean', description: 'Whether this call changed or took out a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (to come)' });
+const CACHE = Object.freeze({ type: 'boolean', description: 'Whether the Tapestry LMDB is still behind the graph for any node this call refreshes: whether cacheNotRebuilt names one. Readers of it may see that node\'s JSON from before the call' });
+/** The nodes still behind, in import file's shape (ADR word-property-nodes/0001 Decision 5). */
+const CACHE_NOT_REBUILT = Object.freeze({
+  type: 'array',
+  description: "Each node whose JSON in the Tapestry LMDB could not be brought in line with the graph after the commit; empty when all were, for a dry run and for already-gone. graph set-schema, given the concept's JSON Schema again, tries the concept's own nodes and the property concept's superset again",
+  items: {
+    type: 'object',
+    required: ['key', 'name', 'outcome', 'why'],
+    properties: {
+      key: { type: 'string', description: "The node's tapestryKey" },
+      name: { type: 'string', nullable: true, description: "The node's name" },
+      outcome: { type: 'string', enum: ['kept', 'failed'], description: 'kept: its entry may hold what the graph does not, so it was left as it was; failed: it could not be built again, and its old entry stays' },
+      why: { type: 'string', nullable: true, description: 'Why, in words' },
+    },
+  },
+});
+/** What cacheNotRebuilt says of each node until the work after the commit has refreshed it. */
+const NOT_YET = "the work after the commit didn't finish, so its entry may be from before this call";
 /** The concept's Properties Set, as the write left it (story graph-operations-first-slice #127, ADR graph-operations-first-slice/0127 Decision 3). */
 const PROPERTIES_SET = Object.freeze({
   type: 'object',
@@ -306,9 +326,14 @@ function viewOf(key, piece, kids) {
   return v;
 }
 
-/** The document with its section `section` put back: the frame's keys in their order, properties holding the section alone. */
-function documentOf(frame, oKey, section) {
-  const props = Object.fromEntries([[oKey, section]]);
+/**
+ * The document with its section `section` put back: the frame's keys in their order, properties holding the section
+ * alone. For firmware's word (`word`), properties keeps what stands beside the section, graphContext, in its order (ADR
+ * word-property-nodes/0001 Decision 2).
+ */
+function documentOf(frame, oKey, section, word = false) {
+  const top = word && isObject(frame) && isObject(frame.properties) ? frame.properties : {};
+  const props = Object.fromEntries([...Object.entries(top).map(([k, v]) => [k, k === oKey ? section : v]), ...(has(top, oKey) ? [] : [[oKey, section]])]);
   const entries = Object.entries(isObject(frame) ? frame : {}).map(([k, v]) => (k === 'properties' ? [k, props] : [k, v]));
   if (!entries.some(([k]) => k === 'properties')) entries.push(['properties', props]);
   return Object.fromEntries(entries);
@@ -324,6 +349,23 @@ function withFillIns(doc) {
   fill('definitions', {});
   return { doc: out, filledIn };
 }
+/**
+ * What a schema given for word would lose or change outside its `oKey` section, against the one it has, doc0: each part
+ * that differs by its keyword, one of the top-level properties as properties.<key>, sorted. Both get the fill-ins first,
+ * and the order of keys doesn't count. Empty when doc0 has no graphContext to lose, or couldn't be read (ADR
+ * word-property-nodes/0001 Decision 4).
+ */
+function outsideChanged(doc0, given, oKey) {
+  if (!isObject(doc0) || !has(doc0.properties, 'graphContext')) return [];
+  const partsOf = (doc) => {
+    const { properties, ...rest } = withFillIns(doc).doc;
+    const beside = Object.entries(isObject(properties) ? properties : {}).filter(([k]) => k !== oKey);
+    return new Map([...Object.entries(rest), ...beside.map(([k, v]) => [`properties.${k}`, v])]);
+  };
+  const was = partsOf(doc0);
+  const now = partsOf(given);
+  return [...new Set([...was.keys(), ...now.keys()])].filter((k) => was.has(k) !== now.has(k) || !same(was.get(k), now.get(k))).sort();
+}
 /** A document as _schemas.js reads one: $schema dropped. */
 function asRead(doc) {
   const { $schema, ...rest } = doc;
@@ -336,13 +378,15 @@ const placeOf = (oKey, path) => [oKey, ...path].map((k) => (/^[A-Za-z_$][\w$]*$/
 /**
  * Decisions 3 and 4 on a document → null when these writes keep it, or { code, message }: not-wrapped, bad-name,
  * bad-type, schema-too-large, or bad-schema when it isn't an object or doesn't compile, read as _schemas.js reads one.
- * `oKey` is the concept's key, the one top-level property a wrapped schema has; null checks the shape alone.
+ * `oKey` is the concept's key, the one top-level property a wrapped schema has; null checks the shape alone. `word` is
+ * whether the concept is firmware's word, whose schema has graphContext beside its section (_schemas.js's ownKeys).
  */
-function schemaProblem(doc, oKey) {
+function schemaProblem(doc, oKey, { word = false } = {}) {
   if (!isObject(doc)) return { code: 'bad-schema', message: `it is ${kindOf(doc)}, not a JSON object` };
   const top = doc.properties;
   const keys = isObject(top) ? Object.keys(top) : [];
-  const key = keys.length === 1 ? keys[0] : null;
+  const own = X.ownKeys(top, word);
+  const key = own.length === 1 ? own[0] : null;
   const section = key !== null ? top[key] : undefined;
   const found = keys.length ? `its top-level properties are ${keys.map((k) => JSON.stringify(k)).join(', ')}` : 'it has no top-level properties';
   if (doc.type !== undefined && doc.type !== 'object') return { code: 'not-wrapped', message: `its top level has type ${show(doc.type)}, not object` };
@@ -385,7 +429,7 @@ function schemaProblem(doc, oKey) {
 // A tree is { root, recs: Map<ref, rec>, seq }. A rec is one property node: ref (its tapestryKey, or 'new:<n>' for one a
 // write makes), key, uuid, field (its key in the schema: the node's name), parent (its parent's ref; null for the
 // root, the primary property), piece, order (its children's keys, as its view lists them), and, for a node read from
-// the graph, existing, node (as U0 reads one), tags, json, facts (_nodes.js's), hasLetter, own and cached.
+// the graph, existing, node (as U0 reads one), tags, json, facts (_nodes.js's), hasLetter and own.
 
 /** Each rec's children, in the order its view lists them, then any the list lacks, by key (Decision 2). */
 function kidsOf(tree) {
@@ -486,7 +530,7 @@ function planFor(tree, section) {
       } else {
         next.seq += 1;
         const ref = `new:${next.seq}`;
-        recs.set(ref, { ref, key: null, uuid: null, field, parent: newRef, piece, order: orderOf(childDef), existing: false, hasLetter: false, own: true, cached: false });
+        recs.set(ref, { ref, key: null, uuid: null, field, parent: newRef, piece, order: orderOf(childDef), existing: false, hasLetter: false, own: true });
         added.push({ ref, path: at, now });
         walk(null, ref, childDef, at);
       }
@@ -553,7 +597,7 @@ async function nodesOf(read, keys) {
   return out;
 }
 const jsonOfTags = (tags) => { const t = tags.find((x) => x.type === 'json'); return t ? K.readJson(t.value) : null; };
-const cachedOf = (n) => n.tapestryJsonUpdatedAt !== undefined && n.tapestryJsonUpdatedAt !== null;
+const nameOfNode = (n) => (typeof n.name === 'string' ? n.name : null);
 
 /** A node of the tree as a rec (the tree section's comment). */
 function recOf(key, got, field) {
@@ -575,7 +619,6 @@ function recOf(key, got, field) {
     facts,
     hasLetter: facts.hasLetter === true,
     own: facts.own === true,
-    cached: cachedOf(got.node),
     ups: got.ups,
   };
 }
@@ -658,7 +701,8 @@ async function conceptsOfProperty(read, key, { seek = false } = {}) {
  * The concept keyed `concept`, after the lock: its checks (step 4), its tree's (step 5), and its tree caught up to its
  * current schema (step 6). `setSchema` never refuses for the current schema: set-schema makes the tree match its own,
  * against the tree as it is. `missing` gives the refusal for a key that names no concept header.
- * → { inst, header, oKey, schemaNode, treeGraph, propertiesSet, doc0, section0, before, problem0, t0, t1, plan0, section1 }
+ * `word` is whether it is firmware's word, by its address (ADR word-property-nodes/0001 Decision 1).
+ * → { inst, header, oKey, word, schemaNode, treeGraph, propertiesSet, doc0, section0, before, problem0, t0, t1, plan0, section1 }
  */
 async function load(read, concept, { inst, setSchema = false, missing = null } = {}) {
   const facts = await K.conceptFacts(read, concept);
@@ -671,6 +715,7 @@ async function load(read, concept, { inst, setSchema = false, missing = null } =
   // Firmware's lock follows the owner's firmware safety switch (ADR firmware-safety-switch/0002 § 2).
   if (K.isFirmware(h.uuid) && FS.firmwareLocked()) throw FS.lockRefusal(FIRMWARE_CONCEPT.code, `${conceptLabel(h)} is a firmware concept, which a firmware reinstall rebuilds from its definition: lifecycle seed-firmware is how its properties change. Nothing changed.`, { input: 'concept' });
   const oKey = h.oKey;
+  const word = X.isWordHeader(h.uuid);
   if (!oKey) throw refusal(setSchema ? NOT_WRAPPED_GIVEN.code : UNREADABLE_SCHEMA.code, `${conceptLabel(h)} has no key, the one its elements keep their fields under, so no schema can be wrapped under it. Nothing changed.`, { input: 'concept' });
 
   // The schema node: one, as the readers count them (BIBLE §10, rule 11).
@@ -693,13 +738,13 @@ async function load(read, concept, { inst, setSchema = false, missing = null } =
     throw refusal(TANGLED_TREE.code, `${conceptLabel(h)}'s property tree isn't a tree: ${labelOfRec(rec)} ${why}. Nothing changed.`, { input: 'concept' });
   }
 
-  // The schema node and the core nodes its rewrite and the tree graph's need.
-  const core = await nodesOf(read, [s.node || schemaKeys[0], facts.roles.propertyTreeGraph, facts.roles.properties].filter((k) => typeof k === 'string'));
+  // The schema node and the core nodes its rewrite and the tree graph's need, and property's superset, for its name.
+  const core = await nodesOf(read, [s.node || schemaKeys[0], facts.roles.propertyTreeGraph, facts.roles.properties, inst.superset].filter((k) => typeof k === 'string'));
   const coreOf = (key) => {
     const g = typeof key === 'string' ? core.get(key) : null;
     if (!g) return null;
     const f = N.factsOf(key, g.node);
-    return { key, uuid: g.node.uuid || null, author: typeof g.node.pubkey === 'string' ? g.node.pubkey : null, tags: g.tags, json: jsonOfTags(g.tags), hasLetter: f.hasLetter === true, cached: cachedOf(g.node) };
+    return { key, name: nameOfNode(g.node), uuid: g.node.uuid || null, author: typeof g.node.pubkey === 'string' ? g.node.pubkey : null, tags: g.tags, json: jsonOfTags(g.tags), hasLetter: f.hasLetter === true };
   };
   const schemaNode = coreOf(schemaKeys[0]);
   if (!schemaNode) throw new Error(`the JSON schema node ${schemaKeys[0]} went missing while it was read`);
@@ -711,7 +756,7 @@ async function load(read, concept, { inst, setSchema = false, missing = null } =
   // Whether the current schema can be caught up to (step 6).
   let problem0 = null;
   if (!doc0) problem0 = { code: 'unreadable-schema', message: s.problem || "its JSON schema node holds no schema that can be read" };
-  else problem0 = schemaProblem(doc0, oKey);
+  else problem0 = schemaProblem(doc0, oKey, { word });
   if (problem0 && !setSchema) {
     const wrapped = problem0.code === 'not-wrapped';
     throw refusal(wrapped ? NOT_WRAPPED_NOW.code : UNREADABLE_SCHEMA.code, `${conceptLabel(h)}'s JSON schema can't be caught up to: ${problem0.message}. These writes keep ${wrapped ? 'only a wrapped schema' : 'a schema they can read and compile, with typed fields'}; graph set-schema, given one, replaces it. Nothing changed.`, { input: 'concept' });
@@ -724,7 +769,7 @@ async function load(read, concept, { inst, setSchema = false, missing = null } =
     if (p.added.length || p.changed.length || p.removed.length || p.rootChanged) plan0 = p;
   }
   return {
-    inst, header: h, oKey, schemaNode, treeGraph: coreOf(facts.roles.propertyTreeGraph), propertiesSet: coreOf(facts.roles.properties),
+    inst, header: h, oKey, word, schemaNode, treeGraph: coreOf(facts.roles.propertyTreeGraph), propertiesSet: coreOf(facts.roles.properties), propertySuperset: coreOf(inst.superset),
     doc0, before, problem0, t0, t1, plan0, section1: problem0 ? null : sectionOf(t1),
   };
 }
@@ -766,7 +811,7 @@ function jsonFor(tree, rec) {
  * no key, so its `property` is null.
  */
 async function commit(tx, read, st, { target, frame, dryRun = false }) {
-  const { t0, t1, plan0, inst, header: h, oKey } = st;
+  const { t0, t1, plan0, inst, header: h, oKey, word } = st;
   const plan1 = planFor(t1, target);
   const t2 = plan1.tree;
   // A node catching up would add and the write's own change takes out again changes nothing, so neither is recorded.
@@ -775,11 +820,19 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
   const own = { added: plan1.added, changed: plan1.changed, removed: plan1.removed.filter((r) => !phantom.has(r.ref)) };
 
   // The document the schema node will hold: the frame with the section rebuilt from the tree, and Decision 3's fill-ins.
-  const { doc: newDoc, filledIn } = withFillIns(documentOf(frame, oKey, sectionOf(t2)));
+  const { doc: newDoc, filledIn } = withFillIns(documentOf(frame, oKey, sectionOf(t2), word));
   const docChanged = !same(st.doc0, newDoc);
 
   // What the write takes out, makes and rewrites.
   const removedRecs = [...t0.recs.values()].filter((r) => r.ref !== t0.root && !t2.recs.has(r.ref));
+  // has-atoms: a property node with Atoms of its own stays (ADR node-reduction-verdict/0002 Decision 5). _atoms.js reads
+  // this file as it loads, so it is asked for here.
+  const Atoms = require('./_atoms');
+  const [held] = await Atoms.atomized(read, removedRecs.map((r) => r.key).filter(Boolean));
+  if (held) {
+    const rec = removedRecs.find((r) => r.key === held.tapestryKey);
+    throw refusal(Atoms.HAS_ATOMS.code, `${Atoms.sayAtoms(`${labelOfRec(rec)}, a property node of ${conceptLabel(h)},`)}. Nothing changed.`, { node: { tapestryKey: rec.key, name: rec.field, author: rec.facts.author } });
+  }
   const kept = [t2.recs.get(t2.root), ...below(t2)];
   const newRecs = kept.filter((r) => !r.existing);
   const want = new Map(kept.map((r) => [r.ref, jsonFor(t2, r)]));
@@ -809,7 +862,7 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
   }
 
   // The new document (step 9).
-  const p = schemaProblem(newDoc, oKey);
+  const p = schemaProblem(newDoc, oKey, { word });
   if (p) {
     const code = p.code === 'schema-too-large' ? SCHEMA_TOO_LARGE.code : BAD_SCHEMA.code;
     throw refusal(code, `The schema this write would leave ${conceptLabel(h)} with can't be kept: ${p.message}. Nothing changed.`);
@@ -947,7 +1000,7 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
   }
   const pairs = await F.conceptsOfNodes(read, [...afterByKey.keys()]);
   const headers = pairs.length ? await K.headersByKey(read, [...new Set(pairs.map((x) => x.concept))]) : [];
-  const reserved = new Set(headers.filter((x) => EL.RESERVED_KEYS.includes(x.oKey)).map((x) => x.key));
+  const reserved = new Set(headers.filter((x) => EL.uncounted(x)).map((x) => x.key));
   const judged = pairs.filter((x) => !reserved.has(x.concept));
   const { findRule } = require('../../rules');
   const rule = findRule('element-fits-schema');
@@ -1012,13 +1065,40 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
 
   function answerOf() {
     const touched = [...removedRecs, ...rewritten, ...coreWrites.map((c) => c.node)];
+    const behind = dryRun ? [] : toRefresh();
     return {
       letterOutOfDate: touched.some((r) => r.hasLetter === true),
-      cacheOutOfDate: touched.some((r) => r.cached === true),
+      cacheOutOfDate: behind.length > 0,
+      cacheNotRebuilt: behind.map((n) => ({ key: n.key, name: n.name, outcome: 'failed', why: NOT_YET })),
       caughtUp: { added: caught.added.map((a) => now(a.ref)), changed: caught.changed.map((c) => now(c.ref)), removed: caught.removed.map((r) => thenIn(t0)(r.ref)) },
       own: { added: own.added.map((a) => now(a.ref)), changed: own.changed.map((c) => now(c.ref)), removed: own.removed.map((r) => thenIn(t1)(r.ref)) },
       now,
     };
+  }
+
+  /**
+   * The nodes the work after the commit refreshes, in its order (ADR word-property-nodes/0001 Decision 5 and Amendment
+   * 1): the property nodes made or rewritten, the primary property among them, parents first; the JSON schema node and
+   * the property tree graph, when rewritten; property's superset, when a property node was made or taken out; and the
+   * concept's Properties Set, when it changed. A write that put that set in order (its label, its link under property's
+   * superset, or a property already there made its element) takes in property's superset and every property node, since
+   * their entries name the sets they are in or above. The two sets go last, since a set's entry names its elements from
+   * their own entries. When the write changed none of these, it is the whole list, so a repeat retries a refresh that
+   * failed. remove-property made again answers already-gone before it gets here, so after a removal the retry is
+   * set-schema with the concept's JSON Schema.
+   */
+  function toRefresh() {
+    const written = new Set([...newRecs, ...rewritten, ...coreWrites.map((c) => c.node)]);
+    const putInOrder = ps !== null && (ps.labelled || ps.linked || ps.elementsAdded > newRecs.length);
+    const setChanged = putInOrder || removedRecs.length > 0 || (ps !== null && ps.elementsAdded > 0);
+    const nodeOf = (r) => ({ key: ids.get(r.ref).key, name: r.existing ? nameOfNode(r.node) : r.field });
+    const changed = [
+      ...kept.filter((r) => putInOrder || written.has(r)).map(nodeOf),
+      ...[st.schemaNode, st.treeGraph].filter((n) => written.has(n)),
+      ...(putInOrder || newRecs.length || removedRecs.length ? [st.propertySuperset] : []),
+      ...(setChanged ? [st.propertiesSet] : []),
+    ].filter(Boolean);
+    return changed.length ? changed : [...kept.map(nodeOf), st.schemaNode, st.treeGraph, st.propertySuperset, st.propertiesSet].filter(Boolean);
   }
 }
 
@@ -1161,11 +1241,11 @@ function differences(holds_, asks, heldRequired, askedRequired) {
 module.exports = {
   TYPES, DRAFT, MAX_DEPTH, MAX_PROPERTIES, MAX_NONCE, MAX_LISTED, LIMIT, MAX_JSON,
   NOT_INSTALLED, UNKNOWN_CONCEPT, FIRMWARE_CONCEPT, NOT_OWN_CONCEPT, NO_PRIMARY_PROPERTY, NOT_WRAPPED_NOW, NOT_WRAPPED_GIVEN,
-  UNREADABLE_SCHEMA, TANGLED_TREE, NOT_OWN_NODE, BAD_NAME, BAD_TYPE, BAD_DESCRIPTION, BAD_PARENT, BAD_SCHEMA, NAME_IN_USE,
+  GRAPH_CONTEXT_KEPT, UNREADABLE_SCHEMA, TANGLED_TREE, NOT_OWN_NODE, BAD_NAME, BAD_TYPE, BAD_DESCRIPTION, BAD_PARENT, BAD_SCHEMA, NAME_IN_USE,
   HAS_PROPERTIES, MARKED_FIELD, SCHEMA_TOO_LARGE, NO_FREE_ADDRESS, NOTHING_TO_CHANGE, UNKNOWN_PROPERTY,
-  PIECE_INPUT, PROPERTY, PROPERTIES, CAUGHT_UP, ELEMENTS, FILLED_IN, LETTER, CACHE, PROPERTIES_SET,
+  PIECE_INPUT, PROPERTY, PROPERTIES, CAUGHT_UP, ELEMENTS, FILLED_IN, LETTER, CACHE, CACHE_NOT_REBUILT, PROPERTIES_SET,
   isObject, has, copy, same, typesOf, show, cleanKey, cleanDescription, typeProblem, keyProblem, parseObject, pieceInput,
-  pieceOf, viewType, viewOf, documentOf, withFillIns, schemaProblem, placeOf,
+  pieceOf, viewType, viewOf, documentOf, withFillIns, outsideChanged, schemaProblem, placeOf,
   childrenOf, below, pathOf, definitionOf, sectionOf, requiredIn, findRec, defAt, planFor, differences,
   requireInstalled, conceptOfProperty, conceptsOfProperty, load, commit, labelOfRec, conceptLabel,
   // graph describe-concept reads a concept's tree as the writes do, and writes nothing (ADR graph-operations-first-slice/0065).

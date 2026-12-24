@@ -21,13 +21,13 @@
 import crypto from 'node:crypto';
 import net from 'node:net';
 
-export const LIMITED_ROUTES = Object.freeze(['pair', 'register', 'authorize', 'consent', 'token']);
+export const LIMITED_ROUTES = Object.freeze(['pair', 'pair_start', 'owner', 'register', 'authorize', 'consent', 'token', 'revoke']);
 
 /**
- * Only single-value headers that a reverse proxy or tunnel overwrites (never client-appended lists such as
- * `X-Forwarded-For` or `Forwarded`) may be configured via `TAPESTRY_MCP_CLIENT_IP_HEADER`.
+ * Single-value headers overwritten by a local tunnel/proxy on loopback (accepted with implicit loopback proxy trust
+ * when `TAPESTRY_MCP_TRUSTED_PROXY` is unset on a loopback-bound server).
  */
-export const ALLOWED_CLIENT_IP_HEADERS = Object.freeze([
+export const SINGLE_VALUE_CLIENT_IP_HEADERS = Object.freeze([
   'cf-connecting-ip',
   'true-client-ip',
   'fly-client-ip',
@@ -35,12 +35,24 @@ export const ALLOWED_CLIENT_IP_HEADERS = Object.freeze([
   'x-real-ip',
 ]);
 
+/**
+ * All client IP headers accepted when paired with `TAPESTRY_MCP_TRUSTED_PROXY`, including `x-forwarded-for` (which is
+ * read only on connections arriving from a named trusted proxy; ADR mcp-server/0006 Amendment 1).
+ */
+export const ALLOWED_CLIENT_IP_HEADERS = Object.freeze([
+  ...SINGLE_VALUE_CLIENT_IP_HEADERS,
+  'x-forwarded-for',
+]);
+
 export const DEFAULT_RATE_LIMITS = Object.freeze({
   pair: 20,
+  pair_start: 20,
+  owner: 30,
   register: 10,
   authorize: 60,
   consent: 30,
   token: 60,
+  revoke: 60,
 });
 
 /** Request bodies: every POST is capped by the HTTP adapter; the OAuth routes cap their own much lower. */
@@ -190,18 +202,210 @@ export function normalizeRemoteAddress(addr, { ipv6Prefix = 64 } = {}) {
 }
 
 /**
- * Derive the caller's peer key for rate limiting.
- * By default (`clientIpHeader` null), uses ONLY the socket remote address and ignores all forwarded headers.
- * When `clientIpHeader` is explicitly configured (an allowlisted proxy-overwritten header such as `CF-Connecting-IP`
- * on a loopback-bound server), reads the rightmost non-empty value and normalizes IPv6 to the requested prefix.
+ * Parse a single IPv4 or IPv6 literal into `{ family, bits }` (BigInt of 32 or 128 bits), unwrapping IPv4-mapped IPv6
+ * (`::ffff:a.b.c.d` and hex form) to IPv4 so IPv4 rules match dual-stack sockets. Returns null on invalid input.
  */
-export function extractPeerKey(request, remoteAddress, clientIpHeader = null, opts = {}) {
-  if (clientIpHeader && request && request.headers) {
-    const raw = request.headers.get(clientIpHeader);
+function parseIpBits(raw) {
+  if (typeof raw !== 'string') return null;
+  const clean = raw.trim().toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
+  if (!clean) return null;
+  if (clean.startsWith('::ffff:')) {
+    const tail = clean.slice(7);
+    if (net.isIP(tail) === 4) return parseIpBits(tail);
+  }
+  const family = net.isIP(clean);
+  if (family === 4) {
+    const w = parseIpv4ToWords(clean);
+    if (!w) return null;
+    return { family: 4, bits: (BigInt(w[0]) << 16n) | BigInt(w[1]) };
+  }
+  if (family === 6) {
+    const g = parseIpv6Words(clean);
+    if (!g) return null;
+    if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0xffff) {
+      return { family: 4, bits: (BigInt(g[6]) << 16n) | BigInt(g[7]) };
+    }
+    let bits = 0n;
+    for (let i = 0; i < 8; i += 1) bits = (bits << 16n) | BigInt(g[i]);
+    return { family: 6, bits };
+  }
+  return null;
+}
+
+/**
+ * Widest single CIDR and combined unique address coverage allowed for `TAPESTRY_MCP_TRUSTED_PROXY`
+ * (ADR mcp-server/0006 Amendment 3):
+ * - IPv4: single CIDR at most `/8`, combined union at most `2^26` addresses (four `/8` blocks — covers RFC 1918,
+ *   loopback, and typical edge proxy ranges while refusing broad swaths of the public internet).
+ * - IPv6: single CIDR at most `/24`, combined union at most `2^106` addresses (four `/24` blocks — covers real
+ *   proxy/CDN prefixes such as `/29` and `/32` while refusing global allocations).
+ */
+export const MIN_TRUSTED_PROXY_IPV4_PREFIX = 8;
+export const MIN_TRUSTED_PROXY_IPV6_PREFIX = 24;
+export const MAX_TRUSTED_PROXY_IPV4_ADDRESSES = 1n << 26n;
+export const MAX_TRUSTED_PROXY_IPV6_ADDRESSES = 1n << 106n;
+
+function mergedRangeCoverage(entries, maxBits) {
+  if (entries.length === 0) return 0n;
+  const intervals = entries.map((e) => {
+    const start = e.network << e.shift;
+    const size = 1n << e.shift;
+    return [start, start + size - 1n];
+  });
+  intervals.sort((a, b) => (a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : (a[1] < b[1] ? -1 : (a[1] > b[1] ? 1 : 0)))));
+  let total = 0n;
+  let [curStart, curEnd] = intervals[0];
+  for (let i = 1; i < intervals.length; i += 1) {
+    const [s, e] = intervals[i];
+    if (s <= curEnd + 1n) {
+      if (e > curEnd) curEnd = e;
+    } else {
+      total += curEnd - curStart + 1n;
+      curStart = s;
+      curEnd = e;
+    }
+  }
+  total += curEnd - curStart + 1n;
+  const maxSpace = 1n << BigInt(maxBits);
+  return total > maxSpace ? maxSpace : total;
+}
+
+/**
+ * Parse `TAPESTRY_MCP_TRUSTED_PROXY` (comma-separated IPv4/IPv6 addresses or CIDRs) into frozen matcher entries.
+ * Refuses comma-only or empty segments, invalid addresses, non-integer prefixes, `/0` wildcards, single CIDRs wider
+ * than `/8` (IPv4) or `/24` (IPv6), and combined ranges exceeding `MAX_TRUSTED_PROXY_IPV4_ADDRESSES` or
+ * `MAX_TRUSTED_PROXY_IPV6_ADDRESSES`.
+ */
+export function parseTrustedProxies(raw) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return null;
+  const rawParts = String(raw).split(',');
+  const items = rawParts.map((s) => s.trim());
+  if (items.length === 0 || items.some((s) => s === '')) {
+    throw new Error('TAPESTRY_MCP_TRUSTED_PROXY must name at least one IP address or CIDR with no empty comma-separated entries.');
+  }
+  const out = [];
+  const v4Entries = [];
+  const v6Entries = [];
+  for (const item of items) {
+    const slash = item.indexOf('/');
+    const addrPart = slash >= 0 ? item.slice(0, slash).trim() : item;
+    const parsed = parseIpBits(addrPart);
+    if (!parsed) {
+      throw new Error(`TAPESTRY_MCP_TRUSTED_PROXY contains an invalid IP or CIDR: '${item}'.`);
+    }
+    const maxPrefix = parsed.family === 4 ? 32 : 128;
+    const minPrefix = parsed.family === 4 ? MIN_TRUSTED_PROXY_IPV4_PREFIX : MIN_TRUSTED_PROXY_IPV6_PREFIX;
+    let prefix = maxPrefix;
+    if (slash >= 0) {
+      const pStr = item.slice(slash + 1).trim();
+      if (!/^\d+$/.test(pStr)) {
+        throw new Error(`TAPESTRY_MCP_TRUSTED_PROXY contains an invalid CIDR prefix: '${item}'.`);
+      }
+      prefix = Number(pStr);
+      if (prefix < 1 || prefix > maxPrefix) {
+        throw new Error(`TAPESTRY_MCP_TRUSTED_PROXY CIDR prefix must be between 1 and ${maxPrefix} (wildcards like /0 are refused): '${item}'.`);
+      }
+      if (prefix < minPrefix) {
+        throw new Error(`TAPESTRY_MCP_TRUSTED_PROXY CIDR '${item}' is too wide (IPv${parsed.family} minimum prefix is /${minPrefix}).`);
+      }
+    }
+    const shift = BigInt(maxPrefix - prefix);
+    const network = parsed.bits >> shift;
+    const entry = Object.freeze({ family: parsed.family, prefix, shift, network, raw: item });
+    out.push(entry);
+    if (parsed.family === 4) v4Entries.push(entry);
+    else v6Entries.push(entry);
+  }
+  if (mergedRangeCoverage(v4Entries, 32) > MAX_TRUSTED_PROXY_IPV4_ADDRESSES) {
+    throw new Error(`TAPESTRY_MCP_TRUSTED_PROXY combined IPv4 coverage is too wide (at most four /${MIN_TRUSTED_PROXY_IPV4_PREFIX} blocks allowed).`);
+  }
+  if (mergedRangeCoverage(v6Entries, 128) > MAX_TRUSTED_PROXY_IPV6_ADDRESSES) {
+    throw new Error(`TAPESTRY_MCP_TRUSTED_PROXY combined IPv6 coverage is too wide (at most four /${MIN_TRUSTED_PROXY_IPV6_PREFIX} blocks allowed).`);
+  }
+  return Object.freeze(out);
+}
+
+/**
+ * Parse one forwarded address entry: bare IPv4, `IPv4:port`, bare IPv6, `[IPv6]`, or `[IPv6]:port`.
+ * Returns the clean IP string (without port/brackets) when valid, or `null` when unreadable.
+ */
+function parseForwardedIp(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 64) return null;
+  // Bracketed IPv6, optionally with `:port`
+  if (trimmed.startsWith('[')) {
+    const close = trimmed.indexOf(']');
+    if (close <= 1) return null;
+    const host = trimmed.slice(1, close);
+    const rest = trimmed.slice(close + 1);
+    if (rest) {
+      if (!/^:(\d{1,5})$/.test(rest)) return null;
+      const port = Number(rest.slice(1));
+      if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+    }
+    return net.isIP(host) === 6 ? host : null;
+  }
+  // Bare IPv4 or IPv6
+  if (net.isIP(trimmed) !== 0) return trimmed;
+  // IPv4:port (single colon)
+  const colon = trimmed.indexOf(':');
+  if (colon > 0 && trimmed.indexOf(':', colon + 1) === -1) {
+    const host = trimmed.slice(0, colon);
+    const portStr = trimmed.slice(colon + 1);
+    if (!/^\d{1,5}$/.test(portStr)) return null;
+    const port = Number(portStr);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+    return net.isIP(host) === 4 ? host : null;
+  }
+  return null;
+}
+
+/** Whether `remoteAddress` matches any entry in `trustedProxies`. */
+export function isTrustedProxy(remoteAddress, trustedProxies) {
+  if (!Array.isArray(trustedProxies) || trustedProxies.length === 0) return false;
+  const parsed = parseIpBits(remoteAddress);
+  if (!parsed) return false;
+  for (const entry of trustedProxies) {
+    if (entry.family === parsed.family && (parsed.bits >> entry.shift) === entry.network) return true;
+  }
+  return false;
+}
+
+const LOOPBACK_PROXIES = parseTrustedProxies('127.0.0.1,::1');
+
+/**
+ * Derive the caller's peer key for rate limiting.
+ * - By default (`clientIpConfig` null), uses ONLY the socket remote address and ignores all forwarded headers.
+ * - When `clientIpConfig` is `{ header, trustedProxies }`, reads `header` ONLY if `remoteAddress` matches
+ *   `trustedProxies`, scanning comma-separated entries right-to-left:
+ *   - Parses bare IPv4/IPv6 and `ip:port` / `[ipv6]:port` forms.
+ *   - Stops at the first unreadable entry and falls back to the proxy's socket `remoteAddress`.
+ *   - Returns the rightmost valid IP outside `trustedProxies`, or `remoteAddress` if every entry was a trusted proxy.
+ * - Legacy string form (`extractPeerKey(req, remote, 'cf-connecting-ip')`) trusts only `SINGLE_VALUE_CLIENT_IP_HEADERS`
+ *   on loopback socket addresses.
+ */
+export function extractPeerKey(request, remoteAddress, clientIpConfig = null, opts = {}) {
+  let header = null;
+  let trustedProxies = null;
+  if (typeof clientIpConfig === 'string' && SINGLE_VALUE_CLIENT_IP_HEADERS.includes(clientIpConfig.toLowerCase())) {
+    header = clientIpConfig.toLowerCase();
+    trustedProxies = LOOPBACK_PROXIES;
+  } else if (clientIpConfig && typeof clientIpConfig === 'object' && typeof clientIpConfig.header === 'string') {
+    header = clientIpConfig.header.toLowerCase();
+    trustedProxies = Array.isArray(clientIpConfig.trustedProxies) ? clientIpConfig.trustedProxies : null;
+  }
+  if (header && trustedProxies && isTrustedProxy(remoteAddress, trustedProxies) && request && request.headers) {
+    const raw = request.headers.get(header);
     if (typeof raw === 'string' && raw.trim()) {
-      const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
-      const rightmost = parts.length > 0 ? parts[parts.length - 1].slice(0, 64) : '';
-      if (rightmost) return normalizeRemoteAddress(rightmost, opts);
+      const parts = raw.split(',');
+      for (let i = parts.length - 1; i >= 0; i -= 1) {
+        const candidate = parseForwardedIp(parts[i]);
+        if (!candidate) break;
+        if (!isTrustedProxy(candidate, trustedProxies)) {
+          return normalizeRemoteAddress(candidate, opts);
+        }
+      }
     }
   }
   return normalizeRemoteAddress(remoteAddress, opts);
@@ -247,8 +451,10 @@ export function createRateLimiter(
 ) {
   const bloomSalt = crypto.randomBytes(16);
   const routes = new Map();
-  for (const route of LIMITED_ROUTES) {
+  const routeNames = new Set([...LIMITED_ROUTES, ...Object.keys(perMinute || {})]);
+  for (const route of routeNames) {
     const capacity = perMinute[route];
+    if (typeof capacity !== 'number' || !Number.isFinite(capacity) || capacity <= 0) continue;
     routes.set(route, {
       name: route,
       capacity,
@@ -368,6 +574,66 @@ export function createRateLimiter(
         ownerBuckets[route] = state.owner.size;
       }
       return { callerBuckets, ownerBuckets };
+    },
+  };
+}
+
+/**
+ * Exact sliding-window rate limiter used for per-grant remote HTTP writes (ADR mcp-server/0007).
+ * Allows at most `limit` writes in any rolling 60-second window, including the first 60 seconds.
+ * Implements the same `take(route, key, opts) => { ok, retryAfterSec }` interface as `createRateLimiter`.
+ */
+export function createSlidingWindowLimiter(
+  perMinute = { write: 30 },
+  now = () => Date.now(),
+  { windowMs = 60_000, maxBuckets = DEFAULT_MAX_OWNER_BUCKETS } = {},
+) {
+  const routes = new Map();
+  for (const [route, limit] of Object.entries(perMinute || {})) {
+    if (typeof limit !== 'number' || !Number.isFinite(limit) || limit <= 0) continue;
+    routes.set(route, { limit: Math.floor(limit), buckets: new Map() });
+  }
+
+  return {
+    take(route, rawKey = 'default') {
+      const state = routes.get(route);
+      if (!state) return { ok: true, retryAfterSec: 0 };
+      const key = typeof rawKey === 'string' && rawKey ? rawKey : 'default';
+      const t = now();
+      const cutoff = t - windowMs;
+      let stamps = state.buckets.get(key);
+      if (stamps) {
+        stamps = stamps.filter((ts) => ts > cutoff);
+        if (stamps.length === 0) state.buckets.delete(key);
+      } else {
+        stamps = [];
+      }
+      if (stamps.length >= state.limit) {
+        state.buckets.delete(key);
+        state.buckets.set(key, stamps);
+        const retryAfterSec = Math.max(1, Math.ceil((stamps[0] + windowMs - t) / 1000));
+        return { ok: false, retryAfterSec };
+      }
+      if (!state.buckets.has(key) && state.buckets.size >= maxBuckets) {
+        for (const [k, s] of state.buckets) {
+          const kept = s.filter((ts) => ts > cutoff);
+          if (kept.length === 0) state.buckets.delete(k);
+          else if (kept.length !== s.length) state.buckets.set(k, kept);
+        }
+        if (state.buckets.size >= maxBuckets) {
+          const oldest = state.buckets.keys().next().value;
+          if (oldest !== undefined) state.buckets.delete(oldest);
+        }
+      }
+      stamps.push(t);
+      state.buckets.delete(key);
+      state.buckets.set(key, stamps);
+      return { ok: true, retryAfterSec: 0 };
+    },
+    stats() {
+      const buckets = {};
+      for (const [route, state] of routes) buckets[route] = state.buckets.size;
+      return { buckets };
     },
   };
 }

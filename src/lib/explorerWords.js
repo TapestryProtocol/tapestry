@@ -179,7 +179,7 @@ const WORDS = {
   // the five worked-out names, which graph list-nodes fills in its statement (Decision 3). B27 holds the twelve plain
   // meanings of the stored labels, in the order of the words file's section 6.1.
   X168: ["Name", "Kind", "Labels", "Concepts"],
-  X169: ["word", "tag node", "change entry", "person node", "placeholder", "outside every concept"],
+  X169: ["word", "tag node", "change entry", "person node", "placeholder", "outside every concept", "Atom", "tapestry value"],
   X170: "{label} · {meaning} · {count}",
   X171: "{a} to {b} of {n} · nodes with {label} or {label}",
   X172: ["Concepts", "Nodes", "Picture", "Health Audit"],
@@ -214,6 +214,22 @@ const WORDS = {
   HA9: "This panel will show whether there are any nodes in the tapestry being displayed that are not in their reduced state, and which nodes those are.",
   // The Health Audit's JSON Schemas and Property Trees, until it is built: what it will show, under HA1.
   HA10: "This panel will show, for each JSON Schema node in the tapestry being displayed, whether it has an associated property tree, and whether the JSON Schema and its property tree match.",
+  // A concept's tab "Health Audit" (story concept-health-audit #1; ADR concept-health-audit/0001 Decision 6 and Amendment
+  // 1). The tree's other reasons are X276, X277 and X291 to X294, and "Check again" is X280.
+  HA11: 'Health Audit',
+  HA12: ['All {m} checks pass.', "{n} of {m} checks don't pass.", "1 of {m} checks doesn't pass."],
+  HA13: "{k} more checks aren't built yet.",
+  HA14: ['Core nodes', 'Orphans', 'JSON Schema and property tree', 'Validation', 'Uniqueness', 'Reduction'],
+  HA15: 'Not built yet',
+  HA16: ['All 8 core nodes are here.', '{n} of its 8 core nodes are here.', '{role}: no node with a tapestryKey holds this role'],
+  HA17: ['Each of its {m} core nodes, sets and properties is an element of some concept.', '{n} of its {m} core nodes, sets and properties are elements of no concept.', '1 of its {m} core nodes, sets and properties is an element of no concept.'],
+  HA18: ['{n} are elements of the concept **word** alone. The graph rules report them.', '1 is an element of the concept **word** alone. The graph rules report it.'],
+  HA19: ['They have the same fields, with the same types.', 'This concept has no JSON Schema node.'],
+  HA20: 'The json tag node holds a different JSON Schema. This check goes by the Tapestry LMDB.',
+  HA21: "The Explorer can't fix this yet.",
+  HA22: 'The next change to a property there brings the two in line.',
+  HA23: ['Open Core nodes', 'Open Properties', 'Open Stored JSON'],
+  HA24: 'The list shows the first {m}.',
   // ADR tapestry-explorer-nodes/0001 Amendment 3 (PRD D60): a graph too large to list at once. X244 stands in the
   // table's place with no label pressed, X245 with labels pressed; X246 under the label buttons on such a graph.
   X244: ["Too many nodes to list at once.", "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that."],
@@ -306,6 +322,11 @@ const WORDS = {
   K4: 'Concept · a concept header with no superset in this graph',
   K27: 'Node · a node outside every concept, which is not a word',
   NW8: 'This node is not a word. No concept reaches it, so nothing says what its data should be, and nothing checks it.',
+  // Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 9): an Atom, and a tapestry value.
+  K28: 'Node · an Atom, which is not a word',
+  K29: 'Node · a tapestry value, which is not a word',
+  NW9: 'This node is not a word. It is an Atom, which holds one field of a word.',
+  NW10: 'This node is not a word. It is a value that Atoms point to.',
   X101: 'This graph holds 1 of its 8 core nodes.',
   X178: ['Overview', 'Relationships'],
   X179: ['Main', 'Property tree', 'Set tree'],
@@ -458,7 +479,7 @@ const WORDS = {
   // "This node's data" and the two property tree rows, whose placeholder sentence, X279, is retired.
   X283: ['This node can be reduced.', "This node can't be reduced yet. {n} of {m} checks don't pass.", "This node can't be reduced yet. 1 of {m} checks doesn't pass."],
   X284: "This node's data",
-  X285: ["It isn't part of a concept's own structure", 'Every field has a property node', 'No field is a list', 'No value is too long to be a key', 'Its nostr facts have a place'],
+  X285: ["It isn't part of a concept's own structure", 'Every field has a property node', 'No field is a list', 'No value is too long to be a key', 'Every value can be a value node', 'Its nostr facts have a place'],
   X286: ['It is the {role} of {concept}.', 'It is a set of {concept}.', 'It is a property of {concept}.', "It is a {role} that isn't joined to any concept."],
   X287: ['{n} fields have no property node.', '1 field has no property node.'],
   X288: ['{n} fields are lists.', '1 field is a list.'],
@@ -468,6 +489,33 @@ const WORDS = {
   X292: ['{n} fields differ.', '1 field differs.', 'It has no section for its own concept.'],
   X293: ['{field}: only in the JSON Schema', '{field}: only in the property tree', '{field}: {type} in the JSON Schema, {type} in the property tree', 'no type', '{type} or {type}'],
   X294: ["{n} of its property nodes don't say which field they stand for.", "1 of its property nodes doesn't say which field it stands for.", 'Its property tree is too large to check.'],
+  // Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 9): the data row X285 gained, and the section
+  // "Its Atoms". X295 [not a text, one, a key in use, one]; the card, the toast and the refusals are CH360 to CH368.
+  X295: ["{n} values are empty, or aren't texts.", "1 value is empty, or isn't a text.", '{n} values are the key of this node, of one of its tags, or of a change entry.', '1 value is the key of this node, of one of its tags, or of a change entry.'],
+  X296: ['Its Atoms', 'Its Atoms · {n}'],
+  X297: 'It has no Atoms yet.',
+  X298: ["The JSON rebuilt from its Atoms matches this node's data", 'The rebuilt JSON fits each of its JSON Schemas'],
+  X299: ['{field}: only in this node', '{field}: only in its Atoms', '{field}: its Atom holds another value, or none'],
+  X300: ["{n} of its Atoms don't say which field they hold.", "1 of its Atoms doesn't say which field it holds."],
+  // Amendment 1: under the title on "Node reduction", in place of X196; and fields whose Atoms would share a property node.
+  X301: 'Advanced. This is the node as the graph stores it.',
+  X302: '{n} fields share a property node.',
+  X303: 'It has no data of its own.',
+  // Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decision 6): a word's tab "Graphical View". AT7 is
+  // [not-filled, rebuilt, list, no-value, no-atom, no-property], the reasons graph describe-atoms gives as `why`.
+  AT1: ['{n} of its {m} Atoms belong to **{concept}**.', '1 of its {m} Atoms belongs to **{concept}**.', 'None of its {m} Atoms belong to **{concept}**.'],
+  AT2: ['The others belong to **{concepts}**.', 'The other belongs to **{concepts}**.', 'They belong to **{concepts}**.'],
+  AT3: ['All {m} of its Atoms belong to **{concept}**.', 'Its one Atom belongs to **{concept}**.'],
+  AT4: 'It has no Atoms yet. The dashed ones are proposed.',
+  AT5: ["It can't be reduced yet. The dashed Atoms are the ones it could have.", "It can't be reduced yet, and none of its fields here could have an Atom."],
+  AT6: 'Its Atoms no longer match its data.',
+  AT7: ['not filled', 'from the graph', 'a list', "can't be a value node", 'no Atom', 'no property node'],
+  AT8: 'differs',
+  AT9: "The concept **{concept}** has no property tree, so it holds none of this word's Atoms.",
+  AT10: ['proposed Atom', 'proposed value'],
+  AT11: ['Field', 'Value'],
+  AT12: 'It has no Atoms yet, and none are proposed here.',
+  AT13: ['{n} of its Atoms belong to none of its concepts.', '1 of its Atoms belongs to none of its concepts.'],
   // Story tapestry-explorer-finish #3 (ADR tapestry-explorer-finish/0002): P15 graph failure page and three-state words.
   X30: 'The Explorer could not read the graph.',
   X31: 'Neo4j did not answer.',
@@ -830,6 +878,19 @@ const WORDS = {
   CH356: ["Move it back","Move {name} back to {set}"],
   CH357: ["{name} also goes back into {set}, where firmware puts it.","{name} also goes back into {count} sets firmware puts it in: {sets}."],
   CH358: ["Restoring also puts back 1 firmware item that was deleted on this graph, as the next firmware install would.","Restoring also puts back {count} firmware items that were deleted on this graph, as the next firmware install would."],
+  // Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decision 9): making a word's Atoms, on its tab "Node
+  // reduction". CH361 to CH364 the card, with CH27; CH365 the toast; CH366 to CH368 a refusal; CH369 a delete that Atoms
+  // stop. CH362 [Atoms, value nodes to make, values that have one].
+  CH360: 'Create its Atoms…',
+  CH361: 'Create the Atoms of {name}?',
+  CH362: ['Atoms to make: {n}', 'Value nodes to make: {n}', 'Values that already have a node: {n}'],
+  CH363: "{name} stays as it is. Its Atoms can't be taken out again yet, and a node with Atoms can't be deleted.",
+  CH364: 'Create its Atoms',
+  CH365: '{name} has its Atoms.',
+  CH366: 'The Atoms of {name} are not created',
+  CH367: "This instance isn't ready for Atoms. It is missing: {missing}.",
+  CH368: "{name} can't be reduced now. Check again to see why.",
+  CH369: "{name} has Atoms. A node with Atoms can't be deleted yet.",
   // Story tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): the
   // picture "Concept headers only": its choice links, foot, counts, band, states and previews, the sentences of its three
   // kinds of line, and the accessible names of its pieces.
@@ -885,7 +946,7 @@ const WORDS = {
   CH418: ["×","Take {name} out of {set}"],
   CH419: "Select {set}",
   // concept-sets-workspace #4 (ADR concept-sets-workspace/0004, Implementation notes): changes by chooser and menu in the
-  // sets workspace, CH420 to CH452. CH432 and CH453 are story f's (drag and drop).
+  // sets workspace, CH420 to CH452. #5 (ADR concept-sets-workspace/0005): CH432 and CH453, its drag and drop.
   CH420: ["Add to a set…","Add {name} to a set"],
   CH421: ["Move out of {set}…","Move into a set…"],
   CH422: ["Adding {name} to {set}…","Moving {name} to {to}…","Taking {name} out of {set}…"],
@@ -898,6 +959,7 @@ const WORDS = {
   CH429: "Nothing else changes.",
   CH430: ["Take {name} out of {set}","Taking {name} out of {set}…","Keep {name} in {set}"],
   CH431: "**Saved.** {name} is now an element of {set}.",
+  CH432: "**Saved.** {name} is now an element of {set}. It was added, not moved: a move needs one selected set that {name} is directly in.",
   CH433: "Nothing changed. {name} is already an element of {set}.",
   CH434: ["**Saved.** {name} is no longer an element of {set}.","**Saved.** {name} is no longer an element of {set} or of {sets}.","{name} is no longer an element of **{concept}** either."],
   CH435: "Nothing changed. {name} was already not an element of {set}.",
@@ -918,6 +980,7 @@ const WORDS = {
   CH450: ["Firmware puts {name} in {set}, so {name} leaves or moves out of {set} only while firmware safety is off.","Another author's letter puts {name} in {set}, so the next read of that letter would put {name} back.","Taking {name} out of {set} would leave {name} in no concept, so {name} stays in {set}.","{set} holds the properties of a concept, so {name} does not move out of {set}.","{set} is a set of the concept **{other}**. Change what {set} holds on the Sets tab of **{other}**.","The graph refuses every take-out of {name} from {set}.","The graph refuses every move of {name} out of {set}."],
   CH451: ["{n} tags in this list name a set that firmware put the element in. Those tags have no ×: firmware's own memberships change only while firmware safety is off.","A tag with no × says why when you point at it or move focus to it."],
   CH452: ["The graph keeps the elements of **{concept}** itself, so this workspace only reads.","Other changes of the graph make the elements of **{concept}**, so no element is added here.","The concept **{concept}** has no superset, so no element can be added to it."],
+  CH453: ["Drop on a set to add {name} to it.","Drop on a set to move {name} out of {set}.","Drop on a set to add {name} to it. A move needs one selected set that {name} is directly in.","A drop on the superset changes nothing. Hold {alt} as you drop to move {name} up to it.","The Explorer could not check where {name} can move, so a move may be refused.","Sets in muted text take no drop.","{set} itself and the sets in muted text take no drop."],
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

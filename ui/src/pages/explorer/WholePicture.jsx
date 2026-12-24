@@ -1,0 +1,111 @@
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { GRAPHICAL_WORDS as OWN, kindsDrawn } from '@tapestry/explorerConceptGraph';
+import { WORDS } from '@tapestry/explorerWords';
+import ConceptGraphCanvas from './ConceptGraphCanvas';
+import { usePanels } from './PanelsContext';
+
+/**
+ * What the two tabs "Graphical View" share, a concept's (ADR concept-graphical-view/0001) and a word's (ADR
+ * node-reduction-verdict/0003): the zoom and "Put back" controls, the drawing, and what a press selects. A reader's drags
+ * live here, by tapestryKey, until "Put back" or the next visit. Nothing is written.
+ *
+ *   previewOf(node), previewOfLine(edge)   what the preview panel opens for each
+ *   status, note                           what stands beside the controls, and between them and the drawing
+ *
+ * WholeKey is the key under the drawing: a sample of each shape and each relationship drawn, `roleOf(kind)` its name.
+ */
+
+const ZOOM_STEP = 1.25;
+const NONE = new Set();
+const HOME = new Map();
+
+export function WholeKey({ graph, roleOf }) {
+  const types = [...new Set(graph.edges.map((e) => e.type))];
+  const proposed = new Set([...graph.nodes, ...graph.edges].filter((x) => x.proposed).map((x) => x.kind || x.type));
+  return (
+    <div className="explorer-whole-key">
+      <h3 className="body-small">{OWN.key}</h3>
+      <ul>
+        {kindsDrawn(graph).map((k) => (
+          <li key={k} className="body-small">
+            <span aria-hidden="true" className="explorer-whole-sample" data-proposed={proposed.has(k) ? 'true' : undefined}><span className="explorer-whole-shape" data-shape-of={k} /></span>
+            {roleOf(k)}
+          </li>
+        ))}
+      </ul>
+      <h3 className="body-small">{WORDS.L9}</h3>
+      <ul>
+        {types.map((t) => (
+          <li key={t} className={proposed.has(t) ? 'mono is-proposed' : 'mono'} data-type={t}>
+            <svg aria-hidden="true" width="28" height="8" viewBox="0 0 28 8"><path className="explorer-whole-stroke" d="M 1 4 L 20 4" /><path className="explorer-whole-head" d="M 27 4 L 20 0.5 L 20 7.5 Z" /></svg>
+            {t}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default function WholePicture({ title, graph, layout, words, previewOf, previewOfLine, status = null, note = null }) {
+  const { preview, openPreview, closePreview } = usePanels();
+
+  const [moved, setMoved] = useState(HOME);
+  const places = useMemo(() => {
+    if (!moved.size) return layout.places;
+    const out = new Map(layout.places);
+    for (const [k, p] of moved) if (out.has(k)) out.set(k, p);
+    return out;
+  }, [layout, moved]);
+  const onMove = useCallback((key, p) => setMoved((m) => new Map(m).set(key, p)), []);
+
+  // What is selected: a node's key or a line's id. Closing the preview panel ends it.
+  const [picked, setPicked] = useState(null);
+  const selected = preview ? picked : null;
+  const select = useCallback((next, target) => {
+    if (selected && next.id === selected.id) { setPicked(null); closePreview(); return; }
+    setPicked(next);
+    openPreview(target);
+  }, [selected, openPreview, closePreview]);
+  const onSelectNode = useCallback((key) => {
+    select({ id: key, node: key }, previewOf(graph.nodes.find((x) => x.key === key)));
+  }, [graph, previewOf, select]);
+  const onSelectLine = useCallback((id) => {
+    select({ id, line: id }, previewOfLine(graph.edges.find((x) => x.id === id)));
+  }, [graph, previewOfLine, select]);
+  const lit = useMemo(() => {
+    if (!selected) return NONE;
+    return new Set(graph.edges.filter((e) => (selected.line ? e.id === selected.line : e.from === selected.node || e.to === selected.node)).map((e) => e.id));
+  }, [graph, selected]);
+
+  const controls = useRef(null);
+  const onControls = useCallback((c) => { controls.current = c; }, []);
+  const zoom = (by) => controls.current && controls.current.zoom(by);
+
+  return (
+    <>
+      <div className="explorer-whole-bar">
+        <div className="explorer-picture-controls">
+          <button type="button" className="explorer-text-control body-small" onClick={() => zoom(ZOOM_STEP)}>{WORDS.X180[0]}</button>
+          <button type="button" className="explorer-text-control body-small" onClick={() => zoom(1 / ZOOM_STEP)}>{WORDS.X180[1]}</button>
+          <button type="button" className="explorer-text-control body-small" onClick={() => controls.current && controls.current.fit()}>{WORDS.X180[2]}</button>
+          <button type="button" className="explorer-text-control body-small" disabled={moved.size === 0} onClick={() => setMoved(HOME)}>{OWN.putBack}</button>
+        </div>
+        {status}
+      </div>
+      {note}
+      <ConceptGraphCanvas
+        regionLabel={title}
+        graph={graph}
+        layout={layout}
+        places={places}
+        words={words}
+        selected={selected ? selected.node || null : null}
+        lit={lit}
+        onControls={onControls}
+        onSelectNode={onSelectNode}
+        onSelectLine={onSelectLine}
+        onMove={onMove}
+      />
+    </>
+  );
+}

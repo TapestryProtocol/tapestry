@@ -56,7 +56,9 @@ const RULE_FILE = path.join(ROOT, 'src/operations/rules/relationship-type-allowe
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const SKILL = path.join(ROOT, 'clients/cli/skill/SKILL.md');
 const ADR = 'ADR tapestry-explorer-change/0008';
-const CODE_MADE = ['INHERITS_FROM', 'FOLLOWS', 'MUTES', 'REPORTS', 'TAGS', 'PROVIDED_THE_TEMPLATE_FOR', 'IMPORT', 'SUPERCEDES', 'SPECIFIC_INSTANCE', 'WOT_METRICS_CARDS', 'SERVES'];
+const CODE_MADE = ['INHERITS_FROM', 'FOLLOWS', 'MUTES', 'REPORTS', 'TAGS', 'PROVIDED_THE_TEMPLATE_FOR', 'IMPORT', 'SUPERCEDES', 'SPECIFIC_INSTANCE', 'WOT_METRICS_CARDS', 'SERVES',
+  // graph create-atoms' three (ADR node-reduction-verdict/0002 Decision 5).
+  'IS_ATOMIZED_INTO', 'IS_AN_ATOM_OF', 'HAS_TAPESTRY_VALUE'];
 
 function needDecl() {
   if (!fs.existsSync(DECL)) throw new Error(`src/operations/catalog/graph/${NAME}.js does not exist yet (${ADR} Decision 1)`);

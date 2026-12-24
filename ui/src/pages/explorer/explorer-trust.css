@@ -1,0 +1,92 @@
+/*
+ * The trust lens on the graph picture (story explorer-trust-lens/1; ADR explorer-trust-lens/0001). Its own file, so the
+ * picture's stylesheet stays as it is. Colours come from the design system's tone tokens (explorer-tokens.css); a band
+ * shows on a card as its left edge and a tinted ground, so the card's own outline (selected) and text (muted) still read.
+ */
+.explorer .explorer-trust-lens {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  /* Lines up with the picture card's filter row above it. */
+  padding: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-trust-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.explorer .explorer-trust-legend p {
+  margin: 0 0 var(--space-1);
+}
+.explorer .explorer-trust-caption,
+.explorer .explorer-trust-note {
+  color: var(--text-muted);
+}
+.explorer .explorer-trust-bands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.explorer .explorer-trust-band {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.explorer .explorer-trust-swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--radius-sm, 3px);
+  border: var(--line-1) solid var(--border-hairline);
+  border-left: var(--trust-edge-width) var(--trust-edge-style) var(--trust-edge);
+  background: var(--trust-ground);
+}
+.explorer .explorer-trust-count {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Bands. Each has an edge colour, an edge pattern and a ground, set on the legend item and on the card alike, so no band
+ * depends on colour alone (design guide rule 19): own is solid, trusted double, not trusted dotted, not scored dashed,
+ * and no author has no edge. Edges use the tones' text colours, which stand at 3:1 or better against the card in both
+ * themes; a concept card also names its band in words. Own and not scored keep the card's own ground, so the card's
+ * small text stays at 4.5:1 or better (review round 2).
+ */
+.explorer .explorer-trust-own       { --trust-edge: var(--tone-indigo-text);  --trust-edge-style: solid;  --trust-ground: var(--surface-card); }
+.explorer .explorer-trust-trusted   { --trust-edge: var(--tone-emerald-text); --trust-edge-style: double; --trust-ground: var(--tone-emerald-bg); }
+.explorer .explorer-trust-untrusted { --trust-edge: var(--tone-red-text);     --trust-edge-style: dotted; --trust-ground: var(--tone-red-bg); }
+.explorer .explorer-trust-unknown   { --trust-edge: var(--tone-slate-text);   --trust-edge-style: dashed; --trust-ground: var(--surface-card); }
+.explorer .explorer-trust-noAuthor  { --trust-edge: var(--border-hairline);   --trust-edge-style: solid;  --trust-ground: var(--surface-card); }
+/* The edge is two lines wide, so double, dotted and dashed read as patterns; no author keeps a hairline. */
+.explorer .explorer-trust-own,
+.explorer .explorer-trust-trusted,
+.explorer .explorer-trust-untrusted,
+.explorer .explorer-trust-unknown   { --trust-edge-width: calc(var(--line-2) * 2); }
+.explorer .explorer-trust-noAuthor  { --trust-edge-width: var(--line-1); }
+
+.explorer .explorer-picture-node[data-trust] {
+  border-left: var(--trust-edge-width) var(--trust-edge-style) var(--trust-edge);
+  background: var(--trust-ground);
+}
+.explorer .explorer-trust-tag {
+  color: var(--trust-edge);
+  font-weight: 600;
+}
+.explorer .explorer-trust-noAuthor .explorer-trust-tag {
+  color: var(--text-muted);
+}
+
+/* Fit all: a mark in the default look takes its band's colour and a dash pattern of its own; matched and selected marks
+   keep their own looks. */
+.explorer .explorer-picture-fit-svg g[data-trust] .explorer-picture-fit-default {
+  fill: var(--trust-ground);
+  stroke: var(--trust-edge);
+  stroke-width: var(--line-2);
+}
+.explorer .explorer-picture-fit-svg g[data-trust='trusted'] .explorer-picture-fit-default { stroke-dasharray: 8 2; }
+.explorer .explorer-picture-fit-svg g[data-trust='untrusted'] .explorer-picture-fit-default { stroke-dasharray: 2 2; }
+.explorer .explorer-picture-fit-svg g[data-trust='unknown'] .explorer-picture-fit-default { stroke-dasharray: 5 3; }
+.explorer .explorer-picture-fit-svg g[data-trust='noAuthor'] .explorer-picture-fit-default { stroke: var(--text-muted); stroke-width: var(--line-1); }

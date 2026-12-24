@@ -16,6 +16,7 @@ const { refusal } = require('../../refusal');
 const K = require('./_concepts');
 const N = require('./_nodes');
 const D = require('./_removal');
+const { HAS_ATOMS } = require('./_atoms');
 const FS = require('./_firmwareSafety');
 
 const UNKNOWN_CONCEPT = Object.freeze({ code: 'unknown-concept', status: 404, when: 'A concept that names no concept header (a node labelled ConceptHeader, or ListHeader), and whose deletion no change entry records' });
@@ -90,7 +91,7 @@ module.exports = {
       },
     },
   },
-  refusals: [D.NOT_INSTALLED, UNKNOWN_CONCEPT, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, FIRMWARE_CONCEPT, FS.LOAD_BEARING, NAME_KEYED, D.SHARED_PART, D.NO_SUPERSET, D.TOO_MANY, D.NOT_EMPTY, D.IN_USE, D.CLAIMED, D.STILL_LINKED],
+  refusals: [D.NOT_INSTALLED, UNKNOWN_CONCEPT, N.PERSON_NODE, N.PLACEHOLDER_NODE, N.NOT_OWN_NODE, FIRMWARE_CONCEPT, FS.LOAD_BEARING, NAME_KEYED, D.SHARED_PART, D.NO_SUPERSET, D.TOO_MANY, HAS_ATOMS, D.NOT_EMPTY, D.IN_USE, D.CLAIMED, D.STILL_LINKED],
   guards: [],
   repeatKey: ['concept'],
 

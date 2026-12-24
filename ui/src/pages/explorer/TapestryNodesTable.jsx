@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
-import { isNonWordKind } from '@tapestry/explorerNonWord';
+import { isNonWordKind, opensNothing } from '@tapestry/explorerNonWord';
 import { LABELS, SPEC, kindWords, shownName, nameCaption, labelTags, conceptsCell, labelsTail } from '@tapestry/explorerNodes';
 import { readView, withView } from '@tapestry/explorerTable';
 import { filterTapestryNodes, graphPhrase, inByLabel, missingLabel, tapestryNodesTotal } from '@tapestry/explorerTapestry';
@@ -53,6 +53,7 @@ function nameWords(row, to = null) {
 /**
  * The Nodes table when viewing a single tapestry (`CP9`, `L22`, `X173`–`X176`, `L17`; B29).
  * Shows every held node from `describe-tapestry` plus any unresolved listed entry (`X175`) with no link or Preview.
+ * A value whose key is no UUID has neither too (ADR node-reduction-verdict/0002 Decision 8).
  */
 export default function TapestryNodesTable() {
   const { tapestryData, tapestryName, retryTapestry } = useGraph();
@@ -146,7 +147,7 @@ export default function TapestryNodesTable() {
         width: '26%',
         cell: (row) => {
           if (row._missing) return <span>{missingLabel(row, WORDS)}</span>;
-          return row.kind === 'word' || isNonWordKind(row.kind)
+          return (row.kind === 'word' || isNonWordKind(row.kind)) && !opensNothing(row)
             ? nameWords(row, link({ node: row.tapestryKey }, { route: false, name: row.name || row.workedOutName }))
             : nameWords(row);
         },
@@ -240,7 +241,7 @@ export default function TapestryNodesTable() {
           address={location.key}
           totalTail={labelsTail(view.labels || [], WORDS)}
           totalOverride={totalOverride}
-          canPreview={(row) => !row._missing}
+          canPreview={(row) => !row._missing && !opensNothing(row)}
           selectedKey={selectedPreviewKey}
           previewKey={(row) => `node:${row.tapestryKey}`}
           onPreview={(row) => openPreview({

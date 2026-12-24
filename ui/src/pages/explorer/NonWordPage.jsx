@@ -9,6 +9,7 @@ import {
   nonWordMeta,
   previewTagValue,
   relationshipQuery,
+  valueText,
   whoLabel,
 } from '@tapestry/explorerNonWord';
 import FailurePanel from './FailurePanel';
@@ -21,7 +22,9 @@ import { useTrailLinks } from './useTrail';
 /**
  * A node that is not a word (tag node, change entry, person node, placeholder):
  * head, Overview field cards, and Relationships tab (tapestry-explorer-nodes #2; ADR tapestry-explorer-nodes/0002;
- * design guide P10, B20).
+ * design guide P10, B20). An Atom, and a tapestry value whose key is a UUID, have the head and, from WordRelationships.jsx,
+ * every relationship; the graph holds nothing else for them (story node-reduction-verdict #2; ADR
+ * node-reduction-verdict/0002 Decision 8).
  */
 
 const LOOKUP = '/api/tapestry/graph/lookup-nodes';
@@ -33,8 +36,9 @@ const countText = (n) => Number(n || 0).toLocaleString('en-US');
 
 /**
  * A non-word node's head as its page and its Advanced both draw it (ADR tapestry-explorer-nodes/0004 Decision 3):
- * { meta, kind, title, caption }. The title is its own name, else its worked-out name, else X84; the caption X84 stands
- * under a title that is no name of its own, but for a node outside every concept with no worked-out name.
+ * { meta, kind, title, caption }. The title is its own name, else its worked-out name, a tapestry value's its value, else
+ * X84; the caption X84 stands under a worked-out name, and under the title X84 but for a node outside every concept and an
+ * Atom.
  */
 export function nonWordHeadOf(data) {
   const meta = nonWordMeta(data, WORDS);
@@ -43,8 +47,8 @@ export function nonWordHeadOf(data) {
   return {
     meta,
     kind: WORDS[meta.kindId],
-    title: ownName || worked || WORDS.X84,
-    caption: !ownName && !!(worked || data.kind !== 'outside'),
+    title: ownName || worked || valueText({ ...data.node, kind: data.kind }) || WORDS.X84,
+    caption: !ownName && !!(worked || !['outside', 'atom', 'tapestry-value'].includes(data.kind)),
   };
 }
 

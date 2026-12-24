@@ -115,3 +115,42 @@ Implementation, 2026-12-21. Judgment calls the ADR and its Amendment 1 leave ope
 - ADR: `engineering-team/decisions/node-reduction-verdict/0001-can-this-word-be-reduced.md`
 - Test plan: `engineering-team/stories/node-reduction-verdict/1-can-this-word-be-reduced.test-plan.md`
 - Review: `engineering-team/reviews/node-reduction-verdict/1-can-this-word-be-reduced.md`
+
+## Evidence
+
+**On staging (2026-12-22, UTC).** At the owner's "Ship to staging", then "Merge if green", the story merged into staging at 06:03:09 UTC as `cbfda2bae` (TapestryProtocol/tapestry#582).
+- **Before the merge:**
+  - `staging` was merged in twice (`6d3ce76c9`, then `0adf71382` after TapestryProtocol/tapestry#574 landed). Each merge had one conflict, in the words guide's index of ids; every row was kept, and no word id is used twice.
+  - On `0adf71382`, 721 of 724 related suites passed on this Mac, and `test/operations.test.js`'s own 51 tests. The three that failed are not from this change: `failure-answers-walk` (1 test) and `router-stream-limit-on-connect` (3) fail the same way on staging's code there, and CF6 is ledger row `2026-12-22-cf6-refusal-lost-to-reset`.
+  - CI passed on `0adf71382`: the six `stack-free-part` jobs and `stack-free`.
+  - TapestryProtocol/tapestry#577 landed on staging after that run. The 79 suites that touch either change passed on the merged tree, `52b202b3b`, which is the tree the merge made.
+  - The page was looked at in Light on this Mac, wide and at the phone preset, from a local build of `6d3ce76c9` with answers saved from david.tapestry.ninja.
+  - Staging's safe-to-merge check answered safe.
+- **The deploy:** run 50986537345 succeeded in 1 minute 42 seconds.
+- **The smoke test:** passed.
+  - Staging was stable after four polls, and Neo4j answered after nine more.
+  - Every page and public API answered 200, `/explorer` among them, apart from `get-user-data`'s expected 504. Search found hits.
+  - Staging serves `index-D5bRvAmh.js` (before: `index-D1DLq-A8.js`). It holds the new words and no longer X279's placeholder sentence.
+  - The served API docs list the same 73 graph operations and describe `reducible`; a signed-out call answers "Sign in as the owner or an admin".
+- **In a Chrome session signed in on staging as the owner:** (Dark, 1120 px wide)
+  - "Rover" (`e1828fb7-f31e-4a88-aa04-baaf1af2019c`), the one element of *dog*: "This node can't be reduced yet. 7 of 17 checks don't pass." Its six fields have no property node; *dog*'s property tree holds no property nodes, and three fields differ. The six "Show details" folds open, and "Check again" ran the checks again. Before the deploy the same page had no answer, and its property tree rows read "Not checked yet".
+  - "JSON schema for the concept of dogs" (`a09bb14f-fc34-422b-8a0b-1b24940ff642`): 9 of 23, with "It is the JSON Schema of dog."
+  - "wot.grapevine.network" (`1d9b5b14-b5ad-4326-b29f-91deac223f41`): *nostr relay*'s property tree and JSON Schema match, with the same three fields; 3 of 17 don't pass, all because of *word*.
+  - One element of each of 25 concepts was read: each got an answer within 0.3 s, and each answer's counts equal its rows.
+  - The two other Advanced tabs still render, and the console showed no errors.
+
+**On production (2026-12-22, UTC).** At the owner's "Promote to production." and then "Yes." to the full list, the story reached main at 06:33:49 UTC as `897c2db40`, through TapestryProtocol/tapestry#583. The Health Audit session had opened that PR from `staging` with four pull requests; by then it held six.
+- **The bundle:** #572, #574, #577, #579, #581 and #582.
+- **The merge:** the PR's checks had passed on `cbfda2bae`, the commit verified on staging, and it merged at that commit. `main`'s tree is staging's, `52b202b3b`. Production's safe-to-merge check answered safe.
+- **The deploy:** run 50991444289 succeeded in 1 minute 50 seconds.
+- **The smoke test passed, signed out:**
+  - Production was stable after four polls, and Neo4j answered after ten more.
+  - The same pages and public APIs answered 200 as on staging, apart from `get-user-data`'s expected 504. Search found hits.
+  - Production serves `index-D5bRvAmh.js` (before: `index-vNDoXo5r.js`), the bundle verified on staging. It holds the new words and no longer X279's placeholder sentence.
+  - The served API docs describe `reducible`; a signed-out call answers "Sign in as the owner or an admin".
+- **In a Chrome session signed in on production as the owner,** at about 14:12 UTC: (Dark, 1288 px wide)
+  - "Rover" (`40f952d9-224a-4794-ba0a-48fc4ae23ab6`): "This node can't be reduced yet. 3 of 11 checks don't pass." It has fewer rows than staging's Rover because production's *dog* sits outside *word*, so *dog*'s is its only JSON Schema. Its four fields have no property node, that JSON Schema fails one of its own three, and three fields are only in the JSON Schema. The three "Show details" folds open, and "Check again" ran the checks again.
+  - "JSON schema for the concept of dogs" (`62340231-1ab6-4766-bf24-b37be410461c`): 9 of 23, with "It is the JSON Schema of dog.", as on staging.
+  - One element of each of 23 concepts was read: each got an answer, the slowest in 1.4 s, and each answer's counts equal its rows.
+  - The two other Advanced tabs still render. "Neo4j properties" was still reading after 2 s the first time, and drew within 0.6 s the second.
+  - The Health Audit tab (#574) opens with its four sub-tabs, and Concepts, Nodes and Picture still load. The console showed no errors.

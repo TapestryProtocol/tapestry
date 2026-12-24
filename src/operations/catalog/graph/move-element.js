@@ -90,6 +90,7 @@ const say = {
   /** made-elsewhere for the node: what looks after that kind of node's place. */
   madeElsewhere(facts, { slug, operation, what }) {
     const label = named(facts);
+    if (slug === 'atom') return `${label} is ${what}, made by ${operation}: it isn't moved between sets here. Nothing changed.`;
     if (slug === 'set') return `${label} is ${what}: where a set sits in a class thread, the sets and supersets it is directly under, is graph link-set's and unlink-set's, so it isn't moved here. Nothing changed.`;
     if (slug === 'superset') return `${label} is ${what}, which graph update-concept changes with its concept; graph link-set and unlink-set put it under a parent or take it out from under one. It isn't moved here. Nothing changed.`;
     if (slug === 'graph-rule') return `${label} is ${what}, made from the rulebook, docs/GRAPH_RULES.md, and each rule's code by node src/firmware/graph-rules.js, and installed by firmware: its memberships are firmware's, never changed in the graph. Nothing changed.`;
@@ -234,7 +235,12 @@ module.exports = {
     const all = [...new Set([...before, ...fromConcepts, ...toConcepts])];
     const headerOf = new Map((all.length ? await K.headersByKey(read, all) : []).map((h) => [h.key, h]));
     const header = (c) => headerOf.get(c) || { key: c, uuid: null, name: null, oKey: null };
-    const reserved = (c) => X.RESERVED_KEYS.includes(header(c).oKey);
+    const reserved = (c) => X.uncounted(header(c));
+    // Nothing goes into or out of atom and tapestry value by hand (ADR node-reduction-verdict/0002 Decision 5).
+    for (const [input, list] of [['from', fromConcepts], ['to', toConcepts]]) {
+      const two = list.map(header).find((h) => K.holdsNoWords(h.uuid));
+      if (two) throw refusal(M.MADE_ELSEWHERE_REMOVE.code, M.say.madeElsewhereFromConcept(two, X.madeElsewhere(two.uuid)), { input });
+    }
     const counted = (list) => list.filter((c) => !reserved(c)).sort();
     const fromIn = counted(fromConcepts);
     const toIn = counted(toConcepts);

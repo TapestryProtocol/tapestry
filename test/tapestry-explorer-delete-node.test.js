@@ -1185,6 +1185,30 @@ test('DN7: blocked: the control shows, and the card is a failure panel with CH50
   });
 });
 
+// Story node-reduction-verdict #2 (ADR node-reduction-verdict/0002 Decisions 5 and 9): a node with Atoms can't be deleted.
+const CH369 = "{name} has Atoms. A node with Atoms can't be deleted yet.";
+test('DN14 [node-reduction-verdict #2, AC9]: a word with Atoms: the card is a failure panel with CH50 and CH369, from a blocked dry run, and from a delete refused has-atoms meanwhile; no delete button, no "Try again", and the word stays', async () => {
+  const wrong = [];
+  const title = fill(W().CH50[0], { name: 'Rover' });
+  const says = fill(CH369, { name: 'Rover' });
+  const reasons = [{ code: 'has-atoms', kind: 'atoms', count: 1, nodes: [nodeOf('tk-rover', 'Rover')], message: SECRET, clearedByWithLinks: false }];
+  const dry = ok({ outcome: 'blocked', node: nodeOf('tk-rover', 'Rover'), concepts: CONCEPTS_WERE, relationships: [], tags: 0, letterRemains: false, cacheRemains: false, deletion: null, reasons, note: SECRET, change: null });
+  for (const [what, answers, press1] of [['the dry run', { dry }, false], ['the delete', { delete: refused(409, 'has-atoms', { node: { tapestryKey: 'tk-rover', name: 'Rover', author: null } }) }, true]]) {
+    await withPage({ answers }, async (p) => {
+      if (!controlOf(p.env.tree)) { wrong.push(`${what}: the control shows`); return; }
+      await openCard(p, 'Rover', 'DN14');
+      if (press1) await confirm(p, 'Rover', 'DN14');
+      const panel = panelOf(p.env.tree);
+      if (!panel || panel.title !== title || !panel.words.includes(says)) wrong.push(`${what}: a panel titled "${title}" reading "${says}"; got ${show(panel && panel.words)}`);
+      if (panel && [W().CH54, fill(W().CH50[1], { name: 'Rover' })].some((x) => panel.words.includes(x))) wrong.push(`${what}: neither CH54 nor CH50's "says how to clear that block", since nothing clears this one yet`);
+      if (buttonsIn(p.env.tree).some((b) => [fill(W().CH59, { name: 'Rover' }), W().X33[0]].includes(nameOf(b)))) wrong.push(`${what}: no delete button and no "Try again"`);
+      if (secretShown(p.env.tree)) wrong.push(`${what}: none of the operation's words`);
+      if (p.router.location().pathname !== nodePath('tk-rover') || deletes(p).length !== (press1 ? 1 : 0)) wrong.push(`${what}: the page stays, and nothing more is sent`);
+    });
+  }
+  assert(wrong.length === 0, `DN14 (ADR node-reduction-verdict/0002 Decisions 5 and 9): ${wrong.join('; ')}`);
+});
+
 test('DN13: blocked by one node: the one CH137 row is its form for one node, with that node\'s name', async () => {
   await withPage({ answers: { dry: BLOCKED_BY_ONE } }, async (p) => {
     const wrong = [];

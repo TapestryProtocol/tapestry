@@ -260,7 +260,7 @@ module.exports = {
     // any other call is refused firmware-node too, before its concept or its JSON is read, by what the installed-firmware
     // list records (ADR 0119 Decision 3, as amended after story 110).
     if (!opened && K.firmwareSetLinkOf(facts.uuid)) throw theirs(facts, null, { whole: true });
-    const judged = conceptKeys.filter((c) => byKey.has(c) && !X.RESERVED_KEYS.includes(byKey.get(c).oKey));
+    const judged = conceptKeys.filter((c) => byKey.has(c) && !X.uncounted(byKey.get(c)));
     if (!judged.length) {
       throw refusal(NOT_AN_ELEMENT.code, `${labelOf(facts)} is an element of no concept${conceptKeys.length ? ' but word' : ''}: no other concept's class thread reaches it, so it has no section to change and no schema to check one against (design D9). graph add-to-concept makes a node an element of a concept. Nothing changed.`, { input: 'node' });
     }
@@ -278,6 +278,7 @@ module.exports = {
       const h = byKey.get(inputs.concept) || (await K.headersByKey(read, [inputs.concept]))[0] || null;
       const oKey = h && h.oKey ? h.oKey : c.oKey;
       if (X.RESERVED_KEYS.includes(oKey)) throw refusal(X.RESERVED_KEY.code, X.say.reservedKey(c, oKey), { input: 'concept' });
+      if (K.holdsNoWords(c.uuid)) throw refusal(MADE_ELSEWHERE.code, X.say.madeElsewhere(c, X.madeElsewhere(c.uuid)), { input: 'concept' });
       if (!judged.includes(inputs.concept)) {
         throw refusal(NOT_ITS_CONCEPT.code, `${labelOf(facts)} isn't an element of ${X.conceptLabel(c)}, so it has no section of that concept's to change. It is an element of ${judged.map((j) => conceptOf(byKey.get(j))).join('; ')}. graph add-to-concept makes a node an element of another concept. Nothing changed.`, { input: 'concept' });
       }

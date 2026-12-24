@@ -32,7 +32,8 @@ const rho = require('./_rho');
 
 /**
  * The types the software writes and firmware v1.0.0 doesn't declare, and what writes each (ADR 0058 Context 4). The
- * firmware written for the new rules declares all eleven.
+ * firmware written for the new rules declares the first eleven; the last three are declared in the graph (ADR
+ * node-reduction-verdict/0002).
  */
 const SOFTWARE_MADE = Object.freeze({
   INHERITS_FROM: 'import nostr, from a b tag',
@@ -46,6 +47,9 @@ const SOFTWARE_MADE = Object.freeze({
   SPECIFIC_INSTANCE: "each customer's cards",
   WOT_METRICS_CARDS: "each customer's cards",
   SERVES: "the second brain's goals",
+  IS_ATOMIZED_INTO: 'graph create-atoms',
+  IS_AN_ATOM_OF: 'graph create-atoms',
+  HAS_TAPESTRY_VALUE: 'graph create-atoms',
 });
 
 const wholeGraph = (scope) => !!scope && scope.kind === 'graph';

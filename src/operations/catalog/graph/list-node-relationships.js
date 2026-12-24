@@ -21,7 +21,8 @@ const graph = require('../../graph');
 const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const { KEY_PATTERN, TYPE_PATTERN, keyInput } = require('./_nodes');
-const { asCount, conceptsOf, types } = require('./_walk');
+const { asCount, conceptsOf, isReachedWord, types } = require('./_walk');
+const { openKind } = require('./_nodeRows');
 const { firmwareUuid } = require('./_concepts');
 const { PLACEHOLDER } = require('../../brain-rules/r1');
 const { WORDS } = require('../../../lib/explorerWords');
@@ -70,6 +71,7 @@ function workedOf(params) {
        WHEN isTag AND owner IS NOT NULL THEN CASE WHEN n.type = 'json' THEN ${json} WHEN ${isText('n.type')} THEN ${tag} END
        WHEN isPerson AND valueType(n.pubkey) STARTS WITH 'STRING' THEN CASE WHEN size(n.pubkey) >= 8 THEN ${person} END
        WHEN isPlaceholder AND named IS NOT NULL THEN ${placeholder}
+       WHEN NOT isTag AND NOT isPerson AND NOT isPlaceholder AND n:TapestryValue THEN n.tapestryKey
      END`;
 }
 
@@ -145,6 +147,7 @@ function wiringStatement(W) {
 async function classifyNeighbors(read, rows, T) {
   const byKey = new Map();
   const candidates = [];
+  const labelsOf = new Map();
   for (const r of rows) {
     const key = r.tapestryKey;
     if (byKey.has(key)) continue;
@@ -153,14 +156,14 @@ async function classifyNeighbors(read, rows, T) {
     else if (labels.includes('NostrUser')) byKey.set(key, { kind: 'person-node', isWord: false });
     else if (r.isPlaceholder) byKey.set(key, { kind: 'placeholder', isWord: false });
     else candidates.push(key);
+    labelsOf.set(key, labels);
   }
   if (!candidates.length) return byKey;
 
   const reached = await conceptsOf(read, candidates, T);
   const wordKeys = [];
   for (const key of candidates) {
-    const concepts = reached.get(key);
-    if (!concepts || concepts.length === 0) byKey.set(key, { kind: 'outside', isWord: false });
+    if (!isReachedWord(reached, key)) byKey.set(key, { kind: openKind(false, labelsOf.get(key)), isWord: false });
     else wordKeys.push(key);
   }
   if (!wordKeys.length) return byKey;
@@ -205,7 +208,7 @@ async function classifyNeighbors(read, rows, T) {
 const KINDS = [
   'concept-header', 'superset', 'json-schema', 'primary-property', 'set-of-properties',
   'property-tree-graph', 'concept-graph', 'core-nodes-graph', 'set', 'property', 'tapestry', 'word',
-  'placeholder', 'person-node', 'outside', 'tag-node',
+  'placeholder', 'person-node', 'atom', 'tapestry-value', 'outside', 'tag-node',
 ];
 
 const NEIGHBOR = {
@@ -250,7 +253,7 @@ module.exports = {
   summary: "A node's incoming and outgoing relationships apart from HAS_TAG and AUTHORS, paged per direction with neighbor classification",
   description: [
     'Reads outgoing and incoming relationships for one node (`node`, its tapestryKey) from a point of view (`pov`), excluding `HAS_TAG` and `AUTHORS` edges from the tables while counting distinct `HAS_TAG` tag nodes (`tagCount`) and incoming `AUTHORS` presence (`hasAuthor`). Self-loops appear once under `out` only.',
-    'Returns combined type totals (`types`) and independently server-paged `out` and `in` buckets ordered deterministically by relationship type, shown name (own name, worked-out `W7` name, unnamed), `tapestryKey`, and `elementId`. Only the neighbors on the returned pages (at most `2 * limit`) are classified into one of sixteen Explorer `kind` values with `isWord`.',
+    'Returns combined type totals (`types`) and independently server-paged `out` and `in` buckets ordered deterministically by relationship type, shown name (own name, worked-out `W7` name or, for a value node, its `tapestryKey`, which is the value, unnamed), `tapestryKey`, and `elementId`. Only the neighbors on the returned pages (at most `2 * limit`) are classified, each with `isWord` and its `kind` in the Explorer: for a word, the part of a concept it is, tapestry or word; for any other node placeholder, person-node, `atom`, `tapestry-value`, outside or tag-node.',
   ].join('\n\n'),
   inputs: {
     node: keyInput("The node's tapestryKey: list incoming and outgoing relationships apart from HAS_TAG and AUTHORS"),
