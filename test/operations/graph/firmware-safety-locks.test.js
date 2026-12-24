@@ -1783,6 +1783,29 @@ test('L13d: ADR 0005 Decision 3 order: add-to-concept and remove-from-concept an
   }
 });
 
+test('L13e: ADR 0005 Decision 3 order: on the untouched seeded graph, remove-from-concept on the installed-firmware record in graph answers last-concept before firmware-record / firmware-membership', async () => {
+  const { state: base } = await seeded();
+  const st = copy(base);
+  const rec = nodeAt(st, `39999:${TA}:installed-firmware`);
+  const graphH = nodeAt(st, `39998:${TA}:graph`);
+  const graphSup = nodeAt(st, `39999:${TA}:graph-superset`);
+  assert(rec && graphH && graphSup, 'setup: seeded graph holds record, graph, and graph superset');
+  const before = graphOf(st);
+
+  for (const mode of ['on', 'off']) {
+    const a = runOps(st, [
+      post('rm-set', 'remove-from-concept', { node: rec.props.tapestryKey, concept: graphH.props.tapestryKey, set: graphSup.props.tapestryKey, dryRun: true }, 'owner'),
+      post('rm-noset', 'remove-from-concept', { node: rec.props.tapestryKey, concept: graphH.props.tapestryKey, dryRun: true }, 'owner'),
+    ], { mode, label: `firmware-safety-record-graph-order-${mode}-` });
+    for (const id of ['rm-set', 'rm-noset']) {
+      const res = a.req(id);
+      assert(res.status === 409 && res.body && res.body.code === 'last-concept',
+        `L13e (${mode}/${id}): remove-from-concept on record in graph answers last-concept first; got ${res.status} ${show(res.body).slice(0, 300)}`);
+    }
+    assert(graphOf(a.state()) === before, `L13e (${mode}): refusals change nothing`);
+  }
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
 module.exports = { run };

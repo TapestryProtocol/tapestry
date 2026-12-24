@@ -5,6 +5,12 @@
  *
  *   healthOf(read, key, own) → { concept, answer, coreNodes, orphans, propertyTree } for the concept header keyed `key`,
  *     which the caller has checked is one. `own` is the instance's own keys, for each node's `own`.
+ *   judgeSchemas({ concept, nodes, forest, storedOf }) → for each of the concept's JSON Schema nodes `nodes`, in order,
+ *     { tapestryKey, name, tapestryJson, usable, propertyTree, propertyTreeMatch, fields }: the four rows, and _reduction.js's
+ *     fieldCounts. `concept` is { tapestryKey, name, key }; `forest` and `storedOf` are forestOf's and storeReader's, of as
+ *     many concepts as the caller likes. It reads no graph. graph check-json-schemas judges with it too, so the two reads
+ *     can't disagree (ADR graph-health-audit/0001 Decision 2)
+ *   storeReader() → storedOf(key), _word.js's storedJsonOf with each key read once
  *
  * The roles, the walks and the test of what a concept reaches are the Explorer's own (_conceptParts.js, _walk.js), and
  * the property tree's rows are the Node reduction tab's (_reduction.js), so this read can't disagree with those pages.
@@ -22,7 +28,7 @@ const { readSchema, schemaOf, isWordHeader } = require('./_schemas');
 const { schemaProblem, treeOf } = require('./_properties');
 const { readJson } = require('./_fields');
 const { validatorFor } = require('./_check');
-const { treeRows, forestOf, treeRow, matchRow, rollUp } = require('./_reduction');
+const { treeRows, forestOf, treeRow, matchRow, fieldCounts, rollUp } = require('./_reduction');
 
 /** How many nodes one statement of the orphan test takes, and how many orphans the answer lists (Decision 2). */
 const BATCH = 500;
@@ -127,36 +133,49 @@ async function changeRefused(read, { key, oKey, uuid }, nodes, primaries) {
   return problem.code === 'not-wrapped' ? 'not-wrapped' : 'unreadable-schema';
 }
 
-async function propertyTreeOf(read, concept, header) {
-  const { tapestryKey: key } = concept;
+/** _word.js's storedJsonOf, each key read once. */
+function storeReader() {
   const held = new Map();
-  const storedOf = (k) => { if (!held.has(k)) held.set(k, storedJsonOf(k)); return held.get(k); };
-  const forest = forestOf(await treeRows(read, key), storedOf);
-  const nodes = (await schemaNodesOf(read, [key])).sort(nameOrder);
+  return (key) => { if (!held.has(key)) held.set(key, storedJsonOf(key)); return held.get(key); };
+}
 
-  const schemas = nodes.map((s) => {
+function judgeSchemas({ concept, nodes, forest, storedOf }) {
+  const primaries = forest.primariesOf(concept.tapestryKey);
+  return nodes.map((s) => {
     const stored = storedOf(s.tapestryKey);
+    const jsonSchema = stored.json && stored.json.jsonSchema;
     const tapestryJson = stored.json ? PASSES : { outcome: 'fails', cause: stored.missing ? 'missing' : 'unreadable' };
-    const usable = usableOf(stored, `${concept.name ? `"${concept.name}"` : key}'s JSON schema node (${s.tapestryKey})`);
-    const joined = forest.primariesOf(key).filter((p) => p.joined.has(s.tapestryKey));
+    const usable = usableOf(stored, `${concept.name ? `"${concept.name}"` : concept.tapestryKey}'s JSON schema node (${s.tapestryKey})`);
+    const joined = primaries.filter((p) => p.joined.has(s.tapestryKey));
     const propertyTree = treeRow(joined);
     const blockedBy = Object.entries({ tapestryJson, usable, propertyTree }).find(([, row]) => row.outcome !== 'passes');
-    const propertyTreeMatch = matchRow({
-      blockedBy: blockedBy ? blockedBy[0] : null,
-      jsonSchema: stored.json && stored.json.jsonSchema,
-      key: concept.key,
-      tree: () => forest.fieldsUnder(joined.map((p) => p.id)),
-    });
-    const jsonTag = usable.outcome === 'passes' ? jsonTagOf(s.json, stored.json.jsonSchema) : null;
-    return { tapestryKey: s.tapestryKey, name: s.name, tapestryJson, usable, propertyTree, propertyTreeMatch, jsonTag };
+    let fieldsHeld = null;
+    const tree = () => { fieldsHeld = fieldsHeld || forest.fieldsUnder(joined.map((p) => p.id)); return fieldsHeld; };
+    const propertyTreeMatch = matchRow({ blockedBy: blockedBy ? blockedBy[0] : null, jsonSchema, key: concept.key, tree });
+    const fields = usable.outcome === 'passes' ? fieldCounts({ jsonSchema, key: concept.key, tree }) : null;
+    return { tapestryKey: s.tapestryKey, name: s.name, tapestryJson, usable, propertyTree, propertyTreeMatch, fields };
+  });
+}
+
+async function propertyTreeOf(read, concept, header) {
+  const { tapestryKey: key } = concept;
+  const storedOf = storeReader();
+  const forest = forestOf(await treeRows(read, key), storedOf);
+  const nodes = (await schemaNodesOf(read, [key])).sort(nameOrder);
+  const schemas = judgeSchemas({ concept, nodes, forest, storedOf }).map(({ fields, ...rows }, i) => {
+    void fields;
+    return { ...rows, jsonTag: rows.usable.outcome === 'passes' ? jsonTagOf(nodes[i].json, storedOf(rows.tapestryKey).json.jsonSchema) : null };
   });
 
   if (!schemas.length) return { outcome: 'unchecked', cause: 'no-schema-node', changeRefused: null, schemas };
   // A match that an earlier row stops could not be checked, so these two rows speak for all four.
   const outcomes = schemas.flatMap((e) => [e.propertyTree.outcome, e.propertyTreeMatch.outcome]);
-  const outcome = outcomes.includes('fails') ? 'fails' : outcomes.includes('unchecked') ? 'unchecked' : 'passes';
+  // A concept has one JSON Schema (BIBLE §10 rule 11), so more than one is a fault, whatever each says.
+  const several = schemas.length > 1;
+  const outcome = several || outcomes.includes('fails') ? 'fails' : outcomes.includes('unchecked') ? 'unchecked' : 'passes';
   const mendable = concept.byAssistant && schemas.some((e) => e.propertyTreeMatch.cause === 'differs');
-  return { outcome, cause: outcome === 'passes' ? null : 'schemas', changeRefused: mendable ? await changeRefused(read, header, nodes, forest.primariesOf(key)) : null, schemas };
+  const cause = several ? 'several-schemas' : outcome === 'passes' ? null : 'schemas';
+  return { outcome, cause, changeRefused: mendable ? await changeRefused(read, header, nodes, forest.primariesOf(key)) : null, schemas };
 }
 
 // ── the concept ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -173,4 +192,4 @@ async function healthOf(read, key, own) {
   return { concept, answer: rollUp([coreNodes, orphans, propertyTree]), coreNodes, orphans, propertyTree };
 }
 
-module.exports = { healthOf };
+module.exports = { healthOf, judgeSchemas, storeReader };

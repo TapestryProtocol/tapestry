@@ -16,7 +16,8 @@
  *   refuseLockedWrite(res, namedAddress, ev, opts) writes 409 if named or landing address locked
  *   refuseLockedAddresses(res, addresses, opts)    writes 409 if any target address is locked
  *   refuseLockedLink(res, from, to, relType, opts) writes 409 if the link is locked
- *   refuseInstalledRecordWrite(res, named, ev, o)  installed-firmware record lock only (sharing exception)
+ *   refuseInstalledRecordWrite(res, named, ev, o)  installed-firmware record lock only
+ *   refuseSharingWrite(res, named, ev, o)          record lock always; non-header nodes follow safety switch
  *   refuseNeo4jWrite(req, res)                     writes 409 for raw Cypher writes while firmware safety is on
  */
 
@@ -174,6 +175,36 @@ async function refuseInstalledRecordWrite(res, namedAddress, event = null, opts 
 }
 
 /**
+ * Sharing-route lock: core concept headers (kind `KERNEL.headerKind`) stay an exception to the
+ * firmware safety switch because sharing only adds or updates a pointer tag. The installed-firmware
+ * record stays refused with safety on or off, and any non-header address (elements, schemas, sets)
+ * follows `routeNodeLockRefusal`. Loads the reader only when an address is the record or non-header.
+ */
+async function refuseSharingWrite(res, namedAddress, event = null, opts = {}) {
+  const { req = null, pubkey = null, ...rest } = opts || {};
+  if (isInstallRequest(req)) return false;
+  const { installedRecordRefusal, routeNodeLockRefusal } = require('../operations/catalog/graph/_firmwareSafety');
+  const addresses = [];
+  if (typeof namedAddress === 'string' && namedAddress) addresses.push(namedAddress);
+  const landing = event ? eventLandingAddress(event, pubkey) : null;
+  if (landing && !addresses.includes(landing)) addresses.push(landing);
+  const recAddr = reader.listAddress();
+  const headerPrefix = `${reader.KERNEL.headerKind}:`;
+  const needsCheck = addresses.some((addr) => addr === recAddr || !addr.startsWith(headerPrefix));
+  if (!needsCheck) return false;
+  await firmware.load();
+  for (const addr of addresses) {
+    const err = addr === recAddr
+      ? installedRecordRefusal(addr, { onCode: 'firmware-node', input: null })
+      : (!addr.startsWith(headerPrefix) ? routeNodeLockRefusal(addr, rest) : null);
+    if (err) {
+      return sendLockRefusal(res, err);
+    }
+  }
+  return false;
+}
+
+/**
  * Write lock for POST /api/neo4j/query: raw Cypher writes cannot be inspected node by node,
  * so while firmware safety is on, only calls carrying the server's internal firmware install mark
  * may run write Cypher. Reads stay unchanged.
@@ -203,5 +234,6 @@ module.exports = {
   refuseLockedLink,
   refuseLockedMembership,
   refuseInstalledRecordWrite,
+  refuseSharingWrite,
   refuseNeo4jWrite,
 };

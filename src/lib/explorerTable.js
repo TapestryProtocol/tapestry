@@ -17,6 +17,11 @@
  * view gains `labels`, the address's `label` values in that list, once each, in its order. A spec without `labels`
  * reads and writes its view as before.
  *
+ * The table of JSON Schemas (ADR graph-health-audit/0001 Decision 5 and Amendment 1) adds three. `sizes`, the rows a page
+ * may hold, gives the view a `size`. `which`, { values, keeps(row, value) }, is a second filter beside the choice and gives
+ * the view a `which`, the first of its values keeping every row. `keeps(row, choice)` lets a row fit more than one choice.
+ * A spec with none of them reads, writes and arranges its view as before.
+ *
  * Pure CJS, zero requires. Imported by the browser through the `@tapestry/explorerTable` alias in ui/vite.config.js.
  */
 
@@ -44,7 +49,7 @@ function readTypes(params) {
 
 // The view an address names. A part it cannot read opens at its default: no filter, the first choice, the first sort,
 // A to Z, page 1, the opening types, and no label. `params` is a URLSearchParams; `spec` is
-// { choices, sorts, typeOf?, labels? }.
+// { choices, sorts, typeOf?, labels?, which?, sizes? }.
 function readView(params, spec) {
   const get = (k) => {
     const v = params.get(k);
@@ -60,6 +65,8 @@ function readView(params, spec) {
     dir: get('dir') === 'desc' ? 'desc' : 'asc',
     page: PAGE.test(page) ? Number(page) : 1,
   };
+  if (spec.which) view.which = spec.which.values.includes(get('which')) ? get('which') : spec.which.values[0];
+  if (spec.sizes) view.size = spec.sizes.find((n) => String(n) === get('size')) || spec.sizes[0];
   if (spec.typeOf) view.types = readTypes(params);
   if (Array.isArray(spec.labels)) {
     const asked = params.getAll('label');
@@ -68,13 +75,15 @@ function readView(params, spec) {
   return view;
 }
 
-// The address of a view: each part away from its default, in the order filter, choice, type, label, sort, dir, page.
+// The address of a view: each part away from its default, in the order filter, choice, which, type, label, sort, dir,
+// size, page.
 // The chosen types stand as one type parameter each, or one empty type for none chosen, and not at all for the opening
 // set. The pressed labels stand as one label parameter each.
 function viewParams(view, spec) {
   const out = new URLSearchParams();
   if (view.filter) out.set('filter', view.filter);
   if (view.choice !== spec.choices[0]) out.set('choice', view.choice);
+  if (spec.which && view.which !== spec.which.values[0]) out.set('which', view.which);
   if (spec.typeOf && Array.isArray(view.types)) {
     if (view.types.length) for (const t of view.types) out.append('type', t);
     else out.append('type', '');
@@ -82,6 +91,7 @@ function viewParams(view, spec) {
   if (Array.isArray(spec.labels) && Array.isArray(view.labels)) for (const l of view.labels) out.append('label', l);
   if (view.sort !== spec.sorts[0]) out.set('sort', view.sort);
   if (view.dir === 'desc') out.set('dir', 'desc');
+  if (spec.sizes && view.size !== spec.sizes[0]) out.set('size', String(view.size));
   if (view.page > 1) out.set('page', String(view.page));
   return out;
 }
@@ -91,10 +101,20 @@ const VIEW_KEYS = ['filter', 'choice', 'sort', 'dir', 'page'];
 function withView(params, view, spec) {
   const out = new URLSearchParams(params);
   for (const k of VIEW_KEYS) out.delete(k);
+  if (spec.which) out.delete('which');
+  if (spec.sizes) out.delete('size');
   if (spec.typeOf) out.delete('type');
   if (Array.isArray(spec.labels)) out.delete('label');
   for (const [k, v] of viewParams(view, spec)) out.append(k, v);
   return out;
+}
+
+// The rows a page of the view holds.
+const sizeOf = (view) => view.size || PAGE_SIZE;
+
+// How many filters a view of `spec` has on: the filter box, the choice and `which` count one each.
+function filtersOn(view, spec) {
+  return [view.filter !== '', view.choice !== 'all', !!spec.which && view.which !== spec.which.values[0]].filter(Boolean).length;
 }
 
 // Two values of a column: numbers by size; text without case, then as written.
@@ -106,11 +126,12 @@ function compare(kind, a, b) {
 /**
  * The rows a view shows. A row matches the filter when its name, lowercased, holds the filter, lowercased; a row with
  * no name matches only an empty filter. A spec with matches(row, text) decides instead, given the filter lowercased.
- * The choice "all" keeps every row; another keeps the rows whose choice it is. A spec with typeOf keeps the rows of
+ * The choice "all" keeps every row; another keeps the rows whose choice it is, or those spec.keeps(row, choice) says. A spec with typeOf keeps the rows of
  * the chosen types first, view.types or the opening set, and counts its total over them.
  * The sorted column orders the rows, A to Z or Low to high, or the reverse; a row with no value in it comes last either
  * way, and ties keep the order the rows came in, which is name order. The page is clamped to the pages there are.
- * `spec` is { name(row), choice(row), columns: { [sort]: { kind, value(row), waiting } }, typeOf?, opening?, matches? }.
+ * `spec` is { name(row), choice(row), columns: { [sort]: { kind, value(row), waiting } }, typeOf?, opening?, matches?,
+ * keeps?, which? }.
  * Returns { rows, total, matched, page, pages, start, end, waiting }: start and end count from 1, 0 and 0 with no row.
  * A spec with typeOf also gives `whole`, the number of rows given.
  */
@@ -127,7 +148,9 @@ function arrange(rows, view, spec) {
         if (typeof name !== 'string' || !name.toLowerCase().includes(text)) return false;
       }
     }
-    return view.choice === 'all' || spec.choice(row) === view.choice;
+    if (spec.which && view.which !== spec.which.values[0] && !spec.which.keeps(row, view.which)) return false;
+    if (view.choice === 'all') return true;
+    return spec.keeps ? spec.keeps(row, view.choice) : spec.choice(row) === view.choice;
   });
   const column = spec.columns[view.sort];
   const sign = view.dir === 'desc' ? -1 : 1;
@@ -138,10 +161,11 @@ function arrange(rows, view, spec) {
       return sign * compare(column.kind, a.value, b.value) || a.at - b.at;
     })
     .map((x) => x.row);
-  const pages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const size = sizeOf(view);
+  const pages = Math.max(1, Math.ceil(sorted.length / size));
   const page = Math.min(Math.max(1, view.page), pages);
-  const start = sorted.length ? (page - 1) * PAGE_SIZE + 1 : 0;
-  const end = Math.min(page * PAGE_SIZE, sorted.length);
+  const start = sorted.length ? (page - 1) * size + 1 : 0;
+  const end = Math.min(page * size, sorted.length);
   const out = {
     rows: sorted.slice(start ? start - 1 : 0, end),
     total: pool.length,
@@ -198,7 +222,7 @@ function settleTypes(view, rows, spec) {
 
 /**
  * The total line under a table, as the words file's id and its values, or null where none stands (no row, or no row
- * matches). While the sorted column waits on its read: X77. With a filter or a choice: X73 on one page, X74 over more.
+ * matches). While the sorted column waits on its read: X77. With a filter, a choice or `which` (whose first value is `all`): X73 on one page, X74 over more.
  * Otherwise: L20 on one page, X75 on a last page of one row, X72 on any other page. L20's values say n; the page picks
  * its form, and fills X73's {things}.
  */
@@ -206,12 +230,12 @@ function totalLine(arranged, view) {
   const { total, matched, start, end } = arranged;
   if (!total || !matched) return null;
   if (arranged.waiting) return { id: 'X77', values: { a: start, b: end } };
-  if (view.filter || view.choice !== 'all') {
-    return matched <= PAGE_SIZE
+  if (view.filter || view.choice !== 'all' || (view.which && view.which !== 'all')) {
+    return matched <= sizeOf(view)
       ? { id: 'X73', values: { m: matched, n: total } }
       : { id: 'X74', values: { a: start, b: end, m: matched, n: total } };
   }
-  if (total <= PAGE_SIZE) return { id: 'L20', values: { n: total } };
+  if (total <= sizeOf(view)) return { id: 'L20', values: { n: total } };
   if (start === end) return { id: 'X75', values: { n: total } };
   return { id: 'X72', values: { a: start, b: end, n: total } };
 }
@@ -263,5 +287,5 @@ function goToPage(entry, pages) {
 
 module.exports = {
   PAGE_SIZE, FILTER_FROM, GO_TO_FROM, readView, viewParams, withView, arrange, totalLine, heldView, goToPage,
-  openBox, typeInBox, boxFollows, typeCounts, toggleType, settleTypes,
+  sizeOf, filtersOn, openBox, typeInBox, boxFollows, typeCounts, toggleType, settleTypes,
 };

@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { WORDS, fill, parts } from '@tapestry/explorerWords';
 import {
-  PAGE_SIZE, FILTER_FROM, GO_TO_FROM, arrange, totalLine, heldView, goToPage, openBox, typeInBox, boxFollows, typeCounts,
-  toggleType,
+  FILTER_FROM, GO_TO_FROM, arrange, totalLine, heldView, goToPage, openBox, typeInBox, boxFollows, typeCounts,
+  toggleType, sizeOf, filtersOn,
 } from '@tapestry/explorerTable';
 import { Button } from './ds/Button';
 import Parts from './Parts';
@@ -229,7 +229,7 @@ function GoToPage({ pages, onPage }) {
   );
 }
 
-const sameView = (a, b) => a.filter === b.filter && a.choice === b.choice && a.sort === b.sort && a.dir === b.dir && a.page === b.page;
+const sameView = (a, b) => a.filter === b.filter && a.choice === b.choice && a.which === b.which && a.size === b.size && a.sort === b.sort && a.dir === b.dir && a.page === b.page;
 
 /** The total line's words, its figures with a comma for thousands. */
 function totalText(line, noun) {
@@ -239,11 +239,25 @@ function totalText(line, noun) {
   return fill(WORDS[line.id], values);
 }
 
+/** The panel's button, how many filters are on, and "Clear the filters", which stands while a row shows. */
+function PanelBar({ panel, id, open, onOpen, on, onClear, openerRef }) {
+  return (
+    <div className="explorer-filter-row">
+      <button ref={openerRef} type="button" className="explorer-text-control body-small" aria-expanded={open} aria-controls={id} onClick={onOpen}>{panel.toggle[open ? 1 : 0]}</button>
+      {on > 0 && <span className="body-small">{on === 1 ? panel.filtersOn[1] : fill(panel.filtersOn[0], { n: on })}</span>}
+      {onClear && <button type="button" className="explorer-text-control body-small" onClick={onClear}>{panel.clear}</button>}
+    </div>
+  );
+}
+
 export default function ExplorerTable({
   rows, view, onView, spec, columns, choices = null, filterLabel, noun, rowKey, rowName, describe, strip = null, wide = false,
   measure = overflows, address, paged = null, totalTail = '', totalOverride = null, choicesNote = null, holdChoice = false, onShown = null,
-  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowEnd = null, rowAfter = null, tableClass = null,
+  onPreview = null, canPreview = null, selectedKey = null, previewKey = rowKey, rowEnd = null, rowAfter = null, tableClass = null, panel = null,
 }) {
+  const [panelOpen, setPanelOpen] = useState(false);
+  const panelId = useId();
+  const panelOpener = useRef(null);
   const filterId = useId();
   const filterInput = useRef(null);
   const scrollBox = useRef(null);
@@ -293,6 +307,13 @@ export default function ExplorerTable({
     type('');
     if (filterInput.current) filterInput.current.focus();
   };
+  // A panel's "Clear the filters" goes away once pressed, so focus goes to the panel's button.
+  const clearAll = () => {
+    setBox((b) => typeInBox(b, ''));
+    change({ filter: '', choice: 'all', page: 1, ...(spec.which ? { which: spec.which.values[0] } : {}) });
+    if (panelOpener.current) panelOpener.current.focus();
+  };
+  const on = panel ? filtersOn(view, spec) : 0;
   const pressType = (t) => onView(toggleType({ ...view, filter: box.text }, t, rows, spec));
 
   // A page past the end shows the last page, and the address says so. Nothing is written back while the sort waits,
@@ -311,13 +332,33 @@ export default function ExplorerTable({
   }, [screenKeys, onShown]);
 
   // Another page, order, filter, choice or set of chosen types opens at the top of the box.
-  const place = [shown.filter, shown.choice, String(shown.types), shown.sort, shown.dir, arranged.page].join(String.fromCharCode(10));
+  const place = [shown.filter, shown.choice, shown.which, shown.size, String(shown.types), shown.sort, shown.dir, arranged.page].join(String.fromCharCode(10));
   useEffect(() => {
     if (scrollBox.current) scrollBox.current.scrollTop = 0;
   }, [place]);
 
   const prevOff = waits || holdChoice || reading || arranged.page <= 1;
   const nextOff = waits || holdChoice || reading || arranged.page >= arranged.pages;
+
+  const choiceButtons = choices && choices.length > 1 && (
+    <span className="explorer-choices">
+      {choices.map((c) => (
+        <ChoiceButton key={c.key} choice={c} pressed={view.choice === c.key} onPress={() => change({ choice: c.key, page: 1 })} />
+      ))}
+    </span>
+  );
+  const filterBox = (
+    <span className="explorer-filter">
+      <label htmlFor={filterId} className="body-small">{filterLabel}</label>
+      <input
+        id={filterId}
+        ref={filterInput}
+        className="explorer-input body-small"
+        value={box.text}
+        onChange={(e) => type(e.target.value)}
+      />
+    </span>
+  );
 
   return (
     <>
@@ -335,31 +376,36 @@ export default function ExplorerTable({
           <p className="body-small">{WORDS.X114}</p>
         </div>
       )}
-      <div className="explorer-filter-row">
-        {whole >= FILTER_FROM && (
-          <span className="explorer-filter">
-            <label htmlFor={filterId} className="body-small">{filterLabel}</label>
-            <input
-              id={filterId}
-              ref={filterInput}
-              className="explorer-input body-small"
-              value={box.text}
-              onChange={(e) => type(e.target.value)}
-            />
-          </span>
-        )}
-        <span className="explorer-spacer" />
-        {choices && choices.length > 1 && (
-          <>
-            <span className="explorer-choices">
-              {choices.map((c) => (
-                <ChoiceButton key={c.key} choice={c} pressed={view.choice === c.key} onPress={() => change({ choice: c.key, page: 1 })} />
-              ))}
-            </span>
-            {choicesNote}
-          </>
-        )}
-      </div>
+      {panel ? (
+        <>
+          <div className="explorer-filter-row">{choiceButtons}</div>
+          {choicesNote}
+          <PanelBar
+            panel={panel}
+            id={panelId}
+            open={panelOpen}
+            onOpen={() => setPanelOpen(!panelOpen)}
+            on={on}
+            onClear={on > 0 && arranged.matched > 0 ? clearAll : null}
+            openerRef={panelOpener}
+          />
+          <div id={panelId} className="explorer-table-panel" hidden={!panelOpen}>
+            {filterBox}
+            {panel.controls(change)}
+          </div>
+        </>
+      ) : (
+        <div className="explorer-filter-row">
+          {whole >= FILTER_FROM && filterBox}
+          <span className="explorer-spacer" />
+          {choiceButtons && (
+            <>
+              {choiceButtons}
+              {choicesNote}
+            </>
+          )}
+        </div>
+      )}
       {strip}
       {typed && arranged.total === 0 ? (
         <div className="explorer-nothing">
@@ -370,6 +416,15 @@ export default function ExplorerTable({
           <div className="explorer-foot">
             <p className="body-small explorer-total">{totalText(line, noun)}</p>
           </div>
+        ) : panel ? (
+          on > 0 && (
+            <div className="explorer-nothing">
+              <p className="body-small">{panel.nothing}</p>
+              <span>
+                <Button variant="secondary" onClick={clearAll}>{panel.clear}</Button>
+              </span>
+            </div>
+          )
         ) : shownFilter ? (
           <div className="explorer-nothing">
             <p className="body-small">{spec.matches ? fill(WORDS.X81, { text: shownFilter }) : fill(WORDS.X80, { thing: noun.thing, text: shownFilter })}</p>
@@ -430,7 +485,7 @@ export default function ExplorerTable({
           </div>
           <div className="explorer-foot">
             <p className="body-small explorer-total">{totalOverride || (line ? `${totalText(line, noun)}${line.id === 'X77' ? '' : totalTail}` : null)}</p>
-            {whole > PAGE_SIZE && (
+            {whole > sizeOf(view) && (
               <span className="explorer-pager">
                 <button
                   type="button"
