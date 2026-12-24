@@ -40,8 +40,9 @@ function verdictOf({ outcome, notPassing: n, total: m }, WORDS) {
   return { mark: outcome, line: n === 1 ? lineOf(WORDS.HA12[2], { m }) : lineOf(WORDS.HA12[1], { n, m }) };
 }
 
-function coreEntry({ outcome, missing }, WORDS) {
-  if (outcome === 'passes') return entry([lineOf(WORDS.HA16[0])]);
+function coreEntry({ outcome, missing, expected }, WORDS) {
+  // `expected` is said for a concept from a firmware v2 file alone, which has fewer.
+  if (outcome === 'passes') return entry([expected ? lineOf(WORDS.HA16[3], { m: expected }) : lineOf(WORDS.HA16[0])]);
   const roles = Object.keys(ROLE_WORDS).length;
   return entry([
     lineOf(WORDS.HA16[1], { n: roles - missing.length }),
