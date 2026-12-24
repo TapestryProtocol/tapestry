@@ -44,8 +44,8 @@ NS10 and CV7 hold each read's shape, its command and its place in the catalog. C
 - [x] A word that fails one concept and can't be checked against another; two JSON Schemas on one concept; no Tapestry JSON; an unreadable one; a relationship record with and without a JSON document.
 - [x] One of three requests fails while the others are still out; all three fail; the page is left meanwhile.
 - [x] A node with no name, a concept with no name, and a node whose tapestryKey opens no page.
-- [ ] **By eye, at implementation:** light and dark; 1360 and 760 px.
-- [ ] **On real graphs, before the review, read-only:** the numbers on the owner's instance beside those in the ADR, and the time each read takes on staging.
+- [x] **By eye, at implementation:** light and dark; 1360 and 760 px. Done 2026-12-24 in Chromium, on the built app over the owner's real rows: checking, done, stopped and tried again. Nothing overflows the page at 760 px.
+- [x] **On real graphs, before the review, read-only:** the numbers on the owner's instance beside those in the ADR, and the time each read takes on staging. (Results under Verification.)
 
 ## Test infrastructure
 
@@ -82,3 +82,18 @@ operations: the catalog's counts: 14 passed, 1 failed
 **What else the build turned red:** 153 suites were run over it, every Explorer suite among them. What failed is the Implementer's, with the code: `tapestry-explorer-lib` W2 (the words file) and `operations/help-matches-answers` HM23 (the CLI skill's table names each operation). One more read git's history, which a copy doesn't have. The full `npm test` was not run.
 
 **On the real graphs, read-only,** the build's counting statements gave the ADR's numbers: 28,038 orphans on the owner's instance, 15 of them listed, and 15 listed on staging. One was slow on staging: looking for missing tapestryKeys in a single pass took 5 to 6 s. Counting the nodes that have one through the database's index, and taking that from the total, takes 1.5 s, so the build should do that.
+
+**The build on the real graphs, 2026-12-24.** The branch's two operations ran in a container over each instance's graph, read-only, with the words' Tapestry JSON copied to a store of its own. The times include the network.
+
+| | The owner's instance | Staging |
+|---|---|---|
+| Nodes | 31,309 | 3,898,217 |
+| Words | 3,253 | 555 |
+| Orphans, of them listed | 28,038, 15 | 3,897,662, 15 |
+| Words that don't validate | 562 | 195 |
+| Reduced | 1 | 0 |
+| tapestryKeys missing, shared | 0, 0 | 0, 0 |
+| `list-node-status` | 0.9 to 2.0 s, 679 KB | 3.5 to 4.2 s, 110 KB |
+| `check-validation`, every word | 6.6 s in 33 requests | 2.9 s in 6 requests |
+
+Missing tapestryKeys are now counted through the index, as said above. Nodes without the label TapestryNode are looked at one by one, and neither instance has any.

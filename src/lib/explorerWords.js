@@ -247,6 +247,23 @@ const WORDS = {
   HA37: 'This graph has no JSON Schemas.',
   HA38: 'Open the full table',
   HA39: 'Database stats',
+  // The whole graph's Health Audit sub-tab "Node Status" (story graph-health-overview #2; ADR graph-health-overview/0002).
+  // HA53 is the count line of every table with a panel.
+  HA40: ['Every node here is in some concept.', '{n} nodes are in no concept: {kinds}.', '1 node is in no concept: {kinds}.', '{n} nodes are in no concept.', '1 node is in no concept.'],
+  HA41: ['{n} tags', '1 tag', '{n} change entries', '1 change entry', '{n} people', '1 person', '{n} score cards', '1 score card', '{n} others', '1 other'],
+  HA42: ["{n} of {m} words don't validate.", "1 of {m} words doesn't validate.", 'No word fails its JSON Schemas.', "{n} can't be checked.", 'This graph has no words.'],
+  HA43: ["Checked {c} of {m} words. {n} don't validate so far.", "Checked {c} of {m} words. 1 doesn't validate so far."],
+  HA44: ['All {n} nodes have a tapestryKey, and each is unique.', 'This graph has {n} nodes.', '{n} nodes have no tapestryKey.', '1 node has no tapestryKey.', '{n} tapestryKeys are on more than one node.', '1 tapestryKey is on more than one node.', "Whether each tapestryKey is unique wasn't checked, because this graph is too large."],
+  HA45: ['{n} of {m} words are in their reduced state.', '1 of {m} words is in its reduced state.'],
+  HA46: ['The table leaves out {n} nodes, such as tags, change entries, people and score cards. The orphans among them are counted above.', 'The table leaves out 1 node that is not a word.', 'Only {m} of the {n} nodes with no tapestryKey have a row.', 'Only {m} of the {n} nodes that share a tapestryKey have a row.', 'This graph has more than 50,000 words and orphans, too many to list here.', 'Not checked, because this graph has too many words to list.'],
+  HA47: ['All {n}', 'Orphans {n}', "Don't validate {n}", "Can't be checked {n}", 'tapestryKey problems {n}', 'Reduced {n}'],
+  HA48: ['Node', 'Orphan', 'Validation', 'tapestryKey', 'Reduced'],
+  HA49: ['Orphan', 'No', 'Not checked yet', 'No JSON Schema to check against', "Can't be checked", 'Missing', 'Not unique', 'Unique', 'Reduced', 'Not reduced'],
+  HA50: ['Outside every concept', 'It has no Tapestry JSON.', "Doesn't fit {names}.", "The JSON Schema of {names} can't be used.", "The JSON Schemas of {names} can't be used.", "Its Tapestry JSON can't be read.", 'It holds no JSON document.', 'It has no tapestryKey.', '{n} nodes have it.'],
+  HA51: ['Concept', 'Reduced first', 'Reduced last', 'No node fits these filters.', 'a concept with no name'],
+  HA52: ['{n} nodes', '1 node', 'nodes', 'the nodes of this graph'],
+  HA53: '{a} to {b} of {m} that fit the filters, of {n}',
+  HA54: 'The Explorer could not check every word.',
   // ADR tapestry-explorer-nodes/0001 Amendment 3 (PRD D60): a graph too large to list at once. X244 stands in the
   // table's place with no label pressed, X245 with labels pressed; X246 under the label buttons on such a graph.
   X244: ["Too many nodes to list at once.", "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that."],
