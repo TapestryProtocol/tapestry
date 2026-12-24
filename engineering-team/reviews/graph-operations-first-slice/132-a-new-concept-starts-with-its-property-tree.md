@@ -5,6 +5,12 @@
 **Diff:** `git diff 859f33c5..2dd2ea64` on `feat/new-concept-property-tree`: the story, design, test plan and failing tests (`9c1f143d`), the code (`2dd2ea64`). `859f33c5` was staging's tip.
 **Written down by:** the builder, from the reviewer's report, with what was done about each finding.
 
+## Quality gates
+
+- [x] `npm test` on `2b234d5e`, read with `npm run gate:status`: run `20261224T063800Z-8220-bf9a`, PASS, 14571 passed, 0 failed, 665 skipped, 804 of 804 suites. 29 suites skip because they need a live stack. An earlier full run on `fe1c7eb1` failed 3 (`word-link` WL1, `help-matches-answers` HM1, `mcp-server-http` OP5), corrected since and in the plan's Amendment 1.
+- [x] `bash scripts/harness-lint.sh`: clean, 0 violations.
+- [ ] Nothing was run against Neo4j.
+
 ## Checked and found sound
 
 - **The `commit` refactor.** `giveAddresses` and `makeProperty`, read line by line against staging: the address loop, freed addresses, nonces, tags, the order of links and parents-first keys are the same. One sequence of writes (create, add, nested add, two updates, a removal, a rename and an add, then a whole schema) on both trees gave the same nodes, tags, JSON, relationships and outcomes, tag uuids and time stamps left out.
