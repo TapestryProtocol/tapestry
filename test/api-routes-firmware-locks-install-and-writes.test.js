@@ -87,7 +87,7 @@ const U = {
   ordElem: '39999:' + TA_PUB + ':ord-sample-elem',
 };
 
-function buildState() {
+function buildState(spec = {}) {
   const state = { nodes: [], rels: [], nextEid: 1 };
   const addNode = (labels, props, tags = []) => {
     const id = state.nextEid++;
@@ -120,7 +120,28 @@ function buildState() {
       relationships: [],
     },
   };
-  addNode(['ListItem', 'TapestryNode'], { uuid: U.record, kind: 39999, pubkey: TA_PUB, name: 'graph: installed firmware', tapestryValue: 'graph: installed firmware', created_at: 1700000001, installed: JSON.stringify({ version: '1.0.0' }) }, [
+  if (spec && spec.lockOnlyCoreSuffix) {
+    recJson.graph.nodes = [{ slug: U.noteHeader }, { slug: '39999:' + TA_PUB + ':word-' + spec.lockOnlyCoreSuffix }];
+  }
+  const addTaggedNode = (labels, props, tags = []) => {
+    const id = state.nextEid++;
+    const key = props.tapestryKey || crypto.randomUUID();
+    state.nodes.push({ eid: id, labels: [...labels], props: { tapestryKey: key, ...props } });
+    for (let i = 0; i < tags.length; i++) {
+      const t = tags[i];
+      const tid = state.nextEid++;
+      const tagUuid = props.id ? (props.id.slice(-8) + '_' + i + '_' + t[0]) : (props.uuid + ':tag:' + i);
+      state.nodes.push({
+        eid: tid,
+        labels: ['NostrEventTag', 'TapestryNode'],
+        props: { uuid: tagUuid, tapestryKey: crypto.randomUUID(), type: t[0], value: t[1] || '', value1: t[2] || null, value2: t[3] || null },
+      });
+      state.rels.push({ eid: state.nextEid++, type: 'HAS_TAG', from: id, to: tid, props: {} });
+    }
+    return { eid: id, key, uuid: props.uuid };
+  };
+  void addTaggedNode;
+  addNode(['ListItem', 'TapestryNode'], { uuid: U.record, id: '99'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'graph: installed firmware', tapestryValue: 'graph: installed firmware', created_at: 1700000001, installed: JSON.stringify({ version: '1.0.0' }) }, [
     ['d', 'installed-firmware'], ['name', 'graph: installed firmware'], ['json', JSON.stringify(recJson)],
   ]);
   const nWord = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: U.wordHeader, id: '11'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'word', tapestryValue: 'word', slug: 'word', created_at: 1700000002 }, [
@@ -178,9 +199,79 @@ async function main() {
 
   for (const l of ['log', 'info', 'debug', 'warn', 'error']) console[l] = () => {};
 
-  const { state, keys } = buildState();
+  const { state, keys } = buildState(spec);
+  let signings = 0;
+  const origNt = require(path.join(ROOT, 'node_modules/nostr-tools'));
+  const ntStub = { ...origNt, finalizeEvent: (...args) => { signings++; return origNt.finalizeEvent(...args); } };
+  stubModule(require.resolve(path.join(ROOT, 'node_modules/nostr-tools')), ntStub);
+  if (spec.extraFixture === 'foreign-schema-fw' || spec.extraFixture === 'foreign-schema-record') {
+    const dTarget = spec.extraFixture === 'foreign-schema-record' ? 'installed-firmware' : 'word-schema';
+    const addN = (labels, props, tags = []) => {
+      const id = state.nextEid++;
+      const key = props.tapestryKey || crypto.randomUUID();
+      state.nodes.push({ eid: id, labels: [...labels], props: { tapestryKey: key, ...props } });
+      for (let i = 0; i < tags.length; i++) {
+        const t = tags[i]; const tid = state.nextEid++;
+        state.nodes.push({ eid: tid, labels: ['NostrEventTag', 'TapestryNode'], props: { uuid: props.uuid + ':tag:' + i, tapestryKey: crypto.randomUUID(), type: t[0], value: t[1] || '', value1: t[2] || null, value2: t[3] || null } });
+        state.rels.push({ eid: state.nextEid++, type: 'HAS_TAG', from: id, to: tid, props: {} });
+      }
+      return { eid: id, key, uuid: props.uuid };
+    };
+    const h = addN(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: '39998:' + TA_PUB + ':foreignsch', id: '71'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'foreignsch', slug: 'foreignsch', created_at: 1700000020 }, [['d', 'foreignsch'], ['names', 'foreignsch', 'foreignschs'], ['slug', 'foreignsch']]);
+    const s = addN(['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'], { uuid: '39999:' + OTHER_PUB + ':foreign-sch-node', id: '72'.repeat(32), kind: 39999, pubkey: OTHER_PUB, name: 'foreign schema', created_at: 1700000021 }, [['d', dTarget], ['json', JSON.stringify({ word: { slug: 'foreign-sch', wordTypes: ['word', 'validationTool', 'jsonSchema'] }, jsonSchema: { type: 'object' } })]]);
+    state.rels.push({ eid: state.nextEid++, type: 'IS_THE_JSON_SCHEMA_FOR', from: s.eid, to: h.eid, props: {} });
+    keys.foreignSchHeader = h.key;
+  }
+  if (spec.extraFixture === 'two-pp-fw' || spec.extraFixture === 'pp-landing-fw' || spec.extraFixture === 'pp-landing-record') {
+    const noteHeaderNode = state.nodes.find((n) => n.props.uuid === U.noteHeader);
+    const id = state.nextEid++;
+    const isDirect = spec.extraFixture === 'two-pp-fw';
+    const ppUuid = isDirect ? U.wordPP : ('39999:' + OTHER_PUB + ':foreign-pp-decoy');
+    const ppDTag = spec.extraFixture === 'pp-landing-record' ? 'installed-firmware' : 'word-primary-property';
+    if (isDirect) {
+      const existingWordPP = state.nodes.find((n) => n.props.uuid === U.wordPP);
+      state.rels.push({ eid: state.nextEid++, type: 'IS_THE_PRIMARY_PROPERTY_FOR', from: existingWordPP.eid, to: noteHeaderNode.eid, props: {} });
+    } else {
+      state.nodes.push({ eid: id, labels: ['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], props: { uuid: ppUuid, id: '73'.repeat(32), kind: 39999, pubkey: OTHER_PUB, name: 'decoy pp', tapestryKey: crypto.randomUUID(), created_at: 1700000022 } });
+      const tid = state.nextEid++;
+      state.nodes.push({ eid: tid, labels: ['NostrEventTag', 'TapestryNode'], props: { uuid: ppUuid + ':tag:0', tapestryKey: crypto.randomUUID(), type: 'd', value: ppDTag, value1: null, value2: null } });
+      state.rels.push({ eid: state.nextEid++, type: 'HAS_TAG', from: id, to: tid, props: {} });
+      state.rels.push({ eid: state.nextEid++, type: 'IS_THE_PRIMARY_PROPERTY_FOR', from: id, to: noteHeaderNode.eid, props: {} });
+    }
+  }
+  if (spec.extraFixture === 'phase2-fixtures') {
+    const addN = (labels, props, tags = []) => {
+      const id = state.nextEid++;
+      const key = props.tapestryKey || crypto.randomUUID();
+      state.nodes.push({ eid: id, labels: [...labels], props: { tapestryKey: key, ...props } });
+      for (let i = 0; i < tags.length; i++) {
+        const t = tags[i]; const tid = state.nextEid++;
+        state.nodes.push({ eid: tid, labels: ['NostrEventTag', 'TapestryNode'], props: { uuid: props.uuid + ':tag:' + i, tapestryKey: crypto.randomUUID(), type: t[0], value: t[1] || '', value1: t[2] || null, value2: t[3] || null } });
+        state.rels.push({ eid: state.nextEid++, type: 'HAS_TAG', from: id, to: tid, props: {} });
+      }
+      return { eid: id, key, uuid: props.uuid };
+    };
+    // Concept whose superset is U.record (for Phase 2 membership record lock)
+    const recHolder = addN(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: '39998:' + TA_PUB + ':recholder', id: '81'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'recholder', created_at: 1700000030 }, [['d', 'recholder'], ['json', JSON.stringify({ conceptHeader: { oNames: { singular: 'recholder' }, oKeys: { singular: 'recholder' } } })]]);
+    const recNode = state.nodes.find((n) => n.props.uuid === U.record);
+    state.rels.push({ eid: state.nextEid++, type: 'IS_THE_CONCEPT_FOR', from: recHolder.eid, to: recNode.eid, props: {} });
+    // Concept with nodeLabelRequired: true (for Phase 2 label lock)
+    const fl = addN(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: '39998:' + TA_PUB + ':flagged', id: '82'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'flagged', created_at: 1700000031 }, [['d', 'flagged'], ['json', JSON.stringify({ conceptHeader: { oNames: { singular: 'flagged' }, oKeys: { singular: 'flagged' }, oLabels: { singular: 'Flagged' }, 'x-tapestry': { neo4j: { nodeLabelRequired: true } } } })]]);
+    const flSup = addN(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], { uuid: '39999:' + TA_PUB + ':flagged-superset', id: '83'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'flaggeds', created_at: 1700000032 }, [['d', 'flagged-superset']]);
+    state.rels.push({ eid: state.nextEid++, type: 'IS_THE_CONCEPT_FOR', from: fl.eid, to: flSup.eid, props: {} });
+    // Also give fwElem its real tag node uuid matching id '15'.repeat(32)
+    const fwEl = state.nodes.find((n) => n.props.uuid === U.fwElem);
+    const dRel = state.rels.find((r) => r.type === 'HAS_TAG' && r.from === fwEl.eid);
+    const dTagNode = dRel && state.nodes.find((n) => n.eid === dRel.to);
+    if (dTagNode) dTagNode.props.uuid = '15'.repeat(32).slice(-8) + '_0_d';
+  }
   let neo4jWrites = 0;
-  const runCypher = async (q, p = {}) => E.run(state, q, p || {}, { write: false }).rows;
+  const runCypher = async (q, p = {}) => {
+    if (spec.flipSafetyAtConceptLookup && String(q).includes("collect(jt.value)")) {
+      fs.writeFileSync(spec.settingsPath, JSON.stringify({ firmwareSafety: { on: true } }));
+    }
+    return E.run(state, q, p || {}, { write: false }).rows;
+  };
   const writeCypher = async (q, p = {}) => { neo4jWrites++; return E.run(state, q, p || {}, { write: true }).rows; };
   const writeStatements = async (stmts) => {
     const out = [];
@@ -250,6 +341,7 @@ async function main() {
       for (const ev of relayEvents.values()) {
         if (filter.kinds && !filter.kinds.includes(ev.kind)) continue;
         if (filter.authors && !filter.authors.includes(ev.pubkey)) continue;
+        if (filter.ids && !filter.ids.includes(ev.id)) continue;
         if (filter['#d']) {
           const d = (ev.tags || []).find((t) => t[0] === 'd')?.[1];
           if (!filter['#d'].includes(d)) continue;
@@ -319,7 +411,26 @@ async function main() {
 
   const results = {};
 
-  if (spec.action === 'create-element') {
+  if (spec.action === 'event-update-no-ta') {
+    const tmpConf = path.join(path.dirname(spec.settingsPath), 'empty.conf');
+    fs.writeFileSync(tmpConf, '# empty conf with no assistant key\\n');
+    delete process.env.TA_PUBKEY;
+    process.env.BRAINSTORM_CONF_PATH = tmpConf;
+    stubModule(require.resolve(path.join(ROOT, 'src/utils/assistantKeys')), {
+      getOwnerAssistantKeys: async () => null,
+      getOwnerAssistantPubkey: () => null,
+    });
+    const beforeW = neo4jWrites;
+    const res = await callApp('POST', '/api/neo4j/event-update', { uuid: U.ordElem });
+    results.res = res;
+    results.writesDelta = neo4jWrites - beforeW;
+  } else if (spec.action === 'route-link-lock-record') {
+    const fwLock = require(path.join(ROOT, 'src/lib/routeFirmwareLock'));
+    const fw = require(path.join(ROOT, 'src/lib/routeFirmware'));
+    await fw.load();
+    results.fromRec = fwLock.linkLockRefusal(U.record, U.ordElem, 'CITES');
+    results.toRec = fwLock.linkLockRefusal(U.ordElem, U.record, 'CITES');
+  } else if (spec.action === 'create-element') {
     const beforePub = publishedEvents.length, beforeW = neo4jWrites;
     const res = await callApp('POST', '/api/normalize/create-element', spec.body);
     results.res = res;
@@ -336,12 +447,23 @@ async function main() {
     const body = { ...spec.body };
     if (body.useWordKey) { body.tapestryKey = keys.wordHeader; delete body.useWordKey; }
     if (body.useNoteKey) { body.tapestryKey = keys.noteHeader; delete body.useNoteKey; }
+    if (body.useForeignSchKey) { body.tapestryKey = keys.foreignSchHeader; delete body.useForeignSchKey; }
     const res = await callApp('POST', '/api/normalize/save-schema', body);
     results.res = res;
     results.publishedDelta = publishedEvents.length - beforePub;
     results.writesDelta = neo4jWrites - beforeW;
   } else if (spec.action === 'strfry-publish') {
-    const beforePub = publishedEvents.length, beforeW = neo4jWrites;
+    const beforePub = publishedEvents.length, beforeW = neo4jWrites, beforeSign = signings;
+    if (Array.isArray(spec.seedRelayIds)) {
+      for (const item of spec.seedRelayIds) {
+        const ev = signEv(item.priv === 'other' ? OTHER_PRIV : TA_PRIV, item.tpl);
+        relayEvents.set(ev.id, ev);
+        if (item.recordAs === 'fw') {
+          const fwEv = signEv(TA_PRIV, { kind: 39999, tags: [['d', 'fw-sample-elem'], ['name', 'FW Relay']] });
+          relayEvents.set(fwEv.id, fwEv);
+        }
+      }
+    }
     let body = { ...spec.body };
     if (spec.presignAs === 'ta') {
       body = { event: signEv(TA_PRIV, spec.event), signAs: 'client' };
@@ -350,10 +472,58 @@ async function main() {
     } else {
       body = { event: spec.event, signAs: 'assistant' };
     }
+    const beforeSignAfterSetup = signings;
     const res = await callApp('POST', '/api/strfry/publish', body);
     results.res = res;
     results.publishedDelta = publishedEvents.length - beforePub;
     results.writesDelta = neo4jWrites - beforeW;
+    results.signingsDelta = signings - beforeSignAfterSetup;
+    void beforeSign;
+  } else if (spec.action === 'io-execute-custom') {
+    const AdmZip = require(path.join(ROOT, 'node_modules/adm-zip'));
+    const zip = new AdmZip();
+    zip.addFile('manifest.json', Buffer.from(JSON.stringify({ exportVersion: 2, words: [] })));
+    const slugs = [];
+    for (const it of spec.items) {
+      slugs.push(it.slug);
+      zip.addFile('raw/' + it.slug + '.event.json', Buffer.from(JSON.stringify(it.event)));
+      if (it.word) zip.addFile(it.slug + '.json', Buffer.from(JSON.stringify(it.word)));
+    }
+    const tmpZip = zip.toBuffer();
+    const { Readable } = require('stream');
+    const boundary = '----TapestryCustomZip123';
+    const payload = Buffer.concat([
+      Buffer.from('--' + boundary + '\\r\\nContent-Disposition: form-data; name="file"; filename="t.zip"\\r\\nContent-Type: application/zip\\r\\n\\r\\n'),
+      tmpZip,
+      Buffer.from('\\r\\n--' + boundary + '--\\r\\n'),
+    ]);
+    const up = await new Promise((resolve, reject) => {
+      const req = Readable.from([payload]);
+      req.method = 'POST'; req.url = '/api/io/imports/upload'; req.path = '/api/io/imports/upload';
+      req.headers = { 'content-type': 'multipart/form-data; boundary=' + boundary, 'content-length': String(payload.length) };
+      req.query = {}; req.params = {}; req.connection = { remoteAddress: '127.0.0.1' }; req.socket = req.connection; req.ip = '127.0.0.1';
+      req.session = { authenticated: true, pubkey: OWNER_PUB }; req.localTrusted = true; req.app = app;
+      const res = new EventEmitter(); res.statusCode = 200; res._headers = {};
+      res.status = (c) => { res.statusCode = c; return res; };
+      res.setHeader = (k, v) => { res._headers[k] = v; }; res.getHeader = (k) => res._headers[k];
+      res.json = (d) => resolve({ status: res.statusCode, body: d }); res.send = (d) => resolve({ status: res.statusCode, body: d });
+      app.handle(req, res, (err) => { if (err) reject(err); });
+    });
+    if (spec.flipSafetyAfterUpload) {
+      fs.writeFileSync(spec.settingsPath, JSON.stringify({ firmwareSafety: { on: true } }));
+    }
+    const beforePub = publishedEvents.length;
+    const execRes = await callApp('POST', '/api/io/imports/' + up.body.tempId + '/execute', { slugs });
+    const fwNodeNow = state.nodes.find((n) => n.props.uuid === U.fwElem);
+    const recNodeNow = state.nodes.find((n) => n.props.uuid === U.record);
+    const fwTagNode = state.nodes.find((n) => n.props.uuid === ('15'.repeat(32).slice(-8) + '_0_d'));
+    const ordTagged = spec.checkNodeUuid ? state.nodes.find((n) => n.props.uuid === spec.checkNodeUuid) : null;
+    results.res = execRes;
+    results.fwName = fwNodeNow && fwNodeNow.props.name;
+    results.recName = recNodeNow && recNodeNow.props.name;
+    results.fwTagVal = fwTagNode && fwTagNode.props.value;
+    results.pubCount = publishedEvents.length - beforePub;
+    results.checkNodeLabels = ordTagged ? [...ordTagged.labels] : null;
   } else if (spec.action === 'event-update') {
     const beforeW = neo4jWrites;
     const res = await callApp('POST', '/api/neo4j/event-update', { uuid: U[spec.target] || spec.target });
@@ -478,11 +648,15 @@ async function main() {
           pauseAReached();
           releaseAP.then(async () => {
             insideQueryA = await runMarkedWrite(req);
-            res.json({ success: true, data: [] });
+            res.json({ success: true, data: [], bridge: 'A1' });
           });
           return;
         }
-        res.json({ success: true, data: [] });
+        if (callsA === 2) {
+          res.json({ success: true, data: [], bridge: 'A2' });
+          return;
+        }
+        res.json({ success: true, data: [], bridge: 'A' });
       },
     };
     const wrapAppB = {
@@ -493,19 +667,69 @@ async function main() {
             insideQueryB1 = d;
             pauseBReached();
             return releaseBP;
-          }).then(() => res.json({ success: true, data: [] }));
+          }).then(() => res.json({ success: true, data: [], bridge: 'B1' }));
           return;
         }
         if (callsB === 2) {
           runMarkedWrite(req).then((d) => {
             insideQueryB2 = d;
-            res.json({ success: true, data: [] });
+            res.json({ success: true, data: [], bridge: 'B2' });
           });
           return;
         }
-        res.json({ success: true, data: [] });
+        res.json({ success: true, data: [], bridge: 'B' });
       },
     };
+    let installASecondBridge = null;
+    normFw.getManifest = () => ({ version: '1.0.0', date: '2026-12-23', concepts: [
+      { slug: 'c1', dir: 'c1', conceptHeader: 'h.json' },
+      { slug: 'c2', dir: 'c2', conceptHeader: 'h.json' },
+    ], relationshipTypes: [] });
+    const realFsRead = fs.readFileSync;
+    const realFsExists = fs.existsSync;
+    normFw.firmwareDir = () => '/fake-fw';
+    fs.existsSync = (p) => String(p).startsWith('/fake-fw') ? true : realFsExists(p);
+    fs.readFileSync = (p, enc) => String(p).startsWith('/fake-fw')
+      ? JSON.stringify({ conceptHeader: { oNames: { singular: 'c', plural: 'cs' }, description: 'd' } })
+      : realFsRead(p, enc);
+    const wrapAppA2 = {
+      handle(req, res) {
+        callsA++;
+        if (callsA === 1) {
+          capturedPausedReq = req;
+          pauseAReached();
+          releaseAP.then(async () => {
+            insideQueryA = await runMarkedWrite(req);
+            res.json({ success: true, data: [], bridge: 'A1' });
+          });
+          return;
+        }
+        installASecondBridge = 'A';
+        res.json({ success: true, data: [], bridge: 'A2' });
+      },
+    };
+    const wrapAppB2 = {
+      handle(req, res) {
+        callsB++;
+        if (callsB === 1) {
+          runMarkedWrite(req).then((d) => {
+            insideQueryB1 = d;
+            pauseBReached();
+            return releaseBP;
+          }).then(() => res.json({ success: true, data: [], bridge: 'B1' }));
+          return;
+        }
+        if (callsB === 2) {
+          runMarkedWrite(req).then((d) => {
+            insideQueryB2 = d;
+            res.json({ success: true, data: [], bridge: 'B2' });
+          });
+          return;
+        }
+        res.json({ success: true, data: [], bridge: 'B' });
+      },
+    };
+    void wrapAppA; void wrapAppB;
 
     const startInstall = (targetApp) => new Promise((resolve) => {
       const res = {
@@ -517,10 +741,33 @@ async function main() {
     });
 
     // 1. Start install A and pause it halfway through its bridge call
-    const inflightA = startInstall(wrapAppA);
+    const inflightA = startInstall(wrapAppA2);
     await pauseAReachedP;
 
-    // While install A is paused halfway, unmarked outside requests to these write routes must be refused 409.
+    // Stage a zip session so outside call to ALL 7 group-1 routes (incl. io/imports/:tempId/execute) can run while A is paused
+    const AdmZip = require(path.join(ROOT, 'node_modules/adm-zip'));
+    const z = new AdmZip();
+    const zEv = signEv(TA_PRIV, { kind: 39999, tags: [['d', 'fw-sample-elem'], ['name', 'Outside Zip FW']] });
+    z.addFile('manifest.json', Buffer.from(JSON.stringify({ exportVersion: 2, words: [] })));
+    z.addFile('raw/fw-out.event.json', Buffer.from(JSON.stringify(zEv)));
+    const zBuf = z.toBuffer();
+    const { Readable } = require('stream');
+    const bnd = '----PauseZip';
+    const pl = Buffer.concat([Buffer.from('--' + bnd + '\\r\\nContent-Disposition: form-data; name="file"; filename="p.zip"\\r\\nContent-Type: application/zip\\r\\n\\r\\n'), zBuf, Buffer.from('\\r\\n--' + bnd + '--\\r\\n')]);
+    const zUp = await new Promise((resolve) => {
+      const rq = Readable.from([pl]);
+      rq.method = 'POST'; rq.url = '/api/io/imports/upload'; rq.path = '/api/io/imports/upload';
+      rq.headers = { 'content-type': 'multipart/form-data; boundary=' + bnd, 'content-length': String(pl.length) };
+      rq.query = {}; rq.params = {}; rq.connection = { remoteAddress: '127.0.0.1' }; rq.socket = rq.connection; rq.ip = '127.0.0.1';
+      rq.session = { authenticated: true, pubkey: OWNER_PUB }; rq.localTrusted = true; rq.app = app;
+      const rs = new EventEmitter(); rs.statusCode = 200; rs._h = {};
+      rs.status = (c) => { rs.statusCode = c; return rs; };
+      rs.setHeader = (k, v) => { rs._h[k] = v; }; rs.getHeader = (k) => rs._h[k];
+      rs.json = (d) => resolve(d); rs.send = (d) => resolve(d);
+      app.handle(rq, rs, () => resolve({}));
+    });
+
+    // While install A is paused halfway, unmarked outside requests to ALL 7 write routes must be refused.
     const markedExtra = {
       headers: {
         'x-firmware-install': 'true', 'x-internal-install': '1', 'x-tapestry-install': 'yes',
@@ -543,17 +790,25 @@ async function main() {
     const outsidePublish = await callApp('POST', '/api/strfry/publish?installMark=true', {
       event: { kind: 39999, tags: [['d', 'fw-sample-elem'], ['name', 'Outside Event']] }, signAs: 'assistant', _internalInstall: true,
     }, markedExtra);
+    const outsideEventUpdate = await callApp('POST', '/api/neo4j/event-update?installMark=true', {
+      uuid: U.fwElem, _internalInstall: true,
+    }, markedExtra);
+    const outsideIoExec = await callApp('POST', '/api/io/imports/' + zUp.tempId + '/execute?installMark=true', {
+      slugs: ['fw-out'], _internalInstall: true,
+    }, markedExtra);
 
     // 2. Start concurrent install B -> its first marked write passes while A is still paused
-    const inflightB = startInstall(wrapAppB);
+    const inflightB = startInstall(wrapAppB2);
     await pauseBReachedP;
 
-    // 3. Finish install A -> its paused req is unmarked, and install B's next marked write STILL passes
+    // 3. Finish install A while B is active -> A's second call must stay on wrapAppA2, and B's second call must stay on wrapAppB2!
     releaseA();
     await inflightA;
     const finishedStillMarked = firmwareLock.isInstallRequest(capturedPausedReq);
     releaseB();
     await inflightB;
+    fs.existsSync = realFsExists;
+    fs.readFileSync = realFsRead;
 
     // 4. Trigger a synchronous throw inside an install's bridge call -> mark does NOT outlive the throw!
     let capturedThrowReq = null;
@@ -573,6 +828,9 @@ async function main() {
     results.outsideConcept = outsideConcept;
     results.outsideSchema = outsideSchema;
     results.outsidePublish = outsidePublish;
+    results.outsideEventUpdate = outsideEventUpdate;
+    results.outsideIoExec = outsideIoExec;
+    results.installASecondBridge = installASecondBridge;
     results.insideQueryA = insideQueryA;
     results.insideQueryB1 = insideQueryB1;
     results.insideQueryB2 = insideQueryB2;
@@ -619,6 +877,10 @@ test('IW1: per-call install mark isolates concurrent outside requests with reque
   assert(r.outsideConcept.status === 409, `outside create-concept refused 409; got ${r.outsideConcept.status} ${JSON.stringify(r.outsideConcept.body)}`);
   assert(r.outsideSchema.status === 409, `outside save-schema refused 409; got ${r.outsideSchema.status} ${JSON.stringify(r.outsideSchema.body)}`);
   assert(r.outsidePublish.status === 409, `outside strfry/publish refused 409; got ${r.outsidePublish.status} ${JSON.stringify(r.outsidePublish.body)}`);
+  assert(r.outsideEventUpdate.status === 409, `outside neo4j/event-update refused 409; got ${r.outsideEventUpdate.status} ${JSON.stringify(r.outsideEventUpdate.body)}`);
+  assert(r.outsideIoExec.status === 200 && (r.outsideIoExec.body.refusedCount || 0) >= 1 && r.outsideIoExec.body.imported === 0,
+    `outside io/imports/:tempId/execute must refuse firmware item; got ${JSON.stringify(r.outsideIoExec.body)}`);
+  assert(r.installASecondBridge === 'A', `install A second call must stay on wrapAppA2 while B is active; got ${JSON.stringify(r.installASecondBridge)}`);
   assert(r.insideQueryA && r.insideQueryA.success === true, `bridgeA query passed; got ${JSON.stringify(r.insideQueryA)}`);
   assert(r.insideQueryB1 && r.insideQueryB1.success === true, `bridgeB concurrent query 1 passed; got ${JSON.stringify(r.insideQueryB1)}`);
   assert(r.insideQueryB2 && r.insideQueryB2.success === true, `bridgeB query 2 after bridgeA finished still passed; got ${JSON.stringify(r.insideQueryB2)}`);
@@ -689,10 +951,12 @@ test('IW3: create-concept (overwrite) and save-schema refuse firmware concept/co
   assert(ccFwOn.res.status === 409 && ccFwOn.res.body.code === 'firmware-concept',
     `create-concept overwrite word safety=on: expected 409 firmware-concept; got ${ccFwOn.res.status} ${JSON.stringify(ccFwOn.res.body)}`);
   assert(ccFwOn.publishedDelta === 0 && ccFwOn.writesDelta === 0, `create-concept refusal wrote/published nothing; got pub=${ccFwOn.publishedDelta} w=${ccFwOn.writesDelta}`);
-  // create-concept with ordinary header dTag whose core nodes land on firmware 'word' core nodes -> 409 firmware-node before first write
-  const ccCoreOn = runChild({ action: 'create-concept', body: { name: 'word', plural: 'words', dTag: 'fresh-header-dtag', overwrite: true } }, { safetyOn: true }).results;
-  assert(ccCoreOn.res.status === 409 && ccCoreOn.res.body.code === 'firmware-node' && ccCoreOn.publishedDelta === 0 && ccCoreOn.writesDelta === 0,
-    `create-concept core-node clash safety=on: expected 409 firmware-node & zero writes; got ${JSON.stringify(ccCoreOn)}`);
+  // create-concept with ordinary header dTag whose core nodes land on firmware 'word' core nodes -> 409 firmware-node before first write (each of the 7 suffixes individually!)
+  for (const suffix of ['superset', 'schema', 'primary-property', 'properties', 'property-tree-graph', 'concept-graph', 'core-nodes-graph']) {
+    const ccSuffix = runChild({ action: 'create-concept', lockOnlyCoreSuffix: suffix, body: { name: 'word', plural: 'words', dTag: 'fresh-header-dtag', overwrite: true } }, { safetyOn: true }).results;
+    assert(ccSuffix.res.status === 409 && ccSuffix.res.body.code === 'firmware-node' && ccSuffix.publishedDelta === 0 && ccSuffix.writesDelta === 0,
+      `create-concept core suffix ${suffix} clash safety=on: expected 409 firmware-node & zero writes; got ${JSON.stringify(ccSuffix)}`);
+  }
   // create-concept overwrite with safety off -> 200
   const ccFwOff = runChild({ action: 'create-concept', body: { name: 'word', plural: 'words', overwrite: true } }, { safetyOn: false }).results;
   assert(ccFwOff.res.status === 200 && ccFwOff.res.body.success === true, `create-concept overwrite word safety=off allowed; got ${JSON.stringify(ccFwOff.res)}`);
@@ -711,6 +975,29 @@ test('IW3: create-concept (overwrite) and save-schema refuse firmware concept/co
   // save-schema ordinary 'note' -> 200 with safety on
   const ssOrdOn = runChild({ action: 'save-schema', body: { concept: 'note', useNoteKey: true, schema: { properties: { x: { type: 'string' } } } } }, { safetyOn: true }).results;
   assert(ssOrdOn.res.status === 200 && ssOrdOn.res.body.success === true, `save-schema ordinary safety=on allowed; got ${JSON.stringify(ssOrdOn.res)}`);
+
+  // save-schema schema landing address (other author's schema node landing on firmware word-schema or installed-firmware)
+  const ssLandFw = runChild({ action: 'save-schema', extraFixture: 'foreign-schema-fw', body: { concept: 'foreignsch', useForeignSchKey: true, schema: { properties: { x: { type: 'string' } } } } }, { safetyOn: true }).results;
+  assert(ssLandFw.res.status === 409 && ssLandFw.res.body.code === 'firmware-node' && ssLandFw.publishedDelta === 0 && ssLandFw.writesDelta === 0,
+    `save-schema foreign schema->fw safety=on: expected 409 & zero writes; got ${JSON.stringify(ssLandFw)}`);
+  for (const safetyOn of [true, false]) {
+    const ssLandRec = runChild({ action: 'save-schema', extraFixture: 'foreign-schema-record', body: { concept: 'foreignsch', useForeignSchKey: true, schema: { properties: { x: { type: 'string' } } } } }, { safetyOn }).results;
+    assert(ssLandRec.res.status === 409 && ssLandRec.res.body.code === (safetyOn ? 'firmware-node' : 'firmware-record') && ssLandRec.publishedDelta === 0 && ssLandRec.writesDelta === 0,
+      `save-schema foreign schema->record safety=${safetyOn}: expected 409 & zero writes; got ${JSON.stringify(ssLandRec)}`);
+  }
+
+  // save-schema primary property: ordinary concept with TWO primary properties (ordinary first, firmware second)
+  const ssTwoPP = runChild({ action: 'save-schema', extraFixture: 'two-pp-fw', body: { concept: 'note', useNoteKey: true, schema: { properties: { x: { type: 'string' } } } } }, { safetyOn: true }).results;
+  assert(ssTwoPP.res.status === 409 && ssTwoPP.res.body.code === 'firmware-node' && ssTwoPP.publishedDelta === 0 && ssTwoPP.writesDelta === 0,
+    `save-schema 2 primary properties (second is firmware) safety=on: expected 409 & zero writes; got ${JSON.stringify(ssTwoPP)}`);
+  const ssPPLandFw = runChild({ action: 'save-schema', extraFixture: 'pp-landing-fw', body: { concept: 'note', useNoteKey: true, schema: { properties: { x: { type: 'string' } } } } }, { safetyOn: true }).results;
+  assert(ssPPLandFw.res.status === 409 && ssPPLandFw.res.body.code === 'firmware-node' && ssPPLandFw.publishedDelta === 0 && ssPPLandFw.writesDelta === 0,
+    `save-schema foreign pp->fw safety=on: expected 409 & zero writes; got ${JSON.stringify(ssPPLandFw)}`);
+  for (const safetyOn of [true, false]) {
+    const ssPPLandRec = runChild({ action: 'save-schema', extraFixture: 'pp-landing-record', body: { concept: 'note', useNoteKey: true, schema: { properties: { x: { type: 'string' } } } } }, { safetyOn }).results;
+    assert(ssPPLandRec.res.status === 409 && ssPPLandRec.res.body.code === (safetyOn ? 'firmware-node' : 'firmware-record') && ssPPLandRec.publishedDelta === 0 && ssPPLandRec.writesDelta === 0,
+      `save-schema foreign pp->record safety=${safetyOn}: expected 409 & zero writes; got ${JSON.stringify(ssPPLandRec)}`);
+  }
 });
 
 test('IW4: strfry/publish refuses assistant-authored firmware node (safety on) and record (safety on & off) for both unsigned and pre-signed paths, before publish', () => {
@@ -738,6 +1025,43 @@ test('IW4: strfry/publish refuses assistant-authored firmware node (safety on) a
   const other = runChild({ action: 'strfry-publish', presignAs: 'other', event: { kind: 39999, tags: [['d', 'installed-firmware'], ['name', 'Other Author']] } }, { safetyOn: true }).results;
   assert(other.res.status === 200 && other.res.body.success === true && other.publishedDelta === 1,
     `strfry/publish other author allowed; got ${JSON.stringify(other)}`);
+
+  // Kind-5 deletion requests: firmware node (safety on) and record (safety on & off), by 'a' and 'e' tag, alone and second, for both signAs paths
+  const probeSetup = runChild({ action: 'route-link-lock-record' }, { safetyOn: true });
+  const ordA = '39999:' + probeSetup.taPub + ':ord-sample-elem';
+  const fwA = probeSetup.U.fwElem;
+  const recA = probeSetup.U.record;
+  const fwId = '15'.repeat(32);
+  const recId = '99'.repeat(32);
+  const ordId = '25'.repeat(32);
+  for (const mode of ['assistant', 'ta']) {
+    const presignAs = mode === 'ta' ? 'ta' : null;
+    for (const [label, tags, safetyOn, expectRefused] of [
+      ['a-fw-on', [['a', fwA]], true, true],
+      ['a-fw-off', [['a', fwA]], false, false],
+      ['a-rec-on', [['a', recA]], true, true],
+      ['a-rec-off', [['a', recA]], false, true],
+      ['a-ord-then-fw-on', [['a', ordA], ['a', fwA]], true, true],
+      ['a-ord-then-rec-off', [['a', ordA], ['a', recA]], false, true],
+      ['e-fw-on', [['e', fwId]], true, true],
+      ['e-fw-off', [['e', fwId]], false, false],
+      ['e-rec-on', [['e', recId]], true, true],
+      ['e-rec-off', [['e', recId]], false, true],
+      ['e-ord-then-fw-on', [['e', ordId], ['e', fwId]], true, true],
+      ['e-ord-then-rec-off', [['e', ordId], ['e', recId]], false, true],
+      ['a-ord-only-on', [['a', ordA]], true, false],
+      ['e-ord-only-on', [['e', ordId]], true, false],
+    ]) {
+      const r = runChild({ action: 'strfry-publish', presignAs, event: { kind: 5, content: '', tags } }, { safetyOn }).results;
+      if (expectRefused) {
+        assert(r.res.status === 409 && r.publishedDelta === 0 && (mode === 'assistant' ? r.signingsDelta === 0 : true),
+          `kind-5 (${mode}) ${label}: expected 409, zero publishes, zero signings; got ${JSON.stringify(r)}`);
+      } else {
+        assert(r.res.status === 200 && r.res.body.success === true && r.publishedDelta === 1,
+          `kind-5 (${mode}) ${label}: expected 200 published=1; got ${JSON.stringify(r)}`);
+      }
+    }
+  }
 });
 
 test('IW5: neo4j/event-update refuses locked addresses; io/imports/:tempId/execute skips & lists refused items, imports the rest, and locks firmware links', () => {
@@ -775,6 +1099,81 @@ test('IW5: neo4j/event-update refuses locked addresses; io/imports/:tempId/execu
   const refusedOff = ioOff.res.body.refused || (ioOff.res.body.results || []).filter((x) => x.status === 'refused');
   assert(refusedOff.some((x) => x.slug === 'rec-item' && x.code === 'firmware-record'),
     `safety=off still refuses rec-item with firmware-record; got ${JSON.stringify(ioOff.res.body)}`);
+
+  // event-update fails closed when TA pubkey is unavailable
+  const noTa = runChild({ action: 'event-update-no-ta' }, { safetyOn: true }).results;
+  assert(noTa.res.status === 409 && noTa.res.body.code === 'firmware-check-unavailable' && noTa.writesDelta === 0,
+    `event-update with no TA key must fail closed 409; got ${JSON.stringify(noTa)}`);
+
+  // routeLinkLockRefusal refuses record on either end with safety on AND off
+  for (const safetyOn of [true, false]) {
+    const lk = runChild({ action: 'route-link-lock-record' }, { safetyOn }).results;
+    const expectCode = safetyOn ? 'firmware-node' : 'firmware-record';
+    assert(lk.fromRec && lk.fromRec.code === expectCode, `link lock from=record safety=${safetyOn}: expected ${expectCode}; got ${JSON.stringify(lk.fromRec)}`);
+    assert(lk.toRec && lk.toRec.code === expectCode, `link lock to=record safety=${safetyOn}: expected ${expectCode}; got ${JSON.stringify(lk.toRec)}`);
+  }
+
+  // Crafted zip import shapes (safety ON and OFF)
+  const meta = runChild({ action: 'route-link-lock-record' }, { safetyOn: true });
+  const taPub = meta.taPub;
+  const otherPub = '12'.repeat(32);
+  const fwId = '15'.repeat(32);
+  const recId = '99'.repeat(32);
+  for (const safetyOn of [true, false]) {
+    for (const [label, ev, mustLeaveUntouched, allowSafeImport = false] of [
+      ['array-d-record', { id: 'aa'.repeat(32), kind: 39999, pubkey: taPub, created_at: 1700009000, content: '', tags: [['d', ['installed-firmware']], ['name', 'Changed Record']] }, true],
+      ['array-d-fw', { id: 'bb'.repeat(32), kind: 39999, pubkey: taPub, created_at: 1700009000, content: '', tags: [['d', ['fw-sample-elem']], ['name', 'Changed FW']] }, true],
+      ['kind1-fw-id-ta', { id: fwId, kind: 1, pubkey: taPub, created_at: 1700009000, content: 'hi', tags: [['name', 'Changed By ID']] }, safetyOn],
+      ['kind1-fw-id-other', { id: fwId, kind: 1, pubkey: otherPub, created_at: 1700009000, content: 'hi', tags: [['name', 'Changed By Other']] }, safetyOn],
+      ['kind1-rec-id', { id: recId, kind: 1, pubkey: otherPub, created_at: 1700009000, content: 'hi', tags: [['name', 'Changed Rec ID']] }, true],
+      ['kind39999-ord-with-fw-id', { id: fwId, kind: 39999, pubkey: otherPub, created_at: 1700009000, content: '', tags: [['d', 'harmless'], ['name', 'Collide ID']] }, safetyOn],
+      ['tag-suffix-collision', { id: 'cc'.repeat(28) + fwId.slice(-8), kind: 39999, pubkey: otherPub, created_at: 1700009000, content: '', tags: [['d', 'Changed Tag'], ['name', 'Collider']] }, safetyOn],
+      ['quoted-id-pubkey', { id: "bad'id", kind: 39999, pubkey: "bad'pub", created_at: 1700009000, content: '', tags: [['d', 'ok'], ['name', 'Quoted']] }, true, true],
+    ]) {
+      if (!mustLeaveUntouched) continue;
+      const out = runChild({
+        action: 'io-execute-custom',
+        extraFixture: 'phase2-fixtures',
+        items: [{ slug: 'crafted', event: ev, word: { word: { slug: 'crafted', wordTypes: ['word'] } } }],
+      }, { safetyOn }).results;
+      if (!allowSafeImport) {
+        assert(out.res.body.imported === 0, `zip ${label} safety=${safetyOn}: must NOT import; got ${JSON.stringify(out.res.body)}`);
+        assert(out.pubCount === 0, `zip ${label} safety=${safetyOn}: nothing published to strfry; got ${out.pubCount}`);
+      }
+      assert(out.recName === 'graph: installed firmware', `zip ${label} safety=${safetyOn}: record untouched; got ${out.recName}`);
+      assert(out.fwName === 'Firmware Sample', `zip ${label} safety=${safetyOn}: fw node untouched; got ${out.fwName}`);
+      assert(out.fwTagVal === 'fw-sample-elem', `zip ${label} safety=${safetyOn}: fw tag untouched; got ${out.fwTagVal}`);
+    }
+  }
+
+  // Phase 2 membership lock (record superset, safety on & off) and Phase 2 label lock (safety flipped ON before Phase 2)
+  for (const safetyOn of [true, false]) {
+    const p2Mem = runChild({
+      action: 'io-execute-custom',
+      extraFixture: 'phase2-fixtures',
+      items: [{
+        slug: 'ord-to-rec',
+        event: { id: 'd1'.repeat(32), kind: 39999, pubkey: otherPub, created_at: 1700009000, content: '', tags: [['d', 'ord-to-rec'], ['name', 'Ord To Rec']] },
+        word: { word: { slug: 'ord-to-rec', wordTypes: ['recholder'] } },
+      }],
+    }, { safetyOn }).results;
+    const memRefused = (p2Mem.res.body.refused || []).find((x) => x.phase === 'membership' && x.slug === 'ord-to-rec');
+    assert(memRefused && p2Mem.res.body.conceptsWired === 0, `zip phase2 membership record lock safety=${safetyOn}: expected refusal; got ${JSON.stringify(p2Mem.res.body)}`);
+  }
+  const p2Label = runChild({
+    action: 'io-execute-custom',
+    extraFixture: 'phase2-fixtures',
+    flipSafetyAtConceptLookup: true,
+    checkNodeUuid: meta.U.fwElem,
+    items: [{
+      slug: 'fw-label-flip',
+      event: { id: 'd2'.repeat(32), kind: 39999, pubkey: taPub, created_at: 1700009000, content: '', tags: [['d', 'fw-sample-elem'], ['name', 'Firmware Sample']] },
+      word: { word: { slug: 'fw-label-flip', wordTypes: ['flagged'] } },
+    }],
+  }, { safetyOn: false }).results;
+  const lblRefused = (p2Label.res.body.refused || []).find((x) => x.phase === 'label' && x.label === 'Flagged');
+  assert(lblRefused && p2Label.res.body.labelsApplied === 0 && !(p2Label.checkNodeLabels || []).includes('Flagged'),
+    `zip phase2 label lock must refuse Flagged label on firmware node; got ${JSON.stringify(p2Label)}`);
 });
 
 test('IW6: neo4j/query refuses writes without install mark when safety is on, allows reads, allows writes when safety is off', () => {
@@ -804,6 +1203,38 @@ test('IW7: Proposed ADR 0006 documents the install mark, who sets it, how to rep
   ]) {
     assert(text.includes(needle), `ADR 0006 must mention ${needle}`);
   }
+  // OpenAPI documents 409 for the 6 refusing Group-1 routes and refused/refusedCount on import execute
+  const yaml = require(path.join(ROOT, 'node_modules/js-yaml'));
+  const api = yaml.load(fs.readFileSync(path.join(ROOT, 'src/api/openapi.yaml'), 'utf8'));
+  for (const p of [
+    '/api/normalize/create-concept',
+    '/api/normalize/create-element',
+    '/api/normalize/save-schema',
+    '/api/strfry/publish',
+    '/api/neo4j/event-update',
+    '/api/neo4j/query',
+  ]) {
+    assert(api.paths[p] && api.paths[p].post && api.paths[p].post.responses && api.paths[p].post.responses['409'],
+      `openapi.yaml missing 409 response on POST ${p}`);
+  }
+  const impProps = api.paths['/api/io/imports/{tempId}/execute'].post.responses['200'].content['application/json'].schema.properties || {};
+  assert(impProps.refused && impProps.refusedCount, 'openapi.yaml import execute 200 schema must declare refused and refusedCount');
+  // markInstallRequest may only be called by install.js and normalize/index.js under src/
+  const callers = [];
+  function walk(dir) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(full);
+      else if (ent.name.endsWith('.js')) {
+        const s = fs.readFileSync(full, 'utf8');
+        if (s.includes('markInstallRequest')) callers.push(path.relative(ROOT, full).replace(/\\/g, '/'));
+      }
+    }
+  }
+  walk(path.join(ROOT, 'src'));
+  callers.sort();
+  assert(JSON.stringify(callers) === JSON.stringify(['src/api/normalize/index.js', 'src/firmware/install.js', 'src/lib/routeFirmwareLock.js']),
+    `markInstallRequest callers changed unexpectedly: ${JSON.stringify(callers)}`);
 });
 
 async function run() {

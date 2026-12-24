@@ -888,6 +888,8 @@ const suites = [
   { file: 'firmware-install-e2e.test.js' },
   // Multi-node normalize routes and set/link firmware locks (ADR firmware-safety-switch/0006). Stack-free.
   { file: 'api-routes-firmware-locks-multinode.test.js' },
+  // UI refusal rendering on ImportPage, DListOverview, and DatabaseSettings (ADR firmware-safety-switch/0006). Stack-free.
+  { file: 'firmware-refusal-pages.test.js' },
   // Relationship, fork, reconcile, primary-property migration locks, and 410 route closures (ADR firmware-safety-switch/0006). Stack-free.
   { file: 'api-routes-firmware-locks-relationships-and-retirements.test.js' },
 ];

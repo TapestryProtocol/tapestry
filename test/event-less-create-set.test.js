@@ -43,6 +43,10 @@
  * (nodes.js and nodePrimitivesProbe.js do not exist; no route is registered),
  * and every H test SKIPs because no container serves the probe. That is the
  * point.
+ *
+ * Firmware safety note: live runs send write Cypher through POST /api/neo4j/query for
+ * fixture set-up or clean-up, so turn firmware safety off as the owner (PUT /api/firmware-safety)
+ * on the scratch instance before running them.
  */
 
 const fs = require('fs');

@@ -43,12 +43,12 @@
     },
     {
       "file": "src/api/neo4j/eventSync.js",
-      "text": "parts.push(`MERGE (e:NostrEvent {id: '${event.id}'})`);",
+      "text": "parts.push(`MERGE (e:NostrEvent {id: '${esc(id)}'})`);",
       "reason": "A MERGE by id, which can't take a label disjunction: the imported event itself, by its id (a kind with no address)."
     },
     {
       "file": "src/api/neo4j/eventSync.js",
-      "text": "tagParts.push(`MATCH (e:NostrEvent {id: '${event.id}'})`);",
+      "text": "tagParts.push(`MATCH (e:NostrEvent {id: '${esc(id)}'})`);",
       "reason": "A match by id: the event the statement before made, to hang its tags on."
     },
     {

@@ -508,13 +508,61 @@ async function handleImportExecute(req, res) {
     // Decision 10, Amendment 3 item 2; src/operations/catalog/export/_own.js). strfry, written first, keeps the newest
     // anyway.
     const { holdsLetterOrNewer, TURNED_AWAY } = require('../operations/catalog/export/_own');
+    const { classifyBValue } = require('../lib/bValueForms');
     const graph = require('../operations/graph');
+    const installCall = firmwareLock.isInstallRequest(req);
     for (const item of pending) {
-      const lockErr = firmwareLock.writeLockRefusal(null, item.event, { req, pubkey: item.event.pubkey });
+      const target = firmwareLock.importEventTarget(item.event);
+      if (!target.valid) {
+        results.push({ slug: item.slug, status: 'failed', reason: target.error, error: target.error });
+        refused.push({ phase: 'node', slug: item.slug, code: 'invalid-event', reason: target.error });
+        continue;
+      }
+      item.target = target;
+      const lockErr = firmwareLock.writeLockRefusal(target.uuid, item.event, { req, pubkey: target.pubkey });
       if (lockErr) {
         results.push({ slug: item.slug, status: 'refused', code: lockErr.code, reason: lockErr.message });
         refused.push({ phase: 'node', slug: item.slug, code: lockErr.code, reason: lockErr.message });
         continue;
+      }
+      if (!installCall) {
+        const existingRows = await runCypher(
+          'MATCH (n:NostrEvent|TapestryNode) WHERE n.id = $eventId OR n.uuid = $eventId OR n.uuid = $targetUuid RETURN DISTINCT n.uuid AS uuid',
+          { eventId: target.id, targetUuid: target.uuid },
+        );
+        const existingUuids = (existingRows || []).map((r) => r.uuid).filter(Boolean);
+        const existingErr = firmwareLock.addressesLockRefusal(existingUuids, { req });
+        if (existingErr) {
+          results.push({ slug: item.slug, status: 'refused', code: existingErr.code, reason: existingErr.message });
+          refused.push({ phase: 'node', slug: item.slug, code: existingErr.code, reason: existingErr.message });
+          continue;
+        }
+        if (target.tagUuids.length > 0) {
+          const ownerRows = await runCypher(
+            'MATCH (owner:NostrEvent|TapestryNode)-[:HAS_TAG]->(t:NostrEventTag) WHERE t.uuid IN $tagUuids AND owner.uuid <> $targetUuid RETURN DISTINCT owner.uuid AS uuid',
+            { tagUuids: target.tagUuids, targetUuid: target.uuid },
+          );
+          const ownerUuids = (ownerRows || []).map((r) => r.uuid).filter(Boolean);
+          const tagErr = firmwareLock.addressesLockRefusal(ownerUuids, { req });
+          if (tagErr) {
+            results.push({ slug: item.slug, status: 'refused', code: tagErr.code, reason: tagErr.message });
+            refused.push({ phase: 'node', slug: item.slug, code: tagErr.code, reason: tagErr.message });
+            continue;
+          }
+        }
+        let bLinkErr = null;
+        for (const tag of item.event.tags) {
+          if (tag[0] === 'b' && tag[1] && ['a-tag', 'event-id'].includes(classifyBValue(tag[1]))) {
+            const relType = tag[2] === 'inherit' ? 'INHERITS_FROM' : 'REFERENCES';
+            const err = firmwareLock.linkLockRefusal(target.uuid, tag[1], relType, { req });
+            if (err) { bLinkErr = err; break; }
+          }
+        }
+        if (bLinkErr) {
+          results.push({ slug: item.slug, status: 'refused', code: bLinkErr.code, reason: bLinkErr.message });
+          refused.push({ phase: 'relationship', slug: item.slug, code: bLinkErr.code, reason: bLinkErr.message });
+          continue;
+        }
       }
       try {
         await writeToStrfry(item.event);
@@ -524,7 +572,7 @@ async function handleImportExecute(req, res) {
         }
         const statements = buildImportCypher(item.event);
         await executeCypher(statements);
-        results.push({ slug: item.slug, status: 'imported', kind: item.event.kind });
+        results.push({ slug: item.slug, status: 'imported', kind: target.kind });
         importedItems.push(item);
       } catch (err) {
         console.error(`Error importing ${item.slug}:`, err.message);
@@ -541,11 +589,7 @@ async function handleImportExecute(req, res) {
       for (const item of importedItems) {
         if (!item.wordData) continue;
         const wordTypes = item.wordData.word?.wordTypes || [];
-        const dTag = item.event.tags.find(t => t[0] === 'd')?.[1];
-        const isReplaceable = item.event.kind >= 30000;
-        const uuid = isReplaceable
-          ? `${item.event.kind}:${item.event.pubkey}:${dTag}`
-          : item.event.id;
+        const uuid = item.target.uuid;
 
         for (const wt of wordTypes) {
           const concept = conceptLookup.get(wt);
@@ -565,7 +609,7 @@ async function handleImportExecute(req, res) {
             conceptsWired++;
 
             // Apply node label if nodeLabelRequired is true
-            if (concept.nodeLabelRequired && concept.nodeLabel) {
+            if (concept.nodeLabelRequired && concept.nodeLabel && /^[A-Za-z_][A-Za-z0-9_]*$/.test(concept.nodeLabel)) {
               const labelErr = firmwareLock.writeLockRefusal(uuid, null, { req });
               if (labelErr) {
                 refused.push({ phase: 'label', slug: item.slug, node: uuid, label: concept.nodeLabel, code: labelErr.code, reason: labelErr.message });
