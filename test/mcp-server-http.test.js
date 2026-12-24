@@ -11151,7 +11151,7 @@ test('OP2: owner page refuses strangers with nothing shown or removed, binds eac
   }
 });
 
-test('WP6: stateless signed page tokens let the owner open /oauth/pair/start and start a pairing after floods from many callers, enforce single-use/parallel/expiry/page-binding/memory bounds, and keep terminal pairing working', async () => {
+test('WP6: stateless signed page tokens let the owner open /oauth/pair/start and start a pairing after many loads from other callers, enforce single-use/parallel/expiry/page-binding/restart/memory bounds, and keep terminal pairing working', async () => {
   const pubOrigin = 'https://many-requests.example.test';
   const pubCb = 'https://claude.ai/api/mcp/auth_callback';
   const srv = await startMcpHttp(baseEnv({
@@ -11194,7 +11194,7 @@ test('WP6: stateless signed page tokens let the owner open /oauth/pair/start and
       rawPort: port, hostHeader: 'many-requests.example.test', extraHeaders: { 'X-Forwarded-For': ownerIp },
     });
     assert(ownerIssued.status === 200 && ownerIssued.json && ownerIssued.json.url && ownerIssued.json.code,
-      `owner start submit after floods must succeed 200; got ${show(ownerIssued)}`);
+      `owner start submit after many loads from other callers must succeed 200; got ${show(ownerIssued)}`);
 
     // 2. Same page token used a second time -> refused 400!
     const replayStart = await submitWebPairStart(pubOrigin, ownerStartPage, OWNER, {
@@ -11281,14 +11281,131 @@ test('WP6: stateless signed page tokens let the owner open /oauth/pair/start and
     const overBound = await runStartUnit(await bSvc.openWebPairStartPage());
     assert(!overBound.ok && overBound.status === 503, `3rd confirmed start past maxSpentStarts=2 must fail closed 503; got ${show(overBound)}`);
 
-    // 6. Terminal tapestry-mcp pair link STILL works after floods and when /oauth/pair/start is rate-limited.
-    const termPair1 = await pairBrowser(srv, { hostHeader: 'many-requests.example.test', rawPort: port, label: 'Terminal After Flood' });
-    assert(termPair1.cookie && termPair1.browserId, 'terminal pairing link must still work after start-page floods');
+    // 6. Terminal tapestry-mcp pair link STILL works after many loads from other callers and when /oauth/pair/start is rate-limited.
+    const termPair1 = await pairBrowser(srv, { hostHeader: 'many-requests.example.test', rawPort: port, label: 'Terminal After Loads' });
+    assert(termPair1.cookie && termPair1.browserId, 'terminal pairing link must still work after many start-page loads');
     assert((await openWebPairStart(rlSrv.origin)).status === 200, 'rl pair_start #1');
     assert((await openWebPairStart(rlSrv.origin)).status === 200, 'rl pair_start #2');
     assert((await openWebPairStart(rlSrv.origin)).status === 429, 'rl pair_start #3 must be 429');
     const termPair3 = await pairBrowser(rlSrv, { label: 'Terminal While Start Rate Limited' });
     assert(termPair3.cookie && termPair3.browserId, 'terminal pairing link must still work when /oauth/pair/start is rate-limited');
+
+    // 7. Real /oauth/pair/start token expiry (400), StoreFullError recovery (wait + reload -> 200),
+    //    and restart invalidation on the same address (400).
+    {
+      const { createOAuthRouter } = await import('../clients/mcp/src/oauth/router.js');
+      // 7a. Expired start-page token posted to /oauth/pair/start on a real server -> 400
+      const expSrv = await startMcpHttp(baseEnv({
+        TAPESTRY_MCP_WEB_PAIRING: 'on',
+        TAPESTRY_MCP_OWNER_PAGE: 'on',
+        TAPESTRY_MCP_CHALLENGE_TTL_SEC: '1',
+        TAPESTRY_MCP_RATE_LIMITS: 'pair_start=100,owner=100,pair=100',
+      }));
+      try {
+        const expPage = await openWebPairStart(expSrv.origin);
+        assert(expPage.status === 200, 'short-lived /oauth/pair/start page opens 200');
+        await sleep(1200);
+        const expSubmit = await submitWebPairStart(expSrv.origin, expPage, OWNER);
+        assert(expSubmit.status === 400 && /expired/i.test((expSubmit.json && expSubmit.json.error_description) || ''),
+          `expired /oauth/pair/start token must return 400; got ${show(expSubmit)}`);
+      } finally {
+        await expSrv.close();
+      }
+
+      // 7b. StoreFullError message tells owner to wait, reload this page, and try again — follow it to completion.
+      const fullStore = new FileOAuthStore(path.join(tmp('tapestry-mcp-wp6-full-'), 'oauth.json'), { maxPairingTokens: 1 });
+      await fullStore.setIssuer('http://127.0.0.1:0', { pairLinkTtlSec: 1 });
+      const fullSrv = http.createServer();
+      await new Promise((r) => fullSrv.listen(0, '127.0.0.1', r));
+      const fullPort = fullSrv.address().port;
+      const fullOrigin = `http://127.0.0.1:${fullPort}`;
+      await fullStore.setIssuer(fullOrigin, { pairLinkTtlSec: 1 });
+      const fullPairing = createPairingService({
+        store: fullStore,
+        issuer: fullOrigin,
+        allowedPubkeys: new Set([OWNER.pubkey]),
+        webPairing: true,
+        ownerPage: true,
+        pairLinkTtlSec: 1,
+      });
+      const fullRouter = createOAuthRouter({
+        issuer: fullOrigin,
+        canonicalResource: `${fullOrigin}/mcp`,
+        pairing: fullPairing,
+        webPairing: true,
+      });
+      fullSrv.on('request', async (req, res) => {
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const raw = Buffer.concat(chunks);
+        const fRes = await fullRouter.handleOAuthRequest(new Request(`${fullOrigin}${req.url}`, {
+          method: req.method,
+          headers: req.headers,
+          body: req.method === 'GET' || req.method === 'HEAD' ? undefined : raw,
+        }));
+        res.writeHead(fRes.status, Object.fromEntries(fRes.headers.entries()));
+        res.end(Buffer.from(await fRes.arrayBuffer()));
+      });
+      try {
+        const p1 = await openWebPairStart(fullOrigin);
+        const r1 = await submitWebPairStart(fullOrigin, p1, OWNER);
+        assert(r1.status === 200, `first pairing link must fill maxPairingTokens=1; got ${show(r1)}`);
+        const p2 = await openWebPairStart(fullOrigin);
+        const r2 = await submitWebPairStart(fullOrigin, p2, OWNER);
+        assert(r2.status === 503 && /wait a few minutes, reload this page, and try again\./i.test((r2.json && r2.json.error_description) || ''),
+          `StoreFullError must return 503 saying to wait, reload this page, and try again; got ${show(r2)}`);
+        // Follow the message: wait for room, reload /oauth/pair/start, and start a pairing cleanly.
+        await sleep(1150);
+        const pReloaded = await openWebPairStart(fullOrigin);
+        assert(pReloaded.status === 200, 'reloading /oauth/pair/start after waiting must succeed 200');
+        const rReloaded = await submitWebPairStart(fullOrigin, pReloaded, OWNER);
+        assert(rReloaded.status === 200 && rReloaded.json && rReloaded.json.url,
+          `pairing after waiting and reloading must succeed 200; got ${show(rReloaded)}`);
+      } finally {
+        if (typeof fullSrv.closeAllConnections === 'function') fullSrv.closeAllConnections();
+        await new Promise((r) => fullSrv.close(r));
+      }
+
+      // 7c. Restart on the same address invalidates an unused start-page token (400); reloading works.
+      const restartStorePath = path.join(tmp('tapestry-mcp-wp6-restart-'), 'oauth.json');
+      const rPort = await new Promise((resolve, reject) => {
+        const probe = http.createServer();
+        probe.once('error', reject);
+        probe.listen(0, '127.0.0.1', () => {
+          const p = probe.address().port;
+          probe.close(() => resolve(p));
+        });
+      });
+      const restartOrigin = `http://127.0.0.1:${rPort}`;
+      const makeRestartEnv = () => baseEnv({
+        TAPESTRY_MCP_PORT: String(rPort),
+        TAPESTRY_MCP_PUBLIC_URL: restartOrigin,
+        TAPESTRY_MCP_OAUTH_STORE: restartStorePath,
+        TAPESTRY_MCP_WEB_PAIRING: 'on',
+        TAPESTRY_MCP_OWNER_PAGE: 'on',
+        TAPESTRY_MCP_RATE_LIMITS: 'pair_start=100,owner=100,pair=100',
+      });
+      const srvA = await startMcpHttp(makeRestartEnv());
+      let beforeRestartPage;
+      try {
+        beforeRestartPage = await openWebPairStart(restartOrigin);
+        assert(beforeRestartPage.status === 200, 'start page before restart opens 200');
+      } finally {
+        await srvA.close();
+      }
+      const srvB = await startMcpHttp(makeRestartEnv());
+      try {
+        const afterRestartOld = await submitWebPairStart(restartOrigin, beforeRestartPage, OWNER);
+        assert(afterRestartOld.status === 400,
+          `start-page token issued before a restart on the same address must fail 400; got ${show(afterRestartOld)}`);
+        const afterRestartFresh = await openWebPairStart(restartOrigin);
+        const afterRestartOk = await submitWebPairStart(restartOrigin, afterRestartFresh, OWNER);
+        assert(afterRestartOk.status === 200 && afterRestartOk.json && afterRestartOk.json.url,
+          `reloading /oauth/pair/start after restart must succeed 200; got ${show(afterRestartOk)}`);
+      } finally {
+        await srvB.close();
+      }
+    }
   } finally {
     await srv.close();
     await rlSrv.close();
@@ -12533,7 +12650,7 @@ test('OP6: every pairing and owner-page next step leads to a working page, every
     'call-failed': 'could not reach the brain',
     'instance-unavailable': 'could not reach the brain',
     'write-refused': 'the request was turned away before it ran',
-    'http-redirect': 'the bridge was redirected and stopped before sending the change',
+    'http-redirect': 'the brain redirected the request, and the bridge did not follow it',
     'bad-description': 'description is not valid',
     'bad-fields': 'note details are not valid',
     'bad-name': 'name is not valid',
@@ -12728,8 +12845,8 @@ test('OP6: every pairing and owner-page next step leads to a working page, every
     const ppOk = await submitPair(mcp.origin, ppReopened, OWNER, { code: issuedLink.code });
     assert(ppOk.status === 200 && ppOk.cookie, `pairing after re-opening original link must succeed 200; got ${show(ppOk)}`);
 
-    // 2c. Owner page next steps: every owner-auth.js message + owner-page.js (567, 746, 751, 755) + router.js (413, both parse errors)
-    //     says "Reload this page and try again" (or "reload this page"), and reloading /oauth/owner leads to a working 200 view & removal!
+    // 2c. Owner page next steps: every owner-auth.js message, owner-page.js fallback/not-found message, and router.js
+    //     413/parse error says "Reload this page and try again" (or "reload this page"), and reloading /oauth/owner works.
     const regOp6 = await registerClient(mcp.origin, { client_name: 'OP6 Bot' });
     await directAuthorizeAndExchange(mcp.origin, { clientId: regOp6.data.client_id, pairCookie: ppOk.cookie });
 
@@ -12785,7 +12902,7 @@ test('OP6: every pairing and owner-page next step leads to a working page, every
       && /reload this page/i.test(remWrongAcct.json.error_description || ''),
     `removal wrong account must tell owner to switch account and reload this page; got ${show(remWrongAcct.json)}`);
 
-    // owner-page.js lines 567, 746 (unverified fallback), 751 (browser not found), 755 (access not found)
+    // owner-page.js unverified fallback, browser not found, and access not found messages
     const { createOwnerPageService } = await import('../clients/mcp/src/oauth/owner-page.js');
     const nullAuthSvc = createOwnerPageService({
       ownerView: {
@@ -12805,24 +12922,24 @@ test('OP6: every pairing and owner-page next step leads to a working page, every
     const nfB1 = { request_id: nfPg1.entry.requestId, csrf: nfPg1.entry.csrf, challenge: nfPg1.entry.challenge, view_token: nfPg1.entry.viewToken };
     const viewNullRes = await nullAuthSvc.completeOwnerView({ headers: new Headers({ origin: 'https://op6nf.example.test', cookie: nfPg1.setCsrfCookie.split(';')[0], authorization: 'DENY' }) }, JSON.stringify(nfB1), nfB1);
     assert(viewNullRes.status === 400 && /Reload this page and try again\./.test(viewNullRes.description || ''),
-      `owner-page fallback view error (567) must include "Reload this page and try again."; got ${show(viewNullRes)}`);
+      `owner-page fallback view error must include "Reload this page and try again."; got ${show(viewNullRes)}`);
     const viewAllowRes = await nullAuthSvc.completeOwnerView({ headers: new Headers({ origin: 'https://op6nf.example.test', cookie: nfPg1.setCsrfCookie.split(';')[0], authorization: 'ALLOW' }) }, JSON.stringify(nfB1), nfB1);
     const nfActCookie = viewAllowRes.setCsrfCookie.split(';')[0];
     const bActNf = viewAllowRes.data.browsers[0].remove_action;
     const gActNf = viewAllowRes.data.approvals[0].end_action;
     const remNullRes = await nullAuthSvc.completeRemoveBrowser({ headers: new Headers({ origin: 'https://op6nf.example.test', cookie: nfActCookie, authorization: 'DENY' }) }, JSON.stringify(bActNf), bActNf);
     assert(remNullRes.status === 400 && /Reload this page and try again\./.test(remNullRes.description || ''),
-      `owner-page fallback removal error (746) must include "Reload this page and try again."; got ${show(remNullRes)}`);
+      `owner-page fallback removal error must include "Reload this page and try again."; got ${show(remNullRes)}`);
     const nfPg2 = nullAuthSvc.openOwnerPage();
     const nfB2 = { request_id: nfPg2.entry.requestId, csrf: nfPg2.entry.csrf, challenge: nfPg2.entry.challenge, view_token: nfPg2.entry.viewToken };
     const viewAllow2 = await nullAuthSvc.completeOwnerView({ headers: new Headers({ origin: 'https://op6nf.example.test', cookie: nfPg2.setCsrfCookie.split(';')[0], authorization: 'ALLOW' }) }, JSON.stringify(nfB2), nfB2);
     const nfActCookie2 = viewAllow2.setCsrfCookie.split(';')[0];
     const bNotFoundRes = await nullAuthSvc.completeRemoveBrowser({ headers: new Headers({ origin: 'https://op6nf.example.test', cookie: nfActCookie2, authorization: 'ALLOW' }) }, JSON.stringify(viewAllow2.data.browsers[0].remove_action), viewAllow2.data.browsers[0].remove_action);
     assert(bNotFoundRes.status === 404 && /Reload this page and try again\./.test(bNotFoundRes.description || ''),
-      `owner-page browser not found (751) must include "Reload this page and try again."; got ${show(bNotFoundRes)}`);
+      `owner-page browser not found must include "Reload this page and try again."; got ${show(bNotFoundRes)}`);
     const gNotFoundRes = await nullAuthSvc.completeEndApproval({ headers: new Headers({ origin: 'https://op6nf.example.test', cookie: nfActCookie2, authorization: 'ALLOW' }) }, JSON.stringify(viewAllow2.data.approvals[0].end_action), viewAllow2.data.approvals[0].end_action);
     assert(gNotFoundRes.status === 404 && /Reload this page and try again\./.test(gNotFoundRes.description || ''),
-      `owner-page access not found (755) must include "Reload this page and try again."; got ${show(gNotFoundRes)}`);
+      `owner-page access not found must include "Reload this page and try again."; got ${show(gNotFoundRes)}`);
 
     // Follow owner-page instruction: reload /oauth/owner -> 200 -> view -> 200 -> end approval -> 200!
     const reloadedOwnerPg = await openOwnerPage(mcp.origin);
@@ -12831,7 +12948,7 @@ test('OP6: every pairing and owner-page next step leads to a working page, every
     assert(reloadedOwnerView.status === 200 && reloadedOwnerView.json.approvals.length === 1,
       `reloaded /oauth/owner view must succeed 200; got ${show(reloadedOwnerView)}`);
 
-    // 3. H19: damaged write-record line sends ONLY its 1-based line number ({ line: 2 }) and NEVER the damaged line's text.
+    // 3. A damaged write-record line sends ONLY its 1-based line number ({ line: 2 }) and never the line's text.
     assert(Array.isArray(reloadedOwnerView.json.writes.malformed) && reloadedOwnerView.json.writes.malformed.length === 1,
       `expected 1 malformed entry; got ${show(reloadedOwnerView.json.writes.malformed)}`);
     const malEntry = reloadedOwnerView.json.writes.malformed[0];
@@ -12846,7 +12963,7 @@ test('OP6: every pairing and owner-page next step leads to a working page, every
     const endOk = await submitOwnerAction(mcp.origin, reloadedOwnerView.json.approvals[0].end_action, reloadedOwnerView.cookie, OWNER);
     assert(endOk.status === 200 && endOk.json.ended === true, `following reload instruction must let owner end access cleanly; got ${show(endOk)}`);
 
-    // 4. H16: owner page inline script renders clickable <a href="/oauth/owner"> link inside status errors!
+    // 4. Owner page inline script renders clickable <a href="/oauth/owner"> link inside status errors.
     const errDom = await renderOwnerPageInFakeDom(reloadedOwnerPg.html, {
       viewResponse: {
         ok: false,
@@ -12857,7 +12974,7 @@ test('OP6: every pairing and owner-page next step leads to a working page, every
     assert(errDom.statusLinks.some((l) => l.href === '/oauth/owner' && l.text === '/oauth/owner'),
       `owner page script must render clickable /oauth/owner link in status errors; got ${show(errDom.statusLinks)} text=${show(errDom.statusText)}`);
 
-    // 5. H9: single-view action button ceiling at 2048 evicts buttons beyond 2048 so memory stays strictly bounded.
+    // 5. Single-view action button ceiling at 2048 evicts buttons beyond 2048 so memory stays bounded.
     const capSvc = createOwnerPageService({
       ownerView: {
         async listPairedBrowsers() { return []; },
@@ -13730,10 +13847,13 @@ test('HW20: throwing firmware guard refuses and audits, unloaded-operations audi
     }
   }
 
-  // 2. 60 writes arriving while the operations list is unloaded leave only MAX_REFUSED_INPUT_AUDIT_PER_WINDOW (10) lines.
+  // 2. Writes arriving while the operations list is unloaded leave MAX_REFUSED_INPUT_AUDIT_PER_WINDOW (10) lines
+  //    per approval: two distinct approvals each leave their own 10 lines (20 total).
   {
     const auditEntries = [];
-    const auth = { clientId: 'c-unloaded', scopes: ['mcp', 'mcp:write:phase-1'], extra: { writes: 'phase-1', grantId: 'grant_unloaded_cap', clientName: 'UnloadedBot', pubkey: OWNER.pubkey } };
+    const authA = { clientId: 'c-unloaded-a', scopes: ['mcp', 'mcp:write:phase-1'], extra: { writes: 'phase-1', grantId: 'grant_unloaded_cap_a', clientName: 'UnloadedBotA', pubkey: OWNER.pubkey } };
+    const authB = { clientId: 'c-unloaded-b', scopes: ['mcp', 'mcp:write:phase-1'], extra: { writes: 'phase-1', grantId: 'grant_unloaded_cap_b', clientName: 'UnloadedBotB', pubkey: OWNER.pubkey } };
+    let activeAuth = authA;
     const unloadedFactory = serverMod.createTapestryMcpFactory({
       client: {
         origin: 'http://127.0.0.1:9',
@@ -13741,7 +13861,7 @@ test('HW20: throwing firmware guard refuses and audits, unloaded-operations audi
         async callOperation() { throw new Error('must not reach instance'); },
       },
       config: { policy: { writes: 'phase-1', allowedWrites: new Set(['graph create-element']), disallowedInputs: {}, defaults: { enabled: false } }, writesNote: '' },
-      getAuth: () => auth,
+      getAuth: () => activeAuth,
       requireAuth: true,
       firmwareGuard: { async checkWrite() { return { allow: true }; } },
       writeAudit: {
@@ -13756,18 +13876,25 @@ test('HW20: throwing firmware guard refuses and audits, unloaded-operations audi
     });
     const handler = createMcpHandler(unloadedFactory, { onerror: () => {} });
     try {
-      for (let i = 0; i < 60; i += 1) {
-        const res = await handler.fetch(new Request('http://127.0.0.1/mcp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
-          body: JSON.stringify({ jsonrpc: '2.0', id: i + 1, method: 'tools/call', params: { name: 'graph_create_element', arguments: { name: `n${i}` } } }),
-        }), { authInfo: auth });
-        const parsed = parseToolResult(parseSseOrJson(await res.text()));
-        assert(parsed.isError && parsed.json && parsed.json.code === 'instance-unavailable',
-          `unloaded write ${i} must return instance-unavailable; got ${show(parsed)}`);
+      for (const auth of [authA, authB]) {
+        activeAuth = auth;
+        for (let i = 0; i < 60; i += 1) {
+          const res = await handler.fetch(new Request('http://127.0.0.1/mcp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: i + 1, method: 'tools/call', params: { name: 'graph_create_element', arguments: { name: `n${i}` } } }),
+          }), { authInfo: auth });
+          const parsed = parseToolResult(parseSseOrJson(await res.text()));
+          assert(parsed.isError && parsed.json && parsed.json.code === 'instance-unavailable',
+            `unloaded write ${i} for ${auth.extra.grantId} must return instance-unavailable; got ${show(parsed)}`);
+        }
       }
-      assert(auditEntries.length === serverMod.MAX_REFUSED_INPUT_AUDIT_PER_WINDOW,
-        `60 unloaded-list writes must record strictly ${serverMod.MAX_REFUSED_INPUT_AUDIT_PER_WINDOW} audit lines; got ${auditEntries.length}`);
+      const forA = auditEntries.filter((e) => e.grantId === authA.extra.grantId);
+      const forB = auditEntries.filter((e) => e.grantId === authB.extra.grantId);
+      assert(forA.length === serverMod.MAX_REFUSED_INPUT_AUDIT_PER_WINDOW
+        && forB.length === serverMod.MAX_REFUSED_INPUT_AUDIT_PER_WINDOW
+        && auditEntries.length === 2 * serverMod.MAX_REFUSED_INPUT_AUDIT_PER_WINDOW,
+      `each approval must leave strictly ${serverMod.MAX_REFUSED_INPUT_AUDIT_PER_WINDOW} unloaded-list audit lines (20 total); got A=${forA.length}, B=${forB.length}, total=${auditEntries.length}`);
     } finally {
       await handler.close().catch(() => {});
     }
