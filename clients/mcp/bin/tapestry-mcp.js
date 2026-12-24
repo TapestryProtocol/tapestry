@@ -18,11 +18,12 @@ async function main() {
   if (argv[0] === 'grants') {
     const { runGrantsCommand } = await import('../src/grants.js');
     try {
-      process.exit(runGrantsCommand(argv.slice(1)));
+      process.exitCode = runGrantsCommand(argv.slice(1));
     } catch (err) {
       process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`);
-      process.exit(2);
+      process.exitCode = 2;
     }
+    return;
   }
   if (argv[0] === 'writes') {
     const { runWritesCommand } = await import('../src/writes.js');
@@ -37,11 +38,12 @@ async function main() {
   if (argv[0] === 'pair') {
     const { runPairCommand } = await import('../src/pair.js');
     try {
-      process.exit(await runPairCommand(argv.slice(1)));
+      process.exitCode = await runPairCommand(argv.slice(1));
     } catch (err) {
       process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`);
-      process.exit(2);
+      process.exitCode = 2;
     }
+    return;
   }
 
   const io = { err: (s) => process.stderr.write(s) };

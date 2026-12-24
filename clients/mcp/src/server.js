@@ -116,6 +116,7 @@ export function createTapestryMcpFactory({
   writeLimiter = null,
   firmwareGuard = null,
   verifyWriteCallerRole = null,
+  hasRawProtoArg = null,
   onWarning = (msg) => process.stderr.write(`${msg}\n`),
   onError = (err) => process.stderr.write(`tapestry-mcp: ${(err && err.message) || err}\n`),
 }) {
@@ -345,9 +346,16 @@ export function createTapestryMcpFactory({
         }
       }
 
+      let argsForMapping = args;
+      if (typeof hasRawProtoArg === 'function' && hasRawProtoArg(name)) {
+        argsForMapping = args && typeof args === 'object' && !Array.isArray(args)
+          ? Object.assign(Object.create(null), args)
+          : Object.create(null);
+        Object.defineProperty(argsForMapping, '__proto__', { value: null, enumerable: true, configurable: true });
+      }
       let opInputs;
       try {
-        opInputs = toOperationInputs(args, op, callerPolicy.defaults);
+        opInputs = toOperationInputs(argsForMapping, op, callerPolicy.defaults);
       } catch (err) {
         if (err && err.code === 'unknown-input') {
           if (isRemoteWrite && (!grantKey || shouldAuditRefusedInput(grantKey, Date.now()))) {
@@ -434,7 +442,18 @@ export function createTapestryMcpFactory({
 
       // Final install-state read as the last check right before writing the pending audit line and sending the write.
       if (isRemoteWrite && firmwareGuard) {
-        const installCheck = await firmwareGuard.checkNoFirmwareInstall();
+        let installCheck;
+        try {
+          installCheck = await firmwareGuard.checkNoFirmwareInstall();
+        } catch (err) {
+          const errMsg = err && err.message ? err.message : String(err);
+          onError(new Error(`write '${op.group} ${op.name}' firmware-check-unavailable: ${errMsg}`));
+          recordLocalRefusal('firmware-check-unavailable', 503, 'refused');
+          return formatToolError(
+            'firmware-check-unavailable',
+            'Cannot check whether a firmware install is running. Nothing changed.',
+          );
+        }
         if (!installCheck || installCheck.allow !== true) {
           const code = (installCheck && installCheck.code) || 'firmware-check-unavailable';
           const outcome = (installCheck && installCheck.outcome) || 'refused';

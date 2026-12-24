@@ -198,6 +198,7 @@ export async function startHttpServer({
   };
 
   const authStorage = new AsyncLocalStorage();
+  const rawProtoStorage = new AsyncLocalStorage();
   const factory = createTapestryMcpFactory({
     client,
     config,
@@ -207,6 +208,10 @@ export async function startHttpServer({
     writeLimiter,
     firmwareGuard: createHttpFirmwareGuard({ client }),
     verifyWriteCallerRole: () => verifyAdminWriteRole(client),
+    hasRawProtoArg: (toolName) => {
+      const flagged = rawProtoStorage.getStore();
+      return Boolean(flagged && flagged.has(toolName));
+    },
     onWarning,
     onError,
   });
@@ -355,7 +360,32 @@ export async function startHttpServer({
       }
       const auth = await bearerGate(request);
       if (auth instanceof Response) return auth;
-      return authStorage.run(auth, () => mcpHandler.fetch(request, { authInfo: auth }));
+      let forwarded = request;
+      let flaggedProtoTools = null;
+      if (request.method === 'POST') {
+        const rawBody = await request.text();
+        forwarded = new Request(request.url, {
+          method: request.method,
+          headers: request.headers,
+          body: rawBody,
+        });
+        try {
+          const parsed = JSON.parse(rawBody);
+          const msgs = Array.isArray(parsed) ? parsed : [parsed];
+          for (const msg of msgs) {
+            if (msg && msg.method === 'tools/call' && msg.params && typeof msg.params === 'object') {
+              const callArgs = msg.params.arguments;
+              if (callArgs && typeof callArgs === 'object' && !Array.isArray(callArgs)
+                && Object.prototype.hasOwnProperty.call(callArgs, '__proto__')
+                && typeof msg.params.name === 'string') {
+                if (!flaggedProtoTools) flaggedProtoTools = new Set();
+                flaggedProtoTools.add(msg.params.name);
+              }
+            }
+          }
+        } catch { /* non-JSON body passes through to the MCP handler */ }
+      }
+      return authStorage.run(auth, () => rawProtoStorage.run(flaggedProtoTools, () => mcpHandler.fetch(forwarded, { authInfo: auth })));
     }
 
     return new Response(JSON.stringify({ error: 'not_found' }), {

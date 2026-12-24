@@ -174,6 +174,7 @@ module.exports = {
     // Rename it there too, or the gate goes blind to a running install.
     const held = context && typeof context.heldLock === 'string' && context.heldLock ? context.heldLock : null;
     const lock = held ? heldBy(held, store) : await C.begin('seed-firmware');
+    let committed = false;
     try {
       const at = new Date().toISOString();
       const caller = context && context.caller;
@@ -184,6 +185,8 @@ module.exports = {
         const planned = S.plan(target, state, { take: inputs.take, takeRelationships: inputs.takeRelationships, takeAll: inputs.takeAll === true });
         return { p: planned, wrote: planned.writes ? await S.apply(tx, target, state, planned, { caller, at }) : null };
       });
+      committed = true;
+      require('../../../lib/installedFirmware').invalidate();
       const cacheOutOfDate = wrote ? await S.refreshCache(wrote.written) : 0;
       // The rules run in the order of the rulebook just written, so the reader loads again first (ADR 0111 Decision 2).
       await reloadReader(graph);
@@ -209,6 +212,7 @@ module.exports = {
         note: noteOf({ version: target.version, counts, rels, wrote: !!wrote, letterOutOfDate, cacheOutOfDate }),
       };
     } finally {
+      if (committed) require('../../../lib/installedFirmware').invalidate();
       if (!held) store.releaseLock(lock.runId);
     }
   },
