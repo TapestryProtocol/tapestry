@@ -51,7 +51,7 @@ A concept with more than one JSON Schema now fails on its own Health Audit tab t
 
 ## 5. Quality state at close
 
-- **Test gate over the closed tree:** running on the close commit when this was written; its result is added here once it ends.
+- **Test gate over the closed tree:** `20261224T074305Z-16698-3871` on 4cf1f975, PASS, 14586 passed, 0 failed, 665 skipped, 806/806 suites. Only this line has changed since.
 - **At the review:** `20261224T065729Z-20925-2caf` on e5fd8bf0, PASS, 14586 passed, 0 failed, 665 skipped, 806/806 suites.
 - **On real data:** the operation ran outside the instance over the owner's graph, read-only, on 2026-12-24: 94 concepts, 92 JSON Schemas, 87 match, 2 differ, 3 have no section. Two pages took about 2 s over the network.
 - **Not verified:** the read inside an instance, where the ADR expects about 0.3 s more for each page of 50 on the first visit after a restart; `npm run test:playwright`, which was not run.
