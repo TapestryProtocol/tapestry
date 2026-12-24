@@ -16,7 +16,7 @@ A concept's own tab says whether that concept is sound. With about a hundred con
 
 ## Stories
 
-1. `stories/graph-health-audit/1-json-schemas-and-property-trees.md`: the sub-tab "JSON Schemas and Property Trees". *(Approved)*
+1. `stories/graph-health-audit/1-json-schemas-and-property-trees.md`: the sub-tab "JSON Schemas and Property Trees". *(Done)*
 
 **Later, not planned:** Overview, Node Status and Node Reduction; the same audit for one tapestry; the database stats.
 

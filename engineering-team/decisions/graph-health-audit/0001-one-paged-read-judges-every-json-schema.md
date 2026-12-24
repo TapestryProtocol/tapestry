@@ -152,4 +152,4 @@ Small points the tests had to settle. Points 1 and 2 add words.
 
 ## Amendment 2 (2026-12-24, from the review; the owner asked for the fix: "Yes, make those fixes and add the note.")
 
-**`fields` tells "too large to count" from "nothing to look for".** This adds to Decision 1. With a property tree of over 1,000 property nodes, `fields` is `{ named, held: null }`, and "Property tree" is empty. It is null only when there is no usable JSON Schema or no section. The first build answered null in both cases, so with two primary properties and such a tree the cell said "No fields to look for", which was untrue.
+**`fields` tells "too large to count" from "nothing to look for".** This adds to Decision 1. With a property tree of over 1,000 property nodes, `fields` is `{ named, held: null }`, and "Property tree" is empty when there are fields. It is null only when there is no usable JSON Schema or no section. The first build answered null in both cases, so with two primary properties and such a tree the cell said "No fields to look for", which was untrue.
