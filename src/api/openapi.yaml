@@ -1097,6 +1097,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware safety lock (`firmware-concept`, `firmware-node`, `firmware-record`, or `firmware-unlisted`)
         '200':
           description: Concept created, or success false if the name is taken and overwrite isn't set
           content:
@@ -1225,6 +1227,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware safety lock (`firmware-node`, `firmware-record`, or `firmware-unlisted`)
         '200':
           description: Element created
           content:
@@ -1273,6 +1277,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware safety lock (`firmware-concept`, `firmware-node`, `firmware-record`, or `firmware-unlisted`)
         '200':
           description: Schema saved
           content:
@@ -3692,6 +3698,8 @@ paths:
           description: >-
             A write, or a read that isn't a plain read of the graph, from anyone but the owner's session or a
             direct-local caller
+        '409':
+          description: Write query refused while firmware safety is on (`firmware-node`) unless run through `POST /api/firmware/install`
 
   /api/neo4j/event-check:
     get:
@@ -3747,6 +3755,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware safety lock (`firmware-node`, `firmware-record`, `firmware-unlisted`, or `firmware-check-unavailable`)
         '200':
           description: Event updated, or turned away unchanged
           content:
@@ -3905,6 +3915,8 @@ paths:
       responses:
         '403':
           description: signAs "assistant" from anyone but the owner or a direct-local caller, or a kind 0 signed as the assistant
+        '409':
+          description: Refused by the firmware safety lock (`firmware-node`, `firmware-record`, `firmware-unlisted`, or `firmware-check-unavailable`)
         '200':
           description: Event published
           content:
@@ -5422,7 +5434,34 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  imported:
+                    type: integer
+                  skipped:
+                    type: integer
+                  failed:
+                    type: integer
+                  refusedCount:
+                    type: integer
+                  refused:
+                    type: array
+                    items:
+                      type: object
+                  total:
+                    type: integer
+                  conceptsWired:
+                    type: integer
+                  labelsApplied:
+                    type: integer
+                  graphRelsCreated:
+                    type: integer
+                  results:
+                    type: array
+                    items:
+                      type: object
 
   # ──────────────────────────────────────────────
   # Tapestry Key / LMDB

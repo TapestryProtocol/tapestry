@@ -950,9 +950,12 @@ t('D4 (AC-6): BIBLE §7\'s Firmware Install section says an install makes the an
 });
 
 t('D5 (ADR deliverable): a ledger row records the hazard found in passing — two of today\'s installs at once share internal mode', () => {
-  const text = ledgerRow(OVERLAP_ROW, OVERLAP_ROW_ID);
+  assert(fs.existsSync(OVERLAP_ROW), `ledger/${OVERLAP_ROW_ID}.md does not exist yet.`);
+  const text = readSafe(OVERLAP_ROW);
+  assert(/\*\*Id:\*\*\s*2026-11-22-overlapping-installs-share-internal-mode/.test(text), 'ledger id must match filename');
   assert(/internal mode|_internalMode/i.test(text),
     `ledger/${OVERLAP_ROW_ID}.md must name the module-wide internal mode the two installs share (ADR 0004 Consequences).`);
+  assert(/\*\*Status:\*\*\s*(OPEN|DONE)\b/.test(text), 'ledger status must be OPEN or DONE');
 });
 
 t('D6 (round 1, finding 7): the two rows carry the UTC day they were minted — the 2026-11-21 files are gone, not copied', () => {

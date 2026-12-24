@@ -30,6 +30,7 @@ function Neo4jStatus({ uuid, event }) {
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(null); // null | 'import' | 'expand' | 'full'
   const [error, setError] = useState(null);
+  const [importSummary, setImportSummary] = useState(null);
   const [itemCount, setItemCount] = useState(null); // number of DList items available
 
   // Fetch item count
@@ -125,6 +126,8 @@ function Neo4jStatus({ uuid, event }) {
     try {
       setActing('full');
       setError(null);
+      setImportSummary(null);
+      const refused = [];
       // Step 1: Import header
       const res = await fetch('/api/neo4j/event-update', {
         method: 'POST',
@@ -160,6 +163,7 @@ function Neo4jStatus({ uuid, event }) {
         });
         const itemData = await itemRes.json();
         if (!itemData.success) {
+          refused.push({ uuid: itemUuid, step: 'import', reason: itemData.error || 'Refused' });
           console.warn(`Failed to import item ${itemUuid}: ${itemData.error}`);
         }
       }
@@ -184,13 +188,16 @@ function Neo4jStatus({ uuid, event }) {
             });
             const wireData = await wireRes.json();
             if (!wireData.success && !wireData.error?.includes('already')) {
+              refused.push({ uuid: itemUuid, step: 'wire', reason: wireData.error || 'Refused' });
               console.warn(`Failed to wire item ${itemUuid}: ${wireData.error}`);
             }
           } catch (wireErr) {
+            refused.push({ uuid: itemUuid, step: 'wire', reason: wireErr.message || 'Refused' });
             console.warn(`Failed to wire item ${itemUuid}: ${wireErr.message}`);
           }
         }
       }
+      setImportSummary({ total: items.length, refused });
       await fetchStatus();
     } catch (err) {
       setError(err.message);
@@ -223,17 +230,30 @@ function Neo4jStatus({ uuid, event }) {
 
   if (!status) return null;
 
+  const refusedBanner = importSummary && importSummary.refused.length > 0 ? (
+    <div className="neo4j-status neo4j-warning" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem', marginTop: '0.4rem' }}>
+      <strong>{importSummary.refused.length} item{importSummary.refused.length !== 1 ? 's' : ''} refused</strong>
+      {importSummary.refused.map((r, i) => (
+        <div key={`${r.uuid}-${r.step}-${i}`} style={{ fontSize: '0.85em' }}>
+          <code>{r.uuid}</code> ({r.step}): {r.reason}
+        </div>
+      ))}
+    </div>
+  ) : null;
+
+  let statusBlock;
   switch (status.status) {
     case 'in_sync':
-      return (
+      statusBlock = (
         <div className="neo4j-status">
           <span className="neo4j-badge neo4j-synced">✅ In Neo4j</span>
           <span className="neo4j-detail">Synced — id matches strfry</span>
         </div>
       );
+      break;
 
     case 'missing_from_neo4j':
-      return (
+      statusBlock = (
         <div className="neo4j-status" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.5rem' }}>
           <span className="neo4j-badge neo4j-missing">⬜ Not in Neo4j</span>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', width: '100%' }}>
@@ -268,9 +288,10 @@ function Neo4jStatus({ uuid, event }) {
           </div>
         </div>
       );
+      break;
 
     case 'neo4j_outdated':
-      return (
+      statusBlock = (
         <div className="neo4j-status">
           <span className="neo4j-badge neo4j-outdated">🔶 Outdated in Neo4j</span>
           <span className="neo4j-detail">
@@ -285,17 +306,19 @@ function Neo4jStatus({ uuid, event }) {
           </button>
         </div>
       );
+      break;
 
     case 'missing_from_strfry':
-      return (
+      statusBlock = (
         <div className="neo4j-status">
           <span className="neo4j-badge neo4j-warning">⚠️ In Neo4j but not in strfry</span>
           <span className="neo4j-detail">Orphaned node</span>
         </div>
       );
+      break;
 
     case 'neo4j_newer_or_conflict':
-      return (
+      statusBlock = (
         <div className="neo4j-status">
           <span className="neo4j-badge neo4j-warning">⚠️ Conflict</span>
           <span className="neo4j-detail">
@@ -303,14 +326,22 @@ function Neo4jStatus({ uuid, event }) {
           </span>
         </div>
       );
+      break;
 
     default:
-      return (
+      statusBlock = (
         <div className="neo4j-status">
           <span className="neo4j-badge neo4j-error">Unknown status: {status.status}</span>
         </div>
       );
   }
+
+  return (
+    <div>
+      {statusBlock}
+      {refusedBanner}
+    </div>
+  );
 }
 
 export default function DListOverview() {

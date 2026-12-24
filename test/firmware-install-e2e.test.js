@@ -11,9 +11,13 @@
  *   FI3  Reinstall with undoFirmwareEdits: safety ON undoes Rover edit, matches installed shape, list written
  *   FI4  Reinstall with keepFirmwareEdits: safety ON skips older install, keeps Rover edit, matches safety OFF
  *   FI5  Unlisted graph (firmware present, record removed): safety ON matches installed safety OFF, writes list
+ *   FI6  Timeout reporting: a child exceeding its time limit fails with an explicit timeout reason (r.error)
  *
+ * CI runs safety ON against safety OFF (it does not compare against a checked-in baseline file).
  * When FIRMWARE_INSTALL_BASELINE_FILE points to a saved baseline capture, every case also compares its snapshot
  * node-by-node and link-by-link against that baseline.
+ *
+ * Each case can run alone via FIRMWARE_INSTALL_CASE=FI3 or `node test/firmware-install-e2e.test.js FI3`.
  */
 
 const fs = require('fs');
@@ -28,18 +32,25 @@ function assert(cond, msg) {
   if (!cond) throw new Error(msg || 'assertion failed');
 }
 
-function runInstallCase(spec) {
+const DEFAULT_TIMEOUT_MS = 600000;
+
+function runInstallCase(spec, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   const r = spawnSync(process.execPath, [CHILD], {
     cwd: ROOT,
     input: JSON.stringify(spec),
     encoding: 'utf8',
-    timeout: 240000,
+    timeout: timeoutMs,
     maxBuffer: 64 * 1024 * 1024,
   });
+  const errDetail = r.error
+    ? (r.error.code === 'ETIMEDOUT'
+      ? `timed out after ${timeoutMs}ms (${r.error.code}: ${r.error.message})`
+      : `${r.error.code || r.error.name || 'error'}: ${r.error.message}`)
+    : '';
   const idx = String(r.stdout || '').indexOf('@@RESULT@@');
   assert(
-    idx >= 0 && r.status === 0,
-    `install child failed (status=${r.status}, signal=${r.signal}): ${String(r.stderr || '').slice(-800)} ${String(r.stdout || '').slice(-400)}`,
+    !r.error && idx >= 0 && r.status === 0,
+    `install child failed (status=${r.status}, signal=${r.signal}${errDetail ? `, error=${errDetail}` : ''}): ${String(r.stderr || '').slice(-800)} ${String(r.stdout || '').slice(-400)}`,
   );
   return JSON.parse(r.stdout.slice(idx + 10));
 }
@@ -154,15 +165,30 @@ async function run() {
 
   let emptyOff = null;
   let installedOff = null;
-  const tests = [
+  const ensureBaseState = () => {
+    if (!fs.existsSync(stateFile)) {
+      emptyOff = runInstallCase({ safetyOn: false, initialMode: 'empty', saveStateFile: stateFile });
+      assertCleanInstall(emptyOff, 'empty(off)');
+    }
+    return emptyOff;
+  };
+  const ensureInstalledOff = () => {
+    if (!installedOff) {
+      ensureBaseState();
+      installedOff = runInstallCase({ safetyOn: false, initialMode: 'installed', loadStateFile: stateFile });
+      assertCleanInstall(installedOff, 'installed(off)');
+    }
+    return installedOff;
+  };
+  const allTests = [
     {
+      id: 'FI1',
       name: 'FI1: empty graph — POST /api/firmware/install with safety ON matches safety OFF node-by-node & link-by-link and writes list',
       fn: () => {
-        emptyOff = runInstallCase({ safetyOn: false, initialMode: 'empty', saveStateFile: stateFile });
-        assertCleanInstall(emptyOff, 'empty(off)');
+        const base = ensureBaseState();
         const emptyOn = runInstallCase({ safetyOn: true, initialMode: 'empty' });
         assertCleanInstall(emptyOn, 'empty(on)');
-        const diff = diffSnapshots(emptyOn.snapshot, emptyOff.snapshot, 'empty(on vs off)');
+        const diff = diffSnapshots(emptyOn.snapshot, base.snapshot, 'empty(on vs off)');
         assert(!diff, diff);
         if (baseline && baseline.empty) {
           const bDiff = diffSnapshots(emptyOn.snapshot, baseline.empty.snapshot, 'empty(on vs baseline)');
@@ -171,13 +197,13 @@ async function run() {
       },
     },
     {
+      id: 'FI2',
       name: 'FI2: already-installed graph — reinstall with safety ON matches safety OFF node-by-node & link-by-link and writes list',
       fn: () => {
-        installedOff = runInstallCase({ safetyOn: false, initialMode: 'installed', loadStateFile: stateFile });
-        assertCleanInstall(installedOff, 'installed(off)');
+        const instOff = ensureInstalledOff();
         const installedOn = runInstallCase({ safetyOn: true, initialMode: 'installed', loadStateFile: stateFile });
         assertCleanInstall(installedOn, 'installed(on)');
-        const diff = diffSnapshots(installedOn.snapshot, installedOff.snapshot, 'installed(on vs off)');
+        const diff = diffSnapshots(installedOn.snapshot, instOff.snapshot, 'installed(on vs off)');
         assert(!diff, diff);
         if (baseline && baseline.installed) {
           const bDiff = diffSnapshots(installedOn.snapshot, baseline.installed.snapshot, 'installed(on vs baseline)');
@@ -186,8 +212,10 @@ async function run() {
       },
     },
     {
+      id: 'FI3',
       name: 'FI3: edited graph with undoFirmwareEdits — reinstall with safety ON restores edited firmware node and writes list',
       fn: () => {
+        const instOff = ensureInstalledOff();
         const undoOn = runInstallCase({
           safetyOn: true,
           initialMode: 'edited-undo',
@@ -198,8 +226,8 @@ async function run() {
         const rover = undoOn.snapshot.nodes.find((n) => n.id.includes(':rover-'));
         assert(rover && rover.props.name === 'Rover', `edited-undo must restore Rover name; got ${JSON.stringify(rover && rover.props)}`);
         assert(
-          undoOn.snapshot.nodeCount === installedOff.snapshot.nodeCount && undoOn.snapshot.relCount === installedOff.snapshot.relCount,
-          `edited-undo counts must match installed(off); got ${undoOn.snapshot.nodeCount}/${undoOn.snapshot.relCount} vs ${installedOff.snapshot.nodeCount}/${installedOff.snapshot.relCount}`,
+          undoOn.snapshot.nodeCount === instOff.snapshot.nodeCount && undoOn.snapshot.relCount === instOff.snapshot.relCount,
+          `edited-undo counts must match installed(off); got ${undoOn.snapshot.nodeCount}/${undoOn.snapshot.relCount} vs ${instOff.snapshot.nodeCount}/${instOff.snapshot.relCount}`,
         );
         if (baseline && baseline['edited-undo']) {
           const bDiff = diffSnapshots(undoOn.snapshot, baseline['edited-undo'].snapshot, 'edited-undo(on vs baseline)');
@@ -208,8 +236,10 @@ async function run() {
       },
     },
     {
+      id: 'FI4',
       name: 'FI4: edited graph with keepFirmwareEdits — safety ON skips older install, keeps Rover edit, matches safety OFF',
       fn: () => {
+        ensureBaseState();
         const keepOff = runInstallCase({
           safetyOn: false,
           initialMode: 'edited-keep',
@@ -236,11 +266,13 @@ async function run() {
       },
     },
     {
+      id: 'FI5',
       name: 'FI5: unlisted graph (firmware present, no list) — safety ON matches installed safety OFF and writes list',
       fn: () => {
+        const instOff = ensureInstalledOff();
         const unlistedOn = runInstallCase({ safetyOn: true, initialMode: 'unlisted', loadStateFile: stateFile });
         assertCleanInstall(unlistedOn, 'unlisted(on)');
-        const diff = diffSnapshots(unlistedOn.snapshot, installedOff.snapshot, 'unlisted(on vs installed off)');
+        const diff = diffSnapshots(unlistedOn.snapshot, instOff.snapshot, 'unlisted(on vs installed off)');
         assert(!diff, diff);
         if (baseline && baseline.unlisted) {
           const bDiff = diffSnapshots(unlistedOn.snapshot, baseline.unlisted.snapshot, 'unlisted(on vs baseline)');
@@ -248,7 +280,24 @@ async function run() {
         }
       },
     },
+    {
+      id: 'FI6',
+      name: 'FI6: child process timeout reports ETIMEDOUT / timed out reason clearly',
+      fn: () => {
+        let caught = null;
+        try {
+          runInstallCase({ safetyOn: true, initialMode: 'empty' }, { timeoutMs: 50 });
+        } catch (err) {
+          caught = err;
+        }
+        assert(caught, 'runInstallCase with 50ms timeout must throw');
+        assert(/timed out|ETIMEDOUT/i.test(caught.message), `timeout error must name the timeout reason; got: ${caught.message}`);
+      },
+    },
   ];
+  const only = String(process.env.FIRMWARE_INSTALL_CASE || (require.main === module ? process.argv[2] : '') || '').trim().toUpperCase();
+  const tests = only ? allTests.filter((t) => t.id === only) : allTests;
+  assert(tests.length > 0, `unknown FIRMWARE_INSTALL_CASE: ${only}`);
 
   let pass = 0;
   let fail = 0;

@@ -427,14 +427,19 @@ export default function ImportPage() {
               </div>
             )}
 
-            {importResult && (
+            {importResult && (() => {
+              const refusedItems = (importResult.results || []).filter(r => r.status === 'refused');
+              const refusedNonNode = (importResult.refused || []).filter(r => r.phase !== 'node');
+              const totalRefused = importResult.refusedCount ?? (refusedItems.length + refusedNonNode.length);
+              const hasIssues = importResult.failed > 0 || totalRefused > 0;
+              return (
               <div style={{ marginTop: '1rem' }}>
-                <div className={`health-banner ${importResult.failed > 0 ? 'health-warn' : 'health-pass'}`}>
+                <div className={`health-banner ${hasIssues ? 'health-warn' : 'health-pass'}`}>
                   <span className="health-banner-icon">
-                    {importResult.failed > 0 ? 'Warning' : 'Done'}
+                    {hasIssues ? 'Warning' : 'Done'}
                   </span>
                   <span>
-                    {importResult.imported} imported, {importResult.skipped} skipped, {importResult.failed} failed
+                    {importResult.imported} imported, {importResult.skipped} skipped, {totalRefused} refused, {importResult.failed} failed
                     {' · '}
                     {importResult.conceptsWired || 0} concept links, {importResult.labelsApplied || 0} labels, {importResult.graphRelsCreated || 0} graph relationships
                   </span>
@@ -458,12 +463,14 @@ export default function ImportPage() {
                             <span style={{
                               color: r.status === 'imported' ? 'var(--green)'
                                 : r.status === 'skipped' ? 'var(--text-muted)'
+                                : r.status === 'refused' ? 'var(--warning, #e6a700)'
                                 : 'var(--red, #e55)',
                               fontWeight: 600,
                               fontSize: '0.9em',
                             }}>
                               {r.status === 'imported' ? '✓ Imported'
                                 : r.status === 'skipped' ? '⊘ Skipped'
+                                : r.status === 'refused' ? '⊘ Refused'
                                 : '✗ Failed'}
                             </span>
                           </td>
@@ -476,6 +483,31 @@ export default function ImportPage() {
                   </table>
                 </div>
 
+                {refusedNonNode.length > 0 && (
+                  <div className="data-table-wrapper" style={{ marginTop: '0.75rem', maxHeight: '220px', overflowY: 'auto' }}>
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Refused phase</th>
+                          <th>Slug</th>
+                          <th>Target</th>
+                          <th>Reason</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {refusedNonNode.map((r, idx) => (
+                          <tr key={`${r.phase}-${r.slug}-${idx}`}>
+                            <td>{r.phase}</td>
+                            <td><strong>{r.slug}</strong></td>
+                            <td style={{ fontSize: '0.85em' }}>{r.type || r.label || r.node || r.to || '—'}</td>
+                            <td style={{ color: 'var(--text-muted)', fontSize: '0.9em' }}>{r.reason || ''}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
                 {importResult.imported > 0 && (
                   <p style={{ marginTop: '0.75rem', color: 'var(--text-muted)', fontSize: '0.9em' }}>
                     💡 Events written to strfry and Neo4j with concept links, labels, and graph relationships.
@@ -485,7 +517,8 @@ export default function ImportPage() {
                   </p>
                 )}
               </div>
-            )}
+              );
+            })()}
           </section>
         </>
       )}

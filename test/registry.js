@@ -886,6 +886,8 @@ const suites = [
   { file: 'api-routes-firmware-locks-install-and-writes.test.js' },
   // End-to-end POST /api/firmware/install through real route & internal bridge with safety on (ADR firmware-safety-switch/0006). Stack-free.
   { file: 'firmware-install-e2e.test.js' },
+  // UI refusal rendering on ImportPage, DListOverview, and DatabaseSettings (ADR firmware-safety-switch/0006). Stack-free.
+  { file: 'firmware-refusal-pages.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so
