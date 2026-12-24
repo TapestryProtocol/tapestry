@@ -120,7 +120,8 @@ test('XDC1: an agent previews a concept, is blocked, clears the way with delete-
     assert(d.outcome === 'deleted' && mine(d.change.by), `${id} goes, recorded as the agent's own; got ${show(d).slice(0, 300)}`);
   }
   const gone = await ok('graph', 'delete-concept', '--concept', boat);
-  assert(gone.outcome === 'deleted' && mine(gone.change.by) && gone.nodes.length === 8, `then boat goes, whole; got ${show(gone).slice(0, 300)}`);
+  // Eight core nodes, and the three property nodes graph create-concept makes (story graph-operations-first-slice #132).
+  assert(gone.outcome === 'deleted' && mine(gone.change.by) && gone.nodes.length === 11, `then boat goes, whole; got ${show(gone).slice(0, 300)}`);
   const sent = fs.readFileSync(inst.recordFile, 'utf8').split(NL).filter(Boolean).map(json).filter((r) => r && r.path === G.OP('delete-concept')).pop();
   assert(sent && sent.body.concept === boat, `the CLI sent concept as given; got ${show(sent && sent.body)}`);
   const again = await ok('graph', 'delete-concept', '--concept', boat);

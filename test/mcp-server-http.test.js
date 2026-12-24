@@ -12531,6 +12531,9 @@ test('OP5: unreadable write record does not stop the owner page, rows are distin
         arguments: { name: 'Real CatchUp Concept' },
       }, 1)).rpc);
       assert(!rCc.isError, `real create-concept failed: ${show(rCc)}`);
+      // A concept made before story graph-operations-first-slice #132 has no property nodes, so add-property answers
+      // already-exists and still records what it caught up. One made since has them, so this one's are taken out.
+      require(path.join(ROOT, 'test/helpers/propertyGraph.js')).asBefore132In(realStateFile, rCc.json.data.concept);
       const rAp = parseToolResult((await mcpRpc(realMcp, rFlow.tokens.access_token, 'tools/call', {
         name: 'graph_add_property',
         arguments: {
