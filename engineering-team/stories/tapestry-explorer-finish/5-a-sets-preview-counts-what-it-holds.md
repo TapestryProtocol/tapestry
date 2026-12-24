@@ -1,8 +1,8 @@
 # Story 5: A set's preview counts what the set holds
 
-**Status:** Draft (awaiting the owner; the branch `fix/set-preview-counts` was written ahead of the approval and is not pushed)
+**Status:** In Progress. Story and tests approved by the owner 2026-12-24 ("Yes, both", to a message that asked for this and for opening the pull request, not merging it). The code was written ahead of that approval.
 **Created:** 2026-12-23
-**Updated:** 2026-12-24, on staging `4d516cb9d`, where the bug still stands
+**Updated:** 2026-12-24, on staging `979547a81`, where the bug still stands
 **Type:** Bug
 
 ## Background

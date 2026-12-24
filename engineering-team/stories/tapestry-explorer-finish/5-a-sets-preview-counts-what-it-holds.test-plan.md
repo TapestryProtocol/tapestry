@@ -3,7 +3,7 @@
 **Story:** `engineering-team/stories/tapestry-explorer-finish/5-a-sets-preview-counts-what-it-holds.md`
 **ADR:** none (Architecture skipped, the story's Open questions)
 **Date:** 2026-12-23, updated 2026-12-24
-**Status:** Draft, awaiting the owner
+**Status:** Approved by the owner, 2026-12-24
 
 ## Coverage map
 
