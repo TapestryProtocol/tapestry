@@ -8,6 +8,7 @@
  * Read-only: opens no write transaction, signs nothing, writes nothing.
  */
 
+const { KEY_BODY } = require('../../../lib/tapestry-key-shape');
 const graph = require('../../graph');
 const R = require('../../reads');
 const { PLACEHOLDER } = require('../../brain-rules/r1');
@@ -18,7 +19,7 @@ const { conceptsOf } = require('./_walk');
 const { wordOf, storedJsonOf, sectionsOf, UNKNOWN_NODE } = require('./_word');
 
 const { W7 } = WORDS;
-const WHOLE_LINK = /^tapestry:((?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|(?:[a-z][a-z0-9-]{0,62}#)?[1-9][0-9]{0,15}(?![0-9A-Za-z-])))$/;
+const WHOLE_LINK = new RegExp(`^tapestry:(${KEY_BODY})$`);
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const isText = (x) => `(valueType(${x}) STARTS WITH 'STRING' AND ${x} <> '')`;
 

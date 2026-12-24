@@ -67,6 +67,7 @@
  *   FV57 a newer version's field of the same name as one made here leaves that one, and its values, as they are
  *   FV58 a person's values under a retired field move too when local was exported before, or was loaded from its file
  *   FV59 a retired concept stays with what is in it, says it is retired, and takes nothing new
+ *   FV60 a number is a name on v1, found by it and no link's end; on v2 a warp node's number and a weft's name and number are keys
  *   FV21 only the owner loads; an admin sees the list; on firmware v1 both say so
  */
 
@@ -949,6 +950,21 @@ test('FV44 the status every page reads says which firmware runs, and the pages a
   assert(await said('v2') === 'v2' && await said(null) === 'v1', 'v2 on v2, v1 otherwise');
   const ui = (p) => require('fs').readFileSync(require('path').join(__dirname, '../../ui/src', p), 'utf8');
   assert(/setFirmware\(d\.firmware\)/.test(ui('context/ConfigContext.jsx')) && /return useConfig\(\)\.firmware === 'v2';/.test(ui('pages/explorer/useSetup.js')), 'useOnV2 reads the shared configuration');
+});
+
+test('FV60 a number is a name on v1, and on v2 only a number a node can have is a key', () => {
+  // Each firmware in a process of its own: the shape is read once, from the setting the process starts with.
+  const read = (firmware) => {
+    const env = { ...process.env };
+    delete env.TAPESTRY_FIRMWARE;
+    if (firmware) env.TAPESTRY_FIRMWARE = firmware;
+    const code = `const R = require('./src/operations/resolve'), L = require('./src/operations/catalog/export/_letters'), N = require('./src/operations/catalog/graph/_nodes');
+      const of = (x) => [R.readingsOf(x).family === 'key', new RegExp(N.KEY_PATTERN).test(x), L.REF.test('tapestry:' + x)].map(Number).join('');
+      process.stdout.write(JSON.stringify(['2026', '7', 'foo#12', '99004', '99004-x', 'nostr#200000', '6c185a48-944e-42ad-b811-d12d816d6e1f'].map(of)));`;
+    return JSON.parse(require('child_process').execFileSync(process.execPath, ['-e', code], { cwd: require('path').join(__dirname, '../..'), env, encoding: 'utf8' })).join(' ');
+  };
+  assert(read(null) === '000 000 000 000 000 000 111', `v1: ${read(null)}`);
+  assert(read('v2') === '000 000 111 111 000 111 111', `v2: ${read('v2')}`);
 });
 
 // ── local, the weft of what is made here (ADR fibercode-v2/0003) ──

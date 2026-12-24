@@ -42,3 +42,9 @@ It changes Decision 2, on Vinney's word of 2026-12-22, from Avi's review of PR 5
 - **A graph that has numbered nodes keeps its block.** One seeded before this that has made nothing moves when its next weft loads. Empty and seed again to start at 100.
 - **Not solved:** `fiber.py` starts its tapestries at 100 too, and so does every instance. Such a weft loads beside `local`, but once `local` has numbered a node, an export of what links to both leaves the links to one out (Decision 8). Giving each shared tapestry a block of its own is still to be agreed with Avi.
 - `SPEC.md` still lists 7 for `local`.
+
+## Amendment 2 (2026-12-23): a number is a key on v2 only
+
+- **On v1 a number is a name again.** The server's patterns took a number as a key on both firmwares, so on v1 `graph resolve` and every input that takes a name no longer found a concept or element named `2026`, and a letter left out a value `tapestry:2026`. A comparison of one install before and after the upgrade found it.
+- **One shape, by firmware:** `src/lib/tapestry-key-shape.js`. On v2 a bare number is a key only from 99000 to 99999, the warp's, so `2026` is a name there too.
+- **The browser's patterns still take both,** since they read addresses and links alone. On v1 a hand-typed address such as `/explorer/node/2026` says the word couldn't be read.
