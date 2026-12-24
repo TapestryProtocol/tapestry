@@ -35,7 +35,8 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
 | X | every other string | X1 to X268, X270 to X278, X280 to X303 | 5 |
-| HA | the words of the two Health Audit tabs: the whole graph's, a placeholder (HA1 to HA10), and a concept's (HA11 to HA24) | HA1 to HA24 | 5.16, 5.23 |
+| AT | the words of a word's tab "Graphical View", which draws its Atoms | AT1 to AT13 | 5.24 |
+| HA | the words of the two Health Audit tabs: the whole graph's, a placeholder but for one sub-tab (HA1 to HA10), a concept's (HA11 to HA25), and the whole graph's "JSON Schemas and Property Trees" (HA26 to HA36) | HA1 to HA36 | 5.16, 5.23, 5.25 |
 | CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH358 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d; CH354 to CH358 from story 4's addition of 2026-12-21), with CH359 set aside for them; CH360 to CH369 for making a word's Atoms (story 2 of the epic `node-reduction-verdict`); CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps. CH311 to CH319 and CH370 to CH399 stay free | 4.9 |
 | L | thirty more strings, numbered on their own: sixteen accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L30 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
@@ -1149,7 +1150,9 @@ The rows keep the order of the screens, in twenty-two groups. Nine X ids stand o
 | 5.20 The sheets and the trail screen | X214, X215, L2, L3, X216 to X240 |
 | 5.21 The picture "Concept headers only" | X248 to X268 |
 | 5.22 Node reduction | X270 to X278, X280 to X303 |
-| 5.23 A concept's Health Audit | HA11 to HA24 |
+| 5.23 A concept's Health Audit | HA11 to HA25 |
+| 5.24 A word's Graphical View | AT1 to AT13 |
+| 5.25 The whole graph's JSON Schemas and Property Trees | HA26 to HA36 |
 
 ### 5.1 Frame
 
@@ -1459,7 +1462,7 @@ See [R3-Nodes](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Nod
 | X171 | Nodes, total line with labels pressed | "{a} to {b} of {n} · nodes with {label} or {label}" | as in "1 to 25 of 25,431 · nodes with NostrEventTag or GraphChange" |
 | X172 | tabs of the whole graph and of a tapestry | "Concepts" · "Nodes" · "Picture" · "Health Audit" | none |
 | HA1 | the Health Audit tab, a placeholder: the line under each sub-tab's card title (HA2) | "The health audit of this graph is not built yet. This tab holds its place." | none |
-| HA2 | the Health Audit tab's sub-tabs, at the top of its card, each a placeholder; their row is named "Tabs of Health Audit" (L4) | "Overview" · "Node Status" · "JSON Schemas and Property Trees" · "Node Reduction" | none |
+| HA2 | the Health Audit tab's sub-tabs, at the top of its card, each a placeholder but the whole graph's third (5.25); their row is named "Tabs of Health Audit" (L4) | "Overview" · "Node Status" · "JSON Schemas and Property Trees" · "Node Reduction" | none |
 | HA3 | Health Audit, Overview: the line that opens the list of checks, under HA1 | "This panel will show an overview of the following checks for the tapestry being displayed:" | none |
 | HA4 | Health Audit, Overview: the checks, one bullet each, in order | "no orphaned nodes: whether there are any orphaned nodes in this tapestry." · "validation: whether there are any nodes that do not validate. This will be broken down into validation category, with JSON Schema being the only category so far. (The JSON Schema being validated will be the JSON Schema in the Tapestry LMDB, so this will also check whether the Tapestry LMDB even exists.)" · "uniqueness: whether every node has a tapestryKey, and whether each tapestryKey is unique. Also, a breakdown of the number of tapestryKeys in each category. (These categories have not yet been described formally, but there will be at least two: “arbitrary-valued”, which will be integers or strings and have no meaning outside the context of the local brain, and “social-valued” which could best be described as similar to the tokens of an LLM.)" · "JSON Schemas & Property Trees:" · "reduction: whether there are any nodes that are not in their reduced state." | none |
 | HA5 | Health Audit, Overview: the one bullet nested under the fourth check of HA4 | "Whether every JSON Schema node has an associated property tree, and whether the JSON Schema and its property tree match" | none |
@@ -1467,7 +1470,7 @@ See [R3-Nodes](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Nod
 | HA7 | Health Audit, Overview: the stats, one bullet each, in order | "number of neo4j nodes" · "number of neo4j edges" · "size of the neo4j database (in MB or GB)" · "number of nodes with and without a Tapestry LMDB file" · "size of the Tapestry LMDB database (in MB or GB)" · "number of events in the local strfry" · "size of the local strfry" | none |
 | HA8 | Health Audit, Node Status: what it will show, under HA1 | "This panel will show the status of each node in the tapestry being displayed: whether it is orphaned, whether it validates, whether it has a tapestryKey and whether that key is unique, and whether it is in its reduced state." | none |
 | HA9 | Health Audit, Node Reduction: what it will show, under HA1 | "This panel will show whether there are any nodes in the tapestry being displayed that are not in their reduced state, and which nodes those are." | none |
-| HA10 | Health Audit, JSON Schemas and Property Trees: what it will show, under HA1 | "This panel will show, for each JSON Schema node in the tapestry being displayed, whether it has an associated property tree, and whether the JSON Schema and its property tree match." | none |
+| HA10 | Health Audit, JSON Schemas and Property Trees, with a tapestry in view: what it will show, under HA1 | "This panel will show, for each JSON Schema node in the tapestry being displayed, whether it has an associated property tree, and whether the JSON Schema and its property tree match." | none |
 | X244 | Nodes, in the place of the table when the graph holds more than 50,000 nodes and no label is pressed: the title, then the body (PRD D60) | "Too many nodes to list at once." · "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that." | {n}: the count of TapestryNode, every node; {bound}: 50,000 |
 | X245 | Nodes, in the place of the table when the labels pressed hold more than 50,000 nodes together: the title, then the body (PRD D60) | "Too many nodes to list at once." · "The labels pressed hold up to {n} nodes. The table lists up to {bound} at a time, so press fewer labels, or labels that hold fewer nodes." | {n}: the sum of their counts, so a node with two of them counts twice; {bound} as X244 |
 | X246 | Nodes, a caption under the label buttons when the graph holds more than 50,000 nodes (PRD D60) | "On a graph this large, each count is every node that carries the label, so a count can include nodes the table does not list." | none |
@@ -1669,10 +1672,54 @@ The ninth tab of a concept, after "Graphical View". It says whether the concept 
 | HA22 | in place of HA21, under fields that differ, in a concept that this instance's assistant made and whose properties can be changed | "The next change to a property there brings the two in line." | none. "There" is the Properties tab, which HA23's second link opens |
 | HA23 | the links under a fault, to where it is mended or, where it can't be, to where it shows | "Open Core nodes" · "Open Properties" · "Open Stored JSON" | none |
 | HA24 | "Orphans", after HA17, when more nodes are in no concept than the list holds | "The list shows the first {m}." | {m}: how many the list holds, 200 |
+| HA25 | "JSON Schema and property tree", first, when the concept has more than one JSON Schema node; HA21 and "Open Core nodes" follow | "This concept has {n} JSON Schema nodes. A concept should have one." | {n}: those nodes. The check fails, whatever each says |
 
 - "Health Audit" keeps the owner's capitals, as in X172.
 - "Checking…" (X104) stands while the checks run, and "Check again" (X280) runs them again.
 - With more than one JSON Schema node, each result stands under that node's name, a link to its page.
+
+### 5.24 A word's Graphical View
+
+The third tab of a word, after "Relationships". It draws the word's Atoms beside the property tree of the concept it is seen from. Story node-reduction-verdict #3; ADR node-reduction-verdict/0003 Decision 6. The owner approved AT4, AT6 to AT9 and the first string of AT1, AT2 and AT5 with the story, and the rest with the ADR, all on 2026-12-23.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| AT1 | over the picture, for a word with Atoms and several concepts: several belong to the one seen · one does · none does | "{n} of its {m} Atoms belong to **{concept}**." · "1 of its {m} Atoms belongs to **{concept}**." · "None of its {m} Atoms belong to **{concept}**." | {n}: the Atoms whose property node is in that concept's property tree. {m}: all of the word's. {concept}: the concept in "Seen from" |
+| AT2 | after AT1, whose the rest are: several · one · all of them | "The others belong to **{concepts}**." · "The other belongs to **{concepts}**." · "They belong to **{concepts}**." | {concepts}: the other concepts that have some, with commas. Left out when AT13 shows |
+| AT3 | in place of AT1 and AT2, when one concept has them all and is the one seen; and for a word's one Atom, whichever concept has it | "All {m} of its Atoms belong to **{concept}**." · "Its one Atom belongs to **{concept}**." | {m}: as in AT1. {concept}: the concept that has them |
+| AT4 | over the picture, with no Atoms, when the word can be reduced and some are drawn | "It has no Atoms yet. The dashed ones are proposed." | none |
+| AT5 | in place of AT4, when it can't be reduced: some are drawn · none is | "It can't be reduced yet. The dashed Atoms are the ones it could have." · "It can't be reduced yet, and none of its fields here could have an Atom." | none. The link "Node reduction" (X198) follows |
+| AT6 | over the picture, when its Atoms differ from its data | "Its Atoms no longer match its data." | none. AT13 follows when it holds, and then the link "Node reduction" |
+| AT7 | under the name of an empty place, why it has no Atom: the word has no such field · the graph rebuilds it · it is a list, or in one · its value can't be one · anything else · the field has no property node | "not filled" · "from the graph" · "a list" · "can't be a value node" · "no Atom" · "no property node" | none. "no Atom" also names an empty place in the key |
+| AT8 | under the name of an Atom that doesn't hold what the word does | "differs" | none |
+| AT9 | over the picture, last, when the concept has no primary property | "The concept **{concept}** has no property tree, so it holds none of this word's Atoms." | {concept}: as in AT1 |
+| AT10 | in the key, and the preview panel's kind line | "proposed Atom" · "proposed value" | none. Once they are made: "Atom" and "tapestry value" (X169) |
+| AT11 | the preview panel of an Atom or a value | "Field" · "Value" | none. An object's Atom has no value, and a value no field |
+| AT12 | in place of AT4 or AT5, with no Atoms and none drawn, when a field may still get one: another concept with the same key has it, the word fills none of this concept's fields, or its Tapestry JSON can't be read | "It has no Atoms yet, and none are proposed here." | none. The link "Node reduction" follows when the word can't be reduced |
+| AT13 | after AT6, when some of its Atoms are in no property tree of its concepts: several · one | "{n} of its Atoms belong to none of its concepts." · "1 of its Atoms belongs to none of its concepts." | {n}: how many |
+
+- The tab, its help, its key's title and "Put back" are those of a concept's "Graphical View".
+- With a property tree of over 1,000 places, X294's last string stands over the picture, alone.
+
+### 5.25 The whole graph's JSON Schemas and Property Trees
+
+A sub-tab of the whole graph's "Health Audit", the first of the four to be built. One row for each JSON Schema of each concept, and whether it matches its property tree. Story graph-health-audit #1; ADR graph-health-audit/0001 Decision 6 and Amendment 1. The owner approved most of these with the story and the mockup and the rest with the ADR, on 2026-12-23, and HA36 and HA33's strings for one with the test plan, on 2026-12-24.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| HA26 | the summary, the sub-tab's largest text | "{n} of {m} JSON Schemas match their property trees." | {n}: the rows whose Match is "Match". {m}: every row, whatever is filtered |
+| HA27 | the choice buttons under it: every row · then one for each result · a concept with more than one | "All {n}" · "Match {n}" · "Differ {n}" · "No section {n}" · "Can't be compared {n}" · "More than one on a concept {n}" | {n}: how many rows of the whole graph. From the third on, a button shows only when it has a row |
+| HA28 | under the choices, the concepts with no row: several · one | "{n} concepts have no JSON Schema, so they have no row: {names}." · "1 concept has no JSON Schema, so it has no row: {names}." | {names}: every one, by name, as "a, b and c". They count as no fault |
+| HA29 | the headings, and the choices of "Sort by" after its first | "Concept" · "JSON Schema" · "Primary property" · "Property tree" · "Match" | none |
+| HA30 | the cells' marks. "JSON Schema": the first three. "Primary property": the first, fourth and fifth. "Match": the last four. Beside a concept's name: the fifth, when it has more than one JSON Schema | "Present" · "None" · "Can't be used" · "Missing" · "More than one" · "Match" · "Differs" · "No section" · "Can't be compared" | none. "Present" and "Match" take the look of "Passes", "Can't be compared" that of "Could not be checked", and the rest that of "Fails" |
+| HA31 | after a concept's name, when it has more than one JSON Schema | "{i} of {n}" | {i}: which one, by name |
+| HA32 | "Property tree": several fields · one · none in the JSON Schema · no JSON Schema that can be used, or no section | "{h} of {f} fields" · "{h} of 1 field" · "No fields, so none needed" · "No fields to look for" | {h}: the fields with a property node. {f}: the fields the JSON Schema names. The cell is empty when there are fields but the property tree is too large to count in |
+| HA33 | under "Differs", each that holds, in order, for several and for one: fields only in the JSON Schema · only in the property tree · in both, of another type | "{n} fields have no property node." · "1 field has no property node." · "{n} property nodes have no field in the JSON Schema." · "1 property node has no field in the JSON Schema." · "{n} fields have another type in the property tree." · "1 field has another type in the property tree." | {n}: how many. The concept's own tab names them. The reasons under "No section" and "Can't be compared" are X276, X277, X291, X292's third string and X294 |
+| HA34 | the panel: its button, closed · open · how many filters are on: several · one · a control's label, then its choices · two labels, "Any problem" the first choice of "Sort by" · a label · the orders of a column of marks · the button that clears | "Sort and filter" · "Hide sort and filter" · "{n} filters on" · "1 filter on" · "Which concepts" · "All concepts" · "Firmware concepts" · "Not firmware" · "Sort by" · "Any problem" · "Order" · "Rows" · "Problems first" · "Problems last" · "Clear the filters" | {n}: the name typed, the choice pressed and "Which concepts" count one each. "Order" reads X78's words for "Concept" and "Property tree". The name's box is X79's first string |
+| HA35 | in the table's place, when filters leave no row, over "Clear the filters" | "No JSON Schema fits these filters." | none |
+| HA36 | the total line: several · one · X73's {things} · and the {name} of X85's fourth string and of X43 | "{n} JSON Schemas" · "1 JSON Schema" · "JSON Schemas" · "the JSON Schemas of this graph" | {n}: every row |
+
+- With a tapestry in view the sub-tab keeps its placeholder, HA1 and HA10.
 
 ## 6. Words outside the string families
 

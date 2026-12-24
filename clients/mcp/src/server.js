@@ -17,6 +17,7 @@ import {
   findDisallowedInputs,
   findInvalidInputTypes,
   toOperationInputs,
+  isDeclaredRefusal,
   formatOperationResult,
   formatToolError,
 } from './mapping.js';
@@ -31,16 +32,10 @@ function isClearWriteSuccess(status, json) {
     && json.success === true;
 }
 
-function isDeclaredRefusal(op, status, json) {
-  const code = json && typeof json === 'object' && typeof json.code === 'string' && json.code ? json.code : null;
-  if (!code || !Array.isArray(op && op.refusals)) return false;
-  return op.refusals.some((r) => r && r.status === status && r.code === code);
-}
-
 const PKG = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 /** Maximum rate-limited refusal lines appended to the write audit log per approval per 60-second window (ADR 0007). */
 export const MAX_RATE_LIMITED_AUDIT_PER_WINDOW = 1;
-/** Maximum pre-rate-limit refused-input lines (`input-not-allowed`, `invalid-input-type`, `unknown-input`) per approval per 60-second window (ADR 0007). */
+/** Maximum pre-rate-limit refused-input lines (`input-not-allowed`, `invalid-input-type`, `unknown-input`, `instance-unavailable`) per approval per 60-second window (ADR 0007). */
 export const MAX_REFUSED_INPUT_AUDIT_PER_WINDOW = 10;
 const RATE_LIMITED_AUDIT_WINDOW_MS = 60_000;
 /** Maximum distinct approvals tracked in each local-refusal audit window before oldest eviction (ADR 0007). */
@@ -248,28 +243,31 @@ export function createTapestryMcpFactory({
               }) || null
             : null;
           if (matchedWriteOp && writeAudit) {
-            const unavailEntry = {
-              at: new Date().toISOString(),
-              grantId: (auth.extra && auth.extra.grantId) || null,
-              clientId: auth.clientId || null,
-              clientName: (auth.extra && auth.extra.clientName) || null,
-              pubkey: (auth.extra && auth.extra.pubkey) || null,
-              operation: matchedWriteOp,
-              tool: name,
-              outcome: 'not-sent',
-              changeId: null,
-              changeAt: null,
-              status: null,
-              ok: false,
-              errorCode: 'instance-unavailable',
-            };
-            try {
-              writeAudit.preflight();
-              writeAudit.record(unavailEntry);
-            } catch (recErr) {
-              onError(new Error(
-                `write audit record could not be saved for instance-unavailable (${recErr && recErr.message ? recErr.message : recErr}); fallback record: ${JSON.stringify(unavailEntry)}`,
-              ));
+            const unavailGrantKey = `grant:${(auth.extra && auth.extra.grantId) || auth.clientId || 'unknown'}`;
+            if (shouldAuditRefusedInput(unavailGrantKey, Date.now())) {
+              const unavailEntry = {
+                at: new Date().toISOString(),
+                grantId: (auth.extra && auth.extra.grantId) || null,
+                clientId: auth.clientId || null,
+                clientName: (auth.extra && auth.extra.clientName) || null,
+                pubkey: (auth.extra && auth.extra.pubkey) || null,
+                operation: matchedWriteOp,
+                tool: name,
+                outcome: 'not-sent',
+                changeId: null,
+                changeAt: null,
+                status: null,
+                ok: false,
+                errorCode: 'instance-unavailable',
+              };
+              try {
+                writeAudit.preflight();
+                writeAudit.record(unavailEntry);
+              } catch (recErr) {
+                onError(new Error(
+                  `write audit record could not be saved for instance-unavailable (${recErr && recErr.message ? recErr.message : recErr}); fallback record: ${JSON.stringify(unavailEntry)}`,
+                ));
+              }
             }
           }
           return formatToolError(
@@ -379,7 +377,18 @@ export function createTapestryMcpFactory({
       }
 
       if (isRemoteWrite && firmwareGuard) {
-        const guard = await firmwareGuard.checkWrite({ op, inputs: opInputs, operations: sharedRaw.operations });
+        let guard;
+        try {
+          guard = await firmwareGuard.checkWrite({ op, inputs: opInputs, operations: sharedRaw.operations });
+        } catch (err) {
+          const errMsg = err && err.message ? err.message : String(err);
+          onError(new Error(`write '${op.group} ${op.name}' firmware-check-unavailable: ${errMsg}`));
+          recordLocalRefusal('firmware-check-unavailable', 503, 'refused');
+          return formatToolError(
+            'firmware-check-unavailable',
+            'Cannot check firmware lock because the check failed unexpectedly. Nothing changed.',
+          );
+        }
         if (!guard || guard.allow !== true) {
           const code = (guard && guard.code) || 'firmware-locked';
           const outcome = (guard && guard.outcome) || 'refused';
@@ -566,7 +575,7 @@ export function createTapestryMcpFactory({
         );
       }
 
-      const formatted = formatOperationResult(op, response);
+      const formatted = formatOperationResult(op, response, { onError });
       if (isRemoteWrite && writeAudit) {
         const { outcome: rawOutcome, changeId, changeAt } = extractWriteChange(response);
         const errorCode = formatted.isError

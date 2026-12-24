@@ -20,7 +20,7 @@ const OPERATION_LABELS = Object.freeze({
   'graph update-property': 'Edit field',
 });
 
-const ERROR_CODE_LABELS = Object.freeze({
+export const ERROR_CODE_LABELS = Object.freeze({
   'firmware-locked': 'locked by built-in rules',
   'firmware-install-running': 'paused during an update',
   'firmware-check-unavailable': 'safety check unavailable',
@@ -37,6 +37,8 @@ const ERROR_CODE_LABELS = Object.freeze({
   'tool-not-offered': 'action not enabled',
   'call-failed': 'could not reach the brain',
   'instance-unavailable': 'could not reach the brain',
+  'write-refused': 'the request was turned away before it ran',
+  'http-redirect': 'the brain redirected the request, and the bridge did not follow it',
   'bad-description': 'description is not valid',
   'bad-fields': 'note details are not valid',
   'bad-name': 'name is not valid',
@@ -44,7 +46,7 @@ const ERROR_CODE_LABELS = Object.freeze({
   'bad-schema': 'field rules are not valid',
   'bad-type': 'type is not valid',
   'concept-needed': 'a category must be chosen',
-  'enumerated-field': 'this field only accepts fixed choices',
+  'enumerated-field': 'this change would leave a field unable to hold what it points to',
   'firmware-concept': 'built-in category is locked',
   'firmware-node': 'built-in item is locked',
   'firmware-unlisted': 'built-in item list could not be checked',
@@ -54,8 +56,8 @@ const ERROR_CODE_LABELS = Object.freeze({
   'invalid-fields': 'note details did not match the category rules',
   'invalid-input': 'one of the inputs is not valid',
   'key-in-use': 'that name is already used',
-  'load-bearing': 'this item is required by existing notes',
-  'made-elsewhere': 'that item belongs to another source',
+  'load-bearing': 'the brain relies on this item',
+  'made-elsewhere': 'a different action looks after that kind of item',
   'marked-field': 'this field is managed separately',
   'missing-input': 'a required input was missing',
   'name-in-use': 'that name is already in use',
@@ -72,7 +74,7 @@ const ERROR_CODE_LABELS = Object.freeze({
   'not-own-concept': 'that category belongs to another source',
   'not-own-node': 'that item belongs to another source',
   'not-wrapped': 'that item cannot be updated this way',
-  'nothing-to-change': 'nothing needed to change',
+  'nothing-to-change': 'the request did not say what to change',
   'person-node': 'person profiles cannot be edited this way',
   'placeholder-node': 'placeholder items cannot be edited yet',
   'reserved-key': 'that identifier is reserved',
@@ -153,6 +155,9 @@ export function formatWriteOutcomePlain(entry) {
     return { label: 'refused', changeNote: 'no change', isUnknown: false };
   }
   if (UNCHANGED_OUTCOMES.has(rawOutcome)) {
+    if (hasChange) {
+      return { label: 'already there, records brought up to date', changeNote: cleanChange, isUnknown: false };
+    }
     return { label: 'no change needed', changeNote: 'no change', isUnknown: false };
   }
   if (rawOutcome === 'created' || rawOutcome === 'added') {

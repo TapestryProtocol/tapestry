@@ -868,14 +868,153 @@ test('C5: a declared 403 refusal returns an MCP tool error naming its refusal co
   }
 });
 
-test('C6: an instance 500 failure returns an MCP tool error naming failed (AC3; ADR 0001 D8)', async () => {
+test('C6: an instance 500 failure returns a scrubbed MCP tool error naming failed and logs detail to stderr (AC3; ADR 0001 D8)', async () => {
   const mcp = await connectMcp({ TAPESTRY_INSTANCE: INST.url, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
   try {
     const res = await mcp.client.callTool({ name: 'graph_refusing', arguments: { mode: 'broken' } });
     assert(res.isError === true, `500 must set isError: true; got ${show(res)}`);
-    assert(textOf(res).includes('failed'), `expected code failed; got ${show(textOf(res))}`);
+    const txt = textOf(res);
+    const body = json(txt);
+    assert(body && body.code === 'failed', `expected code failed; got ${show(txt)}`);
+    assert(!txt.includes('it broke on purpose'), `500 error body must not pass through to assistant; got ${show(txt)}`);
+    assert(mcp.stderr().includes('it broke on purpose'), `500 error detail must go to server stderr; got ${show(mcp.stderr())}`);
   } finally {
     await mcp.close();
+  }
+});
+
+test('C10: undeclared read errors (500 JSON, 502 JSON/HTML, 404 undeclared, wrong-status declared code, 200 success:false) scrub the body to one plain sentence and log details to stderr, while declared refusals pass unchanged', async () => {
+  const m = await mapping();
+  const readOp = op({
+    name: 'probe-read',
+    kind: 'read',
+    route: '/api/tapestry/graph/probe-read',
+    method: 'GET',
+    refusals: [
+      { code: 'not-found', status: 404, when: 'Item missing' },
+      { code: 'failed', status: 500, when: 'Even if listed, 500 failed counts as undeclared' },
+    ],
+  });
+
+  // 1. Unit checks on formatOperationResult directly.
+  const unitLogs = [];
+  const unitCases = [
+    ['500 JSON with internal address', { status: 500, json: { success: false, code: 'failed', error: 'connect ECONNREFUSED 127.0.0.1:7687' } }, ['127.0.0.1:7687', 'ECONNREFUSED']],
+    ['502 JSON from proxy', { status: 502, json: { error: 'upstream 10.9.8.7:7778 refused', detail: 'PROXY_JSON_UNIT' } }, ['10.9.8.7:7778', 'PROXY_JSON_UNIT']],
+    ['502 HTML from proxy', { status: 502, json: '<html><body>502 Bad Gateway 10.9.8.7:7778 PROXY_HTML_UNIT</body></html>' }, ['Bad Gateway', '10.9.8.7:7778', 'PROXY_HTML_UNIT']],
+    ['404 undeclared code', { status: 404, json: { success: false, code: 'undeclared-404', error: 'SECRET_404_UNIT /srv/internal' } }, ['undeclared-404', 'SECRET_404_UNIT', '/srv/internal']],
+    ['wrong status for declared code', { status: 400, json: { success: false, code: 'not-found', error: 'WRONG_STATUS_UNIT' } }, ['not-found', 'WRONG_STATUS_UNIT']],
+    ['200 with success: false', { status: 200, json: { success: false, code: 'odd-200', error: 'SECRET_200_UNIT' } }, ['odd-200', 'SECRET_200_UNIT']],
+  ];
+  for (const [label, resp, forbidden] of unitCases) {
+    const beforeLen = unitLogs.length;
+    const formatted = m.formatOperationResult(readOp, resp, { onError: (e) => unitLogs.push(String((e && e.message) || e)) });
+    assert(formatted.isError === true, `${label}: must return isError: true`);
+    const txt = formatted.content[0].text;
+    const parsed = json(txt);
+    assert(parsed && parsed.success === false && parsed.code === 'failed' && typeof parsed.error === 'string' && parsed.error.length > 0,
+      `${label}: must return plain scrubbed error; got ${show(txt)}`);
+    for (const needle of forbidden) {
+      assert(!txt.includes(needle), `${label}: scrubbed answer must not contain ${show(needle)}; got ${show(txt)}`);
+    }
+    assert(unitLogs.length === beforeLen + 1 && unitLogs[unitLogs.length - 1].includes(forbidden[0]),
+      `${label}: onError must receive detail containing ${show(forbidden[0])}; got ${show(unitLogs.slice(beforeLen))}`);
+  }
+  const declaredRes = m.formatOperationResult(readOp, { status: 404, json: { success: false, code: 'not-found', error: 'Declared missing item.' } });
+  assert(declaredRes.isError === true && same(json(declaredRes.content[0].text), { success: false, code: 'not-found', error: 'Declared missing item.' }),
+    `declared 404 not-found must pass through unchanged; got ${show(declaredRes)}`);
+
+  // 2. End-to-end stdio MCP server against a mock HTTP instance returning each error shape.
+  const http = require('http');
+  let mode = 'declared-404';
+  const srv = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://127.0.0.1');
+    if (u.pathname === '/api/auth/verify-user') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=c10-p; Path=/' });
+      res.end(JSON.stringify({ authorized: true, challenge: 'c10-ch' }));
+      return;
+    }
+    if (u.pathname === '/api/auth/login-user') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=c10-s; Path=/' });
+      res.end(JSON.stringify({ success: true }));
+      return;
+    }
+    if (u.pathname === '/api/tapestry/operations') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        success: true,
+        data: {
+          caller: { role: 'admin', pubkey: ADMIN.pubkey },
+          operations: [readOp],
+        },
+      }));
+      return;
+    }
+    if (u.pathname === '/api/tapestry/graph/probe-read') {
+      if (mode === '500-json') {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, code: 'failed', error: 'connect ECONNREFUSED 127.0.0.1:7687 STDIO_500' }));
+        return;
+      }
+      if (mode === '502-json') {
+        res.writeHead(502, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'upstream 10.9.8.7:7778 STDIO_502_JSON' }));
+        return;
+      }
+      if (mode === '502-html') {
+        res.writeHead(502, { 'Content-Type': 'text/html' });
+        res.end('<html><body>502 Bad Gateway 10.9.8.7:7778 STDIO_502_HTML</body></html>');
+        return;
+      }
+      if (mode === '404-undeclared') {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, code: 'other-404', error: 'STDIO_404_SECRET' }));
+        return;
+      }
+      if (mode === '400-wrong-status') {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, code: 'not-found', error: 'STDIO_WRONG_STATUS_SECRET' }));
+        return;
+      }
+      if (mode === '200-false') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, code: 'odd-200', error: 'STDIO_200_SECRET' }));
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, code: 'not-found', error: 'Declared missing over stdio.' }));
+      return;
+    }
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: false, code: 'not-found' }));
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const origin = `http://127.0.0.1:${srv.address().port}`;
+  const mcp = await connectMcp({ TAPESTRY_INSTANCE: origin, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE });
+  try {
+    for (const [mName, secret] of [
+      ['500-json', 'STDIO_500'],
+      ['502-json', 'STDIO_502_JSON'],
+      ['502-html', 'STDIO_502_HTML'],
+      ['404-undeclared', 'STDIO_404_SECRET'],
+      ['400-wrong-status', 'STDIO_WRONG_STATUS_SECRET'],
+      ['200-false', 'STDIO_200_SECRET'],
+    ]) {
+      mode = mName;
+      const r = await mcp.client.callTool({ name: 'graph_probe_read', arguments: {} });
+      assert(r.isError === true, `stdio ${mName}: must be error`);
+      const txt = textOf(r);
+      assert(!txt.includes(secret) && !txt.includes('127.0.0.1:7687') && !txt.includes('10.9.8.7:7778'),
+        `stdio ${mName}: answer must scrub body; got ${show(txt)}`);
+      assert(mcp.stderr().includes(secret), `stdio ${mName}: server stderr must record detail ${secret}; got ${show(mcp.stderr())}`);
+    }
+    mode = 'declared-404';
+    const decl = await mcp.client.callTool({ name: 'graph_probe_read', arguments: {} });
+    assert(decl.isError === true && same(json(textOf(decl)), { success: false, code: 'not-found', error: 'Declared missing over stdio.' }),
+      `stdio declared refusal must pass unchanged; got ${show(decl)}`);
+  } finally {
+    await mcp.close();
+    await new Promise((r) => srv.close(r));
   }
 });
 
@@ -1701,12 +1840,20 @@ test('U4: two offered operations whose names map to one tool name are refused, n
     `a tool-name collision must throw naming both operations and the tool; got ${show(threw && threw.message)}`);
 });
 
-test('U5: a 2xx answer that says success: false comes back as a tool error, never as an answer (ADR 0001 D8)', async () => {
+test('U5: a 2xx answer that says success: false comes back as a scrubbed tool error, never as an answer (ADR 0001 D8)', async () => {
   const m = await mapping();
-  const coded = m.formatOperationResult(op({ name: 'x', kind: 'read' }), { status: 200, json: { success: false, code: 'odd-refusal', error: 'no' } });
-  assert(coded.isError === true && json(coded.content[0].text).code === 'odd-refusal', `a 200 with success: false and a code must be an error naming it; got ${show(coded)}`);
+  const logs = [];
+  const coded = m.formatOperationResult(
+    op({ name: 'x', kind: 'read' }),
+    { status: 200, json: { success: false, code: 'odd-refusal', error: 'no' } },
+    { onError: (e) => logs.push(String((e && e.message) || e)) },
+  );
+  const codedBody = json(coded.content[0].text);
+  assert(coded.isError === true && codedBody.code === 'failed' && !coded.content[0].text.includes('odd-refusal'),
+    `a 200 with success: false and an undeclared code must return a scrubbed error; got ${show(coded)}`);
+  assert(logs.some((l) => l.includes('odd-refusal')), `undeclared 200 detail must go to onError; got ${show(logs)}`);
   const bare = m.formatOperationResult(op({ name: 'x', kind: 'read' }), { status: 200, json: { success: false } });
-  assert(bare.isError === true && typeof json(bare.content[0].text).code === 'string', `a 200 with success: false must be an error with a code; got ${show(bare)}`);
+  assert(bare.isError === true && json(bare.content[0].text).code === 'failed', `a 200 with success: false must be a scrubbed error; got ${show(bare)}`);
   const good = m.formatOperationResult(op({ name: 'x', kind: 'read' }), { status: 200, json: { success: true, data: { n: 1 } } });
   assert(!good.isError && same(json(good.content[0].text), { success: true, data: { n: 1 } }), `a 200 success must come back unchanged; got ${show(good)}`);
 });

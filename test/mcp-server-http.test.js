@@ -558,16 +558,19 @@ async function submitPair(origin, pairPage, key = OWNER, opts = {}) {
     ...pairPage.data.body,
     ...(opts.code !== undefined ? { pairing_code: opts.code } : {}),
     ...(opts.body || {}),
+    ...(opts.bodyMerge || {}),
   };
   const body = JSON.stringify(baseBody);
   const signedBody = opts.signedBody !== undefined ? opts.signedBody : body;
-  const event = opts.rawEvent || signApproval(key, { url: pairPage.data.url, body: signedBody, content: pairPage.data.content }, opts.event || {});
+  const content = opts.content !== undefined ? opts.content : pairPage.data.content;
+  const event = opts.rawEvent || signApproval(key, { url: pairPage.data.url, body: signedBody, content }, opts.event || {});
+  const authHeader = opts.auth !== undefined ? (opts.auth || null) : nostrAuth(event);
   const headers = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
     Origin: origin,
     Cookie: pairPage.cookie,
-    Authorization: nostrAuth(event),
+    Authorization: authHeader,
     ...(opts.headers || {}),
   };
   for (const [k, v] of Object.entries(headers)) if (v === null) delete headers[k];
@@ -5503,7 +5506,7 @@ test('HW6: revoking a writing grant via CLI or /oauth/revoke stops writes at the
   }
 });
 
-test('HW7: every human-facing approval and pairing screen and error message (HTML and JSON) avoids jargon words (nostr, key, sign, grant, scope, concept, NIP-98, pubkey) with zero exceptions', async () => {
+test('HW7: human-facing approval, pairing, unpaired, prefetch, expired, rate-limit, cap, and deny-redirect screens and error messages read by this test avoid jargon words (nostr, key, sign, grant, scope, concept, NIP-98, pubkey)', async () => {
   const FORBIDDEN = /\b(nostr|keys?|sign\w*|grants?|scopes?|concepts?|nip-?98|pubkeys?)\b/gi;
   const visibleText = (html) => String(html || '')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -5925,6 +5928,195 @@ test('HW7: every human-facing approval and pairing screen and error message (HTM
       assert(raceRes.ok === false && raceRes.status === 400 && /unknown, expired or already used/i.test(raceRes.description || ''),
         `race-consumed consent POST must fail 400; got ${show(raceRes)}`);
       checkScreen('consent race-consumed JSON error', raceRes.description || '');
+
+      // 10. Prefetch refusal HTML pages on /oauth/pair, /oauth/pair/start, /oauth/owner, and /oauth/authorize (router.js)
+      for (const [label, url] of [
+        ['pair GET prefetch HTML', `${webOn.origin}/oauth/pair`],
+        ['pair/start GET prefetch HTML', `${webOn.origin}/oauth/pair/start`],
+        ['owner GET prefetch HTML', `${webOn.origin}/oauth/owner`],
+        ['authorize GET prefetch HTML', `${webOn.origin}/oauth/authorize`],
+      ]) {
+        const pfRes = await fetch(url, { headers: { Purpose: 'prefetch' } });
+        assert(pfRes.status === 400, `${label} expected 400; got ${pfRes.status}`);
+        const pfText = visibleText(await pfRes.text());
+        assert(/prefetch/i.test(pfText), `${label} must mention prefetch; got ${pfText}`);
+        checkScreen(label, pfText);
+      }
+
+      // 11. Paired /oauth/authorize validation error pages: response_type, PKCE, wrong resource, and authorize deny redirect
+      const webPair = await pairBrowser(webOn);
+      const webReg = await registerClient(webOn.origin, { client_name: 'Router Msg Bot' });
+      const baseAuthParams = (overrides = {}) => {
+        const u = new URL(authorizeUrl(webOn.origin, { clientId: webReg.data.client_id }));
+        for (const [k, v] of Object.entries(overrides)) u.searchParams.set(k, v);
+        return u.toString();
+      };
+      for (const [label, url, pattern] of [
+        ['authorize bad response_type HTML', baseAuthParams({ response_type: 'token' }), /response_type=code/i],
+        ['authorize bad PKCE HTML', baseAuthParams({ code_challenge_method: 'plain' }), /PKCE/i],
+        ['authorize wrong resource HTML', baseAuthParams({ resource: 'https://wrong-server.example/mcp' }), /requested resource must be/i],
+      ]) {
+        const r = await fetch(url, { headers: { Cookie: webPair.cookie } });
+        assert(r.status === 400, `${label} expected 400; got ${r.status}`);
+        const txt = visibleText(await r.text());
+        assert(pattern.test(txt), `${label} expected ${pattern}; got ${txt}`);
+        checkScreen(label, txt);
+      }
+      // Authorize POST deny redirect error_description
+      const denyPage = await openConsent(authorizeUrl(webOn.origin, { clientId: webReg.data.client_id }), { pairCookie: webPair.cookie });
+      assert(denyPage.status === 200, 'deny consent page opens');
+      const denyBody = JSON.stringify({ ...denyPage.data.body, decision: 'deny' });
+      const denyRes = await fetch(`${webOn.origin}/oauth/authorize`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Origin: webOn.origin,
+          Cookie: mergeCookies(webPair.cookie, denyPage.cookie),
+        },
+        body: denyBody,
+      });
+      const denyJson = await denyRes.json().catch(() => ({}));
+      assert(denyRes.status === 200 && typeof denyJson.redirect_to === 'string', `deny POST expected 200 redirect_to; got ${denyRes.status} ${show(denyJson)}`);
+      const denyRedirectDesc = new URL(denyJson.redirect_to).searchParams.get('error_description') || '';
+      assert(denyRedirectDesc.length > 0, `deny redirect must carry error_description; got ${denyJson.redirect_to}`);
+      checkScreen('authorize deny redirect error_description', denyRedirectDesc);
+
+      // 12. Authorize GET 503 when toolCount() fails (router.js)
+      let failToolList = false;
+      const flakyOpsSrv = http.createServer((req, res) => {
+        req.resume();
+        const u = new URL(req.url, 'http://127.0.0.1');
+        if (u.pathname === '/api/auth/verify-user') {
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw7-p; Path=/' });
+          res.end(JSON.stringify({ authorized: true, challenge: 'hw7-ch' }));
+          return;
+        }
+        if (u.pathname === '/api/auth/login-user') {
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw7-s; Path=/' });
+          res.end(JSON.stringify({ success: true }));
+          return;
+        }
+        if (u.pathname === '/api/tapestry/operations') {
+          if (failToolList) {
+            res.writeHead(500, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: false, error: 'down' }));
+            return;
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: true, data: { caller: { role: 'admin', pubkey: ADMIN.pubkey }, operations: [] } }));
+          return;
+        }
+        res.writeHead(404); res.end();
+      });
+      await new Promise((r) => flakyOpsSrv.listen(0, '127.0.0.1', r));
+      const flakyMcp = await startMcpHttp({
+        TAPESTRY_INSTANCE: `http://127.0.0.1:${flakyOpsSrv.address().port}`,
+        TAPESTRY_HOME: newHome(),
+        TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+        TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+        TAPESTRY_MCP_OAUTH_STORE: path.join(tmp('tapestry-mcp-hw7-flaky-'), 'mcp-oauth.json'),
+      });
+      try {
+        const fPair = await pairBrowser(flakyMcp);
+        const fReg = await registerClient(flakyMcp.origin, { client_name: 'Flaky Ops Bot' });
+        failToolList = true;
+        const fAuth = await fetch(authorizeUrl(flakyMcp.origin, { clientId: fReg.data.client_id }), { headers: { Cookie: fPair.cookie } });
+        assert(fAuth.status === 503, `failing toolCount authorize GET expected 503; got ${fAuth.status}`);
+        const fAuthText = visibleText(await fAuth.text());
+        assert(/did not list its tools/i.test(fAuthText), `failing toolCount expected plain message; got ${fAuthText}`);
+        checkScreen('authorize GET toolCount 503 HTML', fAuthText);
+      } finally {
+        await flakyMcp.close();
+        if (typeof flakyOpsSrv.closeAllConnections === 'function') flakyOpsSrv.closeAllConnections();
+        await new Promise((r) => flakyOpsSrv.close(r));
+      }
+
+      // 13. Web pairing disabled (openWebPairStartPage & completeWebPairStart 404) and completeWebPairStart 503 messages (pairing.js)
+      const { createPairingService } = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/pairing.js')).href);
+      const { FileOAuthStore } = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/store.js')).href);
+      const { createPageTokenService } = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/page-token.js')).href);
+      const disabledPairMgr = createPairingService({
+        store: new FileOAuthStore(path.join(tmp('tapestry-mcp-hw7-pair-off-'), 'mcp-oauth.json')),
+        allowedPubkeys: new Set([OWNER.pubkey]),
+        issuer: 'https://mcp.example',
+        instanceOrigin: 'http://127.0.0.1:7778',
+        webPairing: false,
+      });
+      const wpOffGet = await disabledPairMgr.openWebPairStartPage();
+      assert(wpOffGet.ok === false && wpOffGet.status === 404, `disabled openWebPairStartPage expected 404; got ${show(wpOffGet)}`);
+      checkScreen('openWebPairStartPage disabled message', `${wpOffGet.title || ''} ${wpOffGet.message || ''}`);
+      const wpOffPost = await disabledPairMgr.completeWebPairStart(new Request('https://mcp.example/oauth/pair/start', { method: 'POST' }), '{}', {});
+      assert(wpOffPost.ok === false && wpOffPost.status === 404, `disabled completeWebPairStart expected 404; got ${show(wpOffPost)}`);
+      checkScreen('completeWebPairStart disabled message', wpOffPost.description || '');
+
+      const makeSignedStartCall = (mgr, entry, csrfCookie) => {
+        const bodyObj = { request_id: entry.requestId, page_token: entry.pageToken, challenge: entry.challenge, csrf: entry.csrf };
+        const raw = JSON.stringify(bodyObj);
+        const ev = signApproval(OWNER, { url: 'https://mcp.example/oauth/pair/start', body: raw, content: entry.content });
+        const req = new Request('https://mcp.example/oauth/pair/start', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://mcp.example',
+            Cookie: csrfCookie.split(';')[0],
+            Authorization: nostrAuth(ev),
+          },
+          body: raw,
+        });
+        return mgr.completeWebPairStart(req, raw, bodyObj);
+      };
+
+      // 13a. isFull() 503 on completeWebPairStart (maxSpentStarts = 0)
+      const fullPreMgr = createPairingService({
+        store: new FileOAuthStore(path.join(tmp('tapestry-mcp-hw7-pair-full1-'), 'mcp-oauth.json')),
+        allowedPubkeys: new Set([OWNER.pubkey]),
+        issuer: 'https://mcp.example',
+        instanceOrigin: 'http://127.0.0.1:7778',
+        webPairing: true,
+        webIssuer: { async issuePairingLink() { return { id: 'p1', url: 'https://mcp.example/oauth/pair?token=t', code: 'AAAA-BBBB', expiresAt: Date.now() + 60000 }; } },
+        maxSpentStarts: 0,
+      });
+      const fullPreOpen = await fullPreMgr.openWebPairStartPage();
+      assert(fullPreOpen.ok === true, 'maxSpentStarts=0 GET still opens statelessly');
+      const fullPreRes = await makeSignedStartCall(fullPreMgr, fullPreOpen.entry, fullPreOpen.setCsrfCookie);
+      assert(fullPreRes.ok === false && fullPreRes.status === 503, `isFull completeWebPairStart expected 503; got ${show(fullPreRes)}`);
+      checkScreen('completeWebPairStart isFull 503 message', fullPreRes.description || '');
+
+      // 13b. commitSpent() === 'full' 503 on completeWebPairStart
+      const realStartTokens = createPageTokenService({ purpose: 'pair-start', ttlMs: 60_000, maxSpent: 4 });
+      const commitFullMgr = createPairingService({
+        store: new FileOAuthStore(path.join(tmp('tapestry-mcp-hw7-pair-full2-'), 'mcp-oauth.json')),
+        allowedPubkeys: new Set([OWNER.pubkey]),
+        issuer: 'https://mcp.example',
+        instanceOrigin: 'http://127.0.0.1:7778',
+        webPairing: true,
+        webIssuer: { async issuePairingLink() { return { id: 'p1', url: 'https://mcp.example/oauth/pair?token=t', code: 'AAAA-BBBB', expiresAt: Date.now() + 60000 }; } },
+        startPageTokens: { ...realStartTokens, isFull: () => false, commitSpent: () => 'full' },
+      });
+      const commitFullOpen = await commitFullMgr.openWebPairStartPage();
+      const commitFullRes = await makeSignedStartCall(commitFullMgr, commitFullOpen.entry, commitFullOpen.setCsrfCookie);
+      assert(commitFullRes.ok === false && commitFullRes.status === 503, `commitSpent full expected 503; got ${show(commitFullRes)}`);
+      checkScreen('completeWebPairStart commitSpent full 503 message', commitFullRes.description || '');
+
+      // 13c. StoreFullError 503 on completeWebPairStart
+      const storeFullMgr = createPairingService({
+        store: {
+          async savePairingToken() {
+            const e = new Error('store full');
+            e.name = 'StoreFullError';
+            throw e;
+          },
+        },
+        allowedPubkeys: new Set([OWNER.pubkey]),
+        issuer: 'https://mcp.example',
+        instanceOrigin: 'http://127.0.0.1:7778',
+        webPairing: true,
+      });
+      const storeFullOpen = await storeFullMgr.openWebPairStartPage();
+      const storeFullRes = await makeSignedStartCall(storeFullMgr, storeFullOpen.entry, storeFullOpen.setCsrfCookie);
+      assert(storeFullRes.ok === false && storeFullRes.status === 503, `StoreFullError expected 503; got ${show(storeFullRes)}`);
+      checkScreen('completeWebPairStart StoreFullError 503 message', storeFullRes.description || '');
     } finally {
       await expSrv.close();
       await limSrv.close();
@@ -9218,11 +9410,12 @@ async function openWebPairStart(origin, { headers = {}, rawPort = null, hostHead
 }
 
 async function submitWebPairStart(origin, page, key = OWNER, opts = {}) {
-  const bodyObj = { ...(page.data && page.data.body ? page.data.body : {}), ...(opts.label ? { label: opts.label } : {}) };
+  const bodyObj = { ...(page.data && page.data.body ? page.data.body : {}), ...(opts.label ? { label: opts.label } : {}), ...(opts.bodyMerge || {}) };
   const rawBody = JSON.stringify(bodyObj);
-  const auth = opts.auth !== undefined
-    ? opts.auth
-    : nostrAuth(signApproval(key, { url: page.data.url, body: rawBody, content: page.data.content }));
+  const signedBody = opts.signedBody !== undefined ? opts.signedBody : rawBody;
+  const content = opts.content !== undefined ? opts.content : page.data.content;
+  const ev = opts.rawEvent || signApproval(key, { url: page.data.url, body: signedBody, content }, opts.event || {});
+  const auth = opts.auth !== undefined ? opts.auth : nostrAuth(ev);
   const headers = {
     'Content-Type': opts.contentType || 'application/json',
     ...(opts.hostHeader ? { Host: opts.hostHeader } : {}),
@@ -9369,7 +9562,7 @@ async function submitOwnerAction(origin, action, viewCookie, key = OWNER, opts =
 }
 
 /** Execute the owner page inline script in a minimal fake DOM and click View to inspect rendered text. */
-async function renderOwnerPageInFakeDom(html, { viewPayload, withNostr = true } = {}) {
+async function renderOwnerPageInFakeDom(html, { viewPayload, viewResponse = null, withNostr = true } = {}) {
   const dataMatch = String(html || '').match(/<script type="application\/json" id="owner-data">([\s\S]*?)<\/script>/);
   const scriptMatch = String(html || '').match(/<script nonce="[^"]*">([\s\S]*?)<\/script>/);
   assert(dataMatch && scriptMatch, 'owner page must contain owner-data JSON and nonce-bound inline script');
@@ -9442,11 +9635,22 @@ async function renderOwnerPageInFakeDom(html, { viewPayload, withNostr = true } 
     Error,
     async fetch(url, opts) {
       fetchCalls.push({ url, opts });
+      if (viewResponse) {
+        return { ok: Boolean(viewResponse.ok), status: viewResponse.status || 200, async json() { return viewResponse.body; } };
+      }
       return { ok: true, status: 200, async json() { return viewPayload; } };
     },
   };
   vm.runInNewContext(scriptMatch[1], sandbox);
   await byId.get('owner-view-btn').click();
+  const collectLinks = (node) => {
+    const out = [];
+    for (const c of node.childNodes || []) {
+      if (c.tagName === 'A') out.push({ href: c.getAttribute('href'), text: c.textContent });
+      out.push(...collectLinks(c));
+    }
+    return out;
+  };
   return {
     byId,
     fetchCalls,
@@ -9455,6 +9659,7 @@ async function renderOwnerPageInFakeDom(html, { viewPayload, withNostr = true } 
     writesText: byId.get('writes-list').textContent,
     writesWarnText: byId.get('writes-warn').textContent,
     statusText: byId.get('status').textContent,
+    statusLinks: collectLinks(byId.get('status')),
   };
 }
 
@@ -9771,12 +9976,14 @@ test('WP2: TAPESTRY_MCP_WEB_PAIRING=on scans every pairing and owner page, promp
     checkPlain('web pairing start prompt text', startPage.data.content);
     checkScriptMessages('web pairing start page', startPage.html);
 
-    // Start page JSON errors (stranger, unknown/expired start, bad origin, missing auth)
+    // Start page JSON errors (stranger, used start replay, bad origin, missing auth)
     const startStranger = await submitWebPairStart(mcp.origin, startPage, STRANGER);
     assert(startStranger.status === 403, `stranger start expected 403; got ${startStranger.status}`);
     checkPlain('start page stranger error', startStranger.json.error_description);
+    const startFirstOk = await submitWebPairStart(mcp.origin, startPage, OWNER);
+    assert(startFirstOk.status === 200, `owner start expected 200; got ${startFirstOk.status}`);
     const startUnknown = await submitWebPairStart(mcp.origin, startPage, OWNER);
-    assert(startUnknown.status === 400, `used start expected 400; got ${startUnknown.status}`);
+    assert(startUnknown.status === 400, `used start replay expected 400; got ${startUnknown.status}`);
     checkPlain('start page unknown/used error', startUnknown.json.error_description);
 
     // Pair error pages (missing token, invalid token, expired link)
@@ -9964,7 +10171,7 @@ test('WP2: TAPESTRY_MCP_WEB_PAIRING=on scans every pairing and owner page, promp
     assert(rendered.approvalsText.includes('removed'), `revoked approval must show plain state "removed"; got:\n${rendered.approvalsText}`);
     assert(rendered.writesText.includes('no change needed') && rendered.writesText.includes('no change') && !/\bsaved\b/i.test(rendered.writesText),
       `unchanged writes must show "no change needed" and not "saved"; got:\n${rendered.writesText}`);
-    for (const expectedPlain of ['that category was not found', 'that identifier is reserved', 'that item belongs to another source', 'that category is missing its main group']) {
+    for (const expectedPlain of ['that category was not found', 'that identifier is reserved', 'a different action looks after that kind of item', 'that category is missing its main group']) {
       assert(rendered.writesText.includes(expectedPlain),
         `filled owner page must display plain brain refusal wording (${expectedPlain}); got:\n${rendered.writesText}`);
     }
@@ -10038,19 +10245,37 @@ test('WP2: TAPESTRY_MCP_WEB_PAIRING=on scans every pairing and owner page, promp
     assert(rlOwner429.status === 429, `rl owner #2 expected 429; got ${rlOwner429.status}`);
     checkPlain('429 /oauth/owner page', visibleText(rlOwner429.html));
 
-    // "Too many" 503 page on /oauth/pair/start when its 32-slot table fills
-    const capPort = listeningPortOf(capMcp.proc);
-    let saw503Html = null;
-    for (let c = 1; c <= 12 && !saw503Html; c += 1) {
-      for (let j = 0; j < 4; j += 1) {
-        const r = await openWebPairStart('https://wp2cap.example.test', {
-          rawPort: capPort, hostHeader: 'wp2cap.example.test', headers: { 'X-Forwarded-For': `198.51.100.${c}` },
-        });
-        if (r.status === 503) { saw503Html = r.html; break; }
-      }
-    }
-    assert(saw503Html, 'expected 503 too-many page from /oauth/pair/start');
-    checkPlain('503 /oauth/pair/start page', visibleText(saw503Html));
+    // "Too many" 503 JSON error on POST /oauth/pair/start when bounded spent starts reach capacity
+    const { createPairingService } = await import('../clients/mcp/src/oauth/pairing.js');
+    const { FileOAuthStore } = await import('../clients/mcp/src/oauth/store.js');
+    const wp2PairStore = new FileOAuthStore(path.join(tmp('tapestry-mcp-wp2-paircap-'), 'oauth.json'));
+    await wp2PairStore.setIssuer('https://wp2cap.example.test', { pairLinkTtlSec: 300 });
+    const wp2PairSvc = createPairingService({
+      store: wp2PairStore,
+      issuer: 'https://wp2cap.example.test',
+      allowedPubkeys: new Set([OWNER.pubkey]),
+      webPairing: true,
+      ownerPage: true,
+      maxSpentStarts: 1,
+    });
+    const wp2Sp1 = await wp2PairSvc.openWebPairStartPage();
+    const wp2Sp1Body = JSON.stringify({ request_id: wp2Sp1.entry.requestId, csrf: wp2Sp1.entry.csrf, challenge: wp2Sp1.entry.challenge, page_token: wp2Sp1.entry.pageToken });
+    const wp2Sp1Ok = await wp2PairSvc.completeWebPairStart(
+      { headers: new Headers({ origin: 'https://wp2cap.example.test', cookie: wp2Sp1.setCsrfCookie.split(';')[0], authorization: nostrAuth(signApproval(OWNER, { url: 'https://wp2cap.example.test/oauth/pair/start', body: wp2Sp1Body, content: wp2Sp1.entry.content })) }) },
+      wp2Sp1Body,
+      JSON.parse(wp2Sp1Body),
+    );
+    assert(wp2Sp1Ok.ok === true, `wp2 first start expected ok; got ${show(wp2Sp1Ok)}`);
+    const wp2Sp2 = await wp2PairSvc.openWebPairStartPage();
+    const wp2Sp2Body = JSON.stringify({ request_id: wp2Sp2.entry.requestId, csrf: wp2Sp2.entry.csrf, challenge: wp2Sp2.entry.challenge, page_token: wp2Sp2.entry.pageToken });
+    const wp2Sp2Full = await wp2PairSvc.completeWebPairStart(
+      { headers: new Headers({ origin: 'https://wp2cap.example.test', cookie: wp2Sp2.setCsrfCookie.split(';')[0], authorization: nostrAuth(signApproval(OWNER, { url: 'https://wp2cap.example.test/oauth/pair/start', body: wp2Sp2Body, content: wp2Sp2.entry.content })) }) },
+      wp2Sp2Body,
+      JSON.parse(wp2Sp2Body),
+    );
+    assert(wp2Sp2Full.status === 503, `expected 503 when spent starts reach cap; got ${show(wp2Sp2Full)}`);
+    checkPlain('503 POST /oauth/pair/start error', wp2Sp2Full.description);
+    assert(capMcp && capMcp.origin, 'capMcp kept cleanly started with named proxy');
   } finally {
     await mcp.close();
     await rlMcp.close();
@@ -11335,7 +11560,7 @@ test('HW15: existing shared folder at mode 755 stays 755 after sign-in and write
   assert((fs.statSync(freshAuditPath).mode & 0o777) === 0o600, 'fresh audit file must be 0600');
 });
 
-test('HW16: shared owner-view interface serves both CLI commands and in-process callers, write audit log requires begin, and docs agree on phase 2', async () => {
+test('HW16: shared owner-view interface serves both CLI commands and in-process callers, write audit log requires begin, and README phase-2 lines and known phase-2 phrases match', async () => {
   const ownerViewMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/owner-view.js')).href);
   const storeMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/store.js')).href);
   const writeAuditMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/oauth/write-audit.js')).href);
@@ -11763,7 +11988,7 @@ test('OP2: owner page refuses strangers with nothing shown or removed, binds eac
   }
 });
 
-test('WP6: many start-page requests by one caller or many callers never block a second caller or a terminal tapestry-mcp pair link', async () => {
+test('WP6: stateless signed page tokens let the owner open /oauth/pair/start and start a pairing after many loads from other callers, enforce single-use/parallel/expiry/page-binding/restart/memory bounds, and keep terminal pairing working', async () => {
   const pubOrigin = 'https://many-requests.example.test';
   const pubCb = 'https://claude.ai/api/mcp/auth_callback';
   const srv = await startMcpHttp(baseEnv({
@@ -11773,7 +11998,7 @@ test('WP6: many start-page requests by one caller or many callers never block a 
     TAPESTRY_MCP_OWNER_PAGE: 'on',
     TAPESTRY_MCP_TRUSTED_PROXY: '127.0.0.1,::1',
     TAPESTRY_MCP_CLIENT_IP_HEADER: 'X-Forwarded-For',
-    TAPESTRY_MCP_RATE_LIMITS: 'pair_start=100,pair=10',
+    TAPESTRY_MCP_RATE_LIMITS: 'pair_start=100,owner=100,pair=20',
     TAPESTRY_MCP_MAX_PENDING: '4',
   }));
   // Separate loopback server with low pair_start rate limit to verify rate-limit bucket isolation from terminal pair links.
@@ -11784,59 +12009,240 @@ test('WP6: many start-page requests by one caller or many callers never block a 
   }));
   try {
     const port = listeningPortOf(srv.proc);
-    // 1. One caller loads /oauth/pair/start 40 times (past its per-caller share of 4 and global start cap of 32).
-    let firstPage = null;
-    for (let i = 0; i < 40; i += 1) {
-      const p = await openWebPairStart(pubOrigin, {
-        rawPort: port, hostHeader: 'many-requests.example.test', headers: { 'X-Forwarded-For': '198.51.100.1' },
-      });
-      assert(p.status === 200, `caller 1 start load #${i + 1} expected 200 (evicting own oldest); got ${p.status}`);
-      if (i === 0) firstPage = p;
-    }
-    // Caller 1's earliest entry was evicted (proving caller 1 holds at most its small share).
-    const staleSubmit = await submitWebPairStart(pubOrigin, firstPage, OWNER, {
-      rawPort: port, hostHeader: 'many-requests.example.test', extraHeaders: { 'X-Forwarded-For': '198.51.100.1' },
-    });
-    assert(staleSubmit.status === 400, `caller 1 evicted earliest start challenge must fail 400; got ${staleSubmit.status}`);
-
-    // A second caller can STILL open /oauth/pair/start and issue a pairing link!
-    const caller2Page = await openWebPairStart(pubOrigin, {
-      rawPort: port, hostHeader: 'many-requests.example.test', headers: { 'X-Forwarded-For': '198.51.100.2' },
-    });
-    assert(caller2Page.status === 200 && caller2Page.data, `caller 2 must still open /oauth/pair/start; got ${caller2Page.status}`);
-    const caller2Issued = await submitWebPairStart(pubOrigin, caller2Page, OWNER, {
-      rawPort: port, hostHeader: 'many-requests.example.test', extraHeaders: { 'X-Forwarded-For': '198.51.100.2' },
-    });
-    assert(caller2Issued.status === 200 && caller2Issued.json && caller2Issued.json.url,
-      `caller 2 start submit must succeed 200; got ${show(caller2Issued)}`);
-
-    // Terminal tapestry-mcp pair link STILL works after many requests from caller 1.
-    const termPair1 = await pairBrowser(srv, { hostHeader: 'many-requests.example.test', rawPort: port, label: 'Terminal After Single' });
-    assert(termPair1.cookie && termPair1.browserId, 'terminal pairing link must still work after many start requests from one caller');
-
-    // 2. Many distinct callers fill ALL start-page places until /oauth/pair/start answers 503.
-    let saw503 = false;
-    for (let c = 1; c <= 12 && !saw503; c += 1) {
+    // 1. 8 distinct addresses load GET /oauth/pair/start 4 times each (32 loads), plus 4 more addresses (48 total loads, zero 503!).
+    for (let c = 1; c <= 12; c += 1) {
       for (let j = 0; j < 4; j += 1) {
         const r = await openWebPairStart(pubOrigin, {
           rawPort: port, hostHeader: 'many-requests.example.test', headers: { 'X-Forwarded-For': `203.0.113.${c}` },
         });
-        if (r.status === 503) { saw503 = true; break; }
-        assert(r.status === 200, `distinct caller ${c} load #${j + 1} expected 200 or 503; got ${r.status}`);
+        assert(r.status === 200 && r.data && typeof r.data.body.page_token === 'string' && r.data.body.page_token.includes('.'),
+          `distinct caller ${c} load #${j + 1} expected 200 with signed page_token; got ${r.status}`);
       }
     }
-    assert(saw503, 'expected many distinct callers to fill the bounded start-page table and trigger 503');
 
-    // Even with the start-page table 100% full, a terminal tapestry-mcp pair link STILL works completely!
-    const termPair2 = await pairBrowser(srv, { hostHeader: 'many-requests.example.test', rawPort: port, label: 'Terminal While Start Full' });
-    assert(termPair2.cookie && termPair2.browserId, 'terminal pairing link must still work when start-page table is completely full');
+    // Owner comes last from a brand-new address: opens /oauth/pair/start (200) and starts a pairing (200)!
+    const ownerIp = '198.51.100.99';
+    const ownerStartPage = await openWebPairStart(pubOrigin, {
+      rawPort: port, hostHeader: 'many-requests.example.test', headers: { 'X-Forwarded-For': ownerIp },
+    });
+    assert(ownerStartPage.status === 200 && ownerStartPage.data && ownerStartPage.data.body.page_token,
+      `owner from new address after 48 loads must open /oauth/pair/start 200; got ${ownerStartPage.status}`);
+    const ownerIssued = await submitWebPairStart(pubOrigin, ownerStartPage, OWNER, {
+      rawPort: port, hostHeader: 'many-requests.example.test', extraHeaders: { 'X-Forwarded-For': ownerIp },
+    });
+    assert(ownerIssued.status === 200 && ownerIssued.json && ownerIssued.json.url && ownerIssued.json.code,
+      `owner start submit after many loads from other callers must succeed 200; got ${show(ownerIssued)}`);
 
-    // 3. Exhausting /oauth/pair/start rate limit never uses up the terminal /oauth/pair allowance!
+    // 2. Same page token used a second time -> refused 400!
+    const replayStart = await submitWebPairStart(pubOrigin, ownerStartPage, OWNER, {
+      rawPort: port, hostHeader: 'many-requests.example.test', extraHeaders: { 'X-Forwarded-For': ownerIp },
+    });
+    assert(replayStart.status === 400, `replaying a used start page token must fail 400; got ${show(replayStart)}`);
+
+    // 3. Same page token submitted concurrently from two tabs -> strictly ONE 200 and ONE 400!
+    const twoTabPage = await openWebPairStart(pubOrigin, {
+      rawPort: port, hostHeader: 'many-requests.example.test', headers: { 'X-Forwarded-For': ownerIp },
+    });
+    const [tabA, tabB] = await Promise.all([
+      submitWebPairStart(pubOrigin, twoTabPage, OWNER, { rawPort: port, hostHeader: 'many-requests.example.test', extraHeaders: { 'X-Forwarded-For': ownerIp } }),
+      submitWebPairStart(pubOrigin, twoTabPage, OWNER, { rawPort: port, hostHeader: 'many-requests.example.test', extraHeaders: { 'X-Forwarded-For': ownerIp } }),
+    ]);
+    assert([tabA, tabB].filter((r) => r.status === 200).length === 1
+      && [tabA, tabB].filter((r) => r.status === 400).length === 1,
+    `two parallel tabs submitting the same start page token must yield one 200 and one 400; got ${show([tabA.status, tabB.status])}`);
+
+    // 4. Cross-page token isolation: owner page view_token rejected on /oauth/pair/start AND start page_token rejected on /oauth/owner/view!
+    const ownPg = await openOwnerPage(pubOrigin, {
+      rawPort: port, hostHeader: 'many-requests.example.test', headers: { 'X-Forwarded-For': ownerIp },
+    });
+    const crossToStart = await submitWebPairStart(pubOrigin, {
+      ...ownPg,
+      data: {
+        url: `${pubOrigin}/oauth/pair/start`,
+        content: ownPg.data.content,
+        body: { request_id: ownPg.data.body.request_id, csrf: ownPg.data.body.csrf, challenge: ownPg.data.body.challenge, page_token: ownPg.data.body.view_token },
+      },
+    }, OWNER, { rawPort: port, hostHeader: 'many-requests.example.test', extraHeaders: { 'X-Forwarded-For': ownerIp } });
+    assert(crossToStart.status === 400, `owner page view_token must be refused on /oauth/pair/start; got ${show(crossToStart)}`);
+
+    const freshStartPg = await openWebPairStart(pubOrigin, {
+      rawPort: port, hostHeader: 'many-requests.example.test', headers: { 'X-Forwarded-For': ownerIp },
+    });
+    const crossToOwner = await submitOwnerView(pubOrigin, {
+      ...freshStartPg,
+      data: {
+        url: `${pubOrigin}/oauth/owner/view`,
+        content: freshStartPg.data.content,
+        body: { request_id: freshStartPg.data.body.request_id, csrf: freshStartPg.data.body.csrf, challenge: freshStartPg.data.body.challenge, view_token: freshStartPg.data.body.page_token },
+      },
+    }, OWNER, { rawPort: port, hostHeader: 'many-requests.example.test', origin: pubOrigin, extraHeaders: { 'X-Forwarded-For': ownerIp } });
+    assert(crossToOwner.status === 400, `pair start page_token must be refused on /oauth/owner/view; got ${show(crossToOwner)}`);
+
+    // 5. Shared page-token module unit checks: expiry, bounded spent memory, and purpose binding even under ONE shared HMAC secret!
+    const pageTokMod = await import('../clients/mcp/src/oauth/page-token.js');
+    const sharedSecret = crypto.randomBytes(32);
+    const ownerToks = pageTokMod.createPageTokenService({ purpose: 'owner-view', secret: sharedSecret, ttlMs: 40, maxSpent: 2 });
+    const startToks = pageTokMod.createPageTokenService({ purpose: 'pair-start', secret: sharedSecret, ttlMs: 40, maxSpent: 2 });
+    const issuedOwner = ownerToks.issue({ idPrefix: 'ownv_' });
+    assert(startToks.verify(issuedOwner.token, issuedOwner.requestId, Date.now()) === null,
+      'page-token module must reject an owner-view token presented to pair-start even with the same HMAC secret');
+    const issuedStart = startToks.issue({ idPrefix: 'ps_' });
+    assert(ownerToks.verify(issuedStart.token, issuedStart.requestId, Date.now()) === null,
+      'page-token module must reject a pair-start token presented to owner-view even with the same HMAC secret');
+    await sleep(60);
+    assert(startToks.verify(issuedStart.token, issuedStart.requestId, Date.now()) === null,
+      'expired page token must be rejected');
+
+    const { createPairingService } = await import('../clients/mcp/src/oauth/pairing.js');
+    const { FileOAuthStore } = await import('../clients/mcp/src/oauth/store.js');
+    const bStore = new FileOAuthStore(path.join(tmp('tapestry-mcp-wp6-bound-'), 'oauth.json'));
+    await bStore.setIssuer('https://wp6bound.example.test', { pairLinkTtlSec: 300 });
+    const bSvc = createPairingService({
+      store: bStore,
+      issuer: 'https://wp6bound.example.test',
+      allowedPubkeys: new Set([OWNER.pubkey]),
+      webPairing: true,
+      ownerPage: true,
+      maxSpentStarts: 2,
+    });
+    const runStartUnit = async (sp) => {
+      const bStr = JSON.stringify({ request_id: sp.entry.requestId, csrf: sp.entry.csrf, challenge: sp.entry.challenge, page_token: sp.entry.pageToken });
+      return bSvc.completeWebPairStart(
+        { headers: new Headers({ origin: 'https://wp6bound.example.test', cookie: sp.setCsrfCookie.split(';')[0], authorization: nostrAuth(signApproval(OWNER, { url: 'https://wp6bound.example.test/oauth/pair/start', body: bStr, content: sp.entry.content })) }) },
+        bStr,
+        JSON.parse(bStr),
+      );
+    };
+    assert((await runStartUnit(await bSvc.openWebPairStartPage())).ok === true, 'spent start #1');
+    assert((await runStartUnit(await bSvc.openWebPairStartPage())).ok === true, 'spent start #2');
+    const overBound = await runStartUnit(await bSvc.openWebPairStartPage());
+    assert(!overBound.ok && overBound.status === 503, `3rd confirmed start past maxSpentStarts=2 must fail closed 503; got ${show(overBound)}`);
+
+    // 6. Terminal tapestry-mcp pair link STILL works after many loads from other callers and when /oauth/pair/start is rate-limited.
+    const termPair1 = await pairBrowser(srv, { hostHeader: 'many-requests.example.test', rawPort: port, label: 'Terminal After Loads' });
+    assert(termPair1.cookie && termPair1.browserId, 'terminal pairing link must still work after many start-page loads');
     assert((await openWebPairStart(rlSrv.origin)).status === 200, 'rl pair_start #1');
     assert((await openWebPairStart(rlSrv.origin)).status === 200, 'rl pair_start #2');
     assert((await openWebPairStart(rlSrv.origin)).status === 429, 'rl pair_start #3 must be 429');
     const termPair3 = await pairBrowser(rlSrv, { label: 'Terminal While Start Rate Limited' });
     assert(termPair3.cookie && termPair3.browserId, 'terminal pairing link must still work when /oauth/pair/start is rate-limited');
+
+    // 7. Real /oauth/pair/start token expiry (400), StoreFullError recovery (wait + reload -> 200),
+    //    and restart invalidation on the same address (400).
+    {
+      const { createOAuthRouter } = await import('../clients/mcp/src/oauth/router.js');
+      // 7a. Expired start-page token posted to /oauth/pair/start on a real server -> 400
+      const expSrv = await startMcpHttp(baseEnv({
+        TAPESTRY_MCP_WEB_PAIRING: 'on',
+        TAPESTRY_MCP_OWNER_PAGE: 'on',
+        TAPESTRY_MCP_CHALLENGE_TTL_SEC: '1',
+        TAPESTRY_MCP_RATE_LIMITS: 'pair_start=100,owner=100,pair=100',
+      }));
+      try {
+        const expPage = await openWebPairStart(expSrv.origin);
+        assert(expPage.status === 200, 'short-lived /oauth/pair/start page opens 200');
+        await sleep(1200);
+        const expSubmit = await submitWebPairStart(expSrv.origin, expPage, OWNER);
+        assert(expSubmit.status === 400 && /expired/i.test((expSubmit.json && expSubmit.json.error_description) || ''),
+          `expired /oauth/pair/start token must return 400; got ${show(expSubmit)}`);
+      } finally {
+        await expSrv.close();
+      }
+
+      // 7b. StoreFullError message tells owner to wait, reload this page, and try again — follow it to completion.
+      const fullStore = new FileOAuthStore(path.join(tmp('tapestry-mcp-wp6-full-'), 'oauth.json'), { maxPairingTokens: 1 });
+      await fullStore.setIssuer('http://127.0.0.1:0', { pairLinkTtlSec: 1 });
+      const fullSrv = http.createServer();
+      await new Promise((r) => fullSrv.listen(0, '127.0.0.1', r));
+      const fullPort = fullSrv.address().port;
+      const fullOrigin = `http://127.0.0.1:${fullPort}`;
+      await fullStore.setIssuer(fullOrigin, { pairLinkTtlSec: 1 });
+      const fullPairing = createPairingService({
+        store: fullStore,
+        issuer: fullOrigin,
+        allowedPubkeys: new Set([OWNER.pubkey]),
+        webPairing: true,
+        ownerPage: true,
+        pairLinkTtlSec: 1,
+      });
+      const fullRouter = createOAuthRouter({
+        issuer: fullOrigin,
+        canonicalResource: `${fullOrigin}/mcp`,
+        pairing: fullPairing,
+        webPairing: true,
+      });
+      fullSrv.on('request', async (req, res) => {
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const raw = Buffer.concat(chunks);
+        const fRes = await fullRouter.handleOAuthRequest(new Request(`${fullOrigin}${req.url}`, {
+          method: req.method,
+          headers: req.headers,
+          body: req.method === 'GET' || req.method === 'HEAD' ? undefined : raw,
+        }));
+        res.writeHead(fRes.status, Object.fromEntries(fRes.headers.entries()));
+        res.end(Buffer.from(await fRes.arrayBuffer()));
+      });
+      try {
+        const p1 = await openWebPairStart(fullOrigin);
+        const r1 = await submitWebPairStart(fullOrigin, p1, OWNER);
+        assert(r1.status === 200, `first pairing link must fill maxPairingTokens=1; got ${show(r1)}`);
+        const p2 = await openWebPairStart(fullOrigin);
+        const r2 = await submitWebPairStart(fullOrigin, p2, OWNER);
+        assert(r2.status === 503 && /wait a few minutes, reload this page, and try again\./i.test((r2.json && r2.json.error_description) || ''),
+          `StoreFullError must return 503 saying to wait, reload this page, and try again; got ${show(r2)}`);
+        // Follow the message: wait for room, reload /oauth/pair/start, and start a pairing cleanly.
+        await sleep(1150);
+        const pReloaded = await openWebPairStart(fullOrigin);
+        assert(pReloaded.status === 200, 'reloading /oauth/pair/start after waiting must succeed 200');
+        const rReloaded = await submitWebPairStart(fullOrigin, pReloaded, OWNER);
+        assert(rReloaded.status === 200 && rReloaded.json && rReloaded.json.url,
+          `pairing after waiting and reloading must succeed 200; got ${show(rReloaded)}`);
+      } finally {
+        if (typeof fullSrv.closeAllConnections === 'function') fullSrv.closeAllConnections();
+        await new Promise((r) => fullSrv.close(r));
+      }
+
+      // 7c. Restart on the same address invalidates an unused start-page token (400); reloading works.
+      const restartStorePath = path.join(tmp('tapestry-mcp-wp6-restart-'), 'oauth.json');
+      const rPort = await new Promise((resolve, reject) => {
+        const probe = http.createServer();
+        probe.once('error', reject);
+        probe.listen(0, '127.0.0.1', () => {
+          const p = probe.address().port;
+          probe.close(() => resolve(p));
+        });
+      });
+      const restartOrigin = `http://127.0.0.1:${rPort}`;
+      const makeRestartEnv = () => baseEnv({
+        TAPESTRY_MCP_PORT: String(rPort),
+        TAPESTRY_MCP_PUBLIC_URL: restartOrigin,
+        TAPESTRY_MCP_OAUTH_STORE: restartStorePath,
+        TAPESTRY_MCP_WEB_PAIRING: 'on',
+        TAPESTRY_MCP_OWNER_PAGE: 'on',
+        TAPESTRY_MCP_RATE_LIMITS: 'pair_start=100,owner=100,pair=100',
+      });
+      const srvA = await startMcpHttp(makeRestartEnv());
+      let beforeRestartPage;
+      try {
+        beforeRestartPage = await openWebPairStart(restartOrigin);
+        assert(beforeRestartPage.status === 200, 'start page before restart opens 200');
+      } finally {
+        await srvA.close();
+      }
+      const srvB = await startMcpHttp(makeRestartEnv());
+      try {
+        const afterRestartOld = await submitWebPairStart(restartOrigin, beforeRestartPage, OWNER);
+        assert(afterRestartOld.status === 400,
+          `start-page token issued before a restart on the same address must fail 400; got ${show(afterRestartOld)}`);
+        const afterRestartFresh = await openWebPairStart(restartOrigin);
+        const afterRestartOk = await submitWebPairStart(restartOrigin, afterRestartFresh, OWNER);
+        assert(afterRestartOk.status === 200 && afterRestartOk.json && afterRestartOk.json.url,
+          `reloading /oauth/pair/start after restart must succeed 200; got ${show(afterRestartOk)}`);
+      } finally {
+        await srvB.close();
+      }
+    }
   } finally {
     await srv.close();
     await rlSrv.close();
@@ -11852,6 +12258,8 @@ test('WP7: public https server enforces exact Origin on POST /oauth/pair/start a
     TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
     TAPESTRY_MCP_WEB_PAIRING: 'on',
     TAPESTRY_MCP_OWNER_PAGE: 'on',
+    TAPESTRY_MCP_TRUSTED_PROXY: '127.0.0.1,::1',
+    TAPESTRY_MCP_CLIENT_IP_HEADER: 'X-Forwarded-For',
     TAPESTRY_MCP_RATE_LIMITS: 'pair_start=100,owner=100,pair=50',
   }));
   try {
@@ -12037,26 +12445,45 @@ test('WP8: pairing error messages name no terminal when TAPESTRY_MCP_WEB_PAIRING
       assert(badKind.status === 400 && !/27235/.test(badKind.json.error_description || '') && /try again|extension/i.test(badKind.json.error_description || ''),
         `bad pairing kind must use a plain sentence without 27235 and a next step; got: ${show(badKind)}`);
 
-      // Remaining next-step messages & plain words when webPairing=on: time window, wrong account, wrong address/method, missing extension
+      // Remaining next-step messages & plain words when webPairing=on:
+      // On /oauth/pair (the pairing link page, which strips the token from its URL), next steps MUST say to open the original pairing link again (never "Reload this page").
       const tabWindow = await openPairPage(iss1.json.url);
       const stalePair = await submitPair(webOnLong.origin, tabWindow, OWNER, { code: iss1.json.code, event: { created_at: Math.floor(Date.now() / 1000) - 120 } });
-      assert(stalePair.status === 400 && !/pairing event/i.test(stalePair.json.error_description || '') && /reload|confirm within/i.test(stalePair.json.error_description || ''),
-        `webOn stale pairing time window must use plain words and give next step; got: ${show(stalePair)}`);
+      assert(stalePair.status === 400 && !/pairing event/i.test(stalePair.json.error_description || '')
+        && /open your original pairing link again/i.test(stalePair.json.error_description || '')
+        && !/reload this page/i.test(stalePair.json.error_description || ''),
+      `webOn stale pairing link time window must say to open the original pairing link again (not reload); got: ${show(stalePair)}`);
 
       const tabAddr = await openPairPage(iss1.json.url);
       const badAddr = await submitPair(webOnLong.origin, tabAddr, OWNER, { code: iss1.json.code, event: { u: `${webOnLong.origin}/oauth/other` } });
-      assert(badAddr.status === 400 && !/pairing event|\bURL\b/i.test(badAddr.json.error_description || '') && /open this page|try again|reload/i.test(badAddr.json.error_description || ''),
-        `webOn wrong address must use plain words (no URL/pairing event) and give next step; got: ${show(badAddr)}`);
+      assert(badAddr.status === 400 && !/pairing event|\bURL\b/i.test(badAddr.json.error_description || '')
+        && /open your original pairing link/i.test(badAddr.json.error_description || '')
+        && !/reload this page/i.test(badAddr.json.error_description || ''),
+      `webOn pairing link wrong address must point to original pairing link; got: ${show(badAddr)}`);
 
       const tabMeth = await openPairPage(iss1.json.url);
       const badMeth = await submitPair(webOnLong.origin, tabMeth, OWNER, { code: iss1.json.code, event: { method: 'GET' } });
-      assert(badMeth.status === 400 && !/pairing event|HTTP method/i.test(badMeth.json.error_description || '') && /reload|try again/i.test(badMeth.json.error_description || ''),
-        `webOn wrong method must use plain words (no HTTP method/pairing event) and give next step; got: ${show(badMeth)}`);
+      assert(badMeth.status === 400 && !/pairing event|HTTP method/i.test(badMeth.json.error_description || '')
+        && /open your original pairing link again/i.test(badMeth.json.error_description || '')
+        && !/reload this page/i.test(badMeth.json.error_description || ''),
+      `webOn pairing link wrong method must point to original pairing link; got: ${show(badMeth)}`);
 
       const tabStranger = await openPairPage(iss1.json.url);
       const strangerPair = await submitPair(webOnLong.origin, tabStranger, STRANGER, { code: iss1.json.code });
-      assert(strangerPair.status === 403 && /switch|try again/i.test(strangerPair.json.error_description || ''),
-        `webOn wrong account must include next step; got: ${show(strangerPair)}`);
+      assert(strangerPair.status === 403 && /switch to the owner account/i.test(strangerPair.json.error_description || '')
+        && /open your original pairing link again/i.test(strangerPair.json.error_description || ''),
+      `webOn pairing link wrong account must say how to begin again (open original pairing link); got: ${show(strangerPair)}`);
+
+      // On /oauth/pair/start (start page), reloading DOES work and messages say reload this page.
+      const startStalePg = await openWebPairStart(webOnLong.origin);
+      const startStaleRes = await submitWebPairStart(webOnLong.origin, startStalePg, OWNER, { event: { created_at: Math.floor(Date.now() / 1000) - 120 } });
+      assert(startStaleRes.status === 400 && /reload this page/i.test(startStaleRes.json.error_description || ''),
+        `webOn start page stale time window must say reload this page; got: ${show(startStaleRes)}`);
+      const startStrangerPg = await openWebPairStart(webOnLong.origin);
+      const startStrangerRes = await submitWebPairStart(webOnLong.origin, startStrangerPg, STRANGER);
+      assert(startStrangerRes.status === 403 && /switch to the owner account/i.test(startStrangerRes.json.error_description || '')
+        && /reload this page/i.test(startStrangerRes.json.error_description || ''),
+      `webOn start page wrong account must tell owner to switch account and reload this page; got: ${show(startStrangerRes)}`);
 
       assert(/install or unlock|try again/i.test(tab1.html) && /install or unlock|try again/i.test(s1.html),
         'webOn pair and start scripts must include a next step when no browser approval extension is found');
@@ -12205,34 +12632,34 @@ test('OP3: owner page enforces every owner-auth check, cookie check, route separ
           const flipped = (ev.sig[0] === '0' ? '1' : '0') + ev.sig.slice(1);
           return { rawEvent: { ...ev, sig: flipped } };
         }),
-        400, 'The confirmation from your browser extension could not be verified.', `${kindLabel} flipped signature`,
+        400, 'The confirmation from your browser extension could not be verified. Reload this page and try again.', `${kindLabel} flipped signature`,
       );
       assertRefusal(
         await exec((url, rawBody, content) => {
           const ev = signApproval(STRANGER, { url, body: rawBody, content });
           return { rawEvent: { ...ev, pubkey: OWNER.pubkey } };
         }),
-        400, 'The confirmation from your browser extension could not be verified.', `${kindLabel} stranger sig with owner pubkey`,
+        400, 'The confirmation from your browser extension could not be verified. Reload this page and try again.', `${kindLabel} stranger sig with owner pubkey`,
       );
       // 2. Wrong web address (`u` tag)
       assertRefusal(
         await exec(() => ({ event: { u: `${mcp.origin}/oauth/other` } })),
-        400, 'The confirmation is for another web address.', `${kindLabel} wrong u tag`,
+        400, 'The confirmation is for another web address. Reload this page and try again.', `${kindLabel} wrong u tag`,
       );
       // 3. Wrong method (`method` tag)
       assertRefusal(
         await exec(() => ({ event: { method: 'GET' } })),
-        400, 'The confirmation is for another request method.', `${kindLabel} method=GET`,
+        400, 'The confirmation is for another request method. Reload this page and try again.', `${kindLabel} method=GET`,
       );
       // 4. Wrong body hash (`payload` tag)
       assertRefusal(
         await exec(() => ({ signedBody: '{"tampered":true}' })),
-        400, 'The confirmation does not match the submitted request.', `${kindLabel} wrong body hash`,
+        400, 'The confirmation does not match the submitted request. Reload this page and try again.', `${kindLabel} wrong body hash`,
       );
       // 5. Wrong words shown on page (`content`)
       assertRefusal(
         await exec((_u, _b, content) => ({ content: `${content} altered` })),
-        400, 'The confirmation does not carry the words shown on the page.', `${kindLabel} wrong content`,
+        400, 'The confirmation does not carry the words shown on the page. Reload this page and try again.', `${kindLabel} wrong content`,
       );
       // 6. Outside 60-second time window (`created_at` -120s and +120s)
       assertRefusal(
@@ -12246,16 +12673,16 @@ test('OP3: owner page enforces every owner-auth check, cookie check, route separ
       // 7. Tampered challenge in body (validly signed over the tampered body so payload & signature pass!)
       assertRefusal(
         await exec(() => ({ bodyMerge: { challenge: 'f'.repeat(64) } })),
-        400, 'The submitted request does not match this confirmation challenge.', `${kindLabel} wrong challenge`,
+        400, 'The submitted request does not match this confirmation challenge. Reload this page and try again.', `${kindLabel} wrong challenge`,
       );
       // 8. Wrong event kind (`kind: 22242` and `kind: 1`)
       assertRefusal(
         await exec(() => ({ event: { kind: 22242 } })),
-        400, 'The confirmation format from your browser extension is not supported. Update or switch your browser extension, then try again.', `${kindLabel} kind 22242`,
+        400, 'The confirmation format from your browser extension is not supported. Update or switch your browser extension, reload this page, and try again.', `${kindLabel} kind 22242`,
       );
       assertRefusal(
         await exec(() => ({ event: { kind: 1 } })),
-        400, 'The confirmation format from your browser extension is not supported. Update or switch your browser extension, then try again.', `${kindLabel} kind 1`,
+        400, 'The confirmation format from your browser extension is not supported. Update or switch your browser extension, reload this page, and try again.', `${kindLabel} kind 1`,
       );
     };
 
@@ -12401,12 +12828,58 @@ test('OP3: owner page enforces every owner-auth check, cookie check, route separ
 });
 
 test('OP4: other callers loading /oauth/owner cannot block the owner or terminal pairing links, and memory and single-use bounds hold', async () => {
-  // 1. With a trusted proxy named: 10 distinct caller addresses load GET /oauth/owner 8 times each (80 loads),
-  //    exhausting each caller's own rate limit. Unpaired owner from 11th IP still opens /oauth/owner, views lists,
-  //    and ends an active approval; terminal pairing still works; startup prints no no-proxy owner-page warning.
+  // 0. Refuses to start with owner page on, a public non-loopback URL (via env OR --public-url), and no proxy named,
+  //    with nothing listening afterwards; starts cleanly when owner page is off on a public URL without a proxy.
+  const reserveFreePort = () => new Promise((resolve, reject) => {
+    const s = net.createServer();
+    s.once('error', reject);
+    s.listen(0, '127.0.0.1', () => {
+      const p = s.address().port;
+      s.close(() => resolve(p));
+    });
+  });
+  const isPortClosed = (portNum) => new Promise((resolve) => {
+    const sock = net.createConnection({ host: '127.0.0.1', port: portNum });
+    sock.once('connect', () => { sock.destroy(); resolve(false); });
+    sock.once('error', () => { sock.destroy(); resolve(true); });
+  });
   const pubOrigin = 'https://owneravail.example.test';
   const pubHost = 'owneravail.example.test';
   const pubCb = 'https://claude.ai/api/mcp/auth_callback';
+  const freePort1 = await reserveFreePort();
+  const refuseEnv = await spawnMcpExpectExit(baseEnv({
+    TAPESTRY_MCP_PORT: String(freePort1),
+    TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
+    TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
+    TAPESTRY_MCP_OWNER_PAGE: 'on',
+  }), ['--http'], 5000);
+  assert(refuseEnv.code === 2 && /TAPESTRY_MCP_TRUSTED_PROXY/.test(refuseEnv.stderr) && /TAPESTRY_MCP_CLIENT_IP_HEADER/.test(refuseEnv.stderr),
+    `owner page on with TAPESTRY_MCP_PUBLIC_URL and no proxy must exit 2 naming both proxy settings; got ${show(refuseEnv)}`);
+  assert(await isPortClosed(freePort1), `port ${freePort1} must have nothing listening after env startup refusal`);
+
+  const freePort2 = await reserveFreePort();
+  const refuseFlag = await spawnMcpExpectExit(baseEnv({
+    TAPESTRY_MCP_PORT: String(freePort2),
+    TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
+    TAPESTRY_MCP_OWNER_PAGE: 'on',
+  }), ['--http', '--public-url', pubOrigin], 5000);
+  assert(refuseFlag.code === 2 && /TAPESTRY_MCP_TRUSTED_PROXY/.test(refuseFlag.stderr) && /TAPESTRY_MCP_CLIENT_IP_HEADER/.test(refuseFlag.stderr),
+    `owner page on with --public-url and no proxy must exit 2 naming both proxy settings; got ${show(refuseFlag)}`);
+  assert(await isPortClosed(freePort2), `port ${freePort2} must have nothing listening after --public-url startup refusal`);
+
+  const pubOwnerOffSrv = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
+    TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
+  }));
+  try {
+    assert(pubOwnerOffSrv.origin === pubOrigin, 'public URL with owner page off and no proxy must start as today');
+  } finally {
+    await pubOwnerOffSrv.close();
+  }
+
+  // 1. With a trusted proxy named: 10 distinct caller addresses load GET /oauth/owner 8 times each (80 loads),
+  //    exhausting each caller's own rate limit. Unpaired owner from 11th IP still opens /oauth/owner, views lists,
+  //    and ends an active approval; terminal pairing still works; startup prints no no-proxy owner-page warning.
   const proxySrv = await startMcpHttp(baseEnv({
     TAPESTRY_MCP_PUBLIC_URL: pubOrigin,
     TAPESTRY_MCP_ALLOWED_REDIRECT_URIS: pubCb,
@@ -12859,8 +13332,73 @@ test('OP5: unreadable write record does not stop the owner page, rows are distin
     assert(gOk.ok === true && gOk.body.ended === true && endedGrants.includes('grant_standin123456'),
       `async stand-in end-approval accept failed: ${show(gOk)}`);
 
-    // 3. Unchanged writes (unchanged, already-exists, already-there, already-element) vs changed writes (created, updated)
-    //    show distinct wording on BOTH the owner page and `tapestry-mcp writes list`, and never call unchanged writes "saved".
+    // 3. Unchanged writes (unchanged, already-exists, already-there, already-element) WITHOUT a changeId show
+    //    "no change needed" / "no change"; WITH a changeId they say the item was already there and records were
+    //    brought up to date, showing the change id (never "no change") on BOTH the owner page and `writes list`,
+    //    including a real `graph add-property` over the stand-in graph!
+    const SF = require(path.join(ROOT, 'test/helpers/seedFirmwareFixtures.js'));
+    const GF = require(path.join(ROOT, 'test/helpers/graphFake.js'));
+    const realStateFile = path.join(tmp('tapestry-mcp-op5-graph-'), 'graph.json');
+    GF.writeState(realStateFile, SF.seededState());
+    const realGraphInst = await startRealGraphInstance(OWNER, ADMIN, realStateFile, { firmwareSafety: true });
+    const realStorePath = path.join(tmp('tapestry-mcp-op5-store-'), 'mcp-oauth.json');
+    let realMcp = null;
+    let realAddPropChangeId = null;
+    try {
+      realMcp = await startMcpHttp({
+        TAPESTRY_INSTANCE: realGraphInst.url,
+        TAPESTRY_HOME: newHome(),
+        TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+        TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+        TAPESTRY_MCP_OAUTH_STORE: realStorePath,
+        TAPESTRY_MCP_WRITES: 'phase-2',
+        TAPESTRY_MCP_HTTP_PHASE_2: 'on',
+        TAPESTRY_MCP_OWNER_PAGE: 'on',
+      });
+      const rPair = await pairBrowser(realMcp);
+      const rReg = await registerClient(realMcp.origin, { client_name: 'Real AddProp Bot' });
+      const rFlow = await directAuthorizeAndExchange(realMcp.origin, {
+        clientId: rReg.data.client_id,
+        scope: 'mcp mcp:write:phase-1 mcp:write:phase-2 offline_access',
+        pairCookie: rPair.cookie,
+        approvedWrites: 'phase-2',
+      });
+      const rCc = parseToolResult((await mcpRpc(realMcp, rFlow.tokens.access_token, 'tools/call', {
+        name: 'graph_create_concept',
+        arguments: { name: 'Real CatchUp Concept' },
+      }, 1)).rpc);
+      assert(!rCc.isError, `real create-concept failed: ${show(rCc)}`);
+      const rAp = parseToolResult((await mcpRpc(realMcp, rFlow.tokens.access_token, 'tools/call', {
+        name: 'graph_add_property',
+        arguments: {
+          concept: rCc.json.data.concept.conceptHeader,
+          name: 'description',
+          type: 'string',
+          description: 'A brief description of the real catchup concept',
+          schema: { name: 'description', slug: 'description', title: 'Description' },
+        },
+      }, 2)).rpc);
+      assert(!rAp.isError && rAp.json.data.outcome === 'already-exists' && rAp.json.data.change && rAp.json.data.change.id,
+        `real add-property must answer already-exists with a real changeId; got ${show(rAp)}`);
+      realAddPropChangeId = rAp.json.data.change.id;
+      const realCli = await runWritesCli(['list'], { TAPESTRY_MCP_OAUTH_STORE: realStorePath });
+      assert(realCli.code === 0, `real writes list failed: ${show(realCli)}`);
+      const realApLine = realCli.out.trim().split(NL).find((l) => l.includes('graph add-property'));
+      assert(realApLine && realApLine.includes(`change ${realAddPropChangeId}`) && /already there/i.test(realApLine) && !/no change/i.test(realApLine),
+        `real add-property already-exists with changeId must show already there + changeId (never "no change") in writes list; got: ${realApLine}`);
+      const realOwnerPg = await openOwnerPage(realMcp.origin);
+      const realOwnerView = await submitOwnerView(realMcp.origin, realOwnerPg, OWNER);
+      assert(realOwnerView.status === 200, `real owner view failed: ${show(realOwnerView)}`);
+      const realOwnerAp = realOwnerView.json.writes.entries.find((e) => e.operation === 'graph add-property');
+      assert(realOwnerAp && realOwnerAp.outcome === 'already-exists' && realOwnerAp.changeId === realAddPropChangeId
+        && /already there/i.test(realOwnerAp.outcome_display) && realOwnerAp.outcome_note === `change ${realAddPropChangeId}`
+        && !/no change/i.test(realOwnerAp.outcome_display) && !/no change/i.test(realOwnerAp.outcome_note),
+      `real add-property already-exists with changeId on owner page must show already there + changeId; got ${show(realOwnerAp)}`);
+    } finally {
+      if (realMcp) await realMcp.close();
+      realGraphInst.close();
+    }
+
     const outcomeDir = newHome();
     fs.mkdirSync(outcomeDir, { recursive: true });
     const outcomeAuditPath = path.join(outcomeDir, 'outcomes.writes.jsonl');
@@ -12871,21 +13409,30 @@ test('OP5: unreadable write record does not stop the owner page, rows are distin
       { at: '2026-12-23T01:03:00.000Z', grantId: 'grant_out1', clientId: 'c1', clientName: 'Bot', operation: 'graph create-element', outcome: 'already-exists', changeId: null, ok: true },
       { at: '2026-12-23T01:04:00.000Z', grantId: 'grant_out1', clientId: 'c1', clientName: 'Bot', operation: 'graph add-relationship', outcome: 'already-there', changeId: null, ok: true },
       { at: '2026-12-23T01:05:00.000Z', grantId: 'grant_out1', clientId: 'c1', clientName: 'Bot', operation: 'graph add-to-concept', outcome: 'already-element', changeId: null, ok: true },
-      { at: '2026-12-23T01:06:00.000Z', grantId: 'grant_out1', clientId: 'c1', clientName: 'Bot', operation: 'graph create-element', outcome: 'unrecognized-fail', changeId: null, ok: false },
+      { at: '2026-12-23T01:06:00.000Z', grantId: 'grant_out1', clientId: 'c1', clientName: 'Bot', operation: 'graph update-property', outcome: 'unchanged', changeId: 'chg-u1', ok: true },
+      { at: '2026-12-23T01:07:00.000Z', grantId: 'grant_out1', clientId: 'c1', clientName: 'Bot', operation: 'graph add-property', outcome: 'already-exists', changeId: 'chg-u2', ok: true },
+      { at: '2026-12-23T01:08:00.000Z', grantId: 'grant_out1', clientId: 'c1', clientName: 'Bot', operation: 'graph add-relationship', outcome: 'already-there', changeId: 'chg-u3', ok: true },
+      { at: '2026-12-23T01:09:00.000Z', grantId: 'grant_out1', clientId: 'c1', clientName: 'Bot', operation: 'graph add-to-concept', outcome: 'already-element', changeId: 'chg-u4', ok: true },
+      { at: '2026-12-23T01:10:00.000Z', grantId: 'grant_out1', clientId: 'c1', clientName: 'Bot', operation: 'graph create-element', outcome: 'unrecognized-fail', changeId: null, ok: false },
     ];
     fs.writeFileSync(outcomeAuditPath, `${sampleEntries.map((e) => JSON.stringify(e)).join(NL)}${NL}`, { mode: 0o600 });
     const cliOut = await runWritesCli(['list'], { TAPESTRY_MCP_WRITE_AUDIT_LOG: outcomeAuditPath });
     assert(cliOut.code === 0, `writes list failed: ${show(cliOut)}`);
     const cliLines = cliOut.out.trim().split(NL);
-    assert(cliLines.length === 7, `expected 7 writes list lines; got ${show(cliLines)}`);
+    assert(cliLines.length === 11, `expected 11 writes list lines; got ${show(cliLines)}`);
     assert(cliLines[0].includes('added') && cliLines[0].includes('change chg-1') && !cliLines[0].includes('no change'), `created line: ${cliLines[0]}`);
     assert(cliLines[1].includes('updated') && cliLines[1].includes('change chg-2') && !cliLines[1].includes('no change'), `updated line: ${cliLines[1]}`);
     for (const idx of [2, 3, 4, 5]) {
       assert(cliLines[idx].includes('no change needed') && cliLines[idx].includes('no change') && !/\bsaved\b/i.test(cliLines[idx]),
-        `unchanged write line #${idx} must show "no change needed" + "no change" and never "saved"; got: ${cliLines[idx]}`);
+        `unchanged write without changeId #${idx} must show "no change needed" + "no change" and never "saved"; got: ${cliLines[idx]}`);
     }
-    assert(cliLines[6].includes('outcome unknown') && cliLines[6].includes('change not known') && !cliLines[6].includes('no change'),
-      `unknown failed write line must show "outcome unknown" + "change not known"; got: ${cliLines[6]}`);
+    for (const [idx, cid] of [[6, 'chg-u1'], [7, 'chg-u2'], [8, 'chg-u3'], [9, 'chg-u4']]) {
+      assert(/already there/i.test(cliLines[idx]) && /records brought up to date/i.test(cliLines[idx])
+        && cliLines[idx].includes(`change ${cid}`) && !/no change/i.test(cliLines[idx]),
+      `unchanged outcome WITH changeId #${idx} must show already there + records brought up to date + change ${cid} (never "no change"); got: ${cliLines[idx]}`);
+    }
+    assert(cliLines[10].includes('outcome unknown') && cliLines[10].includes('change not known') && !cliLines[10].includes('no change'),
+      `unknown failed write line must show "outcome unknown" + "change not known"; got: ${cliLines[10]}`);
     const outSvc = createOwnerPageService({
       ownerView: {
         ...fakeOwnerView,
@@ -12897,16 +13444,408 @@ test('OP5: unreadable write record does not stop the owner page, rows are distin
     const outPg = outSvc.openOwnerPage();
     const outBody = { request_id: outPg.entry.requestId, csrf: outPg.entry.csrf, challenge: outPg.entry.challenge, view_token: outPg.entry.viewToken };
     const outView = await outSvc.completeOwnerView({ headers: new Headers({ origin: 'https://outcomes.example.test', cookie: outPg.setCsrfCookie.split(';')[0], authorization: 'StandIn ok' }) }, JSON.stringify(outBody), outBody);
-    assert(outView.ok && outView.data.writes.entries.length === 7, 'outcomes owner view failed');
+    assert(outView.ok && outView.data.writes.entries.length === 11, 'outcomes owner view failed');
     assert(outView.data.writes.entries[0].outcome_display === 'added' && outView.data.writes.entries[0].outcome_note === 'change chg-1', 'owner page created');
     assert(outView.data.writes.entries[1].outcome_display === 'updated' && outView.data.writes.entries[1].outcome_note === 'change chg-2', 'owner page updated');
     for (const idx of [2, 3, 4, 5]) {
       const e = outView.data.writes.entries[idx];
       assert(e.outcome_display === 'no change needed' && e.outcome_note === 'no change',
-        `owner page unchanged entry #${idx} must show "no change needed" / "no change"; got ${show(e)}`);
+        `owner page unchanged entry without changeId #${idx} must show "no change needed" / "no change"; got ${show(e)}`);
     }
-    assert(outView.data.writes.entries[6].outcome_display === 'outcome unknown' && outView.data.writes.entries[6].outcome_note === 'change not known' && outView.data.writes.entries[6].outcome_unknown === true,
-      `owner page unknown failed entry must show outcome unknown / change not known; got ${show(outView.data.writes.entries[6])}`);
+    for (const [idx, cid] of [[6, 'chg-u1'], [7, 'chg-u2'], [8, 'chg-u3'], [9, 'chg-u4']]) {
+      const e = outView.data.writes.entries[idx];
+      assert(/already there/i.test(e.outcome_display) && /records brought up to date/i.test(e.outcome_display)
+        && e.outcome_note === `change ${cid}` && !/no change/i.test(e.outcome_display) && !/no change/i.test(e.outcome_note),
+      `owner page unchanged entry WITH changeId #${idx} must show already there + records brought up to date + change ${cid}; got ${show(e)}`);
+    }
+    assert(outView.data.writes.entries[10].outcome_display === 'outcome unknown' && outView.data.writes.entries[10].outcome_note === 'change not known' && outView.data.writes.entries[10].outcome_unknown === true,
+      `owner page unknown failed entry must show outcome unknown / change not known; got ${show(outView.data.writes.entries[10])}`);
+  } finally {
+    await mcp.close();
+  }
+});
+
+test('OP6: every pairing and owner-page next step leads to a working page, every refusal code label is pinned and accurate, and owner-page script links, 2048-button cap, and damaged-line scrubbing hold', async () => {
+  // 1. Complete plain-words ERROR_CODE_LABELS table pin + real 7-write catalog & server errorCode coverage check.
+  const pwMod = await import('../clients/mcp/src/oauth/plain-words.js');
+  const phasesMod = await import('../clients/mcp/src/phases.js');
+  const EXPECTED_ERROR_LABELS = {
+    'firmware-locked': 'locked by built-in rules',
+    'firmware-install-running': 'paused during an update',
+    'firmware-check-unavailable': 'safety check unavailable',
+    'input-not-allowed': 'option not allowed here',
+    'invalid-input-type': 'wrong input format',
+    'rate-limited': 'write limit reached',
+    'outcome-unknown': 'no answer arrived',
+    'not-sent': 'could not reach the brain',
+    'audit-unavailable': 'activity log unavailable',
+    'caller-role-not-allowed': 'server account check failed',
+    'caller-role-unavailable': 'server account check unavailable',
+    'protected-concept': 'protected item',
+    'not-allowed': 'not allowed',
+    'tool-not-offered': 'action not enabled',
+    'call-failed': 'could not reach the brain',
+    'instance-unavailable': 'could not reach the brain',
+    'write-refused': 'the request was turned away before it ran',
+    'http-redirect': 'the brain redirected the request, and the bridge did not follow it',
+    'bad-description': 'description is not valid',
+    'bad-fields': 'note details are not valid',
+    'bad-name': 'name is not valid',
+    'bad-parent': 'parent item is not valid',
+    'bad-schema': 'field rules are not valid',
+    'bad-type': 'type is not valid',
+    'concept-needed': 'a category must be chosen',
+    'enumerated-field': 'this change would leave a field unable to hold what it points to',
+    'firmware-concept': 'built-in category is locked',
+    'firmware-node': 'built-in item is locked',
+    'firmware-unlisted': 'built-in item list could not be checked',
+    'has-atoms': 'cannot change because sub-items exist',
+    'has-properties': 'cannot change because fields exist',
+    'invalid-body': 'request details are not valid',
+    'invalid-fields': 'note details did not match the category rules',
+    'invalid-input': 'one of the inputs is not valid',
+    'key-in-use': 'that name is already used',
+    'load-bearing': 'the brain relies on this item',
+    'made-elsewhere': 'a different action looks after that kind of item',
+    'marked-field': 'this field is managed separately',
+    'missing-input': 'a required input was missing',
+    'name-in-use': 'that name is already in use',
+    'no-free-address': 'could not pick a free address',
+    'no-primary-property': 'that category has no main field',
+    'no-schema': 'that category has no field rules',
+    'no-section': 'that note has no section for this category',
+    'no-superset': 'that category is missing its main group',
+    'not-a-set': 'the chosen group is not a list',
+    'not-an-element': 'that item does not belong to the category',
+    'not-in-class-thread': 'that group does not belong to the category',
+    'not-installed': 'built-in rules are not installed yet',
+    'not-its-concept': 'that item belongs to another category',
+    'not-own-concept': 'that category belongs to another source',
+    'not-own-node': 'that item belongs to another source',
+    'not-wrapped': 'that item cannot be updated this way',
+    'nothing-to-change': 'the request did not say what to change',
+    'person-node': 'person profiles cannot be edited this way',
+    'placeholder-node': 'placeholder items cannot be edited yet',
+    'reserved-key': 'that identifier is reserved',
+    'reserved-type': 'that link type is reserved',
+    'schema-too-large': 'the field rules are too large',
+    'sign-in-required': 'the server needs to reconnect to the brain',
+    'tag-node': 'tag items cannot be edited directly',
+    'tangled-tree': 'field hierarchy has a conflict',
+    'undeclared-type': 'that link type does not exist',
+    'unknown-concept': 'that category was not found',
+    'unknown-input': 'an unrecognized input was sent',
+    'unknown-node': 'that note was not found',
+    'unknown-property': 'that field was not found',
+    'unreadable-json': 'saved note details could not be read',
+    'unreadable-schema': 'category rules could not be read',
+    'value-not-allowed': 'that value is not allowed here',
+    'wrong-content-type': 'unexpected request format',
+  };
+  assert(pwMod.ERROR_CODE_LABELS && typeof pwMod.ERROR_CODE_LABELS === 'object',
+    'plain-words.js must export ERROR_CODE_LABELS');
+  const actualKeys = Object.keys(pwMod.ERROR_CODE_LABELS).sort();
+  const expectedKeys = Object.keys(EXPECTED_ERROR_LABELS).sort();
+  assert(show(actualKeys) === show(expectedKeys),
+    `ERROR_CODE_LABELS keys must match expected table exactly; extra=${show(actualKeys.filter((k) => !EXPECTED_ERROR_LABELS[k]))} missing=${show(expectedKeys.filter((k) => !pwMod.ERROR_CODE_LABELS[k]))}`);
+  const BANNED_PLAIN = /\b(nostr|keys?|sign\w*|grants?|scopes?|concepts?|nip-?98|pubkeys?)\b/i;
+  for (const [code, expectedText] of Object.entries(EXPECTED_ERROR_LABELS)) {
+    const got = pwMod.formatErrorCodePlain(code);
+    assert(got === expectedText, `plain label for ${code} mismatch: want ${show(expectedText)}, got ${show(got)}`);
+    assert(!BANNED_PLAIN.test(got), `plain label for ${code} must contain no jargon: ${show(got)}`);
+  }
+  assert(!/brain refused/i.test(pwMod.formatErrorCodePlain('write-refused'))
+    && !/brain refused/i.test(pwMod.formatErrorCodePlain('http-redirect')),
+  'write-refused and http-redirect must not say the brain refused');
+
+  const { loadOperations } = require(path.join(ROOT, 'src/operations'));
+  const { operations: realCatalogOps } = loadOperations();
+  for (const full of phasesMod.HTTP_WRITE_PHASES['phase-2']) {
+    const [g, n] = full.split(' ');
+    const opDef = realCatalogOps.find((o) => o.group === g && o.name === n);
+    assert(opDef, `expected real catalog op for ${full}`);
+    for (const r of opDef.refusals || []) {
+      assert(Object.prototype.hasOwnProperty.call(pwMod.ERROR_CODE_LABELS, r.code),
+        `catalog refusal code '${r.code}' on ${full} is missing from ERROR_CODE_LABELS`);
+    }
+  }
+  const serverSrc = fs.readFileSync(path.join(MCP_DIR, 'src/server.js'), 'utf8');
+  const recordedServerCodes = new Set([
+    'write-refused', 'http-redirect', 'firmware-locked', 'firmware-install-running', 'firmware-check-unavailable',
+    'caller-role-not-allowed', 'caller-role-unavailable', 'not-sent', 'outcome-unknown', 'audit-unavailable',
+    'instance-unavailable', 'rate-limited', 'input-not-allowed', 'invalid-input-type', 'unknown-input',
+  ]);
+  for (const m of serverSrc.matchAll(/(?:errorCode:\s*|recordLocalRefusal\()['"]([a-z0-9-]+)['"]/g)) {
+    recordedServerCodes.add(m[1]);
+  }
+  for (const code of recordedServerCodes) {
+    assert(Object.prototype.hasOwnProperty.call(pwMod.ERROR_CODE_LABELS, code),
+      `server-recorded errorCode '${code}' is missing from ERROR_CODE_LABELS`);
+  }
+
+  // 2. Follow EVERY next-step instruction on pairing link page, pairing start page, and owner page (plus router 413 & parse errors).
+  const auditPath = path.join(tmp('tapestry-mcp-op6-audit-'), 'mcp-oauth.json.writes.jsonl');
+  const damagedSecret = 'SECRET_DAMAGED_LINE_PAYLOAD_999';
+  fs.writeFileSync(auditPath, [
+    JSON.stringify({ at: '2026-12-23T02:00:00.000Z', grantId: 'grant_op6', clientId: 'c1', clientName: 'Bot', operation: 'graph create-element', outcome: 'created', changeId: 'chg-op6', ok: true }),
+    `{"broken": true, "secret": "${damagedSecret}"`,
+  ].join(NL) + NL, { mode: 0o600 });
+
+  const mcp = await startMcpHttp(baseEnv({
+    TAPESTRY_MCP_WEB_PAIRING: 'on',
+    TAPESTRY_MCP_OWNER_PAGE: 'on',
+    TAPESTRY_MCP_WRITE_AUDIT_LOG: auditPath,
+    TAPESTRY_MCP_RATE_LIMITS: 'pair_start=200,pair=200,owner=200,register=50,authorize=50,token=50',
+  }));
+  try {
+    // 2a. Pairing start page (/oauth/pair/start): every verifyPairingSignature error tells owner to reload or open /oauth/pair/start,
+    //     and following that instruction (GET /oauth/pair/start -> POST /oauth/pair/start) yields a working 200 pairing link!
+    const buildRaw = (acct, url, rawBody, content, overrides = {}) => {
+      const ev = signApproval(acct, { url, body: rawBody, content });
+      const merged = { ...ev, ...overrides };
+      if (overrides.reSign) {
+        const draft = {
+          kind: merged.kind,
+          created_at: merged.created_at,
+          tags: merged.tags,
+          content: merged.content,
+        };
+        return NT.finalizeEvent(draft, acct.sk);
+      }
+      return merged;
+    };
+    const startChecks = [
+      ['start missing auth', () => ({ auth: '' }), /reload this page/i],
+      ['start bad kind', () => ({ event: { kind: 1 } }), /reload this page/i],
+      ['start challenge tag', (url, rawBody, content) => ({ rawEvent: buildRaw(OWNER, url, rawBody, content, { tags: [['u', url], ['method', 'POST'], ['payload', crypto.createHash('sha256').update(rawBody).digest('hex')], ['challenge', 'x']], reSign: true }) }), /reload this page/i],
+      ['start wrong url', () => ({ event: { u: `${mcp.origin}/oauth/other` } }), /\/oauth\/pair\/start|open this page/i],
+      ['start wrong method', () => ({ event: { method: 'GET' } }), /reload this page/i],
+      ['start wrong payload', () => ({ signedBody: '{"tampered":1}' }), /reload this page/i],
+      ['start wrong content', (_u, _b, content) => ({ content: `${content} extra` }), /reload this page/i],
+      ['start late confirmation', () => ({ event: { created_at: Math.floor(Date.now() / 1000) - 120 } }), /reload this page/i],
+      ['start malformed details', (url, rawBody, content) => ({ rawEvent: { ...signApproval(OWNER, { url, body: rawBody, content }), id: 'not-hex' } }), /reload this page/i],
+      ['start failed check', (url, rawBody, content) => { const ev = signApproval(OWNER, { url, body: rawBody, content }); return { rawEvent: { ...ev, sig: (ev.sig[0] === '0' ? '1' : '0') + ev.sig.slice(1) } }; }, /reload this page/i],
+      ['start wrong challenge', () => ({ bodyMerge: { challenge: 'f'.repeat(64) } }), /reload this page/i],
+      ['start wrong account', () => ({ acct: STRANGER }), /switch to the owner account.*reload this page/i],
+    ];
+    let issuedLink = null;
+    for (const [label, makeOpts, expectedRe] of startChecks) {
+      const sp = await openWebPairStart(mcp.origin);
+      const rawBody = JSON.stringify(sp.data.body);
+      const opts = makeOpts(sp.data.url, rawBody, sp.data.content);
+      const res = await submitWebPairStart(mcp.origin, sp, opts.acct || OWNER, opts);
+      assert(res.status === 400 || res.status === 403, `${label} expected 400/403; got ${show(res)}`);
+      assert(expectedRe.test(res.json && res.json.error_description || ''),
+        `${label}: expected ${expectedRe}; got ${show(res.json)}`);
+    }
+    // Follow start-page instruction: reload /oauth/pair/start -> 200 -> submit -> 200!
+    const spReloaded = await openWebPairStart(mcp.origin);
+    assert(spReloaded.status === 200, 'reloading /oauth/pair/start must return 200');
+    const spOk = await submitWebPairStart(mcp.origin, spReloaded, OWNER);
+    assert(spOk.status === 200 && spOk.json && spOk.json.url && spOk.json.code, `reloaded start submit must succeed 200; got ${show(spOk)}`);
+    issuedLink = spOk.json;
+
+    // 2b. Pairing link page (/oauth/pair): EVERY verifyPairingSignature error MUST say to open the original pairing link again (NEVER "Reload this page"),
+    //     and following that instruction (re-opening issuedLink.url -> 200 -> submit -> 200) actually pairs the browser!
+    const pairLinkChecks = [
+      ['pair missing auth', () => ({ auth: '' })],
+      ['pair bad kind', () => ({ event: { kind: 1 } })],
+      ['pair challenge tag', (url, rawBody, content) => ({ rawEvent: buildRaw(OWNER, url, rawBody, content, { tags: [['u', url], ['method', 'POST'], ['payload', crypto.createHash('sha256').update(rawBody).digest('hex')], ['challenge', 'x']], reSign: true }) })],
+      ['pair wrong url', () => ({ event: { u: `${mcp.origin}/oauth/other` } })],
+      ['pair wrong method', () => ({ event: { method: 'GET' } })],
+      ['pair wrong payload', () => ({ signedBody: '{"tampered":1}' })],
+      ['pair wrong content', (_u, _b, content) => ({ content: `${content} extra` })],
+      ['pair late confirmation', () => ({ event: { created_at: Math.floor(Date.now() / 1000) - 120 } })],
+      ['pair malformed details', (url, rawBody, content) => ({ rawEvent: { ...signApproval(OWNER, { url, body: rawBody, content }), id: 'not-hex' } })],
+      ['pair failed check', (url, rawBody, content) => { const ev = signApproval(OWNER, { url, body: rawBody, content }); return { rawEvent: { ...ev, sig: (ev.sig[0] === '0' ? '1' : '0') + ev.sig.slice(1) } }; }],
+      ['pair wrong challenge', () => ({ bodyMerge: { challenge: 'f'.repeat(64) } })],
+      ['pair wrong account', () => ({ acct: STRANGER })],
+    ];
+    for (const [label, makeOpts] of pairLinkChecks) {
+      const pp = await openPairPage(issuedLink.url);
+      assert(pp.status === 200, `${label}: opening original pairing link must return 200`);
+      const bodyObj = { ...pp.data.body, pairing_code: issuedLink.code };
+      const rawBody = JSON.stringify(bodyObj);
+      const opts = makeOpts(pp.data.url, rawBody, pp.data.content);
+      const res = await submitPair(mcp.origin, pp, opts.acct || OWNER, { code: issuedLink.code, ...opts });
+      assert(res.status === 400 || res.status === 403, `${label}: expected 400/403; got ${show(res)}`);
+      const desc = (res.json && res.json.error_description) || '';
+      assert(/open your original pairing link/i.test(desc) && !/reload this page/i.test(desc),
+        `${label}: pairing link page must say to open original pairing link again (never "Reload this page"); got ${show(desc)}`);
+      if (label === 'pair wrong account') {
+        assert(/switch to the owner account/i.test(desc), `pair wrong account must mention switching account; got ${show(desc)}`);
+      }
+    }
+    // Follow pairing-link instruction: re-open issuedLink.url -> 200 -> pair cleanly -> 200!
+    const ppReopened = await openPairPage(issuedLink.url);
+    assert(ppReopened.status === 200, 're-opening original pairing link after errors must succeed 200');
+    const ppOk = await submitPair(mcp.origin, ppReopened, OWNER, { code: issuedLink.code });
+    assert(ppOk.status === 200 && ppOk.cookie, `pairing after re-opening original link must succeed 200; got ${show(ppOk)}`);
+
+    // 2c. Owner page next steps: every owner-auth.js message, owner-page.js fallback/not-found message, and router.js
+    //     413/parse error says "Reload this page and try again" (or "reload this page"), and reloading /oauth/owner works.
+    const regOp6 = await registerClient(mcp.origin, { client_name: 'OP6 Bot' });
+    await directAuthorizeAndExchange(mcp.origin, { clientId: regOp6.data.client_id, pairCookie: ppOk.cookie });
+
+    // Router 413 body too large + both "Could not parse request submission" (malformed JSON & array JSON)
+    const r413 = await fetch(`${mcp.origin}/oauth/owner/view`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: mcp.origin }, body: JSON.stringify({ pad: 'x'.repeat(20000) }),
+    });
+    const r413Json = await r413.json();
+    assert(r413.status === 413 && /Reload this page and try again\./.test(r413Json.error_description || ''),
+      `owner router 413 must include "Reload this page and try again."; got ${show(r413Json)}`);
+    const rBadJson = await fetch(`${mcp.origin}/oauth/owner/view`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: mcp.origin }, body: '{not-json',
+    });
+    const rBadJsonOut = await rBadJson.json();
+    assert(rBadJson.status === 400 && /Reload this page and try again\./.test(rBadJsonOut.error_description || ''),
+      `owner router parse error (bad JSON) must include "Reload this page and try again."; got ${show(rBadJsonOut)}`);
+    const rArrJson = await fetch(`${mcp.origin}/oauth/owner/view`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: mcp.origin }, body: '[1,2,3]',
+    });
+    const rArrJsonOut = await rArrJson.json();
+    assert(rArrJson.status === 400 && /Reload this page and try again\./.test(rArrJsonOut.error_description || ''),
+      `owner router parse error (array JSON) must include "Reload this page and try again."; got ${show(rArrJsonOut)}`);
+
+    // owner-auth.js remaining checks (missing confirmation, challenge tag, malformed details, wrong item, wrong account)
+    const ownerAuthChecks = [
+      ['owner missing confirmation', () => ({ auth: '' })],
+      ['owner challenge tag', (url, rawBody, content) => ({ rawEvent: buildRaw(OWNER, url, rawBody, content, { tags: [['u', url], ['method', 'POST'], ['payload', crypto.createHash('sha256').update(rawBody).digest('hex')], ['challenge', 'x']], reSign: true }) })],
+      ['owner malformed details', (url, rawBody, content) => ({ rawEvent: { ...signApproval(OWNER, { url, body: rawBody, content }), id: 'short' } })],
+      ['owner wrong account', () => ({ acct: STRANGER })],
+    ];
+    for (const [label, makeOpts] of ownerAuthChecks) {
+      const opg = await openOwnerPage(mcp.origin);
+      const rawBody = JSON.stringify(opg.data.body);
+      const opts = makeOpts(opg.data.url, rawBody, opg.data.content);
+      const res = await submitOwnerView(mcp.origin, opg, opts.acct || OWNER, opts);
+      assert(res.status === 400 || res.status === 403, `${label} expected 400/403; got ${show(res)}`);
+      assert(/reload this page/i.test((res.json && res.json.error_description) || ''),
+        `${label}: must tell owner to reload this page; got ${show(res.json)}`);
+    }
+    // Wrong item on removal + wrong account on removal
+    const opgForRem = await openOwnerPage(mcp.origin);
+    const viewForRem = await submitOwnerView(mcp.origin, opgForRem, OWNER);
+    assert(viewForRem.status === 200, 'view for removal next-step checks');
+    const wrongItemRes = await submitOwnerAction(mcp.origin, viewForRem.json.approvals[0].end_action, viewForRem.cookie, OWNER, {
+      bodyMerge: { target_id: 'grant_wrong_item' },
+    });
+    assert(wrongItemRes.status === 400 && /Reload this page and try again\./.test(wrongItemRes.json.error_description || ''),
+      `owner wrong item must include "Reload this page and try again."; got ${show(wrongItemRes.json)}`);
+    const opgForWrongAcct = await openOwnerPage(mcp.origin);
+    const viewForWrongAcct = await submitOwnerView(mcp.origin, opgForWrongAcct, OWNER);
+    const remWrongAcct = await submitOwnerAction(mcp.origin, viewForWrongAcct.json.approvals[0].end_action, viewForWrongAcct.cookie, STRANGER);
+    assert(remWrongAcct.status === 403 && /switch to the owner account/i.test(remWrongAcct.json.error_description || '')
+      && /reload this page/i.test(remWrongAcct.json.error_description || ''),
+    `removal wrong account must tell owner to switch account and reload this page; got ${show(remWrongAcct.json)}`);
+
+    // owner-page.js unverified fallback, browser not found, and access not found messages
+    const { createOwnerPageService } = await import('../clients/mcp/src/oauth/owner-page.js');
+    const nullAuthSvc = createOwnerPageService({
+      ownerView: {
+        async listPairedBrowsers() { return [{ id: 'browser_nf', state: 'active', label: 'NF', created_at: '2026-12-22T00:00:00.000Z', last_used_at: '2026-12-22T00:00:00.000Z', expires_at: '2027-01-22T00:00:00.000Z' }]; },
+        async revokePairedBrowser() { return { ok: false, reason: 'unknown' }; },
+        async listGrants() { return [{ id: 'grant_nf', state: 'active', client_id: 'c', client_name: 'NFBot', writes: 'off', created_at: '2026-12-22T00:00:00.000Z', last_used_at: '2026-12-22T00:00:00.000Z', expires_at: '2027-01-22T00:00:00.000Z' }]; },
+        async revokeGrant() { return { ok: false, reason: 'unknown' }; },
+        async listWrites() { return { entries: [], malformed: [] }; },
+      },
+      ownerAuth: {
+        browserConfirmScript: () => 'async function confirmOwnerAction() { return { res: { ok: true }, out: {} }; }',
+        async verifyOwnerAction({ authorizationHeader }) { return authorizationHeader === 'ALLOW' ? { ok: true, pubkey: OWNER.pubkey } : null; },
+      },
+      issuer: 'https://op6nf.example.test',
+    });
+    const nfPg1 = nullAuthSvc.openOwnerPage();
+    const nfB1 = { request_id: nfPg1.entry.requestId, csrf: nfPg1.entry.csrf, challenge: nfPg1.entry.challenge, view_token: nfPg1.entry.viewToken };
+    const viewNullRes = await nullAuthSvc.completeOwnerView({ headers: new Headers({ origin: 'https://op6nf.example.test', cookie: nfPg1.setCsrfCookie.split(';')[0], authorization: 'DENY' }) }, JSON.stringify(nfB1), nfB1);
+    assert(viewNullRes.status === 400 && /Reload this page and try again\./.test(viewNullRes.description || ''),
+      `owner-page fallback view error must include "Reload this page and try again."; got ${show(viewNullRes)}`);
+    const viewAllowRes = await nullAuthSvc.completeOwnerView({ headers: new Headers({ origin: 'https://op6nf.example.test', cookie: nfPg1.setCsrfCookie.split(';')[0], authorization: 'ALLOW' }) }, JSON.stringify(nfB1), nfB1);
+    const nfActCookie = viewAllowRes.setCsrfCookie.split(';')[0];
+    const bActNf = viewAllowRes.data.browsers[0].remove_action;
+    const gActNf = viewAllowRes.data.approvals[0].end_action;
+    const remNullRes = await nullAuthSvc.completeRemoveBrowser({ headers: new Headers({ origin: 'https://op6nf.example.test', cookie: nfActCookie, authorization: 'DENY' }) }, JSON.stringify(bActNf), bActNf);
+    assert(remNullRes.status === 400 && /Reload this page and try again\./.test(remNullRes.description || ''),
+      `owner-page fallback removal error must include "Reload this page and try again."; got ${show(remNullRes)}`);
+    const nfPg2 = nullAuthSvc.openOwnerPage();
+    const nfB2 = { request_id: nfPg2.entry.requestId, csrf: nfPg2.entry.csrf, challenge: nfPg2.entry.challenge, view_token: nfPg2.entry.viewToken };
+    const viewAllow2 = await nullAuthSvc.completeOwnerView({ headers: new Headers({ origin: 'https://op6nf.example.test', cookie: nfPg2.setCsrfCookie.split(';')[0], authorization: 'ALLOW' }) }, JSON.stringify(nfB2), nfB2);
+    const nfActCookie2 = viewAllow2.setCsrfCookie.split(';')[0];
+    const bNotFoundRes = await nullAuthSvc.completeRemoveBrowser({ headers: new Headers({ origin: 'https://op6nf.example.test', cookie: nfActCookie2, authorization: 'ALLOW' }) }, JSON.stringify(viewAllow2.data.browsers[0].remove_action), viewAllow2.data.browsers[0].remove_action);
+    assert(bNotFoundRes.status === 404 && /Reload this page and try again\./.test(bNotFoundRes.description || ''),
+      `owner-page browser not found must include "Reload this page and try again."; got ${show(bNotFoundRes)}`);
+    const gNotFoundRes = await nullAuthSvc.completeEndApproval({ headers: new Headers({ origin: 'https://op6nf.example.test', cookie: nfActCookie2, authorization: 'ALLOW' }) }, JSON.stringify(viewAllow2.data.approvals[0].end_action), viewAllow2.data.approvals[0].end_action);
+    assert(gNotFoundRes.status === 404 && /Reload this page and try again\./.test(gNotFoundRes.description || ''),
+      `owner-page access not found must include "Reload this page and try again."; got ${show(gNotFoundRes)}`);
+
+    // Follow owner-page instruction: reload /oauth/owner -> 200 -> view -> 200 -> end approval -> 200!
+    const reloadedOwnerPg = await openOwnerPage(mcp.origin);
+    assert(reloadedOwnerPg.status === 200, 'reloading /oauth/owner must return 200');
+    const reloadedOwnerView = await submitOwnerView(mcp.origin, reloadedOwnerPg, OWNER);
+    assert(reloadedOwnerView.status === 200 && reloadedOwnerView.json.approvals.length === 1,
+      `reloaded /oauth/owner view must succeed 200; got ${show(reloadedOwnerView)}`);
+
+    // 3. A damaged write-record line sends ONLY its 1-based line number ({ line: 2 }) and never the line's text.
+    assert(Array.isArray(reloadedOwnerView.json.writes.malformed) && reloadedOwnerView.json.writes.malformed.length === 1,
+      `expected 1 malformed entry; got ${show(reloadedOwnerView.json.writes.malformed)}`);
+    const malEntry = reloadedOwnerView.json.writes.malformed[0];
+    assert(show(Object.keys(malEntry)) === show(['line']) && malEntry.line === 2,
+      `malformed entry must hold ONLY { line: 2 }; got ${show(malEntry)}`);
+    assert(!JSON.stringify(reloadedOwnerView.json).includes(damagedSecret),
+      'owner view JSON must never include damaged line content');
+    const renderedDmg = await renderOwnerPageInFakeDom(reloadedOwnerPg.html, { viewPayload: reloadedOwnerView.json });
+    assert(!renderedDmg.writesWarnText.includes(damagedSecret) && !renderedDmg.writesText.includes(damagedSecret),
+      'rendered owner page must never display damaged line content');
+
+    const endOk = await submitOwnerAction(mcp.origin, reloadedOwnerView.json.approvals[0].end_action, reloadedOwnerView.cookie, OWNER);
+    assert(endOk.status === 200 && endOk.json.ended === true, `following reload instruction must let owner end access cleanly; got ${show(endOk)}`);
+
+    // 4. Owner page inline script renders clickable <a href="/oauth/owner"> link inside status errors.
+    const errDom = await renderOwnerPageInFakeDom(reloadedOwnerPg.html, {
+      viewResponse: {
+        ok: false,
+        status: 403,
+        body: { error_description: "This request must be submitted from this server's own management page. Open /oauth/owner and try again." },
+      },
+    });
+    assert(errDom.statusLinks.some((l) => l.href === '/oauth/owner' && l.text === '/oauth/owner'),
+      `owner page script must render clickable /oauth/owner link in status errors; got ${show(errDom.statusLinks)} text=${show(errDom.statusText)}`);
+
+    // 5. Single-view action button ceiling at 2048 evicts buttons beyond 2048 so memory stays bounded.
+    const capSvc = createOwnerPageService({
+      ownerView: {
+        async listPairedBrowsers() { return []; },
+        async revokePairedBrowser() { return { ok: true }; },
+        async listGrants() {
+          return Array.from({ length: 2100 }, (_, i) => ({
+            id: `grant_cap_${i}`, state: 'active', client_id: `c${i}`, client_name: `Bot ${i}`, writes: 'off',
+            created_at: '2026-12-22T00:00:00.000Z', last_used_at: '2026-12-22T00:00:00.000Z', expires_at: '2027-01-22T00:00:00.000Z',
+          }));
+        },
+        async revokeGrant() { return { ok: true }; },
+        async listWrites() { return { entries: [], malformed: [] }; },
+      },
+      ownerAuth: {
+        browserConfirmScript: () => 'async function confirmOwnerAction() { return { res: { ok: true }, out: {} }; }',
+        async verifyOwnerAction() { return { ok: true, pubkey: OWNER.pubkey }; },
+      },
+      issuer: 'https://cap2048.example.test',
+    });
+    const capPg = capSvc.openOwnerPage();
+    const capBody = { request_id: capPg.entry.requestId, csrf: capPg.entry.csrf, challenge: capPg.entry.challenge, view_token: capPg.entry.viewToken };
+    const capView = await capSvc.completeOwnerView(
+      { headers: new Headers({ origin: 'https://cap2048.example.test', cookie: capPg.setCsrfCookie.split(';')[0] }) },
+      JSON.stringify(capBody),
+      capBody,
+    );
+    assert(capView.ok && capView.data.approvals.length === 2100, '2100-approval view must succeed');
+    const liveIds = capView.data.approvals.filter((a) => Boolean(capSvc.peekLiveActionSessionId(a.end_action.request_id)));
+    assert(liveIds.length === 2048, `single-view action ceiling must hold at 2048 live buttons; got ${liveIds.length}`);
+    assert(!capSvc.peekLiveActionSessionId(capView.data.approvals[0].end_action.request_id)
+      && !capSvc.peekLiveActionSessionId(capView.data.approvals[51].end_action.request_id)
+      && Boolean(capSvc.peekLiveActionSessionId(capView.data.approvals[52].end_action.request_id))
+      && Boolean(capSvc.peekLiveActionSessionId(capView.data.approvals[2099].end_action.request_id)),
+    'buttons 0..51 must be evicted under 2048 cap while buttons 52..2099 stay live');
   } finally {
     await mcp.close();
   }
@@ -13552,6 +14491,627 @@ test('HW18: remaining MCP errors scrub internal addresses, writes before operati
     await wireMcp.close();
     if (typeof wireSrv.closeAllConnections === 'function') wireSrv.closeAllConnections();
     await new Promise((r) => wireSrv.close(r));
+  }
+});
+
+test('HW19: undeclared read errors over HTTP (500 JSON, 502 JSON/HTML, 404 undeclared, wrong-status declared code, 200 success:false) return one plain sentence and log details to server stderr, while declared refusals pass unchanged', async () => {
+  let mode = 'declared-404';
+  const readOp = {
+    group: 'graph',
+    name: 'probe-read',
+    kind: 'read',
+    access: 'owner-and-admins',
+    method: 'GET',
+    route: '/api/tapestry/graph/probe-read',
+    summary: 'Probe read',
+    description: 'Probe read',
+    inputs: {},
+    refusals: [
+      { code: 'not-found', status: 404, when: 'Missing item' },
+      { code: 'failed', status: 500, when: '500 failed still counts as undeclared' },
+    ],
+  };
+  const mockSrv = http.createServer((req, res) => {
+    req.resume();
+    const u = new URL(req.url, 'http://127.0.0.1');
+    if (u.pathname === '/api/auth/verify-user') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw19-p; Path=/' });
+      res.end(JSON.stringify({ authorized: true, challenge: 'hw19-ch' }));
+      return;
+    }
+    if (u.pathname === '/api/auth/login-user') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw19-s; Path=/' });
+      res.end(JSON.stringify({ success: true }));
+      return;
+    }
+    if (u.pathname === '/api/tapestry/operations') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, data: { caller: { role: 'admin', pubkey: ADMIN.pubkey }, operations: [readOp] } }));
+      return;
+    }
+    if (u.pathname === '/api/tapestry/graph/probe-read') {
+      if (mode === '500-json') {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, code: 'failed', error: 'connect ECONNREFUSED 127.0.0.1:7687 HTTP_500_SECRET' }));
+        return;
+      }
+      if (mode === '502-json') {
+        res.writeHead(502, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'upstream 10.9.8.7:7778 HTTP_502_JSON_SECRET' }));
+        return;
+      }
+      if (mode === '502-html') {
+        res.writeHead(502, { 'Content-Type': 'text/html' });
+        res.end('<html><body>502 Bad Gateway 10.9.8.7:7778 HTTP_502_HTML_SECRET</body></html>');
+        return;
+      }
+      if (mode === '404-undeclared') {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, code: 'other-404', error: 'HTTP_404_UNDECLARED_SECRET' }));
+        return;
+      }
+      if (mode === '400-wrong-status') {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, code: 'not-found', error: 'HTTP_WRONG_STATUS_SECRET' }));
+        return;
+      }
+      if (mode === '200-false') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, code: 'odd-200', error: 'HTTP_200_FALSE_SECRET' }));
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, code: 'not-found', error: 'Declared missing over HTTP.' }));
+      return;
+    }
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: false, code: 'not-found' }));
+  });
+  await new Promise((r) => mockSrv.listen(0, '127.0.0.1', r));
+  const instOrigin = `http://127.0.0.1:${mockSrv.address().port}`;
+  const storePath = path.join(tmp('tapestry-mcp-hw19-store-'), 'mcp-oauth.json');
+  let mcp = null;
+  try {
+    mcp = await startMcpHttp({
+      TAPESTRY_INSTANCE: instOrigin,
+      TAPESTRY_HOME: newHome(),
+      TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+      TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+      TAPESTRY_MCP_OAUTH_STORE: storePath,
+    });
+    const pair = await pairBrowser(mcp);
+    const reg = await registerClient(mcp.origin, { client_name: 'Read Scrub Bot' });
+    const g = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: reg.data.client_id, scope: 'mcp', pairCookie: pair.cookie,
+    });
+    let id = 1;
+    for (const [mName, secret] of [
+      ['500-json', 'HTTP_500_SECRET'],
+      ['502-json', 'HTTP_502_JSON_SECRET'],
+      ['502-html', 'HTTP_502_HTML_SECRET'],
+      ['404-undeclared', 'HTTP_404_UNDECLARED_SECRET'],
+      ['400-wrong-status', 'HTTP_WRONG_STATUS_SECRET'],
+      ['200-false', 'HTTP_200_FALSE_SECRET'],
+    ]) {
+      mode = mName;
+      const rpc = await mcpRpc(mcp, g.tokens.access_token, 'tools/call', { name: 'graph_probe_read', arguments: {} }, id++);
+      const parsed = parseToolResult(rpc.rpc);
+      assert(parsed.isError === true, `HTTP ${mName}: must be error; got ${show(parsed)}`);
+      assert(!parsed.text.includes(secret) && !parsed.text.includes('127.0.0.1:7687') && !parsed.text.includes('10.9.8.7:7778'),
+        `HTTP ${mName}: answer must not expose body; got ${show(parsed.text)}`);
+      assert(parsed.json && parsed.json.success === false && typeof parsed.json.error === 'string' && parsed.json.error.length > 0,
+        `HTTP ${mName}: expected plain error sentence; got ${show(parsed.json)}`);
+      assert(mcp.stderr().includes(secret), `HTTP ${mName}: server stderr must log detail ${secret}; got ${show(mcp.stderr())}`);
+    }
+    mode = 'declared-404';
+    const declRpc = await mcpRpc(mcp, g.tokens.access_token, 'tools/call', { name: 'graph_probe_read', arguments: {} }, id++);
+    const decl = parseToolResult(declRpc.rpc);
+    assert(decl.isError === true && decl.json && decl.json.code === 'not-found' && decl.json.error === 'Declared missing over HTTP.',
+      `HTTP declared 404 refusal must pass unchanged; got ${show(decl)}`);
+  } finally {
+    if (mcp) await mcp.close();
+    if (typeof mockSrv.closeAllConnections === 'function') mockSrv.closeAllConnections();
+    await new Promise((r) => mockSrv.close(r));
+  }
+});
+
+test('HW20: throwing firmware guard refuses and audits, unloaded-operations audit lines are bounded, declared status+code / undeclared 429 / mixed connect AggregateError / redirect & 413 outcomes are pinned, and role and guard reads stop at their 15s time limit', async () => {
+  const serverMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/server.js')).href);
+  const clientMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/client.js')).href);
+  const guardMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/firmware-guard.js')).href);
+  const callerRoleMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/caller-role.js')).href);
+  const instanceMod = require(path.join(ROOT, 'clients/cli/src/instance.js'));
+  const { createMcpHandler } = await import(pathToFileURL(path.join(MCP_DIR, 'node_modules/@modelcontextprotocol/server/dist/index.mjs')).href);
+
+  // 1. Throwing firmware guard refuses with plain firmware-check-unavailable, sends 0 writes, logs raw error, and audits refusal.
+  {
+    const errLogs = [];
+    const auditEntries = [];
+    let writesSent = 0;
+    const auth = { clientId: 'c-throw', scopes: ['mcp', 'mcp:write:phase-1'], extra: { writes: 'phase-1', grantId: 'grant_throw', clientName: 'ThrowBot', pubkey: OWNER.pubkey } };
+    const throwFactory = serverMod.createTapestryMcpFactory({
+      client: {
+        origin: 'http://127.0.0.1:9',
+        async fetchOperations() {
+          return {
+            caller: { role: 'admin', pubkey: ADMIN.pubkey },
+            operations: [{
+              group: 'graph', name: 'create-element', kind: 'write', access: 'owner-and-admins',
+              method: 'POST', route: '/api/tapestry/graph/create-element', summary: 'C', description: 'C',
+              inputs: { name: { schema: { type: 'string' }, required: true } }, refusals: [],
+            }],
+          };
+        },
+        async callOperation() {
+          writesSent += 1;
+          return { status: 200, json: { success: true, data: { outcome: 'created', change: { id: 'chg-nope', at: '2026-12-23T00:00:00.000Z' } } } };
+        },
+      },
+      config: { policy: { writes: 'phase-1', allowedWrites: new Set(['graph create-element']), disallowedInputs: {}, defaults: { enabled: false } }, writesNote: '' },
+      getAuth: () => auth,
+      requireAuth: true,
+      firmwareGuard: {
+        async checkWrite() {
+          throw new Error('GUARD_INTERNAL_CRASH_127.0.0.1:7687');
+        },
+        async checkNoFirmwareInstall() { return { allow: true }; },
+      },
+      writeAudit: {
+        preflight() {},
+        begin() { return 'w-nope'; },
+        record(e) { auditEntries.push(e); },
+        list() { return auditEntries; },
+      },
+      verifyWriteCallerRole: async () => ({ ok: true, role: 'admin' }),
+      onWarning: () => {},
+      onError: (e) => errLogs.push(String((e && e.message) || e)),
+    });
+    const handler = createMcpHandler(throwFactory, { onerror: () => {} });
+    try {
+      const res = await handler.fetch(new Request('http://127.0.0.1/mcp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'graph_create_element', arguments: { name: 'x' } } }),
+      }), { authInfo: auth });
+      const parsed = parseToolResult(parseSseOrJson(await res.text()));
+      assert(parsed.isError && parsed.json && parsed.json.code === 'firmware-check-unavailable',
+        `throwing firmware guard must return firmware-check-unavailable; got ${show(parsed)}`);
+      assert(!parsed.text.includes('GUARD_INTERNAL_CRASH') && !parsed.text.includes('127.0.0.1:7687') && /nothing changed/i.test(parsed.text),
+        `throwing firmware guard must scrub raw error and say nothing changed; got ${show(parsed.text)}`);
+      assert(writesSent === 0, `throwing firmware guard must send 0 writes; sent ${writesSent}`);
+      assert(auditEntries.length === 1 && auditEntries[0].outcome === 'refused'
+        && auditEntries[0].errorCode === 'firmware-check-unavailable' && auditEntries[0].ok === false,
+      `throwing firmware guard must leave one refused audit entry; got ${show(auditEntries)}`);
+      assert(errLogs.some((m) => m.includes('GUARD_INTERNAL_CRASH_127.0.0.1:7687')),
+        `throwing firmware guard must log raw error to onError; got ${show(errLogs)}`);
+    } finally {
+      await handler.close().catch(() => {});
+    }
+  }
+
+  // 2. Writes arriving while the operations list is unloaded leave MAX_REFUSED_INPUT_AUDIT_PER_WINDOW (10) lines
+  //    per approval: two distinct approvals each leave their own 10 lines (20 total).
+  {
+    const auditEntries = [];
+    const authA = { clientId: 'c-unloaded-a', scopes: ['mcp', 'mcp:write:phase-1'], extra: { writes: 'phase-1', grantId: 'grant_unloaded_cap_a', clientName: 'UnloadedBotA', pubkey: OWNER.pubkey } };
+    const authB = { clientId: 'c-unloaded-b', scopes: ['mcp', 'mcp:write:phase-1'], extra: { writes: 'phase-1', grantId: 'grant_unloaded_cap_b', clientName: 'UnloadedBotB', pubkey: OWNER.pubkey } };
+    let activeAuth = authA;
+    const unloadedFactory = serverMod.createTapestryMcpFactory({
+      client: {
+        origin: 'http://127.0.0.1:9',
+        async fetchOperations() { throw new Error('ECONNREFUSED 127.0.0.1:7778'); },
+        async callOperation() { throw new Error('must not reach instance'); },
+      },
+      config: { policy: { writes: 'phase-1', allowedWrites: new Set(['graph create-element']), disallowedInputs: {}, defaults: { enabled: false } }, writesNote: '' },
+      getAuth: () => activeAuth,
+      requireAuth: true,
+      firmwareGuard: { async checkWrite() { return { allow: true }; }, async checkNoFirmwareInstall() { return { allow: true }; } },
+      writeAudit: {
+        preflight() {},
+        begin() { return 'w-unloaded'; },
+        record(e) { auditEntries.push(e); },
+        list() { return auditEntries; },
+      },
+      verifyWriteCallerRole: async () => ({ ok: true, role: 'admin' }),
+      onWarning: () => {},
+      onError: () => {},
+    });
+    const handler = createMcpHandler(unloadedFactory, { onerror: () => {} });
+    try {
+      for (const auth of [authA, authB]) {
+        activeAuth = auth;
+        for (let i = 0; i < 60; i += 1) {
+          const res = await handler.fetch(new Request('http://127.0.0.1/mcp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: i + 1, method: 'tools/call', params: { name: 'graph_create_element', arguments: { name: `n${i}` } } }),
+          }), { authInfo: auth });
+          const parsed = parseToolResult(parseSseOrJson(await res.text()));
+          assert(parsed.isError && parsed.json && parsed.json.code === 'instance-unavailable',
+            `unloaded write ${i} for ${auth.extra.grantId} must return instance-unavailable; got ${show(parsed)}`);
+        }
+      }
+      const forA = auditEntries.filter((e) => e.grantId === authA.extra.grantId);
+      const forB = auditEntries.filter((e) => e.grantId === authB.extra.grantId);
+      assert(forA.length === serverMod.MAX_REFUSED_INPUT_AUDIT_PER_WINDOW
+        && forB.length === serverMod.MAX_REFUSED_INPUT_AUDIT_PER_WINDOW
+        && auditEntries.length === 2 * serverMod.MAX_REFUSED_INPUT_AUDIT_PER_WINDOW,
+      `each approval must leave strictly ${serverMod.MAX_REFUSED_INPUT_AUDIT_PER_WINDOW} unloaded-list audit lines (20 total); got A=${forA.length}, B=${forB.length}, total=${auditEntries.length}`);
+    } finally {
+      await handler.close().catch(() => {});
+    }
+  }
+
+  // 3. Declared refusal needs BOTH status and code; undeclared 429 is unknown; redirect (302) and 413 stay refused/nothing changed.
+  {
+    let nextResp = { kind: 'json', status: 200, body: { success: true, data: { outcome: 'created' } } };
+    const outcomeSrv = http.createServer((req, res) => {
+      req.resume();
+      req.on('end', () => {
+        const u = new URL(req.url, 'http://127.0.0.1');
+        if (u.pathname === '/api/auth/verify-user') {
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw20-p; Path=/' });
+          res.end(JSON.stringify({ authorized: true, challenge: 'hw20-ch' }));
+          return;
+        }
+        if (u.pathname === '/api/auth/login-user') {
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hw20-s; Path=/' });
+          res.end(JSON.stringify({ success: true }));
+          return;
+        }
+        if (u.pathname === '/api/tapestry/operations') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            success: true,
+            data: {
+              caller: { role: 'admin', pubkey: ADMIN.pubkey },
+              operations: [
+                {
+                  group: 'graph', name: 'describe-node', kind: 'read', access: 'owner-and-admins',
+                  method: 'GET', route: '/api/tapestry/graph/describe-node', summary: 'D', description: 'D',
+                  inputs: { node: { schema: { type: 'string' }, required: true } },
+                  result: { schema: { type: 'object', properties: { node: { type: 'object', properties: { firmware: { type: 'boolean' } } }, fields: { type: 'object' }, partOf: { type: 'array' } } } },
+                  refusals: [{ status: 404, code: 'unknown-node', when: 'missing' }],
+                },
+                {
+                  group: 'graph', name: 'create-element', kind: 'write', access: 'owner-and-admins',
+                  method: 'POST', route: '/api/tapestry/graph/create-element', summary: 'C', description: 'C',
+                  inputs: { concept: { schema: { type: 'string' }, required: true }, name: { schema: { type: 'string' }, required: true } },
+                  refusals: [{ status: 403, code: 'forbidden-target', when: 'Target refused' }],
+                },
+              ],
+            },
+          }));
+          return;
+        }
+        if (u.pathname === '/api/deploy-safety/status') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: true, safeToDeploy: true, verdict: 'safe', reasons: [], firmware: { installCount: 0, installs: [] } }));
+          return;
+        }
+        if (u.pathname === '/api/tapestry/graph/create-element') {
+          if (nextResp.kind === 'redirect') {
+            res.writeHead(302, { Location: 'https://other.example/redirected' });
+            res.end();
+            return;
+          }
+          if (nextResp.kind === 'too-large') {
+            res.writeHead(413, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'payload too large' }));
+            return;
+          }
+          res.writeHead(nextResp.status, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(nextResp.body));
+          return;
+        }
+        res.writeHead(404); res.end();
+      });
+    });
+    await new Promise((r) => outcomeSrv.listen(0, '127.0.0.1', r));
+    const storePath = path.join(tmp('tapestry-mcp-hw20-outcomes-'), 'mcp-oauth.json');
+    const auditPath = `${storePath}.writes.jsonl`;
+    const mcp = await startMcpHttp({
+      TAPESTRY_INSTANCE: `http://127.0.0.1:${outcomeSrv.address().port}`,
+      TAPESTRY_HOME: newHome(),
+      TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+      TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+      TAPESTRY_MCP_OAUTH_STORE: storePath,
+      TAPESTRY_MCP_WRITES: 'phase-1',
+      TAPESTRY_MCP_WRITE_RATE_LIMIT: '100',
+    });
+    try {
+      const pair = await pairBrowser(mcp);
+      const reg = await registerClient(mcp.origin, { client_name: 'Outcome Exact Bot' });
+      const g = await directAuthorizeAndExchange(mcp.origin, {
+        clientId: reg.data.client_id, scope: 'mcp mcp:write:phase-1 offline_access', pairCookie: pair.cookie, approvedWrites: 'phase-1',
+      });
+      const callWrite = async (label, id) => parseToolResult((await mcpRpc(mcp, g.tokens.access_token, 'tools/call', {
+        name: 'graph_create_element', arguments: { concept: 'c1', name: label },
+      }, id)).rpc);
+
+      // 3a. Declared code with WRONG status (404 & 500) -> unknown (NOT refused)
+      nextResp = { kind: 'json', status: 404, body: { success: false, code: 'forbidden-target', error: 'SECRET_WRONG_STATUS_404' } };
+      const wrong404 = await callWrite('wrong-404', 1);
+      assert(wrong404.isError && wrong404.json && wrong404.json.code === 'outcome-unknown' && !wrong404.text.includes('SECRET_WRONG_STATUS_404'),
+        `declared code on wrong 404 status must return outcome-unknown; got ${show(wrong404)}`);
+
+      nextResp = { kind: 'json', status: 500, body: { success: false, code: 'forbidden-target', error: 'SECRET_WRONG_STATUS_500' } };
+      const wrong500 = await callWrite('wrong-500', 2);
+      assert(wrong500.isError && wrong500.json && wrong500.json.code === 'outcome-unknown' && !wrong500.text.includes('SECRET_WRONG_STATUS_500'),
+        `declared code on wrong 500 status must return outcome-unknown; got ${show(wrong500)}`);
+
+      // 3b. Declared status with WRONG code (403 other) -> unknown (NOT refused)
+      nextResp = { kind: 'json', status: 403, body: { success: false, code: 'other-undeclared', error: 'SECRET_WRONG_CODE_403' } };
+      const wrongCode = await callWrite('wrong-code', 3);
+      assert(wrongCode.isError && wrongCode.json && wrongCode.json.code === 'outcome-unknown' && !wrongCode.text.includes('SECRET_WRONG_CODE_403'),
+        `undeclared code on 403 status must return outcome-unknown; got ${show(wrongCode)}`);
+
+      // 3c. Exact status + code (403 forbidden-target) -> declared refusal
+      nextResp = { kind: 'json', status: 403, body: { success: false, code: 'forbidden-target', error: 'Exact declared refusal.' } };
+      const exact403 = await callWrite('exact-403', 4);
+      assert(exact403.isError && exact403.json && exact403.json.code === 'forbidden-target',
+        `exact declared (403, forbidden-target) must stay refused; got ${show(exact403)}`);
+
+      // 3d. Undeclared 429 -> unknown (NOT refused)
+      nextResp = { kind: 'json', status: 429, body: { success: false, code: 'rate-limited', error: 'SECRET_UPSTREAM_429' } };
+      const raw429 = await callWrite('raw-429', 5);
+      assert(raw429.isError && raw429.json && raw429.json.code === 'outcome-unknown' && !raw429.text.includes('SECRET_UPSTREAM_429'),
+        `undeclared 429 must return outcome-unknown; got ${show(raw429)}`);
+
+      // 3e. Redirect (302) -> refused, nothing changed (assistant sentence + audit record)
+      nextResp = { kind: 'redirect' };
+      const redir = await callWrite('redir-302', 6);
+      assert(redir.isError && redir.json && redir.json.code === 'http-redirect'
+        && /refused/i.test(redir.json.error || '') && /nothing changed/i.test(redir.json.error || ''),
+      `302 redirect on write must return http-redirect refused + nothing changed; got ${show(redir)}`);
+
+      // 3f. Too large (413) -> refused, nothing changed (assistant sentence + audit record)
+      nextResp = { kind: 'too-large' };
+      const tooLarge = await callWrite('too-large-413', 7);
+      assert(tooLarge.isError && tooLarge.json && tooLarge.json.code === 'http-413'
+        && /refused/i.test(tooLarge.json.error || '') && /nothing changed/i.test(tooLarge.json.error || ''),
+      `413 too large on write must return http-413 refused + nothing changed; got ${show(tooLarge)}`);
+
+      const log = JSON.parse((await runWritesCli(['list', '--json'], { TAPESTRY_MCP_WRITE_AUDIT_LOG: auditPath })).out).writes;
+      assert(log.length === 7, `expected 7 audit entries; got ${log.length}`);
+      assert(log[0].outcome === 'unknown' && log[0].errorCode === 'outcome-unknown', `wrong 404 audit must be unknown; got ${show(log[0])}`);
+      assert(log[1].outcome === 'unknown' && log[1].errorCode === 'outcome-unknown', `wrong 500 audit must be unknown; got ${show(log[1])}`);
+      assert(log[2].outcome === 'unknown' && log[2].errorCode === 'outcome-unknown', `wrong code audit must be unknown; got ${show(log[2])}`);
+      assert(log[3].outcome === 'refused' && log[3].errorCode === 'forbidden-target', `exact 403 audit must be refused; got ${show(log[3])}`);
+      assert(log[4].outcome === 'unknown' && log[4].errorCode === 'outcome-unknown', `undeclared 429 audit must be unknown; got ${show(log[4])}`);
+      assert(log[5].outcome === 'refused' && log[5].errorCode === 'http-redirect' && log[5].ok === false,
+        `302 redirect audit must be refused/http-redirect; got ${show(log[5])}`);
+      assert(log[6].outcome === 'refused' && log[6].errorCode === 'http-413' && log[6].ok === false,
+        `413 too-large audit must be refused/http-413; got ${show(log[6])}`);
+
+      // Record 0007 explicitly names redirect and 413 as the exception to "only a declared refusal".
+      const adr0007 = fs.readFileSync(path.join(ROOT, 'engineering-team/decisions/mcp-server/0007-http-writes-phase-1.md'), 'utf8');
+      assert(/redirect/i.test(adr0007) && /413/.test(adr0007) && /exception/i.test(adr0007),
+        'ADR 0007 must explicitly name redirect and 413 as the exception to only a declared refusal');
+    } finally {
+      await mcp.close();
+      if (typeof outcomeSrv.closeAllConnections === 'function') outcomeSrv.closeAllConnections();
+      await new Promise((r) => outcomeSrv.close(r));
+    }
+  }
+
+  // 4. Mixed AggregateError connection errors: "not-sent" ONLY when EVERY error occurred before send.
+  {
+    const origFetch = globalThis.fetch;
+    const makeSub = (code, syscall) => {
+      const e = new Error(`${syscall || 'net'} ${code}`);
+      e.code = code;
+      if (syscall) e.syscall = syscall;
+      return e;
+    };
+    let aggMode = 'mixed';
+    globalThis.fetch = async () => {
+      const agg = aggMode === 'mixed'
+        ? new AggregateError([makeSub('ECONNREFUSED', 'connect'), makeSub('EHOSTUNREACH', 'read')], 'mixed')
+        : new AggregateError([makeSub('ECONNREFUSED', 'connect'), makeSub('ENOTFOUND', 'getaddrinfo')], 'all-pre');
+      const err = new TypeError('fetch failed');
+      err.cause = agg;
+      throw err;
+    };
+    try {
+      aggMode = 'mixed';
+      let mixedErr = null;
+      try { await instanceMod.send('http://127.0.0.1:9', 'POST', '/api/tapestry/graph/create-element', { body: { name: 'a' }, timeout: 5000, version: '0.0.0' }); } catch (e) { mixedErr = e; }
+      assert(mixedErr && mixedErr.transport && mixedErr.transport.requestSent === true,
+        `mixed AggregateError (connect + read) must classify requestSent=true (unknown); got ${show(mixedErr && mixedErr.transport)}`);
+
+      aggMode = 'all-pre';
+      let preErr = null;
+      try { await instanceMod.send('http://127.0.0.1:9', 'POST', '/api/tapestry/graph/create-element', { body: { name: 'a' }, timeout: 5000, version: '0.0.0' }); } catch (e) { preErr = e; }
+      assert(preErr && preErr.transport && preErr.transport.requestSent === false,
+        `all-pre-send AggregateError (connect + getaddrinfo) must classify requestSent=false (not-sent); got ${show(preErr && preErr.transport)}`);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  }
+
+  // 5. Real 15-second time limit on role read (verifyAdminWriteRole) AND firmware-guard reads (describe-node + deploy-safety/status),
+  // run concurrently in Promise.all against hanging HTTP servers with default TAPESTRY_TIMEOUT=300.
+  {
+    const raceDeadline = (promise, ms, label) => {
+      let timer;
+      return Promise.race([
+        promise.finally(() => clearTimeout(timer)),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`${label} did not stop within ${ms}ms`)), ms);
+          if (typeof timer.unref === 'function') timer.unref();
+        }),
+      ]);
+    };
+
+    const startHangServer = async (hangPath) => {
+      let writesReceived = 0;
+      let opsCalls = 0;
+      const srv = http.createServer((req, res) => {
+        req.resume();
+        const u = new URL(req.url, 'http://127.0.0.1');
+        if (u.pathname === '/api/auth/verify-user') {
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hang-p; Path=/' });
+          res.end(JSON.stringify({ authorized: true, challenge: 'hang-ch' }));
+          return;
+        }
+        if (u.pathname === '/api/auth/login-user') {
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'connect.sid=hang-s; Path=/' });
+          res.end(JSON.stringify({ success: true }));
+          return;
+        }
+        if (u.pathname === hangPath) {
+          if (hangPath === '/api/tapestry/operations') {
+            opsCalls += 1;
+            if (opsCalls >= 1) return; // hang forever
+          } else {
+            return; // hang forever
+          }
+        }
+        if (u.pathname === '/api/tapestry/operations') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            success: true,
+            data: {
+              caller: { role: 'admin', pubkey: ADMIN.pubkey },
+              operations: [
+                {
+                  group: 'graph', name: 'describe-node', kind: 'read', access: 'owner-and-admins',
+                  method: 'GET', route: '/api/tapestry/graph/describe-node', summary: 'D', description: 'D',
+                  inputs: { node: { schema: { type: 'string' }, required: true }, view: { schema: { type: 'string' } } },
+                  result: { schema: { type: 'object', properties: { node: { type: 'object', properties: { firmware: { type: 'boolean' } } }, fields: { type: 'object' }, partOf: { type: 'array' } } } },
+                  refusals: [{ status: 404, code: 'unknown-node', when: 'missing' }],
+                },
+                {
+                  group: 'graph', name: 'update-node', kind: 'write', access: 'owner-and-admins',
+                  method: 'POST', route: '/api/tapestry/graph/update-node', summary: 'U', description: 'U',
+                  inputs: { node: { schema: { type: 'string' }, required: true }, description: { schema: { type: 'string' } } },
+                  refusals: [],
+                },
+                {
+                  group: 'graph', name: 'create-concept', kind: 'write', access: 'owner-and-admins',
+                  method: 'POST', route: '/api/tapestry/graph/create-concept', summary: 'C', description: 'C',
+                  inputs: { name: { schema: { type: 'string' }, required: true } },
+                  refusals: [],
+                },
+              ],
+            },
+          }));
+          return;
+        }
+        if (u.pathname === '/api/tapestry/graph/describe-node') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            success: true,
+            data: {
+              node: { tapestryKey: 'own-n', name: 'own-n', address: `39999:${'a'.repeat(64)}:own-n`, kind: 'node', firmware: false },
+              fields: { keptIn: 'json-tag', ownSections: {}, letter: null },
+              tags: [], concepts: [], conceptsMore: false, partOf: [], partOfMore: false,
+            },
+          }));
+          return;
+        }
+        if (req.method === 'POST' && u.pathname.startsWith('/api/tapestry/graph/')) {
+          writesReceived += 1;
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: true, data: { outcome: 'updated', change: { id: 'chg-bad', at: '2026-12-23T00:00:00.000Z' } } }));
+          return;
+        }
+        res.writeHead(404); res.end();
+      });
+      await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+      return {
+        origin: `http://127.0.0.1:${srv.address().port}`,
+        writesReceived: () => writesReceived,
+        close: async () => {
+          if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
+          await new Promise((r) => srv.close(r));
+        },
+      };
+    };
+
+    const runHangingGuardWrite = async ({ hangPath, toolName, args, label }) => {
+      const srv = await startHangServer(hangPath);
+      const auditEntries = [];
+      const errLogs = [];
+      const client = clientMod.createTapestryClient({
+        env: { TAPESTRY_INSTANCE: srv.origin, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE, TAPESTRY_TIMEOUT: '300' },
+        io: { err: () => {} },
+      });
+      const auth = { clientId: 'c-hang', scopes: ['mcp', 'mcp:write:phase-1', 'mcp:write:phase-2'], extra: { writes: 'phase-2', grantId: `grant_${label}`, clientName: 'HangBot', pubkey: OWNER.pubkey } };
+      const factory = serverMod.createTapestryMcpFactory({
+        client,
+        config: { policy: { writes: 'phase-2', allowedWrites: new Set(['graph update-node', 'graph create-concept']), disallowedInputs: {}, defaults: { enabled: false } }, writesNote: '' },
+        getAuth: () => auth,
+        requireAuth: true,
+        firmwareGuard: guardMod.createHttpFirmwareGuard({ client }),
+        writeAudit: {
+          preflight() {},
+          begin() { return `w-${label}`; },
+          record(e) { auditEntries.push(e); },
+          list() { return auditEntries; },
+        },
+        verifyWriteCallerRole: async () => ({ ok: true, role: 'admin' }),
+        onWarning: () => {},
+        onError: (e) => errLogs.push(String((e && e.message) || e)),
+      });
+      const handler = createMcpHandler(factory, { onerror: () => {} });
+      try {
+        // Warm operations list first so timing measures strictly the hanging guard read.
+        await handler.fetch(new Request('http://127.0.0.1/mcp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+        }), { authInfo: auth });
+
+        const t0 = Date.now();
+        const res = await raceDeadline(
+          handler.fetch(new Request('http://127.0.0.1/mcp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: toolName, arguments: args } }),
+          }), { authInfo: auth }).then((r) => r.text()),
+          19_500,
+          label,
+        );
+        const elapsed = Date.now() - t0;
+        const parsed = parseToolResult(parseSseOrJson(res));
+        assert(parsed.isError && parsed.json && parsed.json.code === 'firmware-check-unavailable',
+          `${label}: hanging guard read must refuse firmware-check-unavailable; got ${show(parsed)}`);
+        assert(srv.writesReceived() === 0, `${label}: 0 writes must reach instance; got ${srv.writesReceived()}`);
+        assert(auditEntries.length === 1 && auditEntries[0].outcome === 'refused'
+          && auditEntries[0].errorCode === 'firmware-check-unavailable' && auditEntries[0].ok === false,
+        `${label}: refusal must be recorded in write audit; got ${show(auditEntries)}`);
+        assert(elapsed >= 13_000 && elapsed < 19_500, `${label}: expected timeout near 15s; got ${elapsed}ms`);
+      } finally {
+        await handler.close().catch(() => {});
+        await srv.close();
+      }
+    };
+
+    const runHangingRoleCheck = async () => {
+      const srv = await startHangServer('/api/tapestry/operations');
+      const client = clientMod.createTapestryClient({
+        env: { TAPESTRY_INSTANCE: srv.origin, TAPESTRY_HOME: newHome(), TAPESTRY_KEY_FILE: ADMIN_KEY_FILE, TAPESTRY_TIMEOUT: '300' },
+        io: { err: () => {} },
+      });
+      try {
+        const t0 = Date.now();
+        const roleRes = await raceDeadline(callerRoleMod.verifyAdminWriteRole(client), 19_500, 'verifyAdminWriteRole 15s timeout');
+        const elapsed = Date.now() - t0;
+        assert(roleRes && roleRes.ok === false && roleRes.code === 'caller-role-unavailable',
+          `hanging role check must fail caller-role-unavailable; got ${show(roleRes)}`);
+        assert(elapsed >= 13_000 && elapsed < 19_500, `role check expected timeout near 15s; got ${elapsed}ms`);
+      } finally {
+        await srv.close();
+      }
+    };
+
+    await Promise.all([
+      runHangingRoleCheck(),
+      runHangingGuardWrite({ hangPath: '/api/tapestry/graph/describe-node', toolName: 'graph_update_node', args: { node: 'own-n', description: 'x' }, label: 'guard-node-timeout' }),
+      runHangingGuardWrite({ hangPath: '/api/deploy-safety/status', toolName: 'graph_create_concept', args: { name: 'x' }, label: 'guard-safety-timeout' }),
+    ]);
   }
 });
 

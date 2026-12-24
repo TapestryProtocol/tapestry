@@ -352,32 +352,48 @@ export function formatToolError(code, error) {
 }
 
 /**
- * Format the instance's HTTP `{ status, json }` response as an MCP tool result (ADR 0001 Decision 8).
- * Successful answers come back unchanged as compact JSON text; refusals and failures come back as `isError: true`
- * naming the refusal's code.
+ * Whether an HTTP response matches one of the operation's declared refusals by both HTTP status and code.
+ * An HTTP 500 `failed` answer always counts as undeclared, whatever the body or declaration says.
  */
-export function formatOperationResult(op, response) {
+export function isDeclaredRefusal(op, status, json) {
+  const code = json && typeof json === 'object' && typeof json.code === 'string' && json.code ? json.code : null;
+  if (!code || !Array.isArray(op && op.refusals)) return false;
+  if (status === 500 && code === 'failed') return false;
+  return op.refusals.some((r) => r && r.status === status && r.code === code);
+}
+
+/**
+ * Format the instance's HTTP `{ status, json }` response as an MCP tool result (ADR 0001 Decision 8, ADR 0007).
+ * Successful answers and declared refusals (matching both HTTP status and code, excluding 500 `failed`)
+ * come back as compact JSON text; any undeclared error returns one plain sentence and sends details to `onError`.
+ */
+export function formatOperationResult(op, response, { onError } = {}) {
   const { status, json } = response;
-  if (status >= 200 && status < 300 && !(json && json.success === false)) {
+  if (status >= 200 && status < 300 && json && typeof json === 'object' && !Array.isArray(json) && json.success !== false) {
     return {
       content: [{ type: 'text', text: JSON.stringify(json) }],
     };
   }
-  if (json && typeof json === 'object' && typeof json.code === 'string' && json.code) {
+  if (isDeclaredRefusal(op, status, json)) {
     return {
       isError: true,
       content: [{ type: 'text', text: JSON.stringify(json) }],
     };
   }
-  let fallbackCode = 'refused';
-  if (status === 401) fallbackCode = 'sign-in-required';
-  else if (status === 403) fallbackCode = 'not-allowed';
-  else if (status >= 500) fallbackCode = 'failed';
-  const payload = json && typeof json === 'object'
-    ? { ...json, code: fallbackCode, status }
-    : { success: false, code: fallbackCode, status, error: String(json) };
-  return {
-    isError: true,
-    content: [{ type: 'text', text: JSON.stringify(payload) }],
-  };
+  const opLabel = op && op.group && op.name ? `${op.group} ${op.name}` : 'operation';
+  const kindLabel = op && op.kind === 'read' ? 'read' : 'operation';
+  let detail = '';
+  try {
+    detail = typeof json === 'string' ? json.slice(0, 300) : JSON.stringify(json).slice(0, 300);
+  } catch {
+    detail = String(json).slice(0, 300);
+  }
+  if (typeof onError === 'function') {
+    onError(new Error(`${kindLabel} '${opLabel}' received undeclared HTTP ${status}: ${detail}`));
+  }
+  const plainLead = op && op.kind === 'read' ? `Read '${opLabel}'` : `Operation '${opLabel}'`;
+  return formatToolError(
+    'failed',
+    `${plainLead} failed because the brain returned an unexpected answer.`,
+  );
 }

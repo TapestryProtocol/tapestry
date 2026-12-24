@@ -121,7 +121,9 @@ test('WRL1: explorerWordRelationships.js is plain CJS with zero require/import; 
   assert(!wrong.length, `WRL1: explorerWordRelationships.js: ${wrong.join('; ')}`);
 
   const A = addressLib('WRL1', 'NODE_TABS', 'nodePath()', 'pageOf()');
-  assert(same(A.NODE_TABS, ['overview', 'relationships']), `NODE_TABS must be ['overview', 'relationships']; got ${show(A.NODE_TABS)}`);
+  // Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decision 5) adds the tab "Graphical View"; WA-L1 of
+  // test/word-atoms-lib.test.js tests its address.
+  assert(same(A.NODE_TABS, ['overview', 'relationships', 'graphical']), `NODE_TABS must be ['overview', 'relationships', 'graphical']; got ${show(A.NODE_TABS)}`);
   assert(A.nodePath(K.rover) === `/explorer/node/${K.rover}`, '1-arg nodePath unchanged');
   assert(A.nodePath(K.rover, K.dog) === `/explorer/node/${K.rover}?from=${K.dog}`, '2-arg nodePath unchanged');
   assert(A.nodePath(K.rover, K.dog, 'overview') === `/explorer/node/${K.rover}?from=${K.dog}`, 'overview tab omits suffix');

@@ -77,6 +77,12 @@
  * which HC14 guards with countedProblems: GUARDED gains check-concept. The catalog's §1 row, its name in "At a glance"
  * and the counts raised by one are the Implementer's to write; no count is pinned here (CC4).
  * EXPECTED NOW for that story: CC7 fails, since the catalog's §1 has no row for check-concept; every other test passes.
+ *
+ * Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decision 1 and Implementation notes; plan
+ * engineering-team/stories/node-reduction-verdict/3-the-picture-of-a-words-atoms.test-plan.md) adds one graph read, which
+ * DA18 guards with countedProblems: GUARDED gains describe-atoms. Its row, its name and the counts raised by one are the
+ * Implementer's to write; no count is pinned here (CC4).
+ * EXPECTED NOW for that story: CC7 fails, since the catalog's §1 has no row for describe-atoms; every other test passes.
  */
 
 const fs = require('fs');
@@ -117,6 +123,10 @@ const GUARDED = [
   ['CA19', 'Graph writes', ['create-atoms']],
   // Story concept-health-audit #1 (ADR concept-health-audit/0001 Implementation notes): check-concept's suite, HC14.
   ['HC14', 'Graph reads', ['check-concept']],
+  // Story graph-health-audit #1 (ADR graph-health-audit/0001 Decision 1): check-json-schemas' suite, CJ9.
+  ['CJ9', 'Graph reads', ['check-json-schemas']],
+  // Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decision 1): describe-atoms' suite, DA18.
+  ['DA18', 'Graph reads', ['describe-atoms']],
 ];
 
 // ── changed copies of the catalog's text; each throws when its anchor is gone, so a reworded catalog fails loudly ──

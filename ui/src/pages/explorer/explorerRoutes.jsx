@@ -13,10 +13,11 @@ import ConceptGraphical from './ConceptGraphical';
 import ConceptHealthAudit from './ConceptHealthAudit';
 import WordPage from './WordPage';
 import WordOverview from './WordOverview';
+import WordGraphical from './WordGraphical';
 import WordRelationships from './WordRelationships';
 import NodesPage from './NodesPage';
 import PicturePage from './PicturePage';
-import HealthAuditPage, { HealthAuditPart, HealthAuditToOverview } from './HealthAuditPage';
+import HealthAuditPage, { HealthAuditJsonSchemas, HealthAuditPart, HealthAuditToOverview } from './HealthAuditPage';
 import RelationshipPage from './RelationshipPage';
 import SearchResultsPage from './SearchResultsPage';
 
@@ -91,6 +92,7 @@ const explorerRoutes = [
     children: [
       { index: true, element: <WordOverview /> },
       { path: 'relationships', element: <WordRelationships /> },
+      { path: 'graphical', element: <WordGraphical /> },
       // Any other path: WordPage's guard reads it first and, before the page reads, moves it or shows the not-found card
       // (ADR tapestry-explorer-connections/0005 Decision 2 and Amendment 3), so nothing this story opens reaches here.
       { path: '*', element: <ToWordOverview /> },
@@ -104,7 +106,7 @@ const explorerRoutes = [
     children: [
       { index: true, element: <HealthAuditPart part="overview" /> },
       { path: 'node-status', element: <HealthAuditPart part="node-status" /> },
-      { path: 'json-schemas', element: <HealthAuditPart part="json-schemas" /> },
+      { path: 'json-schemas', element: <HealthAuditJsonSchemas /> },
       { path: 'node-reduction', element: <HealthAuditPart part="node-reduction" /> },
       { path: '*', element: <HealthAuditToOverview /> },
     ],

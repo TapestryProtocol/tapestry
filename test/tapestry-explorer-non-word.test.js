@@ -782,6 +782,22 @@ test('NWP10: NonWordPage.jsx exists and explorer.css obeys T8 dark-mode selector
   assert(!/\.dark\s+\.explorer/.test(css), 'NWP10: never use .dark .explorer selector (T8)');
 });
 
+/** Story node-reduction-verdict #3 (ADR node-reduction-verdict/0003 Decision 5). */
+test('NWP11 [node-reduction-verdict #3, AC1]: a node that is no word has two tabs still, and the address of a word\'s "Graphical View" opens its Overview, the query kept, with no read of Atoms', async () => {
+  const w = W();
+  for (const key of [K.jsonTag, K.person]) {
+    await withPage({ at: `/explorer/node/${key}/graphical?route=nodes` }, async (p) => {
+      const l = p.router.location();
+      assert(l.pathname === `/explorer/node/${key}` && new URLSearchParams(l.search).get('route') === 'nodes', `NWP11: on Overview; got ${l.pathname}${l.search}`);
+      const tabNav = navs(p.env.tree).find((n) => String(n.props['aria-label'] || '').startsWith('Tabs of'));
+      assert(tabNav && linksNamed(tabNav, w.X126[1]).length === 1 && linksNamed(tabNav, 'Graphical View').length === 0, 'NWP11: no such tab');
+      assert(!p.f.calls.some((c) => c.kind === 'describe-atoms'), 'NWP11: and nothing asks for Atoms');
+    });
+  }
+  const { NODE_TABS } = require(path.join(ROOT, 'src/lib/explorerAddress.js'));
+  assert(NODE_TABS.includes('graphical'), 'NWP11: guard: a word has the tab');
+});
+
 async function run() {
   let pass = 0;
   let fail = 0;

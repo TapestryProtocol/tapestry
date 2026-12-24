@@ -1,13 +1,12 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Link, useLocation, useOutletContext } from 'react-router-dom';
 import { conceptPath, nodePath, setsPath } from '@tapestry/explorerAddress';
-import { GRAPHICAL_WORDS as OWN, buildConceptGraph, kindsDrawn, layoutConceptGraph } from '@tapestry/explorerConceptGraph';
+import { GRAPHICAL_WORDS as OWN, buildConceptGraph, layoutConceptGraph } from '@tapestry/explorerConceptGraph';
 import { WORDS, fill } from '@tapestry/explorerWords';
-import ConceptGraphCanvas from './ConceptGraphCanvas';
 import PictureCard from './PictureCard';
+import WholePicture, { WholeKey } from './WholePicture';
 import { Button } from './ds/Button';
 import { FAILED, IN, READING, useReadAll, useReadOne } from './readAll';
-import { usePanels } from './PanelsContext';
 import { useTrailLinks } from './useTrail';
 import useWorkspaceReads from './useWorkspaceReads';
 import './explorer-graphical.css';
@@ -22,15 +21,12 @@ import './explorer-graphical.css';
  * draw together. The elements join when their last page is in. A failure of the elements, or of what the superset supplies,
  * leaves the rest drawn and says so.
  *
- * A reader's drags live here, by tapestryKey, until "Put back" or the next visit. Nothing is written.
+ * WholePicture draws it and holds a reader's drags and what is selected. Nothing is written.
  */
 
 const CORE = '/api/tapestry/graph/list-core-nodes';
 const PROPERTIES = '/api/tapestry/graph/list-properties';
 const NODE_RELS = '/api/tapestry/graph/list-node-relationships';
-const ZOOM_STEP = 1.25;
-const NONE = new Set();
-const HOME = new Map();
 
 const count = (n) => Number(n).toLocaleString('en-US');
 const some = (pair, n) => (n === 1 ? pair[1] : fill(pair[0], { n: count(n) }));
@@ -60,32 +56,7 @@ function previewOf(n, concept, graph) {
   if (n.kind === 'element') return { kind: 'word', ...base, fromConceptKey: concept.key, fromConceptName: concept.name, row: n.row };
   return { kind: 'word', ...base, roleCaption: roleOf(n.kind) };
 }
-
-function Key({ graph }) {
-  const types = [...new Set(graph.edges.map((e) => e.type))];
-  return (
-    <div className="explorer-whole-key">
-      <h3 className="body-small">{OWN.key}</h3>
-      <ul>
-        {kindsDrawn(graph).map((k) => (
-          <li key={k} className="body-small">
-            <span aria-hidden="true" className="explorer-whole-sample"><span className="explorer-whole-shape" data-shape-of={k} /></span>
-            {roleOf(k)}
-          </li>
-        ))}
-      </ul>
-      <h3 className="body-small">{WORDS.L9}</h3>
-      <ul>
-        {types.map((t) => (
-          <li key={t} className="mono" data-type={t}>
-            <svg aria-hidden="true" width="28" height="8" viewBox="0 0 28 8"><path className="explorer-whole-stroke" d="M 1 4 L 20 4" /><path className="explorer-whole-head" d="M 27 4 L 20 0.5 L 20 7.5 Z" /></svg>
-            {t}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
+const previewOfLine = (e) => ({ kind: 'relationship', name: e.type, relationship: { type: e.type, from: e.from, to: e.to } });
 
 export default function ConceptGraphical() {
   const { concept } = useOutletContext();
@@ -96,7 +67,6 @@ function WholeConcept() {
   const { concept, onReadStatus } = useOutletContext();
   const { search } = useLocation();
   const { tab } = useTrailLinks();
-  const { preview, openPreview, closePreview } = usePanels();
   const conceptName = concept.name || WORDS.X84;
 
   const core = useReadAll(CORE, { concept: concept.key, pov: 'everyone' }, 'coreNodes', onReadStatus);
@@ -124,40 +94,7 @@ function WholeConcept() {
   }) : null), [ready, concept.key, concept.name, core.rows, sets.rows, links.rows, elementRows, properties.rows, supplied]);
   const layout = useMemo(() => (graph ? layoutConceptGraph(graph) : null), [graph]);
 
-  const [moved, setMoved] = useState(HOME);
-  const places = useMemo(() => {
-    if (!layout) return null;
-    if (!moved.size) return layout.places;
-    const out = new Map(layout.places);
-    for (const [k, p] of moved) if (out.has(k)) out.set(k, p);
-    return out;
-  }, [layout, moved]);
-  const onMove = useCallback((key, p) => setMoved((m) => new Map(m).set(key, p)), []);
-
-  // What is selected: a node's key or a line's id. Closing the preview panel ends it.
-  const [picked, setPicked] = useState(null);
-  const selected = preview ? picked : null;
-  const select = useCallback((next, target) => {
-    if (selected && next.id === selected.id) { setPicked(null); closePreview(); return; }
-    setPicked(next);
-    openPreview(target);
-  }, [selected, openPreview, closePreview]);
-  const onSelectNode = useCallback((key) => {
-    const n = graph.nodes.find((x) => x.key === key);
-    select({ id: key, node: key }, previewOf(n, concept, graph));
-  }, [graph, concept, select]);
-  const onSelectLine = useCallback((id) => {
-    const e = graph.edges.find((x) => x.id === id);
-    select({ id, line: id }, { kind: 'relationship', name: e.type, relationship: { type: e.type, from: e.from, to: e.to } });
-  }, [graph, select]);
-  const lit = useMemo(() => {
-    if (!graph || !selected) return NONE;
-    return new Set(graph.edges.filter((e) => (selected.line ? e.id === selected.line : e.from === selected.node || e.to === selected.node)).map((e) => e.id));
-  }, [graph, selected]);
-
-  const controls = useRef(null);
-  const onControls = useCallback((c) => { controls.current = c; }, []);
-  const zoom = (by) => controls.current && controls.current.zoom(by);
+  const previewOfNode = useCallback((n) => previewOf(n, concept, graph), [concept, graph]);
 
   const words = useMemo(() => {
     const names = new Map((graph ? graph.nodes : []).map((n) => [n.key, nameOf(n)]));
@@ -195,7 +132,7 @@ function WholeConcept() {
         foot={graph && !failed ? (
           <div className="explorer-picture-foot">
             <p className="body-small">{OWN.help}</p>
-            <Key graph={graph} />
+            <WholeKey graph={graph} roleOf={roleOf} />
             <p className="body-small">
               {OWN.lines}
               {' '}
@@ -205,39 +142,26 @@ function WholeConcept() {
         ) : null}
       >
         {graph && !failed && (
-          <>
-            <div className="explorer-whole-bar">
-              <div className="explorer-picture-controls">
-                <button type="button" className="explorer-text-control body-small" onClick={() => zoom(ZOOM_STEP)}>{WORDS.X180[0]}</button>
-                <button type="button" className="explorer-text-control body-small" onClick={() => zoom(1 / ZOOM_STEP)}>{WORDS.X180[1]}</button>
-                <button type="button" className="explorer-text-control body-small" onClick={() => controls.current && controls.current.fit()}>{WORDS.X180[2]}</button>
-                <button type="button" className="explorer-text-control body-small" disabled={moved.size === 0} onClick={() => setMoved(HOME)}>{OWN.putBack}</button>
-              </div>
+          <WholePicture
+            title={title}
+            graph={graph}
+            layout={layout}
+            words={words}
+            previewOf={previewOfNode}
+            previewOfLine={previewOfLine}
+            status={(
               <p role="status" className="body-small explorer-whole-count">
                 {elements.state === READING ? OWN.readingElements : null}
                 {elements.state === IN && totals.drawnElements < totals.elements ? fill(OWN.drawn, { m: count(totals.drawnElements), n: count(totals.elements) }) : null}
               </p>
-            </div>
-            {(elements.state === FAILED || supplies.state === FAILED) && (
+            )}
+            note={(elements.state === FAILED || supplies.state === FAILED) && (
               <div role="alert" className="explorer-whole-note body-small">
                 <span>{elements.state === FAILED ? OWN.elementsFailed : OWN.suppliesFailed}</span>
                 <Button variant="secondary" onClick={elements.state === FAILED ? elements.retry : supplies.retry}>{WORDS.X33}</Button>
               </div>
             )}
-            <ConceptGraphCanvas
-              regionLabel={title}
-              graph={graph}
-              layout={layout}
-              places={places}
-              words={words}
-              selected={selected ? selected.node || null : null}
-              lit={lit}
-              onControls={onControls}
-              onSelectNode={onSelectNode}
-              onSelectLine={onSelectLine}
-              onMove={onMove}
-            />
-          </>
+          />
         )}
       </PictureCard>
     </div>

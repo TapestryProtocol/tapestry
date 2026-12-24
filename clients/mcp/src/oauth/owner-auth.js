@@ -86,9 +86,9 @@ export function createNostrOwnerAuth({ allowedPubkeys }) {
       expectedTargetId = null,
     }) {
       const event = decodeNostrAuthorization(authorizationHeader);
-      if (!event) return refuse('A confirmation from your browser extension is required.');
+      if (!event) return refuse('A confirmation from your browser extension is required. Reload this page and try again.');
       if (event.kind !== CONSENT_EVENT_KIND) {
-        return refuse('The confirmation format from your browser extension is not supported. Update or switch your browser extension, then try again.');
+        return refuse('The confirmation format from your browser extension is not supported. Update or switch your browser extension, reload this page, and try again.');
       }
 
       const tags = Array.isArray(event.tags) ? event.tags.filter((t) => Array.isArray(t)) : [];
@@ -96,16 +96,16 @@ export function createNostrOwnerAuth({ allowedPubkeys }) {
         const found = tags.filter((t) => t[0] === name);
         return found.length === 1 && typeof found[0][1] === 'string' ? found[0][1] : null;
       };
-      if (tags.some((t) => t[0] === 'challenge')) return refuse('The confirmation must not include a challenge tag.');
-      if (only('u') !== expectedUrl) return refuse('The confirmation is for another web address.');
-      if (only('method') !== 'POST') return refuse('The confirmation is for another request method.');
+      if (tags.some((t) => t[0] === 'challenge')) return refuse('The confirmation must not include a challenge tag. Reload this page and try again.');
+      if (only('u') !== expectedUrl) return refuse('The confirmation is for another web address. Reload this page and try again.');
+      if (only('method') !== 'POST') return refuse('The confirmation is for another request method. Reload this page and try again.');
 
       const payload = only('payload');
       if (!payload || !timingSafeEqualStr(payload.toLowerCase(), sha256Hex(rawBody))) {
-        return refuse('The confirmation does not match the submitted request.');
+        return refuse('The confirmation does not match the submitted request. Reload this page and try again.');
       }
       if (event.content !== expectedContent) {
-        return refuse('The confirmation does not carry the words shown on the page.');
+        return refuse('The confirmation does not carry the words shown on the page. Reload this page and try again.');
       }
 
       const nowSec = Math.floor(Date.now() / 1000);
@@ -114,7 +114,7 @@ export function createNostrOwnerAuth({ allowedPubkeys }) {
       }
       if (typeof event.id !== 'string' || !/^[0-9a-f]{64}$/.test(event.id)
         || typeof event.pubkey !== 'string' || !/^[0-9a-f]{64}$/.test(event.pubkey)) {
-        return refuse('The confirmation details from your browser extension are malformed.');
+        return refuse('The confirmation details from your browser extension are malformed. Reload this page and try again.');
       }
 
       let sigOk = false;
@@ -123,17 +123,17 @@ export function createNostrOwnerAuth({ allowedPubkeys }) {
       } catch {
         sigOk = false;
       }
-      if (!sigOk) return refuse('The confirmation from your browser extension could not be verified.');
+      if (!sigOk) return refuse('The confirmation from your browser extension could not be verified. Reload this page and try again.');
 
       const same = (a, b) => typeof a === 'string' && typeof b === 'string' && timingSafeEqualStr(a, b);
       if (!body || !same(body.challenge, expectedChallenge)) {
-        return refuse('The submitted request does not match this confirmation challenge.');
+        return refuse('The submitted request does not match this confirmation challenge. Reload this page and try again.');
       }
       if (expectedTargetId !== null && !same(body.target_id, expectedTargetId)) {
-        return refuse('The confirmation does not match the selected item.');
+        return refuse('The confirmation does not match the selected item. Reload this page and try again.');
       }
       if (!isConsentPubkeyAllowed(event.pubkey, allowedPubkeys)) {
-        return refuse('This account is not the owner of this brain. Switch to the owner account in your browser extension and try again.', 403, 'access_denied');
+        return refuse('This account is not the owner of this brain. Switch to the owner account in your browser extension, reload this page, and try again.', 403, 'access_denied');
       }
       return { ok: true, pubkey: event.pubkey.toLowerCase() };
     },

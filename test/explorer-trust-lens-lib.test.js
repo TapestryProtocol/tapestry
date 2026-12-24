@@ -16,6 +16,7 @@
  *   TL5  withoutUntrusted on an unscored verdict changes nothing
  *   TL6  cardTrustName and the words: every band has a label and a sentence; the cutoff caption names the owner's view
  *   TL7  pure: zero requires, CJS, no literal pubkey
+ *   TL8  a class thread through a hidden concept loses both lines, none is made up; the words say lines go too
  */
 
 const fs = require('fs');
@@ -128,6 +129,24 @@ test('TL7: pure CJS with zero requires and no literal pubkey', () => {
   assert(!/\brequire\(/.test(src) && !/^\s*import\s/m.test(src), 'explorerTrust.js must require and import nothing');
   assert(/module\.exports\s*=/.test(src), 'CJS module.exports');
   assert(!/[0-9a-f]{64}/.test(src), 'no literal pubkey (CLAUDE.md)');
+});
+
+test('TL8: a class thread through a hidden concept: both its lines go with it, and the showing line says so', () => {
+  const { trustVerdicts, withoutUntrusted, TRUST_WORDS } = lib();
+  const e = everyone();
+  // trusted → below → own: a superset chain that runs through the concept below the cutoff.
+  const chain = [
+    { type: 'IS_A_SUPERSET_OF', from: 's-trusted', to: 's-below', fromConcept: 'c-trusted', toConcept: 'c-below' },
+    { type: 'IS_A_SUPERSET_OF', from: 's-below', to: 's-own', fromConcept: 'c-below', toConcept: 'c-own' },
+  ];
+  const pic = { ...e, relationships: [...e.relationships, ...chain] };
+  const out = withoutUntrusted(pic, trustVerdicts(pic, ownerRead(true)));
+  assert(!out.relationships.some((r) => r.fromConcept === 'c-below' || r.toConcept === 'c-below'), `no line of the chain through c-below may stay: ${show(out.relationships)}`);
+  const kept = e.relationships.filter((r) => r.fromConcept !== 'c-below' && r.toConcept !== 'c-below');
+  assert(out.relationships.length === kept.length, `only lines that touch the hidden concept go: ${show(out.relationships)}`);
+  assert(!out.relationships.some((r) => r.fromConcept === 'c-trusted' && r.toConcept === 'c-own'), 'no line is made up to bridge the gap');
+  assert(/line/i.test(TRUST_WORDS.showing), `the showing line says lines go too: ${TRUST_WORDS.showing}`);
+  assert(TRUST_WORDS.band.untrusted !== 'Below the trust cutoff', 'an author with no score at all is not "below" anything: the band says not trusted');
 });
 
 async function run() {
