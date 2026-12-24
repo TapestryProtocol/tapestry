@@ -252,6 +252,13 @@ function asBefore132(b, s, concept) {
   entry.props.changes = JSON.stringify(JSON.parse(entry.props.changes).filter((c) => c.change !== 'property-added'));
 }
 
+/** asBefore132 over a graph's state file, for a suite that makes its own concept (mcp-server-http's OP5). */
+function asBefore132In(file, concept) {
+  const s = S.readState(file);
+  asBefore132(over(s), s, concept);
+  G.writeState(file, s);
+}
+
 /** The concepts graph create-concept makes, and what the suites add to them once they exist (the header's second list). */
 async function prepare(label, opts = {}) {
   const seed = await seedProperties(opts);
@@ -396,6 +403,7 @@ function transactions(log, from = 0) {
 const graphOf = (s) => ({ nodes: s.nodes, rels: s.rels });
 
 module.exports = {
+  asBefore132In,
   ROOT, TA, OWNER, OTHER, NOBODY, SET1, MADE, ROUTE, FIRMWARE_SCHEMAS,
   slugOf, hash8, childD, copy, canon, same, needDecls, over, seedProperties, prepare, storeEntries, runOn, post,
   node, tags, tagArrays, json, out, into, schemaDoc, primaryOf, treeOf, entriesOf, propertiesPage, transactions, graphOf,
