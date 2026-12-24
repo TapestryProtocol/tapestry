@@ -183,11 +183,11 @@ const WORDS = {
   X170: "{label} · {meaning} · {count}",
   X171: "{a} to {b} of {n} · nodes with {label} or {label}",
   X172: ["Concepts", "Nodes", "Picture", "Health Audit"],
-  // The Health Audit tab, a placeholder until the audit is designed: the one line on each sub-tab's card, and the
-  // sub-tabs themselves, in HEALTH_AUDIT_PARTS's order.
+  // The Health Audit tab: the one line on the card of each sub-tab that is still a placeholder, and the sub-tabs
+  // themselves, in HEALTH_AUDIT_PARTS's order.
   HA1: "The health audit of this graph is not built yet. This tab holds its place.",
   HA2: ["Overview", "Node Status", "JSON Schemas and Property Trees", "Node Reduction"],
-  // The Health Audit's Overview, until the checks are built: what it will show. HA3 opens the checks (HA4), the fourth of
+  // A tapestry's Overview, a placeholder: what it will show. The whole graph's shows HA7 too. HA3 opens the checks (HA4), the fourth of
   // which holds one bullet of its own (HA5); HA6 opens the stats (HA7).
   HA3: "This panel will show an overview of the following checks for the tapestry being displayed:",
   HA4: [

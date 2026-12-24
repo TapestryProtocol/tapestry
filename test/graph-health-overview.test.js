@@ -21,6 +21,7 @@
  *   OU5 [AC5]      over one graph, the Overview and the sub-tab, both drawn, give the same sentence and counts
  *   OU6 [AC6]      while it reads: says so in the row, no mark, no count, until every page is in
  *   OU7 [AC6]      a read that fails, on the second page too; "Try again"; 401 and 403 go to the gate
+ *   OU10 [AC6]     one status region stands in the row in every state (added at the review, finding 4)
  *   OU8 [AC7]      the stats, below the rows, not built
  *   OU9 [AC8]      it sends GETs alone, and has no button
  *
@@ -236,6 +237,21 @@ test('OU7 [AC6]: when a page fails, the first or the second, the row says "The E
     assert(same(jsonRow(p).marks, ['Fails']) && p.calls.length === replies.length && !p.calls[replies.length - 2].query.cursor, `${label}: it reads it all; got ${show(p.calls.map((x) => x.query))}`);
   });
   for (const status of [401, 403]) await withTab({ replies: [{ status }] }, async (p) => { assert(same(p.statusSeen, [status]), `${status} goes to the gate; got ${show(p.statusSeen)}`); });
+});
+
+test('OU10 [AC6]: the row holds one status region in every state, so that a screen reader hears it reads again after "Try again": the one that stands when the read fails says "Reading…" on the retry, and is empty once the result is in', async () => {
+  const good = pagesOf(GRAPH());
+  let go;
+  const region = (p) => { const r = find(jsonRow(p).li, (x) => x.props.role === 'status'); assert(r.length === 1, `one status region; got ${r.length}`); return r[0]; };
+  await withTab({ replies: [{ status: 500 }, { ...good[0], hold: new Promise((r) => { go = r; }) }, good[1]] }, async (p) => {
+    assert(said(jsonRow(p).li).includes(FAILED) && said(region(p)) === '', 'after a failure it stands, empty');
+    await find(jsonRow(p).li, (x) => x.type === 'button')[0].props.onClick({ preventDefault() {}, stopPropagation() {} });
+    await p.env.settle();
+    assert(said(region(p)) === READING, `on the retry it says so; got ${show(said(region(p)))}`);
+    go();
+    await p.settle();
+    assert(same(jsonRow(p).marks, ['Fails']) && said(region(p)) === '', 'with the result it stands, empty');
+  });
 });
 
 test('OU8 [AC7]: below the rows stand "Database stats", "Not built yet", then the seven stats planned (HA7), in order', async () => {

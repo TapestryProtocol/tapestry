@@ -31,7 +31,7 @@ import SearchResultsPage from './SearchResultsPage';
  *   /explorer/concepts                 the Concepts page: K1's head and the Concepts table
  *   /explorer/nodes                    the Nodes page: K1's head and the Nodes table
  *   /explorer/picture                  the Picture page: K1's head and the whole graph's picture
- *   /explorer/health-audit             the Health Audit page on "Overview": K1's head and a placeholder card, for now;
+ *   /explorer/health-audit             the Health Audit page on "Overview": K1's head and the audit's checks;
  *                                      /node-status, /json-schemas and /node-reduction open its other sub-tabs; any
  *                                      other path under it opens "Overview", with replace and the query kept
  *   /explorer/concept/{key}            one concept on "Overview"; /elements, /sets, /properties, /core and

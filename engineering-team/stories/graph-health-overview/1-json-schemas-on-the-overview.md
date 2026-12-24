@@ -73,7 +73,7 @@ Read only, through the sub-tab's own read. Each handle takes the instance's assi
 Each has a pick, which stands unless the owner says otherwise.
 
 1. **Does the planned text for the four other checks go?** It explains what each will check, and the rows say only "Not built yet". *Pick: yes, on the whole graph. The text stays in the words file and on a tapestry's Overview, and each check gets its own words when it is built.*
-2. **The Overview takes as long to read as the sub-tab, and reads it all again when the sub-tab opens.** About 2 seconds over 94 concepts, measured from outside the instance. *Pick: accept that, so neither shows an old result.*
+2. **The Overview takes as long to read as the sub-tab, and reads it all again when the sub-tab opens.** About 2 seconds over 94 concepts, measured from outside the instance. *(Measured in the browser on 2026-12-24: 4.0 s on a first visit, 2.1 s on a reload.)* *Pick: accept that, so neither shows an old result.*
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-health-overview/0001-the-overview-counts-with-the-sub-tabs-own-module.md`

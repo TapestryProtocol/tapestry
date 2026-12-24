@@ -37,12 +37,15 @@ function Result({ row }) {
   );
 }
 
-function Reading({ read }) {
-  if (read.state === FAILED) return <FailurePanel title={fill(WORDS.X43, { name: SUBJECT })} onTryAgain={read.retry} />;
+/** The built check's row in its three states. Its status region stands in each, so a screen reader hears a retry. */
+function JsonSchemas({ read, row }) {
+  const reading = read.state !== IN && read.state !== FAILED;
   return (
     <>
-      <Status caption={fill(WORDS.X85[3], { name: SUBJECT })} />
-      <Bars />
+      <Status caption={reading ? fill(WORDS.X85[3], { name: SUBJECT }) : null} />
+      {reading && <Bars />}
+      {read.state === FAILED && <FailurePanel title={fill(WORDS.X43, { name: SUBJECT })} onTryAgain={read.retry} />}
+      {read.state === IN && <Result row={row} />}
     </>
   );
 }
@@ -60,7 +63,7 @@ export default function HealthAuditOverview({ onReadStatus }) {
             {row.mark && <Mark mark={row.mark} />}
             <h3 className="body-small explorer-reduction-label">{row.label}</h3>
             <div className={row.mark ? 'explorer-reduction-under explorer-health-entry' : 'explorer-health-entry'}>
-              {row.id === 'jsonSchemas' && !isIn ? <Reading read={read} /> : <Result row={row} />}
+              {row.id === 'jsonSchemas' ? <JsonSchemas read={read} row={row} /> : <Result row={row} />}
             </div>
           </li>
         ))}

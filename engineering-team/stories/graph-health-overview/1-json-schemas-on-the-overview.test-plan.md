@@ -12,10 +12,10 @@ Two new suites: the words, the mark and the rows (OL, `test/graph-health-overvie
 |---|---|---|
 | AC1, five rows | OL2 | OU2, PP1a |
 | AC2, the rows not built | OL2 | OU2 |
-| AC3, the result, with ADR Decision 2's mark | OL1, OL3, OL4, OL7 | OU3, OU4 |
+| AC3, the result, with ADR Decision 2's mark | OL1, OL3, OL4, OL7, and CJ11 beside `check-concept` | OU3, OU4 |
 | AC4, the problems and their links | OL1, OL5 | OU3, OU4 |
 | AC5, the same numbers | OL6 (every pair of eight kinds) | OU1, OU5 (both tabs drawn over one graph) |
-| AC6, reading and failing | OL7 | OU6, OU7, PP1c |
+| AC6, reading and failing | OL7 | OU6, OU7, OU10, PP1c |
 | AC7, the stats | OL1 | OU8, PP1a |
 | AC8, what stays | OL8 | OU9, PP1c (a tapestry's Overview) |
 
@@ -65,3 +65,5 @@ tapestry-explorer-picture: 9 passed, 2 failed    red: PP1a PP1c
 **What else the build turned red:** 108 suites were run over it, every Explorer suite among them. One failed, `tapestry-explorer-lib` W2, until the words file has HA37 to HA39: the Implementer's, with the code. The full `npm test` was not run.
 
 **Green, 2026-12-24,** on `86d3cfd5`, the build: `npm test` PASS, 14629 passed, 0 failed, 665 skipped, 809 of 809 suites (gate record `20261224T185603Z-28723-ece6`).
+
+**Added at the review, 2026-12-24:** OU10, the row's status region stands in every state (red before the fix), and CJ11, in `test/operations/graph/check-json-schemas.test.js`, the Overview's mark beside a concept's own result (ADR Amendment 1; it passed at once, as it states what the code already does).
