@@ -108,7 +108,7 @@ module.exports = {
       },
     },
   },
-  refusals: [X.BAD_NAME, X.BAD_FIELDS, X.NOT_INSTALLED, F.UNKNOWN_CONCEPT, X.MADE_ELSEWHERE_REFUSAL, X.RESERVED_KEY, X.NO_SUPERSET, X.UNKNOWN_SET, X.NOT_A_SET, X.NOT_IN_CLASS_THREAD, X.NO_FREE_ADDRESS],
+  refusals: [X.BAD_NAME, X.BAD_FIELDS, X.NOT_INSTALLED, F.UNKNOWN_CONCEPT, X.MADE_ELSEWHERE_REFUSAL, X.RETIRED_CONCEPT, X.RESERVED_KEY, X.NO_SUPERSET, X.UNKNOWN_SET, X.NOT_A_SET, X.NOT_IN_CLASS_THREAD, X.NO_FREE_ADDRESS],
   // The rules' refusals are listed through the guards, but their items are empty: the JSON they judge is built from the
   // graph, inside the write, so apply runs each on it after the lock (ADR 0020 Decision 12, Option A; ADR 0019
   // Decision 8 for enumerated-value-allowed).
@@ -179,6 +179,9 @@ module.exports = {
         changes: [],
       };
     }
+
+    // 5a. A retired concept takes nothing new; one already in it answered above (ADR fibercode-v2/0013).
+    if (concept.retired) throw refusal(X.RETIRED_CONCEPT.code, X.say.retiredConcept(concept), { input: 'concept' });
 
     // 6. The address (Decision 5).
     const free = await X.freeAddress(read, { name, header: concept.uuid, ta });

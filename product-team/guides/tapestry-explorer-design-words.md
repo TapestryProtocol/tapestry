@@ -632,6 +632,8 @@ Every rule of section 2 holds. Three more hold here:
 | CH501 | a chosen element of a list field, but the first: the visible text; then the accessible name | "Move up" · "Move {name} up in {field}" | {name}: the element. {field}: the field's name |
 | CH502 | a chosen element of a list field: the visible text; then the accessible name | "Remove" · "Remove {name} from {field}" | as CH501 |
 | CH503 | the caption under a list field's name in the edit of a word's fields | "elements of {concept}, in order" | as CH31 |
+| CH504 | under the name of a concept that a newer version of its weft retired | "{weft} retired this concept. What is in it stays, and nothing new goes in it." | {weft}: the weft and the version that retired it, such as dogs 2 |
+| CH505 | beside a retired concept's name in the table of concepts | "retired" | |
 
 **Saving and saved**
 

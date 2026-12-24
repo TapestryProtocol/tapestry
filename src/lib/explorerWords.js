@@ -924,6 +924,9 @@ const WORDS = {
   CH501: ["Move up", "Move {name} up in {field}"],
   CH502: ["Remove", "Remove {name} from {field}"],
   CH503: "elements of {concept}, in order",
+  // A concept a newer version of its weft retired (ADR fibercode-v2/0013): on its page, and beside its name in the table.
+  CH504: "{weft} retired this concept. What is in it stays, and nothing new goes in it.",
+  CH505: "retired",
 };
 
 // X33's second string: the button under RS8 that shows the check's own words.

@@ -72,6 +72,7 @@ const FIELDS_INPUT = {
 const BAD_NAME = Object.freeze({ code: 'bad-name', status: 400, when: 'A name that is empty once trimmed, has no slug, has a control character, a text-direction control or an invisible character that draws nothing where it is, or is longer than 200 characters, as create-concept refuses a name; the refusal names the character when one is the problem' });
 const BAD_FIELDS = Object.freeze({ code: 'bad-fields', status: 400, when: `Fields that aren't a JSON object or its text, that give a name or a slug other than the ones the name gives, or that would make the element's JSON longer than ${count(MAX_JSON)} characters` });
 const MADE_ELSEWHERE_REFUSAL = Object.freeze({ code: 'made-elsewhere', status: 409, when: 'A concept whose elements another operation makes, with wiring an element made here would lack: the concept-header concept and the seven core-node concepts (graph create-concept), set (graph create-set), property (graph add-property) and graph rule (the rulebook, through firmware); the refusal names the operation to use' });
+const RETIRED_CONCEPT = Object.freeze({ code: 'retired-concept', status: 409, when: 'A concept that a newer version of its weft retired: it stays with what is in it, and takes nothing new (ADR fibercode-v2/0013)' });
 const NO_SUPERSET = Object.freeze({ code: 'no-superset', status: 409, when: 'A concept with no superset, so no class thread to put the element in (BIBLE §10, rule 1)' });
 const NOT_INSTALLED = Object.freeze({ code: 'not-installed', status: 409, when: 'The instance has no assistant key, the would-be author of every node a write makes' });
 const UNKNOWN_SET = Object.freeze({ code: 'unknown-node', status: 404, when: 'A set that names no node of the graph (a change entry is not one)' });
@@ -168,13 +169,14 @@ function madeElsewhere(uuid) {
 
 /**
  * Why add-to-concept and create-element refuse a concept as the concept, in theConcept's order → 'reserved-key',
- * 'no-superset', 'made-elsewhere' or null (ADR tapestry-explorer-change/0019 Decision 3): the key the concept files its
+ * 'no-superset', 'made-elsewhere', 'retired-concept' or null (ADR tapestry-explorer-change/0019 Decision 3): the key the concept files its
  * elements' section under, its header's address, and whether it has a superset. list-concepts' `takes` is its null.
  */
-function addRefusalOf({ oKey, uuid, hasSuperset }) {
+function addRefusalOf({ oKey, uuid, hasSuperset, retired = null }) {
   if (RESERVED_KEYS.includes(oKey)) return 'reserved-key';
   if (!hasSuperset) return 'no-superset';
   if (madeElsewhere(uuid)) return 'made-elsewhere';
+  if (typeof retired === 'string') return RETIRED_CONCEPT.code;
   return null;
 }
 
@@ -200,6 +202,9 @@ const say = {
       ? "an element's word block, which names it, is filed under word, so this concept's section would replace it. Every element is already a word through that block, which the write that makes the element gives it"
       : "the derive step writes its own graphContext into each element's cached JSON, so this concept's section would be replaced there";
     return `${conceptLabel(concept)}'s key is ${key}, a key an element's JSON keeps for itself: ${why}. No element of it can be made here (ADR graph-operations-first-slice/0020 Amendment 1). Nothing changed.`;
+  },
+  retiredConcept(concept) {
+    return `${concept.retired} retired ${conceptLabel(concept)}. What is in it stays, and nothing new goes in. Nothing changed. Choose another concept.`;
   },
   noSuperset(concept) {
     return `${conceptLabel(concept)} has no superset, so there is no class thread to put an element in (BIBLE §10, rule 1). Nothing changed.`;
@@ -564,7 +569,7 @@ const CONCEPTS = Object.freeze({
 
 module.exports = {
   MAX_JSON, MAX_NONCE, FIELDS_INPUT, MADE_ELSEWHERE, RESERVED_KEYS, ELEMENT, PROBLEM,
-  BAD_NAME, BAD_FIELDS, MADE_ELSEWHERE_REFUSAL, NO_SUPERSET, NOT_INSTALLED, UNKNOWN_SET, NOT_A_SET, NOT_IN_CLASS_THREAD, NO_FREE_ADDRESS, RESERVED_KEY,
+  BAD_NAME, BAD_FIELDS, MADE_ELSEWHERE_REFUSAL, RETIRED_CONCEPT, NO_SUPERSET, NOT_INSTALLED, UNKNOWN_SET, NOT_A_SET, NOT_IN_CLASS_THREAD, NO_FREE_ADDRESS, RESERVED_KEY,
   say, conceptLabel, cleanName, parseFields, madeElsewhere, addRefusalOf, conceptsReaching, whereTo, findRepeat, plainAddress, differsOf, freeAddress,
   elementJson, elementTags, describeElement, link,
   CHANGED_ELSEWHERE, CHANGED_BY_LABEL, CONCEPTS, changedElsewhere, firmwareElementOf, repeatsOf, mergeSection, renamedJson,

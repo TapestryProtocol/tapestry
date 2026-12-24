@@ -65,12 +65,14 @@ const plainText = (list) => list.map((p) => p.text).join('');
 export default function ElementsTable() {
   const { concept, onReadStatus, role } = useOutletContext();
   const canWrite = canChange('owner-and-admins', role);
+  // A retired concept takes nothing new (ADR fibercode-v2/0013).
+  const canMake = canWrite && !concept.retired;
   const location = useLocation();
   // A relationship's form sends a reader here to declare a type with { open: 'new-element' } in the location's state,
   // and the form of a new element opens at once for a reader who may write (story tapestry-explorer-change #8; ADR
   // tapestry-explorer-change/0008 Decision 4). It opens once: the state is then taken off the history entry in place, so
   // Back to this entry or a reload does not open the form again (review 1, NB7).
-  const [formOpen, setFormOpen] = useState(() => canWrite && !!location.state && location.state.open === 'new-element');
+  const [formOpen, setFormOpen] = useState(() => canMake && !!location.state && location.state.open === 'new-element');
   const navigate = useNavigate();
   useEffect(() => {
     if (!location.state || location.state.open !== 'new-element') return;
@@ -89,7 +91,7 @@ export default function ElementsTable() {
     headFocused.current = true;
     head.current.focus();
   }, [focusHead]);
-  const focusNew = canWrite && !!location.state && location.state.focus === 'new-element';
+  const focusNew = canMake && !!location.state && location.state.focus === 'new-element';
   const newFocusedFor = useRef(null);
   useEffect(() => {
     if (!focusNew || newFocusedFor.current === location.key || !newControl.current) return;
@@ -231,7 +233,7 @@ export default function ElementsTable() {
   } else if (read.state !== IN) {
     body = <Skeleton />;
   } else if (!rows.length) {
-    body = <NothingToShow title={WORDS.X107} body={<Parts of={parts(canWrite ? WORDS.CH63 : WORDS.X108, { concept: name })} />} />;
+    body = <NothingToShow title={WORDS.X107} body={<Parts of={parts(canMake ? WORDS.CH63 : WORDS.X108, { concept: name })} />} />;
   } else {
     body = (
       <ExplorerTable
@@ -266,7 +268,7 @@ export default function ElementsTable() {
     <Card className="explorer-table-card">
       <div ref={head} tabIndex={-1} className="explorer-change-head">
         <p className="explorer-table-head body-small"><Parts of={parts(none ? WORDS.X110 : WORDS.CP3, { concept: name })} /></p>
-        {canWrite && !formOpen ? (
+        {canMake && !formOpen ? (
           <button ref={newControl} type="button" className="explorer-text-control body-small" onClick={() => setFormOpen(true)}>{WORDS.CH1}</button>
         ) : null}
       </div>

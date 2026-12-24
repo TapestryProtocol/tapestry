@@ -120,6 +120,7 @@ module.exports = {
         author: { type: 'string', nullable: true, description: "Its header's author, a hex pubkey; null when it records none" },
         own: { type: 'boolean', description: "Whether it is the instance's own: its header's author is the instance's assistant or its owner, or it records none" },
         firmware: { type: 'boolean', description: 'Whether it is a firmware concept, which a firmware reinstall rebuilds from its definition' },
+        retired: { type: 'string', description: 'Only on a concept a newer version of its weft retired: the weft and version, such as dogs 2. What is in it stays, and it takes nothing new' },
         pov: R.POV,
         schema: {
           type: 'object',
@@ -298,6 +299,7 @@ async function describe(read, key, pov, D) {
   // A firmware concept's property writes open with the owner's firmware safety switch off (ADR
   // firmware-safety-switch/0002 § 4); its firmware fact below stays as it is.
   const writable = author !== null && pov.own.includes(author) && !(K.isFirmware(h.uuid) && require('./_firmwareSafety').firmwareLocked());
+  const conceptRow = await require('./_fields').conceptOf(read, key);
   const schema = await schemaPart(read, key, label, h.oKey, report, D, writable);
   const tree = await propertiesPart(read, key, label, h.oKey, schema, marks, report, D, writable);
 
@@ -321,6 +323,7 @@ async function describe(read, key, pov, D) {
     author,
     own: author === null || pov.own.includes(author),
     firmware: K.isFirmware(h.uuid),
+    ...(conceptRow && conceptRow.retired ? { retired: conceptRow.retired } : {}),
     pov: { name: pov.name, observer: pov.observer, cutoff: pov.cutoff, scored: pov.scored },
     schema: { node: schema.node, document: schema.document, problem: schema.problem },
     properties: tree.properties,

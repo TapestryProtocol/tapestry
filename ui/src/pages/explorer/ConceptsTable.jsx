@@ -242,7 +242,8 @@ export default function ConceptsTable({ onReadStatus, onGraphFailure, role }) {
     }));
     const nameCell = (row) => {
       const name = nameOf(row) || <span className="caption">{WORDS.X84}</span>;
-      return <Link {...link({ concept: row.tapestryKey }, { table: 'concepts', name: nameOf(row) })} onClick={openConceptList} className="explorer-link">{name}</Link>;
+      const to = <Link {...link({ concept: row.tapestryKey }, { table: 'concepts', name: nameOf(row) })} onClick={openConceptList} className="explorer-link">{name}</Link>;
+      return typeof row.retired === 'string' ? <>{to} <span className="caption">{WORDS.CH505}</span></> : to;
     };
     return [
       { key: 'name', term: WORDS.X86[0], width: '30%', cell: nameCell },

@@ -101,7 +101,7 @@ module.exports = {
       },
     },
   },
-  refusals: [X.BAD_NAME, X.BAD_FIELDS, M.NOT_INSTALLED_ADD, M.UNKNOWN_NODE, M.TAG_NODE, M.MADE_ELSEWHERE_ADD, F.UNKNOWN_CONCEPT, X.RESERVED_KEY, M.NO_SUPERSET_ADD, X.NOT_A_SET, X.NOT_IN_CLASS_THREAD, M.UNREADABLE_JSON, M.NAME_IN_USE],
+  refusals: [X.BAD_NAME, X.BAD_FIELDS, M.NOT_INSTALLED_ADD, M.UNKNOWN_NODE, M.TAG_NODE, M.MADE_ELSEWHERE_ADD, F.UNKNOWN_CONCEPT, X.RETIRED_CONCEPT, X.RESERVED_KEY, M.NO_SUPERSET_ADD, X.NOT_A_SET, X.NOT_IN_CLASS_THREAD, M.UNREADABLE_JSON, M.NAME_IN_USE],
   // The rules' refusals are listed through the guards, but their items are empty: the JSON they judge is built from the
   // graph, inside the write, so apply runs each on it after the locks (ADR 0022 Decision 1, as ADR 0020 Option A; ADR
   // 0019 Decision 8 for enumerated-value-allowed).
@@ -173,6 +173,9 @@ module.exports = {
         changes: [],
       };
     }
+
+    // 6a. A retired concept takes no node that isn't in it; one that is still goes in its sets (ADR fibercode-v2/0013).
+    if (!inConcept && concept.retired) throw refusal(X.RETIRED_CONCEPT.code, X.say.retiredConcept(concept), { input: 'concept' });
 
     // 7. name-in-use (Decision 8, step 6; Amendment 1, item 5): for a node whose author is one of the instance's own
     // keys, firmware's own elements included, which sit at the assistant's addresses. A node already in the concept has

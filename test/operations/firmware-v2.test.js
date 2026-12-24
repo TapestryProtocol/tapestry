@@ -66,6 +66,7 @@
  *   FV56 a thing made here has its name and slug for each concept above its own, and can be renamed while one lacks more
  *   FV57 a newer version's field of the same name as one made here leaves that one, and its values, as they are
  *   FV58 a person's values under a retired field move too when local was exported before, or was loaded from its file
+ *   FV59 a retired concept stays with what is in it, says it is retired, and takes nothing new
  *   FV21 only the owner loads; an admin sees the list; on firmware v1 both say so
  */
 
@@ -795,6 +796,29 @@ test("FV58 a person's values move also when local was exported before, or came f
   const fresh = v2(seeded().state, [load('dogs', dogs(FIELDS, ...SAYS)), load('mine', text + textFile.text), ...after]);
   F.data(fresh, 'mine');
   moved(fresh, 'loaded from the file');
+});
+
+test('FV59 a retired concept stays with what is in it, says so, and takes nothing new', () => {
+  const two = `${DOGS.replace('weft dogs 1', 'weft dogs 2')}r 100003\nr 100004\nr 100005\n`;
+  const of = encodeURIComponent('dogs#100003');
+  const a = v2(kennel().state, [
+    at('poodle', 'POST', 'graph/create-element', { concept: 'dogs#100003', name: 'poodle' }), load('two', two), wire,
+    at('new', 'POST', 'graph/create-element', { concept: 'dogs#100003', name: 'pug' }),
+    at('again', 'POST', 'graph/create-element', { concept: 'dogs#100003', name: 'poodle' }),
+    at('add', 'POST', 'graph/add-to-concept', { concept: 'dogs#100003', node: 'dogs#100007' }),
+    at('rename', 'POST', 'graph/update-node', { node: 'local#10000000', name: 'toy poodle' }),
+    at('dog', 'POST', 'graph/create-element', { concept: 'dogs#100000', name: 'Lassie' }),
+    at('list', 'GET', `graph/list-concepts?concept=${of}&takes=true`), at('other', 'GET', 'graph/list-concepts?concept=dogs%23100000&takes=true'),
+    at('described', 'GET', `graph/describe-concept?concept=${of}`), at('in', 'GET', `graph/list-elements?concept=${of}`),
+  ]);
+  assert(F.data(a, 'two').retired.length === 3 && F.data(a, 'wire').tight, show(F.data(a, 'two')));
+  for (const id of ['new', 'add']) assert(/^dogs 2 retired "dog breed"/.test(F.refused(a, id, 409, 'retired-concept').error), id);
+  assert(F.data(a, 'again').outcome === 'already-exists' && F.data(a, 'rename').outcome === 'updated' && F.data(a, 'dog').outcome === 'created', 'what is in it answers and changes, and other concepts take new things');
+  const [row] = F.data(a, 'list').concepts;
+  const [dog] = F.data(a, 'other').concepts;
+  assert(row.retired === 'dogs 2' && row.takes === false && !('retired' in dog) && dog.takes === true, show([row, dog]));
+  assert(F.data(a, 'described').retired === 'dogs 2', 'describe-concept says so too');
+  assert(show(F.data(a, 'in').elements.map((e) => e.name).sort()) === show(['beagle', 'chihuahua', 'toy poodle']), show(F.data(a, 'in').elements));
 });
 
 test("FV54 a weft that puts another's node in its concept gives it that concept's section", () => {

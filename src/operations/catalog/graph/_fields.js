@@ -182,7 +182,7 @@ async function conceptOf(read, key) {
      OPTIONAL MATCH (h)-[:HAS_TAG]->(ht:NostrEventTag {type: 'json'})
      OPTIONAL MATCH (h)<-[:${T.SCHEMA}]-(js:JSONSchema)
      OPTIONAL MATCH (js)-[:HAS_TAG]->(jt:NostrEventTag {type: 'json'})
-     RETURN h.uuid AS uuid, h.name AS name, ht.value AS headerJson, jt.value AS schemaJson`,
+     RETURN h.uuid AS uuid, h.name AS name, h.retired AS retired, ht.value AS headerJson, jt.value AS schemaJson`,
     { key },
   );
   if (!rows.length) return null;
@@ -196,7 +196,8 @@ async function conceptOf(read, key) {
   const section = oKey && isObject(top[oKey]) ? top[oKey] : null;
   const fields = section && isObject(section.properties) ? { ...section.properties } : {};
   const topKeys = Object.keys(top);
-  return { key, uuid: rows[0].uuid || null, name: rows[0].name || null, oKey, fields, wrapped: !!oKey && topKeys.length === 1 && topKeys[0] === oKey };
+  const retired = typeof rows[0].retired === 'string' ? rows[0].retired : null; // the weft and version that retired it
+  return { key, uuid: rows[0].uuid || null, name: rows[0].name || null, ...(retired ? { retired } : {}), oKey, fields, wrapped: !!oKey && topKeys.length === 1 && topKeys[0] === oKey };
 }
 
 /**
