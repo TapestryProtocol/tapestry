@@ -78,11 +78,11 @@ function behindIn(state, store, key) {
   return differs.length ? `${W.nameOf(state, key)}'s entry differs from its json tag in ${differs.join(', ')}` : null;
 }
 const allBehind = (state, store, d) => nodesOf(state, d).map((k) => behindIn(state, store, k)).filter(Boolean);
-/** The strings in `x` that hold the word `old`, a slug, a key, an address or a label aside. */
+/** The strings in `x` that hold the word `old`, what a rename keeps aside: slugs, keys (a required list holds one), addresses and labels. */
 function holding(x, old, at = '') {
   if (typeof x === 'string') return new RegExp(`\\b${old}s?\\b`, 'i').test(x) ? [`${at}: ${x}`] : [];
   if (!x || typeof x !== 'object') return [];
-  return Object.entries(x).filter(([k]) => !/^(key|slug|uuid|oKeys|oSlugs|oLabels|coreMemberOf|cypher)$/.test(k)).flatMap(([k, v]) => holding(v, old, `${at}.${k}`));
+  return Object.entries(x).filter(([k]) => !/^(key|slug|uuid|oKeys|oSlugs|oLabels|required|constituents|coreMemberOf|cypher)$/.test(k)).flatMap(([k, v]) => holding(v, old, `${at}.${k}`));
 }
 const inLine = (id, x) => assert(x.treeInLine === true && show(x.problems) === show([]), `${id} (${ADR} Decision 1): the property tree is in line, and nothing is wrong; got ${show(x.treeInLine)} ${show(x.problems)}`);
 const ofKind = (d, kind) => ((d.change && d.change.changes) || []).filter((c) => c.change === kind);

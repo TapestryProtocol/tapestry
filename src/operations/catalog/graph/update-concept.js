@@ -21,6 +21,12 @@
  * A new slug for one of the concepts firmware's code looks up by name, with firmware safety off, is refused
  * load-bearing, naming its case, `loadBearing: 'concept-slug'` (story firmware-safety-switch #4, ADR
  * firmware-safety-switch/0004, Implementation notes "Server").
+ *
+ * A rename changes the concept's property tree by the same rule as its core nodes: what it changed in the JSON schema
+ * changes on the property node at that place, where the node still holds the old value (_properties.js's renamedTree).
+ * After the commit, each node changed has its JSON in the Tapestry LMDB built again; a call that changes nothing builds
+ * it for every core node and property node, so a repeat retries one that failed (story graph-operations-first-slice
+ * #133, ADR graph-operations-first-slice/0133).
  */
 
 const { CHANGE_ENTRY } = require('../../changes');
@@ -30,9 +36,31 @@ const K = require('./_concepts');
 const E = require('./_eventless');
 const S = require('./_sets');
 const FS = require('./_firmwareSafety');
+const P = require('./_properties');
 
 const SLUG_PATTERN = '^[a-z0-9]+(-[a-z0-9]+)*$';
 const FIELDS = Object.freeze(['name', 'plural', 'slug', 'description']);
+/** The nodes still behind, in the property writes' shape, with what a repeat of this call does. */
+const CACHE_NOT_REBUILT = Object.freeze({
+  ...P.CACHE_NOT_REBUILT,
+  description: "Each node this call refreshes whose JSON in the Tapestry LMDB could not be brought in line with the graph after the commit; empty when all were. The same call again, or any call that gives the concept a value it holds, tries its core nodes and its property nodes again",
+});
+/** The order the work after the commit takes a concept's nodes in: its property nodes go where `null` stands, its two sets last. */
+const REFRESH_ORDER = Object.freeze(['conceptHeader', 'jsonSchema', 'primaryProperty', null, 'propertyTreeGraph', 'conceptGraph', 'coreNodesGraph', 'properties', 'superset']);
+/** The answer's cacheOutOfDate and cacheNotRebuilt before the work after the commit: the nodes of `roles`, and `properties` ({ key, name }). */
+function toRefresh(facts, roles, properties) {
+  const list = REFRESH_ORDER.flatMap((role) => {
+    if (role === null) return properties;
+    const n = roles.includes(role) ? facts.nodes[role] : null;
+    return n ? [{ key: n.key, name: n.name }] : [];
+  });
+  return { cacheOutOfDate: list.length > 0, cacheNotRebuilt: P.notYetRebuilt(list) };
+}
+/** The concept's section of its JSON schema, from the schema node's JSON; null when it holds none. */
+const sectionOf = (json, oKey) => {
+  const doc = json && json.jsonSchema;
+  return doc && P.isObject(doc.properties) && P.isObject(doc.properties[oKey]) ? doc.properties[oKey] : null;
+};
 
 module.exports = {
   group: 'graph',
@@ -43,6 +71,7 @@ module.exports = {
   description: [
     "Changes the concept whose header's tapestryKey is `concept`: its `name` and `plural` (trimmed, each run of white space one space), its `slug` (kebab-case), and its `description` (an empty one removes it). Give any of them; one already held changes nothing.",
     "A rename changes the names, and the titles and core-node names made from them, wherever each still holds the value the old names made: one edited by hand stays. The concept's slugs, key, labels, address and tapestryKeys never change, so its elements, its schema and its field marks go on working. A header whose JSON holds no key has its singular name's key, and its slug too when it has no slug tag, so a rename moves them; such a rename is refused (`key-in-use`) when another of this instance's concepts holds the key the new name gives, and that refusal carries `holder`: the tapestryKey of the concept that holds the key, its singular name and its key. The answer gives the key and slug the concept holds after the write. A slug is checked for its shape, and one the firmware names one of its concepts by is refused (`firmware-slug`); a concept that already holds such a slug keeps it. Another of this instance's concepts may hold the same slug: `graph resolve` then lists both, and a read that takes one ref, such as graph describe-concept, refuses the slug as `ambiguous-ref` and takes either concept by its tapestryKey. create-concept doesn't find a concept by its slug.",
+    "A rename changes the concept's property nodes by the same rule: a description the old name made, such as `The name of the lamp`, follows wherever the node still holds it, and one written by hand stays, so the property tree stays in line with the JSON schema. Another author's property node stays as it is. After the commit, the JSON the Tapestry LMDB holds for each node this call changed is built again from the graph; `cacheNotRebuilt` names each one still behind, and why. A call that gives only values the concept holds changes nothing and builds it again for all the concept's core nodes and property nodes.",
     "Only this instance's own concepts change: its header's author is the instance's assistant, with or without a letter. A firmware concept, another author's, and a new singular name for a concept the server finds by its name, or onto such a name, are refused. For a concept with a letter, the graph then differs from it: `letterOutOfDate` says so, and export nostr is what sends a new one. Nothing is signed.",
   ].join('\n\n'),
   inputs: {
@@ -54,15 +83,17 @@ module.exports = {
     acceptBreaking: FS.ACCEPT_BREAKING,
   },
   result: {
-    description: 'The concept as it now is, the fields this call changed (`changed`), whether its letter no longer matches it, and the change entry this call recorded (null when it changed nothing)',
+    description: 'The concept as it now is, the fields this call changed (`changed`), whether its letter no longer matches it, whether the Tapestry LMDB does, and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
-      required: ['outcome', 'concept', 'changed', 'letterOutOfDate', 'change'],
+      required: ['outcome', 'concept', 'changed', 'letterOutOfDate', 'cacheOutOfDate', 'cacheNotRebuilt', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['updated', 'unchanged'], description: 'updated, or unchanged when it held every value given' },
         concept: K.CONCEPT,
         changed: { type: 'array', items: { type: 'string', enum: FIELDS }, description: 'The fields this call changed' },
         letterOutOfDate: { type: 'boolean', description: 'Whether this call changed a node that has a letter, which now differs from it until export nostr sends a new one' },
+        cacheOutOfDate: P.CACHE,
+        cacheNotRebuilt: CACHE_NOT_REBUILT,
         change: CHANGE_ENTRY,
       },
     },
@@ -70,6 +101,12 @@ module.exports = {
   refusals: [K.NOTHING_TO_CHANGE, K.BAD_NAME, K.BAD_DESCRIPTION, K.UNKNOWN_CONCEPT, K.NOT_OWN_CONCEPT, K.FIRMWARE_CONCEPT, FS.LOAD_BEARING, K.FIRMWARE_SLUG, K.NAME_KEYED, K.RENAME_KEY_IN_USE, K.NOT_INSTALLED],
   guards: [],
   repeatKey: ['concept', 'name', 'plural', 'slug', 'description'],
+
+  // After the commit: the Tapestry LMDB brought in line for each node this call changed, or, when it changed nothing, for
+  // all the concept's core nodes and property nodes (ADR graph-operations-first-slice/0133 Decisions 5 and 6).
+  async afterCommit(data) {
+    return require('./_refresh').refreshedList(data);
+  },
 
   async apply(inputs, ctx) {
     const { tx } = ctx;
@@ -137,8 +174,13 @@ module.exports = {
     if (newNames.plural !== oldNames.plural) changed.push('plural');
     if (newSlug !== h.slug) changed.push('slug');
     if (newDescription !== oldDescription) changed.push('description');
+    const renames = changed.includes('name') || changed.includes('plural');
+    // The property tree, read only for a rename and for a call that changes nothing, which refreshes all its nodes.
+    const primary = facts.nodes.primaryProperty;
+    const tree = primary && h.oKey && (renames || !changed.length) ? await P.treeOf(read, { pp: primary.key, oKey: h.oKey }) : null;
     if (!changed.length) {
-      return { data: { outcome: 'unchanged', concept: K.answerOf(h, facts.roles), changed: [], letterOutOfDate: false }, changes: [] };
+      const properties = tree ? [...tree.recs.values()].filter((r) => r.ref !== tree.root).map((r) => ({ key: r.key, name: r.field })) : [];
+      return { data: { outcome: 'unchanged', concept: K.answerOf(h, facts.roles), changed: [], letterOutOfDate: false, ...toRefresh(facts, K.ROLES, properties) }, changes: [] };
     }
     let json = facts.nodes.conceptHeader.json || {};
 
@@ -147,12 +189,24 @@ module.exports = {
     const tagProps = [];
     const jsonByRole = {};
     let renamed = [];
-    if (changed.includes('name') || changed.includes('plural')) {
+    let properties = [];
+    if (renames) {
       const r = K.renameRows(facts, d, ta, oldNames, newNames);
       props.push(...r.props);
       tagProps.push(...r.tags);
       Object.assign(jsonByRole, r.json);
       renamed = r.renamed;
+      // What the rename changed in the JSON schema changes on the property tree too (ADR 0133 Decisions 1 to 3).
+      const [was, now] = [sectionOf(facts.nodes.jsonSchema && facts.nodes.jsonSchema.json, h.oKey), sectionOf(r.json.jsonSchema, h.oKey)];
+      if (tree && was && now) {
+        const t = P.renamedTree(tree, { was, now, rootJson: r.json.primaryProperty || primary.json });
+        tagProps.push(...t.tags);
+        properties = t.nodes;
+        if (t.rootJson) {
+          jsonByRole.primaryProperty = t.rootJson;
+          if (!renamed.includes('primaryProperty')) renamed = K.ROLES.filter((role) => role === 'primaryProperty' || renamed.includes(role));
+        }
+      }
     }
     json = jsonByRole.conceptHeader || json;
     const headerTags = facts.nodes.conceptHeader.tags;
@@ -187,19 +241,20 @@ module.exports = {
     for (const key of removed) await tx.run('MATCH (t:NostrEventTag:TapestryNode {tapestryKey: $key}) DETACH DELETE t', { key });
 
     const touched = new Set([...renamed, ...(changed.some((f) => f === 'slug' || f === 'description') ? ['conceptHeader'] : [])]);
-    const letterOutOfDate = [...touched].some((role) => facts.nodes[role] && facts.nodes[role].hasLetter);
+    const letterOutOfDate = [...touched].some((role) => facts.nodes[role] && facts.nodes[role].hasLetter) || properties.some((p) => p.hasLetter);
     const changes = [];
     const was = { name: oldNames.singular, plural: oldNames.plural, slug: h.slug, description: oldDescription };
     const now = { name: newNames.singular, plural: newNames.plural, slug: newSlug, description: newDescription };
     for (const f of changed) changes.push({ change: 'concept-updated', concept: h.key, field: f, was: was[f] === undefined ? null : was[f], now: now[f] === undefined ? null : now[f] });
     const cores = renamed.filter((r) => r !== 'conceptHeader').map((r) => facts.nodes[r].key);
     if (cores.length) changes.push({ change: 'core-nodes-renamed', concept: h.key, nodes: cores, count: cores.length });
+    for (const p of properties) changes.push({ change: 'property-changed', concept: h.key, node: p.key, field: p.field, path: p.path, was: p.was, now: p.now });
     const description = newDescription || (json && json.conceptHeader && typeof json.conceptHeader.description === 'string' ? json.conceptHeader.description : null);
     // The key and slug as the header gives them after the write: for one whose JSON holds no oKeys or oSlugs, the new
     // name's (ADR 0103 Decision 6).
     const slugTagged = headerTags.some((x) => x.type === 'slug') || changed.includes('slug');
     const after = K.derivedOf(json, newNames.singular, slugTagged ? newSlug : null);
     const concept = K.answerOf({ ...h, names: { ...newNames }, slug: after.slug, oKey: after.oKey, description }, facts.roles);
-    return { data: { outcome: 'updated', concept, changed, letterOutOfDate }, changes };
+    return { data: { outcome: 'updated', concept, changed, letterOutOfDate, ...toRefresh(facts, [...touched], properties.map((p) => ({ key: p.key, name: p.name }))) }, changes };
   },
 };

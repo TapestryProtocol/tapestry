@@ -2,7 +2,7 @@
 /**
  * The work after a word's write: its stored Tapestry JSON brought in line with the graph (story tapestry-explorer-change
  * #20, ADR tapestry-explorer-change/0020 Decision 1 and owner decision 5). update-node, create-element and add-to-concept
- * declare afterCommit with it, and the six property operations and create-concept with refreshedList; the write path
+ * declare afterCommit with it, and the six property operations, create-concept and update-concept with refreshedList; the write path
  * (src/operations/write.js) runs it once the write has committed, and never on a refusal. refreshFromGraph
  * (src/lib/tapestry-derive.js, Decision 2) holds the guard that keeps an entry that may hold what the graph does not.
  *

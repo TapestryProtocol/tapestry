@@ -1157,6 +1157,57 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
   }
 }
 
+/**
+ * What a rename changes on a concept's property tree (story graph-operations-first-slice #133, ADR
+ * graph-operations-first-slice/0133 Decisions 1 to 3), in memory: `was` and `now` are the concept's section of its JSON
+ * schema before and after the rename. Where the two differ at a property's place, the same value changes on that
+ * property's node, in its piece, its view and its description tag, each only where it still holds the old one, so words
+ * written by hand stay. A node in the older shape has no piece, and gains none. Another author's node, and every node of
+ * a tangled tree, are left as they are. `rootJson` is the primary property's JSON as the rest of the rename leaves it.
+ * → { tags: [{ key, props }] to write; rootJson, the primary property's JSON when this changes it, else null;
+ *     nodes: the property nodes changed, each { key, name, field, path, was, now, hasLetter }, was and now as a
+ *     property-changed entry gives them }
+ */
+function renamedTree(tree, { was, now, rootJson }) {
+  const out = { tags: [], rootJson: null, nodes: [] };
+  if (tree.tangled.length) return out;
+  for (const rec of [tree.recs.get(tree.root), ...below(tree)]) {
+    const root = rec.ref === tree.root;
+    if (!root && !rec.own) continue;
+    const path = pathOf(tree, rec);
+    const [before, after] = [defAt(was, path), defAt(now, path)];
+    if (!isObject(before) || !isObject(after)) continue;
+    const json = copy(root ? rootJson : rec.json);
+    if (!isObject(json) || !isObject(json.property)) continue;
+    let edited = false;
+    // Only a definition's own texts differ: a rename touches no type, required list or key.
+    const put = (o, k, w, n) => {
+      if (!isObject(o) || typeof o[k] !== 'string' || o[k] !== w) return;
+      o[k] = n;
+      edited = true;
+    };
+    const texts = ['name', 'title', 'description'].filter((k) => typeof before[k] === 'string' && typeof after[k] === 'string' && before[k] !== after[k]);
+    for (const k of texts) {
+      put(json.property.schema, k, before[k], after[k]);
+      if (k !== 'name') put(json.property, k, before[k], after[k]);
+    }
+    if (root) {
+      if (edited) out.rootJson = json;
+      continue;
+    }
+    const tags = [];
+    const jsonTag = rec.tags.find((t) => t.type === 'json');
+    if (edited) tags.push({ key: jsonTag.key, props: { value: JSON.stringify(json) } });
+    const described = texts.includes('description') && rec.tags.find((t) => t.type === 'description' && t.value === before.description);
+    if (described) tags.push({ key: described.key, props: { value: after.description } });
+    if (!tags.length) continue;
+    out.tags.push(...tags);
+    const required = requiredIn(tree, rec);
+    out.nodes.push({ key: rec.key, name: nameOfNode(rec.node), field: rec.field, path, was: shapeOf({ schema: rec.piece, required }), now: shapeOf({ schema: json.property.schema, required }), hasLetter: rec.hasLetter });
+  }
+  return out;
+}
+
 /** Whether a property node's type or description tag differs from what its JSON says. */
 function tagsDiffer(rec, json) {
   const tt = rec.tags.find((t) => t.type === 'type');
@@ -1305,6 +1356,8 @@ module.exports = {
   requireInstalled, conceptOfProperty, conceptsOfProperty, load, commit, labelOfRec, conceptLabel,
   // graph create-concept makes a new concept's property tree with these (ADR graph-operations-first-slice/0132).
   planNewTree, makeProperty, madeProperty, notYetRebuilt,
+  // graph update-concept keeps the tree in line through a rename (ADR graph-operations-first-slice/0133).
+  renamedTree,
   // graph describe-concept reads a concept's tree as the writes do, and writes nothing (ADR graph-operations-first-slice/0065).
   PRIMARY_PROPERTIES, treeOf, typeOfRec,
 };
