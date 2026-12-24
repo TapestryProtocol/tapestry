@@ -771,7 +771,7 @@ A screen on the canvas is a still. It cannot show these things, so this guide gi
 - **Source:** hand-built from tokens. The design system's Tabs draws buttons, and its unselected labels measure 4.40:1 on a Light card.
 - **Screen:** [R3-Dog](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Dog)
 - **Visual:** A navigation landmark that holds one row of links. Each tab is 44 px high with `--space-4` at each side and the radius `--radius-lg`, in `body-small`. The current tab is `--text-body` and semibold, on `--surface-card` with a 1 px `--border-hairline` edge. Every other tab is `--text-link` with no ground. "Advanced" is the last link of the same row, and an empty spacer pushes it to the end of the row. At 1440 px the row is one line. At 760 px the seven tabs of a concept wrap to two lines, 8 px apart.
-- **Behavior:** A tab is a link, because it opens a page with an address of its own (B24). A tab changes no step of the trail (B13). The current tab tells assistive technology that it is the current page. The landmark's accessible name is "Tabs of {name}" (L4), as in "Tabs of dog". "Advanced" opens Advanced (B21). The tabs of each page are the strings X126, X172, X177, X178 and X198. The Health Audit tab, a placeholder, holds a second row inside its card: its sub-tabs, HA2.
+- **Behavior:** A tab is a link, because it opens a page with an address of its own (B24). A tab changes no step of the trail (B13). The current tab tells assistive technology that it is the current page. The landmark's accessible name is "Tabs of {name}" (L4), as in "Tabs of dog". "Advanced" opens Advanced (B21). The tabs of each page are the strings X126, X172, X177, X178 and X198. The Health Audit tab holds a second row inside its card: its sub-tabs, HA2. For the whole graph "JSON Schemas and Property Trees" is built, and the rest are placeholders.
 - **Empty / loading / error:** None.
 
 #### Notice line
@@ -907,7 +907,8 @@ The last three entries of this group are the state blocks: the reading state, th
   13. The scroll box holds the table and nothing else.
   14. The foot always shows the total. "Previous" and "Next" show when the table holds more than 25 rows. A table of more than 40 pages adds the box "Go to page" after "Next": the visible label "Go to page" (X76) beside an input 240 px wide on the muted ground. The box takes a whole number, and Enter opens that page. A number past the end opens the last page. Any other entry opens no page, and the table stays as it is. R3-Nodes and R3-NodesLabels draw the box. No screen draws it at work.
   15. The filter box shows when the table holds more than 10 rows.
-- **Behavior:** B4 gives the rules that every table shares. B5, B7, B8, B9, B27 and B31 give the columns of each table. The name is the link, and the row is no control. Every table opens sorted by name, A to Z. Typing in the filter box, pressing a choice or sorting returns the table to its first page. The heading row stays in view while the table scrolls. No screen shows that.
+  16. A table may put its filter box in a panel with more controls (the whole graph's "JSON Schemas and Property Trees", B31). A text button opens and closes it, and says beside it how many filters are on. The choice buttons then stand over the panel. Such a table may also offer 25, 50 or 100 rows a page.
+- **Behavior:** B4 gives the rules that every table shares. B5, B7, B8, B9, B27 and B31 give the columns of each table. The name is the link, and the row is no control. Every table opens sorted by name, A to Z, but one: the whole graph's "JSON Schemas and Property Trees" opens on its problems, then by name. Typing in the filter box, pressing a choice or sorting returns the table to its first page. The heading row stays in view while the table scrolls. No screen shows that.
 - **Empty / loading / error:**
   - **Reading, first read.** The head stays. The caption (X85) and five skeleton rows take the place of the filter row, the scroll box and the foot.
   - **Reading, with rows shown.** The rows stay. The total line reads X77. "Previous" and "Next" take the look of a control that a reader cannot use now.
@@ -1971,12 +1972,21 @@ From Phase 2 the Sets tab opens on the sets workspace, "Tree", and the Sets tabl
 
 The Pictures tab follows B22.
 
-**A concept's Health Audit** (2026-12-23; story `concept-health-audit` #1, words 5.23). The ninth tab, after "Graphical View". The owner settled its design on a mockup on 2026-12-22, for this tab alone: the whole graph's Health Audit is still to be designed.
+**A concept's Health Audit** (2026-12-23; story `concept-health-audit` #1, words 5.23). The ninth tab, after "Graphical View". The owner settled its design on a mockup on 2026-12-22, for this tab alone. Of the whole graph's Health Audit, one sub-tab is designed (below).
 
 - One card, in the look of "Node reduction". The answer comes first with its mark, the card's largest text (HA12), then how many checks aren't built (HA13).
 - Six rows follow (HA14): "Core nodes", "Orphans", "JSON Schema and property tree", then "Validation", "Uniqueness" and "Reduction", which read "Not built yet" (HA15), carry no mark and don't count in the answer.
 - A row that doesn't pass says what is wrong and links to where it is mended. When no page can mend it, the link goes to where it shows, and the row says so (HA21). Long lists fold under "Show details".
 - The tab has no button that changes the graph. "Check again" runs every check again. While the checks run, no answer and no mark shows. Nothing is kept.
+
+**The whole graph's "JSON Schemas and Property Trees"** (2026-12-23; story `graph-health-audit` #1, words 5.25). A sub-tab of the graph's own "Health Audit". The owner settled its design on a mockup on 2026-12-23. The other three sub-tabs, and a tapestry's, are still to be designed.
+
+- First how many JSON Schemas match (HA26), the largest text, then a button for each result with its count (HA27), then the concepts with no JSON Schema (HA28), which have no row.
+- One row for each JSON Schema. A concept with two has two rows side by side, each marked "More than one" beside its name, and both count as problems.
+- Results are pills in the look of the three marks, with their own words (HA30). "Match" gives its reason under the pill.
+- It opens with problems first, then by name. A panel, closed at first, holds the filters, the sort, the order and the rows a page (Table card, rule 16).
+- The concept's name opens that concept's own "Health Audit" tab, or its Overview when it has no superset.
+- No count and no row shows until every row is read, so no count is ever of part of the graph.
 
 **B33 · A concept with no JSON Schema, and a word that lacks a section.**
 

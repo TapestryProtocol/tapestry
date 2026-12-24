@@ -1,6 +1,6 @@
 # ADR 0001: One paged read judges every JSON Schema, by the concept tab's own judgment
 
-**Status:** Accepted (by the owner, 2026-12-23: "Design approved. Proceed.", with its new wording); Amendment 1 proposed (2026-12-24, to be ratified with the test plan)
+**Status:** Accepted (by the owner, 2026-12-23: "Design approved. Proceed.", with its new wording); Amendment 1 accepted (by the owner, 2026-12-24, with the test plan: "Approved. Proceed.")
 **Date:** 2026-12-23
 **Story:** `engineering-team/stories/graph-health-audit/1-json-schemas-and-property-trees.md`
 **Builds on:** ADR `concept-health-audit/0001` (the judgment, `_conceptHealth.js`), ADR `node-reduction-verdict/0001` (the tree rules, `_reduction.js`), ADR `tapestry-explorer-read/0002` (the Explorer's tables).
@@ -138,7 +138,7 @@ The other reasons are the ones the concept's tab gives (X276, X277, X291 to X294
 - The other sub-tabs, a tapestry's tab, repairs, and "Check again".
 - Keeping results between visits.
 
-## Amendment 1 (proposed 2026-12-24, to be ratified with the test plan)
+## Amendment 1 (accepted by the owner, 2026-12-24, with the test plan: "Approved. Proceed.")
 
 Small points the tests had to settle. Points 1 and 2 add words.
 
