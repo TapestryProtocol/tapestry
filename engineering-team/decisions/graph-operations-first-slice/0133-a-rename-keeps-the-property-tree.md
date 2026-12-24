@@ -59,3 +59,14 @@ What the rename changed in the JSON Schema, at a property's place, changes on th
 ## Out of scope
 
 As the story says.
+
+## Amendment 1: what the build and its review changed (2026-12-24)
+
+To be reported to the owner with the build.
+
+1. **A tag with no tapestryKey.** A property node whose `json` or description tag has none can't be written, and failed the whole rename. `renamedTree` now leaves such a node as it is (RN20). `lifecycle migrate` gives the tag its key.
+2. **A protected concept can refuse an admin's rename.** The change entry now names property nodes, and the protection check judges each node an entry names. So when a property node is also an element of a concept the owner protects, an admin's rename is refused `protected-concept`, where it wasn't before: the rename now changes that element. The owner's rename lands (RN22). AC4's "no new refusal" holds for the operation's own refusals, not for this one. The *property* concept itself, when protected, refuses nothing more than before: a rename already changed the primary property, which is its element.
+3. **The description tag** changes only together with its node's JSON, so the two go on agreeing (RN21).
+4. **A node in the older shape** has no schema to record, so its `property-changed` gives the description before and after beside `schema: null` (RN16).
+5. **The primary property** follows the rename whoever wrote it, as the other core nodes do today. Decision 3's exception is for property nodes alone.
+6. **A large concept.** The superset's entry lists every element, so refreshing it reads them all, after the commit and before the answer. A rename did not do that before. Not timed.

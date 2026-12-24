@@ -1162,11 +1162,13 @@ async function commit(tx, read, st, { target, frame, dryRun = false }) {
  * graph-operations-first-slice/0133 Decisions 1 to 3), in memory: `was` and `now` are the concept's section of its JSON
  * schema before and after the rename. Where the two differ at a property's place, the same value changes on that
  * property's node, in its piece, its view and its description tag, each only where it still holds the old one, so words
- * written by hand stay. A node in the older shape has no piece, and gains none. Another author's node, and every node of
- * a tangled tree, are left as they are. `rootJson` is the primary property's JSON as the rest of the rename leaves it.
+ * written by hand stay; a description tag changes only with its node's JSON, so the two go on agreeing. A node in the
+ * older shape has no piece, and gains none. Another author's property node, a node whose tag has no tapestryKey to write
+ * it by, and every node of a tangled tree are left as they are, so none of them stops the rename. The primary property is
+ * a core node, which a rename changes whoever wrote it. `rootJson` is its JSON as the rest of the rename leaves it.
  * → { tags: [{ key, props }] to write; rootJson, the primary property's JSON when this changes it, else null;
  *     nodes: the property nodes changed, each { key, name, field, path, was, now, hasLetter }, was and now as a
- *     property-changed entry gives them }
+ *     property-changed entry gives them, with the description too for a node in the older shape, whose schema is null }
  */
 function renamedTree(tree, { was, now, rootJson }) {
   const out = { tags: [], rootJson: null, nodes: [] };
@@ -1191,19 +1193,19 @@ function renamedTree(tree, { was, now, rootJson }) {
       put(json.property.schema, k, before[k], after[k]);
       if (k !== 'name') put(json.property, k, before[k], after[k]);
     }
+    if (!edited) continue;
+    const tags = [{ key: (rec.tags.find((t) => t.type === 'json') || {}).key, props: { value: JSON.stringify(json) } }];
+    const described = !root && texts.includes('description') && rec.tags.find((t) => t.type === 'description' && t.value === before.description);
+    if (described) tags.push({ key: described.key, props: { value: after.description } });
+    if (tags.some((t) => typeof t.key !== 'string')) continue;
     if (root) {
-      if (edited) out.rootJson = json;
+      out.rootJson = json;
       continue;
     }
-    const tags = [];
-    const jsonTag = rec.tags.find((t) => t.type === 'json');
-    if (edited) tags.push({ key: jsonTag.key, props: { value: JSON.stringify(json) } });
-    const described = texts.includes('description') && rec.tags.find((t) => t.type === 'description' && t.value === before.description);
-    if (described) tags.push({ key: described.key, props: { value: after.description } });
-    if (!tags.length) continue;
     out.tags.push(...tags);
     const required = requiredIn(tree, rec);
-    out.nodes.push({ key: rec.key, name: nameOfNode(rec.node), field: rec.field, path, was: shapeOf({ schema: rec.piece, required }), now: shapeOf({ schema: json.property.schema, required }), hasLetter: rec.hasLetter });
+    const said = (schema, property) => ({ ...shapeOf({ schema, required }), ...(isObject(schema) ? {} : { description: property.description }) });
+    out.nodes.push({ key: rec.key, name: nameOfNode(rec.node), field: rec.field, path, was: said(rec.piece, rec.json.property), now: said(json.property.schema, json.property), hasLetter: rec.hasLetter });
   }
   return out;
 }

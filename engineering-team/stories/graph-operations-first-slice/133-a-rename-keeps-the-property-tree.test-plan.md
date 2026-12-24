@@ -21,10 +21,10 @@ One new suite, **RN**: `test/operations/graph/rename-keeps-property-tree.test.js
 
 ## Edge cases
 
-- [ ] **RN16** a property node in the older shape, with no piece.
-- [ ] **RN17** a nested property that shares a key and a text with a top-level one: its place counts, not its key.
-- [ ] **RN18** a built-in concept, with firmware safety off.
-- [ ] **RN19** each answer fits its declaration.
+- [x] **RN16** a property node in the older shape, with no piece.
+- [x] **RN17** a nested property that shares a key and a text with a top-level one: its place counts, not its key.
+- [x] **RN18** a built-in concept, with firmware safety off.
+- [x] **RN19** each answer fits its declaration.
 
 ## Existing tests that change
 
@@ -41,3 +41,12 @@ Any further change to an existing test comes to the owner with its reason, not s
 ## How to run
 
 One suite at a time, with `HOME` at an empty folder and `BRAINSTORM_CONF_PATH` at a dead address. Never the full `npm test` on the owner's Mac.
+
+## Amendment 1: what the review added (2026-12-24)
+
+Three tests, in the same suite. No other existing test changed.
+
+- **RN20** (AC4): a property node whose `json` or description tag has no tapestryKey stays as it is, and the rename lands.
+- **RN21** (AC2): a description tag stays with a node's JSON that says something else, and no change is recorded for it.
+- **RN22**: an admin's rename that would change an element of a protected concept is refused `protected-concept` and changes nothing; the owner's lands (ADR 0133 Amendment 1, item 2).
+- **RN16** also checks that the change entry says the description before and after.

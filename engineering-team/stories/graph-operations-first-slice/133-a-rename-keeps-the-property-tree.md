@@ -24,13 +24,13 @@ As the owner of an instance, I want a renamed concept to carry its new name ever
 
 ## Acceptance criteria
 
-- [ ] **AC1. The property tree follows.** Given a concept whose property tree is in line with its JSON Schema, when its name or plural changes, then the tree is in line straight after: `describe-concept` answers `treeInLine: true`.
-- [ ] **AC2. Your own words stay.** A description someone wrote by hand stays word for word, on the property node and in the JSON Schema, even when it holds the old name. This is the rule a rename already follows for core nodes.
-- [ ] **AC3. The stored JSON follows.** After any change `update-concept` makes, the Tapestry LMDB holds what the graph holds for each node it changed. A rebuild afterwards keeps the new name.
-- [ ] **AC4. A rename never fails for this.** There is no new refusal. A property node another author wrote, and a property tree that isn't a proper tree, are left as they are. If the Tapestry LMDB can't be updated, the rename stands and the answer names the nodes still behind.
-- [ ] **AC5. The change can be traced.** The change entry names each property node the rename changed, with what it said before and after.
-- [ ] **AC6. An earlier rename can be repaired.** Giving a concept the names it already has changes nothing in the graph's content, and brings the stored JSON of its core nodes and property nodes up to date. With `set-schema` for the property nodes, that repairs a concept renamed before this story.
-- [ ] **AC7. Everything else is as before.** The concept's slug, key, labels, addresses and tapestryKeys don't move, and a concept with no property nodes gains none.
+- [x] **AC1. The property tree follows.** Given a concept whose property tree is in line with its JSON Schema, when its name or plural changes, then the tree is in line straight after: `describe-concept` answers `treeInLine: true`.
+- [x] **AC2. Your own words stay.** A description someone wrote by hand stays word for word, on the property node and in the JSON Schema, even when it holds the old name. This is the rule a rename already follows for core nodes.
+- [x] **AC3. The stored JSON follows.** After any change `update-concept` makes, the Tapestry LMDB holds what the graph holds for each node it changed. A rebuild afterwards keeps the new name.
+- [x] **AC4. A rename never fails for this.** There is no new refusal. A property node another author wrote, and a property tree that isn't a proper tree, are left as they are. If the Tapestry LMDB can't be updated, the rename stands and the answer names the nodes still behind.
+- [x] **AC5. The change can be traced.** The change entry names each property node the rename changed, with what it said before and after.
+- [x] **AC6. An earlier rename can be repaired.** Giving a concept the names it already has changes nothing in the graph's content, and brings the stored JSON of its core nodes and property nodes up to date. With `set-schema` for the property nodes, that repairs a concept renamed before this story.
+- [x] **AC7. Everything else is as before.** The concept's slug, key, labels, addresses and tapestryKeys don't move, and a concept with no property nodes gains none.
 
 ## Out of scope
 
@@ -42,3 +42,4 @@ As the owner of an instance, I want a renamed concept to carry its new name ever
 
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0133-a-rename-keeps-the-property-tree.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/133-a-rename-keeps-the-property-tree.test-plan.md`
+- Review: `engineering-team/reviews/graph-operations-first-slice/133-a-rename-keeps-the-property-tree.md`

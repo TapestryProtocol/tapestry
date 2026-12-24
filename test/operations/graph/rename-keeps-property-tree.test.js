@@ -29,6 +29,11 @@
  *   RN17 a nested property that shares a key and a text with a top-level one stays: its place counts, not its key
  *   RN18 a built-in concept, with firmware safety off
  *   RN19 each answer fits its declaration
+ *
+ * From the review:
+ *   RN20 a property node whose json or description tag has no tapestryKey stays as it is, and the rename lands
+ *   RN21 a description tag whose node's JSON says something else stays with it, and no change is recorded for it
+ *   RN22 an admin's rename that would change an element of a protected concept is refused, and changes nothing
  */
 
 const path = require('path');
@@ -354,7 +359,7 @@ test('RN16: a property node in the older shape follows, and gains no piece', asy
   const p = W.jsonOf(r.state(), key).property;
   assert(p.description === SAID('gizmo').slug && !('schema' in p) && show(tagOf(r.state(), key, 'description')) === show([SAID('gizmo').slug]), `RN16 (${ADR} Decision 1): its description follows, in its JSON and its tag; got ${show(p)}`);
   const c = ofKind(x, 'property-changed').find((q) => q.field === 'slug');
-  assert(c && c.was.schema === null && c.now.schema === null, `RN16: and the change entry names it; got ${show(c)}`);
+  assert(c && c.was.schema === null && c.now.schema === null && c.was.description === SAID('gadget').slug && c.now.description === SAID('gizmo').slug, `RN16: and the change entry says what it said, before and after; got ${show(c)}`);
 });
 
 test('RN17: a nested property that shares a key and a text with a top-level one stays', async () => {
@@ -382,6 +387,50 @@ test('RN19 [Decision 5]: each answer fits its declaration', async () => {
   const again = W.run(W.start({ from: where }), [post('again', 'update-concept', { concept: gadget.concept.conceptHeader, name: 'gizmo' })]).data('again');
   assert(again.outcome === 'unchanged', 'RN19: the path under test ran');
   for (const x of [gizmo, again]) assert(valid(x), `RN19: its ${x.outcome} answer fits; got ${show(valid.errors).slice(0, 400)}`);
+});
+
+/** gadget's rename over a copy of the start whose graph edit(state, slug's key) changed → { x, state, was, key }. */
+async function renamedAfter(label, edit) {
+  const b = await before();
+  const key = childrenOf(b.state, b.gadget).slug;
+  const w = W.start({ from: b.where, label, edit: (s) => edit(s, key) });
+  const was = saysOf(W.stateOf(w), [key]);
+  const r = W.run(w, [post('n', 'update-concept', { concept: b.gadget.concept.conceptHeader, name: 'gizmo', plural: 'gizmos' })]);
+  return { x: r.data('n'), state: r.state(), was, key, gadget: b.gadget };
+}
+const tagNode = (s, key, type) => { const t = W.relsOf(s, { type: 'HAS_TAG', from: key }).map((q) => q.toNode).find((q) => q.props.type === type); return s.nodes.find((n) => n.eid === t.eid); };
+
+for (const type of ['json', 'description']) {
+  test(`RN20 [AC4; review, finding 1] ${type}: a property node whose ${type} tag has no tapestryKey stays, and the rename lands`, async () => {
+    const { x, state, was, key, gadget } = await renamedAfter(`rename-tree-keyless-${type}-`, (s, k) => { delete tagNode(s, k, type).props.tapestryKey; });
+    assert(x.outcome === 'updated' && show(saysOf(state, [key])) === show(was), `RN20 (${ADR} Decision 3): it is untouched; got ${show(saysOf(state, [key]))}`);
+    assert(W.jsonOf(state, childrenOf(state, gadget).name).property.description === SAID('gizmo').name, 'RN20: and the others follow');
+  });
+}
+
+test("RN21 [AC2; review, finding 3]: a description tag stays with a node's JSON that says something else, and nothing is recorded for it", async () => {
+  const { x, state, was, key } = await renamedAfter('rename-tree-apart-', (s, k) => editJson(s, k, (j) => { j.property.description = MINE; j.property.schema.description = MINE; }));
+  assert(show(saysOf(state, [key])) === show(was) && !ofKind(x, 'property-changed').some((c) => c.node === key), `RN21: untouched, and not named; got ${show(ofKind(x, 'property-changed'))}`);
+});
+
+test("RN22 [review, finding 2]: an admin's rename that would change an element of a protected concept is refused, and the owner's lands", async () => {
+  const b = await before();
+  const key = childrenOf(b.state, b.gadget).slug;
+  const w0 = W.start({ from: b.where, label: 'rename-tree-protected-' });
+  const made = W.run(w0, [post('p', 'create-concept', { name: 'protected' }), post('v', 'create-concept', { name: 'vault' })]);
+  const [p, v] = [made.data('p'), made.data('v')];
+  const w = W.start({ from: w0, label: 'rename-tree-protected-', edit: (s) => {
+    const eid = (k) => s.nodes.find((n) => n.props.tapestryKey === k).eid;
+    const like = s.rels.find((q) => q.type === 'HAS_ELEMENT');
+    s.rels.push({ ...like, eid: 'rename-tree-protected-1', from: eid(p.concept.nodes.superset), to: eid(v.concept.conceptHeader) });
+    s.rels.push({ ...like, eid: 'rename-tree-protected-2', from: eid(v.concept.nodes.superset), to: eid(key) });
+  } });
+  const was = W.graphOf(W.stateOf(w));
+  const body = { concept: b.gadget.concept.conceptHeader, name: 'gizmo', plural: 'gizmos' };
+  const r = W.run(w, [post('admin', 'update-concept', body, 'admin')]);
+  r.refused('admin', 403, 'protected-concept');
+  assert(W.graphOf(r.state()) === was, 'RN22: nothing changed');
+  assert(W.run(w, [post('owner', 'update-concept', body)]).data('owner').outcome === 'updated', "RN22: the owner's lands");
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

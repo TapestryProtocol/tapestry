@@ -43,7 +43,7 @@ const FIELDS = Object.freeze(['name', 'plural', 'slug', 'description']);
 /** The nodes still behind, in the property writes' shape, with what a repeat of this call does. */
 const CACHE_NOT_REBUILT = Object.freeze({
   ...P.CACHE_NOT_REBUILT,
-  description: "Each node this call refreshes whose JSON in the Tapestry LMDB could not be brought in line with the graph after the commit; empty when all were. The same call again, or any call that gives the concept a value it holds, tries its core nodes and its property nodes again",
+  description: "Each node this call refreshes whose JSON in the Tapestry LMDB could not be brought in line with the graph after the commit; empty when all were. The same call again, or any call that gives only values the concept holds, tries its core nodes and its property nodes again",
 });
 /** The order the work after the commit takes a concept's nodes in: its property nodes go where `null` stands, its two sets last. */
 const REFRESH_ORDER = Object.freeze(['conceptHeader', 'jsonSchema', 'primaryProperty', null, 'propertyTreeGraph', 'conceptGraph', 'coreNodesGraph', 'properties', 'superset']);
