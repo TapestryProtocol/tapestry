@@ -29,7 +29,7 @@ Measured on david.tapestry.ninja on 2026-12-24, from outside the instance and wi
 The owner saw these picks on 2026-12-24 and asked for the mockup, then for this story:
 
 1. Words and orphans get a row. Tags, change entries and people are only counted.
-2. An orphan is a node that no concept reaches, which the Nodes tab calls "outside every concept".
+2. An orphan is a node that no concept reaches. *(Widened with the ADR, 2026-12-24: any Neo4j node counts, tags, change entries, people and score cards too. On the owner's graph that is 28,038 in place of the mockup's 12, of which 15 get a row.)*
 3. "Not reduced" is a plain fact, not a problem.
 
 ## User-facing description
@@ -39,12 +39,12 @@ As the owner or an admin of an instance, I want one page that shows which nodes 
 ## Acceptance criteria
 
 - [ ] **AC1. Four checks at the top.** With the whole graph in view, Node Status shows "Orphans", "Validation", "Uniqueness" and "Reduction", in that order, each with a sentence and its counts. The first three carry "Passes" or "Fails". Reduction carries no mark.
-  - **Orphans** fails when any node is an orphan.
+  - **Orphans** fails when any node is an orphan: any Neo4j node that no concept reaches, whatever its kind. It says how many there are, and how many of them are tags, change entries, people, score cards and others.
   - **Validation** fails when any word fails. When none fails and some can't be checked, it says "Could not be checked".
   - **Uniqueness** counts every node of the graph, whatever its kind. It fails when any has no tapestryKey, or any tapestryKey is on more than one node.
   - **Reduction** says how many words are in their reduced state: those that have Atoms.
 
-- [ ] **AC2. The rows.** The table has one row for each word and each orphan, with the columns "Node", "Orphan", "Validation", "tapestryKey" and "Reduced". Under a node's name stand its concepts, or "Outside every concept". A node of any other kind has a row only when its tapestryKey is missing or shared. A line above the table says how many nodes are left out.
+- [ ] **AC2. The rows.** The table has one row for each word, and one for each orphan that is no tag, change entry, person or score card, with the columns "Node", "Orphan", "Validation", "tapestryKey" and "Reduced". Under a node's name stand its concepts, or "Outside every concept". A node of those four kinds has a row only when its tapestryKey is missing or shared, up to 200 of each. A line above the table says what it leaves out.
 
 - [ ] **AC3. Validation.** Each word is checked against every JSON Schema of every concept it belongs to. The word's JSON and the JSON Schema both come from the Tapestry LMDB.
   - A word that fails names the concepts whose JSON Schemas it doesn't fit, or says it has no Tapestry JSON.
@@ -77,7 +77,8 @@ Read only. Each handle takes the instance's assistant key, resolved at runtime.
 - **Whether a word is ready to be reduced.** It belongs on "Node Reduction", run when asked.
 - **How many tapestryKeys are arbitrary-valued and how many social-valued.** The owner's outline asks for it, and says these kinds are not yet described formally.
 - **Node Status for one tapestry.**
-- **Mending anything it finds,** the 12 orphans and the 562 words included.
+- **A concept for score cards.** The owner will do that later.
+- **Mending anything it finds,** the orphans and the 562 words included.
 - **"Check again".** Opening the page again checks again.
 
 ## Open questions
@@ -86,9 +87,9 @@ Each has a pick, which stands unless the owner says otherwise.
 
 1. **Which copy of a JSON Schema does validation use?** The owner's outline says the one in the Tapestry LMDB. The check marks on a word's own page use the other copy, the one in the node's json tag. *Pick: the Tapestry LMDB, as the owner wrote. The two copies are the same for all 92 JSON Schemas on david.tapestry.ninja today. Where they differ, this page and the word's page can disagree.*
 2. **Does a tag, change entry or person with a missing or shared tapestryKey get a row?** The mockup lists only words and orphans, so the count would name a problem nobody could find. *Pick: yes, as AC2 says. There are none today.*
-3. **What about a very large graph?** The reads this page can build on stop at 50,000 nodes; the owner's graph has 31,309. *Pick: above the limit, the page says that the graph is too large to list, and shows no count that could be wrong. The design settles which results can still be given.*
+3. **What about a very large graph?** The reads this page can build on stop at 50,000 nodes; the owner's graph has 31,309. *Pick: above the limit, the page says that the graph is too large to list, and shows no count that could be wrong. The design settles which results can still be given.* **Replaced by the ADR, approved 2026-12-24:** the limit is 50,000 rows, whatever the graph's size, because staging and production hold about 4 million nodes. Above it, the counts still stand.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/graph-health-overview/0002-node-status-one-read-for-the-rows-and-one-for-validation.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)

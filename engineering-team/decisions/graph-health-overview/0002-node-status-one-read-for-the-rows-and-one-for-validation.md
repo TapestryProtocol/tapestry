@@ -1,6 +1,6 @@
 # ADR 0002: Node Status reads its rows in one answer, and validates a hundred words at a time
 
-**Status:** Proposed
+**Status:** Accepted (by the owner, 2026-12-24: "Approved with this change", which Decision 2 holds)
 **Date:** 2026-12-24
 **Story:** `engineering-team/stories/graph-health-overview/2-node-status.md`
 
@@ -19,7 +19,7 @@
 | Nodes with no tapestryKey | 0.1 / 0.1 s: 0 | 1.9 / 1.1 s: 0 |
 
 - **Neo4j itself keeps tapestryKeys unique** among nodes labelled TapestryNode, by a constraint. Both instances have it. A shared key therefore needs a node without that label, or an instance without the constraint. Every node of both instances carries the label.
-- **Staging holds 740,754 score cards** (`NostrUserWotMetricsCard`, `SetOfNostrUserWotMetricsCards`), which the trust calculation writes. No concept reaches them, so by the story's words each would be an orphan. The owner's instance has none. See Decision 2.
+- **Staging holds 740,754 score cards** (`NostrUserWotMetricsCard`, `SetOfNostrUserWotMetricsCards`), which the trust calculation writes. No concept reaches them, so each is an orphan. The owner's instance has none. See Decision 2.
 
 ## Options considered
 
@@ -41,17 +41,29 @@ We chose **Option A**.
 
 ### Decision 1: `graph list-node-status`, one answer for the whole graph
 
-It gives `total`, the counts `words`, `orphans`, `reduced`, `keys` (`{ outcome, missing, shared }`), a list `concepts` (`{ tapestryKey, name }`), and `rows`. A row is `{ tapestryKey, name, kind, concepts, orphan, key, reduced }`, with `concepts` as places in the list, most specific first, and `key` one of `unique`, `missing` or `shared` with how many nodes hold it.
+It gives `total`, the counts `words` and `reduced`, `orphans` (`{ total, tags, changes, people, cards, others }`), `keys` (`{ outcome, missing, shared }`), a list `concepts` (`{ tapestryKey, name }`), and `rows`. A row is `{ tapestryKey, name, address, kind, concepts, orphan, key, reduced }`, with `concepts` as places in the list, most specific first, and `key` one of `unique`, `missing` or `shared` with how many nodes hold it.
 
 - **Words** are `list-words`' words, by the same walk (`threadDown`, `KIND`).
 - **Reduced** is a word with at least one `IS_ATOMIZED_INTO`.
-- **It answers up to 50,000 rows** (`BOUND`), counted by words and orphans, not by the graph's size. Above that it gives the counts with `listed` false, and the page says there are too many to list. This replaces the story's pick for open question 3.
+- **It answers up to 50,000 rows** (`BOUND`), counted by words and listed orphans (Decision 2), not by the graph's size. Above that it gives the counts with `listed` false, and the page says there are too many to list. This replaces the story's pick for open question 3.
 
-### Decision 2: what is an orphan
+### Decision 2: an orphan is any node that no concept reaches
 
-A node that is no word and none of these: a tag node, a change entry, a person node, a placeholder, an Atom, a tapestry value, **or a score card**. All but the last are the Nodes tab's own kinds, so on the owner's instance the 12 are the ones that tab calls "outside every concept".
+The owner, 2026-12-24: "any neo4j node, including scorecards, should be checked and can count as orphans. Eventually, we will address this fact by making a concept for scorecards. It may or may not be a word. But we don't need to fix scorecards just yet."
 
-**This adds to the story.** Score cards are the trust calculation's own records, like tags and change entries. Without the exception, Node Status on staging would report 740,754 orphans. They count toward uniqueness and get no row. The Nodes tab does not change, so there they stay "outside every concept".
+- **Every node counts,** whatever its kind: tags, change entries, people, score cards and placeholders too. This is wider than the Nodes tab's "outside every concept", which leaves out tags, change entries, people and placeholders.
+- **Reached** means by the class thread of any concept, the concepts atom and tapestry value included. So an Atom and a tapestry value are no words, and no orphans either.
+- **The count is given by kind,** because four kinds are nearly all of it. Tags, change entries, people and score cards are counted and get no row: the owner had settled that for the first three, and staging has 740,754 score cards. Every other orphan gets a row.
+- **It is cheap at any size.** The orphans are the graph's nodes, less the ones the walk down from the concept headers reaches. Neo4j counts a kind from its label.
+
+Measured on 2026-12-24:
+
+| | Orphans | Tags | Change entries | People | Score cards | Others, listed |
+|---|---|---|---|---|---|---|
+| david.tapestry.ninja | 28,038 | 20,631 | 6,537 | 855 | 0 | 15 |
+| staging | 3,897,627 | 3,477 | 36 | 3,153,345 | 740,754 | 15 |
+
+On the owner's instance the 15 are the 12 of the mockup and 3 placeholders.
 
 ### Decision 3: uniqueness
 
@@ -81,7 +93,8 @@ It takes tapestryKeys and gives each `{ node, outcome, causes, concepts }`: the 
 - **Validation there is short:** 555 words on staging, 6 requests.
 - **On the largest graphs the first count can be slow.** Looking for missing keys read 3.9 million nodes in 1.9 s; the first use after a restart may take longer.
 - **This page and a word's own page can disagree** when the two copies of a JSON Schema differ (story, open question 1).
-- **An added check can't fail silently:** a new kind of machine record would show up as orphans until it is named in Decision 2's list.
+- **Orphans says "Fails" on every instance** until tags, change entries, people and score cards belong to concepts. The owner means to give score cards a concept later.
+- **A new kind of machine record** gets a row for each node until it is named among the kinds that are only counted.
 - **Firmware reinstall required?** No.
 
 ## Implementation notes
