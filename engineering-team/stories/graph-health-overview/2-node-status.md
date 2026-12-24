@@ -1,6 +1,7 @@
 # Story 2: The whole graph's Node Status
 
-**Status:** Draft
+**Status:** Approved
+**Approved:** by the owner, 2026-12-24: "Approved.", with the three picks under Open questions.
 **Created:** 2026-12-24
 **Type:** Feature
 
