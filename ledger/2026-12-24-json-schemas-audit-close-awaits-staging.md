@@ -13,4 +13,9 @@ After the merge:
 - **On david.tapestry.ninja, once it has this code:** on 2026-12-24 it was "87 of 92 JSON Schemas match their property trees.", 2 differ and 3 have no section. The graph may have moved since; read what differs before calling it a fault.
 - **Retire the epic:** move its story, ADR and review folders under `done/`, unless a suite reads them by path.
 
+**Progress (2026-12-24):** merged into `staging` as TapestryProtocol/tapestry#631 (`88f3e51ee`), and deployed. The owner opened the tab on both instances, and it works inside each.
+- **Staging:** 3 of 46 JSON Schemas match. 40 have no property nodes and 3 have no fields to look for. The firmware installer (`src/firmware/install.js`) was read, not run: it makes no property node for a JSON Schema's fields, which would explain the 40.
+- **david.tapestry.ninja:** 87 of 92, 2 and 3, as on 2026-12-24 before the merge.
+- **Still owed:** the time a visit takes, which nobody measured, and retiring the epic.
+
 **Pointer:** `engineering-team/audits/graph-health-audit/audit.md` § 5
