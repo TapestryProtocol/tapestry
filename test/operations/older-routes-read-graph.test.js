@@ -162,12 +162,11 @@ test('NR3 [AC2; Decision 3]: relationships.js reads its whitelist per request: a
   assert(show([...(r4.body.allowed || [])].sort()) === show(['HAS_ELEMENT', 'IS_A_SUPERSET_OF']), `allowed is HAS_ELEMENT and IS_A_SUPERSET_OF; got ${show(r4.body.allowed)}`);
 });
 
-test('NR4 [AC2; Decision 3]: nodes.js reads its names per request', () => {
+test('NR4 [AC2; Decision 3]: POST /api/normalize/add-subset is closed (410) naming graph create-set and reads or writes nothing', () => {
   const step = call('POST /api/normalize/add-subset', { req: { localTrusted: true }, body: { parentUuid: 'p', name: 'things' } });
-  const [a, b] = results(renamed('CLASS_THREAD_INITIATION', 'STARTS'), [step, { setState: listed() }, { invalidate: true }, step]);
-  assert(a.reads.length && a.reads[0].text.includes('-[:STARTS]->(s:Superset)'), `the first read holds -[:STARTS]->(s:Superset); got ${show(a.reads[0] && a.reads[0].text)} (${a.status} ${show(a.body)})`);
-  assert(a.reads[0].params.h === at('set'), `its h parameter is 39998:<TA>:set; got ${show(a.reads[0].params)}`);
-  assert(b.reads.length && b.reads[0].text.includes('-[:IS_THE_CONCEPT_FOR]->(s:Superset)'), `changed back, it holds -[:IS_THE_CONCEPT_FOR]->(s:Superset); got ${show(b.reads[0] && b.reads[0].text)}`);
+  const [a] = results(renamed('CLASS_THREAD_INITIATION', 'STARTS'), [step]);
+  assert(a.status === 410 && a.body && a.body.success === false && /graph create-set/i.test(String(a.body.error || '')), `410 naming graph create-set; got ${a.status} ${show(a.body)}`);
+  assert(a.reads.length === 0 && a.writes.length === 0, `no reads or writes on closed route; got reads=${a.reads.length} writes=${a.writes.length}`);
 });
 
 test('NR5 [AC2; Decisions 2 and 3]: index.js reads its names per request, after the reader loaded', () => {
@@ -179,12 +178,12 @@ test('NR5 [AC2; Decisions 2 and 3]: index.js reads its names per request, after 
   assert(b.reads.length && b.reads[0].text.includes('-[:IS_THE_CONCEPT_FOR]->(sup:Superset)'), `changed back, -[:IS_THE_CONCEPT_FOR]->(sup:Superset); got ${show(b.reads[0] && b.reads[0].text)}`);
 });
 
-test('NR6 [AC2, AC10; Decision 2]: a failed load fails no request; with no assistant key add-subset says so', () => {
+test('NR6 [AC2, AC10; Decision 2]: a failed load fails no request; closed add-subset answers 410', () => {
   const [f] = results(empty(), [call('POST /api/normalize/add-node-as-element', { body: {} })], { failReads: true });
   assert(f.status === 400 && f.body.error === 'Missing conceptUuid', `400 Missing conceptUuid; got ${f.status} ${show(f.body)}`);
   assert(f.logged.length === 1 && /installed firmware/.test(f.logged[0]), `one line logged, naming the installed firmware; got ${show(f.logged)}`);
   const [n] = results(kernel(), [call('POST /api/normalize/add-subset', { req: { localTrusted: true }, body: { parentUuid: at('set'), name: 'things' } })], { noAssistant: true });
-  assert(n.status === 500 && String(n.body.error).startsWith('The Tapestry Assistant pubkey is unavailable'), `500, the assistant's key unavailable; got ${n.status} ${show(n.body)}`);
+  assert(n.status === 410 && n.body && n.body.success === false && /graph create-set/i.test(String(n.body.error || '')), `410 naming graph create-set; got ${n.status} ${show(n.body)}`);
 });
 
 /** create-concept's answer for widget over an empty graph, and its letters' kinds and z tags in order. */

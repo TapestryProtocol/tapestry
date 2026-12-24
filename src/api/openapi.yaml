@@ -1445,113 +1445,62 @@ paths:
   /api/normalize/link-concepts:
     post:
       tags: [Normalize]
-      summary: Create IS_A_SUPERSET_OF between concepts
+      summary: Closed. Use graph link-set instead
       description: >-
+        Closed (410): this route is retired and writes nothing. Use `graph link-set` instead.
         The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
         403 for any other signed-in person.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [fromConcept, toConcept]
-              properties:
-                fromConcept:
-                  type: string
-                toConcept:
-                  type: string
-                relType:
-                  type: string
       responses:
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner
-        '200':
-          description: Concepts linked
+        '410':
+          description: Route is closed. Use graph link-set instead. Nothing changes.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  relUuid:
-                    type: string
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/normalize/enumerate:
     post:
       tags: [Normalize]
-      summary: Create ENUMERATES relationship
+      summary: Closed. Use graph enumerate instead
       description: >-
+        Closed (410): this route is retired and writes nothing. Use `graph enumerate` instead.
         The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
         403 for any other signed-in person.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [concept, propertyName, values]
-              properties:
-                concept:
-                  type: string
-                propertyName:
-                  type: string
-                values:
-                  type: array
-                  items:
-                    type: string
       responses:
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner
-        '200':
-          description: Enumeration created
+        '410':
+          description: Route is closed. Use graph enumerate instead. Nothing changes.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  enumUuid:
-                    type: string
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/normalize/set-slug:
     post:
       tags: [Normalize]
-      summary: Set or update a node's slug
+      summary: Closed. Use graph update-concept instead
       description: >-
+        Closed (410): this route is retired and writes nothing. Use `graph update-concept` instead.
         The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
         403 for any other signed-in person.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [concept, slug]
-              properties:
-                concept:
-                  type: string
-                slug:
-                  type: string
       responses:
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner
-        '409':
-          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted) or ambiguous concept name (ambiguous-ref)
-        '200':
-          description: Slug set
+        '410':
+          description: Route is closed. Use graph update-concept instead. Nothing changes.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/normalize/create-set:
     post:
@@ -1648,6 +1597,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-concept, firmware-record, firmware-link, or firmware-unlisted)
         '200':
           description: Node forked
           content:
@@ -1663,35 +1614,22 @@ paths:
   /api/normalize/set-json-tag:
     post:
       tags: [Normalize]
-      summary: Set or update any node's json tag
+      summary: Closed. Use graph update-node instead
       description: >-
+        Closed (410): this route is retired and writes nothing. Use `graph update-node` instead.
         The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
         403 for any other signed-in person.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [uuid, json]
-              properties:
-                uuid:
-                  type: string
-                json:
-                  type: object
       responses:
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner
-        '409':
-          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted)
-        '200':
-          description: JSON tag set
+        '410':
+          description: Route is closed. Use graph update-node instead. Nothing changes.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/normalize/set-b-tag:
     post:
@@ -1871,6 +1809,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted)
         '200':
           description: Z-tags migrated
           content:
@@ -1952,6 +1892,12 @@ paths:
           $ref: '#/components/responses/NotSignedIn'
         '403':
           $ref: '#/components/responses/NotOwner'
+        '409':
+          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-record, or firmware-unlisted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -2968,6 +2914,12 @@ paths:
           $ref: '#/components/responses/NotOwner'
         '404':
           $ref: '#/components/responses/NodesNotFound'
+        '409':
+          description: Refused by the firmware lock (firmware-membership, firmware-link, firmware-node, firmware-record, or firmware-unlisted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -3027,6 +2979,12 @@ paths:
           $ref: '#/components/responses/NotOwner'
         '404':
           $ref: '#/components/responses/NodesNotFound'
+        '409':
+          description: Refused by the firmware lock (firmware-membership, firmware-link, firmware-node, firmware-record, or firmware-unlisted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -3060,94 +3018,22 @@ paths:
   /api/normalize/add-subset:
     post:
       tags: [Normalize]
-      summary: Create an event-less Set under a Superset or Set
+      summary: Closed. Use graph create-set instead
       description: >-
-        Creates a Set in Neo4j with no nostr event behind it: nothing is signed and nothing is stored in strfry. It gets
-        the address create-set would give the same name and parent, and is registered as an element of the `set`
-        concept. Idempotent by name under the parent, lettered sets included: `created` or `already-existed`. A
-        `created` answer carries a durability `note`: only a Neo4j backup preserves the set. 404 when the parent is
-        missing, 400 when the parent is neither a Superset nor a Set, 409 when the address is already held by another
-        node. The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js, and the handler's
+        Closed (410): this route is retired and writes nothing. Use `graph create-set` instead.
+        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js, and the handler's
         own check); 401 when not signed in, 403 for any other signed-in person.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [parentUuid, name]
-              properties:
-                parentUuid:
-                  type: string
-                  description: The uuid of the parent Superset or Set
-                name:
-                  type: string
-                description:
-                  type: string
       responses:
-        '200':
-          description: The set was created, or already existed under this parent
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  operation:
-                    type: string
-                    enum: [add]
-                  result:
-                    type: string
-                    enum: [created, already-existed]
-                  set:
-                    type: object
-                    properties:
-                      uuid:
-                        type: string
-                      name:
-                        type: string
-                      description:
-                        type: string
-                      labels:
-                        type: array
-                        items:
-                          type: string
-                      hasEvent:
-                        type: boolean
-                        description: Whether a letter backs it (already-existed only)
-                  parent:
-                    $ref: '#/components/schemas/NodeRef'
-                  registeredUnder:
-                    type: string
-                    description: The `set` concept's Superset uuid
-                  note:
-                    type: string
-                    description: The durability note (created only)
-        '400':
-          description: A missing parentUuid or name, a non-string description, or a parent that is neither a Superset nor a Set
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':
           $ref: '#/components/responses/NotOwner'
-        '404':
-          description: The parent node is not in Neo4j (`missing` names it)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MissingNodes'
-        '409':
-          description: The address is already held by a node that is not this set
+        '410':
+          description: Route is closed. Use graph create-set instead. Nothing changes.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          $ref: '#/components/responses/ServerError'
 
   /api/normalize/node-primitives:
     get:
@@ -5640,35 +5526,29 @@ paths:
                     type: object
     post:
       tags: [Tapestry Key]
-      summary: Write tapestryJSON to LMDB
+      summary: Closed. Only the derive step writes to the cache
       description: >-
-        The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js); 401 when not signed in,
-        403 for any other signed-in person.
+        Closed (410): direct writes to the Tapestry LMDB cache are retired and write nothing. Use `graph update-node`
+        to change a node's JSON, and `POST /api/tapestry-key/derive/:key` or `POST /api/tapestry-key/derive-all/:label`
+        to rebuild the cache. The owner or a direct-local caller only, never an admin (src/middleware/routeAccess.js);
+        401 when not signed in, 403 for any other signed-in person.
       parameters:
         - name: key
           in: path
           required: true
           schema:
             type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
       responses:
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner
-        '409':
-          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted)
-        '200':
-          description: Value written
+        '410':
+          description: Route is closed. Use graph update-node and the derive routes instead. Nothing changes.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: '#/components/schemas/ErrorResponse'
 
   # ──────────────────────────────────────────────
   # Customers

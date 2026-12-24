@@ -1,0 +1,716 @@
+'use strict';
+/**
+ * Firmware safety locks on relationship, fork, reconcile, and primary-property migration routes,
+ * plus 410 closure of superseded normalize and cache write routes:
+ *
+ * Covered (follow firmware safety switch; installed-firmware record always locked):
+ *   - POST /api/normalize/add-relationship
+ *   - POST /api/normalize/delete-relationship
+ *   - POST /api/normalize/fork-node
+ *   - POST /api/normalize/reconcile-primary-property
+ *   - POST /api/normalize/migrate-primary-property-ztags
+ *
+ * Retired (answer 410 naming the replacement operation, write nothing; GET /api/tapestry-key/:key stays):
+ *   - POST /api/normalize/enumerate        -> graph enumerate
+ *   - POST /api/normalize/link-concepts    -> graph link-set
+ *   - POST /api/normalize/add-subset       -> graph create-set
+ *   - POST /api/normalize/set-json-tag     -> graph update-node
+ *   - POST /api/normalize/set-slug         -> graph update-concept
+ *   - POST /api/tapestry-key/:key          -> cache derive / graph update-node
+ *
+ * ADR: engineering-team/decisions/firmware-safety-switch/0006-internal-install-mark-and-write-routes.md
+ * Stack-free: child process over test/helpers/cypherEngine.js, in-memory strfry capture, and fake LMDB store.
+ */
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const yaml = require('js-yaml');
+
+const ROOT = path.resolve(__dirname, '..');
+const ADR_0006 = path.join(ROOT, 'engineering-team/decisions/firmware-safety-switch/0006-internal-install-mark-and-write-routes.md');
+const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
+const OPENAPI = path.join(ROOT, 'src/api/openapi.yaml');
+const ROUTE_ACCESS = path.join(ROOT, 'src/middleware/routeAccess.js');
+
+const tests = [];
+function test(name, fn) { tests.push([name, fn]); }
+function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion failed'); }
+const show = (x) => JSON.stringify(x);
+
+const CHILD_SRC = String.raw`
+'use strict';
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const Module = require('module');
+const childProcess = require('child_process');
+const { EventEmitter } = require('events');
+
+const ROOT = process.env.RR_REPO;
+const spec = JSON.parse(process.env.RR_SPEC);
+for (const k of ['log', 'info', 'warn', 'error', 'debug']) console[k] = () => {};
+
+const PREFIX = '/usr/local/lib/node_modules/brainstorm/';
+const origResolve = Module._resolveFilename;
+Module._resolveFilename = function (request, ...rest) {
+  if (typeof request === 'string' && request.startsWith(PREFIX)) {
+    request = path.join(ROOT, request.slice(PREFIX.length));
+  }
+  return origResolve.call(this, request, ...rest);
+};
+
+function stubModule(file, exportsObj) {
+  const m = new Module(file, module);
+  m.filename = file;
+  m.loaded = true;
+  m.exports = exportsObj;
+  require.cache[file] = m;
+}
+
+const E = require(path.join(ROOT, 'test/helpers/cypherEngine'));
+const nt = require(path.join(ROOT, 'node_modules/nostr-tools'));
+const TA_PRIV = '77'.repeat(32);
+const TA_PUB = nt.getPublicKey(Uint8Array.from(Buffer.from(TA_PRIV, 'hex')));
+const OWNER_PUB = 'aa'.repeat(32);
+
+const state = { nodes: [], rels: [] };
+let seq = 1;
+const eid = (p) => p + '-' + (seq++);
+
+function addNode(labels, props, tags = []) {
+  const id = eid('n');
+  const key = props.tapestryKey || crypto.randomUUID();
+  state.nodes.push({ eid: id, labels: [...labels], props: { tapestryKey: key, ...props } });
+  for (let i = 0; i < tags.length; i++) {
+    const t = tags[i];
+    const tid = eid('t');
+    const tagUuid = crypto.createHash('sha256').update((props.uuid || id) + ':' + t[0] + ':' + i).digest('hex').slice(0, 16);
+    state.nodes.push({
+      eid: tid,
+      labels: ['NostrEventTag', 'TapestryNode'],
+      props: {
+        uuid: tagUuid,
+        tapestryKey: crypto.randomUUID(),
+        type: t[0],
+        value: t[1] || '',
+        value1: t[2] || null,
+        value2: t[3] || null,
+      },
+    });
+    state.rels.push({ eid: eid('r'), type: 'HAS_TAG', from: id, to: tid, props: {} });
+  }
+  return { eid: id, key, uuid: props.uuid };
+}
+function addRel(type, fromEid, toEid, props = {}) {
+  state.rels.push({ eid: eid('r'), type, from: fromEid, to: toEid, props });
+}
+
+const U = {
+  record: '39999:' + TA_PUB + ':installed-firmware',
+  // Firmware concept: word
+  wordHeader: '39998:' + TA_PUB + ':word',
+  wordSup: '39999:' + TA_PUB + ':word-superset',
+  wordSchema: '39999:' + TA_PUB + ':word-schema',
+  wordPP: '39999:' + TA_PUB + ':word-primary-property',
+  fwSet: '39999:' + TA_PUB + ':fw-set',
+  fwElem: '39999:' + TA_PUB + ':fw-sample-elem',
+  // Kernel concepts needed by handlers
+  relHeader: '39998:' + TA_PUB + ':relationship',
+  relSup: '39999:' + TA_PUB + ':relationship-superset',
+  setHeader: '39998:' + TA_PUB + ':set',
+  setSup: '39999:' + TA_PUB + ':set-superset',
+  propHeader: '39998:' + TA_PUB + ':property',
+  propSup: '39999:' + TA_PUB + ':property-superset',
+  ppHeader: '39998:' + TA_PUB + ':primary-property',
+  ppSup: '39999:' + TA_PUB + ':primary-property-superset',
+  // Ordinary concept: note
+  noteHeader: '39998:' + TA_PUB + ':note',
+  noteSup: '39999:' + TA_PUB + ':note-superset',
+  noteSchema: '39999:' + TA_PUB + ':note-schema',
+  notePP: '39999:' + TA_PUB + ':note-primary-property',
+  noteProp: '39999:' + TA_PUB + ':note-body-prop',
+  ordSet: '39999:' + TA_PUB + ':ord-set',
+  ordElem: '39999:' + TA_PUB + ':ord-sample-elem',
+  ordElem2: '39999:' + TA_PUB + ':ord-sample-elem-2',
+  // Second ordinary concept: project (for link-concepts / enumerate / fork-node last-locked)
+  projHeader: '39998:' + TA_PUB + ':project',
+  projSup: '39999:' + TA_PUB + ':project-superset',
+  // Mixed concept for reconcile-primary-property: ordinary header + ordinary schema, firmware PP
+  mixedFwHeader: '39998:' + TA_PUB + ':mixed-fw-pp',
+  mixedFwSchema: '39999:' + TA_PUB + ':mixed-fw-pp-schema',
+  // Mixed concept for reconcile-primary-property: ordinary header + ordinary schema, record as PP
+  mixedRecHeader: '39998:' + TA_PUB + ':mixed-rec-pp',
+  mixedRecSchema: '39999:' + TA_PUB + ':mixed-rec-pp-schema',
+  // Ordinary node with 2 swappable Relationship records where only the LAST is locked
+  forkLastLocked: '39999:' + TA_PUB + ':fork-last-locked',
+  forkTargetOrd: '39999:' + TA_PUB + ':fork-target-ord',
+};
+
+const fwNodes = [
+  U.wordHeader, U.wordSup, U.wordSchema, U.wordPP, U.fwSet, U.fwElem,
+  U.relHeader, U.relSup, U.setHeader, U.setSup, U.propHeader, U.propSup, U.ppHeader, U.ppSup,
+];
+const fwRels = [
+  { nodeFrom: { slug: U.wordHeader }, relationshipType: { slug: 'IS_THE_CONCEPT_FOR' }, nodeTo: { slug: U.wordSup } },
+  { nodeFrom: { slug: U.wordSup }, relationshipType: { slug: 'HAS_ELEMENT' }, nodeTo: { slug: U.fwElem } },
+  { nodeFrom: { slug: U.wordSup }, relationshipType: { slug: 'IS_A_SUPERSET_OF' }, nodeTo: { slug: U.fwSet } },
+];
+
+const nRecord = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], {
+  uuid: U.record, kind: 39999, pubkey: TA_PUB, name: 'installed-firmware', tapestryKey: 'key-record', created_at: 1700000001, installed: JSON.stringify({ version: '1.0.0' }),
+}, [
+  ['d', 'installed-firmware'],
+  ['name', 'installed-firmware'],
+  ['z', spec.migrateMode === 'record-pp' ? U.propHeader : U.ppHeader],
+  ['json', JSON.stringify({
+    word: { slug: 'installed-firmware', name: 'installed-firmware', wordTypes: ['word', 'graph'] },
+    graph: { nodes: fwNodes.map((a) => ({ slug: a })), relationships: fwRels },
+    installedFirmware: { version: '1.0.0', source: 'files', digest: 'sha256:test', at: '2026-12-23T00:00:00Z' },
+    property: { key: 'mixedRec', title: 'Mixed Rec', type: 'object', required: [], properties: { oldField: { type: 'string' } } },
+  })],
+]);
+
+// Kernel concepts
+function addKernelConcept(hUuid, sUuid, name, plural, slug) {
+  const h = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+    uuid: hUuid, kind: 39998, pubkey: TA_PUB, name, created_at: 1700000002,
+  }, [['d', slug], ['names', name, plural], ['slug', slug]]);
+  const s = addNode(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], {
+    uuid: sUuid, kind: 39999, pubkey: TA_PUB, name: 'superset for ' + plural, created_at: 1700000002,
+  }, [['d', slug + '-superset'], ['name', 'superset for ' + plural]]);
+  addRel('IS_THE_CONCEPT_FOR', h.eid, s.eid);
+  return { h, s };
+}
+addKernelConcept(U.relHeader, U.relSup, 'relationship', 'relationships', 'relationship');
+addKernelConcept(U.setHeader, U.setSup, 'set', 'sets', 'set');
+addKernelConcept(U.propHeader, U.propSup, 'property', 'properties', 'property');
+addKernelConcept(U.ppHeader, U.ppSup, 'primary property', 'primary properties', 'primary-property');
+
+// Schema & PP JSONs that DISAGREE so reconcile-primary-property actually tries to write!
+const wordSchemaJson = {
+  jsonSchema: { type: 'object', properties: { word: { type: 'object', properties: { name: { type: 'string' }, slug: { type: 'string' }, extra: { type: 'string' } }, required: ['name'] } } },
+};
+const wordPPJson = {
+  property: { key: 'word', title: 'Word', type: 'object', required: [], properties: { name: { type: 'string' } } },
+};
+const noteSchemaJson = {
+  jsonSchema: { type: 'object', properties: { note: { type: 'object', properties: { body: { type: 'string' }, tag: { type: 'string' } }, required: ['body'] } } },
+};
+const notePPJson = {
+  property: { key: 'note', title: 'Note', type: 'object', required: [], properties: { body: { type: 'string' } } },
+};
+
+// Order matters for migrate-primary-property-ztags! Put ORDINARY notePP BEFORE firmware wordPP
+// so "last node locked" puts an ordinary node first and a locked firmware node last!
+const nNoteHeader = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+  uuid: U.noteHeader, kind: 39998, pubkey: TA_PUB, name: 'note', created_at: 1700000004,
+}, [['d', 'note'], ['names', 'note', 'notes'], ['slug', 'note']]);
+const nNoteSup = addNode(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], {
+  uuid: U.noteSup, kind: 39999, pubkey: TA_PUB, name: 'superset for notes', created_at: 1700000004,
+}, [['d', 'note-superset'], ['name', 'superset for notes']]);
+const nNoteSchema = addNode(['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'], {
+  uuid: U.noteSchema, kind: 39999, pubkey: TA_PUB, name: 'JSON schema for notes', created_at: 1700000004,
+}, [['d', 'note-schema'], ['name', 'JSON schema for notes'], ['json', JSON.stringify(noteSchemaJson)]]);
+const nNotePP = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], {
+  uuid: U.notePP, kind: 39999, pubkey: TA_PUB, name: 'primary property for notes', created_at: 1700000004,
+}, [
+  ['d', 'note-primary-property'],
+  ['name', 'primary property for notes'],
+  ['z', spec.migrateMode ? U.propHeader : U.ppHeader],
+  ['json', JSON.stringify(notePPJson)],
+]);
+const nNoteProp = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], {
+  uuid: U.noteProp, kind: 39999, pubkey: TA_PUB, name: 'body', created_at: 1700000004,
+}, [['d', 'note-body-prop'], ['name', 'body'], ['z', U.propHeader]]);
+addRel('IS_THE_CONCEPT_FOR', nNoteHeader.eid, nNoteSup.eid);
+addRel('IS_THE_JSON_SCHEMA_FOR', nNoteSchema.eid, nNoteHeader.eid);
+addRel('IS_THE_PRIMARY_PROPERTY_FOR', nNotePP.eid, nNoteHeader.eid);
+addRel('IS_A_PROPERTY_OF', nNotePP.eid, nNoteSchema.eid);
+addRel('IS_A_PROPERTY_OF', nNoteProp.eid, nNotePP.eid);
+
+const nOrdSet = addNode(['NostrEvent', 'ListItem', 'Set', 'TapestryNode'], {
+  uuid: U.ordSet, kind: 39999, pubkey: TA_PUB, name: 'Ordinary Set', created_at: 1700000005,
+}, [['d', 'ord-set'], ['name', 'Ordinary Set'], ['z', U.setHeader]]);
+const nOrdElem = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
+  uuid: U.ordElem, kind: 39999, pubkey: TA_PUB, name: 'Ordinary Sample', tapestryKey: 'key-ord-elem', created_at: 1700000005,
+}, [['d', 'ord-sample-elem'], ['name', 'Ordinary Sample'], ['z', U.noteHeader], ['json', JSON.stringify({ note: { body: 'orig' } })]]);
+const nOrdElem2 = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
+  uuid: U.ordElem2, kind: 39999, pubkey: TA_PUB, name: 'Ordinary Sample Two', tapestryKey: 'key-ord-elem-2', created_at: 1700000005,
+}, [['d', 'ord-sample-elem-2'], ['name', 'Ordinary Sample Two'], ['z', U.noteHeader]]);
+addRel('IS_A_SUPERSET_OF', nNoteSup.eid, nOrdSet.eid);
+addRel('HAS_ELEMENT', nNoteSup.eid, nOrdElem.eid);
+
+// Project concept
+const nProjHeader = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+  uuid: U.projHeader, kind: 39998, pubkey: TA_PUB, name: 'project', created_at: 1700000006,
+}, [['d', 'project'], ['names', 'project', 'projects'], ['slug', 'project']]);
+const nProjSup = addNode(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], {
+  uuid: U.projSup, kind: 39999, pubkey: TA_PUB, name: 'superset for projects', created_at: 1700000006,
+}, [['d', 'project-superset'], ['name', 'superset for projects']]);
+addRel('IS_THE_CONCEPT_FOR', nProjHeader.eid, nProjSup.eid);
+
+// Firmware word concept (placed AFTER notePP so migrate-primary-property-ztags sees notePP first, wordPP last!)
+const nWordHeader = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+  uuid: U.wordHeader, kind: 39998, pubkey: TA_PUB, name: 'word', created_at: 1700000003,
+}, [['d', 'word'], ['names', 'word', 'words'], ['slug', 'word']]);
+const nWordSup = addNode(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], {
+  uuid: U.wordSup, kind: 39999, pubkey: TA_PUB, name: 'superset for words', created_at: 1700000003,
+}, [['d', 'word-superset'], ['name', 'superset for words']]);
+const nWordSchema = addNode(['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'], {
+  uuid: U.wordSchema, kind: 39999, pubkey: TA_PUB, name: 'JSON schema for words', created_at: 1700000003,
+}, [['d', 'word-schema'], ['name', 'JSON schema for words'], ['json', JSON.stringify(wordSchemaJson)]]);
+const nWordPP = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], {
+  uuid: U.wordPP, kind: 39999, pubkey: TA_PUB, name: 'primary property for words', created_at: 1700000003,
+}, [
+  ['d', 'word-primary-property'],
+  ['name', 'primary property for words'],
+  ['z', spec.migrateMode === 'ord-and-fw' ? U.propHeader : U.ppHeader],
+  ['json', JSON.stringify(wordPPJson)],
+]);
+const nFwSet = addNode(['NostrEvent', 'ListItem', 'Set', 'TapestryNode'], {
+  uuid: U.fwSet, kind: 39999, pubkey: TA_PUB, name: 'Firmware Set', created_at: 1700000003,
+}, [['d', 'fw-set'], ['name', 'Firmware Set'], ['z', U.setHeader]]);
+const nFwElem = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
+  uuid: U.fwElem, kind: 39999, pubkey: TA_PUB, name: 'Firmware Sample', tapestryKey: 'key-fw-elem', created_at: 1700000003,
+}, [['d', 'fw-sample-elem'], ['name', 'Firmware Sample'], ['z', U.wordHeader], ['json', JSON.stringify({ word: { name: 'Firmware Sample' } })]]);
+addRel('IS_THE_CONCEPT_FOR', nWordHeader.eid, nWordSup.eid);
+addRel('IS_THE_JSON_SCHEMA_FOR', nWordSchema.eid, nWordHeader.eid);
+addRel('IS_THE_PRIMARY_PROPERTY_FOR', nWordPP.eid, nWordHeader.eid);
+addRel('IS_A_PROPERTY_OF', nWordPP.eid, nWordSchema.eid);
+addRel('IS_A_SUPERSET_OF', nWordSup.eid, nFwSet.eid);
+addRel('HAS_ELEMENT', nWordSup.eid, nFwElem.eid);
+
+// Mixed concept 1: ordinary header + ordinary schema, firmware wordPP as primary property
+const nMixedFwHeader = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+  uuid: U.mixedFwHeader, kind: 39998, pubkey: TA_PUB, name: 'mixed-fw-pp', created_at: 1700000007,
+}, [['d', 'mixed-fw-pp'], ['names', 'mixed-fw-pp', 'mixed-fw-pps'], ['slug', 'mixed-fw-pp']]);
+const nMixedFwSchema = addNode(['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'], {
+  uuid: U.mixedFwSchema, kind: 39999, pubkey: TA_PUB, name: 'JSON schema for mixed-fw-pps', created_at: 1700000007,
+}, [['d', 'mixed-fw-pp-schema'], ['name', 'JSON schema for mixed-fw-pps'], ['json', JSON.stringify(wordSchemaJson)]]);
+addRel('IS_THE_JSON_SCHEMA_FOR', nMixedFwSchema.eid, nMixedFwHeader.eid);
+addRel('IS_THE_PRIMARY_PROPERTY_FOR', nWordPP.eid, nMixedFwHeader.eid);
+
+// Mixed concept 2: ordinary header + ordinary schema, installed-firmware record as primary property!
+const nMixedRecHeader = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+  uuid: U.mixedRecHeader, kind: 39998, pubkey: TA_PUB, name: 'mixed-rec-pp', created_at: 1700000008,
+}, [['d', 'mixed-rec-pp'], ['names', 'mixed-rec-pp', 'mixed-rec-pps'], ['slug', 'mixed-rec-pp']]);
+const nMixedRecSchema = addNode(['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'], {
+  uuid: U.mixedRecSchema, kind: 39999, pubkey: TA_PUB, name: 'JSON schema for mixed-rec-pps', created_at: 1700000008,
+}, [['d', 'mixed-rec-pp-schema'], ['name', 'JSON schema for mixed-rec-pps'], ['json', JSON.stringify({
+  jsonSchema: { type: 'object', properties: { mixedRec: { type: 'object', properties: { newField: { type: 'string' } }, required: [] } } },
+})]]);
+addRel('IS_THE_JSON_SCHEMA_FOR', nMixedRecSchema.eid, nMixedRecHeader.eid);
+addRel('IS_THE_PRIMARY_PROPERTY_FOR', nRecord.eid, nMixedRecHeader.eid);
+
+// Fork node with 2 swappable Relationship records: 1st ordinary, 2nd touching installed-firmware record (last locked!)
+const nForkLast = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
+  uuid: U.forkLastLocked, kind: 39999, pubkey: TA_PUB, name: 'Fork Last Locked', created_at: 1700000009,
+}, [['d', 'fork-last-locked'], ['name', 'Fork Last Locked'], ['z', U.noteHeader]]);
+addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
+  uuid: U.forkTargetOrd, kind: 39999, pubkey: TA_PUB, name: 'Fork Target Ord', created_at: 1700000009,
+}, [['d', 'fork-target-ord'], ['name', 'Fork Target Ord'], ['z', U.noteHeader]]);
+addNode(['NostrEvent', 'ListItem', 'Relationship', 'TapestryNode'], {
+  uuid: '39999:' + TA_PUB + ':rel-1-ord', kind: 39999, pubkey: TA_PUB, name: 'rel 1', created_at: 1700000009,
+}, [['d', 'rel-1-ord'], ['nodeFrom', U.forkLastLocked], ['nodeTo', U.forkTargetOrd], ['relationshipType', 'RELATED_TO']]);
+addNode(['NostrEvent', 'ListItem', 'Relationship', 'TapestryNode'], {
+  uuid: '39999:' + TA_PUB + ':rel-2-rec', kind: 39999, pubkey: TA_PUB, name: 'rel 2', created_at: 1700000009,
+}, [['d', 'rel-2-rec'], ['nodeFrom', U.forkLastLocked], ['nodeTo', U.record], ['relationshipType', 'RELATED_TO']]);
+
+let neo4jWrites = 0;
+function makeDriverStub() {
+  const runCypher = async (q, p) => E.run(state, q, p || {}, { write: false }).rows;
+  const writeCypher = async (q, p) => { neo4jWrites++; return E.run(state, q, p || {}, { write: true }).rows; };
+  const writeStatements = async (stmts) => {
+    const out = [];
+    for (const s of stmts) {
+      neo4jWrites++;
+      out.push(E.run(state, typeof s === 'string' ? s : s.cypher, typeof s === 'string' ? {} : (s.params || {}), { write: true }).rows);
+    }
+    return out;
+  };
+  return {
+    runCypher,
+    writeCypher,
+    writeStatements,
+    streamCypher: async (q, p, on) => { for (const r of await runCypher(q, p)) on(r); },
+    getDriver: () => { throw new Error('stack-free: no live Neo4j'); },
+    closeDriver: async () => {},
+    toJS: (v) => v,
+  };
+}
+stubModule(require.resolve(path.join(ROOT, 'src/lib/neo4j-driver')), makeDriverStub());
+
+const lmdbData = new Map([
+  ['key-ord-elem', { updatedAt: 1700000005, data: { note: { body: 'orig-lmdb' } } }],
+]);
+let lmdbPuts = 0;
+stubModule(require.resolve(path.join(ROOT, 'src/lib/tapestry-store')), {
+  get: (k) => lmdbData.get(k) || null,
+  put: async (k, data, meta = {}) => { lmdbPuts++; const env = { updatedAt: Date.now(), ...meta, data }; lmdbData.set(k, env); return env; },
+  remove: async (k) => { lmdbData.delete(k); },
+  stats: () => ({ count: lmdbData.size, path: '(stub)' }),
+  listKeys: () => [...lmdbData.keys()],
+  close: () => {},
+});
+
+stubModule(require.resolve(path.join(ROOT, 'src/utils/assistantKeys')), {
+  getOwnerAssistantPubkey: () => TA_PUB,
+  getOwnerAssistantPrivkeyHex: () => TA_PRIV,
+  getOwnerAssistantKeys: () => ({ pubkey: TA_PUB, privkey: TA_PRIV, privkeyHex: TA_PRIV, privkeyBytes: Uint8Array.from(Buffer.from(TA_PRIV, 'hex')) }),
+  loadTAKey: () => Uint8Array.from(Buffer.from(TA_PRIV, 'hex')),
+});
+
+const publishedEvents = [];
+const origExec = childProcess.exec;
+const origExecSync = childProcess.execSync;
+childProcess.exec = function (cmd, opts, cb) {
+  if (typeof opts === 'function') { cb = opts; opts = {}; }
+  const s = String(cmd || '').trim();
+  if (s.startsWith('strfry import')) {
+    const stdin = new EventEmitter();
+    let buf = '';
+    stdin.write = (c) => { buf += String(c); return true; };
+    stdin.end = (c) => {
+      if (c) buf += String(c);
+      for (const line of buf.split('\n')) {
+        if (line.trim()) {
+          try { publishedEvents.push(JSON.parse(line)); } catch {}
+        }
+      }
+      setImmediate(() => cb && cb(null, '', ''));
+    };
+    return { stdin };
+  }
+  return origExec.call(this, cmd, opts, cb);
+};
+childProcess.execSync = function (cmd, opts) {
+  const s = String(cmd || '').trim();
+  if (s.startsWith('strfry import')) {
+    const buf = String((opts && opts.input) || '');
+    for (const line of buf.split('\n')) {
+      if (line.trim()) {
+        try { publishedEvents.push(JSON.parse(line)); } catch {}
+      }
+    }
+    return '';
+  }
+  return origExecSync.call(this, cmd, opts);
+};
+
+async function main() {
+  const settingsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rr-settings-'));
+  const settingsPath = path.join(settingsDir, 'settings.json');
+  fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: spec.safetyOn !== false } }));
+  process.env.TAPESTRY_SETTINGS_PATH = settingsPath;
+  process.env.TA_PUBKEY = TA_PUB;
+
+  const installedFirmware = require(path.join(ROOT, 'src/lib/installedFirmware'));
+  const driver = require(path.join(ROOT, 'src/lib/neo4j-driver'));
+  installedFirmware.invalidate();
+  await installedFirmware.ensure(driver.runCypher);
+
+  const express = require(path.join(ROOT, 'node_modules/express'));
+  const app = express();
+  app.use(express.json({ limit: '16mb' }));
+  app.use((req, _res, next) => { req.localTrusted = true; next(); });
+  const { registerNormalizeRoutes } = require(path.join(ROOT, 'src/api/normalize'));
+  const { registerTapestryKeyRoutes } = require(path.join(ROOT, 'src/api/tapestry-key'));
+  await registerNormalizeRoutes(app);
+  registerTapestryKeyRoutes(app);
+
+  function callApp(method, urlStr, body) {
+    return new Promise((resolve, reject) => {
+      const url = new URL(urlStr, 'http://localhost');
+      const req = {
+        method, url: url.pathname + url.search, path: url.pathname,
+        query: Object.fromEntries(url.searchParams), params: {}, body: body || {},
+        headers: { 'content-type': 'application/json' },
+        get: (h) => (h.toLowerCase() === 'content-type' ? 'application/json' : undefined),
+        connection: { remoteAddress: '127.0.0.1' }, socket: { remoteAddress: '127.0.0.1' }, ip: '127.0.0.1',
+        session: { authenticated: true, pubkey: OWNER_PUB }, app,
+      };
+      const res = new EventEmitter();
+      res.statusCode = 200; res._headers = {};
+      res.status = (c) => { res.statusCode = c; return res; };
+      res.set = (k, v) => { res._headers[k] = v; return res; };
+      res.setHeader = (k, v) => { res._headers[k] = v; return res; };
+      res.getHeader = (k) => res._headers[k];
+      res.json = (d) => resolve({ status: res.statusCode, body: d });
+      res.send = (d) => res.json(d);
+      app.handle(req, res, (err) => { if (err) reject(err); else resolve({ status: 404, body: { success: false } }); });
+    });
+  }
+
+  const resolveBody = (b) => JSON.parse(JSON.stringify(b || {}), (_k, v) => (typeof v === 'string' && v.startsWith('$U.') ? U[v.slice(3)] : v));
+  const beforePub = publishedEvents.length, beforeW = neo4jWrites, beforePut = lmdbPuts;
+  const res = await callApp(spec.method || 'POST', spec.route, resolveBody(spec.body));
+  process.stdout.write('@@RESULT@@' + JSON.stringify({
+    res,
+    publishedDelta: publishedEvents.length - beforePub,
+    writesDelta: neo4jWrites - beforeW,
+    lmdbPutsDelta: lmdbPuts - beforePut,
+  }) + '\n');
+  fs.rmSync(settingsDir, { recursive: true, force: true });
+}
+
+main().catch((err) => {
+  process.stderr.write(String(err && err.stack ? err.stack : err) + '\n');
+  process.exit(1);
+});
+`;
+
+let tmpChild = null;
+function ensureChild() {
+  if (!tmpChild) {
+    tmpChild = path.join(os.tmpdir(), `rr-child-${process.pid}.js`);
+    fs.writeFileSync(tmpChild, CHILD_SRC);
+  }
+  return tmpChild;
+}
+
+function runCase(spec) {
+  const r = spawnSync(process.execPath, [ensureChild()], {
+    cwd: ROOT,
+    env: { ...process.env, RR_REPO: ROOT, RR_SPEC: JSON.stringify(spec) },
+    encoding: 'utf8',
+    timeout: 60000,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  const idx = String(r.stdout || '').indexOf('@@RESULT@@');
+  if (idx < 0) {
+    throw new Error(`Child failed (exit ${r.status}): ${String(r.stderr || r.stdout).slice(-600)}`);
+  }
+  return JSON.parse(r.stdout.slice(idx + 10));
+}
+
+function assertRefused409(out, label, expectZero = true) {
+  assert(out.res.status === 409 && out.res.body && out.res.body.success === false,
+    `${label}: expected 409 refusal, got ${out.res.status} ${show(out.res.body)}`);
+  if (expectZero) {
+    assert(out.publishedDelta === 0 && out.writesDelta === 0 && out.lmdbPutsDelta === 0,
+      `${label}: expected 0 writes/publishes/lmdbPuts, got pub=${out.publishedDelta} w=${out.writesDelta} lmdb=${out.lmdbPutsDelta}`);
+  }
+}
+
+function assertAllowed200(out, label) {
+  assert(out.res.status === 200 && out.res.body && out.res.body.success === true,
+    `${label}: expected 200 success, got ${out.res.status} ${show(out.res.body)}`);
+}
+
+// ── Tests ────────────────────────────────────────────────────────────────────────
+
+test('RR1: add-relationship and delete-relationship enforce link locks (firmware pair on/off, record always refused, ordinary allowed)', () => {
+  for (const route of ['/api/normalize/add-relationship', '/api/normalize/delete-relationship']) {
+    // Firmware pair: HAS_ELEMENT and IS_A_SUPERSET_OF
+    for (const [from, to, relType] of [
+      ['$U.wordSup', '$U.fwElem', 'HAS_ELEMENT'],
+      ['$U.wordSup', '$U.fwSet', 'IS_A_SUPERSET_OF'],
+    ]) {
+      assertRefused409(runCase({ route, safetyOn: true, body: { fromUuid: from, toUuid: to, relType } }), `${route} fw ${relType} on`);
+      assertAllowed200(runCase({ route, safetyOn: false, body: { fromUuid: from, toUuid: to, relType } }), `${route} fw ${relType} off`);
+    }
+
+    // Installed-firmware record on either end -> refused with safety ON and OFF!
+    for (const safetyOn of [true, false]) {
+      assertRefused409(runCase({ route, safetyOn, body: { fromUuid: '$U.noteSup', toUuid: '$U.record', relType: 'HAS_ELEMENT' } }), `${route} ->record safety=${safetyOn}`);
+      assertRefused409(runCase({ route, safetyOn, body: { fromUuid: '$U.record', toUuid: '$U.ordElem', relType: 'HAS_ELEMENT' } }), `${route} record-> safety=${safetyOn}`);
+    }
+
+    // Ordinary pair -> allowed with safety ON!
+    assertAllowed200(runCase({ route, safetyOn: true, body: { fromUuid: '$U.noteSup', toUuid: '$U.ordElem2', relType: 'HAS_ELEMENT' } }), `${route} ord HAS_ELEMENT on`);
+    assertAllowed200(runCase({ route, safetyOn: true, body: { fromUuid: '$U.noteSup', toUuid: '$U.ordSet', relType: 'IS_A_SUPERSET_OF' } }), `${route} ord IS_A_SUPERSET_OF on`);
+  }
+});
+
+test('RR2: fork-node checks source, edited landing d-tag, and all swappable links before the first write', () => {
+  const route = '/api/normalize/fork-node';
+
+  // Firmware node/concept: refused on, allowed off
+  assertRefused409(runCase({ route, safetyOn: true, body: { name: 'Firmware Sample' } }), 'fork firmware node on');
+  assertAllowed200(runCase({ route, safetyOn: false, body: { name: 'Firmware Sample' } }), 'fork firmware node off');
+
+  // Installed-firmware record: refused on and off
+  for (const safetyOn of [true, false]) {
+    assertRefused409(runCase({ route, safetyOn, body: { name: 'installed-firmware' } }), `fork record safety=${safetyOn}`);
+  }
+
+  // Ordinary node whose editTags changes `d` tag to land on a firmware node: refused on, allowed off
+  assertRefused409(runCase({ route, safetyOn: true, body: { name: 'Ordinary Sample', editTags: { d: 'fw-sample-elem' } } }), 'fork landing on fw on');
+  assertAllowed200(runCase({ route, safetyOn: false, body: { name: 'Ordinary Sample', editTags: { d: 'fw-sample-elem' } } }), 'fork landing on fw off');
+
+  // Ordinary node whose editTags changes `d` tag to land on the installed-firmware record: refused on and off
+  for (const safetyOn of [true, false]) {
+    assertRefused409(runCase({ route, safetyOn, body: { name: 'Ordinary Sample', editTags: { d: 'installed-firmware' } } }), `fork landing on record safety=${safetyOn}`);
+  }
+
+  // Ordinary node with 2 swappable relationships where only the LAST touches the record: 0 publishes, 0 writes!
+  assertRefused409(runCase({ route, safetyOn: true, body: { name: 'Fork Last Locked' } }), 'fork last-swappable-link locked on');
+  assertRefused409(runCase({ route, safetyOn: false, body: { name: 'Fork Last Locked' } }), 'fork last-swappable-link locked off');
+
+  // Ordinary node with ordinary d-tag: allowed on and off
+  assertAllowed200(runCase({ route, safetyOn: true, body: { name: 'Ordinary Sample' } }), 'fork ordinary on');
+});
+
+test('RR3: reconcile-primary-property locks firmware concepts and locked primary-property nodes before writing', () => {
+  const route = '/api/normalize/reconcile-primary-property';
+
+  // Firmware concept: refused on (firmware-concept), allowed off
+  const fwOn = runCase({ route, safetyOn: true, body: { concept: 'word' } });
+  assertRefused409(fwOn, 'reconcile word on');
+  assert(fwOn.res.body.code === 'firmware-concept', `reconcile word on expected firmware-concept, got ${show(fwOn.res.body)}`);
+  assertAllowed200(runCase({ route, safetyOn: false, body: { concept: 'word' } }), 'reconcile word off');
+
+  // Ordinary concept: allowed on
+  assertAllowed200(runCase({ route, safetyOn: true, body: { concept: 'note' } }), 'reconcile note on');
+
+  // Mixed concept: ordinary header & schema, ONLY primary property is firmware node
+  assertRefused409(runCase({ route, safetyOn: true, body: { concept: 'mixed-fw-pp' } }), 'reconcile mixed-fw-pp on');
+  assertAllowed200(runCase({ route, safetyOn: false, body: { concept: 'mixed-fw-pp' } }), 'reconcile mixed-fw-pp off');
+
+  // Mixed concept: ordinary header & schema, primary property is installed-firmware record (refused on and off!)
+  for (const safetyOn of [true, false]) {
+    assertRefused409(runCase({ route, safetyOn, body: { concept: 'mixed-rec-pp' } }), `reconcile mixed-rec-pp safety=${safetyOn}`);
+  }
+});
+
+test('RR4: migrate-primary-property-ztags pre-checks all matching nodes before the first write', () => {
+  const route = '/api/normalize/migrate-primary-property-ztags';
+
+  // Ordinary PP first, firmware PP last: refused BEFORE first write (0 publishes, 0 writes) when safety=on!
+  assertRefused409(runCase({ route, safetyOn: true, migrateMode: 'ord-and-fw' }), 'migrate ord+fw on');
+  const offRes = runCase({ route, safetyOn: false, migrateMode: 'ord-and-fw' });
+  assertAllowed200(offRes, 'migrate ord+fw off');
+  assert(Array.isArray(offRes.res.body.migrated) && offRes.res.body.migrated.length >= 2
+    && offRes.res.body.migrated.some((m) => m.uuid.endsWith(':word-primary-property'))
+    && offRes.res.body.migrated.some((m) => m.uuid.endsWith(':note-primary-property')),
+    `migrate ord+fw off expected both note and word PPs migrated, got ${show(offRes.res.body)}`);
+
+  // Only ordinary PP needs migration: allowed with safety=on!
+  const ordRes = runCase({ route, safetyOn: true, migrateMode: 'ord-only' });
+  assertAllowed200(ordRes, 'migrate ord-only on');
+  assert(Array.isArray(ordRes.res.body.migrated) && ordRes.res.body.migrated.length === 1,
+    `migrate ord-only on expected 1 migrated, got ${show(ordRes.res.body)}`);
+
+  // Record PP in queue: refused with safety ON and OFF, 0 publishes/writes!
+  for (const safetyOn of [true, false]) {
+    assertRefused409(runCase({ route, safetyOn, migrateMode: 'record-pp' }), `migrate record-pp safety=${safetyOn}`);
+  }
+});
+
+test('RR5: all six retired routes answer 410 naming their replacement operation and write nothing, while GET /api/tapestry-key/:key stays open', () => {
+  const retired = [
+    { route: '/api/normalize/enumerate', body: { enumeratingConcept: 'project', property: 'body', targetConcept: 'note' }, expectRe: /graph enumerate/i },
+    { route: '/api/normalize/link-concepts', body: { parent: 'project', child: 'note' }, expectRe: /graph link-set/i },
+    { route: '/api/normalize/add-subset', body: { parentUuid: '$U.noteSup', name: 'New Subset' }, expectRe: /graph create-set/i },
+    { route: '/api/normalize/set-json-tag', body: { uuid: '$U.ordElem', json: { note: { body: 'changed' } } }, expectRe: /graph update-node/i },
+    { route: '/api/normalize/set-slug', body: { concept: 'note', slug: 'note-new' }, expectRe: /graph update-concept/i },
+    { route: '/api/tapestry-key/key-ord-elem', body: { data: { note: { body: 'changed-lmdb' } } }, expectRe: /(derive|graph update-node)/i },
+  ];
+
+  for (const safetyOn of [true, false]) {
+    for (const c of retired) {
+      const out = runCase({ route: c.route, safetyOn, body: c.body });
+      assert(out.res.status === 410 && out.res.body && out.res.body.success === false,
+        `${c.route} (safety=${safetyOn}): expected 410 { success: false }, got ${out.res.status} ${show(out.res.body)}`);
+      assert(c.expectRe.test(String(out.res.body.error || '')),
+        `${c.route} (safety=${safetyOn}): 410 error must name replacement (${c.expectRe}); got ${show(out.res.body.error)}`);
+      assert(out.publishedDelta === 0 && out.writesDelta === 0 && out.lmdbPutsDelta === 0,
+        `${c.route} (safety=${safetyOn}): must write nothing; got pub=${out.publishedDelta} w=${out.writesDelta} lmdb=${out.lmdbPutsDelta}`);
+    }
+  }
+
+  // GET /api/tapestry-key/:key must remain working!
+  const getRes = runCase({ method: 'GET', route: '/api/tapestry-key/key-ord-elem', safetyOn: true });
+  assertAllowed200(getRes, 'GET /api/tapestry-key/key-ord-elem');
+  assert(getRes.res.body.data && getRes.res.body.data.data && getRes.res.body.data.data.note.body === 'orig-lmdb',
+    `GET /api/tapestry-key/:key must return stored LMDB entry; got ${show(getRes.res.body)}`);
+});
+
+test('RR6: routeAccess, openapi.yaml, catalog, and ADR 0006 reflect the six closed routes and five covered routes', () => {
+  const { resolveRouteAccess } = require(ROUTE_ACCESS);
+  for (const p of [
+    '/api/normalize/enumerate',
+    '/api/normalize/link-concepts',
+    '/api/normalize/add-subset',
+    '/api/normalize/set-json-tag',
+    '/api/normalize/set-slug',
+    '/api/tapestry-key/:key',
+  ]) {
+    assert(resolveRouteAccess('POST', p) === 'owner-only', `routeAccess must keep POST ${p} as owner-only`);
+  }
+  assert(resolveRouteAccess('GET', '/api/tapestry-key/:key') === 'public', 'routeAccess must keep GET /api/tapestry-key/:key as public');
+
+  const doc = yaml.load(fs.readFileSync(OPENAPI, 'utf8'));
+  const retiredOpenApi = [
+    ['/api/normalize/enumerate', /graph enumerate/i],
+    ['/api/normalize/link-concepts', /graph link-set/i],
+    ['/api/normalize/add-subset', /graph create-set/i],
+    ['/api/normalize/set-json-tag', /graph update-node/i],
+    ['/api/normalize/set-slug', /graph update-concept/i],
+    ['/api/tapestry-key/{key}', /(derive|graph update-node)/i],
+  ];
+  for (const [p, re] of retiredOpenApi) {
+    const postOp = doc.paths && doc.paths[p] && doc.paths[p].post;
+    assert(postOp, `openapi.yaml must document POST ${p}`);
+    assert('410' in (postOp.responses || {}), `openapi.yaml POST ${p} must document 410`);
+    assert(!('200' in (postOp.responses || {})), `openapi.yaml POST ${p} must not document 200`);
+    assert(!postOp.requestBody, `openapi.yaml POST ${p} must not document requestBody`);
+    assert('401' in (postOp.responses || {}) && '403' in (postOp.responses || {}), `openapi.yaml POST ${p} must keep 401 and 403`);
+    assert(re.test(`${postOp.summary || ''} ${postOp.description || ''} ${postOp.responses['410']?.description || ''}`),
+      `openapi.yaml POST ${p} must name replacement (${re})`);
+  }
+  assert(doc.paths['/api/tapestry-key/{key}']?.get?.responses?.['200'], 'openapi.yaml GET /api/tapestry-key/{key} must keep 200');
+
+  const cat = fs.readFileSync(CATALOG, 'utf8');
+  for (const token of ['normalize/enumerate', 'normalize/link-concepts', 'normalize/add-subset', 'normalize/set-json-tag', 'normalize/set-slug', 'POST /api/tapestry-key/:key']) {
+    const line = cat.split('\n').find((l) => l.includes(token) && /410|closed|retired/i.test(l));
+    assert(line, `GRAPH_OPERATIONS_CATALOG.md must mark ${token} closed/410`);
+  }
+
+  const adr = fs.readFileSync(ADR_0006, 'utf8');
+  for (const name of [
+    '/api/normalize/add-relationship',
+    '/api/normalize/delete-relationship',
+    '/api/normalize/fork-node',
+    '/api/normalize/reconcile-primary-property',
+    '/api/normalize/migrate-primary-property-ztags',
+    '/api/normalize/enumerate',
+    '/api/normalize/link-concepts',
+    '/api/normalize/add-subset',
+    '/api/normalize/set-json-tag',
+    '/api/normalize/set-slug',
+    'POST /api/tapestry-key/:key',
+  ]) {
+    assert(adr.includes(name), `ADR 0006 must name ${name}`);
+  }
+});
+
+async function run() {
+  let pass = 0, fail = 0;
+  try {
+    for (const [name, fn] of tests) {
+      try {
+        await fn();
+        console.log(`  PASS  ${name}`);
+        pass++;
+      } catch (err) {
+        console.log(`  FAIL  ${name}`);
+        console.log(`        ${err && err.message ? err.message : err}`);
+        fail++;
+      }
+    }
+  } finally {
+    if (tmpChild) { try { fs.unlinkSync(tmpChild); } catch {} }
+  }
+  console.log(`\napi-routes-firmware-locks-relationships-and-retirements: ${pass} passed, ${fail} failed`);
+  return { pass, fail };
+}
+
+if (require.main === module) {
+  run().then(({ fail }) => process.exit(fail ? 1 : 0));
+}
+
+module.exports = { run };

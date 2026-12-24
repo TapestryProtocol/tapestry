@@ -2149,7 +2149,7 @@ async function handleSaveSchema(req, res) {
     // found, not whichever one has the name (graph-operations-foundation #10).
     let primaryProperty;
     try {
-      const rec = await reconcilePrimaryPropertyForConcept(concept, { headerUuid });
+      const rec = await reconcilePrimaryPropertyForConcept(concept, { headerUuid, req });
       if (rec.success) {
         primaryProperty = { result: rec.result, ...(rec.properties ? { properties: rec.properties } : {}) };
       } else if (rec.code === 'no-primary-property' || rec.code === 'schema-shape' || rec.code === 'pp-unreadable') {
@@ -2197,7 +2197,7 @@ async function handleSaveSchema(req, res) {
 // the save found, so the fold reconciles that concept and no other
 // (graph-operations-foundation #10); the standalone endpoint still finds it by
 // name.
-async function reconcilePrimaryPropertyForConcept(concept, { headerUuid } = {}) {
+async function reconcilePrimaryPropertyForConcept(concept, { headerUuid, req } = {}) {
   // The save-schema lookup idiom, extended to the primary-property node.
   const header = headerUuid
     ? 'MATCH (h:NostrEvent|TapestryNode {uuid: $headerUuid})'
@@ -2270,6 +2270,29 @@ async function reconcilePrimaryPropertyForConcept(concept, { headerUuid } = {}) 
   const before = current && current.properties ? Object.keys(current.properties) : [];
   const wrapper = { ...ppWrapper, property: target };
 
+  if (!firmwareLock.isInstallRequest(req)) {
+    const lockErr = firmwareLock.addressesLockRefusal(
+      [rows[0].headerUuid, schemaUuid, ppUuid],
+      { req, name: concept, conceptCode: 'firmware-concept' },
+    );
+    if (lockErr) return { success: false, status: 409, code: lockErr.code, error: lockErr.message };
+    const taPub = nt().getPublicKey(getPrivkey());
+    const ppTags = await runCypher(`
+      MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag {type: 'd'})
+      RETURN t.value AS d
+      LIMIT 1
+    `, { uuid: ppUuid });
+    if (ppTags[0]?.d) {
+      const ppKind = ppUuid.startsWith('39998:') ? 39998 : 39999;
+      const writeErr = firmwareLock.writeLockRefusal(
+        ppUuid,
+        { kind: ppKind, tags: [['d', ppTags[0].d]] },
+        { req, pubkey: taPub, name: concept },
+      );
+      if (writeErr) return { success: false, status: 409, code: writeErr.code, error: writeErr.message };
+    }
+  }
+
   await regenerateJson(ppUuid, wrapper);
 
   return {
@@ -2290,7 +2313,11 @@ async function handleReconcilePrimaryProperty(req, res) {
     }
     const { concept } = req.body || {};
     if (!concept) return res.status(400).json({ success: false, error: 'Missing concept name' });
-    return res.json(await reconcilePrimaryPropertyForConcept(concept));
+    const out = await reconcilePrimaryPropertyForConcept(concept, { req });
+    if (out.status === 409) {
+      return res.status(409).json({ success: false, code: out.code, error: out.error });
+    }
+    return res.json(out);
   } catch (error) {
     console.error('normalize/reconcile-primary-property error:', error);
     return res.status(500).json({ success: false, error: error.message });
@@ -4200,23 +4227,22 @@ async function handleMigratePrimaryPropertyZTags(req, res) {
       MATCH (n:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h:ListHeader)
       MATCH (n)-[:HAS_TAG]->(z:NostrEventTag {type: 'z'})
       WHERE z.value <> $newZTag
-      RETURN n.uuid AS uuid, n.name AS name, z.value AS oldZTag
+      RETURN DISTINCT n.uuid AS uuid, n.name AS name, z.value AS oldZTag
     `, { newZTag });
 
     if (ppNodes.length === 0) {
       return res.json({ success: true, message: 'All primary property nodes already have correct z-tags.', migrated: [] });
     }
 
-    const migrated = [];
+    // Read and build every planned event before the first write so any locked target refuses with zero writes.
+    const planned = [];
     for (const pp of ppNodes) {
-      // Read existing tags
       const tagRows = await runCypher(`
         MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)
         RETURN t.type AS type, t.value AS value, t.value1 AS value1, t.value2 AS value2
         ORDER BY t.uuid
       `, { uuid: pp.uuid });
 
-      // Rebuild tags with corrected z-tag
       const tags = tagRows.map(t => {
         const tag = [t.type];
         if (t.type === 'z') {
@@ -4230,6 +4256,18 @@ async function handleMigratePrimaryPropertyZTags(req, res) {
       });
 
       const kind = pp.uuid.startsWith('39998:') ? 39998 : 39999;
+      planned.push({ pp, kind, tags });
+    }
+
+    if (!firmwareLock.isInstallRequest(req)) {
+      const taPub = nt().getPublicKey(getPrivkey());
+      for (const item of planned) {
+        if (firmwareLock.refuseLockedWrite(res, item.pp.uuid, { kind: item.kind, tags: item.tags }, { req, pubkey: taPub, name: item.pp.name })) return;
+      }
+    }
+
+    const migrated = [];
+    for (const { pp, kind, tags } of planned) {
       const evt = signAndFinalize({ kind, tags, content: '' });
       await publishToStrfry(evt);
       await importEventDirect(evt, pp.uuid);
@@ -4249,284 +4287,29 @@ async function handleMigratePrimaryPropertyZTags(req, res) {
 }
 
 // ══════════════════════════════════════════════════════════════
-// POST /api/normalize/link-concepts
-//   Body: { parent: "<concept name>", child: "<concept name>" }
-//   Creates IS_A_SUPERSET_OF between parent's Superset → child's Superset.
+// Retired normalize write routes — answer 410 and write nothing.
 // ══════════════════════════════════════════════════════════════
-async function handleLinkConcepts(req, res) {
-  try {
-    const { parent, child } = req.body || {};
-    if (!parent) return res.status(400).json({ success: false, error: 'Missing parent concept name' });
-    if (!child) return res.status(400).json({ success: false, error: 'Missing child concept name' });
+const RETIRED_NORMALIZE_ROUTES = Object.freeze({
+  linkConcepts: 'POST /api/normalize/link-concepts is closed. Use graph link-set instead.',
+  enumerate: 'POST /api/normalize/enumerate is closed. Use graph enumerate instead.',
+  setSlug: 'POST /api/normalize/set-slug is closed. Use graph update-concept instead.',
+  setJsonTag: 'POST /api/normalize/set-json-tag is closed. Use graph update-node instead.',
+});
 
-    // Find parent superset
-    const parentRows = await runCypher(`
-      MATCH (h:ListHeader)-[:HAS_TAG]->(t:NostrEventTag {type: 'names'})
-      WHERE toLower(t.value) = toLower($name)
-      MATCH (h)-[:${REL.CLASS_THREAD_INITIATION}]->(s:Superset)
-      OPTIONAL MATCH (s)-[:HAS_TAG]->(n:NostrEventTag {type: 'name'})
-      RETURN s.uuid AS supersetUuid, n.value AS supersetName, t.value AS concept
-      LIMIT 1
-    `, { name: parent });
-    if (!parentRows.length) return res.json({ success: false, error: `Concept "${parent}" not found or has no Superset` });
-
-    // Find child superset
-    const childRows = await runCypher(`
-      MATCH (h:ListHeader)-[:HAS_TAG]->(t:NostrEventTag {type: 'names'})
-      WHERE toLower(t.value) = toLower($name)
-      MATCH (h)-[:${REL.CLASS_THREAD_INITIATION}]->(s:Superset)
-      OPTIONAL MATCH (s)-[:HAS_TAG]->(n:NostrEventTag {type: 'name'})
-      RETURN s.uuid AS supersetUuid, n.value AS supersetName, t.value AS concept
-      LIMIT 1
-    `, { name: child });
-    if (!childRows.length) return res.json({ success: false, error: `Concept "${child}" not found or has no Superset` });
-
-    const p = parentRows[0], c = childRows[0];
-
-    // Check if already linked
-    const existing = await runCypher(`
-      MATCH (a:NostrEvent|TapestryNode {uuid: $from})-[:${REL.CLASS_THREAD_PROPAGATION}]->(b:NostrEvent|TapestryNode {uuid: $to})
-      RETURN count(*) AS cnt
-    `, { from: p.supersetUuid, to: c.supersetUuid });
-    if (existing[0]?.cnt > 0) {
-      return res.json({ success: false, error: `"${p.concept}" is already a superset of "${c.concept}"` });
-    }
-
-    // Create relationship event
-    const relEvent = signAndFinalize({
-      kind: 39999, content: '',
-      tags: [
-        ['d', randomDTag()],
-        ['name', `${p.supersetName} ${REL.CLASS_THREAD_PROPAGATION} ${c.supersetName}`],
-        ['z', firmware.conceptUuid('relationship')],
-        ['nodeFrom', p.supersetUuid],
-        ['nodeTo', c.supersetUuid],
-        ['relationshipType', REL.CLASS_THREAD_PROPAGATION],
-      ],
-    });
-    await publishToStrfry(relEvent);
-    await importEventDirect(relEvent, `39999:${relEvent.pubkey}:${relEvent.tags.find(t=>t[0]==='d')[1]}`);
-
-    // Wire in Neo4j
-    await writeCypher(`
-      MATCH (a:NostrEvent|TapestryNode {uuid: $from}), (b:NostrEvent|TapestryNode {uuid: $to})
-      MERGE (a)-[:${REL.CLASS_THREAD_PROPAGATION}]->(b)
-    `, { from: p.supersetUuid, to: c.supersetUuid });
-
-    return res.json({
-      success: true,
-      message: `Linked: "${p.concept}" is a superset of "${c.concept}"`,
-      parent: { concept: p.concept, supersetUuid: p.supersetUuid },
-      child: { concept: c.concept, supersetUuid: c.supersetUuid },
-    });
-  } catch (error) {
-    console.error('normalize/link-concepts error:', error);
-    return res.status(500).json({ success: false, error: error.message });
-  }
+function handleLinkConcepts(_req, res) {
+  return res.status(410).json({ success: false, error: RETIRED_NORMALIZE_ROUTES.linkConcepts });
 }
 
-// ══════════════════════════════════════════════════════════════
-// POST /api/normalize/enumerate
-//   Body: { enumeratingConcept, property, targetConcept, propertyType?, createProperty? }
-//   Creates ENUMERATES relationship + optionally creates Property + IS_A_PROPERTY_OF.
-// ══════════════════════════════════════════════════════════════
-async function handleEnumerate(req, res) {
-  try {
-    const { enumeratingConcept, property: propName, targetConcept, propertyType, createProperty } = req.body || {};
-    if (!enumeratingConcept) return res.status(400).json({ success: false, error: 'Missing enumeratingConcept' });
-    if (!propName) return res.status(400).json({ success: false, error: 'Missing property name' });
-    if (!targetConcept) return res.status(400).json({ success: false, error: 'Missing targetConcept' });
-
-    const pType = propertyType || 'string';
-
-    // Find enumerating concept's superset
-    const enumRows = await runCypher(`
-      MATCH (h)-[:HAS_TAG]->(t:NostrEventTag)
-      WHERE (t.type = 'names' OR t.type = 'name') AND toLower(t.value) = toLower($name)
-      AND (h:ListHeader OR h:ListItem)
-      MATCH (h)-[:${REL.CLASS_THREAD_INITIATION}]->(s:Superset)
-      OPTIONAL MATCH (s)-[:HAS_TAG]->(n:NostrEventTag {type: 'name'})
-      RETURN s.uuid AS supersetUuid, n.value AS supersetName, t.value AS concept
-      LIMIT 1
-    `, { name: enumeratingConcept });
-    if (!enumRows.length) return res.json({ success: false, error: `Concept "${enumeratingConcept}" not found or has no Superset` });
-    const enumer = enumRows[0];
-
-    // Find or create property
-    let propRows = await runCypher(`
-      MATCH (p:Property)-[:HAS_TAG]->(n:NostrEventTag {type: 'name'})
-      WHERE toLower(n.value) = toLower($name)
-      RETURN p.uuid AS uuid, n.value AS name
-      LIMIT 1
-    `, { name: propName });
-
-    let propUuid, propDisplayName;
-    if (propRows.length > 0) {
-      propUuid = propRows[0].uuid;
-      propDisplayName = propRows[0].name;
-    } else if (createProperty) {
-      // A new property hangs under the target concept's primary property, and its address comes from it (BIBLE §6;
-      // story graph-operations-first-slice #45, ADR graph-operations-first-slice/0045 Decision 11). Found before
-      // anything is signed.
-      const ppRows = await runCypher(`
-        MATCH (h)-[:HAS_TAG]->(t:NostrEventTag)
-        WHERE (t.type = 'names' OR t.type = 'name') AND toLower(t.value) = toLower($name)
-        MATCH (pp:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h)
-        RETURN pp.uuid AS uuid
-        LIMIT 1
-      `, { name: targetConcept });
-      if (!ppRows.length || !ppRows[0].uuid) {
-        return res.json({ success: false, error: `Concept "${targetConcept}" was not found, or has no primary property, which a new property hangs under (BIBLE §6). POST /api/normalize/skeleton makes a concept's missing core nodes. Nothing was created.` });
-      }
-      const parentUuid = ppRows[0].uuid;
-      const propertyConceptUuid = firmware.conceptUuid('property');
-      const dTag = dtag.childDTag(propName, parentUuid);
-      const held = await heldAddress(dTag);
-      if (held) return res.json({ success: false, error: heldMessage(propName, held) });
-      const propEvent = signAndFinalize({
-        kind: 39999, content: '',
-        tags: [
-          ['d', dTag], ['name', propName], ['type', pType],
-          ['z', propertyConceptUuid],
-        ],
-      });
-      propUuid = `39999:${propEvent.pubkey}:${dTag}`;
-      propDisplayName = propName;
-      await publishToStrfry(propEvent);
-      await importEventDirect(propEvent, propUuid);
-      await writeCypher(`MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n:Property`, { uuid: propUuid });
-      await writeCypher(`
-        MATCH (prop:NostrEvent|TapestryNode {uuid: $propUuid}), (parent:NostrEvent|TapestryNode {uuid: $parentUuid})
-        MERGE (prop)-[:${REL.PROPERTY_MEMBERSHIP}]->(parent)
-      `, { propUuid, parentUuid });
-    } else {
-      return res.json({ success: false, error: `Property "${propName}" not found. Set createProperty: true to create it.` });
-    }
-
-    // Check if ENUMERATES already exists
-    const existingEnum = await runCypher(`
-      MATCH (s:NostrEvent|TapestryNode {uuid: $from})-[:${REL.PROPERTY_ENUMERATION}]->(p:NostrEvent|TapestryNode {uuid: $to})
-      RETURN count(*) AS cnt
-    `, { from: enumer.supersetUuid, to: propUuid });
-    if (existingEnum[0]?.cnt > 0) {
-      return res.json({ success: false, error: `ENUMERATES relationship already exists` });
-    }
-
-    // Create ENUMERATES relationship event
-    const enumEvent = signAndFinalize({
-      kind: 39999, content: '',
-      tags: [
-        ['d', randomDTag()],
-        ['name', `${enumer.supersetName} ${REL.PROPERTY_ENUMERATION} ${propDisplayName}`],
-        ['z', firmware.conceptUuid('relationship')],
-        ['nodeFrom', enumer.supersetUuid],
-        ['nodeTo', propUuid],
-        ['relationshipType', REL.PROPERTY_ENUMERATION],
-      ],
-    });
-    await publishToStrfry(enumEvent);
-    await importEventDirect(enumEvent, `39999:${enumEvent.pubkey}:${enumEvent.tags.find(t=>t[0]==='d')[1]}`);
-    await writeCypher(`
-      MATCH (a:NostrEvent|TapestryNode {uuid: $from}), (b:NostrEvent|TapestryNode {uuid: $to})
-      MERGE (a)-[:${REL.PROPERTY_ENUMERATION}]->(b)
-    `, { from: enumer.supersetUuid, to: propUuid });
-
-    // A property hangs under its concept's primary property or its parent property, never on a JSON schema node, so
-    // no IS_A_PROPERTY_OF to the target's schema is written or signed (BIBLE §6; story graph-operations-first-slice
-    // #45, ADR graph-operations-first-slice/0045 Decision 11). schemaWired stays in the answer, always false.
-    const schemaWired = false;
-
-    return res.json({
-      success: true,
-      message: `${enumer.concept} ${REL.PROPERTY_ENUMERATION} ${propDisplayName}`,
-      enumerating: { concept: enumer.concept, supersetUuid: enumer.supersetUuid },
-      property: { name: propDisplayName, uuid: propUuid },
-      schemaWired,
-    });
-  } catch (error) {
-    console.error('normalize/enumerate error:', error);
-    return res.status(500).json({ success: false, error: error.message });
-  }
+function handleEnumerate(_req, res) {
+  return res.status(410).json({ success: false, error: RETIRED_NORMALIZE_ROUTES.enumerate });
 }
 
-// ══════════════════════════════════════════════════════════════
-// POST /api/normalize/set-slug
-//   Body: { concept: "<name>", slug: "<slug-value>" }
-//   Updates the slug tag on a concept's header event.
-// ══════════════════════════════════════════════════════════════
-async function handleSetSlug(req, res) {
-  try {
-    const { concept, slug } = req.body || {};
-    if (!concept) return res.status(400).json({ success: false, error: 'Missing concept name' });
-    if (!slug) return res.status(400).json({ success: false, error: 'Missing slug value' });
+function handleSetSlug(_req, res) {
+  return res.status(410).json({ success: false, error: RETIRED_NORMALIZE_ROUTES.setSlug });
+}
 
-    // Find all matching concept headers; refuse when ambiguous.
-    const rows = await runCypher(`
-      MATCH (h:ListHeader)-[:HAS_TAG]->(t:NostrEventTag {type: 'names'})
-      WHERE toLower(t.value) = toLower($name)
-      RETURN h.uuid AS uuid, t.value AS name
-    `, { name: concept });
-    const byUuid = new Map();
-    for (const r of rows) {
-      if (r && r.uuid && !byUuid.has(r.uuid)) byUuid.set(r.uuid, r.name);
-    }
-    if (!byUuid.size) return res.json({ success: false, error: `Concept "${concept}" not found` });
-    if (byUuid.size > 1) {
-      return res.status(409).json({
-        success: false,
-        code: 'ambiguous-ref',
-        error: `More than one concept header matches "${concept}" (${byUuid.size} matches), so nothing was changed.`,
-      });
-    }
-
-    const [[headerUuid, headerName]] = [...byUuid.entries()];
-
-    // Check uniqueness
-    const dupes = await runCypher(`
-      MATCH (h:ListHeader)-[:HAS_TAG]->(s:NostrEventTag {type: 'slug'})
-      WHERE s.value = $slug AND h.uuid <> $uuid
-      RETURN h.uuid AS uuid LIMIT 1
-    `, { slug, uuid: headerUuid });
-    if (dupes.length > 0) return res.json({ success: false, error: `Slug "${slug}" is already used by another concept` });
-
-    // Get existing tags and rebuild with slug
-    const tagRows = await runCypher(`
-      MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)
-      RETURN t.type AS type, t.value AS value, t.value1 AS value1, t.value2 AS value2
-      ORDER BY t.uuid
-    `, { uuid: headerUuid });
-
-    let hasSlug = false;
-    const tags = [];
-    for (const t of tagRows) {
-      const tag = [t.type, t.value];
-      if (t.value1) tag.push(t.value1);
-      if (t.value2) tag.push(t.value2);
-      if (t.type === 'slug') {
-        tags.push(['slug', slug]);
-        hasSlug = true;
-      } else {
-        tags.push(tag);
-      }
-    }
-    if (!hasSlug) tags.push(['slug', slug]);
-
-    if (firmwareLock.refuseLockedWrite(res, headerUuid, { kind: 39998, tags }, { name: headerName })) return;
-
-    const evt = signAndFinalize({ kind: 39998, tags, content: '' });
-    await publishToStrfry(evt);
-    await importEventDirect(evt, headerUuid);
-
-    return res.json({
-      success: true,
-      message: `Slug "${slug}" set for concept "${headerName}"`,
-      uuid: headerUuid,
-      slug,
-    });
-  } catch (error) {
-    console.error('normalize/set-slug error:', error);
-    return res.status(500).json({ success: false, error: error.message });
-  }
+function handleSetJsonTag(_req, res) {
+  return res.status(410).json({ success: false, error: RETIRED_NORMALIZE_ROUTES.setJsonTag });
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -4828,13 +4611,7 @@ async function handleForkNode(req, res) {
       newTags = newTags.filter(t => !removeTags.includes(t[0]));
     }
 
-    // Create forked event
-    const forkedEvent = signAndFinalize({ kind: node.kind || 39999, tags: newTags, content: '' });
-    const forkedUuid = `${forkedEvent.kind}:${forkedEvent.pubkey}:${newDTag}`;
-    await publishToStrfry(forkedEvent);
-    await importEventDirect(forkedEvent, forkedUuid);
-
-    // Find relationships to swap (exclude AUTHORS, PROVIDED_THE_TEMPLATE_FOR, HAS_TAG)
+    // Find relationships to swap before the first write so any locked node, landing address, or link refuses with zero writes.
     const rels = await runCypher(`
       MATCH (r:Relationship)-[:HAS_TAG]->(nf:NostrEventTag {type: 'nodeFrom'}),
             (r)-[:HAS_TAG]->(nt:NostrEventTag {type: 'nodeTo'}),
@@ -4845,6 +4622,29 @@ async function handleForkNode(req, res) {
 
     const excluded = ['AUTHORS', 'PROVIDED_THE_TEMPLATE_FOR', 'HAS_TAG'];
     const swappable = rels.filter(r => !excluded.includes(r.relType));
+
+    const forkKind = node.kind || 39999;
+    const taPub = nt().getPublicKey(getPrivkey());
+    const finalDTag = (newTags.find((t) => t[0] === 'd') || [])[1] || newDTag;
+    const plannedForkUuid = `${forkKind}:${taPub}:${finalDTag}`;
+
+    if (!firmwareLock.isInstallRequest(req)) {
+      if (firmwareLock.refuseLockedNode(res, node.uuid, { req, name: node.name, conceptCode: 'firmware-concept' })) return;
+      if (firmwareLock.refuseLockedWrite(res, plannedForkUuid, { kind: forkKind, tags: newTags }, { req, pubkey: taPub, name: node.name, conceptCode: 'firmware-concept' })) return;
+      for (const r of swappable) {
+        const newFrom = r.nodeFrom === node.uuid ? plannedForkUuid : r.nodeFrom;
+        const newTo = r.nodeTo === node.uuid ? plannedForkUuid : r.nodeTo;
+        if (firmwareLock.refuseLockedLink(res, newFrom, newTo, r.relType, { req })) return;
+      }
+      if (firmwareLock.refuseLockedLink(res, node.uuid, plannedForkUuid, 'PROVIDED_THE_TEMPLATE_FOR', { req })) return;
+    }
+
+    // Create forked event
+    const forkedEvent = signAndFinalize({ kind: forkKind, tags: newTags, content: '' });
+    const forkedUuid = `${forkedEvent.kind}:${forkedEvent.pubkey}:${finalDTag}`;
+    await publishToStrfry(forkedEvent);
+    await importEventDirect(forkedEvent, forkedUuid);
+
     const swapped = [];
 
     for (const r of swappable) {
@@ -4993,63 +4793,6 @@ async function handleSetBTag(req, res) {
     });
   } catch (error) {
     console.error('normalize/set-b-tag error:', error);
-    return res.status(500).json({ success: false, error: error.message });
-  }
-}
-
-// ══════════════════════════════════════════════════════════════
-// POST /api/normalize/set-json-tag
-//   Body: { uuid, json? (object or string), remove? (bool) }
-//   Updates the json tag on a replaceable event.
-// ══════════════════════════════════════════════════════════════
-async function handleSetJsonTag(req, res) {
-  try {
-    const { uuid, json, remove } = req.body || {};
-    if (!uuid) return res.status(400).json({ success: false, error: 'Missing uuid' });
-    if (!remove && json === undefined) return res.status(400).json({ success: false, error: 'Missing json or remove flag' });
-
-    // Get existing tags
-    const tagRows = await runCypher(`
-      MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)
-      RETURN t.type AS type, t.value AS value, t.value1 AS value1, t.value2 AS value2
-      ORDER BY t.uuid
-    `, { uuid });
-    if (!tagRows.length) return res.json({ success: false, error: `Event "${uuid}" not found` });
-
-    const jsonStr = typeof json === 'string' ? json : JSON.stringify(json);
-    let newTags;
-    if (remove) {
-      newTags = tagRows.filter(t => t.type !== 'json').map(t => {
-        const tag = [t.type, t.value];
-        if (t.value1) tag.push(t.value1);
-        if (t.value2) tag.push(t.value2);
-        return tag;
-      });
-    } else {
-      let hasJson = false;
-      newTags = tagRows.map(t => {
-        const tag = [t.type, t.value];
-        if (t.value1) tag.push(t.value1);
-        if (t.value2) tag.push(t.value2);
-        if (t.type === 'json') { hasJson = true; return ['json', jsonStr]; }
-        return tag;
-      });
-      if (!hasJson) newTags.push(['json', jsonStr]);
-    }
-
-    const kind = uuid.startsWith('39998:') ? 39998 : 39999;
-    if (firmwareLock.refuseLockedWrite(res, uuid, { kind, tags: newTags })) return;
-    const evt = signAndFinalize({ kind, tags: newTags, content: '' });
-    await publishToStrfry(evt);
-    await importEventDirect(evt, uuid);
-
-    return res.json({
-      success: true,
-      message: `JSON tag ${remove ? 'removed from' : 'updated on'} ${uuid}`,
-      uuid,
-    });
-  } catch (error) {
-    console.error('normalize/set-json-tag error:', error);
     return res.status(500).json({ success: false, error: error.message });
   }
 }

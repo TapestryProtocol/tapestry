@@ -303,6 +303,7 @@ const ROUTE_ACCESS = Object.freeze({
   'GET /api/nip05/verify': PUBLIC_READ,
   'POST /api/normalize/add-node-as-element': OWNER_ONLY_ACTION,
   'POST /api/normalize/add-relationship': OWNER_ONLY_ACTION,
+  // Closed (410): use graph create-set. Kept registered as owner-only so non-owners still get 401/403 first.
   'POST /api/normalize/add-subset': OWNER_ONLY_ACTION,
   'POST /api/normalize/add-to-set': OWNER_ONLY_ACTION,
   'POST /api/normalize/adoption-disposition': OWNER_ONLY_ACTION,
@@ -316,10 +317,12 @@ const ROUTE_ACCESS = Object.freeze({
   'POST /api/normalize/create-set': OWNER_ONLY_ACTION,
   'POST /api/normalize/create-work-record': OWNER_ONLY_ACTION,
   'POST /api/normalize/delete-relationship': OWNER_ONLY_ACTION,
+  // Closed (410): use graph enumerate. Kept registered as owner-only so non-owners still get 401/403 first.
   'POST /api/normalize/enumerate': OWNER_ONLY_ACTION,
   'POST /api/normalize/fork-node': OWNER_ONLY_ACTION,
   'POST /api/normalize/generate-property-tree': OWNER_ONLY_ACTION,
   'POST /api/normalize/json': OWNER_ONLY_ACTION,
+  // Closed (410): use graph link-set. Kept registered as owner-only so non-owners still get 401/403 first.
   'POST /api/normalize/link-concepts': OWNER_ONLY_ACTION,
   'POST /api/normalize/make-proposal': OWNER_ONLY_ACTION,
   'POST /api/normalize/migrate-primary-property-ztags': OWNER_ONLY_ACTION,
@@ -334,7 +337,9 @@ const ROUTE_ACCESS = Object.freeze({
   'POST /api/normalize/save-element-json': OWNER_ONLY_ACTION,
   'POST /api/normalize/save-schema': OWNER_ONLY_ACTION,
   'POST /api/normalize/set-b-tag': OWNER_ONLY_ACTION,
+  // Closed (410): use graph update-node. Kept registered as owner-only so non-owners still get 401/403 first.
   'POST /api/normalize/set-json-tag': OWNER_ONLY_ACTION,
+  // Closed (410): use graph update-concept. Kept registered as owner-only so non-owners still get 401/403 first.
   'POST /api/normalize/set-slug': OWNER_ONLY_ACTION,
   'POST /api/normalize/skeleton': OWNER_ONLY_ACTION,
   'POST /api/normalize/skip-proposal': OWNER_ONLY_ACTION,
@@ -481,6 +486,7 @@ const ROUTE_ACCESS = Object.freeze({
   'GET /api/tags/applicability': PUBLIC_READ,
   'GET /api/tags/index': PUBLIC_READ,
   'GET /api/tapestry-key/:key': PUBLIC_READ,
+  // Closed (410): only the derive step writes to the cache (use graph update-node and derive/:key or derive-all/:label).
   'POST /api/tapestry-key/:key': OWNER_ONLY_ACTION,
   'POST /api/tapestry-key/derive-all/:label': OWNER_ACTION,
   'GET /api/tapestry-key/derive-status': PUBLIC_READ,
