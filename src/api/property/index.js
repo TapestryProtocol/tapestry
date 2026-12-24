@@ -9,6 +9,7 @@
 
 const { runCypher } = require('../../lib/neo4j-driver');
 const firmware = require('../../lib/routeFirmware');
+const firmwareLock = require('../../lib/routeFirmwareLock');
 const { regenerateJson } = require('../normalize/helpers');
 // A JSON schema's word types (ADR graph-operations-first-slice/0047 Decision 8).
 const { JSON_SCHEMA_WORD_TYPES } = require('../../lib/jsonSchemaWordTypes');
@@ -40,9 +41,9 @@ async function handleGenerateJsonSchema(req, res) {
       RETURN t.type AS type, t.value AS value
       ORDER BY t.uuid
     `, { uuid: schemaUuid });
-    const schemaKind = schemaUuid.startsWith('39998:') ? 39998 : 39999;
+    const schemaKind = Number(String(schemaUuid).split(':')[0]) === 39998 ? 39998 : 39999;
     const schemaTags = schemaTagRows.map((t) => [t.type, t.value]);
-    if (firmware.refuseLockedWrite(res, schemaUuid, { kind: schemaKind, tags: schemaTags }, { name: schemaName })) return;
+    if (firmwareLock.refuseLockedWrite(res, schemaUuid, { kind: schemaKind, tags: schemaTags }, { name: schemaName })) return;
 
     // Fetch all properties in the tree (at all depths) with their direct parent
     const allProps = await runCypher(`

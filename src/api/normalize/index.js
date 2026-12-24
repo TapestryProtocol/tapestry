@@ -14,6 +14,7 @@ const crypto = require('crypto');
 // The installed firmware, read from the graph on each request (src/lib/routeFirmware.js; ADR
 // graph-operations-first-slice/0112 Decisions 1 to 3): registerNormalizeRoutes loads it before every /api/normalize route.
 const firmware = require('../../lib/routeFirmware');
+const firmwareLock = require('../../lib/routeFirmwareLock');
 const { buildImportCypher, executeCypher } = require('../neo4j/eventSync');
 const { answerFailure } = require('../../lib/answer-failure');
 const dtag = require('../../lib/dtag');
@@ -3468,7 +3469,7 @@ async function handleSaveElementJson(req, res) {
     `, { uuid });
     const saveKind = uuid.startsWith('39998:') ? 39998 : 39999;
     const saveTags = saveTagRows.map((t) => [t.type, t.value]);
-    if (firmware.refuseLockedWrite(res, uuid, { kind: saveKind, tags: saveTags }, { name: rows[0].name })) return;
+    if (firmwareLock.refuseLockedWrite(res, uuid, { kind: saveKind, tags: saveTags }, { name: rows[0].name })) return;
 
     await regenerateJson(uuid, json);
 
@@ -4337,7 +4338,7 @@ async function handleSetSlug(req, res) {
     }
     if (!hasSlug) tags.push(['slug', slug]);
 
-    if (firmware.refuseLockedWrite(res, headerUuid, { kind: 39998, tags }, { name: headerName })) return;
+    if (firmwareLock.refuseLockedWrite(res, headerUuid, { kind: 39998, tags }, { name: headerName })) return;
 
     const evt = signAndFinalize({ kind: 39998, tags, content: '' });
     await publishToStrfry(evt);
@@ -4781,7 +4782,7 @@ async function handleSetBTag(req, res) {
     }
 
     const kind = uuid.startsWith('39998:') ? 39998 : 39999;
-    if (firmware.refuseLockedWrite(res, uuid, { kind, tags: newTags })) return;
+    if (firmwareLock.refuseLockedWrite(res, uuid, { kind, tags: newTags })) return;
     const evt = signAndFinalize({ kind, tags: newTags, content: '' });
     await publishToStrfry(evt);
 
@@ -4856,7 +4857,7 @@ async function handleSetJsonTag(req, res) {
     }
 
     const kind = uuid.startsWith('39998:') ? 39998 : 39999;
-    if (firmware.refuseLockedWrite(res, uuid, { kind, tags: newTags })) return;
+    if (firmwareLock.refuseLockedWrite(res, uuid, { kind, tags: newTags })) return;
     const evt = signAndFinalize({ kind, tags: newTags, content: '' });
     await publishToStrfry(evt);
     await importEventDirect(evt, uuid);

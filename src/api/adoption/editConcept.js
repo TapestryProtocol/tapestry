@@ -64,8 +64,9 @@ function defaultDeps() {
     importToGraph: d.importToGraph,
     checkFirmwareLock: async (coord, template, keys) => {
       const firmware = require('../../lib/routeFirmware');
+      const firmwareLock = require('../../lib/routeFirmwareLock');
       await firmware.load();
-      const err = firmware.writeLockRefusal(coord, template, { pubkey: keys && keys.pubkey });
+      const err = firmwareLock.writeLockRefusal(coord, template, { pubkey: keys && keys.pubkey });
       return err ? { status: 409, body: { success: false, code: err.code, error: err.message } } : null;
     },
     now: d.now,
