@@ -1076,7 +1076,7 @@ export function createPairingService({
     } catch (err) {
       if (err && err.name === 'StoreFullError') {
         return refuseJson(
-          'This server holds as many waiting pairing links as it allows; wait a few minutes and try again.',
+          'This server holds as many waiting pairing links as it allows; wait a few minutes, reload this page, and try again.',
           503,
           'temporarily_unavailable',
         );
