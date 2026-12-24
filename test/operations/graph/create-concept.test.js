@@ -64,10 +64,12 @@
  * Story graph-operations-first-slice #127 (ADR graph-operations-first-slice/0127 Decision 2; its test plan): the new
  * concept's Properties Set is a real set. CC2 above takes its Set label and its link to the primary property.
  *   CC46 coffee house's Properties Set is in line (Decision 1, read by test/helpers/propertiesSetGraph.js): labelled Set,
- *        one IS_A_SUPERSET_OF from property's superset, one HAS_ELEMENT to the primary property and none else; still an
+ *        one IS_A_SUPERSET_OF from property's superset, one HAS_ELEMENT to the primary property and to each of the three
+ *        property nodes made with it (story graph-operations-first-slice #132) and none else; still an
  *        element of properties-set's superset alone; the answer and the entry's eight nodes unchanged; the repeat wrote
  *        no second link
- *   CC47 the description says the Properties Set is a set under property's superset holding the concept's properties
+ *   CC47 the description says the Properties Set is a set under property's superset holding the concept's properties,
+ *        the three property nodes made with it among them (story graph-operations-first-slice #132)
  */
 
 const fs = require('fs');
@@ -227,6 +229,31 @@ function asOf0003(role, text) {
   return JSON.stringify(j);
 }
 
+/**
+ * The second way, since story graph-operations-first-slice #132 (ADR graph-operations-first-slice/0132 Decision 2): the
+ * concept's three fields have property nodes from the start, so its primary property and its property tree graph hold
+ * what a property write leaves in them. The route's JSON with what that adds, as an object: the primary property its
+ * title, its description and its section of the JSON schema without the fields (they are the property nodes'); the
+ * property tree graph the three nodes, each one's IS_A_PROPERTY_OF the primary property.
+ */
+const NEW_FIELDS = ['name', 'slug', 'description'];
+function asOf0132(role, text, g, d) {
+  const j = JSON.parse(text);
+  const section = JSON.parse(C.tags(g, d.concept.nodes.jsonSchema).find((t) => t.type === 'json').value).jsonSchema.properties[d.concept.key];
+  if (role === 'primaryProperty') {
+    j.property = { ...j.property, title: section.title, description: section.description, schema: { ...section, properties: {} } };
+  } else {
+    const pp = JSON.parse(C.tags(g, d.concept.nodes.primaryProperty).find((t) => t.type === 'json').value).word.slug;
+    for (const f of NEW_FIELDS) {
+      const uuid = C.node(g, d.properties.find((p) => p.field === f).property).props.uuid;
+      const slug = uuid.split(':')[2];
+      j.graph.nodes.push({ slug, uuid });
+      j.graph.relationships.push({ nodeFrom: { slug }, relationshipType: { slug: 'IS_A_PROPERTY_OF' }, nodeTo: { slug: pp } });
+    }
+  }
+  return j;
+}
+
 test('CC2: it is what today\'s route signs, recorded without signing: addresses, labels, names, tags, tag uuids, JSON, wiring and memberships', async () => {
   const d = await ok('cc1');
   const { k } = await main();
@@ -251,6 +278,12 @@ test('CC2: it is what today\'s route signs, recorded without signing: addresses,
       const [gt, wt] = [got[i], want[i]];
       if (wt && wt[0] === 'json' && gt && gt[0] === 'json') {
         wt[1] = asOf0003(role, wt[1]);
+        if (role === 'primaryProperty' || role === 'propertyTreeGraph') {
+          const as = asOf0132(role, wt[1], g, d);
+          assert(canon(JSON.parse(gt[1])) === canon(as), `${role}'s JSON is the route's and what the three property nodes add (ADR 0132 Decision 2); got ${gt[1]}, want ${show(as)}`);
+          wt[1] = gt[1]; // the import's tag uuid below is the text's, whatever its keys' order
+          continue;
+        }
         assert(canon(JSON.parse(gt[1])) === canon(JSON.parse(wt[1])), `${role}'s JSON is the route's; got ${gt[1]}, want ${wt[1]}`);
         assert(gt[1] === wt[1], `${role}'s json tag is the route's text exactly, as the letter would carry it`);
       } else {
@@ -1044,7 +1077,7 @@ test('CC45 [AC6]: each of the word read\'s three name terms finds what the other
 });
 
 // ── Story graph-operations-first-slice #127 (ADR 0127 Decision 2) ──
-test('CC46 [127 AC1; ADR 0127 Decisions 1, 2]: coffee house\'s Properties Set is a set: labelled Set, one link from property\'s superset, holding its primary property and nothing else; its memberships, the answer and the entry as before; the repeat added nothing', async () => {
+test('CC46 [127 AC1; ADR 0127 Decisions 1, 2]: coffee house\'s Properties Set is a set: labelled Set, one link from property\'s superset, holding its primary property and its three property nodes and nothing else (ADR 0132 Decision 3); its memberships, the answer\'s core nodes and the entry\'s as before; the repeat added nothing', async () => {
   const d = await ok('cc1');
   const { k } = await main();
   const g = await graph();
@@ -1056,22 +1089,24 @@ test('CC46 [127 AC1; ADR 0127 Decisions 1, 2]: coffee house\'s Properties Set is
   assert(st.length === 1 && st[0].ps === ps, `one Properties Set, the answer's; got ${show(st)}`);
   assert(st[0].parentLinks === 1, `one IS_A_SUPERSET_OF from property's superset to it (Decision 1b); got ${st[0].parentLinks}`);
   assert(show(C.into(g, ps, 'IS_A_SUPERSET_OF')) === show([k.supersets.property]), `property's superset is its one parent set; got ${show(C.into(g, ps, 'IS_A_SUPERSET_OF'))}`);
-  assert(show(C.out(g, ps, 'HAS_ELEMENT')) === show([pp]), `it holds the primary property, and nothing else (Decision 1c, open question 2); got ${show(C.out(g, ps, 'HAS_ELEMENT'))}`);
+  const held = [pp, ...d.properties.map((p) => p.property)].sort();
+  assert(held.length === 4 && show([...C.out(g, ps, 'HAS_ELEMENT')].sort()) === show(held), `it holds the primary property and the three property nodes, and nothing else (Decision 1c, open question 2; ADR 0132 Decision 3); got ${show(C.out(g, ps, 'HAS_ELEMENT'))}`);
   assert(PSG.inLine(g, d.concept.conceptHeader, k.supersets.property), 'it is in line, as propertiesSetGraph.js reads Decision 1');
   assert(show(C.into(g, ps, 'HAS_ELEMENT')) === show([k.supersets['properties-set']]), `it is still an element of properties-set's superset alone; got ${show(C.into(g, ps, 'HAS_ELEMENT'))}`);
   assert(show(C.out(g, ps, 'IS_A_SUPERSET_OF')) === show([]), 'it has no child set');
   assert(Object.keys(d.concept.nodes).length === 8 && changeOf(d, 'concept-created')[0].count === 8, `the answer's nodes and the entry's stay the eight; got ${show(d.concept.nodes)}`);
   // The repeats of coffee house (again, variant) wrote nothing: still one link of each.
-  assert(C.into(g, ps, 'IS_A_SUPERSET_OF').length === 1 && C.out(g, ps, 'HAS_ELEMENT').length === 1, 'the repeats added no second link');
+  assert(C.into(g, ps, 'IS_A_SUPERSET_OF').length === 1 && C.out(g, ps, 'HAS_ELEMENT').length === 4, 'the repeats added no second link');
 });
 
-test('CC47 [127; ADR 0127 Decision 2, 9]: create-concept\'s description says the Properties Set is a set under property\'s superset holding the concept\'s properties', () => {
+test('CC47 [127; ADR 0127 Decision 2, 9]: create-concept\'s description says the Properties Set is a set under property\'s superset holding the concept\'s properties, the three it makes among them', () => {
   needDecl();
   delete require.cache[require.resolve(DECL)];
   const text = [].concat(require(DECL).description || []).join(' ');
   assert(/Properties Set/.test(text) && /property's superset/.test(text), `the description names the Properties Set and property's superset; got ${show(text).slice(0, 300)}`);
   const at = text.indexOf('Properties Set');
   assert(/holds|holding/.test(text.slice(at, at + 400)) && /set/.test(text.slice(at, at + 400)), `and says it is a set holding the concept's properties; got ${show(text.slice(at, at + 400))}`);
+  assert(/three property nodes/.test(text.slice(at, at + 400)), `the three property nodes made with it among them (ADR 0132 Decision 3); got ${show(text.slice(at, at + 400))}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

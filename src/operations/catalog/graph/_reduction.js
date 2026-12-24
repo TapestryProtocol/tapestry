@@ -7,8 +7,10 @@
  * type included. _properties.js reads the same trees for the property writes, from json tags and with whole
  * definitions compared, which is another question.
  *
- *   treeRows(read, concept)    the concept's property tree as rows, one for each node under its primary properties and
- *                              each node it sits under, through propertiesWalk's walk; `concept` is the header's key
+ *   treeRowsOf(read, keys)     the property trees of the concepts whose headers have these keys, in one statement, as
+ *                              rows, one for each node under a concept's primary properties and each node it sits under,
+ *                              through propertiesWalkOf's walk; a row's `concept` is its header's key
+ *   treeRows(read, concept)    the same for one concept
  *   forestOf(rows, storedOf)   those rows, of every concept asked, as { primariesOf, fieldsUnder, nodesUnder }. storedOf(key) is
  *                              _word.js's storedJsonOf, kept for the call
  *     primariesOf(concept)     its primary properties, by tapestryKey: { id, tapestryKey, joined }, joined the keys of
@@ -26,6 +28,9 @@
  *   treeRow(joined)            "It has a property tree", from the primary properties joined to one JSON Schema node
  *   matchRow({ blockedBy, jsonSchema, key, tree })  "Its property tree and it match", for the concept's key; tree()
  *                              is fieldsUnder's answer, asked only when the row runs
+ *   fieldCounts({ jsonSchema, key, tree })  { named, held }: how many fields matchRow compares in the JSON Schema's
+ *                              section, and how many of them have a property node; null with no section. held alone is
+ *                              null with a tree too large to count in (ADR graph-health-audit/0001 Decision 1, Amendment 2)
  *   dataRows(json, treesOf, taken)  "Every field has a property node", "No field is a list", "No value is too long to be
  *                              a key" and "Every value can be a value node", for a word's Tapestry JSON (null when there
  *                              is none to read). treesOf(section) gives fieldsUnder's answer for each concept that has
@@ -45,7 +50,7 @@
  */
 
 const { rel } = require('./_concepts');
-const { propertiesWalk } = require('./_conceptParts');
+const { propertiesWalkOf } = require('./_conceptParts');
 const { MAX_DEPTH, MAX_PROPERTIES } = require('./_properties');
 
 /** The most bytes a value node's key can hold, the store's limit for a key (the story's figure). */
@@ -67,15 +72,14 @@ const isList = (type) => [].concat(type).includes('array') && ![].concat(type).i
 
 // ── the property tree ───────────────────────────────────────────────────────────────────────────────────────────────
 
-const treeStatement = (rels) => `${propertiesWalk(rels, 'p')}
+const treeStatement = (rels) => `${propertiesWalkOf(rels, 'p')}
      WITH DISTINCT h, p
      OPTIONAL MATCH (p)-[:${rels.MEMBER}]->(up)
-     RETURN elementId(p) AS id, p.tapestryKey AS tapestryKey, p:Property AS property,
+     RETURN h.tapestryKey AS concept, elementId(p) AS id, p.tapestryKey AS tapestryKey, p:Property AS property,
             EXISTS { MATCH (p)-[:${rels.PRIMARY}]->(h) } AS primary, elementId(up) AS up, up.tapestryKey AS upKey`;
 
-async function treeRows(read, concept) {
-  return (await read(treeStatement(rel()), { key: concept })).map((r) => ({ ...r, concept }));
-}
+const treeRowsOf = async (read, keys) => (keys.length ? read(treeStatement(rel()), { keys }) : []);
+const treeRows = (read, concept) => treeRowsOf(read, [concept]);
 
 /** The field a property node stands for, { name, type }, from its Tapestry JSON; null when that can't say. */
 function fieldOf(stored) {
@@ -169,9 +173,10 @@ const typeSet = (type) => JSON.stringify([...new Set(type === null ? [] : [].con
 
 /**
  * Each field the section and the tree don't share, or give another type, with every field inside it at its own place.
- * Below a field that either side calls a list, nothing is compared (Amendment 2, point 3).
+ * Below a field that either side calls a list, nothing is compared (Amendment 2, point 3). `seen` is told of each field
+ * the section names, and whether the tree holds it.
  */
-function differencesOf(section, tree, key) {
+function differencesOf(section, tree, key, seen = () => {}) {
   const out = [];
   const todo = [{ def: section, node: tree, at: key }];
   while (todo.length) {
@@ -181,6 +186,7 @@ function differencesOf(section, tree, key) {
       const path = `${at}.${name}`;
       const schemaType = isObject(inner) && inner.type !== undefined ? inner.type : null;
       const held = node.fields.get(name);
+      seen(!!held);
       if (!held) out.push({ path, only: 'schema', schemaType, treeType: null });
       else if (typeSet(schemaType) !== typeSet(held.type)) out.push({ path, only: null, schemaType, treeType: held.type });
       if (!isList(schemaType) && !(held && isList(held.type))) todo.push({ def: inner, node: held || NOTHING, at: path });
@@ -196,12 +202,27 @@ function differencesOf(section, tree, key) {
   return out;
 }
 
+/** The JSON Schema's section for the concept's key, or null. */
+function sectionOf(jsonSchema, key) {
+  const sections = isObject(jsonSchema.properties) ? jsonSchema.properties : {};
+  const section = key && has(sections, key) ? sections[key] : null;
+  return isObject(section) ? section : null;
+}
+
+function fieldCounts({ jsonSchema, key, tree }) {
+  const section = sectionOf(jsonSchema, key);
+  if (!section) return null;
+  const its = tree();
+  const count = { named: 0, held: 0 };
+  differencesOf(section, its.tooLarge ? NOTHING : its, key, (held) => { count.named += 1; if (held) count.held += 1; });
+  return its.tooLarge ? { ...count, held: null } : count;
+}
+
 function matchRow({ blockedBy, jsonSchema, key, tree }) {
   const row = (outcome, cause, more = {}) => ({ outcome, cause, blockedBy: null, unreadable: 0, differences: [], ...more });
   if (blockedBy) return row('unchecked', 'blocked', { blockedBy });
-  const sections = isObject(jsonSchema.properties) ? jsonSchema.properties : {};
-  const section = key && has(sections, key) ? sections[key] : null;
-  if (!isObject(section)) return row('fails', 'no-section');
+  const section = sectionOf(jsonSchema, key);
+  if (!section) return row('fails', 'no-section');
   const its = tree();
   if (its.tooLarge) return row('unchecked', 'too-large');
   if (its.unreadable.size) return row('unchecked', 'unreadable', { unreadable: its.unreadable.size });
@@ -357,4 +378,4 @@ function rollUp(rows) {
   };
 }
 
-module.exports = { fieldOf, ownDataOf, putBack, isRebuilt, canBeValue, textsOf, treeRows, forestOf, treeRow, matchRow, strayPart, dataRows, rollUp };
+module.exports = { fieldOf, ownDataOf, putBack, isRebuilt, canBeValue, textsOf, treeRowsOf, treeRows, forestOf, treeRow, matchRow, fieldCounts, strayPart, dataRows, rollUp };

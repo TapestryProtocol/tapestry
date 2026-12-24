@@ -35,7 +35,7 @@ function isClearWriteSuccess(status, json) {
 const PKG = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 /** Maximum rate-limited refusal lines appended to the write audit log per approval per 60-second window (ADR 0007). */
 export const MAX_RATE_LIMITED_AUDIT_PER_WINDOW = 1;
-/** Maximum pre-rate-limit refused-input lines (`input-not-allowed` / `invalid-input-type`) per approval per 60-second window (ADR 0007). */
+/** Maximum pre-rate-limit refused-input lines (`input-not-allowed`, `invalid-input-type`, `instance-unavailable`) per approval per 60-second window (ADR 0007). */
 export const MAX_REFUSED_INPUT_AUDIT_PER_WINDOW = 10;
 const RATE_LIMITED_AUDIT_WINDOW_MS = 60_000;
 /** Maximum distinct approvals tracked in each local-refusal audit window before oldest eviction (ADR 0007). */
