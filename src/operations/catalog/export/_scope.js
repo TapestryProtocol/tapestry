@@ -406,6 +406,8 @@ async function scopeOf(read, {
   const directKeys = new Set([key]);
   const gatheredKeys = new Set();
   const importedTapestryKeys = new Set();
+  const listedNodeKeys = new Set();
+  const notFoundAddresses = new Set();
   const reports = [];
   const followed = new Set();
   const queue = [{ key, depth: 0 }];
@@ -436,11 +438,13 @@ async function scopeOf(read, {
             if (excludeFirmware && excludeFirmware.has(uuid)) continue;
             keys.add(k);
             directKeys.add(k);
+            if (depth === 0 && where === 'graph.nodes') listedNodeKeys.add(k);
             if (where === 'graph.imports' && !followed.has(k)) {
               if (depth + 1 <= MAX_DEPTH) queue.push({ key: k, depth: depth + 1 });
               else tooDeep.add(k);
             }
           } else if (!reports.some((r) => r.node === g && r.address === uuid)) {
+            notFoundAddresses.add(uuid);
             reports.push({
               report: 'not-found', node: g, where, address: uuid,
               words: `The graph ${g} lists ${uuid} in its ${where}, and no node of this graph holds it, so no letter of it is sent. The graph's letter still lists it.`,
@@ -495,7 +499,7 @@ async function scopeOf(read, {
     });
   }
   if (trackDetails) {
-    return { keys: [...keys], reports, directKeys, gatheredKeys, importedTapestryKeys, facts };
+    return { keys: [...keys], reports, directKeys, gatheredKeys, importedTapestryKeys, listedNodeKeys, notFoundAddresses, facts };
   }
   return { keys: [...keys], reports };
 }

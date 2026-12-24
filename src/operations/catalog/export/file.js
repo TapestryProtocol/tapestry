@@ -163,14 +163,14 @@ async function documentOf(read, { D, key, ta }) {
   const facts = await Sc.factsOf(read, all);
   const reports = [];
   const named = (k) => { const f = facts.get(k); return f ? f.name : null; };
-  const recordAddr = require('../../../lib/installedFirmware').listAddress();
+  const { isInstalledRecordAddress } = require('../../../lib/installedFirmware');
   const scoped = all.filter((k) => Sc.canBeLetter(facts.get(k))).sort();
   const keys = [];
   for (const k of scoped) {
     const addr = facts.get(k).uuid;
     if (!addr) {
       reports.push({ report: 'no-address', node: k, name: named(k), words: `The node ${named(k) ? `"${named(k)}" (${k})` : k} has no address, so the file, which names each node by its address, leaves it out.` });
-    } else if (recordAddr && addr === recordAddr) {
+    } else if (isInstalledRecordAddress(addr)) {
       reports.push({
         report: 'left-out-installed-firmware',
         node: addr,
@@ -232,12 +232,12 @@ async function documentOf(read, { D, key, ta }) {
       const built = F.relRecord({ type: r.type, from: addressOfKey.get(r.key), to: addressOfKey.get(r.other), props: r.props || [] });
       relationships.push(linked(r.key, built.record));
       for (const p of built.tooLarge) reports.push({ report: 'left-out-property', ...about(r.key), property: p, relationship: r.type, other: r.otherUuid || r.other, words: `The property ${p} of this node's ${r.type} link holds a whole number too large for a JSON number to hold exactly, so the file leaves it out.` });
-    } else if (!(r.otherLabels || []).some((l) => NOT_REPORTED.includes(l)) && !(recordAddr && r.otherUuid === recordAddr)) {
+    } else if (!(r.otherLabels || []).some((l) => NOT_REPORTED.includes(l)) && !isInstalledRecordAddress(r.otherUuid)) {
       reports.push(leftOut(about(r.key), 'out', r));
     }
   }
   for (const r of await readAll(read, IN, keys)) {
-    if (!inFile.has(r.other) && !(r.otherLabels || []).some((l) => NOT_REPORTED.includes(l)) && !(recordAddr && r.otherUuid === recordAddr)) reports.push(leftOut(about(r.key), 'in', r));
+    if (!inFile.has(r.other) && !(r.otherLabels || []).some((l) => NOT_REPORTED.includes(l)) && !isInstalledRecordAddress(r.otherUuid)) reports.push(leftOut(about(r.key), 'in', r));
   }
 
   // The links whose key names no node of the file, reported and left as they were.

@@ -901,7 +901,7 @@ test('FC9: docs, catalog, epic, story, test plan, help texts and ADR 0002 Amendm
   assert(/not-a-tapestry/.test(guide) && /firmware-record/.test(guide) && /left-out-installed-firmware/.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents not-a-tapestry, firmware-record, and left-out-installed-firmware');
   assert(/lifecycle seed-firmware/i.test(guide) && /signed files/i.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents firmware install via lifecycle seed-firmware and signed files');
   assert(/tapestries/.test(guide) && /takenOverConcepts/.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents tapestries.{added,updated} and takenOverConcepts');
-  assert(/graph\.imports/.test(guide) && /lists it itself/i.test(guide) && /two concepts under one (?:concept )?key/i.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents graph.imports for inner tapestries, layer instances, and duplicate-key export');
+  assert(/graph\.imports/.test(guide) && /lists it itself/i.test(guide) && /two concepts by the same author under one concept key/i.test(guide) && /different authors sharing one concept key are accepted/i.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents graph.imports for inner tapestries, layer instances, and same-author duplicate-key export');
   assert(catalog.includes(CODE) && catalog.includes('reason') && catalog.includes('incomingAddress'), 'docs/GRAPH_OPERATIONS_CATALOG.md documents held-by-another-tapestry');
   assert(/not-a-tapestry/.test(catalog) && /firmware-record/.test(catalog) && /left-out-installed-firmware/.test(catalog), 'docs/GRAPH_OPERATIONS_CATALOG.md documents new refusals and export report');
   assert(/Proposed/i.test(amend2) && amend2.includes(CODE) && amend2.includes('incomingAddress'), 'ADR 0002 Amendment 2 is Proposed and documents full clash shape');
@@ -916,8 +916,8 @@ test('FC9: docs, catalog, epic, story, test plan, help texts and ADR 0002 Amendm
   assert(!/re-importing either finds that node in its own `selfScope` and can update it/i.test(amend2), 'ADR 0002 Amendment 2 must not claim the old shared-by-two update rule');
   assert(!/Stopgaps:\*\* none/i.test(amend2), 'ADR 0002 Amendment 2 must name its stopgaps');
   assert(!/can't remove|cannot remove/i.test(guide + amend2), 'docs and ADR must not say a layer cannot remove its own link to a base node');
-  assert(!/On `origin\/staging`.*answers `200` and silently overwrites/i.test(plan), 'test plan must state what import does today, not what staging did before');
-  assert(!/overwrites them/i.test(story), 'story must state what import does today, not claim it silently overwrites');
+  assert(!/silently overwrites/i.test(plan), 'test plan must state current import refusal behavior');
+  assert(!/overwrites them/i.test(story), 'story must state current import refusal behavior');
   for (const rel of [
     'src/operations/catalog/graph/_nodes.js',
     'src/operations/catalog/graph/describe-node.js',

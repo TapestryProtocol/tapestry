@@ -8,6 +8,7 @@
  * (test/helpers/seedFirmwareFixtures.js).
  */
 
+const fs = require('fs');
 const path = require('path');
 const S = require('../../helpers/graphOpsSuite');
 const X = require('../../helpers/exportFixtures');
@@ -39,7 +40,7 @@ function refused(r, id, status, code = null) {
   return x.body;
 }
 
-function runOnSeeded({ state, label, requests, firmwareList = undefined }) {
+function runOnSeeded({ state, label, requests, firmwareList = undefined, preload = undefined }) {
   const dir = S.tmp(`${label}-`);
   const file = path.join(dir, 'graph.json');
   CG.writeState(file, I.copy(state));
@@ -48,6 +49,7 @@ function runOnSeeded({ state, label, requests, firmwareList = undefined }) {
     scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests }],
   };
   if (firmwareList !== undefined) spec.firmwareList = firmwareList;
+  if (preload !== undefined) spec.preload = preload;
   const r = S.runHarness(spec, { dir, timeout: 60000 });
   const a = S.answered(r);
   return { req: (id) => a.req(id), state: () => CG.readState(file), file };
@@ -239,7 +241,7 @@ function main() {
     const alphaDoc = D.fileOf(expClean, 'alpha').doc;
     const layerDoc = D.fileOf(expClean, 'layer').doc;
 
-    // Export layer from a brain where unrelated-thing CITES base-item (Req 3 real layer case)
+    // Export layer from a brain where unrelated-thing CITES base-item (real layer case)
     const sWithUnrelLink = I.copy(sL);
     F.wire(sWithUnrelLink, uuidOf(unrelC.conceptHeader), 'CITES', uuidOf(baseC.conceptHeader));
     const expWithUnrel = D.runFile({
@@ -256,8 +258,8 @@ function main() {
   return MAIN;
 }
 
-// ── Req 1: Root must be a tapestry + unified isTapestry ──
-test('FO1 [Req 1]: non-tapestry root (word header, word concept graph, hand-made concept, base concept graph) is refused dry & real; new and placeholder roots are taken; three callers agree', async () => {
+// ── Root must be a tapestry + unified isTapestry ──
+test('FO1: non-tapestry root (word header, word concept graph, hand-made concept, base concept graph) is refused dry & real; new and placeholder roots are taken; three callers agree', async () => {
   const { b, common, seeded, alphaDoc } = await main();
 
   // 1a. Word header and word concept graph as root on seeded state
@@ -270,9 +272,9 @@ test('FO1 [Req 1]: non-tapestry root (word header, word concept graph, hand-made
   });
   const wordExport = exportFromSeeded(sWord, wordTap.key, 'fo1-word-exp');
   // Re-root to word header and change word description
-  const rootWordHdr = mutateHeaderDesc(wordExport.doc, 'word', 'Tampered via word header root.').doc;
+  const rootWordHdr = mutateHeaderDesc(wordExport.doc, 'word', 'Changed via word header root.').doc;
   rootWordHdr.root = `39998:${P}:word`;
-  const rootWordCG = mutateHeaderDesc(wordExport.doc, 'word', 'Tampered via word CG root.').doc;
+  const rootWordCG = mutateHeaderDesc(wordExport.doc, 'word', 'Changed via word CG root.').doc;
   rootWordCG.root = `39999:${P}:word-concept-graph`;
 
   const rWordHdr = runOnSeeded({
@@ -300,10 +302,10 @@ test('FO1 [Req 1]: non-tapestry root (word header, word concept graph, hand-made
     ],
   });
   const stateBase = initBase.state();
-  const handPack = await buildPack({ dTag: 'tapestry-hand-src', name: 'Hand Src', concepts: [{ name: 'hand-solo', plural: 'hand-solos', description: 'Tampered hand.' }] });
+  const handPack = await buildPack({ dTag: 'tapestry-hand-src', name: 'Hand Src', concepts: [{ name: 'hand-solo', plural: 'hand-solos', description: 'Changed hand.' }] });
   const rootHand = I.copy(handPack.doc);
   rootHand.root = `39998:${P}:hand-solo`;
-  const rootBaseCG = mutateHeaderDesc(alphaDoc, 'base-item', 'Tampered via base CG root.').doc;
+  const rootBaseCG = mutateHeaderDesc(alphaDoc, 'base-item', 'Changed via base CG root.').doc;
   rootBaseCG.root = `39999:${P}:base-item-concept-graph`;
 
   const rHand = I.runB({
@@ -386,8 +388,8 @@ test('FO1 [Req 1]: non-tapestry root (word header, word concept graph, hand-made
   }
 });
 
-// ── Req 2: Seeded firmware address is never a file's own (Stricter Option B) ──
-test('FO2 [Req 2]: firmware node is never a file\'s own (word two-step, local tapestry listing word, concept-header walk, firmware-to-firmware link, seed-firmware still works, unlisted refuses changes)', async () => {
+// ── Seeded firmware address is never a file's own ──
+test('FO2: firmware node is never a file\'s own (word two-step, local tapestry listing word, concept-header walk, firmware-to-firmware link, seed-firmware still works, unlisted refuses changes)', async () => {
   const { seeded, alphaDoc } = await main();
 
   // Build tapestry listing word unchanged (exported from seeded instance)
@@ -469,7 +471,7 @@ test('FO2 [Req 2]: firmware node is never a file\'s own (word two-step, local ta
     imports: [{ slug: 'concept-header-concept-graph', uuid: `39999:${S.TA}:concept-header-concept-graph` }],
   });
   const chOrig = exportFromSeeded(sCH, chTap.key, 'fo2-c-exp');
-  // Strip hand-gem from chOrig first? No, chOrig exported from sCH carries hand-gem unchanged because concept-header's superset reaches hand-gem!
+  // chOrig exported from sCH carries hand-gem unchanged because concept-header's superset reaches hand-gem.
   // On target brain (sHandOnSeed), import chOrig unchanged -> 200
   const rCH1 = runOnSeeded({
     state: sHandOnSeed, label: 'fo2-c-1',
@@ -477,11 +479,11 @@ test('FO2 [Req 2]: firmware node is never a file\'s own (word two-step, local ta
   });
   answered(rCH1, 's1');
   const stateAfterCH = rCH1.state();
-  // Next version of chOrig tries to change hand-gem!
-  const chTamper = mutateHeaderDesc(chOrig.doc, 'hand-gem', 'Tampered via concept-header!');
+  // Next version of chOrig tries to change hand-gem.
+  const chChanged = mutateHeaderDesc(chOrig.doc, 'hand-gem', 'Changed via concept-header!');
   const rCH2 = runOnSeeded({
     state: stateAfterCH, label: 'fo2-c-2',
-    requests: [post('dry', 'owner', chTamper.bytes, { dryRun: true }), post('imp', 'owner', chTamper.bytes)],
+    requests: [post('dry', 'owner', chChanged.bytes, { dryRun: true }), post('imp', 'owner', chChanged.bytes)],
   });
   refused(rCH2, 'dry', 409, CLASH);
   refused(rCH2, 'imp', 409, CLASH);
@@ -494,7 +496,7 @@ test('FO2 [Req 2]: firmware node is never a file\'s own (word two-step, local ta
   });
   SF.data(rSeedAfter, 'seed');
 
-  // (e) unlisted state: never lets a change through on a guess (409 firmware-unlisted)
+  // (e) unlisted state: never lets a change through on a guess (409 firmware-list-unavailable)
   const sUnlisted = I.copy(seeded);
   // Remove installed-firmware node + tags so firmwareState() === 'unlisted'
   const recAddr = `39999:${S.TA}:installed-firmware`;
@@ -524,8 +526,8 @@ test('FO2 [Req 2]: firmware node is never a file\'s own (word two-step, local ta
   assert(F.sameGraph(sUnlistedWithAlpha, rUnlisted.state()), 'unlisted refusal wrote nothing');
 });
 
-// ── Req 3: Left-out link with neither end own -> link-not-restored ──
-test('FO3 [Req 3]: left-out link with neither end own (base-to-base, firmware-to-firmware, real exported layer with unrelated link) is reported link-not-restored and never made; own-end link restores', async () => {
+// ── Left-out link with neither end own -> link-not-restored ──
+test('FO3: left-out link with neither end own (base-to-base, firmware-to-firmware, real exported layer with unrelated link) is reported link-not-restored and never made; own-end link restores', async () => {
   const { b, common, alphaDoc, layerDoc, layerWithUnrelDoc } = await main();
   const init = I.runB({
     ...common, state: I.copy(b.state), label: 'fo3-init',
@@ -537,29 +539,29 @@ test('FO3 [Req 3]: left-out link with neither end own (base-to-base, firmware-to
   answered(init, 'alpha');
   const stateInit = init.state();
 
-  // Case 1: Crafted left-out-link between two base nodes AND between two firmware nodes -> 200, links NOT made, both reported link-not-restored, on first and second import
-  const crafted = I.copy(layerDoc);
-  crafted.reports.push(
+  // Case 1: Extra left-out-link between two base nodes AND between two firmware nodes -> 200, links NOT made, both reported link-not-restored, on first and second import
+  const extraLinks = I.copy(layerDoc);
+  extraLinks.reports.push(
     { report: 'left-out-link', node: `39998:${P}:base-item`, name: 'base-item', direction: 'out', type: 'CITES', other: `39999:${P}:base-item-schema`, otherName: 'base-item-schema', words: 'left out' },
     { report: 'left-out-link', node: `39998:${P}:word`, name: 'word', direction: 'out', type: 'CITES', other: `39999:${P}:word-superset`, otherName: 'words', words: 'left out' },
   );
-  const rCrafted = I.runB({
-    ...common, state: I.copy(stateInit), label: 'fo3-crafted',
-    requests: [post('first', 'owner', I.bytesOf(crafted)), post('second', 'owner', I.bytesOf(crafted))],
+  const rExtra = I.runB({
+    ...common, state: I.copy(stateInit), label: 'fo3-extra',
+    requests: [post('first', 'owner', I.bytesOf(extraLinks)), post('second', 'owner', I.bytesOf(extraLinks))],
   });
   for (const id of ['first', 'second']) {
-    const d = answered(rCrafted, id);
+    const d = answered(rExtra, id);
     const notRest = I.reportsOf(d, 'link-not-restored');
     assert(notRest.some((x) => x.node === `39998:${B}:base-item` && x.other === `39999:${B}:base-item-schema` && /belong to something else/i.test(String(x.words))),
       `${id}: base-to-base left-out link reported link-not-restored; got ${show(notRest)}`);
     assert(notRest.some((x) => x.node === `39998:${B}:word` && x.other === `39999:${B}:word-superset` && /belong to something else/i.test(String(x.words))),
       `${id}: firmware-to-firmware left-out link reported link-not-restored; got ${show(notRest)}`);
   }
-  const afterCrafted = rCrafted.state();
-  assert(I.relsBetween(afterCrafted, `39998:${B}:base-item`, 'CITES', `39999:${B}:base-item-schema`).length === 0, 'base-to-base left-out link was NOT made');
-  assert(I.relsBetween(afterCrafted, `39998:${B}:word`, 'CITES', `39999:${B}:word-superset`).length === 0, 'firmware-to-firmware left-out link was NOT made');
+  const afterExtra = rExtra.state();
+  assert(I.relsBetween(afterExtra, `39998:${B}:base-item`, 'CITES', `39999:${B}:base-item-schema`).length === 0, 'base-to-base left-out link was NOT made');
+  assert(I.relsBetween(afterExtra, `39998:${B}:word`, 'CITES', `39999:${B}:word-superset`).length === 0, 'firmware-to-firmware left-out link was NOT made');
   // Layer's own link (concept-header-superset HAS_ELEMENT layer-item) WAS restored!
-  assert(I.relsBetween(afterCrafted, `39999:${B}:concept-header-superset`, 'HAS_ELEMENT', `39998:${B}:layer-item`).length === 1, 'left-out link with one own end WAS restored');
+  assert(I.relsBetween(afterExtra, `39999:${B}:concept-header-superset`, 'HAS_ELEMENT', `39998:${B}:layer-item`).length === 1, 'left-out link with one own end WAS restored');
 
   // Case 2: Real exported layer from brain where unrelated-thing CITES base-item, imported on brain holding both ends without the link
   const rRealLayer = I.runB({
@@ -573,8 +575,8 @@ test('FO3 [Req 3]: left-out link with neither end own (base-to-base, firmware-to
   assert(I.nodeAt(rRealLayer.state(), `39998:${B}:layer-item`), 'rest of the real layer was imported');
 });
 
-// ── Req 7: Installed-firmware record refused on import + omitted & reported on export file ──
-test('FO4 [Req 7]: file holding installed-firmware record is refused on instances with and without it; export file leaves it out and reports it', async () => {
+// ── Installed-firmware record refused on import + omitted & reported on export file ──
+test('FO4: file holding installed-firmware record is refused on instances with and without it; export file leaves it out and reports it', async () => {
   const { seeded, alphaDoc } = await main();
   const recAddrP = `39999:${P}:installed-firmware`;
   const recAddrS = `39999:${S.TA}:installed-firmware`;
@@ -621,6 +623,22 @@ test('FO4 [Req 7]: file holding installed-firmware record is refused on instance
   SF.data(rInstallAfter, 'seed');
   assert(I.nodeAt(rInstallAfter.state(), recAddrS), 'seed-firmware wrote installed-firmware record afterwards');
 
+  // With no firmware installed (state none), the record lock keeps its state check while import still refuses the record.
+  const noneWithRec = F.emptyGraph();
+  const noneRecKey = E.run(
+    noneWithRec,
+    'CREATE (n:ListItem:TapestryNode {uuid: $u, kind: 39999, pubkey: $ta, name: $name, tapestryValue: $name, created_at: 1700000100}) SET n.tapestryKey = randomUUID() RETURN n.tapestryKey AS k',
+    { u: recAddrS, ta: S.TA, name: 'graph: installed firmware' },
+  ).rows[0].k;
+  const rNoneLock = runOnSeeded({
+    state: noneWithRec, label: 'fo4-none-lock', firmwareList: false,
+    requests: [
+      { id: 'del', method: 'POST', url: '/api/tapestry/graph/delete-node', caller: 'owner', body: { node: noneRecKey, dryRun: true } },
+    ],
+  });
+  const delBody = rNoneLock.req('del').body;
+  assert(delBody && delBody.code !== 'firmware-record', `none-state delete-node does not return firmware-record; got ${show(delBody)}`);
+
   // Export of a tapestry with word as a member on seeded state omits installed-firmware and reports it, and file imports cleanly!
   const sWord = I.copy(seeded);
   const wTap = addLocalTapestry(sWord, S.TA, {
@@ -641,8 +659,8 @@ test('FO4 [Req 7]: file holding installed-firmware record is refused on instance
   answered(rReimp, 'imp');
 });
 
-// ── Req 8: Claim refusal, brought-along claim, layer-set-instance, tie-breaker, shared-by-two ──
-test('FO5 [Req 8]: claims refused outright (concept, concept-graph-only, brought-along tapestry), layer-set-instance blocked while base updates, direct beats gathered, shared-by-two blocks changes', async () => {
+// ── Claim refusal, brought-along claim, layer-set-instance, tie-breaker, shared-by-two ──
+test('FO5: claims refused outright (concept, concept-graph-only, brought-along tapestry), layer-set-instance blocked while base updates, direct beats gathered, shared-by-two blocks changes', async () => {
   const { b, common, alphaDoc, layerDoc, baseElemAddrP } = await main();
   const alphaV2 = mutateHeaderDesc(alphaDoc, 'base-item', 'Base v2 updated.');
 
@@ -781,8 +799,8 @@ test('FO5 [Req 8]: claims refused outright (concept, concept-graph-only, brought
   assert(String(shErr.error).includes('Co Holder'), `shared-by-two refusal names Co Holder; got ${show(shErr.error)}`);
 });
 
-// ── Req 9: Tapestries updated & added in dry-run and real-run answers ──
-test('FO6 [Req 9]: dry run and real run name every tapestry added and updated, and never name an unchanged base as updated', async () => {
+// ── Tapestries updated & added in dry-run and real-run answers ──
+test('FO6: dry run and real run name every tapestry added and updated, and never name an unchanged base as updated', async () => {
   const { b, common, alphaDoc, layerDoc } = await main();
   const alphaV2 = mutateHeaderDesc(alphaDoc, 'base-item', 'Base v2 for FO6.');
 
@@ -835,8 +853,8 @@ test('FO6 [Req 9]: dry run and real run name every tapestry added and updated, a
   }
 });
 
-// ── Req 10: Layer's own link to base may be added, changed, and removed; base-to-base stays refused ──
-test('FO7 [Req 10]: layer adds, changes properties on, and removes its own link to base; base-to-base add/change/remove stay refused', async () => {
+// ── Layer's own link to base may be added, changed, and removed; base-to-base stays refused ──
+test('FO7: layer adds, changes properties on, and removes its own link to base; base-to-base add/change/remove stay refused', async () => {
   const { b, common, alphaDoc, layerDoc } = await main();
   const init = I.runB({ ...common, state: I.copy(b.state), label: 'fo7-init', requests: [post('alpha', 'owner', I.bytesOf(alphaDoc))] });
   answered(init, 'alpha');
@@ -895,8 +913,8 @@ test('FO7 [Req 10]: layer adds, changes properties on, and removes its own link 
   }
 });
 
-// ── Req 11: Duplicate concept keys within one arriving file refused ──
-test('FO8 [Req 11]: a file holding two concept headers with the same concept key is refused dry & real, nothing written; distinct concept keys pass', async () => {
+// ── Duplicate concept keys within one arriving file refused only within the same author ──
+test('FO8: a file holding two concept headers with the same concept key is refused only within the same author; different authors pass, export, and re-import', async () => {
   const { b, common, alphaDoc } = await main();
   const dupDoc = I.copy(alphaDoc);
   const origHeader = dupDoc.nodes.find((n) => n.address === `39998:${P}:base-item`);
@@ -911,9 +929,69 @@ test('FO8 [Req 11]: a file holding two concept headers with the same concept key
   });
   const dBody = refused(rDup, 'dry', 400, 'bad-record');
   const iBody = refused(rDup, 'imp', 400, 'bad-record');
-  assert(show(dBody) === show(iBody), 'duplicate concept key: dry and real refusal match');
+  assert(show(dBody) === show(iBody), 'duplicate concept key (same author): dry and real refusal match');
   assert(String(iBody.error).includes('base-item'), `refusal names the duplicate concept key base-item; got ${show(iBody.error)}`);
   assert(F.sameGraph(b.state, rDup.state()), 'duplicate concept key refusal wrote nothing');
+
+  // Same concept key (cat) by two DIFFERENT authors (assistant and alice) -> accepted dry & real, both present, exportable, and re-importable!
+  const alice = X.KEYS.alice;
+  const aliceCat = F.letter(alice, {
+    kind: 39998,
+    at: 1690001000,
+    tags: [
+      ['d', 'cat'],
+      ['name', 'cat'],
+      ['names', 'cat', 'cats'],
+      ['slug', 'cat'],
+      ['json', JSON.stringify({ conceptHeader: { slug: 'cat', oNames: { singular: 'cat', plural: 'cats' }, oKeys: { singular: 'cat', plural: 'cats' } } })],
+    ],
+  });
+  const aliceCatAddr = X.addressOf(aliceCat);
+  const ownCatPack = await buildPack({
+    dTag: 'tapestry-two-authors-cat',
+    name: 'Two Authors Cat',
+    concepts: [{ name: 'cat', plural: 'cats', description: 'Own cat concept.' }],
+  });
+  const twoAuthorDoc = I.copy(ownCatPack.doc);
+  twoAuthorDoc.nodes.push({
+    address: aliceCatAddr,
+    kind: 39998,
+    labels: ['ConceptHeader'],
+    properties: { name: 'cat', pubkey: alice.pubkey, tapestryValue: 'cat' },
+    integers: [],
+    tags: [['d', 'cat'], ['name', 'cat'], ['names', 'cat', 'cats'], ['slug', 'cat'], ['json', JSON.stringify({ conceptHeader: { slug: 'cat', oNames: { singular: 'cat', plural: 'cats' }, oKeys: { singular: 'cat', plural: 'cats' } } })]],
+  });
+  setGraphJson(twoAuthorDoc, twoAuthorDoc.root, (j) => {
+    j.graph.nodes.push({ slug: 'cat', uuid: aliceCatAddr, name: 'cat' });
+  });
+  const rTwoAuth = I.runB({
+    ...common, state: I.copy(b.state), label: 'fo8-two-authors',
+    requests: [post('dry', 'owner', I.bytesOf(twoAuthorDoc), { dryRun: true }), post('imp', 'owner', I.bytesOf(twoAuthorDoc))],
+  });
+  answered(rTwoAuth, 'dry');
+  answered(rTwoAuth, 'imp');
+  const stateTwoAuth = rTwoAuth.state();
+  const ownCatAddrB = `39998:${B}:cat`;
+  assert(I.nodeAt(stateTwoAuth, ownCatAddrB) && I.nodeAt(stateTwoAuth, aliceCatAddr), 'both own cat and alice cat exist in graph');
+  const tapKey = I.keyAt(stateTwoAuth, `39999:${B}:tapestry-two-authors-cat`);
+  const expTwoAuth = D.runFile({
+    state: I.copy(stateTwoAuth), ownEvents: b.ownEvents, lmdb: null, label: 'fo8-exp-two', env: { TA_PUBKEY: B },
+    requests: [D.get('ex', 'owner', tapKey)],
+  });
+  const expDoc = D.fileOf(expTwoAuth, 'ex');
+  assert(expDoc.doc.nodes.some((n) => n.address === `39998:${P}:cat`) && expDoc.doc.nodes.some((n) => n.address === aliceCatAddr),
+    'exported file carries both authors\' cat concepts');
+  const rReimpSame = I.runB({
+    ...common, state: I.copy(stateTwoAuth), label: 'fo8-reimp-same',
+    requests: [post('re', 'owner', Buffer.from(expDoc.text, 'utf8'))],
+  });
+  assert(answered(rReimpSame, 're').counts.changed === 0, 're-importing exported two-author file on same instance passes 200');
+  const rReimpFresh = I.runB({
+    ...common, state: I.copy(b.state), label: 'fo8-reimp-fresh',
+    requests: [post('fresh', 'owner', Buffer.from(expDoc.text, 'utf8'))],
+  });
+  answered(rReimpFresh, 'fresh');
+  assert(I.nodeAt(rReimpFresh.state(), ownCatAddrB) && I.nodeAt(rReimpFresh.state(), aliceCatAddr), 'fresh instance holds both authors\' cat concepts');
 
   // Distinct concept keys in one file pass 200
   const distinctPack = await buildPack({
@@ -932,8 +1010,8 @@ test('FO8 [Req 11]: a file holding two concept headers with the same concept key
   answered(rOk, 'imp');
 });
 
-// ── Req 12: Hand-made concept taken over named in dry-run & real-run answers ──
-test('FO9 [Req 12]: hand-made concepts taken over (one and two) are named in dry run and real run; second import names none; changing one is still refused 409', async () => {
+// ── Hand-made concept taken over named in dry-run & real-run answers ──
+test('FO9: hand-made concepts taken over (one and two) are named in dry run and real run; second import names none; changing one is still refused 409', async () => {
   const { b, common } = await main();
   const packTwo = await buildPack({
     dTag: 'tapestry-takeover-two',
@@ -1002,6 +1080,573 @@ test('FO9 [Req 12]: hand-made concepts taken over (one and two) are named in dry
   refused(rChgHand, 'dry', 409, CLASH);
   refused(rChgHand, 'imp', 409, CLASH);
   assert(F.sameGraph(sOne, rChgHand.state()), 'changing hand-made concept refused and wrote nothing');
+});
+
+function setGraphJson(doc, addr, updater) {
+  const node = doc.nodes.find((n) => n.address === addr);
+  assert(node, `setup: missing node ${addr}`);
+  const jTag = node.tags.find((t) => t[0] === 'json');
+  assert(jTag, `setup: missing json tag on ${addr}`);
+  const parsed = JSON.parse(jTag[1]);
+  updater(parsed);
+  jTag[1] = JSON.stringify(parsed);
+}
+
+function addPlainGraphNode(doc, { dTag, name, listedNodes = [], listedImports = [] }) {
+  const addr = `39999:${P}:${dTag}`;
+  const json = {
+    word: { slug: dTag, name, wordTypes: ['word'] },
+    graph: {
+      nodes: listedNodes.map((u) => ({ slug: u.split(':').slice(2).join(':'), uuid: u, name: u.split(':').slice(2).join(':') })),
+      relationshipTypes: [],
+      relationships: [],
+      imports: listedImports.map((u) => ({ slug: u.split(':').slice(2).join(':'), uuid: u })),
+    },
+  };
+  doc.nodes.push({
+    address: addr,
+    kind: 39999,
+    labels: ['ListItem'],
+    properties: { name, pubkey: P, tapestryValue: name },
+    integers: [],
+    tags: [['d', dTag], ['name', name], ['json', JSON.stringify(json)]],
+  });
+  return addr;
+}
+
+function renameDocNode(doc, addr, newName) {
+  const out = I.copy(doc);
+  const n = out.nodes.find((x) => x.address === addr);
+  assert(n, `setup: missing node ${addr}`);
+  n.properties.name = newName;
+  n.properties.tapestryValue = newName;
+  const nt = n.tags.find((t) => t[0] === 'name');
+  if (nt) nt[1] = newName;
+  else n.tags.push(['name', newName]);
+  return { doc: out, bytes: I.bytesOf(out) };
+}
+
+test('FO10a: core link from a base element to a layer header does not move ownership from base', async () => {
+  const { b, common, alphaDoc, layerDoc, baseElemAddrP } = await main();
+  const layerHeaderAddrP = `39998:${P}:layer-item`;
+  const init = I.runB({ ...common, state: I.copy(b.state), label: 'fo10a-init', requests: [post('alpha', 'owner', I.bytesOf(alphaDoc))] });
+  answered(init, 'alpha');
+  const stateAlpha = init.state();
+  const alphaV2 = mutateHeaderDesc(renameDocNode(alphaDoc, baseElemAddrP, 'Base Elem V2').doc, 'base-item', 'Base V2.');
+
+  const coreV1 = I.copy(layerDoc);
+  coreV1.relationships.push({ type: 'IS_THE_JSON_SCHEMA_FOR', from: baseElemAddrP, to: layerHeaderAddrP, properties: {}, integers: [] });
+  const rCore1 = I.runB({
+    ...common, state: I.copy(stateAlpha), label: 'fo10a-1',
+    requests: [post('dry', 'owner', I.bytesOf(coreV1), { dryRun: true }), post('imp', 'owner', I.bytesOf(coreV1))],
+  });
+  const stateAfterCore = rCore1.state();
+  if (rCore1.req('imp').status === 409) {
+    refused(rCore1, 'dry', 409, CLASH);
+    refused(rCore1, 'imp', 409, CLASH);
+    assert(F.sameGraph(stateAlpha, stateAfterCore), 'core link refusal leaves graph unchanged');
+  } else {
+    answered(rCore1, 'dry');
+    answered(rCore1, 'imp');
+    const coreV2 = renameDocNode(coreV1, baseElemAddrP, 'Layer Core Edit');
+    const rCore2 = I.runB({
+      ...common, state: I.copy(stateAfterCore), label: 'fo10a-2',
+      requests: [post('dry', 'owner', coreV2.bytes, { dryRun: true }), post('imp', 'owner', coreV2.bytes)],
+    });
+    refused(rCore2, 'dry', 409, CLASH);
+    refused(rCore2, 'imp', 409, CLASH);
+    assert(F.sameGraph(stateAfterCore, rCore2.state()), 'core link edit refusal leaves graph unchanged');
+  }
+  const rb = I.runB({ ...common, state: I.copy(stateAfterCore), label: 'fo10a-base', requests: [post('b2', 'owner', alphaV2.bytes)] });
+  assert(answered(rb, 'b2').counts.changed >= 2, 'base updates both header and element');
+});
+
+test('FO10b: gathering a base element in a layer set then listing or editing it never moves ownership from base', async () => {
+  const { b, common, alphaDoc, layerDoc, baseElemAddrP } = await main();
+  const layerRootP = layerDoc.root;
+  const layerSupAddrP = `39999:${P}:layer-item-superset`;
+  const init = I.runB({ ...common, state: I.copy(b.state), label: 'fo10b-init', requests: [post('alpha', 'owner', I.bytesOf(alphaDoc))] });
+  answered(init, 'alpha');
+  const stateAlpha = init.state();
+  const alphaV2 = mutateHeaderDesc(renameDocNode(alphaDoc, baseElemAddrP, 'Base Elem V2').doc, 'base-item', 'Base V2.');
+
+  // Step 1: gather base element in layer set (allowed).
+  const gatherV1 = I.copy(layerDoc);
+  gatherV1.relationships.push({ type: 'HAS_ELEMENT', from: layerSupAddrP, to: baseElemAddrP, properties: {}, integers: [] });
+  const rGather1 = I.runB({ ...common, state: I.copy(stateAlpha), label: 'fo10b-1', requests: [post('imp', 'owner', I.bytesOf(gatherV1))] });
+  answered(rGather1, 'imp');
+  const stateGathered = rGather1.state();
+
+  // Step 2: list it unchanged in graph.nodes (refused).
+  const gatherListV2 = I.copy(gatherV1);
+  setGraphJson(gatherListV2, layerRootP, (j) => {
+    j.graph.nodes.push({ slug: 'base-elem', uuid: baseElemAddrP, name: 'Base Elem' });
+  });
+  const rGL2 = I.runB({
+    ...common, state: I.copy(stateGathered), label: 'fo10b-2',
+    requests: [post('dry', 'owner', I.bytesOf(gatherListV2), { dryRun: true }), post('imp', 'owner', I.bytesOf(gatherListV2))],
+  });
+  refused(rGL2, 'dry', 409, CLASH);
+  refused(rGL2, 'imp', 409, CLASH);
+  assert(F.sameGraph(stateGathered, rGL2.state()), 'gather-then-list refusal leaves graph unchanged');
+
+  // Step 3: edit it (refused).
+  const gatherEditV3 = renameDocNode(gatherV1, baseElemAddrP, 'Layer Gather Edit');
+  const rGL3 = I.runB({
+    ...common, state: I.copy(stateGathered), label: 'fo10b-3',
+    requests: [post('dry', 'owner', gatherEditV3.bytes, { dryRun: true }), post('imp', 'owner', gatherEditV3.bytes)],
+  });
+  refused(rGL3, 'dry', 409, CLASH);
+  refused(rGL3, 'imp', 409, CLASH);
+  assert(F.sameGraph(stateGathered, rGL3.state()), 'gather-then-edit refusal leaves graph unchanged');
+
+  const rb = I.runB({ ...common, state: I.copy(stateGathered), label: 'fo10b-base', requests: [post('b2', 'owner', alphaV2.bytes)] });
+  assert(answered(rb, 'b2').counts.changed >= 2, 'base updates both header and element');
+});
+
+test('FO10c: a plain non-tapestry graph imported by a layer cannot claim or take ownership of a base element', async () => {
+  const { b, common, alphaDoc, layerDoc, baseElemAddrP } = await main();
+  const layerRootP = layerDoc.root;
+  const init = I.runB({ ...common, state: I.copy(b.state), label: 'fo10c-init', requests: [post('alpha', 'owner', I.bytesOf(alphaDoc))] });
+  answered(init, 'alpha');
+  const stateAlpha = init.state();
+  const alphaV2 = mutateHeaderDesc(renameDocNode(alphaDoc, baseElemAddrP, 'Base Elem V2').doc, 'base-item', 'Base V2.');
+
+  const plainV1 = I.copy(layerDoc);
+  const pgAddr = addPlainGraphNode(plainV1, { dTag: 'plain-mid-graph', name: 'Plain Mid Graph', listedNodes: [baseElemAddrP] });
+  setGraphJson(plainV1, layerRootP, (j) => {
+    j.graph.imports.push({ slug: 'plain-mid-graph', uuid: pgAddr });
+  });
+  const rPlain1 = I.runB({
+    ...common, state: I.copy(stateAlpha), label: 'fo10c-1',
+    requests: [post('dry', 'owner', I.bytesOf(plainV1), { dryRun: true }), post('imp', 'owner', I.bytesOf(plainV1))],
+  });
+  refused(rPlain1, 'dry', 409, CLASH);
+  refused(rPlain1, 'imp', 409, CLASH);
+  assert(F.sameGraph(stateAlpha, rPlain1.state()), 'plain graph between refusal leaves graph unchanged');
+
+  const rb = I.runB({ ...common, state: I.copy(rPlain1.state()), label: 'fo10c-base', requests: [post('b2', 'owner', alphaV2.bytes)] });
+  assert(answered(rb, 'b2').counts.changed >= 2, 'base updates both header and element');
+});
+
+test('FO10d: a core link from a base tapestry node to a layer header does not enclose the base tapestry', async () => {
+  const { b, common, alphaDoc, layerDoc, baseElemAddrP } = await main();
+  const baseHeaderAddrP = `39998:${P}:base-item`;
+  const baseTapAddrP = `39999:${P}:tapestry-own-alpha`;
+  const layerHeaderAddrP = `39998:${P}:layer-item`;
+  const layerSupAddrP = `39999:${P}:layer-item-superset`;
+  const init = I.runB({ ...common, state: I.copy(b.state), label: 'fo10d-init', requests: [post('alpha', 'owner', I.bytesOf(alphaDoc))] });
+  answered(init, 'alpha');
+  const stateAlpha = init.state();
+  const alphaV2 = mutateHeaderDesc(renameDocNode(alphaDoc, baseElemAddrP, 'Base Elem V2').doc, 'base-item', 'Base V2.');
+
+  const encV1 = I.copy(layerDoc);
+  encV1.relationships.push(
+    { type: 'IS_THE_JSON_SCHEMA_FOR', from: baseTapAddrP, to: layerHeaderAddrP, properties: {}, integers: [] },
+    { type: 'HAS_ELEMENT', from: layerSupAddrP, to: baseHeaderAddrP, properties: {}, integers: [] },
+    { type: 'HAS_ELEMENT', from: layerSupAddrP, to: baseElemAddrP, properties: {}, integers: [] },
+  );
+  const rEnc1 = I.runB({
+    ...common, state: I.copy(stateAlpha), label: 'fo10d-1',
+    requests: [post('dry', 'owner', I.bytesOf(encV1), { dryRun: true }), post('imp', 'owner', I.bytesOf(encV1))],
+  });
+  refused(rEnc1, 'dry', 409, CLASH);
+  refused(rEnc1, 'imp', 409, CLASH);
+  assert(F.sameGraph(stateAlpha, rEnc1.state()), 'core link from base tapestry node refusal leaves graph unchanged');
+
+  const rb = I.runB({ ...common, state: I.copy(rEnc1.state()), label: 'fo10d-base', requests: [post('b2', 'owner', alphaV2.bytes)] });
+  assert(answered(rb, 'b2').counts.changed >= 2, 'base updates both header and element');
+});
+
+test('FO10e: non-importing tapestries cannot take or lock out base nodes through supersets, plain graphs, or left-out thread links', async () => {
+  const { b, common, alphaDoc, baseElemAddrP } = await main();
+  const baseHeaderAddrP = `39998:${P}:base-item`;
+  const baseSupAddrP = `39999:${P}:base-item-superset`;
+  const baseHdrNode = alphaDoc.nodes.find((n) => n.address === baseHeaderAddrP);
+  const baseSupNode = alphaDoc.nodes.find((n) => n.address === baseSupAddrP);
+  assert(baseHdrNode && baseSupNode, 'setup: base header and superset in alphaDoc');
+  const init = I.runB({ ...common, state: I.copy(b.state), label: 'fo10e-init', requests: [post('alpha', 'owner', I.bytesOf(alphaDoc))] });
+  answered(init, 'alpha');
+  const stateAlpha = init.state();
+  const alphaV2 = mutateHeaderDesc(renameDocNode(alphaDoc, baseElemAddrP, 'Base Elem V2').doc, 'base-item', 'Base V2.');
+
+  const otherPack = await buildPack({
+    dTag: 'tapestry-other-side',
+    name: 'Other Side',
+    concepts: [{ name: 'side-item', plural: 'side-items', description: 'Side v1.' }],
+  });
+  const sideSupP = `39999:${P}:side-item-superset`;
+  const sideRootP = otherPack.doc.root;
+
+  // Sub-shape 1: superset above base superset.
+  const supAbove = I.copy(otherPack.doc);
+  supAbove.nodes.push(I.copy(baseSupNode));
+  supAbove.relationships.push({ type: 'IS_A_SUPERSET_OF', from: sideSupP, to: baseSupAddrP, properties: {}, integers: [] });
+  const rE1 = I.runB({
+    ...common, state: I.copy(stateAlpha), label: 'fo10e-1',
+    requests: [post('dry', 'owner', I.bytesOf(supAbove), { dryRun: true }), post('imp', 'owner', I.bytesOf(supAbove))],
+  });
+  refused(rE1, 'dry', 409, CLASH);
+  refused(rE1, 'imp', 409, CLASH);
+  assert(F.sameGraph(stateAlpha, rE1.state()), 'superset above base superset refusal leaves graph unchanged');
+  answered(I.runB({ ...common, state: I.copy(rE1.state()), label: 'fo10e-1-base', requests: [post('b2', 'owner', alphaV2.bytes)] }), 'b2');
+
+  // Sub-shape 2: plain graph listing base header.
+  const sidePlain = I.copy(otherPack.doc);
+  sidePlain.nodes.push(I.copy(baseHdrNode));
+  const pg2Addr = addPlainGraphNode(sidePlain, { dTag: 'side-plain-graph', name: 'Side Plain Graph', listedNodes: [baseHeaderAddrP] });
+  setGraphJson(sidePlain, sideRootP, (j) => {
+    j.graph.imports.push({ slug: 'side-plain-graph', uuid: pg2Addr });
+  });
+  const rE2 = I.runB({
+    ...common, state: I.copy(stateAlpha), label: 'fo10e-2',
+    requests: [post('dry', 'owner', I.bytesOf(sidePlain), { dryRun: true }), post('imp', 'owner', I.bytesOf(sidePlain))],
+  });
+  refused(rE2, 'dry', 409, CLASH);
+  refused(rE2, 'imp', 409, CLASH);
+  assert(F.sameGraph(stateAlpha, rE2.state()), 'non-importing plain graph refusal leaves graph unchanged');
+  answered(I.runB({ ...common, state: I.copy(rE2.state()), label: 'fo10e-2-base', requests: [post('b2', 'owner', alphaV2.bytes)] }), 'b2');
+
+  // Sub-shape 3: node linked into tapestry superset through a left-out-link report.
+  const sideLeftOut = I.copy(otherPack.doc);
+  sideLeftOut.nodes.push(I.copy(baseHdrNode));
+  const t2Addr = addPlainGraphNode(sideLeftOut, { dTag: 'side-thread-node', name: 'Side Thread Node', listedNodes: [baseHeaderAddrP] });
+  sideLeftOut.reports.push({
+    report: 'left-out-link',
+    node: t2Addr,
+    name: 'Side Thread Node',
+    direction: 'in',
+    type: 'HAS_ELEMENT',
+    other: `39999:${P}:tapestry-superset`,
+    otherName: 'tapestries',
+    words: 'left out',
+  });
+  const rE3 = I.runB({
+    ...common, state: I.copy(stateAlpha), label: 'fo10e-3',
+    requests: [post('dry', 'owner', I.bytesOf(sideLeftOut), { dryRun: true }), post('imp', 'owner', I.bytesOf(sideLeftOut))],
+  });
+  refused(rE3, 'dry', 409, CLASH);
+  refused(rE3, 'imp', 409, CLASH);
+  assert(F.sameGraph(stateAlpha, rE3.state()), 'left-out-link tapestry thread refusal leaves graph unchanged');
+  answered(I.runB({ ...common, state: I.copy(rE3.state()), label: 'fo10e-3-base', requests: [post('b2', 'owner', alphaV2.bytes)] }), 'b2');
+});
+
+test('FO11: a hand-made concept placed in a tapestry set without listing is named in takenOverConcepts (dry run and real)', async () => {
+  const { b, common } = await main();
+  const sHand = I.runB({
+    ...common, state: I.copy(b.state), label: 'fo11-mkhand',
+    requests: [X.op('h1', 'create-concept', { name: 'lantern', plural: 'lanterns', description: 'Lantern v1.' })],
+  }).state();
+  const lanternPack = await buildPack({
+    dTag: 'tapestry-lantern-src',
+    name: 'Lantern Src',
+    concepts: [{ name: 'lantern', plural: 'lanterns', description: 'Lantern v1.' }],
+  });
+  const lanternHdr = lanternPack.doc.nodes.find((n) => n.address === `39998:${P}:lantern`);
+  assert(lanternHdr, 'setup: built lantern header');
+  const pack = await buildPack({
+    dTag: 'tapestry-gather-hand',
+    name: 'Gather Hand',
+    concepts: [{ name: 'shelf', plural: 'shelves', description: 'Shelf v1.' }],
+  });
+  const doc = I.copy(pack.doc);
+  doc.nodes.push(I.copy(lanternHdr));
+  doc.relationships.push({ type: 'HAS_ELEMENT', from: `39999:${P}:shelf-superset`, to: `39998:${P}:lantern`, properties: {}, integers: [] });
+  const r = I.runB({
+    ...common, state: I.copy(sHand), label: 'fo11-imp',
+    requests: [post('dry', 'owner', I.bytesOf(doc), { dryRun: true }), post('imp', 'owner', I.bytesOf(doc))],
+  });
+  for (const id of ['dry', 'imp']) {
+    const d = answered(r, id);
+    assert(Array.isArray(d.takenOverConcepts) && d.takenOverConcepts.some((x) => x.address === `39998:${B}:lantern`),
+      `${id}: takenOverConcepts must name gathered hand-made concept lantern; got ${show(d.takenOverConcepts)}`);
+  }
+});
+
+test('FO12: missing or bare-placeholder seeded firmware address in listed state is refused dry & real; seed-firmware still succeeds and real export still imports', async () => {
+  const { seeded } = await main();
+  const wordAddrS = `39998:${S.TA}:word`;
+  const sWord = I.copy(seeded);
+  const wTap = addLocalTapestry(sWord, S.TA, {
+    dTag: 'tapestry-lists-word-missing',
+    name: 'Lists Word Missing',
+    nodes: [{ slug: 'word', uuid: wordAddrS, name: 'word' }],
+    imports: [{ slug: 'word-concept-graph', uuid: `39999:${S.TA}:word-concept-graph` }],
+  });
+  const wordExport = exportFromSeeded(sWord, wTap.key, 'fo12-word-exp');
+
+  // Normal seeded instance still accepts the real exported file unchanged.
+  const rNormal = runOnSeeded({ state: seeded, label: 'fo12-normal', requests: [post('imp', 'owner', wordExport.bytes)] });
+  answered(rNormal, 'imp');
+
+  // (a) word missing from graph while still listed in installed-firmware.
+  const sMissing = I.copy(seeded);
+  const dropWord = new Set(sMissing.nodes.filter((n) => n.props && n.props.uuid === wordAddrS).map((n) => n.eid));
+  for (const r of sMissing.rels) if (r.type === 'HAS_TAG' && dropWord.has(r.from)) dropWord.add(r.to);
+  sMissing.nodes = sMissing.nodes.filter((n) => !dropWord.has(n.eid));
+  sMissing.rels = sMissing.rels.filter((r) => !dropWord.has(r.from) && !dropWord.has(r.to));
+  const rMissing = runOnSeeded({
+    state: sMissing, label: 'fo12-missing',
+    requests: [post('dry', 'owner', wordExport.bytes, { dryRun: true }), post('imp', 'owner', wordExport.bytes)],
+  });
+  for (const id of ['dry', 'imp']) {
+    const b = refused(rMissing, id, 409, CLASH);
+    assert(/part of the installed firmware/i.test(String(b.error)), `${id} missing word names installed firmware; got ${show(b.error)}`);
+    assert(b.clashes.some((c) => c.address === wordAddrS && c.firmware === true), `${id} missing word clash carries firmware: true; got ${show(b.clashes)}`);
+  }
+  assert(F.sameGraph(sMissing, rMissing.state()), 'missing word refusal wrote nothing');
+  SF.data(SF.runSeed({ state: rMissing.state(), label: 'fo12-missing-seed', requests: [SF.seed('seed', 'owner')] }), 'seed');
+
+  // (b) word replaced by a bare placeholder while still listed in installed-firmware.
+  const sPh = I.copy(sMissing);
+  E.run(sPh, 'CREATE (n:NostrEvent:TapestryNode {uuid: $u, kind: 39998, pubkey: $ta}) SET n.tapestryKey = randomUUID() RETURN n.uuid AS u', {
+    u: wordAddrS, ta: S.TA,
+  });
+  const rPh = runOnSeeded({
+    state: sPh, label: 'fo12-ph',
+    requests: [post('dry', 'owner', wordExport.bytes, { dryRun: true }), post('imp', 'owner', wordExport.bytes)],
+  });
+  for (const id of ['dry', 'imp']) {
+    const b = refused(rPh, id, 409, CLASH);
+    assert(/part of the installed firmware/i.test(String(b.error)), `${id} placeholder word names installed firmware; got ${show(b.error)}`);
+    assert(b.clashes.some((c) => c.address === wordAddrS && c.firmware === true), `${id} placeholder word clash carries firmware: true; got ${show(b.clashes)}`);
+  }
+  assert(F.sameGraph(sPh, rPh.state()), 'placeholder word refusal wrote nothing');
+  SF.data(SF.runSeed({ state: rPh.state(), label: 'fo12-ph-seed', requests: [SF.seed('seed', 'owner')] }), 'seed');
+});
+
+test('FO13: direct listing beats gathered membership when the import order points the other way', async () => {
+  const { b, common, alphaDoc, layerDoc } = await main();
+  const init = I.runB({ ...common, state: I.copy(b.state), label: 'fo13-init', requests: [post('alpha', 'owner', I.bytesOf(alphaDoc))] });
+  answered(init, 'alpha');
+  const stateAlpha = init.state();
+
+  // Layer (importing Alpha) creates a new element inside Alpha's superset AND lists it directly in Layer.graph.nodes.
+  const layerElemAddrP = `39999:${P}:layer-listed-elem`;
+  const layerV1 = I.copy(layerDoc);
+  layerV1.nodes.push({
+    address: layerElemAddrP,
+    kind: 39999,
+    labels: ['ListItem'],
+    properties: { name: 'Layer Elem V1', pubkey: P, tapestryValue: 'Layer Elem V1' },
+    integers: [],
+    tags: [['d', 'layer-listed-elem'], ['name', 'Layer Elem V1']],
+  });
+  layerV1.relationships.push({ type: 'HAS_ELEMENT', from: `39999:${P}:base-item-superset`, to: layerElemAddrP, properties: {}, integers: [] });
+  setGraphJson(layerV1, layerV1.root, (j) => {
+    j.graph.nodes.push({ slug: 'layer-listed-elem', uuid: layerElemAddrP, name: 'Layer Elem V1' });
+  });
+  const rL1 = I.runB({ ...common, state: I.copy(stateAlpha), label: 'fo13-l1', requests: [post('imp', 'owner', I.bytesOf(layerV1))] });
+  answered(rL1, 'imp');
+  const stateBoth = rL1.state();
+
+  // Layer (direct holder) updates Layer Elem -> 200.
+  const layerV2 = renameDocNode(layerV1, layerElemAddrP, 'Layer Elem V2');
+  const rL2 = I.runB({ ...common, state: I.copy(stateBoth), label: 'fo13-l2', requests: [post('dry', 'owner', layerV2.bytes, { dryRun: true }), post('imp', 'owner', layerV2.bytes)] });
+  assert(answered(rL2, 'dry').counts.changed === 1 && answered(rL2, 'imp').counts.changed === 1, 'layer (direct holder) updates its element');
+
+  // Alpha (gathered-only base) tries to change Layer Elem -> 409.
+  const alphaWithElem = I.copy(alphaDoc);
+  alphaWithElem.nodes.push(I.copy(layerV2.doc.nodes.find((n) => n.address === layerElemAddrP)));
+  const rBaseEdit = I.runB({ ...common, state: I.copy(stateBoth), label: 'fo13-base', requests: [post('dry', 'owner', I.bytesOf(alphaWithElem), { dryRun: true }), post('imp', 'owner', I.bytesOf(alphaWithElem))] });
+  refused(rBaseEdit, 'dry', 409, CLASH);
+  refused(rBaseEdit, 'imp', 409, CLASH);
+  assert(F.sameGraph(stateBoth, rBaseEdit.state()), 'base (gathered only) cannot edit layer element');
+});
+
+test('FO14: unread firmware state refuses changes with a working next step that succeeds when followed', async () => {
+  const { seeded, alphaDoc } = await main();
+  const init = runOnSeeded({ state: seeded, label: 'fo14-init', requests: [post('a1', 'owner', I.bytesOf(alphaDoc))] });
+  answered(init, 'a1');
+  const stateWithAlpha = init.state();
+  const alphaV2 = mutateHeaderDesc(alphaDoc, 'base-item', 'Alpha v2 after unread.');
+
+  // Preload makes the first two ensure() calls fail (dry + real stay unread), then allows the retry to succeed.
+  const preloadDir = S.tmp('fo14-preload-');
+  const preloadFile = path.join(preloadDir, 'fail-twice.js');
+  const stateCounterFile = path.join(preloadDir, 'count.txt');
+  fs.writeFileSync(stateCounterFile, '0', 'utf8');
+  fs.writeFileSync(preloadFile, `
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const R = require(${JSON.stringify(path.join(ROOT, 'src/lib/installedFirmware.js'))});
+const origEnsure = R.ensure;
+const countFile = ${JSON.stringify(stateCounterFile)};
+R.ensure = async function (read, opts) {
+  const n = Number(fs.readFileSync(countFile, 'utf8')) + 1;
+  fs.writeFileSync(countFile, String(n), 'utf8');
+  if (n <= 2) throw new Error('temporary read failure');
+  return origEnsure.call(this, read, opts);
+};
+`, 'utf8');
+
+  const rUnread = runOnSeeded({
+    state: stateWithAlpha, label: 'fo14-unread', preload: [preloadFile],
+    requests: [
+      post('dry', 'owner', alphaV2.bytes, { dryRun: true }),
+      post('imp', 'owner', alphaV2.bytes),
+      post('retry', 'owner', alphaV2.bytes),
+    ],
+  });
+  const dDry = refused(rUnread, 'dry', 409, 'firmware-list-unavailable');
+  const dImp = refused(rUnread, 'imp', 409, 'firmware-list-unavailable');
+  assert(/`tapestry import file`/.test(String(dDry.error)) && /`tapestry import file`/.test(String(dImp.error)),
+    `unread refusal prescribes running tapestry import file again; got ${show(dImp.error)}`);
+  // Following the prescribed step (re-running import file once Neo4j is reachable) succeeds.
+  const retried = answered(rUnread, 'retry');
+  assert(retried.counts.changed >= 1, `retry after unread succeeds with changes; got ${show(retried.counts)}`);
+});
+
+test('FO15: unlisted state refuses link add, change, and remove with zero node changes', async () => {
+  const { seeded, alphaDoc } = await main();
+  const alphaWithLink = I.copy(alphaDoc);
+  alphaWithLink.relationships.push({
+    type: 'CITES',
+    from: `39998:${P}:base-item`,
+    to: `39999:${P}:base-item-schema`,
+    properties: { weight: 1 },
+    integers: ['weight'],
+  });
+  const init = runOnSeeded({ state: seeded, label: 'fo15-init', requests: [post('a1', 'owner', I.bytesOf(alphaWithLink))] });
+  answered(init, 'a1');
+  const sUnlisted = init.state();
+  const recAddr = `39999:${S.TA}:installed-firmware`;
+  const gone = new Set(sUnlisted.nodes.filter((n) => n.props && n.props.uuid === recAddr).map((n) => n.eid));
+  for (const r of sUnlisted.rels) if (r.type === 'HAS_TAG' && gone.has(r.from)) gone.add(r.to);
+  sUnlisted.nodes = sUnlisted.nodes.filter((n) => !gone.has(n.eid));
+  sUnlisted.rels = sUnlisted.rels.filter((r) => !gone.has(r.from) && !gone.has(r.to));
+
+  const linkAdd = I.copy(alphaWithLink);
+  linkAdd.relationships.push({ type: 'MENTIONS', from: `39998:${P}:base-item`, to: `39999:${P}:base-item-superset`, properties: {}, integers: [] });
+  const linkChg = I.copy(alphaWithLink);
+  linkChg.relationships.find((r) => r.type === 'CITES' && r.from === `39998:${P}:base-item`).properties = { weight: 9 };
+  const linkRm = I.copy(alphaDoc);
+
+  for (const [label, doc] of [['add-link', linkAdd], ['change-link', linkChg], ['remove-link', linkRm]]) {
+    const r = runOnSeeded({
+      state: sUnlisted, label: `fo15-${label}`, firmwareList: false,
+      requests: [post('dry', 'owner', I.bytesOf(doc), { dryRun: true }), post('imp', 'owner', I.bytesOf(doc))],
+    });
+    refused(r, 'dry', 409, 'firmware-list-unavailable');
+    refused(r, 'imp', 409, 'firmware-list-unavailable');
+    assert(F.sameGraph(sUnlisted, r.state()), `${label} on unlisted wrote nothing`);
+  }
+});
+
+test('FO16: ownership preservation holds for reversed step orders, gathered concept headers, and two layers on one base', async () => {
+  const { b, common, alphaDoc, layerDoc, baseElemAddrP } = await main();
+  const baseHeaderAddrP = `39998:${P}:base-item`;
+  const baseTapAddrP = `39999:${P}:tapestry-own-alpha`;
+  const layerRootP = layerDoc.root;
+  const layerHeaderAddrP = `39998:${P}:layer-item`;
+  const layerSupAddrP = `39999:${P}:layer-item-superset`;
+  const alphaV2 = mutateHeaderDesc(renameDocNode(alphaDoc, baseElemAddrP, 'Base Elem V2').doc, 'base-item', 'Base V2.');
+
+  // Layer installed FIRST, then Alpha, then gather-and-list combined in one step.
+  const rRevInit = I.runB({ ...common, state: I.copy(b.state), label: 'fo16-rev-init', requests: [post('l', 'owner', I.bytesOf(layerDoc)), post('a', 'owner', I.bytesOf(alphaDoc))] });
+  answered(rRevInit, 'l');
+  answered(rRevInit, 'a');
+  const stateBoth = rRevInit.state();
+
+  const gatherAndList = I.copy(layerDoc);
+  gatherAndList.relationships.push({ type: 'HAS_ELEMENT', from: layerSupAddrP, to: baseElemAddrP, properties: {}, integers: [] });
+  setGraphJson(gatherAndList, layerRootP, (j) => {
+    j.graph.nodes.push({ slug: 'base-elem', uuid: baseElemAddrP, name: 'Base Elem' });
+  });
+  const rComb = I.runB({ ...common, state: I.copy(stateBoth), label: 'fo16-comb', requests: [post('dry', 'owner', I.bytesOf(gatherAndList), { dryRun: true }), post('imp', 'owner', I.bytesOf(gatherAndList))] });
+  refused(rComb, 'dry', 409, CLASH);
+  refused(rComb, 'imp', 409, CLASH);
+
+  // Gather base-item header in v1, then list base-item header in v2.
+  const gHdr1 = I.copy(layerDoc);
+  gHdr1.relationships.push({ type: 'HAS_ELEMENT', from: layerSupAddrP, to: baseHeaderAddrP, properties: {}, integers: [] });
+  const rGH1 = I.runB({ ...common, state: I.copy(stateBoth), label: 'fo16-gh1', requests: [post('imp', 'owner', I.bytesOf(gHdr1))] });
+  answered(rGH1, 'imp');
+  const gHdr2 = I.copy(gHdr1);
+  setGraphJson(gHdr2, layerRootP, (j) => {
+    j.graph.nodes.push({ slug: 'base-item', uuid: baseHeaderAddrP, name: 'base-item' });
+  });
+  const rGH2 = I.runB({ ...common, state: I.copy(rGH1.state()), label: 'fo16-gh2', requests: [post('dry', 'owner', I.bytesOf(gHdr2), { dryRun: true }), post('imp', 'owner', I.bytesOf(gHdr2))] });
+  refused(rGH2, 'dry', 409, CLASH);
+  refused(rGH2, 'imp', 409, CLASH);
+
+  // Set first, then core link from base tapestry node to layer header.
+  const setFirst = I.copy(layerDoc);
+  setFirst.relationships.push(
+    { type: 'HAS_ELEMENT', from: layerSupAddrP, to: baseHeaderAddrP, properties: {}, integers: [] },
+    { type: 'HAS_ELEMENT', from: layerSupAddrP, to: baseElemAddrP, properties: {}, integers: [] },
+  );
+  const rSF1 = I.runB({ ...common, state: I.copy(stateBoth), label: 'fo16-sf1', requests: [post('imp', 'owner', I.bytesOf(setFirst))] });
+  answered(rSF1, 'imp');
+  const setThenCore = I.copy(setFirst);
+  setThenCore.relationships.push({ type: 'IS_THE_JSON_SCHEMA_FOR', from: baseTapAddrP, to: layerHeaderAddrP, properties: {}, integers: [] });
+  const rSF2 = I.runB({ ...common, state: I.copy(rSF1.state()), label: 'fo16-sf2', requests: [post('dry', 'owner', I.bytesOf(setThenCore), { dryRun: true }), post('imp', 'owner', I.bytesOf(setThenCore))] });
+  refused(rSF2, 'dry', 409, CLASH);
+  refused(rSF2, 'imp', 409, CLASH);
+
+  // Two layers on one base: both gather Base Elem (allowed); base still updates; existing Layer 1 not in Helper v2 cannot gain a new direct hold via Helper v2 wiring its superset.
+  const helperPack = await buildPack({
+    dTag: 'tapestry-helper-two',
+    name: 'Helper Two',
+    concepts: [{ name: 'helper-item', plural: 'helper-items', description: 'Helper v1.' }],
+  });
+  const helperSupP = `39999:${P}:helper-item-superset`;
+  const rTwo = I.runB({
+    ...common, state: I.copy(stateBoth), label: 'fo16-two',
+    requests: [post('g1', 'owner', I.bytesOf(gHdr1)), post('h1', 'owner', helperPack.bytes)],
+  });
+  answered(rTwo, 'g1');
+  answered(rTwo, 'h1');
+  const stateTwo = rTwo.state();
+
+  // Existing Layer 1 (not in Helper v2's file!) gets its superset linked over helper-item-superset? Add layer-item-superset -[:IS_A_SUPERSET_OF]-> helper-superset in Helper v2!
+  const helperV2 = I.copy(helperPack.doc);
+  const baseElemNode = alphaDoc.nodes.find((n) => n.address === baseElemAddrP);
+  const layerSupNode = layerDoc.nodes.find((n) => n.address === layerSupAddrP);
+  helperV2.nodes.push(I.copy(baseElemNode), I.copy(layerSupNode));
+  helperV2.relationships.push(
+    { type: 'HAS_ELEMENT', from: helperSupP, to: baseElemAddrP, properties: {}, integers: [] },
+    { type: 'IS_A_SUPERSET_OF', from: layerSupAddrP, to: helperSupP, properties: {}, integers: [] },
+  );
+  const rExistingTap = I.runB({
+    ...common, state: I.copy(stateTwo), label: 'fo16-existing-tap',
+    requests: [post('dry', 'owner', I.bytesOf(helperV2), { dryRun: true }), post('imp', 'owner', I.bytesOf(helperV2))],
+  });
+  refused(rExistingTap, 'dry', 409, CLASH);
+  refused(rExistingTap, 'imp', 409, CLASH);
+  assert(F.sameGraph(stateTwo, rExistingTap.state()), 'existing tapestry not in file cannot gain ownership via another file');
+
+  // Existing importing Layer 1 (not in Helper v3) imports a not-yet-created plain graph address.
+  // When Helper v3 creates that plain graph listing Alpha's direct header base-item, Layer 1 gains a
+  // new direct hold while Alpha still wins by import order — so only Part I over afterTapestries catches it.
+  const pendingGraphAddrP = `39999:${P}:pending-plain-graph`;
+  const gHdr1WithPending = I.copy(gHdr1);
+  setGraphJson(gHdr1WithPending, layerRootP, (j) => {
+    j.graph.imports.push({ slug: 'pending-plain-graph', uuid: pendingGraphAddrP });
+  });
+  const rPendingInit = I.runB({
+    ...common, state: I.copy(stateBoth), label: 'fo16-pending-init',
+    requests: [post('g1', 'owner', I.bytesOf(gHdr1WithPending)), post('h1', 'owner', helperPack.bytes)],
+  });
+  answered(rPendingInit, 'g1');
+  answered(rPendingInit, 'h1');
+  const statePending = rPendingInit.state();
+
+  const helperV3 = I.copy(helperPack.doc);
+  const baseHeaderNode = alphaDoc.nodes.find((n) => n.address === baseHeaderAddrP);
+  helperV3.nodes.push(I.copy(baseHeaderNode));
+  addPlainGraphNode(helperV3, { dTag: 'pending-plain-graph', name: 'Pending Plain Graph', listedNodes: [baseHeaderAddrP] });
+  const rExistingDirect = I.runB({
+    ...common, state: I.copy(statePending), label: 'fo16-existing-direct',
+    requests: [post('dry', 'owner', I.bytesOf(helperV3), { dryRun: true }), post('imp', 'owner', I.bytesOf(helperV3))],
+  });
+  refused(rExistingDirect, 'dry', 409, CLASH);
+  refused(rExistingDirect, 'imp', 409, CLASH);
+  assert(F.sameGraph(statePending, rExistingDirect.state()), 'existing importing tapestry cannot gain a new direct hold via another file');
+
+  // Base's next version still updates both base-item and Base Elem.
+  answered(I.runB({ ...common, state: I.copy(stateTwo), label: 'fo16-base', requests: [post('b2', 'owner', alphaV2.bytes)] }), 'b2');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

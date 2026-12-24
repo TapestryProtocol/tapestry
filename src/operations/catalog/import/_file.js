@@ -134,21 +134,8 @@ function validate(doc) {
     }
     if (n.dParent !== undefined && (typeof n.dParent !== 'string' || !ADDRESS.test(n.dParent))) say(`${who}: its dParent, ${quote(n.dParent)}, isn't an address`);
   });
-  // Two concept headers in the same file with the same concept key contradict concept-slug-unique.
-  const conceptHeadersByKey = new Map();
-  for (const n of doc.nodes) {
-    if (!isObject(n) || typeof n.address !== 'string') continue;
-    const ck = conceptKeyOfNode(n);
-    if (!ck) continue;
-    if (!conceptHeadersByKey.has(ck)) conceptHeadersByKey.set(ck, []);
-    conceptHeadersByKey.get(ck).push(n.address);
-  }
-  for (const [ck, addrs] of conceptHeadersByKey) {
-    const uniqueAddrs = [...new Set(addrs)].sort();
-    if (uniqueAddrs.length > 1) {
-      say(`Two or more concept headers in this file share the concept key ${quote(ck)}: ${uniqueAddrs.join(', ')}`);
-    }
-  }
+  // Two concept headers by the same author in the same file with the same concept key contradict concept-slug-unique.
+  problems.push(...duplicateConceptKeyProblems(doc));
   // A cycle among the parents.
   const inCycle = new Set();
   for (const start of byAddress.keys()) {
@@ -421,17 +408,28 @@ function conceptKeyOfNode(n) {
 }
 
 /**
- * Drop any claiming tapestry that is itself inside another claiming tapestry's scope (e.g. a sub-listing inside a
- * release tapestry), unless the two scopes mutually contain each other. Sorted by tapestry address.
+ * Problems for concept headers in `doc` that share both author and concept key (distinct authors may share a concept
+ * key in one file). Run during `validate(doc)` and again after pubkey substitution and address rewriting.
  */
-function topLevelHolders(holders, scopeByTapestry) {
-  const out = holders.filter((t) => !holders.some((outer) => {
-    if (outer.address === t.address) return false;
-    const outerScope = scopeByTapestry.get(outer.address);
-    const innerScope = scopeByTapestry.get(t.address);
-    return !!(outerScope && outerScope.has(t.address) && !(innerScope && innerScope.has(outer.address)));
-  }));
-  return out.sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
+function duplicateConceptKeyProblems(doc) {
+  const byAuthorAndKey = new Map();
+  for (const n of Array.isArray(doc.nodes) ? doc.nodes : []) {
+    if (!isObject(n) || typeof n.address !== 'string') continue;
+    const ck = conceptKeyOfNode(n);
+    if (!ck) continue;
+    const author = String(authorOf(n.address) || '').toLowerCase();
+    const bucket = `${author}\u0000${ck}`;
+    if (!byAuthorAndKey.has(bucket)) byAuthorAndKey.set(bucket, { ck, addrs: [] });
+    byAuthorAndKey.get(bucket).addrs.push(n.address);
+  }
+  const out = [];
+  for (const { ck, addrs } of byAuthorAndKey.values()) {
+    const uniqueAddrs = [...new Set(addrs)].sort();
+    if (uniqueAddrs.length > 1) {
+      out.push(`Two or more concept headers by the same author in this file share the concept key ${quote(ck)}: ${uniqueAddrs.join(', ')}`);
+    }
+  }
+  return out;
 }
 
 /**
@@ -448,17 +446,23 @@ function shouldCheckConceptKey(n, existing, conceptByAddr, ck) {
 }
 
 /**
- * Every own node of `doc` that clashes with a node belonging to another tapestry or to no tapestry already in the graph:
- *   1. An own node of `doc` whose address is held in the graph, would actually change (`wouldChange.has(n.address)`),
- *      is not in `selfScope` (the incoming root's own scope here, when the root is already here, excluding any separate
- *      tapestry carried in `graph.imports`), and is not a bare placeholder (`held.placeholder`):
- *        - if one or more other own tapestries hold it, each top-level holder is listed (`existingTapestry`);
+ * Every own node of `doc` that clashes with a node belonging to another tapestry, installed firmware, or no tapestry
+ * already in the graph:
+ *   1. An own node of `doc` at a seeded firmware address (`firmwareNodes.has(n.address)`) that is missing here or
+ *      only a bare placeholder is refused (`firmware: true`, `existingTapestry: null`), as is any change to a live
+ *      seeded firmware node.
+ *   2. An own node of `doc` whose address is held in the graph, would actually change (`wouldChange.has(n.address)`),
+ *      is not in `ownedByRoot`, and is not a bare placeholder (`held.placeholder`):
+ *        - if one or more rival winning tapestries hold it (`rivalHoldersOf(n.address)`), each is listed
+ *          (`existingTapestry`);
  *        - if no tapestry holds it (including hand-made nodes and seeded firmware nodes), it is protected as a
- *          standalone own node (`existingTapestry: null`, "belongs to no tapestry").
+ *          standalone own node (`existingTapestry: null`, "belongs to no tapestry" or "part of the installed
+ *          firmware").
  *      A node that would not change is never an address clash (so a layered tapestry carrying its base unchanged passes).
- *   2. An own ConceptHeader of `doc` whose concept key matches an existing own live ConceptHeader at a different
- *      address not in `selfScope` (treatise 8.51, rule concept-slug-unique), whether that existing concept belongs to
- *      another own tapestry (`existingTapestry`) or to no tapestry (`existingTapestry: null`).
+ *   3. An own ConceptHeader of `doc` whose concept key matches an existing own live ConceptHeader at a different
+ *      address not in `ownedByRoot` (treatise 8.51, rule concept-slug-unique), whether that existing concept belongs
+ *      to another own tapestry (`existingTapestry`) or to no tapestry (`existingTapestry: null`).
+ *   4. Ownership-transfer claims computed by `import/_ownership.js` (`claims`).
  * Returns clashes sorted deterministically by address, reason, existingTapestry.address, incomingAddress.
  */
 function findClashes(doc, {
@@ -501,6 +505,20 @@ function findClashes(doc, {
   for (const n of doc.nodes) {
     if (authorOf(n.address) !== ta) continue;
     const held = existing.get(n.address);
+    if (firmwareNodes.has(n.address) && (!held || held.placeholder)) {
+      const ec = conceptByAddr.get(n.address);
+      const ck = (ec && ec.oKey) || conceptKeyOfNode(n);
+      push({
+        address: n.address,
+        key: (held && held.key) || null,
+        name: (held && held.name) || nameOf(n) || null,
+        ...(ck ? { conceptKey: ck } : {}),
+        reason: 'address',
+        firmware: true,
+        existingTapestry: null,
+        incomingTapestry,
+      });
+    }
     if (held && wouldChange.has(n.address) && !ownedByRoot.has(n.address) && !held.placeholder) {
       const ec = conceptByAddr.get(n.address);
       const ck = (ec && ec.oKey) || conceptKeyOfNode(n);
@@ -767,6 +785,6 @@ function answerOf(doc, p, { dryRun, keyOf, tapestries, takenOverConcepts, change
 module.exports = {
   NOTHING, ADDRESS, DERIVED, MAX_PROBLEMS,
   parseFile, validate, badRecord, substitutePubkey, recomputeAddresses, rewriteAddresses, rewriterOf, mintKeys, substituteKeys,
-  plan, recordHere, differences, alreadyHere, nameOf, isConceptHeader, conceptKeyOfNode, shouldCheckConceptKey, topLevelHolders, findClashes, heldByAnotherTapestry,
+  plan, recordHere, differences, alreadyHere, nameOf, isConceptHeader, conceptKeyOfNode, duplicateConceptKeyProblems, shouldCheckConceptKey, findClashes, heldByAnotherTapestry,
   tagRows, nodeGroups, updateGroups, relGroups, rebuildList, answerOf, tally, relId, sortKeys: X.sortKeys,
 };
