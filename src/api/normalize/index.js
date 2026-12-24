@@ -3651,8 +3651,8 @@ async function handleCreateProperty(req, res) {
       const plannedPropUuid = `39999:${taPub}:${dTag}`;
       const ancestorRows = await runCypher(`
         MATCH (t:NostrEvent|TapestryNode {uuid: $targetUuid})
-        OPTIONAL MATCH (t)-[:${REL.PROPERTY_MEMBERSHIP}*0..]->(js:JSONSchema)-[:${REL.CORE_NODE_JSON_SCHEMA}]->(h:NostrEvent)
-        OPTIONAL MATCH (pg:NostrEvent)-[:${REL.CORE_NODE_PROPERTY_TREE_GRAPH}]->(h)
+        OPTIONAL MATCH (t)-[:${REL.PROPERTY_MEMBERSHIP}*0..]->(js:JSONSchema)-[:${REL.CORE_NODE_JSON_SCHEMA}]->(h:NostrEvent|TapestryNode)
+        OPTIONAL MATCH (pg:NostrEvent|TapestryNode)-[:${REL.CORE_NODE_PROPERTY_TREE_GRAPH}]->(h)
         RETURN h.uuid AS headerUuid, js.uuid AS schemaUuid, pg.uuid AS propGraphUuid
         LIMIT 1
       `, { targetUuid });
