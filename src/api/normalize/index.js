@@ -2416,20 +2416,18 @@ async function reconcilePrimaryPropertyForConcept(concept, { headerUuid, req } =
     );
     if (lockErr) return { success: false, status: 409, code: lockErr.code, error: lockErr.message };
     const taPub = nt().getPublicKey(getPrivkey());
-    const ppTags = await runCypher(`
-      MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag {type: 'd'})
-      RETURN t.value AS d
-      LIMIT 1
+    const ppTagRows = await runCypher(`
+      MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)
+      RETURN t.type AS type, t.value AS value
+      ORDER BY t.uuid
     `, { uuid: ppUuid });
-    if (ppTags[0]?.d) {
-      const ppKind = ppUuid.startsWith('39998:') ? 39998 : 39999;
-      const writeErr = firmwareLock.writeLockRefusal(
-        ppUuid,
-        { kind: ppKind, tags: [['d', ppTags[0].d]] },
-        { req, pubkey: taPub, name: concept },
-      );
-      if (writeErr) return { success: false, status: 409, code: writeErr.code, error: writeErr.message };
-    }
+    const ppKind = ppUuid.startsWith('39998:') ? 39998 : 39999;
+    const writeErr = firmwareLock.writeLockRefusal(
+      ppUuid,
+      { kind: ppKind, tags: ppTagRows.map((t) => [t.type, t.value]) },
+      { req, pubkey: taPub, name: concept },
+    );
+    if (writeErr) return { success: false, status: 409, code: writeErr.code, error: writeErr.message };
   }
 
   await regenerateJson(ppUuid, wrapper);

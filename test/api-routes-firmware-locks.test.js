@@ -2,13 +2,14 @@
 /**
  * Firmware safety locks on write routes outside the operations list:
  *   - POST /api/normalize/save-element-json
- *   - POST /api/normalize/set-json-tag
- *   - POST /api/tapestry-key/:key
+ *   - POST /api/normalize/set-json-tag (closed 410)
+ *   - POST /api/tapestry-key/:key (closed 410)
  *   - POST /api/normalize/set-b-tag
- *   - POST /api/normalize/set-slug
+ *   - POST /api/normalize/set-slug (closed 410)
  *   - POST /api/property/generate-json-schema
  *
  * ADR: engineering-team/decisions/firmware-safety-switch/0005-installed-firmware-record-stays-locked.md
+ *      engineering-team/decisions/firmware-safety-switch/0006-internal-install-mark-and-write-routes.md
  *
  * Stack-free: each test runs the real route handlers in a child process over an in-memory graph
  * (test/helpers/cypherEngine.js), an in-memory LMDB store stub, an in-memory strfry capture, and
@@ -18,17 +19,14 @@
  *   RL1  POST /api/normalize/save-element-json: firmware node follows safety switch (409 on, 200 off);
  *        installed-firmware record stays locked with safety on (firmware-node) and off (firmware-record);
  *        ordinary node writes cleanly in both modes; stored JSON stays unchanged on every refusal.
- *   RL2  POST /api/normalize/set-json-tag: same matrix for firmware node, installed-firmware record,
- *        and ordinary node, with stored JSON unchanged on every refusal.
- *   RL3  POST /api/tapestry-key/:key: same matrix for firmware node, installed-firmware record,
- *        and ordinary node, with LMDB stored JSON and Neo4j timestamp unchanged on every refusal.
+ *   RL2  POST /api/normalize/set-json-tag: closed (410) naming graph update-node, writing nothing.
+ *   RL3  POST /api/tapestry-key/:key: closed (410) naming graph update-node and cache derive, writing nothing.
  *   RL4  POST /api/normalize/set-b-tag: same matrix for firmware node, installed-firmware record,
  *        and ordinary node, with tags and stored JSON unchanged on every refusal.
- *   RL5  POST /api/normalize/set-slug: firmware concept header follows safety switch (409 on, 200 off);
- *        ordinary concept header writes cleanly in both modes; tags unchanged on refusal.
+ *   RL5  POST /api/normalize/set-slug: closed (410) naming graph update-concept, writing nothing.
  *   RL6  POST /api/property/generate-json-schema: firmware concept schema follows safety switch
  *        (409 on, 200 off); ordinary concept schema writes cleanly in both modes; schema JSON unchanged on refusal.
- *   RL7  ADR 0005 records that these routes read the same firmware lock.
+ *   RL7  ADR 0005 records the active locked routes and closed routes.
  */
 
 const fs = require('fs');

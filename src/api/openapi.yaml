@@ -3066,8 +3066,8 @@ paths:
       tags: [Normalize]
       summary: Probe — the node primitives are deployed
       description: >-
-        A read-only, credential-free deployment probe: it answers a fixed body naming the node primitives
-        (`add-subset`), as evidence this build carries them. Registration evidence, not health; it reads nothing.
+        A read-only, credential-free deployment probe: it answers a fixed body for the node-primitives surface.
+        `POST /api/normalize/add-subset` is closed (410), so `operations` is empty. Registration evidence, not health; it reads nothing.
         Public: anyone may call it, signed in or not (src/middleware/routeAccess.js).
       responses:
         '200':
@@ -3086,7 +3086,7 @@ paths:
                     type: array
                     items:
                       type: string
-                    example: [add-subset]
+                    example: []
 
   # ──────────────────────────────────────────────
   # Audit

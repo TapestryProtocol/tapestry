@@ -75,6 +75,7 @@ const nt = require(path.join(ROOT, 'node_modules/nostr-tools'));
 const TA_PRIV = '77'.repeat(32);
 const TA_PUB = nt.getPublicKey(Uint8Array.from(Buffer.from(TA_PRIV, 'hex')));
 const OWNER_PUB = 'aa'.repeat(32);
+const CURATOR_PUB = 'cc'.repeat(32);
 
 const state = { nodes: [], rels: [] };
 let seq = 1;
@@ -86,18 +87,27 @@ function addNode(labels, props, tags = []) {
   state.nodes.push({ eid: id, labels: [...labels], props: { tapestryKey: key, ...props } });
   for (let i = 0; i < tags.length; i++) {
     const t = tags[i];
+    const isObj = t && !Array.isArray(t);
+    const type = isObj ? t.type : t[0];
+    const value = isObj ? (t.value || '') : (t[1] || '');
+    const value1 = isObj ? (t.value1 || null) : (t[2] || null);
+    const value2 = isObj ? (t.value2 || null) : (t[3] || null);
+    const tagUuid = (isObj && t.uuid)
+      ? t.uuid
+      : (Array.isArray(t) && t[4])
+        ? t[4]
+        : crypto.createHash('sha256').update((props.uuid || id) + ':' + type + ':' + i).digest('hex').slice(0, 16);
     const tid = eid('t');
-    const tagUuid = crypto.createHash('sha256').update((props.uuid || id) + ':' + t[0] + ':' + i).digest('hex').slice(0, 16);
     state.nodes.push({
       eid: tid,
       labels: ['NostrEventTag', 'TapestryNode'],
       props: {
         uuid: tagUuid,
         tapestryKey: crypto.randomUUID(),
-        type: t[0],
-        value: t[1] || '',
-        value1: t[2] || null,
-        value2: t[3] || null,
+        type,
+        value,
+        value1,
+        value2,
       },
     });
     state.rels.push({ eid: eid('r'), type: 'HAS_TAG', from: id, to: tid, props: {} });
@@ -144,6 +154,16 @@ const U = {
   // Mixed concept for reconcile-primary-property: ordinary header + ordinary schema, record as PP
   mixedRecHeader: '39998:' + TA_PUB + ':mixed-rec-pp',
   mixedRecSchema: '39999:' + TA_PUB + ':mixed-rec-pp-schema',
+  // Mixed concept for reconcile-primary-property: ordinary header + ordinary PP, firmware schema
+  mixedSchemaHeader: '39998:' + TA_PUB + ':mixed-fw-schema',
+  mixedSchemaPP: '39999:' + TA_PUB + ':mixed-fw-schema-pp',
+  // Mixed concept for reconcile-primary-property: ordinary header + schema, foreign PP with two d tags
+  twoDHeader: '39998:' + TA_PUB + ':two-d-pp',
+  twoDSchema: '39999:' + TA_PUB + ':two-d-pp-schema',
+  twoDPP: '39999:' + CURATOR_PUB + ':foreign-two-d-pp',
+  // Curator community-reference header + superset (for madeRef link lock alone)
+  curatorHeader: '39998:' + CURATOR_PUB + ':word',
+  curatorSup: '39999:' + CURATOR_PUB + ':word-superset',
   // Ordinary node with 2 swappable Relationship records where only the LAST is locked
   forkLastLocked: '39999:' + TA_PUB + ':fork-last-locked',
   forkTargetOrd: '39999:' + TA_PUB + ':fork-target-ord',
@@ -157,9 +177,10 @@ const fwRels = [
   { nodeFrom: { slug: U.wordHeader }, relationshipType: { slug: 'IS_THE_CONCEPT_FOR' }, nodeTo: { slug: U.wordSup } },
   { nodeFrom: { slug: U.wordSup }, relationshipType: { slug: 'HAS_ELEMENT' }, nodeTo: { slug: U.fwElem } },
   { nodeFrom: { slug: U.wordSup }, relationshipType: { slug: 'IS_A_SUPERSET_OF' }, nodeTo: { slug: U.fwSet } },
+  { nodeFrom: { slug: U.wordHeader }, relationshipType: { slug: 'REFERENCES' }, nodeTo: { slug: U.curatorHeader } },
 ];
 
-const nRecord = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], {
+const nRecord = spec.listMode === 'unlisted' ? { eid: 'missing-record' } : addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], {
   uuid: U.record, kind: 39999, pubkey: TA_PUB, name: 'installed-firmware', tapestryKey: 'key-record', created_at: 1700000001, installed: JSON.stringify({ version: '1.0.0' }),
 }, [
   ['d', 'installed-firmware'],
@@ -219,7 +240,7 @@ const nNotePP = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], 
 }, [
   ['d', 'note-primary-property'],
   ['name', 'primary property for notes'],
-  ['z', spec.migrateMode ? U.propHeader : U.ppHeader],
+  ['z', spec.migrateMode && !String(spec.migrateMode).startsWith('foreign-landing-') ? U.propHeader : U.ppHeader],
   ['json', JSON.stringify(notePPJson)],
 ]);
 const nNoteProp = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], {
@@ -304,6 +325,61 @@ const nMixedRecSchema = addNode(['NostrEvent', 'ListItem', 'JSONSchema', 'Tapest
 })]]);
 addRel('IS_THE_JSON_SCHEMA_FOR', nMixedRecSchema.eid, nMixedRecHeader.eid);
 addRel('IS_THE_PRIMARY_PROPERTY_FOR', nRecord.eid, nMixedRecHeader.eid);
+
+// Mixed concept 3: ordinary header + ordinary PP, firmware wordSchema (disagreeing with PP)
+const nMixedSchemaHeader = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+  uuid: U.mixedSchemaHeader, kind: 39998, pubkey: TA_PUB, name: 'mixed-fw-schema', created_at: 1700000008,
+}, [['d', 'mixed-fw-schema'], ['names', 'mixed-fw-schema', 'mixed-fw-schemas'], ['slug', 'mixed-fw-schema']]);
+const nMixedSchemaPP = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], {
+  uuid: U.mixedSchemaPP, kind: 39999, pubkey: TA_PUB, name: 'primary property for mixed-fw-schema', created_at: 1700000008,
+}, [['d', 'mixed-fw-schema-pp'], ['name', 'primary property for mixed-fw-schema'], ['z', U.ppHeader], ['json', JSON.stringify(wordPPJson)]]);
+addRel('IS_THE_JSON_SCHEMA_FOR', nWordSchema.eid, nMixedSchemaHeader.eid);
+addRel('IS_THE_PRIMARY_PROPERTY_FOR', nMixedSchemaPP.eid, nMixedSchemaHeader.eid);
+
+// Mixed concept 4: ordinary header + ordinary schema, foreign PP with two d tags (for ORDER BY t.uuid landing check)
+const twoDMode = spec.twoDMode || (spec.migrateMode && String(spec.migrateMode).startsWith('foreign-landing-')
+  ? spec.migrateMode.slice('foreign-landing-'.length)
+  : null);
+let twoDTags;
+if (twoDMode === 'fw') {
+  twoDTags = [
+    { uuid: 'zzzz-harmless', type: 'd', value: 'ord-pp' },
+    { uuid: '0000-fw', type: 'd', value: 'word-primary-property' },
+  ];
+} else if (twoDMode === 'rec') {
+  twoDTags = [
+    { uuid: 'zzzz-harmless', type: 'd', value: 'ord-pp' },
+    { uuid: '0000-rec', type: 'd', value: 'installed-firmware' },
+  ];
+} else {
+  twoDTags = [
+    { uuid: 'zzzz-fw', type: 'd', value: 'word-primary-property' },
+    { uuid: '0000-ord', type: 'd', value: 'ord-pp' },
+  ];
+}
+const nTwoDHeader = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+  uuid: U.twoDHeader, kind: 39998, pubkey: TA_PUB, name: 'two-d-pp', created_at: 1700000008,
+}, [['d', 'two-d-pp'], ['names', 'two-d-pp', 'two-d-pps'], ['slug', 'two-d-pp']]);
+const nTwoDSchema = addNode(['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'], {
+  uuid: U.twoDSchema, kind: 39999, pubkey: TA_PUB, name: 'JSON schema for two-d-pp', created_at: 1700000008,
+}, [['d', 'two-d-pp-schema'], ['name', 'JSON schema for two-d-pp'], ['json', JSON.stringify(noteSchemaJson)]]);
+const nTwoDPP = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], {
+  uuid: U.twoDPP, kind: 39999, pubkey: CURATOR_PUB, name: 'foreign two-d pp', created_at: 1700000008,
+}, [
+  ...twoDTags,
+  { uuid: 'mmmm-z', type: 'z', value: spec.migrateMode && String(spec.migrateMode).startsWith('foreign-landing-') ? U.propHeader : U.ppHeader },
+  { uuid: 'mmmm-json', type: 'json', value: JSON.stringify(notePPJson) },
+]);
+addRel('IS_THE_JSON_SCHEMA_FOR', nTwoDSchema.eid, nTwoDHeader.eid);
+addRel('IS_THE_PRIMARY_PROPERTY_FOR', nTwoDPP.eid, nTwoDHeader.eid);
+
+// Curator community-reference concept header and superset (NOT in fwNodes; referenced by wordHeader in fwRels)
+addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+  uuid: U.curatorHeader, kind: 39998, pubkey: CURATOR_PUB, name: 'word', created_at: 1700000002,
+}, [['d', 'word'], ['names', 'word', 'words'], ['slug', 'word']]);
+addNode(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], {
+  uuid: U.curatorSup, kind: 39999, pubkey: CURATOR_PUB, name: 'superset for words', created_at: 1700000002,
+}, [['d', 'word-superset'], ['name', 'superset for words']]);
 
 // Fork node with 2 swappable Relationship records: 1st ordinary, 2nd touching installed-firmware record (last locked!)
 const nForkLast = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
@@ -522,6 +598,30 @@ test('RR1: add-relationship and delete-relationship enforce link locks (firmware
     // Ordinary pair -> allowed with safety ON!
     assertAllowed200(runCase({ route, safetyOn: true, body: { fromUuid: '$U.noteSup', toUuid: '$U.ordElem2', relType: 'HAS_ELEMENT' } }), `${route} ord HAS_ELEMENT on`);
     assertAllowed200(runCase({ route, safetyOn: true, body: { fromUuid: '$U.noteSup', toUuid: '$U.ordSet', relType: 'IS_A_SUPERSET_OF' } }), `${route} ord IS_A_SUPERSET_OF on`);
+
+    // Community-reference lock (madeRef alone: NOT in fwRels, curatorSup is NOT a firmware node)
+    const refOn = runCase({ route, safetyOn: true, body: { fromUuid: '$U.wordSup', toUuid: '$U.curatorSup', relType: 'IS_A_SUPERSET_OF' } });
+    assertRefused409(refOn, `${route} madeRef on`);
+    assert(refOn.res.body.code === 'firmware-link', `${route} madeRef on expected firmware-link, got ${show(refOn.res.body)}`);
+    assertAllowed200(runCase({ route, safetyOn: false, body: { fromUuid: '$U.wordSup', toUuid: '$U.curatorSup', relType: 'IS_A_SUPERSET_OF' } }), `${route} madeRef off`);
+
+    // Both endpoints firmware (NOT in fwRels: covers bothFirmware backup layer)
+    const bothFwOn = runCase({ route, safetyOn: true, body: { fromUuid: '$U.propSup', toUuid: '$U.fwSet', relType: 'IS_A_SUPERSET_OF' } });
+    assertRefused409(bothFwOn, `${route} bothFirmware on`);
+    assert(bothFwOn.res.body.code === 'firmware-link', `${route} bothFirmware on expected firmware-link, got ${show(bothFwOn.res.body)}`);
+    assertAllowed200(runCase({ route, safetyOn: false, body: { fromUuid: '$U.propSup', toUuid: '$U.fwSet', relType: 'IS_A_SUPERSET_OF' } }), `${route} bothFirmware off`);
+
+    // Unlisted firmware (kernel header present, no installed-firmware list): refuses ordinary links on and off
+    for (const safetyOn of [true, false]) {
+      for (const [from, to, relType] of [
+        ['$U.noteSup', '$U.ordElem2', 'HAS_ELEMENT'],
+        ['$U.noteSup', '$U.ordSet', 'IS_A_SUPERSET_OF'],
+      ]) {
+        const unl = runCase({ route, safetyOn, listMode: 'unlisted', body: { fromUuid: from, toUuid: to, relType } });
+        assertRefused409(unl, `${route} unlisted ${relType} safety=${safetyOn}`);
+        assert(unl.res.body.code === 'firmware-unlisted', `${route} unlisted expected firmware-unlisted, got ${show(unl.res.body)}`);
+      }
+    }
   }
 });
 
@@ -574,6 +674,25 @@ test('RR3: reconcile-primary-property locks firmware concepts and locked primary
   for (const safetyOn of [true, false]) {
     assertRefused409(runCase({ route, safetyOn, body: { concept: 'mixed-rec-pp' } }), `reconcile mixed-rec-pp safety=${safetyOn}`);
   }
+
+  // Mixed concept: ordinary header & ordinary PP, firmware schema node (schema check alone)
+  assertRefused409(runCase({ route, safetyOn: true, body: { concept: 'mixed-fw-schema' } }), 'reconcile mixed-fw-schema on');
+  assertAllowed200(runCase({ route, safetyOn: false, body: { concept: 'mixed-fw-schema' } }), 'reconcile mixed-fw-schema off');
+
+  // Landing address check with two d tags (must match regenerateJson's ORDER BY t.uuid)
+  const fwFirst = runCase({ route, safetyOn: true, twoDMode: 'fw', body: { concept: 'two-d-pp' } });
+  assertRefused409(fwFirst, 'reconcile two-d fw-first on');
+  assert(fwFirst.res.body.code === 'firmware-node', `reconcile two-d fw-first expected firmware-node, got ${show(fwFirst.res.body)}`);
+  assertAllowed200(runCase({ route, safetyOn: false, twoDMode: 'fw', body: { concept: 'two-d-pp' } }), 'reconcile two-d fw-first off');
+
+  const recFirstOn = runCase({ route, safetyOn: true, twoDMode: 'rec', body: { concept: 'two-d-pp' } });
+  assertRefused409(recFirstOn, 'reconcile two-d rec-first on');
+  assert(recFirstOn.res.body.code === 'firmware-node', `reconcile two-d rec-first on expected firmware-node, got ${show(recFirstOn.res.body)}`);
+  const recFirstOff = runCase({ route, safetyOn: false, twoDMode: 'rec', body: { concept: 'two-d-pp' } });
+  assertRefused409(recFirstOff, 'reconcile two-d rec-first off');
+  assert(recFirstOff.res.body.code === 'firmware-record', `reconcile two-d rec-first off expected firmware-record, got ${show(recFirstOff.res.body)}`);
+
+  assertAllowed200(runCase({ route, safetyOn: true, twoDMode: 'ord', body: { concept: 'two-d-pp' } }), 'reconcile two-d ord-first on');
 });
 
 test('RR4: migrate-primary-property-ztags pre-checks all matching nodes before the first write', () => {
@@ -598,6 +717,21 @@ test('RR4: migrate-primary-property-ztags pre-checks all matching nodes before t
   for (const safetyOn of [true, false]) {
     assertRefused409(runCase({ route, safetyOn, migrateMode: 'record-pp' }), `migrate record-pp safety=${safetyOn}`);
   }
+
+  // Foreign PP with two d tags: landing address checked in ORDER BY t.uuid order
+  const mFwOn = runCase({ route, safetyOn: true, migrateMode: 'foreign-landing-fw' });
+  assertRefused409(mFwOn, 'migrate foreign-landing-fw on');
+  assert(mFwOn.res.body.code === 'firmware-node', `migrate foreign-landing-fw on expected firmware-node, got ${show(mFwOn.res.body)}`);
+  assertAllowed200(runCase({ route, safetyOn: false, migrateMode: 'foreign-landing-fw' }), 'migrate foreign-landing-fw off');
+
+  const mRecOn = runCase({ route, safetyOn: true, migrateMode: 'foreign-landing-rec' });
+  assertRefused409(mRecOn, 'migrate foreign-landing-rec on');
+  assert(mRecOn.res.body.code === 'firmware-node', `migrate foreign-landing-rec on expected firmware-node, got ${show(mRecOn.res.body)}`);
+  const mRecOff = runCase({ route, safetyOn: false, migrateMode: 'foreign-landing-rec' });
+  assertRefused409(mRecOff, 'migrate foreign-landing-rec off');
+  assert(mRecOff.res.body.code === 'firmware-record', `migrate foreign-landing-rec off expected firmware-record, got ${show(mRecOff.res.body)}`);
+
+  assertAllowed200(runCase({ route, safetyOn: true, migrateMode: 'foreign-landing-ord' }), 'migrate foreign-landing-ord on');
 });
 
 test('RR5: all six retired routes answer 410 naming their replacement operation and write nothing, while GET /api/tapestry-key/:key stays open', () => {
@@ -663,6 +797,22 @@ test('RR6: routeAccess, openapi.yaml, catalog, and ADR 0006 reflect the six clos
       `openapi.yaml POST ${p} must name replacement (${re})`);
   }
   assert(doc.paths['/api/tapestry-key/{key}']?.get?.responses?.['200'], 'openapi.yaml GET /api/tapestry-key/{key} must keep 200');
+
+  // Probe must not advertise any closed route.
+  const probeModPath = require.resolve(path.join(ROOT, 'src/api/normalize/nodePrimitivesProbe.js'));
+  delete require.cache[probeModPath];
+  const probeMod = require(probeModPath);
+  let probeBody = null;
+  probeMod.handleNodePrimitivesProbe({}, { json: (b) => { probeBody = b; return b; } });
+  const closedNames = ['add-subset', 'enumerate', 'link-concepts', 'set-json-tag', 'set-slug'];
+  assert(probeBody && Array.isArray(probeBody.operations), `nodePrimitivesProbe must answer operations array; got ${show(probeBody)}`);
+  for (const c of closedNames) {
+    assert(!probeBody.operations.includes(c), `nodePrimitivesProbe must not advertise closed route ${c}; got ${show(probeBody.operations)}`);
+  }
+  assert(probeBody.operations.length === 0, `nodePrimitivesProbe operations must be empty; got ${show(probeBody.operations)}`);
+  const probeExample = doc.paths['/api/normalize/node-primitives']?.get?.responses?.['200']?.content?.['application/json']?.schema?.properties?.operations?.example;
+  assert(Array.isArray(probeExample) && probeExample.length === 0,
+    `openapi.yaml /api/normalize/node-primitives example must be empty; got ${show(probeExample)}`);
 
   const cat = fs.readFileSync(CATALOG, 'utf8');
   for (const token of ['normalize/enumerate', 'normalize/link-concepts', 'normalize/add-subset', 'normalize/set-json-tag', 'normalize/set-slug', 'POST /api/tapestry-key/:key']) {
