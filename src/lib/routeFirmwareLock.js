@@ -9,7 +9,10 @@
  *   markInstallRequest(req)                        mark a single in-process install bridge request; returns unmark()
  *   isInstallRequest(req)                          true only when `req` is currently in the in-memory WeakSet
  *   eventLandingAddress(event, pubkey?)            replaceable-event address `kind:pubkey:d-tag` or null
+ *   eventAddresses(event, pubkey?)                 the address each of the event's d tags names
+ *   importTagUuid(eventId, i, type)                the uuid an imported event's tag node gets at index i
  *   importEventTarget(event)                       shared target derivation & validation for event import
+ *   unsignedEventError(template)                   why the event import wouldn't take `template` once signed, or null
  *   writeLockRefusal(namedAddress, event, opts)    refusal object or null across named + landing addresses
  *   addressesLockRefusal(addresses, opts)          refusal object or null across a list of target addresses
  *   linkLockRefusal(from, to, relType, opts)       refusal object or null for a link between two addresses
@@ -18,6 +21,8 @@
  *   refuseLockedAddresses(res, addresses, opts)    writes 409 if any target address is locked
  *   refuseLockedLink(res, from, to, relType, opts) writes 409 if the link is locked
  *   refuseInstalledRecordWrite(res, named, ev, o)  installed-firmware record lock only
+ *   recordReferenceRefusal(tags)                   refusal object or null when an a, b or e tag holds the record's address
+ *   refuseRecordReference(res, tags, opts)         writes 409 for that; loads the reader only when one does
  *   refuseSharingWrite(res, named, ev, o)          record lock always; non-header nodes follow safety switch
  *   refuseNeo4jWrite(req, res)                     writes 409 for raw Cypher writes while firmware safety is on
  */
@@ -63,10 +68,27 @@ function eventLandingAddress(event, pubkey = null) {
   return `${kind}:${author}:${dTag[1]}`;
 }
 
+/** The address each d tag of `event` names. The first is where it lands; a route that publishes it checks them all. */
+function eventAddresses(event, pubkey = null) {
+  const tags = event && Array.isArray(event.tags) ? event.tags : [];
+  return tags.filter((t) => Array.isArray(t) && t[0] === 'd')
+    .map((t) => eventLandingAddress({ ...event, tags: [t] }, pubkey)).filter(Boolean);
+}
+
+/**
+ * The uuid an imported event's tag node gets: the last 8 hex of the event's id, the tag's index and its type. The one
+ * place it is worked out: the lock checks the tag nodes named here, and buildImportCypher and buildPruneCypher
+ * (src/api/neo4j/eventSync.js) write and keep them (ADR community-reference/0035).
+ */
+function importTagUuid(eventId, i, type) {
+  return `${eventId.slice(-8)}_${i}_${type}`;
+}
+
 /**
  * Derive and validate the target node and tag uuids for importing a Nostr event into Neo4j.
  * Shared by zip import (src/api/io.js) and buildImportCypher / buildPruneCypher / handleEventUpdate
- * (src/api/neo4j/eventSync.js) so the lock check and the write always agree on the exact target.
+ * (src/api/neo4j/eventSync.js) so the lock check and the write always agree on the exact target. Every tag is a list of
+ * strings, as in a signed event, so the value a check reads is the value the import writes. A d tag may be empty.
  */
 function importEventTarget(event) {
   if (!event || typeof event !== 'object' || Array.isArray(event)) {
@@ -91,9 +113,12 @@ function importEventTarget(event) {
     if (!Array.isArray(t) || typeof t[0] !== 'string') {
       return { valid: false, error: 'Each event tag must be an array with a string name' };
     }
-    if (t[0] === 'd' && t[1] !== undefined && typeof t[1] !== 'string') {
-      return { valid: false, error: 'Event d tag value must be a string' };
+    if (!t.every((value) => typeof value === 'string')) {
+      return { valid: false, error: `Every value of an event tag must be a string (tag "${t[0]}")` };
     }
+  }
+  if (event.content !== undefined && event.content !== null && typeof event.content !== 'string') {
+    return { valid: false, error: 'Event content must be a string' };
   }
   const isReplaceable = event.kind >= 30000;
   let dTag = null;
@@ -101,18 +126,17 @@ function importEventTarget(event) {
   let aTag = null;
   if (isReplaceable) {
     const dEntry = event.tags.find((t) => t[0] === 'd');
-    if (!dEntry || typeof dEntry[1] !== 'string' || !dEntry[1]) {
-      return { valid: false, error: 'Replaceable event requires a non-empty string d tag' };
+    if (!dEntry || typeof dEntry[1] !== 'string') {
+      return { valid: false, error: 'Replaceable event requires a d tag with a string value' };
     }
     dTag = dEntry[1];
     uuid = `${event.kind}:${event.pubkey}:${dTag}`;
     aTag = uuid;
   }
-  const idSuffix = event.id.slice(-8);
   const tagUuids = [];
   for (let i = 0; i < event.tags.length; i++) {
     const t = event.tags[i];
-    if (t[0]) tagUuids.push(`${idSuffix}_${i}_${t[0]}`);
+    if (t[0]) tagUuids.push(importTagUuid(event.id, i, t[0]));
   }
   return {
     valid: true,
@@ -125,6 +149,16 @@ function importEventTarget(event) {
     aTag,
     tagUuids,
   };
+}
+
+/**
+ * Why importEventTarget would turn away the event a route is about to sign from `template` ({ kind, tags, content }), or
+ * null. A route that imports what it signs asks this first, so an event the graph can't take is never signed or
+ * published. The id and author are the signer's to give, so any text stands in for them here.
+ */
+function unsignedEventError(template) {
+  const target = importEventTarget({ ...template, id: 'unsigned', pubkey: 'unsigned' });
+  return target.valid ? null : target.error;
 }
 
 /**
@@ -146,7 +180,7 @@ function addressesLockRefusal(addresses, opts = {}) {
 }
 
 /**
- * Run the route firmware lock on both `namedAddress` and the landing address of `event` (when provided).
+ * Run the route firmware lock on both `namedAddress` and every address the d tags of `event` name (when provided).
  * Returns the refusal object or null (never writes to `res`).
  */
 function writeLockRefusal(namedAddress, event = null, opts = {}) {
@@ -154,8 +188,7 @@ function writeLockRefusal(namedAddress, event = null, opts = {}) {
   if (isInstallRequest(req)) return null;
   const addresses = [];
   if (typeof namedAddress === 'string' && namedAddress) addresses.push(namedAddress);
-  const landing = event ? eventLandingAddress(event, pubkey) : null;
-  if (landing && !addresses.includes(landing)) addresses.push(landing);
+  addresses.push(...eventAddresses(event, pubkey));
   return addressesLockRefusal(addresses, rest);
 }
 
@@ -225,8 +258,7 @@ async function refuseInstalledRecordWrite(res, namedAddress, event = null, opts 
   const { installedRecordRefusal } = require('../operations/catalog/graph/_firmwareSafety');
   const addresses = [];
   if (typeof namedAddress === 'string' && namedAddress) addresses.push(namedAddress);
-  const landing = event ? eventLandingAddress(event, pubkey) : null;
-  if (landing && !addresses.includes(landing)) addresses.push(landing);
+  addresses.push(...eventAddresses(event, pubkey));
   const recAddr = reader.listAddress();
   if (!recAddr || !addresses.includes(recAddr)) return false;
   await firmware.load();
@@ -237,6 +269,30 @@ async function refuseInstalledRecordWrite(res, namedAddress, event = null, opts 
     }
   }
   return false;
+}
+
+/** The tag of `tags` whose a, b or e value is the installed-firmware record's address, or undefined. */
+function recordReference(tags) {
+  const recAddr = reader.listAddress();
+  return recAddr ? (Array.isArray(tags) ? tags : []).find((t) => Array.isArray(t) && ['a', 'b', 'e'].includes(t[0]) && t[1] === recAddr) : undefined;
+}
+
+/**
+ * The installed-firmware record's lock on the tags of an event that a route publishes in the assistant's name without
+ * making the graph's links itself: a tag that names the record is refused, with safety on or off. The caller loads the
+ * installed firmware first.
+ */
+function recordReferenceRefusal(tags) {
+  const named = recordReference(tags);
+  if (!named) return null;
+  return require('../operations/catalog/graph/_firmwareSafety').installedRecordRefusal(named[1], { onCode: 'firmware-node', input: null });
+}
+
+async function refuseRecordReference(res, tags, { req = null } = {}) {
+  if (isInstallRequest(req) || !recordReference(tags)) return false;
+  await firmware.load();
+  const err = recordReferenceRefusal(tags);
+  return err ? sendLockRefusal(res, err) : false;
 }
 
 /**
@@ -251,8 +307,7 @@ async function refuseSharingWrite(res, namedAddress, event = null, opts = {}) {
   const { installedRecordRefusal, routeNodeLockRefusal } = require('../operations/catalog/graph/_firmwareSafety');
   const addresses = [];
   if (typeof namedAddress === 'string' && namedAddress) addresses.push(namedAddress);
-  const landing = event ? eventLandingAddress(event, pubkey) : null;
-  if (landing && !addresses.includes(landing)) addresses.push(landing);
+  addresses.push(...eventAddresses(event, pubkey));
   const recAddr = reader.listAddress();
   const headerPrefix = `${reader.KERNEL.headerKind}:`;
   const needsCheck = addresses.some((addr) => addr === recAddr || !addr.startsWith(headerPrefix));
@@ -289,7 +344,10 @@ module.exports = {
   markInstallRequest,
   isInstallRequest,
   eventLandingAddress,
+  eventAddresses,
+  importTagUuid,
   importEventTarget,
+  unsignedEventError,
   addressesLockRefusal,
   writeLockRefusal,
   linkLockRefusal,
@@ -300,6 +358,8 @@ module.exports = {
   refuseLockedLink,
   refuseLockedMembership,
   refuseInstalledRecordWrite,
+  recordReferenceRefusal,
+  refuseRecordReference,
   refuseSharingWrite,
   refuseNeo4jWrite,
 };

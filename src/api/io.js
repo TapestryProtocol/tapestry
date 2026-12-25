@@ -19,6 +19,7 @@ const archiver = require('archiver');
 const { runCypher } = require('../lib/neo4j-driver');
 const firmware = require('../lib/routeFirmware');
 const firmwareLock = require('../lib/routeFirmwareLock');
+const { importEventRefusal, graphLinkLock } = require('../lib/importEventLock');
 
 /**
  * Scan strfry for events matching a filter.
@@ -430,6 +431,12 @@ async function buildConceptLookup() {
   return lookup;
 }
 
+/** The word types of an item's word, those that are text. */
+function wordTypesOf(item) {
+  const types = item.wordData?.word?.wordTypes;
+  return Array.isArray(types) ? types.filter((t) => typeof t === 'string') : [];
+}
+
 /**
  * POST /api/io/imports/:tempId/execute — import selected words into strfry + Neo4j
  * Body: { slugs: string[] }
@@ -508,63 +515,27 @@ async function handleImportExecute(req, res) {
     // Decision 10, Amendment 3 item 2; src/operations/catalog/export/_own.js). strfry, written first, keeps the newest
     // anyway.
     const { holdsLetterOrNewer, TURNED_AWAY } = require('../operations/catalog/export/_own');
-    const { classifyBValue } = require('../lib/bValueForms');
     const graph = require('../operations/graph');
-    const installCall = firmwareLock.isInstallRequest(req);
+    const lockContext = { req, read: async (cypher, params) => (await runCypher(cypher, params)) || [], scanIds: (ids) => strfryScan({ ids }), assistant: firmware.getTAPubkey() };
     for (const item of pending) {
       const target = firmwareLock.importEventTarget(item.event);
       if (!target.valid) {
         results.push({ slug: item.slug, status: 'failed', reason: target.error, error: target.error });
-        refused.push({ phase: 'node', slug: item.slug, code: 'invalid-event', reason: target.error });
         continue;
       }
       item.target = target;
-      const lockErr = firmwareLock.writeLockRefusal(target.uuid, item.event, { req, pubkey: target.pubkey });
-      if (lockErr) {
-        results.push({ slug: item.slug, status: 'refused', code: lockErr.code, reason: lockErr.message });
-        refused.push({ phase: 'node', slug: item.slug, code: lockErr.code, reason: lockErr.message });
-        continue;
-      }
-      if (!installCall) {
-        const existingRows = await runCypher(
-          'MATCH (n:NostrEvent|TapestryNode) WHERE n.id = $eventId OR n.uuid = $eventId OR n.uuid = $targetUuid RETURN DISTINCT n.uuid AS uuid',
-          { eventId: target.id, targetUuid: target.uuid },
-        );
-        const existingUuids = (existingRows || []).map((r) => r.uuid).filter(Boolean);
-        const existingErr = firmwareLock.addressesLockRefusal(existingUuids, { req });
-        if (existingErr) {
-          results.push({ slug: item.slug, status: 'refused', code: existingErr.code, reason: existingErr.message });
-          refused.push({ phase: 'node', slug: item.slug, code: existingErr.code, reason: existingErr.message });
-          continue;
-        }
-        if (target.tagUuids.length > 0) {
-          const ownerRows = await runCypher(
-            'MATCH (owner:NostrEvent|TapestryNode)-[:HAS_TAG]->(t:NostrEventTag) WHERE t.uuid IN $tagUuids AND owner.uuid <> $targetUuid RETURN DISTINCT owner.uuid AS uuid',
-            { tagUuids: target.tagUuids, targetUuid: target.uuid },
-          );
-          const ownerUuids = (ownerRows || []).map((r) => r.uuid).filter(Boolean);
-          const tagErr = firmwareLock.addressesLockRefusal(ownerUuids, { req });
-          if (tagErr) {
-            results.push({ slug: item.slug, status: 'refused', code: tagErr.code, reason: tagErr.message });
-            refused.push({ phase: 'node', slug: item.slug, code: tagErr.code, reason: tagErr.message });
-            continue;
-          }
-        }
-        let bLinkErr = null;
-        for (const tag of item.event.tags) {
-          if (tag[0] === 'b' && tag[1] && ['a-tag', 'event-id'].includes(classifyBValue(tag[1]))) {
-            const relType = tag[2] === 'inherit' ? 'INHERITS_FROM' : 'REFERENCES';
-            const err = firmwareLock.linkLockRefusal(target.uuid, tag[1], relType, { req });
-            if (err) { bLinkErr = err; break; }
-          }
-        }
-        if (bLinkErr) {
-          results.push({ slug: item.slug, status: 'refused', code: bLinkErr.code, reason: bLinkErr.message });
-          refused.push({ phase: 'relationship', slug: item.slug, code: bLinkErr.code, reason: bLinkErr.message });
-          continue;
-        }
-      }
+      // An item whose check can't be made fails here like one whose write fails, and the others go on.
       try {
+        const refusal = await importEventRefusal(item.event, target, lockContext);
+        if (refusal && refusal.status === 409) {
+          results.push({ slug: item.slug, status: 'refused', code: refusal.code, reason: refusal.message });
+          refused.push({ phase: 'node', slug: item.slug, code: refusal.code, reason: refusal.message });
+          continue;
+        }
+        if (refusal) {
+          results.push({ slug: item.slug, status: 'failed', reason: refusal.message, error: refusal.message });
+          continue;
+        }
         await writeToStrfry(item.event);
         if (await holdsLetterOrNewer((cypher, params) => graph.read(cypher, params), item.event)) {
           results.push({ slug: item.slug, status: 'skipped', reason: TURNED_AWAY });
@@ -580,115 +551,143 @@ async function handleImportExecute(req, res) {
       }
     }
 
+    // Every relationship the import leaves out for a reason other than a lock's refusal, each with its reason: { slug, from,
+    // to, type, reason }, where slug is the word's. A step that fails leaves out only its own, and the others go on.
+    const skippedRelationships = [];
+    const NO_ANSWER = 'The graph did not answer, so the relationship was not made.';
+
     // ── Phase 2: Schema validation — HAS_ELEMENT + node labels ──
     let conceptsWired = 0;
     let labelsApplied = 0;
+    const typedItems = importedItems.filter((item) => wordTypesOf(item).length);
+    let conceptLookup = new Map();
     try {
-      const conceptLookup = await buildConceptLookup();
-
-      for (const item of importedItems) {
-        if (!item.wordData) continue;
-        const wordTypes = item.wordData.word?.wordTypes || [];
-        const uuid = item.target.uuid;
-
-        for (const wt of wordTypes) {
-          const concept = conceptLookup.get(wt);
-          if (!concept || !concept.supersetUuid) continue;
-
-          try {
-            const linkErr = firmwareLock.linkLockRefusal(concept.supersetUuid, uuid, 'HAS_ELEMENT', { req });
-            if (linkErr) {
-              refused.push({ phase: 'membership', slug: item.slug, from: concept.supersetUuid, to: uuid, type: 'HAS_ELEMENT', code: linkErr.code, reason: linkErr.message });
-              continue;
-            }
-            // Add HAS_ELEMENT relationship from superset to this node
-            await executeCypher([
-              `MATCH (s:NostrEvent|TapestryNode {uuid: '${esc(concept.supersetUuid)}'}), (e:NostrEvent|TapestryNode {uuid: '${esc(uuid)}'}) ` +
-              `MERGE (s)-[:HAS_ELEMENT]->(e)`
-            ]);
-            conceptsWired++;
-
-            // Apply node label if nodeLabelRequired is true
-            if (concept.nodeLabelRequired && concept.nodeLabel && /^[A-Za-z_][A-Za-z0-9_]*$/.test(concept.nodeLabel)) {
-              const labelErr = firmwareLock.writeLockRefusal(uuid, null, { req });
-              if (labelErr) {
-                refused.push({ phase: 'label', slug: item.slug, node: uuid, label: concept.nodeLabel, code: labelErr.code, reason: labelErr.message });
-              } else {
-                await executeCypher([
-                  `MATCH (e:NostrEvent|TapestryNode {uuid: '${esc(uuid)}'}) SET e:${concept.nodeLabel}`
-                ]);
-                labelsApplied++;
-              }
-            }
-          } catch (err) {
-            console.warn(`Warning: failed to wire ${item.slug} to concept ${concept.conceptName}:`, err.message);
-          }
-        }
-      }
+      if (typedItems.length) conceptLookup = await buildConceptLookup();
     } catch (err) {
       console.error('Phase 2 (concept wiring) error:', err.message);
+      for (const item of typedItems) {
+        skippedRelationships.push({ slug: item.slug, to: item.target.uuid, type: 'HAS_ELEMENT', reason: 'The graph did not answer with its concepts, so the word was not made an element of any.' });
+      }
+    }
+    for (const item of typedItems) {
+      const uuid = item.target.uuid;
+      for (const wt of wordTypesOf(item)) {
+        const concept = conceptLookup.get(wt);
+        if (!concept || !concept.supersetUuid) continue;
+
+        try {
+          const linkErr = firmwareLock.linkLockRefusal(concept.supersetUuid, uuid, 'HAS_ELEMENT', { req });
+          if (linkErr) {
+            refused.push({ phase: 'membership', slug: item.slug, from: concept.supersetUuid, to: uuid, type: 'HAS_ELEMENT', code: linkErr.code, reason: linkErr.message });
+            continue;
+          }
+          // Add HAS_ELEMENT relationship from superset to this node
+          await executeCypher([
+            `MATCH (s:NostrEvent|TapestryNode {uuid: '${esc(concept.supersetUuid)}'}), (e:NostrEvent|TapestryNode {uuid: '${esc(uuid)}'}) ` +
+            `MERGE (s)-[:HAS_ELEMENT]->(e)`
+          ]);
+          conceptsWired++;
+        } catch (err) {
+          console.warn(`Warning: failed to wire ${item.slug} to concept ${concept.conceptName}:`, err.message);
+          skippedRelationships.push({ slug: item.slug, from: concept.supersetUuid, to: uuid, type: 'HAS_ELEMENT', reason: NO_ANSWER });
+          continue;
+        }
+
+        // Apply node label if nodeLabelRequired is true
+        if (!(concept.nodeLabelRequired && concept.nodeLabel && /^[A-Za-z_][A-Za-z0-9_]*$/.test(concept.nodeLabel))) continue;
+        const labelErr = firmwareLock.writeLockRefusal(uuid, null, { req });
+        if (labelErr) {
+          refused.push({ phase: 'label', slug: item.slug, node: uuid, label: concept.nodeLabel, code: labelErr.code, reason: labelErr.message });
+          continue;
+        }
+        try {
+          await executeCypher([
+            `MATCH (e:NostrEvent|TapestryNode {uuid: '${esc(uuid)}'}) SET e:${concept.nodeLabel}`
+          ]);
+          labelsApplied++;
+        } catch (err) {
+          console.warn(`Warning: failed to label ${item.slug} ${concept.nodeLabel}:`, err.message);
+        }
+      }
     }
 
     // ── Phase 3: Graph relationships ──
     let graphRelsCreated = 0;
-    try {
-      // Build slug→uuid map from all imported items' graph.nodes arrays
-      // Also include graph.nodes from any graph-type word in the import
-      const slugToUuid = new Map();
-      for (const item of importedItems) {
-        if (!item.wordData?.graph?.nodes) continue;
-        for (const node of item.wordData.graph.nodes) {
-          if (node.slug && node.uuid) {
-            slugToUuid.set(node.slug, node.uuid);
-          }
+    const isText = (value) => typeof value === 'string';
+    // Build slug→uuid map from all imported items' graph.nodes arrays
+    // Also include graph.nodes from any graph-type word in the import
+    const slugToUuid = new Map();
+    for (const item of importedItems) {
+      const nodes = item.wordData?.graph?.nodes;
+      for (const node of Array.isArray(nodes) ? nodes : []) {
+        if (!node || !node.slug || !node.uuid) continue;
+        if (!isText(node.slug) || !isText(node.uuid)) {
+          skippedRelationships.push({ slug: item.slug, reason: `The slug and uuid of a node in graph.nodes must be text; the relationships of ${JSON.stringify(node.slug)} are skipped.` });
+          continue;
         }
+        slugToUuid.set(node.slug, node.uuid);
       }
+    }
 
-      // Process graph relationships for each graph-type word
-      for (const item of importedItems) {
-        if (!item.wordData?.graph?.relationships) continue;
-        const wordTypes = item.wordData.word?.wordTypes || [];
-        // Only process words that have 'graph' in their wordTypes
-        if (!wordTypes.includes('graph')) continue;
+    // What each word's graph asks for: a relationship that can be made, or its reason under skippedRelationships.
+    const wanted = [];
+    for (const item of importedItems) {
+      const relationships = item.wordData?.graph?.relationships;
+      if (!relationships) continue;
+      if (!Array.isArray(relationships)) {
+        skippedRelationships.push({ slug: item.slug, reason: 'graph.relationships must be a list; the word\'s relationships are skipped.' });
+        continue;
+      }
+      const isGraph = wordTypesOf(item).includes('graph');
+      for (const rel of relationships) {
+        const [from, to, type] = [rel?.nodeFrom?.slug, rel?.nodeTo?.slug, rel?.relationshipType?.slug];
+        const named = Object.fromEntries(Object.entries({ from, to, type }).filter(([, value]) => isText(value)));
+        const skip = (reason) => skippedRelationships.push({ slug: item.slug, ...named, reason });
+        const missing = [from, to].filter((slug) => !slugToUuid.has(slug));
+        if (!isGraph) skip('Only a word whose wordTypes hold "graph" has its relationships made; the relationship is skipped.');
+        else if (!from || !to || !type) skip('A relationship needs the slugs of both nodes and of its type; the relationship is skipped.');
+        else if (![from, to, type].every(isText)) skip('The slugs of a relationship\'s nodes and of its type must be text; the relationship is skipped.');
+        else if (missing.length) skip(`No imported word's graph.nodes gives a uuid for ${missing.join(' or ')}; the relationship is skipped.`);
+        // The type's name goes into the statement, so it must be safe for Cypher
+        else if (!/^[A-Z_][A-Z0-9_]*$/.test(type)) skip('A relationship type is written in capitals, digits and underscores; the relationship is skipped.');
+        else wanted.push({ item, named, type, fromUuid: slugToUuid.get(from), toUuid: slugToUuid.get(to), skip });
+      }
+    }
 
-        for (const rel of item.wordData.graph.relationships) {
-          const fromSlug = rel.nodeFrom?.slug;
-          const toSlug = rel.nodeTo?.slug;
-          const relType = rel.relationshipType?.slug;
-          if (!fromSlug || !toSlug || !relType) continue;
-
-          const fromUuid = slugToUuid.get(fromSlug);
-          const toUuid = slugToUuid.get(toSlug);
-          if (!fromUuid || !toUuid) {
-            console.warn(`Graph rel: can't resolve slugs ${fromSlug} → ${toSlug} (missing from graph.nodes)`);
-            continue;
-          }
-
-          // Validate relationship type name (must be safe for Cypher)
-          if (!/^[A-Z_][A-Z0-9_]*$/.test(relType)) {
-            console.warn(`Graph rel: invalid relationship type "${relType}", skipping`);
-            continue;
-          }
-
-          const linkErr = firmwareLock.linkLockRefusal(fromUuid, toUuid, relType, { req });
-          if (linkErr) {
-            refused.push({ phase: 'relationship', slug: item.slug, from: fromUuid, to: toUuid, type: relType, code: linkErr.code, reason: linkErr.message });
-            continue;
-          }
-
-          try {
-            await executeCypher([
-              `MATCH (a:NostrEvent|TapestryNode {uuid: '${esc(fromUuid)}'}), (b:NostrEvent|TapestryNode {uuid: '${esc(toUuid)}'}) ` +
-              `MERGE (a)-[:${relType}]->(b)`
-            ]);
-            graphRelsCreated++;
-          } catch (err) {
-            console.warn(`Graph rel ${fromSlug} -[${relType}]-> ${toSlug} failed:`, err.message);
-          }
+    let linkLock = null;
+    let held = new Set();
+    if (wanted.length) {
+      const uuids = [...new Set(wanted.flatMap((w) => [w.fromUuid, w.toUuid]))];
+      try {
+        linkLock = await graphLinkLock(lockContext.read, uuids, { req });
+        held = new Set((await lockContext.read('MATCH (n:NostrEvent|TapestryNode) WHERE n.uuid IN $uuids RETURN DISTINCT n.uuid AS uuid', { uuids })).map((r) => r.uuid));
+      } catch (err) {
+        console.error('Phase 3 (graph relationships) error:', err.message);
+        linkLock = null;
+        for (const w of wanted) w.skip(NO_ANSWER);
+      }
+    }
+    for (const { item, named, type, fromUuid, toUuid, skip } of linkLock ? wanted : []) {
+      try {
+        const linkErr = linkLock(fromUuid, toUuid, type);
+        if (linkErr) {
+          refused.push({ phase: 'relationship', slug: item.slug, from: fromUuid, to: toUuid, type, code: linkErr.code, reason: linkErr.message });
+          continue;
         }
+        const absent = [[named.from, fromUuid], [named.to, toUuid]].filter(([, uuid]) => !held.has(uuid)).map(([slug]) => slug);
+        if (absent.length) {
+          skip(`The graph holds no node for ${absent.join(' or ')}; the relationship is skipped.`);
+          continue;
+        }
+        await executeCypher([
+          `MATCH (a:NostrEvent|TapestryNode {uuid: '${esc(fromUuid)}'}), (b:NostrEvent|TapestryNode {uuid: '${esc(toUuid)}'}) ` +
+          `MERGE (a)-[:${type}]->(b)`
+        ]);
+        graphRelsCreated++;
+      } catch (err) {
+        console.warn(`Graph rel ${named.from} -[${type}]-> ${named.to} failed:`, err.message);
+        skip(NO_ANSWER);
       }
-    } catch (err) {
-      console.error('Phase 3 (graph relationships) error:', err.message);
     }
 
     const imported = results.filter(r => r.status === 'imported').length;
@@ -702,6 +701,7 @@ async function handleImportExecute(req, res) {
       failed,
       refusedCount: refused.length,
       refused,
+      skippedRelationships,
       total: results.length,
       conceptsWired,
       labelsApplied,

@@ -10,7 +10,7 @@
  * an in-memory strfry capture, an in-memory LMDB map, and a temp TAPESTRY_SETTINGS_PATH.
  *
  *   MN1  POST /api/normalize/json & POST /api/normalize/skeleton: every one of the 7 roles
- *        individually locked, ordered d-tag matching (firmware first vs ordinary first vs
+ *        individually locked, d tags in either order (firmware first vs ordinary first vs
  *        record with safety off), firmware concept on/off, and ordinary concept on.
  *   MN2  POST /api/normalize/generate-property-tree & POST /api/normalize/create-property:
  *        planned properties, existing and newly-joined orphans, two property-tree graphs
@@ -28,6 +28,21 @@
  *        link check alone, address check alone, primary property check before first write,
  *        ordered d-tags on schema/primary property, wire check alone, prune check alone,
  *        cross-concept newly-redundant prune check, and install mark.
+ *   MN7  POST /api/normalize/prune-superset-edges on links to elements that are themselves sets: the links left are
+ *        the ones a path that uses no link twice gives, on a superset that is its own element, sets that lead back to
+ *        it, a ring of three, and paths through a node without an address; a locked link writes nothing.
+ *   MN8  POST /api/normalize/generate-property-tree: every node whose links the call takes away is on the list it
+ *        checks, under a property, a list item or a node without an address, and on random trees.
+ *   MN9  POST /api/normalize/apply-enumerations: the pre-check looks at the header, schema node and primary property
+ *        the save writes, on a header with two schema nodes and on a header the save finds by name.
+ *   MN10 POST /api/normalize/add-to-set: every address the item's new event names in a d tag is checked before it is
+ *        signed.
+ *   MN11 One lock at a time: a case for each check that no other check of its route answers.
+ *   MN12 POST /api/normalize/wire-implicit-elements: a link one concept's turn takes away is gone for the next.
+ *   MN13 POST /api/normalize/skeleton, create-property and generate-property-tree: each link they make is asked of the
+ *        link lock before anything is signed.
+ *   MN14 POST /api/normalize/add-to-set: an item's event that names the installed-firmware record isn't signed again.
+ *   MN15 json, skeleton, create-property and generate-property-tree on a concept that graph create-concept made.
  */
 
 const fs = require('fs');
@@ -110,21 +125,21 @@ const U = {
   ordElem2: '39999:' + TA_PUB + ':ord-sample-elem-2',
   ordImplicitElem: '39999:' + TA_PUB + ':ord-implicit-elem',
   ordPropItem: '39999:' + TA_PUB + ':ord-prop-item',
-  // Ordinary concept "trap" whose property-tree-graph is a firmware node
-  trapHeader: '39998:' + TA_PUB + ':trap',
-  trapSup: '39999:' + TA_PUB + ':trap-superset',
-  trapSchema: '39999:' + TA_PUB + ':trap-schema',
-  trapPP: '39999:' + TA_PUB + ':trap-primary-property',
-  trapCore: '39999:' + TA_PUB + ':trap-core-nodes-graph',
-  trapCG: '39999:' + TA_PUB + ':trap-concept-graph',
+  // Ordinary concept "sharedtree" whose property-tree-graph is a firmware node
+  sharedTreeHeader: '39998:' + TA_PUB + ':sharedtree',
+  sharedTreeSup: '39999:' + TA_PUB + ':sharedtree-superset',
+  sharedTreeSchema: '39999:' + TA_PUB + ':sharedtree-schema',
+  sharedTreePP: '39999:' + TA_PUB + ':sharedtree-primary-property',
+  sharedTreeCore: '39999:' + TA_PUB + ':sharedtree-core-nodes-graph',
+  sharedTreeCG: '39999:' + TA_PUB + ':sharedtree-concept-graph',
   // Skeleton test headers
   skelHeader: '39998:' + TA_PUB + ':skel',
   skelPTGLocked: '39999:' + TA_PUB + ':skel-property-tree-graph',
   skelFreshHeader: '39998:' + TA_PUB + ':skelfresh',
   fwSkelHeader: '39998:' + TA_PUB + ':fwskel',
-  // Ordinary concept "trapcg" whose concept-graph is firmware wordCG
-  trapCgHeader: '39998:' + TA_PUB + ':trapcg',
-  trapCgSup: '39999:' + TA_PUB + ':trapcg-superset',
+  // Ordinary concept "sharedcg" whose concept-graph is firmware wordCG
+  sharedCgHeader: '39998:' + TA_PUB + ':sharedcg',
+  sharedCgSup: '39999:' + TA_PUB + ':sharedcg-superset',
   // Two-set mutual loop under noteSup
   loopA: '39999:' + TA_PUB + ':loop-a',
   loopB: '39999:' + TA_PUB + ':loop-b',
@@ -322,31 +337,31 @@ function buildState(spec) {
   addRel('HAS_ELEMENT', nOrdSet, nOrdElem);
   addRel('ENUMERATES', nNoteSup, nNoteSch, { sourcePath: 'word.slug', destinationPath: 'note.tagChoice' });
 
-  // Ordinary concept "trap" whose property-tree-graph points to firmware nWordPTG
-  const nTrap = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: U.trapHeader, id: '31'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'trap', slug: 'trap', created_at: 1700000040 }, [['d', 'trap'], ['names', 'trap', 'traps'], ['slug', 'trap']]);
-  const nTrapSup = addNode(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], { uuid: U.trapSup, id: '32'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'traps', created_at: 1700000041 }, [['d', 'trap-superset'], ['name', 'traps']]);
-  const nTrapSch = addNode(['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'], { uuid: U.trapSchema, id: '33'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'trap schema', created_at: 1700000042 }, [['d', 'trap-schema'], ['name', 'trap schema'], ['json', makeSchemaJson('trap')]]);
-  const nTrapPP = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], { uuid: U.trapPP, id: '34'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'trap primary property', created_at: 1700000043 }, [['d', 'trap-primary-property'], ['name', 'trap primary property'], ['json', JSON.stringify({ property: { key: 'trap', type: 'object', properties: {} } })]]);
-  const nTrapCore = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: U.trapCore, id: '35'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'trap core graph', created_at: 1700000044 }, [['d', 'trap-core-nodes-graph'], ['name', 'trap core graph']]);
-  const nTrapCG = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: U.trapCG, id: '36'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'trap concept graph', created_at: 1700000045 }, [['d', 'trap-concept-graph'], ['name', 'trap concept graph']]);
-  addRel('IS_THE_CONCEPT_FOR', nTrap, nTrapSup);
-  addRel('IS_THE_JSON_SCHEMA_FOR', nTrapSch, nTrap);
-  addRel('IS_THE_PRIMARY_PROPERTY_FOR', nTrapPP, nTrap);
-  addRel('IS_A_PROPERTY_OF', nTrapPP, nTrapSch);
-  addRel('IS_THE_CORE_GRAPH_FOR', nTrapCore, nTrap);
-  addRel('IS_THE_CONCEPT_GRAPH_FOR', nTrapCG, nTrap);
-  addRel('IS_THE_PROPERTY_TREE_GRAPH_FOR', nWordPTG, nTrap);
+  // Ordinary concept "sharedtree" whose property-tree-graph points to firmware nWordPTG
+  const nSharedTree = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: U.sharedTreeHeader, id: '31'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'sharedtree', slug: 'sharedtree', created_at: 1700000040 }, [['d', 'sharedtree'], ['names', 'sharedtree', 'sharedtrees'], ['slug', 'sharedtree']]);
+  const nSharedTreeSup = addNode(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], { uuid: U.sharedTreeSup, id: '32'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'sharedtrees', created_at: 1700000041 }, [['d', 'sharedtree-superset'], ['name', 'sharedtrees']]);
+  const nSharedTreeSch = addNode(['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'], { uuid: U.sharedTreeSchema, id: '33'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'sharedtree schema', created_at: 1700000042 }, [['d', 'sharedtree-schema'], ['name', 'sharedtree schema'], ['json', makeSchemaJson('sharedtree')]]);
+  const nSharedTreePP = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], { uuid: U.sharedTreePP, id: '34'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'sharedtree primary property', created_at: 1700000043 }, [['d', 'sharedtree-primary-property'], ['name', 'sharedtree primary property'], ['json', JSON.stringify({ property: { key: 'sharedtree', type: 'object', properties: {} } })]]);
+  const nSharedTreeCore = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: U.sharedTreeCore, id: '35'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'sharedtree core graph', created_at: 1700000044 }, [['d', 'sharedtree-core-nodes-graph'], ['name', 'sharedtree core graph']]);
+  const nSharedTreeCG = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: U.sharedTreeCG, id: '36'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'sharedtree concept graph', created_at: 1700000045 }, [['d', 'sharedtree-concept-graph'], ['name', 'sharedtree concept graph']]);
+  addRel('IS_THE_CONCEPT_FOR', nSharedTree, nSharedTreeSup);
+  addRel('IS_THE_JSON_SCHEMA_FOR', nSharedTreeSch, nSharedTree);
+  addRel('IS_THE_PRIMARY_PROPERTY_FOR', nSharedTreePP, nSharedTree);
+  addRel('IS_A_PROPERTY_OF', nSharedTreePP, nSharedTreeSch);
+  addRel('IS_THE_CORE_GRAPH_FOR', nSharedTreeCore, nSharedTree);
+  addRel('IS_THE_CONCEPT_GRAPH_FOR', nSharedTreeCG, nSharedTree);
+  addRel('IS_THE_PROPERTY_TREE_GRAPH_FOR', nWordPTG, nSharedTree);
 
   // Skeleton test headers
   addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: U.skelHeader, id: '41'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'skel', slug: 'skel', created_at: 1700000050 }, [['d', 'skel'], ['names', 'skel', 'skels'], ['slug', 'skel']]);
   addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: U.skelFreshHeader, id: '42'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'skelfresh', slug: 'skelfresh', created_at: 1700000051 }, [['d', 'skelfresh'], ['names', 'skelfresh', 'skelfreshs'], ['slug', 'skelfresh']]);
   addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: U.fwSkelHeader, id: '43'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'fwskel', slug: 'fwskel', created_at: 1700000052 }, [['d', 'fwskel'], ['names', 'fwskel', 'fwskels'], ['slug', 'fwskel']]);
 
-  // trapcg: ordinary concept whose concept-graph is firmware nWordCG
-  const nTrapCg = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: U.trapCgHeader, id: '51'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'trapcg', slug: 'trapcg', created_at: 1700000060 }, [['d', 'trapcg'], ['names', 'trapcg', 'trapcgs'], ['slug', 'trapcg']]);
-  const nTrapCgSup = addNode(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], { uuid: U.trapCgSup, id: '52'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'trapcgs', created_at: 1700000061 }, [['d', 'trapcg-superset'], ['name', 'trapcgs']]);
-  addRel('IS_THE_CONCEPT_FOR', nTrapCg, nTrapCgSup);
-  addRel('IS_THE_CONCEPT_GRAPH_FOR', nWordCG, nTrapCg);
+  // sharedcg: ordinary concept whose concept-graph is firmware nWordCG
+  const nSharedCg = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: U.sharedCgHeader, id: '51'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'sharedcg', slug: 'sharedcg', created_at: 1700000060 }, [['d', 'sharedcg'], ['names', 'sharedcg', 'sharedcgs'], ['slug', 'sharedcg']]);
+  const nSharedCgSup = addNode(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], { uuid: U.sharedCgSup, id: '52'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'sharedcgs', created_at: 1700000061 }, [['d', 'sharedcg-superset'], ['name', 'sharedcgs']]);
+  addRel('IS_THE_CONCEPT_FOR', nSharedCg, nSharedCgSup);
+  addRel('IS_THE_CONCEPT_GRAPH_FOR', nWordCG, nSharedCg);
 
   const lmdb = new Map();
   lmdb.set(byUuid.get(U.fwElem).key, { updatedAt: 1700000000, data: { word: { slug: 'fw-elem-val' } } });
@@ -464,7 +479,29 @@ function buildState(spec) {
     addRel('IS_A_SUPERSET_OF', nOrdSet, extra);
   }
 
+  // Nodes and links a case adds to the fixture: { ref, uuid, labels, name, tags, tagUuids, props } and [type, from, to, props].
+  for (const n of spec.addNodes || []) {
+    const uuid = n.uuid || null;
+    const kind = uuid ? Number(uuid.split(':')[0]) : 39999;
+    const props = { uuid, id: crypto.createHash('sha256').update(n.ref || uuid).digest('hex'), kind, pubkey: TA_PUB, name: n.name, ...(n.props || {}) };
+    const rec = addNode(n.labels, props, n.tags || (uuid ? [['d', uuid.split(':').slice(2).join(':')], ['name', n.name]] : []), n.tagUuids || null);
+    if (n.ref) byUuid.set(n.ref, rec);
+  }
+  const at = (x) => byUuid.get(x.startsWith('$U.') ? U[x.slice(3)] : x);
+  // Labels a case adds to a node, as [uuid, label], and links it takes out, as [type, from, to].
+  for (const [uuid, label] of spec.addLabels || []) state.nodes.find((n) => n.eid === at(uuid).eid).labels.push(label);
+  for (const [type, from, to] of spec.dropRels || []) state.rels = state.rels.filter((r) => !(r.type === type && r.from === at(from).eid && r.to === at(to).eid));
+  for (const [type, from, to, props] of spec.addRels || []) addRel(type, at(from), at(to), props || {});
+
+  // A case may bring a graph of its own, whole.
+  if (spec.graph) Object.assign(state, spec.graph);
   return { state, byUuid, lmdb };
+}
+
+/** Every link of the given types, as "from -TYPE-> to", each end by the end of its address (or its name). */
+function linksOf(state, types) {
+  const nameOf = new Map(state.nodes.map((n) => [n.eid, n.props.uuid ? n.props.uuid.split(':').slice(2).join(':') : n.props.name]));
+  return state.rels.filter((r) => types.includes(r.type)).map((r) => nameOf.get(r.from) + ' -' + r.type + '-> ' + nameOf.get(r.to)).sort();
 }
 
 async function main() {
@@ -529,6 +566,10 @@ async function main() {
   seedRelay('fw-sample-elem', 'FW Elem');
   seedRelay('ord-sample-elem-2', 'Ord Elem 2');
   seedRelay('installed-firmware', 'installed firmware');
+  // An item's relay event with the d tags a case gives.
+  if (spec.itemEvent) {
+    relayEvents.set('39999:' + TA_PUB + ':' + spec.itemEvent.d, signEv(TA_PRIV, { kind: 39999, tags: [...spec.itemEvent.dTags.map((d) => ['d', d]), ['name', spec.itemEvent.name], ...(spec.itemEvent.tags || [])] }));
+  }
 
   childProcess.exec = function fakeExec(cmd, opts, cb) {
     if (typeof opts === 'function') { cb = opts; opts = {}; }
@@ -552,8 +593,8 @@ async function main() {
         if (filter.kinds && !filter.kinds.includes(ev.kind)) continue;
         if (filter.authors && !filter.authors.includes(ev.pubkey)) continue;
         if (filter['#d']) {
-          const d = (ev.tags || []).find((t) => t[0] === 'd')?.[1];
-          if (!filter['#d'].includes(d)) continue;
+          const ds = (ev.tags || []).filter((t) => t[0] === 'd').map((t) => t[1]);
+          if (!ds.some((d) => filter['#d'].includes(d))) continue;
         }
         out.push(ev);
       }
@@ -623,18 +664,38 @@ async function main() {
   }
 
   const resolveBody = (b) => JSON.parse(JSON.stringify(b), (_k, v) => (typeof v === 'string' && v.startsWith('$U.') ? U[v.slice(3)] : v));
-  const beforePub = publishedEvents.length, beforeW = neo4jWrites;
-  const res = await callApp(spec.route, resolveBody(spec.body || {}), { asInstall: !!spec.asInstall });
-  const pNode = state.nodes.find((n) => n.props.uuid === U.fwLockedProp);
-  const fwPropRels = pNode ? state.rels.filter((r) => r.from === pNode.eid || r.to === pNode.eid).map((r) => r.type).sort() : [];
-  const pubDTags = publishedEvents.slice(beforePub).map((e) => (e.tags || []).find((t) => t[0] === 'd')?.[1] || null);
-  const out = {
-    res,
-    publishedDelta: publishedEvents.length - beforePub,
-    pubDTags,
-    writesDelta: neo4jWrites - beforeW,
-    fwPropRels,
+  /** One call on the graph as it stands, and what it changed. */
+  const callAndReport = async (sp) => {
+    const beforePub = publishedEvents.length, beforeW = neo4jWrites;
+    const nodeCount = () => state.nodes.filter((n) => !n.labels.includes('NostrEventTag')).length;
+    const beforeNodes = nodeCount();
+    const res = await callApp(sp.route, resolveBody(sp.body || {}), { asInstall: !!sp.asInstall });
+    const pNode = state.nodes.find((n) => n.props.uuid === U.fwLockedProp);
+    const fwPropRels = pNode ? state.rels.filter((r) => r.from === pNode.eid || r.to === pNode.eid).map((r) => r.type).sort() : [];
+    const pubDTags = publishedEvents.slice(beforePub).map((e) => (e.tags || []).find((t) => t[0] === 'd')?.[1] || null);
+    return {
+      res,
+      publishedDelta: publishedEvents.length - beforePub,
+      pubDTags,
+      writesDelta: neo4jWrites - beforeW,
+      nodesDelta: nodeCount() - beforeNodes,
+      fwPropRels,
+      links: sp.showLinks ? linksOf(state, sp.showLinks) : null,
+    };
   };
+  if (spec.batch) {
+    // Many cases in one process, each on a graph of its own.
+    const outs = [];
+    for (const sp of spec.batch) {
+      Object.assign(state, buildState(sp).state);
+      require(path.join(ROOT, 'src/lib/installedFirmware')).invalidate();
+      const linksBefore = sp.showLinks ? linksOf(state, sp.showLinks) : null;
+      outs.push({ ...(await callAndReport(sp)), linksBefore });
+    }
+    process.stdout.write('\\n@@RESULT@@' + JSON.stringify({ outs }) + '\\n');
+    return;
+  }
+  const out = await callAndReport(spec);
   process.stdout.write('\\n@@RESULT@@' + JSON.stringify(out) + '\\n');
 }
 main().catch((err) => { process.stdout.write('\\n@@RESULT@@' + JSON.stringify({ error: String(err && err.stack || err) }) + '\\n'); process.exitCode = 1; });
@@ -665,16 +726,22 @@ function runChild(spec, { safetyOn = true } = {}) {
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
 
+/** A node whose second d tag names a firmware node: refused with safety on, done with safety off. */
+function assertFurtherDTag(spec, label) {
+  assertRefused(runChild(spec), 'firmware-node', `${label}, a further d tag names a firmware node, safety=true`);
+  assertDone(runChild(spec, { safetyOn: false }), `${label}, a further d tag names a firmware node, safety=false`);
+}
+
 test('MN1: normalize/json and normalize/skeleton check every role individually and match signing d-tag order', () => {
-  // normalize/json: firmware concept 'word' -> 409 on, 200 off; ordinary 'note' -> 200 on; trap -> 409
+  // normalize/json: firmware concept 'word' -> 409 on, 200 off; ordinary 'note' -> 200 on; sharedtree -> 409
   const jFwOn = runChild({ route: '/api/normalize/json', body: { concept: 'word' } }, { safetyOn: true });
   assert(jFwOn.res.status === 409 && jFwOn.publishedDelta === 0 && jFwOn.writesDelta === 0, `json firmware on: 409 & zero writes; got ${JSON.stringify(jFwOn)}`);
   const jFwOff = runChild({ route: '/api/normalize/json', body: { concept: 'word' } }, { safetyOn: false });
   assert(jFwOff.res.status === 200 && jFwOff.res.body.success === true, `json firmware off: 200; got ${JSON.stringify(jFwOff.res)}`);
   const jOrdOn = runChild({ route: '/api/normalize/json', body: { concept: 'note' } }, { safetyOn: true });
   assert(jOrdOn.res.status === 200 && jOrdOn.res.body.success === true, `json ordinary on: 200; got ${JSON.stringify(jOrdOn.res)}`);
-  const jTrap = runChild({ route: '/api/normalize/json', body: { concept: 'trap' } }, { safetyOn: true });
-  assert(jTrap.res.status === 409 && jTrap.publishedDelta === 0 && jTrap.writesDelta === 0, `json last-node-locked: 409 & zero writes; got ${JSON.stringify(jTrap)}`);
+  const jSharedTree = runChild({ route: '/api/normalize/json', body: { concept: 'sharedtree' } }, { safetyOn: true });
+  assert(jSharedTree.res.status === 409 && jSharedTree.publishedDelta === 0 && jSharedTree.writesDelta === 0, `json last-node-locked: 409 & zero writes; got ${JSON.stringify(jSharedTree)}`);
 
   // Lock EACH of the 7 json roles on ordinary 'note' individually -> 409 & 0 writes!
   for (const roleKey of ['noteHeader', 'noteSup', 'noteSchema', 'notePP', 'noteCore', 'noteCG', 'notePTG']) {
@@ -682,11 +749,10 @@ test('MN1: normalize/json and normalize/skeleton check every role individually a
     assert(r.res.status === 409 && r.publishedDelta === 0 && r.writesDelta === 0, `json lock ${roleKey}: 409 & zero writes; got ${JSON.stringify(r)}`);
   }
 
-  // Two d tags on json: fw sorts first -> 409; ord sorts first -> 200; record sorts first safety off -> 409
+  // Two d tags on json: one names a firmware node -> 409 with safety on, in either order; the record -> 409 with safety off too
   const j2Fw = runChild({ route: '/api/normalize/json', body: { concept: 'twod' }, scenario: 'twod-fw-first' }, { safetyOn: true });
   assert(j2Fw.res.status === 409 && j2Fw.publishedDelta === 0 && j2Fw.writesDelta === 0, `json 2d fw first: 409; got ${JSON.stringify(j2Fw)}`);
-  const j2Ord = runChild({ route: '/api/normalize/json', body: { concept: 'twod' }, scenario: 'twod-ord-first' }, { safetyOn: true });
-  assert(j2Ord.res.status === 200 && j2Ord.res.body.success === true, `json 2d ord first: 200; got ${JSON.stringify(j2Ord.res)}`);
+  assertFurtherDTag({ route: '/api/normalize/json', body: { concept: 'twod' }, scenario: 'twod-ord-first' }, 'json');
   const j2Rec = runChild({ route: '/api/normalize/json', body: { concept: 'twod' }, scenario: 'twod-rec-first' }, { safetyOn: false });
   assert(j2Rec.res.status === 409 && j2Rec.res.body.code === 'firmware-record' && j2Rec.publishedDelta === 0 && j2Rec.writesDelta === 0, `json 2d record off: 409 firmware-record; got ${JSON.stringify(j2Rec)}`);
 
@@ -712,8 +778,8 @@ test('MN2: generate-property-tree and create-property cover planned props, orpha
   assert(gFwOff.res.status === 200 && gFwOff.res.body.success === true, `gen-prop-tree firmware off: 200; got ${JSON.stringify(gFwOff.res)}`);
   const gOrdOn = runChild({ route: '/api/normalize/generate-property-tree', body: { concept: 'note' } }, { safetyOn: true });
   assert(gOrdOn.res.status === 200 && gOrdOn.res.body.success === true, `gen-prop-tree ordinary on: 200; got ${JSON.stringify(gOrdOn.res)}`);
-  const gTrap = runChild({ route: '/api/normalize/generate-property-tree', body: { concept: 'trap' } }, { safetyOn: true });
-  assert(gTrap.res.status === 409 && gTrap.publishedDelta === 0 && gTrap.writesDelta === 0, `gen-prop-tree last-node-locked: 409; got ${JSON.stringify(gTrap)}`);
+  const gSharedTree = runChild({ route: '/api/normalize/generate-property-tree', body: { concept: 'sharedtree' } }, { safetyOn: true });
+  assert(gSharedTree.res.status === 409 && gSharedTree.publishedDelta === 0 && gSharedTree.writesDelta === 0, `gen-prop-tree last-node-locked: 409; got ${JSON.stringify(gSharedTree)}`);
   // Locked planned property alone
   const gPlan = runChild({ route: '/api/normalize/generate-property-tree', body: { concept: 'note' }, extraFwNodes: ['$U.noteTitleProp'] }, { safetyOn: true });
   assert(gPlan.res.status === 409 && gPlan.publishedDelta === 0 && gPlan.writesDelta === 0, `gen-prop-tree locked planned prop: 409; got ${JSON.stringify(gPlan)}`);
@@ -728,8 +794,7 @@ test('MN2: generate-property-tree and create-property cover planned props, orpha
   // Two d tags on propGraphUuid
   const g2Fw = runChild({ route: '/api/normalize/generate-property-tree', body: { concept: 'twod' }, scenario: 'twod-fw-first' }, { safetyOn: true });
   assert(g2Fw.res.status === 409 && g2Fw.publishedDelta === 0 && g2Fw.writesDelta === 0, `gen-prop-tree 2d fw first: 409; got ${JSON.stringify(g2Fw)}`);
-  const g2Ord = runChild({ route: '/api/normalize/generate-property-tree', body: { concept: 'twod' }, scenario: 'twod-ord-first' }, { safetyOn: true });
-  assert(g2Ord.res.status === 200 && g2Ord.res.body.success === true, `gen-prop-tree 2d ord first: 200; got ${JSON.stringify(g2Ord.res)}`);
+  assertFurtherDTag({ route: '/api/normalize/generate-property-tree', body: { concept: 'twod' }, scenario: 'twod-ord-first' }, 'gen-prop-tree');
   const g2Rec = runChild({ route: '/api/normalize/generate-property-tree', body: { concept: 'twod' }, scenario: 'twod-rec-first' }, { safetyOn: false });
   assert(g2Rec.res.status === 409 && g2Rec.res.body.code === 'firmware-record' && g2Rec.publishedDelta === 0 && g2Rec.writesDelta === 0, `gen-prop-tree 2d record off: 409; got ${JSON.stringify(g2Rec)}`);
 
@@ -740,8 +805,8 @@ test('MN2: generate-property-tree and create-property cover planned props, orpha
   assert(pFwOff.res.status === 200 && pFwOff.res.body.success === true, `create-property firmware off: 200; got ${JSON.stringify(pFwOff.res)}`);
   const pOrdOn = runChild({ route: '/api/normalize/create-property', body: { concept: 'note', name: 'extraProp', type: 'string' } }, { safetyOn: true });
   assert(pOrdOn.res.status === 200 && pOrdOn.res.body.success === true, `create-property ordinary on: 200; got ${JSON.stringify(pOrdOn.res)}`);
-  const pTrap = runChild({ route: '/api/normalize/create-property', body: { concept: 'trap', name: 'extraProp', type: 'string' } }, { safetyOn: true });
-  assert(pTrap.res.status === 409 && pTrap.publishedDelta === 0 && pTrap.writesDelta === 0, `create-property last-node-locked: 409; got ${JSON.stringify(pTrap)}`);
+  const pSharedTree = runChild({ route: '/api/normalize/create-property', body: { concept: 'sharedtree', name: 'extraProp', type: 'string' } }, { safetyOn: true });
+  assert(pSharedTree.res.status === 409 && pSharedTree.publishedDelta === 0 && pSharedTree.writesDelta === 0, `create-property last-node-locked: 409; got ${JSON.stringify(pSharedTree)}`);
   // Locked new property address alone
   const pNew = runChild({ route: '/api/normalize/create-property', body: { concept: 'note', name: 'extraProp', type: 'string' }, extraFwNodes: ['$U.noteNewProp'] }, { safetyOn: true });
   assert(pNew.res.status === 409 && pNew.publishedDelta === 0 && pNew.writesDelta === 0, `create-property locked new addr: 409; got ${JSON.stringify(pNew)}`);
@@ -756,8 +821,7 @@ test('MN2: generate-property-tree and create-property cover planned props, orpha
   // Two d tags on propGraphUuid
   const pd2Fw = runChild({ route: '/api/normalize/create-property', body: { concept: 'twod', name: 'extraProp', type: 'string' }, scenario: 'twod-fw-first' }, { safetyOn: true });
   assert(pd2Fw.res.status === 409 && pd2Fw.publishedDelta === 0 && pd2Fw.writesDelta === 0, `create-property 2d fw first: 409; got ${JSON.stringify(pd2Fw)}`);
-  const pd2Ord = runChild({ route: '/api/normalize/create-property', body: { concept: 'twod', name: 'extraProp', type: 'string' }, scenario: 'twod-ord-first' }, { safetyOn: true });
-  assert(pd2Ord.res.status === 200 && pd2Ord.res.body.success === true, `create-property 2d ord first: 200; got ${JSON.stringify(pd2Ord.res)}`);
+  assertFurtherDTag({ route: '/api/normalize/create-property', body: { concept: 'twod', name: 'extraProp', type: 'string' }, scenario: 'twod-ord-first' }, 'create-property');
   const pd2Rec = runChild({ route: '/api/normalize/create-property', body: { concept: 'twod', name: 'extraProp', type: 'string' }, scenario: 'twod-rec-first' }, { safetyOn: false });
   assert(pd2Rec.res.status === 409 && pd2Rec.res.body.code === 'firmware-record' && pd2Rec.publishedDelta === 0 && pd2Rec.writesDelta === 0, `create-property 2d record off: 409; got ${JSON.stringify(pd2Rec)}`);
 });
@@ -765,8 +829,8 @@ test('MN2: generate-property-tree and create-property cover planned props, orpha
 test('MN3: add-node-as-element pre-checks concept graph and ordered d-tags, opens for install mark, and always refuses record', () => {
   const aFwOn = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.wordHeader', nodeUuid: '$U.ordElem2' } }, { safetyOn: true });
   assert(aFwOn.res.status === 409 && aFwOn.publishedDelta === 0 && aFwOn.writesDelta === 0, `add-node-as-element firmware on: 409; got ${JSON.stringify(aFwOn)}`);
-  const aTrap = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.trapCgHeader', nodeUuid: '$U.ordElem2' } }, { safetyOn: true });
-  assert(aTrap.res.status === 409 && aTrap.publishedDelta === 0 && aTrap.writesDelta === 0, `add-node-as-element last-node-locked: 409; got ${JSON.stringify(aTrap)}`);
+  const aSharedCg = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.sharedCgHeader', nodeUuid: '$U.ordElem2' } }, { safetyOn: true });
+  assert(aSharedCg.res.status === 409 && aSharedCg.publishedDelta === 0 && aSharedCg.writesDelta === 0, `add-node-as-element last-node-locked: 409; got ${JSON.stringify(aSharedCg)}`);
   const aFwOff = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.wordHeader', nodeUuid: '$U.ordElem2' } }, { safetyOn: false });
   assert(aFwOff.res.status === 200 && aFwOff.res.body.success === true, `add-node-as-element firmware off: 200; got ${JSON.stringify(aFwOff.res)}`);
   const aInstall = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.wordHeader', nodeUuid: '$U.ordElem2' }, asInstall: true }, { safetyOn: true });
@@ -775,8 +839,7 @@ test('MN3: add-node-as-element pre-checks concept graph and ordered d-tags, open
   assert(aOrdOn.res.status === 200 && aOrdOn.res.body.success === true, `add-node-as-element ordinary on: 200; got ${JSON.stringify(aOrdOn.res)}`);
   const a2Fw = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.twoDH', nodeUuid: '$U.ordElem2' }, scenario: 'twod-fw-first' }, { safetyOn: true });
   assert(a2Fw.res.status === 409 && a2Fw.publishedDelta === 0 && a2Fw.writesDelta === 0, `add-node-as-element 2d fw first: 409; got ${JSON.stringify(a2Fw)}`);
-  const a2Ord = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.twoDH', nodeUuid: '$U.ordElem2' }, scenario: 'twod-ord-first' }, { safetyOn: true });
-  assert(a2Ord.res.status === 200 && a2Ord.res.body.success === true, `add-node-as-element 2d ord first: 200; got ${JSON.stringify(a2Ord.res)}`);
+  assertFurtherDTag({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.twoDH', nodeUuid: '$U.ordElem2' }, scenario: 'twod-ord-first' }, 'add-node-as-element');
   const a2Rec = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.twoDH', nodeUuid: '$U.ordElem2' }, scenario: 'twod-rec-first' }, { safetyOn: false });
   assert(a2Rec.res.status === 409 && a2Rec.res.body.code === 'firmware-record' && a2Rec.publishedDelta === 0 && a2Rec.writesDelta === 0, `add-node-as-element 2d record off: 409; got ${JSON.stringify(a2Rec)}`);
   for (const safetyOn of [true, false]) {
@@ -941,8 +1004,7 @@ test('MN6: apply-enumerations and wire-implicit-elements refuse before the first
   // Ordered d-tags on schema / primary property
   const ae2Fw = runChild({ route: '/api/normalize/apply-enumerations', body: { concept: 'twod' }, scenario: 'twod-fw-first' }, { safetyOn: true });
   assert(ae2Fw.res.status === 409 && ae2Fw.writesDelta === 0 && ae2Fw.publishedDelta === 0, `apply-enumerations 2d fw first: 409; got ${JSON.stringify(ae2Fw)}`);
-  const ae2Ord = runChild({ route: '/api/normalize/apply-enumerations', body: { concept: 'twod' }, scenario: 'twod-ord-first' }, { safetyOn: true });
-  assert(ae2Ord.res.status === 200 && ae2Ord.res.body.success === true, `apply-enumerations 2d ord first: 200; got ${JSON.stringify(ae2Ord.res)}`);
+  assertFurtherDTag({ route: '/api/normalize/apply-enumerations', body: { concept: 'twod' }, scenario: 'twod-ord-first' }, 'apply-enumerations');
   const ae2Rec = runChild({ route: '/api/normalize/apply-enumerations', body: { concept: 'twod' }, scenario: 'twod-rec-first' }, { safetyOn: false });
   assert(ae2Rec.res.status === 409 && ae2Rec.res.body.code === 'firmware-record' && ae2Rec.writesDelta === 0 && ae2Rec.publishedDelta === 0, `apply-enumerations 2d record off: 409; got ${JSON.stringify(ae2Rec)}`);
 
@@ -974,6 +1036,358 @@ test('MN6: apply-enumerations and wire-implicit-elements refuse before the first
   assert(wiFwOff.res.status === 200 && wiFwOff.res.body.success === true && wiFwOff.res.body.wired === 1, `wire off: wired=1; got ${JSON.stringify(wiFwOff.res)}`);
   const wiOrdOn = runChild({ route: '/api/normalize/wire-implicit-elements', body: { concept: 'note' } }, { safetyOn: true });
   assert(wiOrdOn.res.status === 200 && wiOrdOn.res.body.success === true && wiOrdOn.res.body.wired === 1, `wire ordinary on: wired=1; got ${JSON.stringify(wiOrdOn.res)}`);
+});
+
+/** The address of the assistant's list item (or, with 39998, header) whose d tag is `d`. */
+const at = (d, kind = 39999) => `${kind}:${HOST_TA_PUB}:${d}`;
+const NODE = {
+  header: ['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'],
+  superset: ['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'],
+  set: ['NostrEvent', 'ListItem', 'Set', 'TapestryNode'],
+  item: ['NostrEvent', 'ListItem', 'TapestryNode'],
+  property: ['NostrEvent', 'ListItem', 'Property', 'TapestryNode'],
+  schema: ['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'],
+};
+const has = (from, to) => ['HAS_ELEMENT', from, to];
+const over = (from, to) => ['IS_A_SUPERSET_OF', from, to];
+
+/** An ordinary concept "gem" with its superset, the sets a, b and c, the item x, and the links given between them. */
+function gem(links) {
+  const refs = { sup: at('gem-superset'), a: at('gem-a'), b: at('gem-b'), c: at('gem-c'), x: at('gem-x'), bare: 'bare' };
+  return {
+    addNodes: [
+      { uuid: at('gem', 39998), labels: NODE.header, name: 'gem' },
+      { uuid: refs.sup, labels: NODE.superset, name: 'gems' },
+      ...['a', 'b', 'c'].map((k) => ({ uuid: refs[k], labels: NODE.set, name: k })),
+      { uuid: refs.x, labels: NODE.item, name: 'x' },
+      { ref: 'bare', labels: ['TapestryNode'], name: 'bare' },
+    ],
+    addRels: [['IS_THE_CONCEPT_FOR', at('gem', 39998), refs.sup], ...links.map(([type, from, to]) => [type, refs[from], refs[to]])],
+  };
+}
+const gemLinks = (out) => out.links.filter((l) => l.startsWith('gem-') || l.startsWith('bare'))
+  .map((l) => l.replace(/gem-superset/g, 'sup').replace(/gem-/g, '').replace('-HAS_ELEMENT->', 'has').replace('-IS_A_SUPERSET_OF->', 'over')).sort();
+
+test('MN7: prune-superset-edges judges a link to an element on paths that use no link twice, where the elements are sets that lead back to the superset', () => {
+  const cases = [
+    { label: 'the superset is its own element', links: [has('sup', 'sup'), has('sup', 'x')], left: ['sup has sup'] },
+    { label: 'the superset is its own element, listed last', links: [has('sup', 'x'), has('sup', 'sup')], left: ['sup has sup'] },
+    { label: 'the superset and a set are elements of each other', links: [has('sup', 'a'), has('a', 'sup'), has('sup', 'x')], left: ['a has sup', 'sup has a'] },
+    { label: 'the superset has a set as an element that is over the superset', links: [has('sup', 'a'), over('a', 'sup'), has('sup', 'x')], left: ['a over sup', 'sup has a'] },
+    { label: 'a ring of three', links: [has('sup', 'a'), has('a', 'b'), has('b', 'sup'), has('sup', 'x')], left: ['a has b', 'b has sup', 'sup has a'] },
+    { label: 'a set the superset holds in both ways', links: [has('sup', 'a'), over('sup', 'a')], left: ['sup has a', 'sup over a'] },
+    { label: 'a set in both ways, with a ring back to it', links: [has('sup', 'a'), over('sup', 'a'), has('a', 'sup')], left: ['a has sup', 'sup over a'] },
+    { label: 'a set in both ways, whose other link leads to an element', links: [has('sup', 'a'), over('sup', 'a'), has('a', 'sup'), has('sup', 'x'), has('a', 'x')], left: ['a has sup', 'a has x', 'sup over a'] },
+    { label: 'another way through a set', links: [has('sup', 'x'), over('sup', 'a'), has('a', 'x')], left: ['a has x', 'sup over a'] },
+    { label: 'another way through a node without an address', links: [has('sup', 'x'), over('sup', 'bare'), has('bare', 'x')], left: ['bare has x', 'sup over bare'] },
+    { label: 'no other way', links: [has('sup', 'x'), over('sup', 'a')], left: ['sup has x', 'sup over a'] },
+  ];
+  for (const c of cases) {
+    for (const safetyOn of [true, false]) {
+      const out = runChild({ route: '/api/normalize/prune-superset-edges', body: { concept: 'gem', relType: 'HAS_ELEMENT' }, ...gem(c.links), showLinks: ['HAS_ELEMENT', 'IS_A_SUPERSET_OF'] }, { safetyOn });
+      assert(out.res.status === 200 && out.res.body.success === true, `${c.label}, safety=${safetyOn}: 200; got ${JSON.stringify(out.res)}`);
+      assert(JSON.stringify(gemLinks(out)) === JSON.stringify(c.left), `${c.label}, safety=${safetyOn}: the links left are ${JSON.stringify(c.left)}; got ${JSON.stringify(gemLinks(out))}`);
+    }
+  }
+  // Links between sets, with the same shapes.
+  const setCases = [
+    { label: 'the superset is over itself', links: [over('sup', 'sup'), over('sup', 'a')], left: ['sup over sup'] },
+    { label: 'the superset and a set are over each other', links: [over('sup', 'a'), over('a', 'sup'), over('sup', 'b')], left: ['a over sup', 'sup over a'] },
+    { label: 'another way whose second node has no address', links: [over('sup', 'a'), over('sup', 'b'), over('b', 'bare'), over('bare', 'a')], left: ['bare over a', 'b over bare', 'sup over b'].sort() },
+    { label: 'another way whose first node has no address', links: [over('sup', 'a'), over('sup', 'bare'), over('bare', 'a')], left: ['bare over a', 'sup over a', 'sup over bare'] },
+  ];
+  for (const c of setCases) {
+    const out = runChild({ route: '/api/normalize/prune-superset-edges', body: { concept: 'gem', relType: 'IS_A_SUPERSET_OF' }, ...gem(c.links), showLinks: ['HAS_ELEMENT', 'IS_A_SUPERSET_OF'] });
+    assert(JSON.stringify(gemLinks(out)) === JSON.stringify(c.left), `${c.label}: the links left are ${JSON.stringify(c.left)}; got ${JSON.stringify(gemLinks(out))}`);
+  }
+  // A locked link among the ones to prune: nothing is written.
+  const ring = gem([has('sup', 'a'), has('a', 'sup'), has('sup', 'x')]);
+  const locked = runChild({ route: '/api/normalize/prune-superset-edges', body: { concept: 'gem', relType: 'HAS_ELEMENT' }, ...ring, extraFwRels: [{ from: at('gem-superset'), type: 'HAS_ELEMENT', to: at('gem-x') }], showLinks: ['HAS_ELEMENT', 'IS_A_SUPERSET_OF'] });
+  assert(locked.res.status === 409 && locked.res.body.code === 'firmware-membership' && locked.writesDelta === 0, `a locked link to an element: 409 and zero writes; got ${JSON.stringify(locked.res)}`);
+  assert(gemLinks(locked).length === 3, `a locked link to an element: every link stays; got ${JSON.stringify(gemLinks(locked))}`);
+});
+
+const PROPERTY_LINKS = ['IS_A_PROPERTY_OF', 'HAS_ELEMENT'];
+/** The concept "gem" with a schema of one field, its primary property, the nodes given as { d: labels }, and links. */
+function gemTree(nodes, links) {
+  const pp = at('gem-primary-property');
+  const ref = (d) => (d === 'root' ? pp : d === 'properties' ? at('property-superset') : d === 'bare' ? 'bare' : at(d));
+  return {
+    route: '/api/normalize/generate-property-tree',
+    body: { concept: 'gem' },
+    showLinks: PROPERTY_LINKS,
+    addNodes: [
+      { uuid: at('gem', 39998), labels: NODE.header, name: 'gem' },
+      { uuid: at('gem-schema'), labels: NODE.schema, name: 'gem schema', tags: [['d', 'gem-schema'], ['json', JSON.stringify({ jsonSchema: { type: 'object', properties: { gem: { type: 'object', properties: { title: { type: 'string' } } } } } })]] },
+      { uuid: pp, labels: NODE.property, name: 'gem primary property' },
+      { ref: 'bare', labels: ['TapestryNode'], name: 'bare' },
+      ...Object.entries(nodes).map(([d, labels]) => ({ uuid: at(d), labels, name: d })),
+    ],
+    addRels: [
+      ['IS_THE_JSON_SCHEMA_FOR', at('gem-schema'), at('gem', 39998)],
+      ['IS_THE_PRIMARY_PROPERTY_FOR', pp, at('gem', 39998)],
+      ...links.map(([from, to]) => (from === 'properties' ? ['HAS_ELEMENT', ref(from), ref(to)] : ['IS_A_PROPERTY_OF', ref(from), ref(to)])),
+    ],
+  };
+}
+/** The nodes whose own property link, or whose place among the properties, is gone after a call. */
+function nodesThatLostLinks(out) {
+  const left = new Set(out.links);
+  return [...new Set(out.linksBefore.filter((l) => !left.has(l)).map((l) => (l.includes(' -HAS_ELEMENT-> ') ? l.split(' ')[2] : l.split(' ')[0])))].sort();
+}
+
+test('MN8: generate-property-tree checks every node whose links it takes away, whatever nodes stand between it and the root', () => {
+  // The property "leaf" two links below the root, under a node of each kind.
+  for (const [label, nodes, mid] of [
+    ['a property', { mid: NODE.property, leaf: NODE.property }, 'mid'],
+    ['a list item', { mid: NODE.item, leaf: NODE.property }, 'mid'],
+    ['a node without an address', { leaf: NODE.property }, 'bare'],
+  ]) {
+    const tree = gemTree(nodes, [[mid, 'root'], ['leaf', mid], ['properties', 'leaf']]);
+    const [free, locked] = runChild({ batch: [tree, { ...tree, extraFwNodes: [at('leaf')] }] }).outs;
+    assert(free.res.status === 200 && free.res.body.success === true && nodesThatLostLinks(free).includes('leaf'), `under ${label}: an ordinary property is taken out of the tree; got ${JSON.stringify(free)}`);
+    assert(locked.res.status === 409 && locked.res.body.code === 'firmware-node' && locked.writesDelta === 0 && locked.publishedDelta === 0, `under ${label}: a locked property is refused, zero writes; got ${JSON.stringify(locked.res)} after ${locked.writesDelta} writes`);
+    assert(nodesThatLostLinks(locked).length === 0, `under ${label}: every link of a locked property stays; got ${JSON.stringify(locked.links)}`);
+  }
+  // A property under another property that doesn't lead to the root keeps its links.
+  const [apart] = runChild({ batch: [gemTree({ top: NODE.property, below: NODE.property }, [['below', 'top'], ['properties', 'below']])] }).outs;
+  assert(apart.res.status === 200 && nodesThatLostLinks(apart).length === 0, `a property outside the tree keeps its links; got ${JSON.stringify(apart.links)}`);
+
+  // Random trees of properties and list items: lock each node in turn, and the call is refused exactly for the nodes
+  // that lose a link when nothing is locked.
+  let seed = 20261224;
+  const rnd = (n) => { seed = (seed * 1664525 + 1013904223) % 4294967296; return Math.floor((seed / 4294967296) * n); };
+  const trees = [];
+  for (let i = 0; i < 60; i++) {
+    const names = Array.from({ length: 3 + rnd(5) }, (_, k) => `n${k}`);
+    const nodes = Object.fromEntries(names.map((d) => [d, rnd(3) ? NODE.property : NODE.item]));
+    const links = names.map((d, k) => [d, ['root', ...names.slice(0, k)][rnd(k + 1)]]);
+    for (let k = rnd(3); k > 0; k--) links.push([names[rnd(names.length)], ['root', ...names][rnd(names.length + 1)]]);
+    for (const d of names) if (rnd(2)) links.push(['properties', d]);
+    trees.push({ names, spec: gemTree(nodes, links) });
+  }
+  const free = runChild({ batch: trees.map((t) => t.spec) }).outs;
+  const cases = trees.flatMap((t, i) => t.names.map((d) => ({ i, d, lost: nodesThatLostLinks(free[i]).includes(d), spec: { ...t.spec, extraFwNodes: [at(d)] } })));
+  const outs = runChild({ batch: cases.map((c) => c.spec) }).outs;
+  assert(cases.some((c) => c.lost) && cases.some((c) => !c.lost), 'the random trees hold nodes of both kinds');
+  const wrong = cases.filter((c, k) => (c.lost ? !(outs[k].res.status === 409 && outs[k].writesDelta === 0 && outs[k].publishedDelta === 0) : outs[k].res.status !== 200));
+  assert(wrong.length === 0, `${wrong.length} of ${cases.length} cases on ${trees.length} random trees: a node that loses a link is refused when locked with zero writes, any other isn't; the first ${JSON.stringify(wrong.slice(0, 3).map(({ i, d, lost }) => ({ tree: i, node: d, lost })))}`);
+});
+
+/** A case that is refused with nothing signed, published or written. */
+function assertRefused(out, code, label) {
+  assert(out.res.status === 409 && out.res.body.code === code && out.publishedDelta === 0 && out.writesDelta === 0,
+    `${label}: 409 ${code}, nothing published or written; got ${out.res.status} ${JSON.stringify(out.res.body)}, ${out.publishedDelta} published, ${out.writesDelta} writes`);
+}
+function assertDone(out, label) {
+  assert(out.res.status === 200 && out.res.body.success === true, `${label}: 200; got ${out.res.status} ${JSON.stringify(out.res.body)}`);
+}
+
+test('MN9: apply-enumerations checks the header, schema node and primary property its save writes, before the first write', () => {
+  const all = { route: '/api/normalize/apply-enumerations', body: {}, omitWordConcept: true, omitWordEnum: true };
+  const schemaTags = (d, more = []) => [...more, ['d', d], ['name', d], ['json', JSON.stringify({ jsonSchema: { type: 'object', properties: {} } })]];
+  // enumbeta's header has two schema nodes. Its enumeration names the second, and the save writes the first.
+  const firstSchema = (more) => ({
+    ...all,
+    scenario: 'enum-two-concepts',
+    addNodes: [{ uuid: at('enumbeta-a-schema'), labels: NODE.schema, name: 'enumbeta a schema', tags: schemaTags('enumbeta-a-schema', more), tagUuids: ['m0', 'm1', 'm2', 'm3'] }],
+    addRels: [['IS_THE_JSON_SCHEMA_FOR', at('enumbeta-a-schema'), '$U.enumBetaH']],
+  });
+  const free = runChild(firstSchema());
+  assertDone(free, 'two schema nodes, nothing locked');
+  assert(free.pubDTags.includes('enumbeta-a-schema') && !free.pubDTags.includes('enumbeta-schema'), `the save writes the first schema node; published ${JSON.stringify(free.pubDTags)}`);
+  assertRefused(runChild({ ...firstSchema(), extraFwNodes: [at('enumbeta-a-schema')] }), 'firmware-node', 'the schema node the save writes is locked');
+  assertRefused(runChild({ ...firstSchema([['d', 'fw-ptg-node']]) }), 'firmware-node', 'the schema node the save writes lands on a locked address');
+
+  // The enumeration's own header has no tapestryKey and another author, so the save finds the instance's own by name.
+  const other = 'bb'.repeat(32);
+  const theirs = (d, kind = 39999) => `${kind}:${other}:${d}`;
+  const byName = {
+    ...all,
+    addNodes: [
+      { uuid: theirs('gem', 39998), labels: NODE.header, name: 'gem', props: { pubkey: other, tapestryKey: 'none' } },
+      { uuid: theirs('gem-schema'), labels: NODE.schema, name: 'their schema', props: { pubkey: other }, tags: [['d', 'gem-schema'], ['json', JSON.stringify({ jsonSchema: { type: 'object', properties: { cut: { type: 'string' } } } })]] },
+      { uuid: at('gem', 39998), labels: NODE.header, name: 'gem' },
+      { uuid: at('gem-schema'), labels: NODE.schema, name: 'gem schema', tags: schemaTags('gem-schema') },
+      { uuid: at('gem-primary-property'), labels: NODE.property, name: 'gem primary property' },
+    ],
+    addRels: [
+      ['IS_THE_JSON_SCHEMA_FOR', theirs('gem-schema'), theirs('gem', 39998)],
+      ['IS_THE_JSON_SCHEMA_FOR', at('gem-schema'), at('gem', 39998)],
+      ['IS_THE_PRIMARY_PROPERTY_FOR', at('gem-primary-property'), at('gem', 39998)],
+      ['ENUMERATES', '$U.noteSup', theirs('gem-schema'), { sourcePath: 'word.slug', destinationPath: 'cut' }],
+    ],
+  };
+  const named = runChild(byName);
+  assertDone(named, 'a header found by name, nothing locked');
+  assert(named.pubDTags.includes('gem-schema'), `the save writes the own header's schema; published ${JSON.stringify(named.pubDTags)}`);
+  assertRefused(runChild({ ...byName, extraFwNodes: [at('gem', 39998)] }), 'firmware-concept', 'the header found by name is locked');
+  assertRefused(runChild({ ...byName, extraFwNodes: [at('gem-schema')] }), 'firmware-node', 'its schema node is locked');
+  assertRefused(runChild({ ...byName, extraFwNodes: [at('gem-primary-property')] }), 'firmware-node', 'its primary property is locked');
+});
+
+test('MN10: add-to-set checks every address the item\'s new event names in a d tag before it signs', () => {
+  const add = (dTags) => ({ route: '/api/normalize/add-to-set', body: { setName: 'Ord Set', itemName: 'Ord Elem 2' }, itemEvent: { d: 'ord-sample-elem-2', dTags, name: 'Ord Elem 2' } });
+  assertRefused(runChild(add(['fw-sample-set', 'ord-sample-elem-2'])), 'firmware-node', 'the event lands on a firmware address, safety=true');
+  const off = runChild(add(['fw-sample-set', 'ord-sample-elem-2']), { safetyOn: false });
+  assertDone(off, 'the event lands on a firmware address, safety=false');
+  assert(off.pubDTags[0] === 'fw-sample-set', `the first d tag is the address signed; published ${JSON.stringify(off.pubDTags)}`);
+  assertRefused(runChild(add(['installed-firmware', 'ord-sample-elem-2'])), 'firmware-node', 'the event lands on the installed-firmware record, safety=true');
+  assertRefused(runChild(add(['installed-firmware', 'ord-sample-elem-2']), { safetyOn: false }), 'firmware-record', 'the event lands on the installed-firmware record, safety=false');
+  assertRefused(runChild(add(['ord-sample-elem-2', 'fw-sample-set'])), 'firmware-node', 'a further d tag names a firmware node, safety=true');
+  assertDone(runChild(add(['ord-sample-elem-2', 'fw-sample-set']), { safetyOn: false }), 'a further d tag names a firmware node, safety=false');
+  assertRefused(runChild(add(['ord-sample-elem-2', 'installed-firmware']), { safetyOn: false }), 'firmware-record', 'a further d tag names the installed-firmware record, safety=false');
+  const own = runChild(add(['ord-sample-elem-2', 'ord-sample-other']));
+  assertDone(own, 'the event lands on the item\'s own address');
+  assert(own.pubDTags[0] === 'ord-sample-elem-2', `the item is signed at its own address; published ${JSON.stringify(own.pubDTags)}`);
+});
+
+test('MN11: each check stands alone: one node, link or address is locked and nothing else is', () => {
+  // generate-property-tree: an extra property's address, then each of its links.
+  const extra = gemTree({ leaf: NODE.property, group: NODE.item }, [['leaf', 'root']]);
+  assertRefused(runChild({ ...extra, extraFwNodes: [at('leaf')] }), 'firmware-node', 'property tree, the address of a property it takes out');
+  assertRefused(runChild({ ...extra, extraFwRels: [{ from: at('leaf'), type: 'IS_A_PROPERTY_OF', to: at('gem-primary-property') }] }), 'firmware-link', 'property tree, the property link it takes away');
+  const inSet = { ...extra, addRels: [...extra.addRels, ['HAS_ELEMENT', at('group'), at('leaf')]] };
+  assertRefused(runChild({ ...inSet, extraFwRels: [{ from: at('group'), type: 'HAS_ELEMENT', to: at('leaf') }] }), 'firmware-membership', 'property tree, the membership it takes away');
+  assertDone(runChild(inSet), 'property tree, nothing locked');
+
+  // create-property: the concept's header, and its schema.
+  const prop = { route: '/api/normalize/create-property', body: { concept: 'note', name: 'extraProp', type: 'string' } };
+  assertRefused(runChild({ ...prop, extraFwNodes: ['$U.noteHeader'] }), 'firmware-concept', 'create-property, the header');
+  assertRefused(runChild({ ...prop, extraFwNodes: ['$U.noteSchema'] }), 'firmware-node', 'create-property, the schema');
+
+  // add-node-as-element: the link, with firmware's node at each end and an ordinary header and concept graph.
+  assertRefused(runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.noteHeader', nodeUuid: '$U.ordElem2' }, extraFwNodes: ['$U.noteSup', '$U.ordElem2'] }), 'firmware-membership', 'add-node-as-element, the link');
+
+  // add-to-set: an item without a Property label that is an element of the concept property.
+  assertRefused(runChild({ route: '/api/normalize/add-to-set', body: { setName: 'Ord Set', itemName: 'Ord Elem 2' }, addRels: [['HAS_ELEMENT', '$U.propSup', '$U.ordElem2']] }), 'made-elsewhere', 'add-to-set, the concepts the item belongs to');
+
+  // apply-enumerations: the schema node lands on a locked address, and the primary property on its own.
+  const landing = {
+    route: '/api/normalize/apply-enumerations',
+    body: { concept: 'gem' },
+    addNodes: [
+      { uuid: at('gem', 39998), labels: NODE.header, name: 'gem' },
+      { uuid: at('gem-schema'), labels: NODE.schema, name: 'gem schema', tags: [['d', 'fw-ptg-node'], ['d', 'gem-schema'], ['json', JSON.stringify({ jsonSchema: { type: 'object', properties: { cut: { type: 'string' } } } })]], tagUuids: ['g0', 'g1', 'g2'] },
+      { uuid: at('gem-primary-property'), labels: NODE.property, name: 'gem primary property' },
+    ],
+    addRels: [
+      ['IS_THE_JSON_SCHEMA_FOR', at('gem-schema'), at('gem', 39998)],
+      ['IS_THE_PRIMARY_PROPERTY_FOR', at('gem-primary-property'), at('gem', 39998)],
+      ['ENUMERATES', '$U.noteSup', at('gem-schema'), { sourcePath: 'word.slug', destinationPath: 'cut' }],
+    ],
+  };
+  assertRefused(runChild(landing), 'firmware-node', 'apply-enumerations, the address the schema lands on');
+
+  // create-set: the new set's address, under an ordinary parent, with no node there yet.
+  const newSet = { route: '/api/normalize/create-set', body: { name: 'New Set', parentUuid: '$U.noteSup', dTag: 'new-set' } };
+  assertRefused(runChild({ ...newSet, extraFwNodes: [at('new-set')] }), 'firmware-node', 'create-set, the new set\'s address');
+  assertDone(runChild(newSet), 'create-set, nothing locked');
+});
+
+test('MN12: wire-implicit-elements plans each concept on the links the ones before it leave', () => {
+  // alpha and its set are over each other, so alpha's link to "shared" is taken away; beta, over alpha, then links it.
+  const concept = (d) => ({ nodes: [{ uuid: at(d, 39998), labels: NODE.header, name: d }, { uuid: at(`${d}-superset`), labels: NODE.superset, name: `${d}s` }], rel: ['IS_THE_CONCEPT_FOR', at(d, 39998), at(`${d}-superset`)] });
+  const alpha = concept('alpha'), beta = concept('beta');
+  const item = (d, of) => ({ uuid: at(d), labels: NODE.item, name: d, tags: [['d', d], ['name', d], ['z', at(of, 39998)]] });
+  const wire = {
+    route: '/api/normalize/wire-implicit-elements',
+    body: {},
+    omitWordConcept: true,
+    omitWordZ: true,
+    showLinks: ['HAS_ELEMENT'],
+    addNodes: [...alpha.nodes, ...beta.nodes, { uuid: at('alpha-set'), labels: NODE.set, name: 'alpha set' }, item('new-in-alpha', 'alpha'), item('shared', 'beta')],
+    addRels: [alpha.rel, beta.rel, over(at('alpha-superset'), at('alpha-set')), over(at('alpha-set'), at('alpha-superset')), over(at('beta-superset'), at('alpha-superset')), has(at('alpha-superset'), at('shared'))],
+  };
+  const plain = runChild(wire);
+  const marked = runChild({ ...wire, asInstall: true });
+  assertDone(plain, 'wire-implicit-elements over two concepts');
+  assert(plain.links.includes('beta-superset -HAS_ELEMENT-> shared') && !plain.links.includes('alpha-superset -HAS_ELEMENT-> shared'), `beta links "shared" once alpha's link is gone; got ${JSON.stringify(plain.links)}`);
+  assert(JSON.stringify(plain.links) === JSON.stringify(marked.links), `the planned pass leaves the links the step-by-step pass leaves; got ${JSON.stringify(plain.links)} against ${JSON.stringify(marked.links)}`);
+});
+
+test('MN13: skeleton, create-property and generate-property-tree ask the link lock before they sign, for each link they make', () => {
+  // The installed-firmware record stands where a route looks for a concept's superset, or for the concept's schema.
+  const RECORD = at('installed-firmware');
+  const dropRels = [['IS_THE_CONCEPT_FOR', '$U.propHeader', '$U.propSup']];
+  const asSuperset = (concept) => ({ addLabels: [[RECORD, 'Superset']], addRels: [['IS_THE_CONCEPT_FOR', at(concept, 39998), RECORD]] });
+  const header = (d) => ({ uuid: at(d, 39998), labels: NODE.header, name: d });
+  const both = (spec, label) => {
+    assertRefused(runChild(spec), 'firmware-node', `${label}, safety=true`);
+    assertRefused(runChild(spec, { safetyOn: false }), 'firmware-record', `${label}, safety=false`);
+  };
+  const skeleton = { route: '/api/normalize/skeleton', body: { concept: 'gem', node: 'properties' }, addNodes: [header('gem'), header('properties-set')] };
+  assertDone(runChild(skeleton), 'skeleton, an ordinary concept');
+  both({ ...skeleton, ...asSuperset('properties-set') }, 'skeleton, the superset the new node goes under');
+  const schema = { ...skeleton, body: { concept: 'gem', node: 'primary-property' }, addLabels: [[RECORD, 'JSONSchema']], addRels: [['IS_THE_JSON_SCHEMA_FOR', RECORD, at('gem', 39998)]] };
+  both(schema, 'skeleton, the schema the primary property goes under');
+  both({ route: '/api/normalize/create-property', body: { concept: 'note', name: 'extraProp', type: 'string' }, dropRels, ...asSuperset('property') }, 'create-property, the only superset the property goes under');
+  both({ route: '/api/normalize/create-property', body: { concept: 'note', name: 'extraProp', type: 'string' }, ...asSuperset('property') }, 'create-property, a second superset beside an ordinary one');
+  const tree = gemTree({}, []);
+  const sup = asSuperset('property');
+  both({ ...tree, dropRels, ...sup, addRels: [...tree.addRels, ...sup.addRels] }, 'generate-property-tree, the superset the properties go under');
+});
+
+test('MN14: add-to-set signs no event whose a, b or e tag names the installed-firmware record', () => {
+  const add = (tags) => ({ route: '/api/normalize/add-to-set', body: { setName: 'Ord Set', itemName: 'Ord Elem 2' }, itemEvent: { d: 'ord-sample-elem-2', dTags: ['ord-sample-elem-2'], name: 'Ord Elem 2', tags } });
+  for (const name of ['a', 'b', 'e']) {
+    const spec = add([[name, at('installed-firmware')]]);
+    assertRefused(runChild(spec), 'firmware-node', `the ${name} tag, safety=true`);
+    assertRefused(runChild(spec, { safetyOn: false }), 'firmware-record', `the ${name} tag, safety=false`);
+  }
+  assertDone(runChild(add([['b', at('fw-sample-set')]])), 'a b tag that names another node');
+});
+
+/**
+ * The graph after `graph create-concept` made the concept gadget on a fresh install, its nodes moved to this suite's
+ * assistant. The hash in a property node's address comes from the primary property's address, so it moves too.
+ */
+function graphWithNewConcept() {
+  const W = require('./helpers/wordPropertyFixtures');
+  const r = W.run(W.start({ label: 'mn-new-concept-' }), [W.post('make', 'create-concept', { name: 'gadget', description: 'A small useful thing.' })]);
+  r.data('make');
+  const hash = (pubkey) => require('crypto').createHash('sha256').update(`39999:${pubkey}:gadget-primary-property`).digest('hex').slice(0, 8);
+  const text = JSON.stringify(r.state()).split(hash(W.TA)).join(hash(HOST_TA_PUB)).split(W.TA).join(HOST_TA_PUB);
+  const { nodes, rels, nextEid } = JSON.parse(text);
+  const fields = ['name', 'slug', 'description'].map((f) => `${f}-${hash(HOST_TA_PUB)}`);
+  const own = nodes.filter((n) => /^3999[89]:[0-9a-f]{64}:gadget(-|$)/.test(n.props.uuid || '') || fields.some((f) => n.props.uuid === `39999:${HOST_TA_PUB}:${f}`));
+  assert(own.length === 11, `gadget has eight core nodes and three property nodes; got ${own.map((n) => n.props.uuid)}`);
+  return { graph: { nodes, rels, nextEid }, own, fields };
+}
+
+test('MN15: the older routes on a concept graph create-concept made: not found while its nodes have no event; with events, its property nodes are found and kept', () => {
+  const { graph, own, fields } = graphWithNewConcept();
+  const calls = [
+    ['generate-property-tree', { concept: 'gadget' }],
+    ['create-property', { concept: 'gadget', name: 'weight', type: 'string' }],
+    ['create-property', { concept: 'gadget', name: 'slug', type: 'string' }],
+    ['skeleton', { concept: 'gadget' }],
+    ['json', { concept: 'gadget' }],
+  ].map(([route, body]) => ({ route: `/api/normalize/${route}`, body, showLinks: ['IS_A_PROPERTY_OF', 'HAS_ELEMENT'] }));
+  const runOn = (g) => runChild({ batch: calls.map((c) => ({ ...c, graph: g })) }).outs;
+  runOn(graph).forEach((out, i) => {
+    const label = `${calls[i].route}, no event`;
+    assert(out.res.body.success === false && /not found/.test(out.res.body.error), `${label}: not found; got ${JSON.stringify(out.res)}`);
+    assert(out.publishedDelta === 0 && out.writesDelta === 0 && out.nodesDelta === 0, `${label}: nothing published or written; got ${JSON.stringify(out).slice(0, 400)}`);
+  });
+  // Each node's event has come in from a relay.
+  for (const n of own) {
+    n.labels.push('NostrEvent');
+    Object.assign(n.props, { id: require('crypto').createHash('sha256').update(n.props.uuid).digest('hex'), created_at: 1700000500 });
+  }
+  const [tree, added, again, skeleton, json] = runOn(graph);
+  const lost = (out) => out.linksBefore.filter((l) => !out.links.includes(l));
+  const made = (out) => out.links.filter((l) => !out.linksBefore.includes(l));
+  for (const [label, out] of Object.entries({ tree, added, skeleton, json })) {
+    assertDone(out, `${label}, with events`);
+    assert(lost(out).length === 0 && out.links.length >= out.linksBefore.length, `${label}: no link is taken away; got ${JSON.stringify(lost(out))}`);
+  }
+  assert(JSON.stringify(tree.res.body.properties.map((p) => p.uuid.split(':')[2]).sort()) === JSON.stringify([...fields].sort()), `generate-property-tree: the three nodes that are there; got ${JSON.stringify(tree.res.body)}`);
+  for (const [label, out] of Object.entries({ tree, skeleton, json })) {
+    assert(out.nodesDelta === 0 && out.links.length === out.linksBefore.length, `${label}: no second node and no second link; got ${out.nodesDelta} nodes, ${JSON.stringify(made(out))}`);
+  }
+  assert(added.nodesDelta === 1 && made(added).length === 2 && made(added).every((l) => l.includes('weight-')), `create-property: one new node, under the primary property and property's superset; got ${JSON.stringify(made(added))}`);
+  assert(again.res.body.success === false && /already exists/.test(again.res.body.error) && again.writesDelta === 0 && again.publishedDelta === 0, `create-property for a field that is there: refused, nothing written; got ${JSON.stringify(again.res)}`);
 });
 
 async function run() {

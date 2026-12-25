@@ -209,7 +209,7 @@ export default function DatabaseSettings() {
                 Strfry events are preserved — you can re-import from strfry afterward.
               </p>
               <p style={{ fontSize: '0.8rem', margin: '0.35rem 0 0', color: 'var(--warning, #d97706)' }}>
-                Requires firmware safety to be turned off first (Settings → Firmware Safety, or PUT /api/firmware-safety).
+                Requires firmware safety to be turned off first (Firmware safety in the Explorer&apos;s account menu, or PUT /api/firmware-safety).
               </p>
             </div>
             {!confirmNeo4j ? (

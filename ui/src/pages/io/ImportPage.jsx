@@ -428,10 +428,11 @@ export default function ImportPage() {
             )}
 
             {importResult && (() => {
+              // Each item counts once, by its own result; refused links and labels are counted apart.
               const refusedItems = (importResult.results || []).filter(r => r.status === 'refused');
               const refusedNonNode = (importResult.refused || []).filter(r => r.phase !== 'node');
-              const totalRefused = importResult.refusedCount ?? (refusedItems.length + refusedNonNode.length);
-              const hasIssues = importResult.failed > 0 || totalRefused > 0;
+              const skippedRels = importResult.skippedRelationships || [];
+              const hasIssues = importResult.failed > 0 || refusedItems.length > 0 || refusedNonNode.length > 0 || skippedRels.length > 0;
               return (
               <div style={{ marginTop: '1rem' }}>
                 <div className={`health-banner ${hasIssues ? 'health-warn' : 'health-pass'}`}>
@@ -439,9 +440,11 @@ export default function ImportPage() {
                     {hasIssues ? 'Warning' : 'Done'}
                   </span>
                   <span>
-                    {importResult.imported} imported, {importResult.skipped} skipped, {totalRefused} refused, {importResult.failed} failed
+                    {importResult.imported} imported, {importResult.skipped} skipped, {refusedItems.length} refused, {importResult.failed} failed
                     {' · '}
                     {importResult.conceptsWired || 0} concept links, {importResult.labelsApplied || 0} labels, {importResult.graphRelsCreated || 0} graph relationships
+                    {refusedNonNode.length > 0 && ` · ${refusedNonNode.length} link${refusedNonNode.length !== 1 ? 's' : ''} or label${refusedNonNode.length !== 1 ? 's' : ''} refused`}
+                    {skippedRels.length > 0 && ` · ${skippedRels.length} relationship${skippedRels.length !== 1 ? 's' : ''} skipped`}
                   </span>
                 </div>
 
@@ -506,6 +509,16 @@ export default function ImportPage() {
                       </tbody>
                     </table>
                   </div>
+                )}
+
+                {skippedRels.length > 0 && (
+                  <ul style={{ marginTop: '0.75rem', color: 'var(--text-muted)', fontSize: '0.9em' }}>
+                    {skippedRels.map((r, idx) => (
+                      <li key={`${r.slug}-${idx}`}>
+                        <strong>{r.slug}</strong>: {(r.from || r.to) && `${r.from || '?'} → ${r.to || '?'} (${r.type || 'no type'}): `}{r.reason}
+                      </li>
+                    ))}
+                  </ul>
                 )}
 
                 {importResult.imported > 0 && (

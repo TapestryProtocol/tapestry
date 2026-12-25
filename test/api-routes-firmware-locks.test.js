@@ -26,7 +26,19 @@
  *   RL5  POST /api/normalize/set-slug: closed (410) naming graph update-concept, writing nothing.
  *   RL6  POST /api/property/generate-json-schema: firmware concept schema follows safety switch
  *        (409 on, 200 off); ordinary concept schema writes cleanly in both modes; schema JSON unchanged on refusal.
- *   RL7  ADR 0005 records the active locked routes and closed routes.
+ *   RL7  ADR 0005 names these routes, and says which read the firmware lock and which are closed.
+ *   RL8  The address a write lands on is checked as well as the node it names.
+ *   RL9  Firmware and no installed list: a node under the owner's Assistant is refused on the three open routes, and
+ *        the three closed ones answer 410.
+ *   RL10 The two closed routes that find nodes by tapestryKey or concept name answer 410 when several match.
+ *   RL11 Removing a b tag, an installed list that can't be read, and a firmware schema on an ordinary header.
+ *   RL12 The sharing routes: concept headers only, by their first d tag.
+ *   RL13 Firmware and no installed list: another author's node on the three open routes, by where the write lands,
+ *        and a node whose address names no author. set-b-tag takes only a node with a d tag. The three closed routes
+ *        answer 410 for the same nodes.
+ *   RL14 Firmware and no installed list: the sharing routes take a concept header and refuse every other node.
+ *   RL15 set-b-tag signs only an event the graph import takes: one with a d tag and only text in its tags.
+ *   RL16 concept b-append never points a header at the installed-firmware record.
  */
 
 const fs = require('fs');
@@ -153,6 +165,14 @@ const U = {
   foreignRecSchema: '39999:' + OTHER_PUB + ':rec-schema-holder',
   foreignOrdSchemaHeader: '39998:' + TA_PUB + ':foreign-ord-schema',
   foreignOrdSchema: '39999:' + OTHER_PUB + ':ord-foreign-schema',
+  otherNoDElem: '39999:' + OTHER_PUB + ':other-elem-no-d',
+  otherNoDHeader: '39998:' + OTHER_PUB + ':other-concept-no-d',
+  otherNoDSchemaHeader: '39998:' + TA_PUB + ':other-schema-no-d',
+  otherNoDSchema: '39999:' + OTHER_PUB + ':other-schema-node-no-d',
+  noAuthorElem: 'a1'.repeat(32),
+  noAuthorHeader: 'a2'.repeat(32),
+  noAuthorSchemaHeader: '39998:' + TA_PUB + ':no-author-schema',
+  noAuthorSchema: 'a3'.repeat(32),
   mixedHeader: '39998:' + TA_PUB + ':mixed-schema-concept',
   dupConcept1: '39998:' + TA_PUB + ':dup-concept-1',
   dupConcept2: '39998:' + TA_PUB + ':dup-concept-2',
@@ -281,7 +301,7 @@ addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
   uuid: U.foreignRecord, kind: 39999, pubkey: OTHER_PUB, name: 'Foreign Record', created_at: 1700000011,
 }, [['d', 'installed-firmware'], ['name', 'Foreign Record'], ['b', EXISTING_B_TARGET, 'pointer'], ['json', JSON.stringify(origOrdElemJson)]]);
 
-addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
+const nForeignOrdElem = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
   uuid: U.foreignOrdElem, kind: 39999, pubkey: OTHER_PUB, name: 'Foreign Ordinary', created_at: 1700000012,
 }, [['d', 'ord-foreign-elem'], ['name', 'Foreign Ordinary'], ['b', EXISTING_B_TARGET, 'pointer'], ['json', JSON.stringify(origOrdElemJson)]]);
 
@@ -299,7 +319,7 @@ function addSchemaConcept(headerUuid, name, schemaUuid, schemaDTag) {
   }, [['d', name], ['names', name, name + 's'], ['slug', name]]);
   const sc = addNode(['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'], {
     uuid: schemaUuid, kind: 39999, pubkey: OTHER_PUB, name: 'JSON schema for ' + name, created_at: 1700000015,
-  }, [['d', schemaDTag], ['name', 'JSON schema for ' + name], ['json', JSON.stringify(origNoteSchemaJson)]]);
+  }, [...(schemaDTag ? [['d', schemaDTag]] : []), ['name', 'JSON schema for ' + name], ['json', JSON.stringify(origNoteSchemaJson)]]);
   const pp = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], {
     uuid: '39999:' + TA_PUB + ':' + name + '-pp', kind: 39999, pubkey: TA_PUB, name: 'primary property for ' + name, created_at: 1700000015,
   }, [['d', name + '-pp'], ['name', 'primary property for ' + name]]);
@@ -314,6 +334,21 @@ function addSchemaConcept(headerUuid, name, schemaUuid, schemaDTag) {
 addSchemaConcept(U.foreignFwSchemaHeader, 'foreign-fw-schema', U.foreignFwSchema, 'word-schema');
 addSchemaConcept(U.foreignRecSchemaHeader, 'foreign-rec-schema', U.foreignRecSchema, 'installed-firmware');
 addSchemaConcept(U.foreignOrdSchemaHeader, 'foreign-ord-schema', U.foreignOrdSchema, 'ord-foreign-schema');
+
+// Nodes with no d tag, so a write to one lands on that node alone: another author's, and ones whose address is an
+// event id, which names no author.
+for (const [uuid, name] of [[U.otherNoDElem, 'Other No D'], [U.noAuthorElem, 'No Author']]) {
+  addNode(['NostrEvent', 'ListItem', 'TapestryNode'], {
+    uuid, kind: 39999, pubkey: OTHER_PUB, name, created_at: 1700000020,
+  }, [['name', name], ['json', JSON.stringify(origOrdElemJson)]]);
+}
+for (const [uuid, name] of [[U.otherNoDHeader, 'other-no-d'], [U.noAuthorHeader, 'no-author']]) {
+  addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
+    uuid, kind: 39998, pubkey: OTHER_PUB, name, created_at: 1700000020,
+  }, [['names', name, name + 's'], ['slug', name]]);
+}
+addSchemaConcept(U.otherNoDSchemaHeader, 'other-schema-no-d', U.otherNoDSchema, null);
+addSchemaConcept(U.noAuthorSchemaHeader, 'no-author-schema', U.noAuthorSchema, null);
 
 // Ordinary header pointing to the firmware wordSchema (schema node is firmware's, header isn't).
 const nMixedHeader = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], {
@@ -343,7 +378,11 @@ if (spec.dupKeyMode === 'ord-first') {
 } else if (spec.dupKeyMode === 'ord-before-record') {
   const dupOrd = { eid: eid('n'), labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { tapestryKey: SHARED_KEY_REC_SECOND, uuid: U.dupOrdKeyElem, kind: 39999, pubkey: TA_PUB, name: 'Dup Ord Before Record', created_at: 1700000019 } };
   state.nodes.unshift(dupOrd);
+} else if (spec.dupKeyMode === 'other-first') {
+  // Another author's node and one under the owner's Assistant, with one tapestryKey.
+  addNode(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: U.dupOrdKeyElem, kind: 39999, pubkey: TA_PUB, name: 'Dup Ord', tapestryKey: nForeignOrdElem.key, created_at: 1700000019 }, [['d', 'dup-ord-key-elem']]);
 }
+const keyOf = (uuid) => state.nodes.find((n) => n.props.uuid === uuid).props.tapestryKey;
 
 if (spec.listMode === 'unlisted') {
   const tagEids = new Set(state.rels.filter((r) => r.from === nRecord.eid && r.type === 'HAS_TAG').map((r) => r.to));
@@ -368,9 +407,9 @@ const signWith = (priv, tpl) => realNt.finalizeEvent({ created_at: 1700000002, c
 const relayEvents = [
   signWith(TA_PRIV, { kind: 39998, tags: [['d', 'word'], ['names', 'word', 'words']] }),
   // Newer event whose second d-tag matches 'word': exact first-d matching must ignore it.
-  signWith(TA_PRIV, { kind: 39998, created_at: 1700000999, tags: [['d', 'decoy-header'], ['d', 'word'], ['names', 'Decoy', 'Decoys']] }),
+  signWith(TA_PRIV, { kind: 39998, created_at: 1700000999, tags: [['d', 'first-d-header'], ['d', 'word'], ['names', 'FirstD', 'FirstDs']] }),
   // Event whose only match for 'second-d-only' is its second d-tag.
-  signWith(TA_PRIV, { kind: 39998, tags: [['d', 'decoy-only'], ['d', 'second-d-only'], ['names', 'SecondD', 'SecondDs']] }),
+  signWith(TA_PRIV, { kind: 39998, tags: [['d', 'first-d-only'], ['d', 'second-d-only'], ['names', 'SecondD', 'SecondDs']] }),
   signWith(TA_PRIV, { kind: 39998, tags: [['d', 'note'], ['names', 'note', 'notes']] }),
   // Firmware and ordinary non-header kinds (element, schema, set).
   signWith(TA_PRIV, { kind: 39999, tags: [['d', 'fw-sample-elem'], ['name', 'Firmware Sample']] }),
@@ -717,6 +756,15 @@ function nodeTags(uuid) {
     shareTarget: SHARE_TARGET,
     secondDTagRecordAlias: '39999:' + TA_PUB + ':alias-to-record',
     fwDiffDTagUuid: U.fwDiffDTag,
+    foreignOrdElemKey: nForeignOrdElem.key,
+    otherNoDElemUuid: U.otherNoDElem,
+    otherNoDElemKey: keyOf(U.otherNoDElem),
+    otherNoDHeaderUuid: U.otherNoDHeader,
+    otherNoDSchemaUuid: U.otherNoDSchema,
+    noAuthorElemUuid: U.noAuthorElem,
+    noAuthorElemKey: keyOf(U.noAuthorElem),
+    noAuthorHeaderUuid: U.noAuthorHeader,
+    noAuthorSchemaUuid: U.noAuthorSchema,
   };
   const subst = (v) => (typeof v === 'string' && MAP[v] ? MAP[v] : v);
   const params = Object.fromEntries(Object.entries(spec.params || {}).map(([k, v]) => [k, subst(v)]));
@@ -827,6 +875,33 @@ function assertRecordRefused(r, safetyOn, label) {
 function assertAllowed(r, label) {
   assert(r.status === 200 && r.body && r.body.success === true,
     `${label}: expected 200 success; got ${r.status} ${show(r.body)}`);
+}
+
+/** set-b-tag's answer for an event the graph import wouldn't take, given before anything is signed or written. */
+function assertInvalidEvent(r, reason, label) {
+  assert(r.status === 400 && r.body && r.body.success === false && r.body.code === 'invalid-event',
+    `${label}: expected 400 invalid-event; got ${r.status} ${show(r.body)}`);
+  assert(reason.test(String(r.body.error || '')) && /Nothing changed\.$/.test(r.body.error),
+    `${label}: the answer gives the reason and says nothing changed; got ${show(r.body.error)}`);
+  assert(r.signings === 0 && r.published === 0 && r.writes === 0 && show(r.before) === show(r.after),
+    `${label}: nothing signed, published or written; got signings=${r.signings} published=${r.published} writes=${r.writes}`);
+}
+
+/** A closed route: 410, with nothing signed, published or written. */
+function assertClosed(r, label) {
+  assert(r.status === 410 && r.body && r.body.success === false && / is closed\. /.test(String(r.body.error || '')),
+    `${label}: expected 410 saying the route is closed; got ${r.status} ${show(r.body)}`);
+  assert(r.signings === 0 && r.published === 0 && r.writes === 0 && show(r.before) === show(r.after),
+    `${label}: nothing signed, published or written; got signings=${r.signings} published=${r.published} writes=${r.writes}`);
+}
+
+function assertUnlistedRefused(r, label) {
+  assert(r.status === 409 && r.body && r.body.success === false && r.body.code === 'firmware-unlisted',
+    `${label}: expected 409 firmware-unlisted; got ${r.status} ${show(r.body)}`);
+  assert(String(r.body.error || '').includes(UNLISTED_SUBSTR),
+    `${label}: the refusal names the migration (${UNLISTED_SUBSTR}); got ${show(r.body.error)}`);
+  assert(r.writes === 0 && r.published === 0 && r.signings === 0 && show(r.before) === show(r.after),
+    `${label}: a refusal signs, publishes, and writes nothing; got writes=${r.writes} published=${r.published} signings=${r.signings}`);
 }
 
 test('RL1: POST /api/normalize/save-element-json locks firmware nodes by switch, keeps the installed-firmware record locked in both modes, and allows ordinary nodes', () => {
@@ -1051,7 +1126,7 @@ test('RL8: landing-address lock refuses writes to another author\'s node that wo
   assertRecordRefused(runCase({ route: '/api/property/generate-json-schema', safetyOn: false, body: { concept: 'foreign-rec-schema' }, watchUuid: 'recordUuid' }), false, 'generate-json-schema foreign->record safety=off');
   assertAllowed(runCase({ route: '/api/property/generate-json-schema', safetyOn: true, body: { concept: 'foreign-ord-schema' } }), 'generate-json-schema foreign->ordinary safety=on');
 
-  // Named-node check still required even when the event's landing d-tag is ordinary (catches dropping namedAddress).
+  // The named node is checked as well as the landing address: a firmware node whose event has an ordinary d-tag is refused.
   assertFirmwareRefused(runCase({ route: '/api/normalize/save-element-json', safetyOn: true, body: { uuid: 'fwDiffDTagUuid', json: payload }, watchUuid: 'fwDiffDTagUuid' }), 'save-element-json named fw with ordinary d-tag safety=on');
 
   // Kind-39998 headers: active save-element-json and set-b-tag must preserve kind 39998 when computing landing address.
@@ -1079,7 +1154,7 @@ test('RL8: landing-address lock refuses writes to another author\'s node that wo
   }
 });
 
-test('RL9: an instance with firmware and no installed list refuses active locked routes with firmware-unlisted (safety on and off) and closed routes with 410, and ElementDetail.jsx displays data.error', () => {
+test('RL9: with firmware and no installed list, the three open routes refuse a node under the owner\'s Assistant with firmware-unlisted naming the migration (safety on and off), the three closed ones answer 410, and ElementDetail.jsx displays data.error', () => {
   const payload = { word: { slug: 'edited', name: 'Edited', wordTypes: ['word'] } };
   const target = '39999:' + 'bb'.repeat(32) + ':t';
   const activeCases = [
@@ -1095,7 +1170,7 @@ test('RL9: an instance with firmware and no installed list refuses active locked
       assert(String(r.body.error || '').includes(UNLISTED_SUBSTR),
         `RL9 ${c.label} safety=${safetyOn}: error must name the migration (${UNLISTED_SUBSTR}); got ${show(r.body.error)}`);
       assert(!/one of firmware's own nodes/i.test(String(r.body.error || '')),
-        `RL9 ${c.label} safety=${safetyOn}: error must not claim ordinary node is firmware's own; got ${show(r.body.error)}`);
+        `RL9 ${c.label} safety=${safetyOn}: the reason given is the missing list, not that the node is one of firmware's own; got ${show(r.body.error)}`);
       assert(r.writes === 0 && r.published === 0 && r.signings === 0 && show(r.before) === show(r.after),
         `RL9 ${c.label} safety=${safetyOn}: must sign, publish, and write nothing on refusal`);
     }
@@ -1131,7 +1206,7 @@ test('RL10: retired POST /api/tapestry-key/:key and POST /api/normalize/set-slug
     `RL10 set-slug ambiguous: expected 410 with zero writes; got ${ambig.status} ${show(ambig.body)}`);
 });
 
-test('RL11: set-b-tag remove, unreadable installed list across all six routes, and firmware schema on non-firmware header are all caught', () => {
+test('RL11: set-b-tag remove, an installed list that can\'t be read on open and closed routes, and firmware schema on non-firmware header are all caught', () => {
   // set-b-tag remove: true on firmware node and record
   assertFirmwareRefused(runCase({
     route: '/api/normalize/set-b-tag',
@@ -1210,7 +1285,7 @@ test('RL12: sharing routes allow concept headers only (exact first d tag), lock 
   ];
 
   // All 3 /api/concept/:handle/* routes work on a core firmware header even with firmware safety ON,
-  // and match exact first d tag (ignoring the newer decoy event whose second d tag is 'word').
+  // and match exact first d tag (not the newer event whose second d tag is 'word').
   for (const s of conceptSharing) {
     const r = runCase({ route: s.route, safetyOn: true, params: { handle: 'wordHeaderUuid' }, body: s.body });
     assertAllowed(r, `${s.label} core header safety=on`);
@@ -1219,18 +1294,18 @@ test('RL12: sharing routes allow concept headers only (exact first d tag), lock 
     const firstDTag = (ev.tags || []).find((t) => t[0] === 'd');
     const namesTag = (ev.tags || []).find((t) => t[0] === 'names');
     assert(firstDTag && firstDTag[1] === 'word' && namesTag && namesTag[1] === 'word',
-      `${s.label} must only modify the exact first-d header (never the second-d decoy); got ${show(ev.tags)}`);
+      `${s.label} must only modify the exact first-d header (never the event whose second d tag matches); got ${show(ev.tags)}`);
   }
 
   // All 3 /api/list-headers/my-assistant/:handle/* routes work on a clean header with safety ON,
-  // and refuse the newer second-d decoy header 409 with zero signings/writes.
+  // and answer 409 with zero signings/writes when the newest match has the handle's d tag second.
   for (const s of myAssistantSharing) {
     const clean = runCase({ route: s.route, safetyOn: true, params: { handle: 'noteHeaderUuid' }, body: s.body });
     assertAllowed(clean, `${s.label} clean header safety=on`);
     assert(clean.published === 1 && clean.signings === 1, `${s.label} clean header safety=on publishes`);
-    const decoy = runCase({ route: s.route, safetyOn: true, params: { handle: 'wordHeaderUuid' }, body: s.body });
-    assert(decoy.status === 409 && decoy.signings === 0 && decoy.published === 0 && decoy.writes === 0,
-      `${s.label} second-d decoy refuses 409 without signing; got ${decoy.status} ${show(decoy.body)}`);
+    const secondD = runCase({ route: s.route, safetyOn: true, params: { handle: 'wordHeaderUuid' }, body: s.body });
+    assert(secondD.status === 409 && secondD.signings === 0 && secondD.published === 0 && secondD.writes === 0,
+      `${s.label} second-d match answers 409 without signing; got ${secondD.status} ${show(secondD.body)}`);
   }
 
   // On /api/concept/:handle/*: second-d-tag-only handles (header and record alias) are not found, with zero signings/writes.
@@ -1293,12 +1368,127 @@ test('RL12: sharing routes allow concept headers only (exact first d tag), lock 
     direct: { named: 'fwElemUuid', event: { kind: 39999, tags: [['d', 'unrelated-d']] } },
   }), 'refuseSharingWrite named=fwElem landing=ordinary safety=on');
 
-  // The three /api/list-headers/my-assistant/:handle/* routes refuse kind 39999 (cannot target the record) with nothing written.
+  // The three /api/list-headers/my-assistant/:handle/* routes refuse every node that isn't a header, firmware's or
+  // ordinary, with safety on or off and nothing written.
   for (const s of myAssistantSharing) {
-    for (const safetyOn of [true, false]) {
-      const r = runCase({ route: s.route, safetyOn, params: { handle: 'recordUuid' }, body: s.body, watchUuid: 'recordUuid' });
-      assert(r.status === 400 && r.body && r.body.success === false && r.writes === 0 && r.published === 0 && r.signings === 0,
-        `${s.label} record safety=${safetyOn}: expected 400 with nothing signed/written; got ${r.status} ${show(r.body)}`);
+    for (const handleKey of ['recordUuid', 'fwElemUuid', 'wordSchemaUuid', 'wordSupUuid', 'ordElemUuid', 'noteSchemaUuid', 'noteSupUuid']) {
+      for (const safetyOn of [true, false]) {
+        const r = runCase({ route: s.route, safetyOn, params: { handle: handleKey }, body: s.body, watchUuid: handleKey });
+        assert(r.status === 400 && r.body && r.body.success === false && r.writes === 0 && r.published === 0 && r.signings === 0
+          && show(r.before) === show(r.after),
+          `${s.label} ${handleKey} safety=${safetyOn}: expected 400 with nothing signed/written; got ${r.status} ${show(r.body)}`);
+      }
+    }
+  }
+});
+
+test('RL13: with firmware and no installed list, the three open routes take another author\'s node when the write lands on that node (set-b-tag asks for a d tag), and refuse one that lands under the owner\'s Assistant or whose address names no author, while the three closed ones answer 410 for the same nodes (safety on and off)', () => {
+  const json = { word: { slug: 'edited', name: 'Edited', wordTypes: ['word'] } };
+  const target = '39999:' + 'bb'.repeat(32) + ':t';
+  const element = (label, route, extra) => ({
+    label,
+    route,
+    onNode: { body: { uuid: 'otherNoDElemUuid', ...extra }, watchUuid: 'otherNoDElemUuid' },
+    underAssistant: { body: { uuid: 'foreignOrdElemUuid', ...extra }, watchUuid: 'foreignOrdElemUuid' },
+    noAuthor: { body: { uuid: 'noAuthorElemUuid', ...extra }, watchUuid: 'noAuthorElemUuid' },
+  });
+  const open = [
+    element('save-element-json', '/api/normalize/save-element-json', { json }),
+    { ...element('set-b-tag', '/api/normalize/set-b-tag', { target }), needsD: true },
+    {
+      label: 'generate-json-schema',
+      route: '/api/property/generate-json-schema',
+      onNode: { body: { concept: 'other-schema-no-d' }, watchUuid: 'otherNoDSchemaUuid' },
+      underAssistant: { body: { concept: 'foreign-ord-schema' }, watchUuid: 'foreignOrdSchemaUuid' },
+      noAuthor: { body: { concept: 'no-author-schema' }, watchUuid: 'noAuthorSchemaUuid' },
+    },
+  ];
+  const closed = [
+    element('set-json-tag', '/api/normalize/set-json-tag', { json }),
+    {
+      label: 'tapestry-key',
+      route: '/api/tapestry-key/:key',
+      onNode: { params: { key: 'otherNoDElemKey' }, body: { data: json }, watchKey: 'otherNoDElemKey' },
+      underAssistant: { dupKeyMode: 'other-first', params: { key: 'foreignOrdElemKey' }, body: { data: json }, watchKey: 'foreignOrdElemKey' },
+      noAuthor: { params: { key: 'noAuthorElemKey' }, body: { data: json }, watchKey: 'noAuthorElemKey' },
+    },
+    {
+      label: 'set-slug',
+      route: '/api/normalize/set-slug',
+      onNode: { body: { concept: 'other-no-d', slug: 'other-v2' }, watchUuid: 'otherNoDHeaderUuid' },
+      underAssistant: { body: { concept: 'foreign-ordinary', slug: 'foreign-ord-v2' }, watchUuid: 'foreignOrdHeaderUuid' },
+      noAuthor: { body: { concept: 'no-author', slug: 'no-author-v2' }, watchUuid: 'noAuthorHeaderUuid' },
+    },
+  ];
+  for (const safetyOn of [true, false]) {
+    const send = (c, sample) => runCase({ route: c.route, safetyOn, listMode: 'unlisted', ...c[sample] });
+    for (const c of closed) {
+      for (const sample of ['onNode', 'underAssistant', 'noAuthor']) assertClosed(send(c, sample), `${c.label} ${sample}, safety=${safetyOn}`);
+    }
+    for (const c of open) {
+      const at = (sample) => send(c, sample);
+      const own = at('onNode');
+      if (c.needsD) {
+        assertInvalidEvent(own, /requires a d tag/, `${c.label} other author's node with no d tag, safety=${safetyOn}`);
+      } else {
+        assertAllowed(own, `${c.label} other author's node, landing on it, safety=${safetyOn}`);
+        assert(own.signings === 1 && own.published === 1 && own.writes > 0 && show(own.before) !== show(own.after),
+          `${c.label} other author's node, landing on it, safety=${safetyOn}: expected the write; got writes=${own.writes} published=${own.published} signings=${own.signings}`);
+      }
+      assertUnlistedRefused(at('underAssistant'), `${c.label} landing under the owner's Assistant, safety=${safetyOn}`);
+      assertUnlistedRefused(at('noAuthor'), `${c.label} address that names no author, safety=${safetyOn}`);
+    }
+  }
+});
+
+test('RL14: with firmware and no installed list, the sharing routes take a concept header and refuse every other node (safety on and off)', () => {
+  const actions = [['self-declare', {}], ['b-append', { target: 'shareTarget' }], ['b-defer', {}]];
+  for (const safetyOn of [true, false]) {
+    for (const [action, body] of actions) {
+      const send = (prefix, handle) => runCase({
+        route: `${prefix}/:handle/${action}`, safetyOn, listMode: 'unlisted', params: { handle }, body, watchUuid: handle,
+      });
+      for (const prefix of ['/api/concept', '/api/list-headers/my-assistant']) {
+        const header = send(prefix, 'noteHeaderUuid');
+        assertAllowed(header, `${prefix} ${action} header safety=${safetyOn}`);
+        assert(header.published === 1 && header.signings === 1, `${prefix} ${action} header safety=${safetyOn} publishes`);
+      }
+      for (const handle of ['ordElemUuid', 'noteSchemaUuid', 'noteSupUuid']) {
+        assertUnlistedRefused(send('/api/concept', handle), `concept ${action} ${handle} safety=${safetyOn}`);
+        const mine = send('/api/list-headers/my-assistant', handle);
+        assert(mine.status === 400 && mine.writes === 0 && mine.published === 0 && mine.signings === 0,
+          `my-assistant ${action} ${handle} safety=${safetyOn}: expected 400 with nothing signed/written; got ${mine.status} ${show(mine.body)}`);
+      }
+      assertRecordRefused(send('/api/concept', 'recordUuid'), safetyOn, `concept ${action} record address safety=${safetyOn}`);
+    }
+  }
+});
+
+test('RL15: set-b-tag refuses a node with no d tag, and a target or marker that isn\'t text, before it signs, publishes or writes anything (safety on and off)', () => {
+  const target = '39999:' + 'bb'.repeat(32) + ':t';
+  const send = (safetyOn, uuid, body) => runCase({ route: '/api/normalize/set-b-tag', safetyOn, body: { uuid, ...body }, watchUuid: uuid });
+  for (const safetyOn of [true, false]) {
+    for (const [label, uuid, body, reason] of [
+      ["another author's node with no d tag", 'otherNoDElemUuid', { target }, /requires a d tag/],
+      ["another author's header with no d tag", 'otherNoDHeaderUuid', { target }, /requires a d tag/],
+      ['a node with no d tag, removing a b tag', 'otherNoDElemUuid', { target, remove: true }, /requires a d tag/],
+      ['a number as target', 'ordElemUuid', { target: 5 }, /must be a string/],
+      ['true as target', 'ordElemUuid', { target: true }, /must be a string/],
+      ['a list as target', 'ordElemUuid', { target: [target] }, /must be a string/],
+      ['a number as marker', 'ordElemUuid', { target, marker: 5 }, /must be a string/],
+    ]) assertInvalidEvent(send(safetyOn, uuid, body), reason, `set-b-tag ${label}, safety=${safetyOn}`);
+    const ordinary = send(safetyOn, 'ordElemUuid', { target, marker: 'pointer', note: 'a note' });
+    assertAllowed(ordinary, `set-b-tag ordinary node, safety=${safetyOn}`);
+    assert(ordinary.signings === 1 && ordinary.published === 1 && ordinary.writes > 0, `set-b-tag ordinary node, safety=${safetyOn}: signed, published and written`);
+  }
+});
+
+test('RL16: concept b-append refuses the installed-firmware record as its target, from an ordinary and a firmware header, before it signs or publishes (safety on and off)', () => {
+  const send = (safetyOn, handle, target) => runCase({ route: '/api/concept/:handle/b-append', safetyOn, params: { handle }, body: { target }, watchUuid: handle });
+  for (const safetyOn of [true, false]) {
+    for (const handle of ['noteHeaderUuid', 'wordHeaderUuid']) {
+      assertRecordRefused(send(safetyOn, handle, 'recordUuid'), safetyOn, `b-append from ${handle} to the record, safety=${safetyOn}`);
+      assertAllowed(send(safetyOn, handle, 'shareTarget'), `b-append from ${handle} to a shared concept, safety=${safetyOn}`);
     }
   }
 });

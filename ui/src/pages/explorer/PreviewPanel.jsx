@@ -5,7 +5,7 @@ import { relationshipPath } from '@tapestry/explorerAddress';
 import { sitsUnderText } from '@tapestry/explorerConcepts';
 import { typeCell, requiredWords, valuesFromParts } from '@tapestry/explorerConcept';
 import { cutPubkey, nonWordMeta, previewTagValue, whoLabel } from '@tapestry/explorerNonWord';
-import { previewSummaryKind } from '@tapestry/explorerPanels';
+import { previewSummaryKind, setPreviewRow } from '@tapestry/explorerPanels';
 import { sentenceFor } from '@tapestry/explorerRelationship';
 import { markOf, reasonsOf, sentenceOf } from '@tapestry/explorerWord';
 import FailurePanel from './FailurePanel';
@@ -13,7 +13,7 @@ import Mark from './Mark';
 import Parts from './Parts';
 import { Sentence } from './ValidationNodes';
 import { Status } from './Reading';
-import { FAILED, IN, READING, readAnswer } from './readAll';
+import { FAILED, IN, READING, readAll, readAnswer } from './readAll';
 import { usePanels } from './PanelsContext';
 import { useTrailLinks } from './useTrail';
 
@@ -239,12 +239,13 @@ export default function PreviewPanel({ onReadStatus }) {
 
       if (sk === 'set' && !preview.row && preview.conceptKey) {
         setState({ status: READING, data: preview, check: null });
-        const { status, body } = await readAnswer(LIST_SETS_API, { concept: preview.conceptKey, pov: 'everyone' });
-        if (!live) return;
-        if (status === 401 || status === 403) { onReadStatus(status); return; }
-        const row = (body && body.data && body.data.sets || []).find((s) => s.tapestryKey === preview.key);
+        const rows = [];
+        const end = await readAll(LIST_SETS_API, { concept: preview.conceptKey, pov: 'everyone', limit: '200' }, 'sets', () => live, (page) => rows.push(...page));
+        if (end === null || !live) return;
+        if (end.refused) { onReadStatus(end.refused); return; }
+        const row = end === IN ? rows.find((s) => s.tapestryKey === preview.key) : null;
         if (!row) { setState({ status: FAILED, data: preview, check: null }); return; }
-        setState({ status: IN, data: row, check: null });
+        setState({ status: IN, data: setPreviewRow(row, rows), check: null });
         return;
       }
 
@@ -374,7 +375,7 @@ export default function PreviewPanel({ onReadStatus }) {
             return (
               <dl className="explorer-preview-dl">
                 <PreviewField label={WORDS.X147[0]} value={inside} />
-                <PreviewField label={WORDS.X147[2]} value={countText(s.elementsDirect)} />
+                <PreviewField label={WORDS.X147[2]} value={countText(s.elements)} />
                 <PreviewField label={WORDS.X147[1]} value={countText(s.setsInside)} />
               </dl>
             );
