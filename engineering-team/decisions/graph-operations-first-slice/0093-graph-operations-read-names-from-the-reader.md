@@ -73,7 +73,7 @@ try {
 - **The lifecycle group is left out.** Its operations answer when Neo4j can't be reached. `lifecycle seed-firmware` and `lifecycle status` call some graph helpers; with no load in their process they get the kernel's names, which is what they get today on firmware 1.0.0. The story that moves status decides whether it loads.
 - **Callers outside `callOperation` never load.** `src/lib/derivers/schema-verdicts.js` calls `_fields.js` and `_schemas.js`, and it is reached from `src/lib/tapestry-derive.js` and from routes that don't go through `callOperation`. There the helpers get the kernel's names until an operation in the same process has loaded, and after that the last snapshot loaded, however old. On firmware 1.0.0 both are the names the files gave.
 - **A load that fails doesn't fail the operation** (review round 1, findings 2 and 3). The reader's `ensure` still throws, as ADR 0080 has it, and keeps the snapshot it had. It also records the failure: `problems()` answers `load-failed`, after the last good load's problems, until a load succeeds. `loadReader` logs one line naming the operation, and the operation goes on with the snapshot it had, or the kernel table before any load. Its own reads then meet the graph as they did before this story, so its answer is the same. As first built, a failed load failed the operation with a 500, and four operations that refuse their inputs inside `run`, before any read, changed their answer over a dead Neo4j: `export nostr` (`no-scope`), `import nostr` (`no-source`), `graph adopt` (`no-source`) and `graph list-elements` (`concept-or-set`). They answer those 400s again. With Neo4j up, the four still pay for a load they don't use.
-- **At most two reads every five seconds per process,** whatever the number of operations (ADR 0080 Decision 6).
+- **At most two reads every five seconds per process,** whatever the number of operations (ADR 0080 Decision 6). *Amendment 1 (Proposed, at the end) adds one read of the list's stamp for each operation.*
 - **`import nostr` and `export nostr` keep their own `ensure`.** It runs no statement on a fresh snapshot, and story 80's tests hold it.
 - **`write.js` is not edited. `http.js` and `cli.js` each gain one line** (review round 1, finding 4): a no-op `error` listener on the file body they make. A graph operation now waits for the load before it reads its body, and a body nobody reads may pass its limit meanwhile, or at any time. With the listener the stream keeps its error for whoever reads it (`for await` and `pipeline` both throw it), and the process doesn't stop on an error nobody listens for. No operation of the four groups declares a file body today; the only one, `lifecycle upload-backup`, never loads.
 
@@ -161,3 +161,13 @@ Four graph files stay, and a test holds why. In each, the files module is requir
 - The protected paths.
 
 *Note, 2026-12-11:* the table's concept slugs are seventeen. `tapestry` joined them because `graph list-tapestries` names it (ADR `tapestry-explorer-read/0003`, Amendment 3). Of firmware 1.0.0's 41 concepts, 24 are now outside the table.
+
+## Amendment 1 (2026-12-25, Proposed): `callOperation` asks for the current list
+
+**Status:** Proposed. Merging the pull request that carries this amendment doesn't accept it.
+
+`loadReader` calls `ensure` with `{ current: true }` (ADR 0080, Amendment 1). An operation of the four groups then judges by the installed-firmware list the graph holds when the operation starts, whichever process wrote that list. The rest of Decision 1 stands: the load comes after the inputs are checked and outside any transaction, and a load that fails is recorded and logged while the operation goes on with the snapshot it had.
+
+It adds one read to each operation of the four groups whose snapshot is under five seconds old.
+
+The older routes run outside `callOperation`. They read the current list through `routeFirmware.load()` (ADR 0112, Amendment 1).

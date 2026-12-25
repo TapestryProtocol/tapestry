@@ -4885,7 +4885,7 @@ function runWritesCli(args, env = {}) {
   });
 }
 
-async function startRealGraphInstance(owner, admin, stateFile, { firmwareSafety = undefined, graphFakeMemory = false, recordRequests = true } = {}) {
+async function startRealGraphInstance(owner, admin, stateFile, { firmwareSafety = undefined, graphFakeMemory = false, recordRequests = true, world = null } = {}) {
   const dir = tmp('tapestry-mcp-real-graph-');
   const recordFile = recordRequests ? path.join(dir, 'requests.jsonl') : null;
   if (recordFile) fs.writeFileSync(recordFile, '');
@@ -4896,10 +4896,13 @@ async function startRealGraphInstance(owner, admin, stateFile, { firmwareSafety 
     recordFile,
     graphFakeState: stateFile,
     graphFakeMemory,
+    // An instance whose install commands run beside it (test/helpers/installWorld.js): its graph as the commands leave
+    // it, and a reader whose snapshot never grows old by itself.
+    ...(world ? { graphFakeEngine: 'cypher', firmwareList: false, readerClock: 'still' } : {}),
   }));
   const S = require(path.join(ROOT, 'test/helpers/graphOpsSuite.js'));
-  const env = S.childEnv(dir);
-  fs.writeFileSync(env.BRAINSTORM_CONF_PATH, [
+  const env = world ? world.env : S.childEnv(dir);
+  if (!world) fs.writeFileSync(env.BRAINSTORM_CONF_PATH, [
     `export BRAINSTORM_OWNER_PUBKEY="${owner.pubkey}"`,
     'export NEO4J_URI="bolt://127.0.0.1:9"',
     'export REDIS_HOST="127.0.0.1"',
@@ -9979,6 +9982,118 @@ test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /ap
       if (entry) require.cache[p] = entry; else delete require.cache[p];
     }
   }
+});
+
+// ── the lock after an install command run in a process of its own ──
+// The MCP HTTP server, the instance's server and the command are three processes over one graph. The instance's own lock
+// is switched off, so the lock that answers is the MCP server's; and its reader's clock stands still, so the new list is
+// seen because it is the graph's, never because a snapshot grew old.
+
+let INSTALL_WORLD = null;
+/** One instance, made once, with test/helpers/installWorld.js's twoFirmwares: { world, full, older, element, reference }. */
+function installWorld() {
+  if (!INSTALL_WORLD) {
+    INSTALL_WORLD = (async () => {
+      const { makeInstallWorld, twoFirmwares } = require(path.join(ROOT, 'test/helpers/installWorld.js'));
+      const world = await makeInstallWorld(tmp('tapestry-mcp-install-world-'), { owner: OWNER.pubkey, admins: [ADMIN.pubkey] });
+      return { world, ...(await twoFirmwares(world, { temps })) };
+    })();
+  }
+  return INSTALL_WORLD;
+}
+
+/**
+ * Over the world's graph as it stands: an MCP HTTP server with writes on, and body({ rename, state }), where rename(name)
+ * sends update-node over HTTP for the node at `address` and state() is that node in the graph with its tags.
+ */
+async function withInstallWorld(w, address, body) {
+  const inst = await startRealGraphInstance(OWNER, ADMIN, w.world.graphFile, { firmwareSafety: false, recordRequests: false, world: w.world });
+  let mcp = null;
+  try {
+    mcp = await startMcpHttp({
+      TAPESTRY_INSTANCE: inst.url,
+      TAPESTRY_HOME: newHome(),
+      TAPESTRY_KEY_FILE: ADMIN_KEY_FILE,
+      TAPESTRY_MCP_ALLOWED_PUBKEYS: OWNER.pubkey,
+      TAPESTRY_MCP_OAUTH_STORE: path.join(tmp('tapestry-mcp-install-store-'), 'mcp-oauth.json'),
+      TAPESTRY_MCP_WRITES: 'phase-2',
+      TAPESTRY_MCP_HTTP_PHASE_2: 'on',
+    });
+    const pair = await pairBrowser(mcp);
+    const reg = await registerClient(mcp.origin, { client_name: 'Install Command Bot' });
+    const { tokens } = await directAuthorizeAndExchange(mcp.origin, {
+      clientId: reg.data.client_id, scope: 'mcp mcp:write:phase-1 mcp:write:phase-2 offline_access', pairCookie: pair.cookie, approvedWrites: 'phase-2',
+    });
+    const node = w.world.node(address).props.tapestryKey;
+    let id = 1;
+    const rename = async (name) => {
+      const resp = await mcpRpc(mcp, tokens.access_token, 'tools/call', { name: 'graph_update_node', arguments: { node, name } }, id++);
+      assert(resp.status === 200 && resp.rpc && resp.rpc.result, `the write got an answer; got ${show(resp)}`);
+      return parseToolResult(resp.rpc);
+    };
+    const state = () => {
+      const g = w.world.graph();
+      const n = g.nodes.find((x) => x.props.uuid === address);
+      const tags = g.rels.filter((r) => r.from === n.eid && r.type === 'HAS_TAG').map((r) => g.nodes.find((x) => x.eid === r.to).props);
+      return show([n.labels, n.props, tags]);
+    };
+    await body({ rename, state, name: w.world.node(address).props.name || 'a node' });
+  } finally {
+    if (mcp) await mcp.close();
+    inst.close();
+  }
+}
+
+/** On the older list the node is an ordinary one: a rename goes through, and so does the rename back. */
+async function renamesOnOlderList({ rename, name }) {
+  for (const to of [`${name}, renamed`, name]) {
+    const r = await rename(to);
+    assert(!r.isError && r.json && r.json.success === true, `on the older list the node takes a rename; got ${show(r)}`);
+  }
+}
+
+/** The first write after the command: refused firmware-locked, with the node as the command left it. */
+async function lockedAtOnce({ rename, state, name }, command) {
+  const before = state();
+  const r = await rename(`${name}, renamed`);
+  assert(r.isError && r.json && r.json.code === 'firmware-locked', `right after ${command}, a write to a node the new list names answers firmware-locked; got ${show(r)}`);
+  assert(state() === before, `right after ${command}, the refused write leaves the node as it was`);
+}
+
+test('FG10 (seed-firmware in a process of its own): a write over HTTP sent right after the command ends, to a node only the new list names, answers firmware-locked', async () => {
+  const w = await installWorld();
+  w.world.putGraph(w.older);
+  await withInstallWorld(w, w.element, async (ctx) => {
+    await renamesOnOlderList(ctx);
+    await w.world.command(['lifecycle', 'seed-firmware']);
+    await lockedAtOnce(ctx, 'lifecycle seed-firmware');
+  });
+});
+
+test('FG11 (restore in a process of its own): a write over HTTP sent right after the command ends, to a node only the restored list names, answers firmware-locked', async () => {
+  const w = await installWorld();
+  w.world.putGraph(w.full);
+  const { backup } = await w.world.command(['lifecycle', 'backup']);
+  w.world.putGraph(w.older);
+  await withInstallWorld(w, w.element, async (ctx) => {
+    await renamesOnOlderList(ctx);
+    const { restored } = await w.world.command(['lifecycle', 'restore', '--backup', backup.id]);
+    assert(restored === backup.id, `the backup is restored; got ${show(restored)}`);
+    await lockedAtOnce(ctx, 'lifecycle restore');
+  });
+});
+
+test('FG12 (migrate in a process of its own): a write over HTTP sent right after the command ends, to a node of another author that the list it wrote names, answers firmware-locked', async () => {
+  const w = await installWorld();
+  w.world.putGraph(w.world.withoutList(w.full));
+  await withInstallWorld(w, w.reference, async (ctx) => {
+    const before = ctx.state();
+    const r = await ctx.rename(`${ctx.name}, renamed`);
+    assert(r.isError && r.json && r.json.code === 'firmware-unlisted' && ctx.state() === before, `with no list the write is refused firmware-unlisted; got ${show(r)}`);
+    const done = await w.world.command(['lifecycle', 'migrate', '--migration', 'installed-firmware-list']);
+    assert(done.state === 'done', `the migration is done; got ${show(done)}`);
+    await lockedAtOnce(ctx, 'lifecycle migrate');
+  });
 });
 
 // ── Web pairing for hosted brains (Story mcp-server #9; Proposed ADR 0009) ──────────────────────────────────────
