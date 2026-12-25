@@ -10,7 +10,8 @@
  *   H3  a share that isn't one, or that would hold no test, throws; with no share, the suite runs all its tests
  *   H4  the engine runs each share as a unit of its own: every test once, in the whole gate and over GATE_PART's parts
  *   H5  a failing test fails its share and the gate, and the output names it
- *   H6  a suite that ignores its share, or counts other than its share's tests, fails; so does one with too few tests
+ *   H6  a suite that ignores its share, reports another, or counts other than its share's tests, fails; so does one with
+ *       fewer tests than shares
  *   H7  shares that isn't a whole number of 2 or more, or that sits beside expand, is that entry's FAIL
  *   H8  a share the times file doesn't name weighs its part of the whole suite's time, and the refresh script keeps it
  *   H9  every suite the registry runs in shares picks its tests by the share it is given
@@ -41,7 +42,7 @@ const sharesOf = (list, count) => Array.from({ length: count }, (_, i) => takeSh
 function errorOf(fn) { try { fn(); return null; } catch (e) { return e.message; } }
 
 /** Write a fixture suite of `n` tests, t1 to tn, and return its registry entry. `fails` names tests that fail. */
-function suiteOf(sc, name, n, { fails = [], ignoresShare = false, dropsOne = false } = {}) {
+function suiteOf(sc, name, n, { fails = [], ignoresShare = false, dropsOne = false, saysShare = 'mine.share' } = {}) {
   const abs = path.join(sc.dir, `${name}.test.js`);
   fs.writeFileSync(abs, `'use strict';
 const { takeShare } = require(${JSON.stringify(HELPER)});
@@ -53,7 +54,7 @@ module.exports = { run: async (options) => {
   for (const t of mine.tests${dropsOne ? '.slice(1)' : ''}) {
     if (fails.includes(t)) { fail++; console.log('  FAIL - ' + t); } else { pass++; console.log('  ok - ' + t); }
   }
-  return { pass, fail, skipped: 0, share: mine.share };
+  return { pass, fail, skipped: 0, share: ${saysShare} };
 } };
 `);
   return { file: path.relative(TEST_DIR, abs) };
@@ -135,11 +136,13 @@ test('H5: a failing test fails its share and the gate, and the output names both
   } finally { sc.cleanup(); }
 });
 
-test('H6: a suite that ignores its share, counts fewer tests than its share holds, or has fewer tests than shares, fails', () => {
+test('H6: a suite that ignores its share, reports another one, counts fewer tests than its share holds, or has fewer tests than shares, fails', () => {
   const sc = F.scenario();
   try {
     for (const [what, entry, want] of [
       ['ignores its share', { ...suiteOf(sc, 'ignores', 4, { ignoresShare: true }), shares: 2 }, /its result doesn't say it ran it/],
+      ['reports a share of the same size, but not its own', { ...suiteOf(sc, 'other', 4, { saysShare: '{ ...mine.share, index: 3 - mine.share.index }' }), shares: 2 }, /its result doesn't say it ran it/],
+      ['reports another count of shares', { ...suiteOf(sc, 'count', 4, { saysShare: '{ ...mine.share, count: 3 }' }), shares: 2 }, /its result doesn't say it ran it/],
       ['leaves a test out', { ...suiteOf(sc, 'drops', 4, { dropsOne: true }), shares: 2 }, /holds 2 of the suite's 4 tests, and its result counts 1/],
     ]) {
       const r = gate(sc, [entry]);
