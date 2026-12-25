@@ -253,16 +253,26 @@ async function refuseLockedElementLinks(res, conceptUuid, nodeUuids, { req }) {
 
 // ── Node role definitions (shared by skeleton missing check, lock check, and writes) ──
 const SKELETON_ROLE_SPECS = Object.freeze([
-  { role: 'superset', label: 'Superset', firmwareConcept: 'superset', existingKey: 'supersetUuid', dTagFor: (slug) => `${slug}-superset` },
-  { role: 'schema', label: 'JSON Schema', firmwareConcept: 'json-schema', existingKey: 'schemaUuid', dTagFor: (slug) => `${slug}-schema` },
-  { role: 'primary-property', label: 'Primary Property', firmwareConcept: 'primary-property', existingKey: 'primaryPropUuid', dTagFor: (slug) => `${slug}-primary-property` },
-  { role: 'properties', label: 'Properties', firmwareConcept: 'properties-set', existingKey: 'propsUuid', dTagFor: (slug) => `${slug}-properties` },
-  { role: 'core-graph', label: 'Core Nodes Graph', firmwareConcept: 'core-nodes-graph', existingKey: 'coreGraphUuid', dTagFor: (slug) => `${slug}-core-nodes-graph` },
-  { role: 'concept-graph', label: 'Concept Graph', firmwareConcept: 'concept-graph', existingKey: 'conceptGraphUuid', dTagFor: (slug) => `${slug}-concept-graph` },
-  { role: 'property-graph', label: 'Property Tree Graph', firmwareConcept: 'property-tree-graph', existingKey: 'propGraphUuid', dTagFor: (slug) => `${slug}-property-tree-graph` },
+  { role: 'superset', label: 'Superset', existingKey: 'supersetUuid', dTagFor: (slug) => `${slug}-superset` },
+  { role: 'schema', label: 'JSON Schema', existingKey: 'schemaUuid', dTagFor: (slug) => `${slug}-schema` },
+  { role: 'primary-property', label: 'Primary Property', existingKey: 'primaryPropUuid', dTagFor: (slug) => `${slug}-primary-property` },
+  { role: 'properties', label: 'Properties', existingKey: 'propsUuid', dTagFor: (slug) => `${slug}-properties` },
+  { role: 'core-graph', label: 'Core Nodes Graph', existingKey: 'coreGraphUuid', dTagFor: (slug) => `${slug}-core-nodes-graph` },
+  { role: 'concept-graph', label: 'Concept Graph', existingKey: 'conceptGraphUuid', dTagFor: (slug) => `${slug}-concept-graph` },
+  { role: 'property-graph', label: 'Property Tree Graph', existingKey: 'propGraphUuid', dTagFor: (slug) => `${slug}-property-tree-graph` },
 ]);
 const SKELETON_DTAG_BY_ROLE = Object.freeze(Object.fromEntries(SKELETON_ROLE_SPECS.map((s) => [s.role, s.dTagFor])));
 const NODE_ROLES = SKELETON_ROLE_SPECS.map((s) => s.role);
+/** The firmware concept each skeleton node is an element of, by the node's label. */
+const skeletonRoleToFirmwareSlug = {
+  'Superset': 'superset',
+  'JSON Schema': 'json-schema',
+  'Primary Property': 'primary-property',
+  'Properties': 'properties-set',
+  'Core Nodes Graph': 'core-nodes-graph',
+  'Concept Graph': 'concept-graph',
+  'Property Tree Graph': 'property-tree-graph',
+};
 
 const JSON_NODE_SPECS = Object.freeze([
   { key: 'header', field: 'headerUuid' },
@@ -529,7 +539,7 @@ async function handleNormalizeSkeleton(req, res) {
         if (firmwareLock.refuseLockedLink(res, addressOf('primary-property'), ex.schemaUuid, REL.PROPERTY_MEMBERSHIP, { req })) return;
       }
       for (const spec of SKELETON_ROLE_SPECS.filter((s) => missing.includes(s.role))) {
-        if (await refuseLockedElementLinks(res, firmware.conceptUuid(spec.firmwareConcept), [addressOf(spec.role)], { req })) return;
+        if (await refuseLockedElementLinks(res, firmware.conceptUuid(skeletonRoleToFirmwareSlug[spec.label]), [addressOf(spec.role)], { req })) return;
       }
     }
 
@@ -996,7 +1006,7 @@ async function handleNormalizeSkeleton(req, res) {
 
     // ── Wire each newly created node as an element of its firmware concept ──
     for (const item of created) {
-      const fwSlug = SKELETON_ROLE_SPECS.find((spec) => spec.label === item.role)?.firmwareConcept;
+      const fwSlug = skeletonRoleToFirmwareSlug[item.role];
       if (!fwSlug) continue;
 
       const fwConceptUuid = firmware.conceptUuid(fwSlug);
