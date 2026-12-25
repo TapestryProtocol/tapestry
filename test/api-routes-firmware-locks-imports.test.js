@@ -213,7 +213,7 @@ test('IM3: a zip\'s graph relationships reach neither the installed-firmware rec
     const wrong = [];
     for (const [name, , , , how] of listed) {
       const r = got[name];
-      const reasons = how === 'lock' ? (r.body.refused || []).filter((x) => x.phase === 'relationship' && /^firmware-/.test(x.code)) : (r.body.skippedRelationships || []);
+      const reasons = how === 'lock' ? (r.body.refused || []).filter((x) => x.phase === 'relationship' && /^firmware-/.test(x.code)) : (r.body.skippedRelationships || []).filter((x) => /must be text/.test(x.reason));
       const own = [at(39999, 'graph-item', OTHER), 'e5e5e5e5'];
       const others = r.graph.links.filter((l) => ![...l.from, ...l.to].some((p) => own.some((o) => String(p).startsWith(o))) || l.type === 'CITES' || (l.type === 'HAS_TAG' && !l.from.includes(own[0])));
       if (!(r.body.imported === 1 && r.body.graphRelsCreated === 0 && others.length === 0 && reasons.length > 0 && reasons.every((x) => x.reason) && (how === 'lock') === (r.body.refusedCount > 0))) {
