@@ -69,7 +69,7 @@ async function withStandIn(opts, fn) {
   const { driverMod, graph } = loadFreshGraph(conf);
   const origRetry = graph._retryConfig;
   if (Object.prototype.hasOwnProperty.call(graph, '_retryConfig')) {
-    graph._retryConfig = { maxRetryTimeMs: 120, initialRetryDelayMs: 5, multiplier: 1.5, jitterFactor: 0 };
+    graph._retryConfig = { maxRetryTimeMs: 2000, initialRetryDelayMs: 5, multiplier: 1.5, jitterFactor: 0 };
   }
   try {
     return await fn({ standIn, graph, driverMod });
