@@ -39,6 +39,12 @@
  *        and the state seed-firmware leaves after it installs firmware/active on an empty graph
  *   IF13 freshness: five seconds, invalidate(), one load for two calls, no statement from a getter, a failed load
  *   IF13b now as a function, exactly 5,000 ms, a clock set back, a load after a failed one, invalidate() during a load
+ *   IF15 to IF19, asked for the current list (ADR 0080, Amendment 1):
+ *   IF15 the same list costs one read of its stamp and a new one is loaded at once; the plain call keeps five seconds
+ *   IF16 a list that appears, one that goes, and firmware put into an empty graph
+ *   IF17 a call that waited on a load begun before the list was written, whether that load ends well or fails
+ *   IF18 a list written between any two of a load's reads
+ *   IF19 a stamp that can't be read, a graph that doesn't answer, calls made together, no assistant key
  *   IF14 the reader, required and run in a child with an empty firmware folder, loads neither the files module nor
  *        anything under src/firmware/, and its source names neither
  *   IH1  the helper leaves seventeen headers, seventeen supersets, fourteen elements and, with list, the installed graph;
@@ -587,6 +593,146 @@ test('IF13b [AC5; Decision 6; review round 1, finding 5]: now as a function, exa
   assert(a.setBack === LOAD, `a clock set back is a stale snapshot: ${LOAD} statements; got ${a.setBack}`);
   assert(a.failed === 'the graph is gone' && a.recovered === LOAD, `after a failed load the next ensure loads; got ${show([a.failed, a.recovered])}`);
   assert(a.afterInvalidateDuringLoad === 'HOLDS', `an ensure after invalidate() during a load answers the graph as it is now; got ${show(a.afterInvalidateDuringLoad)}`);
+});
+
+// ── the current list, whichever process wrote it (ADR graph-operations-first-slice/0080, Amendment 1) ──
+
+/** In the child: the graph's list as another process writes it, naming `more` besides, or none; and what a load says. */
+const LIST_TOOLS = `
+  const R = ctx.R;
+  const t = 1000000;
+  const list = () => ctx.state.nodes.find((n) => n.props.uuid && n.props.uuid.endsWith(':installed-firmware'));
+  const tagOf = (n) => ctx.state.nodes.find((x) => x.eid === ctx.state.rels.find((r) => r.from === n.eid && r.type === 'HAS_TAG').to);
+  const another = '39998:' + 'ee'.repeat(32) + ':named-by-the-new-list';
+  const install = (at) => {
+    const n = list();
+    const j = JSON.parse(tagOf(n).props.value);
+    j.graph.nodes.push({ slug: another, uuid: another, name: another });
+    tagOf(n).props.value = JSON.stringify(j);
+    n.props.installed = JSON.stringify({ version: '1.0.0', at });
+  };
+  const uninstall = () => {
+    const n = list(); const tag = tagOf(n);
+    ctx.state.rels = ctx.state.rels.filter((r) => ![r.from, r.to].some((e) => e === n.eid || e === tag.eid));
+    ctx.state.nodes = ctx.state.nodes.filter((x) => x !== n && x !== tag);
+  };
+  const ran = async (opts, read) => { const c = ctx.count(); await R.ensure(read || ctx.read, opts); return ctx.count() - c; };
+  const out = {};`;
+const withList = () => {
+  const st = emptyState();
+  H.seedFirmware(st, { list: { version: '1.0.0', at: '2026-12-01T00:00:00.000Z' } });
+  return st;
+};
+const listChild = (body, spec) => inChild(new Function('ctx', `return (async () => { ${LIST_TOOLS} ${body} return out; })();`), spec);
+// With a list, F4 isn't run.
+const LISTED_LOAD = 3;
+
+test('IF15 [0080 Amendment 1]: asked for the current list, a young snapshot answers after one read of the stamp while the list is the same, and a new list is loaded at once; the plain call keeps five seconds', () => {
+  const a = listChild(`
+    out.first = await ran({ now: t, current: true });
+    out.same = await ran({ now: t, current: true });
+    install('2026-12-02T00:00:00.000Z');
+    out.plain = await ran({ now: t });
+    out.plainNames = R.isFirmwareNode(another);
+    out.asked = await ran({ now: t, current: true });
+    out.askedNames = R.isFirmwareNode(another);
+    out.after = await ran({ now: t, current: true });
+    out.old = await ran({ now: t + 5001, current: true });`, { state: withList() });
+  assert(a.first === LISTED_LOAD && a.same === 1, `a load, then the stamp alone; got ${show([a.first, a.same])}`);
+  assert(a.plain === 0 && a.plainNames === false, `the plain call reads nothing within five seconds; got ${show([a.plain, a.plainNames])}`);
+  assert(a.asked === 1 + LISTED_LOAD && a.askedNames === true, `a call for the current list reads the stamp and loads the new list; got ${show([a.asked, a.askedNames])}`);
+  assert(a.after === 1, `then the stamp alone again; got ${a.after}`);
+  assert(a.old === LISTED_LOAD, `a snapshot over five seconds old is loaded with no read of the stamp; got ${a.old}`);
+});
+
+test('IF16 [0080 Amendment 1]: a list that appears, one that goes, and firmware put into an empty graph are each seen by the next call for the current list', () => {
+  const a = listChild(`
+    const kept = JSON.parse(JSON.stringify(ctx.state));
+    uninstall();
+    await R.ensure(ctx.read, { now: t, current: true }); out.none = R.firmwareState();
+    ctx.state = kept;
+    await R.ensure(ctx.read, { now: t, current: true }); out.appeared = R.firmwareState();
+    uninstall();
+    await R.ensure(ctx.read, { now: t, current: true }); out.gone = R.firmwareState();
+    const unlisted = ctx.state;
+    ctx.state = { ...unlisted, nodes: [], rels: [] };
+    R.invalidate();
+    await R.ensure(ctx.read, { now: t, current: true }); out.empty = R.firmwareState();
+    ctx.state = unlisted;
+    await R.ensure(ctx.read, { now: t, current: true }); out.restored = R.firmwareState();`, { state: withList() });
+  assert(JSON.stringify(a) === JSON.stringify({ none: 'unlisted', appeared: 'listed', gone: 'unlisted', empty: 'none', restored: 'unlisted' }), `each state is the graph's; got ${show(a)}`);
+});
+
+test('IF17 [0080 Amendment 1]: a call for the current list that waited on a load begun before the list was written answers the new list, whether that load ends well or fails', () => {
+  for (const fails of [false, true]) {
+    const a = listChild(`
+      let open; const gate = new Promise((resolve) => { open = resolve; });
+      // This load has read the older list, and waits before the rest.
+      let n = 0;
+      const held = async (cypher, params) => {
+        const rows = await ctx.read(cypher, params);
+        n += 1;
+        if (n === 1) { await gate; if (${fails}) throw new Error('the graph went away'); }
+        return rows;
+      };
+      const first = R.ensure(held, { now: t, current: true }).catch((e) => { out.first = e.message; });
+      await new Promise((resolve) => setImmediate(resolve));
+      install('2026-12-02T00:00:00.000Z');
+      const second = R.ensure(ctx.read, { now: t, current: true });
+      open();
+      await first; await second;
+      out.names = R.isFirmwareNode(another);`, { state: withList() });
+    assert(a.names === true, `the load ${fails ? 'fails' : 'ends well'}: the second call answers the new list; got ${show(a)}`);
+    assert(!fails || a.first === 'the graph went away', `the load that fails rejects the call that made it; got ${show(a.first)}`);
+  }
+});
+
+test('IF18 [0080 Amendment 1]: a list written while a load runs is loaded by the next call for the current list, whichever of the load\'s reads it came between', () => {
+  for (let k = 1; k <= LISTED_LOAD; k += 1) {
+    const a = listChild(`
+      let n = 0;
+      const between = async (cypher, params) => {
+        const rows = JSON.parse(JSON.stringify(await ctx.read(cypher, params)));
+        n += 1;
+        if (n === ${k}) {
+          install('2026-12-02T00:00:00.000Z');
+          const e = ctx.state.nodes.find((x) => x.props.uuid && x.props.uuid.endsWith(':class_thread_termination'));
+          const j = JSON.parse(tagOf(e).props.value); j.relationshipType.alias = 'HOLDS'; tagOf(e).props.value = JSON.stringify(j);
+        }
+        return rows;
+      };
+      await R.ensure(between, { now: t, current: true });
+      await R.ensure(ctx.read, { now: t, current: true });
+      out.names = R.isFirmwareNode(another);
+      out.term = R.rel().TERM;`, { state: withList() });
+    assert(a.names === true && a.term === 'HOLDS', `written after read ${k}: the list and the types are the new install's; got ${show(a)}`);
+  }
+});
+
+test('IF19 [0080 Amendment 1]: a stamp that can\'t be read never counts as the same list; calls made together share one load; with no assistant key nothing is read', () => {
+  const a = listChild(`
+    await R.ensure(ctx.read, { now: t, current: true });
+    install('2026-12-02T00:00:00.000Z');
+    let once = true;
+    const failsOnce = async (cypher, params) => { if (once) { once = false; throw new Error('one read failed'); } return ctx.read(cypher, params); };
+    await R.ensure(failsOnce, { now: t, current: true }); out.names = R.isFirmwareNode(another);
+    ctx.fail = new Error('the graph is gone');
+    try { await R.ensure(ctx.read, { now: t, current: true }); out.rejected = null; } catch (e) { out.rejected = e.message; }
+    out.problem = R.problems().some((p) => p.code === 'load-failed');
+    ctx.fail = null;
+    out.recovered = await ran({ now: t, current: true });
+    out.over = !R.problems().some((p) => p.code === 'load-failed');
+    ctx.state = { ...ctx.state, nodes: [], rels: [] };
+    R.invalidate();
+    const c = ctx.count();
+    await Promise.all([1, 2, 3, 4].map(() => R.ensure(ctx.read, { now: t, current: true })));
+    out.together = ctx.count() - c;`, { state: withList() });
+  assert(a.names === true, `after one failed read of the stamp the new list is loaded; got ${show(a)}`);
+  assert(a.rejected === 'the graph is gone' && a.problem, `over a graph that doesn't answer the call rejects, and problems() holds load-failed; got ${show(a)}`);
+  assert(a.recovered === 1 && a.over, `once the graph answers with the same list, the next call reads the stamp and load-failed goes; got ${show([a.recovered, a.over])}`);
+  assert(a.together <= 2 * LOAD, `four calls together make at most two loads; got ${a.together} statements`);
+  const none = listChild(`await ran({ now: t, current: true }); out.again = await ran({ now: t, current: true });`, { state: withList(), env: { TA_PUBKEY: null } });
+  assert(none.again === 0, `with no assistant key no statement runs; got ${none.again}`);
 });
 
 // ── no firmware file is read ──

@@ -40,7 +40,7 @@ Stack-free, in three new suites under `test/operations/`. Each exports `{ run }`
 | AC2 | IF1 to IF4 |
 | AC3 | IF5 to IF9, IF5a to IF5f, IR7 |
 | AC4 | IF10 to IF12, IF12a |
-| AC5 | IF13, IF13b |
+| AC5 | IF13, IF13b; IF15 to IF19 for ADR 0080's Amendment 1 (Proposed) |
 | AC6 | IR1 to IR7, and the existing import and export suites unchanged |
 | AC7 | FL1 to FL3 |
 | AC8 | IH1 to IH3 |
@@ -81,6 +81,7 @@ Stack-free, in three new suites under `test/operations/`. Each exports `{ run }`
 
 - **IF13** With `now` given by the test: the first `ensure` runs two statements; a second at `now + 4999` runs none; one at `now + 5001` runs two. After `invalidate()`, the next runs two whatever the time. Between loads, change the state (`HAS_ELEMENT`'s alias to `HOLDS`): the answer changes only after the load at `now + 5001`. Two `ensure` calls started together run two statements in all. One hundred calls of `relName`, `rel`, `relationshipTypes`, `conceptAddress`, `installed` and `problems` run no statement. A `read` that throws: `ensure` rejects with that error, and the answers stay as the last load left them.
 - **IF13b** `now` given as a function: the first `ensure` runs two statements, one at exactly `+ 5000` none, one at `+ 5001` two. A `now` earlier than the last load (a clock set back) runs two. After a `read` that throws, the next `ensure` with a working `read` runs two. A load started, the graph changed and `invalidate()` called before it ends: a second `ensure` awaited after that answers the change.
+- **IF15 to IF19, the current list (ADR 0080, Amendment 1, Proposed).** With `current: true` and a clock that stands still: the same list costs one read of its stamp, a new one is loaded at once, and the plain call still reads nothing within five seconds (IF15). A list that appears, a list that goes, and firmware put into an empty graph each change the reader's state at the next call (IF16). A call that waits on a load begun before the list was written answers the new list, whether that load ends well or fails (IF17). A list written after the first, second or third read of a load is loaded by the next call (IF18). A stamp that can't be read leads to a load, a graph that doesn't answer rejects the call, four calls together make at most two loads, and with no assistant key nothing is read (IF19).
 
 ## No firmware file is read
 
