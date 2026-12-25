@@ -50,7 +50,7 @@ The epic's folders are under `done/` since this close.
 
 ## 5. Quality state at close
 
-- **Test gate over the closed tree:** running when this was committed; the next commit fills it in.
+- **Test gate over the closed tree:** `20261225T142253Z-21060-c106` on d4bb26451, PASS, 14823 passed, 0 failed, 665 skipped, 822/822 suites. Only this line has changed since.
 - **At the last review:** `20261225T045517Z-18424-3796` on c857e21d4, PASS, 14737 passed, 0 failed, 665 skipped, 814/814 suites.
 - **On the instances,** in a signed-in browser from outside, read-only, 2026-12-25:
 
