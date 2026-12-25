@@ -30,8 +30,8 @@
  *   SR7 R2-N1: the write path's checks (checkElements, and the answer's verdicts, Sch.fits) set aside the record of an
  *       element seed-firmware recorded, its json offloaded (the store's copy, the derive's, holds the record's
  *       sections) or inline, so a schema that closes its top level takes it: through graph add-to-concept, and through
- *       graph update-node, which of seed-firmware's nodes takes only its installed-firmware graph; a node with no record
- *       is judged whole, its own installed section refused
+ *       graph update-node (on number with firmware safety off, since the installed-firmware record stays locked in both
+ *       safety states); a node with no record is judged whole, its own installed section refused
  *   SR8 R2-N2: recordCarried names the record sections a node carries, from its properties: both, one, none, and not
  *       one that can't be read
  *   SR9 R2-N2: the rule element-fits-schema, judging a node as it stands, sets aside the record of a node that carries
@@ -201,17 +201,19 @@ test('SR6 [Amendment 3, item 6; review round 1, N4]: a node with no record whose
  */
 const closed = (...sections) => ({ type: 'object', additionalProperties: false, properties: Object.fromEntries(['word', 'graphContext', ...sections].map((k) => [k, { type: 'object' }])) });
 const CLOSED = closed('gadget', 'dog', 'jsonDataType');
-const CLOSED_GRAPH = closed('graph', 'installedFirmware');
+const CLOSED_JDT = closed('jsonDataType');
 const UPDATE = '/api/tapestry/graph/update-node';
 const ADD = '/api/tapestry/graph/add-to-concept';
 
 /**
  * WRITES: seed-firmware installs firmware/active's copy, and the owner makes the concept gadget (graph create-concept),
- * whose schema is then closed (CLOSED), as graph's is (CLOSED_GRAPH). Beside them, n1 ("Widget"), a node of the
+ * whose schema is then closed (CLOSED), as json-data-type's is (CLOSED_JDT). Beside them, n1 ("Widget"), a node of the
  * instance's own with no record, whose JSON has a section of its own named installed. The Dashboard's offload, and a
- * derive, of rover, n1 and the installed-firmware graph: each json tag is then an lmdb: reference to the derive's copy,
- * which holds the record's sections of a node that carries one; string's stays inline. Then graph add-to-concept puts
- * each of rover, string and n1 in gadget, and graph update-node gives the installed-firmware graph a description.
+ * derive, of rover, number, n1 and the installed-firmware graph: each json tag is then an lmdb: reference to the
+ * derive's copy, which holds the record's sections of a node that carries one; string's stays inline. Then graph
+ * add-to-concept puts each of rover, string and n1 in gadget (safety on), and graph update-node gives number a
+ * description under json-data-type's closed schema with firmware safety off (while refusing the installed-firmware
+ * record in both safety states).
  */
 let WRITES = null;
 async function writes() {
@@ -234,23 +236,40 @@ async function writes() {
     t.props.value = JSON.stringify({ ...JSON.parse(t.props.value), jsonSchema });
   };
   closeSchema(schema, CLOSED);
-  closeSchema(F.nodesAt(s, [...o.letters.values()].find((l) => l.role === 'jsonSchema' && l.concept === 'graph').address)[0], CLOSED_GRAPH);
+  closeSchema(F.nodesAt(s, [...o.letters.values()].find((l) => l.role === 'jsonSchema' && l.concept === 'json-data-type').address)[0], CLOSED_JDT);
   const n1 = F.addNode(s, ['ListItem'], { uuid: `39999:${TA}:widget`, kind: 39999, pubkey: TA, name: 'Widget', tapestryValue: 'Widget', created_at: 1700000002 });
   F.addTagNodes(s, n1, [['d', 'widget'], ['name', 'Widget'], ['json', JSON.stringify({ word: { slug: 'widget', name: 'Widget', wordTypes: ['word'] }, installed: { when: 'yesterday' } })]]);
   const rover = F.nodesAt(s, o.elementOf(ROVER))[0];
   const string = F.nodesAt(s, o.elementOf('concepts/json-data-type/elements/string.json'))[0];
+  const number = F.nodesAt(s, o.elementOf('concepts/json-data-type/elements/number.json'))[0];
   const ig = F.nodesAt(s, F.installedGraphAddress())[0];
-  assert(F.propJson(rover, 'installed') && F.propJson(string, 'installed') && ig && F.propJson(ig, 'installed'), 'seed-firmware recorded rover, string and its installed-firmware graph: each carries its installed record');
-  const keys = { gadget, graph: F.nodesAt(s, o.headerOf('graph'))[0].props.tapestryKey, rover: rover.props.tapestryKey, string: string.props.tapestryKey, n1: n1.props.tapestryKey, ig: ig.props.tapestryKey };
+  assert(F.propJson(rover, 'installed') && F.propJson(string, 'installed') && F.propJson(number, 'installed') && ig && F.propJson(ig, 'installed'), 'seed-firmware recorded rover, string, number and its installed-firmware graph: each carries its installed record');
+  const keys = { gadget, jdt: F.nodesAt(s, o.headerOf('json-data-type'))[0].props.tapestryKey, graph: F.nodesAt(s, o.headerOf('graph'))[0].props.tapestryKey, rover: rover.props.tapestryKey, string: string.props.tapestryKey, number: number.props.tapestryKey, n1: n1.props.tapestryKey, ig: ig.props.tapestryKey };
   const lmdb = path.join(F.tmp('seed-firmware-record-lmdb-'), 'lmdb');
-  const offloaded = [keys.rover, keys.n1, keys.ig];
+  const offloaded = [keys.rover, keys.number, keys.n1, keys.ig];
   const off = F.offloadAndDerive(s, { lmdb, offload: offloaded, derive: offloaded });
   const add = (id, node) => ({ id, method: 'POST', url: ADD, caller: 'owner', body: { node, concept: gadget } });
   const b = F.runSeed({
     state: off.state, firmwareDir: fw, lmdb, label: 'seed-firmware-record-add-',
-    requests: [add('recorded-offloaded', keys.rover), add('recorded-inline', keys.string), add('unrecorded', keys.n1), { id: 'recorded-update', method: 'POST', url: UPDATE, caller: 'owner', body: { node: keys.ig, description: 'what lifecycle seed-firmware last installed' } }],
+    requests: [add('recorded-offloaded', keys.rover), add('recorded-inline', keys.string), add('unrecorded', keys.n1), { id: 'record-locked-on', method: 'POST', url: UPDATE, caller: 'owner', body: { node: keys.ig, description: 'what lifecycle seed-firmware last installed' } }],
   });
-  WRITES = { fw, keys, lmdb, off, b };
+  const offDir = S.tmp('seed-firmware-record-update-off-');
+  const offGraph = path.join(offDir, 'graph.json');
+  fs.writeFileSync(offGraph, JSON.stringify({ ...JSON.parse(JSON.stringify(off.state)), failures: {}, log: [] }));
+  const offSettings = path.join(offDir, 'sr7-safety-off.json');
+  fs.writeFileSync(offSettings, JSON.stringify({ adminPubkeys: [S.ADMIN], firmwareSafety: { on: false } }, null, 2) + '\n');
+  const offEnv = { ...F.envFor(offDir, { firmwareDir: fw, lmdb }), TAPESTRY_SETTINGS_PATH: offSettings };
+  const u = S.answered(S.runHarness({
+    firmwareList: false,
+    scenarios: [{
+      graphFake: { stateFile: offGraph, engine: 'cypher' },
+      requests: [
+        { id: 'recorded-update', method: 'POST', url: UPDATE, caller: 'owner', body: { node: keys.number, description: 'a firmware element seed-firmware recorded' } },
+        { id: 'record-locked-off', method: 'POST', url: UPDATE, caller: 'owner', body: { node: keys.ig, description: 'what lifecycle seed-firmware last installed' } },
+      ],
+    }],
+  }, { dir: offDir, env: offEnv }));
+  WRITES = { fw, keys, lmdb, off, b, u };
   return WRITES;
 }
 
@@ -303,10 +322,14 @@ test('SR7 [Amendment 3, item 6; review round 2, R2-N1]: the write path\'s checks
   }
   const di = w.off.derived[w.keys.ig];
   assert(di && di.installed && di.installedFirmware, `the installed-firmware graph's offloaded copy holds its installed record's section beside installedFirmware; got ${show(di && Object.keys(di))}`);
-  const up = w.b.req('recorded-update');
-  assert(up.status === 200 && up.body && up.body.success === true && up.body.data.outcome === 'updated', `the installed-firmware graph, recorded, its json offloaded: graph update-node changes its description under graph's schema, closed at its top level, the record's section set aside (checkElements); got ${up.status} ${String(show(up.body)).slice(0, 500)}`);
-  const vg = (up.body.data.concepts || []).find((c) => c.concept === w.keys.graph);
-  assert(vg && vg.fits === true, `the answer's verdict for graph fits, the record set aside there too (Sch.fits); got ${show(vg)}`);
+  const igOn = w.b.req('record-locked-on');
+  assert(igOn.status === 409 && igOn.body && igOn.body.code === 'firmware-node', `installed-firmware record stays locked with safety on; got ${igOn.status} ${String(show(igOn.body)).slice(0, 300)}`);
+  const igOff = w.u.req('record-locked-off');
+  assert(igOff.status === 409 && igOff.body && igOff.body.code === 'firmware-record', `installed-firmware record stays locked with safety off; got ${igOff.status} ${String(show(igOff.body)).slice(0, 300)}`);
+  const up = w.u.req('recorded-update');
+  assert(up.status === 200 && up.body && up.body.success === true && up.body.data.outcome === 'updated', `number, recorded, its json offloaded (with safety off): graph update-node changes its description under json-data-type's schema, closed at its top level, the record's sections set aside (checkElements); got ${up.status} ${String(show(up.body)).slice(0, 500)}`);
+  const vj = (up.body.data.concepts || []).find((c) => c.concept === w.keys.jdt);
+  assert(vj && vj.fits === true, `the answer's verdict for json-data-type fits, the record set aside there too (Sch.fits); got ${show(vj)}`);
   const u = w.b.req('unrecorded');
   assert(u.status === 400 && u.body && u.body.code === 'invalid-fields' && /installed/.test(words(u.body)), `n1, with no record, is judged whole: gadget's closed schema refuses its own installed section, naming it; got ${u.status} ${String(show(u.body)).slice(0, 500)}`);
 });

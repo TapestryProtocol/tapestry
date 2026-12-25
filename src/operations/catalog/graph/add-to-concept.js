@@ -33,6 +33,7 @@ const N = require('./_nodes');
 const M = require('./_memberships');
 const Sch = require('./_schemas');
 const RF = require('./_refresh');
+const FS = require('./_firmwareSafety');
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const own = (o, k) => isObject(o) && Object.prototype.hasOwnProperty.call(o, k);
@@ -101,7 +102,7 @@ module.exports = {
       },
     },
   },
-  refusals: [X.BAD_NAME, X.BAD_FIELDS, M.NOT_INSTALLED_ADD, M.UNKNOWN_NODE, M.TAG_NODE, M.MADE_ELSEWHERE_ADD, F.UNKNOWN_CONCEPT, X.RESERVED_KEY, M.NO_SUPERSET_ADD, X.NOT_A_SET, X.NOT_IN_CLASS_THREAD, M.UNREADABLE_JSON, M.NAME_IN_USE],
+  refusals: [X.BAD_NAME, X.BAD_FIELDS, M.NOT_INSTALLED_ADD, M.UNKNOWN_NODE, M.TAG_NODE, M.MADE_ELSEWHERE_ADD, FS.FIRMWARE_RECORD, F.UNKNOWN_CONCEPT, X.RESERVED_KEY, M.NO_SUPERSET_ADD, X.NOT_A_SET, X.NOT_IN_CLASS_THREAD, M.UNREADABLE_JSON, M.NAME_IN_USE],
   // The rules' refusals are listed through the guards, but their items are empty: the JSON they judge is built from the
   // graph, inside the write, so apply runs each on it after the locks (ADR 0022 Decision 1, as ADR 0020 Option A; ADR
   // 0019 Decision 8 for enumerated-value-allowed).
@@ -137,6 +138,7 @@ module.exports = {
     // graph list-elements follows the concept's checks (M.theConcept with add, X.addRefusalOf) in _locks.js (addRefused,
     // ADR concept-sets-workspace/0002 Decision 4): a change to them changes it too.
     const { facts, conceptKeys } = await M.theNode(read, key);
+    FS.refuseInstalledRecord(facts.uuid, { input: 'node' });
     const kept = M.keptIn(facts);
     const { concept, oKey, superset } = await M.theConcept(read, inputs.concept, { add: true });
     const where = await X.whereTo(read, { concept, superset, set: inputs.set });

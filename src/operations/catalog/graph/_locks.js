@@ -20,7 +20,10 @@
  *   moveRefusal({ facts, tags, setNode, propertiesSet, ways, locked })  the set as from, then its own links' claims
  *                                         with no concept left: not-a-set, properties-set, claimRefusal's
  *   lockReasons(read, { concept, set, held })  a page's reasons, from statements whose number doesn't depend on the
- *                                         page → { reasons, addRefused }
+ *                                         page → { reasons, addRefused }; for the installed-firmware record, uses
+ *                                         FS.installedRecordCode(..., { locked }) and lets node-has-a-concept's
+ *                                         last-concept fire first on removeRefused when the guard runs, which for a
+ *                                         set's listing is when it runs for one of the concepts reaching the set
  *
  * Loading it opens nothing.
  */
@@ -185,6 +188,7 @@ async function lockReasons(read, { concept = null, set = null, held = new Map() 
     const hit = X.changedElsewhere({ conceptUuids: before.map((c) => headerOf.get(c)).filter(Boolean).map((h) => h.uuid), labels: facts.labels, uuid: facts.uuid });
     const isHeader = M.isHeaderHit(hit);
     const atNode = nodeRefusals(facts, hit);
+    const recCode = FS.installedRecordCode(facts.uuid, M.FIRMWARE_MEMBERSHIP.code, { locked });
 
     for (const s of sets) {
       const setNode = setNodes.get(s.tapestryKey) || null;
@@ -195,20 +199,28 @@ async function lockReasons(read, { concept = null, set = null, held = new Map() 
       const stays = [...after].filter((c) => !reserved(c));
       const left = before.filter((c) => !after.has(c) && !reserved(c)).map((c) => ({ concept: c, key: (headerOf.get(c) && headerOf.get(c).oKey) || null, uuid: (headerOf.get(c) && headerOf.get(c).uuid) || null }));
 
-      // removeRefused: the node, then the concept and the set, which hold only when they hold whichever listed concept a
-      // call names, then the guard and the claims.
+      // removeRefused: the node (tag-node / made-elsewhere from M.theNode), then node-has-a-concept's last-concept
+      // when that guard runs ahead of apply(), then the installed-firmware record (before concept/set refusals, matching
+      // remove-from-concept.js), then the concept and the set, then the guard and claims.
       let removeRefused = atNode.remove;
       if (!removeRefused) {
         const perConcept = listed.map((l) => conceptRemoveRefusal({ oKey: keyOfListed(l), uuid: l.concept.uuid, nodeIsHeader: isHeader })
           || (s.tapestryKey !== l.superset && S.kindOf(setNode) === 'other' ? X.NOT_A_SET.code : null));
-        const one = perConcept.length && perConcept.every((c) => c && c === perConcept[0]) ? perConcept[0] : null;
-        removeRefused = one || await removeRefusal({ facts, tags, setNode, isSuperset: listed.some((l) => l.superset === s.tapestryKey), ways, stays, left, locked });
+        if (recCode) {
+          // The guard judges a take-out from a concept that doesn't refuse the call itself. A set's listing names no
+          // concept, so one such concept is enough: a concept's own refusal counts only when each concept gives it.
+          const guardRuns = !stays.length && perConcept.some((c) => !c);
+          removeRefused = guardRuns ? 'last-concept' : recCode;
+        } else {
+          const one = perConcept.length && perConcept.every((c) => c && c === perConcept[0]) ? perConcept[0] : null;
+          removeRefused = one || await removeRefusal({ facts, tags, setNode, isSuperset: listed.some((l) => l.superset === s.tapestryKey), ways, stays, left, locked });
+        }
       }
 
-      // moveRefused: the node, then from, then from's own links with no concept left.
-      // From a set of atom or tapestry value nothing is moved, as move-element's step 6 has it: a listed concept is that set's.
+      // moveRefused: the installed-firmware record first (matching move-element.js), then the node, then from, then
+      // from's own links with no concept left. From a set of atom or tapestry value nothing is moved.
       const aside = listed.some((l) => K.holdsNoWords(l.concept.uuid)) ? M.MADE_ELSEWHERE_REMOVE.code : null;
-      const moveRefused = atNode.move || aside || await moveRefusal({ facts, tags, setNode, propertiesSet: propertiesSets.has(s.tapestryKey), ways: ways.filter((w) => w.from === s.tapestryKey), locked });
+      const moveRefused = recCode || atNode.move || aside || await moveRefusal({ facts, tags, setNode, propertiesSet: propertiesSets.has(s.tapestryKey), ways: ways.filter((w) => w.from === s.tapestryKey), locked });
 
       out.set(s.tapestryKey, { removeRefused, moveRefused });
     }

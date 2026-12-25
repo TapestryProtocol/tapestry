@@ -38,6 +38,13 @@ const FIRMWARE_NOTE = "It is one of firmware's own, so the next firmware install
 /** What each of the four locks' declarations adds to its `when` (ADR § 5): the catalog and --help show it. */
 const LOCK_WHEN = "only while firmware safety is on, as it is by default: the owner turns it off with PUT /api/firmware-safety, and the lock then opens for everyone who can write";
 
+const FIRMWARE_RECORD = Object.freeze({
+  code: 'firmware-record',
+  status: 409,
+  when: 'The node that holds the record of the firmware installed here: it changes only when firmware is installed',
+});
+const RECORD_WORDS = 'This node is the record of the firmware installed here. It changes only when firmware is installed.';
+
 const LOAD_BEARING = Object.freeze({
   code: 'load-bearing',
   status: 409,
@@ -64,6 +71,33 @@ function firmwareLocked() {
 /** One of the four locks' refusals: the site's own words, then the line, once. */
 function lockRefusal(code, message, extra) {
   return refusal(code, `${message} ${SAFETY_LINE}`, extra);
+}
+
+/**
+ * The refusal code when `address` is the installed-firmware record, or null for any other address.
+ * With safety on and `onCode` given (firmware-node or firmware-membership), answers `onCode`;
+ * otherwise answers `firmware-record`. Pass `{ locked }` when the caller already read `firmwareLocked()`.
+ */
+function installedRecordCode(address, onCode = null, { locked = null } = {}) {
+  if (!reader().isInstalledRecord(address)) return null;
+  const isLocked = locked === null ? firmwareLocked() : Boolean(locked);
+  return onCode && isLocked ? onCode : FIRMWARE_RECORD.code;
+}
+
+/**
+ * Refusal object for a write targeting the installed-firmware record, or null for any other address.
+ * Never ends with SAFETY_LINE and never mentions the safety switch.
+ */
+function installedRecordRefusal(address, { onCode = null, input = 'node' } = {}) {
+  const code = installedRecordCode(address, onCode);
+  if (!code) return null;
+  return refusal(code, RECORD_WORDS, input ? { input } : undefined);
+}
+
+/** Throws installedRecordRefusal when `address` is the installed-firmware record. */
+function refuseInstalledRecord(address, opts) {
+  const err = installedRecordRefusal(address, opts);
+  if (err) throw err;
 }
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -146,6 +180,6 @@ function loadBearing(message, facts) {
 }
 
 module.exports = {
-  SAFETY_LINE, FIRMWARE_NOTE, LOCK_WHEN, LOAD_BEARING, ACCEPT_BREAKING, CASES, LOAD_BEARING_ANSWER,
-  firmwareLocked, lockRefusal, kernelConcept, kernelType, kernelSection, typeBreaks, loadBearingSet, loadBearing,
+  SAFETY_LINE, FIRMWARE_NOTE, LOCK_WHEN, FIRMWARE_RECORD, RECORD_WORDS, LOAD_BEARING, ACCEPT_BREAKING, CASES, LOAD_BEARING_ANSWER,
+  firmwareLocked, lockRefusal, installedRecordCode, installedRecordRefusal, refuseInstalledRecord, kernelConcept, kernelType, kernelSection, typeBreaks, loadBearingSet, loadBearing,
 };

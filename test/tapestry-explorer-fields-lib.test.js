@@ -906,6 +906,34 @@ test('FL14: WORDS holds TL1, TL2, TL3, TL4, TL6, TL7, L1, X128, X129 and X247 as
   assert(wrong.length === 0, `FL14: ${wrong.join('; ')} (${ADR} Decision 8: "WORDS gains, each by its id and verbatim: TL1, TL2, TL3, TL4, TL6, TL7, L1, X127 (both), X128, X129 and X247", and "FILLS gains wordFields ("this word's fields")"; ${PLAN_WORDS})`);
 });
 
+test('FL15: fields edit decision for the installed-firmware record gives its own refusal words and offers no safety switch (safety on and off), leaving other firmware nodes unchanged', () => {
+  const { sectionEdit } = load('FL15', 'explorerChange', 'sectionEdit');
+  const { sectionOffersSwitch } = load('FL15', 'explorerSafety', 'sectionOffersSwitch');
+  const { WORDS } = load('FL15', 'explorerWords', 'WORDS');
+  assert(typeof sectionOffersSwitch === 'function', 'FL15: explorerSafety.js must export sectionOffersSwitch');
+  const RECORD_WHY = 'This node is the record of the firmware installed here. It changes only when firmware is installed.';
+  const flatText = (x) => (Array.isArray(x) ? x.map((p) => (p && typeof p === 'object' ? p.text : String(p))).join('') : String(x || ''));
+  const base = {
+    node: { tapestryKey: 'tk-rec', name: 'installed firmware', address: '39999:aa:plain', author: 'aa'.repeat(32), own: true },
+    concept: { tapestryKey: 'tk-dog', name: 'dog', key: 'dog' },
+    keptIn: 'beside', whose: 'firmware', section: null,
+  };
+  for (const [label, ans, locked] of [
+    ['safety on', { ...base, installedRecord: true, fields: 'firmware-node', rename: 'firmware-node' }, true],
+    ['safety off', { ...base, installedRecord: true, fields: 'firmware-record', rename: 'firmware-record' }, false],
+  ]) {
+    const ed = sectionEdit(ans, WORDS, locked);
+    assert(ed && ed.control === false && flatText(ed.why) === RECORD_WHY,
+      `FL15 (${label}): want control=false and installed-record sentence; got ${show(ed)}`);
+    assert(sectionOffersSwitch(ans) === false, `FL15 (${label}): no switch link offered for the record`);
+  }
+  const otherFw = { ...base, node: { ...base.node, name: 'Rover' }, installedRecord: false, fields: 'firmware-node', rename: 'firmware-node' };
+  const otherEd = sectionEdit(otherFw, WORDS, true);
+  assert(otherEd && otherEd.control === false && flatText(otherEd.why) !== RECORD_WHY && /firmware safety/i.test(flatText(otherEd.why)),
+    `FL15 (other firmware node): keeps CH337; got ${show(otherEd)}`);
+  assert(sectionOffersSwitch(otherFw) === true, 'FL15 (other firmware node): still offers switch link when safety is on');
+});
+
 // ── runner ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function run() {
