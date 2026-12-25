@@ -72,6 +72,11 @@ function stubModule(file, exportsObj) {
 
 const E = require(path.join(ROOT, 'test/helpers/cypherEngine'));
 const nt = require(path.join(ROOT, 'node_modules/nostr-tools'));
+let signings = 0;
+const realFinalize = nt.finalizeEvent;
+stubModule(require.resolve(path.join(ROOT, 'node_modules/nostr-tools')), {
+  ...nt, finalizeEvent: (...args) => { signings++; return realFinalize(...args); },
+});
 const TA_PRIV = '77'.repeat(32);
 const TA_PUB = nt.getPublicKey(Uint8Array.from(Buffer.from(TA_PRIV, 'hex')));
 const OWNER_PUB = 'aa'.repeat(32);
@@ -400,9 +405,26 @@ addNode(['NostrEvent', 'ListItem', 'Relationship', 'TapestryNode'], {
   uuid: '39999:' + TA_PUB + ':rel-2-rec', kind: 39999, pubkey: TA_PUB, name: 'rel 2', created_at: 1700000009,
 }, [['d', 'rel-2-rec'], ['nodeFrom', U.forkLastLocked], ['nodeTo', U.record], ['relationshipType', 'RELATED_TO']]);
 
+// spec.patch: [{ uuid, type, value }] gives the stored tag another value; { uuid, type, drop: true } takes the tag
+// away; { uuid, type, newType } gives it another name.
+for (const p of spec.patch || []) {
+  const holder = state.nodes.find((n) => n.props.uuid === (p.uuid.startsWith('$U.') ? U[p.uuid.slice(3)] : p.uuid.split('$TA').join(TA_PUB)));
+  const tagIds = new Set(state.rels.filter((r) => r.type === 'HAS_TAG' && r.from === holder.eid).map((r) => r.to));
+  const tag = state.nodes.find((n) => tagIds.has(n.eid) && n.props.type === p.type);
+  if (p.drop) state.rels = state.rels.filter((r) => r.to !== tag.eid);
+  else if (p.newType) tag.props.type = p.newType;
+  else tag.props.value = typeof p.value === 'string' && p.value.startsWith('$U.') ? U[p.value.slice(3)] : p.value;
+}
+
+let neo4jReads = 0;
+let readsFail = false;
 let neo4jWrites = 0;
 function makeDriverStub() {
-  const runCypher = async (q, p) => E.run(state, q, p || {}, { write: false }).rows;
+  const runCypher = async (q, p) => {
+    neo4jReads++;
+    if (readsFail) throw new Error('the graph cannot be read');
+    return E.run(state, q, p || {}, { write: false }).rows;
+  };
   const writeCypher = async (q, p) => { neo4jWrites++; return E.run(state, q, p || {}, { write: true }).rows; };
   const writeStatements = async (stmts) => {
     const out = [];
@@ -428,8 +450,9 @@ const lmdbData = new Map([
   ['key-ord-elem', { updatedAt: 1700000005, data: { note: { body: 'orig-lmdb' } } }],
 ]);
 let lmdbPuts = 0;
+let lmdbReads = 0;
 stubModule(require.resolve(path.join(ROOT, 'src/lib/tapestry-store')), {
-  get: (k) => lmdbData.get(k) || null,
+  get: (k) => { lmdbReads++; return lmdbData.get(k) || null; },
   put: async (k, data, meta = {}) => { lmdbPuts++; const env = { updatedAt: Date.now(), ...meta, data }; lmdbData.set(k, env); return env; },
   remove: async (k) => { lmdbData.delete(k); },
   stats: () => ({ count: lmdbData.size, path: '(stub)' }),
@@ -491,7 +514,10 @@ async function main() {
   const installedFirmware = require(path.join(ROOT, 'src/lib/installedFirmware'));
   const driver = require(path.join(ROOT, 'src/lib/neo4j-driver'));
   installedFirmware.invalidate();
-  await installedFirmware.ensure(driver.runCypher);
+  // 'unreadable': the list was never read and the graph answers no read. forgetList: the list is read again on the request.
+  if (spec.listMode === 'unreadable') readsFail = true;
+  else await installedFirmware.ensure(driver.runCypher);
+  if (spec.forgetList) installedFirmware.invalidate();
 
   const express = require(path.join(ROOT, 'node_modules/express'));
   const app = express();
@@ -526,13 +552,16 @@ async function main() {
   }
 
   const resolveBody = (b) => JSON.parse(JSON.stringify(b || {}), (_k, v) => (typeof v === 'string' && v.startsWith('$U.') ? U[v.slice(3)] : v));
-  const beforePub = publishedEvents.length, beforeW = neo4jWrites, beforePut = lmdbPuts;
+  const beforePub = publishedEvents.length, beforeW = neo4jWrites, beforePut = lmdbPuts, beforeR = neo4jReads + lmdbReads, beforeS = signings;
   const res = await callApp(spec.method || 'POST', spec.route, resolveBody(spec.body));
   process.stdout.write('@@RESULT@@' + JSON.stringify({
     res,
     publishedDelta: publishedEvents.length - beforePub,
     writesDelta: neo4jWrites - beforeW,
     lmdbPutsDelta: lmdbPuts - beforePut,
+    readsDelta: neo4jReads + lmdbReads - beforeR,
+    signingsDelta: signings - beforeS,
+    published: publishedEvents.slice(beforePub).map((e) => ({ kind: e.kind, pubkey: e.pubkey, tags: e.tags })),
   }) + '\n');
   fs.rmSync(settingsDir, { recursive: true, force: true });
 }
@@ -573,7 +602,18 @@ function assertRefused409(out, label, expectZero = true) {
   if (expectZero) {
     assert(out.publishedDelta === 0 && out.writesDelta === 0 && out.lmdbPutsDelta === 0,
       `${label}: expected 0 writes/publishes/lmdbPuts, got pub=${out.publishedDelta} w=${out.writesDelta} lmdb=${out.lmdbPutsDelta}`);
+    assert(out.signingsDelta === 0, `${label}: expected nothing signed, got ${out.signingsDelta}`);
   }
+}
+
+/** 400 invalid-event naming what is wrong, with nothing signed, published or written. */
+function assertInvalidEvent(out, re, label) {
+  assert(out.res.status === 400 && out.res.body && out.res.body.success === false && out.res.body.code === 'invalid-event',
+    `${label}: expected 400 invalid-event, got ${out.res.status} ${show(out.res.body)} (signed=${out.signingsDelta} pub=${out.publishedDelta} w=${out.writesDelta})`);
+  assert(re.test(out.res.body.error) && / Nothing changed\.$/.test(out.res.body.error),
+    `${label}: the error says ${re} and that nothing changed; got ${show(out.res.body.error)}`);
+  assert(out.signingsDelta === 0 && out.publishedDelta === 0 && out.writesDelta === 0 && out.lmdbPutsDelta === 0,
+    `${label}: nothing signed, published or written; got signed=${out.signingsDelta} pub=${out.publishedDelta} w=${out.writesDelta} lmdb=${out.lmdbPutsDelta}`);
 }
 
 function assertAllowed200(out, label) {
@@ -749,7 +789,7 @@ test('RR4: migrate-primary-property-ztags pre-checks all matching nodes before t
   assertAllowed200(runCase({ route, safetyOn: true, migrateMode: 'foreign-landing-plain' }), 'migrate two ordinary d tags on');
 });
 
-test('RR5: all six retired routes answer 410 naming their replacement operation and write nothing, while GET /api/tapestry-key/:key stays open', () => {
+test('RR5: all six retired routes answer 410 naming their replacement operation before anything is read, signed, published or written, while GET /api/tapestry-key/:key stays open', () => {
   const retired = [
     { route: '/api/normalize/enumerate', body: { enumeratingConcept: 'project', property: 'body', targetConcept: 'note' }, expectRe: /graph enumerate/i },
     { route: '/api/normalize/link-concepts', body: { parent: 'project', child: 'note' }, expectRe: /graph link-set/i },
@@ -759,15 +799,17 @@ test('RR5: all six retired routes answer 410 naming their replacement operation 
     { route: '/api/tapestry-key/key-ord-elem', body: { data: { note: { body: 'changed-lmdb' } } }, expectRe: /(derive|graph update-node)/i },
   ];
 
-  for (const safetyOn of [true, false]) {
+  for (const safetyOn of [true, false]) for (const listMode of ['listed', 'unlisted', 'unreadable']) {
     for (const c of retired) {
-      const out = runCase({ route: c.route, safetyOn, body: c.body });
+      const out = runCase({ route: c.route, safetyOn, listMode, forgetList: true, body: c.body });
       assert(out.res.status === 410 && out.res.body && out.res.body.success === false,
-        `${c.route} (safety=${safetyOn}): expected 410 { success: false }, got ${out.res.status} ${show(out.res.body)}`);
+        `${c.route} (safety=${safetyOn}, ${listMode} list): expected 410 { success: false }, got ${out.res.status} ${show(out.res.body)}`);
       assert(c.expectRe.test(String(out.res.body.error || '')),
-        `${c.route} (safety=${safetyOn}): 410 error must name replacement (${c.expectRe}); got ${show(out.res.body.error)}`);
+        `${c.route} (safety=${safetyOn}, ${listMode} list): 410 error must name replacement (${c.expectRe}); got ${show(out.res.body.error)}`);
       assert(out.publishedDelta === 0 && out.writesDelta === 0 && out.lmdbPutsDelta === 0,
-        `${c.route} (safety=${safetyOn}): must write nothing; got pub=${out.publishedDelta} w=${out.writesDelta} lmdb=${out.lmdbPutsDelta}`);
+        `${c.route} (safety=${safetyOn}, ${listMode} list): must write nothing; got pub=${out.publishedDelta} w=${out.writesDelta} lmdb=${out.lmdbPutsDelta}`);
+      assert(out.readsDelta === 0 && out.signingsDelta === 0,
+        `${c.route} (safety=${safetyOn}, ${listMode} list): must read and sign nothing; got reads=${out.readsDelta} signed=${out.signingsDelta}`);
     }
   }
 
@@ -850,6 +892,69 @@ test('RR6: routeAccess, openapi.yaml, catalog, and ADR 0006 reflect the six clos
     'POST /api/tapestry-key/:key',
   ]) {
     assert(adr.includes(name), `ADR 0006 must name ${name}`);
+  }
+});
+
+test('RR7: fork-node never makes a fork that names the installed-firmware record in an a, b or e tag, with firmware safety on or off', () => {
+  const route = '/api/normalize/fork-node';
+  for (const safetyOn of [true, false]) {
+    const code = safetyOn ? 'firmware-node' : 'firmware-record';
+    for (const [label, extra] of [
+      ['an added b tag', { body: { name: 'Ordinary Sample', addTags: { b: '$U.record' } } }],
+      ['an added a tag', { body: { name: 'Ordinary Sample', addTags: { a: '$U.record' } } }],
+      ['an edited e tag', { body: { name: 'Ordinary Sample', editTags: { e: '$U.record' } } }],
+      ['a b tag the node holds', { body: { name: 'Ordinary Sample', editTags: { note: 'x' } }, patch: [{ uuid: '$U.ordElem', type: 'z', value: '$U.record' }], asB: true }],
+    ]) {
+      const { asB, ...spec } = extra;
+      if (asB) spec.patch.push({ uuid: '$U.ordElem', type: 'z', newType: 'b' });
+      const out = runCase({ route, safetyOn, ...spec });
+      assertRefused409(out, `fork with ${label} safety=${safetyOn}`);
+      assert(out.res.body.code === code, `fork with ${label} safety=${safetyOn}: expected ${code}, got ${show(out.res.body)}`);
+    }
+    const other = runCase({ route, safetyOn, body: { name: 'Ordinary Sample', addTags: { b: '$U.noteHeader' } } });
+    assertAllowed200(other, `fork with a b tag to an ordinary header safety=${safetyOn}`);
+    assert(other.published.some((e) => e.tags.some((t) => t[0] === 'b' && t[1].endsWith(':note'))), `the fork carries that b tag; got ${show(other.published)}`);
+  }
+});
+
+test('RR8: fork-node signs only events the graph import takes, each checked before the first signature', () => {
+  const route = '/api/normalize/fork-node';
+  const body = { name: 'Ordinary Sample' };
+  const link = '39999:$TA:rel-1-ord';
+  for (const [label, spec, re] of [
+    ['an added tag with a number', { body: { ...body, addTags: { rank: 5 } } }, /must be a string \(tag "rank"\)/],
+    ['an added tag with null', { body: { ...body, addTags: { rank: null } } }, /must be a string \(tag "rank"\)/],
+    ['an edited tag with a list', { body: { ...body, editTags: { name: ['x'] } } }, /must be a string \(tag "name"\)/],
+    ['a d tag with a number', { body: { ...body, editTags: { d: 7 } } }, /must be a string \(tag "d"\)/],
+    ['no d tag', { body: { ...body, removeTags: ['d'] } }, /requires a d tag/],
+    ['a held tag with no value', { body, patch: [{ uuid: '$U.ordElem', type: 'json', value: null }] }, /must be a string \(tag "json"\)/],
+    ['a relationship record with no type', { body: { name: 'Fork Last Locked' }, patch: [{ uuid: '39999:$TA:rel-2-rec', type: 'nodeTo', value: '$U.forkTargetOrd' }, { uuid: link, type: 'relationshipType', value: null }] }, /relationship type/],
+    ['a relationship record whose type is no type name', { body: { name: 'Fork Last Locked' }, patch: [{ uuid: link, type: 'nodeTo', value: '$U.ordElem' }, { uuid: '39999:$TA:rel-2-rec', type: 'nodeTo', value: '$U.forkTargetOrd' }, { uuid: '39999:$TA:rel-2-rec', type: 'relationshipType', value: 'RELATED TO' }] }, /relationship type/],
+    ['a relationship record with a number for an end', { body: { name: 'Fork Last Locked' }, patch: [{ uuid: '39999:$TA:rel-2-rec', type: 'nodeTo', value: 12 }] }, /must be a string \(tag "nodeTo"\)/],
+  ]) {
+    for (const safetyOn of [true, false]) assertInvalidEvent(runCase({ route, safetyOn, ...spec }), re, `fork with ${label} safety=${safetyOn}`);
+  }
+
+  // The fork's address is the one its event names, and each planned event is published.
+  const named = runCase({ route, safetyOn: true, body: { ...body, editTags: { d: 'my-fork' }, removeTags: ['json'] } });
+  assertAllowed200(named, 'fork with a d tag of its own');
+  assert(named.res.body.fork.uuid === `39999:${named.published[0].pubkey}:my-fork`, `the fork is at its event's address; got ${show(named.res.body.fork)}`);
+  const linked = runCase({ route, safetyOn: true, body: { name: 'Fork Last Locked' }, patch: [{ uuid: '39999:$TA:rel-2-rec', type: 'nodeTo', value: '$U.ordElem' }] });
+  assertAllowed200(linked, 'fork with two relationship records');
+  assert(linked.res.body.swappedRelationships === 2 && linked.publishedDelta === 4 && linked.signingsDelta === 4,
+    `the fork, two relationship records and the template record are published; got ${show(linked.res.body)} pub=${linked.publishedDelta} signed=${linked.signingsDelta}`);
+});
+
+test('RR9: migrate-primary-property-ztags checks that the graph import takes every planned event before the first signature', () => {
+  const route = '/api/normalize/migrate-primary-property-ztags';
+  for (const [label, patch, re] of [
+    ['a tag with no value', [{ uuid: '$U.wordPP', type: 'name', value: null }], /must be a string \(tag "name"\)/],
+    ['a tag with a number', [{ uuid: '$U.wordPP', type: 'json', value: 3 }], /must be a string \(tag "json"\)/],
+    ['no d tag', [{ uuid: '$U.wordPP', type: 'd', drop: true }], /requires a d tag/],
+  ]) {
+    const out = runCase({ route, safetyOn: false, migrateMode: 'ord-and-fw', patch });
+    assertInvalidEvent(out, re, `migrate with ${label} on the last node`);
+    assert(out.res.body.error.includes('primary property for words'), `migrate with ${label}: the error names the node; got ${show(out.res.body.error)}`);
   }
 });
 

@@ -4371,7 +4371,7 @@ async function handleMigratePrimaryPropertyZTags(req, res) {
       return res.json({ success: true, message: 'All primary property nodes already have correct z-tags.', migrated: [] });
     }
 
-    // Read and build every planned event before the first write so any locked target refuses with zero writes.
+    // Read, build and check every planned event before the first write, so a locked target or an event the graph can't take refuses with zero writes.
     const planned = [];
     for (const pp of ppNodes) {
       const tagRows = await runCypher(`
@@ -4401,6 +4401,11 @@ async function handleMigratePrimaryPropertyZTags(req, res) {
       for (const item of planned) {
         if (firmwareLock.refuseLockedWrite(res, item.pp.uuid, { kind: item.kind, tags: item.tags }, { req, pubkey: taPub, name: item.pp.name })) return;
       }
+    }
+
+    for (const { pp, kind, tags } of planned) {
+      const invalid = firmwareLock.unsignedEventError({ kind, tags, content: '' });
+      if (invalid) return res.status(400).json({ success: false, code: 'invalid-event', error: `"${pp.name || pp.uuid}" (${pp.uuid}): ${invalid}. Nothing changed.` });
     }
 
     const migrated = [];
@@ -4720,6 +4725,9 @@ async function handleAddToSet(req, res) {
   }
 }
 
+/** A relationship type Cypher takes as it is written. */
+const RELATIONSHIP_TYPE_NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
+
 // ══════════════════════════════════════════════════════════════
 // POST /api/normalize/fork-node
 //   Body: { name, editTags?, addTags?, removeTags? }
@@ -4797,75 +4805,62 @@ async function handleForkNode(req, res) {
 
     const forkKind = node.kind || 39999;
     const taPub = nt().getPublicKey(getPrivkey());
-    const finalDTag = (newTags.find((t) => t[0] === 'd') || [])[1] || newDTag;
-    const plannedForkUuid = `${forkKind}:${taPub}:${finalDTag}`;
+    const finalDTag = (newTags.find((t) => t[0] === 'd') || [])[1];
+    const forkedUuid = `${forkKind}:${taPub}:${finalDTag}`;
+    const links = swappable.map((r) => ({
+      relType: r.relType,
+      from: r.nodeFrom === node.uuid ? forkedUuid : r.nodeFrom,
+      to: r.nodeTo === node.uuid ? forkedUuid : r.nodeTo,
+    }));
 
     if (!firmwareLock.isInstallRequest(req)) {
       if (firmwareLock.refuseLockedNode(res, node.uuid, { req, name: node.name, conceptCode: 'firmware-concept' })) return;
-      if (firmwareLock.refuseLockedWrite(res, plannedForkUuid, { kind: forkKind, tags: newTags }, { req, pubkey: taPub, name: node.name, conceptCode: 'firmware-concept' })) return;
-      for (const r of swappable) {
-        const newFrom = r.nodeFrom === node.uuid ? plannedForkUuid : r.nodeFrom;
-        const newTo = r.nodeTo === node.uuid ? plannedForkUuid : r.nodeTo;
-        if (firmwareLock.refuseLockedLink(res, newFrom, newTo, r.relType, { req })) return;
+      if (firmwareLock.refuseLockedWrite(res, forkedUuid, { kind: forkKind, tags: newTags }, { req, pubkey: taPub, name: node.name, conceptCode: 'firmware-concept' })) return;
+      for (const l of links) {
+        if (firmwareLock.refuseLockedLink(res, l.from, l.to, l.relType, { req })) return;
       }
-      if (firmwareLock.refuseLockedLink(res, node.uuid, plannedForkUuid, 'PROVIDED_THE_TEMPLATE_FOR', { req })) return;
+      if (firmwareLock.refuseLockedLink(res, node.uuid, forkedUuid, 'PROVIDED_THE_TEMPLATE_FOR', { req })) return;
     }
+    if (await firmwareLock.refuseRecordReference(res, newTags, { req })) return;
 
-    // Create forked event
-    const forkedEvent = signAndFinalize({ kind: forkKind, tags: newTags, content: '' });
-    const forkedUuid = `${forkedEvent.kind}:${forkedEvent.pubkey}:${finalDTag}`;
-    await publishToStrfry(forkedEvent);
-    await importEventDirect(forkedEvent, forkedUuid);
-
-    const swapped = [];
-
-    for (const r of swappable) {
-      const newFrom = r.nodeFrom === node.uuid ? forkedUuid : r.nodeFrom;
-      const newTo = r.nodeTo === node.uuid ? forkedUuid : r.nodeTo;
-
-      const relEvent = signAndFinalize({
-        kind: 39999, content: '',
-        tags: [
-          ['d', randomDTag()],
-          ['name', `${newFrom} ${r.relType} ${newTo}`],
-          ['z', firmware.conceptUuid('relationship')],
-          ['nodeFrom', newFrom], ['nodeTo', newTo],
-          ['relationshipType', r.relType],
-        ],
-      });
-      await publishToStrfry(relEvent);
-      await importEventDirect(relEvent, `39999:${relEvent.pubkey}:${relEvent.tags.find(t=>t[0]==='d')[1]}`);
-      await writeCypher(`
-        MATCH (a:NostrEvent|TapestryNode {uuid: $from}), (b:NostrEvent|TapestryNode {uuid: $to})
-        MERGE (a)-[:${r.relType}]->(b)
-      `, { from: newFrom, to: newTo });
-      swapped.push({ relType: r.relType, from: newFrom, to: newTo });
-    }
-
-    // Create PROVIDED_THE_TEMPLATE_FOR
-    const provEvent = signAndFinalize({
+    // Every event is planned and checked before the first is signed, so one the graph can't take stops the fork before any of it is written.
+    links.push({ relType: 'PROVIDED_THE_TEMPLATE_FOR', from: node.uuid, to: forkedUuid, name: `${node.name} PROVIDED_THE_TEMPLATE_FOR fork` });
+    const forkTemplate = { kind: forkKind, tags: newTags, content: '' };
+    const linkTemplates = links.map((l) => ({
       kind: 39999, content: '',
       tags: [
         ['d', randomDTag()],
-        ['name', `${node.name} PROVIDED_THE_TEMPLATE_FOR fork`],
+        ['name', l.name || `${l.from} ${l.relType} ${l.to}`],
         ['z', firmware.conceptUuid('relationship')],
-        ['nodeFrom', node.uuid], ['nodeTo', forkedUuid],
-        ['relationshipType', 'PROVIDED_THE_TEMPLATE_FOR'],
+        ['nodeFrom', l.from], ['nodeTo', l.to],
+        ['relationshipType', l.relType],
       ],
-    });
-    await publishToStrfry(provEvent);
-    await importEventDirect(provEvent, `39999:${provEvent.pubkey}:${provEvent.tags.find(t=>t[0]==='d')[1]}`);
-    await writeCypher(`
-      MATCH (a:NostrEvent|TapestryNode {uuid: $from}), (b:NostrEvent|TapestryNode {uuid: $to})
-      MERGE (a)-[:PROVIDED_THE_TEMPLATE_FOR]->(b)
-    `, { from: node.uuid, to: forkedUuid });
+    }));
+    const badType = links.find((l) => !RELATIONSHIP_TYPE_NAME.test(typeof l.relType === 'string' ? l.relType : ''));
+    const invalid = (badType && `A relationship record of "${node.name}" has no usable relationship type`)
+      || [forkTemplate, ...linkTemplates].map(firmwareLock.unsignedEventError).find(Boolean);
+    if (invalid) return res.status(400).json({ success: false, code: 'invalid-event', error: `${invalid}. Nothing changed.` });
+
+    const forkedEvent = signAndFinalize(forkTemplate);
+    await publishToStrfry(forkedEvent);
+    await importEventDirect(forkedEvent, forkedUuid);
+
+    for (const [i, l] of links.entries()) {
+      const relEvent = signAndFinalize(linkTemplates[i]);
+      await publishToStrfry(relEvent);
+      await importEventDirect(relEvent, firmwareLock.eventLandingAddress(relEvent, relEvent.pubkey));
+      await writeCypher(`
+        MATCH (a:NostrEvent|TapestryNode {uuid: $from}), (b:NostrEvent|TapestryNode {uuid: $to})
+        MERGE (a)-[:${l.relType}]->(b)
+      `, { from: l.from, to: l.to });
+    }
 
     return res.json({
       success: true,
       message: `Forked "${node.name}" → ${forkedUuid}`,
       original: { name: node.name, uuid: node.uuid },
       fork: { uuid: forkedUuid },
-      swappedRelationships: swapped.length,
+      swappedRelationships: swappable.length,
     });
   } catch (error) {
     console.error('normalize/fork-node error:', error);

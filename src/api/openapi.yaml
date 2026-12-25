@@ -1144,7 +1144,7 @@ paths:
         '403':
           description: Signed in, but not the owner
         '409':
-          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-record, or firmware-unlisted)
+          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-membership, firmware-link, firmware-record, or firmware-unlisted)
         '200':
           description: Skeleton result
           content:
@@ -1372,7 +1372,7 @@ paths:
         '403':
           description: Signed in, but not the owner
         '409':
-          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-record, or firmware-unlisted)
+          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-membership, firmware-record, or firmware-unlisted)
         '200':
           description: Property created
           content:
@@ -1610,13 +1610,32 @@ paths:
           application/json:
             schema:
               type: object
-              required: [fromUuid, newName]
+              required: [name]
               properties:
-                fromUuid:
+                name:
                   type: string
-                newName:
-                  type: string
+                  description: Name of the node to fork
+                editTags:
+                  type: object
+                  additionalProperties:
+                    type: string
+                  description: Tag name to its new value; a tag the node doesn't have is added
+                addTags:
+                  type: object
+                  additionalProperties:
+                    type: string
+                  description: Tag name to value, each added as a tag of its own
+                removeTags:
+                  type: array
+                  items:
+                    type: string
+                  description: Names of the tags to leave out
       responses:
+        '400':
+          description: >-
+            `name` is missing. With `code` `invalid-event`, the fork would have no d tag or a tag value that isn't text,
+            or one of the node's relationship records has a type or an end that can't be used; nothing was signed,
+            published or written
         '401':
           description: Not signed in
         '403':
@@ -1632,8 +1651,22 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  newUuid:
+                  message:
                     type: string
+                  original:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      uuid:
+                        type: string
+                  fork:
+                    type: object
+                    properties:
+                      uuid:
+                        type: string
+                  swappedRelationships:
+                    type: integer
 
   /api/normalize/set-json-tag:
     post:
@@ -1841,6 +1874,10 @@ paths:
                 concept:
                   type: string
       responses:
+        '400':
+          description: >-
+            With `code` `invalid-event`, a node to migrate has no d tag or a tag value that isn't text; nothing was
+            signed, published or written, for any node
         '401':
           description: Not signed in
         '403':
