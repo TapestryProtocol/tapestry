@@ -110,21 +110,21 @@ const U = {
   ordElem2: '39999:' + TA_PUB + ':ord-sample-elem-2',
   ordImplicitElem: '39999:' + TA_PUB + ':ord-implicit-elem',
   ordPropItem: '39999:' + TA_PUB + ':ord-prop-item',
-  // Ordinary concept "trap" whose property-tree-graph is a firmware node
-  trapHeader: '39998:' + TA_PUB + ':trap',
-  trapSup: '39999:' + TA_PUB + ':trap-superset',
-  trapSchema: '39999:' + TA_PUB + ':trap-schema',
-  trapPP: '39999:' + TA_PUB + ':trap-primary-property',
-  trapCore: '39999:' + TA_PUB + ':trap-core-nodes-graph',
-  trapCG: '39999:' + TA_PUB + ':trap-concept-graph',
+  // Ordinary concept "sharedtree" whose property-tree-graph is a firmware node
+  sharedTreeHeader: '39998:' + TA_PUB + ':sharedtree',
+  sharedTreeSup: '39999:' + TA_PUB + ':sharedtree-superset',
+  sharedTreeSchema: '39999:' + TA_PUB + ':sharedtree-schema',
+  sharedTreePP: '39999:' + TA_PUB + ':sharedtree-primary-property',
+  sharedTreeCore: '39999:' + TA_PUB + ':sharedtree-core-nodes-graph',
+  sharedTreeCG: '39999:' + TA_PUB + ':sharedtree-concept-graph',
   // Skeleton test headers
   skelHeader: '39998:' + TA_PUB + ':skel',
   skelPTGLocked: '39999:' + TA_PUB + ':skel-property-tree-graph',
   skelFreshHeader: '39998:' + TA_PUB + ':skelfresh',
   fwSkelHeader: '39998:' + TA_PUB + ':fwskel',
-  // Ordinary concept "trapcg" whose concept-graph is firmware wordCG
-  trapCgHeader: '39998:' + TA_PUB + ':trapcg',
-  trapCgSup: '39999:' + TA_PUB + ':trapcg-superset',
+  // Ordinary concept "sharedcg" whose concept-graph is firmware wordCG
+  sharedCgHeader: '39998:' + TA_PUB + ':sharedcg',
+  sharedCgSup: '39999:' + TA_PUB + ':sharedcg-superset',
   // Two-set mutual loop under noteSup
   loopA: '39999:' + TA_PUB + ':loop-a',
   loopB: '39999:' + TA_PUB + ':loop-b',
@@ -322,31 +322,31 @@ function buildState(spec) {
   addRel('HAS_ELEMENT', nOrdSet, nOrdElem);
   addRel('ENUMERATES', nNoteSup, nNoteSch, { sourcePath: 'word.slug', destinationPath: 'note.tagChoice' });
 
-  // Ordinary concept "trap" whose property-tree-graph points to firmware nWordPTG
-  const nTrap = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: U.trapHeader, id: '31'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'trap', slug: 'trap', created_at: 1700000040 }, [['d', 'trap'], ['names', 'trap', 'traps'], ['slug', 'trap']]);
-  const nTrapSup = addNode(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], { uuid: U.trapSup, id: '32'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'traps', created_at: 1700000041 }, [['d', 'trap-superset'], ['name', 'traps']]);
-  const nTrapSch = addNode(['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'], { uuid: U.trapSchema, id: '33'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'trap schema', created_at: 1700000042 }, [['d', 'trap-schema'], ['name', 'trap schema'], ['json', makeSchemaJson('trap')]]);
-  const nTrapPP = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], { uuid: U.trapPP, id: '34'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'trap primary property', created_at: 1700000043 }, [['d', 'trap-primary-property'], ['name', 'trap primary property'], ['json', JSON.stringify({ property: { key: 'trap', type: 'object', properties: {} } })]]);
-  const nTrapCore = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: U.trapCore, id: '35'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'trap core graph', created_at: 1700000044 }, [['d', 'trap-core-nodes-graph'], ['name', 'trap core graph']]);
-  const nTrapCG = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: U.trapCG, id: '36'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'trap concept graph', created_at: 1700000045 }, [['d', 'trap-concept-graph'], ['name', 'trap concept graph']]);
-  addRel('IS_THE_CONCEPT_FOR', nTrap, nTrapSup);
-  addRel('IS_THE_JSON_SCHEMA_FOR', nTrapSch, nTrap);
-  addRel('IS_THE_PRIMARY_PROPERTY_FOR', nTrapPP, nTrap);
-  addRel('IS_A_PROPERTY_OF', nTrapPP, nTrapSch);
-  addRel('IS_THE_CORE_GRAPH_FOR', nTrapCore, nTrap);
-  addRel('IS_THE_CONCEPT_GRAPH_FOR', nTrapCG, nTrap);
-  addRel('IS_THE_PROPERTY_TREE_GRAPH_FOR', nWordPTG, nTrap);
+  // Ordinary concept "sharedtree" whose property-tree-graph points to firmware nWordPTG
+  const nSharedTree = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: U.sharedTreeHeader, id: '31'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'sharedtree', slug: 'sharedtree', created_at: 1700000040 }, [['d', 'sharedtree'], ['names', 'sharedtree', 'sharedtrees'], ['slug', 'sharedtree']]);
+  const nSharedTreeSup = addNode(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], { uuid: U.sharedTreeSup, id: '32'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'sharedtrees', created_at: 1700000041 }, [['d', 'sharedtree-superset'], ['name', 'sharedtrees']]);
+  const nSharedTreeSch = addNode(['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'], { uuid: U.sharedTreeSchema, id: '33'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'sharedtree schema', created_at: 1700000042 }, [['d', 'sharedtree-schema'], ['name', 'sharedtree schema'], ['json', makeSchemaJson('sharedtree')]]);
+  const nSharedTreePP = addNode(['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], { uuid: U.sharedTreePP, id: '34'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'sharedtree primary property', created_at: 1700000043 }, [['d', 'sharedtree-primary-property'], ['name', 'sharedtree primary property'], ['json', JSON.stringify({ property: { key: 'sharedtree', type: 'object', properties: {} } })]]);
+  const nSharedTreeCore = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: U.sharedTreeCore, id: '35'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'sharedtree core graph', created_at: 1700000044 }, [['d', 'sharedtree-core-nodes-graph'], ['name', 'sharedtree core graph']]);
+  const nSharedTreeCG = addNode(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: U.sharedTreeCG, id: '36'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'sharedtree concept graph', created_at: 1700000045 }, [['d', 'sharedtree-concept-graph'], ['name', 'sharedtree concept graph']]);
+  addRel('IS_THE_CONCEPT_FOR', nSharedTree, nSharedTreeSup);
+  addRel('IS_THE_JSON_SCHEMA_FOR', nSharedTreeSch, nSharedTree);
+  addRel('IS_THE_PRIMARY_PROPERTY_FOR', nSharedTreePP, nSharedTree);
+  addRel('IS_A_PROPERTY_OF', nSharedTreePP, nSharedTreeSch);
+  addRel('IS_THE_CORE_GRAPH_FOR', nSharedTreeCore, nSharedTree);
+  addRel('IS_THE_CONCEPT_GRAPH_FOR', nSharedTreeCG, nSharedTree);
+  addRel('IS_THE_PROPERTY_TREE_GRAPH_FOR', nWordPTG, nSharedTree);
 
   // Skeleton test headers
   addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: U.skelHeader, id: '41'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'skel', slug: 'skel', created_at: 1700000050 }, [['d', 'skel'], ['names', 'skel', 'skels'], ['slug', 'skel']]);
   addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: U.skelFreshHeader, id: '42'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'skelfresh', slug: 'skelfresh', created_at: 1700000051 }, [['d', 'skelfresh'], ['names', 'skelfresh', 'skelfreshs'], ['slug', 'skelfresh']]);
   addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: U.fwSkelHeader, id: '43'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'fwskel', slug: 'fwskel', created_at: 1700000052 }, [['d', 'fwskel'], ['names', 'fwskel', 'fwskels'], ['slug', 'fwskel']]);
 
-  // trapcg: ordinary concept whose concept-graph is firmware nWordCG
-  const nTrapCg = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: U.trapCgHeader, id: '51'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'trapcg', slug: 'trapcg', created_at: 1700000060 }, [['d', 'trapcg'], ['names', 'trapcg', 'trapcgs'], ['slug', 'trapcg']]);
-  const nTrapCgSup = addNode(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], { uuid: U.trapCgSup, id: '52'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'trapcgs', created_at: 1700000061 }, [['d', 'trapcg-superset'], ['name', 'trapcgs']]);
-  addRel('IS_THE_CONCEPT_FOR', nTrapCg, nTrapCgSup);
-  addRel('IS_THE_CONCEPT_GRAPH_FOR', nWordCG, nTrapCg);
+  // sharedcg: ordinary concept whose concept-graph is firmware nWordCG
+  const nSharedCg = addNode(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: U.sharedCgHeader, id: '51'.repeat(32), kind: 39998, pubkey: TA_PUB, name: 'sharedcg', slug: 'sharedcg', created_at: 1700000060 }, [['d', 'sharedcg'], ['names', 'sharedcg', 'sharedcgs'], ['slug', 'sharedcg']]);
+  const nSharedCgSup = addNode(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], { uuid: U.sharedCgSup, id: '52'.repeat(32), kind: 39999, pubkey: TA_PUB, name: 'sharedcgs', created_at: 1700000061 }, [['d', 'sharedcg-superset'], ['name', 'sharedcgs']]);
+  addRel('IS_THE_CONCEPT_FOR', nSharedCg, nSharedCgSup);
+  addRel('IS_THE_CONCEPT_GRAPH_FOR', nWordCG, nSharedCg);
 
   const lmdb = new Map();
   lmdb.set(byUuid.get(U.fwElem).key, { updatedAt: 1700000000, data: { word: { slug: 'fw-elem-val' } } });
@@ -666,15 +666,15 @@ const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
 
 test('MN1: normalize/json and normalize/skeleton check every role individually and match signing d-tag order', () => {
-  // normalize/json: firmware concept 'word' -> 409 on, 200 off; ordinary 'note' -> 200 on; trap -> 409
+  // normalize/json: firmware concept 'word' -> 409 on, 200 off; ordinary 'note' -> 200 on; sharedtree -> 409
   const jFwOn = runChild({ route: '/api/normalize/json', body: { concept: 'word' } }, { safetyOn: true });
   assert(jFwOn.res.status === 409 && jFwOn.publishedDelta === 0 && jFwOn.writesDelta === 0, `json firmware on: 409 & zero writes; got ${JSON.stringify(jFwOn)}`);
   const jFwOff = runChild({ route: '/api/normalize/json', body: { concept: 'word' } }, { safetyOn: false });
   assert(jFwOff.res.status === 200 && jFwOff.res.body.success === true, `json firmware off: 200; got ${JSON.stringify(jFwOff.res)}`);
   const jOrdOn = runChild({ route: '/api/normalize/json', body: { concept: 'note' } }, { safetyOn: true });
   assert(jOrdOn.res.status === 200 && jOrdOn.res.body.success === true, `json ordinary on: 200; got ${JSON.stringify(jOrdOn.res)}`);
-  const jTrap = runChild({ route: '/api/normalize/json', body: { concept: 'trap' } }, { safetyOn: true });
-  assert(jTrap.res.status === 409 && jTrap.publishedDelta === 0 && jTrap.writesDelta === 0, `json last-node-locked: 409 & zero writes; got ${JSON.stringify(jTrap)}`);
+  const jSharedTree = runChild({ route: '/api/normalize/json', body: { concept: 'sharedtree' } }, { safetyOn: true });
+  assert(jSharedTree.res.status === 409 && jSharedTree.publishedDelta === 0 && jSharedTree.writesDelta === 0, `json last-node-locked: 409 & zero writes; got ${JSON.stringify(jSharedTree)}`);
 
   // Lock EACH of the 7 json roles on ordinary 'note' individually -> 409 & 0 writes!
   for (const roleKey of ['noteHeader', 'noteSup', 'noteSchema', 'notePP', 'noteCore', 'noteCG', 'notePTG']) {
@@ -712,8 +712,8 @@ test('MN2: generate-property-tree and create-property cover planned props, orpha
   assert(gFwOff.res.status === 200 && gFwOff.res.body.success === true, `gen-prop-tree firmware off: 200; got ${JSON.stringify(gFwOff.res)}`);
   const gOrdOn = runChild({ route: '/api/normalize/generate-property-tree', body: { concept: 'note' } }, { safetyOn: true });
   assert(gOrdOn.res.status === 200 && gOrdOn.res.body.success === true, `gen-prop-tree ordinary on: 200; got ${JSON.stringify(gOrdOn.res)}`);
-  const gTrap = runChild({ route: '/api/normalize/generate-property-tree', body: { concept: 'trap' } }, { safetyOn: true });
-  assert(gTrap.res.status === 409 && gTrap.publishedDelta === 0 && gTrap.writesDelta === 0, `gen-prop-tree last-node-locked: 409; got ${JSON.stringify(gTrap)}`);
+  const gSharedTree = runChild({ route: '/api/normalize/generate-property-tree', body: { concept: 'sharedtree' } }, { safetyOn: true });
+  assert(gSharedTree.res.status === 409 && gSharedTree.publishedDelta === 0 && gSharedTree.writesDelta === 0, `gen-prop-tree last-node-locked: 409; got ${JSON.stringify(gSharedTree)}`);
   // Locked planned property alone
   const gPlan = runChild({ route: '/api/normalize/generate-property-tree', body: { concept: 'note' }, extraFwNodes: ['$U.noteTitleProp'] }, { safetyOn: true });
   assert(gPlan.res.status === 409 && gPlan.publishedDelta === 0 && gPlan.writesDelta === 0, `gen-prop-tree locked planned prop: 409; got ${JSON.stringify(gPlan)}`);
@@ -740,8 +740,8 @@ test('MN2: generate-property-tree and create-property cover planned props, orpha
   assert(pFwOff.res.status === 200 && pFwOff.res.body.success === true, `create-property firmware off: 200; got ${JSON.stringify(pFwOff.res)}`);
   const pOrdOn = runChild({ route: '/api/normalize/create-property', body: { concept: 'note', name: 'extraProp', type: 'string' } }, { safetyOn: true });
   assert(pOrdOn.res.status === 200 && pOrdOn.res.body.success === true, `create-property ordinary on: 200; got ${JSON.stringify(pOrdOn.res)}`);
-  const pTrap = runChild({ route: '/api/normalize/create-property', body: { concept: 'trap', name: 'extraProp', type: 'string' } }, { safetyOn: true });
-  assert(pTrap.res.status === 409 && pTrap.publishedDelta === 0 && pTrap.writesDelta === 0, `create-property last-node-locked: 409; got ${JSON.stringify(pTrap)}`);
+  const pSharedTree = runChild({ route: '/api/normalize/create-property', body: { concept: 'sharedtree', name: 'extraProp', type: 'string' } }, { safetyOn: true });
+  assert(pSharedTree.res.status === 409 && pSharedTree.publishedDelta === 0 && pSharedTree.writesDelta === 0, `create-property last-node-locked: 409; got ${JSON.stringify(pSharedTree)}`);
   // Locked new property address alone
   const pNew = runChild({ route: '/api/normalize/create-property', body: { concept: 'note', name: 'extraProp', type: 'string' }, extraFwNodes: ['$U.noteNewProp'] }, { safetyOn: true });
   assert(pNew.res.status === 409 && pNew.publishedDelta === 0 && pNew.writesDelta === 0, `create-property locked new addr: 409; got ${JSON.stringify(pNew)}`);
@@ -765,8 +765,8 @@ test('MN2: generate-property-tree and create-property cover planned props, orpha
 test('MN3: add-node-as-element pre-checks concept graph and ordered d-tags, opens for install mark, and always refuses record', () => {
   const aFwOn = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.wordHeader', nodeUuid: '$U.ordElem2' } }, { safetyOn: true });
   assert(aFwOn.res.status === 409 && aFwOn.publishedDelta === 0 && aFwOn.writesDelta === 0, `add-node-as-element firmware on: 409; got ${JSON.stringify(aFwOn)}`);
-  const aTrap = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.trapCgHeader', nodeUuid: '$U.ordElem2' } }, { safetyOn: true });
-  assert(aTrap.res.status === 409 && aTrap.publishedDelta === 0 && aTrap.writesDelta === 0, `add-node-as-element last-node-locked: 409; got ${JSON.stringify(aTrap)}`);
+  const aSharedCg = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.sharedCgHeader', nodeUuid: '$U.ordElem2' } }, { safetyOn: true });
+  assert(aSharedCg.res.status === 409 && aSharedCg.publishedDelta === 0 && aSharedCg.writesDelta === 0, `add-node-as-element last-node-locked: 409; got ${JSON.stringify(aSharedCg)}`);
   const aFwOff = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.wordHeader', nodeUuid: '$U.ordElem2' } }, { safetyOn: false });
   assert(aFwOff.res.status === 200 && aFwOff.res.body.success === true, `add-node-as-element firmware off: 200; got ${JSON.stringify(aFwOff.res)}`);
   const aInstall = runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.wordHeader', nodeUuid: '$U.ordElem2' }, asInstall: true }, { safetyOn: true });
