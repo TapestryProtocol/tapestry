@@ -55,7 +55,7 @@ module.exports = {
   description: [
     'The body is a tapestry file, format tapestry-graph-file version 1 (docs/TAPESTRY_GRAPH_FILE.md), sent as application/octet-stream. Its nodes and relationships are made here, all or nothing, in one transaction: the assistant-pubkey placeholder in the file becomes this instance\'s assistant pubkey, each element\'s, set\'s and property\'s address is recomputed over its parent\'s address here (dParent), and each tapestry: link the file wrote as a key placeholder for one of its addresses names the new node\'s key. A left-out link with at least one end among the file\'s own nodes is restored where this instance holds its other end; one with neither end among the file\'s own nodes is never made and is reported link-not-restored.',
     'A newer version of a tapestry already here updates it when its root names a tapestry here (a root that isn\'t here yet, or is only a bare placeholder, is new and allowed; a root naming any other existing node is refused not-a-tapestry). Each of this instance\'s own nodes owned by that tapestry keeps its key and takes the file\'s labels, kept properties and tags (and receives created_at when a bare placeholder is filled), and a relationship with at least one end among the file\'s own nodes becomes the file\'s (added, changed, or removed). A node the tapestry here brings that the file no longer holds is kept, and reported no-longer-in-file.',
-    'Seeded firmware nodes are never a file\'s own (unchanged listings pass for live nodes; creating or filling a missing or bare-placeholder node at a seeded firmware address in state listed, or changing any firmware node or link between two firmware nodes, is refused as part of the installed firmware), and a file holding the installed-firmware record address is refused (firmware-record). A node already held by another tapestry on this instance never changes owner through a file: any tapestry in the file or already here gaining a direct hold on it (whether listed in graph.nodes, reached through a plain graph in graph.imports, or wired into its concept structure), or changing which tapestry holds it, is refused outright (changed or unchanged), while importing a base tapestry in graph.imports and carrying its nodes unchanged passes cleanly. A node that would get two holders at once, or go to a layer whose base arrives in the same file, is refused too, saying what to import first or name in graph.imports. A layer\'s own set under its base\'s concept, or its concept below the base\'s, is taken: those nodes become the base\'s, so a later version of the layer can\'t change them, and `handedOver` names each (dry run and real run). It also names each node of an arriving base that another tapestry already holds here. A file holding two concept headers by the same author with the same concept key is refused (bad-record); two by different authors are accepted. A hand-made concept belonging to no tapestry that a tapestry comes to hold unchanged, whole or in part, is named in `takenOverConcepts` (dry run and real run), and `tapestries` (`added` and `updated`) names every tapestry the file adds or updates. Another author\'s node already here is reused untouched (already-here-reused). The imported nodes have no letter: nothing is signed or sent to any relay. With dryRun, it answers what it would do and changes nothing.',
+    'Seeded firmware nodes are never a file\'s own (unchanged listings pass for live nodes; creating or filling a missing or bare-placeholder node at a seeded firmware address in state listed, or changing any firmware node or link between two firmware nodes, is refused as part of the installed firmware), and a file holding the installed-firmware record address is refused (firmware-record). A node already held by another tapestry on this instance never changes owner through a file: any tapestry in the file or already here gaining a direct hold on it (whether listed in graph.nodes, reached through a plain graph in graph.imports, or wired into its concept structure), or changing which tapestry holds it, is refused outright (changed or unchanged), while importing a base tapestry in graph.imports and carrying its nodes unchanged passes cleanly. A node that would get two holders at once, or go to a layer whose base arrives in the same file, is refused too, saying what to import first or name in graph.imports. A layer\'s own set under its base\'s concept, or its concept below the base\'s, is taken: those nodes become the base\'s, so a later version of the layer can\'t change them, and `handedOver` names each (dry run and real run). It also names each node of an arriving base that another tapestry already holds here. An element or a set the file adds under firmware\'s concept, or under one of a base already here, without its tapestry listing it in graph.nodes is taken and named in `notListed`: the tapestry can\'t change it later. When it belongs to no tapestry, import a version that lists it and leaves it unchanged, then the version that changes it. A file holding two concept headers by the same author with the same concept key is refused (bad-record); two by different authors are accepted. A hand-made concept belonging to no tapestry that a tapestry comes to hold unchanged, whole or in part, is named in `takenOverConcepts` (dry run and real run), and `tapestries` (`added` and `updated`) names every tapestry the file adds or updates. Another author\'s node already here is reused untouched (already-here-reused). The imported nodes have no letter: nothing is signed or sent to any relay. With dryRun, it answers what it would do and changes nothing.',
     'From a shell inside the instance: `tapestry import file --dryRun < tapestry.json` previews, and `tapestry import file < tapestry.json` imports.',
   ].join('\n\n'),
   inputs: {
@@ -64,7 +64,7 @@ module.exports = {
   },
   body: { file: { contentTypes: ['application/octet-stream'], maxBytes: MAX_BYTES } },
   result: {
-    description: 'What was imported, or would be: { dryRun, root: { address, key, name }, tapestries: { added, updated }, takenOverConcepts, handedOver, counts: { nodes, changed, unchanged, relationships, relationshipsRemoved, relationshipsChanged, nodesByLabel, relationshipsByType, linksRestored, reused }, changed, reports, change, landed, cacheOutOfDate, cacheRebuilt, cacheNotRebuilt }; tapestries.added and tapestries.updated name in plain words every tapestry the file adds or updates (unchanged carried bases are neither); takenOverConcepts names each hand-made concept belonging to no tapestry that a tapestry comes to hold through the file, with `parts` when it comes to hold only some of its nodes; handedOver names each node a tapestry of the file holds that belongs to another tapestry from this import on, from and to, and only the other\'s file can change it later (named when it comes to be so, and on every import while the other is neither in the file nor imported by the file\'s tapestry); counts.nodes and relationships are what is made, nodesByLabel and relationshipsByType count those; a dry run has no change, landed, cacheOutOfDate, cacheRebuilt or cacheNotRebuilt; each item of `changed` is one node here that the file changes, with its address, key, name and what. After the commit the import rebuilds the stored Tapestry JSON of each node made, changed, or at either end of a relationship added, removed or restored (ADR firmware-from-file/0003): cacheRebuilt lists each node rebuilt from the graph, by key and name; cacheNotRebuilt each it could not bring in line, by key, name, outcome and why, outcome being kept (the stored entry may hold what the graph does not, so it was left exactly as it was) or failed (the rebuild failed; the old entry stays); cacheOutOfDate counts cacheNotRebuilt',
+    description: 'What was imported, or would be: { dryRun, root: { address, key, name }, tapestries: { added, updated }, takenOverConcepts, handedOver, notListed, counts: { nodes, changed, unchanged, relationships, relationshipsRemoved, relationshipsChanged, nodesByLabel, relationshipsByType, linksRestored, reused }, changed, reports, change, landed, cacheOutOfDate, cacheRebuilt, cacheNotRebuilt }; tapestries.added and tapestries.updated name in plain words every tapestry the file adds or updates (unchanged carried bases are neither); takenOverConcepts names each hand-made concept belonging to no tapestry that a tapestry comes to hold through the file, with `parts` when it comes to hold only some of its nodes; handedOver names each node a tapestry of the file holds that belongs to another tapestry from this import on, from and to, and only the other\'s file can change it later (named when it comes to be so, and on every import while the other is neither in the file nor imported by the file\'s tapestry); notListed names each node of the file that its tapestry doesn\'t list in graph.nodes and so can\'t change later: one that belongs to no tapestry after the import (holder null; named on every import while it is so) or one made here under a concept of a tapestry already here (holder), with what to do in words; counts.nodes and relationships are what is made, nodesByLabel and relationshipsByType count those; a dry run has no change, landed, cacheOutOfDate, cacheRebuilt or cacheNotRebuilt; each item of `changed` is one node here that the file changes, with its address, key, name and what. After the commit the import rebuilds the stored Tapestry JSON of each node made, changed, or at either end of a relationship added, removed or restored (ADR firmware-from-file/0003): cacheRebuilt lists each node rebuilt from the graph, by key and name; cacheNotRebuilt each it could not bring in line, by key, name, outcome and why, outcome being kept (the stored entry may hold what the graph does not, so it was left exactly as it was) or failed (the rebuild failed; the old entry stays); cacheOutOfDate counts cacheNotRebuilt',
     schema: {
       type: 'object',
       properties: {
@@ -102,6 +102,19 @@ module.exports = {
               name: { type: ['string', 'null'] },
               from: { type: 'object', properties: { address: { type: 'string' }, name: { type: ['string', 'null'] } } },
               to: { type: 'object', properties: { address: { type: 'string' }, name: { type: ['string', 'null'] } } },
+              words: { type: 'string' },
+            },
+          },
+        },
+        notListed: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              address: { type: 'string' },
+              key: { type: ['string', 'null'] },
+              name: { type: ['string', 'null'] },
+              holder: { type: ['object', 'null'], properties: { address: { type: 'string' }, name: { type: ['string', 'null'] } } },
               words: { type: 'string' },
             },
           },
@@ -174,8 +187,8 @@ module.exports = {
     const dropped = await droppedOf(readG, final, existing, checked.selfScopeResult);
     let p = F.plan(final, { ta, fileAddressOf, dropped, fileOwnNodes: checked.fileOwnNodes, ...stateHere });
     let tapestries = tapestrySummaryOf(final, existing, keyOf, checked, p);
-    let { takenOverConcepts, handedOver } = checked;
-    if (inputs.dryRun === true) return F.answerOf(final, p, { dryRun: true, keyOf, tapestries, takenOverConcepts, handedOver });
+    let { takenOverConcepts, handedOver, notListed } = checked;
+    if (inputs.dryRun === true) return F.answerOf(final, p, { dryRun: true, keyOf, tapestries, takenOverConcepts, handedOver, notListed });
 
     // 8. One transaction.
     const at = new Date().toISOString();
@@ -197,7 +210,7 @@ module.exports = {
       const txDropped = await droppedOf(readT, final, now, txCheck.selfScopeResult);
       p = F.plan(final, { ta, fileAddressOf, dropped: txDropped, fileOwnNodes: txCheck.fileOwnNodes, ...txLook });
       tapestries = tapestrySummaryOf(final, now, keyOf, txCheck, p);
-      ({ takenOverConcepts, handedOver } = txCheck);
+      ({ takenOverConcepts, handedOver, notListed } = txCheck);
       await removeRels(tx, p.relsRemoved);
       const changedKeys = await updateNodes(tx, F.updateGroups(p.toChange, keyOf, createdAt));
       const keys = await writeNodes(tx, F.nodeGroups(p.toCreate, keyOf, createdAt));
@@ -224,7 +237,7 @@ module.exports = {
     const list = F.rebuildList(p, keyOf, { made, changed });
     const { rebuilt, notRebuilt } = await require('../graph/_refresh').refreshCopies(list);
     const landed = await landedOf(readG, made, p.reused.map((x) => x.key));
-    return F.answerOf(final, p, { dryRun: false, keyOf, tapestries, takenOverConcepts, handedOver, change, landed, cacheOutOfDate: notRebuilt.length, cacheRebuilt: rebuilt, cacheNotRebuilt: notRebuilt });
+    return F.answerOf(final, p, { dryRun: false, keyOf, tapestries, takenOverConcepts, handedOver, notListed, change, landed, cacheOutOfDate: notRebuilt.length, cacheRebuilt: rebuilt, cacheNotRebuilt: notRebuilt });
   },
 };
 
@@ -533,7 +546,7 @@ async function existingTapestrySetAddresses(read, ta) {
 /**
  * Full ownership, root, firmware, claim, clash, and takeover analysis (step 7 and again inside step 8's transaction).
  * Returns `{ selfScopeResult, clashes, fileOwnNodes, fileTapestries, scopeByAddr, rootExists, takenOverConcepts,
- * handedOver }`.
+ * handedOver, notListed }`.
  */
 async function checkClashes(read, doc, existing, prePlan, ta) {
   const F = require('./_file');
@@ -669,7 +682,7 @@ async function checkClashes(read, doc, existing, prePlan, ta) {
 
   // 7. Ownership preservation over the virtual post-import graph (standalone rule in _ownership.js).
   const nodeByAddr = new Map(doc.nodes.map((n) => [n.address, n]));
-  const hasSimWork = allTapestries.length > 0 || fileTapestries.length > 1 || (fileTapestries.length > 0 && (hasExistingOwnNode || hasLeftOutExisting));
+  const hasSimWork = allTapestries.length > 0 || fileTapestries.length > 0;
   const sim = hasSimWork
     ? await O.simulateAfterScopes(read, {
       doc, ta, existing, prePlan, restoredLinks, allTapestries, fileTapestries, scopeByAddr, firmwareNodes, firmwareConcepts,
@@ -692,15 +705,19 @@ async function checkClashes(read, doc, existing, prePlan, ta) {
   // 8. What an accepted file moves between holders, for the answer (import/_takeovers.js).
   let takenOverConcepts = [];
   let handedOver = [];
+  let notListed = [];
   if (!clashes.length && sim.afterTapestries.length) {
     const T = require('./_takeovers');
     const conceptKeyAt = (u) => (conceptByAddr.get(u) && conceptByAddr.get(u).oKey)
       || (nodeByAddr.get(u) ? F.conceptKeyOfNode(nodeByAddr.get(u)) : null) || null;
     takenOverConcepts = await T.takenOverConceptsOf(read, { ta, firmwareNodes, before, after, sim, conceptKeyAt });
     handedOver = T.handedOverOf({ ta, firmwareNodes, existing, nodeByAddr, before, after, sim, fileTapestries });
+    notListed = T.notListedOf({
+      doc, ta, firmwareNodes, firmwareKnown: !isUnlisted, existing, after, hereBefore: new Set(allTapestries.map((t) => t.address)), fileTapestries,
+    });
   }
 
-  return { selfScopeResult, clashes, fileOwnNodes, fileTapestries, scopeByAddr, rootExists, takenOverConcepts, handedOver };
+  return { selfScopeResult, clashes, fileOwnNodes, fileTapestries, scopeByAddr, rootExists, takenOverConcepts, handedOver, notListed };
 }
 
 /** Tapestries the file adds or updates (plain words for dry run and real run; unchanged carried bases are neither). */

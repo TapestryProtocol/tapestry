@@ -16,6 +16,10 @@
  *        version that lists it is taken, and the one after changes it
  *   SF4  changing a node of firmware's is refused, in the first version and in the next
  *   SF5  two tapestries under one firmware concept: each is taken with the other here, and so is its next version
+ *   SF6  the answer names each element and each set under a firmware concept that the tapestry doesn't list, over HTTP and
+ *        from the command; the refusal of a later version that changes one says what to import first, and that is taken
+ *   SF7  another tapestry's element that the file carries is named while that tapestry isn't here, and not once it is
+ *   SF8  when the installed-firmware list is missing, no node that was here before is named
  */
 
 const path = require('path');
@@ -80,8 +84,8 @@ async function setup() {
 const heldNow = (state, address) => { const n = I.nodeAt(state, address); assert(n, `the graph holds ${address}`); return { name: n.props.name, props: n.props, tags: I.tagsAt(state, address) }; };
 const inSet = (state, set, element) => I.relsBetween(state, set, 'HAS_ELEMENT', element).length === 1;
 const here = (address) => address.split(P).join(S.TA);
-const calls = (data) => ({ handedOver: data.handedOver, takenOverConcepts: data.takenOverConcepts });
-const NONE = { handedOver: [], takenOverConcepts: [] };
+const calls = (data) => ({ handedOver: data.handedOver, takenOverConcepts: data.takenOverConcepts, notListed: data.notListed });
+const NONE = { handedOver: [], takenOverConcepts: [], notListed: [] };
 
 /** The tapestry's next version: its element and its set renamed, and one more element of its own in the set. */
 function nextVersion(c, doc) {
@@ -154,16 +158,23 @@ test('SF4: a file that changes firmware\'s own node is refused in its first vers
   }
 });
 
-test('SF5: two tapestries with elements under one firmware concept are each taken with the other here, hold only their own, and each one\'s next version is taken', async () => {
-  const c = await setup();
-  const file = path.join(S.tmp('pound-'), 'graph.json');
-  CG.writeState(file, I.copy(c.seeded));
-  const r = O.runOnSeeded({ state: CG.readState(file), label: 'pound', requests: [X.op('spot', 'create-element', { concept: I.nodeAt(c.seeded, DOG.header).props.tapestryKey, name: 'Spot', fields: {} })] });
+let POUND = null;
+/** Another tapestry's file ("Pound"), with an element of its own ("Spot") under firmware's dog. */
+function poundOf(c) {
+  if (POUND) return POUND;
+  const r = O.runOnSeeded({ state: c.seeded, label: 'pound', requests: [X.op('spot', 'create-element', { concept: I.nodeAt(c.seeded, DOG.header).props.tapestryKey, name: 'Spot', fields: {} })] });
   const spot = O.answered(r, 'spot').element;
   const state = r.state();
   const pound = O.addLocalTapestry(state, S.TA, { dTag: 'tapestry-pound', name: 'Pound', nodes: [{ slug: spot.slug, uuid: spot.address, name: spot.name }], imports: [{ slug: 'dog-concept-graph', uuid: DOG.graph }] });
   const { doc: poundDoc } = O.exportFromSeeded(state, pound.key, 'pound-export');
   const spotAt = poundDoc.nodes.find((n) => n.properties.name === 'Spot').address;
+  POUND = { poundDoc, spotAt };
+  return POUND;
+}
+
+test('SF5: two tapestries with elements under one firmware concept are each taken with the other here, hold only their own, and each one\'s next version is taken', async () => {
+  const c = await setup();
+  const { poundDoc, spotAt } = poundOf(c);
   const next = { Kennel: nextVersion(c, c.doc), Pound: O.renameDocNode(poundDoc, spotAt, 'Spot the Second').doc };
   for (const [first, a, second, b] of [['Kennel', c.doc, 'Pound', poundDoc], ['Pound', poundDoc, 'Kennel', c.doc]]) {
     let now = step(c.seeded, `${first} first: ${first}`, a, 200).state;
@@ -173,6 +184,67 @@ test('SF5: two tapestries with elements under one firmware concept are each take
       now = taken.state;
     }
   }
+});
+
+test('SF6: an element and a set under a firmware concept that the tapestry doesn\'t list are named by the import, over HTTP and from the command; the later refusal says what to import first, and that is taken', async () => {
+  const c = await setup();
+  const kennel = `"Kennel" (${here(c.doc.root)})`;
+  const label = (name, address) => `"${name}" (${here(address)})`;
+  const both = [['Kennel Dogs', c.set], ['Rex', c.rex]];
+  const named = both.map(([name, address]) => ({
+    address: here(address), name, holder: null,
+    words: `${label(name, address)} belongs to no tapestry: ${kennel} doesn't list it in graph.nodes, so a later version of this file that changes it will be refused. If it is meant to be that tapestry's own, import a version that lists it and leaves it unchanged, then the version that changes it.`,
+  })).sort((a, b) => (a.address < b.address ? -1 : 1));
+  const plain = (data) => data.notListed.map(({ key, ...n }) => n);
+  const unlisted = I.copy(c.doc);
+  O.setGraphJson(unlisted, unlisted.root, (j) => { j.graph.nodes = j.graph.nodes.filter((n) => n.uuid !== c.rex && n.uuid !== c.set); });
+
+  const first = step(c.seeded, 'named: first version', unlisted, 200);
+  assert(show(plain(first.data)) === show(named), `the answer names the element and the set, and no node of firmware's; got ${show(first.data.notListed)}`);
+  assert(first.data.notListed.every((n) => n.key && n.key === I.nodeAt(first.state, n.address).props.tapestryKey), `each with its key here; got ${show(first.data.notListed)}`);
+  const again = step(first.state, 'named: the same file again', unlisted, 200);
+  assert(show(plain(again.data)) === show(named), `named again while it is so; got ${show(again.data.notListed)}`);
+  const stdinBase64 = I.bytesOf(unlisted).toString('base64');
+  const r = O.runOnSeeded({ state: c.seeded, label: 'named-command', requests: [], cli: [{ id: 'dry', argv: ['import', 'file', '--dryRun'], stdinBase64 }, { id: 'real', argv: ['import', 'file'], stdinBase64 }] });
+  for (const id of ['dry', 'real']) {
+    const out = r.cmd(id);
+    assert(out.code === 0 && show(plain(JSON.parse(out.stdout).data)) === show(named), `the command names the same (${id}); got ${show(out)}`);
+  }
+
+  const renamed = (doc) => O.renameDocNode(O.renameDocNode(doc, c.rex, 'Rex the Second').doc, c.set, 'Kennel Dogs, all of them').doc;
+  for (const [what, doc] of [['changed, still not listed', renamed(unlisted)], ['listed and changed at once', renamed(c.doc)]]) {
+    const { body } = step(first.state, `named: ${what}`, doc, 409);
+    for (const [name, address] of both) {
+      const key = I.nodeAt(first.state, here(address)).props.tapestryKey;
+      const said = `${here(address)} (key ${key}, "${name}", belongs to no tapestry; arriving in ${kennel}; import a version of ${kennel} that lists it in graph.nodes and leaves it and its links as they are here, then the version that changes it: one version that does both is refused)`;
+      assert(body.error.includes(said), `${what}: says what to import first for ${name}; expected ${said}; got ${body.error}`);
+    }
+  }
+  const listed = step(first.state, 'named: listed, unchanged', c.doc, 200);
+  assert(listed.data.notListed.length === 0, `a version that lists both names none; got ${show(listed.data.notListed)}`);
+  step(listed.state, 'named: then changed', renamed(c.doc), 200);
+});
+
+test('SF7: another tapestry\'s element that the file carries is named while that tapestry isn\'t here, and not once it is', async () => {
+  const c = await setup();
+  const { poundDoc, spotAt } = poundOf(c);
+  const carrying = I.copy(c.doc);
+  carrying.nodes.push(I.copy(poundDoc.nodes.find((n) => n.address === spotAt)));
+  O.link(carrying, neutral(DOG.superset), 'HAS_ELEMENT', spotAt);
+  const alone = step(c.seeded, 'carried along: pound not here', carrying, 200);
+  assert(show(alone.data.notListed.map((n) => [n.name, n.holder])) === show([['Spot', null]]), `names Spot alone, held by nobody; got ${show(alone.data.notListed)}`);
+  const pound = step(c.seeded, 'carried along: pound', poundDoc, 200).state;
+  const beside = step(pound, 'carried along: pound here', carrying, 200);
+  assert(beside.data.notListed.length === 0, `Spot is Pound's here, so none is named; got ${show(beside.data.notListed)}`);
+});
+
+test('SF8: when the installed-firmware list is missing, the import names no node that was here before', async () => {
+  const c = await setup();
+  const onUnlisted = (state, label, requests) => O.runOnSeeded({ state, label, requests, firmwareList: false });
+  const loose = I.copy(c.doc);
+  O.setGraphJson(loose, loose.root, (j) => { j.graph.imports = []; });
+  const { data } = O.step(c.seeded, 'no list', loose, 200, onUnlisted);
+  assert(data.notListed.every((n) => !I.nodeAt(c.seeded, n.address)), `names none of the nodes that were here; got ${show(data.notListed)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

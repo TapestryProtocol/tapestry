@@ -194,7 +194,16 @@ test('OL7: a layer\'s own element under its base\'s concept that the layer doesn
   const m = await O.main();
   const layer = withElement(m, { listed: false });
   for (const [place, start] of await places()) {
-    const taken = step(start, `unlisted element, ${place}`, layer, 200).state;
+    const { state: taken, data } = step(start, `unlisted element, ${place}`, layer, 200);
+    const [named] = data.notListed;
+    if (place === 'base here') {
+      const at = (address) => address.split(I.P).join(I.B);
+      const [base, own, extra] = [`"Own Alpha" (${at(O.BASE_TAPESTRY)})`, `"Own Layer" (${at(layer.root)})`, `"Layer Extra" (${named && named.address})`];
+      assert(data.notListed.length === 1 && named.name === 'Layer Extra' && named.key && show(named.holder) === show({ address: at(O.BASE_TAPESTRY), name: 'Own Alpha' }), `${place}: names the element alone, as Own Alpha's; got ${show(data.notListed)}`);
+      assert(named.words === `${extra} belongs to ${base}: ${own} doesn't list it in graph.nodes, so only the file of ${base} can change it later, and a version of this file that comes to list it will be refused.`, `${place}: in whole words; got ${named.words}`);
+    } else {
+      assert(!named, `${place}: a file that brings the base too can't tell the element from the base's own, so none is named; got ${show(data.notListed)}`);
+    }
     for (const [what, doc] of [['changes it', renamed(layer, 'Layer Extra', 'Layer Extra two')], ['lists it', withElement(m, { listed: true })]]) {
       const { body } = step(taken, `unlisted element, ${place}: the next version ${what}`, doc, 409);
       assert(body.clashes.some((c) => c.name === 'Layer Extra' && c.existingTapestry && c.existingTapestry.name === 'Own Alpha'), `${place}: held by Own Alpha when the layer ${what}; got ${show(body.clashes)}`);

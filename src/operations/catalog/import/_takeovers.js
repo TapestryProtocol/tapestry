@@ -1,8 +1,8 @@
 'use strict';
 /**
  * What an accepted `import file` moves between holders, for its answer (dry run and real run alike): the hand-made
- * concepts a tapestry comes to hold, whole or in part, and the nodes of the file's tapestries that another tapestry
- * holds after it. It reads which tapestry holds what from import/_ownership.js and refuses nothing, so it can be
+ * concepts a tapestry comes to hold, whole or in part, the nodes of the file's tapestries that another tapestry holds
+ * after it, and the file's nodes that its tapestry doesn't list and so can't change later. It reads which tapestry holds what from import/_ownership.js and refuses nothing, so it can be
  * replaced alone.
  *
  * Loads nothing at require time that opens a store or database.
@@ -201,4 +201,41 @@ function handedOverOf({ ta, firmwareNodes, existing, nodeByAddr, before, after, 
   return out.sort((a, b) => cmp(a.address, b.address) || cmp(a.from.address, b.from.address));
 }
 
-module.exports = { takenOverConceptsOf, handedOverOf };
+/**
+ * The own nodes the file brings that its tapestry can't change later, because it doesn't list them: one no tapestry
+ * holds after the import (`holder` null, named by every import as long as it is so), and one made here by this import
+ * that a tapestry already here holds and none of the file's others does. A tapestry that arrives in the same file isn't
+ * looked at: the file doesn't show which of its nodes that tapestry's own file has. When firmware's nodes can't be told
+ * from the rest (`firmwareKnown` false), only nodes made by this import are named. Firmware's nodes never are.
+ */
+function notListedOf({ doc, ta, firmwareNodes, firmwareKnown, existing, after, hereBefore, fileTapestries }) {
+  const { nameOf } = require('./_file');
+  const inFile = new Set(fileTapestries.map((t) => t.address));
+  const rootNode = doc.nodes.find((n) => n.address === doc.root);
+  const root = labelOf({ address: doc.root, name: rootNode ? nameOf(rootNode) : null });
+  const out = [];
+  for (const n of doc.nodes) {
+    const u = n.address;
+    if (u.split(':')[1] !== ta || firmwareNodes.has(u) || inFile.has(u)) continue;
+    const held = existing.get(u);
+    const isNew = !held || held.placeholder;
+    if (!isNew && !firmwareKnown) continue;
+    const { allHolders, winners } = after.resolveHolders(u);
+    const holder = winners[0];
+    if (allHolders.length && !(isNew && winners.length === 1 && hereBefore.has(holder.address) && holder.address !== doc.root
+      && allHolders.every((t) => t.address === holder.address || !inFile.has(t.address)))) continue;
+    const node = labelOf({ address: u, name: nameOf(n) });
+    out.push({
+      address: u,
+      key: (held && held.key) || null, // a node made by this import gets its key in answerOf
+      name: nameOf(n) || null,
+      holder: holder ? { address: holder.address, name: holder.name || null } : null,
+      words: holder
+        ? `${node} belongs to ${labelOf(holder)}: ${root} doesn't list it in graph.nodes, so only the file of ${labelOf(holder)} can change it later, and a version of this file that comes to list it will be refused.`
+        : `${node} belongs to no tapestry: ${root} doesn't list it in graph.nodes, so a later version of this file that changes it will be refused. If it is meant to be that tapestry's own, import a version that lists it and leaves it unchanged, then the version that changes it.`,
+    });
+  }
+  return out.sort((a, b) => cmp(a.address, b.address));
+}
+
+module.exports = { takenOverConceptsOf, handedOverOf, notListedOf };

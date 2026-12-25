@@ -666,7 +666,10 @@ function heldByAnotherTapestry(clashes) {
       : c.existingTapestry
         ? `${c.why === 'shared' || c.why === 'base-first' ? 'also held by' : 'held by'} ${tapLabel(c.existingTapestry)}`
         : 'belongs to no tapestry';
-    const claimAdvice = c.claim && c.existingTapestry ? `; ${adviceFor(c)}` : '';
+    const incoming = tapLabel(c.incomingTapestry);
+    const claimAdvice = c.claim && c.existingTapestry ? `; ${adviceFor(c)}`
+      : c.existingTapestry || c.firmware ? ''
+        : `; import a version of ${incoming} that lists it in graph.nodes and leaves it and its links as they are here, then the version that changes it: one version that does both is refused`;
     const where = c.reason === 'concept-key'
       ? `${holder}; arriving at ${c.incomingAddress} in ${tapLabel(c.incomingTapestry)}`
       : `${holder}; arriving in ${tapLabel(c.incomingTapestry)}${claimAdvice}`;
@@ -779,7 +782,7 @@ function rebuildList(p, keyOf, { made = [], changed = [] } = {}) {
 }
 
 /** The answer (Decision 8). A real import's also says whose stored Tapestry JSON it rebuilt (ADR firmware-from-file/0003 Decision 4). */
-function answerOf(doc, p, { dryRun, keyOf, tapestries, takenOverConcepts, handedOver, change, landed, cacheOutOfDate, cacheRebuilt, cacheNotRebuilt }) {
+function answerOf(doc, p, { dryRun, keyOf, tapestries, takenOverConcepts, handedOver, notListed, change, landed, cacheOutOfDate, cacheRebuilt, cacheNotRebuilt }) {
   const root = doc.nodes.find((n) => n.address === doc.root);
   const out = {
     dryRun,
@@ -787,6 +790,7 @@ function answerOf(doc, p, { dryRun, keyOf, tapestries, takenOverConcepts, handed
     tapestries: tapestries || { added: [], updated: [] },
     takenOverConcepts: takenOverConcepts || [],
     handedOver: (handedOver || []).map((h) => ({ ...h, key: h.key || keyOf.get(h.address) || null })),
+    notListed: (notListed || []).map((n) => ({ ...n, key: n.key || keyOf.get(n.address) || null })),
     counts: {
       nodes: p.toCreate.length,
       changed: p.toChange.length,

@@ -35,19 +35,19 @@ function refused(r, id, status, code = null) {
   return x.body;
 }
 
-function runOnSeeded({ state, label, requests, firmwareList = undefined, preload = undefined }) {
+function runOnSeeded({ state, label, requests, cli = undefined, firmwareList = undefined, preload = undefined }) {
   const dir = S.tmp(`${label}-`);
   const file = path.join(dir, 'graph.json');
   CG.writeState(file, I.copy(state));
   const spec = {
     timeoutMs: 60000,
-    scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests }],
+    scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests, ...(cli ? { cli } : {}) }],
   };
   if (firmwareList !== undefined) spec.firmwareList = firmwareList;
   if (preload !== undefined) spec.preload = preload;
   const r = S.runHarness(spec, { dir, timeout: 60000 });
   const a = S.answered(r);
-  return { req: (id) => a.req(id), state: () => CG.readState(file), file };
+  return { req: (id) => a.req(id), cmd: (id) => a.cmd(id), state: () => CG.readState(file), file };
 }
 
 /** Build a clean tapestry file exported from a fresh world A instance. */
@@ -332,8 +332,9 @@ function step(state, label, doc, want, on = onWorldB) {
   if (want === 200) {
     const [dry, real] = named(label, () => [answered(r, 'dry'), answered(r, 'imp')]);
     assert(show(dry.takenOverConcepts) === show(real.takenOverConcepts), `${label}: dry run and real run name the same concepts taken over`);
-    const moved = (d) => show(d.handedOver.map(({ key, ...h }) => h)); // a node this file makes gets a new key each run
-    assert(moved(dry) === moved(real), `${label}: dry run and real run name the same nodes handed over`);
+    const named_ = (list) => show(list.map(({ key, ...h }) => h)); // a node this file makes gets a new key each run
+    assert(named_(dry.handedOver) === named_(real.handedOver), `${label}: dry run and real run name the same nodes handed over`);
+    assert(named_(dry.notListed) === named_(real.notListed), `${label}: dry run and real run name the same nodes the tapestry doesn't list`);
     return { state: r.state(), data: real };
   }
   const [dry, real] = named(label, () => [refused(r, 'dry', 409, CLASH), refused(r, 'imp', 409, CLASH)]);

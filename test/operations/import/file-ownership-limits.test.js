@@ -16,6 +16,8 @@
  *        refusal says who has to let go of it
  *   LM5  another tapestry lists the base and all it holds
  *   LM6  `why` in the HTTP answer: held, shared, base-first
+ *   LM7  what the answer and each refusal say, word for word, with the tapestry each part of the sentence names
+ *   LM8  a node that no tapestry lists, in a file for an instance that has no tapestry, is named
  */
 
 const S = require('../../helpers/graphOpsSuite');
@@ -176,6 +178,50 @@ test('LM6: each clash over a holder says why in the HTTP answer: held, shared or
   listNode(layer, c.baseElemAddrP, 'Base Elem');
   const first = step(c.b.state, 'why base-first', layer, 409).body;
   assert(show([whys(held, BASE_HEADER.split(P).join(B)), whys(shared, c.elemHere), whys(first, c.elemHere)]) === show([['held'], ['shared'], ['base-first']]), `held, shared and base-first; got ${show([held.clashes, shared.clashes, first.clashes])}`);
+});
+
+test('LM7: the words of handedOver and of each refusal name the right tapestry in each place', async () => {
+  const c = await setup();
+  const at = (address) => address.split(P).join(B);
+  const [alpha, layer, other] = [`"Own Alpha" (${at(BASE_TAPESTRY)})`, `"Own Layer" (${at(c.layerDoc.root)})`, `"Other Side" (${at(c.side.root)})`];
+  const elem = `"Base Elem" (${c.elemHere})`;
+  const saysWhole = (what, body, address, ending) => {
+    const said = body.error.replace(/\. Nothing was imported\.$/, '').split(/; (?=3999[89]:)/).map((x) => x.replace(/^.*?: (?=3999[89]:)/, '')).find((x) => x.startsWith(`${address} (key `));
+    assert(said && said.endsWith(ending), `${what}: ${address} ends "${ending}"; got ${body.error}`);
+  };
+
+  // Handed over by the layer that lists a later node of the base's: from the base to the layer.
+  const listing = I.copy(c.layerDoc);
+  listNode(listing, c.baseElemAddrP, 'Base Elem');
+  const early = step(c.b.state, 'words: base without it', c.early, 200).state;
+  const based = step(step(early, 'words: layer', listing, 200).state, 'words: base', c.alphaDoc, 200);
+  const words = based.data.handedOver.filter((h) => h.address === c.elemHere).map((h) => h.words);
+  assert(show(words) === show([`${alpha} and ${layer} both hold ${elem}; it belongs to ${layer}, so only that tapestry's file can change it later.`]), `handedOver's words; got ${show(words)}`);
+
+  // Held by another first, and the node is part of the arriving tapestry's concept.
+  const carrying = I.copy(c.side);
+  carrying.nodes.push(nodeOf(c.alphaDoc, BASE_HEADER));
+  listNode(carrying, BASE_HEADER, 'base-item');
+  const held = step(c.b.state, 'words: other', carrying, 200).state;
+  saysWhole('held first', step(held, 'words: base after other', c.alphaDoc, 409).body, at(BASE_HEADER), `held by ${other}; arriving in ${alpha}; it is part of a concept of ${alpha}, and ${other} held it here first: import a version of ${other} that no longer lists it or places it among its own, then this file again)`);
+  // Held by the base, listed by another.
+  saysWhole('held', step(c.withBase, 'words: other after base', carrying, 409).body, at(BASE_HEADER), `held by ${alpha}; arriving in ${other}; import ${alpha} instead of listing its concept)`);
+  // A layer that lists the base's node, with the base in the same file.
+  saysWhole('base first', step(c.b.state, 'words: layer that brings its base', listing, 409).body, c.elemHere, `also held by ${alpha}; arriving in ${layer}; import ${alpha} from a file of its own first, so this instance can tell which of the two brought the node)`);
+  // Shared by two that don't import each other.
+  const importing = I.copy(c.side);
+  O.setGraphJson(importing, importing.root, (j) => { j.graph.imports.push({ slug: 'base-item-concept-graph', uuid: BASE_GRAPH }); });
+  const sharing = step(c.b.state, 'words: other imports the graph', importing, 200).state;
+  saysWhole('shared', step(sharing, 'words: base shares it', c.alphaDoc, 409).body, at(BASE_HEADER), `also held by ${other}; arriving in ${alpha}; neither tapestry imports the other, so neither could change the node later: name ${other} in graph.imports, or leave the node to it)`);
+});
+
+test('LM8: a node of the file that its tapestry doesn\'t list is named on an instance that has no tapestry', async () => {
+  const c = await setup();
+  const doc = I.copy(c.alphaDoc);
+  doc.nodes.push({ address: `39999:${P}:loose-note`, kind: 39999, labels: ['ListItem'], properties: { name: 'Loose note', pubkey: P, tapestryValue: 'Loose note' }, integers: [], tags: [['d', 'loose-note'], ['name', 'Loose note']] });
+  const { data } = step(c.b.state, 'loose note', doc, 200);
+  assert(show(data.notListed.map((n) => [n.name, n.holder])) === show([['Loose note', null]]), `names the note alone; got ${show(data.notListed)}`);
+  assert(step(c.b.state, 'no loose note', c.alphaDoc, 200).data.notListed.length === 0, 'and none without it');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
