@@ -21,8 +21,8 @@
  *   IW5   POST /api/neo4j/event-update & POST /api/io/imports/:tempId/execute: event-update refuses
  *         locked addresses before writes; zip execute skips & lists refused items (firmware &
  *         record), takes ordinary items, and enforces link/label locks on firmware nodes.
- *   IW6   POST /api/neo4j/query: refuses write Cypher (WRITE_KEYWORDS) without install mark when
- *         safety is on; allows reads; allows writes with install mark or safety off.
+ *   IW6   POST /api/neo4j/query: with safety on, a query its WRITE_KEYWORDS check matches is refused,
+ *         and a read is answered.
  *   IW7   Proposed ADR 0006 records the install mark, who sets it, replacement, the routes it names,
  *         and POST /api/neo4j/query.
  */
@@ -226,13 +226,13 @@ async function main() {
     const noteHeaderNode = state.nodes.find((n) => n.props.uuid === U.noteHeader);
     const id = state.nextEid++;
     const isDirect = spec.extraFixture === 'two-pp-fw';
-    const ppUuid = isDirect ? U.wordPP : ('39999:' + OTHER_PUB + ':foreign-pp-decoy');
+    const ppUuid = isDirect ? U.wordPP : ('39999:' + OTHER_PUB + ':word-primary-property');
     const ppDTag = spec.extraFixture === 'pp-landing-record' ? 'installed-firmware' : 'word-primary-property';
     if (isDirect) {
       const existingWordPP = state.nodes.find((n) => n.props.uuid === U.wordPP);
       state.rels.push({ eid: state.nextEid++, type: 'IS_THE_PRIMARY_PROPERTY_FOR', from: existingWordPP.eid, to: noteHeaderNode.eid, props: {} });
     } else {
-      state.nodes.push({ eid: id, labels: ['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], props: { uuid: ppUuid, id: '73'.repeat(32), kind: 39999, pubkey: OTHER_PUB, name: 'decoy pp', tapestryKey: crypto.randomUUID(), created_at: 1700000022 } });
+      state.nodes.push({ eid: id, labels: ['NostrEvent', 'ListItem', 'Property', 'TapestryNode'], props: { uuid: ppUuid, id: '73'.repeat(32), kind: 39999, pubkey: OTHER_PUB, name: 'primary property', tapestryKey: crypto.randomUUID(), created_at: 1700000022 } });
       const tid = state.nextEid++;
       state.nodes.push({ eid: tid, labels: ['NostrEventTag', 'TapestryNode'], props: { uuid: ppUuid + ':tag:0', tapestryKey: crypto.randomUUID(), type: 'd', value: ppDTag, value1: null, value2: null } });
       state.rels.push({ eid: state.nextEid++, type: 'HAS_TAG', from: id, to: tid, props: {} });
@@ -1113,7 +1113,7 @@ test('IW5: neo4j/event-update refuses locked addresses; io/imports/:tempId/execu
     assert(lk.toRec && lk.toRec.code === expectCode, `link lock to=record safety=${safetyOn}: expected ${expectCode}; got ${JSON.stringify(lk.toRec)}`);
   }
 
-  // Crafted zip import shapes (safety ON and OFF)
+  // Zip items whose address, event id or tags name a locked node (safety on and off)
   const meta = runChild({ action: 'route-link-lock-record' }, { safetyOn: true });
   const taPub = meta.taPub;
   const otherPub = '12'.repeat(32);
@@ -1126,15 +1126,15 @@ test('IW5: neo4j/event-update refuses locked addresses; io/imports/:tempId/execu
       ['kind1-fw-id-ta', { id: fwId, kind: 1, pubkey: taPub, created_at: 1700009000, content: 'hi', tags: [['name', 'Changed By ID']] }, safetyOn],
       ['kind1-fw-id-other', { id: fwId, kind: 1, pubkey: otherPub, created_at: 1700009000, content: 'hi', tags: [['name', 'Changed By Other']] }, safetyOn],
       ['kind1-rec-id', { id: recId, kind: 1, pubkey: otherPub, created_at: 1700009000, content: 'hi', tags: [['name', 'Changed Rec ID']] }, true],
-      ['kind39999-ord-with-fw-id', { id: fwId, kind: 39999, pubkey: otherPub, created_at: 1700009000, content: '', tags: [['d', 'harmless'], ['name', 'Collide ID']] }, safetyOn],
-      ['tag-suffix-collision', { id: 'cc'.repeat(28) + fwId.slice(-8), kind: 39999, pubkey: otherPub, created_at: 1700009000, content: '', tags: [['d', 'Changed Tag'], ['name', 'Collider']] }, safetyOn],
-      ['quoted-id-pubkey', { id: "bad'id", kind: 39999, pubkey: "bad'pub", created_at: 1700009000, content: '', tags: [['d', 'ok'], ['name', 'Quoted']] }, true, true],
+      ['kind39999-ord-with-fw-id', { id: fwId, kind: 39999, pubkey: otherPub, created_at: 1700009000, content: '', tags: [['d', 'ord-new'], ['name', 'Collide ID']] }, safetyOn],
+      ['tag-suffix-collision', { id: 'cc'.repeat(28) + fwId.slice(-8), kind: 39999, pubkey: otherPub, created_at: 1700009000, content: '', tags: [['d', 'Changed Tag'], ['name', 'New']] }, safetyOn],
+      ['quoted-id-pubkey', { id: "o'ne", kind: 39999, pubkey: "o'ther", created_at: 1700009000, content: '', tags: [['d', 'ok'], ['name', 'Quoted']] }, true, true],
     ]) {
       if (!mustLeaveUntouched) continue;
       const out = runChild({
         action: 'io-execute-custom',
         extraFixture: 'phase2-fixtures',
-        items: [{ slug: 'crafted', event: ev, word: { word: { slug: 'crafted', wordTypes: ['word'] } } }],
+        items: [{ slug: 'item', event: ev, word: { word: { slug: 'item', wordTypes: ['word'] } } }],
       }, { safetyOn }).results;
       if (!allowSafeImport) {
         assert(out.res.body.imported === 0, `zip ${label} safety=${safetyOn}: must NOT import; got ${JSON.stringify(out.res.body)}`);
@@ -1176,15 +1176,15 @@ test('IW5: neo4j/event-update refuses locked addresses; io/imports/:tempId/execu
     `zip phase2 label lock must refuse Flagged label on firmware node; got ${JSON.stringify(p2Label)}`);
 });
 
-test('IW6: neo4j/query refuses writes without install mark when safety is on, allows reads, allows writes when safety is off', () => {
+test('IW6: with safety on, neo4j/query refuses a query its WRITE_KEYWORDS check matches, and answers a read', () => {
   const wOn = runChild({ action: 'neo4j-query', body: { cypher: 'CREATE (n:BadWrite {x: 1}) RETURN n' } }, { safetyOn: true }).results;
-  assert(wOn.res.status === 409 && wOn.writesDelta === 0, `neo4j/query write safety=on refused 409 with zero writes; got ${JSON.stringify(wOn)}`);
+  assert(wOn.res.status === 409 && wOn.writesDelta === 0, `a query the check matches, safety=on: 409 and zero writes; got ${JSON.stringify(wOn)}`);
   assert(/firmware safety|firmware install/i.test(String(wOn.res.body.error || '')),
-    `neo4j/query refusal names firmware safety / install; got ${JSON.stringify(wOn.res.body)}`);
+    `the refusal names firmware safety or the firmware install; got ${JSON.stringify(wOn.res.body)}`);
   const rOn = runChild({ action: 'neo4j-query', body: { cypher: 'MATCH (n:TapestryNode) RETURN count(n) AS cnt' } }, { safetyOn: true }).results;
-  assert(rOn.res.status === 200 && rOn.res.body.success === true, `neo4j/query read safety=on passes; got ${JSON.stringify(rOn.res)}`);
+  assert(rOn.res.status === 200 && rOn.res.body.success === true, `a read, safety=on: answered; got ${JSON.stringify(rOn.res)}`);
   const wOff = runChild({ action: 'neo4j-query', body: { cypher: 'CREATE (n:OkWrite {x: 1}) RETURN n.x AS x' } }, { safetyOn: false }).results;
-  assert(wOff.res.status === 200 && wOff.res.body.success === true && wOff.writesDelta === 1, `neo4j/query write safety=off passes; got ${JSON.stringify(wOff)}`);
+  assert(wOff.res.status === 200 && wOff.res.body.success === true && wOff.writesDelta === 1, `the same check, safety=off: the query runs; got ${JSON.stringify(wOff)}`);
 });
 
 test('IW7: Proposed ADR 0006 documents the install mark, who sets it, how to replace it, the routes it names, and POST /api/neo4j/query', () => {
