@@ -872,6 +872,21 @@ test('sessions: every session a write opens is closed, however the write ends', 
   }
 });
 
+test('sessions: a write that changes nothing is answered saved, though its commit brings the bookmark the last write brought', async () => {
+  await withStandIn({ planTransaction: (i) => (i === 0 ? 'confirm' : 'confirm-wrote-nothing'), onRun: ONE_ROW }, async ({ standIn, graph }) => {
+    const answers = [];
+    for (let i = 0; i < 3; i += 1) {
+      const caught = await rejection(graph.writeTransaction(CREATE_ITEM).then((r) => { answers.push(r.rows[0].x); }));
+      assert.strictEqual(caught, null, `write ${i + 1} is saved, got ${caught && caught.code}`);
+    }
+    assert.deepStrictEqual(answers, [1, 1, 1]);
+    assert.strictEqual(standIn.txCount, 3);
+    const [first, ...repeats] = standIn.commitBookmarks;
+    assert.ok(first, 'the first commit brought a bookmark');
+    assert.deepStrictEqual(repeats, [first, first], 'the repeats brought the same bookmark');
+  });
+});
+
 test("the API document's 500 answer for each write names outcome-unknown and what it means", () => {
   const { loadOperations } = require('../../src/operations');
   const { withOperationDocs } = require('../../src/operations/openapi');

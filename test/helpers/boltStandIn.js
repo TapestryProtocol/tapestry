@@ -5,6 +5,8 @@
  *
  * Each transaction follows the outcome returned by `planTransaction(txIndex, statements)`:
  *   'confirm'                    commits staged writes and answers COMMIT with SUCCESS { bookmark }
+ *   'confirm-wrote-nothing'      answers COMMIT with the bookmark of the last transaction that wrote, as Neo4j 5.26 does for a
+ *                                commit that wrote nothing
  *   'empty-after-commit'         drops staged writes; on COMMIT sends empty SUCCESS {} (b1 70 a0) and closes
  *   'empty-before-commit'        drops staged writes; sends empty SUCCESS {} (b1 70 a0) and closes before reading COMMIT
  *   'empty-during-statement'     drops staged writes; sends empty SUCCESS {} (b1 70 a0) and closes during RUN/PULL
@@ -281,6 +283,8 @@ async function startBoltStandIn(opts = {}) {
   let nextConnId = 0;
   let nextTxIndex = 0;
   let nextBookmark = 1;
+  let lastTxBookmark = 'FB:standin-tx-0';
+  const commitBookmarks = [];
   let committedCount = 0;
 
   function normalizePlan(raw) {
@@ -334,6 +338,13 @@ async function startBoltStandIn(opts = {}) {
     if (counters.labelsAdded) map['labels-added'] = counters.labelsAdded;
     if (Object.keys(map).length) map['contains-updates'] = true;
     return Object.keys(map).length ? map : null;
+  }
+
+  /** The bookmark of a COMMIT that wrote: a new one, which a later commit that writes nothing answers with again. */
+  function newTxBookmark() {
+    lastTxBookmark = `FB:standin-tx-${nextBookmark++}`;
+    commitBookmarks.push(lastTxBookmark);
+    return lastTxBookmark;
   }
 
   function commitStaged(tx) {
@@ -493,7 +504,7 @@ async function startBoltStandIn(opts = {}) {
         currentTx = null;
         lastResult = null;
         if (!tx) {
-          sendSuccess(socket, { bookmark: `FB:standin-tx-${nextBookmark++}` });
+          sendSuccess(socket, { bookmark: newTxBookmark() });
           return;
         }
         const { mode, delayMs, onCommitReceived } = tx.plan;
@@ -501,7 +512,13 @@ async function startBoltStandIn(opts = {}) {
         const finish = () => {
           if (mode === 'confirm') {
             commitStaged(tx);
-            sendSuccess(socket, { bookmark: `FB:standin-tx-${nextBookmark++}` });
+            sendSuccess(socket, { bookmark: newTxBookmark() });
+            return;
+          }
+          if (mode === 'confirm-wrote-nothing') {
+            commitStaged(tx);
+            commitBookmarks.push(lastTxBookmark);
+            sendSuccess(socket, { bookmark: lastTxBookmark });
             return;
           }
           if (mode === 'empty-after-commit') {
@@ -533,7 +550,7 @@ async function startBoltStandIn(opts = {}) {
             return;
           }
           commitStaged(tx);
-          sendSuccess(socket, { bookmark: `FB:standin-tx-${nextBookmark++}` });
+          sendSuccess(socket, { bookmark: newTxBookmark() });
         };
         if (delayMs > 0 && mode !== 'empty-before-commit') setTimeout(finish, delayMs);
         else finish();
@@ -596,6 +613,8 @@ async function startBoltStandIn(opts = {}) {
     log,
     get txCount() { return nextTxIndex; },
     get committedCount() { return committedCount; },
+    /** The bookmark each confirmed COMMIT was answered with, in order. */
+    get commitBookmarks() { return commitBookmarks.slice(); },
     async close() {
       for (const s of [...sockets]) { s.destroy(); sockets.delete(s); }
       await new Promise((resolve) => server.close(() => resolve()));
