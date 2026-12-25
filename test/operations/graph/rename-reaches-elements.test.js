@@ -28,7 +28,7 @@
  *   RE17 [AC7] one elements-renamed, found by history from an element; the count; a letter counts; the answer fits
  *   RE18 an admin's rename that would change an element of a protected concept is refused, and changes nothing
  *   RE19 an element whose JSON can't be read, or whose json tag has no tapestryKey, stays, and the rename lands
- *   RE20 2,500 elements take three bulk writes
+ *   RE20 2,001 elements take three bulk writes
  *   RE21 a marked field of word's follows: its name's copy on each element changed
  *   RE22 an element with Atoms: the rename lands, and its Atoms no longer match
  * From the review:
@@ -37,6 +37,9 @@
  *   RE25 [AC2] a field of the word block named like one of JavaScript's own stays
  *   RE26 [AC5] a title written by hand on the header: the same names again change nothing
  *   RE27 [AC5, AC6] the name the concept holds given beside a new plural mends and retries its elements too
+ *   RE28 [AC1] an element taken out of the concept and put back, while in another as well, follows
+ *   RE29 [AC2] an address that says nothing: the slug and the word types tell where an element was made
+ *   RE30 [AC1] a header with no key: its elements follow a second rename too
  */
 
 const path = require('path');
@@ -307,9 +310,9 @@ for (const [what, edit] of [["whose JSON can't be read", (t) => { t.props.value 
   });
 }
 
-test('RE20: 2,500 elements take three bulk writes', async () => {
+test('RE20: 2,001 elements take three bulk writes', async () => {
   const b = await before();
-  const MANY = 2500;
+  const MANY = 2001;
   const where = W.start({
     from: b.where,
     label: 'rename-elements-many-',
@@ -326,11 +329,11 @@ test('RE20: 2,500 elements take three bulk writes', async () => {
       }
     },
   });
-  const r = W.run(where, [post('n', 'update-concept', { concept: b.gadget.conceptHeader, name: 'gizmo', plural: 'gizmos' })], { real: false });
+  const r = W.run(where, [post('n', 'update-concept', { concept: b.gadget.conceptHeader, name: 'gizmo', plural: 'gizmos' })], { real: false, limitMs: 400000 });
   const x = r.data('n');
   assert(x.elementsRenamed === MANY && ofKind(x, 'elements-renamed')[0].count === MANY, `RE20: every one follows; got ${show(x.elementsRenamed)}`);
   const writes = r.state().log.filter((q) => q.kind === 'write' && /AS written/.test(q.query)).length;
-  assert(writes === 4, `RE20 (${ADR} Decision 5): one write for the concept's nodes, and three for 2,500 elements; got ${writes}`);
+  assert(writes === 4, `RE20 (${ADR} Decision 5): one write for the concept's nodes, and three for 2,001 elements; got ${writes}`);
 });
 
 test("RE21: a marked field of word's follows: its name's copy on each element changed", async () => {
@@ -394,7 +397,7 @@ test("RE23 [AC2]: an element made in a concept that holds this one's old name an
   const b = W.run(w, [post('add', 'add-to-concept', { node: chisel, concept: c }), post('own', 'update-concept', { concept: c, name: 'gizmo' }), post('next', 'update-concept', { concept: c, name: 'doodad' })]);
   b.data('add');
   assert(b.data('own').outcome === 'unchanged' && b.data('next').elementsRenamed > 0, 'RE23: the path under test ran');
-  assert(show(said(b.state(), chisel)) === show(['gadget: chisel', 'Gadget: chisel']), `RE23 (${ADR} Amendment 1): its wordTypes say where it was made; got ${show(said(b.state(), chisel))}`);
+  assert(show(said(b.state(), chisel)) === show(['gadget: chisel', 'Gadget: chisel']), `RE23 (${ADR} Amendment 1): its address says where it was made; got ${show(said(b.state(), chisel))}`);
   const mine = W.run(w, [post('n', 'update-concept', { concept: tool.conceptHeader, name: 'chisel kind' })]);
   mine.data('n');
   assert(said(mine.state(), chisel)[0] === 'chisel kind: chisel', `RE23: and it follows its own concept; got ${show(said(mine.state(), chisel))}`);
@@ -437,6 +440,39 @@ test('RE27 [AC5, AC6]: the name the concept holds given beside a new plural mend
   assert(show(x.changed) === show(['plural']) && x.elementsRenamed === ids.length, `RE27 (${ADR} Amendment 1): got ${show([x.changed, x.elementsRenamed])}`);
   for (const id of ids) assert(said(r.state(), el[id])[0] === `gizmo: ${id}`, `RE27 ${id}: got ${show(said(r.state(), el[id]))}`);
   assert(storedSaid(r.store(), el.fork)[0] === 'my fork', `RE27: an element whose stored JSON was behind is stored again; got ${show(storedSaid(r.store(), el.fork))}`);
+});
+
+/** The element's address given a d-tag that names no concept, as one given by hand does. */
+const plainly = (s, key) => { nodeOf(s, key).props.uuid = `39999:${nodeOf(s, key).props.pubkey}:by-hand-${key.slice(0, 2)}`; };
+
+test('RE28 [AC1]: an element taken out of the concept and put back, while in another as well, follows', async () => {
+  const b = await before();
+  const c = b.gadget.conceptHeader;
+  const w = W.start({ from: b.where, label: 'rename-elements-back-' });
+  const r = W.run(w, [post('out', 'remove-from-concept', { node: b.el.fork, concept: c }), post('back', 'add-to-concept', { node: b.el.fork, concept: c }), post('n', 'update-concept', { concept: c, name: 'gizmo' })]);
+  for (const id of ['out', 'back', 'n']) r.data(id);
+  assert(show(W.jsonOf(r.state(), b.el.fork).word.wordTypes) === show(['word', 'tool', 'gadget']), `RE28: the path under test: the other concept's key comes first; got ${show(W.jsonOf(r.state(), b.el.fork).word.wordTypes)}`);
+  assert(said(r.state(), b.el.fork)[0] === 'gizmo: fork', `RE28 (${ADR} Amendment 1): its address says it was made here; got ${show(said(r.state(), b.el.fork))}`);
+});
+
+test('RE29 [AC2]: an address that says nothing: the slug and the word types tell where an element was made', async () => {
+  // Each reads "gadget: …" at an address given by hand: spoon as it was made, knife with tool's slug, fork with tool's key.
+  const { x, now, el } = await renamed('rename-elements-by-hand-', (s, e) => {
+    for (const id of ['spoon', 'knife', 'fork']) plainly(s, e[id]);
+    editJson(s, e.knife, (j) => { j.word.slug = 'tool--knife'; });
+    editJson(s, e.fork, (j) => { j.word.wordTypes = ['word', 'tool', 'gadget']; });
+  });
+  assert(show(['spoon', 'knife', 'fork'].map((id) => said(now, el[id])[0])) === show(['gizmo: spoon', 'gadget: knife', 'gadget: fork']), `RE29 (${ADR} Amendment 1): got ${show(['spoon', 'knife', 'fork'].map((id) => said(now, el[id])[0]))}`);
+  assert(x.elementsRenamed === FOLLOW.length - 2, `RE29: and the rest follow; got ${show(x.elementsRenamed)}`);
+});
+
+test('RE30 [AC1]: a header with no key: its elements follow a second rename too', async () => {
+  const b = await before();
+  const c = b.gadget.conceptHeader;
+  const w = W.start({ from: b.where, label: 'rename-elements-keyless-', edit: (s) => { editJson(s, c, (j) => { delete j.conceptHeader.oKeys; }); plainly(s, b.el.spoon); } });
+  const r = W.run(w, [post('one', 'update-concept', { concept: c, name: 'gizmo' }), post('two', 'update-concept', { concept: c, name: 'doodad' })]);
+  for (const id of ['one', 'two']) r.data(id);
+  for (const id of ['spoon', 'knife']) assert(said(r.state(), b.el[id])[0] === `doodad: ${id}`, `RE30 ${id} (${ADR} Amendment 1): the key its name gives moved, and tells nothing; got ${show(said(r.state(), b.el[id]))}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

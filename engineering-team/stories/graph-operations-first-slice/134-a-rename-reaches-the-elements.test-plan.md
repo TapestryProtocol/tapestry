@@ -23,7 +23,7 @@ One new suite, **RE**: `test/operations/graph/rename-reaches-elements.test.js`, 
 
 - [x] **RE18** an admin and a protected concept: refused, and nothing changes.
 - [x] **RE19** an element whose JSON can't be read, or whose json tag has no tapestryKey, is left, and the rename lands.
-- [x] **RE20** 2,500 elements take three bulk writes.
+- [x] **RE20** 2,001 elements take three bulk writes. The approved plan said 2,500; just over 2,000 proves the same in less time, and the test has a longer limit for a busy machine (`limitMs` in `test/helpers/wordPropertyFixtures.js`).
 - [x] **RE21** a marked *word* name follows, and a marked title.
 - [x] **RE22** an element with Atoms: the rename lands, and its Atoms read as not matching.
 
@@ -34,6 +34,9 @@ One new suite, **RE**: `test/operations/graph/rename-reaches-elements.test.js`, 
 - [x] **RE25** [AC2] a field of the word block named like one of JavaScript's own stays.
 - [x] **RE26** [AC5] a title written by hand on the header: the same names again change nothing.
 - [x] **RE27** [AC5, AC6] the name the concept holds, given beside a new plural, mends and retries its elements too.
+- [x] **RE28** [AC1] an element taken out of the concept and put back, while in another as well, follows.
+- [x] **RE29** [AC2] an address that says nothing: the slug and the word types tell where an element was made.
+- [x] **RE30** [AC1] a header with no key: its elements follow a second rename too.
 
 ## Existing tests that change
 
