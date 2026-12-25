@@ -12,10 +12,11 @@
  *   OL2  a layer's concept below its base's concept
  *   OL3  a layer's first version and its next version name the same nodes handed over
  *   OL4  a layer's own set under its own concept stays the layer's
- *   OL5  a layer that lists its own element under its base's concept: refused while the base isn't here; taken once the
+ *   OL5  a base's element in a set of the layer's own concept is named as the base's, once
+ *   OL6  a layer that lists its own element under its base's concept: refused while the base isn't here; taken once the
  *        base is imported, and so is its next version
- *   OL6  a layer's own element under its base's concept that it doesn't list is the base's from the first import on
- *   OL7  a later version of a layer can't put one of the base's elements in the set it made under the base's concept
+ *   OL7  a layer's own element under its base's concept that it doesn't list is the base's from the first import on
+ *   OL8  a later version of a layer can't put one of the base's elements in the set it made under the base's concept
  */
 
 const path = require('path');
@@ -87,6 +88,10 @@ test('OL1: a layer\'s set under its base\'s concept, with a base element in it, 
   const m = await O.main();
   const { doc } = await underBase();
   assert(byName(doc, 'Layer Picks'), 'setup: the layer\'s file holds its set');
+  const alone = I.copy(doc); // the same layer in a file that leaves out the base's tapestry node
+  alone.nodes = alone.nodes.filter((n) => n.address !== O.BASE_TAPESTRY);
+  alone.relationships = alone.relationships.filter((r) => r.from !== O.BASE_TAPESTRY && r.to !== O.BASE_TAPESTRY);
+  alone.reports = alone.reports.filter((r) => r.node !== O.BASE_TAPESTRY);
   for (const [place, start] of await places()) {
     const taken = step(start, `set, ${place}`, doc, 200);
     const hit = taken.data.handedOver.find((h) => h.name === 'Layer Picks');
@@ -99,6 +104,8 @@ test('OL1: a layer\'s set under its base\'s concept, with a base element in it, 
     }
     const again = step(taken.state, `set again, ${place}`, doc, 200);
     assert(again.data.handedOver.length === 0, `${place}: the same file again hands nothing over; got ${show(again.data.handedOver)}`);
+    const without = step(taken.state, `set again without the base's tapestry node, ${place}`, alone, 200);
+    assert(without.data.handedOver.length === 0, `${place}: nor does a file that leaves out the base it imports; got ${show(without.data.handedOver)}`);
     step(taken.state, `set renamed by the layer, ${place}`, renamed(doc, 'Layer Picks', 'Other Picks'), 409);
     baseMoves(taken.state, `set, ${place}`, m);
   }
@@ -147,6 +154,18 @@ test('OL4: a layer\'s set under its own concept stays the layer\'s, with its bas
   }
 });
 
+test('OL5: a base\'s element in a set of the layer\'s own concept is named as the base\'s by the import that puts it there, with the base here or not, and not again', async () => {
+  const m = await O.main();
+  const layer = I.copy(m.layerDoc);
+  O.link(layer, LAYER_SUPERSET, 'HAS_ELEMENT', m.baseElemAddrP);
+  for (const [place, start] of await places()) {
+    const taken = step(start, `gathered, ${place}`, layer, 200);
+    assert(show(taken.data.handedOver.map((h) => [h.name, h.from.name, h.to.name])) === show([['Base Elem', 'Own Layer', 'Own Alpha']]), `${place}: names the base's element alone; got ${show(taken.data.handedOver)}`);
+    const again = step(taken.state, `gathered again, ${place}`, layer, 200);
+    assert(again.data.handedOver.length === 0, `${place}: the same file again names none; got ${show(again.data.handedOver)}`);
+  }
+});
+
 const EXTRA = `39999:${I.P}:layer-extra`;
 /** Own Layer's file with an element of its own under the base's concept, listed by the layer or not. */
 function withElement({ layerDoc }, { listed }) {
@@ -157,7 +176,7 @@ function withElement({ layerDoc }, { listed }) {
   return doc;
 }
 
-test('OL5: a layer that lists its own element under its base\'s concept is refused while the base isn\'t here; after the base from a file of its own, as the refusal says, it and its next version are taken', async () => {
+test('OL6: a layer that lists its own element under its base\'s concept is refused while the base isn\'t here; after the base from a file of its own, as the refusal says, it and its next version are taken', async () => {
   const m = await O.main();
   const layer = withElement(m, { listed: true });
   for (const [place, start] of (await places()).slice(1)) {
@@ -171,7 +190,7 @@ test('OL5: a layer that lists its own element under its base\'s concept is refus
   }
 });
 
-test('OL6: a layer\'s own element under its base\'s concept that the layer doesn\'t list is taken, with the base here or not, and is the base\'s: the layer\'s next version can\'t change it or come to list it', async () => {
+test('OL7: a layer\'s own element under its base\'s concept that the layer doesn\'t list is taken, with the base here or not, and is the base\'s: the layer\'s next version can\'t change it or come to list it', async () => {
   const m = await O.main();
   const layer = withElement(m, { listed: false });
   for (const [place, start] of await places()) {
@@ -184,7 +203,7 @@ test('OL6: a layer\'s own element under its base\'s concept that the layer doesn
   }
 });
 
-test('OL7: a layer\'s next version that puts one of the base\'s elements in the set it made under the base\'s concept is refused, naming the base', async () => {
+test('OL8: a layer\'s next version that puts one of the base\'s elements in the set it made under the base\'s concept is refused, naming the base', async () => {
   const { doc: empty } = await layerAfter('empty-set', [setUnder((s) => s.baseC.nodes.superset)[0]], (s, made) => [made.set.set.tapestryKey]);
   const { doc: filled } = await underBase();
   const [[place, start]] = await places();

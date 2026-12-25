@@ -12,7 +12,8 @@
  *   LM1  a layer lists a node that only a later version of its base brings
  *   LM2  two tapestries that don't import each other share a node, or a concept graph
  *   LM3  a layer's file lists its base's node and leaves out the base's tapestry node
- *   LM4  another tapestry carries a node of the base before the base is here: the refusal says who has to let go of it
+ *   LM4  another tapestry carries a node of the base (header, superset, schema, element) before the base is here: the
+ *        refusal says who has to let go of it
  *   LM5  another tapestry lists the base and all it holds
  *   LM6  `why` in the HTTP answer: held, shared, base-first
  */
@@ -110,11 +111,13 @@ test('LM3: a layer\'s file lists its base\'s node and leaves out the base\'s tap
   baseMoves(step(based, 'base left out: a full layer', c.layerDoc, 200).state, 'base left out', c);
 });
 
-test('LM4: another tapestry carries the base\'s header or element before the base is here: the refusal says that tapestry has to let go of it, and the base is taken once it has', async () => {
+test('LM4: another tapestry carries the base\'s header, superset, schema or element before the base is here: the refusal says that tapestry has to let go of it, and the base is taken once it has', async () => {
   const c = await setup();
-  for (const [what, address, here] of [['header', BASE_HEADER, BASE_HEADER.split(P).join(B)], ['element', c.baseElemAddrP, c.elemHere]]) {
+  const superset = `39999:${P}:base-item-superset`;
+  const schema = `39999:${P}:base-item-schema`;
+  for (const [what, address, here = address.split(P).join(B)] of [['header', BASE_HEADER], ['superset', superset], ['schema', schema], ['element', c.baseElemAddrP, c.elemHere]]) {
     const other = I.copy(c.side);
-    const carried = what === 'header' ? [BASE_HEADER] : [BASE_HEADER, `39999:${P}:base-item-superset`, c.baseElemAddrP];
+    const carried = { header: [BASE_HEADER], superset: [superset], schema: [schema], element: [BASE_HEADER, superset, c.baseElemAddrP] }[what];
     for (const u of carried) other.nodes.push(nodeOf(c.alphaDoc, u));
     for (const r of c.alphaDoc.relationships) if (carried.includes(r.from) && carried.includes(r.to)) other.relationships.push(I.copy(r));
     listNode(other, address, what);
@@ -127,12 +130,16 @@ test('LM4: another tapestry carries the base\'s header or element before the bas
     const back = step(held, `carried ${what}: other lets go`, c.side, 200).state;
     baseMoves(step(back, `carried ${what}: base after it`, c.alphaDoc, 200).state, `carried ${what}`, c);
   }
-  // A layer that lists its base's concept is still told to import the base.
-  const layer = I.copy(c.side);
-  layer.nodes.push(nodeOf(c.alphaDoc, BASE_HEADER));
-  listNode(layer, BASE_HEADER, 'base-item');
-  const { body } = step(c.withBase, 'carried header, base first: other', layer, 409);
-  assert(/import "Own Alpha" \([^)]*\) instead of listing its concept/.test(body.error), `with the base here first, the other is told to import it; got ${body.error}`);
+  // With the base here first, a tapestry that lists the base's header, or imports its concept graph, is told to import the base.
+  const listing = I.copy(c.side);
+  listing.nodes.push(nodeOf(c.alphaDoc, BASE_HEADER));
+  listNode(listing, BASE_HEADER, 'base-item');
+  const importing = I.copy(c.side);
+  O.setGraphJson(importing, importing.root, (j) => { j.graph.imports.push({ slug: 'base-item-concept-graph', uuid: BASE_GRAPH }); });
+  for (const [how, doc] of [['listed', listing], ['its concept graph imported', importing]]) {
+    const { body } = step(c.withBase, `base first, header ${how}`, doc, 409);
+    assert(/import "Own Alpha" \([^)]*\) instead of listing its concept/.test(body.error) && !/held it here first/.test(body.error), `header ${how}: told to import Own Alpha; got ${body.error}`);
+  }
 });
 
 test('LM5: another tapestry lists the base and all it holds: the base\'s answer names each node as the other\'s; once the other lets go, the base changes them', async () => {
