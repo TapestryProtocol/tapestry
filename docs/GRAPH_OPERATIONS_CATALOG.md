@@ -253,7 +253,7 @@ Who may call: the owner and admins for `get`; the owner for `check` and `rebuild
 | `check` | Rebuild a node's JSON from the graph and compare it with the cached copy (D10's check) | `scope` → the differences | Partial: `GET /api/tapestry-key/derive-status` counts derived and underived nodes per label; nothing compares a cached copy with a fresh build. |
 | `rebuild` | Rebuild a node, a concept's elements, or everything | `scope` → how many were rebuilt | Exists: `POST /api/tapestry-key/derive/:key` and `POST /api/tapestry-key/derive-all/:label`. |
 
-`POST /api/tapestry-key/:key` is closed (410); only the derive step writes to the cache (`graph update-node` updates node JSON, and `POST /api/tapestry-key/derive/:key` or `derive-all/:label` rebuilds the cache). `GET /api/tapestry-key/:key` stays open.
+`POST /api/tapestry-key/:key` is closed (410); only the derive step writes to the cache (`graph update-node` updates node JSON, and `POST /api/tapestry-key/derive/:key` or `derive-all/:label` rebuilds the cache). `GET /api/tapestry-key/:key` answers the stored JSON.
 
 ## 8. Lifecycle
 
