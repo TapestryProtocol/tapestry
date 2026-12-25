@@ -9632,7 +9632,7 @@ test('FG8 (writes list slow pipe and decision 0008 superset rule): writes list o
     'ADR 0008 must not claim the post-read install window "is the instance\'s to hold"');
 });
 
-test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /api/firmware/install, and installed-firmware-list migration each invalidate the 5s reader cache immediately (including when post-commit steps fail) so an immediate HTTP write answers firmware-locked', async () => {
+test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /api/firmware/install, and installed-firmware-list migration each invalidate the 5s reader cache immediately (when they finish and when post-commit steps fail) so an immediate HTTP write answers firmware-locked', async () => {
   const { createMcpHandler } = await import(pathToFileURL(path.join(MCP_DIR, 'node_modules/@modelcontextprotocol/server/dist/index.mjs')).href);
   const serverMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/server.js')).href);
   const guardMod = await import(pathToFileURL(path.join(MCP_DIR, 'src/firmware-guard.js')).href);
@@ -9768,7 +9768,7 @@ test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /ap
       on() { return this; },
     });
 
-    // 4a & 4b. lifecycle seed-firmware: normal commit AND post-commit throw before reloadReader.
+    // lifecycle seed-firmware: a run that finishes, one whose reload of the list fails, and one that throws after its commit.
     const graphMod = require(graphPath);
     const origGraphRead = graphMod.read;
     const origGraphWriteTx = graphMod.writeTransaction;
@@ -9790,9 +9790,35 @@ test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /ap
       seedHelper.rulesCheck = async () => ({ findings: 0, rules: [], judged: 0, first: [], more: 0, leftOut: [] });
       seedHelper.relationshipsAnswer = () => ({ added: [], removed: [], changed: [], kept: [] });
 
-      // 4b: seed-firmware commits new list and throws in refreshCache (before reloadReader).
-      await warmStaleCacheWithoutTarget();
       seedHelper.apply = async () => { listIncludesTarget = true; return { written: [], letterOutOfDate: [], change: { id: 'c1' } }; };
+
+      // It finishes: the next write is refused.
+      await warmStaleCacheWithoutTarget();
+      seedHelper.refreshCache = async () => 0;
+      const finished = await seedOp.run({}, { caller: { role: 'local' } });
+      assert(finished.version === '1.0.0' && finished.change && finished.change.id === 'c1', `seed-firmware must finish; got ${show(finished)}`);
+      await assertImmediateWriteLocked('seed-firmware-finished');
+
+      // It finishes, and a write sent while it still rebuilds the caches is refused too.
+      await warmStaleCacheWithoutTarget();
+      let sentWhileCaching = false;
+      seedHelper.refreshCache = async () => { await assertImmediateWriteLocked('seed-firmware-while-caching'); sentWhileCaching = true; return 0; };
+      await seedOp.run({}, { caller: { role: 'local' } });
+      assert(sentWhileCaching, 'the write must be sent while the caches are rebuilt');
+      seedHelper.refreshCache = async () => 0;
+
+      // It finishes, though its own reload of the list fails: the next read loads the list.
+      await warmStaleCacheWithoutTarget();
+      const warn = console.warn;
+      const warned = [];
+      console.warn = (...a) => warned.push(a.join(' '));
+      graphMod.read = async () => { throw new Error('reload read failed'); };
+      try { await seedOp.run({}, { caller: { role: 'local' } }); } finally { console.warn = warn; graphMod.read = makeGraphRead(); }
+      assert(warned.some((w) => /reload read failed/.test(w)), `the failed reload must be logged; got ${show(warned)}`);
+      await assertImmediateWriteLocked('seed-firmware-reload-failed');
+
+      // It throws after its commit, while the caches are rebuilt.
+      await warmStaleCacheWithoutTarget();
       seedHelper.refreshCache = async () => { throw new Error('post-commit cache failure'); };
       let seedErr = null;
       try { await seedOp.run({}, { caller: { role: 'local' } }); } catch (e) { seedErr = e; }
@@ -9808,7 +9834,7 @@ test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /ap
       if (origStore) require.cache[lifecycleStorePath] = origStore; else delete require.cache[lifecycleStorePath];
     }
 
-    // 4c. POST /api/firmware/install: normal, keepFirmwareEdits, and failure after writing list
+    // POST /api/firmware/install: normal, keepFirmwareEdits, and failure after writing list
     // (seedFirmware stub intentionally omits its own invalidate() so installRoute.js's finally is tested alone).
     const loadInstallRoute = ({ editsCount = 0, installWritesTarget = false, seedThrowsAfterWrite = false, seedWritesTarget = true }) => {
       require.cache[accessPath] = { id: accessPath, filename: accessPath, loaded: true, exports: { localTrustOn: () => true } };
@@ -9856,7 +9882,7 @@ test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /ap
     assert(failRes.statusCode === 500, `expected 500 on post-write seed failure; got ${failRes.statusCode}`);
     await assertImmediateWriteLocked('install-route-post-write-throw');
 
-    // 4d. lifecycle migrate installed-firmware-list (applyList invalidates even when callOperation throws after writing list).
+    // lifecycle migrate installed-firmware-list (applyList invalidates even when callOperation throws after writing list).
     delete require.cache[migrationsPath];
     require.cache[opsIndexPath] = {
       id: opsIndexPath, filename: opsIndexPath, loaded: true,
