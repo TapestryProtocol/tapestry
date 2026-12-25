@@ -9,7 +9,8 @@
  *   statusOf(answer, checked, state, WORDS)  answer, list-node-status'; checked, a Map from tapestryKey to
  *                     check-validation's entry, what has arrived; state, 'checking', 'in' or 'failed'
  *                     → { checks, lines, choices, concepts, rows }
- *     checks    the four checks, each { id, label, mark, line }: mark null for none
+ *     checks    the four checks, each { id, label, mark, line }: mark null for none. Validation has short: true as well when
+ *               the graph has too many words to list, so none was checked
  *     lines     the text over the table: what it leaves out
  *     choices   the table's buttons, each { key, template, count }; one with no rows is left out, "All" apart.
  *               While the words are checked, the two that read validation have a null count and `off`
@@ -51,7 +52,7 @@ function orphansCheck({ total, tags, changes, people, cards, others }, WORDS) {
 
 function validationCheck(answer, rows, state, WORDS) {
   const m = answer.words;
-  if (!answer.listed) return { mark: null, line: WORDS.HA46[5] };
+  if (!answer.listed) return { mark: null, line: WORDS.HA46[5], short: true };
   if (!m) return { mark: null, line: WORDS.HA42[4] };
   const words = rows.filter((r) => r.isWord);
   const fails = words.filter((r) => r.validation.mark === 'fails').length;
