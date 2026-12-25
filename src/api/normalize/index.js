@@ -298,6 +298,36 @@ function planPropertyTree(schema, { primaryUuid, schemaUuid, primaryName, schema
   return { rootParentUuid, rootParentName, rootParentSlug, items };
 }
 
+/**
+ * The properties generate-property-tree takes out of a tree, worked out before its first write: every :Property that
+ * leads to the root in 1..10 links once the planned properties are linked, except the ones the call keeps. A node on
+ * the way needs no Property label. The pre-check and the detaching loop both use this one list, as { uuid, name }.
+ */
+function planPropertyDetach(links, { items, rootParentUuid, keep }) {
+  const childrenOf = new Map();
+  for (const link of links) addAdjacencyEdge(childrenOf, link.to, link.from);
+  for (const item of items) addAdjacencyEdge(childrenOf, item.parentUuid, item.propUuid);
+  const reached = new Set();
+  let frontier = new Set([rootParentUuid]);
+  for (let depth = 1; depth <= 10 && frontier.size; depth++) {
+    const next = new Set();
+    for (const parent of frontier) {
+      for (const child of childrenOf.get(parent) || []) {
+        if (reached.has(child)) continue;
+        reached.add(child);
+        next.add(child);
+      }
+    }
+    frontier = next;
+  }
+  const detach = new Map();
+  for (const { from, isProperty, uuid, name } of links) {
+    if (!isProperty || !uuid || !reached.has(from) || keep.has(uuid) || uuid.endsWith('-primary-property')) continue;
+    detach.set(uuid, { uuid, name });
+  }
+  return [...detach.values()];
+}
+
 /** Add a directed edge into a Map<string, Set<string>> adjacency index. */
 function addAdjacencyEdge(map, from, to) {
   if (!from || !to) return;
@@ -4004,39 +4034,21 @@ async function handleGeneratePropertyTree(req, res) {
     const graphRelationships = [];
     const relTypeSlug = REL.PROPERTY_MEMBERSHIP;
 
+    // The properties this call takes out of the tree, on the links as they will be once the planned ones are in.
+    const plannedPropUuids = treePlan.items.map((item) => item.propUuid);
+    const propLinks = await runCypher(`
+      MATCH (p)-[:${REL.PROPERTY_MEMBERSHIP}]->(parent)
+      RETURN coalesce(p.uuid, elementId(p)) AS from, coalesce(parent.uuid, elementId(parent)) AS to,
+             p.uuid AS uuid, p.name AS name, p:Property AS isProperty
+    `, {});
+    const orphans = planPropertyDetach(propLinks, {
+      items: treePlan.items,
+      rootParentUuid: treePlan.rootParentUuid,
+      keep: new Set([...plannedPropUuids, primaryUuid].filter(Boolean)),
+    });
+
     if (!firmwareLock.isInstallRequest(req)) {
-      const plannedPropUuids = treePlan.items.map((item) => item.propUuid);
-      const keepSet = new Set(plannedPropUuids);
-      if (primaryUuid) keepSet.add(primaryUuid);
-
-      // Compute every property reachable within 1..10 hops of rootParentUuid AFTER linking
-      // the planned property edges so properties joined through this call are checked too.
-      const propEdgeRows = await runCypher(`
-        MATCH (p:Property)-[:${REL.PROPERTY_MEMBERSHIP}]->(parent)
-        WHERE p.uuid IS NOT NULL AND parent.uuid IS NOT NULL
-        RETURN p.uuid AS from, parent.uuid AS to
-      `, {});
-      const childrenByParent = new Map();
-      for (const row of propEdgeRows) addAdjacencyEdge(childrenByParent, row.to, row.from);
-      for (const item of treePlan.items) addAdjacencyEdge(childrenByParent, item.parentUuid, item.propUuid);
-
-      const postWriteInTree = new Set();
-      let frontier = new Set([treePlan.rootParentUuid]);
-      for (let depth = 1; depth <= 10; depth++) {
-        const next = new Set();
-        for (const parent of frontier) {
-          const kids = childrenByParent.get(parent);
-          if (!kids) continue;
-          for (const child of kids) {
-            if (!child.endsWith('-primary-property')) postWriteInTree.add(child);
-            next.add(child);
-          }
-        }
-        if (next.size === 0) break;
-        frontier = next;
-      }
-
-      const orphanUuids = [...postWriteInTree].filter((u) => !keepSet.has(u));
+      const orphanUuids = orphans.map((o) => o.uuid);
       const planned = [rows[0].headerUuid, schemaUuid, primaryUuid, ...plannedPropUuids, ...orphanUuids, propGraphUuid].filter(Boolean);
       if (firmwareLock.refuseLockedAddresses(res, planned, { req, name: concept, conceptCode: 'firmware-concept' })) return;
       for (const orphanUuid of orphanUuids) {
@@ -4122,39 +4134,23 @@ async function handleGeneratePropertyTree(req, res) {
     }
 
     // ── Unhook orphaned properties ──
-    // Find all property nodes in the tree that were NOT created/updated in this run.
+    // The planned list: properties in the tree that this run neither created nor updated.
     // Remove their IS_A_PROPERTY_OF and HAS_ELEMENT edges (don't delete the events).
-    {
-      const createdUuids = new Set(created.map(c => c.uuid));
-      // Also keep the primary property
-      if (primaryUuid) createdUuids.add(primaryUuid);
+    for (const orphan of orphans) {
+      // Remove IS_A_PROPERTY_OF edge (unhook from tree)
+      await writeCypher(`
+        MATCH (p:NostrEvent|TapestryNode {uuid: $uuid})-[r:${REL.PROPERTY_MEMBERSHIP}]->()
+        DELETE r
+      `, { uuid: orphan.uuid });
 
-      // Find all properties currently wired into this concept's tree
-      const treeRoot = primaryUuid || schemaUuid;
-      const allInTree = await runCypher(`
-        MATCH (p:Property)-[:${REL.PROPERTY_MEMBERSHIP}*1..10]->(root:NostrEvent|TapestryNode {uuid: $treeRoot})
-        WHERE NOT p.uuid ENDS WITH '-primary-property'
-        RETURN DISTINCT p.uuid AS uuid, p.name AS name
-      `, { treeRoot });
-
-      const orphans = allInTree.filter(p => !createdUuids.has(p.uuid));
-
-      if (orphans.length > 0) {
-        for (const orphan of orphans) {
-          // Remove IS_A_PROPERTY_OF edge (unhook from tree)
-          await writeCypher(`
-            MATCH (p:NostrEvent|TapestryNode {uuid: $uuid})-[r:${REL.PROPERTY_MEMBERSHIP}]->()
-            DELETE r
-          `, { uuid: orphan.uuid });
-
-          // Remove HAS_ELEMENT edge from property superset (if any)
-          await writeCypher(`
-            MATCH ()-[r:${REL.CLASS_THREAD_TERMINATION}]->(p:NostrEvent|TapestryNode {uuid: $uuid})
-            DELETE r
-          `, { uuid: orphan.uuid });
-        }
-        console.log(`[generate-property-tree] Unhooked ${orphans.length} orphaned properties: ${orphans.map(o => o.name).join(', ')}`);
-      }
+      // Remove HAS_ELEMENT edge from property superset (if any)
+      await writeCypher(`
+        MATCH ()-[r:${REL.CLASS_THREAD_TERMINATION}]->(p:NostrEvent|TapestryNode {uuid: $uuid})
+        DELETE r
+      `, { uuid: orphan.uuid });
+    }
+    if (orphans.length > 0) {
+      console.log(`[generate-property-tree] Unhooked ${orphans.length} orphaned properties: ${orphans.map(o => o.name).join(', ')}`);
     }
 
     // Update property tree graph JSON

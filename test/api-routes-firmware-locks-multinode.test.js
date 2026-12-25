@@ -31,6 +31,8 @@
  *   MN7  POST /api/normalize/prune-superset-edges on links to elements that are themselves sets: the links left are
  *        the ones a path that uses no link twice gives, on a superset that is its own element, sets that lead back to
  *        it, a ring of three, and paths through a node without an address; a locked link writes nothing.
+ *   MN8  POST /api/normalize/generate-property-tree: every node whose links the call takes away is on the list it
+ *        checks, under a property, a list item or a node without an address, and on random trees.
  */
 
 const fs = require('fs');
@@ -643,19 +645,35 @@ async function main() {
   }
 
   const resolveBody = (b) => JSON.parse(JSON.stringify(b), (_k, v) => (typeof v === 'string' && v.startsWith('$U.') ? U[v.slice(3)] : v));
-  const beforePub = publishedEvents.length, beforeW = neo4jWrites;
-  const res = await callApp(spec.route, resolveBody(spec.body || {}), { asInstall: !!spec.asInstall });
-  const pNode = state.nodes.find((n) => n.props.uuid === U.fwLockedProp);
-  const fwPropRels = pNode ? state.rels.filter((r) => r.from === pNode.eid || r.to === pNode.eid).map((r) => r.type).sort() : [];
-  const pubDTags = publishedEvents.slice(beforePub).map((e) => (e.tags || []).find((t) => t[0] === 'd')?.[1] || null);
-  const out = {
-    res,
-    publishedDelta: publishedEvents.length - beforePub,
-    pubDTags,
-    writesDelta: neo4jWrites - beforeW,
-    fwPropRels,
-    links: spec.showLinks ? linksOf(state, spec.showLinks) : null,
+  /** One call on the graph as it stands, and what it changed. */
+  const callAndReport = async (sp) => {
+    const beforePub = publishedEvents.length, beforeW = neo4jWrites;
+    const res = await callApp(sp.route, resolveBody(sp.body || {}), { asInstall: !!sp.asInstall });
+    const pNode = state.nodes.find((n) => n.props.uuid === U.fwLockedProp);
+    const fwPropRels = pNode ? state.rels.filter((r) => r.from === pNode.eid || r.to === pNode.eid).map((r) => r.type).sort() : [];
+    const pubDTags = publishedEvents.slice(beforePub).map((e) => (e.tags || []).find((t) => t[0] === 'd')?.[1] || null);
+    return {
+      res,
+      publishedDelta: publishedEvents.length - beforePub,
+      pubDTags,
+      writesDelta: neo4jWrites - beforeW,
+      fwPropRels,
+      links: sp.showLinks ? linksOf(state, sp.showLinks) : null,
+    };
   };
+  if (spec.batch) {
+    // Many cases in one process, each on a graph of its own.
+    const outs = [];
+    for (const sp of spec.batch) {
+      Object.assign(state, buildState(sp).state);
+      require(path.join(ROOT, 'src/lib/installedFirmware')).invalidate();
+      const linksBefore = sp.showLinks ? linksOf(state, sp.showLinks) : null;
+      outs.push({ ...(await callAndReport(sp)), linksBefore });
+    }
+    process.stdout.write('\\n@@RESULT@@' + JSON.stringify({ outs }) + '\\n');
+    return;
+  }
+  const out = await callAndReport(spec);
   process.stdout.write('\\n@@RESULT@@' + JSON.stringify(out) + '\\n');
 }
 main().catch((err) => { process.stdout.write('\\n@@RESULT@@' + JSON.stringify({ error: String(err && err.stack || err) }) + '\\n'); process.exitCode = 1; });
@@ -1063,6 +1081,70 @@ test('MN7: prune-superset-edges judges a link to an element on paths that use no
   const locked = runChild({ route: '/api/normalize/prune-superset-edges', body: { concept: 'gem', relType: 'HAS_ELEMENT' }, ...ring, extraFwRels: [{ from: at('gem-superset'), type: 'HAS_ELEMENT', to: at('gem-x') }], showLinks: ['HAS_ELEMENT', 'IS_A_SUPERSET_OF'] });
   assert(locked.res.status === 409 && locked.res.body.code === 'firmware-membership' && locked.writesDelta === 0, `a locked link to an element: 409 and zero writes; got ${JSON.stringify(locked.res)}`);
   assert(gemLinks(locked).length === 3, `a locked link to an element: every link stays; got ${JSON.stringify(gemLinks(locked))}`);
+});
+
+const PROPERTY_LINKS = ['IS_A_PROPERTY_OF', 'HAS_ELEMENT'];
+/** The concept "gem" with a schema of one field, its primary property, the nodes given as { d: labels }, and links. */
+function gemTree(nodes, links) {
+  const pp = at('gem-primary-property');
+  const ref = (d) => (d === 'root' ? pp : d === 'properties' ? at('property-superset') : d === 'bare' ? 'bare' : at(d));
+  return {
+    route: '/api/normalize/generate-property-tree',
+    body: { concept: 'gem' },
+    showLinks: PROPERTY_LINKS,
+    addNodes: [
+      { uuid: at('gem', 39998), labels: NODE.header, name: 'gem' },
+      { uuid: at('gem-schema'), labels: NODE.schema, name: 'gem schema', tags: [['d', 'gem-schema'], ['json', JSON.stringify({ jsonSchema: { type: 'object', properties: { gem: { type: 'object', properties: { title: { type: 'string' } } } } } })]] },
+      { uuid: pp, labels: NODE.property, name: 'gem primary property' },
+      { ref: 'bare', labels: ['TapestryNode'], name: 'bare' },
+      ...Object.entries(nodes).map(([d, labels]) => ({ uuid: at(d), labels, name: d })),
+    ],
+    addRels: [
+      ['IS_THE_JSON_SCHEMA_FOR', at('gem-schema'), at('gem', 39998)],
+      ['IS_THE_PRIMARY_PROPERTY_FOR', pp, at('gem', 39998)],
+      ...links.map(([from, to]) => (from === 'properties' ? ['HAS_ELEMENT', ref(from), ref(to)] : ['IS_A_PROPERTY_OF', ref(from), ref(to)])),
+    ],
+  };
+}
+/** The nodes whose own property link, or whose place among the properties, is gone after a call. */
+function nodesThatLostLinks(out) {
+  const left = new Set(out.links);
+  return [...new Set(out.linksBefore.filter((l) => !left.has(l)).map((l) => (l.includes(' -HAS_ELEMENT-> ') ? l.split(' ')[2] : l.split(' ')[0])))].sort();
+}
+
+test('MN8: generate-property-tree checks every node whose links it takes away, whatever nodes stand between it and the root', () => {
+  // The property "leaf" two links below the root, under a node of each kind.
+  for (const [label, nodes, mid] of [
+    ['a property', { mid: NODE.property, leaf: NODE.property }, 'mid'],
+    ['a list item', { mid: NODE.item, leaf: NODE.property }, 'mid'],
+    ['a node without an address', { leaf: NODE.property }, 'bare'],
+  ]) {
+    const tree = gemTree(nodes, [[mid, 'root'], ['leaf', mid], ['properties', 'leaf']]);
+    const [free, locked] = runChild({ batch: [tree, { ...tree, extraFwNodes: [at('leaf')] }] }).outs;
+    assert(free.res.status === 200 && free.res.body.success === true && nodesThatLostLinks(free).includes('leaf'), `under ${label}: an ordinary property is taken out of the tree; got ${JSON.stringify(free)}`);
+    assert(locked.res.status === 409 && locked.res.body.code === 'firmware-node' && locked.writesDelta === 0 && locked.publishedDelta === 0, `under ${label}: a locked property is refused, zero writes; got ${JSON.stringify(locked.res)} after ${locked.writesDelta} writes`);
+    assert(nodesThatLostLinks(locked).length === 0, `under ${label}: every link of a locked property stays; got ${JSON.stringify(locked.links)}`);
+  }
+
+  // Random trees of properties and list items: lock each node in turn, and the call is refused exactly for the nodes
+  // that lose a link when nothing is locked.
+  let seed = 20261224;
+  const rnd = (n) => { seed = (seed * 1664525 + 1013904223) % 4294967296; return Math.floor((seed / 4294967296) * n); };
+  const trees = [];
+  for (let i = 0; i < 60; i++) {
+    const names = Array.from({ length: 3 + rnd(5) }, (_, k) => `n${k}`);
+    const nodes = Object.fromEntries(names.map((d) => [d, rnd(3) ? NODE.property : NODE.item]));
+    const links = names.map((d, k) => [d, ['root', ...names.slice(0, k)][rnd(k + 1)]]);
+    for (let k = rnd(3); k > 0; k--) links.push([names[rnd(names.length)], ['root', ...names][rnd(names.length + 1)]]);
+    for (const d of names) if (rnd(2)) links.push(['properties', d]);
+    trees.push({ names, spec: gemTree(nodes, links) });
+  }
+  const free = runChild({ batch: trees.map((t) => t.spec) }).outs;
+  const cases = trees.flatMap((t, i) => t.names.map((d) => ({ i, d, lost: nodesThatLostLinks(free[i]).includes(d), spec: { ...t.spec, extraFwNodes: [at(d)] } })));
+  const outs = runChild({ batch: cases.map((c) => c.spec) }).outs;
+  assert(cases.some((c) => c.lost) && cases.some((c) => !c.lost), 'the random trees hold nodes of both kinds');
+  const wrong = cases.filter((c, k) => (c.lost ? !(outs[k].res.status === 409 && outs[k].writesDelta === 0 && outs[k].publishedDelta === 0) : outs[k].res.status !== 200));
+  assert(wrong.length === 0, `${wrong.length} of ${cases.length} cases on ${trees.length} random trees: a node that loses a link is refused when locked with zero writes, any other isn't; the first ${JSON.stringify(wrong.slice(0, 3).map(({ i, d, lost }) => ({ tree: i, node: d, lost })))}`);
 });
 
 async function run() {
