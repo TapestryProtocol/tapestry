@@ -42,7 +42,7 @@ As the owner or an admin looking at the Atoms a word would get, I want to create
 
 As in story 2, whose operation does the writing. Each handle takes the instance's assistant key, resolved at runtime.
 
-- `39998:<SBA>:atom`, `39998:<SBA>:tapestry-value`: each Atom and value made is an element of one. On david.tapestry.ninja alone today, so everywhere else the button leads to the refusal that names what is missing, as on "Node reduction".
+- `39998:<SBA>:atom`, `39998:<SBA>:tapestry-value`: each Atom and value made is an element of one. When this was written, only david.tapestry.ninja had them. Staging has them since later that day (see Evidence). On an instance without them the button leads to the refusal that names what is missing, as on "Node reduction".
 
 ## Out of scope
 
@@ -62,6 +62,26 @@ None. Two calls were stated in the approved design:
 ## Deviations
 
 - **A preview opened on a dashed Atom while the new Atoms are being read closes too** (WA-U32). The ADR's "Settled here", point 4, speaks only of one open when they are made. AC3 says nothing on the page still calls an Atom proposed, and that one would have.
+
+## Evidence
+
+**On staging (2026-12-25, UTC).** The story merged into staging at 14:51:32 UTC as `82cb7a0ab` (TapestryProtocol/tapestry#647).
+- **Before the merge:** CI passed on `15a4f0767`, the six `stack-free-part` jobs and `stack-free` (run 51798834540). Staging's safe-to-merge check was not run first, as it should have been. Asked 38 seconds after the merge, before the restart, staging answered safe.
+- **The deploy:** run 51802569665 succeeded. The smoke test passed, apart from `get-user-data`'s expected 504.
+- **Before the import:** the owner saw the button on a word's Graphical View. Pressing it led to the refusal that names the two concepts and three relationship types staging didn't have (AC4).
+
+**What staging was given.** At 19:10:34 UTC the owner imported a tapestry file with `import file` (change `a62838d2-8ed0-4a30-946b-1780379be7b0`).
+- **What it added:** 9 nodes and 5 relationships, with 9 links restored. It changed no node and removed no relationship.
+- **The nodes:** *atom* (`536c3def-b2f3-481d-bc3d-7e46fff542bc`) and *tapestry value* (`1197487e-fbd9-4ee7-8e09-e9d369c16fd8`) with their supersets, the three relationship types in the set "relationship types for reduction", and the tapestry "Atoms and tapestry values", which lists them.
+- **How it differs from david.tapestry.ninja:** neither concept has a placeholder validation node, and the descriptions are not the owner's own.
+
+**The first Atoms there.** At 19:12:01 UTC the owner pressed "Create its Atoms…" for "nostr.wine" (`71614d40-58f5-4cb1-a84b-4daad8216d5c`), a word of the concepts *nostr relay* and *word* (change `bfa1ab41-f5fb-4bb2-9551-ce742b873a59`). The graph was then read with the command-line client, as an admin.
+- **Every concept got its Atoms (AC3).** There are 6 Atoms, three in *nostr relay* and three in *word*, and 6 value nodes, all new. A dry run before the press had given the same counts.
+- **The links.** Each Atom has one relationship of each of the three types. The Atoms are elements of *atom*, and the values of *tapestry value*.
+- **The Atoms hold the same data.** The JSON rebuilt from them matches the word's own, and fits both its JSON Schemas.
+- **Again changes nothing.** A dry run after the press answered `already-atomized`.
+
+**Not checked on a live instance:** how the page looked, which only the owner saw. That covers the confirmation's new sentence (AC2) and the picture drawn again in place (AC3). The change entry doesn't say which of the two tabs the button was pressed on.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/node-reduction-verdict/0004-one-create-atoms-control-on-two-tabs.md`
