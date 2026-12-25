@@ -36,6 +36,8 @@
  *   MN9  POST /api/normalize/apply-enumerations: the pre-check looks at the header, schema node and primary property
  *        the save writes, on a header with two schema nodes and on a header the save finds by name.
  *   MN10 POST /api/normalize/add-to-set: the address the item's new event lands on is checked before it is signed.
+ *   MN11 One lock at a time: a case for each check that no other check of its route answers.
+ *   MN12 POST /api/normalize/wire-implicit-elements: a link one concept's turn takes away is gone for the next.
  */
 
 const fs = require('fs');
@@ -1217,6 +1219,70 @@ test('MN10: add-to-set checks the address the item\'s new event lands on before 
   const own = runChild(add(['ord-sample-elem-2', 'fw-sample-set']));
   assertDone(own, 'the event lands on the item\'s own address');
   assert(own.pubDTags[0] === 'ord-sample-elem-2', `the item is signed at its own address; published ${JSON.stringify(own.pubDTags)}`);
+});
+
+test('MN11: each check stands alone: one node, link or address is locked and nothing else is', () => {
+  // generate-property-tree: an extra property's address, then each of its links.
+  const extra = gemTree({ leaf: NODE.property, group: NODE.item }, [['leaf', 'root']]);
+  assertRefused(runChild({ ...extra, extraFwNodes: [at('leaf')] }), 'firmware-node', 'property tree, the address of a property it takes out');
+  assertRefused(runChild({ ...extra, extraFwRels: [{ from: at('leaf'), type: 'IS_A_PROPERTY_OF', to: at('gem-primary-property') }] }), 'firmware-link', 'property tree, the property link it takes away');
+  const inSet = { ...extra, addRels: [...extra.addRels, ['HAS_ELEMENT', at('group'), at('leaf')]] };
+  assertRefused(runChild({ ...inSet, extraFwRels: [{ from: at('group'), type: 'HAS_ELEMENT', to: at('leaf') }] }), 'firmware-membership', 'property tree, the membership it takes away');
+  assertDone(runChild(inSet), 'property tree, nothing locked');
+
+  // create-property: the concept's header, and its schema.
+  const prop = { route: '/api/normalize/create-property', body: { concept: 'note', name: 'extraProp', type: 'string' } };
+  assertRefused(runChild({ ...prop, extraFwNodes: ['$U.noteHeader'] }), 'firmware-concept', 'create-property, the header');
+  assertRefused(runChild({ ...prop, extraFwNodes: ['$U.noteSchema'] }), 'firmware-node', 'create-property, the schema');
+
+  // add-node-as-element: the link, with firmware's node at each end and an ordinary header and concept graph.
+  assertRefused(runChild({ route: '/api/normalize/add-node-as-element', body: { conceptUuid: '$U.noteHeader', nodeUuid: '$U.ordElem2' }, extraFwNodes: ['$U.noteSup', '$U.ordElem2'] }), 'firmware-membership', 'add-node-as-element, the link');
+
+  // add-to-set: an item without a Property label that is an element of the concept property.
+  assertRefused(runChild({ route: '/api/normalize/add-to-set', body: { setName: 'Ord Set', itemName: 'Ord Elem 2' }, addRels: [['HAS_ELEMENT', '$U.propSup', '$U.ordElem2']] }), 'made-elsewhere', 'add-to-set, the concepts the item belongs to');
+
+  // apply-enumerations: the schema node lands on a locked address, and the primary property on its own.
+  const landing = {
+    route: '/api/normalize/apply-enumerations',
+    body: { concept: 'gem' },
+    addNodes: [
+      { uuid: at('gem', 39998), labels: NODE.header, name: 'gem' },
+      { uuid: at('gem-schema'), labels: NODE.schema, name: 'gem schema', tags: [['d', 'fw-ptg-node'], ['d', 'gem-schema'], ['json', JSON.stringify({ jsonSchema: { type: 'object', properties: { cut: { type: 'string' } } } })]], tagUuids: ['g0', 'g1', 'g2'] },
+      { uuid: at('gem-primary-property'), labels: NODE.property, name: 'gem primary property' },
+    ],
+    addRels: [
+      ['IS_THE_JSON_SCHEMA_FOR', at('gem-schema'), at('gem', 39998)],
+      ['IS_THE_PRIMARY_PROPERTY_FOR', at('gem-primary-property'), at('gem', 39998)],
+      ['ENUMERATES', '$U.noteSup', at('gem-schema'), { sourcePath: 'word.slug', destinationPath: 'cut' }],
+    ],
+  };
+  assertRefused(runChild(landing), 'firmware-node', 'apply-enumerations, the address the schema lands on');
+
+  // create-set: the new set's address, under an ordinary parent, with no node there yet.
+  const newSet = { route: '/api/normalize/create-set', body: { name: 'New Set', parentUuid: '$U.noteSup', dTag: 'new-set' } };
+  assertRefused(runChild({ ...newSet, extraFwNodes: [at('new-set')] }), 'firmware-node', 'create-set, the new set\'s address');
+  assertDone(runChild(newSet), 'create-set, nothing locked');
+});
+
+test('MN12: wire-implicit-elements plans each concept on the links the ones before it leave', () => {
+  // alpha and its set are over each other, so alpha's link to "shared" is taken away; beta, over alpha, then links it.
+  const concept = (d) => ({ nodes: [{ uuid: at(d, 39998), labels: NODE.header, name: d }, { uuid: at(`${d}-superset`), labels: NODE.superset, name: `${d}s` }], rel: ['IS_THE_CONCEPT_FOR', at(d, 39998), at(`${d}-superset`)] });
+  const alpha = concept('alpha'), beta = concept('beta');
+  const item = (d, of) => ({ uuid: at(d), labels: NODE.item, name: d, tags: [['d', d], ['name', d], ['z', at(of, 39998)]] });
+  const wire = {
+    route: '/api/normalize/wire-implicit-elements',
+    body: {},
+    omitWordConcept: true,
+    omitWordZ: true,
+    showLinks: ['HAS_ELEMENT'],
+    addNodes: [...alpha.nodes, ...beta.nodes, { uuid: at('alpha-set'), labels: NODE.set, name: 'alpha set' }, item('new-in-alpha', 'alpha'), item('shared', 'beta')],
+    addRels: [alpha.rel, beta.rel, over(at('alpha-superset'), at('alpha-set')), over(at('alpha-set'), at('alpha-superset')), over(at('beta-superset'), at('alpha-superset')), has(at('alpha-superset'), at('shared'))],
+  };
+  const plain = runChild(wire);
+  const marked = runChild({ ...wire, asInstall: true });
+  assertDone(plain, 'wire-implicit-elements over two concepts');
+  assert(plain.links.includes('beta-superset -HAS_ELEMENT-> shared') && !plain.links.includes('alpha-superset -HAS_ELEMENT-> shared'), `beta links "shared" once alpha's link is gone; got ${JSON.stringify(plain.links)}`);
+  assert(JSON.stringify(plain.links) === JSON.stringify(marked.links), `the planned pass leaves the links the step-by-step pass leaves; got ${JSON.stringify(plain.links)} against ${JSON.stringify(marked.links)}`);
 });
 
 async function run() {
