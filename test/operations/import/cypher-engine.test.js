@@ -270,6 +270,21 @@ test('CE13 [tapestry-explorer-nodes #1]: CALL db.labels() gives each label some 
   assert(show(tied) === show([{ ks: ['x', 'a', 'y'], top: ['B'] }]), `two equal lists tie in ORDER BY, so the next key decides, and max gives the greatest list; got ${show(tied)}`);
 });
 
+test('CE14: a named path in a MATCH answers length(p), null where an OPTIONAL MATCH finds none, and nothing else reads it', () => {
+  const s = fresh();
+  E.run(s, 'CREATE (:N {k: 1})-[:R]->(:N {k: 2})-[:R]->(:N {k: 3})', {});
+  const got = rows(s, 'MATCH (a:N {k: 1}) OPTIONAL MATCH p = (a)-[:R*0..5]->(b) RETURN b.k AS k, length(p) AS n ORDER BY k');
+  assert(show(got) === show([{ k: 1, n: 0 }, { k: 2, n: 1 }, { k: 3, n: 2 }]), `each end with its distance; got ${show(got)}`);
+  const back = rows(s, 'MATCH (b:N {k: 3}) MATCH p = (a:N {k: 1})-[:R*]->(b) RETURN length(p) AS n');
+  assert(show(back) === show([{ n: 2 }]), `the same from a bound far end; got ${show(back)}`);
+  const none = rows(s, 'MATCH (a:N {k: 3}) OPTIONAL MATCH p = (a)-[:R]->(b) RETURN length(p) AS n');
+  assert(show(none) === show([{ n: null }]), `null for no path; got ${show(none)}`);
+  for (const q of ['MATCH p = (a:N)-[:R]->(b) RETURN p', 'MATCH p = (a:N)-[:R]->(b) RETURN size(p) AS n', 'MATCH p = (a:N)-[:R]->(b) WITH * RETURN 1 AS n', 'MERGE p = (a:N {k: 9})']) {
+    const e = throws(() => E.run(s, q, {}));
+    assert(e && E.isCantRun(e), `${q} is outside the subset; got ${e && e.message}`);
+  }
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
 module.exports = { run };

@@ -62,7 +62,7 @@ const MUST = [[DECL, 'ADR graph-operations-foundation/0003 Decision 2'], [MIGRAT
 const TA = 'ee'.repeat(32);
 /**
  * A graph as today's instances hold it: events with and without keys, one with the '{}' placeholder, tag nodes, an
- * event-less set (add-subset's), a placeholder the import made for an `a` tag, NostrUser nodes and a customer's
+ * event-less set, a placeholder the import made for an `a` tag, NostrUser nodes and a customer's
  * metrics set and card. No node has the label, and there is no rule.
  */
 function unmigratedNodes() {

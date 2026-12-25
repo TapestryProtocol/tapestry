@@ -251,6 +251,19 @@ async function refuseLockedElementLinks(res, conceptUuid, nodeUuids, { req }) {
   return false;
 }
 
+/**
+ * The headers of the concepts the property at `uuid` is in, each with the primary property or JSON schema node the
+ * property hangs from, itself included: [address].
+ */
+async function propertyConceptAddresses(uuid) {
+  if (!uuid) return [];
+  const rows = await runCypher(`
+    MATCH (p:NostrEvent|TapestryNode {uuid: $uuid})-[:${REL.PROPERTY_MEMBERSHIP}*0..]->(top)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}|${REL.CORE_NODE_JSON_SCHEMA}]->(h)
+    RETURN DISTINCT top.uuid AS topUuid, h.uuid AS headerUuid
+  `, { uuid });
+  return rows.flatMap((r) => [r.headerUuid, r.topUuid]).filter(Boolean);
+}
+
 // ── Node role definitions (shared by skeleton missing check, lock check, and writes) ──
 const SKELETON_ROLE_SPECS = Object.freeze([
   { role: 'superset', label: 'Superset', existingKey: 'supersetUuid', dTagFor: (slug) => `${slug}-superset` },
@@ -2365,7 +2378,7 @@ async function handleSaveSchema(req, res) {
     // found, not whichever one has the name (graph-operations-foundation #10).
     let primaryProperty;
     try {
-      const rec = await reconcilePrimaryPropertyForConcept(concept, { headerUuid });
+      const rec = await reconcilePrimaryPropertyForConcept(concept, { headerUuid, req });
       if (rec.success) {
         primaryProperty = { result: rec.result, ...(rec.properties ? { properties: rec.properties } : {}) };
       } else if (rec.code === 'no-primary-property' || rec.code === 'schema-shape' || rec.code === 'pp-unreadable') {
@@ -2413,7 +2426,7 @@ async function handleSaveSchema(req, res) {
 // the save found, so the fold reconciles that concept and no other
 // (graph-operations-foundation #10); the standalone endpoint still finds it by
 // name.
-async function reconcilePrimaryPropertyForConcept(concept, { headerUuid } = {}) {
+async function reconcilePrimaryPropertyForConcept(concept, { headerUuid, req } = {}) {
   // The save-schema lookup idiom, extended to the primary-property node.
   const header = headerUuid
     ? 'MATCH (h:NostrEvent|TapestryNode {uuid: $headerUuid})'
@@ -2486,6 +2499,27 @@ async function reconcilePrimaryPropertyForConcept(concept, { headerUuid } = {}) 
   const before = current && current.properties ? Object.keys(current.properties) : [];
   const wrapper = { ...ppWrapper, property: target };
 
+  if (!firmwareLock.isInstallRequest(req)) {
+    const lockErr = firmwareLock.addressesLockRefusal(
+      [rows[0].headerUuid, schemaUuid, ppUuid],
+      { req, name: concept, conceptCode: 'firmware-concept' },
+    );
+    if (lockErr) return { success: false, status: 409, code: lockErr.code, error: lockErr.message };
+    const taPub = nt().getPublicKey(getPrivkey());
+    const ppTagRows = await runCypher(`
+      MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)
+      RETURN t.type AS type, t.value AS value
+      ORDER BY t.uuid
+    `, { uuid: ppUuid });
+    const ppKind = ppUuid.startsWith('39998:') ? 39998 : 39999;
+    const writeErr = firmwareLock.writeLockRefusal(
+      ppUuid,
+      { kind: ppKind, tags: ppTagRows.map((t) => [t.type, t.value]) },
+      { req, pubkey: taPub, name: concept },
+    );
+    if (writeErr) return { success: false, status: 409, code: writeErr.code, error: writeErr.message };
+  }
+
   await regenerateJson(ppUuid, wrapper);
 
   return {
@@ -2506,7 +2540,11 @@ async function handleReconcilePrimaryProperty(req, res) {
     }
     const { concept } = req.body || {};
     if (!concept) return res.status(400).json({ success: false, error: 'Missing concept name' });
-    return res.json(await reconcilePrimaryPropertyForConcept(concept));
+    const out = await reconcilePrimaryPropertyForConcept(concept, { req });
+    if (out.status === 409) {
+      return res.status(409).json({ success: false, code: out.code, error: out.error });
+    }
+    return res.json(out);
   } catch (error) {
     console.error('normalize/reconcile-primary-property error:', error);
     return res.status(500).json({ success: false, error: error.message });
@@ -4339,23 +4377,22 @@ async function handleMigratePrimaryPropertyZTags(req, res) {
       MATCH (n:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h:ListHeader)
       MATCH (n)-[:HAS_TAG]->(z:NostrEventTag {type: 'z'})
       WHERE z.value <> $newZTag
-      RETURN n.uuid AS uuid, n.name AS name, z.value AS oldZTag
+      RETURN DISTINCT n.uuid AS uuid, n.name AS name, z.value AS oldZTag
     `, { newZTag });
 
     if (ppNodes.length === 0) {
       return res.json({ success: true, message: 'All primary property nodes already have correct z-tags.', migrated: [] });
     }
 
-    const migrated = [];
+    // Read, build and check every planned event before the first write, so a locked target or an event the graph can't take refuses with zero writes.
+    const planned = [];
     for (const pp of ppNodes) {
-      // Read existing tags
       const tagRows = await runCypher(`
         MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)
         RETURN t.type AS type, t.value AS value, t.value1 AS value1, t.value2 AS value2
         ORDER BY t.uuid
       `, { uuid: pp.uuid });
 
-      // Rebuild tags with corrected z-tag
       const tags = tagRows.map(t => {
         const tag = [t.type];
         if (t.type === 'z') {
@@ -4369,6 +4406,23 @@ async function handleMigratePrimaryPropertyZTags(req, res) {
       });
 
       const kind = pp.uuid.startsWith('39998:') ? 39998 : 39999;
+      planned.push({ pp, kind, tags });
+    }
+
+    if (!firmwareLock.isInstallRequest(req)) {
+      const taPub = nt().getPublicKey(getPrivkey());
+      for (const item of planned) {
+        if (firmwareLock.refuseLockedWrite(res, item.pp.uuid, { kind: item.kind, tags: item.tags }, { req, pubkey: taPub, name: item.pp.name })) return;
+      }
+    }
+
+    for (const { pp, kind, tags } of planned) {
+      const invalid = firmwareLock.unsignedEventError({ kind, tags, content: '' });
+      if (invalid) return res.status(400).json({ success: false, code: 'invalid-event', error: `"${pp.name || pp.uuid}" (${pp.uuid}): ${invalid}. Nothing changed.` });
+    }
+
+    const migrated = [];
+    for (const { pp, kind, tags } of planned) {
       const evt = signAndFinalize({ kind, tags, content: '' });
       await publishToStrfry(evt);
       await importEventDirect(evt, pp.uuid);
@@ -4391,6 +4445,8 @@ async function handleMigratePrimaryPropertyZTags(req, res) {
 // POST /api/normalize/link-concepts
 //   Body: { parent: "<concept name>", child: "<concept name>" }
 //   Creates IS_A_SUPERSET_OF between parent's Superset → child's Superset.
+//   To be closed, like set-slug below, once the client outside this
+//   repository that calls it has moved to graph link-set.
 // ══════════════════════════════════════════════════════════════
 async function handleLinkConcepts(req, res) {
   try {
@@ -4431,8 +4487,9 @@ async function handleLinkConcepts(req, res) {
       return res.json({ success: false, error: `"${p.concept}" is already a superset of "${c.concept}"` });
     }
 
-    // Create relationship event
-    const relEvent = signAndFinalize({
+    // The link is checked, and its event planned and checked, before anything is signed, published or written.
+    if (firmwareLock.refuseLockedLink(res, p.supersetUuid, c.supersetUuid, REL.CLASS_THREAD_PROPAGATION, { req })) return;
+    const relTemplate = {
       kind: 39999, content: '',
       tags: [
         ['d', randomDTag()],
@@ -4442,7 +4499,11 @@ async function handleLinkConcepts(req, res) {
         ['nodeTo', c.supersetUuid],
         ['relationshipType', REL.CLASS_THREAD_PROPAGATION],
       ],
-    });
+    };
+    const invalid = firmwareLock.unsignedEventError(relTemplate);
+    if (invalid) return res.status(400).json({ success: false, code: 'invalid-event', error: `${invalid}. Nothing changed.` });
+
+    const relEvent = signAndFinalize(relTemplate);
     await publishToStrfry(relEvent);
     await importEventDirect(relEvent, `39999:${relEvent.pubkey}:${relEvent.tags.find(t=>t[0]==='d')[1]}`);
 
@@ -4468,6 +4529,8 @@ async function handleLinkConcepts(req, res) {
 // POST /api/normalize/enumerate
 //   Body: { enumeratingConcept, property, targetConcept, propertyType?, createProperty? }
 //   Creates ENUMERATES relationship + optionally creates Property + IS_A_PROPERTY_OF.
+//   To be closed, like set-slug below, once the client outside this
+//   repository that calls it has moved to graph enumerate.
 // ══════════════════════════════════════════════════════════════
 async function handleEnumerate(req, res) {
   try {
@@ -4499,7 +4562,7 @@ async function handleEnumerate(req, res) {
       LIMIT 1
     `, { name: propName });
 
-    let propUuid, propDisplayName;
+    let propUuid, propDisplayName, parentUuid = null, propTemplate = null;
     if (propRows.length > 0) {
       propUuid = propRows[0].uuid;
       propDisplayName = propRows[0].name;
@@ -4517,27 +4580,20 @@ async function handleEnumerate(req, res) {
       if (!ppRows.length || !ppRows[0].uuid) {
         return res.json({ success: false, error: `Concept "${targetConcept}" was not found, or has no primary property, which a new property hangs under (BIBLE §6). POST /api/normalize/skeleton makes a concept's missing core nodes. Nothing was created.` });
       }
-      const parentUuid = ppRows[0].uuid;
+      parentUuid = ppRows[0].uuid;
       const propertyConceptUuid = firmware.conceptUuid('property');
       const dTag = dtag.childDTag(propName, parentUuid);
       const held = await heldAddress(dTag);
       if (held) return res.json({ success: false, error: heldMessage(propName, held) });
-      const propEvent = signAndFinalize({
+      propTemplate = {
         kind: 39999, content: '',
         tags: [
           ['d', dTag], ['name', propName], ['type', pType],
           ['z', propertyConceptUuid],
         ],
-      });
-      propUuid = `39999:${propEvent.pubkey}:${dTag}`;
+      };
+      propUuid = `39999:${nt().getPublicKey(getPrivkey())}:${dTag}`;
       propDisplayName = propName;
-      await publishToStrfry(propEvent);
-      await importEventDirect(propEvent, propUuid);
-      await writeCypher(`MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n:Property`, { uuid: propUuid });
-      await writeCypher(`
-        MATCH (prop:NostrEvent|TapestryNode {uuid: $propUuid}), (parent:NostrEvent|TapestryNode {uuid: $parentUuid})
-        MERGE (prop)-[:${REL.PROPERTY_MEMBERSHIP}]->(parent)
-      `, { propUuid, parentUuid });
     } else {
       return res.json({ success: false, error: `Property "${propName}" not found. Set createProperty: true to create it.` });
     }
@@ -4551,8 +4607,14 @@ async function handleEnumerate(req, res) {
       return res.json({ success: false, error: `ENUMERATES relationship already exists` });
     }
 
-    // Create ENUMERATES relationship event
-    const enumEvent = signAndFinalize({
+    // Everything the call writes is planned and checked before the first event is signed: the property, with the concept
+    // it is in, as graph enumerate checks them, then the link, then whether the graph takes each event.
+    if (!firmwareLock.isInstallRequest(req)) {
+      const checked = [propUuid, ...await propertyConceptAddresses(parentUuid || propUuid)];
+      if (firmwareLock.refuseLockedAddresses(res, checked, { req, name: propDisplayName, conceptCode: 'firmware-concept' })) return;
+      if (firmwareLock.refuseLockedLink(res, enumer.supersetUuid, propUuid, REL.PROPERTY_ENUMERATION, { req })) return;
+    }
+    const enumTemplate = {
       kind: 39999, content: '',
       tags: [
         ['d', randomDTag()],
@@ -4562,7 +4624,22 @@ async function handleEnumerate(req, res) {
         ['nodeTo', propUuid],
         ['relationshipType', REL.PROPERTY_ENUMERATION],
       ],
-    });
+    };
+    const templates = [propTemplate, enumTemplate].filter(Boolean);
+    const invalid = templates.map(firmwareLock.unsignedEventError).find(Boolean);
+    if (invalid) return res.status(400).json({ success: false, code: 'invalid-event', error: `${invalid}. Nothing changed.` });
+    const events = templates.map(signAndFinalize);
+    const enumEvent = events.pop();
+
+    if (propTemplate) {
+      await publishToStrfry(events[0]);
+      await importEventDirect(events[0], propUuid);
+      await writeCypher(`MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n:Property`, { uuid: propUuid });
+      await writeCypher(`
+        MATCH (prop:NostrEvent|TapestryNode {uuid: $propUuid}), (parent:NostrEvent|TapestryNode {uuid: $parentUuid})
+        MERGE (prop)-[:${REL.PROPERTY_MEMBERSHIP}]->(parent)
+      `, { propUuid, parentUuid });
+    }
     await publishToStrfry(enumEvent);
     await importEventDirect(enumEvent, `39999:${enumEvent.pubkey}:${enumEvent.tags.find(t=>t[0]==='d')[1]}`);
     await writeCypher(`
@@ -4590,82 +4667,12 @@ async function handleEnumerate(req, res) {
 
 // ══════════════════════════════════════════════════════════════
 // POST /api/normalize/set-slug
-//   Body: { concept: "<name>", slug: "<slug-value>" }
-//   Updates the slug tag on a concept's header event.
+//   Closed: answers 410 and writes nothing.
 // ══════════════════════════════════════════════════════════════
-async function handleSetSlug(req, res) {
-  try {
-    const { concept, slug } = req.body || {};
-    if (!concept) return res.status(400).json({ success: false, error: 'Missing concept name' });
-    if (!slug) return res.status(400).json({ success: false, error: 'Missing slug value' });
+const SET_SLUG_CLOSED = 'POST /api/normalize/set-slug is closed. Use graph update-concept instead.';
 
-    // Find all matching concept headers; refuse when ambiguous.
-    const rows = await runCypher(`
-      MATCH (h:ListHeader)-[:HAS_TAG]->(t:NostrEventTag {type: 'names'})
-      WHERE toLower(t.value) = toLower($name)
-      RETURN h.uuid AS uuid, t.value AS name
-    `, { name: concept });
-    const byUuid = new Map();
-    for (const r of rows) {
-      if (r && r.uuid && !byUuid.has(r.uuid)) byUuid.set(r.uuid, r.name);
-    }
-    if (!byUuid.size) return res.json({ success: false, error: `Concept "${concept}" not found` });
-    if (byUuid.size > 1) {
-      return res.status(409).json({
-        success: false,
-        code: 'ambiguous-ref',
-        error: `More than one concept header matches "${concept}" (${byUuid.size} matches), so nothing was changed.`,
-      });
-    }
-
-    const [[headerUuid, headerName]] = [...byUuid.entries()];
-
-    // Check uniqueness
-    const dupes = await runCypher(`
-      MATCH (h:ListHeader)-[:HAS_TAG]->(s:NostrEventTag {type: 'slug'})
-      WHERE s.value = $slug AND h.uuid <> $uuid
-      RETURN h.uuid AS uuid LIMIT 1
-    `, { slug, uuid: headerUuid });
-    if (dupes.length > 0) return res.json({ success: false, error: `Slug "${slug}" is already used by another concept` });
-
-    // Get existing tags and rebuild with slug
-    const tagRows = await runCypher(`
-      MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)
-      RETURN t.type AS type, t.value AS value, t.value1 AS value1, t.value2 AS value2
-      ORDER BY t.uuid
-    `, { uuid: headerUuid });
-
-    let hasSlug = false;
-    const tags = [];
-    for (const t of tagRows) {
-      const tag = [t.type, t.value];
-      if (t.value1) tag.push(t.value1);
-      if (t.value2) tag.push(t.value2);
-      if (t.type === 'slug') {
-        tags.push(['slug', slug]);
-        hasSlug = true;
-      } else {
-        tags.push(tag);
-      }
-    }
-    if (!hasSlug) tags.push(['slug', slug]);
-
-    if (firmwareLock.refuseLockedWrite(res, headerUuid, { kind: 39998, tags }, { name: headerName })) return;
-
-    const evt = signAndFinalize({ kind: 39998, tags, content: '' });
-    await publishToStrfry(evt);
-    await importEventDirect(evt, headerUuid);
-
-    return res.json({
-      success: true,
-      message: `Slug "${slug}" set for concept "${headerName}"`,
-      uuid: headerUuid,
-      slug,
-    });
-  } catch (error) {
-    console.error('normalize/set-slug error:', error);
-    return res.status(500).json({ success: false, error: error.message });
-  }
+function handleSetSlug(_req, res) {
+  return res.status(410).json({ success: false, error: SET_SLUG_CLOSED });
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -4939,6 +4946,9 @@ async function handleAddToSet(req, res) {
   }
 }
 
+/** A relationship type Cypher takes as it is written. */
+const RELATIONSHIP_TYPE_NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
+
 // ══════════════════════════════════════════════════════════════
 // POST /api/normalize/fork-node
 //   Body: { name, editTags?, addTags?, removeTags? }
@@ -5002,13 +5012,7 @@ async function handleForkNode(req, res) {
       newTags = newTags.filter(t => !removeTags.includes(t[0]));
     }
 
-    // Create forked event
-    const forkedEvent = signAndFinalize({ kind: node.kind || 39999, tags: newTags, content: '' });
-    const forkedUuid = `${forkedEvent.kind}:${forkedEvent.pubkey}:${newDTag}`;
-    await publishToStrfry(forkedEvent);
-    await importEventDirect(forkedEvent, forkedUuid);
-
-    // Find relationships to swap (exclude AUTHORS, PROVIDED_THE_TEMPLATE_FOR, HAS_TAG)
+    // Find relationships to swap before the first write so any locked node, landing address, or link refuses with zero writes.
     const rels = await runCypher(`
       MATCH (r:Relationship)-[:HAS_TAG]->(nf:NostrEventTag {type: 'nodeFrom'}),
             (r)-[:HAS_TAG]->(nt:NostrEventTag {type: 'nodeTo'}),
@@ -5019,55 +5023,65 @@ async function handleForkNode(req, res) {
 
     const excluded = ['AUTHORS', 'PROVIDED_THE_TEMPLATE_FOR', 'HAS_TAG'];
     const swappable = rels.filter(r => !excluded.includes(r.relType));
-    const swapped = [];
 
-    for (const r of swappable) {
-      const newFrom = r.nodeFrom === node.uuid ? forkedUuid : r.nodeFrom;
-      const newTo = r.nodeTo === node.uuid ? forkedUuid : r.nodeTo;
+    const forkKind = node.kind || 39999;
+    const taPub = nt().getPublicKey(getPrivkey());
+    const finalDTag = (newTags.find((t) => t[0] === 'd') || [])[1];
+    const forkedUuid = `${forkKind}:${taPub}:${finalDTag}`;
+    const links = swappable.map((r) => ({
+      relType: r.relType,
+      from: r.nodeFrom === node.uuid ? forkedUuid : r.nodeFrom,
+      to: r.nodeTo === node.uuid ? forkedUuid : r.nodeTo,
+    }));
 
-      const relEvent = signAndFinalize({
-        kind: 39999, content: '',
-        tags: [
-          ['d', randomDTag()],
-          ['name', `${newFrom} ${r.relType} ${newTo}`],
-          ['z', firmware.conceptUuid('relationship')],
-          ['nodeFrom', newFrom], ['nodeTo', newTo],
-          ['relationshipType', r.relType],
-        ],
-      });
-      await publishToStrfry(relEvent);
-      await importEventDirect(relEvent, `39999:${relEvent.pubkey}:${relEvent.tags.find(t=>t[0]==='d')[1]}`);
-      await writeCypher(`
-        MATCH (a:NostrEvent|TapestryNode {uuid: $from}), (b:NostrEvent|TapestryNode {uuid: $to})
-        MERGE (a)-[:${r.relType}]->(b)
-      `, { from: newFrom, to: newTo });
-      swapped.push({ relType: r.relType, from: newFrom, to: newTo });
+    if (!firmwareLock.isInstallRequest(req)) {
+      if (firmwareLock.refuseLockedNode(res, node.uuid, { req, name: node.name, conceptCode: 'firmware-concept' })) return;
+      if (firmwareLock.refuseLockedWrite(res, forkedUuid, { kind: forkKind, tags: newTags }, { req, pubkey: taPub, name: node.name, conceptCode: 'firmware-concept' })) return;
+      for (const l of links) {
+        if (firmwareLock.refuseLockedLink(res, l.from, l.to, l.relType, { req })) return;
+      }
+      if (firmwareLock.refuseLockedLink(res, node.uuid, forkedUuid, 'PROVIDED_THE_TEMPLATE_FOR', { req })) return;
     }
+    if (await firmwareLock.refuseRecordReference(res, newTags, { req })) return;
 
-    // Create PROVIDED_THE_TEMPLATE_FOR
-    const provEvent = signAndFinalize({
+    // Every event is planned and checked before the first is signed, so one the graph can't take stops the fork before any of it is written.
+    links.push({ relType: 'PROVIDED_THE_TEMPLATE_FOR', from: node.uuid, to: forkedUuid, name: `${node.name} PROVIDED_THE_TEMPLATE_FOR fork` });
+    const forkTemplate = { kind: forkKind, tags: newTags, content: '' };
+    const linkTemplates = links.map((l) => ({
       kind: 39999, content: '',
       tags: [
         ['d', randomDTag()],
-        ['name', `${node.name} PROVIDED_THE_TEMPLATE_FOR fork`],
+        ['name', l.name || `${l.from} ${l.relType} ${l.to}`],
         ['z', firmware.conceptUuid('relationship')],
-        ['nodeFrom', node.uuid], ['nodeTo', forkedUuid],
-        ['relationshipType', 'PROVIDED_THE_TEMPLATE_FOR'],
+        ['nodeFrom', l.from], ['nodeTo', l.to],
+        ['relationshipType', l.relType],
       ],
-    });
-    await publishToStrfry(provEvent);
-    await importEventDirect(provEvent, `39999:${provEvent.pubkey}:${provEvent.tags.find(t=>t[0]==='d')[1]}`);
-    await writeCypher(`
-      MATCH (a:NostrEvent|TapestryNode {uuid: $from}), (b:NostrEvent|TapestryNode {uuid: $to})
-      MERGE (a)-[:PROVIDED_THE_TEMPLATE_FOR]->(b)
-    `, { from: node.uuid, to: forkedUuid });
+    }));
+    const badType = links.find((l) => !RELATIONSHIP_TYPE_NAME.test(typeof l.relType === 'string' ? l.relType : ''));
+    const invalid = (badType && `A relationship record of "${node.name}" has no usable relationship type`)
+      || [forkTemplate, ...linkTemplates].map(firmwareLock.unsignedEventError).find(Boolean);
+    if (invalid) return res.status(400).json({ success: false, code: 'invalid-event', error: `${invalid}. Nothing changed.` });
+
+    const forkedEvent = signAndFinalize(forkTemplate);
+    await publishToStrfry(forkedEvent);
+    await importEventDirect(forkedEvent, forkedUuid);
+
+    for (const [i, l] of links.entries()) {
+      const relEvent = signAndFinalize(linkTemplates[i]);
+      await publishToStrfry(relEvent);
+      await importEventDirect(relEvent, firmwareLock.eventLandingAddress(relEvent, relEvent.pubkey));
+      await writeCypher(`
+        MATCH (a:NostrEvent|TapestryNode {uuid: $from}), (b:NostrEvent|TapestryNode {uuid: $to})
+        MERGE (a)-[:${l.relType}]->(b)
+      `, { from: l.from, to: l.to });
+    }
 
     return res.json({
       success: true,
       message: `Forked "${node.name}" → ${forkedUuid}`,
       original: { name: node.name, uuid: node.uuid },
       fork: { uuid: forkedUuid },
-      swappedRelationships: swapped.length,
+      swappedRelationships: swappable.length,
     });
   } catch (error) {
     console.error('normalize/fork-node error:', error);
@@ -5183,6 +5197,8 @@ async function handleSetBTag(req, res) {
 // POST /api/normalize/set-json-tag
 //   Body: { uuid, json? (object or string), remove? (bool) }
 //   Updates the json tag on a replaceable event.
+//   To be closed, like set-slug above, once the client outside this
+//   repository that calls it has moved to graph update-node.
 // ══════════════════════════════════════════════════════════════
 async function handleSetJsonTag(req, res) {
   try {
@@ -6042,6 +6058,11 @@ async function registerNormalizeRoutes(app) {
   // Load TA signing key from secure storage at startup
   await loadTAKey();
 
+  // The closed routes answer ahead of the loader, so nothing is read for them.
+  const { handleAddSubset } = require('./nodes');
+  app.post('/api/normalize/set-slug', handleSetSlug);
+  app.post('/api/normalize/add-subset', handleAddSubset);
+
   // Every route below reads the installed firmware's names and addresses, so the reader loads before each request
   // (ADR graph-operations-first-slice/0112 Decision 2). A failed load is logged and the request goes on.
   app.use('/api/normalize', firmware.loadFirst);
@@ -6074,7 +6095,6 @@ async function registerNormalizeRoutes(app) {
   // Phase 2 endpoints
   app.post('/api/normalize/link-concepts', handleLinkConcepts);
   app.post('/api/normalize/enumerate', handleEnumerate);
-  app.post('/api/normalize/set-slug', handleSetSlug);
   app.post('/api/normalize/create-set', handleCreateSet);
   app.post('/api/normalize/add-to-set', handleAddToSet);
   app.post('/api/normalize/fork-node', handleForkNode);
@@ -6095,12 +6115,6 @@ async function registerNormalizeRoutes(app) {
   // (ADR relationship-primitives/0002; evidence-only — NOT a health endpoint)
   const { handleRelationshipPrimitivesProbe } = require('./probe');
   app.get('/api/normalize/relationship-primitives', handleRelationshipPrimitivesProbe);
-
-  // Node primitives — strfry-free, event-less node creation (ADR
-  // node-primitives/0001; separate module so its import surface stays
-  // auditable, as with the relationship primitives above)
-  const { handleAddSubset } = require('./nodes');
-  app.post('/api/normalize/add-subset', handleAddSubset);
 
   // Read-only deployment probe for the node-primitives surface
   // (evidence-only — NOT a health endpoint)
