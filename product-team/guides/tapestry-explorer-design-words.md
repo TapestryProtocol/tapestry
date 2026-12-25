@@ -35,7 +35,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | CP | the caption of a table | CP1 to CP9 | 4.7 |
 | AN | an accessible name | AN1 to AN11 | 4.8 |
 | X | every other string | X1 to X268, X270 to X278, X280 to X303 | 5 |
-| AT | the words of a word's tab "Graphical View", which draws its Atoms | AT1 to AT13 | 5.24 |
+| AT | the words of a word's tab "Graphical View", which draws its Atoms | AT1 to AT15 | 5.24 |
 | HA | the words of the two Health Audit tabs: the whole graph's, a placeholder but for three sub-tabs (HA1 to HA10), a concept's (HA11 to HA25), the whole graph's "JSON Schemas and Property Trees" (HA26 to HA36), its "Overview" (HA37 to HA39, HA56), and its "Node Status" (HA40 to HA55) | HA1 to HA56 | 5.16, 5.23, 5.25, 5.26, 5.27 |
 | CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH358 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d; CH354 to CH358 from story 4's addition of 2026-12-21), with CH359 set aside for them; CH360 to CH369 for making a word's Atoms (story 2 of the epic `node-reduction-verdict`); CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps. CH311 to CH319 and CH370 to CH399 stay free | 4.9 |
 | L | thirty more strings, numbered on their own: sixteen accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L30 | 4.8 and 5 |
@@ -1006,11 +1006,11 @@ The seven sentences that say only reinstalling firmware, or a change to the firm
 | CH357 | story 4: in the restore's confirm card, after CH350, when the restore also brings back a membership firmware makes that was taken out on this graph; for one set, then for more | "{name} also goes back into {set}, where firmware puts it." · "{name} also goes back into {count} sets firmware puts it in: {sets}." | {name}: as CH349. {set}: the set's or superset's name. {count}: how many. {sets}: their names, joined with commas and a last "and" |
 | CH358 | story 4: in the restore's confirm card, after CH350 (and CH357 when it shows), when the restore's run would also add firmware nodes that were deleted on this graph; for one, then for more | "Restoring also puts back 1 firmware item that was deleted on this graph, as the next firmware install would." · "Restoring also puts back {count} firmware items that were deleted on this graph, as the next firmware install would." | {count}: how many, 2 or more |
 
-**Making a word's Atoms** (2026-12-22, story 2 of the epic `node-reduction-verdict`; ADR node-reduction-verdict/0002 Decision 9). Approved by the owner with the ADR on 2026-12-22. The button and its card stand in the section "Its Atoms" (X296) of the tab "Node reduction". The card also takes CH27, and its refusals CH47, CH52 with "Try again" (X33), and CH54 with CH53. CH369 stands wherever a delete is stopped, alone or with the other reasons.
+**Making a word's Atoms** (2026-12-22, story 2 of the epic `node-reduction-verdict`; ADR node-reduction-verdict/0002 Decision 9). Approved by the owner with the ADR on 2026-12-22. The button and its card stand in the section "Its Atoms" (X296) of the tab "Node reduction" and, since story 5 (ADR node-reduction-verdict/0004, 2026-12-25), over the picture on the word's tab "Graphical View", where the card adds AT14 and AT15 takes the place of CH368. The card also takes CH27, and its refusals CH47, CH52 with "Try again" (X33), and CH54 with CH53. CH369 stands wherever a delete is stopped, alone or with the other reasons.
 
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
-| CH360 | button under X297, for the owner and an admin | "Create its Atoms…" | none |
+| CH360 | button under X297, and over the picture on "Graphical View", for the owner and an admin | "Create its Atoms…" | none |
 | CH361 | the card's title | "Create the Atoms of {name}?" | {name}: the word's name |
 | CH362 | the card's three lines, from a dry run | "Atoms to make: {n}" · "Value nodes to make: {n}" · "Values that already have a node: {n}" | {n}: how many |
 | CH363 | the card's last line | "{name} stays as it is. Its Atoms can't be taken out again yet, and a node with Atoms can't be deleted." | {name}: as CH361 |
@@ -1018,7 +1018,7 @@ The seven sentences that say only reinstalling firmware, or a change to the firm
 | CH365 | the toast once they are made | "{name} has its Atoms." | {name}: as CH361 |
 | CH366 | the title of a panel in the card's place, when the graph refuses or doesn't answer | "The Atoms of {name} are not created" | {name}: as CH361 |
 | CH367 | under CH366, on an instance that lacks a concept or a relationship type Atoms need | "This instance isn't ready for Atoms. It is missing: {missing}." | {missing}: each thing it lacks, joined with commas |
-| CH368 | under CH366, when the word changed since the checks ran | "{name} can't be reduced now. Check again to see why." | {name}: as CH361 |
+| CH368 | under CH366 on "Node reduction", when the word changed since the checks ran | "{name} can't be reduced now. Check again to see why." | {name}: as CH361 |
 | CH369 | under "{name} is not deleted" (CH50), or as one of the reasons there | "{name} has Atoms. A node with Atoms can't be deleted yet." | {name}: the node that has them: the word or set itself, one of a concept's own nodes, or a property inside the one to delete |
 
 **A concept's sets workspace** (2026-12-20, story c of the epic A12.16, Loom A12.16.c, for its stories d to g, Loom A12.16.d to A12.16.g). Design addition, for the owner's review. The design guide's subsection "A concept's sets workspace (A12.16)" says where each stands. The epic keeps CH400 to CH499: this story takes CH400 to CH453, and CH454 to CH499 stay kept for the epic's later stories. On the screens, dog, its sets, its elements and the concepts service dog and sheepdog are samples. The concept relationship type is real; its sets "core relationship types", "class relationship types" and "my relationship types" and its elements are samples, as on the drawing FirmwareSafety. The concept word is real; the sets the drawing shows under it, and its count of elements read, are samples.
@@ -1151,7 +1151,7 @@ The rows keep the order of the screens, in twenty-two groups. Nine X ids stand o
 | 5.21 The picture "Concept headers only" | X248 to X268 |
 | 5.22 Node reduction | X270 to X278, X280 to X303 |
 | 5.23 A concept's Health Audit | HA11 to HA25 |
-| 5.24 A word's Graphical View | AT1 to AT13 |
+| 5.24 A word's Graphical View | AT1 to AT15 |
 | 5.25 The whole graph's JSON Schemas and Property Trees | HA26 to HA36 |
 | 5.26 The whole graph's Overview | HA37 to HA39, HA56 |
 | 5.27 The whole graph's Node Status | HA40 to HA55 |
@@ -1682,7 +1682,7 @@ The ninth tab of a concept, after "Graphical View". It says whether the concept 
 
 ### 5.24 A word's Graphical View
 
-The third tab of a word, after "Relationships". It draws the word's Atoms beside the property tree of the concept it is seen from. Story node-reduction-verdict #3; ADR node-reduction-verdict/0003 Decision 6. The owner approved AT4, AT6 to AT9 and the first string of AT1, AT2 and AT5 with the story, and the rest with the ADR, all on 2026-12-23.
+The third tab of a word, after "Relationships". It draws the word's Atoms beside the property tree of the concept it is seen from. Story node-reduction-verdict #3; ADR node-reduction-verdict/0003 Decision 6. The owner approved AT4, AT6 to AT9 and the first string of AT1, AT2 and AT5 with the story, and the rest with the ADR, all on 2026-12-23. He approved AT14 and AT15 with story node-reduction-verdict #5 on 2026-12-25 (ADR node-reduction-verdict/0004 Decision 3).
 
 | Id | Where it stands | Exact text | Fill slots |
 |---|---|---|---|
@@ -1699,6 +1699,8 @@ The third tab of a word, after "Relationships". It draws the word's Atoms beside
 | AT11 | the preview panel of an Atom or a value | "Field" · "Value" | none. An object's Atom has no value, and a value no field |
 | AT12 | in place of AT4 or AT5, with no Atoms and none drawn, when a field may still get one: another concept with the same key has it, the word fills none of this concept's fields, or its Tapestry JSON can't be read | "It has no Atoms yet, and none are proposed here." | none. The link "Node reduction" follows when the word can't be reduced |
 | AT13 | after AT6, when some of its Atoms are in no property tree of its concepts: several · one | "{n} of its Atoms belong to none of its concepts." · "1 of its Atoms belongs to none of its concepts." | {n}: how many |
+| AT14 | in the card of CH361 on this tab, between CH362 and CH363, for a word of several concepts | "This makes the Atoms for all of its concepts, not only **{concept}**." | {concept}: the concept in "Seen from" |
+| AT15 | under CH366 on this tab, in place of CH368 | "{name} can't be reduced now." | {name}: as CH361. The link "Node reduction" (X198) follows |
 
 - The tab, its help, its key's title and "Put back" are those of a concept's "Graphical View".
 - With a property tree of over 1,000 places, X294's last string stands over the picture, alone.

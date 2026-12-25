@@ -117,6 +117,9 @@ test('WA-L2 (all): the words are the ones the owner approved with the story and 
     // Amendment 1, from the review.
     AT12: 'It has no Atoms yet, and none are proposed here.',
     AT13: ['{n} of its Atoms belong to none of its concepts.', '1 of its Atoms belongs to none of its concepts.'],
+    // Story node-reduction-verdict #5 (ADR node-reduction-verdict/0004 Decision 3): "Create its Atoms…" on this tab.
+    AT14: 'This makes the Atoms for all of its concepts, not only **{concept}**.',
+    AT15: "{name} can't be reduced now.",
   };
   for (const [id, text] of Object.entries(want)) assert(same(WORDS[id], text), `WORDS.${id}: want ${show(text)}; got ${show(WORDS[id])} (${ADR} Decision 6)`);
 });
