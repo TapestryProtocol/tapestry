@@ -114,7 +114,7 @@ function underOtherAuthor(address) {
  * On an instance with firmware and no installed list, nodes authored by another Assistant cannot be
  * firmware's and skip the unlisted refusal.
  */
-function routeNodeLockRefusal(address, { name = null } = {}) {
+function routeNodeLockRefusal(address, { name = null, conceptCode = null } = {}) {
   if (typeof address !== 'string' || !address) return null;
   const recordErr = installedRecordRefusal(address, { onCode: 'firmware-node', input: null });
   if (recordErr) return recordErr;
@@ -128,7 +128,39 @@ function routeNodeLockRefusal(address, { name = null } = {}) {
   }
   if (firmwareLocked() && reader().isFirmwareNode(address)) {
     const label = name ? `"${name}" (${address})` : address;
+    const isConcept = Boolean(conceptCode) && Number(address.split(':')[0]) === reader().KERNEL.headerKind;
+    if (isConcept) {
+      return lockRefusal(conceptCode, `${label} is a firmware concept, which a firmware reinstall rebuilds from its definition. Nothing changed.`);
+    }
     return lockRefusal('firmware-node', `${label} is one of firmware's own nodes, so its fields and tags stay as the firmware installed them. Nothing changed.`);
+  }
+  return null;
+}
+
+/**
+ * Refusal object for a relationship write outside the operations list between `fromAddress` and `toAddress`:
+ * any link touching the installed-firmware record stays refused (safety on or off); unlisted firmware fails closed;
+ * and with safety on, a link between two of firmware's own nodes is refused `firmware-link` ending with SAFETY_LINE.
+ */
+function routeLinkLockRefusal(fromAddress, toAddress, relType = null) {
+  for (const addr of [fromAddress, toAddress]) {
+    if (typeof addr !== 'string' || !addr) continue;
+    const recordErr = installedRecordRefusal(addr, { onCode: 'firmware-node', input: null });
+    if (recordErr) return recordErr;
+  }
+  try {
+    require('../../index').refuseUnlisted();
+  } catch (err) {
+    if (err && err.code === 'firmware-unlisted') return err;
+    throw err;
+  }
+  if (firmwareLocked()
+    && typeof fromAddress === 'string' && fromAddress
+    && typeof toAddress === 'string' && toAddress
+    && reader().isFirmwareNode(fromAddress)
+    && reader().isFirmwareNode(toAddress)) {
+    const typeText = relType ? ` (${relType})` : '';
+    return lockRefusal('firmware-link', `The link${typeText} between ${fromAddress} and ${toAddress} is between two of firmware's own nodes, so it stays as firmware installed it. Nothing changed.`);
   }
   return null;
 }
@@ -214,5 +246,5 @@ function loadBearing(message, facts) {
 
 module.exports = {
   SAFETY_LINE, FIRMWARE_NOTE, LOCK_WHEN, FIRMWARE_RECORD, RECORD_WORDS, LOAD_BEARING, ACCEPT_BREAKING, CASES, LOAD_BEARING_ANSWER,
-  firmwareLocked, lockRefusal, installedRecordCode, installedRecordRefusal, refuseInstalledRecord, routeNodeLockRefusal, kernelConcept, kernelType, kernelSection, typeBreaks, loadBearingSet, loadBearing,
+  firmwareLocked, lockRefusal, installedRecordCode, installedRecordRefusal, refuseInstalledRecord, routeNodeLockRefusal, routeLinkLockRefusal, kernelConcept, kernelType, kernelSection, typeBreaks, loadBearingSet, loadBearing,
 };

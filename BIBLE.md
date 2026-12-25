@@ -463,6 +463,7 @@ Pass 1 ends by wiring and pruning (`src/firmware/install.js`). Step 1d adds `HAS
   - That refusal names its case in `loadBearing`: `concept`, `concept-slug`, `relationship-type`, `fields-set` or `relays-set`; update-node's also names in `fields` each of slug, alias and category the save would change. A delete `acceptBreaking` let through says its case in `loadBearing`, on its dry run's `would-delete` and on `deleted` (story firmware-safety-switch #4, ADR firmware-safety-switch/0004).
   - `GET /api/tapestry/lifecycle/firmware-edits` (the owner only; `tapestry lifecycle firmware-edits`) lists the edits the next install would undo, as the install's stop reads them, for one node (`node`: its own item and the relationships into it) or the whole graph (`first`), each relationship's ends with their names and `from` with its concept, and `wouldAdd`, how many firmware nodes the graph lacks, such as ones deleted here, which seed-firmware would put back. seed-firmware's `takeRelationships`, each `{ type, from, to }`, brings named kept relationships in line, a membership taken out among them.
   - The other guards hold either way: graph rules, other authors' claims, protected concepts, `firmware-prunes`, `firmware-slug`, `reserved-key` and `firmware-unlisted`. Turning it back on keeps every edit made while it was off, and the next install stops for them, as above. No answer says whether it is off.
+  - While firmware safety is on, writes through `POST /api/neo4j/query` return 409 unless they carry the server's internal firmware install mark (`POST /api/firmware/install`); reads answer as today.
 - **Don't run today's install and seed-firmware at once.** Today's install takes neither of seed-firmware's locks, and the two together can leave two nodes at one address (ledger row `2026-11-21-todays-install-races-seed-firmware`; ADR 0037 Amendment 3, item 7).
 - **An install with `pass1: false` puts seed-firmware's write on a community-reference header back as its letter says.** For each header with a community reference the instance doesn't curate itself, whose last letter already carries a `b`, the community references re-import that letter and prune the tag nodes beside it (§22). Run after seed-firmware brought such a header in line, a pass-2-only install undoes that write (`community-reference` ADR 0035 Amendment 1, item 3). A default install runs Pass 1 first, which signs every header again.
 
@@ -585,7 +586,7 @@ Base URL: `http://localhost:8080`
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/neo4j/query` | Run Cypher query. Reads are public; writes require owner/local-trusted auth (see §Auth). |
+| POST | `/api/neo4j/query` | Run Cypher query. Reads are public; writes require owner/local-trusted auth (see §Auth) and meet the firmware safety lock (409 while safety is on unless called through `POST /api/firmware/install`). |
 | GET | `/api/neo4j/event-check?uuid=<uuid>` | Check if event exists in Neo4j |
 | POST | `/api/neo4j/event-update` | Import/update a single event in Neo4j |
 | GET | `/api/neo4j/event-uuids` | List all event UUIDs |

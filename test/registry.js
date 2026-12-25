@@ -893,6 +893,18 @@ const suites = [
   // Firmware safety locks and installed-firmware record lock on write routes outside the operations list
   // (ADR firmware-safety-switch/0005). Stack-free.
   { file: 'api-routes-firmware-locks.test.js' },
+  // Per-call internal install mark and firmware locks on write routes (ADR firmware-safety-switch/0006). Stack-free.
+  { file: 'api-routes-firmware-locks-install-and-writes.test.js' },
+  // What the zip import, event-update and strfry/publish write, checked against the firmware locks with the whole graph
+  // compared before and after (ADR firmware-safety-switch/0006). Stack-free: test/helpers/importLockChild.js.
+  { file: 'api-routes-firmware-locks-imports.test.js' },
+  // End-to-end POST /api/firmware/install through real route & internal bridge with safety on (ADR firmware-safety-switch/0006).
+  // Three suites over the cases of test/helpers/firmwareInstallCases.js, so each stays inside a CI part's time. Stack-free.
+  { file: 'firmware-install-e2e.test.js' },
+  { file: 'firmware-install-e2e-reinstall.test.js' },
+  { file: 'firmware-install-e2e-restore.test.js' },
+  // UI refusal rendering on ImportPage, DListOverview, and DatabaseSettings (ADR firmware-safety-switch/0006). Stack-free.
+  { file: 'firmware-refusal-pages.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

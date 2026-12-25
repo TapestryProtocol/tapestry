@@ -28,7 +28,8 @@
  * in spec.graphFakeState through that fake's exec, adding nothing to its log, or with no graph given, a read that
  * answers no rows, so the kernel table answers. The fixture catalog's graph operations read no graph. (Story
  * graph-operations-first-slice #111.) The reader's read of the rulebook answers firmware 1.0.0's twelve rules when the
- * graph holds none, unless spec.rulebook is 'graph'.
+ * graph holds none, unless spec.rulebook is 'graph'. spec.readerClock 'still' stops the reader's clock, so only a
+ * different list, never the snapshot's age, makes it load again (ADR graph-operations-first-slice/0080, Amendment 1).
  * Every request carries X-Forwarded-For before the central check sees it, as nginx traffic does, so no request is
  * trusted as a direct-local caller: the CLI has to sign in, as it does on a real instance. spec.forwarded false (story
  * graph-operations-first-slice #70, ADR graph-operations-first-slice/0070) adds no such header: a request reaches the
@@ -165,7 +166,10 @@ async function main() {
         if (spec.rulebook === 'graph' || got.length || !/^39998:[^:]+:graph-rule$/.test(handle)) return got;
         return require(path.join(__dirname, 'installedFirmwareGraph.js')).rulebookRows(handle.split(':')[1]);
       };
-      reader.ensure = (read, opts) => real(quiet, opts);
+      // spec.readerClock 'still': the reader's clock stands at the moment the server started, so its snapshot never
+      // grows old by itself, however long a command run beside it takes.
+      const still = spec.readerClock === 'still' ? { now: Date.now() } : {};
+      reader.ensure = (read, opts) => real(quiet, { ...opts, ...still });
     }
     // Story graph-operations-first-slice #32: the fake relays and DNS, before the catalog loads.
     if (spec.relayFake) require(path.join(__dirname, 'relayFake.js')).install({ root: ROOT, file: spec.relayFake });
