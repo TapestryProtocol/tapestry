@@ -13,13 +13,14 @@
  *   roverUpper       'ROVER', own, lettered, in no concept: kind outside
  *   dogRover         'Rover', another author's (OTHER), an element of dog: kind word, not in beagle
  *   valueRover       tapestryValue 'Rover', name 'an old name', own, in no concept: its name is its tapestryValue
- *   placeholderRover 'Rover', own, a NostrEvent with no created_at: kind placeholder
- * and these, each named Rover in some way and never a match:
+ *   undatedRover     'Rover', own, a named NostrEvent with no created_at: live, in no concept, kind outside
+ * and these, each named Rover in some way (or a bare placeholder) and never a match:
  *   spotValue        tapestryValue 'Spot', name 'Rover': the tapestryValue is its name
  *   greatRover       'Rover the Great'; rove 'Rove': a name that holds the name, or that the name holds
  *   tagRover         a NostrEventTag named 'Rover'; personRover a NostrUser named 'Rover'; changeRover a GraphChange
  *                    named 'Rover'
  *   keylessRover     'Rover' with no tapestryKey; emptyKeyRover 'Rover' keyed '{}'
+ *   barePlaceholder  a bare NostrEvent placeholder with no name, text, tags or created_at
  * The seed holds no NostrUser score, so from the owner's point of view only the instance's own nodes count (resolve's
  * RV13): dogRover is left out there and kept from everyone's.
  *
@@ -28,8 +29,8 @@
  *        plainAddress, which create-element step 5 and this read both call
  *   LK2  a match is a node whose shown name is the name, case aside and white space cleaned: never a name that holds
  *        it or that it holds; the tapestryValue is the name when there is one; the answer echoes the cleaned name
- *   LK3  person, tag and change nodes, and nodes with no key, are never matches; a placeholder and an outside node are,
- *        with their kind
+ *   LK3  person, tag, change, bare placeholder and keyless nodes are never matches; an undated named node and other
+ *        outside nodes are, with their kind
  *   LK4  each match: the node's facts (R.nodeOf), its kind, its concepts by key and name, and inConcept; wordKey; with
  *        no concept given, inConcept is null and so is repeat
  *   LK5  the point of view judges the matches and total (owner's by default, everyone's on asking); the repeat is the
@@ -125,7 +126,7 @@ async function seed() {
   const dogRover = add('dogRover', ['NostrEvent', 'ListItem', 'TapestryNode'], { tapestryKey: key(2), uuid: `39999:${OTHER}:dog-rover`, name: 'Rover', pubkey: OTHER, ...lettered });
   st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: eidOf(k.dogSuperset), to: dogRover.eid, props: {} });
   add('valueRover', ['ListItem', 'TapestryNode'], { tapestryKey: key(3), tapestryValue: 'Rover', name: 'an old name', pubkey: TA });
-  add('placeholderRover', ['NostrEvent', 'ListItem', 'TapestryNode'], { tapestryKey: key(4), uuid: `39999:${TA}:placeholder-rover`, name: 'Rover', pubkey: TA, kind: 39999 });
+  add('undatedRover', ['NostrEvent', 'ListItem', 'TapestryNode'], { tapestryKey: key(4), uuid: `39999:${TA}:undated-rover`, name: 'Rover', pubkey: TA, kind: 39999 });
   add('spotValue', ['ListItem', 'TapestryNode'], { tapestryKey: key(5), tapestryValue: 'Spot', name: 'Rover', pubkey: TA });
   add('greatRover', ['NostrEvent', 'ListItem', 'TapestryNode'], { tapestryKey: key(6), uuid: `39999:${TA}:great-rover`, name: 'Rover the Great', pubkey: TA, ...lettered });
   add('rove', ['NostrEvent', 'ListItem', 'TapestryNode'], { tapestryKey: key(7), uuid: `39999:${TA}:rove`, name: 'Rove', pubkey: TA, ...lettered });
@@ -134,6 +135,7 @@ async function seed() {
   add('changeRover', ['GraphChange', 'TapestryNode'], { tapestryKey: key(10), name: 'Rover', at: '2026-12-15T00:00:00.000Z', byRole: 'owner', operation: 'graph add-relationship', keys: [], changes: '[]' });
   add('keylessRover', ['ListItem', 'TapestryNode'], { name: 'Rover', pubkey: TA });
   add('emptyKeyRover', ['ListItem', 'TapestryNode'], { tapestryKey: '{}', name: 'Rover', pubkey: TA });
+  add('barePlaceholder', ['NostrEvent', 'TapestryNode'], { tapestryKey: key(11), uuid: `39999:${TA}:bare-placeholder`, pubkey: TA, kind: 39999 });
   SEED = { seed: s, k, u: s.uuids, file: () => s.file(tmp('lookup-name-')) };
   return SEED;
 }
@@ -209,8 +211,8 @@ test('LK1: graph lookup-name is a read for the owner and admins, with its refusa
 test('LK2: a match is a node whose shown name is the name, case aside and white space cleaned; never a name that holds it or that it holds', async () => {
   const { a, k } = await main();
   const d = ok(a, 'rover-everyone');
-  const want = [k.rover, k.roverUpper, k.dogRover, k.valueRover, k.placeholderRover];
-  assert(show(sorted(keysOf(d))) === show(sorted(want)), `LK2: Rover matches rover, ROVER, another author's Rover, a node whose tapestryValue is Rover, and a placeholder named Rover; got ${show(d.matches.map((m) => m.name))}`);
+  const want = [k.rover, k.roverUpper, k.dogRover, k.valueRover, k.undatedRover];
+  assert(show(sorted(keysOf(d))) === show(sorted(want)), `LK2: Rover matches rover, ROVER, another author's Rover, a node whose tapestryValue is Rover, and an undated named node Rover; got ${show(d.matches.map((m) => m.name))}`);
   assert(d.total === 5, `LK2: total counts the five; got ${d.total}`);
   for (const id of ['rover-lower', 'rover-spaced']) {
     const x = ok(a, id);
@@ -226,14 +228,14 @@ test('LK2: a match is a node whose shown name is the name, case aside and white 
   assert(none.total === 0 && none.matches.length === 0 && none.repeat === null && none.cursor === null, `LK2: a name no node has answers no match, no repeat, a null cursor; got ${show(none)}`);
 });
 
-test('LK3: person, tag and change nodes, and nodes with no key, are never matches; a placeholder and an outside node are, with their kind', async () => {
+test('LK3: person, tag, change, bare placeholder and keyless nodes are never matches; an undated named node and other outside nodes are, with their kind', async () => {
   const { a, k } = await main();
   const d = ok(a, 'rover-everyone');
-  for (const n of ['tagRover', 'personRover', 'changeRover', 'emptyKeyRover']) assert(!keysOf(d).includes(k[n]), `LK3: ${n} is no match (${ADR} Decision 1: not GraphChange, NostrEventTag or NostrUser; keyed)`);
+  for (const n of ['tagRover', 'personRover', 'changeRover', 'emptyKeyRover', 'barePlaceholder']) assert(!keysOf(d).includes(k[n]), `LK3: ${n} is no match (${ADR} Decision 1: not GraphChange, NostrEventTag, NostrUser or bare placeholder; keyed)`);
   assert(d.matches.every((m) => typeof m.tapestryKey === 'string' && m.tapestryKey !== '' && m.tapestryKey !== '{}'), `LK3: no keyless node is a match; got ${show(keysOf(d))}`);
-  const kinds = Object.fromEntries(['rover', 'roverUpper', 'dogRover', 'valueRover', 'placeholderRover'].map((n) => [n, (byKey(d, k[n]) || {}).kind]));
-  const want = { rover: 'word', roverUpper: 'outside', dogRover: 'word', valueRover: 'outside', placeholderRover: 'placeholder' };
-  assert(show(kinds) === show(want), `LK3: each match's kind follows lookup-nodes' rules: placeholder, else word when a concept's class thread reaches it, else outside; got ${show(kinds)}`);
+  const kinds = Object.fromEntries(['rover', 'roverUpper', 'dogRover', 'valueRover', 'undatedRover'].map((n) => [n, (byKey(d, k[n]) || {}).kind]));
+  const want = { rover: 'word', roverUpper: 'outside', dogRover: 'word', valueRover: 'outside', undatedRover: 'outside' };
+  assert(show(kinds) === show(want), `LK3: each match's kind follows lookup-nodes' rules: placeholder only when bare, else word when a concept's class thread reaches it, else outside; got ${show(kinds)}`);
 });
 
 test('LK4: each match gives its facts, its kind, its concepts and whether it is in the concept given; wordKey; no concept, no inConcept and no repeat', async () => {
@@ -366,7 +368,7 @@ test('LK8: pages run by tapestryKey ascending, give every match once with the sa
     cursor = d.cursor;
   }
   assert(cursor === null, 'LK8: the last page answers a null cursor');
-  const all = [k.rover, k.roverUpper, k.dogRover, k.valueRover, k.placeholderRover];
+  const all = [k.rover, k.roverUpper, k.dogRover, k.valueRover, k.undatedRover];
   assert(show(seen) === show(sorted(all)), `LK8: the pages give every match once, in tapestryKey order (C1); got ${show(seen)}`);
   assert(totals.every((t) => t === 5), `LK8: total is the same on every page; got ${show(totals)}`);
 });
