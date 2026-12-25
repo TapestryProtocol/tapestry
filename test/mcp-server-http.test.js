@@ -9345,7 +9345,7 @@ test('FG7 (undeclared input refusal): undeclared inputs including __proto__ are 
   let protoErr = null;
   try { toOperationInputs(protoParsed, sampleOp); } catch (e) { protoErr = e; }
   assert(protoErr && protoErr.code === 'unknown-input' && /__proto__/.test(protoErr.message),
-    `__proto__ input must throw unknown-input naming __proto__ (never silently dropped); got ${show(protoErr)}`);
+    `__proto__ input must throw unknown-input naming __proto__; got ${show(protoErr)}`);
   assert(({}).polluted === undefined, 'Object.prototype must not be polluted');
 
   // 2. End-to-end HTTP MCP server: undeclared input on all 7 writes and a read -> unknown-input naming the input, zero requests sent,
@@ -9699,7 +9699,7 @@ test('FG8 (writes list slow pipe and decision 0008 superset rule): writes list o
     && /naming\s+that\s+superset\s+as\s+`?set`?.*refused/i.test(adr0008),
   'ADR 0008 must state both that leaving `set` out places the addition in the firmware concept\'s superset adding only a link, and that naming that superset as `set` is refused');
   assert(!/is the instance's to hold/i.test(adr0008),
-    'ADR 0008 must not claim the post-read install window "is the instance\'s to hold"');
+    'ADR 0008 must not hold the words "is the instance\'s to hold"');
 });
 
 test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /api/firmware/install, and installed-firmware-list migration each invalidate the 5s reader cache immediately (when they finish and when post-commit steps fail) so an immediate HTTP write answers firmware-locked', async () => {
@@ -9793,7 +9793,7 @@ test('FG9 (immediate fresh firmware list after install): seed-firmware, POST /ap
             };
           }
           writesSent += 1;
-          return { status: 200, json: { success: true, data: { outcome: 'updated', change: { id: 'chg-stale', at: '2026-12-24T00:00:00.000Z' } } } };
+          return { status: 200, json: { success: true, data: { outcome: 'updated', change: { id: 'chg-1', at: '2026-12-24T00:00:00.000Z' } } } };
         },
       };
       const auth = { clientId: 'c-fg9', scopes: ['mcp', 'mcp:write:phase-1', 'mcp:write:phase-2'], extra: { writes: 'phase-2', grantId: `grant_${label}`, clientName: 'FreshBot', pubkey: OWNER.pubkey } };
@@ -15294,7 +15294,7 @@ test('HW20: throwing firmware guard refuses and audits, unloaded-operations audi
     }
   }
 
-  // 1b. Final install-state check throwing or returning undefined refuses cleanly, sends 0 writes, and records firmware-check-unavailable.
+  // The final install-state check throwing or returning undefined refuses cleanly, sends 0 writes, and records firmware-check-unavailable.
   for (const [label, checkInstallFn, expectLog] of [
     ['throwing final install check', async () => { throw new Error('INSTALL_CHECK_CRASH_127.0.0.1:7687'); }, 'INSTALL_CHECK_CRASH_127.0.0.1:7687'],
     ['undefined final install check', async () => undefined, null],
