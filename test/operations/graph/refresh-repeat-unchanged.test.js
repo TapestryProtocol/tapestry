@@ -380,6 +380,51 @@ test("a node's date on either side of its entry's is brought in line", async () 
   }
 });
 
+// Each case changes one thing in a stored entry that is otherwise in line. The graph says otherwise, so the entry is
+// built again. The unchanged entry beside them is left alone, so it is the change that each write answers.
+const DIFFERENCES = {
+  "a derivedAt in the element's own section": (d) => { d.beagle.derivedAt = 1600000000; },
+  "a lastValidated in the element's own section": (d) => { d.beagle.lastValidated = 1600000000; },
+  'a lastValidated directly in graphContext': (d) => { d.graphContext.lastValidated = 1600000000; },
+  'a derivedAt in a schema verdict': (d) => { d.graphContext.parentJsonSchemas[0].derivedAt = 1600000000; },
+  "a schema verdict's valid": (d) => { d.graphContext.parentJsonSchemas[0].valid = false; },
+  "a schema verdict's errors": (d) => { d.graphContext.parentJsonSchemas[0].errors = ['description is missing']; },
+  "a schema verdict's concept name": (d) => { d.graphContext.parentJsonSchemas[0].conceptName = 'hound'; },
+  'no schema verdict': (d) => { d.graphContext.parentJsonSchemas = []; },
+  'the order of an array': (d) => { d.word.wordTypes.reverse(); },
+  'a null the graph lacks': (d) => { d.beagle.nickname = null; },
+  'no key where the graph has null': (d) => { delete d.graphContext.elementOf.direct[0].slug; },
+};
+test('a stored entry that differs from the graph in one place is built again', async () => {
+  const { state, key, entry } = await inLine();
+  const { data } = entry;
+  assert.strictEqual(data.graphContext.parentJsonSchemas.length, 1, 'setup: the element has one schema verdict');
+  assert.strictEqual(data.graphContext.parentJsonSchemas[0].valid, true, 'setup: and fits its schema');
+  assert.ok(new Set(data.word.wordTypes).size > 1, 'setup: wordTypes has an order');
+  assert.strictEqual(data.graphContext.elementOf.direct[0].slug, null, 'setup: the graph gives a null');
+
+  const same = runChild(state, { entries: { [key]: entry }, steps: [{ id: 'go', call: 'refresh', key }] }).go;
+  assert.strictEqual(same.answer.unchanged, true, 'the unchanged entry is left alone');
+  assert.strictEqual(same.writes.length, 0);
+
+  const settle = (e) => {
+    const c = JSON.parse(JSON.stringify(e.data));
+    delete c.graphContext.derivedAt;
+    for (const v of c.graphContext.parentJsonSchemas) delete v.lastValidated;
+    return c;
+  };
+  const missed = [];
+  for (const [what, change] of Object.entries(DIFFERENCES)) {
+    const stored = JSON.parse(JSON.stringify(entry));
+    change(stored.data);
+    assert.notDeepStrictEqual(stored.data, entry.data, `setup: ${what} is a change`);
+    const { go } = runChild(state, { entries: { [key]: stored }, steps: [{ id: 'go', call: 'refresh', key }] });
+    const puts = go.calls.filter((c) => c.op === 'put').length;
+    if (puts !== 1 || go.writes.length !== 1 || JSON.stringify(settle(go.after)) !== JSON.stringify(settle(entry))) missed.push(what);
+  }
+  assert.deepStrictEqual(missed, [], 'each of these is built again from the graph');
+});
+
 async function run() {
   let pass = 0;
   let fail = 0;
