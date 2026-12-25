@@ -77,6 +77,9 @@ function tapestryRefOf(t) {
   return out;
 }
 
+/** Why import file refuses a claim (src/operations/catalog/import/_ownership.js, findOwnershipTransfers). */
+const CLAIM_WHYS = Object.freeze(['held', 'shared', 'base-first']);
+
 /** One import file clash entry, of its shape, or null (ADR firmware-from-file/0002 Amendment 2). */
 function clashOf(c) {
   if (!c || typeof c !== 'object' || Array.isArray(c) || typeof c.address !== 'string') return null;
@@ -95,6 +98,7 @@ function clashOf(c) {
   if (typeof c.incomingAddress === 'string' && c.incomingAddress !== c.address) out.incomingAddress = c.incomingAddress;
   if (c.firmware === true) out.firmware = true;
   if (c.claim === true) out.claim = true;
+  if (CLAIM_WHYS.includes(c.why)) out.why = c.why;
   return out;
 }
 

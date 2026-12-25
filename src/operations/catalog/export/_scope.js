@@ -404,6 +404,7 @@ async function scopeOf(read, {
 
   const keys = new Set([key]);
   const directKeys = new Set([key]);
+  const structuralKeys = new Set([key]); // the node itself, and what its own concepts are made of
   const gatheredKeys = new Set();
   const importedTapestryKeys = new Set();
   const listedNodeKeys = new Set();
@@ -472,6 +473,7 @@ async function scopeOf(read, {
     if (isOwn(f, own) && !(excludeFirmware && f.uuid && excludeFirmware.has(f.uuid))) {
       keys.add(k);
       directKeys.add(k);
+      structuralKeys.add(k);
     }
   }
   for (const k of fromConceptsElements) {
@@ -487,6 +489,7 @@ async function scopeOf(read, {
       if (f && f.uuid && excludeFirmware.has(f.uuid)) {
         keys.delete(k);
         directKeys.delete(k);
+        structuralKeys.delete(k);
         gatheredKeys.delete(k);
       }
     }
@@ -499,7 +502,7 @@ async function scopeOf(read, {
     });
   }
   if (trackDetails) {
-    return { keys: [...keys], reports, directKeys, gatheredKeys, importedTapestryKeys, listedNodeKeys, notFoundAddresses, facts };
+    return { keys: [...keys], reports, directKeys, structuralKeys, gatheredKeys, importedTapestryKeys, listedNodeKeys, notFoundAddresses, facts };
   }
   return { keys: [...keys], reports };
 }

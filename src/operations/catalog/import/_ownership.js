@@ -1,7 +1,7 @@
 'use strict';
 /**
- * Tapestry ownership analysis for `import file`: tie-breaker stopgap, file tapestry discovery, post-import scope
- * simulation, and the ownership-preservation rule. Kept in one module so the tie-breaker and ownership rule can be
+ * Tapestry ownership analysis for `import file`: which tapestry holds a node, file tapestry discovery, post-import scope
+ * simulation, and the ownership-preservation rule. Kept in one module so the holder steps and the ownership rule can be
  * replaced alone without touching the rest of `import/file.js`.
  *
  * Loads nothing at require time that opens a store or database.
@@ -31,13 +31,17 @@ function scopeRelTypeSet(R) {
 }
 
 /**
- * Stopgap tie-breaker resolving which tapestry holds a node from current graph structure:
- *   (a) collapse sub-tapestries listed directly in an outer tapestry's `graph.nodes` (`encloses`);
- *   (b) direct listing or own concept structure (strength 2) beats gathered as a set element (strength 1);
- *   (c) when level, a base tapestry beats a tapestry that imports it transitively via `graph.imports`;
- *   (d) when neither imports the other, all strongest holders remain winners (neither file may change the node).
+ * Which tapestry holds a node, read from the graph's structure alone. A tapestry can hold a node in three ways, each
+ * above the next: the node is the tapestry itself or part of one of its own concepts (`structural`); it lists the node in
+ * a graph (`direct`); the node is an element of one of its sets (`inSets`). The holder is found by steps:
+ *   (a) a tapestry another one encloses gives way to it (`encloses`);
+ *   (b) with a structural holder, only structural holders stay;
+ *   (c) a tapestry that only lists the node gives way when another holds it in a set and neither imports the other;
+ *   (d) of what is left, a listing stands above membership of a set;
+ *   (e) when level, a tapestry gives way to one it imports, directly or through others;
+ *   (f) when still level, all stay holders, and neither's file may change the node.
  *
- * Stopgap: replaced by a record of which tapestry brought each node. Kept as its own helper so it can be replaced
+ * Stopgap: a record of which tapestry brought each node would replace it. Kept as its own helper so it can be replaced
  * alone.
  */
 function createTieBreaker({ tapestries, scopeByAddr }) {
@@ -55,14 +59,23 @@ function createTieBreaker({ tapestries, scopeByAddr }) {
     importsTransitively.set(t.address, visited);
   }
 
-  // Only direct listing in graph.nodes encloses a sub-tapestry — never core wiring links or set membership.
+  // One tapestry encloses another when its graph.nodes lists the other, the other doesn't list it back, and it also
+  // directly holds all that the other directly holds. A listing alone, a core link or membership of a set never does.
+  const encloseCache = new Map();
   const encloses = (outerAddr, innerAddr) => {
+    const ck = relKey(outerAddr, '', innerAddr);
+    if (encloseCache.has(ck)) return encloseCache.get(ck);
     const o = scopeByAddr.get(outerAddr);
     const i = scopeByAddr.get(innerAddr);
-    const oListed = o && o.listedNodes;
-    const iListed = i && i.listedNodes;
-    return !!(oListed && oListed.has(innerAddr) && !(iListed && iListed.has(outerAddr)));
+    let yes = !!(o && i && o.listedNodes.has(innerAddr) && !i.listedNodes.has(outerAddr));
+    if (yes) {
+      const held = [...i.direct].filter((a) => a !== innerAddr);
+      yes = held.length > 0 && held.every((a) => o.direct.has(a));
+    }
+    encloseCache.set(ck, yes);
+    return yes;
   };
+  const imports = (a, b) => !!importsTransitively.get(a)?.has(b);
 
   const resolveCache = new Map();
   const resolveHolders = (addr) => {
@@ -77,13 +90,17 @@ function createTieBreaker({ tapestries, scopeByAddr }) {
       return empty;
     }
     const topLevel = allHolders.filter((t) => !allHolders.some((o) => o.address !== t.address && encloses(o.address, t.address)));
-    const strengthOf = (t) => (scopeByAddr.get(t.address).direct.has(addr) ? 2 : 1);
-    let maxS = 0;
-    for (const t of topLevel) maxS = Math.max(maxS, strengthOf(t));
-    const strongest = topLevel.filter((t) => strengthOf(t) === maxS);
+    const holds = (t, how) => scopeByAddr.get(t.address)[how].has(addr);
+    let strongest = topLevel.filter((t) => holds(t, 'structural'));
+    if (!strongest.length) {
+      const inASet = topLevel.filter((t) => holds(t, 'inSets'));
+      const related = (t) => inASet.some((g) => imports(t.address, g.address) || imports(g.address, t.address));
+      const staying = inASet.length ? topLevel.filter((t) => holds(t, 'inSets') || related(t)) : topLevel;
+      const listing = staying.filter((t) => holds(t, 'direct'));
+      strongest = listing.length ? listing : staying;
+    }
     const winners = strongest.filter((l) => !strongest.some((b) => b.address !== l.address
-      && importsTransitively.get(l.address)?.has(b.address)
-      && !importsTransitively.get(b.address)?.has(l.address)));
+      && imports(l.address, b.address) && !imports(b.address, l.address)));
     const res = { allHolders, topLevel, strongest, winners };
     resolveCache.set(addr, res);
     return res;
@@ -168,20 +185,6 @@ function tapestriesInFile(doc, ta, {
     });
   }
   return out.sort((a, b) => cmp(a.address, b.address));
-}
-
-function emptyScope() {
-  return {
-    all: [],
-    facts: new Map(),
-    addresses: new Set(),
-    direct: new Set(),
-    gathered: new Set(),
-    listedNodes: new Set(),
-    importedTapestries: new Set(),
-    notFoundAddresses: new Set(),
-    factByAddress: new Map(),
-  };
 }
 
 function docNodeJson(n) {
@@ -489,7 +492,8 @@ async function simulateAfterScopes(read, {
 
   const simulateOne = async (rootAddr) => {
     const direct = new Set([rootAddr]);
-    const gathered = new Set();
+    const ownParts = new Set([rootAddr]); // the tapestry itself, and what its own concepts are made of
+    const inSets = new Set();
     const listedNodes = new Set();
     const importedTapestries = new Set();
     const notFoundAddresses = new Set();
@@ -556,13 +560,13 @@ async function simulateAfterScopes(read, {
 
     await loadMeta([...direct, ...structural, ...elements]);
     for (const a of structural) {
-      if (canBeOwn(a) && !firmwareNodes.has(a)) direct.add(a);
+      if (canBeOwn(a) && !firmwareNodes.has(a)) { direct.add(a); ownParts.add(a); }
     }
     for (const a of elements) {
-      if (canBeOwn(a) && !firmwareNodes.has(a)) gathered.add(a);
+      if (canBeOwn(a) && !firmwareNodes.has(a)) inSets.add(a);
     }
 
-    // Property trees keep the holding strength of their ConceptHeader (direct stays direct, gathered stays gathered).
+    // A property tree is held the way its ConceptHeader is.
     const collectTreeProps = async (headerAddrs) => {
       if (!headerAddrs.length) return [];
       const primaries = await getNeighbors('in', headerAddrs, [R.PRIMARY]);
@@ -584,37 +588,34 @@ async function simulateAfterScopes(read, {
         return m && m.labels.includes('Property') && canBeOwn(p) && !firmwareNodes.has(p);
       });
     };
-    const directHeaderAddrs = [];
-    const gatheredHeaderAddrs = [];
-    for (const a of new Set([...direct, ...gathered])) {
-      const m = metaCache.get(a);
-      if (!m || !m.labels.includes('ConceptHeader')) continue;
-      if (direct.has(a)) directHeaderAddrs.push(a);
-      else gatheredHeaderAddrs.push(a);
-    }
-    for (const p of await collectTreeProps(directHeaderAddrs)) direct.add(p);
-    for (const p of await collectTreeProps(gatheredHeaderAddrs)) if (!direct.has(p)) gathered.add(p);
+    const headersHeld = [...new Set([...direct, ...inSets])].filter((a) => metaCache.get(a)?.labels.includes('ConceptHeader'));
+    for (const p of await collectTreeProps(headersHeld.filter((a) => ownParts.has(a)))) { direct.add(p); ownParts.add(p); }
+    for (const p of await collectTreeProps(headersHeld.filter((a) => direct.has(a)))) direct.add(p);
+    for (const p of await collectTreeProps(headersHeld.filter((a) => inSets.has(a)))) inSets.add(p);
 
     const addresses = new Set();
     const factByAddress = new Map();
     const finalDirect = new Set();
-    const finalGathered = new Set();
-    for (const a of new Set([...direct, ...gathered])) {
+    const finalStructural = new Set();
+    const finalInSets = new Set();
+    for (const a of new Set([...direct, ...inSets])) {
       const m = metaCache.get(a);
       if (firmwareNodes.has(a)) continue;
       if (m && (m.person || m.tag || m.change || m.placeholder)) continue;
       if (!m && !writtenNodeByAddr.has(a)) continue;
       addresses.add(a);
       if (m) factByAddress.set(a, { key: m.key, name: m.name });
+      if (ownParts.has(a)) finalStructural.add(a);
+      if (inSets.has(a)) finalInSets.add(a);
       if (direct.has(a)) finalDirect.add(a);
-      else if (gathered.has(a)) finalGathered.add(a);
     }
     return {
       all: [],
       facts: new Map(),
       addresses,
       direct: finalDirect,
-      gathered: finalGathered,
+      structural: finalStructural,
+      inSets: finalInSets,
       listedNodes,
       importedTapestries,
       notFoundAddresses,
@@ -629,11 +630,13 @@ async function simulateAfterScopes(read, {
 }
 
 /**
- * Narrower ownership-preservation rule (needs no per-node provenance record):
- *   1. No tapestry (existing or brought by this file) may gain a new direct hold on an own-author node that another
- *      tapestry already holds here — gathering never counts as holding a node already.
- *   2. No node held before by another tapestry (other than solely the incoming root) may change winning owner(s)
- *      through this file.
+ * The ownership rule (it needs no record of which tapestry brought each node). A file is refused when through it:
+ *   1. a tapestry would gain a new direct hold on an own node another tapestry already holds here (`why: 'held'`);
+ *   2. a node another tapestry holds here would change holder (`why: 'held'`);
+ *   3. a node no other tapestry holds here would get two holders at once (`why: 'shared'`), or go to a tapestry that
+ *      imports another holder which arrives in this same file (`why: 'base-first'`): that holder's next version could
+ *      then not change it.
+ * A node held by the incoming root alone is the file's to give, so 1 and 2 leave it out and 3 doesn't.
  *
  * Returns claim entries for `F.findClashes`.
  */
@@ -645,6 +648,7 @@ function findOwnershipTransfers({
   nodeByAddr,
   conceptByAddr,
   firmwareNodes = new Set(),
+  allTapestries,
   fileTapestries,
   scopeByAddr,
   before,
@@ -657,10 +661,12 @@ function findOwnershipTransfers({
   const rootNode = doc.nodes.find((n) => n.address === doc.root);
   const incomingTapestry = { address: doc.root, name: rootNode ? F.nameOf(rootNode) : null };
   const fileTapByAddr = new Map(fileTapestries.map((ft) => [ft.address, ft]));
+  const hereBefore = new Set(allTapestries.map((t) => t.address));
+  const infoOf = (t) => ({ address: t.address, name: fileTapByAddr.get(t.address)?.name || t.name || null });
 
   const claims = [];
   const seen = new Set();
-  const pushClaim = (u, holder, tapestry) => {
+  const pushClaim = (u, holder, tapestry, why = 'held') => {
     const k = `${u}\u0000${holder.address}\u0000${tapestry.address}`;
     if (seen.has(k)) return;
     seen.add(k);
@@ -674,50 +680,35 @@ function findOwnershipTransfers({
       key: (held && held.key) || (hFact && hFact.key) || null,
       name: (held && held.name) || (hFact && hFact.name) || (fileNode ? F.nameOf(fileNode) : null) || null,
       conceptKey: ck || null,
+      why,
       holder,
       tapestry,
     });
   };
+  const ownedSolelyByRoot = (res) => rootExists && res.winners.length === 1 && res.winners[0].address === doc.root;
 
   // Part I: no tapestry may gain a new direct hold on a node another tapestry already holds here.
   for (const T of afterTapestries) {
     const afterSc = afterScopeByAddr.get(T.address);
     if (!afterSc) continue;
     const beforeDirect = scopeByAddr.get(T.address)?.direct || new Set();
-    const ft = fileTapByAddr.get(T.address);
-    const tapInfo = { address: T.address, name: (ft && ft.name) || T.name || null };
+    const tapInfo = infoOf(T);
     for (const u of afterSc.direct) {
       if (u.split(':')[1] !== ta || firmwareNodes.has(u)) continue;
       if (beforeDirect.has(u)) continue; // direct-only: gathering does NOT count as holding
       const beforeRes = before.resolveHolders(u);
-      const ownedSolelyByRoot = rootExists && beforeRes.winners.length === 1 && beforeRes.winners[0].address === doc.root;
-      const rivals = beforeRes.winners.filter(
-        (h) => h.address !== T.address && !(ownedSolelyByRoot && h.address === doc.root),
-      );
-      if (rivals.length) {
-        for (const h of rivals) pushClaim(u, h, tapInfo);
-        continue;
-      }
-      // Same-file direct-vs-direct overlap between two new non-enclosing tapestries.
-      if (!beforeRes.allHolders.length) {
-        for (const O of afterTapestries) {
-          if (O.address === T.address) continue;
-          const oAfter = afterScopeByAddr.get(O.address);
-          if (!oAfter || !oAfter.direct.has(u)) continue;
-          if (after.encloses(O.address, T.address) || after.encloses(T.address, O.address)) continue;
-          const tImportsO = after.importsTransitively.get(T.address)?.has(O.address);
-          const oImportsT = after.importsTransitively.get(O.address)?.has(T.address);
-          if (tImportsO || (!oImportsT && T.address > O.address)) {
-            pushClaim(u, O, tapInfo);
-          }
-        }
-      }
+      if (ownedSolelyByRoot(beforeRes)) continue;
+      for (const h of beforeRes.winners) if (h.address !== T.address) pushClaim(u, h, tapInfo);
     }
   }
 
-  // Part II: existing winners never change through an arriving file (for any node not solely owned by doc.root).
+  // Parts II and III look at each node whose holder can differ after the import: those of every tapestry whose scope or
+  // whose imports, directly or through others, change.
   const candidateAddrs = new Set();
-  for (const tAddr of affectedAddrs) {
+  const sameSet = (a = new Set(), b = new Set()) => a.size === b.size && [...a].every((x) => b.has(x));
+  const importsChanged = afterTapestries.map((t) => t.address)
+    .filter((a) => !sameSet(before.importsTransitively.get(a), after.importsTransitively.get(a)));
+  for (const tAddr of new Set([...affectedAddrs, ...importsChanged])) {
     const bs = scopeByAddr.get(tAddr);
     const as = afterScopeByAddr.get(tAddr);
     if (bs) for (const u of bs.addresses) candidateAddrs.add(u);
@@ -732,12 +723,27 @@ function findOwnershipTransfers({
   for (const u of candidateAddrs) {
     if (u.split(':')[1] !== ta || firmwareNodes.has(u)) continue;
     const beforeRes = before.resolveHolders(u);
-    if (!beforeRes.winners.length) continue;
-    if (rootExists && beforeRes.winners.length === 1 && beforeRes.winners[0].address === doc.root) continue;
     const afterRes = after.resolveHolders(u);
-    if (!sameWinners(beforeRes.winners, afterRes.winners)) {
-      const holders = beforeRes.winners.filter((h) => h.address !== doc.root);
-      for (const h of holders) pushClaim(u, h, incomingTapestry);
+    if (beforeRes.winners.length && !ownedSolelyByRoot(beforeRes)) {
+      // Part II: the holders of a node here never change through an arriving file.
+      if (!sameWinners(beforeRes.winners, afterRes.winners)) {
+        for (const h of beforeRes.winners) if (h.address !== doc.root) pushClaim(u, h, incomingTapestry);
+      }
+      continue;
+    }
+    // Part III: a node no other tapestry holds here gets one holder, whose next version and whose bases' next versions
+    // can still be imported.
+    if (afterRes.winners.length > 1) {
+      const arriving = afterRes.winners.find((t) => t.address === doc.root)
+        || afterRes.winners.find((t) => fileTapByAddr.has(t.address)) || afterRes.winners[0];
+      for (const h of afterRes.winners) if (h !== arriving) pushClaim(u, h, infoOf(arriving), 'shared');
+    } else if (afterRes.winners.length === 1) {
+      const [T] = afterRes.winners;
+      for (const base of afterRes.allHolders) {
+        if (hereBefore.has(base.address) || !after.importsTransitively.get(T.address)?.has(base.address)) continue;
+        if (after.importsTransitively.get(base.address)?.has(T.address) || after.encloses(T.address, base.address)) continue;
+        pushClaim(u, base, infoOf(T), 'base-first');
+      }
     }
   }
 
@@ -749,5 +755,4 @@ module.exports = {
   tapestriesInFile,
   simulateAfterScopes,
   findOwnershipTransfers,
-  emptyScope,
 };

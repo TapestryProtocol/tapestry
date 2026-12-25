@@ -1,0 +1,141 @@
+'use strict';
+/**
+ * import file — a layer that adds to its base's concepts, and what the answer names (`handedOver`). Run by
+ * test/operations.test.js.
+ *   Record: engineering-team/decisions/firmware-from-file/0002-import-a-tapestry-file.md (Amendment 2)
+ *
+ * The layer files are made by the graph operations (graph create-set, add-to-concept, link-set) on the instance "Own
+ * Layer" was built on, and written by export file. Each is imported as a dry run and for real, with its base here, with
+ * only an unrelated tapestry here, and with nothing here.
+ *
+ *   OL1  a layer's own set under its base's concept, holding one of the base's elements
+ *   OL2  a layer's concept below its base's concept
+ *   OL3  a layer's first version and its next version name the same nodes handed over
+ *   OL4  a layer's own set under its own concept stays the layer's
+ */
+
+const path = require('path');
+const S = require('../../helpers/graphOpsSuite');
+const X = require('../../helpers/exportFixtures');
+const D = require('../../helpers/fileExportFixtures');
+const I = require('../../helpers/fileImportFixtures');
+const E = require('../../helpers/cypherEngine');
+const CG = require('../../helpers/cypherGraphFake');
+const O = require('../../helpers/fileOwnershipFixtures');
+
+const { assert } = S;
+const show = (x) => String(S.show(x));
+const { test, run } = S.makeSuite('operations: import file — a layer on its base\'s concepts');
+const { step, baseMoves } = O;
+
+/** Own Layer's file after `requests` ran on the instance it was built on; `lists` names the nodes its graph also lists. */
+async function layerAfter(label, requestSets, lists = () => []) {
+  const { source } = await O.main();
+  const dir = S.tmp(`layer-${label}-`);
+  const file = path.join(dir, 'graph.json');
+  CG.writeState(file, I.copy(source.state));
+  const made = {};
+  for (const requests of requestSets) {
+    const list = requests(source, made);
+    const a = X.runOps(file, list);
+    for (const r of list) made[r.id] = X.setupData(a, r.id, r.url);
+  }
+  const state = CG.readState(file);
+  const uuidOf = (k) => X.nodeByKey(state, k).props.uuid;
+  const added = lists(source, made).map((k) => ({ slug: X.nodeByKey(state, k).props.name, uuid: uuidOf(k), name: X.nodeByKey(state, k).props.name }));
+  if (added.length) {
+    const at = { u: source.layerTap.addr };
+    const value = E.run(state, "MATCH (n:TapestryNode {uuid: $u})-[:HAS_TAG]->(t:NostrEventTag {type: 'json'}) RETURN t.value AS v", at).rows[0].v;
+    const json = JSON.parse(value);
+    json.graph.nodes.push(...added);
+    E.run(state, "MATCH (n:TapestryNode {uuid: $u})-[:HAS_TAG]->(t:NostrEventTag {type: 'json'}) SET t.value = $v", { ...at, v: JSON.stringify(json) });
+  }
+  const r = D.runFile({ state, ownEvents: source.ownEvents, lmdb: null, label: `layer-exp-${label}`, requests: [D.get('ex', 'owner', source.layerTap.key)] });
+  return { doc: D.fileOf(r, 'ex').doc, made };
+}
+
+const setUnder = (parentOf) => [
+  (s) => [X.op('set', 'create-set', { name: 'Layer Picks', parent: parentOf(s), description: 'Picked by the layer.' })],
+  (s, made) => [X.op('put', 'add-to-concept', { node: s.baseElemKey, concept: s.baseC.conceptHeader, set: made.set.set.tapestryKey })],
+];
+const underBase = () => layerAfter('set', setUnder((s) => s.baseC.nodes.superset), (s, made) => [made.set.set.tapestryKey]);
+const linkedBelow = () => layerAfter('below', [(s) => [X.op('link', 'link-set', { set: s.layerC.nodes.superset, parent: s.baseC.nodes.superset })]]);
+
+let PLACES = null;
+async function places() {
+  if (PLACES) return PLACES;
+  const m = await O.main();
+  const garden = await O.buildPack({ dTag: 'tapestry-garden', name: 'Garden', concepts: [{ name: 'seedling', plural: 'seedlings' }] });
+  PLACES = [
+    ['base here', step(m.b.state, 'base', m.alphaDoc, 200).state],
+    ['an unrelated tapestry here', step(m.b.state, 'garden', garden.doc, 200).state],
+    ['nothing here', m.b.state],
+  ];
+  return PLACES;
+}
+
+const handed = (data) => data.handedOver.map((h) => ({ address: h.address, name: h.name, from: h.from.name, to: h.to.name }));
+const byName = (doc, name) => doc.nodes.find((n) => n.properties.name === name);
+const renamed = (doc, name, to) => O.renameDocNode(doc, byName(doc, name).address, to).doc;
+
+test('OL1: a layer\'s set under its base\'s concept, with a base element in it, is taken with the base here, with only another tapestry here and with nothing here; the answer names the set as the base\'s', async () => {
+  const m = await O.main();
+  const { doc } = await underBase();
+  assert(byName(doc, 'Layer Picks'), 'setup: the layer\'s file holds its set');
+  for (const [place, start] of await places()) {
+    const taken = step(start, `set, ${place}`, doc, 200);
+    const hit = taken.data.handedOver.find((h) => h.name === 'Layer Picks');
+    assert(hit && hit.key && hit.from.name === 'Own Layer' && hit.to.name === 'Own Alpha', `${place}: names the set, from Own Layer to Own Alpha; got ${show(taken.data.handedOver)}`);
+    assert(/Layer Picks/.test(hit.words) && /Own Alpha/.test(hit.words) && /only that tapestry's file can change it/.test(hit.words), `${place}: says who can change it; got ${show(hit.words)}`);
+    if (place === 'base here') {
+      const at = (state) => { const n = state.nodes.find((x) => x.props.name === 'Base Elem'); return [n.props.uuid, n.props, I.tagsAt(state, n.props.uuid)]; };
+      assert(show(at(taken.state)) === show(at(start)), `${place}: the base's element is as it was; got ${show(at(taken.state))}, was ${show(at(start))}`);
+      step(start, `set, ${place}, and the base's element renamed`, renamed(doc, 'Base Elem', 'Layer Elem'), 409);
+    }
+    const again = step(taken.state, `set again, ${place}`, doc, 200);
+    assert(again.data.handedOver.length === 0, `${place}: the same file again hands nothing over; got ${show(again.data.handedOver)}`);
+    step(taken.state, `set renamed by the layer, ${place}`, renamed(doc, 'Layer Picks', 'Other Picks'), 409);
+    baseMoves(taken.state, `set, ${place}`, m);
+  }
+});
+
+test('OL2: a layer\'s concept below its base\'s concept is taken in the same three places; the answer names what is the base\'s, and the concept\'s header stays the layer\'s', async () => {
+  const m = await O.main();
+  const { doc } = await linkedBelow();
+  const superset = `39999:${I.B}:layer-item-superset`;
+  for (const [place, start] of await places()) {
+    const taken = step(start, `below, ${place}`, doc, 200);
+    assert(taken.data.handedOver.some((h) => h.address === superset && h.to.name === 'Own Alpha'), `${place}: names the layer's superset; got ${show(taken.data.handedOver)}`);
+    assert(!taken.data.handedOver.some((h) => h.address === `39998:${I.B}:layer-item`), `${place}: the layer's header stays its own; got ${show(taken.data.handedOver)}`);
+    step(taken.state, `below, ${place}: the layer changes its header`, O.mutateHeaderDesc(doc, 'layer-item', 'Layer v2.').doc, 200);
+    baseMoves(taken.state, `below, ${place}`, m);
+  }
+});
+
+test('OL3: a layer\'s first version and its next version name the same nodes handed over', async () => {
+  const m = await O.main();
+  const [[, based]] = await places();
+  const plain = step(based, 'plain layer', m.layerDoc, 200);
+  assert(plain.data.handedOver.length === 0, `a layer that adds nothing to its base hands nothing over; got ${show(plain.data.handedOver)}`);
+  for (const [what, make] of [['set', underBase], ['below', linkedBelow]]) {
+    const { doc } = await make();
+    const first = step(based, `${what}: first version`, doc, 200);
+    const next = step(plain.state, `${what}: next version`, doc, 200);
+    assert(first.data.handedOver.length > 0 && show(handed(first.data)) === show(handed(next.data)), `${what}: both name the same; first ${show(handed(first.data))}, next ${show(handed(next.data))}`);
+    baseMoves(next.state, `${what}, next version`, m);
+  }
+});
+
+test('OL4: a layer\'s set under its own concept stays the layer\'s, with its base here or not; its next version changes it', async () => {
+  const { doc } = await layerAfter('own-set', [(s) => [X.op('set', 'create-set', { name: 'Layer Shelf', parent: s.layerC.nodes.superset })]], (s, made) => [made.set.set.tapestryKey]);
+  for (const [place, start] of await places()) {
+    const taken = step(start, `own set, ${place}`, doc, 200);
+    assert(taken.data.handedOver.length === 0, `${place}: nothing is handed over; got ${show(taken.data.handedOver)}`);
+    const next = step(taken.state, `own set renamed, ${place}`, renamed(doc, 'Layer Shelf', 'Layer Ledge'), 200);
+    assert(next.data.counts.changed === 1, `${place}: the set changes; got ${show(next.data.counts)}`);
+  }
+});
+
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+module.exports = { run };
