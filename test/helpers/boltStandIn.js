@@ -13,6 +13,8 @@
  *   'close-before-commit'        drops staged writes; closes the connection on the statement's RUN/PULL
  *   'deadlock-on-run'            answers the statement's RUN with Neo.TransientError.Transaction.DeadlockDetected
  *   'deadlock-on-commit'         answers COMMIT with Neo.TransientError.Transaction.DeadlockDetected
+ *   'refuse-on-commit'           answers COMMIT with Neo.ClientError.Schema.ConstraintValidationFailed
+ *   'fail-on-rollback'           answers ROLLBACK with Neo.DatabaseError.Transaction.TransactionRollbackFailed
  *
  * A plan may also return an object `{ mode, delayMs, onCommitReceived, failAtStatement }` for timing control.
  */
@@ -476,6 +478,11 @@ async function startBoltStandIn(opts = {}) {
         return;
       }
       if (signature === REQ.ROLLBACK) {
+        if (currentTx && currentTx.plan.mode === 'fail-on-rollback') {
+          failed = true;
+          sendFailure(socket, 'Neo.DatabaseError.Transaction.TransactionRollbackFailed', 'the rollback failed');
+          return;
+        }
         currentTx = null;
         lastResult = null;
         sendSuccess(socket, {});
@@ -518,6 +525,11 @@ async function startBoltStandIn(opts = {}) {
           if (mode === 'deadlock-on-commit') {
             failed = true;
             sendFailure(socket, 'Neo.TransientError.Transaction.DeadlockDetected', 'LockClient deadlock on commit');
+            return;
+          }
+          if (mode === 'refuse-on-commit') {
+            failed = true;
+            sendFailure(socket, 'Neo.ClientError.Schema.ConstraintValidationFailed', 'the commit breaks a constraint');
             return;
           }
           commitStaged(tx);

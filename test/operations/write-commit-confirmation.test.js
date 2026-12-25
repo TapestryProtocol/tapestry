@@ -9,6 +9,7 @@
  *   - real neo4j-driver against the Bolt v5.8 stand-in (test/helpers/boltStandIn.js)
  *   - repeat safety after an unknown commit outcome for all seven MCP write operations and graph batch
  *   - deadlock retry resolves created with one commit
+ *   - the loop's own parts: its time limit and waits, the failures it throws as they are, rollback, and closing sessions
  *
  * No Docker, no real Neo4j database, no fixed port.
  */
@@ -18,7 +19,7 @@ const os = require('os');
 const path = require('path');
 const assert = require('assert');
 const { spawn, spawnSync } = require('child_process');
-const { startBoltStandIn, startCypherBoltStandIn } = require('../helpers/boltStandIn');
+const { startBoltStandIn, startCypherBoltStandIn, REQ } = require('../helpers/boltStandIn');
 const S = require('../helpers/graphOpsSuite');
 const C = require('../helpers/conceptGraph');
 const E = require('../helpers/createElementGraph');
@@ -501,7 +502,7 @@ test('caller import/file.js: unknown commit skips refreshCopies and returns 500 
   assert.strictEqual(out.refreshCalls, 0, 'refreshCopies must not run when commit outcome is unknown');
 });
 
-test('caller import/nostr.js: unknown commit stops import with 500 outcome-unknown instead of HTTP 200', async () => {
+test('caller import/nostr.js: unknown commit stops the import and answers 500 outcome-unknown', async () => {
   const dir = tmp('wcc-imp-nostr-');
   const n1 = F.letter(F.KEYS.alice, { kind: 1, at: 1700000001, tags: [['t', 'hello']], content: 'hello' });
   const relayFile = path.join(dir, 'relay.json');
@@ -664,7 +665,8 @@ test('bolt-standin: empty SUCCESS just before COMMIT is processed never resolves
       caught = e;
     }
     assert.strictEqual(resolved, false);
-    assert.ok(caught);
+    assert.ok(caught && caught.code === 'outcome-unknown', `expected outcome-unknown, got ${caught && caught.code}: ${caught && caught.message}`);
+    assert.strictEqual(standIn.txCount, 1, 'the work is not run again');
     assert.strictEqual(standIn.committedCount, 0);
   });
 });
@@ -691,7 +693,8 @@ test('bolt-standin: empty SUCCESS during an earlier statement never resolves as 
       caught = e;
     }
     assert.strictEqual(resolved, false);
-    assert.ok(caught);
+    assert.ok(caught && caught.code !== 'outcome-unknown' && require('neo4j-driver').Neo4jError.isRetriable(caught), `expected a failure that can be tried again, since COMMIT was never sent, got ${caught && caught.code}: ${caught && caught.message}`);
+    assert.ok(standIn.txCount > 1, `expected it to be tried again, got ${standIn.txCount} transactions`);
     assert.strictEqual(standIn.committedCount, 0);
   });
 });
@@ -717,7 +720,8 @@ test('bolt-standin: connection closing at COMMIT with no SUCCESS never resolves 
       caught = e;
     }
     assert.strictEqual(resolved, false);
-    assert.ok(caught);
+    assert.ok(caught && caught.code === 'outcome-unknown', `expected outcome-unknown, got ${caught && caught.code}: ${caught && caught.message}`);
+    assert.strictEqual(standIn.txCount, 1, 'the work is not run again');
     assert.strictEqual(standIn.committedCount, 0);
   });
 });
@@ -746,6 +750,106 @@ for (const [where, mode] of [['at a statement', 'deadlock-on-run'], ['at COMMIT'
     });
   });
 }
+
+/** graph.writeTransaction's rejection, or null when it resolves. */
+const rejection = (p) => p.then(() => null, (e) => e);
+const CREATE_ITEM = (tx) => tx.run('CREATE (n:Item {name: $n}) RETURN 1 AS x', { n: 'one' });
+const ONE_ROW = () => ({ fields: ['x'], rows: [[1]], counters: {} });
+
+for (const [where, mode] of [['at a statement', 'deadlock-on-run'], ['at COMMIT', 'deadlock-on-commit']]) {
+  test(`time limit: deadlocks ${where} that go on past the limit end in the database's own failure`, async () => {
+    // From the 40th attempt on, the database confirms, so an endless loop would end here as saved.
+    await withStandIn({ planTransaction: (i) => (i < 40 ? mode : 'confirm'), onRun: ONE_ROW }, async ({ standIn, graph }) => {
+      graph._retryConfig = { maxRetryTimeMs: 60, initialRetryDelayMs: 20, multiplier: 1, jitterFactor: 0 };
+      const caught = await rejection(graph.writeTransaction(CREATE_ITEM));
+      assert.ok(caught && caught.code === 'Neo.TransientError.Transaction.DeadlockDetected', `expected the deadlock, got ${caught && caught.code}`);
+      assert.ok(standIn.txCount >= 2 && standIn.txCount < 40, `expected a few attempts, got ${standIn.txCount}`);
+      assert.strictEqual(standIn.committedCount, 0);
+    });
+  });
+}
+
+test('waits: each new attempt waits, and the second wait is longer than the first', async () => {
+  await withStandIn({ planTransaction: (i) => (i < 2 ? 'deadlock-on-run' : 'confirm'), onRun: ONE_ROW }, async ({ standIn, graph }) => {
+    graph._retryConfig = { maxRetryTimeMs: 5000, initialRetryDelayMs: 60, multiplier: 5, jitterFactor: 0 };
+    const at = [];
+    await graph.writeTransaction((tx) => { at.push(Date.now()); return CREATE_ITEM(tx); });
+    assert.strictEqual(standIn.txCount, 3);
+    // Lower bounds only, a little under the 60 ms and 300 ms asked for: a busy machine only makes a wait longer.
+    assert.ok(at[1] - at[0] >= 50, `the first wait is 60 ms, got ${at[1] - at[0]}`);
+    assert.ok(at[2] - at[1] >= 280, `the second wait is 300 ms, got ${at[2] - at[1]}`);
+  });
+});
+
+// ── Certain failures: the database's or the work's own error, once ──
+
+test('certain failure: a constraint the database reports at COMMIT is thrown as it is, with one attempt', async () => {
+  await withStandIn({ planTransaction: (i) => (i === 0 ? 'refuse-on-commit' : 'confirm'), onRun: ONE_ROW }, async ({ standIn, graph }) => {
+    const caught = await rejection(graph.writeTransaction(CREATE_ITEM));
+    assert.ok(caught && caught.code === 'Neo.ClientError.Schema.ConstraintValidationFailed', `expected the constraint failure, got ${caught && caught.code}`);
+    assert.strictEqual(standIn.txCount, 1);
+    assert.strictEqual(standIn.committedCount, 0);
+  });
+});
+
+test('certain failure: a statement the database refuses is thrown as it is, with one attempt', async () => {
+  let runs = 0;
+  await withStandIn({
+    planTransaction: () => 'confirm',
+    onRun: () => { runs += 1; return runs === 1 ? { error: { code: 'Neo.ClientError.Statement.SyntaxError', message: 'bad statement' } } : ONE_ROW(); },
+  }, async ({ standIn, graph }) => {
+    const caught = await rejection(graph.writeTransaction(CREATE_ITEM));
+    assert.ok(caught && caught.code === 'Neo.ClientError.Statement.SyntaxError', `expected the statement's failure, got ${caught && caught.code}`);
+    assert.strictEqual(standIn.txCount, 1);
+    assert.strictEqual(standIn.committedCount, 0);
+  });
+});
+
+test("certain failure: an error of the work's own rolls the transaction back and is thrown as it is, also when the rollback fails", async () => {
+  for (const mode of ['confirm', 'fail-on-rollback']) {
+    await withStandIn({ planTransaction: () => mode, onRun: ONE_ROW }, async ({ standIn, graph }) => {
+      const own = new Error('a rule of the operation');
+      const caught = await rejection(graph.writeTransaction(async (tx) => { await CREATE_ITEM(tx); throw own; }));
+      assert.strictEqual(caught, own, `${mode}: expected the work's own error, got ${caught && caught.message}`);
+      assert.ok(standIn.log.some((m) => m.sig === REQ.ROLLBACK), `${mode}: the database is told to roll back`);
+      assert.strictEqual(standIn.txCount, 1);
+      assert.strictEqual(standIn.committedCount, 0);
+    });
+  }
+});
+
+test('sessions: every session a write opens is closed, however the write ends', async () => {
+  for (const [mode, sessions] of [['confirm', 1], ['refuse-on-commit', 1], ['close-at-commit', 1], ['empty-after-commit', 1], ['deadlock-on-run', 2], ['deadlock-on-commit', 2]]) {
+    await withStandIn({ planTransaction: (i) => (i === 0 ? mode : 'confirm'), onRun: ONE_ROW }, async ({ graph, driverMod }) => {
+      const driver = driverMod.getDriver();
+      const open = driver.session.bind(driver);
+      let opened = 0;
+      let closed = 0;
+      driver.session = (...a) => {
+        const s = open(...a);
+        const close = s.close.bind(s);
+        opened += 1;
+        s.close = async () => { await close(); closed += 1; };
+        return s;
+      };
+      await rejection(graph.writeTransaction(CREATE_ITEM));
+      assert.deepStrictEqual({ opened, closed }, { opened: sessions, closed: sessions }, `${mode}: sessions opened and closed`);
+    });
+  }
+});
+
+test("the API document's 500 answer for each write names outcome-unknown and what it means", () => {
+  const { loadOperations } = require('../../src/operations');
+  const { withOperationDocs } = require('../../src/operations/openapi');
+  const { paths } = withOperationDocs({});
+  const { operations } = loadOperations();
+  const writes = operations.filter((o) => o.kind === 'write');
+  assert.ok(writes.length > 0);
+  for (const op of writes) {
+    const text = paths[op.route][op.method.toLowerCase()].responses[500].description;
+    assert.ok(/outcome-unknown/.test(text) && /may or may not be saved/.test(text), `${op.group} ${op.name}: ${text}`);
+  }
+});
 
 // ── Repeat safety after unknown commit outcome (all 7 MCP writes + graph batch) ──
 
