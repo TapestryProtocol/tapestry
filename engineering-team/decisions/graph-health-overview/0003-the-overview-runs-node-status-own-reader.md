@@ -1,6 +1,6 @@
 # ADR 0003: The Overview runs Node Status's own reader, and counts with its module
 
-**Status:** Proposed
+**Status:** Accepted (by the owner, 2026-12-25: "Approved. Proceed.")
 **Date:** 2026-12-25
 **Story:** `engineering-team/stories/graph-health-overview/3-node-status-on-the-overview.md`
 

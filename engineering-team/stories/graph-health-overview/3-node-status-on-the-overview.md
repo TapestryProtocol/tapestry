@@ -75,5 +75,5 @@ Each has a pick, which stands unless the owner says otherwise.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-health-overview/0003-the-overview-runs-node-status-own-reader.md`
-- Test plan: (filled in after Test Design)
+- Test plan: `engineering-team/stories/graph-health-overview/3-node-status-on-the-overview.test-plan.md`
 - Review: (filled in after Review phase)
