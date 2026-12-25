@@ -203,6 +203,13 @@ function linkLockRefusal(fromAddress, toAddress, relType = null, opts = {}) {
   return routeLinkLockRefusal(fromAddress, toAddress, relType);
 }
 
+function membershipLockRefusal(setAddress, itemAddress, opts = {}) {
+  const { req = null } = opts || {};
+  if (isInstallRequest(req)) return null;
+  const { routeMembershipLockRefusal } = require('../operations/catalog/graph/_firmwareSafety');
+  return routeMembershipLockRefusal(setAddress, itemAddress);
+}
+
 function sendLockRefusal(res, err) {
   res.status(409).json({ success: false, code: err.code, error: err.message });
   return true;
@@ -230,6 +237,12 @@ function refuseLockedAddresses(res, addresses, opts) {
 
 function refuseLockedLink(res, fromAddress, toAddress, relType, opts) {
   const err = linkLockRefusal(fromAddress, toAddress, relType, opts);
+  if (!err) return false;
+  return sendLockRefusal(res, err);
+}
+
+function refuseLockedMembership(res, setAddress, itemAddress, opts) {
+  const err = membershipLockRefusal(setAddress, itemAddress, opts);
   if (!err) return false;
   return sendLockRefusal(res, err);
 }
@@ -338,10 +351,12 @@ module.exports = {
   addressesLockRefusal,
   writeLockRefusal,
   linkLockRefusal,
+  membershipLockRefusal,
   refuseLockedNode,
   refuseLockedWrite,
   refuseLockedAddresses,
   refuseLockedLink,
+  refuseLockedMembership,
   refuseInstalledRecordWrite,
   recordReferenceRefusal,
   refuseRecordReference,

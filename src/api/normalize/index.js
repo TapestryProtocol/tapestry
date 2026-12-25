@@ -216,12 +216,250 @@ async function importEventDirect(event, uuid) {
   }
 }
 
+// ── Shared firmware-lock target helpers (outside VM slice ranges) ──
+/**
+ * Check a node that regenerateJson will re-sign: its own address, and the address each of its d tags names in the
+ * event to sign. The tags are read in regenerateJson's order, so the first d tag here is the event's first.
+ */
+async function refuseLockedRegenerateTarget(res, uuid, { req, pubkey, name, conceptCode = null } = {}) {
+  if (!uuid) return false;
+  const tagRows = await runCypher(`
+    MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag)
+    RETURN t.type AS type, t.value AS value, t.value1 AS value1, t.value2 AS value2
+    ORDER BY t.uuid
+  `, { uuid });
+  const kind = uuid.startsWith('39998:') ? 39998 : 39999;
+  const tags = tagRows.map((t) => [t.type, t.value]);
+  return firmwareLock.refuseLockedWrite(res, uuid, { kind, tags }, { req, pubkey, name, conceptCode });
+}
+
+/**
+ * Check the element links a route makes from the superset of `conceptUuid` to the new nodes at `nodeUuids`. With more
+ * than one superset stored, each is checked, since the write takes one of them.
+ */
+async function refuseLockedElementLinks(res, conceptUuid, nodeUuids, { req }) {
+  if (!conceptUuid) return false;
+  const supersets = await runCypher(`
+    MATCH (h:NostrEvent|TapestryNode {uuid: $conceptUuid})-[:${REL.CLASS_THREAD_INITIATION}]->(sup:Superset)
+    RETURN DISTINCT sup.uuid AS uuid
+  `, { conceptUuid });
+  for (const { uuid } of supersets) {
+    for (const nodeUuid of nodeUuids) {
+      if (firmwareLock.refuseLockedLink(res, uuid, nodeUuid, REL.CLASS_THREAD_TERMINATION, { req })) return true;
+    }
+  }
+  return false;
+}
+
+// ── Node role definitions (shared by skeleton missing check, lock check, and writes) ──
+const SKELETON_ROLE_SPECS = Object.freeze([
+  { role: 'superset', label: 'Superset', existingKey: 'supersetUuid', dTagFor: (slug) => `${slug}-superset` },
+  { role: 'schema', label: 'JSON Schema', existingKey: 'schemaUuid', dTagFor: (slug) => `${slug}-schema` },
+  { role: 'primary-property', label: 'Primary Property', existingKey: 'primaryPropUuid', dTagFor: (slug) => `${slug}-primary-property` },
+  { role: 'properties', label: 'Properties', existingKey: 'propsUuid', dTagFor: (slug) => `${slug}-properties` },
+  { role: 'core-graph', label: 'Core Nodes Graph', existingKey: 'coreGraphUuid', dTagFor: (slug) => `${slug}-core-nodes-graph` },
+  { role: 'concept-graph', label: 'Concept Graph', existingKey: 'conceptGraphUuid', dTagFor: (slug) => `${slug}-concept-graph` },
+  { role: 'property-graph', label: 'Property Tree Graph', existingKey: 'propGraphUuid', dTagFor: (slug) => `${slug}-property-tree-graph` },
+]);
+const SKELETON_DTAG_BY_ROLE = Object.freeze(Object.fromEntries(SKELETON_ROLE_SPECS.map((s) => [s.role, s.dTagFor])));
+const NODE_ROLES = SKELETON_ROLE_SPECS.map((s) => s.role);
+/** The firmware concept each skeleton node is an element of, by the node's label. */
+const skeletonRoleToFirmwareSlug = {
+  'Superset': 'superset',
+  'JSON Schema': 'json-schema',
+  'Primary Property': 'primary-property',
+  'Properties': 'properties-set',
+  'Core Nodes Graph': 'core-nodes-graph',
+  'Concept Graph': 'concept-graph',
+  'Property Tree Graph': 'property-tree-graph',
+};
+
+const JSON_NODE_SPECS = Object.freeze([
+  { key: 'header', field: 'headerUuid' },
+  { key: 'superset', field: 'supersetUuid' },
+  { key: 'schema', field: 'schemaUuid' },
+  { key: 'core-graph', field: 'coreGraphUuid' },
+  { key: 'class-graph', field: 'classGraphUuid' },
+  { key: 'property-graph', field: 'propGraphUuid' },
+  { key: 'primary-property', field: 'primaryPropUuid' },
+]);
+
+/** Deterministic d-tag for generated property nodes under a given parent UUID. */
+function deterministicPropertyDTag(propName, parentUuid) {
+  const hash = crypto.createHash('sha256').update(parentUuid).digest('hex').slice(0, 8);
+  return `${deriveSlug(propName)}-${hash}`;
+}
+
+/**
+ * Single planner for generate-property-tree so pre-checks and writes iterate the exact same
+ * ordered list of property addresses and parent links.
+ */
+function planPropertyTree(schema, { primaryUuid, schemaUuid, primaryName, schemaName, taPub }) {
+  const rootParentUuid = primaryUuid || schemaUuid;
+  const rootParentName = primaryName || schemaName;
+  const rootParentSlug = deriveSlug(rootParentName);
+  const items = [];
+  function walk(properties, requiredList, parentUuid, parentSlug, depth) {
+    for (const [propName, propDef] of Object.entries(properties || {})) {
+      const pType = propDef.type || 'string';
+      const pDesc = propDef.description || '';
+      const isRequired = (requiredList || []).includes(propName);
+      const propSlug = deriveSlug(propName);
+      const dTag = deterministicPropertyDTag(propName, parentUuid);
+      const propUuid = `39999:${taPub}:${dTag}`;
+      items.push({ propName, propSlug, pType, pDesc, isRequired, dTag, propUuid, parentUuid, parentSlug, depth });
+      if (pType === 'object' && propDef.properties && Object.keys(propDef.properties).length > 0) {
+        walk(propDef.properties, propDef.required, propUuid, propSlug, depth + 1);
+      }
+      if (pType === 'array' && propDef.items?.type === 'object' && propDef.items.properties) {
+        walk(propDef.items.properties, propDef.items.required, propUuid, propSlug, depth + 1);
+      }
+    }
+  }
+  const topLevelKeys = Object.keys(schema.properties || {});
+  const singleWrapper = topLevelKeys.length === 1 && schema.properties[topLevelKeys[0]]?.type === 'object';
+  if (primaryUuid && singleWrapper) {
+    const wrapperDef = schema.properties[topLevelKeys[0]];
+    walk(wrapperDef.properties || {}, wrapperDef.required, rootParentUuid, rootParentSlug, 1);
+  } else {
+    walk(schema.properties, schema.required, rootParentUuid, rootParentSlug, 1);
+  }
+  return { rootParentUuid, rootParentName, rootParentSlug, items };
+}
+
+/**
+ * The properties generate-property-tree takes out of a tree, worked out before its first write: every :Property that
+ * leads to the root in 1..10 links once the planned properties are linked, except the ones the call keeps. A node on
+ * the way needs no Property label. The pre-check and the detaching loop both use this one list, as { uuid, name }.
+ */
+function planPropertyDetach(links, { items, rootParentUuid, keep }) {
+  const childrenOf = new Map();
+  for (const link of links) addAdjacencyEdge(childrenOf, link.to, link.from);
+  for (const item of items) addAdjacencyEdge(childrenOf, item.parentUuid, item.propUuid);
+  const reached = new Set();
+  let frontier = new Set([rootParentUuid]);
+  for (let depth = 1; depth <= 10 && frontier.size; depth++) {
+    const next = new Set();
+    for (const parent of frontier) {
+      for (const child of childrenOf.get(parent) || []) {
+        if (reached.has(child)) continue;
+        reached.add(child);
+        next.add(child);
+      }
+    }
+    frontier = next;
+  }
+  const detach = new Map();
+  for (const { from, isProperty, uuid, name } of links) {
+    if (!isProperty || !uuid || !reached.has(from) || keep.has(uuid) || uuid.endsWith('-primary-property')) continue;
+    detach.set(uuid, { uuid, name });
+  }
+  return [...detach.values()];
+}
+
+/** Add a directed edge into a Map<string, Set<string>> adjacency index. */
+function addAdjacencyEdge(map, from, to) {
+  if (!from || !to) return;
+  let set = map.get(from);
+  if (!set) { set = new Set(); map.set(from, set); }
+  set.add(to);
+}
+
+/** Index stored links by the node they leave. Each link stays an entry of its own, so two links with the same ends stay two. */
+function linksByStart(rows, type, index = new Map()) {
+  for (const { from, to, toUuid } of rows) {
+    if (!from || !to) continue;
+    if (!index.has(from)) index.set(from, []);
+    index.get(from).push({ type, to, toUuid });
+  }
+  return index;
+}
+
+/** True if `target` is reached from any of `starts` in 1..maxLinks links, leaving the link `skip` out. */
+function reachesWithin(starts, target, index, maxLinks, skip = null) {
+  const seen = new Set(starts);
+  let frontier = [...seen];
+  for (let n = 1; n <= maxLinks && frontier.length; n++) {
+    const next = [];
+    for (const node of frontier) {
+      for (const link of index.get(node) || []) {
+        if (link === skip) continue;
+        if (link.to === target) return true;
+        if (!seen.has(link.to)) { seen.add(link.to); next.push(link.to); }
+      }
+    }
+    frontier = next;
+  }
+  return false;
+}
+
+/**
+ * True if a path of 2..maxLinks links leads from `start` to `target` and uses no link twice, which is what a Neo4j
+ * pattern of 2..maxLinks links matches. The shortest way on from a first link reuses that link only when the link
+ * itself ends at `target`, so only those first links are left out of the rest of their path.
+ */
+function hasPathOfTwoOrMore(start, target, index, maxLinks) {
+  const first = index.get(start) || [];
+  const elsewhere = first.filter((link) => link.to !== target).map((link) => link.to);
+  if (elsewhere.length && reachesWithin(elsewhere, target, index, maxLinks - 1)) return true;
+  return first.some((link) => link.to === target && reachesWithin([target], target, index, maxLinks - 1, link));
+}
+
+/**
+ * True if there is a propagation-only alternate path from `supersetUuid` to `targetUuid`
+ * whose first hop has a uuid that differs from `targetUuid`, as Cypher's `mid.uuid <> $targetUuid` asks.
+ */
+function hasAlternateSupersetPath(supersetUuid, targetUuid, index) {
+  const mids = (index.get(supersetUuid) || []).map((link) => link.toUuid).filter((mid) => mid && mid !== targetUuid);
+  return mids.length > 0 && reachesWithin(mids, targetUuid, index, 10);
+}
+
+/** True if `nodeUuid` already has a HAS_ELEMENT path from `supersetUuid` via 0..12 class-thread hops. */
+function hasExplicitElementPath(supersetUuid, nodeUuid, supOut, elemOut) {
+  let frontier = new Set([supersetUuid]);
+  for (let depth = 0; depth <= 12; depth++) {
+    for (const parent of frontier) {
+      if (elemOut.get(parent)?.has(nodeUuid)) return true;
+    }
+    if (depth === 12) return false;
+    const next = new Set();
+    for (const u of frontier) {
+      const sNbrs = supOut.get(u);
+      if (sNbrs) for (const v of sNbrs) next.add(v);
+      const eNbrs = elemOut.get(u);
+      if (eNbrs) for (const v of eNbrs) next.add(v);
+    }
+    if (next.size === 0) return false;
+    frontier = next;
+  }
+  return false;
+}
+
+/** True if `targetUuid` is reachable via superset -> IS_A_SUPERSET_OF{1..10} -> childSet -> HAS_ELEMENT -> targetUuid. */
+function hasRedundantDirectElementPath(supersetUuid, targetUuid, supOut, elemOut) {
+  let frontier = new Set();
+  const initial = supOut.get(supersetUuid);
+  if (!initial) return false;
+  for (const v of initial) frontier.add(v);
+  for (let depth = 1; depth <= 10; depth++) {
+    for (const childSet of frontier) {
+      if (elemOut.get(childSet)?.has(targetUuid)) return true;
+    }
+    if (depth === 10) return false;
+    const next = new Set();
+    for (const u of frontier) {
+      const sNbrs = supOut.get(u);
+      if (sNbrs) for (const v of sNbrs) next.add(v);
+    }
+    if (next.size === 0) return false;
+    frontier = next;
+  }
+  return false;
+}
+
 // ── UUID lookups (via the installed firmware) ─────────────────
 // Concept UUIDs come from the installed-firmware reader via firmware.conceptUuid(): 39998:<assistant>:<slug> for a
 // kernel slug, or one the installed list names; null otherwise, and with no assistant key.
-
-// ── Node role definitions ────────────────────────────────────
-const NODE_ROLES = ['superset', 'schema', 'primary-property', 'properties', 'core-graph', 'concept-graph', 'property-graph'];
 
 // ── Main handler ─────────────────────────────────────────────
 async function handleNormalizeSkeleton(req, res) {
@@ -273,14 +511,9 @@ async function handleNormalizeSkeleton(req, res) {
     `, { uuid: headerUuid });
 
     const ex = existing[0] || {};
-    const missing = [];
-    if (!ex.supersetUuid && (!node || node === 'superset')) missing.push('superset');
-    if (!ex.schemaUuid && (!node || node === 'schema')) missing.push('schema');
-    if (!ex.primaryPropUuid && (!node || node === 'primary-property')) missing.push('primary-property');
-    if (!ex.propsUuid && (!node || node === 'properties')) missing.push('properties');
-    if (!ex.coreGraphUuid && (!node || node === 'core-graph')) missing.push('core-graph');
-    if (!ex.conceptGraphUuid && (!node || node === 'concept-graph')) missing.push('concept-graph');
-    if (!ex.propGraphUuid && (!node || node === 'property-graph')) missing.push('property-graph');
+    const missing = SKELETON_ROLE_SPECS
+      .filter((spec) => !ex[spec.existingKey] && (!node || node === spec.role))
+      .map((spec) => spec.role);
 
     if (missing.length === 0) {
       const target = node ? `"${node}" node` : 'skeleton nodes';
@@ -294,6 +527,20 @@ async function handleNormalizeSkeleton(req, res) {
         message: `Would create: ${missing.join(', ')}`,
         missing,
       });
+    }
+
+    if (!firmwareLock.isInstallRequest(req)) {
+      const taPub = nt().getPublicKey(getPrivkey());
+      const addressOf = (role) => `39999:${taPub}:${SKELETON_DTAG_BY_ROLE[role](slug)}`;
+      const planned = [headerUuid, ...missing.map(addressOf)];
+      if (firmwareLock.refuseLockedAddresses(res, planned, { req, name: concept, conceptCode: 'firmware-concept' })) return;
+      // The other links are between the header and the new nodes, whose addresses are checked above.
+      if (missing.includes('primary-property') && ex.schemaUuid) {
+        if (firmwareLock.refuseLockedLink(res, addressOf('primary-property'), ex.schemaUuid, REL.PROPERTY_MEMBERSHIP, { req })) return;
+      }
+      for (const spec of SKELETON_ROLE_SPECS.filter((s) => missing.includes(s.role))) {
+        if (await refuseLockedElementLinks(res, firmware.conceptUuid(skeletonRoleToFirmwareSlug[spec.label]), [addressOf(spec.role)], { req })) return;
+      }
     }
 
     // 3. Create missing nodes
@@ -352,7 +599,7 @@ async function handleNormalizeSkeleton(req, res) {
 
     // ── Superset ──
     if (missing.includes('superset')) {
-      const dTag = `${slug}-superset`;
+      const dTag = SKELETON_DTAG_BY_ROLE.superset(slug);
       const supersetName = `the superset of all ${plural}`;
       const supersetWord = {
         word: {
@@ -404,7 +651,7 @@ async function handleNormalizeSkeleton(req, res) {
 
     // ── JSON Schema ──
     if (missing.includes('schema')) {
-      const dTag = `${slug}-schema`;
+      const dTag = SKELETON_DTAG_BY_ROLE.schema(slug);
       const schemaName = `JSON schema for ${name}`;
       const ppKey = toKeyName(name);       // e.g. "coffeeHouse"
       const ppSlug = toSlugName(name);     // e.g. "coffee-house"
@@ -464,7 +711,7 @@ async function handleNormalizeSkeleton(req, res) {
 
     // ── Primary Property ──
     if (missing.includes('primary-property')) {
-      const dTag = `${slug}-primary-property`;
+      const dTag = SKELETON_DTAG_BY_ROLE['primary-property'](slug);
       const ppKey = toCamelCase(name);
       const ppWord = {
         word: {
@@ -532,7 +779,7 @@ async function handleNormalizeSkeleton(req, res) {
 
     // ── Properties (set) ──
     if (missing.includes('properties')) {
-      const dTag = `${slug}-properties`;
+      const dTag = SKELETON_DTAG_BY_ROLE.properties(slug);
       const propsName = `the set of properties for the ${name} concept`;
       const propsJson = JSON.stringify({
         word: {
@@ -564,7 +811,7 @@ async function handleNormalizeSkeleton(req, res) {
     // ── Core Nodes Graph ──
     // Created without JSON first; JSON is added after all nodes exist (needs all UUIDs)
     if (missing.includes('core-graph')) {
-      const dTag = `${slug}-core-nodes-graph`;
+      const dTag = SKELETON_DTAG_BY_ROLE['core-graph'](slug);
       const graphName = `core nodes graph for the ${name} concept`;
       const evt = signAndFinalize({
         kind: 39999,
@@ -584,7 +831,7 @@ async function handleNormalizeSkeleton(req, res) {
 
     // ── Finalize Core Nodes Graph JSON (needs all UUIDs) ──
     if (coreGraphATag && missing.includes('core-graph')) {
-      const dTag = `${slug}-core-nodes-graph`;
+      const dTag = SKELETON_DTAG_BY_ROLE['core-graph'](slug);
       const graphName = `core nodes graph for the ${name} concept`;
 
       const coreGraphWord = {
@@ -658,7 +905,7 @@ async function handleNormalizeSkeleton(req, res) {
 
     // ── Concept Graph ──
     if (missing.includes('concept-graph')) {
-      const dTag = `${slug}-concept-graph`;
+      const dTag = SKELETON_DTAG_BY_ROLE['concept-graph'](slug);
       const conceptGraphWord = {
         word: {
           slug: `concept-graph-for-the-concept-of-${slugPlural}`,
@@ -712,7 +959,7 @@ async function handleNormalizeSkeleton(req, res) {
 
     // ── Property Tree Graph ──
     if (missing.includes('property-graph')) {
-      const dTag = `${slug}-property-tree-graph`;
+      const dTag = SKELETON_DTAG_BY_ROLE['property-graph'](slug);
       const ptWord = {
         word: {
           slug: `property-tree-graph-for-the-concept-of-${slugPlural}`,
@@ -758,16 +1005,6 @@ async function handleNormalizeSkeleton(req, res) {
     }
 
     // ── Wire each newly created node as an element of its firmware concept ──
-    const skeletonRoleToFirmwareSlug = {
-      'Superset': 'superset',
-      'JSON Schema': 'json-schema',
-      'Primary Property': 'primary-property',
-      'Properties': 'properties-set',
-      'Core Nodes Graph': 'core-nodes-graph',
-      'Concept Graph': 'concept-graph',
-      'Property Tree Graph': 'property-tree-graph',
-    };
-
     for (const item of created) {
       const fwSlug = skeletonRoleToFirmwareSlug[item.role];
       if (!fwSlug) continue;
@@ -857,33 +1094,45 @@ async function handleNormalizeJson(req, res) {
     const slug = h.slug || deriveSlug(name);
     const updated = [];
 
-    // ── Header JSON ──
-    if (!node || node === 'header') {
-      if (h.headerUuid) {
-        const names = deriveAllNames(name, plural);
-        const headerJson = {
-          word: {
-            slug: `concept-header-for-the-concept-of-${names.oSlugs.plural}`,
-            name: `concept header for the concept of ${names.oNames.plural}`,
-            title: `Concept Header for the Concept of ${names.oTitles.plural}`,
-            wordTypes: ['word', 'conceptHeader'],
-          },
-          conceptHeader: {
-            description: h.description || `${names.oTitles.singular} is a concept.`,
-            oNames: names.oNames,
-            oSlugs: names.oSlugs,
-            oKeys: names.oKeys,
-            oTitles: names.oTitles,
-            oLabels: names.oLabels,
-          },
-        };
-        await regenerateJson(h.headerUuid, headerJson);
-        updated.push({ role: 'ListHeader', uuid: h.headerUuid });
+    const plannedTargets = JSON_NODE_SPECS
+      .filter((spec) => (!node || node === spec.key) && h[spec.field])
+      .map((spec) => ({ key: spec.key, uuid: h[spec.field] }));
+    const plannedByKey = new Map(plannedTargets.map((t) => [t.key, t.uuid]));
+
+    if (!firmwareLock.isInstallRequest(req)) {
+      if (firmwareLock.refuseLockedAddresses(res, plannedTargets.map((t) => t.uuid), { req, name: concept, conceptCode: 'firmware-concept' })) return;
+      const taPub = nt().getPublicKey(getPrivkey());
+      for (const target of plannedTargets) {
+        if (await refuseLockedRegenerateTarget(res, target.uuid, { req, pubkey: taPub, name: concept, conceptCode: 'firmware-concept' })) return;
       }
     }
 
+    // ── Header JSON ──
+    if (plannedByKey.has('header')) {
+      const headerUuid = plannedByKey.get('header');
+      const names = deriveAllNames(name, plural);
+      const headerJson = {
+        word: {
+          slug: `concept-header-for-the-concept-of-${names.oSlugs.plural}`,
+          name: `concept header for the concept of ${names.oNames.plural}`,
+          title: `Concept Header for the Concept of ${names.oTitles.plural}`,
+          wordTypes: ['word', 'conceptHeader'],
+        },
+        conceptHeader: {
+          description: h.description || `${names.oTitles.singular} is a concept.`,
+          oNames: names.oNames,
+          oSlugs: names.oSlugs,
+          oKeys: names.oKeys,
+          oTitles: names.oTitles,
+          oLabels: names.oLabels,
+        },
+      };
+      await regenerateJson(headerUuid, headerJson);
+      updated.push({ role: 'ListHeader', uuid: headerUuid });
+    }
+
     // ── Superset JSON ──
-    if ((!node || node === 'superset') && h.supersetUuid) {
+    if (plannedByKey.has('superset')) {
       const slugPlural = deriveSlug(plural);
       const titlePlural = plural.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
       const supersetJson = {
@@ -912,7 +1161,7 @@ async function handleNormalizeJson(req, res) {
     }
 
     // ── JSON Schema JSON ──
-    if ((!node || node === 'schema') && h.schemaUuid) {
+    if (plannedByKey.has('schema')) {
       // Fetch existing json to preserve user-defined jsonSchema section
       const existingJsonRows = await runCypher(`
         MATCH (e:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
@@ -966,7 +1215,7 @@ async function handleNormalizeJson(req, res) {
     }
 
     // ── Core Nodes Graph JSON ──
-    if ((!node || node === 'core-graph') && h.coreGraphUuid) {
+    if (plannedByKey.has('core-graph')) {
       const ngSlugPlural = deriveSlug(plural);
       const ngTitlePlural = plural.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
       const graphJson = {
@@ -1024,7 +1273,7 @@ async function handleNormalizeJson(req, res) {
     }
 
     // ── Class Threads Graph JSON ──
-    if ((!node || node === 'class-graph') && h.classGraphUuid) {
+    if (plannedByKey.has('class-graph')) {
       const cgSlugPlural = deriveSlug(plural);
       const cgTitlePlural = plural.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
 
@@ -1073,7 +1322,7 @@ async function handleNormalizeJson(req, res) {
     }
 
     // ── Property Tree Graph JSON ──
-    if ((!node || node === 'property-graph') && h.propGraphUuid) {
+    if (plannedByKey.has('property-graph')) {
       const ptSlugPlural = deriveSlug(plural);
       const ptTitlePlural = plural.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
       const graphJson = {
@@ -1106,7 +1355,7 @@ async function handleNormalizeJson(req, res) {
     }
 
     // ── Primary Property JSON ──
-    if ((!node || node === 'primary-property') && h.primaryPropUuid) {
+    if (plannedByKey.has('primary-property')) {
       const ppKey = toCamelCase(name);
       const ppSlugPlural = deriveSlug(plural);
       const ppJson = {
@@ -3612,6 +3861,39 @@ async function handleCreateProperty(req, res) {
     const dTag = dtag.childDTag(trimName, targetUuid);
     const held = await heldAddress(dTag);
     if (held) return res.json({ success: false, error: heldMessage(trimName, held) });
+
+    // Resolve the exact property tree graph row once so pre-check and write target the same node.
+    const graphPlanRows = await runCypher(`
+      MATCH (t:NostrEvent|TapestryNode {uuid: $targetUuid})
+      MATCH (t)-[:${REL.PROPERTY_MEMBERSHIP}*0..]->(js:JSONSchema)
+      MATCH (js)-[:${REL.CORE_NODE_JSON_SCHEMA}]->(h:NostrEvent)
+      OPTIONAL MATCH (pg:NostrEvent)-[:${REL.CORE_NODE_PROPERTY_TREE_GRAPH}]->(h)
+      RETURN DISTINCT js.uuid AS schemaUuid, js.name AS schemaName,
+             h.uuid AS headerUuid, pg.uuid AS propGraphUuid
+      ORDER BY h.uuid, js.uuid, pg.uuid
+    `, { targetUuid });
+    const plannedGraphRow = graphPlanRows[0] || null;
+
+    if (!firmwareLock.isInstallRequest(req)) {
+      const taPub = nt().getPublicKey(getPrivkey());
+      const plannedPropUuid = `39999:${taPub}:${dTag}`;
+      const ancestorRows = await runCypher(`
+        MATCH (t:NostrEvent|TapestryNode {uuid: $targetUuid})
+        OPTIONAL MATCH (t)-[:${REL.PROPERTY_MEMBERSHIP}*0..]->(js:JSONSchema)-[:${REL.CORE_NODE_JSON_SCHEMA}]->(h:NostrEvent|TapestryNode)
+        RETURN DISTINCT h.uuid AS headerUuid, js.uuid AS schemaUuid
+      `, { targetUuid });
+      const planned = [plannedPropUuid, targetUuid];
+      for (const anc of ancestorRows) {
+        if (anc.headerUuid) planned.push(anc.headerUuid);
+        if (anc.schemaUuid) planned.push(anc.schemaUuid);
+      }
+      if (plannedGraphRow?.propGraphUuid) planned.push(plannedGraphRow.propGraphUuid);
+      if (firmwareLock.refuseLockedAddresses(res, planned, { req, name: trimName, conceptCode: 'firmware-concept' })) return;
+      if (await refuseLockedElementLinks(res, biosPropertyUuid, [plannedPropUuid], { req })) return;
+      if (plannedGraphRow?.propGraphUuid) {
+        if (await refuseLockedRegenerateTarget(res, plannedGraphRow.propGraphUuid, { req, pubkey: taPub, name: trimName })) return;
+      }
+    }
     const tags = [
       ['d', dTag],
       ['name', trimName],
@@ -3649,21 +3931,10 @@ async function handleCreateProperty(req, res) {
       `, { supersetUuid: biosSupersetRows[0].supersetUuid, propUuid });
     }
 
-    // Update the property tree graph for this concept
-    // Walk up IS_A_PROPERTY_OF chain to find the JSONSchema, then the concept header
-    const graphRows = await runCypher(`
-      MATCH (prop:NostrEvent|TapestryNode {uuid: $propUuid})-[:${REL.PROPERTY_MEMBERSHIP} *1..]->(js:JSONSchema)
-      MATCH (js)-[:${REL.CORE_NODE_JSON_SCHEMA}]->(h:NostrEvent)
-      OPTIONAL MATCH (pg:NostrEvent)-[:${REL.CORE_NODE_PROPERTY_TREE_GRAPH}]->(h)
-      RETURN js.uuid AS schemaUuid, js.name AS schemaName,
-             h.uuid AS headerUuid,
-             pg.uuid AS propGraphUuid
-      LIMIT 1
-    `, { propUuid });
-
+    // Update the property tree graph resolved in the pre-check so check and write always agree.
     let graphUpdated = false;
-    if (graphRows.length > 0 && graphRows[0].propGraphUuid) {
-      const { schemaUuid: jsUuid, schemaName: jsName, propGraphUuid } = graphRows[0];
+    if (plannedGraphRow && plannedGraphRow.propGraphUuid) {
+      const { schemaUuid: jsUuid, schemaName: jsName, propGraphUuid } = plannedGraphRow;
 
       // Rebuild the full property tree graph from current Neo4j state
       const allProps = await runCypher(`
@@ -3787,155 +4058,134 @@ async function handleGeneratePropertyTree(req, res) {
     `, { biosPropertyUuid });
     const biosSupersetUuid = biosSupersetRows[0]?.supersetUuid;
 
+    // Single ordered plan of property writes shared by the pre-check and the write loop.
+    const taPub = nt().getPublicKey(getPrivkey());
+    const treePlan = planPropertyTree(schema, { primaryUuid, schemaUuid, primaryName, schemaName, taPub });
+
     // Recursively create properties
     const created = [];
     const graphNodes = [{ slug: deriveSlug(schemaName), uuid: schemaUuid, name: schemaName }];
     const graphRelationships = [];
     const relTypeSlug = REL.PROPERTY_MEMBERSHIP;
 
-    // Deterministic d-tag: propertyName + 8-char hash of parent UUID.
-    // Makes generate-property-tree idempotent: re-running produces the same
-    // d-tags → same UUIDs → strfry replaces events, Neo4j MERGEs on UUID.
-    function deterministicDTag(propName, parentUuid) {
-      const hash = crypto.createHash('sha256').update(parentUuid).digest('hex').slice(0, 8);
-      return `${deriveSlug(propName)}-${hash}`;
-    }
+    // The properties this call takes out of the tree, on the links as they will be once the planned ones are in.
+    const plannedPropUuids = treePlan.items.map((item) => item.propUuid);
+    const propLinks = await runCypher(`
+      MATCH (p)-[:${REL.PROPERTY_MEMBERSHIP}]->(parent)
+      RETURN coalesce(p.uuid, elementId(p)) AS from, coalesce(parent.uuid, elementId(parent)) AS to,
+             p.uuid AS uuid, p.name AS name, p:Property AS isProperty
+    `, {});
+    const orphans = planPropertyDetach(propLinks, {
+      items: treePlan.items,
+      rootParentUuid: treePlan.rootParentUuid,
+      keep: new Set([...plannedPropUuids, primaryUuid].filter(Boolean)),
+    });
 
-    async function createPropertiesRecursive(properties, requiredList, parentUuid, parentSlug) {
-      for (const [propName, propDef] of Object.entries(properties)) {
-        const pType = propDef.type || 'string';
-        const pDesc = propDef.description || '';
-        const isRequired = (requiredList || []).includes(propName);
-
-        // Build property JSON (word-wrapper format)
-        const propSlug = deriveSlug(propName);
-        const propertyJson = {
-          word: {
-            slug: propSlug,
-            name: propName,
-            wordTypes: ['word', 'property'],
-          },
-          property: {
-            name: propName,
-            type: pType,
-            description: pDesc,
-            required: isRequired,
-          },
-        };
-
-        // Deterministic d-tag: idempotent across re-runs
-        const dTag = deterministicDTag(propName, parentUuid);
-        const tags = [
-          ['d', dTag],
-          ['name', propName],
-          ['description', pDesc],
-          ['type', pType],
-          ['z', biosPropertyUuid],
-          ['json', JSON.stringify(propertyJson)],
-        ];
-
-        const evt = signAndFinalize({ kind: 39999, tags, content: '' });
-        const propUuid = `39999:${evt.pubkey}:${dTag}`;
-
-        await publishToStrfry(evt);
-        await importEventDirect(evt, propUuid);
-
-        // Labels
-        await writeCypher(`MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n:ListItem:Property`, { uuid: propUuid });
-
-        // Wire IS_A_PROPERTY_OF → parent
-        await writeCypher(`
-          MATCH (prop:NostrEvent|TapestryNode {uuid: $propUuid}), (target:NostrEvent|TapestryNode {uuid: $parentUuid})
-          MERGE (prop)-[:${REL.PROPERTY_MEMBERSHIP}]->(target)
-        `, { propUuid, parentUuid });
-
-        // Wire HAS_ELEMENT from BIOS property superset
-        if (biosSupersetUuid) {
-          await writeCypher(`
-            MATCH (sup:NostrEvent|TapestryNode {uuid: $supersetUuid}), (prop:NostrEvent|TapestryNode {uuid: $propUuid})
-            MERGE (sup)-[:${REL.CLASS_THREAD_TERMINATION}]->(prop)
-          `, { supersetUuid: biosSupersetUuid, propUuid });
+    if (!firmwareLock.isInstallRequest(req)) {
+      const orphanUuids = orphans.map((o) => o.uuid);
+      const planned = [rows[0].headerUuid, schemaUuid, primaryUuid, ...plannedPropUuids, ...orphanUuids, propGraphUuid].filter(Boolean);
+      if (firmwareLock.refuseLockedAddresses(res, planned, { req, name: concept, conceptCode: 'firmware-concept' })) return;
+      if (await refuseLockedElementLinks(res, biosPropertyUuid, plannedPropUuids, { req })) return;
+      for (const orphanUuid of orphanUuids) {
+        const outPropEdges = await runCypher(`
+          MATCH (p:NostrEvent|TapestryNode {uuid: $uuid})-[:${REL.PROPERTY_MEMBERSHIP}]->(target)
+          RETURN DISTINCT target.uuid AS targetUuid
+        `, { uuid: orphanUuid });
+        for (const edge of outPropEdges) {
+          if (edge.targetUuid && firmwareLock.refuseLockedLink(res, orphanUuid, edge.targetUuid, REL.PROPERTY_MEMBERSHIP, { req })) return;
         }
-
-        created.push({ name: propName, uuid: propUuid, type: pType, parentUuid });
-
-        // Add to graph
-        graphNodes.push({ slug: propSlug, uuid: propUuid, name: propName });
-        graphRelationships.push({
-          nodeFrom: { slug: propSlug },
-          relationshipType: { slug: relTypeSlug },
-          nodeTo: { slug: parentSlug },
-        });
-
-        // Recurse for nested objects
-        if (pType === 'object' && propDef.properties && Object.keys(propDef.properties).length > 0) {
-          await createPropertiesRecursive(propDef.properties, propDef.required, propUuid, propSlug);
+        const inElemEdges = await runCypher(`
+          MATCH (src)-[:${REL.CLASS_THREAD_TERMINATION}]->(p:NostrEvent|TapestryNode {uuid: $uuid})
+          RETURN DISTINCT src.uuid AS srcUuid
+        `, { uuid: orphanUuid });
+        for (const edge of inElemEdges) {
+          if (edge.srcUuid && firmwareLock.refuseLockedLink(res, edge.srcUuid, orphanUuid, REL.CLASS_THREAD_TERMINATION, { req })) return;
         }
-
-        // Recurse for array items that are objects
-        if (pType === 'array' && propDef.items?.type === 'object' && propDef.items.properties) {
-          await createPropertiesRecursive(propDef.items.properties, propDef.items.required, propUuid, propSlug);
-        }
+      }
+      if (propGraphUuid) {
+        if (await refuseLockedRegenerateTarget(res, propGraphUuid, { req, pubkey: taPub, name: concept })) return;
       }
     }
 
-    // Use primary property as root parent if it exists, otherwise fall back to schema
-    const rootParentUuid = primaryUuid || schemaUuid;
-    const rootParentName = primaryName || schemaName;
-    const rootParentSlug = deriveSlug(rootParentName);
+    for (const item of treePlan.items) {
+      const { propName, propSlug, pType, pDesc, isRequired, dTag, parentUuid, parentSlug } = item;
 
-    // If there's a primary property and the schema has exactly one top-level property
-    // that is an object (the wrapper), skip it and wire its children to the primary property.
-    const topLevelKeys = Object.keys(schema.properties);
-    const singleWrapper = topLevelKeys.length === 1 && schema.properties[topLevelKeys[0]]?.type === 'object';
+      // Build property JSON (word-wrapper format)
+      const propertyJson = {
+        word: {
+          slug: propSlug,
+          name: propName,
+          wordTypes: ['word', 'property'],
+        },
+        property: {
+          name: propName,
+          type: pType,
+          description: pDesc,
+          required: isRequired,
+        },
+      };
 
-    if (primaryUuid && singleWrapper) {
-      const wrapperDef = schema.properties[topLevelKeys[0]];
-      // Wire the wrapper's children directly to the primary property
-      await createPropertiesRecursive(
-        wrapperDef.properties || {},
-        wrapperDef.required,
-        rootParentUuid,
-        rootParentSlug
-      );
-    } else {
-      await createPropertiesRecursive(schema.properties, schema.required, rootParentUuid, rootParentSlug);
+      const tags = [
+        ['d', dTag],
+        ['name', propName],
+        ['description', pDesc],
+        ['type', pType],
+        ['z', biosPropertyUuid],
+        ['json', JSON.stringify(propertyJson)],
+      ];
+
+      const evt = signAndFinalize({ kind: 39999, tags, content: '' });
+      const propUuid = `39999:${evt.pubkey}:${dTag}`;
+
+      await publishToStrfry(evt);
+      await importEventDirect(evt, propUuid);
+
+      // Labels
+      await writeCypher(`MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n:ListItem:Property`, { uuid: propUuid });
+
+      // Wire IS_A_PROPERTY_OF → parent
+      await writeCypher(`
+        MATCH (prop:NostrEvent|TapestryNode {uuid: $propUuid}), (target:NostrEvent|TapestryNode {uuid: $parentUuid})
+        MERGE (prop)-[:${REL.PROPERTY_MEMBERSHIP}]->(target)
+      `, { propUuid, parentUuid });
+
+      // Wire HAS_ELEMENT from BIOS property superset
+      if (biosSupersetUuid) {
+        await writeCypher(`
+          MATCH (sup:NostrEvent|TapestryNode {uuid: $supersetUuid}), (prop:NostrEvent|TapestryNode {uuid: $propUuid})
+          MERGE (sup)-[:${REL.CLASS_THREAD_TERMINATION}]->(prop)
+        `, { supersetUuid: biosSupersetUuid, propUuid });
+      }
+
+      created.push({ name: propName, uuid: propUuid, type: pType, parentUuid });
+
+      // Add to graph
+      graphNodes.push({ slug: propSlug, uuid: propUuid, name: propName });
+      graphRelationships.push({
+        nodeFrom: { slug: propSlug },
+        relationshipType: { slug: relTypeSlug },
+        nodeTo: { slug: parentSlug },
+      });
     }
 
     // ── Unhook orphaned properties ──
-    // Find all property nodes in the tree that were NOT created/updated in this run.
+    // The planned list: properties in the tree that this run neither created nor updated.
     // Remove their IS_A_PROPERTY_OF and HAS_ELEMENT edges (don't delete the events).
-    {
-      const createdUuids = new Set(created.map(c => c.uuid));
-      // Also keep the primary property
-      if (primaryUuid) createdUuids.add(primaryUuid);
+    for (const orphan of orphans) {
+      // Remove IS_A_PROPERTY_OF edge (unhook from tree)
+      await writeCypher(`
+        MATCH (p:NostrEvent|TapestryNode {uuid: $uuid})-[r:${REL.PROPERTY_MEMBERSHIP}]->()
+        DELETE r
+      `, { uuid: orphan.uuid });
 
-      // Find all properties currently wired into this concept's tree
-      const treeRoot = primaryUuid || schemaUuid;
-      const allInTree = await runCypher(`
-        MATCH (p:Property)-[:${REL.PROPERTY_MEMBERSHIP}*1..10]->(root:NostrEvent|TapestryNode {uuid: $treeRoot})
-        WHERE NOT p.uuid ENDS WITH '-primary-property'
-        RETURN DISTINCT p.uuid AS uuid, p.name AS name
-      `, { treeRoot });
-
-      const orphans = allInTree.filter(p => !createdUuids.has(p.uuid));
-
-      if (orphans.length > 0) {
-        for (const orphan of orphans) {
-          // Remove IS_A_PROPERTY_OF edge (unhook from tree)
-          await writeCypher(`
-            MATCH (p:NostrEvent|TapestryNode {uuid: $uuid})-[r:${REL.PROPERTY_MEMBERSHIP}]->()
-            DELETE r
-          `, { uuid: orphan.uuid });
-
-          // Remove HAS_ELEMENT edge from property superset (if any)
-          await writeCypher(`
-            MATCH ()-[r:${REL.CLASS_THREAD_TERMINATION}]->(p:NostrEvent|TapestryNode {uuid: $uuid})
-            DELETE r
-          `, { uuid: orphan.uuid });
-        }
-        console.log(`[generate-property-tree] Unhooked ${orphans.length} orphaned properties: ${orphans.map(o => o.name).join(', ')}`);
-      }
+      // Remove HAS_ELEMENT edge from property superset (if any)
+      await writeCypher(`
+        MATCH ()-[r:${REL.CLASS_THREAD_TERMINATION}]->(p:NostrEvent|TapestryNode {uuid: $uuid})
+        DELETE r
+      `, { uuid: orphan.uuid });
+    }
+    if (orphans.length > 0) {
+      console.log(`[generate-property-tree] Unhooked ${orphans.length} orphaned properties: ${orphans.map(o => o.name).join(', ')}`);
     }
 
     // Update property tree graph JSON
@@ -4017,6 +4267,18 @@ async function handleAddNodeAsElement(req, res) {
     `, { supersetUuid, nodeUuid });
     if (existingRel[0]?.cnt > 0) {
       return res.status(409).json({ success: false, error: `${targetNode.name} is already an element of ${conceptName}` });
+    }
+
+    if (!firmwareLock.isInstallRequest(req)) {
+      if (await firmwareLock.refuseInstalledRecordWrite(res, conceptUuid, null, { req })) return;
+      if (await firmwareLock.refuseInstalledRecordWrite(res, supersetUuid, null, { req })) return;
+      if (await firmwareLock.refuseInstalledRecordWrite(res, nodeUuid, null, { req })) return;
+      if (firmwareLock.refuseLockedLink(res, supersetUuid, nodeUuid, REL.CLASS_THREAD_TERMINATION, { req })) return;
+      if (classGraphUuid) {
+        if (firmwareLock.refuseLockedAddresses(res, [classGraphUuid], { req, name: conceptName })) return;
+        const taPub = nt().getPublicKey(getPrivkey());
+        if (await refuseLockedRegenerateTarget(res, classGraphUuid, { req, pubkey: taPub, name: conceptName })) return;
+      }
     }
 
     // 1. Create HAS_ELEMENT relationship
@@ -4450,6 +4712,12 @@ async function handleCreateSet(req, res) {
     const dTag = explicitDTag || (req.body.random ? randomDTag() : dtag.childDTag(name, resolvedParentUuid, req.body.nonce));
     const setUuid = `39999:${firmware.getTAPubkey()}:${dTag}`;
 
+    if (!firmwareLock.isInstallRequest(req)) {
+      if (firmwareLock.refuseLockedAddresses(res, [setUuid], { req, name })) return;
+      if (await firmwareLock.refuseInstalledRecordWrite(res, resolvedParentUuid, null, { req })) return;
+      if (firmwareLock.refuseLockedLink(res, resolvedParentUuid, setUuid, REL.CLASS_THREAD_PROPAGATION, { req })) return;
+    }
+
     // Check if this set already exists (idempotent for firmware reinstalls)
     const existingRows = await runCypher(
       `MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) RETURN n.uuid AS uuid LIMIT 1`,
@@ -4536,18 +4804,42 @@ async function handleAddToSet(req, res) {
     let itemRows = await runCypher(`
       MATCH (h:ListHeader)-[:HAS_TAG]->(n:NostrEventTag {type: 'names'})
       WHERE toLower(n.value) = toLower($name)
-      RETURN h.uuid AS uuid, n.value AS name LIMIT 1
+      RETURN h.uuid AS uuid, n.value AS name, labels(h) AS labels LIMIT 1
     `, { name: itemName });
     if (!itemRows.length) {
       itemRows = await runCypher(`
         MATCH (i:ListItem)-[:HAS_TAG]->(n:NostrEventTag {type: 'name'})
         WHERE toLower(n.value) = toLower($name)
-        RETURN i.uuid AS uuid, n.value AS name LIMIT 1
+        RETURN i.uuid AS uuid, n.value AS name, labels(i) AS labels LIMIT 1
       `, { name: itemName });
     }
     if (!itemRows.length) return res.json({ success: false, error: `Item "${itemName}" not found` });
 
     const s = setRows[0], item = itemRows[0];
+
+    if (firmwareLock.refuseLockedMembership(res, s.uuid, item.uuid, { req })) return;
+
+    // Match graph add-to-concept's memberRefusal / made-elsewhere rules for the item.
+    const M = require('../../operations/catalog/graph/_memberships');
+    const X = require('../../operations/catalog/graph/_elements');
+    const FS = require('../../operations/catalog/graph/_firmwareSafety');
+    const installedFirmware = require('../../lib/installedFirmware');
+    const itemLabels = Array.isArray(item.labels) ? item.labels : [];
+    const itemConceptRows = await runCypher(`
+      MATCH (h)-[:${REL.CLASS_THREAD_INITIATION}]->(:Superset)-[:${REL.CLASS_THREAD_PROPAGATION}*0..]->()-[:${REL.CLASS_THREAD_TERMINATION}]->(n:NostrEvent|TapestryNode {uuid: $uuid})
+      WHERE h:ConceptHeader OR h:ListHeader
+      RETURN DISTINCT h.uuid AS conceptUuid
+    `, { uuid: item.uuid });
+    const itemConceptUuids = itemConceptRows.map((r) => r.conceptUuid).filter((u) => typeof u === 'string' && u);
+    const itemHit = X.changedElsewhere({ conceptUuids: itemConceptUuids, labels: itemLabels, uuid: item.uuid });
+    const itemRefusal = M.memberRefusal({ labels: itemLabels }, itemHit);
+    if (itemRefusal === M.TAG_NODE.code) {
+      return res.status(409).json({ success: false, code: M.TAG_NODE.code, error: M.say.tagNode({ name: item.name, uuid: item.uuid, key: item.uuid }) });
+    }
+    if (itemRefusal === M.MADE_ELSEWHERE_REMOVE.code) {
+      const label = item.name ? `"${item.name}" (${item.uuid})` : item.uuid;
+      return res.status(409).json({ success: false, code: M.MADE_ELSEWHERE_REMOVE.code, error: M.say.madeElsewhere(label, itemHit) });
+    }
 
     // Check existing
     const existing = await runCypher(`
@@ -4559,17 +4851,20 @@ async function handleAddToSet(req, res) {
     // ── Dual-emit (ADR 0011 §"Emission in handleAddToSet"): re-publish the
     // item event with the canonical child-claims-parent `n` tag appended
     // (relay-indexed HAS_ELEMENT-inverse). Locally-authored items only;
-    // foreign-authored items cannot be re-signed → log + skip the n-tag
-    // republish (the descriptor event below still fires). Idempotency at
-    // this site is guaranteed by the early-return existing-edge check
-    // above (line 3013-3017) — handleAddToSet only runs for new memberships.
+    // foreign-authored items and firmware items while safety is on are not
+    // re-signed (the descriptor event below still fires, matching graph
+    // add-to-concept's beside handling for firmware items).
     const localTApubkey = firmware.getTAPubkey();
     const itemParts = item.uuid.split(':');
     const itemAuthor = itemParts.length >= 2 ? itemParts[1] : null;
-    if (itemAuthor === localTApubkey) {
+    const isLockedFirmwareItem = !firmwareLock.isInstallRequest(req) && FS.firmwareLocked() && installedFirmware.isFirmwareNode(item.uuid);
+    if (isLockedFirmwareItem) {
+      console.warn(`[normalize/add-to-set] item ${item.uuid} is firmware's own while safety is on — skipping n-tag republish; descriptor event still emitted`);
+    } else if (itemAuthor === localTApubkey) {
+      const itemKind = parseInt(itemParts[0], 10);
+      const itemDTag = itemParts.slice(2).join(':');
+      let replacement = null;
       try {
-        const itemKind = parseInt(itemParts[0], 10);
-        const itemDTag = itemParts.slice(2).join(':');
         const existingEv = await new Promise((resolve, reject) => {
           const filter = JSON.stringify({ kinds: [itemKind], authors: [itemAuthor], '#d': [itemDTag] });
           const safeFilter = filter.replace(/'/g, "'\\''");
@@ -4583,19 +4878,29 @@ async function handleAddToSet(req, res) {
         if (existingEv) {
           // Build replacement with `n` tag appended. Preserve existing kind /
           // d-tag / content / all tags (replaceable event replaces by d-tag).
-          const newTags = [...(existingEv.tags || []), ['n', s.uuid]];
-          const replacement = signAndFinalize({
+          replacement = {
             kind: itemKind,
             content: existingEv.content || '',
-            tags: newTags,
-          });
-          await publishToStrfry(replacement);
-          await importEventDirect(replacement, item.uuid);
+            tags: [...(existingEv.tags || []), ['n', s.uuid]],
+          };
         } else {
           console.warn(`[normalize/add-to-set] item ${item.uuid} not found in strfry — skipping n-tag republish (descriptor event still emitted; ADR 0011 §"Emission in handleAddToSet")`);
         }
       } catch (err) {
         console.warn(`[normalize/add-to-set] n-tag republish failed for ${item.uuid}: ${err.message} — descriptor event still emitted (ADR 0011 dual-emit graceful)`);
+      }
+      // The addresses come from the event's own tags, so they are checked on the tags about to be signed. Outside the
+      // try blocks: a refusal ends the request, before anything is signed.
+      if (replacement && firmwareLock.refuseLockedWrite(res, null, replacement, { req, pubkey: localTApubkey, name: item.name })) return;
+      if (replacement && await firmwareLock.refuseRecordReference(res, replacement.tags, { req })) return;
+      if (replacement) {
+        try {
+          const signed = signAndFinalize(replacement);
+          await publishToStrfry(signed);
+          await importEventDirect(signed, item.uuid);
+        } catch (err) {
+          console.warn(`[normalize/add-to-set] n-tag republish failed for ${item.uuid}: ${err.message} — descriptor event still emitted (ADR 0011 dual-emit graceful)`);
+        }
       }
     } else {
       console.warn(`[normalize/add-to-set] item ${item.uuid} authored by ${itemAuthor} (not local TA ${localTApubkey}) — skipping n-tag republish per ADR 0011; descriptor event still emitted`);
@@ -5861,46 +6166,49 @@ async function handlePruneSupersetEdges(req, res) {
 
     log.push(`Direct ${relType} edges from Superset: ${directRows.length}`);
 
+    // Judge the links one after another in memory, each on the links that are left by then, so every locked link is
+    // checked before the first delete. A node without a uuid can stand on a path, so it is indexed by its element id.
+    const readLinks = (type) => runCypher(`
+      MATCH (a)-[:${type}]->(b)
+      RETURN coalesce(a.uuid, elementId(a)) AS from, coalesce(b.uuid, elementId(b)) AS to, b.uuid AS toUuid
+    `, {});
+    const links = linksByStart(await readLinks(REL.CLASS_THREAD_PROPAGATION), REL.CLASS_THREAD_PROPAGATION);
+    if (relType === 'HAS_ELEMENT') linksByStart(await readLinks(neoRel), neoRel, links);
+
     const pruned = [];
     const kept = [];
+    const toPrune = [];
 
     for (const target of directRows) {
-      // Check for alternate path (length ≥ 2)
-      let checkCypher;
-      if (relType === 'HAS_ELEMENT') {
-        checkCypher = `
-          MATCH p = (sup:NostrEvent|TapestryNode {uuid: $supersetUuid})
-                -[:${REL.CLASS_THREAD_PROPAGATION}|${REL.CLASS_THREAD_TERMINATION}*2..12]->
-                (target:NostrEvent|TapestryNode {uuid: $targetUuid})
-          RETURN count(p) AS cnt`;
-      } else {
-        checkCypher = `
-          MATCH (sup:NostrEvent|TapestryNode {uuid: $supersetUuid})-[:${REL.CLASS_THREAD_PROPAGATION}]->(mid)
-                -[:${REL.CLASS_THREAD_PROPAGATION}*1..10]->(target:NostrEvent|TapestryNode {uuid: $targetUuid})
-          WHERE mid.uuid <> $targetUuid
-          RETURN count(*) AS cnt`;
-      }
+      const hasAlt = relType === 'HAS_ELEMENT'
+        ? hasPathOfTwoOrMore(supersetUuid, target.uuid, links, 12)
+        : hasAlternateSupersetPath(supersetUuid, target.uuid, links);
 
-      log.push(`  Checking "${target.name}" (${target.uuid}):`);
-      log.push(`    Query: ${checkCypher.replace(/\n\s*/g, ' ').trim()}`);
+      log.push(`  Checking "${target.name}" (${target.uuid}): alternate path = ${hasAlt}`);
 
-      const altRows = await runCypher(checkCypher, { supersetUuid, targetUuid: target.uuid });
-      const cnt = altRows[0]?.cnt || 0;
-
-      log.push(`    Alternate paths found: ${cnt}`);
-
-      if (cnt > 0) {
-        // Prune
-        await writeCypher(`
-          MATCH (sup:NostrEvent|TapestryNode {uuid: $supersetUuid})-[r:${neoRel}]->(target:NostrEvent|TapestryNode {uuid: $targetUuid})
-          DELETE r
-        `, { supersetUuid, targetUuid: target.uuid });
-        log.push(`    ✅ PRUNED`);
-        pruned.push({ name: target.name, uuid: target.uuid });
+      if (hasAlt) {
+        toPrune.push(target);
+        links.set(supersetUuid, (links.get(supersetUuid) || []).filter((link) => !(link.type === neoRel && link.to === target.uuid)));
       } else {
         log.push(`    ⏭️  KEPT (no alternate path)`);
         kept.push({ name: target.name, uuid: target.uuid });
       }
+    }
+
+    if (!firmwareLock.isInstallRequest(req)) {
+      for (const target of toPrune) {
+        if (firmwareLock.refuseLockedLink(res, supersetUuid, target.uuid, neoRel, { req })) return;
+      }
+    }
+
+    for (const target of toPrune) {
+      // Prune
+      await writeCypher(`
+        MATCH (sup:NostrEvent|TapestryNode {uuid: $supersetUuid})-[r:${neoRel}]->(target:NostrEvent|TapestryNode {uuid: $targetUuid})
+        DELETE r
+      `, { supersetUuid, targetUuid: target.uuid });
+      log.push(`    ✅ PRUNED`);
+      pruned.push({ name: target.name, uuid: target.uuid });
     }
 
     log.push(`\nSummary: pruned ${pruned.length}, kept ${kept.length}`);
@@ -5955,6 +6263,111 @@ async function handleWireImplicitElements(req, res) {
     }
 
     log.push(`Processing ${conceptRows.length} concept(s)...`);
+
+    if (!firmwareLock.isInstallRequest(req)) {
+      // Simulate the full multi-concept wiring and pruning pass in memory before the first
+      // write so any link that becomes redundant due to an earlier concept is checked upfront.
+      const supEdgeRows = await runCypher(`
+        MATCH (a)-[:${REL.CLASS_THREAD_PROPAGATION}]->(b)
+        WHERE a.uuid IS NOT NULL AND b.uuid IS NOT NULL
+        RETURN a.uuid AS from, b.uuid AS to
+      `, {});
+      const elemEdgeRows = await runCypher(`
+        MATCH (a)-[:${REL.CLASS_THREAD_TERMINATION}]->(b)
+        WHERE a.uuid IS NOT NULL AND b.uuid IS NOT NULL
+        RETURN a.uuid AS from, b.uuid AS to, b.name AS toName
+      `, {});
+      const supOut = new Map();
+      for (const r of supEdgeRows) addAdjacencyEdge(supOut, r.from, r.to);
+      const elemOut = new Map();
+      const nodeNames = new Map();
+      for (const r of elemEdgeRows) {
+        addAdjacencyEdge(elemOut, r.from, r.to);
+        if (r.toName) nodeNames.set(r.to, r.toName);
+      }
+
+      const conceptPlans = [];
+      let simTotalWired = 0;
+      for (const { headerUuid, conceptName, supersetUuid } of conceptRows) {
+        const implicitNodes = await runCypher(`
+          MATCH (n:NostrEvent|ListItem)-[:HAS_TAG]->(zt:NostrEventTag {type: 'z', value: $headerUuid})
+          RETURN n.uuid AS uuid, n.name AS name
+          ORDER BY n.name
+        `, { headerUuid });
+        const plan = { headerUuid, conceptName, supersetUuid, implicitCount: implicitNodes.length, toWire: [], alreadyExplicit: [], toPrune: [] };
+        conceptPlans.push(plan);
+        if (implicitNodes.length === 0) continue;
+
+        for (const node of implicitNodes) {
+          if (node.name) nodeNames.set(node.uuid, node.name);
+          if (hasExplicitElementPath(supersetUuid, node.uuid, supOut, elemOut)) {
+            plan.alreadyExplicit.push({ name: node.name });
+          } else {
+            plan.toWire.push({ supersetUuid, uuid: node.uuid, name: node.name });
+            addAdjacencyEdge(elemOut, supersetUuid, node.uuid);
+            simTotalWired++;
+          }
+        }
+        if (prune && simTotalWired > 0) {
+          const directTargets = [...(elemOut.get(supersetUuid) || [])];
+          for (const targetUuid of directTargets) {
+            if (hasRedundantDirectElementPath(supersetUuid, targetUuid, supOut, elemOut)) {
+              plan.toPrune.push({ supersetUuid, uuid: targetUuid, name: nodeNames.get(targetUuid) || targetUuid });
+              elemOut.get(supersetUuid)?.delete(targetUuid);
+            }
+          }
+        }
+      }
+
+      for (const plan of conceptPlans) {
+        for (const w of plan.toWire) {
+          if (firmwareLock.refuseLockedLink(res, w.supersetUuid, w.uuid, REL.CLASS_THREAD_TERMINATION, { req })) return;
+        }
+        for (const p of plan.toPrune) {
+          if (firmwareLock.refuseLockedLink(res, p.supersetUuid, p.uuid, REL.CLASS_THREAD_TERMINATION, { req })) return;
+        }
+      }
+
+      for (const plan of conceptPlans) {
+        log.push(`\n── ${plan.conceptName} ──`);
+        log.push(`  Header: ${plan.headerUuid}`);
+        log.push(`  Superset: ${plan.supersetUuid}`);
+        log.push(`  Implicit elements (via z-tag): ${plan.implicitCount}`);
+        for (const ex of plan.alreadyExplicit) {
+          log.push(`  ⏭️  "${ex.name}" — already explicit`);
+          totalAlreadyExplicit++;
+        }
+        for (const w of plan.toWire) {
+          await writeCypher(`
+            MATCH (sup:Superset {uuid: $supersetUuid}), (n:NostrEvent|TapestryNode {uuid: $nodeUuid})
+            MERGE (sup)-[:${REL.CLASS_THREAD_TERMINATION}]->(n)
+          `, { supersetUuid: w.supersetUuid, nodeUuid: w.uuid });
+          log.push(`  ✅ "${w.name}" — wired to Superset`);
+          totalWired++;
+        }
+        for (const p of plan.toPrune) {
+          await writeCypher(`
+            MATCH (sup:Superset {uuid: $supersetUuid})-[r:${REL.CLASS_THREAD_TERMINATION}]->(target:NostrEvent|TapestryNode {uuid: $targetUuid})
+            DELETE r
+          `, { supersetUuid: p.supersetUuid, targetUuid: p.uuid });
+          log.push(`  🔄 "${p.name}" — pruned redundant edge`);
+          totalPruned++;
+        }
+      }
+
+      log.push(`\n── Summary ──`);
+      log.push(`Wired: ${totalWired}`);
+      log.push(`Already explicit: ${totalAlreadyExplicit}`);
+      if (prune) log.push(`Pruned redundant: ${totalPruned}`);
+
+      return res.json({
+        success: true,
+        wired: totalWired,
+        alreadyExplicit: totalAlreadyExplicit,
+        pruned: totalPruned,
+        log,
+      });
+    }
 
     for (const { headerUuid, conceptName, supersetUuid } of conceptRows) {
       log.push(`\n── ${conceptName} ──`);
@@ -6017,6 +6430,9 @@ async function handleWireImplicitElements(req, res) {
           `, { supersetUuid, targetUuid: target.uuid });
 
           if ((altPaths[0]?.cnt || 0) > 0) {
+            if (!firmwareLock.isInstallRequest(req)) {
+              if (firmwareLock.refuseLockedLink(res, supersetUuid, target.uuid, REL.CLASS_THREAD_TERMINATION, { req })) return;
+            }
             await writeCypher(`
               MATCH (sup:Superset {uuid: $supersetUuid})-[r:${REL.CLASS_THREAD_TERMINATION}]->(target:NostrEvent|TapestryNode {uuid: $targetUuid})
               DELETE r
@@ -6080,11 +6496,43 @@ async function handleApplyEnumerations(req, res) {
       RETURN source.uuid AS sourceUuid, source.name AS sourceName,
              r.sourcePath AS sourcePath, r.destinationPath AS destinationPath,
              targetSchema.uuid AS schemaUuid, targetSchema.name AS schemaName,
+             targetHeader.uuid AS targetHeaderUuid,
              targetHeader.name AS targetConcept, targetHeader.tapestryKey AS targetKey
     `;
 
     const enumEdges = await runCypher(cypher, params);
     log.push(`Found ${enumEdges.length} ENUMERATES relationship(s)`);
+
+    // Saved on the header this schema belongs to, named by its tapestryKey: another header with the concept's name
+    // must never take its place (graph-operations-foundation #10). The pre-check looks up its target by the same name.
+    const saveName = ({ targetConcept, targetKey }) => ({
+      concept: targetConcept,
+      ...(typeof targetKey === 'string' && TAPESTRY_KEY.test(targetKey) ? { tapestryKey: targetKey } : {}),
+    });
+
+    if (!firmwareLock.isInstallRequest(req)) {
+      const taPub = nt().getPublicKey(getPrivkey());
+      for (const edge of enumEdges) {
+        if (await firmwareLock.refuseInstalledRecordWrite(res, edge.sourceUuid, null, { req })) return;
+        if (firmwareLock.refuseLockedLink(res, edge.sourceUuid, edge.schemaUuid, 'ENUMERATES', { req })) return;
+        if (firmwareLock.refuseLockedAddresses(res, [edge.targetHeaderUuid, edge.schemaUuid], { req, name: edge.targetConcept, conceptCode: 'firmware-concept' })) return;
+        // The save writes the header's first schema node, which need not be the one the edge names. With no such
+        // header the save writes nothing.
+        const { header: saved } = await findSchemaHeader({ ...saveName(edge), taPubkey: taPub });
+        if (!saved) continue;
+        if (firmwareLock.refuseLockedAddresses(res, [saved.headerUuid], { req, name: edge.targetConcept, conceptCode: 'firmware-concept' })) return;
+        if (await refuseLockedRegenerateTarget(res, saved.schemaUuid, { req, pubkey: taPub, name: edge.targetConcept })) return;
+        const ppRows = await runCypher(`
+          MATCH (h:NostrEvent|TapestryNode {uuid: $headerUuid})
+          OPTIONAL MATCH (pp:Property)-[:${REL.CORE_NODE_PRIMARY_PROPERTY}]->(h)
+          RETURN DISTINCT pp.uuid AS ppUuid
+        `, { headerUuid: saved.headerUuid });
+        for (const ppRow of ppRows) {
+          if (!ppRow?.ppUuid) continue;
+          if (await refuseLockedRegenerateTarget(res, ppRow.ppUuid, { req, pubkey: taPub, name: edge.targetConcept })) return;
+        }
+      }
+    }
 
     const store = require('../../lib/tapestry-store');
 
@@ -6230,7 +6678,7 @@ async function handleApplyEnumerations(req, res) {
     }
 
     for (const edge of enumEdges) {
-      const { sourceUuid, sourceName, sourcePath, destinationPath, schemaUuid, schemaName, targetConcept, targetKey } = edge;
+      const { sourceUuid, sourceName, sourcePath, destinationPath, schemaUuid, schemaName, targetConcept } = edge;
       const path = destinationPath; // for schema navigation
       log.push(`\n── ${sourceName} → ${schemaName} ──`);
       log.push(`  source-path: ${sourcePath || '(slug fallback)'}, destination-path: ${destinationPath}`);
@@ -6382,11 +6830,8 @@ async function handleApplyEnumerations(req, res) {
       }
 
       try {
-        // Saved on the header this schema belongs to, named by its tapestryKey: another header with the concept's name
-        // must never take its place (graph-operations-foundation #10).
-        const named = typeof targetKey === 'string' && TAPESTRY_KEY.test(targetKey) ? { tapestryKey: targetKey } : {};
         const saveRes = await new Promise((resolve, reject) => {
-          const mockReq = { body: { concept: targetConcept, ...named, schema } };
+          const mockReq = { body: { ...saveName(edge), schema } };
           const unmark = firmwareLock.isInstallRequest(req) ? firmwareLock.markInstallRequest(mockReq) : null;
           const finish = (data) => { if (unmark) unmark(); resolve(data); };
           const mockRes = {
