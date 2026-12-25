@@ -48,5 +48,5 @@ A module-wide flag (such as `_internalMode` or `src/firmware/inFlight.js`) canno
 ## Consequences
 
 - `POST /api/firmware/install` runs end to end with firmware safety on across empty, installed, edited (`undoFirmwareEdits` and `keepFirmwareEdits`), and unlisted graphs while concurrent outside requests to these routes meet the lock.
-- A route that publishes an event and then writes the graph does not undo the first when the second fails. A ledger row holds that debt: `ledger/2026-12-25-publish-then-graph-write-stops-half-way.md`.
+- A route that publishes an event and then writes the graph does not undo the first when the second fails. A ledger row holds that debt: `ledger/2026-12-25-publish-then-graph-write-stops.md`.
 - Running `node src/firmware/install.js` from a separate process requires turning firmware safety off or using `POST /api/firmware/install` / `lifecycle seed-firmware`.

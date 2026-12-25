@@ -1,6 +1,6 @@
 # A write that publishes to the relay and then writes the graph can stop between the two
 
-**Id:** 2026-12-25-publish-then-graph-write-stops-half-way
+**Id:** 2026-12-25-publish-then-graph-write-stops
 **Type:** cleanup
 **Opened:** 2026-12-25 (PR #633)
 **Status:** OPEN
