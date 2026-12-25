@@ -1806,6 +1806,28 @@ test('L13e: ADR 0005 Decision 3 order: on the untouched seeded graph, remove-fro
   }
 });
 
+test('L13f: ADR 0005 Decision 3 order: update-node on the installed-firmware record answers bad-name for a name no element can have, and refuses the record for one it can, with safety on and off', async () => {
+  const { state: st } = await seeded();
+  const rec = nodeAt(st, `39999:${TA}:installed-firmware`);
+  assert(rec, 'setup: seeded graph holds the record');
+  const before = graphOf(st);
+  for (const mode of ['on', 'off']) {
+    const node = rec.props.tapestryKey;
+    const a = runOps(st, [
+      post('blank', 'update-node', { node, name: '   ' }, 'owner'),
+      post('control', 'update-node', { node, name: String.fromCharCode(7) }, 'owner'),
+      post('plain', 'update-node', { node, name: 'renamed' }, 'owner'),
+    ], { mode, label: `firmware-safety-record-name-order-${mode}-` });
+    for (const id of ['blank', 'control']) {
+      const res = a.req(id);
+      assert(res.status === 400 && res.body && res.body.code === 'bad-name' && res.body.input === 'name',
+        `L13f (${mode}/${id}): update-node answers 400 bad-name, naming name; got ${res.status} ${show(res.body).slice(0, 300)}`);
+    }
+    check(recordRefusalProblems(a, 'plain', mode === 'on' ? 'firmware-node' : 'firmware-record'));
+    assert(graphOf(a.state()) === before, `L13f (${mode}): refusals change nothing`);
+  }
+});
+
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 
 module.exports = { run };
