@@ -164,20 +164,27 @@ async function takenOverConceptsOf(read, { ta, firmwareNodes, before, after, sim
 }
 
 /**
- * Every own node a tapestry of the file holds after the import while another tapestry's hold stands above it, when that
- * other tapestry didn't hold it here before: from then on only the other tapestry's file can change the node.
+ * Every own node a tapestry of the file holds after the import while another tapestry's hold stands above it: from then
+ * on only the other tapestry's file can change the node. Such a pair is named by the import that makes it so. When the
+ * other tapestry is neither in the file nor one the file's tapestry imports, it is named by every import as long as it is
+ * so, since the file's next change to the node will be refused.
  */
 function handedOverOf({ ta, firmwareNodes, existing, nodeByAddr, before, after, sim, fileTapestries }) {
   const { nameOf } = require('./_file');
   const infoOf = (t) => ({ address: t.address, name: t.name || null });
+  const inFile = new Set(fileTapestries.map((t) => t.address));
+  const isAmong = (list, address) => list.some((t) => t.address === address);
   const out = [];
   for (const ft of fileTapestries) {
     for (const u of sim.afterScopeByAddr.get(ft.address)?.addresses || []) {
       if (u.split(':')[1] !== ta || firmwareNodes.has(u)) continue;
       const { winners } = after.resolveHolders(u);
-      if (winners.length !== 1 || winners[0].address === ft.address || after.encloses(winners[0].address, ft.address)) continue;
+      if (winners.length !== 1 || winners[0].address === ft.address) continue;
       const [to] = winners;
-      if (before.resolveHolders(u).winners.some((h) => h.address === to.address)) continue;
+      const was = before.resolveHolders(u);
+      const soBefore = isAmong(was.allHolders, ft.address) && isAmong(was.winners, to.address);
+      const expected = inFile.has(to.address) || !!after.importsTransitively.get(ft.address)?.has(to.address);
+      if (soBefore && expected) continue;
       const held = existing.get(u);
       const node = nodeByAddr.get(u);
       const entry = {

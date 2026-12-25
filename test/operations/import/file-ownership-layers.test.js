@@ -12,6 +12,10 @@
  *   OL2  a layer's concept below its base's concept
  *   OL3  a layer's first version and its next version name the same nodes handed over
  *   OL4  a layer's own set under its own concept stays the layer's
+ *   OL5  a layer that lists its own element under its base's concept: refused while the base isn't here; taken once the
+ *        base is imported, and so is its next version
+ *   OL6  a layer's own element under its base's concept that it doesn't list is the base's from the first import on
+ *   OL7  a later version of a layer can't put one of the base's elements in the set it made under the base's concept
  */
 
 const path = require('path');
@@ -75,6 +79,7 @@ async function places() {
 }
 
 const handed = (data) => data.handedOver.map((h) => ({ address: h.address, name: h.name, from: h.from.name, to: h.to.name }));
+const LAYER_SUPERSET = `39999:${I.P}:layer-item-superset`;
 const byName = (doc, name) => doc.nodes.find((n) => n.properties.name === name);
 const renamed = (doc, name, to) => O.renameDocNode(doc, byName(doc, name).address, to).doc;
 
@@ -133,7 +138,59 @@ test('OL4: a layer\'s set under its own concept stays the layer\'s, with its bas
     assert(taken.data.handedOver.length === 0, `${place}: nothing is handed over; got ${show(taken.data.handedOver)}`);
     const next = step(taken.state, `own set renamed, ${place}`, renamed(doc, 'Layer Shelf', 'Layer Ledge'), 200);
     assert(next.data.counts.changed === 1, `${place}: the set changes; got ${show(next.data.counts)}`);
+    // A set tag alone, on the layer's own node, is a change of the layer's own.
+    const tagged = I.copy(doc);
+    byName(tagged, 'Layer Shelf').tags.push(['n', LAYER_SUPERSET]);
+    const retagged = step(taken.state, `own set given a set tag, ${place}`, tagged, 200);
+    const shelf = retagged.state.nodes.find((n) => n.props.name === 'Layer Shelf').props.uuid;
+    assert(retagged.data.counts.changed === 1 && I.tagsAt(retagged.state, shelf).some((t) => t[0] === 'n' && t[1] === LAYER_SUPERSET.split(I.P).join(I.B)), `${place}: the set gets its tag; got ${show([retagged.data.counts, I.tagsAt(retagged.state, shelf)])}`);
   }
+});
+
+const EXTRA = `39999:${I.P}:layer-extra`;
+/** Own Layer's file with an element of its own under the base's concept, listed by the layer or not. */
+function withElement({ layerDoc }, { listed }) {
+  const doc = I.copy(layerDoc);
+  doc.nodes.push({ address: EXTRA, kind: 39999, labels: ['ListItem'], properties: { name: 'Layer Extra', pubkey: I.P, tapestryValue: 'Layer Extra' }, integers: [], tags: [['d', 'layer-extra'], ['name', 'Layer Extra'], ['z', `39998:${I.P}:base-item`]] });
+  O.link(doc, `39999:${I.P}:base-item-superset`, 'HAS_ELEMENT', EXTRA);
+  if (listed) O.listNode(doc, EXTRA, 'Layer Extra');
+  return doc;
+}
+
+test('OL5: a layer that lists its own element under its base\'s concept is refused while the base isn\'t here; after the base from a file of its own, as the refusal says, it and its next version are taken', async () => {
+  const m = await O.main();
+  const layer = withElement(m, { listed: true });
+  for (const [place, start] of (await places()).slice(1)) {
+    const { body } = step(start, `own element, ${place}`, layer, 409);
+    assert(body.clashes.length === 1 && body.clashes[0].why === 'base-first' && /import "Own Alpha" \([^)]*\) from a file of its own first/.test(body.error), `${place}: says to import the base first; got ${show(body)}`);
+    const based = step(start, `own element, ${place}: base`, m.alphaDoc, 200).state;
+    const taken = step(based, `own element, ${place}: layer after its base`, layer, 200).state;
+    const next = step(taken, `own element, ${place}: the layer's next version`, renamed(layer, 'Layer Extra', 'Layer Extra two'), 200);
+    assert(next.data.counts.changed === 1, `${place}: the layer changes its element; got ${show(next.data.counts)}`);
+    baseMoves(next.state, `own element, ${place}`, m);
+  }
+});
+
+test('OL6: a layer\'s own element under its base\'s concept that the layer doesn\'t list is taken, with the base here or not, and is the base\'s: the layer\'s next version can\'t change it or come to list it', async () => {
+  const m = await O.main();
+  const layer = withElement(m, { listed: false });
+  for (const [place, start] of await places()) {
+    const taken = step(start, `unlisted element, ${place}`, layer, 200).state;
+    for (const [what, doc] of [['changes it', renamed(layer, 'Layer Extra', 'Layer Extra two')], ['lists it', withElement(m, { listed: true })]]) {
+      const { body } = step(taken, `unlisted element, ${place}: the next version ${what}`, doc, 409);
+      assert(body.clashes.some((c) => c.name === 'Layer Extra' && c.existingTapestry && c.existingTapestry.name === 'Own Alpha'), `${place}: held by Own Alpha when the layer ${what}; got ${show(body.clashes)}`);
+    }
+    baseMoves(taken, `unlisted element, ${place}`, m);
+  }
+});
+
+test('OL7: a layer\'s next version that puts one of the base\'s elements in the set it made under the base\'s concept is refused, naming the base', async () => {
+  const { doc: empty } = await layerAfter('empty-set', [setUnder((s) => s.baseC.nodes.superset)[0]], (s, made) => [made.set.set.tapestryKey]);
+  const { doc: filled } = await underBase();
+  const [[place, start]] = await places();
+  const taken = step(start, `empty set, ${place}`, empty, 200).state;
+  const { body } = step(taken, `empty set, ${place}: filled by the next version`, filled, 409);
+  assert(body.clashes.length > 0 && body.clashes.every((c) => c.existingTapestry && c.existingTapestry.name === 'Own Alpha'), `held by Own Alpha; got ${show(body.clashes)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

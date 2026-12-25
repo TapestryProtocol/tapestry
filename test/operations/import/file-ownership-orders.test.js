@@ -13,7 +13,7 @@
  *   OO3  an address listed before any node holds it goes to the tapestry whose concept the node arrives in
  *   OO4  the base's own node and its concept's header, listed before the base is here
  *   OO5  a tapestry between the two that comes to import the base moves nothing
- *   OO6  one tapestry encloses another only when it also holds what the other holds
+ *   OO6  one tapestry encloses another only when it also holds what the other holds, and the other doesn't list it back
  *   OO7  a new hold two tapestries would share is refused, in the first version and in the next
  *   OO8  a base's concept that another tapestry gathers: the base still changes its property nodes
  *   OO9  the same rule on an instance that holds nothing at all, firmware included
@@ -192,6 +192,11 @@ test('OO6: a tapestry that lists another and holds its concepts encloses it; one
   const inner = `39999:${P}:tapestry-inner`;
   const s = step(c.b.state, 'outer', outer, 200).state;
   step(s, 'outer changes the node it encloses', O.renameDocNode(outer, inner, 'Inner two').doc, 200);
+  // Two that list each other enclose neither: a concept both hold would have two holders.
+  const mutual = I.copy(outer);
+  listNode(mutual, mutual.root, 'Outer', inner);
+  const { body } = step(c.b.state, 'outer and inner list each other', mutual, 409);
+  assert(body.clashes.length > 0 && body.clashes.every((x) => x.why === 'shared'), `each clash is a node two would share; got ${show(body.clashes)}`);
   const only = I.copy(outer);
   O.setGraphJson(only, only.root, (j) => { j.graph.nodes = j.graph.nodes.filter((n) => n.uuid === inner); j.graph.imports = []; });
   const s2 = step(c.b.state, 'outer that only lists', only, 200);

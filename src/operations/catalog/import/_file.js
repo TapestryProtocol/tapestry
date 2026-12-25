@@ -557,7 +557,7 @@ function findClashes(doc, {
               name: held.name || nameOf(n) || null,
               ...(ck ? { conceptKey: ck } : {}),
               reason: 'address',
-              ...(cl ? { claim: true, why: cl.why } : {}),
+              ...(cl ? { claim: true, why: cl.why, conceptOwner: cl.conceptOwner } : {}),
               existingTapestry: { address: t.address, key: t.key, name: t.name },
               incomingTapestry,
             });
@@ -633,6 +633,7 @@ function findClashes(doc, {
       reason: 'address',
       claim: true,
       why: cl.why,
+      conceptOwner: cl.conceptOwner,
       existingTapestry: { address: cl.holder.address, key: cl.holder.key, name: cl.holder.name },
       incomingTapestry: cl.tapestry || incomingTapestry,
     });
@@ -653,6 +654,7 @@ function heldByAnotherTapestry(clashes) {
     const holder = tapLabel(c.existingTapestry);
     if (c.why === 'shared') return `neither tapestry imports the other, so neither could change the node later: name ${holder} in graph.imports, or leave the node to it`;
     if (c.why === 'base-first') return `import ${holder} from a file of its own first, so this instance can tell which of the two brought the node`;
+    if (c.conceptOwner) return `it is part of a concept of ${tapLabel(c.conceptOwner)}, and ${holder} held it here first: import a version of ${holder} that no longer lists it or places it among its own, then this file again`;
     return `import ${holder} instead of listing its concept`;
   };
   const format = (c) => {

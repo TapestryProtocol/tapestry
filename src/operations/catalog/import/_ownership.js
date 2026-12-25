@@ -664,6 +664,23 @@ function findOwnershipTransfers({
   const hereBefore = new Set(allTapestries.map((t) => t.address));
   const infoOf = (t) => ({ address: t.address, name: fileTapByAddr.get(t.address)?.name || t.name || null });
 
+  // What a node of the file is made as part of: the header of its concept for a superset or a core node, the node its
+  // address is computed from (dParent) for an element, a set or a property, and a header itself.
+  const R = require('../../../lib/installedFirmware').rel();
+  const CORE = new Set(coreTypeNames(R));
+  const partOf = new Map(doc.nodes.map((n) => [n.address, [n.address, ...(n.dParent ? [n.dParent] : [])]]));
+  for (const r of doc.relationships) {
+    if (r.type === R.INIT && partOf.has(r.to)) partOf.get(r.to).push(r.from);
+    if (CORE.has(r.type) && partOf.has(r.from)) partOf.get(r.from).push(r.to);
+  }
+  /** The tapestry of the file whose own concept `u` is part of, when it isn't part of one of `holder`'s; else null. */
+  const conceptOwnerOf = (u, holder) => {
+    const holders = scopeByAddr.get(holder.address)?.structural || new Set();
+    const owner = fileTapestries.find((ft) => ft.address !== holder.address
+      && (partOf.get(u) || []).some((a) => afterScopeByAddr.get(ft.address)?.structural.has(a) && !holders.has(a)));
+    return owner ? infoOf(owner) : null;
+  };
+
   const claims = [];
   const seen = new Set();
   const pushClaim = (u, holder, tapestry, why = 'held') => {
@@ -681,6 +698,7 @@ function findOwnershipTransfers({
       name: (held && held.name) || (hFact && hFact.name) || (fileNode ? F.nameOf(fileNode) : null) || null,
       conceptKey: ck || null,
       why,
+      conceptOwner: why === 'held' ? conceptOwnerOf(u, holder) : null,
       holder,
       tapestry,
     });
