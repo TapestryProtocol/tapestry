@@ -20,6 +20,7 @@
  *   sharedTag      { by, of }: the node at `by` also holds the first tag node of the node at `of`
  *   noAssistantKey    true: the assistant's public key can't be read
  *   relayAnswersAny   true: the relay answers its events for any filter
+ *   nodeReadFailsFor  an event id: the graph's read of the nodes at that event's address or id fails
  *   relayFails, graphIdReadFails   true: the relay's scan, or the graph's read by event id, fails
  *
  * Its result compares the whole graph before and after, node by node and link by link: `same`, and what changed at the
@@ -172,6 +173,7 @@ async function child() {
   let published = [];
   const read = async (q, p = {}) => {
     if (spec.graphIdReadFails && /n\.id IN/.test(q)) throw new Error('the graph did not answer');
+    if (spec.nodeReadFailsFor && p && p.id === spec.nodeReadFailsFor) throw new Error('the graph did not answer');
     return E.run(state, q, p || {}, { write: false }).rows;
   };
   const writeStatements = async (stmts) => {

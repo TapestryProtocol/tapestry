@@ -518,17 +518,18 @@ async function handleImportExecute(req, res) {
         continue;
       }
       item.target = target;
-      const refusal = await importEventRefusal(item.event, target, lockContext);
-      if (refusal && refusal.status === 409) {
-        results.push({ slug: item.slug, status: 'refused', code: refusal.code, reason: refusal.message });
-        refused.push({ phase: 'node', slug: item.slug, code: refusal.code, reason: refusal.message });
-        continue;
-      }
-      if (refusal) {
-        results.push({ slug: item.slug, status: 'failed', reason: refusal.message, error: refusal.message });
-        continue;
-      }
+      // An item whose check can't be made fails here like one whose write fails, and the others go on.
       try {
+        const refusal = await importEventRefusal(item.event, target, lockContext);
+        if (refusal && refusal.status === 409) {
+          results.push({ slug: item.slug, status: 'refused', code: refusal.code, reason: refusal.message });
+          refused.push({ phase: 'node', slug: item.slug, code: refusal.code, reason: refusal.message });
+          continue;
+        }
+        if (refusal) {
+          results.push({ slug: item.slug, status: 'failed', reason: refusal.message, error: refusal.message });
+          continue;
+        }
         await writeToStrfry(item.event);
         if (await holdsLetterOrNewer((cypher, params) => graph.read(cypher, params), item.event)) {
           results.push({ slug: item.slug, status: 'skipped', reason: TURNED_AWAY });

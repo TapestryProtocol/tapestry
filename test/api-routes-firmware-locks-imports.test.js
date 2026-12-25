@@ -13,6 +13,7 @@
  *   IM5  event-update checks the address it is asked for, and the nodes whose tags its delete reaches.
  *   IM6  strfry/publish finds a deletion's target through the relay alone, and refuses when nothing answers.
  *   IM7  Each item of a zip counts once: a malformed one as failed, a locked one as refused.
+ *   IM8  An item whose lock check can't be made is failed and not written, and the zip's other items go in.
  */
 
 const F = require('./helpers/importLockChild');
@@ -316,6 +317,19 @@ test('IM7: each item of a zip counts once: a malformed one as failed and not ref
   const { imported, skipped, failed, refusedCount, refused, total } = counts.body;
   assert(show({ imported, skipped, failed, refusedCount, total }) === show({ imported: 1, skipped: 0, failed: 1, refusedCount: 1, total: 3 }), `one of each; got ${show(counts.body)}`);
   assert(refused.length === 1 && refused[0].slug === 'locked', `only the locked item is listed as refused; got ${show(refused)}`);
+});
+
+test('IM8: a zip item whose lock check fails is listed as failed and not written, and the items before and after it go in', () => {
+  const item = (slug, ev) => ({ slug, event: ev, word: wordOf(slug) });
+  const [first, second, third] = ['ord-first', 'ord-second', 'ord-third'].map((d) => event(d));
+  for (const safetyOn of [true, false]) {
+    const { got } = F.runCases([{ name: 'got', run: 'zip', nodeReadFailsFor: second.id, items: [item('first', first), item('second', second), item('third', third)] }], { safetyOn });
+    const statuses = (got.body.results || []).map((r) => [r.slug, r.status]);
+    assert(got.status === 200 && show(statuses) === show([['first', 'imported'], ['second', 'failed'], ['third', 'imported']]),
+      `safety=${safetyOn}: the second item failed and the others went in; got ${got.status} ${show(got.body)}`);
+    assert(got.published === 2 && got.body.results[1].error && got.body.refusedCount === 0,
+      `safety=${safetyOn}: the failed item has its reason and wasn't published; got published=${got.published} ${show(got.body.results)}`);
+  }
 });
 
 async function run() {
