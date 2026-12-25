@@ -30,13 +30,21 @@ const CREATE = '/api/tapestry/graph/create-atoms';
  * closed card's dry run is out waits for that same answer. Focus goes to the card's title as it opens and to the panel's
  * as it fails, and back to the button as the card closes, but for `drop`, "Check again"'s, which leaves it where it is.
  * Once the word has Atoms the button is gone, so focus goes to the tab's heading (`headingRef`) as the next answer of the
- * read comes in (`answer`). `settling` is true until then, for a tab that keeps its old answer drawn meanwhile.
+ * read comes in (`answer`), unless the reader has gone elsewhere. `settling` is true until then, for a tab that keeps its
+ * old answer drawn meanwhile.
+ *
+ * `reading` changes each time the word is read again, for a tab whose page can do that under an open card, as "Restore
+ * firmware's version…" does. The card's counts were the word's before, so it goes, a panel too, and the focus stays where
+ * the reader is. One whose change is out stays for the answer, and its "Try again" then counts first (ADR
+ * node-reduction-verdict/0004, Amendment 1).
  */
-export function useCreateAtoms({ nodeKey, name, known, onReadStatus, again, answer: readiness }) {
+export function useCreateAtoms({ nodeKey, name, known, onReadStatus, again, answer: readiness, reading = null }) {
   const { send } = useChange(CREATE);
   const { show } = useToast();
   const [card, setCard] = useState(null);
+  // The dry run that is out: the reading of the word it counts, and its answer.
   const counting = useRef(null);
+  const now = useRef(reading);
   // The press the card belongs to: a dry run's answer that comes once its card has closed is dropped.
   const press = useRef(0);
   const titleRef = useRef(null);
@@ -56,11 +64,17 @@ export function useCreateAtoms({ nodeKey, name, known, onReadStatus, again, answ
     if (!readiness || !toHeading.current) return;
     toHeading.current = false;
     setSettling(false);
-    if (headingRef.current) headingRef.current.focus();
+    const at = document.activeElement;
+    if (headingRef.current && (!at || at === document.body)) headingRef.current.focus();
   }, [readiness]);
 
   const close = () => { press.current += 1; setCard(null); };
   const drop = () => { last.current = null; close(); };
+  useEffect(() => {
+    if (now.current === reading) return;
+    now.current = reading;
+    if (phase !== 'sending') drop();
+  }, [reading]);
   const settle = async (answer, retry) => {
     const outcome = atomsOutcome(answer);
     if (outcome.kind === 'gate') { onReadStatus(outcome.status); return; }
@@ -81,14 +95,23 @@ export function useCreateAtoms({ nodeKey, name, known, onReadStatus, again, answ
     press.current += 1;
     const mine = press.current;
     setCard({ phase: 'counting' });
-    if (!counting.current) counting.current = send({ node: nodeKey, dryRun: true });
-    const answer = await counting.current;
-    counting.current = null;
+    // One from before the word was read again counts the word as it was: this press waits for it, then sends its own.
+    while (counting.current && counting.current.reading !== now.current) {
+      await counting.current.answer;
+      if (mine !== press.current) return;
+    }
+    if (!counting.current) {
+      const out = { reading: now.current, answer: send({ node: nodeKey, dryRun: true }) };
+      counting.current = out;
+      out.answer.then(() => { if (counting.current === out) counting.current = null; });
+    }
+    const answer = await counting.current.answer;
     if (mine === press.current) settle(answer, ask);
   };
   const create = async (counts) => {
+    const at = now.current;
     setCard({ phase: 'sending', counts });
-    settle(await send({ node: nodeKey }), () => create(counts));
+    settle(await send({ node: nodeKey }), () => (at === now.current ? create(counts) : ask()));
   };
   return { card, settling, ask, create, close, drop, titleRef, buttonRef, headingRef };
 }

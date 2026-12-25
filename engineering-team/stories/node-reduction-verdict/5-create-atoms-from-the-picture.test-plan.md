@@ -57,7 +57,7 @@ The owner approved the two fixes on 2026-12-25 ("Approve. Proceed."), as in the 
 | 3. The focus goes to the title only when nothing else has it | WA-U36 |
 | (a gap the review named) the focus after a failed read and "Try again" | WA-U37 |
 
-Before the fix WA-U33 to WA-U36 and WRP14 fail, each at the point it names, and WA-U37 passes. `test/tapestry-explorer-word-relationships.test.js` also serves the restore, `seed-firmware`.
+Before the fix WA-U33 to WA-U36 and WRP14 fail, each at the point it names, and WA-U37 passes. **Faults put in on purpose** in the fix: eleven, one at a time. Ten were caught. The other, a count sent for a press already cancelled, is why WA-U34 gained its last case, and is caught now. `test/tapestry-explorer-word-relationships.test.js` also serves the restore, `seed-firmware`.
 
 ## Harness changes
 

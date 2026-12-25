@@ -739,13 +739,16 @@ test('WA-U34 (#5 AC2; review round 1): counts asked for before the word was read
     await letGo();
     assert(show(p.posts) === show([DRY, DRY]) && counts(p, 6) && !counts(p, 9), `its own counts, asked for once; sent ${show(p.posts)}, and the tab reads "${said(p).slice(0, 420)}"`);
   });
-  await with_({ answer: DASHED }, async (p) => {
-    const letGo = p.holdBack('create-atoms');
-    await pressOn(p, askButton(p), WORDS.CH360);
-    await p.again(FEWER);
-    await letGo();
-    assert(cardless(p) && askButton(p) && p.posts.length === 1, 'and with no press, the late counts open nothing');
-  });
+  for (const [what, then] of [['no press', async () => {}], ['a press that was cancelled', async (p) => { await pressOn(p, askButton(p), WORDS.CH360); await pressOn(p, buttonOf(p, WORDS.CH27), WORDS.CH27); }]]) {
+    await with_({ answer: DASHED }, async (p) => {
+      const letGo = p.holdBack('create-atoms');
+      await pressOn(p, askButton(p), WORDS.CH360);
+      await p.again(FEWER);
+      await then(p);
+      await letGo();
+      assert(cardless(p) && askButton(p) && p.posts.length === 1, `with ${what} the late counts open nothing, and nothing more is sent; sent ${show(p.posts)}`);
+    });
+  }
 });
 
 test('WA-U35 (#5 AC2, AC3; review round 1): a card whose change is out stays when the word is read again, until the answer comes. With no answer, "Try again" then counts the word again before anything is made', async () => {

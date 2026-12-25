@@ -26,8 +26,9 @@ import './explorer-graphical.css';
  * It changes one thing (story node-reduction-verdict #5; ADR node-reduction-verdict/0004 Decision 2): the owner or an admin
  * can create the Atoms of a word that can be reduced and has none, with "Node reduction"'s button and card
  * (CreateAtoms.jsx). They are made for all of the word's concepts, so the card says so when there are several (AT14). The
- * card is held here, above the one concept drawn, so choosing another keeps it. Once they are made the whole word is read
- * again, for the head's "Delete {name}…" too, and a preview of an Atom or a value that was still proposed closes.
+ * card is held here, above the one concept drawn, so choosing another keeps it. The word read again closes it, since its
+ * counts were the word's before (Amendment 1). Once they are made the whole word is read again, for the head's
+ * "Delete {name}…" too, and a preview of an Atom or a value that was still proposed closes.
  */
 
 const ATOMS = '/api/tapestry/graph/describe-atoms';
@@ -58,7 +59,7 @@ const roleOf = (kind, proposed) => {
 export default function WordGraphical() {
   const { nodeKey, data, seen, version, role, refreshWord, onReadStatus } = useOutletContext();
   const atoms = useReadOne(ATOMS, { node: nodeKey, pov: 'everyone' }, pickOut, onReadStatus, { again: version });
-  const making = useCreateAtoms({ nodeKey, name: nameOf(data.node), known: atoms.value ? atoms.value.concepts : [], onReadStatus, again: refreshWord, answer: atoms.value });
+  const making = useCreateAtoms({ nodeKey, name: nameOf(data.node), known: atoms.value ? atoms.value.concepts : [], onReadStatus, again: refreshWord, answer: atoms.value, reading: version });
   // Until the new answer is drawn, every Atom and value of the picture without a key is one that was proposed.
   const { preview, closePreview } = usePanels();
   const stale = making.settling && !!preview && ATOM_PREVIEWS.includes(preview.kind) && preview.key === null;
