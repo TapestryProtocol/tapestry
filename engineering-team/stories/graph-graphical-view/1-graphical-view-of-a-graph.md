@@ -106,5 +106,5 @@ apart.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-graphical-view/0001-the-arrangement-and-the-shared-drawing.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/graph-graphical-view/1-graphical-view-of-a-graph.test-plan.md`
 - Review: (filled in after Review phase)
