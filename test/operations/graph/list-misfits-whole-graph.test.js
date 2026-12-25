@@ -386,8 +386,10 @@ function walkRun() {
     const { k } = await seedRun();
     return childRun('lmw-walk-', `
     const K = require(ROOT + '/src/operations/catalog/graph/_concepts.js');
+    const IFW = require(ROOT + '/src/lib/installedFirmware.js');
     const st = G.readState(FILE);
-    out.firmwareKeys = st.nodes.filter((n) => typeof n.props.uuid === 'string' && (K.isFirmware(n.props.uuid) || K.isFirmwareNode(n.props.uuid))).map((n) => n.props.tapestryKey).filter(Boolean);
+    const recordAddr = IFW.listAddress();
+    out.firmwareKeys = st.nodes.filter((n) => typeof n.props.uuid === 'string' && (K.isFirmware(n.props.uuid) || K.isFirmwareNode(n.props.uuid) || (recordAddr && n.props.uuid === recordAddr))).map((n) => n.props.tapestryKey).filter(Boolean);
     const raw = G.readerOver(st);
     const reads = [];
     // WG1's $after, read by read: '' for a walk's first chunk, never null, so Neo4j can seek the key index from it.
