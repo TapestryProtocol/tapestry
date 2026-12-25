@@ -265,6 +265,7 @@ const WORDS = {
   HA53: '{a} to {b} of {m} that fit the filters, of {n}',
   HA54: 'The Explorer could not check every word.',
   HA55: 'You can use this when the Explorer has checked every word.',
+  HA56: ['All {m} checks pass.', "{n} of {m} checks don't pass.", "1 of {m} checks doesn't pass.", "{n} couldn't be checked."],
   // ADR tapestry-explorer-nodes/0001 Amendment 3 (PRD D60): a graph too large to list at once. X244 stands in the
   // table's place with no label pressed, X245 with labels pressed; X246 under the label buttons on such a graph.
   X244: ["Too many nodes to list at once.", "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that."],

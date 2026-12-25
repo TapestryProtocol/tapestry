@@ -11,14 +11,17 @@
  *
  * plan: {
  *   entries:   { <tapestryKey>: <envelope { updatedAt, rebuiltFrom?, data }> }, the store before the first call;
- *   steps:     [{ id, call: 'refresh' | 'deriveNode' | 'deriveByKey', key, fromGraph?, failQuery?, failPut? }], in order.
+ *   steps:     [{ id, call: 'refresh' | 'deriveNode' | 'deriveByKey', key, fromGraph?, failQuery?, failPut?, failDate? }],
+ *              in order.
  *              failQuery: text; while the step runs, a read whose statement holds it throws, as a derive that breaks
- *              midway does. failPut: true; while the step runs, the store's put throws.
+ *              midway does. failPut: true; while the step runs, the store's put throws. failDate: true; while the step
+ *              runs, every writeCypher throws, as a date write on the node that breaks does.
  *   register:  true registers the derivers before the first step (src/lib/derivers/index.js's registerAll); left out,
  *              nothing registers them, so refreshFromGraph must.
  * }
- * stdout: one line `RESULT:<json>`, { steps: { <id>: { answer, threw, before, after, calls, writes, labels } } } or
- * { error }. before and after are the store's envelope for the step's key; calls the store calls it made, each
+ * stdout: one line `RESULT:<json>`, { steps: { <id>: { answer, threw, before, after, date, calls, writes, labels } } }
+ * or { error }. before and after are the store's envelope for the step's key; date is the node's tapestryJsonUpdatedAt
+ * once the step ran, null for none; calls the store calls it made, each
  * { op: 'get' | 'put' | 'remove', key }; writes the writeCypher calls, each { cypher, params }; labels the derivers
  * registered once the step ran.
  */
@@ -37,8 +40,12 @@ function stub(rel, exportsObj) {
   require.cache[file] = { id: file, filename: file, loaded: true, children: [], paths: [], exports: exportsObj };
 }
 const copy = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+const dateOf = (key) => {
+  const n = state.nodes.find((x) => x.props.tapestryKey === key);
+  return (n && n.props.tapestryJsonUpdatedAt) ?? null;
+};
 
-let now = { calls: [], writes: [], failQuery: null, failPut: false };
+let now = { calls: [], writes: [], failQuery: null, failPut: false, failDate: false };
 const read = async (q, p) => {
   if (now.failQuery && String(q).includes(now.failQuery)) throw new Error(`the child failed the read that holds ${now.failQuery}`);
   return E.run(state, q, p || {}, { write: false }).rows;
@@ -46,7 +53,11 @@ const read = async (q, p) => {
 stub('src/lib/neo4j-driver.js', {
   runCypher: read,
   streamCypher: async (q, p, on) => { for (const r of await read(q, p)) on(r); },
-  writeCypher: async (q, p) => { now.writes.push({ cypher: String(q), params: copy(p || {}) }); return E.run(state, q, p || {}).rows; },
+  writeCypher: async (q, p) => {
+    now.writes.push({ cypher: String(q), params: copy(p || {}) });
+    if (now.failDate) throw new Error('the child failed the date write on the node');
+    return E.run(state, q, p || {}).rows;
+  },
   explainCypher: async () => { throw new Error('the engine plans nothing'); },
   getDriver: () => { throw new Error('the refresh child has no driver'); },
   closeDriver: async () => {},
@@ -78,7 +89,7 @@ stub('src/lib/tapestry-store.js', {
     const out = {};
     for (const step of plan.steps || []) {
       const before = cache.has(step.key) ? copy(cache.get(step.key)) : null;
-      now = { calls: [], writes: [], failQuery: step.failQuery || null, failPut: !!step.failPut };
+      now = { calls: [], writes: [], failQuery: step.failQuery || null, failPut: !!step.failPut, failDate: !!step.failDate };
       let answer = null;
       let threw = null;
       try {
@@ -99,6 +110,7 @@ stub('src/lib/tapestry-store.js', {
       out[step.id] = {
         answer: copy(answer), threw, before,
         after: cache.has(step.key) ? copy(cache.get(step.key)) : null,
+        date: dateOf(step.key),
         calls: now.calls, writes: now.writes,
         labels: typeof derive.registeredLabels === 'function' ? derive.registeredLabels() : null,
       };

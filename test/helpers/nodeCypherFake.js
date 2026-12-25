@@ -325,12 +325,36 @@ function project(stage, rows, params, q) {
   return out.map((r) => r.env);
 }
 
+const PARSE_CACHE = new Map();
 /** Run `cypher` over `nodes` with `params`; rows of plain values, a node as { labels, properties }. */
 function runQuery(nodes, cypher, params = {}) {
   const q = String(cypher);
-  const plan = parse(q);
-  nodes.forEach((n, i) => { if (n.id === undefined) Object.defineProperty(n, 'id', { value: i, enumerable: false }); });
-  let rows = nodes.filter((n) => hasLabels(n, plan.sets)).map((n) => ({ [plan.v]: n }));
+  let plan = PARSE_CACHE.get(q);
+  if (!plan) {
+    plan = parse(q);
+    if (PARSE_CACHE.size >= 500) PARSE_CACHE.clear();
+    PARSE_CACHE.set(q, plan);
+  }
+  if (!nodes._byKey) {
+    nodes.forEach((n, i) => { if (n.id === undefined) Object.defineProperty(n, 'id', { value: i, enumerable: false }); });
+  }
+  let pool = nodes;
+  const s0 = plan.stages[0];
+  if (nodes._byKey && s0 && s0.k === 'where' && s0.e && s0.e.k === 'cmp' && s0.e.o === '='
+    && s0.e.l && s0.e.l.k === 'prop' && s0.e.l.v === plan.v && s0.e.l.p === 'tapestryKey') {
+    const val = evaluate(s0.e.r, {}, params, q);
+    pool = typeof val === 'string' ? (nodes._byKey.get(val) || []) : [];
+  } else if (nodes._byLabel && plan.sets.length) {
+    let best = null;
+    for (const alts of plan.sets) {
+      if (alts.length === 1) {
+        const list = nodes._byLabel.get(alts[0]) || [];
+        if (!best || list.length < best.length) best = list;
+      }
+    }
+    if (best) pool = best;
+  }
+  let rows = pool.filter((n) => hasLabels(n, plan.sets)).map((n) => ({ [plan.v]: n }));
   for (const st of plan.stages) {
     if (st.k === 'where') rows = rows.filter((env) => evaluate(st.e, env, params, q) === true);
     else rows = project(st, rows, params, q);

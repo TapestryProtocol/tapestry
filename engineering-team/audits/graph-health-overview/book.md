@@ -14,7 +14,7 @@
 
 - [x] The Overview shows the summary of "JSON Schemas and Property Trees", and alerts to its problems.
 - [x] The Node Status page is built.
-- [ ] The Overview shows the summary of Node Status.
+- [x] The Overview shows the summary of Node Status.
 
 ## Epics in this book
 - `graph-health-overview`: stories 1 to 3.

@@ -31,6 +31,10 @@
  *   TAPESTRY_CONTAINER=$(bash scripts/scratch-stack.sh up) node test/pass-3-finishes-in-minutes.test.js     # + small graph
  *   TAPESTRY_CONTAINER=tapestry-scratch node test/helpers/seedStagingShape.js      # then staging's shape:
  *   TAPESTRY_CONTAINER=tapestry-scratch PASS3_INSTALL=1 node test/pass-3-finishes-in-minutes.test.js
+ *
+ * Firmware safety note: live runs send write Cypher through POST /api/neo4j/query for
+ * fixture set-up or clean-up, so turn firmware safety off as the owner (PUT /api/firmware-safety)
+ * on the scratch instance before running them.
  */
 
 const fs = require('fs');
