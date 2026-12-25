@@ -105,6 +105,6 @@ One story, not split: the owner approved the arrangement whole, and the arrangem
 apart.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/graph-graphical-view/0001-the-arrangement-and-the-shared-drawing.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
