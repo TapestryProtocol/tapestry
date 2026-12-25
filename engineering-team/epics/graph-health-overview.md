@@ -16,11 +16,11 @@ A problem that shows only on a sub-tab is seen only by someone who opens that su
 
 ## Stories
 
-In the owner's order. Story 3 is not written yet.
+In the owner's order.
 
 1. `stories/graph-health-overview/1-json-schemas-on-the-overview.md`: the JSON Schemas result on the Overview. *(Done)*
-2. `stories/graph-health-overview/2-node-status.md`: Node Status, from the owner's mockup. Every check runs when the page opens, apart from whether a word is ready to be reduced.
-3. Node Status's summary on the Overview, with the overall line.
+2. `stories/graph-health-overview/2-node-status.md`: Node Status, from the owner's mockup. Every check runs when the page opens, apart from whether a word is ready to be reduced. *(Done)*
+3. `stories/graph-health-overview/3-node-status-on-the-overview.md`: Node Status's results on the Overview, with the overall line. *(Draft)*
 
 ## Key facts / guardrails
 
