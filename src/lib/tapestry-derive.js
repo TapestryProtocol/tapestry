@@ -238,9 +238,16 @@ async function deriveAll(label) {
  *   2. an entry exists whose rebuiltFrom does not start with "derive:": one written through POST /api/tapestry-key/:key,
  *      by the old offload, or unstamped, whose content may be held nowhere in the graph.
  * Otherwise it derives the node with fromGraph, so the word and set derivers (the set's since ADR firmware-from-file/0003
- * Decision 3) build from the json tag and tapestryOwnSections, not from the stale entry, and store.put replaces the entry
- * in one step. Nothing is removed first: a derive that throws
- * leaves the old entry in place, and no reader ever finds no entry.
+ * Decision 3) build from the json tag and tapestryOwnSections, not from the stored entry.
+ *
+ * It then writes nothing, neither the entry nor the node's date, and answers refreshed with unchanged: true, when all of
+ * these hold:
+ *   1. the stored entry's rebuiltFrom is this deriver's stamp, derive:<label>;
+ *   2. the node's tapestryJsonUpdatedAt equals the entry's updatedAt;
+ *   3. the entry's data is what was just built, the two build times of sameDerivedJson set aside.
+ * Else store.put replaces the entry in one step and the node gets its date. So a repeat that changes nothing leaves both
+ * as they are, and a repeat after a refresh whose store or date write failed writes both. Nothing is removed first: a
+ * derive that throws leaves the old entry in place, and no reader ever finds no entry.
  *
  * @returns {{ outcome: 'refreshed' | 'kept' | 'none' | 'failed', why: string|null, unchanged?: boolean }} never throws
  */
