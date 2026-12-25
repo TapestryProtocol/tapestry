@@ -58,6 +58,16 @@
   margin: 0;
   padding: 0 var(--space-4) var(--space-3);
 }
+/* "Create its Atoms…", its card and its refusal, in line with the text above it. */
+.explorer .explorer-whole-create {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-3);
+}
+.explorer .explorer-whole-create:empty {
+  display: none;
+}
 
 .explorer .explorer-whole-box {
   position: relative;
