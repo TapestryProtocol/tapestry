@@ -765,7 +765,7 @@ test('LR10: the installed-firmware record reports firmware-membership with safet
     assert(wordSet.removeRefused === rmCode,
       `LR10 seeded word (${mode}): list-elements removeRefused (${show(wordSet.removeRefused)}) must match remove-from-concept (${show(rmCode)})`);
 
-    // 1b. Real seeded graph: list-elements on `graph` with sets matches remove-from-concept (last-concept, on and off, with and without set).
+    // Then `graph` in the same graph: list-elements with sets matches remove-from-concept (last-concept, on and off, with and without set).
     const graphH = seededSt.nodes.find((n) => n.props && n.props.uuid === `39998:${S.TA}:graph` && !n.labels.includes('NostrEventTag'));
     assert(graphH, 'setup: seeded graph holds graph concept');
     const ga = runOn(seededWordFile, [le('glist', { concept: graphH.props.tapestryKey, pov: 'everyone', limit: 200, sets: true })], { mode });
