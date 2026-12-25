@@ -102,12 +102,26 @@ async function main() {
     Object.assign(state, copy);
   }
   stub('src/api/neo4j/eventSync.js', { ...real, executeCypher });
+  const runRead = async (q, p) => C.run(state, q, p || {}).rows;
+  const runWrite = async (q, p) => C.run(state, q, p || {});
   stub('src/lib/neo4j-driver.js', {
-    runCypher: async (q, p) => C.run(state, q, p || {}).rows,
-    writeCypher: async (q, p) => C.run(state, q, p || {}).rows,
+    runCypher: runRead,
+    writeCypher: async (q, p) => runWrite(q, p).rows,
     streamCypher: unexpected('streamCypher'),
     getDriver: unexpected('a Neo4j driver'),
   });
+  const opsGraph = require(path.join(ROOT, 'src/operations/graph'));
+  opsGraph.read = runRead;
+  opsGraph.writeTransaction = async (work) => {
+    const copy = JSON.parse(JSON.stringify({ nodes: state.nodes, rels: state.rels, nextEid: state.nextEid }));
+    const tx = {
+      read: async (q, p) => C.run(copy, q, p || {}).rows,
+      run: async (q, p) => C.run(copy, q, p || {}),
+    };
+    const out = await work(tx);
+    Object.assign(state, copy);
+    return out;
+  };
   stub('src/api/normalize/helpers.js', {
     randomDTag: () => 'deadbeef',
     deriveSlug: (n) => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-'),

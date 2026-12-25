@@ -56,3 +56,13 @@ Because the installed-firmware list records the nodes that firmware installation
 - `lifecycle seed-firmware`, the firmware install route, the `installed-firmware-list` migration, and `lifecycle restore` continue to write the record without passing through the graph element writes.
 - Other firmware nodes continue to follow the owner's firmware safety switch unchanged.
 - `graph describe-node` reports `firmware: true` and `origin: 'firmware'` for the record, and `graph list-misfits` counts and lists it under `firmware` rather than top-level elements.
+
+## Amendment 1 (2026-12-25, Proposed) — whole-graph wipe via `POST /api/neo4j/wipe`
+
+**Status:** Proposed. Merging the pull request that holds this amendment does not accept it; the maintainers accept a decision record in a change of its own.
+
+A whole-graph wipe through `POST /api/neo4j/wipe` also removes the installed-firmware record:
+
+- It is allowed only for the owner's session or a direct-local caller (never an admin), and only while firmware safety is off (409 otherwise).
+- It takes no query and no options, deletes every node and relationship (including the installed-firmware record) in one transaction through `src/operations/graph.js`'s `writeTransaction`, and returns the deleted node count.
+- It calls `installedFirmware.invalidate()` when it finishes, whether it succeeded, failed, or ended `outcome-unknown`.

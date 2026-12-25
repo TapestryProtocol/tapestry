@@ -39,6 +39,20 @@ function useDatabaseStats() {
   return { stats, loading, refresh };
 }
 
+const WIPE_ANSWER_LOST =
+  "The answer to the wipe didn't reach this page, so Neo4j may or may not have been wiped, and the wipe may still be running. The counts below are being read again. If they aren't zero in a few minutes, wiping again is safe.";
+
+/** The wipe route's answer, or null when none this page can read came back: every answer of the route's says `success`. */
+async function askToWipeNeo4j() {
+  try {
+    const res = await fetch('/api/neo4j/wipe', { method: 'POST' });
+    const data = await res.json();
+    return typeof data?.success === 'boolean' ? { ok: res.ok, data } : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function DatabaseSettings() {
   const { user } = useAuth();
   const isOwner = user?.classification === 'owner' || user?.classification === 'admin';
@@ -63,15 +77,21 @@ export default function DatabaseSettings() {
     setWipingNeo4j(true);
     setError(null);
     try {
-      // Delete all nodes and relationships
-      const res = await fetch('/api/neo4j/query', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cypher: 'MATCH (n) DETACH DELETE n' }),
-      });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Failed to wipe Neo4j');
-      flash('Neo4j database wiped successfully.');
+      const answer = await askToWipeNeo4j();
+      if (!answer) {
+        refresh();
+        throw new Error(WIPE_ANSWER_LOST);
+      }
+      const { ok, data } = answer;
+      if (!ok || !data.success) {
+        if (data.code === 'outcome-unknown') refresh();
+        throw new Error(data.error || 'Failed to wipe Neo4j');
+      }
+      flash(
+        typeof data.deleted === 'number'
+          ? `Neo4j database wiped. ${data.deleted} nodes removed.`
+          : 'Neo4j database wiped successfully.',
+      );
       setConfirmNeo4j(false);
       refresh();
     } catch (e) {
@@ -198,7 +218,7 @@ export default function DatabaseSettings() {
           These actions are <strong>irreversible</strong>. All data will be permanently deleted.
         </p>
 
-        {/* Wipe Neo4j — owner-only: write Cypher (DETACH DELETE) 403s for non-owners */}
+        {/* Wipe Neo4j — owner-only: POST /api/neo4j/wipe 403s for non-owners */}
         {isOwner && (
         <div className="settings-group" style={{ padding: '0.75rem 1rem', marginBottom: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

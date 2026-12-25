@@ -1270,7 +1270,7 @@ location = /api/tapestry/lifecycle/upload-backup {
 }
 ```
 
-Copy the site's existing `location /` block twice, keeping its headers (above all `X-Forwarded-For`, which stops the app trusting the request as the local operator). Add the buffering and timeout lines to both, and the two body lines to the upload's alone, so only the upload takes a backup-sized body. The container's own nginx has the same two blocks (`docker/nginx.conf`). There is no deletion or rotation yet: remove an old backup with `docker exec tapestry rm -rf /var/lib/brainstorm/backups/<id>`.
+Copy the site's existing `location /` block twice, keeping its headers (above all `X-Forwarded-For`, which stops the app trusting the request as the local operator). Add the buffering and timeout lines to both, and the two body lines to the upload's alone, so only the upload takes a backup-sized body. The container's own nginx has the same two blocks (`docker/nginx.conf`). The Wipe Neo4j button's route, `/api/neo4j/wipe`, is the same case: through the public name a wipe that takes over 60 s loses its answer though it may still finish, and the Database page then says so and reads the counts again. A third copy of the block for `location /api/neo4j/wipe`, with the timeout lines at 600 s, gives it the wait the container's nginx has. There is no deletion or rotation yet: remove an old backup with `docker exec tapestry rm -rf /var/lib/brainstorm/backups/<id>`.
 
 ## 17. Migrations — lifecycle migrate (graph-operations-foundation #3 / ADR graph-operations-foundation/0003)
 

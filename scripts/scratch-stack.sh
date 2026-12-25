@@ -92,11 +92,19 @@ up() {
   log "installing firmware"
   local out
   out="$(scurl -m 600 -X POST "$BASE/api/firmware/install")"
-  if ! printf '%s' "$out" | grep -q '"success":true'; then
-    log "firmware install failed: $(printf '%s' "$out" | head -c 400)"
-    down
-    exit 1
-  fi
+  case "$out" in
+    '{"success":true'*'"incomplete":{"failed":'*)
+      log "firmware install finished with steps that failed or can't be confirmed: $(printf '%s' "$out" | grep -o '"incomplete":{[^}]*}')"
+      down
+      exit 1
+      ;;
+    '{"success":true'*) ;;
+    *)
+      log "firmware install failed: $(printf '%s' "$out" | head -c 400)"
+      down
+      exit 1
+      ;;
+  esac
   docker exec "$SCRATCH" supervisorctl stop strfry-router >/dev/null 2>&1 || true
   trap - ERR INT TERM
   log "ready — remove it with: $0 down"
