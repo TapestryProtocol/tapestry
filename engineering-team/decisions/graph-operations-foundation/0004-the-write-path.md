@@ -350,5 +350,5 @@ Callers handle `outcome-unknown` without claiming that the write was saved or th
 - `src/operations/catalog/lifecycle/_seed.js` (`rulesCheck`) performs reads only and records the error in `problem`.
 - `src/api/firmware/installRoute.js` answers `outcome-unknown` (HTTP 500) when `seed-firmware` does, in words that say the write may or may not be saved.
 - `src/operations/catalog/lifecycle/_migrations.js` (`installed-firmware-list`) ends its run with `seed-firmware`'s code and sentence, and keeps the run's backup.
-- The CLI prints the server sentence and exits with code 3. The Explorer renders an "Outcome unknown" panel with the server sentence. The MCP server passes that sentence on under `outcome-unknown` and records `unknown` with no `changeId`.
+- The CLI prints the server sentence and exits with code 3. The Explorer renders an "Outcome unknown" panel with the server sentence and no "Try again". Under it the word's concepts and relationships, a set's place, the Properties tab and the sets workspace are read again, and a delete is followed by one more dry run. The MCP server passes that sentence on under `outcome-unknown` and records `unknown` with no `changeId`.
 
