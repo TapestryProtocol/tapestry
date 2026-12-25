@@ -351,6 +351,11 @@ if (twoDMode === 'fw') {
     { uuid: 'zzzz-harmless', type: 'd', value: 'ord-pp' },
     { uuid: '0000-rec', type: 'd', value: 'installed-firmware' },
   ];
+} else if (twoDMode === 'plain') {
+  twoDTags = [
+    { uuid: 'zzzz-other', type: 'd', value: 'other-ord-pp' },
+    { uuid: '0000-ord', type: 'd', value: 'ord-pp' },
+  ];
 } else {
   twoDTags = [
     { uuid: 'zzzz-fw', type: 'd', value: 'word-primary-property' },
@@ -692,7 +697,12 @@ test('RR3: reconcile-primary-property locks firmware concepts and locked primary
   assertRefused409(recFirstOff, 'reconcile two-d rec-first off');
   assert(recFirstOff.res.body.code === 'firmware-record', `reconcile two-d rec-first off expected firmware-record, got ${show(recFirstOff.res.body)}`);
 
-  assertAllowed200(runCase({ route, safetyOn: true, twoDMode: 'ord', body: { concept: 'two-d-pp' } }), 'reconcile two-d ord-first on');
+  // Two d tags with the ordinary one first: the address of each d tag is checked
+  const ordFirstOn = runCase({ route, safetyOn: true, twoDMode: 'ord', body: { concept: 'two-d-pp' } });
+  assertRefused409(ordFirstOn, 'reconcile two-d ord-first on');
+  assert(ordFirstOn.res.body.code === 'firmware-node', `reconcile two-d ord-first on expected firmware-node, got ${show(ordFirstOn.res.body)}`);
+  assertAllowed200(runCase({ route, safetyOn: false, twoDMode: 'ord', body: { concept: 'two-d-pp' } }), 'reconcile two-d ord-first off');
+  assertAllowed200(runCase({ route, safetyOn: true, twoDMode: 'plain', body: { concept: 'two-d-pp' } }), 'reconcile two ordinary d tags on');
 });
 
 test('RR4: migrate-primary-property-ztags pre-checks all matching nodes before the first write', () => {
@@ -731,7 +741,12 @@ test('RR4: migrate-primary-property-ztags pre-checks all matching nodes before t
   assertRefused409(mRecOff, 'migrate foreign-landing-rec off');
   assert(mRecOff.res.body.code === 'firmware-record', `migrate foreign-landing-rec off expected firmware-record, got ${show(mRecOff.res.body)}`);
 
-  assertAllowed200(runCase({ route, safetyOn: true, migrateMode: 'foreign-landing-ord' }), 'migrate foreign-landing-ord on');
+  // Two d tags with the ordinary one first: the address of each d tag is checked
+  const mOrdOn = runCase({ route, safetyOn: true, migrateMode: 'foreign-landing-ord' });
+  assertRefused409(mOrdOn, 'migrate foreign-landing-ord on');
+  assert(mOrdOn.res.body.code === 'firmware-node', `migrate foreign-landing-ord on expected firmware-node, got ${show(mOrdOn.res.body)}`);
+  assertAllowed200(runCase({ route, safetyOn: false, migrateMode: 'foreign-landing-ord' }), 'migrate foreign-landing-ord off');
+  assertAllowed200(runCase({ route, safetyOn: true, migrateMode: 'foreign-landing-plain' }), 'migrate two ordinary d tags on');
 });
 
 test('RR5: all six retired routes answer 410 naming their replacement operation and write nothing, while GET /api/tapestry-key/:key stays open', () => {
