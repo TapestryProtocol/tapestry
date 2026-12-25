@@ -1,6 +1,6 @@
 # Review: Story 134, a rename reaches the concept's elements
 
-**Reviewer:** three Claude agents acting as Reviewers, one a round. None wrote any of the diff. Each was given the diff and the documents, not the builder's conclusions.
+**Reviewer:** four Claude agents acting as Reviewers, one a round. None wrote any of the diff. Each was given the diff and the documents, not the builder's conclusions.
 **Date:** 2026-12-25
 **Diff:** the eight commits of `fix/rename-reaches-elements` titled "Story 134". The branch was put on staging's tip again after each round, so a commit named below by its hash is the one the round or the run read, not the one in the branch's history now.
 **Written down by:** the builder, from the reviewers' reports, with what was done about each finding.
@@ -46,7 +46,7 @@ After the branch was put on staging's tip `0fd5d0b8f`, which had taken eight mor
 | 2 | Should fix | An address that ends in eight digits, such as a date, was taken for another concept's, so its element never followed | Only the hash of a concept the graph holds counts (RE32) |
 | 3 | Nit | A date that failed to be written on the node isn't written again by a repeat | Left, and written down: Amendment 1, item 8. The stored JSON itself is right |
 
-The merge with the refresh was found sound: the shared judge is passed on, and skipping can't leave an element behind. Nobody but the builder has read the two fixes of this round.
+The merge with the refresh was found sound: the shared judge is passed on, and skipping can't leave an element behind. A fourth reader then read those two fixes and what staging had merged meanwhile, and found the code sound. One case had no test: where the address alone says that an element was made in another concept. RE33 covers it, and fails when that answer is taken out.
 
 After the fixes, on `e42262dc6`: the new suite (33 passed) and the 47 other suites that name `update-concept` or the refresh, or cover the writes beside them, all passed. The times have not been measured again: the fixes add one read of the concept headers' addresses to a rename.
 
@@ -81,4 +81,4 @@ The first call of a process is slower, which is the first row. Three earlier rou
 
 ## Where it stands
 
-No blocking finding is left after the three rounds' fixes. The owner approved what differs from the draft (ADR 0134 Amendment 1) on 2026-12-25, "Open the pull request". The story stays In Progress until the merge. Firmware reinstall: not needed.
+No blocking finding is left after the four rounds. The owner approved what differs from the draft (ADR 0134 Amendment 1) on 2026-12-25, "Open the pull request". The story stays In Progress until the merge. Firmware reinstall: not needed.

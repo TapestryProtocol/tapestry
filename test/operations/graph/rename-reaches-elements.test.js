@@ -42,6 +42,7 @@
  *   RE30 [AC1] a header with no key: its elements follow a second rename too
  *   RE31 [AC2] the installed-firmware record stays when firmware's concept graph is renamed with firmware safety off
  *   RE32 [AC1] an address given by hand that ends in a date: its element follows
+ *   RE33 [AC2] a header with no key: an element whose address alone says it was made in another concept stays
  */
 
 const path = require('path');
@@ -494,6 +495,24 @@ test("RE31 [AC2]: the installed-firmware record stays when firmware's concept gr
 test('RE32 [AC1]: an address given by hand that ends in a date: its element follows', async () => {
   const { now, el } = await renamed('rename-elements-dated-', (s, e) => { nodeOf(s, e.spoon).props.uuid = `39999:${nodeOf(s, e.spoon).props.pubkey}:spoon-20261225`; });
   assert(said(now, el.spoon)[0] === 'gizmo: spoon', `RE32 (${ADR} Amendment 1): the date is no concept's hash; got ${show(said(now, el.spoon))}`);
+});
+
+test('RE33 [AC2]: a header with no key: an element whose address alone says it was made in another concept stays', async () => {
+  const b = await before();
+  const c = b.gadget.conceptHeader;
+  // mallet, made in tool, reads as gadget's own in all but its address, and gadget has no key to tell its word types by.
+  const w = W.start({
+    from: b.where,
+    label: 'rename-elements-address-',
+    edit: (s) => {
+      editJson(s, c, (j) => { delete j.conceptHeader.oKeys; });
+      editJson(s, b.el.mallet, (j) => { Object.assign(j.word, { name: 'gadget: mallet', title: 'Gadget: mallet', slug: 'gadget--mallet' }); });
+    },
+  });
+  const r = W.run(w, [post('n', 'update-concept', { concept: c, name: 'gizmo' })]);
+  r.data('n');
+  assert(said(r.state(), b.el.spoon)[0] === 'gizmo: spoon', 'RE33: the path under test ran');
+  assert(show(said(r.state(), b.el.mallet)) === show(['gadget: mallet', 'Gadget: mallet']), `RE33 (${ADR} Amendment 1): got ${show(said(r.state(), b.el.mallet))}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
