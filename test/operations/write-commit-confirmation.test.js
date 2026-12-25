@@ -676,13 +676,15 @@ test('bolt-standin: empty SUCCESS just before COMMIT is processed never resolves
 
 test('bolt-standin: empty SUCCESS during an earlier statement never resolves as saved', async () => {
   await withStandIn({
-    planTransaction: () => ({ mode: 'empty-during-statement', failAtStatement: 1 }),
+    // From the 40th attempt on, the database confirms, so an endless loop would end here as saved.
+    planTransaction: (i) => (i < 40 ? { mode: 'empty-during-statement', failAtStatement: 1 } : 'confirm'),
     onRun: () => ({
       fields: ['id'],
       rows: [['change-unconfirmed-stmt']],
       counters: { nodesCreated: 1 },
     }),
   }, async ({ standIn, graph }) => {
+    graph._retryConfig = { maxRetryTimeMs: 60, initialRetryDelayMs: 20, multiplier: 1, jitterFactor: 0 };
     let resolved = false;
     let caught = null;
     try {
