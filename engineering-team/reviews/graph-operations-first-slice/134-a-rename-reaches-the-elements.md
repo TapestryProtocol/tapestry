@@ -81,4 +81,4 @@ The first call of a process is slower, which is the first row. Three earlier rou
 
 ## Where it stands
 
-No blocking finding is left after the three rounds' fixes. The story stays In Progress until the owner has seen what differs from the approved draft (ADR 0134 Amendment 1). Firmware reinstall: not needed.
+No blocking finding is left after the three rounds' fixes. The owner approved what differs from the draft (ADR 0134 Amendment 1) on 2026-12-25, "Open the pull request". The story stays In Progress until the merge. Firmware reinstall: not needed.

@@ -1,6 +1,6 @@
 # Story 134: a rename reaches the concept's elements
 
-**Status:** In Progress. Story, design and tests approved by the owner 2026-12-24, "Build as drafted".
+**Status:** In Progress. Story, design and tests approved by the owner 2026-12-24, "Build as drafted". What the build and its reviews changed (ADR 0134 Amendment 1) approved by the owner 2026-12-25, "Open the pull request".
 **Created:** 2026-12-24
 **Type:** Bug
 **Loom:** no item found, and no earlier decision.
