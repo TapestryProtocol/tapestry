@@ -23,6 +23,15 @@
  *            message saying re-running install is safe (no "nothing changed",
  *            no "graph history"), does not record it in errors, and does not
  *            report the step as done.
+ *   IW-TX-7  When the label on a community superset is refused or unconfirmed, the
+ *            answer also names the link that was left out, and a second install makes
+ *            the label and the link and answers clean.
+ *   IW-TX-8  A failed step's error is one fixed sentence; the database's code is in the
+ *            log and not in the answer.
+ *   IW-TX-9  An install with a failed or unconfirmed step answers `incomplete` with both
+ *            counts, and its closing log says so; a clean one has no such field.
+ *   IW-TX-10 The direct command exits 1 and says so when a step failed or can't be
+ *            confirmed.
  */
 
 const fs = require('fs');
@@ -39,12 +48,15 @@ function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion failed
 
 const TA_PRIV = '33'.repeat(32);
 const CURATOR_PUB = 'bb'.repeat(32);
+const FAILED_MESSAGE = 'This step failed, so its change was not saved. The server log says why. Running the firmware install again is safe.';
+const SKIPPED_LINK_MESSAGE = 'This link was not written, because the label it needs on the community superset was not confirmed. Running the firmware install again is safe.';
 
 const WRITE_SITES = [
   {
     id: 'remove-self-loop-references',
     bucket: 'communityReferences',
     step: 'remove-self-loop-references',
+    slug: /^parent-concept$/,
     match: 'MATCH \\(h:NostrEvent\\|TapestryNode \\{uuid: \\$header\\}\\)-\\[r:REFERENCES\\]->\\(h\\) DELETE r',
     notDoneText: 'its loops to itself removed',
   },
@@ -52,6 +64,7 @@ const WRITE_SITES = [
     id: 'remove-self-loop-superset',
     bucket: 'communityReferences',
     step: 'remove-self-loop-superset',
+    slug: /^parent-concept$/,
     match: 'MATCH \\(s:NostrEvent\\|TapestryNode \\{uuid: \\$superset\\}\\)-\\[r:IS_A_SUPERSET_OF\\]->\\(s\\) DELETE r',
     notDoneText: 'its loops to itself removed',
   },
@@ -59,6 +72,7 @@ const WRITE_SITES = [
     id: '1c-half-existing-set',
     bucket: 'pass1',
     step: '1c½-existing-set',
+    slug: /^existing-set:child-concept$/,
     match: 'MERGE \\(a\\)-\\[:IS_A_SUPERSET_OF\\]->\\(b\\)',
     ctxIncludes: 'parent-concept-superset',
     notDoneText: 'Wired IS_A_SUPERSET_OF',
@@ -67,6 +81,7 @@ const WRITE_SITES = [
     id: '1c-three-quarters-manifest',
     bucket: 'pass1',
     step: '1c¾-manifest-relationships',
+    slug: /^parent-concept:HAS_ELEMENT:child-set->child-elem$/,
     match: 'MERGE \\(a\\)-\\[:HAS_ELEMENT\\]->\\(b\\)',
     notDoneRe: /✅ Wired$/m,
   },
@@ -74,14 +89,17 @@ const WRITE_SITES = [
     id: '1d-core-has-element',
     bucket: 'pass1',
     step: '1d-core-has-element',
+    slug: /^parent concept:39999:[0-9a-f]{64}:child-elem$/,
     match: 'MERGE \\(sup\\)-\\[:HAS_ELEMENT\\]->\\(elem\\)',
     notDoneText: 'Total HAS_ELEMENT edges added: 1',
     mustContainDoneText: 'Total HAS_ELEMENT edges added: 0',
+    mustContainStepText: 'parent concept: 0 elements wired',
   },
   {
     id: '1d-half-concept-header-has-element',
     bucket: 'pass1',
     step: '1d½-concept-header-has-element',
+    slug: /^concept-header:39998:[0-9a-f]{64}:[a-z-]+$/,
     match: 'MERGE \\(sup\\)-\\[:HAS_ELEMENT\\]->\\(ch\\)',
     notDoneText: 'concept header: 4 elements wired',
     mustContainDoneText: 'concept header: 3 elements wired',
@@ -90,6 +108,7 @@ const WRITE_SITES = [
     id: '1d-three-quarters-enumerates',
     bucket: 'pass1',
     step: '1d¾-enumerates',
+    slug: /^child concept->parent concept$/,
     match: 'MERGE \\(sup\\)-\\[r:ENUMERATES\\]->\\(js\\)',
     notDoneText: 'Total ENUMERATES edges added: 1',
     mustContainDoneText: 'Total ENUMERATES edges added: 0',
@@ -98,6 +117,7 @@ const WRITE_SITES = [
     id: '1e-prune-has-element',
     bucket: 'pass1',
     step: '1e-prune-has-element',
+    slug: /^parent-concept:39999:[0-9a-f]{64}:child-elem$/,
     match: 'DELETE r',
     ctxIncludes: '$elemUuid',
     notDoneText: 'pruned 1 HAS_ELEMENT',
@@ -106,6 +126,7 @@ const WRITE_SITES = [
     id: '1e-prune-superset-of',
     bucket: 'pass1',
     step: '1e-prune-superset-of',
+    slug: /^parent-concept:39999:[0-9a-f]{64}:mid-set$/,
     match: 'DELETE r',
     ctxIncludes: '$setUuid',
     notDoneText: '1 IS_A_SUPERSET_OF from Superset',
@@ -114,6 +135,7 @@ const WRITE_SITES = [
     id: 'community-superset-label',
     bucket: 'communityReferences',
     step: 'community-superset-label',
+    slug: /^ext-concept$/,
     match: 'SET n:Superset',
     notDoneText: 'labelled :Superset',
     expectSupersetEdgeSkipped: true,
@@ -122,6 +144,7 @@ const WRITE_SITES = [
     id: 'community-references-edge',
     bucket: 'communityReferences',
     step: 'community-references-edge',
+    slug: /^ext-concept$/,
     match: 'MERGE \\(a\\)-\\[r:REFERENCES\\]->\\(b\\)',
     notDoneText: 'REFERENCES {source:firmware-community}',
   },
@@ -129,6 +152,7 @@ const WRITE_SITES = [
     id: 'community-superset-edge',
     bucket: 'communityReferences',
     step: 'community-superset-edge',
+    slug: /^ext-concept$/,
     match: 'MERGE \\(a\\)-\\[:IS_A_SUPERSET_OF\\]->\\(b\\)',
     ctxIncludes: 'ext-concept-superset',
     notDoneText: 'ext-concept: IS_A_SUPERSET_OF',
@@ -461,6 +485,7 @@ async function main() {
       }
     }
     if (endpoint === '/api/normalize/create-concept') {
+      if (spec.refuseConcept === body.dTag) return { status: 409, body: { success: false, error: 'refused' } };
       return { status: 200, body: { success: true, concept: { uuid: '39998:' + taPub + ':' + body.dTag } } };
     }
     if (endpoint === '/api/normalize/create-element') {
@@ -501,7 +526,9 @@ async function main() {
   const installMod = require(path.join(ROOT, 'src/firmware/install'));
   let answer = null;
   let threw = null;
+  const earlier = [];
   try {
+    for (let i = 1; i < (spec.installs || 1); i++) earlier.push(await installMod.install({ pass1: true, pass2: false }));
     if (spec.mode === 'route') {
       const res = {
         statusCode: 200, body: null,
@@ -518,9 +545,19 @@ async function main() {
     threw = String((err && err.stack) || err);
   }
 
+  const at = (uuid) => state.nodes.find((n) => n.props.uuid === uuid);
+  const local = at('39999:' + taPub + ':ext-concept-superset');
+  const community = at('39999:' + spec.curatorPub + ':ext-concept-superset');
+  const communitySuperset = {
+    labelled: !!community && community.labels.includes('Superset'),
+    links: state.rels.filter((l) => community && l.type === 'IS_A_SUPERSET_OF' && l.from === local.eid && l.to === community.eid).length,
+  };
+
   fs.rmSync(tmpDir, { recursive: true, force: true });
   process.stdout.write('@@RESULT@@' + JSON.stringify({
     answer,
+    earlier,
+    communitySuperset,
     threw,
     injectedCount,
     queryRouteCount: queryRouteCalls.length,
@@ -568,10 +605,11 @@ function runScenario(spec) {
   assert(r.status === 0 && idx >= 0, `child failed (status=${r.status}): ${(r.stderr || '').slice(-500)} ${(r.stdout || '').slice(-300)}`);
   const out = JSON.parse(r.stdout.slice(idx + 10));
   assert(!out.fatal, `child fatal: ${out.fatal}`);
+  out.stderr = String(r.stderr || '');
   return out;
 }
 
-function runCliWithPreload({ safetyOn }) {
+function runCliWithPreload({ safetyOn, fault = '' }) {
   const { firmwareDir, taPub } = ensureFixture();
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fw-tx-cli-'));
   const settingsPath = path.join(tmpDir, 'settings.json');
@@ -619,6 +657,8 @@ graph.writeTransaction = async (fn) => {
     read: async () => [],
     run: async (cypher) => {
       if (WRITE_RE.test(String(cypher))) report.txWrites++;
+      if (process.env.TEST_FAULT === 'refuse') throw Object.assign(new Error('refused'), { code: 'Neo.ClientError.Statement.ConstraintViolation' });
+      if (process.env.TEST_FAULT === 'unknown') throw graph.commitOutcomeUnknown();
       return { rows: [], counters: {} };
     },
   };
@@ -651,6 +691,7 @@ globalThis.fetch = async (url, init = {}) => {
       ...process.env,
       TEST_REPO_ROOT: ROOT,
       TEST_REPORT_FILE: reportFile,
+      TEST_FAULT: fault,
       TAPESTRY_SETTINGS_PATH: settingsPath,
       TAPESTRY_FIRMWARE_DIR: firmwareDir,
       TAPESTRY_API_BASE: 'http://control-panel.invalid',
@@ -720,6 +761,8 @@ test('IW-TX-5: database refusal on each of the 12 write sites names the step in 
     const bucket = out.answer && out.answer[site.bucket];
     assert(bucket && Array.isArray(bucket.errors) && bucket.errors.some((e) => e.step === site.step),
       `[${site.id}] expected ${site.bucket}.errors to name step "${site.step}"; got ${JSON.stringify(bucket && bucket.errors)}`);
+    const refused = bucket.errors.find((e) => e.step === site.step);
+    assert(site.slug.test(refused.slug), `[${site.id}] expected the entry to say what it was writing (${site.slug}); got ${JSON.stringify(refused.slug)}`);
     assert(!(bucket && Array.isArray(bucket.unconfirmed) && bucket.unconfirmed.some((e) => e.step === site.step)),
       `[${site.id}] refusal must not appear in ${site.bucket}.unconfirmed`);
     const logText = out.logs.join('\n');
@@ -731,6 +774,9 @@ test('IW-TX-5: database refusal on each of the 12 write sites names the step in 
     }
     if (site.mustContainDoneText) {
       assert(logText.includes(site.mustContainDoneText), `[${site.id}] expected "${site.mustContainDoneText}" in logs`);
+    }
+    if (site.mustContainStepText) {
+      assert(logText.includes(site.mustContainStepText), `[${site.id}] expected "${site.mustContainStepText}" in logs`);
     }
     if (site.expectSupersetEdgeSkipped) {
       assert(!logText.includes('ext-concept: IS_A_SUPERSET_OF'), `[${site.id}] failed :Superset label must leave supersetTo null`);
@@ -749,6 +795,7 @@ test('IW-TX-6: outcome-unknown on each of the 12 write sites records code outcom
     const bucket = out.answer && out.answer[site.bucket];
     const entry = bucket && Array.isArray(bucket.unconfirmed) && bucket.unconfirmed.find((e) => e.step === site.step);
     assert(entry, `[${site.id}] expected ${site.bucket}.unconfirmed to name step "${site.step}"; got ${JSON.stringify(bucket && bucket.unconfirmed)}`);
+    assert(site.slug.test(entry.slug), `[${site.id}] expected the entry to say what it was writing (${site.slug}); got ${JSON.stringify(entry.slug)}`);
     assert(entry.code === 'outcome-unknown', `[${site.id}] expected code outcome-unknown; got ${entry.code}`);
     assert(!/nothing changed/i.test(entry.error), `[${site.id}] outcome-unknown must not say "nothing changed": ${entry.error}`);
     assert(!/graph history/i.test(entry.error), `[${site.id}] outcome-unknown must not point to "graph history": ${entry.error}`);
@@ -765,9 +812,80 @@ test('IW-TX-6: outcome-unknown on each of the 12 write sites records code outcom
     if (site.mustContainDoneText) {
       assert(logText.includes(site.mustContainDoneText), `[${site.id}] expected "${site.mustContainDoneText}" in logs`);
     }
+    if (site.mustContainStepText) {
+      assert(logText.includes(site.mustContainStepText), `[${site.id}] expected "${site.mustContainStepText}" in logs`);
+    }
     if (site.expectSupersetEdgeSkipped) {
       assert(!logText.includes('ext-concept: IS_A_SUPERSET_OF'), `[${site.id}] outcome-unknown :Superset label must leave supersetTo null`);
     }
+  }
+});
+
+test('IW-TX-7: a community superset whose label is refused or unconfirmed has its link named as left out, and the next install makes both', () => {
+  const site = WRITE_SITES.find((s) => s.id === 'community-superset-label');
+  for (const mode of ['refuse', 'unknown']) {
+    const fault = { match: site.match, mode, once: true };
+    const first = runScenario({ mode: 'direct', fault });
+    const links = ((first.answer.communityReferences || {}).errors || []).filter((e) => e.step === 'community-superset-edge');
+    assert(JSON.stringify(links) === JSON.stringify([{ step: 'community-superset-edge', slug: 'ext-concept', error: SKIPPED_LINK_MESSAGE }]),
+      `[${mode}] the answer names the link left out, once; got ${JSON.stringify(first.answer.communityReferences)}`);
+    assert(first.communitySuperset.links === 0, `[${mode}] no link to a superset whose label isn't confirmed; got ${JSON.stringify(first.communitySuperset)}`);
+
+    const second = runScenario({ mode: 'direct', fault, installs: 2 });
+    assert(!second.threw && second.earlier.length === 1 && second.earlier[0].communityReferences, `[${mode}] the first of the two installs is the one with the fault; got ${JSON.stringify(second.earlier)}`);
+    assert(!second.answer.communityReferences && !second.answer.incomplete, `[${mode}] the second install answers clean; got ${JSON.stringify(second.answer)}`);
+    assert(second.communitySuperset.labelled && second.communitySuperset.links === 1,
+      `[${mode}] the second install makes the label and one link; got ${JSON.stringify(second.communitySuperset)}`);
+  }
+});
+
+test('IW-TX-8: a failed step answers one fixed sentence; the database\'s code is in the log only', () => {
+  for (const site of WRITE_SITES) {
+    const out = runScenario({ mode: 'route', fault: { match: site.match, ctxIncludes: site.ctxIncludes, mode: 'refuse', once: true } });
+    const entry = ((out.answer[site.bucket] || {}).errors || []).find((e) => e.step === site.step);
+    assert(entry && entry.error === FAILED_MESSAGE, `[${site.id}] expected the fixed sentence; got ${JSON.stringify(entry)}`);
+    assert(!/Neo\.|ConstraintViolation/.test(JSON.stringify(out.answer)), `[${site.id}] no database words in the answer; got ${JSON.stringify(out.answer)}`);
+    assert(/firmware install write.*ConstraintViolation/.test(out.stderr), `[${site.id}] the log says why; got ${out.stderr.slice(-300)}`);
+  }
+});
+
+test('IW-TX-9: an install with a failed or unconfirmed step answers `incomplete` with both counts and logs it at the end; a clean one does neither', () => {
+  const clean = runScenario({ mode: 'route' });
+  assert(!('incomplete' in clean.answer), `a clean install has no incomplete field; got ${JSON.stringify(clean.answer.incomplete)}`);
+  const cleanLog = clean.logs.join('\n');
+  assert(/FIRMWARE INSTALL COMPLETE/.test(cleanLog) && !/NOT COMPLETE/.test(cleanLog), 'a clean install logs COMPLETE');
+
+  const cases = [
+    ['1d-core-has-element', 'refuse', { failed: 1, unconfirmed: 0 }, /Pass 1: 4 concepts, 1 errors$/m],
+    ['1d-core-has-element', 'unknown', { failed: 0, unconfirmed: 1 }, /Pass 1: 4 concepts, 0 errors, 1 unconfirmed/],
+    ['community-references-edge', 'refuse', { failed: 1, unconfirmed: 0 }, /Community references: 1 errors, 0 unconfirmed/],
+    ['community-references-edge', 'unknown', { failed: 0, unconfirmed: 1 }, /Community references: 0 errors, 1 unconfirmed/],
+    ['community-superset-label', 'unknown', { failed: 1, unconfirmed: 1 }, /Community references: 1 errors, 1 unconfirmed/],
+  ];
+  for (const [id, mode, incomplete, line] of cases) {
+    const site = WRITE_SITES.find((s) => s.id === id);
+    const out = runScenario({ mode: 'route', fault: { match: site.match, ctxIncludes: site.ctxIncludes, mode, once: true } });
+    assert(JSON.stringify(out.answer.incomplete) === JSON.stringify(incomplete), `[${id} ${mode}] expected incomplete ${JSON.stringify(incomplete)}; got ${JSON.stringify(out.answer.incomplete)}`);
+    const log = out.logs.join('\n');
+    const end = log.slice(log.lastIndexOf('╔'));
+    assert(/FIRMWARE INSTALL NOT COMPLETE/.test(end) && !/INSTALL COMPLETE/.test(end), `[${id} ${mode}] the closing banner says it isn't complete; got ${end}`);
+    assert(line.test(end) && /install again is safe/i.test(end), `[${id} ${mode}] the closing lines count it (${line}) and say what to do; got ${end}`);
+  }
+});
+
+test('IW-TX-9b: a concept create-concept refused counts as a failed step', () => {
+  const out = runScenario({ mode: 'route', refuseConcept: 'child-concept' });
+  const r = out.answer.pass1.results['child-concept'];
+  assert(r && r.error === 'refused', `the refusal is in pass 1's results, as before; got ${JSON.stringify(r)}`);
+  assert(out.answer.incomplete && out.answer.incomplete.failed === 1 + out.answer.pass1.errors.length, `it is counted; got ${JSON.stringify(out.answer.incomplete)}`);
+});
+
+test('IW-TX-10: the direct command exits 1 and says so when a step failed or can\'t be confirmed', () => {
+  for (const [fault, words] of [['refuse', /[1-9]\d* failed, 0 not confirmed/], ['unknown', /\d+ failed, [1-9]\d* not confirmed/]]) {
+    const r = runCliWithPreload({ safetyOn: false, fault });
+    assert(r.report.txWrites > 0, `[${fault}] the fault was reached`);
+    assert(r.status === 1, `[${fault}] expected exit 1; got ${r.status}`);
+    assert(words.test(r.stderr) && /install again is safe/i.test(r.stderr), `[${fault}] stderr says how many and what to do; got ${r.stderr}`);
   }
 });
 

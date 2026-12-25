@@ -107,8 +107,17 @@ echo "[drill]     scratch database answering"
 
 echo "[drill] 3/7 scratch bring-up: firmware install + quiet the router"
 FIRMWARE_OUT="$(scurl -m 600 -X POST "$BASE/api/firmware/install")"
-echo "$FIRMWARE_OUT" | grep -q '"success":true' \
-  || { echo "[drill] firmware install failed on the scratch instance: $(printf '%s' "$FIRMWARE_OUT" | head -c 400)"; exit 1; }
+case "$FIRMWARE_OUT" in
+  '{"success":true'*'"incomplete":{"failed":'*)
+    echo "[drill] the firmware install on the scratch instance finished with steps that failed or can't be confirmed: $(printf '%s' "$FIRMWARE_OUT" | grep -o '"incomplete":{[^}]*}')"
+    exit 1
+    ;;
+  '{"success":true'*) ;;
+  *)
+    echo "[drill] firmware install failed on the scratch instance: $(printf '%s' "$FIRMWARE_OUT" | head -c 400)"
+    exit 1
+    ;;
+esac
 docker exec "$SCRATCH" supervisorctl stop strfry-router >/dev/null 2>&1 || true
 
 echo "[drill] 4/7 restoring the export into the scratch instance"

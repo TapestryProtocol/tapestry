@@ -30,6 +30,7 @@ const path = require('path');
 const { AsyncLocalStorage } = require('async_hooks');
 const firmware = require('../api/normalize/firmware');
 const firmwareLock = require('../lib/routeFirmwareLock');
+const { logFailure } = require('../lib/answer-failure');
 // Materialize a fetched foreign event into Neo4j as a node (the real
 // strfry→Neo4j import primitive; Pass-3 derive does NOT do this — see
 // ADR 0005 Rev 2). Precedent: src/api/io.js single-event import. Each import
@@ -112,11 +113,21 @@ async function runCypherApi(cypher, params = {}) {
 const INSTALL_OUTCOME_UNKNOWN_MESSAGE =
   'The database commit could not be confirmed, so this write may or may not have been saved. Running the firmware install again is safe.';
 
+const INSTALL_WRITE_FAILED_MESSAGE =
+  'This step failed, so its change was not saved. The server log says why. Running the firmware install again is safe.';
+
+const SUPERSET_LINK_LEFT_OUT_MESSAGE =
+  'This link was not written, because the label it needs on the community superset was not confirmed. Running the firmware install again is safe.';
+
 async function writeCypherTx(cypher, params = {}) {
   const graph = require('../operations/graph');
   return graph.writeTransaction(async (tx) => tx.run(cypher, params));
 }
 
+/**
+ * Record a graph write that threw, by its step's name and what it was writing: in `unconfirmed` when its commit can't be
+ * confirmed, in `errors` otherwise. The answer holds a fixed sentence; the reason goes to the log (src/lib/answer-failure.js).
+ */
 function recordWriteOutcome(errors, unconfirmed, step, slug, err) {
   const graph = require('../operations/graph');
   if (graph.isCommitOutcomeUnknown(err)) {
@@ -129,9 +140,23 @@ function recordWriteOutcome(errors, unconfirmed, step, slug, err) {
     });
     return 'unknown';
   }
-  console.log(`       ❌ ${step} (${slug}): ${err.message}`);
-  errors.push({ step, slug, error: err.message });
+  console.log(`       ❌ ${step} (${slug}): ${INSTALL_WRITE_FAILED_MESSAGE}`);
+  logFailure('firmware install write', err);
+  errors.push({ step, slug, error: INSTALL_WRITE_FAILED_MESSAGE });
   return 'failed';
+}
+
+/**
+ * How many steps of an install failed and how many can't be confirmed, or null when it has neither. The answer carries it
+ * as `incomplete`, which is what a caller reads to tell a whole install from one to run again. A concept create-concept
+ * refused counts as failed: its error is in pass 1's results.
+ */
+function countIncomplete(pass1, pass2, community) {
+  const refusedConcepts = Object.values((pass1 && pass1.results) || {}).filter((r) => r && r.error);
+  const count = (lists) => lists.reduce((n, list) => n + ((list && list.length) || 0), 0);
+  const failed = count([refusedConcepts, pass1 && pass1.errors, pass2 && pass2.errors, community.errors]);
+  const unconfirmed = count([pass1 && pass1.unconfirmed, community.unconfirmed]);
+  return failed || unconfirmed ? { failed, unconfirmed } : null;
 }
 
 /**
@@ -1316,6 +1341,10 @@ async function pass_communityReferences(opts = {}) {
             labelled = true;
           } catch (labelErr) {
             recordWriteOutcome(crErrors, crUnconfirmed, 'community-superset-label', slug, labelErr);
+            // IS_A_SUPERSET_OF runs between two :Superset nodes, so without the label the link is left out, and named.
+            // The next install sets the label and writes the link.
+            console.log(`       ⏭️  community-superset-edge (${slug}): ${SUPERSET_LINK_LEFT_OUT_MESSAGE}`);
+            crErrors.push({ step: 'community-superset-edge', slug, error: SUPERSET_LINK_LEFT_OUT_MESSAGE });
           }
           if (labelled) {
             supersetTo = supersetUuid;
@@ -1519,18 +1548,28 @@ async function runInstall(opts = {}) {
     }
   }
 
+  const incomplete = countIncomplete(p1Result, p2Result, { errors: postErrors, unconfirmed: postUnconfirmed });
+
   console.log('\n╔══════════════════════════════════════════════════════════╗');
-  console.log('║              FIRMWARE INSTALL COMPLETE ✨               ║');
+  console.log(incomplete
+    ? '║              FIRMWARE INSTALL NOT COMPLETE               ║'
+    : '║              FIRMWARE INSTALL COMPLETE ✨               ║');
   console.log('╚══════════════════════════════════════════════════════════╝\n');
 
   if (p1Result) {
-    console.log(`  Pass 1: ${Object.keys(p1Result.results).length} concepts, ${p1Result.errors.length} errors`);
+    console.log(`  Pass 1: ${Object.keys(p1Result.results).length} concepts, ${p1Result.errors.length} errors${p1Result.unconfirmed ? `, ${p1Result.unconfirmed.length} unconfirmed` : ''}`);
   }
   if (p2Result) {
     console.log(`  Pass 2: ${p2Result.updated.length} enriched, ${p2Result.skipped.length} skipped, ${p2Result.errors.length} errors`);
   }
   if (p3Result) {
     console.log(`  Pass 3: ${p3Result.derived} derived, ${p3Result.enumerationsApplied} enumerations, ${p3Result.implicitWired} implicit elements`);
+  }
+  if (postErrors.length || postUnconfirmed.length) {
+    console.log(`  Community references: ${postErrors.length} errors, ${postUnconfirmed.length} unconfirmed`);
+  }
+  if (incomplete) {
+    console.log(`  ${incomplete.failed} failed, ${incomplete.unconfirmed} not confirmed: each step is named above. Running the firmware install again is safe.`);
   }
 
   console.log('');
@@ -1542,6 +1581,7 @@ async function runInstall(opts = {}) {
       ...(postUnconfirmed.length ? { unconfirmed: postUnconfirmed } : {}),
     };
   }
+  if (incomplete) out.incomplete = incomplete;
   return out;
 }
 
@@ -1667,7 +1707,12 @@ if (require.main === module) {
     pass2: pass1Only ? false : true,
   };
 
-  install(opts).then(() => process.exit(0)).catch(err => {
+  install(opts).then(({ incomplete }) => {
+    if (incomplete) {
+      console.error(`The firmware install is not complete: ${incomplete.failed} failed, ${incomplete.unconfirmed} not confirmed. Running the firmware install again is safe.`);
+    }
+    process.exit(incomplete ? 1 : 0);
+  }).catch(err => {
     console.error(err);
     process.exit(1);
   });
