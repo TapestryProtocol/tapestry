@@ -799,7 +799,7 @@ const suites = [
   // via test/helpers/jsxRender.js. The read graph check-json-schemas has its own suite under test/operations/graph/.
   { file: 'graph-health-audit-lib.test.js' },
   { file: 'graph-health-audit.test.js' },
-  // graph-health-overview #1 (ADR graph-health-overview/0001): the whole graph's "Overview". Its words, the graph's mark
+  // graph-health-overview #1 and #3 (ADRs graph-health-overview/0001 and 0003): the whole graph's "Overview". Its words, the graph's mark
   // and its pure module explorerGraphHealth.js, and HealthAuditOverview rendered in Node via test/helpers/jsxRender.js.
   { file: 'graph-health-overview-lib.test.js' },
   { file: 'graph-health-overview.test.js' },
@@ -888,6 +888,9 @@ const suites = [
   // through test/helpers/accessHarness.js, the general settings routes that never write it, and the docs. The locks,
   // reads, load-bearing few and delete notes are test/operations/graph/firmware-safety-locks.test.js. Stack-free.
   { file: 'firmware-safety-switch.test.js' },
+  // Firmware safety locks and installed-firmware record lock on write routes outside the operations list
+  // (ADR firmware-safety-switch/0005). Stack-free.
+  { file: 'api-routes-firmware-locks.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

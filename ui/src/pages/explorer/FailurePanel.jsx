@@ -12,15 +12,16 @@ import Parts from './Parts';
  * already shows: one sentence and "Try again" on one line. The title is a string, or a list of parts ({ text, bold }) for
  * a sentence that holds a name in bold (ADR tapestry-explorer-read/0003 Implementation notes). Supports optional `timeout`
  * (X34) and sanitized diagnostic `detail` toggle (SHOW_DETAILS / AN10).
+ * With `quiet` it is no alert: for a panel that says what another on the page already does (ADR graph-health-overview/0003).
  */
-export default function FailurePanel({ title, onTryAgain, pageTitle = false, strip = false, timeout = false, detail = null }) {
+export default function FailurePanel({ title, onTryAgain, pageTitle = false, strip = false, timeout = false, detail = null, quiet = false }) {
   const [open, setOpen] = useState(false);
   const Title = pageTitle ? 'h1' : 'p';
   const heading = timeout ? WORDS.X34 : title;
   const hasDetail = !strip && typeof detail === 'string' && detail !== '';
 
   return (
-    <div role="alert" className={strip ? 'explorer-failure explorer-strip' : 'explorer-failure'}>
+    <div role={quiet ? undefined : 'alert'} className={strip ? 'explorer-failure explorer-strip' : 'explorer-failure'}>
       <Title className={strip ? 'body-small' : 'explorer-failure-title body'}>
         {Array.isArray(heading) ? <Parts of={heading} /> : heading}
       </Title>
