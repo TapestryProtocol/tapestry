@@ -122,6 +122,10 @@ const graph = {
     };
 
     for (;;) {
+      // A new session for every attempt, with no bookmark given to it: confirmCommit takes a commit for saved when it
+      // brings the session a bookmark it didn't hold. Neo4j answers a commit that wrote nothing with the last
+      // transaction's bookmark, so in a session that already held it a write with nothing to change would be answered
+      // outcome-unknown.
       const session = getDriver().session({ defaultAccessMode: neo4j.session.WRITE });
       let ntx = null;
       let shouldRetry = false;
