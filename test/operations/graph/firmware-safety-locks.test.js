@@ -1621,7 +1621,7 @@ const fwWithRecordInDog = once(async () => {
 
 function recordRequests(k, caller) {
   return [
-    [post(`rec-un-name-${caller}`, 'update-node', { node: k.RECORD, name: 'tampered record' }, caller), 'firmware-node'],
+    [post(`rec-un-name-${caller}`, 'update-node', { node: k.RECORD, name: 'renamed record' }, caller), 'firmware-node'],
     [post(`rec-un-fields-${caller}`, 'update-node', { node: k.RECORD, concept: k.H_DOG, fields: { description: 'edited' } }, caller), 'firmware-node'],
     [post(`rec-dn-${caller}`, 'delete-node', { node: k.RECORD }, caller), 'firmware-node'],
     [post(`rec-dn-dry-${caller}`, 'delete-node', { node: k.RECORD, dryRun: true }, caller), 'firmware-node'],
@@ -1663,14 +1663,14 @@ test('L13a: the installed-firmware record is refused by all five writes for owne
   }
   // With safety on, core remains locked after record refusals; with safety off, another firmware node still opens.
   const verifyOn = runOps(state, [
-    post('rec-first-on', 'update-node', { node: k.RECORD, name: 'tampered' }, 'owner'),
+    post('rec-first-on', 'update-node', { node: k.RECORD, name: 'renamed' }, 'owner'),
     post('rover-still-locked', 'update-node', { node: k.ROVER, name: 'Rover edited' }, 'owner'),
   ], { mode: 'on', label: 'firmware-safety-record-core-on-' });
   problems.push(...recordRefusalProblems(verifyOn, 'rec-first-on', 'firmware-node'));
   problems.push(...lockProblems(verifyOn, 'rover-still-locked', 'firmware-node'));
 
   const verifyOff = runOps(state, [
-    post('rec-first-off', 'update-node', { node: k.RECORD, name: 'tampered' }, 'owner'),
+    post('rec-first-off', 'update-node', { node: k.RECORD, name: 'renamed' }, 'owner'),
     post('rover-opens-off', 'update-node', { node: k.ROVER, name: 'Rover edited' }, 'owner'),
   ], { mode: 'off', label: 'firmware-safety-record-core-off-' });
   problems.push(...recordRefusalProblems(verifyOff, 'rec-first-off', 'firmware-record'));
@@ -1693,7 +1693,7 @@ test('L13b: with the installed-firmware list unread and safety off, the helper a
       : null;
     const ops = ['update-node', 'delete-node', 'add-to-concept', 'remove-from-concept', 'move-element'];
     const inputsByOp = {
-      'update-node': { node: args.k.RECORD, name: 'tampered' },
+      'update-node': { node: args.k.RECORD, name: 'renamed' },
       'delete-node': { node: args.k.RECORD },
       'add-to-concept': { node: args.k.RECORD, concept: args.k.H_TOY, fields: { description: 'x' } },
       'remove-from-concept': { node: args.k.RECORD, concept: args.k.H_DOG },
