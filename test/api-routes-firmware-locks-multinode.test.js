@@ -39,6 +39,9 @@
  *        signed.
  *   MN11 One lock at a time: a case for each check that no other check of its route answers.
  *   MN12 POST /api/normalize/wire-implicit-elements: a link one concept's turn takes away is gone for the next.
+ *   MN13 POST /api/normalize/skeleton, create-property and generate-property-tree: each link they make is asked of the
+ *        link lock before anything is signed.
+ *   MN14 POST /api/normalize/add-to-set: an item's event that names the installed-firmware record isn't signed again.
  */
 
 const fs = require('fs');
@@ -484,6 +487,9 @@ function buildState(spec) {
     if (n.ref) byUuid.set(n.ref, rec);
   }
   const at = (x) => byUuid.get(x.startsWith('$U.') ? U[x.slice(3)] : x);
+  // Labels a case adds to a node, as [uuid, label], and links it takes out, as [type, from, to].
+  for (const [uuid, label] of spec.addLabels || []) state.nodes.find((n) => n.eid === at(uuid).eid).labels.push(label);
+  for (const [type, from, to] of spec.dropRels || []) state.rels = state.rels.filter((r) => !(r.type === type && r.from === at(from).eid && r.to === at(to).eid));
   for (const [type, from, to, props] of spec.addRels || []) addRel(type, at(from), at(to), props || {});
 
   return { state, byUuid, lmdb };
@@ -559,7 +565,7 @@ async function main() {
   seedRelay('installed-firmware', 'installed firmware');
   // An item's relay event with the d tags a case gives.
   if (spec.itemEvent) {
-    relayEvents.set('39999:' + TA_PUB + ':' + spec.itemEvent.d, signEv(TA_PRIV, { kind: 39999, tags: [...spec.itemEvent.dTags.map((d) => ['d', d]), ['name', spec.itemEvent.name]] }));
+    relayEvents.set('39999:' + TA_PUB + ':' + spec.itemEvent.d, signEv(TA_PRIV, { kind: 39999, tags: [...spec.itemEvent.dTags.map((d) => ['d', d]), ['name', spec.itemEvent.name], ...(spec.itemEvent.tags || [])] }));
   }
 
   childProcess.exec = function fakeExec(cmd, opts, cb) {
@@ -1292,6 +1298,37 @@ test('MN12: wire-implicit-elements plans each concept on the links the ones befo
   assertDone(plain, 'wire-implicit-elements over two concepts');
   assert(plain.links.includes('beta-superset -HAS_ELEMENT-> shared') && !plain.links.includes('alpha-superset -HAS_ELEMENT-> shared'), `beta links "shared" once alpha's link is gone; got ${JSON.stringify(plain.links)}`);
   assert(JSON.stringify(plain.links) === JSON.stringify(marked.links), `the planned pass leaves the links the step-by-step pass leaves; got ${JSON.stringify(plain.links)} against ${JSON.stringify(marked.links)}`);
+});
+
+test('MN13: skeleton, create-property and generate-property-tree ask the link lock before they sign, for each link they make', () => {
+  // The installed-firmware record stands where a route looks for a concept's superset, or for the concept's schema.
+  const RECORD = at('installed-firmware');
+  const dropRels = [['IS_THE_CONCEPT_FOR', '$U.propHeader', '$U.propSup']];
+  const asSuperset = (concept) => ({ addLabels: [[RECORD, 'Superset']], addRels: [['IS_THE_CONCEPT_FOR', at(concept, 39998), RECORD]] });
+  const header = (d) => ({ uuid: at(d, 39998), labels: NODE.header, name: d });
+  const both = (spec, label) => {
+    assertRefused(runChild(spec), 'firmware-node', `${label}, safety=true`);
+    assertRefused(runChild(spec, { safetyOn: false }), 'firmware-record', `${label}, safety=false`);
+  };
+  const skeleton = { route: '/api/normalize/skeleton', body: { concept: 'gem', node: 'properties' }, addNodes: [header('gem'), header('properties-set')] };
+  assertDone(runChild(skeleton), 'skeleton, an ordinary concept');
+  both({ ...skeleton, ...asSuperset('properties-set') }, 'skeleton, the superset the new node goes under');
+  const schema = { ...skeleton, body: { concept: 'gem', node: 'primary-property' }, addLabels: [[RECORD, 'JSONSchema']], addRels: [['IS_THE_JSON_SCHEMA_FOR', RECORD, at('gem', 39998)]] };
+  both(schema, 'skeleton, the schema the primary property goes under');
+  both({ route: '/api/normalize/create-property', body: { concept: 'note', name: 'extraProp', type: 'string' }, dropRels, ...asSuperset('property') }, 'create-property, the superset the property goes under');
+  const tree = gemTree({}, []);
+  const sup = asSuperset('property');
+  both({ ...tree, dropRels, ...sup, addRels: [...tree.addRels, ...sup.addRels] }, 'generate-property-tree, the superset the properties go under');
+});
+
+test('MN14: add-to-set signs no event whose a, b or e tag names the installed-firmware record', () => {
+  const add = (tags) => ({ route: '/api/normalize/add-to-set', body: { setName: 'Ord Set', itemName: 'Ord Elem 2' }, itemEvent: { d: 'ord-sample-elem-2', dTags: ['ord-sample-elem-2'], name: 'Ord Elem 2', tags } });
+  for (const name of ['a', 'b', 'e']) {
+    const spec = add([[name, at('installed-firmware')]]);
+    assertRefused(runChild(spec), 'firmware-node', `the ${name} tag, safety=true`);
+    assertRefused(runChild(spec, { safetyOn: false }), 'firmware-record', `the ${name} tag, safety=false`);
+  }
+  assertDone(runChild(add([['b', at('fw-sample-set')]])), 'a b tag that names another node');
 });
 
 async function run() {

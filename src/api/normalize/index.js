@@ -218,8 +218,8 @@ async function importEventDirect(event, uuid) {
 
 // ── Shared firmware-lock target helpers (outside VM slice ranges) ──
 /**
- * Check a node that regenerateJson will re-sign, reading tags in the exact ORDER BY t.uuid
- * order that regenerateJson uses so the checked landing address matches the signed event.
+ * Check a node that regenerateJson will re-sign: its own address, and the address each of its d tags names in the
+ * event to sign. The tags are read in regenerateJson's order, so the first d tag here is the event's first.
  */
 async function refuseLockedRegenerateTarget(res, uuid, { req, pubkey, name, conceptCode = null } = {}) {
   if (!uuid) return false;
@@ -233,15 +233,33 @@ async function refuseLockedRegenerateTarget(res, uuid, { req, pubkey, name, conc
   return firmwareLock.refuseLockedWrite(res, uuid, { kind, tags }, { req, pubkey, name, conceptCode });
 }
 
+/**
+ * Check the element links a route makes from the superset of `conceptUuid` to the new nodes at `nodeUuids`. With more
+ * than one superset stored, each is checked, since the write takes one of them.
+ */
+async function refuseLockedElementLinks(res, conceptUuid, nodeUuids, { req }) {
+  if (!conceptUuid) return false;
+  const supersets = await runCypher(`
+    MATCH (h:NostrEvent|TapestryNode {uuid: $conceptUuid})-[:${REL.CLASS_THREAD_INITIATION}]->(sup:Superset)
+    RETURN DISTINCT sup.uuid AS uuid
+  `, { conceptUuid });
+  for (const { uuid } of supersets) {
+    for (const nodeUuid of nodeUuids) {
+      if (firmwareLock.refuseLockedLink(res, uuid, nodeUuid, REL.CLASS_THREAD_TERMINATION, { req })) return true;
+    }
+  }
+  return false;
+}
+
 // ── Node role definitions (shared by skeleton missing check, lock check, and writes) ──
 const SKELETON_ROLE_SPECS = Object.freeze([
-  { role: 'superset', existingKey: 'supersetUuid', dTagFor: (slug) => `${slug}-superset` },
-  { role: 'schema', existingKey: 'schemaUuid', dTagFor: (slug) => `${slug}-schema` },
-  { role: 'primary-property', existingKey: 'primaryPropUuid', dTagFor: (slug) => `${slug}-primary-property` },
-  { role: 'properties', existingKey: 'propsUuid', dTagFor: (slug) => `${slug}-properties` },
-  { role: 'core-graph', existingKey: 'coreGraphUuid', dTagFor: (slug) => `${slug}-core-nodes-graph` },
-  { role: 'concept-graph', existingKey: 'conceptGraphUuid', dTagFor: (slug) => `${slug}-concept-graph` },
-  { role: 'property-graph', existingKey: 'propGraphUuid', dTagFor: (slug) => `${slug}-property-tree-graph` },
+  { role: 'superset', label: 'Superset', firmwareConcept: 'superset', existingKey: 'supersetUuid', dTagFor: (slug) => `${slug}-superset` },
+  { role: 'schema', label: 'JSON Schema', firmwareConcept: 'json-schema', existingKey: 'schemaUuid', dTagFor: (slug) => `${slug}-schema` },
+  { role: 'primary-property', label: 'Primary Property', firmwareConcept: 'primary-property', existingKey: 'primaryPropUuid', dTagFor: (slug) => `${slug}-primary-property` },
+  { role: 'properties', label: 'Properties', firmwareConcept: 'properties-set', existingKey: 'propsUuid', dTagFor: (slug) => `${slug}-properties` },
+  { role: 'core-graph', label: 'Core Nodes Graph', firmwareConcept: 'core-nodes-graph', existingKey: 'coreGraphUuid', dTagFor: (slug) => `${slug}-core-nodes-graph` },
+  { role: 'concept-graph', label: 'Concept Graph', firmwareConcept: 'concept-graph', existingKey: 'conceptGraphUuid', dTagFor: (slug) => `${slug}-concept-graph` },
+  { role: 'property-graph', label: 'Property Tree Graph', firmwareConcept: 'property-tree-graph', existingKey: 'propGraphUuid', dTagFor: (slug) => `${slug}-property-tree-graph` },
 ]);
 const SKELETON_DTAG_BY_ROLE = Object.freeze(Object.fromEntries(SKELETON_ROLE_SPECS.map((s) => [s.role, s.dTagFor])));
 const NODE_ROLES = SKELETON_ROLE_SPECS.map((s) => s.role);
@@ -503,8 +521,16 @@ async function handleNormalizeSkeleton(req, res) {
 
     if (!firmwareLock.isInstallRequest(req)) {
       const taPub = nt().getPublicKey(getPrivkey());
-      const planned = [headerUuid, ...missing.map((r) => `39999:${taPub}:${SKELETON_DTAG_BY_ROLE[r](slug)}`)];
+      const addressOf = (role) => `39999:${taPub}:${SKELETON_DTAG_BY_ROLE[role](slug)}`;
+      const planned = [headerUuid, ...missing.map(addressOf)];
       if (firmwareLock.refuseLockedAddresses(res, planned, { req, name: concept, conceptCode: 'firmware-concept' })) return;
+      // The other links are between the header and the new nodes, whose addresses are checked above.
+      if (missing.includes('primary-property') && ex.schemaUuid) {
+        if (firmwareLock.refuseLockedLink(res, addressOf('primary-property'), ex.schemaUuid, REL.PROPERTY_MEMBERSHIP, { req })) return;
+      }
+      for (const spec of SKELETON_ROLE_SPECS.filter((s) => missing.includes(s.role))) {
+        if (await refuseLockedElementLinks(res, firmware.conceptUuid(spec.firmwareConcept), [addressOf(spec.role)], { req })) return;
+      }
     }
 
     // 3. Create missing nodes
@@ -969,18 +995,8 @@ async function handleNormalizeSkeleton(req, res) {
     }
 
     // ── Wire each newly created node as an element of its firmware concept ──
-    const skeletonRoleToFirmwareSlug = {
-      'Superset': 'superset',
-      'JSON Schema': 'json-schema',
-      'Primary Property': 'primary-property',
-      'Properties': 'properties-set',
-      'Core Nodes Graph': 'core-nodes-graph',
-      'Concept Graph': 'concept-graph',
-      'Property Tree Graph': 'property-tree-graph',
-    };
-
     for (const item of created) {
-      const fwSlug = skeletonRoleToFirmwareSlug[item.role];
+      const fwSlug = SKELETON_ROLE_SPECS.find((spec) => spec.label === item.role)?.firmwareConcept;
       if (!fwSlug) continue;
 
       const fwConceptUuid = firmware.conceptUuid(fwSlug);
@@ -3863,6 +3879,7 @@ async function handleCreateProperty(req, res) {
       }
       if (plannedGraphRow?.propGraphUuid) planned.push(plannedGraphRow.propGraphUuid);
       if (firmwareLock.refuseLockedAddresses(res, planned, { req, name: trimName, conceptCode: 'firmware-concept' })) return;
+      if (await refuseLockedElementLinks(res, biosPropertyUuid, [plannedPropUuid], { req })) return;
       if (plannedGraphRow?.propGraphUuid) {
         if (await refuseLockedRegenerateTarget(res, plannedGraphRow.propGraphUuid, { req, pubkey: taPub, name: trimName })) return;
       }
@@ -4058,6 +4075,7 @@ async function handleGeneratePropertyTree(req, res) {
       const orphanUuids = orphans.map((o) => o.uuid);
       const planned = [rows[0].headerUuid, schemaUuid, primaryUuid, ...plannedPropUuids, ...orphanUuids, propGraphUuid].filter(Boolean);
       if (firmwareLock.refuseLockedAddresses(res, planned, { req, name: concept, conceptCode: 'firmware-concept' })) return;
+      if (await refuseLockedElementLinks(res, biosPropertyUuid, plannedPropUuids, { req })) return;
       for (const orphanUuid of orphanUuids) {
         const outPropEdges = await runCypher(`
           MATCH (p:NostrEvent|TapestryNode {uuid: $uuid})-[:${REL.PROPERTY_MEMBERSHIP}]->(target)
@@ -4861,9 +4879,10 @@ async function handleAddToSet(req, res) {
       } catch (err) {
         console.warn(`[normalize/add-to-set] n-tag republish failed for ${item.uuid}: ${err.message} — descriptor event still emitted (ADR 0011 dual-emit graceful)`);
       }
-      // The address comes from the event's own tags, so it is checked on the tags about to be signed. Outside the
+      // The addresses come from the event's own tags, so they are checked on the tags about to be signed. Outside the
       // try blocks: a refusal ends the request, before anything is signed.
       if (replacement && firmwareLock.refuseLockedWrite(res, null, replacement, { req, pubkey: localTApubkey, name: item.name })) return;
+      if (replacement && await firmwareLock.refuseRecordReference(res, replacement.tags, { req })) return;
       if (replacement) {
         try {
           const signed = signAndFinalize(replacement);
