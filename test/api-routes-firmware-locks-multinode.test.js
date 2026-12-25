@@ -28,6 +28,9 @@
  *        link check alone, address check alone, primary property check before first write,
  *        ordered d-tags on schema/primary property, wire check alone, prune check alone,
  *        cross-concept newly-redundant prune check, and install mark.
+ *   MN7  POST /api/normalize/prune-superset-edges on links to elements that are themselves sets: the links left are
+ *        the ones a path that uses no link twice gives, on a superset that is its own element, sets that lead back to
+ *        it, a ring of three, and paths through a node without an address; a locked link writes nothing.
  */
 
 const fs = require('fs');
@@ -464,7 +467,24 @@ function buildState(spec) {
     addRel('IS_A_SUPERSET_OF', nOrdSet, extra);
   }
 
+  // Nodes and links a case adds to the fixture: { ref, uuid, labels, name, tags, tagUuids, props } and [type, from, to, props].
+  for (const n of spec.addNodes || []) {
+    const uuid = n.uuid || null;
+    const kind = uuid ? Number(uuid.split(':')[0]) : 39999;
+    const props = { uuid, id: crypto.createHash('sha256').update(n.ref || uuid).digest('hex'), kind, pubkey: TA_PUB, name: n.name, ...(n.props || {}) };
+    const rec = addNode(n.labels, props, n.tags || (uuid ? [['d', uuid.split(':').slice(2).join(':')], ['name', n.name]] : []), n.tagUuids || null);
+    if (n.ref) byUuid.set(n.ref, rec);
+  }
+  const at = (x) => byUuid.get(x.startsWith('$U.') ? U[x.slice(3)] : x);
+  for (const [type, from, to, props] of spec.addRels || []) addRel(type, at(from), at(to), props || {});
+
   return { state, byUuid, lmdb };
+}
+
+/** Every link of the given types, as "from -TYPE-> to", each end by the end of its address (or its name). */
+function linksOf(state, types) {
+  const nameOf = new Map(state.nodes.map((n) => [n.eid, n.props.uuid ? n.props.uuid.split(':').slice(2).join(':') : n.props.name]));
+  return state.rels.filter((r) => types.includes(r.type)).map((r) => nameOf.get(r.from) + ' -' + r.type + '-> ' + nameOf.get(r.to)).sort();
 }
 
 async function main() {
@@ -634,6 +654,7 @@ async function main() {
     pubDTags,
     writesDelta: neo4jWrites - beforeW,
     fwPropRels,
+    links: spec.showLinks ? linksOf(state, spec.showLinks) : null,
   };
   process.stdout.write('\\n@@RESULT@@' + JSON.stringify(out) + '\\n');
 }
@@ -974,6 +995,74 @@ test('MN6: apply-enumerations and wire-implicit-elements refuse before the first
   assert(wiFwOff.res.status === 200 && wiFwOff.res.body.success === true && wiFwOff.res.body.wired === 1, `wire off: wired=1; got ${JSON.stringify(wiFwOff.res)}`);
   const wiOrdOn = runChild({ route: '/api/normalize/wire-implicit-elements', body: { concept: 'note' } }, { safetyOn: true });
   assert(wiOrdOn.res.status === 200 && wiOrdOn.res.body.success === true && wiOrdOn.res.body.wired === 1, `wire ordinary on: wired=1; got ${JSON.stringify(wiOrdOn.res)}`);
+});
+
+/** The address of the assistant's list item (or, with 39998, header) whose d tag is `d`. */
+const at = (d, kind = 39999) => `${kind}:${HOST_TA_PUB}:${d}`;
+const NODE = {
+  header: ['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'],
+  superset: ['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'],
+  set: ['NostrEvent', 'ListItem', 'Set', 'TapestryNode'],
+  item: ['NostrEvent', 'ListItem', 'TapestryNode'],
+  property: ['NostrEvent', 'ListItem', 'Property', 'TapestryNode'],
+  schema: ['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'],
+};
+const has = (from, to) => ['HAS_ELEMENT', from, to];
+const over = (from, to) => ['IS_A_SUPERSET_OF', from, to];
+
+/** An ordinary concept "gem" with its superset, the sets a, b and c, the item x, and the links given between them. */
+function gem(links) {
+  const refs = { sup: at('gem-superset'), a: at('gem-a'), b: at('gem-b'), c: at('gem-c'), x: at('gem-x'), bare: 'bare' };
+  return {
+    addNodes: [
+      { uuid: at('gem', 39998), labels: NODE.header, name: 'gem' },
+      { uuid: refs.sup, labels: NODE.superset, name: 'gems' },
+      ...['a', 'b', 'c'].map((k) => ({ uuid: refs[k], labels: NODE.set, name: k })),
+      { uuid: refs.x, labels: NODE.item, name: 'x' },
+      { ref: 'bare', labels: ['TapestryNode'], name: 'bare' },
+    ],
+    addRels: [['IS_THE_CONCEPT_FOR', at('gem', 39998), refs.sup], ...links.map(([type, from, to]) => [type, refs[from], refs[to]])],
+  };
+}
+const gemLinks = (out) => out.links.filter((l) => l.startsWith('gem-') || l.startsWith('bare'))
+  .map((l) => l.replace(/gem-superset/g, 'sup').replace(/gem-/g, '').replace('-HAS_ELEMENT->', 'has').replace('-IS_A_SUPERSET_OF->', 'over')).sort();
+
+test('MN7: prune-superset-edges judges a link to an element on paths that use no link twice, where the elements are sets that lead back to the superset', () => {
+  const cases = [
+    { label: 'the superset is its own element', links: [has('sup', 'sup'), has('sup', 'x')], left: ['sup has sup'] },
+    { label: 'the superset is its own element, listed last', links: [has('sup', 'x'), has('sup', 'sup')], left: ['sup has sup'] },
+    { label: 'the superset and a set are elements of each other', links: [has('sup', 'a'), has('a', 'sup'), has('sup', 'x')], left: ['a has sup', 'sup has a'] },
+    { label: 'the superset has a set as an element that is over the superset', links: [has('sup', 'a'), over('a', 'sup'), has('sup', 'x')], left: ['a over sup', 'sup has a'] },
+    { label: 'a ring of three', links: [has('sup', 'a'), has('a', 'b'), has('b', 'sup'), has('sup', 'x')], left: ['a has b', 'b has sup', 'sup has a'] },
+    { label: 'a set the superset holds in both ways', links: [has('sup', 'a'), over('sup', 'a')], left: ['sup has a', 'sup over a'] },
+    { label: 'a set in both ways, with a ring back to it', links: [has('sup', 'a'), over('sup', 'a'), has('a', 'sup')], left: ['a has sup', 'sup over a'] },
+    { label: 'another way through a set', links: [has('sup', 'x'), over('sup', 'a'), has('a', 'x')], left: ['a has x', 'sup over a'] },
+    { label: 'another way through a node without an address', links: [has('sup', 'x'), over('sup', 'bare'), has('bare', 'x')], left: ['bare has x', 'sup over bare'] },
+    { label: 'no other way', links: [has('sup', 'x'), over('sup', 'a')], left: ['sup has x', 'sup over a'] },
+  ];
+  for (const c of cases) {
+    for (const safetyOn of [true, false]) {
+      const out = runChild({ route: '/api/normalize/prune-superset-edges', body: { concept: 'gem', relType: 'HAS_ELEMENT' }, ...gem(c.links), showLinks: ['HAS_ELEMENT', 'IS_A_SUPERSET_OF'] }, { safetyOn });
+      assert(out.res.status === 200 && out.res.body.success === true, `${c.label}, safety=${safetyOn}: 200; got ${JSON.stringify(out.res)}`);
+      assert(JSON.stringify(gemLinks(out)) === JSON.stringify(c.left), `${c.label}, safety=${safetyOn}: the links left are ${JSON.stringify(c.left)}; got ${JSON.stringify(gemLinks(out))}`);
+    }
+  }
+  // Links between sets, with the same shapes.
+  const setCases = [
+    { label: 'the superset is over itself', links: [over('sup', 'sup'), over('sup', 'a')], left: ['sup over sup'] },
+    { label: 'the superset and a set are over each other', links: [over('sup', 'a'), over('a', 'sup'), over('sup', 'b')], left: ['a over sup', 'sup over a'] },
+    { label: 'another way whose second node has no address', links: [over('sup', 'a'), over('sup', 'b'), over('b', 'bare'), over('bare', 'a')], left: ['bare over a', 'b over bare', 'sup over b'].sort() },
+    { label: 'another way whose first node has no address', links: [over('sup', 'a'), over('sup', 'bare'), over('bare', 'a')], left: ['bare over a', 'sup over a', 'sup over bare'] },
+  ];
+  for (const c of setCases) {
+    const out = runChild({ route: '/api/normalize/prune-superset-edges', body: { concept: 'gem', relType: 'IS_A_SUPERSET_OF' }, ...gem(c.links), showLinks: ['HAS_ELEMENT', 'IS_A_SUPERSET_OF'] });
+    assert(JSON.stringify(gemLinks(out)) === JSON.stringify(c.left), `${c.label}: the links left are ${JSON.stringify(c.left)}; got ${JSON.stringify(gemLinks(out))}`);
+  }
+  // A locked link among the ones to prune: nothing is written.
+  const ring = gem([has('sup', 'a'), has('a', 'sup'), has('sup', 'x')]);
+  const locked = runChild({ route: '/api/normalize/prune-superset-edges', body: { concept: 'gem', relType: 'HAS_ELEMENT' }, ...ring, extraFwRels: [{ from: at('gem-superset'), type: 'HAS_ELEMENT', to: at('gem-x') }], showLinks: ['HAS_ELEMENT', 'IS_A_SUPERSET_OF'] });
+  assert(locked.res.status === 409 && locked.res.body.code === 'firmware-membership' && locked.writesDelta === 0, `a locked link to an element: 409 and zero writes; got ${JSON.stringify(locked.res)}`);
+  assert(gemLinks(locked).length === 3, `a locked link to an element: every link stays; got ${JSON.stringify(gemLinks(locked))}`);
 });
 
 async function run() {

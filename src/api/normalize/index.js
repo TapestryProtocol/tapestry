@@ -306,39 +306,53 @@ function addAdjacencyEdge(map, from, to) {
   set.add(to);
 }
 
-/** True if `target` is reachable from `start` within [minDepth, maxDepth] hops over the given adjacency maps. */
-function hasDirectedPath(start, target, adjMaps, minDepth, maxDepth) {
-  let frontier = new Set([start]);
-  for (let depth = 1; depth <= maxDepth; depth++) {
-    const next = new Set();
-    for (const u of frontier) {
-      for (const adj of adjMaps) {
-        const nbrs = adj.get(u);
-        if (!nbrs) continue;
-        for (const v of nbrs) {
-          if (depth >= minDepth && v === target) return true;
-          next.add(v);
-        }
+/** Index stored links by the node they leave. Each link stays an entry of its own, so two links with the same ends stay two. */
+function linksByStart(rows, type, index = new Map()) {
+  for (const { from, to, toUuid } of rows) {
+    if (!from || !to) continue;
+    if (!index.has(from)) index.set(from, []);
+    index.get(from).push({ type, to, toUuid });
+  }
+  return index;
+}
+
+/** True if `target` is reached from any of `starts` in 1..maxLinks links, leaving the link `skip` out. */
+function reachesWithin(starts, target, index, maxLinks, skip = null) {
+  const seen = new Set(starts);
+  let frontier = [...seen];
+  for (let n = 1; n <= maxLinks && frontier.length; n++) {
+    const next = [];
+    for (const node of frontier) {
+      for (const link of index.get(node) || []) {
+        if (link === skip) continue;
+        if (link.to === target) return true;
+        if (!seen.has(link.to)) { seen.add(link.to); next.push(link.to); }
       }
     }
-    if (next.size === 0) return false;
     frontier = next;
   }
   return false;
 }
 
 /**
- * True if there is a propagation-only alternate path from `supersetUuid` to `targetUuid`
- * whose first hop `mid` differs from `targetUuid` (matching prune-superset-edges' Cypher semantics).
+ * True if a path of 2..maxLinks links leads from `start` to `target` and uses no link twice, which is what Neo4j's
+ * `-[:A|B*2..maxLinks]->` matches. The shortest way on from a first link reuses that link only when the link itself
+ * ends at `target`, so only those first links are left out of the rest of their path.
  */
-function hasAlternateSupersetPath(supersetUuid, targetUuid, supOut) {
-  const firstHops = supOut.get(supersetUuid);
-  if (!firstHops) return false;
-  for (const mid of firstHops) {
-    if (mid === targetUuid) continue;
-    if (hasDirectedPath(mid, targetUuid, [supOut], 1, 10)) return true;
-  }
-  return false;
+function hasPathOfTwoOrMore(start, target, index, maxLinks) {
+  const first = index.get(start) || [];
+  const elsewhere = first.filter((link) => link.to !== target).map((link) => link.to);
+  if (elsewhere.length && reachesWithin(elsewhere, target, index, maxLinks - 1)) return true;
+  return first.some((link) => link.to === target && reachesWithin([target], target, index, maxLinks - 1, link));
+}
+
+/**
+ * True if there is a propagation-only alternate path from `supersetUuid` to `targetUuid`
+ * whose first hop has a uuid that differs from `targetUuid`, as Cypher's `mid.uuid <> $targetUuid` asks.
+ */
+function hasAlternateSupersetPath(supersetUuid, targetUuid, index) {
+  const mids = (index.get(supersetUuid) || []).map((link) => link.toUuid).filter((mid) => mid && mid !== targetUuid);
+  return mids.length > 0 && reachesWithin(mids, targetUuid, index, 10);
 }
 
 /** True if `nodeUuid` already has a HAS_ELEMENT path from `supersetUuid` via 0..12 class-thread hops. */
@@ -6102,24 +6116,14 @@ async function handlePruneSupersetEdges(req, res) {
 
     log.push(`Direct ${relType} edges from Superset: ${directRows.length}`);
 
-    // Simulate sequential pruning in memory so mutual loops keep one edge (matching
-    // per-edge re-checking) while every locked link is checked before the first delete.
-    const supEdgeRows = await runCypher(`
-      MATCH (a)-[:${REL.CLASS_THREAD_PROPAGATION}]->(b)
-      WHERE a.uuid IS NOT NULL AND b.uuid IS NOT NULL
-      RETURN a.uuid AS from, b.uuid AS to
+    // Judge the links one after another in memory, each on the links that are left by then, so every locked link is
+    // checked before the first delete. A node without a uuid can stand on a path, so it is indexed by its element id.
+    const readLinks = (type) => runCypher(`
+      MATCH (a)-[:${type}]->(b)
+      RETURN coalesce(a.uuid, elementId(a)) AS from, coalesce(b.uuid, elementId(b)) AS to, b.uuid AS toUuid
     `, {});
-    const supOut = new Map();
-    for (const r of supEdgeRows) addAdjacencyEdge(supOut, r.from, r.to);
-    const elemOut = new Map();
-    if (relType === 'HAS_ELEMENT') {
-      const elemEdgeRows = await runCypher(`
-        MATCH (a)-[:${REL.CLASS_THREAD_TERMINATION}]->(b)
-        WHERE a.uuid IS NOT NULL AND b.uuid IS NOT NULL
-        RETURN a.uuid AS from, b.uuid AS to
-      `, {});
-      for (const r of elemEdgeRows) addAdjacencyEdge(elemOut, r.from, r.to);
-    }
+    const links = linksByStart(await readLinks(REL.CLASS_THREAD_PROPAGATION), REL.CLASS_THREAD_PROPAGATION);
+    if (relType === 'HAS_ELEMENT') linksByStart(await readLinks(neoRel), neoRel, links);
 
     const pruned = [];
     const kept = [];
@@ -6127,15 +6131,14 @@ async function handlePruneSupersetEdges(req, res) {
 
     for (const target of directRows) {
       const hasAlt = relType === 'HAS_ELEMENT'
-        ? hasDirectedPath(supersetUuid, target.uuid, [supOut, elemOut], 2, 12)
-        : hasAlternateSupersetPath(supersetUuid, target.uuid, supOut);
+        ? hasPathOfTwoOrMore(supersetUuid, target.uuid, links, 12)
+        : hasAlternateSupersetPath(supersetUuid, target.uuid, links);
 
       log.push(`  Checking "${target.name}" (${target.uuid}): alternate path = ${hasAlt}`);
 
       if (hasAlt) {
         toPrune.push(target);
-        const edgeMap = relType === 'HAS_ELEMENT' ? elemOut : supOut;
-        edgeMap.get(supersetUuid)?.delete(target.uuid);
+        links.set(supersetUuid, (links.get(supersetUuid) || []).filter((link) => !(link.type === neoRel && link.to === target.uuid)));
       } else {
         log.push(`    ⏭️  KEPT (no alternate path)`);
         kept.push({ name: target.name, uuid: target.uuid });
