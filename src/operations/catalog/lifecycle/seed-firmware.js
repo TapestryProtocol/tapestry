@@ -30,6 +30,7 @@ const { CHANGE_ENTRY } = require('../../changes');
 
 const MAX_TAKE = 500;
 const D = (code, status, when) => Object.freeze({ code, status, when });
+const NOT_V1 = D('not-v1', 409, 'The instance is set to run firmware v2 (TAPESTRY_FIRMWARE=v2), which lifecycle install-setup installs');
 const UNKNOWN_VERSION = D('unknown-version', 409, 'A version the instance doesn\'t carry; the refusal names the one it carries');
 const FIRMWARE_UNREADABLE = D('firmware-unreadable', 409, 'Firmware files that can\'t be read or don\'t hold together: a file missing, a file that isn\'t JSON, a concept an enumeration names that the firmware doesn\'t define, or a relationship type a concept manifest uses that the firmware lacks; the refusal names each file and its problem. Nothing is written');
 const NO_ASSISTANT = D('no-assistant', 409, 'The instance has no assistant key, whose pubkey every firmware node\'s address carries');
@@ -149,9 +150,10 @@ module.exports = {
       },
     },
   },
-  refusals: [UNKNOWN_VERSION, FIRMWARE_UNREADABLE, require('./_seed').NOT_FIRMWARE, NO_ASSISTANT, require('./_seed').ADDRESS_HELD, C.BUSY, C.GRAPH_UNAVAILABLE],
+  refusals: [NOT_V1, UNKNOWN_VERSION, FIRMWARE_UNREADABLE, require('./_seed').NOT_FIRMWARE, NO_ASSISTANT, require('./_seed').ADDRESS_HELD, C.BUSY, C.GRAPH_UNAVAILABLE],
 
   async run(inputs, context) {
+    if (require('../../../lib/installedFirmware').isV2()) throw refusal(NOT_V1.code, 'This instance runs firmware v2, and this installs firmware v1, which would put a second firmware in the graph. Use lifecycle install-setup. Nothing changed.');
     const K = require('../graph/_concepts');
     const ta = K.assistant();
     if (!ta) throw refusal(NO_ASSISTANT.code, "This instance has no assistant key, whose pubkey every firmware node's address carries, so the firmware can't be installed. Nothing changed.");

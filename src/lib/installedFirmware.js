@@ -24,6 +24,8 @@
  *   rel()                     { INIT, PROP, TERM, SCHEMA, PRIMARY, PROPERTIES, TREE, CORE, GRAPH, MEMBER, ENUM }, each
  *                             through relName
  *   relationshipTypes()       { <slug>: { relationshipType: { slug, alias, category, … }, … } }: firmware's types only
+ *   typeAddress(slug)         the address of firmware's relationship-type element for a slug, as the last load found it in
+ *                             the graph; null before a load, and for a type the graph's firmware doesn't hold
  *   conceptAddress(slug)      39998:<assistant>:<slug> for a slug of the kernel table, or one whose header the installed
  *                             list names; null otherwise, and with no assistant key
  *   installed()               { source, version, at, nodes (a Set of addresses), relationships ([{ from, type, to }]) }:
@@ -124,13 +126,14 @@ const NO_LIST = Object.freeze({ source: null, version: null, at: null, nodes: Ob
 const NO_NODES = new Set();
 
 /** A snapshot from relationship types by slug, a list and problems; its lookups made once. */
-function snapshotOf({ types, list = NO_LIST, problems = [], at = null, generation = 0, rules = [] }) {
+function snapshotOf({ types, addresses = new Map(), list = NO_LIST, problems = [], at = null, generation = 0, rules = [] }) {
   const aliases = new Map();
   for (const [slug, data] of types) aliases.set(slug, data.relationshipType.alias);
   const namedList = Array.isArray(list.named) && list.named.length ? list.named : list.nodes;
   return {
     at, generation,
     types,
+    addresses,
     aliases,
     byAlias: new Set(aliases.values()),
     list,
@@ -181,6 +184,24 @@ RETURN e.uuid AS address, e.pubkey AS author, e.name AS name, t.value AS json`;
 const LIST = (TAG) => `MATCH (n:NostrEvent|TapestryNode {uuid: $uuid})-[:${TAG}]->(t:NostrEventTag {type: 'json'})
 RETURN t.value AS json, n.installed AS installed`;
 
+/** Whether this instance runs firmware v2, seeded by lifecycle seed-warp (ADR fibercode-v2/0001). */
+function isV2() {
+  return process.env.TAPESTRY_FIRMWARE === 'v2';
+}
+
+/**
+ * Firmware v2's list: the nodes and links seed-warp marked as the warp's. Only the warp is firmware, so a weft's nodes are
+ * the instance's own, to edit and delete (the owner, 2026-12-19; ADR fibercode-v2/0002). There is no installed-firmware
+ * node, which is nothing a warp holds. → a list as listOf gives it, or null when nothing is marked.
+ */
+async function warpListOf(read) {
+  const nodes = await read('MATCH (n:TapestryNode) WHERE n.warp IS NOT NULL RETURN n.uuid AS uuid, n.warp AS warp ORDER BY uuid', {});
+  const [ofWarp] = nodes;
+  if (!ofWarp) return null;
+  const links = await read('MATCH (a:TapestryNode)-[r]->(b:TapestryNode) WHERE r.warp IS NOT NULL RETURN a.uuid AS from, type(r) AS type, b.uuid AS to', {});
+  return deepFreeze({ source: 'seed-warp', warp: ofWarp.warp, version: `v2 (${ofWarp.warp.slice(0, 12)})`, at: null, nodes: nodes.map((n) => n.uuid), relationships: links.map((l) => ({ from: l.from, type: l.type, to: l.to })), kept: [] });
+}
+
 /**
  * The list's stamp alone, matched as F2 matches the list. seed-firmware sets the installed property in the transaction
  * that writes the list, with the run's time and a digest of the content, so two lists never share one.
@@ -192,6 +213,22 @@ const stampOf = (rows) => {
   const v = rows.length ? rows[0].installed : null;
   return v === null || v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v);
 };
+
+/**
+ * Firmware v2 has no such node. Its list is the warp's marks, all of one seed-warp, so the stamp is the mark on one node
+ * that every warp holds: the relationship-type concept. null when it has none, and then the list's own stamp is read.
+ */
+const WARP_STAMP = 'MATCH (n:TapestryNode {uuid: $uuid}) RETURN n.warp AS warp';
+const warpStamp = (sha256) => `warp ${sha256}`;
+
+/** The stamp the graph holds now, in the form load() keeps one. */
+async function stampNow(read, address) {
+  if (isV2()) {
+    const [n] = await read(WARP_STAMP, { uuid: addressOf(assistant(), 'relationship-type') });
+    if (n && n.warp) return warpStamp(n.warp);
+  }
+  return stampOf(await read(STAMP(kernelAlias('HAS_TAG')), { uuid: address }));
+}
 
 function assistant() {
   const { getOwnerAssistantPubkey } = require('../utils/assistantKeys');
@@ -318,12 +355,13 @@ async function load(read, at, gen) {
   const TAG = kernelAlias('HAS_TAG');
   // The list first: its stamp is then never newer than anything else this load read, so a change while the load runs
   // leaves a stamp that differs from the graph's, and the next ensure that asks for the current list loads again.
-  const listRows = await read(LIST(TAG), { uuid: listAddress });
+  const warpList = isV2() ? await warpListOf(read) : null;
+  const listRows = warpList ? [] : await read(LIST(TAG), { uuid: listAddress });
   const rows = await read(ELEMENTS(kernelAlias(REL_KEYS.INIT), kernelAlias(REL_KEYS.PROP), kernelAlias(REL_KEYS.TERM), TAG), { handle });
   // F3, the rulebook (story graph-operations-first-slice #111).
   const ruleRows = await read(RULE_ELEMENTS(kernelAlias(REL_KEYS.INIT), kernelAlias(REL_KEYS.PROP), kernelAlias(REL_KEYS.TERM), TAG), { handle: addressOf(ta, 'graph-rule') });
   const problems = [];
-  const found = listOf(listRows[0] || null, listAddress);
+  const found = warpList ? { list: warpList } : listOf(listRows[0] || null, listAddress);
   if (found.problem) problems.push(found.problem);
   const list = found.list || NO_LIST;
   const listed = found.list ? new Set(found.list.nodes) : null;
@@ -349,6 +387,7 @@ async function load(read, at, gen) {
   }
 
   const types = kernelTypes();
+  const addresses = new Map();
   for (const [slug, elements] of bySlug) {
     const k = KERNEL_BY_SLUG.get(slug);
     // With no list, one that says what the kernel says is used before a lower address (Decision 5).
@@ -363,14 +402,15 @@ async function load(read, at, gen) {
       if (k.category !== used.type.category) parts.push(`category ${JSON.stringify(used.type.category)} where the kernel table has ${JSON.stringify(k.category)}`);
       problems.push({ code: 'differs-from-kernel', message: `Firmware's relationship type ${slug} (${used.address}) has ${parts.join(', and ')}. The graph's is used; statements that write the name out still say ${k.alias}.` });
     }
+    if (used.address) addresses.set(slug, used.address);
     const json = JSON.parse(JSON.stringify(used.type.json));
     types.set(slug, deepFreeze({ ...json, relationshipType: { ...json.relationshipType } }));
   }
   const made = await madeOf(read, ta, list);
   if (made.state === 'unlisted') problems.push({ ...UNLISTED });
   const book = rulesOf(ruleRows, { listed, ta });
-  const snap = withMade(snapshotOf({ types, list, problems: [...problems, ...book.problems], at, generation: gen, rules: book.rules }), made);
-  snap.loadedFrom = { address: listAddress, stamp: stampOf(listRows) };
+  const snap = withMade(snapshotOf({ types, addresses, list, problems: [...problems, ...book.problems], at, generation: gen, rules: book.rules }), made);
+  snap.loadedFrom = { address: listAddress, stamp: warpList ? warpStamp(warpList.warp) : stampOf(listRows) };
   return snap;
 }
 
@@ -391,7 +431,7 @@ async function listIsStill(snap, read) {
   if (!address) return true;
   if (snap.made && snap.made.state === 'none') return false;
   try {
-    return stampOf(await read(STAMP(kernelAlias('HAS_TAG')), { uuid: address })) === stamp;
+    return (await stampNow(read, address)) === stamp;
   } catch {
     return false;
   }
@@ -466,6 +506,11 @@ function rel() {
 
 function relationshipTypes() {
   return Object.fromEntries(current().types);
+}
+
+/** The address of firmware's relationship-type element for `slug`, or null (ADR check-wire/0001). */
+function typeAddress(slug) {
+  return current().addresses.get(slug) || null;
 }
 
 function conceptAddress(slug) {
@@ -699,6 +744,6 @@ function unlisted() {
 }
 
 module.exports = {
-  KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, conceptAddress, installed, problems, concepts, basis,
-  graphRules, ownsHeader, firmwareState, isFirmwareConcept, isFirmwareNode, isInstalledRecord, madeRelationship, madeReference, madeInto, listAddress, unlisted,
+  KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, typeAddress, conceptAddress, installed, problems, concepts, basis,
+  graphRules, ownsHeader, firmwareState, isFirmwareConcept, isFirmwareNode, isInstalledRecord, madeRelationship, madeReference, madeInto, listAddress, unlisted, isV2,
 };

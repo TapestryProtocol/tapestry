@@ -170,6 +170,14 @@ const ADDRESSES = [
   '/api/tapestry/graph/list-nodes', '/api/tapestry/graph/list-labels',
   // Story tapestry-explorer-read #7 (ADR tapestry-explorer-read/0007 Decisions 2 and 3): the Elements table's marks.
   '/api/tapestry/graph/check-elements',
+  // The Findings page (ADR fibercode-v2/0001).
+  '/api/tapestry/rules/check-wire',
+  // Its wefts (ADR fibercode-v2/0002).
+  '/api/tapestry/lifecycle/list-wefts',
+  // The Set up page of a first install, which /explorer opens while the graph is blank: its state, and each step.
+  '/api/tapestry/lifecycle/setup-status', '/api/tapestry/lifecycle/install-setup',
+  // Its demo panel, on a demo stand-up alone (docs/fibercode-v2/DEMO.md): whether it shows, and the raw Cypher it sends.
+  '/api/fiber-demo', '/api/neo4j/query',
   // Story tapestry-explorer-search-tapestries #3 (ADR tapestry-explorer-search-tapestries/0001 Decision 1): the graph picture read.
   '/api/tapestry/graph/picture',
   // Story tapestry-explorer-concept-headers-only #1 (ADR tapestry-explorer-concept-headers-only/0001 Decision 5): the

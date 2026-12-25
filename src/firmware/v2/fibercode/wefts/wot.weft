@@ -1,0 +1,11 @@
+fibercode 1
+weft wot 1
+warp 620b30036b4bf970f56da0ba984ac0cae0117d2b2a2c11ea1ad7559fdf21c437
+n 900000 {"alias":"FOLLOWS","layer":"F1k","name":"follow","sym":"FOLLOWS"}
+n 900001 {"alias":"MUTES","layer":"F1k","name":"mute","sym":"MUTES"}
+n 900002 {"alias":"REPORTS","layer":"F1k","name":"report","sym":"REPORTS"}
+n 900003 {"alias":"WOT_METRICS_CARDS","layer":"F1k","name":"wot metrics cards","sym":"WOT_METRICS_CARDS"}
+t 99009 99004 900000
+t 99009 99004 900001
+t 99009 99004 900002
+t 99009 99004 900003

@@ -1084,6 +1084,110 @@ const FILLS = {
   propertyUnder: 'under {group}',
 };
 
+/**
+ * The Findings page's words, and a refused change's list of broken ends (ADR fibercode-v2/0001). The words file has no row
+ * for them yet, so they stand beside WORDS. What each rule asks comes with the answer, from rules check-wire.
+ */
+const FINDINGS = {
+  tab: 'Findings',
+  checking: 'Checking the whole graph…',
+  failed: 'The check could not be run',
+  unjudged: ['The rules could not be checked', 'The graph lacks nodes the rules need: {names}. Is the firmware seeded?'],
+  tight: ['Tight: no broken ends', 'All {rules} rules hold over {nodes} and {links}.'],
+  broken: ['{n} broken end', '{n} broken ends', 'Found over {nodes} and {links}.'],
+  nodes: ['{n} node', '{n} nodes'],
+  links: ['{n} link', '{n} links'],
+  modes: {
+    enforce: 'A change that would break a rule is refused, and nothing is saved.',
+    report: 'A change that breaks a rule is saved, and the break is logged and shown here.',
+    off: 'Changes are not checked as they are made. This page checks the graph when you open it.',
+  },
+  again: 'Check again',
+  rules: 'The rules',
+  verdict: ['Holds', 'Broken'],
+  brokenBy: 'Broken by',
+  linkType: 'the link type',
+  notSaved: '(not saved)',
+  noName: 'a node with no name',
+  noSentence: 'A rule of the firmware.',
+  refused: ['This change would break one of the firmware’s rules, so nothing was changed. What it would break:', 'This change would break the firmware’s rules, so nothing was changed. What it would break:'],
+  refusedMissing: 'This change would take away a node the firmware’s rules need, so nothing was changed.',
+};
+
+/** The words of the Wefts tab (WeftsPage.jsx) and the Findings page's list of wefts (WeftPanel.jsx; ADR fibercode-v2/0002). */
+const WEFTS = {
+  tab: 'Wefts',
+  reading: 'Reading the wefts…',
+  failed: 'The wefts could not be read',
+  off: 'This instance does not run firmware v2, so it has no wefts.',
+  title: 'Wefts loaded',
+  heads: ['Name', 'Version', 'Nodes', 'Sits on'],
+  warp: 'Firmware (warp)',
+  locked: 'Nothing. Its nodes are the only locked ones.',
+  stratum: '{name} (stratum)',
+  warpAlone: 'the warp alone',
+  of: '{n} of {of}',
+  unexported: 'not exported yet',
+  unseeded: 'The graph holds no firmware yet, so no weft can be loaded.',
+  elsewhere: 'Load or export a .weft file on the Wefts tab',
+};
+
+/**
+ * The words of the Set up page (SetupPage.jsx; lifecycle setup-status and install-setup). The steps' names are chosen to be
+ * changed: each stands here alone. A pack with no entry in `packs` shows its weft's own name.
+ */
+const SETUP = {
+  title: 'Set up your Tapestry',
+  intro: 'Install the two pieces below, in order, and your graph is ready to use.',
+  introReady: 'Your graph is ready to use. You can add knowledge packs now or skip them.',
+  steps: {
+    firmware: ['Firmware', 'The core every Tapestry runs on: what a concept is, how things link, and the rules that keep your graph sound.'],
+    foundation: ['Foundation', 'The shared ideas everything else builds on: meaning, words, people, time, and how your graph connects to nostr.'],
+    packs: ['Knowledge packs', 'Optional. Each one adds a ready-made subject to your graph.'],
+  },
+  packs: { dogs: ['Dogs', 'Dogs, their breeds and two examples. A small pack to try things out with.'] },
+  install: 'Install',
+  goOn: 'Finish installing',
+  installing: 'Installing…',
+  installed: 'Installed',
+  nodes: ['{n} node', '{n} nodes'],
+  after: { foundation: 'Install the firmware first.', packs: 'Install the foundation first.' },
+  phases: { download: 'Downloading…', check: 'Checking it against your graph…', write: 'Writing it to your graph…', cache: 'Preparing each node…' },
+  progress: 'Installing {name}',
+  open: 'Open the Explorer',
+  failed: '{name} could not be installed. {why}',
+  noAnswer: 'The server did not start it. Nothing was installed.',
+  reading: 'Looking at your graph…',
+  unread: 'The setup could not be read',
+  starting: ['Starting your graph database…', 'This takes about a minute the first time. The page goes on by itself.'],
+  other: ['This graph already holds something', 'The setup starts from an empty graph, and this one holds nodes but no firmware of this kind. Nothing here has been changed.'],
+  off: ['This setup is not for this instance', 'It installs firmware v2, and this instance does not run it.'],
+  unconfigured: 'This instance has not been told where to get this from.',
+  noPacks: 'There are no packs to add yet.',
+  ownerOnly: 'Only the owner of this instance can install.',
+};
+
+/** The words of a demo stand-up's panel on the Findings page (DemoPanel.jsx; docs/fibercode-v2/DEMO.md). */
+const DEMO = {
+  title: 'Try a bad write',
+  intro: 'Each of these sends a real change that would break a rule. It is refused, and the graph stays as it was.',
+  tries: {
+    concept: ['Make a relay a concept', 'Puts the set “free relays” under the superset of concepts. The relay in it would become a concept with no superset and no intension.'],
+    sorts: ['Make a link type an intension too', 'Adds the relationship type “has element” to the concept “intension”. It would be of two sorts.'],
+    type: ['Delete a link type still in use', 'Makes a link type and one link of it, then deletes the type, which would leave the link with no declared type. The type and its link are taken out again afterwards.'],
+  },
+  behind: ['Go round the check wire', 'This sends raw Cypher to the database, which nothing checks. It adds one half-made concept, and the page shows what it broke. Repair deletes that concept and its links, and nothing else.'],
+  break: 'Break it behind the check wire',
+  repair: 'Repair demo damage',
+  sending: 'Sending…',
+  broke: 'The bad change was saved. The broken ends are listed above.',
+  repaired: 'The demo’s damage is gone.',
+  nothing: 'There was no demo damage to repair.',
+  failed: 'The change could not be made. Only the owner can send raw Cypher.',
+  saved: 'This change was saved: no rule refused it.',
+  leftover: 'The demo’s link type could not be taken out again. Press the button once more to retry.',
+};
+
 // The month names of a date as the words file writes one, "8 Dec 2026, 20:14 UTC": the day with no leading zero, the
 // month's first three letters, the year, then the hour and minute in UTC (W7's change entry; RS5's {date}). graph
 // list-nodes reads the parts of a change entry's `at` by position and takes the month's name from here.
@@ -1110,4 +1214,4 @@ function within(template, slot, inner) {
   return String(template).split(`{${slot}}`).join(String(inner));
 }
 
-module.exports = { WORDS, FILLS, SHOW_DETAILS, PROBLEM_LINES, MONTHS, fill, parts, within };
+module.exports = { WORDS, FILLS, FINDINGS, WEFTS, SETUP, DEMO, SHOW_DETAILS, PROBLEM_LINES, MONTHS, fill, parts, within };

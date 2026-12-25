@@ -1,0 +1,730 @@
+'use strict';
+/**
+ * The app on firmware v2: its own suite, run by test/operations.test.js.
+ *   Story: engineering-team/stories/fibercode-v2/1-the-app-on-firmware-v2.md
+ *   ADR:   engineering-team/decisions/fibercode-v2/0001-the-app-on-firmware-v2.md
+ *
+ * Stack-free. FV4 to FV9 run the real operations with TAPESTRY_FIRMWARE=v2 over test/helpers/cypherEngine.js. Over a real
+ * Neo4j, in the tapestry-fiber stand-up only: test/fiber/api.e2e.js and test/fiber/ui.e2e.js.
+ *
+ *   FV1  the warp and the three wefts the app carries are the recorded ones, and read and write back byte for byte
+ *   FV2  a text that isn't canonical fibercode is refused
+ *   FV3  the target gives every node its key in the whole concept graph, an address of its own and plain labels, and keeps
+ *        every triple
+ *   FV4  seed-warp writes every node and link, tight, and export-warp gives the same files back
+ *   FV5  it refuses a graph that holds anything, and an instance on v1
+ *   FV6  only the owner may seed
+ *   FV7  rules check-wire says tight, then names each broken end with its sentence
+ *   FV8  create-concept and create-element are kept, and leave the graph tight
+ *   FV9  with CHECK_WIRE not set, a write that adds a broken end is refused, with the ends, and nothing is kept
+ *   FV63 the locks go by the warp: a warp node and the installed-firmware record's address are locked, a weft's node and one
+ *        made here are not; and a warp another process wrote is loaded by the next call that asks for the current list
+ *   FV10 the screens' reader of broken ends keeps what it can show and drops the rest
+ *   FV11 a weft on another warp, a weft naming a number nobody defines, and two wefts of one name are refused
+ *   FV12 every name the rules use is bound to the number rules.dl gives it
+ *   FV13 an address holds a weft node's key, escaped, and reads back as that key
+ *   FV14 the demo panel shows only with FIBER_DEMO=on, on v2, enforcing, and only to the owner or a local caller
+ *   FV15 only the warp's nodes are locked: a weft's relay is renamed and deleted, and the check wire still guards a weft's
+ *        link type in use
+ *   FV16 load-weft's dry run answers what Dogs adds, tight, and writes nothing; the load writes it, list-wefts shows it, and
+ *        export-warp gives the file back; a second load is refused
+ *   FV17 a newer version adds only what is new, keeps a label edited here, and is refused when it takes something out
+ *   FV18 a weft is refused on another warp, without a weft beneath it or with one too old, on shared numbers, for a number
+ *        nobody defines, for a link type's name in use, for a node deleted here, and when it isn't fibercode
+ *   FV19 a weft with a node in no concept shows R1 in the preview, is refused broken-end, and is kept when accepted
+ *   FV20 a concept whose name another has gets an address of its own
+ *   FV22 export-weft gives each file back byte for byte, the warp too; a weft changed here is the next version with its new
+ *        links, one that lost a node is refused, and a link to a node made here is left out
+ *   FV23 every key is a number: what each write makes is local#, tags and change entries have series of their own
+ *   FV24 a deleted node's number is never given again, and local leaves the block of a weft loaded before it
+ *   FV25 export-local: local.weft checks tight over the strata, comes back byte for byte, and grows by version
+ *   FV26 a weft whose block another has is left out of local.weft, with the nodes only it holds
+ *   FV27 local.weft loads where nothing was made yet, and numbering goes on after it; a name the app numbers by is refused
+ *   FV28 export-tapestry: a tapestry made here is a weft of its own, with local's numbers: tight, and the same bytes where
+ *        it is loaded and where it was made; loaded back here it is already present
+ *   FV29 an empty tapestry is a file with no node, one named as a loaded weft gets another name, and it only grows
+ *   FV30 what a tapestry's nodes link to and it doesn't hold is told, and is not in its file
+ *   FV41 a node with a sym and no name is called by its sym, and its file comes back with no name; one with neither is refused
+ *   FV40 meaning, nostr or app from before json, wot and neo4j were split off them is refused, and so is one of those three
+ *        where such a draft is loaded
+ *   FV45 a number is a name on v1, found by it and no link's end; on v2 a warp node's number and a weft's name and number are keys
+ *   FV21 only the owner loads; an admin sees the list; on firmware v1 both say so
+ */
+
+const F = require('../helpers/seedFirmwareFixtures');
+const S = require('../helpers/graphOpsSuite');
+const fibercode = require('../../src/firmware/v2/fibercode');
+const { buildTarget } = require('../../src/firmware/v2/target');
+
+const { assert, show } = S;
+const { TA } = F;
+const { test, run } = S.makeSuite('operations: the app on firmware v2');
+const copy = (x) => JSON.parse(JSON.stringify(x));
+
+const WEFT = 'nostr';
+let NODES; let TRIPLES; let WARP; let CARRIED;
+const ready = fibercode.load().then((l) => { ({ nodes: NODES, triples: TRIPLES, warp: WARP, wefts: CARRIED } = l); });
+
+test('FV1 the files are the recorded ones, and read and write back byte for byte', () => {
+  assert(WARP.sha256 === fibercode.WARP.sha256 && fibercode.write(WARP.nodes, WARP.triples) === WARP.text, 'the same warp back');
+  CARRIED.forEach((w, i) => assert(w.sha256 === fibercode.WEFTS[i].sha256 && fibercode.write(w.nodes, w.triples, w.weft) === w.text, `the same ${w.weft.name} back`));
+  assert(CARRIED.map((w) => w.weft.name).join() === 'meaning,json,nostr,wot,neo4j,app' && WARP.nodes.size === 44 && NODES.length === 166 && TRIPLES.length === 327, show([WARP.nodes.size, NODES.length, TRIPLES.length]));
+});
+
+test("FV2 a text that isn't canonical fibercode is refused", async () => {
+  const { text } = WARP;
+  const lines = text.split('\n');
+  const swapped = [lines[0], lines[2], lines[1], ...lines.slice(3)].join('\n');
+  const bad = { 'no last newline': text.slice(0, -1), 'nodes out of order': swapped, 'another header': text.replace('fibercode 1', 'fibercode 2'), 'a blank line': `${text}\n`, empty: '', 'a weft with no warp': text.replace('fibercode 1\n', 'fibercode 1\nweft x\n'), 'a weft with no version': CARRIED[0].text.replace('weft meaning 1', 'weft meaning') };
+  for (const [what, t] of Object.entries(bad)) {
+    let threw = null;
+    try { await fibercode.read(t); } catch (e) { threw = e; }
+    assert(threw && await fibercode.isFibercodeError(threw), `${what} is refused; got ${threw}`);
+  }
+});
+
+test('FV3 the target keeps every key and triple, with an address each', () => {
+  const t = buildTarget({ woven: { nodes: NODES, triples: TRIPLES }, ta: TA });
+  assert(t.nodes.length === NODES.length && t.links.length === TRIPLES.length, 'every node and triple');
+  assert(new Set(t.nodes.map((n) => n.uuid)).size === t.nodes.length, 'no two nodes share an address');
+  for (const n of t.nodes) {
+    assert((n.weft === null ? /^99\d{3}$/ : /^(meaning#1|json#8|nostr#2|wot#9|neo4j#10|app#3)\d{5}$/).test(n.key) && n.uuid.split(':')[1] === TA, show(n.key));
+    assert(n.labels.every((l) => /^[A-Za-z][A-Za-z0-9_]*$/.test(l)), show(n.labels));
+  }
+});
+
+// ── over the engine ──
+const at = (id, method, op, body, caller = 'owner') => ({ id, method, url: `/api/tapestry/${op}`, caller, ...(body ? { body } : {}) });
+const seedWarp = (id, caller) => at(id, 'POST', 'lifecycle/seed-warp', {}, caller);
+/** The requests over a copy of `state` (an empty graph when null), on v2 with CHECK_WIRE not set. */
+function v2(state, requests, firmware = 'v2') {
+  const saved = { f: process.env.TAPESTRY_FIRMWARE, c: process.env.CHECK_WIRE };
+  process.env.TAPESTRY_FIRMWARE = firmware;
+  delete process.env.CHECK_WIRE;
+  try { return F.runSeed({ state, label: 'firmware-v2-', requests, firmwareLoad: 'through-graph' }); } finally {
+    for (const [k, v] of [['TAPESTRY_FIRMWARE', saved.f], ['CHECK_WIRE', saved.c]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+}
+let SEEDED = null;
+function seeded() {
+  if (!SEEDED) { const a = v2(null, [seedWarp('seed'), at('export', 'GET', 'lifecycle/export-warp'), at('wire', 'GET', 'rules/check-wire')]); SEEDED = { a, state: a.state() }; }
+  return SEEDED;
+}
+const byKey = (state, key) => state.nodes.find((n) => n.props.tapestryKey === key && n.labels.includes('TapestryNode'));
+
+test('FV4 seed-warp writes every node and link, tight, and export-warp gives the same files back', () => {
+  const { a, state } = seeded();
+  const made = F.data(a, 'seed');
+  assert(made.sha256 === WARP.sha256 && show(made.wefts) === show(CARRIED.map((w) => ({ name: w.weft.name, version: 1, sha256: w.sha256 }))) && made.nodes === 166 && made.triples === 327 && made.tight === true, show(made));
+  assert(state.nodes.filter((n) => n.props.warp === WARP.sha256).length === 44 && CARRIED.every((w) => state.nodes.filter((n) => n.props.weft === w.sha256).length === w.nodes.size), 'each node carries the file it came from');
+  assert(byKey(state, '99004').props.alias === 'HAS_ELEMENT' && byKey(state, 'wot#900000').props.alias === 'FOLLOWS', 'keys are the whole concept graph\'s');
+  const out = F.data(a, 'export');
+  assert(out.same === true && out.files.length === 7 && out.files.every((f, i) => f.text === [WARP, ...CARRIED][i].text), show(out.files.map((f) => ({ ...f, text: undefined }))));
+});
+
+test('FV5 a graph that holds anything, and an instance on v1, are refused, and nothing is written', () => {
+  const { state } = seeded();
+  const again = v2(state, [seedWarp('again')]);
+  F.refused(again, 'again', 409, 'not-empty');
+  assert(again.state().nodes.length === state.nodes.length, 'nothing is written');
+  const v1 = v2(null, [seedWarp('v1')], '');
+  F.refused(v1, 'v1', 409, 'not-v2');
+  assert(v1.state().nodes.length === 0, 'nothing is written');
+});
+
+test("FV42 firmware v1's installer writes nothing on v2, by the operation and by the older route", async () => {
+  const a = v2(seeded().state, [at('seed', 'POST', 'lifecycle/seed-firmware', {})]);
+  F.refused(a, 'seed', 409, 'not-v1');
+  assert(a.state().nodes.length === seeded().state.nodes.length, 'nothing is written');
+  const saved = process.env.TAPESTRY_FIRMWARE;
+  process.env.TAPESTRY_FIRMWARE = 'v2';
+  try {
+    const answer = {};
+    const res = { status(code) { answer.status = code; return this; }, json(body) { answer.body = body; return this; } };
+    await require('../../src/api/firmware/installRoute').firmwareInstallRoute({ body: {} }, res);
+    assert(answer.status === 409 && answer.body.code === 'not-v1', show(answer));
+    let threw = null;
+    try { await require('../../src/firmware/install').install({ dryRun: true }); } catch (e) { threw = e; }
+    assert(threw && /runs firmware v2/.test(threw.message), 'the script refuses too');
+  } finally { if (saved === undefined) delete process.env.TAPESTRY_FIRMWARE; else process.env.TAPESTRY_FIRMWARE = saved; }
+});
+
+test('FV6 only the owner may seed', () => {
+  const a = v2(null, [seedWarp('admin', 'admin'), seedWarp('stranger', 'stranger')]);
+  for (const id of ['admin', 'stranger']) assert(a.req(id).status === 403, `${id}: ${show(a.req(id))}`);
+  assert(a.state().nodes.length === 0, 'nothing is written');
+});
+
+test('FV7 rules check-wire says tight, then names each broken end with its sentence', () => {
+  const { a, state } = seeded();
+  const tight = F.data(a, 'wire');
+  assert(tight.tight === true && tight.brokenEnds.length === 0 && tight.missing.length === 0 && tight.mode === 'enforce', show(tight));
+  const broken = copy(state);
+  broken.nodes.push({ eid: 'fv-stray', labels: ['TapestryNode'], props: { tapestryKey: 'stray', uuid: `39999:${TA}:stray`, name: 'stray', created_at: 1 } });
+  const d = F.data(v2(broken, [at('wire', 'GET', 'rules/check-wire')]), 'wire');
+  // In no concept, it breaks R1; in no concept but word's reach, vacuously a word that isn't one, R10.
+  assert(d.tight === false && show(d.brokenEnds.map((e) => e.rule)) === show(['r1', 'r10']), show(d.brokenEnds));
+  const [end] = d.brokenEnds;
+  assert(end.rule === 'r1' && end.says === 'Every node is an instance of some concept.' && end.tapestryKey === 'stray' && end.name === 'stray' && end.inGraph === true, show(end));
+});
+
+let LAMP = null;
+function lamp() {
+  if (!LAMP) { const a = v2(seeded().state, [at('lamp', 'POST', 'graph/create-concept', { name: 'lamp' })]); LAMP = { key: F.data(a, 'lamp').concept.conceptHeader, state: a.state() }; }
+  return LAMP;
+}
+
+test('FV8 a concept and its element are kept, and leave the graph tight', () => {
+  const l = lamp();
+  const a = v2(l.state, [at('made', 'POST', 'graph/create-element', { concept: l.key, name: 'Anglepoise' }), at('wire', 'GET', 'rules/check-wire'), at('export', 'GET', 'lifecycle/export-warp')]);
+  F.data(a, 'made');
+  assert(F.data(a, 'wire').tight === true, show(F.data(a, 'wire').brokenEnds));
+  assert(F.data(a, 'export').same === true, "the firmware's own part is still the file");
+});
+
+test('FV9 with CHECK_WIRE not set, a write that adds a broken end is refused with its ends, and nothing is kept', () => {
+  const l = lamp();
+  const state = copy(l.state);
+  // Word no longer reaches lamp, so an element of it would be a word by its schema alone (R10).
+  const headerEid = byKey(state, l.key).eid;
+  const superset = state.rels.find((r) => r.type === 'IS_THE_CONCEPT_FOR' && r.from === headerEid).to;
+  state.rels = state.rels.filter((r) => !(r.type === 'IS_A_SUPERSET_OF' && r.to === superset));
+  const a = v2(state, [at('bad', 'POST', 'graph/create-element', { concept: l.key, name: 'Tizio', tolerate: true })]);
+  const body = F.refused(a, 'bad', 409, 'broken-end');
+  assert(body.brokenEnds.length > 0 && body.brokenEnds.every((e) => /^r\d+$/.test(e.rule) && typeof e.says === 'string' && typeof e.inGraph === 'boolean'), show(body.brokenEnds));
+  assert(!JSON.stringify(a.state().nodes).includes('Tizio'), 'nothing of it is kept');
+});
+
+test('FV63 the route locks go by the warp, also with no installed-firmware record, and a warp written elsewhere is loaded', () => {
+  const nodes = [['relationship-type', 'a'.repeat(64)], ['superset', 'a'.repeat(64)]];
+  // A process of its own: the reader keeps one snapshot, and the safety setting is a file.
+  const code = `
+    const ta = ${JSON.stringify(TA)};
+    require('./src/utils/assistantKeys').getOwnerAssistantPubkey = () => ta;
+    const safety = require('./src/api/firmware-safety');
+    let on = true; safety.isFirmwareSafetyOn = () => on;
+    const R = require('./src/lib/installedFirmware'), L = require('./src/lib/routeFirmwareLock');
+    let nodes = ${JSON.stringify(nodes)}; const log = [];
+    const read = async (q, p) => { log.push(q); const rows = nodes.map(([slug, warp]) => ({ uuid: '39998:' + ta + ':' + slug, warp }));
+      if (q.includes('n.warp IS NOT NULL')) return rows;
+      if (q.includes('RETURN n.warp AS warp')) return rows.filter((n) => n.uuid === p.uuid);
+      return []; };
+    const code = (kind, d, author = ta) => { const e = L.addressesLockRefusal([kind + ':' + author + ':' + d]); return e ? e.code : null; };
+    const all = () => [code(39998, 'superset'), code(39998, 'nostr-relay'), code(39998, 'lamp'), code(39999, 'installed-firmware')];
+    (async () => {
+      const out = {};
+      out.unread = all();
+      await R.ensure(read, { current: true }); out.on = all(); on = false; out.off = all(); on = true;
+      const state = R.firmwareState();
+      let n = log.length; await R.ensure(read, { current: true }); out.same = log.length - n;
+      nodes = [['relationship-type', 'b'.repeat(64)], ['superset', 'b'.repeat(64)], ['nostr-relay', 'b'.repeat(64)]];
+      await R.ensure(read, { current: true }); out.newer = all();
+      process.stdout.write('RESULT:' + JSON.stringify({ state, ...out }));
+    })();`;
+  const env = { ...process.env, TAPESTRY_FIRMWARE: 'v2' };
+  const out = JSON.parse(require('child_process').execFileSync(process.execPath, ['-e', code], { cwd: require('path').join(__dirname, '../..'), env, encoding: 'utf8' }).split('RESULT:')[1]);
+  assert(show(out) === show({
+    state: 'listed',
+    unread: ['firmware-node', 'firmware-node', 'firmware-node', 'firmware-node'],
+    on: ['firmware-node', null, null, 'firmware-node'],
+    off: [null, null, null, 'firmware-record'],
+    same: 1,
+    newer: ['firmware-node', 'firmware-node', null, 'firmware-node'],
+  }), show(out));
+});
+
+test('FV10 the reader of broken ends keeps what it can show and drops the rest', async () => {
+  const { brokenEndsOf } = await import('../../src/lib/explorerChange.js').then((m) => m.default || m);
+  const got = brokenEndsOf([{ rule: 'r5', says: 'x', tapestryKey: '99001', name: 'dog', inGraph: true }, { rule: 'r2', tapestryKey: 7, name: '' }, null, 'r1', {}]);
+  assert(show(got) === show([{ rule: 'r5', says: 'x', tapestryKey: '99001', name: 'dog', inGraph: true }, { rule: 'r2', says: null, tapestryKey: null, name: null, inGraph: false }]), show(got));
+  assert(brokenEndsOf(undefined).length === 0, 'none when none were sent');
+});
+
+test('FV11 a weft that does not belong on the warp is refused', async () => {
+  const good = `fibercode 1\nweft x 1\nwarp ${WARP.sha256}\nn 100000 {"name":"x"}\nt 99008 99004 100000\n`;
+  const { key } = (await fibercode.weave(WARP.text, [good])).nodes.at(-1);
+  assert(key === 'x#100000', key);
+  const bad = { 'another warp': [good.replace(WARP.sha256, 'a'.repeat(64))], 'a missing number': [good.replace('t 99008', 't 99025')], 'the same name twice': [good, good], 'a second warp': [WARP.text] };
+  for (const [what, wefts] of Object.entries(bad)) {
+    let threw = null;
+    try { await fibercode.weave(WARP.text, wefts); } catch (e) { threw = e; }
+    assert(threw && await fibercode.isFibercodeError(threw), `${what} is refused; got ${threw}`);
+  }
+});
+
+test('FV12 every name the rules use is bound to the number rules.dl gives it', () => {
+  const CW = require('../../src/operations/checkwire');
+  const said = [...require('fs').readFileSync(CW.RULES_FILE, 'utf8').matchAll(/^#const (\w+)\s*= (\d+)\./gm)].map((m) => [m[1], m[2]]);
+  const { state } = seeded();
+  const rows = state.nodes.filter((n) => n.labels.includes('TapestryNode')).map((n) => ({ key: n.props.tapestryKey, address: n.props.uuid, name: n.props.name }));
+  const { KERNEL } = require('../../src/lib/installedFirmware');
+  const typeAddress = (slug) => { const of = KERNEL.types.find((x) => x.slug === slug); const n = of && state.nodes.find((x) => x.props.alias === of.alias); return n ? n.props.uuid : null; };
+  const planned = CW.plan({ conceptAddress: (slug) => `39998:${TA}:${slug}`, typeAddress, relationshipTypes: () => ({}) });
+  const { consts } = CW.bind(rows, planned);
+  assert(said.length === 12 && said.every(([name, number]) => consts[name] === number), show([said, consts]));
+});
+
+test("FV13 an address holds a weft node's key, escaped, and reads back as that key", async () => {
+  const A = await import('../../src/lib/explorerAddress.js').then((m) => m.default || m);
+  const key = `${WEFT}#200028`;
+  const at = A.nodePath(key, '99000');
+  assert(at === '/explorer/node/nostr%23200028?from=99000', at);
+  assert(show(A.nodeAddressOf('/explorer/node/nostr%23200028')) === show({ form: 'open', key }), show(A.nodeAddressOf('/explorer/node/nostr%23200028')));
+  assert(A.pageOf(A.conceptPath(key, 'elements')).key === key, 'a concept page');
+  const rel = A.pageOf(A.relationshipPath('HAS_ELEMENT', key, '99004'));
+  assert(rel.from === key && rel.to === '99004', show(rel));
+  const steps = [{ concept: key }, { node: '99004' }, { relationship: { type: 'HAS_ELEMENT', from: key, to: 'nostr#200029' } }, { relationship: { type: 'X', from: '12345678-abcd-4bcd-8bcd-123456789012', to: key } }];
+  assert(show(A.readRoute(A.writeRoute(steps))) === show(steps), show(A.readRoute(A.writeRoute(steps))));
+});
+
+test('FV14 the demo panel shows only where it is turned on, and only to the owner or a local caller', () => {
+  const { handleFiberDemo } = require('../../src/api/fiber-demo');
+  const was = { env: { ...process.env } };
+  const said = (req) => { let body; handleFiberDemo(req, { json: (b) => { body = b; } }); return body.data.on; };
+  const local = { localTrusted: true };
+  try {
+    Object.assign(process.env, { FIBER_DEMO: 'on', TAPESTRY_FIRMWARE: 'v2', CHECK_WIRE: 'enforce' });
+    assert(said(local) === true, 'on for a local caller');
+    assert(said({}) === false && said({ session: { authenticated: true, pubkey: 'b'.repeat(64) } }) === false, 'off for a visitor and for another signed-in person');
+    for (const [name, value] of [['FIBER_DEMO', ''], ['TAPESTRY_FIRMWARE', ''], ['CHECK_WIRE', 'report']]) {
+      const kept = process.env[name];
+      process.env[name] = value;
+      assert(said(local) === false, `off with ${name}=${value || 'nothing'}`);
+      process.env[name] = kept;
+    }
+  } finally {
+    for (const k of ['FIBER_DEMO', 'TAPESTRY_FIRMWARE', 'CHECK_WIRE']) { if (was.env[k] === undefined) delete process.env[k]; else process.env[k] = was.env[k]; }
+  }
+  // The repair finds what the break made by its mark alone.
+  const D = require('../../src/lib/explorerDemo');
+  assert(D.BREAK.includes(`{fiberDemo: '${D.MARK}'}`) && D.REPAIR.includes(`{fiberDemo: '${D.MARK}'}`), 'the mark');
+});
+
+// ── loading a weft (ADR fibercode-v2/0002) ──
+const DOGS = require('fs').readFileSync(require('path').join(__dirname, '../fiber/wefts/dogs.weft'), 'utf8');
+const load = (id, text, query = '', caller = 'owner') => ({ id, method: 'POST', url: `/api/tapestry/lifecycle/load-weft${query}`, caller, contentType: 'application/octet-stream', rawBody: text });
+const wefts = (id, caller) => at(id, 'GET', 'lifecycle/list-wefts', null, caller);
+const wire = at('wire', 'GET', 'rules/check-wire');
+const size = (state) => [state.nodes.length, state.rels.length].join();
+
+test("FV15 only the warp is locked: a weft's nodes are edited and deleted, still under the check wire", () => {
+  const relay = `${WEFT}#200028`;
+  const a = v2(seeded().state, [
+    at('warp', 'POST', 'graph/delete-node', { node: '99021' }),
+    at('rename', 'POST', 'graph/update-node', { node: relay, name: 'nos dot lol' }),
+    at('named', 'GET', `graph/describe-node?node=${encodeURIComponent(relay)}`),
+    at('delete', 'POST', 'graph/delete-node', { node: relay }),
+    at('unused', 'POST', 'graph/delete-node', { node: 'wot#900002' }),
+    wire, at('export', 'GET', 'lifecycle/export-warp'), wefts('list'),
+  ]);
+  assert(a.req('warp').status === 409, `a warp node stays: ${show(a.req('warp').body)}`);
+  F.data(a, 'rename');
+  assert(show(F.data(a, 'named')).includes('nos dot lol'), 'the new name');
+  F.data(a, 'delete'); F.data(a, 'unused');
+  assert(!byKey(a.state(), relay) && byKey(a.state(), '99021'), 'the relay is gone, and the warp node is there');
+  assert(F.data(a, 'wire').tight === true, show(F.data(a, 'wire').brokenEnds));
+  const { files } = F.data(a, 'export');
+  assert(show(files.map((f) => f.same)) === show([true, true, true, false, false, true, true]), 'only the nostr and wot files differ from what was loaded');
+  assert([2, 3].every((i) => F.data(a, 'list').wefts[i].inGraph === F.data(a, 'list').wefts[i].nodes - 1), show(F.data(a, 'list')));
+  const inUse = v2(seeded().state, [at('type', 'POST', 'graph/delete-node', { node: 'meaning#100003' })]);
+  assert(inUse.req('type').status === 409 && byKey(inUse.state(), 'meaning#100003'), `a link type in use stays: ${show(inUse.req('type').body)}`);
+});
+
+let KENNEL = null;
+function kennel() {
+  if (!KENNEL) {
+    const a = v2(seeded().state, [load('preview', DOGS, '?dryRun=true'), wefts('before'), load('dogs', DOGS), load('again', DOGS), wefts('after'), wire, at('export', 'GET', 'lifecycle/export-warp')]);
+    KENNEL = { a, state: a.state() };
+  }
+  return KENNEL;
+}
+
+test('FV16 Dogs: the preview writes nothing, the load is tight and listed, and the file comes back', () => {
+  const { a, state } = kennel();
+  const seen = F.data(a, 'preview');
+  assert(seen.dryRun === true && seen.tight === true && seen.nodes === 11 && seen.triples === 20 && seen.was === null && seen.change === null && seen.weft.name === 'dogs', show(seen));
+  assert(F.data(a, 'before').wefts.length === 6, 'the preview loaded nothing');
+  const made = F.data(a, 'dogs');
+  assert(made.dryRun === false && made.nodes === 11 && made.triples === 20 && made.change.operation === 'lifecycle load-weft', show(made));
+  assert(byKey(state, 'dogs#100007').props.name === 'Fido' && byKey(state, 'dogs#100000').props.uuid === `39998:${TA}:dog`, 'its nodes are there');
+  F.refused(a, 'again', 409, 'already-loaded');
+  const listed = F.data(a, 'after');
+  assert(listed.mayLoad === true && listed.wefts.length === 7 && listed.wefts[6].name === 'dogs' && listed.wefts[6].stratum === false && listed.wefts[5].stratum === true && listed.wefts[6].version === 1 && listed.wefts[6].inGraph === 11 && listed.warp.inGraph === 44, show(listed));
+  assert(F.data(a, 'wire').tight === true && F.data(a, 'wire').nodes === seen.graph.nodes && F.data(a, 'wire').triples === seen.graph.triples, 'the preview foresaw the graph');
+  const out = F.data(a, 'export');
+  assert(out.same === true && out.files[7].text === DOGS, 'Dogs, byte for byte');
+});
+
+const DOGS2 = DOGS.replace('weft dogs 1', 'weft dogs 2').replace('"Rex"', '"Rexie"').replace('"chihuahua"}\n', '"chihuahua"}\nn 100011 {"name":"Lassie"}\n').replace('t 100001 99007 100006\n', 't 100001 99004 100011\nt 100001 99007 100006\n');
+
+test('FV17 a newer version adds only what is new, and may take nothing out', () => {
+  const a = v2(kennel().state, [
+    at('gone', 'POST', 'graph/delete-node', { node: 'dogs#100009' }),
+    load('cut', DOGS2.replace('n 100010 {"name":"chihuahua"}\n', '').replace('t 100004 99004 100010\n', ''), '?dryRun=true'),
+    load('same', DOGS.replace('"Rex"', '"Rexie"')),
+    load('two', DOGS2), wefts('list'), wire,
+  ]);
+  F.data(a, 'gone');
+  const cut = F.refused(a, 'cut', 409, 'not-append-only');
+  assert(/removes 1 node \(100010\)/.test(cut.error) && /removes 1 triple/.test(cut.error), cut.error);
+  assert(/higher version/.test(F.refused(a, 'same', 409, 'already-loaded').error), 'a changed file of the same version');
+  const two = F.data(a, 'two');
+  assert(two.was === 1 && two.nodes === 1 && two.triples === 1 && two.relabelled === 1 && two.tight === true, show(two));
+  const state = a.state();
+  assert(byKey(state, 'dogs#100011').props.name === 'Lassie' && byKey(state, 'dogs#100008').props.name === 'Rex' && !byKey(state, 'dogs#100009'), 'Lassie is new, Rex keeps the name, and the beagle stays deleted');
+  const dogs = F.data(a, 'list').wefts[6];
+  assert(dogs.version === 2 && dogs.nodes === 12 && dogs.inGraph === 11, show(dogs));
+  assert(F.data(a, 'wire').tight === true, 'tight');
+});
+
+test('FV18 each weft that does not fit is refused, with nothing written', () => {
+  const on = (names, first = 900000) => `fibercode 1\nweft x 1\nwarp ${WARP.sha256}\n${names.map((n) => `on ${n}\n`).join('')}n ${first} {"name":"x"}\n`;
+  const inRelays = 't 200007 99004 900000\n';
+  const cases = {
+    'another warp': [DOGS.replace(WARP.sha256, 'a'.repeat(64)), 409, 'wrong-warp'],
+    'a weft beneath that is missing': [`${on(['cats 1'])}t 99017 99004 900000\n`, 409, 'missing-stratum'],
+    'a weft beneath that is too old': [`${on(['nostr 2'])}${inRelays}`, 409, 'missing-stratum'],
+    'numbers shared with a weft beneath': [`${on(['meaning 1'], 100000)}t 99017 99004 100000\n`, 409, 'wont-weave'],
+    'a number nobody defines': [`${on([])}${inRelays}`, 409, 'wont-weave'],
+    "a link type's name in use": [`${on([]).replace('{"name":"x"}', '{"alias":"FOLLOWS","name":"x"}')}t 99009 99004 900000\n`, 409, 'alias-taken'],
+    'a property the app has none for': [`${on([]).replace('{"name":"x"}', '{"colour":"red","name":"x"}')}t 99017 99004 900000\n`, 400, 'bad-weft'],
+    'a warp': [WARP.text, 400, 'bad-weft'],
+    'other text': ['hello\n', 400, 'bad-weft'],
+    'an empty file': ['', 400, 'bad-weft'],
+  };
+  const list = Object.entries(cases);
+  const { state } = seeded();
+  const a = v2(state, list.map(([, [text]], i) => load(`c${i}`, text)));
+  list.forEach(([what, [, status, code]], i) => {
+    const r = a.req(`c${i}`);
+    assert(r.status === status && r.body.code === code && /Nothing was loaded\.$/.test(r.body.error), `${what}: ${r.status} ${show(r.body)}`);
+  });
+  assert(size(a.state()) === size(state), 'nothing is written');
+  const gone = v2(state, [at('gone', 'POST', 'graph/delete-node', { node: 'wot#900002' }), load('x', `${on(['wot 1'], 1100000)}t 1100000 900002 1100000\n`)]);
+  F.data(gone, 'gone');
+  assert(/wot#900002 \(report\)/.test(F.refused(gone, 'x', 409, 'missing-node').error), 'the deleted node is named');
+});
+
+test('FV40 meaning, nostr or app from before the split is refused, and so is json, wot or neo4j where one is loaded', async () => {
+  const draft = (text, n) => text.replace('\nn ', `\nn ${n} {"name":"moved"}\nn `);
+  for (const w of CARRIED) assert(!fibercode.isDraft(w), `${w.weft.name} is current`);
+  const old = draft(CARRIED[0].text, 100001);
+  assert(fibercode.isDraft(await fibercode.read(old)), 'a draft is told by a number that moved');
+  const { state } = seeded();
+  const a = v2(state, [load('old', old)]);
+  F.refused(a, 'old', 409, 'draft-weft');
+  assert(size(a.state()) === size(state), 'nothing is written');
+  // A graph that took a draft: the change entry of its load keeps the file.
+  const held = JSON.parse(JSON.stringify(state));
+  held.nodes.find((n) => n.props.weftName === 'meaning').props.weftText = old;
+  F.refused(v2(held, [load('json', CARRIED[1].text)]), 'json', 409, 'draft-weft');
+});
+
+test('FV41 a node with no name is called by its sym, and its file comes back as it was', () => {
+  const nameless = DOGS.replace('"name":"Rex"', '"sym":"rex"');
+  assert(nameless !== DOGS, 'Rex lost his name');
+  const { state } = seeded();
+  const a = v2(state, [
+    load('preview', nameless, '?dryRun=true'), load('dogs', nameless), wire, at('node', 'GET', 'graph/describe-node?node=dogs%23100008'),
+    at('told', 'POST', 'graph/update-node', { node: 'dogs#100008', description: 'A good dog' }), out('same', 'dogs'),
+    at('rename', 'POST', 'graph/update-node', { node: 'dogs#100008', name: 'Rexie' }), out('named', 'dogs'),
+  ]);
+  assert(F.data(a, 'preview').tight === true && F.data(a, 'dogs').nodes === 11 && F.data(a, 'wire').tight === true, show(F.data(a, 'dogs')));
+  assert(show(F.data(a, 'node')).includes('"name":"rex"'), show(F.data(a, 'node')));
+  F.data(a, 'told');
+  assert(F.data(a, 'same').text === nameless && F.data(a, 'same').changed === false, F.data(a, 'same').text);
+  F.data(a, 'rename');
+  assert(F.data(a, 'named').text.includes('{"name":"Rexie","sym":"rex"}'), 'a name given here is its name');
+  const b = v2(state, [load('bare', DOGS.replace('"name":"Rex"', '"plural":"rexes"')), load('empty', DOGS.replace('"name":"Rex"', '"name":" ","sym":"rex"'))]);
+  for (const id of ['bare', 'empty']) assert(/Node 100008 has (no|an empty) name/.test(F.refused(b, id, 400, 'bad-weft').error), id);
+});
+
+test('FV19 a weft that would break a rule shows it first, and is kept only when accepted', () => {
+  const stray = DOGS.replace('"chihuahua"}\n', '"chihuahua"}\nn 100011 {"name":"stray"}\n');
+  const { state } = seeded();
+  const a = v2(state, [load('preview', stray, '?dryRun=true'), load('refused', stray)]);
+  const seen = F.data(a, 'preview');
+  assert(seen.tight === false && seen.brokenEnds.some((e) => e.rule === 'r1' && e.tapestryKey === 'dogs#100011' && e.name === 'stray' && e.inGraph === false), show(seen.brokenEnds));
+  assert(F.refused(a, 'refused', 409, 'broken-end').brokenEnds.length === seen.brokenEnds.length, 'the same ends');
+  assert(size(a.state()) === size(state), 'nothing is written');
+  const kept = v2(state, [load('kept', stray, '?acceptBroken=true'), wire]);
+  assert(F.data(kept, 'kept').nodes === 12 && F.data(kept, 'wire').tight === false && F.data(kept, 'wire').brokenEnds.length === seen.brokenEnds.length, show(F.data(kept, 'wire').brokenEnds));
+});
+
+test('FV20 a concept whose name another has gets an address of its own', () => {
+  const a = v2(seeded().state, [at('dog', 'POST', 'graph/create-concept', { name: 'dog' }), load('dogs', DOGS), wire]);
+  F.data(a, 'dog'); F.data(a, 'dogs');
+  const state = a.state();
+  assert(byKey(state, 'dogs#100000').props.uuid === `39998:${TA}:dog-dogs-100000` && byKey(state, 'dogs#100003').props.uuid === `39998:${TA}:dog-breed`, byKey(state, 'dogs#100000').props.uuid);
+  const uuids = state.nodes.filter((n) => n.labels.includes('TapestryNode') && n.props.uuid).map((n) => n.props.uuid);
+  assert(new Set(uuids).size === uuids.length, 'no two nodes share an address');
+  assert(F.data(a, 'wire').tight === true, 'tight');
+});
+
+test('FV21 only the owner loads, an admin sees the list, and v1 takes none', () => {
+  const { state } = seeded();
+  const a = v2(state, [load('admin', DOGS, '', 'admin'), load('stranger', DOGS, '?dryRun=true', 'stranger'), wefts('list', 'admin')]);
+  assert(a.req('admin').status === 403 && a.req('stranger').status === 403 && size(a.state()) === size(state), 'refused');
+  assert(F.data(a, 'list').mayLoad === false && F.data(a, 'list').wefts.length === 6, show(F.data(a, 'list')));
+  const v1 = v2(null, [load('v1', DOGS), wefts('list')], '');
+  F.refused(v1, 'v1', 409, 'not-v2');
+  assert(F.data(v1, 'list').on === false, 'off on v1');
+});
+
+const out = (id, weft, caller) => at(id, 'GET', `lifecycle/export-weft${weft ? `?weft=${weft}` : ''}`, null, caller);
+
+test('FV22 export-weft: the same file back, a changed weft as its next version, and nothing taken out', () => {
+  const { state } = kennel();
+  const names = ['meaning', 'json', 'nostr', 'wot', 'neo4j', 'app', 'dogs'];
+  const a = v2(state, [out('warp'), ...names.map((n) => out(n, n)), out('cats', 'cats'), out('admin', 'dogs', 'admin')]);
+  assert(F.data(a, 'warp').text === WARP.text && F.data(a, 'warp').sha256 === WARP.sha256, 'the warp');
+  names.forEach((n, i) => { const d = F.data(a, n); assert(d.text === [...CARRIED.map((w) => w.text), DOGS][i] && d.changed === false && d.version === 1 && d.leftOut === 0, `${n}: ${show({ ...d, text: undefined })}`); });
+  F.refused(a, 'cats', 404, 'not-loaded');
+  assert(a.req('admin').status === 403, 'the owner alone');
+
+  const edited = v2(state, [
+    at('rename', 'POST', 'graph/update-node', { node: 'dogs#100008', name: 'Rexie' }),
+    at('small', 'POST', 'graph/move-element', { node: 'dogs#100008', from: 'dogs#100001', to: 'dogs#100006' }),
+    out('moved', 'dogs'),
+  ]);
+  F.data(edited, 'rename'); F.data(edited, 'small');
+  assert(/removes 1 triple \(100001 99004 100008\)/.test(F.refused(edited, 'moved', 409, 'not-append-only').error), 'a move takes a link out');
+
+  const grown = v2(state, [
+    at('rename', 'POST', 'graph/update-node', { node: 'dogs#100008', name: 'Rexie' }),
+    at('both', 'POST', 'graph/add-to-concept', { node: 'dogs#100009', concept: 'dogs#100000', tolerate: true }),
+    at('made', 'POST', 'graph/create-element', { concept: 'dogs#100000', name: 'Lassie' }),
+    out('dogs', 'dogs'),
+  ]);
+  for (const id of ['rename', 'both', 'made']) F.data(grown, id);
+  const two = F.data(grown, 'dogs');
+  assert(two.version === 2 && two.loadedVersion === 1 && two.changed === true && two.leftOut === 1 && two.file === 'dogs-2.weft', show({ ...two, text: undefined }));
+  assert(two.text === DOGS.replace('weft dogs 1', 'weft dogs 2').replace('"Rex"', '"Rexie"').replace('t 100001 99004 100008\n', 't 100001 99004 100008\nt 100001 99004 100009\n'), two.text);
+  const round = v2(state, [load('two', two.text), out('again', 'dogs')]);
+  assert(F.data(round, 'two').triples === 1 && F.data(round, 'two').relabelled === 1, 'another graph takes it as the next version');
+
+  const cut = v2(state, [at('gone', 'POST', 'graph/delete-node', { node: 'dogs#100007' }), out('dogs', 'dogs')]);
+  F.data(cut, 'gone');
+  assert(/removes 1 node \(100007\)/.test(F.refused(cut, 'dogs', 409, 'not-append-only').error), 'the deleted node is named');
+});
+
+test('FV43 a weft that comes to name a node only a later version beneath has says it needs that version', () => {
+  const MEANING2 = CARRIED[0].text.replace('weft meaning 1', 'weft meaning 2')
+    .replace(/(n 100029 .*\n)/, '$1n 100030 {"alias":"VOUCHES_FOR","layer":"F1i","name":"vouching","sym":"VOUCHES_FOR","verb":"vouches for"}\n')
+    .replace(/(t 99009 99004 100029\n)/, '$1t 99009 99004 100030\n');
+  const a = v2(seeded().state, [load('two', MEANING2), out('before', 'nostr'),
+    at('link', 'POST', 'graph/add-relationship', { from: 'nostr#200000', to: 'nostr#200003', type: 'VOUCHES_FOR' }), out('nostr', 'nostr')]);
+  F.data(a, 'two');
+  assert(F.data(a, 'before').changed === false, 'a newer version beneath alone changes nothing');
+  F.data(a, 'link');
+  const { text, version } = F.data(a, 'nostr');
+  assert(version === 2 && text.includes('t 200000 100030 200003\n') && text.includes('\non meaning 2\n') && !text.includes('on meaning 1'), text.slice(0, 200));
+});
+
+test('FV44 the status every page reads says which firmware runs, and the pages ask nothing more for it', async () => {
+  const { handleStatus } = require('../../src/api/status/queries/system');
+  const said = async (value) => {
+    const was = process.env.TAPESTRY_FIRMWARE;
+    if (value) process.env.TAPESTRY_FIRMWARE = value; else delete process.env.TAPESTRY_FIRMWARE;
+    try { return (await new Promise((resolve) => { handleStatus({}, { json: resolve }); })).firmware; }
+    finally { if (was === undefined) delete process.env.TAPESTRY_FIRMWARE; else process.env.TAPESTRY_FIRMWARE = was; }
+  };
+  assert(await said('v2') === 'v2' && await said(null) === 'v1', 'v2 on v2, v1 otherwise');
+  const ui = (p) => require('fs').readFileSync(require('path').join(__dirname, '../../ui/src', p), 'utf8');
+  assert(/setFirmware\(d\.firmware\)/.test(ui('context/ConfigContext.jsx')) && /return useConfig\(\)\.firmware === 'v2';/.test(ui('pages/explorer/useSetup.js')), 'useOnV2 reads the shared configuration');
+});
+
+test('FV45 a number is a name on v1, and on v2 only a number a node can have is a key', () => {
+  // Each firmware in a process of its own: the shape is read once, from the setting the process starts with.
+  const read = (firmware) => {
+    const env = { ...process.env };
+    delete env.TAPESTRY_FIRMWARE;
+    if (firmware) env.TAPESTRY_FIRMWARE = firmware;
+    const code = `const R = require('./src/operations/resolve'), L = require('./src/operations/catalog/export/_letters'), N = require('./src/operations/catalog/graph/_nodes');
+      const of = (x) => [R.readingsOf(x).family === 'key', new RegExp(N.KEY_PATTERN).test(x), L.REF.test('tapestry:' + x)].map(Number).join('');
+      process.stdout.write(JSON.stringify(['2026', '7', 'foo#12', '99004', '99004-x', 'nostr#200000', '6c185a48-944e-42ad-b811-d12d816d6e1f'].map(of)));`;
+    return JSON.parse(require('child_process').execFileSync(process.execPath, ['-e', code], { cwd: require('path').join(__dirname, '../..'), env, encoding: 'utf8' })).join(' ');
+  };
+  assert(read(null) === '000 000 000 000 000 000 111', `v1: ${read(null)}`);
+  assert(read('v2') === '000 000 111 111 000 111 111', `v2: ${read('v2')}`);
+});
+
+// ── local, the weft of what is made here (ADR fibercode-v2/0003) ──
+const NUMBER = /^(?:[a-z][a-z0-9-]*#)?[1-9][0-9]*$/;
+const odd = (state) => state.nodes.filter((n) => !NUMBER.test(String(n.props.tapestryKey))).map((n) => [n.labels, n.props.tapestryKey]);
+const local = (id) => at(id, 'POST', 'lifecycle/export-local', {});
+
+let SHELF = null;
+/** A concept with a property, two elements, a set and a link of a type made here, over the strata. */
+function shelf() {
+  if (!SHELF) {
+    const one = v2(seeded().state, [at('lamp', 'POST', 'graph/create-concept', { name: 'lamp' }), at('type', 'POST', 'graph/create-element', { concept: '99001', name: 'shines on', fields: { alias: 'SHINES_ON' } })]);
+    const { concept } = F.data(one, 'lamp');
+    const two = v2(one.state(), [
+      at('a', 'POST', 'graph/create-element', { concept: concept.conceptHeader, name: 'Anglepoise' }),
+      at('b', 'POST', 'graph/create-element', { concept: concept.conceptHeader, name: 'Tizio' }),
+      at('set', 'POST', 'graph/create-set', { parent: concept.nodes.superset, name: 'desk lamps' }),
+      at('prop', 'POST', 'graph/add-property', { concept: concept.conceptHeader, name: 'colour', type: 'string' }),
+    ]);
+    const key = (id) => F.data(two, id).element.tapestryKey;
+    F.data(two, 'set'); F.data(two, 'prop');
+    const three = v2(two.state(), [at('link', 'POST', 'graph/add-relationship', { from: key('a'), to: key('b'), type: 'SHINES_ON' }), wire]);
+    F.data(three, 'link');
+    assert(F.data(three, 'wire').tight === true, show(F.data(three, 'wire').brokenEnds));
+    SHELF = { concept, a: key('a'), b: key('b'), state: three.state() };
+  }
+  return SHELF;
+}
+
+test('FV23 every key is a number, and what is made here is numbered in local', () => {
+  const s = shelf();
+  assert(odd(s.state).length === 0, show(odd(s.state)));
+  assert([s.concept.conceptHeader, ...Object.values(s.concept.nodes), s.a, s.b].every((k) => /^local#100000\d\d$/.test(k)), show([s.concept, s.a, s.b]));
+  const numbers = s.state.nodes.map((n) => n.props.tapestryKey).filter((k) => k.startsWith('local#')).map((k) => Number(k.slice(6))).sort((a, b) => a - b);
+  assert(numbers[0] === 10000000 && numbers.at(-1) === 10000000 + numbers.length - 1, `in a row from 10000000: ${show(numbers)}`);
+  assert(s.state.nodes.filter((n) => n.labels.includes('NostrEventTag')).every((n) => n.props.tapestryKey.startsWith('tag#')), 'tags');
+});
+
+test("FV24 a deleted node's number is never given again, and local keeps out of a loaded weft's block", () => {
+  const s = shelf();
+  const a = v2(s.state, [at('gone', 'POST', 'graph/delete-node', { node: s.b }), at('next', 'POST', 'graph/create-element', { concept: s.concept.conceptHeader, name: 'Arco' })]);
+  F.data(a, 'gone');
+  const key = F.data(a, 'next').element.tapestryKey;
+  assert(!s.state.nodes.some((n) => n.props.tapestryKey === key) && key !== s.b, key);
+  const cats = (block) => DOGS.replace('weft dogs 1', 'weft cats 1').replace(/ 1000(\d\d)/g, (_, n) => ` ${block}000${n}`);
+  const b = v2(seeded().state, [load('cats', cats(100)), at('lamp', 'POST', 'graph/create-concept', { name: 'lamp' })]);
+  F.data(b, 'cats');
+  const low = v2(seeded().state, [load('cats', cats(7)), at('lamp', 'POST', 'graph/create-concept', { name: 'lamp' })]);
+  F.data(low, 'cats');
+  assert(F.data(low, 'lamp').concept.conceptHeader === 'local#10000000', `a weft in block 7 doesn't move it: ${F.data(low, 'lamp').concept.conceptHeader}`);
+  assert(F.data(b, 'lamp').concept.conceptHeader === 'local#10100000', F.data(b, 'lamp').concept.conceptHeader);
+});
+
+test('FV25 export-local: a tight weft, the same bytes again, and a next version that only adds', async () => {
+  const s = shelf();
+  const a = v2(s.state, [out('seen', 'local'), local('one'), local('again'), out('read', 'local'), wefts('list'), at('more', 'POST', 'graph/create-element', { concept: s.concept.conceptHeader, name: 'Arco' }), local('two'), at('gone', 'POST', 'graph/delete-node', { node: s.b }), local('cut')]);
+  const one = F.data(a, 'one');
+  assert(one.version === 1 && one.file === 'local-1.weft' && one.leftOut === 0 && one.leftNodes.length === 0 && one.change.changes[0].change === 'weft-exported' && F.data(a, 'seen').text === one.text, show({ ...one, text: undefined }));
+  const file = await fibercode.read(one.text);
+  assert(fibercode.write(file.nodes, file.triples, file.weft) === one.text && file.weft.beneath.some(([n, v]) => n === 'meaning' && v === 1), show(file.weft));
+  assert([...file.nodes.values()].some((c) => c.alias === 'SHINES_ON') && [...file.nodes.values()].some((c) => c.name === 'lamp' && c.plural === 'lamps'), one.text.slice(0, 900));
+  // The vendored weaver and check wire, with nothing of the app's between.
+  const { weave } = await import('../../src/firmware/v2/fibercode/js/weave.mjs');
+  const whole = weave(WARP.text, [...CARRIED.map((w) => w.text), one.text]);
+  const { check } = await import('../../src/firmware/v2/fibercode/js/checkwire.mjs');
+  const rules = require('fs').readFileSync(require('../../src/operations/checkwire').RULES_FILE, 'utf8');
+  const ends = check([...whole.nodes.keys()], whole.triples, rules);
+  assert(ends.length === 0, show(ends));
+  const again = F.data(a, 'again');
+  assert(again.changed === false && again.change === null && again.text === one.text && F.data(a, 'read').text === one.text, 'the same file, and no new record');
+  const row = F.data(a, 'list').wefts.find((w) => w.own);
+  assert(row.name === 'local' && row.version === 1 && row.nodes === one.nodes && row.sha256 === one.sha256, show(row));
+  const two = F.data(a, 'two');
+  assert(two.version === 2 && two.loadedVersion === 1 && two.nodes === one.nodes + 1 && fibercode.compat(file, await fibercode.read(two.text)).length === 0, show({ ...two, text: undefined }));
+  F.data(a, 'gone');
+  assert(/removes 1 node/.test(F.refused(a, 'cut', 409, 'not-append-only').error), 'nothing may go');
+  F.refused(v2(seeded().state, [local('none')]), 'none', 404, 'nothing-local');
+});
+
+test('FV26 a weft whose block meaning has is left out, with the nodes only it holds', async () => {
+  const s = shelf();
+  const a = v2(s.state, [load('dogs', DOGS), at('lassie', 'POST', 'graph/create-element', { concept: 'dogs#100000', name: 'Lassie' }), local('file')]);
+  const d = F.data(a, 'file');
+  assert(show(d.sharesBlock) === show([{ weft: 'dogs', with: 'meaning' }]) && show(d.leftNodes) === show([{ key: F.data(a, 'lassie').element.tapestryKey, name: 'Lassie' }]) && d.leftOut === 1, show({ ...d, text: undefined }));
+  assert(!d.text.includes('Lassie') && !/^on dogs/m.test(d.text), 'neither is in the file');
+});
+
+test('FV27 local.weft loads where nothing was made yet, and numbering goes on after it', () => {
+  const s = shelf();
+  const { text, nodes, triples } = F.data(v2(s.state, [local('file')]), 'file');
+  const a = v2(seeded().state, [load('preview', text, '?dryRun=true'), load('local', text), out('back', 'local'), at('cup', 'POST', 'graph/create-concept', { name: 'cup' }), wire]);
+  const seen = F.data(a, 'preview');
+  assert(seen.tight === true && seen.nodes === nodes && seen.triples === triples, show(seen));
+  F.data(a, 'local');
+  assert(F.data(a, 'back').text === text && F.data(a, 'back').changed === false, 'byte for byte');
+  assert(F.data(a, 'cup').concept.conceptHeader === `local#${10000000 + nodes}` && F.data(a, 'wire').tight === true, F.data(a, 'cup').concept.conceptHeader);
+  const b = v2(lamp().state, [load('taken', text)]);
+  F.refused(b, 'taken', 409, 'reserved-name');
+  F.refused(v2(seeded().state, [load('tag', DOGS.replace('weft dogs 1', 'weft tag 1'))]), 'tag', 409, 'reserved-name');
+});
+
+// ── a tapestry made here, as a weft (ADR fibercode-v2/0004) ──
+const tapestry = (id, title) => at(id, 'POST', 'graph/create-element', { concept: 'meaning#100021', name: title });
+const exportOne = (id, key) => at(id, 'POST', 'lifecycle/export-tapestry', { tapestry: key });
+/** The state with a tapestry's list set to these nodes, as the Tapestries page's own writes leave it. */
+function listing(state, key, keys) {
+  const s = copy(state);
+  const of = (k) => s.nodes.find((n) => n.props.tapestryKey === k);
+  const tags = new Set(s.rels.filter((r) => r.type === 'HAS_TAG' && r.from === of(key).eid).map((r) => r.to));
+  const tag = s.nodes.find((n) => tags.has(n.eid) && n.props.type === 'json');
+  const json = JSON.parse(tag.props.value);
+  json.graph = { graphType: 'tapestry', nodes: keys.map((k) => ({ slug: k, uuid: of(k).props.uuid })), relationships: [], imports: [] };
+  tag.props.value = JSON.stringify(json);
+  return s;
+}
+
+test('FV28 export-tapestry: a weft of its own, tight, the same bytes where it is loaded, and already present where it was made', async () => {
+  const s = shelf();
+  const a = v2(s.state, [tapestry('t', 'Desk things'), at('cup', 'POST', 'graph/create-concept', { name: 'cup' })]);
+  const t = F.data(a, 't').element.tapestryKey;
+  const state = listing(a.state(), t, [s.concept.conceptHeader]);
+  const b = v2(state, [wefts('before'), exportOne('one', t), exportOne('again', t), wefts('after'), local('local')]);
+  const one = F.data(b, 'one');
+  const row = (id) => F.data(b, id).tapestries.find((x) => x.key === t);
+  assert(row('before').weft === 'desk-things' && row('before').version === 0 && row('after').version === 1 && row('after').nodes === one.nodes, show([row('before'), row('after')]));
+  assert(!F.data(b, 'after').wefts.some((w) => w.name === 'desk-things'), 'it is not a loaded weft here');
+  const file = await fibercode.read(one.text);
+  assert(file.weft.name === 'desk-things' && file.weft.version === 1 && one.file === 'desk-things-1.weft' && one.leftOut === 0 && one.outside.length === 0 && one.elsewhere.length === 0, show({ ...one, text: undefined }));
+  const whole = await fibercode.read(F.data(b, 'local').text);
+  const names = [...file.nodes.values()].map((c) => c.name);
+  assert(['lamp', 'Anglepoise', 'Tizio', 'desk lamps', 'colour', 'shines on'].every((n) => names.includes(n)) && !names.some((n) => /cup|Desk things/.test(n)), show(names));
+  assert([...file.nodes].every(([n, c]) => show(whole.nodes.get(n)) === show(c)), "local's numbers and contents");
+  assert(F.data(b, 'again').text === one.text && F.data(b, 'again').changed === false && F.data(b, 'again').change === null, 'the same file again, and no new record');
+  const c = v2(seeded().state, [load('seen', one.text, '?dryRun=true'), load('load', one.text), out('back', 'desk-things'), wire]);
+  assert(F.data(c, 'seen').tight === true && F.data(c, 'seen').nodes === one.nodes, show(F.data(c, 'seen')));
+  F.data(c, 'load');
+  assert(F.data(c, 'back').text === one.text && F.data(c, 'wire').tight === true, 'byte for byte, and tight');
+  assert(c.state().nodes.some((n) => n.props.tapestryKey === s.concept.conceptHeader.replace('local#', 'desk-things#')), 'the same number under its own name');
+  const back = v2(b.state(), [load('same', one.text, '?dryRun=true'), load('other', one.text.replace('weft desk-things 1', 'weft desk-things 2'))]);
+  assert(/already present/.test(F.refused(back, 'same', 409, 'already-loaded').error) && /second copy/.test(F.refused(back, 'other', 409, 'already-loaded').error), 'no second copy');
+});
+
+test('FV29 an empty tapestry, one named as a loaded weft, and a weft that only grows', async () => {
+  const s = shelf();
+  const a = v2(s.state, [tapestry('t', 'Lights'), tapestry('u', 'Dogs'), load('dogs', DOGS)]);
+  const [t, u] = ['t', 'u'].map((id) => F.data(a, id).element.tapestryKey);
+  const b = v2(a.state(), [exportOne('empty', t), exportOne('twin', u), exportOne('none', s.a)]);
+  const empty = F.data(b, 'empty');
+  assert(empty.nodes === 0 && empty.triples === 0 && empty.text.split('\n').length === 4 && F.data(b, 'twin').weft === `dogs-${u.slice(6)}`, show([empty, F.data(b, 'twin').weft]));
+  F.refused(b, 'none', 404, 'unknown-tapestry');
+  const l = v2(seeded().state, [load('load', empty.text), out('back', 'lights'), wire]);
+  assert(F.data(l, 'load').nodes === 0 && F.data(l, 'back').text === empty.text && F.data(l, 'wire').tight === true, 'an empty weft loads and comes back');
+  const c = v2(listing(b.state(), t, [s.concept.conceptHeader]), [exportOne('two', t), at('gone', 'POST', 'graph/delete-node', { node: s.b }), exportOne('cut', t)]);
+  assert(F.data(c, 'two').version === 2 && F.data(c, 'two').loadedVersion === 1, show({ ...F.data(c, 'two'), text: undefined }));
+  F.data(c, 'gone');
+  assert(/lights was changed.*removes 2 nodes/.test(F.refused(c, 'cut', 409, 'not-append-only').error), 'nothing may go');
+  F.refused(v2(listing(c.state(), t, []), [exportOne('unlisted', t)]), 'unlisted', 409, 'not-append-only');
+});
+
+test("FV30 what a tapestry's nodes link to and it doesn't hold is told, and is not in its file", async () => {
+  const s = shelf();
+  const a = v2(s.state, [tapestry('t', 'Cups'), at('cup', 'POST', 'graph/create-concept', { name: 'cup' }), load('dogs', DOGS)]);
+  const t = F.data(a, 't').element.tapestryKey;
+  F.data(a, 'dogs');
+  const cup = F.data(a, 'cup').concept.conceptHeader;
+  const b = v2(a.state(), [at('mug', 'POST', 'graph/create-element', { concept: cup, name: 'Mug' })]);
+  const mug = F.data(b, 'mug').element.tapestryKey;
+  const c = v2(b.state(), [at('link', 'POST', 'graph/add-relationship', { from: mug, to: s.a, type: 'SHINES_ON' })]);
+  F.data(c, 'link');
+  const d = v2(listing(c.state(), t, [cup, 'dogs#100000', s.b]), [exportOne('file', t)]);
+  const one = F.data(d, 'file');
+  assert(one.outside.some((x) => x.key === s.a && x.name === 'Anglepoise') && one.elsewhere.length === 1 && one.elsewhere[0].weft === 'dogs', show({ ...one, text: undefined }));
+  assert(one.leftNodes.some((x) => x.key === s.b) && !/Anglepoise|Tizio/.test(one.text) && /Mug/.test(one.text), show(one.leftNodes));
+  const e = v2(seeded().state, [load('load', one.text), wire]);
+  F.data(e, 'load');
+  assert(F.data(e, 'wire').tight === true, show(F.data(e, 'wire').brokenEnds));
+});
+
+const runReady = async (...args) => { await ready; return run(...args); };
+module.exports = { run: runReady };
+if (require.main === module) runReady().then((r) => process.exit(r.fail ? 1 : 0));

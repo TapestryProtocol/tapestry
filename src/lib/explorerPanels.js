@@ -134,6 +134,9 @@ function writeRouteSteps(steps) {
   }).join('.');
 }
 
+// A weft node's key stands in an address with its # written %23: a bare # would begin a fragment.
+const inAddress = (key) => String(key).replace(/#/g, '%23');
+
 function listRowAddress(row, source, currentPage) {
   const target = (row && row.target) || {};
   const route = Array.isArray(source && source.route) ? source.route : [];
@@ -142,12 +145,12 @@ function listRowAddress(row, source, currentPage) {
   const params = new URLSearchParams();
 
   if (target.concept) {
-    path = `/explorer/concept/${target.concept}`;
+    path = `/explorer/concept/${inAddress(target.concept)}`;
   } else if (target.relationship) {
     const r = target.relationship;
-    path = `/explorer/relationship/${r.type}/${r.from}/${r.to}`;
+    path = `/explorer/relationship/${r.type}/${inAddress(r.from)}/${inAddress(r.to)}`;
   } else if (target.node) {
-    path = `/explorer/node/${target.node}${tab === 'relationships' ? '/relationships' : ''}`;
+    path = `/explorer/node/${inAddress(target.node)}${tab === 'relationships' ? '/relationships' : ''}`;
     const fromKey = target.from || ((source && (source.table === 'elements' || source.table === 'relationships')) ? source.conceptKey : null);
     if (fromKey) params.set('from', fromKey);
   }

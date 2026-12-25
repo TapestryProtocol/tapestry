@@ -25,6 +25,8 @@ export function ConfigProvider({ children }) {
   // Consumed by AdminToolsPanel in Dashboard.jsx and the Open Neo4j Browser
   // button in pages/databases/Neo4jOverview.jsx. Story #19 / ADR 0017.
   const [neo4jBrowserUrl, setNeo4jBrowserUrl] = useState(null);
+  // 'v1' or 'v2', from the same answer; null until it is in. Read through explorer/useSetup.js's useOnV2().
+  const [firmware, setFirmware] = useState(null);
 
   useEffect(() => {
     fetch('/api/assistant/pubkey')
@@ -51,7 +53,10 @@ export function ConfigProvider({ children }) {
 
     fetch('/api/status')
       .then(r => r.json())
-      .then(d => { if (d.neo4jBrowserUrl) setNeo4jBrowserUrl(d.neo4jBrowserUrl); })
+      .then(d => {
+        if (d.neo4jBrowserUrl) setNeo4jBrowserUrl(d.neo4jBrowserUrl);
+        if (d.firmware) setFirmware(d.firmware);
+      })
       .catch(() => {});
   }, []);
 
@@ -61,7 +66,7 @@ export function ConfigProvider({ children }) {
     .catch(() => {}), []);
 
   return (
-    <ConfigContext.Provider value={{ taPubkey, ownerPubkey, ownerProfile, ownerOwnAssistantPubkey, refreshOwnerAssistant, aRelays, neo4jBrowserUrl }}>
+    <ConfigContext.Provider value={{ taPubkey, ownerPubkey, ownerProfile, ownerOwnAssistantPubkey, refreshOwnerAssistant, aRelays, neo4jBrowserUrl, firmware }}>
       {children}
     </ConfigContext.Provider>
   );

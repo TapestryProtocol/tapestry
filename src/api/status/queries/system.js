@@ -5,6 +5,7 @@
 
 const { exec } = require('child_process');
 const { getConfigFromFile } = require('../../../utils/config');
+const { isV2 } = require('../../../lib/installedFirmware');
 
 /**
  * Handler for getting system status
@@ -22,7 +23,9 @@ function handleStatus(req, res) {
         return res.json({
             output: stdout || stderr,
             strfryDomain: strfryDomain,
-            neo4jBrowserUrl: neo4jBrowserUrl
+            neo4jBrowserUrl: neo4jBrowserUrl,
+            // Which firmware the instance runs, so a page draws what only v2 has on v2 alone (ui useOnV2)
+            firmware: isV2() ? 'v2' : 'v1'
         });
     });
 }

@@ -13,15 +13,19 @@ const PANEL_LIMIT = 8;
 const PAGE_SIZE = 25;
 
 const UUID_RE = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
+// Firmware v2's keys: a warp node's number, all of which are 99000 to 99999, or a weft's name and a number.
+const NUMBER_RE = /^(?:99[0-9]{3}|[a-z][a-z0-9-]{0,62}#[1-9][0-9]{0,15})$/;
 
 /**
- * Parse a pasted tapestryKey or `tapestry:<uuid>`. Returns lowercased UUID or null.
+ * Parse a pasted tapestryKey or `tapestry:<uuid>`. Returns it lowercased, or null. `v2` takes firmware v2's keys too; on
+ * v1 no node has one, so a number is text to search for.
  */
-function parseKeyInput(raw) {
+function parseKeyInput(raw, { v2 = false } = {}) {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
   const candidate = trimmed.toLowerCase().startsWith('tapestry:') ? trimmed.slice('tapestry:'.length) : trimmed;
+  if (v2 && NUMBER_RE.test(candidate)) return candidate;
   return UUID_RE.test(candidate) ? candidate.toLowerCase() : null;
 }
 
@@ -36,10 +40,13 @@ function searchUrl(q, { limit = PAGE_SIZE, offset = 0, tapestry } = {}) {
   return `/api/tapestry/graph/search-explorer?${params.toString()}`;
 }
 
+// A weft node's key stands in an address with its # written %23: a bare # would begin a fragment.
+const inAddress = (key) => String(key).replace(/#/g, '%23');
+
 /** Destination href for a search result row (always with no route: B25 / B13 rule f). */
 function resultHref(item) {
   if (!item || !item.tapestryKey) return '/explorer/concepts';
-  return item.kind === 'concept' ? `/explorer/concept/${item.tapestryKey}` : `/explorer/node/${item.tapestryKey}`;
+  return item.kind === 'concept' ? `/explorer/concept/${inAddress(item.tapestryKey)}` : `/explorer/node/${inAddress(item.tapestryKey)}`;
 }
 
 function splitBold(template, values) {

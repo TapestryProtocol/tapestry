@@ -31,12 +31,14 @@
  * firmware-edited with the edits and words saying how to go ahead, and writes nothing. A dry run runs as before and adds
  * the edits. With no edits every answer is as before. Edits that can't be read answer 500 edits-unreadable, and nothing
  * runs: a reinstall never goes ahead blind. Local trust off still refuses first.
+ *
+ * On firmware v2 the route answers 409 not-v1 and nothing runs: this install would put firmware v1 beside it.
  */
 
 const { localTrustOn } = require('../../lib/instance-access');
 const { answerFailure } = require('../../lib/answer-failure');
-const { handleFirmwareInstall } = require('../../firmware/install');
 const installedFirmware = require('../../lib/installedFirmware');
+const { NOT_ON_V2, handleFirmwareInstall } = require('../../firmware/install');
 
 const LOCAL_TRUST_OFF = 'Firmware was not installed. This route installs through calls the server makes to itself, which '
   + 'it accepts only while local trust is on, and local trust is off here (TAPESTRY_LOCAL_TRUST=off). Put firmware in '
@@ -150,6 +152,7 @@ function keptNotWritten(why) {
 }
 
 async function firmwareInstallRoute(req, res) {
+  if (installedFirmware.isV2()) return res.status(409).json({ success: false, code: 'not-v1', error: NOT_ON_V2 });
   if (!localTrustOn()) {
     return res.status(409).json({ success: false, code: 'local-trust-off', error: LOCAL_TRUST_OFF });
   }

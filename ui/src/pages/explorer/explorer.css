@@ -4481,6 +4481,246 @@
   }
 }
 
+/* ADR fibercode-v2/0001: the Findings page, and the broken ends a refused change lists. */
+.explorer .explorer-findings {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+}
+.explorer .explorer-tight {
+  max-width: var(--container-prose);
+  padding: var(--space-4);
+  border: var(--line-1) solid var(--tone-emerald-border);
+  border-radius: var(--radius-lg);
+  background: var(--tone-emerald-bg);
+  color: var(--text-body);
+}
+.explorer .explorer-tight-title {
+  color: var(--tone-emerald-text);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-broken-ends,
+.explorer .explorer-broken-ends ul,
+.explorer .explorer-rule-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.explorer .explorer-broken-ends,
+.explorer .explorer-rule-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-broken-ends ul {
+  padding-left: var(--space-4);
+}
+.explorer .explorer-broken-rule {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-rule-holds {
+  color: var(--tone-emerald-text);
+}
+.explorer .explorer-rule-broken {
+  color: var(--tone-red-text);
+}
+
+/* The Findings page's demo panel (docs/fibercode-v2/DEMO.md). */
+.explorer .explorer-wefts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: var(--container-prose);
+}
+.explorer .explorer-weft-table {
+  border-collapse: collapse;
+}
+.explorer .explorer-weft-table th,
+.explorer .explorer-weft-table td {
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+  border-bottom: var(--line-1) solid var(--border-default);
+  text-align: left;
+}
+.explorer .explorer-demo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: var(--container-prose);
+  padding: var(--space-4);
+  border: var(--line-1) dashed var(--border-default);
+  border-radius: var(--radius-lg);
+}
+.explorer .explorer-demo-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.explorer .explorer-demo-list > li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* The Wefts tab (ADR fibercode-v2/0002): the Tapestries page's list and dialog, whose own classes take the Explorer's
+   tokens here. What the dialog's own classes read (--bsp- names, --accent) WeftsPage sets, as TemporaryFileControls does. */
+.explorer .explorer-weft-files {
+  padding: var(--space-4) 0;
+}
+.explorer .explorer-weft-files .data-table {
+  width: auto;
+}
+.explorer .explorer-weft-files .data-table th,
+.explorer .explorer-weft-files .data-table td {
+  padding: var(--space-2) var(--space-6) var(--space-2) 0;
+  border-bottom: var(--line-1) solid var(--border-default);
+  color: var(--text-body);
+  font-size: var(--text-sm);
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+.explorer .explorer-weft-files .data-table tbody tr:hover {
+  background: none;
+}
+.explorer .explorer-weft-files .btn {
+  min-height: var(--control-h);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+.explorer .explorer-weft-files .btn-secondary {
+  border: var(--line-2) solid var(--text-link);
+  background: transparent;
+  color: var(--text-link);
+}
+@media (max-width: 1023px) {
+  .explorer .explorer-weft-files > section {
+    overflow-x: auto;
+  }
+}
+
+/* The Set up page (SetupPage.jsx): a first install, one card a step in one prose-wide column. The number of a step is the
+   list's own, drawn beside its card's name. The bar fills with the brand's aurora, the one place it stands on the page. */
+.explorer .explorer-setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: var(--container-prose);
+  margin: var(--space-6) auto var(--space-12);
+}
+.explorer .explorer-setup-head,
+.explorer .explorer-setup-message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-setup-steps,
+.explorer .explorer-setup-packs {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.explorer .explorer-setup-steps {
+  gap: var(--space-4);
+}
+.explorer .explorer-setup-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.explorer .explorer-setup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+.explorer .explorer-setup-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.explorer .explorer-setup-says,
+.explorer .explorer-setup-note,
+.explorer .explorer-setup-count {
+  color: var(--text-muted);
+}
+.explorer .explorer-setup-row > button,
+.explorer .explorer-setup-done {
+  flex: none;
+}
+.explorer .explorer-setup-done {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+}
+.explorer .explorer-setup-tick {
+  width: var(--shape-md);
+  height: var(--shape-md);
+  fill: none;
+  stroke: var(--tone-emerald-icon);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.explorer .explorer-setup-packs > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-setup-packs > li:last-child {
+  padding-bottom: 0;
+}
+.explorer .explorer-setup-pack-name {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-setup-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-setup-progress-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.explorer .explorer-setup-percent {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.explorer .explorer-setup-track {
+  height: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--surface-muted);
+}
+.explorer .explorer-setup-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--gradient-aurora);
+}
+.explorer .explorer-setup-end {
+  display: flex;
+  justify-content: flex-end;
+}
+
+
 /* ── Firmware safety: the group in the account menu, and the lock line (firmware-safety-switch #3; ADR
    firmware-safety-switch/0003 §§ 2 and 6; design guide, "Firmware safety, and firmware's own items"). Tokens only, no
    new token, no motion; nothing red but a failure panel. ── */

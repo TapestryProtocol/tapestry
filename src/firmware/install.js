@@ -1256,6 +1256,9 @@ async function pass_communityReferences(opts = {}) {
 
 // ── Full install ─────────────────────────────────────────────
 
+/** Firmware v2 is written from its own files; this install's concepts beside it would be a second firmware in one graph. */
+const NOT_ON_V2 = 'This instance runs firmware v2 (TAPESTRY_FIRMWARE=v2), and this installs firmware v1. Use the Set up page, or lifecycle install-setup. Nothing changed.';
+
 /**
  * The install, counted for its whole run in src/firmware/inFlight.js, whether it returns or throws, so the
  * deploy-safety answer is unsafe until it ends and a merge can't redeploy the instance mid-install (story
@@ -1263,6 +1266,7 @@ async function pass_communityReferences(opts = {}) {
  * route, so the Dashboard's button, the loopback call and the install at first start, and a dry run too.
  */
 async function install(opts = {}) {
+  if (require('../lib/installedFirmware').isV2()) throw new Error(NOT_ON_V2);
   const leave = installsInFlight.enter('firmware-install');
   try {
     return await runInstall(opts);
@@ -1572,3 +1576,4 @@ if (require.main === module) {
 }
 
 module.exports = { install, pass1_bootstrap, pass2_enrich, pass_communityReferences, handleFirmwareInstall };
+module.exports.NOT_ON_V2 = NOT_ON_V2;

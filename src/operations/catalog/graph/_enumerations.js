@@ -57,6 +57,7 @@
  * assistant's key are required when first called. It never signs, publishes or reads a secret key.
  */
 
+const { KEY_BODY_LOWER } = require('../../../lib/tapestry-key-shape');
 const { refusal } = require('../../refusal');
 const R = require('../../reads');
 const K = require('./_concepts');
@@ -67,7 +68,7 @@ const EL = require('./_elements');
 const P = require('./_properties');
 
 /** A value: tapestry: and a tapestryKey as the graph mints one, lowercase, in the UUID's 8-4-4-4-12 form (Decision 6). */
-const REF = /^tapestry:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const REF = new RegExp(`^tapestry:(${KEY_BODY_LOWER})$`);
 /** The reference a piece must accept (Decision 4). Every reference is 45 characters long, as this one is. */
 const SAMPLE = 'tapestry:00000000-0000-4000-8000-000000000000';
 /** `n` references, each naming a different key, SAMPLE first: what a list piece is tried with (Amendment 2, item 1). */

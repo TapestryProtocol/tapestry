@@ -17,6 +17,10 @@ import WordGraphical from './WordGraphical';
 import WordRelationships from './WordRelationships';
 import NodesPage from './NodesPage';
 import PicturePage from './PicturePage';
+import FindingsPage from './FindingsPage';
+import WeftsPage from './WeftsPage';
+import SetupPage from './SetupPage';
+import ExplorerStart from './ExplorerStart';
 import HealthAuditPage, { HealthAuditJsonSchemas, HealthAuditNodeStatus, HealthAuditOverviewTab, HealthAuditPart, HealthAuditToOverview } from './HealthAuditPage';
 import RelationshipPage from './RelationshipPage';
 import SearchResultsPage from './SearchResultsPage';
@@ -27,10 +31,13 @@ import SearchResultsPage from './SearchResultsPage';
  * one route, { path: '/explorer', element: <ExplorerPage />, children: explorerRoutes }, whose page keeps the gate and
  * the frame and renders the matched child through <Outlet>.
  *
- *   /explorer                          the Concepts table, with replace
+ *   /explorer                          the Concepts table, with replace; the Set up page while the graph is blank
  *   /explorer/concepts                 the Concepts page: K1's head and the Concepts table
  *   /explorer/nodes                    the Nodes page: K1's head and the Nodes table
  *   /explorer/picture                  the Picture page: K1's head and the whole graph's picture
+ *   /explorer/findings                 the Findings page: where the graph breaks the firmware's rules
+ *   /explorer/wefts                    the Wefts page: the loaded .weft files, to load and export
+ *   /explorer/setup                    the Set up page: a first install, step by step
  *   /explorer/health-audit             the Health Audit page on "Overview": K1's head and the audit's checks;
  *                                      /node-status, /json-schemas and /node-reduction open its other sub-tabs; any
  *                                      other path under it opens "Overview", with replace and the query kept
@@ -68,7 +75,7 @@ function ToWordOverview() {
 }
 
 const explorerRoutes = [
-  { index: true, element: <Navigate to={CONCEPTS_PATH} replace /> },
+  { index: true, element: <ExplorerStart /> },
   { path: 'concepts', element: <ConceptsPage /> },
   {
     path: 'concept/:key',
@@ -100,6 +107,9 @@ const explorerRoutes = [
   },
   { path: 'nodes', element: <NodesPage /> },
   { path: 'picture', element: <PicturePage /> },
+  { path: 'findings', element: <FindingsPage /> },
+  { path: 'wefts', element: <WeftsPage /> },
+  { path: 'setup', element: <SetupPage /> },
   {
     path: 'health-audit',
     element: <HealthAuditPage />,

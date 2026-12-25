@@ -352,6 +352,9 @@ function answerOf(status, body, networkError) {
   // name-in-use names the concept where the name is in use, by its tapestryKey (story tapestry-explorer-change #20; ADR
   // tapestry-explorer-change/0020 Decision 8): the edit's CH49 names that concept.
   if (b && Array.isArray(b.concepts)) refused.concepts = b.concepts.filter((c) => typeof c === 'string');
+  // broken-end names each rule the write would have broken, and where (ADR fibercode-v2/0001).
+  const ends = brokenEndsOf(b && b.brokenEnds);
+  if (ends.length) refused.brokenEnds = ends;
   // A load-bearing refusal of update-node names every field the save would change (firmware-safety-switch #4, ADR
   // firmware-safety-switch/0004 § 2a): the edit card reads them.
   if (b && Array.isArray(b.fields)) refused.fields = b.fields.filter((f) => typeof f === 'string');
@@ -359,6 +362,16 @@ function answerOf(status, body, networkError) {
   if (b && Array.isArray(b.missing)) refused.missing = b.missing.filter((m) => typeof m === 'string');
   return refused;
 }
+
+/** A refusal's or a findings read's broken ends, each { rule, says, tapestryKey, name, inGraph }, whatever was sent. */
+function brokenEndsOf(list) {
+  const text = (x) => (typeof x === 'string' && x !== '' ? x : null);
+  return (Array.isArray(list) ? list : []).filter((e) => isObject(e) && text(e.rule))
+    .map((e) => ({ rule: e.rule, says: text(e.says), tapestryKey: text(e.tapestryKey), name: text(e.name), inGraph: e.inGraph === true }));
+}
+
+/** An outcome's refused, with the answer's broken ends when it has any. */
+const withEnds = (refused, answer) => (Array.isArray(answer.brokenEnds) ? { ...refused, brokenEnds: answer.brokenEnds } : refused);
 
 // ── each problem's words (Decision 7; the design guide's table) ──
 
@@ -742,7 +755,7 @@ function deleteOutcome(answer) {
   if (a.kind === 'held') return Array.isArray(a.concepts) ? { kind: 'held', concepts: a.concepts } : { kind: 'held' };
   if (a.kind === 'unreached') return { kind: 'unreached' };
   if (saysAtoms(a)) return { kind: 'blocked', atoms: true };
-  if (a.kind !== 'done') return withLock({ kind: 'refused', code: typeof a.code === 'string' ? a.code : null }, a);
+  if (a.kind !== 'done') return withLock(withEnds({ kind: 'refused', code: typeof a.code === 'string' ? a.code : null }, a), a);
   const d = isObject(a.data) ? a.data : {};
   if (d.outcome === 'would-delete') return { kind: 'confirm', data: d };
   if (d.outcome === 'blocked') {
@@ -862,7 +875,7 @@ function relationshipOutcome(answer) {
     const r = { kind: 'refused', code: typeof a.code === 'string' ? a.code : null };
     if (typeof a.input === 'string') r.input = a.input;
     if (isObject(a.step)) r.step = { index: a.step.index, op: a.step.op };
-    return r;
+    return withEnds(r, a);
   }
   const d = isObject(a.data) ? a.data : {};
   if (Array.isArray(d.steps)) return { kind: 'moved', change: moveChange(d) };
@@ -1041,7 +1054,7 @@ function setOutcome(answer) {
   if (a.kind === 'refused') {
     const r = { kind: 'refused', code: a.code };
     if (typeof a.input === 'string') r.input = a.input;
-    return withLock(r, a);
+    return withLock(withEnds(r, a), a);
   }
   const d = a.kind === 'done' && isObject(a.data) ? a.data : null;
   if (!d) return { kind: 'refused', code: null };
@@ -1998,7 +2011,7 @@ function moveOutcome(answer) {
   if (a.kind === 'refused') {
     const r = { kind: 'refused', code: a.code };
     if (typeof a.input === 'string') r.input = a.input;
-    return r;
+    return withEnds(r, a);
   }
   const d = a.kind === 'done' && isObject(a.data) ? a.data : null;
   if (d && d.outcome === 'moved') return { kind: 'moved', change: changeOf(d) };
@@ -2175,6 +2188,7 @@ function moveBackLine(move, name, WORDS) {
 }
 
 module.exports = {
+  brokenEndsOf,
   propertiesWriter, propertyRows, sourceChoices, typeWords, theirsLine, addInputs, changeInputs, confirmRows, oneForm, propertyFailure, propertyToast, failsAddress,
   canChange, formFields, slugOf, fieldsOf, answerOf, problemLine, problemTargets, LINES, LOOKUP_PAUSE, nameKey, matchLine, nameBox,
   descriptionOffer, authorWords, notRequired, withoutRequired, keepOrder,

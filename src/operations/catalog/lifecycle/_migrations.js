@@ -15,7 +15,7 @@
  * operation. Nothing is required at load.
  */
 
-const { LABEL, KEY_RULE, UUID_INDEX } = require('../../../lib/tapestry-key-cypher');
+const { LABEL, KEY_RULE, UUID_INDEX, numberNode } = require('../../../lib/tapestry-key-cypher');
 
 const MAX_PASSES = 3;
 const KEYS_BATCH = 10000;
@@ -201,7 +201,7 @@ async function runKeysPass(system, skip) {
     "MATCH (n) WHERE (NOT n:${LABEL} OR n.tapestryKey IS NULL OR n.tapestryKey = '{}') AND NOT coalesce(n.tapestryKey, '') IN $skip RETURN n",
     "SET n:${LABEL}
      FOREACH (_ IN CASE WHEN n.tapestryKey = '{}' THEN [1] ELSE [] END | REMOVE n.tapestryJsonUpdatedAt)
-     FOREACH (_ IN CASE WHEN n.tapestryKey IS NULL OR n.tapestryKey = '{}' THEN [1] ELSE [] END | SET n.tapestryKey = randomUUID())",
+     ${require('../../../lib/installedFirmware').isV2() ? numberNode('n') : "FOREACH (_ IN CASE WHEN n.tapestryKey IS NULL OR n.tapestryKey = '{}' THEN [1] ELSE [] END | SET n.tapestryKey = randomUUID())"}",
     {batchSize: ${KEYS_BATCH}, parallel: false, retries: 3, params: {skip: $skip}})
     YIELD batches, total, committedOperations, failedOperations, failedBatches, retries, errorMessages
     RETURN batches, total, committedOperations, failedOperations, failedBatches, retries, errorMessages`, { skip });

@@ -14213,6 +14213,7 @@ test('OP6: every pairing and owner-page next step leads to a working page, every
     'bad-parent': 'parent item is not valid',
     'bad-schema': 'field rules are not valid',
     'bad-type': 'type is not valid',
+    'broken-end': 'this change would break one of the brain\'s built-in rules',
     'concept-needed': 'a category must be chosen',
     'enumerated-field': 'this change would leave a field unable to hold what it points to',
     'firmware-concept': 'built-in category is locked',

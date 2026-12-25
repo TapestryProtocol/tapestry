@@ -88,8 +88,11 @@ function rawRows(properties) {
   });
 }
 
+// A weft node's key stands in an address with its # written %23: a bare # would begin a fragment.
+const inAddress = (key) => String(key).replace(/#/g, '%23');
+
 function shortAddress(origin, key) {
-  return `${String(origin || '').replace(/\/$/, '')}/explorer/node/${key}`;
+  return `${String(origin || '').replace(/\/$/, '')}/explorer/node/${inAddress(key)}`;
 }
 
 const DIFF_LIMIT = 20;

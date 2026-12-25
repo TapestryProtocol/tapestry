@@ -25,6 +25,12 @@
  * The change and its entry are kept together or not at all. The context carries nothing that signs or publishes
  * (Decision 10): graph writes never sign (design D1).
  *
+ * The check wire (ADR check-wire/0001, src/operations/checkwire/) judges the whole transaction, a batch's steps together.
+ * In enforce, the default on firmware v2, attempt snapshots the graph before the write's first statement and after its
+ * last, and a broken end the graph didn't have is refused broken-end, which rolls the write back. In report, both
+ * snapshots are read outside the transaction, before it opens and once it has committed, and a new broken end is logged:
+ * nothing the check does can fail the write. off, the default on v1, checks nothing.
+ *
  * The owner's protected concepts (story graph-operations-first-slice #100, ADR graph-operations-first-slice/0100
  * Decision 4) hold every write here by a caller other than the owner and a local one: writeStep reads the protected
  * state through the transaction before the guards, takes the write's `ruling` off its inputs (a batch's step that cites
@@ -46,6 +52,7 @@ const { findRule } = require('./rules');
 const { recordChange } = require('./changes');
 const { refusal } = require('./refusal');
 const PC = require('./protected');
+const CW = require('./checkwire');
 
 const CHANGE_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 // What Neo4j gives a statement when a node it needs was deleted by another transaction meanwhile (ADR 0026 Decision 6;
@@ -59,19 +66,23 @@ class RolledBack {
 
 /** Run a write through the path; resolves the answer's data. Once more when its first attempt met a vanished node. */
 async function applyWrite(op, inputs, context) {
+  const mode = CW.mode();
+  const outside = (cypher, params) => graph.read(cypher, params);
+  const watch = mode === 'report' ? await CW.quietly(() => CW.begin(outside, { as: mode })) : null;
   let data;
   try {
     try {
-      data = await attempt(op, inputs, context);
+      data = await attempt(op, inputs, context, mode);
     } catch (e) {
       if (!(e && e.code === VANISHED)) throw e;
-      data = await attempt(op, inputs, context);
+      data = await attempt(op, inputs, context, mode);
     }
   } catch (e) {
     // A dry run rolled back: nothing was committed, so there is no work after the commit to do (step 7).
     if (e instanceof RolledBack) return e.data;
     throw e;
   }
+  if (watch) await CW.quietly(() => CW.finish(watch, outside, `${op.group} ${op.name}`));
   return afterCommit(op, data, inputs, context);
 }
 
@@ -88,11 +99,15 @@ async function afterCommit(op, data, inputs, context) {
 }
 
 /** One attempt at a write: its own transaction, from the start. */
-async function attempt(op, inputs, context) {
+async function attempt(op, inputs, context, mode) {
   return graph.writeTransaction(async (tx) => {
     // Taken once per attempt: the driver runs this function again after a transient error.
     const at = new Date().toISOString();
-    return writeStep(tx, op, inputs, context, at);
+    const read = (cypher, params) => tx.read(cypher, params);
+    const watch = mode === 'enforce' ? await CW.begin(read, { as: mode }) : null;
+    const data = await writeStep(tx, op, inputs, context, at);
+    await CW.finish(watch, read, `${op.group} ${op.name}`);
+    return data;
   });
 }
 

@@ -1,0 +1,84 @@
+// The firmware rules R1-R11 for firmware-v2.warp (Kelvin 99), as Datalog.
+// Input: node(N) and triple(A, B, C). Output: finding(Rule, Node).
+// R0 (each number names one node) holds by the format itself: fibercode can't repeat a number.
+
+// The numbers the rules name
+#const concept           = 99000. // κ
+#const relationship_type = 99001. // ρ
+#const intension         = 99003. // ν
+#const HAS_ELEMENT            = 99004. // ε
+#const IS_THE_CONCEPT_FOR     = 99005. // ι
+#const IS_THE_JSON_SCHEMA_FOR = 99006. // β
+#const IS_A_SUPERSET_OF       = 99007. // π
+#const set_concept = 99016. // τ
+#const word        = 99019. // ω
+#const property    = 99022.
+#const json_schema = 99028.
+#const ENUMERATES  = 99032.
+
+// ---- The class thread -------------------------------------------------------
+// initiation: concept C names its superset S
+initiation(C, S)  :- triple(C, IS_THE_CONCEPT_FOR, S).
+// propagation: from superset S, zero or more IS_A_SUPERSET_OF hops reach U
+propagation(S, S) :- initiation(_, S).
+propagation(S, U) :- propagation(S, V), triple(V, IS_A_SUPERSET_OF, U).
+// termination: U has X as an element
+termination(U, X) :- triple(U, HAS_ELEMENT, X).
+// X is an instance of C when C's class thread ends at X
+instance(X, C)    :- initiation(C, S), propagation(S, U), termination(U, X).
+// a set is a superset, or anything propagation reaches from one
+set(U)            :- propagation(_, U).
+
+// ---- R1: every node is an instance of some concept ---------------------------
+has_concept(X) :- instance(X, _).
+finding(r1, X) :- node(X), not has_concept(X).
+
+// ---- R2: every middle ply names a relationship type --------------------------
+finding(r2, T) :- triple(_, T, _), not instance(T, relationship_type).
+
+// ---- R3: anything with an instance is a concept ------------------------------
+has_instance(C) :- instance(_, C).
+finding(r3, C)  :- has_instance(C), not instance(C, concept).
+
+// ---- R4: no node is of two sorts ---------------------------------------------
+sort(X, concept)           :- instance(X, concept).
+sort(X, relationship_type) :- instance(X, relationship_type).
+sort(X, set_concept)       :- set(X).
+sort(X, intension)         :- instance(X, intension).
+finding(r4, X) :- sort(X, A), sort(X, B), A != B.
+
+// ---- R5: every concept has exactly one superset ------------------------------
+// "exactly one" = at least one, and not two different ones
+is_concept(C)     :- instance(C, concept).
+has_superset(C)   :- triple(C, IS_THE_CONCEPT_FOR, _).
+two_supersets(C)  :- triple(C, IS_THE_CONCEPT_FOR, S1), triple(C, IS_THE_CONCEPT_FOR, S2), S1 != S2.
+finding(r5, C) :- is_concept(C), not has_superset(C).
+finding(r5, C) :- is_concept(C), two_supersets(C).
+
+// ---- R6: only sets have elements or subsets ----------------------------------
+finding(r6, X) :- triple(X, HAS_ELEMENT, _), not set(X).
+finding(r6, X) :- triple(X, IS_A_SUPERSET_OF, _), not set(X).
+
+// ---- R7: every concept has exactly one intension -----------------------------
+validator(I, C)    :- triple(I, IS_THE_JSON_SCHEMA_FOR, C), instance(I, intension).
+has_intension(C)   :- validator(_, C).
+two_intensions(C)  :- validator(I, C), validator(J, C), I != J.
+finding(r7, C) :- is_concept(C), not has_intension(C).
+finding(r7, C) :- is_concept(C), two_intensions(C).
+
+// ---- R8: IS_A_SUPERSET_OF is a relationship type -----------------------------
+pi_is_type :- instance(IS_A_SUPERSET_OF, relationship_type).
+finding(r8, IS_A_SUPERSET_OF) :- node(IS_A_SUPERSET_OF), not pi_is_type.
+
+// ---- R9: every set is an element of the set concept --------------------------
+finding(r9, U) :- set(U), not instance(U, set_concept).
+
+// ---- R10: X is a word exactly when every other concept it's an instance of has a JSON schema for its intension
+schema_described(C) :- triple(I, IS_THE_JSON_SCHEMA_FOR, C), instance(I, json_schema).
+not_wordlike(X)     :- instance(X, C), C != word, not schema_described(C).
+finding(r10, X) :- instance(X, word), not_wordlike(X).
+finding(r10, X) :- node(X), not instance(X, word), not not_wordlike(X).
+
+// ---- R11: every enumeration runs from a set to a property --------------------
+finding(r11, A) :- triple(A, ENUMERATES, _), not set(A).
+finding(r11, A) :- triple(A, ENUMERATES, B), not instance(B, property).

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { lockSentence } from '@tapestry/explorerSafety';
-import { WORDS, fill, within } from '@tapestry/explorerWords';
+import { FINDINGS, WORDS, fill, within } from '@tapestry/explorerWords';
 import { Button } from './ds/Button';
+import BrokenEnds from './BrokenEnds';
 import LockLine from './LockLine';
 import { Runs, boldWords } from './Runs';
 
@@ -14,6 +15,8 @@ import { Runs, boldWords } from './Runs';
  *              (story tapestry-explorer-change #5; ADR tapestry-explorer-change/0005 Decision 6)
  *   held       CH43, then CH47 with the concept
  *   unreached  CH43, then CH52 and "Try again" (X33), which sends the same change again
+ *   broken     a refusal broken-end, whatever `sentence` says: what the change would have broken, rule by rule, each node
+ *              by name with its link (ADR fibercode-v2/0001)
  *   refused    CH43, then CH54 and "Show the technical details" (CH53), which opens the refusal's code alone
  *
  * No panel shows the operation's own message, a design number or a command name: answerOf never hands them on.
@@ -92,7 +95,13 @@ export default function ChangeFailure({ answer, concept, name, count, panelLines
   if (!answer) return null;
   let sentence = null;
   let more = null;
-  if (given !== null) {
+  if (answer.code === 'broken-end') {
+    const ends = answer.brokenEnds || [];
+    sentence = ends.length
+      ? FINDINGS.refused[new Set(ends.map((e) => e.rule)).size === 1 ? 0 : 1]
+      : FINDINGS.refusedMissing;
+    more = <BrokenEnds ends={ends} />;
+  } else if (given !== null) {
     sentence = given;
   } else if (answer.kind === 'fields') {
     const [many, one] = fieldsWords || [WORDS.CH44[1], WORDS.CH44one];

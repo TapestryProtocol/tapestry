@@ -102,6 +102,8 @@ const self = {
   // The placeholder test, for graph list-nodes' kind (ADR tapestry-explorer-nodes/0001 Decision 2): one test, so the
   // Nodes table and check-brain count the same placeholders. The rule registry reads no other property of a rule.
   PLACEHOLDER,
+  // The nodes R1 judges, in Cypher for node variable n: the check wire takes the same ones (ADR check-wire/0001).
+  JUDGED: `${KEYED} AND ${NOT_LEFT_OUT}`,
 
   subjectOf(item) {
     return { kind: 'node', key: item.node };

@@ -26,11 +26,12 @@
  * when it holds one (ADR graph-operations-first-slice/0100 Decision 4).
  */
 
+const { KEY_BODY } = require('../lib/tapestry-key-shape');
 const { refusal } = require('./refusal');
 const { keyNode } = require('../lib/tapestry-key-cypher');
 
 const ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
+const KEY = new RegExp(`^${KEY_BODY}$`);
 
 /**
  * One change in an entry: what it did, and the tapestryKeys it touches in node, from, to, concept or nodes. A field
