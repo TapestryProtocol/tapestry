@@ -14,6 +14,8 @@
  *   IM6  strfry/publish finds a deletion's target through the relay alone, and refuses when nothing answers.
  *   IM7  Each item of a zip counts once: a malformed one as failed, a locked one as refused.
  *   IM8  An item whose lock check can't be made is failed and not written, and the zip's other items go in.
+ *   IM9  set-b-tag, the zip import and event-update give one answer for one link.
+ *   IM10 set-b-tag checks every tag of the event it would sign, and still takes a tag out.
  */
 
 const F = require('./helpers/importLockChild');
@@ -369,6 +371,62 @@ test('IM8: a zip item whose lock check fails is listed as failed and not written
       `safety=${safetyOn}: the second item failed and the others went in; got ${got.status} ${show(got.body)}`);
     assert(got.published === 2 && got.body.results[1].error && got.body.refusedCount === 0,
       `safety=${safetyOn}: the failed item has its reason and wasn't published; got published=${got.published} ${show(got.body.results)}`);
+  }
+});
+
+// ── One answer for one link ──────────────────────────────────────────────────────────────────────────────────────
+
+test('IM9: set-b-tag, the zip import and event-update give one answer for one link, and a refusal signs, publishes and writes nothing', () => {
+  const FROM = [['ord-one', U.ordOne], ['fw-one', U.fwOne]];
+  const TO = [['the record', U.record, 'record'], ['a firmware node', U.fwTwo, 'firmware'], ['a firmware header', U.wordHeader, 'firmware'], ['an ordinary node', U.ordTwo, 'ordinary'], ['another author\'s node', at(39998, 'shared', OTHER), 'ordinary']];
+  for (const safetyOn of [true, false]) {
+    for (const listed of [true, false]) {
+      const cases = [];
+      const links = [];
+      for (const [d, uuid] of FROM) for (const [to, target, what] of TO) for (const marker of ['pointer', 'inherit']) {
+        const name = `${marker} from ${d} to ${to}`;
+        links.push({ name, uuid, target, what, marker });
+        const ev = event(d, [['name', d], ['b', target, marker]], { pubkey: TA });
+        cases.push(zip(`zip: ${name}`, ev, { listed }), update(`event-update: ${name}`, ev, { listed }), { name: `set-b-tag: ${name}`, run: 'set-b-tag', body: { uuid, target, marker }, listed });
+      }
+      const got = F.runCases(cases, { safetyOn });
+      for (const { name, uuid, target, what, marker } of links) {
+        const z = got[`zip: ${name}`];
+        const u = got[`event-update: ${name}`];
+        const s = got[`set-b-tag: ${name}`];
+        const label = `${name}, safety=${safetyOn}, ${listed ? 'listed' : 'unlisted'}`;
+        const refused = what === 'record' || !listed || (safetyOn && uuid === U.fwOne);
+        const code = (z.body.refused[0] || {}).code || null;
+        assert((code !== null) === refused && (u.status === 409) === refused && (s.status === 409) === refused, `${label}: the three routes ${refused ? 'refuse' : 'take'} it; got zip ${code}, event-update ${u.status}, set-b-tag ${s.status} ${show(s.body)}`);
+        if (refused) {
+          assert(u.body.code === code && s.body.code === code, `${label}: one code; got ${show([code, u.body.code, s.body.code])}`);
+          assert(s.signed === 0 && s.published === 0 && s.graph.same, `${label}: nothing signed, published or written; got signed=${s.signed} published=${s.published} ${show(s.graph.links)}`);
+          continue;
+        }
+        const type = marker === 'inherit' ? 'INHERITS_FROM' : 'REFERENCES';
+        assert(s.signed === 1 && s.published === 1 && s.graph.links.some((l) => l.change === 'added' && l.type === type && l.from.includes(uuid) && l.to.includes(target)), `${label}: signed, published and linked; got ${show(s.graph.links)}`);
+      }
+    }
+  }
+});
+
+test('IM10: set-b-tag checks every tag of the event it would sign, and still takes a tag out', () => {
+  const set = (name, tags, body = {}, more = {}) => ({ name, run: 'set-b-tag', body: { uuid: U.ordOne, target: U.ordTwo, ...body }, extraTags: { [U.ordOne]: tags }, ...more });
+  for (const safetyOn of [true, false]) {
+    const got = F.runCases([
+      set('beside an a tag naming the record', [['a', U.record]]),
+      set('beside a b tag naming the record', [['b', U.record, 'pointer']]),
+      set('beside an e tag naming the record\'s event', [['e', ID.record]], {}, { recordIsEvent: true }),
+      set('beside an a tag naming a firmware node', [['a', U.fwOne]]),
+      set('beside a b tag naming a firmware node', [['b', U.fwOne, 'pointer']]),
+      set('taking out a b tag naming the record', [['b', U.record, 'pointer']], { target: U.record, remove: true }),
+      set('taking out an ordinary b tag', [['b', U.ordTwo, 'pointer']], { remove: true }),
+    ], { safetyOn });
+    for (const [name, r] of Object.entries(got)) {
+      const what = `${name}, safety=${safetyOn}: ${r.status} signed=${r.signed} published=${r.published} ${show(r.body)}`;
+      if (name.startsWith('beside') && name.includes('record')) assert(r.status === 409 && /^firmware-/.test(r.body.code) && r.signed === 0 && r.published === 0 && r.graph.same, `refused, nothing signed, published or written: ${what}`);
+      else assert(r.status === 200 && r.signed === 1 && r.published === 1, `goes in: ${what}`);
+    }
   }
 });
 

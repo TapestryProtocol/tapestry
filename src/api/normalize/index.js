@@ -15,6 +15,7 @@ const crypto = require('crypto');
 // graph-operations-first-slice/0112 Decisions 1 to 3): registerNormalizeRoutes loads it before every /api/normalize route.
 const firmware = require('../../lib/routeFirmware');
 const firmwareLock = require('../../lib/routeFirmwareLock');
+const { tagsLockRefusal } = require('../../lib/importEventLock');
 const { buildImportCypher, executeCypher } = require('../neo4j/eventSync');
 const { answerFailure } = require('../../lib/answer-failure');
 const dtag = require('../../lib/dtag');
@@ -4836,6 +4837,10 @@ async function handleSetBTag(req, res) {
     const template = { kind, tags: newTags, content: '' };
     const invalid = firmwareLock.unsignedEventError(template);
     if (invalid) return res.status(400).json({ success: false, code: 'invalid-event', error: `${invalid}. Nothing changed.` });
+    // The importer makes the links its tags name, so they meet the lock the zip import and event-update ask.
+    const landing = `${kind}:${nt().getPublicKey(getPrivkey())}:${newTags.find((t) => t[0] === 'd')[1]}`;
+    const locked = await tagsLockRefusal(newTags, landing, async (cypher, params) => (await runCypher(cypher, params)) || []);
+    if (locked) return res.status(locked.status).json({ success: false, code: locked.code, error: locked.message });
     const evt = signAndFinalize(template);
     await publishToStrfry(evt);
 
