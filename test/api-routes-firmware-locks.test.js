@@ -43,6 +43,8 @@
  *        process of its own beside the routes' server, is judged by the list that command left.
  *   RL43 The same for a route under /api/normalize, whose lock reads what the routes' middleware loaded.
  *   RL44 A request reads the list's stamp once.
+ *   RL45 to RL47  With a snapshot of an older list under five seconds old, the sharing lock, the Dictionary's lock and
+ *        generate-json-schema judge by the list the graph holds.
  *
  * RL40 to RL44 run over one graph kept in a file (test/helpers/installWorld.js, test/helpers/routeWritesServer.js).
  */
@@ -785,8 +787,29 @@ function nodeTags(uuid) {
     updatedAt: watchKey ? (state.nodes.find((n) => n.props.tapestryKey === watchKey)?.props.tapestryJsonUpdatedAt ?? null) : null,
   };
 
+  // spec.olderSnapshot: the reader has just loaded an older list, which names one other concept; the graph then holds the
+  // fixture's own list, and the reader's clock stands still, so the snapshot never grows old by itself.
+  if (spec.olderSnapshot) {
+    const reader = require(path.join(ROOT, 'src/lib/installedFirmware'));
+    const ensure = reader.ensure;
+    const now = Date.now();
+    reader.ensure = (read, opts) => ensure(read, { ...opts, now });
+    const list = state.nodes.find((n) => n.props.uuid === U.record);
+    const tag = state.rels.filter((r) => r.from === list.eid && r.type === 'HAS_TAG').map((r) => state.nodes.find((n) => n.eid === r.to)).find((n) => n.props.type === 'json');
+    const own = [list.props.installed, tag.props.value];
+    list.props.installed = JSON.stringify({ version: '0.9.0' });
+    tag.props.value = JSON.stringify({ ...origRecordJson, graph: { ...origRecordJson.graph, nodes: [{ slug: U.noteHeader }] } });
+    await reader.ensure(async (cypher, params) => runOnState(cypher, params, false));
+    if ([U.fwElem, U.wordHeader, U.wordSchema].some((address) => reader.isFirmwareNode(address))) throw new Error('the older list names none of the nodes the cases write to');
+    [list.props.installed, tag.props.value] = own;
+  }
+
   let resp;
-  if (spec.route === '__sharing_lock_direct__') {
+  if (spec.route === '__dictionary_lock_direct__') {
+    const { checkFirmwareLock } = require(path.join(ROOT, 'src/api/adoption/editConcept')).defaultDeps();
+    const refusal = await checkFirmwareLock(subst(spec.direct.named), spec.direct.event, { pubkey: TA_PUB });
+    resp = refusal || { status: 200, body: { success: true } };
+  } else if (spec.route === '__sharing_lock_direct__') {
     const fl = require(path.join(ROOT, 'src/lib/routeFirmwareLock'));
     let statusCode = 200;
     let jsonBody = { success: true };
@@ -1667,6 +1690,29 @@ test('RL44: while the list stays the same, each request to a route reads the lis
     const under = await server.reads();
     assert(under.stamp === 1 && under.all === 2, `POST /api/normalize/set-json-tag reads the stamp and the node's tags; got ${show(under)}`);
   });
+});
+
+// ── a list newer than the snapshot, for the locks that load the installed firmware themselves ──
+
+/** The case with the snapshot of an older list is refused as it is with the list the graph holds. */
+function judgedByTheGraphsList(spec, label) {
+  const refused = runCase({ safetyOn: true, ...spec, olderSnapshot: true });
+  assertFirmwareRefused(refused, label);
+  return refused;
+}
+
+test('RL45: the sharing lock judges by the list the graph holds, not by a younger snapshot of an older one', () => {
+  judgedByTheGraphsList({ route: '/api/concept/:handle/self-declare', params: { handle: 'fwElemUuid' }, watchUuid: 'fwElemUuid' }, 'self-declare');
+  judgedByTheGraphsList({ route: '/api/concept/:handle/b-append', params: { handle: 'fwElemUuid' }, body: { target: 'shareTarget' }, watchUuid: 'fwElemUuid' }, 'b-append');
+});
+
+test('RL46: the lock of Dictionary edit and re-sync judges by the list the graph holds, not by a younger snapshot of an older one', () => {
+  const event = { kind: 39998, tags: [['d', 'word'], ['names', 'word', 'words']] };
+  judgedByTheGraphsList({ route: '__dictionary_lock_direct__', direct: { named: 'wordHeaderUuid', event } }, 'Dictionary lock');
+});
+
+test('RL47: generate-json-schema judges by the list the graph holds, not by a younger snapshot of an older one', () => {
+  judgedByTheGraphsList({ route: '/api/property/generate-json-schema', body: { concept: 'word' }, watchUuid: 'wordSchemaUuid' }, 'generate-json-schema');
 });
 
 async function run() {

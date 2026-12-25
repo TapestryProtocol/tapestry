@@ -226,8 +226,8 @@ Story 110 merged first. Its install route, `src/api/firmware/installRoute.js`, k
 
 **Decision.**
 
-- `load()` calls the reader's `ensure` with `{ current: true }` (ADR 0080, Amendment 1). Every route that loads through this module gets it: those under `/api/normalize`, `POST /api/tapestry-key/:key`, `POST /api/property/generate-json-schema`, Dictionary edit and re-sync, the sharing routes, the Dictionary's Firmware marker, the audit and the class-thread pull.
-- **Once a request, not once an item.** No route calls `load()` in a loop. The Dictionary's lists load once and mark all their rows from that snapshot. A sharing route loads only for a node that isn't a concept header. It then loads twice, before and after it reads the event from the relay, because each check guards its own address.
+- `load()` calls the reader's `ensure` with `{ current: true }` (ADR 0080, Amendment 1). Every route that loads through this module gets it: those under `/api/normalize`, `POST /api/tapestry-key/:key`, `POST /api/property/generate-json-schema`, `POST /api/strfry/publish`, `POST /api/neo4j/event-update`, `POST /api/io/imports/:tempId/execute`, Dictionary edit and re-sync, the sharing routes, the Dictionary's Firmware marker, the audit and the class-thread pull.
+- **Once a request, not once an item.** No route calls `load()` in a loop. The zip import loads once, before it takes the first item. The Dictionary's lists load once and mark all their rows from that snapshot. A sharing route loads only for a node that isn't a concept header. It then loads twice, before and after it reads the event from the relay, because each check guards its own address.
 - **An install is one request.** `POST /api/firmware/install` calls the normalize routes in its own process for each concept and element it makes. Those calls carry one shared `req.firmwareLoad`: the first loads the current list, and the others keep the snapshot for Decision 2's five seconds. An HTTP request can't carry that object.
 - A load that fails still doesn't fail the request.
 
