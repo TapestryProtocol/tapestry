@@ -1411,7 +1411,7 @@ function sharedPanel(a, concept) {
   const panel = (sentence, ways) => ({ title: PLACE_WORDS.CH43, sentence, ways, hide: false, reread: false });
   if (a.kind === 'held') return panel(fill(PLACE_WORDS.CH47, { concept }), []);
   if (a.kind === 'unknown') {
-    return { title: 'Outcome unknown', sentence: a.message || UNKNOWN_FALLBACK, ways: [{ do: 'details', code: a.code || 'outcome-unknown' }], hide: false, reread: false };
+    return { title: 'Outcome unknown', sentence: a.message || UNKNOWN_FALLBACK, ways: [{ do: 'details', code: a.code || 'outcome-unknown' }], hide: false, reread: true };
   }
   if (a.kind === 'unreached') return panel(PLACE_WORDS.CH52, [{ do: 'try-again' }]);
   return panel(PLACE_WORDS.CH54, [{ do: 'details', code: typeof a.code === 'string' ? a.code : 'unknown' }]);
@@ -1916,7 +1916,7 @@ function propertyFailure(answer, place, ctx, WORDS) {
   const out = { title, sentence: null, field: null, line: null, tryAgain: false, details: null, reread: false };
   const under = (field, line) => ({ ...out, title: null, field, line });
   if (a.kind === 'held') return { ...out, sentence: fill(WORDS.CH47[0], { concept }) };
-  if (a.kind === 'unknown') return { ...out, title: 'Outcome unknown', sentence: a.message || UNKNOWN_FALLBACK, details: a.code || 'outcome-unknown' };
+  if (a.kind === 'unknown') return { ...out, title: 'Outcome unknown', sentence: a.message || UNKNOWN_FALLBACK, details: a.code || 'outcome-unknown', reread: true };
   if (a.kind === 'unreached') return { ...out, tryAgain: true };
   if (a.kind !== 'refused') return { ...out, title: place === 'delete' ? title : WORDS.CH43, sentence: WORDS.CH54 };
   if (a.code === 'bad-name' && place === 'add') return under('name', WORDS.CH193);

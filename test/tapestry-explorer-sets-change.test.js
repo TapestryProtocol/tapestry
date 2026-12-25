@@ -1896,6 +1896,65 @@ test('ST15: the table\'s class for the narrow rule; the controls after the links
   });
 });
 
+// An answer the graph gives when it can't confirm a commit: the change may be there or not.
+const UNKNOWN_WORDS = 'The write commit could not be confirmed, so the change may or may not be saved. Look in graph history before you try again.';
+const UNKNOWN = { __status: 500, body: { success: false, code: 'outcome-unknown', error: UNKNOWN_WORDS } };
+/** What is wrong with the panel of such an answer: its title, its sentence, and no "Try again". */
+function unknownWrong(panel, retry) {
+  if (!panel) return ['a failure panel'];
+  const words = flat(vtext(panel));
+  return [
+    ...(words.includes('Outcome unknown') && words.includes(UNKNOWN_WORDS) ? [] : [`titled "Outcome unknown", with the graph's sentence; got ${show(words)}`]),
+    ...(buttonNamed(panel, retry) ? ['no "Try again"'] : []),
+  ];
+}
+
+test('ST17: a take-out or a delete whose commit is not confirmed: the panel says so, with no Try again; the tab is read again, or one more dry run looks', async () => {
+  const wrong = [];
+  for (const saved of [true, false]) {
+    const G = makeGraph();
+    await withPage({ at: SETS, graph: G, answers: { unlink: () => { if (saved) G.sets.get('tk-show').parents = G.sets.get('tk-show').parents.filter((k) => k !== 'tk-dogs'); return UNKNOWN; } } }, async (p) => {
+      const what = `take-out, ${saved ? 'saved' : 'not saved'}`;
+      await openWhere(p, 'show dogs', what);
+      const n = kinds(p, 'sets').length;
+      await press(p, takeOut(p.env.tree, 'show dogs', 'dogs'), 'CH113');
+      const panel = panelOf(whereCard(p.env.tree) || p.env.tree);
+      for (const w of unknownWrong(panel && panel.alert, W().X33[0])) wrong.push(`${what}: ${w}`);
+      if (kinds(p, 'sets').length !== n + 1) wrong.push(`${what}: the tab is read again`);
+      await press(p, whereOf(p.env.tree, 'show dogs'), 'CH110 to close');
+      await openWhere(p, 'show dogs', what);
+      if (!!takeOut(p.env.tree, 'show dogs', 'dogs') === saved) wrong.push(`${what}: the card's line for dogs ${saved ? 'is gone' : 'stays'}`);
+    });
+    const L = makeGraph();
+    await withPage({ at: SETS, graph: L, answers: { unlink: () => { if (saved) L.sets.get('tk-herding').parents = []; return UNKNOWN; } } }, async (p) => {
+      const what = `the last set's take-out, ${saved ? 'saved' : 'not saved'}`;
+      const holder = L.sets.get(L.sets.get('tk-herding').parents[0]).name;
+      await openWhere(p, 'herding dogs', what);
+      await press(p, takeOut(p.env.tree, 'herding dogs', holder), 'CH113');
+      if (!rowNamed(p.env.tree, 'herding dogs')) wrong.push(`${what}: the row stays`);
+      const panel = panelOf(whereCard(p.env.tree) || p.env.tree);
+      for (const w of unknownWrong(panel && panel.alert, W().X33[0])) wrong.push(`${what}: ${w}`);
+    });
+    const D = makeGraph();
+    await withPage({ at: SETS, graph: D, answers: { delete: () => { if (saved) D.sets.delete('tk-herding'); return UNKNOWN; } } }, async (p) => {
+      const what = `delete, ${saved ? 'saved' : 'not saved'}`;
+      await openDelete(p, 'herding dogs', what);
+      const n = kinds(p, 'dry').length;
+      await press(p, filled(confirmCard(p.env.tree))[0], 'CH59');
+      if (kinds(p, 'dry').length !== n + 1) wrong.push(`${what}: one more dry run`);
+      if (kinds(p, 'delete').length !== 1) wrong.push(`${what}: one delete`);
+      if (saved) {
+        if (rowNamed(p.env.tree, 'herding dogs')) wrong.push(`${what}: the row is gone`);
+        if (toastWords(p.env.tree) !== fill(W().CH140, { name: 'herding dogs' })) wrong.push(`${what}: the toast CH140; got ${show(toastWords(p.env.tree))}`);
+      } else {
+        const panel = panelOf(p.env.tree);
+        for (const w of unknownWrong(panel && panel.alert, W().X33[0])) wrong.push(`${what}: ${w}`);
+      }
+    });
+  }
+  assert(wrong.length === 0, `ST17: ${wrong.join('; ')}`);
+});
+
 // ── runner ──
 test('ST16: a second CH111 while a dry run is out sends nothing more until the first answers, then the second row\'s dry run goes and its card reads its own answer', async () => {
   const wrong = [];

@@ -358,10 +358,13 @@ test('Explorer answerOf, outcome helpers, and ChangeFailure show outcome-unknown
   assert.strictEqual(propPanel.title, 'Outcome unknown');
   assert.strictEqual(propPanel.sentence, msg);
   assert.strictEqual(propPanel.tryAgain, false);
+  assert.strictEqual(propPanel.reread, true, 'the Properties tab reads the graph again');
 
   const wsPanel = XSW.refusalPanel('add', ans, { name: 'Fido', conceptName: 'dog', set: 'dogs' }, WORDS);
   assert.strictEqual(wsPanel.title, 'Outcome unknown');
   assert.strictEqual(wsPanel.sentence, msg);
+  assert.strictEqual(wsPanel.reread, true, 'the sets workspace reads the graph again');
+  assert.strictEqual(wsPanel.ways.some((w) => w.way === 'try-again'), false);
 
   const env = jsx.jsxEnv({
     stubs: (h) => ({
