@@ -21,7 +21,7 @@ export const FIRMWARE_CHECK_TIMEOUT_MS = 15_000;
 
 /** Every HTTP write operation the guard knows, with the reason for its rule. Unknown writes are refused. */
 export const KNOWN_HTTP_WRITES = Object.freeze({
-  'graph create-concept': 'Creates a new owner concept (eight new nodes) without modifying existing nodes or the installed-firmware record.',
+  'graph create-concept': 'Creates a new owner concept (its eight core nodes and its three property nodes) without modifying existing nodes or the installed-firmware record.',
   'graph create-element': 'Creates a new owner element; inspects set when given to refuse firmware-made sets and the installed-firmware record.',
   'graph add-relationship': 'Adds a link of a declared non-reserved type (instance refuses firmware types regardless of firmware safety); inspects from and to to refuse targeting the installed-firmware record.',
   'graph update-node': 'Inspects node to refuse the installed-firmware record, firmware node renames, structural or set-link firmware nodes, and edits outside an owner section kept beside a firmware element.',

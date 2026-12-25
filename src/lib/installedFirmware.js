@@ -616,6 +616,14 @@ function listAddress() {
   return ta ? require('../operations/catalog/lifecycle/_seed').installedGraphAddress(ta) : null;
 }
 
+/** Whether `address` is the installed-firmware record's address, while firmware is not in state 'none'. Never asks the list. */
+function isInstalledRecord(address) {
+  if (typeof address !== 'string' || !address) return false;
+  if (firmwareState() === 'none') return false;
+  const addr = listAddress();
+  return !!addr && address === addr;
+}
+
 function unlisted() {
   if (!assistant()) return null;
   const state = firmwareState();
@@ -626,5 +634,5 @@ function unlisted() {
 
 module.exports = {
   KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, conceptAddress, installed, problems, concepts, basis,
-  graphRules, ownsHeader, firmwareState, isFirmwareConcept, isFirmwareNode, madeRelationship, madeReference, madeInto, listAddress, unlisted,
+  graphRules, ownsHeader, firmwareState, isFirmwareConcept, isFirmwareNode, isInstalledRecord, madeRelationship, madeReference, madeInto, listAddress, unlisted,
 };

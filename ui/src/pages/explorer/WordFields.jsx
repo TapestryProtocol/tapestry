@@ -14,6 +14,7 @@ import {
 } from '@tapestry/explorerLinks';
 import { isOutsideTapestry } from '@tapestry/explorerTapestry';
 import { canChange, sectionEdit } from '@tapestry/explorerChange';
+import { sectionOffersSwitch } from '@tapestry/explorerSafety';
 import { announceFloatingOpen, onOtherFloatingOpen } from '@tapestry/explorerFloating';
 import { Card } from './ds/Card';
 import { Runs } from './ChangeFailure';
@@ -417,7 +418,7 @@ export default function WordFields({ nodeKey, data, seen, check, onReadStatus, r
             <Status caption={read.state === READING ? fill(WORDS.X85[3], { name: FILLS.wordFields }) : null} />
             {edit.why ? (
               <p className="body-small explorer-fields-why">
-                {section.fields === 'firmware-node' ? <LockLine sentence={edit.why} /> : <Runs of={edit.why} />}
+                {sectionOffersSwitch(section) ? <LockLine sentence={edit.why} /> : <Runs of={edit.why} />}
               </p>
             ) : null}
             {unbuilt && edit.control ? <p id={unbuiltId} className="body-small explorer-fields-why">{fill(WORDS.CH258[unbuilt.form], { name: unbuilt.name })}</p> : null}

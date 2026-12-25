@@ -103,7 +103,7 @@ module.exports = {
       },
     },
   },
-  refusals: [M.NOT_INSTALLED_REMOVE, M.UNKNOWN_NODE, M.TAG_NODE, M.MADE_ELSEWHERE_FROM_CONCEPT, F.UNKNOWN_CONCEPT, X.RESERVED_KEY, M.NO_SUPERSET_REMOVE, X.NOT_A_SET, X.NOT_IN_CLASS_THREAD, M.UNREADABLE_JSON, M.FIRMWARE_MEMBERSHIP, M.AUTHOR_CLAIM, M.OTHER_CONCEPT],
+  refusals: [M.NOT_INSTALLED_REMOVE, M.UNKNOWN_NODE, M.TAG_NODE, M.MADE_ELSEWHERE_FROM_CONCEPT, F.UNKNOWN_CONCEPT, X.RESERVED_KEY, M.NO_SUPERSET_REMOVE, X.NOT_A_SET, X.NOT_IN_CLASS_THREAD, M.UNREADABLE_JSON, M.FIRMWARE_MEMBERSHIP, FS.FIRMWARE_RECORD, M.AUTHOR_CLAIM, M.OTHER_CONCEPT],
   guards: [{ rule: RULE, items: (inputs) => [{ node: inputs.node, concept: inputs.concept, set: inputs.set }] }],
   repeatKey: ['node', 'concept', 'set'],
 
@@ -127,6 +127,7 @@ module.exports = {
     // graph list-elements follows these checks, the guard node-has-a-concept and step 6's in _locks.js (removeRefused,
     // ADR concept-sets-workspace/0002 Decision 2): a change to them changes it too.
     const { facts, conceptKeys: before, headers, isHeader } = await M.theNode(read, key);
+    FS.refuseInstalledRecord(facts.uuid, { onCode: M.FIRMWARE_MEMBERSHIP.code, input: 'node' });
     const kept = M.keptIn(facts);
     const { concept, superset } = await M.theConcept(read, inputs.concept, { nodeIsHeader: isHeader });
     const where = await X.whereTo(read, { concept, superset, set: inputs.set });

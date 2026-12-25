@@ -2,7 +2,7 @@
 /**
  * The work after a word's write: its stored Tapestry JSON brought in line with the graph (story tapestry-explorer-change
  * #20, ADR tapestry-explorer-change/0020 Decision 1 and owner decision 5). update-node, create-element and add-to-concept
- * declare afterCommit with it, and the six property operations with refreshedList; the write path
+ * declare afterCommit with it, and the six property operations, create-concept and update-concept with refreshedList; the write path
  * (src/operations/write.js) runs it once the write has committed, and never on a refusal. refreshFromGraph
  * (src/lib/tapestry-derive.js, Decision 2) holds the guard that keeps an entry that may hold what the graph does not.
  *
@@ -70,6 +70,7 @@ async function refreshCopies(list) {
  * The property operations' afterCommit (ADR word-property-nodes/0001 Decision 5): refreshes each node the write left in
  * the answer's cacheNotRebuilt, in order, and keeps there only those still behind; cacheOutOfDate says whether any is.
  * An answer with none, a dry run's or already-gone's, is answered as it is.
+ * create-concept's calls it too (ADR graph-operations-first-slice/0132 Decision 7).
  */
 async function refreshedList(data) {
   if (!data || !Array.isArray(data.cacheNotRebuilt) || !data.cacheNotRebuilt.length) return data;

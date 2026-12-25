@@ -183,11 +183,11 @@ const WORDS = {
   X170: "{label} · {meaning} · {count}",
   X171: "{a} to {b} of {n} · nodes with {label} or {label}",
   X172: ["Concepts", "Nodes", "Picture", "Health Audit"],
-  // The Health Audit tab, a placeholder until the audit is designed: the one line on each sub-tab's card, and the
-  // sub-tabs themselves, in HEALTH_AUDIT_PARTS's order.
+  // The Health Audit tab: the one line on the card of each sub-tab that is still a placeholder, and the sub-tabs
+  // themselves, in HEALTH_AUDIT_PARTS's order.
   HA1: "The health audit of this graph is not built yet. This tab holds its place.",
   HA2: ["Overview", "Node Status", "JSON Schemas and Property Trees", "Node Reduction"],
-  // The Health Audit's Overview, until the checks are built: what it will show. HA3 opens the checks (HA4), the fourth of
+  // A tapestry's Overview, a placeholder: what it will show. The whole graph's shows HA7 too. HA3 opens the checks (HA4), the fourth of
   // which holds one bullet of its own (HA5); HA6 opens the stats (HA7).
   HA3: "This panel will show an overview of the following checks for the tapestry being displayed:",
   HA4: [
@@ -244,6 +244,9 @@ const WORDS = {
   HA34: ['Sort and filter', 'Hide sort and filter', '{n} filters on', '1 filter on', 'Which concepts', 'All concepts', 'Firmware concepts', 'Not firmware', 'Sort by', 'Any problem', 'Order', 'Rows', 'Problems first', 'Problems last', 'Clear the filters'],
   HA35: 'No JSON Schema fits these filters.',
   HA36: ['{n} JSON Schemas', '1 JSON Schema', 'JSON Schemas', 'the JSON Schemas of this graph'],
+  HA37: 'This graph has no JSON Schemas.',
+  HA38: 'Open the full table',
+  HA39: 'Database stats',
   // ADR tapestry-explorer-nodes/0001 Amendment 3 (PRD D60): a graph too large to list at once. X244 stands in the
   // table's place with no label pressed, X245 with labels pressed; X246 under the label buttons on such a graph.
   X244: ["Too many nodes to list at once.", "This graph holds {n} nodes. The table lists up to {bound} at a time, so press a label that holds no more than that."],

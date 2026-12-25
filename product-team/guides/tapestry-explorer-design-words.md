@@ -36,7 +36,7 @@ Every string has an id. A builder cites a string by its id. A story and a review
 | AN | an accessible name | AN1 to AN11 | 4.8 |
 | X | every other string | X1 to X268, X270 to X278, X280 to X303 | 5 |
 | AT | the words of a word's tab "Graphical View", which draws its Atoms | AT1 to AT13 | 5.24 |
-| HA | the words of the two Health Audit tabs: the whole graph's, a placeholder but for one sub-tab (HA1 to HA10), a concept's (HA11 to HA25), and the whole graph's "JSON Schemas and Property Trees" (HA26 to HA36) | HA1 to HA36 | 5.16, 5.23, 5.25 |
+| HA | the words of the two Health Audit tabs: the whole graph's, a placeholder but for two sub-tabs (HA1 to HA10), a concept's (HA11 to HA25), the whole graph's "JSON Schemas and Property Trees" (HA26 to HA36), and its "Overview" (HA37 to HA39) | HA1 to HA39 | 5.16, 5.23, 5.25, 5.26 |
 | CH | a string of Phase 2, when the Explorer changes the graph | CH1 to CH158; CH159 and CH160 (a set's toasts, story 9); CH161 to CH195 (a concept's properties, story 18, whose "Change {property}" moved from CH160 to CH195 when story 9 took CH160) and CH200 to CH219 with CH310 (a property's values from a concept, story 16; CH219 and CH310 by the owner's decision 3 on ADR 0016), from the ranges CH160 to CH199 and CH200 to CH219 kept for those stories; CH220 to CH244, with CH245 to CH249 kept free, for placing a word in a concept and taking it out (Loom A12.7, story 19 of the change epic); CH250 to CH258 (story 20 of the change epic, editing a word, which holds CH250 to CH264) and CH265 to CH277 (story 17, a new field from a word, which holds CH265 to CH279); CH280 to CH303 for renaming and deleting a concept (Loom A12.13), with CH304 to CH309 set aside for that task; CH320 to CH358 for firmware safety and firmware's own items (Loom A12.15.c and A12.15.d; CH354 to CH358 from story 4's addition of 2026-12-21), with CH359 set aside for them; CH360 to CH369 for making a word's Atoms (story 2 of the epic `node-reduction-verdict`); CH400 to CH453 for a concept's sets workspace (Loom A12.16.c, for the stories A12.16.d to A12.16.g), from the range CH400 to CH499 that the epic A12.16 keeps. CH311 to CH319 and CH370 to CH399 stay free | 4.9 |
 | L | thirty more strings, numbered on their own: sixteen accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L30 | 4.8 and 5 |
 | W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
@@ -1153,6 +1153,7 @@ The rows keep the order of the screens, in twenty-two groups. Nine X ids stand o
 | 5.23 A concept's Health Audit | HA11 to HA25 |
 | 5.24 A word's Graphical View | AT1 to AT13 |
 | 5.25 The whole graph's JSON Schemas and Property Trees | HA26 to HA36 |
+| 5.26 The whole graph's Overview | HA37 to HA39 |
 
 ### 5.1 Frame
 
@@ -1462,7 +1463,7 @@ See [R3-Nodes](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Nod
 | X171 | Nodes, total line with labels pressed | "{a} to {b} of {n} · nodes with {label} or {label}" | as in "1 to 25 of 25,431 · nodes with NostrEventTag or GraphChange" |
 | X172 | tabs of the whole graph and of a tapestry | "Concepts" · "Nodes" · "Picture" · "Health Audit" | none |
 | HA1 | the Health Audit tab, a placeholder: the line under each sub-tab's card title (HA2) | "The health audit of this graph is not built yet. This tab holds its place." | none |
-| HA2 | the Health Audit tab's sub-tabs, at the top of its card, each a placeholder but the whole graph's third (5.25); their row is named "Tabs of Health Audit" (L4) | "Overview" · "Node Status" · "JSON Schemas and Property Trees" · "Node Reduction" | none |
+| HA2 | the Health Audit tab's sub-tabs, at the top of its card, each a placeholder but the whole graph's first (5.26) and third (5.25); their row is named "Tabs of Health Audit" (L4) | "Overview" · "Node Status" · "JSON Schemas and Property Trees" · "Node Reduction" | none |
 | HA3 | Health Audit, Overview: the line that opens the list of checks, under HA1 | "This panel will show an overview of the following checks for the tapestry being displayed:" | none |
 | HA4 | Health Audit, Overview: the checks, one bullet each, in order | "no orphaned nodes: whether there are any orphaned nodes in this tapestry." · "validation: whether there are any nodes that do not validate. This will be broken down into validation category, with JSON Schema being the only category so far. (The JSON Schema being validated will be the JSON Schema in the Tapestry LMDB, so this will also check whether the Tapestry LMDB even exists.)" · "uniqueness: whether every node has a tapestryKey, and whether each tapestryKey is unique. Also, a breakdown of the number of tapestryKeys in each category. (These categories have not yet been described formally, but there will be at least two: “arbitrary-valued”, which will be integers or strings and have no meaning outside the context of the local brain, and “social-valued” which could best be described as similar to the tokens of an LLM.)" · "JSON Schemas & Property Trees:" · "reduction: whether there are any nodes that are not in their reduced state." | none |
 | HA5 | Health Audit, Overview: the one bullet nested under the fourth check of HA4 | "Whether every JSON Schema node has an associated property tree, and whether the JSON Schema and its property tree match" | none |
@@ -1479,7 +1480,7 @@ See [R3-Nodes](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Nod
 | X175 | a row the tapestry lists and the graph does not hold | "Not in this graph · {slug}" | {slug}: as the list stores it |
 | X176 | total line of a list with such rows | "{n} listed, {m} in this graph" | as in "8 listed, 7 in this graph" (sample) |
 
-- HA2 to HA10 are a placeholder's words, and "Health Audit" in X172 is its name. The owner chose the names and wrote HA3 to HA7. Their capitals ("Health Audit", "Node Status", "neo4j") break rule 2.7 and stay as the owner gave them, until the tab is designed.
+- HA3 to HA10 are a placeholder's words, but for HA7, which the whole graph's Overview shows too (5.26), and "Health Audit" in X172 is its name. The owner chose the names and wrote HA3 to HA7. Their capitals ("Health Audit", "Node Status", "neo4j") break rule 2.7 and stay as the owner gave them, until the tab is designed.
 
 ### 5.17 A concept's tabs and the pictures
 
@@ -1720,6 +1721,20 @@ A sub-tab of the whole graph's "Health Audit", the first of the four to be built
 | HA36 | the total line: several · one · X73's {things} · and the {name} of X85's fourth string and of X43 | "{n} JSON Schemas" · "1 JSON Schema" · "JSON Schemas" · "the JSON Schemas of this graph" | {n}: every row |
 
 - With a tapestry in view the sub-tab keeps its placeholder, HA1 and HA10.
+
+### 5.26 The whole graph's Overview
+
+The first sub-tab of the whole graph's "Health Audit": a row for each of the audit's five checks, then the planned database stats. Story graph-health-overview #1; ADR graph-health-overview/0001 Decision 5. The owner approved these with the story, on 2026-12-24.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| HA37 | the row "JSON Schemas and Property Trees", in the place of HA26, when the graph has none | "This graph has no JSON Schemas." | none |
+| HA38 | the row's last link, after a link for each kind of problem | "Open the full table" | none |
+| HA39 | the heading over the stats, HA7 | "Database stats" | none |
+
+- The rows' names are HA14's "Orphans", "Validation", "Uniqueness" and "Reduction", and HA2's "JSON Schemas and Property Trees". A check not built, and the stats, say HA15.
+- The row shows HA26, and HA27's strings from the third on as links, each only when it has a row.
+- With a tapestry in view the sub-tab keeps its placeholder, HA1 and HA3 to HA7.
 
 ## 6. Words outside the string families
 
