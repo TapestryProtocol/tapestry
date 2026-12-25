@@ -1307,6 +1307,36 @@ test('CB32: R1 counts what it doesn\'t judge, by kind, once a check; tags and ch
   assert(none.length === 0, `a tag and a change entry handed to violations give nothing; got ${show(none)}`);
 });
 
+test('CB32b: R1 judges undated NostrEvent nodes holding a name, content text, or a HAS_TAG tag (both Cypher scan and JS violations)', async () => {
+  const t = kernel();
+  const drop = (n, ...ps) => { for (const p of ps) delete n.props[p]; return n; };
+  const bare = drop(t.add(['NostrEvent', 'TapestryNode'], { uuid: `39998:${TA}:cb32b-bare` }), 'created_at');
+  const withName = drop(t.add(['NostrEvent', 'TapestryNode'], { uuid: `39998:${TA}:cb32b-name`, name: 'Has Name' }), 'created_at');
+  const withContent = drop(t.add(['NostrEvent', 'TapestryNode'], { uuid: `39998:${TA}:cb32b-content`, content: 'Has body text' }), 'created_at');
+  const withTag = drop(t.add(['NostrEvent', 'TapestryNode'], { uuid: `39998:${TA}:cb32b-tag` }), 'created_at');
+  const tagNode = t.add(['NostrEventTag', 'TapestryNode'], { type: 'note', value: 'hi' });
+  t.link(withTag, 'HAS_TAG', tagNode);
+
+  // 1. Whole-graph rules check-brain (Cypher scan + countLeftOut): the 3 live undated nodes are reported no-concept; only `bare` counts as placeholder.
+  const d = ok(await call(t.s, { scope: 'graph', rules: 'r1' }), 'undated live NostrEvent nodes');
+  assert(show(d.notJudged) === show([{ rule: 'r1', why: 'placeholder', count: 1 }]), `only the bare undated node counts as placeholder; got ${show(d.notJudged)}`);
+  const foundKeys = new Set(r1Of(d).filter((v) => v.code === 'no-concept').map((v) => v.subject.key));
+  for (const [label, node] of [['name', withName], ['content', withContent], ['tag', withTag]]) {
+    assert(foundKeys.has(node.props.tapestryKey), `Cypher scan reports undated NostrEvent with ${label} as no-concept; got ${show([...foundKeys])}`);
+  }
+  assert(!foundKeys.has(bare.props.tapestryKey), 'bare undated NostrEvent is not reported no-concept');
+
+  // 2. Direct R1.violations (JS leftOutOf half): agrees on all 4 nodes.
+  const R1 = B().RULES.find((r) => r.name === 'r1').rule;
+  const read = readerOf(t.s);
+  const bareOut = await R1.violations([{ node: bare.props.tapestryKey }], read);
+  assert(show(bareOut.map((x) => [x.unjudged, x.code])) === show([[true, 'placeholder']]), `JS violations leaves bare placeholder unjudged; got ${show(bareOut)}`);
+  for (const [label, node] of [['name', withName], ['content', withContent], ['tag', withTag]]) {
+    const out = await R1.violations([{ node: node.props.tapestryKey }], read);
+    assert(show(out.map((x) => [x.unjudged === true, x.code])) === show([[false, 'no-concept']]), `JS violations reports undated NostrEvent with ${label} as no-concept; got ${show(out)}`);
+  }
+});
+
 test('CB33: R1\'s way on fits the node: a structural node, one of firmware\'s own, another author\'s node, this instance\'s own', async () => {
   const t = kernel();
   const header = loose(t, 'lost header', ['ListHeader', 'ConceptHeader', 'TapestryNode']);
@@ -1780,9 +1810,8 @@ const out = {};
   for (const id of ['firmwareBeside', 'personBeside', 'placeholderBeside']) {
     assert(/kept beside/.test(way(id)) && /graph update-node --fields/.test(way(id)) && !/lifecycle seed-firmware|its author/.test(way(id)), `${id}: the section kept beside, which graph update-node changes; got ${show(way(id))}`);
   }
-  for (const id of ['personOwn', 'placeholderOwn']) {
-    assert(/person node or a placeholder/.test(way(id)) && /graph add-to-concept/.test(way(id)) && !/this instance's own node|its author's letter/.test(way(id)), `${id}: a section from graph add-to-concept, not the node's JSON; got ${show(way(id))}`);
-  }
+  assert(/person node or a placeholder/.test(way('personOwn')) && /graph add-to-concept/.test(way('personOwn')) && !/this instance's own node|its author's letter/.test(way('personOwn')), `personOwn: a section from graph add-to-concept, not the node's JSON; got ${show(way('personOwn'))}`);
+  assert(/this instance's own node/.test(way('placeholderOwn')) && /graph update-node --fields/.test(way('placeholderOwn')) && !/person node or a placeholder|kept beside/.test(way('placeholderOwn')), `placeholderOwn (filled undated own node): graph update-node on the instance's own node; got ${show(way('placeholderOwn'))}`);
   assert(/its author/.test(way('otherSection')) && !/kept beside/.test(way('otherSection')), `a section kept beside for another concept: the author's letter; got ${show(way('otherSection'))}`);
   const starts = ['name', 'letter', 'beside', 'firmware'].map((id) => way(id).split('. ')[0]);
   assert(new Set(starts).size === 4, `each node's case its own text; got ${show(starts)}`);
@@ -3300,7 +3329,7 @@ test('CB62: tapestry-link-names-a-node reads the instance\'s own markdown and th
     missing: [['kettle.notes', nobody(1)]], tagOnly: [['kettle.notes', 'x']], changeOnly: [['kettle.notes', 'x']], unlabelledOnly: [['kettle.notes', 'x']],
     upper: [['kettle.notes', liveKey.toUpperCase()]], bareWord: [['kettle.notes', 'kettle']], empty: [['kettle.notes', '']], fragment: [['kettle.notes', `${liveKey}#top`]],
     image: [['kettle.notes', nobody(2)]], autolink: [['kettle.notes', nobody(3)]], reference: [['kettle.notes', nobody(4)]], nested: [['kettle.parts.lid.1', nobody(7)]],
-    ownBeside: [['kettle.notes', nobody(8)]], theirBeside: [['kettle.notes', nobody(11)]], person: [['kettle.notes', nobody(13)]], placeholder: [['kettle.notes', nobody(15)]],
+    ownBeside: [['kettle.notes', nobody(8)]], theirBeside: [['kettle.notes', nobody(11)]], person: [['kettle.notes', nobody(13)]], placeholder: [['extra.notes', nobody(14)], ['kettle.notes', nobody(15)]],
     firmware: [['kettle.notes', nobody(16)]], storedTag: [['kettle.notes', nobody(18)]], storedText: [['kettle.notes', nobody(19)]], storedObject: [['kettle.notes.deep', nobody(20)]],
     kettle: [['conceptHeader.description', nobody(17)]], prose: [['kettle.notes', nobody(21)]],
   };
@@ -3311,7 +3340,7 @@ test('CB62: tapestry-link-names-a-node reads the instance\'s own markdown and th
   for (const [name, fields] of Object.entries(dead)) {
     const m = found[name].message;
     for (const [field, k] of fields) assert(m.includes(`${field}`) && m.includes(`tapestry:${k}`), `${name}: ${field} and tapestry:${k}; got ${m}`);
-    assert((m.match(/tapestry:/g) || []).length === 2, `${name}: one link named, once; got ${m}`);
+    assert((m.match(/tapestry:/g) || []).length === fields.length + 1, `${name}: each dead link named once; got ${m}`);
   }
   for (const name of ['upper', 'bareWord', 'empty', 'fragment']) assert(/which isn't a tapestryKey/.test(found[name].message), `${name}: not a key in the graph's form; got ${found[name].message}`);
   for (const name of ['missing', 'tagOnly', 'image']) assert(!/isn't a tapestryKey/.test(found[name].message), `${name}: a key in the graph's form; got ${found[name].message}`);
@@ -3433,14 +3462,16 @@ test('CB64: tapestry-link-names-a-node counts key-shared, unreadable-json, and t
   t.node('keylessTheirsBeside', undefined, { author: other, tags: [], props: { tapestryKey: '' }, beside: { kettle: {} } });
   t.node('keylessOwnNoTag', undefined, { tags: [], props: { tapestryKey: '' } });
   t.node('keylessTheirLetter', dead, { author: other, props: { tapestryKey: '' } });
-  // A keyless person node's and placeholder's letter, and an own keyless node whose one tag isn't json: none counted.
+  // A keyless person node's letter, a bare keyless placeholder, and an own keyless node whose one tag isn't json:
+  // none counted. An undated NostrEvent with a name and json tag is live (own), so it IS counted under no-key.
   t.node('keylessPerson', dead, { labels: ['NostrUser'], props: { tapestryKey: '' } });
   t.node('keylessPlaceholder', dead, { labels: ['NostrEvent'], noLetter: true, props: { tapestryKey: '' } });
+  t.add(['NostrEvent', 'TapestryNode'], { uuid: `39999:${TA}:bare-keyless-ph`, pubkey: TA, tapestryKey: '' });
   const nameOnly = t.node('keylessNameTag', undefined, { tags: [], props: { tapestryKey: '' } });
   t.h.link(nameOnly, 'HAS_TAG', t.add(['NostrEventTag', 'TapestryNode'], { type: 'name', value: 'keylessNameTag' }));
   t.add(['NostrEventTag'], { tapestryKey: '', type: 'json', value: '{}' });
   t.add(['GraphChange'], { tapestryKey: '', at: 1 });
-  const want = [{ rule: TL, why: 'key-shared', count: 1 }, { rule: TL, why: 'no-key', count: 4 }, { rule: TL, why: 'unreadable-json', count: 8 }];
+  const want = [{ rule: TL, why: 'key-shared', count: 1 }, { rule: TL, why: 'no-key', count: 5 }, { rule: TL, why: 'unreadable-json', count: 8 }];
   await withStore({ throws: new Error('the store broke'), [BROKE]: new Error('the store broke') }, async () => {
     const d = ok(await call(t.s, { scope: 'graph', rules: TL, limit: '200' }), 'a check');
     assert(show(d.notJudged) === show(want), `key-shared once, eight unreadable, four left out; got ${show(d.notJudged)}`);

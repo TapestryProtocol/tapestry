@@ -42,6 +42,7 @@ const concepts = () => require('../catalog/graph/_concepts');
 const enumerations = () => require('../catalog/graph/_enumerations');
 const fieldsOfJson = () => require('../catalog/graph/_fields');
 const reads = () => require('../reads');
+const scope = () => require('../catalog/export/_scope');
 const MAX_DEPTH = () => require('../catalog/graph/_properties').MAX_DEPTH;
 
 // ── reads ──
@@ -115,9 +116,12 @@ const REACHING = (T) => `UNWIND $keys AS key
 const NODES = (columns) => `UNWIND $keys AS key
   MATCH (n:TapestryNode {tapestryKey: key})
   WHERE NOT n:GraphChange AND NOT n:NostrEventTag
+  WITH key, n, COUNT { MATCH (n)-[:HAS_TAG]->(:NostrEventTag) } AS tagCount
   OPTIONAL MATCH (n)-[:HAS_TAG]->(t:NostrEventTag)
   WHERE t.type = 'json'
-  RETURN key, ${columns}, n.tapestryOwnSections AS own, labels(n) AS labels, n.created_at AS createdAt, collect(DISTINCT t.value) AS json`;
+  RETURN key, ${columns}, n.tapestryOwnSections AS own, labels(n) AS labels, n.created_at AS createdAt,
+         n.name AS rawName, n.tapestryValue AS tapestryValue, n.content AS content, tagCount,
+         collect(DISTINCT t.value) AS json`;
 
 /** Every concept with an enumerated field, of either form, by its header's key, sorted: one read. */
 async function enumeratedConcepts(read) {
@@ -200,7 +204,14 @@ function byNode(Kc, row, node, oKey) {
   if (Kc.isFirmwareNode(node.address)) return BY_NODE.firmware;
   const labels = Array.isArray(row.labels) ? row.labels : [];
   const person = labels.includes('NostrUser');
-  const placeholder = labels.includes('NostrEvent') && (row.createdAt === null || row.createdAt === undefined);
+  const placeholder = scope().isBarePlaceholder({
+    labels,
+    created_at: row.createdAt,
+    name: row.rawName,
+    tapestryValue: row.tapestryValue,
+    content: row.content,
+    tagCount: row.tagCount,
+  });
   if (person || placeholder) return BY_NODE.imported;
   if (node.own) return BY_NODE.own;
   return BY_NODE.theirs;

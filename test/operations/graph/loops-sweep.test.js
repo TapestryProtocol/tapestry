@@ -1064,7 +1064,7 @@ test('SW23 [AC12]: the derive step: Ring A lists itself among its indirect child
 const READERS = Object.freeze({
   'src/operations/catalog/graph/_atomPlaces.js': { ops: ['graph describe-atoms'], paths: 1 },
   'src/operations/catalog/export/_scope.js': { ops: ['export nostr'], paths: 3 },
-  'src/operations/catalog/export/file.js': { ops: [], paths: 1, why: 'export file\'s tapestry check walks down the tapestry concept\'s class thread a bounded number of levels (CLASS_LEVELS) and stops at the first match (LIMIT 1), so a loop can\'t keep it walking; its own suites run it' },
+  'src/operations/catalog/export/file.js': { ops: [], paths: 0, why: 'export file delegates its tapestry check to export/_scope.js (bounded CLASS_LEVELS, LIMIT 1); its local parentsOf reads one-hop incoming edges; its own suites run it' },
   'src/operations/catalog/graph/concept-integration.js': { ops: ['graph concept-integration'], paths: 2 },
   'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships', 'graph list-validation-nodes', 'graph describe-relationship', 'graph find-relationship-record', 'graph list-nodes', 'graph check-nodes', 'graph list-node-status', 'graph check-validation'], paths: 2 },
   'src/operations/catalog/graph/_concepts.js': { ops: ['graph unlink-set', 'graph link-set'], paths: 2, why: 'owedWordLink walks up from a JSON schema node to the JSON schema concept\'s superset, in graph unlink-set of a superset and in graph link-set under word\'s superset; SW30 runs both over loops. The other path is text a concept graph keeps in its JSON, which no operation runs' },
