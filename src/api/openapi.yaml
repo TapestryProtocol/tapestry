@@ -1143,6 +1143,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-record, or firmware-unlisted)
         '200':
           description: Skeleton result
           content:
@@ -1187,6 +1189,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-record, or firmware-unlisted)
         '200':
           description: JSON regenerated
           content:
@@ -1367,6 +1371,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-record, or firmware-unlisted)
         '200':
           description: Property created
           content:
@@ -1405,6 +1411,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-membership, firmware-link, firmware-record, or firmware-unlisted)
         '200':
           description: Property tree generated
           content:
@@ -1445,6 +1453,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-membership, firmware-record, or firmware-unlisted) or element already present
         '200':
           description: Node wired as element
           content:
@@ -1589,6 +1599,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-node, firmware-link, firmware-record, or firmware-unlisted)
         '200':
           description: Set created
           content:
@@ -1627,6 +1639,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock or member rules (firmware-node, firmware-record, firmware-unlisted, tag-node, or made-elsewhere)
         '200':
           description: Element added to set
           content:
@@ -1779,6 +1793,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-link, firmware-membership, firmware-node, firmware-record, or firmware-unlisted)
         '200':
           description: Edges pruned
           content:
@@ -1815,6 +1831,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-concept, firmware-node, firmware-link, firmware-record, or firmware-unlisted)
         '200':
           description: Enumerations applied
           content:
@@ -1851,6 +1869,8 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner
+        '409':
+          description: Refused by the firmware lock (firmware-membership, firmware-node, firmware-record, or firmware-unlisted)
         '200':
           description: Elements wired
           content:
