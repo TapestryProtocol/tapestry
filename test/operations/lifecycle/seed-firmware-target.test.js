@@ -499,7 +499,10 @@ test('ST33 [Amendment 3, item 8; review round 1, N7; round 2, R2-N3]: the tripwi
       /^ {2}console\.log\('\\n╔═+╗'\);\n {2}console\.log\('║ +FIRMWARE INSTALL COMPLETE/m, 'c531d428fa704c760b6014b3a6d4d49321657e288f298282e8b9d5742f3d1e29'],
     // Pass 3c's route, POST /api/normalize/wire-implicit-elements, which install's pass 3 calls and the oracle doesn't
     // run (review round 2, R2-N3).
-    [NORMALIZE, 'handleWireImplicitElements (pass 3c)', /^async function handleWireImplicitElements\(/m, /^\/\/ ═+\n\/\/ POST \/api\/normalize\/apply-enumerations/m, '79e22c0f3575aa080961cf0e71b8560587d7a82c676f7f44f83edfbd81244c7d'],
+    // Updated when handleWireImplicitElements simulated the full multi-concept wire and prune pass before the first write
+    // for requests without the internal install mark. Marked firmware installs skip that pre-check and run the unchanged
+    // pass, so target.js does not change.
+    [NORMALIZE, 'handleWireImplicitElements (pass 3c)', /^async function handleWireImplicitElements\(/m, /^\/\/ ═+\n\/\/ POST \/api\/normalize\/apply-enumerations/m, 'b508b04f098994e74ce063db62ab34e5286b66b9d74ad7e6aab964a3d1c8f397'],
   ];
   const sources = new Map();
   const sourceOf = (file) => { if (!sources.has(file)) sources.set(file, fs.readFileSync(path.join(F.ROOT, file), 'utf8')); return sources.get(file); };
