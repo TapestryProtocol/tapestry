@@ -1744,7 +1744,9 @@ paths:
         '403':
           description: Signed in, but not the owner
         '409':
-          description: Refused by the firmware lock (firmware-node, firmware-record, or firmware-unlisted)
+          description: >-
+            Refused by the firmware lock (`firmware-node`, `firmware-record`, `firmware-link` or `firmware-unlisted`),
+            for the node or for a link its tags would make; nothing was signed, published or written
         '200':
           description: b tag set or removed
           content:
@@ -3925,6 +3927,10 @@ paths:
                   type: object
                   description: Nostr event object
       responses:
+        '400':
+          description: >-
+            No event, an unknown signAs, a client's event that isn't validly signed, or an assistant's deletion that
+            names an event in another form than an id or an address
         '403':
           description: signAs "assistant" from anyone but the owner or a direct-local caller, or a kind 0 signed as the assistant
         '409':
@@ -5465,7 +5471,9 @@ paths:
                       type: object
                   skippedRelationships:
                     type: array
-                    description: Relationships of a word's graph passed over because a slug, uuid or type isn't text, each with `slug` and `reason`
+                    description: >-
+                      Relationships that were left out for a reason other than a lock's refusal, each with `reason` and
+                      the word's `slug`, and with `from`, `to` and `type` where the zip gives them as text
                     items:
                       type: object
                   total:
