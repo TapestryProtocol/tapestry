@@ -38,6 +38,9 @@ import useChange from './useChange';
  * the page has gone, an answer moves no one: a delete's toast still shows where the reader is, without the move and the
  * focus; any other answer is dropped.
  *
+ * A delete answered outcome-unknown may or may not be saved. The panel says so, and one more dry run looks: when it
+ * finds nothing left to delete, `after` gets that answer; else the panel stands.
+ *
  * The load-bearing confirm (story firmware-safety-switch #4; ADR firmware-safety-switch/0004 § 1a): every dry run sends
  * acceptBreaking: true, since a dry run writes nothing, so a load-bearing delete answers would-delete naming
  * `loadBearing`, and the card shows its block. The delete sends acceptBreaking: true only when the dry run the card
@@ -118,7 +121,8 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
 
   // An answer of the press's dry run or of the delete: the card's list, the blocked panel, a failure, or the move.
   // null is no answer (a send made while a call was out), and a later press or a close has made an answer stale.
-  const settle = useCallback((a, mine) => {
+  const sendDry = dry.send;
+  const settle = useCallback(async (a, mine) => {
     if (a === null || mine !== run.current) return;
     const o = outcomeOf(a);
     if (!mounted.current) {
@@ -136,12 +140,23 @@ export default function useConfirmDelete({ path, input, outcomeOf, shown, after,
       breaking.current = !!o.data && loadBearingBlock(o.data.loadBearing, {}, WORDS) !== null;
       toPhase('confirm');
     } else { toPhase('failed'); setFocus('place'); }
-  }, [outcomeOf, after, onReadStatus, closeCard, toPhase, toOutcome]);
+    // A delete that may or may not be saved: one more dry run looks. Already gone ends the card as `gone` does; with
+    // any other answer the panel stands. A press made meanwhile waits for it, as for any dry run (dryOut).
+    if (o.kind === 'unknown' && last.current === 'delete') {
+      const look = sendDry({ ...inputNow.current, dryRun: true, acceptBreaking: true });
+      dryOut.current = look;
+      const seen = await look;
+      if (dryOut.current === look) dryOut.current = null;
+      if (seen === null || mine !== run.current || !mounted.current) return;
+      const now = outcomeOf(seen);
+      if (now.kind === 'gate') onReadStatus(now.status);
+      else if (now.kind === 'gone') after(now);
+    }
+  }, [outcomeOf, after, onReadStatus, closeCard, toPhase, toOutcome, sendDry]);
 
   // One dry run out at a time (useChange): a press while one is out waits for it, then sends its own; the earlier
   // press's answer is dropped by settle, its run being stale. Nothing goes once the page has gone. The press takes the
   // toast away as it is pressed, the next change, whether or not it waits.
-  const sendDry = dry.send;
   const runDry = useCallback(async () => {
     run.current += 1;
     const mine = run.current;
