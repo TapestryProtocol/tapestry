@@ -16,7 +16,6 @@ const F = require('../../helpers/importFixtures');
 const D = require('../../helpers/fileExportFixtures');
 const I = require('../../helpers/fileImportFixtures');
 const SF = require('../../helpers/seedFirmwareFixtures');
-const CG = require('../../helpers/cypherGraphFake');
 const E = require('../../helpers/cypherEngine');
 
 const { ROOT, assert } = S;
@@ -24,239 +23,9 @@ const show = (x) => String(S.show(x));
 const { test, run } = S.makeSuite('operations: import file — ownership, root, firmware, claims and reporting');
 const { post, P, B } = I;
 
-const CLASH = 'held-by-another-tapestry';
-const NOTHING = 'Nothing was imported.';
-
-function answered(r, id) {
-  const x = r.req(id);
-  assert(x.status === 200 && x.body && x.body.success === true, `${id} answers 200 with success; got ${x.status} ${show(x.body).slice(0, 900)}`);
-  return x.body.data;
-}
-
-function refused(r, id, status, code = null) {
-  const x = r.req(id);
-  const ok = x.status === status && x.body && x.body.success === false && (!code || x.body.code === code);
-  assert(ok, `${id} is refused ${status}${code ? ` ${code}` : ''}; got ${x.status} ${show(x.body).slice(0, 900)}`);
-  return x.body;
-}
-
-function runOnSeeded({ state, label, requests, firmwareList = undefined, preload = undefined }) {
-  const dir = S.tmp(`${label}-`);
-  const file = path.join(dir, 'graph.json');
-  CG.writeState(file, I.copy(state));
-  const spec = {
-    timeoutMs: 60000,
-    scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests }],
-  };
-  if (firmwareList !== undefined) spec.firmwareList = firmwareList;
-  if (preload !== undefined) spec.preload = preload;
-  const r = S.runHarness(spec, { dir, timeout: 60000 });
-  const a = S.answered(r);
-  return { req: (id) => a.req(id), state: () => CG.readState(file), file };
-}
-
-/** Build a clean tapestry file exported from a fresh world A instance. */
-async function buildPack({ dTag, name, concepts = [], extraNodes = [], extraImports = [], extraRels = [], subTapestries = [] }) {
-  const state = F.emptyGraph();
-  const fw = X.firmware(state, { key: X.KEYS.ta });
-  const ownEvents = [...fw.letters];
-  const dir = S.tmp(`own-build-${dTag}-`);
-  const file = path.join(dir, 'graph.json');
-  CG.writeState(file, state);
-
-  const built = new Map();
-  if (concepts.length) {
-    const a = X.runOps(file, concepts.map((c, i) => X.op(`c${i}`, 'create-concept', {
-      name: c.name, plural: c.plural, ...(c.description ? { description: c.description } : {}),
-    })));
-    concepts.forEach((c, i) => built.set(c.name, X.setupData(a, `c${i}`, `create-concept ${c.name}`).concept));
-  }
-  const s = CG.readState(file);
-  const uuidOf = (k) => X.nodeByKey(s, k).props.uuid;
-
-  const subAddrs = [];
-  for (const sub of subTapestries) {
-    const subJson = {
-      word: { slug: sub.d, name: sub.name, wordTypes: ['word'] },
-      tapestry: { slug: sub.d, title: sub.name, description: `${sub.name}.` },
-      graph: {
-        graphType: 'tapestry',
-        nodes: (sub.concepts || []).map((cn) => ({ slug: cn, uuid: uuidOf(built.get(cn).conceptHeader), name: cn })).concat(sub.extraNodes || []),
-        relationshipTypes: [],
-        relationships: [],
-        imports: (sub.concepts || []).map((cn) => ({ slug: `concept-graph-for-${cn}`, uuid: uuidOf(built.get(cn).nodes.conceptGraph) })).concat(sub.extraImports || []),
-      },
-    };
-    const sl = F.letter(X.KEYS.ta, {
-      kind: 39999,
-      at: 1690002050,
-      tags: [['d', sub.d], ['name', sub.name], ['z', fw.header('tapestry')], ['json', JSON.stringify(subJson)]],
-    });
-    F.today(s, sl);
-    F.wire(s, fw.superset('tapestry'), 'HAS_ELEMENT', X.addressOf(sl));
-    ownEvents.push(sl);
-    subAddrs.push({ slug: sub.d, uuid: X.addressOf(sl), name: sub.name });
-  }
-
-  const graphNodes = [
-    ...[...built.entries()].map(([cn, c]) => ({ slug: cn, uuid: uuidOf(c.conceptHeader), name: cn })),
-    ...subAddrs,
-    ...extraNodes,
-  ];
-  const graphImports = [
-    ...[...built.entries()].map(([cn, c]) => ({ slug: `concept-graph-for-${cn}`, uuid: uuidOf(c.nodes.conceptGraph) })),
-    ...extraImports,
-  ];
-  const tapJson = {
-    word: { slug: dTag, name, wordTypes: ['word'] },
-    tapestry: { slug: dTag, title: name, description: `${name}.` },
-    graph: { graphType: 'tapestry', nodes: graphNodes, relationshipTypes: [], relationships: [], imports: graphImports },
-  };
-  const letter = F.letter(X.KEYS.ta, {
-    kind: 39999,
-    at: 1690002100,
-    tags: [['d', dTag], ['name', name], ['z', fw.header('tapestry')], ['json', JSON.stringify(tapJson)]],
-  });
-  F.today(s, letter);
-  F.wire(s, fw.superset('tapestry'), 'HAS_ELEMENT', X.addressOf(letter));
-  ownEvents.push(letter);
-  for (const [from, type, to] of extraRels) F.wire(s, from, type, to);
-  const tapKey = F.nodesAt(s, X.addressOf(letter))[0].props.tapestryKey;
-
-  const r = D.runFile({ state: s, ownEvents, lmdb: null, label: `own-export-${dTag}`, requests: [D.get('ex', 'owner', tapKey)] });
-  const f = D.fileOf(r, 'ex');
-  return { text: f.text, doc: f.doc, bytes: Buffer.from(f.text, 'utf8') };
-}
-
-/** Add a tapestry node directly on a seeded/world state (as made on the brain). */
-function addLocalTapestry(state, ta, { dTag, name, nodes = [], imports = [] }) {
-  const tapHeader = `39998:${ta}:tapestry`;
-  const tapSup = `39999:${ta}:tapestry-superset`;
-  const tapAddr = `39999:${ta}:${dTag}`;
-  const tapJson = {
-    word: { slug: dTag, name, wordTypes: ['word'] },
-    tapestry: { slug: dTag, title: name, description: `${name}.` },
-    graph: { graphType: 'tapestry', nodes, relationshipTypes: [], relationships: [], imports },
-  };
-  E.run(
-    state,
-    'CREATE (n:ListItem:TapestryNode {uuid: $u, kind: 39999, pubkey: $ta, name: $name, tapestryValue: $name, created_at: 1700000100}) SET n.tapestryKey = randomUUID() RETURN n.tapestryKey AS k',
-    { u: tapAddr, ta, name },
-  );
-  const tapNode = I.nodeAt(state, tapAddr);
-  for (const [idx, [type, value]] of [['d', dTag], ['name', name], ['z', tapHeader], ['json', JSON.stringify(tapJson)]].entries()) {
-    E.run(
-      state,
-      'MATCH (n:TapestryNode {tapestryKey: $k}) CREATE (n)-[:HAS_TAG]->(t:NostrEventTag {uuid: $tu, type: $type, value: $val}) SET t.tapestryKey = randomUUID() RETURN t.uuid AS u',
-      { k: tapNode.props.tapestryKey, tu: `${dTag}-tag-${idx}`, type, val: value },
-    );
-  }
-  if (I.nodeAt(state, tapSup)) F.wire(state, tapSup, 'HAS_ELEMENT', tapAddr);
-  return { addr: tapAddr, key: tapNode.props.tapestryKey };
-}
-
-/** Export a tapestry from a seeded state (assistant = S.TA). */
-function exportFromSeeded(state, tapKey, label) {
-  const r = D.runFile({
-    state: I.copy(state),
-    ownEvents: [],
-    lmdb: null,
-    label,
-    env: { TA_PUBKEY: S.TA },
-    requests: [D.get('ex', 'owner', tapKey)],
-  });
-  const f = D.fileOf(r, 'ex');
-  return { text: f.text, doc: f.doc, bytes: Buffer.from(f.text, 'utf8') };
-}
-
-/** Mutate a concept header's description in a copied file doc. */
-function mutateHeaderDesc(doc, slug, newDesc) {
-  const out = I.copy(doc);
-  const h = out.nodes.find((n) => n.address === `39998:${P}:${slug}`);
-  assert(h, `setup: missing header ${slug} in doc`);
-  const dTag = h.tags.find((t) => t[0] === 'description');
-  if (dTag) dTag[1] = newDesc;
-  else h.tags.push(['description', newDesc]);
-  const jTag = h.tags.find((t) => t[0] === 'json');
-  if (jTag) {
-    const parsed = JSON.parse(jTag[1]);
-    if (parsed.conceptHeader) parsed.conceptHeader.description = newDesc;
-    jTag[1] = JSON.stringify(parsed);
-  }
-  return { doc: out, bytes: I.bytesOf(out) };
-}
-
-let MAIN = null;
-function main() {
-  if (MAIN) return MAIN;
-  MAIN = (async () => {
-    I.needDecl();
-    const b = I.worldB();
-    const common = { ownEvents: b.ownEvents };
-    const seeded = SF.seededState();
-
-    // ── Base + Layer fixture (shared across multiple tests) ──
-    const sBuild = F.emptyGraph();
-    const fwA = X.firmware(sBuild, { key: X.KEYS.ta });
-    const evA = [...fwA.letters];
-    const dirL = S.tmp('own-layered-');
-    const fileL = path.join(dirL, 'graph.json');
-    CG.writeState(fileL, sBuild);
-    const aOps = X.runOps(fileL, [
-      X.op('c0', 'create-concept', { name: 'base-item', plural: 'base-items', description: 'Base v1.' }),
-      X.op('c1', 'create-concept', { name: 'layer-item', plural: 'layer-items', description: 'Layer v1.' }),
-      X.op('c2', 'create-concept', { name: 'unrelated-thing', plural: 'unrelated-things', description: 'Unrelated.' }),
-    ]);
-    const baseC = X.setupData(aOps, 'c0', 'base-item').concept;
-    const layerC = X.setupData(aOps, 'c1', 'layer-item').concept;
-    const unrelC = X.setupData(aOps, 'c2', 'unrelated-thing').concept;
-    // Also create a base element so we can test layer putting a base element in its own set
-    const aOps2 = X.runOps(fileL, [
-      X.op('e0', 'create-element', { concept: baseC.conceptHeader, name: 'Base Elem', fields: { description: 'base elem v1' } }),
-    ]);
-    const baseElemKey = X.setupData(aOps2, 'e0', 'Base Elem').element.tapestryKey;
-    const sL = CG.readState(fileL);
-    const uuidOf = (k) => X.nodeByKey(sL, k).props.uuid;
-
-    const alphaTap = addLocalTapestry(sL, X.KEYS.ta.pubkey, {
-      dTag: 'tapestry-own-alpha',
-      name: 'Own Alpha',
-      nodes: [{ slug: 'base-item', uuid: uuidOf(baseC.conceptHeader), name: 'base-item' }],
-      imports: [{ slug: 'concept-graph-for-base-item', uuid: uuidOf(baseC.nodes.conceptGraph) }],
-    });
-    const layerTap = addLocalTapestry(sL, X.KEYS.ta.pubkey, {
-      dTag: 'tapestry-own-layer',
-      name: 'Own Layer',
-      nodes: [{ slug: 'layer-item', uuid: uuidOf(layerC.conceptHeader), name: 'layer-item' }],
-      imports: [
-        { slug: 'tapestry-own-alpha', uuid: alphaTap.addr },
-        { slug: 'concept-graph-for-layer-item', uuid: uuidOf(layerC.nodes.conceptGraph) },
-      ],
-    });
-    // Export alpha & layer BEFORE unrelated link
-    const expClean = D.runFile({
-      state: I.copy(sL), ownEvents: evA, lmdb: null, label: 'own-exp-clean',
-      requests: [D.get('alpha', 'owner', alphaTap.key), D.get('layer', 'owner', layerTap.key)],
-    });
-    const alphaDoc = D.fileOf(expClean, 'alpha').doc;
-    const layerDoc = D.fileOf(expClean, 'layer').doc;
-
-    // Export layer from a brain where unrelated-thing CITES base-item (real layer case)
-    const sWithUnrelLink = I.copy(sL);
-    F.wire(sWithUnrelLink, uuidOf(unrelC.conceptHeader), 'CITES', uuidOf(baseC.conceptHeader));
-    const expWithUnrel = D.runFile({
-      state: sWithUnrelLink, ownEvents: evA, lmdb: null, label: 'own-exp-unrel',
-      requests: [D.get('layer', 'owner', layerTap.key)],
-    });
-    const layerWithUnrelDoc = D.fileOf(expWithUnrel, 'layer').doc;
-
-    return {
-      b, common, seeded, alphaDoc, layerDoc, layerWithUnrelDoc,
-      baseElemAddrP: D.neutral(uuidOf(baseElemKey)),
-    };
-  })();
-  return MAIN;
-}
+const {
+  CLASH, NOTHING, answered, refused, runOnSeeded, buildPack, addLocalTapestry, exportFromSeeded, mutateHeaderDesc, main, setGraphJson, addPlainGraphNode, renameDocNode,
+} = require('../../helpers/fileOwnershipFixtures');
 
 // ── Root must be a tapestry + unified isTapestry ──
 test('FO1: non-tapestry root (word header, word concept graph, hand-made concept, base concept graph) is refused dry & real; new and placeholder roots are taken; three callers agree', async () => {
@@ -657,6 +426,13 @@ test('FO4: file holding installed-firmware record is refused on instances with a
     requests: [post('imp', 'owner', expW.bytes)],
   });
   answered(rReimp, 'imp');
+
+  // With no firmware installed (state none), export file leaves the node at the record's address out and reports it too.
+  const sNone = I.copy(noneWithRec);
+  const nTap = addLocalTapestry(sNone, S.TA, { dTag: 'tapestry-none-exp-rec', name: 'None Export Rec', nodes: [{ slug: 'installed-firmware', uuid: recAddrS, name: 'graph: installed firmware' }] });
+  const expN = exportFromSeeded(sNone, nTap.key, 'fo4-exp-none', { harness: { firmwareList: false } });
+  assert(!expN.doc.nodes.some((n) => n.address === recAddrP), 'state none: export file leaves the record out of doc.nodes');
+  assert(expN.doc.reports.filter((r) => r.report === 'left-out-installed-firmware' && r.node === recAddrP).length === 1, `state none: export file reports it; got ${show(expN.doc.reports)}`);
 });
 
 // ── Claim refusal, brought-along claim, layer-set-instance, tie-breaker, shared-by-two ──
@@ -1084,50 +860,6 @@ test('FO9: hand-made concepts taken over (one and two) are named in dry run and 
   refused(rChgHand, 'imp', 409, CLASH);
   assert(F.sameGraph(sOne, rChgHand.state()), 'changing hand-made concept refused and wrote nothing');
 });
-
-function setGraphJson(doc, addr, updater) {
-  const node = doc.nodes.find((n) => n.address === addr);
-  assert(node, `setup: missing node ${addr}`);
-  const jTag = node.tags.find((t) => t[0] === 'json');
-  assert(jTag, `setup: missing json tag on ${addr}`);
-  const parsed = JSON.parse(jTag[1]);
-  updater(parsed);
-  jTag[1] = JSON.stringify(parsed);
-}
-
-function addPlainGraphNode(doc, { dTag, name, listedNodes = [], listedImports = [] }) {
-  const addr = `39999:${P}:${dTag}`;
-  const json = {
-    word: { slug: dTag, name, wordTypes: ['word'] },
-    graph: {
-      nodes: listedNodes.map((u) => ({ slug: u.split(':').slice(2).join(':'), uuid: u, name: u.split(':').slice(2).join(':') })),
-      relationshipTypes: [],
-      relationships: [],
-      imports: listedImports.map((u) => ({ slug: u.split(':').slice(2).join(':'), uuid: u })),
-    },
-  };
-  doc.nodes.push({
-    address: addr,
-    kind: 39999,
-    labels: ['ListItem'],
-    properties: { name, pubkey: P, tapestryValue: name },
-    integers: [],
-    tags: [['d', dTag], ['name', name], ['json', JSON.stringify(json)]],
-  });
-  return addr;
-}
-
-function renameDocNode(doc, addr, newName) {
-  const out = I.copy(doc);
-  const n = out.nodes.find((x) => x.address === addr);
-  assert(n, `setup: missing node ${addr}`);
-  n.properties.name = newName;
-  n.properties.tapestryValue = newName;
-  const nt = n.tags.find((t) => t[0] === 'name');
-  if (nt) nt[1] = newName;
-  else n.tags.push(['name', newName]);
-  return { doc: out, bytes: I.bytesOf(out) };
-}
 
 test('FO10a: core link from a base element to a layer header does not move ownership from base', async () => {
   const { b, common, alphaDoc, layerDoc, baseElemAddrP } = await main();
