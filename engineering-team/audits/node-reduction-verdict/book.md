@@ -20,6 +20,7 @@
 - [ ] That check changes nothing (story 1).
 - [ ] A word that can be reduced gets its Atoms, value nodes and edges, and nothing is stripped from it (story 2).
 - [ ] A word's page draws its Atoms, existing or proposed, beside the property tree of the one concept it is seen from (story 3; added with the story's approval, 2026-12-23).
+- [ ] A word's Atoms can be created from that picture too, and the confirmation says they are made for all of the word's concepts (story 5; added with the story's approval, 2026-12-25).
 
 ## Epics in this book
 - `node-reduction-verdict` — the property tree rows and whether a word can be reduced, then creating its Atoms, value nodes and edges.
