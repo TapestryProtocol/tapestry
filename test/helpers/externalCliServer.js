@@ -66,6 +66,7 @@ const fromRoot = (name) => require(require.resolve(name, { paths: [ROOT] }));
 if (Object.prototype.hasOwnProperty.call(spec, 'assistantKeys')) require(path.join(__dirname, 'assistantKeysFake.js')).install({ root: ROOT, keys: spec.assistantKeys });
 
 function record(req) {
+  if (!spec.recordFile) return;
   const h = req.headers || {};
   const line = {
     method: req.method,
@@ -126,6 +127,7 @@ async function main() {
     });
     // spec.graphFakeState (story graph-operations-foundation #4, ADR graph-operations-foundation/0004 Decision 9): the
     // graph operations read and write the graph kept in that file, through test/helpers/graphFake.js.
+    let graphFakeHandle = null;
     if (spec.graphFakeState) {
       const seamFile = path.join(ROOT, 'src/operations/graph.js');
       if (!fs.existsSync(seamFile)) throw new Error('src/operations/graph.js does not exist yet (ADR graph-operations-foundation/0004 Decision 9)');
@@ -136,7 +138,11 @@ async function main() {
       // spec.firmwareList false adds none; an object adds its nodes and relationships.
       const ta = require(path.join(ROOT, 'src/utils/assistantKeys.js')).getOwnerAssistantPubkey() || null;
       if (ta) require(path.join(__dirname, 'installedFirmwareGraph.js')).addDefaultList(require(path.join(__dirname, fakeFile)), spec.graphFakeState, { ta, given: spec.firmwareList });
-      const fake = require(path.join(__dirname, fakeFile)).fakeGraph(spec.graphFakeState);
+      const fake = require(path.join(__dirname, fakeFile)).fakeGraph(
+        spec.graphFakeState,
+        spec.graphFakeMemory ? { memory: true, log: false } : undefined,
+      );
+      graphFakeHandle = fake;
       for (const k of ['writeTransaction', 'read']) seam[k] = fake[k];
     }
     // Story graph-operations-first-slice #93 (ADR 0093 Decision 5): the reader's load, kept out of the fake's log.
@@ -144,7 +150,13 @@ async function main() {
       const reader = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
       const real = reader.ensure;
       const fake = spec.graphFakeState ? require(path.join(__dirname, spec.graphFakeEngine === 'cypher' ? 'cypherGraphFake.js' : 'graphFake.js')) : null;
-      const rows = (cypher, params) => (fake ? fake.exec(fake.readState(spec.graphFakeState), cypher, params || {}, { write: false }).rows : []);
+      const rows = (cypher, params) => {
+        if (!fake) return [];
+        const st = graphFakeHandle && typeof graphFakeHandle.currentState === 'function'
+          ? graphFakeHandle.currentState()
+          : fake.readState(spec.graphFakeState);
+        return fake.exec(st, cypher, params || {}, { write: false }).rows;
+      };
       // Story graph-operations-first-slice #111 (ADR 0111 Decision 9): firmware 1.0.0's rulebook when the graph holds
       // none, as the operations harness answers it; spec.rulebook 'graph' answers the graph's rows alone.
       const quiet = async (cypher, params) => {

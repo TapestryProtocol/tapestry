@@ -214,7 +214,10 @@ test('RN7 [AC3]: a description alone, or a slug alone, refreshes the header alon
     const w = W.start({ from: b.where, label: `rename-tree-${id}-` });
     const r = W.run(w, [post('u', 'update-concept', { concept: c, ...body })]);
     const x = r.data('u');
-    assert(show(x.changed) === show([id]) && x.cacheOutOfDate === false && show(r.puts) === show([c]), `RN7 ${id}: the header alone is stored again; got ${show({ c: x.changed, p: r.puts.length })}`);
+    const called = r.calls.map((y) => y.key);
+    const expectedPuts = r.calls.filter((y) => y.outcome === 'refreshed' && !y.unchanged).map((y) => y.key);
+    const wantPuts = id === 'description' ? 1 : 0;
+    assert(show(x.changed) === show([id]) && x.cacheOutOfDate === false && show(called) === show([c]) && show(r.puts) === show(expectedPuts) && r.puts.length === wantPuts, `RN7 ${id}: the header alone is refreshed, and stored only when its derived JSON changed; got ${show({ c: x.changed, calls: called.length, p: r.puts.length })}`);
     assert(show(allBehind(r.state(), r.store(), b.gadget)) === show([]), `RN7 ${id}: in line; got ${show(allBehind(r.state(), r.store(), b.gadget))}`);
   }
 });
