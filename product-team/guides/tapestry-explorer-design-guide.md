@@ -1972,7 +1972,7 @@ From Phase 2 the Sets tab opens on the sets workspace, "Tree", and the Sets tabl
 
 The Pictures tab follows B22.
 
-**A concept's Health Audit** (2026-12-23; story `concept-health-audit` #1, words 5.23). The ninth tab, after "Graphical View". The owner settled its design on a mockup on 2026-12-22, for this tab alone. Of the whole graph's Health Audit, two sub-tabs are designed (below).
+**A concept's Health Audit** (2026-12-23; story `concept-health-audit` #1, words 5.23). The ninth tab, after "Graphical View". The owner settled its design on a mockup on 2026-12-22, for this tab alone. Of the whole graph's Health Audit, three sub-tabs are designed (below).
 
 - One card, in the look of "Node reduction". The answer comes first with its mark, the card's largest text (HA12), then how many checks aren't built (HA13).
 - Six rows follow (HA14): "Core nodes", "Orphans", "JSON Schema and property tree", then "Validation", "Uniqueness" and "Reduction", which read "Not built yet" (HA15), carry no mark and don't count in the answer.
@@ -1987,7 +1987,16 @@ The Pictures tab follows B22.
 - While it reads, and when a read fails, that row alone says so, with no mark and no count.
 - The planned database stats stand below the rows. There is no overall line until a second check is built.
 
-**The whole graph's "JSON Schemas and Property Trees"** (2026-12-23; story `graph-health-audit` #1, words 5.25). A sub-tab of the graph's own "Health Audit". The owner settled its design on a mockup on 2026-12-23. "Node Status", "Node Reduction" and a tapestry's sub-tabs are still to be designed.
+**The whole graph's "Node Status"** (2026-12-24; story `graph-health-overview` #2, words 5.27). A sub-tab of the graph's own "Health Audit". The owner settled its design on a mockup on 2026-12-24, and then widened what counts as an orphan.
+
+- Four checks first, in the look of the Overview's rows: "Orphans", "Validation", "Uniqueness" and "Reduction". "Reduction" is a plain fact and never has a mark.
+- An orphan is any node that no concept reaches, whatever its kind. Tags, change entries, people and score cards are counted by kind and have no row; the owner means to give score cards a concept later.
+- One row for each word and each other orphan: its name over its concepts, then a pill or plain words for each check. Why a word doesn't validate stands under its pill, and its own page has the rest.
+- Validation runs when the tab opens and counts as it goes, with no mark until it is done. The rest can be used meanwhile, and no row moves until the last word is in. The buttons "Don't validate" and "Can't be checked" wait for that, with no count, as the marks' buttons over a concept's elements do; an address that asks for one shows every row until then, and keeps its page.
+- It opens with problems first: orphans, tapestryKey problems, words that don't validate, words that can't be checked, then the rest, each by name. A button for each kind of problem and the panel (Table card, rule 16) narrow it.
+- A name opens that node's own page. A node whose tapestryKey is missing or is no UUID has no page, and its name is plain text.
+
+**The whole graph's "JSON Schemas and Property Trees"** (2026-12-23; story `graph-health-audit` #1, words 5.25). A sub-tab of the graph's own "Health Audit". The owner settled its design on a mockup on 2026-12-23. "Node Reduction" and a tapestry's sub-tabs are still to be designed.
 
 - First how many JSON Schemas match (HA26), the largest text, then a button for each result with its count (HA27), then the concepts with no JSON Schema (HA28), which have no row.
 - One row for each JSON Schema. A concept with two has two rows side by side, each marked "More than one" beside its name, and both count as problems.

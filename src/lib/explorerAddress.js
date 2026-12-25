@@ -382,4 +382,7 @@ function nodeAddressOf(pathname) {
   return { form: 'none', held };
 }
 
-module.exports = { nodeAddressOf, CONCEPTS_PATH, TABS, SETS_VIEWS, setsViewOf, setsSelectionOf, setsPath, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, PICTURE_CHOICES, pictureChoiceOf, HEALTH_AUDIT_PATH, HEALTH_AUDIT_PARTS, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, healthAuditPath, TABLE_STEPS, readRoute, writeRoute, pageOf };
+/** Whether `key` is a tapestryKey a node's page can be opened by: a UUID. */
+const isNodeKey = (key) => typeof key === 'string' && KEY.test(key);
+
+module.exports = { isNodeKey, nodeAddressOf, CONCEPTS_PATH, TABS, SETS_VIEWS, setsViewOf, setsSelectionOf, setsPath, NODE_TABS, ADVANCED_TABS, advancedOf, CONCEPT_PICTURES, conceptPath, tabOf, conceptPicturePath, pictureViewOf, NODE_PATH, nodePath, RELATIONSHIP_PATH, relationshipPath, NODES_PATH, PICTURE_PATH, PICTURE_CHOICES, pictureChoiceOf, HEALTH_AUDIT_PATH, HEALTH_AUDIT_PARTS, SEARCH_PATH, searchPath, graphOf, withGraph, conceptsPath, nodesPath, picturePath, healthAuditPath, TABLE_STEPS, readRoute, writeRoute, pageOf };
