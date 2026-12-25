@@ -10,7 +10,8 @@
  *
  * stdin JSON: {
  *   safetyOn?: boolean (default true),
- *   initialMode: 'empty' | 'installed' | 'edited-undo' | 'edited-keep' | 'unlisted',
+ *   initialMode: 'empty' | 'installed' | 'edited-undo' | 'edited-keep' | 'unlisted' | 'sets-with-no-event',
+ *   queries?: { sets, counts, setPage }, the pages' own query texts, for 'sets-with-no-event',
  *   requestBody?: object,
  *   extraRequests?: Array<{ method, url, body, headers }>,
  * }
@@ -241,7 +242,9 @@ async function main() {
       if (!prev || (ev.created_at || 0) >= (prev.created_at || 0)) relayByAddr.set(addr, ev);
     }
   }
+  const scans = [];
   function scanEvents(filter = {}) {
+    scans.push(filter);
     const out = [];
     for (const ev of relayById.values()) {
       if (filter.kinds && !filter.kinds.includes(ev.kind)) continue;
@@ -385,7 +388,62 @@ async function main() {
     for (const ev of loaded.relayEvents || []) storeEvent(ev);
     for (const [k, v] of loaded.lmdbEntries || []) lmdb.set(k, v);
   }
-  if (spec.initialMode !== 'empty') {
+  const viaOwner = { via: 'http', caller: { role: 'owner', pubkey: OWNER_PUB } };
+  /** One operation's data, run as the owner; it throws when the operation refuses. */
+  const operate = async (group, name, inputs) => {
+    const { findOperation, callOperation } = require(path.join(ROOT, 'src/operations'));
+    const r = await callOperation(findOperation(group, name), inputs, viaOwner);
+    if (r.status !== 200 || !r.body?.success) throw new Error(`Setup ${group} ${name} failed: ${r.status} ${JSON.stringify(r.body).slice(0, 600)}`);
+    return r.body.data;
+  };
+  let made = null;
+  if (spec.initialMode === 'sets-with-no-event') {
+    await operate('lifecycle', 'seed-firmware', {});
+    installedFirmware.invalidate();
+    const { handleConceptExportSet } = require(path.join(ROOT, 'src/api/concept/exportSet'));
+    app.get('/api/concept/:handle/export-set', handleConceptExportSet);
+    const at = (uuid) => state.nodes.find((n) => n.props && n.props.uuid === uuid);
+    const keyAt = (uuid) => at(uuid).props.tapestryKey;
+    const exported = async (header) => {
+      const from = scans.length;
+      const r = await dispatch('GET', `/api/concept/${encodeURIComponent(header)}/export-set`);
+      return { status: r.status, asked: scans.slice(from).flatMap((f) => f.ids).sort(), addresses: (r.body.events || []).map((e) => `${e.kind}:${e.pubkey}:${e.tags.find((t) => t[0] === 'd')[1]}`).sort() };
+    };
+    const seen = async (header, set) => ({
+      sets: await runCypher(spec.queries.sets.split('${uuid}').join(header)),
+      counts: (await runCypher(spec.queries.counts, { conceptUuid: header }))[0],
+      setPage: set ? await runCypher(spec.queries.setPage.split('${decodedSetUuid}').join(set)) : null,
+      exported: await exported(header),
+    });
+    /** Two sets, one in the other, with three members among them, under the concept at `header`; every one with no event. */
+    const makeSets = async (header, superset) => {
+      const outer = (await operate('graph', 'create-set', { parent: keyAt(superset), name: 'Outer Set' })).set;
+      const inner = (await operate('graph', 'create-set', { parent: outer.tapestryKey, name: 'Inner Set' })).set;
+      const members = [];
+      for (const [name, set] of [['Member One', outer], ['Member Two', outer], ['Member Three', inner]]) {
+        members.push((await operate('graph', 'create-element', { concept: keyAt(header), name, set: set.tapestryKey, tolerate: true })).element.address);
+      }
+      return { header, superset, outer: outer.address, inner: inner.address, members };
+    };
+    // A concept whose nodes all have events, made by the route that signs them.
+    const concept = await dispatch('POST', '/api/normalize/create-concept', { name: 'survey', plural: 'surveys' });
+    if (concept.status !== 200 || !concept.body?.success) throw new Error(`Setup create-concept failed: ${concept.status} ${JSON.stringify(concept.body).slice(0, 600)}`);
+    const headerOf = state.nodes.find((n) => n.labels.includes('ListHeader') && n.props.name === 'survey').props.uuid;
+    const supersetOf = (header) => {
+      const h = at(header);
+      const link = state.rels.find((r) => r.type === 'IS_THE_CONCEPT_FOR' && r.from === h.eid);
+      return state.nodes.find((n) => n.eid === link.to).props.uuid;
+    };
+    const before = await seen(headerOf, null);
+    const own = await makeSets(headerOf, supersetOf(headerOf));
+    const after = await seen(headerOf, own.outer);
+    // The same under a concept of firmware's, whose class thread an install works on.
+    const firmwareHeader = `39998:${TA_PUB}:nostr-kind`;
+    const firmware = await makeSets(firmwareHeader, supersetOf(firmwareHeader));
+    made = { own, firmware, before, after, setHasId: at(own.outer).props.id !== undefined && at(own.outer).props.id !== null };
+    fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: spec.safetyOn !== false } }));
+    installedFirmware.invalidate();
+  } else if (spec.initialMode !== 'empty') {
     if (!spec.loadStateFile) {
       // First run a clean install with safety off to establish a real installed graph
       fs.writeFileSync(settingsPath, JSON.stringify({ firmwareSafety: { on: false } }));
@@ -438,6 +496,7 @@ async function main() {
     body: response.body,
     hasRecord,
     snapshot,
+    made,
     errorLogs: logs.filter((l) => l.startsWith('[error]') || l.includes('Error') || l.includes('failed')).slice(0, 20),
   })}\n`);
 }

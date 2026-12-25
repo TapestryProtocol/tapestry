@@ -901,6 +901,9 @@ const suites = [
   { file: 'firmware-install-e2e.test.js' },
   { file: 'firmware-install-e2e-reinstall.test.js' },
   { file: 'firmware-install-e2e-restore.test.js' },
+  // A set made with no event: its concept's pages, publishing the concept, its own page, and a firmware install over it.
+  // Stack-free: the install suites' child process.
+  { file: 'sets-with-no-event.test.js' },
   // Multi-node normalize routes and set/link firmware locks (ADR firmware-safety-switch/0006). Stack-free.
   { file: 'api-routes-firmware-locks-multinode.test.js' },
   // UI refusal rendering on ImportPage, DListOverview, and DatabaseSettings (ADR firmware-safety-switch/0006). Stack-free.
