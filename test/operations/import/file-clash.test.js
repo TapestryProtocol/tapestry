@@ -34,8 +34,8 @@
  *         "belongs to no tapestry" and existingTapestry: null; identical content passes 200; same concept key at a
  *         different address refused 409; dry run and real agree)
  *   FC12  bare placeholder filled in (NostrEvent with no created_at, no name, no text and no tags) passes 200 and then
- *         stays protected against overwriting, key-clashes, and export omission (both for placeholders filled after the
- *         fix and undated filled placeholders); both an ordinary file and a firmware file trying to change seeded
+ *         is held by its tapestry: another file can't change it, its concept key counts, and export file includes it, whether
+ *         it has a created_at or not; both an ordinary file and a firmware file trying to change seeded
  *         firmware are refused 409 ("part of the installed firmware", never "belongs to no tapestry"), and a hand-made
  *         concept on that same seeded instance is also refused 409
  *   FC13  second clash check inside the write transaction (after tapestryLock): both a concept-key clash arriving
@@ -277,11 +277,11 @@ async function buildLayeredTapestries() {
   // Create a copy of Layer that alters Alpha's base-item header description.
   const alteredDoc = I.copy(layer.doc);
   const baseHeader = alteredDoc.nodes.find((n) => n.address === `39998:${P}:base-item`);
-  baseHeader.tags = baseHeader.tags.map((t) => (t[0] === 'description' ? ['description', 'Tampered base description.'] : t));
+  baseHeader.tags = baseHeader.tags.map((t) => (t[0] === 'description' ? ['description', 'Another base description.'] : t));
   const jTag = baseHeader.tags.find((t) => t[0] === 'json');
   if (jTag) {
     const parsed = JSON.parse(jTag[1]);
-    if (parsed.conceptHeader) parsed.conceptHeader.description = 'Tampered base description.';
+    if (parsed.conceptHeader) parsed.conceptHeader.description = 'Another base description.';
     jTag[1] = JSON.stringify(parsed);
   }
   const layerAltered = { doc: alteredDoc, bytes: I.bytesOf(alteredDoc) };
@@ -298,7 +298,7 @@ async function buildLayeredTapestries() {
   const targetRel = changedLinkDoc.relationships.find(
     (rel) => rel.from === `39998:${P}:base-item` && rel.type === 'IS_THE_CONCEPT_FOR' && rel.to === `39999:${P}:base-item-superset`,
   );
-  targetRel.properties = { tampered: 'yes' };
+  targetRel.properties = { note: 'another' };
   const layerChangedLink = { doc: changedLinkDoc, bytes: I.bytesOf(changedLinkDoc) };
 
   // Copy of Layer adding a new link between two of Alpha's own nodes (base-item -> base-item-schema).
@@ -560,26 +560,27 @@ function main() {
       requests: [post('one', 'owner', packCatOne.bytes), post('two', 'owner', packCatTwo.bytes)],
     });
 
-    // FC10: K1 four rows + modified base refusal
-    const layerAlphaInit = I.runB({ ...common, state: I.copy(b.state), label: 'clash-k1-alpha', requests: [post('alpha', 'owner', layered.alpha.bytes)] });
+    // FC10: a layer and its base in either order, a tapestry that lists the base's concept without importing it, the
+    // layer again, and layers that alter their base
+    const layerAlphaInit = I.runB({ ...common, state: I.copy(b.state), label: 'clash-layers-alpha', requests: [post('alpha', 'owner', layered.alpha.bytes)] });
     const stateLayerAlpha = layerAlphaInit.state();
-    const k1Row1 = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-r1', requests: [post('dry', 'owner', layered.layer.bytes, { dryRun: true }), post('imp', 'owner', layered.layer.bytes)] });
-    const k1Row2 = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-r2', requests: [post('dry', 'owner', layered.same.bytes, { dryRun: true }), post('imp', 'owner', layered.same.bytes), post('base-v2', 'owner', layered.alphaV2.bytes)] });
-    const k1Row3 = I.runB({ ...common, state: I.copy(b.state), label: 'clash-k1-r3', requests: [post('layer', 'owner', layered.layer.bytes), post('alpha-dry', 'owner', layered.alpha.bytes, { dryRun: true }), post('alpha', 'owner', layered.alpha.bytes)] });
-    const k1Row4 = I.runB({ ...common, state: I.copy(k1Row3.state()), label: 'clash-k1-r4', requests: [post('re-dry', 'owner', layered.layer.bytes, { dryRun: true }), post('re', 'owner', layered.layer.bytes)] });
-    const k1ModifiedDry = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-mod-dry', requests: [post('dry', 'owner', layered.layerAltered.bytes, { dryRun: true })] });
-    const k1Modified = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-mod', requests: [post('imp', 'owner', layered.layerAltered.bytes)] });
-    const k1RemovedLinkDry = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-rmlink-dry', requests: [post('dry', 'owner', layered.layerRemovedLink.bytes, { dryRun: true })] });
-    const k1RemovedLink = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-rmlink', requests: [post('imp', 'owner', layered.layerRemovedLink.bytes)] });
-    const k1ChangedLinkDry = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-chglink-dry', requests: [post('dry', 'owner', layered.layerChangedLink.bytes, { dryRun: true })] });
-    const k1ChangedLink = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-chglink', requests: [post('imp', 'owner', layered.layerChangedLink.bytes)] });
-    const k1AddedBaseLinkDry = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-addbaselink-dry', requests: [post('dry', 'owner', layered.layerAddedBaseLink.bytes, { dryRun: true })] });
-    const k1AddedBaseLink = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-addbaselink', requests: [post('imp', 'owner', layered.layerAddedBaseLink.bytes)] });
-    const k1OwnToBaseLink = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-k1-owntobase', requests: [post('dry', 'owner', layered.layerOwnToBaseLink.bytes, { dryRun: true }), post('imp', 'owner', layered.layerOwnToBaseLink.bytes)] });
+    const layersRow1 = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-layers-r1', requests: [post('dry', 'owner', layered.layer.bytes, { dryRun: true }), post('imp', 'owner', layered.layer.bytes)] });
+    const layersRow2 = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-layers-r2', requests: [post('dry', 'owner', layered.same.bytes, { dryRun: true }), post('imp', 'owner', layered.same.bytes), post('base-v2', 'owner', layered.alphaV2.bytes)] });
+    const layersRow3 = I.runB({ ...common, state: I.copy(b.state), label: 'clash-layers-r3', requests: [post('layer', 'owner', layered.layer.bytes), post('alpha-dry', 'owner', layered.alpha.bytes, { dryRun: true }), post('alpha', 'owner', layered.alpha.bytes)] });
+    const layersRow4 = I.runB({ ...common, state: I.copy(layersRow3.state()), label: 'clash-layers-r4', requests: [post('re-dry', 'owner', layered.layer.bytes, { dryRun: true }), post('re', 'owner', layered.layer.bytes)] });
+    const layerModifiedDry = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-layers-mod-dry', requests: [post('dry', 'owner', layered.layerAltered.bytes, { dryRun: true })] });
+    const layerModified = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-layers-mod', requests: [post('imp', 'owner', layered.layerAltered.bytes)] });
+    const layerRemovedLinkDry = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-layers-rmlink-dry', requests: [post('dry', 'owner', layered.layerRemovedLink.bytes, { dryRun: true })] });
+    const layerRemovedLink = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-layers-rmlink', requests: [post('imp', 'owner', layered.layerRemovedLink.bytes)] });
+    const layerChangedLinkDry = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-layers-chglink-dry', requests: [post('dry', 'owner', layered.layerChangedLink.bytes, { dryRun: true })] });
+    const layerChangedLink = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-layers-chglink', requests: [post('imp', 'owner', layered.layerChangedLink.bytes)] });
+    const layerAddedBaseLinkDry = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-layers-addbaselink-dry', requests: [post('dry', 'owner', layered.layerAddedBaseLink.bytes, { dryRun: true })] });
+    const layerAddedBaseLink = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-layers-addbaselink', requests: [post('imp', 'owner', layered.layerAddedBaseLink.bytes)] });
+    const layerOwnToBaseLink = I.runB({ ...common, state: I.copy(stateLayerAlpha), label: 'clash-layers-owntobase', requests: [post('dry', 'owner', layered.layerOwnToBaseLink.bytes, { dryRun: true }), post('imp', 'owner', layered.layerOwnToBaseLink.bytes)] });
 
     // FC15: Second-import guards on an imported base tapestry (both install orders, nodes & links, and older layer after base upgrade)
-    const stateAlphaThenLayer = k1Row1.state(); // Alpha installed first, then Layer installed
-    const stateLayerThenAlpha = k1Row3.state(); // Layer installed first, then Alpha installed
+    const stateAlphaThenLayer = layersRow1.state(); // Alpha installed first, then Layer installed
+    const stateLayerThenAlpha = layersRow3.state(); // Layer installed first, then Alpha installed
     const secondNodeAlteredDry = I.runB({ ...common, state: I.copy(stateAlphaThenLayer), label: 'clash-2nd-node-dry', requests: [post('dry', 'owner', layered.layerAltered.bytes, { dryRun: true })] });
     const secondNodeAltered = I.runB({ ...common, state: I.copy(stateAlphaThenLayer), label: 'clash-2nd-node', requests: [post('imp', 'owner', layered.layerAltered.bytes)] });
     const secondRmLinkDry = I.runB({ ...common, state: I.copy(stateAlphaThenLayer), label: 'clash-2nd-rmlink-dry', requests: [post('dry', 'owner', layered.layerRemovedLink.bytes, { dryRun: true })] });
@@ -638,14 +639,14 @@ function main() {
     const phExportAfter = I.runB({ ...common, state: I.copy(stateAfterPh), label: 'clash-ph-export-after', requests: [D.get('ex', 'owner', alphaRootKeyAfterPh)] });
 
     // Previously filled placeholder (still carries NostrEvent + null created_at, with real labels/name/tags).
-    const statePreFixPh = I.copy(stateAfterPh);
-    const preFixNode = I.nodeAt(statePreFixPh, `39998:${B}:quantity`);
-    if (!preFixNode.labels.includes('NostrEvent')) preFixNode.labels.push('NostrEvent');
-    delete preFixNode.props.created_at;
-    const phPreFixBetaDry = I.runB({ ...common, state: I.copy(statePreFixPh), label: 'clash-ph-pre-beta-dry', requests: [post('dry', 'owner', packTwoOneClash.bytes, { dryRun: true })] });
-    const phPreFixBeta = I.runB({ ...common, state: I.copy(statePreFixPh), label: 'clash-ph-pre-beta', requests: [post('imp', 'owner', packTwoOneClash.bytes)] });
-    const phPreFixNonce = I.runB({ ...common, state: I.copy(statePreFixPh), label: 'clash-ph-pre-nonce', requests: [post('imp', 'owner', nonceBytes)] });
-    const phPreFixExport = I.runB({ ...common, state: I.copy(statePreFixPh), label: 'clash-ph-export-pre', requests: [D.get('ex', 'owner', alphaRootKeyAfterPh)] });
+    const stateUndatedPh = I.copy(stateAfterPh);
+    const undatedNode = I.nodeAt(stateUndatedPh, `39998:${B}:quantity`);
+    if (!undatedNode.labels.includes('NostrEvent')) undatedNode.labels.push('NostrEvent');
+    delete undatedNode.props.created_at;
+    const phUndatedBetaDry = I.runB({ ...common, state: I.copy(stateUndatedPh), label: 'clash-ph-undated-beta-dry', requests: [post('dry', 'owner', packTwoOneClash.bytes, { dryRun: true })] });
+    const phUndatedBeta = I.runB({ ...common, state: I.copy(stateUndatedPh), label: 'clash-ph-undated-beta', requests: [post('imp', 'owner', packTwoOneClash.bytes)] });
+    const phUndatedNonce = I.runB({ ...common, state: I.copy(stateUndatedPh), label: 'clash-ph-undated-nonce', requests: [post('imp', 'owner', nonceBytes)] });
+    const phUndatedExport = I.runB({ ...common, state: I.copy(stateUndatedPh), label: 'clash-ph-undated-export', requests: [D.get('ex', 'owner', alphaRootKeyAfterPh)] });
 
     // FC14: Alpha is installed, and a second concept with key 'quantity' already sits at another address (quantity~1).
     // Re-importing Alpha unchanged (dry & real) and upgrading Alpha (changing description, keeping key) must pass 200.
@@ -749,15 +750,15 @@ function main() {
       firstMany, stateMany, clashMany,
       nested, stateNested, intruder,
       packCatOne, catBefore, catRun,
-      stateLayerAlpha, k1Row1, k1Row2, k1Row3, k1Row4, k1ModifiedDry, k1Modified,
-      k1RemovedLinkDry, k1RemovedLink, k1ChangedLinkDry, k1ChangedLink, k1AddedBaseLinkDry, k1AddedBaseLink, k1OwnToBaseLink,
+      stateLayerAlpha, layersRow1, layersRow2, layersRow3, layersRow4, layerModifiedDry, layerModified,
+      layerRemovedLinkDry, layerRemovedLink, layerChangedLinkDry, layerChangedLink, layerAddedBaseLinkDry, layerAddedBaseLink, layerOwnToBaseLink,
       stateAlphaThenLayer, stateLayerThenAlpha,
       secondNodeAlteredDry, secondNodeAltered, secondRmLinkDry, secondRmLink, secondChgLinkDry, secondChgLink,
       secondAddLinkDry, secondAddLink, secondUnchanged, secondOwnToBase,
       revOrderAlteredDry, revOrderAltered, alphaUpgraded, stateAlphaV2, olderLayerAfterUpgradeDry, olderLayerAfterUpgrade,
       stateHand, handChangedDry, handChanged, handSame, handKeyDry, handKey,
       phState, phRun, stateAfterPh, phAfterBetaDry, phAfterBeta, phAfterNonce, phExportAfter,
-      statePreFixPh, phPreFixBetaDry, phPreFixBeta, phPreFixNonce, phPreFixExport,
+      stateUndatedPh, phUndatedBetaDry, phUndatedBeta, phUndatedNonce, phUndatedExport,
       stateDupKey, dupReimport,
       seededBase, ordinaryOverSeed, fwOverSeed, stateSeededHand, seededHandRefused,
       txKeyState, txKeyRace, txAddrState, txAddrRace,
@@ -895,7 +896,7 @@ test('FC8: another author\'s node at the same address in two different tapestrie
   assert(I.nodeAt(after, `39998:${B}:collar`) && I.nodeAt(after, `39998:${B}:leash`), 'both tapestries\' own concepts installed');
 });
 
-test('FC9: docs, catalog, epic, story, test plan, help texts and ADR 0002 Amendment 2 state current rules and reject stale ones', () => {
+test('FC9: docs, catalog, epic, story, test plan, help texts and ADR 0002 Amendment 2 state what import file does', () => {
   const readDoc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const guide = readDoc('docs/TAPESTRY_GRAPH_FILE.md');
   const catalog = readDoc('docs/GRAPH_OPERATIONS_CATALOG.md');
@@ -905,11 +906,12 @@ test('FC9: docs, catalog, epic, story, test plan, help texts and ADR 0002 Amendm
   const adr = readDoc('engineering-team/decisions/firmware-from-file/0002-import-a-tapestry-file.md');
   const amend2 = adr.split(/## Amendment 2\b/)[1] || '';
 
-  // Positive checks: current rules are documented across all surfaces
+  // What each one says
   assert(guide.includes(CODE) && guide.includes('reason') && guide.includes('incomingAddress'), 'docs/TAPESTRY_GRAPH_FILE.md documents held-by-another-tapestry with reason and incomingAddress');
   assert(/not-a-tapestry/.test(guide) && /firmware-record/.test(guide) && /left-out-installed-firmware/.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents not-a-tapestry, firmware-record, and left-out-installed-firmware');
   assert(/lifecycle seed-firmware/i.test(guide) && /signed files/i.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents firmware install via lifecycle seed-firmware and signed files');
   assert(/tapestries/.test(guide) && /takenOverConcepts/.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents tapestries.{added,updated} and takenOverConcepts');
+  assert([guide, catalog, amend2].every((d) => /`handedOver`/.test(d) && /`why/.test(d)), 'the guide, the catalog and ADR 0002 Amendment 2 document handedOver and the why of a claim');
   assert(/graph\.imports/.test(guide) && /lists it itself/i.test(guide) && /two concepts by the same author under one concept key/i.test(guide) && /different authors sharing one concept key are accepted/i.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md documents graph.imports for inner tapestries, layer instances, and same-author duplicate-key export');
   assert(catalog.includes(CODE) && catalog.includes('reason') && catalog.includes('incomingAddress'), 'docs/GRAPH_OPERATIONS_CATALOG.md documents held-by-another-tapestry');
   assert(/not-a-tapestry/.test(catalog) && /firmware-record/.test(catalog) && /left-out-installed-firmware/.test(catalog), 'docs/GRAPH_OPERATIONS_CATALOG.md documents new refusals and export report');
@@ -918,15 +920,15 @@ test('FC9: docs, catalog, epic, story, test plan, help texts and ADR 0002 Amendm
   assert(/neither.*may change/i.test(amend2) || /neither file may change/i.test(amend2), 'ADR 0002 Amendment 2 states the updated shared-by-two rule');
   assert(/NostrEvent/i.test(amend2) && /created_at/i.test(amend2) && /graph\.imports/i.test(amend2), 'ADR 0002 Amendment 2 explains bare placeholder recognition and graph.imports');
 
-  // Negative checks: old rules MUST NOT remain anywhere in docs, records, story, test plan, or help texts
-  assert(!/or a seeded firmware address/i.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md must not claim a seeded firmware exemption');
-  assert(!/or seeded firmware address/i.test(epic), 'epic must not claim a seeded firmware exemption');
-  assert(!/none of the Tapestry content labels/i.test(amend2), 'ADR 0002 Amendment 2 must not claim the old content-label placeholder rule');
-  assert(!/re-importing either finds that node in its own `selfScope` and can update it/i.test(amend2), 'ADR 0002 Amendment 2 must not claim the old shared-by-two update rule');
-  assert(!/Stopgaps:\*\* none/i.test(amend2), 'ADR 0002 Amendment 2 must name its stopgaps');
-  assert(!/can't remove|cannot remove/i.test(guide + amend2), 'docs and ADR must not say a layer cannot remove its own link to a base node');
-  assert(!/silently overwrites/i.test(plan), 'test plan must state current import refusal behavior');
-  assert(!/overwrites them/i.test(story), 'story must state current import refusal behavior');
+  // What none of them says, since import file doesn't do it
+  assert(!/or a seeded firmware address/i.test(guide), 'docs/TAPESTRY_GRAPH_FILE.md names no exemption for a seeded firmware address');
+  assert(!/or seeded firmware address/i.test(epic), 'the epic names no exemption for a seeded firmware address');
+  assert(!/none of the Tapestry content labels/i.test(amend2), 'ADR 0002 Amendment 2 tells a bare placeholder by its name, text, tags and created_at, not by its labels');
+  assert(!/re-importing either finds that node in its own `selfScope` and can update it/i.test(amend2), 'ADR 0002 Amendment 2 gives no tapestry an update of a node two hold');
+  assert(!/Stopgaps:\*\* none/i.test(amend2), 'ADR 0002 Amendment 2 names its stopgaps');
+  assert(!/can't remove|cannot remove/i.test(guide + amend2), 'the docs and ADR say a layer may remove its own link to a base node');
+  assert(!/overwrites/i.test(plan), 'the test plan says import file refuses a clash');
+  assert(!/overwrites them/i.test(story), 'the story says import file refuses a clash');
   for (const rel of [
     'src/operations/catalog/graph/_nodes.js',
     'src/operations/catalog/graph/describe-node.js',
@@ -941,77 +943,77 @@ test('FC9: docs, catalog, epic, story, test plan, help texts and ADR 0002 Amendm
 
 test('FC10: unchanged nodes never clash (layered tapestries and identical concepts pass 200 in either order, dry run and real; altered base — node, removed/changed link, or added link between base nodes — is refused 409)', async () => {
   const {
-    stateLayerAlpha, k1Row1, k1Row2, k1Row3, k1Row4, k1ModifiedDry, k1Modified,
-    k1RemovedLinkDry, k1RemovedLink, k1ChangedLinkDry, k1ChangedLink, k1AddedBaseLinkDry, k1AddedBaseLink, k1OwnToBaseLink,
+    stateLayerAlpha, layersRow1, layersRow2, layersRow3, layersRow4, layerModifiedDry, layerModified,
+    layerRemovedLinkDry, layerRemovedLink, layerChangedLinkDry, layerChangedLink, layerAddedBaseLinkDry, layerAddedBaseLink, layerOwnToBaseLink,
   } = await main();
 
   // Row 1: Alpha is here; Layer arrives carrying Alpha whole with identical content -> 200, 12 new, 0 changed, 12 unchanged
-  const r1Dry = answered(k1Row1, 'dry');
-  const r1Real = answered(k1Row1, 'imp');
+  const r1Dry = answered(layersRow1, 'dry');
+  const r1Real = answered(layersRow1, 'imp');
   assert(r1Dry.counts.nodes === 12 && r1Dry.counts.changed === 0 && r1Dry.counts.unchanged === 12, `row 1 dryRun: expected 12 new, 0 changed, 12 unchanged; got ${show(r1Dry.counts)}`);
   assert(r1Real.counts.nodes === 12 && r1Real.counts.changed === 0 && r1Real.counts.unchanged === 12, `row 1 real: expected 12 new, 0 changed, 12 unchanged; got ${show(r1Real.counts)}`);
 
   // Row 2: Alpha is here; another tapestry arrives claiming the identical concept without importing Alpha -> refused 409 dry & real, nothing written; Alpha V2 still taken!
-  const r2Dry = refused(k1Row2, 'dry', 409, CODE);
-  const r2Real = refused(k1Row2, 'imp', 409, CODE);
+  const r2Dry = refused(layersRow2, 'dry', 409, CODE);
+  const r2Real = refused(layersRow2, 'imp', 409, CODE);
   assert(show(r2Dry) === show(r2Real), 'row 2 claim: dryRun and real refusal match');
   assert(r2Real.clashes.some((c) => c.address === `39998:${B}:base-item` && c.existingTapestry && c.existingTapestry.name === 'Layer Alpha'),
     `row 2 claim names Layer Alpha; got ${show(r2Real.clashes)}`);
   assert(/import.*instead of listing/i.test(String(r2Real.error)), `row 2 claim tells caller to import base tapestry instead; got ${show(r2Real.error)}`);
-  const r2BaseV2 = answered(k1Row2, 'base-v2');
+  const r2BaseV2 = answered(layersRow2, 'base-v2');
   assert(r2BaseV2.counts.changed >= 1, `base's next version is still taken after row 2 claim refusal; got ${show(r2BaseV2.counts)}`);
 
   // Row 3: Layer first, then Alpha -> 200, 0 new, 0 changed, 12 unchanged
-  answered(k1Row3, 'layer');
-  const r3Dry = answered(k1Row3, 'alpha-dry');
-  const r3Real = answered(k1Row3, 'alpha');
+  answered(layersRow3, 'layer');
+  const r3Dry = answered(layersRow3, 'alpha-dry');
+  const r3Real = answered(layersRow3, 'alpha');
   assert(r3Dry.counts.nodes === 0 && r3Dry.counts.changed === 0 && r3Dry.counts.unchanged === 12, `row 3 dryRun: got ${show(r3Dry.counts)}`);
   assert(r3Real.counts.nodes === 0 && r3Real.counts.changed === 0 && r3Real.counts.unchanged === 12, `row 3 real: got ${show(r3Real.counts)}`);
 
   // Row 4: Layer re-imported -> 200, 0 new, 0 changed, 24 unchanged
-  const r4Dry = answered(k1Row4, 're-dry');
-  const r4Real = answered(k1Row4, 're');
+  const r4Dry = answered(layersRow4, 're-dry');
+  const r4Real = answered(layersRow4, 're');
   assert(r4Dry.counts.nodes === 0 && r4Dry.counts.changed === 0 && r4Dry.counts.unchanged === 24, `row 4 dryRun: got ${show(r4Dry.counts)}`);
   assert(r4Real.counts.nodes === 0 && r4Real.counts.changed === 0 && r4Real.counts.unchanged === 24, `row 4 real: got ${show(r4Real.counts)}`);
 
   // Altered base: Layer carries Alpha with modified base-item -> refused 409 in both dry run and real, nothing written
-  const modDry = refused(k1ModifiedDry, 'dry', 409, CODE);
-  const modReal = refused(k1Modified, 'imp', 409, CODE);
+  const modDry = refused(layerModifiedDry, 'dry', 409, CODE);
+  const modReal = refused(layerModified, 'imp', 409, CODE);
   assert(show(modDry) === show(modReal), 'modified base dryRun and real refusal are identical');
   const hit = modReal.clashes.find((c) => c.address === `39998:${B}:base-item`);
   assert(hit && hit.reason === 'address' && hit.existingTapestry && hit.existingTapestry.name === 'Layer Alpha' && hit.incomingTapestry.name === 'Layer Extension',
     `modified base clash names base-item held by Layer Alpha; got ${show(modReal.clashes)}`);
-  assert(F.sameGraph(stateLayerAlpha, k1Modified.state()), 'modified base refusal wrote nothing');
+  assert(F.sameGraph(stateLayerAlpha, layerModified.state()), 'modified base refusal wrote nothing');
 
   // Removed link on Alpha -> refused 409 in both dry run and real, nothing written
-  const rmDry = refused(k1RemovedLinkDry, 'dry', 409, CODE);
-  const rmReal = refused(k1RemovedLink, 'imp', 409, CODE);
+  const rmDry = refused(layerRemovedLinkDry, 'dry', 409, CODE);
+  const rmReal = refused(layerRemovedLink, 'imp', 409, CODE);
   assert(show(rmDry) === show(rmReal), 'removed link dryRun and real refusal are identical');
   assert(rmReal.clashes.some((c) => c.address === `39998:${B}:base-item` && c.existingTapestry && c.existingTapestry.name === 'Layer Alpha'),
     `removed link clash names Layer Alpha; got ${show(rmReal.clashes)}`);
-  assert(F.sameGraph(stateLayerAlpha, k1RemovedLink.state()), 'removed link refusal wrote nothing');
+  assert(F.sameGraph(stateLayerAlpha, layerRemovedLink.state()), 'removed link refusal wrote nothing');
 
   // Changed link properties on Alpha -> refused 409 in both dry run and real, nothing written
-  const chgDry = refused(k1ChangedLinkDry, 'dry', 409, CODE);
-  const chgReal = refused(k1ChangedLink, 'imp', 409, CODE);
+  const chgDry = refused(layerChangedLinkDry, 'dry', 409, CODE);
+  const chgReal = refused(layerChangedLink, 'imp', 409, CODE);
   assert(show(chgDry) === show(chgReal), 'changed link dryRun and real refusal are identical');
   assert(chgReal.clashes.some((c) => c.address === `39998:${B}:base-item` && c.existingTapestry && c.existingTapestry.name === 'Layer Alpha'),
     `changed link clash names Layer Alpha; got ${show(chgReal.clashes)}`);
-  assert(F.sameGraph(stateLayerAlpha, k1ChangedLink.state()), 'changed link refusal wrote nothing');
+  assert(F.sameGraph(stateLayerAlpha, layerChangedLink.state()), 'changed link refusal wrote nothing');
 
   // Added link between two of Alpha's own nodes (neither end in arriving tapestry) -> refused 409, nothing written
-  const addDry = refused(k1AddedBaseLinkDry, 'dry', 409, CODE);
-  const addReal = refused(k1AddedBaseLink, 'imp', 409, CODE);
+  const addDry = refused(layerAddedBaseLinkDry, 'dry', 409, CODE);
+  const addReal = refused(layerAddedBaseLink, 'imp', 409, CODE);
   assert(show(addDry) === show(addReal), 'added link between base nodes: dryRun and real refusal identical');
   assert(addReal.clashes.some((c) => c.address === `39998:${B}:base-item` && c.existingTapestry && c.existingTapestry.name === 'Layer Alpha'),
     `added link between base nodes names Layer Alpha; got ${show(addReal.clashes)}`);
-  assert(F.sameGraph(stateLayerAlpha, k1AddedBaseLink.state()), 'added link between base nodes refusal wrote nothing');
+  assert(F.sameGraph(stateLayerAlpha, layerAddedBaseLink.state()), 'added link between base nodes refusal wrote nothing');
 
   // Allowed: Added link from Layer's own node (layer-item) to Alpha's node (base-item) -> passes 200
-  const ownToBaseDry = answered(k1OwnToBaseLink, 'dry');
-  const ownToBaseReal = answered(k1OwnToBaseLink, 'imp');
+  const ownToBaseDry = answered(layerOwnToBaseLink, 'dry');
+  const ownToBaseReal = answered(layerOwnToBaseLink, 'imp');
   assert(ownToBaseDry.counts.changed === 0 && ownToBaseReal.counts.changed === 0, `link from layer node to base node passes 200; got dry=${show(ownToBaseDry.counts)}, real=${show(ownToBaseReal.counts)}`);
-  assert(I.relsBetween(k1OwnToBaseLink.state(), `39998:${B}:layer-item`, 'CITES', `39998:${B}:base-item`).length === 1, 'layer->base link was created');
+  assert(I.relsBetween(layerOwnToBaseLink.state(), `39998:${B}:layer-item`, 'CITES', `39998:${B}:base-item`).length === 1, 'layer->base link was created');
 });
 
 test('FC11: hand-made concept belonging to no tapestry is protected when changed or key-clashed, and passes when unchanged (dry run and real agree)', async () => {
@@ -1049,7 +1051,7 @@ test('FC11: hand-made concept belonging to no tapestry is protected when changed
 test('FC12: bare placeholder filled in stays protected afterwards (both newly filled and undated filled), included in key checks and exports; ordinary and firmware files changing seeded firmware are refused 409', async () => {
   const {
     phState, phRun, stateAfterPh, phAfterBetaDry, phAfterBeta, phAfterNonce, phExportAfter,
-    statePreFixPh, phPreFixBetaDry, phPreFixBeta, phPreFixNonce, phPreFixExport,
+    stateUndatedPh, phUndatedBetaDry, phUndatedBeta, phUndatedNonce, phUndatedExport,
     seededBase, ordinaryOverSeed, fwOverSeed, stateSeededHand, seededHandRefused,
   } = await main();
 
@@ -1065,27 +1067,27 @@ test('FC12: bare placeholder filled in stays protected afterwards (both newly fi
   // After filling a bare placeholder: Beta arriving is refused 409 (dry & real), nothing written
   const betaAfterDry = refused(phAfterBetaDry, 'dry', 409, CODE);
   const betaAfterReal = refused(phAfterBeta, 'imp', 409, CODE);
-  assert(show(betaAfterDry) === show(betaAfterReal), 'filled placeholder (after fix): dryRun and real refusal identical');
+  assert(show(betaAfterDry) === show(betaAfterReal), 'filled placeholder with a created_at: dryRun and real refusal identical');
   assert(betaAfterReal.clashes.some((c) => c.address === `39998:${B}:quantity` && c.existingTapestry && c.existingTapestry.name === 'Alpha Pack'),
-    `filled placeholder (after fix) clash names Alpha Pack; got ${show(betaAfterReal.clashes)}`);
-  assert(F.sameGraph(stateAfterPh, phAfterBeta.state()), 'filled placeholder (after fix) refusal wrote nothing');
+    `filled placeholder with a created_at clash names Alpha Pack; got ${show(betaAfterReal.clashes)}`);
+  assert(F.sameGraph(stateAfterPh, phAfterBeta.state()), 'filled placeholder with a created_at refusal wrote nothing');
   // Concept-key check and export both include the newly filled placeholder
   const nonceAfter = refused(phAfterNonce, 'imp', 409, CODE);
   assert(nonceAfter.clashes.some((c) => c.reason === 'concept-key' && c.address === `39998:${B}:quantity`), `newly filled placeholder participates in concept-key check; got ${show(nonceAfter.clashes)}`);
   const exportedAfter = D.fileOf(phExportAfter, 'ex');
   assert(exportedAfter.doc.nodes.some((n) => n.address === `39998:${P}:quantity`), 'newly filled placeholder is included in export file');
 
-  // Previously filled placeholder (NostrEvent + null created_at + real labels/tags) is also protected, key-checked, and exported
-  const betaPreDry = refused(phPreFixBetaDry, 'dry', 409, CODE);
-  const betaPreReal = refused(phPreFixBeta, 'imp', 409, CODE);
-  assert(show(betaPreDry) === show(betaPreReal), 'filled placeholder (pre-fix): dryRun and real refusal identical');
-  assert(betaPreReal.clashes.some((c) => c.address === `39998:${B}:quantity`),
-    `filled placeholder (pre-fix) clash refused; got ${show(betaPreReal.clashes)}`);
-  assert(F.sameGraph(statePreFixPh, phPreFixBeta.state()), 'filled placeholder (pre-fix) refusal wrote nothing');
-  const noncePre = refused(phPreFixNonce, 'imp', 409, CODE);
-  assert(noncePre.clashes.some((c) => c.reason === 'concept-key' && c.address === `39998:${B}:quantity`), `undated filled placeholder participates in concept-key check; got ${show(noncePre.clashes)}`);
-  const exportedPre = D.fileOf(phPreFixExport, 'ex');
-  assert(exportedPre.doc.nodes.some((n) => n.address === `39998:${P}:quantity`), 'undated filled placeholder is included in export file');
+  // A filled placeholder with no created_at (NostrEvent, with real labels and tags) is also protected, key-checked, and exported
+  const betaUndatedDry = refused(phUndatedBetaDry, 'dry', 409, CODE);
+  const betaUndatedReal = refused(phUndatedBeta, 'imp', 409, CODE);
+  assert(show(betaUndatedDry) === show(betaUndatedReal), 'filled placeholder with no created_at: dryRun and real refusal identical');
+  assert(betaUndatedReal.clashes.some((c) => c.address === `39998:${B}:quantity`),
+    `filled placeholder with no created_at clash refused; got ${show(betaUndatedReal.clashes)}`);
+  assert(F.sameGraph(stateUndatedPh, phUndatedBeta.state()), 'filled placeholder with no created_at refusal wrote nothing');
+  const nonceUndated = refused(phUndatedNonce, 'imp', 409, CODE);
+  assert(nonceUndated.clashes.some((c) => c.reason === 'concept-key' && c.address === `39998:${B}:quantity`), `undated filled placeholder participates in concept-key check; got ${show(nonceUndated.clashes)}`);
+  const exportedUndated = D.fileOf(phUndatedExport, 'ex');
+  assert(exportedUndated.doc.nodes.some((n) => n.address === `39998:${P}:quantity`), 'undated filled placeholder is included in export file');
 
   // An ordinary file attempting to change seeded firmware word is refused 409 (dry & real), writes nothing, and says "part of the installed firmware" (never "belongs to no tapestry").
   const ordDry = refused(ordinaryOverSeed, 'ord-dry', 409, CODE);
