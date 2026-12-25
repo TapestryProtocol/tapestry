@@ -152,12 +152,15 @@ for the `mcp-server` epic:
    - A paged read returns its single page and `cursor` verbatim; the server never follows cursors on its own.
    - Declared refusals (matching both HTTP status and `code` in the operation's `refusals`, excluding HTTP `500` `failed`)
      return `{ isError: true, content: [{ type: 'text', text }] }` carrying the instance's JSON answer. A read answered
-     `401` or `403` without a `code`, when the operation declares `sign-in-required` (`401`) or `not-allowed` (`403`),
-     returns that `code` with a fixed plain sentence and zero upstream body text, sending the raw detail to `onError`
+     `401` or `403` with a JSON object whose `code` is missing, empty or `null`, when the operation declares
+     `sign-in-required` (`401`) or `not-allowed` (`403`), returns that `code` with a fixed plain sentence and zero upstream body text, sending the raw detail to `onError`
      (Proposed 2026-12-24 amendment below). Any other undeclared read error (including codeless `404`/`500` and `401`/`403`
      with an undeclared `code`) returns `code: 'failed'` with one plain unexpected-answer sentence while logging detail to
      `onError`. Writes follow ADR `0007`: codeless `401`/`403` responses remain `outcome-unknown` (never recorded as
-     `refused`). Transport or CLI errors return `{ isError: true, content: [{ type: 'text', text: err.message }] }`.
+     `refused`), and a redirect or a `413` is a refusal (`http-redirect`, `http-413`).
+   - A read returns `code: 'call-failed'` with one fixed plain sentence when no answer arrives or the answer can't be read.
+     An answer whose body isn't a JSON object can't be read, whatever its status, `401` and `403` included (Proposed
+     2026-12-24 amendment below). The error's own message goes only to `onError`.
 
 **Instructions generation (`clients/mcp/src/instructions.js`).** Generated at startup from
 `clients/cli/skill/SKILL.md`: parses the markdown table under `## The operations, by job`, maps each `<group> <name>`
@@ -273,11 +276,13 @@ time:
 
 **Status:** Proposed. Merging the pull request that adds this amendment does not accept it; maintainers accept it in a change of its own.
 
-When the instance's central access check refuses a read with HTTP `401` or `403` and omits `code`, `codelessReadAccessRefusal` in `clients/mcp/src/mapping.js` maps the response to `sign-in-required` (`401`) or `not-allowed` (`403`) with a fixed plain sentence containing no text from the response body, provided the operation declares that status and code in `refusals`. The raw response detail goes only to `onError` (server stderr).
+When the instance's central access check refuses a read with HTTP `401` or `403` in a JSON object whose `code` is missing, empty or `null`, `codelessReadAccessRefusal` in `clients/mcp/src/mapping.js` maps the response to `sign-in-required` (`401`) or `not-allowed` (`403`) with a fixed plain sentence containing no text from the response body, provided the operation declares that status and code in `refusals`. The raw response detail goes only to `onError` (server stderr).
 
 `isDeclaredRefusal` stays unchanged (requiring both status and a non-empty string `code`, excluding HTTP `500` `failed`), so:
 - Codeless `404` and `500` reads, `401`/`403` reads carrying an undeclared `code`, and reads that do not declare `sign-in-required`/`not-allowed` still return `failed` with the unexpected-answer sentence.
 - Codeless `401` and `403` writes still return `outcome-unknown` and are recorded as `unknown`, never `refused` (ADR `0007`).
+
+An answer whose body isn't a JSON object (HTML, empty, a list, a string or `null`) gets no reason from its status. The CLI's `send` throws on it, so a read answered `401` or `403` that way returns `call-failed` with the fixed sentence "could not reach the brain or read its answer", and no part of the body. The instance's access check always answers with a JSON object, so such an answer comes from something in front of the instance. The error's own message goes only to `onError`.
 
 ## Out of scope
 
