@@ -308,7 +308,7 @@ async function run() {
       console.log(`  FAIL  ${name}\n        ${e.stack || e.message}`);
     }
   }
-  console.log(`\nmcp-server-http-commit-confirmation: ${pass} passed, ${fail} failed`);
+  console.log(`\nmcp-server-http-commit-confirmation: ${pass} passed, ${fail} failed, 0 skipped`);
   return { pass, fail };
 }
 
